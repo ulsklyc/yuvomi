@@ -14,6 +14,7 @@ import { CONTACT_PHONE_MAX_LENGTH } from '../../public/shared/contact-limits.js'
 import { toE164, defaultCountryFromConfig } from '../utils/phone.js';
 import { birthDateInput, placeholderBirthDate, validateYearUnknown, birthdayLinkSuggestion, contactBirthdayMatch } from '../services/birthdays.js';
 import { mayReadModule } from '../authorize/index.ts';
+import { dataUrlContentMatches } from '../utils/file-signature.js';
 import {
   contactActorFromRequest, mayChangeContactEmails, bodyChangesContactEmails,
   emailsTakenByOtherAccounts, EMAIL_IN_USE_MESSAGE,
@@ -89,6 +90,20 @@ function namePartChecks(parts) {
     limitedStr(parts.namePrefix, 'namePrefix',   MAX_SHORT, { reason: 'contacts_name_too_long' }),
     limitedStr(parts.nameSuffix, 'nameSuffix',   MAX_SHORT, { reason: 'contacts_name_too_long' }),
   ];
+}
+
+/** Foto-Validierung (wie Geburtstage): max ~5 MB, data-URL, Inhalt stimmt. */
+const MAX_PHOTO_LENGTH = 6_990_507;
+const PHOTO_RE = /^data:image\/(png|jpeg|jpg|webp|gif);base64,[A-Za-z0-9+/=]+$/;
+
+function validateContactPhoto(val) {
+  if (val === undefined) return { value: undefined, error: null };
+  if (val === null || val === '') return { value: null, error: null };
+  const s = String(val).trim();
+  if (s.length > MAX_PHOTO_LENGTH) return { value: null, error: 'Contact photo is too large.' };
+  if (!PHOTO_RE.test(s)) return { value: null, error: 'Contact photo must be a valid image data URL.' };
+  if (!dataUrlContentMatches(s)) return { value: null, error: 'Contact photo content does not match its declared image type.' };
+  return { value: s, error: null };
 }
 
 /** Ein Geburtstag, den der Server als Datum abweist, benennt seinen Fall (#1909). */
@@ -447,6 +462,7 @@ const CONTACT_SELECT = `
          u.display_name  AS family_display_name,
          u.avatar_color  AS family_avatar_color,
          u.avatar_data   AS family_avatar_data,
+         (contacts.photo IS NOT NULL) AS has_photo,
          (SELECT b.id FROM birthdays b WHERE ${CONTACT_BIRTHDAY} ${CONTACT_BIRTHDAY_ORDER}) AS birthday_id,
          (SELECT b.birth_date FROM birthdays b WHERE ${CONTACT_BIRTHDAY} ${CONTACT_BIRTHDAY_ORDER}) AS birthday_link_date,
          (SELECT b.year_unknown FROM birthdays b WHERE ${CONTACT_BIRTHDAY} ${CONTACT_BIRTHDAY_ORDER}) AS birthday_link_year_unknown
@@ -534,14 +550,17 @@ router.get('/', validateRequest(), (req, res) => {
   // `category` sonst mehrdeutig.
   sql += ' ORDER BY contacts.category ASC, COALESCE(NULLIF(contacts.last_name, \'\'), contacts.name) COLLATE NOCASE ASC, contacts.name COLLATE NOCASE ASC';
 
-  const contacts = db.get().prepare(sql).all(...params).map((c) => withBirthdayLink(req, c));
+  const contacts = db.get().prepare(sql).all(...params).map((c) => {
+    const { photo: _photo, ...rest } = c;
+    return withBirthdayLink(req, rest);
+  });
   res.json({ data: contacts });
 });
 
 /**
  * Die geprueften Werte eines neuen Kontakts (prepareContact -> insertContact).
  * @typedef {{ name: any, category: any, phone: any, email: any, address: any, notes: any,
- *   birthday: any, birthdayYearUnknown: number, parts: any, phones: any[], emails: any[], addresses: any[] }} ContactValues
+ *   birthday: any, birthdayYearUnknown: number, photo: any, parts: any, phones: any[], emails: any[], addresses: any[] }} ContactValues
  */
 
 /**
@@ -566,7 +585,8 @@ function prepareContact(body) {
   // Platzhalter, die Anzeige laesst es weg.
   const vYearUnknown = validateYearUnknown(body.birthday_year_unknown, 'birthday_year_unknown');
   const vBirthday = birthdayCheck(date(birthDateInput(body.birthday, vYearUnknown.value === true), 'birthday', false));
-  const checks   = [vName, vCat, vPhone, vEmail, vAddress, vNotes, vYearUnknown, vBirthday,
+  const vPhoto    = validateContactPhoto(body.photo);
+  const checks   = [vName, vCat, vPhone, vEmail, vAddress, vNotes, vYearUnknown, vBirthday, vPhoto,
                     ...namePartChecks(nameParts.parts)];
   const errors   = collectErrors(checks);
   if (errors.length) return { refusal: { error: errors.join(' '), ...fieldCase(vCat, checks, errors) } };
@@ -588,6 +608,7 @@ function prepareContact(body) {
       name: vName.value, category: vCat.value || FALLBACK_CATEGORY, phone: vPhone.value, email: vEmail.value,
       address: vAddress.value, notes: vNotes.value, birthday: vBirthday.value,
       birthdayYearUnknown: vBirthday.value && vYearUnknown.value ? 1 : 0,
+      photo: vPhoto.value,
       parts: nameParts.parts,
       phones: Array.isArray(body.phones) ? body.phones : [],
       emails: Array.isArray(body.emails) ? body.emails : [],
@@ -605,10 +626,10 @@ function prepareContact(body) {
 function insertContact(v) {
   const result = db.get().prepare(`
     INSERT INTO contacts (name, category, phone, email, address, notes, birthday, birthday_year_unknown,
-                          first_name, last_name, middle_name, name_prefix, name_suffix)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                          photo, first_name, last_name, middle_name, name_prefix, name_suffix)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
   `).run(v.name, v.category, v.phone, v.email, v.address, v.notes, v.birthday, v.birthdayYearUnknown,
-         v.parts.firstName, v.parts.lastName, v.parts.middleName, v.parts.namePrefix, v.parts.nameSuffix);
+         v.photo ?? null, v.parts.firstName, v.parts.lastName, v.parts.middleName, v.parts.namePrefix, v.parts.nameSuffix);
 
   const contactId = Number(result.lastInsertRowid);
 
@@ -673,7 +694,7 @@ function createdContact(req, contactId) {
 /**
  * POST /api/v1/contacts
  * Neuen Kontakt anlegen.
- * Body: { name, category?, phone?, email?, address?, notes?, phones?, emails?, addresses? }
+ * Body: { name, category?, phone?, email?, address?, notes?, photo?, phones?, emails?, addresses? }
  * Response: { data: Contact }
  */
 router.post('/', validateRequest(), (/** @type {any} */ req, /** @type {any} */ res) => {
@@ -735,6 +756,8 @@ router.put('/:id', validateRequest(), (req, res) => {
   if (req.body.email    !== undefined) checks.push(limitedStr(req.body.email,   'email',   MAX_TITLE, { reason: 'contacts_email_too_long' }));
   if (req.body.address  !== undefined) checks.push(limitedStr(req.body.address, 'address', MAX_TEXT,  { reason: 'contacts_address_too_long' }));
   if (req.body.notes    !== undefined) checks.push(limitedStr(req.body.notes,   'notes',   MAX_TEXT,  { reason: 'contacts_notes_too_long' }));
+  const vPhoto = validateContactPhoto(req.body.photo);
+  checks.push(vPhoto);
   // Fehlt `birthday_year_unknown`, bleibt die gespeicherte Marke (#2095); wer
   // sie abnimmt, schickt das Jahr mit, sonst wuerde der Platzhalter 2000 zum
   // echten Geburtsjahr.
@@ -905,6 +928,10 @@ router.put('/:id', validateRequest(), (req, res) => {
     }
   });
 
+  if (vPhoto.value !== undefined) {
+    db.get().prepare('UPDATE contacts SET photo = ? WHERE id = ?').run(vPhoto.value, id);
+  }
+
   // Query the updated contact with multi-value fields
   const updated = db.get().prepare(`${CONTACT_SELECT} WHERE contacts.id = ?`).get(id);
   const multiValueFields = loadMultiValueFields(id);
@@ -994,6 +1021,37 @@ router.get('/:id', validateRequest(), (req, res) => {
       ...multiValueFields
     }
   });
+});
+
+/**
+ * GET /api/v1/contacts/:id/photo
+ * Kontakt-Foto als Bild-Bytes zurückliefern.
+ * Sendet den gespeicherten data-URL-Inhalt als rohe Bild-Bytes; setzt ETag
+ * für Browser-Caching (kein separater Upload-Endpunkt nötig).
+ */
+router.get('/:id/photo', (req, res) => {
+  try {
+    const id = parseInt(req.params.id, 10);
+    const row = db.get().prepare('SELECT photo FROM contacts WHERE id = ?').get(id);
+    if (!row) return res.status(404).json({ error: 'Contact not found.', code: 404, reason: 'contacts_contact_not_found' });
+    if (!row.photo) return res.status(404).json({ error: 'Contact has no photo.', code: 404, reason: 'contacts_no_photo' });
+
+    const match = row.photo.match(/^data:(image\/[a-z]+);base64,(.+)$/is);
+    if (!match) return res.status(500).json({ error: 'Stored photo is invalid.', code: 500 });
+
+    const [, mime, b64] = match;
+    const buf = Buffer.from(b64, 'base64');
+    const etag = `"${buf.length.toString(16)}"`;
+
+    if (req.headers['if-none-match'] === etag) return res.status(304).end();
+    res.setHeader('Content-Type', mime);
+    res.setHeader('Cache-Control', 'private, max-age=31536000, immutable');
+    res.setHeader('ETag', etag);
+    res.send(buf);
+  } catch (err) {
+    log.error('GET /:id/photo', err);
+    res.status(500).json({ error: 'Interner Fehler', code: 500 });
+  }
 });
 
 /**
