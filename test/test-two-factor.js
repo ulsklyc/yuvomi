@@ -532,6 +532,14 @@ test('JEDER Aufruf von setupAuthSession steht hinter der Frage nach dem zweiten 
 
       // Die Verify-Route ist selbst die Pruefung.
       if (header.includes("'/2fa/verify'")) return;
+      if (header.includes("'/passkeys/login/verify'")) {
+        const beforeSession = lines.slice(start, index).join('\n');
+        assert.match(beforeSession, /await passkeys\.finishAuthentication\(/, 'passkey proof must finish before session creation');
+        assert.match(line, /setupAuthSession\(req, res, user, true\)/, 'verified passkey sessions record their MFA proof');
+        const service = readFileSync(new URL('../server/services/passkeys.js', import.meta.url), 'utf8');
+        assert.match(service, /verifyCredential\(verifyAuthenticationResponse,[\s\S]*?requireUserVerification: true/);
+        return;
+      }
       if (lines.slice(start, index).join('\n').includes('twoFactor.isEnabled')) return;
 
       unguarded.push(`${path}:${index + 1} (Route ab Zeile ${start + 1}: ${header.trim().slice(0, 60)})`);
