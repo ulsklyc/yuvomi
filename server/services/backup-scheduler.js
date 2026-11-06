@@ -273,9 +273,14 @@ async function notifyAdminsOfBackupFailure(db, { pushService = defaultPushServic
     if (!admins.length) return 0;
 
     const locale = resolveHouseholdLocale(db);
+    const path = [
+      translate(locale, 'settings.title'),
+      translate(locale, 'settings.domainHousehold'),
+      translate(locale, 'settings.pageBackupRestore'),
+    ].join(' > ');
     const payload = {
       title: translate(locale, 'settings.backupSchedulerFailedPushTitle'),
-      body: translate(locale, 'settings.backupSchedulerFailedPushBody'),
+      body: translate(locale, 'settings.backupSchedulerFailedPushBody', { path }),
       url: '/settings/admin/backup',
       // EIN EINTRAG, NICHT EINER JE LAUF: zwei Naechte hintereinander
       // gescheitert soll eine Meldung ersetzen, keine zweite daneben legen.
@@ -300,8 +305,11 @@ export const _notifyAdminsOfBackupFailure = notifyAdminsOfBackupFailure;
  * @param {import('../authorize/index.ts').Database & import('../db/tx.ts').TxDatabase} db
  * @param {Object} [opts]
  * @param {Object} [opts.pushService] - { sendPushToUser }
+ * @param {boolean} [opts.notify] - only the cron path sets this; a manual
+ *   "create backup now" click lands straight on the page that shows the
+ *   failure, so it would just be a second copy of the same message.
  */
-async function performBackup(db, { pushService = defaultPushService } = {}) {
+async function performBackup(db, { pushService = defaultPushService, notify = false } = {}) {
   try {
     log.info('Starting scheduled backup...');
 
@@ -347,8 +355,9 @@ async function performBackup(db, { pushService = defaultPushService } = {}) {
     statusLoaded = true;
     storeStatus(db, timestamp, reason);
     // Nach dem Setzen von lastError: die Meldung verweist auf die Seite, die
-    // ihn zeigt, also muss er dort schon stehen.
-    await notifyAdminsOfBackupFailure(db, { pushService });
+    // ihn zeigt, also muss er dort schon stehen. Nur automatische Laeufe
+    // benachrichtigen - ein manueller Klick landet sofort auf der Seite.
+    if (notify) await notifyAdminsOfBackupFailure(db, { pushService });
   }
 }
 
@@ -378,7 +387,7 @@ export function startScheduler() {
 
   // Laedt nach WebDAV hoch: waehrend eines Restores beginnt kein Lauf, ein
   // laufender wird abgewartet (Codex-Befund in #1431).
-  scheduledTask = cron.schedule(BACKUP_SCHEDULE, () => runExternalJob(() => performBackup(db.get())), {
+  scheduledTask = cron.schedule(BACKUP_SCHEDULE, () => runExternalJob(() => performBackup(db.get(), { notify: true })), {
     timezone: scheduleTimeZone(),
   });
 
