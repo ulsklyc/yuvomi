@@ -147,6 +147,11 @@ export default {
     //   Held by test:tasks-routes.
     // - server/routes/push.js: the test push goes to the requester themself, with the
     //   text they sent. Held by test:push.
+    // - server/services/backup-scheduler.js: a failed scheduled backup notifies only
+    //   admins who are real household members (#1207) - a wall tablet, housekeeping
+    //   staff or guest account with the admin role never gets the push, and the push
+    //   carries no technical error text, only a page to look at. Held by
+    //   test:backup-scheduler.
     // A provider or the push service handed to another file as a parameter imports
     // nothing these rules could see; the lint selectors CHANNEL-SEND and PUSH-SEND
     // (.oxlintrc.json, server/ only) catch the call there. Neither rule sees a
@@ -165,6 +170,7 @@ export default {
         pathNot: [
           '^server/routes/tasks/comments\\.[jt]s$',
           '^server/routes/push\\.[jt]s$',
+          '^server/services/backup-scheduler\\.[jt]s$',
           '^server/services/medication-scheduler\\.[jt]s$',
           '^server/services/notifications\\.[jt]s$',
           '^server/services/push\\.[jt]s$',
