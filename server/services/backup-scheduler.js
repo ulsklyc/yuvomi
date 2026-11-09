@@ -261,7 +261,9 @@ export async function createLocalBackup() {
  * @param {import('../authorize/index.ts').Database} db
  * @param {Object} [opts]
  * @param {Object} [opts.pushService] - { sendPushToUser }
- * @returns {Promise<number>} Zahl der benachrichtigten Admins
+ * @returns {Promise<number>} Zahl der Admins, bei denen tatsaechlich eine
+ *   Push-Mitteilung zugestellt wurde (sendPushToUser liefert 0 ohne
+ *   Abonnement, nicht nur die Zahl der erfuellten Promises)
  */
 async function notifyAdminsOfBackupFailure(db, { pushService = defaultPushService } = {}) {
   try {
@@ -290,15 +292,12 @@ async function notifyAdminsOfBackupFailure(db, { pushService = defaultPushServic
     const results = await Promise.allSettled(
       admins.map((u) => pushService.sendPushToUser(u.id, payload)),
     );
-    return results.filter((r) => r.status === 'fulfilled').length;
+    return results.reduce((sum, r) => sum + (r.status === 'fulfilled' ? r.value : 0), 0);
   } catch (err) {
     log.error('Could not notify the administrators about the failed backup:', err);
     return 0;
   }
 }
-
-/** Nur fuer die Tests: der Melder allein, ohne einen Sicherungslauf. */
-export const _notifyAdminsOfBackupFailure = notifyAdminsOfBackupFailure;
 
 /**
  * Perform automated backup
@@ -404,6 +403,9 @@ export function stopScheduler() {
     log.info('Backup scheduler stopped');
   }
 }
+
+/** Nur fuer die Tests: der Melder allein, ohne einen Sicherungslauf. */
+export const _notifyAdminsOfBackupFailure = notifyAdminsOfBackupFailure;
 
 /**
  * Get scheduler status
