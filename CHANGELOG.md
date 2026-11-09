@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **A recurring budget series can now have an end date.** The recurring-entry dialog
+  has a new "End on (optional)" date field. Once the end date passes, the series stops
+  generating new occurrences; occurrences already booked before that date are kept.
+  The end date is also accepted by `PUT /api/v1/budget/{id}/series` and
+  `POST /api/v1/budget` for new recurring entries. An empty string clears the date.
+  (Refs #1742)
 - **Calendar and task lists show a bell when a reminder of yours will notify for an entry**
   (#2687). Until now a reminder only showed at the bottom of the edit form and in the detail
   view, so a list did not tell which appointments and tasks would notify you. The bell stands
