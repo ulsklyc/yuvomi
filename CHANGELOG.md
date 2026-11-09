@@ -41,6 +41,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [2.99.0] - 2026-12-07
 
 ### Added
+- **A failed automatic backup now tells the administrators (#2519).** When the nightly backup
+  does not run, every administrator gets a push notification pointing at Settings > Household >
+  Backup and restore, where the backup card now shows the reason. Until now the failure was silent and only visible to
+  someone who happened to open that page. The notification carries no technical error text - that
+  belongs in the log and in the app - and two failed nights replace one notification instead of
+  stacking up. A successful run afterwards clears the warning by itself.
 - **Calendar and task lists show a bell when a reminder of yours will notify for an entry**
   (#2687). Until now a reminder only showed at the bottom of the edit form and in the detail
   view, so a list did not tell which appointments and tasks would notify you. The bell stands
@@ -1921,14 +1927,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **The way back stays open.** The release does not change the database, so pinning the
   previous image tag `2.87.0` returns to this version with your data untouched (installation
   guide, "Pinning a version"). That way is tried once before the release is tagged.
-
-### Added
-- **A failed automatic backup now tells the administrators (#2519).** When the nightly backup
-  does not run, every administrator gets a push notification pointing at Settings > Household >
-  Backup and restore, where the reason is shown in full. Until now the failure was silent and only visible to
-  someone who happened to open that page. The notification carries no technical error text - that
-  belongs in the log and in the app - and two failed nights replace one notification instead of
-  stacking up. A successful run afterwards clears the warning by itself.
 
 ## [2.86.0] - 2026-11-07
 
