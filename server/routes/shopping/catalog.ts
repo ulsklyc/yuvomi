@@ -1,14 +1,18 @@
 /**
  * Module: Shopping lists (catalog)
- * Purpose: GET /suggestions, the four /stores routes and GET /price-history.
+ * Purpose: GET /suggestions, the four /stores routes, GET /price-history and
+ *          GET/PUT /webhook.
  */
 
 import * as db from '../../db.js';
 import { str, collectErrors, MAX_SHORT } from '../../api/formats.ts';
 import { validateRequest } from '../../api/validate-request.ts';
+import { isAdminRequest, refuseAdmin } from '../../middleware/require-admin.js';
 import {
   pathId,
   bodyId,
+  cfgGet,
+  cfgSet,
 } from './core.ts';
 
 export function registerCatalogRoutes(router: any) {
@@ -155,5 +159,47 @@ export function registerCatalogRoutes(router: any) {
     const purchases = db.get().prepare(sql).all(...params);
 
     res.json({ data: purchases });
+  });
+
+  // --------------------------------------------------------
+  // GET/PUT /api/v1/shopping/webhook
+  // Die Webhook-URL selbst - admin-only und ausserhalb von /preferences (#2502,
+  // Review): eine Home-Assistant-Webhook-Id oder ein n8n-Pfad ist der ganze
+  // Zugang, oft mit einem Token in der Query, also ein Zugangsdatum wie bei den
+  // Notification-Channels (routes/notifications.js). Jedes Mitglied bekommt nur
+  // die TATSACHE - shopping_webhook_configured in GET /api/v1/preferences
+  // (server/settings/registry.ts) - und mehr braucht es nicht: sie schaltet
+  // nur den Menuepunkt in der Einkaufsliste frei (public/pages/shopping.js).
+  // --------------------------------------------------------
+
+  // Kein eigener try/catch um einen 500: ein unerwarteter Fehler soll zum
+  // zentralen Error-Handler durchfallen (LOG-PLUS-500), nicht hier geloggt und
+  // beantwortet werden - beide Handler sind synchron, Express faengt den Wurf.
+
+  router.get('/webhook', validateRequest(), (req: any, res: any) => {
+    if (!isAdminRequest(req)) return refuseAdmin(req, res);
+    res.json({ data: { url: cfgGet('shopping_webhook_url') || null } });
+  });
+
+  router.put('/webhook', validateRequest(), (req: any, res: any) => {
+    if (!isAdminRequest(req)) return refuseAdmin(req, res);
+    const { url: rawUrl } = req.body;
+    if (rawUrl === null || rawUrl === undefined || rawUrl === '') {
+      cfgSet('shopping_webhook_url', '');
+      return res.json({ data: { url: null } });
+    }
+    let parsed;
+    try { parsed = new URL(String(rawUrl)); } catch {
+      // DER SERVER BENENNT DEN FALL, DIE APP BESITZT DEN SATZ (#1909):
+      // ohne `reason` bliebe der Oberflaeche nur der Allgemeinsatz, und der
+      // haeufigste Tippfehler (fehlendes https://) waere nicht mehr zu
+      // erkennen.
+      return res.status(400).json({ error: 'url must be a valid URL.', code: 400, reason: 'shopping_webhook_url_invalid' });
+    }
+    if (!['http:', 'https:'].includes(parsed.protocol)) {
+      return res.status(400).json({ error: 'url must use http or https.', code: 400, reason: 'shopping_webhook_url_invalid' });
+    }
+    cfgSet('shopping_webhook_url', parsed.toString());
+    res.json({ data: { url: parsed.toString() } });
   });
 }
