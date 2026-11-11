@@ -33,28 +33,4 @@ import { wasteSchemas } from './schemas/waste.ts';
 import { wasteInputSchemas } from './waste-inputs.js';
 
 export const schemas = {
-  ...calendarSchemas,
-  ...sharedSchemas,
-  ...notesSchemas,
-  ...birthdaysSchemas,
-  ...quicklinksSchemas,
-  ...remindersSchemas,
-  ...permissionsSchemas,
-  ...notificationsSchemas,
-  ...documentsSchemas,
-  ...tasksSchemas,
-  ...preferencesSchemas,
-  ...pushSchemas,
-  ...coreSchemas,
-  ...shoppingSchemas,
-  ...familySchemas,
-  ...screensaverSchemas,
-  ...authSchemas,
-  ...backupSchemas,
-  ...dashboardSchemas,
-  ...modulesSchemas,
-  ...availabilitySchemas,
-  ...wasteSchemas,
-  // Die Anfrage-Schemata der Abfuhr (#2810) stehen in waste-inputs.js.
-  ...wasteInputSchemas(),
 };
