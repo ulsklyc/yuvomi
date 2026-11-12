@@ -62,10 +62,10 @@ async function withErrorLog(fn) {
   }
 }
 
-describe('Backup Scheduler', () => {
-  /** @type {any} the module; its status fields are nullable, the suite asserts on them directly */
-  let backupScheduler;
+/** @type {any} the module; its status fields are nullable, the suite asserts on them directly */
+let backupScheduler;
 
+describe('Backup Scheduler', () => {
   it('should load the backup scheduler module', async () => {
     backupScheduler = await import('../server/services/backup-scheduler.js');
     assert.ok(backupScheduler.getStatus, 'getStatus function should exist');
@@ -258,14 +258,18 @@ describe('Backup Scheduler', () => {
       'a repaired database backs up again');
   });
 
-  // --------------------------------------------------------
-  // #2519: ein gescheiterter Lauf meldet sich bei den Admins
-  // --------------------------------------------------------
+  it('should cleanup test directory', async () => {
+    await fs.rm(TEST_BACKUP_ROOT, { recursive: true, force: true });
+  });
+});
 
+describe('#2519: ein gescheiterter Lauf meldet sich bei den Admins', () => {
   /**
    * Eine Datenbank mit genau den Tabellen, die `householdMemberSql()` befragt:
    * `deactivated_at` fuer "aktiv" (NICHT `is_active`), und die drei Tabellen
    * der Ausnahmen - Hauspersonal, Gaeste, Wandtabletts (#1207).
+   * @param {{ id: number, username: string, role: string, deactivatedAt?: string | null,
+   *   display?: boolean, worker?: boolean, guest?: boolean }[]} rows
    */
   function dbWithUsers(rows) {
     const db = new DatabaseSync(':memory:');
@@ -311,8 +315,16 @@ describe('Backup Scheduler', () => {
 
   /** Ein Push-Dienst, der nur mitschreibt. */
   function recordingPush() {
+    /** @type {{ userId: number, payload: { title: string, body: string, url: string, tag: string } }[]} */
     const sent = [];
-    return { sent, sendPushToUser: async (userId, payload) => { sent.push({ userId, payload }); return true; } };
+    return {
+      sent,
+      /**
+       * @param {number} userId
+       * @param {{ title: string, body: string, url: string, tag: string }} payload
+       */
+      sendPushToUser: async (userId, payload) => { sent.push({ userId, payload }); return true; },
+    };
   }
 
   it('ein gescheiterter Lauf meldet sich bei jedem Admin - genau einmal (#2519)', async () => {
@@ -398,10 +410,6 @@ describe('Backup Scheduler', () => {
     assert.strictEqual(push.sent.length, afterFailure,
       'und er meldet nichts: eine Meldung gibt es nur fuer das Scheitern');
     db.close();
-  });
-
-  it('should cleanup test directory', async () => {
-    await fs.rm(TEST_BACKUP_ROOT, { recursive: true, force: true });
   });
 });
 
