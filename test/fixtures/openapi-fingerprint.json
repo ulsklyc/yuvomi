@@ -168,6 +168,8 @@
 ["paths /api/v1/pantry/import-shopping/undo","d7d4c941dac8d6802e6c8add1da9fddec16d74b4fa00a163b43e752d1f4a9d19"],
 ["paths /api/v1/pantry/products/{productId}","4af6ab270586644232b4416638867cdabcf453297006604763e8a2a046612107"],
 ["paths /api/v1/pantry/{itemId}","f8c0f235e5b759160dce88cef803f01cdac54cffc3c7895ba729979487c68e90"],
+["paths /api/v1/pantry/{itemId}/take","b5bef0e46d53fbf51be44e2a0ccc4e217526c16c86ec625a340683791cbbcd21"],
+["paths /api/v1/pantry/{itemId}/take/undo","0bb2b9eb6db98927df562f86d7cca14833a26692ddf7d259e1b788bdf7168497"],
 ["paths /api/v1/inventory/locations","708ea0fa94200fd48d362201a5201a1426053df130f1fae62274357a490c4d5c"],
 ["paths /api/v1/inventory/locations/reorder","2e12486aa874ada9dc2df7644c903c374c0f5cb575436bc0a9b1573dc01e2b27"],
 ["paths /api/v1/inventory/locations/{id}","e354871b3be5c78dea143c1788e8e7f44149934172fd72ad637a999969c2e485"],
