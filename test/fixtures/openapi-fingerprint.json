@@ -755,7 +755,7 @@
 ["schemas ExtensionModuleWidget","60d8a7ff5eb3ef14661ea41f52487bdfbb7184b4ce1dd13e0a6e4b4f663612f5"],
 ["schemas ExtensionModuleCapabilities","ac40307bde66d9d40654c1116099aa4a5f453b0a4ecd26009c01aa7500605e1b"],
 ["schemas ExtensionModule","82004ad0f6e70f4d8c02c807f9789a0a2f2450b8e94893d4184d8dda51a236b7"],
-["schemas ExtensionModuleInstall","910a802345ff02606420150563e2ccf26a7e924319e4e1b067554c2ceb6c899d"],
+["schemas ExtensionModuleInstall","99ed514f0dbb55221054e669c042c47f62a6ef6cfc1e5372e404178a65b5f5bd"],
 ["schemas ModuleInstallInfoResponse","1791bb0a91d0c0f1d658fc1ed3c548e151314a0e039a2e670f4271b0a0d360d8"],
 ["schemas ModuleInstallGithubRequest","bccd91de9fbd6c495a7664c5305966a12f53678104992830b0435d1d7c450f70"],
 ["schemas ModuleInstallResponse","23698bb4517bb43db64a60994ea5ed1d4bc1c0fbc7dc5380baecc32c9e7052ac"],
