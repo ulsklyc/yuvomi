@@ -123,6 +123,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   request is made, not on its shape.
 
 ### Fixed
+- **Leaving the title blank in a budget entry dialog no longer blocks saving.** The title field is
+  now optional. When you leave it empty, the dialog fills in the label of the subcategory (or
+  category if there is no subcategory) you selected, so the entry is never saved untitled. Editing
+  an entry and clearing the title leaves the stored title in place. API callers that omit the title
+  get the same localized label from the household language. (Refs #2403)
 - **Setting your availability status from the family tile keeps your note, and tells you when it fails.** Opening the dialog from your own row cleared the note field even when one was set, so saving silently erased it. "Until midnight" and "until tomorrow 8am" now target the household's time zone instead of the device's. A save or clear that is refused or fails now shows a message instead of looking like it worked.
 - **A quick-link save that finishes after you moved on no longer reopens the manager.** Saving a tile and then leaving the overview, opening another dialog or closing the form before the answer came opened the manager again on top of whatever you were doing. The overview still updates with the saved tile.
 - **Deleting a cared-for member also removes the prevention reminders their caregivers inherited.** The inherited reminder lost its link to that member and looked like the caregiver's own, pointing at a deleted record; until the next minute's sync it could show up in the caregiver's bell without a title. It now goes together with the account.
@@ -717,11 +722,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   any other and is ignored: without `system_admin: true` the new account is a member.
 
 ### Fixed
-- **Leaving the title blank in a budget entry dialog no longer blocks saving.** The title field is
-  now optional. When you leave it empty, the dialog fills in the label of the subcategory (or
-  category if there is no subcategory) you selected, so the entry is never saved untitled. Editing
-  an entry and clearing the title leaves the stored title in place. API callers that omit the title
-  get the same localized label from the household language. (Refs #2403)
 - **Very long id lists no longer fail with an internal error.** A list of more than 32 765 ids
   in one request, such as `DELETE /shopping/{listId}/items/checked` with `{ ids }`, answered 500
   because SQLite takes at most 32 766 values per statement; the server now hands every such list
