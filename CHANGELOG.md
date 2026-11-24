@@ -21,6 +21,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   passkey in account settings and sign in with your device. Accounts with two-factor
   authentication enabled still ask for a code, including when confirming passkey changes.
   Changing your password removes your passkeys. Removing a passkey signs out other devices.
+- **See recent changes to your sign-in methods.** Account settings list passkey changes,
+  password changes and two-factor changes. Other browsers with push enabled get a notice.
 
 ### Fixed
 - **Switching tasks from List to Kanban in Firefox no longer leaves the details column open.** The board kept the empty details column on the right and squeezed its columns into the rest until the page was reloaded. Firefox does not re-evaluate the width rule of the list and details layout when the page leaves it; a rule tied to the view now closes the column in every browser. Thanks @Kyrodan for the report (#2874).
