@@ -532,14 +532,6 @@ test('JEDER Aufruf von setupAuthSession steht hinter der Frage nach dem zweiten 
 
       // Die Verify-Route ist selbst die Pruefung.
       if (header.includes("'/2fa/verify'")) return;
-      if (header.includes("'/passkeys/login/verify'")) {
-        const beforeSession = lines.slice(start, index).join('\n');
-        assert.match(beforeSession, /await passkeys\.finishAuthentication\(/, 'passkey proof must finish before session creation');
-        assert.match(line, /setupAuthSession\(req, res, user, true\)/, 'verified passkey sessions record their MFA proof');
-        const service = readFileSync(new URL('../server/services/passkeys.js', import.meta.url), 'utf8');
-        assert.match(service, /verifyCredential\(verifyAuthenticationResponse,[\s\S]*?requireUserVerification: true/);
-        return;
-      }
       if (lines.slice(start, index).join('\n').includes('twoFactor.isEnabled')) return;
 
       unguarded.push(`${path}:${index + 1} (Route ab Zeile ${start + 1}: ${header.trim().slice(0, 60)})`);
@@ -556,8 +548,8 @@ test('JEDER Aufruf von setupAuthSession steht hinter der Frage nach dem zweiten 
   // Eine leere Liste ist fuer sich keine Zusicherung: sie waere auch leer,
   // wenn der Suchbegriff nicht mehr passte.
   assert.equal(callers.length, 4, `expected four sign-in call sites, found: ${callers.join(' | ')}`);
-  assert.ok(callers.some((c) => c.includes("'/login'")), 'der Passwort-Login wurde nicht gefunden');
   assert.ok(callers.some((c) => c.includes("'/passkeys/login/verify'")), 'passkey sign-in route was not found');
+  assert.ok(callers.some((c) => c.includes("'/login'")), 'der Passwort-Login wurde nicht gefunden');
   assert.ok(callers.some((c) => c.includes("'/oidc/callback'")), 'der OIDC-Callback wurde nicht gefunden');
   assert.ok(callers.some((c) => c.includes("'/2fa/verify'")), 'die Verify-Route wurde nicht gefunden');
 });

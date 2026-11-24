@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- **Household members can sign in with passkeys without an external identity provider.** Add a
+  passkey in account settings and sign in with your device. Accounts with two-factor
+  authentication enabled still ask for a code, including when confirming passkey changes.
+  Changing your password removes your passkeys. Removing a passkey signs out other devices.
+
 ### Fixed
 - **An administrator who loses the role or is deactivated while a member's new password is hashed no longer changes that member.** Editing a member checked the right when the request arrived and wrote after the hash; it now asks again at the write and answers like a request sent after the change (403, or 401 for a deactivated account). The same check now stops a sign-in from opening a session when the password changes while it is verified, and stops the SSO link from writing back a session that was signed out meanwhile. Thanks @nikitabhagat2307-prog for the report and the first fix (#2639).
 
