@@ -45,6 +45,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [2.98.0] - 2026-12-02
 
 ### Added
+- **A shopping list can send its open items to a webhook.** An admin sets a household-wide
+  webhook URL under Settings > Notifications. Once a URL is set, the list menu shows "Send open
+  items": a single tap posts the list name and all unchecked items - name, quantity and
+  category - as JSON to that URL. Useful for n8n, Home Assistant and any other consumer that
+  accepts a JSON POST. A target on your own network only works if the server was started with
+  `NOTIFICATION_ALLOW_PRIVATE_NETWORK=true`; without it the list says so instead of reporting a
+  failure. Only admins can see or set the URL. (#2502)
 - **Family members can share their own availability** (#1591). Tap your row on the family
   tile to set a status - available, busy, do not disturb or away - with an optional note and
   an expiry (1 hour, 4 hours, until midnight, until tomorrow 8am, or 1 week). Everyone in the
@@ -1345,15 +1352,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   them as never null. They now carry `null` in their type. Four sample values moved from `example` to
   `examples`, and two "one of these fields" rules are spelled so that a strict JSON Schema validator
   accepts them. The API itself did not change.
-
-### Added
-- **A shopping list can send its open items to a webhook.** An admin sets a household-wide
-  webhook URL under Settings > Notifications. Once a URL is set, the list menu shows "Send open
-  items": a single tap posts the list name and all unchecked items - name, quantity and
-  category - as JSON to that URL. Useful for n8n, Home Assistant and any other consumer that
-  accepts a JSON POST. A target on your own network only works if the server was started with
-  `NOTIFICATION_ALLOW_PRIVATE_NETWORK=true`; without it the list says so instead of reporting a
-  failure. Only admins can see or set the URL. (#2502)
 
 ## [2.91.1] - 2026-11-17
 
