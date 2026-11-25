@@ -1565,8 +1565,21 @@ router.put('/:id', validateRequest(), (req, res) => {
   let undone  = 0;
   let spawned = false;
   let nextDueDate = null;
+  let remindersRemovedOthers = 0;
   let updated;
   withTx(db.get(), () => {
+    // DAS DATUM GEHT, DIE ERINNERUNGEN GEHEN MIT (#2705, Trigger
+    // trg_reminders_tasks_due_cleared, Migration 286). Gezaehlt wird vorher,
+    // wie viele davon ANDEREN gehoeren: „Rueckgaengig" kann nur die eigene
+    // zurueckholen, und die Oberflaeche sagt es, wenn mehr gegangen ist.
+    // Nur sichtbare zaehlen (`dismissed = 0`, wie `GET /reminders` fuer die
+    // eigene Seite): eine weggeklickte Erinnerung hat niemand vermisst.
+    if (task.due_date && !due_date) {
+      remindersRemovedOthers = db.get().prepare(`
+        SELECT COUNT(*) AS n FROM reminders
+        WHERE entity_type = 'task' AND entity_id = ? AND created_by != ? AND dismissed = 0
+      `).get(task.id, req.authUserId || req.session.userId).n;
+    }
     db.get().prepare(`
       UPDATE tasks SET
         title = ?, description = ?, category = ?, priority = ?,
@@ -1662,6 +1675,7 @@ router.put('/:id', validateRequest(), (req, res) => {
   addAssignedUsers(updated);
   updated.subtasks = loadSubtasks(updated.id, taskReader(req));
   updated.next_due_date = nextDueDate;
+  Object.assign(/** @type {any} */ (updated), { reminders_removed_others: remindersRemovedOthers });
 
   res.json({ data: updated });
 
