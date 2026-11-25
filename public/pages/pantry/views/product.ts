@@ -11,10 +11,10 @@ import { toggleRegion } from '/utils/ux.js';
 import { hasPantryMinimum } from '/utils/pantry-status.ts';
 import { pantryMod, state, expandedProducts, pendingDeletes } from '../state.ts';
 import { quantityText } from '../format.ts';
-import { productStock, productKeyOf, batchesByProduct, productTotal, productTotalText, productWhereText, productBadges } from '../products.ts';
+import { matchesPlace, productStock, productKeyOf, batchesByProduct, productTotal, productTotalText, productWhereText, productBadges } from '../products.ts';
 import { readOnly, announce } from '../common.ts';
 import { shortfallText } from '../to-shopping.ts';
-import { whereMarkup, badgesMarkup, deleteReveal, acknowledgeQuantity, rowEl, rowMarkup, cartMarkup } from './row.ts';
+import { whereMarkup, badgesMarkup, deleteReveal, acknowledgeQuantity, rowEl, rowMarkup, cartMarkup, restockMarkup } from './row.ts';
 import type { PantryItem, PantryProductEntry, PantryProductItem, PantryStock, PantryTransferEntry } from '../types.ts';
 
 /**
@@ -49,7 +49,8 @@ export function productMarkup(product: PantryProductEntry): Markup {
   const open = expandedProducts.has(product.key) || product.openForSearch;
   const regionId = `pantry-batches-${product.key}`;
   const total = productTotal(product.batches);
-  const places = new Set(product.batches.map((b) => b.location_id ?? 'none')).size;
+  const visibleBatches = product.batches.filter(matchesPlace);
+  const places = new Set(visibleBatches.map((b) => b.location_id ?? 'none')).size;
 
   // THE STATUS FOLLOWS THE TOTAL in the meta line, like a batch row's status
   // after its quantity (R24): collapsed, the product row is the only place that
@@ -59,15 +60,15 @@ export function productMarkup(product: PantryProductEntry): Markup {
   // best-before and place: with two statuses and the cart (step 3) a narrow
   // row moves them to a line of their own instead of cutting off "Running
   // low" (pantry.css).
-  const where = whereMarkup([(sep) => html`<span class="pantry-product__where">${sep}${productWhereText(product.batches)}</span>`]);
-  const text = html`<span class="pantry-product__text"><span class="pantry-row__headline"><span class="list-row__name">${product.name}</span></span><span class="list-row__meta pantry-row__meta"><span class="pantry-product__total">${productTotalText(total, product.unit)}</span><span class="pantry-row__badges pantry-product__badges">${badgesMarkup(productBadges(product.batches, product.stock))}</span>${where}</span></span>`;
+  const where = whereMarkup([(sep) => html`<span class="pantry-product__where">${sep}${productWhereText(visibleBatches)}</span>`]);
+  const text = html`<span class="pantry-product__text"><span class="pantry-row__headline"><span class="list-row__name">${product.name}</span></span><span class="list-row__meta pantry-row__meta"><span class="pantry-product__total">${productTotalText(total, product.unit)}</span><span class="pantry-row__badges pantry-product__badges">${badgesMarkup(productBadges(visibleBatches, product.stock))}</span>${where}</span></span>`;
 
   // The cart of the product, beside the toggle and not in it: a button inside
   // a button is no button. The slot is there when the shopping list may be
   // written, so the row keeps its width when the cart comes and goes.
-  const actions = mayTransferPantryToShopping() ? productCartActions(product) : nothing;
+  const actions = !readOnly() || mayTransferPantryToShopping() ? productCartActions(product) : nothing;
 
-  return html`<li class="pantry-product" data-product-key="${product.key}"><div class="list-row pantry-product__row"><button type="button" class="list-row__main list-row__main--interactive pantry-product__toggle" data-action="toggle-product" aria-expanded="${open ? 'true' : 'false'}" aria-controls="${regionId}">${text}<i data-lucide="chevron-down" class="icon-sm list-group__chevron${open ? '' : ' list-group__chevron--collapsed'}" aria-hidden="true"></i></button>${actions}</div><ul class="pantry-batches" id="${regionId}" ?hidden=${!open}>${product.batches.map((batch) => rowMarkup(batch, { batch: true, byDate: places === 1, total }))}</ul></li>`;
+  return html`<li class="pantry-product" data-product-key="${product.key}"><div class="list-row pantry-product__row"><button type="button" class="list-row__main list-row__main--interactive pantry-product__toggle" data-action="toggle-product" aria-expanded="${open ? 'true' : 'false'}" aria-controls="${regionId}">${text}<i data-lucide="chevron-down" class="icon-sm list-group__chevron${open ? '' : ' list-group__chevron--collapsed'}" aria-hidden="true"></i></button>${actions}</div><ul class="pantry-batches" id="${regionId}" ?hidden=${!open}>${visibleBatches.map((batch) => rowMarkup(batch, { batch: true, byDate: places === 1, total }))}</ul></li>`;
 }
 
 /**
@@ -122,10 +123,12 @@ export function emptyProductMarkup(product: PantryProductEntry): Markup {
  * with its shortfall over all batches. `cart: false` keeps the slot empty (no
  * right to write Shopping), for a row that still needs the zone for its menu.
  */
-function productCartActions(product: PantryProductItem, { cart: withCart = true, menu = nothing }: { cart?: boolean; menu?: unknown } = {}): Markup {
+function productCartActions(product: PantryProductItem, { cart: withCart = mayTransferPantryToShopping(), menu = nothing }: { cart?: boolean; menu?: unknown } = {}): Markup {
   const cart = withCart && product.id != null && (product.stock.out || product.stock.low)
     ? cartMarkup(product, product.name, product.id) : nothing;
-  return html`<div class="list-row__actions pantry-product__actions"><div class="pantry-row__cart-slot">${cart}</div>${menu}</div>`;
+  const restock = !readOnly() && (!product.batches.length || product.stock.out)
+    ? restockMarkup(product.name, product.id, product.batches[0]?.id) : nothing;
+  return html`<div class="list-row__actions pantry-product__actions"><div class="pantry-row__cart-slot">${cart}${restock}</div>${menu}</div>`;
 }
 
 /**
@@ -182,12 +185,13 @@ export function refreshProductTotals(item: PantryItem, { speak = true }: { speak
   // What the user sees: a batch in its undo window is gone from the list.
   const batches: PantryItem[] = (batchesByProduct().get(key) ?? []).filter((b: PantryItem) => !pendingDeletes.has(b.id));
   if (!batches.length || !pantryMod._container) return;
+  const visibleBatches = batches.filter(matchesPlace);
   const text = productTotalText(productTotal(batches), item.unit);
   const head = `.pantry-product[data-product-key="${key}"] > .pantry-product__row`;
   for (const el of pantryMod._container.querySelectorAll(`${head} .pantry-product__total`)) el.textContent = text;
-  for (const el of pantryMod._container.querySelectorAll(`${head} .pantry-product__where`)) el.textContent = productWhereText(batches);
+  for (const el of pantryMod._container.querySelectorAll(`${head} .pantry-product__where`)) el.textContent = visibleBatches.length ? productWhereText(visibleBatches) : '';
   const entry = productEntryOf(key);
-  for (const el of pantryMod._container.querySelectorAll(`${head} .pantry-product__badges`)) draw(el, html`${badgesMarkup(productBadges(batches, entry?.stock))}`);
+  for (const el of pantryMod._container.querySelectorAll(`${head} .pantry-product__badges`)) draw(el, html`${badgesMarkup(productBadges(visibleBatches, entry?.stock))}`);
   if (entry) {
     for (const el of pantryMod._container.querySelectorAll(`${head} .pantry-product__actions`)) el.replaceWith(...elementsOf(productCartActions(entry)));
   }

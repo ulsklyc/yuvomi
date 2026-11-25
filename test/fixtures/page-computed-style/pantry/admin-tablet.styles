@@ -334,7 +334,7 @@ main#component-root.has-kitchen-tabs
           pointer-events: none
           user-select: none
           font-style: italic
-  div.app-page.app-page--reading.page-measure--narrow.pantry-page
+  div.app-page.app-page--full.pantry-page
     display: flex
     box-sizing: border-box
     overflow-x: hidden
@@ -342,19 +342,37 @@ main#component-root.has-kitchen-tabs
     flex-direction: column
     flex-grow: 1
     flex-basis: 0%
-    h1.sr-only
-      position: absolute
+    header.pantry-heading
+      display: flex
       box-sizing: border-box
-      margin-top: -1px
-      margin-right: -1px
-      margin-bottom: -1px
-      margin-left: -1px
-      overflow-x: hidden
-      overflow-y: hidden
-      font-size: 32px
-      font-weight: 600
-      line-height: 38.72px
-      white-space: nowrap
+      min-width: auto
+      min-height: auto
+      padding-top: 12px
+      padding-right: max(16px, 50% - 640px)
+      padding-left: max(16px, 50% - 640px)
+      flex-wrap: wrap
+      align-items: baseline
+      row-gap: 4px
+      column-gap: 12px
+      h1.pantry-title
+        box-sizing: border-box
+        min-width: auto
+        min-height: auto
+        margin-top: 0px
+        margin-bottom: 0px
+        font-size: 22px
+        font-weight: 600
+        line-height: 26.62px
+      p.pantry-heading__summary
+        box-sizing: border-box
+        min-width: auto
+        min-height: auto
+        margin-top: 0px
+        margin-bottom: 0px
+        color: rgb(99, 97, 91)
+        font-size: 14px
+        font-variant-numeric: tabular-nums
+        line-height: 20.58px
     div#pantry-live.sr-only
       position: absolute
       box-sizing: border-box
@@ -573,73 +591,272 @@ main#component-root.has-kitchen-tabs
         align-content: start
         row-gap: 20px
         column-gap: 20px
-        div#pantry-filters.page-chip-row.pantry-filters.u-scroll-fade
+        div#pantry-filters.page-chip-row.pantry-filters
           display: flex
           box-sizing: border-box
-          min-width: auto
+          max-width: 100%
           min-height: 64px
           margin-bottom: -12px
           padding-top: 8px
           padding-bottom: 8px
-          overflow-x: auto
-          overflow-y: hidden
+          flex-wrap: wrap
           flex-shrink: 0
           align-items: center
           row-gap: 8px
           column-gap: 8px
-          button.filter-chip.filter-chip--active.filter-chip--sm
+          grid-column-start: 1
+          grid-column-end: -1
+          div.pantry-filter-group
             display: flex
-            min-width: auto
-            min-height: 48px
-            padding-top: 4px
-            padding-right: 12px
-            padding-bottom: 4px
-            padding-left: 12px
-            border-top-width: 1px
-            border-right-width: 1px
-            border-bottom-width: 1px
-            border-left-width: 1px
-            border-top-style: solid
-            border-right-style: solid
-            border-bottom-style: solid
-            border-left-style: solid
-            border-top-color: color(srgb 0.760784 0.254902 0.0470588 / 0.5)
-            border-right-color: color(srgb 0.760784 0.254902 0.0470588 / 0.5)
-            border-bottom-color: color(srgb 0.760784 0.254902 0.0470588 / 0.5)
-            border-left-color: color(srgb 0.760784 0.254902 0.0470588 / 0.5)
-            border-top-left-radius: 9999px
-            border-top-right-radius: 9999px
-            border-bottom-right-radius: 9999px
-            border-bottom-left-radius: 9999px
-            background-color: color(srgb 0.760784 0.254902 0.0470588 / 0.12)
-            flex-shrink: 0
+            box-sizing: border-box
+            max-width: 100%
+            min-height: auto
+            flex-wrap: wrap
             align-items: center
-            row-gap: 4px
-            column-gap: 4px
-            color: color(srgb 0.566667 0.210196 0.06)
-            font-size: 14px
-            font-weight: 500
-            line-height: 20.58px
-            text-align: center
-            white-space: nowrap
-            cursor: pointer
-            i.icon-md
-              display: block
-              box-sizing: border-box
+            row-gap: 8px
+            column-gap: 8px
+            button.filter-chip.filter-chip--active.filter-chip--sm
+              display: flex
               min-width: auto
-              min-height: auto
-              flex-shrink: 0
-              pointer-events: none
-              font-style: italic
-            span
-              display: block
-              box-sizing: border-box
+              min-height: 48px
+              padding-top: 4px
+              padding-right: 12px
+              padding-bottom: 4px
+              padding-left: 12px
+              border-top-width: 1px
+              border-right-width: 1px
+              border-bottom-width: 1px
+              border-left-width: 1px
+              border-top-style: solid
+              border-right-style: solid
+              border-bottom-style: solid
+              border-left-style: solid
+              border-top-color: color(srgb 0.760784 0.254902 0.0470588 / 0.5)
+              border-right-color: color(srgb 0.760784 0.254902 0.0470588 / 0.5)
+              border-bottom-color: color(srgb 0.760784 0.254902 0.0470588 / 0.5)
+              border-left-color: color(srgb 0.760784 0.254902 0.0470588 / 0.5)
+              border-top-left-radius: 9999px
+              border-top-right-radius: 9999px
+              border-bottom-right-radius: 9999px
+              border-bottom-left-radius: 9999px
+              background-color: color(srgb 0.760784 0.254902 0.0470588 / 0.12)
+              align-items: center
+              row-gap: 4px
+              column-gap: 4px
+              color: color(srgb 0.566667 0.210196 0.06)
+              font-size: 14px
+              font-weight: 500
+              line-height: 20.58px
+              text-align: center
+              white-space: nowrap
+              cursor: pointer
+              i.icon-md
+                display: block
+                box-sizing: border-box
+                min-width: auto
+                min-height: auto
+                flex-shrink: 0
+                pointer-events: none
+                font-style: italic
+              span
+                display: block
+                box-sizing: border-box
+                min-width: auto
+                min-height: auto
+            button.filter-chip.filter-chip--sm
+              display: flex
               min-width: auto
-              min-height: auto
-          button.filter-chip.filter-chip--sm
+              min-height: 48px
+              padding-top: 4px
+              padding-right: 12px
+              padding-bottom: 4px
+              padding-left: 12px
+              border-top-width: 1px
+              border-right-width: 1px
+              border-bottom-width: 1px
+              border-left-width: 1px
+              border-top-style: solid
+              border-right-style: solid
+              border-bottom-style: solid
+              border-left-style: solid
+              border-top-color: rgb(228, 224, 215)
+              border-right-color: rgb(228, 224, 215)
+              border-bottom-color: rgb(228, 224, 215)
+              border-left-color: rgb(228, 224, 215)
+              border-top-left-radius: 9999px
+              border-top-right-radius: 9999px
+              border-bottom-right-radius: 9999px
+              border-bottom-left-radius: 9999px
+              background-color: rgb(255, 255, 255)
+              align-items: center
+              row-gap: 4px
+              column-gap: 4px
+              color: rgb(99, 97, 91)
+              font-size: 14px
+              font-weight: 500
+              line-height: 20.58px
+              text-align: center
+              white-space: nowrap
+              cursor: pointer
+              i.icon-md
+                display: block
+                box-sizing: border-box
+                min-width: auto
+                min-height: auto
+                flex-shrink: 0
+                pointer-events: none
+                font-style: italic
+              span
+                display: block
+                box-sizing: border-box
+                min-width: auto
+                min-height: auto
+              span.filter-chip__count
+                display: block
+                box-sizing: border-box
+                min-width: 13.3477px
+                min-height: auto
+                padding-right: 4px
+                padding-left: 4px
+                border-top-left-radius: 9999px
+                border-top-right-radius: 9999px
+                border-bottom-right-radius: 9999px
+                border-bottom-left-radius: 9999px
+                background-color: color(srgb 0.388235 0.380392 0.356863 / 0.12)
+                font-size: 12px
+                font-variant-numeric: tabular-nums
+                line-height: 17.64px
+            button.filter-chip.filter-chip--sm
+              display: flex
+              min-width: auto
+              min-height: 48px
+              padding-top: 4px
+              padding-right: 12px
+              padding-bottom: 4px
+              padding-left: 12px
+              border-top-width: 1px
+              border-right-width: 1px
+              border-bottom-width: 1px
+              border-left-width: 1px
+              border-top-style: solid
+              border-right-style: solid
+              border-bottom-style: solid
+              border-left-style: solid
+              border-top-color: rgb(228, 224, 215)
+              border-right-color: rgb(228, 224, 215)
+              border-bottom-color: rgb(228, 224, 215)
+              border-left-color: rgb(228, 224, 215)
+              border-top-left-radius: 9999px
+              border-top-right-radius: 9999px
+              border-bottom-right-radius: 9999px
+              border-bottom-left-radius: 9999px
+              background-color: rgb(255, 255, 255)
+              align-items: center
+              row-gap: 4px
+              column-gap: 4px
+              color: rgb(99, 97, 91)
+              font-size: 14px
+              font-weight: 500
+              line-height: 20.58px
+              text-align: center
+              white-space: nowrap
+              cursor: pointer
+              i.icon-md
+                display: block
+                box-sizing: border-box
+                min-width: auto
+                min-height: auto
+                flex-shrink: 0
+                pointer-events: none
+                font-style: italic
+              span
+                display: block
+                box-sizing: border-box
+                min-width: auto
+                min-height: auto
+              span.filter-chip__count
+                display: block
+                box-sizing: border-box
+                min-width: 13.3477px
+                min-height: auto
+                padding-right: 4px
+                padding-left: 4px
+                border-top-left-radius: 9999px
+                border-top-right-radius: 9999px
+                border-bottom-right-radius: 9999px
+                border-bottom-left-radius: 9999px
+                background-color: color(srgb 0.388235 0.380392 0.356863 / 0.12)
+                font-size: 12px
+                font-variant-numeric: tabular-nums
+                line-height: 17.64px
+            button.filter-chip.filter-chip--sm
+              display: flex
+              min-width: auto
+              min-height: 48px
+              padding-top: 4px
+              padding-right: 12px
+              padding-bottom: 4px
+              padding-left: 12px
+              border-top-width: 1px
+              border-right-width: 1px
+              border-bottom-width: 1px
+              border-left-width: 1px
+              border-top-style: solid
+              border-right-style: solid
+              border-bottom-style: solid
+              border-left-style: solid
+              border-top-color: rgb(228, 224, 215)
+              border-right-color: rgb(228, 224, 215)
+              border-bottom-color: rgb(228, 224, 215)
+              border-left-color: rgb(228, 224, 215)
+              border-top-left-radius: 9999px
+              border-top-right-radius: 9999px
+              border-bottom-right-radius: 9999px
+              border-bottom-left-radius: 9999px
+              background-color: rgb(255, 255, 255)
+              align-items: center
+              row-gap: 4px
+              column-gap: 4px
+              color: rgb(99, 97, 91)
+              font-size: 14px
+              font-weight: 500
+              line-height: 20.58px
+              text-align: center
+              white-space: nowrap
+              cursor: pointer
+              i.icon-md
+                display: block
+                box-sizing: border-box
+                min-width: auto
+                min-height: auto
+                flex-shrink: 0
+                pointer-events: none
+                font-style: italic
+              span
+                display: block
+                box-sizing: border-box
+                min-width: auto
+                min-height: auto
+              span.filter-chip__count
+                display: block
+                box-sizing: border-box
+                min-width: 13.3477px
+                min-height: auto
+                padding-right: 4px
+                padding-left: 4px
+                border-top-left-radius: 9999px
+                border-top-right-radius: 9999px
+                border-bottom-right-radius: 9999px
+                border-bottom-left-radius: 9999px
+                background-color: color(srgb 0.388235 0.380392 0.356863 / 0.12)
+                font-size: 12px
+                font-variant-numeric: tabular-nums
+                line-height: 17.64px
+          button#pantry-location-filter.filter-chip.filter-chip--sm.pantry-location-filter
             display: flex
-            min-width: auto
+            max-width: 100%
             min-height: 48px
+            margin-left: 8px
             padding-top: 4px
             padding-right: 12px
             padding-bottom: 4px
@@ -663,8 +880,8 @@ main#component-root.has-kitchen-tabs
             background-color: rgb(255, 255, 255)
             flex-shrink: 0
             align-items: center
-            row-gap: 4px
-            column-gap: 4px
+            row-gap: 8px
+            column-gap: 8px
             color: rgb(99, 97, 91)
             font-size: 14px
             font-weight: 500
@@ -680,62 +897,14 @@ main#component-root.has-kitchen-tabs
               flex-shrink: 0
               pointer-events: none
               font-style: italic
-            span
+            span.pantry-location-filter__label
               display: block
               box-sizing: border-box
-              min-width: auto
+              max-width: 186.867px
               min-height: auto
-            span.filter-chip__count
-              display: block
-              box-sizing: border-box
-              min-width: 15px
-              min-height: auto
-              padding-right: 4px
-              padding-left: 4px
-              border-top-left-radius: 9999px
-              border-top-right-radius: 9999px
-              border-bottom-right-radius: 9999px
-              border-bottom-left-radius: 9999px
-              background-color: color(srgb 0.388235 0.380392 0.356863 / 0.12)
-              font-size: 12px
-              font-variant-numeric: tabular-nums
-              line-height: 17.64px
-          button.filter-chip.filter-chip--sm
-            display: flex
-            min-width: auto
-            min-height: 48px
-            padding-top: 4px
-            padding-right: 12px
-            padding-bottom: 4px
-            padding-left: 12px
-            border-top-width: 1px
-            border-right-width: 1px
-            border-bottom-width: 1px
-            border-left-width: 1px
-            border-top-style: solid
-            border-right-style: solid
-            border-bottom-style: solid
-            border-left-style: solid
-            border-top-color: rgb(228, 224, 215)
-            border-right-color: rgb(228, 224, 215)
-            border-bottom-color: rgb(228, 224, 215)
-            border-left-color: rgb(228, 224, 215)
-            border-top-left-radius: 9999px
-            border-top-right-radius: 9999px
-            border-bottom-right-radius: 9999px
-            border-bottom-left-radius: 9999px
-            background-color: rgb(255, 255, 255)
-            flex-shrink: 0
-            align-items: center
-            row-gap: 4px
-            column-gap: 4px
-            color: rgb(99, 97, 91)
-            font-size: 14px
-            font-weight: 500
-            line-height: 20.58px
-            text-align: center
-            white-space: nowrap
-            cursor: pointer
+              overflow-x: hidden
+              overflow-y: hidden
+              text-overflow: ellipsis
             i.icon-md
               display: block
               box-sizing: border-box
@@ -744,159 +913,9 @@ main#component-root.has-kitchen-tabs
               flex-shrink: 0
               pointer-events: none
               font-style: italic
-            span
-              display: block
-              box-sizing: border-box
-              min-width: auto
-              min-height: auto
-            span.filter-chip__count
-              display: block
-              box-sizing: border-box
-              min-width: 15px
-              min-height: auto
-              padding-right: 4px
-              padding-left: 4px
-              border-top-left-radius: 9999px
-              border-top-right-radius: 9999px
-              border-bottom-right-radius: 9999px
-              border-bottom-left-radius: 9999px
-              background-color: color(srgb 0.388235 0.380392 0.356863 / 0.12)
-              font-size: 12px
-              font-variant-numeric: tabular-nums
-              line-height: 17.64px
-          button.filter-chip.filter-chip--sm
-            display: flex
-            min-width: auto
-            min-height: 48px
-            padding-top: 4px
-            padding-right: 12px
-            padding-bottom: 4px
-            padding-left: 12px
-            border-top-width: 1px
-            border-right-width: 1px
-            border-bottom-width: 1px
-            border-left-width: 1px
-            border-top-style: solid
-            border-right-style: solid
-            border-bottom-style: solid
-            border-left-style: solid
-            border-top-color: rgb(228, 224, 215)
-            border-right-color: rgb(228, 224, 215)
-            border-bottom-color: rgb(228, 224, 215)
-            border-left-color: rgb(228, 224, 215)
-            border-top-left-radius: 9999px
-            border-top-right-radius: 9999px
-            border-bottom-right-radius: 9999px
-            border-bottom-left-radius: 9999px
-            background-color: rgb(255, 255, 255)
-            flex-shrink: 0
-            align-items: center
-            row-gap: 4px
-            column-gap: 4px
-            color: rgb(99, 97, 91)
-            font-size: 14px
-            font-weight: 500
-            line-height: 20.58px
-            text-align: center
-            white-space: nowrap
-            cursor: pointer
-            i.icon-md
-              display: block
-              box-sizing: border-box
-              min-width: auto
-              min-height: auto
-              flex-shrink: 0
-              pointer-events: none
-              font-style: italic
-            span
-              display: block
-              box-sizing: border-box
-              min-width: auto
-              min-height: auto
-            span.filter-chip__count
-              display: block
-              box-sizing: border-box
-              min-width: 15px
-              min-height: auto
-              padding-right: 4px
-              padding-left: 4px
-              border-top-left-radius: 9999px
-              border-top-right-radius: 9999px
-              border-bottom-right-radius: 9999px
-              border-bottom-left-radius: 9999px
-              background-color: color(srgb 0.388235 0.380392 0.356863 / 0.12)
-              font-size: 12px
-              font-variant-numeric: tabular-nums
-              line-height: 17.64px
-          button.filter-chip.filter-chip--sm
-            display: flex
-            min-width: auto
-            min-height: 48px
-            padding-top: 4px
-            padding-right: 12px
-            padding-bottom: 4px
-            padding-left: 12px
-            border-top-width: 1px
-            border-right-width: 1px
-            border-bottom-width: 1px
-            border-left-width: 1px
-            border-top-style: solid
-            border-right-style: solid
-            border-bottom-style: solid
-            border-left-style: solid
-            border-top-color: rgb(228, 224, 215)
-            border-right-color: rgb(228, 224, 215)
-            border-bottom-color: rgb(228, 224, 215)
-            border-left-color: rgb(228, 224, 215)
-            border-top-left-radius: 9999px
-            border-top-right-radius: 9999px
-            border-bottom-right-radius: 9999px
-            border-bottom-left-radius: 9999px
-            background-color: rgb(255, 255, 255)
-            flex-shrink: 0
-            align-items: center
-            row-gap: 4px
-            column-gap: 4px
-            color: rgb(99, 97, 91)
-            font-size: 14px
-            font-weight: 500
-            line-height: 20.58px
-            text-align: center
-            white-space: nowrap
-            cursor: pointer
-            i.icon-md
-              display: block
-              box-sizing: border-box
-              min-width: auto
-              min-height: auto
-              flex-shrink: 0
-              pointer-events: none
-              font-style: italic
-            span
-              display: block
-              box-sizing: border-box
-              min-width: auto
-              min-height: auto
-            span.filter-chip__count
-              display: block
-              box-sizing: border-box
-              min-width: 15px
-              min-height: auto
-              padding-right: 4px
-              padding-left: 4px
-              border-top-left-radius: 9999px
-              border-top-right-radius: 9999px
-              border-bottom-right-radius: 9999px
-              border-bottom-left-radius: 9999px
-              background-color: color(srgb 0.388235 0.380392 0.356863 / 0.12)
-              font-size: 12px
-              font-variant-numeric: tabular-nums
-              line-height: 17.64px
         section.list-group.pantry-group
           display: grid
           box-sizing: border-box
-          min-width: auto
-          max-width: 720px
           min-height: auto
           row-gap: 8px
           column-gap: 8px
@@ -935,7 +954,7 @@ main#component-root.has-kitchen-tabs
           ul.pantry-rows.row-carrier
             box-sizing: border-box
             min-width: auto
-            max-width: 720px
+            max-width: 100%
             min-height: auto
             margin-top: 0px
             margin-bottom: 0px
@@ -1210,8 +1229,6 @@ main#component-root.has-kitchen-tabs
         section.list-group.pantry-group
           display: grid
           box-sizing: border-box
-          min-width: auto
-          max-width: 720px
           min-height: auto
           content-visibility: auto
           row-gap: 8px
@@ -1251,7 +1268,7 @@ main#component-root.has-kitchen-tabs
           ul.pantry-rows.row-carrier
             box-sizing: border-box
             min-width: auto
-            max-width: 720px
+            max-width: 100%
             min-height: auto
             margin-top: 0px
             margin-bottom: 0px

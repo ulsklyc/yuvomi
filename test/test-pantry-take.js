@@ -631,19 +631,19 @@ function withFilterBar(page) {
 test('#3339/5: a step that falls after an open undo takes its chip with it, also when the list cannot be read', async () => {
   const page = stage(250);
   const server = stubServer(250);
-  const bar = withFilterBar(page);
+  withFilterBar(page);
   // Low below 200 g: the step down to 120 makes the butter low.
   P.state.products[0].min_quantity = 200;
   try {
     const undo = await take(page, '30');
     P.adjustQuantity(butter(), -1, page.row);
-    assert.match(bar.innerHTML, /data-filter="low"/, 'the step shows 120 g: the butter is low');
+    assert.equal(P.filterCounts().low, 1, 'the step shows 120 g: the butter is low');
     server.lose.undo = true;
     server.offline = true;
     await undo();
     await drain();
     assert.equal(P.intents.size, 0, 'the step fell');
-    assert.doesNotMatch(bar.innerHTML, /data-filter="low"/,
+    assert.equal(P.filterCounts().low, 0,
       'the row is back on 220 g, and the chip "low" does not count a step that is gone');
   } finally {
     cleanup();

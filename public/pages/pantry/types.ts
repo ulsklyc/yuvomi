@@ -63,7 +63,7 @@ export interface PantryShoppingList {
 
 /** The stock status of a product (pantryStockStatus in utils/pantry-status.js). */
 export interface PantryStock {
-  status: string;
+  status?: string;
   [key: string]: any;
 }
 
@@ -89,6 +89,7 @@ export interface PantryPageState {
   lists: PantryShoppingList[] | null;
   query: string;
   filter: string;
+  locationId: number | 'none' | null;
   todayKey: string;
 }
 
@@ -124,7 +125,6 @@ export interface PantryModuleState {
   _quantitySeq: number;
   _pantryLoadSeq: number;
   _pantryAppliedLoad: number;
-  _scrolledFilter: string | null;
   _quantityFlushBound: boolean;
   _onlineReadBound: boolean;
   _userId: number | null;

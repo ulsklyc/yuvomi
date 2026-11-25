@@ -5,7 +5,6 @@
 import { html, nothing } from 'lit-html';
 import { api } from '/api.js';
 import { t } from '/i18n.js';
-import { dateText } from '/utils/date-format.ts';
 import { REQUIRED_MARK } from '/utils/html.ts';
 import { draw, foreign, type Markup } from '/utils/lit-draw.ts';
 import { advancedSectionMarkup } from '/utils/fold-markup.ts';
@@ -18,13 +17,13 @@ import { locationLabel } from '/utils/pantry-locations.ts';
 import { PANTRY_UNITS, normalizePantryQuantity, pantryQuantityLabel } from '/shared/pantry-units.ts';
 import { reloadAfterSave } from '/utils/reload-after-save.js';
 import { pantryHooks, state } from '../state.ts';
-import { withIntent, formatQuantity, unitLabel } from '../format.ts';
+import { withIntent, expiryDateText, formatQuantity, unitLabel } from '../format.ts';
 import { readOnly } from '../common.ts';
 import { loadPantry } from '../data.ts';
 import { renderFilters } from '../views/filters.ts';
 import { removeItem } from '../delete.ts';
 import { switchToTake } from './take.ts';
-import type { PantryItem, PantryItemPayload } from '../types.ts';
+import type { PantryItem, PantryItemPayload, PantryProduct } from '../types.ts';
 
 // --------------------------------------------------------
 // Artikel-Formular
@@ -46,7 +45,7 @@ export function itemReadMarkup(item: PantryItem): Markup {
         ${foreign(readRowHtml({ icon: 'hash', label: t('pantry.quantityLabel'), value: amount(item.quantity) }))}
         ${foreign(readRowHtml({ icon: 'map-pin', label: t('pantry.locationLabel'), value: item.location_name ? locationLabel(item.location_name) : t('pantry.unlocated') }))}
         ${foreign(readRowHtml({ icon: 'tag', label: t('pantry.categoryLabel'), value: item.category ? categoryLabel(item.category) : '' }))}
-        ${foreign(readRowHtml({ icon: 'calendar', label: t('pantry.expiresLabel'), value: item.expires_on ? dateText(item.expires_on) : '' }))}
+        ${foreign(readRowHtml({ icon: 'calendar', label: t('pantry.expiresLabel'), value: item.expires_on ? expiryDateText(item.expires_on) : '' }))}
         ${foreign(readRowHtml({ icon: 'triangle-alert', label: t('pantry.minQuantityLabel'), value: item.min_quantity != null ? amount(item.min_quantity) : '' }))}
         ${foreign(readRowHtml({ icon: 'align-left', label: t('pantry.notesLabel'), value: item.notes || '', multiline: true }))}
       </div>
@@ -61,7 +60,7 @@ export function openItemReadModal(item: PantryItem) {
   });
 }
 
-export function openItemModal(mode: 'create' | 'edit', item: PantryItem | null = null) {
+export function openItemModal(mode: 'create' | 'edit', item: PantryItem | null = null, restock?: Pick<PantryProduct, 'name' | 'unit' | 'category' | 'min_quantity'>) {
   const isEdit = mode === 'edit';
   // Der Riegel steht VOR jeder Vorbereitung, und er steht HIER, weil Liste,
   // FAB und Leerzustand alle diesen Weg nehmen: bei `read` geht
@@ -88,14 +87,14 @@ export function openItemModal(mode: 'create' | 'edit', item: PantryItem | null =
 
   openSharedModal({
     staged: !isEdit, // Buehne zuerst, Felder nach dem ersten Bild (modal.js, R21 a6)
-    title: isEdit ? t('common.editItem') : t('pantry.addItem'),
+    title: isEdit ? t('common.editItem') : t(restock ? 'pantry.restock' : 'pantry.addItem'),
     size: 'md',
     // Die Zeile antippen holt am Finger keine Tastatur (R23 D13, R24 S9).
-    initialFocus: isEdit ? 'edit' : 'first-field',
+    initialFocus: isEdit ? 'edit' : restock ? '#pantry-quantity' : 'first-field',
     mount: (body: HTMLElement) => draw(body, html`
       <div class="form-group">
         <label class="form-label" for="pantry-name">${t('common.nameLabel')}${foreign(REQUIRED_MARK)}</label>
-        <input id="pantry-name" class="form-input" type="text" required
+        <input id="pantry-name" class="form-input" type="text" required ?readonly=${Boolean(restock)}
                placeholder="${t('pantry.namePlaceholder')}">
       </div>
       <div class="form-pair">
@@ -105,7 +104,7 @@ export function openItemModal(mode: 'create' | 'edit', item: PantryItem | null =
         </div>
         <div class="form-group">
           <label class="form-label" for="pantry-unit">${t('pantry.unitLabel')}</label>
-          <select id="pantry-unit" class="form-input">${unitOptions}</select>
+          <select id="pantry-unit" class="form-input" ?disabled=${Boolean(restock)}>${unitOptions}</select>
         </div>
       </div>
       ${isEdit && Number(item?.quantity) > 0 ? html`<button type="button" class="btn btn--secondary btn--sm pantry-form__take" id="pantry-take">
@@ -146,17 +145,17 @@ export function openItemModal(mode: 'create' | 'edit', item: PantryItem | null =
         <button type="button" class="btn btn--primary" id="pantry-save">${isEdit ? t('common.save') : t('common.add')}</button>
       </div>`),
     onSave(panel: HTMLElement) {
-      panel.querySelector<HTMLInputElement>('#pantry-name')!.value = isEdit ? item!.name : '';
+      panel.querySelector<HTMLInputElement>('#pantry-name')!.value = isEdit ? item!.name : restock?.name ?? '';
       panel.querySelector<HTMLInputElement>('#pantry-quantity')!.value = isEdit ? String(item!.quantity) : '1';
-      panel.querySelector<HTMLSelectElement>('#pantry-unit')!.value = isEdit ? item!.unit : 'pcs';
-      panel.querySelector<HTMLSelectElement>('#pantry-location')!.value = isEdit && item!.location_id ? String(item!.location_id) : '';
+      panel.querySelector<HTMLSelectElement>('#pantry-unit')!.value = isEdit ? item!.unit : restock?.unit ?? 'pcs';
+      panel.querySelector<HTMLSelectElement>('#pantry-location')!.value = String((isEdit ? item!.location_id : state.locationId === 'none' ? null : state.locationId) ?? '');
       panel.querySelector<HTMLSelectElement>('#pantry-category')!.value = isEdit
         ? item!.category
-        : (categories.find((c) => c.name === DEFAULT_CATEGORY_NAME)?.name ?? categories[0]?.name ?? DEFAULT_CATEGORY_NAME);
+        : restock?.category ?? categories.find((c) => c.name === DEFAULT_CATEGORY_NAME)?.name ?? categories[0]?.name ?? DEFAULT_CATEGORY_NAME;
       // The product's minimum (the API returns it on the batch). Remembered as
       // shown, so a save sends it only when it was changed (saveItem).
       const minInput = panel.querySelector<HTMLInputElement>('#pantry-min')!;
-      minInput.value = isEdit && item!.min_quantity != null ? String(item!.min_quantity) : '';
+      minInput.value = String((isEdit ? item!.min_quantity : restock?.min_quantity) ?? '');
       minInput.dataset.initial = minInput.value;
       panel.querySelector<HTMLTextAreaElement>('#pantry-notes')!.value = isEdit && item!.notes ? item!.notes : '';
 

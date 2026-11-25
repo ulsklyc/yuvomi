@@ -2,6 +2,7 @@
  * Part of the pantry page; the entry and the order of the layers: pantry/index.ts.
  */
 
+import { dateText } from '/utils/date-format.ts';
 import { t, getNumberFormat } from '/i18n.js';
 import { pantryQuantityLabel } from '/shared/pantry-units.ts';
 import { daysUntil, pantryExpiryPhrase, pantryItemStatus } from '/utils/pantry-status.ts';
@@ -89,4 +90,8 @@ export function stockBadge(stock: PantryStock | null | undefined): PantryBadge |
   if (stock.out) return { tone: 'danger', text: t('pantry.badgeOut') };
   if (stock.low) return { tone: 'warning', text: t('pantry.badgeLow') };
   return null;
+}
+
+export function expiryDateText(value: string): string {
+  return dateText(value, { today: state.todayKey }).replace(/\.$/u, '');
 }

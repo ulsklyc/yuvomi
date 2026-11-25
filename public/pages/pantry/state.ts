@@ -15,6 +15,7 @@ export const state: PantryPageState = {
   lists: null,
   query: '',
   filter: 'all',
+  locationId: null,
   /** Einmal pro Render eingefroren: sonst könnte ein über Mitternacht offener
    *  Tab Zeilen unterschiedlich bewerten, je nachdem wann sie gezeichnet wurden. */
   todayKey: todayKey(),
@@ -96,13 +97,6 @@ export const pantryMod: PantryModuleState = {
   /** Monotone Nummer je Ladevorgang, und wann ein Artikel zuletzt bestaetigt wurde. */
   _pantryLoadSeq: 0,
   _pantryAppliedLoad: 0,
-  /**
-   * Zuletzt ins Sichtfeld geholter Filter. Ohne dieses Gedächtnis rief jeder
-   * Re-Render `scrollIntoView` auf - und weil `adjustQuantity` die Leiste bei
-   * jedem ±-Tap neu zeichnet, riss ein einziger Tap die manuell zurückgescrollte
-   * Leiste wieder weg und schob den „Alle"-Ausgang aus dem Bild (Critique P1).
-   */
-  _scrolledFilter: null,
   _quantityFlushBound: false,
   /** Whether the `online` listener of bindOnlineRead is bound (#3339/4). */
   _onlineReadBound: false,

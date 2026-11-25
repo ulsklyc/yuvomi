@@ -124,6 +124,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   member the entry belongs to, `null` for everybody else.
 
 ### Changed
+- **The pantry has a wider overview with combined status and storage-location filters.**
+  Products stay grouped by category, with two columns where space allows. Status chips keep
+  their positions and counts, and storage locations can be searched in a filter panel that
+  opens as a sheet on phones. A fresh visit starts at All, and deleting the last match keeps
+  its filter selected with an empty-result message and Undo. Empty categories disappear,
+  while saved products stay available under Out of stock with a prefilled Restock action.
+  Short best-before dates omit the trailing dot, and landscape filters use less space.
 - **A vital without a unit is held to the limits too, and `type` must be a known measurement**
   (#2429). A weight of 6500 sent without `unit` was stored, and so was any text as `type`.
   `POST` and `PATCH /api/v1/health/vitals` now check a measurement without a unit in the

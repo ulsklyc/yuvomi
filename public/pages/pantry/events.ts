@@ -23,7 +23,7 @@ export function wirePantrySwipe(list: HTMLElement) {
   if (readOnly()) return null;
   const optionen = {
     card: '.pantry-row',
-    ignore: '.pantry-stepper, .pantry-row__cart, .popover-menu__trigger',
+    ignore: '.pantry-stepper, .pantry-row__cart, .pantry-restock, .popover-menu__trigger',
     trailing: {
       reveal: '.swipe-reveal--delete',
       run: (row: HTMLElement) => {
@@ -57,6 +57,12 @@ export function onListClick(e: MouseEvent) {
   if (btn.dataset.action === 'to-shopping-product') {
     const product = productEntryOf(`p${Number(btn.dataset.productId)}`);
     if (product) sendToShopping([product], btn, [shoppingEntry(product)]);
+    return;
+  }
+  if (btn.dataset.action === 'restock') {
+    const batch = state.items.find((item) => item.id === Number(btn.dataset.batchId));
+    const product = state.products.find((item) => item.id === Number(btn.dataset.productId));
+    if (product ?? batch) openItemModal('create', null, product ?? batch);
     return;
   }
   if (btn.dataset.action === 'delete-product') {

@@ -333,7 +333,7 @@ main#component-root.has-kitchen-tabs
           pointer-events: none
           user-select: none
           font-style: italic
-  div.app-page.app-page--reading.page-measure--narrow.pantry-page
+  div.app-page.app-page--full.pantry-page
     display: flex
     box-sizing: border-box
     overflow-x: hidden
@@ -341,19 +341,36 @@ main#component-root.has-kitchen-tabs
     flex-direction: column
     flex-grow: 1
     flex-basis: 0%
-    h1.sr-only
-      position: absolute
+    header.pantry-heading
+      display: flex
       box-sizing: border-box
-      margin-top: -1px
-      margin-right: -1px
-      margin-bottom: -1px
-      margin-left: -1px
-      overflow-x: hidden
-      overflow-y: hidden
-      font-size: 32px
-      font-weight: 600
-      line-height: 38.72px
-      white-space: nowrap
+      min-width: auto
+      min-height: auto
+      padding-top: 12px
+      padding-right: max(32px, 50% - 640px)
+      padding-left: max(32px, 50% - 640px)
+      flex-wrap: wrap
+      align-items: baseline
+      row-gap: 4px
+      column-gap: 12px
+      h1.pantry-title
+        box-sizing: border-box
+        min-width: auto
+        min-height: auto
+        margin-top: 0px
+        margin-bottom: 0px
+        font-size: 22px
+        font-weight: 600
+        line-height: 26.62px
+      p.pantry-heading__summary
+        display: none
+        box-sizing: border-box
+        margin-top: 0px
+        margin-bottom: 0px
+        color: rgb(99, 97, 91)
+        font-size: 14px
+        font-variant-numeric: tabular-nums
+        line-height: 20.58px
     div#pantry-live.sr-only
       position: absolute
       box-sizing: border-box
@@ -509,16 +526,18 @@ main#component-root.has-kitchen-tabs
         position: relative
         box-sizing: border-box
         min-width: auto
-        padding-top: 16px
+        padding-top: 8px
         padding-right: max(32px, 50% - 640px)
         padding-left: max(32px, 50% - 640px)
         overflow-x: auto
         overflow-y: auto
         flex-grow: 1
         flex-basis: 0%
+        align-items: start
         align-content: start
-        row-gap: 20px
-        column-gap: 20px
+        row-gap: 16px
+        column-gap: 16px
+        grid-template-columns: repeat(2, minmax(0px, 1fr))
         div.empty-state
           display: flex
           box-sizing: border-box
@@ -534,6 +553,8 @@ main#component-root.has-kitchen-tabs
           align-items: center
           row-gap: 12px
           column-gap: 12px
+          grid-column-start: 1
+          grid-column-end: -1
           text-align: center
           i.empty-state__icon
             display: block
