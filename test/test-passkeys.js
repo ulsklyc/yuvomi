@@ -150,11 +150,13 @@ async function httpFixture() {
   app.post('/__test/stale', (/** @type {any} */ req, /** @type {any} */ res) => { req.session.authenticatedAt = 0; res.json({ ok: true }); });
   app.get('/__test/proof', (/** @type {any} */ req, /** @type {any} */ res) => res.json({ userId: req.session.userId, authenticatedAt: req.session.authenticatedAt, mfaVerifiedAt: req.session.mfaVerifiedAt, sessionId: req.sessionID, csrf: req.session.csrfToken }));
   app.use((/** @type {any} */ req, /** @type {any} */ _res, /** @type {any} */ next) => {
-    if ((req.headers['x-test-sso-switch'] || req.headers['x-test-revoke-session']) && req.body?.credential && req.session.userId) {
+    if ((req.headers['x-test-sso-switch'] || req.headers['x-test-revoke-session'] || req.headers['x-test-deactivate'])
+      && req.body?.credential && req.session.userId) {
       const clientData = req.body.credential.response.clientDataJSON;
       Object.defineProperty(req.body.credential.response, 'clientDataJSON', { get() {
         if (req.headers['x-test-sso-switch']) database.prepare("UPDATE users SET password_hash = '$oidc$' WHERE id = ?").run(req.session.userId);
         if (req.headers['x-test-revoke-session']) database.prepare('DELETE FROM sessions WHERE sid = ?').run(req.sessionID);
+        if (req.headers['x-test-deactivate']) database.prepare("UPDATE users SET deactivated_at = '2026-01-01' WHERE id = ?").run(req.session.userId);
         return clientData;
       } });
     }
@@ -758,4 +760,118 @@ test('passkey POST routes reject malformed input through their request schemas',
       assert.equal(result.data.reason, 'validation', path);
     }
   } finally { await close(); }
+});
+
+test('TOTP activation preserves stale sign-in proof until reauthentication', async () => {
+  const { hashPassword } = await import('../server/utils/password.js');
+  const { generateCode } = await import('../server/utils/totp.js');
+  const person = user();
+  const password = 'Stale-session-fixture-password!';
+  database.prepare('UPDATE users SET password_hash = ? WHERE id = ?').run(await hashPassword(password), person.id);
+  const { route, call, close } = await httpFixture();
+  try {
+    assert.equal((await route('/login', 'POST', { username: person.username, password })).status, 200);
+    const pending = await route('/passkeys/register/options', 'POST', {});
+    assert.equal(pending.status, 200);
+    await call('/__test/stale', 'POST', {});
+
+    const setup = await route('/2fa/setup', 'POST', {});
+    assert.equal(setup.status, 200);
+    const enabled = await route('/2fa/enable', 'POST', { code: generateCode(setup.data.data.secret) });
+    assert.equal(enabled.status, 200);
+    const proof = (await call('/__test/proof')).data;
+    assert.equal(proof.authenticatedAt, 0);
+    assert.ok(proof.mfaVerifiedAt > 0);
+
+    const options = await route('/passkeys/register/options', 'POST', {});
+    assert.equal(options.status, 403);
+    assert.equal(options.data.reason, 'passkey_reauth_required');
+    const completion = await route('/passkeys/register/verify', 'POST', {
+      credential: registration(pending.data.data, authenticator()), name: 'Pending fixture',
+    });
+    assert.equal(completion.status, 403);
+    assert.equal(completion.data.reason, 'passkey_reauth_required');
+
+    const confirmed = await route('/passkeys/reauth/verify', 'POST', {
+      method: 'password', password, code: enabled.data.data.recovery_codes[0],
+    });
+    assert.equal(confirmed.status, 200);
+    const fresh = await route('/passkeys/register/options', 'POST', {});
+    assert.equal(fresh.status, 200);
+    assert.equal((await route('/passkeys/register/verify', 'POST', {
+      credential: registration(fresh.data.data, authenticator()), name: 'Confirmed fixture',
+    })).status, 200);
+  } finally {
+    await close();
+  }
+});
+
+test('deactivation during WebAuthn verification returns the standard 401', async () => {
+  const { hashPassword } = await import('../server/utils/password.js');
+  const password = 'Deactivation-fixture-password!';
+  const hash = await hashPassword(password);
+  const { route, close } = await httpFixture();
+  try {
+    for (const operation of ['register', 'reauth']) {
+      const person = user();
+      database.prepare('UPDATE users SET password_hash = ? WHERE id = ?').run(hash, person.id);
+      const own = await enroll(person);
+      assert.equal((await route('/login', 'POST', { username: person.username, password })).status, 200);
+      const options = await route(`/passkeys/${operation}/options`, 'POST', {});
+      assert.equal(options.status, 200);
+      const body = operation === 'register'
+        ? { credential: registration(options.data.data, authenticator()), name: 'Registration fixture' }
+        : { method: 'passkey', credential: assertion(options.data.data, own.device, null) };
+      const refused = await route(`/passkeys/${operation}/verify`, 'POST', body, { 'X-Test-Deactivate': '1' });
+      assert.equal(refused.status, 401, operation);
+      assert.deepEqual(refused.data, { error: 'Not authenticated.', code: 401 });
+      assert.equal(passkeys.list(database, person.id).length, 1);
+    }
+  } finally {
+    await close();
+  }
+});
+
+test('admin password write rolls back when passkey revocation fails', async () => {
+  const { hashPassword } = await import('../server/utils/password.js');
+  const admin = user();
+  const member = user();
+  const password = 'Admin-rollback-fixture-password!';
+  const hash = await hashPassword(password);
+  database.prepare("UPDATE users SET role = 'admin', password_hash = ? WHERE id = ?").run(hash, admin.id);
+  database.prepare('UPDATE users SET password_hash = ? WHERE id = ?').run(hash, member.id);
+  await enroll(member);
+  const { route, close } = await httpFixture();
+  database.exec(`CREATE TEMP TRIGGER reject_admin_passkey_revocation BEFORE DELETE ON user_passkey_handles
+    WHEN OLD.user_id = ${member.id} BEGIN SELECT RAISE(ABORT, 'Fixture revocation failure'); END;`);
+  try {
+    assert.equal((await route('/login', 'POST', { username: admin.username, password })).status, 200);
+    const result = await route(`/users/${member.id}`, 'PATCH', { password: 'Replacement-fixture-password!' });
+    assert.equal(result.status, 500);
+    assert.equal(database.prepare('SELECT password_hash FROM users WHERE id = ?').get(member.id).password_hash, hash);
+    assert.equal(passkeys.list(database, member.id).length, 1);
+  } finally {
+    database.exec('DROP TRIGGER reject_admin_passkey_revocation');
+    await close();
+  }
+});
+
+test('public passkey confirmation requires the session marker set by options', async () => {
+  const person = user();
+  const own = await enroll(person);
+  const { route, call, close } = await httpFixture();
+  try {
+    const options = await route('/passkeys/login/options', 'POST', {});
+    assert.equal(options.status, 200);
+    const { sessionId } = (await call('/__test/proof')).data;
+    database.prepare("UPDATE sessions SET sess = json_remove(sess, '$.passkeyFlow') WHERE sid = ?").run(sessionId);
+    const result = await route('/passkeys/login/verify', 'POST', {
+      credential: assertion(options.data.data, own.device, own.handle),
+    });
+    assert.equal(result.status, 400);
+    assert.equal(result.data.reason, 'passkey_failed');
+    assert.equal((await route('/me')).status, 401);
+  } finally {
+    await close();
+  }
 });

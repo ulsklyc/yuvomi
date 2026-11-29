@@ -63,7 +63,7 @@ import {
   userForRequest,
 } from './authorize/index.ts';
 import { isAdminRequest, requireAdmin, sendNotAuthenticated } from './middleware/require-admin.js';
-import { gateRefusalNow, RefusedNowError } from './middleware/gate-now.js';
+import { assertGatesNow, gateRefusalNow, RefusedNowError } from './middleware/gate-now.js';
 import { resolveRequestModuleAccess } from './authorize/index.ts';
 import { actorForAccount, authorize } from './authorize/index.ts';
 import { EMAIL_IN_USE_MESSAGE, emailsTakenByOtherAccounts, storedAccountEmails } from './services/contact-identity.js';
@@ -1975,6 +1975,7 @@ function passkeyError(res) {
  * @param {string} operation
  */
 function passkeyAuthFailure(req, res, error, operation) {
+  if (error instanceof RefusedNowError) return error.respond(res);
   if (error instanceof passkeys.PasskeyVerificationError) {
     log.warn('Passkey sign-in failed', { ip: req.ip, reason: error.reason, operation });
     return passkeyError(res);
@@ -2025,6 +2026,7 @@ router.post('/passkeys/reauth/verify', requireAuth, csrfMiddleware, passkeyBrows
       const { valid } = await verifyPassword(req.body.password, user.password_hash);
       if (!valid) throw new passkeys.PasskeyVerificationError('proof_invalid');
     }
+    assertGatesNow(db.get(), req);
     const current = passkeyReauthUser(req, res);
     if (!current) return;
     if (current.password_hash !== user.password_hash) throw new passkeys.PasskeyVerificationError('proof_invalid');
@@ -2048,12 +2050,14 @@ router.post('/passkeys/register/options', requireAuth, csrfMiddleware, recentPas
 });
 router.post('/passkeys/register/verify', requireAuth, csrfMiddleware, recentPasskeySession, passkeyOrigin, validateRequest(), async (/** @type {PasskeyRequest} */ req, /** @type {PasskeyResponse} */ res) => {
   try {
-    const user = db.get().prepare('SELECT * FROM users WHERE id = ?').get(req.authUserId);
-    if (!user || !canSignIn(db.get(), user.id) || !nativePasskeysAllowed(user)) return res.status(403).json({ error: 'Native sign-in is not allowed for this account.', code: 403, reason: 'passkey_policy' });
-    await passkeys.finishRegistration(db.get(), user.id, req.sessionID, req.body?.credential, req.body?.name,
+    const database = db.get();
+    const user = database.prepare('SELECT * FROM users WHERE id = ?').get(req.authUserId);
+    if (!user || !canSignIn(database, user.id) || !nativePasskeysAllowed(user)) return res.status(403).json({ error: 'Native sign-in is not allowed for this account.', code: 403, reason: 'passkey_policy' });
+    await passkeys.finishRegistration(database, user.id, req.sessionID, req.body?.credential, req.body?.name,
       () => {
-        const current = db.get().prepare('SELECT * FROM users WHERE id = ?').get(user.id);
-        return !!current && canSignIn(db.get(), current.id) && nativePasskeysAllowed(current)
+        assertGatesNow(database, req);
+        const current = database.prepare('SELECT * FROM users WHERE id = ?').get(user.id);
+        return !!current && canSignIn(database, current.id) && nativePasskeysAllowed(current)
           && currentPasskeySession(req, current.id) && !!recentPasskeyProof(req);
       });
     res.json({ data: { ok: true } });
@@ -2078,6 +2082,7 @@ router.post('/passkeys/login/options', passkeyOptionsLimiter, passkeyOrigin, val
 });
 router.post('/passkeys/login/verify', loginLimiter, passkeyOrigin, validateRequest(), async (/** @type {PasskeyRequest} */ req, /** @type {PasskeyResponse} */ res) => {
   try {
+    if (req.session.passkeyFlow !== true) throw new passkeys.PasskeyVerificationError('challenge_invalid');
     const { userId } = await passkeys.finishAuthentication(db.get(), req.sessionID, req.body?.credential);
     const user = db.get().prepare('SELECT * FROM users WHERE id = ?').get(userId);
     if (!user || !canSignIn(db.get(), userId)) {
@@ -3435,8 +3440,8 @@ router.post('/2fa/enable', requireAuth, csrfMiddleware, twoFactorLimiter, valida
     // Alle anderen Sitzungen dieses Kontos beenden: wer den zweiten Faktor
     // einschaltet, will nicht, dass eine alte Anmeldung ohne ihn weiterläuft.
     invalidateUserSessions(req.authUserId, req.sessionID);
-    req.session.authenticatedAt = Date.now();
-    req.session.mfaVerifiedAt = req.session.authenticatedAt;
+    // Confirming the new TOTP code refreshes only the second-factor proof.
+    req.session.mfaVerifiedAt = Date.now();
 
     res.json({ data: { recovery_codes: codes } });
   } catch (err) {
@@ -4353,11 +4358,12 @@ router.patch('/users/:id', requireAuth, requireAdmin, csrfMiddleware, validateRe
     // The last-admin checks run inside the same transaction as the write
     // (#2612). A better-sqlite3 transaction is synchronous and cannot hold an
     // `await`, so check and write can never be split again by a yield point.
-    const refusal = withTx(db.get(), () => {
+    const database = db.get();
+    const refusal = withTx(database, () => {
       // Das Recht gilt am Schreiben, nicht am Eingang (#2626, wie POST /users
       // #2947): wer waehrend des Hashens die Administratorrolle verlor oder
       // deaktiviert wurde, schreibt nichts und bekommt die Antwort des Gates.
-      const refusedNow = gateRefusalNow(db.get(), req, { admin: true });
+      const refusedNow = gateRefusalNow(database, req, { admin: true });
       if (refusedNow) return { refusedNow };
 
       // Dieselben Gruende wie beim Entfernen (#1909): die Verwaltung sagt den
@@ -4377,7 +4383,8 @@ router.patch('/users/:id', requireAuth, requireAdmin, csrfMiddleware, validateRe
       `).run(username, displayName, avatarColor || '#007AFF', avatarData ?? null, nextRole, familyRole, userId);
 
       if (newPasswordHash) {
-        db.get().prepare('UPDATE users SET password_hash = ? WHERE id = ?').run(newPasswordHash, userId);
+        database.prepare('UPDATE users SET password_hash = ? WHERE id = ?').run(newPasswordHash, userId);
+        invalidateUserSessions(userId, req.sessionID, database, true);
       }
 
       syncFamilyMemberArtifacts(db.get(), userId, {
@@ -4399,10 +4406,6 @@ router.patch('/users/:id', requireAuth, requireAdmin, csrfMiddleware, validateRe
     });
     if (refusal?.refusedNow) return refusal.refusedNow(res);
     if (refusal?.body) return res.status(400).json(refusal.body);
-
-    if (newPasswordHash) {
-      invalidateUserSessions(userId, req.sessionID, db.get(), true);
-    }
 
     if (nextRole !== existing.role) {
       updateUserRoleSessions(userId, nextRole);
