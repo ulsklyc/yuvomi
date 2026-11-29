@@ -37,6 +37,7 @@ globalThis.customElements = globalThis.customElements ?? { define() {}, get() {}
 globalThis.localStorage = globalThis.localStorage ?? { getItem: () => null, setItem() {}, removeItem() {}, clear() {} };
 const { installMiniDom } = await import('./mini-dom.js');
 installMiniDom();
+/** @type {[string, string][]} */
 const toasts = [];
 globalThis.window.yuvomi = { ...globalThis.window.yuvomi, showToast: (text, kind) => { toasts.push([text, kind]); } };
 globalThis.window.matchMedia = globalThis.window.matchMedia
@@ -618,6 +619,25 @@ test('Kontakte: mehrere loeschen - eine Sammel-Anfrage; was der Server behaelt (
       assert.deepEqual(contacts.state.contacts.map((c) => c.id), remaining);
     });
   }
+});
+
+test('Kontakte: vCard-Import - die Happen bleiben unter dem kleinsten Body-Limit, auch mit langen Notizen (#2906)', async () => {
+  // MAX_UPLOAD_MB=1 gibt express.json 2 MiB. 200 Kontakte mit 5000 CJK-Zeichen
+  // Notiz waeren als ein Happen rund 3 MB und bekaemen alle 413.
+  const list = Array.from({ length: 200 }, (_, i) => ({ name: `Probe ${i}`, notes: '\u6f22'.repeat(5000) }));
+  /** @type {[string, number, number][]} */
+  const bodies = [];
+  await mitKontakten(() => mit({
+    post: (/** @type {string} */ path, /** @type {any} */ body) => {
+      bodies.push([path, body.contacts.length, new TextEncoder().encode(JSON.stringify(body)).length]);
+      return { data: { created: body.contacts.map((/** @type {any} */ c, /** @type {number} */ i) => ({ id: 1000 + bodies.length * 1000 + i, name: c.name })), failed: [] } };
+    },
+  }, () => contacts.importParsedContacts(list)));
+  assert.ok(bodies.length > 1, `mehr als ein Happen (${JSON.stringify(bodies)})`);
+  assert.ok(bodies.every(([path, , bytes]) => path === '/contacts/import' && bytes <= contacts.CONTACT_IMPORT_BYTES), JSON.stringify(bodies));
+  assert.ok(contacts.CONTACT_IMPORT_BYTES <= 2 * 1024 * 1024, 'Grenze unter dem kleinsten Body-Limit');
+  assert.equal(bodies.reduce((n, [, count]) => n + count, 0), 200, 'jeder Kontakt reist genau einmal');
+  assert.equal(toasts.some(([, art]) => art === 'danger' || art === 'warning'), false, JSON.stringify(toasts));
 });
 
 // --- Geburtstage -----------------------------------------------------------

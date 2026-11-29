@@ -44,6 +44,12 @@ const FALLBACK_CATEGORY = 'misc';
 const CONTACT_DELETE_BATCH = 500;
 /** Kontakte je Import-Anfrage (MAX_CONTACT_IMPORT in server/openapi/array-limits.js, #2906). */
 const CONTACT_IMPORT_BATCH = 200;
+/**
+ * Hoechstens so viele Bytes JSON je Import-Anfrage. Das kleinste Body-Limit
+ * ist 2 MiB (MAX_UPLOAD_MB=1 in server/utils/upload-limit.js); 200 Kontakte
+ * mit langen Notizen waeren groesser und bekaemen alle 413 (#2906).
+ */
+const CONTACT_IMPORT_BYTES = 1024 * 1024;
 
 function catByKey(key) {
   return state.categories.find((c) => c.key === key) || null;
@@ -2413,6 +2419,39 @@ function openBirthdayImport() {
 }
 
 /**
+ * Teilt die Kontakte in Happen zu hoechstens CONTACT_IMPORT_BATCH Eintraegen
+ * und CONTACT_IMPORT_BYTES Bytes JSON. Ein einzelner Kontakt ist durch die
+ * Feldgrenzen des Servers weit kleiner als die Byte-Grenze, bekommt aber zur
+ * Not einen Happen fuer sich.
+ * @param {any[]} list
+ * @returns {{ batch: any[], contacts: any[] }[]}
+ */
+function importBatches(list) {
+  const encoder = new TextEncoder();
+  /** @type {{ batch: any[], contacts: any[] }[]} */
+  const batches = [];
+  let current = { batch: /** @type {any[]} */ ([]), contacts: /** @type {any[]} */ ([]) };
+  let bytes = 0;
+  for (const entry of list) {
+    // Der Parser spricht camelCase, die API `birthday_year_unknown` (#2095).
+    const { birthdayYearUnknown, ...fields } = entry;
+    const contact = { ...fields, birthday_year_unknown: !!fields.birthday && birthdayYearUnknown };
+    // +1 fuer das Komma; der Rahmen {"contacts":[]} steckt in der Reserve.
+    const size = encoder.encode(JSON.stringify(contact)).length + 1;
+    if (current.batch.length && (current.batch.length >= CONTACT_IMPORT_BATCH || bytes + size > CONTACT_IMPORT_BYTES - 64)) {
+      batches.push(current);
+      current = { batch: [], contacts: [] };
+      bytes = 0;
+    }
+    current.batch.push(entry);
+    current.contacts.push(contact);
+    bytes += size;
+  }
+  if (current.batch.length) batches.push(current);
+  return batches;
+}
+
+/**
  * Legt die ausgewählten Kontakte an und meldet das Ergebnis als einen
  * zusammengesetzten Toast. Fehlgeschlagene Anlagen können per Toast-Aktion
  * gezielt erneut versucht werden; sonst führt die Aktion ins Geburtstagsmodul.
@@ -2425,15 +2464,10 @@ async function importParsedContacts(list) {
   let lastError = null;
   /** @type {any[]} */
   const failedList = [];
-  // Eine Anfrage je Happen zu CONTACT_IMPORT_BATCH statt je Kontakt (#2906):
-  // einige hundert Einzelanfragen liefen in das Limit von 300 pro Minute.
-  // Nacheinander, damit ein grosser Import den Server nicht mit allen Happen
-  // zugleich belegt.
-  for (let start = 0; start < list.length; start += CONTACT_IMPORT_BATCH) {
-    const batch = list.slice(start, start + CONTACT_IMPORT_BATCH);
-    // Der Parser spricht camelCase, die API `birthday_year_unknown` (#2095).
-    const contacts = batch.map((/** @type {any} */ { birthdayYearUnknown, ...fields }) =>
-      ({ ...fields, birthday_year_unknown: !!fields.birthday && birthdayYearUnknown }));
+  // Eine Anfrage je Happen statt je Kontakt (#2906): einige hundert
+  // Einzelanfragen liefen in das Limit von 300 pro Minute. Nacheinander, damit
+  // ein grosser Import den Server nicht mit allen Happen zugleich belegt.
+  for (const { batch, contacts } of importBatches(list)) {
     try {
       const res = await api.post('/contacts/import', { contacts });
       for (const created of res.data.created) {
@@ -2546,6 +2580,8 @@ export const __test = {
   openContactModal, deleteContact, deleteSelected,
   // #1997: der vCard-Import schliesst nur seinen eigenen Dialog.
   openImportSelectionModal,
+  // #2906: Happen nach Anzahl UND Groesse.
+  importParsedContacts, CONTACT_IMPORT_BYTES,
   setContainerForTest(container) { _container = container; },
   // R21 S9b: Liste und Detail zeigen eine Nummer gleich.
   enhancePhones,
