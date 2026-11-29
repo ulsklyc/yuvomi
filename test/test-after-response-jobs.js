@@ -64,7 +64,7 @@ const AUSNAHMEN = new Map([
   ['server/utils/sync-lock.js|drain', {
     anzahl: 1, grund: 'die Schlange selbst: drain startet jeden Eintrag per runExternalJob (sync-lock.js, `await runExternalJob(entry.run)`)',
   }],
-  ['server/auth.js|state.tail.then', {
+  ['server/auth/routes/reset.ts|state.tail.then', {
     anzahl: 1, grund: 'Buchfuehrung der Reset-Mail-Kette (Map-Eintrag entfernen), keine DB; laeuft innerhalb des Jobs von /forgot-password',
   }],
   ['server/utils/http.js|assertLookupAcceptsLiteral', {
