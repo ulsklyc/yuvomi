@@ -689,8 +689,9 @@ export function homeAssistantProviderKey() {
 // Die beiden Absagen von `assertSsoOnlyAllowed`, die ein Admin im Formular
 // erreicht (#1909): das Formular kennt weder die Adressen der anderen
 // Mitglieder noch prueft es, ob eine Adresse eingetragen ist.
-const SSO_ONLY_NEEDS_EMAIL = 'An account without a password needs an email address, so the first SSO sign-in can link it.';
-const SSO_ONLY_EMAIL_AMBIGUOUS = 'This email address already belongs to another member, so SSO could not tell the accounts apart.';
+export const SSO_ONLY_NEEDS_OIDC = 'An account without a password requires OIDC to be configured.';
+export const SSO_ONLY_NEEDS_EMAIL = 'An account without a password needs an email address, so the first SSO sign-in can link it.';
+export const SSO_ONLY_EMAIL_AMBIGUOUS = 'This email address already belongs to another member, so SSO could not tell the accounts apart.';
 
 /**
  * Die Absage von `assertSsoOnlyAllowed` als 400, mit dem Grund der beiden
@@ -727,7 +728,7 @@ export function refuseSsoOnly(res: any, message: string) {
 export function assertSsoOnlyAllowed(ssoOnly: boolean, password: string | undefined, { linked = false, email = null, excludeUserId = null }: { linked?: boolean; email?: string | null; excludeUserId?: number | null } = {}) {
   if (!ssoOnly) return null;
   if (!isOidcEnabled()) {
-    return 'An account without a password requires OIDC to be configured.';
+    return SSO_ONLY_NEEDS_OIDC;
   }
   if (password) {
     return 'An account without a password cannot be given a password at the same time.';

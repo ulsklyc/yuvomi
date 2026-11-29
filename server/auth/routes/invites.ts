@@ -26,11 +26,26 @@ import {
 import { requireAdmin } from '../../middleware/require-admin.js';
 import { validateRequest } from '../../api/validate-request.ts';
 import { DISPLAY_NAME_MAX } from '../../services/auth-fields.js';
-import { assertSsoOnlyAllowed, avatarColors, isPasswordLoginEnabled, syncFamilyMemberArtifacts } from '../users-shared.ts';
+import {
+  assertSsoOnlyAllowed, avatarColors, isPasswordLoginEnabled, SSO_ONLY_EMAIL_AMBIGUOUS, SSO_ONLY_NEEDS_EMAIL,
+  SSO_ONLY_NEEDS_OIDC, syncFamilyMemberArtifacts,
+} from '../users-shared.ts';
 
 const log = createLogger('Auth');
 
 type Middleware = (req: any, res: any, next: (err?: unknown) => void) => void;
+
+/**
+ * Die Absage der Einladungsannahme je Satz, den `assertSsoOnlyAllowed()` hier
+ * zurueckgeben kann: fest, nie der zurueckgegebene Text selbst (ERROR-TEXT).
+ * Der vierte Satz (Passwort und `sso_only` zugleich) faellt weg, die Route
+ * reicht kein Passwort herein.
+ */
+const INVITE_SSO_REFUSALS: Readonly<Record<string, string>> = Object.freeze({
+  [SSO_ONLY_NEEDS_OIDC]: `${SSO_ONLY_NEEDS_OIDC} Ask for a new invitation.`,
+  [SSO_ONLY_NEEDS_EMAIL]: `${SSO_ONLY_NEEDS_EMAIL} Ask for a new invitation.`,
+  [SSO_ONLY_EMAIL_AMBIGUOUS]: `${SSO_ONLY_EMAIL_AMBIGUOUS} Ask for a new invitation.`,
+});
 
 /**
  * Baut `buildInviteRoutes` mit `requireAuth` und dem Limiter dieser Ladung
@@ -227,10 +242,12 @@ export function createInviteRoutes({ requireAuth, passwordResetLimiter }: {
           // unerreichbar.
           const linkError = assertSsoOnlyAllowed(true, '', { email: invite.email });
           if (linkError) {
-            return res.status(400).json({
-              error: `${linkError} Ask for a new invitation.`,
-              code: 400,
-            });
+            // Ein Satz ausserhalb der Tabelle ist ein Programmierfehler: er geht
+            // zum zentralen Fehlerhandler, nicht als Text zum Client.
+            if (!Object.hasOwn(INVITE_SSO_REFUSALS, linkError)) {
+              throw new Error('assertSsoOnlyAllowed() returned a refusal the invite route does not know');
+            }
+            return res.status(400).json({ error: INVITE_SSO_REFUSALS[linkError], code: 400 });
           }
         } else {
           if (!password) {
