@@ -2327,7 +2327,11 @@
         <!-- Ohne Label: ueber einer einzigen Zeile "Single Sign-On (OIDC)" stand
              das Label "Single Sign-On" - derselbe Name zweimal untereinander. -->
         <div class="inset-group">
-        <div class="toggle-card" data-setup="oidc-issuer oidc-client-id oidc-client-secret">
+        <!-- Home Assistant steht in derselben Karte wie OIDC, nicht in einer
+             eigenen: es ist dieselbe Frage (wer meldet sich an?) mit einer
+             zweiten Antwort, und die beiden Schalter am Ende der Karte gelten
+             fuer beide Wege. "|" trennt die Wege im data-setup. -->
+        <div class="toggle-card" data-setup="oidc-issuer oidc-client-id oidc-client-secret | ha-url">
           <button type="button" class="toggle-head" data-toggle="oidc-body" aria-expanded="false" aria-controls="oidc-body">
             <span data-i18n="advanced.oidc">Single sign-on (OIDC)</span>
             <span class="toggle-badge" data-state="optional">Optional</span>
@@ -2353,6 +2357,17 @@
             <div class="field">
               <label class="toggle-row"><span class="toggle-row__label" data-i18n="advanced.oidcTrustEmail">Trust email without a verified claim</span><span class="toggle"><input type="checkbox" role="switch" id="adv-oidc-trust-email"><span class="toggle__track" aria-hidden="true"></span></span></label>
               <div class="hint" data-i18n="advanced.oidcTrustEmailHint">Only enable this if your provider does not send email_verified and you trust it.</div>
+            </div>
+            <p class="hint" data-i18n="advanced.homeassistantHint">Home Assistant instead: enter its address and leave the four fields above empty. No registration in Home Assistant is needed; Yuvomi identifies itself with its own address from the first step.</p>
+            <div class="field">
+              <label for="ha-url" data-i18n="advanced.homeassistantUrlLabel">Home Assistant address</label>
+              <input type="url" id="ha-url" placeholder="https://ha.example.com" autocapitalize="off" spellcheck="false" dir="ltr" enterkeyhint="next" aria-describedby="ha-url-hint">
+              <div class="hint" id="ha-url-hint" data-i18n="advanced.homeassistantUrlHint">The address your browser opens Home Assistant under.</div>
+            </div>
+            <div class="field">
+              <label for="ha-internal-url" data-i18n="advanced.homeassistantInternalUrlLabel">Internal address (optional)</label>
+              <input type="url" id="ha-internal-url" placeholder="http://homeassistant:8123" autocapitalize="off" spellcheck="false" dir="ltr" enterkeyhint="next" aria-describedby="ha-internal-url-hint">
+              <div class="hint" id="ha-internal-url-hint" data-i18n="advanced.homeassistantInternalUrlHint">Only if Yuvomi reaches Home Assistant under a different address, for example on the same Docker network. Leave it empty if Home Assistant handles HTTPS itself.</div>
             </div>
             <div class="field">
               <label class="toggle-row"><span class="toggle-row__label" data-i18n="advanced.oidcAllowSignup">Let SSO sign-ins create new accounts</span><span class="toggle"><input type="checkbox" role="switch" id="adv-oidc-allow-signup" checked><span class="toggle__track" aria-hidden="true"></span></span></label>
@@ -2838,7 +2853,7 @@ import {
   BASELINE_FIELDS, REDIRECT_SOURCES, clearedKeys,
 } from '/rerun-prefill.js';
 import {
-  isValidCron, isAbsoluteContainerPath, isPlaceholderSecret, pairGap, enabledWithoutUrl,
+  isValidCron, isAbsoluteContainerPath, isPlaceholderSecret, pairGap, enabledWithoutUrl, isHttpUrl,
 } from '/field-checks.js';
 
 const $ = id => document.getElementById(id);
@@ -3086,6 +3101,7 @@ const S = {
   SESSION_SECURE: '', TRUST_PROXY: '',
   OIDC_ISSUER: '', OIDC_CLIENT_ID: '', OIDC_CLIENT_SECRET: '', OIDC_REDIRECT_URI: '',
   OIDC_TRUST_EMAIL_WITHOUT_VERIFIED_CLAIM: '', OIDC_ALLOW_SIGNUP: '', AUTH_ALLOW_PASSWORD_LOGIN: '',
+  HOMEASSISTANT_URL: '', HOMEASSISTANT_INTERNAL_URL: '',
   BACKUP_ENABLED: '', BACKUP_SCHEDULE: '', BACKUP_KEEP: '',
   WEBDAV_BACKUP_ENABLED: '', WEBDAV_BACKUP_URL: '', WEBDAV_BACKUP_USERNAME: '',
   WEBDAV_BACKUP_PASSWORD: '', WEBDAV_BACKUP_PATH: '', WEBDAV_BACKUP_KEEP: '',
@@ -3380,6 +3396,7 @@ function buildEnv() {
     OIDC_TRUST_EMAIL_WITHOUT_VERIFIED_CLAIM: S.OIDC_TRUST_EMAIL_WITHOUT_VERIFIED_CLAIM,
     OIDC_ALLOW_SIGNUP: S.OIDC_ALLOW_SIGNUP,
     AUTH_ALLOW_PASSWORD_LOGIN: S.AUTH_ALLOW_PASSWORD_LOGIN,
+    HOMEASSISTANT_URL: S.HOMEASSISTANT_URL, HOMEASSISTANT_INTERNAL_URL: S.HOMEASSISTANT_INTERNAL_URL,
     BACKUP_ENABLED: S.BACKUP_ENABLED, BACKUP_SCHEDULE: S.BACKUP_SCHEDULE, BACKUP_KEEP: S.BACKUP_KEEP,
     WEBDAV_BACKUP_ENABLED: S.WEBDAV_BACKUP_ENABLED, WEBDAV_BACKUP_URL: S.WEBDAV_BACKUP_URL,
     WEBDAV_BACKUP_USERNAME: S.WEBDAV_BACKUP_USERNAME, WEBDAV_BACKUP_PASSWORD: S.WEBDAV_BACKUP_PASSWORD,
@@ -3750,7 +3767,7 @@ function stepSetUp(name) {
       || (!!S.DATA_DIR && S.DATA_DIR !== './data') || !!S.MAX_UPLOAD_MB
       || S.WEBDAV_BACKUP_ENABLED === 'true' || S.DOCUMENT_STORAGE_LOCAL_ENABLED === 'true'
       || S.DOCUMENT_STORAGE_WEBDAV_ENABLED === 'true' || !!S.GOOGLE_DRIVE_REDIRECT_URI;
-    case 'advanced': return !!S.OIDC_ISSUER || S.MODULES_ALLOW_WEB_INSTALL === 'true'
+    case 'advanced': return !!S.OIDC_ISSUER || !!S.HOMEASSISTANT_URL || S.MODULES_ALLOW_WEB_INSTALL === 'true'
       || !!S.FIXER_API_KEY || !!S.VAPID_SUBJECT || !!S.SYNC_INTERVAL_MINUTES
       || [S.ICS_SUBSCRIPTION_ALLOW_PRIVATE_NETWORK, S.RECIPE_PROVIDER_ALLOW_PRIVATE_NETWORK,
         S.WASTE_SOURCE_ALLOW_PRIVATE_NETWORK, S.DOCUMENT_STORAGE_WEBDAV_ALLOW_PRIVATE_NETWORK].includes('true');
@@ -3805,11 +3822,12 @@ function renderStepNav() {
  */
 function refreshBadges() {
   document.querySelectorAll('.toggle-card[data-setup]').forEach(card => {
-    const ready = card.dataset.setup.split(/\s+/).every(id => {
+    // "a b | c": eingerichtet, wenn a und b ODER c stehen (SSO: OIDC oder Home Assistant).
+    const ready = card.dataset.setup.split('|').some(way => way.trim().split(/\s+/).every(id => {
       const el = $(id);
       if (!el) return false;
       return el.type === 'checkbox' ? el.checked : el.value.trim() !== '';
-    });
+    }));
     const badge = card.querySelector('.toggle-badge');
     if (!badge) return;
     badge.dataset.state = ready ? 'set' : 'optional';
@@ -4813,23 +4831,40 @@ $('adv-next').addEventListener('click', () => {
     fail('adv-err', t('advanced.errOidc'), firstEmpty);
     return;
   }
+  // Home Assistant: beide Adressen http(s) mit Host. Eine unveraendert
+  // uebernommene Adresse laeuft schon und wird nicht nachgeprueft.
+  const haUrl = $('ha-url').value.trim();
+  const haInternalUrl = $('ha-internal-url').value.trim();
+  for (const [id, value] of [['ha-url', haUrl], ['ha-internal-url', haInternalUrl]]) {
+    if (value && !untouched(id) && !isHttpUrl(value)) {
+      fail('adv-err', t('advanced.errHomeassistantUrl'), id);
+      return;
+    }
+  }
+  S.HOMEASSISTANT_URL = haUrl;
+  S.HOMEASSISTANT_INTERNAL_URL = haInternalUrl;
   if (coreFilled === 3) {
     Object.assign(S, oidcCore);
     S.OIDC_REDIRECT_URI = $('oidc-redirect').value.trim() || `${origin}/api/v1/auth/oidc/callback`;
     // Nur schreiben, wenn ausdrücklich gesetzt: der Schalter senkt die Sicherheit
     // und der Server-Default (verlangt email_verified) ist der richtige.
     S.OIDC_TRUST_EMAIL_WITHOUT_VERIFIED_CLAIM = $('adv-oidc-trust-email').checked ? 'true' : '';
-    // Andersherum als beim Schalter darueber: hier ist der ABGEWAEHLTE Zustand
-    // der, der in die .env muss. Der Server-Default legt Konten an, das Haekchen
-    // ist also nur die Bestaetigung des Defaults und braucht keine Zeile.
-    S.OIDC_ALLOW_SIGNUP = $('adv-oidc-allow-signup').checked ? '' : 'false';
-    // Dasselbe Muster: der Server laesst die Passwort-Anmeldung zu, das Haekchen
-    // bestaetigt nur den Default. Und der abgewaehlte Zustand ist ohne OIDC
-    // wirkungslos - deshalb steht er ausschliesslich in diesem Zweig.
-    S.AUTH_ALLOW_PASSWORD_LOGIN = $('adv-auth-password-login').checked ? '' : 'false';
   } else {
     S.OIDC_ISSUER = ''; S.OIDC_CLIENT_ID = ''; S.OIDC_CLIENT_SECRET = ''; S.OIDC_REDIRECT_URI = '';
     S.OIDC_TRUST_EMAIL_WITHOUT_VERIFIED_CLAIM = '';
+  }
+  // Die beiden Schalter gelten fuer OIDC und Home Assistant gleich
+  // (isOidcEnabled im Server kennt beide Wege).
+  if (coreFilled === 3 || haUrl) {
+    // Andersherum als beim E-Mail-Schalter darueber: hier ist der ABGEWAEHLTE
+    // Zustand der, der in die .env muss. Der Server-Default legt Konten an, das
+    // Haekchen ist also nur die Bestaetigung des Defaults und braucht keine Zeile.
+    S.OIDC_ALLOW_SIGNUP = $('adv-oidc-allow-signup').checked ? '' : 'false';
+    // Dasselbe Muster: der Server laesst die Passwort-Anmeldung zu, das Haekchen
+    // bestaetigt nur den Default. Und der abgewaehlte Zustand ist ohne SSO
+    // wirkungslos - deshalb steht er ausschliesslich in diesem Zweig.
+    S.AUTH_ALLOW_PASSWORD_LOGIN = $('adv-auth-password-login').checked ? '' : 'false';
+  } else {
     S.OIDC_ALLOW_SIGNUP = '';
     S.AUTH_ALLOW_PASSWORD_LOGIN = '';
   }
@@ -4922,7 +4957,8 @@ function renderReview() {
     S.DOCUMENT_STORAGE_WEBDAV_ALLOW_PRIVATE_NETWORK === 'true' && t('review.privateNetworkWebdav'),
   ].filter(Boolean);
   fillReviewGroup([
-    ['rv-oidc', S.OIDC_ISSUER ? setUp : ''],
+    // Home Assistant zeigt seine Adresse, wie die WebDAV-Zeilen ihre URL.
+    ['rv-oidc', S.OIDC_ISSUER ? setUp : S.HOMEASSISTANT_URL],
     ['rv-private-network', privateNet.length ? privateNet.join(', ') : t('review.off')],
     // Wie die Heimnetz-Zeile immer da, auch mit "Aus": ein Schalter, der
     // Skript aus dem Browser auf den Server laesst, gehoert auf die Pruefseite.

@@ -16,7 +16,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   OIDC provider still takes precedence. Home Assistant sends no email address, so an administrator
   can bind a member to a Home Assistant user ID in the member dialog, also for an account without a
   password. New accounts take the Home Assistant display name as username and always start as
-  members: a Home Assistant administrator is not automatically a household administrator.
+  members: a Home Assistant administrator is not automatically a household administrator. The web
+  installer asks for both addresses under single sign-on.
 - **Household members can sign in with passkeys without an external identity provider.** Add a
   passkey in account settings and sign in with your device. Accounts with two-factor
   authentication enabled still ask for a code, including when confirming passkey changes.

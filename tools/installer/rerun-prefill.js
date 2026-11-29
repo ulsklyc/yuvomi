@@ -49,6 +49,8 @@ export const PREFILL_FIELDS = [
   ['OIDC_TRUST_EMAIL_WITHOUT_VERIFIED_CLAIM', 'adv-oidc-trust-email', 'on'],
   ['OIDC_ALLOW_SIGNUP', 'adv-oidc-allow-signup', 'notFalse'],
   ['AUTH_ALLOW_PASSWORD_LOGIN', 'adv-auth-password-login', 'notFalse'],
+  ['HOMEASSISTANT_URL', 'ha-url', 'value'],
+  ['HOMEASSISTANT_INTERNAL_URL', 'ha-internal-url', 'value'],
   ['BACKUP_ENABLED', 'adv-backup-enable', 'notFalse'],
   ['BACKUP_SCHEDULE', 'adv-backup-schedule', 'value'],
   ['BACKUP_KEEP', 'adv-backup-keep', 'value'],
