@@ -762,6 +762,60 @@ test('passkey POST routes reject malformed input through their request schemas',
   } finally { await close(); }
 });
 
+// Every passkey route that checks the request Origin, with a schema-valid body.
+// The foreign Origin must stop at `passkeyOrigin`; the same request with the
+// configured Origin must get past it (another status or another reason).
+/** @type {{method:string, routePath:string, signedIn:boolean, body:(ctx:{passkeyId:number}) => object, path?:(ctx:{passkeyId:number}) => string, passed:{status:number, reason?:string}}[]} */
+const originCheckedRoutes = [
+  { method: 'POST', routePath: '/passkeys/login/options', signedIn: false, body: () => ({}), passed: { status: 200 } },
+  { method: 'POST', routePath: '/passkeys/login/verify', signedIn: false, body: () => ({ credential: { id: 'key', response: {} } }), passed: { status: 400, reason: 'passkey_failed' } },
+  { method: 'POST', routePath: '/passkeys/reauth/options', signedIn: true, body: () => ({}), passed: { status: 200 } },
+  { method: 'POST', routePath: '/passkeys/reauth/verify', signedIn: true, body: () => ({ method: 'password', password: 'wrong' }), passed: { status: 400, reason: 'passkey_failed' } },
+  { method: 'POST', routePath: '/passkeys/register/options', signedIn: true, body: () => ({}), passed: { status: 200 } },
+  { method: 'POST', routePath: '/passkeys/register/verify', signedIn: true, body: () => ({ credential: { id: 'key', response: {} }, name: 'Key' }), passed: { status: 400, reason: 'passkey_failed' } },
+  { method: 'DELETE', routePath: '/passkeys/:id', signedIn: true, path: ({ passkeyId }) => `/passkeys/${passkeyId}`, body: () => ({}), passed: { status: 200 } },
+];
+// Read-only routes that deliberately run without the Origin check.
+const originFreeRoutes = ['GET /passkeys/config', 'GET /passkeys'];
+
+test('the origin route table covers exactly the passkey routes with passkeyOrigin', async () => {
+  const { router } = await import('../server/auth.js');
+  const withOrigin = /** @type {string[]} */ ([]); const withoutOrigin = /** @type {string[]} */ ([]);
+  for (const layer of /** @type {any[]} */ (router.stack)) {
+    if (!layer.route?.path.startsWith('/passkeys')) continue;
+    const names = layer.route.stack.map((/** @type {any} */ l) => l.handle.name);
+    for (const method of Object.keys(layer.route.methods)) {
+      (names.includes('passkeyOrigin') ? withOrigin : withoutOrigin).push(`${method.toUpperCase()} ${layer.route.path}`);
+    }
+  }
+  assert.deepEqual(withOrigin.sort(), originCheckedRoutes.map(r => `${r.method} ${r.routePath}`).sort());
+  assert.deepEqual(withoutOrigin.sort(), [...originFreeRoutes].sort());
+});
+
+for (const entry of originCheckedRoutes) {
+  test(`${entry.method} ${entry.routePath} refuses a foreign Origin before its handler`, async () => {
+    const { hashPassword } = await import('../server/utils/password.js');
+    const person = user(); const password = 'Origin-test-password-123!';
+    database.prepare('UPDATE users SET password_hash = ? WHERE id = ?').run(await hashPassword(password), person.id);
+    await enroll(person);
+    const passkeyId = passkeys.list(database, person.id)[0].id;
+    const { route, close } = await httpFixture();
+    try {
+      if (entry.signedIn) assert.equal((await route('/login', 'POST', { username: person.username, password })).status, 200);
+      const path = entry.path ? entry.path({ passkeyId }) : entry.routePath;
+      const challenges = database.prepare('SELECT count(*) AS n FROM passkey_challenges').get().n;
+      const refused = await route(path, entry.method, entry.body({ passkeyId }), { Origin: 'https://evil.example.test' });
+      assert.equal(refused.status, 403, JSON.stringify(refused.data));
+      assert.equal(refused.data.reason, 'passkey_failed');
+      assert.equal(database.prepare('SELECT count(*) AS n FROM passkey_challenges').get().n, challenges, 'no challenge issued');
+      assert.equal(passkeys.list(database, person.id).length, 1, 'no passkey removed');
+      const passed = await route(path, entry.method, entry.body({ passkeyId }));
+      assert.equal(passed.status, entry.passed.status, JSON.stringify(passed.data));
+      assert.equal(passed.data.reason, entry.passed.reason);
+    } finally { await close(); }
+  });
+}
+
 test('TOTP activation preserves stale sign-in proof until reauthentication', async () => {
   const { hashPassword } = await import('../server/utils/password.js');
   const { generateCode } = await import('../server/utils/totp.js');
