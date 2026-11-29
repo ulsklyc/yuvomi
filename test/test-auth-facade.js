@@ -19,7 +19,11 @@
  *          is `<anon>`. A rate limiter (express-rate-limit attaches
  *          `resetKey`/`getKey`) has no stable name, so it is `rateLimit#N`,
  *          numbered by its first appearance in the router: a limiter taken
- *          away or swapped for another one changes the table.
+ *          away or swapped for another one changes the table. A `router.use`
+ *          layer reads `USE *` only without a mount path; the device gate
+ *          must see every path of the router.
+ *          Each load of the facade owns its limiters: exhausting the login
+ *          limiter of one load leaves the same client free at another load.
  *          A counter-check counts the registrations per method in the source
  *          of the auth layer (server/auth.js and server/auth/, read through
  *          test/helpers/auth-sources.js; routes register on `router` or, in a
@@ -36,6 +40,9 @@ process.env.DB_PATH = ':memory:';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, writeFileSync } from 'node:fs';
+import { once } from 'node:events';
+// @ts-expect-error express 5 ships no type declarations (TS7016)
+import express from 'express';
 import { readAuthSources } from './helpers/auth-sources.js';
 
 const EXPECTED_FILE = new URL('./auth-route-table.expected.json', import.meta.url);
@@ -88,7 +95,9 @@ function routeTable(router) {
       const chain = layer.route.stack.map((/** @type {any} */ l) => handlerName(l.handle, limiters));
       return `${methods.join(',')} ${layer.route.path} | ${chain.join(' ')}`;
     }
-    return `USE * | ${handlerName(layer.handle, limiters)}`;
+    // `*` only for a layer without mount path (Express marks it `slash`); a
+    // `router.use('/x', fn)` reads `USE <mount path>` and changes the table.
+    return `USE ${layer.slash ? '*' : '<mount path>'} | ${handlerName(layer.handle, limiters)}`;
   });
 }
 
@@ -162,10 +171,61 @@ test('the device gate is the first layer of the router', () => {
   assert.ok(first && !first.route, 'the first layer is router.use(...), no route');
 });
 
+test('the device gate has no mount path: it sees every path of the router', () => {
+  const [first] = facade.router.stack;
+  assert.equal(first.handle.name, 'deviceRouteGate', 'the first layer is the device gate');
+  const paths = ['/', '/x/y', ...facade.router.stack.filter((/** @type {any} */ l) => l.route).map((/** @type {any} */ l) => l.route.path)];
+  for (const path of paths) {
+    // match() writes params/path onto the layer: ask a throwaway copy.
+    assert.ok(first.match.call(Object.create(first), path), `the device gate runs for ${path}`);
+  }
+});
+
 test('the route table is stable across a second load of the facade', async () => {
   const again = await loadFacade();
   assert.notEqual(again.router, facade.router, 'the second load builds its own router');
   assert.deepEqual(routeTable(again.router), routeTable(facade.router));
+});
+
+/** The login limiter of a router: the rate limiter in front of POST /login. @param {any} router */
+function loginLimiterOf(router) {
+  const layer = router.stack.find((/** @type {any} */ l) => l.route?.path === '/login' && l.route.methods.post);
+  const handle = layer?.route.stack.map((/** @type {any} */ l) => l.handle).find((/** @type {any} */ h) => typeof h.resetKey === 'function');
+  assert.ok(handle, 'POST /login has a rate limiter');
+  return handle;
+}
+
+/**
+ * Sends `count` POSTs through `limiter` (a 401 behind it, so every attempt
+ * counts) from 127.0.0.1 and returns the statuses.
+ * @param {Function} limiter @param {number} count @returns {Promise<number[]>}
+ */
+async function statusesThrough(limiter, count) {
+  const app = express();
+  app.post('/probe', limiter, (/** @type {any} */ _req, /** @type {any} */ res) => res.status(401).json({ error: 'probe' }));
+  const server = app.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  try {
+    const { port } = /** @type {import('node:net').AddressInfo} */ (server.address());
+    const statuses = [];
+    for (let i = 0; i < count; i++) {
+      statuses.push((await fetch(`http://127.0.0.1:${port}/probe`, { method: 'POST' })).status);
+    }
+    return statuses;
+  } finally {
+    server.close();
+  }
+}
+
+test('a second load of the facade does not share the login limiter', async () => {
+  const first = loginLimiterOf(facade.router);
+  const second = loginLimiterOf((await loadFacade()).router);
+  assert.notEqual(first, second, 'each load creates its own limiters (createAuthLimiters per load)');
+  const max = parseInt(process.env.RATE_LIMIT_MAX_ATTEMPTS ?? '', 10) || 5;
+  const exhausted = await statusesThrough(first, max + 1);
+  assert.equal(exhausted.at(-1), 429, `the first load's limiter is exhausted after ${max} attempts`);
+  assert.deepEqual(await statusesThrough(second, 1), [401],
+    'the same client still passes the limiter of the second load');
 });
 
 test('registrations per method in the source match the route table', () => {

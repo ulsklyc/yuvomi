@@ -770,11 +770,11 @@ const serverSource = (rel) => readFileSync(new URL(rel, serverRoot), 'utf8');
 const EXPLAINED_REFUSALS = [
   // [Datei, Satzanfang, Grund] - der Grund steht hoechstens 160 Zeichen dahinter.
   ['middleware/csrf.js', 'Invalid CSRF token.', 'csrf_invalid'],
-  ['auth.js', 'A paired display cannot use the account routes.', 'display_account'],
+  ['auth/require-auth.ts', 'A paired display cannot use the account routes.', 'display_account'],
   ['auth.js', 'This account cannot sign in.', 'account_cannot_sign_in'],
   ['auth.js', 'Password login is disabled.', 'password_login_disabled'],
-  ['auth.js', 'Only a signed-in browser session can sign out other sessions.', 'browser_session_required'],
-  ['auth.js', 'Setup has already been completed.', 'setup_completed'],
+  ['auth/require-auth.ts', 'Only a signed-in browser session can sign out other sessions.', 'browser_session_required'],
+  ['auth/require-auth.ts', 'Setup has already been completed.', 'setup_completed'],
   ['auth.js', 'Two-factor authentication is required for this household.', 'required'],
   ['index.js', 'This account can only access Shared expenses.', 'split_guest_scope'],
   ['routes/tasks.js', 'This task is locked; only its creator and administrators can change it.', 'task_locked'],
