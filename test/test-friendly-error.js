@@ -310,9 +310,12 @@ test('jeder Fall hat seinen Satz in jeder Sprache, und der Server nennt ihn', ()
     // Seit Abschnitt G stehen die SSO-only-Absagen in server/auth/users-shared.ts.
     '../server/auth/users-shared.ts',
     // Die Absagen von Anmeldung, Einrichtung, Reset, Einladungen und OIDC
-    // stehen seit G4 in den Routenmodulen.
+    // stehen seit G4 in den Routenmodulen, die von Passkeys, Zwei-Faktor,
+    // Geraeten und API-Tokens seit G5.
     '../server/auth/routes/login.ts', '../server/auth/routes/reset.ts',
     '../server/auth/routes/invites.ts', '../server/auth/routes/oidc.ts',
+    '../server/auth/routes/passkeys.ts', '../server/auth/routes/two-factor.ts',
+    '../server/auth/routes/devices.ts', '../server/auth/routes/api-tokens.ts',
     // Seite Wandtablets (#1909); die echte Antwort misst test:display-account.
     '../server/routes/displays.js',
     // Kalender-Sync und Kalender-Abos (#1909); die echte Antwort misst
