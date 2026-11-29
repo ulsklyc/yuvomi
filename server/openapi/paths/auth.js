@@ -984,7 +984,8 @@ const CASE_REASONS = {
   '/api/v1/auth/login': {
     post: '`account_cannot_sign_in` (403, the account is deactivated or may not sign in), `password_login_disabled` (403, password login is turned off for this instance)',
   },
-  '/api/v1/auth/2fa/enable': { post: INVALID_CODE },
+  '/api/v1/auth/2fa/enable': { post: `${INVALID_CODE}, `
+    + '`no_pending_setup` (409, no setup was started), `already_enabled` (409, two-factor authentication is already turned on)' },
   // #1909: was die Anmeldeseite und das Konto-Blatt unterscheiden.
   '/api/v1/auth/2fa/verify': { post: '`two_factor_no_pending_sign_in` (401, no sign-in is waiting for a code, or it has expired), `account_cannot_sign_in` (403, the account is deactivated or may not sign in)' },
   '/api/v1/auth/2fa/setup': { post: '`already_enabled` (409, two-factor authentication is already turned on)' },
