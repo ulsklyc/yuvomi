@@ -1405,3 +1405,21 @@ test('R23: ohne etwas zu waehlen steht keine Aufforderung in der Spalte', async 
   const md = readFileSync(new URL('../public/utils/master-detail.js', import.meta.url), 'utf8');
   assert.match(md, /<div class="split-view__empty" data-md-empty>/);
 });
+
+// #2874: Liste -> Kanban liess in Firefox die Detailspalte stehen. Die
+// Aufgabenseite bleibt Container (`tasks-page`) und verliert beim Wechsel nur
+// den Namen `module-surface`; Firefox (161) wertet die Abfrage dann nicht neu
+// aus, das Raster und die Spalte blieben stehen (gemessen: 551px, `grid`).
+// Eine Selektor-Regel ausserhalb der Abfrage sieht den Klassenwechsel in jedem
+// Browser und setzt beides zurueck.
+test('#2874: ausserhalb von Liste + Detail setzt eine Regel ohne Container-Abfrage Spalte und Raster zurueck', () => {
+  const layout = readFileSync(new URL('../public/styles/layout.css', import.meta.url), 'utf8');
+  const base = (/** @type {string} */ part) => [...eachRule(layout)]
+    .filter((r) => !r.at.length && r.selector.split(',').some((s) => new RegExp(`:not\\(\\.app-page--list-detail\\)\\s+${part.replace(/\./g, '\\.')}$`).test(s.trim())))
+    .map((r) => r.body).join(';');
+  assert.match(base('.split-view__detail'), /display:\s*none/, 'die Detailspalte geht');
+  const view = base('.split-view');
+  assert.match(view, /display:\s*flex/, 'die Huelle ist wieder die Flex-Spalte');
+  assert.match(view, /max-inline-size:\s*none/, 'ohne den Deckel der Spaltenform: das Brett nimmt die volle Breite');
+  assert.match(view, /margin-inline:\s*0/, 'und ohne die Zentrierung');
+});
