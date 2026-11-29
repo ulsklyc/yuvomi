@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- **An administrator who loses the role or is deactivated while a member's new password is hashed no longer changes that member.** Editing a member checked the right when the request arrived and wrote after the hash; it now asks again at the write and answers like a request sent after the change (403, or 401 for a deactivated account). The same check now stops a sign-in from opening a session when the password changes while it is verified, and stops the SSO link from writing back a session that was signed out meanwhile. Thanks @nikitabhagat2307-prog for the report and the first fix (#2639).
+
 ## [2.96.0] - 2026-11-26
 
 ### Foundation

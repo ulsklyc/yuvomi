@@ -63,7 +63,7 @@ import {
   userForRequest,
 } from './authorize/index.ts';
 import { isAdminRequest, requireAdmin, sendNotAuthenticated } from './middleware/require-admin.js';
-import { gateRefusalNow } from './middleware/gate-now.js';
+import { gateRefusalNow, RefusedNowError } from './middleware/gate-now.js';
 import { resolveRequestModuleAccess } from './authorize/index.ts';
 import { actorForAccount, authorize } from './authorize/index.ts';
 import { EMAIL_IN_USE_MESSAGE, emailsTakenByOtherAccounts, storedAccountEmails } from './services/contact-identity.js';
@@ -1923,16 +1923,31 @@ router.post('/login', loginLimiter, validateRequest(), async (req, res) => {
   // traegt: zwischen Lesen und Schreiben liegt die Hash-Berechnung (ein
   // await), und ein in diesem Fenster gesetztes neues Passwort darf das alte
   // nicht ueberschreiben.
+  let provenHash = user.password_hash;
   if (needsRehash) {
     try {
       const migrated = await hashPassword(password);
       const info = db.get()
         .prepare('UPDATE users SET password_hash = ? WHERE id = ? AND password_hash = ?')
         .run(migrated, user.id, user.password_hash);
-      if (info.changes === 1) log.info('Password hash migrated to Argon2id', { userId: user.id });
+      if (info.changes === 1) {
+        provenHash = migrated;
+        log.info('Password hash migrated to Argon2id', { userId: user.id });
+      }
     } catch (rehashErr) {
       log.error('Password hash migration failed:', rehashErr.message);
     }
+  }
+
+  // Das Passwort gilt am Schreiben der Sitzung, nicht beim Lesen der Zeile
+  // (#2626): Pruefen und Umschreiben sind awaits. Wurde das Passwort dazwischen
+  // geaendert (Reset, Admin, eigene Aenderung - jede beendet die Sitzungen des
+  // Kontos), ist das eben bewiesene keins mehr, und eine jetzt entstehende
+  // Sitzung ueberlebte das Abmelden. Ab hier bis zur Sitzung kein await mehr.
+  const hashNow = db.get().prepare('SELECT password_hash FROM users WHERE id = ?').get(user.id)?.password_hash;
+  if (hashNow !== provenHash) {
+    log.warn('Login failed', { ip: req.ip, username, reason: 'password_changed_during_sign_in' });
+    return res.status(401).json({ error: 'Invalid credentials.', code: 401 });
   }
 
   if (!canSignIn(db.get(), user.id)) {
@@ -2576,6 +2591,22 @@ async function beginOidcFlow(req, config, extra = {}) {
   // wiederholen (RFC 6749, 4.1.3) und leitet ihn deshalb nicht neu her (#1768).
   const redirectUri = process.env.OIDC_REDIRECT_URI;
 
+  // Ein angemeldeter Lauf (Verknuepfen) speichert die GANZE Sitzung zurueck,
+  // und `set()` ist ein INSERT OR REPLACE (#2626): wurde sie waehrend der
+  // awaits widerrufen ("Auf anderen Geraeten abmelden", Passwortwechsel,
+  // Deaktivieren), legte das Speichern die geloeschte Zeile neu an. Gefragt
+  // wird im selben synchronen Schritt wie das Speichern; die Absage ist die
+  // 401 von requireAuth, und die Sitzung bleibt unberuehrt (kein Speichern).
+  if (/** @type {{ linkUserId?: number }} */ (extra).linkUserId) {
+    const sessionNow = db.get()
+      .prepare('SELECT 1 FROM sessions WHERE sid = ? AND expired_at > ?')
+      .get(req.sessionID, Date.now());
+    const refusedNow = sessionNow
+      ? gateRefusalNow(db.get(), req)
+      : (/** @type {any} */ r) => sendNotAuthenticated(r);
+    if (refusedNow) throw new RefusedNowError(refusedNow);
+  }
+
   req.session.oidc = { state, nonce, codeVerifier, redirectUri, ...extra };
 
   await new Promise((resolve, reject) =>
@@ -2652,6 +2683,7 @@ router.post('/oidc/link/start', requireAuth, csrfMiddleware, validateRequest(), 
 
     res.json({ url: await beginOidcFlow(req, config, { linkUserId: req.authUserId }) });
   } catch (err) {
+    if (err instanceof RefusedNowError) return err.respond(res);
     // Wie bei /oidc/start: hier nur die Diagnose, die Antwort gibt der zentrale Handler.
     log.error('OIDC link start error:', describeOidcError(err));
     throw err;
@@ -4105,15 +4137,21 @@ router.patch('/users/:id', requireAuth, requireAdmin, csrfMiddleware, validateRe
     // (#2612). A better-sqlite3 transaction is synchronous and cannot hold an
     // `await`, so check and write can never be split again by a yield point.
     const refusal = withTx(db.get(), () => {
+      // Das Recht gilt am Schreiben, nicht am Eingang (#2626, wie POST /users
+      // #2947): wer waehrend des Hashens die Administratorrolle verlor oder
+      // deaktiviert wurde, schreibt nichts und bekommt die Antwort des Gates.
+      const refusedNow = gateRefusalNow(db.get(), req, { admin: true });
+      if (refusedNow) return { refusedNow };
+
       // Dieselben Gruende wie beim Entfernen (#1909): die Verwaltung sagt den
       // Satz dazu, auch wenn ein Admin sich selbst herabstuft.
       const adminError = assertAdminWouldRemain(userId, nextRole);
-      if (adminError) return { error: adminError, code: 400, reason: 'last_admin' };
+      if (adminError) return { body: { error: adminError, code: 400, reason: 'last_admin' } };
 
       // Dieselbe Frage fuer den SSO-Zustand: eine Herabstufung darf den Riegel
       // des Haushalts nicht nebenbei aufmachen (#847).
       const ssoAdminError = assertSsoAdminWouldRemain(userId, nextRole);
-      if (ssoAdminError) return { error: ssoAdminError, code: 400, reason: 'last_sso_admin' };
+      if (ssoAdminError) return { body: { error: ssoAdminError, code: 400, reason: 'last_sso_admin' } };
 
       db.get().prepare(`
         UPDATE users
@@ -4142,7 +4180,8 @@ router.patch('/users/:id', requireAuth, requireAdmin, csrfMiddleware, validateRe
       }
       return null;
     });
-    if (refusal) return res.status(400).json(refusal);
+    if (refusal?.refusedNow) return refusal.refusedNow(res);
+    if (refusal?.body) return res.status(400).json(refusal.body);
 
     if (newPasswordHash) {
       invalidateUserSessions(userId, req.sessionID);
