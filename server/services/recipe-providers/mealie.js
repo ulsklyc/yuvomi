@@ -83,14 +83,23 @@ function formatQuantity(quantity, unit) {
  * Mealies recipeIngredient-Objekt (quantity/unit/food getrennt) auf das flache
  * name/quantity/category-Schema von recipe_ingredients abbilden. Ohne verknüpftes
  * food (freie Texteingabe in Mealie) übernimmt display/originalText die komplette
- * Zeile als Name, Menge bleibt leer - sie steckt dann schon im Text. Nur intern
- * gebraucht (innerhalb getRecipe()), kein anderes Modul importiert diese Funktion.
+ * Zeile als Name, Menge bleibt leer - sie steckt dann schon im Text. Zeigt die
+ * Zutat auf ein anderes Rezept (food null, referencedRecipe gesetzt), hielte
+ * display nur Menge und Einheit ("500 Gramm"); der Name kommt dann aus dem
+ * Rezept (#2823). Die Notiz der Zeile ("red, small") steht in Klammern hinter
+ * dem Namen, damit sie im Rezept und auf der Einkaufsliste ankommt (#2875);
+ * eine Freitextzeile traegt sie schon in display. Nur intern gebraucht
+ * (innerhalb getRecipe()), kein anderes Modul importiert diese Funktion.
  */
 function flattenIngredient(ing) {
   const foodName = ing.food?.name?.trim();
-  const name = foodName || (ing.display || ing.originalText || '').trim() || '?';
-  const quantity = foodName ? formatQuantity(ing.quantity, ing.unit) : null;
-  const category = categorizeIngredient({ labelName: ing.food?.label?.name, foodName });
+  const linkedName = foodName || ing.referencedRecipe?.name?.trim();
+  const note = typeof ing.note === 'string' ? ing.note.trim() : '';
+  const name = linkedName
+    ? (note ? `${linkedName} (${note})` : linkedName)
+    : (ing.display || ing.originalText || '').trim() || '?';
+  const quantity = linkedName ? formatQuantity(ing.quantity, ing.unit) : null;
+  const category = categorizeIngredient({ labelName: ing.food?.label?.name, foodName: linkedName });
   return { name, quantity, category };
 }
 
@@ -100,21 +109,29 @@ function flattenIngredient(ing) {
  * Frontend per textContent mit white-space: pre-wrap gezeigt - Markdown (etwa
  * fette Titel) bliebe dort als Sternchen stehen, HTML als Tag (#2558). Deshalb
  * laeuft jeder Text durch markupToText(), dann: Beschreibung, eine Leerzeile,
- * je Schritt "N. Titel: Text". Leerzeilen INNERHALB eines Schritts fallen weg,
- * damit die Nummern die einzige Gliederung bleiben. Leere Schritte (auch einer,
- * der nur ein Bild war) fallen raus und zählen nicht mit; nichts von beidem
- * ergibt null wie bisher.
+ * je Schritt "N. Ueberschrift: Text". Mealie trennt die Abschnittsueberschrift
+ * (`title`) von der Schrittueberschrift (`summary`, #2822): der Abschnitt steht
+ * als eigene Zeile vor seinem Schritt, die Nummern laufen ueber Abschnitte
+ * weiter wie in Mealie. Ein Schritt, der nur einen Abschnitt traegt, bleibt ein
+ * nummerierter Schritt mit diesem Wort. Leerzeilen INNERHALB eines Schritts
+ * fallen weg, damit die Nummern die einzige Gliederung bleiben. Leere Schritte
+ * (auch einer, der nur ein Bild war) fallen raus und zählen nicht mit; nichts
+ * von beidem ergibt null wie bisher.
  */
 function composeNotes(description, instructions) {
-  const steps = (Array.isArray(instructions) ? instructions : [])
-    .map((step) => {
-      const title = markupToText(step?.title).replace(/\s+/g, ' ');
-      const text = markupToText(step?.text).replace(/\n{2,}/g, '\n');
-      return title && text ? `${title}: ${text}` : title || text;
-    })
-    .filter(Boolean)
-    .map((line, i) => `${i + 1}. ${line}`);
-  const parts = [markupToText(description), steps.join('\n')].filter(Boolean);
+  const lines = [];
+  let number = 0;
+  for (const step of Array.isArray(instructions) ? instructions : []) {
+    const section = markupToText(step?.title).replace(/\s+/g, ' ');
+    const summary = markupToText(step?.summary).replace(/\s+/g, ' ');
+    const text = markupToText(step?.text).replace(/\n{2,}/g, '\n');
+    const body = summary && text ? `${summary}: ${text}` : summary || text;
+    if (!body && !section) continue;
+    if (body && section) lines.push(section);
+    number += 1;
+    lines.push(`${number}. ${body || section}`);
+  }
+  const parts = [markupToText(description), lines.join('\n')].filter(Boolean);
   return parts.length ? parts.join('\n\n') : null;
 }
 
@@ -127,7 +144,7 @@ export class MealieAdapter {
     // auch wenn es sich bei Mealie nicht geaendert hat (recipe-provider-sync.js,
     // syncStamp). 2 = Zubereitungsschritte in notes (#2363), 3 = Schritte als
     // Klartext statt Markdown/HTML und Portionen aus recipeServings (#2558).
-    this.mirrorFormat = 3;
+    this.mirrorFormat = 4;
     this.base = String(account.base_url || '').replace(/\/+$/, '');
     this.token = account.api_token;
     // `base_url` muss vom Server aus erreichbar sein (z. B. ein Docker-internes
