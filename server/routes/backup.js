@@ -221,16 +221,20 @@ router.post(
         },
       });
     } catch (err) {
-      // Ein erwarteter Befund (mit `reason`) geht nur als Meldung ins Log - sie
-      // nennt nie einen Schluessel. Alles andere samt Stack, wie bisher.
-      if (err?.reason) log.warn(`Database restore failed: ${err.message}`);
-      else log.error('Database restore failed:', err);
-      const message = err?.message || 'Database restore failed.';
+      // NUR EIN RESTORE-BEFUND IST EINE ANTWORT (#2692). Ein Fehler mit `reason`
+      // (restoreError in server/db/restore.ts) traegt einen eigenen Satz ohne
+      // Schluessel und geht als Meldung ins Log. Alles andere - Dateisystem
+      // (`mkdtemp`, `writeFile`), SQLite, ein gescheiterter Rueckweg - ist kein
+      // Fall der Anfrage: der zentrale Fehlerhandler antwortet 500 mit festem
+      // Satz und schreibt den Text samt Stack ins Log. Bis hier ging er als 400
+      // mit seinem Text hinaus, samt absolutem Pfad oder SQL.
+      if (!err?.reason) throw err;
+      log.warn(`Database restore failed: ${err.message}`);
       // Ein zweiter Restore, waehrend der erste laeuft, ist ein Konflikt, keine kaputte Anfrage.
       // 409: ein anderer Restore laeuft. 503: noch laufende Arbeit, der Restore
       // hat nach seiner Frist aufgegeben, ohne etwas zu aendern (#1431).
-      const status = err?.reason === 'restore_in_progress' ? 409 : err?.reason === 'restore_busy' ? 503 : 400;
-      res.status(status).json({ error: message, code: status, ...(err?.reason ? { reason: err.reason } : {}) });
+      const status = err.reason === 'restore_in_progress' ? 409 : err.reason === 'restore_busy' ? 503 : 400;
+      res.status(status).json({ error: err.message, code: status, reason: err.reason });
     } finally {
       // Der Schluessel lebt nur fuer diesen Restore.
       backupKey?.fill(0);
