@@ -710,9 +710,6 @@ router.post('/passkeys/register/options', requireAuth, csrfMiddleware, recentPas
     res.json({ data: await passkeys.beginRegistration(db.get(), user, req.sessionID) });
   } catch (error) { passkeyAuthFailure(req, res, error, 'registration'); }
 });
-router.get('/me/sign-in-changes', requireAuth, requireBrowserSession('signInChanges'), validateRequest(), (/** @type {PasskeyRequest} */ req, /** @type {PasskeyResponse} */ res) => {
-  res.set('Cache-Control', 'no-store').json({ data: listSignInChanges(db.get(), req.authUserId) });
-});
 router.post('/passkeys/register/verify', requireAuth, csrfMiddleware, recentPasskeySession, passkeyOrigin, validateRequest(), async (/** @type {PasskeyRequest} */ req, /** @type {PasskeyResponse} */ res) => {
   try {
     const database = db.get();
@@ -737,7 +734,7 @@ router.delete('/passkeys/:id', requireAuth, csrfMiddleware, validateRequest(), r
     const ended = withTx(database, () => {
       if (!Number.isSafeInteger(id) || id <= 0 || !passkeys.remove(database, req.authUserId, id)) return null;
       recordSignInChange(database, req.authUserId, 'passkey_removed', req.get('User-Agent'));
-      return invalidateUserSessions(req.authUserId, req.sessionID);
+      return invalidateUserSessions(req.authUserId, req.sessionID, database);
     });
     if (ended === null) return res.status(404).json({ error: 'Passkey not found.', code: 404 });
     res.json({ data: { ok: true, ended } });
@@ -2026,6 +2023,10 @@ router.get('/me', requireAuth, validateRequest(), (req, res) => {
   });
 });
 
+router.get('/me/sign-in-changes', requireAuth, requireBrowserSession('signInChanges'), validateRequest(), (/** @type {PasskeyRequest} */ req, /** @type {PasskeyResponse} */ res) => {
+  res.set('Cache-Control', 'no-store').json({ data: listSignInChanges(db.get(), req.authUserId) });
+});
+
 /**
  * POST /api/v1/auth/onboarding-seen
  * Merkt das Konto als "hat den aktuellen Onboarding-Rundgang gesehen" vor -
@@ -3193,7 +3194,7 @@ router.patch('/users/:id', requireAuth, requireAdmin, csrfMiddleware, validateRe
     res.json({ user: publicUser(updated) });
     if (passwordChanged) {
       const fingerprint = userId === req.authUserId ? req.get('X-Push-Subscription-Fingerprint') : undefined;
-      sendSignInChangePush(db.get(), userId, 'password_changed', fingerprint);
+      sendSignInChangePush(database, userId, 'password_changed', fingerprint);
     }
   } catch (err) {
     if (err.message && err.message.includes('UNIQUE constraint')) {
