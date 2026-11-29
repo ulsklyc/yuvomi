@@ -384,6 +384,16 @@ test('#2773: bearbeiten - ein ueber den Geburtstag verknuepfter Kontakt ohne eig
   assert.match(content, /contacts\.birthdayLinkedHint/, 'der Hinweis nennt, wo es geaendert wird');
   assert.match(content, /id="cm-birthday-open"/, 'und den Weg dorthin');
   assert.doesNotMatch(content, /id="cm-birthday"/, 'kein Eingabefeld, das ein zweites Datum anlegt');
+  // Abgeschaltetes Modul: der Router leitet /birthdays um, der Knopf waere eine Sackgasse.
+  const yuvomi = globalThis.window.yuvomi;
+  globalThis.window.yuvomi = { ...yuvomi, isModuleDisabled: (/** @type {string} */ m) => m === 'birthdays' };
+  try {
+    const aus = contacts.buildContactForm({ mode: 'edit', contact: verknuepft }).content;
+    assert.match(aus, /id="cm-birthday-linked"/, 'das Datum bleibt sichtbar');
+    assert.doesNotMatch(aus, /id="cm-birthday-open"/, 'ohne Modul kein Weg dorthin');
+  } finally {
+    globalThis.window.yuvomi = yuvomi;
+  }
 
   const eigen = contacts.buildContactForm({ mode: 'edit', contact: { ...verknuepft, birthday: '1985-11-03', birthday_year_unknown: 0 } });
   assert.match(eigen.content, /id="cm-birthday"/, 'ein eigenes Datum bleibt im Feld bearbeitbar');

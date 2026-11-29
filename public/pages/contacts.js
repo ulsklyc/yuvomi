@@ -1612,7 +1612,8 @@ function buildContactForm({ mode, contact = null }) {
   // die Leseansicht dessen Datum (renderContactDetail). Das Formular stand hier
   // leer. Jetzt steht das Datum als Text da, mit dem Weg dorthin, wo es
   // gepflegt wird; Speichern schickt kein `birthday`, das Datum behaelt so
-  // genau eine Quelle.
+  // genau eine Quelle. Den Knopf dorthin gibt es nur, wo die Seite aufgeht
+  // (mayOpenBirthdays, wie in der Leseansicht).
   const linkedBirthday = isEdit && !contact.birthday && contact.birthday_id && contact.birthday_link_date
     ? contact : null;
 
@@ -1626,9 +1627,9 @@ function buildContactForm({ mode, contact = null }) {
       <span class="form-label">${t('contacts.birthdayLabel')}</span>
       <p>${esc(birthDateText(linkedBirthday.birthday_link_date, linkedBirthday.birthday_link_year_unknown))}</p>
       <p class="form-hint">${t('contacts.birthdayLinkedHint')}</p>
-      <button type="button" class="btn btn--ghost btn--sm" id="cm-birthday-open">
+      ${mayOpenBirthdays() ? `<button type="button" class="btn btn--ghost btn--sm" id="cm-birthday-open">
         <i data-lucide="cake" class="icon-sm" aria-hidden="true"></i>${t('contacts.showBirthday')}
-      </button>
+      </button>` : ''}
     </div>` : birthDateFieldHtml({
       id: 'cm-birthday',
       label: t('contacts.birthdayLabel'),
