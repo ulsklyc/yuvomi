@@ -296,7 +296,8 @@ test('verschraenkte Tausche: der Wert reist je Aufruf, nicht ueber geteilten Zus
     await aMayGo;
   };
 
-  const shipped = await getConfig();
+  // Hier laeuft der OIDC-Ablauf, nie der Home-Assistant-Zweig von getConfig().
+  const shipped = /** @type {import('openid-client').Configuration} */ (await getConfig());
   const config = new oidcClient.Configuration(shipped.serverMetadata(), 'yuvomi-client', undefined, waitingAuth);
   config[oidcClient.customFetch] = shipped[oidcClient.customFetch];
   assert.equal(typeof config[oidcClient.customFetch], 'function', 'Vorbedingung: der Haken der ausgelieferten Configuration geht mit');

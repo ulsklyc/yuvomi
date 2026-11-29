@@ -45,6 +45,12 @@ import { startTestServer, cookieHeader } from './server-ready.js';
 
 /** Was der Anbieter beim naechsten Callback liefert. */
 let idp = { claims: {}, userinfo: {} };
+/**
+ * Laeuft einmal im await von `calculatePKCECodeChallenge` - also zwischen dem
+ * Eingang von `/oidc/link/start` und dem Speichern der Sitzung (#2626).
+ * @type {null | (() => void)}
+ */
+let duringPkce = null;
 
 // `namedExports` statt `exports`: die CI faehrt Node 22 und 24, dort gibt es nur
 // diese Form; neuere Node-Versionen warnen, fuehren sie aber aus.
@@ -55,7 +61,12 @@ mock.module('openid-client', {
     randomState: () => 'test-state',
     randomNonce: () => 'test-nonce',
     randomPKCECodeVerifier: () => 'test-verifier',
-    calculatePKCECodeChallenge: async () => 'test-challenge',
+    calculatePKCECodeChallenge: async () => {
+      const during = duringPkce;
+      duringPkce = null;
+      if (during) during();
+      return 'test-challenge';
+    },
     buildAuthorizationUrl: () => new URL('https://idp.example/authorize'),
     authorizationCodeGrant: async () => ({ access_token: 'test-access-token', claims: () => idp.claims }),
     fetchUserInfo: async () => idp.userinfo,
@@ -637,6 +648,38 @@ test('SSO-Verknuepfung: ein laufender Verknuepfungs-Lauf bindet einem Ehemaligen
   assert.equal(callback.headers.get('location'), '/settings/personal/account?oidc_link_error=user_gone');
   assert.equal(row(u.id).oidc_sub, null, 'keine neue Bindung');
   assert.equal(count("SELECT COUNT(*) AS n FROM users WHERE oidc_sub = 'sub-late-link'"), 0);
+});
+
+test('SSO-Verknuepfung: eine waehrend des Starts widerrufene Sitzung legt das Speichern nicht neu an (#2626)', async () => {
+  const u = /** @type {any} */ (await member('Widerrufen beim Start'));
+  await u.login();
+  assert.equal(sessionsOf(u.id), 1, 'Vorbedingung: eine Sitzung');
+  // "Auf anderen Geraeten abmelden" oder ein Passwortwechsel, waehrend der
+  // Lauf noch rechnet: die Zeile verschwindet, das Konto bleibt aktiv.
+  duringPkce = () => {
+    for (const r of /** @type {any[]} */ (db.prepare('SELECT sid, sess FROM sessions').all())) {
+      if (JSON.parse(r.sess).userId === u.id) db.prepare('DELETE FROM sessions WHERE sid = ?').run(r.sid);
+    }
+  };
+  const started = await u.call('POST', '/auth/oidc/link/start');
+  assert.equal(duringPkce, null, 'Vorbedingung: der Widerruf lief im await');
+  assert.deepEqual([started.status, started.body], [401, { error: 'Not authenticated.', code: 401 }], 'die Antwort von requireAuth');
+  assert.equal(sessionsOf(u.id), 0, 'die widerrufene Sitzung steht nicht wieder da');
+  assert.equal((await u.call('GET', '/auth/me')).status, 401);
+});
+
+test('SSO-Verknuepfung: ein waehrend des Starts deaktiviertes Konto bekommt die 401, keine Sitzung (#2626)', async () => {
+  const u = /** @type {any} */ (await member('Deaktiviert beim Start'));
+  await u.login();
+  duringPkce = () => {
+    db.prepare("UPDATE users SET deactivated_at = '2059-01-01T00:00:00Z' WHERE id = ?").run(u.id);
+  };
+  const started = await u.call('POST', '/auth/oidc/link/start');
+  assert.equal(duringPkce, null, 'Vorbedingung: das Deaktivieren lief im await');
+  assert.deepEqual([started.status, started.body], [401, { error: 'Not authenticated.', code: 401 }]);
+  const linking = /** @type {any[]} */ (db.prepare('SELECT sess FROM sessions').all())
+    .filter((r) => JSON.parse(r.sess).oidc?.linkUserId === u.id);
+  assert.equal(linking.length, 0, 'kein Lauf in einer Sitzung gespeichert');
 });
 
 test('ein schon deaktiviertes Konto wird beim erneuten Entfernen wieder abgeraeumt', async () => {
