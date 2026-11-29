@@ -112,7 +112,7 @@ function flattenIngredient(ing) {
  * je Schritt "N. Ueberschrift: Text". Mealie trennt die Abschnittsueberschrift
  * (`title`) von der Schrittueberschrift (`summary`, #2822): der Abschnitt steht
  * als eigene Zeile vor seinem Schritt, die Nummern laufen ueber Abschnitte
- * weiter wie in Mealie. Ein Schritt, der nur einen Abschnitt traegt, bleibt ein
+ * weiter wie in Mealie, derselbe Abschnitt auf Folgeschritten steht nur einmal. Ein Schritt, der nur einen Abschnitt traegt, bleibt ein
  * nummerierter Schritt mit diesem Wort. Leerzeilen INNERHALB eines Schritts
  * fallen weg, damit die Nummern die einzige Gliederung bleiben. Leere Schritte
  * (auch einer, der nur ein Bild war) fallen raus und zählen nicht mit; nichts
@@ -121,13 +121,16 @@ function flattenIngredient(ing) {
 function composeNotes(description, instructions) {
   const lines = [];
   let number = 0;
+  let lastSection = '';
   for (const step of Array.isArray(instructions) ? instructions : []) {
     const section = markupToText(step?.title).replace(/\s+/g, ' ');
     const summary = markupToText(step?.summary).replace(/\s+/g, ' ');
     const text = markupToText(step?.text).replace(/\n{2,}/g, '\n');
     const body = summary && text ? `${summary}: ${text}` : summary || text;
     if (!body && !section) continue;
-    if (body && section) lines.push(section);
+    // Ein Abschnitt steht einmal, auch wenn Mealie ihn auf Folgeschritten wiederholt.
+    if (body && section && section !== lastSection) lines.push(section);
+    if (section) lastSection = section;
     number += 1;
     lines.push(`${number}. ${body || section}`);
   }
@@ -143,7 +146,9 @@ export class MealieAdapter {
     // provider_updated_at und holt so jedes schon gespiegelte Rezept einmal neu,
     // auch wenn es sich bei Mealie nicht geaendert hat (recipe-provider-sync.js,
     // syncStamp). 2 = Zubereitungsschritte in notes (#2363), 3 = Schritte als
-    // Klartext statt Markdown/HTML und Portionen aus recipeServings (#2558).
+    // Klartext statt Markdown/HTML und Portionen aus recipeServings (#2558),
+    // 4 = Abschnitt und Schrittueberschrift in notes, Name eines verknuepften
+    // Rezepts, Zutatennotiz in Klammern (#2822, #2823, #2875).
     this.mirrorFormat = 4;
     this.base = String(account.base_url || '').replace(/\/+$/, '');
     this.token = account.api_token;

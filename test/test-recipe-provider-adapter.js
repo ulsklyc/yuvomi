@@ -66,7 +66,10 @@ function mockHandler(fn) {
   handler = fn;
 }
 
-/** @param {import('node:http').ServerResponse} res @param {unknown} body */
+/**
+ * @param {import('node:http').ServerResponse} res
+ * @param {unknown} body
+ */
 function sendJson(res, body, status = 200) {
   const buf = Buffer.from(JSON.stringify(body));
   res.writeHead(status, { 'Content-Type': 'application/json', 'Content-Length': buf.length });
@@ -217,6 +220,19 @@ test('getRecipe: Abschnitt (title) als eigene Zeile, Schrittueberschrift (summar
   })));
   const recipe = await new MealieAdapter(account).getRecipe('mit-schritten');
   assert.equal(recipe.notes, 'Dough\n1. Preheat oven: Preheat to 180 °C.\n2. Bake base: Bake 20 minutes.\nFilling\n3. Mix everything.\n4. Rest');
+});
+
+test('getRecipe: derselbe Abschnitt auf Folgeschritten steht nur einmal (#2822)', async () => {
+  mockHandler((req, res) => sendJson(res, mealieDetail({
+    description: null,
+    recipeInstructions: [
+      { title: 'Dough', text: 'Mix.' },
+      { title: 'Dough', text: 'Knead.' },
+      { title: 'Filling', text: 'Stir.' },
+    ],
+  })));
+  const recipe = await new MealieAdapter(account).getRecipe('mit-schritten');
+  assert.equal(recipe.notes, 'Dough\n1. Mix.\n2. Knead.\nFilling\n3. Stir.');
 });
 
 test('MealieAdapter: mirrorFormat >= 4, damit Bestandsspiegel Notizen, verknuepfte Rezepte und Abschnitte einmal nachholen (#2822, #2823, #2875)', () => {
