@@ -1405,6 +1405,7 @@
         "birthdaySuggestSameDate": "Koppla till {{name}}? Samma födelsedag, annat namn.",
         "linkedToBirthday": "Kopplad till födelsedagen.",
         "birthdayHint": "Visas också i kalendern via födelsedagsimporten.",
+        "birthdayLinkedHint": "Kommer från modulen Födelsedagar och ändras där.",
         "phonePlaceholder": "+46 …",
         "phonePreview": "Förhandsvisning: {{value}}",
         "phoneImplausible": "Det här numret verkar ofullständigt - det sparas ändå.",

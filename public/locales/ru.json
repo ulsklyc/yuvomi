@@ -1571,6 +1571,7 @@
         "birthdaySuggestSameDate": "Связать с {{name}}? Тот же день рождения, другое имя.",
         "linkedToBirthday": "Связано с днём рождения.",
         "birthdayHint": "Через импорт дней рождения появляется и в календаре.",
+        "birthdayLinkedHint": "Берётся из модуля «Дни рождения» и меняется там.",
         "phonePlaceholder": "+7 …",
         "phonePreview": "Предпросмотр: {{value}}",
         "phoneImplausible": "Этот номер выглядит неполным - он всё равно будет сохранён.",

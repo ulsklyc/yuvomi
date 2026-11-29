@@ -1405,6 +1405,7 @@
         "birthdaySuggestSameDate": "Lier à {{name}} ? Même anniversaire, autre nom.",
         "linkedToBirthday": "Lié à l’anniversaire.",
         "birthdayHint": "Apparaît aussi dans le calendrier via l'import des anniversaires.",
+        "birthdayLinkedHint": "Provient du module Anniversaires et se modifie là-bas.",
         "phonePlaceholder": "+33 …",
         "phonePreview": "Aperçu : {{value}}",
         "phoneImplausible": "Ce numéro semble incomplet - il sera tout de même enregistré.",

@@ -1405,6 +1405,7 @@
         "birthdaySuggestSameDate": "Liên kết với {{name}}? Cùng ngày sinh, khác tên.",
         "linkedToBirthday": "Đã liên kết với sinh nhật.",
         "birthdayHint": "Cũng xuất hiện trong lịch qua tính năng nhập sinh nhật.",
+        "birthdayLinkedHint": "Lấy từ mô-đun Sinh nhật và được thay đổi tại đó.",
         "phonePlaceholder": "+84 …",
         "phonePreview": "Xem trước: {{value}}",
         "phoneImplausible": "Số này có vẻ chưa đầy đủ - nó vẫn sẽ được lưu.",

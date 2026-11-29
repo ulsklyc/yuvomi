@@ -1424,6 +1424,7 @@
         "birthdaySuggestSameDate": "با {{name}} پیوند داده شود؟ همان تاریخ تولد، با نامی دیگر.",
         "linkedToBirthday": "به تولد پیوند داده شد.",
         "birthdayHint": "از طریق واردکردن تولدها در تقویم هم نمایش داده می‌شود.",
+        "birthdayLinkedHint": "از بخش تولدها می‌آید و همان‌جا تغییر می‌کند.",
         "phonePlaceholder": "+98 …",
         "phonePreview": "پیش‌نمایش: {{value}}",
         "phoneImplausible": "این شماره ناقص به نظر می‌رسد - با این حال ذخیره می‌شود.",

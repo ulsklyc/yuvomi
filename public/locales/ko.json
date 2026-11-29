@@ -1424,6 +1424,7 @@
         "birthdaySuggestSameDate": "{{name}}과(와) 연결할까요? 생일은 같고 이름이 다릅니다.",
         "linkedToBirthday": "생일과 연결했습니다.",
         "birthdayHint": "생일 가져오기를 통해 캘린더에도 표시됩니다.",
+        "birthdayLinkedHint": "생일 모듈에서 가져온 날짜이며 그곳에서 변경합니다.",
         "phonePlaceholder": "+82 …",
         "phonePreview": "미리보기: {{value}}",
         "phoneImplausible": "이 번호는 불완전해 보입니다 - 그래도 저장됩니다.",

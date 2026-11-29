@@ -1405,6 +1405,7 @@
         "birthdaySuggestSameDate": "¿Vincular con {{name}}? Mismo cumpleaños, otro nombre.",
         "linkedToBirthday": "Vinculado al cumpleaños.",
         "birthdayHint": "También aparece en el calendario mediante la importación de cumpleaños.",
+        "birthdayLinkedHint": "Viene del módulo Cumpleaños y se cambia allí.",
         "phonePlaceholder": "+34 …",
         "phonePreview": "Vista previa: {{value}}",
         "phoneImplausible": "Este número parece incompleto - se guardará igualmente.",

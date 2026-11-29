@@ -1590,6 +1590,7 @@
         "birthdaySuggestSameDate": "Połączyć z: {{name}}? Te same urodziny, inne imię.",
         "linkedToBirthday": "Połączono z urodzinami.",
         "birthdayHint": "Dzięki importowi urodzin pojawia się też w kalendarzu.",
+        "birthdayLinkedHint": "Pochodzi z modułu Urodziny i tam się go zmienia.",
         "phonePlaceholder": "+48 …",
         "phonePreview": "Podgląd: {{value}}",
         "phoneImplausible": "Ten numer wygląda na niekompletny - i tak zostanie zapisany.",

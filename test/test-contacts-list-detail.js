@@ -373,6 +373,25 @@ test('R22 D7: ein ueber den Geburtstag verknuepfter Kontakt ohne eigenes Datum z
   assert.match(eigen.find((r) => r.icon === 'cake').value, /03|3/, 'das eigene Datum des Kontakts geht vor');
 });
 
+// #2773: die Leseansicht zeigt das Datum des verknuepften Geburtstags, das
+// Formular stand leer (Kontakt aus der Einrichtung). Jetzt steht es dort als
+// Text mit dem Weg nach Geburtstage, ohne Eingabefeld, das es doppeln koennte.
+test('#2773: bearbeiten - ein ueber den Geburtstag verknuepfter Kontakt ohne eigenes Datum zeigt das verknuepfte, ohne Feld', () => {
+  const verknuepft = { id: 9, name: 'Mike', birthday: null, birthday_id: 4, birthday_link_date: '1985-11-02', birthday_link_year_unknown: 0 };
+  const { content } = contacts.buildContactForm({ mode: 'edit', contact: verknuepft });
+  assert.match(content, /id="cm-birthday-linked"/, 'das verknuepfte Datum steht im Formular');
+  assert.match(content, /1985/, 'mit seinem Jahr');
+  assert.match(content, /contacts\.birthdayLinkedHint/, 'der Hinweis nennt, wo es geaendert wird');
+  assert.match(content, /id="cm-birthday-open"/, 'und den Weg dorthin');
+  assert.doesNotMatch(content, /id="cm-birthday"/, 'kein Eingabefeld, das ein zweites Datum anlegt');
+
+  const eigen = contacts.buildContactForm({ mode: 'edit', contact: { ...verknuepft, birthday: '1985-11-03', birthday_year_unknown: 0 } });
+  assert.match(eigen.content, /id="cm-birthday"/, 'ein eigenes Datum bleibt im Feld bearbeitbar');
+  assert.doesNotMatch(eigen.content, /id="cm-birthday-linked"/);
+  const lose = contacts.buildContactForm({ mode: 'edit', contact: { id: 8, name: 'Onkel', birthday: null, birthday_id: null } });
+  assert.match(lose.content, /id="cm-birthday"/, 'ohne Verknuepfung bleibt das leere Feld');
+});
+
 test('Neuer Kontakt ist nicht als „Arzt" vorbelegt: aktive Filterkategorie, sonst misc (Re-Critique 2026-09-28 P2-5)', () => {
   // `state.categories[0]` war die Vorbelegung - das Formular oeffnete auch
   // unter „Alle" mit Arzt samt Stethoskop, und der Nachbar wurde zum Arzt.

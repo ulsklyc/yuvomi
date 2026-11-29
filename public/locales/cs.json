@@ -1491,6 +1491,7 @@
         "birthdaySuggestSameDate": "Propojit s {{name}}? Stejné narozeniny, jiné jméno.",
         "linkedToBirthday": "Propojeno s narozeninami.",
         "birthdayHint": "Přes import narozenin se zobrazí i v kalendáři.",
+        "birthdayLinkedHint": "Pochází z modulu Narozeniny a mění se tam.",
         "phonePlaceholder": "+420 …",
         "phonePreview": "Náhled: {{value}}",
         "phoneImplausible": "Toto číslo vypadá neúplně - přesto bude uloženo.",

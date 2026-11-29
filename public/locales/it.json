@@ -1405,6 +1405,7 @@
         "birthdaySuggestSameDate": "Collegare a {{name}}? Stesso compleanno, nome diverso.",
         "linkedToBirthday": "Collegato al compleanno.",
         "birthdayHint": "Compare anche nel calendario tramite l’importazione dei compleanni.",
+        "birthdayLinkedHint": "Proviene dal modulo Compleanni e si modifica lì.",
         "phonePlaceholder": "+39 …",
         "phonePreview": "Anteprima: {{value}}",
         "phoneImplausible": "Questo numero sembra incompleto - verrà comunque salvato.",

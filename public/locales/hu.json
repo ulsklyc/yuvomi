@@ -1405,6 +1405,7 @@
         "birthdaySuggestSameDate": "Összekapcsolod ezzel: {{name}}? Ugyanaz a születésnap, más név.",
         "linkedToBirthday": "Összekapcsolva a születésnappal.",
         "birthdayHint": "A születésnap-importtal a naptárban is megjelenik.",
+        "birthdayLinkedHint": "A Születésnapok modulból származik, és ott módosítható.",
         "phonePlaceholder": "+36 …",
         "phonePreview": "Előnézet: {{value}}",
         "phoneImplausible": "Ez a szám hiányosnak tűnik - ennek ellenére mentésre kerül.",

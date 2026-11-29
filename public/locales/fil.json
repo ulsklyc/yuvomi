@@ -1424,6 +1424,7 @@
         "birthdaySuggestSameDate": "I-link kay {{name}}? Parehong kaarawan, ibang pangalan.",
         "linkedToBirthday": "Na-link sa kaarawan.",
         "birthdayHint": "Lumalabas din sa kalendaryo sa pamamagitan ng pag-import ng kaarawan.",
+        "birthdayLinkedHint": "Galing sa module na Mga Kaarawan at doon ito binabago.",
         "phonePlaceholder": "+63 …",
         "phonePreview": "Preview: {{value}}",
         "phoneImplausible": "Mukhang hindi kumpleto ang numerong ito - mase-save pa rin ito.",

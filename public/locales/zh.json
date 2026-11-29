@@ -1405,6 +1405,7 @@
         "birthdaySuggestSameDate": "要关联到 {{name}} 吗？生日相同，名称不同。",
         "linkedToBirthday": "已关联到生日。",
         "birthdayHint": "通过生日导入也会显示在日历中。",
+        "birthdayLinkedHint": "来自“生日”模块，请在那里修改。",
         "phonePlaceholder": "+86 …",
         "phonePreview": "预览：{{value}}",
         "phoneImplausible": "此号码似乎不完整 - 仍会保存。",
