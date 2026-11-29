@@ -4662,6 +4662,17 @@ function openBudgetModal({ mode, entry = null, initialType = '', period = null }
       ${accountField}
     </div>
 
+    <div class="form-group js-entry-field"${isLoanPayment ? ' hidden' : ''}>
+      ${formSwitchRowHtml({
+        label: t('budget.confirmFirstLabel'),
+        checked: Boolean(isEdit && (/** @type {any} */ (entry).is_recurring ? /** @type {any} */ (entry).recurrence_confirm : entry.is_pending)),
+        disabled: isLoanPayment,
+        hint: t('budget.confirmFirstHint'),
+        hintId: 'bm-confirm-first-hint',
+        attrs: { id: 'bm-confirm-first' },
+      })}
+    </div>
+
     <div class="js-entry-field">
       ${advancedSection(`
         ${state.budgetMode === 'personal' ? `
@@ -4704,10 +4715,6 @@ function openBudgetModal({ mode, entry = null, initialType = '', period = null }
           ${formSwitchRowHtml({
             label: t('budget.virtualBudgetLabel'), checked: Boolean(isEdit && entry.recurrence_virtual),
             hint: t('budget.virtualBudgetHint'), hintId: 'bm-virtual-hint', attrs: { id: 'bm-virtual' },
-          })}
-          ${formSwitchRowHtml({
-            label: t('budget.confirmFirstLabel'), checked: Boolean(isEdit && entry.recurrence_confirm),
-            hint: t('budget.confirmFirstHint'), hintId: 'bm-confirm-first-hint', attrs: { id: 'bm-confirm-first' },
           })}
         </div>
 
@@ -4986,7 +4993,9 @@ function openBudgetModal({ mode, entry = null, initialType = '', period = null }
         const interval   = panel.querySelector('#bm-interval').value;
         const intervalN  = Math.min(MAX_INTERVAL_COUNT, Math.max(1, parseInt(panel.querySelector('#bm-interval-count').value, 10) || 1));
         const virtual    = recurring && panel.querySelector('#bm-virtual').checked ? 1 : 0;
-        const confirmFirst = recurring && panel.querySelector('#bm-confirm-first').checked ? 1 : 0;
+        const confirmChecked = !isLoanPayment && panel.querySelector('#bm-confirm-first').checked ? 1 : 0;
+        const confirmFirst = recurring ? confirmChecked : 0;
+        const isPending    = !recurring ? confirmChecked : 0;
         const accountSel = panel.querySelector('#bm-account');
         // Konto-Feld erscheint nur, wenn Konten existieren. Fehlt es, bleibt die
         // Zuordnung beim Bearbeiten unverändert (account_id nicht mitsenden).
@@ -5015,6 +5024,7 @@ function openBudgetModal({ mode, entry = null, initialType = '', period = null }
             recurrence_interval_count: intervalN,
             recurrence_virtual: virtual,
             recurrence_confirm: confirmFirst,
+            is_pending: isPending,
           };
           if (accountId !== undefined) body.account_id = accountId;
           // Zustaendige (#1057): nur mitsenden, wenn der Picker ueberhaupt da
@@ -6507,7 +6517,7 @@ function changedSeriesBody(body, entry, { amount, keepRhythm }) {
     : a === b);
   const out = {};
   for (const [key, value] of Object.entries(body)) {
-    if (key === 'date' || key === 'attachment_document_ids') continue;
+    if (key === 'date' || key === 'attachment_document_ids' || key === 'is_pending') continue;
     if (SERIES_RHYTHM_FIELDS.has(key)) {
       if (keepRhythm) out[key] = value;
       continue;

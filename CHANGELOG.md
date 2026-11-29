@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- **Single budget entries and transfers can wait for confirmation before they count (#2534).** The
+  "Book only after confirmation" switch in the entry and transfer dialogs now applies to one-off
+  entries and transfers as well as recurring series. An expected entry (`is_pending = 1`) is listed
+  under Planned with the Expected badge and reported in the outstanding line under the summary cards,
+  but stays out of every total and account balance until it is confirmed with an optional corrected
+  amount and date; on a transfer pair, both legs wait and are confirmed together.
+
 ## [2.96.0] - 2026-11-26
 
 ### Foundation

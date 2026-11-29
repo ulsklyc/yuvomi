@@ -236,6 +236,43 @@ test('confirming a pending transfer instance corrects and books both legs only',
   assert.equal(summary.transfers, 135.25);
 });
 
+test('a single transfer can be saved as pending, confirmed across both legs, and toggled back on edit (#2534)', async () => {
+  const from = account();
+  const to = account();
+  const pending = await create(/** @type {any} */ ({ from_account_id: from, to_account_id: to, is_pending: true, date: '2045-06-10' }));
+  assert.equal(pending.is_pending, 1);
+  assertPair(row(pending.id), row(pending.transfer_entry_id));
+  assert.equal(row(pending.transfer_entry_id).is_pending, 1);
+
+  // Neither leg counts in summary.transfers or account balances while pending.
+  assert.equal((await call('GET', '/summary?month=2045-06')).body.data.transfers, 0);
+  const accountsBefore = (await call('GET', '/accounts')).body.data.accounts;
+  assert.equal(accountsBefore.find((/** @type {any} */ a) => a.id === from).projected_balance, 0);
+  assert.equal(accountsBefore.find((/** @type {any} */ a) => a.id === to).projected_balance, 0);
+
+  // Confirming one leg confirms both legs and books the transfer.
+  const confirmed = await call('PATCH', `/${pending.id}/confirm`, { amount: 120, date: '2045-06-12' });
+  assert.equal(confirmed.status, 200);
+  assertPair(row(pending.id), row(pending.transfer_entry_id));
+  assert.equal(row(pending.id).is_pending, 0);
+  assert.equal(row(pending.id).amount, -120);
+  assert.equal(row(pending.transfer_entry_id).amount, 120);
+  assert.equal((await call('GET', '/summary?month=2045-06')).body.data.transfers, 120);
+
+  // Editing either through PUT /transfers/:id or generic PUT /:id mirrors is_pending to the partner leg.
+  const backToPending = await call('PUT', `/transfers/${pending.id}`, { is_pending: true });
+  assert.equal(backToPending.status, 200);
+  assertPair(row(pending.id), row(pending.transfer_entry_id));
+  assert.equal(row(pending.id).is_pending, 1);
+  assert.equal((await call('GET', '/summary?month=2045-06')).body.data.transfers, 0);
+
+  const rebookedViaGeneric = await call('PUT', `/${pending.transfer_entry_id}`, { is_pending: 0 });
+  assert.equal(rebookedViaGeneric.status, 200);
+  assertPair(row(pending.id), row(pending.transfer_entry_id));
+  assert.equal(row(pending.id).is_pending, 0);
+  assert.equal((await call('GET', '/summary?month=2045-06')).body.data.transfers, 120);
+});
+
 test('a forced failure inside createTransfer rolls back both inserted legs and series', async () => {
   const observed = [];
   db.function('observe_transfer_rows', count => { observed.push(count); return 0; });

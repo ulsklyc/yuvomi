@@ -2433,11 +2433,18 @@ test('was noch aussteht, steht unter den Summenkarten', () => {
   assert.ok(budgetCss.includes('.budget-pending-note'), 'Hinweiszeile ohne Stil');
 });
 
-test('die Bestätigungspflicht ist eine Eigenschaft der Serie', () => {
-  const modal = budget.slice(budget.indexOf('id="bm-recurrence-options"'), budget.indexOf('renderDocumentAttachField', budget.indexOf('id="bm-recurrence-options"')));
-  assert.ok(modal.includes('bm-confirm-first'), 'Schalter fehlt im Wiederholungs-Block');
+test('die Bestätigungspflicht gilt für Einzelbuchungen und Serien und steht im Hauptbereich des Dialogs (#637, #2534)', () => {
+  const start = budget.indexOf('function openBudgetModal(');
+  const modal = budget.slice(start, budget.indexOf('\nfunction ', start + 10));
+  assert.ok(modal.indexOf('bm-confirm-first') > modal.indexOf('id="bm-date"'), 'Schalter folgt auf Datum und Konto');
+  assert.ok(modal.indexOf('bm-confirm-first') < modal.indexOf('${advancedSection(`'), 'Schalter steht im Hauptbereich vor „Weitere Angaben"');
+  const recurBlock = modal.slice(modal.indexOf('id="bm-recurrence-options"'), modal.indexOf('renderDocumentAttachField', modal.indexOf('id="bm-recurrence-options"')));
+  assert.ok(!recurBlock.includes('bm-confirm-first'), 'Schalter ist nicht mehr im Wiederholungs-Block versteckt');
   assert.ok(modal.includes('budget.confirmFirstLabel'), 'Beschriftung fehlt');
-  assert.ok(budget.includes('recurrence_confirm: confirmFirst'), 'Feld reist nicht zum Server');
+  assert.ok(budget.includes('recurrence_confirm: confirmFirst'), 'Serien-Feld reist zum Server');
+  assert.ok(budget.includes('is_pending: isPending'), 'Einzelbuchungs-Feld reist zum Server');
+  const pendingSingle = /** @type {any} */ (buchungsDialog({ mode: 'edit', entry: { id: 5, title: 'Handwerker', amount: -120, category: 'housing', subcategory: 'rent', date: '2026-06-10', is_recurring: 0, is_pending: 1 } })).content;
+  assert.match(pendingSingle, /id="bm-confirm-first"[^>]*checked/, 'erwartete Einzelbuchung öffnet mit gesetztem Schalter');
 });
 
 // --------------------------------------------------------
@@ -2561,9 +2568,9 @@ test('occurrenceSeriesBody: kein Rhythmus, kein Datum, nur Geaendertes (#1546)',
   };
   assert.deepEqual(budgetUi.occurrenceSeriesBody(dialogBody, entry), { title: 'Miete neu' });
 
-  const changed = budgetUi.occurrenceSeriesBody({ ...dialogBody, amount: -950, account_id: null, responsible_user_ids: [2] }, entry);
+  const changed = budgetUi.occurrenceSeriesBody({ ...dialogBody, amount: -950, account_id: null, responsible_user_ids: [2], is_pending: 1 }, entry);
   assert.deepEqual(changed, { title: 'Miete neu', amount: -950, account_id: null, responsible_user_ids: [2] });
-  for (const key of ['is_recurring', 'recurrence_interval', 'recurrence_interval_count', 'recurrence_virtual', 'recurrence_confirm', 'date']) {
+  for (const key of ['is_recurring', 'recurrence_interval', 'recurrence_interval_count', 'recurrence_virtual', 'recurrence_confirm', 'is_pending', 'date']) {
     assert.ok(!(key in changed), `${key} darf nie mit`);
   }
 });
