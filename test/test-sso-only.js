@@ -530,6 +530,14 @@ test('der letzte SSO-Administrator faellt auf keinem der drei Wege weg', async (
       const remove = await routerCall('DELETE', `/users/${ssoAdmin}`, { as: actor });
       assert.equal(remove.status, 400, JSON.stringify(remove.json));
       assert.equal(remove.json.reason, 'last_sso_admin', 'das Loeschen oeffnet den Riegel');
+      // Die ganze Antwort, Feld fuer Feld und in dieser Reihenfolge (G7: der
+      // Fehlerweg der Route wird umgebaut, die Antwort bleibt Byte fuer Byte).
+      assert.equal(JSON.stringify(remove.json), JSON.stringify({
+        error: 'This is the last administrator linked to SSO. Removing that link would switch password '
+          + 'login back on for the whole household. Link another administrator first.',
+        code: 400,
+        reason: 'last_sso_admin',
+      }));
       assert.ok(userRow(db, ssoAdmin), 'das Konto ist weg');
     });
     // Gegenprobe: ohne den Schalter gibt es nichts zu bewahren.
@@ -537,6 +545,25 @@ test('der letzte SSO-Administrator faellt auf keinem der drei Wege weg', async (
       const demote = await routerCall('PATCH', `/users/${ssoAdmin}`, { as: actor, body: { system_admin: false } });
       assert.equal(demote.status, 200, JSON.stringify(demote.json));
     });
+  });
+});
+
+test('DELETE /users/:id: die Letzter-Admin-Absage ist 400 mit dem festen Satz und reason last_admin', async () => {
+  // Erreichbar nur, wenn der Handelnde selbst nicht als verbleibender
+  // Administrator zaehlt: hier eine Admin-Zeile, die zugleich Hauspersonal ist
+  // und die `householdMemberSql()` deshalb nicht mitzaehlt (die Sitzung setzt
+  // der Test selbst, an der Anmeldung kaeme sie nicht vorbei). Der Fall haelt die ganze Antwort
+  // fest (G7: der Fehlerweg der Route wird umgebaut, die Antwort bleibt).
+  await withHousehold(async (/** @type {any} */ db) => {
+    const actor = account(db, 'gast-admin', { role: 'admin' });
+    db.prepare('INSERT INTO housekeeping_workers (user_id) VALUES (?)').run(actor);
+    const target = account(db, 'letzter-admin', { role: 'admin' });
+    const remove = await routerCall('DELETE', `/users/${target}`, { as: actor });
+    assert.equal(remove.status, 400, JSON.stringify(remove.json));
+    assert.equal(JSON.stringify(remove.json), JSON.stringify({
+      error: 'At least one system admin must remain.', code: 400, reason: 'last_admin',
+    }));
+    assert.ok(userRow(db, target), 'das Konto ist noch da');
   });
 });
 
@@ -699,11 +726,16 @@ test('kein Weg legt ein Konto an, das seinen Zugang sofort verliert', async () =
       const created = db.prepare('SELECT password_hash FROM users WHERE username = ?').get(accepted.json.data.username);
       assert.equal(created.password_hash, OIDC_PASSWORD_SENTINEL, 'die Einladungsannahme fragt den Schalter nicht');
 
-      for (const [email, why] of [[null, 'ohne Adresse'], ['zweit@example.com', 'mit der Zweitadresse eines anderen Mitglieds']]) {
+      for (const [email, why, expected] of [
+        [null, 'ohne Adresse', 'An account without a password needs an email address, so the first SSO sign-in can link it. Ask for a new invitation.'],
+        ['zweit@example.com', 'mit der Zweitadresse eines anderen Mitglieds', 'This email address already belongs to another member, so SSO could not tell the accounts apart. Ask for a new invitation.'],
+      ]) {
         const bad = invite(email);
         const res = await routerCall('POST', '/invites/accept', { body: { token: bad.token } });
         assert.equal(res.status, 400, `eine Einladung ${why} wird angenommen`);
         assert.match(res.json.error, /Ask for a new invitation\.$/, 'die Absage muss sagen, wie es weitergeht');
+        // Die ganze Antwort, Feld fuer Feld und in dieser Reihenfolge, ohne `reason` (G7).
+        assert.equal(JSON.stringify(res.json), JSON.stringify({ error: expected, code: 400 }), `die Absage ${why}`);
         assert.ok(isOpen(bad.id), `die Einladung ${why} ist verbraucht`);
       }
     });
