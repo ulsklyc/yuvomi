@@ -85,11 +85,14 @@ function values(req, base = null, currentPartner = null) {
     errors: ['Amount must match the account currency precision.'], reason: 'entry_amount_invalid',
   };
   const me = req.authUserId || req.session.userId;
+  const isRecurring = pick('is_recurring', base?.is_recurring ?? false) ? 1 : 0;
+  const prevPending = /** @type {any} */ (base)?.is_pending;
   return { title: title.value, amount: amount.value, category, subcategory,
     date: date.value, from_account_id: from.value, to_account_id: to.value,
-    is_recurring: pick('is_recurring', base?.is_recurring ?? false) ? 1 : 0,
+    is_recurring: isRecurring,
     recurrence_interval: interval, recurrence_interval_count: count,
-    recurrence_confirm: pick('recurrence_confirm', base?.recurrence_confirm ?? false) ? 1 : 0,
+    recurrence_confirm: isRecurring && pick('recurrence_confirm', base?.recurrence_confirm ?? false) ? 1 : 0,
+    is_pending: isRecurring ? (prevPending ?? 0) : (pick('is_pending', prevPending ?? false) ? 1 : 0),
     visibility: normalizeBudgetVisibility(pick('visibility', base?.visibility), getBudgetMode() === 'personal' ? 'private' : 'shared'),
     created_by: base?.created_by ?? me, owner_id: base?.owner_id ?? me };
 }
@@ -109,8 +112,8 @@ function writeBooking(entry, v) {
   const database = db.get();
   const partner = transferPair(database, entry);
   database.prepare(`UPDATE budget_entries SET title = ?, amount = ?, category = ?, subcategory = ?,
-    date = ?, account_id = ?, visibility = ? WHERE id = ?`)
-    .run(v.title, -v.amount, v.category, v.subcategory, v.date, v.from_account_id, v.visibility, entry.id);
+    date = ?, account_id = ?, visibility = ?, is_pending = ? WHERE id = ?`)
+    .run(v.title, -v.amount, v.category, v.subcategory, v.date, v.from_account_id, v.visibility, v.is_pending ?? entry.is_pending, entry.id);
   database.prepare(`UPDATE budget_entries SET account_id = ?, category = ?, subcategory = '' WHERE id = ?`)
     .run(v.to_account_id, transferIncomeCategory(database), partner.id);
   mirrorTransfer(database, entry.id);

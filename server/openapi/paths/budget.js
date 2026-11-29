@@ -125,13 +125,14 @@ const ENTRY_FIELDS = {
   is_recurring: FLAG,
   recurrence_virtual: FLAG,
   recurrence_confirm: FLAG,
+  is_pending: FLAG,
   account_id: { ...ROW_ID_OR_NULL, description: '`null` books the entry without an account.' },
   responsible_user_ids: { ...ROW_IDS, maxItems: MAX_MEMBER_IDS, description: 'Household members responsible for the entry.' },
   visibility: ENTRY_VISIBILITY,
   attachment_document_ids: { ...ROW_IDS, maxItems: MAX_ATTACHMENTS, description: 'Receipts from the documents module.' },
 };
-// Datum und Belege gehoeren der einzelnen Buchung, nicht der Serie.
-const { date: _date, attachment_document_ids: _receipts, ...SERIES_BASE } = ENTRY_FIELDS;
+// Datum, Status und Belege gehoeren der einzelnen Buchung, nicht der Serie.
+const { date: _date, is_pending: _pending, attachment_document_ids: _receipts, ...SERIES_BASE } = ENTRY_FIELDS;
 const SERIES_FIELDS = {
   ...SERIES_BASE,
   start_date: { ...DAY, description: 'Moves the start day of the series.' },
@@ -182,6 +183,7 @@ const TRANSFER_FIELDS = {
   recurrence_interval_count: NUMBER,
   is_recurring: FLAG,
   recurrence_confirm: FLAG,
+  is_pending: FLAG,
   visibility: ENTRY_VISIBILITY,
 };
 

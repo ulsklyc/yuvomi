@@ -45,6 +45,7 @@ export function transferFieldsHtml({ transfer = null, accounts, categories, mont
     <div class="form-group"><label class="form-label" for="bt-title">${t('budget.titleLabel')}</label><input class="form-input" id="bt-title" value="${esc(transfer?.title ?? '')}" placeholder="${esc(transferTitle(fromName, toName))}"></div>
     ${field('bt-date', 'budget.dateLabel', `<yuvomi-datepicker id="bt-date" type="date" value="${date}"></yuvomi-datepicker>`)}
     ${recurring ? field('bt-scope', 'budget.recurringSeriesScope', `<select class="form-input" id="bt-scope"><option value="this">${t('budget.recurringThisOnly')}</option><option value="series">${t('budget.recurringEditSeries')}</option></select>`) : ''}
+    <div class="form-group">${budgetToggleHtml('bt-confirm', 'budget.confirmFirstLabel', { checked: Boolean(recurring ? schedule?.recurrence_confirm : /** @type {any} */ (transfer)?.is_pending) })}</div>
     ${advancedSection(`
     ${field('bt-category', 'budget.categoryLabel', `<select class="form-input" id="bt-category">${categoryOptions}</select>`)}
     <div class="form-group" id="bt-subcategory-group" hidden><label class="form-label" for="bt-subcategory">${t('budget.subcategoryLabel')}</label><select class="form-input" id="bt-subcategory"></select></div>
@@ -52,7 +53,6 @@ export function transferFieldsHtml({ transfer = null, accounts, categories, mont
     <div class="form-group">${budgetToggleHtml('bt-recurring', 'budget.recurringLabel', { checked: recurring, disabled: Boolean(transfer) })}</div>
     <div class="form-group" id="bt-recurrence"${recurring ? '' : ' hidden'}>
       ${budgetIntervalFieldsHtml('bt', schedule?.recurrence_interval ?? 'monthly', schedule?.recurrence_interval_count ?? 1)}
-      <div class="form-group">${budgetToggleHtml('bt-confirm', 'budget.confirmFirstLabel', { checked: Boolean(schedule?.recurrence_confirm) })}</div>
     </div>`, { hint: t('budget.transferMoreDetailsHint'), open: recurring })}
 `;
 }
@@ -93,8 +93,9 @@ export function wireTransferForm(panel, { transfer = null, accounts = [], curren
   panel.querySelector('#bt-category').addEventListener('change', () => syncSubcategory());
   syncSubcategory(transfer?.subcategory ?? 'saving');
   const scope = panel.querySelector('#bt-scope');
+  const recurringTransfer = Boolean(/** @type {any} */ (transfer)?.is_recurring || /** @type {any} */ (transfer)?.recurrence_parent_id);
   const syncRecurrenceEditing = () => {
-    for (const id of ['interval', 'interval-count', 'confirm']) {
+    for (const id of ['interval', 'interval-count', ...(recurringTransfer ? ['confirm'] : [])]) {
       const input = panel.querySelector('#bt-' + id);
       if (input) input.disabled = Boolean(transfer) && scope?.value !== 'series';
     }
@@ -143,9 +144,12 @@ export function wireTransferForm(panel, { transfer = null, accounts = [], curren
     if (!body.title) body.title = transferTitle(accounts.find(a => a.id === body.from_account_id)?.name, accounts.find(a => a.id === body.to_account_id)?.name);
     if (panel.querySelector('#bt-visibility')) body.visibility = value('visibility');
     const suffix = panel.querySelector('#bt-scope')?.value === 'series' ? '/series' : '';
-    if (!transfer || suffix) Object.assign(body, { is_recurring: panel.querySelector('#bt-recurring').checked,
+    const isRecurring = panel.querySelector('#bt-recurring').checked;
+    const confirm = panel.querySelector('#bt-confirm').checked;
+    if (!isRecurring) Object.assign(body, { is_pending: confirm });
+    if (!transfer || suffix) Object.assign(body, { is_recurring: isRecurring,
       recurrence_interval: value('interval'), recurrence_interval_count: Number(value('interval-count')),
-      recurrence_confirm: panel.querySelector('#bt-confirm').checked });
+      recurrence_confirm: isRecurring && confirm });
     const context = captureModalContext();
     button.disabled = true;
     try {

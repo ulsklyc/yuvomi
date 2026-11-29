@@ -492,8 +492,10 @@ router.post('/', validateRequest(), (req, res) => {
     const isRecurring = req.body.is_recurring ? 1 : 0;
     const interval    = isRecurring ? vInterval.value : 'monthly';
     const intervalCount = isRecurring ? normalizeIntervalCount(vCount.value) : 1;
-    // Bestaetigung je Serie (#637): nur sinnvoll, wo Instanzen entstehen.
+    // Bestaetigung: je Serie fuer erzeugte Instanzen (#637), bei einer
+    // Einzelbuchung fuer diese selbst (#2534).
     const confirmFirst = isRecurring && req.body.recurrence_confirm ? 1 : 0;
+    const isPending   = !isRecurring && req.body.is_pending ? 1 : 0;
     const isVirtual   = isRecurring && req.body.recurrence_virtual ? 1 : 0;
     // Virtuell: amount hält den geglätteten Monatsanteil, full den eingegebenen Periodenbetrag.
     const storeAmount = isVirtual ? effectiveMonthly(vAmount.value, interval, intervalCount) : vAmount.value;
@@ -512,12 +514,12 @@ router.post('/', validateRequest(), (req, res) => {
       INSERT INTO budget_entries
         (title, amount, category, subcategory, date, is_recurring, recurrence_rule,
          recurrence_interval, recurrence_interval_count, recurrence_virtual,
-         recurrence_confirm, recurrence_full_amount, account_id, created_by, owner_id, visibility)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+         recurrence_confirm, is_pending, recurrence_full_amount, account_id, created_by, owner_id, visibility)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `).run(
       vTitle.value, storeAmount, vCat.value || fallbackCategory, subcategory, vDate.value,
       isRecurring, vRrule.value,
-      interval, intervalCount, isVirtual, confirmFirst, fullAmount, accountRef.value,
+      interval, intervalCount, isVirtual, confirmFirst, isPending, fullAmount, accountRef.value,
       me, me, visibility
     );
 
@@ -1052,6 +1054,10 @@ router.put('/:id', validateRequest(), (req, res) => {
       ? (req.body.recurrence_confirm ? 1 : 0)
       : entry.recurrence_confirm;
     if (!finalRecurring) finalConfirm = 0;
+    let finalPending = req.body.is_pending !== undefined
+      ? (req.body.is_pending ? 1 : 0)
+      : entry.is_pending;
+    if (finalRecurring || linkedPayment) finalPending = 0;
     // Konfigurierter Periodenbetrag (vorzeichenbehaftet): neue Eingabe, sonst bisheriger Vollbetrag.
     // Bei einer gekoppelten Rate setzt die Darlehensrichtung das Vorzeichen (#638/#859):
     // Ein Client, der den Typ-Umschalter umgeht, darf eine Ausgabe nicht zur Einnahme
@@ -1107,6 +1113,7 @@ router.put('/:id', validateRequest(), (req, res) => {
             recurrence_interval_count = ?,
             recurrence_virtual     = ?,
             recurrence_confirm     = ?,
+            is_pending             = ?,
             recurrence_full_amount = ?,
             visibility             = COALESCE(?, visibility),
             account_id             = CASE WHEN ? = 1 THEN ? ELSE account_id END
@@ -1123,6 +1130,7 @@ router.put('/:id', validateRequest(), (req, res) => {
         finalCount,
         finalVirtual,
         finalConfirm,
+        finalPending,
         nextFull,
         nextVisibility,
         accountProvided ? 1 : 0,
