@@ -376,6 +376,13 @@ export function normalizeAvatarData(value: unknown) {
   return value;
 }
 
+/** Die Absage von `assertAdminWouldRemain`, als Konstante fuer die Routen, die sie senden. */
+export const LAST_ADMIN_REFUSAL = 'At least one system admin must remain.';
+
+/** Die Absage von `assertSsoAdminWouldRemain`, als Konstante fuer die Routen, die sie senden. */
+export const LAST_SSO_ADMIN_REFUSAL = 'This is the last administrator linked to SSO. Removing that link would switch password '
+  + 'login back on for the whole household. Link another administrator first.';
+
 export function assertAdminWouldRemain(targetUserId: number, nextRole: string) {
   if (nextRole === 'admin') return null;
   const current = db.get().prepare('SELECT role FROM users WHERE id = ?').get(targetUserId);
@@ -400,7 +407,7 @@ export function assertAdminWouldRemain(targetUserId: number, nextRole: string) {
     SELECT COUNT(*) AS count FROM users u
      WHERE u.role = ? AND u.id != ? AND ${householdMemberSql('u')}
   `).get('admin', targetUserId);
-  return row.count > 0 ? null : 'At least one system admin must remain.';
+  return row.count > 0 ? null : LAST_ADMIN_REFUSAL;
 }
 
 /**
@@ -439,8 +446,7 @@ export function assertSsoAdminWouldRemain(targetUserId: number, nextRole: string
   `).get(targetUserId);
   if (other) return null;
 
-  return 'This is the last administrator linked to SSO. Removing that link would switch password '
-    + 'login back on for the whole household. Link another administrator first.';
+  return LAST_SSO_ADMIN_REFUSAL;
 }
 
 // Keeps the stored sessions in step with `users.role`. No permission decision

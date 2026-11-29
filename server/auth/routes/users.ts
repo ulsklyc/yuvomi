@@ -28,8 +28,9 @@ import { validateRequest } from '../../api/validate-request.ts';
 import { DISPLAY_NAME_MAX } from '../../services/auth-fields.js';
 import {
   adminUserRow, assertAdminWouldRemain, assertSsoAdminWouldRemain, assertSsoOnlyAllowed, avatarColors,
-  homeAssistantProviderKey, invalidateUserSessions, normalizeAvatarData, publicUser, refuseSsoOnly,
-  syncFamilyMemberArtifacts, updateUserRoleSessions, USER_PUBLIC_COLUMNS, validateMemberProfileFields,
+  homeAssistantProviderKey, invalidateUserSessions, LAST_ADMIN_REFUSAL, LAST_SSO_ADMIN_REFUSAL, normalizeAvatarData,
+  publicUser, refuseSsoOnly, syncFamilyMemberArtifacts, updateUserRoleSessions, USER_PUBLIC_COLUMNS,
+  validateMemberProfileFields,
 } from '../users-shared.ts';
 
 const log = createLogger('Auth');
@@ -576,10 +577,11 @@ export function buildUserRemovalRoute(targetRouter: TargetRouter, { requireAuth 
     } catch (err: any) {
       if (err instanceof RemovalRefused) {
         // Die beiden Gruende als Literale: `test:api` fuehrt jede Stelle, an der
-        // ein `reason` durch eine Variable gereicht wird.
+        // ein `reason` durch eine Variable gereicht wird. Die Saetze als
+        // Konstanten der beiden Riegel, nie der Text der Exception (ERROR-TEXT).
         return err.reason === 'last_sso_admin'
-          ? res.status(400).json({ error: err.message, code: 400, reason: 'last_sso_admin' })
-          : res.status(400).json({ error: err.message, code: 400, reason: 'last_admin' });
+          ? res.status(400).json({ error: LAST_SSO_ADMIN_REFUSAL, code: 400, reason: 'last_sso_admin' })
+          : res.status(400).json({ error: LAST_ADMIN_REFUSAL, code: 400, reason: 'last_admin' });
       }
       throw err;
     }
