@@ -15,6 +15,7 @@
   "test-api-token-subject.js": {"class":"M","sBlocks":1,"targets":["public/settings/pages/admin-api.js"],"fate":"falls-with:public/settings/pages/admin-api.js"},
   "test-api.js": {"class":"M","sBlocks":5,"targets":["public/","public/boot-fetch.js","public/router.js","server/"],"fate":"falls-with:public/router.js"},
   "test-app-update.js": {"class":"M","sBlocks":2,"targets":["public/router.js","public/sw-register.js"],"fate":"falls-with:public/router.js"},
+  "test-auth-facade.js": {"class":"V","sBlocks":0,"targets":["server/","server/auth.js"],"fate":"stays:coupling"},
   "test-auth-pages-ui.js": {"class":"M","sBlocks":19,"targets":["public/offline.html","public/pages/","public/pages/forgot-password.js","public/pages/join.js","public/pages/login.js","public/pages/pair-display.js","public/pages/reset-password.js","public/pages/setup.js","public/router.js","public/settings/pages/","public/settings/pages/admin-backup.js","public/settings/pages/documents-storage.js","public/styles/auth.css","public/styles/layout.css","public/styles/tokens.css","public/utils/auth-ui.js","server/services/display-accounts.js"],"fate":"falls-with:public/pages/join.js"},
   "test-auth-userid.js": {"class":"S","sBlocks":1,"targets":["server/routes/"],"fate":"falls-with:server/routes/"},
   "test-auto-secrets.js": {"class":"M","sBlocks":3,"targets":["public/settings/pages/admin-backup.js"],"fate":"falls-with:public/settings/pages/admin-backup.js"},
