@@ -28,10 +28,6 @@ type TargetRouter = any;
 // Die Absagen von `twoFactor.beginSetup`/`confirmSetup` antworten mit festen
 // Saetzen je `err.code`, nie mit dem Text der Exception (Lint ERROR-TEXT).
 const TWO_FACTOR_ALREADY_ENABLED = 'Two-factor authentication is already enabled.';
-const ENABLE_CONFLICTS = Object.freeze({
-  no_pending_setup: 'No pending setup.',
-  already_enabled: TWO_FACTOR_ALREADY_ENABLED,
-});
 
 // --------------------------------------------------------
 // Zwei-Faktor-Anmeldung (#672)
@@ -161,8 +157,13 @@ export function buildTwoFactorRoutes(targetRouter: TargetRouter, { requireAuth, 
       if (err.code === 'invalid_code') {
         return res.status(400).json({ error: 'Invalid code.', code: 400, reason: 'invalid_code' });
       }
-      if (err.code === 'no_pending_setup' || err.code === 'already_enabled') {
-        return res.status(409).json({ error: ENABLE_CONFLICTS[err.code as 'no_pending_setup' | 'already_enabled'], code: 409, reason: err.code });
+      // Jeder Grund als Literal: test:openapi-reasons liest die gesendeten
+      // Gruende aus dem Quelltext und gleicht sie mit der Operation ab.
+      if (err.code === 'no_pending_setup') {
+        return res.status(409).json({ error: 'No pending setup.', code: 409, reason: 'no_pending_setup' });
+      }
+      if (err.code === 'already_enabled') {
+        return res.status(409).json({ error: TWO_FACTOR_ALREADY_ENABLED, code: 409, reason: 'already_enabled' });
       }
       throw err;
     }
