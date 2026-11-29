@@ -1,5 +1,5 @@
 [
-  "USE * | <anon>",
+  "USE * | deviceRouteGate",
   "GET /passkeys/config | validateRequestMiddleware <anon>",
   "GET /passkeys | requireAuth validateRequestMiddleware <anon>",
   "POST /passkeys/reauth/options | requireAuth csrfMiddleware passkeyBrowserSession rateLimit#1 passkeyOrigin validateRequestMiddleware <anon>",
