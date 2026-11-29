@@ -1405,6 +1405,7 @@
         "birthdaySuggestSameDate": "Link to {{name}}? Same birthday, different name.",
         "linkedToBirthday": "Linked to the birthday.",
         "birthdayHint": "Also appears in the calendar via the birthday import.",
+        "birthdayLinkedHint": "Comes from the Birthdays module and is changed there.",
         "phonePlaceholder": "+1 …",
         "phonePreview": "Preview: {{value}}",
         "phoneImplausible": "This number looks incomplete - it will still be saved.",

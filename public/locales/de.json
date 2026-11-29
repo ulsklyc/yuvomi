@@ -1424,6 +1424,7 @@
         "birthdaySuggestSameDate": "Mit {{name}} verknüpfen? Gleicher Geburtstag, anderer Name.",
         "linkedToBirthday": "Mit dem Geburtstag verknüpft.",
         "birthdayHint": "Erscheint über den Geburtstags-Import auch im Kalender.",
+        "birthdayLinkedHint": "Kommt aus dem Modul Geburtstage und wird dort geändert.",
         "phonePlaceholder": "+49 …",
         "phonePreview": "Vorschau: {{value}}",
         "phoneImplausible": "Diese Nummer wirkt unvollständig - sie wird trotzdem gespeichert.",

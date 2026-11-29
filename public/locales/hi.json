@@ -1405,6 +1405,7 @@
         "birthdaySuggestSameDate": "{{name}} से जोड़ें? जन्मदिन वही, नाम अलग।",
         "linkedToBirthday": "जन्मदिन से जोड़ दिया गया।",
         "birthdayHint": "जन्मदिन आयात के ज़रिए कैलेंडर में भी दिखता है।",
+        "birthdayLinkedHint": "यह जन्मदिन मॉड्यूल से आता है और वहीं बदला जाता है।",
         "phonePlaceholder": "+91 …",
         "phonePreview": "पूर्वावलोकन: {{value}}",
         "phoneImplausible": "यह नंबर अधूरा लगता है - फिर भी सहेजा जाएगा।",

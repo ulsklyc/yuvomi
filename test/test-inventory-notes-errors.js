@@ -752,6 +752,29 @@ test('Kontakte: speichern - ein verschwundener Kontakt schliesst das Formular un
   }
 });
 
+// #2773: das Datum eines verknuepften Geburtstags pflegt das Modul Geburtstage.
+// Speichern schickt dann kein `birthday`; ein leeres Feld haette sonst das
+// gespeicherte Datum (null) geschrieben, ein vorbelegtes ein zweites angelegt.
+test('#2773: Kontakte speichern - mit verknuepftem Geburtstag ohne eigenes Datum geht kein birthday mit', async () => {
+  await mitKontakten(async () => {
+    /** @type {any} Kontakt 5 aus mitKontakten, verknuepft und ohne eigenes Datum */
+    const verknuepft = { id: 5, name: 'Ada', birthday: null, birthday_id: 4, birthday_link_date: '1985-11-02', birthday_link_year_unknown: 0 };
+    /** @type {any} */
+    const panel = formular({ '#cm-first-name': 'Ada', '#cm-last-name': 'Lovelace' });
+    /** @type {Record<string, unknown>[]} */
+    const bodies = [];
+    /** @param {string} _path @param {Record<string, unknown>} body */
+    const put = async (_path, body) => { bodies.push(body); return { data: verknuepft }; };
+    await mit({ put }, async () => {
+      contacts.buildContactForm({ mode: 'edit', contact: verknuepft }).wire(panel);
+      await panel.querySelector('#cm-save').handlers.click();
+    });
+    assert.equal(bodies.length, 1, 'genau ein PUT');
+    assert.ok(!('birthday' in bodies[0]), 'kein birthday im Body');
+    assert.ok(!('birthday_year_unknown' in bodies[0]), 'keine Jahresmarke im Body');
+  });
+});
+
 // #1909: das Formular schickt jede Nummer und E-Mail-Adresse als Eintrag
 // (phones, emails). Eine Adresse ohne @ oder eine zu lange Nummer
 // sagte bis dahin den allgemeinen Satz. Die Absage kommt hier vom ECHTEN

@@ -1405,6 +1405,7 @@
         "birthdaySuggestSameDate": "Koppelen aan {{name}}? Zelfde verjaardag, andere naam.",
         "linkedToBirthday": "Gekoppeld aan de verjaardag.",
         "birthdayHint": "Verschijnt via de verjaardagsimport ook in de kalender.",
+        "birthdayLinkedHint": "Komt uit de module Verjaardagen en wordt daar gewijzigd.",
         "phonePlaceholder": "+31 …",
         "phonePreview": "Voorbeeld: {{value}}",
         "phoneImplausible": "Dit nummer lijkt onvolledig - het wordt toch opgeslagen.",

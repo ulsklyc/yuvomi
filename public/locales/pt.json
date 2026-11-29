@@ -1405,6 +1405,7 @@
         "birthdaySuggestSameDate": "Associar a {{name}}? O mesmo aniversário, outro nome.",
         "linkedToBirthday": "Ligado ao aniversário.",
         "birthdayHint": "Também aparece no calendário através da importação de aniversários.",
+        "birthdayLinkedHint": "Vem do módulo Aniversários e é alterado lá.",
         "phonePlaceholder": "+55 …",
         "phonePreview": "Pré-visualização: {{value}}",
         "phoneImplausible": "Este número parece incompleto - será guardado mesmo assim.",

@@ -1405,6 +1405,7 @@
         "birthdaySuggestSameDate": "要連結到 {{name}} 嗎？生日相同，名稱不同。",
         "linkedToBirthday": "已連結到生日。",
         "birthdayHint": "透過生日匯入也會顯示在日曆中。",
+        "birthdayLinkedHint": "來自「生日」模組，請在那裡修改。",
         "phonePlaceholder": "+86 …",
         "phonePreview": "預覽：{{value}}",
         "phoneImplausible": "此號碼似乎不完整 - 仍會儲存。",

@@ -1424,6 +1424,7 @@
         "birthdaySuggestSameDate": "Tautkan dengan {{name}}? Ulang tahun sama, nama berbeda.",
         "linkedToBirthday": "Ditautkan ke ulang tahun.",
         "birthdayHint": "Juga muncul di kalender lewat impor ulang tahun.",
+        "birthdayLinkedHint": "Berasal dari modul Ulang Tahun dan diubah di sana.",
         "phonePlaceholder": "+62 …",
         "phonePreview": "Pratinjau: {{value}}",
         "phoneImplausible": "Nomor ini tampak tidak lengkap - tetap akan disimpan.",

@@ -1655,6 +1655,7 @@
         "birthdaySuggestSameDate": "هل تريد الربط بـ {{name}}؟ نفس تاريخ الميلاد، باسم مختلف.",
         "linkedToBirthday": "تم الربط بعيد الميلاد.",
         "birthdayHint": "يظهر أيضًا في التقويم عبر استيراد أعياد الميلاد.",
+        "birthdayLinkedHint": "يأتي من وحدة أعياد الميلاد ويُعدَّل هناك.",
         "phonePlaceholder": "+966 …",
         "phonePreview": "معاينة: {{value}}",
         "phoneImplausible": "يبدو هذا الرقم غير مكتمل - سيتم حفظه على أي حال.",
