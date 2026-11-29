@@ -48,18 +48,23 @@ const { version: APP_VERSION } = JSON.parse(
   readFileSync(new URL('../../../package.json', import.meta.url), 'utf-8')
 );
 
-// Status je Grund aus services/gravatar.js. Ein Grund, der hier fehlt, ist ein
-// Betreiberfehler (gravatar_bad_base_url) und faellt auf 500 - absichtlich
+// Status und Satz je Grund aus services/gravatar.js. Die Saetze sind genau die,
+// die der Dienst heute je Grund wirft (fetchGravatar, resolvedBase,
+// readLimited); die Antwort liest aber nie `err.message`, sondern diese
+// Tabelle - test:gravatar gleicht beide je Grund ab. Der Dienst nennt bei
+// gravatar_unreachable den Host der geprueften Basis-URL, gravatarHost() ist
+// derselbe Host. Ein Grund, der hier fehlt, ist ein Betreiberfehler
+// (gravatar_bad_base_url) und faellt auf 500 mit neutralem Satz - absichtlich
 // laut, nicht als "abgeschaltet" getarnt: eine falsch gesetzte Variable soll
 // im Log stehen, nicht als Produktentscheidung durchgehen. Die 403 und die 409
 // der Route stehen NICHT hier, sondern als Literal an ihrer Stelle: sie kommen
 // nicht aus dem Dienst, sondern aus dem Konto.
-const GRAVATAR_STATUS: Record<string, number> = {
-  no_email: 400,
-  gravatar_disabled: 404,
-  gravatar_unreachable: 502,
-  gravatar_too_large: 413,
-  gravatar_not_image: 415,
+const GRAVATAR_REFUSALS: Record<string, { status: number, error: () => string }> = {
+  no_email: { status: 400, error: () => 'Save an email address in your profile first.' },
+  gravatar_disabled: { status: 404, error: () => 'Gravatar import is switched off on this server.' },
+  gravatar_unreachable: { status: 502, error: () => `${gravatarHost()} could not be reached.` },
+  gravatar_too_large: { status: 413, error: () => 'The Gravatar image is too large.' },
+  gravatar_not_image: { status: 415, error: () => 'The Gravatar response is not a PNG, JPEG or WebP image.' },
 };
 
 /**
@@ -355,17 +360,19 @@ export function createGravatarRoute({ requireAuth, gravatarLimiter }: { requireA
         fetched = await fetch(email);
       } catch (err: any) {
         if (!(err instanceof GravatarError)) throw err;
-        const status = GRAVATAR_STATUS[err.reason] ?? 500;
+        const refusal = Object.hasOwn(GRAVATAR_REFUSALS, err.reason) ? GRAVATAR_REFUSALS[err.reason] : undefined;
+        const status = refusal?.status ?? 500;
         // Ohne Hash und ohne URL: das Log soll sagen, WAS schiefging, nicht WER
         // gefragt wurde. Von der `cause` nur der Code (ENOTFOUND, ECONNRESET),
         // nicht die Meldung - die traegt bei einem DNS-Fehler den Host der
         // Basis-URL. Ein Betreiberfehler (500) bekommt nach aussen einen
         // neutralen Satz; der genaue steht im Log, wo der Betreiber liest.
-        // Genau die 500, nicht "ab 500": ein 502 gravatar_unreachable ist kein
-        // Betreiberfehler, und sein Satz nennt den Dienst, der nicht antwortete.
-        const operatorError = status === 500;
+        // Ein Grund ausserhalb der Tabelle ist genau dieser Fall; ein 502
+        // gravatar_unreachable ist kein Betreiberfehler, und sein Satz nennt
+        // den Dienst, der nicht antwortete.
+        const operatorError = refusal === undefined;
         log.info('Gravatar import refused', { userId, reason: err.reason, cause: (err as any).cause?.code ?? (err as any).cause?.name, detail: operatorError ? err.message : undefined });
-        const error = operatorError ? 'Gravatar import is misconfigured on this server.' : err.message;
+        const error = refusal ? refusal.error() : 'Gravatar import is misconfigured on this server.';
         return res.status(status).json({ error, code: status, reason: err.reason });
       }
       if (!fetched) {

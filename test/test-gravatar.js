@@ -331,10 +331,12 @@ test('Fehlermeldungen tragen weder Hash noch Basis-URL', async () => {
 // der /me, /me/profile und den Riegel fuer Wandtabletts beitraegt.
 // --------------------------------------------------------------------------
 
-const transport = { reply: null };
+// `base` undefined = GRAVATAR_BASE_URL; '' laesst den echten Dienst
+// gravatar_disabled werfen, obwohl die Route den Import eingeschaltet sieht.
+const transport = /** @type {{ reply: any, base: string | undefined }} */ ({ reply: null, base: undefined });
 const testRouter = express.Router();
 buildGravatarRoute(testRouter, {
-  fetch: (email) => fetchGravatar(email, { request: (url, options) => transport.reply(url, options) }),
+  fetch: (email) => fetchGravatar(email, { base: transport.base, request: (url, options) => transport.reply(url, options) }),
 });
 
 const actor = { userId: 0 };
@@ -838,4 +840,40 @@ test('mit einem Spiegel nennen die Fehlersaetze der API den Spiegel, nicht grava
   transport.reply = () => response(404, { 'Content-Type': 'image/png' }, PNG);
   const standard = await importGravatar(session);
   assert.equal(standard.body.error, 'gravatar.com has no picture for your email address.');
+});
+
+test('die Saetze der Route sind je Grund genau die des Dienstes - die Route liest sie aus ihrer Tabelle, nie aus err.message', async () => {
+  addUser(322, 'nora', { email: 'nora@example.com' });
+  const withAddress = await signIn(322);
+  const without = await signIn(302);
+  const cases = [
+    { reason: 'no_email', status: 400, session: without, email: null, reply: () => response(200, { 'Content-Type': 'image/png' }, PNG) },
+    { reason: 'gravatar_disabled', status: 404, base: '', reply: () => response(200, { 'Content-Type': 'image/png' }, PNG) },
+    { reason: 'gravatar_unreachable', status: 502, reply: () => Promise.reject(Object.assign(new Error('connect ECONNREFUSED'), { code: 'ECONNREFUSED' })) },
+    { reason: 'gravatar_too_large', status: 413, reply: () => response(200, { 'Content-Type': 'image/png', 'Content-Length': MAX_GRAVATAR_BYTES + 1 }, PNG) },
+    { reason: 'gravatar_not_image', status: 415, reply: () => response(200, { 'Content-Type': 'text/html' }, HTML) },
+  ];
+  try {
+    for (const c of cases) {
+      transport.base = c.base;
+      transport.reply = c.reply;
+      // Der Satz, den der echte Dienst fuer diesen Grund wirft ...
+      const thrown = await fetchGravatar(c.email === null ? null : 'nora@example.com', {
+        base: c.base, request: (/** @type {string} */ url, /** @type {any} */ options) => transport.reply(url, options),
+      }).then(() => null, (/** @type {any} */ err) => err);
+      assert.ok(thrown instanceof GravatarError, c.reason);
+      assert.equal(thrown.reason, c.reason);
+      // ... ist der Satz der Antwort.
+      const res = await importGravatar(c.session ?? withAddress);
+      assert.equal(res.status, c.status, `${c.reason}: ${JSON.stringify(res.body)}`);
+      assert.deepEqual(res.body, { error: thrown.message, code: c.status, reason: c.reason }, c.reason);
+    }
+  } finally {
+    transport.base = undefined;
+  }
+  // Der Betreiberfall bleibt beim neutralen Satz, nicht beim Satz des Dienstes.
+  await withBase('http://gravatar.com/avatar/', async () => {
+    const res = await importGravatar(withAddress);
+    assert.deepEqual(res.body, { error: 'Gravatar import is misconfigured on this server.', code: 500, reason: 'gravatar_bad_base_url' });
+  });
 });

@@ -11,7 +11,12 @@
  *          handler and `log` its log line), and in 12b the two device ids
  *          `DELETE /devices/{id}` now reads with Number() and the stored
  *          colour that is no longer checked. `before` is the answer at the
- *          state before the refactor.
+ *          state before the refactor. G7b: the four Gravatar rows "gravatar
+ *          no email", "gravatar unreachable", "gravatar too large" and
+ *          "gravatar not image" carry the sentences of the real service
+ *          (server/services/gravatar.js), which the stand-in now throws;
+ *          before, it threw its own ("Gravatar failed: <reason>."). The
+ *          route's answer with the real service did not change.
  * Run: read by npm run test:auth-answers
  */
 
@@ -121,15 +126,15 @@ export const EXPECTED = {
   "profile stored": {"probe":{"users":[{"username":"gadmin","display_name":"Linda T","role":"admin","family_role":"other","avatar_color":"#007AFF","picture":0,"onboarding_version":0,"changelog_seen_latest":null,"gone":0},{"username":"gmem","display_name":"Mia","role":"member","family_role":"mom","avatar_color":"#ff9500","picture":0,"onboarding_version":1,"changelog_seen_latest":"9999999999999999999999999999999999999999999999999999999999999999","gone":0},{"username":"gkid","display_name":"gkid","role":"member","family_role":"child","avatar_color":"#336699","picture":0,"onboarding_version":1,"changelog_seen_latest":null,"gone":0},{"username":"gguest","display_name":"gguest","role":"member","family_role":"other","avatar_color":"#336699","picture":0,"onboarding_version":0,"changelog_seen_latest":"2.95.0","gone":0},{"username":"g2fa","display_name":"g2fa","role":"member","family_role":"dad","avatar_color":"#336699","picture":0,"onboarding_version":0,"changelog_seen_latest":null,"gone":0},{"username":"gsso","display_name":"gsso","role":"member","family_role":"other","avatar_color":"#336699","picture":0,"onboarding_version":0,"changelog_seen_latest":null,"gone":0},{"username":"ggone","display_name":"ggone","role":"member","family_role":"other","avatar_color":"#336699","picture":0,"onboarding_version":0,"changelog_seen_latest":null,"gone":1}],"mem":{"phone":"+49 30 1234","email":"mia@example.test"},"kid":{"phone":null,"email":null},"admin":{"phone":null,"email":"mia@example.test"},"kidBirthday":"2000-05-17"}},
   "gravatar off": {"status":404,"body":{"error":"Gravatar import is switched off on this server.","code":404,"reason":"gravatar_disabled"}},
   "gravatar off invalid": {"status":400,"body":{"error":"The request does not match the documented schema.","code":400,"reason":"validation","fields":[{"path":"body/email","rule":"type"}]}},
-  "gravatar no email": {"status":400,"body":{"error":"There is no email address to look up.","code":400,"reason":"no_email"}},
+  "gravatar no email": {"status":400,"body":{"error":"Save an email address in your profile first.","code":400,"reason":"no_email"}},
   "gravatar guest": {"status":403,"body":{"error":"Only household members can fetch a Gravatar.","code":403,"reason":"not_a_household_member"}},
   "gravatar stale page": {"status":409,"body":{"error":"Your email address changed since the page was loaded. Reload and try again.","code":409,"reason":"gravatar_stale"}},
   "gravatar email number": {"status":400,"body":{"error":"The request does not match the documented schema.","code":400,"reason":"validation","fields":[{"path":"body/email","rule":"type"}]}},
   "gravatar": {"status":200,"body":{"data":{"id":2,"username":"gmem","display_name":"Mia","avatar_color":"#ff9500","avatar_data":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==","role":"member","family_role":"mom","access_scope":"family","phone":"+49 30 1234","email":"mia@example.test","birth_date":null,"birth_year_unknown":false,"created_at":"<stamp>","deactivated_at":null,"sort_order":null,"is_household_member":true,"onboarding_pending":false,"changelog_seen":{"version":"<version>","latest":"9999999999999999999999999999999999999999999999999999999999999999"}}}},
   "gravatar not found": {"status":404,"body":{"error":"gravatar.example.test has no picture for your email address.","code":404,"reason":"gravatar_not_found"}},
-  "gravatar unreachable": {"status":502,"body":{"error":"Gravatar failed: gravatar_unreachable.","code":502,"reason":"gravatar_unreachable"}},
-  "gravatar too large": {"status":413,"body":{"error":"Gravatar failed: gravatar_too_large.","code":413,"reason":"gravatar_too_large"}},
-  "gravatar not image": {"status":415,"body":{"error":"Gravatar failed: gravatar_not_image.","code":415,"reason":"gravatar_not_image"}},
+  "gravatar unreachable": {"status":502,"body":{"error":"gravatar.example.test could not be reached.","code":502,"reason":"gravatar_unreachable"}},
+  "gravatar too large": {"status":413,"body":{"error":"The Gravatar image is too large.","code":413,"reason":"gravatar_too_large"}},
+  "gravatar not image": {"status":415,"body":{"error":"The Gravatar response is not a PNG, JPEG or WebP image.","code":415,"reason":"gravatar_not_image"}},
   "gravatar rate limited": {"status":500,"body":{"error":"Gravatar import is misconfigured on this server.","code":500,"reason":"gravatar_rate_limited"}},
   "gravatar misconfigured": {"status":500,"body":{"error":"Gravatar import is misconfigured on this server.","code":500,"reason":"gravatar_bad_base_url"}},
   "gravatar stored": {"probe":[{"username":"gadmin","display_name":"Linda T","role":"admin","family_role":"other","avatar_color":"#007AFF","picture":0,"onboarding_version":0,"changelog_seen_latest":null,"gone":0},{"username":"gmem","display_name":"Mia","role":"member","family_role":"mom","avatar_color":"#ff9500","picture":1,"onboarding_version":1,"changelog_seen_latest":"9999999999999999999999999999999999999999999999999999999999999999","gone":0},{"username":"gkid","display_name":"gkid","role":"member","family_role":"child","avatar_color":"#336699","picture":0,"onboarding_version":1,"changelog_seen_latest":null,"gone":0},{"username":"gguest","display_name":"gguest","role":"member","family_role":"other","avatar_color":"#336699","picture":0,"onboarding_version":0,"changelog_seen_latest":"2.95.0","gone":0},{"username":"g2fa","display_name":"g2fa","role":"member","family_role":"dad","avatar_color":"#336699","picture":0,"onboarding_version":0,"changelog_seen_latest":null,"gone":0},{"username":"gsso","display_name":"gsso","role":"member","family_role":"other","avatar_color":"#336699","picture":0,"onboarding_version":0,"changelog_seen_latest":null,"gone":0},{"username":"ggone","display_name":"ggone","role":"member","family_role":"other","avatar_color":"#336699","picture":0,"onboarding_version":0,"changelog_seen_latest":null,"gone":1}]},

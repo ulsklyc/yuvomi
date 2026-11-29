@@ -139,7 +139,6 @@
  "scripts/generate-social-preview.mjs\toxlint/max-lines-per-function": 1,
  "scripts/seed-demo.js\toxlint/max-lines": 1,
  "scripts/seed-demo.js\toxlint/no-unused-vars": 2,
- "server/auth/routes/profile.ts\toxlint/no-restricted-syntax/ERROR-TEXT": 1,
  "server/db/migrate.ts\toxlint/no-unsafe-finally": 1,
  "server/db/tx.ts\toxlint/no-restricted-syntax/TX-MANUAL": 8,
  "server/mcp/protocol.js\tknip/exports": 5,
