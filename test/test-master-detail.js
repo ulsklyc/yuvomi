@@ -1415,7 +1415,7 @@ test('R23: ohne etwas zu waehlen steht keine Aufforderung in der Spalte', async 
 test('#2874: ausserhalb von Liste + Detail setzt eine Regel ohne Container-Abfrage Spalte und Raster zurueck', () => {
   const layout = readFileSync(new URL('../public/styles/layout.css', import.meta.url), 'utf8');
   const base = (/** @type {string} */ part) => [...eachRule(layout)]
-    .filter((r) => !r.at.length && r.selector.split(',').some((s) => new RegExp(`:not\\(\\.app-page--list-detail\\)\\s+${part.replace(/\./g, '\\.')}$`).test(s.trim())))
+    .filter((r) => !r.at.length && r.selector.split(',').some((s) => s.trim().replace(/\s+/g, ' ').endsWith(`:not(.app-page--list-detail) ${part}`)))
     .map((r) => r.body).join(';');
   assert.match(base('.split-view__detail'), /display:\s*none/, 'die Detailspalte geht');
   const view = base('.split-view');
