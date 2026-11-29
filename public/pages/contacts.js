@@ -40,6 +40,16 @@ import { mayWritePath, pathAccess } from '/utils/module-access.js';
 // Der stabile key bleibt der Bezug auf die Kategorie; ihr Ton steht seit
 // Migration 152 in der Kategorie selbst (siehe catTintStyle unten).
 const FALLBACK_CATEGORY = 'misc';
+/** Kontakte je Sammel-Loeschen (MAX_CONTACT_DELETE in server/openapi/array-limits.js, #2981). */
+const CONTACT_DELETE_BATCH = 500;
+/** Kontakte je Import-Anfrage (MAX_CONTACT_IMPORT in server/openapi/array-limits.js, #2906). */
+const CONTACT_IMPORT_BATCH = 200;
+/**
+ * Hoechstens so viele Bytes JSON je Import-Anfrage. Das kleinste Body-Limit
+ * ist 2 MiB (MAX_UPLOAD_MB=1 in server/utils/upload-limit.js); 200 Kontakte
+ * mit langen Notizen waeren groesser und bekaemen alle 413 (#2906).
+ */
+const CONTACT_IMPORT_BYTES = 1024 * 1024;
 
 function catByKey(key) {
   return state.categories.find((c) => c.key === key) || null;
@@ -1978,8 +1988,16 @@ async function deleteSelected() {
 
   scheduleUndoableDelete({
     message: t('contacts.bulkDeletedToast', { count: ids.length }),
-    // Je Kontakt: schon geloescht ist ein Erfolg (#1909).
-    commit: ({ keepalive }) => Promise.all(ids.map((id) => deleteOnServer(id, { keepalive }))),
+    // Eine Anfrage je Happen statt je Kontakt (#2981): ~1100 Einzelanfragen
+    // liefen in das Limit von 300 Anfragen pro Minute. Schon geloescht ist
+    // ein Erfolg (#1909), ein Kontakt eines Haushaltsmitglieds bleibt.
+    commit: async (/** @type {{ keepalive?: boolean }} */ { keepalive }) => {
+      const kept = await deleteManyOnServer(ids, { keepalive });
+      if (!kept.length) return;
+      const back = new Set(kept);
+      state.contacts = /** @type {any} */ ([...state.contacts, ...removed.filter((c) => back.has(c.id))].sort(byName));
+      renderList();
+    },
     restore: (err) => {
       state.contacts = [...state.contacts, ...removed].sort(byName);
       renderList();
@@ -2027,6 +2045,26 @@ async function deleteOnServer(id, { keepalive } = {}) {
   } catch (err) {
     if (!isAlreadyDeleted(err, 'contacts_contact_not_found')) throw err;
   }
+}
+
+/**
+ * Viele Kontakte am Server loeschen, in Happen zu CONTACT_DELETE_BATCH (die
+ * Grenze des Schemas). Alle Happen gehen im selben Takt raus: beim Verlassen
+ * der Seite (`keepalive`) liefe nach dem ersten `await` nichts mehr.
+ * @param {number[]} ids
+ * @param {{ keepalive?: boolean }} [opts]
+ * @returns {Promise<number[]>} die IDs, die der Server behalten hat (Haushaltsmitglieder)
+ */
+async function deleteManyOnServer(ids, { keepalive } = {}) {
+  const batches = [];
+  for (let start = 0; start < ids.length; start += CONTACT_DELETE_BATCH) {
+    batches.push(ids.slice(start, start + CONTACT_DELETE_BATCH));
+  }
+  const responses = await Promise.all(batches.map((batch) => api.delete('/contacts', {
+    keepalive,
+    body: JSON.stringify({ ids: batch }),
+  })));
+  return responses.flatMap((/** @type {any} */ res) => res?.data?.kept ?? []);
 }
 
 /** Kontakte, die es nicht mehr gibt, aus dem Stand nehmen - gezeichnet nur auf der Seite, von der die Anfrage kam. */
@@ -2381,6 +2419,39 @@ function openBirthdayImport() {
 }
 
 /**
+ * Teilt die Kontakte in Happen zu hoechstens CONTACT_IMPORT_BATCH Eintraegen
+ * und CONTACT_IMPORT_BYTES Bytes JSON. Ein einzelner Kontakt ist durch die
+ * Feldgrenzen des Servers weit kleiner als die Byte-Grenze, bekommt aber zur
+ * Not einen Happen fuer sich.
+ * @param {any[]} list
+ * @returns {{ batch: any[], contacts: any[] }[]}
+ */
+function importBatches(list) {
+  const encoder = new TextEncoder();
+  /** @type {{ batch: any[], contacts: any[] }[]} */
+  const batches = [];
+  let current = { batch: /** @type {any[]} */ ([]), contacts: /** @type {any[]} */ ([]) };
+  let bytes = 0;
+  for (const entry of list) {
+    // Der Parser spricht camelCase, die API `birthday_year_unknown` (#2095).
+    const { birthdayYearUnknown, ...fields } = entry;
+    const contact = { ...fields, birthday_year_unknown: !!fields.birthday && birthdayYearUnknown };
+    // +1 fuer das Komma; der Rahmen {"contacts":[]} steckt in der Reserve.
+    const size = encoder.encode(JSON.stringify(contact)).length + 1;
+    if (current.batch.length && (current.batch.length >= CONTACT_IMPORT_BATCH || bytes + size > CONTACT_IMPORT_BYTES - 64)) {
+      batches.push(current);
+      current = { batch: [], contacts: [] };
+      bytes = 0;
+    }
+    current.batch.push(entry);
+    current.contacts.push(contact);
+    bytes += size;
+  }
+  if (current.batch.length) batches.push(current);
+  return batches;
+}
+
+/**
  * Legt die ausgewählten Kontakte an und meldet das Ergebnis als einen
  * zusammengesetzten Toast. Fehlgeschlagene Anlagen können per Toast-Aktion
  * gezielt erneut versucht werden; sonst führt die Aktion ins Geburtstagsmodul.
@@ -2391,18 +2462,28 @@ async function importParsedContacts(list) {
   let withBirthday = 0;
   let lastName = null;
   let lastError = null;
+  /** @type {any[]} */
   const failedList = [];
-  for (const contact of list) {
+  // Eine Anfrage je Happen statt je Kontakt (#2906): einige hundert
+  // Einzelanfragen liefen in das Limit von 300 pro Minute. Nacheinander, damit
+  // ein grosser Import den Server nicht mit allen Happen zugleich belegt.
+  for (const { batch, contacts } of importBatches(list)) {
     try {
-      // Der Parser spricht camelCase, die API `birthday_year_unknown` (#2095).
-      const { birthdayYearUnknown, ...fields } = contact;
-      const res = await api.post('/contacts', { ...fields, birthday_year_unknown: !!fields.birthday && birthdayYearUnknown });
-      state.contacts.push(res.data);
-      imported++;
-      if (res.data.birthday) withBirthday++;
-      lastName = res.data.name;
+      const res = await api.post('/contacts/import', { contacts });
+      for (const created of res.data.created) {
+        state.contacts.push(created);
+        imported++;
+        if (created.birthday) withBirthday++;
+        lastName = created.name;
+      }
+      for (const failure of res.data.failed) {
+        failedList.push(batch[failure.index]);
+        // Dieselbe Form wie eine Absage von POST /contacts: errorSentence()
+        // nennt das Feld und seine Grenze ueber `reason` und `params` (#1909).
+        lastError = Object.assign(new Error(failure.error), { status: 400, data: failure });
+      }
     } catch (err) {
-      failedList.push(contact);
+      failedList.push(...batch);
       lastError = err;
     }
   }
@@ -2499,6 +2580,8 @@ export const __test = {
   openContactModal, deleteContact, deleteSelected,
   // #1997: der vCard-Import schliesst nur seinen eigenen Dialog.
   openImportSelectionModal,
+  // #2906: Happen nach Anzahl UND Groesse.
+  importParsedContacts, CONTACT_IMPORT_BYTES,
   setContainerForTest(container) { _container = container; },
   // R21 S9b: Liste und Detail zeigen eine Nummer gleich.
   enhancePhones,

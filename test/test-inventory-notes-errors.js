@@ -37,6 +37,7 @@ globalThis.customElements = globalThis.customElements ?? { define() {}, get() {}
 globalThis.localStorage = globalThis.localStorage ?? { getItem: () => null, setItem() {}, removeItem() {}, clear() {} };
 const { installMiniDom } = await import('./mini-dom.js');
 installMiniDom();
+/** @type {[string, string][]} */
 const toasts = [];
 globalThis.window.yuvomi = { ...globalThis.window.yuvomi, showToast: (text, kind) => { toasts.push([text, kind]); } };
 globalThis.window.matchMedia = globalThis.window.matchMedia
@@ -597,26 +598,46 @@ test('Kontakte: loeschen mit Ruecknahme - "schon geloescht" ist ein Erfolg; alle
   }
 });
 
-test('Kontakte: mehrere loeschen - ein schon geloeschter zaehlt als geloescht, die anderen gehen durch', async () => {
-  await mitKontakten(async () => {
-    contacts.state.selected = new Set([5, 6]);
-    let opts = null;
-    const deleted = [];
-    await mit({
-      delete: async (path) => {
-        if (path === '/contacts/5') throw fehler(404, 'contacts_contact_not_found');
-        deleted.push(path);
-        return null;
-      },
-    }, async () => {
-      globalThis.__undoStub = (o) => { opts = o; };
-      try { await contacts.deleteSelected(); } finally { delete globalThis.__undoStub; }
-      try { await opts.commit({ keepalive: false }); } catch (e) { opts.restore(e); }
+test('Kontakte: mehrere loeschen - eine Sammel-Anfrage; was der Server behaelt (Haushaltsmitglied), kommt zurueck, ein schon geloeschter ist kein Fehler', async () => {
+  for (const [kept, remaining] of [[[], []], [[6], [6]]]) {
+    await mitKontakten(async () => {
+      contacts.state.selected = new Set([5, 6]);
+      let opts = null;
+      const requests = [];
+      await mit({
+        delete: async (/** @type {string} */ path, /** @type {any} */ options) => {
+          requests.push([path, JSON.parse(options.body).ids]);
+          return { data: { deleted: 2 - kept.length, kept } };
+        },
+      }, async () => {
+        globalThis.__undoStub = (o) => { opts = o; };
+        try { await contacts.deleteSelected(); } finally { delete globalThis.__undoStub; }
+        try { await opts.commit({ keepalive: false }); } catch (e) { opts.restore(e); }
+      });
+      assert.deepEqual(toasts, [], `kept ${JSON.stringify(kept)}`);
+      assert.deepEqual(requests, [['/contacts', [5, 6]]], 'genau eine Anfrage fuer beide');
+      assert.deepEqual(contacts.state.contacts.map((c) => c.id), remaining);
     });
-    assert.deepEqual(toasts, []);
-    assert.deepEqual(deleted, ['/contacts/6']);
-    assert.deepEqual(contacts.state.contacts.map((c) => c.id), []);
-  });
+  }
+});
+
+test('Kontakte: vCard-Import - die Happen bleiben unter dem kleinsten Body-Limit, auch mit langen Notizen (#2906)', async () => {
+  // MAX_UPLOAD_MB=1 gibt express.json 2 MiB. 200 Kontakte mit 5000 CJK-Zeichen
+  // Notiz waeren als ein Happen rund 3 MB und bekaemen alle 413.
+  const list = Array.from({ length: 200 }, (_, i) => ({ name: `Probe ${i}`, notes: '\u6f22'.repeat(5000) }));
+  /** @type {[string, number, number][]} */
+  const bodies = [];
+  await mitKontakten(() => mit({
+    post: (/** @type {string} */ path, /** @type {any} */ body) => {
+      bodies.push([path, body.contacts.length, new TextEncoder().encode(JSON.stringify(body)).length]);
+      return { data: { created: body.contacts.map((/** @type {any} */ c, /** @type {number} */ i) => ({ id: 1000 + bodies.length * 1000 + i, name: c.name })), failed: [] } };
+    },
+  }, () => contacts.importParsedContacts(list)));
+  assert.ok(bodies.length > 1, `mehr als ein Happen (${JSON.stringify(bodies)})`);
+  assert.ok(bodies.every(([path, , bytes]) => path === '/contacts/import' && bytes <= contacts.CONTACT_IMPORT_BYTES), JSON.stringify(bodies));
+  assert.ok(contacts.CONTACT_IMPORT_BYTES <= 2 * 1024 * 1024, 'Grenze unter dem kleinsten Body-Limit');
+  assert.equal(bodies.reduce((n, [, count]) => n + count, 0), 200, 'jeder Kontakt reist genau einmal');
+  assert.equal(toasts.some(([, art]) => art === 'danger' || art === 'warning'), false, JSON.stringify(toasts));
 });
 
 // --- Geburtstage -----------------------------------------------------------
@@ -935,7 +956,7 @@ test('#1997: Erfolg nach Dialogwechsel - Inventar, Kontakte und Geburtstage schl
     const schreibe = (verb) => (path) => {
       geschrieben.push(`${verb} ${path}`);
       kontext = 'ein-anderer-dialog';
-      return { data: { id: 7, name: 'Cleo', imported: 1 } };
+      return { data: { id: 7, name: 'Cleo', imported: 1, created: [{ id: 7, name: 'Cleo' }], failed: [] } };
     };
     globalThis.__modalContextId = () => kontext;
     try {

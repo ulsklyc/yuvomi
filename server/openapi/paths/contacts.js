@@ -1,7 +1,7 @@
 import { op, idParam, stringPathParam, withCaseReasons, withValidationRefusal } from '../helpers.js';
 import { OPTIONAL_DATE_PATTERN } from '../../utils/datetime-pattern.js';
 import { CONTACT_CATEGORY_COLORS } from '../../services/contacts-fields.js';
-import { MAX_CONTACT_ENTRIES, MAX_ORDER_ROWS } from '../array-limits.js';
+import { MAX_CONTACT_ENTRIES, MAX_ORDER_ROWS, MAX_CONTACT_DELETE, MAX_CONTACT_IMPORT } from '../array-limits.js';
 
 // ---------------------------------------------------------------------------
 // Bausteine der Anfrage-Schemata (#2810, Gruppe 7). Das Schema traegt Typ und
@@ -166,6 +166,22 @@ export function contactsPaths() {
         stateChanging: true,
         requestBody: body({ properties: CONTACT_PROPERTIES }),
       })),
+      delete: withValidationRefusal(op({
+        summary: 'Delete several contacts',
+        tag: 'Contacts',
+        description: `Deletes the contacts named in \`ids\` (1 to ${MAX_CONTACT_DELETE}) in one request (#2981). A contact linked to a household member is not deleted and is listed in \`kept\`, as DELETE /api/v1/contacts/{id} refuses it; an id that does not exist is skipped without error. \`deleted\` counts the contacts that went. A larger selection goes in several requests.`,
+        stateChanging: true,
+        requestBody: body({ required: ['ids'], properties: { ids: { type: 'array', minItems: 1, maxItems: MAX_CONTACT_DELETE, items: { type: 'integer', minimum: 1 }, description: 'Contact ids.' } } }),
+      })),
+    },
+    '/api/v1/contacts/import': {
+      post: withValidationRefusal(op({
+        summary: 'Create several contacts',
+        tag: 'Contacts',
+        description: `Creates up to ${MAX_CONTACT_IMPORT} contacts in one request (vCard import, #2906). Each entry takes the fields of POST /api/v1/contacts and is checked the same way; an entry that POST /api/v1/contacts would refuse with 400 is listed in \`failed\` with its \`index\` in \`contacts\`, its \`error\` and, where the single create names one, \`reason\` and \`params\`. The other entries are created together and returned in \`created\`, in their order. A value outside the schema in any entry refuses the whole request with 400.`,
+        stateChanging: true,
+        requestBody: body({ required: ['contacts'], properties: { contacts: { type: 'array', minItems: 1, maxItems: MAX_CONTACT_IMPORT, items: { type: 'object', properties: CONTACT_PROPERTIES }, description: 'The contacts to create, each as the body of POST /api/v1/contacts.' } } }),
+      })),
     },
     '/api/v1/contacts/meta': { get: op({ summary: 'Get contact metadata', tag: 'Contacts' }) },
     '/api/v1/contacts/categories': {
@@ -318,6 +334,8 @@ const CASE_REASONS = {
     delete: `${CAT_GONE_404}, \`category_in_use\` (409, contacts still use the category; \`count\` carries how many), \`category_last\` (409, the last category cannot be deleted)`,
   },
   '/api/v1/contacts': { post: `${CATEGORY_GONE}, ${FIELD_CASES}; ${MULTI_CASES}` },
+  // Je Eintrag in `failed` der 201-Antwort, dieselben Faelle wie beim Einzelanlegen (#2906).
+  '/api/v1/contacts/import': { post: `per entry in \`failed\` of the 201 answer, the cases of POST /api/v1/contacts: ${CATEGORY_GONE}, ${FIELD_CASES}; ${MULTI_CASES}` },
   '/api/v1/contacts/{id}': {
     get: CONTACT_GONE,
     put: `${CONTACT_GONE}, ${EMAIL_PROTECTED}, ${CATEGORY_GONE}, ${FIELD_CASES}; ${MULTI_CASES}`,
