@@ -13247,6 +13247,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   page that caps something at a measure has to show that measure in its head; the page had to stop
   being a reading page first.
 
+
 - **The cycle-length trend chart's bars sat flush against the plot edges, with no date under most of
   them.** Both traced back to the same cause: bar centers reused the x-position formula the line
   charts use for their point positions, which places the first/last points exactly on the plot edge
@@ -13268,6 +13269,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   arcs and filled ovulation dot, not the calendar's paler washes/hatching/hollow-ring styling that the
   shared legend component uses elsewhere - the ring never renders those cues, so borrowing them made
   the legend describe a different picture than the one above it.
+
 
 - **The shift-type colour picker no longer spans the full row on a phone.** `width: 100%` stretched
   the native colour input to fill its grid cell; on the mobile layout, where the two-column form
@@ -14761,6 +14763,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `external_calendars` row, so its colour had to reach the display over its own path - it is now read
   from `ics_subscriptions`, and appointments from a subscription keep their feed's colour.
 
+
 ## [2.48.0] - 2026-08-27
 
 ### Added
@@ -14867,6 +14870,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   target - until now, how many layers you had switched on decided how many rows your calendar head
   had. At exactly 1024px the head still wraps, and deliberately so: the sidebar leaves it 740px of
   inner width, of which the reading measure alone claims 720px.
+
 
 ## [2.46.0] - 2026-08-26
 
@@ -15156,6 +15160,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   tests rather than intentions, and anything touching authentication, permissions, storage or the
   network is reviewed line by line.
 
+
 ## [2.42.0] - 2026-08-25
 
 ### Added
@@ -15273,6 +15278,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
   Existing entries keep their titles. The title of a budget entry is yours to edit, and rewriting
   one on a language change would overwrite a decision somebody may well have made on purpose.
+
 
 ## [2.41.1] - 2026-08-25
 
@@ -15479,6 +15485,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   A token issued before an account was converted no longer overtakes that decision either: up to an
   hour can pass between issuing and redeeming, and it answers exactly like an invalid token.
 
+
 ## [2.39.0] - 2026-08-24
 
 ### Added
@@ -15576,6 +15583,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A search term containing `&`, `<` or `>` displayed as `&amp;` in the "no results" line on the
   tasks page. The term was escaped once before being handed to the translation function and once
   more on the way into the markup.
+
 
 ## [2.37.0] - 2026-08-24
 
@@ -15909,6 +15917,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   therefore began the evening before its start date, east of it not until the following morning. The
   shared helper takes the day as a parameter, and both callers pass their local one. CI runs in UTC,
   where the two are identical - which is exactly why this kind of fault is never visible there.
+
 
 ## [2.31.0] - 2026-08-23
 
@@ -16374,6 +16383,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **An appointment looks the same in every calendar view.** The last release gave the week and all-day rows a 3px edge in their calendar colour, and left the month and day views on the pale tinted box they had before - the same appointment spoke two languages depending on which view button had been pressed. Both now carry the edge. There are two shapes for an event colour in the calendar and no longer four: the edge on a bar, the dot on an agenda row.
 - **A contact who is a household member shows that person, not the module.** The row displayed the same disc in the module's pink for everybody, while the same people carry their own colour on the overview, in the calendar and in tasks. A linked contact now shows the member's picture or initials in their own colour - and that colour outranks the category, so a household member stays recognisable even inside a category that has one of its own.
 - **The settings list shows which module a page belongs to.** Twenty-nine settings pages carried twenty-nine identical grey glyphs, although twelve of them are about a module whose colour stands as a legend in the sidebar two clicks away. Those twelve now carry it; the rest - account, appearance, notifications, backup - name no module and stay neutral on purpose. The same correction reached the module list itself, where every built-in row had silently fallen back to the app's own violet: the resolver that turns a module into its colour was private to the navigation, so the list had no access to it and nobody noticed while the mark was a pale wash.
+
 
 ## [2.21.1] - 2026-08-18
 
@@ -19701,6 +19711,7 @@ A design and accessibility overhaul of three core areas — the Dashboard, the K
 
 ### Fixed
 - **Week view day numbers highlight on hover again**: hovering a non-today day header in the calendar's week view now shows the intended circular highlight; it previously referenced an undefined colour token and had no effect.
+
 
 
 ### Changed

@@ -466,7 +466,7 @@ function hydrateFromVersion(container, storedAppName) {
  * Per AbortController-Timeout gebändigt: schlägt der Request fehl oder hängt er,
  * wird ohne SSO gerendert – das Passwort-Login darf nie am OIDC-Endpunkt hängen.
  * @param {number} timeoutMs
- * @returns {Promise<{enabled?: boolean}|null>}
+ * @returns {Promise<{enabled?: boolean, provider?: string}|null>}
  */
 function fetchOidcConfig(timeoutMs = 2000) {
   return new Promise((resolve) => {

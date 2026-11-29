@@ -32,6 +32,16 @@
 const CALLBACK_PATH = '/api/v1/auth/oidc/callback';
 const REQUEST_TIMEOUT_MS = 10_000;
 
+/**
+ * @typedef {object} HomeAssistantConfig
+ * @property {true} homeassistant
+ * @property {string} url          Adresse fuer den Browser (Authorize-Seite)
+ * @property {string} internalUrl  Adresse fuer Token, Revoke und WebSocket
+ * @property {string} redirectUri
+ * @property {string} clientId
+ */
+
+/** @param {string|undefined|null} url */
 function trimSlash(url) {
   return String(url || '').trim().replace(/\/+$/, '');
 }
@@ -40,7 +50,7 @@ function trimSlash(url) {
  * Die Redirect-URI des HA-Ablaufs, oder null, wenn sie sich nicht bestimmen laesst.
  * @returns {string|null}
  */
-export function homeAssistantRedirectUri() {
+function homeAssistantRedirectUri() {
   const explicit = (process.env.OIDC_REDIRECT_URI || '').trim();
   if (explicit) return explicit;
   const base = trimSlash(process.env.BASE_URL);
@@ -53,11 +63,12 @@ export function homeAssistantRedirectUri() {
  * @returns {boolean}
  */
 export function isHomeAssistantAuthConfigured() {
-  if (!trimSlash(process.env.HOMEASSISTANT_URL)) return false;
+  const haUrl = trimSlash(process.env.HOMEASSISTANT_URL);
+  if (!haUrl) return false;
   const redirectUri = homeAssistantRedirectUri();
   if (!redirectUri) return false;
   try {
-    new URL(process.env.HOMEASSISTANT_URL);
+    new URL(haUrl);
     new URL(redirectUri);
     return true;
   } catch {
@@ -68,12 +79,14 @@ export function isHomeAssistantAuthConfigured() {
 /**
  * Die Konfiguration des HA-Ablaufs. `homeassistant: true` unterscheidet sie in
  * `auth.js` von der `openid-client`-Configuration.
+ * @returns {HomeAssistantConfig|null}
  */
 export function getHomeAssistantConfig() {
   if (!isHomeAssistantAuthConfigured()) return null;
   const url = trimSlash(process.env.HOMEASSISTANT_URL);
   const internalUrl = trimSlash(process.env.HOMEASSISTANT_INTERNAL_URL) || url;
   const redirectUri = homeAssistantRedirectUri();
+  if (!redirectUri) return null;
   return {
     homeassistant: true,
     url,
@@ -85,6 +98,9 @@ export function getHomeAssistantConfig() {
 
 /**
  * Baut die Authorize-URL der Home-Assistant-Anmeldeseite.
+ * @param {HomeAssistantConfig} config
+ * @param {{redirectUri: string, state: string, codeChallenge: string}} params
+ * @returns {string}
  */
 export function buildHomeAssistantAuthorizationUrl(config, { redirectUri, state, codeChallenge }) {
   const url = new URL(`${config.url}/auth/authorize`);
@@ -97,6 +113,7 @@ export function buildHomeAssistantAuthorizationUrl(config, { redirectUri, state,
   return url.href;
 }
 
+/** @param {number} ms */
 function withTimeout(ms) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), ms);
@@ -105,9 +122,16 @@ function withTimeout(ms) {
 
 /**
  * Tauscht den Code gegen Tokens.
+ *
+ * Ohne `redirect_uri`, obwohl RFC 6749 4.1.3 sie hier verlangt, wenn sie in der
+ * Authorize-Anfrage stand: Home Assistant prueft sie beim Tausch nicht und nimmt
+ * die Anfrage so an. Der Stub in test:homeassistant-auth haelt das fest; verlangt
+ * ein HA-Update sie kuenftig, faellt es dort auf.
+ * @param {HomeAssistantConfig} config
+ * @param {{code: string, codeVerifier: string}} params
  * @returns {Promise<{access_token: string, refresh_token?: string}>}
  */
-export async function exchangeHomeAssistantCode(config, { code, codeVerifier }) {
+async function exchangeHomeAssistantCode(config, { code, codeVerifier }) {
   const body = new URLSearchParams({
     grant_type: 'authorization_code',
     code,
@@ -123,14 +147,16 @@ export async function exchangeHomeAssistantCode(config, { code, codeVerifier }) 
       signal: t.signal,
       redirect: 'error',
     });
-    const data = await res.json().catch(() => ({}));
+    const data = /** @type {{access_token?: unknown, refresh_token?: string, error?: string, error_description?: string}} */ (
+      await res.json().catch(() => ({}))
+    );
     if (!res.ok || typeof data.access_token !== 'string') {
-      const err = new Error(`Home Assistant token exchange failed (HTTP ${res.status})`);
-      err.error = data.error;
-      err.error_description = data.error_description;
-      throw err;
+      throw Object.assign(new Error(`Home Assistant token exchange failed (HTTP ${res.status})`), {
+        error: data.error,
+        error_description: data.error_description,
+      });
     }
-    return data;
+    return { access_token: data.access_token, refresh_token: data.refresh_token };
   } finally {
     t.done();
   }
@@ -138,16 +164,22 @@ export async function exchangeHomeAssistantCode(config, { code, codeVerifier }) 
 
 /**
  * Fragt ueber die WebSocket-API ab, wem das Access-Token gehoert.
+ * @param {HomeAssistantConfig} config
+ * @param {string} accessToken
  * @returns {Promise<{id: string, name: string, is_admin: boolean, is_owner: boolean}>}
  */
-export function fetchHomeAssistantUser(config, accessToken) {
+function fetchHomeAssistantUser(config, accessToken) {
   const wsUrl = `${config.internalUrl.replace(/^http/, 'ws')}/api/websocket`;
   return new Promise((resolve, reject) => {
     let settled = false;
     const ws = new WebSocket(wsUrl);
     // WebSocket#send ist synchron; der eigene Name haelt es auseinander von den
     // async-`send()` der Benachrichtigungskanaele (test:after-response-jobs).
-    const sendJson = (obj) => ws.send(JSON.stringify(obj));
+    const sendJson = (/** @type {object} */ obj) => ws.send(JSON.stringify(obj));
+    /**
+     * @param {(value: any) => void} fn
+     * @param {unknown} value
+     */
     const finish = (fn, value) => {
       if (settled) return;
       settled = true;
@@ -188,8 +220,10 @@ export const HOMEASSISTANT_PROVIDER_KEY = 'homeassistant';
 /**
  * Widerruft das Refresh-Token (und damit alle daraus erzeugten Access-Tokens).
  * Fehler meldet der Aufrufer nur: die Anmeldung bei Yuvomi haengt nicht davon ab.
+ * @param {HomeAssistantConfig} config
+ * @param {string|undefined} refreshToken
  */
-export async function revokeHomeAssistantToken(config, refreshToken) {
+async function revokeHomeAssistantToken(config, refreshToken) {
   if (!refreshToken) return;
   const t = withTimeout(REQUEST_TIMEOUT_MS);
   try {
@@ -211,7 +245,7 @@ export async function revokeHomeAssistantToken(config, refreshToken) {
  * Kompletter Rueckweg: prueft state, tauscht den Code, ermittelt den Benutzer
  * und widerruft das Token. Liefert Claims in der Form des OIDC-Ablaufs.
  *
- * @param {object} config  getHomeAssistantConfig()
+ * @param {HomeAssistantConfig} config  getHomeAssistantConfig()
  * @param {URLSearchParams} query  Query der Callback-Anfrage
  * @param {{state: string, codeVerifier: string}} stored  Session-State des Laufs
  * @param {{warn: Function}} [log]
@@ -223,16 +257,14 @@ export async function revokeHomeAssistantToken(config, refreshToken) {
  */
 export async function completeHomeAssistantLogin(config, query, stored, log) {
   if (query.get('error')) {
-    const err = new Error(`Home Assistant returned an error: ${query.get('error')}`);
-    err.error = query.get('error');
-    throw err;
+    throw Object.assign(new Error(`Home Assistant returned an error: ${query.get('error')}`), {
+      error: query.get('error'),
+    });
   }
   // Der state schuetzt vor Login-CSRF; ohne openid-client prueft ihn niemand sonst.
   const state = query.get('state');
   if (!state || state !== stored.state) {
-    const err = new Error('state mismatch');
-    err.code = 'state_mismatch';
-    throw err;
+    throw Object.assign(new Error('state mismatch'), { code: 'state_mismatch' });
   }
   const code = query.get('code');
   if (!code) throw new Error('Home Assistant callback without code.');
@@ -255,7 +287,7 @@ export async function completeHomeAssistantLogin(config, query, stored, log) {
     try {
       await revokeHomeAssistantToken(config, tokens.refresh_token);
     } catch (e) {
-      log?.warn?.(`Home Assistant token revoke failed: ${e.message}`);
+      log?.warn?.(`Home Assistant token revoke failed: ${e instanceof Error ? e.message : String(e)}`);
     }
   }
 }

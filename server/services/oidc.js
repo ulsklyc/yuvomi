@@ -191,7 +191,7 @@ export function passwordLoginWarning({ hasLinkedSsoAccount = true } = {}) {
 /**
  * Gibt die initialisierte OIDC-Configuration zurück (Discovery bei erstem Aufruf).
  * Gibt null zurück wenn OIDC nicht konfiguriert ist.
- * @returns {Promise<import('openid-client').Configuration|null>}
+ * @returns {Promise<import('openid-client').Configuration|import('./homeassistant-auth.js').HomeAssistantConfig|null>}
  */
 export async function getConfig() {
   const provider = ssoProvider();

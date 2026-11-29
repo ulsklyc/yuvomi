@@ -52,7 +52,6 @@ import {
 import {
   buildHomeAssistantAuthorizationUrl,
   completeHomeAssistantLogin,
-  getHomeAssistantConfig,
   HOMEASSISTANT_PROVIDER_KEY,
 } from './services/homeassistant-auth.js';
 import { emailService as defaultEmailService } from './services/email.js';
@@ -2651,6 +2650,11 @@ async function beginOidcFlow(req, config, extra = {}) {
  * Gegenstueck von `beginOidcFlow` fuer Home Assistant: dieselben Schutzwerte
  * (state gegen Login-CSRF, PKCE gegen Code-Injection) in derselben Session-
  * Ablage. Eine nonce gibt es nicht - Home Assistant stellt kein ID-Token aus.
+ *
+ * @param {any} req
+ * @param {import('./services/homeassistant-auth.js').HomeAssistantConfig} config
+ * @param {object} extra  zusaetzliche Session-Felder, z. B. { linkUserId }
+ * @returns {Promise<string>}
  */
 async function beginHomeAssistantFlow(req, config, extra = {}) {
   const state         = oidcClient.randomState();
@@ -2660,9 +2664,9 @@ async function beginHomeAssistantFlow(req, config, extra = {}) {
 
   req.session.oidc = { state, codeVerifier, redirectUri, provider: 'homeassistant', ...extra };
 
-  await new Promise((resolve, reject) =>
-    req.session.save(err => (err ? reject(err) : resolve()))
-  );
+  await /** @type {Promise<void>} */ (new Promise((resolve, reject) =>
+    req.session.save((/** @type {unknown} */ err) => (err ? reject(err) : resolve()))
+  ));
 
   return buildHomeAssistantAuthorizationUrl(config, { redirectUri, state, codeChallenge });
 }
@@ -2798,20 +2802,22 @@ router.get('/oidc/callback', refuseWhileRestoring, validateRequest(), async (req
 
     // Ein Lauf, der bei der einen Quelle begann, endet nicht bei der anderen
     // (Konfiguration zwischen Start und Rueckweg geaendert).
-    if ((stored.provider === 'homeassistant') !== !!config.homeassistant) {
+    if ((stored.provider === 'homeassistant') !== ('homeassistant' in config)) {
       log.warn('OIDC callback: Lauf mit einer anderen SSO-Quelle begonnen');
       return res.redirect('/login?error=oidc_state_mismatch');
     }
 
+    /** @type {{sub: string, [claim: string]: any}|undefined} */
     let claims;
+    /** @type {Record<string, any>|undefined} */
     let userinfo;
-    if (config.homeassistant) {
+    if ('homeassistant' in config) {
       // Home Assistant: state pruefen, Code tauschen, Benutzer ueber die
       // WebSocket-API erfragen, Token widerrufen (services/homeassistant-auth.js).
       try {
         claims = await completeHomeAssistantLogin(config, new URLSearchParams(query), stored, log);
       } catch (err) {
-        if (err.code === 'state_mismatch') {
+        if (/** @type {{code?: unknown}} */ (err)?.code === 'state_mismatch') {
           log.warn('Home Assistant callback: state mismatch');
           return res.redirect('/login?error=oidc_state_mismatch');
         }
@@ -2888,7 +2894,7 @@ router.get('/oidc/callback', refuseWhileRestoring, validateRequest(), async (req
     // das Log sagt dem Admin, welche Konten er ansehen muss. Die Adresse selbst
     // steht nicht im Log, die Konto-IDs genuegen.
     if (user.refused === 'setup_required') {
-      log.warn(`OIDC sign-in before setup: no account is created until the first administrator exists. sub=${claims.sub}`);
+      log.warn(`OIDC sign-in before setup: no account is created until the first administrator exists. sub=${claims?.sub}`);
       return res.redirect('/setup');
     }
     if (user.refused) {
@@ -3924,8 +3930,9 @@ function homeAssistantProviderKey() {
  * Hex-Kennung. Ein `sub` beliebiger OIDC-Anbieter bleibt beim Verknuepfen
  * durch den Nutzer selbst, der ihn mit seiner Anmeldung belegt.
  *
- * @returns {{ value: undefined|null|string, error?: string, invalid?: boolean }}
+ * @returns {{ value?: undefined|null|string, error?: string, invalid?: boolean }}
  *   `undefined` = unveraendert, `null` = Bindung loesen, sonst die ID.
+ * @param {{homeassistant_user_id?: unknown}} body
  */
 function parseHomeAssistantUserId(body) {
   if (body.homeassistant_user_id === undefined) return { value: undefined };
@@ -3946,6 +3953,8 @@ function parseHomeAssistantUserId(body) {
  * Antwort auf eine abgelehnte `homeassistant_user_id`. Nur die falsch geformte
  * ID hat einen Satz im Mitglieder-Dialog; eine ID ohne Home Assistant als
  * SSO-Quelle schickt das Formular nicht (das Feld ist dann verborgen).
+ * @param {any} res
+ * @param {{error?: string, invalid?: boolean}} parsed
  */
 function refuseHomeAssistantUserId(res, parsed) {
   if (parsed.invalid) {
@@ -3954,7 +3963,17 @@ function refuseHomeAssistantUserId(res, parsed) {
   return res.status(400).json({ error: parsed.error, code: 400 });
 }
 
-/** Ist die HA-ID schon an ein ANDERES Konto gebunden? */
+/**
+ * Ist die HA-ID schon an ein ANDERES Konto gebunden?
+ *
+ * Bewusst ueber alle Anbieter: `oidc_sub` ist ueber den partiellen
+ * UNIQUE-Index ohnehin eindeutig, ein `sub` eines frueheren OIDC-Anbieters mit
+ * derselben Zeichenfolge liesse den Schreibvorgang also ebenfalls scheitern.
+ *
+ * @param {string} sub
+ * @param {number|bigint|null} [excludeUserId]
+ * @returns {boolean}
+ */
 function homeAssistantUserIdTaken(sub, excludeUserId = null) {
   return !!db.get().prepare('SELECT 1 FROM users WHERE oidc_sub = ? AND id IS NOT ?').get(sub, excludeUserId);
 }
@@ -4260,7 +4279,7 @@ router.patch('/users/:id', requireAuth, requireAdmin, csrfMiddleware, validateRe
     // Verglichen wird mit der ID, die die Verwaltung SIEHT: eine Bindung an
     // einen frueheren OIDC-Anbieter zeigt sie leer an, und ein leer
     // zurueckgeschicktes Feld darf die nicht stillschweigend loesen.
-    const currentHaUserId = adminUserRow(userId)?.homeassistant_user_id ?? null;
+    const currentHaUserId = /** @type {{homeassistant_user_id?: string|null}|undefined} */ (adminUserRow(userId))?.homeassistant_user_id ?? null;
     const haLinkChange = haUserId.value !== undefined && haUserId.value !== currentHaUserId
       ? haUserId.value
       : undefined;

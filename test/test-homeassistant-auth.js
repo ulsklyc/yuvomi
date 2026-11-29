@@ -24,6 +24,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
 import { createHash } from 'node:crypto';
+// @ts-expect-error express 5 ships no type declarations (TS7016)
 import express from 'express';
 
 // ---------------------------------------------------------------------------
@@ -32,13 +33,17 @@ import express from 'express';
 
 const HA_USER = { id: 'ha-user-1', name: 'Phillip', is_owner: true, is_admin: true };
 let haUser = HA_USER;
+/** @type {URLSearchParams[]} */
 let tokenRequests = [];
+/** @type {(string|null)[]} */
 let revoked = [];
 let revokeStatus = 200;
+/** @type {string[]} */
 let wsAuthTokens = [];
 /** Code -> PKCE-Challenge, wie sie die Authorize-Anfrage trug. */
 const issuedCodes = new Map();
 
+/** @param {Buffer} buf */
 function b64url(buf) {
   return buf.toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 }
@@ -77,7 +82,7 @@ ha.on('upgrade', (req, socket) => {
     'HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n'
     + `Sec-WebSocket-Accept: ${accept}\r\n\r\n`,
   );
-  const send = (obj) => {
+  const send = (/** @type {object} */ obj) => {
     const payload = Buffer.from(JSON.stringify(obj));
     const header = payload.length < 126
       ? Buffer.from([0x81, payload.length])
@@ -114,8 +119,8 @@ ha.on('upgrade', (req, socket) => {
   socket.on('error', () => {});
 });
 
-await new Promise((resolve) => ha.listen(0, '127.0.0.1', resolve));
-const HA_INTERNAL = `http://127.0.0.1:${ha.address().port}`;
+await /** @type {Promise<void>} */ (new Promise((resolve) => ha.listen(0, '127.0.0.1', () => resolve())));
+const HA_INTERNAL = `http://127.0.0.1:${/** @type {import('node:net').AddressInfo} */ (ha.address()).port}`;
 
 process.env.HOMEASSISTANT_URL = 'https://ha.example.test';
 process.env.HOMEASSISTANT_INTERNAL_URL = HA_INTERNAL;
@@ -139,20 +144,24 @@ const CSRF = 'cd'.repeat(32);
 const app = express();
 app.use(express.json());
 app.use(sessionMiddleware);
-app.post('/__test/sign-in', (req, res) => {
+app.post('/__test/sign-in', (/** @type {any} */ req, /** @type {any} */ res) => {
   req.session.userId = MEMBER;
   req.session.role = 'admin';
   req.session.csrfToken = CSRF;
   req.session.save(() => res.json({ ok: true }));
 });
-app.get('/__test/whoami', (req, res) => res.json({ userId: req.session.userId ?? null }));
+app.get('/__test/whoami', (/** @type {any} */ req, /** @type {any} */ res) => res.json({ userId: req.session.userId ?? null }));
 app.use('/api/v1/auth', authRouter);
 const server = app.listen(0, '127.0.0.1');
-const base = await new Promise((resolve) => server.on('listening', () => resolve(`http://127.0.0.1:${server.address().port}`)));
+const base = await /** @type {Promise<string>} */ (new Promise((resolve) => server.on('listening', () => resolve(`http://127.0.0.1:${server.address().port}`))));
 test.after(() => { server.close(); ha.close(); });
 
+/**
+ * @param {Response} res
+ * @param {string} [previous]
+ */
 function cookiesOf(res, previous = '') {
-  const jar = new Map(previous ? previous.split('; ').map((c) => c.split('=')) : []);
+  const jar = new Map(previous ? previous.split('; ').map((c) => /** @type {[string, string]} */ (c.split('='))) : []);
   for (const c of res.headers.getSetCookie()) {
     const [pair] = c.split(';');
     const i = pair.indexOf('=');
@@ -161,6 +170,11 @@ function cookiesOf(res, previous = '') {
   return [...jar].map(([k, v]) => `${k}=${v}`).join('; ');
 }
 
+/**
+ * @template T
+ * @param {() => Promise<T>} run
+ * @returns {Promise<T>}
+ */
 async function quiet(run) {
   const { error, warn } = console;
   console.error = () => {};
@@ -169,6 +183,7 @@ async function quiet(run) {
 }
 
 /** Der Browser bei Home Assistant: Login klappt, HA leitet mit Code zurueck. */
+/** @param {URL} authorize */
 function haIssuesCode(authorize) {
   const code = `code-${Math.random().toString(36).slice(2)}`;
   issuedCodes.set(code, authorize.searchParams.get('code_challenge'));
@@ -210,7 +225,7 @@ test('Ein klassischer OIDC-Anbieter hat Vorrang vor Home Assistant', () => {
 test('/oidc/start leitet zur Home-Assistant-Anmeldung mit client_id, redirect_uri, state und PKCE', async () => {
   const start = await fetch(`${base}/api/v1/auth/oidc/start`, { redirect: 'manual' });
   assert.equal(start.status, 302);
-  const url = new URL(start.headers.get('location'));
+  const url = new URL(start.headers.get('location') ?? '');
   assert.equal(`${url.origin}${url.pathname}`, 'https://ha.example.test/auth/authorize');
   assert.equal(url.searchParams.get('response_type'), 'code');
   assert.equal(url.searchParams.get('client_id'), 'https://family.example.test/');
@@ -225,7 +240,7 @@ test('Rueckweg: unbekannter HA-Benutzer bekommt ein Konto (Signup erlaubt), Toke
   haUser = { id: 'ha-user-new', name: 'Lea', is_owner: true, is_admin: true };
   const start = await fetch(`${base}/api/v1/auth/oidc/start`, { redirect: 'manual' });
   const cookie = cookiesOf(start);
-  const authorize = new URL(start.headers.get('location'));
+  const authorize = new URL(start.headers.get('location') ?? '');
   const code = haIssuesCode(authorize);
 
   const cb = await fetch(`${base}/api/v1/auth/oidc/callback?code=${code}&state=${authorize.searchParams.get('state')}`, {
@@ -235,6 +250,10 @@ test('Rueckweg: unbekannter HA-Benutzer bekommt ein Konto (Signup erlaubt), Toke
   assert.equal(tokenRequests.length, 1);
   assert.equal(tokenRequests[0].get('client_id'), 'https://family.example.test/');
   assert.equal(tokenRequests[0].get('grant_type'), 'authorization_code');
+  // Home Assistant prueft redirect_uri beim Tausch nicht, Yuvomi sendet sie dort
+  // nicht (RFC 6749 4.1.3 verlangte sie). Faellt dies, ist services/homeassistant-auth.js
+  // anzupassen.
+  assert.equal(tokenRequests[0].get('redirect_uri'), null);
   assert.deepEqual(wsAuthTokens, ['access-1']);
   assert.deepEqual(revoked, ['refresh-1'], 'das Refresh-Token wird in Home Assistant widerrufen');
 
@@ -255,7 +274,7 @@ test('Rueckweg: unbekannter HA-Benutzer bekommt ein Konto (Signup erlaubt), Toke
 test('Rueckweg mit falschem state wird abgewiesen, ohne Home Assistant zu fragen', async () => {
   const start = await fetch(`${base}/api/v1/auth/oidc/start`, { redirect: 'manual' });
   const cookie = cookiesOf(start);
-  const code = haIssuesCode(new URL(start.headers.get('location')));
+  const code = haIssuesCode(new URL(start.headers.get('location') ?? ''));
   const cb = await quiet(() => fetch(`${base}/api/v1/auth/oidc/callback?code=${code}&state=falsch`, {
     redirect: 'manual', headers: { cookie },
   }));
@@ -266,7 +285,7 @@ test('Rueckweg mit falschem state wird abgewiesen, ohne Home Assistant zu fragen
 test('Ohne passenden PKCE-Verifier scheitert der Tausch', async () => {
   const start = await fetch(`${base}/api/v1/auth/oidc/start`, { redirect: 'manual' });
   const cookie = cookiesOf(start);
-  const authorize = new URL(start.headers.get('location'));
+  const authorize = new URL(start.headers.get('location') ?? '');
   const code = 'fremder-code';
   issuedCodes.set(code, 'eine-andere-challenge');
   const cb = await quiet(() => fetch(`${base}/api/v1/auth/oidc/callback?code=${code}&state=${authorize.searchParams.get('state')}`, {
@@ -280,7 +299,7 @@ test('OIDC_ALLOW_SIGNUP=false: unbekannter HA-Benutzer bekommt kein Konto', asyn
   haUser = { id: 'ha-user-guest', name: 'Gast', is_owner: false, is_admin: false };
   const start = await fetch(`${base}/api/v1/auth/oidc/start`, { redirect: 'manual' });
   const cookie = cookiesOf(start);
-  const authorize = new URL(start.headers.get('location'));
+  const authorize = new URL(start.headers.get('location') ?? '');
   const code = haIssuesCode(authorize);
   const cb = await quiet(() => fetch(`${base}/api/v1/auth/oidc/callback?code=${code}&state=${authorize.searchParams.get('state')}`, {
     redirect: 'manual', headers: { cookie },
@@ -311,7 +330,7 @@ test('Verknuepfen: ein angemeldetes Konto bindet seinen HA-Benutzer und meldet s
   // Danach: frische Sitzung, Anmeldung ueber Home Assistant landet im verknuepften Konto.
   const start = await fetch(`${base}/api/v1/auth/oidc/start`, { redirect: 'manual' });
   const fresh = cookiesOf(start);
-  const auth2 = new URL(start.headers.get('location'));
+  const auth2 = new URL(start.headers.get('location') ?? '');
   const code2 = haIssuesCode(auth2);
   const cb2 = await fetch(`${base}/api/v1/auth/oidc/callback?code=${code2}&state=${auth2.searchParams.get('state')}`, {
     redirect: 'manual', headers: { cookie: fresh },
@@ -326,6 +345,11 @@ test('Verknuepfen: ein angemeldetes Konto bindet seinen HA-Benutzer und meldet s
 // erste Anmeldung ein vorbereitetes Konto nur ueber eine eingetragene ID.
 // ---------------------------------------------------------------------------
 
+/**
+ * @param {string} method
+ * @param {string} path
+ * @param {unknown} [body]
+ */
 async function adminRequest(method, path, body) {
   const signIn = await fetch(`${base}/__test/sign-in`, { method: 'POST' });
   return fetch(`${base}/api/v1/auth${path}`, {
@@ -351,7 +375,7 @@ test('Admin legt ein Konto ohne Passwort fuer einen HA-Benutzer an; die HA-Anmel
   haUser = { id: HA_ID_MIA, name: 'Mia', is_owner: false, is_admin: false };
   const start = await fetch(`${base}/api/v1/auth/oidc/start`, { redirect: 'manual' });
   const cookie = cookiesOf(start);
-  const authorize = new URL(start.headers.get('location'));
+  const authorize = new URL(start.headers.get('location') ?? '');
   const code = haIssuesCode(authorize);
   const cb = await fetch(`${base}/api/v1/auth/oidc/callback?code=${code}&state=${authorize.searchParams.get('state')}`, {
     redirect: 'manual', headers: { cookie },
@@ -399,11 +423,12 @@ test('Admin-Bindung: ungueltige ID 400, vergebene ID 409, ohne Passwort nicht lo
 });
 
 /** Meldet einen HA-Benutzer ueber den kompletten Rueckweg an; liefert das Cookie. */
+/** @param {typeof HA_USER} user */
 async function signInWithHomeAssistant(user) {
   haUser = user;
   const start = await fetch(`${base}/api/v1/auth/oidc/start`, { redirect: 'manual' });
   const cookie = cookiesOf(start);
-  const authorize = new URL(start.headers.get('location'));
+  const authorize = new URL(start.headers.get('location') ?? '');
   const code = haIssuesCode(authorize);
   const cb = await fetch(`${base}/api/v1/auth/oidc/callback?code=${code}&state=${authorize.searchParams.get('state')}`, {
     redirect: 'manual', headers: { cookie },
@@ -420,7 +445,7 @@ test('Admin-Bindung: eine geaenderte oder geloeste HA-ID beendet die Sitzungen d
   assert.equal(created.status, 201);
   const noah = (await created.json()).user.id;
 
-  const whoami = async (cookie) => (await (await fetch(`${base}/__test/whoami`, { headers: { cookie } })).json()).userId;
+  const whoami = async (/** @type {string} */ cookie) => (await (await fetch(`${base}/__test/whoami`, { headers: { cookie } })).json()).userId;
 
   // Falsche ID korrigiert: wer ueber die alte Bindung angemeldet war, fliegt raus.
   const viaOld = await signInWithHomeAssistant({ id: HA_ID_NOAH, name: 'Noah', is_owner: false, is_admin: false });
@@ -444,6 +469,7 @@ test('Admin-Bindung: eine geaenderte oder geloeste HA-ID beendet die Sitzungen d
 
 test('Ein fehlgeschlagener Widerruf in Home Assistant wird gemeldet, die Anmeldung klappt trotzdem', async () => {
   revokeStatus = 500;
+  /** @type {string[]} */
   const warnings = [];
   const { warn } = console;
   console.warn = (...args) => warnings.push(args.join(' '));

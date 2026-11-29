@@ -760,7 +760,8 @@ test('vor der Einrichtung legt SSO kein Konto an (der erste Account ist der Admi
   const db = buildOidcTestDb();
   const user = withSignup(undefined, () => findOrCreateOidcUser(db, { sub: 'too-early', preferred_username: 'frank' }));
   assert(user?.refused === 'setup_required', 'Der Callback braucht den Grund, um nach /setup zu leiten');
-  assert(db.prepare('SELECT count(*) AS n FROM users').get().n === 0, 'Es darf kein Konto entstehen');
+  const row = /** @type {{n: number}} */ (db.prepare('SELECT count(*) AS n FROM users').get());
+  assert(row.n === 0, 'Es darf kein Konto entstehen');
 });
 
 test('OIDC_ALLOW_SIGNUP=false legt kein Konto fuer eine unbekannte Identitaet an', () => {

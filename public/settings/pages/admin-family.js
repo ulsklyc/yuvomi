@@ -53,7 +53,7 @@ let homeAssistantSso = false;
  * Formularzeile fuer die Home-Assistant-Benutzer-ID. Leer, wenn HA nicht die
  * SSO-Quelle ist.
  */
-function homeAssistantUserIdRowHtml(id, value = '') {
+function homeAssistantUserIdRowHtml(/** @type {string} */ id, value = '') {
   if (!homeAssistantSso) return '';
   return formRowHtml({
     label: t('settings.memberHomeAssistantUserIdLabel'), labelFor: id, field: true,
@@ -1297,13 +1297,13 @@ function syncSsoOnlyField(container) {
   // SSO-Anmeldung dieses Konto findet - ein gleicher Benutzername verknuepft
   // bewusst nicht. Der Server weist es sonst ab; das hier sagt es vorher.
   // Ausser der Administrator bindet das Konto gleich an einen HA-Benutzer.
-  const email = container.querySelector('#new-member-email');
-  const haUserId = container.querySelector('#new-member-ha-user-id')?.value.trim();
+  const email = /** @type {HTMLInputElement|null} */ (container.querySelector('#new-member-email'));
+  const haUserId = /** @type {HTMLInputElement|null} */ (container.querySelector('#new-member-ha-user-id'))?.value.trim();
   if (email) email.required = on && !haUserId;
 }
 
-function haUserIdChanged(panel, member) {
-  const field = panel.querySelector('#edit-member-ha-user-id');
+function haUserIdChanged(/** @type {Element} */ panel, /** @type {{homeassistant_user_id?: string|null}} */ member) {
+  const field = /** @type {HTMLInputElement|null} */ (panel.querySelector('#edit-member-ha-user-id'));
   if (!field) return false;
   return field.value.trim().toLowerCase() !== (member.homeassistant_user_id || '');
 }
@@ -1351,7 +1351,7 @@ function openAddMemberModal(container, currentUser, users) {
           birth_date: parseDateInput(birthDateRaw) || null,
         };
         const haUserId = panel.querySelector('#new-member-ha-user-id')?.value.trim();
-        if (haUserId) data.homeassistant_user_id = haUserId;
+        if (haUserId) /** @type {Record<string, unknown>} */ (data).homeassistant_user_id = haUserId;
 
         const btn = panel.querySelector('[type=submit]');
         const modalContext = captureModalContext();
