@@ -536,7 +536,7 @@
     "test:sso-only": "node scripts/with-env.mjs DB_PATH=:memory: node test/test-sso-only.js",
     "test:totp": "node --test test/test-totp.js",
     "test:qrcode": "node --test test/test-qrcode.js",
-    "test:two-factor": "node --test test/test-two-factor.js",
+    "test:two-factor": "node --experimental-test-module-mocks --test test/test-two-factor.js",
     "test:person-avatars": "node --test test/test-person-avatars.js",
     "test:avatar-color": "node --test test/test-avatar-color.js",
     "test:image-rate-limit": "node --test test/test-image-rate-limit.js",
