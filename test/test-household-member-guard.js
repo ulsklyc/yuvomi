@@ -113,7 +113,7 @@ const ALLOWLIST = [
     reason: 'Pocket money left on a deactivated account (#1734): shown to administrators only, marked as former, so the remaining balance can be paid out instead of sitting on an account no list shows. The members themselves come from listMoneyAccounts, which is on the predicate. Empty for every other reader without asking the database.',
   },
   {
-    file: 'server/auth.js', site: 'othersCanRead', lists: 1, deactivated: 'excluded',
+    file: 'server/auth/users-shared.ts', site: 'othersCanRead', lists: 1, deactivated: 'excluded',
     reason: 'Protective controls, not a list of people: visibility, lock and shares must stay while any other account can read a module, housekeeping staff included. Shows no one; returns module keys only.',
   },
   {
@@ -121,7 +121,7 @@ const ALLOWLIST = [
     reason: 'User administration: lists every account and flags staff (is_worker) and guests (access_scope). No picker reads it since #1207; the calendar and schedule pages use it only to name people a record already stores.',
   },
   {
-    file: 'server/auth.js', site: 'initialsRoster', lists: 1, deactivated: 'shown',
+    file: 'server/auth/users-shared.ts', site: 'initialsRoster', lists: 1, deactivated: 'shown',
     reason: 'Names for telling apart two avatar discs with the same initials (#1464), sent with every auth answer. No picker reads it and nobody is listed from it: the client only derives two characters per name. It covers the accounts GET /users names - staff and guests stand as discs next to members - and keeps a deactivated account, so that the initials of an active member do not change the moment someone else leaves. A split guest gets an empty list.',
   },
   {
