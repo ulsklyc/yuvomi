@@ -629,7 +629,8 @@ test('der OIDC-Bereiniger laesst genau die Zeichen durch, die das Format erlaubt
   // durch die echte Anlage geschickt. Ein Zeichen, das das Format erlaubt,
   // bleibt stehen; jedes andere verschwindet aus dem Namen (Bindestrich, oder
   // ganz, wenn es als Diakritikum zaehlt wie ^ und `).
-  const db = buildOidcTestDb();
+  // Seit #2428 legt SSO erst ein Konto an, wenn der erste Administrator existiert.
+  const db = buildOidcTestDb({ withAdmin: true });
   const allowedChar = new RegExp(`^[${USERNAME_PATTERN.source.match(/\[([^\]]+)\]/)[1]}]$`);
   const wrong = [];
   for (let code = 0x20; code <= 0x7e; code++) {
