@@ -191,6 +191,25 @@ test('429: errorSentence und unhandledErrorSentence sagen common.errorRateLimite
   }
 });
 
+// 413 HAT EINEN EIGENEN SATZ (#2973). Ein Reverse Proxy vor der App (nginx
+// laesst ohne client_max_body_size nur 1 MB durch) antwortet mit HTML, der
+// Rumpf ist dann `null`, und die Dokumente sagten "Unbekannter Fehler" - ohne
+// Hinweis, dass die Datei zu gross fuer eine Stelle unterwegs war. Ein Grund
+// mit eigenem Satz (etwa gravatar_too_large) bleibt bei diesem.
+test('413: errorSentence und unhandledErrorSentence sagen common.errorTooLarge, auch ohne Rumpf', async () => {
+  const { unhandledErrorSentence, errorSentence, errorSentenceWithDetail, CASE_MESSAGES } = await load();
+  const proxy = Object.assign(new Error('HTTP 413'), { status: 413, data: null });
+  assert.equal(errorSentence(proxy, 'common.unknownError'), 'common.errorTooLarge');
+  assert.equal(unhandledErrorSentence(proxy), 'common.errorTooLarge');
+  for (const reason of [undefined, 'some_future_reason', '__proto__', '']) {
+    const err = answer(413, 'Request body too large (max. 5 MB per file).', reason);
+    assert.equal(errorSentence(err, 'common.unknownError'), 'common.errorTooLarge', String(reason));
+    assert.equal(errorSentenceWithDetail(err, 'settings.frame'), 'common.errorTooLarge', String(reason));
+  }
+  const gravatar = CASE_MESSAGES.get('gravatar_too_large');
+  if (gravatar) assert.equal(errorSentence(answer(413, SERVER_TEXT, 'gravatar_too_large')), gravatar);
+});
+
 test('unhandledErrorSentence und errorSentence: ein bekannter Fall bekommt ueber beide denselben Satz', async () => {
   const { unhandledErrorSentence, errorSentence, CASE_MESSAGES, CASE_PARAMS, REFUSAL_MESSAGES } = await load();
   for (const [reason, key] of CASE_MESSAGES) {

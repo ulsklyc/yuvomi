@@ -740,6 +740,11 @@ function knownKey(err) {
   // a moment." in deutscher UI, Critique 2026-10-16). Ein Fall mit eigenem
   // Satz behaelt diesen.
   if (status === 429) return CASE_MESSAGES.get(reason) ?? 'common.errorRateLimited';
+  // Zu gross (413, #2973): oft antwortet nicht die App, sondern ein Reverse
+  // Proxy davor mit HTML (nginx laesst ohne client_max_body_size nur 1 MB
+  // durch). Ohne Rumpf sagten die Seiten dann "Unbekannter Fehler". Ein Fall
+  // mit eigenem Satz behaelt diesen.
+  if (status === 413) return CASE_MESSAGES.get(reason) ?? 'common.errorTooLarge';
   return CASE_MESSAGES.get(reason);
 }
 

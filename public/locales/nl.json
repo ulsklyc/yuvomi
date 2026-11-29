@@ -70,6 +70,7 @@
         "errorRestoreInProgress": "Er wordt nu een back-up hersteld. Je wijziging is niet opgeslagen, probeer het over een minuut opnieuw.",
         "errorTimeout": "De verbinding duurde te lang. Probeer het opnieuw.",
         "errorRateLimited": "Er komen nu te veel verzoeken binnen. Wacht even en probeer het dan opnieuw.",
+        "errorTooLarge": "Het bestand is te groot voor de server. Draait Yuvomi achter een reverse proxy, dan moet de uploadlimiet daarvan minstens zo hoog zijn als die van Yuvomi.",
         "requiredFields": "Vul alle verplichte velden in.",
         "invalidInput": "Ongeldige invoer.",
         "errorOfflineMutation": "Wijzigingen zijn offline niet mogelijk. Maak opnieuw verbinding.",

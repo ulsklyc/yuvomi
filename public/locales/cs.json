@@ -71,6 +71,7 @@
         "errorRestoreInProgress": "Právě se obnovuje záloha. Vaše změna nebyla uložena, zkuste to znovu za minutu.",
         "errorTimeout": "Připojení trvalo příliš dlouho. Zkuste to prosím znovu.",
         "errorRateLimited": "Právě přichází příliš mnoho požadavků. Chvíli počkejte a zkuste to znovu.",
+        "errorTooLarge": "Soubor je pro server příliš velký. Pokud Yuvomi běží za reverzní proxy, musí být její limit pro nahrávání alespoň tak vysoký jako limit Yuvomi.",
         "requiredFields": "Vyplňte prosím všechna povinná pole.",
         "invalidInput": "Neplatný vstup.",
         "errorOfflineMutation": "Změny nejsou offline možné. Připojte se prosím znovu.",

@@ -1314,6 +1314,7 @@ sudo nano /etc/nginx/sites-available/yuvomi   # replace deine-domain.de
 The configuration includes:
 - HTTP-to-HTTPS redirect
 - Proxy pass to the Docker container on port 3000
+- `client_max_body_size 140m`, so uploads up to Yuvomi's own limit get through: without it Nginx accepts only 1 MB and rejects larger documents with `413`. Files travel base64-encoded in the request body, which is about 1.4 times the file size, so a proxy limit below `MAX_UPLOAD_MB` x 1.4 cuts uploads short. Caddy and Traefik set no such limit by default.
 - WebSocket upgrade headers (for connection upgrades)
 - Security headers (HSTS, X-Frame-Options, etc.)
 - Static asset caching
