@@ -173,3 +173,17 @@ export function enabledWithoutUrl(enabled, url, rerun, enabledKey, urlKey) {
   const runsThatWay = Boolean(rerun) && rerun[enabledKey] === 'true' && !rerun[urlKey];
   return !runsThatWay;
 }
+
+/**
+ * Eine http(s)-Adresse mit Host (HOMEASSISTANT_URL, HOMEASSISTANT_INTERNAL_URL).
+ * Dieselbe Regel wie die Pruefung der Basis-Adresse im Konfigurations-Schritt
+ * (install.html, cfg-next). Der Server liest die Home-Assistant-Adressen nur als
+ * URL (`new URL`); `javascript:x` ginge dort durch, die Anmeldeseite laege dann
+ * unter `javascript:x/auth/authorize`, und die Token-Anfrage scheiterte erst
+ * beim ersten Anmeldeversuch.
+ * @param {unknown} value
+ * @returns {boolean}
+ */
+export function isHttpUrl(value) {
+  return /^https?:\/\/[^/\s]+/.test(String(value ?? '').trim());
+}

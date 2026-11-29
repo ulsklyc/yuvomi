@@ -19,8 +19,9 @@ import cron from 'node-cron';
 
 import {
   isValidCron, isAbsoluteContainerPath, isPlaceholderSecret, PLACEHOLDER_PREFIX,
-  pairGap, enabledWithoutUrl,
+  pairGap, enabledWithoutUrl, isHttpUrl,
 } from '../tools/installer/field-checks.js';
+import { isHomeAssistantAuthConfigured } from '../server/services/homeassistant-auth.js';
 import { createInstallerServer } from '../tools/installer/install-server.js';
 import { probeAuth } from './helpers/auth-probe.js';
 
@@ -231,6 +232,51 @@ test('WebDAV eingeschaltet ohne URL wird abgelehnt - ausser die .env laeuft scho
   ]) {
     assert.match(body, new RegExp(`enabledWithoutUrl\\([^)]*rerunValues, ${enable}, ${url}\\)`), `storage-next prueft ${enable} ohne URL nicht`);
   }
+});
+
+// ── Home Assistant ───────────────────────────────────────────────────────────
+
+const HA_URL_OK = ['https://ha.example.test', 'http://homeassistant:8123', 'https://ha.example.test/',
+  'http://192.168.1.20:8123', 'http://[fd00::20]:8123'];
+const HA_URL_BAD = ['javascript:x', 'ha.example.test', 'ftp://ha.example.test', 'https://', 'http:// ha', '//ha.example.test'];
+
+test('isHttpUrl: nur http(s) mit Host, wie die Pruefung der Basis-Adresse', () => {
+  for (const v of HA_URL_OK) assert.equal(isHttpUrl(v), true, `${v} haette durchgehen muessen`);
+  for (const v of HA_URL_BAD) assert.equal(isHttpUrl(v), false, `${v} haette abgelehnt werden muessen`);
+  assert.equal(isHttpUrl(''), false);
+  assert.equal(isHttpUrl(undefined), false);
+});
+
+test('was der Wizard als Home-Assistant-Adresse annimmt, nimmt auch der Server an', () => {
+  // Der Server prueft nur, ob sich die Adresse als URL lesen laesst
+  // (isHomeAssistantAuthConfigured). Der Wizard ist absichtlich strenger:
+  // `javascript:x` liest sich als URL, die Anmeldeseite laege dann aber unter
+  // `javascript:x/auth/authorize`, und die Token-Anfrage ginge ins Leere.
+  // Die Richtung, die gelten muss: was hier durchgeht, schaltet die Anmeldung ein.
+  const names = ['HOMEASSISTANT_URL', 'BASE_URL', 'OIDC_REDIRECT_URI'];
+  const prev = new Map(names.map(name => [name, process.env[name]]));
+  try {
+    process.env.BASE_URL = 'https://yuvomi.example.test';
+    delete process.env.OIDC_REDIRECT_URI;
+    for (const v of HA_URL_OK) {
+      process.env.HOMEASSISTANT_URL = v;
+      assert.equal(isHomeAssistantAuthConfigured(), true, `der Server nimmt ${v} nicht an`);
+    }
+  } finally {
+    for (const [name, value] of prev) {
+      if (value === undefined) delete process.env[name]; else process.env[name] = value;
+    }
+  }
+});
+
+test('adv-next prueft beide Home-Assistant-Adressen mit isHttpUrl und meldet am Feld', () => {
+  const body = handler('adv-next');
+  for (const id of ['ha-url', 'ha-internal-url']) {
+    assert.ok(body.includes(`['${id}', `), `adv-next prueft #${id} nicht`);
+  }
+  assert.match(body, /value && !untouched\(id\) && !isHttpUrl\(value\)/,
+    'adv-next prueft die Home-Assistant-Adressen nicht (oder auch unveraendert uebernommene)');
+  assert.match(body, /fail\('adv-err', t\('advanced\.errHomeassistantUrl'\), id\)/);
 });
 
 // ── Fehlerpfade der Schluessel ───────────────────────────────────────────────

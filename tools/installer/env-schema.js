@@ -112,6 +112,13 @@ export const ENV_SCHEMA = [
   // vollstaendig konfiguriert ist, und meldet das beim Start - sonst spaerrte
   // eine einzelne Zeile den Haushalt aus seiner eigenen App aus.
   { key: 'AUTH_ALLOW_PASSWORD_LOGIN',   type: 'default', label: 'Allow Password Login',     default: 'true', required: false, group: 'oidc', writeToEnv: true },
+  // Anmeldung mit Home Assistant (#2428, server/services/homeassistant-auth.js):
+  // die Alternative zu den vier OIDC-Werten, die beiden Schalter darueber
+  // gelten fuer sie genauso. URL = Adresse fuer den Browser, INTERNAL_URL
+  // optional fuer die Server-Anfragen (gemeinsames Docker-Netz). Die
+  // Redirect-URI folgt aus BASE_URL.
+  { key: 'HOMEASSISTANT_URL',           type: 'user',    label: 'Home Assistant URL',       required: false, group: 'oidc',    writeToEnv: true },
+  { key: 'HOMEASSISTANT_INTERNAL_URL',  type: 'user',    label: 'Home Assistant Internal URL', required: false, group: 'oidc', writeToEnv: true },
   // Automatische Backups.
   { key: 'BACKUP_ENABLED',              type: 'default', label: 'Backups Enabled',          default: 'true', group: 'backup',  writeToEnv: true },
   { key: 'BACKUP_SCHEDULE',             type: 'default', label: 'Backup Schedule (cron)',   default: '0 2 * * *', group: 'backup', writeToEnv: true },
@@ -179,6 +186,7 @@ export const RERUN_PREFILL_KEYS = [
   'SESSION_SECURE', 'TRUST_PROXY',
   'OIDC_ISSUER', 'OIDC_CLIENT_ID', 'OIDC_REDIRECT_URI',
   'OIDC_TRUST_EMAIL_WITHOUT_VERIFIED_CLAIM', 'OIDC_ALLOW_SIGNUP', 'AUTH_ALLOW_PASSWORD_LOGIN',
+  'HOMEASSISTANT_URL', 'HOMEASSISTANT_INTERNAL_URL',
   'BACKUP_ENABLED', 'BACKUP_SCHEDULE', 'BACKUP_KEEP',
   'WEBDAV_BACKUP_ENABLED', 'WEBDAV_BACKUP_URL', 'WEBDAV_BACKUP_USERNAME',
   'WEBDAV_BACKUP_PATH', 'WEBDAV_BACKUP_KEEP',

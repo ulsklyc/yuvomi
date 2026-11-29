@@ -3,7 +3,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
 import { resolveDbPath } from '../server/utils/db-path.js';
-import { ENV_SCHEMA } from '../tools/installer/env-schema.js';
+import { ENV_SCHEMA, RERUN_PREFILL_KEYS } from '../tools/installer/env-schema.js';
 
 const ORIGINAL_KEYS = [
   'SESSION_SECRET', 'DB_ENCRYPTION_KEY', 'WEATHER_LAT',
@@ -98,12 +98,17 @@ const PASSWORD_LOGIN_KEYS = ['AUTH_ALLOW_PASSWORD_LOGIN'];
 // App-Variable, die im Container dasselbe bedeutet wie auf dem Host.
 const MODULE_WEB_INSTALL_KEYS = ['MODULES_ALLOW_WEB_INSTALL'];
 
+// Anmeldung mit Home Assistant (#2428): die Alternative zu den vier OIDC-Werten.
+// Stand bis 29.11.2026 als bewusste Ausnahme in INTENTIONALLY_NOT_IN_INSTALLER;
+// seitdem fragt der Web-Installer beide Werte in der SSO-Karte ab.
+const HOMEASSISTANT_KEYS = ['HOMEASSISTANT_URL', 'HOMEASSISTANT_INTERNAL_URL'];
+
 const TOTAL_KEYS = ORIGINAL_KEYS.length + GOOGLE_DRIVE_KEYS.length + OUTLOOK_KEYS.length + 2 + P5_KEYS.length
   + DOCUMENT_STORAGE_KEYS.length + DOCUMENT_STORAGE_LOCAL_KEYS.length
   + SUBSCRIPTION_KEYS.length + EMAIL_KEYS.length + WEBDAV_BACKUP_KEYS.length
   + WIZARD_EXTRA_KEYS.length + COMPLETENESS_KEYS.length + UPLOAD_KEYS.length
   + OIDC_SIGNUP_KEYS.length + PASSWORD_LOGIN_KEYS.length
-  + MODULE_WEB_INSTALL_KEYS.length; // + TZ + OIKOS_HTTP_PORT
+  + MODULE_WEB_INSTALL_KEYS.length + HOMEASSISTANT_KEYS.length; // + TZ + OIKOS_HTTP_PORT
 
 // ── Regel-Guard: .env.example ⇄ ENV_SCHEMA ⇄ gesendetes env-Objekt ───────────
 //
@@ -119,13 +124,6 @@ const TOTAL_KEYS = ORIGINAL_KEYS.length + GOOGLE_DRIVE_KEYS.length + OUTLOOK_KEY
 
 const INTENTIONALLY_NOT_IN_INSTALLER = {
   PASSKEYS_ENABLED: 'Optional runtime policy for an existing HTTPS installation; no additional installer step is needed to enable passkeys. Administrators can disable them in .env.',
-  HOMEASSISTANT_URL:
-    'Anmeldung mit Home Assistant ist eine Alternative zu den vier OIDC-Werten, die der Wizard '
-    + 'abfragt. Wer Yuvomi neben Home Assistant betreibt, setzt die Zeile in der Regel spaeter, '
-    + 'wenn beide laufen; im Wizard waere sie eine zweite SSO-Frage, die die erste verwirrt.',
-  HOMEASSISTANT_INTERNAL_URL:
-    'Nur noetig, wenn der Server Home Assistant unter einer anderen Adresse erreicht als der '
-    + 'Browser (gemeinsames Docker-Netz). Haengt an HOMEASSISTANT_URL, siehe dort.',
   // Setzt jeder Container-Descriptor selbst; im Installer wäre der Wert eine
   // zweite Wahrheit, die der Descriptor überschreibt.
   NODE_ENV: 'Vom Image gesetzt (production).',
@@ -517,6 +515,26 @@ test('ENV_SCHEMA enthält alle Original-Keys, TZ, OIKOS_HTTP_PORT, P5, Subscript
   for (const k of [...EMAIL_KEYS, ...WEBDAV_BACKUP_KEYS, ...WIZARD_EXTRA_KEYS]) {
     assert.ok(keys.includes(k), `Wizard-Ausbau-Key fehlt: ${k}`);
   }
+});
+
+test('die Home-Assistant-Werte stehen optional am Ende der oidc-Gruppe und werden vorbelegt', () => {
+  const keys = ENV_SCHEMA.map(e => e.key);
+  for (const key of HOMEASSISTANT_KEYS) {
+    const e = ENV_SCHEMA.find(x => x.key === key);
+    assert.ok(e, `${key} fehlt im ENV_SCHEMA`);
+    assert.equal(e.type, 'user', `${key}: type`);
+    assert.equal(e.group, 'oidc', `${key}: group`);
+    assert.equal(e.required, false, `${key}: required`);
+    assert.equal(e.writeToEnv, true, `${key}: writeToEnv`);
+    assert.ok(!e.secret, `${key} ist eine Adresse, kein Secret`);
+    assert.ok(RERUN_PREFILL_KEYS.includes(key), `${key} fehlt in RERUN_PREFILL_KEYS - ein Rerun verlöre den Wert`);
+  }
+  // Direkt nach den OIDC-Eintraegen, als Ende der oidc-Gruppe - dieselbe
+  // Reihenfolge wie in .env.example.
+  const oidc = ENV_SCHEMA.filter(e => e.group === 'oidc').map(e => e.key);
+  assert.deepEqual(oidc.slice(-2), HOMEASSISTANT_KEYS);
+  const first = keys.indexOf(oidc[0]);
+  assert.deepEqual(keys.slice(first, first + oidc.length), oidc, 'die oidc-Gruppe steht nicht am Stueck');
 });
 
 test('E-Mail/SMTP-Keys sind optional, das Passwort ist ein Secret', () => {
