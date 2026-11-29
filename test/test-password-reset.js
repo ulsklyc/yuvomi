@@ -558,14 +558,49 @@ test('reset-password/check zaehlt im selben Limiter wie das Einloesen', async ()
 
 test('reset-password/check: der echte Router haengt die Pruefung an den Reset-Limiter', async () => {
   // Der Test oben reicht seinen Limiter selbst hinein und belegt damit nur,
-  // dass die Fabrik ihn nimmt. Hier der Quelltext des echten Aufrufs: dieselbe
-  // Fabrik, derselbe Standard-Limiter fuer beide Routen.
-  const { readFileSync } = await import('node:fs');
-  const src = readFileSync(new URL('../server/auth.js', import.meta.url), 'utf8');
-  assert.match(src, /targetRouter\.post\('\/reset-password\/check', limiter,/);
-  assert.match(src, /targetRouter\.post\('\/reset-password', limiter,/);
-  assert.match(src, /limiter = passwordResetLimiter,\n\s*defer = /);
-  assert.match(src, /^buildResetRoutes\(router\);$/m);
+  // dass die Fabrik ihn nimmt. Hier der echte Router aus server/auth.js: beide
+  // Routen zaehlen im selben Standard-Limiter (fuenf Anfragen je Fenster und
+  // Adresse). Drei Pruefungen und zwei Reset-Versuche fuellen ihn; danach ist
+  // fuer beide Routen Schluss. Eine Route ohne Limiter oder mit einem eigenen
+  // gaebe die sechste Anfrage frei.
+  const { router } = await import('../server/auth.js');
+  const app = await createAuthApp({ routers: [router] });
+  const { createServer } = await import('node:http');
+  const server = createServer(app);
+  await new Promise((r) => { server.listen(0, '127.0.0.1', () => r(null)); });
+  try {
+    const { port } = /** @type {import('node:net').AddressInfo} */ (server.address());
+    const call = (/** @type {string} */ path, /** @type {object} */ body) => fetch(`http://127.0.0.1:${port}/api/v1/auth${path}`, {
+      method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body),
+    });
+    const check = { token: 'x' };
+    const reset = { token: 'x', password: 'longenough' };
+    for (let i = 0; i < 3; i++) assert.equal((await call('/reset-password/check', check)).status, 200);
+    for (let i = 0; i < 2; i++) assert.equal((await call('/reset-password', reset)).status, 400, 'Vorbedingung: ein falscher Token ist eine 400');
+    for (const [path, body] of /** @type {Array<[string, object]>} */ ([['/reset-password/check', check], ['/reset-password', reset]])) {
+      const res = await call(path, body);
+      assert.equal(res.status, 429, `${path} zaehlt nicht im gemeinsamen Reset-Limiter`);
+      assert.equal((await res.json()).error, 'Zu viele Anfragen. Bitte warte kurz.', `${path}: der Standard-Limiter der Fabrik`);
+    }
+  } finally {
+    server.close();
+  }
+});
+
+test('reset-password zaehlt die Mindestlaenge nach NFC, wie das Formular', async () => {
+  // Die Seite /reset-password erklaert einen Link bei jeder 400 fuer tot und
+  // zaehlt die Laenge deshalb nach NFC (test-auth-pages-ui.js). Zaehlte der
+  // Server Code-Einheiten, hiessen sieben zerlegte Akzentbuchstaben (14
+  // Einheiten) "lang genug" - die Antwort waere dann der Token, nicht die Laenge.
+  const db = makeDb();
+  const { app } = await makeAuthApp(db);
+  const decomposed = 'e\u0301'.repeat(7);
+  assert.equal(decomposed.length, 14);
+  const short = await callJson(app, 'POST', '/auth/reset-password', { token: 'x', password: decomposed });
+  assert.equal(short.status, 400);
+  assert.equal(short.json.error, 'Password must be at least 8 characters long.', 'der Server zaehlt nicht nach NFC');
+  const enough = await callJson(app, 'POST', '/auth/reset-password', { token: 'x', password: 'e\u0301'.repeat(8) });
+  assert.equal(enough.json.error, 'Invalid or expired token.', 'Gegenprobe: acht Buchstaben nach NFC sind lang genug');
 });
 
 // --- Einloesen genau einmal (#2938) ---------------------------------------

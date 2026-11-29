@@ -39,6 +39,7 @@
 import { test, mock } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { readAuthSources } from './helpers/auth-sources.js';
 
 import { startTestServer, cookieHeader } from './server-ready.js';
 
@@ -304,9 +305,15 @@ test('keine ausgeschriebene Lebensdauer neben der Konstante', () => {
   // Kommentare werden VOR der Pruefung abgeschnitten, damit ein
   // `// SESSION_MAX_AGE_MS` hinter einem Literal nicht gruen macht; reine
   // Kommentarzeilen sind kein lebender Wert und fallen weg.
+  // Die Auth-Schicht liest der Scanner ganz (server/auth.js samt
+  // server/auth/, test/helpers/auth-sources.js), damit ein Umzug in ein Modul
+  // die Stelle nicht aus dem Blick nimmt.
   const abweichungen = [];
-  for (const datei of ['server/auth.js', 'server/middleware/csrf.js']) {
-    const quelle = readFileSync(new URL(`../${datei}`, import.meta.url), 'utf8');
+  const quellen = [
+    ...readAuthSources(),
+    { path: 'server/middleware/csrf.js', text: readFileSync(new URL('../server/middleware/csrf.js', import.meta.url), 'utf8') },
+  ];
+  for (const { path: datei, text: quelle } of quellen) {
     let imBlock = false;
     quelle.split('\n').forEach((zeile, i) => {
       let code = zeile;

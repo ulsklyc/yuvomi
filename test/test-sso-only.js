@@ -540,6 +540,53 @@ test('der letzte SSO-Administrator faellt auf keinem der drei Wege weg', async (
   });
 });
 
+test('ein deaktivierter SSO-Administrator haelt den Riegel nicht offen', async () => {
+  // Ein deaktiviertes Konto kommt an keiner Anmeldung vorbei. Zaehlte es als
+  // "anderer verknuepfter Admin", liesse sich der letzte AKTIVE herabstufen,
+  // entknuepfen oder loeschen - und der Riegel fiele, obwohl niemand mehr per
+  // SSO in die Verwaltung kommt.
+  await withHousehold(async (/** @type {any} */ db) => {
+    const actor = account(db, 'verwaltung', { role: 'admin' });
+    const ssoAdmin = account(db, 'letzter-aktiver', { role: 'admin', sub: 'sub-active' });
+    const former = account(db, 'ehemaliger', { role: 'admin', sub: 'sub-former' });
+    db.prepare("UPDATE users SET deactivated_at = '2026-01-01T00:00:00Z' WHERE id = ?").run(former);
+    await withOidc({ AUTH_ALLOW_PASSWORD_LOGIN: 'false' }, async () => {
+      const demote = await routerCall('PATCH', `/users/${ssoAdmin}`, { as: actor, body: { system_admin: false } });
+      assert.equal(demote.status, 400, `der deaktivierte SSO-Admin zaehlt als verbleibender - ${JSON.stringify(demote.json)}`);
+      assert.equal(demote.json.reason, 'last_sso_admin');
+      const remove = await routerCall('DELETE', `/users/${ssoAdmin}`, { as: actor });
+      assert.equal(remove.status, 400, JSON.stringify(remove.json));
+      assert.equal(remove.json.reason, 'last_sso_admin');
+      assert.equal(userRow(db, ssoAdmin).role, 'admin');
+      // Gegenprobe: derselbe zweite Admin, wieder aktiv, gibt den Weg frei.
+      db.prepare('UPDATE users SET deactivated_at = NULL WHERE id = ?').run(former);
+      const allowed = await routerCall('PATCH', `/users/${ssoAdmin}`, { as: actor, body: { system_admin: false } });
+      assert.equal(allowed.status, 200, JSON.stringify(allowed.json));
+    });
+  });
+});
+
+test('ein schon verknuepftes Konto wird ohne Adresse SSO-only', async () => {
+  // Erreichbar bleibt ein Konto ohne Passwort, wenn die erste SSO-Anmeldung es
+  // findet ODER wenn es schon verknuepft ist: dann findet es sein `sub`, eine
+  // Adresse braucht es nicht. Ohne diese Ausnahme verlangte die Verwaltung von
+  // einem laengst per SSO angemeldeten Mitglied eine E-Mail-Adresse.
+  await withHousehold(async (/** @type {any} */ db) => {
+    const admin = account(db, 'verwaltung', { role: 'admin' });
+    const linked = account(db, 'verknuepft-ohne-adresse', { sub: 'sub-linked-no-mail' });
+    const unlinked = account(db, 'unverknuepft-ohne-adresse');
+    await withOidc({}, async () => {
+      const res = await routerCall('PATCH', `/users/${linked}`, { as: admin, body: { sso_only: true } });
+      assert.equal(res.status, 200, `ein verknuepftes Konto braucht hier eine Adresse - ${JSON.stringify(res.json)}`);
+      assert.equal(userRow(db, linked).password_hash, OIDC_PASSWORD_SENTINEL);
+      // Gegenprobe: ohne Verknuepfung bleibt die Adresse Pflicht.
+      const refused = await routerCall('PATCH', `/users/${unlinked}`, { as: admin, body: { sso_only: true } });
+      assert.equal(refused.status, 400);
+      assert.equal(refused.json.reason, 'members_sso_email_required');
+    });
+  });
+});
+
 test('die Anmelderoute selbst haelt den Riegel, nicht nur die Anmeldeseite', async () => {
   // Eine Regel, die nur die Oberflaeche kennt, ist keine Regel, sondern eine
   // Bitte: `curl` auf /login umgeht sie vollstaendig.
