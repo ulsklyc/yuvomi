@@ -25,6 +25,14 @@ const log = createLogger('Auth');
 type Middleware = (req: any, res: any, next: (err?: unknown) => void) => void;
 type TargetRouter = any;
 
+// Die Absagen von `twoFactor.beginSetup`/`confirmSetup` antworten mit festen
+// Saetzen je `err.code`, nie mit dem Text der Exception (Lint ERROR-TEXT).
+const TWO_FACTOR_ALREADY_ENABLED = 'Two-factor authentication is already enabled.';
+const ENABLE_CONFLICTS = Object.freeze({
+  no_pending_setup: 'No pending setup.',
+  already_enabled: TWO_FACTOR_ALREADY_ENABLED,
+});
+
 // --------------------------------------------------------
 // Zwei-Faktor-Anmeldung (#672)
 // --------------------------------------------------------
@@ -123,7 +131,7 @@ export function buildTwoFactorRoutes(targetRouter: TargetRouter, { requireAuth, 
       res.json({ data: { secret, uri, qr } });
     } catch (err: any) {
       if (err.code === 'already_enabled') {
-        return res.status(409).json({ error: err.message, code: 409, reason: 'already_enabled' });
+        return res.status(409).json({ error: TWO_FACTOR_ALREADY_ENABLED, code: 409, reason: 'already_enabled' });
       }
       throw err;
     }
@@ -151,10 +159,10 @@ export function buildTwoFactorRoutes(targetRouter: TargetRouter, { requireAuth, 
       res.json({ data: { recovery_codes: codes } });
     } catch (err: any) {
       if (err.code === 'invalid_code') {
-        return res.status(400).json({ error: err.message, code: 400, reason: 'invalid_code' });
+        return res.status(400).json({ error: 'Invalid code.', code: 400, reason: 'invalid_code' });
       }
       if (err.code === 'no_pending_setup' || err.code === 'already_enabled') {
-        return res.status(409).json({ error: err.message, code: 409, reason: err.code });
+        return res.status(409).json({ error: ENABLE_CONFLICTS[err.code as 'no_pending_setup' | 'already_enabled'], code: 409, reason: err.code });
       }
       throw err;
     }
