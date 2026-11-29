@@ -940,7 +940,7 @@ const REASONS_PASSED_THROUGH = new Map([
   // und 409 (gravatar_stale) stehen als Literal an der Stelle, die des
   // Wandtabletts kommt mit Literal vom Riegel.
   // Die zweite Stelle ist die Logzeile daneben, keine Antwort.
-  ['auth.js: err.reason', { sites: 2, at403: [], why: 'Gravatar-Import: 400/404/413/415/502 oder 500, nie 403' }],
+  ['auth/routes/profile.ts: err.reason', { sites: 2, at403: [], why: 'Gravatar-Import: 400/404/413/415/502 oder 500, nie 403' }],
   ['routes/notes.js: result.reason', { sites: 1, at403: [], why: 'feste 409' }],
   // MCP (#2616): KEINE Antwort, sondern der fuer das LLM sichtbare Text eines
   // ToolError - `<error> [reason: <REASON>]`. Der Grund stammt aus der Antwort

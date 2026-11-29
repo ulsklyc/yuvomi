@@ -117,7 +117,7 @@ const ALLOWLIST = [
     reason: 'Protective controls, not a list of people: visibility, lock and shares must stay while any other account can read a module, housekeeping staff included. Shows no one; returns module keys only.',
   },
   {
-    file: 'server/auth.js', site: 'GET /users', lists: 2, deactivated: 'shown',
+    file: 'server/auth/routes/users.ts', site: 'GET /users', lists: 2, deactivated: 'shown',
     reason: 'User administration: lists every account and flags staff (is_worker) and guests (access_scope). No picker reads it since #1207; the calendar and schedule pages use it only to name people a record already stores.',
   },
   {
