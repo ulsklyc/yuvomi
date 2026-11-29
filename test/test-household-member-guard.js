@@ -125,7 +125,7 @@ const ALLOWLIST = [
     reason: 'Names for telling apart two avatar discs with the same initials (#1464), sent with every auth answer. No picker reads it and nobody is listed from it: the client only derives two characters per name. It covers the accounts GET /users names - staff and guests stand as discs next to members - and keeps a deactivated account, so that the initials of an active member do not change the moment someone else leaves. A split guest gets an empty list.',
   },
   {
-    file: 'server/auth.js', site: 'GET /api-tokens', lists: 1, deactivated: 'excluded',
+    file: 'server/auth/routes/api-tokens.ts', site: 'GET /api-tokens', lists: 1, deactivated: 'excluded',
     reason: 'API token subjects for admins: a token is issued for an account, staff included; guests are left out through access_scope because POST /api-tokens rejects them.',
   },
   {
