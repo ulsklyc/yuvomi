@@ -17,6 +17,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   can bind a member to a Home Assistant user ID in the member dialog, also for an account without a
   password. New accounts take the Home Assistant display name as username and always start as
   members: a Home Assistant administrator is not automatically a household administrator.
+- **Household members can sign in with passkeys without an external identity provider.** Add a
+  passkey in account settings and sign in with your device. Accounts with two-factor
+  authentication enabled still ask for a code, including when confirming passkey changes.
+  Changing your password removes your passkeys. Removing a passkey signs out other devices.
 
 ### Fixed
 - **A Mealie mirror keeps an ingredient's note, the name of a linked recipe and the headings of the steps.** An ingredient that points to another Mealie recipe showed only its amount ("500 Gramm") and now carries that recipe's name; a note such as "red, small" follows the name in brackets, in the recipe and on the shopping list; in the notes, a step's section stands on its own line and its heading before the text. Mirrored recipes are fetched again once at the next sync. Thanks @unroasted-byte and @darkr3sq-maker for the reports (#2822, #2823, #2875).

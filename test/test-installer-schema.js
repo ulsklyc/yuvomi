@@ -118,6 +118,7 @@ const TOTAL_KEYS = ORIGINAL_KEYS.length + GOOGLE_DRIVE_KEYS.length + OUTLOOK_KEY
 // erzwingt damit eine Entscheidung, statt still zu driften.
 
 const INTENTIONALLY_NOT_IN_INSTALLER = {
+  PASSKEYS_ENABLED: 'Optional runtime policy for an existing HTTPS installation; no additional installer step is needed to enable passkeys. Administrators can disable them in .env.',
   HOMEASSISTANT_URL:
     'Anmeldung mit Home Assistant ist eine Alternative zu den vier OIDC-Werten, die der Wizard '
     + 'abfragt. Wer Yuvomi neben Home Assistant betreibt, setzt die Zeile in der Regel spaeter, '

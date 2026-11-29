@@ -69,7 +69,7 @@ import {
   userForRequest,
 } from './authorize/index.ts';
 import { isAdminRequest, requireAdmin, sendNotAuthenticated } from './middleware/require-admin.js';
-import { gateRefusalNow, RefusedNowError } from './middleware/gate-now.js';
+import { assertGatesNow, gateRefusalNow, RefusedNowError } from './middleware/gate-now.js';
 import { resolveRequestModuleAccess } from './authorize/index.ts';
 import { actorForAccount, authorize } from './authorize/index.ts';
 import { EMAIL_IN_USE_MESSAGE, emailsTakenByOtherAccounts, storedAccountEmails } from './services/contact-identity.js';
@@ -81,6 +81,7 @@ import {
   API_TOKEN_NAME_MAX, CODE_MAX, DEVICE_ID_PATTERN, DEVICE_NAME_MAX, DEVICE_PLATFORM_PATTERN, DISPLAY_NAME_MAX,
   LATEST_MAX,
 } from './services/auth-fields.js';
+import * as passkeys from './services/passkeys.js';
 
 const log = createLogger('Auth');
 const router = express.Router();
@@ -460,6 +461,16 @@ const loginLimiter = rateLimit({
   standardHeaders: true,
   legacyHeaders: false,
   message: { error: 'Zu viele Login-Versuche. Bitte warte kurz.', code: 429 },
+});
+
+// Count every options response, including 200. Even a configured high login
+// allowance cannot let one client fill a five-minute challenge window.
+const passkeyOptionsLimiter = rateLimit({
+  windowMs: 60_000,
+  max: Math.min(parseInt(process.env.RATE_LIMIT_MAX_ATTEMPTS) || 5, 20),
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: 'Too many passkey requests. Please wait.', code: 429 },
 });
 
 // Eigener Limiter für Passwort-Reset: zählt ALLE Antworten (kein
@@ -1016,7 +1027,8 @@ function updateUserRoleSessions(userId, role) {
  * Integrations-Tokens und Wandtabletts sind keine Sitzung einer Person und
  * bleiben unberuehrt. `database` nur fuer die per DI gebauten Reset-Routen.
  */
-function invalidateUserSessions(userId, exceptSid, database = db.get()) {
+function invalidateUserSessions(userId, exceptSid, database = db.get(), revokePasskeys = false) {
+  if (revokePasskeys) passkeys.revokeAll(database, userId);
   const allSessions = database.prepare('SELECT sid, sess, expired_at FROM sessions').all();
   const now = Date.now();
   let ended = 0;
@@ -1339,7 +1351,7 @@ function signedSessionCookieValue(req) {
  * @param {{ id: number, role: string }} user
  * @returns {Promise<void>}
  */
-function setupAuthSession(req, res, user) {
+function setupAuthSession(req, res, user, mfaVerified = false) {
   return new Promise((resolve, reject) => {
     // Letzte Linie, nicht die Pruefung selbst: jeder Weg hierher fragt
     // `canSignIn` schon vorher und antwortet mit seinem eigenen Grund. Kommt
@@ -1352,6 +1364,8 @@ function setupAuthSession(req, res, user) {
     req.session.regenerate((err) => {
       if (err) return reject(err);
       req.session.userId    = user.id;
+      req.session.authenticatedAt = Date.now();
+      if (mfaVerified) req.session.mfaVerifiedAt = req.session.authenticatedAt;
       req.session.role      = user.role;
       req.session.csrfToken = generateToken();
       res.cookie('csrf-token', req.session.csrfToken, {
@@ -1909,6 +1923,210 @@ function requireBrowserSession(route) {
  * Body: { username: string, password: string }
  * Response: { user: { id, username, display_name, avatar_color, role, family_role } }
  */
+
+/** @typedef {Parameters<typeof setupAuthSession>[0]} PasskeyRequest */
+/** @typedef {Parameters<typeof setupAuthSession>[1]} PasskeyResponse */
+
+// Native passkeys share the existing session, account and second-factor gates.
+/** @param {PasskeyRequest} req
+ * @param {PasskeyResponse} res
+ * @param {() => void} next
+ */
+function passkeyOrigin(req, res, next) {
+  const cfg = passkeys.configuration();
+  if (!cfg) return res.status(409).json({ error: 'Passkeys need a configured HTTPS BASE_URL.', code: 409, reason: 'passkey_unavailable' });
+  if (req.get('origin') !== cfg.origin) {
+    log.warn('Passkey sign-in failed', { ip: req.ip, reason: 'origin_mismatch', operation: req.path });
+    return res.status(403).json({ error: 'Invalid passkey origin.', code: 403, reason: 'passkey_failed' });
+  }
+  next();
+}
+/** @param {PasskeyRequest} req
+ * @param {PasskeyResponse} res
+ * @param {() => void} next
+ */
+function passkeyBrowserSession(req, res, next) {
+  if (req.authMethod !== 'session') return res.status(403).json({ error: 'Use a signed-in browser session.', code: 403, reason: 'browser_session_required' });
+  next();
+}
+/** @param {PasskeyRequest} req
+ */
+function recentPasskeyProof(req) {
+  const now = Date.now();
+  const fresh = /** @param {number} timestamp */ timestamp => Number.isFinite(timestamp) && now - timestamp >= 0 && now - timestamp <= 5 * 60_000;
+  return fresh(req.session.authenticatedAt)
+    && (!twoFactor.isEnabled(db.get(), req.authUserId) || fresh(req.session.mfaVerifiedAt));
+}
+/** @param {PasskeyRequest} req
+ * @param {PasskeyResponse} res
+ * @param {() => void} next
+ */
+function recentPasskeySession(req, res, next) {
+  if (req.authMethod !== 'session') return res.status(403).json({ error: 'Use a signed-in browser session.', code: 403, reason: 'browser_session_required' });
+  if (!recentPasskeyProof(req)) return res.status(403).json({ error: 'Confirm your identity before changing passkeys.', code: 403, reason: 'passkey_reauth_required' });
+  next();
+}
+// Enrollment must not finish from a session revoked while verification yielded.
+/** @param {PasskeyRequest} req
+ * @param {number} userId
+ */
+function currentPasskeySession(req, userId) {
+  const row = db.get().prepare('SELECT sess FROM sessions WHERE sid = ? AND expired_at > ?').get(req.sessionID, Date.now());
+  if (!row) return false;
+  const saved = JSON.parse(row.sess);
+  return saved.userId === userId && saved.authenticatedAt === req.session.authenticatedAt
+    && saved.mfaVerifiedAt === req.session.mfaVerifiedAt;
+}
+/** @param {{id:number,password_hash:string}} user
+ */
+function nativePasskeysAllowed(user) {
+  return !isSsoOnlyAccount(user.password_hash) && (isPasswordLoginEnabled() || isSplitExpenseGuest(user.id));
+}
+/** @param {PasskeyResponse} res
+ */
+function passkeyError(res) {
+  return res.status(400).json({ error: 'Passkey verification failed. Try again.', code: 400, reason: 'passkey_failed' });
+}
+/** @param {PasskeyRequest} req
+ * @param {PasskeyResponse} res
+ * @param {unknown} error
+ * @param {string} operation
+ */
+function passkeyAuthFailure(req, res, error, operation) {
+  if (error instanceof RefusedNowError) return error.respond(res);
+  if (error instanceof passkeys.PasskeyVerificationError) {
+    log.warn('Passkey sign-in failed', { ip: req.ip, reason: error.reason, operation });
+    return passkeyError(res);
+  }
+  log.error('Passkey sign-in error', { ip: req.ip, reason: 'internal_error', operation, error: error instanceof Error ? error.message : undefined });
+  return res.status(500).json({ error: 'Could not complete passkey authentication.', code: 500 });
+}
+router.get('/passkeys/config', validateRequest(), (/** @type {PasskeyRequest} */ _req, /** @type {PasskeyResponse} */ res, /** @type {(error:unknown)=>void} */ next) => {
+  try {
+    res.json({ data: { enabled: !!passkeys.configuration(), login_enabled: isPasswordLoginEnabled() || hasSplitExpenseGuests(db.get()) } });
+  } catch (error) { next(error); }
+});
+router.get('/passkeys', requireAuth, validateRequest(), (/** @type {PasskeyRequest} */ req, /** @type {PasskeyResponse} */ res, /** @type {(error:unknown)=>void} */ next) => {
+  try {
+    if (req.authMethod !== 'session') return res.status(403).json({ error: 'Use a browser session.', code: 403, reason: 'browser_session_required' });
+    const user = db.get().prepare('SELECT * FROM users WHERE id = ?').get(req.authUserId);
+    res.json({ data: { enabled: !!passkeys.configuration(), enrollment_allowed: !!user && nativePasskeysAllowed(user), second_factor_required: twoFactor.isEnabled(db.get(), req.authUserId), passkeys: passkeys.list(db.get(), req.authUserId) } });
+  } catch (error) { next(error); }
+});
+// Reauthentication refreshes only the proof timestamp of this browser identity.
+// It never signs in another user or completes a pending anonymous sign-in.
+/** @param {PasskeyRequest} req
+ * @param {PasskeyResponse} res
+ */
+function passkeyReauthUser(req, res) {
+  const user = db.get().prepare('SELECT * FROM users WHERE id = ?').get(req.authUserId);
+  if (!user || !canSignIn(db.get(), user.id) || !nativePasskeysAllowed(user)) {
+    log.warn('Passkey sign-in failed', { ip: req.ip, reason: 'passkey_policy', operation: 'reauth' });
+    res.status(403).json({ error: 'Native sign-in is not allowed for this account.', code: 403, reason: 'passkey_policy' });
+    return null;
+  }
+  return user;
+}
+router.post('/passkeys/reauth/options', requireAuth, csrfMiddleware, passkeyBrowserSession, loginLimiter, passkeyOrigin, validateRequest(), async (/** @type {PasskeyRequest} */ req, /** @type {PasskeyResponse} */ res) => {
+  try {
+    const user = passkeyReauthUser(req, res);
+    if (!user) return;
+    res.json({ data: await passkeys.beginAuthentication(db.get(), req.sessionID, user.id) });
+  } catch (error) { passkeyAuthFailure(req, res, error, 'reauth'); }
+});
+router.post('/passkeys/reauth/verify', requireAuth, csrfMiddleware, passkeyBrowserSession, loginLimiter, passkeyOrigin, validateRequest(), async (/** @type {PasskeyRequest} */ req, /** @type {PasskeyResponse} */ res) => {
+  try {
+    const user = passkeyReauthUser(req, res);
+    if (!user) return;
+    if (req.body.method === 'passkey') {
+      await passkeys.finishAuthentication(db.get(), req.sessionID, req.body.credential, user.id);
+    } else {
+      const { valid } = await verifyPassword(req.body.password, user.password_hash);
+      if (!valid) throw new passkeys.PasskeyVerificationError('proof_invalid');
+    }
+    assertGatesNow(db.get(), req);
+    const current = passkeyReauthUser(req, res);
+    if (!current) return;
+    if (current.password_hash !== user.password_hash) throw new passkeys.PasskeyVerificationError('proof_invalid');
+    if (!currentPasskeySession(req, user.id)) throw new passkeys.PasskeyVerificationError('session_revoked');
+    const needsCode = twoFactor.isEnabled(db.get(), user.id);
+    if (needsCode && (!req.body.code || !twoFactor.verifySecondFactor(db.get(), user.id, req.body.code).valid)) {
+      throw new passkeys.PasskeyVerificationError('proof_invalid');
+    }
+    req.session.authenticatedAt = Date.now();
+    if (needsCode) req.session.mfaVerifiedAt = req.session.authenticatedAt;
+    else delete req.session.mfaVerifiedAt;
+    res.json({ data: { ok: true } });
+  } catch (error) { passkeyAuthFailure(req, res, error, 'reauth'); }
+});
+router.post('/passkeys/register/options', requireAuth, csrfMiddleware, recentPasskeySession, passkeyOrigin, validateRequest(), async (/** @type {PasskeyRequest} */ req, /** @type {PasskeyResponse} */ res) => {
+  try {
+    const user = db.get().prepare('SELECT * FROM users WHERE id = ?').get(req.authUserId);
+    if (!user || !canSignIn(db.get(), user.id) || !nativePasskeysAllowed(user)) return res.status(403).json({ error: 'Native sign-in is not allowed for this account.', code: 403, reason: 'passkey_policy' });
+    res.json({ data: await passkeys.beginRegistration(db.get(), user, req.sessionID) });
+  } catch (error) { passkeyAuthFailure(req, res, error, 'registration'); }
+});
+router.post('/passkeys/register/verify', requireAuth, csrfMiddleware, recentPasskeySession, passkeyOrigin, validateRequest(), async (/** @type {PasskeyRequest} */ req, /** @type {PasskeyResponse} */ res) => {
+  try {
+    const database = db.get();
+    const user = database.prepare('SELECT * FROM users WHERE id = ?').get(req.authUserId);
+    if (!user || !canSignIn(database, user.id) || !nativePasskeysAllowed(user)) return res.status(403).json({ error: 'Native sign-in is not allowed for this account.', code: 403, reason: 'passkey_policy' });
+    await passkeys.finishRegistration(database, user.id, req.sessionID, req.body?.credential, req.body?.name,
+      () => {
+        assertGatesNow(database, req);
+        const current = database.prepare('SELECT * FROM users WHERE id = ?').get(user.id);
+        return !!current && canSignIn(database, current.id) && nativePasskeysAllowed(current)
+          && currentPasskeySession(req, current.id) && !!recentPasskeyProof(req);
+      });
+    res.json({ data: { ok: true } });
+  } catch (error) { passkeyAuthFailure(req, res, error, 'registration'); }
+});
+router.delete('/passkeys/:id', requireAuth, csrfMiddleware, validateRequest(), recentPasskeySession, passkeyOrigin, (/** @type {PasskeyRequest} */ req, /** @type {PasskeyResponse} */ res, /** @type {(error:unknown)=>void} */ next) => {
+  try {
+    const id = Number(req.params.id);
+    if (!Number.isSafeInteger(id) || id <= 0 || !passkeys.remove(db.get(), req.authUserId, id)) return res.status(404).json({ error: 'Passkey not found.', code: 404 });
+    const ended = invalidateUserSessions(req.authUserId, req.sessionID);
+    res.json({ data: { ok: true, ended } });
+  } catch (error) { next(error); }
+});
+router.post('/passkeys/login/options', passkeyOptionsLimiter, passkeyOrigin, validateRequest(), async (/** @type {PasskeyRequest} */ req, /** @type {PasskeyResponse} */ res) => {
+  try {
+    if (!isPasswordLoginEnabled() && !hasSplitExpenseGuests(db.get())) return res.status(403).json({ error: 'Native sign-in is disabled.', code: 403, reason: 'passkey_policy' });
+    const options = await passkeys.beginAuthentication(db.get(), req.sessionID, null, req.ip);
+    if (!req.session.userId && !req.session.pendingTwoFactor) req.session.cookie.maxAge = passkeys.CHALLENGE_TTL_MS;
+    req.session.passkeyFlow = true;
+    res.json({ data: options });
+  } catch (error) { passkeyAuthFailure(req, res, error, 'login'); }
+});
+router.post('/passkeys/login/verify', loginLimiter, passkeyOrigin, validateRequest(), async (/** @type {PasskeyRequest} */ req, /** @type {PasskeyResponse} */ res) => {
+  try {
+    if (req.session.passkeyFlow !== true) throw new passkeys.PasskeyVerificationError('challenge_invalid');
+    const { userId } = await passkeys.finishAuthentication(db.get(), req.sessionID, req.body?.credential);
+    const user = db.get().prepare('SELECT * FROM users WHERE id = ?').get(userId);
+    if (!user || !canSignIn(db.get(), userId)) {
+      log.warn('Passkey sign-in failed', { ip: req.ip, reason: 'account_cannot_sign_in', operation: 'login' });
+      return res.status(403).json({ error: 'This account cannot sign in.', code: 403, reason: 'account_cannot_sign_in' });
+    }
+    if (!nativePasskeysAllowed(user)) {
+      log.warn('Passkey sign-in failed', { ip: req.ip, reason: 'passkey_policy', operation: 'login' });
+      return res.status(403).json({ error: 'Native sign-in is disabled.', code: 403, reason: 'passkey_policy' });
+    }
+    if (twoFactor.isEnabled(db.get(), user.id)) {
+      // The pending login must have no identity from a previous browser session.
+      await new Promise((resolve, reject) => req.session.regenerate(
+        (/** @type {unknown} */ error) => error ? reject(error) : resolve(undefined),
+      ));
+      req.session.pendingTwoFactor = { userId: user.id, expiresAt: Date.now() + TWO_FACTOR_WINDOW_MS };
+      return res.json({
+        twoFactorRequired: true,
+        recoveryAvailable: twoFactor.getStatus(db.get(), user.id).recovery_remaining > 0,
+      });
+    }
+    await setupAuthSession(req, res, user);
+    res.json(loginPayload(req, user));
+  } catch (error) { passkeyAuthFailure(req, res, error, 'login'); }
+});
+
 router.post('/login', loginLimiter, validateRequest(), async (req, res) => {
   const { username, password } = req.body;
 
@@ -2225,17 +2443,19 @@ export function buildResetRoutes(targetRouter, {
     // Admin kann dazwischen gelaufen sein (#2938). Erst hier, ohne await
     // dazwischen, gilt das Gepruefte: wer die Token-Zeile entfernt, setzt das
     // Passwort, jeder weitere bekommt die Antwort fuer einen ungueltigen Token.
-    const written = withTx(getDb(), () => {
+    const database = getDb();
+    const written = withTx(database, () => {
       if (!resetService.redeemToken(token)) return false;
       if (!accountAcceptsReset(userId)) return false;
-      getDb().prepare('UPDATE users SET password_hash = ? WHERE id = ?').run(hash, userId);
+      passkeys.revokeAll(database, userId);
+      database.prepare('UPDATE users SET password_hash = ? WHERE id = ?').run(hash, userId);
       return true;
     });
     if (!written) {
       return res.status(400).json({ error: 'Invalid or expired token.', code: 400 });
     }
     // Best-effort: invalidate existing sessions for this user.
-    try { invalidateUserSessions(userId, null, getDb()); }
+    try { invalidateUserSessions(userId, null, database); }
     catch { /* sessions table may not exist in tests */ }
     res.json({ data: { ok: true } });
   });
@@ -2912,7 +3132,7 @@ router.get('/oidc/callback', refuseWhileRestoring, validateRequest(), async (req
     // Ein Konto der Haushaltshilfe meldet sich auch ueber SSO nicht an (#243).
     // Die Pruefung steht VOR dem zweiten Faktor: dahinter legte der Callback
     // erst einen Wartezustand an, und der Code oeffnete dann die Sitzung.
-    if (!canSignIn(db.get(), user.id)) {
+    if (!('id' in user) || !canSignIn(db.get(), user.id)) {
       log.warn(`OIDC sign-in blocked: account cannot sign in, userId=${user.id}`);
       return res.redirect('/login?error=oidc_sign_in_blocked');
     }
@@ -3250,7 +3470,7 @@ router.post('/2fa/verify', twoFactorLimiter, validateRequest(), async (req, res)
   // `regenerate` legt eine neue, leere Session an - der Wartezustand ist
   // danach von selbst fort, und ein vor der Anmeldung untergeschobener
   // Sitzungsschlüssel taugt nichts mehr.
-  await setupAuthSession(req, res, user);
+  await setupAuthSession(req, res, user, true);
   log.info('Second factor accepted', { userId: user.id, method: result.method });
 
   res.json({
@@ -3304,6 +3524,8 @@ router.post('/2fa/enable', requireAuth, csrfMiddleware, twoFactorLimiter, valida
     // Alle anderen Sitzungen dieses Kontos beenden: wer den zweiten Faktor
     // einschaltet, will nicht, dass eine alte Anmeldung ohne ihn weiterläuft.
     invalidateUserSessions(req.authUserId, req.sessionID);
+    // Confirming the new TOTP code refreshes only the second-factor proof.
+    req.session.mfaVerifiedAt = Date.now();
 
     res.json({ data: { recovery_codes: codes } });
   } catch (err) {
@@ -3649,7 +3871,7 @@ router.post('/users/:id/devices/sign-out', requireAuth, requireAdmin, csrfMiddle
   if (!db.get().prepare('SELECT 1 FROM users WHERE id = ?').get(id)) {
     return res.status(404).json({ error: 'User not found.', code: 404 });
   }
-  invalidateUserSessions(id, id === req.authUserId ? req.sessionID : null);
+  invalidateUserSessions(id, id === req.authUserId ? req.sessionID : null, db.get(), true);
   res.json({ ok: true });
 });
 
@@ -4341,11 +4563,12 @@ router.patch('/users/:id', requireAuth, requireAdmin, csrfMiddleware, validateRe
     // The last-admin checks run inside the same transaction as the write
     // (#2612). A better-sqlite3 transaction is synchronous and cannot hold an
     // `await`, so check and write can never be split again by a yield point.
-    const refusal = withTx(db.get(), () => {
+    const database = db.get();
+    const refusal = withTx(database, () => {
       // Das Recht gilt am Schreiben, nicht am Eingang (#2626, wie POST /users
       // #2947): wer waehrend des Hashens die Administratorrolle verlor oder
       // deaktiviert wurde, schreibt nichts und bekommt die Antwort des Gates.
-      const refusedNow = gateRefusalNow(db.get(), req, { admin: true });
+      const refusedNow = gateRefusalNow(database, req, { admin: true });
       if (refusedNow) return { refusedNow };
 
       // Dieselben Gruende wie beim Entfernen (#1909): die Verwaltung sagt den
@@ -4365,7 +4588,8 @@ router.patch('/users/:id', requireAuth, requireAdmin, csrfMiddleware, validateRe
       `).run(username, displayName, avatarColor || '#007AFF', avatarData ?? null, nextRole, familyRole, userId);
 
       if (newPasswordHash) {
-        db.get().prepare('UPDATE users SET password_hash = ? WHERE id = ?').run(newPasswordHash, userId);
+        database.prepare('UPDATE users SET password_hash = ? WHERE id = ?').run(newPasswordHash, userId);
+        invalidateUserSessions(userId, req.sessionID, database, true);
       }
       if (haLinkChange !== undefined) {
         db.get().prepare('UPDATE users SET oidc_sub = ?, oidc_provider = ? WHERE id = ?')
@@ -4395,8 +4619,9 @@ router.patch('/users/:id', requireAuth, requireAdmin, csrfMiddleware, validateRe
     // Eine geaenderte oder geloeste Bindung beendet die Sitzungen, die ueber
     // die alte geoeffnet wurden - sonst behielte z. B. das Kind, dessen ID
     // versehentlich beim Elternteil stand, nach der Korrektur dessen Sitzung.
+    // Ein neues Passwort beendet sie schon in der Transaktion oben.
     const bindingReplaced = haLinkChange !== undefined && !!linkedRow?.oidc_sub;
-    if (newPasswordHash || bindingReplaced) {
+    if (bindingReplaced) {
       invalidateUserSessions(userId, req.sessionID);
     }
 
@@ -4679,12 +4904,16 @@ router.patch('/me/password', requireAuth, csrfMiddleware, validateRequest(), asy
   // aenderte sich das Passwort waehrend der awaits (zweite Aenderung, Reset,
   // Admin), ist das bewiesene "aktuelle" Passwort keins mehr - nichts wird
   // geschrieben, keine Sitzung endet, die Antwort ist die eines falschen.
-  const { changes } = db.get()
-    .prepare('UPDATE users SET password_hash = ? WHERE id = ? AND password_hash = ?')
-    .run(hash, req.authUserId, user.password_hash);
-  if (changes === 0) return wrongPassword();
-
-  invalidateUserSessions(req.authUserId, req.sessionID);
+  const database = db.get();
+  const written = withTx(database, () => {
+    const { changes } = database
+      .prepare('UPDATE users SET password_hash = ? WHERE id = ? AND password_hash = ?')
+      .run(hash, req.authUserId, user.password_hash);
+    if (changes === 0) return false;
+    invalidateUserSessions(req.authUserId, req.sessionID, database, true);
+    return true;
+  });
+  if (!written) return wrongPassword();
 
   res.json({ ok: true });
 });
