@@ -107,7 +107,7 @@ export const ROWS = [
     ['DELETE', '/api-tokens/:id', `/api-tokens/${NO_ID}`],
     ['POST', '/api-tokens/:id/remove', `/api-tokens/${NO_ID}/remove`, {}],
   ]),
-  ...middlewareRows('server/auth.js', '/api/v1/auth', ADMIN_REQUIRED, [
+  ...middlewareRows('server/auth/routes/users.ts', '/api/v1/auth', ADMIN_REQUIRED, [
     ['POST', '/users', '/users', {}],
     ['PATCH', '/users/:id', `/users/${NO_ID}`, {}],
     ['DELETE', '/users/:id', `/users/${NO_ID}`],
