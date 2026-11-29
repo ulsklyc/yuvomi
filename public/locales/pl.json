@@ -72,6 +72,7 @@
         "errorRestoreInProgress": "Trwa właśnie przywracanie kopii zapasowej. Twoja zmiana nie została zapisana, spróbuj ponownie za minutę.",
         "errorTimeout": "Połączenie trwało zbyt długo. Spróbuj ponownie.",
         "errorRateLimited": "Zbyt wiele żądań w tej chwili. Poczekaj chwilę i spróbuj ponownie.",
+        "errorTooLarge": "Plik jest za duży dla serwera. Jeśli Yuvomi działa za odwrotnym proxy, jego limit wysyłania musi być co najmniej taki jak limit Yuvomi.",
         "requiredFields": "Wypełnij wszystkie wymagane pola.",
         "invalidInput": "Nieprawidłowe dane.",
         "errorOfflineMutation": "Zmiany nie są możliwe w trybie offline. Połącz się ponownie.",

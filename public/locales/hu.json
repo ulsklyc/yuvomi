@@ -70,6 +70,7 @@
         "errorRestoreInProgress": "Éppen egy biztonsági mentés visszaállítása folyik. A módosításod nem lett mentve, próbáld újra egy perc múlva.",
         "errorTimeout": "A kapcsolódás túl hosszú ideig tartott. Kérjük, próbálja újra.",
         "errorRateLimited": "Jelenleg túl sok kérés érkezik. Várjon egy kicsit, majd próbálja újra.",
+        "errorTooLarge": "A fájl túl nagy a szerver számára. Ha a Yuvomi reverse proxy mögött fut, annak feltöltési korlátja legalább akkora kell legyen, mint a Yuvomié.",
         "requiredFields": "Kérjük, töltse ki az összes kötelező mezőt.",
         "invalidInput": "Érvénytelen bevitel.",
         "errorOfflineMutation": "Offline állapotban nem lehet módosítani. Csatlakozz újra.",

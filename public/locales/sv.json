@@ -70,6 +70,7 @@
         "errorRestoreInProgress": "En säkerhetskopia återställs just nu. Din ändring sparades inte, försök igen om en minut.",
         "errorTimeout": "Anslutningen tog för lång tid. Försök igen.",
         "errorRateLimited": "För många förfrågningar just nu. Vänta en stund och försök sedan igen.",
+        "errorTooLarge": "Filen är för stor för servern. Om Yuvomi körs bakom en omvänd proxy måste proxyns uppladdningsgräns vara minst lika hög som Yuvomis.",
         "requiredFields": "Fyll i alla obligatoriska fält.",
         "invalidInput": "Ogiltig inmatning.",
         "errorOfflineMutation": "Ändringar går inte att göra offline. Anslut igen.",

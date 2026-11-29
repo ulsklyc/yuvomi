@@ -70,6 +70,7 @@
         "errorRestoreInProgress": "正在還原備份。你的變更未儲存，請一分鐘後再試。",
         "errorTimeout": "連線超時。請重試。",
         "errorRateLimited": "目前請求過多。請稍候片刻再重試。",
+        "errorTooLarge": "檔案對伺服器來說太大。如果 Yuvomi 在反向代理後方執行，代理的上傳上限必須至少與 Yuvomi 的上限相同。",
         "requiredFields": "請填寫所有必填欄位。",
         "invalidInput": "輸入無效。",
         "errorOfflineMutation": "離線時無法進行更改。請重新連線。",

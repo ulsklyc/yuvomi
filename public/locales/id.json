@@ -70,6 +70,7 @@
         "errorRestoreInProgress": "Cadangan sedang dipulihkan saat ini. Perubahan Anda tidak disimpan, coba lagi dalam satu menit.",
         "errorTimeout": "Koneksi terlalu lama. Silakan coba lagi.",
         "errorRateLimited": "Terlalu banyak permintaan saat ini. Tunggu sebentar, lalu coba lagi.",
+        "errorTooLarge": "Berkas terlalu besar untuk server. Jika Yuvomi berjalan di balik reverse proxy, batas unggah proxy tersebut harus setidaknya setinggi batas Yuvomi.",
         "requiredFields": "Harap isi semua bidang wajib.",
         "invalidInput": "Masukan tidak valid.",
         "errorOfflineMutation": "Perubahan tidak dapat dilakukan saat offline. Harap sambungkan kembali.",

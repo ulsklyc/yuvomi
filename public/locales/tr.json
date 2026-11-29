@@ -70,6 +70,7 @@
         "errorRestoreInProgress": "Şu anda bir yedek geri yükleniyor. Değişikliğiniz kaydedilmedi, bir dakika sonra yeniden deneyin.",
         "errorTimeout": "Bağlantı çok uzun sürdü. Lütfen tekrar deneyin.",
         "errorRateLimited": "Şu anda çok fazla istek var. Biraz bekleyip tekrar deneyin.",
+        "errorTooLarge": "Dosya sunucu için çok büyük. Yuvomi bir ters proxy arkasında çalışıyorsa, proxy'nin yükleme sınırı en az Yuvomi'ninki kadar yüksek olmalıdır.",
         "requiredFields": "Lütfen tüm zorunlu alanları doldurun.",
         "invalidInput": "Geçersiz giriş.",
         "errorOfflineMutation": "Çevrimdışıyken değişiklik yapılamaz. Lütfen yeniden bağlanın.",

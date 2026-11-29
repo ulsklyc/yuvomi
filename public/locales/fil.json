@@ -70,6 +70,7 @@
         "errorRestoreInProgress": "May nire-restore na backup ngayon. Hindi na-save ang iyong pagbabago, subukang muli pagkalipas ng isang minuto.",
         "errorTimeout": "Masyadong tumagal ang koneksyon. Pakisubukang muli.",
         "errorRateLimited": "Masyadong maraming kahilingan ngayon. Maghintay sandali, saka subukang muli.",
+        "errorTooLarge": "Masyadong malaki ang file para sa server. Kung tumatakbo ang Yuvomi sa likod ng reverse proxy, dapat kasintaas man lang ng sa Yuvomi ang upload limit nito.",
         "requiredFields": "Pakipunan ang lahat ng kinakailangang field.",
         "invalidInput": "Hindi wastong input.",
         "errorOfflineMutation": "Hindi posible ang mga pagbabago habang offline. Pakikonekta muli.",

@@ -69,6 +69,7 @@
         "errorServer": "Erro no servidor. Por favor, tente mais tarde.",
         "errorTimeout": "A conexão demorou demais. Por favor, tente novamente.",
         "errorRateLimited": "Muitas solicitações no momento. Aguarde um instante e tente novamente.",
+        "errorTooLarge": "O arquivo é grande demais para o servidor. Se o Yuvomi roda atrás de um proxy reverso, o limite de envio dele precisa ser pelo menos igual ao do Yuvomi.",
         "requiredFields": "Preencha todos os campos obrigatórios.",
         "invalidInput": "Entrada inválida.",
         "errorOfflineMutation": "Não é possível fazer alterações offline. Reconecte-se.",

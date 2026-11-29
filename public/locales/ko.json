@@ -70,6 +70,7 @@
         "errorRestoreInProgress": "지금 백업을 복원하는 중입니다. 변경 사항이 저장되지 않았습니다. 1분 후에 다시 시도하세요.",
         "errorTimeout": "연결 시간이 초과되었습니다. 다시 시도해 주세요.",
         "errorRateLimited": "지금 요청이 너무 많습니다. 잠시 기다린 후 다시 시도해 주세요.",
+        "errorTooLarge": "파일이 서버에 비해 너무 큽니다. Yuvomi가 리버스 프록시 뒤에서 실행된다면 프록시의 업로드 한도가 Yuvomi의 한도 이상이어야 합니다.",
         "requiredFields": "모든 필수 항목을 입력해 주세요.",
         "invalidInput": "잘못된 입력입니다.",
         "errorOfflineMutation": "오프라인 상태에서는 변경할 수 없습니다. 다시 연결해 주세요.",

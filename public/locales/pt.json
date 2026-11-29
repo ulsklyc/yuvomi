@@ -70,6 +70,7 @@
         "errorRestoreInProgress": "Está a ser restaurado um backup neste momento. A sua alteração não foi guardada, tente novamente dentro de um minuto.",
         "errorTimeout": "A ligação demorou demasiado. Por favor, tente novamente.",
         "errorRateLimited": "Demasiados pedidos neste momento. Aguarde um instante e tente novamente.",
+        "errorTooLarge": "O ficheiro é demasiado grande para o servidor. Se o Yuvomi corre atrás de um proxy inverso, o limite de carregamento deste tem de ser pelo menos igual ao do Yuvomi.",
         "requiredFields": "Preencha todos os campos obrigatórios.",
         "invalidInput": "Entrada inválida.",
         "errorOfflineMutation": "Não é possível fazer alterações offline. Reconecte-se.",

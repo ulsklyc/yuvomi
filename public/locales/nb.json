@@ -70,6 +70,7 @@
         "errorRestoreInProgress": "En sikkerhetskopi blir gjenopprettet akkurat nå. Endringen din ble ikke lagret, prøv igjen om et minutt.",
         "errorTimeout": "Tilkoblingen tok for lang tid. Vennligst prøv igjen.",
         "errorRateLimited": "For mange forespørsler akkurat nå. Vent litt, og prøv igjen.",
+        "errorTooLarge": "Filen er for stor for serveren. Hvis Yuvomi kjører bak en omvendt proxy, må proxyens opplastingsgrense være minst like høy som Yuvomis.",
         "requiredFields": "Vennligst fyll ut alle påkrevde felt.",
         "invalidInput": "Ugyldig inndata.",
         "errorOfflineMutation": "Endringer er ikke mulige mens du er offline. Vennligst koble til på nytt.",
