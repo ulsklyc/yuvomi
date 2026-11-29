@@ -619,21 +619,27 @@ test('der OIDC-Bereiniger laesst genau die Zeichen durch, die das Format erlaubt
   // sass: `sanitizeOidcUsername` filtert ueber eine NEGIERTE Zeichenklasse
   // (`[^a-zA-Z0-9._-]`). Laeuft die auseinander, erzeugt der Bereiniger genau
   // die Namen, die die Validierung danach ablehnt - und dieser Fall faellt in
-  // keinem Test auf, der nur die Validierung prueft.
-  const auth = readFileSync(new URL('../server/auth.js', import.meta.url), 'utf8');
-  const classes = [...auth.matchAll(/\[\^([^\]]+)\]\+?/g)]
-    .map((m) => m[1])
-    .filter((cls) => /a-zA-Z0-9/.test(cls));
-  assert(classes.length >= 1,
-    'Keine negierte Zeichenklasse in server/auth.js gefunden - sanitizeOidcUsername '
-    + 'filtert anders als beim Bau dieses Guards, der Guard gehoert nachgezogen.');
-
-  const allowed = USERNAME_PATTERN.source.match(/\[([^\]]+)\]/)[1];
-  const mismatched = classes.filter((cls) => cls !== allowed);
-  assert(mismatched.length === 0,
-    `Der Bereiniger laesst "${mismatched.join('", "')}" durch, das Format erlaubt "${allowed}". `
-    + 'Ein Bereiniger, der mehr durchlaesst als die Validierung annimmt, erzeugt Konten, die '
-    + 'sich nicht mehr speichern lassen (#653).');
+  // keinem Test auf, der nur die Validierung prueft. Geprueft am Verhalten:
+  // jedes druckbare ASCII-Zeichen einmal mitten in einem preferred_username
+  // durch die echte Anlage geschickt. Ein Zeichen, das das Format erlaubt,
+  // bleibt stehen; jedes andere verschwindet aus dem Namen (Bindestrich, oder
+  // ganz, wenn es als Diakritikum zaehlt wie ^ und `).
+  const db = buildOidcTestDb();
+  const allowedChar = new RegExp(`^[${USERNAME_PATTERN.source.match(/\[([^\]]+)\]/)[1]}]$`);
+  const wrong = [];
+  for (let code = 0x20; code <= 0x7e; code++) {
+    const ch = String.fromCharCode(code);
+    const { username } = /** @type {any} */ (findOrCreateOidcUser(db, { sub: `char-${code}`, preferred_username: `ab${ch}cd` }));
+    // Ein zweiter Treffer auf denselben Namen bekommt ein Suffix: nur der Stamm zaehlt.
+    const stem = username.replace(/-\d+$/, '');
+    const ok = USERNAME_PATTERN.test(username)
+      && (allowedChar.test(ch) ? (username === `ab${ch}cd` || stem === `ab${ch}cd`) : !stem.slice(2, -2).includes(ch));
+    if (!ok) wrong.push(`${JSON.stringify(ch)} -> ${username}`);
+  }
+  assert(wrong.length === 0,
+    `Der Bereiniger weicht vom Format ab: ${wrong.join(', ')}. Ein Bereiniger, der mehr `
+    + 'durchlaesst als die Validierung annimmt, erzeugt Konten, die sich nicht mehr speichern '
+    + 'lassen (#653); einer, der weniger durchlaesst, verbiegt gueltige Namen.');
 });
 
 test('nutzt die E-Mail NICHT als username-Fallback', () => {
@@ -797,11 +803,10 @@ test('der abgewiesene Fall bekommt einen eigenen Grund, keine Sammelmeldung', ()
   // dieselbe Meldung ("SSO-Anmeldung fehlgeschlagen"). Fuer diesen Fall ist die
   // falsch - beim Anbieter hat alles funktioniert, hier fehlt das Konto - und
   // wer sie liest, sucht den Fehler bei seinem Passwort statt bei seinem Admin.
-  const auth  = readFileSync(new URL('../server/auth.js', import.meta.url), 'utf8');
+  // Dass der Callback diesen Grund nennt, prueft test-staff-sign-in.js am
+  // echten Callback ("SSO bei abgeschalteter Selbstanlage").
   const login = readFileSync(new URL('../public/pages/login.js', import.meta.url), 'utf8');
 
-  assert(auth.includes("'/login?error=oidc_signup_disabled'"),
-    'der Callback nennt den Grund nicht - dann kann die Anmeldeseite ihn nicht unterscheiden');
   assert(login.includes('oidc_signup_disabled') && login.includes('ssoNoAccount'),
     'die Anmeldeseite kennt den Grund nicht und zeigt weiter die Sammelmeldung');
 });

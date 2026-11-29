@@ -22,6 +22,7 @@ import {
   pairGap, enabledWithoutUrl,
 } from '../tools/installer/field-checks.js';
 import { createInstallerServer } from '../tools/installer/install-server.js';
+import { probeAuth } from './helpers/auth-probe.js';
 
 const read = rel => readFileSync(new URL(rel, import.meta.url), 'utf8');
 const html = read('../tools/installer/install.html');
@@ -147,9 +148,14 @@ test('der Installer-Server liefert field-checks.js aus', async () => {
 // ── Platzhalter, Container-Pfad ──────────────────────────────────────────────
 
 test('REPLACE_WITH_-Platzhalter: dieselbe Regel wie der Server-Start', () => {
-  for (const file of ['../server/auth.js', '../server/db.js']) {
-    assert.ok(read(file).includes(`startsWith('${PLACEHOLDER_PREFIX}')`), `${file} prueft das Praefix nicht mehr`);
-  }
+  // Das Session-Secret am laufenden Programm (test/helpers/auth-probe.js):
+  // server/auth.js wird in einem eigenen Prozess mit jedem Wert geladen, den
+  // der Wizard beurteilt, und muss genau dann den Start verweigern, wenn
+  // isPlaceholderSecret() ja sagt.
+  const values = [`${PLACEHOLDER_PREFIX}A_LONG_RANDOM_STRING`, `${PLACEHOLDER_PREFIX}SOMETHING_ELSE`, 'R+7k2wQmXn4pL9vTzYbF3jHsA6dEuGcK1oNrPiWxMlZ0'];
+  assert.deepEqual(probeAuth({ secrets: values }).refused, values.map(isPlaceholderSecret),
+    'der Server-Start verweigert ein anderes Secret als der Wizard');
+  assert.ok(read('../server/db.js').includes(`startsWith('${PLACEHOLDER_PREFIX}')`), 'server/db.js prueft das Praefix nicht mehr');
   assert.equal(isPlaceholderSecret('REPLACE_WITH_A_LONG_RANDOM_STRING'), true);
   assert.equal(isPlaceholderSecret('REPLACE_WITH_SOMETHING_ELSE'), true);
   assert.equal(isPlaceholderSecret('a'.repeat(64)), false);
