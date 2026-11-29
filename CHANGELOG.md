@@ -8,13 +8,27 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **Sign in with Home Assistant.** Home Assistant speaks OAuth but not OpenID Connect, so it could
+  not be used as an SSO provider. With `HOMEASSISTANT_URL` set, the sign-in button reads "Sign in
+  with Home Assistant", and everything that applies to SSO applies here too: linking under
+  Settings > Account, `OIDC_ALLOW_SIGNUP`, SSO-only accounts and `AUTH_ALLOW_PASSWORD_LOGIN`.
+  Yuvomi only asks Home Assistant who signed in and revokes the token right away. A configured
+  OIDC provider still takes precedence. Home Assistant sends no email address, so an administrator
+  can bind a member to a Home Assistant user ID in the member dialog, also for an account without a
+  password. New accounts take the Home Assistant display name as username and always start as
+  members: a Home Assistant administrator is not automatically a household administrator.
 - **Household members can sign in with passkeys without an external identity provider.** Add a
   passkey in account settings and sign in with your device. Accounts with two-factor
   authentication enabled still ask for a code, including when confirming passkey changes.
   Changing your password removes your passkeys. Removing a passkey signs out other devices.
 
 ### Fixed
+- **A Mealie mirror keeps an ingredient's note, the name of a linked recipe and the headings of the steps.** An ingredient that points to another Mealie recipe showed only its amount ("500 Gramm") and now carries that recipe's name; a note such as "red, small" follows the name in brackets, in the recipe and on the shopping list; in the notes, a step's section stands on its own line and its heading before the text. Mirrored recipes are fetched again once at the next sync. Thanks @unroasted-byte and @darkr3sq-maker for the reports (#2822, #2823, #2875).
+- **Deleting many selected contacts and importing a large vCard file no longer run into the request limit.** Both sent one request per contact, so around 300 contacts the server answered "Too many requests", the rest failed, and other pages failed with it for a minute. Deleting now sends the selection in batches of up to 500 and importing in batches of up to 200 (`DELETE /api/v1/contacts`, `POST /api/v1/contacts/import`); an entry the import refuses is reported as before and can be retried. Thanks @arosler and @thenebu for the reports (#2981, #2906).
 - **An administrator who loses the role or is deactivated while a member's new password is hashed no longer changes that member.** Editing a member checked the right when the request arrived and wrote after the hash; it now asks again at the write and answers like a request sent after the change (403, or 401 for a deactivated account). The same check now stops a sign-in from opening a session when the password changes while it is verified, and stops the SSO link from writing back a session that was signed out meanwhile. Thanks @nikitabhagat2307-prog for the report and the first fix (#2639).
+- **SSO no longer creates the first account.** Before setup, an SSO sign-in that would create an
+  account goes to the setup page instead. Before, an SSO member could become the first account,
+  which locked setup and left the household without an administrator.
 
 ## [2.96.0] - 2026-11-26
 

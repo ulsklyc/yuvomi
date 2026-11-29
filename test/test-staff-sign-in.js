@@ -197,6 +197,25 @@ test('SSO: eine unbekannte Identitaet bekommt weiterhin ein Mitgliedskonto und e
   assert.equal(sessionsOf(user.id), 1);
 });
 
+test('SSO bei abgeschalteter Selbstanlage: eigener Grund im Redirect, kein Konto, keine Sitzung', async () => {
+  // Die Anmeldeseite unterscheidet diesen Fall an seinem Grund (test-oidc.js:
+  // `oidc_signup_disabled` -> login.ssoNoAccount). Beim Anbieter hat alles
+  // funktioniert, hier fehlt das Konto - eine Sammelmeldung schickte die
+  // Person zu ihrem Passwort statt zu ihrem Admin.
+  const before = process.env.OIDC_ALLOW_SIGNUP;
+  process.env.OIDC_ALLOW_SIGNUP = 'false';
+  try {
+    const result = await ssoSignIn({ claims: { sub: 'member-sub-nosignup' }, userinfo: { preferred_username: 'kein-konto' } });
+    assert.equal(result.status, 302);
+    assert.equal(result.location, '/login?error=oidc_signup_disabled', 'der Callback nennt den Grund nicht');
+    assert.equal(result.meStatus, 401);
+    assert.equal(database.prepare('SELECT 1 FROM users WHERE oidc_sub = ?').get('member-sub-nosignup'), undefined);
+  } finally {
+    if (before === undefined) delete process.env.OIDC_ALLOW_SIGNUP;
+    else process.env.OIDC_ALLOW_SIGNUP = before;
+  }
+});
+
 test('SSO: ein vorbereitetes Mitglied mit Kontakt-E-Mail wird weiterhin verknuepft und angemeldet', async () => {
   // Ohne Passwort, wie ein Admin es fuer die erste SSO-Anmeldung vorbereitet:
   // nur so ein Konto verknuepft ueber die Adresse (GHSA-6pmj-w42g-g6qv).
