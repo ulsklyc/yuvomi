@@ -648,6 +648,20 @@ test('der OIDC-Bereiniger laesst genau die Zeichen durch, die das Format erlaubt
     + 'lassen (#653); einer, der weniger durchlaesst, verbiegt gueltige Namen.');
 });
 
+test('der OIDC-Bereiniger fasst eine Folge von Bindestrichen zu einem zusammen', () => {
+  // Ein ersetztes Zeichen neben einem Bindestrich (`a -b`) oder zwei
+  // Bindestriche im Namen (`ab--cd`) ergeben genau einen Bindestrich. Haelt
+  // das heutige Verhalten fest (`.replace(/-{2,}/g, '-')` in
+  // server/auth/oidc-accounts.ts): der Zeichen-Test oben setzt nur ein
+  // einzelnes Zeichen ein und sieht diese Zeile nicht.
+  const db = buildOidcTestDb({ withAdmin: true });
+  const cases = [['a -b', 'a-b'], ['ab--cd', 'ab-cd'], ['ab - _cd', 'ab-_cd'], ['xy @@ zw', 'xy-zw']];
+  for (const [index, [raw, expected]] of cases.entries()) {
+    const { username } = /** @type {any} */ (findOrCreateOidcUser(db, { sub: `dash-${index}`, preferred_username: raw }));
+    assert(username === expected, `${JSON.stringify(raw)} -> ${username} statt ${expected}`);
+  }
+});
+
 test('nutzt die E-Mail NICHT als username-Fallback', () => {
   const db = buildOidcTestDb({ withAdmin: true });
   const userinfo = { sub: 'synology-user-01', email: 'familie@example.com', name: 'Kind Eins' };

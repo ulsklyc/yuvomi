@@ -309,6 +309,10 @@ test('jeder Fall hat seinen Satz in jeder Sprache, und der Server nennt ihn', ()
     '../server/routes/calendar/subscriptions.js', '../server/routes/calendar/outlook.js', '../server/auth.js',
     // Seit Abschnitt G stehen die SSO-only-Absagen in server/auth/users-shared.ts.
     '../server/auth/users-shared.ts',
+    // Die Absagen von Anmeldung, Einrichtung, Reset, Einladungen und OIDC
+    // stehen seit G4 in den Routenmodulen.
+    '../server/auth/routes/login.ts', '../server/auth/routes/reset.ts',
+    '../server/auth/routes/invites.ts', '../server/auth/routes/oidc.ts',
     // Seite Wandtablets (#1909); die echte Antwort misst test:display-account.
     '../server/routes/displays.js',
     // Kalender-Sync und Kalender-Abos (#1909); die echte Antwort misst

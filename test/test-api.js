@@ -772,7 +772,7 @@ const EXPLAINED_REFUSALS = [
   ['middleware/csrf.js', 'Invalid CSRF token.', 'csrf_invalid'],
   ['auth/require-auth.ts', 'A paired display cannot use the account routes.', 'display_account'],
   ['auth.js', 'This account cannot sign in.', 'account_cannot_sign_in'],
-  ['auth.js', 'Password login is disabled.', 'password_login_disabled'],
+  ['auth/routes/login.ts', 'Password login is disabled.', 'password_login_disabled'],
   ['auth/require-auth.ts', 'Only a signed-in browser session can sign out other sessions.', 'browser_session_required'],
   ['auth/require-auth.ts', 'Setup has already been completed.', 'setup_completed'],
   ['auth.js', 'Two-factor authentication is required for this household.', 'required'],

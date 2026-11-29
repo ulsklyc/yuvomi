@@ -89,10 +89,12 @@ function middlewareRows(file, prefix, expect, routes) {
 /** @type {GateRow[]} */
 export const ROWS = [
   // --- auth router (/api/v1/auth, mounted before the /api/v1 gates) ---------
-  ...middlewareRows('server/auth.js', '/api/v1/auth', ADMIN_REQUIRED, [
+  ...middlewareRows('server/auth/routes/invites.ts', '/api/v1/auth', ADMIN_REQUIRED, [
     ['POST', '/invites', '/invites', {}],
     ['GET', '/invites'],
     ['DELETE', '/invites/:id', `/invites/${NO_ID}`],
+  ]),
+  ...middlewareRows('server/auth.js', '/api/v1/auth', ADMIN_REQUIRED, [
     ['GET', '/2fa/overview'],
     ['PUT', '/2fa/require', '/2fa/require', {}],
     ['POST', '/users/:id/devices/sign-out', `/users/${NO_ID}/devices/sign-out`, {}],
