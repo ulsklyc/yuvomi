@@ -22,6 +22,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   their real address, a backup name with a space works whether the server lists it with a path
   or a full URL, and only a successful answer counts as rotated; a backup that is already gone
   is logged as a warning. Thanks to @orshih6 for the fix (#2929).
+- **A task reminder without a lead time says so, at the lead time.** With the reminder switched on
+  and "None" chosen as lead time, saving the task said "Set a due date to enable task reminders.",
+  even when a date was set, and the line stood at the bottom of the dialog. The message now names
+  the missing lead time and stands under that field, which the dialog moves to. Thanks to @chris-david-scholz for the fix (#2705).
 
 ## [2.97.0] - 2026-11-30
 
