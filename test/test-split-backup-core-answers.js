@@ -1264,7 +1264,7 @@ test('the 500 sentence of three backup routes is the central one (the visible ch
   ]);
 });
 
-test('the handled cases keep their own answer and never reach the central handler', async () => {
+test('the handled cases keep their own answer; only the named server failures reach the central handler', async () => {
   logged.error.length = 0;
   const S = '/split-expenses';
   const group = (await call('POST', `${S}/groups`, { name: 'Handfall' }, { actor: 'owner' })).body.data.id;
@@ -1312,7 +1312,11 @@ test('the handled cases keep their own answer and never reach the central handle
   assert.deepEqual(await call('POST', '/backup/restore', NO_BODY, { raw: Buffer.alloc(0) }), EXPECTED['bk restore empty']);
   assert.deepEqual(await call('POST', '/backup/restore', NO_BODY, { raw: Buffer.from('x'), headers: { 'X-Backup-Key': '***' } }), EXPECTED['bk restore bad key']);
 
-  // backup_verify_failed: a backup whose integrity check fails (#2520).
+  assert.deepEqual(logged.error, [], 'no refusal reached the central handler');
+
+  // backup_verify_failed: a backup whose integrity check fails (#2520). Both
+  // are failures on this server with a reason of their own (an HttpError with
+  // a 5xx): the central handler answers them and logs the cause.
   const live = database();
   live.exec('CREATE TABLE probe_answers (x INTEGER, y INTEGER); CREATE INDEX probe_answers_x ON probe_answers (x);');
   const insert = live.prepare('INSERT INTO probe_answers VALUES (?, ?)');
@@ -1331,5 +1335,9 @@ test('the handled cases keep their own answer and never reach the central handle
   } finally {
     live.exec('DROP INDEX probe_answers_x; DROP TABLE probe_answers;');
   }
-  assert.deepEqual(logged.error, [], 'none reached the central handler');
+  assert.deepEqual(logged.error.map((line) => line.split(' (cause:')[0]), [
+    'Server failure: GET /api/v1/backup/database -> 500: Database backup failed.',
+    'Server failure: POST /api/v1/backup/webdav/trigger -> 500: The local backup could not be created.',
+  ], 'the two server failures reach the central handler, and nothing else');
+  assert.ok(logged.error.every((line) => line.includes('integrity check')), 'the cause stays in the log');
 });

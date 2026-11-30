@@ -18,6 +18,7 @@ import { createLocalBackup, getStatus as getSchedulerStatus, triggerBackup } fro
 import * as webdavBackup from '../services/backup-webdav.js';
 import { isLocalFailure, remoteFailure } from '../utils/http.js';
 import { validateRequest } from '../api/validate-request.ts';
+import { HttpError } from '../utils/http-error.js';
 
 const router = express.Router();
 const log = createLogger('Backup');
@@ -182,11 +183,10 @@ router.get('/database', requireAdmin, databaseDownloadLimiter, validateRequest()
       try { await fs.rm(path.dirname(tmpPath), { recursive: true, force: true }); } catch { /* best effort */ }
     }
     // Das Backup hat die Integritaetspruefung nicht bestanden (#2520): fester
-    // Grund statt des Satzes, der Befund steht im Log. Jeder andere Fehler
-    // geht an den zentralen Fehlerhandler (#2810).
+    // Grund statt des Satzes, der Befund steht im Log. Beides antwortet der
+    // zentrale Fehlerhandler, jeder andere Fehler ohne Grund (#2810).
     if (err?.reason !== 'backup_verify_failed') throw err;
-    log.error('Database backup failed:', err);
-    res.status(500).json({ error: 'Database backup failed.', code: 500, reason: 'backup_verify_failed' });
+    throw new HttpError(500, 'Database backup failed.', { reason: 'backup_verify_failed', cause: err });
   }
 });
 
@@ -367,16 +367,16 @@ router.get('/webdav/files', requireAdmin, validateRequest(), async (req, res) =>
  * never overwrite a previous remote backup.
  */
 router.post('/webdav/trigger', requireAdmin, validateRequest(), async (req, res) => {
+  // Two steps with two kinds of failure: the local snapshot (filesystem, a
+  // fixed 500 that the central error handler answers with its reason) and the
+  // upload (the server's answer, its class).
+  let filePath;
   try {
-    // Two steps with two kinds of failure: the local snapshot (filesystem,
-    // a fixed 500) and the upload (the server's answer, its class).
-    let filePath;
-    try {
-      filePath = await createLocalBackup();
-    } catch (err) {
-      log.error('WebDAV manual upload: local snapshot failed:', err);
-      return res.status(500).json({ error: 'The local backup could not be created.', code: 500, reason: 'backup_local_failed' });
-    }
+    filePath = await createLocalBackup();
+  } catch (err) {
+    throw new HttpError(500, 'The local backup could not be created.', { reason: 'backup_local_failed', cause: err });
+  }
+  try {
     await webdavBackup.uploadBackup(filePath);
     res.json({ data: { file: path.basename(filePath), timestamp: new Date().toISOString() } });
   } catch (err) {
