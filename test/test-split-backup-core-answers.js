@@ -1335,9 +1335,11 @@ test('the handled cases keep their own answer; only the named server failures re
   } finally {
     live.exec('DROP INDEX probe_answers_x; DROP TABLE probe_answers;');
   }
-  assert.deepEqual(logged.error.map((line) => line.split(' (cause:')[0]), [
+  // The deepEqual with [] above narrows the array to never[] for the checker.
+  const errors = /** @type {string[]} */ (logged.error);
+  assert.deepEqual(errors.map((line) => line.split(' (cause:')[0]), [
     'Server failure: GET /api/v1/backup/database -> 500: Database backup failed.',
     'Server failure: POST /api/v1/backup/webdav/trigger -> 500: The local backup could not be created.',
   ], 'the two server failures reach the central handler, and nothing else');
-  assert.ok(logged.error.every((line) => line.includes('integrity check')), 'the cause stays in the log');
+  assert.ok(errors.every((line) => line.includes('integrity check')), 'the cause stays in the log');
 });
