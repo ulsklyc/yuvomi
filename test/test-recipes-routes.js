@@ -47,19 +47,22 @@ app.use((req, _res, next) => {
   req.session = { userId: actor.id, role: actor.role };
   next();
 });
-app.use('/shopping', shoppingRouter);
-app.use('/meals', mealsRouter);
 // Derselbe Router noch einmal unter seinem echten Pfad: die MCP-Bruecke ruft
 // `/api/v1/recipes` per Loopback auf (#2197), und genau diesen Weg nimmt der
 // Test am Ende dieser Datei.
 app.use('/api/v1/recipes', recipesRouter);
 // The short paths of this suite (`/`, `/:id/...`) reach the router at its real
 // prefix: validateRequest() reads the operation from the mount (#2810).
+// The meal plan and the shopping list the same way: `/meals...` reaches it at
+// `/api/v1/meals`, `/shopping...` at `/api/v1/shopping`.
 app.use((/** @type {any} */ req, /** @type {any} */ _res, /** @type {() => void} */ next) => {
-  if (!/^\/(shopping|meals|api\/v1)(\/|\?|$)/.test(req.url)) req.url = `/api/v1/recipes${req.url}`;
+  if (/^\/(meals|shopping)(\/|\?|$)/.test(req.url)) req.url = `/api/v1${req.url}`;
+  else if (!/^\/(shopping|api\/v1)(\/|\?|$)/.test(req.url)) req.url = `/api/v1/recipes${req.url}`;
   next();
 });
 app.use('/api/v1/recipes', recipesRouter);
+app.use('/api/v1/meals', mealsRouter);
+app.use('/api/v1/shopping', shoppingRouter);
 app.use(createErrorHandler({ warn: () => {}, error: () => {} }));
 const server = app.listen(0, '127.0.0.1');
 const baseUrl = await new Promise((r) => server.on('listening', () => r(`http://127.0.0.1:${server.address().port}`)));
@@ -317,6 +320,21 @@ test('POST /:id/to-shopping-list: überträgt Zutaten mit Menge und Kategorie', 
   assert.equal(items[0].quantity, '500 g');
   assert.equal(items[0].category, 'Backen');
   assert.equal(items[1].category, 'Sonstiges'); // Default greift
+});
+
+test('POST /:id/to-shopping-list: mehr Zutaten, als ein Rueckgaengig fasst, sind 400 vor dem Schreiben (#2810)', async () => {
+  // Ein gespeichertes Altrezept kann mehr Zutaten tragen, als das Schema heute nimmt.
+  const { MAX_SHOPPING_ITEMS } = await import('../server/openapi/array-limits.js');
+  const listId = newList('Transfer zu gross');
+  const recipe = db.prepare(`INSERT INTO recipes (title, created_by) VALUES ('Riesenrezept', ?)`).run(OWNER).lastInsertRowid;
+  const ins = db.prepare(`INSERT INTO recipe_ingredients (recipe_id, name, quantity, category) VALUES (?, ?, NULL, 'Sonstiges')`);
+  db.transaction(() => { for (let i = 0; i <= MAX_SHOPPING_ITEMS; i++) ins.run(recipe, `Zutat ${i}`); })();
+  const r = await call('POST', `/${recipe}/to-shopping-list`, { listId });
+  assert.deepEqual([r.status, r.body], [400, {
+    error: `A transfer takes at most ${MAX_SHOPPING_ITEMS} ingredients at a time.`, code: 400,
+    reason: 'kitchen_transfer_too_large', params: { limit: MAX_SHOPPING_ITEMS },
+  }]);
+  assert.equal(shoppingItems(listId).length, 0, 'kein Artikel');
 });
 
 test('POST /:id/to-shopping-list: überspringt, was unabgehakt schon auf der Liste liegt', async () => {

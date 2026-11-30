@@ -70,6 +70,7 @@
         "errorRestoreInProgress": "正在還原備份。你的變更未儲存，請一分鐘後再試。",
         "errorTimeout": "連線超時。請重試。",
         "errorRateLimited": "目前請求過多。請稍候片刻再重試。",
+        "errorTooLarge": "檔案對伺服器來說太大。如果 Yuvomi 在反向代理後方執行，代理的上傳上限必須至少與 Yuvomi 的上限相同。",
         "requiredFields": "請填寫所有必填欄位。",
         "invalidInput": "輸入無效。",
         "errorOfflineMutation": "離線時無法進行更改。請重新連線。",
@@ -127,7 +128,8 @@
         "transferUndone": "已從購物清單中移除。",
         "transferSkipped": "{{count}} 件已在清單中。",
         "transferSkipped_one": "{{count}} 件已在清單中。",
-        "transferAllPresent": "所有食材都已在清單中。"
+        "transferAllPresent": "所有食材都已在清單中。",
+        "errorTransferTooLarge": "一次的食材太多了。最多只能一起轉移並復原 {{limit}} 項。"
     },
     "nav": {
         "dashboard": "概覽",
@@ -1272,7 +1274,8 @@
         "localCalendarEdit": "編輯行事曆",
         "localCalendarNew": "新增行事曆",
         "manageSubscriptionsLink": "訂閱與同步",
-        "cancelled": "已取消"
+        "cancelled": "已取消",
+        "errorSeriesChanged": "此系列剛在其他地方被變更。請再儲存一次。"
     },
     "noteCategories": {
         "categories": "分類",
@@ -1403,6 +1406,7 @@
         "birthdaySuggestSameDate": "要連結到 {{name}} 嗎？生日相同，名稱不同。",
         "linkedToBirthday": "已連結到生日。",
         "birthdayHint": "透過生日匯入也會顯示在日曆中。",
+        "birthdayLinkedHint": "來自「生日」模組，請在那裡修改。",
         "phonePlaceholder": "+86 …",
         "phonePreview": "預覽：{{value}}",
         "phoneImplausible": "此號碼似乎不完整 - 仍會儲存。",
@@ -3364,6 +3368,11 @@
         "memberSsoOnlyLabel": "僅透過 SSO 登入",
         "memberSsoOnlyHint": "該帳戶不會設定密碼，成員只能透過 SSO 登入。",
         "memberSsoOnlyEditHint": "開關開啟時，帳戶將失去密碼，只能透過 SSO 進入。關閉時必須設定新密碼。",
+        "memberHomeAssistantUserIdLabel": "Home Assistant 使用者 ID",
+        "memberHomeAssistantUserIdHint": "將此帳號綁定到一位 Home Assistant 使用者，讓透過 Home Assistant 登入時能找到它。ID 可在 Home Assistant 的 設定 > 人員 > 使用者（進階模式）中找到。留空即可解除綁定。",
+        "memberHomeAssistantUserIdInvalid": "Home Assistant 使用者 ID 剛好是 32 個字元，由數字與字母 a 到 f 組成。",
+        "memberHomeAssistantUserIdTaken": "此 Home Assistant 使用者已連結至其他成員。",
+        "memberHomeAssistantUnlinkNoPassword": "此帳號沒有密碼，因此無法移除其 Home Assistant 使用者。請先設定密碼。",
         "healthPreventionNotifyCaregiversLabel": "通知我的照護者",
         "healthPreventionNotifyCaregiversHint": "照護者開啟應用程式後已經可以看到到期項目。開啟此設定還會向其發送包含您姓名的推播通知 - 預設關閉，因為僅有照護權限並不代表會收到通知。",
         "healthPreventionNotifyCaregiversSaved": "通知設定已儲存。",
@@ -3609,7 +3618,8 @@
         "remoteErrorAuthFailed": "伺服器拒絕了登入。請檢查使用者名稱和密碼。",
         "remoteErrorStatus": "伺服器回應的狀態為 {{status}}。",
         "remoteErrorUnreachable": "無法連線到伺服器。請檢查位址以及伺服器是否正在執行。",
-        "remoteErrorFailed": "對伺服器的請求失敗。"
+        "remoteErrorFailed": "對伺服器的請求失敗。",
+        "caldavErrorAccountChanged": "此帳戶剛在其他地方被變更。請再儲存一次。"
     },
     "login": {
         "tagline": "歡迎回來。你的家，盡在一處。",
@@ -3623,6 +3633,7 @@
         "hidePassword": "隱藏密碼",
         "version": "v{{version}}",
         "loginWithSso": "透過SSO登入",
+        "loginWithHomeAssistant": "使用 Home Assistant 登入",
         "orDivider": "或",
         "ssoError": "SSO登入失敗，請重試。",
         "ssoNoAccount": "此SSO登入尚無對應帳戶，請聯絡您家庭的管理員。",
@@ -4636,6 +4647,7 @@
         "deleteGroupConfirm": "刪除這個空群組？有支出的群組必須歸檔。",
         "deleteGroupConfirmDetail": "成員列表、預設分攤方式、週期性支出以及活動記錄都會永久消失。只要沒有支出和結算，群組就算空。",
         "splitCurrentTotal": "當前合計：{{total}}",
+        "exactSharesConverted": "精確分攤以 {{currency}} 計，由 {{amount}} 換算。",
         "statusLabel": "狀態",
         "statusActive": "活躍",
         "statusArchived": "已歸檔",
@@ -6942,5 +6954,34 @@
         "body": "Yuvomi 需要一些此瀏覽器尚未支援的功能。你的資料不受影響。",
         "versions": "Yuvomi 支援 Chrome 和 Edge {{chrome}}、Firefox {{firefox}} 和 Safari {{safari}} 以上版本，iPhone 和 iPad 需 iOS {{ios}} 以上。",
         "action": "請更新瀏覽器或裝置後重試。如果無法更新，請在其他瀏覽器中開啟 Yuvomi。"
+    },
+    "passkeys": {
+        "title": "通行金鑰",
+        "hint": "使用指紋、臉部辨識或裝置PIN登入。請保留密碼或SSO作為復原方式。",
+        "needsHttps": "通行金鑰需要在BASE_URL中設定固定的HTTPS位址。",
+        "unsupported": "此瀏覽器或連線不支援通行金鑰。請透過HTTPS使用相容的瀏覽器。",
+        "policy": "已停用直接登入。請使用SSO。",
+        "used": "上次使用：{{date}}",
+        "unused": "尚未使用",
+        "removeNamed": "移除通行金鑰{{name}}",
+        "remove": "移除通行金鑰",
+        "empty": "尚未新增通行金鑰。",
+        "name": "通行金鑰名稱（例如：我的手機）",
+        "add": "新增通行金鑰",
+        "waiting": "請依照裝置指示操作。",
+        "added": "已新增通行金鑰。",
+        "cancelled": "要求已取消或逾時。準備好後可以重試。",
+        "alreadyRegistered": "此通行金鑰已註冊。請選擇其他驗證器。",
+        "reauthenticate": "請登出並重新登入，然後在五分鐘內變更通行金鑰。",
+        "failed": "無法驗證通行金鑰。請重試或使用其他登入方式。",
+        "tooManyAttempts": "嘗試次數過多。請稍後重試。",
+        "removeConfirm": "移除此通行金鑰並登出其他裝置？此裝置將保持登入。",
+        "signIn": "使用通行金鑰登入",
+        "reauthTitle": "確認身分",
+        "reauthLead": "使用密碼或現有的通行金鑰確認後，即可在此繼續。如果已啟用雙重驗證，請同時輸入驗證碼。",
+        "reauthFailed": "確認失敗。請檢查密碼或通行金鑰，並在需要時檢查雙重驗證碼。",
+        "confirmWithPasskey": "使用通行金鑰確認",
+        "passwordChangeWarning": "變更密碼會移除你的所有通行金鑰。請在變更後重新新增。",
+        "removed": "通行金鑰已移除。"
     }
 }

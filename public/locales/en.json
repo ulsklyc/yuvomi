@@ -70,6 +70,7 @@
         "errorRestoreInProgress": "A backup is being restored right now. Your change was not saved, try again in a minute.",
         "errorTimeout": "The connection took too long. Please try again.",
         "errorRateLimited": "Too many requests right now. Wait a moment, then try again.",
+        "errorTooLarge": "The file is too large for the server. If Yuvomi runs behind a reverse proxy, the proxy's upload limit has to be at least as high as Yuvomi's.",
         "requiredFields": "Please fill in all required fields.",
         "invalidInput": "Invalid input.",
         "errorOfflineMutation": "Changes aren't possible while offline. Please reconnect.",
@@ -127,7 +128,8 @@
         "transferUndone": "Removed from the shopping list.",
         "transferSkipped": "{{count}} were already on it.",
         "transferSkipped_one": "{{count}} was already on it.",
-        "transferAllPresent": "All ingredients are already on the list."
+        "transferAllPresent": "All ingredients are already on the list.",
+        "errorTransferTooLarge": "That is too many ingredients at once. At most {{limit}} can be transferred, and undone, together."
     },
     "nav": {
         "dashboard": "Overview",
@@ -1272,7 +1274,8 @@
         "localCalendarEdit": "Edit calendar",
         "localCalendarNew": "New calendar",
         "manageSubscriptionsLink": "Subscriptions and sync",
-        "cancelled": "Cancelled"
+        "cancelled": "Cancelled",
+        "errorSeriesChanged": "The series was just changed elsewhere. Please save again."
     },
     "noteCategories": {
         "categories": "Categories",
@@ -1403,6 +1406,7 @@
         "birthdaySuggestSameDate": "Link to {{name}}? Same birthday, different name.",
         "linkedToBirthday": "Linked to the birthday.",
         "birthdayHint": "Also appears in the calendar via the birthday import.",
+        "birthdayLinkedHint": "Comes from the Birthdays module and is changed there.",
         "phonePlaceholder": "+1 …",
         "phonePreview": "Preview: {{value}}",
         "phoneImplausible": "This number looks incomplete - it will still be saved.",
@@ -3360,6 +3364,11 @@
         "memberSsoOnlyLabel": "SSO sign-in only",
         "memberSsoOnlyHint": "The account gets no password. The member can only sign in through SSO.",
         "memberSsoOnlyEditHint": "With this on, the account loses its password and only gets in through SSO. Turning it off requires setting a new password.",
+        "memberHomeAssistantUserIdLabel": "Home Assistant user ID",
+        "memberHomeAssistantUserIdHint": "Binds this account to a Home Assistant user, so signing in with Home Assistant finds it. You can find the ID in Home Assistant under Settings > People > Users (advanced mode). Leave empty to remove the binding.",
+        "memberHomeAssistantUserIdInvalid": "A Home Assistant user ID has exactly 32 characters, digits and the letters a to f.",
+        "memberHomeAssistantUserIdTaken": "This Home Assistant user is already linked to another member.",
+        "memberHomeAssistantUnlinkNoPassword": "This account has no password, so its Home Assistant user cannot be removed. Set a password first.",
         "healthPreventionNotifyCaregiversLabel": "Notify caregivers when something is due",
         "healthPreventionNotifyCaregiversHint": "A caregiver can already see what's due when they open the app. Turning this on also sends them a push notification naming you - off by default, since caregiving access alone does not mean a notification.",
         "healthPreventionNotifyCaregiversSaved": "Notification setting saved.",
@@ -3609,7 +3618,8 @@
         "remoteErrorAuthFailed": "The server rejected the sign-in. Check the username and password.",
         "remoteErrorStatus": "The server answered with status {{status}}.",
         "remoteErrorUnreachable": "The server cannot be reached. Check the address and whether the server is running.",
-        "remoteErrorFailed": "The request to the server failed."
+        "remoteErrorFailed": "The request to the server failed.",
+        "caldavErrorAccountChanged": "The account was just changed elsewhere. Please save again."
     },
     "login": {
         "tagline": "Welcome back. Your home in one place.",
@@ -3623,6 +3633,7 @@
         "hidePassword": "Hide password",
         "version": "v{{version}}",
         "loginWithSso": "Sign in with SSO",
+        "loginWithHomeAssistant": "Sign in with Home Assistant",
         "orDivider": "or",
         "ssoError": "SSO sign-in failed. Please try again.",
         "ssoNoAccount": "There is no account here yet for this SSO sign-in. Please contact your household's administrator.",
@@ -4636,6 +4647,7 @@
         "deleteGroupConfirm": "Delete this empty group? Groups with expenses must be archived.",
         "deleteGroupConfirmDetail": "The member list, the default split, recurring expenses and the activity log are gone for good. A group counts as empty without expenses and settlements.",
         "splitCurrentTotal": "Current total: {{total}}",
+        "exactSharesConverted": "Exact shares in {{currency}}, converted from {{amount}}.",
         "statusLabel": "Status",
         "statusActive": "Active",
         "statusArchived": "Archived",
@@ -6942,5 +6954,34 @@
         "body": "Yuvomi needs a few features this browser does not have yet. Your data is not affected.",
         "versions": "Yuvomi runs on Chrome and Edge {{chrome}}, Firefox {{firefox}} and Safari {{safari}} or newer, and on iPhone and iPad from iOS {{ios}}.",
         "action": "Update the browser or the device, then try again. If that is not possible, open Yuvomi in another browser."
+    },
+    "passkeys": {
+        "title": "Passkeys",
+        "hint": "Sign in with your fingerprint, face or device PIN. Keep your password or SSO as a recovery option.",
+        "needsHttps": "Passkeys need a stable HTTPS address configured as BASE_URL.",
+        "unsupported": "This browser or connection does not support passkeys. Use a supported browser over HTTPS.",
+        "policy": "Native sign-in is disabled. Continue using SSO.",
+        "used": "Last used: {{date}}",
+        "unused": "Not used yet",
+        "removeNamed": "Remove passkey {{name}}",
+        "remove": "Remove passkey",
+        "empty": "No passkeys added yet.",
+        "name": "Passkey name (for example, my phone)",
+        "add": "Add passkey",
+        "waiting": "Follow your device instructions.",
+        "added": "Passkey added.",
+        "cancelled": "Passkey request cancelled or timed out. Try again when ready.",
+        "alreadyRegistered": "This passkey is already registered. Choose another authenticator.",
+        "reauthenticate": "Sign out and sign in again, then change your passkeys within five minutes.",
+        "failed": "The passkey could not be verified. Start again or use another sign-in method.",
+        "tooManyAttempts": "Too many attempts. Please try again later.",
+        "removeConfirm": "Remove this passkey and sign out your other devices? This device stays signed in.",
+        "signIn": "Sign in with a passkey",
+        "reauthTitle": "Confirm your identity",
+        "reauthLead": "Confirm with your password or an existing passkey to continue here. If two-factor authentication is enabled, enter its code too.",
+        "reauthFailed": "Confirmation failed. Check your password or passkey and, if required, your second-factor code.",
+        "confirmWithPasskey": "Confirm with a passkey",
+        "passwordChangeWarning": "Changing your password removes all your passkeys. Add them again afterwards.",
+        "removed": "Passkey removed."
     }
 }

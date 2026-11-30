@@ -48,6 +48,10 @@ function tree(suites = {}) {
     'test/css-rules.js': "import { readFileSync } from 'node:fs';\nexport function* eachRule(css) { yield css; }\n"
       + "export function globalHiddenRule() {\n  return readFileSync(new URL('../public/styles/a.css', import.meta.url), 'utf8');\n}\n",
     'test/source-text.js': 'export function withoutCommentsKeepingLines(src) { return src; }\n',
+    // A read helper one folder down, the way test/helpers/auth-sources.js reads the auth layer.
+    'test/helpers/sources.js': "import { readFileSync } from 'node:fs';\nimport { join } from 'node:path';\nimport { fileURLToPath } from 'node:url';\n"
+      + "const ROOT = fileURLToPath(new URL('../../', import.meta.url));\n"
+      + "export function readSources() {\n  return [{ path: 'server/x.js', text: readFileSync(join(ROOT, 'server', 'x.js'), 'utf8') }];\n}\n",
     // A helper that reads while it loads: a constant taken from the source.
     'test/harness.js': "import { readFileSync } from 'node:fs';\n"
       + "const DELAY = (() => Number(/b = (\\d+)/.exec(readFileSync(new URL('../public/pages/b.js', import.meta.url), 'utf8'))?.[1]))();\n"
@@ -161,6 +165,20 @@ test('a read helper from test/ counts where it is called, a text helper only wit
   assert.equal(fixture.wide, false);
   const stripped = measure(`${HEAD}import { withoutCommentsKeepingLines } from './source-text.js';\nconst src = withoutCommentsKeepingLines(readFileSync(new URL('../server/x.js', import.meta.url), 'utf8'));\n`);
   assert.deepEqual(stripped.targets, ['server/x.js']);
+});
+
+test('a read helper from test/helpers/ counts: called, spread, or through a dynamic import', () => {
+  // test-two-factor.js, test-cookie-secure-flag.js and test-session-sliding.js read
+  // the auth layer through test/helpers/auth-sources.js; before, the detector looked
+  // for helpers in test/ only and the suites' entries named server/auth.js by hand.
+  const called = measure("import { readSources } from './helpers/sources.js';\nfor (const { text } of readSources()) void text;\n");
+  assert.deepEqual(called.targets, ['server/x.js']);
+  const spread = measure("import { readSources } from './helpers/sources.js';\nconst all = [...readSources(), { path: 'y', text: '' }];\n");
+  assert.deepEqual(spread.targets, ['server/x.js'], 'a spread calls the helper');
+  const dynamic = measure("import test from 'node:test';\ntest('scan', async () => {\n  const { readSources } = await import('./helpers/sources.js');\n  const all = [...readSources()];\n});\n");
+  assert.deepEqual(dynamic.targets, ['server/x.js']);
+  const member = measure("import { readSources } from './helpers/sources.js';\nconst cache = { readSources: () => [] };\nconst none = cache.readSources();\n");
+  assert.equal(member.narrow, false, 'a method of the same name is no call of the helper');
 });
 
 test('a comment is no read', () => {
@@ -446,6 +464,8 @@ test('the inventory is complete, sinking and names only files that exist', () =>
   assert.ok(diff.narrow.length > 0 && Object.keys(inv.suites).length >= diff.narrow.length,
     'the detector found no text reader - from here on this test checks nothing');
   assert.ok(diff.narrow.includes('test-frontend-audit.js'), 'the largest text reader is not detected any more');
+  assert.ok(scan(REPO)['test-two-factor.js']?.targets.includes('server/auth.js'),
+    'the scanner of test-two-factor.js reads through test/helpers/auth-sources.js and is not seen');
 });
 
 test('the inventory file is sorted, one line per suite', () => {

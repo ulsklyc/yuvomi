@@ -70,6 +70,7 @@
         "errorRestoreInProgress": "Một bản sao lưu đang được khôi phục. Thay đổi của bạn chưa được lưu, hãy thử lại sau một phút.",
         "errorTimeout": "Kết nối quá lâu. Vui lòng thử lại.",
         "errorRateLimited": "Hiện có quá nhiều yêu cầu. Vui lòng đợi một lát rồi thử lại.",
+        "errorTooLarge": "Tệp quá lớn đối với máy chủ. Nếu Yuvomi chạy sau một reverse proxy, giới hạn tải lên của proxy phải ít nhất bằng giới hạn của Yuvomi.",
         "requiredFields": "Vui lòng điền tất cả các trường bắt buộc.",
         "invalidInput": "Đầu vào không hợp lệ.",
         "errorOfflineMutation": "Không thể thay đổi khi ngoại tuyến. Vui lòng kết nối lại.",
@@ -127,7 +128,8 @@
         "transferUndone": "Đã xóa khỏi danh sách mua sắm.",
         "transferSkipped": "{{count}} món đã có sẵn.",
         "transferSkipped_one": "{{count}} món đã có sẵn.",
-        "transferAllPresent": "Tất cả nguyên liệu đã có trong danh sách."
+        "transferAllPresent": "Tất cả nguyên liệu đã có trong danh sách.",
+        "errorTransferTooLarge": "Quá nhiều nguyên liệu cùng lúc. Chỉ có thể chuyển, và hoàn tác, tối đa {{limit}} nguyên liệu cùng nhau."
     },
     "nav": {
         "dashboard": "Tổng quan",
@@ -1272,7 +1274,8 @@
         "localCalendarEdit": "Sửa lịch",
         "localCalendarNew": "Lịch mới",
         "manageSubscriptionsLink": "Đăng ký và đồng bộ",
-        "cancelled": "Đã hủy"
+        "cancelled": "Đã hủy",
+        "errorSeriesChanged": "Chuỗi sự kiện vừa được thay đổi ở nơi khác. Vui lòng lưu lại."
     },
     "noteCategories": {
         "categories": "Danh mục",
@@ -1403,6 +1406,7 @@
         "birthdaySuggestSameDate": "Liên kết với {{name}}? Cùng ngày sinh, khác tên.",
         "linkedToBirthday": "Đã liên kết với sinh nhật.",
         "birthdayHint": "Cũng xuất hiện trong lịch qua tính năng nhập sinh nhật.",
+        "birthdayLinkedHint": "Lấy từ mô-đun Sinh nhật và được thay đổi tại đó.",
         "phonePlaceholder": "+84 …",
         "phonePreview": "Xem trước: {{value}}",
         "phoneImplausible": "Số này có vẻ chưa đầy đủ - nó vẫn sẽ được lưu.",
@@ -3360,6 +3364,11 @@
         "memberSsoOnlyLabel": "Chỉ đăng nhập bằng SSO",
         "memberSsoOnlyHint": "Tài khoản không nhận mật khẩu. Thành viên chỉ có thể đăng nhập qua SSO.",
         "memberSsoOnlyEditHint": "Khi bật, tài khoản mất mật khẩu và chỉ vào được qua SSO. Để tắt, cần đặt một mật khẩu mới.",
+        "memberHomeAssistantUserIdLabel": "ID người dùng Home Assistant",
+        "memberHomeAssistantUserIdHint": "Gắn tài khoản này với một người dùng Home Assistant để đăng nhập bằng Home Assistant tìm thấy nó. ID nằm trong Home Assistant tại Cài đặt > Mọi người > Người dùng (chế độ nâng cao). Để trống để gỡ liên kết.",
+        "memberHomeAssistantUserIdInvalid": "ID người dùng Home Assistant có đúng 32 ký tự: chữ số và các chữ cái từ a đến f.",
+        "memberHomeAssistantUserIdTaken": "Người dùng Home Assistant này đã được liên kết với một thành viên khác.",
+        "memberHomeAssistantUnlinkNoPassword": "Tài khoản này không có mật khẩu nên không thể gỡ người dùng Home Assistant của nó. Hãy đặt mật khẩu trước.",
         "healthPreventionNotifyCaregiversLabel": "Thông báo cho người chăm sóc",
         "healthPreventionNotifyCaregiversHint": "Người chăm sóc đã có thể thấy mục nào đến hạn khi mở ứng dụng. Bật tùy chọn này sẽ gửi thêm thông báo đẩy có tên của bạn - mặc định tắt, vì quyền chăm sóc không tự động nghĩa là có thông báo.",
         "healthPreventionNotifyCaregiversSaved": "Đã lưu cài đặt thông báo.",
@@ -3609,7 +3618,8 @@
         "remoteErrorAuthFailed": "Máy chủ đã từ chối đăng nhập. Hãy kiểm tra tên người dùng và mật khẩu.",
         "remoteErrorStatus": "Máy chủ đã trả lời với trạng thái {{status}}.",
         "remoteErrorUnreachable": "Không thể kết nối tới máy chủ. Hãy kiểm tra địa chỉ và máy chủ có đang chạy không.",
-        "remoteErrorFailed": "Yêu cầu tới máy chủ đã thất bại."
+        "remoteErrorFailed": "Yêu cầu tới máy chủ đã thất bại.",
+        "caldavErrorAccountChanged": "Tài khoản vừa được thay đổi ở nơi khác. Vui lòng lưu lại."
     },
     "login": {
         "tagline": "Chào mừng bạn trở lại. Ngôi nhà của bạn ở cùng một nơi.",
@@ -3623,6 +3633,7 @@
         "hidePassword": "Ẩn mật khẩu",
         "version": "v{{version}}",
         "loginWithSso": "Đăng nhập với SSO",
+        "loginWithHomeAssistant": "Đăng nhập bằng Home Assistant",
         "orDivider": "hoặc",
         "ssoError": "Đăng nhập SSO thất bại. Vui lòng thử lại.",
         "ssoNoAccount": "Chưa có tài khoản nào ở đây cho lần đăng nhập SSO này. Vui lòng liên hệ quản trị viên hộ gia đình của bạn.",
@@ -4636,6 +4647,7 @@
         "deleteGroupConfirm": "Xóa nhóm trống này? Các nhóm có chi phí phải được lưu trữ.",
         "deleteGroupConfirmDetail": "Danh sách thành viên, cách chia mặc định, các khoản chi định kỳ và nhật ký hoạt động sẽ mất vĩnh viễn. Nhóm được coi là trống khi không có khoản chi và quyết toán.",
         "splitCurrentTotal": "Tổng hiện tại: {{total}}",
+        "exactSharesConverted": "Phần chính xác tính bằng {{currency}}, quy đổi từ {{amount}}.",
         "statusLabel": "Trạng thái",
         "statusActive": "Đang hoạt động",
         "statusArchived": "Đã lưu trữ",
@@ -6942,5 +6954,34 @@
         "body": "Yuvomi cần một số tính năng mà trình duyệt này chưa hỗ trợ. Dữ liệu của bạn không bị ảnh hưởng.",
         "versions": "Yuvomi chạy từ Chrome và Edge {{chrome}}, Firefox {{firefox}} và Safari {{safari}}, trên iPhone và iPad từ iOS {{ios}}.",
         "action": "Hãy cập nhật trình duyệt hoặc thiết bị rồi thử lại. Nếu không thể, hãy mở Yuvomi trong một trình duyệt khác."
+    },
+    "passkeys": {
+        "title": "Khóa truy cập",
+        "hint": "Đăng nhập bằng vân tay, khuôn mặt hoặc mã PIN thiết bị. Giữ mật khẩu hoặc SSO để khôi phục.",
+        "needsHttps": "Khóa truy cập cần địa chỉ HTTPS cố định trong BASE_URL.",
+        "unsupported": "Trình duyệt hoặc kết nối này không hỗ trợ khóa truy cập. Hãy dùng trình duyệt phù hợp qua HTTPS.",
+        "policy": "Đăng nhập trực tiếp đã bị tắt. Hãy dùng SSO.",
+        "used": "Dùng lần cuối: {{date}}",
+        "unused": "Chưa sử dụng",
+        "removeNamed": "Xóa khóa {{name}}",
+        "remove": "Xóa khóa truy cập",
+        "empty": "Chưa thêm khóa truy cập nào.",
+        "name": "Tên khóa (ví dụ: điện thoại của tôi)",
+        "add": "Thêm khóa truy cập",
+        "waiting": "Làm theo hướng dẫn trên thiết bị.",
+        "added": "Đã thêm khóa truy cập.",
+        "cancelled": "Yêu cầu đã bị hủy hoặc hết hạn. Bạn có thể thử lại.",
+        "alreadyRegistered": "Khóa này đã được đăng ký. Hãy chọn bộ xác thực khác.",
+        "reauthenticate": "Đăng xuất rồi đăng nhập lại. Sau đó thay đổi khóa trong vòng năm phút.",
+        "failed": "Không thể xác minh khóa. Hãy thử lại hoặc dùng cách khác.",
+        "tooManyAttempts": "Thử quá nhiều lần. Vui lòng thử lại sau.",
+        "removeConfirm": "Xóa khóa truy cập này và đăng xuất các thiết bị khác? Thiết bị này vẫn đăng nhập.",
+        "signIn": "Đăng nhập bằng khóa truy cập",
+        "reauthTitle": "Xác nhận danh tính",
+        "reauthLead": "Xác nhận bằng mật khẩu hoặc khóa truy cập hiện có để tiếp tục tại đây. Nếu đã bật xác thực hai yếu tố, hãy nhập cả mã xác thực.",
+        "reauthFailed": "Xác nhận không thành công. Kiểm tra mật khẩu hoặc khóa truy cập và mã yếu tố thứ hai nếu được yêu cầu.",
+        "confirmWithPasskey": "Xác nhận bằng khóa truy cập",
+        "passwordChangeWarning": "Đổi mật khẩu sẽ xóa tất cả khóa truy cập của bạn. Hãy thêm lại chúng sau đó.",
+        "removed": "Đã xóa khóa truy cập."
     }
 }

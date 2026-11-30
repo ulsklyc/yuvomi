@@ -39,11 +39,18 @@ delete process.env.OIDC_TRUST_EMAIL_WITHOUT_VERIFIED_CLAIM;
 import { test, mock } from 'node:test';
 import assert from 'node:assert/strict';
 import express from 'express';
+import { AUTH_PREFIX, createAuthApp } from './auth-app.js';
 
 import { startTestServer, cookieHeader } from './server-ready.js';
 
 /** Was der Anbieter beim naechsten Callback liefert. */
 let idp = { claims: {}, userinfo: {} };
+/**
+ * Laeuft einmal im await von `calculatePKCECodeChallenge` - also zwischen dem
+ * Eingang von `/oidc/link/start` und dem Speichern der Sitzung (#2626).
+ * @type {null | (() => void)}
+ */
+let duringPkce = null;
 
 // `namedExports` statt `exports`: die CI faehrt Node 22 und 24, dort gibt es nur
 // diese Form; neuere Node-Versionen warnen, fuehren sie aber aus.
@@ -54,7 +61,12 @@ mock.module('openid-client', {
     randomState: () => 'test-state',
     randomNonce: () => 'test-nonce',
     randomPKCECodeVerifier: () => 'test-verifier',
-    calculatePKCECodeChallenge: async () => 'test-challenge',
+    calculatePKCECodeChallenge: async () => {
+      const during = duringPkce;
+      duringPkce = null;
+      if (during) during();
+      return 'test-challenge';
+    },
     buildAuthorizationUrl: () => new URL('https://idp.example/authorize'),
     authorizationCodeGrant: async () => ({ access_token: 'test-access-token', claims: () => idp.claims }),
     fetchUserInfo: async () => idp.userinfo,
@@ -326,7 +338,7 @@ test('ein deaktivierter Gast kommt nicht NEU in eine Gruppe, seine alte Mitglied
   assert.equal(r.status, 200);
   assert.equal(r.body.outcome, 'deactivated');
 
-  const second = await OWN.call('POST', '/split-expenses/groups', { name: 'Urlaub', type: 'trip', default_currency: 'EUR' });
+  const second = await OWN.call('POST', '/split-expenses/groups', { name: 'Urlaub', type: 'travel', default_currency: 'EUR' });
   assert.equal(second.status, 201);
   const add = await OWN.call('POST', `/split-expenses/groups/${second.body.data.id}/members`, { user_id: gid, role: 'guest' });
   assert.equal(add.status, 400, 'nicht neu in eine andere Gruppe');
@@ -638,6 +650,38 @@ test('SSO-Verknuepfung: ein laufender Verknuepfungs-Lauf bindet einem Ehemaligen
   assert.equal(count("SELECT COUNT(*) AS n FROM users WHERE oidc_sub = 'sub-late-link'"), 0);
 });
 
+test('SSO-Verknuepfung: eine waehrend des Starts widerrufene Sitzung legt das Speichern nicht neu an (#2626)', async () => {
+  const u = /** @type {any} */ (await member('Widerrufen beim Start'));
+  await u.login();
+  assert.equal(sessionsOf(u.id), 1, 'Vorbedingung: eine Sitzung');
+  // "Auf anderen Geraeten abmelden" oder ein Passwortwechsel, waehrend der
+  // Lauf noch rechnet: die Zeile verschwindet, das Konto bleibt aktiv.
+  duringPkce = () => {
+    for (const r of /** @type {any[]} */ (db.prepare('SELECT sid, sess FROM sessions').all())) {
+      if (JSON.parse(r.sess).userId === u.id) db.prepare('DELETE FROM sessions WHERE sid = ?').run(r.sid);
+    }
+  };
+  const started = await u.call('POST', '/auth/oidc/link/start');
+  assert.equal(duringPkce, null, 'Vorbedingung: der Widerruf lief im await');
+  assert.deepEqual([started.status, started.body], [401, { error: 'Not authenticated.', code: 401 }], 'die Antwort von requireAuth');
+  assert.equal(sessionsOf(u.id), 0, 'die widerrufene Sitzung steht nicht wieder da');
+  assert.equal((await u.call('GET', '/auth/me')).status, 401);
+});
+
+test('SSO-Verknuepfung: ein waehrend des Starts deaktiviertes Konto bekommt die 401, keine Sitzung (#2626)', async () => {
+  const u = /** @type {any} */ (await member('Deaktiviert beim Start'));
+  await u.login();
+  duringPkce = () => {
+    db.prepare("UPDATE users SET deactivated_at = '2059-01-01T00:00:00Z' WHERE id = ?").run(u.id);
+  };
+  const started = await u.call('POST', '/auth/oidc/link/start');
+  assert.equal(duringPkce, null, 'Vorbedingung: das Deaktivieren lief im await');
+  assert.deepEqual([started.status, started.body], [401, { error: 'Not authenticated.', code: 401 }]);
+  const linking = /** @type {any[]} */ (db.prepare('SELECT sess FROM sessions').all())
+    .filter((r) => JSON.parse(r.sess).oidc?.linkUserId === u.id);
+  assert.equal(linking.length, 0, 'kein Lauf in einer Sitzung gespeichert');
+});
+
 test('ein schon deaktiviertes Konto wird beim erneuten Entfernen wieder abgeraeumt', async () => {
   // Material, das NACH dem Deaktivieren entstand (Sicherung, ein spaeterer
   // Fehler): das zweite Entfernen laeuft denselben Weg noch einmal.
@@ -816,8 +860,6 @@ test('ein Wandtablett laesst sich hier nicht entfernen, und seine Kopplung bleib
 // Datenbank wie der Server. Der echte Server haengt am echten Mailversand,
 // und der ist in einer Suite nicht eingerichtet.
 const mails = [];
-const resetApp = express();
-resetApp.use(express.json());
 const resetRouter = express.Router();
 buildResetRoutes(resetRouter, {
   database: db,
@@ -826,11 +868,11 @@ buildResetRoutes(resetRouter, {
   baseUrl: 'https://yuvomi.example',
   limiter: (_req, _res, next) => next(),
 });
-resetApp.use(resetRouter);
+const resetApp = await createAuthApp({ routers: [resetRouter] });
 const resetServer = resetApp.listen(0, '127.0.0.1');
 await new Promise((resolve) => resetServer.on('listening', resolve));
 test.after(() => resetServer.close());
-const RESET = `http://127.0.0.1:${resetServer.address().port}`;
+const RESET = `http://127.0.0.1:${resetServer.address().port}${AUTH_PREFIX}`;
 
 async function forgot(identifier) {
   const before = mails.length;

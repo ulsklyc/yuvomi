@@ -17,6 +17,8 @@ import { secretOrigin, storedSecretPath } from '../utils/auto-secrets.js';
 import { createLocalBackup, getStatus as getSchedulerStatus, triggerBackup } from '../services/backup-scheduler.js';
 import * as webdavBackup from '../services/backup-webdav.js';
 import { isLocalFailure, remoteFailure } from '../utils/http.js';
+import { validateRequest } from '../api/validate-request.ts';
+import { HttpError } from '../utils/http-error.js';
 
 const router = express.Router();
 const log = createLogger('Backup');
@@ -121,7 +123,7 @@ const databaseDownloadLimiter = rateLimit({
   message: { error: 'Too many backup downloads. Please wait before downloading again.', code: 429 },
 });
 
-router.get('/status', requireAdmin, (req, res) => {
+router.get('/status', requireAdmin, validateRequest(), (req, res) => {
   const schedulerStatus = getSchedulerStatus();
   res.json({
     data: {
@@ -145,7 +147,7 @@ router.get('/status', requireAdmin, (req, res) => {
  * Datenbank herunterladen darf, hat ihren Inhalt ohnehin. Ein Geraet kommt
  * nicht durch - `requireAuth` macht einen Admin dort zum Mitglied.
  */
-router.get('/database-key', requireAdmin, databaseKeyLimiter, (req, res) => {
+router.get('/database-key', requireAdmin, databaseKeyLimiter, validateRequest(), (req, res) => {
   res.setHeader('Cache-Control', 'no-store');
   const status = databaseKeyStatus();
   if (!databaseKeyIsRevealable(status)) {
@@ -162,7 +164,7 @@ router.get('/database-key', requireAdmin, databaseKeyLimiter, (req, res) => {
   });
 });
 
-router.get('/database', requireAdmin, databaseDownloadLimiter, async (req, res) => {
+router.get('/database', requireAdmin, databaseDownloadLimiter, validateRequest(), async (req, res) => {
   let tmpPath = null;
   try {
     const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'yuvomi-backup-'));
@@ -177,14 +179,14 @@ router.get('/database', requireAdmin, databaseDownloadLimiter, async (req, res) 
       }
     });
   } catch (err) {
-    log.error('Database backup failed:', err);
     if (tmpPath) {
       try { await fs.rm(path.dirname(tmpPath), { recursive: true, force: true }); } catch { /* best effort */ }
     }
     // Das Backup hat die Integritaetspruefung nicht bestanden (#2520): fester
-    // Grund statt des Satzes, der Befund steht im Log.
-    const reason = err?.reason === 'backup_verify_failed' ? { reason: 'backup_verify_failed' } : {};
-    res.status(500).json({ error: 'Database backup failed.', code: 500, ...reason });
+    // Grund statt des Satzes, der Befund steht im Log. Beides antwortet der
+    // zentrale Fehlerhandler, jeder andere Fehler ohne Grund (#2810).
+    if (err?.reason !== 'backup_verify_failed') throw err;
+    throw new HttpError(500, 'Database backup failed.', { reason: 'backup_verify_failed', cause: err });
   }
 });
 
@@ -195,6 +197,9 @@ router.post(
   (_req, res, next) => { untrackWriteRequest(res); next(); },
   requireAdmin,
   express.raw({ type: 'application/octet-stream', limit: RESTORE_LIMIT }),
+  // Nach dem Lesen des Rumpfs (#2810): das Dokument beschreibt ihn als
+  // application/octet-stream, den Rumpf und `X-Backup-Key` prueft der Handler.
+  validateRequest(),
   async (req, res) => {
     let dir = null;
     let backupKey = null;
@@ -216,16 +221,20 @@ router.post(
         },
       });
     } catch (err) {
-      // Ein erwarteter Befund (mit `reason`) geht nur als Meldung ins Log - sie
-      // nennt nie einen Schluessel. Alles andere samt Stack, wie bisher.
-      if (err?.reason) log.warn(`Database restore failed: ${err.message}`);
-      else log.error('Database restore failed:', err);
-      const message = err?.message || 'Database restore failed.';
+      // NUR EIN RESTORE-BEFUND IST EINE ANTWORT (#2692). Ein Fehler mit `reason`
+      // (restoreError in server/db/restore.ts) traegt einen eigenen Satz ohne
+      // Schluessel und geht als Meldung ins Log. Alles andere - Dateisystem
+      // (`mkdtemp`, `writeFile`), SQLite, ein gescheiterter Rueckweg - ist kein
+      // Fall der Anfrage: der zentrale Fehlerhandler antwortet 500 mit festem
+      // Satz und schreibt den Text samt Stack ins Log. Bis hier ging er als 400
+      // mit seinem Text hinaus, samt absolutem Pfad oder SQL.
+      if (!err?.reason) throw err;
+      log.warn(`Database restore failed: ${err.message}`);
       // Ein zweiter Restore, waehrend der erste laeuft, ist ein Konflikt, keine kaputte Anfrage.
       // 409: ein anderer Restore laeuft. 503: noch laufende Arbeit, der Restore
       // hat nach seiner Frist aufgegeben, ohne etwas zu aendern (#1431).
-      const status = err?.reason === 'restore_in_progress' ? 409 : err?.reason === 'restore_busy' ? 503 : 400;
-      res.status(status).json({ error: message, code: status, ...(err?.reason ? { reason: err.reason } : {}) });
+      const status = err.reason === 'restore_in_progress' ? 409 : err.reason === 'restore_busy' ? 503 : 400;
+      res.status(status).json({ error: err.message, code: status, reason: err.reason });
     } finally {
       // Der Schluessel lebt nur fuer diesen Restore.
       backupKey?.fill(0);
@@ -236,14 +245,9 @@ router.post(
   }
 );
 
-router.post('/trigger', requireAdmin, async (req, res) => {
-  try {
-    const result = await triggerBackup();
-    res.json({ data: result });
-  } catch (err) {
-    log.error('Manual backup trigger failed:', err);
-    res.status(500).json({ error: 'Backup trigger failed.', code: 500 });
-  }
+router.post('/trigger', requireAdmin, validateRequest(), async (req, res) => {
+  const result = await triggerBackup();
+  res.json({ data: result });
 });
 
 // ─── WebDAV backup target ──────────────────────────────────────────────────────
@@ -266,7 +270,7 @@ function passwordRequiredResponse(res) {
  * GET /api/v1/backup/webdav/config
  * Returns current WebDAV configuration (password masked).
  */
-router.get('/webdav/config', requireAdmin, (req, res) => {
+router.get('/webdav/config', requireAdmin, validateRequest(), (req, res) => {
   res.json({ data: webdavBackup.getStatus() });
 });
 
@@ -274,35 +278,25 @@ router.get('/webdav/config', requireAdmin, (req, res) => {
  * PUT /api/v1/backup/webdav/config
  * Persists WebDAV configuration.
  * Body: { enabled?, url?, username?, password?, remotePath?, keep? }
+ * Types and `keep` from 1 are the schema's (#2810): `enabled` a boolean,
+ * `url`, `username`, `password`, `remotePath` text or null, `keep` an integer.
+ * The route keeps the address form (`url_invalid`) and the password rule
+ * (`password_required`); anything unexpected reaches the central error handler.
  */
-router.put('/webdav/config', requireAdmin, async (req, res) => {
-  try {
-    const { enabled, url, username, password, remotePath, keep } = req.body;
+router.put('/webdav/config', requireAdmin, validateRequest(), async (req, res) => {
+  const { enabled, url, username, password, remotePath, keep } = req.body;
 
-    if (enabled !== undefined && typeof enabled !== 'boolean') {
-      return res.status(400).json({ error: 'enabled must be a boolean.', code: 400 });
-    }
-    if (url !== undefined && url !== null && url !== '' && typeof url !== 'string') {
-      return res.status(400).json({ error: 'url must be a string.', code: 400 });
-    }
-    if (url && !/^https?:\/\/.+/.test(url.trim())) {
-      return res.status(400).json({ error: 'url must start with http:// or https://.', errorCode: 'url_invalid', code: 400 });
-    }
-    if (keep !== undefined && (typeof keep !== 'number' || keep < 1)) {
-      return res.status(400).json({ error: 'keep must be a positive integer.', code: 400 });
-    }
-
-    // Neuer Server oder Benutzer braucht das Passwort neu (passwordRequired).
-    if (webdavBackup.passwordRequired({ url, username, password })) {
-      return passwordRequiredResponse(res);
-    }
-
-    webdavBackup.saveConfig({ enabled, url, username, password, remotePath, keep });
-    res.json({ data: webdavBackup.getStatus() });
-  } catch (err) {
-    log.error('WebDAV config save failed:', err);
-    res.status(500).json({ error: 'Failed to save WebDAV config.', code: 500 });
+  if (url && !/^https?:\/\/.+/.test(url.trim())) {
+    return res.status(400).json({ error: 'url must start with http:// or https://.', errorCode: 'url_invalid', code: 400 });
   }
+
+  // Neuer Server oder Benutzer braucht das Passwort neu (passwordRequired).
+  if (webdavBackup.passwordRequired({ url, username, password })) {
+    return passwordRequiredResponse(res);
+  }
+
+  webdavBackup.saveConfig({ enabled, url, username, password, remotePath, keep });
+  res.json({ data: webdavBackup.getStatus() });
 });
 
 /**
@@ -328,7 +322,7 @@ function sendWebdavFailure(res, err, sentence) {
  * Tests the WebDAV connection.
  * Body: { url?, username?, password?, remotePath? }  (optional overrides)
  */
-router.post('/webdav/test', requireAdmin, async (req, res) => {
+router.post('/webdav/test', requireAdmin, validateRequest(), async (req, res) => {
   try {
     const { url, username, password, remotePath } = req.body ?? {};
     // VOR jeder Anfrage: sonst ginge das gespeicherte Passwort an die neue Adresse.
@@ -356,7 +350,7 @@ router.post('/webdav/test', requireAdmin, async (req, res) => {
  * GET /api/v1/backup/webdav/files
  * Lists backup files stored on the remote WebDAV server.
  */
-router.get('/webdav/files', requireAdmin, async (req, res) => {
+router.get('/webdav/files', requireAdmin, validateRequest(), async (req, res) => {
   try {
     const files = await webdavBackup.getRemoteFiles();
     res.json({ data: files });
@@ -372,17 +366,17 @@ router.get('/webdav/files', requireAdmin, async (req, res) => {
  * A fresh, uniquely named file is created on every trigger so manual uploads
  * never overwrite a previous remote backup.
  */
-router.post('/webdav/trigger', requireAdmin, async (req, res) => {
+router.post('/webdav/trigger', requireAdmin, validateRequest(), async (req, res) => {
+  // Two steps with two kinds of failure: the local snapshot (filesystem, a
+  // fixed 500 that the central error handler answers with its reason) and the
+  // upload (the server's answer, its class).
+  let filePath;
   try {
-    // Two steps with two kinds of failure: the local snapshot (filesystem,
-    // a fixed 500) and the upload (the server's answer, its class).
-    let filePath;
-    try {
-      filePath = await createLocalBackup();
-    } catch (err) {
-      log.error('WebDAV manual upload: local snapshot failed:', err);
-      return res.status(500).json({ error: 'The local backup could not be created.', code: 500, reason: 'backup_local_failed' });
-    }
+    filePath = await createLocalBackup();
+  } catch (err) {
+    throw new HttpError(500, 'The local backup could not be created.', { reason: 'backup_local_failed', cause: err });
+  }
+  try {
     await webdavBackup.uploadBackup(filePath);
     res.json({ data: { file: path.basename(filePath), timestamp: new Date().toISOString() } });
   } catch (err) {
