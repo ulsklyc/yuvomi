@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.97.0] - 2026-11-30
+
 ### Added
 - **Sign in with Home Assistant.** Home Assistant speaks OAuth but not OpenID Connect, so it could
   not be used as an SSO provider. With `HOMEASSISTANT_URL` set, the sign-in button reads "Sign in
@@ -17,7 +19,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   can bind a member to a Home Assistant user ID in the member dialog, also for an account without a
   password. New accounts take the Home Assistant display name as username and always start as
   members: a Home Assistant administrator is not automatically a household administrator. The web
-  installer asks for both addresses under single sign-on.
+  installer asks for both addresses under single sign-on. `GET /api/v1/auth/oidc/config` also
+  reports `provider` (`oidc`, `homeassistant` or `null`); nothing was removed from the API.
 - **Household members can sign in with passkeys without an external identity provider.** Add a
   passkey in account settings and sign in with your device. Accounts with two-factor
   authentication enabled still ask for a code, including when confirming passkey changes.
