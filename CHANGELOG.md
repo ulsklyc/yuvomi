@@ -15,6 +15,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   it cannot open, and the wall still checked the widget right for these sources. On a display
   the wall now lets them through, as it already did for the module right. A module switched
   off for the household stays off, and the display's normal overview is unchanged. Thanks to @duntik for the fix.
+- **Backup rotation deletes old WebDAV backups on servers with a base path.** With a WebDAV
+  address that has a path of its own (Nextcloud, for example `.../remote.php/dav/files/<user>/`),
+  rotation resolved each old backup against the wrong address: the server answered 404, the
+  backup stayed, and the rotation still counted it as removed. Old backups are now deleted at
+  their real address, a backup name with a space works whether the server lists it with a path
+  or a full URL, and only a successful answer counts as rotated; a backup that is already gone
+  is logged as a warning. Thanks to @orshih6 for the fix (#2929).
 
 ## [2.97.0] - 2026-11-30
 
