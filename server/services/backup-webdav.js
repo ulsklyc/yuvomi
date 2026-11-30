@@ -17,12 +17,22 @@ import { remoteFailure } from '../utils/http.js';
 const log = createLogger('BackupWebDAV');
 
 // ─── Env-Variable fallbacks (Docker/Compose-only installs) ────────────────────
-const ENV_ENABLED  = process.env.WEBDAV_BACKUP_ENABLED;
-const ENV_URL      = process.env.WEBDAV_BACKUP_URL;
-const ENV_USER     = process.env.WEBDAV_BACKUP_USERNAME;
-const ENV_PASS     = process.env.WEBDAV_BACKUP_PASSWORD;
-const ENV_PATH     = process.env.WEBDAV_BACKUP_PATH;
-const ENV_KEEP     = process.env.WEBDAV_BACKUP_KEEP;
+const ENV_KEYS = {
+  enabled: 'WEBDAV_BACKUP_ENABLED',
+  url: 'WEBDAV_BACKUP_URL',
+  user: 'WEBDAV_BACKUP_USERNAME',
+  pass: 'WEBDAV_BACKUP_PASSWORD',
+  path: 'WEBDAV_BACKUP_PATH',
+  keep: 'WEBDAV_BACKUP_KEEP',
+};
+/** The env names that lock the settings UI (envControlled); the deploy descriptors leave them empty. */
+export const UI_LOCKING_ENV_KEYS = Object.freeze(Object.values(ENV_KEYS));
+const ENV_ENABLED  = process.env[ENV_KEYS.enabled];
+const ENV_URL      = process.env[ENV_KEYS.url];
+const ENV_USER     = process.env[ENV_KEYS.user];
+const ENV_PASS     = process.env[ENV_KEYS.pass];
+const ENV_PATH     = process.env[ENV_KEYS.path];
+const ENV_KEEP     = process.env[ENV_KEYS.keep];
 
 // New backups use the `yuvomi-` prefix; pre-rebrand files use `oikos-`.
 // Both are still recognised for listing/rotation so legacy backups are not

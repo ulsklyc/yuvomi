@@ -1086,36 +1086,30 @@ function serviceFiles(dir = '../server/services/') {
   return out;
 }
 
-/** Die env-Namen, an denen eine UI-Sperre hängt - aus den Services abgeleitet. */
+/**
+ * Die env-Namen, an denen eine UI-Sperre hängt: jeder Service, der `envControlled`
+ * zusagt, exportiert sie als UI_LOCKING_ENV_KEYS (importiert, nicht aus dem Text
+ * geschnitten). Welche Services das sind, sagt das Muster ueber alle Service-Dateien.
+ */
+const LOCKING_SERVICES = serviceFiles()
+  .filter((/** @type {string} */ file) => /envControlled/.test(readFileSync(new URL(file, import.meta.url), 'utf8')));
+const LOCKING_MODULES = await Promise.all(LOCKING_SERVICES.map(async (/** @type {string} */ file) => [file, await import(file)]));
+
 function uiLockingEnvKeys() {
-  const SHAPES = [
-    /env:\s*'([A-Z][A-Z0-9_]{2,})'/g,                                    // CONFIG_KEYS (email.js)
-    /^const ENV_[A-Z0-9_]*\s*=\s*process\.env\.([A-Z][A-Z0-9_]{2,})/gm,  // const ENV_URL (backup-webdav.js)
-    /:\s*'([A-Z][A-Z0-9_]{2,})'/g,                                       // ENV_FIELDS (document-storage.js)
-  ];
   const keys = new Set();
-  let services = 0;
-
-  for (const file of serviceFiles()) {
-    const src = readFileSync(new URL(file, import.meta.url), 'utf8');
-    if (!/envControlled/.test(src)) continue;
-    services += 1;
-    const own = new Set();
-    for (const shape of SHAPES) for (const m of src.matchAll(shape)) own.add(m[1]);
-    // Ein Service, der die Sperre zusagt und keinen Schluessel hergibt, hat eine
-    // vierte Schreibweise - dann fehlt hier eine, und der Guard sagt es, statt
-    // still weniger zu pruefen.
-    assert.ok(own.size > 0,
-      `${file.replace(/^\.\.\//, '')} sagt eine UI-Sperre zu (envControlled), aber keine der drei `
-      + 'bekannten Schreibweisen liefert einen env-Namen. Die Ableitung gehoert erweitert.');
-    for (const key of own) keys.add(key);
+  for (const [file, mod] of LOCKING_MODULES) {
+    // Ein Service, der die Sperre zusagt und seine Schluessel nicht nennt, faellt
+    // hier auf, statt still weniger zu pruefen.
+    assert.ok(Array.isArray(mod.UI_LOCKING_ENV_KEYS) && mod.UI_LOCKING_ENV_KEYS.length > 0,
+      `${file.replace(/^\.\.\//, '')} sagt eine UI-Sperre zu (envControlled), exportiert aber keine `
+      + 'UI_LOCKING_ENV_KEYS.');
+    for (const key of mod.UI_LOCKING_ENV_KEYS) keys.add(key);
   }
-
-  assert.ok(services >= 3,
-    `Nur ${services} Services mit envControlled gefunden (gemessen: email, backup-webdav, `
-    + 'document-storage). Die Ableitung greift nicht mehr.');
+  assert.ok(LOCKING_MODULES.length >= 3,
+    `Nur ${LOCKING_MODULES.length} Services mit envControlled gefunden (gemessen: email, backup-webdav, `
+    + 'document-storage).');
   assert.ok(keys.size >= 15,
-    `Nur ${keys.size} sperrende Schluessel abgeleitet (gemessen: 18).`);
+    `Nur ${keys.size} sperrende Schluessel (gemessen: 18).`);
   return [...keys];
 }
 

@@ -31,6 +31,8 @@ const ENV_FIELDS = {
   password: 'DOCUMENT_STORAGE_WEBDAV_PASSWORD',
   path: 'DOCUMENT_STORAGE_WEBDAV_PATH',
 };
+/** The env names that lock the settings UI (envControlled); the deploy descriptors leave them empty. */
+export const UI_LOCKING_ENV_KEYS = Object.freeze(Object.values(ENV_FIELDS));
 const ENV_ALLOW_PRIVATE_NETWORK = 'DOCUMENT_STORAGE_WEBDAV_ALLOW_PRIVATE_NETWORK';
 const PASSWORD_MASK_RE = /^(?:\*|•){4,}$/;
 
