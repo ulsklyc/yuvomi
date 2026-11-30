@@ -1,3 +1,5 @@
+// @ts-nocheck - eingefrorene Migration (append-only): Typen nachziehen hiesse den Text aendern.
+
 export default {
   version: 286,
   description: 'Documents: Paperless live folders, member access and connection settings',
