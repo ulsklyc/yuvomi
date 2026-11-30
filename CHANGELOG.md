@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- **The status bar no longer shows a blurred strip beside the Dynamic Island on iOS 26 (PWA).**
+  It now has a solid background instead of the translucent one iOS 26's Liquid Glass material
+  turned into a frosted smear around the pill. (#2390)
+
 ## [2.97.0] - 2026-11-30
 
 ### Added
