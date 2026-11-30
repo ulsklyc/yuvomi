@@ -1214,6 +1214,9 @@ test('the handled cases keep their own answer and never reach the central handle
   restoreState.setRestoreRunning(true);
   try {
     assert.equal((await call('GET', S, NO_BODY)).status, 503);
+    // The gate comes before the schema: a query the schema would refuse
+    // still gets the 503, not a 400.
+    assert.equal((await call('GET', `${S}?status=bogus`, NO_BODY)).status, 503);
   } finally {
     restoreState.setRestoreRunning(false);
   }
