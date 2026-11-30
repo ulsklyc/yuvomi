@@ -871,7 +871,7 @@ router.post('/logo-search', validateRequest(), async (req, res) => {
 // Ein veralteter Wechselkurs wird bei Fixer geholt und danach im Cache
 // gespeichert: waehrend eines Restores 503, sonst festgehalten wie eine
 // schreibende Anfrage (#1551).
-router.get('/', validateRequest(), refuseWhileRestoring, async (req, res) => {
+router.get('/', refuseWhileRestoring, validateRequest(), async (req, res) => {
   const clauses = [];
   const params = [];
   // Status-Filter (#594): active/paused/completed statt nur enabled-Boolean.
