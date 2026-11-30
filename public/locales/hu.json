@@ -70,6 +70,7 @@
         "errorRestoreInProgress": "Éppen egy biztonsági mentés visszaállítása folyik. A módosításod nem lett mentve, próbáld újra egy perc múlva.",
         "errorTimeout": "A kapcsolódás túl hosszú ideig tartott. Kérjük, próbálja újra.",
         "errorRateLimited": "Jelenleg túl sok kérés érkezik. Várjon egy kicsit, majd próbálja újra.",
+        "errorTooLarge": "A fájl túl nagy a szerver számára. Ha a Yuvomi reverse proxy mögött fut, annak feltöltési korlátja legalább akkora kell legyen, mint a Yuvomié.",
         "requiredFields": "Kérjük, töltse ki az összes kötelező mezőt.",
         "invalidInput": "Érvénytelen bevitel.",
         "errorOfflineMutation": "Offline állapotban nem lehet módosítani. Csatlakozz újra.",
@@ -127,7 +128,8 @@
         "transferUndone": "Eltávolítva a bevásárlólistáról.",
         "transferSkipped": "{{count}} már rajta volt.",
         "transferSkipped_one": "{{count}} már rajta volt.",
-        "transferAllPresent": "Minden hozzávaló már a listán van."
+        "transferAllPresent": "Minden hozzávaló már a listán van.",
+        "errorTransferTooLarge": "Ez egyszerre túl sok hozzávaló. Egyszerre legfeljebb {{limit}} vihető át és vonható vissza."
     },
     "nav": {
         "dashboard": "Áttekintés",
@@ -1272,7 +1274,8 @@
         "localCalendarEdit": "Naptár szerkesztése",
         "localCalendarNew": "Új naptár",
         "manageSubscriptionsLink": "Feliratkozások és szinkronizálás",
-        "cancelled": "Lemondva"
+        "cancelled": "Lemondva",
+        "errorSeriesChanged": "A sorozatot épp máshol módosították. Mentse újra."
     },
     "noteCategories": {
         "categories": "Kategóriák",
@@ -1403,6 +1406,7 @@
         "birthdaySuggestSameDate": "Összekapcsolod ezzel: {{name}}? Ugyanaz a születésnap, más név.",
         "linkedToBirthday": "Összekapcsolva a születésnappal.",
         "birthdayHint": "A születésnap-importtal a naptárban is megjelenik.",
+        "birthdayLinkedHint": "A Születésnapok modulból származik, és ott módosítható.",
         "phonePlaceholder": "+36 …",
         "phonePreview": "Előnézet: {{value}}",
         "phoneImplausible": "Ez a szám hiányosnak tűnik - ennek ellenére mentésre kerül.",
@@ -3361,6 +3365,11 @@
         "memberSsoOnlyLabel": "Csak SSO-bejelentkezés",
         "memberSsoOnlyHint": "A fiók nem kap jelszót. A tag csak SSO-val tud bejelentkezni.",
         "memberSsoOnlyEditHint": "Bekapcsolt kapcsolóval a fiók elveszíti a jelszavát, és csak SSO-val jut be. A kikapcsoláshoz új jelszót kell megadni.",
+        "memberHomeAssistantUserIdLabel": "Home Assistant felhasználói azonosító",
+        "memberHomeAssistantUserIdHint": "Ezt a fiókot egy Home Assistant-felhasználóhoz köti, így a Home Assistant-bejelentkezés megtalálja. Az azonosító a Home Assistantban a Beállítások > Személyek > Felhasználók alatt látható (haladó mód). Hagyd üresen a kötés megszüntetéséhez.",
+        "memberHomeAssistantUserIdInvalid": "A Home Assistant felhasználói azonosító pontosan 32 karakterből áll: számjegyekből és az a-tól f-ig terjedő betűkből.",
+        "memberHomeAssistantUserIdTaken": "Ez a Home Assistant-felhasználó már egy másik taghoz van kapcsolva.",
+        "memberHomeAssistantUnlinkNoPassword": "Ennek a fióknak nincs jelszava, ezért a Home Assistant-felhasználója nem távolítható el. Előbb állíts be jelszót.",
         "healthPreventionNotifyCaregiversLabel": "Gondozók értesítése",
         "healthPreventionNotifyCaregiversHint": "A gondozó már az alkalmazás megnyitásakor látja, mi esedékes. Ez a beállítás emellett push-értesítést is küld neki a nevével - alapértelmezetten kikapcsolva, mert a gondozási jogosultság önmagában nem jelent értesítést.",
         "healthPreventionNotifyCaregiversSaved": "Az értesítési beállítás mentve.",
@@ -3610,7 +3619,8 @@
         "remoteErrorAuthFailed": "A szerver elutasította a bejelentkezést. Ellenőrizd a felhasználónevet és a jelszót.",
         "remoteErrorStatus": "A szerver {{status}} állapottal válaszolt.",
         "remoteErrorUnreachable": "A szerver nem érhető el. Ellenőrizd a címet, és hogy fut-e a szerver.",
-        "remoteErrorFailed": "A szerverhez intézett kérés sikertelen."
+        "remoteErrorFailed": "A szerverhez intézett kérés sikertelen.",
+        "caldavErrorAccountChanged": "A fiókot épp máshol módosították. Mentse újra."
     },
     "login": {
         "tagline": "Üdv újra! Az otthon ügyei egy helyen.",
@@ -3624,6 +3634,7 @@
         "hidePassword": "Jelszó elrejtése",
         "version": "v{{version}}",
         "loginWithSso": "Bejelentkezés SSO-val",
+        "loginWithHomeAssistant": "Bejelentkezés a Home Assistanttal",
         "orDivider": "vagy",
         "ssoError": "SSO bejelentkezés sikertelen. Kérjük, próbálja újra.",
         "ssoNoAccount": "Ehhez az SSO bejelentkezéshez itt még nincs fiók. Kérjük, forduljon a háztartás rendszergazdájához.",
@@ -6944,5 +6955,34 @@
         "body": "A Yuvominak szüksége van néhány funkcióra, amelyet ez a böngésző még nem ismer. Az adataidat ez nem érinti.",
         "versions": "A Yuvomi Chrome és Edge {{chrome}}, Firefox {{firefox}} és Safari {{safari}} verziótól fut, iPhone-on és iPaden iOS {{ios}} verziótól.",
         "action": "Frissítsd a böngészőt vagy az eszközt, majd próbáld újra. Ha ez nem lehetséges, nyisd meg a Yuvomit egy másik böngészőben."
+    },
+    "passkeys": {
+        "title": "Jelkulcsok",
+        "hint": "Jelentkezz be ujjlenyomattal, arcfelismeréssel vagy az eszköz PIN-kódjával. Tartsd meg a jelszót vagy az SSO-t tartalékként.",
+        "needsHttps": "A jelkulcsokhoz állandó HTTPS-cím szükséges a BASE_URL beállításban.",
+        "unsupported": "Ez a böngésző vagy kapcsolat nem támogatja a jelkulcsokat. Használj megfelelő böngészőt HTTPS-en.",
+        "policy": "A közvetlen bejelentkezés ki van kapcsolva. Használd az SSO-t.",
+        "used": "Utolsó használat: {{date}}",
+        "unused": "Még nem használt",
+        "removeNamed": "{{name}} jelkulcs eltávolítása",
+        "remove": "Jelkulcs eltávolítása",
+        "empty": "Még nincsenek jelkulcsok.",
+        "name": "A jelkulcs neve (például a telefonom)",
+        "add": "Jelkulcs hozzáadása",
+        "waiting": "Kövesd az eszköz utasításait.",
+        "added": "Jelkulcs hozzáadva.",
+        "cancelled": "A kérés megszakadt vagy lejárt. Próbáld újra, amikor készen állsz.",
+        "alreadyRegistered": "Ez a jelkulcs már regisztrálva van. Válassz másik hitelesítőt.",
+        "reauthenticate": "Jelentkezz ki, majd vissza. Ezután öt percen belül módosítsd a jelkulcsokat.",
+        "failed": "A jelkulcs ellenőrzése sikertelen. Próbáld újra vagy válassz másik módot.",
+        "tooManyAttempts": "Túl sok próbálkozás. Próbáld később.",
+        "removeConfirm": "Eltávolítod ezt a hozzáférési kulcsot, és kijelentkezel a többi eszközödről? Ez az eszköz bejelentkezve marad.",
+        "signIn": "Bejelentkezés jelkulccsal",
+        "reauthTitle": "Személyazonosság megerősítése",
+        "reauthLead": "A folytatáshoz erősítsd meg jelszóval vagy meglévő hozzáférési kulccsal. Ha a kétlépcsős hitelesítés aktív, add meg a kódját is.",
+        "reauthFailed": "A megerősítés sikertelen. Ellenőrizd a jelszavad vagy a hozzáférési kulcsod és szükség esetén a második faktor kódját.",
+        "confirmWithPasskey": "Megerősítés hozzáférési kulccsal",
+        "passwordChangeWarning": "A jelszó módosítása eltávolítja az összes hozzáférési kulcsodat. Utána add hozzá őket újra.",
+        "removed": "Hozzáférési kulcs eltávolítva."
     }
 }

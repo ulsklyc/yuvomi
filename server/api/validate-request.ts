@@ -5,7 +5,9 @@
  *          JSON body - and refuses it with a 400 before the handler runs:
  *            { error, code: 400, reason, fields: [{ path, rule, reason? }] }
  *          `path` is the place plus a pointer (`body/title`, `query/limit`,
- *          `path/id`), `rule` the Ajv keyword (`type`, `required`, `maxLength`),
+ *          `path/id`; a missing property of `required` or `dependentRequired`
+ *          is named in the pointer), `rule` the Ajv keyword (`type`,
+ *          `required`, `dependentRequired`, `maxLength`),
  *          `reason` the route's own one where the schema names it (`x-reason`
  *          below); the answer's `reason` is `validation` otherwise.
  *          Never a value of the request and never a message text of Ajv.
@@ -266,7 +268,11 @@ function reasonOfError(spec: OpenApiDocument, error: ErrorObject): string | unde
     ?? annotated(parent, 'required');
 }
 
-function newAjv(options: { coerceTypes?: 'array' }, spec: OpenApiDocument): Ajv2020 {
+/**
+ * The Ajv instance for one spec. Exported so that the response check in
+ * test/openapi-response-validator.js reads the schema the same way.
+ */
+export function newAjv(options: { coerceTypes?: 'array' }, spec: OpenApiDocument): Ajv2020 {
   // verbose: each error carries the schema node whose keyword failed, where
   // `x-reason` is read. It also carries the request data, which is never read.
   const ajv = new Ajv2020({ strict: true, verbose: true, ...options });
@@ -364,7 +370,9 @@ function compileParameters(ajv: Ajv2020, parameters: Parameter[], place: 'path' 
  * keyword, and the reason its annotation names, if any.
  */
 function fieldOf(spec: OpenApiDocument, place: string, error: ErrorObject): Field {
-  const missing = error.keyword === 'required' ? (error.params as { missingProperty?: unknown }).missingProperty : undefined;
+  const missing = error.keyword === 'required' || error.keyword === 'dependentRequired'
+    ? (error.params as { missingProperty?: unknown }).missingProperty
+    : undefined;
   const pointer = `${error.instancePath}${typeof missing === 'string' ? `/${missing}` : ''}`;
   return withReason({ path: `${place}${pointer}`.slice(0, MAX_PATH_LENGTH), rule: error.keyword }, reasonOfError(spec, error));
 }

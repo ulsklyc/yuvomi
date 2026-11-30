@@ -22,6 +22,9 @@ import { t } from '/i18n.js';
  * sich dort einordnen.
  */
 export const REFUSAL_MESSAGES = new Map([
+  ['passkey_failed', 'passkeys.failed'],
+  ['passkey_reauth_required', 'passkeys.reauthenticate'],
+  ['passkey_policy', 'passkeys.policy'],
   ['module_access_denied', 'common.errorModuleNoAccess'],
   ['module_read_only', 'settings.permReadOnlyBanner'],
   ['task_locked', 'tasks.errorLocked'],
@@ -56,6 +59,10 @@ export const CASE_MESSAGES = new Map([
   ['shopping_list_not_found', 'shopping.errorListGone'],
   ['shopping_item_not_found', 'shopping.errorItemGone'],
   ['shopping_store_not_found', 'shopping.errorStoreGone'],
+  // Ein Kuechenweg zur Liste, dessen Rueckgaengig nicht in eine Anfrage passt
+  // (#2810, Folge 5b, server/services/kitchen-handover.js). Die Grenze traegt
+  // ihre Zahl (CASE_PARAMS).
+  ['kitchen_transfer_too_large', 'kitchen.errorTransferTooLarge'],
   ['shopping_store_exists', 'shopping.errorStoreExists'],
   ['shopping_category_not_found', 'shopping.errorCategoryGone'],
   // Dieselben Gruende liest der Kategorie-Manager selbst (mit Zaehler, wo es
@@ -407,6 +414,9 @@ export const CASE_MESSAGES = new Map([
   // dieser Satz ist derselbe wie dort.
   ['calendar_series_no_occurrence', 'calendar.errorSeriesNoOccurrence'],
   ['calendar_series_ends_before_start', 'calendar.recurrenceEndBeforeStart'],
+  // Die Serie aenderte sich in jeder Runde, waehrend die Kopien eines Anhangs
+  // hochgeladen wurden (#2956): nichts ist gespeichert, nochmal speichern hilft.
+  ['calendar_series_changed', 'calendar.errorSeriesChanged'],
   // Personen einer Sync-Quelle oder eines Imports (#1897, #1221, #1940): die
   // Auswahl bietet nur Mitglieder an, beide Saetze erreicht nur ein veralteter
   // Stand (Person entfernt, Konto geloescht). Die Einkaufsliste nennt, warum
@@ -433,6 +443,12 @@ export const CASE_MESSAGES = new Map([
   ['members_member_not_found', 'settings.memberErrorGone'],
   ['members_sso_email_required', 'settings.memberErrorSsoEmailRequired'],
   ['members_sso_email_ambiguous', 'settings.memberErrorSsoEmailAmbiguous'],
+  // Home-Assistant-Bindung im Mitglieder-Dialog: die ID hat nicht 32 Hex-
+  // Zeichen, gehoert schon einem anderen Mitglied, oder das Loesen nimmt einem
+  // Konto ohne Passwort den einzigen Zugang.
+  ['members_ha_user_id_invalid', 'settings.memberHomeAssistantUserIdInvalid'],
+  ['members_ha_user_id_taken', 'settings.memberHomeAssistantUserIdTaken'],
+  ['members_ha_unlink_no_password', 'settings.memberHomeAssistantUnlinkNoPassword'],
   // SSO-Verknuepfung im Konto-Blatt (#1909). Den letzten per SSO verknuepften
   // Administrator haelt `last_sso_admin` oben auch hier. Den Rest erreicht nur
   // ein veralteter Stand (ein zweiter Tab hat schon verknuepft oder geloest,
@@ -459,6 +475,9 @@ export const CASE_MESSAGES = new Map([
   // doppeltes Konto sagt denselben Satz wie bei CardDAV.
   ['caldav_account_exists', 'settings.cardavErrorDuplicate'],
   ['caldav_no_calendars', 'settings.caldavErrorNoCalendars'],
+  // Das Konto aenderte sich in jedem Verbindungstest beim Speichern neuer
+  // Zugangsdaten (#2947): nichts ist gespeichert, nochmal speichern hilft.
+  ['caldav_account_changed', 'settings.caldavErrorAccountChanged'],
   ['apple_no_calendars', 'settings.caldavErrorNoCalendars'],
   ['apple_url_invalid', 'settings.icsErrorUrlScheme'],
   // Abo anlegen und einmaliger Import: der Abruf eines Feeds scheitert an
@@ -521,6 +540,7 @@ export const CASE_PARAMS = new Map([
   ['health_cycle_import_too_many_rows', ['limit']],
   ['documents_folder_too_deep', ['limit']],
   ['quick_links_limit_reached', ['limit']],
+  ['kitchen_transfer_too_large', ['limit']],
   ['contacts_name_too_long', ['limit']],
   ['contacts_phone_too_long', ['limit']],
   ['contacts_email_too_long', ['limit']],
@@ -724,6 +744,11 @@ function knownKey(err) {
   // a moment." in deutscher UI, Critique 2026-10-16). Ein Fall mit eigenem
   // Satz behaelt diesen.
   if (status === 429) return CASE_MESSAGES.get(reason) ?? 'common.errorRateLimited';
+  // Zu gross (413, #2973): oft antwortet nicht die App, sondern ein Reverse
+  // Proxy davor mit HTML (nginx laesst ohne client_max_body_size nur 1 MB
+  // durch). Ohne Rumpf sagten die Seiten dann "Unbekannter Fehler". Ein Fall
+  // mit eigenem Satz behaelt diesen.
+  if (status === 413) return CASE_MESSAGES.get(reason) ?? 'common.errorTooLarge';
   return CASE_MESSAGES.get(reason);
 }
 

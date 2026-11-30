@@ -1056,13 +1056,28 @@ test('Loeschen: scheitert die Suche nach Sicherungen, ist das Modul trotzdem gel
   }
 });
 
-test('der Server ruft die Wiederherstellung beim Start auf, vor der ersten Modulliste', () => {
-  // server/index.js startet beim Import den Server; hier genuegt sein Text.
-  const src = fs.readFileSync(new URL('../server/index.js', import.meta.url), 'utf8');
-  const recover = src.indexOf('await recoverInterruptedInstalls();');
-  const firstScan = src.indexOf('await listModules({ admin: true });');
-  assert.ok(recover > 0, 'recoverInterruptedInstalls() wird beim Start aufgerufen');
-  assert.ok(firstScan > recover, 'und zwar vor dem ersten listModules()');
+test('der Server ruft die Wiederherstellung beim Start auf, vor der ersten Modulliste', async () => {
+  // Die ganze App als eigener Prozess, mit einem Ersetzen, das ein Neustart
+  // abgeschnitten hat: modules/boot-mod fehlt, die Sicherung liegt daneben. Ihr
+  // module.json ist kaputt, damit der erste Scan sie sichtbar meldet - er
+  // sieht den Ordner nur, wenn die Wiederherstellung VOR ihm lief (Ordner mit
+  // fuehrendem Punkt liest die Liste nicht). Danach kommt bis zur ersten
+  // Anfrage kein Scan mehr.
+  const dir = path.join(tempDir('yuvomi-module-boot-'), 'modules');
+  const backup = path.join(dir, `.backup-boot-mod-${T(4000)}`);
+  fs.mkdirSync(backup, { recursive: true });
+  fs.writeFileSync(path.join(backup, 'module.json'), '{ kaputt');
+  fs.writeFileSync(path.join(backup, '.yuvomi-install.json'),
+    JSON.stringify({ source: 'zip', installedAt: '2026-10-01T00:00:00.000Z', installedBy: 1, approved: true }));
+  const { startServerProcess } = await import('./helpers/server-process.js');
+  const server = await startServerProcess({ env: { MODULES_DIR: dir } });
+  await server.stop();
+  const log = server.output();
+  const restored = log.indexOf('modules/boot-mod was missing after an interrupted replace');
+  const scanned = log.indexOf('Module boot-mod could not be loaded');
+  assert.ok(restored > -1, `der Start holt die Sicherung zurueck:\n${log}`);
+  assert.ok(fs.existsSync(path.join(dir, 'boot-mod')), 'modules/boot-mod liegt wieder an seinem Platz');
+  assert.ok(scanned > restored, `die erste Modulliste beim Start sieht das zurueckgeholte Modul:\n${log}`);
 });
 
 // ── GitHub ──────────────────────────────────────────────────────────────────

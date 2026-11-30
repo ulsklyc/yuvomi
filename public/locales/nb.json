@@ -70,6 +70,7 @@
         "errorRestoreInProgress": "En sikkerhetskopi blir gjenopprettet akkurat nå. Endringen din ble ikke lagret, prøv igjen om et minutt.",
         "errorTimeout": "Tilkoblingen tok for lang tid. Vennligst prøv igjen.",
         "errorRateLimited": "For mange forespørsler akkurat nå. Vent litt, og prøv igjen.",
+        "errorTooLarge": "Filen er for stor for serveren. Hvis Yuvomi kjører bak en omvendt proxy, må proxyens opplastingsgrense være minst like høy som Yuvomis.",
         "requiredFields": "Vennligst fyll ut alle påkrevde felt.",
         "invalidInput": "Ugyldig inndata.",
         "errorOfflineMutation": "Endringer er ikke mulige mens du er offline. Vennligst koble til på nytt.",
@@ -127,7 +128,8 @@
         "transferUndone": "Fjernet fra handlelisten.",
         "transferSkipped": "{{count}} var allerede på det.",
         "transferSkipped_one": "{{count}} var allerede på den.",
-        "transferAllPresent": "Alle ingredienser er allerede på listen."
+        "transferAllPresent": "Alle ingredienser er allerede på listen.",
+        "errorTransferTooLarge": "Det er for mange ingredienser på en gang. Høyst {{limit}} kan overføres, og angres, samlet."
     },
     "nav": {
         "dashboard": "Oversikt",
@@ -1272,7 +1274,8 @@
         "localCalendarEdit": "Rediger kalender",
         "localCalendarNew": "Ny kalender",
         "manageSubscriptionsLink": "Abonnementer og synkronisering",
-        "cancelled": "Avlyst"
+        "cancelled": "Avlyst",
+        "errorSeriesChanged": "Serien ble nettopp endret et annet sted. Lagre på nytt."
     },
     "noteCategories": {
         "categories": "Kategorier",
@@ -1403,6 +1406,7 @@
         "birthdaySuggestSameDate": "Koble til {{name}}? Samme bursdag, annet navn.",
         "linkedToBirthday": "Koblet til bursdagen.",
         "birthdayHint": "vises også i kalenderen via bursdagsimport.",
+        "birthdayLinkedHint": "Kommer fra modulen Bursdager og endres der.",
         "phonePlaceholder": "+1 …",
         "phonePreview": "Forhåndsvisning: {{value}}",
         "phoneImplausible": "Dette nummeret ser ufullstendig ut - det vil likevel bli lagret.",
@@ -3361,6 +3365,11 @@
         "memberSsoOnlyLabel": "Kun SSO-innlogging",
         "memberSsoOnlyHint": "Kontoen får ikke et passord. Medlemmet kan bare logge inn via SSO.",
         "memberSsoOnlyEditHint": "Når denne er på, mister kontoen passordet sitt og får kun tilgang via SSO. Å slå den av krever at et nytt passord settes.",
+        "memberHomeAssistantUserIdLabel": "Home Assistant-bruker-ID",
+        "memberHomeAssistantUserIdHint": "Knytter kontoen til en Home Assistant-bruker, slik at innlogging med Home Assistant finner den. ID-en finner du i Home Assistant under Innstillinger > Personer > Brukere (avansert modus). La feltet stå tomt for å fjerne koblingen.",
+        "memberHomeAssistantUserIdInvalid": "En Home Assistant-bruker-ID har nøyaktig 32 tegn: sifre og bokstavene a til f.",
+        "memberHomeAssistantUserIdTaken": "Denne Home Assistant-brukeren er allerede koblet til et annet medlem.",
+        "memberHomeAssistantUnlinkNoPassword": "Denne kontoen har ikke noe passord, så Home Assistant-brukeren kan ikke fjernes. Angi et passord først.",
         "healthPreventionNotifyCaregiversLabel": "Varsle omsorgspersoner når noe forfaller",
         "healthPreventionNotifyCaregiversHint": "En omsorgsperson kan allerede se hva som forfaller når de åpner appen. Ved å slå denne på, vil de også få et push-varsel med navnet ditt - av som standard, siden omsorgstilgang alene ikke betyr et varsel.",
         "healthPreventionNotifyCaregiversSaved": "Varslingsinnstilling lagret.",
@@ -3610,7 +3619,8 @@
         "remoteErrorAuthFailed": "Serveren avviste påloggingen. Sjekk brukernavn og passord.",
         "remoteErrorStatus": "Serveren svarte med status {{status}}.",
         "remoteErrorUnreachable": "Serveren kan ikke nås. Sjekk adressen og om serveren kjører.",
-        "remoteErrorFailed": "Forespørselen til serveren mislyktes."
+        "remoteErrorFailed": "Forespørselen til serveren mislyktes.",
+        "caldavErrorAccountChanged": "Kontoen ble nettopp endret et annet sted. Lagre på nytt."
     },
     "login": {
         "tagline": "Velkommen tilbake. Hjemmet ditt samlet på ett sted.",
@@ -3624,6 +3634,7 @@
         "hidePassword": "Skjul passord",
         "version": "v{{version}}",
         "loginWithSso": "Logg inn med SSO",
+        "loginWithHomeAssistant": "Logg inn med Home Assistant",
         "orDivider": "eller",
         "ssoError": "SSO-innlogging mislyktes. Vennligst prøv igjen.",
         "ssoNoAccount": "Det finnes ingen konto her ennå for denne SSO-innloggingen. Vennligst kontakt administratoren for husholdningen din.",
@@ -6944,5 +6955,34 @@
         "body": "Yuvomi trenger noen funksjoner som denne nettleseren ikke har ennå. Dataene dine berøres ikke.",
         "versions": "Yuvomi fungerer fra Chrome og Edge {{chrome}}, Firefox {{firefox}} og Safari {{safari}}, og på iPhone og iPad fra iOS {{ios}}.",
         "action": "Oppdater nettleseren eller enheten, og prøv igjen. Går ikke det, åpner du Yuvomi i en annen nettleser."
+    },
+    "passkeys": {
+        "title": "Tilgangsnøkler",
+        "hint": "Logg inn med fingeravtrykk, ansikt eller enhetens PIN-kode. Behold passord eller SSO som reserve.",
+        "needsHttps": "Tilgangsnøkler krever en fast HTTPS-adresse i BASE_URL.",
+        "unsupported": "Denne nettleseren eller forbindelsen støtter ikke tilgangsnøkler. Bruk en støttet nettleser over HTTPS.",
+        "policy": "Direkte innlogging er deaktivert. Bruk SSO.",
+        "used": "Sist brukt: {{date}}",
+        "unused": "Ikke brukt ennå",
+        "removeNamed": "Fjern tilgangsnøkkelen {{name}}",
+        "remove": "Fjern tilgangsnøkkel",
+        "empty": "Ingen tilgangsnøkler er lagt til.",
+        "name": "Navn på nøkkelen (for eksempel min telefon)",
+        "add": "Legg til tilgangsnøkkel",
+        "waiting": "Følg instruksjonene på enheten.",
+        "added": "Tilgangsnøkkel lagt til.",
+        "cancelled": "Forespørselen ble avbrutt eller utløp. Prøv igjen når du er klar.",
+        "alreadyRegistered": "Denne nøkkelen er allerede registrert. Velg en annen autentikator.",
+        "reauthenticate": "Logg ut og inn igjen. Endre deretter nøklene innen fem minutter.",
+        "failed": "Nøkkelen kunne ikke bekreftes. Prøv igjen eller bruk en annen innloggingsmåte.",
+        "tooManyAttempts": "For mange forsøk. Prøv igjen senere.",
+        "removeConfirm": "Fjerne denne passnøkkelen og logge ut de andre enhetene dine? Denne enheten forblir innlogget.",
+        "signIn": "Logg inn med en tilgangsnøkkel",
+        "reauthTitle": "Bekreft identiteten din",
+        "reauthLead": "Bekreft med passordet ditt eller en eksisterende tilgangsnøkkel for å fortsette her. Hvis tofaktorautentisering er aktivert, oppgir du også koden.",
+        "reauthFailed": "Bekreftelsen mislyktes. Sjekk passordet eller tilgangsnøkkelen og om nødvendig koden for den andre faktoren.",
+        "confirmWithPasskey": "Bekreft med en tilgangsnøkkel",
+        "passwordChangeWarning": "Når du endrer passordet, fjernes alle passnøklene dine. Legg dem til igjen etterpå.",
+        "removed": "Passnøkkel fjernet."
     }
 }

@@ -36,7 +36,7 @@ process.env.OIDC_REDIRECT_URI = NORMAL;
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import express from 'express';
+import { AUTH_PREFIX, createAuthApp } from './auth-app.js';
 
 const realFetch = globalThis.fetch;
 
@@ -83,27 +83,34 @@ const MEMBER = Number(database.prepare(`
 `).run().lastInsertRowid);
 const CSRF = 'ab'.repeat(32);
 
-const app = express();
-app.use(express.json());
-app.use(sessionMiddleware);
-// Meldet das Mitglied an, wie es `setupAuthSession` tut - der Verknuepfungs-Lauf
-// beginnt angemeldet und mit CSRF-Token.
-app.post('/__test/sign-in', (req, res) => {
-  req.session.userId = MEMBER;
-  req.session.role = 'member';
-  req.session.csrfToken = CSRF;
-  req.session.save(() => res.json({ ok: true }));
+const app = await createAuthApp({
+  session: sessionMiddleware,
+  before: [
+    // Meldet das Mitglied an, wie es `setupAuthSession` tut - der Verknuepfungs-Lauf
+    // beginnt angemeldet und mit CSRF-Token.
+    ['/__test/sign-in', (/** @type {any} */ req, /** @type {any} */ res) => {
+      req.session.userId = MEMBER;
+      req.session.role = 'member';
+      req.session.csrfToken = CSRF;
+      req.session.save(() => res.json({ ok: true }));
+    }],
+    // Stellt einen Lauf nach, der VOR dem Update begonnen hat: sein Session-State
+    // kennt die redirect_uri der Authorize-Anfrage noch nicht.
+    ['/__test/forget-redirect-uri', (/** @type {any} */ req, /** @type {any} */ res) => {
+      delete req.session.oidc.redirectUri;
+      req.session.save(() => res.json({ ok: true }));
+    }],
+    // Ein zweiter Pfad, den der Reverse Proxy umschreibt oder mit einem Praefix
+    // versieht: die Anfrage kommt unter /hinter-dem-proxy/auth an, `req.originalUrl`
+    // behaelt diesen Pfad, und Express routet sie zum Router unter seinem echten
+    // Praefix (validateRequest() findet die Operation am Mount, #2810).
+    [(/** @type {any} */ req, /** @type {unknown} */ _res, /** @type {() => void} */ next) => {
+      if (req.url.startsWith('/hinter-dem-proxy/auth/')) req.url = `${AUTH_PREFIX}${req.url.slice('/hinter-dem-proxy/auth'.length)}`;
+      next();
+    }],
+  ],
+  routers: [authRouter],
 });
-// Stellt einen Lauf nach, der VOR dem Update begonnen hat: sein Session-State
-// kennt die redirect_uri der Authorize-Anfrage noch nicht.
-app.post('/__test/forget-redirect-uri', (req, res) => {
-  delete req.session.oidc.redirectUri;
-  req.session.save(() => res.json({ ok: true }));
-});
-app.use('/api/v1/auth', authRouter);
-// Derselbe Router unter einem zweiten Pfad: so sieht Express die Anfrage, wenn
-// der Reverse Proxy den Pfad umschreibt oder ein Praefix davorsetzt.
-app.use('/hinter-dem-proxy/auth', authRouter);
 const server = app.listen(0, '127.0.0.1');
 const base = await new Promise((resolve) => server.on('listening', () => resolve(`http://127.0.0.1:${server.address().port}`)));
 test.after(() => { server.close(); globalThis.fetch = realFetch; });
@@ -289,7 +296,8 @@ test('verschraenkte Tausche: der Wert reist je Aufruf, nicht ueber geteilten Zus
     await aMayGo;
   };
 
-  const shipped = await getConfig();
+  // Hier laeuft der OIDC-Ablauf, nie der Home-Assistant-Zweig von getConfig().
+  const shipped = /** @type {import('openid-client').Configuration} */ (await getConfig());
   const config = new oidcClient.Configuration(shipped.serverMetadata(), 'yuvomi-client', undefined, waitingAuth);
   config[oidcClient.customFetch] = shipped[oidcClient.customFetch];
   assert.equal(typeof config[oidcClient.customFetch], 'function', 'Vorbedingung: der Haken der ausgelieferten Configuration geht mit');
@@ -334,4 +342,35 @@ test('eine Variable in Normalform mit dem eigenen Pfad bleibt, was sie war', asy
   await quiet(() => callback(flow));
   assert.equal(flow.authorize.searchParams.get('redirect_uri'), NORMAL);
   assert.equal(tokenRequests[0]?.get('redirect_uri'), NORMAL);
+});
+
+// Login-CSRF (#2810, G4f): der Angreifer beginnt einen eigenen Lauf, meldet
+// sich beim Anbieter an und schiebt dem Opfer den Rueckweg mit SEINEM Code und
+// SEINEM state unter. Der state-Vergleich gegen die Sitzung des Opfers ist der
+// einzige Riegel davor: ohne ihn tauschte der Server den fremden Code und
+// meldete das Opfer im Konto des Angreifers an. `openid-client` prueft den
+// Vergleich im Tausch, bevor eine Anfrage hinausgeht.
+test('ein Rueckweg mit dem state eines fremden Laufs wird abgewiesen, ohne Token-Anfrage und ohne Sitzung', async () => {
+  const victim = await startFlow(NORMAL);
+  const attacker = await startFlow(NORMAL);
+  const foreignState = attacker.authorize.searchParams.get('state');
+  assert.notEqual(foreignState, victim.authorize.searchParams.get('state'), 'Vorbedingung: zwei Laeufe, zwei states');
+
+  const res = await quiet(() => callback({ authorize: attacker.authorize, cookie: victim.cookie }, { code: 'code-des-angreifers' }));
+  assert.deepEqual(
+    { location: res.headers.get('location'), tokenRequests: tokenRequests.length },
+    { location: '/login?error=oidc_failed', tokenRequests: 0 },
+    'der fremde state endet vor dem Token-Endpunkt',
+  );
+  const me = await realFetch(`${base}/api/v1/auth/me`, { headers: { cookie: victim.cookie } });
+  assert.equal(me.status, 401, 'die Sitzung des Opfers ist nicht angemeldet');
+
+  // Der Lauf des Opfers ist mit dem abgewiesenen Rueckweg verbraucht: auch der
+  // eigene state findet danach nichts mehr, statt den Code doch noch zu tauschen.
+  const again = await quiet(() => callback(victim));
+  assert.deepEqual(
+    { location: again.headers.get('location'), tokenRequests: tokenRequests.length },
+    { location: '/login?error=oidc_state_mismatch', tokenRequests: 0 },
+    'state, nonce und Verifier sind nach dem ersten Rueckweg verbraucht',
+  );
 });

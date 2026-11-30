@@ -7,7 +7,7 @@
 import { api } from '/api.js';
 import { openModal as openSharedModal, closeModal, advancedSection, refocusAfterRender, captureModalContext, captureOpenContext, isModalContextCurrent, reportFieldErrors } from '/components/modal.js';
 import { errorSentence, isAlreadyDeleted, loadErrorSentence } from '/utils/friendly-error.js';
-import { openDetailView, leaveDetailTo } from '/components/detail-view.js';
+import { openDetailView, leaveDetailTo, closeDetailView } from '/components/detail-view.js';
 import { stagger, vibrate, wireScrollFade, scheduleUndoableDelete } from '/utils/ux.js';
 import { t } from '/i18n.js';
 import { esc, REQUIRED_MARK, externalHref } from '/utils/html.js';
@@ -40,6 +40,16 @@ import { mayWritePath, pathAccess } from '/utils/module-access.js';
 // Der stabile key bleibt der Bezug auf die Kategorie; ihr Ton steht seit
 // Migration 152 in der Kategorie selbst (siehe catTintStyle unten).
 const FALLBACK_CATEGORY = 'misc';
+/** Kontakte je Sammel-Loeschen (MAX_CONTACT_DELETE in server/openapi/array-limits.js, #2981). */
+const CONTACT_DELETE_BATCH = 500;
+/** Kontakte je Import-Anfrage (MAX_CONTACT_IMPORT in server/openapi/array-limits.js, #2906). */
+const CONTACT_IMPORT_BATCH = 200;
+/**
+ * Hoechstens so viele Bytes JSON je Import-Anfrage. Das kleinste Body-Limit
+ * ist 2 MiB (MAX_UPLOAD_MB=1 in server/utils/upload-limit.js); 200 Kontakte
+ * mit langen Notizen waeren groesser und bekaemen alle 413 (#2906).
+ */
+const CONTACT_IMPORT_BYTES = 1024 * 1024;
 
 function catByKey(key) {
   return state.categories.find((c) => c.key === key) || null;
@@ -1500,6 +1510,7 @@ async function openContactModal({ mode, contact = null }) {
  * Markup - sie liest `isEdit`, `hadStructure`, `orphanCat` und `mvRow`, und
  * eine Trennung müsste die alle durchreichen.
  *
+ * @param {{ mode: 'create' | 'edit', contact?: any }} opts  `contact` ist beim Anlegen null
  * @returns {{title: string, content: string, wire: (panel: HTMLElement) => void}}
  */
 function buildContactForm({ mode, contact = null }) {
@@ -1596,12 +1607,30 @@ function buildContactForm({ mode, contact = null }) {
     prefill.lastName  = parts.lastName  || '';
   }
 
+  // DAS DATUM KOMMT AUS GEBURTSTAGE (#2773). Hat der Kontakt kein eigenes
+  // Datum, aber einen verknuepften Eintrag (etwa aus der Einrichtung), zeigt
+  // die Leseansicht dessen Datum (renderContactDetail). Das Formular stand hier
+  // leer. Jetzt steht das Datum als Text da, mit dem Weg dorthin, wo es
+  // gepflegt wird; Speichern schickt kein `birthday`, das Datum behaelt so
+  // genau eine Quelle. Den Knopf dorthin gibt es nur, wo die Seite aufgeht
+  // (mayOpenBirthdays, wie in der Leseansicht).
+  const linkedBirthday = isEdit && !contact.birthday && contact.birthday_id && contact.birthday_link_date
+    ? contact : null;
+
   const advancedFieldsHtml = `
     <div class="form-group">
       <label class="form-label" for="cm-address">${t('contacts.addressLabel')}</label>
       <input type="text" class="form-input" id="cm-address" placeholder="${t('contacts.addressPlaceholder')}" value="${v('address')}" autocomplete="street-address">
     </div>
-    ${birthDateFieldHtml({
+    ${linkedBirthday ? `
+    <div class="form-group" id="cm-birthday-linked">
+      <span class="form-label">${t('contacts.birthdayLabel')}</span>
+      <p>${esc(birthDateText(linkedBirthday.birthday_link_date, linkedBirthday.birthday_link_year_unknown))}</p>
+      <p class="form-hint">${t('contacts.birthdayLinkedHint')}</p>
+      ${mayOpenBirthdays() ? `<button type="button" class="btn btn--ghost btn--sm" id="cm-birthday-open">
+        <i data-lucide="cake" class="icon-sm" aria-hidden="true"></i>${t('contacts.showBirthday')}
+      </button>` : ''}
+    </div>` : birthDateFieldHtml({
       id: 'cm-birthday',
       label: t('contacts.birthdayLabel'),
       value: isEdit ? contact.birthday : '',
@@ -1731,7 +1760,15 @@ function buildContactForm({ mode, contact = null }) {
       // Nutzer sie bestätigt hat - sonst bekäme "AutoHaus König" beim Ändern
       // einer Telefonnummer stillschweigend den Nachnamen "König" und würde in
       // der Liste umsortiert (#535).
-      const birthdayField = wireBirthDateField(panel, 'cm-birthday');
+      const birthdayField = linkedBirthday ? null : wireBirthDateField(panel, 'cm-birthday');
+      if (linkedBirthday) {
+        // Ungespeicherte Aenderungen fragt das Schliessen ab; lehnt der Nutzer
+        // das Verwerfen ab, bleibt er im Formular.
+        panel.querySelector('#cm-birthday-open')?.addEventListener('click', async () => {
+          if ((await closeDetailView({ fokus: false })) === false) return;
+          window.yuvomi?.navigate?.(birthdayHref(linkedBirthday.birthday_id));
+        });
+      }
 
       let nameTouched = false;
       panel.querySelectorAll('#cm-first-name, #cm-last-name').forEach((input) => {
@@ -1746,8 +1783,21 @@ function buildContactForm({ mode, contact = null }) {
         // Struktur wird nur übertragen, wenn sie gespeichert war oder der Nutzer
         // sie angefasst hat; sonst bleibt der Anzeigename unverändert bestehen.
         const structured = !isEdit || hadStructure || nameTouched;
+        // Zweitname, Titel und Suffix zeigt das Formular nicht; es schickt die
+        // gespeicherten mit, denn der Server nimmt die fuenf Namensteile nur
+        // zusammen (#2810) und ersetzt alle fuenf. Beim Anlegen gibt es keine.
+        // Ohne gespeicherten Vor-/Nachnamen ist das Formular aus dem
+        // Anzeigenamen vorbelegt, der einen Zweitnamen schon enthaelt: dann
+        // ginge er doppelt mit, also bleibt er dort weg.
+        const stored = /** @type {Record<string, string|null>|null} */ (contact);
+        const keptParts = {
+          middleName: hadStructure ? (stored?.middle_name ?? null) : null,
+          namePrefix: stored?.name_prefix ?? null,
+          nameSuffix: stored?.name_suffix ?? null,
+        };
+        // Derselbe Anzeigename, den der Server aus den Teilen ableitet.
         const name      = structured
-          ? (composeDisplayName({ firstName, lastName }) || '')
+          ? (composeDisplayName({ firstName, lastName, middleName: keptParts.middleName }) || '')
           : contact.name;
         const category = panel.querySelector('#cm-category').value;
         // Mehrwert-Gruppen einsammeln: leere Zeilen fallen weg, die erste Zeile
@@ -1764,7 +1814,7 @@ function buildContactForm({ mode, contact = null }) {
         const email    = emailEntries[0]?.value || null;
         const address  = panel.querySelector('#cm-address').value.trim() || null;
         // Ohne Jahr kommen Monat und Tag mit dem Platzhalterjahr (#2095).
-        const birth    = birthdayField.read();
+        const birth    = birthdayField ? birthdayField.read() : { date: null, yearUnknown: false, complete: true };
         const birthday = birth.date;
         const notes    = panel.querySelector('#cm-notes').value.trim() || null;
         if (birth.yearUnknown && !birth.complete) {
@@ -1784,15 +1834,15 @@ function buildContactForm({ mode, contact = null }) {
 
         try {
           // firstName/lastName sind führend; der Server leitet `name` daraus ab (#535).
-          const body = { name, category, phone, email, address, notes, birthday,
-            birthday_year_unknown: !!birthday && birth.yearUnknown };
+          const body = { name, category, phone, email, address, notes };
+          if (birthdayField) Object.assign(body, { birthday, birthday_year_unknown: !!birthday && birth.yearUnknown });
           // Replace-Set: das Formular hält alle Werte, Label-Pflicht des Servers
           // deckt 'other' als neutrales Default ab.
           body.phones = phoneEntries.map((r, i) => ({ label: r.label || 'other', value: r.value, isPrimary: i === 0 }));
           body.emails = emailEntries.map((r, i) => ({ label: r.label || 'other', value: r.value, isPrimary: i === 0 }));
           // Gesperrte Adressen gehen gar nicht erst mit: der Server behaelt sie.
           if (emailsLocked) { delete body.email; delete body.emails; }
-          if (structured) { body.firstName = firstName; body.lastName = lastName; }
+          if (structured) Object.assign(body, { firstName, lastName, ...keptParts });
           // Eine unverändert gebliebene Fremd-Kategorie würde der Server (zu Recht)
           // mit 400 ablehnen; sie wird deshalb weggelassen und bleibt serverseitig
           // per COALESCE erhalten.
@@ -1965,8 +2015,16 @@ async function deleteSelected() {
 
   scheduleUndoableDelete({
     message: t('contacts.bulkDeletedToast', { count: ids.length }),
-    // Je Kontakt: schon geloescht ist ein Erfolg (#1909).
-    commit: ({ keepalive }) => Promise.all(ids.map((id) => deleteOnServer(id, { keepalive }))),
+    // Eine Anfrage je Happen statt je Kontakt (#2981): ~1100 Einzelanfragen
+    // liefen in das Limit von 300 Anfragen pro Minute. Schon geloescht ist
+    // ein Erfolg (#1909), ein Kontakt eines Haushaltsmitglieds bleibt.
+    commit: async (/** @type {{ keepalive?: boolean }} */ { keepalive }) => {
+      const kept = await deleteManyOnServer(ids, { keepalive });
+      if (!kept.length) return;
+      const back = new Set(kept);
+      state.contacts = /** @type {any} */ ([...state.contacts, ...removed.filter((c) => back.has(c.id))].sort(byName));
+      renderList();
+    },
     restore: (err) => {
       state.contacts = [...state.contacts, ...removed].sort(byName);
       renderList();
@@ -2014,6 +2072,26 @@ async function deleteOnServer(id, { keepalive } = {}) {
   } catch (err) {
     if (!isAlreadyDeleted(err, 'contacts_contact_not_found')) throw err;
   }
+}
+
+/**
+ * Viele Kontakte am Server loeschen, in Happen zu CONTACT_DELETE_BATCH (die
+ * Grenze des Schemas). Alle Happen gehen im selben Takt raus: beim Verlassen
+ * der Seite (`keepalive`) liefe nach dem ersten `await` nichts mehr.
+ * @param {number[]} ids
+ * @param {{ keepalive?: boolean }} [opts]
+ * @returns {Promise<number[]>} die IDs, die der Server behalten hat (Haushaltsmitglieder)
+ */
+async function deleteManyOnServer(ids, { keepalive } = {}) {
+  const batches = [];
+  for (let start = 0; start < ids.length; start += CONTACT_DELETE_BATCH) {
+    batches.push(ids.slice(start, start + CONTACT_DELETE_BATCH));
+  }
+  const responses = await Promise.all(batches.map((batch) => api.delete('/contacts', {
+    keepalive,
+    body: JSON.stringify({ ids: batch }),
+  })));
+  return responses.flatMap((/** @type {any} */ res) => res?.data?.kept ?? []);
 }
 
 /** Kontakte, die es nicht mehr gibt, aus dem Stand nehmen - gezeichnet nur auf der Seite, von der die Anfrage kam. */
@@ -2368,6 +2446,39 @@ function openBirthdayImport() {
 }
 
 /**
+ * Teilt die Kontakte in Happen zu hoechstens CONTACT_IMPORT_BATCH Eintraegen
+ * und CONTACT_IMPORT_BYTES Bytes JSON. Ein einzelner Kontakt ist durch die
+ * Feldgrenzen des Servers weit kleiner als die Byte-Grenze, bekommt aber zur
+ * Not einen Happen fuer sich.
+ * @param {any[]} list
+ * @returns {{ batch: any[], contacts: any[] }[]}
+ */
+function importBatches(list) {
+  const encoder = new TextEncoder();
+  /** @type {{ batch: any[], contacts: any[] }[]} */
+  const batches = [];
+  let current = { batch: /** @type {any[]} */ ([]), contacts: /** @type {any[]} */ ([]) };
+  let bytes = 0;
+  for (const entry of list) {
+    // Der Parser spricht camelCase, die API `birthday_year_unknown` (#2095).
+    const { birthdayYearUnknown, ...fields } = entry;
+    const contact = { ...fields, birthday_year_unknown: !!fields.birthday && birthdayYearUnknown };
+    // +1 fuer das Komma; der Rahmen {"contacts":[]} steckt in der Reserve.
+    const size = encoder.encode(JSON.stringify(contact)).length + 1;
+    if (current.batch.length && (current.batch.length >= CONTACT_IMPORT_BATCH || bytes + size > CONTACT_IMPORT_BYTES - 64)) {
+      batches.push(current);
+      current = { batch: [], contacts: [] };
+      bytes = 0;
+    }
+    current.batch.push(entry);
+    current.contacts.push(contact);
+    bytes += size;
+  }
+  if (current.batch.length) batches.push(current);
+  return batches;
+}
+
+/**
  * Legt die ausgewählten Kontakte an und meldet das Ergebnis als einen
  * zusammengesetzten Toast. Fehlgeschlagene Anlagen können per Toast-Aktion
  * gezielt erneut versucht werden; sonst führt die Aktion ins Geburtstagsmodul.
@@ -2378,18 +2489,28 @@ async function importParsedContacts(list) {
   let withBirthday = 0;
   let lastName = null;
   let lastError = null;
+  /** @type {any[]} */
   const failedList = [];
-  for (const contact of list) {
+  // Eine Anfrage je Happen statt je Kontakt (#2906): einige hundert
+  // Einzelanfragen liefen in das Limit von 300 pro Minute. Nacheinander, damit
+  // ein grosser Import den Server nicht mit allen Happen zugleich belegt.
+  for (const { batch, contacts } of importBatches(list)) {
     try {
-      // Der Parser spricht camelCase, die API `birthday_year_unknown` (#2095).
-      const { birthdayYearUnknown, ...fields } = contact;
-      const res = await api.post('/contacts', { ...fields, birthday_year_unknown: !!fields.birthday && birthdayYearUnknown });
-      state.contacts.push(res.data);
-      imported++;
-      if (res.data.birthday) withBirthday++;
-      lastName = res.data.name;
+      const res = await api.post('/contacts/import', { contacts });
+      for (const created of res.data.created) {
+        state.contacts.push(created);
+        imported++;
+        if (created.birthday) withBirthday++;
+        lastName = created.name;
+      }
+      for (const failure of res.data.failed) {
+        failedList.push(batch[failure.index]);
+        // Dieselbe Form wie eine Absage von POST /contacts: errorSentence()
+        // nennt das Feld und seine Grenze ueber `reason` und `params` (#1909).
+        lastError = Object.assign(new Error(failure.error), { status: 400, data: failure });
+      }
     } catch (err) {
-      failedList.push(contact);
+      failedList.push(...batch);
       lastError = err;
     }
   }
@@ -2486,6 +2607,8 @@ export const __test = {
   openContactModal, deleteContact, deleteSelected,
   // #1997: der vCard-Import schliesst nur seinen eigenen Dialog.
   openImportSelectionModal,
+  // #2906: Happen nach Anzahl UND Groesse.
+  importParsedContacts, CONTACT_IMPORT_BYTES,
   setContainerForTest(container) { _container = container; },
   // R21 S9b: Liste und Detail zeigen eine Nummer gleich.
   enhancePhones,

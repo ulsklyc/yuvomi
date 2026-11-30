@@ -46,7 +46,6 @@ import { randomUUID } from 'node:crypto';
 import http from 'node:http';
 import { register } from 'node:module';
 import Database from 'better-sqlite3-multiple-ciphers';
-import express from 'express';
 
 register('./test-browser-loader.mjs', import.meta.url);
 
@@ -55,9 +54,8 @@ process.env.SESSION_SECRET = 'wall-tasks-test-secret';
 
 const { resolvePermissions, buildSessionModuleAccess } = await import('../server/authorize/index.ts');
 const { MIGRATIONS, get, _setTestDatabase } = await import('../server/db.js');
-const { default: dashboardRouter } = await import('../server/routes/dashboard.js');
+const { createCalendarApp } = await import('./calendar-app.js');
 const { default: remindersRouter } = await import('../server/routes/reminders.js');
-const { createErrorHandler } = await import('../server/middleware/error-handler.js');
 const { DISPLAY_SCOPES } = await import('../server/services/display-accounts.js');
 
 function buildMigratedDatabase(migrations) {
@@ -98,20 +96,21 @@ const CLEO = addUser('Cleo');
 let viewer = ANNA;
 /** Ein gekoppeltes Display: Methode, Scopes und Rechte wie `requireAuth` sie setzt. */
 let asDisplay = false;
-const app = express();
-app.use((req, _res, next) => {
-  const user = db.prepare('SELECT id, role, family_role FROM users WHERE id = ?').get(viewer);
-  req.authUserId = user.id;
-  req.authRole = user.role;
-  req.session = { userId: user.id, role: user.role };
-  if (asDisplay) { req.authMethod = 'display'; req.authScopes = [...DISPLAY_SCOPES]; }
-  req.sessionModuleAccess = buildSessionModuleAccess(resolvePermissions(db, user, { isDisplay: asDisplay }));
-  next();
+// createCalendarApp (test/calendar-app.js): echter Praefix, defaultEmptyBody und
+// der zentrale Fehlerhandler, wie validateRequest() sie braucht (#2810).
+const app = await createCalendarApp({
+  mount: ['dashboard'],
+  auth: (req, _res, next) => {
+    const user = db.prepare('SELECT id, role, family_role FROM users WHERE id = ?').get(viewer);
+    req.authUserId = user.id;
+    req.authRole = user.role;
+    req.session = { userId: user.id, role: user.role };
+    if (asDisplay) { req.authMethod = 'display'; req.authScopes = [...DISPLAY_SCOPES]; }
+    req.sessionModuleAccess = buildSessionModuleAccess(resolvePermissions(db, user, { isDisplay: asDisplay }));
+    next();
+  },
+  before: [['/api/v1/reminders', remindersRouter]],
 });
-// At its real prefix: validateRequest() finds its operation by the mount (#2810).
-app.use('/api/v1/reminders', remindersRouter);
-app.use('/', dashboardRouter);
-app.use(createErrorHandler({ warn: () => {}, error: () => {} }));
 const server = http.createServer(app);
 await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
 const base = `http://127.0.0.1:${server.address().port}`;
@@ -123,7 +122,7 @@ test.after(async () => {
 
 async function wallTasksFor(userId = ANNA) {
   viewer = userId;
-  const res = await fetch(`${base}/`);
+  const res = await fetch(`${base}/api/v1/dashboard/`);
   assert.equal(res.status, 200);
   const body = await res.json();
   assert.ok(Array.isArray(body.wallTasks), 'Reichweite: die Antwort traegt wallTasks');
@@ -231,9 +230,9 @@ test('Server: die Kategorie-Auswahl der Uebersicht gilt auch fuer die Wand', wit
   db.prepare("UPDATE tasks SET category = 'school' WHERE id = ?").run(school);
   db.prepare("UPDATE tasks SET category = 'household' WHERE id IN (?, ?)").run(home, doneHome);
   viewer = ANNA;
-  const all = Object.fromEntries((await (await fetch(`${base}/`)).json()).wallTasks.map((e) => [e.user_id, e]));
+  const all = Object.fromEntries((await (await fetch(`${base}/api/v1/dashboard/`)).json()).wallTasks.map((e) => [e.user_id, e]));
   assert.equal(all[BEN].open_count, 2, 'Vorbedingung: ohne Auswahl beide');
-  const filtered = Object.fromEntries((await (await fetch(`${base}/?tasks_category=school`)).json()).wallTasks.map((e) => [e.user_id, e]));
+  const filtered = Object.fromEntries((await (await fetch(`${base}/api/v1/dashboard/?tasks_category=school`)).json()).wallTasks.map((e) => [e.user_id, e]));
   assert.deepEqual(titles(filtered[BEN].open), ['Schule']);
   assert.equal(filtered[BEN].done_count, 0, 'auch das Erledigte folgt der Auswahl');
 }));
@@ -760,7 +759,7 @@ const tzClient = await import('/utils/timezone.js');
 
 async function overview(userId, query = '') {
   viewer = userId;
-  const res = await fetch(`${base}/${query}`);
+  const res = await fetch(`${base}/api/v1/dashboard/${query}`);
   assert.equal(res.status, 200);
   return res.json();
 }
@@ -1671,5 +1670,53 @@ test('Wand-Display: gleiche Programm-Zeilen und gleicher Ueberlauf wie das Mitgl
 
     // Admin-Rechte wiederherstellen.
     setPermissions({ admin: true, modules: {}, widgets: {}, capabilities: {} });
+  })();
+});
+
+test('Wand-Display: mit den echten Display-Rechten (Widgets erben `none`) bleiben Abfuhr, Vorrat und Haushaltshilfe stehen (#2753)', async () => {
+  /** @type {any} */ let memberWall;
+  /** @type {any} */ let displayWall;
+  await withClock(NOON_BERLIN, 'Europe/Berlin', async () => {
+    seedWallSources();
+    memberWall = await overview(ANNA, householdQuery());
+    displayWall = await asCoupledDisplay(() => overview(DISPLAY, '?audience=household'));
+  })();
+  // Die Rechte, die ein gekoppeltes Display wirklich bekommt - nicht `widgets: {}`.
+  const displayUser = db.prepare('SELECT id, role, family_role FROM users WHERE id = ?').get(DISPLAY);
+  const displayPerms = resolvePermissions(db, displayUser, { isDisplay: true });
+  const sheetKinds = ['waste', 'pantry', 'housekeeping'];
+  for (const kind of sheetKinds) {
+    assert.equal(displayPerms.widgets[kind], 'none', `Reichweite: das Display erbt widgets.${kind} = 'none'`);
+  }
+  await onWallAt(NOON_BERLIN, () => {
+    const now = new Date();
+    const kinds = (/** @type {any} */ data, opts = {}) => new Set(dash.buildTodayCockpitModel(data, [], {
+      cap: dash.WALL_ROW_CAP, now, groupOverdue: false, ...opts,
+    }).allRows.map((/** @type {{ kind: string }} */ row) => row.kind));
+    const prevDisabled = global.window.yuvomi.isModuleDisabled;
+    try {
+      // Die Wand des Displays traegt dieselben drei Quellen wie die des Mitglieds.
+      const member = kinds(memberWall);
+      for (const kind of sheetKinds) assert.ok(member.has(kind), `Reichweite: die Wand des Mitglieds zeigt ${kind}`);
+      setPermissions(displayPerms);
+      const wall = kinds(displayWall, { isDisplay: true });
+      for (const kind of sheetKinds) {
+        assert.ok(wall.has(kind), `die Wand des Displays zeigt ${kind} trotz widgets.${kind} = 'none' (#2753)`);
+      }
+      // Der Haushaltsschalter geht weiter vor.
+      global.window.yuvomi.isModuleDisabled = (m) => m === 'waste';
+      assert.ok(!kinds(displayWall, { isDisplay: true }).has('waste'), 'eine haushaltsweit abgeschaltete Abfuhr schweigt auch am Display');
+      global.window.yuvomi.isModuleDisabled = prevDisabled;
+      // Ohne Wand (Cockpit) bleibt das Widget-Recht ein Riegel - fuer das Display
+      // wie fuer ein Mitglied, dem nur die Widgets gesperrt sind.
+      const cockpit = kinds(displayWall, { isDisplay: false });
+      for (const kind of sheetKinds) assert.ok(!cockpit.has(kind), `das Cockpit des Displays zeigt ${kind} nicht`);
+      setPermissions({ admin: false, modules: {}, widgets: { waste: 'none', pantry: 'none', housekeeping: 'none' }, capabilities: {} });
+      const locked = kinds(memberWall);
+      for (const kind of sheetKinds) assert.ok(!locked.has(kind), `ein gesperrtes Widget ${kind} schweigt fuer ein Mitglied weiter`);
+    } finally {
+      global.window.yuvomi.isModuleDisabled = prevDisabled;
+      setPermissions({ admin: true, modules: {}, widgets: {}, capabilities: {} });
+    }
   })();
 });

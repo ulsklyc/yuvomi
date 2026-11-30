@@ -632,12 +632,15 @@ test('Server-Schluessel: jeder Aufruf von translate() ist aufgeloest, auch die d
   }
 });
 
-test('Server-Schluessel: kein ko-Text, den der Server ruft, behaelt eine Doppelform hinter Hangul', () => {
-  const { keys } = serverTranslateKeys();
+// Ueber JEDEN ko-Text statt nur ueber die, die der Scanner oben im Server
+// findet: eine Obermenge, und der Block haengt nicht an der Schreibweise der
+// Aufrufe (dass jeder Server-Schluessel in ko.json steht, haelt der Block davor
+// ueber de.json und die Vollstaendigkeits-Guards der Locales).
+test('Server-Schluessel: kein ko-Text behaelt in der translate() des Servers eine Doppelform hinter Hangul', () => {
   const wrong = [];
-  for (const key of keys.keys()) {
-    const template = ko.get(key);
-    if (typeof template !== 'string') { wrong.push(`${key}: fehlt in ko.json`); continue; }
+  let checked = 0;
+  for (const [key, template] of ko) {
+    if (typeof template !== 'string') continue;
     for (const value of ['지우', '민준']) {
       const params = Object.fromEntries([...template.matchAll(/\{\{(\w+)\}\}/g)].map((m) => [m[1], value]));
       const got = translate('ko', key, params);
@@ -645,11 +648,13 @@ test('Server-Schluessel: kein ko-Text, den der Server ruft, behaelt eine Doppelf
         // Eine Doppelform direkt hinter einem Platzhalter (samt Anfuehrungszeichen).
         // Maskiert wird ueber den Helfer selbst - keine zweite Escape-Regel.
         const behindPlaceholder = new RegExp(`\\}\\}${CLOSING_QUOTES}*(?:${buildFormPattern([form]).source})`);
-        if (behindPlaceholder.test(template) && got.includes(form)) {
-          wrong.push(`${key} (${value}) -> ${got}`);
+        if (behindPlaceholder.test(template)) {
+          checked += 1;
+          if (got.includes(form)) wrong.push(`${key} (${value}) -> ${got}`);
         }
       }
     }
   }
   assert.deepEqual(wrong, []);
+  assert.ok(checked > 0, 'kein blinder Lauf: ko.json hat Doppelformen hinter Platzhaltern');
 });

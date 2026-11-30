@@ -14,7 +14,7 @@ process.env.DB_PATH = ':memory:';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import express from 'express';
-import bcrypt from 'bcrypt';
+import crypto from 'node:crypto';
 
 const dbmod = await import('../server/db.js');
 const { default: splitRouter } = await import('../server/routes/split-expenses.js');
@@ -763,16 +763,16 @@ test('POST members via contact_id: zwei gleichzeitige Anfragen legen EINEN Gast 
 // Verwalterrecht, Kontakt -, muss NACH ihm noch einmal gelesen werden, in
 // derselben synchronen Transaktion wie das Schreiben. Sonst bleibt ein Gast
 // ohne Gruppe zurueck oder ein entzogenes Recht schreibt trotzdem.
-// Der Eingriff laeuft GENAU beim Start des Hashes: `bcrypt.hash` wird fuer
+// Der Eingriff laeuft GENAU beim Start des Hashes: `crypto.argon2` wird fuer
 // einen Aufruf umhuellt (server/utils/password.js liest die Methode erst beim
 // Aufruf vom geteilten Modulobjekt). Kein Timer - ein langsamer Runner liefe
 // sonst still vor der Vorpruefung in den Eingriff und maesse die Vorpruefung
 // statt der Neupruefung. Dass der Eingriff lief, prueft die Naht selbst.
 async function duringHash(action, request) {
-  const original = bcrypt.hash;
+  const original = crypto.argon2;
   let ran = false;
-  bcrypt.hash = function hashWithIntervention(...args) {
-    bcrypt.hash = original;
+  crypto.argon2 = function hashWithIntervention(...args) {
+    crypto.argon2 = original;
     ran = true;
     action();
     return original.apply(this, args);
@@ -780,7 +780,7 @@ async function duringHash(action, request) {
   try {
     return await request();
   } finally {
-    bcrypt.hash = original;
+    crypto.argon2 = original;
     assert.ok(ran, 'der Eingriff lief waehrend des Hashes');
   }
 }
@@ -2425,7 +2425,7 @@ test('Serie: budget_category wird gespeichert, ein PUT ohne sie laesst sie stehe
 // Kategorie mitschickt.
 test('eine Budget-Kategorie, die nur Aufteilungs-Ausgaben oder Serien tragen, ist in Benutzung und laesst sich nicht loeschen', async () => {
   const { categoryInUseCount } = await import('../server/routes/budget/helpers.js');
-  const { default: catRouter } = await import('../server/routes/budget/categories.js');
+  const { createBudgetApp } = await import('./budget-app.js');
   const insertCategory = db.prepare("INSERT INTO budget_categories (key, name, type, sort_order) VALUES (?, ?, 'expense', 900)");
   insertCategory.run('split_only_expense', 'Nur Aufteilung');
   insertCategory.run('split_only_series', 'Nur Serie');
@@ -2444,15 +2444,16 @@ test('eine Budget-Kategorie, die nur Aufteilungs-Ausgaben oder Serien tragen, is
   assert.equal(categoryInUseCount(db, 'split_only_expense'), 1, 'die Ausgabe zaehlt');
   assert.equal(categoryInUseCount(db, 'split_only_series'), 1, 'die Serie zaehlt');
 
-  const budgetApp = express();
-  budgetApp.use(express.json());
-  budgetApp.use((req, _res, next) => { req.authUserId = OWNER; req.authRole = 'member'; req.session = { userId: OWNER, role: 'member' }; next(); });
-  budgetApp.use('/', catRouter);
+  // At its real prefix with the central error handler (#2810).
+  const budgetApp = await createBudgetApp({
+    mount: ['budget'],
+    auth: (req, _res, next) => { req.authUserId = OWNER; req.authRole = 'member'; req.session = { userId: OWNER, role: 'member' }; next(); },
+  });
   const budgetServer = budgetApp.listen(0, '127.0.0.1');
   await new Promise((r) => budgetServer.on('listening', r));
   try {
     for (const key of ['split_only_expense', 'split_only_series']) {
-      const res = await fetch(`http://127.0.0.1:${budgetServer.address().port}/categories/${key}`, { method: 'DELETE' });
+      const res = await fetch(`http://127.0.0.1:${budgetServer.address().port}/api/v1/budget/categories/${key}`, { method: 'DELETE' });
       assert.equal(res.status, 409, `${key} ist in Benutzung`);
       assert.equal((await res.json()).reason, 'category_in_use');
       assert.ok(db.prepare('SELECT 1 FROM budget_categories WHERE key = ?').get(key), `${key} steht noch`);
