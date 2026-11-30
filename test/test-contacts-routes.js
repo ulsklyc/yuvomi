@@ -574,6 +574,60 @@ try {
     const one = (await jget(`${base}/${linked.body.data.id}`)).body.data;
     assert(one.birthday_id === Number(bid), `Detail: birthday_id ${one.birthday_id}`);
   });
+
+  // ------------------------------------------------------------------
+  // #2981 / #2906: Sammel-Loeschen und Sammel-Import. Je Kontakt eine
+  // Anfrage lief bei ~1100 Kontakten in das Limit von 300 Anfragen pro
+  // Minute; ein Teil blieb stehen, der Rest scheiterte mit 429.
+  // ------------------------------------------------------------------
+  await asyncTest('DELETE / mit { ids } loescht die genannten Kontakte in einer Anfrage, Haushaltsmitglieder bleiben', async () => {
+    const ids = [];
+    for (let i = 0; i < 3; i++) ids.push((await jsend(base, 'POST', { name: `Sammel ${i}` })).body.data.id);
+    const bulkFamUser = database.prepare(
+      "INSERT INTO users (username, display_name, password_hash, avatar_color, role) VALUES ('contacts-bulk-fam', 'Sammel Familie', 'x', '#007AFF', 'member')"
+    ).run().lastInsertRowid;
+    const famId = Number(database.prepare("INSERT INTO contacts (name, category, family_user_id) VALUES ('Sammel Familie', 'misc', ?)").run(bulkFamUser).lastInsertRowid);
+    const keepId = (await jsend(base, 'POST', { name: 'Sammel bleibt' })).body.data.id;
+    const gone = 999999;
+    const res = await jsend(base, 'DELETE', { ids: [...ids, famId, gone] });
+    assert(res.status === 200, `Status ${res.status} ${JSON.stringify(res.body)}`);
+    assert(res.body.data.deleted === 3, `deleted ${JSON.stringify(res.body.data)}`);
+    assert(JSON.stringify(res.body.data.kept) === JSON.stringify([famId]), `kept ${JSON.stringify(res.body.data.kept)}`);
+    const left = database.prepare('SELECT id FROM contacts WHERE id IN (?, ?, ?, ?, ?)').all(...ids, famId, keepId).map((/** @type {any} */ r) => r.id);
+    assert(JSON.stringify(left.sort((/** @type {number} */ a, /** @type {number} */ b) => a - b)) === JSON.stringify([famId, keepId].sort((a, b) => a - b)), `uebrig ${JSON.stringify(left)}`);
+  });
+
+  await asyncTest('DELETE / ohne ids oder mit mehr als 500 ids -> 400', async () => {
+    assert((await jsend(base, 'DELETE', {})).status === 400, 'ohne ids');
+    assert((await jsend(base, 'DELETE', { ids: [] })).status === 400, 'leere Liste');
+    const many = Array.from({ length: 501 }, (_, i) => i + 1);
+    assert((await jsend(base, 'DELETE', { ids: many })).status === 400, '501 ids');
+  });
+
+  await asyncTest('POST /import legt viele Kontakte in einer Anfrage an und nennt Fehler je Eintrag', async () => {
+    const res = await jsend(`${base}/import`, 'POST', { contacts: [
+      { name: 'Import Eins', birthday: '1980-01-02', phones: [{ label: 'mobile', value: '+491701234567', isPrimary: true }] },
+      { name: 'x'.repeat(5000) },
+      { firstName: 'Import', lastName: 'Zwei', birthday: '2000-03-04', birthday_year_unknown: true },
+      { name: 'Import Drei', category: 'gibt-es-nicht' },
+    ] });
+    assert(res.status === 201, `Status ${res.status} ${JSON.stringify(res.body)}`);
+    const { created, failed } = res.body.data;
+    assert(created.length === 2, `created ${created.length}`);
+    assert(created[0].name === 'Import Eins' && created[0].phones?.length === 1, `erster ${JSON.stringify(created[0])}`);
+    assert(created[1].name === 'Import Zwei' && created[1].birthday_year_unknown === 1, `zweiter ${JSON.stringify(created[1])}`);
+    assert(JSON.stringify(failed.map((/** @type {any} */ f) => f.index)) === '[1,3]', `failed ${JSON.stringify(failed)}`);
+    assert(failed[0].reason === 'contacts_name_too_long' && failed[0].params?.limit > 0, `Grund ${JSON.stringify(failed[0])}`);
+    assert(typeof failed[1].error === 'string', `Fehlertext ${JSON.stringify(failed[1])}`);
+    const stored = database.prepare("SELECT COUNT(*) AS n FROM contacts WHERE name IN ('Import Eins', 'Import Zwei')").get().n;
+    assert(stored === 2, `gespeichert ${stored}`);
+  });
+
+  await asyncTest('POST /import ohne contacts oder mit mehr als 200 -> 400', async () => {
+    assert((await jsend(`${base}/import`, 'POST', {})).status === 400, 'ohne contacts');
+    const many = Array.from({ length: 201 }, (_, i) => ({ name: `Viele ${i}` }));
+    assert((await jsend(`${base}/import`, 'POST', { contacts: many })).status === 400, '201 Kontakte');
+  });
 } finally {
   server.close();
   try { fs.unlinkSync(process.env.DB_PATH); } catch { /* egal */ }

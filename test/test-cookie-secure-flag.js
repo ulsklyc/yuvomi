@@ -102,14 +102,18 @@ test('die Schreibweise steht nur einmal im Haus', async () => {
   // oben deckt `/auth/me` ab, dieser Fall deckt die sechs Geschwister. Eine
   // zweite invertierte Stelle waere sonst erst dann aufgefallen, wenn jemand
   // sie im Browser bemerkt - so wie diese.
+  // Die Auth-Schicht liest der Scanner ganz (server/auth.js samt
+  // server/auth/, test/helpers/auth-sources.js): Abschnitt G zerlegt sie, und
+  // eine Stelle, die in ein Modul wandert, bleibt so im Blick.
   const { readFileSync } = await import('node:fs');
-  const dateien = [
-    'server/auth.js', 'server/index.js',
-    'server/middleware/csrf.js', 'server/services/display-accounts.js',
+  const { readAuthSources } = await import('./helpers/auth-sources.js');
+  const quellen = [
+    ...readAuthSources(),
+    ...['server/index.js', 'server/middleware/csrf.js', 'server/services/display-accounts.js']
+      .map((path) => ({ path, text: readFileSync(new URL(`../${path}`, import.meta.url), 'utf8') })),
   ];
   const abweichungen = [];
-  for (const datei of dateien) {
-    const quelle = readFileSync(new URL(`../${datei}`, import.meta.url), 'utf8');
+  for (const { path: datei, text: quelle } of quellen) {
     quelle.split('\n').forEach((zeile, i) => {
       if (!zeile.includes('SESSION_SECURE')) return;
       if (zeile.trimStart().startsWith('//')) return;

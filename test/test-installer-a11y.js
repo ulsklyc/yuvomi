@@ -1321,6 +1321,12 @@ test('die Pruefseite hat Gruppen mit Aendern-Link und keine Strich-Zeile', () =>
     assert.notEqual(c.textContent, 'T:review.notSetUp', `${id} meldet "Nicht eingerichtet", obwohl alles eingerichtet ist`);
     assert.equal(c.parentElement.classes.has('rv-row--unset'), false, `${id} bleibt gedaempft`);
   }
+
+  // Anmeldung mit Home Assistant statt OIDC: dieselbe Zeile, mit der Adresse
+  // als Wert (wie die WebDAV-Zeilen) statt "Nicht eingerichtet".
+  run({ host: 'nas.local', port: '3000', tz: 'Europe/Berlin', HOMEASSISTANT_URL: 'https://ha.example.test' });
+  assert.equal(cells.get('rv-oidc').textContent, 'https://ha.example.test');
+  assert.equal(cells.get('rv-oidc').parentElement.classes.has('rv-row--unset'), false);
 });
 
 /* Die Akkordeon-Abzeichen standen fuer immer auf "Optional" - gcal-badge und
@@ -1332,7 +1338,7 @@ test('die Akkordeon-Abzeichen zeigen "Eingerichtet", sobald ihre Felder stehen',
   for (const c of cards) {
     const setup = c[1].match(/data-setup="([^"]+)"/)?.[1];
     assert.ok(setup, `Akkordeon ohne data-setup: ${c[0]}`);
-    for (const id of setup.split(/\s+/)) assert.match(html, new RegExp(`id="${id}"`), `data-setup nennt unbekanntes Feld ${id}`);
+    for (const id of setup.split(/[\s|]+/).filter(Boolean)) assert.match(html, new RegExp(`id="${id}"`), `data-setup nennt unbekanntes Feld ${id}`);
   }
   // Ein data-i18n am Abzeichen setzte es bei jedem Sprachwechsel auf "Optional" zurueck.
   assert.doesNotMatch(html, /class="toggle-badge"[^>]*data-i18n=/, 'ein Abzeichen traegt data-i18n und verliert beim Sprachwechsel seinen Zustand');
@@ -1363,6 +1369,18 @@ test('die Akkordeon-Abzeichen zeigen "Eingerichtet", sobald ihre Felder stehen',
   assert.equal(gcal.b.textContent, 'common.setUp');
   assert.equal(gcal.b.dataset.state, 'set');
   assert.equal(backup.b.textContent, 'common.setUp', 'ein angehakter Schalter richtet seine Karte nicht ein');
+
+  // Zwei Wege in einer Karte ("a b | c", SSO): einer genuegt.
+  /** @type {Record<string, { type: string, value: string }>} */
+  const ssoFields = { 'oidc-issuer': { type: 'url', value: '' }, 'ha-url': { type: 'url', value: '' } };
+  const sso = mk('oidc-issuer | ha-url');
+  const refreshSso = new Function('document', '$', 't', `${fnSource('refreshBadges')}; return refreshBadges;`)(
+    { querySelectorAll: () => [sso.card] }, (/** @type {string} */ id) => ssoFields[id], (/** @type {string} */ key) => key);
+  refreshSso();
+  assert.equal(sso.b.textContent, 'common.optional');
+  ssoFields['ha-url'].value = 'https://ha.example.test';
+  refreshSso();
+  assert.equal(sso.b.textContent, 'common.setUp', 'Home Assistant allein richtet die SSO-Karte nicht ein');
 });
 
 /* Einstellungen als Inset-Gruppen wie in der App: kein Feld und kein Akkordeon

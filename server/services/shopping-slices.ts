@@ -82,6 +82,24 @@ const passThrough: SliceGuard = (_name, read) => read();
 /**
  * The shopping blocks of the overview.
  *
+ * THE LIST SELECTION (`shopping_list`, #1818 from D#1624) BELONGS TO THE TILE
+ * ONLY, at the source: it fills a field of its own (`shoppingTile`) and leaves
+ * `shoppingLists`, `shoppingOpenCount` and `shoppingOpenLists` alone. Unlike
+ * tasks and notes, where a selection means the whole overview, shopping speaks
+ * outside the tile as a NUMBER ("n open" on the today sheet, on the wall, in the
+ * navigation), read from the same data; the first version filtered the shared
+ * fields, and a wall tablet whose household default picked one list showed
+ * "1 open" with fourteen. Inside the tile the selection applies BEFORE the cap,
+ * to list and number alike.
+ *
+ * Checked against the table, not just the shape: a list that is gone drops out
+ * of the selection, and if none is left the request counts as unfiltered (no
+ * selection means "all"), so a deleted list in a saved layout neither empties
+ * nor breaks the tile, and nonsense (`abc`, `-1`, an invented id) answers like
+ * no parameter. List ids are AUTOINCREMENT: a deleted id never returns as
+ * another list. Shopping lists have no row visibility; the route reads the
+ * selection only when the module is open to the person.
+ *
  * @param db      the connection of the request
  * @param _actor  the row reader of the request (shopping has no row rule)
  * @param _ctx    today, zone and now of the request (no block needs them)
