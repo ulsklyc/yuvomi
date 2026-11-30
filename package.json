@@ -674,7 +674,7 @@
     "test:preferences-countdown-grace": "node --loader ./test/test-browser-loader.mjs --test test/test-preferences-countdown-grace.js",
     "test:sync-target": "node --test test/test-sync-target.js",
     "test:calendar-sync-target-hint": "node --loader ./test/test-browser-loader.mjs --test test/test-calendar-sync-target-hint.js",
-    "test:installer-schema": "node --test test/test-installer-schema.js",
+    "test:installer-schema": "node scripts/with-env.mjs DB_PATH=:memory: node --test test/test-installer-schema.js",
     "test:installer-env-write": "node --test test/test-installer-env-write.js",
     "test:installer-static": "node --test test/test-installer-static.js",
     "test:installer-i18n": "node --test test/test-installer-i18n.js",
