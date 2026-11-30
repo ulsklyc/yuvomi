@@ -177,7 +177,7 @@ export function buildPasskeyRoutes(targetRouter: TargetRouter, { requireAuth, lo
     } catch (error) { passkeyAuthFailure(req, res, error, 'registration'); }
   });
 
-  targetRouter.delete('/passkeys/:id', requireAuth, csrfMiddleware, validateRequest(), recentPasskeySession, passkeyOrigin, (req: PasskeyRequest, res: PasskeyResponse, next: (error: unknown) => void) => {
+  targetRouter.delete('/passkeys/:id', requireAuth, csrfMiddleware, recentPasskeySession, passkeyOrigin, validateRequest(), (req: PasskeyRequest, res: PasskeyResponse, next: (error: unknown) => void) => {
     try {
       const id = Number(req.params.id);
       if (!Number.isSafeInteger(id) || id <= 0 || !passkeys.remove(db.get(), req.authUserId, id)) return res.status(404).json({ error: 'Passkey not found.', code: 404 });

@@ -603,6 +603,21 @@ test('enabling TOTP retains passkeys and challenges both password and passkey si
   } finally {await first.close();await other.close();}
 });
 
+test('removing a passkey asks for the fresh proof before it reads the request: a malformed id without it is 403, not 400', async () => {
+  const { hashPassword }=await import('../server/utils/password.js');
+  const person=user(); const password='Remove-gate-order-password!'; await enroll(person);
+  database.prepare('UPDATE users SET password_hash=? WHERE id=?').run(await hashPassword(password),person.id);
+  const {route,close}=await httpFixture();
+  try {
+    await route('/login','POST',{username:person.username,password});
+    // TOTP enabled after the password sign-in: the session's proof is no longer enough.
+    database.prepare("INSERT INTO user_totp(user_id,secret,confirmed_at) VALUES (?,'JBSWY3DPEHPK3PXP','2026-01-01')").run(person.id);
+    const refused=await route('/passkeys/not-a-number','DELETE',{});
+    assert.equal(refused.status,403);
+    assert.equal(refused.data.reason,'passkey_reauth_required','the gates of the sibling routes come first, the schema after them');
+  } finally {await close();}
+});
+
 test('new passkeys need a fresh trusted MFA proof when TOTP became enabled after password sign-in', async () => {
   const { hashPassword }=await import('../server/utils/password.js');
   const person=user(); const password='Enrollment-MFA-password!'; const own=await enroll(person);
