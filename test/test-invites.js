@@ -531,12 +531,14 @@ test('die öffentlichen Routen liegen vor dem globalen requireAuth der App', asy
   try {
     const ask = (path, init) => fetch(`${server.baseUrl}/api/v1/auth${path}`, init);
     const preview = await ask('/invites/preview?token=unbekannt-0123456789');
-    assert.notEqual(preview.status, 401, 'die Einladungs-Vorschau ist ohne Anmeldung erreichbar');
+    assert.equal(preview.status, 200, 'die Einladungs-Vorschau ist ohne Anmeldung erreichbar');
+    assert.deepEqual(await preview.json(), { data: { valid: false } }, 'und der Router selbst antwortet');
     const accept = await ask('/invites/accept', {
       method: 'POST', headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ token: 'unbekannt-0123456789', password: 'geheim12345' }),
     });
-    assert.notEqual(accept.status, 401, 'das Annehmen einer Einladung ist ohne Anmeldung erreichbar');
+    assert.equal(accept.status, 400, 'das Annehmen einer Einladung ist ohne Anmeldung erreichbar');
+    assert.equal((await accept.json()).error, 'Invalid or expired token.', 'und der Router selbst prüft den Token');
     // Gegenprobe: dieselbe App verlangt die Anmeldung, wo der Router sie selbst prüft.
     assert.equal((await ask('/invites')).status, 401, 'die Einladungsliste bleibt hinter der Anmeldung');
   } finally {

@@ -19,6 +19,9 @@ import { tempDir } from '../tmp-dir.js';
 const ROOT = fileURLToPath(new URL('../..', import.meta.url));
 const SERVER = join(ROOT, 'server', 'index.js');
 
+/** How long a start may take before the suite gives up instead of hanging. */
+const START_TIMEOUT_MS = 30_000;
+
 const children = new Set();
 after(() => {
   for (const child of children) {
@@ -43,6 +46,9 @@ export async function startServerProcess({ env = {} } = {}) {
     BACKUP_ENABLED: 'false',
     DB_ENCRYPTION_AUTO_KEY: 'false',
     ...env,
+    // The start is recognised by an info line; a LOG_LEVEL of warn or error
+    // from the runner's environment would swallow it.
+    LOG_LEVEL: 'info',
   };
   delete childEnv.DB_ENCRYPTION_KEY;
   delete childEnv.NODE_TEST_CONTEXT;
@@ -51,6 +57,8 @@ export async function startServerProcess({ env = {} } = {}) {
   children.add(child);
   let output = '';
   const exited = new Promise((resolve) => child.once('exit', (code, signal) => resolve({ code, signal })));
+  /** @type {NodeJS.Timeout | undefined} */
+  let timer;
   const port = await new Promise((resolve, reject) => {
     const check = () => {
       const found = output.match(/Server running on port (\d+)/)?.[1];
@@ -61,7 +69,13 @@ export async function startServerProcess({ env = {} } = {}) {
     exited.then(({ code, signal }) => reject(
       new Error(`server ended before it listened (code ${code}, signal ${signal}):\n${output}`),
     ));
-  });
+    child.once('error', (err) => reject(new Error(`server could not be started: ${err.message}`)));
+    timer = setTimeout(() => {
+      child.kill('SIGKILL');
+      reject(new Error(`server did not listen within ${START_TIMEOUT_MS} ms:\n${output}`));
+    }, START_TIMEOUT_MS);
+    timer.unref();
+  }).finally(() => clearTimeout(timer));
   return {
     baseUrl: `http://127.0.0.1:${port}`,
     output: () => output,
