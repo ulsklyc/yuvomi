@@ -27,6 +27,7 @@ import {
   buildFormPattern,
   resolveKoreanParticles,
 } from '../public/utils/korean-particles.js';
+import { REMINDER_ORIGINS } from '../server/services/notifications.js';
 
 const LOCALE_DIR = new URL('../public/locales/', import.meta.url);
 const localeFile = (locale) => JSON.parse(readFileSync(new URL(`${locale}.json`, LOCALE_DIR), 'utf8'));
@@ -547,8 +548,8 @@ const de = flattenLocale(localeFile('de'));
  */
 const DYNAMIC_KEY_SITES = {
   // reminderPayload(): `translate(locale, origin.titleKey)` - die Titel der
-  // Herkunftstabelle REMINDER_ORIGINS in derselben Datei.
-  'services/notifications.js|origin.titleKey': (code) => [...code.matchAll(/\btitleKey:\s*'([^']+)'/g)].map((m) => m[1]),
+  // Herkunftstabelle REMINDER_ORIGINS, importiert statt aus dem Text geschnitten.
+  'services/notifications.js|origin.titleKey': () => Object.values(REMINDER_ORIGINS).map((o) => o.titleKey),
 };
 
 function serverSourceFiles(dir = SERVER_DIR, out = []) {

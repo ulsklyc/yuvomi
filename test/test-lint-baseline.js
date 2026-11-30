@@ -514,7 +514,7 @@ function serverSelectors() {
 /** @param {string} tag @returns {(s: Selector) => boolean} */
 const tagged = (tag) => (s) => s.message.startsWith(`${tag}:`);
 
-const SERVER_ONLY = ['CHANNEL-SEND', 'PUSH-SEND', 'RIGHTS-SQL', 'RIGHTS-MODULE', 'RIGHTS-ROW', 'SQL-IN-LIST', 'TX-DRIVER', 'DOC-CONTENT'];
+const SERVER_ONLY = ['CHANNEL-SEND', 'PUSH-SEND', 'RIGHTS-SQL', 'RIGHTS-MODULE', 'RIGHTS-ROW', 'SQL-IN-LIST', 'TX-DRIVER', 'DOC-CONTENT', 'HOUSEHOLD-ZONE'];
 /** @param {Selector} s */
 const serverOnly = (s) => SERVER_ONLY.some((tag) => tagged(tag)(s));
 
@@ -673,11 +673,11 @@ test('the nesting check lets through only an inner entry after its outer one tha
   assert.ok(!patternCovers('server/s/*-slices.ts', 'server/s/sub/x-slices.ts'), '* stays in one segment');
 });
 
-test('the timezone exception drops only the UTC selector', () => {
+test('the timezone exception drops only the UTC and the zone selectors', () => {
   const [, ...selectors] = serverSelectors();
   const kept = new Set(effectiveSelectors(CONFIG, 'server/utils/timezone.js').map((s) => JSON.stringify(s)));
   const lost = selectors.filter((s) => !kept.has(JSON.stringify(s)));
-  assert.deepEqual(lost, selectors.filter(tagged('UTC-DAY-KEY')));
+  assert.deepEqual(lost, selectors.filter((s) => tagged('UTC-DAY-KEY')(s) || tagged('HOUSEHOLD-ZONE')(s)));
 });
 
 test('each sender exception drops only its own sender selectors', () => {
@@ -709,7 +709,7 @@ test('no server/ file loses a sender, area or other selector it is not exempt fr
     if (file === 'server/services/channel-delivery.js') return channel;
     if (file === 'server/services/push.js') return push;
     if (PUSH_SENDERS.includes(file)) return push.filter((s) => s.selector.includes('sendPushToUser'));
-    if (file === 'server/utils/timezone.js') return byTags(['UTC-DAY-KEY']);
+    if (file === 'server/utils/timezone.js') return byTags(['UTC-DAY-KEY', 'HOUSEHOLD-ZONE']);
     // The migrations may move document content (#2956: DOC-CONTENT).
     if (file === 'server/db.js' || file.startsWith('server/migrations/')) return byTags([...RIGHTS_TAGS, 'SQL-IN-LIST', 'DOC-CONTENT']);
     if (RIGHTS_HOME.some((h) => file.startsWith(h.slice(0, -2)))) return byTags(RIGHTS_TAGS);
@@ -1039,6 +1039,16 @@ test('the TX-DRIVER fixture gives exactly its marked lines, withTx with options 
     // name, in a string and a comment, and the driver call under test/.
     assert.deepEqual(found, marked);
   } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('the HOUSEHOLD-ZONE fixture gives exactly its eight marked lines, its home and the tests stay silent (F16)', () => {
+  const { marked, found } = markedFixture('household-zone', 'zone', 'HOUSEHOLD-ZONE');
+  // serverTimeZone() bare and as a member, a null for householdTimeZone/todayKey with one and two
+  // arguments, two fixed zones, the UTC month of now.
+  assert.equal(marked.length, 8, 'the fixture marks eight spellings');
+  // Silent: a null as a default parameter, the words in a comment or string, 'UTC', the zone of
+  // a db, the month of a built date, slice(0, 4), server/utils/timezone.js and test/.
+  assert.deepEqual(found, marked);
 });
 
 test('TX-DRIVER is hard: a driver transaction in the server is red even with --init (phase 2, F6d)', () => {
