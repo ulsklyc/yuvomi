@@ -15,6 +15,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   it cannot open, and the wall still checked the widget right for these sources. On a display
   the wall now lets them through, as it already did for the module right. A module switched
   off for the household stays off, and the display's normal overview is unchanged. Thanks to @duntik for the fix.
+- **A task reminder without a lead time says so, at the lead time.** With the reminder switched on
+  and "None" chosen as lead time, saving the task said "Set a due date to enable task reminders.",
+  even when a date was set, and the line stood at the bottom of the dialog. The message now names
+  the missing lead time and stands under that field, which the dialog moves to. Thanks to @chris-david-scholz for the fix (#2705).
 
 ## [2.97.0] - 2026-11-30
 
@@ -1240,10 +1244,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   screen, and amounts up to four digits stay readable above their column. The number above
   a column is now always a whole amount, so a month total like €1,234.50 no longer runs into
   its neighbour; the exact amount is still shown in the visits and the report.
-- **A task reminder without a lead time says so, at the lead time.** With the reminder switched on
-  and "None" chosen as lead time, saving the task said "Set a due date to enable task reminders.",
-  even when a date was set, and the line stood at the bottom of the dialog. The message now names
-  the missing lead time and stands under that field, which the dialog moves to.
 
 ## [2.91.0] - 2026-11-15
 
