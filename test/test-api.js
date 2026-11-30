@@ -770,12 +770,13 @@ const serverSource = (rel) => readFileSync(new URL(rel, serverRoot), 'utf8');
 const EXPLAINED_REFUSALS = [
   // [Datei, Satzanfang, Grund] - der Grund steht hoechstens 160 Zeichen dahinter.
   ['middleware/csrf.js', 'Invalid CSRF token.', 'csrf_invalid'],
-  ['auth.js', 'A paired display cannot use the account routes.', 'display_account'],
-  ['auth.js', 'This account cannot sign in.', 'account_cannot_sign_in'],
-  ['auth.js', 'Password login is disabled.', 'password_login_disabled'],
-  ['auth.js', 'Only a signed-in browser session can sign out other sessions.', 'browser_session_required'],
-  ['auth.js', 'Setup has already been completed.', 'setup_completed'],
-  ['auth.js', 'Two-factor authentication is required for this household.', 'required'],
+  ['auth/require-auth.ts', 'A paired display cannot use the account routes.', 'display_account'],
+  ['auth/routes/passkeys.ts', 'This account cannot sign in.', 'account_cannot_sign_in'],
+  ['auth/routes/two-factor.ts', 'This account cannot sign in.', 'account_cannot_sign_in'],
+  ['auth/routes/login.ts', 'Password login is disabled.', 'password_login_disabled'],
+  ['auth/require-auth.ts', 'Only a signed-in browser session can sign out other sessions.', 'browser_session_required'],
+  ['auth/require-auth.ts', 'Setup has already been completed.', 'setup_completed'],
+  ['auth/routes/two-factor.ts', 'Two-factor authentication is required for this household.', 'required'],
   ['index.js', 'This account can only access Shared expenses.', 'split_guest_scope'],
   ['routes/tasks.js', 'This task is locked; only its creator and administrators can change it.', 'task_locked'],
   ['routes/tasks.js', 'A paired display can only tick a task off.', 'display_action'],
@@ -897,6 +898,7 @@ const REASONS_WITHOUT_SENTENCE = new Set([
 // Wiederholung oder eine verschwundene macht den Test rot. Was er NICHT prueft:
 // dass `at403` vollstaendig ist - das ist die Zusage dessen, der die Zeile schreibt.
 const REASONS_PASSED_THROUGH = new Map([
+  ['auth/routes/passkeys.ts: error.reason', { sites: 1, at403: [], why: 'Passkey audit metadata only; HTTP proof failures return literal passkey_failed at 400, never this log reason' }],
   ['routes/calendar/crud.js: error.code', { sites: 1, at403: [['not_authorized', 'services/calendar-occurrence-overrides.js']],
     why: 'sendCalendarOccurrenceError: 403 nur bei not_authorized, sonst 400/404/409' }],
   ['routes/calendar/crud.js: eligibility.reason', { sites: 1, at403: [], why: 'feste 400' }],
@@ -906,12 +908,17 @@ const REASONS_PASSED_THROUGH = new Map([
   ['routes/calendar/google.js: checked.reason', { sites: 1, at403: [], why: 'feste 400 (calendar_assignee_*)' }],
   ['routes/calendar/caldav.js: checked.reason', { sites: 1, at403: [], why: 'feste 400 (calendar_assignee_*)' }],
   ['routes/calendar/subscriptions.js: assignees.reason', { sites: 3, at403: [], why: 'feste 400 (calendar_assignee_*)' }],
+  // Dieselben Pruefungen nach dem Laden des Feeds (#2947, ImportRefusedAfterFeed
+  // in services/ics-subscription.js): dieselbe feste 400.
+  ['routes/calendar/subscriptions.js: err.answer.reason', { sites: 1, at403: [], why: 'feste 400 (calendar_assignee_*, calendar_selected_calendar_not_found)' }],
   ['services/calendar-occurrence-overrides.js: eligible ? null : \'ineligible_series\'', { sites: 1, at403: [],
     why: 'keine Antwort; wird zu error.code und reist mit 400' }],
   // authorize() (phase 2 B2): the Verdict type and the allowed verdict. No response:
   // in B2 every caller reads `allowed` only, no route sends the reason.
   ['authorize/modules.ts: string | null', { sites: 1, at403: [], why: 'keine Antwort; Typ des Verdict von authorize()' }],
   ['authorize/modules.ts: null', { sites: 1, at403: [], why: 'keine Antwort; das erlaubte Verdict von authorize()' }],
+  // server/db/backup.ts (phase 2 F3): the type of restoreError()'s parameter, no response.
+  ['db/backup.ts: string', { sites: 1, at403: [], why: 'keine Antwort; Typ des Parameters von restoreError()' }],
   ['routes/tasks.js: actor.reason', { sites: 1, at403: [['acting_person_no_access', 'services/display-acting.js']],
     why: 'displayActingPerson: 400 ohne Grund oder 403 mit diesem' }],
   ['routes/rewards.js: actor.reason', { sites: 1, at403: [['acting_person_no_access', 'services/display-acting.js']],
@@ -924,7 +931,6 @@ const REASONS_PASSED_THROUGH = new Map([
     why: 'requireFastingCapability wirft nur diesen' }],
   ['routes/split-expenses.js: err.reason', { sites: 1, at403: [],
     why: 'Refusal: ein Grund nur an 409 (email_in_use, group_archived); die 403 dort tragen keinen' }],
-  ['auth.js: err.code', { sites: 1, at403: [], why: 'feste 409 (2FA)' }],
   ['routes/system.js: backup?.lastError?.reason ?? null', { sites: 1, at403: [],
     why: 'Diagnose (Phase 1b F): Feld `backup.reason` einer festen 200, der Grund des letzten Backup-Fehlschlags aus der geschlossenen Menge' }],
   // Gravatar-Import: GravatarError traegt seinen Grund, die Route schlaegt den
@@ -933,7 +939,7 @@ const REASONS_PASSED_THROUGH = new Map([
   // und 409 (gravatar_stale) stehen als Literal an der Stelle, die des
   // Wandtabletts kommt mit Literal vom Riegel.
   // Die zweite Stelle ist die Logzeile daneben, keine Antwort.
-  ['auth.js: err.reason', { sites: 2, at403: [], why: 'Gravatar-Import: 400/404/413/415/502 oder 500, nie 403' }],
+  ['auth/routes/profile.ts: err.reason', { sites: 2, at403: [], why: 'Gravatar-Import: 400/404/413/415/502 oder 500, nie 403' }],
   ['routes/notes.js: result.reason', { sites: 1, at403: [], why: 'feste 409' }],
   // MCP (#2616): KEINE Antwort, sondern der fuer das LLM sichtbare Text eines
   // ToolError - `<error> [reason: <REASON>]`. Der Grund stammt aus der Antwort
@@ -947,7 +953,7 @@ const REASONS_PASSED_THROUGH = new Map([
   // Testmail. Beides reist an einer festen 400 bzw. in einer 200, nie an 403.
   ['routes/email.js: refusal.reason', { sites: 1, at403: [], why: 'emailConfigRefusal: feste 400' }],
   ['services/email.js: smtpFailureReason(err)', { sites: 1, at403: [], why: 'sendTest: in der 200-Antwort von POST /email/test' }],
-  ['routes/family.js: problem.reason', { sites: 1, at403: [], why: 'memberOrderProblem: feste 400; die 403 daneben sendet refuseAdmin' }],
+  ['routes/family.js: problem.reason', { sites: 1, at403: [], why: 'memberOrderProblem: feste 400; die 403 sendet requireAdmin vor der Route' }],
   // parseDataUrl (#1909): der Fall einer gewaehlten Datei (Typ, Inhalt, leer).
   ['routes/documents.js: parsed.reason', { sites: 1, at403: [], why: 'parseDataUrl: feste 400' }],
   // problemBody (#1909): der Grund einer Abo-Pruefung, nur bei genau einem Befund.
@@ -1005,7 +1011,12 @@ const REASONS_PASSED_THROUGH = new Map([
   // Restores und der Grund einer 4xx mit `expose` (HttpError). Heute wirft
   // keine Stelle eine HttpError mit 403; wer es tut, traegt den Grund hier ein.
   ['middleware/error-handler.js: err.reason', { sites: 2, at403: [], why: 'feste 503 (Restore) und die 4xx einer HttpError, heute keine 403' }],
-  ['middleware/restore-gate.js: RESTORE_IN_PROGRESS_REASON', { sites: 1, at403: [], why: '503 oder 409' }],
+  // validateRequest() (#2810): der Grund einer Schema-Absage kommt aus der
+  // Annotation `x-reason` am verletzten Schema-Knoten, sonst `validation`; der
+  // Status ist immer 400. Die zweite Stelle ist der Typ eines Parameters.
+  ["api/validate-request.ts: unique[0]?.reason ?? 'validation'", { sites: 1, at403: [], why: 'refusal(): feste 400' }],
+  ['api/validate-request.ts: string | undefined', { sites: 1, at403: [], why: 'keine Antwort; Parametertyp von withReason()' }],
+  ['middleware/restore-gate.js: RESTORE_IN_PROGRESS_REASON',{ sites: 1, at403: [], why: '503 oder 409' }],
   ['routes/weather.js: WEATHER_REASON.NOT_CONFIGURED', { sites: 1, at403: [], why: 'Antwort 200 ohne Daten' }],
   ['routes/weather.js: WEATHER_REASON.UPSTREAM_ERROR', { sites: 5, at403: [], why: 'Antwort 200 ohne Daten (Wetter 3x, Ortssuche 2x)' }],
   ['routes/rewards.js: item.name', { sites: 1, at403: [], why: 'Buchungstext im Punktekonto, keine Antwort' }],
@@ -1274,8 +1285,8 @@ test('auth.setup: schickt timezone mit, und laesst das Feld ohne Angabe weg', as
 
 test('OpenAPI beschreibt language und timezone als optionale Setup-Felder', () => {
   const schema = openApi.components.schemas.SetupRequest;
-  assert.equal(schema.properties.language?.type, 'string');
-  assert.equal(schema.properties.timezone?.type, 'string');
+  assert.deepEqual(schema.properties.language?.type, ['string', 'null']);
+  assert.deepEqual(schema.properties.timezone?.type, ['string', 'null']);
   assert.deepEqual(schema.required, ['username', 'display_name', 'password']);
   assert.ok(openApi.paths['/api/v1/auth/setup'].post.responses[400]);
 });

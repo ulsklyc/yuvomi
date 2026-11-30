@@ -70,6 +70,7 @@
         "errorRestoreInProgress": "지금 백업을 복원하는 중입니다. 변경 사항이 저장되지 않았습니다. 1분 후에 다시 시도하세요.",
         "errorTimeout": "연결 시간이 초과되었습니다. 다시 시도해 주세요.",
         "errorRateLimited": "지금 요청이 너무 많습니다. 잠시 기다린 후 다시 시도해 주세요.",
+        "errorTooLarge": "파일이 서버에 비해 너무 큽니다. Yuvomi가 리버스 프록시 뒤에서 실행된다면 프록시의 업로드 한도가 Yuvomi의 한도 이상이어야 합니다.",
         "requiredFields": "모든 필수 항목을 입력해 주세요.",
         "invalidInput": "잘못된 입력입니다.",
         "errorOfflineMutation": "오프라인 상태에서는 변경할 수 없습니다. 다시 연결해 주세요.",
@@ -127,7 +128,8 @@
         "transferUndone": "쇼핑 목록에서 삭제했습니다.",
         "transferSkipped": "{{count}}개는 이미 있었습니다.",
         "transferSkipped_one": "{{count}}개는 이미 있었습니다.",
-        "transferAllPresent": "모든 재료가 이미 목록에 있습니다."
+        "transferAllPresent": "모든 재료가 이미 목록에 있습니다.",
+        "errorTransferTooLarge": "한 번에 옮기기에는 재료가 너무 많습니다. 한꺼번에 옮기고 되돌릴 수 있는 것은 최대 {{limit}}개입니다."
     },
     "nav": {
         "dashboard": "개요",
@@ -1291,7 +1293,8 @@
         "localCalendarEdit": "캘린더 편집",
         "localCalendarNew": "새 캘린더",
         "manageSubscriptionsLink": "구독 및 동기화",
-        "cancelled": "취소됨"
+        "cancelled": "취소됨",
+        "errorSeriesChanged": "반복 일정이 방금 다른 곳에서 변경되었습니다. 다시 저장해 주세요."
     },
     "noteCategories": {
         "categories": "카테고리",
@@ -1423,6 +1426,7 @@
         "birthdaySuggestSameDate": "{{name}}과(와) 연결할까요? 생일은 같고 이름이 다릅니다.",
         "linkedToBirthday": "생일과 연결했습니다.",
         "birthdayHint": "생일 가져오기를 통해 캘린더에도 표시됩니다.",
+        "birthdayLinkedHint": "생일 모듈에서 가져온 날짜이며 그곳에서 변경합니다.",
         "phonePlaceholder": "+82 …",
         "phonePreview": "미리보기: {{value}}",
         "phoneImplausible": "이 번호는 불완전해 보입니다 - 그래도 저장됩니다.",
@@ -3379,6 +3383,11 @@
         "memberSsoOnlyLabel": "SSO 로그인만 허용",
         "memberSsoOnlyHint": "이 계정에는 비밀번호가 없습니다. 구성원은 SSO로만 로그인할 수 있습니다.",
         "memberSsoOnlyEditHint": "켜면 계정은 비밀번호를 잃고 SSO로만 들어옵니다. 끄려면 새 비밀번호를 설정해야 합니다.",
+        "memberHomeAssistantUserIdLabel": "Home Assistant 사용자 ID",
+        "memberHomeAssistantUserIdHint": "이 계정을 Home Assistant 사용자와 연결하여 Home Assistant로 로그인할 때 찾을 수 있게 합니다. ID는 Home Assistant의 설정 > 사람 > 사용자(고급 모드)에서 확인할 수 있습니다. 연결을 해제하려면 비워 두세요.",
+        "memberHomeAssistantUserIdInvalid": "Home Assistant 사용자 ID는 숫자와 a부터 f까지의 문자로 된 정확히 32자입니다.",
+        "memberHomeAssistantUserIdTaken": "이 Home Assistant 사용자는 이미 다른 구성원에 연결되어 있습니다.",
+        "memberHomeAssistantUnlinkNoPassword": "이 계정에는 비밀번호가 없어 Home Assistant 사용자를 제거할 수 없습니다. 먼저 비밀번호를 설정하세요.",
         "healthPreventionNotifyCaregiversLabel": "돌봄 제공자에게 알리기",
         "healthPreventionNotifyCaregiversHint": "돌봄 제공자는 앱을 열면 이미 기한이 된 항목을 볼 수 있습니다. 이 설정을 켜면 회원님의 이름이 포함된 푸시 알림도 함께 전송됩니다 - 돌봄 권한만으로는 알림이 발송되지 않으므로 기본값은 꺼짐입니다.",
         "healthPreventionNotifyCaregiversSaved": "알림 설정이 저장되었습니다.",
@@ -3628,7 +3637,8 @@
         "remoteErrorAuthFailed": "서버가 로그인을 거부했습니다. 사용자 이름과 비밀번호를 확인하세요.",
         "remoteErrorStatus": "서버가 상태 {{status}}(으)로 응답했습니다.",
         "remoteErrorUnreachable": "서버에 연결할 수 없습니다. 주소와 서버가 실행 중인지 확인하세요.",
-        "remoteErrorFailed": "서버 요청이 실패했습니다."
+        "remoteErrorFailed": "서버 요청이 실패했습니다.",
+        "caldavErrorAccountChanged": "계정이 방금 다른 곳에서 변경되었습니다. 다시 저장해 주세요."
     },
     "login": {
         "tagline": "다시 오신 것을 환영합니다. 우리 집의 모든 일을 한곳에서.",
@@ -3642,6 +3652,7 @@
         "hidePassword": "비밀번호 숨기기",
         "version": "v{{version}}",
         "loginWithSso": "SSO로 로그인",
+        "loginWithHomeAssistant": "Home Assistant로 로그인",
         "orDivider": "또는",
         "ssoError": "SSO 로그인에 실패했습니다. 다시 시도해 주세요.",
         "ssoNoAccount": "이 SSO 로그인에 해당하는 계정이 아직 없습니다. 가정의 관리자에게 문의해 주세요.",
@@ -4637,6 +4648,7 @@
         "deleteGroupConfirm": "이 빈 그룹을 삭제할까요? 지출이 있는 그룹은 보관해야 합니다.",
         "deleteGroupConfirmDetail": "구성원 목록, 기본 분담 방식, 반복 지출, 활동 기록이 영구히 사라집니다. 지출과 정산이 없으면 그룹은 비어 있는 것으로 봅니다.",
         "splitCurrentTotal": "현재 합계: {{total}}",
+        "exactSharesConverted": "정확한 분담액은 {{currency}} 기준({{amount}}에서 환산).",
         "statusLabel": "상태",
         "statusActive": "활성",
         "statusArchived": "보관됨",
@@ -6943,5 +6955,34 @@
         "body": "Yuvomi에는 이 브라우저가 아직 지원하지 않는 기능이 필요합니다. 데이터에는 영향이 없습니다.",
         "versions": "Yuvomi는 Chrome 및 Edge {{chrome}}, Firefox {{firefox}}, Safari {{safari}} 이상, iPhone과 iPad에서는 iOS {{ios}} 이상에서 작동합니다.",
         "action": "브라우저나 기기를 업데이트한 뒤 다시 시도하세요. 업데이트할 수 없다면 다른 브라우저에서 Yuvomi를 여세요."
+    },
+    "passkeys": {
+        "title": "패스키",
+        "hint": "지문, 얼굴 또는 기기 PIN으로 로그인하세요. 복구를 위해 비밀번호나 SSO를 유지하세요.",
+        "needsHttps": "패스키를 사용하려면 BASE_URL에 고정 HTTPS 주소를 설정해야 합니다.",
+        "unsupported": "이 브라우저나 연결은 패스키를 지원하지 않습니다. HTTPS에서 지원되는 브라우저를 사용하세요.",
+        "policy": "직접 로그인이 비활성화되어 있습니다. SSO를 사용하세요.",
+        "used": "마지막 사용: {{date}}",
+        "unused": "아직 사용하지 않음",
+        "removeNamed": "패스키 {{name}} 삭제",
+        "remove": "패스키 삭제",
+        "empty": "추가된 패스키가 없습니다.",
+        "name": "패스키 이름 (예: 내 휴대전화)",
+        "add": "패스키 추가",
+        "waiting": "기기의 안내를 따르세요.",
+        "added": "패스키를 추가했습니다.",
+        "cancelled": "요청이 취소되었거나 만료되었습니다. 준비되면 다시 시도하세요.",
+        "alreadyRegistered": "이미 등록된 패스키입니다. 다른 인증 장치를 선택하세요.",
+        "reauthenticate": "로그아웃 후 다시 로그인하고 5분 안에 패스키를 변경하세요.",
+        "failed": "패스키를 확인하지 못했습니다. 다시 시도하거나 다른 방법을 사용하세요.",
+        "tooManyAttempts": "시도 횟수가 너무 많습니다. 나중에 다시 시도하세요.",
+        "removeConfirm": "이 패스키를 삭제하고 다른 기기에서 로그아웃할까요? 이 기기에서는 로그인 상태가 유지됩니다.",
+        "signIn": "패스키로 로그인",
+        "reauthTitle": "본인 확인",
+        "reauthLead": "비밀번호 또는 기존 패스키로 확인하면 여기서 계속할 수 있습니다. 2단계 인증이 켜져 있으면 인증 코드도 입력하세요.",
+        "reauthFailed": "확인하지 못했습니다. 비밀번호 또는 패스키와 필요한 경우 2단계 인증 코드를 확인하세요.",
+        "confirmWithPasskey": "패스키로 확인",
+        "passwordChangeWarning": "비밀번호를 변경하면 모든 패스키가 삭제됩니다. 변경 후 다시 등록하세요.",
+        "removed": "패스키가 삭제되었습니다."
     }
 }

@@ -1,12 +1,10 @@
-<!-- version: 2.91.0 -->
-This update makes the backup card tell one time. On a server that runs in another time zone than your household, the card in Settings > Household > Backup and restore said "Daily at 02:00" above "Next backup 03:00" for the same run. The schedule now reads in your household's time zone, like the next backup below it.
+<!-- version: 2.97.0 -->
+You can now sign in with passkeys. Add one under Settings > Account and sign in with your phone, computer or security key, without an external identity provider. If two-factor authentication is on, Yuvomi still asks for a code. Changing your password removes your passkeys, and removing a passkey signs out your other devices. Passkeys need Yuvomi on a trusted HTTPS address.
 
-Four household settings are now for administrators only: the currency, the app name, the housekeeping payment tasks and the default length of new events. In the app, members never saw these controls; they could only be changed through the API. On the Appearance page members now see the household currency as a read-only row.
+Yuvomi can also use Home Assistant for sign-in. Once its address is configured (HOMEASSISTANT_URL), the sign-in page offers "Sign in with Home Assistant"; nothing needs to be registered in Home Assistant. Home Assistant sends no email address, so an administrator links existing members to their Home Assistant user in the member dialog. New accounts always start as members.
 
-A wall display now reads only the tasks and events the whole household sees, on every page and in every list, count and countdown. In the app a display could not be assigned to a task or an event, so nothing changes on a wall you have set up.
+Several fixes: a document larger than 1 MB uploads behind a reverse proxy with the example configuration, and a rejected upload now says that it was too large. Deleting many contacts at once or importing a large vCard file no longer runs into "Too many requests". Editing a contact shows the birthday from its linked Birthdays entry. A Mealie recipe sync keeps ingredient notes, linked recipe names and step headings; mirrored recipes are fetched again once. A failed database restore no longer shows the raw error text.
 
-If you use the API with your own scripts: every "administrators only" refusal now has the same answer, `403` with `reason: "admin_required"`. Scripts that compared the error text should read the `reason` instead.
+This update changes the database once on start. No action is needed from you.
 
-This update does not change the database. No action is needed from you.
-
-Full release notes are available at https://github.com/ulsklyc/yuvomi/releases/tag/v2.91.0
+Full release notes are available at https://github.com/ulsklyc/yuvomi/releases/tag/v2.97.0

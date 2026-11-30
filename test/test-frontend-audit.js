@@ -1645,7 +1645,9 @@ test('personal account leaf preserves self-profile, password, and logout contrac
   assert.match(source, /id: 'profile-birth-date',[\s\S]{0,200}describedBy: 'profile-error'/);
   const birthDateSrc = readFileSync(new URL('../public/utils/birth-date.js', import.meta.url), 'utf8');
   assert.match(birthDateSrc, /<yuvomi-datepicker id="\$\{esc\(id\)\}"[^>]*\$\{described\}/);
-  assert.match(source, /id="current-password"[^>]*aria-describedby="password-error"/);
+  const passwordDescriptions = source.match(/id="current-password"[^>]*aria-describedby="([^"]*)"/)?.[1]?.split(/\s+/) ?? [];
+  assert.ok(passwordDescriptions.includes('password-error'), 'the password field keeps its error association');
+  assert.ok(passwordDescriptions.includes('password-passkeys-hint'), 'the password field announces passkey revocation');
   assert.match(source, /id="new-password"[^>]*aria-describedby="password-error"/);
   assert.match(source, /id="confirm-password"[^>]*aria-describedby="password-error"/);
   assert.match(source, /role="alert"[^>]*>\$\{t\('settings\.loadError'\)\}/);
@@ -5312,10 +5314,14 @@ test('jeder Ein-Tipp-Transfer in eine fremde Liste ist rücknehmbar', () => {
   // Einkaufsartikel löscht, lässt die Zutaten für immer als „schon übertragen"
   // zurück - weder auf der Liste noch erneut übertragbar.
   const shoppingRoute = read('../server/routes/shopping.js');
-  const undoBlock = shoppingRoute.slice(shoppingRoute.indexOf("router.post('/items/undo-transfer'"));
+  // Nur die Undo-Route selbst: bis zum naechsten `router.` danach, sonst treffen
+  // die Pruefungen unten auch spaetere Routen der Datei.
+  const undoStart = shoppingRoute.indexOf("router.post('/items/undo-transfer'");
+  const undoEnd = shoppingRoute.indexOf('router.', undoStart + 1);
+  const undoBlock = shoppingRoute.slice(undoStart, undoEnd === -1 ? undefined : undoEnd);
   assert.match(undoBlock, /UPDATE meal_ingredients SET on_shopping_list = 0/,
     'das Undo muss das Zutaten-Flag mit zurücknehmen');
-  assert.match(undoBlock, /db\.get\(\)\.transaction\(/,
+  assert.match(undoBlock, /withTx\(db\.get\(\),/,
     'die Rücknahme ist eine Handlung und gehört in eine Transaktion');
 
   // Seitenbestand: jeder Transfer meldet über den geteilten Baustein - damit
@@ -6219,8 +6225,10 @@ test('die Küchen-Tab-Leiste trägt den Zustand des Kreislaufs', () => {
     'der Kitchen-Router muss gemountet sein');
   assert.match(read('../server/openapi/paths/kitchen.js'), /'\/api\/v1\/kitchen\/summary'/,
     'die Route muss in der OpenAPI-Spec stehen');
-  assert.match(route, /router\.get\('\/summary'[\s\S]*?try \{[\s\S]*?\} catch \(err\)/,
-    'jeder Route-Handler in try/catch (Hard Constraint)');
+  // Seit #2810 (Phase 2 E) beantwortet der zentrale Fehlerhandler einen
+  // unerwarteten Fehler; ein eigener catch mit 500 waere eine zweite Stelle.
+  assert.doesNotMatch(route, /status\(500\)/,
+    'ein unerwarteter Fehler geht an den zentralen Fehlerhandler (server/middleware/error-handler.js)');
 
   // `today` kommt vom Client: „abgelaufen" hängt am lokalen Kalendertag, der Server
   // rechnet in UTC. Dieselbe Entscheidung wie im Kopf von pantry-status.js.
@@ -11602,27 +11610,20 @@ test('split activity feed translates every type the backend writes', () => {
     'server/services/split-expenses-scheduler.js': read('../server/services/split-expenses-scheduler.js'),
     'scripts/seed-demo.js': read('../scripts/seed-demo.js'),
     // Migrationen, die selbst in expense_activity schreiben (v226:
-    // 'ledger_restored'). Gelesen wird jeder MIGRATIONS-Eintrag, der
+    // 'ledger_restored'). Gelesen wird jede Migrationsdatei, die
     // `INSERT INTO expense_activity` enthaelt - nicht die ganze db.js: dort
     // stehen Listen wie IN ('expense', 'expense_reversal', ...) oder
-    // ('admin', 'member'), die das Regex als Typen laese.
+    // ('admin', 'member'), die das Regex als Typen laese. Welche Dateien
+    // Migrationen sind, sagt server/migrations/index.ts (die Laufliste).
     ...(() => {
-      const db = read('../server/db.js');
-      const start = db.indexOf('const MIGRATIONS = [');
-      assert.ok(start !== -1, 'const MIGRATIONS = [ in server/db.js nicht gefunden');
-      const end = db.indexOf('\n];', start);
-      assert.ok(end !== -1, 'Ende von MIGRATIONS in server/db.js nicht gefunden');
-      const block = db.slice(start, end);
-      const entries = block.split(/\n  \{\n    version: /).slice(1);
-      // Jeder `version:`-Schluessel muss als eigener Eintrag zerlegt sein - ein
-      // anders formatierter Eintrag klebte sonst am Vorgaenger und fiele mit
-      // seinem Aktivitaetstyp still durch.
-      const versionKeys = (block.match(/\bversion:\s*\d+/g) || []).length;
-      assert.equal(entries.length, versionKeys, `MIGRATIONS-Zerlegung: ${entries.length} Eintraege, aber ${versionKeys} version-Schluessel`);
+      const index = read('../server/migrations/index.ts');
+      const files = [...index.matchAll(/^import m\d{4} from '\.\/(\d{4}\.ts)';$/gm)].map((m) => m[1]);
+      assert.ok(files.length >= 284, `server/migrations/index.ts nennt nur ${files.length} Migrationen - Leser passt nicht mehr`);
       const writers = {};
-      for (const entry of entries) {
+      for (const file of files) {
+        const entry = read(`../server/migrations/${file}`);
         if (!entry.includes('INSERT INTO expense_activity')) continue;
-        writers[`server/db.js (v${entry.match(/^\d+/)[0]})`] = entry;
+        writers[`server/migrations/${file}`] = entry;
       }
       assert.ok(Object.keys(writers).length >= 1, 'keine Migration schreibt in expense_activity - Zerlegung von MIGRATIONS passt nicht mehr');
       return writers;
@@ -17943,7 +17944,7 @@ test('das Mehr-Blatt zeichnet erst aus dem Speicher, dann nach (#868)', () => {
  * DIE DREI-TAGE-GRENZE STEHT AN ZWEI ENDEN UND MUSS DIESELBE SEIN (#868).
  *
  * Der Server zaehlt sie fuer den Startwert (`birthdaySoonCount` in
- * routes/dashboard.js), der Browser fuer die laufende Aktualisierung
+ * services/birthdays-slices.ts), der Browser fuer die laufende Aktualisierung
  * (`BIRTHDAY_BADGE_DAYS` in utils/nav-badges.js). Laufen sie auseinander,
  * springt die Zahl beim ersten Besuch der Geburtstagsseite - dieselbe Frage,
  * zwei Antworten, und keine davon sichtbar falsch.
@@ -17952,7 +17953,7 @@ test('das Mehr-Blatt zeichnet erst aus dem Speicher, dann nach (#868)', () => {
  */
 test('Server und Browser ziehen den Geburtstags-Schnitt beim selben Tag (#868)', () => {
   const client = read('../public/utils/nav-badges.js');
-  const server = read('../server/routes/dashboard.js');
+  const server = read('../server/services/birthdays-slices.ts');
 
   const c = /BIRTHDAY_BADGE_DAYS\s*=\s*(\d+)/.exec(client);
   assert.ok(c, 'BIRTHDAY_BADGE_DAYS ist nicht mehr auffindbar');
@@ -23197,6 +23198,7 @@ test('Zugangsdaten fremder Dienste bekommen kein Anmelde-Autofill', () => {
     'pages/login.js', 'pages/setup.js', 'pages/join.js', 'pages/reset-password.js',
     'pages/forgot-password.js', 'pages/split-expenses.js',
     'settings/pages/personal-account.js', 'settings/pages/admin-family.js',
+    'settings/passkeys.js', // Current Yuvomi password for inline reauthentication.
   ]);
   const root = fileURLToPath(new URL('../public/', import.meta.url));
   const offenders = [];

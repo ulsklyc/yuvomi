@@ -70,6 +70,7 @@
         "errorRestoreInProgress": "Se está restaurando una copia de seguridad en este momento. Tu cambio no se ha guardado, inténtalo de nuevo en un minuto.",
         "errorTimeout": "La conexión tardó demasiado. Por favor, inténtalo de nuevo.",
         "errorRateLimited": "Hay demasiadas solicitudes en este momento. Espera un momento y vuelve a intentarlo.",
+        "errorTooLarge": "El archivo es demasiado grande para el servidor. Si Yuvomi funciona detrás de un proxy inverso, su límite de subida debe ser al menos tan alto como el de Yuvomi.",
         "requiredFields": "Completa todos los campos obligatorios.",
         "invalidInput": "Entrada no válida.",
         "errorOfflineMutation": "No se pueden hacer cambios sin conexión. Vuelve a conectarte.",
@@ -127,7 +128,8 @@
         "transferUndone": "Eliminado de la lista de la compra.",
         "transferSkipped": "{{count}} ya estaban en ella.",
         "transferSkipped_one": "{{count}} ya estaba en ella.",
-        "transferAllPresent": "Todos los ingredientes ya están en la lista."
+        "transferAllPresent": "Todos los ingredientes ya están en la lista.",
+        "errorTransferTooLarge": "Son demasiados ingredientes a la vez. Como máximo se pueden pasar, y deshacer, {{limit}} juntos."
     },
     "nav": {
         "dashboard": "Inicio",
@@ -1273,7 +1275,8 @@
         "localCalendarEdit": "Editar calendario",
         "localCalendarNew": "Nuevo calendario",
         "manageSubscriptionsLink": "Suscripciones y sincronización",
-        "cancelled": "Cancelado"
+        "cancelled": "Cancelado",
+        "errorSeriesChanged": "La serie acaba de cambiarse en otro lugar. Vuelve a guardar."
     },
     "noteCategories": {
         "categories": "Categorías",
@@ -1404,6 +1407,7 @@
         "birthdaySuggestSameDate": "¿Vincular con {{name}}? Mismo cumpleaños, otro nombre.",
         "linkedToBirthday": "Vinculado al cumpleaños.",
         "birthdayHint": "También aparece en el calendario mediante la importación de cumpleaños.",
+        "birthdayLinkedHint": "Viene del módulo Cumpleaños y se cambia allí.",
         "phonePlaceholder": "+34 …",
         "phonePreview": "Vista previa: {{value}}",
         "phoneImplausible": "Este número parece incompleto - se guardará igualmente.",
@@ -3361,6 +3365,11 @@
         "memberSsoOnlyLabel": "Solo inicio de sesión con SSO",
         "memberSsoOnlyHint": "La cuenta no recibe contraseña. El miembro solo puede iniciar sesión con SSO.",
         "memberSsoOnlyEditHint": "Con el interruptor activado, la cuenta pierde su contraseña y solo entra mediante SSO. Para desactivarlo hay que establecer una contraseña nueva.",
+        "memberHomeAssistantUserIdLabel": "ID de usuario de Home Assistant",
+        "memberHomeAssistantUserIdHint": "Vincula esta cuenta a un usuario de Home Assistant para que el inicio de sesión con Home Assistant la encuentre. El ID está en Home Assistant en Ajustes > Personas > Usuarios (modo avanzado). Déjalo vacío para quitar el vínculo.",
+        "memberHomeAssistantUserIdInvalid": "Un ID de usuario de Home Assistant tiene exactamente 32 caracteres: dígitos y las letras de la a a la f.",
+        "memberHomeAssistantUserIdTaken": "Este usuario de Home Assistant ya está vinculado a otro miembro.",
+        "memberHomeAssistantUnlinkNoPassword": "Esta cuenta no tiene contraseña, así que no se puede quitar su usuario de Home Assistant. Establece primero una contraseña.",
         "healthPreventionNotifyCaregiversLabel": "Avisar a mis cuidadores",
         "healthPreventionNotifyCaregiversHint": "Quien te cuida ya ve lo que está pendiente al abrir la app. Esta opción además le envía una notificación push con tu nombre - desactivada por defecto, ya que el permiso de cuidado por sí solo no implica notificaciones.",
         "healthPreventionNotifyCaregiversSaved": "Ajuste de notificaciones guardado.",
@@ -3610,7 +3619,8 @@
         "remoteErrorAuthFailed": "El servidor rechazó el inicio de sesión. Comprueba el nombre de usuario y la contraseña.",
         "remoteErrorStatus": "El servidor respondió con el estado {{status}}.",
         "remoteErrorUnreachable": "No se puede acceder al servidor. Comprueba la dirección y si el servidor está en marcha.",
-        "remoteErrorFailed": "La solicitud al servidor ha fallado."
+        "remoteErrorFailed": "La solicitud al servidor ha fallado.",
+        "caldavErrorAccountChanged": "La cuenta acaba de cambiarse en otro lugar. Vuelve a guardar."
     },
     "login": {
         "tagline": "Bienvenido de nuevo. Tu hogar en un solo lugar.",
@@ -3624,6 +3634,7 @@
         "hidePassword": "Ocultar contraseña",
         "version": "v{{version}}",
         "loginWithSso": "Iniciar sesión con SSO",
+        "loginWithHomeAssistant": "Iniciar sesión con Home Assistant",
         "orDivider": "o",
         "ssoError": "Error al iniciar sesión con SSO. Inténtalo de nuevo.",
         "ssoNoAccount": "Todavía no hay ninguna cuenta aquí para este inicio de sesión con SSO. Ponte en contacto con la administración de tu hogar.",
@@ -4637,6 +4648,7 @@
         "deleteGroupConfirm": "¿Eliminar este grupo vacío? Los grupos con gastos deben archivarse.",
         "deleteGroupConfirmDetail": "La lista de miembros, el reparto predeterminado, los gastos recurrentes y el registro de actividad se pierden definitivamente. Un grupo cuenta como vacío sin gastos ni liquidaciones.",
         "splitCurrentTotal": "Total actual: {{total}}",
+        "exactSharesConverted": "Partes exactas en {{currency}}, convertidas de {{amount}}.",
         "statusLabel": "Estado",
         "statusActive": "Activo",
         "statusArchived": "Archivado",
@@ -6943,5 +6955,34 @@
         "body": "Yuvomi necesita algunas funciones que este navegador aún no tiene. Tus datos no se ven afectados.",
         "versions": "Yuvomi funciona desde Chrome y Edge {{chrome}}, Firefox {{firefox}} y Safari {{safari}}, y en iPhone y iPad desde iOS {{ios}}.",
         "action": "Actualiza el navegador o el dispositivo y vuelve a intentarlo. Si no es posible, abre Yuvomi en otro navegador."
+    },
+    "passkeys": {
+        "title": "Claves de acceso",
+        "hint": "Inicia sesión con tu huella, rostro o PIN del dispositivo. Conserva la contraseña o el SSO como alternativa.",
+        "needsHttps": "Las claves de acceso requieren una dirección HTTPS estable en BASE_URL.",
+        "unsupported": "Este navegador o conexión no admite claves de acceso. Usa un navegador compatible mediante HTTPS.",
+        "policy": "El inicio de sesión directo está desactivado. Usa el SSO.",
+        "used": "Último uso: {{date}}",
+        "unused": "Todavía no se ha usado",
+        "removeNamed": "Eliminar la clave {{name}}",
+        "remove": "Eliminar clave de acceso",
+        "empty": "Aún no hay claves de acceso.",
+        "name": "Nombre de la clave (por ejemplo, mi teléfono)",
+        "add": "Añadir clave de acceso",
+        "waiting": "Sigue las instrucciones de tu dispositivo.",
+        "added": "Clave de acceso añadida.",
+        "cancelled": "La solicitud se canceló o caducó. Puedes volver a intentarlo.",
+        "alreadyRegistered": "Esta clave ya está registrada. Elige otro autenticador.",
+        "reauthenticate": "Cierra sesión y vuelve a entrar. Después modifica las claves en un plazo de cinco minutos.",
+        "failed": "No se pudo verificar la clave. Reinténtalo o usa otro método de acceso.",
+        "tooManyAttempts": "Demasiados intentos. Vuelve a intentarlo más tarde.",
+        "removeConfirm": "¿Eliminar esta clave de acceso y cerrar sesión en tus otros dispositivos? Este dispositivo seguirá conectado.",
+        "signIn": "Entrar con una clave de acceso",
+        "reauthTitle": "Confirma tu identidad",
+        "reauthLead": "Confirma con tu contraseña o una clave de acceso existente para continuar aquí. Si tienes activada la autenticación de dos factores, introduce también su código.",
+        "reauthFailed": "La confirmación ha fallado. Comprueba tu contraseña o clave de acceso y, si se requiere, el código del segundo factor.",
+        "confirmWithPasskey": "Confirmar con una clave de acceso",
+        "passwordChangeWarning": "Cambiar tu contraseña elimina todas tus claves de acceso. Vuelve a añadirlas después.",
+        "removed": "Clave de acceso eliminada."
     }
 }

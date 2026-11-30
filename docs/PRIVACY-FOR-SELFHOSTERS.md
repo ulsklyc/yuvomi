@@ -89,7 +89,7 @@ Betreiber daraus resultieren.
 | OpenWeatherMap | `server/routes/weather.js` | nur wenn `OPENWEATHER_API_KEY` gesetzt | UK — Angemessenheitsbeschluss | empfohlen (siehe 2.2) |
 | CalDAV/CardDAV-Server | `server/services/caldav-sync.js`, `server/services/cardav-sync.js` | nur wenn Nutzer einen Sync konfiguriert | abhängig vom Provider | ja, bei kommerziellen Anbietern (siehe 2.3) |
 | Google-Kalender-Sync (REST-API) | `server/services/google-calendar.js` | nur nach OAuth-Verbindung | USA/Google; DPF-Status prüfen | ja (siehe 2.3) |
-| OIDC-Provider | `server/auth.js`, `server/services/oidc.js` | nur wenn konfiguriert | abhängig vom Provider | meistens ja (siehe 2.4) |
+| OIDC-Provider | `server/auth/routes/oidc.ts`, `server/services/oidc.js` | nur wenn konfiguriert | abhängig vom Provider | meistens ja (siehe 2.4) |
 | WebDAV-Backup | `server/services/backup-webdav.js` | nur wenn konfiguriert | abhängig vom Provider | ja, bei kommerziellen Anbietern (siehe 2.5) |
 | WebDAV-Dokumentspeicher | `server/services/document-storage.js` | nur wenn konfiguriert | abhängig vom Provider | ja, bei kommerziellen Anbietern (siehe 2.6) |
 | Google-Drive-Dokumentspeicher | `server/services/google-drive-storage.js` | nur nach OAuth-Verbindung und expliziter Auswahl | USA/Google; DPF-Status prüfen | ja (siehe 2.7) |
@@ -193,7 +193,9 @@ Betreiber daraus resultieren.
 
 ### 2.4 OIDC-Provider (Single Sign-On)
 
-- **Code-Stellen:** `server/auth.js`, `server/services/oidc.js`.
+- **Code-Stellen:** `server/auth/routes/oidc.ts`, `server/auth/oidc-accounts.ts`,
+  `server/services/oidc.js`; Anmeldung mit Home Assistant (v2.97.0)
+  `server/services/homeassistant-auth.js`.
 - **Aktiv nur, wenn:** du eine OIDC-Discovery-URL und Client-Credentials
   konfigurierst. Standard ist lokales Login.
 - **Was wird übertragen:** Login-Identifier (E-Mail, Username, Subject-ID),
@@ -628,7 +630,7 @@ Konfiguration so, dass du auf einen EU-Provider umstellen könntest.
 ### 2.20 Gravatar (Profilbild-Import)
 
 - **Code-Stellen:** `server/services/gravatar.js`, Route
-  `POST /api/v1/auth/me/avatar/gravatar` in `server/auth.js`, Knopf
+  `POST /api/v1/auth/me/avatar/gravatar` in `server/auth/routes/profile.ts`, Knopf
   „Gravatar verwenden" unter Einstellungen → Konto (Profilbild).
 - **Ab Werk aus.** Solange `GRAVATAR_BASE_URL` nicht gesetzt (oder leer) ist,
   geht nichts hinaus, und der Knopf wird gar nicht angezeigt.
@@ -679,7 +681,7 @@ IP/User-Agent protokolliert.
 
 - **Fehlgeschlagene/blockierte Login-Versuche** schreiben die **Client-IP**
   (`req.ip`) zusammen mit dem versuchten Benutzernamen und dem Grund
-  (`server/auth.js`). Zweck: Erkennung von Brute-Force-/Missbrauchsversuchen
+  (`server/auth/routes/login.ts`). Zweck: Erkennung von Brute-Force-/Missbrauchsversuchen
   (berechtigtes Interesse, Art. 6 Abs. 1 lit. f DSGVO).
 - Der **globale Error-Handler** (`server/index.js`) loggt **nur das
   Fehler-Objekt** (Name, Message, Stacktrace) — **keine** Client-IP und
@@ -775,7 +777,7 @@ konkrete Konfiguration ein und ergänze um eigene Verarbeitungen.
 
 | # | Bezeichnung | Zweck | Rechtsgrundlage | Kategorien Betroffener | Kategorien Daten | Empfänger | Drittland | Löschfrist | TOMs |
 |---|---|---|---|---|---|---|---|---|---|
-| 1 | Nutzerkonten / Authentifizierung | Login, Identifizierung | Art. 6 Abs. 1 lit. b | Nutzer der Instanz | E-Mail, Username, Passwort-Hash | <<OIDC-Provider falls aktiv>> | <<EU/Drittland>> | bis Account-Löschung | bcrypt-Hash (Cost 12), HTTPS |
+| 1 | Nutzerkonten / Authentifizierung | Login, Identifizierung | Art. 6 Abs. 1 lit. b | Nutzer der Instanz | E-Mail, Username, Passwort-Hash | <<OIDC-Provider falls aktiv>> | <<EU/Drittland>> | bis Account-Löschung | Argon2id-Hash (m=19456 KiB, t=2, p=1), HTTPS |
 | 2 | Kalender / Termine | Haushaltskoordination | Art. 6 Abs. 1 lit. b; bei Gesundheitsangaben im Freitext zusätzlich Art. 9 Abs. 2 lit. a | Nutzer, ggf. Eingeladene | Termintitel, Teilnehmer, Ort, Freitext-Notizen (ggf. Gesundheitsangaben) | CalDAV-Server, Google Calendar und/oder Outlook/Microsoft Graph (falls Sync) | <<je nach Anbieter; Google/Microsoft ggf. USA>> | bis Löschung durch Nutzer; Outlook-Push löscht erst im nächsten Sync-Lauf, beim Trennen gar nicht | TLS, AVV (für private Microsoft-Konten nicht abschließbar, siehe 2.16) |
 | 3 | Kontakte / CardDAV | Adressbuch | Art. 6 Abs. 1 lit. b/f | Nutzer, Kontakte | Name, Adresse, Telefon, E-Mail | CardDAV-Server (falls Sync) | <<je nach Anbieter>> | bis Löschung | TLS, AVV |
 | 4 | Wetter | Anzeige Vorhersage | Art. 6 Abs. 1 lit. b | Nutzer | Koordinaten/Ortsname | Open-Meteo (CH); ggf. OpenWeather (UK) | CH/UK Angemessenheit | sofort nach Anfrage | TLS |

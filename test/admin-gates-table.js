@@ -89,17 +89,25 @@ function middlewareRows(file, prefix, expect, routes) {
 /** @type {GateRow[]} */
 export const ROWS = [
   // --- auth router (/api/v1/auth, mounted before the /api/v1 gates) ---------
-  ...middlewareRows('server/auth.js', '/api/v1/auth', ADMIN_REQUIRED, [
+  ...middlewareRows('server/auth/routes/invites.ts', '/api/v1/auth', ADMIN_REQUIRED, [
     ['POST', '/invites', '/invites', {}],
     ['GET', '/invites'],
     ['DELETE', '/invites/:id', `/invites/${NO_ID}`],
+  ]),
+  ...middlewareRows('server/auth/routes/two-factor.ts', '/api/v1/auth', ADMIN_REQUIRED, [
     ['GET', '/2fa/overview'],
     ['PUT', '/2fa/require', '/2fa/require', {}],
+  ]),
+  ...middlewareRows('server/auth/routes/devices.ts', '/api/v1/auth', ADMIN_REQUIRED, [
     ['POST', '/users/:id/devices/sign-out', `/users/${NO_ID}/devices/sign-out`, {}],
+  ]),
+  ...middlewareRows('server/auth/routes/api-tokens.ts', '/api/v1/auth', ADMIN_REQUIRED, [
     ['GET', '/api-tokens'],
     ['POST', '/api-tokens', '/api-tokens', {}],
     ['DELETE', '/api-tokens/:id', `/api-tokens/${NO_ID}`],
     ['POST', '/api-tokens/:id/remove', `/api-tokens/${NO_ID}/remove`, {}],
+  ]),
+  ...middlewareRows('server/auth/routes/users.ts', '/api/v1/auth', ADMIN_REQUIRED, [
     ['POST', '/users', '/users', {}],
     ['PATCH', '/users/:id', `/users/${NO_ID}`, {}],
     ['DELETE', '/users/:id', `/users/${NO_ID}`],
@@ -177,6 +185,10 @@ export const ROWS = [
   ...middlewareRows('server/routes/permissions.js', '/api/v1/permissions', ADMIN_REQUIRED, [
     ['USE', '', ''],
   ]).map(useRow),
+  // The DMS router: until #2810 (group 8) eight inline gates, one per route.
+  ...middlewareRows('server/routes/dms.js', '/api/v1/documents/dms', ADMIN_REQUIRED, [
+    ['USE', '', '/accounts'],
+  ]).map(useRow),
   // --- document storage -------------------------------------------------------
   ...middlewareRows('server/routes/document-storage-google-drive.js', '/api/v1/documents/storage/google-drive', ADMIN_REQUIRED, [
     ['GET', '/auth'],
@@ -227,20 +239,39 @@ export const ROWS = [
     ['PUT', '/money/plans/:userId', `/money/plans/${NO_ID}`, {}],
     ['DELETE', '/money/plans/:userId', `/money/plans/${NO_ID}`],
   ]),
+  // Inline refuseAdmin() calls in the handlers until #2810: requireAdmin stands
+  // before validateRequest() now, so a member's invalid body is a 403, not a 400.
+  ...middlewareRows('server/routes/recipe-providers.js', '/api/v1/recipe-providers', ADMIN_REQUIRED, [
+    ['GET', '/accounts'],
+    ['POST', '/accounts', '/accounts', { provider: 'x', base_url: 5 }],
+    ['PATCH', '/accounts/:id', `/accounts/${NO_ID}`, { enabled: 'x' }],
+    ['DELETE', '/accounts/:id', `/accounts/${NO_ID}`],
+    ['POST', '/accounts/:id/test', `/accounts/${NO_ID}/test`, []],
+    ['POST', '/accounts/:id/sync', `/accounts/${NO_ID}/sync`, []],
+    ['POST', '/sync', '/sync', {}],
+  ]),
+  // An inline refuseAdmin() in the handler until #2810: it stands before
+  // validateRequest() now, so a member's invalid order is a 403, not a 400.
+  ...middlewareRows('server/routes/family.js', '/api/v1/family', ADMIN_REQUIRED, [
+    ['PATCH', '/members/reorder', '/members/reorder', { order: 'x' }],
+  ]),
   ...middlewareRows('server/routes/screensaver.js', '/api/v1/screensaver', ADMIN_REQUIRED, [
     ['GET', '/config'],
     ['PUT', '/config', '/config', { interval: 'x' }],
     ['POST', '/test', '/test', {}],
   ]),
 
+  // An assertAdmin() in the handler until #2810: requireAdmin stands before
+  // validateRequest() now, so a member's invalid body is a 403, not a 400.
+  ...middlewareRows('server/routes/housekeeping.js', '/api/v1/housekeeping', ADMIN_REQUIRED, [
+    ['POST', '/worker', '/worker', { daily_rate: 'x' }],
+  ]),
   // --- assertAdmin (housekeeping) ----------------------------------------------
   // A settled (paid) visit: assertMayTouchSettled() asks assertAdmin().
-  { form: 'assertAdmin', file: 'server/routes/housekeeping.js', key: 'POST /worker', method: 'POST',
-    path: '/api/v1/housekeeping/worker', body: {}, expect: ADMIN_REQUIRED },
   { form: 'assertAdmin', file: 'server/routes/housekeeping.js', key: 'POST /visits/:id/unpay', method: 'POST',
     path: (s) => `/api/v1/housekeeping/visits/${s.ids.paidVisit}/unpay`, body: {}, expect: ADMIN_REQUIRED },
   { form: 'assertAdmin', file: 'server/routes/housekeeping.js', key: 'PUT /visits/:id', method: 'PUT',
-    path: (s) => `/api/v1/housekeeping/visits/${s.ids.paidVisit}`, body: { daily_rate: 'x' }, expect: ADMIN_REQUIRED },
+    path: (s) => `/api/v1/housekeeping/visits/${s.ids.paidVisit}`, body: { date: '2026-02-30' }, expect: ADMIN_REQUIRED },
   { form: 'assertAdmin', file: 'server/routes/housekeeping.js', key: 'POST /visits/:id/pay', method: 'POST',
     path: (s) => `/api/v1/housekeeping/visits/${s.ids.paidVisit}/pay`, body: {}, expect: ADMIN_REQUIRED },
   { form: 'assertAdmin', file: 'server/routes/housekeeping.js', key: 'DELETE /visits/:id', method: 'DELETE',
@@ -283,9 +314,10 @@ export const ROWS = [
     path: (s) => `/api/v1/tasks/${s.ids.settledTask}`, body: { status: 'open' }, expect: ADMIN_REQUIRED },
   { form: 'inline', file: 'server/routes/tasks.js', key: 'PATCH /:id/status', method: 'PATCH',
     path: (s) => `/api/v1/tasks/${s.ids.settledTask}/status`, body: { status: 'open' }, expect: ADMIN_REQUIRED },
-  { form: 'inline', file: 'server/routes/tasks.js', key: 'GET /points/affected', method: 'GET',
+  // In front of validateRequest() (#2810): the invalid input meets the 403 first.
+  { form: 'requireAdmin', file: 'server/routes/tasks.js', key: 'GET /points/affected', method: 'GET',
     path: '/api/v1/tasks/points/affected?points=x', expect: ADMIN_REQUIRED },
-  { form: 'inline', file: 'server/routes/tasks.js', key: 'POST /points/rebase', method: 'POST',
+  { form: 'requireAdmin', file: 'server/routes/tasks.js', key: 'POST /points/rebase', method: 'POST',
     path: '/api/v1/tasks/points/rebase', body: { from: 'x', to: 'x' }, expect: ADMIN_REQUIRED },
   // A pending reward redemption of the member: fulfilling is for an admin.
   { form: 'inline', file: 'server/routes/rewards.js', key: 'PATCH /redemptions/:id', method: 'PATCH',
@@ -299,39 +331,14 @@ export const ROWS = [
   // A local calendar with a feed token: deleting it is for an admin.
   { form: 'inline', file: 'server/routes/calendar/local-calendars.js', key: 'DELETE /calendars/:id', method: 'DELETE',
     path: (s) => `/api/v1/calendar/calendars/${s.ids.feedCalendar}`, expect: FEED_ADMIN_ONLY },
-  .../** @type {[string, string, string, unknown?][]} */ ([
-    ['GET', '/accounts', '/accounts'],
-    ['POST', '/accounts', '/accounts', {}],
-    ['DELETE', '/accounts/:id', `/accounts/${NO_ID}`],
-    ['POST', '/accounts/:id/test', `/accounts/${NO_ID}/test`, {}],
-    ['GET', '/search', '/search'],
-    ['GET', '/thumbnail', '/thumbnail'],
-    ['POST', '/link', '/link', {}],
-    ['POST', '/push', '/push', {}],
-  ]).map(([method, key, path, body]) => ({
-    form: 'inline', file: 'server/routes/dms.js', key: `${method} ${key}`, method,
-    path: `/api/v1/documents/dms${path}`, ...(body ? { body } : {}), expect: ADMIN_REQUIRED,
-  })),
-  .../** @type {[string, string, string, unknown?][]} */ ([
-    ['GET', '/accounts', '/accounts'],
-    ['POST', '/accounts', '/accounts', {}],
-    ['PATCH', '/accounts/:id', `/accounts/${NO_ID}`, {}],
-    ['DELETE', '/accounts/:id', `/accounts/${NO_ID}`],
-    ['POST', '/accounts/:id/test', `/accounts/${NO_ID}/test`, {}],
-    ['POST', '/accounts/:id/sync', `/accounts/${NO_ID}/sync`, {}],
-    ['POST', '/sync', '/sync', {}],
-  ]).map(([method, key, path, body]) => ({
-    form: 'inline', file: 'server/routes/recipe-providers.js', key: `${method} ${key}`, method,
-    path: `/api/v1/recipe-providers${path}`, ...(body ? { body } : {}), expect: ADMIN_REQUIRED,
-  })),
-  { form: 'inline', file: 'server/routes/documents.js', key: 'GET /storage/config', method: 'GET',
-    path: '/api/v1/documents/storage/config', expect: ADMIN_REQUIRED },
-  { form: 'inline', file: 'server/routes/documents.js', key: 'PUT /storage/config', method: 'PUT',
-    path: '/api/v1/documents/storage/config', body: { selected_upload_backend: 'x' }, expect: ADMIN_REQUIRED },
-  { form: 'inline', file: 'server/routes/documents.js', key: 'POST /storage/test', method: 'POST',
-    path: '/api/v1/documents/storage/test', body: {}, expect: ADMIN_REQUIRED },
-  { form: 'inline', file: 'server/routes/family.js', key: 'PATCH /members/reorder', method: 'PATCH',
-    path: '/api/v1/family/members/reorder', body: { order: 'x' }, expect: ADMIN_REQUIRED },
+  // The document storage settings: until #2810 (group 8) inline in the handler,
+  // now requireAdmin in front of validateRequest(). The PUT row sends a body
+  // outside the schema: the member still meets the 403, not the 400.
+  ...middlewareRows('server/routes/documents.js', '/api/v1/documents', ADMIN_REQUIRED, [
+    ['GET', '/storage/config'],
+    ['PUT', '/storage/config', '/storage/config', { selected_upload_backend: 'x' }],
+    ['POST', '/storage/test', '/storage/test', {}],
+  ]),
 ];
 
 /**
@@ -355,13 +362,20 @@ export const MIXED = [
     reason: 'requester or admin may cancel a redemption (test:rewards-routes)' },
 ];
 
-/** The cases where an admin gets through (not 403), one per form. */
+/**
+ * The cases where an admin gets through (not 403), one per form.
+ * @type {Array<Pick<GateRow, 'form' | 'method' | 'path' | 'body'>>}
+ */
 export const ADMIN_PASSES = [
   { form: 'requireAdmin (shared)', method: 'GET', path: '/api/v1/backup/status' },
   { form: 'requireAdmin (shared, auth router)', method: 'GET', path: '/api/v1/auth/api-tokens' },
   { form: 'requireAdmin (former local copy)', method: 'GET', path: '/api/v1/screensaver/config' },
-  { form: 'assertAdmin', method: 'POST', path: '/api/v1/housekeeping/worker', body: {} },
-  { form: 'inline', method: 'GET', path: '/api/v1/recipe-providers/accounts' },
+  // A paid visit: the admin passes assertMayTouchSettled() and meets the calendar check (400), nothing is written.
+  { form: 'assertAdmin', method: 'PUT', path: (s) => `/api/v1/housekeeping/visits/${s.ids.paidVisit}`, body: { date: '2026-02-30' } },
+  { form: 'requireAdmin (route middleware)', method: 'GET', path: '/api/v1/recipe-providers/accounts' },
+  { form: 'requireAdmin (router.use)', method: 'GET', path: '/api/v1/documents/dms/accounts' },
+  // An admin meets the range check of the points (400), nothing is written.
+  { form: 'inline', method: 'GET', path: '/api/v1/tasks/points/affected?points=-1' },
   { form: 'inline (preferences)', method: 'PUT', path: '/api/v1/preferences', body: { countdown_grace_days: 3 } },
 ];
 
@@ -373,5 +387,7 @@ export const ADMIN_PASSES = [
 export const DEVICE_CASES = [
   { form: 'requireAdmin (shared)', method: 'GET', path: '/api/v1/backup/status', expect: DEVICE_CREDENTIAL },
   { form: 'requireAdmin (former local copy)', method: 'GET', path: '/api/v1/screensaver/config', expect: DEVICE_CREDENTIAL },
-  { form: 'inline', method: 'GET', path: '/api/v1/recipe-providers/accounts', expect: DEVICE_CREDENTIAL },
+  { form: 'requireAdmin (route middleware)', method: 'GET', path: '/api/v1/recipe-providers/accounts', expect: DEVICE_CREDENTIAL },
+  { form: 'requireAdmin (router.use)', method: 'GET', path: '/api/v1/documents/dms/accounts', expect: DEVICE_CREDENTIAL },
+  { form: 'inline', method: 'GET', path: '/api/v1/tasks/points/affected?points=1', expect: DEVICE_CREDENTIAL },
 ];

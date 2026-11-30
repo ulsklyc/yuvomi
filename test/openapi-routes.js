@@ -71,7 +71,7 @@ function routerFiles() {
  */
 function directAppRoutes() {
   return [...INDEX.matchAll(/app\.(get|post|put|patch|delete)\(\s*'(\/api\/v1[^']*)'/g)]
-    .map((m) => ({ verb: m[1], path: m[2].replace(/:(\w+)/g, '{$1}'), file: 'server/index.js', body: '' }));
+    .map((m) => ({ verb: m[1], path: m[2].replace(/:(\w+)/g, '{$1}'), file: 'server/index.js', body: '', mount: '', pattern: m[2] }));
 }
 
 /**
@@ -114,6 +114,16 @@ function routerSources(entry, prefix = '', seen = new Map()) {
     if (!file.includes(`${resolve(ROOT, 'server/routes')}${sep}`)) continue;
     routerSources(file, prefix, seen);
   }
+
+  // Die Routenmodule der Auth-Fassade (server/auth/routes/, #2810 Abschnitt G)
+  // legen ihre Routen ueber Builder auf den Router von server/auth.js: sie
+  // teilen dessen Praefix. Ohne diesen Zweig fiele der bewegte Teil des
+  // /auth-Zweigs still aus der Pruefung.
+  for (const m of src.matchAll(/import\s+\{[^}]+\}\s+from\s+'(\.[^']+\.ts)'/g)) {
+    const file = resolve(dirname(entry), m[1]);
+    if (!file.includes(`${resolve(ROOT, 'server/auth/routes')}${sep}`)) continue;
+    routerSources(file, prefix, seen);
+  }
   return seen;
 }
 
@@ -142,6 +152,9 @@ function routesIn(file, mount) {
     return {
       verb: m[1] === 'all' ? 'get' : m[1], path: full, file,
       body: handlerBody(src, m.index, matches[i + 1]?.index ?? src.length),
+      // Mount and pattern as Express sees them, unconverted: for test:validate-request,
+      // which resolves them the way the middleware does at runtime.
+      mount, pattern: m[2],
     };
   });
 }
