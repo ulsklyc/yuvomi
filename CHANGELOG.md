@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- **Completing a recurring task carries its reminder over to the next occurrence.** The next task got its title, due date, tags and subtasks, but no reminder, so "15 minutes before" had to be set again after every completion. The reminder keeps its distance to the due time in the household time zone, also across a daylight saving change. Thanks to @orshih6 for the fix (#2971).
+
 ## [2.97.0] - 2026-11-30
 
 ### Added
