@@ -191,6 +191,25 @@ test('429: errorSentence und unhandledErrorSentence sagen common.errorRateLimite
   }
 });
 
+// 413 HAT EINEN EIGENEN SATZ (#2973). Ein Reverse Proxy vor der App (nginx
+// laesst ohne client_max_body_size nur 1 MB durch) antwortet mit HTML, der
+// Rumpf ist dann `null`, und die Dokumente sagten "Unbekannter Fehler" - ohne
+// Hinweis, dass die Datei zu gross fuer eine Stelle unterwegs war. Ein Grund
+// mit eigenem Satz (etwa gravatar_too_large) bleibt bei diesem.
+test('413: errorSentence und unhandledErrorSentence sagen common.errorTooLarge, auch ohne Rumpf', async () => {
+  const { unhandledErrorSentence, errorSentence, errorSentenceWithDetail, CASE_MESSAGES } = await load();
+  const proxy = Object.assign(new Error('HTTP 413'), { status: 413, data: null });
+  assert.equal(errorSentence(proxy, 'common.unknownError'), 'common.errorTooLarge');
+  assert.equal(unhandledErrorSentence(proxy), 'common.errorTooLarge');
+  for (const reason of [undefined, 'some_future_reason', '__proto__', '']) {
+    const err = answer(413, 'Request body too large (max. 5 MB per file).', reason);
+    assert.equal(errorSentence(err, 'common.unknownError'), 'common.errorTooLarge', String(reason));
+    assert.equal(errorSentenceWithDetail(err, 'settings.frame'), 'common.errorTooLarge', String(reason));
+  }
+  const gravatar = CASE_MESSAGES.get('gravatar_too_large');
+  if (gravatar) assert.equal(errorSentence(answer(413, SERVER_TEXT, 'gravatar_too_large')), gravatar);
+});
+
 test('unhandledErrorSentence und errorSentence: ein bekannter Fall bekommt ueber beide denselben Satz', async () => {
   const { unhandledErrorSentence, errorSentence, CASE_MESSAGES, CASE_PARAMS, REFUSAL_MESSAGES } = await load();
   for (const [reason, key] of CASE_MESSAGES) {
@@ -287,7 +306,18 @@ test('jeder Fall hat seinen Satz in jeder Sprache, und der Server nennt ihn', ()
     // Toasts der Einstellungen (#1909). Abo-Quelle und Stichwort misst
     // test:sync-default-assignees bzw. test:tasks-errors, Outlook
     // test:calendar-routes, Mitglied entfernen test:user-deactivation.
-    '../server/routes/calendar/subscriptions.js', '../server/routes/calendar/outlook.js', '../server/auth.js',
+    '../server/routes/calendar/subscriptions.js', '../server/routes/calendar/outlook.js',
+    // Seit Abschnitt G stehen die SSO-only-Absagen in server/auth/users-shared.ts.
+    '../server/auth/users-shared.ts',
+    // Die Absagen von Anmeldung, Einrichtung, Reset, Einladungen und OIDC
+    // stehen seit G4 in den Routenmodulen, die von Passkeys, Zwei-Faktor,
+    // Geraeten und API-Tokens seit G5.
+    '../server/auth/routes/login.ts', '../server/auth/routes/reset.ts',
+    '../server/auth/routes/invites.ts', '../server/auth/routes/oidc.ts',
+    '../server/auth/routes/passkeys.ts', '../server/auth/routes/two-factor.ts',
+    '../server/auth/routes/devices.ts', '../server/auth/routes/api-tokens.ts',
+    // Kontenverwaltung und eigenes Konto seit G6.
+    '../server/auth/routes/users.ts', '../server/auth/routes/profile.ts',
     // Seite Wandtablets (#1909); die echte Antwort misst test:display-account.
     '../server/routes/displays.js',
     // Kalender-Sync und Kalender-Abos (#1909); die echte Antwort misst

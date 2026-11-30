@@ -89,7 +89,7 @@ Betreiber daraus resultieren.
 | OpenWeatherMap | `server/routes/weather.js` | nur wenn `OPENWEATHER_API_KEY` gesetzt | UK — Angemessenheitsbeschluss | empfohlen (siehe 2.2) |
 | CalDAV/CardDAV-Server | `server/services/caldav-sync.js`, `server/services/cardav-sync.js` | nur wenn Nutzer einen Sync konfiguriert | abhängig vom Provider | ja, bei kommerziellen Anbietern (siehe 2.3) |
 | Google-Kalender-Sync (REST-API) | `server/services/google-calendar.js` | nur nach OAuth-Verbindung | USA/Google; DPF-Status prüfen | ja (siehe 2.3) |
-| OIDC-Provider | `server/auth.js`, `server/services/oidc.js` | nur wenn konfiguriert | abhängig vom Provider | meistens ja (siehe 2.4) |
+| OIDC-Provider | `server/auth/routes/oidc.ts`, `server/services/oidc.js` | nur wenn konfiguriert | abhängig vom Provider | meistens ja (siehe 2.4) |
 | WebDAV-Backup | `server/services/backup-webdav.js` | nur wenn konfiguriert | abhängig vom Provider | ja, bei kommerziellen Anbietern (siehe 2.5) |
 | WebDAV-Dokumentspeicher | `server/services/document-storage.js` | nur wenn konfiguriert | abhängig vom Provider | ja, bei kommerziellen Anbietern (siehe 2.6) |
 | Google-Drive-Dokumentspeicher | `server/services/google-drive-storage.js` | nur nach OAuth-Verbindung und expliziter Auswahl | USA/Google; DPF-Status prüfen | ja (siehe 2.7) |
@@ -193,7 +193,9 @@ Betreiber daraus resultieren.
 
 ### 2.4 OIDC-Provider (Single Sign-On)
 
-- **Code-Stellen:** `server/auth.js`, `server/services/oidc.js`.
+- **Code-Stellen:** `server/auth/routes/oidc.ts`, `server/auth/oidc-accounts.ts`,
+  `server/services/oidc.js`; Anmeldung mit Home Assistant (v2.97.0)
+  `server/services/homeassistant-auth.js`.
 - **Aktiv nur, wenn:** du eine OIDC-Discovery-URL und Client-Credentials
   konfigurierst. Standard ist lokales Login.
 - **Was wird übertragen:** Login-Identifier (E-Mail, Username, Subject-ID),
@@ -628,7 +630,7 @@ Konfiguration so, dass du auf einen EU-Provider umstellen könntest.
 ### 2.20 Gravatar (Profilbild-Import)
 
 - **Code-Stellen:** `server/services/gravatar.js`, Route
-  `POST /api/v1/auth/me/avatar/gravatar` in `server/auth.js`, Knopf
+  `POST /api/v1/auth/me/avatar/gravatar` in `server/auth/routes/profile.ts`, Knopf
   „Gravatar verwenden" unter Einstellungen → Konto (Profilbild).
 - **Ab Werk aus.** Solange `GRAVATAR_BASE_URL` nicht gesetzt (oder leer) ist,
   geht nichts hinaus, und der Knopf wird gar nicht angezeigt.
@@ -679,7 +681,7 @@ IP/User-Agent protokolliert.
 
 - **Fehlgeschlagene/blockierte Login-Versuche** schreiben die **Client-IP**
   (`req.ip`) zusammen mit dem versuchten Benutzernamen und dem Grund
-  (`server/auth.js`). Zweck: Erkennung von Brute-Force-/Missbrauchsversuchen
+  (`server/auth/routes/login.ts`). Zweck: Erkennung von Brute-Force-/Missbrauchsversuchen
   (berechtigtes Interesse, Art. 6 Abs. 1 lit. f DSGVO).
 - Der **globale Error-Handler** (`server/index.js`) loggt **nur das
   Fehler-Objekt** (Name, Message, Stacktrace) — **keine** Client-IP und

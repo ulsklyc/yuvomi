@@ -456,7 +456,7 @@ const COLUMN_HOMES = new Map([
   // Die Migrationen, eine Datei je Version: zaehlen als EIN Zuhause.
   ['server/migrations/', null],
   // publicUser(): `deactivated_at: row.deactivated_at ?? null` - das Feld der Antwort.
-  ['server/auth.js', 2],
+  ['server/auth/users-shared.ts', 2],
   // Die Beschreibung desselben Felds an GET /auth/users.
   ['server/openapi/paths/auth.js', 1],
   // Dasselbe Feld im Schema `User`.

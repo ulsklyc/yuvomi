@@ -31,6 +31,10 @@ process.env.DB_PATH = ':memory:';
 // Removed at process exit (test/tmp-dir.js).
 process.env.MODULES_DIR = tempDir('yuvomi-path-id-bound-');
 for (const key of ['IMMICH_URL', 'IMMICH_API_KEY', 'IMMICH_SCREENSAVER_ALBUM_ID']) delete process.env[key];
+// The passkey routes check their gates (fresh sign-in, origin) before the schema,
+// like a browser session that just signed in on this address would pass them.
+process.env.BASE_URL = 'https://path-id-bound.test';
+const ORIGIN = 'https://path-id-bound.test';
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -180,7 +184,7 @@ app.use((/** @type {any} */ req, /** @type {any} */ _res, /** @type {() => void}
   req.authMethod = 'session';
   // POST /auth/users/:id/devices/sign-out asks for a browser session in front of its check.
   req.sessionID = 'path-id-bound';
-  req.session = { userId: ADMIN, role: 'admin', csrfToken: CSRF, destroy: (/** @type {(err?: unknown) => void} */ done) => done() };
+  req.session = { userId: ADMIN, role: 'admin', csrfToken: CSRF, authenticatedAt: Date.now(), destroy: (/** @type {(err?: unknown) => void} */ done) => done() };
   next();
 });
 
@@ -263,7 +267,7 @@ function urlOf({ pattern, mount }, name, value) {
  * @param {string} url
  */
 async function call(method, url) {
-  const res = await fetch(url, { method: method.toUpperCase(), headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': CSRF }, body: method === 'get' || method === 'head' ? undefined : '{}' });
+  const res = await fetch(url, { method: method.toUpperCase(), headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': CSRF, Origin: ORIGIN }, body: method === 'get' || method === 'head' ? undefined : '{}' });
   const text = await res.text();
   let body = null;
   try { body = JSON.parse(text); } catch { /* not JSON */ }

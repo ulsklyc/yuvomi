@@ -74,6 +74,7 @@ for (const key of [...Object.keys(OIDC_ENV), 'GRAVATAR_BASE_URL', 'AUTH_ALLOW_PA
 import test, { mock } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import { Readable } from 'node:stream';
 import crypto, { createHash } from 'node:crypto';
 // @ts-expect-error express 5 ships no type declarations (TS7016)
 import express from 'express';
@@ -94,7 +95,7 @@ const { generateCode } = await import('../server/utils/totp.js');
 const twoFactor = await import('../server/services/two-factor.js');
 const { passwordResetService } = await import('../server/services/password-reset.js');
 const { inviteService } = await import('../server/services/invites.js');
-const { GravatarError } = await import('../server/services/gravatar.js');
+const { GravatarError, fetchGravatar } = await import('../server/services/gravatar.js');
 const database = () => dbmod.get();
 /** createInvite() is typed without its defaults (JSDoc `= null`). */
 const invites = /** @type {any} */ (inviteService);
@@ -113,15 +114,34 @@ async function account(username, role, familyRole = 'other', hash) {
 }
 
 // ── Stand-ins: Gravatar and an invitation lost to a parallel accept ─────────
-/** 'off' | 'picture' | 'none' | a GravatarError reason */
+/** 'off' | 'picture' | 'none' | 'throw' | a GravatarError reason */
 let gravatarMode = 'picture';
 const PNG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
+/** A reply as safeRequest() gives it, for the real fetchGravatar. @param {number} status @param {Record<string, string>} headers */
+const serviceReply = (status, headers) => ({
+  status,
+  ok: status >= 200 && status < 300,
+  headers: { get: (/** @type {string} */ name) => headers[name.toLowerCase()] ?? null },
+  body: Readable.from([Buffer.from('<!doctype html>')]),
+});
+/** The transport behind the real fetchGravatar, per reason the service throws. */
+const SERVICE_CASES = /** @type {Record<string, { request: () => Promise<any>, base?: string }>} */ ({
+  gravatar_unreachable: { request: async () => { throw Object.assign(new Error('connect ECONNREFUSED'), { code: 'ECONNREFUSED' }); } },
+  gravatar_too_large: { request: async () => serviceReply(200, { 'content-type': 'image/png', 'content-length': String(10 ** 7) }) },
+  gravatar_not_image: { request: async () => serviceReply(200, { 'content-type': 'text/html' }) },
+  gravatar_bad_base_url: { request: async () => serviceReply(200, {}), base: 'http://gravatar.example.test/avatar/' },
+});
 const gravatarFetch = async (/** @type {string | null} */ email) => {
-  // The real fetch refuses an account without an address first.
-  if (!email) throw new GravatarError('no_email', 'There is no email address to look up.');
+  // The real fetch refuses an account without an address first, with its own sentence.
+  if (!email) return fetchGravatar(email);
   if (gravatarMode === 'picture') return { dataUrl: PNG, contentType: 'image/png', bytes: 68 };
   if (gravatarMode === 'none') return null;
   if (gravatarMode === 'throw') throw new Error('the fetch broke');
+  // A reason the service throws comes from the real service, with its sentence;
+  // any other (gravatar_rate_limited is the limiter's, never the service's) is a
+  // reason the route does not know.
+  const serviceCase = SERVICE_CASES[gravatarMode];
+  if (serviceCase) return fetchGravatar(email, { request: serviceCase.request, base: serviceCase.base, lookup: () => {} });
   throw new GravatarError(gravatarMode, `Gravatar failed: ${gravatarMode}.`);
 };
 const gravatarRouter = express.Router();

@@ -15,17 +15,69 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { readFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { join } from 'node:path';
 import cron from 'node-cron';
 
 import {
   isValidCron, isAbsoluteContainerPath, isPlaceholderSecret, PLACEHOLDER_PREFIX,
-  pairGap, enabledWithoutUrl,
+  pairGap, enabledWithoutUrl, isHttpUrl,
 } from '../tools/installer/field-checks.js';
+import { isHomeAssistantAuthConfigured } from '../server/services/homeassistant-auth.js';
 import { createInstallerServer } from '../tools/installer/install-server.js';
 import { probeAuth } from './helpers/auth-probe.js';
+import { tempDir } from './tmp-dir.js';
 
 const read = rel => readFileSync(new URL(rel, import.meta.url), 'utf8');
 const html = read('../tools/installer/install.html');
+
+/**
+ * Laedt ein Server-Modul je Wert frisch in einem eigenen Prozess (In-Memory-
+ * bzw. Temp-Datenbank) und gibt zurueck, was `body` je Wert meldet. So haengt
+ * die Bindung Wizard - Server am laufenden Programm, nicht am Text einer Datei.
+ * @param {string} body Modul-Code; sieht `values`, `fresh(rel)`, schreibt `out`
+ * @param {string[]} values
+ * @param {Record<string, string>} [env]
+ */
+function probeServer(body, values, env = {}) {
+  const child = `
+    const values = JSON.parse(process.env.PROBE_VALUES);
+    const base = process.env.PROBE_BASE;
+    let n = 0;
+    const fresh = (rel) => import(new URL(rel, base).href + '?probe=' + (++n));
+    const out = [];
+    ${body}
+    process.stdout.write('\\nPROBE ' + JSON.stringify(out) + '\\n');
+    process.exit(0);
+  `;
+  const run = spawnSync(process.execPath, ['--input-type=module', '-e', child], {
+    encoding: 'utf8',
+    env: {
+      ...process.env, DB_PATH: ':memory:', LOG_LEVEL: 'silent',
+      PROBE_VALUES: JSON.stringify(values), PROBE_BASE: new URL('../', import.meta.url).href, ...env,
+    },
+  });
+  const line = String(run.stdout).split('\n').find((l) => l.startsWith('PROBE '));
+  if (run.status !== 0 || !line) throw new Error(`Server-Probe gescheitert (exit ${run.status}): ${run.stderr}`);
+  return JSON.parse(line.slice('PROBE '.length));
+}
+
+/**
+ * Startet der Backup-Scheduler mit BACKUP_SCHEDULE = expr (je Wert ein frisch geladenes Modul)?
+ * @param {string[]} exprs
+ * @returns {boolean[]}
+ */
+function schedulerRuns(exprs) {
+  return probeServer(`
+    for (const expr of values) {
+      process.env.BACKUP_SCHEDULE = expr;
+      const scheduler = await fresh('server/services/backup-scheduler.js');
+      scheduler.startScheduler();
+      out.push(scheduler.getStatus().running);
+      scheduler.stopScheduler();
+    }
+  `, exprs, { BACKUP_ENABLED: 'true' });
+}
 
 function fnSource(name) {
   const m = html.match(new RegExp(`(?:async )?function ${name}\\([^)]*\\) \\{[\\s\\S]*?\\n\\}`));
@@ -74,11 +126,15 @@ test('isValidCron prueft die Wertebereiche je Feld, nicht nur die Feldzahl', () 
 });
 
 test('was der Wizard als Cron annimmt, nimmt auch der Backup-Scheduler an', () => {
-  // Die Regel, an die die Pruefung gebunden ist: backup-scheduler.js schaltet
-  // die Backups bei `!cron.validate(BACKUP_SCHEDULE)` still ab.
-  const scheduler = read('../server/services/backup-scheduler.js');
-  assert.match(scheduler, /if \(!cron\.validate\(BACKUP_SCHEDULE\)\)/,
-    'der Scheduler prueft nicht mehr mit cron.validate - die Bindung zeigt ins Leere');
+  // Die Regel, an die die Pruefung gebunden ist, am laufenden Scheduler: er
+  // startet mit jedem Ausdruck, den der Wizard annimmt, und schaltet die Backups
+  // bei einem, den node-cron ablehnt, still ab (kein Lauf). Der Korpus unten
+  // vergleicht danach isValidCron mit cron.validate - der Regel dieses Abschaltens.
+  const impossible = ['0 3 31 2 *', '0 3 30 feb *', '0 3 31 4,6,9,11 *', '99 * * * *', '* * 32 * *'];
+  const wizardOk = CRON_OK.map((expr) => expr.trim());
+  assert.deepEqual(schedulerRuns([...wizardOk, ...impossible]),
+    [...wizardOk.map(() => true), ...impossible.map(() => false)],
+    'der Backup-Scheduler startet nicht genau mit den Ausdruecken, die node-cron annimmt');
 
   for (const expr of CRON_OK) assert.equal(cron.validate(expr.trim()), true, `node-cron lehnt "${expr}" ab`);
   // Die unmoeglichen Tag/Monat-Paare sind dieselbe Regel wie im Scheduler.
@@ -155,7 +211,18 @@ test('REPLACE_WITH_-Platzhalter: dieselbe Regel wie der Server-Start', () => {
   const values = [`${PLACEHOLDER_PREFIX}A_LONG_RANDOM_STRING`, `${PLACEHOLDER_PREFIX}SOMETHING_ELSE`, 'R+7k2wQmXn4pL9vTzYbF3jHsA6dEuGcK1oNrPiWxMlZ0'];
   assert.deepEqual(probeAuth({ secrets: values }).refused, values.map(isPlaceholderSecret),
     'der Server-Start verweigert ein anderes Secret als der Wizard');
-  assert.ok(read('../server/db.js').includes(`startsWith('${PLACEHOLDER_PREFIX}')`), 'server/db.js prueft das Praefix nicht mehr');
+  // Der DB-Schluessel ebenso: server/db.js wird je Wert mit einer neuen
+  // Datenbank gestartet und verweigert genau bei einem Platzhalter.
+  const dir = tempDir('yuvomi-installer-placeholder-');
+  const refusedKeys = probeServer(`
+    for (const [i, key] of values.entries()) {
+      process.env.DB_ENCRYPTION_KEY = key;
+      process.env.DB_PATH = process.env.PROBE_DIR + '/db-' + i + '.db';
+      try { const db = await fresh('server/db.js'); db.init(); out.push(false); db.close?.(); }
+      catch (err) { out.push(/placeholder from \\.env\\.example/.test(String(err && err.message))); }
+    }
+  `, values, { PROBE_DIR: join(dir) });
+  assert.deepEqual(refusedKeys, values.map(isPlaceholderSecret), 'der DB-Start verweigert einen anderen Schluessel als der Wizard');
   assert.equal(isPlaceholderSecret('REPLACE_WITH_A_LONG_RANDOM_STRING'), true);
   assert.equal(isPlaceholderSecret('REPLACE_WITH_SOMETHING_ELSE'), true);
   assert.equal(isPlaceholderSecret('a'.repeat(64)), false);
@@ -231,6 +298,51 @@ test('WebDAV eingeschaltet ohne URL wird abgelehnt - ausser die .env laeuft scho
   ]) {
     assert.match(body, new RegExp(`enabledWithoutUrl\\([^)]*rerunValues, ${enable}, ${url}\\)`), `storage-next prueft ${enable} ohne URL nicht`);
   }
+});
+
+// ── Home Assistant ───────────────────────────────────────────────────────────
+
+const HA_URL_OK = ['https://ha.example.test', 'http://homeassistant:8123', 'https://ha.example.test/',
+  'http://192.168.1.20:8123', 'http://[fd00::20]:8123'];
+const HA_URL_BAD = ['javascript:x', 'ha.example.test', 'ftp://ha.example.test', 'https://', 'http:// ha', '//ha.example.test'];
+
+test('isHttpUrl: nur http(s) mit Host, wie die Pruefung der Basis-Adresse', () => {
+  for (const v of HA_URL_OK) assert.equal(isHttpUrl(v), true, `${v} haette durchgehen muessen`);
+  for (const v of HA_URL_BAD) assert.equal(isHttpUrl(v), false, `${v} haette abgelehnt werden muessen`);
+  assert.equal(isHttpUrl(''), false);
+  assert.equal(isHttpUrl(undefined), false);
+});
+
+test('was der Wizard als Home-Assistant-Adresse annimmt, nimmt auch der Server an', () => {
+  // Der Server prueft nur, ob sich die Adresse als URL lesen laesst
+  // (isHomeAssistantAuthConfigured). Der Wizard ist absichtlich strenger:
+  // `javascript:x` liest sich als URL, die Anmeldeseite laege dann aber unter
+  // `javascript:x/auth/authorize`, und die Token-Anfrage ginge ins Leere.
+  // Die Richtung, die gelten muss: was hier durchgeht, schaltet die Anmeldung ein.
+  const names = ['HOMEASSISTANT_URL', 'BASE_URL', 'OIDC_REDIRECT_URI'];
+  const prev = new Map(names.map(name => [name, process.env[name]]));
+  try {
+    process.env.BASE_URL = 'https://yuvomi.example.test';
+    delete process.env.OIDC_REDIRECT_URI;
+    for (const v of HA_URL_OK) {
+      process.env.HOMEASSISTANT_URL = v;
+      assert.equal(isHomeAssistantAuthConfigured(), true, `der Server nimmt ${v} nicht an`);
+    }
+  } finally {
+    for (const [name, value] of prev) {
+      if (value === undefined) delete process.env[name]; else process.env[name] = value;
+    }
+  }
+});
+
+test('adv-next prueft beide Home-Assistant-Adressen mit isHttpUrl und meldet am Feld', () => {
+  const body = handler('adv-next');
+  for (const id of ['ha-url', 'ha-internal-url']) {
+    assert.ok(body.includes(`['${id}', `), `adv-next prueft #${id} nicht`);
+  }
+  assert.match(body, /value && !untouched\(id\) && !isHttpUrl\(value\)/,
+    'adv-next prueft die Home-Assistant-Adressen nicht (oder auch unveraendert uebernommene)');
+  assert.match(body, /fail\('adv-err', t\('advanced\.errHomeassistantUrl'\), id\)/);
 });
 
 // ── Fehlerpfade der Schluessel ───────────────────────────────────────────────

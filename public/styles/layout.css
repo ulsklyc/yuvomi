@@ -4044,6 +4044,25 @@ html.fab-steady .page-fab {
   }
 }
 
+/* DIE SPALTENFORM GEHT MIT IHRER KLASSE (#2874). Aufgaben und Kalender bleiben
+ * Container und tauschen beim Ansichtswechsel nur den Namen `module-surface`
+ * (tasks.css, calendar.css). Firefox (161) wertet die Abfrage oben danach nicht
+ * neu aus: nach Liste -> Kanban blieben Raster und Detailspalte stehen
+ * (gemessen 1339px: Spalte 551px, das Brett auf der restlichen Breite). Diese
+ * Regel haengt am Klassenwechsel, den jeder Browser sieht, und stellt den
+ * Zustand unter der Schwelle her: keine Spalte, die Huelle die Flex-Spalte
+ * ohne Deckel und Zentrierung. In Chromium aenderte sie nichts. */
+.app-page:not(.app-page--list-detail) .split-view {
+  display: flex;
+  inline-size: auto;
+  max-inline-size: none;
+  margin-inline: 0;
+}
+
+.app-page:not(.app-page--list-detail) .split-view__detail {
+  display: none;
+}
+
 /* Unter der Schwelle am Tablet (640-1023px): Kopf und Liste stehen auf
  * derselben Breite. Der Kopf der Liste-und-Detail-Seiten laeuft ueber die volle
  * Spalte, die Liste endete auf dem Lesemass - bei 834 standen rechts 98px

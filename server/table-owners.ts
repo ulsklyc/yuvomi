@@ -169,6 +169,7 @@ export const TABLE_OWNERS: Readonly<Record<string, Owner>> = Object.freeze({
   paperless_user_tokens: 'documents',
   paperless_view_folder_access: 'documents',
   paperless_view_folders: 'documents',
+  passkey_challenges: 'auth',
   password_resets: 'auth',
   push_subscriptions: 'delivery',
   quick_links: 'dashboard', // server/scopes.js gates its route under the dashboard key
@@ -225,6 +226,8 @@ export const TABLE_OWNERS: Readonly<Record<string, Owner>> = Object.freeze({
   task_rotation_pool: 'tasks',
   task_tags: 'tasks',
   tasks: 'tasks',
+  user_passkey_handles: 'auth',
+  user_passkeys: 'auth',
   user_recovery_codes: 'auth', // second-factor recovery codes, not users
   user_totp: 'auth', // the second factor, not users
   users: 'core',

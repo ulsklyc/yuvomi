@@ -95,6 +95,10 @@ let actor = PARENT;
 const app = express();
 app.use(express.json());
 app.use((req, res, next) => {
+  // A body that breaks on the first read: an unexpected error inside the route.
+  if (req.headers['x-test-broken-body']) {
+    req.body = new Proxy({}, { get() { throw new Error('broken body at /data/secret.db'); } });
+  }
   if (req.headers.authorization) return requireAuth(req, res, next);
   const user = db.prepare('SELECT id, role, family_role FROM users WHERE id = ?').get(actor);
   req.authUserId = user.id;
@@ -105,6 +109,11 @@ app.use((req, res, next) => {
   next();
 });
 app.use('/mcp', mcpRouter);
+// The server's central handler would answer in the REST shape; the MCP router
+// must answer before it reaches this one.
+app.use(/** @type {(err: unknown, req: any, res: any, next: unknown) => void} */ ((_err, _req, res, _next) => {
+  res.status(500).json({ error: 'Internal server error.', code: 500 });
+}));
 const server = http.createServer(app);
 await new Promise((r) => server.listen(0, '127.0.0.1', r));
 const base = `http://127.0.0.1:${server.address().port}/mcp`;
@@ -222,4 +231,16 @@ test('Ein Display-Konto per API-Token bekommt ueber /mcp kein Werkzeug (#1208)',
   const plain = tokenFor(seedUser('plain', 'member', 'other'));
   const names = (await rpcWithToken(plain, 'tools/list')).result.tools.map((/** @type {{ name: string }} */ t) => t.name);
   assert.equal(names.includes('list_tasks'), true);
+});
+
+test('An unexpected error inside /mcp is a JSON-RPC -32603 with status 500, its text stays out of the answer', async () => {
+  const res = await fetch(base, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'x-test-broken-body': '1' },
+    body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list' }),
+  });
+  assert.equal(res.status, 500);
+  const text = await res.text();
+  assert.deepEqual(JSON.parse(text), { jsonrpc: '2.0', id: null, error: { code: -32603, message: 'Internal error.' } });
+  assert.ok(!text.includes('/data/secret.db'));
 });

@@ -1,7 +1,7 @@
 /** Apply the final Paperless schema to an existing upstream database. */
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import migration from '../server/migrations/0285.ts';
+import migration from '../server/migrations/0286.ts';
 import { migrateTo, openSchemaDb } from './helpers/schema-db.js';
 
 test('the Paperless migration appends the final schema and preserves existing data', (t) => {
