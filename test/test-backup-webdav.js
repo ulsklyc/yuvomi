@@ -442,7 +442,10 @@ describe('WebDAV Backup — service module', async () => {
   // selbst einen Pfad (`/remote.php/dav/files/<user>/`). joinUrl() setzte ihn
   // doppelt davor, jedes DELETE ging mit 404 ins Leere - und 404 galt als
   // "Rotated remote backup", Lauf fuer Lauf fuer dieselben Dateien.
-  describe('rotation on a Nextcloud server with a base path', async () => {
+  // Derselbe Fall mit absoluten hrefs: URL.pathname kodiert ein Leerzeichen
+  // wieder, und ein zweites Kodieren ergab `Yuvomi%2520Backup` - ein DELETE
+  // ins Leere, das nur noch als "already gone" auffiel.
+  for (const absolute of [false, true]) describe(`rotation on a Nextcloud server with a base path (${absolute ? 'absolute' : 'path'} hrefs)`, async () => {
     const base = '/remote.php/dav/files/alice%40example.com/';
     const dir  = `${base}Yuvomi%20Backup/`;
     const names = [
@@ -459,7 +462,7 @@ describe('WebDAV Backup — service module', async () => {
     /** @param {string} href @param {string} type */
     const entry = (href, type) => `
       <d:response>
-        <d:href>${href}</d:href>
+        <d:href>${absolute ? `http://127.0.0.1:${mockHost.port}` : ''}${href}</d:href>
         <d:propstat>
           <d:prop><d:resourcetype>${type}</d:resourcetype></d:prop>
           <d:status>HTTP/1.1 200 OK</d:status>

@@ -308,7 +308,10 @@ function parsePropfindXml(xml) {
     const lastmodMatch = block.match(LASTMOD_RE);
     if (!hrefMatch) continue;
 
-    const href     = hrefToPath(decodeURIComponent(hrefMatch[1].trim()));
+    // Erst auf den Pfad, dann dekodieren: URL.pathname kodiert ein schon
+    // dekodiertes Leerzeichen wieder, und remoteFileUrl() kodierte es dann ein
+    // zweites Mal (`Yuvomi%2520Backup`).
+    const href     = decodeURIComponent(hrefToPath(hrefMatch[1].trim()));
     const basename = href.split('/').filter(Boolean).pop() ?? '';
     const lastmod  = lastmodMatch ? lastmodMatch[1].trim() : null;
 
