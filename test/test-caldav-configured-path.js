@@ -27,14 +27,16 @@ import { startFakeDavServer } from './caldav-fake-server.js';
 
 const dbmod = await import('../server/db.js');
 const db = dbmod.get();
-const { createCalDAVClient } = await import('../server/utils/caldav-client.js');
+const { createCalDAVClient: createClient } = await import('../server/utils/caldav-client.js');
+/** @type {(account: object) => Promise<any>} */
+const createCalDAVClient = createClient;
 const caldavSync = await import('../server/services/caldav-sync.js');
 
 db.prepare(
   "INSERT INTO users (username, display_name, password_hash, role) VALUES ('admin','Admin','x','admin')"
 ).run();
 
-const dav = await startFakeDavServer();
+const dav = /** @type {any} */ (await startFakeDavServer());
 test.after(() => dav.close());
 
 function reset() {
@@ -45,7 +47,7 @@ function reset() {
   dav.reset();
 }
 
-const vevent = (uid, summary) => [
+const vevent = (/** @type {string} */ uid, /** @type {string} */ summary) => [
   'BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Example//EN',
   'BEGIN:VEVENT', `UID:${uid}`, `SUMMARY:${summary}`,
   'DTSTART:20350310T090000Z', 'DTEND:20350310T100000Z', 'END:VEVENT', 'END:VCALENDAR',
@@ -59,7 +61,7 @@ test('die Auflistung nennt den Kalender unter der eingetragenen Adresse', async 
   const family = dav.addCollectionAt(PUBLIC_PATH, { name: 'Familienkalender' });
 
   const client = await createCalDAVClient({ caldav_url: family, username: 'u', password: 'p' });
-  const urls = (await client.fetchCalendars()).map((cal) => cal.url);
+  const urls = (await client.fetchCalendars()).map((/** @type {any} */ cal) => cal.url);
 
   assert.ok(urls.includes(family), `eingetragener Kalender fehlt in der Auflistung: ${urls.join(', ')}`);
   assert.ok(urls.includes(personal), 'die Discovery-Kalender bleiben in der Auflistung');
@@ -102,11 +104,11 @@ test('eine verweigerte Tiefenantwort auf die Collection fängt die flache Abfrag
   // listen - flach gefragt (Depth: 0) nennt sie sich selbst.
   dav.refuse({
     method: 'PROPFIND', path: PUBLIC_PATH, status: 404,
-    when: (req) => req.headers.depth === '1',
+    when: (/** @type {any} */ req) => req.headers.depth === '1',
   });
 
   const client = await createCalDAVClient({ caldav_url: family, username: 'u', password: 'p' });
-  const found = (await client.fetchCalendars()).find((cal) => cal.url === family);
+  const found = (await client.fetchCalendars()).find((/** @type {any} */ cal) => cal.url === family);
 
   assert.ok(found, 'die eingetragene Collection fehlt trotz flacher Abfrage');
   assert.equal(found.displayName, 'Familienkalender');
@@ -119,7 +121,7 @@ test('ein Konto auf die Server-Wurzel sieht nur die Discovery, nichts dazu', asy
   dav.addCollectionAt(PUBLIC_PATH, { name: 'Familienkalender' });
 
   const client = await createCalDAVClient({ caldav_url: dav.url, username: 'u', password: 'p' });
-  const urls = (await client.fetchCalendars()).map((cal) => cal.url);
+  const urls = (await client.fetchCalendars()).map((/** @type {any} */ cal) => cal.url);
 
   assert.deepEqual(urls, [personal], 'ohne eingetragenen Pfad bleibt die Auflistung die der Discovery');
 });
@@ -150,9 +152,9 @@ test('Eine leere Auflistung laesst jeden eingeschalteten Kalender eingeschaltet'
   const rows = db.prepare(
     'SELECT calendar_url, enabled FROM caldav_calendar_selection WHERE account_id = ?'
   ).all(accountId);
-  assert.equal(rows.find((r) => r.calendar_url === personal)?.enabled, 1,
+  assert.equal(rows.find((/** @type {any} */ r) => r.calendar_url === personal)?.enabled, 1,
     'der eingetragene Kalender bleibt eingeschaltet');
-  assert.equal(rows.find((r) => r.calendar_url === work)?.enabled, 1,
+  assert.equal(rows.find((/** @type {any} */ r) => r.calendar_url === work)?.enabled, 1,
     'der zweite Kalender gilt nicht als verschwunden');
 });
 
@@ -164,7 +166,7 @@ test('Eine Principal-Adresse ist kein Kalender und loest keine Zusatzabfrage aus
     caldav_url: principal, username: 'cfg-principal', password: 'secret',
   });
   const listed = await client.fetchCalendars();
-  assert.deepEqual(listed.map((cal) => cal.url), [personal],
+  assert.deepEqual(listed.map((/** @type {any} */ cal) => cal.url), [personal],
     'die Auflistung bleibt die der Discovery');
 
   // Vergleichskonto an der Server-Wurzel: dort ist keine Zusatzabfrage
@@ -174,10 +176,10 @@ test('Eine Principal-Adresse ist kein Kalender und loest keine Zusatzabfrage aus
     caldav_url: dav.url, username: 'cfg-root', password: 'secret',
   });
   await control.fetchCalendars();
-  const profile = async (c) => {
+  const profile = async (/** @type {any} */ c) => {
     dav.requests.length = 0;
     await c.fetchCalendars();
-    return dav.requests.map((r) => `${r.method} ${r.path} ${r.headers.depth ?? ''}`);
+    return dav.requests.map((/** @type {any} */ r) => `${r.method} ${r.path} ${r.headers.depth ?? ''}`);
   };
   assert.deepEqual(await profile(client), await profile(control),
     'keine PROPFINDs ausser denen der Discovery selbst');
@@ -192,9 +194,34 @@ test('Die eingetragene Collection wird flach gefragt, nicht tief aufgelistet', a
     caldav_url: pub, username: 'cfg-depth', password: 'secret',
   });
   const listed = await client.fetchCalendars();
-  assert.ok(listed.some((cal) => cal.url === pub), 'die Collection steht in der Auflistung');
-  const probes = dav.requests.filter((r) => r.method === 'PROPFIND' && r.path === PUBLIC_PATH);
+  assert.ok(listed.some((/** @type {any} */ cal) => cal.url === pub), 'die Collection steht in der Auflistung');
+  const probes = dav.requests.filter((/** @type {any} */ r) => r.method === 'PROPFIND' && r.path === PUBLIC_PATH);
   assert.ok(probes.length >= 1, 'die Adresse wurde selbst gefragt');
-  assert.ok(probes.every((r) => r.headers.depth === '0'),
+  assert.ok(probes.every((/** @type {any} */ r) => r.headers.depth === '0'),
     'keine Tiefenabfrage (Depth: 1) auf die eingetragene Collection');
+});
+
+test('Schon die erste Auflistung eines Principal- oder Home-Kontos fragt nichts nach', async () => {
+  // Jeder Lauf (Sync, Erinnerungen, Upload) baut einen frischen Client, also
+  // zaehlt die ERSTE Auflistung: eine zweite Discovery, um Wurzel, Principal
+  // und Home zu erfahren, kostete jedes Konto mit Pfad bei jedem Lauf fuenf
+  // Requests mehr als ein Konto auf der Server-Wurzel.
+  const firstListing = async (/** @type {string} */ url, /** @type {string} */ username) => {
+    const client = await createCalDAVClient({ caldav_url: url, username, password: 'secret' });
+    dav.requests.length = 0;
+    const listed = await client.fetchCalendars();
+    return {
+      urls: listed.map((/** @type {any} */ cal) => cal.url),
+      requests: dav.requests.map((/** @type {any} */ r) => `${r.method} ${r.path} ${r.headers.depth ?? ''}`),
+    };
+  };
+  for (const [label, path] of [['Principal', '/principals/u/'], ['Home', '/cal/']]) {
+    reset();
+    const personal = dav.addCollection('personal', { name: 'Personal' });
+    const control = await firstListing(dav.url, 'cfg-first-root');
+    const account = await firstListing(`${dav.origin}${path}`, `cfg-first-${label}`);
+    assert.deepEqual(account.urls, [personal], `${label}: die Auflistung bleibt die der Discovery`);
+    assert.deepEqual(account.requests, control.requests,
+      `${label}: die erste Auflistung macht keine Requests ueber die des Wurzel-Kontos hinaus`);
+  }
 });

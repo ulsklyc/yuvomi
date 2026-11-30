@@ -23,7 +23,11 @@ import { sameCredentialOrigin } from './credential-origin.js';
  * reading the message. The fetch reads `globalThis.fetch` at call time, so a
  * test that replaces it still reaches every request.
  */
-async function discoverDAVAccount(params) {
+/**
+ * @param {any} params
+ * @param {{done?: boolean, rootUrl?: string, principalUrl?: string} | null} [trace]
+ */
+async function discoverDAVAccount(params, trace = null) {
   const { createDAVClient } = await import('tsdav');
   // The status of the LAST request only: an earlier probe's 404 (a
   // `/.well-known/` miss) must not dress up a later network error or a later
@@ -33,6 +37,7 @@ async function discoverDAVAccount(params) {
     try {
       const res = await globalThis.fetch(...args);
       refused = res?.status >= 400 ? res.status : undefined;
+      if (trace && !trace.done) noteDiscovery(trace, args[0], args[1], res);
       return res;
     } catch (err) {
       refused = undefined;
@@ -40,21 +45,55 @@ async function discoverDAVAccount(params) {
     }
   };
   try {
-    return await createDAVClient({ ...params, fetch: recording });
+    const client = await createDAVClient({ ...params, fetch: recording });
+    if (trace) trace.done = true;
+    return client;
   } catch (err) {
     if (refused && err instanceof Error && err.status === undefined) err.status = refused;
     throw err;
   }
 }
 
+/**
+ * Was die Discovery von createDAVClient befragt hat, aus ihrem eigenen
+ * Verkehr gelesen (#2529): tsdav 2.5 legt das entdeckte Konto nicht am
+ * Rueckgabe-Client ab, und es ein zweites Mal zu erfragen kostete jeden
+ * frischen Client - also jeden Lauf - fuenf Requests mehr.
+ *
+ * - `rootUrl`: nur das Ziel einer Umleitung von `/.well-known/`. Ohne
+ *   Umleitung nimmt tsdav die eingetragene Adresse selbst als Wurzel, und
+ *   das sagt nichts darueber, ob sie ein Kalender ist.
+ * - `principalUrl`: das Ziel des letzten gelungenen PROPFIND der Discovery;
+ *   tsdav fragt dort zuletzt nach dem `calendar-home-set`.
+ *
+ * @param {{rootUrl?: string, principalUrl?: string}} trace
+ * @param {any} input  erstes Argument von fetch (URL, Zeichenkette oder Request)
+ * @param {any} init   zweites Argument von fetch
+ * @param {any} res    Antwort
+ */
+function noteDiscovery(trace, input, init, res) {
+  const url = typeof input === 'string' ? input : (input?.url ?? String(input));
+  const status = res?.status ?? 0;
+  if (url.includes('/.well-known/')) {
+    const location = status >= 300 && status < 400 ? res.headers?.get?.('Location') : null;
+    if (location) trace.rootUrl = new URL(location, url).href;
+    return;
+  }
+  if (String(init?.method || '').toUpperCase() === 'PROPFIND' && status >= 200 && status < 300) {
+    trace.principalUrl = url;
+  }
+}
+
 export async function createCalDAVClient(account) {
+  const discovered = {};
   const client = await discoverDAVAccount({
     serverUrl:          account.caldav_url,
     credentials:        { username: account.username, password: account.password },
     authMethod:         'Basic',
     defaultAccountType: 'caldav',
-  });
-  return withHttpRefusalsAsErrors(withCalendarObjectUrlFilter(withConfiguredCalendar(withWritePrivileges(client), account)));
+  }, discovered);
+  return withHttpRefusalsAsErrors(withCalendarObjectUrlFilter(
+    withConfiguredCalendar(withWritePrivileges(client), account, discovered)));
 }
 
 /**
@@ -62,6 +101,9 @@ export async function createCalDAVClient(account) {
  * und ohne Rücksicht auf die Schreibweise der Prozentkodierung: Server
  * nennen denselben Namen einmal als `%C3%B6` und einmal als `ö`, und
  * ein Leerzeichen steht mal als `%20` und mal wörtlich im Pfad.
+ *
+ * @param {string} a
+ * @param {string} b
  */
 function sameDavPath(a, b) {
   try {
@@ -74,6 +116,7 @@ function sameDavPath(a, b) {
   }
 }
 
+/** @param {URL} url */
 function davPathname(url) {
   let path = url.pathname;
   try { path = decodeURIComponent(path); } catch { /* unkodierbar: Wortlaut vergleichen */ }
@@ -104,36 +147,22 @@ function davPathname(url) {
  * keinen Treffer machen. Eine Absage der Zusatzabfrage ändert nichts -
  * die Auflistung der Discovery bleibt, wie sie ist.
  *
- * @param {object} client
+ * @param {any} client
  * @param {{caldav_url: string, username: string, password: string}} account
+ * @param {{rootUrl?: string, principalUrl?: string}} [discovered]  was die
+ *   Discovery dieses Clients befragt hat (noteDiscovery)
  */
-export function withConfiguredCalendar(client, account) {
+function withConfiguredCalendar(client, account, discovered = {}) {
   if (typeof client?.fetchCalendars !== 'function') return client;
   const configuredUrl = account?.caldav_url ? String(account.caldav_url) : '';
   let configuredPath = '';
   try { configuredPath = new URL(configuredUrl).pathname; } catch { /* keine URL, keine Zusatzabfrage */ }
   if (!configuredPath || configuredPath === '/') return client;
   const fetchCalendars = client.fetchCalendars.bind(client);
-  // tsdav legt das entdeckte Konto nicht am Rueckgabe-Client ab (2.5
-  // liefert nur gebundene Methoden, client.account ist undefined), also
-  // wird es bei Bedarf einmal ueber createAccount erfragt und gemerkt.
-  // Schlaegt das fehl, bleibt es bei der Zusatzabfrage wie bisher.
-  let discoveredPromise;
-  const discoverAccount = () => {
-    if (typeof client?.createAccount !== 'function') return Promise.resolve(null);
-    discoveredPromise ??= client.createAccount({
-      account: {
-        accountType: 'caldav',
-        serverUrl:   configuredUrl,
-        credentials: { username: account.username, password: account.password },
-      },
-    }).catch(() => null);
-    return discoveredPromise;
-  };
   return Object.create(Object.getPrototypeOf(client), {
     ...Object.getOwnPropertyDescriptors(client),
     fetchCalendars: {
-      value: async (params = {}) => {
+      value: async (/** @type {any} */ params = {}) => {
         const calendars = await fetchCalendars(params);
         if (!Array.isArray(calendars)) return calendars;
         // Eine leere Auflistung ist eine unvollständige Antwort, kein
@@ -146,8 +175,12 @@ export function withConfiguredCalendar(client, account) {
         // Home-Ordner, hat die Discovery genau sie schon befragt: ein
         // Zusatzkalender ist sie nicht, und jede weitere Abfrage wäre
         // verschwendet.
-        const discovered = params?.account ?? client.account ?? await discoverAccount();
-        if ([discovered?.rootUrl, discovered?.principalUrl, discovered?.homeUrl]
+        // Den Home-Ordner nennt die Auflistung selbst: er ist der Ordner,
+        // in dem ihre Kalender liegen.
+        const listingAccount = params?.account;
+        const homes = calendars.map((cal) => parentCollection(cal?.url)).filter(Boolean);
+        if ([listingAccount?.rootUrl ?? discovered.rootUrl, listingAccount?.principalUrl ?? discovered.principalUrl,
+          listingAccount?.homeUrl, ...homes]
           .some((url) => url && sameDavPath(url, configuredUrl))) return calendars;
         // Zuerst flach fragen (Depth: 0, ohne die Objekte der Collection):
         // ist die Adresse selbst ein Kalender, genügt diese eine Antwort.
@@ -182,7 +215,18 @@ export function withConfiguredCalendar(client, account) {
   });
 }
 
-/** Textwert eines geparsten DAV-Props: Zeichenkette oder CDATA-Objekt. */
+/**
+ * Der Ordner, in dem eine Collection liegt (`.../cal/personal/` -> `.../cal/`).
+ * @param {unknown} url
+ */
+function parentCollection(url) {
+  try { return new URL('..', String(url).replace(/\/?$/, '/')).href; } catch { return null; }
+}
+
+/**
+ * Textwert eines geparsten DAV-Props: Zeichenkette oder CDATA-Objekt.
+ * @param {any} value
+ */
 function davText(value) {
   if (typeof value === 'string') return value;
   if (typeof value?._cdata === 'string') return value._cdata;
@@ -194,7 +238,7 @@ function davText(value) {
  * die `fetchCalendars` liefert. null, wenn sie keine Calendar-Collection ist
  * oder der Server sie nicht nennt.
  *
- * @param {object} client  tsdav-Client (mit `propfind`)
+ * @param {any} client  tsdav-Client (mit `propfind`)
  * @param {string} configuredUrl
  */
 async function configuredCalendarDirect(client, configuredUrl) {
@@ -214,13 +258,14 @@ async function configuredCalendarDirect(client, configuredUrl) {
       'c:supported-calendar-component-set': {},
     },
   });
-  const response = (responses || []).find((r) => r?.href && sameDavPath(
+  const response = (responses || []).find((/** @type {any} */ r) => r?.href && sameDavPath(
     new URL(r.href, new URL(configuredUrl).origin + '/').href, configuredUrl));
   const props = response?.props;
   if (!props || !Object.keys(props.resourcetype ?? {}).includes('calendar')) return null;
   const comp = props.supportedCalendarComponentSet?.comp;
   const components = [comp].flat().filter(Boolean)
     .map((entry) => entry?._attributes?.name).filter(Boolean);
+  /** @type {Record<string, any>} */
   const cal = {
     description: davText(props.calendarDescription),
     timezone:    davText(props.calendarTimezone),

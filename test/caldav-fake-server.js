@@ -242,7 +242,8 @@ export async function startFakeDavServer() {
     },
     /** Legt eine Collection an einem beliebigen Pfad an - etwa eine öffentliche
      *  Collection ausserhalb des Home-Ordners des Benutzers (#2529) - und gibt
-     *  ihre absolute URL zurück. */
+     *  ihre absolute URL zurück.
+     *  @param {string} path */
     addCollectionAt(path, { name = path, kind = 'calendar', components = ['VEVENT'], privileges = null } = {}) {
       const normalized = path.endsWith('/') ? path : `${path}/`;
       collections.set(normalized, { name, kind, components, privileges, objects: new Map() });
