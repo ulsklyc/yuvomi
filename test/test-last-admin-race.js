@@ -10,8 +10,11 @@
  *          administrator was left.
  *
  * WHAT THE CASES HOLD
- *   1. Two parallel demotions with a password change: at least one answers
- *      400 `last_admin`, and exactly one admin is left in `users`. Run
+ *   1. Two parallel demotions with a password change: one lands, the other
+ *      is refused, and exactly one admin is left in `users`. Since #2626 the
+ *      write asks the admin gate first: the request that comes second was
+ *      demoted by the first, so it gets the 403 `admin_required` of
+ *      requireAdmin (before, it reached `last_admin`, a 400). Run
  *      several rounds, since the interleaving depends on timing.
  *   2. Counter case: a single demotion with a password change still works
  *      while another admin remains, and the new password is in effect.
@@ -89,8 +92,9 @@ test('two admins demoting each other with a password change leave exactly one ad
       b.call('PATCH', `/auth/users/${a.id}`, { system_admin: false, password: `a-new-password-${round}` }),
     ]);
     const statuses = JSON.stringify([ra.status, rb.status]);
-    const refused = [ra, rb].filter((r) => r.status === 400 && r.body?.reason === 'last_admin');
-    assert.ok(refused.length >= 1, `round ${round}: at least one demotion is refused as last_admin, got ${statuses}`);
+    const refused = [ra, rb].filter((r) => r.status === 403 && r.body?.reason === 'admin_required');
+    assert.equal(refused.length, 1, `round ${round}: one demotion is refused by the admin gate at the write, got ${statuses}`);
+    assert.equal([ra, rb].filter((r) => r.status === 200).length, 1, `round ${round}: the other lands, got ${statuses}`);
     assert.equal(adminIds().length, 1, `round ${round}: exactly one admin remains, got ${JSON.stringify(adminIds())}`);
     survivor = adminIds()[0] === a.id ? a.call : b.call;
   }

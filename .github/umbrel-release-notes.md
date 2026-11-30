@@ -1,10 +1,10 @@
-<!-- version: 2.94.0 -->
-This update is mostly about the API. If you use it with your own scripts or integrations: shared expenses, backup, health, contacts, the meal plan, the shopping list, documents and the budget with its subscriptions now check every request against the published API description, like the modules before them. Input that was quietly accepted or reinterpreted before, such as an id like "1abc", a month 13, a number sent as text or an empty amount, is now refused with a 400 that names the field. The app itself sends nothing that is refused.
+<!-- version: 2.97.0 -->
+You can now sign in with passkeys. Add one under Settings > Account and sign in with your phone, computer or security key, without an external identity provider. If two-factor authentication is on, Yuvomi still asks for a code. Changing your password removes your passkeys, and removing a passkey signs out your other devices. Passkeys need Yuvomi on a trusted HTTPS address.
 
-Some requests could change data by accident and are refused now instead. Editing a document without its access list removed everyone it was shared with, saving the cycle settings with a field left out reset it, editing a shared expense with fields left out cleared its exchange rate and split it equally, and renaming a contact with only some name parts dropped the others. These requests now need the whole record.
+Yuvomi can also use Home Assistant for sign-in. Once its address is configured (HOMEASSISTANT_URL), the sign-in page offers "Sign in with Home Assistant"; nothing needs to be registered in Home Assistant. Home Assistant sends no email address, so an administrator links existing members to their Home Assistant user in the member dialog. New accounts always start as members.
 
-In the app, saving a contact keeps its middle name, title and suffix, and shared expenses converted into a currency with other decimal places show and accept the converted amount correctly.
+Several fixes: a document larger than 1 MB uploads behind a reverse proxy with the example configuration, and a rejected upload now says that it was too large. Deleting many contacts at once or importing a large vCard file no longer runs into "Too many requests". Editing a contact shows the birthday from its linked Birthdays entry. A Mealie recipe sync keeps ingredient notes, linked recipe names and step headings; mirrored recipes are fetched again once. A failed database restore no longer shows the raw error text.
 
-This update does not change the database. No action is needed from you.
+This update changes the database once on start. No action is needed from you.
 
-Full release notes are available at https://github.com/ulsklyc/yuvomi/releases/tag/v2.94.0
+Full release notes are available at https://github.com/ulsklyc/yuvomi/releases/tag/v2.97.0

@@ -268,7 +268,11 @@ function reasonOfError(spec: OpenApiDocument, error: ErrorObject): string | unde
     ?? annotated(parent, 'required');
 }
 
-function newAjv(options: { coerceTypes?: 'array' }, spec: OpenApiDocument): Ajv2020 {
+/**
+ * The Ajv instance for one spec. Exported so that the response check in
+ * test/openapi-response-validator.js reads the schema the same way.
+ */
+export function newAjv(options: { coerceTypes?: 'array' }, spec: OpenApiDocument): Ajv2020 {
   // verbose: each error carries the schema node whose keyword failed, where
   // `x-reason` is read. It also carries the request data, which is never read.
   const ajv = new Ajv2020({ strict: true, verbose: true, ...options });

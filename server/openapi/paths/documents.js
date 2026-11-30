@@ -4,6 +4,7 @@ import { MODULE_FOLDER_KEYS } from '../../services/document-folders.js';
 import {
   DOCUMENT_CATEGORIES, DOCUMENT_STATUSES, DOCUMENT_VISIBILITIES,
 } from '../../services/document-fields.js';
+import { MAX_MEMBER_IDS } from '../array-limits.js';
 
 // ---------------------------------------------------------------------------
 // Bausteine der Anfrage-Schemata (#2810, Gruppe 8). Das Schema traegt Typ und
@@ -56,6 +57,7 @@ const EXPIRY_REMINDER_DAYS = {
 };
 const ALLOWED_MEMBER_IDS = {
   type: 'array',
+  maxItems: MAX_MEMBER_IDS,
   items: { type: 'integer', minimum: 1 },
   description: 'The household members who may see a `restricted` document; read only for `restricted`. An id without an account or of someone who is not a household member is the route\'s 400.',
 };
@@ -389,6 +391,7 @@ export function documentsPaths() {
           },
           400: { $ref: '#/components/responses/BadRequest' },
           401: { $ref: '#/components/responses/Unauthorized' },
+          409: { description: 'The document storage settings changed while the file was uploaded (`storage_code` `DOCUMENT_STORAGE_CONFIG_CHANGED`); no document is created and the uploaded file is removed again, the upload may be sent again', content: { 'application/json': { schema: { $ref: '#/components/schemas/ApiError' } } } },
           502: { description: 'Document-storage operation failed', content: { 'application/json': { schema: { $ref: '#/components/schemas/ApiError' } } } },
           500: { $ref: '#/components/responses/InternalServerError' },
         },

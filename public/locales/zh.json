@@ -70,6 +70,7 @@
         "errorRestoreInProgress": "正在恢复备份。你的更改未保存，请一分钟后再试。",
         "errorTimeout": "连接超时。请重试。",
         "errorRateLimited": "当前请求过多。请稍候片刻再重试。",
+        "errorTooLarge": "文件对服务器来说太大。如果 Yuvomi 运行在反向代理之后，代理的上传上限必须至少与 Yuvomi 的上限相同。",
         "requiredFields": "请填写所有必填字段。",
         "invalidInput": "输入无效。",
         "errorOfflineMutation": "离线时无法进行更改。请重新连接。",
@@ -127,7 +128,8 @@
         "transferUndone": "已从购物清单中移除。",
         "transferSkipped": "{{count}} 件已在清单中。",
         "transferSkipped_one": "{{count}} 件已在清单中。",
-        "transferAllPresent": "所有食材都已在清单中。"
+        "transferAllPresent": "所有食材都已在清单中。",
+        "errorTransferTooLarge": "一次的食材太多了。最多只能一起转移并撤销 {{limit}} 项。"
     },
     "nav": {
         "dashboard": "概览",
@@ -1272,7 +1274,8 @@
         "localCalendarEdit": "编辑日历",
         "localCalendarNew": "新建日历",
         "manageSubscriptionsLink": "订阅与同步",
-        "cancelled": "已取消"
+        "cancelled": "已取消",
+        "errorSeriesChanged": "此系列刚在其他地方被更改。请再保存一次。"
     },
     "noteCategories": {
         "categories": "分类",
@@ -1403,6 +1406,7 @@
         "birthdaySuggestSameDate": "要关联到 {{name}} 吗？生日相同，名称不同。",
         "linkedToBirthday": "已关联到生日。",
         "birthdayHint": "通过生日导入也会显示在日历中。",
+        "birthdayLinkedHint": "来自“生日”模块，请在那里修改。",
         "phonePlaceholder": "+86 …",
         "phonePreview": "预览：{{value}}",
         "phoneImplausible": "此号码似乎不完整 - 仍会保存。",
@@ -3360,6 +3364,11 @@
         "memberSsoOnlyLabel": "仅通过 SSO 登录",
         "memberSsoOnlyHint": "该账户不会设置密码，成员只能通过 SSO 登录。",
         "memberSsoOnlyEditHint": "开关打开时，账户将失去密码，只能通过 SSO 进入。关闭时必须设置新密码。",
+        "memberHomeAssistantUserIdLabel": "Home Assistant 用户 ID",
+        "memberHomeAssistantUserIdHint": "将此帐户绑定到一个 Home Assistant 用户，使通过 Home Assistant 登录时能找到它。ID 可在 Home Assistant 的 设置 > 人员 > 用户（高级模式）中找到。留空即可解除绑定。",
+        "memberHomeAssistantUserIdInvalid": "Home Assistant 用户 ID 恰好为 32 个字符，由数字和字母 a 到 f 组成。",
+        "memberHomeAssistantUserIdTaken": "此 Home Assistant 用户已关联到其他成员。",
+        "memberHomeAssistantUnlinkNoPassword": "此账户没有密码，因此无法移除其 Home Assistant 用户。请先设置密码。",
         "healthPreventionNotifyCaregiversLabel": "通知我的照护者",
         "healthPreventionNotifyCaregiversHint": "照护者打开应用后已经可以看到到期项目。开启此设置还会向其发送包含您姓名的推送通知 - 默认关闭,因为仅有照护权限并不意味着会收到通知。",
         "healthPreventionNotifyCaregiversSaved": "通知设置已保存。",
@@ -3609,7 +3618,8 @@
         "remoteErrorAuthFailed": "服务器拒绝了登录。请检查用户名和密码。",
         "remoteErrorStatus": "服务器返回的状态为 {{status}}。",
         "remoteErrorUnreachable": "无法连接到服务器。请检查地址以及服务器是否正在运行。",
-        "remoteErrorFailed": "对服务器的请求失败。"
+        "remoteErrorFailed": "对服务器的请求失败。",
+        "caldavErrorAccountChanged": "此账户刚在其他地方被更改。请再保存一次。"
     },
     "login": {
         "tagline": "欢迎回来。您的家，尽在一处。",
@@ -3623,6 +3633,7 @@
         "hidePassword": "隐藏密码",
         "version": "v{{version}}",
         "loginWithSso": "通过SSO登录",
+        "loginWithHomeAssistant": "使用 Home Assistant 登录",
         "orDivider": "或",
         "ssoError": "SSO登录失败，请重试。",
         "ssoNoAccount": "此SSO登录尚无对应账户，请联系您家庭的管理员。",
@@ -6943,5 +6954,34 @@
         "body": "Yuvomi 需要一些此浏览器尚不支持的功能。你的数据不受影响。",
         "versions": "Yuvomi 支持 Chrome 和 Edge {{chrome}}、Firefox {{firefox}} 和 Safari {{safari}} 及以上版本，iPhone 和 iPad 需 iOS {{ios}} 及以上。",
         "action": "请更新浏览器或设备后重试。如果无法更新，请在其他浏览器中打开 Yuvomi。"
+    },
+    "passkeys": {
+        "title": "通行密钥",
+        "hint": "使用指纹、面容或设备PIN登录。请保留密码或SSO作为恢复方式。",
+        "needsHttps": "通行密钥需要在BASE_URL中设置固定的HTTPS地址。",
+        "unsupported": "此浏览器或连接不支持通行密钥。请通过HTTPS使用兼容的浏览器。",
+        "policy": "已禁用直接登录。请使用SSO。",
+        "used": "上次使用：{{date}}",
+        "unused": "尚未使用",
+        "removeNamed": "移除通行密钥{{name}}",
+        "remove": "移除通行密钥",
+        "empty": "尚未添加通行密钥。",
+        "name": "通行密钥名称（例如：我的手机）",
+        "add": "添加通行密钥",
+        "waiting": "请按照设备提示操作。",
+        "added": "已添加通行密钥。",
+        "cancelled": "请求已取消或超时。准备好后可以重试。",
+        "alreadyRegistered": "此通行密钥已注册。请选择其他身份验证器。",
+        "reauthenticate": "请退出并重新登录，然后在五分钟内更改通行密钥。",
+        "failed": "无法验证通行密钥。请重试或使用其他登录方式。",
+        "tooManyAttempts": "尝试次数过多。请稍后重试。",
+        "removeConfirm": "移除此通行密钥并退出其他设备上的登录？此设备将保持登录。",
+        "signIn": "使用通行密钥登录",
+        "reauthTitle": "确认身份",
+        "reauthLead": "使用密码或已有的通行密钥确认后，即可在此继续。如果已启用双重验证，请同时输入验证码。",
+        "reauthFailed": "确认失败。请检查密码或通行密钥，并在需要时检查双重验证码。",
+        "confirmWithPasskey": "使用通行密钥确认",
+        "passwordChangeWarning": "更改密码会移除你的所有通行密钥。请在更改后重新添加。",
+        "removed": "通行密钥已移除。"
     }
 }

@@ -1796,9 +1796,19 @@ test('#1441 ein Handler, der nach dem Abbruch des Clients nie endet, haelt den R
   }
 });
 
-test('#1441 alle vier Anbieter-Callbacks laufen durch refuseWhileRestoring und werden damit abgewartet', () => {
+test('#1441 alle vier Anbieter-Callbacks laufen durch refuseWhileRestoring und werden damit abgewartet', async () => {
+  // Der OIDC-Callback am laufenden Router: die Route im Stack der Fassade
+  // server/auth.js traegt dieselbe Funktion aus restore-gate.js, vor ihrem
+  // Handler (Abschnitt G zerlegt auth.js, der Router bleibt derselbe).
+  process.env.SESSION_SECRET = process.env.SESSION_SECRET || 'restore-swap-secret';
+  const { router } = await import('../server/auth.js');
+  const { refuseWhileRestoring } = await import('../server/middleware/restore-gate.js');
+  const layer = router.stack.find((/** @type {any} */ l) => l.route?.path === '/oidc/callback' && l.route.methods.get);
+  assert.ok(layer, 'GET /oidc/callback fehlt im Auth-Router');
+  const handlers = layer.route.stack.map((/** @type {any} */ l) => l.handle);
+  const gate = handlers.indexOf(refuseWhileRestoring);
+  assert.ok(gate >= 0 && gate < handlers.length - 1, 'GET /oidc/callback laeuft nicht durch refuseWhileRestoring');
   const callbacks = [
-    ['../server/auth.js', "router.get('/oidc/callback', refuseWhileRestoring,"],
     ['../server/routes/calendar/google.js', "router.get('/google/callback', refuseWhileRestoring,"],
     ['../server/routes/calendar/outlook.js', "router.get('/outlook/callback', refuseWhileRestoring,"],
     ['../server/routes/document-storage-google-drive.js', "router.get('/callback', requireAdmin, refuseWhileRestoring,"],

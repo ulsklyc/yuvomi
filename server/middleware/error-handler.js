@@ -10,10 +10,16 @@
  *            write ourselves. The HTTP libraries mark their own errors exposed
  *            too, and body-parser wraps Node's zlib text ("incorrect header
  *            check") that way; such a 4xx gets a fixed sentence per status.
+ *            Its text stays out of the log too: body-parser's JSON error
+ *            quotes the body (a password at the login), so the log names
+ *            its `type` instead, and no cause.
  *          - A path parameter that does not decode (`%ZZ`) is a 400 with a
  *            fixed sentence. The router writes the raw segment into its
  *            message, and that segment can be a feed token, so the message is
  *            not logged.
+ *          - An HttpError with a 5xx is a failure on this server that we
+ *            named: its status, our sentence and its `reason` go out (the
+ *            client translates the reason), the cause goes to the log.
  *          - Everything else is a 500 with a fixed sentence; the raw text goes
  *            to the log only.
  *          - During a restore (#1431) a session that cannot be saved arrives
@@ -52,6 +58,39 @@ function exposedStatus(err) {
  */
 function sentenceFor(status) {
   return `The request was refused (${STATUS_CODES[status] ?? `HTTP ${status}`}).`;
+}
+
+/**
+ * What the log says about a 4xx a library threw, by its `type`. The text of
+ * such an error is not ours: body-parser's JSON error quotes the body V8 could
+ * not parse (a password at the login), the charset and encoding errors quote a
+ * request header. Measured against body-parser 2.4 / raw-body 3.0.
+ * @type {Readonly<Record<string, string>>}
+ */
+const FOREIGN_TYPE_NOTES = Object.freeze({
+  'entity.parse.failed': 'the body is not valid JSON',
+  'entity.too.large': 'the body is too large',
+  'entity.verify.failed': 'the body failed its verification',
+  'charset.unsupported': 'the body has an unsupported charset',
+  'encoding.unsupported': 'the body has an unsupported content encoding',
+  'parameters.too.many': 'the form body has too many parameters',
+  'querystring.parse.rangeError': 'the form body nests too deep',
+  'request.aborted': 'the client aborted the body',
+  'request.size.invalid': 'the body length does not match its Content-Length',
+});
+
+/**
+ * The log text of an exposed 4xx: our own sentence for an HttpError, a fixed
+ * note per `type` for anything else, never the foreign message.
+ * @param {any} err
+ * @returns {string}
+ */
+function refusalNote(err) {
+  if (err instanceof HttpError) return err.message;
+  const type = err?.type;
+  if (typeof type !== 'string') return 'a library refused the request';
+  if (Object.hasOwn(FOREIGN_TYPE_NOTES, type)) return FOREIGN_TYPE_NOTES[type];
+  return /^[a-z][a-zA-Z]*(\.[a-zA-Z]+)*$/.test(type) ? `a library refused the request (type ${type})` : 'a library refused the request';
 }
 
 /**
@@ -113,6 +152,22 @@ function fieldsNote(fields) {
 }
 
 /**
+ * The answer of an HttpError: its status, OUR sentence (the message of an
+ * HttpError is written by us, never a foreign text), its `reason` when it has
+ * one and its `fields` when given.
+ * @param {any} res
+ * @param {number} status
+ * @param {HttpError} err
+ * @param {{ path: string, rule: string, reason?: string }[] | null} fields
+ */
+function answerOwn(res, status, err, fields) {
+  const withReason = typeof err.reason === 'string' && err.reason !== '';
+  return res.status(status).json({
+    error: err.message, code: status, ...(withReason ? { reason: err.reason } : {}), ...(fields ? { fields } : {}),
+  });
+}
+
+/**
  * @param {{ warn: Function, error: Function }} log
  * @returns {import('express').ErrorRequestHandler}
  */
@@ -133,13 +188,20 @@ export function createErrorHandler(log) {
     const status = exposedStatus(err);
     if (status !== null) {
       const fields = fieldsOf(err);
-      log.warn(`Request refused: ${where} -> ${status}: ${err.message}${fieldsNote(fields)}${causeNote(err)}`);
+      const ours = err instanceof HttpError;
+      log.warn(`Request refused: ${where} -> ${status}: ${refusalNote(err)}${fieldsNote(fields)}${ours ? causeNote(err) : ''}`);
       if (res.headersSent) return next(err);
-      if (!(err instanceof HttpError)) return res.status(status).json({ error: sentenceFor(status), code: status });
-      const withReason = typeof err.reason === 'string' && err.reason !== '';
-      return res.status(status).json({
-        error: err.message, code: status, ...(withReason ? { reason: err.reason } : {}), ...(fields ? { fields } : {}),
-      });
+      if (!ours) return res.status(status).json({ error: sentenceFor(status), code: status });
+      return answerOwn(res, status, err, fields);
+    }
+    // A failure on this server that we named ourselves (an HttpError with a
+    // 5xx): its status, our sentence and its `reason`, which the client
+    // translates; the cause stays in the log. Not `expose`: that opens a
+    // foreign text, this one is ours by construction.
+    if (err instanceof HttpError && Number.isInteger(err.status) && err.status >= 500 && err.status <= 599) {
+      log.error(`Server failure: ${where} -> ${err.status}: ${err.message}${causeNote(err)}`, err);
+      if (res.headersSent) return next(err);
+      return answerOwn(res, err.status, err, null);
     }
     log.error(`Unhandled error: ${where} -> 500${causeNote(err)}`, err);
     if (res.headersSent) return next(err);
