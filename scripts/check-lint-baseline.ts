@@ -75,7 +75,10 @@ const DEPCRUISE_TARGETS = ['server', 'public', 'scripts', 'tools', 'vite.config.
 // `transaction` method under server/, so the driver's forgotten second call cannot happen.
 // DOC-CONTENT (#2956) keeps the content columns of a family_documents row fixed once it is
 // created; the calendar's attachment copies reuse what they read across planning rounds.
+// HOUSEHOLD-ZONE (F16) keeps "today" on the household zone: a server reading TZ, a null
+// that skips the setting or a fixed zone puts a day key on the neighbour day.
 const HARD = new Set([
+  'oxlint/no-restricted-syntax/HOUSEHOLD-ZONE',
   'oxlint/no-restricted-syntax/DOC-CONTENT',
   'oxlint/no-restricted-syntax/SYNC-ONLY',
   'oxlint/no-restricted-syntax/HTML-STRING-WRITE',
