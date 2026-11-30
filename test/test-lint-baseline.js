@@ -530,7 +530,7 @@ test('every tag is a rule of its own; server/ switches on the sender, rights, li
   /** @param {string[]} keys */
   const tagsOf = (keys) => new Set(keys.flatMap((k) => {
     /** @type {Selector[]} */
-    const list = (CONFIG.rules[k] ?? overrideFor('server/**')?.rules[k]).slice(1);
+    const list = (CONFIG.rules[k] ?? overrideFor('server/**')?.rules[k] ?? []).slice(1);
     return list.map((s) => s.message.split(':')[0]);
   }));
   assert.deepEqual([...tagsOf(top)].sort(), ['ERROR-TEXT', 'HTML-STRING-WRITE', 'LOG-PLUS-500', 'TX-ASYNC-FN', 'TX-AWAIT-INSIDE', 'TX-MANUAL', 'UTC-DAY-KEY']);
