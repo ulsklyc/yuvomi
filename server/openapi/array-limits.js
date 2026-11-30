@@ -65,6 +65,21 @@ export const MAX_TOKEN_SCOPES = 100;
 /** Raw entries of a list the route dedupes and caps itself (task tags, cycle symptoms, contact entries, reminder instants). */
 export const MAX_RAW_ENTRIES = 100;
 
+/**
+ * Contacts deleted in one request (multi-select, #2981). 500 ids are under
+ * 9 KB, well below the 64 KiB of a `keepalive` body; the contacts page splits
+ * a larger selection into batches sent together.
+ */
+export const MAX_CONTACT_DELETE = 500;
+
+/**
+ * Contacts created in one import request (vCard import, #2906). Smaller than
+ * the delete batch because each entry carries its fields: 200 contacts with
+ * long notes stay well under the body limit even with a low MAX_UPLOAD_MB.
+ * The contacts page splits a larger file into batches.
+ */
+export const MAX_CONTACT_IMPORT = 200;
+
 /** Contact entries per kind (phones, emails, addresses); the route's own cap of 20 answers first. */
 export const MAX_CONTACT_ENTRIES = 50;
 

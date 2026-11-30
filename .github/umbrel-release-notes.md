@@ -1,12 +1,10 @@
-<!-- version: 2.95.0 -->
-Passwords are now stored with Argon2id instead of bcrypt. Existing passwords keep working: each account switches over on its next successful sign-in, and nobody has to reset anything. A password longer than 72 bytes now counts in full. Please note: once you are on this version, going back to an older one means every account that has signed in or changed its password since has to reset it, because older versions cannot read the new hashes.
+<!-- version: 2.97.0 -->
+You can now sign in with passkeys. Add one under Settings > Account and sign in with your phone, computer or security key, without an external identity provider. If two-factor authentication is on, Yuvomi still asks for a code. Changing your password removes your passkeys, and removing a passkey signs out your other devices. Passkeys need Yuvomi on a trusted HTTPS address.
 
-A request with broken JSON no longer writes part of its body into the server log. Before, that could put part of a password into the log at sign-in.
+Yuvomi can also use Home Assistant for sign-in. Once its address is configured (HOMEASSISTANT_URL), the sign-in page offers "Sign in with Home Assistant"; nothing needs to be registered in Home Assistant. Home Assistant sends no email address, so an administrator links existing members to their Home Assistant user in the member dialog. New accounts always start as members.
 
-This update is otherwise mostly about the API. If you use it with your own scripts or integrations: the calendar, the tasks, the preferences and push, sign-in and your own account, account administration and the calendar feeds now check every request against the published API description, like the modules before them. Every list in a request has a maximum length, and calendar events with an unreadable attachment or an assignee without an account are refused with a 400 instead of an internal error. The app itself sends nothing that is refused. An undocumented "role": "admin" no longer creates an administrator; use "system_admin": true.
+Several fixes: a document larger than 1 MB uploads behind a reverse proxy with the example configuration, and a rejected upload now says that it was too large. Deleting many contacts at once or importing a large vCard file no longer runs into "Too many requests". Editing a contact shows the birthday from its linked Birthdays entry. A Mealie recipe sync keeps ingredient notes, linked recipe names and step headings; mirrored recipes are fetched again once. A failed database restore no longer shows the raw error text.
 
-Editing a task moves its "last changed" time again; this had been frozen since a much older update. A member whose stored colour is in an old format can change their profile again.
+This update changes the database once on start. No action is needed from you.
 
-This update changes the database once on start to restore the task timestamp. No action is needed from you.
-
-Full release notes are available at https://github.com/ulsklyc/yuvomi/releases/tag/v2.95.0
+Full release notes are available at https://github.com/ulsklyc/yuvomi/releases/tag/v2.97.0

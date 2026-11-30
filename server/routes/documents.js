@@ -8,6 +8,7 @@ import express from 'express';
 import { createHmac, randomBytes } from 'node:crypto';
 import * as db from '../db.js';
 import { withTx } from '../db/tx.ts';
+import { assertGatesNow, RefusedNowError } from '../middleware/gate-now.js';
 import { createLogger } from '../logger.js';
 import { str, date as validateDate, num, collectErrors, MAX_TEXT, MAX_TITLE } from '../api/formats.ts';
 import { isAdminRequest, requireAdmin } from '../middleware/require-admin.js';
@@ -38,7 +39,9 @@ import { getAdapter as defaultGetDmsAdapter } from '../services/dms/index.js';
 import { getStatus as getGoogleDriveStatus } from '../services/google-drive-storage.js';
 import { refuseWhileRestoring } from '../middleware/restore-gate.js';
 import {
+  STORAGE_CONFIG_CHANGED_MESSAGE,
   StorageError,
+  assertStagedTargetCurrent,
   assertWebdavTargetAllowed,
   cleanupStagedUpload,
   deleteDocumentContent,
@@ -73,6 +76,14 @@ class DmsDocumentUnavailableError extends Error {}
 
 /** Der Zielordner verschwand, waehrend die Datei abgelegt wurde (#1909). */
 class SelectedFolderGoneError extends Error {}
+/**
+ * Wer nach dem Ablegen der Datei nicht mehr in Frage kommt (#2947): in der
+ * Freigabeliste oder als Person, um die es geht. Dieselbe 400 wie davor.
+ */
+class AccessStrangersError extends Error {
+  /** @param {number[]} strangers */
+  constructor(strangers) { super('access strangers'); this.strangers = strangers; }
+}
 
 const log = createLogger('Documents');
 
@@ -415,7 +426,10 @@ function sendThumbnail(res, thumb) {
 
 function sendStorageError(res, error, fallbackMessage, { configText = false, adminDetail = false } = {}) {
   if (!(error instanceof StorageError)) return false;
-  const status = error.storageCode === 'DOCUMENT_STORAGE_CONFIG_PROTECTED'
+  // A change of the storage settings during an upload (#2946) is a 409 with
+  // its own sentence: the client may send the upload again.
+  const changed = error.storageCode === 'DOCUMENT_STORAGE_CONFIG_CHANGED';
+  const status = error.storageCode === 'DOCUMENT_STORAGE_CONFIG_PROTECTED' || changed
     ? 409
     : (
         error.storageCode === 'DOCUMENT_STORAGE_INVALID_CONFIG'
@@ -433,7 +447,9 @@ function sendStorageError(res, error, fallbackMessage, { configText = false, adm
   // the case without the class.
   const detail = status === 502 && adminDetail ? remoteFailure(error)?.detail : undefined;
   res.status(status).json({
-    error: configText && status !== 502 ? error.message : fallbackMessage,
+    error: changed
+      ? STORAGE_CONFIG_CHANGED_MESSAGE
+      : configText && status !== 502 ? error.message : fallbackMessage,
     code: status,
     storage_code: error.storageCode,
     // Der Speicher hat nicht mitgespielt (#1909): ein Fall, den jeder Nutzer
@@ -509,20 +525,78 @@ router.get('/storage/config', requireAdmin, validateRequest(), (req, res) => {
   }
 });
 
+function firstWebdavDocument() {
+  return db.get().prepare(`
+    SELECT *
+    FROM family_documents
+    WHERE storage_backend = 'webdav'
+    ORDER BY id
+    LIMIT 1
+  `).get();
+}
+
+/**
+ * @param {ReturnType<typeof getStorageConfig>} a
+ * @param {ReturnType<typeof getStorageConfig>} b
+ */
+function webdavConnectionDiffers(a, b) {
+  return getEffectiveTarget(a) !== getEffectiveTarget(b)
+    || a.username !== b.username
+    || a.password !== b.password;
+}
+
+// Existing WebDAV documents protect the connection that reaches them: required
+// fields stay, and a changed connection needs the admin's confirmation. Throws
+// those refusals and answers whether the proposed connection still has to
+// prove that it reads an existing document.
+/**
+ * @param {Record<string, any>} body
+ * @param {unknown} existing
+ * @param {ReturnType<typeof getStorageConfig>} current
+ * @param {ReturnType<typeof getStorageConfig>} proposed
+ */
+function webdavChangeNeedsVerification(body, existing, current, proposed) {
+  if (!existing) return false;
+  const deletingRequiredField = (
+    (!current.envControlled.url
+      && Object.hasOwn(body, 'url')
+      && String(body.url ?? '').trim() === '')
+    || (!current.envControlled.username
+      && Object.hasOwn(body, 'username')
+      && String(body.username ?? '').trim() === '')
+    || (!current.envControlled.password && body.clear_password === true)
+    || (!current.envControlled.path
+      && (Object.hasOwn(body, 'path') || Object.hasOwn(body, 'basePath'))
+      && String(body.path ?? body.basePath ?? '').trim() === '')
+  );
+  if (
+    deletingRequiredField
+    || !proposed.url
+    || !proposed.username
+    || !proposed.password
+    || !proposed.basePath
+  ) {
+    throw configProtected(
+      'Required WebDAV connection data cannot be removed while documents exist.'
+    );
+  }
+  if (!webdavConnectionDiffers(proposed, current)) return false;
+  if (body.confirm_existing_access !== true) {
+    throw configProtected(
+      'Changing WebDAV connection data requires explicit confirmation.'
+    );
+  }
+  return true;
+}
+
 router.put('/storage/config', requireAdmin, validateRequest(), async (req, res) => {
   try {
     // `selected_upload_backend` (one of DOCUMENT_UPLOAD_BACKENDS),
     // `confirm_existing_access` and `clear_password` (booleans) are the
     // schema's checks (#2810); the service checks the backend again.
-    const existing = db.get().prepare(`
-      SELECT *
-      FROM family_documents
-      WHERE storage_backend = 'webdav'
-      ORDER BY id
-      LIMIT 1
-    `).get();
+    const existing = firstWebdavDocument();
     const current = getStorageConfig();
-    const proposed = resolveConfig(req.body);
+    let proposed = resolveConfig(req.body);
     const targetChanged = (
       (!current.envControlled.url && Object.hasOwn(req.body, 'url'))
       || (!current.envControlled.path
@@ -532,55 +606,41 @@ router.put('/storage/config', requireAdmin, validateRequest(), async (req, res) 
       await assertWebdavTargetAllowed(proposed);
     }
 
-    if (existing) {
-      const deletingRequiredField = (
-        (!current.envControlled.url
-          && Object.hasOwn(req.body, 'url')
-          && String(req.body.url ?? '').trim() === '')
-        || (!current.envControlled.username
-          && Object.hasOwn(req.body, 'username')
-          && String(req.body.username ?? '').trim() === '')
-        || (!current.envControlled.password && req.body.clear_password === true)
-        || (!current.envControlled.path
-          && (Object.hasOwn(req.body, 'path') || Object.hasOwn(req.body, 'basePath'))
-          && String(req.body.path ?? req.body.basePath ?? '').trim() === '')
-      );
-      if (
-        deletingRequiredField
-        || !proposed.url
-        || !proposed.username
-        || !proposed.password
-        || !proposed.basePath
-      ) {
+    let verified = null;
+    if (webdavChangeNeedsVerification(req.body, existing, current, proposed)) {
+      try {
+        await verifyExistingWebdavDocument(existing, proposed);
+      } catch (error) {
+        if (error instanceof StorageError
+          && error.storageCode === 'DOCUMENT_STORAGE_CONFIG_PROTECTED') {
+          throw error;
+        }
         throw configProtected(
-          'Required WebDAV connection data cannot be removed while documents exist.'
+          'The proposed WebDAV configuration cannot read an existing document.',
+          { cause: error }
         );
       }
+      verified = proposed;
+    }
 
-      const connectionChanged = (
-        getEffectiveTarget(proposed) !== getEffectiveTarget(current)
-        || proposed.username !== current.username
-        || proposed.password !== current.password
+    // The awaits above let other requests run (#2946): a document may have
+    // been stored in WebDAV, or another change saved. The protection is
+    // decided again on the documents and the configuration as they are now;
+    // nothing below awaits before the write. A connection verified above
+    // counts only if it is still the one that would be saved.
+    proposed = resolveConfig(req.body);
+    if (
+      webdavChangeNeedsVerification(
+        req.body,
+        firstWebdavDocument(),
+        getStorageConfig(),
+        proposed
+      )
+      && !(verified && !webdavConnectionDiffers(verified, proposed))
+    ) {
+      throw configProtected(
+        'The proposed WebDAV configuration cannot read an existing document.'
       );
-      if (connectionChanged) {
-        if (req.body.confirm_existing_access !== true) {
-          throw configProtected(
-            'Changing WebDAV connection data requires explicit confirmation.'
-          );
-        }
-        try {
-          await verifyExistingWebdavDocument(existing, proposed);
-        } catch (error) {
-          if (error instanceof StorageError
-            && error.storageCode === 'DOCUMENT_STORAGE_CONFIG_PROTECTED') {
-            throw error;
-          }
-          throw configProtected(
-            'The proposed WebDAV configuration cannot read an existing document.',
-            { cause: error }
-          );
-        }
-      }
     }
 
     const selectorProvided = Object.hasOwn(req.body, 'selected_upload_backend');
@@ -1266,6 +1326,7 @@ router.get('/', validateRequest(), (req, res) => {
 });
 
 router.post('/', validateRequest(), async (req, res) => {
+  /** @type {any} */
   let stagedUpload;
   try {
     const vName = str(req.body.name, 'Name', { max: MAX_TITLE });
@@ -1320,6 +1381,21 @@ router.post('/', validateRequest(), async (req, res) => {
       // Ablegens, und dort kann ein anderes Loeschen den Ordner nehmen (Review
       // zu #1994). Erst hier ist das Ergebnis bis zum INSERT verbindlich.
       if (selectedFolderMissing(selectedFolderId)) throw new SelectedFolderGoneError();
+      // Das Modul-Gate gilt am Schreiben (#2947): wer waehrend des Ablegens das
+      // Schreibrecht an Dokumenten verlor, bekommt die Absage des Gates.
+      assertGatesNow(database, req);
+      // Ebenso das Ziel der Ablage (#2946): wurden die Speicher-Einstellungen
+      // waehrend des Ablegens geaendert, stuende die Zeile hinter einer
+      // Verbindung, die nicht mehr gilt. 409, die Datei raeumt der catch weg.
+      assertStagedTargetCurrent(stagedUpload);
+      // Und die Freigabeliste (#2947): wer waehrend des Ablegens aus dem
+      // Haushalt fiel, bekommt keinen Zugriff, sondern dieselbe 400 wie vorher.
+      const strangersNow = accessStrangers(allowedIds);
+      if (strangersNow.length) throw new AccessStrangersError(strangersNow);
+      // Ebenso die Person, um die es geht: dieselbe Pruefung wie vSubjectUserId().
+      if (vSubjectField.value != null && !isHouseholdMember(vSubjectField.value)) {
+        throw new AccessStrangersError([vSubjectField.value]);
+      }
       const folderId = selectedFolderId ?? ensureFolder(folderKey, vFolderName.value, userId(req));
       const expiresAt = vExpiresAtField.value ?? null;
       const expiryReminderDays = vExpiryReminderDaysField.value ?? null;
@@ -1364,7 +1440,7 @@ router.post('/', validateRequest(), async (req, res) => {
     });
     res.status(201).json({ data: normalizeDocument(row) });
   } catch (err) {
-    if (err instanceof StorageError) {
+    if (err instanceof StorageError && !stagedUpload) {
       log.error('POST / storage error:', err);
       return sendStorageError(res, err, 'Document storage upload failed.');
     }
@@ -1384,6 +1460,11 @@ router.post('/', validateRequest(), async (req, res) => {
       }
     }
     if (folderGone) return selectedFolderGone(res);
+    if (err instanceof AccessStrangersError) return res.status(400).json({ error: nonMemberMessage(err.strangers), code: 400 });
+    if (err instanceof RefusedNowError) return err.respond(res);
+    // A storage refusal after staging (#2946: the settings changed meanwhile),
+    // answered once the staged file is gone.
+    if (err instanceof StorageError) return sendStorageError(res, err, 'Document storage upload failed.');
     throw err;
   }
 });

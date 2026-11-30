@@ -71,6 +71,7 @@
         "errorRestoreInProgress": "Právě se obnovuje záloha. Vaše změna nebyla uložena, zkuste to znovu za minutu.",
         "errorTimeout": "Připojení trvalo příliš dlouho. Zkuste to prosím znovu.",
         "errorRateLimited": "Právě přichází příliš mnoho požadavků. Chvíli počkejte a zkuste to znovu.",
+        "errorTooLarge": "Soubor je pro server příliš velký. Pokud Yuvomi běží za reverzní proxy, musí být její limit pro nahrávání alespoň tak vysoký jako limit Yuvomi.",
         "requiredFields": "Vyplňte prosím všechna povinná pole.",
         "invalidInput": "Neplatný vstup.",
         "errorOfflineMutation": "Změny nejsou offline možné. Připojte se prosím znovu.",
@@ -1358,7 +1359,8 @@
         "localCalendarEdit": "Upravit kalendář",
         "localCalendarNew": "Nový kalendář",
         "manageSubscriptionsLink": "Odběry a synchronizace",
-        "cancelled": "Zrušeno"
+        "cancelled": "Zrušeno",
+        "errorSeriesChanged": "Série byla právě změněna jinde. Uložte prosím znovu."
     },
     "noteCategories": {
         "categories": "Kategorie",
@@ -1490,6 +1492,7 @@
         "birthdaySuggestSameDate": "Propojit s {{name}}? Stejné narozeniny, jiné jméno.",
         "linkedToBirthday": "Propojeno s narozeninami.",
         "birthdayHint": "Přes import narozenin se zobrazí i v kalendáři.",
+        "birthdayLinkedHint": "Pochází z modulu Narozeniny a mění se tam.",
         "phonePlaceholder": "+420 …",
         "phonePreview": "Náhled: {{value}}",
         "phoneImplausible": "Toto číslo vypadá neúplně - přesto bude uloženo.",
@@ -3471,6 +3474,11 @@
         "memberSsoOnlyLabel": "Pouze přihlášení přes SSO",
         "memberSsoOnlyHint": "Účet nedostane žádné heslo. Člen se může přihlásit pouze přes SSO.",
         "memberSsoOnlyEditHint": "Je-li přepínač zapnutý, účet ztratí své heslo a dostane se dovnitř jen přes SSO. K vypnutí je nutné nastavit nové heslo.",
+        "memberHomeAssistantUserIdLabel": "ID uživatele Home Assistant",
+        "memberHomeAssistantUserIdHint": "Propojí tento účet s uživatelem Home Assistant, aby ho přihlášení přes Home Assistant našlo. ID najdete v Home Assistant v Nastavení > Lidé > Uživatelé (rozšířený režim). Ponechte prázdné pro zrušení propojení.",
+        "memberHomeAssistantUserIdInvalid": "ID uživatele Home Assistant má přesně 32 znaků: číslice a písmena a až f.",
+        "memberHomeAssistantUserIdTaken": "Tento uživatel Home Assistant je již propojen s jiným členem.",
+        "memberHomeAssistantUnlinkNoPassword": "Tento účet nemá heslo, proto nelze jeho uživatele Home Assistant odebrat. Nejprve nastavte heslo.",
         "healthPreventionNotifyCaregiversLabel": "Upozornit pečovatele",
         "healthPreventionNotifyCaregiversHint": "Pečovatel už při otevření aplikace vidí, co je splatné. Tímto mu navíc pošlete push upozornění s vaším jménem - ve výchozím stavu vypnuto, protože oprávnění k péči samo o sobě upozornění neznamená.",
         "healthPreventionNotifyCaregiversSaved": "Nastavení upozornění uloženo.",
@@ -3728,7 +3736,8 @@
         "remoteErrorAuthFailed": "Server odmítl přihlášení. Zkontrolujte uživatelské jméno a heslo.",
         "remoteErrorStatus": "Server odpověděl stavem {{status}}.",
         "remoteErrorUnreachable": "Server není dostupný. Zkontrolujte adresu a zda server běží.",
-        "remoteErrorFailed": "Požadavek na server selhal."
+        "remoteErrorFailed": "Požadavek na server selhal.",
+        "caldavErrorAccountChanged": "Účet byl právě změněn jinde. Uložte prosím znovu."
     },
     "login": {
         "tagline": "Vítejte zpět. Váš domov na jednom místě.",
@@ -3742,6 +3751,7 @@
         "hidePassword": "Skrýt heslo",
         "version": "v{{version}}",
         "loginWithSso": "Přihlásit se přes SSO",
+        "loginWithHomeAssistant": "Přihlásit se přes Home Assistant",
         "orDivider": "nebo",
         "ssoError": "Přihlášení přes SSO selhalo. Zkuste to prosím znovu.",
         "ssoNoAccount": "Pro toto přihlášení přes SSO zde zatím není žádný účet. Obraťte se na správce vaší domácnosti.",
@@ -7126,5 +7136,34 @@
         "body": "Yuvomi potřebuje několik funkcí, které tento prohlížeč zatím nezná. Tvých dat se to netýká.",
         "versions": "Yuvomi funguje od Chrome a Edge {{chrome}}, Firefox {{firefox}} a Safari {{safari}}, na iPhonu a iPadu od iOS {{ios}}.",
         "action": "Aktualizuj prohlížeč nebo zařízení a zkus to znovu. Pokud to nejde, otevři Yuvomi v jiném prohlížeči."
+    },
+    "passkeys": {
+        "title": "Přístupové klíče",
+        "hint": "Přihlaste se otiskem prstu, obličejem nebo kódem PIN zařízení. Heslo nebo SSO si ponechte jako zálohu.",
+        "needsHttps": "Přístupové klíče vyžadují stálou adresu HTTPS v BASE_URL.",
+        "unsupported": "Tento prohlížeč nebo připojení nepodporuje přístupové klíče. Použijte podporovaný prohlížeč přes HTTPS.",
+        "policy": "Přímé přihlášení je vypnuté. Použijte SSO.",
+        "used": "Naposledy použito: {{date}}",
+        "unused": "Zatím nepoužito",
+        "removeNamed": "Odebrat klíč {{name}}",
+        "remove": "Odebrat přístupový klíč",
+        "empty": "Zatím nejsou přidány žádné klíče.",
+        "name": "Název klíče (například můj telefon)",
+        "add": "Přidat přístupový klíč",
+        "waiting": "Postupujte podle pokynů zařízení.",
+        "added": "Přístupový klíč byl přidán.",
+        "cancelled": "Požadavek byl zrušen nebo vypršel. Můžete to zkusit znovu.",
+        "alreadyRegistered": "Tento klíč je už zaregistrován. Vyberte jiný autentizátor.",
+        "reauthenticate": "Odhlaste se a znovu přihlaste. Poté změňte klíče do pěti minut.",
+        "failed": "Klíč se nepodařilo ověřit. Zkuste to znovu nebo použijte jiný způsob.",
+        "tooManyAttempts": "Příliš mnoho pokusů. Zkuste to později.",
+        "removeConfirm": "Odstranit tento přístupový klíč a odhlásit ostatní zařízení? Toto zařízení zůstane přihlášené.",
+        "signIn": "Přihlásit se přístupovým klíčem",
+        "reauthTitle": "Potvrď svou totožnost",
+        "reauthLead": "Pro pokračování potvrď heslem nebo existujícím přístupovým klíčem. Pokud máš zapnuté dvoufázové ověření, zadej také jeho kód.",
+        "reauthFailed": "Potvrzení se nezdařilo. Zkontroluj heslo nebo přístupový klíč a případný kód druhého faktoru.",
+        "confirmWithPasskey": "Potvrdit přístupovým klíčem",
+        "passwordChangeWarning": "Změna hesla odstraní všechny vaše přístupové klíče. Poté je přidejte znovu.",
+        "removed": "Přístupový klíč odstraněn."
     }
 }

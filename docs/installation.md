@@ -306,16 +306,16 @@ docker compose up -d
 Docker pulls `ghcr.io/ulsklyc/yuvomi:latest` automatically. Nothing to build or install on the host, not even Node.js; the image carries the built app.
 
 > **Pinning a version.** Every release is also published under immutable tags:
-> `2.95.0` (exact version), `2.95` (latest patch of that minor), plus a moving `main`
+> `2.97.0` (exact version), `2.96` (latest patch of that minor), plus a moving `main`
 > tag for the current development state. To pin production to a known-good release,
-> set `image: ghcr.io/ulsklyc/yuvomi:2.95.0` in your compose file and bump it
+> set `image: ghcr.io/ulsklyc/yuvomi:2.97.0` in your compose file and bump it
 > deliberately; `latest` always points at the newest release.
 >
 > **Going back to an earlier release** is the same move in reverse: pin the previous tag and
 > restart. Whether your database can follow depends on whether the newer release ran a
 > migration, see [Going back](#going-back). A foundation release (its CHANGELOG block starts
-> with "Foundation") changes the toolchain and not the database, so it rolls back this way with
-> your data untouched.
+> with "Foundation") rolls back this way with your data untouched when it brings no migration;
+> its "Foundation" section says which case it is.
 
 
 > **Verifying what you pull.** Every image the publish workflow builds is signed at build
@@ -324,7 +324,7 @@ Docker pulls `ghcr.io/ulsklyc/yuvomi:latest` automatically. Nothing to build or 
 > image you are about to run is one GitHub built from a release tag of this repository:
 >
 > ```bash
-> cosign verify ghcr.io/ulsklyc/yuvomi:2.95.0 \
+> cosign verify ghcr.io/ulsklyc/yuvomi:2.97.0 \
 >   --certificate-oidc-issuer https://token.actions.githubusercontent.com \
 >   --certificate-identity-regexp '^https://github.com/ulsklyc/yuvomi/.github/workflows/docker-publish.yml@refs/tags/v'
 > ```
@@ -333,7 +333,7 @@ Docker pulls `ghcr.io/ulsklyc/yuvomi:latest` automatically. Nothing to build or 
 > anything else means the image is not one this repository released. The `main` tag is
 > signed too, under `refs/heads/main`, which the pattern above deliberately excludes. Tags
 > published before September 2026 carry no signature. Provenance and SBOM travel inside the
-> image: `docker buildx imagetools inspect ghcr.io/ulsklyc/yuvomi:2.95.0 --format '{{ json .Provenance }}'`.
+> image: `docker buildx imagetools inspect ghcr.io/ulsklyc/yuvomi:2.97.0 --format '{{ json .Provenance }}'`.
 
 > **Verify a release tarball.** Releases from November 2026 on also carry the app as a tarball,
 > `yuvomi-<version>-dist.tar.gz` (one top-level folder `yuvomi-<version>/`), next to a
@@ -398,7 +398,7 @@ docker compose logs -f
 You should see output like:
 
 ```
-yuvomi  | [Yuvomi] Server running on port 3000 | Version 2.95.0
+yuvomi  | [Yuvomi] Server running on port 3000 | Version 2.97.0
 yuvomi  | [Yuvomi] Environment: production
 yuvomi  | [Sync] Auto-sync active every 15 minutes.
 ```
@@ -1247,6 +1247,19 @@ Three things are deliberate:
 
 **Linking an existing account yourself.** A matching *username* deliberately never links: anyone who names themselves `admin` at the identity provider would otherwise take over the local admin account. If neither the `sub` nor a verified email matches, the first SSO sign-in therefore creates a separate account - same name with a numeric suffix (`test1-1`), and the original account's data stays where it is. (A verified email that matches a member account with a password no longer does this: that sign-in is refused and names this card as the way in.) The way to merge the two is to sign in locally and open **Settings → Account → Single sign-on**, where "Link SSO account" runs the same provider flow and binds the resulting `sub` to the account you are signed in as. Being signed in is the point: the session names the local account and the provider names the remote one, which together prove ownership of both. Linking is refused when that `sub` already belongs to another account. The same card removes a link again - except on an account that was created through SSO, because it holds no password and the link is its only way in; set a password first.
 
+### Sign in with Home Assistant (Optional)
+
+Home Assistant speaks OAuth 2.0 but not OpenID Connect, so it cannot be set as `OIDC_ISSUER`. Set `HOMEASSISTANT_URL` instead and leave the four OIDC variables empty: the SSO button then reads **"Sign in with Home Assistant"**, and everything in the SSO section above applies unchanged - linking under **Settings → Account → Single sign-on**, `OIDC_ALLOW_SIGNUP`, "SSO sign-in only" accounts and `AUTH_ALLOW_PASSWORD_LOGIN`. If a full OIDC provider is configured as well, it takes precedence.
+
+| Variable | Description | Default | Required |
+|----------|-------------|---------|----------|
+| `HOMEASSISTANT_URL` | The address the **browser** uses for Home Assistant (e.g. `https://ha.example.com`) | - | No |
+| `HOMEASSISTANT_INTERNAL_URL` | Address for the server-side requests to Home Assistant, e.g. `http://homeassistant:8123` when both run on the same Docker network. Leave it empty if Home Assistant terminates TLS itself: then the public URL is used. | `HOMEASSISTANT_URL` | No |
+
+No registration in Home Assistant is needed: Yuvomi identifies itself with its own address, so `BASE_URL` must be the address users open Yuvomi under (the callback is `BASE_URL` + `/api/v1/auth/oidc/callback`, or `OIDC_REDIRECT_URI` if set). Yuvomi only asks Home Assistant who signed in and revokes the token right away.
+
+Home Assistant sends no email address, so the first sign-in cannot find an existing account by itself: an administrator binds a member to a Home Assistant user ID in the member dialog (**Settings → Household → Family**), also for an account without a password, or the member links it under **Settings → Account**. New accounts take the Home Assistant display name as username and always start as members: a Home Assistant administrator is not automatically a household administrator.
+
 ### Subscription Currency Conversion (Optional)
 
 Budget → Subscriptions works fully without external services. Fixer can optionally provide live
@@ -1314,6 +1327,7 @@ sudo nano /etc/nginx/sites-available/yuvomi   # replace deine-domain.de
 The configuration includes:
 - HTTP-to-HTTPS redirect
 - Proxy pass to the Docker container on port 3000
+- `client_max_body_size 140m`, so uploads up to Yuvomi's own limit get through: without it Nginx accepts only 1 MB and rejects larger documents with `413`. Files travel base64-encoded in the request body, which is about 1.4 times the file size, so a proxy limit below `MAX_UPLOAD_MB` x 1.4 cuts uploads short. Caddy and Traefik set no such limit by default.
 - WebSocket upgrade headers (for connection upgrades)
 - Security headers (HSTS, X-Frame-Options, etc.)
 - Static asset caching

@@ -18,6 +18,7 @@ import { createLocalBackup, getStatus as getSchedulerStatus, triggerBackup } fro
 import * as webdavBackup from '../services/backup-webdav.js';
 import { isLocalFailure, remoteFailure } from '../utils/http.js';
 import { validateRequest } from '../api/validate-request.ts';
+import { HttpError } from '../utils/http-error.js';
 
 const router = express.Router();
 const log = createLogger('Backup');
@@ -182,11 +183,10 @@ router.get('/database', requireAdmin, databaseDownloadLimiter, validateRequest()
       try { await fs.rm(path.dirname(tmpPath), { recursive: true, force: true }); } catch { /* best effort */ }
     }
     // Das Backup hat die Integritaetspruefung nicht bestanden (#2520): fester
-    // Grund statt des Satzes, der Befund steht im Log. Jeder andere Fehler
-    // geht an den zentralen Fehlerhandler (#2810).
+    // Grund statt des Satzes, der Befund steht im Log. Beides antwortet der
+    // zentrale Fehlerhandler, jeder andere Fehler ohne Grund (#2810).
     if (err?.reason !== 'backup_verify_failed') throw err;
-    log.error('Database backup failed:', err);
-    res.status(500).json({ error: 'Database backup failed.', code: 500, reason: 'backup_verify_failed' });
+    throw new HttpError(500, 'Database backup failed.', { reason: 'backup_verify_failed', cause: err });
   }
 });
 
@@ -221,16 +221,20 @@ router.post(
         },
       });
     } catch (err) {
-      // Ein erwarteter Befund (mit `reason`) geht nur als Meldung ins Log - sie
-      // nennt nie einen Schluessel. Alles andere samt Stack, wie bisher.
-      if (err?.reason) log.warn(`Database restore failed: ${err.message}`);
-      else log.error('Database restore failed:', err);
-      const message = err?.message || 'Database restore failed.';
+      // NUR EIN RESTORE-BEFUND IST EINE ANTWORT (#2692). Ein Fehler mit `reason`
+      // (restoreError in server/db/restore.ts) traegt einen eigenen Satz ohne
+      // Schluessel und geht als Meldung ins Log. Alles andere - Dateisystem
+      // (`mkdtemp`, `writeFile`), SQLite, ein gescheiterter Rueckweg - ist kein
+      // Fall der Anfrage: der zentrale Fehlerhandler antwortet 500 mit festem
+      // Satz und schreibt den Text samt Stack ins Log. Bis hier ging er als 400
+      // mit seinem Text hinaus, samt absolutem Pfad oder SQL.
+      if (!err?.reason) throw err;
+      log.warn(`Database restore failed: ${err.message}`);
       // Ein zweiter Restore, waehrend der erste laeuft, ist ein Konflikt, keine kaputte Anfrage.
       // 409: ein anderer Restore laeuft. 503: noch laufende Arbeit, der Restore
       // hat nach seiner Frist aufgegeben, ohne etwas zu aendern (#1431).
-      const status = err?.reason === 'restore_in_progress' ? 409 : err?.reason === 'restore_busy' ? 503 : 400;
-      res.status(status).json({ error: message, code: status, ...(err?.reason ? { reason: err.reason } : {}) });
+      const status = err.reason === 'restore_in_progress' ? 409 : err.reason === 'restore_busy' ? 503 : 400;
+      res.status(status).json({ error: err.message, code: status, reason: err.reason });
     } finally {
       // Der Schluessel lebt nur fuer diesen Restore.
       backupKey?.fill(0);
@@ -363,16 +367,16 @@ router.get('/webdav/files', requireAdmin, validateRequest(), async (req, res) =>
  * never overwrite a previous remote backup.
  */
 router.post('/webdav/trigger', requireAdmin, validateRequest(), async (req, res) => {
+  // Two steps with two kinds of failure: the local snapshot (filesystem, a
+  // fixed 500 that the central error handler answers with its reason) and the
+  // upload (the server's answer, its class).
+  let filePath;
   try {
-    // Two steps with two kinds of failure: the local snapshot (filesystem,
-    // a fixed 500) and the upload (the server's answer, its class).
-    let filePath;
-    try {
-      filePath = await createLocalBackup();
-    } catch (err) {
-      log.error('WebDAV manual upload: local snapshot failed:', err);
-      return res.status(500).json({ error: 'The local backup could not be created.', code: 500, reason: 'backup_local_failed' });
-    }
+    filePath = await createLocalBackup();
+  } catch (err) {
+    throw new HttpError(500, 'The local backup could not be created.', { reason: 'backup_local_failed', cause: err });
+  }
+  try {
     await webdavBackup.uploadBackup(filePath);
     res.json({ data: { file: path.basename(filePath), timestamp: new Date().toISOString() } });
   } catch (err) {

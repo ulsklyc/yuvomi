@@ -43,7 +43,6 @@ process.env.DB_PATH = ':memory:';
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 
 const dbmod = await import('../server/db.js');
 const { createCalendarApp } = await import('./calendar-app.js');
@@ -344,6 +343,36 @@ test('GET /search — wiederkehrender Treffer wird auf kommende Instanz aufgelö
   assert.match(resolved, /-04-15T18:00/, 'bleibt im jährlichen 15.-April-Raster');
   assert.notEqual(resolved.slice(0, 4), '2015', 'nicht mehr der Serienstart, sondern eine kommende Instanz');
   assert.ok(parseInt(resolved.slice(0, 4), 10) > 2015, 'aufgelöstes Jahr liegt nach dem Serienstart');
+});
+
+// Die globale Suche und die Kalendersuche zeigen eine Serie an ihrem naechsten
+// Termin im SELBEN Fenster (#1607): eine zweite Fensterrechnung in der Route
+// liefe beim naechsten Umbau auseinander, und dieselbe Serie stuende wieder an
+// zwei Tagen. Zwei Serien an der Kante: die eine trifft den letzten Tag des
+// Fensters, die andere den Tag danach (dann bleibt der Serienstart stehen).
+test('GET /search und die globale Suche nehmen dasselbe Fenster (#1607)', async () => {
+  const { eventSearchWindow } = await import('../server/services/search-events.ts');
+  const { runSearch } = await import('../server/services/search.js');
+  const { shiftDateKey } = await import('../server/utils/timezone.js');
+  const { from, to } = eventSearchWindow(db);
+  const span = Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000);
+  const start = shiftDateKey(from, -1);
+  const drinnen = insertEvent({ title: 'Fensterkante Qzxfenster drinnen', start_datetime: start, all_day: 1,
+    recurrence_rule: `FREQ=DAILY;INTERVAL=${span + 1}` });
+  const draussen = insertEvent({ title: 'Fensterkante Qzxfenster draussen', start_datetime: start, all_day: 1,
+    recurrence_rule: `FREQ=DAILY;INTERVAL=${span + 2}` });
+  try {
+    const route = await call('GET', '/search?q=Qzxfenster', { actor: ADMIN });
+    const global = runSearch(db, 'Qzxfenster', ADMIN.id).events;
+    /** @param {any[]} rows @param {number | bigint} id */
+    const day = (rows, id) => rows.find((e) => e.id === Number(id))?.start_datetime.slice(0, 10);
+    assert.equal(day(route.body.data, drinnen), to, 'Kalendersuche: der letzte Tag des Fensters zaehlt mit');
+    assert.equal(day(route.body.data, draussen), start, 'Kalendersuche: ausserhalb bleibt der Serienstart');
+    assert.equal(day(global, drinnen), day(route.body.data, drinnen), 'beide Suchen zeigen die Serie am selben Tag');
+    assert.equal(day(global, draussen), day(route.body.data, draussen), 'beide Suchen lassen die Serie gleich stehen');
+  } finally {
+    db.prepare('DELETE FROM calendar_events WHERE id IN (?, ?)').run(drinnen, draussen);
+  }
 });
 
 test('range, upcoming, calendar search and detail share linked occurrence resolution', async () => {
@@ -1866,13 +1895,18 @@ test('source_calendar_ref_id - das Ziel vertritt die Quelle, bis der Sync sie se
   db.prepare('UPDATE calendar_events SET outbound_move_to = ? WHERE id = ?').run('ziel-1064@group.calendar.google.com', synchron);
   assert.equal((await call('GET', `/${synchron}`)).body.data.source_calendar_ref_id, google, 'ein vorgemerkter Umzug zaehlt vor calendar_ref_id');
   assert.equal((await call('GET', `/${synchron}`)).body.data.source_calendar_name, 'Arbeit 1064', 'mit Name des Umzugsziels');
-  // Die PUT-Antwort traegt den Umzug nur, wenn er VOR ihrem Lesen vorgemerkt ist.
-  // Den Ausgang selbst faehrt diese Suite nicht (netzfrei), deshalb die Reihenfolge am Quelltext.
-  const crud = readFileSync(new URL('../server/routes/calendar/crud.js', import.meta.url), 'utf8');
-  const put = crud.slice(crud.indexOf("router.put('/:id'"));
-  assert.ok(crud.includes("router.put('/:id'"), 'PUT-Handler gefunden');
-  assert.ok(put.indexOf('markEventOutbound(') !== -1 && put.indexOf('markEventOutbound(') < put.indexOf('const updated = db.get().prepare('),
-    'PUT merkt den Umzug vor, bevor es die Antwort liest');
+  // Die PUT-Antwort traegt den Umzug nur, wenn er VOR ihrem Lesen vorgemerkt ist:
+  // ein CalDAV-Termin (Konto 7, Ausgang zu dav.test geht ins Leere) wechselt per
+  // PUT den Zielkalender, und schon die Antwort nennt das neue Ziel als Quelle.
+  caldavTargetAccount7();
+  const altCal = db.prepare("INSERT INTO external_calendars (source, external_id, name) VALUES ('caldav', 'https://dav.test/cal/', 'Alt 1064') RETURNING id").get().id;
+  const umzug = insertEvent({ title: 'Quellziel Umzug', start_datetime: '2035-06-02T12:00', external_source: 'caldav', calendar_ref_id: altCal });
+  db.prepare(`UPDATE calendar_events SET external_calendar_id = 'https://dav.test/cal/', caldav_account_id = 7,
+    target_caldav_account_id = 7, target_caldav_calendar_url = 'https://dav.test/cal/' WHERE id = ?`).run(umzug);
+  const umzugsziel = /** @type {any} */ ({ body: { target_caldav_account_id: 7, target_caldav_calendar_url: 'https://dav.test/ziel-1064/' } });
+  const umgezogen = await call('PUT', `/${umzug}`, umzugsziel);
+  assert.equal(umgezogen.status, 200);
+  assert.equal(umgezogen.body.data.source_calendar_ref_id, caldav, 'PUT /:id - die Antwort folgt dem eben vorgemerkten Umzug');
 
   const eigen = insertEvent({ title: 'Quellziel eigen', start_datetime: '2035-06-02T10:00' });
   assert.equal((await call('GET', `/${eigen}`)).body.data.source_calendar_ref_id, null, 'ein eigener Termin hat keine Quelle');
@@ -1978,10 +2012,16 @@ test('PUT /:id — partielles Update lässt andere Felder unberührt', async () 
 // ist der Drive-Client: sein `files.create` haelt, bis der Test ihn loslaesst,
 // dazwischen laeuft die zweite Anfrage. Keine Wartezeit als Taktgeber.
 /**
+ * Jeder weitere Upload bekommt eine eigene Datei-ID (`<fileId>-2`, ...). Mit
+ * `holdDeletes` haelt auch `files.delete`, bis der Test `releaseDeletes` ruft
+ * (#2956: die Antwort nach dem Aufraeumen). Mit `eachUpload` laeuft statt des
+ * Tors dieser Haken in jedem Upload, mit der laufenden Nummer; `onGet` laeuft
+ * bei jedem `files.get` mit der Datei-ID und darf werfen.
  * @param {string} fileId
- * @param {(held: { started: Promise<unknown>, release: () => void, deleted: string[] }) => Promise<void>} probe
+ * @param {(held: { started: Promise<unknown>, release: () => void, deleted: string[], deleteStarted: Promise<unknown>, releaseDeletes: () => void }) => Promise<void>} probe
+ * @param {{ holdDeletes?: boolean, eachUpload?: (n: number) => unknown, onGet?: (fileId: string) => unknown }} [options]
  */
-async function withHeldDriveUpload(fileId, probe) {
+async function withHeldDriveUpload(fileId, probe, { holdDeletes = false, eachUpload, onGet } = {}) {
   const driveStorage = await import('../server/services/google-drive-storage.js');
   const configKeys = [
     'document_storage_selected_backend',
@@ -2003,6 +2043,13 @@ async function withHeldDriveUpload(fileId, probe) {
   const started = new Promise((resolve) => { uploadStarted = () => resolve(undefined); });
   let release = () => {};
   const gate = new Promise((resolve) => { release = () => resolve(undefined); });
+  let deleteBegan = () => {};
+  const deleteStarted = new Promise((resolve) => { deleteBegan = () => resolve(undefined); });
+  let releaseDeletes = () => {};
+  const deleteGate = holdDeletes
+    ? new Promise((resolve) => { releaseDeletes = () => resolve(undefined); })
+    : Promise.resolve();
+  let uploads = 0;
   /** @type {string[]} */
   const deleted = [];
   try {
@@ -2021,24 +2068,34 @@ async function withHeldDriveUpload(fileId, probe) {
       createOAuth2: () => ({ setCredentials() {}, on() {} }),
       createDrive: () => ({
         files: {
-          get: async (/** @type {{ fileId: string }} */ { fileId: id }) => ({
-            data: { id, name: 'Documents', mimeType: 'application/vnd.google-apps.folder', trashed: false },
-          }),
+          get: async (/** @type {{ fileId: string }} */ { fileId: id }) => {
+            // Lesen einer Datei (#2956): der Haken darf werfen, wie Drive es tut.
+            if (onGet) await onGet(id);
+            return { data: { id, name: 'Documents', mimeType: 'application/vnd.google-apps.folder', trashed: false } };
+          },
           create: async () => {
+            uploads += 1;
+            const id = uploads === 1 ? fileId : `${fileId}-${uploads}`;
             uploadStarted();
-            await gate;
-            return { data: { id: fileId } };
+            // Waehrend JEDES Uploads (#2956): der Test aendert den Stand, dann
+            // laeuft dieser Upload weiter. Ohne den Haken haelt das Tor.
+            if (eachUpload) await eachUpload(uploads);
+            else await gate;
+            return { data: { id } };
           },
           delete: async (/** @type {{ fileId: string }} */ { fileId: id }) => {
+            deleteBegan();
+            await deleteGate;
             deleted.push(id);
             return { data: {} };
           },
         },
       }),
     });
-    await probe({ started, release, deleted });
+    await probe({ started, release, deleted, deleteStarted, releaseDeletes });
   } finally {
     release();
+    releaseDeletes();
     driveStorage.__setGoogleApiFactoryForTests();
     db.prepare(`DELETE FROM sync_config WHERE key IN (${configKeys.map(() => '?').join(', ')})`).run(...configKeys);
     for (const [key, value] of previousConfig) {
@@ -2227,6 +2284,870 @@ test('PUT /:id - an event made private during the upload answers 404 to the othe
   assert.equal(row.visibility, 'private');
   assert.equal(row.attachment_name, null);
   assert.deepEqual(uploadsDeleted, ['drive-2940-private'], 'der hochgeladene Anhang wird wieder entfernt');
+});
+
+// DER WEG NACH DER KOPIE (#2956). Braucht eine verknuepfte Ausnahme beim
+// Speichern eine eigene Kopie des Anhangs, liest und laedt PUT /:id sie hoch
+// (await) und speichert dann ein zweites Mal. Weg und Kopien gelten fuer die
+// Zeile, die dieses zweite Speichern vorfindet. Die Naht ist wieder der
+// Drive-Client: das Hochladen der Kopie haelt, dazwischen aendert eine zweite
+// Anfrage die Serie.
+/**
+ * Eine Serie mit Anhang ab einem Mittwoch und eine Ausnahme am Freitag, die
+ * den Anhang erbt; die Quelle liegt im lokalen Speicher. `extraDocuments`
+ * legt dort weitere Anhang-Dokumente an (an eigenen Terminen) und gibt ihre IDs.
+ * @param {string} title
+ * @param {number} [extraDocuments]
+ */
+async function seriesWithInheritingOverride(title, extraDocuments = 0) {
+  const previousEnabled = process.env.DOCUMENT_STORAGE_LOCAL_ENABLED;
+  const previousBackend = db.prepare("SELECT value FROM sync_config WHERE key = 'document_storage_selected_backend'").get()?.value;
+  try {
+    process.env.DOCUMENT_STORAGE_LOCAL_ENABLED = 'false';
+    db.prepare("INSERT OR REPLACE INTO sync_config (key, value) VALUES ('document_storage_selected_backend', 'local')").run();
+    const created = await call('POST', '/', /** @type {any} */ ({ body: {
+      title, start_datetime: '2059-01-01T09:00:00', recurrence_rule: 'FREQ=DAILY',
+      attachment_name: `${title}.txt`,
+      attachment_data: `data:text/plain;base64,${Buffer.from(title).toString('base64')}`,
+    } }));
+    assert.equal(created.status, 201);
+    const seriesId = Number(created.body.data.id);
+    const child = await call('PUT', `/${seriesId}/occurrences/2059-01-03`, /** @type {any} */ ({ body: { title: `${title} Freitag` } }));
+    assert.equal(child.status, 200);
+    /** @type {number[]} */
+    const documentIds = [];
+    for (let n = 1; n <= extraDocuments; n += 1) {
+      const other = await call('POST', '/', /** @type {any} */ ({ body: {
+        title: `${title} Dokument ${n}`, start_datetime: '2059-06-01T09:00:00',
+        attachment_name: `${title}-${n}.txt`,
+        attachment_data: `data:text/plain;base64,${Buffer.from(`${title} ${n}`).toString('base64')}`,
+      } }));
+      assert.equal(other.status, 201);
+      documentIds.push(Number(db.prepare('SELECT attachment_document_id AS d FROM calendar_events WHERE id = ?').get(other.body.data.id).d));
+    }
+    return { seriesId, childId: Number(child.body.data.id), documentIds };
+  } finally {
+    if (previousEnabled === undefined) delete process.env.DOCUMENT_STORAGE_LOCAL_ENABLED;
+    else process.env.DOCUMENT_STORAGE_LOCAL_ENABLED = previousEnabled;
+    db.prepare("DELETE FROM sync_config WHERE key = 'document_storage_selected_backend'").run();
+    if (previousBackend !== undefined) {
+      db.prepare("INSERT INTO sync_config (key, value) VALUES ('document_storage_selected_backend', ?)").run(previousBackend);
+    }
+  }
+}
+
+test('PUT /:id - the save path follows the row found after the attachment copy (#2956)', async () => {
+  const { seriesId } = await seriesWithInheritingOverride('PUT-CLONE-PATH');
+  /** @type {any} */
+  let saved;
+  /** @type {string[]} */
+  let uploadsDeleted = [];
+  await withHeldDriveUpload('drive-2956-path', async ({ started, release, deleted }) => {
+    // Montags statt taeglich: die Freitags-Ausnahme verwaist und braucht ihre Kopie.
+    const first = call('PUT', `/${seriesId}`, /** @type {any} */ ({ body: {
+      recurrence_rule: 'FREQ=WEEKLY;BYDAY=MO', confirmed_orphan_count: 1,
+    } }));
+    await started;
+    // Waehrenddessen: die Ausnahme geht, die Serie wird ein einfacher Termin.
+    assert.equal((await call('DELETE', `/${seriesId}/occurrences/2059-01-03`)).status, 204);
+    assert.equal((await call('PUT', `/${seriesId}`, /** @type {any} */ ({ body: { recurrence_rule: null } }))).status, 200);
+    release();
+    saved = await first;
+    uploadsDeleted = deleted;
+  });
+  // Ohne Pause speichert dieselbe Anfrage einen einfachen Termin als Serie.
+  assert.equal(saved.status, 200, JSON.stringify(saved.body));
+  assert.equal(db.prepare('SELECT recurrence_rule AS r FROM calendar_events WHERE id = ?').get(seriesId).r, 'FREQ=WEEKLY;BYDAY=MO');
+  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM family_documents WHERE storage_key = 'drive-2956-path'").get().n, 0,
+    'keine Kopie fuer eine Ausnahme, die es nicht mehr gibt');
+  assert.deepEqual(uploadsDeleted, ['drive-2956-path'], 'die unbenutzte Kopie wird wieder entfernt');
+});
+
+test('PUT /:id - the copies follow the overrides found after the attachment copy (#2956)', async () => {
+  const { seriesId, childId } = await seriesWithInheritingOverride('PUT-CLONE-PLAN');
+  /** @type {any} */
+  let saved;
+  /** @type {any} */
+  let replacementId;
+  /** @type {string[]} */
+  let uploadsDeleted = [];
+  await withHeldDriveUpload('drive-2956-plan', async ({ started, release, deleted }) => {
+    const first = call('PUT', `/${seriesId}`, /** @type {any} */ ({ body: {
+      recurrence_rule: 'FREQ=WEEKLY;BYDAY=MO', confirmed_orphan_count: 1,
+    } }));
+    await started;
+    // Waehrenddessen: statt der Freitags-Ausnahme steht eine am Samstag.
+    assert.equal((await call('DELETE', `/${seriesId}/occurrences/2059-01-03`)).status, 204);
+    const replacement = await call('PUT', `/${seriesId}/occurrences/2059-01-04`, /** @type {any} */ ({ body: { title: 'Samstag' } }));
+    assert.equal(replacement.status, 200);
+    replacementId = Number(replacement.body.data.id);
+    release();
+    saved = await first;
+    uploadsDeleted = deleted;
+  });
+  assert.notEqual(replacementId, childId);
+  // Ohne Pause bekaeme die Samstags-Ausnahme ihre Kopie, und die Serie ist woechentlich.
+  assert.equal(saved.status, 200, JSON.stringify(saved.body));
+  const series = db.prepare('SELECT recurrence_rule AS r, attachment_document_id AS d FROM calendar_events WHERE id = ?').get(seriesId);
+  assert.equal(series.r, 'FREQ=WEEKLY;BYDAY=MO');
+  const detached = db.prepare('SELECT recurrence_parent_id AS p, attachment_document_id AS d FROM calendar_events WHERE id = ?').get(replacementId);
+  assert.equal(detached.p, null, 'die Samstags-Ausnahme ist abgeloest');
+  assert.ok(detached.d && detached.d !== series.d, 'mit eigener Kopie des Anhangs');
+  const copy = db.prepare('SELECT storage_key AS k FROM family_documents WHERE id = ?').get(detached.d);
+  assert.ok(String(copy.k).startsWith('drive-2956-plan'));
+  assert.equal(uploadsDeleted.length, 0, 'die bereitgestellte Kopie wird benutzt, nicht weggeraeumt');
+});
+
+// NACH DREI RUNDEN 409 (#2956). Aendert sich die Serie waehrend JEDES
+// Kopier-Uploads so, dass die bereitgestellten Kopien nicht mehr passen, plant
+// das Speichern dreimal neu und gibt dann auf: 409 `calendar_series_changed`,
+// nichts gespeichert, alle Kopien weggeraeumt. Den Anhang der Serie stellt der
+// Test direkt um (eine Route dafuer liefe selbst durch den gehaltenen Upload).
+const SERIES_CHANGED = {
+  error: 'The series changed while attachment copies were uploaded. Nothing was saved; send the request again.',
+  code: 409,
+  reason: 'calendar_series_changed',
+};
+
+/**
+ * @param {string} title
+ * @param {number} uploads - Uploads ueber drei Runden (je Runde einer je Kopie)
+ * @param {(seriesId: number) => Promise<any>} send
+ */
+async function seriesChangedDuringEveryCopy(title, uploads, send) {
+  const { seriesId, childId, documentIds } = await seriesWithInheritingOverride(title, uploads);
+  const childBefore = db.prepare('SELECT * FROM calendar_events WHERE id = ?').get(childId);
+  /** @type {any} */
+  let afterLastSwap = null;
+  const seriesCount = db.prepare('SELECT COUNT(*) AS n FROM calendar_events').get().n;
+  /** @type {any} */
+  let answer;
+  /** @type {string[]} */
+  let uploadsDeleted = [];
+  /** @type {number[]} */
+  const seen = [];
+  await withHeldDriveUpload(`drive-2956-${title}`, async ({ deleted }) => {
+    answer = await send(seriesId);
+    uploadsDeleted = deleted;
+  }, {
+    eachUpload: (n) => {
+      seen.push(n);
+      db.prepare('UPDATE calendar_events SET attachment_document_id = ? WHERE id = ?').run(documentIds[n - 1], seriesId);
+      // Der Stand unmittelbar nach dem letzten Eingriff (auch `updated_at`,
+      // das der Trigger setzt): danach darf die Anfrage nichts mehr schreiben.
+      if (n === uploads) afterLastSwap = db.prepare('SELECT * FROM calendar_events WHERE id = ?').get(seriesId);
+    },
+  });
+  assert.equal(seen.length, uploads, 'jede Runde laedt ihre Kopien neu hoch');
+  assert.equal(answer.status, 409, JSON.stringify(answer.body));
+  assert.deepEqual(answer.body, SERIES_CHANGED);
+  const after = db.prepare('SELECT * FROM calendar_events WHERE id = ?').get(seriesId);
+  assert.deepEqual({ ...after }, { ...afterLastSwap }, 'die Serie steht, wie der letzte Eingriff sie liess');
+  assert.equal(after.attachment_document_id, documentIds[uploads - 1]);
+  assert.deepEqual({ ...db.prepare('SELECT * FROM calendar_events WHERE id = ?').get(childId) }, { ...childBefore },
+    'die Ausnahme bleibt unveraendert verknuepft');
+  assert.equal(childBefore.recurrence_parent_id, seriesId);
+  assert.equal(db.prepare('SELECT COUNT(*) AS n FROM calendar_events').get().n, seriesCount, 'keine neue Serie');
+  assert.equal(db.prepare('SELECT COUNT(*) AS n FROM family_documents WHERE storage_key LIKE ?').get(`drive-2956-${title}%`).n, 0,
+    'kein Dokument fuer eine Kopie');
+  assert.equal(uploadsDeleted.length, uploads, 'jede bereitgestellte Kopie wird wieder entfernt');
+  assert.equal(new Set(uploadsDeleted).size, uploads);
+}
+
+test('PUT /:id - a series that needs no copy after the last round is saved (#2956)', async () => {
+  const title = 'rounds-none';
+  const { seriesId, childId, documentIds } = await seriesWithInheritingOverride(title, 2);
+  /** @type {any} */
+  let saved;
+  /** @type {string[]} */
+  let uploadsDeleted = [];
+  await withHeldDriveUpload(`drive-2956-${title}`, async ({ deleted }) => {
+    saved = await call('PUT', `/${seriesId}`, /** @type {any} */ ({ body: {
+      recurrence_rule: 'FREQ=WEEKLY;BYDAY=MO', confirmed_orphan_count: 1,
+    } }));
+    uploadsDeleted = deleted;
+  }, {
+    eachUpload: (n) => {
+      // Runde 1 und 2: ein anderes Dokument; Runde 3: gar keins mehr.
+      db.prepare('UPDATE calendar_events SET attachment_document_id = ? WHERE id = ?').run(n < 3 ? documentIds[n - 1] : null, seriesId);
+    },
+  });
+  assert.equal(saved.status, 200, JSON.stringify(saved.body));
+  assert.equal(db.prepare('SELECT recurrence_parent_id AS p FROM calendar_events WHERE id = ?').get(childId).p, null);
+  assert.equal(db.prepare('SELECT COUNT(*) AS n FROM family_documents WHERE storage_key LIKE ?').get(`drive-2956-${title}%`).n, 0);
+  assert.equal(uploadsDeleted.length, 3, 'jede bereitgestellte Kopie wird wieder entfernt');
+});
+
+test('PUT /:id - a series that changes during every copy upload answers 409 after three rounds (#2956)', async () => {
+  await seriesChangedDuringEveryCopy('rounds-put', 3, (seriesId) => call('PUT', `/${seriesId}`, /** @type {any} */ ({ body: {
+    recurrence_rule: 'FREQ=WEEKLY;BYDAY=MO', confirmed_orphan_count: 1,
+  } })));
+});
+
+test('PUT /:seriesId/occurrences/:recurrenceId/following - the same 409 after three rounds (#2956)', async () => {
+  // Zwei Kopien je Runde: die Folgeserie und die verwaiste Freitags-Ausnahme.
+  await seriesChangedDuringEveryCopy('rounds-following', 6, (seriesId) => call('PUT', `/${seriesId}/occurrences/2059-01-02/following`, /** @type {any} */ ({ body: {
+    recurrence_rule: 'FREQ=WEEKLY;BYDAY=MO', confirmed_orphan_count: 1,
+  } })));
+});
+
+// DIE QUELLE VERSCHWINDET WAEHREND DER KOPIEN (#2956). Zwei verwaiste
+// Ausnahmen brauchen je eine Kopie derselben Quelle (alle Kopie-Anfragen eines
+// Speicherns nennen das Dokument der Serie). Waehrend die erste hochlaedt, wird
+// das Dokument geloescht; die zweite Anfrage liest seine Zeile erst danach.
+// Wie eine verweigerte Kopie: keine Kopie, das Speichern laeuft durch.
+test('PUT /:id - a source document deleted during the copy upload leaves the overrides without a copy (#2956)', async () => {
+  const { seriesId, childId } = await seriesWithInheritingOverride('PUT-CLONE-GONE');
+  const second = await call('PUT', `/${seriesId}/occurrences/2059-01-04`, /** @type {any} */ ({ body: { title: 'Samstag' } }));
+  assert.equal(second.status, 200);
+  const secondId = Number(second.body.data.id);
+  const sourceId = db.prepare('SELECT attachment_document_id AS d FROM calendar_events WHERE id = ?').get(seriesId).d;
+  assert.ok(sourceId);
+  /** @type {any} */
+  let saved;
+  /** @type {string[]} */
+  let uploadsDeleted = [];
+  /** @type {number[]} */
+  const seen = [];
+  await withHeldDriveUpload('drive-2956-gone-source', async ({ deleted }) => {
+    saved = await call('PUT', `/${seriesId}`, /** @type {any} */ ({ body: {
+      recurrence_rule: 'FREQ=WEEKLY;BYDAY=MO', confirmed_orphan_count: 2,
+    } }));
+    uploadsDeleted = deleted;
+  }, {
+    eachUpload: (n) => {
+      seen.push(n);
+      if (n === 1) db.prepare('DELETE FROM family_documents WHERE id = ?').run(sourceId);
+    },
+  });
+  assert.equal(saved.status, 200, JSON.stringify(saved.body));
+  assert.deepEqual(seen, [1], 'die zweite Kopie wird gar nicht erst hochgeladen');
+  assert.equal(db.prepare('SELECT recurrence_rule AS r FROM calendar_events WHERE id = ?').get(seriesId).r, 'FREQ=WEEKLY;BYDAY=MO');
+  for (const id of [childId, secondId]) {
+    const row = db.prepare('SELECT recurrence_parent_id AS p, attachment_document_id AS d FROM calendar_events WHERE id = ?').get(id);
+    assert.equal(row.p, null, 'die Ausnahme ist abgeloest');
+    assert.equal(row.d, null, 'ohne Kopie der geloeschten Quelle');
+  }
+  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM family_documents WHERE storage_key LIKE 'drive-2956-gone-source%'").get().n, 0,
+    'kein Dokument fuer eine Kopie');
+  assert.deepEqual(uploadsDeleted, ['drive-2956-gone-source'], 'die bereitgestellte Kopie wird wieder entfernt');
+});
+
+// DIE QUELLE WIRD WAEHREND DES LESENS GELOESCHT (#2956). Die Dokument-Route
+// sperrt das Dokument, loescht erst die Datei (await) und dann die Zeile
+// (routes/documents.js, DELETE /:id). Liest die Kopie die Quelle in diesem
+// Fenster, schlaegt das Lesen fehl, waehrend die Zeile noch steht. Dasselbe
+// Ergebnis wie eine vor dem Lesen geloeschte Quelle: keine Kopie, das
+// Speichern laeuft durch. Ein Lesefehler ohne Loeschung bleibt 502.
+/** @param {string} title */
+async function seriesWithDriveSource(title) {
+  const { seriesId, childId } = await seriesWithInheritingOverride(title);
+  const sourceId = Number(db.prepare('SELECT attachment_document_id AS d FROM calendar_events WHERE id = ?').get(seriesId).d);
+  const sourceKey = `drive-src-${title}`;
+  db.prepare("UPDATE family_documents SET storage_provider = 'external', storage_backend = 'google_drive', storage_key = ? WHERE id = ?").run(sourceKey, sourceId);
+  return { seriesId, childId, sourceId, sourceKey };
+}
+
+test('PUT /:id - a source document deleted while it is read leaves the override without a copy (#2956)', async () => {
+  const { seriesId, childId, sourceId, sourceKey } = await seriesWithDriveSource('PUT-CLONE-READ-GONE');
+  const { lockDocumentDeletes, unlockDocumentDeletes } = await import('../server/services/document-deletion-lock.js');
+  /** @type {any} */
+  let saved;
+  /** @type {string[]} */
+  let uploadsDeleted = [];
+  try {
+    await withHeldDriveUpload('drive-2956-read-gone', async ({ deleted }) => {
+      saved = await call('PUT', `/${seriesId}`, /** @type {any} */ ({ body: {
+        recurrence_rule: 'FREQ=WEEKLY;BYDAY=MO', confirmed_orphan_count: 1,
+      } }));
+      uploadsDeleted = deleted;
+    }, {
+      eachUpload: () => undefined,
+      onGet: (id) => {
+        if (id !== sourceKey) return;
+        // Wie DELETE /documents/:id: sperren, dann ist die Datei weg.
+        lockDocumentDeletes([sourceId]);
+        throw new Error('File not found.');
+      },
+    });
+  } finally {
+    // Der Rest der Loeschung: die Zeile, dann die Sperre.
+    db.prepare('DELETE FROM family_documents WHERE id = ?').run(sourceId);
+    unlockDocumentDeletes([sourceId]);
+  }
+  assert.equal(saved.status, 200, JSON.stringify(saved.body));
+  assert.equal(db.prepare('SELECT recurrence_rule AS r FROM calendar_events WHERE id = ?').get(seriesId).r, 'FREQ=WEEKLY;BYDAY=MO');
+  const child = db.prepare('SELECT recurrence_parent_id AS p, attachment_document_id AS d FROM calendar_events WHERE id = ?').get(childId);
+  assert.equal(child.p, null, 'die Ausnahme ist abgeloest');
+  assert.equal(child.d, null, 'ohne Kopie der geloeschten Quelle');
+  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM family_documents WHERE storage_key LIKE 'drive-2956-read-gone%'").get().n, 0);
+  assert.deepEqual(uploadsDeleted, [], 'nichts hochgeladen, nichts verwaist');
+});
+
+test('PUT /:id - a read error of an existing source stays a storage error (#2956)', async () => {
+  const { seriesId, childId, sourceKey } = await seriesWithDriveSource('PUT-CLONE-READ-FAIL');
+  /** @type {any} */
+  let answer;
+  await withHeldDriveUpload('drive-2956-read-fail', async () => {
+    answer = await call('PUT', `/${seriesId}`, /** @type {any} */ ({ body: {
+      recurrence_rule: 'FREQ=WEEKLY;BYDAY=MO', confirmed_orphan_count: 1,
+    } }));
+  }, {
+    eachUpload: () => undefined,
+    onGet: (id) => { if (id === sourceKey) throw new Error('Drive is down.'); },
+  });
+  assert.equal(answer.status, 502, JSON.stringify(answer.body));
+  assert.equal(answer.body.storage_code, 'DOCUMENT_STORAGE_READ_FAILED');
+  assert.equal(db.prepare('SELECT recurrence_rule AS r FROM calendar_events WHERE id = ?').get(seriesId).r, 'FREQ=DAILY');
+  assert.equal(db.prepare('SELECT recurrence_parent_id AS p FROM calendar_events WHERE id = ?').get(childId).p, seriesId);
+});
+
+test('PUT .../following - a series that changes once during the copies is saved in the second round (#2956)', async () => {
+  const title = 'follow-second-round';
+  const { seriesId, childId, documentIds } = await seriesWithInheritingOverride(title, 1);
+  const current = db.prepare('SELECT original_name AS n FROM family_documents WHERE id = ?').get(documentIds[0]).n;
+  /** @type {any} */
+  let saved;
+  /** @type {string[]} */
+  let uploadsDeleted = [];
+  /** @type {number[]} */
+  const seen = [];
+  await withHeldDriveUpload(`drive-2956-${title}`, async ({ deleted }) => {
+    saved = await call('PUT', `/${seriesId}/occurrences/2059-01-02/following`, /** @type {any} */ ({ body: {
+      recurrence_rule: 'FREQ=WEEKLY;BYDAY=MO', confirmed_orphan_count: 1,
+    } }));
+    uploadsDeleted = deleted;
+  }, {
+    eachUpload: (n) => {
+      seen.push(n);
+      // Nur waehrend des ersten Uploads: die Serie bekommt ein anderes Dokument.
+      if (n === 1) db.prepare('UPDATE calendar_events SET attachment_document_id = ? WHERE id = ?').run(documentIds[0], seriesId);
+    },
+  });
+  assert.equal(saved.status, 201, JSON.stringify(saved.body));
+  assert.deepEqual(seen, [1, 2, 3, 4], 'zwei Kopien je Runde, zwei Runden');
+  const successorId = Number(saved.body.data.id);
+  for (const [label, id] of [['Folgeserie', successorId], ['Freitags-Ausnahme', childId]]) {
+    const row = db.prepare('SELECT recurrence_parent_id AS p, attachment_document_id AS d FROM calendar_events WHERE id = ?').get(id);
+    assert.equal(row.p, null, `${label} ist eigenstaendig`);
+    const copy = db.prepare('SELECT original_name AS n, storage_key AS k FROM family_documents WHERE id = ?').get(row.d);
+    assert.equal(copy.n, current, `${label} traegt die Kopie des aktuellen Dokuments`);
+    assert.ok(String(copy.k).startsWith(`drive-2956-${title}`), `${label}: eine der Kopien`);
+  }
+  assert.equal(uploadsDeleted.length, 2, 'die zwei Kopien der ersten Runde werden wieder entfernt');
+  const kept = db.prepare('SELECT storage_key AS k FROM family_documents WHERE storage_key LIKE ?').all(`drive-2956-${title}%`).map((/** @type {any} */ r) => r.k);
+  assert.equal(kept.length, 2);
+  assert.deepEqual([...kept, ...uploadsDeleted].sort(), [1, 2, 3, 4].map((n) => (n === 1 ? `drive-2956-${title}` : `drive-2956-${title}-${n}`)).sort(),
+    'jede hochgeladene Datei ist entweder Kopie oder entfernt');
+});
+
+// DIE SERIE NACH DEM UPLOAD (#2956). Die Vorkommen-Routen luden die Serie
+// vor dem Upload und prueften danach Bestandsliste, Anhang und Ziel gegen
+// diese alte Zeile (`?? master`). Jetzt laden sie sie nach dem letzten await
+// neu: geloescht oder unsichtbar ist dieselbe 404 wie vor dem Upload, und ein
+// inzwischen gesetztes Sync-Ziel weist den lokalen Kalender ab wie ohne Upload.
+const SERIES_GONE = { error: 'Calendar series not found.', code: 404, reason: 'calendar_series_not_found' };
+
+/**
+ * @param {string} key
+ * @param {() => Promise<any>} send - startet die Anfrage mit Upload
+ * @param {() => Promise<void>} meanwhile - laeuft, waehrend der Upload haelt
+ */
+async function duringUpload(key, send, meanwhile) {
+  /** @type {any} */
+  let answer;
+  /** @type {string[]} */
+  let uploadsDeleted = [];
+  await withHeldDriveUpload(key, async ({ started, release, deleted }) => {
+    const first = send();
+    await started;
+    await meanwhile();
+    release();
+    answer = await first;
+    uploadsDeleted = deleted;
+  });
+  assert.equal(db.prepare('SELECT COUNT(*) AS n FROM family_documents WHERE storage_key LIKE ?').get(`${key}%`).n, 0,
+    'kein Dokument fuer den verworfenen Anhang');
+  assert.deepEqual(uploadsDeleted, [key], 'der hochgeladene Anhang wird wieder entfernt');
+  return answer;
+}
+
+const uploadBody = (/** @type {string} */ name) => ({
+  attachment_data: `data:text/plain;base64,${Buffer.from(name).toString('base64')}`,
+  attachment_name: `${name}.txt`,
+});
+
+test('PUT /:seriesId/occurrences/:recurrenceId - a series deleted during the upload answers 404 (#2956)', async () => {
+  const seriesId = insertEvent({ title: 'OCC-UPLOAD-GONE', start_datetime: '2059-03-01T09:00', recurrence_rule: 'FREQ=DAILY' });
+  const answer = await duringUpload('drive-2956-occ-gone',
+    () => call('PUT', `/${seriesId}/occurrences/2059-03-03`, /** @type {any} */ ({ body: { title: 'Ausnahme', ...uploadBody('occ-gone') } })),
+    async () => { assert.equal((await call('DELETE', `/${seriesId}`)).status, 204); });
+  assert.equal(answer.status, 404, JSON.stringify(answer.body));
+  assert.deepEqual(answer.body, SERIES_GONE);
+  assert.equal(db.prepare('SELECT COUNT(*) AS n FROM calendar_events WHERE recurrence_parent_id = ?').get(seriesId).n, 0,
+    'keine Ausnahme-Zeile');
+});
+
+test('PUT /:seriesId/occurrences/:recurrenceId - a series made private during the upload answers 404 (#2956)', async () => {
+  const seriesId = insertEvent({
+    title: 'OCC-UPLOAD-PRIVATE', start_datetime: '2059-03-01T09:00', recurrence_rule: 'FREQ=DAILY',
+    created_by: TOM.id, visibility: 'all',
+  });
+  // Gegenprobe: Maria darf hier ohne Wettlauf ein Vorkommen aendern.
+  assert.equal((await call('PUT', `/${seriesId}/occurrences/2059-03-02`, /** @type {any} */ ({ actor: MARIA, body: { title: 'vorher' } }))).status, 200);
+  const answer = await duringUpload('drive-2956-occ-private',
+    () => call('PUT', `/${seriesId}/occurrences/2059-03-03`, /** @type {any} */ ({ actor: MARIA, body: { title: 'Maria', ...uploadBody('occ-private') } })),
+    async () => {
+      assert.equal((await call('PUT', `/${seriesId}`, /** @type {any} */ ({ actor: TOM, body: { visibility: 'private' } }))).status, 200);
+    });
+  assert.equal(answer.status, 404, JSON.stringify(answer.body));
+  assert.deepEqual(answer.body, SERIES_GONE);
+  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM calendar_events WHERE recurrence_parent_id = ? AND recurrence_id LIKE '2059-03-03%'").get(seriesId).n, 0,
+    'keine Ausnahme-Zeile fuer den 3.');
+});
+
+test('PUT .../following - a series deleted during the upload answers 404 (#2956)', async () => {
+  const seriesId = insertEvent({ title: 'FOLLOW-UPLOAD-GONE', start_datetime: '2059-03-01T09:00', recurrence_rule: 'FREQ=DAILY' });
+  const before = db.prepare('SELECT COUNT(*) AS n FROM calendar_events').get().n;
+  const answer = await duringUpload('drive-2956-follow-gone',
+    () => call('PUT', `/${seriesId}/occurrences/2059-03-05/following`, /** @type {any} */ ({ body: { title: 'Folge', ...uploadBody('follow-gone') } })),
+    async () => { assert.equal((await call('DELETE', `/${seriesId}`)).status, 204); });
+  assert.equal(answer.status, 404, JSON.stringify(answer.body));
+  assert.deepEqual(answer.body, SERIES_GONE);
+  assert.equal(db.prepare('SELECT COUNT(*) AS n FROM calendar_events').get().n, before - 1, 'keine Folgeserie');
+});
+
+test('PUT .../following - a series made private during the upload answers 404 (#2956)', async () => {
+  const seriesId = insertEvent({
+    title: 'FOLLOW-UPLOAD-PRIVATE', start_datetime: '2059-03-01T09:00', recurrence_rule: 'FREQ=DAILY',
+    created_by: TOM.id, visibility: 'all',
+  });
+  const before = db.prepare('SELECT COUNT(*) AS n FROM calendar_events').get().n;
+  const answer = await duringUpload('drive-2956-follow-private',
+    () => call('PUT', `/${seriesId}/occurrences/2059-03-05/following`, /** @type {any} */ ({ actor: MARIA, body: { title: 'Maria', ...uploadBody('follow-private') } })),
+    async () => {
+      assert.equal((await call('PUT', `/${seriesId}`, /** @type {any} */ ({ actor: TOM, body: { visibility: 'private' } }))).status, 200);
+    });
+  assert.equal(answer.status, 404, JSON.stringify(answer.body));
+  assert.deepEqual(answer.body, SERIES_GONE);
+  assert.equal(db.prepare('SELECT COUNT(*) AS n FROM calendar_events').get().n, before, 'keine Folgeserie');
+  assert.equal(db.prepare('SELECT recurrence_rule AS r FROM calendar_events WHERE id = ?').get(seriesId).r, 'FREQ=DAILY');
+});
+
+test('PUT .../following - a sync target set during the upload refuses the local calendar (#2956)', async () => {
+  const kalender = Number(db.prepare("INSERT INTO local_calendars (name) VALUES ('2956 Folge')").run().lastInsertRowid);
+  const seriesId = insertEvent({ title: 'FOLLOW-UPLOAD-TARGET', start_datetime: '2059-03-01T09:00', recurrence_rule: 'FREQ=DAILY' });
+  const before = db.prepare('SELECT COUNT(*) AS n FROM calendar_events').get().n;
+  const answer = await duringUpload('drive-2956-follow-target',
+    () => call('PUT', `/${seriesId}/occurrences/2059-03-05/following`, /** @type {any} */ ({ body: { local_calendar_id: kalender, ...uploadBody('follow-target') } })),
+    async () => {
+      assert.equal((await call('PUT', `/${seriesId}`, /** @type {any} */ ({ body: { target_google_calendar_id: 'family@group.calendar.google.com' } }))).status, 200);
+    });
+  const direct = await call('PUT', `/${seriesId}/occurrences/2059-03-05/following`, /** @type {any} */ ({ body: { local_calendar_id: kalender } }));
+  assert.equal(direct.status, 400);
+  assert.equal(answer.status, 400, JSON.stringify(answer.body));
+  assert.deepEqual(answer.body, direct.body, 'dieselbe Absage wie ohne Upload');
+  assert.equal(db.prepare('SELECT COUNT(*) AS n FROM calendar_events').get().n, before, 'keine Folgeserie');
+});
+
+test('POST / - a person removed during the upload is refused like without it (#2956)', async () => {
+  const userId = Number(db.prepare("INSERT INTO users (username, display_name, password_hash, role) VALUES ('weg2956', 'Weg', 'x', 'member')").run().lastInsertRowid);
+  const before = db.prepare('SELECT COUNT(*) AS n FROM calendar_events').get().n;
+  const answer = await duringUpload('drive-2956-post-person',
+    () => call('POST', '/', /** @type {any} */ ({ body: {
+      title: 'POST-UPLOAD-PERSON', start_datetime: '2059-04-01T09:00', assigned_to: [userId], ...uploadBody('post-person'),
+    } })),
+    async () => { db.prepare('DELETE FROM users WHERE id = ?').run(userId); });
+  const direct = await call('POST', '/', /** @type {any} */ ({ body: {
+    title: 'POST-UPLOAD-PERSON', start_datetime: '2059-04-01T09:00', assigned_to: [userId],
+  } }));
+  assert.equal(direct.status, 400);
+  assert.equal(answer.status, 400, JSON.stringify(answer.body));
+  assert.deepEqual(answer.body, direct.body, 'dieselbe Absage wie ohne Upload');
+  assert.equal(db.prepare('SELECT COUNT(*) AS n FROM calendar_events').get().n, before, 'kein Termin');
+});
+
+// KEIN MITGLIED MEHR WAEHREND DES UPLOADS (#2956, #1207). Die Person bleibt als
+// Zeile stehen, faellt aber aus dem Haushalt: entfernt ueber removeUser(), den
+// Weg der Personenverwaltung - mit einer Spur (eigener Termin) wird sie
+// deaktiviert statt geloescht. Die Bestandspruefung `validateOccurrenceAssignments`
+// sieht das nicht (die Zeile gibt es noch), nur die Mitgliederpruefung.
+async function memberToRetire(/** @type {string} */ name) {
+  const userId = Number(db.prepare("INSERT INTO users (username, display_name, password_hash, role) VALUES (?, ?, 'x', 'member')").run(name, name).lastInsertRowid);
+  insertEvent({ title: `${name}-Spur`, created_by: userId });
+  return userId;
+}
+async function retire(/** @type {number} */ userId) {
+  const { removeUser } = await import('../server/services/user-removal.js');
+  assert.equal(removeUser(db, userId).outcome, 'deactivated');
+}
+const notMember = (/** @type {number} */ userId) => ({
+  error: `Only household members can be chosen here - user ${userId} is not a household member.`,
+  code: 400,
+});
+
+test('POST / - a person who stops being a member during the upload is refused like without it (#2956)', async () => {
+  const userId = await memberToRetire('ehemals2956post');
+  const before = db.prepare('SELECT COUNT(*) AS n FROM calendar_events').get().n;
+  const body = { title: 'POST-UPLOAD-MEMBER', start_datetime: '2059-04-03T09:00', assigned_to: [userId] };
+  const answer = await duringUpload('drive-2956-post-member',
+    () => call('POST', '/', /** @type {any} */ ({ body: { ...body, ...uploadBody('post-member') } })),
+    () => retire(userId));
+  const direct = await call('POST', '/', /** @type {any} */ ({ body }));
+  assert.deepEqual(direct.body, notMember(userId));
+  assert.equal(answer.status, 400, JSON.stringify(answer.body));
+  assert.deepEqual(answer.body, direct.body, 'dieselbe Absage wie ohne Upload');
+  assert.equal(db.prepare('SELECT COUNT(*) AS n FROM calendar_events').get().n, before, 'kein Termin');
+});
+
+test('PUT /:seriesId/occurrences/:recurrenceId - a person who stops being a member during the upload is refused (#2956)', async () => {
+  const userId = await memberToRetire('ehemals2956occ');
+  const seriesId = insertEvent({ title: 'OCC-UPLOAD-MEMBER', start_datetime: '2059-03-01T09:00', recurrence_rule: 'FREQ=DAILY' });
+  const answer = await duringUpload('drive-2956-occ-member',
+    () => call('PUT', `/${seriesId}/occurrences/2059-03-03`, /** @type {any} */ ({ body: { assigned_to: [userId], ...uploadBody('occ-member') } })),
+    () => retire(userId));
+  assert.equal(answer.status, 400, JSON.stringify(answer.body));
+  assert.deepEqual(answer.body, notMember(userId));
+  assert.equal(db.prepare('SELECT COUNT(*) AS n FROM calendar_events WHERE recurrence_parent_id = ?').get(seriesId).n, 0,
+    'keine Ausnahme-Zeile');
+});
+
+test('PUT .../following - a person who stops being a member during the upload is refused (#2956)', async () => {
+  const userId = await memberToRetire('ehemals2956follow');
+  const seriesId = insertEvent({ title: 'FOLLOW-UPLOAD-MEMBER', start_datetime: '2059-03-01T09:00', recurrence_rule: 'FREQ=DAILY' });
+  const before = db.prepare('SELECT COUNT(*) AS n FROM calendar_events').get().n;
+  const answer = await duringUpload('drive-2956-follow-member',
+    () => call('PUT', `/${seriesId}/occurrences/2059-03-05/following`, /** @type {any} */ ({ body: { assigned_to: [userId], ...uploadBody('follow-member') } })),
+    () => retire(userId));
+  assert.equal(answer.status, 400, JSON.stringify(answer.body));
+  assert.deepEqual(answer.body, notMember(userId));
+  assert.equal(db.prepare('SELECT COUNT(*) AS n FROM calendar_events').get().n, before, 'keine Folgeserie');
+  assert.equal(db.prepare('SELECT recurrence_rule AS r FROM calendar_events WHERE id = ?').get(seriesId).r, 'FREQ=DAILY');
+});
+
+// DAS DOKUMENTE-RECHT GILT AM SCHREIBEN (#2947). Am Eingang fragt
+// `refuseUploadWithoutDocumentsWrite`; waehrend des Uploads (await) nimmt der
+// Test Maria das Schreibrecht an Dokumenten in der Datenbank (`access_permissions`).
+// Danach entsteht kein Anhang und kein Termin bzw. keine Aenderung, der Upload
+// wird entfernt, und die Antwort ist die Absage des Eingangs.
+/** `call` mit den Optionen dieser Faelle (Rumpf, Akteur mit Modulrechten). */
+const callAs = /** @type {(method: string, route: string, options: any) => Promise<any>} */ (call);
+const UPLOAD_REFUSED = { error: 'Attaching a file needs write access to documents.', code: 403, reason: 'ATTACHMENT_UPLOAD_REFUSED' };
+const revokeDocumentsWrite = () => db.prepare(`INSERT INTO access_permissions (subject_type, subject_id, resource_type, resource_key, access)
+  VALUES ('user', ?, 'module', 'documents', 'read')`).run(String(MARIA.id));
+const restoreDocumentsWrite = () => db.prepare(`DELETE FROM access_permissions
+  WHERE subject_type = 'user' AND subject_id = ? AND resource_type = 'module' AND resource_key = 'documents'`).run(String(MARIA.id));
+
+for (const [label, request] of /** @type {const} */ ([
+  ['POST /', () => ({ method: 'POST', route: '/', body: { title: 'RIGHT-2947-POST', start_datetime: '2059-05-01T09:00' } })],
+  ['PUT /:id', () => {
+    const id = insertEvent({ title: 'RIGHT-2947-PUT', start_datetime: '2059-05-02T09:00', created_by: MARIA.id });
+    return { method: 'PUT', route: `/${id}`, body: { description: 'mit Anhang' } };
+  }],
+  ['PUT occurrence', () => {
+    const id = insertEvent({ title: 'RIGHT-2947-OCC', start_datetime: '2059-05-03T09:00', created_by: MARIA.id, recurrence_rule: 'FREQ=DAILY' });
+    return { method: 'PUT', route: `/${id}/occurrences/2059-05-04`, body: { title: 'Ausnahme' } };
+  }],
+  ['PUT following', () => {
+    const id = insertEvent({ title: 'RIGHT-2947-FOL', start_datetime: '2059-05-05T09:00', created_by: MARIA.id, recurrence_rule: 'FREQ=DAILY' });
+    return { method: 'PUT', route: `/${id}/occurrences/2059-05-07/following`, body: { title: 'Nachfolger' } };
+  }],
+])) {
+  test(`${label} - documents write taken during the upload: the entry refusal, no attachment, upload removed (#2947)`, async () => {
+    const { method, route, body } = request();
+    const key = `drive-2947-${label.replace(/\W+/g, '-')}`;
+    const eventsBefore = db.prepare('SELECT COUNT(*) AS n FROM calendar_events').get().n;
+    const titleRow = route === '/' ? null : db.prepare('SELECT * FROM calendar_events WHERE id = ?').get(Number(route.split('/')[1]));
+    /** @type {any} */
+    let answer;
+    try {
+      answer = await duringUpload(key,
+        () => callAs(method, route, /** @type {any} */ ({ actor: MARIA, body: { ...body, ...uploadBody(key) } })),
+        async () => { revokeDocumentsWrite(); });
+    } finally {
+      restoreDocumentsWrite();
+    }
+    const direct = await callAs(method, route, /** @type {any} */ ({
+      actor: { ...MARIA, moduleAccess: { documents: 'read' } }, body: { ...body, ...uploadBody(key) },
+    }));
+    assert.deepEqual([direct.status, direct.body], [403, UPLOAD_REFUSED], 'die Absage am Eingang');
+    assert.deepEqual([answer.status, answer.body], [403, UPLOAD_REFUSED], 'dieselbe Absage nach dem Upload');
+    assert.equal(db.prepare('SELECT COUNT(*) AS n FROM calendar_events').get().n, eventsBefore, 'kein neuer Termin');
+    if (titleRow) {
+      assert.deepEqual(db.prepare('SELECT * FROM calendar_events WHERE id = ?').get(titleRow.id), titleRow, 'der Termin bleibt, wie er war');
+    }
+  });
+}
+
+test('PUT following - documents write taken while the attachment copy uploads: no copy, the copy is removed (#2947)', async () => {
+  // Der Split kopiert den Anhang der Serie fuer den Nachfolger (Upload der
+  // Kopie, await). Waehrenddessen verliert Maria das Dokumente-Schreibrecht:
+  // die Kopie gilt dann als verweigert, wie mit `documents: none` am Eingang.
+  const dataUrl = `data:text/plain;base64,${Buffer.from('kopie').toString('base64')}`;
+  const series = await callAs('POST', '/', { actor: MARIA, body: {
+    title: 'RIGHT-2947-CLONE', start_datetime: '2059-06-01T09:00:00', recurrence_rule: 'FREQ=DAILY;COUNT=5',
+    attachment_data: dataUrl, attachment_name: 'k.txt',
+  } });
+  assert.equal(series.status, 201, JSON.stringify(series.body));
+  const documentsBefore = db.prepare('SELECT COUNT(*) AS n FROM family_documents').get().n;
+  /** @type {any} */
+  let split;
+  try {
+    split = await duringUpload('drive-2947-clone',
+      () => callAs('PUT', `/${series.body.data.id}/occurrences/2059-06-03/following`, { actor: MARIA, body: { title: 'Nachfolger' } }),
+      async () => { revokeDocumentsWrite(); });
+  } finally {
+    restoreDocumentsWrite();
+  }
+  assert.equal(split.status, 201, JSON.stringify(split.body));
+  assert.equal(split.body.data.attachment_document_id, null, 'der Nachfolger hat keinen Anhang');
+  assert.equal(db.prepare('SELECT COUNT(*) AS n FROM family_documents').get().n, documentsBefore, 'keine Dokumentkopie');
+});
+
+test('PUT /:id - an admin demoted while a detach copy uploads no longer aligns a foreign document (#2947)', async () => {
+  // Abgleichen darf nur, wer das Dokument verwaltet - die Besitzerin oder ein
+  // Admin. Das Abloesen einer Ausnahme kopiert den Anhang (await); waehrend
+  // dessen verliert der Admin die Rolle. Danach bleibt das Dokument, wie die
+  // Besitzerin es gesetzt hat (Tom behaelt seine Freigabe).
+  const dataUrl = `data:text/plain;base64,${Buffer.from('abgleich').toString('base64')}`;
+  const access = (/** @type {number} */ id) => db.prepare('SELECT user_id FROM family_document_access WHERE document_id = ? ORDER BY user_id')
+    .all(id).map((/** @type {any} */ r) => r.user_id);
+  const series = await callAs('POST', '/', { actor: MARIA, body: {
+    title: 'RIGHT-2947-WIDEN', start_datetime: '2059-07-01T09:00:00', recurrence_rule: 'FREQ=DAILY;COUNT=5',
+    visibility: 'assignees', assigned_to: [MARIA.id, ADMIN.id], attachment_data: dataUrl, attachment_name: 'w.txt',
+  } });
+  assert.equal(series.status, 201, JSON.stringify(series.body));
+  const seriesId = series.body.data.id;
+  const docId = series.body.data.attachment_document_id;
+  db.prepare('INSERT INTO family_document_access (document_id, user_id) VALUES (?, ?)').run(docId, TOM.id);
+  const owned = access(docId);
+  assert.ok(owned.includes(TOM.id));
+  const override = await callAs('PUT', `/${seriesId}/occurrences/2059-07-03`, { actor: MARIA, body: { title: 'Ausnahme' } });
+  assert.equal(override.status, 200, JSON.stringify(override.body));
+  // Der Admin nimmt sich aus den Zugewiesenen: ein Verwalter gliche die
+  // Freigaben des Dokuments darauf ab.
+  const rule = { recurrence_rule: 'FREQ=WEEKLY;COUNT=3', visibility: 'assignees', assigned_to: [MARIA.id] };
+  const conflict = await callAs('PUT', `/${seriesId}`, { actor: ADMIN, body: rule });
+  assert.equal(conflict.status, 409, JSON.stringify(conflict.body));
+  /** @type {any} */
+  let detached;
+  try {
+    await withHeldDriveUpload('drive-2947-widen', async ({ started, release }) => {
+      const pending = callAs('PUT', `/${seriesId}`, {
+        actor: ADMIN, body: { ...rule, confirmed_orphan_count: conflict.body.orphaned_override_count },
+      });
+      await started;
+      db.prepare("UPDATE users SET role = 'member' WHERE id = ?").run(ADMIN.id);
+      release();
+      detached = await pending;
+    });
+  } finally {
+    db.prepare("UPDATE users SET role = 'admin' WHERE id = ?").run(ADMIN.id);
+  }
+  assert.equal(detached.status, 200, JSON.stringify(detached.body));
+  assert.deepEqual(access(docId), owned, 'kein Abgleich ohne Verwaltungsrecht: Tom behaelt die Freigabe');
+});
+
+// DAS BEARBEITUNGSRECHT UND DAS MODUL-GATE GELTEN AM SCHREIBEN (#2947). Am
+// Eingang fragt die Route `calendar_edit_others` (bzw. die Admin-Rolle) und das
+// Modul-Gate; waehrend des Uploads nimmt der Test das Recht in der Datenbank.
+// Danach dieselbe 403 wie am Eingang, nichts geschrieben, Upload entfernt.
+const NOT_OWNER = { error: 'You can only change entries you created.', code: 403, reason: 'not_owner' };
+const MODULE_READ_ONLY = { error: 'You have read-only access to this module.', code: 403, reason: 'module_read_only' };
+/** @param {number} userId @param {string} type @param {string} key @param {string} access */
+const grant = (userId, type, key, access) => db.prepare(`INSERT INTO access_permissions (subject_type, subject_id, resource_type, resource_key, access)
+  VALUES ('user', ?, ?, ?, ?)`).run(String(userId), type, key, access);
+/** @param {number} userId */
+const ungrant = (userId) => db.prepare("DELETE FROM access_permissions WHERE subject_type = 'user' AND subject_id = ?").run(String(userId));
+
+test('PUT /:id - an admin demoted during the upload, without calendar_edit_others, gets not_owner (#2947)', async () => {
+  const id = insertEvent({ title: 'EDIT-2947-PUT', start_datetime: '2059-08-01T09:00', created_by: MARIA.id });
+  const before = db.prepare('SELECT * FROM calendar_events WHERE id = ?').get(id);
+  /** @type {any} */
+  let answer;
+  try {
+    answer = await duringUpload('drive-2947-edit-put',
+      () => callAs('PUT', `/${id}`, { actor: ADMIN, body: { description: 'vom Admin', ...uploadBody('drive-2947-edit-put') } }),
+      async () => {
+        db.prepare("UPDATE users SET role = 'member' WHERE id = ?").run(ADMIN.id);
+        grant(ADMIN.id, 'capability', 'calendar_edit_others', 'none');
+      });
+  } finally {
+    db.prepare("UPDATE users SET role = 'admin' WHERE id = ?").run(ADMIN.id);
+    ungrant(ADMIN.id);
+  }
+  assert.deepEqual([answer.status, answer.body], [403, NOT_OWNER]);
+  assert.deepEqual(db.prepare('SELECT * FROM calendar_events WHERE id = ?').get(id), before, 'der Termin bleibt, wie er war');
+});
+
+for (const [label, request] of /** @type {const} */ ([
+  ['PUT occurrence', (/** @type {number} */ id) => ({ route: `/${id}/occurrences/2059-08-04`, body: { title: 'Ausnahme' } })],
+  ['PUT following', (/** @type {number} */ id) => ({ route: `/${id}/occurrences/2059-08-05/following`, body: { title: 'Nachfolger' } })],
+])) {
+  test(`${label} - calendar_edit_others taken during the upload: not_owner, nothing written, upload removed (#2947)`, async () => {
+    const id = insertEvent({ title: `EDIT-2947-${label}`, start_datetime: '2059-08-03T09:00', created_by: ADMIN.id, recurrence_rule: 'FREQ=DAILY' });
+    const eventsBefore = db.prepare('SELECT COUNT(*) AS n FROM calendar_events').get().n;
+    const { route, body } = request(id);
+    const key = `drive-2947-edit-${label.replace(/\W+/g, '-')}`;
+    /** @type {any} */
+    let answer;
+    try {
+      answer = await duringUpload(key,
+        () => callAs('PUT', route, { actor: MARIA, body: { ...body, ...uploadBody(key) } }),
+        async () => { grant(MARIA.id, 'capability', 'calendar_edit_others', 'none'); });
+    } finally {
+      ungrant(MARIA.id);
+    }
+    assert.deepEqual([answer.status, answer.body], [403, NOT_OWNER]);
+    assert.equal(db.prepare('SELECT COUNT(*) AS n FROM calendar_events').get().n, eventsBefore, 'keine Ausnahme, keine Folgeserie');
+  });
+}
+
+for (const [label, request] of /** @type {const} */ ([
+  ['POST /', () => ({ method: 'POST', route: '/', body: { title: 'GATE-2947-POST', start_datetime: '2059-08-10T09:00' } })],
+  ['PUT /:id', () => {
+    const id = insertEvent({ title: 'GATE-2947-PUT', start_datetime: '2059-08-11T09:00', created_by: MARIA.id });
+    return { method: 'PUT', route: `/${id}`, body: { description: 'mit Anhang' } };
+  }],
+])) {
+  test(`${label} - calendar write taken during the upload: the module gate refusal, nothing written (#2947)`, async () => {
+    const { method, route, body } = request();
+    const key = `drive-2947-gate-${label.replace(/\W+/g, '-')}`;
+    const eventsBefore = db.prepare('SELECT COUNT(*) AS n FROM calendar_events').get().n;
+    /** @type {any} */
+    let answer;
+    try {
+      answer = await duringUpload(key,
+        () => callAs(method, route, { actor: MARIA, body: { ...body, ...uploadBody(key) } }),
+        async () => { grant(MARIA.id, 'module', 'calendar', 'read'); });
+    } finally {
+      ungrant(MARIA.id);
+    }
+    assert.deepEqual([answer.status, answer.body], [403, MODULE_READ_ONLY]);
+    assert.equal(db.prepare('SELECT COUNT(*) AS n FROM calendar_events').get().n, eventsBefore, 'kein neuer Termin');
+    if (method === 'PUT') {
+      assert.equal(db.prepare('SELECT description FROM calendar_events WHERE id = ?').get(Number(route.slice(1))).description, null);
+    }
+  });
+}
+
+test('PUT /:id - documents read taken during the upload of a replacement: the attachment refusal, nothing written (#2947)', async () => {
+  // Ersetzen verlangt, dass man den gespeicherten Anhang sieht (Dokumente
+  // lesen, #1358). Waehrend des Uploads verliert Maria das Modul ganz.
+  const created = await callAs('POST', '/', { actor: MARIA, body: {
+    title: 'LOCK-2947', start_datetime: '2059-08-20T09:00', ...uploadBody('lock-2947-old'),
+  } });
+  assert.equal(created.status, 201, JSON.stringify(created.body));
+  const id = created.body.data.id;
+  const before = db.prepare('SELECT * FROM calendar_events WHERE id = ?').get(id);
+  /** @type {any} */
+  let answer;
+  try {
+    answer = await duringUpload('drive-2947-lock',
+      () => callAs('PUT', `/${id}`, { actor: MARIA, body: { ...uploadBody('drive-2947-lock') } }),
+      async () => { grant(MARIA.id, 'module', 'documents', 'none'); });
+  } finally {
+    ungrant(MARIA.id);
+  }
+  assert.deepEqual([answer.status, answer.body?.reason], [403, 'ATTACHMENT_CHANGE_REFUSED'], JSON.stringify(answer.body));
+  assert.deepEqual(db.prepare('SELECT * FROM calendar_events WHERE id = ?').get(id), before, 'der Termin bleibt, wie er war');
+});
+
+// DAS KONTO WIRD WAEHREND DES UPLOADS DEAKTIVIERT (#2947): die 401, die
+// requireAuth am Eingang jetzt gaebe - die App meldet ab -, nichts geschrieben,
+// Upload entfernt.
+for (const [label, request] of /** @type {const} */ ([
+  ['POST /', () => ({ method: 'POST', route: '/', body: { title: 'GONE-2947-POST', start_datetime: '2059-09-01T09:00' } })],
+  ['PUT /:id', () => {
+    const id = insertEvent({ title: 'GONE-2947-PUT', start_datetime: '2059-09-02T09:00', created_by: MARIA.id });
+    return { method: 'PUT', route: `/${id}`, body: { description: 'mit Anhang' } };
+  }],
+])) {
+  test(`${label} - the account deactivated during the upload gets the 401 of requireAuth, nothing written (#2947)`, async () => {
+    const { method, route, body } = request();
+    const key = `drive-2947-gone-${label.replace(/\W+/g, '-')}`;
+    const eventsBefore = db.prepare('SELECT COUNT(*) AS n FROM calendar_events').get().n;
+    /** @type {any} */
+    let answer;
+    try {
+      answer = await duringUpload(key,
+        () => callAs(method, route, { actor: MARIA, body: { ...body, ...uploadBody(key) } }),
+        async () => { db.prepare("UPDATE users SET deactivated_at = '2059-01-01T00:00:00Z' WHERE id = ?").run(MARIA.id); });
+    } finally {
+      db.prepare('UPDATE users SET deactivated_at = NULL WHERE id = ?').run(MARIA.id);
+    }
+    assert.deepEqual([answer.status, answer.body], [401, { error: 'Not authenticated.', code: 401 }]);
+    assert.equal(db.prepare('SELECT COUNT(*) AS n FROM calendar_events').get().n, eventsBefore, 'kein neuer Termin');
+    if (method === 'PUT') {
+      assert.equal(db.prepare('SELECT description FROM calendar_events WHERE id = ?').get(Number(route.slice(1))).description, null);
+    }
+  });
+}
+
+test('POST / - a CalDAV target switched off during the upload is refused like without it (#2956)', async () => {
+  caldavTargetAccount7();
+  const target = { target_caldav_account_id: 7, target_caldav_calendar_url: 'https://dav.test/cal/' };
+  const before = db.prepare('SELECT COUNT(*) AS n FROM calendar_events').get().n;
+  /** @type {any} */
+  let answer;
+  /** @type {any} */
+  let direct;
+  try {
+    answer = await duringUpload('drive-2956-post-target',
+      () => call('POST', '/', /** @type {any} */ ({ body: {
+        title: 'POST-UPLOAD-TARGET', start_datetime: '2059-04-02T09:00', ...target, ...uploadBody('post-target'),
+      } })),
+      async () => {
+        db.prepare("UPDATE caldav_calendar_selection SET enabled = 0 WHERE account_id = 7 AND calendar_url = 'https://dav.test/cal/'").run();
+      });
+    direct = await call('POST', '/', /** @type {any} */ ({ body: {
+      title: 'POST-UPLOAD-TARGET', start_datetime: '2059-04-02T09:00', ...target,
+    } }));
+  } finally {
+    db.prepare("UPDATE caldav_calendar_selection SET enabled = 1 WHERE account_id = 7 AND calendar_url = 'https://dav.test/cal/'").run();
+  }
+  assert.equal(direct.status, 400);
+  assert.equal(answer.status, 400, JSON.stringify(answer.body));
+  assert.deepEqual(answer.body, direct.body, 'dieselbe Absage wie ohne Upload');
+  assert.equal(db.prepare('SELECT COUNT(*) AS n FROM calendar_events').get().n, before, 'kein Termin');
+});
+
+test('PUT /:id - a refusal after the upload answers from what the check read (#2956)', async () => {
+  const seriesId = insertEvent({ title: 'PUT-REFUSAL-SERIES', start_datetime: '2059-02-01T09:00', recurrence_rule: 'FREQ=DAILY' });
+  const id = insertEvent({ title: 'PUT-REFUSAL-EVENT', start_datetime: '2059-02-03T09:00' });
+  const dataUrl = `data:text/plain;base64,${Buffer.from('absage').toString('base64')}`;
+  /** @type {any} */
+  let refused;
+  /** @type {string[]} */
+  let uploadsDeleted = [];
+  await withHeldDriveUpload('drive-2956-refusal', async ({ started, release, deleted, deleteStarted, releaseDeletes }) => {
+    const first = call('PUT', `/${id}`, /** @type {any} */ ({ body: {
+      description: 'mit Anhang', attachment_data: dataUrl, attachment_name: 'absage.txt',
+    } }));
+    await started;
+    // Waehrend des Uploads wird der Termin ein verknuepftes Vorkommen der Serie
+    // (keine Route macht das; es ist der Stand, den die Pruefung beim Schreiben sieht).
+    db.prepare("UPDATE calendar_events SET recurrence_parent_id = ?, recurrence_id = '2059-02-03', overridden_fields = '[\"title\"]' WHERE id = ?")
+      .run(seriesId, id);
+    release();
+    await deleteStarted;
+    // Waehrend des Aufraeumens verschwindet die Serie.
+    db.prepare('UPDATE calendar_events SET recurrence_parent_id = NULL WHERE id = ?').run(id);
+    db.prepare('DELETE FROM calendar_events WHERE id = ?').run(seriesId);
+    releaseDeletes();
+    refused = await first;
+    uploadsDeleted = deleted;
+  }, { holdDeletes: true });
+  assert.equal(refused.status, 400, JSON.stringify(refused.body));
+  assert.deepEqual(refused.body, {
+    error: 'Use the occurrence endpoint to change a linked recurring occurrence.',
+    code: 400,
+    reason: 'calendar_occurrence_route_required',
+  });
+  assert.equal(db.prepare('SELECT description AS d FROM calendar_events WHERE id = ?').get(id).d, null);
+  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM family_documents WHERE storage_key LIKE 'drive-2956-refusal%'").get().n, 0,
+    'kein Dokument fuer den verworfenen Anhang');
+  assert.deepEqual(uploadsDeleted, ['drive-2956-refusal'], 'der hochgeladene Anhang wird wieder entfernt');
 });
 
 test('PUT /:id — Sichtbarkeit, Serie und Zuweisungen aktualisieren', async () => {

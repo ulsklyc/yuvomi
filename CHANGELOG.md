@@ -7,6 +7,63 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.97.0] - 2026-11-30
+
+### Added
+- **Sign in with Home Assistant.** Home Assistant speaks OAuth but not OpenID Connect, so it could
+  not be used as an SSO provider. With `HOMEASSISTANT_URL` set, the sign-in button reads "Sign in
+  with Home Assistant", and everything that applies to SSO applies here too: linking under
+  Settings > Account, `OIDC_ALLOW_SIGNUP`, SSO-only accounts and `AUTH_ALLOW_PASSWORD_LOGIN`.
+  Yuvomi only asks Home Assistant who signed in and revokes the token right away. A configured
+  OIDC provider still takes precedence. Home Assistant sends no email address, so an administrator
+  can bind a member to a Home Assistant user ID in the member dialog, also for an account without a
+  password. New accounts take the Home Assistant display name as username and always start as
+  members: a Home Assistant administrator is not automatically a household administrator. The web
+  installer asks for both addresses under single sign-on. `GET /api/v1/auth/oidc/config` also
+  reports `provider` (`oidc`, `homeassistant` or `null`); nothing was removed from the API.
+- **Household members can sign in with passkeys without an external identity provider.** Add a
+  passkey in account settings and sign in with your device. Accounts with two-factor
+  authentication enabled still ask for a code, including when confirming passkey changes.
+  Changing your password removes your passkeys. Removing a passkey signs out other devices.
+
+### Fixed
+- **Uploading a document larger than 1 MB behind Nginx works with the example configuration, and a rejected upload says that it was too large.** `nginx.conf.example` set no `client_max_body_size`, so Nginx accepted only 1 MB and rejected larger documents before they reached Yuvomi, with nothing in the Yuvomi log. The example now allows 140 MB, enough for the highest `MAX_UPLOAD_MB`, and the installation guide explains the limit. A request rejected as too large, by Yuvomi or by a proxy in front of it, now shows its own message instead of "Unknown error". Thanks to @SourceControlDown for the report (#2973).
+- **A database restore that fails on the server no longer answers with the raw error text.** An error of the file system or of SQLite went out as 400 with its own text, including absolute paths. It is now a 500 with the fixed sentence of the error handler, and the text goes to the log; refusals with a reason (wrong key, damaged or foreign backup, restore busy) keep their sentence and status (#2692).
+- **Switching tasks from List to Kanban in Firefox no longer leaves the details column open.** The board kept the empty details column on the right and squeezed its columns into the rest until the page was reloaded. Firefox does not re-evaluate the width rule of the list and details layout when the page leaves it; a rule tied to the view now closes the column in every browser. Thanks @Kyrodan for the report (#2874).
+- **Editing a contact shows the birthday of its linked Birthdays entry.** A contact without a date of its own, such as a member's contact from setup, showed the date of its Birthdays entry in the detail view but an empty field when edited. The form now shows that date with a link to Birthdays, where it is changed, and saving no longer touches it. Thanks @speci-man for the report (#2773).
+- **A Mealie mirror keeps an ingredient's note, the name of a linked recipe and the headings of the steps.** An ingredient that points to another Mealie recipe showed only its amount ("500 Gramm") and now carries that recipe's name; a note such as "red, small" follows the name in brackets, in the recipe and on the shopping list; in the notes, a step's section stands on its own line and its heading before the text. Mirrored recipes are fetched again once at the next sync. Thanks @unroasted-byte and @darkr3sq-maker for the reports (#2822, #2823, #2875).
+- **Deleting many selected contacts and importing a large vCard file no longer run into the request limit.** Both sent one request per contact, so around 300 contacts the server answered "Too many requests", the rest failed, and other pages failed with it for a minute. Deleting now sends the selection in batches of up to 500 and importing in batches of up to 200 (`DELETE /api/v1/contacts`, `POST /api/v1/contacts/import`); an entry the import refuses is reported as before and can be retried. Thanks @arosler and @thenebu for the reports (#2981, #2906).
+- **An administrator who loses the role or is deactivated while a member's new password is hashed no longer changes that member.** Editing a member checked the right when the request arrived and wrote after the hash; it now asks again at the write and answers like a request sent after the change (403, or 401 for a deactivated account). The same check now stops a sign-in from opening a session when the password changes while it is verified, and stops the SSO link from writing back a session that was signed out meanwhile. Thanks @nikitabhagat2307-prog for the report and the first fix (#2639).
+- **SSO no longer creates the first account.** Before setup, an SSO sign-in that would create an
+  account goes to the setup page instead. Before, an SSO member could become the first account,
+  which locked setup and left the household without an administrator.
+
+## [2.96.0] - 2026-11-26
+
+### Foundation
+- **Each migration is its own file, and a new installation starts from a schema baseline.** The
+  284 database migrations lived in one `server/db.js` of almost 14,000 lines. Each is now its
+  own file under `server/migrations/`, and a test holds every one of them byte for byte to what
+  existing installations have already applied. A new database is created from one generated
+  baseline instead of replaying all migrations; a test checks on both SQLite drivers that the
+  baseline plus any later migration gives the same schema and the same rows as replaying them
+  from the first. `server/db.js` is down to about 1,200 lines; the migration runner, backup,
+  restore and the baseline live under `server/db/`.
+- **Every database transaction runs through one function.** Transactions were opened in about
+  25 places, each in its own way. They now all go through `withTx` in `server/db/tx.ts`, which
+  only accepts synchronous work, and a lint rule refuses a transaction opened any other way.
+  Where the server waits for something before it saves (a file upload, a feed, a connection
+  test, a password hash), it now reads again what it checked, and the rights of whoever sent
+  the request, in the same step as the write; the corrections this brought to light are listed
+  under "Fixed".
+- **One migration, so the way back is the backup.** Unlike the earlier foundation releases,
+  this one brings a migration (284, search index, see "Fixed"). Once 2.96.0 has opened a
+  database, 2.95.0 refuses to start on it, as described in the installation guide ("Going
+  back"): going back means the previous image with the backup taken before the update. Before
+  the tag, a database from 2.95.0 was updated by this build, a backup taken on 2.95.0 before the
+  update was restored on 2.95.0 afterwards, and this build started on a new database created
+  from the baseline and again on it after a restart.
+
 ### Changed
 - **A new installation creates its database in one step.** The first start used to run every
   migration since the first release one after another (284 of them, each with its own line in the
@@ -16,6 +73,60 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   start falls back to the migrations and says so in the log.
 
 ### Fixed
+- **A save that collides with a change made at the same moment now says so.** When a series or
+  a CalDAV account is changed elsewhere while it is being saved, the app now shows "changed
+  elsewhere, please save again" instead of a general error.
+- **Changes made while the app waits for a server or an upload are no longer lost or
+  overruled.** Several actions check something, wait for a server or a file upload, and only then
+  save; a change made in that moment was not seen. A document shared with someone, or about
+  someone, who leaves the household during the upload is now refused like before the upload, and
+  nothing is stored. A calendar import from a link no longer assigns people who left the household
+  while the feed was loading, and if the chosen calendar is deleted meanwhile, the import says so
+  (`400`, reason `calendar_selected_calendar_not_found`) instead of claiming the feed could not be
+  fetched. Refreshing the calendars, reminder lists or address books of an account that is
+  deleted meanwhile now answers "not found" instead of an error, and an account moved to another
+  server meanwhile keeps nothing from the old one. Changing the server or user of a CalDAV
+  account checks again against the account as it is after the connection test, so a password
+  saved for another server in the meantime is never sent to the old one; if the account changes
+  during each of three connection tests, the change stops with a conflict (`409`, reason
+  `caldav_account_changed`), nothing is saved, and it can be sent again. A task or shopping item
+  is no longer uploaded to a reminder list that was switched off while the list was fetched.
+  Rights now count at the moment of saving, not only when the request arrived: an administrator
+  demoted while a new member's or housekeeper's password is being prepared gets "admin access
+  required" and no account is created, and whoever loses write access to documents while an
+  event attachment uploads gets the refusal for attachments, with no attachment, copy or change
+  to the document's sharing left behind. The same holds for the right to change other people's
+  events, for read or write access to a module (calendar, documents) and for the administrator
+  role behind the CalDAV and CardDAV settings: whoever loses one of them while an attachment, a
+  document, a calendar feed or a connection test is on its way gets the same refusal as before
+  it, and nothing is saved. An account that is deactivated during that wait gets "not signed in"
+  (`401`), the answer it would get when it next opened the app, and the app signs out.
+- **Saving a series with an attachment no longer fails when the series changes at the same
+  moment.** When a change to a recurring event left single changed dates on their own, each of
+  them first got its own copy of the attachment, and only then was the series saved. If the
+  series was changed in the meantime - its repetition removed, or one changed date replaced by
+  another - the save could be refused with a wrong message or end in an error. Now the save
+  follows the series as it is after the copies, and a changed date that needs a copy gets one.
+  If the series keeps changing while the copies are made, the save stops after three tries with a
+  conflict (`409`, reason `calendar_series_changed`) instead of an error: nothing is saved, the
+  copies are removed, and the change can be sent again. This also applies to changing "this and
+  following" dates of a series. If the attached document is deleted while the copies are made,
+  the changed dates are saved without a copy of it. Changing a single date or "this and
+  following" dates with an attachment now checks the series again after the upload: if it was
+  deleted or made private in the meantime, the answer is the same "not found" as before the
+  upload and nothing is saved. A new event with an attachment likewise checks again that the
+  chosen people and the chosen CalDAV calendar are still available. A save that is refused after an attachment upload now also says why with what was checked,
+  not with what happened while the upload was being removed.
+- **Changing the document storage no longer cuts off documents stored at the same moment.** The
+  WebDAV settings and the Google Drive connection check that existing documents stay reachable,
+  but they checked before testing the new connection over the network and saved afterwards. A
+  first document stored during that test ended up behind a WebDAV connection or a Google account
+  that could not reach it, and two WebDAV changes saved at the same time could combine into a
+  connection that was never tested. Now the check is repeated on the documents and settings as
+  they are when saving; if they changed in the meantime, the change is refused and can be made
+  again. The same holds the other way round: a document or calendar attachment uploaded while the
+  storage settings are changed is no longer saved behind the old connection; the upload is
+  refused with a note to send it again, and the file is removed from where it was put.
 - **Outlook and CardDAV syncs of one account no longer get in each other's way.** When the
   regular sync and "Sync now" (or, for Outlook, connecting the account) ran at the same time, an
   event could be created twice in Outlook, and the extra copy stayed there for good; a CardDAV

@@ -72,6 +72,7 @@
         "errorRestoreInProgress": "Trwa właśnie przywracanie kopii zapasowej. Twoja zmiana nie została zapisana, spróbuj ponownie za minutę.",
         "errorTimeout": "Połączenie trwało zbyt długo. Spróbuj ponownie.",
         "errorRateLimited": "Zbyt wiele żądań w tej chwili. Poczekaj chwilę i spróbuj ponownie.",
+        "errorTooLarge": "Plik jest za duży dla serwera. Jeśli Yuvomi działa za odwrotnym proxy, jego limit wysyłania musi być co najmniej taki jak limit Yuvomi.",
         "requiredFields": "Wypełnij wszystkie wymagane pola.",
         "invalidInput": "Nieprawidłowe dane.",
         "errorOfflineMutation": "Zmiany nie są możliwe w trybie offline. Połącz się ponownie.",
@@ -1455,7 +1456,8 @@
         "localCalendarEdit": "Edytuj kalendarz",
         "localCalendarNew": "Nowy kalendarz",
         "manageSubscriptionsLink": "Subskrypcje i synchronizacja",
-        "cancelled": "Odwołane"
+        "cancelled": "Odwołane",
+        "errorSeriesChanged": "Seria została właśnie zmieniona w innym miejscu. Zapisz ponownie."
     },
     "noteCategories": {
         "categories": "Kategorie",
@@ -1589,6 +1591,7 @@
         "birthdaySuggestSameDate": "Połączyć z: {{name}}? Te same urodziny, inne imię.",
         "linkedToBirthday": "Połączono z urodzinami.",
         "birthdayHint": "Dzięki importowi urodzin pojawia się też w kalendarzu.",
+        "birthdayLinkedHint": "Pochodzi z modułu Urodziny i tam się go zmienia.",
         "phonePlaceholder": "+48 …",
         "phonePreview": "Podgląd: {{value}}",
         "phoneImplausible": "Ten numer wygląda na niekompletny - i tak zostanie zapisany.",
@@ -3593,6 +3596,11 @@
         "memberSsoOnlyLabel": "Tylko logowanie przez SSO",
         "memberSsoOnlyHint": "Konto nie otrzyma hasła. Członek może zalogować się wyłącznie przez SSO.",
         "memberSsoOnlyEditHint": "Przy włączonym przełączniku konto traci hasło i wchodzi już tylko przez SSO. Aby go wyłączyć, trzeba ustawić nowe hasło.",
+        "memberHomeAssistantUserIdLabel": "ID użytkownika Home Assistant",
+        "memberHomeAssistantUserIdHint": "Wiąże to konto z użytkownikiem Home Assistant, aby logowanie przez Home Assistant je odnalazło. ID znajdziesz w Home Assistant w Ustawienia > Osoby > Użytkownicy (tryb zaawansowany). Pozostaw puste, aby usunąć powiązanie.",
+        "memberHomeAssistantUserIdInvalid": "Identyfikator użytkownika Home Assistant ma dokładnie 32 znaki: cyfry i litery od a do f.",
+        "memberHomeAssistantUserIdTaken": "Ten użytkownik Home Assistant jest już powiązany z innym członkiem.",
+        "memberHomeAssistantUnlinkNoPassword": "To konto nie ma hasła, więc nie można usunąć jego użytkownika Home Assistant. Najpierw ustaw hasło.",
         "healthPreventionNotifyCaregiversLabel": "Powiadamiaj opiekunów",
         "healthPreventionNotifyCaregiversHint": "Opiekun widzi już, co jest wymagane, otwierając aplikację. To ustawienie dodatkowo wysyła mu powiadomienie push z Twoim imieniem - domyślnie wyłączone, ponieważ samo uprawnienie opieki nie oznacza powiadomienia.",
         "healthPreventionNotifyCaregiversSaved": "Zapisano ustawienie powiadomień.",
@@ -3854,7 +3862,8 @@
         "remoteErrorAuthFailed": "Serwer odrzucił logowanie. Sprawdź nazwę użytkownika i hasło.",
         "remoteErrorStatus": "Serwer odpowiedział statusem {{status}}.",
         "remoteErrorUnreachable": "Serwer jest nieosiągalny. Sprawdź adres i czy serwer działa.",
-        "remoteErrorFailed": "Żądanie do serwera nie powiodło się."
+        "remoteErrorFailed": "Żądanie do serwera nie powiodło się.",
+        "caldavErrorAccountChanged": "Konto zostało właśnie zmienione w innym miejscu. Zapisz ponownie."
     },
     "login": {
         "tagline": "Witaj ponownie. Twój dom w jednym miejscu.",
@@ -3868,6 +3877,7 @@
         "hidePassword": "Ukryj hasło",
         "version": "v{{version}}",
         "loginWithSso": "Zaloguj się przez SSO",
+        "loginWithHomeAssistant": "Zaloguj się przez Home Assistant",
         "orDivider": "lub",
         "ssoError": "Logowanie SSO nie powiodło się. Spróbuj ponownie.",
         "ssoNoAccount": "Dla tego logowania SSO nie ma tu jeszcze konta. Skontaktuj się z administratorem swojego gospodarstwa domowego.",
@@ -7286,5 +7296,34 @@
         "body": "Yuvomi potrzebuje kilku funkcji, których ta przeglądarka jeszcze nie zna. Twoje dane nie są tym objęte.",
         "versions": "Yuvomi działa od Chrome i Edge {{chrome}}, Firefox {{firefox}} i Safari {{safari}}, a na iPhonie i iPadzie od iOS {{ios}}.",
         "action": "Zaktualizuj przeglądarkę lub urządzenie i spróbuj ponownie. Jeśli to niemożliwe, otwórz Yuvomi w innej przeglądarce."
+    },
+    "passkeys": {
+        "title": "Klucze dostępu",
+        "hint": "Zaloguj się odciskiem palca, twarzą lub kodem PIN urządzenia. Zachowaj hasło albo SSO jako metodę awaryjną.",
+        "needsHttps": "Klucze dostępu wymagają stałego adresu HTTPS w BASE_URL.",
+        "unsupported": "Ta przeglądarka lub połączenie nie obsługuje kluczy dostępu. Użyj zgodnej przeglądarki przez HTTPS.",
+        "policy": "Logowanie bezpośrednie jest wyłączone. Użyj SSO.",
+        "used": "Ostatnie użycie: {{date}}",
+        "unused": "Jeszcze nie użyto",
+        "removeNamed": "Usuń klucz {{name}}",
+        "remove": "Usuń klucz dostępu",
+        "empty": "Nie dodano jeszcze kluczy dostępu.",
+        "name": "Nazwa klucza (np. mój telefon)",
+        "add": "Dodaj klucz dostępu",
+        "waiting": "Postępuj zgodnie z instrukcjami urządzenia.",
+        "added": "Dodano klucz dostępu.",
+        "cancelled": "Żądanie anulowano lub wygasło. Spróbuj ponownie, gdy zechcesz.",
+        "alreadyRegistered": "Ten klucz jest już zarejestrowany. Wybierz inny uwierzytelniacz.",
+        "reauthenticate": "Wyloguj się i zaloguj ponownie. Następnie zmień klucze w ciągu pięciu minut.",
+        "failed": "Nie udało się zweryfikować klucza. Spróbuj ponownie lub użyj innej metody.",
+        "tooManyAttempts": "Zbyt wiele prób. Spróbuj ponownie później.",
+        "removeConfirm": "Usunąć ten klucz dostępu i wylogować inne urządzenia? To urządzenie pozostanie zalogowane.",
+        "signIn": "Zaloguj się kluczem dostępu",
+        "reauthTitle": "Potwierdź swoją tożsamość",
+        "reauthLead": "Potwierdź hasłem lub istniejącym kluczem dostępu, aby kontynuować tutaj. Jeśli uwierzytelnianie dwuskładnikowe jest włączone, wpisz także jego kod.",
+        "reauthFailed": "Potwierdzenie nie powiodło się. Sprawdź hasło lub klucz dostępu oraz wymagany kod drugiego składnika.",
+        "confirmWithPasskey": "Potwierdź kluczem dostępu",
+        "passwordChangeWarning": "Zmiana hasła usuwa wszystkie Twoje klucze dostępu. Dodaj je ponownie po zmianie.",
+        "removed": "Klucz dostępu usunięty."
     }
 }

@@ -595,7 +595,8 @@ function reads(file, imported) {
     }
     for (const [name, fn] of callable) {
       if (fn.carried.length === 0 && fn.fixed.length === 0) continue;
-      const call = new RegExp(`(?<![\\w$.])${escapeRe(name)}\\s*\\(`, 'g');
+      // A spread (`...readAuthSources()`) calls it, a member (`x.name(`) does not.
+      const call = new RegExp(`(?<![\\w$])(?<!(?<!\\.\\.)\\.)${escapeRe(name)}\\s*\\(`, 'g');
       for (const m of file.code.matchAll(call)) {
         if (/(?:function\s*\*?|const|let|var)\s*$/.test(file.code.slice(Math.max(0, m.index - 40), m.index))) continue;
         const args = argumentRanges(file.code, m.index + m[0].length - 1, file.match);
@@ -751,10 +752,19 @@ export function analyzeSuite(src, { root, helpers = new Map() }) {
   };
 }
 
-/** @param {string} root reading exports of the helper modules under test/ */
+/**
+ * Reading exports of the helper modules under test/ and test/helpers/. A helper in
+ * test/helpers/ is keyed `./helpers/name.js`, the way a suite imports it.
+ * @param {string} root
+ */
 function helperExports(root) {
   const dir = join(root, 'test');
-  const files = readdirSync(dir).filter((f) => /\.m?js$/.test(f) && !/^test-/.test(f));
+  const helperFile = (/** @type {string} */ f) => /\.m?js$/.test(f) && !/^test-/.test(f);
+  const sub = join(dir, 'helpers');
+  const files = [
+    ...readdirSync(dir).filter(helperFile),
+    ...(existsSync(sub) ? readdirSync(sub).filter(helperFile).map((f) => `helpers/${f}`) : []),
+  ];
   /** @type {Map<string, Helper>} */
   const helpers = new Map();
   for (let round = 0; round < 2; round++) {

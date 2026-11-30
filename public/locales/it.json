@@ -70,6 +70,7 @@
         "errorRestoreInProgress": "È in corso il ripristino di un backup. La modifica non è stata salvata, riprova tra un minuto.",
         "errorTimeout": "La connessione ha impiegato troppo tempo. Riprova.",
         "errorRateLimited": "Troppe richieste in questo momento. Attendi un attimo, poi riprova.",
+        "errorTooLarge": "Il file è troppo grande per il server. Se Yuvomi funziona dietro un reverse proxy, il suo limite di caricamento deve essere almeno pari a quello di Yuvomi.",
         "requiredFields": "Compila tutti i campi obbligatori.",
         "invalidInput": "Input non valido.",
         "errorOfflineMutation": "Le modifiche non sono possibili offline. Riconnettiti.",
@@ -1273,7 +1274,8 @@
         "localCalendarEdit": "Modifica calendario",
         "localCalendarNew": "Nuovo calendario",
         "manageSubscriptionsLink": "Abbonamenti e sincronizzazione",
-        "cancelled": "Annullato"
+        "cancelled": "Annullato",
+        "errorSeriesChanged": "La serie è appena stata modificata altrove. Salva di nuovo."
     },
     "noteCategories": {
         "categories": "Categorie",
@@ -1404,6 +1406,7 @@
         "birthdaySuggestSameDate": "Collegare a {{name}}? Stesso compleanno, nome diverso.",
         "linkedToBirthday": "Collegato al compleanno.",
         "birthdayHint": "Compare anche nel calendario tramite l’importazione dei compleanni.",
+        "birthdayLinkedHint": "Proviene dal modulo Compleanni e si modifica lì.",
         "phonePlaceholder": "+39 …",
         "phonePreview": "Anteprima: {{value}}",
         "phoneImplausible": "Questo numero sembra incompleto - verrà comunque salvato.",
@@ -3361,6 +3364,11 @@
         "memberSsoOnlyLabel": "Solo accesso con SSO",
         "memberSsoOnlyHint": "L'account non riceve alcuna password. Il membro può accedere solo tramite SSO.",
         "memberSsoOnlyEditHint": "Con l'interruttore attivo l'account perde la sua password ed entra solo tramite SSO. Per disattivarlo occorre impostare una nuova password.",
+        "memberHomeAssistantUserIdLabel": "ID utente Home Assistant",
+        "memberHomeAssistantUserIdHint": "Collega questo account a un utente di Home Assistant, così l'accesso con Home Assistant lo trova. L'ID si trova in Home Assistant in Impostazioni > Persone > Utenti (modalità avanzata). Lascia vuoto per rimuovere il collegamento.",
+        "memberHomeAssistantUserIdInvalid": "Un ID utente di Home Assistant ha esattamente 32 caratteri: cifre e le lettere dalla a alla f.",
+        "memberHomeAssistantUserIdTaken": "Questo utente di Home Assistant è già collegato a un altro membro.",
+        "memberHomeAssistantUnlinkNoPassword": "Questo account non ha una password, quindi il suo utente di Home Assistant non può essere rimosso. Imposta prima una password.",
         "healthPreventionNotifyCaregiversLabel": "Avvisa chi si prende cura di me",
         "healthPreventionNotifyCaregiversHint": "Chi si prende cura di te vede già cosa è in scadenza aprendo l'app. Questa opzione gli invia anche una notifica push con il tuo nome - disattivata per impostazione predefinita, perché l'autorizzazione di assistenza da sola non implica una notifica.",
         "healthPreventionNotifyCaregiversSaved": "Impostazione delle notifiche salvata.",
@@ -3610,7 +3618,8 @@
         "remoteErrorAuthFailed": "Il server ha rifiutato l’accesso. Controlla nome utente e password.",
         "remoteErrorStatus": "Il server ha risposto con lo stato {{status}}.",
         "remoteErrorUnreachable": "Il server non è raggiungibile. Controlla l’indirizzo e che il server sia in funzione.",
-        "remoteErrorFailed": "La richiesta al server non è riuscita."
+        "remoteErrorFailed": "La richiesta al server non è riuscita.",
+        "caldavErrorAccountChanged": "L’account è appena stato modificato altrove. Salva di nuovo."
     },
     "login": {
         "tagline": "Bentornato. La tua casa in un unico posto.",
@@ -3624,6 +3633,7 @@
         "hidePassword": "Nascondi password",
         "version": "v{{version}}",
         "loginWithSso": "Accedi con SSO",
+        "loginWithHomeAssistant": "Accedi con Home Assistant",
         "orDivider": "o",
         "ssoError": "Accesso SSO non riuscito. Riprova.",
         "ssoNoAccount": "Non esiste ancora un account qui per questo accesso SSO. Contatta l'amministratore della tua famiglia.",
@@ -6944,5 +6954,34 @@
         "body": "Yuvomi ha bisogno di alcune funzioni che questo browser non conosce ancora. I tuoi dati non ne sono toccati.",
         "versions": "Yuvomi funziona da Chrome ed Edge {{chrome}}, Firefox {{firefox}} e Safari {{safari}}, e su iPhone e iPad da iOS {{ios}}.",
         "action": "Aggiorna il browser o il dispositivo, poi riprova. Se non è possibile, apri Yuvomi in un altro browser."
+    },
+    "passkeys": {
+        "title": "Chiavi di accesso",
+        "hint": "Accedi con impronta, riconoscimento del volto o PIN del dispositivo. Mantieni la password o il SSO come alternativa.",
+        "needsHttps": "Le chiavi di accesso richiedono un indirizzo HTTPS stabile in BASE_URL.",
+        "unsupported": "Questo browser o questa connessione non supporta le chiavi di accesso. Usa un browser compatibile tramite HTTPS.",
+        "policy": "L'accesso diretto è disattivato. Usa il SSO.",
+        "used": "Ultimo utilizzo: {{date}}",
+        "unused": "Non ancora utilizzata",
+        "removeNamed": "Rimuovi la chiave {{name}}",
+        "remove": "Rimuovi chiave di accesso",
+        "empty": "Nessuna chiave di accesso aggiunta.",
+        "name": "Nome della chiave (ad esempio, il mio telefono)",
+        "add": "Aggiungi chiave di accesso",
+        "waiting": "Segui le istruzioni del dispositivo.",
+        "added": "Chiave di accesso aggiunta.",
+        "cancelled": "Richiesta annullata o scaduta. Puoi riprovare.",
+        "alreadyRegistered": "Questa chiave è già registrata. Scegli un altro autenticatore.",
+        "reauthenticate": "Esci e accedi di nuovo, poi modifica le chiavi entro cinque minuti.",
+        "failed": "Impossibile verificare la chiave. Riprova o usa un altro metodo.",
+        "tooManyAttempts": "Troppi tentativi. Riprova più tardi.",
+        "removeConfirm": "Rimuovere questa passkey e disconnettere gli altri dispositivi? Questo dispositivo resta connesso.",
+        "signIn": "Accedi con una chiave di accesso",
+        "reauthTitle": "Conferma la tua identità",
+        "reauthLead": "Conferma con la password o una passkey esistente per continuare qui. Se hai attivato l’autenticazione a due fattori, inserisci anche il codice.",
+        "reauthFailed": "Conferma non riuscita. Controlla la password o la passkey e, se richiesto, il codice del secondo fattore.",
+        "confirmWithPasskey": "Conferma con una passkey",
+        "passwordChangeWarning": "Cambiare la password rimuove tutte le tue passkey. Aggiungile di nuovo in seguito.",
+        "removed": "Passkey rimossa."
     }
 }
