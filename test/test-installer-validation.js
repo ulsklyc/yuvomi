@@ -15,6 +15,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { readFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { join } from 'node:path';
 import cron from 'node-cron';
 
 import {
@@ -24,9 +26,58 @@ import {
 import { isHomeAssistantAuthConfigured } from '../server/services/homeassistant-auth.js';
 import { createInstallerServer } from '../tools/installer/install-server.js';
 import { probeAuth } from './helpers/auth-probe.js';
+import { tempDir } from './tmp-dir.js';
 
 const read = rel => readFileSync(new URL(rel, import.meta.url), 'utf8');
 const html = read('../tools/installer/install.html');
+
+/**
+ * Laedt ein Server-Modul je Wert frisch in einem eigenen Prozess (In-Memory-
+ * bzw. Temp-Datenbank) und gibt zurueck, was `body` je Wert meldet. So haengt
+ * die Bindung Wizard - Server am laufenden Programm, nicht am Text einer Datei.
+ * @param {string} body Modul-Code; sieht `values`, `fresh(rel)`, schreibt `out`
+ * @param {string[]} values
+ * @param {Record<string, string>} [env]
+ */
+function probeServer(body, values, env = {}) {
+  const child = `
+    const values = JSON.parse(process.env.PROBE_VALUES);
+    const base = process.env.PROBE_BASE;
+    let n = 0;
+    const fresh = (rel) => import(new URL(rel, base).href + '?probe=' + (++n));
+    const out = [];
+    ${body}
+    process.stdout.write('\\nPROBE ' + JSON.stringify(out) + '\\n');
+    process.exit(0);
+  `;
+  const run = spawnSync(process.execPath, ['--input-type=module', '-e', child], {
+    encoding: 'utf8',
+    env: {
+      ...process.env, DB_PATH: ':memory:', LOG_LEVEL: 'silent',
+      PROBE_VALUES: JSON.stringify(values), PROBE_BASE: new URL('../', import.meta.url).href, ...env,
+    },
+  });
+  const line = String(run.stdout).split('\n').find((l) => l.startsWith('PROBE '));
+  if (run.status !== 0 || !line) throw new Error(`Server-Probe gescheitert (exit ${run.status}): ${run.stderr}`);
+  return JSON.parse(line.slice('PROBE '.length));
+}
+
+/**
+ * Startet der Backup-Scheduler mit BACKUP_SCHEDULE = expr (je Wert ein frisch geladenes Modul)?
+ * @param {string[]} exprs
+ * @returns {boolean[]}
+ */
+function schedulerRuns(exprs) {
+  return probeServer(`
+    for (const expr of values) {
+      process.env.BACKUP_SCHEDULE = expr;
+      const scheduler = await fresh('server/services/backup-scheduler.js');
+      scheduler.startScheduler();
+      out.push(scheduler.getStatus().running);
+      scheduler.stopScheduler();
+    }
+  `, exprs, { BACKUP_ENABLED: 'true' });
+}
 
 function fnSource(name) {
   const m = html.match(new RegExp(`(?:async )?function ${name}\\([^)]*\\) \\{[\\s\\S]*?\\n\\}`));
@@ -75,11 +126,15 @@ test('isValidCron prueft die Wertebereiche je Feld, nicht nur die Feldzahl', () 
 });
 
 test('was der Wizard als Cron annimmt, nimmt auch der Backup-Scheduler an', () => {
-  // Die Regel, an die die Pruefung gebunden ist: backup-scheduler.js schaltet
-  // die Backups bei `!cron.validate(BACKUP_SCHEDULE)` still ab.
-  const scheduler = read('../server/services/backup-scheduler.js');
-  assert.match(scheduler, /if \(!cron\.validate\(BACKUP_SCHEDULE\)\)/,
-    'der Scheduler prueft nicht mehr mit cron.validate - die Bindung zeigt ins Leere');
+  // Die Regel, an die die Pruefung gebunden ist, am laufenden Scheduler: er
+  // startet mit jedem Ausdruck, den der Wizard annimmt, und schaltet die Backups
+  // bei einem, den node-cron ablehnt, still ab (kein Lauf). Der Korpus unten
+  // vergleicht danach isValidCron mit cron.validate - der Regel dieses Abschaltens.
+  const impossible = ['0 3 31 2 *', '0 3 30 feb *', '0 3 31 4,6,9,11 *', '99 * * * *', '* * 32 * *'];
+  const wizardOk = CRON_OK.map((expr) => expr.trim());
+  assert.deepEqual(schedulerRuns([...wizardOk, ...impossible]),
+    [...wizardOk.map(() => true), ...impossible.map(() => false)],
+    'der Backup-Scheduler startet nicht genau mit den Ausdruecken, die node-cron annimmt');
 
   for (const expr of CRON_OK) assert.equal(cron.validate(expr.trim()), true, `node-cron lehnt "${expr}" ab`);
   // Die unmoeglichen Tag/Monat-Paare sind dieselbe Regel wie im Scheduler.
@@ -156,7 +211,18 @@ test('REPLACE_WITH_-Platzhalter: dieselbe Regel wie der Server-Start', () => {
   const values = [`${PLACEHOLDER_PREFIX}A_LONG_RANDOM_STRING`, `${PLACEHOLDER_PREFIX}SOMETHING_ELSE`, 'R+7k2wQmXn4pL9vTzYbF3jHsA6dEuGcK1oNrPiWxMlZ0'];
   assert.deepEqual(probeAuth({ secrets: values }).refused, values.map(isPlaceholderSecret),
     'der Server-Start verweigert ein anderes Secret als der Wizard');
-  assert.ok(read('../server/db.js').includes(`startsWith('${PLACEHOLDER_PREFIX}')`), 'server/db.js prueft das Praefix nicht mehr');
+  // Der DB-Schluessel ebenso: server/db.js wird je Wert mit einer neuen
+  // Datenbank gestartet und verweigert genau bei einem Platzhalter.
+  const dir = tempDir('yuvomi-installer-placeholder-');
+  const refusedKeys = probeServer(`
+    for (const [i, key] of values.entries()) {
+      process.env.DB_ENCRYPTION_KEY = key;
+      process.env.DB_PATH = process.env.PROBE_DIR + '/db-' + i + '.db';
+      try { const db = await fresh('server/db.js'); db.init(); out.push(false); db.close?.(); }
+      catch (err) { out.push(/placeholder from \\.env\\.example/.test(String(err && err.message))); }
+    }
+  `, values, { PROBE_DIR: join(dir) });
+  assert.deepEqual(refusedKeys, values.map(isPlaceholderSecret), 'der DB-Start verweigert einen anderen Schluessel als der Wizard');
   assert.equal(isPlaceholderSecret('REPLACE_WITH_A_LONG_RANDOM_STRING'), true);
   assert.equal(isPlaceholderSecret('REPLACE_WITH_SOMETHING_ELSE'), true);
   assert.equal(isPlaceholderSecret('a'.repeat(64)), false);

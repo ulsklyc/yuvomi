@@ -525,12 +525,23 @@ test('die öffentlichen Routen liegen vor dem globalen requireAuth der App', asy
   // Die Routen-Tests oben laufen gegen den Router allein. In server/index.js
   // hängt aber ein `app.use('/api/v1', requireAuth)` über allem - stünde der
   // auth-Router dahinter, gäbe /join für jeden Ausgeloggten nur noch 401.
-  const { readFileSync } = await import('node:fs');
-  const src = readFileSync(new URL('../server/index.js', import.meta.url), 'utf8');
-  const mounted = src.indexOf("app.use('/api/v1/auth', trackAdmittedWrite, authRouter)");
-  const guarded = src.indexOf("app.use('/api/v1', requireAuth)");
-  assert.ok(mounted > -1 && guarded > -1, 'Einhängepunkte in server/index.js nicht gefunden');
-  assert.ok(mounted < guarded, 'der auth-Router muss vor dem globalen requireAuth eingehängt sein');
+  // Deshalb hier die ganze App als eigener Prozess, ohne Sitzung gefragt.
+  const { startServerProcess } = await import('./helpers/server-process.js');
+  const server = await startServerProcess();
+  try {
+    const ask = (path, init) => fetch(`${server.baseUrl}/api/v1/auth${path}`, init);
+    const preview = await ask('/invites/preview?token=unbekannt-0123456789');
+    assert.notEqual(preview.status, 401, 'die Einladungs-Vorschau ist ohne Anmeldung erreichbar');
+    const accept = await ask('/invites/accept', {
+      method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ token: 'unbekannt-0123456789', password: 'geheim12345' }),
+    });
+    assert.notEqual(accept.status, 401, 'das Annehmen einer Einladung ist ohne Anmeldung erreichbar');
+    // Gegenprobe: dieselbe App verlangt die Anmeldung, wo der Router sie selbst prüft.
+    assert.equal((await ask('/invites')).status, 401, 'die Einladungsliste bleibt hinter der Anmeldung');
+  } finally {
+    await server.stop();
+  }
 });
 
 // --- Startrechte (#869) ----------------------------------------------------
