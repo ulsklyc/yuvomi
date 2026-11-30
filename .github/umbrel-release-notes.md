@@ -1,8 +1,10 @@
-<!-- version: 2.93.0 -->
-This update is about the API. If you use it with your own scripts or integrations: the inventory, housekeeping, rewards, waste collection and the shift schedule now check every request against the published API description, like the modules before them. Input that was quietly accepted or reinterpreted before, such as an id like "12abc", a number sent as text or "true" as text for a switch, is now refused with a 400 that names the field. The app itself sends nothing that is refused.
+<!-- version: 2.97.0 -->
+You can now sign in with passkeys. Add one under Settings > Account and sign in with your phone, computer or security key, without an external identity provider. If two-factor authentication is on, Yuvomi still asks for a code. Changing your password removes your passkeys, and removing a passkey signs out your other devices. Passkeys need Yuvomi on a trusted HTTPS address.
 
-Some requests could change data by accident and are refused now instead. Saving waste reminder settings without the "enabled" field switched the reminder off; it now needs all three fields. Saving a reward participant without "enabled" switched the participation off. Replacing an inventory item with a wrong value for its tracked dates or documents removed them all.
+Yuvomi can also use Home Assistant for sign-in. Once its address is configured (HOMEASSISTANT_URL), the sign-in page offers "Sign in with Home Assistant"; nothing needs to be registered in Home Assistant. Home Assistant sends no email address, so an administrator links existing members to their Home Assistant user in the member dialog. New accounts always start as members.
 
-This update does not change the database. No action is needed from you.
+Several fixes: a document larger than 1 MB uploads behind a reverse proxy with the example configuration, and a rejected upload now says that it was too large. Deleting many contacts at once or importing a large vCard file no longer runs into "Too many requests". Editing a contact shows the birthday from its linked Birthdays entry. A Mealie recipe sync keeps ingredient notes, linked recipe names and step headings; mirrored recipes are fetched again once. A failed database restore no longer shows the raw error text.
 
-Full release notes are available at https://github.com/ulsklyc/yuvomi/releases/tag/v2.93.0
+This update changes the database once on start. No action is needed from you.
+
+Full release notes are available at https://github.com/ulsklyc/yuvomi/releases/tag/v2.97.0

@@ -29,6 +29,7 @@ import type { Database, RowReader } from '../authorize/index.ts';
 import type { OverviewContext, SliceGuard } from './tasks-slices.ts';
 import type { IndexSearchQuery, SearchActor, SearchRow } from './search-text.ts';
 import { SEARCH_LIMIT, withExcerpt } from './search-text.ts';
+import { sqlInList } from '../utils/sql-in-list.ts';
 
 /** Query options of the overview that act on the shopping blocks. */
 export type ShoppingOverviewOptions = Readonly<{
@@ -81,6 +82,24 @@ const passThrough: SliceGuard = (_name, read) => read();
 /**
  * The shopping blocks of the overview.
  *
+ * THE LIST SELECTION (`shopping_list`, #1818 from D#1624) BELONGS TO THE TILE
+ * ONLY, at the source: it fills a field of its own (`shoppingTile`) and leaves
+ * `shoppingLists`, `shoppingOpenCount` and `shoppingOpenLists` alone. Unlike
+ * tasks and notes, where a selection means the whole overview, shopping speaks
+ * outside the tile as a NUMBER ("n open" on the today sheet, on the wall, in the
+ * navigation), read from the same data; the first version filtered the shared
+ * fields, and a wall tablet whose household default picked one list showed
+ * "1 open" with fourteen. Inside the tile the selection applies BEFORE the cap,
+ * to list and number alike.
+ *
+ * Checked against the table, not just the shape: a list that is gone drops out
+ * of the selection, and if none is left the request counts as unfiltered (no
+ * selection means "all"), so a deleted list in a saved layout neither empties
+ * nor breaks the tile, and nonsense (`abc`, `-1`, an invented id) answers like
+ * no parameter. List ids are AUTOINCREMENT: a deleted id never returns as
+ * another list. Shopping lists have no row visibility; the route reads the
+ * selection only when the module is open to the person.
+ *
  * @param db      the connection of the request
  * @param _actor  the row reader of the request (shopping has no row rule)
  * @param _ctx    today, zone and now of the request (no block needs them)
@@ -100,13 +119,13 @@ export function shoppingOverviewSlice(
   // is gone drops out, and if none is left the request counts as unfiltered.
   const shoppingSelection = guard('shopping selection', () => {
     if (!wanted.length) return null;
+    const wantedList = sqlInList(wanted);
     const existing = (db.prepare(
-      `SELECT id FROM shopping_lists WHERE id IN (${wanted.map(() => '?').join(', ')})`,
-    ).all(...wanted) as { id: number }[]).map((row) => row.id);
+      `SELECT id FROM shopping_lists WHERE id IN (${wantedList.sql})`,
+    ).all(wantedList.param) as { id: number }[]).map((row) => row.id);
     return existing.length ? existing : null;
   }, null);
-  const shoppingMarks = shoppingSelection ? shoppingSelection.map(() => '?').join(', ') : '';
-  const shoppingBinds = shoppingSelection ?? [];
+  const shoppingList = sqlInList(shoppingSelection ?? []);
 
   const openCounts = guard('shoppingOpenCount', () => {
     const row = db.prepare(`
@@ -157,16 +176,16 @@ export function shoppingOverviewSlice(
         (SELECT COUNT(*) FROM shopping_items si WHERE si.list_id = sl.id AND si.is_checked = 0) AS open_count,
         (SELECT COUNT(*) FROM shopping_items si WHERE si.list_id = sl.id) AS total_count
       FROM shopping_lists sl
-      WHERE sl.id IN (${shoppingMarks})
+      WHERE sl.id IN (${shoppingList.sql})
       -- A unique last key: SQL leaves ties open, and the LIMIT picks from them.
       ORDER BY (open_count > 0) DESC, sl.updated_at DESC, sl.id DESC
       LIMIT 3
-    `).all(...shoppingBinds) as ShoppingList[];
+    `).all(shoppingList.param) as ShoppingList[];
       for (const list of lists) list.items = shoppingItemsOf(list.id);
       const openCount = (db.prepare(`
       SELECT COUNT(*) AS items FROM shopping_items si
-      WHERE si.is_checked = 0 AND si.list_id IN (${shoppingMarks})
-    `).get(...shoppingBinds) as { items: number }).items;
+      WHERE si.is_checked = 0 AND si.list_id IN (${shoppingList.sql})
+    `).get(shoppingList.param) as { items: number }).items;
       return { lists, openCount, listCount: shoppingSelection.length };
     }, null)
     : null;

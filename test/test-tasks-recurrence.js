@@ -11,7 +11,6 @@
 import assert from 'node:assert/strict';
 import http from 'node:http';
 import test from 'node:test';
-import express from 'express';
 import Database from 'better-sqlite3-multiple-ciphers';
 
 process.env.DB_PATH = ':memory:';
@@ -25,7 +24,7 @@ const {
   nextOccurrence, nextOccurrenceAfter, nextDueAfterCompletion,
 } = await import('../server/services/recurrence.js');
 const { MIGRATIONS, _setTestDatabase } = await import('../server/db.js');
-const { default: tasksRouter } = await import('../server/routes/tasks.js');
+const { createTasksApp } = await import('./tasks-app.js');
 
 // --------------------------------------------------------
 // Helfer
@@ -171,16 +170,15 @@ _setTestDatabase(db);
 const uid = db.prepare(`INSERT INTO users (username, display_name, password_hash, role)
   VALUES ('admin', 'Admin', '$2b$12$x', 'admin')`).run().lastInsertRowid;
 
-const app = express();
-app.use(express.json());
-app.use((req, _res, next) => {
-  // `x-test-user` laesst einen Test als zweite Person fragen.
-  const other = Number(req.headers['x-test-user']) || null;
-  req.authUserId = other ?? uid;
-  req.session = { userId: other ?? uid, role: other ? 'member' : 'admin' };
-  next();
+const app = await createTasksApp({
+  auth: (req, _res, next) => {
+    // `x-test-user` laesst einen Test als zweite Person fragen.
+    const other = Number(req.headers['x-test-user']) || null;
+    req.authUserId = other ?? uid;
+    req.session = { userId: other ?? uid, role: other ? 'member' : 'admin' };
+    next();
+  },
 });
-app.use('/api/v1/tasks', tasksRouter);
 const server = http.createServer(app);
 await new Promise((r) => server.listen(0, '127.0.0.1', r));
 const base = `http://127.0.0.1:${server.address().port}/api/v1/tasks`;
@@ -1078,16 +1076,45 @@ test('PUT done: ein Vorkommen, das der Aufrufer nicht sieht, wird ihm nicht als 
 test('PUT und PATCH fragen dieselbe Regel: die Route formuliert sie nicht ein zweites Mal aus', async () => {
   // Zwei Ausformulierungen laufen auseinander - #1615 hat die Regel in vier
   // Runden nachgeschaerft (Kette, begonnen, abgelegt, Sichtbarkeit), und jede
-  // davon haette eine Kopie verfehlt. Gemessen am Quelltext: die Kettensuche
-  // hat genau EINEN Aufrufer, und beide Routen gehen durch ihn.
-  const { readFileSync } = await import('node:fs');
-  const src = readFileSync(new URL('../server/routes/tasks.js', import.meta.url), 'utf8');
-  const walkers = [...src.matchAll(/(?<!function )nextPendingOccurrenceOf\(/g)];
-  assert.equal(walkers.length, 1, 'nur der geteilte Helfer liest die Kette');
-  const callers = [...src.matchAll(/(?<!function )nextDueDateAfter\(req, /g)];
-  assert.equal(callers.length, 2, 'PUT und PATCH rufen den geteilten Helfer');
-  const routeOf = (index) => [...src.slice(0, index).matchAll(/^router\.(\w+)\('([^']+)'/gm)].at(-1).slice(1, 3).join(' ');
-  assert.deepEqual(callers.map((m) => routeOf(m.index)).sort(), ['patch /:id/status', 'put /:id']);
+  // davon haette eine Kopie verfehlt. Gemessen an beiden Routen: dieselbe
+  // Serie in jedem dieser Zustaende, einmal per PATCH und einmal per PUT
+  // abgehakt, nennt dasselbe naechste Mal.
+  const other = db.prepare(`INSERT INTO users (username, display_name, password_hash, role)
+    VALUES ('kind-sicht-regel', 'Kind', '$2b$12$x', 'member')`).run().lastInsertRowid;
+  const fremd = { 'x-test-user': String(other) };
+  /** @type {Array<[string, (b: any) => void, Record<string, string>]>} */
+  const scenarios = [
+    ['offen', () => {}, {}],
+    ['begonnen', (b) => db.prepare(`UPDATE tasks SET status = 'in_progress' WHERE id = ?`).run(b.id), {}],
+    ['abgelegt', (b) => db.prepare(`UPDATE tasks SET archived_at = datetime('now') WHERE id = ?`).run(b.id), {}],
+    ['erledigt (Kette)', (b) => db.prepare(`UPDATE tasks SET status = 'done' WHERE id = ?`).run(b.id), {}],
+    ['privat, fremder Aufrufer', (b) => db.prepare(`UPDATE tasks SET visibility = 'private', created_by = ? WHERE id = ?`).run(uid, b.id), fremd],
+  ];
+  /** @type {Record<string, { next: string | null, b: string }>} */
+  const answers = {};
+  for (const [name, arrange, headers] of scenarios) {
+    const title = `Regel gleich ${name}`;
+    const a = await completeRecurring(title, 'FREQ=WEEKLY');
+    const b = openInstances(title)[0];
+    assert.ok(b, `${name}: Vorbedingung - die Folgeinstanz steht da`);
+    // B traegt Arbeit und bleibt beim Zuruecknehmen von A stehen.
+    insertTask({ title: `Seite 1 ${name}`, status: 'open', created_by: uid, parent_task_id: b.id });
+    await call('PATCH', `/${a}/status`, { status: 'open' });
+    arrange(b);
+    const viaPatch = await call('PATCH', `/${a}/status`, { status: 'done' }, headers);
+    assert.equal(viaPatch.status, 200, `${name}: PATCH`);
+    await call('PATCH', `/${a}/status`, { status: 'open' });
+    const viaPut = await call('PUT', `/${a}`, { title, status: 'done' }, headers);
+    assert.equal(viaPut.status, 200, `${name}: PUT`);
+    assert.equal(viaPut.body.data.next_due_date, viaPatch.body.data.next_due_date, `${name}: PUT und PATCH nennen dasselbe naechste Mal`);
+    answers[name] = { next: viaPatch.body.data.next_due_date, b: b.due_date };
+  }
+  // Die Faelle unterscheiden sich wirklich: sonst verglichen beide Routen nur null mit null.
+  assert.equal(answers.offen.next, answers.offen.b, 'offen: B ist das naechste Mal');
+  assert.equal(answers.begonnen.next, answers.begonnen.b, 'begonnen: B ist weiter das naechste Mal');
+  assert.notEqual(answers.abgelegt.next, answers.abgelegt.b, 'abgelegt: B wird uebersprungen');
+  assert.notEqual(answers['erledigt (Kette)'].next, answers['erledigt (Kette)'].b, 'erledigt: B wird uebersprungen');
+  assert.strictEqual(answers['privat, fremder Aufrufer'].next, null, 'wer B nicht sieht, erfaehrt ihr Datum nicht');
 });
 
 // --------------------------------------------------------

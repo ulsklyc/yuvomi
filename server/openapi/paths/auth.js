@@ -1,7 +1,83 @@
 import { op, jsonBody, idParam, withCaseReasons } from '../helpers.js';
+import { PASSWORD_MAX } from '../../services/auth-fields.js';
+
+const TOO_MANY = { description: 'Too many attempts' };
+const SCHEMA_REFUSAL = 'or the request does not match the documented schema (`reason: "validation"` with the fields)';
+
+/**
+ * The host helper accepts OpenAPI objects at runtime; its inferred defaults are null.
+ * @typedef {{summary:string,tag:string,auth:boolean,stateChanging:boolean,description:string,requestBody?:object,params?:object[],responses:Record<string,object>}} PasskeyOperation
+ */
+const passkeyOp = /** @type {(options:PasskeyOperation)=>ReturnType<typeof op>} */ (/** @type {unknown} */ (op));
 
 export function authPaths() {
   return withCaseReasons('auth', CASE_REASONS, {
+    '/api/v1/auth/passkeys/config': {
+      get: passkeyOp({ summary: "Read passkey availability", tag: 'Auth', auth: false, stateChanging: false,
+        description: "Returns enabled and login_enabled; no sign-in or configured origin is required to read availability.",
+        responses: { 200: { description: "Availability in data" }, 403: { description: "Device or token restriction" }, 500: { description: "Configuration lookup failed" } },
+      }),
+    },
+    '/api/v1/auth/passkeys': {
+      get: passkeyOp({ summary: "List your own passkeys", tag: 'Auth', auth: true, stateChanging: false,
+        description: "Requires a browser session. Returns enabled, enrollment_allowed, second_factor_required and named credentials. browser_session_required (403).",
+        responses: { 200: { description: "Own passkeys in data" }, 401: { description: "Not signed in" }, 403: { description: "Browser, device, guest or token restriction" }, 500: { description: "Credential lookup failed" } },
+      }),
+    },
+    '/api/v1/auth/passkeys/reauth/options': {
+      post: passkeyOp({ summary: "Begin passkey confirmation for the signed-in account", tag: 'Auth', auth: true, stateChanging: true,
+        description: "Requires CSRF and a browser session. Five-minute user-bound challenge; cannot complete anonymous sign-in. Origin or credential restriction; browser_session_required, passkey_reauth_required or passkey_policy (403), passkey_unavailable (409), passkey_failed (400 or 403).",
+        requestBody: jsonBody('#/components/schemas/PasskeyOptionsRequest'),
+        responses: { 200: { description: "Authentication options in data" }, 400: { description: "No usable credential" }, 401: { description: "Not signed in" }, 403: { description: "Origin, browser, account or policy refusal" }, 409: { description: "Passkeys unavailable" }, 429: { description: "Too many attempts" }, 500: { description: "Unexpected authentication failure" } },
+      }),
+    },
+    '/api/v1/auth/passkeys/reauth/verify': {
+      post: passkeyOp({ summary: "Confirm identity without leaving account settings", tag: 'Auth', auth: true, stateChanging: true,
+        description: "Refreshes authenticatedAt and, after MFA, mfaVerifiedAt while preserving identity, session ID and CSRF. Accepts a password or passkey proof. Enter a TOTP or recovery code as well when two-factor authentication is enabled. Origin or credential restriction; browser_session_required, passkey_reauth_required or passkey_policy (403), passkey_unavailable (409), passkey_failed (400 or 403).",
+        requestBody: jsonBody('#/components/schemas/PasskeyReauthenticationRequest'),
+        responses: { 200: { description: "Confirmation accepted" }, 400: { description: "Invalid proof or second factor" }, 401: { description: "Not signed in" }, 403: { description: "Origin, browser, account or policy refusal" }, 409: { description: "Passkeys unavailable" }, 429: { description: "Too many attempts" }, 500: { description: "Unexpected authentication failure" } },
+      }),
+    },
+    '/api/v1/auth/passkeys/register/options': {
+      post: passkeyOp({ summary: "Begin passkey registration", tag: 'Auth', auth: true, stateChanging: true,
+        description: "Requires CSRF and recent browser proof. Origin or credential restriction; browser_session_required, passkey_reauth_required or passkey_policy (403), passkey_unavailable (409), passkey_failed (400 or 403).",
+        requestBody: jsonBody('#/components/schemas/PasskeyOptionsRequest'),
+        responses: { 200: { description: "Registration options in data" }, 400: { description: "Cannot begin registration" }, 401: { description: "Not signed in" }, 403: { description: "Origin, recent proof, account or policy refusal" }, 409: { description: "Passkeys unavailable" }, 500: { description: "Unexpected authentication failure" } },
+      }),
+    },
+    '/api/v1/auth/passkeys/register/verify': {
+      post: passkeyOp({ summary: "Register a passkey for the signed-in account", tag: 'Auth', auth: true, stateChanging: true,
+        description: "Requires CSRF and recent browser proof. Eligibility and recovery handle are checked again after verification. Origin or credential restriction; browser_session_required, passkey_reauth_required or passkey_policy (403), passkey_unavailable (409), passkey_failed (400 or 403).",
+        requestBody: jsonBody('#/components/schemas/PasskeyRegistrationRequest'),
+        responses: { 200: { description: "Passkey registered" }, 400: { description: "Invalid credential or name" }, 401: { description: "Not signed in" }, 403: { description: "Origin, recent proof, account or policy refusal" }, 409: { description: "Passkeys unavailable" }, 500: { description: "Unexpected authentication failure" } },
+      }),
+    },
+    '/api/v1/auth/passkeys/{id}': {
+      delete: passkeyOp({ summary: "Remove your own passkey", tag: 'Auth', auth: true, stateChanging: true,
+        params: [idParam()],
+        description: "Requires CSRF and recent browser proof. Ends other browser sessions and native device credentials; keeps remaining passkeys. browser_session_required and passkey_reauth_required (403); passkey_unavailable (409).",
+        responses: { 200: { description: "data.ok and data.ended (other sessions/devices ended)" }, 400: { description: "Path ID does not match the request schema" }, 401: { description: "Not signed in" }, 403: { description: "Origin, browser or recent proof refusal" }, 404: { description: "Passkey not found" }, 409: { description: "Passkeys unavailable" }, 500: { description: "Removal failed" } },
+      }),
+    },
+    '/api/v1/auth/passkeys/login/options': {
+      post: passkeyOp({ summary: "Begin username-less passkey sign-in", tag: 'Auth', auth: false, stateChanging: false,
+        description: "Requires the configured BASE_URL Origin. Counts every response against a dedicated per-IP limit (at most 20/minute). Anonymous sessions and challenges expire after five minutes; clients can only evict their own anonymous challenges. passkey_unavailable (409), passkey_failed (400 or 403), passkey_policy (403).",
+        requestBody: jsonBody('#/components/schemas/PasskeyOptionsRequest'),
+        responses: { 200: { description: "Discoverable authentication options in data" }, 400: { description: "Cannot begin authentication" }, 403: { description: "Origin, device, token or native sign-in policy refusal" }, 409: { description: "Passkeys unavailable" }, 429: { description: "Too many requests, including successful options requests" }, 500: { description: "Unexpected authentication failure" } },
+      }),
+    },
+    '/api/v1/auth/passkeys/login/verify': {
+      post: passkeyOp({ summary: "Verify passkey sign-in", tag: 'Auth', auth: false, stateChanging: false,
+        description: "Requires the configured BASE_URL Origin and single-use session-bound credential proof. Returns TwoFactorChallengeResponse when two-factor authentication is enabled. Otherwise returns LoginResponse. passkey_failed (400 or 403), passkey_unavailable (409), passkey_policy and account_cannot_sign_in (403).",
+        requestBody: jsonBody('#/components/schemas/PasskeyLoginRequest'),
+        responses: { 200: { description: "Sign-in accepted or second factor required", content: {
+          'application/json': { schema: { oneOf: [
+            { $ref: '#/components/schemas/LoginResponse' },
+            { $ref: '#/components/schemas/TwoFactorChallengeResponse' },
+          ] } },
+        } }, 400: { description: "Invalid or expired credential proof" }, 403: { description: "Origin, account or policy refusal" }, 409: { description: "Passkeys unavailable" }, 429: { description: "Too many attempts" }, 500: { description: "Unexpected authentication failure" } },
+      }),
+    },
     '/api/v1/auth/login': {
       post: op({
         summary: 'Login with username and password',
@@ -47,7 +123,7 @@ export function authPaths() {
             description: 'Authenticated user and CSRF token',
             content: { 'application/json': { schema: { $ref: '#/components/schemas/TwoFactorVerifyResponse' } } },
           },
-          400: { description: 'The code is longer than 64 characters' },
+          400: { description: 'The body does not match the documented schema, for example a code that is not text or longer than 64 characters (`reason: "validation"`)' },
           401: { description: 'Invalid code, or no pending sign-in' },
           403: { description: 'The account may no longer sign in, for example because it was deactivated in the meantime (`reason: "account_cannot_sign_in"`). No recovery code is spent.' },
           429: { description: 'Too many attempts' },
@@ -82,10 +158,12 @@ export function authPaths() {
         stateChanging: true,
         description: 'Confirms the pending setup with a code from the authenticator app and returns the '
           + 'recovery codes in plain text - the only time they are readable. All other sessions of this user are ended.',
+        requestBody: jsonBody('#/components/schemas/TwoFactorCodeRequest'),
         responses: {
           200: { description: 'Recovery codes' },
-          400: { description: 'Invalid code' },
+          400: { description: `Invalid code, ${SCHEMA_REFUSAL}` },
           409: { description: 'No pending setup, or already enabled' },
+          429: TOO_MANY,
         },
       }),
     },
@@ -96,10 +174,13 @@ export function authPaths() {
         stateChanging: true,
         description: 'Requires a valid second factor (TOTP or recovery code), not the password: '
           + 'OIDC accounts have none, and against a hijacked session only the factor itself helps. '
-          + 'Blocked with 403 while the household requires two-factor authentication.',
+          + 'Blocked with 403 while the household requires two-factor authentication. '
+          + 'A body that does not match the documented schema is refused with 400 before that state is looked at.',
+        requestBody: jsonBody('#/components/schemas/TwoFactorCodeRequest'),
         responses: {
           200: { description: 'New two-factor state' },
-          400: { description: 'Invalid code' },
+          400: { description: `Invalid code, ${SCHEMA_REFUSAL}` },
+          429: TOO_MANY,
           403: { description: 'The household requires two-factor authentication' },
           409: { description: 'Two-factor authentication is not enabled' },
         },
@@ -112,9 +193,11 @@ export function authPaths() {
         stateChanging: true,
         description: 'Discards every existing recovery code, used or not, and returns a fresh set. '
           + 'Requires a valid second factor.',
+        requestBody: jsonBody('#/components/schemas/TwoFactorCodeRequest'),
         responses: {
           200: { description: 'New recovery codes' },
-          400: { description: 'Invalid code' },
+          400: { description: `Invalid code, ${SCHEMA_REFUSAL}` },
+          429: TOO_MANY,
           409: { description: 'Two-factor authentication is not enabled' },
         },
       }),
@@ -129,7 +212,15 @@ export function authPaths() {
           + 'page without one. Deliberately does not reject existing sessions: in a household where '
           + 'nobody has set it up yet, that would lock everyone out, including the admin. '
           + 'A separate route rather than a field on PUT /preferences, so the admin gate is middleware '
-          + 'rather than a branch inside the handler.',
+          + 'rather than a branch inside the handler. `required` is required and a boolean: '
+          + 'true requires two-factor authentication household-wide, false lifts the requirement.',
+        requestBody: { ...jsonBody('#/components/schemas/TwoFactorRequirementRequest'), required: true },
+        responses: {
+          200: { description: 'The requirement as it now stands' },
+          400: { $ref: '#/components/responses/BadRequest' },
+          401: { $ref: '#/components/responses/Unauthorized' },
+          500: { $ref: '#/components/responses/InternalServerError' },
+        },
       }),
     },
     '/api/v1/auth/2fa/overview': {
@@ -209,6 +300,7 @@ export function authPaths() {
           + 'Two or more matching accounts redirect to /login?error=oidc_email_ambiguous; a single matching member account that has a password redirects to /login?error=oidc_link_required, and that member links SSO while signed in (POST /api/v1/auth/oidc/link/start). '
           + 'Neither case creates or links an account, whatever OIDC_ALLOW_SIGNUP says. '
           + 'With OIDC_ALLOW_SIGNUP=false an identity that matches no existing account is redirected to /login?error=oidc_signup_disabled instead of being provisioned. '
+          + 'Before setup (no account exists yet) no account is provisioned either, and the callback redirects to /setup, so the first account stays the administrator created there. '
           + 'A link run started while signed in (POST /api/v1/auth/oidc/link/start) redirects to /settings/personal/account?oidc_linked=1, or on refusal to /settings/personal/account?oidc_link_error=<reason>: `user_gone` (the account no longer exists or can no longer sign in), `already_linked` (the account is linked to another identity), `sub_taken` (the identity is linked to another account).',
         responses: {
           302: { description: 'Redirect to app or login error page' },
@@ -226,7 +318,11 @@ export function authPaths() {
         tag: 'Auth',
         stateChanging: true,
         responses: {
+          200: { description: 'The link is removed' },
+          401: { $ref: '#/components/responses/Unauthorized' },
+          404: { description: 'The account no longer exists' },
           409: { description: 'Not linked, or the account has no password and would lose its only way in' },
+          500: { $ref: '#/components/responses/InternalServerError' },
         },
       }),
     },
@@ -251,12 +347,16 @@ export function authPaths() {
         requestBody: jsonBody('#/components/schemas/SetupRequest'),
         description: 'Unknown body fields are ignored. `language` and `timezone` are optional; servers before they were added ignore them as well. '
           + 'A rejected `timezone` answers 400 with `reason: "invalid_timezone"`, so a client can retry without the field; other validation errors carry no `reason`. '
-          + 'Every failed request counts against the login rate limit.',
+          + 'Every failed request counts against the login rate limit. '
+          + 'Once an account exists the route answers 403 (`reason: "setup_completed"`), or 404 when NODE_ENV is production, whatever the body - also before the body is checked.',
         responses: {
           201: { description: 'Admin user created' },
           400: { $ref: '#/components/responses/BadRequest' },
           403: { $ref: '#/components/responses/Forbidden' },
+          404: { description: 'Setup has already been completed (NODE_ENV production)' },
           409: { description: 'Username already taken' },
+          429: TOO_MANY,
+          500: { $ref: '#/components/responses/InternalServerError' },
         },
       }),
     },
@@ -283,6 +383,8 @@ export function authPaths() {
         },
         responses: {
           200: { description: 'Generic acknowledgement (sent regardless of whether the account exists).' },
+          400: { description: 'The body does not match the documented schema (`reason: "validation"`): `identifier` missing or not text. The answer depends on the shape of the request only, never on an account.' },
+          429: TOO_MANY,
         },
       }),
     },
@@ -300,7 +402,7 @@ export function authPaths() {
                 required: ['token', 'password'],
                 properties: {
                   token: { type: 'string' },
-                  password: { type: 'string', minLength: 8 },
+                  password: { type: 'string', maxLength: PASSWORD_MAX, description: 'At least 8 characters after Unicode normalization (NFC).' },
                 },
               },
             },
@@ -309,6 +411,8 @@ export function authPaths() {
         responses: {
           200: { description: 'Password updated.' },
           400: { $ref: '#/components/responses/BadRequest' },
+          429: TOO_MANY,
+          500: { $ref: '#/components/responses/InternalServerError' },
         },
       }),
     },
@@ -347,6 +451,8 @@ export function authPaths() {
               },
             },
           },
+          400: { description: 'The body does not match the documented schema (`reason: "validation"`): `token` missing or not text. The answer depends on the shape of the request only, never on a token or an account.' },
+          429: TOO_MANY,
           500: { $ref: '#/components/responses/InternalServerError' },
         },
       }),
@@ -372,13 +478,14 @@ export function authPaths() {
         admin: true,
         stateChanging: true,
         description: 'Creates an invite link so a new member can set their own password. Role and family role are fixed here and are taken from the invitation when it is accepted.',
-        requestBody: jsonBody('#/components/schemas/InviteCreateRequest'),
+        requestBody: { ...jsonBody('#/components/schemas/InviteCreateRequest'), required: false },
         responses: {
           201: {
             description: 'Invitation created. The plaintext token is returned only once.',
             content: { 'application/json': { schema: { $ref: '#/components/schemas/InviteCreateResponse' } } },
           },
           400: { $ref: '#/components/responses/BadRequest' },
+          401: { $ref: '#/components/responses/Unauthorized' },
           403: { $ref: '#/components/responses/Forbidden' },
           409: { description: 'Username already taken' },
           500: { $ref: '#/components/responses/InternalServerError' },
@@ -396,6 +503,7 @@ export function authPaths() {
         responses: {
           200: { description: 'Invitation revoked.' },
           400: { $ref: '#/components/responses/BadRequest' },
+          401: { $ref: '#/components/responses/Unauthorized' },
           403: { $ref: '#/components/responses/Forbidden' },
           404: { description: 'No pending invitation with this ID' },
           500: { $ref: '#/components/responses/InternalServerError' },
@@ -420,6 +528,8 @@ export function authPaths() {
             description: 'Invitation state plus the names it pre-assigns.',
             content: { 'application/json': { schema: { $ref: '#/components/schemas/InvitePreviewResponse' } } },
           },
+          400: { description: '`token` is missing, given twice or not text (`reason: "validation"`). The answer depends on the shape of the request only, never on an invitation.' },
+          429: TOO_MANY,
           500: { $ref: '#/components/responses/InternalServerError' },
         },
       }),
@@ -435,6 +545,7 @@ export function authPaths() {
           201: { description: 'Account created.' },
           400: { $ref: '#/components/responses/BadRequest' },
           409: { description: 'Username already taken' },
+          429: TOO_MANY,
           500: { $ref: '#/components/responses/InternalServerError' },
         },
       }),
@@ -469,7 +580,7 @@ export function authPaths() {
         summary: 'Mark the changelog as seen by the calling account',
         tag: 'Auth',
         stateChanging: true,
-        requestBody: jsonBody(null),
+        requestBody: { ...jsonBody('#/components/schemas/ChangelogSeenRequest'), required: false },
         description: 'Records two marks on the calling account: the INSTALLED version, taken from '
           + 'the server rather than the body because a client could claim the wrong one, and the '
           + 'last known PUBLISHED version from the optional `{ latest }` body. They answer different '
@@ -485,6 +596,12 @@ export function authPaths() {
         description: 'A wrong `current_password` is answered with 400 and `reason: wrong_password`, not 401: the session stays valid, and a 401 from this API always means that it is not.',
         stateChanging: true,
         requestBody: jsonBody('#/components/schemas/PasswordChangeRequest'),
+        responses: {
+          200: { description: 'Password changed; the other sessions and signed-in devices of the account are ended, the calling one stays.' },
+          400: { description: `A wrong \`current_password\` (\`reason: "wrong_password"\`), a new password shorter than 8 characters, ${SCHEMA_REFUSAL}` },
+          401: { $ref: '#/components/responses/Unauthorized' },
+          500: { $ref: '#/components/responses/InternalServerError' },
+        },
       }),
     },
     '/api/v1/auth/me/profile': {
@@ -493,7 +610,7 @@ export function authPaths() {
         tag: 'Auth',
         description: 'An address that already belongs to another account (primary or additional address, compared without surrounding whitespace and ASCII letter case; guests of shared expenses do not count) is refused with 409 and `reason: "email_in_use"` when the caller is not an admin. Only newly introduced addresses are checked, so saving an unchanged address stays possible.',
         stateChanging: true,
-        requestBody: jsonBody('#/components/schemas/ProfileUpdateRequest'),
+        requestBody: { ...jsonBody('#/components/schemas/ProfileUpdateRequest'), required: false },
         responses: {
           200: { description: 'Successful response' },
           400: { $ref: '#/components/responses/BadRequest' },
@@ -548,7 +665,7 @@ export function authPaths() {
               },
             },
           },
-          400: { description: 'The account has no single stored email address (`reason: "no_email"`)' },
+          400: { description: `The account has no single stored email address (\`reason: "no_email"\`), ${SCHEMA_REFUSAL}: an \`email\` that is not text is refused before the import is looked at` },
           401: { $ref: '#/components/responses/Unauthorized' },
           403: { description: 'The account is not a household member, e.g. a split-expense guest (`reason: "not_a_household_member"`); nothing is fetched. A paired wall display gets `reason: "display_account"`' },
           404: { description: 'The feature is not configured: `GRAVATAR_BASE_URL` is unset or empty (`reason: "gravatar_disabled"`), or the service has no picture for the address (`reason: "gravatar_not_found"`)' },
@@ -584,6 +701,7 @@ export function authPaths() {
         responses: {
           201: { description: 'User created' },
           400: { $ref: '#/components/responses/BadRequest' },
+          401: { $ref: '#/components/responses/Unauthorized' },
           403: { $ref: '#/components/responses/Forbidden' },
           409: { description: 'Username already taken' },
           500: { $ref: '#/components/responses/InternalServerError' },
@@ -597,7 +715,15 @@ export function authPaths() {
         admin: true,
         stateChanging: true,
         params: [idParam('id', 'User ID')],
-        requestBody: jsonBody('#/components/schemas/UserUpdateRequest'),
+        requestBody: { ...jsonBody('#/components/schemas/UserUpdateRequest'), required: false },
+        responses: {
+          200: { description: 'User updated' },
+          400: { $ref: '#/components/responses/BadRequest' },
+          401: { $ref: '#/components/responses/Unauthorized' },
+          404: { description: 'No member with this ID (`reason: "members_member_not_found"`)' },
+          409: { description: 'Username already taken' },
+          500: { $ref: '#/components/responses/InternalServerError' },
+        },
       }),
       delete: op({
         summary: 'Remove user (deactivate or delete)',
@@ -674,7 +800,7 @@ export function authPaths() {
       post: op({
         summary: 'Add a signed-in device',
         operationId: 'addSignedInDevice',
-        description: 'Exchanges a sign-in for a device credential, the bearer a native client uses from then on. A device acts as the person, with less reach than a browser session: an administrator is an ordinary member on it, and of `/api/v1/auth` it reaches only `GET /me`, `GET /users`, `GET /oidc/config`, `POST /logout`, `GET /devices` and `DELETE /devices/{id}`; anything else answers 403 with `reason: device_credential`. It ends after 90 days without use, and with everything that ends a session. The same `device_id` replaces the earlier credential.',
+        description: 'Exchanges a sign-in for a device credential, the bearer a native client uses from then on. A device acts as the person, with less reach than a browser session: an administrator is an ordinary member on it, and of `/api/v1/auth` it reaches only `GET /me`, `GET /users`, `GET /oidc/config`, `POST /logout`, `GET /devices` and `DELETE /devices/{id}`; anything else answers 403 with `reason: device_credential`. It ends after 90 days without use, and with everything that ends a session. The same `device_id` replaces the earlier credential. Only from a sign-in: an API token gets 403 (`reason: session_required`) whatever the body.',
         tag: 'Auth',
         stateChanging: true,
         requestBody: jsonBody('#/components/schemas/SignedInDeviceCreateRequest'),
@@ -692,7 +818,7 @@ export function authPaths() {
     '/api/v1/auth/devices/pair': {
       post: op({
         summary: 'Create a pairing code',
-        description: 'Creates a short code that signs a device in as the caller, for a household without passwords or a person who prefers not to type one. The code holds for five minutes and once, and a new code ends the previous one. The same code comes back three ways: plain to type, as a `yuvomi://pair` link for this device and as a QR code of that link for a second device. Only from a browser session.',
+        description: 'Creates a short code that signs a device in as the caller, for a household without passwords or a person who prefers not to type one. The code holds for five minutes and once, and a new code ends the previous one. The same code comes back three ways: plain to type, as a `yuvomi://pair` link for this device and as a QR code of that link for a second device. Only from a browser session: an API token gets 403 (`reason: session_required`) whatever the body.',
         tag: 'Auth',
         stateChanging: true,
         requestBody: jsonBody('#/components/schemas/DevicePairingRequest'),
@@ -702,6 +828,7 @@ export function authPaths() {
             content: { 'application/json': { schema: { $ref: '#/components/schemas/DevicePairingResponse' } } },
           },
           400: { $ref: '#/components/responses/BadRequest' },
+          401: { $ref: '#/components/responses/Unauthorized' },
           403: { $ref: '#/components/responses/Forbidden' },
           500: { $ref: '#/components/responses/InternalServerError' },
         },
@@ -772,8 +899,16 @@ export function authPaths() {
         description: 'Ends the member\'s signed-in devices and browser sessions, for example after a lost phone in a household without passwords. The answer says nothing about what ended: how many devices somebody has stays their own. Integration tokens stay. An administrator signing out themselves keeps the current session.',
         tag: 'Auth',
         admin: true,
-        params: [idParam()],
+        params: [idParam('id', 'User ID')],
         stateChanging: true,
+        responses: {
+          200: { description: 'The member is signed out everywhere' },
+          400: { $ref: '#/components/responses/BadRequest' },
+          401: { $ref: '#/components/responses/Unauthorized' },
+          404: { description: 'No account with this ID' },
+          429: TOO_MANY,
+          500: { $ref: '#/components/responses/InternalServerError' },
+        },
       }),
     },
     '/api/v1/auth/api-tokens': {
@@ -791,6 +926,7 @@ export function authPaths() {
             content: { 'application/json': { schema: { $ref: '#/components/schemas/ApiTokenCreateResponse' } } },
           },
           400: { $ref: '#/components/responses/BadRequest' },
+          401: { $ref: '#/components/responses/Unauthorized' },
           403: { $ref: '#/components/responses/Forbidden' },
           500: { $ref: '#/components/responses/InternalServerError' },
         },
@@ -804,6 +940,13 @@ export function authPaths() {
         stateChanging: true,
         description: 'Sets `revoked_at` and keeps the row, so the revocation stays on record. To drop the row of a token that no longer works, use `POST /api/v1/auth/api-tokens/{id}/remove`.',
         params: [idParam('id', 'API token ID')],
+        responses: {
+          200: { description: 'The token is revoked (also when it was revoked before)' },
+          400: { $ref: '#/components/responses/BadRequest' },
+          401: { $ref: '#/components/responses/Unauthorized' },
+          404: { description: 'No API token with this ID' },
+          500: { $ref: '#/components/responses/InternalServerError' },
+        },
       }),
     },
     '/api/v1/auth/api-tokens/{id}/remove': {
@@ -830,6 +973,8 @@ export function authPaths() {
 // #2267: die Gruende, die die Anmelde- und Kontorouten neben `error` senden.
 const INVALID_CODE = '`invalid_code` (400, the code is wrong or expired)';
 const NOT_ENABLED = '`not_enabled` (409, two-factor authentication is not turned on)';
+const HA_REASONS = '`members_ha_user_id_invalid` (400, a Home Assistant user ID is 32 hexadecimal characters), '
+  + '`members_ha_user_id_taken` (409, this Home Assistant user is already bound to another member)';
 const DEACTIVATED_SUBJECT = '`account_deactivated` (400, the chosen account is deactivated)';
 const USERNAME_INVALID = '`members_username_invalid` (400, 3-64 letters, numbers, dots, hyphens or underscores)';
 const USERNAME_TAKEN = '`members_username_taken` (409, another account has this username)';
@@ -839,7 +984,8 @@ const CASE_REASONS = {
   '/api/v1/auth/login': {
     post: '`account_cannot_sign_in` (403, the account is deactivated or may not sign in), `password_login_disabled` (403, password login is turned off for this instance)',
   },
-  '/api/v1/auth/2fa/enable': { post: INVALID_CODE },
+  '/api/v1/auth/2fa/enable': { post: `${INVALID_CODE}, `
+    + '`no_pending_setup` (409, no setup was started), `already_enabled` (409, two-factor authentication is already turned on)' },
   // #1909: was die Anmeldeseite und das Konto-Blatt unterscheiden.
   '/api/v1/auth/2fa/verify': { post: '`two_factor_no_pending_sign_in` (401, no sign-in is waiting for a code, or it has expired), `account_cannot_sign_in` (403, the account is deactivated or may not sign in)' },
   '/api/v1/auth/2fa/setup': { post: '`already_enabled` (409, two-factor authentication is already turned on)' },
@@ -851,13 +997,16 @@ const CASE_REASONS = {
   '/api/v1/auth/setup': { post: '`setup_completed` (403, setup has already been completed)' },
   // #1909: was ein Admin beim Anlegen, Bearbeiten und Einladen eines Mitglieds erreicht.
   '/api/v1/auth/invites': { post: `${USERNAME_INVALID}, ${USERNAME_TAKEN}` },
-  '/api/v1/auth/users': { post: `${USERNAME_INVALID}, ${USERNAME_TAKEN}, ${SSO_ONLY_REASONS}` },
+  '/api/v1/auth/users': { post: `${USERNAME_INVALID}, ${USERNAME_TAKEN}, ${SSO_ONLY_REASONS}, ${HA_REASONS}` },
   '/api/v1/auth/users/{id}': {
     patch: '`account_deactivated` (400, a deactivated account cannot become an administrator), '
       + '`members_member_not_found` (404, the member no longer exists), '
-      + `${USERNAME_INVALID}, ${USERNAME_TAKEN}, ${SSO_ONLY_REASONS}, `
+      + `${USERNAME_INVALID}, ${USERNAME_TAKEN}, ${SSO_ONLY_REASONS}, ${HA_REASONS}, `
+      + '`members_ha_unlink_no_password` (400, removing the Home Assistant binding would leave an account without a '
+      + 'password with no way in), '
       + '`last_admin` (400, at least one system admin must remain), '
-      + '`last_sso_admin` (400, the last administrator linked to SSO cannot be demoted while password login is off)',
+      + '`last_sso_admin` (400, the last administrator linked to SSO cannot be demoted, or lose its Home Assistant '
+      + 'binding, while password login is off)',
   },
   // #1909: dazu, was das Formular der Seite API-Zugriff erreicht.
   '/api/v1/auth/api-tokens': {
