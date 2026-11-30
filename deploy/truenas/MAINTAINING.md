@@ -74,7 +74,7 @@ wieder eingebaut: ob TrueNAS die Prüfung auf den leeren Default anwendet, läss
 sich von hier aus nicht feststellen, und tut es das, wäre das Feld wieder
 Pflicht - genau das, was dieser Change aufhebt. Damit ist TrueNAS so streng wie
 jeder andere Weg: der Server prüft die Länge nirgends, er weist nur den
-veröffentlichten Platzhalter ab (`server/auth.js:359`). Eine echte Mindestlänge
+veröffentlichten Platzhalter ab (`server/auth/session.ts`). Eine echte Mindestlänge
 gehört serverseitig in einen eigenen Change, nicht in einen Deskriptor.
 
 **Alle drei brauchen einen Upstream-PR, bis dahin zeigt der `diff` genau diese

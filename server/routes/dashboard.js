@@ -130,70 +130,13 @@ function emptyAnswer(context) {
 // Re-exported for the callers that import it from this route (test:dashboard-shopping-selection).
 export { normalizeShoppingListFilter } from '../services/overview-query.ts';
 
-const router = express.Router();
-
 /**
- * GET /api/v1/dashboard
- * Liefert aggregierte Daten für alle Dashboard-Widgets.
- * Jedes Widget-Objekt hat ein eigenes `error`-Feld falls die Abfrage fehlschlägt -
- * so bricht ein fehlerhaftes Widget nicht das gesamte Dashboard.
- *
- * Response: {
- *   upcomingEvents: CalendarEvent[],   // Nächste 5 Termine (`events_limit`: 8 oder 12)
- *   familyEvents:   CalendarEvent[],   // Termine je Mitglied fuer die Familienkarte (#1449)
- *   weekEvents:     WeekEvent[],       // Termine, die die Woche ab heute berühren (schlank)
- *   urgentTasks:    Task[],            // Max. 5 offene, sichtbare, begonnene Aufgaben jeder Prioritaet: Ueberfaellige zuerst, dann nach Faelligkeit (ohne Datum zuletzt), dann Prioritaet (tasksOverviewSlice)
- *   todayMeals:     Meal[],            // Mahlzeiten für heute
- *   pinnedNotes:    Note[],            // Angepinnte Notizen (max. 3)
- *   users:          User[],            // Alle User (für Avatar-Farben)
- *   memberTodayTasks: {user_id, open_count}[], // Heute fällige/überfällige offene Aufgaben je Mitglied
- *   tasksDoneToday: number,            // Heute fällige, bereits erledigte Aufgaben
- *   wallTasks:      {user_id, open_count, done_count, open: {id,title,due_date}[], done: {id,title}[]}[], // Haushaltssichtbare Aufgaben von heute je Mitglied (#1817)
- *   countdowns:     Countdown[]        // Markierte Termine + Aufgaben, bald ablaufende Dokumente (#647, #1705)
- *   quicklinks:      QuickLink[]        // Haushaltslinks der Kachelreihe (#469)
- * }
+ * Der Kalendertag des Haushalts und sein Monat fuer die ganze Antwort.
+ * @param {any} d
+ * @param {Date} now
+ * @returns {{ todayLocalKey: string, currentMonth: string }}
  */
-router.get('/', validateRequest(), (req, res) => {
-  const d = db.get();
-  const result = {};
-  const userId = req.authUserId || req.session.userId;
-
-  // The widget options of the query (services/overview-query.ts): read once, as a
-  // pure function; the reasons for each one stand there with its code.
-  const options = overviewQueryOptions(req.query, { userId, display: req.authMethod === 'display' });
-  const {
-    taskCategories, noteCategories, householdAudience, eventsAssignedTo, includeBirthdays, eventsLimit,
-  } = options;
-  // A paired display reads the task and event parts under the wall rule with or
-  // without the parameter (rowReader): the personal answer of a display is the wall
-  // too, and audience=household is the wall for every account. Only the task and
-  // event parts follow it here; the other blocks keep their own rules.
-  const rowsReader = rowReader(req, { household: householdAudience });
-  /* WELCHE KALENDER DIE KACHEL ZEIGT (#2062, aus D#2037). `events_calendar`
-   * nennt Kalender-Schluessel (`local:N`, `cal:N`, `sub:N`, die des
-   * Kalendermoduls); ohne den Parameter bleibt alles, wie es war.
-   *
-   * DIE ACHSE DER ANDEREN KALENDER-OPTIONEN, nicht die der Einkaufs-Kachel:
-   * „nur meine" und die Geburtstage wirken auf die Termine der ganzen
-   * Uebersicht (Liste, Wochenstreifen, Heute-Blatt), und die Wand liest
-   * dieselbe Einstellung aus der Vorgabe des Haushalts. Eine Kalender-Auswahl,
-   * die nur die Liste traefe, liesse den Streifen derselben Kachel Termine
-   * zeigen, die die Liste verschweigt. Die Familienkarte bleibt ungefiltert:
-   * sie ist eine eigene Kachel und zeigt je Mitglied, was ansteht.
-   *
-   * GEPRUEFT WIRD GEGEN DEN KATALOG (services/calendar-selection.js), nicht nur
-   * die Form: ein Kalender, den es nicht mehr gibt, faellt aus der Auswahl, und
-   * bleibt keiner uebrig, gilt die Anfrage als ungefiltert - keine Auswahl
-   * heisst „alle", nie eine leere Kachel. Ohne Zugang zum Kalender laeuft
-   * keiner der Leser, die Auswahl bleibt also folgenlos. */
-  let eventCalendars = null;
-  try {
-    eventCalendars = resolveCalendarSelection(d, options.eventsCalendar, userId);
-  } catch (err) {
-    log.error('calendar selection error:', err.message);
-  }
-
-  const now = new Date();
+function householdToday(d, now) {
 
   // Lokaler Datumsschlüssel: die Fälligkeit einer Dosis hängt am lokalen
   // Kalendertag (nicht UTC), sonst driftet die days_mask westlich von UTC um einen
@@ -218,7 +161,21 @@ router.get('/', validateRequest(), (req, res) => {
   const todayLocalKey = householdWall?.date
     ?? `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
   const currentMonth = todayLocalKey.slice(0, 7);
+  return { todayLocalKey, currentMonth };
+}
 
+/**
+ * Was diese Anfrage aus der Uebersicht lesen darf: Modulrechte, Token-Scopes,
+ * Haushaltsschalter und Haushaltsfassung in EINEM Set. Fuer jedes Modul, das
+ * nicht gelesen wird, schreibt sie die leere Fassung in `result`; die Form der
+ * Antwort bleibt.
+ * @param {any} d
+ * @param {any} req
+ * @param {boolean} householdAudience
+ * @param {string} currentMonth
+ * @param {Record<string, unknown>} result
+ */
+function overviewGates(d, req, householdAudience, currentMonth, result) {
   // Modulrechte des Betrachters (#467, siehe DENIED_PAYLOAD oben). Gelesen aus
   // dem, was die Auth-Schicht schon aufgelöst hat: null für Admins und für
   // unbeschränkte Mitglieder. Was gesperrt ist, steht vor der ersten Abfrage
@@ -263,6 +220,60 @@ router.get('/', validateRequest(), (req, res) => {
   // Kalender-Eintrag oben eben geschrieben hat, ueberschreibt der Block unten.
   const birthdaysLeftOut = denied.has('calendar') || birthdaysSwitchedOff(d);
   if (birthdaysLeftOut) Object.assign(result, emptyBirthdaysOverview());
+  return { denied, wallAudience, allows, wants, birthdaysLeftOut };
+}
+
+const router = express.Router();
+
+/**
+ * GET /api/v1/dashboard
+ * Liefert aggregierte Daten für alle Dashboard-Widgets.
+ * Jedes Widget-Objekt hat ein eigenes `error`-Feld falls die Abfrage fehlschlägt -
+ * so bricht ein fehlerhaftes Widget nicht das gesamte Dashboard.
+ *
+ * Response: {
+ *   upcomingEvents: CalendarEvent[],   // Nächste 5 Termine (`events_limit`: 8 oder 12)
+ *   familyEvents:   CalendarEvent[],   // Termine je Mitglied fuer die Familienkarte (#1449)
+ *   weekEvents:     WeekEvent[],       // Termine, die die Woche ab heute berühren (schlank)
+ *   urgentTasks:    Task[],            // Max. 5 offene, sichtbare, begonnene Aufgaben jeder Prioritaet: Ueberfaellige zuerst, dann nach Faelligkeit (ohne Datum zuletzt), dann Prioritaet (tasksOverviewSlice)
+ *   todayMeals:     Meal[],            // Mahlzeiten für heute
+ *   pinnedNotes:    Note[],            // Angepinnte Notizen (max. 3)
+ *   users:          User[],            // Alle User (für Avatar-Farben)
+ *   memberTodayTasks: {user_id, open_count}[], // Heute fällige/überfällige offene Aufgaben je Mitglied
+ *   tasksDoneToday: number,            // Heute fällige, bereits erledigte Aufgaben
+ *   wallTasks:      {user_id, open_count, done_count, open: {id,title,due_date}[], done: {id,title}[]}[], // Haushaltssichtbare Aufgaben von heute je Mitglied (#1817)
+ *   countdowns:     Countdown[]        // Markierte Termine + Aufgaben, bald ablaufende Dokumente (#647, #1705)
+ *   quicklinks:      QuickLink[]        // Haushaltslinks der Kachelreihe (#469)
+ * }
+ */
+router.get('/', validateRequest(), (req, res) => {
+  const d = db.get();
+  const result = {};
+  const userId = req.authUserId || req.session.userId;
+
+  // The widget options of the query (services/overview-query.ts): read once, as a
+  // pure function; the reasons for each one stand there with its code.
+  const options = overviewQueryOptions(req.query, { userId, display: req.authMethod === 'display' });
+  const {
+    taskCategories, noteCategories, householdAudience, eventsAssignedTo, includeBirthdays, eventsLimit,
+  } = options;
+  // A paired display reads the task and event parts under the wall rule with or
+  // without the parameter (rowReader): the personal answer of a display is the wall
+  // too, and audience=household is the wall for every account. Only the task and
+  // event parts follow it here; the other blocks keep their own rules.
+  const rowsReader = rowReader(req, { household: householdAudience });
+  // Die Kalender-Auswahl der Kachel (#2062): Achse und Pruefung bei resolveCalendarSelection().
+  let eventCalendars = null;
+  try {
+    eventCalendars = resolveCalendarSelection(d, options.eventsCalendar, userId);
+  } catch (err) {
+    log.error('calendar selection error:', err.message);
+  }
+
+  const now = new Date();
+  const { todayLocalKey, currentMonth } = householdToday(d, now);
+
+  const { denied, wallAudience, allows, wants, birthdaysLeftOut } = overviewGates(d, req, householdAudience, currentMonth, result);
 
   // EIN TAG, EINE ZONE, EIN JETZT fuer jeden Ausschnitt der Uebersicht.
   const overviewCtx = { today: todayLocalKey, zone: householdTimeZone(d), now };
@@ -274,10 +285,8 @@ router.get('/', validateRequest(), (req, res) => {
     database: d, viewer: documentViewer(req), actorId: userId,
   });
 
-  // Die naechsten Termine der Kachel und die Woche des Streifens
-  // (services/calendar-slices.ts). Jeder der beiden Bloecke faellt ueber
-  // runSlice() einzeln auf seine leere Liste zurueck; die Familienkarte steht
-  // weiter unten, hinter den Mitgliedern, die sie liest.
+  // Termine der Kachel und Woche des Streifens (services/calendar-slices.ts); die
+  // Familienkarte steht weiter unten, hinter den Mitgliedern, die sie liest.
   if (allows('calendar')) {
     Object.assign(result, calendarOverviewSlice(d, rowsReader, overviewCtx, {
       userId, limit: eventsLimit, assignedTo: eventsAssignedTo, includeBirthdays,
@@ -285,11 +294,8 @@ router.get('/', validateRequest(), (req, res) => {
     }, runSlice));
   }
 
-  // DIE AUFGABEN-BLOECKE (services/tasks-slices.ts): dringende Aufgaben, die zwei
-  // Zahlen der Kachel, „heute dran" je Mitglied, die Wandtitel und „heute
-  // erledigt". Ein Tag, eine Zone, ein Jetzt fuer alle; jeder Block faellt ueber
-  // runSlice() einzeln auf seinen alten Fehlerwert zurueck. Die Schluessel stehen
-  // an ihren alten Stellen der Antwort: drei hier, drei weiter unten.
+  // Aufgaben (services/tasks-slices.ts): drei Schluessel hier, drei weiter unten,
+  // an ihren alten Stellen der Antwort.
   const tasks = allows('tasks')
     ? tasksOverviewSlice(d, rowsReader, overviewCtx, { categories: taskCategories }, runSlice)
     : null;
@@ -299,42 +305,10 @@ router.get('/', validateRequest(), (req, res) => {
     result.overdueTaskCount = tasks.overdueTaskCount;
   }
 
-  /* WELCHE EINKAUFSLISTEN DIE KACHEL ZEIGT (#1818, aus D#1624). `shopping_list`
-   * nennt eine Auswahl von Listen-Ids; ohne den Parameter bleibt alles, wie es
-   * war.
-   *
-   * DIE AUSWAHL GILT NUR DER KACHEL, und zwar an der Quelle: sie fuellt ein
-   * EIGENES Feld der Antwort (`shoppingTile`) und laesst `shoppingLists`,
-   * `shoppingOpenCount` und `shoppingOpenLists` unberuehrt. Anders als bei
-   * Aufgaben und Notizen, wo eine Auswahl die ganze Uebersicht meint: der
-   * Einkauf spricht ausserhalb der Kachel als ZAHL ("n offen" im Heute-Blatt,
-   * an der Wand, in der Navigation), und die liest dieselben Daten. Die erste
-   * Fassung filterte die geteilten Felder - das Wandtablet eines Haushalts,
-   * dessen Vorgabe eine Liste waehlt, zeigte "1 offen" bei vierzehn. Kein
-   * Leser der ungefilterten Felder haengt jetzt von einer Kachel-Option ab,
-   * und der Parameter aendert keine Zahl der Navigation.
-   *
-   * In der Kachel wirkt die Auswahl VOR der Deckelung und auf Liste UND Zahl:
-   * eine Kachel, die eine Liste zeigt und ueber allen "23" zaehlt,
-   * widerspraeche sich.
-   *
-   * GEPRUEFT WIRD GEGEN DIE TABELLE, nicht nur die Form. Eine Liste, die es
-   * nicht (mehr) gibt, faellt aus der Auswahl; bleibt KEINE uebrig, gilt die
-   * Anfrage als ungefiltert - derselbe Satz wie bei den anderen Kacheln: keine
-   * Auswahl heisst "alle". So macht eine geloeschte Liste in einer gespeicherten
-   * Anordnung die Kachel weder leer noch kaputt, und Unsinn (`abc`, `-1`, eine
-   * erfundene Id) antwortet wie gar kein Parameter. Listen-Ids sind
-   * AUTOINCREMENT, eine geloeschte Id kehrt nie als andere Liste zurueck.
-   *
-   * RECHTE: Einkaufslisten haben keine Zeilen-Sichtbarkeit, das Modul ist ganz
-   * sichtbar oder gar nicht. Die Auswahl wird deshalb NUR gelesen, wenn das
-   * Modul fuer diese Person offen ist - sonst bleibt es bei der leeren Fassung
-   * von oben, was immer der Parameter nennt. */
-  //
-  // DIE EINKAUFS-BLOECKE (services/shopping-slices.ts): die Auswahl, die offene
-  // Zahl, die Listen mit Vorschau und die Kachel-Fassung. Gelesen wird alles hier
-  // (nur Lesezugriffe dazwischen); die Schluessel stehen an ihren alten Stellen
-  // der Antwort: die zwei Zahlen hier, Listen und Kachel weiter unten.
+  // DIE EINKAUFS-BLOECKE (services/shopping-slices.ts): die Auswahl der Kachel
+  // (#1818, gilt nur ihr, Begruendung beim Ausschnitt), die offene Zahl, die Listen
+  // mit Vorschau und die Kachel-Fassung. Die zwei Zahlen stehen hier, Listen und
+  // Kachel weiter unten, an ihren alten Stellen der Antwort.
   const shopping = allows('shopping')
     ? shoppingOverviewSlice(d, rowsReader, overviewCtx, {
       listSelection: options.shoppingListSelection,
@@ -346,16 +320,14 @@ router.get('/', validateRequest(), (req, res) => {
     result.shoppingOpenLists = shopping.shoppingOpenLists;
   }
 
-  // Heutiges Essen (services/meals-slices.ts), gefiltert nach haushaltweiten
-  // Mahlzeit-Typ-Einstellungen.
+  // Heutiges Essen (services/meals-slices.ts).
   if (allows('meals')) {
     result.todayMeals = mealsOverviewSlice(d, rowsReader, overviewCtx, {}, runSlice).todayMeals;
   }
   // The display wall gets the fields of the wall line only (#1903).
   Object.assign(result, { todayMeals: wallMeals(result.todayMeals, wallAudience) });
 
-  // Neueste Notizen (services/notes-slices.ts): gepinnte zuerst, dann aktuellste,
-  // dazu die echte Pin-Zahl und die Menge, aus der die Vorschau schoepft.
+  // Neueste Notizen (services/notes-slices.ts).
   if (allows('notes')) {
     Object.assign(result, notesOverviewSlice(d, rowsReader, overviewCtx, { categories: noteCategories }, runSlice));
   }
@@ -368,113 +340,75 @@ router.get('/', validateRequest(), (req, res) => {
     if (shopping.shoppingTile) result.shoppingTile = shopping.shoppingTile;
   }
 
-  // Die Haushaltsmitglieder (services/members-slices.ts) fuer die Avatar-Farben
-  // der Widgets und die Familienkarte darunter. Ein Fehler setzt `[]` und loggt
-  // `users error:` wie jeder andere Block.
+  // Die Haushaltsmitglieder (services/members-slices.ts), auch fuer die Familienkarte.
   Object.assign(result, membersOverviewSlice(d, rowsReader, overviewCtx, {}, runSlice));
 
-  // Die Familienkarte (services/calendar-slices.ts, #1449): je Mitglied die
-  // beendeten von heute und die naechsten kommenden, ohne „nur meine" und ohne
-  // die Kalender-Auswahl der Kachel.
+  // Die Familienkarte (#1449): ohne „nur meine" und ohne die Kalender-Auswahl.
   if (allows('calendar')) {
     Object.assign(result, familyEventsOverviewSlice(d, rowsReader, overviewCtx, {
       userId, members: result.users, includeBirthdays, household: householdAudience, serialize: serializeForViewer,
     }, runSlice));
   }
 
-  // Die Geburtstags-Kachel (services/birthdays-slices.ts). Ob sie gelesen wird,
-  // entscheidet `birthdaysLeftOut` oben, an der Stelle, an der die leere Fassung
-  // in die Antwort kommt.
+  // Die Geburtstags-Kachel (services/birthdays-slices.ts), siehe overviewGates().
   if (!birthdaysLeftOut) {
     Object.assign(result, birthdaysOverviewSlice(d, rowsReader, overviewCtx, {}, runSlice));
   }
 
-  // Countdowns (services/countdowns-slices.ts, #647, #1705): markierte Termine
-  // und Aufgaben und bald ablaufende Dokumente. Der einzige Teil der Antwort, der
-  // mehreren Modulen gehoert: seine Sperre ist `denied` als Argument, keine Zeile
-  // in DENIED_PAYLOAD.
+  // Countdowns (#647, #1705) gehoeren mehreren Modulen: ihre Sperre ist `denied`
+  // als Argument, keine Zeile in DENIED_PAYLOAD.
   if (wants('countdowns')) {
     Object.assign(result, countdownsOverviewSlice(d, rowsReader, overviewCtx, {
       userId, hiddenModules: denied,
     }, runSlice));
   }
 
-  // Schnellzugriffe (#469): die Kachelreihe kommt mit der Uebersichts-Antwort
-  // mit, statt einen zweiten Request beim Seitenaufbau zu kosten - es ist eine
-  // kurze Liste, die genau hier gebraucht wird.
-  //
-  // KEINE ZEILE IN DENIED_PAYLOAD, und das ist kein Vergessen: ein Schnellzugriff
-  // gehoert keinem Modul (siehe PERMISSION_WIDGETS). Die Achse, die er hat, ist
-  // geteilt gegen privat, und die setzt `listQuickLinksFor` ueber die anfragende
-  // Person durch - eine fremde private Kachel liegt also auch dann nicht auf der
-  // Leitung, wenn der Browser sie nie zeichnen wuerde.
-  //
-  // Kein eigener Ausschnitt: listQuickLinksFor() liegt in routes/quick-links.js,
-  // und ein Dienst, der eine Route importiert, ist der Schichtbruch, den die
-  // Lint-Baseline zaehlt. Hineingereicht bliebe vom Ausschnitt nur eine Huelle um
-  // diesen einen Aufruf; die Route ruft ihn deshalb selbst, unter runSlice().
+  // Schnellzugriffe (#469): gehoeren keinem Modul, also keine Zeile in
+  // DENIED_PAYLOAD; geteilt gegen privat setzt listQuickLinksFor() je Person durch.
+  // Kein Ausschnitt, weil ein Dienst keine Route importieren darf (Lint-Baseline).
   if (wants('quicklinks')) {
     result.quicklinks = runSlice('quick links', () => listQuickLinksFor(userId, isAdminRequest(req)), []);
   }
 
-  // Das Budget des Monats (services/budget-slices.ts): Einnahmen, Ausgaben,
-  // Saldo, groesste Ausgabenkategorien und Sparziel. Persoenlich oder geteilt
-  // entscheidet der Ausschnitt ueber authorize (resolveBudgetMode).
+  // Budget des Monats und offene geteilte Ausgaben (services/budget-slices.ts).
   if (allows('budget')) {
     Object.assign(result, budgetOverviewSlice(d, rowsReader, overviewCtx, { month: currentMonth }, runSlice));
   }
 
-  // Geteilte Ausgaben (services/budget-slices.ts): was der Betrachter offen hat
-  // (Kennzahl „Ausgleich offen"), aus derselben Funktion wie die
-  // Ausgleichs-Ansicht des Moduls. Die Haushaltswaehrung liest der Ausschnitt
-  // unter seinem eigenen Guard.
   if (allows('budget')) {
     Object.assign(result, splitBalanceOverviewSlice(d, rowsReader, overviewCtx, { userId }, runSlice));
   }
 
-  // Belohnungen (services/rewards-slices.ts): Fortschritt statt Rangliste - wer
-  // freigibt, sieht alle, wer sammelt, nur sich, alle anderen die Namen. Ob
-  // jemand freigibt und wessen Geld-Anfragen zaehlen, weiss nur die Anfrage.
+  // Belohnungen (services/rewards-slices.ts): Freigeber und Geld-Leser kennt nur die Anfrage.
   if (allows('rewards')) {
     Object.assign(result, rewardsOverviewSlice(d, rowsReader, overviewCtx, {
       approver: isAdminRequest(req), moneyReader: moneyReader(req),
     }, runSlice));
   }
 
-  // Gesundheit (services/health-slices.ts): heute faellige Dosen der EIGENEN
-  // Medikamente mit Nachbestell-Hinweis, der Fastenstand und die Naehrwert-Bilanz
-  // des Tages. Jeder der drei Bloecke faellt ueber runSlice() einzeln auf seinen
-  // alten Fehlerwert zurueck.
+  // Gesundheit (services/health-slices.ts): die EIGENEN Dosen, Fasten, Naehrwerte.
   if (allows('health')) {
     Object.assign(result, healthOverviewSlice(d, rowsReader, overviewCtx, {}, runSlice));
   }
 
-  // Haushaltshilfe (services/housekeeping-slices.ts): Anwesenheit, Besuche im
-  // laufenden Monat, offener Zahlbetrag und letzter Besuch. Ob der Betrachter
-  // Betraege sehen darf, weiss nur die Anfrage; gefragt wird im Ausschnitt.
+  // Haushaltshilfe (services/housekeeping-slices.ts): ob Betraege sichtbar sind, weiss nur die Anfrage.
   if (allows('housekeeping')) {
     Object.assign(result, housekeepingOverviewSlice(d, rowsReader, overviewCtx, {
       viewsAmounts: () => requestHasCapability(d, req, 'housekeeping_view_amounts'),
     }, runSlice));
   }
-  // Abfuhr fuer das Heute-Blatt (services/waste-slices.ts): heute (Tonne raus)
-  // und morgen (heute Abend rausstellen).
+  // Abfuhr heute und morgen (services/waste-slices.ts).
   if (allows('waste')) {
     Object.assign(result, wasteOverviewSlice(d, rowsReader, overviewCtx, {}, runSlice));
   }
 
-  // Die EIGENE Schicht von heute (services/schedule-slices.ts) - nicht die des
-  // Haushalts, die zeigt die Schichtplan-Kachel.
+  // Die EIGENE Schicht von heute (services/schedule-slices.ts).
   if (allows('schedule')) {
     Object.assign(result, scheduleOverviewSlice(d, rowsReader, overviewCtx, { userId }, runSlice));
   }
 
-  // Vorrat „läuft bald ab" (Critique 2026-09-23): Chargen mit abgelaufenem oder
-  // bald erreichtem MHD, haushaltsweit wie der Vorrat selbst (kein
-  // Eigentuemer-Gate, siehe routes/pantry.js). Der Tag ist `todayLocalKey`, also
-  // derselbe Haushaltstag wie fuer Mahlzeiten und Aufgaben dieser Antwort. Ein
-  // Fehler setzt `null` - die Kachel zeigt dann „erneut versuchen" statt einer
-  // leeren Liste, die „nichts laeuft ab" behaupten wuerde.
+  // Vorrat „läuft bald ab", haushaltsweit. Ein Fehler setzt `null`: die Kachel sagt
+  // „erneut versuchen" statt einer leeren Liste, die „nichts laeuft ab" behauptete.
   if (allows('pantry')) {
     result.pantryExpiring = runSlice('pantryExpiring', () => pantryExpiringSlice(d, todayLocalKey), null);
   }

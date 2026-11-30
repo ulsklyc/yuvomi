@@ -85,6 +85,14 @@ function collectMounts() {
   for (const mount of top) {
     let src;
     try { src = read(mount.file); } catch { continue; }
+    // Die Routenmodule der Auth-Fassade (server/auth/routes/, #2810 Abschnitt G)
+    // legen ihre Routen ueber Builder auf den Router von server/auth.js: sie
+    // teilen dessen Praefix. Ohne diesen Zweig liessen sich die bewegten
+    // Admin-Routen (2FA-Pflicht, API-Tokens) keinem Handler mehr zuordnen.
+    for (const m of src.matchAll(/import\s+\{[^}]+\}\s+from\s+'(\.[^']+\.ts)'/g)) {
+      const file = posix.resolve('/' + posix.dirname(mount.file), m[1]).slice(1);
+      if (file.startsWith('server/auth/routes/')) expanded.push({ prefix: mount.prefix, file });
+    }
     const local = importMap(src);
     // BEIDE Formen: mit Pfad und ohne. Die praefixlose traegt der Kalender.
     const nested = [
@@ -116,7 +124,8 @@ function collectHandlers() {
   for (const mount of collectMounts()) {
     let src;
     try { src = read(mount.file); } catch { continue; }
-    const starts = [...src.matchAll(/router\.(get|post|put|patch|delete)\(\s*'([^']*)'/g)];
+    // `targetRouter.`: die Builder der Auth-Routenmodule (siehe collectMounts).
+    const starts = [...src.matchAll(/(?:targetR|r)outer\.(get|post|put|patch|delete)\(\s*'([^']*)'/g)];
     starts.forEach((h, i) => {
       const block = src.slice(h.index, i + 1 < starts.length ? starts[i + 1].index : src.length);
       const path = normalizePath((mount.prefix + h[2]) || mount.prefix);

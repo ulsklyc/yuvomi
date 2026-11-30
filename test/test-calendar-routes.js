@@ -43,7 +43,6 @@ process.env.DB_PATH = ':memory:';
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 
 const dbmod = await import('../server/db.js');
 const { createCalendarApp } = await import('./calendar-app.js');
@@ -344,6 +343,36 @@ test('GET /search — wiederkehrender Treffer wird auf kommende Instanz aufgelö
   assert.match(resolved, /-04-15T18:00/, 'bleibt im jährlichen 15.-April-Raster');
   assert.notEqual(resolved.slice(0, 4), '2015', 'nicht mehr der Serienstart, sondern eine kommende Instanz');
   assert.ok(parseInt(resolved.slice(0, 4), 10) > 2015, 'aufgelöstes Jahr liegt nach dem Serienstart');
+});
+
+// Die globale Suche und die Kalendersuche zeigen eine Serie an ihrem naechsten
+// Termin im SELBEN Fenster (#1607): eine zweite Fensterrechnung in der Route
+// liefe beim naechsten Umbau auseinander, und dieselbe Serie stuende wieder an
+// zwei Tagen. Zwei Serien an der Kante: die eine trifft den letzten Tag des
+// Fensters, die andere den Tag danach (dann bleibt der Serienstart stehen).
+test('GET /search und die globale Suche nehmen dasselbe Fenster (#1607)', async () => {
+  const { eventSearchWindow } = await import('../server/services/search-events.ts');
+  const { runSearch } = await import('../server/services/search.js');
+  const { shiftDateKey } = await import('../server/utils/timezone.js');
+  const { from, to } = eventSearchWindow(db);
+  const span = Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000);
+  const start = shiftDateKey(from, -1);
+  const drinnen = insertEvent({ title: 'Fensterkante Qzxfenster drinnen', start_datetime: start, all_day: 1,
+    recurrence_rule: `FREQ=DAILY;INTERVAL=${span + 1}` });
+  const draussen = insertEvent({ title: 'Fensterkante Qzxfenster draussen', start_datetime: start, all_day: 1,
+    recurrence_rule: `FREQ=DAILY;INTERVAL=${span + 2}` });
+  try {
+    const route = await call('GET', '/search?q=Qzxfenster', { actor: ADMIN });
+    const global = runSearch(db, 'Qzxfenster', ADMIN.id).events;
+    /** @param {any[]} rows @param {number | bigint} id */
+    const day = (rows, id) => rows.find((e) => e.id === Number(id))?.start_datetime.slice(0, 10);
+    assert.equal(day(route.body.data, drinnen), to, 'Kalendersuche: der letzte Tag des Fensters zaehlt mit');
+    assert.equal(day(route.body.data, draussen), start, 'Kalendersuche: ausserhalb bleibt der Serienstart');
+    assert.equal(day(global, drinnen), day(route.body.data, drinnen), 'beide Suchen zeigen die Serie am selben Tag');
+    assert.equal(day(global, draussen), day(route.body.data, draussen), 'beide Suchen lassen die Serie gleich stehen');
+  } finally {
+    db.prepare('DELETE FROM calendar_events WHERE id IN (?, ?)').run(drinnen, draussen);
+  }
 });
 
 test('range, upcoming, calendar search and detail share linked occurrence resolution', async () => {
@@ -1866,13 +1895,18 @@ test('source_calendar_ref_id - das Ziel vertritt die Quelle, bis der Sync sie se
   db.prepare('UPDATE calendar_events SET outbound_move_to = ? WHERE id = ?').run('ziel-1064@group.calendar.google.com', synchron);
   assert.equal((await call('GET', `/${synchron}`)).body.data.source_calendar_ref_id, google, 'ein vorgemerkter Umzug zaehlt vor calendar_ref_id');
   assert.equal((await call('GET', `/${synchron}`)).body.data.source_calendar_name, 'Arbeit 1064', 'mit Name des Umzugsziels');
-  // Die PUT-Antwort traegt den Umzug nur, wenn er VOR ihrem Lesen vorgemerkt ist.
-  // Den Ausgang selbst faehrt diese Suite nicht (netzfrei), deshalb die Reihenfolge am Quelltext.
-  const crud = readFileSync(new URL('../server/routes/calendar/crud.js', import.meta.url), 'utf8');
-  const put = crud.slice(crud.indexOf("router.put('/:id'"));
-  assert.ok(crud.includes("router.put('/:id'"), 'PUT-Handler gefunden');
-  assert.ok(put.indexOf('markEventOutbound(') !== -1 && put.indexOf('markEventOutbound(') < put.indexOf('const updated = db.get().prepare('),
-    'PUT merkt den Umzug vor, bevor es die Antwort liest');
+  // Die PUT-Antwort traegt den Umzug nur, wenn er VOR ihrem Lesen vorgemerkt ist:
+  // ein CalDAV-Termin (Konto 7, Ausgang zu dav.test geht ins Leere) wechselt per
+  // PUT den Zielkalender, und schon die Antwort nennt das neue Ziel als Quelle.
+  caldavTargetAccount7();
+  const altCal = db.prepare("INSERT INTO external_calendars (source, external_id, name) VALUES ('caldav', 'https://dav.test/cal/', 'Alt 1064') RETURNING id").get().id;
+  const umzug = insertEvent({ title: 'Quellziel Umzug', start_datetime: '2035-06-02T12:00', external_source: 'caldav', calendar_ref_id: altCal });
+  db.prepare(`UPDATE calendar_events SET external_calendar_id = 'https://dav.test/cal/', caldav_account_id = 7,
+    target_caldav_account_id = 7, target_caldav_calendar_url = 'https://dav.test/cal/' WHERE id = ?`).run(umzug);
+  const umzugsziel = /** @type {any} */ ({ body: { target_caldav_account_id: 7, target_caldav_calendar_url: 'https://dav.test/ziel-1064/' } });
+  const umgezogen = await call('PUT', `/${umzug}`, umzugsziel);
+  assert.equal(umgezogen.status, 200);
+  assert.equal(umgezogen.body.data.source_calendar_ref_id, caldav, 'PUT /:id - die Antwort folgt dem eben vorgemerkten Umzug');
 
   const eigen = insertEvent({ title: 'Quellziel eigen', start_datetime: '2035-06-02T10:00' });
   assert.equal((await call('GET', `/${eigen}`)).body.data.source_calendar_ref_id, null, 'ein eigener Termin hat keine Quelle');

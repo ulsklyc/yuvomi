@@ -89,17 +89,25 @@ function middlewareRows(file, prefix, expect, routes) {
 /** @type {GateRow[]} */
 export const ROWS = [
   // --- auth router (/api/v1/auth, mounted before the /api/v1 gates) ---------
-  ...middlewareRows('server/auth.js', '/api/v1/auth', ADMIN_REQUIRED, [
+  ...middlewareRows('server/auth/routes/invites.ts', '/api/v1/auth', ADMIN_REQUIRED, [
     ['POST', '/invites', '/invites', {}],
     ['GET', '/invites'],
     ['DELETE', '/invites/:id', `/invites/${NO_ID}`],
+  ]),
+  ...middlewareRows('server/auth/routes/two-factor.ts', '/api/v1/auth', ADMIN_REQUIRED, [
     ['GET', '/2fa/overview'],
     ['PUT', '/2fa/require', '/2fa/require', {}],
+  ]),
+  ...middlewareRows('server/auth/routes/devices.ts', '/api/v1/auth', ADMIN_REQUIRED, [
     ['POST', '/users/:id/devices/sign-out', `/users/${NO_ID}/devices/sign-out`, {}],
+  ]),
+  ...middlewareRows('server/auth/routes/api-tokens.ts', '/api/v1/auth', ADMIN_REQUIRED, [
     ['GET', '/api-tokens'],
     ['POST', '/api-tokens', '/api-tokens', {}],
     ['DELETE', '/api-tokens/:id', `/api-tokens/${NO_ID}`],
     ['POST', '/api-tokens/:id/remove', `/api-tokens/${NO_ID}/remove`, {}],
+  ]),
+  ...middlewareRows('server/auth/routes/users.ts', '/api/v1/auth', ADMIN_REQUIRED, [
     ['POST', '/users', '/users', {}],
     ['PATCH', '/users/:id', `/users/${NO_ID}`, {}],
     ['DELETE', '/users/:id', `/users/${NO_ID}`],

@@ -85,7 +85,7 @@ One rule, one place, so a future change cannot be forgotten in a copy:
   (`canWriteFor()`, `careAwareClause()`, `writableClause()`) lives in `server/authorize/care.ts`.
   Grants are per person, managed by admins, and every member can read their own.
 - **Invitations:** `INVITE_PRESETS` in `server/authorize/catalog.ts`, default `restricted`, and the
-  invite handler in `server/auth.js`, where a *missing* field means the narrow template so
+  invite handler in `server/auth/routes/invites.ts`, where a *missing* field means the narrow template so
   that an older client cannot invite with full access by accident.
 
 ### What would reopen it
@@ -1216,7 +1216,8 @@ moves in the same PR as the value.
 
 ### Where the rule lives
 
-- `server/auth.js`: `POST /api/v1/auth/devices`, `DEVICE_AUTH_ROUTES`, and `requireAuth`, where a
+- `server/auth/routes/devices.ts` (`POST /api/v1/auth/devices`), `server/auth/tokens.ts`
+  (`DEVICE_AUTH_ROUTES`) and `server/auth/require-auth.ts` (`requireAuth`), where a
   device becomes a member whatever the person's role.
 - `apiTokenUsableSql()`: the one place that says when a credential still counts.
 - `invalidateUserSessions()`: the one way a session ends also ends the devices.

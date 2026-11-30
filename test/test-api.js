@@ -770,12 +770,13 @@ const serverSource = (rel) => readFileSync(new URL(rel, serverRoot), 'utf8');
 const EXPLAINED_REFUSALS = [
   // [Datei, Satzanfang, Grund] - der Grund steht hoechstens 160 Zeichen dahinter.
   ['middleware/csrf.js', 'Invalid CSRF token.', 'csrf_invalid'],
-  ['auth.js', 'A paired display cannot use the account routes.', 'display_account'],
-  ['auth.js', 'This account cannot sign in.', 'account_cannot_sign_in'],
-  ['auth.js', 'Password login is disabled.', 'password_login_disabled'],
-  ['auth.js', 'Only a signed-in browser session can sign out other sessions.', 'browser_session_required'],
-  ['auth.js', 'Setup has already been completed.', 'setup_completed'],
-  ['auth.js', 'Two-factor authentication is required for this household.', 'required'],
+  ['auth/require-auth.ts', 'A paired display cannot use the account routes.', 'display_account'],
+  ['auth/routes/passkeys.ts', 'This account cannot sign in.', 'account_cannot_sign_in'],
+  ['auth/routes/two-factor.ts', 'This account cannot sign in.', 'account_cannot_sign_in'],
+  ['auth/routes/login.ts', 'Password login is disabled.', 'password_login_disabled'],
+  ['auth/require-auth.ts', 'Only a signed-in browser session can sign out other sessions.', 'browser_session_required'],
+  ['auth/require-auth.ts', 'Setup has already been completed.', 'setup_completed'],
+  ['auth/routes/two-factor.ts', 'Two-factor authentication is required for this household.', 'required'],
   ['index.js', 'This account can only access Shared expenses.', 'split_guest_scope'],
   ['routes/tasks.js', 'This task is locked; only its creator and administrators can change it.', 'task_locked'],
   ['routes/tasks.js', 'A paired display can only tick a task off.', 'display_action'],
@@ -897,6 +898,7 @@ const REASONS_WITHOUT_SENTENCE = new Set([
 // Wiederholung oder eine verschwundene macht den Test rot. Was er NICHT prueft:
 // dass `at403` vollstaendig ist - das ist die Zusage dessen, der die Zeile schreibt.
 const REASONS_PASSED_THROUGH = new Map([
+  ['auth/routes/passkeys.ts: error.reason', { sites: 1, at403: [], why: 'Passkey audit metadata only; HTTP proof failures return literal passkey_failed at 400, never this log reason' }],
   ['routes/calendar/crud.js: error.code', { sites: 1, at403: [['not_authorized', 'services/calendar-occurrence-overrides.js']],
     why: 'sendCalendarOccurrenceError: 403 nur bei not_authorized, sonst 400/404/409' }],
   ['routes/calendar/crud.js: eligibility.reason', { sites: 1, at403: [], why: 'feste 400' }],
@@ -929,7 +931,6 @@ const REASONS_PASSED_THROUGH = new Map([
     why: 'requireFastingCapability wirft nur diesen' }],
   ['routes/split-expenses.js: err.reason', { sites: 1, at403: [],
     why: 'Refusal: ein Grund nur an 409 (email_in_use, group_archived); die 403 dort tragen keinen' }],
-  ['auth.js: err.code', { sites: 1, at403: [], why: 'feste 409 (2FA)' }],
   ['routes/system.js: backup?.lastError?.reason ?? null', { sites: 1, at403: [],
     why: 'Diagnose (Phase 1b F): Feld `backup.reason` einer festen 200, der Grund des letzten Backup-Fehlschlags aus der geschlossenen Menge' }],
   // Gravatar-Import: GravatarError traegt seinen Grund, die Route schlaegt den
@@ -938,7 +939,7 @@ const REASONS_PASSED_THROUGH = new Map([
   // und 409 (gravatar_stale) stehen als Literal an der Stelle, die des
   // Wandtabletts kommt mit Literal vom Riegel.
   // Die zweite Stelle ist die Logzeile daneben, keine Antwort.
-  ['auth.js: err.reason', { sites: 2, at403: [], why: 'Gravatar-Import: 400/404/413/415/502 oder 500, nie 403' }],
+  ['auth/routes/profile.ts: err.reason', { sites: 2, at403: [], why: 'Gravatar-Import: 400/404/413/415/502 oder 500, nie 403' }],
   ['routes/notes.js: result.reason', { sites: 1, at403: [], why: 'feste 409' }],
   // MCP (#2616): KEINE Antwort, sondern der fuer das LLM sichtbare Text eines
   // ToolError - `<error> [reason: <REASON>]`. Der Grund stammt aus der Antwort
