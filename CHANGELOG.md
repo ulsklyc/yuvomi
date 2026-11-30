@@ -8,6 +8,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Fixed
+- **Completing a recurring task carries its reminder over to the next occurrence.** The next task got its title, due date, tags and subtasks, but no reminder, so "15 minutes before" had to be set again after every completion. The reminder keeps its distance to the due time in the household time zone, also across a daylight saving change. Thanks to @orshih6 for the fix (#2971).
+- **The wall on a paired display shows waste pickups, expiring pantry items and a housekeeper
+  who is in** (#2753). Since #1903 the dashboard delivers them to the
+  display, but its wall dropped the rows: a display inherits a locked widget from every module
+  it cannot open, and the wall still checked the widget right for these sources. On a display
+  the wall now lets them through, as it already did for the module right. A module switched
+  off for the household stays off, and the display's normal overview is unchanged. Thanks to @duntik for the fix.
+- **Backup rotation deletes old WebDAV backups on servers with a base path.** With a WebDAV
+  address that has a path of its own (Nextcloud, for example `.../remote.php/dav/files/<user>/`),
+  rotation resolved each old backup against the wrong address: the server answered 404, the
+  backup stayed, and the rotation still counted it as removed. Old backups are now deleted at
+  their real address, a backup name with a space works whether the server lists it with a path
+  or a full URL, and only a successful answer counts as rotated; a backup that is already gone
+  is logged as a warning. Thanks to @orshih6 for the fix (#2929).
 - **The status bar no longer shows a blurred strip beside the Dynamic Island on iOS 26 (PWA).**
   It now has a solid background instead of the translucent one iOS 26's Liquid Glass material
   turned into a frosted smear around the pill. (#2390)

@@ -17,7 +17,7 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readdirSync, readFileSync } from 'node:fs';
+import { readdirSync } from 'node:fs';
 import { buildPaths } from '../server/openapi/paths/index.js';
 import { buildOpenApiSpec } from '../server/openapi.js';
 
@@ -99,7 +99,6 @@ test('meals apply-plan documents skip_occupied and the skipped answer (Discussio
   assert.match(post.description, /`skip_occupied` and `replace_existing` together are refused with 400/);
   assert.match(post.responses[400].description, /`skip_occupied` that is not a boolean/);
 });
-const indexSrc = readFileSync(new URL('index.js', pathsDir), 'utf8');
 const moduleFiles = readdirSync(pathsDir)
   // .ts too: a path module written in TypeScript (phase 2 onward) is a path module.
   .filter((f) => /\.(js|ts)$/.test(f) && f !== 'index.js')
@@ -126,10 +125,14 @@ test('es existiert eine plausible Zahl an Modul-Dateien', () => {
 });
 
 test('jede Modul-Datei ist importiert, gespreadet und liefert gueltige Pfade', async () => {
+  // Am Ergebnis von buildPaths(), nicht am Text von paths/index.js: jeder Pfad
+  // jedes Fragments steht dort, mit genau dem Objekt, das die Datei liefert.
+  const built = buildPaths();
   for (const file of moduleFiles) {
     const { fn, frag } = await fragmentOf(file);
-    assert.ok(indexSrc.includes(`from './${file}'`), `${file} wird in paths/index.js nicht importiert`);
-    assert.ok(indexSrc.includes(`...${fn}()`), `${fn}() wird in buildPaths() nicht gespreadet`);
+    for (const [key, item] of Object.entries(frag)) {
+      assert.deepEqual(built[key], item, `${fn}() aus ${file} kommt in buildPaths() nicht an (${key})`);
+    }
     const keys = Object.keys(frag);
     assert.ok(keys.length > 0, `${file} liefert ein leeres Pfad-Fragment`);
     for (const key of keys) {

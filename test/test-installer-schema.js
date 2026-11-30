@@ -3,6 +3,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
 import { resolveDbPath } from '../server/utils/db-path.js';
+import { __test as uploadLimits } from '../server/utils/upload-limit.js';
 import { ENV_SCHEMA, RERUN_PREFILL_KEYS } from '../tools/installer/env-schema.js';
 
 const ORIGINAL_KEYS = [
@@ -459,10 +460,8 @@ test('das Upload-Limit prueft dieselben Grenzen wie der Server und meldet am Fel
   // (server/utils/upload-limit.js). Nimmt der Wizard mehr an, steht in der .env
   // ein Wert, den die App nie benutzt - geprueft wird deshalb gegen die
   // Konstanten dort, nicht gegen eine abgeschriebene Zahl.
-  const server = readFileSync(new URL('../server/utils/upload-limit.js', import.meta.url), 'utf8');
-  const min = Number(server.match(/const MIN_MB\s*=\s*(\d+);/)?.[1]);
-  const max = Number(server.match(/const MAX_MB\s*=\s*(\d+);/)?.[1]);
-  const def = server.match(/const DEFAULT_MB\s*=\s*(\d+);/)?.[1];
+  const { MIN_MB: min, MAX_MB: max } = uploadLimits;
+  const def = String(uploadLimits.DEFAULT_MB);
   assert.ok(min && max && def, 'Grenzen in upload-limit.js nicht gefunden');
   assert.equal(ENV_SCHEMA.find(e => e.key === 'MAX_UPLOAD_MB').default, def, 'Schema-Default weicht vom Server ab');
 
