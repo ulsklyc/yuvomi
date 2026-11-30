@@ -676,6 +676,8 @@ test('GET /database und POST /webdav/trigger: ein Backup ohne bestandene Integri
     const putsBefore = davSeen.filter((m) => m === 'PUT').length;
     const up = await call('POST', '/webdav/trigger', { actor: admin });
     assert.equal(up.status, 500, 'ein kaputtes Backup wird nicht hochgeladen');
+    assert.deepEqual(up.body, { error: 'The local backup could not be created.', code: 500, reason: 'backup_local_failed' },
+      'der lokale Schnappschuss scheitert mit seinem Grund, ohne Text der Pruefung');
     assert.equal(davSeen.filter((m) => m === 'PUT').length, putsBefore, 'kein PUT an WebDAV');
     assert.deepEqual(fs.readdirSync(BACKUP_DIR).sort(), localBefore, 'keine kaputte Datei im Backup-Ordner');
   } finally {

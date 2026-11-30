@@ -87,6 +87,12 @@ function appWith(log) {
   router.get('/hidden-404', async () => {
     throw Object.assign(new Error('SQLITE_ERROR: no such table: secret_table'), { status: 404 });
   });
+  router.get('/named-500', () => {
+    throw new HttpError(500, 'The backup could not be checked.', { reason: 'backup_verify_failed', cause: new Error('integrity_check: page 7 at /data/yuvomi.db') });
+  });
+  router.get('/named-502', () => {
+    throw new HttpError(502, 'The upstream server refused.', { reason: 'remote_failed' });
+  });
   router.get('/exposed-503', () => {
     throw Object.assign(new Error('upstream at 10.0.0.7:8080 down'), { status: 503, expose: true });
   });
@@ -280,6 +286,18 @@ test('expose on a status outside 4xx does not open the text', async () => {
   assert.deepEqual(body, { error: FIXED, code: 500 });
 });
 
+test('an HttpError with a 5xx keeps its status, our sentence and its reason; the cause goes to the error log only', async () => {
+  const { status, body, text, log } = await get('/api/v1/things/named-500');
+  assert.equal(status, 500);
+  assert.deepEqual(body, { error: 'The backup could not be checked.', code: 500, reason: 'backup_verify_failed' });
+  assert.ok(!text.includes('/data/yuvomi.db'), 'the cause stays out of the answer');
+  assert.ok(log.some((line) => line.startsWith('error ') && line.includes('GET /api/v1/things/named-500 -> 500') && line.includes('/data/yuvomi.db')),
+    `the cause belongs in the error log: ${log.join(' | ')}`);
+  const other = await get('/api/v1/things/named-502');
+  assert.equal(other.status, 502);
+  assert.deepEqual(other.body, { error: 'The upstream server refused.', code: 502, reason: 'remote_failed' });
+});
+
 test('an error without status is a 500 with the fixed sentence', async () => {
   const { status, body, text } = await get('/api/v1/things/plain');
   assert.equal(status, 500);
@@ -428,7 +446,8 @@ test('HttpError carries status, reason and expose for a 4xx', () => {
   assert.equal(err.message, 'Not found.');
 });
 
-test('HttpError is never exposed outside 4xx', () => {
+test('HttpError is never exposed outside 4xx, also not a 5xx with a reason', () => {
+  assert.equal(new HttpError(500, 'x', { reason: 'y' }).expose, false);
   assert.equal(new HttpError(500, 'x').expose, false);
   assert.equal(new HttpError(302, 'x').expose, false);
   assert.equal(new HttpError(400, 'x').reason, undefined);
