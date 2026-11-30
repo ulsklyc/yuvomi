@@ -21,7 +21,7 @@ import {
 import { tokenAllows } from '../scopes.js';
 import { ORIGIN_MODULE, withoutSwitchedOffModules } from '../services/reminder-origins.js';
 import { withoutGoneEvents } from '../services/reminder-deleted-occurrence.js';
-import { remindAtCompareKey, remindAtUtcSql } from '../utils/reminder-schedule.js';
+import { openTaskReminderSql, remindAtCompareKey, remindAtUtcSql } from '../utils/reminder-schedule.js';
 import { moveNoticeFields } from '../services/shopping-move-notices.js';
 import { sqlInList } from '../utils/sql-in-list.ts';
 
@@ -211,13 +211,7 @@ const REMIND_AT_KEY = remindAtUtcSql('r.remind_at');
 // geoeffnet, kommt die Erinnerung zurueck. Eine, die faellig wurde, waehrend die
 // Aufgabe zu war, gilt als verpasst (services/notifications.js raeumt sie ab).
 const OPEN_TASK_REMINDER_SQL = `
-      AND (
-        r.entity_type != 'task'
-        OR EXISTS (
-          SELECT 1 FROM tasks
-          WHERE id = r.entity_id AND status != 'done' AND archived_at IS NULL
-        )
-      )`;
+      AND ${openTaskReminderSql('r')}`;
 
 /**
  * Die Erinnerungen des Aufrufers in einem Zeitraum: EINE Abfrage fuer `/pending`
