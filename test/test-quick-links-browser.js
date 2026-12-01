@@ -479,6 +479,23 @@ test('edit: the form opens prefilled, saving reopens the manager with the new na
   });
 });
 
+test('edit on a finger: the form gives the sheet title the first focus', async () => {
+  await withPage(async (page) => {
+    // Touch emulation is the one lever that moves `hover` (towards the
+    // finger), so this branch holds on every machine; the case above checks
+    // whichever branch the machine itself reports.
+    // Switching touch on reloads the page, which drops the probe: install it again.
+    const viewport = page.viewport();
+    await page.setViewport({ ...viewport, hasTouch: true });
+    await instrument(page);
+    assert.equal(await page.evaluate(() => matchMedia('(hover: none)').matches), true, 'touch emulation did not apply');
+    await seedLinks(page, THREE.slice(0, 2));
+    await openManager(page);
+    await clickEdit(page, 'Bravo');
+    assert.equal(await focusOf(page), '#shared-modal-title');
+  });
+});
+
 test('delete: confirming removes the link and reopens the manager without it', async () => {
   await withPage(async (page) => {
     await seedLinks(page, THREE.slice(0, 2));
