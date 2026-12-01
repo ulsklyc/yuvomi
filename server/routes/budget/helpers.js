@@ -488,7 +488,8 @@ function occurrenceWriter(database) {
  * kommen in JEDEM Monat einmal vor, am Tag des Starts, unabhaengig vom
  * Rhythmus - auch Wochenserien, deren Anteil sonst ueber den Monat verstreut
  * laege, ohne dass eine der Buchungen die Zahlung waere.
- * @param {object} orig
+ * @param {{ recurrence_virtual?: number, start_date: string, recurrence_interval?: string,
+ *   recurrence_interval_count?: number, end_date?: string | null }} orig
  * @param {string} month  YYYY-MM
  * @returns {string[]}
  */
@@ -496,13 +497,14 @@ function seriesDatesInMonth(orig, month) {
   let dates;
   if (!orig.recurrence_virtual) {
     dates = occurrenceDatesInMonth(orig.start_date, orig.recurrence_interval || 'monthly',
-      orig.recurrence_interval_count, month);
+      orig.recurrence_interval_count ?? 1, month);
   } else {
     const [y, m] = month.split('-').map(Number);
     const day = Math.min(parseInt(orig.start_date.split('-')[2], 10), new Date(Date.UTC(y, m, 0)).getUTCDate());
     dates = [`${month}-${String(day).padStart(2, '0')}`];
   }
-  return orig.end_date ? dates.filter((d) => d <= orig.end_date) : dates;
+  const endDate = orig.end_date;
+  return endDate ? dates.filter((d) => d <= endDate) : dates;
 }
 
 /**

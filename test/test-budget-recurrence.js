@@ -94,7 +94,7 @@ function freshDb() {
   `);
   db.exec(SERIES_MIGRATION.up);
   START_DATE_MIGRATION.up(db);
-  END_DATE_MIGRATION.up(db);
+  /** @type {(db: unknown) => void} */ (/** @type {NonNullable<typeof END_DATE_MIGRATION>} */ (END_DATE_MIGRATION).up)(db);
   return db;
 }
 
@@ -524,7 +524,7 @@ test('#1742: kein Vorkommen nach dem Enddatum', () => {
   const rows = db.prepare('SELECT date FROM budget_entries WHERE recurrence_parent_id = ? ORDER BY date').all(pid);
   assert(rows.some((r) => r.date === '2026-02-15'), 'Februar vorhanden');
   assert(!rows.some((r) => r.date === '2026-03-15'), 'März fehlt: Datum liegt nach Enddatum');
-  assert(!rows.some((r) => r.date.startsWith('2026-04')), 'April fehlt: Monat liegt nach Enddatum');
+  assert(!rows.some((r) => String(r.date).startsWith('2026-04')), 'April fehlt: Monat liegt nach Enddatum');
 });
 
 test('#1742: Vorkommen am Enddatum selbst wird noch erzeugt', () => {
