@@ -22,6 +22,10 @@ export const red = [
   svg`<a><set attributeName="href" to=${link.url}></set></a>`, // url-14
   h`<a href=${fakeSafeUrl(link.url)}>x</a>`, // url-15
   h`<a href=${other.safeUrl(link.url)}>x</a>`, // url-16
+  h`<a href="${safeUrl(link.name)}:alert(1)">x</a>`, // url-17
+  h`<a href="java${link.url}">x</a>`, // url-18
+  svg`<a><set to=${link.url} attributeName="href"></set></a>`, // url-19
+  h`<a href=${safeUrl(link.name)}x:y>x</a>`, // url-20
 ];
 
 function fakeSafeUrl(value: string) { return value; }
@@ -40,4 +44,10 @@ export const silent = [
   h`<a href="${safeUrl(link.icon)}/x/${link.name}">x</a>`,
   svg`<a><set attributeName="opacity" to=${link.name}></set></a>`,
   html`<a href=${link.url}>x</a>`,
+  h`<p>see href=${link.name}</p>`,
+  h`<a title="Open href=${link.name}" href=${safeUrl(link.url)}>x</a>`,
+  h`<a href="?q=${link.name}">x</a>`,
+  h`<a href="a/${link.name}">x</a>`,
+  h`<a href="${safeUrl(link.icon)}#${link.name}">x</a>`,
+  h`<!-- <a href=${link.name}> --><i></i>`,
 ];

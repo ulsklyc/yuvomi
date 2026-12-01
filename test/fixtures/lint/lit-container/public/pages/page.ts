@@ -20,3 +20,18 @@ outer.append(host, footer);
 draw(html`<p>c</p>`, host);
 footer.textContent = 'x';
 void body.textContent; void body.querySelector('p');
+
+// The same spelling in another scope is another element (Codex on #3045): silent.
+export function elsewhere() {
+  const host = document.createElement('div');
+  host.append(document.createElement('i'));
+}
+class Drawn { body = document.createElement('div'); draw() { draw(html`<p>d</p>`, this.body); } }
+class Plain { body = document.createElement('div'); fill() { this.body.append(document.createElement('i')); } }
+// The same field in the same class is the same element: red.
+class Both {
+  body = document.createElement('div');
+  draw() { draw(html`<p>e</p>`, this.body); }
+  fill() { this.body.append(document.createElement('i')); } // container-8
+}
+void Drawn; void Plain; void Both;

@@ -14,7 +14,9 @@ export const sinks = [
   html`<div .outerHTML=${text}></div>`, // unsafe-7
   html`<iframe srcdoc=${text}></iframe>`, // unsafe-8
   html`<iframe .srcdoc="${text}"></iframe>`, // unsafe-9
+  html`<div .innerHTML="<strong>${text}</strong>"></div>`, // unsafe-13
   html`<p title=${text} .textContent=${text}></p>`,
+  html`<p>.innerHTML=${text}</p>`,
 ];
 
 // Silent: the names as strings, a local function called unsafeHTML, lit's safe directives.

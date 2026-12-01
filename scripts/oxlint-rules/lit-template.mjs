@@ -23,30 +23,50 @@
  *          (`lit-html`, the only entry its package exports for them): a named import under any local name, a
  *          namespace import (`lit.html`), or a const alias of either; render() the same way.
  *          A facade that re-exports them is red (LIT-UNSAFE), since it would hide every
- *          template behind it. LIT-URL takes safeUrl() only as imported from utils/safe-url,
- *          and reads a value with spaces after its quote, a second binding in the same URL
- *          value, srcset, and the to/values/from/by of an <set>/<animate> on href. Files that
- *          do not import lit-html are never read by LIT-URL, LIT-ESC and LIT-CONTAINER.
- * Blind:   LIT-URL: a URL attribute whose value starts with static text (`href="/x/${id}"`);
- *          a write outside the template text (a directive or ref() callback calling
- *          setAttribute, `el.href = v`); `style=${...}` (prose rule in the docs; CSP covers
- *          script, not CSS); an alias made by reassignment or destructuring.
+ *          template behind it: an export specifier (also one before its alias), `export *`,
+ *          `export const h = html`, `export default render`. Where a binding sits is read with a
+ *          small HTML state machine over the static strings (templateBindings), not from the text
+ *          just before it: `href=` in running text, in a comment or inside another attribute's
+ *          value is text, and an HTML sink is red wherever the binding sits in its value.
+ *          LIT-URL takes safeUrl() only as imported from utils/safe-url and reads the whole
+ *          value: a binding at its start (after spaces too) goes through safeUrl(), and only a
+ *          path, query or fragment may follow it (`${safeUrl(x)}:y` makes a scheme of a relative
+ *          "javascript"); static text before a binding must decide the scheme (`java${x}` does
+ *          not); a second binding right after safeUrl() is red; srcset; the to/values/from/by of
+ *          an <set>/<animate> whose static attributeName is href, before or after it.
+ *          LIT-CONTAINER compares elements, not spellings: the root of the expression resolves
+ *          through scope analysis to its variable, `this` to its class.
+ *          Files that do not import lit-html are never read by LIT-URL, LIT-ESC and LIT-CONTAINER.
+ * Blind:   LIT-URL: an attributeName that is itself bound; a write outside the template text (a
+ *          directive or ref() callback calling setAttribute, `el.href = v`); `style=${...}`
+ *          (prose rule in the docs; CSP covers script, not CSS); an alias made by reassignment
+ *          or destructuring; raw-text elements (`<style>`, `<textarea>`) are read as markup.
  *          LIT-ESC: esc() called in a helper whose result is bound (esc() inside a function in a
  *          binding is a handler and stays silent on purpose). LIT-CONTAINER: the container
- *          reached under another expression (an alias, `this.el` vs. `el`), a writer on a
- *          descendant of the container (`host.querySelector('ul').append(x)`), a writer in
- *          another file. LIT-UNSAFE: a dynamic import().
+ *          reached under another expression (an alias, a parameter, `this.el` vs. `el`), a writer
+ *          on a descendant of the container (`host.querySelector('ul').append(x)`), a writer in
+ *          another file. LIT-UNSAFE: a dynamic import(); an exported function that wraps a tag
+ *          (an unsafe directive inside it is red at its import). The package `lit` (which
+ *          re-exports lit-html) is not read: it is not a dependency, and adding it goes through
+ *          IMPORTED_PACKAGES (test:vendor-policy), where this list has to follow.
  * WHY: Phase 3, P3 (plan K9: every convention with a lint rule seen red).
  */
 
-const URL_ATTRIBUTES = /(?:^|[\s"'])\.?(href|src|action|formaction|xlink:href|poster|ping|background|cite|codebase|data|manifest|longdesc|usemap|icon)\s*=\s*["']?\s*$/i;
+// Attribute names as the template writes them (`.` marks a property binding).
+const URL_ATTRIBUTE = /^\.?(href|src|action|formaction|xlink:href|poster|ping|background|cite|codebase|data|manifest|longdesc|usemap|icon)$/i;
 // srcset is a list of URLs: safeUrl() reads it as one relative URL and proves nothing.
-const LIST_ATTRIBUTE = /(?:^|[\s"'])\.?(srcset|imagesrcset)\s*=\s*["']?\s*$/i;
+const LIST_ATTRIBUTE = /^\.?(srcset|imagesrcset)$/i;
 // <set>/<animate> write an attribute named by attributeName; with href they write a URL.
-const ANIMATION_VALUE = /(?:^|[\s"'])(to|values|from|by)\s*=\s*["']?\s*$/i;
-const ANIMATES_HREF = /\battributeName\s*=\s*["']?\s*(?:xlink:)?href\b/i;
-const HANDLER_ATTRIBUTE = /(?:^|[\s"'])(on[a-z]+)\s*=\s*["']?\s*$/i;
-const HTML_SINK = /(?:^|[\s"'])(\.(?:innerHTML|outerHTML)|\.?srcdoc)\s*=\s*["']?\s*$/i;
+const ANIMATION_VALUE = /^(to|values|from|by)$/i;
+const ANIMATED_HREF = /^\s*(?:xlink:)?href\s*$/i;
+const HANDLER_ATTRIBUTE = /^on[a-z]+$/i;
+const HTML_SINK = /^(\.(?:innerHTML|outerHTML)|\.?srcdoc)$/i;
+// A URL value whose static start is only scheme characters lets the next binding finish the
+// scheme (`java${x}`); anything else (a path, a query, a fixed scheme) has decided it.
+const OPEN_SCHEME = /^[a-z][a-z0-9+.-]*$/i;
+// After a URL from safeUrl() only a path, query or fragment may follow: `${safeUrl(x)}:y`
+// turns a relative "javascript" into a scheme.
+const SAFE_SUFFIX = /^[/?#\s]/;
 const UNSAFE_MODULE = /^lit-html\/(?:static\.js|directives\/unsafe-(?:html|svg|mathml)\.js)$/;
 const LIT_MODULE = /^lit-html(?:\/|$)/;
 // The modules that export lit's tags and render(): the package root and its main file.
@@ -58,7 +78,86 @@ const WRITTEN_PROPERTIES = new Set(['innerHTML', 'outerHTML', 'textContent', 'in
 
 /**
  * @typedef {{ tags: Set<string>, namespaces: Set<string>, render: Set<string>, safeUrl: Set<string> }} LitNames
+ * @typedef {{ name: string, attrs: Map<string, string> }} Tag
+ * @typedef {{ attr: string, tag: Tag, parts: (string | number)[] }} Value
+ * @typedef {{ index: number, value: Value | null }} Binding
  */
+
+/**
+ * Where each binding of a template sits, read the way lit reads it: a small state machine over
+ * the static strings (text, comment, tag, attribute name, attribute value). A binding in text or
+ * a comment is text; a binding in an attribute value belongs to that value, whose parts (static
+ * text and binding numbers) and tag (with its static attributes) come along. Only bindings in a
+ * value carry one; the regex before this read `href=` in running text as an attribute.
+ * @param {string[]} quasis the raw static strings
+ * @returns {Binding[]}
+ */
+function templateBindings(quasis) {
+  /** @type {Binding[]} */
+  const bindings = [];
+  let mode = 'text';
+  /** @type {Tag | null} */
+  let tag = null;
+  /** @type {Value | null} */
+  let value = null;
+  let name = '';
+  /** @type {string | null} */
+  let pending = null;
+  let quote = '';
+  /** @param {string} c */
+  const addStatic = (c) => {
+    const parts = /** @type {Value} */ (value).parts;
+    if (typeof parts.at(-1) === 'string') parts[parts.length - 1] += c;
+    else parts.push(c);
+  };
+  const endValue = () => {
+    if (tag && value) tag.attrs.set(value.attr.toLowerCase(), value.parts.filter((p) => typeof p === 'string').join(''));
+    value = null;
+    pending = null;
+  };
+  quasis.forEach((text, q) => {
+    for (let i = 0; i < text.length; i++) {
+      const c = text[i];
+      if (mode === 'text') {
+        if (text.startsWith('<!--', i)) { mode = 'comment'; i += 3; }
+        else if (c === '<' && /[a-z/]/i.test(text[i + 1] ?? '')) { mode = 'tagname'; tag = { name: '', attrs: new Map() }; }
+      } else if (mode === 'comment') {
+        if (text.startsWith('-->', i)) { mode = 'text'; i += 2; }
+      } else if (mode === 'tagname') {
+        if (/[\s>]/.test(c) || (c === '/' && tag?.name)) { mode = 'tag'; i--; } else if (tag) tag.name += c;
+      } else if (mode === 'tag') {
+        if (c === '>') { mode = 'text'; pending = null; }
+        else if (c === '=' && pending !== null) mode = 'before';
+        else if (!/[\s/]/.test(c)) { name = c; pending = null; mode = 'attrname'; }
+      } else if (mode === 'attrname') {
+        if (c === '=') { pending = name; mode = 'before'; }
+        else if (/[\s/>]/.test(c)) { pending = name; mode = 'tag'; i--; }
+        else name += c;
+      } else if (mode === 'before') {
+        if (/\s/.test(c)) continue;
+        if (c === '>') { mode = 'text'; pending = null; continue; }
+        value = { attr: pending ?? '', tag: /** @type {Tag} */ (tag), parts: [] };
+        quote = c === '"' || c === "'" ? c : '';
+        if (!quote) addStatic(c);
+        mode = 'value';
+      } else if (mode === 'value') {
+        if (quote ? c === quote : /[\s>]/.test(c)) { endValue(); mode = 'tag'; if (!quote) i--; }
+        else addStatic(c);
+      }
+    }
+    if (q === quasis.length - 1) return;
+    if (mode === 'before') {
+      value = { attr: pending ?? '', tag: /** @type {Tag} */ (tag), parts: [] };
+      quote = '';
+      mode = 'value';
+    }
+    if (mode === 'value' && value) {
+      /** @type {Value} */ (value).parts.push(q);
+      bindings.push({ index: q, value });
+    } else bindings.push({ index: q, value: null });
+  });
+  return bindings;
+}
 
 /**
  * The local names a file gives lit-html's tags and render() (named, aliased, or through a
@@ -114,6 +213,10 @@ const isRender = (node, names) => isLitName(node, names.render, names.namespaces
 /** @param {any} node @param {LitNames} names */
 const isTemplate = (node, names) => node?.type === 'TaggedTemplateExpression' && isTag(node.tag, names);
 
+/** A tag, render() or the namespace itself: what a facade would hand on. @param {any} node @param {LitNames} names */
+const isLitValue = (node, names) => isTag(node, names) || isRender(node, names)
+  || (node?.type === 'Identifier' && names.namespaces.has(node.name));
+
 /** @param {LitNames} names */
 const usesLit = (names) => names.tags.size + names.namespaces.size + names.render.size > 0;
 
@@ -132,15 +235,17 @@ export const litUnsafe = {
     const reportFacade = (node) => context.report({ node, message: 'LIT-UNSAFE: re-exporting lit\'s tags or render() makes a facade, and the template rules (LIT-URL, LIT-ESC, LIT-CONTAINER, LIT-UNSAFE) do not see the templates of the files that import it. Import them from lit-html directly.' });
     /** @type {LitNames} */
     let names = litNames({ body: [] });
+    /** @type {{ spec: any, local: string }[]} */
+    const ownExports = [];
     return {
       Program(/** @type {any} */ node) { names = litNames(node); },
       VariableDeclarator(/** @type {any} */ node) { followAlias(node, names); },
       TaggedTemplateExpression(/** @type {any} */ node) {
         if (!isTemplate(node, names)) return;
-        node.quasi.expressions.forEach((/** @type {any} */ expression, /** @type {number} */ i) => {
-          const sink = HTML_SINK.exec(node.quasi.quasis[i].value.raw);
-          if (sink) report(expression, `a binding to ${sink[1]}`);
-        });
+        // Anywhere in the value: `.innerHTML="<b>${x}</b>"` hands the whole string to innerHTML.
+        for (const { index, value } of templateBindings(node.quasi.quasis.map((/** @type {any} */ q) => q.value.raw))) {
+          if (value && HTML_SINK.test(value.attr)) report(node.quasi.expressions[index], `a binding to ${value.attr}`);
+        }
       },
       ImportDeclaration(/** @type {any} */ node) {
         const source = String(node.source.value);
@@ -154,11 +259,23 @@ export const litUnsafe = {
       ExportNamedDeclaration(/** @type {any} */ node) {
         const source = node.source ? String(node.source.value) : null;
         if (source && UNSAFE_MODULE.test(source)) { report(node, `re-exporting ${source}`); return; }
+        // `export const h = html`: the declaration is the facade.
+        for (const declarator of node.declaration?.type === 'VariableDeclaration' ? node.declaration.declarations : []) {
+          if (declarator.init && isLitValue(declarator.init, names)) reportFacade(declarator);
+        }
         for (const spec of node.specifiers ?? []) {
           const local = spec.local.name ?? spec.local.value;
-          const fromLit = source !== null && LIT_CORE.test(source) && (TAG_EXPORTS.has(local) || local === 'render');
-          const ownName = source === null && (names.tags.has(local) || names.render.has(local) || names.namespaces.has(local));
-          if (fromLit || ownName) reportFacade(spec);
+          if (source !== null) { if (LIT_CORE.test(source) && (TAG_EXPORTS.has(local) || local === 'render')) reportFacade(spec); }
+          // `export { h }` may stand before `const h = html`: decided once every alias is known.
+          else ownExports.push({ spec, local });
+        }
+      },
+      ExportDefaultDeclaration(/** @type {any} */ node) {
+        if (isLitValue(node.declaration, names)) reportFacade(node);
+      },
+      'Program:exit'() {
+        for (const { spec, local } of ownExports) {
+          if (names.tags.has(local) || names.render.has(local) || names.namespaces.has(local)) reportFacade(spec);
         }
       },
       ExportAllDeclaration(/** @type {any} */ node) {
@@ -181,35 +298,45 @@ export const litUrl = {
       VariableDeclarator(/** @type {any} */ node) { followAlias(node, names); },
       TaggedTemplateExpression(/** @type {any} */ node) {
         if (!isTemplate(node, names)) return;
-        const quasis = node.quasi.quasis.map((/** @type {any} */ q) => q.value.raw);
-        let inUrl = false;
-        node.quasi.expressions.forEach((/** @type {any} */ expression, /** @type {number} */ i) => {
-          const before = quasis[i];
-          // A second binding right after one in a URL value (nothing or only spaces between):
-          // safeUrl('') is '', so the next value would choose the scheme.
-          if (inUrl && /^\s*$/.test(before)) {
-            context.report({ node: expression, message: 'LIT-URL: a second binding in the same URL value can choose the scheme (safeUrl() of an empty value is empty); build the whole URL first and bind it once through safeUrl().' });
-            return;
+        const expressions = node.quasi.expressions;
+        /** @param {number} index @param {string} message */
+        const report = (index, message) => context.report({ node: expressions[index], message: `LIT-URL: ${message}` });
+        /** @type {Set<Value>} */
+        const seen = new Set();
+        for (const { value } of templateBindings(node.quasi.quasis.map((/** @type {any} */ q) => q.value.raw))) {
+          if (!value || seen.has(value)) continue;
+          seen.add(value);
+          const bound = /** @type {number[]} */ (value.parts.filter((p) => typeof p === 'number'));
+          if (HANDLER_ATTRIBUTE.test(value.attr)) {
+            for (const i of bound) report(i, `a value bound to the handler attribute ${value.attr} is code from a string; bind the function as an event (@${value.attr.slice(2)}=\${fn}).`);
+            continue;
           }
-          inUrl = false;
-          const handler = HANDLER_ATTRIBUTE.exec(before);
-          if (handler) {
-            context.report({ node: expression, message: `LIT-URL: a value bound to the handler attribute ${handler[1]} is code from a string; bind the function as an event (@${handler[1].slice(2)}=\${fn}).` });
-            return;
+          if (LIST_ATTRIBUTE.test(value.attr)) {
+            for (const i of bound) report(i, `${value.attr.replace(/^\./, '')} is a list of URLs, which safeUrl() cannot check as one; bind src through safeUrl() instead.`);
+            continue;
           }
-          const list = LIST_ATTRIBUTE.exec(before);
-          if (list) {
-            context.report({ node: expression, message: `LIT-URL: ${list[1]} is a list of URLs, which safeUrl() cannot check as one; bind src through safeUrl() instead.` });
-            return;
+          const animated = ANIMATION_VALUE.test(value.attr) && ANIMATED_HREF.test(value.tag.attrs.get('attributename') ?? '');
+          if (!URL_ATTRIBUTE.test(value.attr) && !animated) continue;
+          // The start of the value decides the scheme: a binding there, or static text before it.
+          const parts = value.parts;
+          const first = parts.findIndex((p) => typeof p === 'number' || p.trim() !== '');
+          const start = parts[first];
+          if (typeof start === 'string') {
+            const next = parts[first + 1];
+            if (typeof next === 'number' && OPEN_SCHEME.test(start.trim())) report(next, `the static text "${start.trim()}" before this binding does not fix the scheme of ${value.attr}; the value can finish it (javascript:). Build the whole URL and bind it once through safeUrl().`);
+            continue;
           }
-          const element = quasis.slice(0, i + 1).join('\u0000');
-          const animation = ANIMATION_VALUE.exec(before);
-          const url = URL_ATTRIBUTES.exec(before) ?? (animation && ANIMATES_HREF.test(element.slice(element.lastIndexOf('<'))) ? animation : null);
-          if (!url) return;
-          inUrl = true;
-          if (isSafeUrl(expression)) return;
-          context.report({ node: expression, message: `LIT-URL: lit sets ${url[1]} as it is and does not filter javascript: - pass the value through safeUrl() imported from utils/safe-url.ts.` });
-        });
+          if (start === undefined) continue;
+          if (!isSafeUrl(expressions[start])) {
+            report(start, `lit sets ${value.attr.replace(/^\./, '')} as it is and does not filter javascript: - pass the value through safeUrl() imported from utils/safe-url.ts.`);
+            continue;
+          }
+          const after = parts[first + 1];
+          const following = typeof after === 'string' && after.trim() === '' ? parts[first + 2] : after;
+          // safeUrl('') is '', so a second binding would choose the scheme.
+          if (typeof following === 'number') report(following, 'a second binding in the same URL value can choose the scheme (safeUrl() of an empty value is empty); build the whole URL first and bind it once through safeUrl().');
+          else if (typeof after === 'string' && after !== '' && !SAFE_SUFFIX.test(after)) report(start, `safeUrl() checks only its own value, and the static text "${after}" after it can turn a relative URL into a scheme (javascript + :alert(1)); bind the whole URL through safeUrl(), or follow it with a path, query or fragment.`);
+        }
       },
     };
   },
@@ -243,29 +370,54 @@ export const litContainer = {
     let names = litNames({ body: [] });
     /** @type {Set<string>} */
     const containers = new Set();
-    /** @type {{ node: any, target: string, what: string }[]} */
+    /** @type {{ node: any, target: string, key: string, what: string }[]} */
     const writes = [];
     const text = (/** @type {any} */ node) => context.sourceCode.getText(node);
+    /** @type {Map<unknown, number>} */
+    const owners = new Map();
+    /**
+     * The element an expression names: its spelling plus what its root resolves to - the
+     * declared variable (scope analysis), or for `this` the class around it. The same `host` in
+     * two functions, or `this.body` in two classes, are two elements (Codex on #3045).
+     * @param {any} expression
+     */
+    const keyOf = (expression) => {
+      let root = expression;
+      while (root.type === 'MemberExpression') root = root.object;
+      /** @type {unknown} */
+      let owner = null;
+      if (root.type === 'Identifier') {
+        for (let scope = context.sourceCode.getScope(root); scope && !owner; scope = scope.upper) owner = scope.set.get(root.name) ?? null;
+        owner ??= `global ${root.name}`;
+      } else if (root.type === 'ThisExpression') {
+        const ancestors = context.sourceCode.getAncestors(root);
+        owner = ancestors.findLast((/** @type {any} */ a) => /^Class(Declaration|Expression)$/.test(a.type))
+          ?? ancestors.findLast((/** @type {any} */ a) => a.type === 'FunctionDeclaration' || a.type === 'FunctionExpression')
+          ?? ancestors[0];
+      }
+      if (!owners.has(owner)) owners.set(owner, owners.size);
+      return `${owners.get(owner)} ${text(expression)}`;
+    };
     return {
       Program(/** @type {any} */ node) { names = litNames(node); },
       VariableDeclarator(/** @type {any} */ node) { followAlias(node, names); },
       CallExpression(/** @type {any} */ node) {
         if (!usesLit(names)) return;
         if (isRender(node.callee, names) && node.arguments.length >= 2) {
-          containers.add(text(node.arguments[1]));
+          containers.add(keyOf(node.arguments[1]));
           return;
         }
         const name = calleeName(node.callee);
-        if (node.callee.type === 'MemberExpression' && name && WRITERS.has(name)) writes.push({ node, target: text(node.callee.object), what: `${name}()` });
+        if (node.callee.type === 'MemberExpression' && name && WRITERS.has(name)) writes.push({ node, target: text(node.callee.object), key: keyOf(node.callee.object), what: `${name}()` });
       },
       AssignmentExpression(/** @type {any} */ node) {
         const left = node.left;
         if (!usesLit(names) || left.type !== 'MemberExpression' || left.computed) return;
-        if (WRITTEN_PROPERTIES.has(left.property.name)) writes.push({ node, target: text(left.object), what: `${left.property.name} =` });
+        if (WRITTEN_PROPERTIES.has(left.property.name)) writes.push({ node, target: text(left.object), key: keyOf(left.object), what: `${left.property.name} =` });
       },
       'Program:exit'() {
-        for (const { node, target, what } of writes) {
-          if (!containers.has(target)) continue;
+        for (const { node, target, key, what } of writes) {
+          if (!containers.has(key)) continue;
           context.report({ node, message: `LIT-CONTAINER: ${target} is a container of lit's render() and ${what} writes into it as well; lit's parts break on the next render. Give what sits beside lit's content an element of its own.` });
         }
       },
