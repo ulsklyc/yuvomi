@@ -61,6 +61,7 @@ import { fileURLToPath } from 'node:url';
 import test from 'node:test';
 
 import { eachRule } from './css-rules.js';
+import { pageSourceFiles } from './page-files.js';
 
 const REPO = fileURLToPath(new URL('..', import.meta.url));
 const PUBLIC = join(REPO, 'public');
@@ -2828,7 +2829,7 @@ test('R23 D14: ein Leerzustand neben dem FAB hat keine zweite Primaeraktion', ()
   assert.deepEqual(emptyStateCallsWithPrimary("emptyStateHTML({ variant: 'error', action: { label: 'y' } })"), []);
   const pagesDir = fileURLToPath(new URL('../public/pages/', import.meta.url));
   const offenders = [];
-  for (const file of readdirSync(pagesDir).filter((f) => /\.(js|ts)$/.test(f))) {
+  for (const file of pageSourceFiles()) {
     const src = readFileSync(join(pagesDir, file), 'utf8');
     if (!/createPageFab|pageFabHtml|setPageFabAction|class="page-fab"/.test(src)) continue;
     for (const line of emptyStateCallsWithPrimary(src)) offenders.push(`${file}:${line}`);

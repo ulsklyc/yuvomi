@@ -15,6 +15,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { withoutBlockComments } from './source-text.js';
+import { pageSourceFiles } from './page-files.js';
 
 const { __test: inventory } = await import('../public/pages/inventory.js');
 
@@ -77,8 +78,7 @@ test('itemCategoryLabel loest die denormalisierten Item-Felder gleich auf', () =
 // Kategorien faellt damit automatisch unter die Regel, statt an einer Allowlist
 // vorbeizulaufen.
 const pagesDir = new URL('../public/pages/', import.meta.url);
-const localizedPages = readdirSync(pagesDir)
-  .filter((f) => /\.(js|ts)$/.test(f))
+const localizedPages = pageSourceFiles()
   // Kommentare raus, bevor der Guard liest: ein Kommentar, der `label_key` oder
   // `.name` erwaehnt, ist keine Regel (siehe Kopf von test/source-text.js).
   .map((f) => ({
