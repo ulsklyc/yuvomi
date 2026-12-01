@@ -113,6 +113,7 @@ const HARD = new Set([
   'oxlint/no-restricted-syntax/LIT-URL',
   'oxlint/no-restricted-syntax/LIT-ESC',
   'oxlint/no-restricted-syntax/LIT-CONTAINER',
+  'oxlint/no-restricted-syntax/LIT-BINDING',
   'oxlint/no-restricted-syntax/GERMAN-TEXT',
   'oxlint/no-restricted-syntax/DOC-CONTENT',
   'oxlint/no-restricted-syntax/SYNC-ONLY',

@@ -1,0 +1,44 @@
+// LIT-BINDING fixture: a binding where lit cannot keep a part (lit.dev, "Valid expression locations").
+import { html, render } from 'lit-html';
+import { live } from 'lit-html/directives/live.js';
+
+const tag = 'p';
+const name = 'title';
+const text = 'Tom & Jerry';
+const on = true;
+// Where a tag name belongs.
+render(html`<${tag}>x</p>`, document.body); // bind-1
+render(html`<p>x</${tag}>`, document.body); // bind-2
+render(html`<x-${tag}></x-a>`, document.body); // bind-3
+// Where an attribute name belongs.
+render(html`<p ${name}="a"></p>`, document.body); // bind-4
+render(html`<p data-${name}="a"></p>`, document.body); // bind-5
+render(html`<p ${name}-x="a"></p>`, document.body); // bind-6
+// Content lit does not update: <template>, <textarea>, contenteditable, a comment.
+render(html`<template>${text}</template>`, document.body); // bind-7
+render(html`<template><p class=${name}></p></template>`, document.body); // bind-8
+render(html`<template><template></template>${text}</template>`, document.body); // bind-17
+render(html`<textarea>${text}</textarea>`, document.body); // bind-9
+render(html`<div contenteditable>${text}</div>`, document.body); // bind-10
+render(html`<div contenteditable="true"><b>${text}</b></div>`, document.body); // bind-11
+render(html`<!-- ${text} -->`, document.body); // bind-12
+// The same attribute twice on one element: the parser keeps the first.
+render(html`<p class="a" class=${name}></p>`, document.body); // bind-13
+render(html`<button @click=${() => {}} @click=${() => {}}>x</button>`, document.body); // bind-14
+// value= on a field is its default, not what it shows once the user typed.
+render(html`<input value=${text}>`, document.body); // bind-15
+render(html`<input type="text" value="${text}">`, document.body); // bind-16
+
+// Silent: element, property, boolean and event bindings, attributes on <template>/<textarea>
+// themselves, content after them, contenteditable="false", the same name with another prefix,
+// value on <option> and <button>, a `<` in text followed by a space.
+render(html`<p ${live(text)}></p>`, document.body);
+render(html`<input .value=${live(text)} ?disabled=${on} @input=${() => {}}>`, document.body);
+render(html`<template id=${name}>static</template><p>${text}</p>`, document.body);
+render(html`<textarea id=${name} .value=${text}></textarea><p>${text}</p>`, document.body);
+render(html`<div contenteditable="false">${text}</div><div contenteditable></div><p>${text}</p>`, document.body);
+render(html`<template><template></template></template><p>${text}</p>`, document.body);
+render(html`<p class=${name} .class=${name}></p>`, document.body);
+render(html`<select><option value=${name}>a</option></select><button value=${name}>b</button>`, document.body);
+render(html`<p>1 < ${text}</p>`, document.body);
+render(html`<p><!-- note --> ${text}</p>`, document.body);

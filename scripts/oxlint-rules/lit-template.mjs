@@ -1,5 +1,5 @@
 /**
- * Module: oxlint rules LIT-UNSAFE, LIT-URL, LIT-ESC, LIT-CONTAINER - the conventions of
+ * Module: oxlint rules LIT-UNSAFE, LIT-URL, LIT-ESC, LIT-CONTAINER, LIT-BINDING - the conventions of
  *         docs/frontend-templates.md that a template can break without a test noticing
  * Purpose: lit-html parses only the strings of a template literal as HTML; every `${...}` is a
  *          value (text, attribute, property, event). That is the guarantee that replaces esc()
@@ -19,6 +19,13 @@
  *            writer (replaceChildren, append, insertAdjacentHTML, textContent = ...) in the same
  *            file breaks lit's parts on the next render; what sits beside lit's content gets its
  *            own element.
+ *          - LIT-BINDING: a binding only where lit keeps a part (lit.dev, "Valid expression
+ *            locations"; lit throws in development and renders nonsense in production): not where
+ *            a tag or attribute name belongs, not in a comment, not in the content of <template>,
+ *            <textarea> or a contenteditable element; not on an attribute the element names twice
+ *            (the parser keeps the first); not `value=` on <input> (the default value; bind
+ *            `.value`). It stands in for eslint-plugin-lit (#3047: binding-positions,
+ *            no-duplicate-template-bindings, no-value-attribute) without eslint as a peer.
  *          A template is a tagged template whose tag is `html`, `svg` or `mathml` from lit-html
  *          (`lit-html`, the only entry its package exports for them): a named import under any local name, a
  *          namespace import (`lit.html`), or a const alias of either; render() the same way.
@@ -46,11 +53,13 @@
  *          LIT-CONTAINER compares elements, not spellings: the root of the expression resolves
  *          through scope analysis to its variable, `this` to its class; a computed member
  *          (`el['textContent']`) is a writer, an insertion beside it (beforebegin, afterend) not.
- *          Files that do not import lit-html are never read by LIT-URL, LIT-ESC and LIT-CONTAINER.
+ *          Files that do not import lit-html are never read by LIT-URL, LIT-ESC, LIT-CONTAINER and LIT-BINDING.
  * Blind:   LIT-URL: an attributeName that is itself bound; a write outside the template text (a
  *          directive or ref() callback calling setAttribute, `el.href = v`); `style=${...}`
  *          (prose rule in the docs; CSP covers script, not CSS); an alias made by reassignment
- *          or destructuring; raw-text elements (`<style>`, `<textarea>`) are read as markup.
+ *          or destructuring; `<style>` content is read as markup (`<textarea>` content is text).
+ *          LIT-BINDING: markup the parser repairs (no-invalid-html is not checked);
+ *          `contenteditable` set by a binding or by code.
  *          LIT-ESC: esc() called in a helper whose result is bound; a callback whose result lit
  *          renders counts only as the argument of map/flatMap/repeat with esc() in what it
  *          returns (#3050) - any other function in a binding is a handler and stays silent. LIT-CONTAINER: the container
@@ -123,9 +132,10 @@ const WRITTEN_PROPERTIES = new Set(['innerHTML', 'outerHTML', 'textContent', 'in
  * @typedef {'tags' | 'namespaces' | 'render' | 'safeUrl'} Kind
  * @typedef {{ tags: Set<string>, namespaces: Set<string>, render: Set<string>, safeUrl: Set<string>,
  *   vars: Record<Kind, Set<unknown>>, resolve: (id: any) => unknown, imports: { kind: Kind, id: any }[] }} LitNames
- * @typedef {{ name: string, attrs: Map<string, string> }} Tag
- * @typedef {{ attr: string, tag: Tag, parts: (string | number)[] }} Value
- * @typedef {{ index: number, value: Value | null }} Binding
+ * @typedef {{ name: string, attrs: Map<string, string>, names: string[] }} Tag
+ * @typedef {{ attr: string, tag: Tag, parts: (string | number)[], repeated: boolean }} Value
+ * @typedef {'text' | 'attribute' | 'element' | 'tag-name' | 'attribute-name' | 'comment' | 'template' | 'textarea' | 'contenteditable'} Place
+ * @typedef {{ index: number, value: Value | null, place: Place }} Binding
  */
 
 /**
@@ -137,13 +147,16 @@ const WRITTEN_PROPERTIES = new Set(['innerHTML', 'outerHTML', 'textContent', 'in
  */
 const templateStrings = (node) => node.quasi.quasis.map((/** @type {any} */ q) => q.value.cooked ?? q.value.raw);
 
+// Elements whose content lit does not keep parts in (lit.dev, "Valid expression locations").
+const INERT_CONTENT = new Set(['template', 'textarea']);
+
 /**
- * Where each binding of a template sits, read the way lit reads it: a small state machine over
- * the static strings (text, comment, tag, attribute name, attribute value). A binding in text or
- * a comment is text; a binding in an attribute value belongs to that value, whose parts (static
- * text and binding numbers) and tag (with its static attributes) come along. Only bindings in a
- * value carry one; the regex before this read `href=` in running text as an attribute.
- * @param {string[]} quasis the static strings, cooked (templateStrings)
+ * Where each binding of a template sits, read with a small HTML state machine over the static
+ * strings: an attribute value (with its attribute, element and the value's parts), text, an
+ * element binding (`<p ${ref()}>`), or a place where lit keeps no part - a tag or attribute
+ * name, a comment, or the content of <template>, <textarea> or a contenteditable element (the
+ * content of <textarea> is raw text: no tag inside it opens).
+ * @param {string[]} quasis
  * @returns {Binding[]}
  */
 function templateBindings(quasis) {
@@ -158,6 +171,15 @@ function templateBindings(quasis) {
   /** @type {string | null} */
   let pending = null;
   let quote = '';
+  // The element whose content lit does not update, and how deep its own name is nested in it.
+  /** @type {{ name: string, place: Place, depth: number } | null} */
+  let inert = null;
+  // A value for the attribute just named; repeated when the element named it before.
+  const newValue = () => {
+    const attr = pending ?? '';
+    const named = (tag?.names ?? []).filter((n) => n === attr.toLowerCase()).length;
+    return { attr, tag: /** @type {Tag} */ (tag), parts: [], repeated: named > 1 };
+  };
   /** @param {string} c */
   const addStatic = (c) => {
     const parts = /** @type {Value} */ (value).parts;
@@ -169,28 +191,50 @@ function templateBindings(quasis) {
     value = null;
     pending = null;
   };
+  // An attribute without a value (`<div contenteditable>`) is known once the next one starts.
+  const endBare = () => {
+    if (tag && pending !== null && !tag.attrs.has(pending.toLowerCase())) tag.attrs.set(pending.toLowerCase(), '');
+    pending = null;
+  };
+  /** The tag just closed with `>`: open or close an inert region. */
+  const closeTag = () => {
+    const tagName = (tag?.name ?? '').toLowerCase();
+    const closing = tagName.startsWith('/');
+    const bare = closing ? tagName.slice(1) : tagName;
+    if (inert) {
+      if (bare === inert.name) inert.depth += closing ? -1 : 1;
+      if (inert.depth === 0) inert = null;
+      return;
+    }
+    if (closing || !tag) return;
+    const editable = tag.attrs.get('contenteditable');
+    if (INERT_CONTENT.has(bare)) inert = { name: bare, place: /** @type {Place} */ (bare), depth: 1 };
+    else if (editable !== undefined && editable.toLowerCase() !== 'false') inert = { name: bare, place: 'contenteditable', depth: 1 };
+  };
   quasis.forEach((text, q) => {
     for (let i = 0; i < text.length; i++) {
       const c = text[i];
       if (mode === 'text') {
-        if (text.startsWith('<!--', i)) { mode = 'comment'; i += 3; }
-        else if (c === '<' && /[a-z/]/i.test(text[i + 1] ?? '')) { mode = 'tagname'; tag = { name: '', attrs: new Map() }; }
+        if (inert?.name === 'textarea') {
+          if (text.slice(i, i + 10).toLowerCase() === '</textarea') { mode = 'tagname'; tag = { name: '', attrs: new Map(), names: [] }; }
+        } else if (text.startsWith('<!--', i)) { mode = 'comment'; i += 3; }
+        else if (c === '<' && /[a-z/]/i.test(text[i + 1] ?? '')) { mode = 'tagname'; tag = { name: '', attrs: new Map(), names: [] }; }
       } else if (mode === 'comment') {
         if (text.startsWith('-->', i)) { mode = 'text'; i += 2; }
       } else if (mode === 'tagname') {
         if (/[\s>]/.test(c) || (c === '/' && tag?.name)) { mode = 'tag'; i--; } else if (tag) tag.name += c;
       } else if (mode === 'tag') {
-        if (c === '>') { mode = 'text'; pending = null; }
+        if (c === '>') { endBare(); closeTag(); mode = 'text'; }
         else if (c === '=' && pending !== null) mode = 'before';
-        else if (!/[\s/]/.test(c)) { name = c; pending = null; mode = 'attrname'; }
+        else if (!/[\s/]/.test(c)) { endBare(); name = c; mode = 'attrname'; }
       } else if (mode === 'attrname') {
-        if (c === '=') { pending = name; mode = 'before'; }
-        else if (/[\s/>]/.test(c)) { pending = name; mode = 'tag'; i--; }
+        if (c === '=') { pending = name; tag?.names.push(name.toLowerCase()); mode = 'before'; }
+        else if (/[\s/>]/.test(c)) { pending = name; tag?.names.push(name.toLowerCase()); mode = 'tag'; i--; }
         else name += c;
       } else if (mode === 'before') {
         if (/\s/.test(c)) continue;
-        if (c === '>') { mode = 'text'; pending = null; continue; }
-        value = { attr: pending ?? '', tag: /** @type {Tag} */ (tag), parts: [] };
+        if (c === '>') { endBare(); closeTag(); mode = 'text'; continue; }
+        value = newValue();
         quote = c === '"' || c === "'" ? c : '';
         if (!quote) addStatic(c);
         mode = 'value';
@@ -201,14 +245,23 @@ function templateBindings(quasis) {
     }
     if (q === quasis.length - 1) return;
     if (mode === 'before') {
-      value = { attr: pending ?? '', tag: /** @type {Tag} */ (tag), parts: [] };
+      value = newValue();
       quote = '';
       mode = 'value';
     }
+    /** @type {Place} */
+    let place = 'text';
+    if (mode === 'value') place = 'attribute';
+    else if (mode === 'comment') place = 'comment';
+    else if (mode === 'tagname' || (mode === 'text' && !inert && /<\/?$/.test(text))) place = 'tag-name';
+    else if (mode === 'attrname') place = 'attribute-name';
+    // In a tag, a binding followed by a name character or `=` is part of an attribute name.
+    else if (mode === 'tag') place = /^[^\s/>]/.test(quasis[q + 1] ?? '') ? 'attribute-name' : 'element';
+    if (inert && place !== 'tag-name') place = inert.place;
     if (mode === 'value' && value) {
       /** @type {Value} */ (value).parts.push(q);
-      bindings.push({ index: q, value });
-    } else bindings.push({ index: q, value: null });
+      bindings.push({ index: q, value, place });
+    } else bindings.push({ index: q, value: null, place });
   });
   return bindings;
 }
@@ -471,6 +524,44 @@ export const litUrl = {
         // safeUrl('') is '', so a second binding would choose the scheme.
         if (typeof following === 'number') report(following, 'a second binding in the same URL value can choose the scheme (safeUrl() of an empty value is empty); build the whole URL first and bind it once through safeUrl().');
         else if (typeof after === 'string' && after.trim() !== '' && !SAFE_SUFFIX.test(after)) report(start, `safeUrl() checks only its own value, and the static text "${after}" after it can turn a relative URL into a scheme (javascript + :alert(1)); bind the whole URL through safeUrl(), or follow it directly with a path, query or fragment.`);
+      }
+    };
+    return {
+      Program(/** @type {any} */ node) { names = litNames(node, context); },
+      VariableDeclarator(/** @type {any} */ node) { defer.alias(node); },
+      TaggedTemplateExpression(/** @type {any} */ node) { defer.later(() => check(node)); },
+      'Program:exit'() { defer.run(); },
+    };
+  },
+};
+
+/** @type {Partial<Record<Place, string>>} */
+const NO_PART = {
+  'tag-name': 'a binding where a tag name belongs: lit keeps no part there (it throws in development, renders a broken tag in production). Choose the tag in code and write each template out.',
+  'attribute-name': 'a binding where an attribute name belongs: lit keeps no part there. Bind the value of a fixed attribute, or a property (.name=${v}).',
+  comment: 'a binding inside an HTML comment is never updated (lit renders its marker); take it out of the comment or delete it.',
+  template: 'a binding inside <template> content: lit does not reach into it. Render the content with lit where it is shown.',
+  textarea: 'a binding inside <textarea> content: the first edit by the user breaks lit\'s part. Bind .value=${live(v)} on the textarea.',
+  contenteditable: 'a binding inside a contenteditable element: an edit by the user breaks lit\'s parts. Bind .innerText or keep the editable element free of bindings.',
+};
+
+export const litBinding = {
+  create(/** @type {any} */ context) {
+    /** @type {LitNames} */
+    let names = litNames({ body: [] });
+    const defer = deferred(() => names);
+    /** @param {any} node */
+    const check = (node) => {
+      if (!isTemplate(node, names)) return;
+      const expressions = node.quasi.expressions;
+      /** @param {number} index @param {string} message */
+      const report = (index, message) => context.report({ node: expressions[index], message: `LIT-BINDING: ${message}` });
+      for (const { index, value, place } of templateBindings(templateStrings(node))) {
+        const problem = NO_PART[place];
+        if (problem) { report(index, problem); continue; }
+        if (!value) continue;
+        if (value.repeated) report(index, `${value.attr} appears twice on <${value.tag.name}>; the HTML parser keeps the first, so lit cannot bind the second. Keep one.`);
+        else if (/^value$/i.test(value.attr) && /^input$/i.test(value.tag.name)) report(index, 'value= on <input> is the default value: once the user types, a new value no longer shows. Bind the property: .value=${live(v)}.');
       }
     };
     return {

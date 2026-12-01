@@ -630,6 +630,8 @@ export const RULES = [
   { rule: 'lit-url', tag: 'LIT-URL', on: ['public/**'], selectors: [], code: true },
   { rule: 'lit-esc', tag: 'LIT-ESC', on: ['public/**'], selectors: [], code: true },
   { rule: 'lit-container', tag: 'LIT-CONTAINER', on: ['public/**'], selectors: [], code: true },
+  // #3047: bindings where lit keeps no part (lit.dev, "Valid expression locations").
+  { rule: 'lit-binding', tag: 'LIT-BINDING', on: ['public/**'], selectors: [], code: true },
 ];
 
 const RIGHTS_RULES = ['rights-sql', 'rights-module', 'rights-row'];
