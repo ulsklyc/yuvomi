@@ -31,6 +31,10 @@ import { test, before, beforeEach, afterEach, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { startHarness, openPage, clickPastDeadTime } from './document-guards-harness.js';
 
+// The page-side `import(path)` calls are browser URLs, but test:db-isolation
+// cannot tell them from a Node import that might reach server/db.js.
+process.env.DB_PATH = process.env.DB_PATH || ':memory:';
+
 const LOCALE = 'en';
 const MANAGER = '#shared-modal-overlay #quick-link-manage-list';
 const FORM = '#shared-modal-overlay .quick-link-form';

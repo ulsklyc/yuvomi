@@ -30,6 +30,10 @@ import { createRequire } from 'node:module';
 import { readFileSync } from 'node:fs';
 import { startHarness, openPage, gotoRoute } from './document-guards-harness.js';
 
+// The page-side `import(path)` calls are browser URLs, but test:db-isolation
+// cannot tell them from a Node import that might reach server/db.js.
+process.env.DB_PATH = process.env.DB_PATH || ':memory:';
+
 const require = createRequire(import.meta.url);
 // Als Quelltext ueber CDP, nicht per `addScriptTag`: die CSP der App laesst kein
 // eingefuegtes Inline-Skript zu, `Runtime.evaluate` unterliegt ihr nicht.

@@ -18,6 +18,10 @@ import assert from 'node:assert/strict';
 import { startHarness } from './document-guards-harness.js';
 import { openComponentPage } from './component-harness.js';
 
+// The page-side `import(path)` calls are browser URLs, but test:db-isolation
+// cannot tell them from a Node import that might reach server/db.js.
+process.env.DB_PATH = process.env.DB_PATH || ':memory:';
+
 const MODULE = '/components/quick-links-manager.js';
 const LIST = '/api/v1/quick-links';
 
