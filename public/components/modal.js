@@ -2356,6 +2356,18 @@ export function openModal({
   _follow(dialogController, _pageSignal);
   const lifecycle = { signal: dialogController.signal };
   const markup = () => (typeof content === 'function' ? content(lifecycle) : content);
+  // EIN WERFENDER RUMPF HINTERLAESST NICHTS (pr-reviewer, Phase 3 P3): die
+  // Scroll-Sperre steht schon, ein Dialog noch nicht - sie geht mit dem Fehler.
+  /** @type {string} */
+  let bodyMarkup;
+  try {
+    bodyMarkup = stage ? '' : markup();
+  } catch (error) {
+    dialogController.abort(DIALOG_CLOSED);
+    document.body.style.overflow = '';
+    previouslyFocused = null;
+    throw error;
+  }
   const html = `
     <dialog class="modal-overlay" id="shared-modal-overlay" aria-labelledby="shared-modal-title">
       <div class="modal-overlay__scrim" aria-hidden="true"></div>
@@ -2370,7 +2382,7 @@ export function openModal({
           </div>
         </div>
         <div class="modal-panel__body">
-          ${stage ? '' : markup()}
+          ${bodyMarkup}
         </div>
       </div>
     </dialog>`;
@@ -2389,8 +2401,15 @@ export function openModal({
 
   // EIN RENDERER ZEICHNET DEN RUMPF (ModalOptions.mount): jetzt, vor Fusszeile,
   // Symbolen, Erstfokus, Dirty-Basis und onSave - sie sehen ihn wie `content`.
+  // Wirft er, geht der halb geoeffnete Dialog wieder (Overlay, Scroll-Sperre,
+  // Fokus, Signal), und der Fehler gehoert dem Aufrufer.
   if (!stage && typeof mount === 'function') {
-    mount(/** @type {HTMLElement} */ (/** @type {HTMLElement} */ (activeOverlay).querySelector('.modal-panel__body')), lifecycle);
+    try {
+      mount(/** @type {HTMLElement} */ (/** @type {HTMLElement} */ (activeOverlay).querySelector('.modal-panel__body')), lifecycle);
+    } catch (error) {
+      _doClose(activeOverlay);
+      throw error;
+    }
   }
 
   // VOR JEDEM ANDEREN LISTENER AUF DIESEM KNOTEN: die Totzeit schluckt einen
