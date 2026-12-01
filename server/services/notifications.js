@@ -22,7 +22,7 @@ import { reminderTargetPublicSql, visibleWhere } from '../authorize/index.ts';
 import { withoutGoneEvents } from './reminder-deleted-occurrence.js';
 import { syncAllPreventionReminders } from './prevention-reminders.js';
 import { syncAllFastingReminders } from './fasting-reminders.js';
-import { remindAtCompareKey, remindAtUtcSql } from '../utils/reminder-schedule.js';
+import { openTaskReminderSql, remindAtCompareKey, remindAtUtcSql } from '../utils/reminder-schedule.js';
 
 const log = createLogger('Notifications');
 const APP_NAME = 'Yuvomi';
@@ -518,6 +518,29 @@ export async function processDueNotifications({
     log.error('Prevention reminder sync failed:', err?.message || err);
   }
 
+  // EINE ERLEDIGTE ODER ABGELEGTE AUFGABE ERINNERT NICHT. Eine Erinnerung, die
+  // faellig wurde, waehrend die Aufgabe zu war, gilt als verpasst: sie wird hier
+  // verworfen (`dismissed`, wie vom Aufrufer per Hand), nicht nur uebersprungen.
+  // Eine uebersprungene Zeile behielte `pushed_at = NULL` und ginge beim
+  // Wiederoeffnen der Aufgabe sofort raus - und `/pending` zeigte sie als Toast.
+  // Eine Erinnerung, die noch nicht faellig ist, bleibt unberuehrt: wird die
+  // Aufgabe vor der Faelligkeit wieder geoeffnet, kommt sie zur Faelligkeit.
+  // `openTaskReminderSql()` (utils/reminder-schedule.js) haelt die Bedingung
+  // fuer die Lesewege und fuer die Abfrage unten.
+  try {
+    activeDb.prepare(`
+      UPDATE reminders SET dismissed = 1
+      WHERE dismissed = 0 AND pushed_at IS NULL AND entity_type = 'task'
+        AND ${remindAtUtcSql('remind_at')} <= ?
+        AND EXISTS (
+          SELECT 1 FROM tasks
+          WHERE id = reminders.entity_id AND (status = 'done' OR archived_at IS NOT NULL)
+        )
+    `).run(remindAtCompareKey(nowIso));
+  } catch (err) {
+    log.error('Done-task reminder sweep failed:', err instanceof Error ? err.message : err);
+  }
+
   const dueStatement = activeDb.prepare(`
     SELECT r.id, r.created_by, r.entity_type, r.entity_id, r.remind_at, r.assigned_from,
       -- Sieht JEDER das Ziel dieser Zeile? Davon haengt ab, ob sie in einen
@@ -615,7 +638,11 @@ export async function processDueNotifications({
       -- Meldung mit Titel "Aufgaben" und LEEREM Text - entity_title ist bei
       -- einer verwaisten Zeile NULL, und reminderPayload() reicht ihn direkt
       -- als Body durch. routes/reminders.js#/pending traegt denselben Riegel.
-      AND (r.entity_type != 'task'  OR EXISTS (SELECT 1 FROM tasks           WHERE id = r.entity_id))
+      -- Eine Aufgabe muss es nicht nur geben, sie muss auch offen sein (#2721):
+      -- das Aufraeumen oben laeuft einmal je Lauf, diese Bedingung auch in der
+      -- Frage vor jedem Senden (dueNow), also auch fuer eine Aufgabe, die erst
+      -- waehrend des Versands abgehakt wird.
+      AND ${openTaskReminderSql('r')}
       AND (r.entity_type != 'event' OR EXISTS (SELECT 1 FROM calendar_events WHERE id = r.entity_id))
       -- Kein Titel an jemanden, der die Zeile nicht sieht - dieselbe Klausel
       -- wie in routes/reminders.js#/pending (authorize/rows/reminders.ts).

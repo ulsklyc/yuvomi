@@ -65,7 +65,7 @@ function makeDb({ withNotificationTables = true } = {}) {
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       title TEXT NOT NULL,
       created_by INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-      visibility TEXT NOT NULL DEFAULT 'all'
+      visibility TEXT NOT NULL DEFAULT 'all', status TEXT NOT NULL DEFAULT 'open', archived_at TEXT
     );
     CREATE TABLE task_assignments (task_id INTEGER NOT NULL, user_id INTEGER NOT NULL);
     CREATE TABLE calendar_events (
@@ -862,6 +862,27 @@ test('a reminder deleted while an earlier one is sending is not sent (#2942)', a
 
   assert.deepEqual(pushes, [1], 'only the first reminder goes out');
   assert.deepEqual(deliveryRows(db, 2), []);
+  assert.notEqual(pushedAt(db, 1), null);
+});
+
+test('a task ticked off while an earlier reminder is sending does not remind (#2721)', async () => {
+  // Das Aufraeumen erledigter Aufgaben laeuft einmal am Anfang des Laufs. Hakt
+  // jemand die Aufgabe ab, waehrend der Lauf noch auf den ersten Push wartet,
+  // muss die Frage vor dem Senden das sehen, sonst geht die Erinnerung doch raus.
+  const { createNotificationChannelStore } = await import('../server/services/notification-channels.js');
+  const db = makeDb();
+  const store = createNotificationChannelStore({ db });
+  db.prepare("INSERT INTO tasks (id, title, created_by) VALUES (1, 'Eins', 1), (2, 'Zwei', 2)").run();
+  db.prepare("INSERT INTO push_subscriptions (user_id, endpoint, p256dh, auth) VALUES (1, 'https://push/a', 'p', 'a'), (2, 'https://push/b', 'p', 'a')").run();
+  db.prepare("INSERT INTO reminders (id, entity_type, entity_id, remind_at, created_by) VALUES (1, 'task', 1, ?, 1), (2, 'task', 2, ?, 2)")
+    .run(earlierIso(), pastIso());
+
+  const { pushes } = await runWhileSending(db, store, () => {
+    db.prepare("UPDATE tasks SET status = 'done' WHERE id = 2").run();
+  });
+
+  assert.deepEqual(pushes, [1], 'the ticked-off task does not remind');
+  assert.equal(pushedAt(db, 2), null);
   assert.notEqual(pushedAt(db, 1), null);
 });
 

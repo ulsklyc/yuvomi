@@ -59,6 +59,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   Before, synchronization followed the sign-in discovery to the user's own root folder and
   silently used that instead: the configured calendar never appeared in the selection, and
   one that was selected was switched off as if it had vanished. Thanks to @CloudCorpRecords for the fix (#2529).
+- **A done or archived task no longer reminds.** Ticking a task off or archiving it did not stop
+  its reminders: the toast and the bell in the app (`GET /reminders/pending`) and the push
+  notification and channel delivery still sent them, while the notifications the apps schedule
+  ahead of time (`GET /reminders/upcoming`) already left such tasks out. All three now do. A
+  reminder that came due while the task was done or archived counts as missed: reopening the task
+  later does not send it. A reminder that is not due yet comes back when the task is reopened
+  before its time. Thanks to @chris-david-scholz for the fix (#2721).
 
 ## [2.97.0] - 2026-11-30
 
