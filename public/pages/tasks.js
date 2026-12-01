@@ -2996,7 +2996,8 @@ async function handleFormSubmit(e, { container = null, onChanged = () => loadTas
   if (readOnly()) return;
   const form      = e.target;
   const errorEl   = document.getElementById('task-form-error');
-  const submitBtn = document.getElementById('task-submit-btn');
+  // The form always renders its submit button; the save paths below use it unguarded.
+  const submitBtn = /** @type {HTMLButtonElement} */ (document.getElementById('task-submit-btn'));
   const taskId    = document.getElementById('task-id').value;
 
   // Alle required-Felder sofort validieren (auch unberührte)
