@@ -40,7 +40,7 @@ const router = express.Router();
  * A path id as the number the schema checked: plain decimal digits with an
  * optional minus, at most MAX_PATH_ID (validateRequest(), #2810). `0`, `-0`
  * and `-1` find no subscription, category or payment method (404), a leading zero reaches the row.
- * @param {ReturnType<typeof import('../db.js').get>} req
+ * @param {any} req
  * @param {string} [name]
  * @returns {number}
  */
@@ -398,7 +398,7 @@ function writeLinkedBooking(row, budgetCur, amount) {
  * `any` wie vor dem Umzug auf withTx: die beiden Zweige liefern verschiedene
  * Formen, und der Aufrufer prueft `row` bzw. `needs` (wie
  * runTransaction() in services/calendar-occurrence-overrides.js).
- * @returns {ReturnType<typeof import('../db.js').get>}
+ * @returns {any}
  */
 const applyBooking = (id, fetched) => withTx(db.get(), () => {
   const row = loadSubscription(id);

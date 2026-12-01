@@ -817,7 +817,7 @@ router.post('/', refuseUploadWithoutDocumentsWrite, validateRequest(), async (re
       return sendValidationErrors(res, checksNow);
     }
     // Das Modul-Gate gilt am Schreiben (#2947): dieselbe Absage wie am Eingang.
-    const gateNow = gateRefusalNow(db.get(), req);
+    const gateNow = gateRefusalNow(database, req);
     if (gateNow) {
       if (stagedUpload) await cleanupStagedUpload(database, stagedUpload);
       return gateNow(res);
@@ -1181,7 +1181,7 @@ router.put('/:id', refuseUploadWithoutDocumentsWrite, validateRequest(), async (
       if (!row) return refuse((r) => sendEventGone(r));
       // Modul-Gate und Bearbeitungsrecht, wie sie JETZT stehen (#2947): beim
       // zweiten Lauf nach dem Upload sonst noch der Stand vom Eingang.
-      const gate = gateRefusalNow(db.get(), req);
+      const gate = gateRefusalNow(database, req);
       if (gate) return refuse(gate);
       if (!mayEditEventNow(req, row)) {
         return refuse((r) => sendNotOwner(r));

@@ -594,8 +594,8 @@ function webdavChangeNeedsVerification(body, existing, current, proposed) {
 }
 
 router.put('/storage/config', requireAdmin, validateRequest(), async (req, res) => {
-  const database = db.get();
   try {
+    const database = db.get();
     // `selected_upload_backend` (one of DOCUMENT_UPLOAD_BACKENDS),
     // `confirm_existing_access` and `clear_password` (booleans) are the
     // schema's checks (#2810); the service checks the backend again.
@@ -702,7 +702,8 @@ router.post('/storage/test', requireAdmin, validateRequest(), async (req, res) =
 });
 
 router.get('/meta/options', validateRequest(), (req, res) => {
-  const dmsAccounts = db.get().prepare('SELECT id, name, provider FROM dms_accounts ORDER BY name COLLATE NOCASE').all();
+  const database = db.get();
+  const dmsAccounts = database.prepare('SELECT id, name, provider FROM dms_accounts ORDER BY name COLLATE NOCASE').all();
   res.json({
     data: {
       categories: CATEGORIES,
@@ -711,7 +712,7 @@ router.get('/meta/options', validateRequest(), (req, res) => {
       max_file_size: MAX_FILE_BYTES,
       allowed_mime_types: Array.from(ALLOWED_MIME),
       storage_providers: ['local', 'external'],
-      active_upload_backend: getActiveUploadBackend(db.get()),
+      active_upload_backend: getActiveUploadBackend(database),
       // Der Client blendet Deep-Links in die (admin-only) Dokument-Einstellungen
       // nur ein, wenn sie auch erreichbar sind - kein toter Link für Mitglieder.
       is_admin: isAdminRequest(req),
@@ -1048,8 +1049,8 @@ router.put('/folders/:id', validateRequest(), (req, res) => {
 
 router.delete('/folders/:id', validateRequest(), async (req, res) => {
   let deletionLock = null;
-  const database = db.get();
   try {
+    const database = db.get();
     const id = pathId(req);
     if (!Number.isInteger(id) || id <= 0) {
       return res.status(400).json({ error: 'Invalid folder id.', code: 400 });
@@ -1684,8 +1685,9 @@ router.delete('/:id', validateRequest(), async (req, res) => {
     if (documentDeleteIsActive(id)) return documentDeletionInProgress(res);
     lockDocumentDeletes([id]);
     lockedId = id;
-    await deleteDocumentContent(db.get(), existing);
-    db.get().prepare('DELETE FROM family_documents WHERE id = ?').run(id);
+    const database = db.get();
+    await deleteDocumentContent(database, existing);
+    database.prepare('DELETE FROM family_documents WHERE id = ?').run(id);
     removeDocumentExpiryReminder(id);
     res.status(204).end();
   } catch (err) {

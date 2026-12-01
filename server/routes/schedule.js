@@ -99,7 +99,7 @@ const mineOrAdmin = (req, userId) => isAdminRequest(req) || actorId(req) === use
  * @param {'body' | 'query'} place
  */
 export function refuseForeignOwner(place) {
-  /** @param {ReturnType<typeof import('../db.js').get>} req @param {ReturnType<typeof import('../db.js').get>} res @param {() => void} next */
+  /** @param {any} req @param {any} res @param {() => void} next */
   return function refuseForeignOwnerMiddleware(req, res, next) {
     if (isAdminRequest(req)) return next();
     const raw = req[place]?.user_id;

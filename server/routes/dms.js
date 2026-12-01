@@ -231,8 +231,8 @@ router.post('/link', validateRequest(), async (req, res) => {
 });
 
 router.post('/push', validateRequest(), async (req, res) => {
-  const database = db.get();
   try {
+    const database = db.get();
     const account = getAccount(Number(req.body.account_id));
     if (!account) return res.status(404).json({ error: 'DMS account not found.', code: 404, reason: 'dms_account_not_found' });
     const docId = Number(req.body.document_id);

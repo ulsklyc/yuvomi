@@ -940,17 +940,17 @@ router.put('/:id', validateRequest(), (req, res) => {
   try {
     const database = db.get();
     const id    = pathId(req);
-    const entry = db.get().prepare('SELECT * FROM budget_entries WHERE id = ?').get(id);
+    const entry = database.prepare('SELECT * FROM budget_entries WHERE id = ?').get(id);
     if (!entry) return res.status(404).json({ error: 'Entry not found', code: 404 });
-    if (!mayEdit(req, entry) || (entry.transfer_entry_id && !mayEdit(req, transferPair(db.get(), entry)))) return res.status(403).json({ error: 'You cannot modify this entry.', code: 403 });
+    if (!mayEdit(req, entry) || (entry.transfer_entry_id && !mayEdit(req, transferPair(database, entry)))) return res.status(403).json({ error: 'You cannot modify this entry.', code: 403 });
 
     if (req.body.transfer_entry_id !== undefined) return refuse(res, [refusal('transfer_invalid', 'transfer_entry_id is read-only.')]);
     if (entry.transfer_entry_id) {
-      const partner = transferPair(db.get(), entry);
+      const partner = transferPair(database, entry);
       const recurrenceFields = ['is_recurring', 'recurrence_interval', 'recurrence_interval_count', 'recurrence_virtual', 'recurrence_confirm', 'recurrence_rule'];
       if (recurrenceFields.some((key) => req.body[key] !== undefined && req.body[key] !== entry[key])) return refuse(res, [refusal('transfer_series_required', 'Change transfer recurrence through the paired series.')]);
       if (req.body.amount !== undefined && !(Number(req.body.amount) * entry.amount > 0)) return refuse(res, [refusal('entry_amount_invalid', 'A transfer must retain its direction and a nonzero amount.')]);
-      if (req.body.category !== undefined && !db.get().prepare('SELECT 1 FROM budget_categories WHERE key = ? AND type = ?').get(req.body.category, entry.amount > 0 ? 'income' : 'expense')) return refuse(res, [refusal('entry_category_invalid', 'Invalid transfer category.')]);
+      if (req.body.category !== undefined && !database.prepare('SELECT 1 FROM budget_categories WHERE key = ? AND type = ?').get(req.body.category, entry.amount > 0 ? 'income' : 'expense')) return refuse(res, [refusal('entry_category_invalid', 'Invalid transfer category.')]);
       if (req.body.account_id !== undefined && (!req.body.account_id || Number(req.body.account_id) === partner.account_id)) return refuse(res, [refusal('entry_account_invalid', 'Choose two different accounts.')]);
       const accountRef = validateAccountRef(req.body.account_id ?? entry.account_id, budgetFilter(req, 'e', { scoped: false }));
       if (accountRef.error) return refuse(res, [refusal('entry_account_invalid', accountRef.error)]);
@@ -972,7 +972,7 @@ router.put('/:id', validateRequest(), (req, res) => {
     const strangers = responsibleNonMembers(id, req.body.responsible_user_ids);
     if (strangers.length) return refuse(res, [refusal('entry_responsible_invalid', nonMemberMessage(strangers))]);
     const { title, amount, category, subcategory: requestedSubcategory, date, is_recurring, recurrence_rule } = req.body;
-    const linkedPayment = db.get().prepare(`
+    const linkedPayment = database.prepare(`
       SELECT * FROM budget_loan_payments WHERE budget_entry_id = ?
     `).get(id);
     // Währung je Darlehen (#582): Der Budget-Eintrag steht in Budget-Währung, die
@@ -980,7 +980,7 @@ router.put('/:id', validateRequest(), (req, res) => {
     // deshalb über den festen Kurs des Darlehens um - sonst würde ein Edit des
     // Eintrags die Restschuld eines Fremdwährungs-Darlehens verfälschen.
     const linkedLoan = linkedPayment
-      ? db.get().prepare('SELECT total_amount, currency, exchange_rate, direction FROM budget_loans WHERE id = ?').get(linkedPayment.loan_id)
+      ? database.prepare('SELECT total_amount, currency, exchange_rate, direction FROM budget_loans WHERE id = ?').get(linkedPayment.loan_id)
       : null;
     // Richtung (#638/#859): Das Vorzeichen des Eintrags gehört dem Darlehen, nicht
     // dem Request. Eine Rate auf einen aufgenommenen Kredit ist eine Ausgabe und
@@ -1011,7 +1011,7 @@ router.put('/:id', validateRequest(), (req, res) => {
       if (!(linkedPaymentAmount > 0)) {
         return refuse(res, [refusal('entry_amount_invalid', 'Amount must be greater than zero.')]);
       }
-      const otherPaid = db.get().prepare(`
+      const otherPaid = database.prepare(`
         SELECT COALESCE(SUM(amount), 0) AS total
         FROM budget_loan_payments
         WHERE loan_id = ? AND id != ?
@@ -1072,7 +1072,7 @@ router.put('/:id', validateRequest(), (req, res) => {
     // (deletion lock) or 403 (no documents access, #1358) must leave every
     // requested field unchanged, not only the link table.
     if (req.body.attachment_document_ids !== undefined) {
-      assertDocumentLinkTargetsAvailable(db.get(), req.body.attachment_document_ids, documentViewer(req));
+      assertDocumentLinkTargetsAvailable(database, req.body.attachment_document_ids, documentViewer(req));
     }
 
     // DER RHYTHMUS STEHT AM ANKER und gilt fuer die ganze Serie - auch wenn er
@@ -1084,18 +1084,18 @@ router.put('/:id', validateRequest(), (req, res) => {
     // Raster stehen, und der Monatsaufruf legte die des neuen daneben.
     const finalRrule = recurrence_rule !== undefined ? (recurrence_rule || null) : entry.recurrence_rule;
     const runningSeries = entry.is_recurring && finalRecurring && entry.recurrence_parent_id == null
-      && db.get().prepare('SELECT 1 FROM budget_series WHERE anchor_id = ?').get(id);
+      && database.prepare('SELECT 1 FROM budget_series WHERE anchor_id = ?').get(id);
     const gridChanged = Boolean(runningSeries) && (
       finalInterval !== entry.recurrence_interval
       || finalCount !== entry.recurrence_interval_count
       || finalVirtual !== entry.recurrence_virtual
       || finalRrule !== entry.recurrence_rule);
-    const cutoffDate = gridChanged ? todayKey(db.get()) : null;
+    const cutoffDate = gridChanged ? todayKey(database) : null;
 
-    withTx(db.get(), () => {
-      if (gridChanged) freezeSeriesPast(db.get(), id, cutoffDate);
+    withTx(database, () => {
+      if (gridChanged) freezeSeriesPast(database, id, cutoffDate);
 
-      db.get().prepare(`
+      database.prepare(`
         UPDATE budget_entries
         SET title                  = COALESCE(?, title),
             amount                 = ?,
@@ -1131,10 +1131,10 @@ router.put('/:id', validateRequest(), (req, res) => {
         id
       );
 
-      if (entry.transfer_entry_id) mirrorTransfer(db.get(), id);
+      if (entry.transfer_entry_id) mirrorTransfer(database, id);
 
       if (linkedPayment) {
-        db.get().prepare(`
+        database.prepare(`
           UPDATE budget_loan_payments
           SET amount = COALESCE(?, amount),
               paid_date = COALESCE(?, paid_date)
@@ -1148,9 +1148,9 @@ router.put('/:id', validateRequest(), (req, res) => {
       }
 
       if (gridChanged) {
-        db.get().prepare('DELETE FROM budget_entries WHERE recurrence_parent_id = ? AND date >= ?')
+        database.prepare('DELETE FROM budget_entries WHERE recurrence_parent_id = ? AND date >= ?')
           .run(id, cutoffDate);
-        db.get().prepare('UPDATE budget_series SET grid_from = ? WHERE anchor_id = ?').run(cutoffDate, id);
+        database.prepare('UPDATE budget_series SET grid_from = ? WHERE anchor_id = ?').run(cutoffDate, id);
       }
     });
 
