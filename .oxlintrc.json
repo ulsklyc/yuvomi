@@ -436,6 +436,17 @@
             "message": "MODAL-TOKEN: a dialog that opens or closes after an answer takes the dialog handle of components/modal.js (openModal() returns { signal, close(), isOpen() }; onSave(panel, { signal }); beginModalOpen() before it opens), not the token captureOpenContext()/isModalContextCurrent(). The baseline only sinks: Phase 4 migrates pages to the dialog handle."
           }
         ],
+        "yv/shell-global": [
+          "error",
+          {
+            "selector": "MemberExpression[object.type='Identifier'][object.name=/^(window|globalThis|self)$/][computed=false][property.name=/^(yuvomi|oikos)$/]",
+            "message": "SHELL-GLOBAL: import the shell (public/shell/navigation.ts, modules.ts, theme.ts; toasts from utils/toast-show.js) instead of window.yuvomi. The baseline only sinks: each page moves in its Phase 4 window."
+          },
+          {
+            "selector": "MemberExpression[object.type='Identifier'][object.name=/^(window|globalThis|self)$/][computed=true][property.value=/^(yuvomi|oikos)$/]",
+            "message": "SHELL-GLOBAL: import the shell (public/shell/navigation.ts, modules.ts, theme.ts; toasts from utils/toast-show.js) instead of window.yuvomi. The baseline only sinks: each page moves in its Phase 4 window."
+          }
+        ],
         "yv/lit-unsafe": [
           "error"
         ],
@@ -775,6 +786,14 @@
       ],
       "rules": {
         "yv/modal-token": "off"
+      }
+    },
+    {
+      "files": [
+        "public/router.js"
+      ],
+      "rules": {
+        "yv/shell-global": "off"
       }
     },
     {
