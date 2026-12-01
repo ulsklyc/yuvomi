@@ -240,6 +240,24 @@ const ZONE_SELECTORS = [
   { selector: "CallExpression[callee.property.name=/^(slice|substring|substr)$/][callee.object.type='CallExpression'][callee.object.callee.property.name='toISOString'][callee.object.callee.object.type='NewExpression'][callee.object.callee.object.arguments.length=0][arguments.0.value=0][arguments.1.value=7]", message: ZONE },
   { selector: 'Literal[value=/^(Africa|America|Antarctica|Asia|Atlantic|Australia|Europe|Indian|Pacific)\\/[A-Z]/]', message: ZONE },
 ];
+// F16: RRULE-LINE (from test-ics-export.js, #761) keeps the one-prefix rule of an RRULE line
+// in server/services/recurrence.js: a template that puts `RRULE:` straight in front of an
+// expression has gone through rruleValue()/rruleLine() inside the same template. Silent: rule
+// text after the colon (`RRULE:FREQ=YEARLY;BYMONTH=${m}`). Blind: the prefix in a variable,
+// string concatenation (`'RRULE:' + x`), a value normalised before and passed in a variable.
+const RRULE = 'RRULE-LINE: an RRULE line is built by rruleValue()/rruleLine() from server/services/recurrence.js, which strips a second RRULE: prefix (#761).';
+const RRULE_SELECTORS = [
+  { selector: "TemplateLiteral:has(TemplateElement[tail=false][value.raw=/RRULE:$/]):not(:has(CallExpression:matches([callee.name=/^rrule(Value|Line)$/], [callee.property.name=/^rrule(Value|Line)$/])))", message: RRULE },
+];
+// F16: CASE-REASONS (from test-openapi-reasons.js) keeps withCaseReasons() in
+// server/openapi/helpers.js: no path module defines its own or imports it from elsewhere.
+// Blind: a copy under another name.
+const CASE_REASONS = "CASE-REASONS: withCaseReasons() lives once, in server/openapi/helpers.js; import it from '../helpers.js'.";
+const CASE_REASONS_SELECTORS = [
+  { selector: "FunctionDeclaration[id.name='withCaseReasons']", message: CASE_REASONS },
+  { selector: "VariableDeclarator[id.name='withCaseReasons']", message: CASE_REASONS },
+  { selector: "ImportDeclaration:not([source.value='../helpers.js']) > ImportSpecifier[imported.name='withCaseReasons']", message: CASE_REASONS },
+];
 // The schema and its migrations write SQL that is frozen once applied.
 const SCHEMA_HOME = ['server/db.js', 'server/migrations/**'];
 
@@ -340,6 +358,8 @@ export const RULES = [
   { rule: 'tx-driver', tag: 'TX-DRIVER', on: SERVER, selectors: [TX_DRIVER_SELECTOR] },
   { rule: 'doc-content', tag: 'DOC-CONTENT', on: SERVER, selectors: DOC_CONTENT_SELECTORS },
   { rule: 'household-zone', tag: 'HOUSEHOLD-ZONE', on: SERVER, selectors: ZONE_SELECTORS },
+  { rule: 'rrule-line', tag: 'RRULE-LINE', on: SERVER, selectors: RRULE_SELECTORS },
+  { rule: 'case-reasons', tag: 'CASE-REASONS', on: ['server/openapi/paths/**'], selectors: CASE_REASONS_SELECTORS },
   { rule: 'sync-only', tag: 'SYNC-ONLY', on: SYNC_HOME, selectors: SYNC_SELECTORS },
   { rule: 'db-singleton', tag: 'DB-SINGLETON', on: DB_HOME, selectors: [DB_SELECTOR] },
 ];
@@ -355,6 +375,7 @@ const RIGHTS_RULES = ['rights-sql', 'rights-module', 'rights-row'];
 export function exceptions(senders) {
   return [
     { files: ['server/utils/timezone.js'], off: ['utc-day-key', 'household-zone'] },
+    { files: ['server/services/recurrence.js'], off: ['rrule-line'] },
     { files: [CHANNEL_DELIVERY], off: ['channel-send'] },
     { files: senders, off: ['push-send-user'] },
     { files: [PUSH_SERVICE], off: ['push-send-user', 'push-send-web'] },

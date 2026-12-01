@@ -526,7 +526,7 @@ function serverSelectors() {
 /** @param {string} tag @returns {(s: Selector) => boolean} */
 const tagged = (tag) => (s) => s.message.startsWith(`${tag}:`);
 
-const SERVER_ONLY = ['CHANNEL-SEND', 'PUSH-SEND', 'RIGHTS-SQL', 'RIGHTS-MODULE', 'RIGHTS-ROW', 'SQL-IN-LIST', 'TX-DRIVER', 'DOC-CONTENT', 'HOUSEHOLD-ZONE'];
+const SERVER_ONLY = ['CHANNEL-SEND', 'PUSH-SEND', 'RIGHTS-SQL', 'RIGHTS-MODULE', 'RIGHTS-ROW', 'SQL-IN-LIST', 'TX-DRIVER', 'DOC-CONTENT', 'HOUSEHOLD-ZONE', 'RRULE-LINE'];
 
 test('every tag is a rule of its own; server/ switches on the sender, rights, list, driver, content and zone rules, nothing else', () => {
   const top = Object.keys(CONFIG.rules).filter(isPattern);
@@ -596,6 +596,8 @@ const SYNC_EXEMPT = ['server/db/backup.ts', 'server/db/restore.ts'];
 const inSyncArea = (f) => !SYNC_EXEMPT.includes(f) && (['server/authorize/', 'server/migrations/', 'server/db/'].some((d) => f.startsWith(d))
   || f === 'server/db.js' || /^server\/services\/[^/]+-slices\.ts$/.test(f));
 /** @param {string} f */
+/** The two area rules, which have checks of their own above. */
+const AREA_TAGS = ['SYNC-ONLY', 'DB-SINGLETON'];
 const inDbArea = (f) => f.startsWith('server/services/') || f.startsWith('server/authorize/');
 
 test('oxlint resolves overrides as effectiveSelectors() does: per rule the last match wins, off switches off, * stays in one segment', () => {
@@ -737,6 +739,7 @@ test('no server/ file loses a sender, area or other selector it is not exempt fr
     if (file === 'server/services/push.js') return push;
     if (PUSH_SENDERS.includes(file)) return push.filter((s) => s.selector.includes('sendPushToUser'));
     if (file === 'server/utils/timezone.js') return byTags(['UTC-DAY-KEY', 'HOUSEHOLD-ZONE']);
+    if (file === 'server/services/recurrence.js') return byTags(['RRULE-LINE']);
     // The migrations may move document content (#2956: DOC-CONTENT).
     if (file === 'server/db.js' || file.startsWith('server/migrations/')) return byTags([...RIGHTS_TAGS, 'SQL-IN-LIST', 'DOC-CONTENT']);
     if (RIGHTS_HOME.some((h) => file.startsWith(h.slice(0, -2)))) return byTags(RIGHTS_TAGS);
@@ -745,7 +748,10 @@ test('no server/ file loses a sender, area or other selector it is not exempt fr
   const key = (/** @type {Selector} */ s) => JSON.stringify(s);
   const wrong = [];
   for (const file of new Set([...SERVER_FILES, ...PUSH_SENDERS])) {
-    const expected = [...selectors, ...(inSyncArea(file) ? sync : []), ...(inDbArea(file) ? handle : [])]
+    // The rules of one file or one directory (F16): on where their patterns say.
+    const own = RULES.filter((r) => r.on && r.on[0] !== 'server/**' && !AREA_TAGS.includes(r.tag) && r.on.some((p) => patternCovers(p, file)))
+      .flatMap((r) => r.selectors);
+    const expected = [...selectors, ...own, ...(inSyncArea(file) ? sync : []), ...(inDbArea(file) ? handle : [])]
       .filter((s) => !mayDrop(file).includes(s)).map(key).sort();
     const actual = effectiveSelectors(CONFIG, file).map(key).sort();
     if (JSON.stringify(actual) !== JSON.stringify(expected)) {
@@ -1076,6 +1082,23 @@ test('the HOUSEHOLD-ZONE fixture gives exactly its eight marked lines, its home 
   assert.equal(marked.length, 8, 'the fixture marks eight spellings');
   // Silent: a null as a default parameter, the words in a comment or string, 'UTC', the zone of
   // a db, the month of a built date, slice(0, 4), server/utils/timezone.js and test/.
+  assert.deepEqual(found, marked);
+});
+
+test('the RRULE-LINE fixture gives exactly its two marked lines, rruleValue() and the home stay silent (F16)', () => {
+  const { marked, found } = markedFixture('rrule-line', 'rrule', 'RRULE-LINE');
+  // A bare expression and a call that is not rruleValue() right behind `RRULE:`.
+  assert.equal(marked.length, 2, 'the fixture marks two spellings');
+  // Silent: rruleValue()/rruleLine() inside the template (also as a member, also wrapped),
+  // rule text after the colon, concatenation, server/services/recurrence.js.
+  assert.deepEqual(found, marked);
+});
+
+test('the CASE-REASONS fixture gives exactly its three marked lines, the helper home stays silent (F16)', () => {
+  const { marked, found } = markedFixture('case-reasons', 'reasons', 'CASE-REASONS');
+  // An import from another module, a function and an arrow copy in a path module.
+  assert.equal(marked.length, 3, 'the fixture marks three spellings');
+  // Silent: the import from ../helpers.js, other names, a property key, server/openapi/helpers.js.
   assert.deepEqual(found, marked);
 });
 

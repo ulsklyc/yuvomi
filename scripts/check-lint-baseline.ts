@@ -77,7 +77,11 @@ const DEPCRUISE_TARGETS = ['server', 'public', 'scripts', 'tools', 'vite.config.
 // created; the calendar's attachment copies reuse what they read across planning rounds.
 // HOUSEHOLD-ZONE (F16) keeps "today" on the household zone: a server reading TZ, a null
 // that skips the setting or a fixed zone puts a day key on the neighbour day.
+// F16, package 4: the server text guards that became pattern rules, each with no finding
+// outside its home (scripts/generate-oxlint-overrides.mjs says what each one keeps).
 const HARD = new Set([
+  'oxlint/no-restricted-syntax/RRULE-LINE',
+  'oxlint/no-restricted-syntax/CASE-REASONS',
   'oxlint/no-restricted-syntax/HOUSEHOLD-ZONE',
   'oxlint/no-restricted-syntax/DOC-CONTENT',
   'oxlint/no-restricted-syntax/SYNC-ONLY',

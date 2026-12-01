@@ -264,6 +264,13 @@
             "selector": "Literal[value=/^(Africa|America|Antarctica|Asia|Atlantic|Australia|Europe|Indian|Pacific)\\/[A-Z]/]",
             "message": "HOUSEHOLD-ZONE: the household zone is householdTimeZone(db) or todayKey(db) from server/utils/timezone.js; serverTimeZone() reads TZ only, a null skips the setting (a default parameter apart), a fixed zone literal no setting reaches, and new Date().toISOString().slice(0, 7) is the UTC month."
           }
+        ],
+        "yv/rrule-line": [
+          "error",
+          {
+            "selector": "TemplateLiteral:has(TemplateElement[tail=false][value.raw=/RRULE:$/]):not(:has(CallExpression:matches([callee.name=/^rrule(Value|Line)$/], [callee.property.name=/^rrule(Value|Line)$/])))",
+            "message": "RRULE-LINE: an RRULE line is built by rruleValue()/rruleLine() from server/services/recurrence.js, which strips a second RRULE: prefix (#761)."
+          }
         ]
       }
     },
@@ -393,6 +400,28 @@
     },
     {
       "files": [
+        "server/openapi/paths/**"
+      ],
+      "rules": {
+        "yv/case-reasons": [
+          "error",
+          {
+            "selector": "FunctionDeclaration[id.name='withCaseReasons']",
+            "message": "CASE-REASONS: withCaseReasons() lives once, in server/openapi/helpers.js; import it from '../helpers.js'."
+          },
+          {
+            "selector": "VariableDeclarator[id.name='withCaseReasons']",
+            "message": "CASE-REASONS: withCaseReasons() lives once, in server/openapi/helpers.js; import it from '../helpers.js'."
+          },
+          {
+            "selector": "ImportDeclaration:not([source.value='../helpers.js']) > ImportSpecifier[imported.name='withCaseReasons']",
+            "message": "CASE-REASONS: withCaseReasons() lives once, in server/openapi/helpers.js; import it from '../helpers.js'."
+          }
+        ]
+      }
+    },
+    {
+      "files": [
         "server/services/*-slices.ts"
       ],
       "rules": {
@@ -411,6 +440,14 @@
             "message": "SYNC-ONLY: the database driver is synchronous and every await is a yield point between a read and its write; server/authorize/, server/migrations/, server/db/ (backup.ts and restore.ts apart), server/db.js and the read slices server/services/*-slices.ts stay without async/await."
           }
         ]
+      }
+    },
+    {
+      "files": [
+        "server/services/recurrence.js"
+      ],
+      "rules": {
+        "yv/rrule-line": "off"
       }
     },
     {

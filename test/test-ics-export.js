@@ -1,4 +1,3 @@
-import { readdirSync, readFileSync } from 'node:fs';
 import { migrateTo, openSchemaDb } from './helpers/schema-db.js';
 
 let passed = 0, failed = 0;
@@ -741,41 +740,6 @@ test('buildFeed: EINZELtermin mit tzid bleibt UTC (nur Serien nutzen den TZID-Pf
   assert(ics.includes('DTSTART:20260625T052500Z'), 'Einzeltermin sollte UTC bleiben: ' + ics);
   assert(!/SchuleTZ[^\r]*\r\nDTSTART:20260625/.test(ics), 'kein TZID-Pfad für Einzeltermin');
   d2.prepare(`DELETE FROM calendar_events WHERE id = ?`).run(id);
-});
-
-test('kein Modul baut die RRULE-Zeile an der Normalisierung vorbei (#761)', () => {
-  // WARUM ALS REGEL UND NICHT ALS DATEILISTE: die Regel "genau ein RRULE:-Präfix"
-  // lag in fünf Modulen als fünf Kopien. Vier waren richtig, das fünfte nicht -
-  // und weil niemand die Kopien zählte, fiel es erst einem Abonnenten auf.
-  // Geprüft wird deshalb jede Datei unter server/, auch die, die es noch nicht
-  // gibt: wer `RRULE:` unmittelbar aus einem Ausdruck zusammensetzt, muss dabei
-  // durch rruleValue()/rruleLine() gegangen sein.
-  //
-  // Nicht getroffen wird literaler Regeltext (`RRULE:FREQ=YEARLY;BYMONTH=${…}`),
-  // wie ihn der VTIMEZONE-Block baut - dort steht hinter dem Doppelpunkt eine
-  // Konstante, kein fremder Regelkörper.
-  const root = new URL('../server/', import.meta.url);
-  const offenders = [];
-
-  const walk = (dir) => {
-    for (const entry of readdirSync(dir, { withFileTypes: true })) {
-      const child = new URL(entry.name + (entry.isDirectory() ? '/' : ''), dir);
-      if (entry.isDirectory()) { walk(child); continue; }
-      // .ts too: phase 2 puts server code in TypeScript (server/authorize/, server/table-owners.ts).
-      if (!/\.(js|ts)$/.test(entry.name)) continue;
-      if (entry.name === 'recurrence.js') continue; // dort WOHNT die Regel
-
-      const src = readFileSync(child, 'utf8');
-      src.split('\n').forEach((line, i) => {
-        if (!/`RRULE:\$\{/.test(line)) return;
-        if (/rrule(Value|Line)\(/.test(line)) return;
-        offenders.push(`${entry.name}:${i + 1}: ${line.trim()}`);
-      });
-    }
-  };
-  walk(root);
-
-  assert(offenders.length === 0, 'RRULE-Zeile ohne Normalisierung:\n  ' + offenders.join('\n  '));
 });
 
 console.log(`\n${passed} passed, ${failed} failed\n`);
