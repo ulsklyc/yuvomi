@@ -95,7 +95,7 @@ function subscriptionBody(reminder) {
  * Deep-Link auf `budget.activeTab` gibt es nicht (geprueft). Das Modul ist die
  * genaueste Antwort, die das Ziel heute geben kann, und immer noch eine.
  */
-const REMINDER_ORIGINS = {
+export const REMINDER_ORIGINS = {
   task:                   { titleKey: 'nav.tasks',              url: '/tasks' },
   event:                  { titleKey: 'nav.calendar',           url: '/calendar' },
   subscription:           { titleKey: 'subscriptions.tabLabel', url: '/budget' },
