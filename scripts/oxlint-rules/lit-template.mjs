@@ -194,7 +194,9 @@ function templateBindings(quasis) {
   };
   const endValue = () => {
     if (tag && value) {
-      tag.attrs.set(value.attr.toLowerCase(), value.parts.filter((p) => typeof p === 'string').join(''));
+      // The parser keeps the first of two equal attribute names.
+      const key = value.attr.toLowerCase();
+      if (!tag.attrs.has(key)) tag.attrs.set(key, value.parts.filter((p) => typeof p === 'string').join(''));
       if (value.parts.some((p) => typeof p === 'number')) tag.bound.add(value.attr.toLowerCase());
     }
     value = null;
@@ -234,7 +236,7 @@ function templateBindings(quasis) {
       const c = text[i];
       if (mode === 'text') {
         if (raw) {
-          if (text.slice(i, i + 10).toLowerCase() === '</textarea') { mode = 'tagname'; tag = { name: '', attrs: new Map(), names: [], bound: new Set() }; }
+          if (/^<\/textarea[\s/>]/i.test(text.slice(i, i + 11))) { mode = 'tagname'; tag = { name: '', attrs: new Map(), names: [], bound: new Set() }; }
         } else if (text.startsWith('<!--', i)) { mode = 'comment'; i += 3; }
         else if (c === '<' && /[a-z/]/i.test(text[i + 1] ?? '')) { mode = 'tagname'; tag = { name: '', attrs: new Map(), names: [], bound: new Set() }; }
       } else if (mode === 'comment') {

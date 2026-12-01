@@ -1099,9 +1099,9 @@ test('the LIT-ESC fixture gives exactly its twelve marked calls, nothing without
   assert.deepEqual(found, marked);
 });
 
-test('the LIT-BINDING fixture gives exactly its seventeen marked bindings, nothing without lit-html (#3047)', () => {
+test('the LIT-BINDING fixture gives exactly its eighteen marked bindings, nothing without lit-html (#3047)', () => {
   const { marked, found } = markedFixture('lit-binding', 'bind', 'LIT-BINDING');
-  assert.equal(marked.length, 17, 'the fixture marks tag-name and attribute-name positions, content of <template> (also after a nested one), <textarea>, contenteditable and a comment, a duplicate attribute, and value= on <input>');
+  assert.equal(marked.length, 18, 'the fixture marks tag-name and attribute-name positions, content of <template> (also after a nested one), <textarea>, contenteditable (also when named twice) and a comment, a duplicate attribute, and value= on <input>');
   // Silent: element/property/event bindings, attributes of <template> itself, a file without lit-html.
   assert.deepEqual(found, marked);
 });

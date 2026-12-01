@@ -21,6 +21,7 @@ render(html`<template><template></template>${text}</template>`, document.body); 
 render(html`<textarea>${text}</textarea>`, document.body); // bind-9
 render(html`<div contenteditable>${text}</div>`, document.body); // bind-10
 render(html`<div contenteditable="true"><b>${text}</b></div>`, document.body); // bind-11
+render(html`<div contenteditable="true" contenteditable="false">${text}</div>`, document.body); // bind-18
 render(html`<!-- ${text} -->`, document.body); // bind-12
 // The same attribute twice on one element: the parser keeps the first.
 render(html`<p class="a" class=${name}></p>`, document.body); // bind-13
@@ -48,6 +49,7 @@ render(html`<hr contenteditable><p>${text}</p><br contenteditable="true"><p>${te
 render(html`<div contenteditable><span contenteditable="false">${text}</span></div>`, document.body);
 render(html`<div contenteditable><textarea><div></textarea></div><p>${text}</p>`, document.body);
 render(html`<textarea><!-- </textarea><p>${text}</p>`, document.body);
+render(html`<textarea></textareax><!-- </textarea><p>${text}</p>`, document.body);
 // An end tag also closes a child left open (<p> without </p>).
 render(html`<div contenteditable><p>a</div><p>${text}</p>`, document.body);
 render(html`<p class=${name} .class=${name}></p>`, document.body);
