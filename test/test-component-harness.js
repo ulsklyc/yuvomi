@@ -109,3 +109,62 @@ test('the whole manager opens against the real API in the empty page', async () 
   }, '/api.js');
   assert.deepEqual(names, ['Harness']);
 });
+
+// --------------------------------------------------------
+// Phase 3, P2: the lit-html manager in the harness
+// --------------------------------------------------------
+
+// Was a string reader in test-manager-endzone.js (`__test.listRowHtml`): the
+// D10 end zone of a row - one visible action, then the handle last.
+test('the row ends [edit][handle]; a foreign tile only [handle]; a single tile only [edit]', async () => {
+  components.stub('GET', LIST, { data: [link({ id: 1, name: 'Mine' }), link({ id: 2, name: 'NAS', can_edit: false })] });
+  await openManager();
+  const zones = await components.page.$$eval('#shared-modal-overlay #quick-link-manage-list .quick-link-manage-row', (items) => items.map((li) => [...li.querySelectorAll(':scope > button, :scope > span.quick-link-manage-row__locked')]
+    .map((el) => {
+      if (el.matches('.list-row__drag[data-sortable-handle]') && el.tagName === 'BUTTON' && !el.hasAttribute('aria-hidden')) return 'handle';
+      if (el.matches('.row-action[data-edit]')) return 'edit';
+      return 'locked';
+    })));
+  assert.deepEqual(zones, [['edit', 'handle'], ['locked', 'handle']]);
+
+  components.stub('GET', LIST, { data: [link({ name: 'Solo' })] });
+  await openManager();
+  const solo = await components.page.$$eval('#shared-modal-overlay .quick-link-manage-row > button', (els) => els.map((el) => (el.matches('[data-edit]') ? 'edit' : 'other')));
+  assert.deepEqual(solo, ['edit']);
+});
+
+test('markup in a name and a javascript: URL render as text: no element, no script, no CSP violation', async () => {
+  const name = '<img src=x onerror="window.__xss=1">Router';
+  const url = 'javascript:alert(1)';
+  components.stub('GET', LIST, { data: [link({ name, url })] });
+  await components.render(MODULE, async () => {
+    const w = /** @type {any} */ (window);
+    w.__csp = [];
+    document.addEventListener('securitypolicyviolation', (e) => w.__csp.push(`${e.violatedDirective} ${e.blockedURI}`));
+  });
+  await openManager();
+  const row = await components.page.$eval('#shared-modal-overlay #quick-link-manage-list .quick-link-manage-row', (li) => ({
+    name: li.querySelector('.quick-link-manage-row__name')?.textContent,
+    dataName: /** @type {HTMLElement} */ (li).dataset.name,
+    face: li.querySelector('[data-face]')?.textContent,
+    images: li.querySelectorAll('img').length,
+  }));
+  assert.deepEqual(row, { name, dataName: name, face: 'I', images: 0 });
+
+  await components.page.$eval('#shared-modal-overlay .quick-link-manage-row [data-edit]', (el) => /** @type {HTMLElement} */ (el).click());
+  await components.page.waitForSelector('#shared-modal-overlay .quick-link-form');
+  const form = await components.page.evaluate(() => ({
+    name: /** @type {HTMLInputElement} */ (document.querySelector('#quick-link-name')).value,
+    url: /** @type {HTMLInputElement} */ (document.querySelector('#quick-link-url')).value,
+    images: document.querySelectorAll('#shared-modal-overlay img').length,
+    // Every URL-bearing attribute in the dialog: none may carry the script URL.
+    scriptUrls: [...document.querySelectorAll('#shared-modal-overlay [href], #shared-modal-overlay [src], #shared-modal-overlay [action], #shared-modal-overlay [formaction]')]
+      .map((el) => el.getAttribute('href') ?? el.getAttribute('src') ?? el.getAttribute('action') ?? el.getAttribute('formaction'))
+      .filter((v) => /^\s*javascript:/i.test(String(v))),
+  }));
+  assert.deepEqual(form, { name, url, images: 0, scriptUrls: [] });
+  await new Promise((r) => setTimeout(r, 100));
+  // `?? null`: an undefined field would not survive the JSON way out of the page.
+  const outcome = await components.page.evaluate(() => ({ xss: /** @type {any} */ (window).__xss ?? null, csp: /** @type {any} */ (window).__csp }));
+  assert.deepEqual(outcome, { xss: null, csp: [] });
+});

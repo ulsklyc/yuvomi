@@ -41,7 +41,9 @@ await import('../public/components/tag-manager.js');
 const CategoryManager = defined.get('yuvomi-category-manager');
 const TagManager = defined.get('yuvomi-tag-manager');
 const { __test: subscriptions } = await import('../public/pages/subscriptions.js');
-const { __test: quickLinks, openQuickLinksManager } = await import('../public/components/quick-links-manager.ts');
+// The quick-links manager renders with lit-html since Phase 3, P2: lit-html needs a real DOM
+// (TreeWalker, <template>) and does not load on test/mini-dom.js. Its cases here moved to the
+// browser (test:quick-links-browser, test:component-harness) - see each former case below.
 const { sortableSet } = await import('../public/utils/sortable.js');
 const { __test: family } = await import('../public/settings/pages/admin-family.js');
 
@@ -337,20 +339,8 @@ test('Abos: eine einzelne Zeile hat weder Griff noch Auf/Ab', () => {
 // Schnelllinks-Verwalter
 // ---------------------------------------------------------------------------
 
-test('Schnelllinks: Zeile endet [Bearbeiten][Griff], der Griff ist ein Knopf mit Namen', () => {
-  const link = { id: 3, name: 'Wiki', url: 'https://wiki.example', color: null, icon_name: null, icon_data: null, visibility: 'shared' };
-  const row = quickLinks.listRowHtml(link, true, 2, 3);
-  const zone = endzone(row);
-  assertD10(zone, { sortable: true }, 'Schnelllink');
-  assert.deepEqual(zone, ['action', 'handle']);
-  assert.match(handleTag(row), /data-sortable-handle/);
-  assert.doesNotMatch(handleTag(row), /aria-hidden/);
-  assert.match(handleTag(row), /aria-label="shopping\.reorderHandle\{&quot;name&quot;:&quot;Wiki&quot;\}, shopping\.reorderPosition\{&quot;index&quot;:2,&quot;total&quot;:3\}"/);
-  // Eine fremde Kachel: keine Handlung, der Griff bleibt (die Reihe gehoert dem Haushalt).
-  assert.deepEqual(endzone(quickLinks.listRowHtml(link, false, 1, 3)), ['handle']);
-  // Eine Kachel allein hat keine Reihenfolge.
-  assert.deepEqual(endzone(quickLinks.listRowHtml(link, true, 1, 1)), ['action']);
-});
+// Schnelllinks: [Bearbeiten][Griff] - held in the browser since Phase 3, P2
+// (test:component-harness, "the row ends [edit][handle] ...").
 
 // ---------------------------------------------------------------------------
 // Familie (Mitglieder, Einladungen)
@@ -429,22 +419,22 @@ test('sortableSet: clear() gibt alle frei, eine nach dem Schliessen fertige Inst
   assert.equal(destroyed.at(-1), 'weg');
 });
 
-test('Abos und Schnelllinks: der Verwalten-Dialog gibt seine Sortable-Instanzen beim Schliessen und Neuaufbau frei', async () => {
+test('Abos: der Verwalten-Dialog gibt seine Sortable-Instanzen beim Schliessen und Neuaufbau frei', async () => {
   const opened = [];
   globalThis.__openModal = (opts) => { opened.push(opts); };
   globalThis.__apiStub = { get: async () => ({ data: [] }) };
   try {
     subscriptions.openMetadataModal();
-    await openQuickLinksManager();
   } finally {
     delete globalThis.__openModal;
     delete globalThis.__apiStub;
   }
-  assert.equal(opened.length, 2, 'beide Dialoge gehen auf');
+  assert.equal(opened.length, 1, 'der Dialog geht auf');
   for (const opts of opened) assert.equal(typeof opts.onClose, 'function', `${opts.title}: kein onClose, die Instanzen verwaisen`);
   const { readFileSync } = await import('node:fs');
   // The quick-links manager is held by behaviour since Phase 3, P1 (test:quick-links-browser,
-  // "sortable: a rebuilt manager frees the instance of the old list ..."); the source reader
+  // "sortable: a rebuilt manager frees the instance of the old list ..."), and since P2 it
+  // does not load here at all (lit-html needs a real DOM); the source reader
   // stays for the subscriptions page until it moves.
   for (const [file, name] of [['../public/pages/subscriptions.js', 'metaSortables']]) {
     const src = readFileSync(new URL(file, import.meta.url), 'utf8');
@@ -559,83 +549,11 @@ test('Abos: die Sperre gilt je Liste - ein Zahlungsart-Zug neben einem haengende
   }
 });
 
-test('Schnelllinks: scheitert das Speichern eines Schritts, steht wieder die gespeicherte Reihenfolge da', { timeout: 5000 }, async () => {
-  const items = [{ id: 1, name: 'A', url: 'https://a.example' }, { id: 2, name: 'B', url: 'https://b.example' }];
-  let onKeydown = null;
-  const list = fakeList([1, 2], {
-    addEventListener: (type, fn) => { if (type === 'keydown') onKeydown = fn; },
-    querySelectorAll() { return [...this.children]; },
-  });
-  for (const row of list.children) {
-    row.querySelector = () => null;
-    row.handle = { focus() {}, closest: (sel) => (sel === '[data-sortable-handle]' ? row.handle : row) };
-    row.closest = () => row;
-  }
-  // nextElementSibling/previousElementSibling aus der Folge der Liste.
-  for (const row of list.children) {
-    Object.defineProperty(row, 'nextElementSibling', { get: () => list.children[list.children.indexOf(row) + 1] ?? null });
-    Object.defineProperty(row, 'previousElementSibling', { get: () => list.children[list.children.indexOf(row) - 1] ?? null });
-  }
-  const el = () => ({ addEventListener() {} });
-  const panel = { querySelector: (sel) => (sel === '#quick-link-manage-list' ? list : el()), querySelectorAll: () => [] };
-  let failed;
-  const done = new Promise((r) => { failed = r; });
-  globalThis.__openModal = (opts) => opts.onSave(panel);
-  globalThis.__apiStub = {
-    get: async () => ({ data: items }),
-    put: async () => { failed(); throw new Error('offline'); },
-  };
-  try {
-    await openQuickLinksManager();
-    assert.ok(onKeydown, 'der Tastaturpfad ist verdrahtet');
-    const first = list.children[0];
-    onKeydown({ key: 'ArrowDown', target: first.handle, preventDefault() {} });
-    assert.deepEqual(list.order(), ['2', '1'], 'der Schritt haengt die Zeile sofort um');
-    await done;
-    await new Promise((r) => setImmediate(r));
-    assert.deepEqual(list.order(), ['1', '2'], 'nach dem Fehlschlag zurueck auf den Stand des Servers');
-  } finally {
-    delete globalThis.__openModal;
-    delete globalThis.__apiStub;
-  }
-});
+// Schnelllinks: a refused move goes back - held in the browser since Phase 3, P2
+// (test:quick-links-browser, "reorder refused: ...").
 
-test('Schnelllinks: ein Zug zur Zeit - scheitert der erste, steht kein zweiter gespeichert neben der Anzeige (Codex an #2177)', { timeout: 5000 }, async () => {
-  const items = [{ id: 1, name: 'A', url: 'https://a.example' }, { id: 2, name: 'B', url: 'https://b.example' }, { id: 3, name: 'C', url: 'https://c.example' }];
-  let onKeydown = null;
-  const list = fakeList([1, 2, 3], { addEventListener: (type, fn) => { if (type === 'keydown') onKeydown = fn; } });
-  for (const row of list.children) {
-    row.querySelector = () => null;
-    row.handle = { focus() {}, closest: (sel) => (sel === '[data-sortable-handle]' ? row.handle : row) };
-    row.closest = () => row;
-    Object.defineProperty(row, 'nextElementSibling', { get: () => list.children[list.children.indexOf(row) + 1] ?? null });
-    Object.defineProperty(row, 'previousElementSibling', { get: () => list.children[list.children.indexOf(row) - 1] ?? null });
-  }
-  const el = () => ({ addEventListener() {} });
-  const panel = { querySelector: (sel) => (sel === '#quick-link-manage-list' ? list : el()), querySelectorAll: () => [] };
-  const answers = [];
-  const sent = [];
-  globalThis.__openModal = (opts) => opts.onSave(panel);
-  globalThis.__apiStub = {
-    get: async () => ({ data: items }),
-    put: (_path, body) => new Promise((resolve, reject) => { sent.push(body.ids.join(',')); answers.push({ ok: () => resolve({ data: true }), fail: () => reject(new Error('offline')) }); }),
-  };
-  try {
-    await openQuickLinksManager();
-    const [a, , c] = list.children;
-    onKeydown({ key: 'ArrowDown', target: a.handle, preventDefault() {} });
-    onKeydown({ key: 'ArrowUp', target: c.handle, preventDefault() {} });
-    await new Promise((r) => setImmediate(r));
-    assert.deepEqual(sent, ['2,1,3'], 'der zweite Schritt waehrend der Anfrage entfaellt');
-    answers[0].fail();
-    await new Promise((r) => setImmediate(r));
-    await new Promise((r) => setImmediate(r));
-    assert.deepEqual(list.order(), ['1', '2', '3'], 'angezeigt ist, was gespeichert ist');
-  } finally {
-    delete globalThis.__openModal;
-    delete globalThis.__apiStub;
-  }
-});
+// Schnelllinks: one move at a time - held in the browser since Phase 3, P2
+// (test:quick-links-browser, "reorder: one move at a time ...").
 
 // ---------------------------------------------------------------------------
 // Einstellungen > Navigation: Reihenfolge der Module (#2180)
