@@ -35,6 +35,9 @@ export const red = [
   h`<a href="ja\nva${link.url}">x</a>`, // url-27
   h`<a href="javascript:${link.name}">x</a>`, // url-28
   svg`<a><animate attributeName="href" values=${safeUrl(link.url)} dur="1s"></animate></a>`, // url-29
+  svg`<a><set attributeName="&#104;ref" to=${link.url}></set></a>`, // url-33
+  svg`<a><animate attributeName="hr&#x65;f" values=${safeUrl(link.url)} dur="1s"></animate></a>`, // url-34
+  svg`<a><set attributeName="&hfake;ref" to=${link.url}></set></a>`, // url-35
 ];
 
 // A function that stands before the alias it uses, and a parameter that shadows safeUrl (Codex on #3045).

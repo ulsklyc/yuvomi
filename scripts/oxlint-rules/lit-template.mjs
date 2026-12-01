@@ -34,7 +34,8 @@
  *          scheme of a relative "javascript"); static text before a binding must decide the
  *          scheme, by an allowlist (http, https, mailto, tel, or a relative start), never by a
  *          pattern of bad schemes (`java${x}`, `jav\tascript:`, `&#106;ava` are red); a second binding right after safeUrl() is red; srcset; the to/from/by of
- *          an <set>/<animate> whose static attributeName is href, before or after it, and
+ *          an <set>/<animate> whose static attributeName is href (or holds a character
+ *          reference, read as href), before or after it, and
  *          its values (a list of URLs, red like srcset). safeUrl() counts only where the name
  *          resolves to the module's import, not to a parameter or local of the same name.
  *          Every check waits for the end of the file: an alias declared after the function that
@@ -67,6 +68,14 @@ const LIST_ATTRIBUTE = /^\.?(srcset|imagesrcset)$/i;
 // <set>/<animate> write an attribute named by attributeName; with href they write a URL.
 const ANIMATION_VALUE = /^(to|values|from|by)$/i;
 const ANIMATED_HREF = /^\s*(?:xlink:)?href\s*$/i;
+
+/**
+ * Whether a static attributeName names href. The HTML parser decodes character references in
+ * the value (`&#104;ref` is href, Codex on #3045); a name that holds one is not read further and
+ * counts as href, so the rule fails closed. No attribute name needs a reference.
+ * @param {string | undefined} name
+ */
+const animatesHref = (name) => name !== undefined && (name.includes('&') || ANIMATED_HREF.test(name));
 const HANDLER_ATTRIBUTE = /^on[a-z]+$/i;
 const HTML_SINK = /^(\.(?:innerHTML|outerHTML)|\.?srcdoc)$/i;
 // Static text before a binding decides the scheme only in two shapes: a fixed scheme from this
@@ -387,7 +396,7 @@ export const litUrl = {
           for (const i of bound) report(i, `${value.attr.replace(/^\./, '')} is a list of URLs, which safeUrl() cannot check as one; bind src through safeUrl() instead.`);
           continue;
         }
-        const animated = ANIMATION_VALUE.test(value.attr) && ANIMATED_HREF.test(value.tag.attrs.get('attributename') ?? '');
+        const animated = ANIMATION_VALUE.test(value.attr) && animatesHref(value.tag.attrs.get('attributename'));
         if (animated && /^values$/i.test(value.attr)) {
           for (const i of bound) report(i, 'values of an animation on href is a list of URLs (separated by ;), which safeUrl() cannot check as one; bind to= through safeUrl() instead.');
           continue;

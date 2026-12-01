@@ -1083,9 +1083,9 @@ test('the LIT-UNSAFE fixture gives exactly its eighteen marked imports, re-expor
   assert.deepEqual(found, marked);
 });
 
-test('the LIT-URL fixture gives exactly its thirty-six marked bindings (Phase 3, P3)', () => {
+test('the LIT-URL fixture gives exactly its thirty-nine marked bindings (Phase 3, P3)', () => {
   const { marked, found } = markedFixture('lit-url', 'url', 'LIT-URL');
-  assert.equal(marked.length, 36, 'the fixture marks a bound <animate> values list for href, a function before the alias it uses (also through a chain), a parameter that shadows safeUrl, a static scheme outside the allowlist, JavaScript escapes read as lit reads them (cooked), static text the browser normalizes into a scheme (tab, newline, character reference, a space after safeUrl()), unquoted, quoted, spaced, property, svg, handler, second, srcset, animation (attributeName before and after), fake safeUrl, static text after safeUrl() (quoted and unquoted), a static prefix that does not fix the scheme, namespace, main-file and alias bindings');
+  assert.equal(marked.length, 39, 'the fixture marks a bound <animate> values list for href, an attributeName that holds a character reference (decimal, hex, named), a function before the alias it uses (also through a chain), a parameter that shadows safeUrl, a static scheme outside the allowlist, JavaScript escapes read as lit reads them (cooked), static text the browser normalizes into a scheme (tab, newline, character reference, a space after safeUrl()), unquoted, quoted, spaced, property, svg, handler, second, srcset, animation (attributeName before and after), fake safeUrl, static text after safeUrl() (quoted and unquoted), a static prefix that does not fix the scheme, namespace, main-file and alias bindings');
   // Silent: safeUrl() at the start, static text before the binding (a path, a query, a
   // relative name), safeUrl() followed by a path or fragment, @click, other attributes, text and
   // a comment or another attribute's value that only look like an attribute, a tag not lit's.
