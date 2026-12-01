@@ -77,7 +77,7 @@ function withAccess(modules, fn, { admin = false } = {}) {
   return ergebnis;
 }
 
-/** Alle .js-Dateien unter public/ ausser vendor - relativ zu public/. */
+/** Alle .js- und .ts-Dateien unter public/ ausser vendor - relativ zu public/. */
 function publicSources(dir = PUBLIC_DIR, prefix = '') {
   const out = [];
   for (const entry of readdirSync(dir)) {
@@ -667,7 +667,7 @@ test('Kategorie-Verwalter: jeder basePath gehoert dem Modul der Seite, die ihn o
     if (rel === 'components/category-manager.js' || !src.includes('<yuvomi-category-manager>')) continue;
     const alle = [...src.matchAll(/\bbasePath:\s*/g)];
     assert.ok(alle.length > 0, `${rel} oeffnet den Verwalter ohne erkennbaren basePath`);
-    const seite = rel.replace(/^pages\//, '').replace(/\.js$/, '');
+    const seite = rel.replace(/^pages\//, '').replace(/\.(js|ts)$/, '');
     const eigenes = navZuModul.get(seite);
     assert.ok(rel.startsWith('pages/') && eigenes,
       `${rel} ist keine Modulseite - dort gibt es kein readOnly(), das den Ausloeser versteckt; hier muss entschieden werden`);
