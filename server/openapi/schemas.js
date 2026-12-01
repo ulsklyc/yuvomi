@@ -694,6 +694,162 @@ export const schemas = {
             date: { type: ['string', 'null'] },
           },
         },
+        CalendarOverrideOrphanConflict: {
+          type: 'object',
+          required: ['error', 'code', 'conflict', 'orphaned_override_count'],
+          properties: {
+            error: { type: 'string' },
+            code: { type: 'integer', const: 409 },
+            conflict: { type: 'string', const: 'calendar_override_orphans' },
+            orphaned_override_count: { type: 'integer', minimum: 0 },
+          },
+        },
+        OutlookAutoSyncOverrideConflict: {
+          type: 'object',
+          required: ['error', 'code', 'conflict', 'linked_override_count'],
+          properties: {
+            error: { type: 'string' },
+            code: { type: 'integer', const: 409 },
+            conflict: { type: 'string', const: 'outlook_auto_sync_overrides' },
+            reason: { type: 'string', const: 'outlook_auto_sync_overrides' },
+            linked_override_count: { type: 'integer', minimum: 1 },
+          },
+        },
+        CalendarDateOrDateTimeInput: {
+          description: 'A calendar date or date-time accepted by calendar mutations. What is stored is household wall-clock time: a value without offset is taken as such, a value with Z or a numeric offset is converted into the household time zone.',
+          oneOf: [
+            {
+              type: 'string',
+              format: 'date',
+              pattern: '^\\d{4}-\\d{2}-\\d{2}$',
+              description: 'Date-only value in YYYY-MM-DD form.',
+            },
+            {
+              type: 'string',
+              pattern: '^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}(?::\\d{2}(?:\\.\\d+)?)?$',
+              description: 'Yuvomi local wall-clock value in the household time zone. Seconds and fractional seconds are optional and are dropped; stored as YYYY-MM-DDTHH:MM.',
+            },
+            {
+              type: 'string',
+              pattern: '^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}(?::\\d{2}(?:\\.\\d+)?)?(?:Z|[+-]\\d{2}:?\\d{2})$',
+              description: 'UTC or numeric-offset input. Read as an instant and converted into household wall-clock time, stored as YYYY-MM-DDTHH:MM - 2026-09-21T16:00:00Z in a Europe/Berlin household becomes 2026-09-21T18:00. For an all-day event only the date counts: the value is stored as its YYYY-MM-DD date as sent, so a midnight-UTC start stays on its day west of UTC. In the hour a DST change repeats, two instants map to the same wall-clock time; the stored value cannot tell them apart, so one of the two reads back an hour off.',
+            },
+          ],
+        },
+        CalendarEventCreateInput: {
+          type: 'object',
+          required: ['title', 'start_datetime'],
+          properties: {
+            ...calendarEventMutationProperties,
+            local_calendar_id: {
+              type: ['integer', 'null'],
+              minimum: 1,
+              description: 'A local calendar of the household. Omit or send null for the default calendar. Not together with a sync target (400).',
+            },
+          },
+        },
+        CalendarEventUpdateInput: {
+          type: 'object',
+          description: 'Every field is optional: what is left out stays as stored. Null in `end_datetime`, `description` or `location` clears the field, null in `color` clears the event\'s own colour.',
+          properties: {
+            ...calendarEventMutationProperties,
+            // No `maxLength` here (#2810): a synced series stores its rule as
+            // the server sends it, without a limit, and the edit form sends
+            // the stored rule back unchanged. The route takes a rule equal to
+            // the stored one unchecked (#756) and checks the length of a new one.
+            recurrence_rule: {
+              type: ['string', 'null'],
+              description: 'As on create; a new rule may be at most 300 characters. A value equal to the stored rule is accepted unchecked, whatever its length, so an imported series that carries more stays editable.',
+            },
+            local_calendar_id: {
+              type: 'integer',
+              minimum: 1,
+              description: 'Moves a local event to another local calendar. Null answers 400, and so does an event that is no local one.',
+            },
+            remove_attachment: { type: 'boolean', description: 'Unlinks the attachment; the document stays in the library.' },
+            confirmed_orphan_count: { type: 'integer', minimum: 0, description: 'The count from a 409 with `calendar_override_orphans`, see the operation.' },
+          },
+        },
+        LocalCalendarListItem: {
+          type: 'object',
+          required: ['id', 'name', 'color', 'is_default', 'sort_order', 'feed_token', 'feed_url', 'event_count', 'uploads_to_icloud'],
+          properties: {
+            id: { type: 'integer' },
+            name: { type: 'string' },
+            color: { type: 'string', description: 'Colour as #RRGGBB.' },
+            is_default: { type: 'boolean' },
+            sort_order: { type: 'integer', minimum: 0 },
+            feed_token: { type: ['string', 'null'], description: 'Null without an active feed, and always for anyone but an administrator.' },
+            feed_url: { type: ['string', 'null'], description: 'Null without an active feed, and always for anyone but an administrator.' },
+            event_count: { type: 'integer', minimum: 0, description: 'Events of this calendar the caller can see.' },
+            uploads_to_icloud: { type: 'boolean' },
+          },
+        },
+        CalendarEventResponse: {
+          type: 'object',
+          properties: {
+            data: { $ref: '#/components/schemas/CalendarEvent' },
+          },
+          required: ['data'],
+        },
+        CalendarOccurrence: {
+          allOf: [
+            { $ref: '#/components/schemas/CalendarEvent' },
+            {
+              type: 'object',
+              properties: calendarOccurrenceProperties,
+              required: [
+                'series_id',
+                'recurrence_id',
+                'is_occurrence_override',
+                'is_local_recurring_series',
+                'can_override_occurrence',
+                'can_detach_occurrence',
+                'assignment_owner_id',
+                'attachment_owner_id',
+                'reminder_owner_id',
+                'reminder_anchor_start',
+              ],
+            },
+          ],
+        },
+        CalendarOccurrenceResponse: {
+          type: 'object',
+          properties: {
+            data: { $ref: '#/components/schemas/CalendarOccurrence' },
+          },
+          required: ['data'],
+        },
+        CalendarOccurrenceOnlyMutation: {
+          type: 'object',
+          description: 'Editable fields for one occurrence. Omitted fields inherit their current or series value.',
+          properties: calendarOccurrenceMutationProperties,
+        },
+        CalendarOccurrenceFollowingMutation: {
+          type: 'object',
+          description: 'Editable fields for a successor series. Omitted fields inherit from the original series.',
+          properties: {
+            ...calendarOccurrenceMutationProperties,
+            ...calendarProviderTargetProperties,
+            recurrence_rule: { type: ['string', 'null'], maxLength: 300 },
+            confirmed_orphan_count: { type: 'integer', minimum: 0 },
+          },
+        },
+        CalendarEventsResponse: {
+          type: 'object',
+          properties: {
+            data: {
+              type: 'array',
+              items: { $ref: '#/components/schemas/CalendarEvent' },
+            },
+            from: { type: 'string', format: 'date' },
+            to: {
+              type: 'string',
+              description: 'The end of the window. Without `to` it is the 31st of the current month, also in a shorter month, so read it as text and not as a date.',
+            },
+          },
+          required: ['data'],
+        },
         ApiError: {
           type: 'object',
           properties: {
@@ -719,27 +875,6 @@ export const schemas = {
                 },
               },
             },
-          },
-        },
-        CalendarOverrideOrphanConflict: {
-          type: 'object',
-          required: ['error', 'code', 'conflict', 'orphaned_override_count'],
-          properties: {
-            error: { type: 'string' },
-            code: { type: 'integer', const: 409 },
-            conflict: { type: 'string', const: 'calendar_override_orphans' },
-            orphaned_override_count: { type: 'integer', minimum: 0 },
-          },
-        },
-        OutlookAutoSyncOverrideConflict: {
-          type: 'object',
-          required: ['error', 'code', 'conflict', 'linked_override_count'],
-          properties: {
-            error: { type: 'string' },
-            code: { type: 'integer', const: 409 },
-            conflict: { type: 'string', const: 'outlook_auto_sync_overrides' },
-            reason: { type: 'string', const: 'outlook_auto_sync_overrides' },
-            linked_override_count: { type: 'integer', minimum: 1 },
           },
         },
         NoteCategory: {
@@ -769,6 +904,244 @@ export const schemas = {
             categories: { type: 'array', items: { $ref: '#/components/schemas/NoteCategory' } },
           },
         },
+        DocumentStorageErrorCode: {
+          type: 'string',
+          description: 'Stable machine-readable code for document-storage failures.',
+          enum: [
+            'DOCUMENT_STORAGE_INVALID_CONFIG',
+            'DOCUMENT_STORAGE_NOT_CONFIGURED',
+            'DOCUMENT_STORAGE_UPLOAD_FAILED',
+            'DOCUMENT_STORAGE_READ_FAILED',
+            'DOCUMENT_STORAGE_DELETE_FAILED',
+            'DOCUMENT_STORAGE_CLEANUP_FAILED',
+            'DOCUMENT_STORAGE_TOO_LARGE',
+            'DOCUMENT_STORAGE_CONNECTION_TEST_FAILED',
+            'DOCUMENT_STORAGE_CONFIG_PROTECTED',
+            'DOCUMENT_STORAGE_CONFIG_CHANGED',
+          ],
+        },
+        // ZWEI SCHEMATA, weil Anfrage und Antwort nicht dieselbe Menge sind
+        // (#1364): eine Anfrage mit `Z` oder Offset wird in die Haushaltszone
+        // umgerechnet und kommt als Wanduhrzeit zurueck, ein aus einem
+        // Fremdkalender synchronisierter Termin behaelt dagegen seinen Instant
+        // samt Offset. Ein gemeinsames Schema hat beides als "normalized"
+        // beschrieben und damit das Abschneiden wie eine Umrechnung aussehen
+        // lassen.
+        CalendarDateOrDateTime: {
+          description: 'A calendar date or date-time as stored and returned. Events created or edited through the API or the app carry household wall-clock time; events that came in through calendar sync (CalDAV, Google, Outlook, ICS) keep the instant they arrived with, including its Z or numeric offset.',
+          oneOf: [
+            {
+              type: 'string',
+              format: 'date',
+              pattern: '^\\d{4}-\\d{2}-\\d{2}$',
+              description: 'Date-only value in YYYY-MM-DD form.',
+            },
+            {
+              type: 'string',
+              pattern: '^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}(?::\\d{2}(?:\\.\\d+)?)?$',
+              description: 'Yuvomi local wall-clock value in the household time zone, without offset.',
+            },
+            {
+              type: 'string',
+              pattern: '^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}(?::\\d{2}(?:\\.\\d+)?)?(?:Z|[+-]\\d{2}:?\\d{2})$',
+              description: 'Instant with Z or a numeric offset, as stored for a synchronized event. Returned unchanged.',
+            },
+          ],
+        },
+        AssignedPerson: {
+          type: 'object',
+          description: 'A person assigned to a task or an event.',
+          required: ['id', 'display_name', 'color', 'avatar_data'],
+          properties: {
+            id: { type: 'integer' },
+            display_name: { type: 'string' },
+            color: { type: 'string', description: 'Avatar colour as #RRGGBB.' },
+            avatar_data: avatarField('Picture of the person.'),
+          },
+        },
+        CalendarEvent: {
+          type: 'object',
+          description: 'Calendar event. New attachments use document URLs; attachment_data remains available for legacy stored blobs.',
+          properties: {
+            id: { type: 'integer' },
+            title: { type: 'string' },
+            description: { type: ['string', 'null'] },
+            start_datetime: { $ref: '#/components/schemas/CalendarDateOrDateTime' },
+            // Die drei Formen von CalendarDateOrDateTime als ein Muster: `null` als
+            // Zweig liesse ein Generator samt Feld fallen (test:openapi-client-contract).
+            // `format: date` passt zu zwei der drei Formen nicht und entfaellt, ein
+            // unmoeglicher Tag wie der 30.02. faellt hier also nicht auf.
+            end_datetime: {
+              type: ['string', 'null'],
+              pattern: '^\\d{4}-\\d{2}-\\d{2}(?:T\\d{2}:\\d{2}(?::\\d{2}(?:\\.\\d+)?)?(?:Z|[+-]\\d{2}:?\\d{2})?)?$',
+              description: 'Inclusive last day for an all-day event, the end for a timed one, in the forms of `CalendarDateOrDateTime`. Null without an end.',
+            },
+            all_day: flag('1 for an all-day event, in the form 0 or 1. Start and end are then normally `YYYY-MM-DD`.'),
+            tzid: { type: ['string', 'null'], description: 'IANA zone an imported or synchronized event was written in; its start and end then usually are instants with `Z`. Null for an event carrying household wall-clock time.' },
+            location: { type: ['string', 'null'], description: 'May run over several lines for a place chosen through a map search.' },
+            icon: { type: 'string', description: 'Icon name of the event editor.' },
+            recurrence_rule: { type: ['string', 'null'], description: 'RRULE of the series, null for a single event. On an expanded occurrence the rule of its series. A synchronized series may carry more than the vocabulary the API accepts.' },
+            visibility: taskVisibility,
+            countdown: flag('1 when the event shows as a countdown.'),
+            assigned_to: { type: ['integer', 'null'], description: 'The primary assignee.' },
+            assigned_name: { type: ['string', 'null'], description: 'Name of `assigned_to`.' },
+            assigned_color: { type: ['string', 'null'], description: 'Colour of `assigned_to`.' },
+            assigned_users: { type: 'array', items: { $ref: '#/components/schemas/AssignedPerson' } },
+            created_by: { type: 'integer' },
+            creator_name: { type: ['string', 'null'], description: 'Name of `created_by`. Not part of `GET /calendar/upcoming`.' },
+            created_at: utcStamp('UTC instant with `Z`, to the second.'),
+            updated_at: utcStamp('UTC instant with `Z`, to the second.'),
+            external_source: {
+              type: 'string',
+              enum: ['local', 'google', 'apple', 'ics', 'caldav'],
+              description: 'Where the event lives. `local` also for one sent to a provider that has not come back from the sync yet, and for an imported one.',
+            },
+            external_calendar_id: { type: ['string', 'null'] },
+            external_object_url: { type: ['string', 'null'] },
+            provider_status: {
+              type: ['string', 'null'],
+              description: 'The event status an ICS subscription, CalDAV or iCloud reports: `TENTATIVE`, `CONFIRMED` or `CANCELLED`, null when the provider sends none and for every other event. A `CANCELLED` event stays in the calendar answers but reminds no one and is left out of `GET /calendar/upcoming`, the dashboard and the countdowns.',
+            },
+            subscription_id: { type: ['integer', 'null'], description: 'The ICS subscription the event came from.' },
+            calendar_ref_id: { type: ['integer', 'null'], description: 'The synced calendar the event came from.' },
+            caldav_account_id: { type: ['integer', 'null'] },
+            cal_name: { type: ['string', 'null'], description: 'Name of the synced calendar or ICS subscription.' },
+            source_calendar_ref_id: { type: ['integer', 'null'], description: 'The synced calendar, also for an event still waiting for its upload.' },
+            source_calendar_name: { type: ['string', 'null'] },
+            source_calendar_color: { type: ['string', 'null'] },
+            ...calendarProviderTargetProperties,
+            user_modified: flag('1 once a synced event was edited in Yuvomi.'),
+            color_modified: flag(SYNC_BOOKKEEPING),
+            series_authored: flag(SYNC_BOOKKEEPING),
+            outbound_dirty: flag(SYNC_BOOKKEEPING),
+            outbound_attempts: { type: 'integer', minimum: 0, description: SYNC_BOOKKEEPING },
+            outbound_move_to: { type: ['string', 'null'], description: SYNC_BOOKKEEPING },
+            housekeeping_visit_id: { type: ['integer', 'null'], description: 'The housekeeping visit behind the event. `GET /calendar/{id}` fills it, the other answers carry null.' },
+            birthday_name: { type: 'string', description: 'Only on an event generated from the birthdays module.' },
+            birthday_date: { type: ['string', 'null'], format: 'date', description: 'Only on a generated event. Null when the year of birth is unknown.' },
+            birthday_event_kind: { type: 'string', enum: ['birthday', 'name_day'], description: 'Only on a generated event.' },
+            name_day: { type: ['string', 'null'], pattern: '^\\d{2}-\\d{2}$', description: '`MM-DD`, only on a generated event.' },
+            is_recurring_instance: flag('Present on a row expanded from a series: 0 on the first slot of the series, 1 on every later one.'),
+            is_series_start: flag('Present on a row expanded from a series: 1 for its first occurrence.'),
+            color: {
+              type: ['string', 'null'],
+              description: 'The event\'s own colour as #RRGGBB, or null when it has none. Null is the normal state for an event nobody picked a colour for: it then borrows the colour of the first assigned member, and failing that cal_color. On PUT the field distinguishes two cases - omit it to leave the colour untouched, send null to deliberately clear it.',
+            },
+            cal_color: {
+              type: ['string', 'null'],
+              description: 'Inherited colour of the source calendar or ICS subscription, read-only. Applies to every event of that source and therefore says nothing about this one; it is the fallback below color and the assignee.',
+            },
+            local_calendar_id: {
+              type: ['integer', 'null'],
+              description: 'Resolved local calendar for an authored event; null for generated or externally synchronized events and events with a Google/CalDAV target. Omit on create to resolve to the default without storing it. Membership applies to a whole series, never a single occurrence.',
+            },
+            local_calendar_name: {
+              type: ['string', 'null'],
+              description: 'Display name of the local Yuvomi calendar, read-only.',
+            },
+            local_calendar_color: {
+              type: ['string', 'null'],
+              description: 'Colour of the local Yuvomi calendar, read-only. Used after event, assignee, and external source colours.',
+            },
+            attachment_name: { type: ['string', 'null'], description: 'Null when the event has no attachment or the caller may not read its document (see attachment_document_id).' },
+            attachment_mime: { type: ['string', 'null'], description: 'Null when the event has no attachment or the caller may not read its document (see attachment_document_id).' },
+            attachment_size: { type: ['integer', 'null'], description: 'Null when the event has no attachment or the caller may not read its document (see attachment_document_id).' },
+            attachment_document_id: {
+              type: ['integer', 'null'],
+              description: 'The attachment\'s document in the Documents module. Null unless the caller may read that document: access to the Documents module (for API tokens a `documents:read` scope) and the document\'s own visibility. Without it the event carries no attachment at all - id, URLs, name, MIME type and size are null.',
+            },
+            attachment_locked: {
+              type: ['boolean', 'null'],
+              description: 'True when the event has an attachment whose document the caller may not see (for example a private document of another member); it names nothing about that document, and such an attachment cannot be replaced or removed by this caller. False otherwise. Null without read access to the Documents module (for API tokens a `documents:read` scope).',
+            },
+            attachment_preview_url: { type: ['string', 'null'], description: 'Null whenever attachment_document_id is null.' },
+            attachment_download_url: { type: ['string', 'null'], description: 'Null whenever attachment_document_id is null.' },
+            attachment_data: {
+              type: ['string', 'null'],
+              description: 'Legacy attachment data URL. Null for attachments linked through attachment_document_id.',
+            },
+            ...calendarOccurrenceProperties,
+          },
+          required: [
+            'id',
+            'title',
+            'start_datetime',
+            'end_datetime',
+            'all_day',
+            'attachment_document_id',
+            'attachment_preview_url',
+            'attachment_download_url',
+            'attachment_data',
+          ],
+        },
+        User: {
+          type: 'object',
+          properties: {
+            id: { type: 'integer' },
+            username: { type: 'string' },
+            display_name: { type: 'string' },
+            avatar_color: { type: 'string' },
+            avatar_data: { type: ['string', 'null'], description: 'PNG, JPEG, or WebP data URL.' },
+            role: { type: 'string', enum: ['admin', 'member'] },
+            family_role: { type: 'string', enum: [...FAMILY_ROLES] },
+            access_scope: {
+              type: 'string',
+              description: 'What kind of account this is, for example `family`, `split_guest` or `display`.',
+            },
+            created_at: { type: 'string', format: 'date-time' },
+            deactivated_at: {
+              type: ['string', 'null'],
+              format: 'date-time',
+              description: 'Since when the account is deactivated, null for an active one.',
+            },
+            changelog_seen: {
+              type: 'object',
+              description: 'What the account last looked at in the changelog. Null means it never looked, which is another state than having seen everything.',
+              properties: {
+                version: { type: ['string', 'null'], description: 'The installed version at that moment.' },
+                latest: { type: ['string', 'null'], description: 'The last published version known at that moment.' },
+              },
+              required: ['version', 'latest'],
+            },
+            phone: { type: ['string', 'null'] },
+            email: { type: ['string', 'null'] },
+            birth_date: { type: ['string', 'null'], format: 'date' },
+            birth_year_unknown: { type: 'boolean', description: 'Only day and month of `birth_date` are known (#2095); the server then stores the placeholder year 2000 whatever year is sent. Without it, the stored flag only goes when a different date arrives.' },
+            onboarding_pending: {
+              type: 'boolean',
+              description: 'Whether this account still needs the onboarding walkthrough. Derived from '
+                + 'the account, not from the browser, so a new device does not repeat it. '
+                + 'POST /auth/onboarding-seen clears it.',
+            },
+            sso_only: {
+              type: 'boolean',
+              description: 'Only present on GET /auth/users for administrators, and on GET /auth/me about '
+                + 'the own account: the account carries no password and can only be entered through SSO.',
+            },
+            homeassistant_user_id: {
+              type: ['string', 'null'],
+              description: 'Only present for administrators (GET /auth/users and the create/update responses), and only '
+                + 'set while sign-in with Home Assistant is active: the Home Assistant user this account is bound to.',
+            },
+            sort_order: {
+              type: ['integer', 'null'],
+              description: 'Position in the household member order, or null: for a member that has not been '
+                + 'placed, and for every account that is no household member (staff, guest, deactivated).',
+            },
+            is_household_member: {
+              type: 'boolean',
+              description: 'Whether the account is a household member - the accounts GET /family/members '
+                + 'lists and the only ones the member order takes.',
+            },
+          },
+          required: ['id', 'username', 'display_name', 'avatar_color', 'role', 'family_role'],
+        },
+        OkResponse: {
+          type: 'object',
+          description: 'The answer of a write that has nothing else to say.',
+          properties: { ok: { type: 'boolean', enum: [true] } },
+          required: ['ok'],
+        },
         NoteCreateInput: {
           type: 'object',
           required: ['content'],
@@ -777,6 +1150,63 @@ export const schemas = {
         NoteUpdateInput: {
           type: 'object',
           properties: noteUpdateProperties,
+        },
+        NoteCategoryInput: {
+          type: 'object',
+          required: ['name'],
+          properties: {
+            name: { type: 'string', minLength: 1, maxLength: NOTE_CATEGORY_NAME_MAX_LENGTH },
+            scope: { type: 'string', enum: ['personal', 'household'], default: 'personal' },
+          },
+        },
+        NoteCategoryRenameInput: {
+          type: 'object',
+          required: ['name'],
+          properties: {
+            name: { type: 'string', minLength: 1, maxLength: NOTE_CATEGORY_NAME_MAX_LENGTH },
+          },
+        },
+        NoteCategoryReorderInput: {
+          type: 'object',
+          required: ['order'],
+          properties: {
+            // Ziffern-Text auch: die geteilte Kategorie-Verwaltung
+            // (public/components/category-manager.js) schickt ihre Schluessel als Text.
+            order: {
+              type: 'array',
+              maxItems: MAX_ORDER_ROWS,
+              uniqueItems: true,
+              items: { anyOf: [{ type: 'integer', minimum: 1 }, { type: 'string', pattern: '^[1-9][0-9]*$' }] },
+              description: 'Category ids as numbers or digit strings.',
+            },
+          },
+        },
+        NoteResponse: {
+          type: 'object',
+          required: ['data'],
+          properties: { data: { $ref: '#/components/schemas/Note' } },
+        },
+        NoteListResponse: {
+          type: 'object',
+          required: ['data'],
+          properties: { data: { type: 'array', items: { $ref: '#/components/schemas/Note' } } },
+        },
+        NoteCategoryResponse: {
+          type: 'object',
+          required: ['data'],
+          properties: { data: { $ref: '#/components/schemas/NoteCategory' } },
+        },
+        NoteCategoryListResponse: {
+          type: 'object',
+          required: ['data', 'meta'],
+          properties: {
+            data: { type: 'array', items: { $ref: '#/components/schemas/NoteCategory' } },
+            meta: {
+              type: 'object',
+              required: ['can_manage_household'],
+              properties: { can_manage_household: { type: 'boolean' } },
+            },
+          },
         },
         BirthdayCreateInput: {
           type: 'object',
@@ -839,6 +1269,60 @@ export const schemas = {
             },
           },
         },
+        ReminderMoveNotice: {
+          type: 'object',
+          description: 'A move of a shopping item that was taken back. The names are a snapshot of the moment.',
+          properties: {
+            item_name: { type: 'string' },
+            back_list_id: { type: ['integer', 'null'], description: 'Null once the list is gone.' },
+            back_list_name: { type: 'string' },
+            target_list_name: { type: 'string' },
+            reason: { type: 'string', enum: ['refused', 'waited'] },
+          },
+          required: ['item_name', 'back_list_id', 'back_list_name', 'target_list_name', 'reason'],
+        },
+        PendingReminder: {
+          type: 'object',
+          properties: reminderProperties,
+          required: ['id', 'entity_type', 'entity_id', 'remind_at', 'created_by'],
+        },
+        PendingReminderList: {
+          type: 'object',
+          properties: {
+            data: { type: 'array', items: { $ref: '#/components/schemas/PendingReminder' } },
+          },
+          required: ['data'],
+        },
+        ReminderDismissResponse: {
+          type: 'object',
+          properties: {
+            data: {
+              type: 'object',
+              properties: { id: { type: 'integer' } },
+              required: ['id'],
+            },
+          },
+          required: ['data'],
+        },
+        UpcomingReminder: {
+          type: 'object',
+          properties: {
+            ...reminderProperties,
+            fires_at: {
+              type: 'string',
+              format: 'date-time',
+              description: 'The moment the reminder fires, in UTC with `Z`, whole seconds.',
+            },
+          },
+          required: ['id', 'entity_type', 'entity_id', 'remind_at', 'fires_at', 'created_by'],
+        },
+        UpcomingReminderList: {
+          type: 'object',
+          properties: {
+            data: { type: 'array', maxItems: 200, items: { $ref: '#/components/schemas/UpcomingReminder' } },
+          },
+          required: ['data'],
+        },
         PermissionsInput: {
           type: 'object',
           description: 'The keys are the ids of the permission catalog (`GET /api/v1/permissions/catalog`); an unknown key answers 400.',
@@ -848,62 +1332,28 @@ export const schemas = {
             capabilities: { type: 'object', additionalProperties: { type: 'string', enum: ['none', 'allow'] }, description: 'Capability key -> `none` or `allow`. Present (even empty), it replaces the capability rows.' },
           },
         },
-        NoteCategoryInput: {
+        ClientPermissions: {
           type: 'object',
-          required: ['name'],
+          description: 'The resolved rights of the account, for hiding what it cannot reach. The server enforces them either way. A device is an ordinary member here, also for an administrator.',
           properties: {
-            name: { type: 'string', minLength: 1, maxLength: NOTE_CATEGORY_NAME_MAX_LENGTH },
-            scope: { type: 'string', enum: ['personal', 'household'], default: 'personal' },
-          },
-        },
-        NoteCategoryRenameInput: {
-          type: 'object',
-          required: ['name'],
-          properties: {
-            name: { type: 'string', minLength: 1, maxLength: NOTE_CATEGORY_NAME_MAX_LENGTH },
-          },
-        },
-        NoteCategoryReorderInput: {
-          type: 'object',
-          required: ['order'],
-          properties: {
-            // Ziffern-Text auch: die geteilte Kategorie-Verwaltung
-            // (public/components/category-manager.js) schickt ihre Schluessel als Text.
-            order: {
-              type: 'array',
-              maxItems: MAX_ORDER_ROWS,
-              uniqueItems: true,
-              items: { anyOf: [{ type: 'integer', minimum: 1 }, { type: 'string', pattern: '^[1-9][0-9]*$' }] },
-              description: 'Category ids as numbers or digit strings.',
-            },
-          },
-        },
-        NoteResponse: {
-          type: 'object',
-          required: ['data'],
-          properties: { data: { $ref: '#/components/schemas/Note' } },
-        },
-        NoteListResponse: {
-          type: 'object',
-          required: ['data'],
-          properties: { data: { type: 'array', items: { $ref: '#/components/schemas/Note' } } },
-        },
-        NoteCategoryResponse: {
-          type: 'object',
-          required: ['data'],
-          properties: { data: { $ref: '#/components/schemas/NoteCategory' } },
-        },
-        NoteCategoryListResponse: {
-          type: 'object',
-          required: ['data', 'meta'],
-          properties: {
-            data: { type: 'array', items: { $ref: '#/components/schemas/NoteCategory' } },
-            meta: {
+            admin: { type: 'boolean' },
+            modules: {
               type: 'object',
-              required: ['can_manage_household'],
-              properties: { can_manage_household: { type: 'boolean' } },
+              description: 'Per module key. Extension modules bring their own keys.',
+              additionalProperties: { type: 'string', enum: ['none', 'read', 'write'] },
+            },
+            widgets: {
+              type: 'object',
+              description: 'Per dashboard widget id.',
+              additionalProperties: { type: 'string', enum: ['none', 'allow'] },
+            },
+            capabilities: {
+              type: 'object',
+              description: 'Per capability key.',
+              additionalProperties: { type: 'string', enum: ['none', 'allow'] },
             },
           },
+          required: ['admin', 'modules', 'widgets', 'capabilities'],
         },
         NotificationChannel: {
           type: 'object',
@@ -947,22 +1397,6 @@ export const schemas = {
               items: { $ref: '#/components/schemas/NotificationChannel' },
             },
           },
-        },
-        DocumentStorageErrorCode: {
-          type: 'string',
-          description: 'Stable machine-readable code for document-storage failures.',
-          enum: [
-            'DOCUMENT_STORAGE_INVALID_CONFIG',
-            'DOCUMENT_STORAGE_NOT_CONFIGURED',
-            'DOCUMENT_STORAGE_UPLOAD_FAILED',
-            'DOCUMENT_STORAGE_READ_FAILED',
-            'DOCUMENT_STORAGE_DELETE_FAILED',
-            'DOCUMENT_STORAGE_CLEANUP_FAILED',
-            'DOCUMENT_STORAGE_TOO_LARGE',
-            'DOCUMENT_STORAGE_CONNECTION_TEST_FAILED',
-            'DOCUMENT_STORAGE_CONFIG_PROTECTED',
-            'DOCUMENT_STORAGE_CONFIG_CHANGED',
-          ],
         },
         FamilyDocument: {
           type: 'object',
@@ -1247,65 +1681,140 @@ export const schemas = {
           },
           required: ['data'],
         },
-        // ZWEI SCHEMATA, weil Anfrage und Antwort nicht dieselbe Menge sind
-        // (#1364): eine Anfrage mit `Z` oder Offset wird in die Haushaltszone
-        // umgerechnet und kommt als Wanduhrzeit zurueck, ein aus einem
-        // Fremdkalender synchronisierter Termin behaelt dagegen seinen Instant
-        // samt Offset. Ein gemeinsames Schema hat beides als "normalized"
-        // beschrieben und damit das Abschneiden wie eine Umrechnung aussehen
-        // lassen.
-        CalendarDateOrDateTime: {
-          description: 'A calendar date or date-time as stored and returned. Events created or edited through the API or the app carry household wall-clock time; events that came in through calendar sync (CalDAV, Google, Outlook, ICS) keep the instant they arrived with, including its Z or numeric offset.',
-          oneOf: [
-            {
-              type: 'string',
-              format: 'date',
-              pattern: '^\\d{4}-\\d{2}-\\d{2}$',
-              description: 'Date-only value in YYYY-MM-DD form.',
-            },
-            {
-              type: 'string',
-              pattern: '^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}(?::\\d{2}(?:\\.\\d+)?)?$',
-              description: 'Yuvomi local wall-clock value in the household time zone, without offset.',
-            },
-            {
-              type: 'string',
-              pattern: '^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}(?::\\d{2}(?:\\.\\d+)?)?(?:Z|[+-]\\d{2}:?\\d{2})$',
-              description: 'Instant with Z or a numeric offset, as stored for a synchronized event. Returned unchanged.',
-            },
-          ],
-        },
-        CalendarDateOrDateTimeInput: {
-          description: 'A calendar date or date-time accepted by calendar mutations. What is stored is household wall-clock time: a value without offset is taken as such, a value with Z or a numeric offset is converted into the household time zone.',
-          oneOf: [
-            {
-              type: 'string',
-              format: 'date',
-              pattern: '^\\d{4}-\\d{2}-\\d{2}$',
-              description: 'Date-only value in YYYY-MM-DD form.',
-            },
-            {
-              type: 'string',
-              pattern: '^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}(?::\\d{2}(?:\\.\\d+)?)?$',
-              description: 'Yuvomi local wall-clock value in the household time zone. Seconds and fractional seconds are optional and are dropped; stored as YYYY-MM-DDTHH:MM.',
-            },
-            {
-              type: 'string',
-              pattern: '^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}(?::\\d{2}(?:\\.\\d+)?)?(?:Z|[+-]\\d{2}:?\\d{2})$',
-              description: 'UTC or numeric-offset input. Read as an instant and converted into household wall-clock time, stored as YYYY-MM-DDTHH:MM - 2026-09-21T16:00:00Z in a Europe/Berlin household becomes 2026-09-21T18:00. For an all-day event only the date counts: the value is stored as its YYYY-MM-DD date as sent, so a midnight-UTC start stays on its day west of UTC. In the hour a DST change repeats, two instants map to the same wall-clock time; the stored value cannot tell them apart, so one of the two reads back an hour off.',
-            },
-          ],
-        },
-        AssignedPerson: {
+        DmsAccount: {
           type: 'object',
-          description: 'A person assigned to a task or an event.',
-          required: ['id', 'display_name', 'color', 'avatar_data'],
+          description: 'A configured DMS account. The api_token is never returned; use has_token to check whether one is stored.',
           properties: {
             id: { type: 'integer' },
-            display_name: { type: 'string' },
-            color: { type: 'string', description: 'Avatar colour as #RRGGBB.' },
-            avatar_data: avatarField('Picture of the person.'),
+            provider: { type: 'string', enum: [...DMS_PROVIDERS], description: 'DMS provider type' },
+            name: { type: 'string' },
+            base_url: { type: 'string', description: 'The address as stored, without trailing slashes.' },
+            org_id: { type: 'string', description: 'The Papra organization; empty for Paperless.' },
+            created_at: { type: 'string', format: 'date-time' },
+            last_check: { type: ['string', 'null'], format: 'date-time' },
+            has_token: { type: 'boolean', description: 'Whether an API token is stored for this account' },
           },
+          required: ['id', 'provider', 'name', 'base_url', 'created_at', 'has_token'],
+        },
+        DmsAccountsResponse: {
+          type: 'object',
+          properties: {
+            data: { type: 'array', items: { $ref: '#/components/schemas/DmsAccount' } },
+          },
+          required: ['data'],
+        },
+        DmsAccountResponse: {
+          type: 'object',
+          properties: {
+            data: { $ref: '#/components/schemas/DmsAccount' },
+          },
+          required: ['data'],
+        },
+        DmsAccountCreateRequest: {
+          type: 'object',
+          description: 'Fields the schema does not name are ignored. Whether a field is empty after trimming, its length and the `http(s)://` of `base_url` are the route\'s checks, with `reason: "dms_field_required"` or `"dms_url_invalid"`.',
+          properties: {
+            provider: { type: 'string', enum: [...DMS_PROVIDERS], default: 'paperless', description: 'Without it `paperless`. Up to v2.93 an unknown value fell back to `paperless` silently; it is a 400 now.' },
+            name: { type: 'string' },
+            base_url: { type: 'string', description: 'The address of the DMS, starting with `http://` or `https://`.' },
+            api_token: { type: 'string', writeOnly: true, description: 'API token for authenticating with the DMS. Write-only; never returned in responses.' },
+            org_id: { type: 'string', description: 'The Papra organization ID; required by the route for `papra`, ignored for `paperless`.' },
+          },
+          required: ['name', 'base_url', 'api_token'],
+        },
+        DmsTestResponse: {
+          type: 'object',
+          properties: {
+            data: {
+              type: 'object',
+              properties: {
+                ok: { type: 'boolean' },
+                status: { type: 'integer' },
+              },
+              required: ['ok', 'status'],
+            },
+          },
+          required: ['data'],
+        },
+        DmsSearchResult: {
+          type: 'object',
+          properties: {
+            id: { type: 'string', description: 'The document ID in the DMS, as text (a Papra ID is not a number). It is the `dms_document_id` of a link.' },
+            title: { type: 'string' },
+            created: { type: 'string', format: 'date-time' },
+            filename: { type: ['string', 'null'] },
+            url: { type: 'string', format: 'uri' },
+          },
+          required: ['id', 'title'],
+        },
+        DmsSearchResponse: {
+          type: 'object',
+          properties: {
+            data: { type: 'array', items: { $ref: '#/components/schemas/DmsSearchResult' } },
+          },
+          required: ['data'],
+        },
+        BodyRowId: {
+          anyOf: [{ type: 'integer', minimum: 1 }, { type: 'string', pattern: '^0*[1-9][0-9]*$' }],
+          description: 'The ID of a row in a request body: a positive integer. A string of decimal digits is read as the same number (the older form of these fields); `"0"`, a sign, a fraction or anything else is refused.',
+        },
+        DmsLinkRequest: {
+          type: 'object',
+          description: 'Fields the schema does not name are ignored.',
+          properties: {
+            account_id: { $ref: '#/components/schemas/BodyRowId' },
+            dms_document_id: {
+              anyOf: [{ type: 'string', minLength: 1 }, { type: 'integer', minimum: 1 }],
+              description: 'The document ID in the DMS (`id` of a search result), as text; a number is read as its digits. Text of nothing but spaces is the route\'s 400.',
+            },
+            category: { type: 'string', enum: [...DOCUMENT_CATEGORIES], default: 'other', description: 'Without it `other`. Up to v2.93 an unknown value became `other` silently; it is a 400 now.' },
+            visibility: { type: 'string', enum: [...DOCUMENT_VISIBILITIES], default: 'family', description: 'Without it `family`. Up to v2.93 an unknown value became `family` - visible to the whole household - silently; it is a 400 now.' },
+          },
+          required: ['account_id', 'dms_document_id'],
+        },
+        DmsLinkResponse: {
+          type: 'object',
+          description: 'The created family_documents row. storage_provider is `external` and storage_backend is `dms` for linked DMS documents.',
+          properties: {
+            data: {
+              type: 'object',
+              properties: {
+                id: { type: 'integer' },
+                name: { type: 'string' },
+                category: { type: ['string', 'null'] },
+                visibility: { type: 'string' },
+                storage_provider: { type: 'string', enum: ['external'] },
+                storage_backend: { type: 'string', enum: ['dms'] },
+                dms_account_id: { type: ['integer', 'null'] },
+                external_url: { type: ['string', 'null'], format: 'uri' },
+                created_at: { type: 'string', format: 'date-time' },
+              },
+              required: ['id', 'name', 'storage_provider', 'storage_backend'],
+            },
+          },
+          required: ['data'],
+        },
+        DmsPushRequest: {
+          type: 'object',
+          description: 'Fields the schema does not name are ignored.',
+          properties: {
+            account_id: { $ref: '#/components/schemas/BodyRowId' },
+            document_id: { $ref: '#/components/schemas/BodyRowId' },
+          },
+          required: ['account_id', 'document_id'],
+        },
+        DmsPushResponse: {
+          type: 'object',
+          properties: {
+            data: {
+              type: 'object',
+              properties: {
+                taskId: { type: 'string' },
+              },
+              required: ['taskId'],
+            },
+          },
+          required: ['data'],
         },
         Task: {
           type: 'object',
@@ -1581,6 +2090,42 @@ export const schemas = {
             ids: { ...bulkTaskIds('The tasks whose rank is cleared, each once.'), uniqueItems: true },
           },
         },
+        TaskArchiveInput: {
+          type: 'object',
+          description: 'Without a body, or without `archived`, the task is archived.',
+          properties: {
+            archived: { type: 'boolean', description: '`false` brings the task back, `true` (the default) archives it.' },
+          },
+        },
+        TaskDocumentsInput: {
+          type: 'object',
+          // Required (#2810 group 11a c): the route always replaces the
+          // visible links, and a body without the field emptied them silently.
+          required: ['document_ids'],
+          properties: {
+            document_ids: {
+              type: 'array',
+              maxItems: MAX_ATTACHMENTS,
+              items: { type: 'integer', minimum: 1 },
+              description: 'The documents to link, replacing the visible links. Required; an empty list removes them. Ids the caller cannot see are left out.',
+            },
+          },
+        },
+        TaskCommentInput: {
+          type: 'object',
+          required: ['comment'],
+          properties: {
+            comment: { type: 'string', description: 'Trimmed; empty or longer than 5000 characters answers 400. `@Name` mentions notify the members named.' },
+          },
+        },
+        TaskPointsRebaseInput: {
+          type: 'object',
+          required: ['from', 'to'],
+          properties: {
+            from: { type: 'integer', minimum: 1, maximum: TASK_MAX_POINTS, description: 'The previous default. 0 would take every task without points.' },
+            to: { type: 'integer', minimum: 0, maximum: TASK_MAX_POINTS, description: 'The new default.' },
+          },
+        },
         // Group 11b (#2810): the preferences and push bodies.
         PreferencesUpdateInput: {
           type: 'object',
@@ -1634,271 +2179,6 @@ export const schemas = {
             body: { type: 'string', description: 'Text of the test push, empty by default.' },
             endpoint: { type: 'string', description: 'The subscription of the calling device: its wall pause is lifted before sending. Without it every pause stays.' },
           },
-        },
-        TaskArchiveInput: {
-          type: 'object',
-          description: 'Without a body, or without `archived`, the task is archived.',
-          properties: {
-            archived: { type: 'boolean', description: '`false` brings the task back, `true` (the default) archives it.' },
-          },
-        },
-        TaskDocumentsInput: {
-          type: 'object',
-          // Required (#2810 group 11a c): the route always replaces the
-          // visible links, and a body without the field emptied them silently.
-          required: ['document_ids'],
-          properties: {
-            document_ids: {
-              type: 'array',
-              maxItems: MAX_ATTACHMENTS,
-              items: { type: 'integer', minimum: 1 },
-              description: 'The documents to link, replacing the visible links. Required; an empty list removes them. Ids the caller cannot see are left out.',
-            },
-          },
-        },
-        TaskCommentInput: {
-          type: 'object',
-          required: ['comment'],
-          properties: {
-            comment: { type: 'string', description: 'Trimmed; empty or longer than 5000 characters answers 400. `@Name` mentions notify the members named.' },
-          },
-        },
-        TaskPointsRebaseInput: {
-          type: 'object',
-          required: ['from', 'to'],
-          properties: {
-            from: { type: 'integer', minimum: 1, maximum: TASK_MAX_POINTS, description: 'The previous default. 0 would take every task without points.' },
-            to: { type: 'integer', minimum: 0, maximum: TASK_MAX_POINTS, description: 'The new default.' },
-          },
-        },
-        CalendarEventCreateInput: {
-          type: 'object',
-          required: ['title', 'start_datetime'],
-          properties: {
-            ...calendarEventMutationProperties,
-            local_calendar_id: {
-              type: ['integer', 'null'],
-              minimum: 1,
-              description: 'A local calendar of the household. Omit or send null for the default calendar. Not together with a sync target (400).',
-            },
-          },
-        },
-        CalendarEventUpdateInput: {
-          type: 'object',
-          description: 'Every field is optional: what is left out stays as stored. Null in `end_datetime`, `description` or `location` clears the field, null in `color` clears the event\'s own colour.',
-          properties: {
-            ...calendarEventMutationProperties,
-            // No `maxLength` here (#2810): a synced series stores its rule as
-            // the server sends it, without a limit, and the edit form sends
-            // the stored rule back unchanged. The route takes a rule equal to
-            // the stored one unchecked (#756) and checks the length of a new one.
-            recurrence_rule: {
-              type: ['string', 'null'],
-              description: 'As on create; a new rule may be at most 300 characters. A value equal to the stored rule is accepted unchecked, whatever its length, so an imported series that carries more stays editable.',
-            },
-            local_calendar_id: {
-              type: 'integer',
-              minimum: 1,
-              description: 'Moves a local event to another local calendar. Null answers 400, and so does an event that is no local one.',
-            },
-            remove_attachment: { type: 'boolean', description: 'Unlinks the attachment; the document stays in the library.' },
-            confirmed_orphan_count: { type: 'integer', minimum: 0, description: 'The count from a 409 with `calendar_override_orphans`, see the operation.' },
-          },
-        },
-        LocalCalendarListItem: {
-          type: 'object',
-          required: ['id', 'name', 'color', 'is_default', 'sort_order', 'feed_token', 'feed_url', 'event_count', 'uploads_to_icloud'],
-          properties: {
-            id: { type: 'integer' },
-            name: { type: 'string' },
-            color: { type: 'string', description: 'Colour as #RRGGBB.' },
-            is_default: { type: 'boolean' },
-            sort_order: { type: 'integer', minimum: 0 },
-            feed_token: { type: ['string', 'null'], description: 'Null without an active feed, and always for anyone but an administrator.' },
-            feed_url: { type: ['string', 'null'], description: 'Null without an active feed, and always for anyone but an administrator.' },
-            event_count: { type: 'integer', minimum: 0, description: 'Events of this calendar the caller can see.' },
-            uploads_to_icloud: { type: 'boolean' },
-          },
-        },
-        CalendarEvent: {
-          type: 'object',
-          description: 'Calendar event. New attachments use document URLs; attachment_data remains available for legacy stored blobs.',
-          properties: {
-            id: { type: 'integer' },
-            title: { type: 'string' },
-            description: { type: ['string', 'null'] },
-            start_datetime: { $ref: '#/components/schemas/CalendarDateOrDateTime' },
-            // Die drei Formen von CalendarDateOrDateTime als ein Muster: `null` als
-            // Zweig liesse ein Generator samt Feld fallen (test:openapi-client-contract).
-            // `format: date` passt zu zwei der drei Formen nicht und entfaellt, ein
-            // unmoeglicher Tag wie der 30.02. faellt hier also nicht auf.
-            end_datetime: {
-              type: ['string', 'null'],
-              pattern: '^\\d{4}-\\d{2}-\\d{2}(?:T\\d{2}:\\d{2}(?::\\d{2}(?:\\.\\d+)?)?(?:Z|[+-]\\d{2}:?\\d{2})?)?$',
-              description: 'Inclusive last day for an all-day event, the end for a timed one, in the forms of `CalendarDateOrDateTime`. Null without an end.',
-            },
-            all_day: flag('1 for an all-day event, in the form 0 or 1. Start and end are then normally `YYYY-MM-DD`.'),
-            tzid: { type: ['string', 'null'], description: 'IANA zone an imported or synchronized event was written in; its start and end then usually are instants with `Z`. Null for an event carrying household wall-clock time.' },
-            location: { type: ['string', 'null'], description: 'May run over several lines for a place chosen through a map search.' },
-            icon: { type: 'string', description: 'Icon name of the event editor.' },
-            recurrence_rule: { type: ['string', 'null'], description: 'RRULE of the series, null for a single event. On an expanded occurrence the rule of its series. A synchronized series may carry more than the vocabulary the API accepts.' },
-            visibility: taskVisibility,
-            countdown: flag('1 when the event shows as a countdown.'),
-            assigned_to: { type: ['integer', 'null'], description: 'The primary assignee.' },
-            assigned_name: { type: ['string', 'null'], description: 'Name of `assigned_to`.' },
-            assigned_color: { type: ['string', 'null'], description: 'Colour of `assigned_to`.' },
-            assigned_users: { type: 'array', items: { $ref: '#/components/schemas/AssignedPerson' } },
-            created_by: { type: 'integer' },
-            creator_name: { type: ['string', 'null'], description: 'Name of `created_by`. Not part of `GET /calendar/upcoming`.' },
-            created_at: utcStamp('UTC instant with `Z`, to the second.'),
-            updated_at: utcStamp('UTC instant with `Z`, to the second.'),
-            external_source: {
-              type: 'string',
-              enum: ['local', 'google', 'apple', 'ics', 'caldav'],
-              description: 'Where the event lives. `local` also for one sent to a provider that has not come back from the sync yet, and for an imported one.',
-            },
-            external_calendar_id: { type: ['string', 'null'] },
-            external_object_url: { type: ['string', 'null'] },
-            provider_status: {
-              type: ['string', 'null'],
-              description: 'The event status an ICS subscription, CalDAV or iCloud reports: `TENTATIVE`, `CONFIRMED` or `CANCELLED`, null when the provider sends none and for every other event. A `CANCELLED` event stays in the calendar answers but reminds no one and is left out of `GET /calendar/upcoming`, the dashboard and the countdowns.',
-            },
-            subscription_id: { type: ['integer', 'null'], description: 'The ICS subscription the event came from.' },
-            calendar_ref_id: { type: ['integer', 'null'], description: 'The synced calendar the event came from.' },
-            caldav_account_id: { type: ['integer', 'null'] },
-            cal_name: { type: ['string', 'null'], description: 'Name of the synced calendar or ICS subscription.' },
-            source_calendar_ref_id: { type: ['integer', 'null'], description: 'The synced calendar, also for an event still waiting for its upload.' },
-            source_calendar_name: { type: ['string', 'null'] },
-            source_calendar_color: { type: ['string', 'null'] },
-            ...calendarProviderTargetProperties,
-            user_modified: flag('1 once a synced event was edited in Yuvomi.'),
-            color_modified: flag(SYNC_BOOKKEEPING),
-            series_authored: flag(SYNC_BOOKKEEPING),
-            outbound_dirty: flag(SYNC_BOOKKEEPING),
-            outbound_attempts: { type: 'integer', minimum: 0, description: SYNC_BOOKKEEPING },
-            outbound_move_to: { type: ['string', 'null'], description: SYNC_BOOKKEEPING },
-            housekeeping_visit_id: { type: ['integer', 'null'], description: 'The housekeeping visit behind the event. `GET /calendar/{id}` fills it, the other answers carry null.' },
-            birthday_name: { type: 'string', description: 'Only on an event generated from the birthdays module.' },
-            birthday_date: { type: ['string', 'null'], format: 'date', description: 'Only on a generated event. Null when the year of birth is unknown.' },
-            birthday_event_kind: { type: 'string', enum: ['birthday', 'name_day'], description: 'Only on a generated event.' },
-            name_day: { type: ['string', 'null'], pattern: '^\\d{2}-\\d{2}$', description: '`MM-DD`, only on a generated event.' },
-            is_recurring_instance: flag('Present on a row expanded from a series: 0 on the first slot of the series, 1 on every later one.'),
-            is_series_start: flag('Present on a row expanded from a series: 1 for its first occurrence.'),
-            color: {
-              type: ['string', 'null'],
-              description: 'The event\'s own colour as #RRGGBB, or null when it has none. Null is the normal state for an event nobody picked a colour for: it then borrows the colour of the first assigned member, and failing that cal_color. On PUT the field distinguishes two cases - omit it to leave the colour untouched, send null to deliberately clear it.',
-            },
-            cal_color: {
-              type: ['string', 'null'],
-              description: 'Inherited colour of the source calendar or ICS subscription, read-only. Applies to every event of that source and therefore says nothing about this one; it is the fallback below color and the assignee.',
-            },
-            local_calendar_id: {
-              type: ['integer', 'null'],
-              description: 'Resolved local calendar for an authored event; null for generated or externally synchronized events and events with a Google/CalDAV target. Omit on create to resolve to the default without storing it. Membership applies to a whole series, never a single occurrence.',
-            },
-            local_calendar_name: {
-              type: ['string', 'null'],
-              description: 'Display name of the local Yuvomi calendar, read-only.',
-            },
-            local_calendar_color: {
-              type: ['string', 'null'],
-              description: 'Colour of the local Yuvomi calendar, read-only. Used after event, assignee, and external source colours.',
-            },
-            attachment_name: { type: ['string', 'null'], description: 'Null when the event has no attachment or the caller may not read its document (see attachment_document_id).' },
-            attachment_mime: { type: ['string', 'null'], description: 'Null when the event has no attachment or the caller may not read its document (see attachment_document_id).' },
-            attachment_size: { type: ['integer', 'null'], description: 'Null when the event has no attachment or the caller may not read its document (see attachment_document_id).' },
-            attachment_document_id: {
-              type: ['integer', 'null'],
-              description: 'The attachment\'s document in the Documents module. Null unless the caller may read that document: access to the Documents module (for API tokens a `documents:read` scope) and the document\'s own visibility. Without it the event carries no attachment at all - id, URLs, name, MIME type and size are null.',
-            },
-            attachment_locked: {
-              type: ['boolean', 'null'],
-              description: 'True when the event has an attachment whose document the caller may not see (for example a private document of another member); it names nothing about that document, and such an attachment cannot be replaced or removed by this caller. False otherwise. Null without read access to the Documents module (for API tokens a `documents:read` scope).',
-            },
-            attachment_preview_url: { type: ['string', 'null'], description: 'Null whenever attachment_document_id is null.' },
-            attachment_download_url: { type: ['string', 'null'], description: 'Null whenever attachment_document_id is null.' },
-            attachment_data: {
-              type: ['string', 'null'],
-              description: 'Legacy attachment data URL. Null for attachments linked through attachment_document_id.',
-            },
-            ...calendarOccurrenceProperties,
-          },
-          required: [
-            'id',
-            'title',
-            'start_datetime',
-            'end_datetime',
-            'all_day',
-            'attachment_document_id',
-            'attachment_preview_url',
-            'attachment_download_url',
-            'attachment_data',
-          ],
-        },
-        CalendarEventResponse: {
-          type: 'object',
-          properties: {
-            data: { $ref: '#/components/schemas/CalendarEvent' },
-          },
-          required: ['data'],
-        },
-        CalendarOccurrence: {
-          allOf: [
-            { $ref: '#/components/schemas/CalendarEvent' },
-            {
-              type: 'object',
-              properties: calendarOccurrenceProperties,
-              required: [
-                'series_id',
-                'recurrence_id',
-                'is_occurrence_override',
-                'is_local_recurring_series',
-                'can_override_occurrence',
-                'can_detach_occurrence',
-                'assignment_owner_id',
-                'attachment_owner_id',
-                'reminder_owner_id',
-                'reminder_anchor_start',
-              ],
-            },
-          ],
-        },
-        CalendarOccurrenceResponse: {
-          type: 'object',
-          properties: {
-            data: { $ref: '#/components/schemas/CalendarOccurrence' },
-          },
-          required: ['data'],
-        },
-        CalendarOccurrenceOnlyMutation: {
-          type: 'object',
-          description: 'Editable fields for one occurrence. Omitted fields inherit their current or series value.',
-          properties: calendarOccurrenceMutationProperties,
-        },
-        CalendarOccurrenceFollowingMutation: {
-          type: 'object',
-          description: 'Editable fields for a successor series. Omitted fields inherit from the original series.',
-          properties: {
-            ...calendarOccurrenceMutationProperties,
-            ...calendarProviderTargetProperties,
-            recurrence_rule: { type: ['string', 'null'], maxLength: 300 },
-            confirmed_orphan_count: { type: 'integer', minimum: 0 },
-          },
-        },
-        CalendarEventsResponse: {
-          type: 'object',
-          properties: {
-            data: {
-              type: 'array',
-              items: { $ref: '#/components/schemas/CalendarEvent' },
-            },
-            from: { type: 'string', format: 'date' },
-            to: {
-              type: 'string',
-              description: 'The end of the window. Without `to` it is the 31st of the current month, also in a shorter month, so read it as text and not as a date.',
-            },
-          },
-          required: ['data'],
         },
         HealthResponse: {
           type: 'object',
@@ -2284,68 +2564,6 @@ export const schemas = {
           },
           required: ['deleted', 'list_change'],
         },
-        User: {
-          type: 'object',
-          properties: {
-            id: { type: 'integer' },
-            username: { type: 'string' },
-            display_name: { type: 'string' },
-            avatar_color: { type: 'string' },
-            avatar_data: { type: ['string', 'null'], description: 'PNG, JPEG, or WebP data URL.' },
-            role: { type: 'string', enum: ['admin', 'member'] },
-            family_role: { type: 'string', enum: [...FAMILY_ROLES] },
-            access_scope: {
-              type: 'string',
-              description: 'What kind of account this is, for example `family`, `split_guest` or `display`.',
-            },
-            created_at: { type: 'string', format: 'date-time' },
-            deactivated_at: {
-              type: ['string', 'null'],
-              format: 'date-time',
-              description: 'Since when the account is deactivated, null for an active one.',
-            },
-            changelog_seen: {
-              type: 'object',
-              description: 'What the account last looked at in the changelog. Null means it never looked, which is another state than having seen everything.',
-              properties: {
-                version: { type: ['string', 'null'], description: 'The installed version at that moment.' },
-                latest: { type: ['string', 'null'], description: 'The last published version known at that moment.' },
-              },
-              required: ['version', 'latest'],
-            },
-            phone: { type: ['string', 'null'] },
-            email: { type: ['string', 'null'] },
-            birth_date: { type: ['string', 'null'], format: 'date' },
-            birth_year_unknown: { type: 'boolean', description: 'Only day and month of `birth_date` are known (#2095); the server then stores the placeholder year 2000 whatever year is sent. Without it, the stored flag only goes when a different date arrives.' },
-            onboarding_pending: {
-              type: 'boolean',
-              description: 'Whether this account still needs the onboarding walkthrough. Derived from '
-                + 'the account, not from the browser, so a new device does not repeat it. '
-                + 'POST /auth/onboarding-seen clears it.',
-            },
-            sso_only: {
-              type: 'boolean',
-              description: 'Only present on GET /auth/users for administrators, and on GET /auth/me about '
-                + 'the own account: the account carries no password and can only be entered through SSO.',
-            },
-            homeassistant_user_id: {
-              type: ['string', 'null'],
-              description: 'Only present for administrators (GET /auth/users and the create/update responses), and only '
-                + 'set while sign-in with Home Assistant is active: the Home Assistant user this account is bound to.',
-            },
-            sort_order: {
-              type: ['integer', 'null'],
-              description: 'Position in the household member order, or null: for a member that has not been '
-                + 'placed, and for every account that is no household member (staff, guest, deactivated).',
-            },
-            is_household_member: {
-              type: 'boolean',
-              description: 'Whether the account is a household member - the accounts GET /family/members '
-                + 'lists and the only ones the member order takes.',
-            },
-          },
-          required: ['id', 'username', 'display_name', 'avatar_color', 'role', 'family_role'],
-        },
         FamilyMember: {
           type: 'object',
           properties: {
@@ -2374,6 +2592,32 @@ export const schemas = {
         // the shape before the repeats, so `[1, 1, "x"]` is `invalid_order` on
         // both sides. Who the ids are (not_a_household_member,
         // incomplete_order) stays the handler's: it reads the database.
+        FamilyMemberReorderInput: {
+          type: 'object',
+          'x-reason': 'invalid_order',
+          required: ['order'],
+          properties: {
+            order: {
+              type: 'array',
+              minItems: 1,
+              maxItems: MAX_MEMBER_IDS,
+              uniqueItems: true,
+              'x-reason': { uniqueItems: 'duplicate_member', default: 'invalid_order' },
+              items: { type: 'integer', minimum: 1, 'x-reason': 'invalid_order' },
+              description: 'The ids of all household members, in the wanted order.',
+            },
+          },
+        },
+        FamilyMembersResponse: {
+          type: 'object',
+          properties: {
+            data: {
+              type: 'array',
+              items: { $ref: '#/components/schemas/FamilyMember' },
+            },
+          },
+          required: ['data'],
+        },
         // Checked by validateRequest() (#2810). Only what agrees with the route:
         // a field that is not text answered `immich_url_invalid` /
         // `immich_album_id_invalid` there too (it was read through String());
@@ -2404,32 +2648,6 @@ export const schemas = {
             },
             clearApiKey: { type: 'boolean', description: '`true` removes the stored API key when no new one is sent.' },
           },
-        },
-        FamilyMemberReorderInput: {
-          type: 'object',
-          'x-reason': 'invalid_order',
-          required: ['order'],
-          properties: {
-            order: {
-              type: 'array',
-              minItems: 1,
-              maxItems: MAX_MEMBER_IDS,
-              uniqueItems: true,
-              'x-reason': { uniqueItems: 'duplicate_member', default: 'invalid_order' },
-              items: { type: 'integer', minimum: 1, 'x-reason': 'invalid_order' },
-              description: 'The ids of all household members, in the wanted order.',
-            },
-          },
-        },
-        FamilyMembersResponse: {
-          type: 'object',
-          properties: {
-            data: {
-              type: 'array',
-              items: { $ref: '#/components/schemas/FamilyMember' },
-            },
-          },
-          required: ['data'],
         },
         PasskeyOptionsRequest: {
           type: 'object',
@@ -2848,59 +3066,6 @@ export const schemas = {
           },
           required: ['data', 'credential'],
         },
-        DatabaseKeyStatus: {
-          type: 'object',
-          description: 'Where this installation\'s DB_ENCRYPTION_KEY comes from, without its value.',
-          properties: {
-            origin: {
-              type: ['string', 'null'],
-              enum: ['env', 'file', 'stored', 'generated', null],
-              description: '`env`: DB_ENCRYPTION_KEY is set. `file`: read through DB_ENCRYPTION_KEY_FILE. `stored`: read from `.secrets/DB_ENCRYPTION_KEY` next to the database. `generated`: created there on this start. `null`: no key, or the origin is not known.',
-            },
-            encrypted: { type: 'boolean', description: 'Whether the database is encrypted with a key.' },
-          },
-          required: ['origin', 'encrypted'],
-        },
-        DatabaseKey: {
-          type: 'object',
-          properties: {
-            origin: { type: ['string', 'null'], enum: ['env', 'file', 'stored', 'generated', null], description: 'As in DatabaseKeyStatus.' },
-            encrypted: { type: 'boolean' },
-            key: { type: 'string', description: 'The key itself. Only for `stored` and `generated`, the keys Yuvomi created on its own.' },
-            path: { type: 'string', description: 'The file the key is stored in. Only together with `key`.' },
-          },
-          required: ['origin', 'encrypted'],
-        },
-        DatabaseKeyResponse: {
-          type: 'object',
-          properties: {
-            data: { $ref: '#/components/schemas/DatabaseKey' },
-          },
-          required: ['data'],
-        },
-        ClientPermissions: {
-          type: 'object',
-          description: 'The resolved rights of the account, for hiding what it cannot reach. The server enforces them either way. A device is an ordinary member here, also for an administrator.',
-          properties: {
-            admin: { type: 'boolean' },
-            modules: {
-              type: 'object',
-              description: 'Per module key. Extension modules bring their own keys.',
-              additionalProperties: { type: 'string', enum: ['none', 'read', 'write'] },
-            },
-            widgets: {
-              type: 'object',
-              description: 'Per dashboard widget id.',
-              additionalProperties: { type: 'string', enum: ['none', 'allow'] },
-            },
-            capabilities: {
-              type: 'object',
-              description: 'Per capability key.',
-              additionalProperties: { type: 'string', enum: ['none', 'allow'] },
-            },
-          },
-          required: ['admin', 'modules', 'widgets', 'capabilities'],
-        },
         TwoFactorChallengeResponse: {
           type: 'object',
           description: 'The password was right, but no session exists yet. Continue with POST /auth/2fa/verify in the same cookie session.',
@@ -2977,38 +3142,74 @@ export const schemas = {
           },
           required: ['enabled', 'provider', 'password_login_enabled', 'guest_password_login_enabled'],
         },
-        ReminderMoveNotice: {
-          type: 'object',
-          description: 'A move of a shopping item that was taken back. The names are a snapshot of the moment.',
-          properties: {
-            item_name: { type: 'string' },
-            back_list_id: { type: ['integer', 'null'], description: 'Null once the list is gone.' },
-            back_list_name: { type: 'string' },
-            target_list_name: { type: 'string' },
-            reason: { type: 'string', enum: ['refused', 'waited'] },
-          },
-          required: ['item_name', 'back_list_id', 'back_list_name', 'target_list_name', 'reason'],
-        },
-        PendingReminder: {
-          type: 'object',
-          properties: reminderProperties,
-          required: ['id', 'entity_type', 'entity_id', 'remind_at', 'created_by'],
-        },
-        PendingReminderList: {
+        DevicePairingRequest: {
           type: 'object',
           properties: {
-            data: { type: 'array', items: { $ref: '#/components/schemas/PendingReminder' } },
+            server: {
+              type: 'string',
+              description: 'The http(s) origin of this page, without a path. It goes into the link a client opens, and may take up to 170 characters once percent-encoded, so that the link still fits a QR code.',
+              examples: ['https://yuvomi.example.org'],
+            },
           },
-          required: ['data'],
+          required: ['server'],
         },
-        ReminderDismissResponse: {
+        DevicePairingResponse: {
           type: 'object',
           properties: {
             data: {
               type: 'object',
-              properties: { id: { type: 'integer' } },
-              required: ['id'],
+              properties: {
+                code: { type: 'string', description: 'The code to type, shown once.' },
+                expires_at: { type: 'string', format: 'date-time' },
+                link: { type: 'string', description: 'Opens the app on this device: `yuvomi://pair?server=<origin>&code=<code>`.' },
+                qr: { type: 'string', description: 'The same link as a QR code, an SVG data URL.' },
+              },
+              required: ['code', 'expires_at', 'link', 'qr'],
             },
+          },
+          required: ['data'],
+        },
+        DevicePairingRedeemRequest: {
+          type: 'object',
+          properties: {
+            code: { type: 'string', description: 'Case, spaces and hyphens do not matter.' },
+            name: { type: 'string', minLength: 1, maxLength: DEVICE_NAME_MAX },
+            platform: { type: 'string', pattern: DEVICE_PLATFORM_PATTERN },
+            device_id: {
+              type: 'string',
+              pattern: DEVICE_ID_PATTERN,
+              description: 'Chosen by the client and stable per installation. Sending the same value again replaces the earlier credential.',
+            },
+          },
+          required: ['code', 'name', 'platform', 'device_id'],
+        },
+        DatabaseKeyStatus: {
+          type: 'object',
+          description: 'Where this installation\'s DB_ENCRYPTION_KEY comes from, without its value.',
+          properties: {
+            origin: {
+              type: ['string', 'null'],
+              enum: ['env', 'file', 'stored', 'generated', null],
+              description: '`env`: DB_ENCRYPTION_KEY is set. `file`: read through DB_ENCRYPTION_KEY_FILE. `stored`: read from `.secrets/DB_ENCRYPTION_KEY` next to the database. `generated`: created there on this start. `null`: no key, or the origin is not known.',
+            },
+            encrypted: { type: 'boolean', description: 'Whether the database is encrypted with a key.' },
+          },
+          required: ['origin', 'encrypted'],
+        },
+        DatabaseKey: {
+          type: 'object',
+          properties: {
+            origin: { type: ['string', 'null'], enum: ['env', 'file', 'stored', 'generated', null], description: 'As in DatabaseKeyStatus.' },
+            encrypted: { type: 'boolean' },
+            key: { type: 'string', description: 'The key itself. Only for `stored` and `generated`, the keys Yuvomi created on its own.' },
+            path: { type: 'string', description: 'The file the key is stored in. Only together with `key`.' },
+          },
+          required: ['origin', 'encrypted'],
+        },
+        DatabaseKeyResponse: {
+          type: 'object',
+          properties: {
+            data: { $ref: '#/components/schemas/DatabaseKey' },
           },
           required: ['data'],
         },
@@ -3522,207 +3723,6 @@ export const schemas = {
             'wallTasks', 'todayMeals', 'pinnedNotes', 'pinnedNotesCount', 'notesTotal', 'shoppingLists', 'shoppingOpenCount',
             'shoppingOpenLists', 'countdowns', 'countdownTotal', 'quicklinks', 'splitBalance', 'rewards', 'nutrition',
             'housekeeping', 'wastePickups', 'myShiftsToday', 'pantryExpiring'],
-        },
-        OkResponse: {
-          type: 'object',
-          description: 'The answer of a write that has nothing else to say.',
-          properties: { ok: { type: 'boolean', enum: [true] } },
-          required: ['ok'],
-        },
-        DevicePairingRequest: {
-          type: 'object',
-          properties: {
-            server: {
-              type: 'string',
-              description: 'The http(s) origin of this page, without a path. It goes into the link a client opens, and may take up to 170 characters once percent-encoded, so that the link still fits a QR code.',
-              examples: ['https://yuvomi.example.org'],
-            },
-          },
-          required: ['server'],
-        },
-        DevicePairingResponse: {
-          type: 'object',
-          properties: {
-            data: {
-              type: 'object',
-              properties: {
-                code: { type: 'string', description: 'The code to type, shown once.' },
-                expires_at: { type: 'string', format: 'date-time' },
-                link: { type: 'string', description: 'Opens the app on this device: `yuvomi://pair?server=<origin>&code=<code>`.' },
-                qr: { type: 'string', description: 'The same link as a QR code, an SVG data URL.' },
-              },
-              required: ['code', 'expires_at', 'link', 'qr'],
-            },
-          },
-          required: ['data'],
-        },
-        DevicePairingRedeemRequest: {
-          type: 'object',
-          properties: {
-            code: { type: 'string', description: 'Case, spaces and hyphens do not matter.' },
-            name: { type: 'string', minLength: 1, maxLength: DEVICE_NAME_MAX },
-            platform: { type: 'string', pattern: DEVICE_PLATFORM_PATTERN },
-            device_id: {
-              type: 'string',
-              pattern: DEVICE_ID_PATTERN,
-              description: 'Chosen by the client and stable per installation. Sending the same value again replaces the earlier credential.',
-            },
-          },
-          required: ['code', 'name', 'platform', 'device_id'],
-        },
-        UpcomingReminder: {
-          type: 'object',
-          properties: {
-            ...reminderProperties,
-            fires_at: {
-              type: 'string',
-              format: 'date-time',
-              description: 'The moment the reminder fires, in UTC with `Z`, whole seconds.',
-            },
-          },
-          required: ['id', 'entity_type', 'entity_id', 'remind_at', 'fires_at', 'created_by'],
-        },
-        UpcomingReminderList: {
-          type: 'object',
-          properties: {
-            data: { type: 'array', maxItems: 200, items: { $ref: '#/components/schemas/UpcomingReminder' } },
-          },
-          required: ['data'],
-        },
-        DmsAccount: {
-          type: 'object',
-          description: 'A configured DMS account. The api_token is never returned; use has_token to check whether one is stored.',
-          properties: {
-            id: { type: 'integer' },
-            provider: { type: 'string', enum: [...DMS_PROVIDERS], description: 'DMS provider type' },
-            name: { type: 'string' },
-            base_url: { type: 'string', description: 'The address as stored, without trailing slashes.' },
-            org_id: { type: 'string', description: 'The Papra organization; empty for Paperless.' },
-            created_at: { type: 'string', format: 'date-time' },
-            last_check: { type: ['string', 'null'], format: 'date-time' },
-            has_token: { type: 'boolean', description: 'Whether an API token is stored for this account' },
-          },
-          required: ['id', 'provider', 'name', 'base_url', 'created_at', 'has_token'],
-        },
-        DmsAccountsResponse: {
-          type: 'object',
-          properties: {
-            data: { type: 'array', items: { $ref: '#/components/schemas/DmsAccount' } },
-          },
-          required: ['data'],
-        },
-        DmsAccountResponse: {
-          type: 'object',
-          properties: {
-            data: { $ref: '#/components/schemas/DmsAccount' },
-          },
-          required: ['data'],
-        },
-        DmsAccountCreateRequest: {
-          type: 'object',
-          description: 'Fields the schema does not name are ignored. Whether a field is empty after trimming, its length and the `http(s)://` of `base_url` are the route\'s checks, with `reason: "dms_field_required"` or `"dms_url_invalid"`.',
-          properties: {
-            provider: { type: 'string', enum: [...DMS_PROVIDERS], default: 'paperless', description: 'Without it `paperless`. Up to v2.93 an unknown value fell back to `paperless` silently; it is a 400 now.' },
-            name: { type: 'string' },
-            base_url: { type: 'string', description: 'The address of the DMS, starting with `http://` or `https://`.' },
-            api_token: { type: 'string', writeOnly: true, description: 'API token for authenticating with the DMS. Write-only; never returned in responses.' },
-            org_id: { type: 'string', description: 'The Papra organization ID; required by the route for `papra`, ignored for `paperless`.' },
-          },
-          required: ['name', 'base_url', 'api_token'],
-        },
-        DmsTestResponse: {
-          type: 'object',
-          properties: {
-            data: {
-              type: 'object',
-              properties: {
-                ok: { type: 'boolean' },
-                status: { type: 'integer' },
-              },
-              required: ['ok', 'status'],
-            },
-          },
-          required: ['data'],
-        },
-        DmsSearchResult: {
-          type: 'object',
-          properties: {
-            id: { type: 'string', description: 'The document ID in the DMS, as text (a Papra ID is not a number). It is the `dms_document_id` of a link.' },
-            title: { type: 'string' },
-            created: { type: 'string', format: 'date-time' },
-            filename: { type: ['string', 'null'] },
-            url: { type: 'string', format: 'uri' },
-          },
-          required: ['id', 'title'],
-        },
-        DmsSearchResponse: {
-          type: 'object',
-          properties: {
-            data: { type: 'array', items: { $ref: '#/components/schemas/DmsSearchResult' } },
-          },
-          required: ['data'],
-        },
-        BodyRowId: {
-          anyOf: [{ type: 'integer', minimum: 1 }, { type: 'string', pattern: '^0*[1-9][0-9]*$' }],
-          description: 'The ID of a row in a request body: a positive integer. A string of decimal digits is read as the same number (the older form of these fields); `"0"`, a sign, a fraction or anything else is refused.',
-        },
-        DmsLinkRequest: {
-          type: 'object',
-          description: 'Fields the schema does not name are ignored.',
-          properties: {
-            account_id: { $ref: '#/components/schemas/BodyRowId' },
-            dms_document_id: {
-              anyOf: [{ type: 'string', minLength: 1 }, { type: 'integer', minimum: 1 }],
-              description: 'The document ID in the DMS (`id` of a search result), as text; a number is read as its digits. Text of nothing but spaces is the route\'s 400.',
-            },
-            category: { type: 'string', enum: [...DOCUMENT_CATEGORIES], default: 'other', description: 'Without it `other`. Up to v2.93 an unknown value became `other` silently; it is a 400 now.' },
-            visibility: { type: 'string', enum: [...DOCUMENT_VISIBILITIES], default: 'family', description: 'Without it `family`. Up to v2.93 an unknown value became `family` - visible to the whole household - silently; it is a 400 now.' },
-          },
-          required: ['account_id', 'dms_document_id'],
-        },
-        DmsLinkResponse: {
-          type: 'object',
-          description: 'The created family_documents row. storage_provider is `external` and storage_backend is `dms` for linked DMS documents.',
-          properties: {
-            data: {
-              type: 'object',
-              properties: {
-                id: { type: 'integer' },
-                name: { type: 'string' },
-                category: { type: ['string', 'null'] },
-                visibility: { type: 'string' },
-                storage_provider: { type: 'string', enum: ['external'] },
-                storage_backend: { type: 'string', enum: ['dms'] },
-                dms_account_id: { type: ['integer', 'null'] },
-                external_url: { type: ['string', 'null'], format: 'uri' },
-                created_at: { type: 'string', format: 'date-time' },
-              },
-              required: ['id', 'name', 'storage_provider', 'storage_backend'],
-            },
-          },
-          required: ['data'],
-        },
-        DmsPushRequest: {
-          type: 'object',
-          description: 'Fields the schema does not name are ignored.',
-          properties: {
-            account_id: { $ref: '#/components/schemas/BodyRowId' },
-            document_id: { $ref: '#/components/schemas/BodyRowId' },
-          },
-          required: ['account_id', 'document_id'],
-        },
-        DmsPushResponse: {
-          type: 'object',
-          properties: {
-            data: {
-              type: 'object',
-              properties: {
-                taskId: { type: 'string' },
-              },
-              required: ['taskId'],
-            },
-          },
-          required: ['data'],
         },
         ExtensionModuleWidget: {
           type: 'object',
