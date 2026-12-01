@@ -114,6 +114,7 @@ const HARD = new Set([
   'oxlint/no-restricted-syntax/LIT-ESC',
   'oxlint/no-restricted-syntax/LIT-CONTAINER',
   'oxlint/no-restricted-syntax/LIT-BINDING',
+  'oxlint/no-restricted-syntax/SHARED-DOM',
   'oxlint/no-restricted-syntax/GERMAN-TEXT',
   'oxlint/no-restricted-syntax/DOC-CONTENT',
   'oxlint/no-restricted-syntax/SYNC-ONLY',
@@ -131,6 +132,8 @@ const HARD = new Set([
   'depcruise/rights-only-through-authorize',
   'depcruise/authorize-not-to-db',
   'depcruise/settings-is-a-leaf',
+  'depcruise/server-not-to-public-except-shared',
+  'depcruise/shared-is-self-contained',
   'directive/blanket-disable',
   'directive/disable-no-restricted-syntax',
 ]);

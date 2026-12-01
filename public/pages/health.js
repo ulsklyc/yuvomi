@@ -18,10 +18,10 @@ import { esc, REQUIRED_MARK } from '/utils/html.js';
 import { CHART, chartScales, chartGridMarkup, chartXLabelsMarkup, chartX, chartY, niceDomain, calmDomain, chartTimePositions, chartTimeLabelsMarkup } from '/utils/chart.js';
 import { scheduleUndoableDelete, offerUndo, expandIn, drawChartOnce } from '/utils/ux.js';
 import { swapContent } from '/utils/content-swap.js';
-import { toLocalDateKey, parseLocalDateKey, addLocalDays, todayKey} from '/utils/date.js';
-import { zonedDateKey } from '/utils/timezone.js';
+import { toLocalDateKey, parseLocalDateKey, addLocalDays, todayKey} from '/shared/date.js';
+import { zonedDateKey } from '/shared/timezone.js';
 import { DATE_STATUS_ALERT_DAYS } from '/utils/date-status.js';
-import { nowFields, nowDateTimeValue } from '/utils/timezone.js';
+import { nowFields, nowDateTimeValue } from '/shared/timezone.js';
 import { trendMarkup } from '/utils/metric-card.js';
 import { openModal, closeModal, captureModalContext, confirmModal, confirmOverModal, reportFieldError, reportFieldErrors, constraintErrors, advancedSection, refocusAfterRender, dialogInitialFocus } from '/components/modal.js';
 import { createPageFab, setPageFabAction } from '/utils/fab.js';
@@ -59,7 +59,7 @@ import {
   predictSymptomLikelihood, pmsWindow, periodFlowSummary,
   sortPeriodsAsc, periodFlowLoad, heavyBleedingSignal, painSummary, peakPainDay, daysBetween,
   CERVIX_MUCUS_TYPES, TEST_RESULT_VALUES, INTIMACY_TYPES, CONTRACEPTION_TYPES, BASAL_TEMP_UNITS,
-} from '/utils/health-cycle.js';
+} from '/shared/health-cycle.js';
 import {
   HEALTH_ROUTES, HEALTH_AREAS, HEALTH_OVERVIEW_ID, healthAddress, healthAreaId, healthAreaRoute,
   legacyHealthTabPath, rememberHealthRoute,

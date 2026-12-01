@@ -357,7 +357,7 @@ test('openVisitFromDeepLink: can_edit=false oeffnet den Berichtsmodal statt eine
 // Der Tag im Bearbeiten-Formular ist der des Haushalts (#1540): `check_in` ist
 // ein UTC-Instant, und `check_in.slice(0, 10)` war der UTC-Tag. Ein Besuch am
 // 1. Oktober um 00:30 in Berlin stand im Formular am 30. September.
-const tzModule = await import('/utils/timezone.js');
+const tzModule = await import('/shared/timezone.js');
 
 async function editFormDay(checkIn, zone) {
   openModalCalls.length = 0;

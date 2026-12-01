@@ -14,7 +14,7 @@
  *        bleibt der Tag des eingegebenen Datums. `book` und ein Aufruf ohne
  *        `missed` lassen das Datum stehen (alte Clients aendern sich nicht).
  *        Der Dialog stellt die Frage; seine Zahl und sein Datum rechnet er mit
- *        derselben Datei (public/utils/interval-date.js), die der Server
+ *        derselben Datei (public/shared/interval-date.js), die der Server
  *        importiert.
  *
  * KEINE UHR: "heute" steht fest (Uhr per Mock UND Haushaltszone), der Lauf
@@ -209,7 +209,7 @@ test('Bearbeiten mit unbekanntem missed: 400 mit reason, nichts geaendert', asyn
 
 test('Server und Dialog zaehlen mit DERSELBEN Rechnung', async () => {
   const server = await import('../server/utils/interval-date.js');
-  const browser = await import('../public/utils/interval-date.js');
+  const browser = await import('../public/shared/interval-date.js');
   assert.equal(server.nextRunNotBefore, browser.nextRunNotBefore);
   assert.equal(server.addInterval, browser.addInterval);
 });

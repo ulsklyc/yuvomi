@@ -25,8 +25,8 @@ import { todayKey } from '../../utils/timezone.js';
 import { cachedRate, cachedRateInfo } from '../../services/subscription-rates.js';
 import { DEFAULT_LOCALE, resolveHouseholdLocale, supportedLocaleFor } from '../../utils/i18n.js';
 import { newNonMembers } from '../../services/household-members.js';
-import { MAX_INTERVAL_COUNT } from '../../../public/utils/budget-recurrence.js';
-import { SAVINGS_CHART_CATEGORY } from '../../../public/utils/budget-chart-category.js';
+import { MAX_INTERVAL_COUNT } from '../../../public/shared/budget-recurrence.js';
+import { SAVINGS_CHART_CATEGORY } from '../../../public/shared/budget-chart-category.js';
 import { ACCOUNT_TYPE_KEYS, LOAN_DIRECTIONS, RECURRENCE_INTERVAL_KEYS, STATS_RANGES as STATS_RANGE_KEYS } from '../../services/budget-fields.js';
 
 // --------------------------------------------------------

@@ -31,7 +31,7 @@ import { COMPOSITION_MODES } from '/utils/page-layout.js';
 import { init as initReminders, stop as stopReminders } from '/reminders.js';
 import { initPush, stopPush, reportWallPauseState } from '/push.js';
 import { numberLocaleFor } from '/settings/region-presets.js';
-import { setDisplayTimeZone, zonedDateKey } from '/utils/timezone.js';
+import { setDisplayTimeZone, zonedDateKey } from '/shared/timezone.js';
 import { rememberZonePrefs, forgetZonePrefs, noteZoneDecision } from '/utils/household-zone-hint.js';
 import { isKitchenRoute, getLastKitchenRoute } from '/utils/kitchen-tabs.js';
 import { ensurePopoverApi } from '/utils/popover-support.js';

@@ -37,7 +37,7 @@
 import { t, formatTime } from '/i18n.js';
 import { canSeeWidget as canSeeWidgetDefault, isPermAdmin, moduleAccess } from '/permissions.js';
 import { MODULE_ICON } from '/nav-icons.js';
-import { zonedDateKey, zonedTimeKey } from '/utils/timezone.js';
+import { zonedDateKey, zonedTimeKey } from '/shared/timezone.js';
 import { housekeepingSinceLabel } from '/utils/day-label.js';
 import { pantryExpiryPhrase } from '/utils/pantry-status.js';
 import { shiftTypeLabel } from '/utils/shift-label.js';

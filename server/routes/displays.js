@@ -18,7 +18,7 @@
  * und es ist der einzige Aufrufer, den sie hat.
  */
 
-import { normalizeDisplayDeviceSettings, parseDisplayDeviceSettings } from '../../public/utils/display-device-settings.js';
+import { normalizeDisplayDeviceSettings, parseDisplayDeviceSettings } from '../../public/shared/display-device-settings.js';
 import crypto from 'node:crypto';
 import express from 'express';
 import rateLimit from 'express-rate-limit';

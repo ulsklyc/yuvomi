@@ -25,7 +25,7 @@ import {
   toggleChecklistLine,
   matchChecklistLine,
   splitKeepingLineEndings,
-} from '../public/utils/markdown-checklist.js';
+} from '../public/shared/markdown-checklist.js';
 
 // --------------------------------------------------------------------------
 // Die geteilte Regel

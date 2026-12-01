@@ -10,7 +10,7 @@ import {
   resolveRegion,
   numberLocaleFor,
 } from '../public/settings/region-presets.js';
-import { CURRENCY_CODES } from '../public/utils/currency-codes.js';
+import { CURRENCY_CODES } from '../public/shared/currency-codes.js';
 import { REGION_TAG, formatUnit, getNumberFormat } from '../public/i18n.js';
 import { withoutCommentsKeepingLines } from './source-text.js';
 import { withLocales } from './i18n-env.js';
@@ -250,7 +250,7 @@ const NUMBER_FORMAT_PLACES = [
     why: 'Wert mit Einheit: Wort aus der UI-Sprache, Zahl aus der Region (#1365)' },
   { file: 'public/utils/money.js', fn: 'numberSeparators',
     why: 'misst Dezimal- und Gruppentrenner JEDER Region für die Eingabe, zeigt nichts an' },
-  { file: 'public/utils/digits.js', fn: 'buildDigitMap',
+  { file: 'public/shared/digits.js', fn: 'buildDigitMap',
     why: 'liest die Ziffern jedes Ziffernsystems über das neutrale en, zeigt nichts an' },
   { file: 'public/settings/currency.js', fn: 'currencyShortLabel',
     why: 'liest nur das Währungssymbol für die Auswahl ("GBP £", #2166), formatiert keine Zahl' },

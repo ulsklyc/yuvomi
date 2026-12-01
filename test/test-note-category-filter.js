@@ -8,7 +8,7 @@ import {
   pruneMissingNoteCategoryIds,
   removeNoteCategoryFromState,
 } from '../public/utils/note-category-filter.js';
-import * as noteCategoryNameContract from '../public/utils/note-category-name.js';
+import * as noteCategoryNameContract from '../public/shared/note-category-name.js';
 import { categoryNameKey } from '../server/services/note-categories.js';
 import { schemas as openApiSchemas } from '../server/openapi/schemas.js';
 import { notesPaths as buildNotePaths } from '../server/openapi/paths/notes.js';
@@ -575,7 +575,7 @@ test('OpenAPI documents note category payloads and permission capabilities', () 
       `${schemaName} must use the shared note category name limit`,
     );
   }
-  assert.match(schemas, /import\s*\{\s*NOTE_CATEGORY_NAME_MAX_LENGTH\s*\}\s*from\s*'\.\.\/\.\.\/public\/utils\/note-category-name\.js'/);
+  assert.match(schemas, /import\s*\{\s*NOTE_CATEGORY_NAME_MAX_LENGTH\s*\}\s*from\s*'\.\.\/\.\.\/public\/shared\/note-category-name\.js'/);
   assert.equal(
     (schemas.match(/maxLength:\s*NOTE_CATEGORY_NAME_MAX_LENGTH/g) || []).length,
     3,

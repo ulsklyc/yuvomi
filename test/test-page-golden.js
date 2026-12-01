@@ -142,7 +142,7 @@ export async function drawState(spec, state, { systemFonts } = {}) {
       window.__goldenLastChange = performance.now();
       new MutationObserver(() => { window.__goldenLastChange = performance.now(); })
         .observe(document.body, { subtree: true, childList: true, attributes: true, characterData: true });
-      const ctx = await (${prepareRouterContext.toString()})('/api.js', '/i18n.js', '/utils/timezone.js');
+      const ctx = await (${prepareRouterContext.toString()})('/api.js', '/i18n.js', '/shared/timezone.js');
       const mod = await import(${JSON.stringify(spec.module)});
       const root = document.getElementById('component-root');
       const controller = new AbortController();

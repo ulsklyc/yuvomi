@@ -47,7 +47,7 @@ globalThis.__bindUserMultiSelect = picker.bindUserMultiSelect;
 
 const { setPermissions, clearPermissions } = await import('../public/permissions.js');
 const { setHouseholdSize, clearHouseholdSize } = await import('../public/utils/household.js');
-const { toLocalDateKey } = await import('../public/utils/date.js');
+const { toLocalDateKey } = await import('../public/shared/date.js');
 const { __test: meals } = await import('../public/pages/meals.js');
 const { __test: dashboard } = await import('../public/pages/dashboard.js');
 

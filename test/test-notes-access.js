@@ -21,7 +21,7 @@ const { defaultEmptyBody } = await import('../server/middleware/empty-body.js');
 
 const { default: dashboardRouter } = await import('../server/routes/dashboard.js');
 const { runSearch } = await import('../server/services/search.js');
-const { noteLockedFor, mayChangeNoteLock, mayChangeNoteVisibility } = await import('../public/utils/note-access.js');
+const { noteLockedFor, mayChangeNoteLock, mayChangeNoteVisibility } = await import('../public/shared/note-access.js');
 const db = dbmod.get();
 
 const addUser = db.prepare("INSERT INTO users (username, display_name, password_hash, role) VALUES (?, ?, 'x', ?)");

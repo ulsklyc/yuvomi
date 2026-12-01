@@ -20,7 +20,7 @@ import { register } from 'node:module';
 
 register('./test-browser-loader.mjs', import.meta.url);
 
-const tz = await import('/utils/timezone.js');
+const tz = await import('/shared/timezone.js');
 const { __test, renderUpcomingBirthdays } = await import('../public/pages/dashboard.js');
 
 // --------------------------------------------------------

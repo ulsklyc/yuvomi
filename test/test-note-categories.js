@@ -8,7 +8,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { openSchemaDb } from './helpers/schema-db.js';
-import * as noteCategoryNameContract from '../public/utils/note-category-name.js';
+import * as noteCategoryNameContract from '../public/shared/note-category-name.js';
 import {
   categoryNameKey,
   hydrateNotesWithCategories,

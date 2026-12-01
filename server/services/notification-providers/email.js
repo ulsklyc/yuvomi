@@ -4,7 +4,7 @@
  * Abhaengigkeiten: server/services/email.js, public/utils/html.js
  */
 import { emailService as defaultEmailService } from '../email.js';
-import { esc } from '../../../public/utils/html-escape.js';
+import { esc } from '../../../public/shared/html-escape.js';
 import { NotificationProviderError } from './provider-error.js';
 
 /**

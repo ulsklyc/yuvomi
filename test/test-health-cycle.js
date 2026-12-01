@@ -1,6 +1,6 @@
 /**
  * Modul: Zyklus-Logik-Test
- * Zweck: Reine Funktionen aus public/utils/health-cycle.js — Presets, Kennzahlen
+ * Zweck: Reine Funktionen aus public/shared/health-cycle.js — Presets, Kennzahlen
  *        (cycleStats), Vorhersage (predictCycle: Zyklustag/Phase/nächste Periode/
  *        Eisprung/fruchtbares Fenster), Monatskalender (buildCycleCalendar) und
  *        Ring-Segmente (cycleRing). DOM-frei.
@@ -28,7 +28,7 @@ const {
   CERVIX_MUCUS_TYPES, CERVIX_MUCUS_VALUES, TEST_RESULT_VALUES,
   INTIMACY_TYPES, INTIMACY_VALUES,
   CONTRACEPTION_TYPES, CONTRACEPTION_VALUES, HORMONAL_CONTRACEPTION_VALUES,
-} = await import('../public/utils/health-cycle.js');
+} = await import('../public/shared/health-cycle.js');
 
 const de = JSON.parse(readFileSync(new URL('../public/locales/de.json', import.meta.url), 'utf8'));
 const translate = (key) => key.split('.').reduce((value, segment) => value?.[segment], de);

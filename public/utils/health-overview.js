@@ -10,7 +10,7 @@
  */
 
 import { computeDueDoses } from '/utils/health-meds.js';
-import { addLocalDays } from '/utils/date.js';
+import { addLocalDays } from '/shared/date.js';
 
 /** Datums-Anteil (YYYY-MM-DD) eines Zeitstempels ohne UTC-Shift. */
 function dayKeyOf(value) {

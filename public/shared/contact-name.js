@@ -1,5 +1,5 @@
 /**
- * Modul: Kontakt-Namensteile (public/utils/contact-name.js)
+ * Modul: Kontakt-Namensteile (public/shared/contact-name.js)
  * Zweck: Strukturierte vCard-N-Komponenten (Vorname/Nachname/…) in einen
  *        einheitlichen Anzeigenamen überführen (#535).
  * Abhängigkeiten: keine (isomorph: Frontend und Server teilen dieses Modul,

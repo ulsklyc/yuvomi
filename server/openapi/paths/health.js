@@ -9,13 +9,13 @@ import {
 import {
   BASAL_TEMP_UNITS, CERVIX_MUCUS_VALUES, CONTRACEPTION_VALUES, FLOW_VALUES, INTENSITY_LEVELS, INTIMACY_VALUES, MOOD_VALUES,
   TEST_RESULT_VALUES,
-} from '../../../public/utils/health-cycle.js';
+} from '../../../public/shared/health-cycle.js';
 import { MAX_KEYS, MAX_LAB_RESULTS, MAX_MEMBER_IDS, MAX_RAW_ENTRIES } from '../array-limits.js';
 
 // ---------------------------------------------------------------------------
 // Bausteine der Anfrage-Schemata (#2810, Gruppe 6). Die Wertelisten und
 // Grenzen kommen aus derselben Quelle, aus der die Route prueft
-// (server/services/health-fields.js, public/utils/health-cycle.js), nie als
+// (server/services/health-fields.js, public/shared/health-cycle.js), nie als
 // Abschrift.
 // ---------------------------------------------------------------------------
 

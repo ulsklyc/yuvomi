@@ -96,7 +96,7 @@ globalThis.window = globalThis.window ?? {};
 globalThis.localStorage = globalThis.localStorage ?? { getItem: () => null, setItem() {}, removeItem() {} };
 
 const { __test: meals } = await import('../public/pages/meals.js');
-const { todayKey } = await import('../public/utils/date.js');
+const { todayKey } = await import('../public/shared/date.js');
 
 const PIZZA = {
   id: 7, title: 'Pizza selbst gemacht', source: 'native', meal_types: ['dinner'],

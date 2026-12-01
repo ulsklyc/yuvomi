@@ -9,7 +9,7 @@ zerfallen in **zwei Klassen**, die der Graph an der Provenienz ihrer Kanten tren
 | Node | Klasse | Importe / Aufrufe | Aufrufe/Datei | Betweenness | Getrieben von |
 |------|--------|-------------------|---------------|-------------|---------------|
 | [`esc()`](../public/utils/html.js) | Constraint-Brücke | 65 / ~2480 | ~38 | 0.260 | `innerHTML`-Verbot (Frontend-Audit) |
-| [`toLocalDateKey()`](../public/utils/date.js) | Constraint-Brücke, seit #829 verteilt | 5 / 19 | ~4 | 0.131 (Juli) | `.toISOString().slice(0,10)`-Verbot |
+| [`toLocalDateKey()`](../public/shared/date.js) | Constraint-Brücke, seit #829 verteilt | 5 / 19 | ~4 | 0.131 (Juli) | `.toISOString().slice(0,10)`-Verbot |
 | [`createLogger()`](../server/logger.js) | organischer Hub | 107 / 110 | ~1 | niedrig | freiwillige Zentralisierung |
 
 ## Constraint-Brücken (`esc`, `toLocalDateKey`)
@@ -26,14 +26,14 @@ ist durch ein **Verbot erzwungen** - jedes Modul muss durch sie hindurch:
 - `toLocalDateKey()` - die Konvention "nie `.toISOString().slice(0,10)`" (UTC-Shift
   westlich von UTC) macht diesen Helfer zum Weg, aus einem `Date` ein API-Datum zu erzeugen.
   Das verbotene Anti-Pattern hat im Frontend weiterhin **0 Fundstellen** - lückenlos durchgesetzt.
-  Der Node ist die Wurzel einer Helfer-Familie in `public/utils/date.js`: `addLocalDays`,
+  Der Node ist die Wurzel einer Helfer-Familie in `public/shared/date.js`: `addLocalDays`,
   `startOfLocalWeekKey` und `monthPeriodKeys` rufen ihn intern, `parseLocalDateKey` ist
   seine Gegenrichtung.
 
   **Seit #829 (2026-08-23) ist die Brücke verteilt statt verschwunden.** Die Frage nach
   "heute" beantwortet jetzt `todayKey()`: sie folgt der Haushaltszone, während
   `toLocalDateKey()`/`parseLocalDateKey()` ein Konverter-Paar bleiben, das die Zone des
-  Browsers liest (Begründung im Kopf von `public/utils/date.js`, abgesichert in
+  Browsers liest (Begründung im Kopf von `public/shared/date.js`, abgesichert in
   `test:display-timezone`). Die Aufrufe von `toLocalDateKey()` sind dadurch von 62 auf 19
   gefallen (Importe 15 auf 5), die Dateien, die `date.js` importieren, aber von 19 auf 28
   gestiegen. Stand 2026-09-14: `todayKey` 24 Importe / 81 Aufrufe, `addLocalDays` 16 / 60,

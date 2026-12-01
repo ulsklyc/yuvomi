@@ -1,5 +1,5 @@
 import { op } from '../helpers.js';
-import { EVENT_LIMIT_DEFAULT, EVENT_LIMIT_STEPS } from '../../../public/utils/dashboard-event-limit.js';
+import { EVENT_LIMIT_DEFAULT, EVENT_LIMIT_STEPS } from '../../../public/shared/dashboard-event-limit.js';
 import { TEXTS, TEXT_OR_TEXTS } from '../lenient-query.js';
 
 /* THE QUERY OF THE OVERVIEW IS LENIENT BY PROMISE (#2810, decision 9 of group

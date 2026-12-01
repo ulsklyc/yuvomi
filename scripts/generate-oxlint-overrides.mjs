@@ -437,9 +437,9 @@ const CAL_SELECTION_SELECTORS = [
   { selector: `:matches(Literal[value=${CAL_SELECTION_RE}], TemplateElement[value.raw=${CAL_SELECTION_RE}]):not(ForOfStatement[right.type='CallExpression'][right.callee.name='eventCalendars'] *)`, message: CAL_SELECTION },
 ];
 // NOTE-NAME-LIMIT (test-note-categories.js): the server checks a note category name against
-// NOTE_CATEGORY_NAME_MAX_LENGTH from public/utils/note-category-name.js, the one number the
+// NOTE_CATEGORY_NAME_MAX_LENGTH from public/shared/note-category-name.js, the one number the
 // form uses as well; an 80 of its own in server/services/note-categories.js drifts from it.
-const NOTE_NAME = 'NOTE-NAME-LIMIT: the name limit is NOTE_CATEGORY_NAME_MAX_LENGTH from public/utils/note-category-name.js, shared with the form; no number of its own.';
+const NOTE_NAME = 'NOTE-NAME-LIMIT: the name limit is NOTE_CATEGORY_NAME_MAX_LENGTH from public/shared/note-category-name.js, shared with the form; no number of its own.';
 const NOTE_NAME_SELECTORS = [
   { selector: 'Literal[value=80]', message: NOTE_NAME },
   { selector: ':matches(Literal[value=/\\b80\\b/], TemplateElement[value.raw=/\\b80\\b/])', message: NOTE_NAME },
@@ -632,6 +632,8 @@ export const RULES = [
   { rule: 'lit-container', tag: 'LIT-CONTAINER', on: ['public/**'], selectors: [], code: true },
   // #3047: bindings where lit keeps no part (lit.dev, "Valid expression locations").
   { rule: 'lit-binding', tag: 'LIT-BINDING', on: ['public/**'], selectors: [], code: true },
+  // Phase 4, B1 (decision E9): public/shared/ runs on the server too and reaches no DOM.
+  { rule: 'shared-dom', tag: 'SHARED-DOM', on: ['public/shared/**'], selectors: [], code: true },
 ];
 
 const RIGHTS_RULES = ['rights-sql', 'rights-module', 'rights-row'];

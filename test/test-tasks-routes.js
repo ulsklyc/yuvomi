@@ -281,7 +281,7 @@ test('GET /: include_future blendet zukünftige Startdaten ein/aus', async () =>
 // vom Prozesstag abweicht; von +14 und -11 ist das immer mindestens eine.
 test('GET /: Startdatum-Riegel rechnet "heute" in der Haushaltszone', async (t) => {
   const { todayKey } = await import('../server/utils/timezone.js');
-  const { toLocalDateKey } = await import('../public/utils/date.js');
+  const { toLocalDateKey } = await import('../public/shared/date.js');
   const zone = ['Pacific/Kiritimati', 'Pacific/Pago_Pago'].find((z) => {
     db.prepare("INSERT INTO sync_config (key, value) VALUES ('household_timezone', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value").run(z);
     return todayKey(db) !== toLocalDateKey();
@@ -1252,7 +1252,7 @@ test('Kommentare: erwähnt wird gegen dieselbe Personenliste wie im Browser', as
   const sichtbar = options.body.users.map((u) => u.id);
   assert.ok(!sichtbar.includes(WORKER), 'Vorbedingung: die Haushaltskraft steht nicht in meta/options');
 
-  const { mentionedUserIds } = await import('../public/utils/mentions.js');
+  const { mentionedUserIds } = await import('../public/shared/mentions.js');
   const alleNutzer = db.prepare('SELECT id, display_name FROM users').all();
   const wieDerServer = db.prepare(`
     SELECT id, display_name FROM users u
@@ -1279,7 +1279,7 @@ test('Kommentare: eine beim Bearbeiten dazugekommene Erwähnung wird gemeldet', 
 
   // Die Route liest die Empfänger aus dem Text und nur die NEUEN: eine zweite
   // Korrektur an derselben Erwähnung darf nicht noch einmal melden.
-  const { mentionedUserIds } = await import('../public/utils/mentions.js');
+  const { mentionedUserIds } = await import('../public/shared/mentions.js');
   const users = db.prepare('SELECT id, display_name FROM users').all();
   const vorher = mentionedUserIds('Wer macht das?', users);
   const nachher = mentionedUserIds('@bob machst du das?', users);

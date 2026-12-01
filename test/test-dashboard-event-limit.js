@@ -46,7 +46,7 @@ const { createCalendarApp } = await import('./calendar-app.js');
 const { default: preferencesRouter } = await import('../server/routes/preferences.js');
 const { dashboardPaths } = await import('../server/openapi/paths/dashboard.js');
 const widgets = await import('../public/utils/dashboard-widgets.js');
-const limits = await import('../public/utils/dashboard-event-limit.js');
+const limits = await import('../public/shared/dashboard-event-limit.js');
 
 function buildMigratedDatabase(migrations) {
   const database = new Database(':memory:');
@@ -336,7 +336,7 @@ test('dashboardQuery: die Stufe reist nur, wenn sie von der Vorgabe abweicht', (
     '/dashboard?events_scope=mine&events_birthdays=hide&events_limit=12');
 });
 
-const tz = await import('/utils/timezone.js');
+const tz = await import('/shared/timezone.js');
 const { __test: dash } = await import('../public/pages/dashboard.js');
 const { setPermissions, clearPermissions } = await import('../public/permissions.js');
 

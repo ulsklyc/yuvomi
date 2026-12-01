@@ -862,7 +862,7 @@ test('die Vorkommens-Anfrage laesst reminder_offsets bei null weg, bei [] nicht'
 // Umrechnung in der Haushaltszone dort genau das bisherige Ergebnis liefert.
 // --------------------------------------------------------------------------
 
-const { setDisplayTimeZone } = await import('../public/utils/timezone.js');
+const { setDisplayTimeZone } = await import('../public/shared/timezone.js');
 
 async function inHouseholdZone(zone, fn) {
   setDisplayTimeZone(zone);

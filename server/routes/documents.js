@@ -34,7 +34,7 @@ import {
   unlockDocumentDeletes,
 } from '../services/document-deletion-lock.js';
 import { ensureModuleFolder, isModuleFolderKey } from '../services/document-folders.js';
-import { subtreeIds, folderMoveIssue, MAX_FOLDER_DEPTH } from '../../public/utils/folder-tree.js';
+import { subtreeIds, folderMoveIssue, MAX_FOLDER_DEPTH } from '../../public/shared/folder-tree.js';
 import { getAdapter as defaultGetDmsAdapter } from '../services/dms/index.js';
 import { getStatus as getGoogleDriveStatus } from '../services/google-drive-storage.js';
 import { refuseWhileRestoring } from '../middleware/restore-gate.js';
@@ -718,7 +718,7 @@ router.get('/meta/options', validateRequest(), (req, res) => {
  * Die Ordner, ueber die eine Baumfrage laeuft.
  *
  * DIE GANZE LISTE UND KEINE TEILABFRAGE: die geteilten Regeln
- * (public/utils/folder-tree.js) rechnen auf einer Liste, nicht auf einer
+ * (public/shared/folder-tree.js) rechnen auf einer Liste, nicht auf einer
  * Verbindung - das ist der Preis dafuer, dass Browser und Server dieselbe
  * Regel benutzen statt zweier, die auseinanderlaufen. Er ist klein: die Tiefe
  * ist auf fuenf begrenzt, und ein Haushalt fuehrt Dutzende Ordner, nicht

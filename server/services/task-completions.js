@@ -226,7 +226,7 @@ const SELECT_SQL = `
  * Sammelaktion tut genau das.
  *
  * Kein Datumsbereich: die Gruppierung nach Kalendertagen gehört in die
- * Anzeigezone (public/utils/timezone.js), und ein Server, der hier einen
+ * Anzeigezone (public/shared/timezone.js), und ein Server, der hier einen
  * `from`-Tag entgegennähme, müsste eine zweite Uhr dafür führen.
  *
  * @param {object} d

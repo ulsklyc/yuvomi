@@ -61,8 +61,8 @@ COPY --from=build /app/node_modules ./node_modules
 COPY --from=build /app/dist ./dist
 
 # Laufzeitcode. public/ bleibt im Image: der Server importiert Module aus
-# public/utils/ und liest public/locales/ (geteilter Code, Phase 2 zieht ihn
-# nach shared/). Ausgeliefert wird an den Browser nur dist/.
+# public/shared/ und liest public/locales/ (geteilter Code, Phase 4 B1).
+# Ausgeliefert wird an den Browser nur dist/.
 COPY package.json package-lock.json setup.js LICENSE CHANGELOG.md ./
 COPY server/ ./server/
 COPY public/ ./public/
