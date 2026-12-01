@@ -9,7 +9,7 @@
  *   - no module stands in both forms (the route table would load one, the other would be dead
  *     code that guards keep reading);
  *   - test/page-files.js lists both forms;
- *   - no suite lists public/pages/ itself: `readdirSync()` there keeps the flat files and drops
+ *   - no suite lists public/pages/ itself: `readdirSync()` or `readdir()` there keeps the flat files and drops
  *     a folder page out of its guard without an error.
  */
 import { test } from 'node:test';
@@ -63,7 +63,7 @@ test('the built page table names the entries only, not the private parts of a fo
 });
 
 /**
- * The places in a source that list public/pages/ with readdirSync: the argument names the
+ * The places in a source that list public/pages/ with readdirSync or readdir: the argument names the
  * directory, or is a variable whose nearest declaration above does.
  * @param {string} source
  * @returns {number[]} line numbers
@@ -71,7 +71,7 @@ test('the built page table names the entries only, not the private parts of a fo
 export function pageListings(source) {
   const namesPages = (/** @type {string} */ text) => /public\/pages\b|['"]pages['"]/.test(text);
   const lines = [];
-  for (const m of source.matchAll(/readdirSync\(\s*([^)]*)/g)) {
+  for (const m of source.matchAll(/\breaddir(?:Sync)?\(\s*([^)]*)/g)) {
     const arg = m[1];
     let hit = namesPages(arg);
     const ident = /^([A-Za-z_$][\w$]*)\s*(?:,|$)/.exec(arg)?.[1];
@@ -96,8 +96,10 @@ test('the listing detector finds the directory by name and through a variable', 
     "const dir2 = join(REPO, 'public', 'pages');", // 7
     'const c = readdirSync(dir2, { withFileTypes: true });', // 8
     "const styles = readdirSync(new URL('../public/styles/', import.meta.url));", // 9
+    "const d = await readdir(new URL('../public/pages/', import.meta.url));", // 10: the promise form
+    "const e = await readdir(new URL('../public/settings/pages/', import.meta.url));", // 11: another pages folder
   ].join('\n');
-  assert.deepEqual(pageListings(src), [1, 2, 4, 8]);
+  assert.deepEqual(pageListings(src), [1, 2, 4, 8, 10]);
 });
 
 /** @param {string} dir @returns {string[]} */
