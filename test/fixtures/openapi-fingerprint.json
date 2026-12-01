@@ -569,6 +569,7 @@
 ["schemas CalendarEvent","a996931d7d9b4c77497257557ae6e1c75918c98957fe4e91d7de22a9d54f6694"],
 ["schemas User","aea1cd820a40da7eb56e4dc2ece2a2df278e1ed8e94c6737dd9da36c87a17c0f"],
 ["schemas OkResponse","ff0ae9cbabe5b7e20dfa0c861db43a0c0d55b55531336dfe8ad4042a6d3760cd"],
+["schemas AvailabilityStatus","fe29a68ffa242c3228022fe1988e1d2cb5cebbff1fa22506e1690f492da73305"],
 ["schemas NoteCreateInput","85889335663d739234755f184eece19f39b11d3790f42df1b2df57235d780ef7"],
 ["schemas NoteUpdateInput","501c07d942e8c2c8074dbd2406589c98d8da58b0e4d2c64536aae1aa804f2c42"],
 ["schemas NoteCategoryInput","2c391b0b334311765e63bade8780561352dee090244e32b4f7b002eafe126d62"],
@@ -760,6 +761,7 @@
 ["schemas ModuleInstallError","b8cf5f7f9f1a29fefed8cb77c45f37dab410ccdde13b13a0b70b9fdb1d9c980c"],
 ["schemas ModulesListResponse","3f7e79ce4361f7c05ed79b446cc6ed69a7227578ad115bfd46e283da6d760f3c"],
 ["schemas ModuleEnableRequest","2468c9545bb41e82dfc0eb1d59edbcc92cacae2599284e5e7f5338030f9224dd"],
+["schemas AvailabilityInput","78e4e555c7b4005aecb9eceae8faa0a63ef078b11f1d92ca83e09bfdd992b6b7"],
 ["schemas WasteType","e50763669d9bcef815722063bec82f05fb4488ea976f7a17682d5adeaf09a66a"],
 ["schemas WasteSchedule","273bdb3222250e595de8a091f617890843e4145d8ad1088f57b9e78b800b7e25"],
 ["schemas WasteScheduleOverride","d61cf318f9d294175407a6cd131ff901477e16a9cbf6a3847f1c261e38320b05"],
@@ -823,7 +825,5 @@
 ["schemas WasteFeedTypeSelectionInput","4b12935b905f291faa3d1226a72ff0c6a7123e4474bc32f42a6bdb6ec57d9f7c"],
 ["schemas WasteMappingProfileInput","39707f74346b96d110c7aee8e86955288c832dd67fa829cb5cc8fed541ea5ece"],
 ["schemas WasteMappingProfileImportPreviewInput","d19da52cfa80d96cccda890826ba30dd0dd25c62809f0fb734dda5c9f6e4b68a"],
-["schemas WasteMappingProfileImportCommitInput","ff906270aa9d6a73804569af62b32c34d114ac5b8c187024eeba9dc833ea96c2"],
-["schemas AvailabilityStatus","fe29a68ffa242c3228022fe1988e1d2cb5cebbff1fa22506e1690f492da73305"],
-["schemas AvailabilityInput","78e4e555c7b4005aecb9eceae8faa0a63ef078b11f1d92ca83e09bfdd992b6b7"]
+["schemas WasteMappingProfileImportCommitInput","ff906270aa9d6a73804569af62b32c34d114ac5b8c187024eeba9dc833ea96c2"]
 ]

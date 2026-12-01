@@ -1142,6 +1142,17 @@ export const schemas = {
           properties: { ok: { type: 'boolean', enum: [true] } },
           required: ['ok'],
         },
+        AvailabilityStatus: {
+          type: 'object',
+          required: ['user_id', 'state', 'expires_at', 'updated_at'],
+          properties: {
+            user_id: { type: 'integer' },
+            state: { type: 'string', enum: ['available', 'busy', 'do_not_disturb', 'away'] },
+            note: { type: ['string', 'null'], maxLength: 200 },
+            expires_at: { type: 'string', format: 'date-time', description: 'ISO-8601 UTC timestamp' },
+            updated_at: { type: 'string', format: 'date-time', description: 'ISO-8601 UTC timestamp' },
+          },
+        },
         NoteCreateInput: {
           type: 'object',
           required: ['content'],
@@ -3957,6 +3968,15 @@ export const schemas = {
           },
           required: ['enabled'],
         },
+        AvailabilityInput: {
+          type: 'object',
+          required: ['state', 'expires_at'],
+          properties: {
+            state: { type: 'string', enum: ['available', 'busy', 'do_not_disturb', 'away'] },
+            note: { type: ['string', 'null'], maxLength: 200 },
+            expires_at: { type: 'string', pattern: '^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$', description: 'ISO-8601 UTC timestamp (YYYY-MM-DDTHH:MM:SSZ), must be in the future' },
+          },
+        },
         WasteType: {
           type: 'object',
           required: ['id', 'name', 'icon', 'color', 'archived', 'sort_order'],
@@ -4344,24 +4364,4 @@ export const schemas = {
         },
         // Die Anfrage-Schemata der Abfuhr (#2810) stehen in waste-inputs.js.
         ...wasteInputSchemas(),
-        AvailabilityStatus: {
-          type: 'object',
-          required: ['user_id', 'state', 'expires_at', 'updated_at'],
-          properties: {
-            user_id: { type: 'integer' },
-            state: { type: 'string', enum: ['available', 'busy', 'do_not_disturb', 'away'] },
-            note: { type: ['string', 'null'], maxLength: 200 },
-            expires_at: { type: 'string', format: 'date-time', description: 'ISO-8601 UTC timestamp' },
-            updated_at: { type: 'string', format: 'date-time', description: 'ISO-8601 UTC timestamp' },
-          },
-        },
-        AvailabilityInput: {
-          type: 'object',
-          required: ['state', 'expires_at'],
-          properties: {
-            state: { type: 'string', enum: ['available', 'busy', 'do_not_disturb', 'away'] },
-            note: { type: ['string', 'null'], maxLength: 200 },
-            expires_at: { type: 'string', pattern: '^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$', description: 'ISO-8601 UTC timestamp (YYYY-MM-DDTHH:MM:SSZ), must be in the future' },
-          },
-        },
 };
