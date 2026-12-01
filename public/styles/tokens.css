@@ -2276,18 +2276,9 @@
   }
 }
 
-/* Vom Home-Bildschirm gestartet: lvh statt dvh (#2417). Auf iOS 27 fehlt
- * 100dvh dort genau der obere Inset, die App endet ueber dem Rand. Ohne
- * Adressleiste ist lvh die volle Fensterhoehe. Dieselbe Weiche fuer body,
- * Shell und Ladebild steht in layout.css hinter .app-loading. Guard:
- * test/test-old-browser-fallbacks.js. */
-@media (display-mode: standalone) {
-  @supports (height: 100lvh) {
-    :root {
-      --viewport-height: 100lvh;
-    }
-  }
-}
+/* Vom Home-Bildschirm gestartet bleibt es bei dvh (#2390): mit
+ * status-bar-style "default" beginnt das Fenster unter der Statusleiste, und
+ * 100dvh ist genau dieses Fenster (siehe layout.css hinter .app-loading). */
 
 /* ================================================================
  * Primaerknopf: die Abdunklung, wo der Browser color-mix() kennt (#2184)
