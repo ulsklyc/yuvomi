@@ -2665,7 +2665,7 @@ function notifyMentions(task, comment, authorId, previousComment = '') {
     // und die Zeile landete in der eingespielten Datenbank. Waehrend eines
     // Restores beginnt er nicht - der Kommentar liegt dann in der Datenbank, die
     // der Restore gerade ersetzt.
-    runExternalJob(() => pushService.sendPushToUser(id, {
+    runExternalJob(() => pushService.sendPushToUser(db.get(), id, {
       title: task.title,
       body: `${author}: ${comment}`.slice(0, 300),
       url: `/tasks?open=${task.id}`,

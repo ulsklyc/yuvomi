@@ -83,7 +83,7 @@ function resetMailer({ configured = true } = {}) {
   mailer = {
     sent: [],
     isConfigured: () => configured,
-    sendMail: async (message) => { mailer.sent.push(message); return { messageId: 'x' }; },
+    sendMail: async (/** @type {unknown} */ _db, message) => { mailer.sent.push(message); return { messageId: 'x' }; },
   };
   app.locals.emailService = mailer;
   return mailer;

@@ -59,10 +59,9 @@ db.prepare("INSERT INTO sync_config (key, value) VALUES ('disabled_modules', '[]
 /** @type {string[]} */
 const sentTests = [];
 const emailService = {
-  getPublicConfig: () => ({}),
+  getPublicConfig: (/** @type {unknown} */ _db) => ({}),
   isEnvControlled: () => false,
-  /** @param {string} to */
-  sendTest: async (to) => { sentTests.push(to); return { ok: true }; },
+  sendTest: async (/** @type {unknown} */ _db, /** @type {string} */ to) => { sentTests.push(to); return { ok: true }; },
 };
 const notificationService = { providers: {}, testChannel: async () => ({ ok: true }) };
 const weatherFetch = async () => ({ ok: true, status: 200, json: async () => ({ results: [] }) });

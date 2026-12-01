@@ -232,6 +232,7 @@ router.post('/link', validateRequest(), async (req, res) => {
 
 router.post('/push', validateRequest(), async (req, res) => {
   try {
+    const database = db.get();
     const account = getAccount(Number(req.body.account_id));
     if (!account) return res.status(404).json({ error: 'DMS account not found.', code: 404, reason: 'dms_account_not_found' });
     const docId = Number(req.body.document_id);
@@ -244,7 +245,7 @@ router.post('/push', validateRequest(), async (req, res) => {
       return res.status(400).json({ error: 'Document is already stored in a DMS.', code: 400, reason: 'dms_document_already_stored' });
     }
 
-    const content = await readDocumentContent(doc, {
+    const content = await readDocumentContent(database, doc, {
       dmsResolver: async (dmsDocument) => {
         const sourceAccount = getAccount(dmsDocument.dms_account_id);
         if (!sourceAccount) throw new Error('DMS account is unavailable.');

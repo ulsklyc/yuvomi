@@ -3,10 +3,9 @@
  * Zweck: SMTP-Konfiguration aus sync_config (env-überschreibbar) auflösen und
  *        Mails über nodemailer versenden. Wird vom Forgot-Password-Flow und der
  *        Admin-Test-Route genutzt.
- * Abhängigkeiten: nodemailer, server/db.js
+ * Abhängigkeiten: nodemailer
  */
 import nodemailerDefault from 'nodemailer';
-import * as dbModule from '../db.js';
 import { createLogger } from '../logger.js';
 
 const log = createLogger('Email');
@@ -41,16 +40,27 @@ export function smtpFailureReason(err) {
   return 'unknown';
 }
 
-export function createEmailService({ db, nodemailer = nodemailerDefault, env = process.env } = {}) {
-  const getDb = () => (db || dbModule.get());
-
-  function cfgGet(key) {
-    const row = getDb().prepare('SELECT value FROM sync_config WHERE key = ?').get(key);
+/**
+ * Baut den Mail-Service. Die Verbindung kommt bei jedem Aufruf mit - der
+ * Service haelt keine, weil ein Restore sie austauscht.
+ * @param {{ nodemailer?: any, env?: Record<string, string | undefined> }} [options]
+ */
+export function createEmailService({ nodemailer = nodemailerDefault, env = process.env } = {}) {
+  /**
+   * @param {import('../authorize/index.ts').Database} db
+   * @param {string} key
+   */
+  function cfgGet(db, key) {
+    const row = db.prepare('SELECT value FROM sync_config WHERE key = ?').get(key);
     return row?.value ?? null;
   }
 
   // env (non-empty) wins over DB, mirroring ensureVapid() in services/push.js.
-  function resolve(field) {
+  /**
+   * @param {import('../authorize/index.ts').Database} db
+   * @param {string} field
+   */
+  function resolve(db, field) {
     const { key, env: envName } = CONFIG_KEYS[field];
     const fromEnv = env[envName];
     if (fromEnv !== undefined && String(fromEnv).trim() !== '') {
@@ -62,7 +72,7 @@ export function createEmailService({ db, nodemailer = nodemailerDefault, env = p
       // wahrscheinlichere Fall, dort hilft das Trimmen.
       return field === 'pass' ? String(fromEnv) : String(fromEnv).trim();
     }
-    return cfgGet(key);
+    return cfgGet(db, key);
   }
 
   /**
@@ -71,6 +81,8 @@ export function createEmailService({ db, nodemailer = nodemailerDefault, env = p
    * speicherte brav in die Datenbank, und der Wert wirkte nie. Ohne Hinweis.
    * Bei WEBDAV_BACKUP_* und DOCUMENT_STORAGE_WEBDAV_* war dasselbe
    * Vorrangverhalten längst sichtbar gelöst, bei SMTP nicht.
+   * Liest nur die Umgebung, braucht also keine Verbindung.
+   * @param {string} field
    */
   function isEnvControlled(field) {
     const fromEnv = env[CONFIG_KEYS[field].env];
@@ -82,27 +94,36 @@ export function createEmailService({ db, nodemailer = nodemailerDefault, env = p
     return Object.fromEntries(Object.keys(CONFIG_KEYS).map(f => [f, isEnvControlled(f)]));
   }
 
-  function getRawConfig() {
-    const secure = (resolve('secure') || 'starttls').toLowerCase();
+  /**
+   * @param {import('../authorize/index.ts').Database} db
+   */
+  function getRawConfig(db) {
+    const secure = (resolve(db, 'secure') || 'starttls').toLowerCase();
     return {
-      host: resolve('host'),
-      port: Number.parseInt(resolve('port'), 10) || null,
+      host: resolve(db, 'host'),
+      port: Number.parseInt(resolve(db, 'port'), 10) || null,
       secure: VALID_SECURE.has(secure) ? secure : 'starttls',
-      user: resolve('user'),
-      pass: resolve('pass'),
-      fromAddress: resolve('fromAddress'),
-      fromName: resolve('fromName') || 'Yuvomi',
+      user: resolve(db, 'user'),
+      pass: resolve(db, 'pass'),
+      fromAddress: resolve(db, 'fromAddress'),
+      fromName: resolve(db, 'fromName') || 'Yuvomi',
     };
   }
 
-  function isConfigured() {
-    const c = getRawConfig();
+  /**
+   * @param {import('../authorize/index.ts').Database} db
+   */
+  function isConfigured(db) {
+    const c = getRawConfig(db);
     return Boolean(c.host && c.fromAddress);
   }
 
   // Public view for the settings UI — never exposes the password.
-  function getPublicConfig() {
-    const c = getRawConfig();
+  /**
+   * @param {import('../authorize/index.ts').Database} db
+   */
+  function getPublicConfig(db) {
+    const c = getRawConfig(db);
     return {
       host: c.host || '',
       port: c.port || (c.secure === 'ssl' ? 465 : 587),
@@ -111,7 +132,7 @@ export function createEmailService({ db, nodemailer = nodemailerDefault, env = p
       fromAddress: c.fromAddress || '',
       fromName: c.fromName,
       passwordSet: Boolean(c.pass),
-      configured: isConfigured(),
+      configured: isConfigured(db),
       envControlled: envControlledFields(),
     };
   }
@@ -160,10 +181,12 @@ export function createEmailService({ db, nodemailer = nodemailerDefault, env = p
    * dauerhaft liegen bleibt und von jeder Log-Sammlung mitgenommen wird.
    * Wer eine Mail mit variablem Betreff verschickt, nennt hier stattdessen
    * ihre Gattung.
+   * @param {import('../authorize/index.ts').Database} db
+   * @param {{ to: string, subject: string, html?: string, text?: string, logLabel?: string | null }} mail
    */
-  async function sendMail({ to, subject, html, text, logLabel = null }) {
-    if (!isConfigured()) throw new Error('Email is not configured.');
-    const c = getRawConfig();
+  async function sendMail(db, { to, subject, html, text, logLabel = null }) {
+    if (!isConfigured(db)) throw new Error('Email is not configured.');
+    const c = getRawConfig(db);
     const transport = buildTransport(c);
     const info = await transport.sendMail({ from: fromHeader(c), to, subject, html, text });
     log.info(`Mail sent to ${to} (${logLabel || subject})`);
@@ -171,10 +194,14 @@ export function createEmailService({ db, nodemailer = nodemailerDefault, env = p
   }
 
   // Verifies the connection, then sends a probe mail. Never throws — returns a result.
-  async function sendTest(to) {
+  /**
+   * @param {import('../authorize/index.ts').Database} db
+   * @param {string} to
+   */
+  async function sendTest(db, to) {
     try {
-      if (!isConfigured()) return { ok: false, reason: 'not_configured', error: 'Email is not configured.' };
-      const c = getRawConfig();
+      if (!isConfigured(db)) return { ok: false, reason: 'not_configured', error: 'Email is not configured.' };
+      const c = getRawConfig(db);
       const transport = buildTransport(c);
       await transport.verify();
       await transport.sendMail({

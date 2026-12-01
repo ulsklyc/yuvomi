@@ -174,7 +174,7 @@ router.post('/accounts/:id/test', requireAdmin, validateRequest(), async (req, r
   // dem Text am Konto und geht mit dieser Antwort hinaus (`reason`, `params`).
   const failure = classifyProbe(probe);
   // recordAccountFailure haengt den Schalter selbst an - hier der rohe Text.
-  recordAccountFailure(account.id, {
+  recordAccountFailure(db.get(), account.id, {
     error: probe.error || `HTTP ${probe.status}`, reason: failure?.reason ?? null, params: failure?.params ?? null,
   });
   res.json({
@@ -211,7 +211,7 @@ router.post('/sync', requireAdmin, validateRequest(), async (req, res) => {
 // pro Account, ohne den API-Token selbst offenzulegen (publicAccount-Strip greift
 // hier ohnehin nicht, getStatus() liefert nie den Token).
 router.get('/status', validateRequest(), (_req, res) => {
-  res.json({ data: getStatus() });
+  res.json({ data: getStatus(db.get()) });
 });
 
 export default router;

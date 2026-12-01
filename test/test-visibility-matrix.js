@@ -706,7 +706,7 @@ async function measureMedicationDelivery() {
   const pushes = [];
   const run = processDueMedications({
     database: db,
-    pushService: { sendPushToUser: async (/** @type {number} */ userId, /** @type {any} */ payload) => { pushes.push({ userId, tag: payload.tag }); return 0; } },
+    pushService: { sendPushToUser: async (/** @type {unknown} */ _db, /** @type {number} */ userId, /** @type {any} */ payload) => { pushes.push({ userId, tag: payload.tag }); return 0; } },
     channelStore: { listEnabledChannelsForUser: () => [] },
     providers: {},
   });

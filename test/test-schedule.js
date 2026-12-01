@@ -230,7 +230,7 @@ test('fieldValuesFor() resolves an entry-id list larger than one chunk without t
     ids.push(overrideId);
   }
 
-  const values = fieldValuesFor('override', ids);
+  const values = fieldValuesFor(database, 'override', ids);
   assert.equal(values.size, COUNT, 'every one of the 600 rows must resolve, across both chunks (500 + 100)');
   assert.equal(values.get(ids[0])[field], 'Value 0', 'the first row (first chunk) resolves correctly');
   assert.equal(values.get(ids[499])[field], 'Value 499', 'the 500th row (last of the first chunk) resolves correctly');

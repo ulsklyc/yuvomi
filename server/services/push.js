@@ -1,13 +1,12 @@
 /**
  * Modul: Push-Service
  * Zweck: VAPID-Schlüssel auflösen/persistieren und Web-Push-Nachrichten senden.
- * Abhängigkeiten: web-push, server/db.js
+ * Abhängigkeiten: web-push, server/utils/ssrf.js, server/services/household-members.js
  */
 import https from 'node:https';
 import { isIP } from 'node:net';
 import { parse as legacyParseUrl } from 'node:url';
 import webpushDefault from 'web-push';
-import * as dbModule from '../db.js';
 import { createLogger } from '../logger.js';
 import {
   createGuardedLookup, isBlockedAddress, isBlockedHostname, normalizeHostname,
@@ -145,40 +144,55 @@ function normalizeSubject(raw) {
 /** Eine Pause laeuft nach dieser Zeit ab und heilt sich ohne Erneuerung (#1904). */
 const WALL_PAUSE_MAX_AGE_HOURS = 12;
 
+/**
+ * Baut den Push-Service. Die Verbindung kommt bei jedem Aufruf mit - der
+ * Service haelt keine, weil ein Restore sie austauscht.
+ * @param {{ webpush?: any, dnsLookup?: any, timeoutMs?: number }} [options]
+ */
 export function createPushService({
-  db,
   webpush = webpushDefault,
   // Fuer Tests injizierbar: der DNS-Lookup UNTER dem Guard, die Frist.
   dnsLookup,
   timeoutMs = PUSH_SEND_TIMEOUT_MS,
 } = {}) {
-  const getDb = () => (db || dbModule.get());
   // ensureVapid() läuft bei jedem Versand - der Hinweis auf den Platzhalter soll
   // die Logs nicht fluten, aber nach einer Konfigurationsänderung wieder greifen.
   let lastWarnedSubject = null;
 
-  function cfgGet(key) {
-    const row = getDb().prepare('SELECT value FROM sync_config WHERE key = ?').get(key);
+  /**
+   * @param {import('../authorize/index.ts').Database} db
+   * @param {string} key
+   */
+  function cfgGet(db, key) {
+    const row = db.prepare('SELECT value FROM sync_config WHERE key = ?').get(key);
     return row?.value ?? null;
   }
-  function cfgSet(key, value) {
-    getDb().prepare(`
+  /**
+   * @param {import('../authorize/index.ts').Database} db
+   * @param {string} key
+   * @param {string} value
+   */
+  function cfgSet(db, key, value) {
+    db.prepare(`
       INSERT INTO sync_config (key, value) VALUES (?, ?)
       ON CONFLICT(key) DO UPDATE SET value = excluded.value
     `).run(key, value);
   }
 
-  function ensureVapid() {
-    let pub  = process.env.VAPID_PUBLIC_KEY  || cfgGet('push_vapid_public');
-    let priv = process.env.VAPID_PRIVATE_KEY || cfgGet('push_vapid_private');
+  /**
+   * @param {import('../authorize/index.ts').Database} db
+   */
+  function ensureVapid(db) {
+    let pub  = process.env.VAPID_PUBLIC_KEY  || cfgGet(db, 'push_vapid_public');
+    let priv = process.env.VAPID_PRIVATE_KEY || cfgGet(db, 'push_vapid_private');
     if (!pub || !priv) {
       const keys = webpush.generateVAPIDKeys();
       pub = keys.publicKey;
       priv = keys.privateKey;
-      cfgSet('push_vapid_public', pub);
-      cfgSet('push_vapid_private', priv);
+      cfgSet(db, 'push_vapid_public', pub);
+      cfgSet(db, 'push_vapid_private', priv);
     }
-    const subject = resolveSubject();
+    const subject = resolveSubject(db);
     webpush.setVapidDetails(subject, pub, priv);
     return { publicKey: pub, privateKey: priv, subject };
   }
@@ -188,11 +202,12 @@ export function createPushService({
    * aus den Mail-Einstellungen, dann die öffentliche Origin der Installation.
    * Greift keiner, bleibt nur der Platzhalter - mit Hinweis im Log, weil Apple
    * einen unbrauchbaren Wert stumm mit 403 quittiert.
+   * @param {import('../authorize/index.ts').Database} db
    */
-  function resolveSubject() {
+  function resolveSubject(db) {
     const candidates = [
       ['VAPID_SUBJECT', process.env.VAPID_SUBJECT],
-      ['email_from_address', cfgGet('email_from_address')],
+      ['email_from_address', cfgGet(db, 'email_from_address')],
       ['BASE_URL', process.env.BASE_URL],
     ];
 
@@ -215,8 +230,12 @@ export function createPushService({
     return FALLBACK_SUBJECT;
   }
 
-  function getPublicKey() {
-    return ensureVapid().publicKey;
+  /**
+   * @param {import('../authorize/index.ts').Database} db
+   * @returns {string}
+   */
+  function getPublicKey(db) {
+    return ensureVapid(db).publicKey;
   }
 
   /**
@@ -246,16 +265,23 @@ export function createPushService({
     }
   }
 
-  async function sendPushToUser(userId, payload) {
+  /**
+   * @param {import('../authorize/index.ts').Database} db
+   * @param {number} userId
+   * @param {Record<string, unknown>} payload
+   * @returns {Promise<number>}
+   */
+  async function sendPushToUser(db, userId, payload) {
     // DER EINE ENGPASS FUER WEB PUSH: Erinnerungen, die Zuweisung einer Aufgabe
     // und die Medikamenten-Meldung enden alle hier. Ein ehemaliges Konto
     // bekommt nichts mehr (#1381) - auch nicht ueber ein Abo, das nach dem
     // Deaktivieren noch dasteht. Synchron vor dem ersten `await`.
-    if (!isActiveAccount(userId, { db: getDb() })) return 0;
-    const { subject } = ensureVapid();
-    const subs = getDb().prepare(
+    if (!isActiveAccount(userId, { db })) return 0;
+    const { subject } = ensureVapid(db);
+    /** @type {Array<{ id: number, endpoint: string, p256dh: string, auth: string }>} */
+    const subs = /** @type {any} */ (db.prepare(
       `SELECT * FROM push_subscriptions WHERE user_id = ? AND (wall_paused_at IS NULL OR wall_paused_at < datetime('now', '-${WALL_PAUSE_MAX_AGE_HOURS} hours'))`,
-    ).all(userId);
+    ).all(userId));
     let sent = 0;
     for (const sub of subs) {
       // Auch Bestandszeilen von vor der Pruefung beim Speichern: ein Endpoint
@@ -264,19 +290,19 @@ export function createPushService({
       // Endpoint traegt ein Geraete-Token.
       const target = checkPushEndpoint(sub.endpoint);
       if (!target.ok) {
-        getDb().prepare('DELETE FROM push_subscriptions WHERE id = ?').run(sub.id);
+        db.prepare('DELETE FROM push_subscriptions WHERE id = ?').run(sub.id);
         log.warn(`Removed push subscription ${sub.id} with a non-public endpoint (host=${pushHost(sub.endpoint)}, reason=${target.reason})`);
         continue;
       }
       const subscription = { endpoint: target.href, keys: { p256dh: sub.p256dh, auth: sub.auth } };
       try {
         await sendGuarded(subscription, JSON.stringify(payload));
-        getDb().prepare('UPDATE push_subscriptions SET last_used_at = ? WHERE id = ?')
+        db.prepare('UPDATE push_subscriptions SET last_used_at = ? WHERE id = ?')
           .run(new Date().toISOString(), sub.id);
         sent += 1;
       } catch (err) {
         if (err && (err.statusCode === 404 || err.statusCode === 410)) {
-          getDb().prepare('DELETE FROM push_subscriptions WHERE id = ?').run(sub.id);
+          db.prepare('DELETE FROM push_subscriptions WHERE id = ?').run(sub.id);
           log.info(`Removed gone push subscription ${sub.id} (${pushHost(sub.endpoint)})`);
         } else {
           // Statuscode und Body des Push-Dienstes mitloggen - ohne sie ist ein

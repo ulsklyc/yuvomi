@@ -64,7 +64,7 @@ export function buildRouter({ database, emailService = defaultEmailService, reso
   // An unexpected error goes on to the central error handler: 500 with its
   // fixed sentence, logged with method and route (#2810).
   router.get('/config', requireAdmin, validateRequest(), (req, res) => {
-    res.json({ data: emailService.getPublicConfig() });
+    res.json({ data: emailService.getPublicConfig(getDb()) });
   });
 
   router.put('/config', requireAdmin, validateRequest(), (req, res) => {
@@ -88,7 +88,7 @@ export function buildRouter({ database, emailService = defaultEmailService, reso
     } else if (body.clearPassword === true) {
       cfgSet('email_smtp_pass', '');
     }
-    res.json({ data: emailService.getPublicConfig() });
+    res.json({ data: emailService.getPublicConfig(getDb()) });
   });
 
   router.post('/test', requireAdmin, validateRequest(), async (req, res) => {
@@ -101,7 +101,7 @@ export function buildRouter({ database, emailService = defaultEmailService, reso
       // Grund laesst die Seite genau dorthin verweisen.
       return res.status(400).json({ error: 'No recipient email available for this account.', code: 400, reason: 'email_no_recipient' });
     }
-    const result = await emailService.sendTest(to);
+    const result = await emailService.sendTest(getDb(), to);
     res.json({ data: result });
   });
 

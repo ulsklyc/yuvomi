@@ -155,7 +155,7 @@ const stagingLeftovers = () => fs.readdirSync(MODULES_DIR).filter((n) => n.start
 const recordOf = (id) => JSON.parse(fs.readFileSync(path.join(MODULES_DIR, id, '.yuvomi-install.json'), 'utf8'));
 // "Datenbank zurueckgespielt": die Sperrliste ist weg.
 const clearDisabledConfig = () => db.prepare("DELETE FROM sync_config WHERE key = 'third_party_disabled_modules'").run();
-const adminListed = async (id) => (await modulesSvc.listModules({ admin: true })).find((m) => m.id === id);
+const adminListed = async (id) => (await modulesSvc.listModules(db, { admin: true })).find((m) => m.id === id);
 
 // ── App mit injizierter Auth ────────────────────────────────────────────────
 // Jede Admin-Anfrage bekommt eine eigene Nutzer-Id: das Install-Limit zaehlt
@@ -225,7 +225,7 @@ test('ZIP mit Modul an der Wurzel: installiert, AUSGESCHALTET, mit install-Metad
   assert.deepEqual(Object.keys(r.body).sort(), ['data', 'replaced', 'skipped'], 'kein disabledForReview mehr: aus ist immer');
   assert.ok(fs.existsSync(path.join(MODULES_DIR, 'root-mod', 'lib', 'util.mjs')));
   assert.equal(recordOf('root-mod').approved, false, 'approved:false steht in der Datei im Ordner');
-  assert.equal(modulesSvc.isModuleDisabled('root-mod'), false, 'die Sperrliste wird dafuer nicht mehr gebraucht');
+  assert.equal(modulesSvc.isModuleDisabled(db, 'root-mod'), false, 'die Sperrliste wird dafuer nicht mehr gebraucht');
   assert.deepEqual(stagingLeftovers(), [], 'kein Staging-Ordner bleibt liegen');
   // Nutzer sehen es nicht, solange es aus ist.
   const list = await call('GET', '/', { actor: MEM });
@@ -253,7 +253,7 @@ test('ein frisch installiertes Modul liefert seinen Einstieg erst nach dem Einsc
   assert.equal((await call('GET', '/assets/gate-mod/index.js', { actor: MEM })).status, 404, 'wieder aus: wieder 404');
   // Runde 4: "aus" reist mit dem Ordner wie "an" - die Datei sagt es auch.
   assert.equal(recordOf('gate-mod').approved, false, 'ausschalten nimmt die Freigabe zurueck');
-  assert.equal(modulesSvc.isModuleDisabled('gate-mod'), true, 'und die Sperrliste traegt es ebenfalls');
+  assert.equal(modulesSvc.isModuleDisabled(db, 'gate-mod'), true, 'und die Sperrliste traegt es ebenfalls');
 });
 
 // Die Freigabe reist mit dem Ordner: ein Backup enthaelt modules/ nicht, und
@@ -264,7 +264,7 @@ test('Installationsdatei ueber leerer Datenbank: nicht freigegeben bleibt aus, f
   clearDisabledConfig();
   assert.equal((await adminListed('restore-mod')).enabled, false, 'leere Sperrliste, Datei sagt nein');
   assert.equal((await call('GET', '/assets/restore-mod/index.js', { actor: MEM })).status, 404);
-  await modulesSvc.setModuleEnabled('restore-mod', true);
+  await modulesSvc.setModuleEnabled(db, 'restore-mod', true);
   clearDisabledConfig();
   assert.equal((await adminListed('restore-mod')).enabled, true, 'die Freigabe aus der Datei ueberlebt die Datenbank');
   assert.equal((await adminListed('restore-mod')).install.approved, true);
@@ -476,7 +476,7 @@ test('Ersetzen ohne overwrite → 409 exists mit installiertem und neuem Modul',
 // wird umgehaengt, ein Besitzername wechselt: nichts davon ist der Code, den
 // der Admin einmal angesehen hat.
 test('ZIP-Ersetzen schaltet ein eingeschaltetes Modul wieder aus (approved:false)', async () => {
-  await modulesSvc.setModuleEnabled('replace-mod', true);
+  await modulesSvc.setModuleEnabled(db, 'replace-mod', true);
   assert.equal(recordOf('replace-mod').approved, true);
   const r = await postZip(makeZip(moduleFiles('replace-mod', { version: '2.0.0' })), '?overwrite=1');
   assert.equal(r.status, 201, JSON.stringify(r.body));
@@ -493,8 +493,8 @@ test('ZIP-Ersetzen schaltet ein eingeschaltetes Modul wieder aus (approved:false
 });
 
 test('ZIP-Ersetzen eines ausgeschalteten Moduls: bleibt aus', async () => {
-  await modulesSvc.setModuleEnabled('replace-mod', true);
-  await modulesSvc.setModuleEnabled('replace-mod', false);
+  await modulesSvc.setModuleEnabled(db, 'replace-mod', true);
+  await modulesSvc.setModuleEnabled(db, 'replace-mod', false);
   const r = await postZip(makeZip(moduleFiles('replace-mod', { version: '3.0.0' })), '?overwrite=1');
   assert.equal(r.status, 201);
   assert.equal(r.body.data.enabled, false);
@@ -514,7 +514,7 @@ test('Rollback: scheitert der Tausch, steht das alte Modul wieder da', async () 
   });
   try {
     await assert.rejects(
-      install.installFromZip(makeZip(moduleFiles('replace-mod', { version: '9.9.9' })), { overwrite: true }),
+      install.installFromZip(db, makeZip(moduleFiles('replace-mod', { version: '9.9.9' })), { overwrite: true }),
       /simulated EIO/,
     );
   } finally {
@@ -530,11 +530,11 @@ test('Rollback bei einer NEUEN Installation laesst keinen Disabled-Eintrag zurue
     rename: async () => { throw Object.assign(new Error('simulated EXDEV'), { code: 'EXDEV' }); },
   });
   try {
-    await assert.rejects(install.installFromZip(makeZip(moduleFiles('never-there'))), /EXDEV/);
+    await assert.rejects(install.installFromZip(db, makeZip(moduleFiles('never-there'))), /EXDEV/);
   } finally {
     restore();
   }
-  assert.equal(modulesSvc.isModuleDisabled('never-there'), false);
+  assert.equal(modulesSvc.isModuleDisabled(db, 'never-there'), false);
   assert.ok(!fs.existsSync(path.join(MODULES_DIR, 'never-there')));
 });
 
@@ -557,7 +557,7 @@ test('Punkt-Ordner (Staging/Sicherung) tauchen in listModules nicht auf', async 
   const dir = path.join(MODULES_DIR, '.backup-ghost-1');
   fs.mkdirSync(dir, { recursive: true });
   fs.writeFileSync(path.join(dir, 'module.json'), JSON.stringify({ id: '.backup-ghost-1', entry: 'index.js' }));
-  const mods = await modulesSvc.listModules({ admin: true });
+  const mods = await modulesSvc.listModules(db, { admin: true });
   assert.ok(!mods.some((m) => m.id.startsWith('.')), mods.map((m) => m.id).join(', '));
   fs.rmSync(dir, { recursive: true, force: true });
 });
@@ -567,13 +567,13 @@ test('install ist null fuer ein von Hand kopiertes Modul und bei kaputter Metada
   fs.mkdirSync(dir, { recursive: true });
   fs.writeFileSync(path.join(dir, 'module.json'), JSON.stringify({ id: 'manual-mod', entry: 'index.js' }));
   fs.writeFileSync(path.join(dir, 'index.js'), '');
-  let mods = await modulesSvc.listModules({ admin: true });
+  let mods = await modulesSvc.listModules(db, { admin: true });
   assert.equal(mods.find((m) => m.id === 'manual-mod').install, null);
   fs.writeFileSync(path.join(dir, '.yuvomi-install.json'), '{ kaputt');
-  mods = await modulesSvc.listModules({ admin: true });
+  mods = await modulesSvc.listModules(db, { admin: true });
   assert.equal(mods.find((m) => m.id === 'manual-mod').install, null);
   fs.writeFileSync(path.join(dir, '.yuvomi-install.json'), JSON.stringify({ source: 'zip', pad: 'x'.repeat(5000) }));
-  mods = await modulesSvc.listModules({ admin: true });
+  mods = await modulesSvc.listModules(db, { admin: true });
   assert.equal(mods.find((m) => m.id === 'manual-mod').install, null, 'groesser als 4 KiB wird ignoriert');
   fs.rmSync(dir, { recursive: true, force: true });
 });
@@ -581,7 +581,7 @@ test('install ist null fuer ein von Hand kopiertes Modul und bei kaputter Metada
 test('die Asset-Route liefert keine Punktdateien aus, normale Assets weiter', async () => {
   const zip = makeZip(moduleFiles('asset-mod', { extra: { 'sub/ok.js': 'ok' } }));
   assert.equal((await postZip(zip)).status, 201);
-  await modulesSvc.setModuleEnabled('asset-mod', true);
+  await modulesSvc.setModuleEnabled(db, 'asset-mod', true);
   // Eine Punktdatei unterhalb, wie sie ein Betreiber von Hand ablegen koennte.
   fs.writeFileSync(path.join(MODULES_DIR, 'asset-mod', 'sub', '.hidden.js'), 'secret');
 
@@ -592,7 +592,7 @@ test('die Asset-Route liefert keine Punktdateien aus, normale Assets weiter', as
   assert.equal((await call('GET', '/assets/asset-mod/sub/ok.js', { actor: MEM })).status, 200);
   assert.equal((await call('GET', '/assets/asset-mod/index.js', { actor: MEM })).status, 200);
   // Traversal bleibt 400 wie bisher.
-  await assert.rejects(modulesSvc.resolveAssetPath('asset-mod', '../x.js'), (e) => e.status === 400);
+  await assert.rejects(modulesSvc.resolveAssetPath(db, 'asset-mod', '../x.js'), (e) => e.status === 400);
 });
 
 // ── Loeschen ────────────────────────────────────────────────────────────────
@@ -601,14 +601,14 @@ test('DELETE /:id loescht Ordner und Disabled-Eintrag; danach 404', async () => 
   await postZip(makeZip(moduleFiles('delete-mod')));
   // Freigegeben und dann vom Haushalt ausgeschaltet: der Eintrag in der
   // Sperrliste darf eine spaetere Neuinstallation nicht ueberleben.
-  await modulesSvc.setModuleEnabled('delete-mod', true);
-  await modulesSvc.setModuleEnabled('delete-mod', false);
-  assert.equal(modulesSvc.isModuleDisabled('delete-mod'), true);
+  await modulesSvc.setModuleEnabled(db, 'delete-mod', true);
+  await modulesSvc.setModuleEnabled(db, 'delete-mod', false);
+  assert.equal(modulesSvc.isModuleDisabled(db, 'delete-mod'), true);
   const r = await call('DELETE', '/delete-mod');
   assert.equal(r.status, 200, JSON.stringify(r.body));
   assert.deepEqual(r.body.data, { id: 'delete-mod', deleted: true });
   assert.ok(!fs.existsSync(path.join(MODULES_DIR, 'delete-mod')));
-  assert.equal(modulesSvc.isModuleDisabled('delete-mod'), false, 'eine spaetere Neuinstallation startet frisch');
+  assert.equal(modulesSvc.isModuleDisabled(db, 'delete-mod'), false, 'eine spaetere Neuinstallation startet frisch');
   const again = await call('DELETE', '/delete-mod');
   assert.equal(again.status, 404);
   assert.equal(again.body.reason, 'not_found');
@@ -662,10 +662,10 @@ test('eine Modul-Id, die kein String ist, wird abgewiesen, bevor ein Pfad entste
   assert.ok(dirExists(dir));
 
   for (const id of [['typed-mod'], { toString: () => 'typed-mod' }, new String('typed-mod')]) {
-    await assert.rejects(install.deleteModule(id),
+    await assert.rejects(install.deleteModule(db, id),
       (e) => e instanceof install.InstallError && e.reason === 'bad_id' && e.status === 400);
-    await assert.rejects(modulesSvc.setModuleEnabled(id, false), (e) => e.status === 400);
-    await assert.rejects(modulesSvc.setModuleEnabled(id, true), (e) => e.status === 400);
+    await assert.rejects(modulesSvc.setModuleEnabled(db, id, false), (e) => e.status === 400);
+    await assert.rejects(modulesSvc.setModuleEnabled(db, id, true), (e) => e.status === 400);
   }
   assert.ok(dirExists(dir), 'der Ordner steht noch');
   assert.equal(recordOf('typed-mod').approved, false, 'und ist nicht freigegeben');
@@ -738,8 +738,8 @@ test('nicht beschreibbar → info.writable=false und 503 not_writable', async ()
 
 test('gleichzeitige Installation → die zweite bekommt busy', async () => {
   const [a, b] = await Promise.allSettled([
-    install.installFromZip(makeZip(moduleFiles('busy-a'))),
-    install.installFromZip(makeZip(moduleFiles('busy-b'))),
+    install.installFromZip(db, makeZip(moduleFiles('busy-a'))),
+    install.installFromZip(db, makeZip(moduleFiles('busy-b'))),
   ]);
   assert.equal(a.status, 'fulfilled');
   assert.equal(b.status, 'rejected');
@@ -1032,9 +1032,9 @@ test('Loeschen: scheitert die Suche nach Sicherungen, ist das Modul trotzdem gel
   const backup = `.backup-lstat-mod-${T(1000)}`;
   try {
     assert.equal((await postZip(makeZip(moduleFiles('lstat-mod')))).status, 201);
-    await modulesSvc.setModuleEnabled('lstat-mod', true);
-    await modulesSvc.setModuleEnabled('lstat-mod', false);
-    assert.equal(modulesSvc.isModuleDisabled('lstat-mod'), true);
+    await modulesSvc.setModuleEnabled(db, 'lstat-mod', true);
+    await modulesSvc.setModuleEnabled(db, 'lstat-mod', false);
+    assert.equal(modulesSvc.isModuleDisabled(db, 'lstat-mod'), true);
     seedModuleDir(at(backup), 'lstat-mod', '0.9.0');
     // lstat einer Sicherung scheitert (EACCES), alles andere laeuft wie immer.
     const fsp = (await import('node:fs/promises')).default;
@@ -1049,7 +1049,7 @@ test('Loeschen: scheitert die Suche nach Sicherungen, ist das Modul trotzdem gel
     t.mock.restoreAll();
     assert.equal(r.status, 200, JSON.stringify(r.body));
     assert.ok(!fs.existsSync(at('lstat-mod')));
-    assert.equal(modulesSvc.isModuleDisabled('lstat-mod'), false, 'der Haushaltsschalter ist trotzdem frei');
+    assert.equal(modulesSvc.isModuleDisabled(db, 'lstat-mod'), false, 'der Haushaltsschalter ist trotzdem frei');
   } finally {
     t.mock.restoreAll();
     for (const name of ['lstat-mod', backup]) fs.rmSync(at(name), { recursive: true, force: true });
@@ -1573,7 +1573,7 @@ test('POST /install/github Ende-zu-Ende: Redirect auf codeload, Pfad aus tree-UR
     assert.equal(exists.body.existing.version, '0.3.0');
     assert.equal(exists.body.existing.install.url, 'https://github.com/o/r');
     assert.equal(exists.body.existing.install.path, 'plugins/gh');
-    await modulesSvc.setModuleEnabled('gh-mod', true);
+    await modulesSvc.setModuleEnabled(db, 'gh-mod', true);
     assert.equal(recordOf('gh-mod').approved, true);
     const replaced = await call('POST', '/install/github', { json: { url: 'o/r', path: 'plugins/gh', overwrite: true } });
     assert.equal(replaced.status, 201);
@@ -1785,7 +1785,7 @@ test('MODULES_ALLOW_WEB_INSTALL aus → 403 module_web_install_disabled vor dem 
 // kann.
 test('Ersetzen aus jeder Quelle setzt die Freigabe zurueck: ZIP→GitHub, gleiches Repo, anderes Repo, GitHub→ZIP, von Hand', async () => {
   assert.equal((await postZip(makeZip(moduleFiles('src-mod', { version: '1.0.0' })))).status, 201);
-  await modulesSvc.setModuleEnabled('src-mod', true);
+  await modulesSvc.setModuleEnabled(db, 'src-mod', true);
   const ghZip = makeZip(moduleFiles('src-mod', { prefix: 'o-src-1/', version: '2.0.0' }));
   github.__setGithubRequestForTests(async (url) => (url.endsWith('/zipball/main')
     ? fakeResponse(200, { body: ghZip })
@@ -1800,13 +1800,13 @@ test('Ersetzen aus jeder Quelle setzt die Freigabe zurueck: ZIP→GitHub, gleich
     assert.equal(r.body.data.enabled, false, 'ZIP → GitHub: aus');
     assert.equal(r.body.data.install.approved, false);
     // Dasselbe Repo noch einmal, nur anders geschrieben: trotzdem aus.
-    await modulesSvc.setModuleEnabled('src-mod', true);
+    await modulesSvc.setModuleEnabled(db, 'src-mod', true);
     const again = await call('POST', '/install/github', { json: { url: 'https://github.com/O/SRC', ref: 'main', overwrite: true } });
     assert.equal(again.status, 201);
     assert.equal(again.body.data.enabled, false, 'dasselbe Repo ist kein Grund, den Schalter zu behalten');
     assert.equal(recordOf('src-mod').approved, false);
     // Ein anderes Repo unter derselben Kennung.
-    await modulesSvc.setModuleEnabled('src-mod', true);
+    await modulesSvc.setModuleEnabled(db, 'src-mod', true);
     const other = await call('POST', '/install/github', { json: { url: 'o/fork', ref: 'main', overwrite: true } });
     assert.equal(other.status, 201, JSON.stringify(other.body));
     assert.equal(other.body.data.enabled, false, 'ein anderes Repo ist neuer Code');
@@ -1876,7 +1876,7 @@ test('Ersetzen aus jeder Quelle setzt die Freigabe zurueck: ZIP→GitHub, gleich
   // samt seiner eigenen Datei wieder da: freigegeben wie vorher, ohne dass
   // jemand einen Schalter zurueckdrehen musste.
   assert.equal((await postZip(makeZip(moduleFiles('roll-mod', { version: '1.0.0' })))).status, 201);
-  await modulesSvc.setModuleEnabled('roll-mod', true);
+  await modulesSvc.setModuleEnabled(db, 'roll-mod', true);
   const restore = install.__setInstallFsOpsForTests({
     rename: async (from, to) => {
       if (path.basename(path.dirname(from)).startsWith('.install-')) throw Object.assign(new Error('simulated EIO'), { code: 'EIO' });
@@ -1884,14 +1884,14 @@ test('Ersetzen aus jeder Quelle setzt die Freigabe zurueck: ZIP→GitHub, gleich
     },
   });
   try {
-    await assert.rejects(install.installFromZip(makeZip(moduleFiles('roll-mod', { version: '2.0.0' })), { overwrite: true }), /EIO/);
+    await assert.rejects(install.installFromZip(db, makeZip(moduleFiles('roll-mod', { version: '2.0.0' })), { overwrite: true }), /EIO/);
   } finally {
     restore();
   }
   assert.equal(recordOf('roll-mod').approved, true, 'der alte Ordner ist zurueck, mit seiner Freigabe');
   assert.equal((await adminListed('roll-mod')).enabled, true, 'und damit an wie vorher');
   assert.equal((await adminListed('roll-mod')).version, '1.0.0');
-  assert.equal(modulesSvc.isModuleDisabled('roll-mod'), false);
+  assert.equal(modulesSvc.isModuleDisabled(db, 'roll-mod'), false);
   assert.deepEqual(stagingLeftovers(), []);
 });
 
@@ -1939,7 +1939,7 @@ test('path auf einen Elternordner mit mehreren Modulen → 422 multiple mit gena
 
 test('GET /: install nur in der Admin-Liste (?admin=1 als Admin)', async () => {
   assert.equal((await postZip(makeZip(moduleFiles('list-mod')))).status, 201);
-  await modulesSvc.setModuleEnabled('list-mod', true);
+  await modulesSvc.setModuleEnabled(db, 'list-mod', true);
   const member = await call('GET', '/', { actor: MEM });
   const seen = member.body.data.find((m) => m.id === 'list-mod');
   assert.ok(seen, 'das eingeschaltete Modul ist fuer Mitglieder sichtbar');
@@ -2338,7 +2338,7 @@ test('Einschalten unter der Installationssperre: waehrend einer Installation 409
     assert.equal(recordOf('lock-mod').approved, false, 'nichts freigegeben');
     assert.equal((await adminListed('lock-mod')).enabled, false);
     // Direkt am Service: status und reason am Fehler, kein InstallError noetig.
-    await assert.rejects(modulesSvc.setModuleEnabled('lock-mod', true), (e) => e.status === 409 && e.reason === 'busy');
+    await assert.rejects(modulesSvc.setModuleEnabled(db, 'lock-mod', true), (e) => e.status === 409 && e.reason === 'busy');
     const token = { id: 7781, role: 'admin', method: 'api_token' };
     const off = await call('PATCH', '/lock-mod', { actor: token, json: { enabled: false } });
     assert.equal(off.status, 200, 'ausschalten wartet auf keine Sperre');
@@ -2363,7 +2363,7 @@ test('Einschalten unter der Installationssperre: waehrend einer Installation 409
   try {
     const approving = call('PATCH', '/lock-two-mod', { json: { enabled: true } });
     await enteredP;
-    await assert.rejects(install.installFromZip(makeZip(moduleFiles('lock-three-mod'))), (e) => e.reason === 'busy');
+    await assert.rejects(install.installFromZip(db, makeZip(moduleFiles('lock-three-mod'))), (e) => e.reason === 'busy');
     openGate();
     const done = await approving;
     assert.equal(done.status, 200, JSON.stringify(done.body));
@@ -2418,13 +2418,13 @@ test('Admin-Liste nennt, wer installiert hat (installedByName); geloeschtes Kont
   const listed = (await call('GET', '/?admin=1')).body.data.find((m) => m.id === 'who-mod');
   assert.equal(listed.install.installedByName, 'Mia Admin');
   // Mitglieder sehen weiter kein install-Objekt.
-  await modulesSvc.setModuleEnabled('who-mod', true);
+  await modulesSvc.setModuleEnabled(db, 'who-mod', true);
   assert.ok(!('install' in (await call('GET', '/', { actor: MEM })).body.data.find((m) => m.id === 'who-mod')));
   // Konto geloescht: der Name ist weg, die Datei bleibt, die Antwort sagt null.
   db.prepare('DELETE FROM users WHERE id = ?').run(mia.id);
   assert.equal((await adminListed('who-mod')).install.installedByName, null);
   // Eine Installation ohne Nutzer-Id (installedBy null): ebenfalls null.
-  const anon = await install.installFromZip(makeZip(moduleFiles('anon-mod')));
+  const anon = await install.installFromZip(db, makeZip(moduleFiles('anon-mod')));
   assert.equal(anon.module.install.installedByName, null);
   assert.equal(recordOf('anon-mod').installedBy, null);
 });
@@ -2461,7 +2461,7 @@ test('module list: a filesystem error while loading never shows the path', async
   const dir = path.join(MODULES_DIR, 'fs-broken-mod');
   fs.mkdirSync(path.join(dir, 'module.json'), { recursive: true });
   try {
-    const listed = (await modulesSvc.listModules({ admin: true })).find((m) => m.id === 'fs-broken-mod');
+    const listed = (await modulesSvc.listModules(db, { admin: true })).find((m) => m.id === 'fs-broken-mod');
     assert.ok(listed, 'the broken folder is listed');
     assert.equal(listed.status, 'error');
     assert.equal(listed.error, 'The module files could not be read.');

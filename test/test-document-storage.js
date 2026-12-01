@@ -742,13 +742,13 @@ test('migration v98 backfills calendar attachment ACLs and preserves linked rows
 
 test('Drive remains inactive until selected and shared storage dispatches opaque file IDs', async () => {
   const { files } = configureFakeDriveStorage();
-  assert.equal(storage.getSelectedUploadBackend(), 'local');
-  assert.equal(storage.getActiveUploadBackend(), 'local');
+  assert.equal(storage.getSelectedUploadBackend(get()), 'local');
+  assert.equal(storage.getActiveUploadBackend(get()), 'local');
 
-  storage.setSelectedUploadBackend('google_drive');
-  assert.equal(storage.getSelectedUploadBackend(), 'google_drive');
-  assert.equal(storage.getActiveUploadBackend(), 'google_drive');
-  const staged = await storage.stageDocumentUpload({
+  storage.setSelectedUploadBackend(get(), 'google_drive');
+  assert.equal(storage.getSelectedUploadBackend(get()), 'google_drive');
+  assert.equal(storage.getActiveUploadBackend(get()), 'google_drive');
+  const staged = await storage.stageDocumentUpload(get(), {
     buffer: Buffer.from('shared Drive bytes'),
     mime: 'text/plain',
     category: 'other',
@@ -763,22 +763,22 @@ test('Drive remains inactive until selected and shared storage dispatches opaque
     { storage_backend: 'google_drive', storage_provider: 'external', content_data: '' }
   );
   assert.match(staged.storage_key, /^drive-/);
-  const read = await storage.readDocumentContent({
+  const read = await storage.readDocumentContent(get(), {
     ...staged,
     mime_type: 'text/plain',
   });
   assert.deepEqual(read.buffer, Buffer.from('shared Drive bytes'));
-  await storage.cleanupStagedUpload(staged);
+  await storage.cleanupStagedUpload(get(), staged);
   assert.equal(files.has(staged.storage_key), false);
 });
 
 test('local folder remains the effective override when Google Drive is selected', () => {
   configureFakeDriveStorage();
-  storage.setSelectedUploadBackend('google_drive');
+  storage.setSelectedUploadBackend(get(), 'google_drive');
   process.env.DOCUMENT_STORAGE_LOCAL_ENABLED = 'true';
   process.env.DOCUMENT_STORAGE_LOCAL_PATH = '/tmp/yuvomi-drive-override';
-  assert.equal(storage.getSelectedUploadBackend(), 'google_drive');
-  assert.equal(storage.getActiveUploadBackend(), 'local_folder');
+  assert.equal(storage.getSelectedUploadBackend(get()), 'google_drive');
+  assert.equal(storage.getActiveUploadBackend(get()), 'local_folder');
 });
 
 test('getConfig applies dynamic nonempty per-field env overrides and reports control', () => {
@@ -798,7 +798,7 @@ test('getConfig applies dynamic nonempty per-field env overrides and reports con
   process.env.DOCUMENT_STORAGE_WEBDAV_PASSWORD = '';
   process.env.DOCUMENT_STORAGE_WEBDAV_PATH = 'env/documents';
 
-  assert.deepEqual(storage.getConfig(), {
+  assert.deepEqual(storage.getConfig(get()), {
     enabled: true,
     url: 'https://env.example.test/dav',
     username: 'db-user',
@@ -817,7 +817,7 @@ test('getConfig applies dynamic nonempty per-field env overrides and reports con
 
   process.env.DOCUMENT_STORAGE_WEBDAV_ENABLED = '0';
   process.env.DOCUMENT_STORAGE_WEBDAV_URL = 'http://changed.example.test';
-  const changed = storage.getConfig();
+  const changed = storage.getConfig(get());
   assert.equal(changed.enabled, false);
   assert.equal(changed.url, 'http://changed.example.test');
 });
@@ -829,9 +829,9 @@ test('getConfig defaults and normalizes safe paths while rejecting invalid confi
     username: 'user',
     password: 'pass',
   });
-  assert.equal(storage.getConfig().basePath, 'yuvomi-documents');
+  assert.equal(storage.getConfig(get()).basePath, 'yuvomi-documents');
   await assert.rejects(
-    storage.stageDocumentUpload({
+    storage.stageDocumentUpload(get(), {
       buffer: Buffer.from('x'),
       mime: 'text/plain',
       category: 'notes',
@@ -850,14 +850,14 @@ test('getConfig defaults and normalizes safe paths while rejecting invalid confi
     'https://evil.example/path',
   ]) {
     assert.throws(
-      () => storage.saveConfig({ path: unsafePath }),
+      () => storage.saveConfig(get(), { path: unsafePath }),
       (error) => assertStorageError(error, 'DOCUMENT_STORAGE_INVALID_CONFIG'),
       unsafePath
     );
   }
 
-  storage.saveConfig({ path: '/family//documents/' });
-  assert.equal(storage.getConfig().basePath, 'family/documents');
+  storage.saveConfig(get(), { path: '/family//documents/' });
+  assert.equal(storage.getConfig(get()).basePath, 'family/documents');
 });
 
 test('config update rejects literal private WebDAV targets before persistence', async (t) => {
@@ -879,7 +879,7 @@ test('config update rejects literal private WebDAV targets before persistence', 
 
   assert.equal(result.response.status, 400);
   assert.equal(result.body.storage_code, 'DOCUMENT_STORAGE_INVALID_CONFIG');
-  assert.equal(storage.getConfig().url, 'https://files.example.test/dav');
+  assert.equal(storage.getConfig(get()).url, 'https://files.example.test/dav');
 });
 
 test('config update rejects WebDAV hostnames that resolve to private addresses', async (t) => {
@@ -904,7 +904,7 @@ test('config update rejects WebDAV hostnames that resolve to private addresses',
 
   assert.equal(result.response.status, 400);
   assert.equal(result.body.storage_code, 'DOCUMENT_STORAGE_INVALID_CONFIG');
-  assert.equal(storage.getConfig().url, 'https://files.example.test/dav');
+  assert.equal(storage.getConfig(get()).url, 'https://files.example.test/dav');
 });
 
 test('protected config changes reject DNS rebinding before the WebDAV request', async (t) => {
@@ -944,7 +944,7 @@ test('protected config changes reject DNS rebinding before the WebDAV request', 
   assert.equal(result.body.storage_code, 'DOCUMENT_STORAGE_CONFIG_PROTECTED');
   assert.equal(lookupCount, 2);
   assert.equal(privateTarget.requests.length, 0);
-  assert.equal(storage.getConfig().url, current.url);
+  assert.equal(storage.getConfig(get()).url, current.url);
 });
 
 test('trusted environment WebDAV targets may use private network addresses', async (t) => {
@@ -960,7 +960,7 @@ test('trusted environment WebDAV targets may use private network addresses', asy
   process.env.DOCUMENT_STORAGE_WEBDAV_PASSWORD = 'secret';
   process.env.DOCUMENT_STORAGE_WEBDAV_PATH = 'documents';
 
-  const result = await storage.testConnection();
+  const result = await storage.testConnection(get());
 
   assert.deepEqual(result, { ok: true });
   assert.deepEqual(
@@ -986,10 +986,10 @@ test('DOCUMENT_STORAGE_WEBDAV_ALLOW_PRIVATE_NETWORK opt-in allows UI-configured 
     path: 'documents',
   });
 
-  const result = await storage.testConnection();
+  const result = await storage.testConnection(get());
 
   assert.deepEqual(result, { ok: true });
-  assert.equal(storage.getStatus().allowPrivateNetwork, true);
+  assert.equal(storage.getStatus(get()).allowPrivateNetwork, true);
 });
 
 test('DOCUMENT_STORAGE_WEBDAV_ALLOW_PRIVATE_NETWORK=false keeps SSRF protection active', async (t) => {
@@ -1015,25 +1015,25 @@ test('DOCUMENT_STORAGE_WEBDAV_ALLOW_PRIVATE_NETWORK=false keeps SSRF protection 
 
   assert.equal(result.response.status, 400);
   assert.equal(result.body.storage_code, 'DOCUMENT_STORAGE_INVALID_CONFIG');
-  assert.equal(storage.getStatus().allowPrivateNetwork, false);
+  assert.equal(storage.getStatus(get()).allowPrivateNetwork, false);
 });
 
 test('saveConfig persists values and isWebdavUploadEnabled fails closed on incomplete config', async () => {
-  storage.saveConfig({
+  storage.saveConfig(get(), {
     enabled: true,
     url: 'https://files.example.test/dav',
     username: 'alice',
     password: 'secret',
     path: 'family/documents',
   });
-  assert.equal(storage.isWebdavUploadEnabled(), true);
-  assert.equal(storage.getStatus().configured, true);
+  assert.equal(storage.isWebdavUploadEnabled(get()), true);
+  assert.equal(storage.getStatus(get()).configured, true);
 
-  storage.saveConfig({ url: '' });
-  assert.equal(storage.isWebdavUploadEnabled(), true);
-  assert.equal(storage.getStatus().configured, false);
+  storage.saveConfig(get(), { url: '' });
+  assert.equal(storage.isWebdavUploadEnabled(get()), true);
+  assert.equal(storage.getStatus(get()).configured, false);
   await assert.rejects(
-    storage.stageDocumentUpload({
+    storage.stageDocumentUpload(get(), {
       buffer: Buffer.from('no fallback'),
       mime: 'text/plain',
       category: 'notes',
@@ -1075,7 +1075,7 @@ test('buildStorageKey trims separators the same way for typical and hostile name
 test('each name of UI_LOCKING_ENV_KEYS locks exactly one field of the settings (envControlled)', () => {
   // The deploy descriptors leave these names empty (test:installer-schema); here the other
   // side: each one really takes its field out of the settings UI, and no other name does.
-  const locked = () => Object.entries(storage.getConfig().envControlled).filter(([, on]) => on).map(([field]) => field);
+  const locked = () => Object.entries(storage.getConfig(get()).envControlled).filter(([, on]) => on).map(([field]) => field);
   assert.deepEqual(locked(), []);
   for (const key of storage.UI_LOCKING_ENV_KEYS) {
     const before = process.env[key];
@@ -1087,7 +1087,7 @@ test('each name of UI_LOCKING_ENV_KEYS locks exactly one field of the settings (
       else process.env[key] = before;
     }
   }
-  assert.equal(storage.UI_LOCKING_ENV_KEYS.length, Object.keys(storage.getConfig().envControlled).length);
+  assert.equal(storage.UI_LOCKING_ENV_KEYS.length, Object.keys(storage.getConfig(get()).envControlled).length);
 });
 
 test('buildStorageKey handles long separator runs in linear time (CodeQL js/polynomial-redos)', () => {
@@ -1105,7 +1105,7 @@ test('buildStorageKey handles long separator runs in linear time (CodeQL js/poly
 });
 
 test('stageDocumentUpload returns local data when disabled', async () => {
-  const result = await storage.stageDocumentUpload({
+  const result = await storage.stageDocumentUpload(get(), {
     buffer: Buffer.from('local bytes'),
     mime: 'text/plain',
     category: 'notes',
@@ -1169,7 +1169,7 @@ test('stageDocumentUpload creates WebDAV collections and uploads with Basic auth
     path: 'family/documents',
   });
 
-  const staged = await storage.stageDocumentUpload({
+  const staged = await storage.stageDocumentUpload(get(), {
     buffer: Buffer.from('remote bytes'),
     mime: 'text/plain',
     category: 'School Notes',
@@ -1217,7 +1217,7 @@ test('stageDocumentUpload reports upload failures without local fallback', async
   });
 
   await assert.rejects(
-    storage.stageDocumentUpload({
+    storage.stageDocumentUpload(get(), {
       buffer: Buffer.from('must stay remote'),
       mime: 'text/plain',
       category: 'notes',
@@ -1253,7 +1253,7 @@ test('stageDocumentUpload never follows cross-origin WebDAV redirects', async (t
     });
 
     await assert.rejects(
-      storage.stageDocumentUpload({
+      storage.stageDocumentUpload(get(), {
         buffer: Buffer.from(`sensitive document ${status}`),
         mime: 'text/plain',
         category: 'notes',
@@ -1277,7 +1277,7 @@ test('readDocumentContent branches on storage_backend and reads disabled WebDAV 
   webdav.files.set('/documents/archive/file.pdf', Buffer.from('webdav pdf'));
 
   // Binärer BLOB (Regelfall seit Migration 67): better-sqlite3 liefert einen Buffer.
-  const local = await storage.readDocumentContent({
+  const local = await storage.readDocumentContent(get(), {
     storage_backend: 'local',
     content_data: Buffer.from('local pdf'),
     mime_type: 'application/pdf',
@@ -1285,27 +1285,27 @@ test('readDocumentContent branches on storage_backend and reads disabled WebDAV 
   assert.deepEqual(local, { buffer: Buffer.from('local pdf'), mime: 'application/pdf' });
 
   // Alt-Zeile (base64-TEXT vor der Migration) wird weiterhin toleriert.
-  const localLegacy = await storage.readDocumentContent({
+  const localLegacy = await storage.readDocumentContent(get(), {
     storage_backend: 'local',
     content_data: Buffer.from('local pdf').toString('base64'),
     mime_type: 'application/pdf',
   });
   assert.deepEqual(localLegacy, { buffer: Buffer.from('local pdf'), mime: 'application/pdf' });
 
-  const remote = await storage.readDocumentContent({
+  const remote = await storage.readDocumentContent(get(), {
     storage_backend: 'webdav',
     storage_key: 'archive/file.pdf',
     mime_type: 'application/pdf',
   });
   assert.deepEqual(remote, { buffer: Buffer.from('webdav pdf'), mime: 'application/pdf' });
 
-  const dms = await storage.readDocumentContent(
+  const dms = await storage.readDocumentContent(get(),
     { storage_backend: 'dms', storage_key: '42', mime_type: 'application/pdf' },
     { dmsResolver: async () => Buffer.from('dms pdf') }
   );
   assert.deepEqual(dms, { buffer: Buffer.from('dms pdf'), mime: 'application/pdf' });
   await assert.rejects(
-    storage.readDocumentContent({
+    storage.readDocumentContent(get(), {
       storage_backend: 'dms',
       storage_key: '42',
       mime_type: 'application/pdf',
@@ -1345,7 +1345,7 @@ test('readDocumentContent rejects oversized responses before and during streamin
 
   for (const storageKey of ['declared.bin', 'streamed.bin']) {
     await assert.rejects(
-      storage.readDocumentContent({
+      storage.readDocumentContent(get(), {
         storage_backend: 'webdav',
         storage_key: storageKey,
         mime_type: 'application/octet-stream',
@@ -1375,7 +1375,7 @@ test('WebDAV requests time out with a stable storage error', async (t) => {
   storage.__setRequestTimeoutForTests(30);
 
   await assert.rejects(
-    storage.readDocumentContent({
+    storage.readDocumentContent(get(), {
       storage_backend: 'webdav',
       storage_key: 'slow.txt',
       mime_type: 'text/plain',
@@ -1395,19 +1395,19 @@ test('cleanup and delete remove only WebDAV content and accept remote 404', asyn
   });
   webdav.files.set('/documents/present.txt', Buffer.from('present'));
 
-  await storage.cleanupStagedUpload({
+  await storage.cleanupStagedUpload(get(), {
     storage_backend: 'local',
     storage_key: null,
   });
-  await storage.deleteDocumentContent({
+  await storage.deleteDocumentContent(get(), {
     storage_backend: 'dms',
     storage_key: '42',
   });
-  await storage.deleteDocumentContent({
+  await storage.deleteDocumentContent(get(), {
     storage_backend: 'webdav',
     storage_key: 'missing.txt',
   });
-  await storage.cleanupStagedUpload({
+  await storage.cleanupStagedUpload(get(), {
     storage_backend: 'webdav',
     storage_key: 'present.txt',
   });
@@ -1439,7 +1439,7 @@ test('deleteDocumentContent preserves stable failure codes', async (t) => {
   });
 
   await assert.rejects(
-    storage.deleteDocumentContent({
+    storage.deleteDocumentContent(get(), {
       storage_backend: 'webdav',
       storage_key: 'keep.txt',
     }),
@@ -1467,7 +1467,7 @@ test('cleanupStagedUpload maps remote failures to a cleanup-specific code', asyn
   });
 
   await assert.rejects(
-    storage.cleanupStagedUpload({
+    storage.cleanupStagedUpload(get(), {
       storage_backend: 'webdav',
       storage_key: 'staged.txt',
     }),
@@ -2533,8 +2533,8 @@ test('disabling WebDAV with existing documents changes only future uploads', asy
   assert.equal(result.body.data.active_upload_backend, 'local');
   assert.equal(result.body.data.webdav_document_count, 1);
   assert.equal(webdav.requests.length, 0);
-  assert.equal(storage.getConfig().url, webdav.url);
-  assert.equal(storage.getConfig().password, 'secret');
+  assert.equal(storage.getConfig(get()).url, webdav.url);
+  assert.equal(storage.getConfig(get()).password, 'secret');
 });
 
 test('existing WebDAV documents prevent required connection data deletion', async (t) => {
@@ -2567,10 +2567,10 @@ test('existing WebDAV documents prevent required connection data deletion', asyn
     assert.equal(result.response.status, 409);
     assert.equal(result.body.storage_code, 'DOCUMENT_STORAGE_CONFIG_PROTECTED');
   }
-  assert.equal(storage.getConfig().url, webdav.url);
-  assert.equal(storage.getConfig().username, 'alice');
-  assert.equal(storage.getConfig().password, 'secret');
-  assert.equal(storage.getConfig().basePath, 'documents');
+  assert.equal(storage.getConfig(get()).url, webdav.url);
+  assert.equal(storage.getConfig(get()).username, 'alice');
+  assert.equal(storage.getConfig(get()).password, 'secret');
+  assert.equal(storage.getConfig(get()).basePath, 'documents');
   assert.equal(webdav.requests.length, 0);
 });
 
@@ -2601,7 +2601,7 @@ test('protected effective connection changes require explicit confirmation', asy
 
   assert.equal(result.response.status, 409);
   assert.equal(result.body.storage_code, 'DOCUMENT_STORAGE_CONFIG_PROTECTED');
-  assert.equal(storage.getConfig().url, current.url);
+  assert.equal(storage.getConfig(get()).url, current.url);
   assert.equal(proposed.requests.length, 0);
 });
 
@@ -2647,7 +2647,7 @@ test('a WebDAV document stored during the target check protects the configuratio
 
   assert.equal(result.response.status, 409);
   assert.equal(result.body.storage_code, 'DOCUMENT_STORAGE_CONFIG_PROTECTED');
-  assert.equal(storage.getConfig().url, current.url);
+  assert.equal(storage.getConfig(get()).url, current.url);
 });
 
 // #2946: two confirmed changes that overlap are each verified against the
@@ -2711,9 +2711,9 @@ test('overlapping confirmed WebDAV changes do not store an unverified merge', as
 
   assert.equal(result.response.status, 409);
   assert.equal(result.body.storage_code, 'DOCUMENT_STORAGE_CONFIG_PROTECTED');
-  assert.equal(storage.getConfig().url, current.url);
-  assert.equal(storage.getConfig().username, 'bob');
-  assert.equal(storage.getConfig().password, 'other-secret');
+  assert.equal(storage.getConfig(get()).url, current.url);
+  assert.equal(storage.getConfig(get()).username, 'bob');
+  assert.equal(storage.getConfig(get()).password, 'other-secret');
 });
 
 // #2946: what counts as a change is measured against the configuration
@@ -2761,8 +2761,8 @@ test('a WebDAV change saved during the target check is compared at the write', a
 
   assert.equal(result.response.status, 409);
   assert.equal(result.body.storage_code, 'DOCUMENT_STORAGE_CONFIG_PROTECTED');
-  assert.equal(storage.getConfig().username, 'bob');
-  assert.equal(storage.getConfig().password, 'other-secret');
+  assert.equal(storage.getConfig(get()).username, 'bob');
+  assert.equal(storage.getConfig(get()).password, 'other-secret');
 });
 
 test('equivalent normalized WebDAV targets do not require confirmation', async (t) => {
@@ -2833,8 +2833,8 @@ test('confirmed protected changes are rejected when an existing object is unavai
 
   assert.equal(result.response.status, 409);
   assert.equal(result.body.storage_code, 'DOCUMENT_STORAGE_CONFIG_PROTECTED');
-  assert.equal(storage.getConfig().url, current.url);
-  assert.equal(storage.getConfig().basePath, 'documents');
+  assert.equal(storage.getConfig(get()).url, current.url);
+  assert.equal(storage.getConfig(get()).basePath, 'documents');
   assert.deepEqual(
     proposed.requests.map(({ method, url }) => ({ method, url })),
     [{ method: 'GET', url: '/moved/oversized.txt' }]
@@ -2874,7 +2874,7 @@ test('confirmed protected changes verify an existing object before persistence',
   assert.equal(result.body.data.url, proposed.url);
   assert.equal(result.body.data.base_path, 'moved');
   assert.equal(result.body.data.password_configured, true);
-  assert.equal(storage.getConfig().password, 'secret');
+  assert.equal(storage.getConfig(get()).password, 'secret');
   assert.deepEqual(
     proposed.requests.map(({ method, url }) => ({ method, url })),
     [{ method: 'GET', url: '/moved/archive/existing.txt' }]
@@ -2934,7 +2934,7 @@ test('password masks and empty values preserve the stored password unless explic
     const body = password === undefined ? { enabled: false } : { password };
     const result = await routeCall(harness, 'PUT', '/storage/config', body);
     assert.equal(result.response.status, 200);
-    assert.equal(storage.getConfig().password, 'secret');
+    assert.equal(storage.getConfig(get()).password, 'secret');
   }
 
   const cleared = await routeCall(harness, 'PUT', '/storage/config', {
@@ -2942,7 +2942,7 @@ test('password masks and empty values preserve the stored password unless explic
   });
   assert.equal(cleared.response.status, 200);
   assert.equal(cleared.body.data.password_configured, false);
-  assert.equal(storage.getConfig().password, null);
+  assert.equal(storage.getConfig(get()).password, null);
 });
 
 test('connection test uses hybrid overrides without persisting connection fields', async (t) => {
@@ -2975,12 +2975,12 @@ test('connection test uses hybrid overrides without persisting connection fields
   );
   assert.ok(webdav.requests.every(({ authorization }) => authorization ===
     `Basic ${Buffer.from('alice:secret').toString('base64')}`));
-  const config = storage.getConfig();
+  const config = storage.getConfig(get());
   assert.equal(config.url, 'https://stored.example.test/dav');
   assert.equal(config.username, 'alice');
   assert.equal(config.password, 'stored-secret');
   assert.equal(config.basePath, 'stored/documents');
-  assert.match(config.lastTest, /^\d{4}-\d{2}-\d{2}T/);
+  assert.match(/** @type {string} */ (config.lastTest), /^\d{4}-\d{2}-\d{2}T/);
 });
 
 // Phase 0, section H: the connection test wrote the server's answer into its
@@ -3010,7 +3010,7 @@ test('connection test: a refusing server answers with its class, never its text'
   assert.doesNotMatch(JSON.stringify(result.body), /dav-internal|\/srv\/dav|Quota|PUT failed/);
   assert.ok(!JSON.stringify(result.body).includes(webdav.url), 'the answer does not repeat the address');
   // The stored last error, shown in the settings, carries the class as well.
-  assert.equal(storage.getStatus().lastError, 'WebDAV connection test failed: HTTP 507');
+  assert.equal(storage.getStatus(get()).lastError, 'WebDAV connection test failed: HTTP 507');
 });
 
 // The first request of the test is MKCOL, so a wrong password fails there. Its
@@ -3075,12 +3075,12 @@ test('config update rejects invalid URLs before persistence', async (t) => {
 
   assert.equal(result.response.status, 400);
   assert.equal(result.body.storage_code, 'DOCUMENT_STORAGE_INVALID_CONFIG');
-  assert.equal(storage.getConfig().url, 'https://valid.example.test/dav');
+  assert.equal(storage.getConfig(get()).url, 'https://valid.example.test/dav');
 });
 
 test('testConnection performs and verifies a temporary PUT GET DELETE roundtrip', async (t) => {
   const webdav = await createWebdavServer(t);
-  storage.saveConfig({
+  storage.saveConfig(get(), {
     enabled: true,
     url: webdav.url,
     username: 'alice',
@@ -3088,7 +3088,7 @@ test('testConnection performs and verifies a temporary PUT GET DELETE roundtrip'
     path: 'family/documents',
   });
 
-  const result = await storage.testConnection();
+  const result = await storage.testConnection(get());
   assert.deepEqual(result, { ok: true });
 
   const methods = webdav.requests.map(({ method }) => method);
@@ -3097,8 +3097,8 @@ test('testConnection performs and verifies a temporary PUT GET DELETE roundtrip'
   assert.match(temporaryUrl, /^\/family\/documents\/\.connection-test-[0-9a-f-]+\.bin$/);
   assert.equal(webdav.files.has(temporaryUrl), false);
 
-  const status = storage.getStatus();
-  assert.match(status.lastTest, /^\d{4}-\d{2}-\d{2}T/);
+  const status = storage.getStatus(get());
+  assert.match(/** @type {string} */ (status.lastTest), /^\d{4}-\d{2}-\d{2}T/);
   assert.equal(status.lastError, null);
 });
 
@@ -3114,7 +3114,7 @@ test('testConnection deletes its temporary file and persists a stable failure', 
       return false;
     },
   });
-  storage.saveConfig({
+  storage.saveConfig(get(), {
     enabled: true,
     url: webdav.url,
     username: 'alice',
@@ -3124,13 +3124,13 @@ test('testConnection deletes its temporary file and persists a stable failure', 
   setConfig({ last_test: previousSuccessfulTest });
 
   await assert.rejects(
-    storage.testConnection(),
+    storage.testConnection(get()),
     (error) => assertStorageError(error, 'DOCUMENT_STORAGE_CONNECTION_TEST_FAILED')
   );
   assert.equal(webdav.requests.some(({ method }) => method === 'DELETE'), true);
-  const status = storage.getStatus();
+  const status = storage.getStatus(get());
   assert.equal(status.lastTest, previousSuccessfulTest);
-  assert.match(status.lastError, /verification/i);
+  assert.match(/** @type {string} */ (status.lastError), /verification/i);
 });
 
 // --- Folder-backed local storage (DOCUMENT_STORAGE_LOCAL_* env opt-in) -------
@@ -3178,7 +3178,7 @@ test('getLocalStorageConfig is disabled with a default base path unless env opts
 test('local storage: upload writes to the folder and round-trips through read/delete', () =>
   withLocalStorage(async (dir) => {
     const content = Buffer.from('hello local folder');
-    const staged = await storage.stageDocumentUpload({
+    const staged = await storage.stageDocumentUpload(get(), {
       buffer: content,
       mime: 'application/pdf',
       category: 'invoices',
@@ -3200,11 +3200,11 @@ test('local storage: upload writes to the folder and round-trips through read/de
       storage_key: staged.storage_key,
       mime_type: 'application/pdf',
     };
-    const read = await storage.readDocumentContent(doc);
+    const read = await storage.readDocumentContent(get(), doc);
     assert.deepEqual(read.buffer, content);
     assert.equal(read.mime, 'application/pdf');
 
-    await storage.deleteDocumentContent(doc);
+    await storage.deleteDocumentContent(get(), doc);
     assert.equal(existsSync(onDisk), false, 'file removed on delete');
   }).run());
 
@@ -3217,7 +3217,7 @@ test('local storage takes precedence over a configured WebDAV backend', () =>
       password: 'secret',
       path: 'documents',
     });
-    const staged = await storage.stageDocumentUpload({
+    const staged = await storage.stageDocumentUpload(get(), {
       buffer: Buffer.from('x'),
       category: 'misc',
       originalName: 'a.txt',
@@ -3235,7 +3235,7 @@ test('local storage: a write failure surfaces loudly without a silent fallback',
     process.env.DOCUMENT_STORAGE_LOCAL_PATH = nodePath.join(blocker, 'nested');
 
     await assert.rejects(
-      storage.stageDocumentUpload({
+      storage.stageDocumentUpload(get(), {
         buffer: Buffer.from('x'),
         category: 'misc',
         originalName: 'a.txt',
@@ -3247,7 +3247,7 @@ test('local storage: a write failure surfaces loudly without a silent fallback',
 test('local storage: read rejects a traversal storage_key', () =>
   withLocalStorage(async () => {
     await assert.rejects(
-      storage.readDocumentContent({
+      storage.readDocumentContent(get(), {
         storage_backend: 'local',
         storage_key: '../../etc/passwd',
         mime_type: 'text/plain',
@@ -3265,7 +3265,7 @@ test('local storage: read enforces the maximum readable size', () =>
     truncateSync(full, 5 * 1024 * 1024 + 1); // sparse file just over MAX_READ_BYTES
 
     await assert.rejects(
-      storage.readDocumentContent({
+      storage.readDocumentContent(get(), {
         storage_backend: 'local',
         storage_key: relKey,
         mime_type: 'application/octet-stream',
@@ -3277,7 +3277,7 @@ test('local storage: read enforces the maximum readable size', () =>
 
 test('local storage: delete ignores an already-missing file', () =>
   withLocalStorage(async () => {
-    await storage.deleteDocumentContent({
+    await storage.deleteDocumentContent(get(), {
       storage_backend: 'local',
       storage_key: 'gone/missing.bin',
       mime_type: 'application/octet-stream',
@@ -3286,7 +3286,7 @@ test('local storage: delete ignores an already-missing file', () =>
 
 test('legacy local rows without a storage_key still read from the DB BLOB', async () => {
   for (const key of LOCAL_ENV_KEYS) delete process.env[key];
-  const read = await storage.readDocumentContent({
+  const read = await storage.readDocumentContent(get(), {
     storage_backend: 'local',
     storage_key: null,
     content_data: Buffer.from('legacy blob'),
@@ -3369,7 +3369,7 @@ test('document storage status handles partial Drive credentials without throwing
 
 test('calendar attachment ACLs protect recorded Drive content and follow event updates', async (t) => {
   const { mediaReads } = configureFakeDriveStorage();
-  storage.setSelectedUploadBackend('google_drive');
+  storage.setSelectedUploadBackend(get(), 'google_drive');
   const ownerId = createRouteUser();
   const assignedId = createRouteUser();
   const unrelatedId = createRouteUser();

@@ -238,7 +238,7 @@ function materializeRecurringMeals(from, to) {
     for (const { template, date } of pending) {
       if (!ingredientsByTemplate.has(template.id)) {
         ingredientsByTemplate.set(template.id, templateIngredients.all(template.id));
-        cookByTemplate.set(template.id, cookForNewOccurrence(template.cook_user_id));
+        cookByTemplate.set(template.id, cookForNewOccurrence(db.get(), template.cook_user_id));
       }
       const result = insertMeal.run(
         date,
@@ -436,7 +436,7 @@ router.post('/', validateRequest(), (req, res) => {
 
   // Kochen kann nur ein Haushaltsmitglied (#1679) - dieselbe Liste, die der
   // Dialog anbietet. Eine neue Mahlzeit hat noch keinen gespeicherten Stand.
-  const cookError = cookRefusal(vCook.value);
+  const cookError = cookRefusal(db.get(), vCook.value);
   if (cookError) return res.status(400).json({ error: cookError, code: 400 });
 
   const meal = withTx(db.get(), () => {
@@ -549,7 +549,7 @@ router.post('/apply-plan', validateRequest(), (req, res) => {
   // (#1679). Ein Nicht-Mitglied in EINER Zuweisung weist den ganzen Aufruf ab,
   // wie ein unbekanntes Rezept - geschrieben ist bis hier nichts.
   for (const cookId of cookIds) {
-    const cookError = cookRefusal(cookId);
+    const cookError = cookRefusal(db.get(), cookId);
     if (cookError) return res.status(400).json({ error: cookError, code: 400 });
   }
 
@@ -650,7 +650,7 @@ router.put('/:id', validateRequest(), (req, res) => {
     // wenn ihn jemand dort gewaehlt hat - public/pages/meals.js,
     // `wireCookPicker()`).
     if (vCook.given) {
-      const cookError = cookRefusal(vCook.value, [tpl.cook_user_id]);
+      const cookError = cookRefusal(db.get(), vCook.value, [tpl.cook_user_id]);
       if (cookError) return res.status(400).json({ error: cookError, code: 400 });
     }
 
@@ -725,7 +725,7 @@ router.put('/:id', validateRequest(), (req, res) => {
   // Nur diese Mahlzeit: neu waehlbar ist ein Haushaltsmitglied, der schon
   // gespeicherte Koch bleibt gueltig (#1679). Die Serie bleibt unberuehrt.
   if (vCook.given) {
-    const cookError = cookRefusal(vCook.value, [meal.cook_user_id]);
+    const cookError = cookRefusal(db.get(), vCook.value, [meal.cook_user_id]);
     if (cookError) return res.status(400).json({ error: cookError, code: 400 });
   }
 
