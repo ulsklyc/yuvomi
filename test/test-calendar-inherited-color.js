@@ -298,36 +298,13 @@ function ohneKommentare(quelle) {
     .join('\n');
 }
 
+// Das Farb-Gatter (CAL-COLOR-GATE), keine geerbte Farbe in der Eigenfarb-Spalte
+// (CAL-COLOR-OWN) und cal_color aus beiden Toepfen (CAL-COLOR-READ) halten Lint-Regeln (F16).
 const SYNC_DIENSTE = [
   'server/services/caldav-sync.js',
   'server/services/apple-calendar.js',
   'server/services/google-calendar.js',
 ];
-
-test('jedes Farb-Gatter des Inbound haengt an color_modified (#899)', async () => {
-  // Eine Regel statt einer Allowlist, aus demselben Grund wie beim Fallback
-  // darunter: die Stelle sieht in allen drei Diensten gleich aus. Gefunden wird
-  // der Ausdruck selbst, nicht seine Datei - der vierte Anbieter faellt damit
-  // automatisch unter die Regel.
-  const { readFile } = await import('node:fs/promises');
-  const GATTER_RE = /CASE\s+WHEN\s+(\w+)\s*=\s*0\s+THEN\s+\?\s+ELSE\s+color\s+END/g;
-
-  let gefunden = 0;
-  const falsch = [];
-  for (const datei of SYNC_DIENSTE) {
-    const quelle = ohneKommentare(await readFile(new URL(`../${datei}`, import.meta.url), 'utf8'));
-    for (const treffer of quelle.matchAll(GATTER_RE)) {
-      gefunden++;
-      if (treffer[1] !== 'color_modified') falsch.push(`${datei}: ${treffer[0]}`);
-    }
-  }
-
-  // VORBEDINGUNG: findet das Muster nichts, ist die Zusicherung darunter leer.
-  // Genau so waere sie gruen geblieben, als das Gatter noch falsch war.
-  assert.ok(gefunden >= 5, `nur ${gefunden} Farb-Gatter gefunden - stimmt das Muster noch?`);
-  assert.deepEqual(falsch, [],
-    'user_modified wird bei JEDER Bearbeitung gesetzt; ein Titel-Edit fror die Farbe damit ein (#899)');
-});
 
 test('der Upload merkt sich, dass die hinausgeschickte Farbe unsere ist (#899)', async () => {
   // Der dritte Befund aus #899: beide Abbildungen sind verlustbehaftet (CSS3-
@@ -395,57 +372,4 @@ test('der Upload merkt sich, dass die hinausgeschickte Farbe unsere ist (#899)',
     'jeder der drei Anbieter braucht eine Upload-Stelle, die den Termin zum Spiegel macht');
   assert.deepEqual(ohneFlag, [],
     'der Upload muss color_modified setzen, sonst verliert der Termin seine exakte Farbe an die gemappte');
-});
-
-// --------------------------------------------------------
-// Die Importpfade
-// --------------------------------------------------------
-
-test('kein Importpfad schreibt die geerbte Kalenderfarbe in die Eigenfarb-Spalte', async () => {
-  // Eine Regel statt einer Allowlist: die Stelle sieht in allen vier Diensten
-  // gleich aus, und der fuenfte Provider wuerde sie nachbauen. Der Test liest
-  // deshalb die Dateien und verbietet das Muster, statt vier Faelle zu zaehlen.
-  const { readFile } = await import('node:fs/promises');
-  const DIENSTE = [
-    'server/services/caldav-sync.js',
-    'server/services/apple-calendar.js',
-    'server/services/google-calendar.js',
-    'server/services/ics-subscription.js',
-  ];
-  // `x.color || <irgendein Kalender-/Abo-Farbwert>` - genau die Form, die die
-  // geerbte Farbe zur Eigenfarbe macht.
-  const FALLBACK_RE = /\.color\s*\|\|\s*[A-Za-z_$][\w$.]*(?:[Cc]olor|COLOR)/g;
-
-  for (const datei of DIENSTE) {
-    const quelle = await readFile(new URL(`../${datei}`, import.meta.url), 'utf8');
-    const treffer = [...quelle.matchAll(FALLBACK_RE)].map((m) => m[0]);
-    // `importToLocal` ist die eine begruendete Ausnahme: `fallbackColor` ist
-    // dort die Farbe, die jemand fuer genau diesen Import gewaehlt hat - und
-    // `null`, sobald sie nur die Farbe des Zielkalenders wiederholt
-    // (`importedEventColor`, #2303), damit der Termin dem Kalender folgt.
-    const echte = treffer.filter((t) => !/fallbackColor/.test(t));
-    assert.deepEqual(echte, [],
-      `${datei}: die geerbte Farbe gehoert nicht in calendar_events.color (#891), gefunden: ${echte.join(', ')}`);
-  }
-});
-
-test('der Lesepfad speist cal_color aus beiden Toepfen', async () => {
-  // ICS-Abos haben keinen external_calendars-Eintrag - ihre geerbte Farbe steht
-  // in ics_subscriptions. Wer beim Umbau nur den einen Join sieht, nimmt den
-  // Abo-Terminen ihre Farbe ganz weg statt sie nur umzuhaengen.
-  const { readFile } = await import('node:fs/promises');
-  const LESEPFADE = [
-    'server/routes/calendar/read.js',
-    'server/routes/calendar/crud.js',
-    'server/services/calendar-event-reader.js',
-  ];
-  for (const datei of LESEPFADE) {
-    const quelle = await readFile(new URL(`../${datei}`, import.meta.url), 'utf8');
-    const anzahl = (quelle.match(/AS cal_color/g) || []).length;
-    assert.ok(anzahl > 0, `${datei}: liefert kein cal_color`);
-    assert.equal((quelle.match(/COALESCE\(ec\.color,\s*isub\.color\) AS cal_color/g) || []).length, anzahl,
-      `${datei}: jedes cal_color muss beide Quellen lesen, sonst verlieren Abo-Termine ihre Farbe`);
-    assert.ok(/LEFT JOIN ics_subscriptions isub ON isub\.id = e\.subscription_id/.test(quelle),
-      `${datei}: der Join auf ics_subscriptions fehlt`);
-  }
 });

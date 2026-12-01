@@ -20,7 +20,8 @@
  *             `deactivated`, und keine Tabelle ausserhalb der privaten verliert
  *             dabei eine Zeile. Eine NEUE Spalte faellt ohne Zutun hierher.
  *          5. Die Spalte `users.deactivated_at` wird unter server/ nur an den
- *             Stellen geschrieben und gelesen, die hier stehen. Eine zweite
+ *             benannten Stellen geschrieben und gelesen (Lint-Regel
+ *             ACCOUNT-ACTIVE, F16; nicht mehr hier). Eine zweite
  *             Fassung von "ist dieses Konto aktiv" waere genau die zweite
  *             Wahrheit, gegen die das Praedikat gebaut ist.
  *          6. Das Entfernen laeuft in EINER Transaktion - insbesondere enden
@@ -37,16 +38,9 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, readdirSync, statSync } from 'node:fs';
-import { dirname, join, relative, resolve, sep } from 'node:path';
-import { fileURLToPath } from 'node:url';
-
-import { withoutCommentsKeepingLines } from './source-text.js';
-
 process.env.DB_PATH = ':memory:';
 process.env.SESSION_SECRET = 'user-traces-guard-test-secret-32chars';
 
-const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const db = (await import('../server/db.js')).get();
 const {
   PRIVATE_USER_COLUMNS, FEED_TOKEN_COLUMNS, RemovalRefused, removeUser, userReferenceColumns, userTraces,
@@ -439,61 +433,5 @@ test('was beim Deaktivieren als "ended" gilt, ist danach wirklich weg', () => {
     'das gekoppelte Geraet eines Tabletts bleibt');
 });
 
-// --------------------------------------------------------------------------
-// 5: die Spalte hat genau ein Zuhause
-// --------------------------------------------------------------------------
-
-/**
- * Wo `deactivated_at` unter server/ stehen darf. Die ersten vier schreiben oder
- * lesen die Spalte selbst; die Eintraege mit Zahl nennen nur den NAMEN des
- * API-Felds, und die Zahl haelt fest, dass dort nichts dazukommt.
- */
-const COLUMN_HOMES = new Map([
-  ['server/services/account-state.js', null],
-  ['server/services/user-removal.js', null],
-  // Die Migrationen, eine Datei je Version: zaehlen als EIN Zuhause.
-  ['server/migrations/', null],
-  // publicUser(): `deactivated_at: row.deactivated_at ?? null` - das Feld der Antwort.
-  ['server/auth/users-shared.ts', 2],
-  // Die Beschreibung desselben Felds an GET /auth/users.
-  ['server/openapi/paths/auth.js', 1],
-  // Dasselbe Feld im Schema `User`.
-  ['server/openapi/schemas.js', 1],
-]);
-
-function sourceFiles(dir) {
-  const out = [];
-  for (const entry of readdirSync(dir)) {
-    const full = join(dir, entry);
-    if (statSync(full).isDirectory()) out.push(...sourceFiles(full));
-    // .ts too: phase 2 puts server code in TypeScript (server/authorize/, server/table-owners.ts).
-    else if (/\.(js|mjs|cjs|ts)$/.test(entry)) out.push(full);
-  }
-  return out;
-}
-
-test('users.deactivated_at wird unter server/ nur an den benannten Stellen geschrieben', () => {
-  const seen = new Map();
-  for (const file of sourceFiles(join(ROOT, 'server'))) {
-    const path = relative(ROOT, file).split(sep).join('/');
-    const rel = path.startsWith('server/migrations/') ? 'server/migrations/' : path;
-    const code = withoutCommentsKeepingLines(readFileSync(file, 'utf8'));
-    const hits = code.match(/deactivated_at/g)?.length ?? 0;
-    if (hits) seen.set(rel, (seen.get(rel) ?? 0) + hits);
-  }
-  for (const [file, hits] of seen) {
-    assert.ok(COLUMN_HOMES.has(file),
-      `${file} nennt deactivated_at (${hits}x). Die Frage "ist dieses Konto aktiv" stellt activeAccountSql() `
-      + 'aus server/services/account-state.js (weitergereicht von household-members.js) - nicht eine eigene Bedingung.');
-    const allowed = COLUMN_HOMES.get(file);
-    if (allowed !== null) assert.equal(hits, allowed, `${file}: erwartet ${allowed} Nennung(en) des Feldnamens, gefunden ${hits}`);
-  }
-  for (const file of COLUMN_HOMES.keys()) {
-    assert.ok(seen.has(file), `${file} steht in COLUMN_HOMES, nennt die Spalte aber nicht mehr - Eintrag entfernen`);
-  }
-});
-
-test('Selbsttest: der Schnitt liest Code, keine Kommentare', () => {
-  const code = withoutCommentsKeepingLines('// deactivated_at\nconst a = "deactivated_at"; /* deactivated_at */\n');
-  assert.equal(code.match(/deactivated_at/g).length, 1);
-});
+// 5: die Spalte hat genau ein Zuhause - haelt die Lint-Regel ACCOUNT-ACTIVE (F16), die
+// Antwortfelder stehen mit Grund in lint-baseline-reasons.json.

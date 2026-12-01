@@ -526,7 +526,7 @@ function serverSelectors() {
 /** @param {string} tag @returns {(s: Selector) => boolean} */
 const tagged = (tag) => (s) => s.message.startsWith(`${tag}:`);
 
-const SERVER_ONLY = ['CHANNEL-SEND', 'PUSH-SEND', 'RIGHTS-SQL', 'RIGHTS-MODULE', 'RIGHTS-ROW', 'SQL-IN-LIST', 'TX-DRIVER', 'DOC-CONTENT', 'HOUSEHOLD-ZONE', 'RRULE-LINE'];
+const SERVER_ONLY = ['CHANNEL-SEND', 'PUSH-SEND', 'RIGHTS-SQL', 'RIGHTS-MODULE', 'RIGHTS-ROW', 'SQL-IN-LIST', 'TX-DRIVER', 'DOC-CONTENT', 'HOUSEHOLD-ZONE', 'RRULE-LINE', 'CAL-COLOR-HOME', 'CALDAV-CLIENT', 'MEMBER-ORDER', 'ACCOUNT-ACTIVE', 'UPLOAD-LIMIT', 'CAL-COLOR-GATE', 'CAL-COLOR-READ', 'SERIES-AUTHORED', 'CAL-SELECTION'];
 
 test('every tag is a rule of its own; server/ switches on the sender, rights, list, driver, content and zone rules, nothing else', () => {
   const top = Object.keys(CONFIG.rules).filter(isPattern);
@@ -536,7 +536,7 @@ test('every tag is a rule of its own; server/ switches on the sender, rights, li
     const list = (CONFIG.rules[k] ?? overrideFor('server/**')?.rules[k] ?? []).slice(1);
     return list.map((s) => s.message.split(':')[0]);
   }));
-  assert.deepEqual([...tagsOf(top)].sort(), ['ERROR-TEXT', 'HTML-STRING-WRITE', 'LOG-PLUS-500', 'TX-ASYNC-FN', 'TX-AWAIT-INSIDE', 'TX-MANUAL', 'UTC-DAY-KEY']);
+  assert.deepEqual([...tagsOf(top)].sort(), ['DRIVER-GATE', 'ERROR-TEXT', 'HTML-STRING-WRITE', 'LOG-PLUS-500', 'TX-ASYNC-FN', 'TX-AWAIT-INSIDE', 'TX-MANUAL', 'UTC-DAY-KEY']);
   const server = overrideFor('server/**');
   assert.ok(server);
   const serverKeys = Object.keys(server.rules);
@@ -595,9 +595,9 @@ const SYNC_EXEMPT = ['server/db/backup.ts', 'server/db/restore.ts'];
 /** @param {string} f */
 const inSyncArea = (f) => !SYNC_EXEMPT.includes(f) && (['server/authorize/', 'server/migrations/', 'server/db/'].some((d) => f.startsWith(d))
   || f === 'server/db.js' || /^server\/services\/[^/]+-slices\.ts$/.test(f));
-/** @param {string} f */
 /** The two area rules, which have checks of their own above. */
 const AREA_TAGS = ['SYNC-ONLY', 'DB-SINGLETON'];
+/** @param {string} f */
 const inDbArea = (f) => f.startsWith('server/services/') || f.startsWith('server/authorize/');
 
 test('oxlint resolves overrides as effectiveSelectors() does: per rule the last match wins, off switches off, * stays in one segment', () => {
@@ -739,9 +739,17 @@ test('no server/ file loses a sender, area or other selector it is not exempt fr
     if (file === 'server/services/push.js') return push;
     if (PUSH_SENDERS.includes(file)) return push.filter((s) => s.selector.includes('sendPushToUser'));
     if (file === 'server/utils/timezone.js') return byTags(['UTC-DAY-KEY', 'HOUSEHOLD-ZONE']);
+    // F16: the home of each rule that has one.
     if (file === 'server/services/recurrence.js') return byTags(['RRULE-LINE']);
-    // The migrations may move document content (#2956: DOC-CONTENT).
-    if (file === 'server/db.js' || file.startsWith('server/migrations/')) return byTags([...RIGHTS_TAGS, 'SQL-IN-LIST', 'DOC-CONTENT']);
+    if (file === 'server/utils/calendar-meta.js') return byTags(['CAL-COLOR-HOME']);
+    if (file === 'server/utils/caldav-client.js') return byTags(['CALDAV-CLIENT']);
+    if (file === 'server/utils/sqlite-driver.js') return byTags(['DRIVER-GATE']);
+    if (['server/services/account-state.js', 'server/services/user-removal.js'].includes(file)) return byTags(['ACCOUNT-ACTIVE']);
+    if (['server/mcp/tools.js', 'server/services/subscription-logo.js', 'server/utils/upload-limit.js', 'server/routes/backup.js'].includes(file)) return byTags(['UPLOAD-LIMIT']);
+    // The migrations may move document content (#2956: DOC-CONTENT) and keep their SQL as applied.
+    if (file === 'server/db.js' || file.startsWith('server/migrations/')) {
+      return byTags([...RIGHTS_TAGS, 'SQL-IN-LIST', 'DOC-CONTENT', 'MEMBER-ORDER', 'ACCOUNT-ACTIVE', 'CAL-COLOR-GATE', 'CAL-COLOR-READ', 'SERIES-AUTHORED', 'CAL-SELECTION']);
+    }
     if (RIGHTS_HOME.some((h) => file.startsWith(h.slice(0, -2)))) return byTags(RIGHTS_TAGS);
     return [];
   };
@@ -1085,22 +1093,46 @@ test('the HOUSEHOLD-ZONE fixture gives exactly its eight marked lines, its home 
   assert.deepEqual(found, marked);
 });
 
-test('the RRULE-LINE fixture gives exactly its two marked lines, rruleValue() and the home stay silent (F16)', () => {
-  const { marked, found } = markedFixture('rrule-line', 'rrule', 'RRULE-LINE');
-  // A bare expression and a call that is not rruleValue() right behind `RRULE:`.
-  assert.equal(marked.length, 2, 'the fixture marks two spellings');
-  // Silent: rruleValue()/rruleLine() inside the template (also as a member, also wrapped),
-  // rule text after the colon, concatenation, server/services/recurrence.js.
-  assert.deepEqual(found, marked);
-});
-
-test('the CASE-REASONS fixture gives exactly its three marked lines, the helper home stays silent (F16)', () => {
-  const { marked, found } = markedFixture('case-reasons', 'reasons', 'CASE-REASONS');
-  // An import from another module, a function and an arrow copy in a path module.
-  assert.equal(marked.length, 3, 'the fixture marks three spellings');
-  // Silent: the import from ../helpers.js, other names, a property key, server/openapi/helpers.js.
-  assert.deepEqual(found, marked);
-});
+// F16: the server text guards that became pattern rules, one fixture each under
+// test/fixtures/lint/<dir>/. Every line that ends in `// <mark>-N` is reported once by its rule,
+// every other line stays silent: the rule's home or exception, the near misses and the blind
+// spots its comment in scripts/generate-oxlint-overrides.mjs names. The header of each fixture
+// file says what it reports and what it leaves alone.
+/** @type {[string, string, string, number][]} directory, mark, tag, marked lines */
+const F16_FIXTURES = [
+  ['rrule-line', 'rrule', 'RRULE-LINE', 2],
+  ['case-reasons', 'reasons', 'CASE-REASONS', 3],
+  ['cal-color-home', 'color', 'CAL-COLOR-HOME', 2],
+  ['cal-name-trim', 'name', 'CAL-NAME-TRIM', 2],
+  ['caldav-client', 'client', 'CALDAV-CLIENT', 2],
+  ['caldav-wrap', 'wrap', 'CALDAV-WRAP', 1],
+  ['storage-redos', 'redos', 'STORAGE-REDOS', 2],
+  ['upload-limit', 'upload', 'UPLOAD-LIMIT', 5],
+  ['node-version', 'version', 'NODE-VERSION', 2],
+  ['session-userid', 'session', 'SESSION-USERID', 2],
+  ['driver-gate', 'driver', 'DRIVER-GATE', 4],
+  ['series-authored', 'series', 'SERIES-AUTHORED', 2],
+  ['sync-wiring', 'wiring', 'SYNC-WIRING', 1],
+  ['cal-selection', 'selection', 'CAL-SELECTION', 2],
+  ['note-name-limit', 'limit', 'NOTE-NAME-LIMIT', 4],
+  ['upload-content', 'content', 'UPLOAD-CONTENT', 2],
+  ['ssrf-bound', 'ssrf', 'SSRF-BOUND', 2],
+  ['health-scope', 'scope', 'HEALTH-SCOPE', 2],
+  ['member-order', 'order', 'MEMBER-ORDER', 3],
+  ['account-active', 'active', 'ACCOUNT-ACTIVE', 4],
+  ['booked-only', 'booked', 'BOOKED-ONLY', 2],
+  ['pending-literal', 'pending', 'PENDING-LITERAL', 2],
+  ['cal-color-gate', 'gate', 'CAL-COLOR-GATE', 2],
+  ['cal-color-own', 'own', 'CAL-COLOR-OWN', 3],
+  ['cal-color-read', 'read', 'CAL-COLOR-READ', 2],
+];
+for (const [dir, mark, tag, count] of F16_FIXTURES) {
+  test(`the ${tag} fixture gives exactly its ${count} marked line(s), its home and the near misses stay silent (F16)`, () => {
+    const { marked, found } = markedFixture(dir, mark, tag);
+    assert.equal(marked.length, count, `the ${dir} fixture marks ${count} spellings`);
+    assert.deepEqual(found, marked);
+  });
+}
 
 test('TX-DRIVER is hard: a driver transaction in the server is red even with --init (phase 2, F6d)', () => {
   const dir = project('export function f(db) { return db.get().transaction(() => 1)(); }\n');

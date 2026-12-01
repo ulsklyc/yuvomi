@@ -134,7 +134,7 @@ function computedImports(src) {
   });
 }
 
-/** Erreicht `entry` server/db.js, oder einen Import, dessen Ziel offen ist? */
+/** Erreicht `entry` server/db.js, oder einen Import, dessen Ziel offen ist? @param {string} entry */
 function reachesDb(entry) {
   const seen = reachableFiles(entry);
   return seen.has(DB_MODULE) || seen.has(UNKNOWN);
@@ -350,7 +350,7 @@ test('der Importverfolger erkennt db.js überhaupt', () => {
 });
 
 test('der Verfolger sieht berechnete Importe (#3029)', () => {
-  const targets = (src) => computedImports(src).map(({ target }) => (target === UNKNOWN ? 'UNKNOWN' : target));
+  const targets = (/** @type {string} */ src) => computedImports(src).map(({ target }) => (target === UNKNOWN ? 'UNKNOWN' : target));
   // So oeffnete test:installer-schema die echte yuvomi.db: das Ziel kommt aus einer Liste.
   assert.deepEqual(targets('const mods = await Promise.all(files.map((f) => import(f)));'), ['UNKNOWN']);
   assert.deepEqual(targets('await import(`../server/db.js?scenario=${++n}`);'), ['../server/db.js']);

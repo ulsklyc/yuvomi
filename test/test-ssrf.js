@@ -10,7 +10,6 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 
 import {
   isBlockedAddress,
@@ -222,24 +221,4 @@ test('createGuardedLookup: allowPrivate überspringt die Validierung', (t, done)
  * Modul der App. Ein neues sollte diese Liste erweitern, sobald es denselben
  * Umstand hat (gespeicherte URL, serverseitiger Fetch).
  */
-test('bekannte Module mit gespeicherter *_url-Spalte binden den SSRF-Schutz ein', () => {
-  const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8');
-  const modules = [
-    '../server/services/document-storage.js',
-    '../server/services/ics-subscription.js',
-    '../server/services/subscription-logo.js',
-    '../server/services/recipe-providers/mealie.js',
-    '../server/services/recipe-providers/tandoor.js',
-    '../server/services/waste-url-source.js',
-    // Keine DB-Spalte, aber derselbe Umstand: die Basis-URL setzt der Betreiber
-    // (GRAVATAR_BASE_URL), und ein Spiegel kann umleiten.
-    '../server/services/gravatar.js',
-  ];
-  for (const path of modules) {
-    const src = read(path);
-    assert.match(src, /from ['"](?:\.\.\/)*utils\/ssrf\.js['"]/,
-      `${path} ruft eine gespeicherte URL ab, importiert aber server/utils/ssrf.js nicht`);
-    assert.match(src, /isBlockedAddress|createGuardedLookup/,
-      `${path} importiert ssrf.js, ruft aber weder isBlockedAddress noch createGuardedLookup auf`);
-  }
-});
+// Die Module mit gespeicherter *_url-Spalte binden den SSRF-Schutz ein: Lint-Regel SSRF-BOUND (F16).
