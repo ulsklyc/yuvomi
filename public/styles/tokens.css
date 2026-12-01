@@ -35,6 +35,12 @@
  *   die öffentliche API bleibt stabil und muss nie doppelt geändert werden.
  */
 
+/* popover-polyfill first: @oddbird/popover-polyfill adopts its UA-like defaults in that layer
+   (browsers without native popovers); named first, every app layer beats them. */
+@layer popover-polyfill, tokens, reset, base, layout, components, legacy, pages, utilities, extensions;
+
+@layer legacy {
+
 :root {
   /* DAS FARBSCHEMA GEHT MIT DEN TOKENS (#2022). Was der Browser selbst malt -
    * die offene Liste einer Auswahl, Scrollbalken, Datums- und Zeitwaehler,
@@ -3051,3 +3057,4 @@
     --color-text-tertiary:  var(--neutral-700);
   }
 }
+} /* @layer legacy */

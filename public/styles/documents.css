@@ -3,6 +3,8 @@
  * Purpose: Documents page layout, cards, list rows and upload modal controls.
  */
 
+@layer legacy {
+
 .documents-page {
   --module-accent: var(--module-documents);
   /* Full-bleed-Root (Issue #577): Content-Spalte über --page-inline-pad auf den
@@ -2754,3 +2756,4 @@
   overflow-y: auto;
   margin-bottom: var(--space-3);
 }
+} /* @layer legacy */

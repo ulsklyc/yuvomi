@@ -4,6 +4,8 @@
  * Abhängigkeiten: tokens.css, layout.css
  */
 
+@layer legacy {
+
 /* --------------------------------------------------------
  * Modul-Akzent
  * -------------------------------------------------------- */
@@ -4288,3 +4290,4 @@
 .live-folder-settings__tags .toggle-row {
   width: 100%;
 }
+} /* @layer legacy */

@@ -9,6 +9,8 @@
    geoeffnet wird.
    -------------------------------------------------------- */
 
+@layer legacy {
+
 .cat-list {
   list-style: none;
   margin: 0 0 var(--space-3);
@@ -310,3 +312,4 @@
   .cat-add-form__scope .form-input,
   .cat-add-form--unified > .btn { width: 100%; }
 }
+} /* @layer legacy */

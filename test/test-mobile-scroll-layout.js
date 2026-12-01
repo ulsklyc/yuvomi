@@ -350,9 +350,10 @@ test('the modules with an inner scroll container are the documented nine', () =>
   const found = [];
 
   for (const file of readdirSync(styleDir).filter((f) => f.endsWith('.css'))) {
-    const css = readFileSync(new URL(file, styleDir), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
-    for (const [, selector, body] of css.matchAll(/([^{}]+)\{([^}]*)\}/g)) {
-      const sel = selector.split('\n').pop().trim();
+    // eachRule, not a `([^{}]+)\{([^}]*)\}` scan: that one swallows the first rule of every
+    // block, and since phase 4 (D1) every sheet is one `@layer legacy {}` block.
+    for (const { selector, body } of eachRule(readFileSync(new URL(file, styleDir), 'utf8'))) {
+      const sel = selector.trim();
       if (!/^\.[a-z-]+-page$/.test(sel)) continue;
       if (/height:\s*100%/.test(body) && /overflow:\s*hidden/.test(body)) found.push(sel);
     }

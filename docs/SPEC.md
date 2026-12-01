@@ -6946,7 +6946,7 @@ modules/
 | `name` | | Display name shown in navigation and Settings. |
 | `version` | | Semver string, displayed in Settings. |
 | `description` | | Short description shown in Settings. |
-| `style` | | Relative `.css` file loaded only for this module's page. |
+| `style` | | Relative `.css` file loaded only for this module's page, into the cascade layer `extensions` (the last one): its rules win over the app's at any specificity, and an app `!important` wins over its own. |
 | `settings.entry` | | Relative `.js` file exporting `render(container, { section, user, query })`; adds a sheet under Settings → Modules. The module `style` is not loaded there. |
 | `settings.sections` | with `settings` | Non-empty array of `mine` and/or `household`, no duplicates, no default. `mine` is shown to members with access to the module, `household` only to administrators. Visibility only; the module API enforces permissions. |
 | `settings.labelKey` | | i18n key for the sheet title; falls back to the navigation label. |
