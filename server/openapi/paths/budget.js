@@ -125,7 +125,7 @@ const ENTRY_FIELDS = {
   is_recurring: FLAG,
   recurrence_virtual: FLAG,
   recurrence_confirm: FLAG,
-  end_date: { type: ['string', 'null'], description: 'Recurring entries only: the last date (YYYY-MM-DD) the series may generate an occurrence; checked by the route, not this pattern, because an empty string also clears it. `null` or empty clears it.' },
+  end_date: { type: ['string', 'null'], description: 'Recurring entries only: the last date (YYYY-MM-DD) the series may generate an occurrence; checked by the route, not this pattern, because an empty string also clears it and because the refusal needs its own reason (`entry_end_date_invalid`/`series_end_before_start`), not a generic schema error. `null` or empty clears it.' },
   account_id: { ...ROW_ID_OR_NULL, description: '`null` books the entry without an account.' },
   responsible_user_ids: { ...ROW_IDS, maxItems: MAX_MEMBER_IDS, description: 'Household members responsible for the entry.' },
   visibility: ENTRY_VISIBILITY,
