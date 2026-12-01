@@ -70,6 +70,7 @@
 ["paths /api/v1/people/{id}/avatar","504458ab088f2ffb3e9527c03659705831df9e52bfbf0acd164e8b66fea5d279"],
 ["paths /api/v1/family/members","e130ac36ef30e37138bcdd8c476153dde85dfdc5bf6187aaadef594d0eea13d5"],
 ["paths /api/v1/family/members/reorder","8f7ea43edc885b4fcee51f2b73b518189fd373647091ccd38d1971da10870761"],
+["paths /api/v1/availability","618ba1c61bdea2a3ff5d82b249918241f970956b62ba5c144f6fc7a01095fcbf"],
 ["paths /api/v1/displays","a89080f420429e95569e23f564736e93e77c1511519dd2d4ca75ebe2e96a0176"],
 ["paths /api/v1/displays/pair","207ad014e79c3cf2b23f67b787e7903c64df83240214b2f7b27c35ceb4455343"],
 ["paths /api/v1/displays/{id}","45968bd79d7c0e39ed580e301329760e54cca42f369eeccf5f13d8be3e4256ff"],
@@ -86,7 +87,7 @@
 ["paths /api/v1/backup/webdav/test","97a57b490ba87eb203dc213dfea2d87fdbd8bc3a1cd66fd495b9c564775802e7"],
 ["paths /api/v1/backup/webdav/files","ff829e72e46b90577f2d1ca4d1a6fb830849b7df7f1551a797f4f0207ccfb92d"],
 ["paths /api/v1/backup/webdav/trigger","ace3ff993f3a609c8a7af2afe9b192058ac1fef2108163d4232a5a7ec15a3f20"],
-["paths /api/v1/dashboard","7a789ba15b86f9c99e79f6a41c5f835fef7b1ee203d767ee98a4d965f8146da3"],
+["paths /api/v1/dashboard","34a6cb5995f217cd9f5963a55cdb26397261b98bcc89666aafc4c3a80bf33171"],
 ["paths /api/v1/tasks","c6487c1086f727e9bffc8f1305f94d5c27cafd626ac2e37153e1fc80db7ea131"],
 ["paths /api/v1/tasks/meta/options","488af7175017bf927b6689af9c09b6352ace6850da830193eeb3e414be36f303"],
 ["paths /api/v1/tasks/completions","2fd1d2720419cb85f3e88ae83d3b9428da9f60b0f9fe95247de544445f0f868e"],
@@ -748,7 +749,7 @@
 ["schemas DashboardWastePickup","71f33c7fb5855fefab5fd98c5a7a639a39d0af907a8f8dfa3e82771d163e25fd"],
 ["schemas DashboardShift","7db7ab7520de8afb3e71de8198546db2005b57a1929d350247cc8bf8011ec485"],
 ["schemas DashboardPantryExpiring","ff190118bbc40997f01bf6c5c3253c9a09830938038dbf562f547becc950f626"],
-["schemas DashboardResponse","f29dc0e98c94805d17ed5669dd4163fe0cba0d65adfe4523c69c681f8432632b"],
+["schemas DashboardResponse","2ad48def321f8b782d0284ebf7f9bdd8ae2fbd8a5c0d72929a5379e2079a623d"],
 ["schemas ExtensionModuleWidget","60d8a7ff5eb3ef14661ea41f52487bdfbb7184b4ce1dd13e0a6e4b4f663612f5"],
 ["schemas ExtensionModuleCapabilities","ac40307bde66d9d40654c1116099aa4a5f453b0a4ecd26009c01aa7500605e1b"],
 ["schemas ExtensionModule","82004ad0f6e70f4d8c02c807f9789a0a2f2450b8e94893d4184d8dda51a236b7"],
@@ -822,5 +823,7 @@
 ["schemas WasteFeedTypeSelectionInput","4b12935b905f291faa3d1226a72ff0c6a7123e4474bc32f42a6bdb6ec57d9f7c"],
 ["schemas WasteMappingProfileInput","39707f74346b96d110c7aee8e86955288c832dd67fa829cb5cc8fed541ea5ece"],
 ["schemas WasteMappingProfileImportPreviewInput","d19da52cfa80d96cccda890826ba30dd0dd25c62809f0fb734dda5c9f6e4b68a"],
-["schemas WasteMappingProfileImportCommitInput","ff906270aa9d6a73804569af62b32c34d114ac5b8c187024eeba9dc833ea96c2"]
+["schemas WasteMappingProfileImportCommitInput","ff906270aa9d6a73804569af62b32c34d114ac5b8c187024eeba9dc833ea96c2"],
+["schemas AvailabilityStatus","fe29a68ffa242c3228022fe1988e1d2cb5cebbff1fa22506e1690f492da73305"],
+["schemas AvailabilityInput","78e4e555c7b4005aecb9eceae8faa0a63ef078b11f1d92ca83e09bfdd992b6b7"]
 ]

@@ -1000,6 +1000,38 @@ main#component-root
                       font-size: 12px
                       font-weight: 700
                       line-height: 17.64px
+                      ::after content: ""
+                        display: block
+                        position: absolute
+                        box-sizing: border-box
+                        border-top-width: 2px
+                        border-right-width: 2px
+                        border-bottom-width: 2px
+                        border-left-width: 2px
+                        border-top-style: solid
+                        border-right-style: solid
+                        border-bottom-style: solid
+                        border-left-style: solid
+                        border-top-color: rgb(255, 255, 255)
+                        border-right-color: rgb(255, 255, 255)
+                        border-bottom-color: rgb(255, 255, 255)
+                        border-left-color: rgb(255, 255, 255)
+                        border-top-left-radius: 9999px
+                        border-top-right-radius: 9999px
+                        border-bottom-right-radius: 9999px
+                        border-bottom-left-radius: 9999px
+                        background-color: rgb(168, 93, 0)
+                      span.sr-only
+                        display: block
+                        position: absolute
+                        box-sizing: border-box
+                        margin-top: -1px
+                        margin-right: -1px
+                        margin-bottom: -1px
+                        margin-left: -1px
+                        overflow-x: hidden
+                        overflow-y: hidden
+                        white-space: nowrap
                   span.family-member__short
                     display: none
                     box-sizing: border-box
@@ -1023,14 +1055,14 @@ main#component-root
                       white-space: nowrap
                       overflow-wrap: anywhere
                       hyphens: auto
-                    span.family-member__status.family-member__status--free.list-row__meta
+                    span.family-member__status.list-row__meta
                       display: block
                       box-sizing: border-box
                       min-height: auto
                       overflow-x: hidden
                       overflow-y: hidden
                       text-overflow: ellipsis
-                      color: rgb(107, 103, 95)
+                      color: rgb(99, 97, 91)
                       font-size: 13px
                       font-variant-numeric: tabular-nums
                       line-height: 19.11px
@@ -1051,6 +1083,7 @@ main#component-root
                   align-items: center
                   row-gap: 12px
                   column-gap: 12px
+                  cursor: pointer
                   span.family-member__face.list-row__lead
                     display: flex
                     position: relative
