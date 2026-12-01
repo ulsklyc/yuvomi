@@ -447,6 +447,9 @@
         ],
         "yv/lit-container": [
           "error"
+        ],
+        "yv/lit-binding": [
+          "error"
         ]
       }
     },

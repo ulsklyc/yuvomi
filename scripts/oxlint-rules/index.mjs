@@ -13,7 +13,7 @@
 import { floatingJob, getAwait, getLateWrite } from './after-response.mjs';
 import { calUploadFlag } from './cal-upload-flag.mjs';
 import { germanText } from './german-text.mjs';
-import { litContainer, litEsc, litUnsafe, litUrl } from './lit-template.mjs';
+import { litBinding, litContainer, litEsc, litUnsafe, litUrl } from './lit-template.mjs';
 import { peopleList, peopleListActive } from './people-list.mjs';
 import { taskStatus } from './task-status.mjs';
 
@@ -31,4 +31,5 @@ export const CODE_RULES = {
   'lit-url': litUrl,
   'lit-esc': litEsc,
   'lit-container': litContainer,
+  'lit-binding': litBinding,
 };
