@@ -90,10 +90,10 @@ lit-html needs a real DOM; `test/mini-dom.js` is not one. A component drawn by l
 
 ## Not covered by a rule
 
-- A template whose expression sits where a tag or attribute name belongs, inside `<template>`, `<textarea>` or a comment: lit throws in development and does nothing useful in production. `eslint-plugin-lit` (`binding-positions`, `no-invalid-html`, `no-duplicate-template-bindings`) runs under oxlint's JS plugins and would hold it; adding it is a dev dependency decision of its own.
+- A template whose expression sits where a tag or attribute name belongs, inside `<template>`, `<textarea>` or a comment: lit throws in development and does nothing useful in production. `eslint-plugin-lit` (`binding-positions`, `no-invalid-html`, `no-duplicate-template-bindings`) runs under oxlint's JS plugins and would hold it; adding it is a dev dependency decision of its own (#3047).
 - A write outside the template text: a directive or `ref()` callback that calls `setAttribute('href', v)` or sets `el.href`. Keep URL writes in the template, where `LIT-URL` sees them.
 - `style=${...}` with free text (see "Text and i18n").
 - An `attributeName` of `<set>`/`<animate>` that is itself bound.
-- `esc()` called in a helper whose result is then bound, a container reached under another expression or written through a descendant (`host.querySelector('ul').append(x)`), a dynamic `import()` of an unsafe directive. The head of `scripts/oxlint-rules/lit-template.mjs` lists what the rules do not see.
+- `esc()` called in a helper whose result is then bound or in a callback whose result is rendered (`items.map((i) => esc(i))`, #3050), a container reached under another expression or written through a descendant (`host.querySelector('ul').append(x)`), a dynamic `import()` of an unsafe directive. The head of `scripts/oxlint-rules/lit-template.mjs` lists what the rules do not see. A local name that shadows lit's `html` is read as lit's: a false positive, never a gap (#3046).
 
 `safeUrl()` checks the scheme, not the destination: `//other.example` stays a valid link. That is right for links the user entered; it is not a gate for `<script src>`, `<iframe src>` or `<base href>`, which the CSP keeps to the own origin.
