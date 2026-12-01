@@ -28,7 +28,11 @@
  *          small HTML state machine over the static strings (templateBindings), not from the text
  *          just before it: `href=` in running text, in a comment or inside another attribute's
  *          value is text, and an HTML sink is red wherever the binding sits in its value.
- *          LIT-URL takes safeUrl() only as imported from utils/safe-url and reads the whole
+ *          All four compare variables, not spellings: a name counts as lit's tag, render() or
+ *          safeUrl() only where it resolves (scope analysis) to the import or a const alias of
+ *          it; a parameter or local that shadows it is another variable (#3046).
+ *          LIT-URL takes safeUrl() only as imported from public/utils/safe-url (root-absolute or
+ *          relative, resolved from the file; a lookalike module is not it, #3050) and reads the whole
  *          value: a binding at its start (after spaces too) goes through safeUrl(), and only a
  *          path, query or fragment may follow it directly (`${safeUrl(x)}:y` or `\t:y` makes a
  *          scheme of a relative "javascript"); static text before a binding must decide the
@@ -36,8 +40,7 @@
  *          pattern of bad schemes (`java${x}`, `jav\tascript:`, `&#106;ava` are red); a second binding right after safeUrl() is red; srcset; the to/from/by of
  *          an <set>/<animate> whose static attributeName is href (or holds a character
  *          reference, read as href), before or after it, and
- *          its values (a list of URLs, red like srcset). safeUrl() counts only where the name
- *          resolves to the module's import, not to a parameter or local of the same name.
+ *          its values (a list of URLs, red like srcset).
  *          Every check waits for the end of the file: an alias declared after the function that
  *          uses it (`function f() { return h`...`; } const h = html;`) is known by then.
  *          LIT-CONTAINER compares elements, not spellings: the root of the expression resolves
@@ -48,10 +51,9 @@
  *          directive or ref() callback calling setAttribute, `el.href = v`); `style=${...}`
  *          (prose rule in the docs; CSP covers script, not CSS); an alias made by reassignment
  *          or destructuring; raw-text elements (`<style>`, `<textarea>`) are read as markup.
- *          All four: a local name that shadows lit's tag or render() is read as lit's (a false
- *          positive, not a gap; #3046 resolves the names by scope).
- *          LIT-ESC: esc() called in a helper whose result is bound (esc() inside a function in a
- *          binding is a handler and stays silent on purpose). LIT-CONTAINER: the container
+ *          LIT-ESC: esc() called in a helper whose result is bound; a callback whose result lit
+ *          renders counts only as the argument of map/flatMap/repeat with esc() in what it
+ *          returns (#3050) - any other function in a binding is a handler and stays silent. LIT-CONTAINER: the container
  *          reached under another expression (an alias, a parameter, `this.el` vs. `el`), a writer
  *          on a descendant of the container (`host.querySelector('ul').append(x)`), a writer in
  *          another file. LIT-UNSAFE: a dynamic import(); an exported function that wraps a tag
@@ -90,17 +92,37 @@ const RELATIVE_START = /^[a-z0-9+.-]*[/?#]/i;
 // `${safeUrl(x)}\t:y` turn a relative "javascript" into a scheme), or whitespace that ends the
 // value (the parser trims it).
 const SAFE_SUFFIX = /^[/?#]/;
+import { posix, sep } from 'node:path';
+
 const UNSAFE_MODULE = /^lit-html\/(?:static\.js|directives\/unsafe-(?:html|svg|mathml)\.js)$/;
 const LIT_MODULE = /^lit-html(?:\/|$)/;
 // The modules that export lit's tags and render(): the package root and its main file.
 const LIT_CORE = /^lit-html$/;
-const SAFE_URL_MODULE = /(?:^|\/)safe-url(?:\.ts|\.js)?$/;
+
+/**
+ * Whether an import source names public/utils/safe-url, resolved from the importing file the way
+ * the app resolves it: root-absolute (`/utils/safe-url.js`) against the `public/` the file sits
+ * in, relative against its folder. Another module of the same name is not the checked
+ * implementation (Mistral on #3045, #3050).
+ * @param {string} source @param {string} filename
+ */
+function isSafeUrlModule(source, filename) {
+  const file = filename.split(sep).join('/');
+  const at = file.lastIndexOf('/public/');
+  if (at < 0) return false;
+  const root = file.slice(0, at + '/public'.length);
+  const target = source.startsWith('/') ? posix.join(root, source)
+    : source.startsWith('.') ? posix.join(posix.dirname(file), source) : null;
+  return target !== null && target.replace(/\.(?:ts|js)$/, '') === `${root}/utils/safe-url`;
+}
 const TAG_EXPORTS = new Set(['html', 'svg', 'mathml']);
 const WRITERS = new Set(['replaceChildren', 'append', 'appendChild', 'prepend', 'insertBefore', 'removeChild', 'replaceChild', 'insertAdjacentHTML', 'insertAdjacentElement', 'insertAdjacentText', 'setHTMLUnsafe']);
 const WRITTEN_PROPERTIES = new Set(['innerHTML', 'outerHTML', 'textContent', 'innerText']);
 
 /**
- * @typedef {{ tags: Set<string>, namespaces: Set<string>, render: Set<string>, safeUrl: Set<string> }} LitNames
+ * @typedef {'tags' | 'namespaces' | 'render' | 'safeUrl'} Kind
+ * @typedef {{ tags: Set<string>, namespaces: Set<string>, render: Set<string>, safeUrl: Set<string>,
+ *   vars: Record<Kind, Set<unknown>>, resolve: (id: any) => unknown, imports: { kind: Kind, id: any }[] }} LitNames
  * @typedef {{ name: string, attrs: Map<string, string> }} Tag
  * @typedef {{ attr: string, tag: Tag, parts: (string | number)[] }} Value
  * @typedef {{ index: number, value: Value | null }} Binding
@@ -194,32 +216,55 @@ function templateBindings(quasis) {
 /**
  * The local names a file gives lit-html's tags and render() (named, aliased, or through a
  * namespace import) and the import of safeUrl(). Aliases made later (`const h = html`) are added
- * by `followAlias` as the visitor reaches them.
+ * by `followAlias` once every check runs (resolveAliases). Each name is kept with the variable
+ * its import declares, resolved when the checks run.
  * @param {any} program
+ * @param {any} [context] the rule context (scope analysis, filename); none before Program
  * @returns {LitNames}
  */
-function litNames(program) {
+function litNames(program, context = undefined) {
   /** @type {LitNames} */
-  const names = { tags: new Set(), namespaces: new Set(), render: new Set(), safeUrl: new Set() };
+  const names = {
+    tags: new Set(), namespaces: new Set(), render: new Set(), safeUrl: new Set(),
+    vars: { tags: new Set(), namespaces: new Set(), render: new Set(), safeUrl: new Set() },
+    resolve: context ? (id) => resolveName(context, id) : () => null,
+    imports: [],
+  };
+  /** @param {Kind} kind @param {any} id */
+  const add = (kind, id) => { names[kind].add(id.name); names.imports.push({ kind, id }); };
   for (const statement of program.body) {
     if (statement.type !== 'ImportDeclaration' || statement.importKind === 'type') continue;
     const source = String(statement.source.value);
-    if (SAFE_URL_MODULE.test(source)) {
+    if (context && isSafeUrlModule(source, context.filename)) {
       for (const spec of statement.specifiers) {
-        if (spec.type === 'ImportSpecifier' && (spec.imported.name ?? spec.imported.value) === 'safeUrl') names.safeUrl.add(spec.local.name);
+        if (spec.type === 'ImportSpecifier' && (spec.imported.name ?? spec.imported.value) === 'safeUrl') add('safeUrl', spec.local);
       }
       continue;
     }
     if (!LIT_CORE.test(source)) continue;
     for (const spec of statement.specifiers) {
-      if (spec.type === 'ImportNamespaceSpecifier') { names.namespaces.add(spec.local.name); continue; }
+      if (spec.type === 'ImportNamespaceSpecifier') { add('namespaces', spec.local); continue; }
       if (spec.type !== 'ImportSpecifier' || spec.importKind === 'type') continue;
       const imported = spec.imported.name ?? spec.imported.value;
-      if (TAG_EXPORTS.has(imported)) names.tags.add(spec.local.name);
-      if (imported === 'render') names.render.add(spec.local.name);
+      if (TAG_EXPORTS.has(imported)) add('tags', spec.local);
+      if (imported === 'render') add('render', spec.local);
     }
   }
   return names;
+}
+
+/**
+ * The variable an identifier names, found through scope analysis (null for a global). The rules
+ * compare variables, not spellings: a parameter or local that shadows lit's `html` or the
+ * imported safeUrl is another variable (Codex on #3045, #3046).
+ * @param {any} context @param {any} id
+ */
+function resolveName(context, id) {
+  for (let scope = context.sourceCode.getScope(id); scope; scope = scope.upper) {
+    const variable = scope.set.get(id.name);
+    if (variable) return variable;
+  }
+  return null;
 }
 
 /**
@@ -228,8 +273,11 @@ function litNames(program) {
  */
 function followAlias(node, names) {
   if (node.id.type !== 'Identifier' || !node.init) return;
-  if (isTag(node.init, names)) names.tags.add(node.id.name);
-  else if (isRender(node.init, names)) names.render.add(node.id.name);
+  /** @type {Kind | null} */
+  const kind = isTag(node.init, names) ? 'tags' : isRender(node.init, names) ? 'render' : null;
+  if (!kind) return;
+  names[kind].add(node.id.name);
+  names.vars[kind].add(names.resolve(node.id));
 }
 
 /**
@@ -238,9 +286,10 @@ function followAlias(node, names) {
  * @param {any[]} declarators @param {LitNames} names
  */
 function resolveAliases(declarators, names) {
+  for (const { kind, id } of names.imports) names.vars[kind].add(names.resolve(id));
   let size = -1;
-  while (size !== names.tags.size + names.render.size) {
-    size = names.tags.size + names.render.size;
+  while (size !== names.vars.tags.size + names.vars.render.size) {
+    size = names.vars.tags.size + names.vars.render.size;
     for (const declarator of declarators) followAlias(declarator, names);
   }
 }
@@ -267,22 +316,28 @@ function deferred(names) {
   };
 }
 
-/** @param {any} node @param {Set<string>} locals @param {Set<string>} namespaces @param {(name: string) => boolean} exported */
-const isLitName = (node, locals, namespaces, exported) => (node.type === 'Identifier' && locals.has(node.name))
-  || (node.type === 'MemberExpression' && !node.computed && node.object.type === 'Identifier' && namespaces.has(node.object.name) && exported(node.property.name));
+/**
+ * An identifier that names one of lit's variables of this kind: the spelling first (cheap), then
+ * the variable it resolves to.
+ * @param {any} node @param {Kind} kind @param {LitNames} names
+ */
+const isLitVariable = (node, kind, names) => node?.type === 'Identifier' && names[kind].has(node.name) && names.vars[kind].has(names.resolve(node));
+
+/** @param {any} node @param {Kind} kind @param {LitNames} names @param {(name: string) => boolean} exported */
+const isLitName = (node, kind, names, exported) => isLitVariable(node, kind, names)
+  || (node.type === 'MemberExpression' && !node.computed && isLitVariable(node.object, 'namespaces', names) && exported(node.property.name));
 
 /** @param {any} node @param {LitNames} names */
-const isTag = (node, names) => isLitName(node, names.tags, names.namespaces, (n) => TAG_EXPORTS.has(n));
+const isTag = (node, names) => isLitName(node, 'tags', names, (n) => TAG_EXPORTS.has(n));
 
 /** @param {any} node @param {LitNames} names */
-const isRender = (node, names) => isLitName(node, names.render, names.namespaces, (n) => n === 'render');
+const isRender = (node, names) => isLitName(node, 'render', names, (n) => n === 'render');
 
 /** @param {any} node @param {LitNames} names */
 const isTemplate = (node, names) => node?.type === 'TaggedTemplateExpression' && isTag(node.tag, names);
 
 /** A tag, render() or the namespace itself: what a facade would hand on. @param {any} node @param {LitNames} names */
-const isLitValue = (node, names) => isTag(node, names) || isRender(node, names)
-  || (node?.type === 'Identifier' && names.namespaces.has(node.name));
+const isLitValue = (node, names) => isTag(node, names) || isRender(node, names) || isLitVariable(node, 'namespaces', names);
 
 /** @param {LitNames} names */
 const usesLit = (names) => names.tags.size + names.namespaces.size + names.render.size > 0;
@@ -302,11 +357,11 @@ export const litUnsafe = {
     const reportFacade = (node) => context.report({ node, message: 'LIT-UNSAFE: re-exporting lit\'s tags or render() makes a facade, and the template rules (LIT-URL, LIT-ESC, LIT-CONTAINER, LIT-UNSAFE) do not see the templates of the files that import it. Import them from lit-html directly.' });
     /** @type {LitNames} */
     let names = litNames({ body: [] });
-    /** @type {{ spec: any, local: string }[]} */
+    /** @type {any[]} */
     const ownExports = [];
     const defer = deferred(() => names);
     return {
-      Program(/** @type {any} */ node) { names = litNames(node); },
+      Program(/** @type {any} */ node) { names = litNames(node, context); },
       VariableDeclarator(/** @type {any} */ node) { defer.alias(node); },
       TaggedTemplateExpression(/** @type {any} */ node) {
         defer.later(() => {
@@ -337,7 +392,7 @@ export const litUnsafe = {
           const local = spec.local.name ?? spec.local.value;
           if (source !== null) { if (LIT_CORE.test(source) && (TAG_EXPORTS.has(local) || local === 'render')) reportFacade(spec); }
           // `export { h }` may stand before `const h = html`: decided once every alias is known.
-          else ownExports.push({ spec, local });
+          else ownExports.push(spec);
         }
       },
       ExportDefaultDeclaration(/** @type {any} */ node) {
@@ -345,8 +400,8 @@ export const litUnsafe = {
       },
       'Program:exit'() {
         defer.run();
-        for (const { spec, local } of ownExports) {
-          if (names.tags.has(local) || names.render.has(local) || names.namespaces.has(local)) reportFacade(spec);
+        for (const spec of ownExports) {
+          if (['tags', 'render', 'namespaces'].some((kind) => isLitVariable(spec.local, /** @type {Kind} */ (kind), names))) reportFacade(spec);
         }
       },
       ExportAllDeclaration(/** @type {any} */ node) {
@@ -363,18 +418,11 @@ export const litUrl = {
     /** @type {LitNames} */
     let names = litNames({ body: [] });
     /**
-     * A call of the imported safeUrl(): the name must resolve to the module scope, where the
-     * import lives, not to a parameter or local that shadows it (Codex on #3045).
+     * A call of the imported safeUrl(): the callee resolves to the import's variable, not to a
+     * parameter or local that shadows it (Codex on #3045).
      * @param {any} expression
      */
-    const isSafeUrl = (expression) => {
-      const callee = expression.type === 'CallExpression' ? expression.callee : null;
-      if (callee?.type !== 'Identifier' || !names.safeUrl.has(callee.name)) return false;
-      for (let scope = context.sourceCode.getScope(callee); scope; scope = scope.upper) {
-        if (scope.set.has(callee.name)) return scope.type === 'module';
-      }
-      return false;
-    };
+    const isSafeUrl = (expression) => expression.type === 'CallExpression' && isLitVariable(expression.callee, 'safeUrl', names);
     const defer = deferred(() => names);
     /** @param {any} node */
     const check = (node) => {
@@ -426,7 +474,7 @@ export const litUrl = {
       }
     };
     return {
-      Program(/** @type {any} */ node) { names = litNames(node); },
+      Program(/** @type {any} */ node) { names = litNames(node, context); },
       VariableDeclarator(/** @type {any} */ node) { defer.alias(node); },
       TaggedTemplateExpression(/** @type {any} */ node) { defer.later(() => check(node)); },
       'Program:exit'() { defer.run(); },
@@ -434,13 +482,28 @@ export const litUrl = {
   },
 };
 
+// Calls whose callback returns what lit renders: Array map/flatMap and lit's repeat()/map().
+const VALUE_CALLBACK = new Set(['map', 'flatMap', 'repeat']);
+
+/**
+ * Whether a function between a binding and esc() hands its result to lit: it is an argument of a
+ * VALUE_CALLBACK call, and esc() sits in what it returns (an expression body, or a return
+ * statement).
+ * @param {any} fn @param {any} parent @param {any[]} inner the path below fn down to esc()
+ */
+function rendersResult(fn, parent, inner) {
+  if (parent?.type !== 'CallExpression' || !parent.arguments.includes(fn) || !VALUE_CALLBACK.has(calleeName(parent.callee) ?? '')) return false;
+  // A nested function on the way is checked on its own by the caller.
+  return fn.body.type !== 'BlockStatement' || inner.some((/** @type {any} */ a) => a.type === 'ReturnStatement');
+}
+
 export const litEsc = {
   create(/** @type {any} */ context) {
     /** @type {LitNames} */
     let names = litNames({ body: [] });
     const defer = deferred(() => names);
     return {
-      Program(/** @type {any} */ node) { names = litNames(node); },
+      Program(/** @type {any} */ node) { names = litNames(node, context); },
       VariableDeclarator(/** @type {any} */ node) { defer.alias(node); },
       'Program:exit'() { defer.run(); },
       CallExpression(/** @type {any} */ node) {
@@ -451,12 +514,14 @@ export const litEsc = {
     function checkEsc(node) {
       if (!usesLit(names)) return;
       const ancestors = context.sourceCode.getAncestors(node);
-      // The nearest lit binding around the call, and no function between them: esc()
-      // inside a handler (`@click=${() => toast(esc(x))}`) builds a string for a string
-      // API at click time, not a value lit draws.
+      // The nearest lit binding around the call. A function between them is a handler
+      // (`@click=${() => toast(esc(x))}` builds a string for a string API at click time) unless
+      // it is a callback whose result lit renders (`items.map((i) => esc(i))`, #3050).
       const binding = ancestors.findLastIndex((/** @type {any} */ a, /** @type {number} */ i) => a.type === 'TemplateLiteral'
         && isTemplate(ancestors[i - 1], names) && a.expressions.includes(ancestors[i + 1] ?? node));
-      const inBinding = binding >= 0 && !ancestors.slice(binding + 1).some((/** @type {any} */ a) => /Function/.test(a.type));
+      const path = [...ancestors.slice(binding + 1), node];
+      const inBinding = binding >= 0 && path.every((/** @type {any} */ a, /** @type {number} */ k) => !/Function/.test(a.type)
+        || rendersResult(a, k === 0 ? ancestors[binding] : path[k - 1], path.slice(k + 1)));
       if (inBinding) context.report({ node, message: 'LIT-ESC: esc() inside a lit binding escapes twice - lit sets text, never markup, so the user sees &amp;. Bind the raw value.' });
     }
   },
@@ -504,7 +569,7 @@ export const litContainer = {
     };
     const defer = deferred(() => names);
     return {
-      Program(/** @type {any} */ node) { names = litNames(node); },
+      Program(/** @type {any} */ node) { names = litNames(node, context); },
       VariableDeclarator(/** @type {any} */ node) { defer.alias(node); },
       CallExpression(/** @type {any} */ node) { defer.later(() => call(node)); },
       AssignmentExpression(/** @type {any} */ node) { defer.later(() => assignment(node)); },
