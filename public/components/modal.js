@@ -2616,13 +2616,16 @@ export function openModal({
 /**
  * The handle of one dialog (DialogHandle). It holds the node, not a copy of the
  * state: a question that parks the dialog and gives it back keeps it the same.
- * @param {Element} overlay @param {AbortSignal} signal
+ * @param {Element} overlay
+ * @param {AbortSignal} signal
  * @returns {DialogHandle}
  */
 function _handleOf(overlay, signal) {
   const context = { overlay };
   return Object.freeze({
     signal,
+    // closeModal() reads only `context.overlay` from a context (like isOwnModalOpen);
+    // its parameter type comes from the default `null`, hence the cast.
     close: ({ force = false } = {}) => closeModal({ force, context: /** @type {any} */ (context) }),
     isOpen: () => isOwnModalOpen(context),
   });
