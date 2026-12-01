@@ -553,7 +553,7 @@
     "test:oidc-contact": "node --experimental-test-module-mocks --test test/test-oidc-contact.js",
     "test:oidc-error-log": "node --test test/test-oidc-error-log.js",
     "test:oidc-redirect-uri": "node --test test/test-oidc-redirect-uri.js",
-    "test:homeassistant-auth": "node --test test/test-homeassistant-auth.js",
+    "test:homeassistant-auth": "node --experimental-test-module-mocks --test test/test-homeassistant-auth.js",
     "test:oidc-token-auth": "node --test test/test-oidc-token-auth.js",
     "test:oidc-email-link": "node --experimental-test-module-mocks --test test/test-oidc-email-link.js",
     "test:family-contacts": "node test/test-family-contacts.js",
