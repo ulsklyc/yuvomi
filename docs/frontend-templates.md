@@ -1,0 +1,94 @@
+# Frontend templates with lit-html
+
+How Yuvomi draws a component with [lit-html](https://lit.dev/docs/libraries/standalone-templates/) instead of markup strings. The first user is the quick-links manager (`public/components/quick-links-manager.ts`); Phase 4 moves the other dialogs one at a time. Everything below is either held by a lint rule (seen red against a fixture) or by a browser test; the rule or test is named with each convention.
+
+lit-html is a template library, not a framework: no virtual DOM, no components, no build step of its own. It is pinned exactly (`package.json`, `IMPORTED_PACKAGES` in `test/test-vendor-policy.js`) and bundled by Vite like any other import.
+
+## Why: the template is the escaping
+
+lit-html parses only the static strings of a template literal as HTML. Every `${...}` is a value: text, an attribute, a property or an event listener. A user's name bound as `${link.name}` is set as text and can never become markup. That replaces `esc()` for everything a template draws (the manager went from 32 `esc(` calls to 0).
+
+Four spellings take that guarantee back. Each is a hard lint rule under `public/**` (`scripts/oxlint-rules/lit-template.mjs`, fixtures under `test/fixtures/lint/lit-*`, `npm run test:lint-baseline`).
+
+| Rule | Red | Do instead |
+|---|---|---|
+| `LIT-UNSAFE` | `unsafeHTML`, `unsafeSVG`, `unsafeMathML`, `unsafeStatic`, anything from `lit-html/static.js` | bind the value, or build the node and bind it (see "Foreign markup" below) |
+| `LIT-URL` | a binding that starts the value of a URL attribute (`href`, `src`, `action`, `formaction`, `xlink:href`, `poster`, ...), quoted or not, attribute or property; any binding to an inline handler attribute (`onclick=${...}`) | `href=${safeUrl(link.url)}`; events as `@click=${fn}` |
+| `LIT-ESC` | `esc()` inside a binding: lit escapes once more, the user sees `&amp;` | bind the raw value |
+| `LIT-CONTAINER` | a second writer (`append`, `replaceChildren`, `insertAdjacentHTML`, `textContent =`, ...) on an element given to `render()` in the same file | give what sits beside lit's content an element of its own |
+
+The `innerHTML`/`outerHTML` ban (hook, `HTML-STRING-WRITE`, `test:frontend-audit`) still holds everywhere.
+
+## URLs: `safeUrl()`
+
+lit sets an attribute value as it is and does not filter `javascript:`. `safeUrl()` (`public/utils/safe-url.ts`) parses with the WHATWG URL parser and lets through `http:`, `https:`, `mailto:`, `tel:` and relative URLs; everything else becomes `about:blank`. The server stores quick-link URLs normalized to http(s); `safeUrl()` is the gate at the binding all the same, so a value from an older version, an import or another field cannot run script.
+
+A value that starts with static text (`href="/links/${id}"`) is not checked by `LIT-URL`: the scheme is already fixed by the template.
+
+## Who owns a container
+
+`render(template, container)` makes lit the only writer of `container`. lit keeps markers (comments) inside it and finds its parts by them on the next render; another writer moves or removes them and the next render throws or draws in the wrong place (`LIT-CONTAINER`).
+
+When a container must hold more than lit's content, lit gets a host of its own:
+
+```ts
+const host = document.createElement('div');
+host.className = 'renderer-host';           // display: contents (layout.css)
+const footer = document.createElement('div');
+body.append(host, footer);                   // the body has two children...
+render(view.body(), host);                   // ...and lit owns only the host
+render(view.footer(), footer);
+```
+
+`.renderer-host` adds no box, so the parent's flex or grid still spaces lit's nodes. A child combinator (`.modal-panel__body > x`) does not see through it; use a descendant selector there.
+
+## One render path per state change
+
+A component keeps its state in memory (`state.items`, `state.savedIds`, ...) and has one function that draws it. Every change updates the state and calls that function; nothing reads state back from the DOM, and nothing rebuilds the component by calling its opener again. `test:quick-links-browser` counts the rebuilds per state change with a `MutationObserver` (plan K3).
+
+Lists use `repeat(items, (item) => item.id, (item) => html`...`)` with a stable key, so a row keeps its DOM node (and its focus) across renders. A list without a key reuses nodes by position and moves the focus to a different row.
+
+## Form fields: `live()` and the value follows the input
+
+A field the user types into is bound as a property with `live()`: `.value=${live(state.url)}`. The state follows every `input` event. Without `live()`, lit compares with the value it set last time and keeps an edited field when the state did not change; without the `input` handler, the next render (a colour pick, a symbol) puts the old value back. `test:quick-links-browser` holds that a typed value survives a render.
+
+Do not bind `value=` as an attribute on a field: it sets the default value, not the current one.
+
+## Text and i18n
+
+`t('key')` is bound as text: `${t('quickLinks.add')}`, never `esc(t(...))`. Attributes are quoted (`aria-label="${t('...')}"`); `test:control-dialect` reads quoted attribute bindings. Property, boolean and event bindings (`.value=`, `?hidden=`, `@click=`) stay unquoted.
+
+A `style` binding takes only values the schema already restricts (the quick-link colour is `#RRGGBB` in `server/openapi/schemas.js`); a free-text value never goes into `style`.
+
+## Foreign markup
+
+Code that only exists as a markup string (the shared colour picker, `utils/color-picker.js`) enters a template as one node: the string is parsed into a holder with `insertAdjacentHTML` - the same escaping rules as any string markup - and the node is bound as a child value. lit owns the slot, the helper owns its subtree. Icons are nodes as well, bound inside `guard()` so they are created once.
+
+## The dialog: `mount` and the signal
+
+A dialog drawn by lit opens with `openModal({ mount(body, lifecycle) { ... } })` instead of `content`. `mount` runs with the empty body in the document (once per open, and again when a pane switch draws a new body), before the dialog lifts the footer, draws the icons, plans the first focus and takes the dirty base, so all of them see the drawn body.
+
+`lifecycle.signal` (an `AbortSignal`) falls when the dialog closes, is replaced by a newer dialog, or the page goes. Everything that hangs on the dialog listens to it:
+
+- a fetch whose answer would draw into the dialog takes `{ signal }`, or checks `signal.aborted` before it draws;
+- the draw function returns early once the signal fell;
+- on abort, each root part from `render()` is disconnected (`part.setConnected(false)`); the DOM stays for the exit animation and leaves with the overlay.
+
+A dialog that opens after an answer (save, then show the list again) takes `beginModalOpen()`, so a newer open wish wins over an older answer. The token API it replaces (`captureOpenContext()` / `isModalContextCurrent()`) is a sinking baseline (`MODAL-TOKEN`); new code uses the signal. `captureModalContext()` with `closeModal({ context })` and `isOwnModalOpen()` stay for "is this still my dialog" (#1997) until Phase 4 gives them a signal-based successor.
+
+## Focus and ARIA
+
+After a change the focus goes where the WAI-ARIA Authoring Practices put it for a list: back to the row that was edited, after a delete to the next row, else the previous one, else the "add" button. `repeat()` moves rows with `insertBefore`; a moved focused element loses the focus, so the draw function puts it back on the element that had it (`drawKeepingFocus`). Labels that carry a position (`aria-label` of a drag handle) are part of the template and follow the state. `test:dialog-a11y-browser` runs axe over the manager and its form.
+
+## Sortable lists: `rendererOwned`
+
+SortableJS moves the dragged row in the DOM itself; `repeat()` keeps two markers around each row and moves rows only by them. `makeSortable(list, { rendererOwned: true, onEnd })` (`public/utils/sortable.js`) puts the row back where it was picked up before `onEnd`, and the caller draws the new order from its state (the same pattern as SortableJS' Vue binding). Without it, the next drag moves the wrong rows (`test:quick-links-browser`, counter-checked red without the option).
+
+## Tests run in a browser
+
+lit-html needs a real DOM; `test/mini-dom.js` is not one. A component drawn by lit is tested in a browser suite on the built app (`test:quick-links-browser`, `test:modal-signal-browser`, `test:dialog-a11y-browser`, all in the CI job `fasting-browser` and in `test:document-guards`) or in the component harness (`test:component-harness`). Node suites that read markup strings do not cover it.
+
+## Not covered by a rule
+
+- A template whose expression sits where a tag or attribute name belongs, inside `<template>`, `<textarea>` or a comment: lit throws in development and does nothing useful in production. `eslint-plugin-lit` (`binding-positions`, `no-invalid-html`, `no-duplicate-template-bindings`) runs under oxlint's JS plugins and would hold it; adding it is a dev dependency decision of its own.
+- `esc()` called in a helper whose result is then bound, a container reached under an alias, a dynamic `import()` of an unsafe directive. The head of `scripts/oxlint-rules/lit-template.mjs` lists what the rules do not see.
