@@ -78,7 +78,7 @@ import {
   restoreScrollPorts,
   noteRestoringScroll,
 } from '/utils/scroll-restore.js';
-import { openModal, confirmModal, closeModal, bindModalsToPage } from '/components/modal.js';
+import { openModal, confirmModal, closeModal, bindModalsToPage, leaveModalRoute } from '/components/modal.js';
 import { createDisplaySettingsSync } from '/utils/display-settings-sync.js';
 import { armScreensaver, disarmScreensaver } from '/components/photo-screensaver.js';
 import { installPopoverMenus } from '/utils/popover-menu.js';
@@ -927,7 +927,7 @@ const offlineSession = createOfflineSession({
 const navigate = createNavigate(routerState, {
   ROUTES, allRoutes, unknownPathDetour, publicPathDetour, detourPaths, canAccessNavModule,
   location, history, window, document,
-  hasLeaveGuard, mayLeave, whenHistorySettled, consumeOverlayMarker,
+  hasLeaveGuard, mayLeave, whenHistorySettled, consumeOverlayMarker, leaveModalRoute,
   auth: startHandoff.auth, syncPreferencesOnce, startSessionPolling, loadReminderStyles, initReminders, initPush: initPushAndReport,
   armScreensaver, forgetSessionState,
   holdOfflineSession: () => offlineSession.start(),

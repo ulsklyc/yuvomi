@@ -112,6 +112,7 @@ export function createNavigateHarness({
     mayLeave: async (path) => { log.leaveAsked.push(path); return leaveGuard(); },
     whenHistorySettled: async () => {},
     consumeOverlayMarker: () => false,
+    leaveModalRoute: () => {},
     // ── Sitzung ──
     auth: {
       me: async () => {
