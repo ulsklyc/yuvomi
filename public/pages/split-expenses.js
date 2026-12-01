@@ -21,9 +21,9 @@ import { renderSkeletonList } from '/utils/skeleton.js';
 import { formatMoney, amountPlaceholder, toAmountDecimalString, amountInputProblem, amountToInput, toStoredNumber } from '/utils/money.js';
 // Der Satz zu einem Grund: derselbe Baustein wie in jedem Betragsfeld (D1).
 import { amountProblemText } from '/utils/amount-field.js';
-import { todayKey } from '/utils/date.js';
-import { nextRunNotBefore } from '/utils/interval-date.js';
-import { zonedDateKey } from '/utils/timezone.js';
+import { todayKey } from '/shared/date.js';
+import { nextRunNotBefore } from '/shared/interval-date.js';
+import { zonedDateKey } from '/shared/timezone.js';
 import { wireTablist } from '/utils/tablist.js';
 import { attachSegmentIndicator } from '/utils/segment-indicator.js';
 import { findPageFab } from '/utils/fab.js';

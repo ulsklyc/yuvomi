@@ -47,7 +47,7 @@ Object.defineProperty(globalThis, 'navigator', { value: { languages: ['de'], lan
 
 const i18n = await import('/i18n.js');
 await i18n.initI18n();
-const tz = await import('/utils/timezone.js');
+const tz = await import('/shared/timezone.js');
 const fmt = await import('/utils/date-format.js');
 
 const ZONE = process.env.TZ || 'UTC';

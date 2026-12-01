@@ -755,7 +755,7 @@ test('Nacht: die Aufgaben unter den Gesichtern senken sich mit, der Haken gibt s
 // --------------------------------------------------------------------------
 
 const { dashboardRequest, dashboardQueryFiltersCounts } = await import('../public/utils/dashboard-widgets.js');
-const tzClient = await import('/utils/timezone.js');
+const tzClient = await import('/shared/timezone.js');
 
 async function overview(userId, query = '') {
   viewer = userId;

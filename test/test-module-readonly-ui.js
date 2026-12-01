@@ -984,7 +984,7 @@ test('eine Geld-Anfrage in der Liste: Betrag in Geld, nicht in Punkten - und nur
 // Server-Betrag - mit dem ECHTEN Parser des Servers und fuer JEDE waehlbare
 // Waehrung, nicht fuer drei Beispiele.
 test('Taschengeld: ein Betrag ueberlebt den Rundlauf durch das Feld, in jeder waehlbaren Waehrung', async () => {
-  const { CURRENCY_CODES } = await import('../public/utils/currency-codes.js');
+  const { CURRENCY_CODES } = await import('../public/shared/currency-codes.js');
   const { minorUnit, parseMoneyToMinor } = await import('../server/services/split-expenses.js');
   const { toDecimalString, currencyFractionDigits } = await import('../public/utils/money.js');
   assert.ok(CURRENCY_CODES.length >= 20, 'die Liste der Waehrungen ist da');

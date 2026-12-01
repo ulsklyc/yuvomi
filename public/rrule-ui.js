@@ -6,7 +6,7 @@
 
 import { t, formatDateInput, parseDateInput, isDateInputValid } from '/i18n.js';
 import { dateText } from '/utils/date-format.js';
-import { hasExplicitZone, isValidTimeZone, wallTimeValue } from '/utils/timezone.js';
+import { hasExplicitZone, isValidTimeZone, wallTimeValue } from '/shared/timezone.js';
 import { formSwitchRowHtml } from '/settings/components.js';
 
 const FREQ_OPTIONS = () => [

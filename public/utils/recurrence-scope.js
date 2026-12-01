@@ -9,8 +9,8 @@
  * Request-Auswahl bleiben DOM-frei testbar.
  */
 
-import { parseLocalDateKey, addLocalDays } from './date.js';
-import { isValidTimeZone, zonedFields } from './timezone.js';
+import { parseLocalDateKey, addLocalDays } from '../shared/date.js';
+import { isValidTimeZone, zonedFields } from '../shared/timezone.js';
 
 const DATE_KEY_RE = /^\d{4}-\d{2}-\d{2}/;
 

@@ -539,7 +539,7 @@ test('the own frontend: an empty member list stays refused with invalid_order, a
 // ── The schema's lists and patterns against their one source ────────────────
 
 const { buildOpenApiSpec } = await import('../server/openapi.js');
-const { DISPLAY_IDLE_STEPS } = await import('../public/utils/display-device-settings.js');
+const { DISPLAY_IDLE_STEPS } = await import('../public/shared/display-device-settings.js');
 const { SCREENSAVER_PHOTO_ID } = await import('../server/display-scopes.js');
 const { DATE_PATTERN } = await import('../server/utils/datetime-pattern.js');
 const SPEC = buildOpenApiSpec();

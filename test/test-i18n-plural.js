@@ -456,8 +456,8 @@ const ONE_WITHOUT_COUNT = {
   'settings.healthPreventionIntervalMonths': { min: 1, where: 'public/settings/pages/modules-health.js typeIntervalLabel' },
   'settings.healthPreventionIntervalYears': { min: 1, where: 'public/settings/pages/modules-health.js typeIntervalLabel' },
   // health-cycle.js: source 'history' erst ab MIN_HISTORY_GAPS Luecken, count = Perioden >= 2.
-  'health.cycle.stats.source.history': { min: 2, where: 'public/utils/health-cycle.js source/count' },
-  'health.cycle.stats.source.historyOther': { min: 2, where: 'public/utils/health-cycle.js source/count' },
+  'health.cycle.stats.source.history': { min: 2, where: 'public/shared/health-cycle.js source/count' },
+  'health.cycle.stats.source.historyOther': { min: 2, where: 'public/shared/health-cycle.js source/count' },
   // server/db.js: cycle_length INTEGER NOT NULL CHECK (cycle_length BETWEEN 1 AND 366).
   'schedule.cycleDaysHint': { min: 1, max: 366, where: 'server/db.js shift_patterns.cycle_length CHECK' },
 };
@@ -682,7 +682,7 @@ test('Arabisch: die Tageszaehler waehlen Dual und many statt der few-Form', asyn
 // geteilte Helfer MIT der echten t() UND dass beide Aufrufer ihn nehmen - ein
 // Helfer, den niemand ruft, misst nichts.
 test('Vorrat: die Einheit flektiert mit der Menge, auch in Bruchzahlen', async () => {
-  const { pantryQuantityLabel, PANTRY_UNITS } = await import('../public/utils/pantry-units.js');
+  const { pantryQuantityLabel, PANTRY_UNITS } = await import('../public/shared/pantry-units.js');
   const fmt = (locale) => (n) => new Intl.NumberFormat(locale, { maximumFractionDigits: 2 }).format(n);
   await setLocale('de');
   assert.equal(pantryQuantityLabel(6, 'can', { t, formatNumber: fmt('de') }), '6 Dosen');

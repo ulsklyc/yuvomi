@@ -81,6 +81,30 @@ test('control: the same diff passes on a train day', () => {
   assert.match(r.out, /Oberflaechen-Zug, 1 Oberflaechen-Datei/);
 });
 
+// Phase 4 moved browser code into new folders the train must name: B1 the modules shared with the
+// server (public/shared/, out of public/utils/), B2 the shell the pages import (public/shell/).
+for (const [dir, file, step] of [['shared', 'date.js', 'B1'], ['shell', 'navigation.ts', 'B2']]) {
+  test(`public/${dir}/ (phase 4, ${step}) rides the interface train`, () => {
+    const own = tempDir(`yuvomi-cadence-${dir}-`);
+    const run = (/** @type {string[]} */ args) => execFileSync('git', [
+      '-c', 'user.name=Cadence Test', '-c', 'user.email=cadence@example.invalid',
+      '-c', 'commit.gpgsign=false', '-c', 'tag.gpgsign=false', '-c', 'core.hooksPath=/dev/null', ...args,
+    ], { cwd: own, env: { ...env, GIT_AUTHOR_DATE: OLD_DATE, GIT_COMMITTER_DATE: OLD_DATE }, encoding: 'utf8' });
+    run(['init', '-q', '-b', 'main']);
+    writeFileSync(join(own, 'README.md'), 'fixture\n');
+    run(['add', 'README.md']);
+    run(['commit', '-q', '-m', 'base']);
+    run(['tag', 'v0.0.1']);
+    mkdirSync(join(own, 'public', dir), { recursive: true });
+    writeFileSync(join(own, 'public', dir, file), 'export const day = 1;\n');
+    run(['add', `public/${dir}/${file}`]);
+    run(['commit', '-q', '-m', `${dir} change`]);
+    const res = spawnSync(process.execPath, [SCRIPT, '--since', 'v0.0.1', '--day', '4'], { cwd: own, env, encoding: 'utf8' });
+    assert.equal(res.status, 1, `${res.stdout}\n${res.stderr}`);
+    assert.ok(`${res.stdout}\n${res.stderr}`.includes(`public/${dir}/${file}`), 'the refusal names the file');
+  });
+}
+
 test('track 2: a second release on the same day is refused', () => {
   const r = cadence(...SERVER_ONLY, '--day', '4');
   assert.equal(r.code, 1, r.out);

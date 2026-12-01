@@ -26,7 +26,7 @@ import {
   KOREAN_PARTICLE_FORMS,
   buildFormPattern,
   resolveKoreanParticles,
-} from '../public/utils/korean-particles.js';
+} from '../public/shared/korean-particles.js';
 import { REMINDER_ORIGINS } from '../server/services/notifications.js';
 
 const LOCALE_DIR = new URL('../public/locales/', import.meta.url);
@@ -369,7 +369,7 @@ test('Guard: ko.json enthaelt keine Doppelform, die der Aufloeser nicht kennt', 
       if (!KNOWN.has(form)) unknown.push(`${key}: ${form}`);
     }
   }
-  assert.deepEqual(unknown, [], 'neue Doppelform: in public/utils/korean-particles.js aufnehmen oder ausschreiben');
+  assert.deepEqual(unknown, [], 'neue Doppelform: in public/shared/korean-particles.js aufnehmen oder ausschreiben');
 });
 
 test('Guard: zaehlt im Bestand genau die bekannten Formen (kein blinder Scanner)', () => {

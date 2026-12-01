@@ -11,7 +11,7 @@ const log = createLogger('CardDAV');
 
 import * as db from '../db.js';
 import { withTx } from '../db/tx.ts';
-import { composeDisplayName, normalizeNameParts } from '../../public/utils/contact-name.js';
+import { composeDisplayName, normalizeNameParts } from '../../public/shared/contact-name.js';
 import { toE164, defaultCountryFromConfig } from '../utils/phone.js';
 import { mayChangeContactEmails } from './contact-identity.js';
 import { sameCredentialOrigin } from '../utils/credential-origin.js';

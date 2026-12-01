@@ -192,7 +192,7 @@ test('die Kennzahlen-Reihe hat eine Ueberschrift', () => {
 // ── Re-Critique 2026-09-27 (R8): Ziele, die luegen oder schweigen ─────────────
 
 const { familyManageHref, customizeHasChanges, todayMoreRoute, renderDashboardOverview, renderTodayCockpit } = __test;
-const { toLocalDateKey } = await import('../public/utils/date.js');
+const { toLocalDateKey } = await import('../public/shared/date.js');
 const { readFile } = await import('node:fs/promises');
 const dashboardSource = await readFile(new URL('../public/pages/dashboard.js', import.meta.url), 'utf8');
 

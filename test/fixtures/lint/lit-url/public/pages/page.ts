@@ -74,3 +74,10 @@ export const silent = [
   svg`<a><animate attributeName="href" to=${safeUrl(link.url)} dur="1s"></animate></a>`,
   svg`<a><animate attributeName="opacity" values=${link.name} dur="1s"></animate></a>`,
 ];
+
+// Silent (#3046): a parameter that shadows lit's tag, and a name that is an alias of lit's tag
+// only in another function, are not lit.
+type Tag = (strings: TemplateStringsArray, ...values: unknown[]) => string;
+export function shadowTag(h: Tag) { return h`<a href=${link.url}>x</a>`; }
+export function aliasHere() { const local = h; return local`<a href=${safeUrl(link.url)}>x</a>`; }
+export function aliasThere(local: Tag) { return local`<a href=${link.url}>x</a>`; }

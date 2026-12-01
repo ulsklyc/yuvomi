@@ -18,7 +18,7 @@ import { startTestServer, cookieHeader } from './server-ready.js';
 import { CLIENT_OPERATIONS } from './openapi-client-operations.js';
 import { responseValidator } from './openapi-response-validator.js';
 import { buildOpenApiSpec } from '../server/openapi.js';
-import { toLocalDateKey } from '../public/utils/date.js';
+import { toLocalDateKey } from '../public/shared/date.js';
 
 const { baseUrl: BASE } = await startTestServer({
   name: 'openapi-client-responses',

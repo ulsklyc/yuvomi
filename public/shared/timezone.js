@@ -340,7 +340,7 @@ export function zonedTimeKey(value) {
  * Der Kalendertag, der für diesen Haushalt gerade „heute" ist.
  *
  * Das Gegenstück zu `todayKey(database)` auf dem Server. `toLocalDateKey()` aus
- * public/utils/date.js bleibt daneben bestehen und ist etwas anderes: ein
+ * public/shared/date.js bleibt daneben bestehen und ist etwas anderes: ein
  * KONVERTER von einem `Date` der Browser-Wanduhr auf einen Key. Die beiden dürfen
  * nicht verschmelzen - `parseLocalDateKey`/`toLocalDateKey` bilden ein Paar, das
  * seinen Schlüssel unverändert zurückgeben muss, und das tut es nur, wenn beide

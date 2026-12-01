@@ -18,8 +18,8 @@ import { pageToolsMenuHtml, pageToolsActionEl, popoverMenuHtml, installPopoverMe
 import { parseVCards } from '/utils/vcard.js';
 import { birthDateText, birthDateFieldHtml, wireBirthDateField } from '/utils/birth-date.js';
 import { getReadableTextColor, AVATAR_FALLBACK_COLOR } from '/utils/color.js';
-import { composeDisplayName, contactSortKey, splitDisplayName } from '/utils/contact-name.js';
-import { CONTACT_PHONE_MAX_LENGTH } from '/utils/contact-limits.js';
+import { composeDisplayName, contactSortKey, splitDisplayName } from '/shared/contact-name.js';
+import { CONTACT_PHONE_MAX_LENGTH } from '/shared/contact-limits.js';
 import { getPhoneFormatter, createAsYouType, countryFromRegion } from '/utils/phone.js';
 import { emptyStateHTML, searchEmptyHTML } from '/utils/empty-state.js';
 import { splitViewDetailHtml, mountMasterDetail, setSelectionBulk } from '/utils/master-detail.js';

@@ -9,7 +9,7 @@ import * as db from '../../db.js';
 import { withTx } from '../../db/tx.ts';
 import { str, oneOf, num, color as validateColor, MAX_SHORT } from '../../api/formats.ts';
 import { resyncSubscriptionBookings } from '../subscriptions.js';
-import { CURRENCY_CODES } from '../../../public/utils/currency-codes.js';
+import { CURRENCY_CODES } from '../../../public/shared/currency-codes.js';
 import {
   budgetFilter, listAccounts, netWorthSummary, accountGoneFor, ACCOUNT_SHELL, ACCOUNT_TYPE_KEYS, nextAccountSortOrder, cents, refusal, refusals, refuse,
 } from './helpers.js';

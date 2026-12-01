@@ -18,6 +18,7 @@ import {
 } from './dialog-grammar.js';
 import { lateModalCalls } from './late-modal-close.js';
 import { reloadsAfterWrite } from './reload-after-write.js';
+import { pageSourceFiles } from './page-files.js';
 
 const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8').replace(/\r/g, '');
 
@@ -831,7 +832,7 @@ test('install prompt waits for initial translations before rendering text', () =
 });
 
 test('date helpers produce local YYYY-MM-DD keys without toISOString slicing', async () => {
-  const { toLocalDateKey } = await import('../public/utils/date.js');
+  const { toLocalDateKey } = await import('../public/shared/date.js');
   const date = new Date(2026, 4, 24, 2, 30, 0);
   assert.equal(toLocalDateKey(date), '2026-05-24');
 });
@@ -2745,8 +2746,7 @@ test('wer an der Frische haengt UND offline gecacht wird, liest ueber getWithSou
   assert.ok(whitelist, 'API_CACHE_WHITELIST in sw.js nicht gefunden - der Guard liest ins Leere');
   const cached = [...whitelist.matchAll(/'([^']+)'/g)].map((m) => m[1]);
 
-  const seiten = readdirSync(new URL('../public/pages/', import.meta.url))
-    .filter((f) => f.endsWith('.js'));
+  const seiten = pageSourceFiles();
 
   const verletzt = [];
   const ungeprueft = [];
@@ -5209,10 +5209,8 @@ test('der Zustand „keine Einkaufsliste" hat genau eine Antwort', () => {
   assert.match(helper, /isModuleDisabled\?\.\('shopping'\)/,
     'ist der Einkauf abgeschaltet, wäre der Ausweg eine Sackgasse - dann entfällt er');
 
-  const pagesDir = new URL('../public/pages/', import.meta.url);
   let checked = 0;
-  for (const entry of readdirSync(pagesDir)) {
-    if (!entry.endsWith('.js')) continue;
+  for (const entry of pageSourceFiles()) {
     const source = read(`../public/pages/${entry}`);
     for (const url of transferCalls(source)) {
       if (isConfirmedTransfer(url)) continue;
@@ -5230,8 +5228,7 @@ test('der Zustand „keine Einkaufsliste" hat genau eine Antwort', () => {
   // keine Liste UND steht auf der Fläche, auf der er eine anlegt - beide tragen
   // ihren eigenen Anlege-CTA und sind keine Vorbedingung eines Transfers.
   const ownEmptyStates = new Set(['shopping.noLists', 'dashboard.noShoppingLists']);
-  for (const entry of readdirSync(pagesDir)) {
-    if (!entry.endsWith('.js')) continue;
+  for (const entry of pageSourceFiles()) {
     for (const [, key] of read(`../public/pages/${entry}`)
       .matchAll(/t\('([a-zA-Z]+\.(?:noShoppingLists|noLists))'/g)) {
       assert.ok(
@@ -5329,9 +5326,7 @@ test('jeder Ein-Tipp-Transfer in eine fremde Liste ist rücknehmbar', () => {
 
   // Seitenbestand: jeder Transfer meldet über den geteilten Baustein - damit
   // erbt er Standzeit, Tab-Zahl und Rücknahme, statt sie je Modul zu setzen.
-  const pagesDir = new URL('../public/pages/', import.meta.url);
-  for (const entry of readdirSync(pagesDir)) {
-    if (!entry.endsWith('.js')) continue;
+  for (const entry of pageSourceFiles()) {
     const source = read(`../public/pages/${entry}`);
     for (const url of transferCalls(source)) {
       if (url.endsWith('import-shopping')) continue;
@@ -5687,8 +5682,7 @@ test('jede Sammelaktions-Pille gibt ihre Zahl an eine Kapsel weiter', () => {
     return out;
   };
 
-  const pages = readdirSync(new URL('../public/pages/', import.meta.url))
-    .filter((f) => f.endsWith('.js'))
+  const pages = pageSourceFiles()
     .map((f) => [f, read(`../public/pages/${f}`)])
     .filter(([, src]) => /from '\/utils\/bulk-pill\.js'/.test(src) && /setBulkPill\(/.test(src));
 
@@ -5796,8 +5790,7 @@ test('eine destruktive Sammelaktion fragt zurück, bevor sie ausführt', () => {
   // die Oberfläche spricht 24 Sprachen, der Quelltext genau eine.
   const DESTRUKTIV = /\bt\(\s*['"][^'"]*\.(delete|remove|clear|destroy)[^'"]*['"]|\bt\(\s*['"]common\.delete['"]/i;
 
-  const pages = readdirSync(new URL('../public/pages/', import.meta.url))
-    .filter((f) => f.endsWith('.js'))
+  const pages = pageSourceFiles()
     .map((f) => [f, read(`../public/pages/${f}`)])
     .filter(([, src]) => /from '\/utils\/bulk-pill\.js'/.test(src) && /setBulkPill\(/.test(src));
 
@@ -6032,7 +6025,7 @@ test('eine Zeile wiederholt die geteilte Grammatik nicht', () => {
 
   // Was steht im Markup neben `list-row`? Genau das sind die Zeilen-Klassen.
   const begleiter = new Set();
-  for (const file of readdirSync(new URL('../public/pages/', import.meta.url)).filter((f) => f.endsWith('.js'))) {
+  for (const file of pageSourceFiles()) {
     const src = read(`../public/pages/${file}`);
     for (const m of src.matchAll(/class="([^"]*\blist-row\b[^"]*)"/g)) {
       for (const cls of m[1].split(/\s+/)) {
@@ -6085,7 +6078,7 @@ test('eine Zeile wiederholt die geteilte Grammatik nicht', () => {
  * Zeilenklasse fuer etwas, das keine Zeile ist.
  */
 test('eine Seite mit Zeilenliste hat auch geteilte Zeilen', () => {
-  for (const file of readdirSync(new URL('../public/pages/', import.meta.url)).filter((f) => f.endsWith('.js'))) {
+  for (const file of pageSourceFiles()) {
     const src = read(`../public/pages/${file}`);
     if (!/class="[^"]*\blist-rows\b/.test(src)) continue;
     assert.match(src, /class="[^"]*\blist-row\b/,
@@ -9918,7 +9911,9 @@ test('module accent is recomputed on every runtime theme switch', () => {
   assert.match(router, /applyModuleAccentForRoute\(route\)/, 'navigate() must use the helper');
 
   // 3. Expliziter Theme-Wechsel (window.yuvomi.applyTheme) berechnet neu.
-  const applyTheme = router.match(/applyTheme:\s*\(value\) => \{[\s\S]*?\n {2}\},/);
+  // Since B2 (phase 4) the switch is a named function the router registers with public/shell/theme.ts.
+  assert.match(router, /registerTheme\(\{[\s\S]*?\bapplyTheme: applyChosenTheme,/, 'expected applyChosenTheme to be the registered applyTheme');
+  const applyTheme = router.match(/\nfunction applyChosenTheme\(value\) \{[\s\S]*?\n\}/);
   assert.ok(applyTheme, 'expected the applyTheme export');
   assert.match(
     applyTheme[0],
@@ -10002,7 +9997,9 @@ test('the standalone status bar colour is recomputed on a runtime theme switch t
   );
 
   // Beide Umschaltwege ziehen nach - derselbe Anspruch wie beim Modul-Akzent.
-  const applyTheme = router.match(/applyTheme:\s*\(value\) => \{[\s\S]*?\n {2}\},/);
+  // Since B2 (phase 4) the switch is a named function the router registers with public/shell/theme.ts.
+  assert.match(router, /registerTheme\(\{[\s\S]*?\bapplyTheme: applyChosenTheme,/, 'expected applyChosenTheme to be the registered applyTheme');
+  const applyTheme = router.match(/\nfunction applyChosenTheme\(value\) \{[\s\S]*?\n\}/);
   assert.ok(applyTheme, 'expected the applyTheme export');
   assert.match(
     applyTheme[0],
@@ -10187,9 +10184,8 @@ test('search fields keep visible labels after users enter a query', () => {
     // Icon-Reveal-Leiste, kein Client-Filter (siehe utils/page-search.js).
     'calendar.js',
   ]);
-  const pagesDir = new URL('../public/pages/', import.meta.url);
-  for (const entry of readdirSync(pagesDir)) {
-    if (!entry.endsWith('.js') || documentedExceptions.has(entry)) continue;
+  for (const entry of pageSourceFiles()) {
+    if (documentedExceptions.has(entry)) continue;
     const source = read(`../public/pages/${entry}`);
     if (!/type=['"]search['"]|\.type\s*=\s*['"]search['"]/.test(source)) continue;
     assert.match(
@@ -13481,7 +13477,6 @@ test('Eine Wischgeste, die löscht, hat einen Rückgängig-Weg', () => {
   // GRENZE: eine Löschgeste ohne `--delete` in ihrer Rollenklasse sieht er
   // nicht. Das ist derselbe Anker, den die Wisch-Semantik-Tabelle benutzt -
   // wer eine Rolle ohne ihre Rollenklasse baut, bricht schon die Achsen-Regel.
-  const pagesDir = new URL('../public/pages/', import.meta.url);
   const seen = [];
 
   // Eine Bestätigung zählt nur als Rückweg, wenn sie als destruktiv AUFTRITT.
@@ -13489,7 +13484,7 @@ test('Eine Wischgeste, die löscht, hat einen Rückgängig-Weg', () => {
   // Bestätigungstaste ist das, was den Rückweg für den Nutzer erkennbar macht.
   const guardsDestructively = (body) => /confirmModal\s*\(/.test(body) && /danger:\s*true/.test(body);
 
-  for (const file of readdirSync(pagesDir).filter((name) => name.endsWith('.js'))) {
+  for (const file of pageSourceFiles()) {
     const source = read(`../public/pages/${file}`);
 
     const actions = [];
@@ -14689,8 +14684,7 @@ test('one page-head title scale, owned by the shell', () => {
 // siebzehn teilen.
 // --------------------------------------------------------------------------
 test('the collapsing header is wired once, by the shell', () => {
-  const pageFiles = readdirSync(new URL('../public/pages/', import.meta.url))
-    .filter((name) => name.endsWith('.js'));
+  const pageFiles = pageSourceFiles();
   const offenders = [];
   for (const name of pageFiles) {
     const js = read(`../public/pages/${name}`);
@@ -16047,7 +16041,7 @@ test('offline.html declares only colours named in the DESIGN.md palette', () => 
 test('a row body that wraps the whole row carries no aria-label and no block elements', () => {
   const ROW_BODY = 'list-row__main--interactive';
   const BLOCK_IN_BUTTON = /<(h[1-6]|p|div)[\s>]/;
-  const pages = readdirSync(new URL('../public/pages/', import.meta.url)).filter((f) => f.endsWith('.js'));
+  const pages = pageSourceFiles();
   const offenders = [];
   let markupSeen = 0;
   let domSeen = 0;
@@ -16580,7 +16574,7 @@ test('die Herkuenfte des Erinnerungs-Toasts sind die entity_type des Servers', (
 // einem anderen, und keiner der beiden Tage ist erklaerbar.
 //
 // Geteilt werden koennen sie nicht: public/utils/pantry-status.js und
-// public/utils/inventory-warranty.js importieren `/utils/date.js` als
+// public/utils/inventory-warranty.js importieren `/shared/date.js` als
 // Browser-Wurzelpfad und laufen in Node nicht. Beide Kommentarkoepfe behaupten
 // die Gleichheit ("identisch zum server-seitigen Erinnerungs-Vorlauf") - bis zu
 // diesem Guard hat sie niemand geprueft.
@@ -17312,8 +17306,8 @@ test('die Nacht hat EINE Rechnung: theme-init.js und isWallNight fragen /night-h
   assert.match(core, /DEFAULT_FROM = 22;/);
   assert.match(core, /DEFAULT_TO = 6;/);
 
-  // Derselbe Zonen-Schluessel wie utils/timezone.js.
-  const zoneKey = read('../public/utils/timezone.js').match(/const STORAGE_KEY = '([^']+)'/)?.[1];
+  // Derselbe Zonen-Schluessel wie shared/timezone.js.
+  const zoneKey = read('../public/shared/timezone.js').match(/const STORAGE_KEY = '([^']+)'/)?.[1];
   assert.equal(zoneKey, 'yuvomi-timezone');
   assert.ok(core.includes(`var ZONE_KEY = '${zoneKey}'`), 'night-hours.js liest dieselbe Haushaltszone');
 
@@ -17339,7 +17333,7 @@ test('the early screensaver delay in theme-init.js does not drift from utils/scr
   assert.equal(modKey, 'yuvomi-screensaver-idle', 'the key lives in screensaver-idle.js');
   assert.ok(init.includes(`'${modKey}'`), `theme-init.js reads the same key (${modKey})`);
 
-  const { DISPLAY_IDLE_STEPS: modSteps } = await import('../public/utils/display-device-settings.js');
+  const { DISPLAY_IDLE_STEPS: modSteps } = await import('../public/shared/display-device-settings.js');
   assert.match(mod, /export const SCREENSAVER_IDLE_STEPS = DISPLAY_IDLE_STEPS/, 'the device reader uses the shared display steps');
   const initSteps = init.match(/\[([\d,\s]+)\]\.indexOf\(Number\(idle\)\)/)?.[1];
   assert.ok(initSteps, 'theme-init.js checks the stored value against a list of steps');
@@ -18834,7 +18828,7 @@ test('PAGE-014: page-layout helpers escape every attribute they emit', async () 
     'PAGE-014: content slots are markup and must pass through');
   // Und die eine Escape-Funktion, nicht eine zweite von Hand.
   const src = read('../public/utils/page-layout.js');
-  assert.match(src, /import \{ esc \} from '\.\/html-escape\.js'/,
+  assert.match(src, /import \{ esc \} from '\.\.\/shared\/html-escape\.js'/,
     'PAGE-014: the helpers use the shared esc(), not a local replace');
   assert.doesNotMatch(src, /replace\(\/"\/g/, 'PAGE-014: no hand-rolled quote replacement next to esc()');
   assert.doesNotMatch(src, /esc\(key\)/, 'PAGE-014: an attribute key is validated, not escaped - esc() does not know space or =');
@@ -21351,7 +21345,7 @@ test('R16: der Pflichtstern ist ein Element (`REQUIRED_MARK`), nie Teil eines Lo
     /export const REQUIRED_MARK = '<span class="required-marker" aria-hidden="true"> \*<\/span>';/);
   // Keine Seite baut den Stern von Hand nach (eine Ausnahme: der schaltbare
   // Stern der Unterkategorie im Budget traegt zusaetzlich `hidden`).
-  for (const file of readdirSync(new URL('../public/pages/', import.meta.url)).filter((name) => name.endsWith('.js'))) {
+  for (const file of pageSourceFiles()) {
     const hand = (read(`../public/pages/${file}`).match(/<span class="required-marker" aria-hidden="true">/g) ?? []).length;
     assert.equal(hand, 0, `${file}: \${REQUIRED_MARK} statt eines eigenen Spans`);
   }

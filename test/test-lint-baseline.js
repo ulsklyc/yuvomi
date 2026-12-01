@@ -48,18 +48,14 @@ import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { copyFileSync, cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { fileURLToPath, pathToFileURL } from 'node:url';
+import { pathToFileURL } from 'node:url';
 import { tempDir } from './tmp-dir.js';
+import { CONFIG, FIXTURE, OXLINT, REPO, SCRIPT, TWO_DEBT, baselineOf, markedFixture, portableConfig, project, run } from './lint-harness.js';
 import { PLUGIN, RULES, buildConfig, checkOverrides, checkRules, patternCovers, pushSenders } from '../scripts/generate-oxlint-overrides.mjs';
 
-const REPO = fileURLToPath(new URL('..', import.meta.url));
-const SCRIPT = join(REPO, 'scripts', 'check-lint-baseline.ts');
-const OXLINT = join(REPO, 'node_modules', 'oxlint', 'bin', 'oxlint');
-const FIXTURE = join(REPO, 'test', 'fixtures', 'lint');
 const DEPCRUISE = join(REPO, 'node_modules', 'dependency-cruiser', 'bin', 'dependency-cruiser.mjs');
 const DEPCRUISE_CONFIG = join(REPO, '.dependency-cruiser.mjs');
 const KNIP = join(REPO, 'node_modules', 'knip', 'bin', 'knip.js');
-const CONFIG = JSON.parse(readFileSync(join(REPO, '.oxlintrc.json'), 'utf8'));
 // The hard keys come from the script itself: a second copy of the list here drifted
 // (HOUSEHOLD-ZONE was hard in the script and missing here).
 const HARD_KEYS = (() => {
@@ -68,43 +64,11 @@ const HARD_KEYS = (() => {
   return new Set([...body.replace(/\/\/.*$/gm, '').matchAll(/'([^']+)'/g)].map((m) => m[1]));
 })();
 
-/** The real rule set for a directory outside the repo: no fixture ignore, plugin by absolute URL. */
-function portableConfig() {
-  const config = structuredClone(CONFIG);
-  delete config.$schema;
-  config.ignorePatterns = config.ignorePatterns.filter((/** @type {string} */ p) => p !== 'test/fixtures/lint/**');
-  // The pattern plugin is a repository file named relative to .oxlintrc.json.
-  config.jsPlugins = config.jsPlugins.map((/** @type {{ name: string, specifier: string }} */ p) => ({
-    ...p, specifier: p.specifier.startsWith('./') ? pathToFileURL(join(REPO, p.specifier)).href : import.meta.resolve(p.specifier),
-  }));
-  return config;
-}
-
 // A plain debt rule (no reason, not hard) for the ratchet itself: UTC-DAY-KEY. TX-MANUAL served
 // here until it became a list of exceptions with reasons (phase 2, F6b).
 const ONE_DEBT = 'export const f = (d) => d.toISOString().slice(0, 10);\n';
-const TWO_DEBT = 'export const f = (d) => [d.toISOString().slice(0, 10), d.toISOString().slice(0, 10)];\n';
 const NONE = 'export function f(db) { return db; }\n';
 
-function project(source = TWO_DEBT) {
-  const dir = tempDir('yuvomi-lint-baseline-');
-  writeFileSync(join(dir, '.oxlintrc.json'), JSON.stringify(portableConfig()));
-  mkdirSync(join(dir, 'server'));
-  writeFileSync(join(dir, 'server', 'x.js'), source);
-  return dir;
-}
-
-/**
- * @param {string} dir
- * @param {...string} args
- */
-function run(dir, ...args) {
-  const r = spawnSync(process.execPath, [SCRIPT, '--root', dir, ...args], { encoding: 'utf8' });
-  return { code: r.status, out: `${r.stdout}${r.stderr}` };
-}
-
-/** @param {string} dir */
-const baselineOf = (dir) => JSON.parse(readFileSync(join(dir, 'lint-baseline.json'), 'utf8'));
 const DEBT = 'server/x.js\toxlint/no-restricted-syntax/UTC-DAY-KEY';
 // Built from parts so that this file does not carry a directive itself.
 const DISABLE = `// ${'eslint'}-disable-next-line`;
@@ -344,36 +308,65 @@ test('each of the other layer rules fires, and an unresolved local import is key
   const dir = project(NONE);
   try {
     copyFileSync(DEPCRUISE_CONFIG, join(dir, '.dependency-cruiser.mjs'));
-    for (const d of ['server/services', 'public/pages', 'public/utils', 'node_modules/web-push']) mkdirSync(join(dir, d), { recursive: true });
+    for (const d of ['server/services', 'public/pages', 'public/utils', 'public/shared', 'node_modules/web-push']) mkdirSync(join(dir, d), { recursive: true });
     writeFileSync(join(dir, 'node_modules', 'web-push', 'package.json'), JSON.stringify({ name: 'web-push', version: '0.0.0', main: 'index.js' }));
     writeFileSync(join(dir, 'node_modules', 'web-push', 'index.js'), 'export const sendNotification = () => {};\n');
     writeFileSync(join(dir, 'public', 'pages', 'p.js'), 'export const p = 1;\n');
-    writeFileSync(join(dir, 'public', 'utils', 'digits.js'), 'export const d = 1;\n');
+    writeFileSync(join(dir, 'public', 'shared', 'digits.js'), "import { z } from './zero.js';\nexport const d = z + 1;\n");
+    writeFileSync(join(dir, 'public', 'shared', 'zero.js'), 'export const z = 0;\n');
     writeFileSync(join(dir, 'public', 'utils', 'u.js'), 'export const u = 1;\n');
-    writeFileSync(join(dir, 'server', 'services', 'ok.js'), "import { d } from '../../public/utils/digits.js';\nexport const ok = () => d;\n");
+    writeFileSync(join(dir, 'server', 'services', 'ok.js'), "import { d } from '../../public/shared/digits.js';\nexport const ok = () => d;\n");
     assert.equal(run(dir, '--init').code, 0);
-    assert.deepEqual(baselineOf(dir), {}, 'importing a target on the frozen list (SERVER_PUBLIC_IMPORTS) is allowed');
-    writeFileSync(join(dir, 'server', 'services', 'p.js'), "import { p } from '../../public/pages/p.js';\nexport const q = p;\n");
-    // The list is frozen (decision E16): a module under public/utils/ that is not on it is a violation.
-    writeFileSync(join(dir, 'server', 'services', 'fresh.js'), "import { u } from '../../public/utils/u.js';\nexport const f = u;\n");
+    assert.deepEqual(baselineOf(dir), {}, 'importing from public/shared/, also a module there that imports its neighbour, is allowed');
     writeFileSync(join(dir, 'public', 'utils', 's.js'), "import { ok } from '../../server/services/ok.js';\nexport const s = ok;\n");
     writeFileSync(join(dir, 'server', 'services', 'gone.js'), "import { x } from './missing.js';\nexport const g = x;\n");
     const r = run(dir);
     assert.equal(r.code, 1, r.out);
     for (const [file, rule] of [
-      ['server/services/p.js', 'server-not-to-public-except-shared'],
-      ['server/services/fresh.js', 'server-not-to-public-except-shared'],
       ['public/utils/s.js', 'public-not-to-server'],
       ['server/services/gone.js', 'unresolved-import'],
     ]) {
       const lines = r.out.split('\n').map((l) => l.trim().split(/\s+/).join(' '));
       assert.ok(lines.includes(`${file} depcruise/${rule} 0 -> 1`), `${file} ${rule}:\n${r.out}`);
     }
+    writeFileSync(join(dir, 'server', 'services', 'p.js'), "import { p } from '../../public/pages/p.js';\nexport const q = p;\n");
+    // Phase 4, B1 (decision E9): the folder is the list; a module under public/utils/ is a violation.
+    writeFileSync(join(dir, 'server', 'services', 'fresh.js'), "import { u } from '../../public/utils/u.js';\nexport const f = u;\n");
+    const outside = run(dir);
+    assert.equal(outside.code, 1, outside.out);
+    // Hard since phase 4, B1: the move left no import outside public/shared/ to count down.
+    assert.match(outside.out, /Hard rules[\s\S]*server\/services\/p\.js\s+depcruise\/server-not-to-public-except-shared\s+1/);
+    assert.match(outside.out, /Hard rules[\s\S]*server\/services\/fresh\.js\s+depcruise\/server-not-to-public-except-shared\s+1/);
     // A sender rule is hard: it is named on its own and never ratchets.
     writeFileSync(join(dir, 'server', 'services', 'w.js'), "import { sendNotification } from 'web-push';\nexport const w = sendNotification;\n");
     const hard = run(dir);
     assert.equal(hard.code, 1, hard.out);
     assert.match(hard.out, /Hard rules[\s\S]*server\/services\/w\.js\s+depcruise\/web-push-only-in-push-service\s+1/);
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('public/shared/ imports nothing outside itself, a hard rule (phase 4, B1)', () => {
+  // The server loads public/shared/ (decision E9): an import of browser code from there would
+  // reach the server through the back door, and server/openapi.js must stay loadable from
+  // server/ + public/ without node_modules (the iOS spec update, .claude/rules/deploy-targets.md).
+  const dir = project(NONE);
+  try {
+    copyFileSync(DEPCRUISE_CONFIG, join(dir, '.dependency-cruiser.mjs'));
+    for (const d of ['public/shared', 'public/utils', 'node_modules/left-pad']) mkdirSync(join(dir, d), { recursive: true });
+    writeFileSync(join(dir, 'node_modules', 'left-pad', 'package.json'), JSON.stringify({ name: 'left-pad', version: '0.0.0', main: 'index.js' }));
+    writeFileSync(join(dir, 'node_modules', 'left-pad', 'index.js'), 'export const pad = (s) => s;\n');
+    writeFileSync(join(dir, 'public', 'utils', 'u.js'), 'export const u = 1;\n');
+    writeFileSync(join(dir, 'public', 'shared', 'z.js'), 'export const z = 0;\n');
+    writeFileSync(join(dir, 'public', 'shared', 'a.js'), "import { z } from './z.js';\nexport const a = z;\n");
+    writeFileSync(join(dir, 'public', 'utils', 'reader.js'), "import { a } from '../shared/a.js';\nexport const r = a;\n");
+    assert.equal(run(dir, '--init').code, 0);
+    assert.deepEqual(baselineOf(dir), {}, 'a neighbour in public/shared/ and a reader in public/utils/ are allowed');
+    writeFileSync(join(dir, 'public', 'shared', 'b.js'), "import { u } from '../utils/u.js';\nexport const b = u;\n");
+    writeFileSync(join(dir, 'public', 'shared', 'c.js'), "import { pad } from 'left-pad';\nexport const c = pad;\n");
+    const r = run(dir);
+    assert.equal(r.code, 1, r.out);
+    assert.match(r.out, /Hard rules[\s\S]*public\/shared\/b\.js\s+depcruise\/shared-is-self-contained\s+1/);
+    assert.match(r.out, /Hard rules[\s\S]*public\/shared\/c\.js\s+depcruise\/shared-is-self-contained\s+1/);
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
 
@@ -1023,33 +1016,6 @@ test('a SQL-IN-LIST key stands only with a reason (a fixed column list), never a
 });
 
 /** The tags of the rules written as code (scripts/oxlint-rules/). */
-const CODE_TAGS = RULES.filter((r) => r.code).map((r) => r.tag);
-
-/**
- * Lints a copy of a fixture project with the real rule set; returns the marked lines (`// <mark>-N`)
- * and the no-restricted-syntax findings, both as `file:line TAG`.
- * @param {string} name @param {string} mark @param {string} tag
- */
-function markedFixture(name, mark, tag) {
-  const dir = tempDir(`yuvomi-${name}-fixture-`);
-  try {
-    cpSync(join(FIXTURE, name), dir, { recursive: true });
-    writeFileSync(join(dir, '.oxlintrc.json'), JSON.stringify(portableConfig()));
-    const files = readdirSync(dir, { recursive: true, encoding: 'utf8' }).filter((f) => /\.(js|ts)$/.test(f)).map((f) => f.split('\\').join('/'));
-    const marked = files.flatMap((file) => readFileSync(join(dir, file), 'utf8').split('\n')
-      .flatMap((line, i) => (new RegExp(`// ${mark}-\\d+$`).test(line) ? [`${file}:${i + 1} ${tag}`] : []))).sort();
-    const r = spawnSync(process.execPath, [OXLINT, '--format', 'json', '.'], { cwd: dir, encoding: 'utf8' });
-    // The rules written as code (scripts/oxlint-rules/) read whole statements or the whole
-    // tree; in another rule's fixture their findings are not its near misses, they have
-    // fixtures of their own (F16, package 5).
-    const found = JSON.parse(r.stdout).diagnostics
-      .filter((/** @type {{ code: string }} */ d) => d.code.startsWith(`${PLUGIN}(`))
-      .map((/** @type {{ filename: string, message: string, labels: { span: { line: number } }[] }} */ d) => `${d.filename}:${d.labels[0].span.line} ${d.message.split(':')[0]}`)
-      .filter((/** @type {string} */ f) => { const t = f.split(' ').at(-1); return t === tag || !CODE_TAGS.includes(t ?? ''); })
-      .sort();
-    return { marked, found };
-  } finally { rmSync(dir, { recursive: true, force: true }); }
-}
 
 test('the SYNC-ONLY fixture gives exactly its seven marked lines, and nothing outside the areas (phase 2, F6c)', () => {
   const { marked, found } = markedFixture('sync-only', 'sync', 'SYNC-ONLY');
@@ -1083,19 +1049,42 @@ test('the LIT-UNSAFE fixture gives exactly its eighteen marked imports, re-expor
   assert.deepEqual(found, marked);
 });
 
-test('the LIT-URL fixture gives exactly its thirty-nine marked bindings (Phase 3, P3)', () => {
+test('the LIT-URL fixture gives exactly its forty marked bindings (Phase 3, P3)', () => {
   const { marked, found } = markedFixture('lit-url', 'url', 'LIT-URL');
-  assert.equal(marked.length, 39, 'the fixture marks a bound <animate> values list for href, an attributeName that holds a character reference (decimal, hex, named), a function before the alias it uses (also through a chain), a parameter that shadows safeUrl, a static scheme outside the allowlist, JavaScript escapes read as lit reads them (cooked), static text the browser normalizes into a scheme (tab, newline, character reference, a space after safeUrl()), unquoted, quoted, spaced, property, svg, handler, second, srcset, animation (attributeName before and after), fake safeUrl, static text after safeUrl() (quoted and unquoted), a static prefix that does not fix the scheme, namespace, main-file and alias bindings');
+  assert.equal(marked.length, 40, 'the fixture marks a safeUrl() from a lookalike module, a bound <animate> values list for href, an attributeName that holds a character reference (decimal, hex, named), a function before the alias it uses (also through a chain), a parameter that shadows safeUrl, a static scheme outside the allowlist, JavaScript escapes read as lit reads them (cooked), static text the browser normalizes into a scheme (tab, newline, character reference, a space after safeUrl()), unquoted, quoted, spaced, property, svg, handler, second, srcset, animation (attributeName before and after), fake safeUrl, static text after safeUrl() (quoted and unquoted), a static prefix that does not fix the scheme, namespace, main-file and alias bindings');
   // Silent: safeUrl() at the start, static text before the binding (a path, a query, a
   // relative name), safeUrl() followed by a path or fragment, @click, other attributes, text and
   // a comment or another attribute's value that only look like an attribute, a tag not lit's.
   assert.deepEqual(found, marked);
 });
 
-test('the LIT-ESC fixture gives exactly its eight marked calls, nothing without lit-html (Phase 3, P3)', () => {
+test('the LIT-ESC fixture gives exactly its twelve marked calls, nothing without lit-html (Phase 3, P3)', () => {
   const { marked, found } = markedFixture('lit-esc', 'esc', 'LIT-ESC');
-  assert.equal(marked.length, 8, 'the fixture marks text, attribute, nested, member, conditional, namespace and alias bindings, and one in a function before the alias it uses');
-  // Silent: esc() outside a template, the raw value, a file without lit-html.
+  assert.equal(marked.length, 12, 'the fixture marks text, attribute, nested, member, conditional, namespace and alias bindings, one in a function before the alias it uses, and four callbacks whose result lit renders (map with expression and block body, repeat, lit map)');
+  // Silent: esc() outside a template, the raw value, repeat's key function, a file without lit-html.
+  assert.deepEqual(found, marked);
+});
+
+test('the LIT-BINDING fixture gives exactly its twenty marked bindings, nothing without lit-html (#3047)', () => {
+  const { marked, found } = markedFixture('lit-binding', 'bind', 'LIT-BINDING');
+  assert.equal(marked.length, 20, 'the fixture marks tag-name and attribute-name positions, content of <template> (also after a nested one), <textarea>, contenteditable (also when named twice) and a comment, a duplicate attribute, and value= on <input>');
+  // Silent: element/property/event bindings, attributes of <template> itself, a file without lit-html.
+  assert.deepEqual(found, marked);
+});
+
+test('the SHARED-DOM fixture gives exactly its six marked reaches, nothing outside public/shared/ (phase 4, B1)', () => {
+  const { marked, found } = markedFixture('shared-dom', 'dom', 'SHARED-DOM');
+  assert.equal(marked.length, 6, 'the fixture marks window and document as globals, under typeof, through globalThis and self (also computed) and as a shorthand property');
+  // Silent: a parameter or local of the same name, a property key, a member of another object,
+  // a string, a comment, globalThis itself, and the same reaches under public/utils/.
+  assert.deepEqual(found, marked);
+});
+
+test('the SHELL-GLOBAL fixture gives exactly its seven marked reaches, nothing in router.js (phase 4, B2)', () => {
+  const { marked, found } = markedFixture('shell-global', 'shell', 'SHELL-GLOBAL');
+  assert.equal(marked.length, 7, 'the fixture marks yuvomi and oikos on window, optional, computed, through globalThis and self, and the bare object');
+  // Silent: the import from public/shell/, a property of the same name on another object, a longer
+  // name, a string, and router.js, which defines the global for third-party modules.
   assert.deepEqual(found, marked);
 });
 

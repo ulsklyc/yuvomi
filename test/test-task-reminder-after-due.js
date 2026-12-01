@@ -400,7 +400,7 @@ test('ein halb getipptes Datum ist kein Datum - der Verlass, auf dem der input-L
 // Yekaterinburg waere es 04:00 UTC.
 // --------------------------------------------------------------------------
 
-const { setDisplayTimeZone } = await import('../public/utils/timezone.js');
+const { setDisplayTimeZone } = await import('../public/shared/timezone.js');
 
 function inHouseholdZone(zone, fn) {
   setDisplayTimeZone(zone);

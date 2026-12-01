@@ -27,8 +27,10 @@ the guarantees are what did not change:
    SortableJS, libphonenumber) and `public/lucide.min.js` stay until phase 4 of the
    architecture roadmap moves them.
 4. **Markup is the DOM.** Pages build their markup with `insertAdjacentHTML`,
-   `replaceChildren()` and the DOM API, and user data goes through `esc()`. No virtual DOM, no
-   component framework, no `innerHTML` assignment.
+   `replaceChildren()` and the DOM API, and user data goes through `esc()`; a component may
+   instead draw with lit-html templates, which bind values without a markup string
+   ([docs/frontend-templates.md](docs/frontend-templates.md)). No virtual DOM, no component
+   framework, no `innerHTML` assignment.
 5. **The build is reproducible.** `npm run build` (Vite 8) turns `public/` into `dist/`, the
    same source gives the same bytes (checked on every pull request), and every release ships
    two attested artifacts, the container image and the `dist` tarball, so anyone can rebuild
@@ -197,12 +199,14 @@ is a yield point where another request runs between a read and its write. `db.ge
 `server/services/` and `server/authorize/` is a debt that only sinks (`DB-SINGLETON`): a new or
 rebuilt module takes the connection as its first parameter (`withTx(db, fn)`,
 `resolvePermissions(db, ...)`), and `db.get()` stays the facade of routes and entry points.
-Templates drawn with lit-html under `public/` have four hard rules
+Templates drawn with lit-html under `public/` have five hard rules
 (`scripts/oxlint-rules/lit-template.mjs`): no unsafe directive, `innerHTML`/`outerHTML`/`srcdoc`
 binding or facade that re-exports lit's tags (`LIT-UNSAFE`); a binding that starts a URL attribute
 goes through `safeUrl()` from `public/utils/safe-url.ts` (`LIT-URL`); no `esc()` inside a binding,
-lit escapes already (`LIT-ESC`); and no second writer on an element given to `render()`
-(`LIT-CONTAINER`).
+lit escapes already (`LIT-ESC`); no second writer on an element given to `render()`
+(`LIT-CONTAINER`); and no binding where lit keeps no part (a tag or attribute name, a comment,
+`<template>`/`<textarea>`/contenteditable content), on a repeated attribute or as `value=` on
+`<input>` (`LIT-BINDING`).
 The same script runs dependency-cruiser with the layer rules in `.dependency-cruiser.mjs`: no
 import cycles; `services/`, `utils/`, `middleware/` and `mcp/` never import `routes/`; only four
 named files import `server/services/push.js`, and only that file imports `web-push`; the server
@@ -544,7 +548,7 @@ without this repository's private tooling.
 - ES modules everywhere (`import`/`export`, never `require`)
 - Semicolons: **yes**
 - No `try/catch` around a whole route handler: Express 5 passes a rejected promise on to the central error handler. Catch only to translate an error you know into a 4xx, or to clean up
-- No dynamic code execution. Never write user data directly into an HTML string - use `esc()` from `public/utils/html.js` in template literals, or DOM API (`createElement`, `textContent`). Use `insertAdjacentHTML` to append HTML fragments, `replaceChildren()` to replace content. Direct `innerHTML` and `outerHTML` assignments are rejected by `npm run lint` (see [Linting](#linting)); `npm test` checks the same hard rules through `test:lint-baseline`.
+- No dynamic code execution. Never write user data directly into an HTML string - use `esc()` from `public/utils/html.js` in template literals, or DOM API (`createElement`, `textContent`). Use `insertAdjacentHTML` to append HTML fragments, `replaceChildren()` to replace content. A lit-html template binds values instead and never takes `esc()` or an unsafe directive ([docs/frontend-templates.md](docs/frontend-templates.md)). Direct `innerHTML` and `outerHTML` assignments are rejected by `npm run lint` (see [Linting](#linting)); `npm test` checks the same hard rules through `test:lint-baseline`.
 - Hyphens, not dashes: write `-`, never `—` or `–`. This holds for text people read rather than execute: the READMEs, the CHANGELOG, commit messages, UI strings and locale values. `npm run test:readme-consistency` enforces it for `README.md` and `README.de.md`; everywhere else it is on you. Existing code comments on `main` are inconsistent about this and are deliberately left alone, so `git grep` is not a reliable guide here.
 
 ### Frontend
@@ -667,7 +671,7 @@ So the limit is on the interface, not on the release count:
 
 | Track | What it carries | When it ships |
 |---|---|---|
-| **Interface train** | Anything under `public/pages/`, `public/styles/`, `public/utils/`, `public/components/`, `public/settings/` | **Wednesdays and Sundays only** |
+| **Interface train** | Anything under `public/pages/`, `public/styles/`, `public/utils/`, `public/shared/`, `public/shell/`, `public/components/`, `public/settings/` | **Wednesdays and Sundays only** |
 | **Everything else** | Server, database, docs, tests, deploy descriptors, translations | Any day, **at most one release per calendar day** |
 
 Two fixed days, since 12 September 2026 (until then the train ran on Tuesdays only). A finished interface change waits at most four days for its train instead of a week, and the interface still moves on two known days rather than whenever something happens to be done.
@@ -682,7 +686,7 @@ This is a promise the project can keep because it is not a promise: it is a cond
 
 `npm run test:document-guards` is the one suite that is deliberately not in `npm test` and not in CI (only its part `test:fasting-browser` also runs in CI, as a job of its own). It drives a real browser against a seeded server and costs around 80 minutes (82 measured on 2 September 2026), which is not a price worth paying on every push for invariants that only change in bursts. It is a handrail run once before a release instead.
 
-**It is required for any release that carries the interface train**, that is, any release whose diff touches `public/pages`, `public/styles`, `public/utils`, `public/components` or `public/settings`. A release on the other track does not need it: those probes measure the rendered document, and a change that never reaches the document cannot move them.
+**It is required for any release that carries the interface train**, that is, any release whose diff touches `public/pages`, `public/styles`, `public/utils`, `public/shared`, `public/shell`, `public/components` or `public/settings`. A release on the other track does not need it: those probes measure the rendered document, and a change that never reaches the document cannot move them.
 
 Treat the path list as a heuristic rather than a boundary. What the probes see also depends on how full the test instance is, and that comes from `scripts/seed-demo.js` and from the shape of server responses: a fuller instance makes header filters wider. If you change the seed or a response shape substantially, run the handrail even when no interface path is in your diff.
 

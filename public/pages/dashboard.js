@@ -10,7 +10,7 @@ import { canSeeWidget, moduleAccess, navModuleAccess, canUseFasting } from '/per
 import { todaySheetContext, collectSourceRows, composeTodaySheet, codaAllowed, speakingSourceIds } from '/utils/today-sheet.js';
 import { t, formatDate, formatDayMonth, formatTime, timeSuffix, getLocale, getNumberFormat } from '/i18n.js';
 import { getReadableTextColor, AVATAR_FALLBACK_COLOR } from '/utils/color.js';
-import { resolveEventColor } from '/utils/event-color.js';
+import { resolveEventColor } from '/shared/event-color.js';
 import { hasEventIcon, eventIconHtml } from '/utils/event-icon.js';
 import { compareMembers, sortMembers } from '/utils/member-order.js';
 import { buildWeekStrip } from '/utils/week-strip.js';
@@ -21,16 +21,16 @@ import { errorSentence } from '/utils/friendly-error.js';
 import { initials } from '/utils/initials.js';
 // `todayKey` heisst hier schon ein Parameter (bzw. eine lokale Bindung), der den
 // Bezugstag traegt - der Import kommt deshalb unter eigenem Namen herein.
-import { parseLocalDateKey, addLocalDays, todayKey as householdToday } from '/utils/date.js';
-import { nowFields, zonedUTCProxy, zonedDateKey, zonedTimeKey } from '/utils/timezone.js';
-import { predictCycle, PHASE } from '/utils/health-cycle.js';
+import { parseLocalDateKey, addLocalDays, todayKey as householdToday } from '/shared/date.js';
+import { nowFields, zonedUTCProxy, zonedDateKey, zonedTimeKey } from '/shared/timezone.js';
+import { predictCycle, PHASE } from '/shared/health-cycle.js';
 import { NUTRIENTS, nutrientProgress } from '/utils/health-nutrition.js';
 import { startFasting, finishFasting, startFastingClock, fastingClockSwitchHtml, fastingError } from '/components/fasting-controls.js';
 import { localizeBirthdayEvent } from '/utils/birthday-event.js';
 import { countdownPhrase, countdownRank } from '/utils/countdown.js';
 import { EXPIRY_SOON_DAYS, pantryExpiryPhrase, pantryExpiryTone } from '/utils/pantry-status.js';
 import { locationLabel } from '/utils/pantry-locations.js';
-import { pantryQuantityLabel } from '/utils/pantry-units.js';
+import { pantryQuantityLabel } from '/shared/pantry-units.js';
 import { findPageFab } from '/utils/fab.js';
 import { setLeaveGuard } from '/utils/leave-guard.js';
 import { openModal, closeModal, confirmModal, refocusAfterRender, lastInputWasKeyboard, captureModalContext } from '/components/modal.js';
@@ -48,7 +48,7 @@ import {
   normalizeCalendarSelection,
   fetchPendingReminders, childDefaultWidgetConfig,
 } from '/utils/dashboard-widgets.js';
-import { EVENT_LIMIT_STEPS, EVENT_LIMIT_DEFAULT, clampEventLimit } from '/utils/dashboard-event-limit.js';
+import { EVENT_LIMIT_STEPS, EVENT_LIMIT_DEFAULT, clampEventLimit } from '/shared/dashboard-event-limit.js';
 import {
   allWidgetIds,
   buildDefaultWidgetConfig,
@@ -65,7 +65,7 @@ import { firstStepsActive, mountFirstSteps, startFirstSteps } from '/utils/first
 import { renderWallTimer, wireWallTimer } from '/components/wall-timer.js';
 import { rememberLayoutHint, layoutHintTiles, layoutHintQuery, rememberHeadHint, headHint } from '/utils/dashboard-layout-hint.js';
 import { emptyHintHTML, cardEmptyRowHtml } from '/utils/empty-state.js';
-import { quickLinkHost } from '/utils/quick-link-url.js';
+import { quickLinkHost } from '/shared/quick-link-url.js';
 import { hasIcon } from '/utils/lucide-icons.js';
 import { prefersInkText } from '/utils/contrast.js';
 import { fitMetricLeads } from '/utils/metric-card.js';

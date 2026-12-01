@@ -1353,3 +1353,35 @@ test('Seite: Verwalten-Erfolg - oeffnet der Nutzer WAEHREND des Ladens danach ei
   }
   assert.equal(opened, 1, 'der Neuaufbau ersetzt den Dialog, der waehrend des Ladens aufging');
 });
+
+test('Filterblatt: jede Auswahl setzt genau ihr Feld und laedt, ein fremdes Feld laesst den Stand stehen (#3052)', async () => {
+  let content = '';
+  const panel = feld();
+  const change = (/** @type {{ id: string, value: string }} */ target) => /** @type {Record<string, (e: object) => unknown>} */ (panel.handlers).change({ target });
+  const zuvor = document.querySelector;
+  Object.assign(globalThis, { __openModal: (/** @type {{ content: string }} */ opts) => { content = opts.content; } });
+  document.querySelector = (/** @type {string} */ sel) => (sel === '#shared-modal-overlay .modal-panel' ? panel : zuvor.call(document, sel));
+  try {
+    await mitSeite(async () => {
+      page.state.categoryId = '6';
+      page.openFilterSheet();
+      assert.match(content, /<option value="6" selected>/, 'die gewaehlte Kategorie steht beim Oeffnen');
+      for (const [id, value, read, query] of /** @type {Array<[string, string, () => string, RegExp]>} */ ([
+        ['subscriptions-category-filter', '5', () => page.state.categoryId, /category_id=5/],
+        ['subscriptions-method-filter', '8', () => page.state.paymentMethodId, /payment_method_id=8/],
+        ['subscriptions-status-filter', 'paused', () => page.state.status, /status=paused/],
+      ])) {
+        const { gets } = await mit({}, () => change({ id, value }));
+        assert.equal(read(), value, `${id} setzt sein Feld`);
+        assert.match(listenAnfrage(gets), query, `${id}: die Liste laedt mit dem Filter`);
+      }
+      const vorher = { ...page.state };
+      const { gets } = await mit({}, () => change({ id: 'subscriptions', value: 'x' }));
+      assert.deepEqual({ ...page.state }, vorher, 'ein fremdes Feld schreibt nichts');
+      assert.deepEqual(gets, [], 'und laedt nicht');
+    });
+  } finally {
+    Reflect.deleteProperty(globalThis, '__openModal');
+    document.querySelector = zuvor;
+  }
+});

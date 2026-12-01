@@ -20,6 +20,9 @@ import { glideSidebar } from '/utils/sidebar-glide.js';
 import { TOAST_SURFACES } from '/utils/toast-surface.js';
 import { inertOutside } from '/utils/background-inert.js';
 import { showToast, endModuleFeedback, feedbackScope } from '/utils/toast-show.js';
+import * as shellNavigation from '/shell/navigation.ts';
+import * as shellModules from '/shell/modules.ts';
+import * as shellTheme from '/shell/theme.ts';
 import { unknownPathDetour, publicPathDetour, detourPaths } from '/utils/unknown-route.js';
 import { createNavigate, prefetchPathOf, focusMainAfterNavigation, unlessAborted, isCurrentAddress } from '/utils/router-navigate.js';
 import { pageMountTarget } from '/utils/page-mount.js';
@@ -31,7 +34,7 @@ import { COMPOSITION_MODES } from '/utils/page-layout.js';
 import { init as initReminders, stop as stopReminders } from '/reminders.js';
 import { initPush, stopPush, reportWallPauseState } from '/push.js';
 import { numberLocaleFor } from '/settings/region-presets.js';
-import { setDisplayTimeZone, zonedDateKey } from '/utils/timezone.js';
+import { setDisplayTimeZone, zonedDateKey } from '/shared/timezone.js';
 import { rememberZonePrefs, forgetZonePrefs, noteZoneDecision } from '/utils/household-zone-hint.js';
 import { isKitchenRoute, getLastKitchenRoute } from '/utils/kitchen-tabs.js';
 import { ensurePopoverApi } from '/utils/popover-support.js';
@@ -489,8 +492,14 @@ const moduleCache = new Map();
 // (#yuvomi-page-urls, scripts/build/vite-plugins.ts), damit das Vorwaermen
 // (`modulepreload`) die gebaute Datei trifft. Ein Pfad ohne Loader ist ein
 // Drittmodul unter /api/v1/modules/assets/ und laedt wie bisher.
+// Phase 4, B4 (Entscheidung E1): eine Seite ist `pages/<modul>.js` oder der
+// Ordner `pages/<modul>/` mit `index.ts` als einzigem Einstieg (die Route nennt
+// dann '/pages/<modul>/index.ts'); Teile im Ordner laedt die Seite selbst per
+// `import()`, sie sind privat (depcruise page-private). Kein Modul steht in
+// beiden Formen (test:page-folders). Nach der letzten Seite faellt die erste
+// Form aus der Liste.
 // --------------------------------------------------------
-const PAGE_LOADERS = import.meta.glob('./pages/*.js');
+const PAGE_LOADERS = import.meta.glob(['./pages/*.js', './pages/*/index.ts']);
 
 /** @type {Record<string, string> | null} */
 let _pageUrls = null;
@@ -5872,104 +5881,141 @@ if (/iPhone|iPad|iPod/.test(navigator.userAgent)) {
   }
 })();
 
-// Globale Exporte
-window.yuvomi = {
+// Fuer eine Seite, die sich SELBST neu aufbaut, ohne dass der Router
+// navigiert - die Uebersicht beim Betreten und Verlassen des Wand-Modus, nach
+// „erneut versuchen" oder einer Aenderung aus einer Kachel. renderPage()
+// laeuft dann nicht, und mit ihm fehlten beide Haelften des FAB-Wechsels
+// (#1588):
+//   - clearPageFab(): der Knopf des vorigen Aufbaus haengt schon in der
+//     Shell-Ebene neben dem Container. Bringt der neue Aufbau keinen mit (die
+//     Wand), stand der alte bedienbar auf der Wand, bis die Seite ihn nach
+//     ihren Daten selbst raeumte.
+//   - adoptPageFab(): bringt er einen mit, blieb der im Scrollport - ohne
+//     Glyph (die Icons zeichnet sonst erst updateNav()), und die Tab-Kapsel
+//     hielt ihr hinteres Ende nicht mehr frei, weil ihre Reserve an
+//     `.fab-layer .page-fab` haengt: die Slots liefen unter den Knopf.
+// Aufzurufen direkt nach dem synchronen Teil von render(), wie in renderPage().
+function replaceShellPageFab() {
+  clearPageFab();
+  const fab = adoptPageFab();
+  if (fab) {
+    markFabShortcut(fab);
+    window.lucide?.createIcons({ el: fab.closest('.page-fab-group') ?? fab });
+  }
+  return fab;
+}
+
+// Das gewaehlte Theme (Einstellungen).
+/** @param {string} value 'light', 'dark' oder das System-Theme */
+function applyChosenTheme(value) {
+  // DER GEWAEHLTE WECHSEL BLENDET (Critique R18): alles Sichtbare laeuft im
+  // Callback von swapTheme - als Blende ueber die Wurzel, wo der Browser sie
+  // kann, sonst synchron wie bisher. Der Nachtwechsel des Wandmodus ruft
+  // diese Funktion nie (utils/wall-mode.js) und bleibt ohne Blende.
+  swapTheme(() => {
+    if (value === 'dark') {
+      document.documentElement.setAttribute('data-theme', 'dark');
+    } else if (value === 'light') {
+      document.documentElement.setAttribute('data-theme', 'light');
+    } else {
+      document.documentElement.removeAttribute('data-theme');
+    }
+    // Der Modul-Akzent liegt als aufgelöste Farbe im Inline-Style von <html> und
+    // folgt der CSS-Kaskade daher NICHT. Ohne dieses Nachziehen behielte die
+    // ganze Shell (Buttons, Fokusringe, FAB, aktive Nav-Pille) den Akzent des
+    // vorherigen Themes. Begründung an applyModuleAccentForRoute.
+    applyModuleAccentForRoute(currentRoute());
+    // Die Statusbar im Standalone-Modus trägt dieselbe eingefrorene
+    // Momentaufnahme, siehe refreshThemeColorForTheme.
+    refreshThemeColorForTheme();
+  });
+  // Persistenz zuletzt und fehlertolerant: ein werfendes localStorage (Safari
+  // Privatmodus, Quota) darf das sichtbare Anwenden nicht abbrechen. Vorher
+  // stand diese Zeile zuerst - warf sie, fiel der Aufrufer in den
+  // Einstellungen auf ein direktes data-theme zurück und liess den Akzent
+  // stehen. Derselbe Schlüssel wird dort ohnehin über safeStorageSet
+  // geschrieben, hier geht also nichts verloren.
+  try {
+    localStorage.setItem('yuvomi-theme', value);
+  } catch {
+    // Theme gilt für diese Sitzung, überlebt den Reload aber nicht.
+  }
+}
+
+// Client-seitigen Sitzungszustand nach einem bewussten Logout zurücksetzen,
+// damit die anschließende navigate('/login') nicht am currentUser-Guard
+// hängenbleibt und kurz das Dashboard zeigt (#478). Der Server-Logout läuft
+// separat über auth.logout().
+function clearClientSession() {
+  forgetSessionState();
+  _navBuiltForUserId = null;
+}
+
+// Die Shell als Import (Phase 4, B2, Entscheidung E2): Seiten importieren
+// public/shell/navigation.ts, modules.ts und theme.ts statt window.yuvomi zu lesen.
+// Der Router haelt den Zustand und registriert seine Funktionen dort, bevor die
+// erste Seite zeichnet; window.yuvomi gibt dieselben Funktionen aus (Drittmodule
+// und noch nicht umgezogene Aufrufer, Ratsche SHELL-GLOBAL).
+shellNavigation.registerNavigation({
   navigate,
   // Die globale Suche fuer Seiten, die einen eigenen Einstieg anbieten (die
   // Uebersicht mobil, Re-Critique 2026-09-27 A1 P2-6) - dasselbe Overlay wie
   // Seitenleiste, Mehr-Blatt und Cmd-K.
   openSearch: () => _openSearch?.(),
-  showToast,
-  // Die Modul-Marke einer Quittung, die erst nach einer Anfrage kommt (R24,
-  // utils/toast-show.js): VOR dem `await` nehmen, als `{ scope }` reichen.
-  feedbackScope,
-  setThemeColor,
-  setDisabledModules,
-  setHiddenModules,
-  setModuleOrder,
+  replacePageFab: replaceShellPageFab,
+  clearSession: clearClientSession,
+  // Der Router reicht der Seite sein `/preferences` des Starts.
+  // Begruendung in utils/start-handoff.js.
+  takeStartPreferences: () => startHandoff.takePreferences(),
+});
+shellModules.registerModules({
+  isModuleDisabled,
   // Die Anordnung der Seitenleiste, fuer die Modulblaetter der Einstellungen
   // (settings/registry.js, settingsSheetsForDomain) - eine Reihenfolge, zwei Orte.
   moduleOrder: () => _moduleOrder.slice(),
+  setDisabledModules,
+  setHiddenModules,
+  setModuleOrder,
   setMobileNavOrder,
   refreshThirdPartyModules,
-  isModuleDisabled,
   // Ein Modul hat etwas geaendert, das an einem Nav-Ziel gezaehlt wird (#868).
   // Begruendung an `invalidateModuleCounts`.
   invalidateModuleCounts,
   // Die Uebersichtsseite reicht ihre `/dashboard`-Antwort herein, statt sie ein
   // zweites Mal holen zu lassen. Begruendung an `primeModuleCountsFrom`.
   primeModuleCountsFrom,
-  // Umgekehrt reicht der Router der Seite sein `/preferences` des Starts.
-  // Begruendung in utils/start-handoff.js.
-  takeStartPreferences: () => startHandoff.takePreferences(),
-  // Fuer eine Seite, die sich SELBST neu aufbaut, ohne dass der Router
-  // navigiert - die Uebersicht beim Betreten und Verlassen des Wand-Modus, nach
-  // „erneut versuchen" oder einer Aenderung aus einer Kachel. renderPage()
-  // laeuft dann nicht, und mit ihm fehlten beide Haelften des FAB-Wechsels
-  // (#1588):
-  //   - clearPageFab(): der Knopf des vorigen Aufbaus haengt schon in der
-  //     Shell-Ebene neben dem Container. Bringt der neue Aufbau keinen mit (die
-  //     Wand), stand der alte bedienbar auf der Wand, bis die Seite ihn nach
-  //     ihren Daten selbst raeumte.
-  //   - adoptPageFab(): bringt er einen mit, blieb der im Scrollport - ohne
-  //     Glyph (die Icons zeichnet sonst erst updateNav()), und die Tab-Kapsel
-  //     hielt ihr hinteres Ende nicht mehr frei, weil ihre Reserve an
-  //     `.fab-layer .page-fab` haengt: die Slots liefen unter den Knopf.
-  // Aufzurufen direkt nach dem synchronen Teil von render(), wie in renderPage().
-  replacePageFab: () => {
-    clearPageFab();
-    const fab = adoptPageFab();
-    if (fab) {
-      markFabShortcut(fab);
-      window.lucide?.createIcons({ el: fab.closest('.page-fab-group') ?? fab });
-    }
-    return fab;
-  },
-  applyTheme: (value) => {
-    // DER GEWAEHLTE WECHSEL BLENDET (Critique R18): alles Sichtbare laeuft im
-    // Callback von swapTheme - als Blende ueber die Wurzel, wo der Browser sie
-    // kann, sonst synchron wie bisher. Der Nachtwechsel des Wandmodus ruft
-    // diese Funktion nie (utils/wall-mode.js) und bleibt ohne Blende.
-    swapTheme(() => {
-      if (value === 'dark') {
-        document.documentElement.setAttribute('data-theme', 'dark');
-      } else if (value === 'light') {
-        document.documentElement.setAttribute('data-theme', 'light');
-      } else {
-        document.documentElement.removeAttribute('data-theme');
-      }
-      // Der Modul-Akzent liegt als aufgelöste Farbe im Inline-Style von <html> und
-      // folgt der CSS-Kaskade daher NICHT. Ohne dieses Nachziehen behielte die
-      // ganze Shell (Buttons, Fokusringe, FAB, aktive Nav-Pille) den Akzent des
-      // vorherigen Themes. Begründung an applyModuleAccentForRoute.
-      applyModuleAccentForRoute(currentRoute());
-      // Die Statusbar im Standalone-Modus trägt dieselbe eingefrorene
-      // Momentaufnahme, siehe refreshThemeColorForTheme.
-      refreshThemeColorForTheme();
-    });
-    // Persistenz zuletzt und fehlertolerant: ein werfendes localStorage (Safari
-    // Privatmodus, Quota) darf das sichtbare Anwenden nicht abbrechen. Vorher
-    // stand diese Zeile zuerst - warf sie, fiel der Aufrufer in den
-    // Einstellungen auf ein direktes data-theme zurück und liess den Akzent
-    // stehen. Derselbe Schlüssel wird dort ohnehin über safeStorageSet
-    // geschrieben, hier geht also nichts verloren.
-    try {
-      localStorage.setItem('yuvomi-theme', value);
-    } catch {
-      // Theme gilt für diese Sitzung, überlebt den Reload aber nicht.
-    }
-  },
-  restoreThemeColor: () => {
-    updateThemeColorForRoute(currentRoute());
-  },
-  // Client-seitigen Sitzungszustand nach einem bewussten Logout zurücksetzen,
-  // damit die anschließende navigate('/login') nicht am currentUser-Guard
-  // hängenbleibt und kurz das Dashboard zeigt (#478). Der Server-Logout läuft
-  // separat über auth.logout().
-  clearSession: () => {
-    forgetSessionState();
-    _navBuiltForUserId = null;
-  },
+});
+shellTheme.registerTheme({
+  applyTheme: applyChosenTheme,
+  setThemeColor,
+  restoreThemeColor: () => updateThemeColorForRoute(currentRoute()),
+});
+
+// Globale Exporte: eine Sicht auf die Shell-Module, keine zweite Fassung.
+// Explizit statt gespreizt: die register*-Funktionen bleiben privat, sonst
+// koennte ein Drittmodul die Navigation umhaengen.
+window.yuvomi = {
+  navigate: shellNavigation.navigate,
+  openSearch: shellNavigation.openSearch,
+  replacePageFab: shellNavigation.replacePageFab,
+  clearSession: shellNavigation.clearSession,
+  takeStartPreferences: shellNavigation.takeStartPreferences,
+  isModuleDisabled: shellModules.isModuleDisabled,
+  moduleOrder: shellModules.moduleOrder,
+  setDisabledModules: shellModules.setDisabledModules,
+  setHiddenModules: shellModules.setHiddenModules,
+  setModuleOrder: shellModules.setModuleOrder,
+  setMobileNavOrder: shellModules.setMobileNavOrder,
+  refreshThirdPartyModules: shellModules.refreshThirdPartyModules,
+  invalidateModuleCounts: shellModules.invalidateModuleCounts,
+  primeModuleCountsFrom: shellModules.primeModuleCountsFrom,
+  applyTheme: shellTheme.applyTheme,
+  setThemeColor: shellTheme.setThemeColor,
+  restoreThemeColor: shellTheme.restoreThemeColor,
+  showToast,
+  // Die Modul-Marke einer Quittung, die erst nach einer Anfrage kommt (R24,
+  // utils/toast-show.js): VOR dem `await` nehmen, als `{ scope }` reichen.
+  feedbackScope,
 };
 
 // Legacy-Alias: Drittanbieter-Module unter modules/ wurden ggf. gegen die alte

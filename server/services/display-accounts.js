@@ -31,7 +31,7 @@
  * in der Antwort, die ihn erzeugt hat.
  */
 
-import { parseDisplayDeviceSettings } from '../../public/utils/display-device-settings.js';
+import { parseDisplayDeviceSettings } from '../../public/shared/display-device-settings.js';
 import crypto from 'node:crypto';
 import * as dbModule from '../db.js';
 import { withTx } from '../db/tx.ts';

@@ -36,10 +36,10 @@ import { getReadableTextColor, safeHexColor } from '/utils/color.js';
 import { toggleRowHtml, formSwitchRowHtml } from '/settings/components.js';
 import { wireTablist } from '/utils/tablist.js';
 import { attachSegmentIndicator } from '/utils/segment-indicator.js';
-import { todayKey, parseLocalDateKey } from '/utils/date.js';
+import { todayKey, parseLocalDateKey } from '/shared/date.js';
 import { makeSortable } from '/utils/sortable.js';
 import { mountMasterDetail, splitViewDetailHtml, setSelectionBulk, releaseAddressOnClose } from '/utils/master-detail.js';
-import { zonedDateKey, zonedTimeKey } from '/utils/timezone.js';
+import { zonedDateKey, zonedTimeKey } from '/shared/timezone.js';
 import { historyDayLabel } from '/utils/day-label.js';
 import {
   PRIORITIES, PRIO_ORDER, STATUSES, FILTER_STATUSES, PRIORITY_LABELS, STATUS_LABELS, statusLabel,
@@ -2996,7 +2996,8 @@ async function handleFormSubmit(e, { container = null, onChanged = () => loadTas
   if (readOnly()) return;
   const form      = e.target;
   const errorEl   = document.getElementById('task-form-error');
-  const submitBtn = document.getElementById('task-submit-btn');
+  // The form always renders its submit button; the save paths below use it unguarded.
+  const submitBtn = /** @type {HTMLButtonElement} */ (document.getElementById('task-submit-btn'));
   const taskId    = document.getElementById('task-id').value;
 
   // Alle required-Felder sofort validieren (auch unberührte)

@@ -328,7 +328,7 @@ app.get('/sw.js', (_req, res) => {
 });
 
 // Die gebaute App (Phase 1a, Abschnitt D). public/ bleibt Quelle - und Code,
-// den der Server selbst importiert (public/utils/, public/locales/).
+// den der Server selbst importiert (public/shared/, public/locales/).
 // Unter `npm run dev` gibt es kein dist/ (oder ein altes): Vite liefert dann
 // das Frontend, und hier fragt jeder Abruf eine Datei, die es nicht gibt, ab -
 // beide Wege unten reichen ihn weiter, die Shell-Route antwortet mit dem Hinweis.

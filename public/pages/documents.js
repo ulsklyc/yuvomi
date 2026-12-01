@@ -32,9 +32,9 @@ import { renderUserMultiSelect, getSelectedUserIds, bindUserMultiSelect, renderA
 import { maxUploadBytes } from '/utils/upload-limit.js';
 import { holdDocumentAttachStyle } from '/components/document-attach.js';
 import { mountEmptyState, mountSearchEmpty } from '/utils/empty-state.js';
-import { subtreeIds, folderPath, flattenFolderTree } from '/utils/folder-tree.js';
+import { subtreeIds, folderPath, flattenFolderTree } from '/shared/folder-tree.js';
 import { dateStatus } from '/utils/date-status.js';
-import { documentExpiryStatus, expiryChipSpec, expiryViewerSpec } from '/utils/document-expiry.js';
+import { documentExpiryStatus, expiryChipSpec, expiryViewerSpec } from '/shared/document-expiry.js';
 import { foldSearchItem, installPopoverMenus, popoverMenuHtml } from '/utils/popover-menu.js';
 import { setBulkPill, clearBulkPill } from '/utils/bulk-pill.js';
 import { createPageController } from '/utils/page-lifecycle.js';

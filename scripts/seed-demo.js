@@ -755,7 +755,7 @@ const insertPantry = db.prepare(`
   INSERT INTO pantry_items (name, quantity, unit, location_id, category, expires_on, min_quantity, notes, created_by)
   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
 `);
-// unit MUSS aus PANTRY_UNITS stammen (public/utils/pantry-units.js) - alles
+// unit MUSS aus PANTRY_UNITS stammen (public/shared/pantry-units.js) - alles
 // andere fällt beim Speichern still auf 'pcs' zurück.
 // "Fast leer" ist ein Signal, keine Grundfarbe (Critique 2026-10-21, a2): es
 // stand an 10 von 24 Zeilen, weil fast jeder Bestand genau auf seinem Minimum

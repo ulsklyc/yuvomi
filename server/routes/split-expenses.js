@@ -27,7 +27,7 @@ import {
   buildSplits, decorateMoney, groupBalanceRows, insertExpenseLedger, membershipRefusal, minorToDecimal, parseMoneyToMinor, simplifyDebts, splitSnapshot,
 } from '../services/split-expenses.js';
 import { nextRunNotBefore, unbookableReason } from '../services/split-expenses-scheduler.js';
-import { CURRENCY_CODES } from '../../public/utils/currency-codes.js';
+import { CURRENCY_CODES } from '../../public/shared/currency-codes.js';
 import { syncBirthdayArtifacts } from '../services/birthdays.js';
 import {
   activeAccountSql, householdMemberSql, memberOrderOverColumnsSql, memberOrderSql, memberPositionSql, newNonMembers, staffMessage,
@@ -59,7 +59,7 @@ const avatarColors = ['#007AFF', '#34C759', '#FF9500', '#FF3B30', '#AF52DE', '#F
 const randomAvatarColor = () => avatarColors[Math.floor(Math.random() * avatarColors.length)];
 
 // Derselbe Waehrungsvorrat wie in den Einstellungen und in den Abos - eine
-// Liste fuer Server und Browser (#841, public/utils/currency-codes.js).
+// Liste fuer Server und Browser (#841, public/shared/currency-codes.js).
 // Die Listen stehen in services/split-expense-fields.js, die auch das
 // OpenAPI-Dokument liest (#2810).
 
@@ -1814,7 +1814,7 @@ function parseMissed(body) {
  * Der Termin, auf dem eine angelegte oder verlegte Serie steht (#1748). Mit
  * `skip` und einem Datum vor heute der erste Termin ab heute, gezaehlt mit der
  * Rechnung des Laufs und dem Ankertag des gesetzten Datums - derselben, mit der
- * der Dialog die Frage stellt (public/utils/interval-date.js). Sonst das Datum.
+ * der Dialog die Frage stellt (public/shared/interval-date.js). Sonst das Datum.
  */
 function startingRunDate(date, frequency, anchorDay, missed) {
   if (missed !== 'skip') return date;

@@ -2,10 +2,9 @@
  * Local-date helpers for YYYY-MM-DD values sent to the API.
  * These deliberately use local calendar fields instead of UTC ISO strings.
  */
-// Relativ, nicht browser-absolut: test-date-utils.js laedt diese Datei ohne den
-// Loader aus test-browser-loader.mjs, und '/utils/...' waere dort das
-// Dateisystem-Root. Innerhalb von public/utils/ ist das der uebliche Weg
-// (vgl. './ux.js' in bulk-pill.js).
+// Relative, not browser-absolute: the server and test-date-utils.js load this file
+// without the loader of test-browser-loader.mjs, where '/shared/...' would be the file
+// system root. public/shared/ imports only its neighbours (shared-is-self-contained).
 import { todayKey as zonedTodayKey } from './timezone.js';
 
 /**

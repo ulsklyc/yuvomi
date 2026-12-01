@@ -41,7 +41,7 @@ const dbmod = await import('../server/db.js');
 const { createCalendarApp } = await import('./calendar-app.js');
 const { householdTimeZone, configuredHouseholdTimeZone, storedToInstantMs } = await import('../server/utils/timezone.js');
 const { __test: calendar } = await import('../public/pages/calendar.js');
-const { displayTimeZone } = await import('../public/utils/timezone.js');
+const { displayTimeZone } = await import('../public/shared/timezone.js');
 const db = dbmod.get();
 
 db.prepare("INSERT INTO users (username, display_name, password_hash, role) VALUES ('admin','Admin','x','admin')").run();

@@ -1,5 +1,5 @@
 /**
- * Tests: Local-date helpers (public/utils/date.js)
+ * Tests: Local-date helpers (public/shared/date.js)
  * Fokus: shiftEndDateKey (Enddatum folgt dem Start, Dauer erhalten) und
  *        isEndBeforeStart (Ende-vor-Start-Guard).
  * Läuft rein im Node-Kontext — date.js hat keine DOM-/i18n-Abhängigkeiten.
@@ -11,7 +11,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
 const { shiftEndDateKey, isEndBeforeStart, weekStartIndex, weekdayOrder,
-        monthPeriodKeys, defaultDateInPeriod, isWeekendKey } = await import('../public/utils/date.js');
+        monthPeriodKeys, defaultDateInPeriod, isWeekendKey } = await import('../public/shared/date.js');
 
 // --- weekStartIndex: Präferenz → getDay()-Index ---
 
@@ -208,7 +208,7 @@ test('kein Modul schreibt die Zeitraum-Entscheidung selbst noch einmal', () => {
   }
   assert.deepEqual(offenders, [],
     'diese Stellen entscheiden selbst, ob heute im sichtbaren Zeitraum liegt - '
-    + 'defaultDateInPeriod() aus utils/date.js nehmen');
+    + 'defaultDateInPeriod() aus shared/date.js nehmen');
 });
 
 test('die Module, die ein Zeitraum-Standarddatum brauchen, importieren es auch', () => {
@@ -219,6 +219,6 @@ test('die Module, die ein Zeitraum-Standarddatum brauchen, importieren es auch',
   for (const name of ['budget.js', 'calendar.js']) {
     const src = readFileSync(new URL(`../public/pages/${name}`, import.meta.url), 'utf8');
     assert.ok(/defaultDateInPeriod/.test(src), `${name} ruft defaultDateInPeriod() nicht mehr`);
-    assert.ok(/from '\/utils\/date\.js'/.test(src), `${name} importiert nicht aus utils/date.js`);
+    assert.ok(/from '\/shared\/date\.js'/.test(src), `${name} importiert nicht aus shared/date.js`);
   }
 });
