@@ -1,0 +1,167 @@
+/**
+ * Module: test infrastructure - component harness (Phase 3, P0, decision E3)
+ *
+ * Purpose: test one frontend module in a real browser without the app shell.
+ *          ONE empty page of the running server (test layout from
+ *          `npm run build:browser-tests`, every module under its source path),
+ *          the module imported by that path, rendered into a container, the DOM
+ *          read back. One browser and one page serve every case of a suite.
+ *
+ * WHY: lit-html does not run on test/mini-dom.js (no TreeWalker, no template
+ * content), and lit.dev advises against DOM shims. The page suites of
+ * test:document-guards load the whole app for every case; this harness keeps
+ * the real browser and drops the app around the module, which is the test
+ * strategy the plan measures for Phase 4 (runtime per case against a page
+ * suite, docs/test-suites.md).
+ *
+ * REUSES test/document-guards-harness.js for server, seed and sign-in
+ * (`startHarness()`); nothing of that is duplicated here. The empty page is
+ * answered by request interception under the server's origin, with the
+ * server's own Content-Security-Policy header copied onto it, so module imports
+ * resolve against dist/ and the CSP a component meets is the one of the app.
+ *
+ * Usage:
+ *   const harness = await startHarness();
+ *   const components = await openComponentPage(harness);
+ *   components.stub('GET', '/api/v1/quick-links', { data: [link] });
+ *   await components.render('/components/quick-links-manager.js',
+ *     (root, mod) => mod.openQuickLinksManager({ onChange: () => {} }));
+ *   await components.close(); await harness.close();
+ *
+ * The render function runs in the page: it sees only its arguments (JSON),
+ * never variables of the test file.
+ *
+ * ONLY WHAT dist/ EXPORTS IS THERE. The build drops exports nothing imports:
+ * `__test` hooks such as `__test.listRowHtml` of the quick-links manager exist
+ * in public/ but not in dist/ (measured on the test layout). A case reaches a
+ * module through its real exports and shapes the data with `stub()` instead.
+ */
+
+import { DEVICES } from './document-guards-harness.js';
+
+const PAGE_PATH = '/__component-harness';
+const ROOT_ID = 'component-root';
+
+/**
+ * The empty document. Stylesheets are optional because most cases read the
+ * DOM; a case that measures layout names the sheets it needs.
+ * @param {string} locale
+ * @param {string[]} styles
+ */
+function pageHtml(locale, styles) {
+  const links = styles.map((href) => `<link rel="stylesheet" href="${href}">`).join('');
+  return `<!doctype html><html lang="${locale}"><head><meta charset="utf-8">${links}</head>`
+    + `<body><main id="${ROOT_ID}"></main></body></html>`;
+}
+
+/**
+ * Opens the one page the cases share.
+ * @param {{ baseUrl: string, context: import('puppeteer').BrowserContext, cookies?: any[], touched?: boolean }} harness from startHarness()
+ * @param {{ locale?: string, styles?: string[], device?: keyof typeof DEVICES, signedIn?: boolean }} [opts]
+ */
+export async function openComponentPage(harness, { locale = 'en', styles = [], device = 'desktop', signedIn = true } = {}) {
+  harness.touched = true;
+  const csp = (await fetch(`${harness.baseUrl}/`)).headers.get('content-security-policy');
+  if (!csp) throw new Error('the server sent no Content-Security-Policy - the harness would test without it');
+
+  const page = await harness.context.newPage();
+  await page.setViewport(DEVICES[device]);
+  await page.emulateTimezone('Europe/Berlin');
+  await page.setRequestInterception(true);
+  /** Answers instead of the server, keyed `METHOD pathname`. @type {Map<string, unknown>} */
+  const stubs = new Map();
+  page.on('request', (req) => {
+    const path = new URL(req.url()).pathname;
+    if (path === PAGE_PATH) {
+      req.respond({ status: 200, contentType: 'text/html', headers: { 'Content-Security-Policy': csp }, body: pageHtml(locale, styles) });
+      return;
+    }
+    const key = `${req.method()} ${path}`;
+    if (stubs.has(key)) {
+      req.respond({ status: 200, contentType: 'application/json', body: JSON.stringify(stubs.get(key)) });
+      return;
+    }
+    req.continue();
+  });
+  /** @type {string[]} */
+  const errors = [];
+  page.on('pageerror', (err) => errors.push(`pageerror: ${/** @type {Error} */ (err).message}`));
+  page.on('console', (msg) => { if (msg.type() === 'error') errors.push(`console: ${msg.text()}`); });
+
+  if (signedIn) await page.setCookie(...(harness.cookies ?? []));
+  await page.evaluateOnNewDocument((l) => {
+    try { localStorage.setItem('yuvomi-locale', l); } catch { /* opaque origin */ }
+  }, locale);
+  await page.goto(`${harness.baseUrl}${PAGE_PATH}`, { waitUntil: 'domcontentloaded' });
+  // i18n once per page: every module after it reads the same messages.
+  await page.evaluate(async (path) => {
+    const { initI18n } = await import(path);
+    await initI18n();
+  }, '/i18n.js');
+
+  return {
+    page,
+    /**
+     * Answers `method pathname` with `body` (JSON, status 200) until `clear()`.
+     * @param {string} method @param {string} pathname e.g. '/api/v1/quick-links' @param {unknown} body
+     */
+    stub(method, pathname, body) {
+      stubs.set(`${method} ${pathname}`, body);
+    },
+
+    /** Errors the page reported since the last `takeErrors()`. */
+    takeErrors() {
+      return errors.splice(0);
+    },
+
+    /**
+     * Imports `modulePath`, empties the container and calls
+     * `renderFn(root, module, ...args)` in the page. Returns what the function
+     * returns (JSON). Runs as a CDP expression, not through `eval` in the page:
+     * the CSP of the app forbids eval, and the harness keeps that CSP.
+     * @param {string} modulePath  source path, e.g. '/components/quick-links-manager.js'
+     * @param {(root: HTMLElement, mod: any, ...args: any[]) => any} renderFn
+     * @param {...any} args JSON-serialisable
+     */
+    async render(modulePath, renderFn, ...args) {
+      const expression = `(async () => {
+        const root = document.getElementById(${JSON.stringify(ROOT_ID)});
+        root.replaceChildren();
+        const mod = await import(${JSON.stringify(modulePath)});
+        return (${renderFn.toString()})(root, mod, ...${JSON.stringify(args)});
+      })()`;
+      return page.evaluate(expression);
+    },
+
+    /**
+     * Reads the container (or an element in it) back as plain data.
+     * @param {string} selector relative to the container
+     */
+    async query(selector) {
+      return page.evaluate((id, sel) => [...(document.getElementById(id)?.querySelectorAll(sel) ?? [])].map((el) => ({
+        tag: el.tagName.toLowerCase(),
+        text: el.textContent?.trim() ?? '',
+        attrs: Object.fromEntries([...el.attributes].map((a) => [a.name, a.value])),
+      })), ROOT_ID, selector);
+    },
+
+    /** Empties the container, drops the stubs and closes any dialog a case left open. */
+    async clear() {
+      stubs.clear();
+      await page.evaluate(async (id, modalPath) => {
+        document.getElementById(id)?.replaceChildren();
+        if (document.querySelector('dialog.modal-overlay')) {
+          const { closeModal } = await import(modalPath);
+          await closeModal({ force: true });
+        }
+        // Without the app's stylesheets no exit animation ends, and a closed
+        // dialog would stay in the document for the next case to find.
+        document.querySelectorAll('dialog.modal-overlay').forEach((el) => el.remove());
+      }, ROOT_ID, '/components/modal.js');
+    },
+
+    async close() {
+      await page.close();
+    },
+  };
+}

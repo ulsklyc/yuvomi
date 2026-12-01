@@ -1,0 +1,765 @@
+/**
+ * Module: quick-links manager in a real browser (Phase 3, P0 - measuring frame)
+ * Purpose: characterise the manager behind the quick-link row
+ *          (public/components/quick-links-manager.js) as it behaves today, so
+ *          that the Vanilla-TS rebuild (P1) and the lit-html variant (P2) are
+ *          measured against the same cases: list, add, edit, delete, keyboard
+ *          reorder, focus after every change, Escape and the dirty guard, ARIA
+ *          names - and the lifecycle error classes of the plan (K2, K3, K5, K7):
+ *          (a) a late answer after the user moved on, (b) the newer open wish
+ *          wins, (c) rebuilds per state change, (d) CSP violations, (e) render
+ *          time (median of 50, reported, not asserted).
+ * Run: npm run test:quick-links-browser (builds the test layout first, hangs in
+ *      test:document-guards and in the CI job `fasting-browser`).
+ *
+ * Behaviour only: the suite reads no source text. It drives the module the
+ * dashboard tile imports (`/components/quick-links-manager.js`) inside the
+ * signed-in app served from dist/ in the module layout, against the real
+ * server, API and database of test/document-guards-harness.js. Every case
+ * starts from the snapshot after seed and sign-in (`harness.reset()`) and
+ * creates its own links through the API, so the date the seed ran on does not
+ * matter: the manager reads no date, no clock and no random value.
+ *
+ * The focus values below are today's, not a wish: after add and edit the
+ * rebuilt manager takes its own first focus (the close button), after delete
+ * its title - the trigger the user came from is gone with the old manager.
+ * That is the K3 finding the probe sets out to change; a variant that keeps the
+ * focus on the row changes these lines on purpose.
+ */
+
+import { test, before, beforeEach, afterEach, after } from 'node:test';
+import assert from 'node:assert/strict';
+import { startHarness, openPage, clickPastDeadTime } from './document-guards-harness.js';
+
+// The page-side `import(path)` calls are browser URLs, but test:db-isolation
+// cannot tell them from a Node import that might reach server/db.js.
+process.env.DB_PATH = process.env.DB_PATH || ':memory:';
+
+const LOCALE = 'en';
+const MANAGER = '#shared-modal-overlay #quick-link-manage-list';
+const FORM = '#shared-modal-overlay .quick-link-form';
+const NO_DIALOG = { overlays: 0, manager: false, form: false, title: null };
+// Module paths travel into the page as arguments: inside page.evaluate they are
+// browser URLs, not files the type checker could resolve.
+const MODULE = '/components/quick-links-manager.js';
+const API = '/api.js';
+const I18N = '/i18n.js';
+const MODAL = '/components/modal.js';
+
+/** @typedef {import('puppeteer').Page} Page */
+/** @typedef {import('puppeteer').HTTPRequest} HTTPRequest */
+
+/** @type {Awaited<ReturnType<typeof startHarness>>} */
+let harness;
+/** Console and page errors per page. @type {WeakMap<Page, string[]>} */
+const pageErrors = new WeakMap();
+
+before(async () => {
+  harness = await startHarness();
+});
+
+// The runtime per case after the reset (server restart on the snapshot),
+// for the comparison with test:component-harness.
+let started = 0;
+beforeEach(async () => {
+  await harness.reset();
+  started = performance.now();
+});
+
+afterEach((t) => {
+  console.log(`# ${(performance.now() - started).toFixed(1)} ms: ${t.name}`);
+});
+
+after(async () => {
+  await harness?.close();
+});
+
+// --------------------------------------------------------
+// Page, probe and network helpers
+// --------------------------------------------------------
+
+/**
+ * The request hook of test/document-guards-harness.js (`openPage`): a function
+ * that answers or holds a request and returns true, or null.
+ * @param {Page} page @param {((req: HTTPRequest) => boolean) | null} fn
+ */
+function intercept(page, fn) {
+  /** @type {any} */ (page).__yuvomiRequestInterceptor = fn;
+}
+
+/**
+ * Installs the probe on the open app page: CSP violations, rebuild counters
+ * and the onChange counter. A rebuild is a list or form element the document
+ * has not seen before - a node that is only moved (parked under a confirm
+ * dialog and put back) does not count.
+ * @param {Page} page
+ */
+async function instrument(page) {
+  await page.evaluate(() => {
+    /** @type {{ csp: string[], renders: Record<string, number>, changes: number, opened: Promise<unknown>[] }} */
+    const probe = { csp: [], renders: { manager: 0, form: 0 }, changes: 0, opened: [] };
+    /** @type {any} */ (window).__probe = probe;
+    document.addEventListener('securitypolicyviolation', (event) => {
+      probe.csp.push(`${event.violatedDirective} ${event.blockedURI}`);
+    });
+    const seen = new WeakSet();
+    const count = () => {
+      for (const [kind, selector] of [['manager', '#quick-link-manage-list, .quick-link-manage-empty'], ['form', '.quick-link-form']]) {
+        for (const el of document.querySelectorAll(selector)) {
+          if (seen.has(el)) continue;
+          seen.add(el);
+          probe.renders[kind] += 1;
+        }
+      }
+    };
+    new MutationObserver(count).observe(document.body, { childList: true, subtree: true });
+  });
+}
+
+/** Opens a signed-in app page with the probe installed and the error logs attached. */
+async function appPage() {
+  const page = await openPage(harness, { device: 'desktop', locale: LOCALE });
+  await page.emulateTimezone('Europe/Berlin');
+  /** @type {string[]} */
+  const errors = [];
+  page.on('pageerror', (/** @type {Error} */ err) => errors.push(`pageerror: ${err.message}`));
+  page.on('console', (/** @type {import('puppeteer').ConsoleMessage} */ msg) => {
+    if (msg.type() === 'error') errors.push(`console: ${msg.text()}`);
+  });
+  pageErrors.set(page, errors);
+  await instrument(page);
+  return page;
+}
+
+/**
+ * Runs one case on a fresh page and checks what every case owes: no CSP
+ * violation (K5) and no uncaught error.
+ * @param {(page: Page) => Promise<void>} probe
+ * @param {{ allowErrors?: RegExp | null }} [opts] console errors the case itself provokes
+ */
+async function withPage(probe, { allowErrors = null } = {}) {
+  const page = await appPage();
+  try {
+    await probe(page);
+    const csp = await page.evaluate(() => /** @type {any} */ (window).__probe?.csp ?? []);
+    assert.deepEqual(csp, [], 'the manager caused CSP violations');
+    const errors = (pageErrors.get(page) ?? []).filter((line) => !(allowErrors && allowErrors.test(line)));
+    assert.deepEqual(errors, [], 'the page reported errors');
+  } finally {
+    intercept(page, null);
+    await page.close();
+  }
+}
+
+/**
+ * Creates links through the real API in order and returns their ids.
+ * @param {Page} page @param {{ name: string, url: string }[]} links
+ */
+async function seedLinks(page, links) {
+  return page.evaluate(async (list, apiPath) => {
+    const { api } = await import(apiPath);
+    const ids = [];
+    for (const link of list) {
+      const { data } = await api.post('/quick-links', { visibility: 'all', ...link });
+      ids.push(data.id);
+    }
+    return ids;
+  }, links, API);
+}
+
+/** The names on the server, in its order. @param {Page} page */
+async function serverNames(page) {
+  return page.evaluate(async () => {
+    const res = await fetch('/api/v1/quick-links', { credentials: 'same-origin' });
+    return (await res.json()).data.map((/** @type {{ name: string }} */ link) => link.name);
+  });
+}
+
+/**
+ * Asks for the manager the way the dashboard tile does. The promise of the
+ * call stays on the page (`__probe.opened`) so a case can wait for a late
+ * answer to be handled.
+ * @param {Page} page
+ */
+async function requestManager(page) {
+  await page.evaluate((path) => {
+    const probe = /** @type {any} */ (window).__probe;
+    const call = import(path).then((m) => m.openQuickLinksManager({
+      onChange: () => { probe.changes += 1; },
+    }));
+    probe.opened.push(call);
+  }, MODULE);
+}
+
+/** @param {Page} page */
+async function openManager(page) {
+  await requestManager(page);
+  await page.waitForSelector(`${MANAGER}, #shared-modal-overlay .quick-link-manage-empty`);
+  await quiet(page);
+}
+
+/** Waits until every manager call made so far has returned. @param {Page} page */
+async function managerCallsDone(page) {
+  await page.evaluate(() => Promise.allSettled(/** @type {any} */ (window).__probe.opened));
+}
+
+/**
+ * Lets the frame-delayed work of the modal layer run out: the initial focus
+ * comes 50 ms after opening, refocusAfterRender in the next frame.
+ * @param {Page} page
+ */
+async function quiet(page) {
+  try {
+    await page.waitForNetworkIdle({ idleTime: 100, timeout: 600 });
+  } catch { /* a polling module never idles; the wait below still applies */ }
+  await page.evaluate(() => new Promise((resolve) => {
+    requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(resolve, 200)));
+  }));
+}
+
+/** What holds the focus, in the words of this suite. @param {Page} page */
+async function focusOf(page) {
+  return page.evaluate(() => {
+    const el = document.activeElement;
+    if (!el || el === document.body) return 'body';
+    const row = /** @type {HTMLElement | null} */ (el.closest('.quick-link-manage-row'));
+    if (row && el.matches('[data-sortable-handle]')) return `handle:${row.dataset.name}`;
+    if (row && el.matches('[data-edit]')) return `edit:${row.dataset.name}`;
+    if (el.id) return `#${el.id}`;
+    return `${el.tagName.toLowerCase()}.${[...el.classList].join('.')}`;
+  });
+}
+
+/** The rows of the open manager with their accessible names. @param {Page} page */
+async function rows(page) {
+  return page.$$eval('#shared-modal-overlay .quick-link-manage-row', (items) => items.map((li) => ({
+    name: li.querySelector('.quick-link-manage-row__name')?.textContent ?? '',
+    host: li.querySelector('.quick-link-manage-row__host')?.textContent ?? '',
+    edit: li.querySelector('[data-edit]')?.getAttribute('aria-label') ?? null,
+    handle: li.querySelector('[data-sortable-handle]')?.getAttribute('aria-label') ?? null,
+  })));
+}
+
+/**
+ * Translates through the app's own i18n, so the suite reads no locale file.
+ * @param {Page} page @param {string} key @param {Record<string, unknown>} [params]
+ * @returns {Promise<string>}
+ */
+async function tr(page, key, params) {
+  return page.evaluate(async (k, p, path) => (await import(path)).t(k, p), key, params ?? {}, I18N);
+}
+
+/** @param {Page} page @param {string} name @param {number} index @param {number} total */
+async function handleLabel(page, name, index, total) {
+  return `${await tr(page, 'shopping.reorderHandle', { name })}, ${await tr(page, 'shopping.reorderPosition', { index, total })}`;
+}
+
+/** @param {HTTPRequest} req @param {string} method @param {string} pathname */
+const isApi = (req, method, pathname) => req.method() === method && new URL(req.url()).pathname === `/api/v1${pathname}`;
+
+/**
+ * Holds the next request that matches until the case releases it.
+ * `release()` lets it through, `respond(status, body)` answers it instead.
+ * @param {Page} page @param {string} method
+ * @param {string | ((pathname: string) => boolean)} pathname below /api/v1, or a test on the full path
+ */
+function holdNext(page, method, pathname) {
+  /** @type {HTTPRequest | null} */
+  let held = null;
+  /** @type {(req: HTTPRequest) => void} */
+  let arrive = () => {};
+  /** @type {Promise<HTTPRequest>} */
+  const arrived = new Promise((resolve, reject) => {
+    arrive = resolve;
+    // A request that never comes fails the case instead of hanging the suite.
+    setTimeout(() => reject(new Error(`${method} ${String(pathname)} never came`)), 15000).unref();
+  });
+  intercept(page, (req) => {
+    const path = new URL(req.url()).pathname;
+    const match = typeof pathname === 'function' ? pathname(path) : path === `/api/v1${pathname}`;
+    if (held || req.method() !== method || !match) return false;
+    held = req;
+    intercept(page, null);
+    arrive(req);
+    return true;
+  });
+  const request = () => {
+    if (!held) throw new Error(`${method} ${String(pathname)} is not held`);
+    return held;
+  };
+  return {
+    arrived,
+    release: () => request().continue(),
+    /** @param {number} status @param {unknown} body */
+    respond: (status, body) => request().respond({ status, contentType: 'application/json', body: JSON.stringify(body) }),
+  };
+}
+
+/** @param {Page} page */
+async function dialogState(page) {
+  return page.evaluate(() => ({
+    overlays: document.querySelectorAll('dialog.modal-overlay').length,
+    manager: Boolean(document.querySelector('#quick-link-manage-list, .quick-link-manage-empty')),
+    form: Boolean(document.querySelector('.quick-link-form')),
+    title: document.querySelector('#shared-modal-title')?.textContent ?? null,
+  }));
+}
+
+/** SPA navigation the way a link in the app does it. @param {Page} page @param {string} path */
+async function navigate(page, path) {
+  await page.evaluate((p) => /** @type {any} */ (window).yuvomi.navigate(p), path);
+  await page.waitForFunction((p) => window.location.pathname === p, {}, path);
+  await quiet(page);
+}
+
+/** @param {Page} page @param {string} selector */
+async function clickIn(page, selector) {
+  await page.$eval(selector, (el) => /** @type {HTMLElement} */ (el).click());
+}
+
+/** @param {Page} page @param {string} name */
+async function clickEdit(page, name) {
+  await clickIn(page, `#shared-modal-overlay .quick-link-manage-row[data-name="${name}"] [data-edit]`);
+  await page.waitForSelector(FORM);
+  await quiet(page);
+}
+
+/** @param {Page} page @param {string} selector @param {string} value */
+async function setValue(page, selector, value) {
+  await page.$eval(selector, (el, v) => {
+    const input = /** @type {HTMLInputElement} */ (el);
+    input.value = v;
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+  }, value);
+}
+
+/** @param {Page} page @param {string} selector */
+async function valueOf(page, selector) {
+  return page.$eval(selector, (el) => /** @type {HTMLInputElement} */ (el).value);
+}
+
+/** @param {Page} page @param {string} name */
+async function focusHandle(page, name) {
+  await page.$eval(`${MANAGER} .quick-link-manage-row[data-name="${name}"] [data-sortable-handle]`, (el) => /** @type {HTMLElement} */ (el).focus());
+}
+
+/**
+ * @param {Page} page
+ * @returns {Promise<{ renders: { manager: number, form: number }, changes: number }>}
+ */
+async function probeState(page) {
+  return page.evaluate(() => {
+    const probe = /** @type {any} */ (window).__probe;
+    return { renders: { ...probe.renders }, changes: probe.changes };
+  });
+}
+
+/** @param {Page} page */
+async function rowNames(page) {
+  return (await rows(page)).map((r) => r.name);
+}
+
+/** @param {Page} page @param {number} count */
+async function waitForRows(page, count) {
+  await page.waitForFunction((n) => document.querySelectorAll('#shared-modal-overlay #quick-link-manage-list .quick-link-manage-row').length === n, {}, count);
+}
+
+const THREE = [
+  { name: 'Alpha', url: 'https://alpha.example' },
+  { name: 'Bravo', url: 'https://bravo.example/path' },
+  { name: 'Charlie', url: 'https://charlie.example' },
+];
+
+// --------------------------------------------------------
+// Behaviour: list, add, edit, delete, reorder, Escape
+// --------------------------------------------------------
+
+test('list: empty state, then rows in server order with host, edit and handle names', async () => {
+  await withPage(async (page) => {
+    await openManager(page);
+    const empty = await page.$eval('#shared-modal-overlay .quick-link-manage-empty', (el) => el.textContent?.trim());
+    assert.equal(empty, await tr(page, 'quickLinks.emptyManage'));
+    assert.equal(await page.$('#shared-modal-overlay [data-sortable-handle]'), null);
+    assert.equal((await dialogState(page)).title, await tr(page, 'quickLinks.manageTitle'));
+    await page.keyboard.press('Escape');
+    await quiet(page);
+
+    await seedLinks(page, [THREE[0]]);
+    await openManager(page);
+    const single = await rows(page);
+    assert.equal(single.length, 1);
+    assert.equal(single[0].handle, null, 'a single link has no order and no handle');
+
+    await seedLinks(page, THREE.slice(1));
+    await page.keyboard.press('Escape');
+    await quiet(page);
+    await openManager(page);
+    const expected = [];
+    for (const [i, link] of THREE.entries()) {
+      expected.push({
+        name: link.name,
+        host: new URL(link.url).host,
+        edit: await tr(page, 'quickLinks.editOne', { name: link.name }),
+        handle: await handleLabel(page, link.name, i + 1, THREE.length),
+      });
+    }
+    assert.deepEqual(await rows(page), expected);
+    assert.equal(
+      await page.$eval('#shared-modal-overlay .modal-panel__close', (el) => el.getAttribute('aria-label')),
+      await tr(page, 'modal.closeLabel'),
+    );
+  });
+});
+
+test('add: the form opens on the name field, saving reopens the manager with the new row last', async () => {
+  await withPage(async (page) => {
+    await seedLinks(page, [THREE[0]]);
+    await openManager(page);
+    await clickIn(page, '#quick-link-add');
+    await page.waitForSelector(FORM);
+    await quiet(page);
+    assert.equal((await dialogState(page)).title, await tr(page, 'quickLinks.addTitle'));
+    assert.equal(await focusOf(page), '#quick-link-name');
+    assert.equal(
+      await page.$eval('#quick-link-icon-trigger', (el) => el.getAttribute('aria-label')),
+      await tr(page, 'quickLinks.iconChoose'),
+    );
+
+    await setValue(page, '#quick-link-name', 'Router');
+    await setValue(page, '#quick-link-url', 'https://router.example');
+    await clickIn(page, '#quick-link-save');
+    await waitForRows(page, 2);
+    await quiet(page);
+
+    assert.deepEqual(await rowNames(page), ['Alpha', 'Router']);
+    assert.deepEqual(await serverNames(page), ['Alpha', 'Router']);
+    assert.equal((await probeState(page)).changes, 1);
+    assert.equal(await focusOf(page), 'button.modal-panel__close');
+  });
+});
+
+test('edit: the form opens prefilled, saving reopens the manager with the new name', async () => {
+  await withPage(async (page) => {
+    await seedLinks(page, THREE.slice(0, 2));
+    await openManager(page);
+    await clickEdit(page, 'Bravo');
+    assert.equal((await dialogState(page)).title, await tr(page, 'quickLinks.editTitle'));
+    assert.equal(await valueOf(page, '#quick-link-name'), 'Bravo');
+    assert.equal(await valueOf(page, '#quick-link-url'), 'https://bravo.example/path');
+    assert.equal(await focusOf(page), '#quick-link-name');
+
+    await setValue(page, '#quick-link-name', 'Bravo Two');
+    await clickIn(page, '#quick-link-save');
+    await page.waitForSelector(`${MANAGER} .quick-link-manage-row[data-name="Bravo Two"]`);
+    await quiet(page);
+
+    assert.deepEqual(await rowNames(page), ['Alpha', 'Bravo Two']);
+    assert.deepEqual(await serverNames(page), ['Alpha', 'Bravo Two']);
+    assert.equal((await probeState(page)).changes, 1);
+    assert.equal(await focusOf(page), 'button.modal-panel__close');
+  });
+});
+
+test('delete: confirming removes the link and reopens the manager without it', async () => {
+  await withPage(async (page) => {
+    await seedLinks(page, THREE.slice(0, 2));
+    await openManager(page);
+    await clickEdit(page, 'Alpha');
+    await clickIn(page, '#quick-link-delete');
+    await clickPastDeadTime(page, '#confirm-modal-ok');
+    await waitForRows(page, 1);
+    await quiet(page);
+
+    assert.deepEqual(await rowNames(page), ['Bravo']);
+    assert.deepEqual(await serverNames(page), ['Bravo']);
+    assert.equal((await probeState(page)).changes, 1);
+    assert.equal(await focusOf(page), '#shared-modal-title');
+  });
+});
+
+test('reorder: arrow keys on the handle move the row, keep the focus and save the order', async () => {
+  await withPage(async (page) => {
+    await seedLinks(page, THREE);
+    await openManager(page);
+    await focusHandle(page, 'Alpha');
+    const saved = page.waitForResponse((res) => isApi(res.request(), 'PUT', '/quick-links/order'));
+    await page.keyboard.press('ArrowDown');
+    assert.equal((await saved).status(), 200);
+    await quiet(page);
+
+    assert.deepEqual(await rowNames(page), ['Bravo', 'Alpha', 'Charlie']);
+    assert.equal(await focusOf(page), 'handle:Alpha');
+    assert.equal((await rows(page))[1].handle, await handleLabel(page, 'Alpha', 2, 3));
+    assert.deepEqual(await serverNames(page), ['Bravo', 'Alpha', 'Charlie']);
+    assert.equal((await probeState(page)).changes, 1);
+
+    // A new manager reads the saved order back from the server.
+    await page.keyboard.press('Escape');
+    await quiet(page);
+    await openManager(page);
+    assert.deepEqual(await rowNames(page), ['Bravo', 'Alpha', 'Charlie']);
+  });
+});
+
+test('Escape: a clean form closes at once, a dirty one asks first and keeps the input on cancel', async () => {
+  await withPage(async (page) => {
+    await seedLinks(page, [THREE[0]]);
+    await openManager(page);
+    await clickIn(page, '#quick-link-add');
+    await page.waitForSelector(FORM);
+    await quiet(page);
+    await page.keyboard.press('Escape');
+    await quiet(page);
+    assert.deepEqual(await dialogState(page), NO_DIALOG, 'a clean form closes, and the manager it replaced does not come back');
+
+    await openManager(page);
+    await clickIn(page, '#quick-link-add');
+    await page.waitForSelector(FORM);
+    await quiet(page);
+    await page.type('#quick-link-name', 'Half typed');
+    await page.keyboard.press('Escape');
+    await page.waitForSelector('#confirm-modal-cancel');
+    assert.equal(
+      await page.$eval('#confirm-modal-cancel', (el) => el.closest('dialog')?.querySelector('h2, .modal-confirm__message, p')?.textContent?.trim()),
+      await tr(page, 'modal.unsavedChanges'),
+    );
+    await clickPastDeadTime(page, '#confirm-modal-cancel');
+    await page.waitForSelector(FORM);
+    await quiet(page);
+    assert.equal(await valueOf(page, '#quick-link-name'), 'Half typed');
+    assert.equal(await focusOf(page), '#quick-link-name', 'cancel puts the focus back where the typing was');
+
+    await page.keyboard.press('Escape');
+    await clickPastDeadTime(page, '#confirm-modal-ok');
+    await quiet(page);
+    assert.deepEqual(await dialogState(page), NO_DIALOG);
+    assert.deepEqual(await serverNames(page), ['Alpha'], 'discarding saved nothing');
+  });
+});
+
+test('reload fails after a save: no dialog stays, the focus lands on the page root', async () => {
+  await withPage(async (page) => {
+    await seedLinks(page, THREE.slice(0, 2));
+    await openManager(page);
+    await clickEdit(page, 'Alpha');
+    const list = holdNext(page, 'GET', '/quick-links');
+    await setValue(page, '#quick-link-name', 'Alpha Two');
+    await clickIn(page, '#quick-link-save');
+    await list.arrived;
+    await list.respond(500, { error: 'probe', code: 500 });
+    await managerCallsDone(page);
+    await quiet(page);
+    assert.deepEqual(await dialogState(page), NO_DIALOG);
+    assert.deepEqual(await serverNames(page), ['Alpha Two', 'Bravo'], 'the save itself went through');
+    const focus = await focusOf(page);
+    console.log(`# focus after a failed reload: ${focus}`);
+    // Today the modal layer's own refocus lands on the page root; removing
+    // refocusAfterRender() from the manager changes nothing here (P0 finding).
+    assert.equal(focus, '#main-content');
+  }, { allowErrors: /status of 500/ });
+});
+
+// --------------------------------------------------------
+// Error class (a): a late answer after the user moved on
+// --------------------------------------------------------
+
+test('late answer: the reload list arriving after another dialog came and went opens nothing', async () => {
+  await withPage(async (page) => {
+    await seedLinks(page, THREE.slice(0, 2));
+    await openManager(page);
+    await clickEdit(page, 'Alpha');
+    const list = holdNext(page, 'GET', '/quick-links');
+    await setValue(page, '#quick-link-name', 'Alpha Two');
+    await clickIn(page, '#quick-link-save');
+    await list.arrived;
+    await quiet(page);
+    await page.evaluate(async (path) => {
+      const { openModal } = await import(path);
+      openModal({ title: 'Another dialog', content: '<p id="another-dialog">Another</p>' });
+    }, MODAL);
+    await page.waitForSelector('#another-dialog');
+    await quiet(page);
+    await page.keyboard.press('Escape');
+    await quiet(page);
+    const before = await probeState(page);
+
+    await list.release();
+    await managerCallsDone(page);
+    await quiet(page);
+    assert.deepEqual(await dialogState(page), NO_DIALOG);
+    assert.equal((await probeState(page)).renders.manager, before.renders.manager, 'the late list rendered');
+  });
+});
+
+test('late answer: the first list arriving after a route change opens nothing', async () => {
+  await withPage(async (page) => {
+    await seedLinks(page, [THREE[0]]);
+    const list = holdNext(page, 'GET', '/quick-links');
+    await requestManager(page);
+    await list.arrived;
+    await navigate(page, '/tasks');
+
+    await list.release();
+    await managerCallsDone(page);
+    await quiet(page);
+    assert.deepEqual(await dialogState(page), NO_DIALOG);
+    assert.equal((await probeState(page)).renders.manager, 0);
+  });
+});
+
+for (const outcome of ['saved', 'refused']) {
+  test(`late answer: a reorder ${outcome} after the manager closed opens nothing`, async () => {
+    await withPage(async (page) => {
+      await seedLinks(page, THREE);
+      await openManager(page);
+      const order = holdNext(page, 'PUT', '/quick-links/order');
+      await focusHandle(page, 'Alpha');
+      await page.keyboard.press('ArrowDown');
+      await order.arrived;
+      await page.keyboard.press('Escape');
+      await quiet(page);
+      const before = await probeState(page);
+
+      if (outcome === 'saved') await order.release();
+      else await order.respond(500, { error: 'probe', code: 500 });
+      await quiet(page);
+      assert.deepEqual(await dialogState(page), NO_DIALOG);
+      assert.equal((await probeState(page)).renders.manager, before.renders.manager);
+      assert.deepEqual(await serverNames(page), outcome === 'saved' ? ['Bravo', 'Alpha', 'Charlie'] : ['Alpha', 'Bravo', 'Charlie']);
+    }, { allowErrors: /status of 500/ });
+  });
+}
+
+test('late answer: a save finishing after a route change does not open the manager on the new page', {
+  todo: 'red on main (P0 finding): the reload after a save captures its open context only after the save, on the new route',
+}, async () => {
+  await withPage(async (page) => {
+    await seedLinks(page, THREE.slice(0, 2));
+    await openManager(page);
+    await clickEdit(page, 'Alpha');
+    const save = holdNext(page, 'PUT', (p) => /^\/api\/v1\/quick-links\/\d+$/.test(p));
+    await setValue(page, '#quick-link-name', 'Alpha Two');
+    await clickIn(page, '#quick-link-save');
+    await save.arrived;
+    await navigate(page, '/tasks');
+    const before = await probeState(page);
+
+    await save.release();
+    await page.waitForFunction((n) => /** @type {any} */ (window).__probe.changes > n, {}, before.changes);
+    await managerCallsDone(page);
+    await quiet(page);
+    assert.equal((await dialogState(page)).manager, false, 'the manager opened on /tasks after the user had left');
+  });
+});
+
+// --------------------------------------------------------
+// Error class (b): the newer open wish wins
+// --------------------------------------------------------
+
+test('newer wish wins: a stale first list arriving after the second opened is dropped', async () => {
+  await withPage(async (page) => {
+    await seedLinks(page, [THREE[0]]);
+    const first = holdNext(page, 'GET', '/quick-links');
+    await requestManager(page);
+    await first.arrived;
+    await openManager(page);
+    const panel = await page.$('#shared-modal-overlay .modal-panel');
+    const before = await probeState(page);
+
+    await first.respond(200, { data: [{ id: 9999, name: 'Stale', url: 'https://stale.example', color: null, visibility: 'all', can_edit: true }] });
+    await managerCallsDone(page);
+    await quiet(page);
+    assert.deepEqual(await rowNames(page), ['Alpha']);
+    assert.equal((await probeState(page)).renders.manager, before.renders.manager, 'the stale list rendered');
+    assert.equal(await page.evaluate((el) => Boolean(el?.isConnected), panel), true, 'the open manager was replaced');
+  });
+});
+
+// --------------------------------------------------------
+// Error class (c): rebuilds per state change (K3)
+// --------------------------------------------------------
+
+test('rebuild count: add, edit and delete rebuild the manager once, reorder not at all', async () => {
+  await withPage(async (page) => {
+    await seedLinks(page, THREE.slice(0, 2));
+    await openManager(page);
+    /** @type {Record<string, { manager: number, form: number }>} */
+    const counts = {};
+    /** @param {string} name @param {() => Promise<void>} act */
+    const step = async (name, act) => {
+      const before = await probeState(page);
+      await act();
+      await quiet(page);
+      const now = await probeState(page);
+      counts[name] = {
+        manager: now.renders.manager - before.renders.manager,
+        form: now.renders.form - before.renders.form,
+      };
+    };
+
+    await step('reorder', async () => {
+      await focusHandle(page, 'Alpha');
+      const saved = page.waitForResponse((res) => isApi(res.request(), 'PUT', '/quick-links/order'));
+      await page.keyboard.press('ArrowDown');
+      await saved;
+    });
+    await step('add', async () => {
+      await clickIn(page, '#quick-link-add');
+      await page.waitForSelector(FORM);
+      await quiet(page);
+      await setValue(page, '#quick-link-name', 'Delta');
+      await setValue(page, '#quick-link-url', 'https://delta.example');
+      await clickIn(page, '#quick-link-save');
+      await page.waitForSelector(`${MANAGER} .quick-link-manage-row[data-name="Delta"]`);
+    });
+    await step('edit', async () => {
+      await clickEdit(page, 'Delta');
+      await setValue(page, '#quick-link-name', 'Echo');
+      await clickIn(page, '#quick-link-save');
+      await page.waitForSelector(`${MANAGER} .quick-link-manage-row[data-name="Echo"]`);
+    });
+    await step('delete', async () => {
+      await clickEdit(page, 'Echo');
+      await clickIn(page, '#quick-link-delete');
+      await clickPastDeadTime(page, '#confirm-modal-ok');
+      await waitForRows(page, 2);
+    });
+    console.log(`# rebuilds per change: ${JSON.stringify(counts)}`);
+    assert.deepEqual(counts, {
+      reorder: { manager: 0, form: 0 },
+      add: { manager: 1, form: 1 },
+      edit: { manager: 1, form: 1 },
+      delete: { manager: 1, form: 1 },
+    });
+  });
+});
+
+// --------------------------------------------------------
+// Error class (e): render time, reported (K7)
+// --------------------------------------------------------
+
+test('render time: median of 50 manager renders with ten links (reported, not asserted)', async () => {
+  await withPage(async (page) => {
+    await seedLinks(page, Array.from({ length: 10 }, (_, i) => ({ name: `Link ${i + 1}`, url: `https://link${i + 1}.example` })));
+    await openManager(page);
+    const result = await page.evaluate(async (path, modalPath) => {
+      const { openQuickLinksManager } = await import(path);
+      const { closeModal } = await import(modalPath);
+      /** @type {number[]} */
+      const samples = [];
+      let rowsSeen = 0;
+      for (let i = 0; i < 50; i += 1) {
+        performance.mark('ql-render-start');
+        await openQuickLinksManager({ onChange: () => {} });
+        performance.mark('ql-render-end');
+        samples.push(performance.measure('ql-render', 'ql-render-start', 'ql-render-end').duration);
+        rowsSeen = document.querySelectorAll('#shared-modal-overlay #quick-link-manage-list .quick-link-manage-row').length;
+      }
+      await closeModal({ force: true });
+      samples.sort((a, b) => a - b);
+      return { median: (samples[24] + samples[25]) / 2, min: samples[0], max: samples[49], rows: rowsSeen };
+    }, MODULE, MODAL);
+    console.log(`# manager render (GET + openModal), 10 links, 50 runs: median ${result.median.toFixed(2)} ms, min ${result.min.toFixed(2)}, max ${result.max.toFixed(2)}`);
+    assert.equal(result.rows, 10, 'the measured renders did not draw the list');
+  });
+});
