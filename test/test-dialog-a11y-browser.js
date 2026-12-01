@@ -35,6 +35,7 @@ const require = createRequire(import.meta.url);
 // eingefuegtes Inline-Skript zu, `Runtime.evaluate` unterliegt ihr nicht.
 const AXE_SOURCE = readFileSync(require.resolve('axe-core/axe.min.js'), 'utf8');
 
+/** @type {Awaited<ReturnType<typeof startHarness>>} */
 let harness;
 
 before(async () => {
@@ -223,7 +224,7 @@ for (const device of ['desktop', 'mobile']) {
   test(`quick links ${device}: manager and form pass axe (WCAG 2.1 A/AA)`, async () => {
     const page = await openPage(harness, { device, locale: 'en' });
     try {
-      await page.evaluate(async (apiPath, modulePath) => {
+      await page.evaluate(async (/** @type {string} */ apiPath, /** @type {string} */ modulePath) => {
         const { api } = await import(apiPath);
         for (const name of ['Router', 'NAS']) await api.post('/quick-links', { name, url: `https://${name.toLowerCase()}.example`, visibility: 'all' });
         const { openQuickLinksManager } = await import(modulePath);
@@ -233,7 +234,7 @@ for (const device of ['desktop', 'mobile']) {
       await new Promise((r) => setTimeout(r, 300));
       assert.deepEqual(await axeViolations(page, '#shared-modal-overlay .modal-panel'), [], 'manager');
 
-      await page.$eval('#shared-modal-overlay #quick-link-add', (el) => /** @type {HTMLElement} */ (el).click());
+      await page.$eval('#shared-modal-overlay #quick-link-add', (/** @type {Element} */ el) => /** @type {HTMLElement} */ (el).click());
       await page.waitForSelector('#shared-modal-overlay .quick-link-form');
       await new Promise((r) => setTimeout(r, 300));
       assert.deepEqual(await axeViolations(page, '#shared-modal-overlay .modal-panel'), [], 'form');
