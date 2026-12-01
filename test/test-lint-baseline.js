@@ -1092,10 +1092,10 @@ test('the LIT-URL fixture gives exactly its forty marked bindings (Phase 3, P3)'
   assert.deepEqual(found, marked);
 });
 
-test('the LIT-ESC fixture gives exactly its eleven marked calls, nothing without lit-html (Phase 3, P3)', () => {
+test('the LIT-ESC fixture gives exactly its twelve marked calls, nothing without lit-html (Phase 3, P3)', () => {
   const { marked, found } = markedFixture('lit-esc', 'esc', 'LIT-ESC');
-  assert.equal(marked.length, 11, 'the fixture marks text, attribute, nested, member, conditional, namespace and alias bindings, one in a function before the alias it uses, and three callbacks whose result lit renders (map with expression and block body, repeat)');
-  // Silent: esc() outside a template, the raw value, a file without lit-html.
+  assert.equal(marked.length, 12, 'the fixture marks text, attribute, nested, member, conditional, namespace and alias bindings, one in a function before the alias it uses, and four callbacks whose result lit renders (map with expression and block body, repeat, lit map)');
+  // Silent: esc() outside a template, the raw value, repeat's key function, a file without lit-html.
   assert.deepEqual(found, marked);
 });
 

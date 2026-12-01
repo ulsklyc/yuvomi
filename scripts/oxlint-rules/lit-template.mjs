@@ -487,12 +487,16 @@ const VALUE_CALLBACK = new Set(['map', 'flatMap', 'repeat']);
 
 /**
  * Whether a function between a binding and esc() hands its result to lit: it is an argument of a
- * VALUE_CALLBACK call, and esc() sits in what it returns (an expression body, or a return
- * statement).
+ * VALUE_CALLBACK call (not repeat's key function), and esc() sits in what it returns (an
+ * expression body, or a return statement).
  * @param {any} fn @param {any} parent @param {any[]} inner the path below fn down to esc()
  */
 function rendersResult(fn, parent, inner) {
-  if (parent?.type !== 'CallExpression' || !parent.arguments.includes(fn) || !VALUE_CALLBACK.has(calleeName(parent.callee) ?? '')) return false;
+  if (parent?.type !== 'CallExpression') return false;
+  const callee = calleeName(parent.callee) ?? '';
+  if (!VALUE_CALLBACK.has(callee) || !parent.arguments.includes(fn)) return false;
+  // repeat(items, keyFn, template): the key only names rows, lit renders the template.
+  if (callee === 'repeat' && parent.arguments.length === 3 && parent.arguments[1] === fn) return false;
   // A nested function on the way is checked on its own by the caller.
   return fn.body.type !== 'BlockStatement' || inner.some((/** @type {any} */ a) => a.type === 'ReturnStatement');
 }
