@@ -25,12 +25,12 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
-import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { cpSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { buildOpenApiSpec } from '../server/openapi.js';
+import { tempDir } from './tmp-dir.js';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const FIXTURE = fileURLToPath(new URL('./fixtures/openapi-fingerprint.json', import.meta.url));
@@ -94,24 +94,21 @@ test('the OpenAPI document equals test/fixtures/openapi-fingerprint.json', { ski
 });
 
 test('server/openapi.js builds the same document from server/ + public/ without node_modules (iOS contract)', () => {
-  const dir = mkdtempSync(join(tmpdir(), 'yuvomi-openapi-standalone-'));
-  try {
-    // What the iOS spec update extracts from the tag: server/, public/ and
-    // package.json (for "type": "module"). No node_modules anywhere above a
-    // directory under the system temp dir.
-    cpSync(join(ROOT, 'server'), join(dir, 'server'), { recursive: true });
-    cpSync(join(ROOT, 'public'), join(dir, 'public'), { recursive: true });
-    cpSync(join(ROOT, 'package.json'), join(dir, 'package.json'));
-    // A fixed script; the version goes in as an argument, not as code.
-    const script = "import('./server/openapi.js').then((m) => process.stdout.write(JSON.stringify(m.buildOpenApiSpec({}, process.argv[1]))))";
-    const out = execFileSync(process.execPath, ['--input-type=module', '-e', script, VERSION], {
-      cwd: dir,
-      encoding: 'utf8',
-      maxBuffer: 64 * 1024 * 1024,
-      env: { PATH: process.env.PATH ?? '' },
-    });
-    assert.deepEqual(fingerprint(JSON.parse(out)), actual, 'the standalone document equals the one built inside the repository');
-  } finally {
-    rmSync(dir, { recursive: true, force: true });
-  }
+  // tempDir() removes the copy when the process exits, also after a failure.
+  const dir = tempDir('yuvomi-openapi-standalone-');
+  // What the iOS spec update extracts from the tag: server/, public/ and
+  // package.json (for "type": "module"). No node_modules anywhere above a
+  // directory under the system temp dir.
+  cpSync(join(ROOT, 'server'), join(dir, 'server'), { recursive: true });
+  cpSync(join(ROOT, 'public'), join(dir, 'public'), { recursive: true });
+  cpSync(join(ROOT, 'package.json'), join(dir, 'package.json'));
+  // A fixed script; the version goes in as an argument, not as code.
+  const script = "import('./server/openapi.js').then((m) => process.stdout.write(JSON.stringify(m.buildOpenApiSpec({}, process.argv[1]))))";
+  const out = execFileSync(process.execPath, ['--input-type=module', '-e', script, VERSION], {
+    cwd: dir,
+    encoding: 'utf8',
+    maxBuffer: 64 * 1024 * 1024,
+    env: { PATH: process.env.PATH ?? '' },
+  });
+  assert.deepEqual(fingerprint(JSON.parse(out)), actual, 'the standalone document equals the one built inside the repository');
 });

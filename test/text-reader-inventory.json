@@ -279,6 +279,7 @@
   "test-lint-baseline.js": ".oxlintrc.json, lint-baseline.json and a fixture project under the temp directory",
   "test-module-install.js": "module folders under the temp directory; `server/` only in a fixture archive path, the boot test starts server/index.js as a process",
   "test-node-runtime.js": "reads package.json and package-lock.json, and loads the gate module in a child process",
+  "test-openapi-fingerprint.js": "copies server/, public/ and package.json into a temp directory and builds the OpenAPI document there in a child process",
   "test-restore-drill.js": "corpus databases under the temp directory",
   "test-search-permissions.js": "locale JSON",
   "test-seed-demo-pdfs.js": "a key file under the temp directory; pdf.js is imported, not read",
