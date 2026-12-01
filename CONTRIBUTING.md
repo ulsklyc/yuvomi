@@ -671,7 +671,7 @@ So the limit is on the interface, not on the release count:
 
 | Track | What it carries | When it ships |
 |---|---|---|
-| **Interface train** | Anything under `public/pages/`, `public/styles/`, `public/utils/`, `public/shared/`, `public/components/`, `public/settings/` | **Wednesdays and Sundays only** |
+| **Interface train** | Anything under `public/pages/`, `public/styles/`, `public/utils/`, `public/shared/`, `public/shell/`, `public/components/`, `public/settings/` | **Wednesdays and Sundays only** |
 | **Everything else** | Server, database, docs, tests, deploy descriptors, translations | Any day, **at most one release per calendar day** |
 
 Two fixed days, since 12 September 2026 (until then the train ran on Tuesdays only). A finished interface change waits at most four days for its train instead of a week, and the interface still moves on two known days rather than whenever something happens to be done.
@@ -686,7 +686,7 @@ This is a promise the project can keep because it is not a promise: it is a cond
 
 `npm run test:document-guards` is the one suite that is deliberately not in `npm test` and not in CI (only its part `test:fasting-browser` also runs in CI, as a job of its own). It drives a real browser against a seeded server and costs around 80 minutes (82 measured on 2 September 2026), which is not a price worth paying on every push for invariants that only change in bursts. It is a handrail run once before a release instead.
 
-**It is required for any release that carries the interface train**, that is, any release whose diff touches `public/pages`, `public/styles`, `public/utils`, `public/shared`, `public/components` or `public/settings`. A release on the other track does not need it: those probes measure the rendered document, and a change that never reaches the document cannot move them.
+**It is required for any release that carries the interface train**, that is, any release whose diff touches `public/pages`, `public/styles`, `public/utils`, `public/shared`, `public/shell`, `public/components` or `public/settings`. A release on the other track does not need it: those probes measure the rendered document, and a change that never reaches the document cannot move them.
 
 Treat the path list as a heuristic rather than a boundary. What the probes see also depends on how full the test instance is, and that comes from `scripts/seed-demo.js` and from the shape of server responses: a fuller instance makes header filters wider. If you change the seed or a response shape substantially, run the handrail even when no interface path is in your diff.
 

@@ -9918,7 +9918,9 @@ test('module accent is recomputed on every runtime theme switch', () => {
   assert.match(router, /applyModuleAccentForRoute\(route\)/, 'navigate() must use the helper');
 
   // 3. Expliziter Theme-Wechsel (window.yuvomi.applyTheme) berechnet neu.
-  const applyTheme = router.match(/applyTheme:\s*\(value\) => \{[\s\S]*?\n {2}\},/);
+  // Since B2 (phase 4) the switch is a named function the router registers with public/shell/theme.ts.
+  assert.match(router, /registerTheme\(\{[\s\S]*?\bapplyTheme: applyChosenTheme,/, 'expected applyChosenTheme to be the registered applyTheme');
+  const applyTheme = router.match(/\nfunction applyChosenTheme\(value\) \{[\s\S]*?\n\}/);
   assert.ok(applyTheme, 'expected the applyTheme export');
   assert.match(
     applyTheme[0],
@@ -10002,7 +10004,9 @@ test('the standalone status bar colour is recomputed on a runtime theme switch t
   );
 
   // Beide Umschaltwege ziehen nach - derselbe Anspruch wie beim Modul-Akzent.
-  const applyTheme = router.match(/applyTheme:\s*\(value\) => \{[\s\S]*?\n {2}\},/);
+  // Since B2 (phase 4) the switch is a named function the router registers with public/shell/theme.ts.
+  assert.match(router, /registerTheme\(\{[\s\S]*?\bapplyTheme: applyChosenTheme,/, 'expected applyChosenTheme to be the registered applyTheme');
+  const applyTheme = router.match(/\nfunction applyChosenTheme\(value\) \{[\s\S]*?\n\}/);
   assert.ok(applyTheme, 'expected the applyTheme export');
   assert.match(
     applyTheme[0],

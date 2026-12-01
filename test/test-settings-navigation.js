@@ -2375,8 +2375,11 @@ test('der Sitzungs-Teardown vergisst jeden per-Nutzer-Zustand, den die Navigatio
   // und ruft die Funktion, die ihm der Router mitgibt (test:session-expiry misst ihn).
   assert.match(source, /createNavigate\(routerState, \{[^}]*\bforgetSessionState\b[^}]*\}\)/,
     'der Sitzungsablauf raeumt nicht auf');
-  assert.match(source, /clearSession: \(\) => \{\s*forgetSessionState\(\)/,
+  // Seit B2 (Phase 4) registriert der Router die benannte Funktion bei public/shell/navigation.ts.
+  assert.match(source, /function clearClientSession\(\) \{\s*forgetSessionState\(\)/,
     'der bewusste Logout raeumt nicht ueber dieselbe Funktion auf');
+  assert.match(source, /registerNavigation\(\{[\s\S]*?\bclearSession: clearClientSession,/,
+    'die Shell bekommt den Logout nicht ueber diese Funktion');
 });
 
 test('der Haushalts-Schalter nimmt sich zurueck, wenn das Speichern scheitert', async () => {
