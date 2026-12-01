@@ -21,8 +21,9 @@
  *            own element.
  *          - LIT-BINDING: a binding only where lit keeps a part (lit.dev, "Valid expression
  *            locations"; lit throws in development and renders nonsense in production): not where
- *            a tag or attribute name belongs, not in a comment, not in the content of <template>,
- *            <textarea> or a contenteditable element; not on an attribute the element names twice
+ *            a tag or attribute name belongs, not in a comment, not in the content of <template>
+ *            or <textarea>, not as child content of a contenteditable element (a descendant's
+ *            attribute, property and event parts survive an edit); not on an attribute the element names twice
  *            (the parser keeps the first); not `value=` on <input> (the default value; bind
  *            `.value`). It stands in for eslint-plugin-lit (#3047: binding-positions,
  *            no-duplicate-template-bindings, no-value-attribute) without eslint as a peer.
@@ -149,6 +150,8 @@ const templateStrings = (node) => node.quasi.quasis.map((/** @type {any} */ q) =
 
 // Elements whose content lit does not keep parts in (lit.dev, "Valid expression locations").
 const INERT_CONTENT = new Set(['template', 'textarea']);
+// HTML void elements have no content and no end tag, so contenteditable on them opens no region.
+const VOID_ELEMENTS = new Set(['area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'input', 'link', 'meta', 'source', 'track', 'wbr']);
 
 /**
  * Where each binding of a template sits, read with a small HTML state machine over the static
@@ -213,7 +216,7 @@ function templateBindings(quasis) {
     const editable = tag.attrs.get('contenteditable');
     if (INERT_CONTENT.has(bare)) inert = { name: bare, place: /** @type {Place} */ (bare), depth: 1 };
     // A bound contenteditable is decided at run time; only a static one opens the region.
-    else if (editable !== undefined && !tag.bound.has('contenteditable') && editable.toLowerCase() !== 'false') inert = { name: bare, place: 'contenteditable', depth: 1 };
+    else if (editable !== undefined && !VOID_ELEMENTS.has(bare) && !tag.bound.has('contenteditable') && editable.toLowerCase() !== 'false') inert = { name: bare, place: 'contenteditable', depth: 1 };
   };
   quasis.forEach((text, q) => {
     for (let i = 0; i < text.length; i++) {
@@ -261,7 +264,9 @@ function templateBindings(quasis) {
     else if (mode === 'attrname') place = 'attribute-name';
     // In a tag, a binding followed by a name character or `=` is part of an attribute name.
     else if (mode === 'tag') place = /^[^\s/>]/.test(quasis[q + 1] ?? '') ? 'attribute-name' : 'element';
-    if (inert && place !== 'tag-name') place = inert.place;
+    // lit does not walk <template>/<textarea> content at all; in a contenteditable element only
+    // child content is lost to an edit, parts on a descendant's attributes stay (Codex on #3055).
+    if (inert && place !== 'tag-name' && (inert.place !== 'contenteditable' || place === 'text')) place = inert.place;
     if (mode === 'value' && value) {
       /** @type {Value} */ (value).parts.push(q);
       bindings.push({ index: q, value, place });
