@@ -19,6 +19,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Live-folder credentials end when their user leaves.** Deactivation clears personal Paperless tokens and received folder grants. Deleting an otherwise empty account also clears its tokens and grants.
 - **Live-folder tags show names and IDs in settings and document dialogs.** The central catalogue also loads in all-tags mode. Assigned tag names are resolved across source pages with a targeted detail fallback for incomplete batch responses; unpaginated and nested tag catalogues are normalized. Missing Paperless tag-read permissions are explained in settings and tag dialogs.
 
+### Changed
+- **The API documentation names the allowed values of 31 query parameters again** (#3035). Since the
+  request check moved into the schema (#2810), parameters the server reads leniently, such as the
+  dashboard filters, `lang`, `limit`/`offset` of split expenses or the `from`/`to` days of waste and
+  schedule, were documented as plain text or numbers. Clients generated from `/api/v1/openapi.json`
+  and the MCP bridge get their enums, bounds and `format: date` back. The server accepts exactly what
+  it accepted before; what it takes beyond the documented values now stands in `x-accepts` next to
+  the parameter.
+
 ### Fixed
 - **Linking Home Assistant no longer brings back a session that was just signed out.** When "Sign out other devices", a password change or a deactivation ended the session while the link was starting, saving the link step wrote the ended session back. Home Assistant now runs the same check right before saving as the OIDC link, through one shared step for both.
 - **Completing a recurring task carries its reminder over to the next occurrence.** The next task got its title, due date, tags and subtasks, but no reminder, so "15 minutes before" had to be set again after every completion. The reminder keeps its distance to the due time in the household time zone, also across a daylight saving change. Thanks to @orshih6 for the fix (#2971).
