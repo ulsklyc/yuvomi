@@ -14,6 +14,7 @@ import { validateRequest } from '../api/validate-request.ts';
 import { utcDateKey } from '../utils/timezone.js';
 import { resolveWeatherSource } from '../services/weather-source.js';
 import { supportedLocaleFor } from '../utils/i18n.js';
+import { GEOCODE_MAX_CHARS, GEOCODE_MIN_CHARS } from '../services/weather-fields.js';
 
 const log = createLogger('Weather');
 
@@ -21,10 +22,8 @@ const log = createLogger('Weather');
 const CACHE_TTL_MS = 30 * 60 * 1000;
 const CACHE_MAX_ENTRIES = 50;
 
-// Ortssuche (GET /geocode): Grenzen des Suchworts und Zahl der Treffer. Ein
-// Zeichen liefert beim Anbieter nichts, also fragen wir ihn gar nicht erst.
-export const GEOCODE_MIN_CHARS = 2;
-export const GEOCODE_MAX_CHARS = 100;
+// Ortssuche (GET /geocode): Zahl der Treffer; die Grenzen des Suchworts
+// stehen in services/weather-fields.js, die Operation liest sie auch.
 const GEOCODE_COUNT = 8;
 
 // ----------------------------------------------------------------

@@ -225,11 +225,11 @@ test('OpenAPI nennt den Parameter mit genau den Stufen der Route', () => {
   const params = dashboardPaths()['/api/v1/dashboard'].get.parameters;
   const param = params.find((p) => p.name === 'events_limit' && p.in === 'query');
   assert.ok(param, 'events_limit fehlt in der OpenAPI-Beschreibung von GET /dashboard');
-  // Seit #2810 (Gruppe 10, Entscheidung 9) traegt das Schema die zugesagte
-  // Toleranz - Text, auch doppelt angegeben, ohne `enum` -, denn
-  // validateRequest() liest es. Die Stufen nennt die Beschreibung, aus derselben
-  // Liste, mit der die Route klemmt.
-  assert.equal(param.schema.enum, undefined);
+  // Das Schema nennt die Stufen aus derselben Liste, mit der die Route klemmt;
+  // die zugesagte Toleranz - Text, auch doppelt angegeben - traegt `x-accepts`,
+  // das validateRequest() liest (#2810 Gruppe 10 Entscheidung 9, #3035).
+  assert.deepEqual(param.schema, { type: 'integer', enum: [...limits.EVENT_LIMIT_STEPS], default: limits.EVENT_LIMIT_DEFAULT });
+  assert.deepEqual(param['x-accepts'], { anyOf: [{ type: 'string' }, { type: 'array', items: { type: 'string' } }] });
   for (const step of limits.EVENT_LIMIT_STEPS) assert.match(param.description, new RegExp(`\`${step}\``));
   assert.match(param.description, new RegExp(`means \`${limits.EVENT_LIMIT_DEFAULT}\``));
   assert.equal(param.required, false);

@@ -422,7 +422,7 @@ router.post('/', validateRequest(), (req, res) => {
   // `meal_type` ist Pflicht und einer aus MEAL_TYPES: das prueft das Schema (#2810).
   const errors = collectErrors([vDate, vTitle, vNotes, vRecipeUrl, vCook, vRepeatUntil]);
   if (vRepeatUntil.value && vDate.value && vRepeatUntil.value < vDate.value) {
-    errors.push('Wiederholungs-Ende darf nicht vor dem Datum liegen.');
+    errors.push('repeat_until must not be before date.');
   }
   if (errors.length) return res.status(400).json({ error: errors.join(' '), code: 400 });
 

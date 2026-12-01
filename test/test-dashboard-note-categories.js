@@ -9,11 +9,11 @@ test('OpenAPI documents the repeatable AND note-category filter', () => {
   const parameter = dashboardPaths()['/api/v1/dashboard'].get.parameters.find((item) => item.name === 'notes_category');
   assert.ok(parameter);
   assert.equal(parameter.in, 'query');
-  // Seit #2810 (Gruppe 10, Entscheidung 9): Text ohne Muster und ohne
-  // Hoechstzahl; Form und Grenze nennt die Beschreibung.
-  assert.equal(parameter.schema.type, 'array');
-  assert.deepEqual(parameter.schema.items, { type: 'string' });
-  assert.equal(parameter.schema.maxItems, undefined);
+  // Das Schema dokumentiert Form und Grenze; geprueft wird `x-accepts`, Text
+  // ohne Muster und ohne Hoechstzahl, denn ein fremder Wert faellt weg
+  // (#2810 Gruppe 10 Entscheidung 9, #3035).
+  assert.deepEqual(parameter.schema, { type: 'array', items: { type: 'integer', minimum: 1 }, maxItems: 50 });
+  assert.deepEqual(parameter['x-accepts'], { type: 'array', items: { type: 'string' } });
   assert.match(parameter.description, /positive category IDs, deduplicated and capped at 50/);
   assert.match(parameter.description, /AND/);
 });

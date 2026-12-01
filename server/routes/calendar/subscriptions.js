@@ -206,7 +206,7 @@ router.post('/import', validateRequest(), async (req, res) => {
 
     let vColorValue = null;
     if (req.body.color) {
-      const vColor = color(req.body.color, 'Farbe');
+      const vColor = color(req.body.color, 'color');
       if (vColor.error) return res.status(400).json({ error: vColor.error, code: 400 });
       vColorValue = vColor.value;
     }

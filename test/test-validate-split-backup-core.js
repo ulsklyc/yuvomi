@@ -375,7 +375,7 @@ test('only guard: the types and bounds the handlers no longer check are the docu
   // Query: the list filters and cursors as text of at most 64, before_id from 1.
   assert.equal(queryOf(`${S}/groups`, 'status').type, 'string');
   assert.equal(queryOf(`${S}/groups/{id}/expenses`, 'category').type, 'string');
-  assert.deepEqual(queryOf(`${S}/groups/{id}/expenses`, 'budget_category'), { type: 'string' });
+  assert.deepEqual(queryOf(`${S}/groups/{id}/expenses`, 'budget_category'), { type: 'string', maxLength: 200 });
   for (const name of ['before_date', 'before_at']) assert.deepEqual(queryOf(`${S}/groups/{id}/expenses`, name), { type: 'string', maxLength: 64 }, name);
   assert.deepEqual(queryOf(`${S}/groups/{id}/activity`, 'before_at'), { type: 'string', maxLength: 64 });
   for (const path of [`${S}/groups/{id}/expenses`, `${S}/groups/{id}/activity`]) {

@@ -588,7 +588,7 @@ test('POST / mit repeat_until: Template trägt end_date, Materialisierung hört 
 test('POST /: repeat_until vor dem Datum → 400', async () => {
   const r = await createMeal({ date: '2041-04-01', repeat_weekly: true, repeat_until: '2041-03-01' });
   assert.equal(r.status, 400);
-  assert.match(r.body.error, /Wiederholungs-Ende/);
+  assert.match(r.body.error, /repeat_until must not be before date/);
 });
 
 test('POST /: repeat_until ohne repeat_weekly bleibt folgenlos', async () => {

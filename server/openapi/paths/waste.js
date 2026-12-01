@@ -224,8 +224,11 @@ export function wastePaths() {
         tag: 'Waste',
         description: 'Inclusive on both ends; the range must not exceed 731 days (matching Schedule\'s own ceiling). Combines every active schedule and one-off pickup, across every type (including archived ones, so history stays visible).',
         params: [
-          { name: 'from', in: 'query', required: true, description: 'YYYY-MM-DD; a day that does not exist is refused by the route.', schema: { type: 'string', pattern: DATE_PATTERN } },
-          { name: 'to', in: 'query', required: true, description: 'YYYY-MM-DD; a day that does not exist is refused by the route.', schema: { type: 'string', pattern: DATE_PATTERN } },
+          // `format: date` is the day the route takes; the check reads the
+          // pattern alone, and a day that does not exist keeps the route's
+          // own refusal (#3035).
+          { name: 'from', in: 'query', required: true, description: 'YYYY-MM-DD; a day that does not exist is refused by the route.', schema: { type: 'string', format: 'date' }, 'x-accepts': { type: 'string', pattern: DATE_PATTERN } },
+          { name: 'to', in: 'query', required: true, description: 'YYYY-MM-DD; a day that does not exist is refused by the route.', schema: { type: 'string', format: 'date' }, 'x-accepts': { type: 'string', pattern: DATE_PATTERN } },
         ],
         responses: schemaResponse('WasteOccurrenceListResponse'),
       }),
