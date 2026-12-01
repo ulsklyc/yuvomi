@@ -47,7 +47,11 @@
  *     `value` of a text field, `checked` of a box, `selected` of an option
  *     and the text of a textarea are written as the current property
  *     (`:value`, `:checked`, `:selected`); lit sets them as properties, a
- *     string template as attributes, and both show the same field.
+ *     string template as attributes, and both show the same field;
+ *   - a custom property in px inside `style` as `measured`: pages write layout
+ *     measurements there (text widths), which follow the machine's fonts -
+ *     macOS and the Linux runner differ by 1.6 px on the same flag. A fixed
+ *     length (`width: 28px`) stays.
  * Event listeners and properties other than these are not in the master.
  *
  * Update after a deliberate change: UPDATE_GOLDEN=1 npm run test:page-golden.
@@ -91,7 +95,12 @@ export function serializeDocument() {
       if (tag === 'option' && name === 'selected') continue;
       let value = attr.value;
       if (name === 'class') value = [...new Set(value.split(/\s+/).filter(Boolean))].sort().join(' ');
-      if (name === 'style' && el instanceof HTMLElement) value = el.style.cssText;
+      if (name === 'style' && el instanceof HTMLElement) {
+        // A custom property in px is a measurement the page wrote from the
+        // layout (dashboard.js: `--tl-flag-w` from getBoundingClientRect());
+        // it follows the fonts of the machine, not the markup.
+        value = el.style.cssText.replace(/(--[\w-]+:\s*)-?[\d.]+px/g, '$1measured');
+      }
       out.push([name, value]);
     }
     if (tag === 'input' && TYPED.has(type)) out.push([':value', /** @type {HTMLInputElement} */ (el).value]);

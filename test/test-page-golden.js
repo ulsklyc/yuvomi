@@ -255,6 +255,27 @@ test('normaliser: a string template and a lit-html template of the same form giv
   assert.match(asString, /<option :selected value="2">/);
 });
 
+test('normaliser: a measured custom property is masked, a fixed length is not', async () => {
+  const context = await browser.createBrowserContext();
+  try {
+    const { page } = await openComponentPage(
+      { baseUrl: golden.baseUrl, context, cookies: [] },
+      { locale: LOCALE, signedIn: false, frozenNow: FROZEN_NOW },
+    );
+    const [a, b, fixed] = /** @type {[string, string, string]} */ (await page.evaluate(`(() => {
+      const serialize = ${serializeDocument.toString()};
+      const root = document.getElementById('component-root');
+      const draw = (style) => { root.replaceChildren(); const el = document.createElement('span'); el.setAttribute('style', style); root.append(el); return serialize(); };
+      return [draw('--w: 101.953125px; --at: 0.4'), draw('--w: 103.5625px; --at: 0.4'), draw('width: 28px')];
+    })()`));
+    assert.equal(a, b, 'two machines measure the same flag differently; the master does not see it');
+    assert.match(a, /style="--w: measured; --at: 0.4;"/);
+    assert.match(fixed, /style="width: 28px;"/);
+  } finally {
+    await context.close();
+  }
+});
+
 test('normaliser: a different text on one side is a different master', async () => {
   const [asString, withLit] = await drawBothWays({ litText: 'Bread' });
   assert.notEqual(withLit, asString);
