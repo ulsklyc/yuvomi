@@ -199,6 +199,12 @@ is a yield point where another request runs between a read and its write. `db.ge
 `server/services/` and `server/authorize/` is a debt that only sinks (`DB-SINGLETON`): a new or
 rebuilt module takes the connection as its first parameter (`withTx(db, fn)`,
 `resolvePermissions(db, ...)`), and `db.get()` stays the facade of routes and entry points.
+Templates drawn with lit-html under `public/` have four hard rules
+(`scripts/oxlint-rules/lit-template.mjs`): no unsafe directive, `innerHTML`/`outerHTML`/`srcdoc`
+binding or facade that re-exports lit's tags (`LIT-UNSAFE`); a binding that starts a URL attribute
+goes through `safeUrl()` from `public/utils/safe-url.ts` (`LIT-URL`); no `esc()` inside a binding,
+lit escapes already (`LIT-ESC`); and no second writer on an element given to `render()`
+(`LIT-CONTAINER`).
 The same script runs dependency-cruiser with the layer rules in `.dependency-cruiser.mjs`: no
 import cycles; `services/`, `utils/`, `middleware/` and `mcp/` never import `routes/`; only four
 named files import `server/services/push.js`, and only that file imports `web-push`; the server
