@@ -55,11 +55,54 @@ function pageHtml(locale, styles) {
 }
 
 /**
+ * Makes a page repeatable before any of its scripts runs (test:page-golden):
+ * `Date` without arguments and `Date.now()` answer `now` and do not move;
+ * `Math.random()` and `crypto.randomUUID()` follow a fixed sequence; `Intl`
+ * formats in `locale` whatever language the machine runs in. The zone is
+ * already pinned to Europe/Berlin for every page.
+ * @param {import('puppeteer').Page} page
+ * @param {number} now epoch milliseconds
+ * @param {string} locale
+ */
+async function pinPageClockAndChance(page, now, locale) {
+  const cdp = await page.createCDPSession();
+  await cdp.send('Emulation.setLocaleOverride', { locale });
+  await page.evaluateOnNewDocument((frozen) => {
+    const RealDate = Date;
+    class FrozenDate extends RealDate {
+      constructor(/** @type {any[]} */ ...args) {
+        if (args.length === 0) super(frozen);
+        else super(.../** @type {[any]} */ (args));
+      }
+
+      static now() {
+        return frozen;
+      }
+    }
+    globalThis.Date = /** @type {DateConstructor} */ (/** @type {unknown} */ (FrozenDate));
+    // mulberry32: small, fixed, good enough to keep "random" choices stable.
+    let seed = 0x9e3779b9;
+    Math.random = () => {
+      seed = (seed + 0x6d2b79f5) | 0;
+      let x = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+      x = (x + Math.imul(x ^ (x >>> 7), 61 | x)) ^ x;
+      return ((x ^ (x >>> 14)) >>> 0) / 4294967296;
+    };
+    let uuid = 0;
+    if (typeof globalThis.crypto?.randomUUID === 'function') {
+      crypto.randomUUID = () => /** @type {`${string}-${string}-${string}-${string}-${string}`} */ (
+        `00000000-0000-4000-8000-${String(++uuid).padStart(12, '0')}`);
+    }
+  }, now);
+}
+
+/**
  * Opens the one page the cases share.
  * @param {{ baseUrl: string, context: import('puppeteer').BrowserContext, cookies?: any[], touched?: boolean }} harness from startHarness()
- * @param {{ locale?: string, styles?: string[], device?: keyof typeof DEVICES, signedIn?: boolean }} [opts]
+ * @param {{ locale?: string, styles?: string[], device?: keyof typeof DEVICES, signedIn?: boolean, frozenNow?: number | null }} [opts]
+ *   `frozenNow`: pin clock, chance and Intl locale before any script runs (test:page-golden)
  */
-export async function openComponentPage(harness, { locale = 'en', styles = [], device = 'desktop', signedIn = true } = {}) {
+export async function openComponentPage(harness, { locale = 'en', styles = [], device = 'desktop', signedIn = true, frozenNow = null } = {}) {
   harness.touched = true;
   const csp = (await fetch(`${harness.baseUrl}/`)).headers.get('content-security-policy');
   if (!csp) throw new Error('the server sent no Content-Security-Policy - the harness would test without it');
@@ -68,7 +111,7 @@ export async function openComponentPage(harness, { locale = 'en', styles = [], d
   await page.setViewport(DEVICES[device]);
   await page.emulateTimezone('Europe/Berlin');
   await page.setRequestInterception(true);
-  /** Answers instead of the server, keyed `METHOD pathname`. @type {Map<string, unknown>} */
+  /** Answers instead of the server, keyed `METHOD pathname`. @type {Map<string, { status: number, body: unknown }>} */
   const stubs = new Map();
   page.on('request', (req) => {
     const path = new URL(req.url()).pathname;
@@ -77,8 +120,9 @@ export async function openComponentPage(harness, { locale = 'en', styles = [], d
       return;
     }
     const key = `${req.method()} ${path}`;
-    if (stubs.has(key)) {
-      req.respond({ status: 200, contentType: 'application/json', body: JSON.stringify(stubs.get(key)) });
+    const stubbed = stubs.get(key);
+    if (stubbed) {
+      req.respond({ status: stubbed.status, contentType: 'application/json', body: JSON.stringify(stubbed.body) });
       return;
     }
     req.continue();
@@ -89,6 +133,7 @@ export async function openComponentPage(harness, { locale = 'en', styles = [], d
   page.on('console', (msg) => { if (msg.type() === 'error') errors.push(`console: ${msg.text()}`); });
 
   if (signedIn) await page.setCookie(...(harness.cookies ?? []));
+  if (frozenNow !== null) await pinPageClockAndChance(page, frozenNow, locale);
   await page.evaluateOnNewDocument((l) => {
     try { localStorage.setItem('yuvomi-locale', l); } catch { /* opaque origin */ }
   }, locale);
@@ -102,11 +147,11 @@ export async function openComponentPage(harness, { locale = 'en', styles = [], d
   return {
     page,
     /**
-     * Answers `method pathname` with `body` (JSON, status 200) until `clear()`.
-     * @param {string} method @param {string} pathname e.g. '/api/v1/quick-links' @param {unknown} body
+     * Answers `method pathname` with `body` (JSON, status 200 unless named) until `clear()`.
+     * @param {string} method @param {string} pathname e.g. '/api/v1/quick-links' @param {unknown} body @param {number} [status]
      */
-    stub(method, pathname, body) {
-      stubs.set(`${method} ${pathname}`, body);
+    stub(method, pathname, body, status = 200) {
+      stubs.set(`${method} ${pathname}`, { status, body });
     },
 
     /** Errors the page reported since the last `takeErrors()`. */

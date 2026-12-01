@@ -1,0 +1,265 @@
+/**
+ * Test: page golden master - the markup each page draws, per seed state
+ *       (ticket 13; the tool is test/page-golden.js)
+ * Purpose: a CHARACTERISATION, not a target. Phase 4 cuts every page into a
+ *          folder, moves it to TypeScript and draws it with lit-html; every
+ *          cut must leave the master of each of the page's states unchanged.
+ *          A page is cut only once its states stand here, green.
+ *
+ *          Each master starts with the trail of API reads the state made
+ *          (`# GET /api/v1/... 200`, sorted): a cut keeps the reads as well as
+ *          the markup. The masters live under test/fixtures/page-golden/<page>/<state>.html
+ *          and are compared line by line. Rewrite them after a deliberate
+ *          change:
+ *            UPDATE_GOLDEN=1 npm run test:page-golden
+ *          Without the switch the suite never writes; a state without a file
+ *          fails.
+ *
+ * STATES. A state is a role of the visibility matrix seed (test/golden-server.js)
+ * on a device, optionally with a stubbed answer (`stubs`) for a refusal or a
+ * failure the seed cannot produce. Each page names the states that change
+ * what it draws: every role that sees a different page, the narrow device
+ * where the page draws differently, and the error the page shows when its
+ * main read fails.
+ *
+ * Run: npm run test:page-golden (builds the test layout first). Runs in CI in
+ * the browser job next to test:fasting-browser and in test:document-guards.
+ */
+import { test, before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import puppeteer from 'puppeteer';
+import { launchBrowser } from '../scripts/lib/chrome-executable.js';
+import { startGoldenServer, FROZEN_NOW } from './golden-server.js';
+import { openComponentPage } from './component-harness.js';
+import { serializeDocument, prepareRouterContext, SETTLE_QUIET_MS, SETTLE_LIMIT_MS } from './page-golden.js';
+
+// The page-side `import(path)` calls are browser URLs, but test:db-isolation
+// cannot tell them from a Node import that might reach server/db.js.
+process.env.DB_PATH = process.env.DB_PATH || ':memory:';
+
+const FIXTURE_DIR = new URL('./fixtures/page-golden/', import.meta.url);
+const UPDATE = process.env.UPDATE_GOLDEN === '1';
+const LOCALE = 'de';
+
+/**
+ * @typedef {{ role: string, device?: 'desktop' | 'mobile', stubs?: Array<[string, string, unknown, number]>, console?: RegExp[] }} State
+ * @typedef {{ module: string, states: Record<string, State> }} PageSpec
+ */
+
+/**
+ * The pages with a master, in the order of the Phase 4 plan. A page gets its
+ * entry before it is cut (the plan's rule), never in the same PR as the cut.
+ * @type {Record<string, PageSpec>}
+ */
+export const PAGES = {
+  dashboard: {
+    module: '/pages/dashboard.js',
+    states: {
+      'admin': { role: 'admin' },
+      'admin-mobile': { role: 'admin', device: 'mobile' },
+      'member': { role: 'member' },
+      'child': { role: 'child' },
+      'caregiver': { role: 'caregiver' },
+      'member-none': { role: 'member_none' },
+      'display': { role: 'display' },
+      'admin-error': {
+        role: 'admin',
+        stubs: [['GET', '/api/v1/dashboard', { error: 'Internal server error.', code: 500 }, 500]],
+        console: [/^\[Dashboard\] Ladefehler: ApiError: Internal server error\. Status: 500$/],
+      },
+    },
+  },
+};
+
+const golden = await startGoldenServer({ name: 'page-golden', env: { YUVOMI_BUILD_LAYOUT: 'modules' } });
+
+/** @type {import('puppeteer').Browser} */
+let browser;
+
+before(async () => {
+  browser = await launchBrowser(puppeteer, { headless: true, args: ['--no-sandbox', '--disable-dev-shm-usage'] });
+});
+
+after(async () => {
+  await browser?.close();
+});
+
+/**
+ * The cookies of a role, for `page.setCookie`.
+ * @param {string} role
+ */
+function cookiesOf(role) {
+  const header = golden.authHeaders(role).Cookie ?? '';
+  return header.split(/;\s*/).filter(Boolean).map((pair) => {
+    const at = pair.indexOf('=');
+    return { name: pair.slice(0, at), value: pair.slice(at + 1), url: golden.baseUrl };
+  });
+}
+
+/**
+ * Draws one state in a fresh page and returns its master text.
+ * @param {PageSpec} spec
+ * @param {State} state
+ */
+export async function drawState(spec, state) {
+  const context = await browser.createBrowserContext();
+  try {
+    const components = await openComponentPage(
+      { baseUrl: golden.baseUrl, context, cookies: cookiesOf(state.role) },
+      { locale: LOCALE, device: state.device ?? 'desktop', frozenNow: FROZEN_NOW },
+    );
+    const { page } = components;
+    for (const [method, path, body, status] of state.stubs ?? []) components.stub(method, path, body, status);
+
+    let inFlight = 0;
+    page.on('request', () => { inFlight += 1; });
+    page.on('requestfinished', () => { inFlight -= 1; });
+    page.on('requestfailed', () => { inFlight -= 1; });
+    /** @type {Set<string>} */
+    const reads = new Set();
+    page.on('response', (res) => {
+      const url = new URL(res.url());
+      if (url.pathname.startsWith('/api/')) reads.add(`${res.request().method()} ${url.pathname}${url.search} ${res.status()}`);
+    });
+
+    await page.evaluate(`(async () => {
+      window.__goldenLastChange = performance.now();
+      new MutationObserver(() => { window.__goldenLastChange = performance.now(); })
+        .observe(document.body, { subtree: true, childList: true, attributes: true, characterData: true });
+      const ctx = await (${prepareRouterContext.toString()})('/api.js', '/i18n.js', '/utils/timezone.js');
+      const mod = await import(${JSON.stringify(spec.module)});
+      const root = document.getElementById('component-root');
+      const controller = new AbortController();
+      window.__goldenController = controller;
+      await mod.render(root, { user: ctx.user, signal: controller.signal });
+    })()`);
+
+    const started = performance.now();
+    for (;;) {
+      const quietFor = await page.evaluate('performance.now() - window.__goldenLastChange');
+      if (inFlight === 0 && /** @type {number} */ (quietFor) >= SETTLE_QUIET_MS) break;
+      if (performance.now() - started > SETTLE_LIMIT_MS) {
+        throw new Error(`not settled after ${SETTLE_LIMIT_MS} ms (${inFlight} request(s) in flight)`);
+      }
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    }
+    const markup = /** @type {string} */ (await page.evaluate(`(${serializeDocument.toString()})()`));
+    // A refused read shows in the trail above; the browser's own line for it is no page error.
+    const errors = components.takeErrors()
+      .filter((line) => !/^console: Failed to load resource: the server responded with a status of \d+/.test(line))
+      .filter((line) => !(state.console ?? []).some((re) => re.test(line.replace(/^console: /, ''))));
+    assert.deepEqual(errors, [], 'the page reported errors while drawing');
+    const trail = [...reads].sort().map((line) => `# ${line}`).join('\n');
+    return `${trail}\n${markup}`;
+  } finally {
+    await context.close();
+  }
+}
+
+/**
+ * Compares two masters and names the first lines that differ, with their
+ * line number, instead of one long string diff.
+ * @param {string} actual
+ * @param {string} expected
+ * @param {string} name
+ */
+function assertSameMaster(actual, expected, name) {
+  if (actual === expected) return;
+  const a = actual.split('\n');
+  const e = expected.split('\n');
+  /** @type {string[]} */
+  const report = [];
+  for (let i = 0; i < Math.max(a.length, e.length) && report.length < 30; i++) {
+    if (a[i] !== e[i]) report.push(`line ${i + 1}\n  - ${e[i] ?? '(none)'}\n  + ${a[i] ?? '(none)'}`);
+  }
+  assert.fail(`${name} differs from the golden master (UPDATE_GOLDEN=1 rewrites it after a deliberate change):\n${report.join('\n')}`);
+}
+
+for (const [pageName, spec] of Object.entries(PAGES)) {
+  const dir = new URL(`${pageName}/`, FIXTURE_DIR);
+
+  test(`${pageName}: the fixture directory holds exactly one master per state`, { skip: UPDATE }, () => {
+    assert.ok(existsSync(dir), `test/fixtures/page-golden/${pageName}/ exists (UPDATE_GOLDEN=1 writes it)`);
+    const onDisk = readdirSync(dir).filter((f) => f.endsWith('.html')).sort();
+    assert.deepEqual(onDisk, Object.keys(spec.states).map((s) => `${s}.html`).sort());
+  });
+
+  for (const [stateName, state] of Object.entries(spec.states)) {
+    test(`${pageName} / ${stateName}`, async (t) => {
+      const started = performance.now();
+      const text = await drawState(spec, state);
+      t.diagnostic(`${Math.round(performance.now() - started)} ms, ${text.split('\n').length - 1} lines`);
+      const file = new URL(`${stateName}.html`, dir);
+      if (UPDATE) {
+        mkdirSync(dir, { recursive: true });
+        writeFileSync(file, text);
+        return;
+      }
+      assert.ok(existsSync(file), `${pageName}/${stateName}.html exists (UPDATE_GOLDEN=1 writes it)`);
+      assertSameMaster(text, readFileSync(file, 'utf8'), `${pageName}/${stateName}`);
+    });
+  }
+}
+
+/**
+ * Draws the same small form twice - once as a string template, once with
+ * lit-html - and returns both serialisations. The lit side binds the field
+ * value and the box as properties, orders attributes and classes
+ * differently, indents differently and leaves its part markers (comments).
+ * @param {{ litText?: string }} [opts] a different text on the lit side
+ */
+async function drawBothWays({ litText = 'Milk' } = {}) {
+  const context = await browser.createBrowserContext();
+  try {
+    const { page } = await openComponentPage(
+      { baseUrl: golden.baseUrl, context, cookies: [] },
+      { locale: LOCALE, signedIn: false, frozenNow: FROZEN_NOW },
+    );
+    return /** @type {[string, string]} */ (await page.evaluate(`(async () => {
+      const serialize = ${serializeDocument.toString()};
+      const root = document.getElementById('component-root');
+      root.insertAdjacentHTML('beforeend', '<form class="b a" id="f"><label for="n">Name</label>'
+        + '<input id="n" type="text" value="Milk" class="field"><input id="c" type="checkbox" checked>'
+        + '<select id="s"><option value="1">One</option><option value="2" selected>Two</option></select>'
+        + '<textarea id="t">Note</textarea><p>Two words</p></form>');
+      const asString = serialize();
+      root.replaceChildren();
+      const { html, render } = await import('/node_modules/lit-html/lit-html.js');
+      const { live } = await import('/node_modules/lit-html/directives/live.js');
+      const name = ${JSON.stringify(litText)};
+      render(html\`
+        <form id="f" class="a b">
+          <label for="n">Name</label>
+          <input class="field" type="text" id="n" .value=\${live(name)}>
+          <input type="checkbox" id="c" ?checked=\${true}>
+          <select id="s">
+            <option value="1">One</option>
+            <option value="2" ?selected=\${true}>Two</option>
+          </select>
+          <textarea id="t" .value=\${'Note'}></textarea>
+          <p>\${'Two'}   \${'words'}</p>
+        </form>\`, root);
+      return [asString, serialize()];
+    })()`));
+  } finally {
+    await context.close();
+  }
+}
+
+test('normaliser: a string template and a lit-html template of the same form give the same master', async () => {
+  const [asString, withLit] = await drawBothWays();
+  assert.equal(withLit, asString);
+  assert.match(asString, /<input :value="Milk" class="field" id="n" type="text">/, 'the field shows its value as the user sees it');
+  assert.match(asString, /<input :checked id="c" type="checkbox">/);
+  assert.match(asString, /<option :selected value="2">/);
+});
+
+test('normaliser: a different text on one side is a different master', async () => {
+  const [asString, withLit] = await drawBothWays({ litText: 'Bread' });
+  assert.notEqual(withLit, asString);
+});
+
+test('setup: no request of the seed ran into a rate limit', () => {
+  assert.deepEqual(golden.seen429, []);
+});
