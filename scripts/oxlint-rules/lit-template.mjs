@@ -41,6 +41,8 @@
  *          directive or ref() callback calling setAttribute, `el.href = v`); `style=${...}`
  *          (prose rule in the docs; CSP covers script, not CSS); an alias made by reassignment
  *          or destructuring; raw-text elements (`<style>`, `<textarea>`) are read as markup.
+ *          All four: a local name that shadows lit's tag or render() is read as lit's (a false
+ *          positive, not a gap; #3046 resolves the names by scope).
  *          LIT-ESC: esc() called in a helper whose result is bound (esc() inside a function in a
  *          binding is a handler and stays silent on purpose). LIT-CONTAINER: the container
  *          reached under another expression (an alias, a parameter, `this.el` vs. `el`), a writer
@@ -84,12 +86,21 @@ const WRITTEN_PROPERTIES = new Set(['innerHTML', 'outerHTML', 'textContent', 'in
  */
 
 /**
+ * The static strings as lit receives them: cooked, so `\n` is a newline and `\u0069` an "i"
+ * (Codex on #3045: the raw source let `.\u0069nnerHTML=` and `href="\n${x}"` through). A tagged
+ * template keeps an invalid escape as `cooked: null`; its raw text is the best reading then.
+ * @param {any} node a TaggedTemplateExpression
+ * @returns {string[]}
+ */
+const templateStrings = (node) => node.quasi.quasis.map((/** @type {any} */ q) => q.value.cooked ?? q.value.raw);
+
+/**
  * Where each binding of a template sits, read the way lit reads it: a small state machine over
  * the static strings (text, comment, tag, attribute name, attribute value). A binding in text or
  * a comment is text; a binding in an attribute value belongs to that value, whose parts (static
  * text and binding numbers) and tag (with its static attributes) come along. Only bindings in a
  * value carry one; the regex before this read `href=` in running text as an attribute.
- * @param {string[]} quasis the raw static strings
+ * @param {string[]} quasis the static strings, cooked (templateStrings)
  * @returns {Binding[]}
  */
 function templateBindings(quasis) {
@@ -243,7 +254,7 @@ export const litUnsafe = {
       TaggedTemplateExpression(/** @type {any} */ node) {
         if (!isTemplate(node, names)) return;
         // Anywhere in the value: `.innerHTML="<b>${x}</b>"` hands the whole string to innerHTML.
-        for (const { index, value } of templateBindings(node.quasi.quasis.map((/** @type {any} */ q) => q.value.raw))) {
+        for (const { index, value } of templateBindings(templateStrings(node))) {
           if (value && HTML_SINK.test(value.attr)) report(node.quasi.expressions[index], `a binding to ${value.attr}`);
         }
       },
@@ -303,7 +314,7 @@ export const litUrl = {
         const report = (index, message) => context.report({ node: expressions[index], message: `LIT-URL: ${message}` });
         /** @type {Set<Value>} */
         const seen = new Set();
-        for (const { value } of templateBindings(node.quasi.quasis.map((/** @type {any} */ q) => q.value.raw))) {
+        for (const { value } of templateBindings(templateStrings(node))) {
           if (!value || seen.has(value)) continue;
           seen.add(value);
           const bound = /** @type {number[]} */ (value.parts.filter((p) => typeof p === 'number'));

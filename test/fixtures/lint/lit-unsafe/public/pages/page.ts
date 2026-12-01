@@ -15,6 +15,7 @@ export const sinks = [
   html`<iframe srcdoc=${text}></iframe>`, // unsafe-8
   html`<iframe .srcdoc="${text}"></iframe>`, // unsafe-9
   html`<div .innerHTML="<strong>${text}</strong>"></div>`, // unsafe-13
+  html`<div .\u0069nnerHTML=${text}></div>`, // unsafe-17
   html`<p title=${text} .textContent=${text}></p>`,
   html`<p>.innerHTML=${text}</p>`,
 ];

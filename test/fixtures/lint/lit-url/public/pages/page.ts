@@ -26,6 +26,8 @@ export const red = [
   h`<a href="java${link.url}">x</a>`, // url-18
   svg`<a><set to=${link.url} attributeName="href"></set></a>`, // url-19
   h`<a href=${safeUrl(link.name)}x:y>x</a>`, // url-20
+  h`<a href="\n${link.url}">x</a>`, // url-21
+  h`<a \x68ref=${link.url}>x</a>`, // url-22
 ];
 
 function fakeSafeUrl(value: string) { return value; }

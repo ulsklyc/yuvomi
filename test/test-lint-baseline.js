@@ -1075,17 +1075,17 @@ test('the MODAL-TOKEN fixture gives exactly its four marked calls, nothing in mo
   assert.deepEqual(found, marked);
 });
 
-test('the LIT-UNSAFE fixture gives exactly its sixteen marked imports, re-exports, HTML sinks and facades, nothing outside public/ (Phase 3, P3)', () => {
+test('the LIT-UNSAFE fixture gives exactly its seventeen marked imports, re-exports, HTML sinks and facades, nothing outside public/ (Phase 3, P3)', () => {
   const { marked, found } = markedFixture('lit-unsafe', 'unsafe', 'LIT-UNSAFE');
-  assert.equal(marked.length, 16, 'the fixture marks the three unsafe directives, an alias, static.js, two re-exports, four HTML sink bindings (one after static text in the value) and six facades of lit (specifier, star, own name, exported const, default, an export before its alias)');
+  assert.equal(marked.length, 17, 'the fixture marks the three unsafe directives, an alias, static.js, two re-exports, five HTML sink bindings (one after static text in the value, one spelled with a JavaScript escape) and six facades of lit (specifier, star, own name, exported const, default, an export before its alias)');
   // Silent: repeat and live, a local function named like a directive, the name as a string, a
   // textContent binding, `.innerHTML=` as text, an exported function that is not lit's, server/.
   assert.deepEqual(found, marked);
 });
 
-test('the LIT-URL fixture gives exactly its twenty-four marked bindings (Phase 3, P3)', () => {
+test('the LIT-URL fixture gives exactly its twenty-six marked bindings (Phase 3, P3)', () => {
   const { marked, found } = markedFixture('lit-url', 'url', 'LIT-URL');
-  assert.equal(marked.length, 24, 'the fixture marks unquoted, quoted, spaced, property, svg, handler, second, srcset, animation (attributeName before and after), fake safeUrl, static text after safeUrl() (quoted and unquoted), a static prefix that does not fix the scheme, namespace, main-file and alias bindings');
+  assert.equal(marked.length, 26, 'the fixture marks JavaScript escapes read as lit reads them (cooked), unquoted, quoted, spaced, property, svg, handler, second, srcset, animation (attributeName before and after), fake safeUrl, static text after safeUrl() (quoted and unquoted), a static prefix that does not fix the scheme, namespace, main-file and alias bindings');
   // Silent: safeUrl() at the start, static text before the binding (a path, a query, a
   // relative name), safeUrl() followed by a path or fragment, @click, other attributes, text and
   // a comment or another attribute's value that only look like an attribute, a tag not lit's.
