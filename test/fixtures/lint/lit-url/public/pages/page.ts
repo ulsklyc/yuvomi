@@ -16,7 +16,16 @@ export const red = [
   h`<button onclick="${link.name}">x</button>`, // url-9
   h`<a title=${link.name}
       href=${link.url}>x</a>`, // url-10
+  h`<a href=" ${link.url}">x</a>`, // url-11
+  h`<a href="${safeUrl(link.icon)}${link.url}">x</a>`, // url-12
+  h`<img srcset=${safeUrl(link.icon)} alt="">`, // url-13
+  svg`<a><set attributeName="href" to=${link.url}></set></a>`, // url-14
+  h`<a href=${fakeSafeUrl(link.url)}>x</a>`, // url-15
+  h`<a href=${other.safeUrl(link.url)}>x</a>`, // url-16
 ];
+
+function fakeSafeUrl(value: string) { return value; }
+declare const other: { safeUrl: (v: string) => string };
 
 // Silent: safeUrl() at the start, static text before the binding, an event binding, other
 // attributes, a template that is not lit's, text that only looks like an attribute.
@@ -28,5 +37,7 @@ export const silent = [
   h`<button @click=${() => link}>x</button>`,
   h`<a title=${link.name} data-id=${link.name}>x</a>`,
   h`<p>href=${link.name}</p>`.strings.length,
+  h`<a href="${safeUrl(link.icon)}/x/${link.name}">x</a>`,
+  svg`<a><set attributeName="opacity" to=${link.name}></set></a>`,
   html`<a href=${link.url}>x</a>`,
 ];

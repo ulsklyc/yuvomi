@@ -1075,32 +1075,32 @@ test('the MODAL-TOKEN fixture gives exactly its four marked calls, nothing in mo
   assert.deepEqual(found, marked);
 });
 
-test('the LIT-UNSAFE fixture gives exactly its nine marked imports, re-exports and HTML sinks, nothing outside public/ (Phase 3, P3)', () => {
+test('the LIT-UNSAFE fixture gives exactly its twelve marked imports, re-exports, HTML sinks and facades, nothing outside public/ (Phase 3, P3)', () => {
   const { marked, found } = markedFixture('lit-unsafe', 'unsafe', 'LIT-UNSAFE');
-  assert.equal(marked.length, 9, 'the fixture marks the three unsafe directives, an alias, static.js, two re-exports and three HTML sink bindings');
+  assert.equal(marked.length, 12, 'the fixture marks the three unsafe directives, an alias, static.js, two re-exports, three HTML sink bindings and three facades of lit');
   // Silent: repeat and live, a local function named like a directive, the name as a string, a
   // textContent binding, server/.
   assert.deepEqual(found, marked);
 });
 
-test('the LIT-URL fixture gives exactly its ten marked bindings (Phase 3, P3)', () => {
+test('the LIT-URL fixture gives exactly its twenty marked bindings (Phase 3, P3)', () => {
   const { marked, found } = markedFixture('lit-url', 'url', 'LIT-URL');
-  assert.equal(marked.length, 10, 'the fixture marks unquoted, quoted, property, svg and handler bindings');
+  assert.equal(marked.length, 20, 'the fixture marks unquoted, quoted, spaced, property, svg, handler, second, srcset, animation, fake safeUrl, namespace, main-file and alias bindings');
   // Silent: safeUrl() at the start, static text before the binding, @click, other attributes,
   // text that only looks like an attribute, a template tag that is not lit's.
   assert.deepEqual(found, marked);
 });
 
-test('the LIT-ESC fixture gives exactly its five marked calls, nothing without lit-html (Phase 3, P3)', () => {
+test('the LIT-ESC fixture gives exactly its seven marked calls, nothing without lit-html (Phase 3, P3)', () => {
   const { marked, found } = markedFixture('lit-esc', 'esc', 'LIT-ESC');
-  assert.equal(marked.length, 5, 'the fixture marks text, attribute, nested, member and conditional bindings');
+  assert.equal(marked.length, 7, 'the fixture marks text, attribute, nested, member, conditional, namespace and alias bindings');
   // Silent: esc() outside a template, the raw value, a file without lit-html.
   assert.deepEqual(found, marked);
 });
 
-test('the LIT-CONTAINER fixture gives exactly its six marked writers, nothing without lit-html (Phase 3, P3)', () => {
+test('the LIT-CONTAINER fixture gives exactly its seven marked writers, nothing without lit-html (Phase 3, P3)', () => {
   const { marked, found } = markedFixture('lit-container', 'container', 'LIT-CONTAINER');
-  assert.equal(marked.length, 6, 'the fixture marks calls and assignments on two containers, one an alias of render');
+  assert.equal(marked.length, 7, 'the fixture marks calls and assignments on three containers, through an alias and a namespace of render');
   // Silent: a host of its own beside a footer, reads, a render() that is not lit's.
   assert.deepEqual(found, marked);
 });

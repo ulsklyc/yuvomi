@@ -8,12 +8,12 @@ lit-html is a template library, not a framework: no virtual DOM, no components, 
 
 lit-html parses only the static strings of a template literal as HTML. Every `${...}` is a value: text, an attribute, a property or an event listener. A user's name bound as `${link.name}` is set as text and can never become markup. That replaces `esc()` for everything a template draws (the manager went from 32 `esc(` calls to 0).
 
-Four spellings take that guarantee back. Each is a hard lint rule under `public/**` (`scripts/oxlint-rules/lit-template.mjs`, fixtures under `test/fixtures/lint/lit-*`, `npm run test:lint-baseline`).
+Four spellings take that guarantee back. Each is a hard lint rule under `public/**` and sees lit's tags and `render()` under any local name: a named import from `lit-html` or `lit-html/lit-html.js`, a namespace import (`lit.html`), or a `const` alias (`scripts/oxlint-rules/lit-template.mjs`, fixtures under `test/fixtures/lint/lit-*`, `npm run test:lint-baseline`).
 
 | Rule | Red | Do instead |
 |---|---|---|
-| `LIT-UNSAFE` | `unsafeHTML`, `unsafeSVG`, `unsafeMathML`, `unsafeStatic`, anything from `lit-html/static.js`; a property binding to `innerHTML` or `outerHTML`; `srcdoc` | bind the value, or build the node and bind it (see "Foreign markup" below) |
-| `LIT-URL` | a binding that starts the value of a URL attribute (`href`, `src`, `action`, `formaction`, `xlink:href`, `poster`, ...), quoted or not, attribute or property; any binding to an inline handler attribute (`onclick=${...}`) | `href=${safeUrl(link.url)}`; events as `@click=${fn}` |
+| `LIT-UNSAFE` | `unsafeHTML`, `unsafeSVG`, `unsafeMathML`, `unsafeStatic`, anything from `lit-html/static.js`; a property binding to `innerHTML` or `outerHTML`; `srcdoc`; a facade that re-exports `html`/`svg`/`mathml`/`render` (it would hide its users' templates from these rules) | bind the value, or build the node and bind it (see "Foreign markup" below) |
+| `LIT-URL` | a binding that starts the value of a URL attribute (`href`, `src`, `action`, `formaction`, `xlink:href`, `poster`, ...), quoted or not, with spaces or not, attribute or property, or the `to`/`values` of an `<set>`/`<animate>` on `href`; a second binding in the same URL value; any binding to `srcset` or an inline handler attribute (`onclick=${...}`); `safeUrl` that is not the import from `utils/safe-url` | `href=${safeUrl(link.url)}` (one binding, the whole URL); events as `@click=${fn}` |
 | `LIT-ESC` | `esc()` inside a binding: lit escapes once more, the user sees `&amp;` | bind the raw value |
 | `LIT-CONTAINER` | a second writer (`append`, `replaceChildren`, `insertAdjacentHTML`, `textContent =`, ...) on an element given to `render()` in the same file | give what sits beside lit's content an element of its own |
 
@@ -58,7 +58,7 @@ Do not bind `value=` as an attribute on a field: it sets the default value, not 
 
 `t('key')` is bound as text: `${t('quickLinks.add')}`, never `esc(t(...))`. Attributes are quoted (`aria-label="${t('...')}"`); `test:control-dialect` reads quoted attribute bindings. Property, boolean and event bindings (`.value=`, `?hidden=`, `@click=`) stay unquoted.
 
-A `style` binding takes only values the schema already restricts (the quick-link colour is `#RRGGBB` in `server/openapi/schemas.js`); a free-text value never goes into `style`.
+A `style` binding takes only values the schema already restricts (the quick-link colour is `#RRGGBB` in `server/openapi/schemas.js`); a free-text value never goes into `style`. No rule holds this: the CSP stops script, not CSS (`style-src` allows inline styles, which lit's `style` bindings also rely on).
 
 ## Foreign markup
 
@@ -91,4 +91,8 @@ lit-html needs a real DOM; `test/mini-dom.js` is not one. A component drawn by l
 ## Not covered by a rule
 
 - A template whose expression sits where a tag or attribute name belongs, inside `<template>`, `<textarea>` or a comment: lit throws in development and does nothing useful in production. `eslint-plugin-lit` (`binding-positions`, `no-invalid-html`, `no-duplicate-template-bindings`) runs under oxlint's JS plugins and would hold it; adding it is a dev dependency decision of its own.
-- `esc()` called in a helper whose result is then bound, a container reached under an alias, a dynamic `import()` of an unsafe directive. The head of `scripts/oxlint-rules/lit-template.mjs` lists what the rules do not see.
+- A write outside the template text: a directive or `ref()` callback that calls `setAttribute('href', v)` or sets `el.href`. Keep URL writes in the template, where `LIT-URL` sees them.
+- `style=${...}` with free text (see "Text and i18n").
+- `esc()` called in a helper whose result is then bound, a container reached under another expression, a dynamic `import()` of an unsafe directive. The head of `scripts/oxlint-rules/lit-template.mjs` lists what the rules do not see.
+
+`safeUrl()` checks the scheme, not the destination: `//other.example` stays a valid link. That is right for links the user entered; it is not a gate for `<script src>`, `<iframe src>` or `<base href>`, which the CSP keeps to the own origin.
