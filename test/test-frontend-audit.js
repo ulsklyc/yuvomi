@@ -18,6 +18,7 @@ import {
 } from './dialog-grammar.js';
 import { lateModalCalls } from './late-modal-close.js';
 import { reloadsAfterWrite } from './reload-after-write.js';
+import { pageSourceFiles } from './page-files.js';
 
 const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8').replace(/\r/g, '');
 
@@ -2745,8 +2746,7 @@ test('wer an der Frische haengt UND offline gecacht wird, liest ueber getWithSou
   assert.ok(whitelist, 'API_CACHE_WHITELIST in sw.js nicht gefunden - der Guard liest ins Leere');
   const cached = [...whitelist.matchAll(/'([^']+)'/g)].map((m) => m[1]);
 
-  const seiten = readdirSync(new URL('../public/pages/', import.meta.url))
-    .filter((f) => f.endsWith('.js'));
+  const seiten = pageSourceFiles();
 
   const verletzt = [];
   const ungeprueft = [];
@@ -5210,10 +5210,8 @@ test('der Zustand „keine Einkaufsliste" hat genau eine Antwort', () => {
   assert.match(helper, /isModuleDisabled\?\.\('shopping'\)/,
     'ist der Einkauf abgeschaltet, wäre der Ausweg eine Sackgasse - dann entfällt er');
 
-  const pagesDir = new URL('../public/pages/', import.meta.url);
   let checked = 0;
-  for (const entry of readdirSync(pagesDir)) {
-    if (!entry.endsWith('.js')) continue;
+  for (const entry of pageSourceFiles()) {
     const source = read(`../public/pages/${entry}`);
     for (const url of transferCalls(source)) {
       if (isConfirmedTransfer(url)) continue;
@@ -5231,8 +5229,7 @@ test('der Zustand „keine Einkaufsliste" hat genau eine Antwort', () => {
   // keine Liste UND steht auf der Fläche, auf der er eine anlegt - beide tragen
   // ihren eigenen Anlege-CTA und sind keine Vorbedingung eines Transfers.
   const ownEmptyStates = new Set(['shopping.noLists', 'dashboard.noShoppingLists']);
-  for (const entry of readdirSync(pagesDir)) {
-    if (!entry.endsWith('.js')) continue;
+  for (const entry of pageSourceFiles()) {
     for (const [, key] of read(`../public/pages/${entry}`)
       .matchAll(/t\('([a-zA-Z]+\.(?:noShoppingLists|noLists))'/g)) {
       assert.ok(
@@ -5330,9 +5327,7 @@ test('jeder Ein-Tipp-Transfer in eine fremde Liste ist rücknehmbar', () => {
 
   // Seitenbestand: jeder Transfer meldet über den geteilten Baustein - damit
   // erbt er Standzeit, Tab-Zahl und Rücknahme, statt sie je Modul zu setzen.
-  const pagesDir = new URL('../public/pages/', import.meta.url);
-  for (const entry of readdirSync(pagesDir)) {
-    if (!entry.endsWith('.js')) continue;
+  for (const entry of pageSourceFiles()) {
     const source = read(`../public/pages/${entry}`);
     for (const url of transferCalls(source)) {
       if (url.endsWith('import-shopping')) continue;
@@ -5688,8 +5683,7 @@ test('jede Sammelaktions-Pille gibt ihre Zahl an eine Kapsel weiter', () => {
     return out;
   };
 
-  const pages = readdirSync(new URL('../public/pages/', import.meta.url))
-    .filter((f) => f.endsWith('.js'))
+  const pages = pageSourceFiles()
     .map((f) => [f, read(`../public/pages/${f}`)])
     .filter(([, src]) => /from '\/utils\/bulk-pill\.js'/.test(src) && /setBulkPill\(/.test(src));
 
@@ -5797,8 +5791,7 @@ test('eine destruktive Sammelaktion fragt zurück, bevor sie ausführt', () => {
   // die Oberfläche spricht 24 Sprachen, der Quelltext genau eine.
   const DESTRUKTIV = /\bt\(\s*['"][^'"]*\.(delete|remove|clear|destroy)[^'"]*['"]|\bt\(\s*['"]common\.delete['"]/i;
 
-  const pages = readdirSync(new URL('../public/pages/', import.meta.url))
-    .filter((f) => f.endsWith('.js'))
+  const pages = pageSourceFiles()
     .map((f) => [f, read(`../public/pages/${f}`)])
     .filter(([, src]) => /from '\/utils\/bulk-pill\.js'/.test(src) && /setBulkPill\(/.test(src));
 
@@ -6033,7 +6026,7 @@ test('eine Zeile wiederholt die geteilte Grammatik nicht', () => {
 
   // Was steht im Markup neben `list-row`? Genau das sind die Zeilen-Klassen.
   const begleiter = new Set();
-  for (const file of readdirSync(new URL('../public/pages/', import.meta.url)).filter((f) => f.endsWith('.js'))) {
+  for (const file of pageSourceFiles()) {
     const src = read(`../public/pages/${file}`);
     for (const m of src.matchAll(/class="([^"]*\blist-row\b[^"]*)"/g)) {
       for (const cls of m[1].split(/\s+/)) {
@@ -6086,7 +6079,7 @@ test('eine Zeile wiederholt die geteilte Grammatik nicht', () => {
  * Zeilenklasse fuer etwas, das keine Zeile ist.
  */
 test('eine Seite mit Zeilenliste hat auch geteilte Zeilen', () => {
-  for (const file of readdirSync(new URL('../public/pages/', import.meta.url)).filter((f) => f.endsWith('.js'))) {
+  for (const file of pageSourceFiles()) {
     const src = read(`../public/pages/${file}`);
     if (!/class="[^"]*\blist-rows\b/.test(src)) continue;
     assert.match(src, /class="[^"]*\blist-row\b/,
@@ -10192,9 +10185,8 @@ test('search fields keep visible labels after users enter a query', () => {
     // Icon-Reveal-Leiste, kein Client-Filter (siehe utils/page-search.js).
     'calendar.js',
   ]);
-  const pagesDir = new URL('../public/pages/', import.meta.url);
-  for (const entry of readdirSync(pagesDir)) {
-    if (!entry.endsWith('.js') || documentedExceptions.has(entry)) continue;
+  for (const entry of pageSourceFiles()) {
+    if (documentedExceptions.has(entry)) continue;
     const source = read(`../public/pages/${entry}`);
     if (!/type=['"]search['"]|\.type\s*=\s*['"]search['"]/.test(source)) continue;
     assert.match(
@@ -13486,7 +13478,6 @@ test('Eine Wischgeste, die löscht, hat einen Rückgängig-Weg', () => {
   // GRENZE: eine Löschgeste ohne `--delete` in ihrer Rollenklasse sieht er
   // nicht. Das ist derselbe Anker, den die Wisch-Semantik-Tabelle benutzt -
   // wer eine Rolle ohne ihre Rollenklasse baut, bricht schon die Achsen-Regel.
-  const pagesDir = new URL('../public/pages/', import.meta.url);
   const seen = [];
 
   // Eine Bestätigung zählt nur als Rückweg, wenn sie als destruktiv AUFTRITT.
@@ -13494,7 +13485,7 @@ test('Eine Wischgeste, die löscht, hat einen Rückgängig-Weg', () => {
   // Bestätigungstaste ist das, was den Rückweg für den Nutzer erkennbar macht.
   const guardsDestructively = (body) => /confirmModal\s*\(/.test(body) && /danger:\s*true/.test(body);
 
-  for (const file of readdirSync(pagesDir).filter((name) => name.endsWith('.js'))) {
+  for (const file of pageSourceFiles()) {
     const source = read(`../public/pages/${file}`);
 
     const actions = [];
@@ -14694,8 +14685,7 @@ test('one page-head title scale, owned by the shell', () => {
 // siebzehn teilen.
 // --------------------------------------------------------------------------
 test('the collapsing header is wired once, by the shell', () => {
-  const pageFiles = readdirSync(new URL('../public/pages/', import.meta.url))
-    .filter((name) => name.endsWith('.js'));
+  const pageFiles = pageSourceFiles();
   const offenders = [];
   for (const name of pageFiles) {
     const js = read(`../public/pages/${name}`);
@@ -16052,7 +16042,7 @@ test('offline.html declares only colours named in the DESIGN.md palette', () => 
 test('a row body that wraps the whole row carries no aria-label and no block elements', () => {
   const ROW_BODY = 'list-row__main--interactive';
   const BLOCK_IN_BUTTON = /<(h[1-6]|p|div)[\s>]/;
-  const pages = readdirSync(new URL('../public/pages/', import.meta.url)).filter((f) => f.endsWith('.js'));
+  const pages = pageSourceFiles();
   const offenders = [];
   let markupSeen = 0;
   let domSeen = 0;
@@ -21356,7 +21346,7 @@ test('R16: der Pflichtstern ist ein Element (`REQUIRED_MARK`), nie Teil eines Lo
     /export const REQUIRED_MARK = '<span class="required-marker" aria-hidden="true"> \*<\/span>';/);
   // Keine Seite baut den Stern von Hand nach (eine Ausnahme: der schaltbare
   // Stern der Unterkategorie im Budget traegt zusaetzlich `hidden`).
-  for (const file of readdirSync(new URL('../public/pages/', import.meta.url)).filter((name) => name.endsWith('.js'))) {
+  for (const file of pageSourceFiles()) {
     const hand = (read(`../public/pages/${file}`).match(/<span class="required-marker" aria-hidden="true">/g) ?? []).length;
     assert.equal(hand, 0, `${file}: \${REQUIRED_MARK} statt eines eigenen Spans`);
   }

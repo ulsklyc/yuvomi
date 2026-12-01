@@ -12,6 +12,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { withoutHtmlComments, withoutCommentsKeepingLines } from './source-text.js';
 import { eachRule } from './css-rules.js';
 import { installMiniDom } from './mini-dom.js';
+import { pageSourceFiles } from './page-files.js';
 
 const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8').replace(/\r/g, '');
 
@@ -715,9 +716,7 @@ test('die Datenreihen-Tokens existieren in beiden Themes', () => {
 test('keine Datenreihe deckt sich mit dem Modulton einer Seite, die Diagramme zeigt', () => {
   // 1. Welche Seiten beziehen die Palette überhaupt? Aus dem Quelltext, nicht
   //    aus einer Liste hier - eine Liste wäre wieder die Allowlist von oben.
-  const pagesDir = new URL('../public/pages/', import.meta.url);
-  const users = readdirSync(pagesDir)
-    .filter((f) => /\.(js|ts)$/.test(f))
+  const users = pageSourceFiles()
     // Seit der Critique 2026-10-16 steht die Budget-Palette in
     // utils/budget-category-colors.js: wer sie importiert, bezieht sie.
     .filter((f) => {
@@ -1244,7 +1243,7 @@ test('keine Seite schreibt einen Dezimaltrenner von Hand um', () => {
   // Und die Regel gilt fuer JEDE Seite, nicht fuer die drei, die bisher aufgefallen
   // sind: weder `replace(',', '.')` noch `replace(/,/g, '.')`. Genau das Auslassen
   // einer bekannten Fundstelle hat die Mengenzeile des Einkaufs offengehalten.
-  const seiten = readdirSync(new URL('../public/pages/', import.meta.url)).filter((f) => /\.(js|ts)$/.test(f));
+  const seiten = pageSourceFiles();
   assert.ok(seiten.length > 10, `zu wenige Seiten gefunden (${seiten.length})`);
   for (const datei of seiten) {
     assert.doesNotMatch(
@@ -5104,8 +5103,8 @@ test('#2440/#2443: steht der Titel neben dem Stepper nicht ganz, hat der Zeitrau
   // Nur das Budget traegt den Stepper auf dem Telefon NEBEN dem Titel: der
   // Schichtplan fuehrt `--period-inline` erst ab 768px, darunter steht seine
   // Zeile schon fuer sich. Wer das Muster uebernimmt, muss hier vorbei.
-  const carriers = readdirSync(new URL('../public/pages/', import.meta.url)).filter((f) => /\.(js|ts)$/.test(f)
-    && /<(?:div|header) class="[^"]*\bpage-toolbar--period-inline\b/.test(read(`../public/pages/${f}`)));
+  const carriers = pageSourceFiles().filter((f) =>
+    /<(?:div|header) class="[^"]*\bpage-toolbar--period-inline\b/.test(read(`../public/pages/${f}`)));
   assert.deepEqual(carriers.sort(), ['budget.js', 'schedule.js'], 'ein neuer Traeger braucht seine eigene Antwort');
   const schedule = [...eachRule(read('../public/styles/schedule.css'))].find((r) => r.at.some((a) => /max-width:\s*767px/.test(a))
     && r.selector.trim().endsWith('> .page-toolbar__center.schedule-nav'));

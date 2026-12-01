@@ -21,6 +21,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import test from 'node:test';
 
 import { eachRule } from './css-rules.js';
+import { pageSourceFiles } from './page-files.js';
 
 const read = (rel) => readFileSync(new URL(rel, import.meta.url), 'utf8');
 const layoutCss = read('../public/styles/layout.css');
@@ -1005,7 +1006,7 @@ test('R24: jeder mobile Kopf mit Bar-Zeile hat denselben Zeilenabstand wie der Z
 test('R24: das Werkzeugmenue eines Kopfs ist ueberall die Ellipse mit page-tools-btn', () => {
   const pages = new URL('../public/pages/', import.meta.url);
   const offenders = [];
-  for (const file of readdirSync(pages).filter((f) => /\.(js|ts)$/.test(f))) {
+  for (const file of pageSourceFiles()) {
     const src = readFileSync(new URL(file, pages), 'utf8');
     for (const m of src.matchAll(/\bpopoverMenuHtml\(\{\s*id:\s*'([\w-]+-(?:page|tools)-menu)'/g)) {
       if (m[1] === 'dashboard-tools-menu') continue; // „Anpassen" der Uebersicht, kein Werkzeugmenue eines Modulkopfs
