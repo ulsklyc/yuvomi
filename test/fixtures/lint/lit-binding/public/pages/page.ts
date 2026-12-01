@@ -42,6 +42,7 @@ render(html`<div contenteditable="false">${text}</div><div contenteditable></div
 render(html`<template><template></template></template><p>${text}</p>`, document.body);
 // A bound contenteditable is decided at run time, not here (Codex on #3055).
 render(html`<div contenteditable=${on ? 'true' : 'false'}>${text}</div>`, document.body);
+render(html`<div contenteditable><span .contentEditable=${'false'}>${text}</span><i ?contenteditable=${on}>${text}</i></div>`, document.body);
 // Attribute, property and event parts on a descendant survive an edit; only child content is lost (Codex on #3055).
 render(html`<div contenteditable><span @input=${() => {}} class=${name} .title=${name}>x</span></div>`, document.body);
 // A void element has no content: its contenteditable opens no region (Codex on #3055).

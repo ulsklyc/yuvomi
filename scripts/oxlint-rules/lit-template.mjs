@@ -228,7 +228,8 @@ function templateBindings(quasis) {
     let place = parent;
     if (parent === 'template' || bare === 'template') place = 'template';
     else if (bare === 'textarea') place = 'textarea';
-    else if (tag.bound.has('contenteditable')) place = null;
+    // Bound as attribute, boolean or property (.contentEditable), it is decided at run time.
+    else if (['contenteditable', '?contenteditable', '.contenteditable'].some((n) => tag.bound.has(n))) place = null;
     // HTML: "", "true" and "plaintext-only" edit, "false" stops; any other value inherits.
     else if (EDITABLE.has(editable?.toLowerCase() ?? '-')) place = 'contenteditable';
     else if (editable?.toLowerCase() === 'false') place = null;
