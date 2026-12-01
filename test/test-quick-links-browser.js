@@ -486,6 +486,7 @@ test('edit on a finger: the form gives the sheet title the first focus', async (
     // whichever branch the machine itself reports.
     // Switching touch on reloads the page, which drops the probe: install it again.
     const viewport = page.viewport();
+    assert.ok(viewport, 'the page has no viewport');
     await page.setViewport({ ...viewport, hasTouch: true });
     await instrument(page);
     assert.equal(await page.evaluate(() => matchMedia('(hover: none)').matches), true, 'touch emulation did not apply');
