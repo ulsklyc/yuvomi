@@ -12,6 +12,10 @@
  *          refusal, server/api/validate-request.ts) is a reason or an object
  *          of keyword -> reason, each `^[a-z][a-z0-9_]*$`, never beside a
  *          `$ref`; the Ajv here knows the keyword with the runtime's check.
+ *          Every `x-accepts` (a query parameter's lenient check beside its
+ *          documented `schema`, #3035) sits on a query parameter, compiles,
+ *          stands beside a `schema` that documents more than it, and takes
+ *          each value that `schema` documents (enum, const, default).
  *          server/openapi.js itself never imports Ajv: it must stay loadable
  *          without node_modules.
  * Run: node --test test/test-openapi-ajv.js
@@ -22,7 +26,7 @@ import { Ajv2020 } from 'ajv/dist/2020.js';
 import ajvFormats from 'ajv-formats';
 import { Validator } from '@seriousme/openapi-schema-validator';
 import { buildOpenApiSpec } from '../server/openapi.js';
-import { X_REASON_KEYWORD } from '../server/api/validate-request.ts';
+import { X_REASON_KEYWORD, newAjv } from '../server/api/validate-request.ts';
 
 // ajv-formats is CommonJS: the default import is module.exports, whose
 // `.default` is the plugin both at runtime and for the type checker.
@@ -42,12 +46,14 @@ function rebase(schema) {
   ));
 }
 
+/** @typedef {'component' | 'body' | 'parameter' | 'accepts' | 'response'} SchemaKind */
+
 /**
  * Every schema of the document, labelled by where it sits.
- * @returns {{ kind: 'component' | 'body' | 'parameter' | 'response', label: string, schema: object }[]}
+ * @returns {{ kind: SchemaKind, label: string, schema: object }[]}
  */
 function collectSchemas() {
-  /** @type {{ kind: 'component' | 'body' | 'parameter' | 'response', label: string, schema: object }[]} */
+  /** @type {{ kind: SchemaKind, label: string, schema: object }[]} */
   const out = [];
   for (const name of Object.keys(spec.components.schemas)) {
     out.push({ kind: 'component', label: `components.schemas.${name}`, schema: { $ref: `spec#/components/schemas/${name}` } });
@@ -58,6 +64,7 @@ function collectSchemas() {
       const where = `${method.toUpperCase()} ${path}`;
       for (const param of [...(item.parameters ?? []), ...(operation.parameters ?? [])]) {
         if (param.schema) out.push({ kind: 'parameter', label: `${where} parameter ${param.in}:${param.name}`, schema: rebase(param.schema) });
+        if (param['x-accepts']) out.push({ kind: 'accepts', label: `${where} parameter ${param.in}:${param.name} x-accepts`, schema: rebase(param['x-accepts']) });
       }
       for (const [type, media] of Object.entries(operation.requestBody?.content ?? {})) {
         if (media.schema) out.push({ kind: 'body', label: `${where} requestBody ${type}`, schema: rebase(media.schema) });
@@ -94,6 +101,7 @@ test('every schema of the document compiles with Ajv 2020 in strict mode', () =>
   assert.ok(count('component') >= 200, `only ${count('component')} component schemas read`);
   assert.ok(count('body') >= 250, `only ${count('body')} request body schemas read`);
   assert.ok(count('parameter') >= 900, `only ${count('parameter')} parameter schemas read`);
+  assert.ok(count('accepts') >= 31, `only ${count('accepts')} x-accepts schemas read`);
   assert.ok(count('response') >= 400, `only ${count('response')} response schemas read`);
 
   /** @type {string[]} */
@@ -210,6 +218,123 @@ test('every x-reason of the document has the allowed shape and reasons', () => {
   // Today the document carries none; the count is printed so a reader of the
   // run sees that the case is the synthetic one above until a schema has one.
   if (real.seen === 0) console.log('# x-reason: the document carries no annotation yet, the shape check ran on the synthetic document only');
+});
+
+// The keywords by which a documented schema says more than its type.
+const CONSTRAINTS = ['enum', 'const', 'minimum', 'maximum', 'exclusiveMinimum', 'exclusiveMaximum', 'multipleOf',
+  'pattern', 'format', 'minLength', 'maxLength', 'minItems', 'maxItems', 'uniqueItems'];
+
+/**
+ * Whether a schema - or its `items`, or a branch of `anyOf`/`oneOf` - carries
+ * a constraint keyword.
+ * @param {unknown} schema
+ * @returns {boolean}
+ */
+function constrains(schema) {
+  if (!schema || typeof schema !== 'object') return false;
+  const node = /** @type {Record<string, unknown>} */ (schema);
+  return CONSTRAINTS.some((k) => Object.hasOwn(node, k)) || constrains(node.items)
+    || [...(Array.isArray(node.anyOf) ? node.anyOf : []), ...(Array.isArray(node.oneOf) ? node.oneOf : [])].some(constrains);
+}
+
+/**
+ * The values a documented schema names (enum, const, default; of its items
+ * for an array), each as a query string carries it: text, a list of texts
+ * for an array.
+ * @param {Record<string, any>} schema
+ * @returns {unknown[]}
+ */
+function documentedValues(schema) {
+  /** @param {Record<string, any> | undefined} node */
+  const named = (node) => [...(node?.enum ?? []), ...(node && Object.hasOwn(node, 'const') ? [node.const] : [])];
+  if (schema.type === 'array') return named(schema.items).map((v) => [String(v)]);
+  return [...named(schema), ...(Object.hasOwn(schema, 'default') ? [schema.default] : [])].map((v) => String(v));
+}
+
+/**
+ * Every `x-accepts` of a document that breaks its contract: only on a query
+ * parameter, a schema object that compiles as the runtime compiles it, beside
+ * a `schema` that documents more than it, and taking each documented value.
+ * @param {any} root
+ * @returns {{ seen: number, wrong: string[] }}
+ */
+function xAcceptsFindings(root) {
+  const ajv = newAjv({ coerceTypes: 'array' }, root);
+  let seen = 0;
+  /** @type {string[]} */
+  const wrong = [];
+  for (const [path, item] of Object.entries(root.paths ?? {})) {
+    for (const [method, operation] of Object.entries(/** @type {Record<string, any>} */ (item))) {
+      if (!operation || typeof operation !== 'object') continue;
+      const params = method === 'parameters' ? operation : operation.parameters ?? [];
+      if (!Array.isArray(params)) continue;
+      for (const param of params) {
+        if (!Object.hasOwn(param, 'x-accepts')) continue;
+        seen += 1;
+        const at = `${method.toUpperCase()} ${path} ${param.in}:${param.name}`;
+        const accepts = param['x-accepts'];
+        if (param.in !== 'query') wrong.push(`${at}: x-accepts outside a query parameter`);
+        if (!accepts || typeof accepts !== 'object' || Array.isArray(accepts)) {
+          wrong.push(`${at}: x-accepts is no schema object`);
+          continue;
+        }
+        if (!constrains(param.schema) || JSON.stringify(param.schema) === JSON.stringify(accepts)) {
+          wrong.push(`${at}: the schema beside x-accepts documents nothing more than it`);
+          continue;
+        }
+        /** @type {import('ajv').ValidateFunction} */
+        let check;
+        try {
+          check = ajv.compile(rebase(accepts));
+        } catch (err) {
+          wrong.push(`${at}: x-accepts does not compile: ${err instanceof Error ? err.message : String(err)}`);
+          continue;
+        }
+        for (const value of documentedValues(param.schema)) {
+          if (!check(structuredClone(value))) wrong.push(`${at}: x-accepts refuses the documented ${JSON.stringify(value)}`);
+        }
+      }
+    }
+  }
+  return { seen, wrong };
+}
+
+test('every x-accepts sits on a query parameter, documents less than its schema and takes every documented value', () => {
+  // The check on a synthetic document first: one case per broken contract.
+  const synthetic = {
+    paths: {
+      '/s/{id}': {
+        parameters: [{ in: 'path', name: 'id', schema: { type: 'integer', minimum: 1 }, 'x-accepts': { type: 'string' } }],
+        get: {
+          parameters: [
+            { in: 'query', name: 'good', schema: { type: 'integer', enum: [5, 8], default: 5 }, 'x-accepts': { type: 'string' } },
+            { in: 'query', name: 'list', schema: { type: 'array', items: { type: 'string', enum: ['a'] } }, 'x-accepts': { type: 'array', items: { type: 'string' } } },
+            { in: 'query', name: 'bare', schema: { type: 'string' }, 'x-accepts': { type: 'string' } },
+            { in: 'query', name: 'same', schema: { type: 'string', maxLength: 3 }, 'x-accepts': { type: 'string', maxLength: 3 } },
+            { in: 'query', name: 'text', schema: { type: 'string', enum: ['a'] }, 'x-accepts': 'string' },
+            { in: 'query', name: 'broken', schema: { type: 'string', enum: ['a'] }, 'x-accepts': { type: 'strnig' } },
+            { in: 'query', name: 'narrow', schema: { type: 'string', enum: ['all', 'household'] }, 'x-accepts': { type: 'string', maxLength: 3 } },
+            { in: 'query', name: 'items', schema: { type: 'array', items: { type: 'string', enum: ['open', 'x'] } }, 'x-accepts': { type: 'array', items: { type: 'string', minLength: 2 } } },
+          ],
+        },
+      },
+    },
+  };
+  const probe = xAcceptsFindings(synthetic);
+  assert.equal(probe.seen, 9);
+  assert.deepEqual(probe.wrong.map((line) => line.replace(/does not compile: .*/, 'does not compile')), [
+    'PARAMETERS /s/{id} path:id: x-accepts outside a query parameter',
+    'GET /s/{id} query:bare: the schema beside x-accepts documents nothing more than it',
+    'GET /s/{id} query:same: the schema beside x-accepts documents nothing more than it',
+    'GET /s/{id} query:text: x-accepts is no schema object',
+    'GET /s/{id} query:broken: x-accepts does not compile',
+    'GET /s/{id} query:narrow: x-accepts refuses the documented "household"',
+    'GET /s/{id} query:items: x-accepts refuses the documented ["x"]',
+  ]);
+
+  const real = xAcceptsFindings(spec);
+  assert.ok(real.seen >= 31, `only ${real.seen} x-accepts read`);
+  assert.deepEqual(real.wrong, [], 'these x-accepts break their contract');
 });
 
 test('no schema carries the OpenAPI 3.0 keywords nullable or example', () => {

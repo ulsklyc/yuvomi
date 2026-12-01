@@ -64,6 +64,18 @@
  *          is never read, and the error list is taken off the check right
  *          after it is read, so no request outlives its answer there.
  *
+ *          A query parameter may carry `x-accepts` beside its `schema` (#3035):
+ *          `schema` documents what a client should send (enum, bounds, format -
+ *          what a generated client and the MCP bridge read), `x-accepts` is the
+ *          schema the check reads instead, for a parameter whose route promises
+ *          to read an unknown, malformed or repeated value as its default. The
+ *          decimal check of an integer and the `x-reason` of a refusal follow
+ *          `x-accepts` too; the comma split of `explode: false` follows the
+ *          documented `schema`, since that is how a client serializes it.
+ *          `x-accepts` on a path parameter, or one that is no schema object,
+ *          throws when the operation is compiled; test:openapi-ajv holds that
+ *          every one of the document compiles and takes each documented value.
+ *
  *          server/openapi.js never imports Ajv (it must load without
  *          node_modules); Ajv lives here.
  */
@@ -86,7 +98,10 @@ const MAX_PATH_LENGTH = 120;
 const METHODS = new Set(['get', 'put', 'post', 'delete', 'options', 'head', 'patch', 'trace']);
 
 type Schema = Record<string, unknown>;
-type Parameter = { in?: string; name?: string; required?: boolean; schema?: Schema; style?: string; explode?: boolean; $ref?: string };
+type Parameter = {
+  in?: string; name?: string; required?: boolean; schema?: Schema; 'x-accepts'?: unknown;
+  style?: string; explode?: boolean; $ref?: string;
+};
 type MediaType = { schema?: Schema };
 type Operation = {
   parameters?: Parameter[];
@@ -301,6 +316,32 @@ function parametersOf(resolved: ResolvedOperation): Parameter[] {
 }
 
 /**
+ * The schema the check reads for a parameter: its `x-accepts` where it has
+ * one (#3035), else its documented `schema`. Holds only after
+ * checkAccepts() passed for the operation.
+ */
+function accepted(p: Parameter): Schema | undefined {
+  return Object.hasOwn(p, 'x-accepts') ? p['x-accepts'] as Schema : p.schema;
+}
+
+/**
+ * `x-accepts` belongs to a query parameter and is a schema object. On a path
+ * parameter a lenient check would let a value through that names no resource,
+ * and anything else than an object would compile into no check at all.
+ */
+function checkAccepts(resolved: ResolvedOperation, parameters: Parameter[]): void {
+  const where = `validateRequest(): ${resolved.method.toUpperCase()} ${resolved.path}`;
+  for (const p of parameters) {
+    if (!Object.hasOwn(p, 'x-accepts')) continue;
+    if (p.in !== 'query') throw new Error(`${where}: x-accepts on the ${p.in} parameter ${p.name}, only a query parameter may take more than it documents`);
+    const accepts = p['x-accepts'];
+    if (!accepts || typeof accepts !== 'object' || Array.isArray(accepts)) {
+      throw new Error(`${where}: x-accepts of the query parameter ${p.name} is no schema object`);
+    }
+  }
+}
+
+/**
  * The query parameters whose array arrives as one comma-separated value
  * (`style: form, explode: false`, e.g. `types=task,event`). Form is the only
  * query style the copy knows; any other would be checked wrongly, so it throws.
@@ -329,7 +370,7 @@ function integersOf(parameters: Parameter[], place: 'path' | 'query'): Parameter
   return parameters
     .filter((p) => p.in === place && typeof p.name === 'string')
     .filter((p) => {
-      const type = p.schema?.type;
+      const type = accepted(p)?.type;
       return type === 'integer' || (Array.isArray(type) && type.includes('integer') && !type.includes('string'));
     });
 }
@@ -353,14 +394,14 @@ function nonDecimalIntegers(spec: OpenApiDocument, source: Record<string, unknow
       const value = source?.[p.name as string];
       return typeof value === 'string' && (!DECIMAL_INTEGER.test(value) || !Number.isFinite(Number(value)));
     })
-    .map((p) => withReason({ path: `${place}/${p.name}`.slice(0, MAX_PATH_LENGTH), rule: 'type' }, reasonOf(spec, p.schema, 'type')));
+    .map((p) => withReason({ path: `${place}/${p.name}`.slice(0, MAX_PATH_LENGTH), rule: 'type' }, reasonOf(spec, accepted(p), 'type')));
 }
 
 function compileParameters(ajv: Ajv2020, parameters: Parameter[], place: 'path' | 'query'): ValidateFunction | null {
-  const mine = parameters.filter((p) => p.in === place && typeof p.name === 'string' && p.schema);
+  const mine = parameters.filter((p) => p.in === place && typeof p.name === 'string' && accepted(p));
   if (mine.length === 0) return null;
   const properties: Record<string, Schema> = {};
-  for (const p of mine) properties[p.name as string] = rebase(p.schema);
+  for (const p of mine) properties[p.name as string] = rebase(accepted(p));
   const required = mine.filter((p) => p.required === true).map((p) => p.name as string);
   return ajv.compile({ type: 'object', properties, ...(required.length ? { required } : {}) });
 }
@@ -442,6 +483,7 @@ function validatorFor(loadSpec: () => OpenApiDocument): () => Middleware {
       throw new Error(`validateRequest(): no operation in the OpenAPI document for ${req.method} ${mount}${String(pattern)}`);
     }
     const parameters = parametersOf(resolved);
+    checkAccepts(resolved, parameters);
     const requestBody = resolved.operation.requestBody;
     const bodySchema = requestBody?.content?.['application/json']?.schema;
     const hasBodySchema = !!bodySchema && Object.keys(bodySchema).length > 0;
