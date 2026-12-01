@@ -13,7 +13,9 @@
  *            - a route without an operation is a programming error (500), never
  *              a silent pass;
  *            - neither the answer nor the log carries a value of the request or
- *              a message text of Ajv.
+ *              a message text of Ajv;
+ *            - a query parameter with `x-accepts` is checked against it, not
+ *              against its documented `schema` (#3035).
  *          The behaviour runs against a small document behind a real Express
  *          app, so `req.baseUrl`, `req.route` and the error handler behave as
  *          in the server.
@@ -864,4 +866,102 @@ test('with a reason, neither answer nor log carries a value; the log names the r
   }
   const line = runs[0].log.join(' | ');
   assert.ok(line.includes('pattern at body/title as title_invalid'), `the log names rule, path and reason: ${line}`);
+});
+
+// x-accepts (#3035): a query parameter documents in `schema` what a client
+// should send and names in `x-accepts` what the server takes, for a promise of
+// leniency (an unknown value means the default). The check reads `x-accepts`.
+const ACCEPTING = {
+  openapi: '3.1.0',
+  info: { title: 'accepting', version: '0' },
+  paths: {
+    '/api/v1/a/list': {
+      get: {
+        parameters: [
+          { in: 'query', name: 'scope', schema: { type: 'string', enum: ['all', 'mine'] }, 'x-accepts': { type: 'string' } },
+          { in: 'query', name: 'strict', schema: { type: 'string', enum: ['all', 'mine'] } },
+          {
+            in: 'query', name: 'limit', schema: { type: 'integer', enum: [5, 8, 12] },
+            'x-accepts': { anyOf: [{ type: 'string' }, { type: 'array', items: { type: 'string' } }] },
+          },
+          {
+            in: 'query', name: 'status', style: 'form', explode: true,
+            schema: { type: 'array', items: { type: 'string', enum: ['open', 'done'] } },
+            'x-accepts': { type: 'array', items: { type: 'string' } },
+          },
+          {
+            in: 'query', name: 'name', schema: { type: 'string', minLength: 2, maxLength: 100 },
+            'x-accepts': { type: 'string', minLength: 1, 'x-reason': 'name_too_short' },
+          },
+        ],
+        responses: {},
+      },
+    },
+  },
+};
+
+/** @param {RecordingLog} log */
+function acceptingApp(log) {
+  const validateRequest = createRequestValidator(ACCEPTING);
+  const app = express();
+  /** @param {any} req @param {any} res */
+  const echo = (req, res) => res.json({ query: req.query });
+  app.get('/api/v1/a/list', validateRequest(), echo);
+  app.use(createErrorHandler(log));
+  return app;
+}
+
+/** @param {string} path */
+function callAccepting(path) {
+  return callApp(acceptingApp, 'GET', path);
+}
+
+test('x-accepts: a value outside the documented enum passes, the same enum without it is a 400', async () => {
+  const lenient = await callAccepting('/api/v1/a/list?scope=elsewhere');
+  assert.equal(lenient.status, 200, lenient.text);
+  assert.deepEqual(lenient.body.query, { scope: 'elsewhere' });
+  assertRefused(await callAccepting('/api/v1/a/list?strict=elsewhere'), [{ path: 'query/strict', rule: 'enum' }]);
+});
+
+test('x-accepts: a documented integer that is accepted as text is no 400 of the decimal check', async () => {
+  for (const query of ['limit=abc', 'limit=1e2', 'limit=5&limit=8', 'limit=7']) {
+    const res = await callAccepting(`/api/v1/a/list?${query}`);
+    assert.equal(res.status, 200, `${query}: ${res.text}`);
+  }
+  const res = await callAccepting('/api/v1/a/list?limit=abc');
+  assert.deepEqual(res.body.query, { limit: 'abc' }, 'the handler reads the string Express gave it');
+});
+
+test('x-accepts: an array with an enum of items takes an unknown item', async () => {
+  const res = await callAccepting('/api/v1/a/list?status=open&status=archived');
+  assert.equal(res.status, 200, res.text);
+});
+
+test('x-accepts is checked itself, with its own x-reason; the documented bounds are not', async () => {
+  assertRefusedAs(await callAccepting('/api/v1/a/list?name='), 'name_too_short',
+    [{ path: 'query/name', rule: 'minLength', reason: 'name_too_short' }]);
+  assert.equal((await callAccepting(`/api/v1/a/list?name=${'x'.repeat(150)}`)).status, 200, 'maxLength of the schema is documentation');
+  assert.equal((await callAccepting('/api/v1/a/list?name=x')).status, 200, 'minLength of the schema is documentation');
+});
+
+test('x-accepts outside a query parameter, not an object, or not compiling is a programming error', () => {
+  /** @param {Record<string, unknown>} parameter */
+  const compile = (parameter) => {
+    const spec = {
+      openapi: '3.1.0',
+      info: { title: 'x', version: '0' },
+      paths: { '/api/v1/m/{id}': { get: { parameters: [parameter], responses: {} } } },
+    };
+    const middleware = createRequestValidator(spec)();
+    middleware({ method: 'GET', baseUrl: '/api/v1/m', route: { path: '/:id' }, params: { id: '1' }, query: {} }, {}, () => {});
+  };
+  const pathParam = { in: 'path', name: 'id', required: true, schema: { type: 'integer', minimum: 1 } };
+  assert.throws(() => compile({ ...pathParam, 'x-accepts': { type: 'string' } }),
+    /validateRequest\(\): GET \/api\/v1\/m\/\{id\}: x-accepts on the path parameter id/);
+  for (const accepts of ['text', ['a'], null, 7, true]) {
+    assert.throws(() => compile({ in: 'query', name: 'q', schema: { type: 'string', enum: ['a'] }, 'x-accepts': accepts }),
+      /validateRequest\(\): GET \/api\/v1\/m\/\{id\}: x-accepts of the query parameter q is no schema object/, JSON.stringify(accepts));
+  }
+  assert.throws(() => compile({ in: 'query', name: 'q', schema: { type: 'string', enum: ['a'] }, 'x-accepts': { type: 'strnig' } }),
+    /validateRequest\(\): GET \/api\/v1\/m\/\{id\} does not compile/);
 });

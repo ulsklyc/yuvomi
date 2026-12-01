@@ -605,13 +605,14 @@ test('#2062 events_calendar an GET /dashboard ist als Query-Parameter deklariert
   assert.ok(param, 'Query-Parameter events_calendar fehlt');
   assert.equal(param.in, 'query');
   assert.equal(param.required, false);
-  // Seit #2810 (Gruppe 10, Entscheidung 9) traegt das Schema die zugesagte
-  // Toleranz: Text ohne Muster und ohne Hoechstzahl, denn validateRequest()
-  // liest es, und ein fremder Schluessel faellt laut Beschreibung weg. Form
-  // und Grenze stehen in der Beschreibung.
+  // Das Schema dokumentiert Form und Grenze; die zugesagte Toleranz - Text
+  // ohne Muster und ohne Hoechstzahl, ein fremder Schluessel faellt laut
+  // Beschreibung weg - traegt `x-accepts`, das validateRequest() liest
+  // (#2810 Gruppe 10 Entscheidung 9, #3035).
   assert.equal(param.schema?.type, 'array');
-  assert.equal(param.schema.maxItems, undefined);
-  assert.deepEqual(param.schema.items, { type: 'string' });
+  assert.equal(param.schema.maxItems, 50);
+  assert.deepEqual(param.schema.items, { type: 'string', pattern: '^(local|cal|sub):[1-9][0-9]{0,14}$' });
+  assert.deepEqual(param['x-accepts'], { type: 'array', items: { type: 'string' } });
   assert.equal(param.explode, true);
   assert.match(param.description, /GET \/calendar\/calendars/, 'nennt den Katalog');
   assert.match(param.description, /`local:<id>`.*`cal:<id>`.*`sub:<id>`/, 'nennt die Form');

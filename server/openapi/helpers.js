@@ -1,4 +1,5 @@
 import { DEFAULT_LOCALE, getSupportedLocales } from '../utils/i18n.js';
+import { TEXT } from './lenient-query.js';
 
 function authSecurity() {
   return [{ bearerAuth: [] }, { apiKeyAuth: [] }, { cookieAuth: [] }];
@@ -204,9 +205,10 @@ function langParam({ fallback = 'default' } = {}) {
       in: 'query',
       required: false,
       description: `${supported} Without it, or with a value that is not supported, the labels come in the household language (the \`language\` preference, else derived from \`region\`, else ${DEFAULT_LOCALE}). The response names the language it used in \`lang\`.`,
-      // No `enum` (#2810): validateRequest() reads one, and the tolerance this
-      // description promises (#1859) would turn into a 400.
-      schema: { type: 'string' },
+      // The enum is documentation only (#3035): the tolerance this
+      // description promises (#1859) checks `x-accepts`.
+      schema: { type: 'string', enum: locales },
+      'x-accepts': TEXT,
     };
   }
   return {
@@ -214,10 +216,10 @@ function langParam({ fallback = 'default' } = {}) {
     in: 'query',
     required: false,
     description: `${supported} Defaults to ${DEFAULT_LOCALE}; a value that is not supported falls back to ${DEFAULT_LOCALE} as well.`,
-    // No `enum` (#2810, group 11b): validateRequest() reads one, and the
-    // holiday route promises English for an unsupported value (#1723), not
-    // a 400.
-    schema: { type: 'string' },
+    // The enum is documentation only (#3035): the holiday route promises
+    // English for an unsupported value (#1723), so it checks `x-accepts`.
+    schema: { type: 'string', enum: locales, default: DEFAULT_LOCALE },
+    'x-accepts': TEXT,
   };
 }
 

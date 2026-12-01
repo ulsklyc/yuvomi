@@ -1,5 +1,6 @@
 import { op, jsonBody, idParam, stringPathParam, withCaseReasons, withValidationRefusal } from '../helpers.js';
 import { VALID_SOURCES } from '../../services/calendar-fields.js';
+import { TEXT, accepting } from '../lenient-query.js';
 
 const apiError = (description) => ({
   description,
@@ -137,9 +138,9 @@ const EVENT_LIST_PARAMS = [
   dayParam('from', '`YYYY-MM-DD`, first day of the range. Defaults to the first day of the current month in the household.'),
   dayParam('to', '`YYYY-MM-DD`, last day of the range. Defaults to the last day of the current month in the household.'),
   { name: 'assigned_to', in: 'query', required: false, schema: { type: 'integer', minimum: 1 }, description: 'Only events this member is assigned to.' },
-  // No `enum` (#2810): the description promises that another value is
-  // ignored, and validateRequest() would turn it into a 400.
-  { name: 'source', in: 'query', required: false, schema: { type: 'string' }, description: `Only events with this \`external_source\`: ${VALID_SOURCES.map((s) => `\`${s}\``).join(', ')}. Any other value is ignored, \`caldav\` included.` },
+  // The enum is documentation only (#3035): the description promises that
+  // another value is ignored, so validateRequest() checks `x-accepts`.
+  accepting({ name: 'source', in: 'query', required: false, schema: { type: 'string', enum: [...VALID_SOURCES] }, description: `Only events with this \`external_source\`: ${VALID_SOURCES.map((s) => `\`${s}\``).join(', ')}. Any other value is ignored, \`caldav\` included.` }, TEXT),
 ];
 
 const EVENT_LIST_SHAPE = ' A series comes as one row per occurrence in the range, all with the `id` of the series; `series_id` and `recurrence_id` tell them apart.';
@@ -189,9 +190,13 @@ export function calendarPaths() {
         operationId: 'listUpcomingCalendarEvents',
         tag: 'Calendar',
         description: 'The next events from now on, looking 90 days ahead, oldest first.' + EVENT_LIST_SHAPE + ' Without `from` and `to`, unlike `GET /calendar`, and without `creator_name`.',
-        // No `maximum` (#2810): a larger value is cut to 20, as the
-        // description promises, not refused.
-        params: [{ name: 'limit', in: 'query', required: false, schema: { type: 'integer', minimum: 1, default: 5 }, description: 'How many events, 5 by default. At most 20; a larger value is cut to 20 without an error.' }],
+        // The `maximum` is documentation only (#3035): a larger value is cut
+        // to 20 (server/routes/calendar/read.js), as the description promises,
+        // not refused.
+        params: [accepting(
+          { name: 'limit', in: 'query', required: false, schema: { type: 'integer', minimum: 1, maximum: 20, default: 5 }, description: 'How many events, 5 by default. At most 20; a larger value is cut to 20 without an error.' },
+          { type: 'integer', minimum: 1, default: 5 },
+        )],
         responses: answers({
           200: {
             description: 'Upcoming calendar events',
