@@ -52,6 +52,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   coloured app icon, so the status bar showed its tile as a plain white square. The badge is now
   its own picture, `badge-96.png`: the three circles of the mark, white on transparent. The
   notification itself keeps the coloured icon. Thanks to @chris-david-scholz for the fix (#2979).
+- **CalDAV: a calendar address that points at one calendar is honoured.** Point an account's
+  CalDAV address directly at a specific calendar collection - a public or shared calendar
+  outside your own folder, for example `.../dav/calendars/public/FamilyCalendar/` on
+  Grommunio or Nextcloud - and the account now lists, reads and writes that calendar.
+  Before, synchronization followed the sign-in discovery to the user's own root folder and
+  silently used that instead: the configured calendar never appeared in the selection, and
+  one that was selected was switched off as if it had vanished. Thanks to @CloudCorpRecords for the fix (#2529).
 
 ## [2.97.0] - 2026-11-30
 
