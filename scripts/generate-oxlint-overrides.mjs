@@ -5,7 +5,7 @@
  *          no-restricted-syntax list plus the sender selectors CHANNEL-SEND and PUSH-SEND
  *          and the rights selectors RIGHTS-SQL, RIGHTS-MODULE (phase 2, B5) and RIGHTS-ROW
  *          (phase 2, B8c), the list rule SQL-IN-LIST (Refs #2810) and the transaction rule
- *          TX-DRIVER (phase 2, F6d), and a few
+ *          TX-DRIVER (phase 2, F6d), the zone rule HOUSEHOLD-ZONE (F16), and a few
  *          files get the same list minus what they are allowed to do. Areas (phase 2, F6c:
  *          SYNC-ONLY, DB-SINGLETON) add selectors to the files under them; every pattern gets
  *          one entry with the server list + the additions of its areas - its drops, the
@@ -175,6 +175,21 @@ const DOC_CONTENT_SELECTORS = [
   { selector: `Literal[value=${DOC_CONTENT_RE}]`, message: DOC_CONTENT },
   { selector: `TemplateElement[value.raw=${DOC_CONTENT_RE}]`, message: DOC_CONTENT },
 ];
+// F16: HOUSEHOLD-ZONE keeps "today" on the household's time zone. serverTimeZone() reads TZ
+// and never sees the setting; householdTimeZone(null) / todayKey(null, ...) skip it on purpose
+// and stand only as a default parameter (a pure export stays callable without a connection);
+// a fixed IANA zone as a literal cannot be reached by any setting; new Date().toISOString()
+// .slice(0, 7) is the UTC month (the day, slice(0, 10), is UTC-DAY-KEY's in every file). Tests
+// compute UTC months on purpose, so the rule is the server's. server/utils/timezone.js is
+// the home of all three and drops them with the UTC rule. Blind: the zone held in a variable
+// first, a null passed through a variable, a zone built from pieces.
+const ZONE = 'HOUSEHOLD-ZONE: the household zone is householdTimeZone(db) or todayKey(db) from server/utils/timezone.js; serverTimeZone() reads TZ only, a null skips the setting (a default parameter apart), a fixed zone literal no setting reaches, and new Date().toISOString().slice(0, 7) is the UTC month.';
+const ZONE_SELECTORS = [
+  { selector: "CallExpression:matches([callee.name='serverTimeZone'], [callee.property.name='serverTimeZone'])", message: ZONE },
+  { selector: "CallExpression:matches([callee.name=/^(householdTimeZone|todayKey)$/], [callee.property.name=/^(householdTimeZone|todayKey)$/])[arguments.0.raw='null']:not(AssignmentPattern > CallExpression)", message: ZONE },
+  { selector: "CallExpression[callee.property.name=/^(slice|substring|substr)$/][callee.object.type='CallExpression'][callee.object.callee.property.name='toISOString'][callee.object.callee.object.type='NewExpression'][callee.object.callee.object.arguments.length=0][arguments.0.value=0][arguments.1.value=7]", message: ZONE },
+  { selector: 'Literal[value=/^(Africa|America|Antarctica|Asia|Atlantic|Australia|Europe|Indian|Pacific)\\/[A-Z]/]', message: ZONE },
+];
 // The schema and its migrations write SQL that is frozen once applied.
 const SCHEMA_HOME = ['server/db.js', 'server/migrations/**'];
 
@@ -316,14 +331,14 @@ export function checkNesting(overrides, mayDrop) {
  */
 export function buildOverrides(config, senders) {
   const [severity, ...base] = config.rules[RULE];
-  const server = [...base, ...CHANNEL_SELECTORS, PUSH_SELECTOR, WEBPUSH_SELECTOR, ...RIGHTS_SELECTORS, ...SQL_LIST_SELECTORS, TX_DRIVER_SELECTOR, ...DOC_CONTENT_SELECTORS];
+  const server = [...base, ...CHANNEL_SELECTORS, PUSH_SELECTOR, WEBPUSH_SELECTOR, ...RIGHTS_SELECTORS, ...SQL_LIST_SELECTORS, TX_DRIVER_SELECTOR, ...DOC_CONTENT_SELECTORS, ...ZONE_SELECTORS];
   const utc = base.filter((/** @type {{ message: string }} */ s) => s.message.startsWith('UTC-DAY-KEY:'));
   // Areas add selectors to every file under them; exceptions drop selectors from their files.
   /** @type {{ files: string[], add: object[] }[]} */
   const areas = AREAS;
   /** @type {{ files: string[], drop: object[] }[]} */
   const exceptions = [
-    { files: ['server/utils/timezone.js'], drop: utc },
+    { files: ['server/utils/timezone.js'], drop: [...utc, ...ZONE_SELECTORS] },
     { files: [CHANNEL_DELIVERY], drop: CHANNEL_SELECTORS },
     { files: senders, drop: [PUSH_SELECTOR] },
     { files: [PUSH_SERVICE], drop: [PUSH_SELECTOR, WEBPUSH_SELECTOR] },
