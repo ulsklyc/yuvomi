@@ -2443,6 +2443,9 @@ export function openModal({
   _slotController = new AbortController();
   document.body.insertAdjacentHTML('beforeend', html);
   activeOverlay = document.getElementById('shared-modal-overlay');
+  // The handle belongs to this dialog: `onSave` may open the next one
+  // synchronously, and `activeOverlay` then names that one by the return.
+  const ownOverlay = /** @type {Element} */ (activeOverlay);
   /** @type {any} */ (activeOverlay)._dialogController = dialogController;
   activeOverlay._onCloseCallback = onClose;
   activeOverlay.addEventListener('cancel', _onCancel);
@@ -2610,7 +2613,7 @@ export function openModal({
   }
 
   modalState = 'open';
-  return _handleOf(/** @type {Element} */ (activeOverlay), dialogController.signal);
+  return _handleOf(ownOverlay, dialogController.signal);
 }
 
 /**

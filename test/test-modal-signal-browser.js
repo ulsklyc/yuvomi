@@ -417,6 +417,27 @@ test('handle: close() of a replaced dialog leaves the newer one open', async () 
   assert.deepEqual(seen, { aOpen: false, aAborted: true, bOpen: true, title: 'B' });
 });
 
+test('handle: a dialog opened from onSave does not become the handle of the opener', async () => {
+  const seen = await inPage(async (modal) => {
+    /** @type {any} */
+    let b;
+    const a = modal.openModal({
+      title: 'A',
+      content: '<p id="a">A</p>',
+      onSave() { b = modal.openModal({ title: 'B', content: '<p id="b">B</p>' }); },
+    });
+    const aOpen = a?.isOpen?.();
+    await a?.close?.({ force: true });
+    return {
+      aOpen,
+      aAborted: a?.signal?.aborted,
+      bOpen: b?.isOpen?.(),
+      title: document.querySelector('#shared-modal-overlay #shared-modal-title')?.textContent,
+    };
+  });
+  assert.deepEqual(seen, { aOpen: false, aAborted: true, bOpen: true, title: 'B' });
+});
+
 test('handle: isOpen() is false while the dialog closes', async () => {
   const seen = await inPage(async (modal) => {
     const dialog = modal.openModal({ title: 'A', content: '<p id="a">A</p>' });
