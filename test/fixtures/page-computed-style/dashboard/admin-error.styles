@@ -1,12 +1,18 @@
 main#component-root
   box-sizing: border-box
+  color: rgb(29, 27, 23)
+  font-family: yuvomi-golden-pin
+  line-height: 23.52px
+  color-scheme: light
   div.app-page.app-page--dashboard.dashboard
     display: flex
     box-sizing: border-box
+    margin-right: auto
+    margin-left: auto
     padding-top: 12px
-    padding-right: 32px
+    padding-right: max(32px, 50% - 640px)
     padding-bottom: 24px
-    padding-left: 32px
+    padding-left: max(32px, 50% - 640px)
     flex-direction: column
     flex-grow: 1
     flex-basis: 0%
@@ -56,7 +62,7 @@ main#component-root
             grid-column-end: date
             grid-row-start: date
             grid-row-end: date
-            color: rgb(180, 174, 165)
+            color: rgb(99, 97, 91)
             font-size: 12px
             font-weight: 600
             font-variant-numeric: tabular-nums
@@ -106,10 +112,10 @@ main#component-root
               border-right-style: solid
               border-bottom-style: solid
               border-left-style: solid
-              border-top-color: rgb(71, 66, 59)
-              border-right-color: rgb(71, 66, 59)
-              border-bottom-color: rgb(71, 66, 59)
-              border-left-color: rgb(71, 66, 59)
+              border-top-color: rgb(228, 224, 215)
+              border-right-color: rgb(228, 224, 215)
+              border-bottom-color: rgb(228, 224, 215)
+              border-left-color: rgb(228, 224, 215)
               border-top-left-radius: 9999px
               border-top-right-radius: 9999px
               border-bottom-right-radius: 9999px
@@ -120,7 +126,7 @@ main#component-root
               align-items: center
               row-gap: 8px
               column-gap: 8px
-              color: rgb(167, 139, 250)
+              color: rgb(108, 58, 237)
               font-size: 14px
               font-weight: 500
               line-height: 20.58px
@@ -150,10 +156,10 @@ main#component-root
               border-right-style: solid
               border-bottom-style: solid
               border-left-style: solid
-              border-top-color: rgb(71, 66, 59)
-              border-right-color: rgb(71, 66, 59)
-              border-bottom-color: rgb(71, 66, 59)
-              border-left-color: rgb(71, 66, 59)
+              border-top-color: rgb(228, 224, 215)
+              border-right-color: rgb(228, 224, 215)
+              border-bottom-color: rgb(228, 224, 215)
+              border-left-color: rgb(228, 224, 215)
               border-top-left-radius: 9999px
               border-top-right-radius: 9999px
               border-bottom-right-radius: 9999px
@@ -164,7 +170,7 @@ main#component-root
               align-items: center
               row-gap: 8px
               column-gap: 8px
-              color: rgb(167, 139, 250)
+              color: rgb(108, 58, 237)
               font-size: 14px
               font-weight: 500
               line-height: 20.58px
@@ -194,10 +200,10 @@ main#component-root
               border-right-style: solid
               border-bottom-style: solid
               border-left-style: solid
-              border-top-color: rgb(71, 66, 59)
-              border-right-color: rgb(71, 66, 59)
-              border-bottom-color: rgb(71, 66, 59)
-              border-left-color: rgb(71, 66, 59)
+              border-top-color: rgb(228, 224, 215)
+              border-right-color: rgb(228, 224, 215)
+              border-bottom-color: rgb(228, 224, 215)
+              border-left-color: rgb(228, 224, 215)
               border-top-left-radius: 9999px
               border-top-right-radius: 9999px
               border-bottom-right-radius: 9999px
@@ -208,7 +214,7 @@ main#component-root
               align-items: center
               row-gap: 8px
               column-gap: 8px
-              color: rgb(167, 139, 250)
+              color: rgb(108, 58, 237)
               font-size: 14px
               font-weight: 500
               line-height: 20.58px
@@ -238,10 +244,10 @@ main#component-root
               border-right-style: solid
               border-bottom-style: solid
               border-left-style: solid
-              border-top-color: rgb(71, 66, 59)
-              border-right-color: rgb(71, 66, 59)
-              border-bottom-color: rgb(71, 66, 59)
-              border-left-color: rgb(71, 66, 59)
+              border-top-color: rgb(228, 224, 215)
+              border-right-color: rgb(228, 224, 215)
+              border-bottom-color: rgb(228, 224, 215)
+              border-left-color: rgb(228, 224, 215)
               border-top-left-radius: 9999px
               border-top-right-radius: 9999px
               border-bottom-right-radius: 9999px
@@ -252,7 +258,7 @@ main#component-root
               align-items: center
               row-gap: 8px
               column-gap: 8px
-              color: rgb(167, 139, 250)
+              color: rgb(108, 58, 237)
               font-size: 14px
               font-weight: 500
               line-height: 20.58px
@@ -282,16 +288,16 @@ main#component-root
               border-right-style: solid
               border-bottom-style: solid
               border-left-style: solid
-              border-top-color: rgb(71, 66, 59)
-              border-right-color: rgb(71, 66, 59)
-              border-bottom-color: rgb(71, 66, 59)
-              border-left-color: rgb(71, 66, 59)
+              border-top-color: rgb(228, 224, 215)
+              border-right-color: rgb(228, 224, 215)
+              border-bottom-color: rgb(228, 224, 215)
+              border-left-color: rgb(228, 224, 215)
               border-top-left-radius: 18px
               border-top-right-radius: 18px
               border-bottom-right-radius: 18px
               border-bottom-left-radius: 18px
-              background-color: rgb(43, 40, 37)
-              box-shadow: rgba(0, 0, 0, 0.4) 0px 4px 14px 0px, rgba(255, 255, 255, 0.06) 0px 0px 0px 1px
+              background-color: rgb(255, 255, 255)
+              box-shadow: rgba(0, 0, 0, 0.08) 0px 2px 10px 0px, rgba(0, 0, 0, 0.04) 0px 1px 2px 0px
               opacity: 0
               overflow-x: auto
               overflow-y: auto
@@ -300,7 +306,7 @@ main#component-root
               row-gap: 2px
               column-gap: 2px
               pointer-events: none
-              color: rgb(255, 255, 255)
+              color: rgb(0, 0, 0)
               button.popover-menu__item
                 display: flex
                 min-height: 40px
@@ -324,7 +330,7 @@ main#component-root
                 align-items: center
                 row-gap: 8px
                 column-gap: 8px
-                color: rgb(245, 243, 237)
+                color: rgb(29, 27, 23)
                 font-size: 14px
                 line-height: 20.58px
                 cursor: pointer
@@ -332,7 +338,7 @@ main#component-root
                   display: block
                   box-sizing: border-box
                   flex-shrink: 0
-                  color: rgb(180, 174, 165)
+                  color: rgb(99, 97, 91)
                   font-style: italic
                 span
                   display: block
@@ -360,7 +366,7 @@ main#component-root
                 align-items: center
                 row-gap: 8px
                 column-gap: 8px
-                color: rgb(245, 243, 237)
+                color: rgb(29, 27, 23)
                 font-size: 14px
                 line-height: 20.58px
                 cursor: pointer
@@ -368,7 +374,7 @@ main#component-root
                   display: block
                   box-sizing: border-box
                   flex-shrink: 0
-                  color: rgb(180, 174, 165)
+                  color: rgb(99, 97, 91)
                   font-style: italic
                 span
                   display: block
@@ -390,15 +396,15 @@ main#component-root
         border-right-style: solid
         border-bottom-style: solid
         border-left-style: solid
-        border-top-color: rgb(71, 66, 59)
-        border-right-color: rgb(71, 66, 59)
-        border-bottom-color: rgb(71, 66, 59)
-        border-left-color: rgb(71, 66, 59)
+        border-top-color: rgb(228, 224, 215)
+        border-right-color: rgb(228, 224, 215)
+        border-bottom-color: rgb(228, 224, 215)
+        border-left-color: rgb(228, 224, 215)
         border-top-left-radius: 12px
         border-top-right-radius: 12px
         border-bottom-right-radius: 12px
         border-bottom-left-radius: 12px
-        background-color: rgb(43, 40, 37)
+        background-color: rgb(255, 255, 255)
         flex-direction: column
         align-items: center
         row-gap: 12px
@@ -409,7 +415,7 @@ main#component-root
           box-sizing: border-box
           min-width: auto
           min-height: auto
-          color: rgb(169, 163, 154)
+          color: rgb(107, 103, 95)
           font-style: italic
         p.dashboard-error__text
           box-sizing: border-box
@@ -418,7 +424,7 @@ main#component-root
           min-height: auto
           margin-top: 0px
           margin-bottom: 0px
-          color: rgb(180, 174, 165)
+          color: rgb(99, 97, 91)
           font-size: 15px
           line-height: 22.05px
         button#dashboard-retry.btn.btn--secondary
@@ -437,10 +443,10 @@ main#component-root
           border-right-style: solid
           border-bottom-style: solid
           border-left-style: solid
-          border-top-color: rgb(71, 66, 59)
-          border-right-color: rgb(71, 66, 59)
-          border-bottom-color: rgb(71, 66, 59)
-          border-left-color: rgb(71, 66, 59)
+          border-top-color: rgb(228, 224, 215)
+          border-right-color: rgb(228, 224, 215)
+          border-bottom-color: rgb(228, 224, 215)
+          border-left-color: rgb(228, 224, 215)
           border-top-left-radius: 9999px
           border-top-right-radius: 9999px
           border-bottom-right-radius: 9999px
@@ -450,7 +456,7 @@ main#component-root
           align-items: center
           row-gap: 8px
           column-gap: 8px
-          color: rgb(167, 139, 250)
+          color: rgb(108, 58, 237)
           font-size: 14px
           font-weight: 500
           line-height: 20.58px
