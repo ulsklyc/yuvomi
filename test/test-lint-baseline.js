@@ -1022,6 +1022,9 @@ test('a SQL-IN-LIST key stands only with a reason (a fixed column list), never a
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
 
+/** The tags of the rules written as code (scripts/oxlint-rules/). */
+const CODE_TAGS = RULES.filter((r) => r.code).map((r) => r.tag);
+
 /**
  * Lints a copy of a fixture project with the real rule set; returns the marked lines (`// <mark>-N`)
  * and the no-restricted-syntax findings, both as `file:line TAG`.
@@ -1036,9 +1039,13 @@ function markedFixture(name, mark, tag) {
     const marked = files.flatMap((file) => readFileSync(join(dir, file), 'utf8').split('\n')
       .flatMap((line, i) => (new RegExp(`// ${mark}-\\d+$`).test(line) ? [`${file}:${i + 1} ${tag}`] : []))).sort();
     const r = spawnSync(process.execPath, [OXLINT, '--format', 'json', '.'], { cwd: dir, encoding: 'utf8' });
+    // The rules written as code (scripts/oxlint-rules/) read whole statements or the whole
+    // tree; in another rule's fixture their findings are not its near misses, they have
+    // fixtures of their own (F16, package 5).
     const found = JSON.parse(r.stdout).diagnostics
       .filter((/** @type {{ code: string }} */ d) => d.code.startsWith(`${PLUGIN}(`))
       .map((/** @type {{ filename: string, message: string, labels: { span: { line: number } }[] }} */ d) => `${d.filename}:${d.labels[0].span.line} ${d.message.split(':')[0]}`)
+      .filter((/** @type {string} */ f) => { const t = f.split(' ').at(-1); return t === tag || !CODE_TAGS.includes(t ?? ''); })
       .sort();
     return { marked, found };
   } finally { rmSync(dir, { recursive: true, force: true }); }
@@ -1128,6 +1135,12 @@ const F16_FIXTURES = [
   // F16, package 5: the rules written as code in scripts/oxlint-rules/.
   ['floating-job', 'job', 'FLOATING-JOB', 4],
   ['task-status', 'status', 'TASK-STATUS', 3],
+  ['get-late-write', 'late', 'GET-LATE-WRITE', 3],
+  ['get-await', 'await', 'GET-AWAIT', 2],
+  ['people-list', 'people', 'PEOPLE-LIST', 2],
+  ['people-list-active', 'active', 'PEOPLE-LIST-ACTIVE', 2],
+  ['german-text', 'german', 'GERMAN-TEXT', 6],
+  ['cal-upload-flag', 'flag', 'CAL-UPLOAD-FLAG', 2],
 ];
 for (const [dir, mark, tag, count] of F16_FIXTURES) {
   test(`the ${tag} fixture gives exactly its ${count} marked line(s), its home and the near misses stay silent (F16)`, () => {
