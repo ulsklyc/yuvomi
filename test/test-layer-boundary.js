@@ -196,7 +196,7 @@ test('keine Quelldatei enthaelt ein rohes NUL-Byte', () => {
 // cascade round for all the others. D1 put every sheet in `legacy`; D2 moves rules out of
 // `legacy` into their layer page by page, until `legacy` is empty and goes.
 
-const LAYER_ORDER = ['tokens', 'reset', 'base', 'layout', 'components', 'legacy', 'pages', 'utilities', 'extensions'];
+const LAYER_ORDER = ['popover-polyfill', 'tokens', 'reset', 'base', 'layout', 'components', 'legacy', 'pages', 'utilities', 'extensions'];
 const STYLES_DIR = path.join(PUBLIC_DIR, 'styles');
 const styleSheets = () => readdirSync(STYLES_DIR).filter((f) => f.endsWith('.css')).sort();
 
@@ -209,6 +209,19 @@ function layerStatements(css) {
   const src = css.replace(/\/\*[\s\S]*?\*\//g, '');
   return [...src.matchAll(/@layer\s+([^{;]+);/g)].map((m) => m[1].split(',').map((/** @type {string} */ n) => n.trim()));
 }
+
+test('the popover polyfill layer comes before every app layer', () => {
+  // @oddbird/popover-polyfill adopts a sheet in its own layer (DEFAULT_LAYER_NAME) where the
+  // browser lacks native popovers (Chrome 105-113, Firefox 115). A layer the order does not name
+  // is appended after all of them, so its zero-specificity defaults would beat .popover-menu.
+  const polyfill = readFileSync(path.join(PUBLIC_DIR, '..', 'node_modules/@oddbird/popover-polyfill/dist/popover-fn.js'), 'utf8');
+  const layer = /DEFAULT_LAYER_NAME = "([^"]+)"/.exec(polyfill)?.[1];
+  assert.ok(layer, 'the polyfill no longer names its layer in DEFAULT_LAYER_NAME - read where it puts its sheet');
+  const support = readFileSync(path.join(PUBLIC_DIR, 'utils/popover-support.js'), 'utf8');
+  assert.match(support, /\bapply\(\);/, 'popover-support.js calls apply() without a layerName - the default layer is the one in use');
+  const order = layerStatements(readFileSync(path.join(STYLES_DIR, 'tokens.css'), 'utf8'))[0] ?? [];
+  assert.equal(order[0], layer, `the order in tokens.css starts with ${layer}`);
+});
 
 test('one @layer order, as the first rule of tokens.css, the first stylesheet of index.html', () => {
   const found = [];

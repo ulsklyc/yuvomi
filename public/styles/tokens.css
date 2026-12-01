@@ -35,7 +35,9 @@
  *   die öffentliche API bleibt stabil und muss nie doppelt geändert werden.
  */
 
-@layer tokens, reset, base, layout, components, legacy, pages, utilities, extensions;
+/* popover-polyfill first: @oddbird/popover-polyfill adopts its UA-like defaults in that layer
+   (browsers without native popovers); named first, every app layer beats them. */
+@layer popover-polyfill, tokens, reset, base, layout, components, legacy, pages, utilities, extensions;
 
 @layer legacy {
 
