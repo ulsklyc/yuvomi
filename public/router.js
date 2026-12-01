@@ -78,7 +78,7 @@ import {
   restoreScrollPorts,
   noteRestoringScroll,
 } from '/utils/scroll-restore.js';
-import { openModal, confirmModal, closeModal } from '/components/modal.js';
+import { openModal, confirmModal, closeModal, bindModalsToPage } from '/components/modal.js';
 import { createDisplaySettingsSync } from '/utils/display-settings-sync.js';
 import { armScreensaver, disarmScreensaver } from '/components/photo-screensaver.js';
 import { installPopoverMenus } from '/utils/popover-menu.js';
@@ -2010,6 +2010,9 @@ async function renderPage(route, previousPath = null, scrollTarget = 0, { signal
       // naechsten Seite.
       _pageController?.abort(PAGE_LEFT);
       _pageController = new AbortController();
+      // Und die Dialoge: was ab jetzt einen Dialog erwartet (Oeffnungswunsch,
+      // Kontext, offener Dialog), faellt mit DIESER Seite (modal.js, E4).
+      bindModalsToPage(_pageController.signal);
 
       // DIE NAVIGATION ZEIGT DEN ORT IM FRAME SEINES INHALTS (Critique R22, D1):
       // Pille, Aktivzustand und Statusleiste wechseln hier, im Update-Callback
