@@ -1,0 +1,1380 @@
+# GET /api/v1/auth/me 200
+# GET /api/v1/dashboard 200
+# GET /api/v1/preferences 200
+# GET /api/v1/reminders/pending 200
+# GET /api/v1/weather?lang=de 200
+<main data-popover-menus="true" id="component-root">
+  <div class="app-page app-page--dashboard dashboard" data-composition="dashboard">
+    <h1 class="sr-only">
+      Übersicht
+    </h1>
+    <div class="dashboard-shell" id="dashboard-shell">
+      <section class="dashboard-masthead dashboard-masthead--morning">
+        <section class="dashboard-overview">
+          <div class="dashboard-overview__header">
+            <span class="dashboard-overview__date">
+              Mittwoch, 11. März
+            </span>
+            <h2 class="dashboard-overview__title dashboard-overview__title--morning">
+              Guten Morgen, Admin
+            </h2>
+            <div class="dashboard-overview__tools">
+              <button aria-haspopup="dialog" aria-label="Suche" class="btn btn--icon btn--secondary dashboard-icon-btn" id="dashboard-search" title="Suche">
+                <i aria-hidden="true" data-lucide="search">
+                </i>
+              </button>
+              <button aria-label="Wand-Modus starten" class="btn btn--icon btn--secondary dashboard-icon-btn" id="dashboard-wall-enter" title="Wand-Modus starten">
+                <i aria-hidden="true" data-lucide="maximize-2">
+                </i>
+              </button>
+              <button aria-label="Anpassen" class="btn btn--icon btn--secondary dashboard-icon-btn" id="dashboard-customize-btn" title="Anpassen">
+                <i aria-hidden="true" data-lucide="settings-2">
+                </i>
+              </button>
+              <button aria-expanded="false" aria-haspopup="menu" aria-label="Anpassen" class="btn btn--icon btn--secondary dashboard-icon-btn dashboard-tools-btn popover-menu__trigger" popovertarget="dashboard-tools-menu" title="Anpassen" type="button">
+                <i aria-hidden="true" class="icon-md" data-lucide="settings-2">
+                </i>
+              </button>
+              <div class="popover-menu" id="dashboard-tools-menu" popover role="menu">
+                <button class="popover-menu__item" data-action="dashboard-customize" role="menuitem" type="button">
+                  <i aria-hidden="true" class="icon-md" data-lucide="layout-grid">
+                  </i>
+                  <span>
+                    Widgets anpassen
+                  </span>
+                </button>
+                <button class="popover-menu__item" data-action="dashboard-wall" role="menuitem" type="button">
+                  <i aria-hidden="true" class="icon-md" data-lucide="maximize-2">
+                  </i>
+                  <span>
+                    Wand-Modus starten
+                  </span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </section>
+        <section aria-labelledby="today-cockpit-title" class="today-cockpit" data-program-cap="11" data-program-lead="4" data-program-shopping="1" data-program-total="30" data-today-stage="phone">
+          <div class="today-cockpit__grid">
+            <div class="today-cockpit__header">
+              <span aria-hidden="true" class="module-seal today-cockpit__seal">
+                <i aria-hidden="true" class="module-glyph" data-lucide="sun-moon">
+                </i>
+              </span>
+              <div class="today-cockpit__heading">
+                <h2 id="today-cockpit-title" tabindex="-1">
+                  Heute wichtig
+                </h2>
+                <p class="today-cockpit__summary">
+                  noch 1 Termin · 2 Aufgaben überfällig
+                </p>
+              </div>
+            </div>
+            <div class="today-timeline-peek today-timeline-peek--action">
+              <div aria-hidden="true" class="today-timeline today-timeline--mini" data-timeline-end="1320" data-timeline-start="360" style="--tl-span: 960; --tl-now: 0.28125;">
+                <div class="today-timeline__axis">
+                  <span style="--tl-at: 0;">
+                    06
+                  </span>
+                  <span class="today-timeline__hour--covered" style="--tl-at: 0.25;">
+                    10
+                  </span>
+                  <span style="--tl-at: 0.5;">
+                    14
+                  </span>
+                  <span style="--tl-at: 0.75;">
+                    18
+                  </span>
+                  <span style="--tl-at: 1;">
+                    22
+                  </span>
+                </div>
+                <span class="today-timeline__face">
+                  <span class="today-timeline__everyone today-timeline__everyone--sm">
+                    <i class="icon-sm" data-lucide="users">
+                    </i>
+                  </span>
+                </span>
+                <div class="today-timeline__bars" style="--tl-rows: 1;">
+                  <i class="today-timeline__bar today-timeline__bar--past today-timeline__bar--point" style="--tl-left: 0.125; --tl-width: 0.09375; --tl-row: 0; --c: var(--module-meals);">
+                  </i>
+                  <i class="today-timeline__bar today-timeline__bar--point" style="--tl-left: 0.40625; --tl-width: 0.09375; --tl-row: 0; --c: var(--module-meals);">
+                  </i>
+                </div>
+                <span class="today-timeline__face">
+                  <span class="avatar-stack">
+                    <span class="avatar-stack__item" style="width: 20px; height: 20px; font-size: 11px; background-color: rgb(219, 39, 119); color: var(--color-text-on-accent);" title="Admin">
+                      A
+                    </span>
+                  </span>
+                </span>
+                <div class="today-timeline__bars" style="--tl-rows: 1;">
+                  <i class="today-timeline__bar" style="--tl-left: 0; --tl-width: 0.5; --tl-row: 0; --c: var(--module-schedule);">
+                  </i>
+                </div>
+                <div class="today-timeline__now">
+                  <span class="today-timeline__now-time">
+                    10:30
+                  </span>
+                </div>
+              </div>
+              <button aria-controls="today-cockpit-more" aria-expanded="false" aria-label="Ganzen Tag zeigen" class="today-timeline-peek__hit" data-peek-target="reminder:12" data-today-more data-today-peek id="today-cockpit-peek" type="button">
+              </button>
+            </div>
+            <div class="today-cockpit__rows">
+              <a class="today-cockpit-card today-cockpit-card--event" data-object-id="71" data-object-kind="event" data-route="/calendar?open=71&amp;date=2026-03-11" href="/calendar?open=71&amp;date=2026-03-11">
+                <span class>
+                  <span class="module-seal today-cockpit-card__icon">
+                    <i aria-hidden="true" class="module-glyph" data-lucide="cake">
+                    </i>
+                  </span>
+                </span>
+                <span class="today-cockpit-card__body">
+                  <strong class="today-cockpit-card__value">
+                    Geburtstag: goldkiwi birthday a
+                  </strong>
+                  <span class="today-cockpit-card__sub">
+                    Termin
+                  </span>
+                </span>
+                <span class="today-cockpit-card__time">
+                  Ganztägig
+                </span>
+              </a>
+              <a class="today-cockpit-card today-cockpit-card--schedule" data-object-id="1" data-object-kind="shift" data-route="/schedule" href="/schedule">
+                <span aria-hidden="true" class="seal-pair">
+                  <span class="module-seal today-cockpit-card__icon">
+                    <i aria-hidden="true" class="module-glyph" data-lucide="briefcase-business">
+                    </i>
+                  </span>
+                  <span class="seal-pair__who" style="background-color: rgb(219, 39, 119); color: var(--color-text-on-accent);">
+                    <span class="sr-only">
+                      Admin
+                    </span>
+                    <span aria-hidden="true">
+                      A
+                    </span>
+                  </span>
+                </span>
+                <span class="today-cockpit-card__body">
+                  <strong class="today-cockpit-card__value">
+                    E · golden.shift.early
+                  </strong>
+                  <span class="today-cockpit-card__sub">
+                    Schichtplan
+                  </span>
+                  <span class="sr-only">
+                    , Admin
+                  </span>
+                </span>
+                <span class="today-cockpit-card__time">
+                  06:00 - 14:00
+                </span>
+              </a>
+              <a class="today-cockpit-card today-cockpit-card--dinner" data-object-id="2" data-object-kind="meal" data-route="/meals?open=2" href="/meals?open=2">
+                <span class>
+                  <span class="module-seal today-cockpit-card__icon">
+                    <i aria-hidden="true" class="module-glyph" data-lucide="sunrise">
+                    </i>
+                  </span>
+                </span>
+                <span class="today-cockpit-card__body">
+                  <strong class="today-cockpit-card__value">
+                    golden.meal.breakfast
+                  </strong>
+                  <span class="today-cockpit-card__sub">
+                    Frühstück
+                  </span>
+                </span>
+                <span class="today-cockpit-card__time">
+                  08:00
+                </span>
+              </a>
+              <a class="today-cockpit-card today-cockpit-card--dinner" data-object-id="1" data-object-kind="meal" data-route="/meals?open=1" href="/meals?open=1">
+                <span aria-hidden="true" class="seal-pair">
+                  <span class="module-seal today-cockpit-card__icon">
+                    <i aria-hidden="true" class="module-glyph" data-lucide="sun">
+                    </i>
+                  </span>
+                  <span class="seal-pair__who" style="background-color: rgb(5, 150, 105); color: var(--color-ink-on-bright);">
+                    <span class="sr-only">
+                      member
+                    </span>
+                    <span aria-hidden="true">
+                      ME
+                    </span>
+                  </span>
+                </span>
+                <span class="today-cockpit-card__body">
+                  <strong class="today-cockpit-card__value">
+                    golden.meal.lunch
+                  </strong>
+                  <span class="today-cockpit-card__sub">
+                    Mittagessen
+                  </span>
+                  <span class="sr-only">
+                    , member
+                  </span>
+                </span>
+                <span class="today-cockpit-card__time">
+                  12:30 · in 2 Std.
+                </span>
+              </a>
+              <h3 class="today-cockpit__also today-cockpit__also--row">
+                Außerdem heute
+              </h3>
+              <a class="today-cockpit-card today-cockpit-card--task" data-object-id="1" data-object-kind="reminder" data-route="/tasks" href="/tasks">
+                <span class>
+                  <span class="module-seal today-cockpit-card__icon">
+                    <svg aria-hidden="true" class="module-glyph" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6" viewBox="0 0 24 24" width="24">
+                      <rect height="17" rx="4.5" width="17" x="3.5" y="3.5">
+                      </rect>
+                      <path d="m8 12.3 2.8 2.8 5.6-5.6">
+                      </path>
+                    </svg>
+                  </span>
+                </span>
+                <span class="today-cockpit-card__body">
+                  <strong class="today-cockpit-card__value">
+                    task.admin.all mxtaskadmin
+                  </strong>
+                  <span class="today-cockpit-card__sub">
+                    Erinnerung
+                  </span>
+                </span>
+              </a>
+              <a class="today-cockpit-card today-cockpit-card--task" data-object-id="2" data-object-kind="reminder" data-route="/tasks" href="/tasks">
+                <span class>
+                  <span class="module-seal today-cockpit-card__icon">
+                    <svg aria-hidden="true" class="module-glyph" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6" viewBox="0 0 24 24" width="24">
+                      <rect height="17" rx="4.5" width="17" x="3.5" y="3.5">
+                      </rect>
+                      <path d="m8 12.3 2.8 2.8 5.6-5.6">
+                      </path>
+                    </svg>
+                  </span>
+                </span>
+                <span class="today-cockpit-card__body">
+                  <strong class="today-cockpit-card__value">
+                    task.admin.private mxtaskadmin
+                  </strong>
+                  <span class="today-cockpit-card__sub">
+                    Erinnerung
+                  </span>
+                </span>
+              </a>
+              <a class="today-cockpit-card today-cockpit-card--task" data-object-id="3" data-object-kind="reminder" data-route="/tasks" href="/tasks">
+                <span class>
+                  <span class="module-seal today-cockpit-card__icon">
+                    <svg aria-hidden="true" class="module-glyph" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6" viewBox="0 0 24 24" width="24">
+                      <rect height="17" rx="4.5" width="17" x="3.5" y="3.5">
+                      </rect>
+                      <path d="m8 12.3 2.8 2.8 5.6-5.6">
+                      </path>
+                    </svg>
+                  </span>
+                </span>
+                <span class="today-cockpit-card__body">
+                  <strong class="today-cockpit-card__value">
+                    task.admin.assignees mxtaskadmin
+                  </strong>
+                  <span class="today-cockpit-card__sub">
+                    Erinnerung
+                  </span>
+                </span>
+              </a>
+              <a class="today-cockpit-card today-cockpit-card--task" data-object-id="4" data-object-kind="reminder" data-route="/tasks" href="/tasks">
+                <span class>
+                  <span class="module-seal today-cockpit-card__icon">
+                    <svg aria-hidden="true" class="module-glyph" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6" viewBox="0 0 24 24" width="24">
+                      <rect height="17" rx="4.5" width="17" x="3.5" y="3.5">
+                      </rect>
+                      <path d="m8 12.3 2.8 2.8 5.6-5.6">
+                      </path>
+                    </svg>
+                  </span>
+                </span>
+                <span class="today-cockpit-card__body">
+                  <strong class="today-cockpit-card__value">
+                    task.member.all mxtaskmember
+                  </strong>
+                  <span class="today-cockpit-card__sub">
+                    Erinnerung
+                  </span>
+                </span>
+              </a>
+              <a class="today-cockpit-card today-cockpit-card--task" data-object-id="7" data-object-kind="reminder" data-route="/tasks" href="/tasks">
+                <span class>
+                  <span class="module-seal today-cockpit-card__icon">
+                    <svg aria-hidden="true" class="module-glyph" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6" viewBox="0 0 24 24" width="24">
+                      <rect height="17" rx="4.5" width="17" x="3.5" y="3.5">
+                      </rect>
+                      <path d="m8 12.3 2.8 2.8 5.6-5.6">
+                      </path>
+                    </svg>
+                  </span>
+                </span>
+                <span class="today-cockpit-card__body">
+                  <strong class="today-cockpit-card__value">
+                    task.child.all mxtaskchild
+                  </strong>
+                  <span class="today-cockpit-card__sub">
+                    Erinnerung
+                  </span>
+                </span>
+              </a>
+              <a class="today-cockpit-card today-cockpit-card--task" data-object-id="10" data-object-kind="reminder" data-route="/tasks" href="/tasks">
+                <span class>
+                  <span class="module-seal today-cockpit-card__icon">
+                    <svg aria-hidden="true" class="module-glyph" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6" viewBox="0 0 24 24" width="24">
+                      <rect height="17" rx="4.5" width="17" x="3.5" y="3.5">
+                      </rect>
+                      <path d="m8 12.3 2.8 2.8 5.6-5.6">
+                      </path>
+                    </svg>
+                  </span>
+                </span>
+                <span class="today-cockpit-card__body">
+                  <strong class="today-cockpit-card__value">
+                    task.admin.private.legacy-assigned-member mxtaskadmin
+                  </strong>
+                  <span class="today-cockpit-card__sub">
+                    Erinnerung
+                  </span>
+                </span>
+              </a>
+              <a class="today-cockpit-card today-cockpit-card--event" data-object-id="11" data-object-kind="reminder" data-route="/calendar" href="/calendar">
+                <span class>
+                  <span class="module-seal today-cockpit-card__icon">
+                    <svg aria-hidden="true" class="module-glyph" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6" viewBox="0 0 24 24" width="24">
+                      <rect height="15" rx="3" width="17" x="3.5" y="5.5">
+                      </rect>
+                      <path d="M3.5 10h17">
+                      </path>
+                      <path d="M8 3.2v4.6M16 3.2v4.6">
+                      </path>
+                      <circle cx="8.5" cy="14.5" fill="currentColor" r=".9" stroke="none">
+                      </circle>
+                      <circle cx="12" cy="14.5" fill="currentColor" r=".9" stroke="none">
+                      </circle>
+                      <circle cx="15.5" cy="14.5" fill="currentColor" r=".9" stroke="none">
+                      </circle>
+                    </svg>
+                  </span>
+                </span>
+                <span class="today-cockpit-card__body">
+                  <strong class="today-cockpit-card__value">
+                    event.admin.all mxevtadmin
+                  </strong>
+                  <span class="today-cockpit-card__sub">
+                    Erinnerung
+                  </span>
+                </span>
+              </a>
+            </div>
+            <div class="today-cockpit__rows today-cockpit__rows--more" hidden id="today-cockpit-more">
+              <a class="today-cockpit-card today-cockpit-card--event" data-object-id="12" data-object-kind="reminder" data-route="/calendar" href="/calendar">
+                <span class>
+                  <span class="module-seal today-cockpit-card__icon">
+                    <svg aria-hidden="true" class="module-glyph" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6" viewBox="0 0 24 24" width="24">
+                      <rect height="15" rx="3" width="17" x="3.5" y="5.5">
+                      </rect>
+                      <path d="M3.5 10h17">
+                      </path>
+                      <path d="M8 3.2v4.6M16 3.2v4.6">
+                      </path>
+                      <circle cx="8.5" cy="14.5" fill="currentColor" r=".9" stroke="none">
+                      </circle>
+                      <circle cx="12" cy="14.5" fill="currentColor" r=".9" stroke="none">
+                      </circle>
+                      <circle cx="15.5" cy="14.5" fill="currentColor" r=".9" stroke="none">
+                      </circle>
+                    </svg>
+                  </span>
+                </span>
+                <span class="today-cockpit-card__body">
+                  <strong class="today-cockpit-card__value">
+                    event.admin.private mxevtadmin
+                  </strong>
+                  <span class="today-cockpit-card__sub">
+                    Erinnerung
+                  </span>
+                </span>
+              </a>
+              <a class="today-cockpit-card today-cockpit-card--event" data-object-id="13" data-object-kind="reminder" data-route="/calendar" href="/calendar">
+                <span class>
+                  <span class="module-seal today-cockpit-card__icon">
+                    <svg aria-hidden="true" class="module-glyph" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6" viewBox="0 0 24 24" width="24">
+                      <rect height="15" rx="3" width="17" x="3.5" y="5.5">
+                      </rect>
+                      <path d="M3.5 10h17">
+                      </path>
+                      <path d="M8 3.2v4.6M16 3.2v4.6">
+                      </path>
+                      <circle cx="8.5" cy="14.5" fill="currentColor" r=".9" stroke="none">
+                      </circle>
+                      <circle cx="12" cy="14.5" fill="currentColor" r=".9" stroke="none">
+                      </circle>
+                      <circle cx="15.5" cy="14.5" fill="currentColor" r=".9" stroke="none">
+                      </circle>
+                    </svg>
+                  </span>
+                </span>
+                <span class="today-cockpit-card__body">
+                  <strong class="today-cockpit-card__value">
+                    event.admin.assignees mxevtadmin
+                  </strong>
+                  <span class="today-cockpit-card__sub">
+                    Erinnerung
+                  </span>
+                </span>
+              </a>
+              <a class="today-cockpit-card today-cockpit-card--event" data-object-id="14" data-object-kind="reminder" data-route="/calendar" href="/calendar">
+                <span class>
+                  <span class="module-seal today-cockpit-card__icon">
+                    <svg aria-hidden="true" class="module-glyph" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6" viewBox="0 0 24 24" width="24">
+                      <rect height="15" rx="3" width="17" x="3.5" y="5.5">
+                      </rect>
+                      <path d="M3.5 10h17">
+                      </path>
+                      <path d="M8 3.2v4.6M16 3.2v4.6">
+                      </path>
+                      <circle cx="8.5" cy="14.5" fill="currentColor" r=".9" stroke="none">
+                      </circle>
+                      <circle cx="12" cy="14.5" fill="currentColor" r=".9" stroke="none">
+                      </circle>
+                      <circle cx="15.5" cy="14.5" fill="currentColor" r=".9" stroke="none">
+                      </circle>
+                    </svg>
+                  </span>
+                </span>
+                <span class="today-cockpit-card__body">
+                  <strong class="today-cockpit-card__value">
+                    event.member.all mxevtmember
+                  </strong>
+                  <span class="today-cockpit-card__sub">
+                    Erinnerung
+                  </span>
+                </span>
+              </a>
+              <a class="today-cockpit-card today-cockpit-card--event" data-object-id="17" data-object-kind="reminder" data-route="/calendar" href="/calendar">
+                <span class>
+                  <span class="module-seal today-cockpit-card__icon">
+                    <svg aria-hidden="true" class="module-glyph" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6" viewBox="0 0 24 24" width="24">
+                      <rect height="15" rx="3" width="17" x="3.5" y="5.5">
+                      </rect>
+                      <path d="M3.5 10h17">
+                      </path>
+                      <path d="M8 3.2v4.6M16 3.2v4.6">
+                      </path>
+                      <circle cx="8.5" cy="14.5" fill="currentColor" r=".9" stroke="none">
+                      </circle>
+                      <circle cx="12" cy="14.5" fill="currentColor" r=".9" stroke="none">
+                      </circle>
+                      <circle cx="15.5" cy="14.5" fill="currentColor" r=".9" stroke="none">
+                      </circle>
+                    </svg>
+                  </span>
+                </span>
+                <span class="today-cockpit-card__body">
+                  <strong class="today-cockpit-card__value">
+                    event.child.all mxevtchild
+                  </strong>
+                  <span class="today-cockpit-card__sub">
+                    Erinnerung
+                  </span>
+                </span>
+              </a>
+              <a class="today-cockpit-card today-cockpit-card--event" data-object-id="21" data-object-kind="reminder" data-route="/calendar" href="/calendar">
+                <span class>
+                  <span class="module-seal today-cockpit-card__icon">
+                    <svg aria-hidden="true" class="module-glyph" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6" viewBox="0 0 24 24" width="24">
+                      <rect height="15" rx="3" width="17" x="3.5" y="5.5">
+                      </rect>
+                      <path d="M3.5 10h17">
+                      </path>
+                      <path d="M8 3.2v4.6M16 3.2v4.6">
+                      </path>
+                      <circle cx="8.5" cy="14.5" fill="currentColor" r=".9" stroke="none">
+                      </circle>
+                      <circle cx="12" cy="14.5" fill="currentColor" r=".9" stroke="none">
+                      </circle>
+                      <circle cx="15.5" cy="14.5" fill="currentColor" r=".9" stroke="none">
+                      </circle>
+                    </svg>
+                  </span>
+                </span>
+                <span class="today-cockpit-card__body">
+                  <strong class="today-cockpit-card__value">
+                    event.member.ics-shared mxevtmember
+                  </strong>
+                  <span class="today-cockpit-card__sub">
+                    Erinnerung
+                  </span>
+                </span>
+              </a>
+              <a class="today-cockpit-card today-cockpit-card--documents" data-object-id="22" data-object-kind="reminder" data-route="/documents" href="/documents">
+                <span class>
+                  <span class="module-seal today-cockpit-card__icon">
+                    <svg aria-hidden="true" class="module-glyph" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6" viewBox="0 0 24 24" width="24">
+                      <path d="M3.5 7.5a2 2 0 0 1 2-2h3.4l2 2.2H18a2 2 0 0 1 2 2v8.8a2 2 0 0 1-2 2H5.5a2 2 0 0 1-2-2z">
+                      </path>
+                      <path d="M8 13.5h8M8 16.5h5">
+                      </path>
+                    </svg>
+                  </span>
+                </span>
+                <span class="today-cockpit-card__body">
+                  <strong class="today-cockpit-card__value">
+                    document.admin.family mxdocadmin
+                  </strong>
+                  <span class="today-cockpit-card__sub">
+                    Erinnerung
+                  </span>
+                </span>
+              </a>
+              <a class="today-cockpit-card today-cockpit-card--documents" data-object-id="23" data-object-kind="reminder" data-route="/documents" href="/documents">
+                <span class>
+                  <span class="module-seal today-cockpit-card__icon">
+                    <svg aria-hidden="true" class="module-glyph" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6" viewBox="0 0 24 24" width="24">
+                      <path d="M3.5 7.5a2 2 0 0 1 2-2h3.4l2 2.2H18a2 2 0 0 1 2 2v8.8a2 2 0 0 1-2 2H5.5a2 2 0 0 1-2-2z">
+                      </path>
+                      <path d="M8 13.5h8M8 16.5h5">
+                      </path>
+                    </svg>
+                  </span>
+                </span>
+                <span class="today-cockpit-card__body">
+                  <strong class="today-cockpit-card__value">
+                    document.admin.private mxdocadmin
+                  </strong>
+                  <span class="today-cockpit-card__sub">
+                    Erinnerung
+                  </span>
+                </span>
+              </a>
+              <a class="today-cockpit-card today-cockpit-card--documents" data-object-id="24" data-object-kind="reminder" data-route="/documents" href="/documents">
+                <span class>
+                  <span class="module-seal today-cockpit-card__icon">
+                    <svg aria-hidden="true" class="module-glyph" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6" viewBox="0 0 24 24" width="24">
+                      <path d="M3.5 7.5a2 2 0 0 1 2-2h3.4l2 2.2H18a2 2 0 0 1 2 2v8.8a2 2 0 0 1-2 2H5.5a2 2 0 0 1-2-2z">
+                      </path>
+                      <path d="M8 13.5h8M8 16.5h5">
+                      </path>
+                    </svg>
+                  </span>
+                </span>
+                <span class="today-cockpit-card__body">
+                  <strong class="today-cockpit-card__value">
+                    document.admin.restricted mxdocadmin
+                  </strong>
+                  <span class="today-cockpit-card__sub">
+                    Erinnerung
+                  </span>
+                </span>
+              </a>
+              <a class="today-cockpit-card today-cockpit-card--documents" data-object-id="25" data-object-kind="reminder" data-route="/documents" href="/documents">
+                <span class>
+                  <span class="module-seal today-cockpit-card__icon">
+                    <svg aria-hidden="true" class="module-glyph" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6" viewBox="0 0 24 24" width="24">
+                      <path d="M3.5 7.5a2 2 0 0 1 2-2h3.4l2 2.2H18a2 2 0 0 1 2 2v8.8a2 2 0 0 1-2 2H5.5a2 2 0 0 1-2-2z">
+                      </path>
+                      <path d="M8 13.5h8M8 16.5h5">
+                      </path>
+                    </svg>
+                  </span>
+                </span>
+                <span class="today-cockpit-card__body">
+                  <strong class="today-cockpit-card__value">
+                    document.member.family mxdocmember
+                  </strong>
+                  <span class="today-cockpit-card__sub">
+                    Erinnerung
+                  </span>
+                </span>
+              </a>
+              <a class="today-cockpit-card today-cockpit-card--documents" data-object-id="28" data-object-kind="reminder" data-route="/documents" href="/documents">
+                <span class>
+                  <span class="module-seal today-cockpit-card__icon">
+                    <svg aria-hidden="true" class="module-glyph" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6" viewBox="0 0 24 24" width="24">
+                      <path d="M3.5 7.5a2 2 0 0 1 2-2h3.4l2 2.2H18a2 2 0 0 1 2 2v8.8a2 2 0 0 1-2 2H5.5a2 2 0 0 1-2-2z">
+                      </path>
+                      <path d="M8 13.5h8M8 16.5h5">
+                      </path>
+                    </svg>
+                  </span>
+                </span>
+                <span class="today-cockpit-card__body">
+                  <strong class="today-cockpit-card__value">
+                    document.child.family mxdocchild
+                  </strong>
+                  <span class="today-cockpit-card__sub">
+                    Erinnerung
+                  </span>
+                </span>
+              </a>
+              <a class="today-cockpit-card today-cockpit-card--task" data-route="/tasks?due=today" href="/tasks?due=today">
+                <span class>
+                  <span class="module-seal today-cockpit-card__icon">
+                    <svg aria-hidden="true" class="module-glyph" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6" viewBox="0 0 24 24" width="24">
+                      <rect height="17" rx="4.5" width="17" x="3.5" y="3.5">
+                      </rect>
+                      <path d="m8 12.3 2.8 2.8 5.6-5.6">
+                      </path>
+                    </svg>
+                  </span>
+                </span>
+                <span class="today-cockpit-card__body">
+                  <strong class="today-cockpit-card__value">
+                    2 überfällig
+                  </strong>
+                  <span class="today-cockpit-card__sub">
+                    Aufgaben
+                  </span>
+                </span>
+              </a>
+              <a class="today-cockpit-card today-cockpit-card--waste" data-route="/waste?type=1&amp;date=2026-03-11" href="/waste?type=1&amp;date=2026-03-11">
+                <span class>
+                  <span class="module-seal today-cockpit-card__icon">
+                    <i aria-hidden="true" class="module-glyph" data-lucide="trash-2">
+                    </i>
+                  </span>
+                </span>
+                <span class="today-cockpit-card__body">
+                  <strong class="today-cockpit-card__value">
+                    goldkiwi bin a
+                  </strong>
+                  <span class="today-cockpit-card__sub">
+                    Abholung heute
+                  </span>
+                </span>
+              </a>
+              <a class="today-cockpit-card today-cockpit-card--pantry" data-route="/pantry?filter=soon" href="/pantry?filter=soon">
+                <span class>
+                  <span class="module-seal today-cockpit-card__icon">
+                    <svg aria-hidden="true" class="module-glyph" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6" viewBox="0 0 24 24" width="24">
+                      <rect height="5" rx="1.8" width="18" x="3" y="3.5">
+                      </rect>
+                      <path d="M4.8 8.5v9.7a2.3 2.3 0 0 0 2.3 2.3h9.8a2.3 2.3 0 0 0 2.3-2.3V8.5">
+                      </path>
+                      <path d="M9.9 12.5h4.2">
+                      </path>
+                    </svg>
+                  </span>
+                </span>
+                <span class="today-cockpit-card__body">
+                  <strong class="today-cockpit-card__value">
+                    goldkiwi pantry a
+                  </strong>
+                  <span class="today-cockpit-card__sub">
+                    Läuft heute ab
+                  </span>
+                </span>
+              </a>
+              <a class="today-cockpit-card today-cockpit-card--rewards" data-route="/rewards" href="/rewards">
+                <span class>
+                  <span class="module-seal today-cockpit-card__icon">
+                    <svg aria-hidden="true" class="module-glyph" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6" viewBox="0 0 24 24" width="24">
+                      <circle cx="12" cy="9" r="5.5">
+                      </circle>
+                      <path d="M12 6.2l.9 1.8 2 .3-1.45 1.4.34 2L12 10.75 10.21 11.7l.34-2L9.1 8.3l2-.3z">
+                      </path>
+                      <path d="M8.7 14.1 7 21l5-2.8L17 21l-1.7-6.9">
+                      </path>
+                    </svg>
+                  </span>
+                </span>
+                <span class="today-cockpit-card__body">
+                  <strong class="today-cockpit-card__value">
+                    3 zu bestätigen
+                  </strong>
+                  <span class="today-cockpit-card__sub">
+                    Belohnungen
+                  </span>
+                </span>
+              </a>
+              <button class="today-cockpit-card today-cockpit-card--task" data-object-id="40" data-object-kind="task" data-route="/tasks" type="button">
+                <span aria-hidden="true" class="seal-pair">
+                  <span class="module-seal today-cockpit-card__icon">
+                    <svg aria-hidden="true" class="module-glyph" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6" viewBox="0 0 24 24" width="24">
+                      <rect height="17" rx="4.5" width="17" x="3.5" y="3.5">
+                      </rect>
+                      <path d="m8 12.3 2.8 2.8 5.6-5.6">
+                      </path>
+                    </svg>
+                  </span>
+                  <span class="seal-pair__who" style="background-color: rgb(217, 119, 6); color: var(--color-ink-on-bright);">
+                    <span class="sr-only">
+                      child
+                    </span>
+                    <span aria-hidden="true">
+                      CH
+                    </span>
+                  </span>
+                </span>
+                <span class="today-cockpit-card__body">
+                  <strong class="today-cockpit-card__value">
+                    golden.task.urgent-today
+                  </strong>
+                  <span class="today-cockpit-card__sub">
+                    Aufgabe
+                  </span>
+                  <span class="sr-only">
+                    , child
+                  </span>
+                </span>
+              </button>
+              <button class="today-cockpit-card today-cockpit-card--task" data-object-id="39" data-object-kind="task" data-route="/tasks" type="button">
+                <span aria-hidden="true" class="seal-pair">
+                  <span class="module-seal today-cockpit-card__icon">
+                    <svg aria-hidden="true" class="module-glyph" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6" viewBox="0 0 24 24" width="24">
+                      <rect height="17" rx="4.5" width="17" x="3.5" y="3.5">
+                      </rect>
+                      <path d="m8 12.3 2.8 2.8 5.6-5.6">
+                      </path>
+                    </svg>
+                  </span>
+                  <span class="seal-pair__who" style="background-color: rgb(217, 119, 6); color: var(--color-ink-on-bright);">
+                    <span class="sr-only">
+                      child
+                    </span>
+                    <span aria-hidden="true">
+                      CH
+                    </span>
+                  </span>
+                </span>
+                <span class="today-cockpit-card__body">
+                  <strong class="today-cockpit-card__value">
+                    golden.task.at-nine
+                  </strong>
+                  <span class="today-cockpit-card__sub">
+                    Aufgabe
+                  </span>
+                  <span class="sr-only">
+                    , child
+                  </span>
+                </span>
+                <span class="today-cockpit-card__time">
+                  bis 09:00
+                </span>
+              </button>
+              <a class="today-cockpit-card today-cockpit-card--housekeeping" data-route="/housekeeping" href="/housekeeping">
+                <span class>
+                  <span class="module-seal today-cockpit-card__icon">
+                    <svg aria-hidden="true" class="module-glyph" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6" viewBox="0 0 24 24" width="24">
+                      <path d="m4.5 19.5 7-7">
+                      </path>
+                      <path d="m14 6 4 4-3.5 3.5L10.5 9.5z">
+                      </path>
+                      <path d="M14 6 17 3l4 4-3 3">
+                      </path>
+                      <path d="M5 17.5c-.5 1-.5 1.8 0 2.5 1 .6 1.9.5 2.5 0">
+                      </path>
+                    </svg>
+                  </span>
+                </span>
+                <span class="today-cockpit-card__body">
+                  <strong class="today-cockpit-card__value">
+                    helper
+                  </strong>
+                  <span class="today-cockpit-card__sub">
+                    Gerade im Haus
+                  </span>
+                </span>
+                <span class="today-cockpit-card__time">
+                  seit 09:30
+                </span>
+              </a>
+              <button class="today-cockpit-card today-cockpit-card--task" data-object-id="38" data-object-kind="task" data-route="/tasks" type="button">
+                <span aria-hidden="true" class="seal-pair">
+                  <span class="module-seal today-cockpit-card__icon">
+                    <svg aria-hidden="true" class="module-glyph" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6" viewBox="0 0 24 24" width="24">
+                      <rect height="17" rx="4.5" width="17" x="3.5" y="3.5">
+                      </rect>
+                      <path d="m8 12.3 2.8 2.8 5.6-5.6">
+                      </path>
+                    </svg>
+                  </span>
+                  <span class="seal-pair__who" style="background-color: rgb(217, 119, 6); color: var(--color-ink-on-bright);">
+                    <span class="sr-only">
+                      child
+                    </span>
+                    <span aria-hidden="true">
+                      CH
+                    </span>
+                  </span>
+                </span>
+                <span class="today-cockpit-card__body">
+                  <strong class="today-cockpit-card__value">
+                    golden.task.at-eleven
+                  </strong>
+                  <span class="today-cockpit-card__sub">
+                    Aufgabe
+                  </span>
+                  <span class="sr-only">
+                    , child
+                  </span>
+                </span>
+                <span class="today-cockpit-card__time">
+                  bis 11:00
+                </span>
+              </button>
+              <a class="today-cockpit-card today-cockpit-card--health" data-route="/health/meds" href="/health/meds">
+                <span class>
+                  <span class="module-seal today-cockpit-card__icon">
+                    <svg aria-hidden="true" class="module-glyph" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6" viewBox="0 0 24 24" width="24">
+                      <path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7z">
+                      </path>
+                      <path d="M3.22 12H9.5l.5-1 2 4.5 2-7 1.5 3.5h5.27">
+                      </path>
+                    </svg>
+                  </span>
+                </span>
+                <span class="today-cockpit-card__body">
+                  <strong class="today-cockpit-card__value">
+                    medication.admin.private mxmedadmin
+                  </strong>
+                  <span class="today-cockpit-card__sub">
+                    Medikament
+                  </span>
+                </span>
+                <span class="today-cockpit-card__time">
+                  20:00
+                </span>
+              </a>
+              <a class="today-cockpit-card today-cockpit-card--shopping" data-route="/shopping" href="/shopping">
+                <span class>
+                  <span class="module-seal today-cockpit-card__icon">
+                    <svg aria-hidden="true" class="module-glyph" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6" viewBox="0 0 24 24" width="24">
+                      <path d="M3 4.5h2.4L7.5 16h10.2l2-7H7">
+                      </path>
+                      <circle cx="9" cy="19.2" r="1.4">
+                      </circle>
+                      <circle cx="17" cy="19.2" r="1.4">
+                      </circle>
+                    </svg>
+                  </span>
+                </span>
+                <span class="today-cockpit-card__body">
+                  <strong class="today-cockpit-card__value">
+                    12 offen
+                  </strong>
+                  <span class="today-cockpit-card__sub">
+                    Einkauf
+                  </span>
+                </span>
+                <i aria-hidden="true" class="icon-sm today-cockpit-card__chevron" data-lucide="chevron-right">
+                </i>
+              </a>
+            </div>
+            <button aria-controls="today-cockpit-more" aria-expanded="false" class="today-cockpit__more today-cockpit__more--link today-cockpit__more--row" data-less-label="Weniger anzeigen" data-more-label="+20 weitere heute" data-today-more type="button">
+              <span>
+                +20 weitere heute
+              </span>
+              <i aria-hidden="true" class="icon-sm today-cockpit__more-icon" data-lucide="chevron-down">
+              </i>
+            </button>
+          </div>
+        </section>
+      </section>
+      <h2 class="sr-only" id="dashboard-widgets-title">
+        Widgets
+      </h2>
+      <div aria-labelledby="dashboard-widgets-title" class="dashboard__grid" data-tile-stage="phone" id="dashboard-widget-grid" role="region">
+        <div class="widget-size--1x2 widget-wrapper" data-widget-id="birthdays">
+          <div class="widget widget--birthdays">
+            <div class="widget__header">
+              <h3 class="widget__title">
+                <span aria-hidden="true" class="module-seal module-seal--sm" style="--seal-accent: var(--module-birthdays, var(--color-accent));">
+                  <svg aria-hidden="true" class="module-glyph" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6" viewBox="0 0 24 24" width="24">
+                    <path d="M4 19.5h16">
+                    </path>
+                    <path d="M5.5 19.5v-6.2a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v6.2">
+                    </path>
+                    <path d="M5.5 15c1.2.8 1.8.8 3 0s1.8-.8 3 0 1.8.8 3 0 1.8-.8 3 0">
+                    </path>
+                    <path d="M12 7.5v3.8">
+                    </path>
+                    <path d="M12 4.5c.8.6.8 1.4 0 2-.8-.6-.8-1.4 0-2z" fill="currentColor" stroke="none">
+                    </path>
+                  </svg>
+                </span>
+                <span class="widget__title-text">
+                  Geburtstage
+                </span>
+                <span aria-hidden="true" class="widget__badge">
+                  14
+                </span>
+              </h3>
+              <span class="sr-only">
+                14 Einträge
+              </span>
+              <a aria-label="Alle: Geburtstage" class="widget__link" data-route="/birthdays" href="/birthdays">
+                Alle
+              </a>
+            </div>
+            <div class="widget__body widget__body--rows">
+              <div class="row-divided widget__rows">
+                <div class="birthday-widget-item list-row" data-route="/birthdays?open=1" role="button" tabindex="0">
+                  <div class="birthday-widget-item__avatar list-row__lead">
+                    <span>
+                      GA
+                    </span>
+                  </div>
+                  <div class="birthday-widget-item__body list-row__main">
+                    <div class="birthday-widget-item__name list-row__name">
+                      goldkiwi birthday a
+                    </div>
+                    <div class="birthday-widget-item__meta list-row__meta">
+                      Heute
+                    </div>
+                  </div>
+                  <div class="birthday-widget-item__age list-row__end">
+                    wird 76
+                  </div>
+                </div>
+                <div class="birthday-widget-item list-row" data-route="/birthdays?open=14" role="button" tabindex="0">
+                  <div class="birthday-widget-item__avatar list-row__lead">
+                    <span>
+                      G
+                    </span>
+                  </div>
+                  <div class="birthday-widget-item__body list-row__main">
+                    <div class="birthday-widget-item__name list-row__name">
+                      golden.birthday.rené
+                    </div>
+                    <div class="birthday-widget-item__meta list-row__meta">
+                      Morgen
+                    </div>
+                  </div>
+                  <div class="birthday-widget-item__age list-row__end">
+                    wird 56
+                  </div>
+                </div>
+                <div class="birthday-widget-item list-row" data-route="/birthdays?open=13" role="button" tabindex="0">
+                  <div class="birthday-widget-item__avatar list-row__lead">
+                    <span>
+                      G
+                    </span>
+                  </div>
+                  <div class="birthday-widget-item__body list-row__main">
+                    <div class="birthday-widget-item__name list-row__name">
+                      golden.birthday.rené
+                    </div>
+                    <div class="birthday-widget-item__meta list-row__meta">
+                      Morgen
+                    </div>
+                  </div>
+                  <div class="birthday-widget-item__age list-row__end">
+                    wird 56
+                  </div>
+                </div>
+              </div>
+              <p class="widget-list-more">
+                +11 weitere
+              </p>
+            </div>
+          </div>
+        </div>
+        <div class="widget-size--1x2 widget-wrapper" data-widget-id="countdown">
+          <div class="widget widget--countdown">
+            <div class="widget__header">
+              <h3 class="widget__title">
+                <span aria-hidden="true" class="module-seal module-seal--sm" style="--seal-accent: var(--module-dashboard, var(--color-accent));">
+                  <svg aria-hidden="true" class="module-glyph" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6" viewBox="0 0 24 24" width="24">
+                    <path d="M6.5 3.5h11M6.5 20.5h11">
+                    </path>
+                    <path d="M7.6 3.5v3.2c0 1 .4 1.9 1.1 2.6L12 12l-3.3 2.7c-.7.7-1.1 1.6-1.1 2.6v3.2">
+                    </path>
+                    <path d="M16.4 3.5v3.2c0 1-.4 1.9-1.1 2.6L12 12l3.3 2.7c.7.7 1.1 1.6 1.1 2.6v3.2">
+                    </path>
+                    <path d="M9.4 19.1c.4-1.5 1.3-2.5 2.6-2.5s2.2 1 2.6 2.5z" fill="currentColor" stroke="none">
+                    </path>
+                  </svg>
+                </span>
+                <span class="widget__title-text">
+                  Stichtage
+                </span>
+                <span aria-hidden="true" class="widget__badge">
+                  2
+                </span>
+              </h3>
+              <span class="sr-only">
+                2 Einträge
+              </span>
+            </div>
+            <div class="widget__body widget__body--rows">
+              <div class="row-divided widget__rows">
+                <div class="countdown-item list-row" data-route="/documents?open=2" role="button" style="--countdown-accent: var(--module-documents, var(--color-accent));" tabindex="0">
+                  <span aria-hidden="true" class="countdown-item__icon list-row__lead">
+                    <i data-lucide="file-text">
+                    </i>
+                  </span>
+                  <div class="countdown-item__body list-row__main">
+                    <div class="countdown-item__title list-row__name">
+                      document.admin.private mxdocadmin
+                    </div>
+                    <div class="countdown-item__meta list-row__meta">
+                      21.03.
+                    </div>
+                  </div>
+                  <div class="countdown-item__days countdown-item__days--soon list-row__end">
+                    10 Tage
+                  </div>
+                </div>
+                <div class="countdown-item list-row" data-route="/documents?open=4" role="button" style="--countdown-accent: var(--module-documents, var(--color-accent));" tabindex="0">
+                  <span aria-hidden="true" class="countdown-item__icon list-row__lead">
+                    <i data-lucide="file-text">
+                    </i>
+                  </span>
+                  <div class="countdown-item__body list-row__main">
+                    <div class="countdown-item__title list-row__name">
+                      document.member.family mxdocmember
+                    </div>
+                    <div class="countdown-item__meta list-row__meta">
+                      21.03.
+                    </div>
+                  </div>
+                  <div class="countdown-item__days countdown-item__days--soon list-row__end">
+                    10 Tage
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="widget-size--1x2 widget-wrapper" data-widget-id="family">
+          <div class="widget widget--family">
+            <div class="widget__header">
+              <h3 class="widget__title">
+                <span aria-hidden="true" class="module-seal module-seal--sm" style="--seal-accent: var(--module-contacts, var(--color-accent));">
+                  <svg aria-hidden="true" class="module-glyph" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6" viewBox="0 0 24 24" width="24">
+                    <circle cx="9.2" cy="8" r="3.4">
+                    </circle>
+                    <path d="M3 20.5v-1.1a5.2 5.2 0 0 1 5.2-5.2h2a5.2 5.2 0 0 1 5.2 5.2v1.1">
+                    </path>
+                    <path d="M16.4 4.9a3.4 3.4 0 0 1 0 6.2">
+                    </path>
+                    <path d="M17.8 14.4a5.2 5.2 0 0 1 3.2 4.8v1.3">
+                    </path>
+                  </svg>
+                </span>
+                <span class="widget__title-text">
+                  Familie
+                </span>
+              </h3>
+              <a aria-label="Alle: Familie" class="widget__link" data-route="/settings/admin/family" href="/settings/admin/family">
+                Alle
+              </a>
+            </div>
+            <div class="family-widget">
+              <div class="family-widget__list row-divided widget__rows">
+                <div class="family-member list-row">
+                  <span class="family-member__face list-row__lead">
+                    <span class="family-widget-avatar" style="background: rgb(219, 39, 119); color: var(--color-text-on-accent);">
+                      A
+                    </span>
+                    <span aria-hidden="true" class="family-member__count">
+                      <i class="family-member__count-icon" data-lucide="check-square">
+                      </i>
+                      1
+                    </span>
+                  </span>
+                  <span aria-hidden="true" class="family-member__short">
+                    Admin
+                  </span>
+                  <span class="family-member__body list-row__main">
+                    <span class="family-member__name list-row__name">
+                      Admin
+                    </span>
+                    <span class="family-member__status list-row__meta">
+                      1 Aufgabe
+                    </span>
+                  </span>
+                </div>
+                <div class="family-member list-row">
+                  <span class="family-member__face list-row__lead">
+                    <span class="family-widget-avatar" style="background: rgb(124, 58, 237); color: var(--color-text-on-accent);">
+                      CA
+                    </span>
+                    <span aria-hidden="true" class="family-member__count">
+                      <i class="family-member__count-icon" data-lucide="check-square">
+                      </i>
+                      1
+                    </span>
+                  </span>
+                  <span aria-hidden="true" class="family-member__short">
+                    caregiver
+                  </span>
+                  <span class="family-member__body list-row__main">
+                    <span class="family-member__name list-row__name">
+                      caregiver
+                    </span>
+                    <span class="family-member__status list-row__meta">
+                      1 Aufgabe
+                    </span>
+                  </span>
+                </div>
+                <div class="family-member list-row">
+                  <span class="family-member__face list-row__lead">
+                    <span class="family-widget-avatar" style="background: rgb(217, 119, 6); color: var(--color-ink-on-bright);">
+                      CH
+                    </span>
+                    <span aria-hidden="true" class="family-member__count">
+                      <i class="family-member__count-icon" data-lucide="check-square">
+                      </i>
+                      13
+                    </span>
+                  </span>
+                  <span aria-hidden="true" class="family-member__short">
+                    child
+                  </span>
+                  <span class="family-member__body list-row__main">
+                    <span class="family-member__name list-row__name">
+                      child
+                    </span>
+                    <span class="family-member__status list-row__meta">
+                      13 Aufgaben
+                    </span>
+                  </span>
+                </div>
+                <div class="family-member list-row">
+                  <span class="family-member__face list-row__lead">
+                    <span class="family-widget-avatar" style="background: rgb(5, 150, 105); color: var(--color-ink-on-bright);">
+                      ME
+                    </span>
+                    <span aria-hidden="true" class="family-member__count">
+                      <i class="family-member__count-icon" data-lucide="check-square">
+                      </i>
+                      3
+                    </span>
+                  </span>
+                  <span aria-hidden="true" class="family-member__short">
+                    member
+                  </span>
+                  <span class="family-member__body list-row__main">
+                    <span class="family-member__name list-row__name">
+                      member
+                    </span>
+                    <span class="family-member__status list-row__meta">
+                      3 Aufgaben
+                    </span>
+                  </span>
+                </div>
+                <div class="family-member list-row">
+                  <span class="family-member__face list-row__lead">
+                    <span class="family-widget-avatar" style="background: rgb(8, 145, 178); color: var(--color-ink-on-bright);">
+                      MM
+                    </span>
+                  </span>
+                  <span aria-hidden="true" class="family-member__short">
+                    member_none
+                  </span>
+                  <span class="family-member__body list-row__main">
+                    <span class="family-member__name list-row__name">
+                      member_none
+                    </span>
+                    <span class="family-member__status family-member__status--free list-row__meta">
+                      Heute frei
+                    </span>
+                  </span>
+                </div>
+                <div class="family-member list-row">
+                  <span class="family-member__face list-row__lead">
+                    <span class="family-widget-avatar" style="background: rgb(220, 38, 38); color: var(--color-text-on-accent);">
+                      MB
+                    </span>
+                  </span>
+                  <span aria-hidden="true" class="family-member__short">
+                    member_read
+                  </span>
+                  <span class="family-member__body list-row__main">
+                    <span class="family-member__name list-row__name">
+                      member_read
+                    </span>
+                    <span class="family-member__status family-member__status--free list-row__meta">
+                      Heute frei
+                    </span>
+                  </span>
+                </div>
+              </div>
+              <p class="family-widget__footer">
+                Aufgaben heute: 18 offen, 8 erledigt
+              </p>
+            </div>
+          </div>
+        </div>
+        <div class="widget-size--1x2 widget-wrapper" data-widget-id="notes">
+          <div class="widget widget--notes">
+            <div class="widget__header">
+              <h3 class="widget__title">
+                <span aria-hidden="true" class="module-seal module-seal--sm" style="--seal-accent: var(--module-notes, var(--color-accent));">
+                  <svg aria-hidden="true" class="module-glyph" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6" viewBox="0 0 24 24" width="24">
+                    <path d="M5.5 4.5h9.5L18.5 8v11a1.5 1.5 0 0 1-1.5 1.5H5.5A1.5 1.5 0 0 1 4 19V6a1.5 1.5 0 0 1 1.5-1.5z">
+                    </path>
+                    <path d="M15 4.5V7a1.5 1.5 0 0 0 1.5 1.5H19">
+                    </path>
+                    <path d="M8 13h7M8 16.5h5">
+                    </path>
+                  </svg>
+                </span>
+                <span class="widget__title-text">
+                  Notizen
+                </span>
+                <span aria-hidden="true" class="widget__badge">
+                  14
+                </span>
+              </h3>
+              <span class="sr-only">
+                14 Einträge
+              </span>
+              <a aria-label="Alle: Notizen" class="widget__link" data-route="/notes" href="/notes">
+                Alle
+              </a>
+            </div>
+            <div class="notes-grid-widget">
+              <div class="note-item" data-route="/notes?open=14" style="--note-color: #FFEB3B;">
+                <div class="note-item__body" role="link" tabindex="0">
+                  <div class="note-item__title">
+                    goldkiwi note g
+                  </div>
+                  <div class="note-item__content">
+                    <p class="note-md-p">
+                      golden note g
+                    </p>
+                  </div>
+                </div>
+              </div>
+              <div class="note-item" data-route="/notes?open=13" style="--note-color: #FFEB3B;">
+                <div class="note-item__body" role="link" tabindex="0">
+                  <div class="note-item__title">
+                    goldkiwi note f
+                  </div>
+                  <div class="note-item__content">
+                    <p class="note-md-p">
+                      golden note f
+                    </p>
+                  </div>
+                </div>
+              </div>
+              <div class="note-item" data-route="/notes?open=12" style="--note-color: #FFEB3B;">
+                <div class="note-item__body" role="link" tabindex="0">
+                  <div class="note-item__title">
+                    goldkiwi note e
+                  </div>
+                  <div class="note-item__content">
+                    <p class="note-md-p">
+                      golden note e
+                    </p>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <p class="widget-list-more">
+              +11 weitere
+            </p>
+          </div>
+        </div>
+        <div class="widget-size--2x1 widget-wrapper" data-widget-id="metrics">
+          <h3 class="sr-only">
+            Kennzahlen
+          </h3>
+          <div class="metric-tiles" style="--metric-cols: 2;">
+            <a class="metric-card metric-card--balance-positive metric-card--tile" data-route="/budget?tab=split-expenses&amp;group=2" href="/budget?tab=split-expenses&amp;group=2">
+              <span class="metric-card__tile-head">
+                <span aria-hidden="true" class="module-seal module-seal--sm" style="--seal-accent: var(--module-split-expenses, var(--color-accent));">
+                  <svg aria-hidden="true" class="module-glyph" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6" viewBox="0 0 24 24" width="24">
+                    <path d="M4 3.5v17l2.5-2 2.5 2 2.5-2 2.5 2 2.5-2 2.5 2V3.5z">
+                    </path>
+                    <path d="M8 9h8M8 13h8M8 17h4">
+                    </path>
+                  </svg>
+                </span>
+                <span class="metric-card__label">
+                  Gemeinsame Ausgaben
+                </span>
+              </span>
+              <span class="metric-card__value">
+                20,00 €
+              </span>
+              <span class="metric-card__note">
+                member schuldet dir · +2
+              </span>
+            </a>
+            <a class="metric-card metric-card--tile" data-route="/housekeeping" href="/housekeeping">
+              <span class="metric-card__tile-head">
+                <span aria-hidden="true" class="module-seal module-seal--sm" style="--seal-accent: var(--module-housekeeping, var(--color-accent));">
+                  <svg aria-hidden="true" class="module-glyph" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6" viewBox="0 0 24 24" width="24">
+                    <path d="m4.5 19.5 7-7">
+                    </path>
+                    <path d="m14 6 4 4-3.5 3.5L10.5 9.5z">
+                    </path>
+                    <path d="M14 6 17 3l4 4-3 3">
+                    </path>
+                    <path d="M5 17.5c-.5 1-.5 1.8 0 2.5 1 .6 1.9.5 2.5 0">
+                    </path>
+                  </svg>
+                </span>
+                <span class="metric-card__label">
+                  Haushaltshilfe
+                </span>
+              </span>
+              <span class="metric-card__value">
+                1 im Monat
+              </span>
+              <span class="metric-card__note">
+                Im Haus seit 09:30
+              </span>
+            </a>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="page-fab-group" id="fab-group">
+    <div class="fab-backdrop" id="fab-backdrop">
+    </div>
+    <button aria-expanded="false" aria-keyshortcuts="n" aria-label="Schnellaktionen" class="page-fab" id="fab-main" title="Schnellaktionen (n)" type="button">
+      <i aria-hidden="true" data-lucide="plus">
+      </i>
+    </button>
+    <div aria-hidden="true" class="fab-actions" id="fab-actions">
+      <button aria-label="Aufgabe" class="fab-action" data-route="/tasks" tabindex="-1" type="button">
+        <span class="fab-action__label">
+          Aufgabe
+        </span>
+        <span aria-hidden="true" class="fab-action__btn">
+          <i aria-hidden="true" data-lucide="check-square">
+          </i>
+        </span>
+      </button>
+      <button aria-label="Termin" class="fab-action" data-route="/calendar" tabindex="-1" type="button">
+        <span class="fab-action__label">
+          Termin
+        </span>
+        <span aria-hidden="true" class="fab-action__btn">
+          <i aria-hidden="true" data-lucide="calendar-plus">
+          </i>
+        </span>
+      </button>
+      <button aria-label="Einkauf" class="fab-action" data-route="/shopping" tabindex="-1" type="button">
+        <span class="fab-action__label">
+          Einkauf
+        </span>
+        <span aria-hidden="true" class="fab-action__btn">
+          <i aria-hidden="true" data-lucide="shopping-cart">
+          </i>
+        </span>
+      </button>
+      <button aria-label="Notiz" class="fab-action" data-route="/notes" tabindex="-1" type="button">
+        <span class="fab-action__label">
+          Notiz
+        </span>
+        <span aria-hidden="true" class="fab-action__btn">
+          <i aria-hidden="true" data-lucide="sticky-note">
+          </i>
+        </span>
+      </button>
+    </div>
+  </div>
+</main>
