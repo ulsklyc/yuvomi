@@ -404,6 +404,12 @@ function hardDelete(database, userId) {
   database.prepare("DELETE FROM access_permissions WHERE subject_type = 'user' AND subject_id = ?").run(String(userId));
   endPairingCodes(database, userId, isoNow());
   endSessions(database, userId);
+  // Erinnerungen, die ANDERE von diesem Konto geerbt haben (Betreuung, D6).
+  // `assigned_from` steht auf ON DELETE SET NULL: ohne diese Zeile bliebe die
+  // geerbte Zeile als scheinbar selbst gesetzte liegen (assigned_from leer),
+  // zeigte auf einen mitgeloeschten Datensatz und stuende bis zum naechsten
+  // Voll-Sync ohne Titel in der Glocke der Betreuenden.
+  database.prepare('DELETE FROM reminders WHERE assigned_from = ?').run(userId);
   database.prepare('DELETE FROM users WHERE id = ?').run(userId);
 }
 
