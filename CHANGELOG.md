@@ -47,6 +47,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   literal, which names `NOTIFICATION_ALLOW_PRIVATE_NETWORK=true`; the channel's `lastError`
   says the same. The save carries the reason too, and the page shows both in your language.
   Nothing changes about what is allowed: private targets still need the switch. Thanks to @duntik for the fix.
+- **Notifications show the Yuvomi mark in the Android status bar, not a white square.** Android
+  keeps only the shape of a notification's badge and paints it in one colour, and the badge was the
+  coloured app icon, so the status bar showed its tile as a plain white square. The badge is now
+  its own picture, `badge-96.png`: the three circles of the mark, white on transparent. The
+  notification itself keeps the coloured icon. Thanks to @chris-david-scholz for the fix (#2979).
 
 ## [2.97.0] - 2026-11-30
 
