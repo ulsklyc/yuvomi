@@ -695,7 +695,7 @@ test('die Liste der Sprachen ohne Lateinschrift deckt sich mit dem Bestand', () 
 test('kein String im Frontend-JS traegt einen Gedankenstrich', async () => {
   const { withoutCommentsKeepingLines } = await import('./source-text.js');
   const root = new URL('../public/', import.meta.url);
-  const files = readdirSync(root, { recursive: true })
+  const files = readdirSync(root, { recursive: true, encoding: 'utf8' })
     .filter((f) => /\.(js|ts)$/.test(f) && !f.startsWith('vendor/'));
   assert.ok(files.length > 100, `zu wenige Dateien gelesen: ${files.length}`);
   const hits = [];
