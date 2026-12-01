@@ -68,6 +68,11 @@ test.after(() => server.close());
 // einem personal-Modus-Test den budget_mode nicht in Folgetests leakt.
 test.afterEach(() => setMode('shared'));
 
+/**
+ * @param {*} method
+ * @param {*} route
+ * @param {{ as?: { id: number, role: string }, body?: object }} [options]
+ */
 async function call(method, route, { as = { id: A, role: 'member' }, body } = {}) {
   actor = as;
   const headers = {};
