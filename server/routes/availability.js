@@ -15,7 +15,7 @@
  *   DELETE /api/v1/availability      → clear own status
  */
 
-import express from 'express';
+import express from '../utils/http-router.ts';
 import * as db from '../db.js';
 import { householdMemberSql } from '../services/household-members.js';
 import { validateRequest } from '../api/validate-request.ts';
@@ -54,6 +54,13 @@ router.put('/', validateRequest(), (req, res) => {
 
   const nowMs = Date.now();
   const parsedExpiry = new Date(expires_at);
+  // The pattern admits impossible dates (2099-99-99, Feb 30): NaN fails both range
+  // checks below, and a rolled-over date is not the one stored. Only a value that
+  // survives the round trip unchanged is a real instant.
+  if (Number.isNaN(parsedExpiry.getTime())
+    || parsedExpiry.toISOString().replace(/\.\d{3}Z$/, 'Z') !== expires_at) {
+    return res.status(400).json({ error: 'expires_at is not a valid date.', code: 400 });
+  }
   if (parsedExpiry.getTime() <= nowMs) {
     return res.status(400).json({ error: 'expires_at must be in the future.', code: 400 });
   }

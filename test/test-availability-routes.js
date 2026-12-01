@@ -15,7 +15,7 @@ process.env.TZ = 'UTC';
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import express from 'express';
+import express from '../server/utils/http-router.ts';
 
 const dbmod = await import('../server/db.js');
 const { default: availabilityRouter } = await import('../server/routes/availability.js');
@@ -40,7 +40,7 @@ app.use(defaultEmptyBody);
 app.use(PREFIX, availabilityRouter);
 app.use(createErrorHandler({ warn: () => {}, error: () => {} }));
 const server = app.listen(0, '127.0.0.1');
-const baseUrl = await new Promise((r) => server.on('listening', () => r(`http://127.0.0.1:${server.address().port}`)));
+const baseUrl = await new Promise((r) => server.on('listening', () => r(`http://127.0.0.1:${/** @type {import('node:net').AddressInfo} */ (server.address()).port}`)));
 test.after(() => server.close());
 
 function future(offsetSeconds = 3600) {
@@ -48,6 +48,7 @@ function future(offsetSeconds = 3600) {
   return d.toISOString().replace(/\.\d{3}Z$/, 'Z');
 }
 
+/** @param {string} method @param {string} path @param {object} [body] @param {number | bigint} [asUser] */
 async function call(method, path, body, asUser = USER_A) {
   actorId = asUser;
   const res = await fetch(`${baseUrl}${PREFIX}${path === '/' ? '' : path}`, {
@@ -107,6 +108,15 @@ test('PUT: 400 on malformed expires_at', async () => {
   assert.equal(status, 400);
 });
 
+test('PUT: 400 on a pattern-valid but impossible expires_at', async () => {
+  // Matches the pattern, but new Date() yields NaN: both range checks were false
+  // and the raw string was stored, active for decades in the string compare.
+  for (const expires_at of ['2099-99-99T00:00:00Z', '2026-02-30T25:61:00Z']) {
+    const { status } = await call('PUT', '/', { state: 'busy', expires_at });
+    assert.equal(status, 400, expires_at);
+  }
+});
+
 test('PUT: 400 on note too long', async () => {
   const note = 'x'.repeat(201);
   const { status } = await call('PUT', '/', { state: 'busy', note, expires_at: future() });
@@ -119,7 +129,7 @@ test('GET: returns active status set by user', async () => {
   await call('PUT', '/', { state: 'available', expires_at: future() }, USER_A);
   const { status, json } = await call('GET', '/', undefined, USER_B);
   assert.equal(status, 200);
-  const alice = json.data.find((r) => r.user_id === USER_A);
+  const alice = json.data.find((/** @type {{ user_id: number }} */ r) => r.user_id === USER_A);
   assert.ok(alice, 'Alice\'s status should appear for Bob');
   assert.equal(alice.state, 'available');
 });
@@ -129,7 +139,7 @@ test('DELETE: removes own status', async () => {
   const { status } = await call('DELETE', '/', undefined, USER_A);
   assert.equal(status, 200);
   const { json } = await call('GET', '/', undefined, USER_A);
-  const alice = json.data.find((r) => r.user_id === USER_A);
+  const alice = json.data.find((/** @type {{ user_id: number }} */ r) => r.user_id === USER_A);
   assert.equal(alice, undefined, 'Status should be gone after DELETE');
 });
 
@@ -150,7 +160,7 @@ test('GET: does not return expired status', async () => {
       updated_at=strftime('%Y-%m-%dT%H:%M:%SZ','now')
   `).run(USER_A);
   const { json } = await call('GET', '/');
-  const alice = json.data.find((r) => r.user_id === USER_A);
+  const alice = json.data.find((/** @type {{ user_id: number }} */ r) => r.user_id === USER_A);
   assert.equal(alice, undefined, 'Expired status must not appear in GET');
   // Clean up
   db.prepare('DELETE FROM user_availability WHERE user_id = ?').run(USER_A);
