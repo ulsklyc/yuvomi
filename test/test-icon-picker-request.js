@@ -132,9 +132,10 @@ test('eine veraltete Anforderung blockiert die naechste nicht', async () => {
 test('jeder Aufrufer nennt seinen Ausloeser', () => {
   // Ohne `owner` faellt die Pruefung auf die Seite zurueck - ein Formular,
   // das auf derselben Seite schliesst, bekaeme den Dialog trotzdem.
+  // The quick-links form is held by behaviour since Phase 3, P1 (test:quick-links-browser,
+  // "icon picker: a symbol list that is ready only after the form closed opens nothing").
   const callers = [
     '../public/settings/pages/modules-health.js',
-    '../public/components/quick-links-manager.ts',
     '../public/pages/schedule.js',
     '../public/pages/waste.js',
   ];

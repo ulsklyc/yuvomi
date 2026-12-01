@@ -443,7 +443,10 @@ test('Abos und Schnelllinks: der Verwalten-Dialog gibt seine Sortable-Instanzen 
   assert.equal(opened.length, 2, 'beide Dialoge gehen auf');
   for (const opts of opened) assert.equal(typeof opts.onClose, 'function', `${opts.title}: kein onClose, die Instanzen verwaisen`);
   const { readFileSync } = await import('node:fs');
-  for (const [file, name] of [['../public/pages/subscriptions.js', 'metaSortables'], ['../public/components/quick-links-manager.ts', 'manageSortables']]) {
+  // The quick-links manager is held by behaviour since Phase 3, P1 (test:quick-links-browser,
+  // "sortable: a rebuilt manager frees the instance of the old list ..."); the source reader
+  // stays for the subscriptions page until it moves.
+  for (const [file, name] of [['../public/pages/subscriptions.js', 'metaSortables']]) {
     const src = readFileSync(new URL(file, import.meta.url), 'utf8');
     assert.match(src, new RegExp(`onClose: \\(\\) => ${name}\\.clear\\(\\)`), `${file}: onClose gibt frei`);
     assert.match(src, new RegExp(`${name}\\.clear\\(\\);\\n\\s*(?:for |${name}\\.add)`), `${file}: der Neuaufbau gibt erst frei`);
