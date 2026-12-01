@@ -4328,11 +4328,11 @@ test('first-slot target detachment clones inherited attachments for every standa
     ).get(id));
     assert.equal(new Set(storedDocuments.map((document) => document.storage_key)).size, 3);
     for (const document of storedDocuments) {
-      const content = await readDocumentContent(document);
+      const content = await readDocumentContent(db, document);
       assert.deepEqual(content.buffer, originalBytes);
     }
 
-    await deleteDocumentContent(storedDocuments[1]);
+    await deleteDocumentContent(db, storedDocuments[1]);
     db.prepare('DELETE FROM family_documents WHERE id = ?').run(storedDocuments[1].id);
     assert.equal(db.prepare('SELECT attachment_document_id FROM calendar_events WHERE id = ?')
       .get(familyEvent.id).attachment_document_id, null);
@@ -4341,7 +4341,7 @@ test('first-slot target detachment clones inherited attachments for every standa
     assert.equal(db.prepare('SELECT attachment_document_id FROM calendar_events WHERE id = ?')
       .get(restrictedEvent.id).attachment_document_id, restrictedEvent.attachment_document_id);
     for (const document of [storedDocuments[0], storedDocuments[2]]) {
-      const content = await readDocumentContent(document);
+      const content = await readDocumentContent(db, document);
       assert.deepEqual(content.buffer, originalBytes);
     }
   } finally {

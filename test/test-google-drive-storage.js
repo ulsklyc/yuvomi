@@ -187,7 +187,7 @@ test('Drive OAuth uses the complete Drive-specific credential pair', () => {
     clientSecret: 'drive-secret',
     redirectUri: process.env.GOOGLE_DRIVE_REDIRECT_URI,
   });
-  assert.equal(driveStorage.getStatus().configured, true);
+  assert.equal(driveStorage.getStatus(database).configured, true);
 });
 
 test('partial Drive-specific credentials fail closed in status and routes', async (t) => {
@@ -224,9 +224,9 @@ test('partial Drive-specific credentials fail closed in status and routes', asyn
     );
     assert.deepEqual(
       {
-        configured: driveStorage.getStatus().configured,
-        connected: driveStorage.getStatus().connected,
-        last_error: driveStorage.getStatus().last_error,
+        configured: driveStorage.getStatus(database).configured,
+        connected: driveStorage.getStatus(database).connected,
+        last_error: driveStorage.getStatus(database).last_error,
       },
       { configured: false, connected: false, last_error: message }
     );
@@ -250,7 +250,7 @@ test('partial Drive-specific credentials fail closed in status and routes', asyn
 });
 
 test('callback validates the account, creates and reuses Yuvomi/Documents, and never selects Drive', async () => {
-  const first = await driveStorage.handleCallback('code');
+  const first = await driveStorage.handleCallback(database, 'code');
   assert.equal(first.connected, true);
   assert.equal(first.account_email, 'a@example.test');
   assert.equal(first.folder_name, 'Yuvomi/Documents');
@@ -265,14 +265,14 @@ test('callback validates the account, creates and reuses Yuvomi/Documents, and n
     refresh_token: 'drive-refresh-b',
     expiry_date: 2_000_000_100_000,
   };
-  await driveStorage.handleCallback('second-code');
+  await driveStorage.handleCallback(database, 'second-code');
   assert.equal(fake.state.foldersCreated, 2);
   assert.equal(cfg('document_storage_google_drive_refresh_token'), 'drive-refresh-b');
 });
 
 test('callback requires a refresh token and preserves existing credentials on account mismatch', async () => {
-  await driveStorage.handleCallback('first');
-  const fileId = await driveStorage.uploadFile({
+  await driveStorage.handleCallback(database, 'first');
+  const fileId = await driveStorage.uploadFile(database, {
     buffer: Buffer.from('existing'),
     mime: 'text/plain',
     originalName: 'existing.txt',
@@ -286,14 +286,14 @@ test('callback requires a refresh token and preserves existing credentials on ac
     refresh_token: 'replacement-refresh',
   };
   await assert.rejects(
-    driveStorage.handleCallback('replacement'),
+    driveStorage.handleCallback(database, 'replacement'),
     (error) => error.storageCode === 'DOCUMENT_STORAGE_CONFIG_PROTECTED'
   );
   assert.equal(cfg('document_storage_google_drive_refresh_token'), 'drive-refresh-a');
 
   fake.state.tokenResponse = { access_token: 'no-refresh' };
   await assert.rejects(
-    driveStorage.handleCallback('no-refresh'),
+    driveStorage.handleCallback(database, 'no-refresh'),
     (error) => error.storageCode === 'DOCUMENT_STORAGE_NOT_CONFIGURED'
   );
   assert.equal(cfg('document_storage_google_drive_refresh_token'), 'drive-refresh-a');
@@ -304,7 +304,7 @@ test('callback requires a refresh token and preserves existing credentials on ac
 test('callback re-checks the account against documents stored while it waited on Drive', async () => {
   const { state, factory } = createFake();
   driveStorage.__setGoogleApiFactoryForTests(factory);
-  await driveStorage.handleCallback('first');
+  await driveStorage.handleCallback(database, 'first');
   const drive = factory.createDrive();
   const originalGet = drive.files.get;
   /** @type {PromiseWithResolvers<void>} */
@@ -324,7 +324,7 @@ test('callback re-checks the account against documents stored while it waited on
     refresh_token: 'replacement-refresh',
     expiry_date: 2_000_000_000_000,
   };
-  const pending = driveStorage.handleCallback('replacement');
+  const pending = driveStorage.handleCallback(database, 'replacement');
   await started.promise;
   // Meanwhile a first document is stored with the connected account A.
   database.prepare("INSERT INTO family_documents (storage_backend, storage_key) VALUES ('google_drive', 'stored-by-a')")
@@ -346,7 +346,7 @@ test('callback re-checks the account against documents stored while it waited on
 async function accountSwitchDuringFirstDriveCall() {
   const { state, factory } = createFake();
   driveStorage.__setGoogleApiFactoryForTests(factory);
-  await driveStorage.handleCallback('first');
+  await driveStorage.handleCallback(database, 'first');
   const drive = factory.createDrive();
   const originalGet = drive.files.get;
   /** @type {PromiseWithResolvers<void>} */
@@ -380,7 +380,7 @@ test('an upload through account A does not store its folder over account B conne
   const storedFolder = state.files.get(cfg('document_storage_google_drive_folder_id'));
   storedFolder.trashed = true;
 
-  const upload = driveStorage.uploadFile({ buffer: Buffer.from('bytes'), originalName: 'a.txt' });
+  const upload = driveStorage.uploadFile(database, { buffer: Buffer.from('bytes'), originalName: 'a.txt' });
   await switchToAccountB();
   await upload;
 
@@ -390,7 +390,7 @@ test('an upload through account A does not store its folder over account B conne
 test('a connection test of account A does not record its result for account B connected meanwhile', async () => {
   const { switchToAccountB } = await accountSwitchDuringFirstDriveCall();
 
-  const tested = driveStorage.testConnection();
+  const tested = driveStorage.testConnection(database);
   await switchToAccountB();
   assert.deepEqual(await tested, { ok: true });
 
@@ -398,30 +398,30 @@ test('a connection test of account A does not record its result for account B co
 });
 
 test('upload, streaming read, token refresh, delete and missing delete are supported', async () => {
-  await driveStorage.handleCallback('code');
-  const id = await driveStorage.uploadFile({
+  await driveStorage.handleCallback(database, 'code');
+  const id = await driveStorage.uploadFile(database, {
     buffer: Buffer.from('Drive bytes'),
     mime: 'text/plain',
     originalName: '../unsafe.txt',
   });
   assert.match(id, /^file-/);
-  const read = await driveStorage.readFile(id);
+  const read = await driveStorage.readFile(database, id);
   assert.deepEqual(read.buffer, Buffer.from('Drive bytes'));
   assert.equal(read.mime, 'text/plain');
 
-  await driveStorage.uploadFile({ buffer: Buffer.from('refresh'), originalName: 'refresh.bin' });
+  await driveStorage.uploadFile(database, { buffer: Buffer.from('refresh'), originalName: 'refresh.bin' });
   const authorisedClient = fake.state.clients.at(-1);
   authorisedClient.listeners.get('tokens')?.({ access_token: 'refreshed', expiry_date: 12345 });
   assert.equal(cfg('document_storage_google_drive_access_token'), 'refreshed');
   assert.equal(cfg('document_storage_google_drive_token_expiry'), '12345');
 
-  await driveStorage.deleteFile(id);
+  await driveStorage.deleteFile(database, id);
   assert.equal(fake.state.files.has(id), false);
-  await driveStorage.deleteFile('already-missing');
+  await driveStorage.deleteFile(database, 'already-missing');
 });
 
 test('read rejects metadata and streamed content above 5 MiB', async () => {
-  await driveStorage.handleCallback('code');
+  await driveStorage.handleCallback(database, 'code');
   const folderId = cfg('document_storage_google_drive_folder_id');
   fake.state.files.set('too-large', {
     id: 'too-large',
@@ -432,7 +432,7 @@ test('read rejects metadata and streamed content above 5 MiB', async () => {
     content: Buffer.alloc(1),
   });
   await assert.rejects(
-    driveStorage.readFile('too-large'),
+    driveStorage.readFile(database, 'too-large'),
     (error) => error.storageCode === 'DOCUMENT_STORAGE_READ_FAILED'
   );
 
@@ -445,41 +445,41 @@ test('read rejects metadata and streamed content above 5 MiB', async () => {
     content: Buffer.alloc(5 * 1024 * 1024 + 1),
   });
   await assert.rejects(
-    driveStorage.readFile('stream-too-large'),
+    driveStorage.readFile(database, 'stream-too-large'),
     (error) => error.storageCode === 'DOCUMENT_STORAGE_READ_FAILED'
   );
 });
 
 test('connection test performs a verified roundtrip and cleans up', async () => {
-  await driveStorage.handleCallback('code');
+  await driveStorage.handleCallback(database, 'code');
   const before = fake.state.files.size;
-  assert.deepEqual(await driveStorage.testConnection(), { ok: true });
+  assert.deepEqual(await driveStorage.testConnection(database), { ok: true });
   assert.equal(fake.state.files.size, before);
   assert.match(cfg('document_storage_google_drive_last_test'), /^\d{4}-\d{2}-\d{2}T/);
   assert.equal(cfg('document_storage_google_drive_last_error'), null);
 });
 
 test('disconnect is blocked by selection or rows and clears only Drive keys when safe', async () => {
-  await driveStorage.handleCallback('code');
+  await driveStorage.handleCallback(database, 'code');
   setCfg('document_storage_selected_backend', 'google_drive');
   assert.throws(
-    () => driveStorage.disconnect(),
+    () => driveStorage.disconnect(database),
     (error) => error.storageCode === 'DOCUMENT_STORAGE_CONFIG_PROTECTED'
   );
   database.prepare('DELETE FROM sync_config WHERE key = ?').run('document_storage_selected_backend');
   database.prepare("INSERT INTO family_documents (storage_backend, storage_key) VALUES ('google_drive', 'x')").run();
   assert.throws(
-    () => driveStorage.disconnect(),
+    () => driveStorage.disconnect(database),
     (error) => error.storageCode === 'DOCUMENT_STORAGE_CONFIG_PROTECTED'
   );
   database.prepare('DELETE FROM family_documents').run();
-  driveStorage.disconnect();
+  driveStorage.disconnect(database);
   assert.equal(cfg('document_storage_google_drive_refresh_token'), null);
   assert.equal(cfg('google_refresh_token'), 'calendar-refresh');
 });
 
 test('disconnect never sweeps sibling document_storage_* keys', async () => {
-  await driveStorage.handleCallback('code');
+  await driveStorage.handleCallback(database, 'code');
   // Selecting another backend is what lets disconnect proceed.
   setCfg('document_storage_selected_backend', 'webdav');
   setCfg('document_storage_webdav_url', 'https://dav.example.test/remote.php/dav');
@@ -488,7 +488,7 @@ test('disconnect never sweeps sibling document_storage_* keys', async () => {
   setCfg('document_storage_google_driveX_wildcard_trap', 'must-survive');
   assert.notEqual(cfg('document_storage_google_drive_refresh_token'), null);
 
-  driveStorage.disconnect();
+  driveStorage.disconnect(database);
 
   assert.equal(cfg('document_storage_google_drive_refresh_token'), null);
   assert.equal(cfg('document_storage_google_drive_account_id'), null);

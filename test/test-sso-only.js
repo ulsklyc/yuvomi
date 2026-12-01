@@ -216,7 +216,7 @@ async function makeAuthApp(db) {
   const pending = [];
   buildResetRoutes(router, {
     database: db,
-    emailService: { isConfigured: () => true, sendMail: async (m) => { sent.push(m); } },
+    emailService: { isConfigured: () => true, sendMail: async (_db, m) => { sent.push(m); } },
     resetService: createPasswordResetService({ db }),
     baseUrl: 'https://oikos.test',
     limiter: (_req, _res, next) => next(),

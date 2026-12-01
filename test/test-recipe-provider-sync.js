@@ -482,7 +482,7 @@ const withCode = (code) => Object.assign(new Error(`getaddrinfo ${code} mealie`)
 const failureRow = (id) => conn.prepare(
   'SELECT last_error, last_error_reason, last_error_params, last_sync FROM recipe_provider_accounts WHERE id = ?',
 ).get(id);
-const statusOf = (id) => sync.getStatus().find((a) => a.id === id);
+const statusOf = (id) => sync.getStatus(conn).find((a) => a.id === id);
 
 test('syncOne(): ein Fehlschlag speichert seinen Fall neben dem Text, getStatus liefert ihn (#1909)', async () => {
   const accountId = newAccount('FallJeKlasse');

@@ -649,7 +649,7 @@ test('ohne fetchImpl senden alle drei Provider ueber guardedFetch (die Voreinste
     // Auch der Testversand aus den Admin-Routen nimmt die Voreinstellung.
     const service = createNotificationService();
     await assert.rejects(
-      () => service.testChannel({ channel: { provider: 'webhook', config: { baseUrl: `${base}/hook` }, secrets: {} }, payload }),
+      () => service.testChannel({ db: makeDb(), channel: { provider: 'webhook', config: { baseUrl: `${base}/hook` }, secrets: {} }, payload }),
       /private IP/i,
     );
     assert.equal(hits.length, 0, 'kein Provider hat den lokalen Server erreicht');
@@ -814,7 +814,7 @@ async function runWhileSending(db, store, whileSending, { providers = {} } = {})
   const pushes = [];
   /** @type {any} */
   const pushService = {
-    sendPushToUser: (/** @type {number} */ userId) => {
+    sendPushToUser: (/** @type {unknown} */ _db, /** @type {number} */ userId) => {
       pushes.push(userId);
       if (pushes.length > 1) return Promise.resolve(1);
       return new Promise((resolve) => { pending.push(resolve); });
@@ -1627,7 +1627,7 @@ function fakeMailer({ configured = true } = {}) {
   return {
     sent,
     isConfigured: () => configured,
-    sendMail: async (message) => { sent.push(message); return { messageId: 'x' }; },
+    sendMail: async (/** @type {unknown} */ _db, message) => { sent.push(message); return { messageId: 'x' }; },
   };
 }
 
@@ -1704,6 +1704,7 @@ test('der Betreff einer Erinnerungsmail bleibt aus dem Log (#944)', async () => 
   // auf stdout des Containers liegt.
   const mailer = fakeMailer();
   await emailProvider.send({
+    db: makeDb(),
     channel: { config: { toAddress: 'oma@example.org' } },
     payload: { title: 'Gesundheit', body: 'Metformin 500mg' },
     emailService: mailer,
@@ -1732,7 +1733,7 @@ test('der Mail-Transport gibt vor dem Aufrufer auf (#944)', async () => {
     env: {},
     nodemailer: { createTransport: (o) => { opts = o; return { sendMail: async () => ({ messageId: 'x' }) }; } },
   });
-  await service.sendMail({ to: 'a@b.de', subject: 's', text: 't', html: '<p>t</p>' });
+  await service.sendMail(db, { to: 'a@b.de', subject: 's', text: 't', html: '<p>t</p>' });
 
   const { PROVIDER_TIMEOUT_MS } = await import('../server/services/channel-delivery.js');
   for (const key of ['connectionTimeout', 'greetingTimeout', 'socketTimeout']) {
@@ -1772,6 +1773,7 @@ test('eine Erinnerungsmail escapet die Nutzerdaten, die sie traegt (#944)', asyn
   const { emailProvider } = await import('../server/services/notification-providers/email.js');
   const mailer = fakeMailer();
   await emailProvider.send({
+    db: makeDb(),
     channel: { config: { toAddress: 'oma@example.org' } },
     // Ein Terminname ist Nutzereingabe. In einer HTML-Mail ist er genauso
     // gefaehrlich wie im DOM - manche Clients rendern grosszuegig.
@@ -1797,7 +1799,7 @@ test('der Betreff nennt Herkunft UND Sache - im Posteingang ist nur er sichtbar 
   const { emailProvider } = await import('../server/services/notification-providers/email.js');
   const mailer = fakeMailer();
   const send = (payload) => emailProvider.send({
-    channel: { config: { toAddress: 'oma@example.org' } }, payload, emailService: mailer, env: {},
+    db: makeDb(), channel: { config: { toAddress: 'oma@example.org' } }, payload, emailService: mailer, env: {},
   });
   await send({ title: 'Kalender', body: 'Zahnarzt' });
   assert.equal(mailer.sent.at(-1).subject, 'Kalender: Zahnarzt');
@@ -1812,7 +1814,7 @@ test('der Betreff nennt Herkunft UND Sache - im Posteingang ist nur er sichtbar 
 test('ohne BASE_URL traegt die Mail keinen Link statt eines kaputten (#944)', async () => {
   const { emailProvider } = await import('../server/services/notification-providers/email.js');
   const mailer = fakeMailer();
-  const base = { channel: { config: { toAddress: 'oma@example.org' } }, emailService: mailer };
+  const base = { db: makeDb(), channel: { config: { toAddress: 'oma@example.org' } }, emailService: mailer };
   const payload = { title: 'Kalender', body: 'Zahnarzt', url: '/calendar' };
 
   await emailProvider.send({ ...base, payload, env: { BASE_URL: 'https://haus.example/' } });
@@ -1829,14 +1831,15 @@ test('ohne BASE_URL traegt die Mail keinen Link statt eines kaputten (#944)', as
 test('ohne SMTP nennt der Mail-Kanal den Grund, statt still zu scheitern (#944)', async () => {
   const { emailProvider } = await import('../server/services/notification-providers/email.js');
   const mailer = fakeMailer({ configured: false });
+  const db = makeDb();
   await assert.rejects(
-    () => emailProvider.send({ channel: { config: { toAddress: 'a@b.de' } }, payload: { title: 'x', body: 'y' }, emailService: mailer }),
+    () => emailProvider.send({ db, channel: { config: { toAddress: 'a@b.de' } }, payload: { title: 'x', body: 'y' }, emailService: mailer }),
     /SMTP/i,
     'die Meldung muss sagen, was zu tun ist'
   );
   assert.equal(mailer.sent.length, 0);
-  assert.equal(emailProvider.isAvailable({ emailService: mailer }), false);
-  assert.equal(emailProvider.isAvailable({ emailService: fakeMailer() }), true);
+  assert.equal(emailProvider.isAvailable(db, { emailService: mailer }), false);
+  assert.equal(emailProvider.isAvailable(db, { emailService: fakeMailer() }), true);
 });
 
 test('die Kanalliste meldet einen Anbieter als nicht einsatzbereit, bevor ein Test scheitert (#944)', async () => {
@@ -1910,6 +1913,7 @@ test('ein haengender SMTP-Server blockiert den Erinnerungslauf nicht (#944)', { 
   const controller = new AbortController();
   const hanging = { isConfigured: () => true, sendMail: () => new Promise(() => {}) };
   const pending = emailProvider.send({
+    db: makeDb(),
     channel: { config: { toAddress: 'a@b.de' } },
     payload: { title: 'x', body: 'y' },
     emailService: hanging,
@@ -2005,7 +2009,7 @@ test('Kanaltest: die Anbieter werfen ihre eigenen Saetze als NotificationProvide
     await assert.rejects(provider.send({ channel, payload, fetchImpl: refused }), NotificationProviderError, provider.id);
   }
   await assert.rejects(
-    emailProvider.send({ channel: { config: { toAddress: 'a@b.test' } }, payload, emailService: { isConfigured: () => false } }),
+    emailProvider.send({ db: makeDb(), channel: { config: { toAddress: 'a@b.test' } }, payload, emailService: { isConfigured: () => false } }),
     NotificationProviderError,
   );
 });

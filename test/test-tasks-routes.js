@@ -1299,7 +1299,7 @@ async function mentionPushes(fn) {
   /** @type {number[]} */
   const pushed = [];
   const original = pushService.sendPushToUser;
-  pushService.sendPushToUser = async (userId) => { pushed.push(Number(userId)); return 1; };
+  pushService.sendPushToUser = async (_db, userId) => { pushed.push(Number(userId)); return 1; };
   try { await fn(); } finally { pushService.sendPushToUser = original; }
   return pushed;
 }

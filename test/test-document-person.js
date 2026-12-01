@@ -344,7 +344,7 @@ async function deliver() {
   await processDueNotifications({
     database: get(),
     channelStore: createNotificationChannelStore({ db: get() }),
-    pushService: { sendPushToUser: async (userId, message) => { push.push({ userId, ...message }); return 1; } },
+    pushService: { sendPushToUser: async (_db, userId, message) => { push.push({ userId, ...message }); return 1; } },
     providers: {
       ntfy: {
         id: 'ntfy',

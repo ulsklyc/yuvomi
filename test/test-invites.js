@@ -229,7 +229,7 @@ buildInviteRoutes(inviteRouter, {
   inviteService: createInviteService({ db: routeDb }),
   emailService: {
     isConfigured: () => mailConfigured,
-    sendMail: async (mail) => { sentMails.push(mail); },
+    sendMail: async (/** @type {unknown} */ _db, mail) => { sentMails.push(mail); },
   },
   baseUrl: 'https://yuvomi.test',
   limiter: (_req, _res, next) => next(), // Rate-Limit im Test überbrücken
