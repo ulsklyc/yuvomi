@@ -729,7 +729,7 @@ router.post('/groups', refuseSplitGuest, validateRequest(), (req, res) => {
   // Wer anlegt, wird Owner der Gruppe - dieselbe Regel wie beim Hinzufuegen
   // (#1207): ein angemeldetes Konto, das weder Haushaltsmitglied noch Gast
   // ist, bekommt keine neue Mitgliedschaft.
-  const staff = newNonMembers([userId(req)], { guestsAllowed: true });
+  const staff = newNonMembers(db.get(), [userId(req)], { guestsAllowed: true });
   if (staff.length) return res.status(400).json({ error: staffMessage(staff), code: 400 });
   const result = withTx(db.get(), () => {
     const created = db.get().prepare(`
@@ -990,7 +990,7 @@ router.post('/groups/:id/members', validateRequest(), async (req, res) => {
       // Mitglieder und Gaeste, aber kein Hauspersonal (#1207). Eine bestehende
       // Mitgliedschaft bleibt gueltig und laesst sich weiter aendern.
       const already = db.get().prepare('SELECT 1 FROM expense_group_members WHERE group_id = ? AND user_id = ?').get(groupId, uid);
-      const staff = newNonMembers([uid], { stored: already ? [uid] : [], guestsAllowed: true });
+      const staff = newNonMembers(db.get(), [uid], { stored: already ? [uid] : [], guestsAllowed: true });
       if (staff.length) throw new Refusal(400, staffMessage(staff));
       db.get().prepare(`
         INSERT INTO expense_group_members (group_id, user_id, role, invited_by)

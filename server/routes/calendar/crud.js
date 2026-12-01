@@ -435,7 +435,7 @@ class NonMemberAssignmentError extends Error {}
  */
 function assertNoNewNonMembers(database, userIds, stored) {
   if (userIds === undefined) return;
-  const strangers = newNonMembers(userIds, { stored, db: database });
+  const strangers = newNonMembers(database, userIds, { stored });
   if (strangers.length) throw new NonMemberAssignmentError(nonMemberMessage(strangers));
 }
 
@@ -761,7 +761,7 @@ router.post('/', refuseUploadWithoutDocumentsWrite, validateRequest(), async (re
     }
     if (!vIcon) return res.status(400).json({ error: 'icon: invalid calendar event icon.', code: 400 });
     // Teilnehmen lassen nur Haushaltsmitglieder (#1207).
-    const strangers = newNonMembers(parseAssignedTo(req.body.assigned_to));
+    const strangers = newNonMembers(database, parseAssignedTo(req.body.assigned_to));
     if (strangers.length) return res.status(400).json({ error: nonMemberMessage(strangers), code: 400 });
 
     // EINE SERIE OHNE EIN EINZIGES VORKOMMEN WIRD NICHT GESPEICHERT (#960).
@@ -810,7 +810,7 @@ router.post('/', refuseUploadWithoutDocumentsWrite, validateRequest(), async (re
       validateOccurrenceAssignments(db.get(), req.body.assigned_to),
     ];
     const checkErrorsNow = collectErrors(checksNow).length > 0;
-    const strangersNow = checkErrorsNow ? [] : newNonMembers(parseAssignedTo(req.body.assigned_to));
+    const strangersNow = checkErrorsNow ? [] : newNonMembers(database, parseAssignedTo(req.body.assigned_to));
     if (checkErrorsNow || strangersNow.length) {
       if (stagedUpload) await cleanupStagedUpload(database, stagedUpload);
       if (strangersNow.length) return res.status(400).json({ error: nonMemberMessage(strangersNow), code: 400 });

@@ -530,12 +530,12 @@ export function canSignIn(database: ReturnType<typeof db.get>, userId: number) {
   // GHSA-4jcg-7jvj-p4v9 ausgemacht hat: Personal war beim Passwort-Login
   // gesperrt und beim OIDC-Rueckweg nicht. Diese eine Zeile schliesst beide
   // Wege und die Konten-Verknuepfung per E-Mail zugleich.
-  if (isDisplayAccount(userId, { db: database })) return false;
+  if (isDisplayAccount(database, userId)) return false;
   // Ein Ehemaliger (#1381). Dieselbe Stelle aus demselben Grund: Passwort,
   // SSO-Rueckweg, E-Mail-Verknuepfung und zweiter Faktor fragen alle hier. Die
   // Zeile samt `oidc_sub` bleibt, damit der SSO-Rueckweg dieses Konto FINDET
   // und abweist, statt derselben Person ein Ersatzkonto anzulegen.
-  if (!isActiveAccount(userId, { db: database })) return false;
+  if (!isActiveAccount(database, userId)) return false;
   return true;
 }
 

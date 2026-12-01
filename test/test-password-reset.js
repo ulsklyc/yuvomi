@@ -33,8 +33,8 @@ function makeDb() {
 
 test('createToken stores only the hash, not the raw token', () => {
   const db = makeDb();
-  const svc = createPasswordResetService({ db });
-  const { token } = svc.createToken(1);
+  const svc = createPasswordResetService();
+  const { token } = svc.createToken(db, 1);
   const row = db.prepare('SELECT token_hash FROM password_resets WHERE user_id = 1').get();
   assert.ok(token.length >= 40);
   assert.notEqual(row.token_hash, token);
@@ -43,43 +43,43 @@ test('createToken stores only the hash, not the raw token', () => {
 
 test('verifyToken returns user id for a valid token, null for unknown', () => {
   const db = makeDb();
-  const svc = createPasswordResetService({ db });
-  const { token } = svc.createToken(1);
-  assert.equal(svc.verifyToken(token), 1);
-  assert.equal(svc.verifyToken('nope'), null);
+  const svc = createPasswordResetService();
+  const { token } = svc.createToken(db, 1);
+  assert.equal(svc.verifyToken(db, token), 1);
+  assert.equal(svc.verifyToken(db, 'nope'), null);
 });
 
 test('verifyToken returns null for an expired token', () => {
   const db = makeDb();
-  const svc = createPasswordResetService({ db, now: () => 1000 });
-  const { token } = svc.createToken(1); // expires at 1000 + 3600_000
-  const svcLater = createPasswordResetService({ db, now: () => 1000 + 3_600_001 });
-  assert.equal(svcLater.verifyToken(token), null);
+  const svc = createPasswordResetService({ now: () => 1000 });
+  const { token } = svc.createToken(db, 1); // expires at 1000 + 3600_000
+  const svcLater = createPasswordResetService({ now: () => 1000 + 3_600_001 });
+  assert.equal(svcLater.verifyToken(db, token), null);
 });
 
 test('consumeToken removes the row', () => {
   const db = makeDb();
-  const svc = createPasswordResetService({ db });
-  const { token } = svc.createToken(1);
-  svc.consumeToken(token);
+  const svc = createPasswordResetService();
+  const { token } = svc.createToken(db, 1);
+  svc.consumeToken(db, token);
   assert.equal(db.prepare('SELECT COUNT(*) c FROM password_resets').get().c, 0);
 });
 
 test('createToken invalidates prior tokens for the same user', () => {
   const db = makeDb();
-  const svc = createPasswordResetService({ db });
-  const first = svc.createToken(1).token;
-  svc.createToken(1);
-  assert.equal(svc.verifyToken(first), null);
+  const svc = createPasswordResetService();
+  const first = svc.createToken(db, 1).token;
+  svc.createToken(db, 1);
+  assert.equal(svc.verifyToken(db, first), null);
   assert.equal(db.prepare('SELECT COUNT(*) c FROM password_resets WHERE user_id = 1').get().c, 1);
 });
 
 test('cleanupExpired deletes only stale rows', () => {
   const db = makeDb();
-  const svc = createPasswordResetService({ db, now: () => 1000 });
-  svc.createToken(1);
-  const later = createPasswordResetService({ db, now: () => 1000 + 3_600_001 });
-  assert.equal(later.cleanupExpired(), 1);
+  const svc = createPasswordResetService({ now: () => 1000 });
+  svc.createToken(db, 1);
+  const later = createPasswordResetService({ now: () => 1000 + 3_600_001 });
+  assert.equal(later.cleanupExpired(db), 1);
   assert.equal(db.prepare('SELECT COUNT(*) c FROM password_resets').get().c, 0);
 });
 
@@ -97,7 +97,7 @@ function makeAuthApp(db, { baseUrl = 'https://oikos.test', sendMail = null } = {
     buildResetRoutes(router, {
       database: db,
       emailService: { isConfigured: () => true, sendMail: sendMail || (async (_db, m) => { sent.push(m); }) },
-      resetService: createPasswordResetService({ db }),
+      resetService: createPasswordResetService(),
       baseUrl,
       limiter: (_req, _res, next) => next(), // bypass rate limiting in tests
       // Der Versand laeuft nach der Antwort (Antwortzeit ist kein Konto-Orakel);
@@ -172,7 +172,7 @@ test('forgot-password runs the rate limiter on every request (counts 200 respons
   buildResetRoutes(router, {
     database: db,
     emailService: { isConfigured: () => true, sendMail: async () => {} },
-    resetService: createPasswordResetService({ db }),
+    resetService: createPasswordResetService(),
     baseUrl: 'https://oikos.test',
     limiter: (_req, _res, next) => { calls += 1; next(); },
   });
@@ -429,8 +429,8 @@ test('reset-password rejects an invalid token', async () => {
 test('reset-password rejects a short password', async () => {
   const db = makeDb();
   seedContactsAndEmail(db);
-  const svc = createPasswordResetService({ db });
-  const { token } = svc.createToken(1);
+  const svc = createPasswordResetService();
+  const { token } = svc.createToken(db, 1);
   const { app } = await makeAuthApp(db);
   const { status } = await callJson(app, 'POST', '/auth/reset-password', { token, password: 'short' });
   assert.equal(status, 400);
@@ -452,9 +452,9 @@ test('reset-password updates the hash and consumes the token', async () => {
 
 test('a failure saving the reset password rolls back token redemption and passkey revocation', async () => {
   const db = makeDb();
-  const options = { db, now: Date.now };
+  const options = { now: Date.now };
   const reset = createPasswordResetService(options);
-  const token = reset.createToken(1).token;
+  const token = reset.createToken(db, 1).token;
   db.prepare(`INSERT INTO user_passkeys (user_id, credential_id, public_key, name)
     VALUES (1, 'fixture-credential', X'00', 'Fixture key')`).run();
   db.exec(`CREATE TRIGGER reject_reset_password BEFORE UPDATE OF password_hash ON users
@@ -464,7 +464,7 @@ test('a failure saving the reset password rolls back token redemption and passke
   assert.equal(status, 500);
   assert.equal(passwordHashOf(db), 'x');
   assert.ok(db.prepare('SELECT 1 FROM user_passkeys WHERE user_id = 1').get());
-  assert.equal(reset.verifyToken(token), 1);
+  assert.equal(reset.verifyToken(db, token), 1);
 });
 
 test('reset-password beendet jede Sitzung des Kontos, auch eine abgelaufene Zeile, und nur dessen', async () => {
@@ -565,7 +565,7 @@ test('reset-password/check zaehlt im selben Limiter wie das Einloesen', async ()
   buildResetRoutes(router, {
     database: db,
     emailService: { isConfigured: () => true, sendMail: async () => {} },
-    resetService: createPasswordResetService({ db }),
+    resetService: createPasswordResetService(),
     baseUrl: 'https://oikos.test',
     limiter: (req, _res, next) => { seen.push(req.path); next(); },
   });
@@ -733,8 +733,8 @@ test('reset-password: laeuft der Token waehrend des Hashens ab, schreibt das Ein
   seedContactsAndEmail(db);
   // Die Uhr des Reset-Service steht in der Hand des Tests (Naht `now`).
   let clock = 1_000_000;
-  const resetService = createPasswordResetService(/** @type {any} */ ({ db, now: () => clock }));
-  const { token, expiresAt } = resetService.createToken(1);
+  const resetService = createPasswordResetService(/** @type {any} */ ({ now: () => clock }));
+  const { token, expiresAt } = resetService.createToken(db, 1);
   const { buildResetRoutes } = await import('../server/auth.js');
   const router = express.Router();
   buildResetRoutes(router, /** @type {any} */ ({
