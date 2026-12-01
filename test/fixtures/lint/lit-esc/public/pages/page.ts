@@ -10,7 +10,9 @@ render(html`<ul>${items.map((i) => html`<li>${esc(i)}</li>`)}</ul>`, document.bo
 render(html`<p>${utils.esc(name)}</p>`, document.body); // esc-4
 render(html`<p>${name ? esc(name) : ''}</p>`, document.body); // esc-5
 
-// Silent: esc() outside a template (a string for a string API), the value bound raw.
+// Silent: esc() outside a template (a string for a string API), the value bound raw, esc()
+// inside a handler in a binding (a string built at click time).
+render(html`<button @click=${() => { document.title = esc(name); }}>x</button>`, document.body);
 const forTitle = esc(name);
 document.title = forTitle;
 render(html`<p>${name}</p>`, document.body);

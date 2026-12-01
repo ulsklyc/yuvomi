@@ -31,9 +31,11 @@
  *          a write outside the template text (a directive or ref() callback calling
  *          setAttribute, `el.href = v`); `style=${...}` (prose rule in the docs; CSP covers
  *          script, not CSS); an alias made by reassignment or destructuring.
- *          LIT-ESC: esc() called in a helper whose result is bound. LIT-CONTAINER: the container
- *          reached under another expression (an alias, `this.el` vs. `el`), a writer in another
- *          file. LIT-UNSAFE: a dynamic import().
+ *          LIT-ESC: esc() called in a helper whose result is bound (esc() inside a function in a
+ *          binding is a handler and stays silent on purpose). LIT-CONTAINER: the container
+ *          reached under another expression (an alias, `this.el` vs. `el`), a writer on a
+ *          descendant of the container (`host.querySelector('ul').append(x)`), a writer in
+ *          another file. LIT-UNSAFE: a dynamic import().
  * WHY: Phase 3, P3 (plan K9: every convention with a lint rule seen red).
  */
 
@@ -223,8 +225,12 @@ export const litEsc = {
       CallExpression(/** @type {any} */ node) {
         if (!usesLit(names) || calleeName(node.callee) !== 'esc') return;
         const ancestors = context.sourceCode.getAncestors(node);
-        const inBinding = ancestors.some((/** @type {any} */ a, /** @type {number} */ i) => a.type === 'TemplateLiteral'
+        // The nearest lit binding around the call, and no function between them: esc()
+        // inside a handler (`@click=${() => toast(esc(x))}`) builds a string for a string
+        // API at click time, not a value lit draws.
+        const binding = ancestors.findLastIndex((/** @type {any} */ a, /** @type {number} */ i) => a.type === 'TemplateLiteral'
           && isTemplate(ancestors[i - 1], names) && a.expressions.includes(ancestors[i + 1] ?? node));
+        const inBinding = binding >= 0 && !ancestors.slice(binding + 1).some((/** @type {any} */ a) => /Function/.test(a.type));
         if (inBinding) context.report({ node, message: 'LIT-ESC: esc() inside a lit binding escapes twice - lit sets text, never markup, so the user sees &amp;. Bind the raw value.' });
       },
     };

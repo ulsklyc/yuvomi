@@ -1,6 +1,6 @@
 # Frontend templates with lit-html
 
-How Yuvomi draws a component with [lit-html](https://lit.dev/docs/libraries/standalone-templates/) instead of markup strings. The first user is the quick-links manager (`public/components/quick-links-manager.ts`); Phase 4 moves the other dialogs one at a time. Everything below is either held by a lint rule (seen red against a fixture) or by a browser test; the rule or test is named with each convention.
+How Yuvomi draws a component with [lit-html](https://lit.dev/docs/libraries/standalone-templates/) instead of markup strings. The first user is the quick-links manager (`public/components/quick-links-manager.ts`); Phase 4 moves the other dialogs one at a time. Most conventions below are held by a lint rule (seen red against a fixture) or by a browser test, named with the convention. Two are prose only, marked as such: no free text in `style`, and no `value=` attribute on a field.
 
 lit-html is a template library, not a framework: no virtual DOM, no components, no build step of its own. It is pinned exactly (`package.json`, `IMPORTED_PACKAGES` in `test/test-vendor-policy.js`) and bundled by Vite like any other import.
 
@@ -52,13 +52,13 @@ Lists use `repeat(items, (item) => item.id, (item) => html`...`)` with a stable 
 
 A field the user types into is bound as a property with `live()`: `.value=${live(state.url)}`. The state follows every `input` event. Without `live()`, lit compares with the value it set last time and keeps an edited field when the state did not change; without the `input` handler, the next render (a colour pick, a symbol) puts the old value back. `test:quick-links-browser` holds that a typed value survives a render.
 
-Do not bind `value=` as an attribute on a field: it sets the default value, not the current one.
+Do not bind `value=` as an attribute on a field: it sets the default value, not the current one (prose only; `eslint-plugin-lit`'s `no-value-attribute` would hold it).
 
 ## Text and i18n
 
 `t('key')` is bound as text: `${t('quickLinks.add')}`, never `esc(t(...))`. Attributes are quoted (`aria-label="${t('...')}"`); `test:control-dialect` reads quoted attribute bindings. Property, boolean and event bindings (`.value=`, `?hidden=`, `@click=`) stay unquoted.
 
-A `style` binding takes only values the schema already restricts (the quick-link colour is `#RRGGBB` in `server/openapi/schemas.js`); a free-text value never goes into `style`. No rule holds this: the CSP stops script, not CSS (`style-src` allows inline styles, which lit's `style` bindings also rely on).
+A `style` binding takes only values the schema already restricts (the quick-link colour is `#RRGGBB` in `server/openapi/schemas.js`); a free-text value never goes into `style` (prose only: no rule holds this; the CSP stops script, not CSS `style-src` allows inline styles, which lit's `style` bindings also rely on).
 
 ## Foreign markup
 
@@ -66,15 +66,15 @@ Code that only exists as a markup string (the shared colour picker, `utils/color
 
 ## The dialog: `mount` and the signal
 
-A dialog drawn by lit opens with `openModal({ mount(body, lifecycle) { ... } })` instead of `content`. `mount` runs with the empty body in the document (once per open, and again when a pane switch draws a new body), before the dialog lifts the footer, draws the icons, plans the first focus and takes the dirty base, so all of them see the drawn body.
+A dialog drawn by lit opens with `openModal({ mount(body, lifecycle) { ... } })` instead of `content`. `mount` runs once per open with the empty body in the document, before the dialog lifts the footer, draws the icons, plans the first focus and takes the dirty base, so all of them see the drawn body.
 
-`lifecycle.signal` (an `AbortSignal`) falls when the dialog closes, is replaced by a newer dialog, or the page goes. Everything that hangs on the dialog listens to it:
+`lifecycle.signal` (an `AbortSignal`) falls when the dialog closes, is replaced by a newer dialog, a navigation begins, or the page goes; a dialog still open at that moment closes with it. Everything that hangs on the dialog listens to it:
 
 - a fetch whose answer would draw into the dialog takes `{ signal }`, or checks `signal.aborted` before it draws;
 - the draw function returns early once the signal fell;
 - on abort, each root part from `render()` is disconnected (`part.setConnected(false)`); the DOM stays for the exit animation and leaves with the overlay.
 
-A dialog that opens after an answer (save, then show the list again) takes `beginModalOpen()`, so a newer open wish wins over an older answer. The token API it replaces (`captureOpenContext()` / `isModalContextCurrent()`) is a sinking baseline (`MODAL-TOKEN`); new code uses the signal. `captureModalContext()` with `closeModal({ context })` and `isOwnModalOpen()` stay for "is this still my dialog" (#1997) until Phase 4 gives them a signal-based successor.
+A dialog that opens after an answer (save, then show the list again) takes `beginModalOpen()`, so a newer open wish wins over an older answer. The wish ends as soon as a navigation begins (`leaveModalRoute()`, called by the router before the next page's module has loaded), also for a soft navigation between settings sheets or tabs. The token API it replaces (`captureOpenContext()` / `isModalContextCurrent()`) is a sinking baseline (`MODAL-TOKEN`); new code uses the signal. `captureModalContext()` with `closeModal({ context })` and `isOwnModalOpen()` stay for "is this still my dialog" (#1997) until Phase 4 gives them a signal-based successor.
 
 ## Focus and ARIA
 
@@ -93,6 +93,6 @@ lit-html needs a real DOM; `test/mini-dom.js` is not one. A component drawn by l
 - A template whose expression sits where a tag or attribute name belongs, inside `<template>`, `<textarea>` or a comment: lit throws in development and does nothing useful in production. `eslint-plugin-lit` (`binding-positions`, `no-invalid-html`, `no-duplicate-template-bindings`) runs under oxlint's JS plugins and would hold it; adding it is a dev dependency decision of its own.
 - A write outside the template text: a directive or `ref()` callback that calls `setAttribute('href', v)` or sets `el.href`. Keep URL writes in the template, where `LIT-URL` sees them.
 - `style=${...}` with free text (see "Text and i18n").
-- `esc()` called in a helper whose result is then bound, a container reached under another expression, a dynamic `import()` of an unsafe directive. The head of `scripts/oxlint-rules/lit-template.mjs` lists what the rules do not see.
+- `esc()` called in a helper whose result is then bound, a container reached under another expression or written through a descendant (`host.querySelector('ul').append(x)`), a dynamic `import()` of an unsafe directive. The head of `scripts/oxlint-rules/lit-template.mjs` lists what the rules do not see.
 
 `safeUrl()` checks the scheme, not the destination: `//other.example` stays a valid link. That is right for links the user entered; it is not a gate for `<script src>`, `<iframe src>` or `<base href>`, which the CSP keeps to the own origin.
