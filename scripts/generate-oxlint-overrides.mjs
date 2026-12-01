@@ -240,6 +240,228 @@ const ZONE_SELECTORS = [
   { selector: "CallExpression[callee.property.name=/^(slice|substring|substr)$/][callee.object.type='CallExpression'][callee.object.callee.property.name='toISOString'][callee.object.callee.object.type='NewExpression'][callee.object.callee.object.arguments.length=0][arguments.0.value=0][arguments.1.value=7]", message: ZONE },
   { selector: 'Literal[value=/^(Africa|America|Antarctica|Asia|Atlantic|Australia|Europe|Indian|Pacific)\\/[A-Z]/]', message: ZONE },
 ];
+// F16: RRULE-LINE (from test-ics-export.js, #761) keeps the one-prefix rule of an RRULE line
+// in server/services/recurrence.js: a template that puts `RRULE:` straight in front of an
+// expression has gone through rruleValue()/rruleLine() inside the same template. Silent: rule
+// text after the colon (`RRULE:FREQ=YEARLY;BYMONTH=${m}`). Blind: the prefix in a variable,
+// string concatenation (`'RRULE:' + x`), a value normalised before and passed in a variable.
+const RRULE = 'RRULE-LINE: an RRULE line is built by rruleValue()/rruleLine() from server/services/recurrence.js, which strips a second RRULE: prefix (#761).';
+const RRULE_SELECTORS = [
+  { selector: "TemplateLiteral:has(TemplateElement[tail=false][value.raw=/RRULE:$/]):not(:has(CallExpression:matches([callee.name=/^rrule(Value|Line)$/], [callee.property.name=/^rrule(Value|Line)$/])))", message: RRULE },
+];
+// F16: CASE-REASONS (from test-openapi-reasons.js) keeps withCaseReasons() in
+// server/openapi/helpers.js: no path module defines its own or imports it from elsewhere.
+// Blind: a copy under another name.
+const CASE_REASONS = "CASE-REASONS: withCaseReasons() lives once, in server/openapi/helpers.js; import it from '../helpers.js'.";
+const CASE_REASONS_SELECTORS = [
+  { selector: "FunctionDeclaration[id.name='withCaseReasons']", message: CASE_REASONS },
+  { selector: "VariableDeclarator[id.name='withCaseReasons']", message: CASE_REASONS },
+  { selector: "ImportDeclaration:not([source.value='../helpers.js']) > ImportSpecifier[imported.name='withCaseReasons']", message: CASE_REASONS },
+];
+// F16: the server text guards of phase 2 as pattern rules, each named after what it keeps.
+// CAL-COLOR-HOME (test-caldav-calendar-meta.js): normalizeCalColor() lives once, in
+// server/utils/calendar-meta.js; two copies were why one bug stood in two places.
+const CAL_COLOR = 'CAL-COLOR-HOME: normalizeCalColor() lives once, in server/utils/calendar-meta.js; import it.';
+const CAL_COLOR_SELECTORS = [
+  { selector: "FunctionDeclaration[id.name='normalizeCalColor']", message: CAL_COLOR },
+  { selector: "VariableDeclarator[id.name='normalizeCalColor']", message: CAL_COLOR },
+];
+// CAL-NAME-TRIM (same suite): a calendar's display name is read through calendarDisplayName(),
+// which trims; `x.displayName || fallback` keeps a name of blanks. Holds in the five services
+// that read CalDAV/CardDAV collections (outlook-calendar.js reads a Graph profile, not one).
+const CAL_NAME = 'CAL-NAME-TRIM: read a collection name through calendarDisplayName() from server/utils/calendar-meta.js; `displayName ||` keeps a name of blanks.';
+const CAL_NAME_SELECTORS = [
+  { selector: "LogicalExpression[operator='||']:matches([left.property.name='displayName'], [left.expression.property.name='displayName'])", message: CAL_NAME },
+];
+const CAL_NAME_FILES = ['server/services/caldav-sync.js', 'server/services/apple-calendar.js', 'server/services/caldav-reminders-sync.js', 'server/services/caldav-outbound.js', 'server/services/cardav-sync.js'];
+// CALDAV-CLIENT (test-caldav-object-urls.js): only server/utils/caldav-client.js builds a
+// tsdav CalDAV client, and createCalDAVClient() hands it through withCalendarObjectUrlFilter();
+// without the wrapper tsdav's `.ics` default drops objects with other URLs. Blind: the
+// account type held in a variable, a client built by another tsdav entry point.
+const CALDAV_CLIENT = "CALDAV-CLIENT: a CalDAV client comes from createCalDAVClient() in server/utils/caldav-client.js, which applies the object URL filter.";
+const CALDAV_CLIENT_SELECTORS = [
+  { selector: "Property:matches([key.name='defaultAccountType'], [key.value='defaultAccountType'])[value.value='caldav']", message: CALDAV_CLIENT },
+];
+const CALDAV_WRAP = 'CALDAV-WRAP: createCalDAVClient() hands its client through withCalendarObjectUrlFilter(); without it tsdav keeps only `.ics` object URLs.';
+const CALDAV_WRAP_SELECTORS = [
+  { selector: "FunctionDeclaration[id.name='createCalDAVClient']:not(:has(CallExpression[callee.name='withCalendarObjectUrlFilter']))", message: CALDAV_WRAP },
+];
+// STORAGE-REDOS (test-document-storage.js): a regex that strips a trailing run (`\/+$`,
+// `-+$`) is CodeQL's js/polynomial-redos in server/services/document-storage.js;
+// trimTrailingSlashes() and the single-dash edge of slug() replaced them.
+const STORAGE_REDOS = 'STORAGE-REDOS: a regex that strips a trailing run (`\\/+$`, `-+$`) backtracks quadratically (CodeQL js/polynomial-redos); use trimTrailingSlashes() or collapse the run first.';
+const STORAGE_REDOS_SELECTORS = [
+  { selector: 'Literal[regex.pattern=/(\\\\\\/|-)\\+\\$/]', message: STORAGE_REDOS },
+];
+// UPLOAD-LIMIT (test-upload-limit.js): the upload limit comes from MAX_UPLOAD_MB
+// (server/utils/upload-limit.js, public/utils/upload-limit.js); a `5 * 1024 * 1024` of its own
+// bypasses it, and a message with a fixed megabyte number tells another limit than the
+// server takes. The numbers that limit something else stand as exceptions.
+const UPLOAD_LIMIT = 'UPLOAD-LIMIT: the upload limit comes from MAX_UPLOAD_MB (utils/upload-limit.js); a 5 * 1024 * 1024 of its own or a fixed megabyte number in a message tells another limit than the server takes.';
+const MB_TEXT = '/\\b(max|maximum|hoechstens|höchstens)\\b.{0,20}\\b\\d+\\s*MB/i';
+const UPLOAD_LIMIT_SELECTORS = [
+  { selector: "BinaryExpression[operator='*'][right.value=1024][left.type='BinaryExpression'][left.operator='*'][left.left.value=5][left.right.value=1024]", message: UPLOAD_LIMIT },
+  { selector: `Literal[value=${MB_TEXT}]`, message: UPLOAD_LIMIT },
+  { selector: `TemplateElement[value.raw=${MB_TEXT}]`, message: UPLOAD_LIMIT },
+];
+// NODE-VERSION (test-node-runtime.js): the runtime gate reads the supported Node versions
+// from package.json `engines`; a version spelled out in the gate drifts from it.
+const NODE_VERSION = 'NODE-VERSION: the runtime gate reads the supported versions from package.json engines; no Node version of its own.';
+const NODE_VERSION_SELECTORS = [
+  { selector: 'Literal[value=/\\b\\d+\\.\\d+\\.\\d+\\b/]', message: NODE_VERSION },
+  { selector: 'TemplateElement[value.raw=/\\b\\d+\\.\\d+\\.\\d+\\b/]', message: NODE_VERSION },
+];
+const NODE_VERSION_FILES = ['server/utils/node-runtime.js', 'server/utils/sqlite-driver.js', 'server/utils/require-supported-runtime.js'];
+// SESSION-USERID (test-auth-userid.js): a route reads the actor as req.authUserId, which an
+// API token sets too; bare req.session.userId is empty under token auth. The fallback
+// `req.authUserId || req.session.userId` is the one allowed form. Blind, like the text guard
+// it replaces: an optional chain (`req.session?.userId`), `const { userId } = req.session`.
+const SESSION_USERID = 'SESSION-USERID: a route reads the actor as req.authUserId (set by session and API token); bare req.session.userId is empty under token auth.';
+const SESSION_USERID_SELECTORS = [
+  { selector: "MemberExpression[optional=false][property.name='userId'][object.type='MemberExpression'][object.property.name='session'][object.object.name='req']:not(LogicalExpression[operator='||'][left.property.name='authUserId'] > MemberExpression.right)", message: SESSION_USERID },
+];
+// HEALTH-SCOPE (test-health-structure.js, #884): the health routes scope a child row through
+// writableChild()/writableClause(); a hand-written `<alias>.user_id = ?` drops the care
+// relation (#584) without a sound.
+const HEALTH_SCOPE = 'HEALTH-SCOPE: scope a health row through writableChild()/writableClause() from server/routes/health/; a hand-written <alias>.user_id = ? drops the care relation (#584).';
+const PARENT_SCOPE = '/\\b[a-z][a-z0-9_]*\\.user_id\\s*=\\s*\\?/';
+const HEALTH_SCOPE_SELECTORS = [
+  { selector: `Literal[value=${PARENT_SCOPE}]`, message: HEALTH_SCOPE },
+  { selector: `TemplateElement[value.raw=${PARENT_SCOPE}]`, message: HEALTH_SCOPE },
+];
+// MEMBER-ORDER (test-member-order-guard.js, #1644): a list of people is ordered by the
+// household's member order, memberOrderSql() from server/services/household-members.js; an
+// ORDER BY that names display_name on its own reshuffles the family. The places that order
+// something else than members stand in lint-baseline-reasons.json with their reason.
+// Seen: ORDER BY and display_name in one string or one template part, also over a comma
+// continued on the next line. Blind: display_name in a later template part than ORDER BY
+// (`ORDER BY ${x}, u.display_name`), a column alias, SQL from pieces.
+const MEMBER_ORDER = 'MEMBER-ORDER: a list of people is ordered by memberOrderSql() from server/services/household-members.js (#1644); a place that orders something else stands in lint-baseline-reasons.json with its reason.';
+const NAME_ORDER = '/ORDER\\s+BY\\b[^\\n]*\\bdisplay_name\\b|ORDER\\s+BY\\b[^\\n]*,\\s*\\n[^\\n]*\\bdisplay_name\\b/i';
+const MEMBER_ORDER_SELECTORS = [
+  { selector: `Literal[value=${NAME_ORDER}]`, message: MEMBER_ORDER },
+  { selector: `TemplateElement[value.raw=${NAME_ORDER}]`, message: MEMBER_ORDER },
+];
+// ACCOUNT-ACTIVE (test-user-traces-guard.js, #1381): "is this account active" is
+// activeAccountSql() from server/services/account-state.js; the column deactivated_at is
+// named only there, in user-removal.js and the migrations, and as the field of the user
+// answer and its documentation (listed in lint-baseline-reasons.json with their counts).
+const ACCOUNT_ACTIVE = 'ACCOUNT-ACTIVE: ask activeAccountSql() from server/services/account-state.js whether an account is active; deactivated_at is named only there and in user-removal.js (a field of an answer stands in lint-baseline-reasons.json).';
+const ACCOUNT_ACTIVE_SELECTORS = [
+  { selector: 'Literal[value=/deactivated_at/]', message: ACCOUNT_ACTIVE },
+  { selector: 'TemplateElement[value.raw=/deactivated_at/]', message: ACCOUNT_ACTIVE },
+  { selector: ':matches(Identifier, PrivateIdentifier)[name=/deactivated_at/]', message: ACCOUNT_ACTIVE },
+];
+// DRIVER-GATE (test-node-runtime.js): outside test/, only server/utils/sqlite-driver.js loads
+// the database driver; it checks the Node-API before the native module is evaluated (a too old
+// runtime crashes with a segfault and no line). Seen: import, export from, import(), require(),
+// each with a subpath (`<driver>/darwin-arm64`). Blind: the name built from pieces, createRequire
+// under another name. A type import in JSDoc is a comment and stays silent.
+const DRIVER_GATE = 'DRIVER-GATE: only server/utils/sqlite-driver.js loads better-sqlite3-multiple-ciphers, after the Node-API check; import Database from there.';
+const DRIVER_NAME = '/^better-sqlite3-multiple-ciphers(\\/|$)/';
+const DRIVER_GATE_SELECTORS = [
+  { selector: `:matches(ImportDeclaration, ExportNamedDeclaration, ExportAllDeclaration, ImportExpression)[source.value=${DRIVER_NAME}]`, message: DRIVER_GATE },
+  { selector: `CallExpression[callee.name='require'][arguments.0.value=${DRIVER_NAME}]`, message: DRIVER_GATE },
+];
+// F16, SQL text of one template literal (the whole template, its parts and what it calls):
+// BOOKED-ONLY (test-budget-structure.js): a sum over budget_entries leaves out the expected
+// (pending) bookings through bookedOnly() from server/routes/budget/helpers.js, or says
+// is_pending = 0 / = 1 (the pending figure itself) in its own text. Blind: SQL from pieces.
+const BOOKED = 'BOOKED-ONLY: a sum over budget_entries leaves out pending bookings: add bookedOnly() from server/routes/budget/helpers.js (or is_pending = 0 in the same statement).';
+const BOOKED_SELECTORS = [
+  { selector: "TemplateLiteral:has(TemplateElement[value.raw=/\\bFROM\\s+budget_entries\\b/i]):has(TemplateElement[value.raw=/\\bSUM\\s*\\(/i]):not(:has(CallExpression:matches([callee.name='bookedOnly'], [callee.property.name='bookedOnly']))):not(:has(TemplateElement[value.raw=/is_pending\\s*=\\s*[01]/]))", message: BOOKED },
+  { selector: 'Literal[value=/\\bFROM\\s+budget_entries\\b/i][value=/\\bSUM\\s*\\(/i]:not([value=/is_pending\\s*=\\s*[01]/])', message: BOOKED },
+];
+const BOOKED_FILES = ['server/routes/budget/entries.js', 'server/routes/budget/stats.js', 'server/routes/budget/plans.js', 'server/routes/budget/helpers.js', 'server/services/budget-slices.ts'];
+// PENDING-LITERAL (same suite): the budget routes filter pending bookings through bookedOnly(),
+// one source; a literal `AND is_pending = 0` there is a second one (a SET is a write, silent).
+const PENDING = 'PENDING-LITERAL: the budget routes leave out pending bookings through bookedOnly() from server/routes/budget/helpers.js, not a literal is_pending = 0.';
+const PENDING_RE = '/\\b(AND|WHERE)\\s+(\\w+\\.)?is_pending\\s*=\\s*0\\b/i';
+const PENDING_SELECTORS = [
+  { selector: `Literal[value=${PENDING_RE}]`, message: PENDING },
+  { selector: `TemplateElement[value.raw=${PENDING_RE}]`, message: PENDING },
+];
+// CAL-COLOR-GATE (test-calendar-inherited-color.js, #899): an inbound sync keeps a colour the
+// user picked through `CASE WHEN color_modified = 0 THEN ? ELSE color END`; user_modified is
+// set by every edit, so a title edit froze the colour.
+const COLOR_GATE = 'CAL-COLOR-GATE: the inbound colour gate hangs on color_modified (#899); user_modified is set by every edit and freezes the colour.';
+const COLOR_GATE_RE = '/CASE\\s+WHEN\\s+(?!color_modified\\b)\\w+\\s*=\\s*0\\s+THEN\\s+\\?\\s+ELSE\\s+color\\s+END/i';
+const COLOR_GATE_SELECTORS = [
+  { selector: `Literal[value=${COLOR_GATE_RE}]`, message: COLOR_GATE },
+  { selector: `TemplateElement[value.raw=${COLOR_GATE_RE}]`, message: COLOR_GATE },
+];
+// CAL-COLOR-OWN (same suite, #891): an import path does not write the inherited calendar or
+// subscription colour into calendar_events.color: `x.color || <something>Color`. The colour a
+// person chose for one import (`fallbackColor`, importToLocal) is the one exception. Holds in
+// the four services that import events.
+const COLOR_OWN = 'CAL-COLOR-OWN: the inherited calendar colour does not go into calendar_events.color (#891); leave it null and let cal_color carry it.';
+const COLOR_OWN_SELECTORS = [
+  { selector: "LogicalExpression[operator='||'][left.property.name='color']:matches([right.name=/([Cc]olor|COLOR)$/], [right.property.name=/([Cc]olor|COLOR)$/]):not([right.name='fallbackColor'])", message: COLOR_OWN },
+];
+const COLOR_OWN_FILES = ['server/services/caldav-sync.js', 'server/services/apple-calendar.js', 'server/services/google-calendar.js', 'server/services/ics-subscription.js'];
+// CAL-COLOR-READ (same suite): every cal_color a read path delivers reads both pots,
+// COALESCE(ec.color, isub.color): ICS subscriptions have no external_calendars row.
+const COLOR_READ = 'CAL-COLOR-READ: cal_color is COALESCE(ec.color, isub.color); subscription events have no external_calendars row and lose their colour otherwise.';
+const COLOR_READ_RE = '/(?<!COALESCE\\(ec\\.color,\\s*isub\\.color\\)\\s*)\\bAS\\s+cal_color\\b/';
+const COLOR_READ_SELECTORS = [
+  { selector: `Literal[value=${COLOR_READ_RE}]`, message: COLOR_READ },
+  { selector: `TemplateElement[value.raw=${COLOR_READ_RE}]`, message: COLOR_READ },
+];
+// SERIES-AUTHORED (test-own-series-origin.js): every INSERT INTO calendar_events says who wrote
+// start and rule: series_authored, or it is an inbound copy that names its source as a literal
+// ('google', 'caldav', 'apple', 'ics') and leaves the mark out. Blind: SQL from pieces, the
+// source bound as a parameter (then series_authored is required).
+const SERIES = 'SERIES-AUTHORED: an INSERT INTO calendar_events names series_authored, or is an inbound copy with its source literal and without it.';
+const SERIES_INSERT = "TemplateElement[value.raw=/INSERT(\\s+OR\\s+\\w+)?\\s+INTO\\s+calendar_events\\b/i]";
+const SERIES_MARK = "TemplateElement[value.raw=/\\bseries_authored\\b/]";
+const SERIES_INBOUND = "TemplateElement[value.raw=/'(google|caldav|apple|ics)'/]";
+const SERIES_SELECTORS = [
+  { selector: `TemplateLiteral:has(${SERIES_INSERT}):not(:has(${SERIES_MARK})):not(:has(${SERIES_INBOUND}))`, message: SERIES },
+  { selector: `TemplateLiteral:has(${SERIES_INSERT}):has(${SERIES_MARK}):has(${SERIES_INBOUND})`, message: SERIES },
+];
+// SYNC-WIRING (test-caldav-sync.js, #508): runSync() in server/index.js calls every sync
+// service; caldav-sync.js was never wired, and its calendars synced only by hand while the log
+// said "Auto-sync active". One selector per service, each reports runSync() when the call is
+// missing. A new service is a new selector here.
+const SYNC_WIRING = 'SYNC-WIRING: runSync() in server/index.js calls every sync service (#508); a service it does not call never syncs on its own.';
+const SYNC_SERVICES = ['googleCalendar', 'appleCalendar', 'icsSubscription', 'caldavSync', 'caldavReminders', 'carddavSync', 'holidays'];
+const SYNC_WIRING_SELECTORS = SYNC_SERVICES.map((name) => ({
+  selector: `FunctionDeclaration[id.name='runSync']:not(:has(CallExpression[callee.object.name='${name}'][callee.property.name='sync']))`,
+  message: `${SYNC_WIRING} Missing: ${name}.sync().`,
+}));
+// CAL-SELECTION (test-caldav-reminders.js, #617): every INSERT INTO caldav_calendar_selection
+// sits in a loop over eventCalendars(); a task-only list offered as an event target otherwise.
+const CAL_SELECTION = 'CAL-SELECTION: the calendar selection takes VEVENT collections only: write it in a loop over eventCalendars() (#617).';
+const CAL_SELECTION_RE = '/INSERT\\s+(OR\\s+\\w+\\s+)?INTO\\s+caldav_calendar_selection\\b/i';
+const CAL_SELECTION_SELECTORS = [
+  { selector: `:matches(Literal[value=${CAL_SELECTION_RE}], TemplateElement[value.raw=${CAL_SELECTION_RE}]):not(ForOfStatement[right.type='CallExpression'][right.callee.name='eventCalendars'] *)`, message: CAL_SELECTION },
+];
+// NOTE-NAME-LIMIT (test-note-categories.js): the server checks a note category name against
+// NOTE_CATEGORY_NAME_MAX_LENGTH from public/utils/note-category-name.js, the one number the
+// form uses as well; an 80 of its own in server/services/note-categories.js drifts from it.
+const NOTE_NAME = 'NOTE-NAME-LIMIT: the name limit is NOTE_CATEGORY_NAME_MAX_LENGTH from public/utils/note-category-name.js, shared with the form; no number of its own.';
+const NOTE_NAME_SELECTORS = [
+  { selector: 'Literal[value=80]', message: NOTE_NAME },
+  { selector: ':matches(Literal[value=/\\b80\\b/], TemplateElement[value.raw=/\\b80\\b/])', message: NOTE_NAME },
+];
+// UPLOAD-CONTENT (test-file-signature.js): a route that takes a data URL (a `data:image/` or
+// `;base64,` text or regex, an ALLOWED_MIME list) checks the bytes against the declared type:
+// it calls contentMatchesMime(), dataUrlContentMatches() or readDataUrlFile(). Reported once per
+// file, on its first line. Blind: a check in a helper of another name.
+const UPLOAD_CONTENT = 'UPLOAD-CONTENT: a route that takes a data URL checks its bytes: call readDataUrlFile() or contentMatchesMime() from server/utils/file-signature.js.';
+const UPLOAD_TEXT = '/data:image\\/|;base64,/';
+const UPLOAD_CONTENT_SELECTORS = [
+  { selector: `Program:has(:matches(Literal[value=${UPLOAD_TEXT}], Literal[regex.pattern=/data:image|data:\\(\\[\\^|;base64,/], TemplateElement[value.raw=${UPLOAD_TEXT}], Identifier[name=/ALLOWED_MIME/])):not(:has(CallExpression[arguments.length>0]:matches([callee.name=/^(contentMatchesMime|dataUrlContentMatches|readDataUrlFile)$/], [callee.property.name=/^(contentMatchesMime|dataUrlContentMatches|readDataUrlFile)$/])))`, message: UPLOAD_CONTENT },
+];
+// SSRF-BOUND (test-ssrf.js): the modules that fetch a stored or operator-set URL go through
+// server/utils/ssrf.js (isBlockedAddress or createGuardedLookup). Reported on the first line of
+// such a module without the import or without a call. Blind: a new module of that kind (add it).
+const SSRF = 'SSRF-BOUND: a module that fetches a stored URL imports server/utils/ssrf.js and checks the address with isBlockedAddress() or createGuardedLookup().';
+const SSRF_SELECTORS = [
+  { selector: "Program:not(:has(ImportDeclaration[source.value=/(^|\\/)utils\\/ssrf\\.js$/]))", message: SSRF },
+  { selector: "Program:not(:has(CallExpression:matches([callee.name=/^(isBlockedAddress|createGuardedLookup)$/], [callee.property.name=/^(isBlockedAddress|createGuardedLookup)$/])))", message: SSRF },
+];
+const SSRF_FILES = ['server/services/document-storage.js', 'server/services/ics-subscription.js', 'server/services/subscription-logo.js', 'server/services/recipe-providers/mealie.js', 'server/services/recipe-providers/tandoor.js', 'server/services/waste-url-source.js', 'server/services/gravatar.js'];
 // The schema and its migrations write SQL that is frozen once applied.
 const SCHEMA_HOME = ['server/db.js', 'server/migrations/**'];
 
@@ -330,6 +552,7 @@ export const RULES = [
   { rule: 'tx-await-inside', tag: 'TX-AWAIT-INSIDE', on: null, selectors: TX_AWAIT_SELECTORS },
   { rule: 'tx-manual', tag: 'TX-MANUAL', on: null, selectors: TX_MANUAL_SELECTORS },
   { rule: 'error-text', tag: 'ERROR-TEXT', on: null, selectors: ERROR_TEXT_SELECTORS },
+  { rule: 'driver-gate', tag: 'DRIVER-GATE', on: null, selectors: DRIVER_GATE_SELECTORS },
   { rule: 'channel-send', tag: 'CHANNEL-SEND', on: SERVER, selectors: CHANNEL_SELECTORS },
   { rule: 'push-send-user', tag: 'PUSH-SEND', on: SERVER, selectors: [PUSH_SELECTOR] },
   { rule: 'push-send-web', tag: 'PUSH-SEND', on: SERVER, selectors: [WEBPUSH_SELECTOR] },
@@ -340,6 +563,30 @@ export const RULES = [
   { rule: 'tx-driver', tag: 'TX-DRIVER', on: SERVER, selectors: [TX_DRIVER_SELECTOR] },
   { rule: 'doc-content', tag: 'DOC-CONTENT', on: SERVER, selectors: DOC_CONTENT_SELECTORS },
   { rule: 'household-zone', tag: 'HOUSEHOLD-ZONE', on: SERVER, selectors: ZONE_SELECTORS },
+  { rule: 'rrule-line', tag: 'RRULE-LINE', on: SERVER, selectors: RRULE_SELECTORS },
+  { rule: 'case-reasons', tag: 'CASE-REASONS', on: ['server/openapi/paths/**'], selectors: CASE_REASONS_SELECTORS },
+  { rule: 'cal-color-home', tag: 'CAL-COLOR-HOME', on: SERVER, selectors: CAL_COLOR_SELECTORS },
+  { rule: 'cal-name-trim', tag: 'CAL-NAME-TRIM', on: CAL_NAME_FILES, selectors: CAL_NAME_SELECTORS },
+  { rule: 'caldav-client', tag: 'CALDAV-CLIENT', on: SERVER, selectors: CALDAV_CLIENT_SELECTORS },
+  { rule: 'caldav-wrap', tag: 'CALDAV-WRAP', on: ['server/utils/caldav-client.js'], selectors: CALDAV_WRAP_SELECTORS },
+  { rule: 'storage-redos', tag: 'STORAGE-REDOS', on: ['server/services/document-storage.js'], selectors: STORAGE_REDOS_SELECTORS },
+  { rule: 'upload-limit', tag: 'UPLOAD-LIMIT', on: ['server/**', 'public/**'], selectors: UPLOAD_LIMIT_SELECTORS },
+  { rule: 'node-version', tag: 'NODE-VERSION', on: NODE_VERSION_FILES, selectors: NODE_VERSION_SELECTORS },
+  { rule: 'session-userid', tag: 'SESSION-USERID', on: ['server/routes/**'], selectors: SESSION_USERID_SELECTORS },
+  { rule: 'health-scope', tag: 'HEALTH-SCOPE', on: ['server/routes/health/**'], selectors: HEALTH_SCOPE_SELECTORS },
+  { rule: 'member-order', tag: 'MEMBER-ORDER', on: SERVER, selectors: MEMBER_ORDER_SELECTORS },
+  { rule: 'booked-only', tag: 'BOOKED-ONLY', on: BOOKED_FILES, selectors: BOOKED_SELECTORS },
+  { rule: 'pending-literal', tag: 'PENDING-LITERAL', on: ['server/routes/budget/entries.js', 'server/routes/budget/stats.js', 'server/routes/budget/plans.js'], selectors: PENDING_SELECTORS },
+  { rule: 'cal-color-gate', tag: 'CAL-COLOR-GATE', on: SERVER, selectors: COLOR_GATE_SELECTORS },
+  { rule: 'cal-color-own', tag: 'CAL-COLOR-OWN', on: COLOR_OWN_FILES, selectors: COLOR_OWN_SELECTORS },
+  { rule: 'cal-color-read', tag: 'CAL-COLOR-READ', on: SERVER, selectors: COLOR_READ_SELECTORS },
+  { rule: 'series-authored', tag: 'SERIES-AUTHORED', on: SERVER, selectors: SERIES_SELECTORS },
+  { rule: 'sync-wiring', tag: 'SYNC-WIRING', on: ['server/index.js'], selectors: SYNC_WIRING_SELECTORS },
+  { rule: 'cal-selection', tag: 'CAL-SELECTION', on: SERVER, selectors: CAL_SELECTION_SELECTORS },
+  { rule: 'note-name-limit', tag: 'NOTE-NAME-LIMIT', on: ['server/services/note-categories.js'], selectors: NOTE_NAME_SELECTORS },
+  { rule: 'upload-content', tag: 'UPLOAD-CONTENT', on: ['server/routes/**'], selectors: UPLOAD_CONTENT_SELECTORS },
+  { rule: 'ssrf-bound', tag: 'SSRF-BOUND', on: SSRF_FILES, selectors: SSRF_SELECTORS },
+  { rule: 'account-active', tag: 'ACCOUNT-ACTIVE', on: SERVER, selectors: ACCOUNT_ACTIVE_SELECTORS },
   { rule: 'sync-only', tag: 'SYNC-ONLY', on: SYNC_HOME, selectors: SYNC_SELECTORS },
   { rule: 'db-singleton', tag: 'DB-SINGLETON', on: DB_HOME, selectors: [DB_SELECTOR] },
 ];
@@ -355,11 +602,19 @@ const RIGHTS_RULES = ['rights-sql', 'rights-module', 'rights-row'];
 export function exceptions(senders) {
   return [
     { files: ['server/utils/timezone.js'], off: ['utc-day-key', 'household-zone'] },
+    { files: ['server/services/recurrence.js'], off: ['rrule-line'] },
+    { files: ['server/utils/calendar-meta.js'], off: ['cal-color-home'] },
+    // Tests load the driver on purpose; the gate is its one door.
+    { files: ['test/**', 'server/utils/sqlite-driver.js'], off: ['driver-gate'] },
+    { files: ['server/services/account-state.js', 'server/services/user-removal.js'], off: ['account-active'] },
+    { files: ['server/utils/caldav-client.js'], off: ['caldav-client'] },
+    // What limits something else than an upload, and the two homes of the limit.
+    { files: ['server/mcp/tools.js', 'server/services/subscription-logo.js', 'server/utils/upload-limit.js', 'public/utils/upload-limit.js', 'public/utils/avatar-crop.js', 'server/routes/backup.js'], off: ['upload-limit'] },
     { files: [CHANNEL_DELIVERY], off: ['channel-send'] },
     { files: senders, off: ['push-send-user'] },
     { files: [PUSH_SERVICE], off: ['push-send-user', 'push-send-web'] },
     { files: RIGHTS_HOME, off: RIGHTS_RULES },
-    { files: SCHEMA_HOME, off: [...RIGHTS_RULES, 'sql-in-list', 'doc-content'] },
+    { files: SCHEMA_HOME, off: [...RIGHTS_RULES, 'sql-in-list', 'doc-content', 'member-order', 'account-active', 'cal-color-gate', 'cal-color-read', 'series-authored', 'cal-selection'] },
     { files: SYNC_EXEMPT, off: ['sync-only'] },
   ];
 }

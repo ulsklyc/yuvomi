@@ -107,6 +107,17 @@
         "selector": ":matches(:matches(:matches(VariableDeclarator, AssignmentExpression, AssignmentPattern), :matches(VariableDeclarator, AssignmentExpression, AssignmentPattern) > *, :matches(VariableDeclarator, AssignmentExpression, AssignmentPattern) > * > *, :matches(VariableDeclarator, AssignmentExpression, AssignmentPattern) > * > * > *, :matches(VariableDeclarator, AssignmentExpression, AssignmentPattern) > * > * > * > *, :matches(VariableDeclarator, AssignmentExpression, AssignmentPattern) > * > * > * > * > *, :matches(VariableDeclarator, AssignmentExpression, AssignmentPattern) > * > * > * > * > * > *, :matches(VariableDeclarator, AssignmentExpression, AssignmentPattern) > * > * > * > * > * > * > *, :matches(VariableDeclarator, AssignmentExpression, AssignmentPattern) > * > * > * > * > * > * > * > *, :matches(VariableDeclarator, AssignmentExpression, AssignmentPattern) > * > * > * > * > * > * > * > * > *, :matches(VariableDeclarator, AssignmentExpression, AssignmentPattern) > * > * > * > * > * > * > * > * > * > *, :matches(VariableDeclarator, AssignmentExpression, AssignmentPattern) > * > * > * > * > * > * > * > * > * > * > *) > :matches(MemberExpression:matches([property.name=/^(message|stack)$/], [property.value=/^(message|stack)$/]):matches([object.name=/^([\\w$]*[eE]rr(or)?|e|ex|exc|cause|failure)$/], [object.type='MemberExpression'][object.property.name=/^([\\w$]*[eE]rr(or)?|e|ex|exc|cause|failure)$/]):not(BinaryExpression[operator=/^[!=]==?$/] > *):not(BinaryExpression[operator=/^[!=]==?$/] > ChainExpression > *), :matches(CallExpression, NewExpression):matches([callee.name='String'], [callee.property.name='String'])[arguments.0.name=/^([\\w$]*[eE]rr(or)?|e|ex|exc|cause|failure)$/], CallExpression[callee.property.name='toString'][callee.object.name=/^([\\w$]*[eE]rr(or)?|e|ex|exc|cause|failure)$/], TemplateLiteral > Identifier[name=/^([\\w$]*[eE]rr(or)?|e|ex|exc|cause|failure)$/]):not(:matches(CallExpression, NewExpression):matches([callee.property.name=/^(json|send|end)$/], [arguments.0.name='res']) *):not(CallExpression[callee.object.name=/^(log|logger|console)$/] *), VariableDeclarator[init.name=/^([\\w$]*[eE]rr(or)?|e|ex|exc|cause|failure)$/] > ObjectPattern > Property[key.name=/^(message|stack)$/]):matches(:function:has(:matches(CallExpression, NewExpression):matches([callee.property.name=/^(json|send|end)$/][arguments.length>0], [arguments.0.name='res'][arguments.length>1])) *, Program:has(:matches(CallExpression, NewExpression):matches([callee.property.name=/^(json|send|end)$/][arguments.length>0], [arguments.0.name='res'][arguments.length>1])) *:not(:function *))",
         "message": "ERROR-TEXT: the text of an exception is read into a variable where a response is sent; log the error itself, and answer with a fixed English sentence plus `reason`; let an unexpected error reach the central error handler, or throw an HttpError for a 4xx the client may read."
       }
+    ],
+    "yv/driver-gate": [
+      "error",
+      {
+        "selector": ":matches(ImportDeclaration, ExportNamedDeclaration, ExportAllDeclaration, ImportExpression)[source.value=/^better-sqlite3-multiple-ciphers(\\/|$)/]",
+        "message": "DRIVER-GATE: only server/utils/sqlite-driver.js loads better-sqlite3-multiple-ciphers, after the Node-API check; import Database from there."
+      },
+      {
+        "selector": "CallExpression[callee.name='require'][arguments.0.value=/^better-sqlite3-multiple-ciphers(\\/|$)/]",
+        "message": "DRIVER-GATE: only server/utils/sqlite-driver.js loads better-sqlite3-multiple-ciphers, after the Node-API check; import Database from there."
+      }
     ]
   },
   "overrides": [
@@ -264,6 +275,254 @@
             "selector": "Literal[value=/^(Africa|America|Antarctica|Asia|Atlantic|Australia|Europe|Indian|Pacific)\\/[A-Z]/]",
             "message": "HOUSEHOLD-ZONE: the household zone is householdTimeZone(db) or todayKey(db) from server/utils/timezone.js; serverTimeZone() reads TZ only, a null skips the setting (a default parameter apart), a fixed zone literal no setting reaches, and new Date().toISOString().slice(0, 7) is the UTC month."
           }
+        ],
+        "yv/rrule-line": [
+          "error",
+          {
+            "selector": "TemplateLiteral:has(TemplateElement[tail=false][value.raw=/RRULE:$/]):not(:has(CallExpression:matches([callee.name=/^rrule(Value|Line)$/], [callee.property.name=/^rrule(Value|Line)$/])))",
+            "message": "RRULE-LINE: an RRULE line is built by rruleValue()/rruleLine() from server/services/recurrence.js, which strips a second RRULE: prefix (#761)."
+          }
+        ],
+        "yv/cal-color-home": [
+          "error",
+          {
+            "selector": "FunctionDeclaration[id.name='normalizeCalColor']",
+            "message": "CAL-COLOR-HOME: normalizeCalColor() lives once, in server/utils/calendar-meta.js; import it."
+          },
+          {
+            "selector": "VariableDeclarator[id.name='normalizeCalColor']",
+            "message": "CAL-COLOR-HOME: normalizeCalColor() lives once, in server/utils/calendar-meta.js; import it."
+          }
+        ],
+        "yv/caldav-client": [
+          "error",
+          {
+            "selector": "Property:matches([key.name='defaultAccountType'], [key.value='defaultAccountType'])[value.value='caldav']",
+            "message": "CALDAV-CLIENT: a CalDAV client comes from createCalDAVClient() in server/utils/caldav-client.js, which applies the object URL filter."
+          }
+        ],
+        "yv/upload-limit": [
+          "error",
+          {
+            "selector": "BinaryExpression[operator='*'][right.value=1024][left.type='BinaryExpression'][left.operator='*'][left.left.value=5][left.right.value=1024]",
+            "message": "UPLOAD-LIMIT: the upload limit comes from MAX_UPLOAD_MB (utils/upload-limit.js); a 5 * 1024 * 1024 of its own or a fixed megabyte number in a message tells another limit than the server takes."
+          },
+          {
+            "selector": "Literal[value=/\\b(max|maximum|hoechstens|höchstens)\\b.{0,20}\\b\\d+\\s*MB/i]",
+            "message": "UPLOAD-LIMIT: the upload limit comes from MAX_UPLOAD_MB (utils/upload-limit.js); a 5 * 1024 * 1024 of its own or a fixed megabyte number in a message tells another limit than the server takes."
+          },
+          {
+            "selector": "TemplateElement[value.raw=/\\b(max|maximum|hoechstens|höchstens)\\b.{0,20}\\b\\d+\\s*MB/i]",
+            "message": "UPLOAD-LIMIT: the upload limit comes from MAX_UPLOAD_MB (utils/upload-limit.js); a 5 * 1024 * 1024 of its own or a fixed megabyte number in a message tells another limit than the server takes."
+          }
+        ],
+        "yv/member-order": [
+          "error",
+          {
+            "selector": "Literal[value=/ORDER\\s+BY\\b[^\\n]*\\bdisplay_name\\b|ORDER\\s+BY\\b[^\\n]*,\\s*\\n[^\\n]*\\bdisplay_name\\b/i]",
+            "message": "MEMBER-ORDER: a list of people is ordered by memberOrderSql() from server/services/household-members.js (#1644); a place that orders something else stands in lint-baseline-reasons.json with its reason."
+          },
+          {
+            "selector": "TemplateElement[value.raw=/ORDER\\s+BY\\b[^\\n]*\\bdisplay_name\\b|ORDER\\s+BY\\b[^\\n]*,\\s*\\n[^\\n]*\\bdisplay_name\\b/i]",
+            "message": "MEMBER-ORDER: a list of people is ordered by memberOrderSql() from server/services/household-members.js (#1644); a place that orders something else stands in lint-baseline-reasons.json with its reason."
+          }
+        ],
+        "yv/cal-color-gate": [
+          "error",
+          {
+            "selector": "Literal[value=/CASE\\s+WHEN\\s+(?!color_modified\\b)\\w+\\s*=\\s*0\\s+THEN\\s+\\?\\s+ELSE\\s+color\\s+END/i]",
+            "message": "CAL-COLOR-GATE: the inbound colour gate hangs on color_modified (#899); user_modified is set by every edit and freezes the colour."
+          },
+          {
+            "selector": "TemplateElement[value.raw=/CASE\\s+WHEN\\s+(?!color_modified\\b)\\w+\\s*=\\s*0\\s+THEN\\s+\\?\\s+ELSE\\s+color\\s+END/i]",
+            "message": "CAL-COLOR-GATE: the inbound colour gate hangs on color_modified (#899); user_modified is set by every edit and freezes the colour."
+          }
+        ],
+        "yv/cal-color-read": [
+          "error",
+          {
+            "selector": "Literal[value=/(?<!COALESCE\\(ec\\.color,\\s*isub\\.color\\)\\s*)\\bAS\\s+cal_color\\b/]",
+            "message": "CAL-COLOR-READ: cal_color is COALESCE(ec.color, isub.color); subscription events have no external_calendars row and lose their colour otherwise."
+          },
+          {
+            "selector": "TemplateElement[value.raw=/(?<!COALESCE\\(ec\\.color,\\s*isub\\.color\\)\\s*)\\bAS\\s+cal_color\\b/]",
+            "message": "CAL-COLOR-READ: cal_color is COALESCE(ec.color, isub.color); subscription events have no external_calendars row and lose their colour otherwise."
+          }
+        ],
+        "yv/series-authored": [
+          "error",
+          {
+            "selector": "TemplateLiteral:has(TemplateElement[value.raw=/INSERT(\\s+OR\\s+\\w+)?\\s+INTO\\s+calendar_events\\b/i]):not(:has(TemplateElement[value.raw=/\\bseries_authored\\b/])):not(:has(TemplateElement[value.raw=/'(google|caldav|apple|ics)'/]))",
+            "message": "SERIES-AUTHORED: an INSERT INTO calendar_events names series_authored, or is an inbound copy with its source literal and without it."
+          },
+          {
+            "selector": "TemplateLiteral:has(TemplateElement[value.raw=/INSERT(\\s+OR\\s+\\w+)?\\s+INTO\\s+calendar_events\\b/i]):has(TemplateElement[value.raw=/\\bseries_authored\\b/]):has(TemplateElement[value.raw=/'(google|caldav|apple|ics)'/])",
+            "message": "SERIES-AUTHORED: an INSERT INTO calendar_events names series_authored, or is an inbound copy with its source literal and without it."
+          }
+        ],
+        "yv/cal-selection": [
+          "error",
+          {
+            "selector": ":matches(Literal[value=/INSERT\\s+(OR\\s+\\w+\\s+)?INTO\\s+caldav_calendar_selection\\b/i], TemplateElement[value.raw=/INSERT\\s+(OR\\s+\\w+\\s+)?INTO\\s+caldav_calendar_selection\\b/i]):not(ForOfStatement[right.type='CallExpression'][right.callee.name='eventCalendars'] *)",
+            "message": "CAL-SELECTION: the calendar selection takes VEVENT collections only: write it in a loop over eventCalendars() (#617)."
+          }
+        ],
+        "yv/account-active": [
+          "error",
+          {
+            "selector": "Literal[value=/deactivated_at/]",
+            "message": "ACCOUNT-ACTIVE: ask activeAccountSql() from server/services/account-state.js whether an account is active; deactivated_at is named only there and in user-removal.js (a field of an answer stands in lint-baseline-reasons.json)."
+          },
+          {
+            "selector": "TemplateElement[value.raw=/deactivated_at/]",
+            "message": "ACCOUNT-ACTIVE: ask activeAccountSql() from server/services/account-state.js whether an account is active; deactivated_at is named only there and in user-removal.js (a field of an answer stands in lint-baseline-reasons.json)."
+          },
+          {
+            "selector": ":matches(Identifier, PrivateIdentifier)[name=/deactivated_at/]",
+            "message": "ACCOUNT-ACTIVE: ask activeAccountSql() from server/services/account-state.js whether an account is active; deactivated_at is named only there and in user-removal.js (a field of an answer stands in lint-baseline-reasons.json)."
+          }
+        ]
+      }
+    },
+    {
+      "files": [
+        "public/**"
+      ],
+      "rules": {
+        "yv/upload-limit": [
+          "error",
+          {
+            "selector": "BinaryExpression[operator='*'][right.value=1024][left.type='BinaryExpression'][left.operator='*'][left.left.value=5][left.right.value=1024]",
+            "message": "UPLOAD-LIMIT: the upload limit comes from MAX_UPLOAD_MB (utils/upload-limit.js); a 5 * 1024 * 1024 of its own or a fixed megabyte number in a message tells another limit than the server takes."
+          },
+          {
+            "selector": "Literal[value=/\\b(max|maximum|hoechstens|höchstens)\\b.{0,20}\\b\\d+\\s*MB/i]",
+            "message": "UPLOAD-LIMIT: the upload limit comes from MAX_UPLOAD_MB (utils/upload-limit.js); a 5 * 1024 * 1024 of its own or a fixed megabyte number in a message tells another limit than the server takes."
+          },
+          {
+            "selector": "TemplateElement[value.raw=/\\b(max|maximum|hoechstens|höchstens)\\b.{0,20}\\b\\d+\\s*MB/i]",
+            "message": "UPLOAD-LIMIT: the upload limit comes from MAX_UPLOAD_MB (utils/upload-limit.js); a 5 * 1024 * 1024 of its own or a fixed megabyte number in a message tells another limit than the server takes."
+          }
+        ]
+      }
+    },
+    {
+      "files": [
+        "test/**"
+      ],
+      "rules": {
+        "yv/driver-gate": "off"
+      }
+    },
+    {
+      "files": [
+        "server/utils/caldav-client.js"
+      ],
+      "rules": {
+        "yv/caldav-client": "off",
+        "yv/caldav-wrap": [
+          "error",
+          {
+            "selector": "FunctionDeclaration[id.name='createCalDAVClient']:not(:has(CallExpression[callee.name='withCalendarObjectUrlFilter']))",
+            "message": "CALDAV-WRAP: createCalDAVClient() hands its client through withCalendarObjectUrlFilter(); without it tsdav keeps only `.ics` object URLs."
+          }
+        ]
+      }
+    },
+    {
+      "files": [
+        "server/utils/node-runtime.js",
+        "server/utils/require-supported-runtime.js"
+      ],
+      "rules": {
+        "yv/node-version": [
+          "error",
+          {
+            "selector": "Literal[value=/\\b\\d+\\.\\d+\\.\\d+\\b/]",
+            "message": "NODE-VERSION: the runtime gate reads the supported versions from package.json engines; no Node version of its own."
+          },
+          {
+            "selector": "TemplateElement[value.raw=/\\b\\d+\\.\\d+\\.\\d+\\b/]",
+            "message": "NODE-VERSION: the runtime gate reads the supported versions from package.json engines; no Node version of its own."
+          }
+        ]
+      }
+    },
+    {
+      "files": [
+        "server/utils/sqlite-driver.js"
+      ],
+      "rules": {
+        "yv/driver-gate": "off",
+        "yv/node-version": [
+          "error",
+          {
+            "selector": "Literal[value=/\\b\\d+\\.\\d+\\.\\d+\\b/]",
+            "message": "NODE-VERSION: the runtime gate reads the supported versions from package.json engines; no Node version of its own."
+          },
+          {
+            "selector": "TemplateElement[value.raw=/\\b\\d+\\.\\d+\\.\\d+\\b/]",
+            "message": "NODE-VERSION: the runtime gate reads the supported versions from package.json engines; no Node version of its own."
+          }
+        ]
+      }
+    },
+    {
+      "files": [
+        "server/routes/**"
+      ],
+      "rules": {
+        "yv/session-userid": [
+          "error",
+          {
+            "selector": "MemberExpression[optional=false][property.name='userId'][object.type='MemberExpression'][object.property.name='session'][object.object.name='req']:not(LogicalExpression[operator='||'][left.property.name='authUserId'] > MemberExpression.right)",
+            "message": "SESSION-USERID: a route reads the actor as req.authUserId (set by session and API token); bare req.session.userId is empty under token auth."
+          }
+        ],
+        "yv/upload-content": [
+          "error",
+          {
+            "selector": "Program:has(:matches(Literal[value=/data:image\\/|;base64,/], Literal[regex.pattern=/data:image|data:\\(\\[\\^|;base64,/], TemplateElement[value.raw=/data:image\\/|;base64,/], Identifier[name=/ALLOWED_MIME/])):not(:has(CallExpression[arguments.length>0]:matches([callee.name=/^(contentMatchesMime|dataUrlContentMatches|readDataUrlFile)$/], [callee.property.name=/^(contentMatchesMime|dataUrlContentMatches|readDataUrlFile)$/])))",
+            "message": "UPLOAD-CONTENT: a route that takes a data URL checks its bytes: call readDataUrlFile() or contentMatchesMime() from server/utils/file-signature.js."
+          }
+        ]
+      }
+    },
+    {
+      "files": [
+        "server/index.js"
+      ],
+      "rules": {
+        "yv/sync-wiring": [
+          "error",
+          {
+            "selector": "FunctionDeclaration[id.name='runSync']:not(:has(CallExpression[callee.object.name='googleCalendar'][callee.property.name='sync']))",
+            "message": "SYNC-WIRING: runSync() in server/index.js calls every sync service (#508); a service it does not call never syncs on its own. Missing: googleCalendar.sync()."
+          },
+          {
+            "selector": "FunctionDeclaration[id.name='runSync']:not(:has(CallExpression[callee.object.name='appleCalendar'][callee.property.name='sync']))",
+            "message": "SYNC-WIRING: runSync() in server/index.js calls every sync service (#508); a service it does not call never syncs on its own. Missing: appleCalendar.sync()."
+          },
+          {
+            "selector": "FunctionDeclaration[id.name='runSync']:not(:has(CallExpression[callee.object.name='icsSubscription'][callee.property.name='sync']))",
+            "message": "SYNC-WIRING: runSync() in server/index.js calls every sync service (#508); a service it does not call never syncs on its own. Missing: icsSubscription.sync()."
+          },
+          {
+            "selector": "FunctionDeclaration[id.name='runSync']:not(:has(CallExpression[callee.object.name='caldavSync'][callee.property.name='sync']))",
+            "message": "SYNC-WIRING: runSync() in server/index.js calls every sync service (#508); a service it does not call never syncs on its own. Missing: caldavSync.sync()."
+          },
+          {
+            "selector": "FunctionDeclaration[id.name='runSync']:not(:has(CallExpression[callee.object.name='caldavReminders'][callee.property.name='sync']))",
+            "message": "SYNC-WIRING: runSync() in server/index.js calls every sync service (#508); a service it does not call never syncs on its own. Missing: caldavReminders.sync()."
+          },
+          {
+            "selector": "FunctionDeclaration[id.name='runSync']:not(:has(CallExpression[callee.object.name='carddavSync'][callee.property.name='sync']))",
+            "message": "SYNC-WIRING: runSync() in server/index.js calls every sync service (#508); a service it does not call never syncs on its own. Missing: carddavSync.sync()."
+          },
+          {
+            "selector": "FunctionDeclaration[id.name='runSync']:not(:has(CallExpression[callee.object.name='holidays'][callee.property.name='sync']))",
+            "message": "SYNC-WIRING: runSync() in server/index.js calls every sync service (#508); a service it does not call never syncs on its own. Missing: holidays.sync()."
+          }
         ]
       }
     },
@@ -310,6 +569,12 @@
         "yv/rights-row": "off",
         "yv/sql-in-list": "off",
         "yv/doc-content": "off",
+        "yv/member-order": "off",
+        "yv/cal-color-gate": "off",
+        "yv/cal-color-read": "off",
+        "yv/series-authored": "off",
+        "yv/cal-selection": "off",
+        "yv/account-active": "off",
         "yv/sync-only": [
           "error",
           {
@@ -374,11 +639,21 @@
     },
     {
       "files": [
-        "server/routes/tasks.js",
-        "server/routes/push.js"
+        "server/utils/calendar-meta.js"
       ],
       "rules": {
-        "yv/push-send-user": "off"
+        "yv/cal-color-home": "off"
+      }
+    },
+    {
+      "files": [
+        "server/mcp/tools.js",
+        "server/utils/upload-limit.js",
+        "public/utils/upload-limit.js",
+        "public/utils/avatar-crop.js"
+      ],
+      "rules": {
+        "yv/upload-limit": "off"
       }
     },
     {
@@ -389,6 +664,255 @@
         "yv/rights-sql": "off",
         "yv/rights-module": "off",
         "yv/rights-row": "off"
+      }
+    },
+    {
+      "files": [
+        "server/openapi/paths/**"
+      ],
+      "rules": {
+        "yv/case-reasons": [
+          "error",
+          {
+            "selector": "FunctionDeclaration[id.name='withCaseReasons']",
+            "message": "CASE-REASONS: withCaseReasons() lives once, in server/openapi/helpers.js; import it from '../helpers.js'."
+          },
+          {
+            "selector": "VariableDeclarator[id.name='withCaseReasons']",
+            "message": "CASE-REASONS: withCaseReasons() lives once, in server/openapi/helpers.js; import it from '../helpers.js'."
+          },
+          {
+            "selector": "ImportDeclaration:not([source.value='../helpers.js']) > ImportSpecifier[imported.name='withCaseReasons']",
+            "message": "CASE-REASONS: withCaseReasons() lives once, in server/openapi/helpers.js; import it from '../helpers.js'."
+          }
+        ]
+      }
+    },
+    {
+      "files": [
+        "server/services/caldav-sync.js",
+        "server/services/apple-calendar.js"
+      ],
+      "rules": {
+        "yv/cal-name-trim": [
+          "error",
+          {
+            "selector": "LogicalExpression[operator='||']:matches([left.property.name='displayName'], [left.expression.property.name='displayName'])",
+            "message": "CAL-NAME-TRIM: read a collection name through calendarDisplayName() from server/utils/calendar-meta.js; `displayName ||` keeps a name of blanks."
+          }
+        ],
+        "yv/cal-color-own": [
+          "error",
+          {
+            "selector": "LogicalExpression[operator='||'][left.property.name='color']:matches([right.name=/([Cc]olor|COLOR)$/], [right.property.name=/([Cc]olor|COLOR)$/]):not([right.name='fallbackColor'])",
+            "message": "CAL-COLOR-OWN: the inherited calendar colour does not go into calendar_events.color (#891); leave it null and let cal_color carry it."
+          }
+        ]
+      }
+    },
+    {
+      "files": [
+        "server/services/caldav-reminders-sync.js",
+        "server/services/caldav-outbound.js",
+        "server/services/cardav-sync.js"
+      ],
+      "rules": {
+        "yv/cal-name-trim": [
+          "error",
+          {
+            "selector": "LogicalExpression[operator='||']:matches([left.property.name='displayName'], [left.expression.property.name='displayName'])",
+            "message": "CAL-NAME-TRIM: read a collection name through calendarDisplayName() from server/utils/calendar-meta.js; `displayName ||` keeps a name of blanks."
+          }
+        ]
+      }
+    },
+    {
+      "files": [
+        "server/services/document-storage.js"
+      ],
+      "rules": {
+        "yv/storage-redos": [
+          "error",
+          {
+            "selector": "Literal[regex.pattern=/(\\\\\\/|-)\\+\\$/]",
+            "message": "STORAGE-REDOS: a regex that strips a trailing run (`\\/+$`, `-+$`) backtracks quadratically (CodeQL js/polynomial-redos); use trimTrailingSlashes() or collapse the run first."
+          }
+        ],
+        "yv/ssrf-bound": [
+          "error",
+          {
+            "selector": "Program:not(:has(ImportDeclaration[source.value=/(^|\\/)utils\\/ssrf\\.js$/]))",
+            "message": "SSRF-BOUND: a module that fetches a stored URL imports server/utils/ssrf.js and checks the address with isBlockedAddress() or createGuardedLookup()."
+          },
+          {
+            "selector": "Program:not(:has(CallExpression:matches([callee.name=/^(isBlockedAddress|createGuardedLookup)$/], [callee.property.name=/^(isBlockedAddress|createGuardedLookup)$/])))",
+            "message": "SSRF-BOUND: a module that fetches a stored URL imports server/utils/ssrf.js and checks the address with isBlockedAddress() or createGuardedLookup()."
+          }
+        ]
+      }
+    },
+    {
+      "files": [
+        "server/routes/health/**"
+      ],
+      "rules": {
+        "yv/health-scope": [
+          "error",
+          {
+            "selector": "Literal[value=/\\b[a-z][a-z0-9_]*\\.user_id\\s*=\\s*\\?/]",
+            "message": "HEALTH-SCOPE: scope a health row through writableChild()/writableClause() from server/routes/health/; a hand-written <alias>.user_id = ? drops the care relation (#584)."
+          },
+          {
+            "selector": "TemplateElement[value.raw=/\\b[a-z][a-z0-9_]*\\.user_id\\s*=\\s*\\?/]",
+            "message": "HEALTH-SCOPE: scope a health row through writableChild()/writableClause() from server/routes/health/; a hand-written <alias>.user_id = ? drops the care relation (#584)."
+          }
+        ]
+      }
+    },
+    {
+      "files": [
+        "server/routes/budget/entries.js",
+        "server/routes/budget/stats.js",
+        "server/routes/budget/plans.js"
+      ],
+      "rules": {
+        "yv/booked-only": [
+          "error",
+          {
+            "selector": "TemplateLiteral:has(TemplateElement[value.raw=/\\bFROM\\s+budget_entries\\b/i]):has(TemplateElement[value.raw=/\\bSUM\\s*\\(/i]):not(:has(CallExpression:matches([callee.name='bookedOnly'], [callee.property.name='bookedOnly']))):not(:has(TemplateElement[value.raw=/is_pending\\s*=\\s*[01]/]))",
+            "message": "BOOKED-ONLY: a sum over budget_entries leaves out pending bookings: add bookedOnly() from server/routes/budget/helpers.js (or is_pending = 0 in the same statement)."
+          },
+          {
+            "selector": "Literal[value=/\\bFROM\\s+budget_entries\\b/i][value=/\\bSUM\\s*\\(/i]:not([value=/is_pending\\s*=\\s*[01]/])",
+            "message": "BOOKED-ONLY: a sum over budget_entries leaves out pending bookings: add bookedOnly() from server/routes/budget/helpers.js (or is_pending = 0 in the same statement)."
+          }
+        ],
+        "yv/pending-literal": [
+          "error",
+          {
+            "selector": "Literal[value=/\\b(AND|WHERE)\\s+(\\w+\\.)?is_pending\\s*=\\s*0\\b/i]",
+            "message": "PENDING-LITERAL: the budget routes leave out pending bookings through bookedOnly() from server/routes/budget/helpers.js, not a literal is_pending = 0."
+          },
+          {
+            "selector": "TemplateElement[value.raw=/\\b(AND|WHERE)\\s+(\\w+\\.)?is_pending\\s*=\\s*0\\b/i]",
+            "message": "PENDING-LITERAL: the budget routes leave out pending bookings through bookedOnly() from server/routes/budget/helpers.js, not a literal is_pending = 0."
+          }
+        ]
+      }
+    },
+    {
+      "files": [
+        "server/routes/budget/helpers.js"
+      ],
+      "rules": {
+        "yv/booked-only": [
+          "error",
+          {
+            "selector": "TemplateLiteral:has(TemplateElement[value.raw=/\\bFROM\\s+budget_entries\\b/i]):has(TemplateElement[value.raw=/\\bSUM\\s*\\(/i]):not(:has(CallExpression:matches([callee.name='bookedOnly'], [callee.property.name='bookedOnly']))):not(:has(TemplateElement[value.raw=/is_pending\\s*=\\s*[01]/]))",
+            "message": "BOOKED-ONLY: a sum over budget_entries leaves out pending bookings: add bookedOnly() from server/routes/budget/helpers.js (or is_pending = 0 in the same statement)."
+          },
+          {
+            "selector": "Literal[value=/\\bFROM\\s+budget_entries\\b/i][value=/\\bSUM\\s*\\(/i]:not([value=/is_pending\\s*=\\s*[01]/])",
+            "message": "BOOKED-ONLY: a sum over budget_entries leaves out pending bookings: add bookedOnly() from server/routes/budget/helpers.js (or is_pending = 0 in the same statement)."
+          }
+        ]
+      }
+    },
+    {
+      "files": [
+        "server/services/google-calendar.js"
+      ],
+      "rules": {
+        "yv/cal-color-own": [
+          "error",
+          {
+            "selector": "LogicalExpression[operator='||'][left.property.name='color']:matches([right.name=/([Cc]olor|COLOR)$/], [right.property.name=/([Cc]olor|COLOR)$/]):not([right.name='fallbackColor'])",
+            "message": "CAL-COLOR-OWN: the inherited calendar colour does not go into calendar_events.color (#891); leave it null and let cal_color carry it."
+          }
+        ]
+      }
+    },
+    {
+      "files": [
+        "server/services/ics-subscription.js"
+      ],
+      "rules": {
+        "yv/cal-color-own": [
+          "error",
+          {
+            "selector": "LogicalExpression[operator='||'][left.property.name='color']:matches([right.name=/([Cc]olor|COLOR)$/], [right.property.name=/([Cc]olor|COLOR)$/]):not([right.name='fallbackColor'])",
+            "message": "CAL-COLOR-OWN: the inherited calendar colour does not go into calendar_events.color (#891); leave it null and let cal_color carry it."
+          }
+        ],
+        "yv/ssrf-bound": [
+          "error",
+          {
+            "selector": "Program:not(:has(ImportDeclaration[source.value=/(^|\\/)utils\\/ssrf\\.js$/]))",
+            "message": "SSRF-BOUND: a module that fetches a stored URL imports server/utils/ssrf.js and checks the address with isBlockedAddress() or createGuardedLookup()."
+          },
+          {
+            "selector": "Program:not(:has(CallExpression:matches([callee.name=/^(isBlockedAddress|createGuardedLookup)$/], [callee.property.name=/^(isBlockedAddress|createGuardedLookup)$/])))",
+            "message": "SSRF-BOUND: a module that fetches a stored URL imports server/utils/ssrf.js and checks the address with isBlockedAddress() or createGuardedLookup()."
+          }
+        ]
+      }
+    },
+    {
+      "files": [
+        "server/services/note-categories.js"
+      ],
+      "rules": {
+        "yv/note-name-limit": [
+          "error",
+          {
+            "selector": "Literal[value=80]",
+            "message": "NOTE-NAME-LIMIT: the name limit is NOTE_CATEGORY_NAME_MAX_LENGTH from public/utils/note-category-name.js, shared with the form; no number of its own."
+          },
+          {
+            "selector": ":matches(Literal[value=/\\b80\\b/], TemplateElement[value.raw=/\\b80\\b/])",
+            "message": "NOTE-NAME-LIMIT: the name limit is NOTE_CATEGORY_NAME_MAX_LENGTH from public/utils/note-category-name.js, shared with the form; no number of its own."
+          }
+        ]
+      }
+    },
+    {
+      "files": [
+        "server/services/subscription-logo.js"
+      ],
+      "rules": {
+        "yv/upload-limit": "off",
+        "yv/ssrf-bound": [
+          "error",
+          {
+            "selector": "Program:not(:has(ImportDeclaration[source.value=/(^|\\/)utils\\/ssrf\\.js$/]))",
+            "message": "SSRF-BOUND: a module that fetches a stored URL imports server/utils/ssrf.js and checks the address with isBlockedAddress() or createGuardedLookup()."
+          },
+          {
+            "selector": "Program:not(:has(CallExpression:matches([callee.name=/^(isBlockedAddress|createGuardedLookup)$/], [callee.property.name=/^(isBlockedAddress|createGuardedLookup)$/])))",
+            "message": "SSRF-BOUND: a module that fetches a stored URL imports server/utils/ssrf.js and checks the address with isBlockedAddress() or createGuardedLookup()."
+          }
+        ]
+      }
+    },
+    {
+      "files": [
+        "server/services/recipe-providers/mealie.js",
+        "server/services/recipe-providers/tandoor.js",
+        "server/services/waste-url-source.js",
+        "server/services/gravatar.js"
+      ],
+      "rules": {
+        "yv/ssrf-bound": [
+          "error",
+          {
+            "selector": "Program:not(:has(ImportDeclaration[source.value=/(^|\\/)utils\\/ssrf\\.js$/]))",
+            "message": "SSRF-BOUND: a module that fetches a stored URL imports server/utils/ssrf.js and checks the address with isBlockedAddress() or createGuardedLookup()."
+          },
+          {
+            "selector": "Program:not(:has(CallExpression:matches([callee.name=/^(isBlockedAddress|createGuardedLookup)$/], [callee.property.name=/^(isBlockedAddress|createGuardedLookup)$/])))",
+            "message": "SSRF-BOUND: a module that fetches a stored URL imports server/utils/ssrf.js and checks the address with isBlockedAddress() or createGuardedLookup()."
+          }
+        ]
       }
     },
     {
@@ -415,6 +939,31 @@
     },
     {
       "files": [
+        "server/services/recurrence.js"
+      ],
+      "rules": {
+        "yv/rrule-line": "off"
+      }
+    },
+    {
+      "files": [
+        "server/services/account-state.js",
+        "server/services/user-removal.js"
+      ],
+      "rules": {
+        "yv/account-active": "off"
+      }
+    },
+    {
+      "files": [
+        "server/routes/backup.js"
+      ],
+      "rules": {
+        "yv/upload-limit": "off"
+      }
+    },
+    {
+      "files": [
         "server/services/channel-delivery.js"
       ],
       "rules": {
@@ -423,6 +972,8 @@
     },
     {
       "files": [
+        "server/routes/tasks.js",
+        "server/routes/push.js",
         "server/services/medication-scheduler.js",
         "server/services/notifications.js"
       ],
@@ -446,6 +997,24 @@
       ],
       "rules": {
         "yv/sync-only": "off"
+      }
+    },
+    {
+      "files": [
+        "server/services/budget-slices.ts"
+      ],
+      "rules": {
+        "yv/booked-only": [
+          "error",
+          {
+            "selector": "TemplateLiteral:has(TemplateElement[value.raw=/\\bFROM\\s+budget_entries\\b/i]):has(TemplateElement[value.raw=/\\bSUM\\s*\\(/i]):not(:has(CallExpression:matches([callee.name='bookedOnly'], [callee.property.name='bookedOnly']))):not(:has(TemplateElement[value.raw=/is_pending\\s*=\\s*[01]/]))",
+            "message": "BOOKED-ONLY: a sum over budget_entries leaves out pending bookings: add bookedOnly() from server/routes/budget/helpers.js (or is_pending = 0 in the same statement)."
+          },
+          {
+            "selector": "Literal[value=/\\bFROM\\s+budget_entries\\b/i][value=/\\bSUM\\s*\\(/i]:not([value=/is_pending\\s*=\\s*[01]/])",
+            "message": "BOOKED-ONLY: a sum over budget_entries leaves out pending bookings: add bookedOnly() from server/routes/budget/helpers.js (or is_pending = 0 in the same statement)."
+          }
+        ]
       }
     }
   ]

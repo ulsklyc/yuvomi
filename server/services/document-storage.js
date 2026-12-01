@@ -813,7 +813,7 @@ export function buildStorageKey({ category, originalName } = {}) {
  * Google token never goes in; a changed password still reaches the same
  * files, a changed URL, base path, user or Drive account does not.
  */
-export function currentUploadTarget() {
+function currentUploadTarget() {
   const localCfg = getLocalStorageConfig();
   if (localCfg.enabled) return { backend: 'local_folder', base_path: localCfg.basePath };
   const backend = getSelectedUploadBackend();

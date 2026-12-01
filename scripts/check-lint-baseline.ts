@@ -77,7 +77,32 @@ const DEPCRUISE_TARGETS = ['server', 'public', 'scripts', 'tools', 'vite.config.
 // created; the calendar's attachment copies reuse what they read across planning rounds.
 // HOUSEHOLD-ZONE (F16) keeps "today" on the household zone: a server reading TZ, a null
 // that skips the setting or a fixed zone puts a day key on the neighbour day.
+// F16, package 4: the server text guards that became pattern rules, each with no finding
+// outside its home (scripts/generate-oxlint-overrides.mjs says what each one keeps).
 const HARD = new Set([
+  'oxlint/no-restricted-syntax/RRULE-LINE',
+  'oxlint/no-restricted-syntax/CASE-REASONS',
+  'oxlint/no-restricted-syntax/CAL-COLOR-HOME',
+  'oxlint/no-restricted-syntax/CAL-NAME-TRIM',
+  'oxlint/no-restricted-syntax/CALDAV-CLIENT',
+  'oxlint/no-restricted-syntax/CALDAV-WRAP',
+  'oxlint/no-restricted-syntax/STORAGE-REDOS',
+  'oxlint/no-restricted-syntax/UPLOAD-LIMIT',
+  'oxlint/no-restricted-syntax/NODE-VERSION',
+  'oxlint/no-restricted-syntax/SESSION-USERID',
+  'oxlint/no-restricted-syntax/HEALTH-SCOPE',
+  'oxlint/no-restricted-syntax/DRIVER-GATE',
+  'oxlint/no-restricted-syntax/BOOKED-ONLY',
+  'oxlint/no-restricted-syntax/PENDING-LITERAL',
+  'oxlint/no-restricted-syntax/CAL-COLOR-GATE',
+  'oxlint/no-restricted-syntax/CAL-COLOR-OWN',
+  'oxlint/no-restricted-syntax/CAL-COLOR-READ',
+  'oxlint/no-restricted-syntax/SERIES-AUTHORED',
+  'oxlint/no-restricted-syntax/SYNC-WIRING',
+  'oxlint/no-restricted-syntax/CAL-SELECTION',
+  'oxlint/no-restricted-syntax/NOTE-NAME-LIMIT',
+  'oxlint/no-restricted-syntax/UPLOAD-CONTENT',
+  'oxlint/no-restricted-syntax/SSRF-BOUND',
   'oxlint/no-restricted-syntax/HOUSEHOLD-ZONE',
   'oxlint/no-restricted-syntax/DOC-CONTENT',
   'oxlint/no-restricted-syntax/SYNC-ONLY',
@@ -115,6 +140,8 @@ const HARD = new Set([
 // connection that holds a lock or transaction open across several steps on purpose, and
 // fixture rows that are rolled back in every case (SAVEPOINT ... ROLLBACK TO; withTx commits
 // on return). Everything else runs through withTx().
+// MEMBER-ORDER and ACCOUNT-ACTIVE (F16): an ORDER BY display_name stands only where the list
+// is no list of members; deactivated_at stands only as a field of the user answer.
 // A new key of any of them is red like any new key, and --update never takes one in (it only
 // lowers), so the list grows only by hand, with its reason.
 const REASONED = new Set([
@@ -123,6 +150,8 @@ const REASONED = new Set([
   'oxlint/no-restricted-syntax/RIGHTS-ROW',
   'oxlint/no-restricted-syntax/SQL-IN-LIST',
   'oxlint/no-restricted-syntax/TX-MANUAL',
+  'oxlint/no-restricted-syntax/MEMBER-ORDER',
+  'oxlint/no-restricted-syntax/ACCOUNT-ACTIVE',
 ]);
 const MIN_REASON = 20;
 

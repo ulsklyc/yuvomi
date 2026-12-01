@@ -7,7 +7,6 @@ import { describe, it, before } from 'node:test';
 import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
 import { withTransaction } from './helpers/schema-db.js';
-import { readFileSync } from 'node:fs';
 import { toICSDatetime, sync, getCalendars, updateAccount, updateCalendarSelection, deleteAccount, countAccountEvents, addAccount } from '../server/services/caldav-sync.js';
 import { pruneDeletedEvents } from '../server/services/calendar-prune.js';
 import { _setTestDatabase, _resetTestDatabase } from '../server/db.js';
@@ -220,36 +219,9 @@ describe('CalDAV Multi-Account Sync', () => {
   });
 });
 
-describe('Auto-Sync-Scheduler-Verdrahtung (#508)', () => {
-  // #508: caldav-sync.js war nie im Scheduler verdrahtet — CalDAV-Kalender synchten
-  // ausschliesslich per Hand-Klick, obwohl das Log "Auto-sync active" meldete.
-  // Der Guard pinnt, dass jeder Sync-Service in runSync() tatsaechlich aufgerufen wird.
-  const SYNC_CALLS = [
-    'googleCalendar.sync()',
-    'appleCalendar.sync()',
-    'icsSubscription.sync()',
-    'caldavSync.sync()',
-    'caldavReminders.sync()',
-    'carddavSync.sync()',
-    'holidays.sync()',
-  ];
+// Auto-Sync-Verdrahtung (#508): runSync() in server/index.js ruft jeden Sync-Dienst - haelt
+// die Lint-Regel SYNC-WIRING (F16).
 
-  const source  = readFileSync(new URL('../server/index.js', import.meta.url), 'utf8');
-  const runSync = source.slice(
-    source.indexOf('async function runSync()'),
-    source.indexOf('// Server starten')
-  );
-
-  it('extracts the runSync body (guard stays meaningful if index.js is restructured)', () => {
-    assert.ok(runSync.length > 0, 'runSync() body not found in server/index.js');
-  });
-
-  for (const call of SYNC_CALLS) {
-    it(`calls ${call} in runSync()`, () => {
-      assert.ok(runSync.includes(call), `${call} is missing from runSync() — service will never auto-sync`);
-    });
-  }
-});
 
 describe('pruneDeletedEvents (#508)', () => {
   let db;

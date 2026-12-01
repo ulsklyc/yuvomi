@@ -214,6 +214,17 @@ it, `['all', ...].includes(it)`, one side of a `||` or `??`) stand only as liste
 `ERROR-TEXT` below. None of them sees a level under another name, passed through a call first, compared with a
 constant or through a named list, a computed module key, a module level read into a variable first, or SQL
 assembled from pieces; review those.
+Phase 2 turned the server's text guards into pattern rules as well (F16), each hard and with
+its home as the one exception: an RRULE line through `rruleValue()` (`RRULE-LINE`), helpers that
+live once (`CASE-REASONS`, `CAL-COLOR-HOME`, `CALDAV-CLIENT`, `CALDAV-WRAP`, `DRIVER-GATE`), the
+upload limit and the Node versions from one source (`UPLOAD-LIMIT`, `NODE-VERSION`,
+`NOTE-NAME-LIMIT`), `req.authUserId` in routes (`SESSION-USERID`), SQL shapes of budget, health and
+calendar (`BOOKED-ONLY`, `PENDING-LITERAL`, `HEALTH-SCOPE`, `CAL-COLOR-GATE`, `CAL-COLOR-OWN`,
+`CAL-COLOR-READ`, `SERIES-AUTHORED`, `CAL-SELECTION`), wiring (`SYNC-WIRING`, `UPLOAD-CONTENT`,
+`SSRF-BOUND`), a trailing-run regex in document storage (`STORAGE-REDOS`) and a trimmed calendar
+name (`CAL-NAME-TRIM`); `MEMBER-ORDER` (an ORDER BY display_name) and `ACCOUNT-ACTIVE`
+(deactivated_at) stand only as listed exceptions with their reason. The comment above each rule in
+`scripts/generate-oxlint-overrides.mjs` says what it keeps and what it does not see.
 knip (`knip.json`) adds dead code: files no entry point reaches, exports nobody imports, an export
 under two names, packages imported but not listed and listed but not used. Its entry points are the
 server, the router and pages, the three facades, the classic scripts the HTML pages load, the two

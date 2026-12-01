@@ -1018,15 +1018,6 @@ test('DOCUMENT_STORAGE_WEBDAV_ALLOW_PRIVATE_NETWORK=false keeps SSRF protection 
   assert.equal(storage.getStatus().allowPrivateNetwork, false);
 });
 
-test('document storage avoids ambiguous trailing-slash regular expressions', () => {
-  const source = readFileSync(
-    new URL('../server/services/document-storage.js', import.meta.url),
-    'utf8'
-  );
-
-  assert.equal(source.includes("replace(/\\/+$/, '')"), false);
-});
-
 test('saveConfig persists values and isWebdavUploadEnabled fails closed on incomplete config', async () => {
   storage.saveConfig({
     enabled: true,
@@ -1081,6 +1072,24 @@ test('buildStorageKey trims separators the same way for typical and hostile name
   assert.equal(key('-', '-a-.txt'), 'documents/a.txt');
 });
 
+test('each name of UI_LOCKING_ENV_KEYS locks exactly one field of the settings (envControlled)', () => {
+  // The deploy descriptors leave these names empty (test:installer-schema); here the other
+  // side: each one really takes its field out of the settings UI, and no other name does.
+  const locked = () => Object.entries(storage.getConfig().envControlled).filter(([, on]) => on).map(([field]) => field);
+  assert.deepEqual(locked(), []);
+  for (const key of storage.UI_LOCKING_ENV_KEYS) {
+    const before = process.env[key];
+    process.env[key] = key.endsWith('_ENABLED') ? 'false' : 'x';
+    try {
+      assert.equal(locked().length, 1, `${key} locks one field`);
+    } finally {
+      if (before === undefined) delete process.env[key];
+      else process.env[key] = before;
+    }
+  }
+  assert.equal(storage.UI_LOCKING_ENV_KEYS.length, Object.keys(storage.getConfig().envControlled).length);
+});
+
 test('buildStorageKey handles long separator runs in linear time (CodeQL js/polynomial-redos)', () => {
   const started = performance.now();
   assert.equal(
@@ -1093,12 +1102,6 @@ test('buildStorageKey handles long separator runs in linear time (CodeQL js/poly
     /-a\.pdf$/
   );
   assert.ok(performance.now() - started < 200, 'slug must not backtrack on long dash runs');
-
-  const source = readFileSync(
-    new URL('../server/services/document-storage.js', import.meta.url),
-    'utf8'
-  );
-  assert.equal(source.includes('-+$/'), false, 'trailing -+$ is quadratic on dash runs');
 });
 
 test('stageDocumentUpload returns local data when disabled', async () => {
