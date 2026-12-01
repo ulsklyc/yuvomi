@@ -22,6 +22,7 @@ render(html`<textarea>${text}</textarea>`, document.body); // bind-9
 render(html`<div contenteditable>${text}</div>`, document.body); // bind-10
 render(html`<div contenteditable="true"><b>${text}</b></div>`, document.body); // bind-11
 render(html`<div contenteditable="true" contenteditable="false">${text}</div>`, document.body); // bind-18
+render(html`<div contenteditable="plaintext-only"><span contenteditable="inherit">${text}</span></div>`, document.body); // bind-19
 render(html`<!-- ${text} -->`, document.body); // bind-12
 // The same attribute twice on one element: the parser keeps the first.
 render(html`<p class="a" class=${name}></p>`, document.body); // bind-13
@@ -47,6 +48,8 @@ render(html`<div contenteditable><span @input=${() => {}} class=${name} .title=$
 render(html`<hr contenteditable><p>${text}</p><br contenteditable="true"><p>${text}</p>`, document.body);
 // A descendant that opts out is not editable; textarea text inside an editor is text (Codex on #3055).
 render(html`<div contenteditable><span contenteditable="false">${text}</span></div>`, document.body);
+// An unknown value is the inherit state (HTML: contenteditable), not true (Codex on #3055).
+render(html`<div contenteditable="inherit">${text}</div><p contenteditable="no">${text}</p>`, document.body);
 render(html`<div contenteditable><textarea><div></textarea></div><p>${text}</p>`, document.body);
 render(html`<textarea><!-- </textarea><p>${text}</p>`, document.body);
 render(html`<textarea></textareax><!-- </textarea><p>${text}</p>`, document.body);

@@ -150,6 +150,8 @@ const WRITTEN_PROPERTIES = new Set(['innerHTML', 'outerHTML', 'textContent', 'in
 const templateStrings = (node) => node.quasi.quasis.map((/** @type {any} */ q) => q.value.cooked ?? q.value.raw);
 
 // HTML void elements have no content and no end tag: they open no element on the stack.
+// The contenteditable values that make an element editable (HTML, the contenteditable attribute).
+const EDITABLE = new Set(['', 'true', 'plaintext-only']);
 const VOID_ELEMENTS = new Set(['area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'input', 'link', 'meta', 'source', 'track', 'wbr']);
 
 /**
@@ -227,7 +229,9 @@ function templateBindings(quasis) {
     if (parent === 'template' || bare === 'template') place = 'template';
     else if (bare === 'textarea') place = 'textarea';
     else if (tag.bound.has('contenteditable')) place = null;
-    else if (editable !== undefined) place = editable.toLowerCase() === 'false' ? null : 'contenteditable';
+    // HTML: "", "true" and "plaintext-only" edit, "false" stops; any other value inherits.
+    else if (EDITABLE.has(editable?.toLowerCase() ?? '-')) place = 'contenteditable';
+    else if (editable?.toLowerCase() === 'false') place = null;
     if (bare === 'textarea') raw = true;
     open.push({ name: bare, place });
   };
