@@ -5,8 +5,9 @@
  *          lint-baseline.json. Exit 1 when a key rises or is new, or when a hard rule fires at
  *          all; exit 2 when a tool did not run. The baseline is a debt register, not a licence.
  *          One mechanism for every tool (pattern: scripts/check-tsc-baseline.ts).
- * Tools:   oxlint (`.oxlintrc.json`, rules with `no-restricted-syntax` are keyed by the tag at the
- *          start of their message, e.g. `oxlint/no-restricted-syntax/LOG-PLUS-500`);
+ * Tools:   oxlint (`.oxlintrc.json`, the pattern rules are keyed by the tag at the start of their
+ *          message, e.g. `oxlint/no-restricted-syntax/LOG-PLUS-500`, although each tag is a
+ *          rule of its own, `yv/<tag>` from scripts/oxlint-tags.mjs);
  *          dependency-cruiser (`.dependency-cruiser.mjs`, one key per violating module and rule,
  *          e.g. `depcruise/no-circular`, plus `depcruise/unresolved-import` for a local import
  *          it cannot resolve; a missing parser is exit 2);
@@ -16,7 +17,7 @@
  * Inline:  oxlint obeys `eslint-disable` and `oxlint-disable` comments and has no switch to
  *          ignore them, so a comment would hide a finding from this gate. Every such directive
  *          in a linted file is counted as `directive/disable` under the same ratchet; one without
- *          a rule list or one naming `no-restricted-syntax` is a hard key. knip skips an export
+ *          a rule list or one naming `no-restricted-syntax` or a pattern rule (`yv/...`) is a hard key. knip skips an export
  *          whose JSDoc tags it public, beta or alias; each such tag is `directive/knip-tag`.
  * Reasons: a baseline key of a rule in REASONED may stand only with a reason of at least twenty
  *          characters in lint-baseline-reasons.json (same key -> why the finding is no debt to
@@ -66,7 +67,8 @@ const DEPCRUISE_TARGETS = ['server', 'public', 'scripts', 'tools', 'vite.config.
 // (rights-only-through-authorize) and a permission module that never opens the database
 // (authorize-not-to-db). The settings registry stays a leaf under the services (phase 2,
 // C3: settings-is-a-leaf). A blanket or no-restricted-syntax suppression would switch them
-// off, so it is hard as well. SYNC-ONLY (phase 2, F6c) keeps async/await out of the
+// off, so it is hard as well; so is one that names a pattern rule (`yv/tx-driver`), since every
+// tag is a rule key of its own. SYNC-ONLY (phase 2, F6c) keeps async/await out of the
 // permission module, the migrations, the database core and the read slices: the driver is
 // synchronous, and an await between a read and its write lets another request in.
 // TX-DRIVER (phase 2, F6d) keeps every server transaction on withTx(db, fn): no call of a
@@ -124,6 +126,10 @@ const REASONED = new Set([
 ]);
 const MIN_REASON = 20;
 
+// The plugin of the pattern rules (scripts/oxlint-tags.mjs): one rule per tag, `yv/<tag>`.
+const PATTERN_PLUGIN = 'yv';
+const PATTERN_RULE = /(^|[\s,])yv\/[\w-]/;
+
 // Line and block comments with eslint-disable, -line or -next-line (or oxlint-...); the rule list is
 // what follows the directive up to `--` and the end of the comment: the end of the line for `//`,
 // the closing `*/` for a block, which may span lines.
@@ -140,13 +146,18 @@ function fail(message: string): never {
   process.exit(2);
 }
 
-/** `eslint(max-lines)` -> `max-lines`, `import(namespace)` -> `import/namespace`. */
+/**
+ * `eslint(max-lines)` -> `max-lines`, `import(namespace)` -> `import/namespace`. A pattern rule
+ * (`yv(tx-driver)`, one rule per tag) keeps the key it had as one no-restricted-syntax rule:
+ * `no-restricted-syntax/<TAG>`, the tag read from the message.
+ */
 function oxlintRule(code: string, message: string): string {
   const m = /^([\w-]+)\(([\w/-]+)\)$/.exec(code);
   if (!m) return code;
   const [, plugin, rule] = m as unknown as [string, string, string];
-  const name = plugin === 'eslint' || plugin === 'eslint-js' ? rule : `${plugin}/${rule}`;
-  if (rule !== 'no-restricted-syntax') return name;
+  const pattern = plugin === PATTERN_PLUGIN;
+  const name = pattern ? 'no-restricted-syntax' : plugin === 'eslint' || plugin === 'eslint-js' ? rule : `${plugin}/${rule}`;
+  if (!pattern && rule !== 'no-restricted-syntax') return name;
   const tag = /^([A-Z0-9][A-Z0-9-]*):/.exec(message);
   return tag ? `${name}/${tag[1]}` : name;
 }
@@ -164,7 +175,7 @@ function directives(counts: Counts) {
     for (const m of source.matchAll(DIRECTIVE)) {
       const rules = String(m[1] ?? m[2]).split('--')[0]!.trim();
       const kind = rules === '' ? 'blanket-disable'
-        : /(^|[\s,/])no-restricted-syntax\b/.test(rules) ? 'disable-no-restricted-syntax' : 'disable';
+        : /(^|[\s,/])no-restricted-syntax\b/.test(rules) || PATTERN_RULE.test(rules) ? 'disable-no-restricted-syntax' : 'disable';
       const key = `${posix(file)}\tdirective/${kind}`;
       counts[key] = (counts[key] ?? 0) + 1;
     }

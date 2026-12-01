@@ -223,12 +223,26 @@ whose JSDoc tags it `public`, `beta` or `alias`; such a tag counts like a disabl
 (`directive/knip-tag`). In the same job zizmor
 audits `.github/`; a finding that stays is listed in `.github/zizmor.yml` with its reason, per file
 and audit.
+Each pattern rule (a tag such as `TX-DRIVER`, the start of its message) is an oxlint rule of its
+own, `yv/<tag in lower case>`, which `scripts/oxlint-tags.mjs` registers as ESLint's
+`no-restricted-syntax`; the baseline still keys it as `no-restricted-syntax/<TAG>`.
+`.oxlintrc.json` is generated around them: `node scripts/generate-oxlint-overrides.mjs` writes
+the `yv` plugin, the rules that hold everywhere and every override, and `--check` (in
+`test:lint-baseline`) fails when the file is stale. A new tag is three steps in that script and
+one fixture: the selectors with a message that starts with `<TAG>:`; one `RULES` entry with the
+rule name, the tag and where it holds (`on: null` everywhere, `SERVER`, or the patterns of an
+area); the files that may do it as an entry of `exceptions()` that switches the rule `off`; then a
+fixture under `test/fixtures/lint/` with a test in `test/test-lint-baseline.js` that marks the
+lines it must report, and a hard tag in `HARD` of `scripts/check-lint-baseline.ts`. An override
+names only the rules it switches, so a new tag costs its selectors plus a line or two of
+`.oxlintrc.json` per place it is on or off; the generator refuses a rule set twice for one
+pattern, two crossing settings of one rule and an `off` where the rule is not on.
 Everything else works like the type baseline: a count that rises or a new key fails, a change that
 fixes findings runs `node scripts/check-lint-baseline.ts --update`, which only lowers counts. The
 rules themselves are tested on the fixture `test/fixtures/lint/` (`npm run test:lint-baseline`).
 An `eslint-disable` or `oxlint-disable` comment counts as a finding of its own (`directive/disable`),
 so a suppression needs the same review as the finding it hides; one without a rule list or one that
-names `no-restricted-syntax` is a hard finding. A file that is renamed or split takes its keys
+names `no-restricted-syntax` or a pattern rule (`yv/...`) is a hard finding. A file that is renamed or split takes its keys
 along by hand: move them to the new path in `lint-baseline.json` with the same or lower counts.
 
 The `ERROR-TEXT` rule (no text of an exception in a response, see [Backend](#backend)), the

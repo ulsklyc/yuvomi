@@ -1,18 +1,27 @@
 #!/usr/bin/env node
 /**
- * Module: oxlint overrides for the senders and the rights rules
- * Purpose: Writes the `overrides` of .oxlintrc.json: `server/**` gets the base
- *          no-restricted-syntax list plus the sender selectors CHANNEL-SEND and PUSH-SEND
- *          and the rights selectors RIGHTS-SQL, RIGHTS-MODULE (phase 2, B5) and RIGHTS-ROW
- *          (phase 2, B8c), the list rule SQL-IN-LIST (Refs #2810) and the transaction rule
- *          TX-DRIVER (phase 2, F6d), the zone rule HOUSEHOLD-ZONE (F16), and a few
- *          files get the same list minus what they are allowed to do. Areas (phase 2, F6c:
- *          SYNC-ONLY, DB-SINGLETON) add selectors to the files under them; every pattern gets
- *          one entry with the server list + the additions of its areas - its drops, the
- *          enclosing pattern first.
- * WHY: oxlint replaces the whole option list per override, and the later override wins.
- *      Written by hand, one forgotten selector switches a sender rule off for a file without
- *      a sound. Generated, every list is the server list minus a named exemption.
+ * Module: oxlint pattern rules, one rule key per tag
+ * Purpose: Writes the pattern rules of .oxlintrc.json: the `yv` plugin entry in `jsPlugins`, the
+ *          `yv/*` keys of `rules` (the tags that hold in every linted file) and all `overrides`.
+ *          Every tag (the prefix of a message before the colon, e.g. TX-DRIVER) is a rule of its
+ *          own, `yv/<tag in lower case>`; scripts/oxlint-tags.mjs registers each name in RULES
+ *          below as oxlint-plugin-eslint's no-restricted-syntax. A tag holds where its rule is
+ *          on: in every file (`on: null`, top-level `rules`), under server/ (`on: SERVER`) or in
+ *          the files of an area (SYNC-ONLY, DB-SINGLETON: `on: <patterns>`); an exception is an
+ *          override that switches named rules `off` for its files. The baseline key stays
+ *          `oxlint/no-restricted-syntax/<TAG>` (scripts/check-lint-baseline.ts, oxlintRule()).
+ * Names:   plugin `yv` (no reserved oxlint plugin name); a rule is the tag in lower case, or the
+ *          tag plus `-<part>` when one tag needs two scopes (PUSH-SEND: push-send-user for
+ *          sendPushToUser, push-send-web for web-push). Every message of a rule starts with its tag.
+ * New tag: selectors + message here, one RULES entry (rule, tag, on, selectors), its exceptions in
+ *          exceptions(), a fixture under test/fixtures/lint/ with a test in test/test-lint-baseline.js,
+ *          then run this script; a hard tag goes into HARD of check-lint-baseline.ts as well.
+ * WHY: oxlint replaces the options of a rule whole per override, and the later override wins.
+ *      With one rule for all patterns every override carried the whole selector list (2,154
+ *      lines of .oxlintrc.json for 14 overrides); with one rule per tag an override names only
+ *      the rules it switches. Loading oxlint-plugin-eslint once per alias does not work: oxlint
+ *      1.93 loads a plugin file once and keeps only its first alias (measured 1 Dec 2026,
+ *      "Plugin '<second alias>' not found"), hence the one local plugin with many rule names.
  *      The push senders are read from the dependency-cruiser rule `push-service-importers`,
  *      so a new sender is named in one place (.dependency-cruiser.mjs, with its reason) and
  *      this script carries it into the lint exceptions.
@@ -24,9 +33,50 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
-const RULE = 'eslint-js/no-restricted-syntax';
+export const PLUGIN = 'yv';
+const PLUGIN_SPECIFIER = './scripts/oxlint-tags.mjs';
+const SERVER = ['server/**'];
 const PUSH_SERVICE = 'server/services/push.js';
 const CHANNEL_DELIVERY = 'server/services/channel-delivery.js';
+
+// The rules for every linted file (app, scripts, tests). Their selectors moved here from the
+// hand-written base rule of .oxlintrc.json when every tag got a rule key of its own.
+const HTML_STRING_WRITE = "HTML-STRING-WRITE: no innerHTML/outerHTML assignment; use insertAdjacentHTML or the DOM API, user data through esc().";
+const UTC_DAY_KEY = "UTC-DAY-KEY: toISOString().slice(0, 10) is the UTC day, not the household's; use the helpers in server/utils/timezone.js.";
+const LOG_PLUS_500 = "LOG-PLUS-500: a catch block answers 500 itself; pass the error on to the central error handler.";
+const TX_ASYNC_FN = "TX-ASYNC-FN: db.transaction() and withTx() need a synchronous function; both throw on a returned promise and roll back, and code after the first await runs outside the transaction.";
+const TX_AWAIT_INSIDE = "TX-AWAIT-INSIDE: an await inside a db.transaction() or withTx() body runs after the commit.";
+const TX_MANUAL = "TX-MANUAL: manual BEGIN/COMMIT/ROLLBACK; use withTx() from server/db/tx.ts, which also runs on node:sqlite and nests as a savepoint.";
+const ERROR_TEXT = "ERROR-TEXT: the text of an exception goes into a response; answer with a fixed English sentence plus `reason`; let an unexpected error reach the central error handler, or throw an HttpError for a 4xx the client may read.";
+const ERROR_TEXT_2 = "ERROR-TEXT: inside a catch block the text of a caught value goes into a response; answer with a fixed English sentence plus `reason`; let an unexpected error reach the central error handler, or throw an HttpError for a 4xx the client may read.";
+const ERROR_TEXT_3 = "ERROR-TEXT: the text of an exception is read into a variable where a response is sent; log the error itself, and answer with a fixed English sentence plus `reason`; let an unexpected error reach the central error handler, or throw an HttpError for a 4xx the client may read.";
+const HTML_SELECTORS = [
+  { selector: "AssignmentExpression[left.type='MemberExpression'][left.property.name=/^(innerHTML|outerHTML)$/]", message: HTML_STRING_WRITE },
+  { selector: "AssignmentExpression[left.type='MemberExpression'][left.property.value=/^(innerHTML|outerHTML)$/]", message: HTML_STRING_WRITE },
+  { selector: "AssignmentExpression[left.type='MemberExpression'][left.property.type='TemplateLiteral'][left.property.expressions.length=0][left.property.quasis.0.value.cooked=/^(innerHTML|outerHTML)$/]", message: HTML_STRING_WRITE },
+];
+const UTC_SELECTORS = [
+  { selector: "CallExpression[callee.property.name=/^(slice|substring|substr)$/][callee.object.type='CallExpression'][callee.object.callee.property.name='toISOString'][arguments.0.value=0][arguments.1.value=10]", message: UTC_DAY_KEY },
+];
+const LOG_500_SELECTORS = [
+  { selector: "CatchClause CallExpression[callee.property.name='status'][arguments.0.value=500]", message: LOG_PLUS_500 },
+];
+const TX_ASYNC_SELECTORS = [
+  { selector: "CallExpression:matches([callee.property.name='transaction'], [callee.name='withTx'], [callee.property.name='withTx']) > :function[async=true]", message: TX_ASYNC_FN },
+];
+const TX_AWAIT_SELECTORS = [
+  { selector: "CallExpression:matches([callee.property.name='transaction'], [callee.name='withTx'], [callee.property.name='withTx']) > :function:not([async=true]) AwaitExpression", message: TX_AWAIT_INSIDE },
+];
+const TX_MANUAL_SELECTORS = [
+  { selector: "CallExpression[callee.property.name='exec'][arguments.0.value=/^\\s*(BEGIN|COMMIT|ROLLBACK|SAVEPOINT|RELEASE)/i]", message: TX_MANUAL },
+  { selector: "CallExpression[callee.property.name='exec'][arguments.0.type='TemplateLiteral'][arguments.0.quasis.0.value.raw=/^\\s*(BEGIN|COMMIT|ROLLBACK|SAVEPOINT|RELEASE)/i]", message: TX_MANUAL },
+  { selector: "CallExpression[callee.property.name='prepare']:matches([arguments.0.value=/^\\s*(BEGIN|COMMIT|ROLLBACK|SAVEPOINT|RELEASE)/i], [arguments.0.type='TemplateLiteral'][arguments.0.quasis.0.value.raw=/^\\s*(BEGIN|COMMIT|ROLLBACK|SAVEPOINT|RELEASE)/i])", message: TX_MANUAL },
+];
+const ERROR_TEXT_SELECTORS = [
+  { selector: ":matches(CallExpression, NewExpression):matches([callee.property.name=/^(json|send|end)$/], [arguments.0.name='res']) :matches(MemberExpression:matches([property.name=/^(message|stack)$/], [property.value=/^(message|stack)$/]):matches([object.name=/^([\\w$]*[eE]rr(or)?|e|ex|exc|cause|failure)$/], [object.type='MemberExpression'][object.property.name=/^([\\w$]*[eE]rr(or)?|e|ex|exc|cause|failure)$/]):not(BinaryExpression[operator=/^[!=]==?$/] > *):not(BinaryExpression[operator=/^[!=]==?$/] > ChainExpression > *), :matches(CallExpression, NewExpression):matches([callee.name='String'], [callee.property.name='String'])[arguments.0.name=/^([\\w$]*[eE]rr(or)?|e|ex|exc|cause|failure)$/], CallExpression[callee.property.name='toString'][callee.object.name=/^([\\w$]*[eE]rr(or)?|e|ex|exc|cause|failure)$/], TemplateLiteral > Identifier[name=/^([\\w$]*[eE]rr(or)?|e|ex|exc|cause|failure)$/])", message: ERROR_TEXT },
+  { selector: "CatchClause :matches(CallExpression, NewExpression):matches([callee.property.name=/^(json|send|end)$/], [arguments.0.name='res']) MemberExpression:matches([property.name=/^(message|stack)$/], [property.value=/^(message|stack)$/])[object.type='Identifier']:not([object.name=/^([\\w$]*[eE]rr(or)?|e|ex|exc|cause|failure)$/]):not(BinaryExpression[operator=/^[!=]==?$/] > *):not(BinaryExpression[operator=/^[!=]==?$/] > ChainExpression > *)", message: ERROR_TEXT_2 },
+  { selector: ":matches(:matches(:matches(VariableDeclarator, AssignmentExpression, AssignmentPattern), :matches(VariableDeclarator, AssignmentExpression, AssignmentPattern) > *, :matches(VariableDeclarator, AssignmentExpression, AssignmentPattern) > * > *, :matches(VariableDeclarator, AssignmentExpression, AssignmentPattern) > * > * > *, :matches(VariableDeclarator, AssignmentExpression, AssignmentPattern) > * > * > * > *, :matches(VariableDeclarator, AssignmentExpression, AssignmentPattern) > * > * > * > * > *, :matches(VariableDeclarator, AssignmentExpression, AssignmentPattern) > * > * > * > * > * > *, :matches(VariableDeclarator, AssignmentExpression, AssignmentPattern) > * > * > * > * > * > * > *, :matches(VariableDeclarator, AssignmentExpression, AssignmentPattern) > * > * > * > * > * > * > * > *, :matches(VariableDeclarator, AssignmentExpression, AssignmentPattern) > * > * > * > * > * > * > * > * > *, :matches(VariableDeclarator, AssignmentExpression, AssignmentPattern) > * > * > * > * > * > * > * > * > * > *, :matches(VariableDeclarator, AssignmentExpression, AssignmentPattern) > * > * > * > * > * > * > * > * > * > * > *) > :matches(MemberExpression:matches([property.name=/^(message|stack)$/], [property.value=/^(message|stack)$/]):matches([object.name=/^([\\w$]*[eE]rr(or)?|e|ex|exc|cause|failure)$/], [object.type='MemberExpression'][object.property.name=/^([\\w$]*[eE]rr(or)?|e|ex|exc|cause|failure)$/]):not(BinaryExpression[operator=/^[!=]==?$/] > *):not(BinaryExpression[operator=/^[!=]==?$/] > ChainExpression > *), :matches(CallExpression, NewExpression):matches([callee.name='String'], [callee.property.name='String'])[arguments.0.name=/^([\\w$]*[eE]rr(or)?|e|ex|exc|cause|failure)$/], CallExpression[callee.property.name='toString'][callee.object.name=/^([\\w$]*[eE]rr(or)?|e|ex|exc|cause|failure)$/], TemplateLiteral > Identifier[name=/^([\\w$]*[eE]rr(or)?|e|ex|exc|cause|failure)$/]):not(:matches(CallExpression, NewExpression):matches([callee.property.name=/^(json|send|end)$/], [arguments.0.name='res']) *):not(CallExpression[callee.object.name=/^(log|logger|console)$/] *), VariableDeclarator[init.name=/^([\\w$]*[eE]rr(or)?|e|ex|exc|cause|failure)$/] > ObjectPattern > Property[key.name=/^(message|stack)$/]):matches(:function:has(:matches(CallExpression, NewExpression):matches([callee.property.name=/^(json|send|end)$/][arguments.length>0], [arguments.0.name='res'][arguments.length>1])) *, Program:has(:matches(CallExpression, NewExpression):matches([callee.property.name=/^(json|send|end)$/][arguments.length>0], [arguments.0.name='res'][arguments.length>1])) *:not(:function *))", message: ERROR_TEXT_3 },
+];
 
 const CHANNEL = 'CHANNEL-SEND: a channel provider is called only in server/services/channel-delivery.js; send through sendToChannel() from a file that dependency-cruiser lets import it.';
 const PUSH = 'PUSH-SEND: a Web Push is sent only by the files .dependency-cruiser.mjs names in push-service-importers, each with its recipient check; add the new sender there with its reason.';
@@ -197,17 +247,16 @@ const SCHEMA_HOME = ['server/db.js', 'server/migrations/**'];
 // the schema and its migrations (migrations and seeds write visibility values) are SCHEMA_HOME.
 const RIGHTS_HOME = ['server/authorize/**', 'server/openapi/**'];
 
-// Phase 2, F6c (plan E15 (a)): rules that hold only in some directories. They are areas: the
-// generator adds their selectors to every file under them, on top of the server list and
-// minus what that file's exceptions drop, and writes one override per pattern, the
-// enclosing one first.
+// Phase 2, F6c (plan E15 (a)): rules that hold only in some directories. They are areas: their
+// rule is on under their patterns only (RULES, `on`), an exception switches it off again in a
+// later override, the enclosing pattern first.
 //
 // SYNC-ONLY (hard): the database driver is synchronous, and every await is a yield point
 // where another request runs between a read and the write that depends on it. The
 // permission module, the migrations, the database core and the read slices of the overview
 // stay without async, await and for await. server/db/backup.ts and server/db/restore.ts
-// work on files and are asynchronous by nature; they get a later override that drops the
-// rule again (a second entry, not excludeFiles, so that one resolution rule covers all).
+// work on files and are asynchronous by nature; they get a later override that switches the
+// rule off again (a second entry, not excludeFiles, so that one resolution rule covers all).
 // Blind: a promise chain (`.then()`) or a callback that defers the write, a call into an async
 // helper outside the areas.
 const SYNC = 'SYNC-ONLY: the database driver is synchronous and every await is a yield point between a read and its write; server/authorize/, server/migrations/, server/db/ (backup.ts and restore.ts apart), server/db.js and the read slices server/services/*-slices.ts stay without async/await.';
@@ -229,14 +278,6 @@ const SYNC_EXEMPT = ['server/db/backup.ts', 'server/db/restore.ts'];
 const DB_HANDLE = 'DB-SINGLETON: a service reads the module-wide connection with db.get(); take the connection as the first parameter (resolvePermissions(db, ...), withTx(db, fn)) and leave db.get() to routes and entry points. The baseline only sinks.';
 const DB_SELECTOR = { selector: "CallExpression[arguments.length=0][callee.type='MemberExpression'][callee.computed=false][callee.property.name='get'][callee.object.type='Identifier'][callee.object.name=/^(db|dbModule)$/]", message: DB_HANDLE };
 const DB_HOME = ['server/services/**', 'server/authorize/**'];
-
-/** @type {{ files: string[], add: object[] }[]} */
-const AREAS = [
-  { files: SYNC_HOME, add: SYNC_SELECTORS },
-  { files: DB_HOME, add: [DB_SELECTOR] },
-];
-/** @type {{ files: string[], drop: object[] }[]} */
-const SYNC_EXEMPT_GROUPS = [{ files: SYNC_EXEMPT, drop: SYNC_SELECTORS }];
 
 const isSend = ":matches([callee.property.name='send'], [callee.property.value='send'])";
 const CHANNEL_SELECTORS = [
@@ -273,6 +314,79 @@ export async function pushSenders(root) {
 }
 
 /**
+ * @typedef {{ selector: string, message: string }} Selector
+ * @typedef {{ rule: string, tag: string, on: string[] | null, selectors: Selector[] }} PatternRule
+ */
+/**
+ * Every pattern rule: its name under the `yv` plugin, its tag, where it is on (null: in every
+ * linted file) and its selectors. The order is the order of the keys in .oxlintrc.json.
+ * @type {PatternRule[]}
+ */
+export const RULES = [
+  { rule: 'html-string-write', tag: 'HTML-STRING-WRITE', on: null, selectors: HTML_SELECTORS },
+  { rule: 'utc-day-key', tag: 'UTC-DAY-KEY', on: null, selectors: UTC_SELECTORS },
+  { rule: 'log-plus-500', tag: 'LOG-PLUS-500', on: null, selectors: LOG_500_SELECTORS },
+  { rule: 'tx-async-fn', tag: 'TX-ASYNC-FN', on: null, selectors: TX_ASYNC_SELECTORS },
+  { rule: 'tx-await-inside', tag: 'TX-AWAIT-INSIDE', on: null, selectors: TX_AWAIT_SELECTORS },
+  { rule: 'tx-manual', tag: 'TX-MANUAL', on: null, selectors: TX_MANUAL_SELECTORS },
+  { rule: 'error-text', tag: 'ERROR-TEXT', on: null, selectors: ERROR_TEXT_SELECTORS },
+  { rule: 'channel-send', tag: 'CHANNEL-SEND', on: SERVER, selectors: CHANNEL_SELECTORS },
+  { rule: 'push-send-user', tag: 'PUSH-SEND', on: SERVER, selectors: [PUSH_SELECTOR] },
+  { rule: 'push-send-web', tag: 'PUSH-SEND', on: SERVER, selectors: [WEBPUSH_SELECTOR] },
+  { rule: 'rights-sql', tag: 'RIGHTS-SQL', on: SERVER, selectors: RIGHTS_SELECTORS.filter((s) => s.message === RIGHTS_SQL) },
+  { rule: 'rights-module', tag: 'RIGHTS-MODULE', on: SERVER, selectors: RIGHTS_SELECTORS.filter((s) => s.message === RIGHTS_MODULE) },
+  { rule: 'rights-row', tag: 'RIGHTS-ROW', on: SERVER, selectors: RIGHTS_SELECTORS.filter((s) => s.message === RIGHTS_ROW) },
+  { rule: 'sql-in-list', tag: 'SQL-IN-LIST', on: SERVER, selectors: SQL_LIST_SELECTORS },
+  { rule: 'tx-driver', tag: 'TX-DRIVER', on: SERVER, selectors: [TX_DRIVER_SELECTOR] },
+  { rule: 'doc-content', tag: 'DOC-CONTENT', on: SERVER, selectors: DOC_CONTENT_SELECTORS },
+  { rule: 'household-zone', tag: 'HOUSEHOLD-ZONE', on: SERVER, selectors: ZONE_SELECTORS },
+  { rule: 'sync-only', tag: 'SYNC-ONLY', on: SYNC_HOME, selectors: SYNC_SELECTORS },
+  { rule: 'db-singleton', tag: 'DB-SINGLETON', on: DB_HOME, selectors: [DB_SELECTOR] },
+];
+
+const RIGHTS_RULES = ['rights-sql', 'rights-module', 'rights-row'];
+
+/**
+ * The exceptions: files where named rules are off. The push senders come from
+ * .dependency-cruiser.mjs.
+ * @param {string[]} senders
+ * @returns {{ files: string[], off: string[] }[]}
+ */
+export function exceptions(senders) {
+  return [
+    { files: ['server/utils/timezone.js'], off: ['utc-day-key', 'household-zone'] },
+    { files: [CHANNEL_DELIVERY], off: ['channel-send'] },
+    { files: senders, off: ['push-send-user'] },
+    { files: [PUSH_SERVICE], off: ['push-send-user', 'push-send-web'] },
+    { files: RIGHTS_HOME, off: RIGHTS_RULES },
+    { files: SCHEMA_HOME, off: [...RIGHTS_RULES, 'sql-in-list', 'doc-content'] },
+    { files: SYNC_EXEMPT, off: ['sync-only'] },
+  ];
+}
+
+/** @param {string} rule */
+const key = (rule) => `${PLUGIN}/${rule}`;
+
+/**
+ * The names are one scheme and the messages carry their tag: a rule is its tag in lower case
+ * or the tag plus `-<part>`, every selector message starts with `<TAG>:`, and no name twice.
+ * @param {PatternRule[]} rules
+ */
+export function checkRules(rules) {
+  const seen = new Set();
+  for (const { rule, tag, selectors } of rules) {
+    if (seen.has(rule)) throw new Error(`pattern rule ${rule} twice`);
+    seen.add(rule);
+    if (!/^[A-Z0-9][A-Z0-9-]*$/.test(tag)) throw new Error(`pattern rule ${rule}: tag ${tag} is not upper case`);
+    const base = tag.toLowerCase();
+    if (rule !== base && !rule.startsWith(`${base}-`)) throw new Error(`pattern rule ${rule} does not carry its tag ${tag}`);
+    if (selectors.length === 0) throw new Error(`pattern rule ${rule} has no selector`);
+    const stray = selectors.filter((s) => !s.message.startsWith(`${tag}:`));
+    if (stray.length > 0) throw new Error(`pattern rule ${rule}: a message without its tag ${tag}: ${stray[0]?.message}`);
+  }
+}
+
+/**
  * Does pattern `a` take in everything pattern `b` names? Three forms only: `dir/**`, a file
  * glob with `*` inside one path segment (`dir/*-x.ts`, `*` never crosses a `/`, measured
  * against oxlint 1.93), and a plain file. Anything else is an error: the overlap check below
@@ -302,84 +416,89 @@ function patternsOverlap(a, b) {
 }
 
 /**
- * The overrides as oxlint reads them: for a file the LAST override whose `files` match wins
- * whole, else the base rule (measured on a fixture, test:lint-baseline). Two overrides may name
- * a common file only when the later one sits inside the earlier one (every pattern of the later
- * entry is covered by a pattern of the earlier one) and keeps every selector of the earlier
- * one it is not allowed to drop. Two entries of the same rank (same pattern twice, or patterns
- * that cross without nesting) are an error: the later list would win whole and silently take
- * back what the earlier one adds.
- * @param {{ files: string[], rules: Record<string, unknown[]> }[]} overrides
- * @param {(file: string) => object[]} mayDrop - selectors a pattern may lose against its parent
+ * The overrides as oxlint reads them: per rule key, the LAST override whose `files` match
+ * wins, else the top-level rule (measured on a fixture, test:lint-baseline); an override
+ * leaves the rules it does not name alone. Two overrides that set the same rule may name a
+ * common file only when the later one sits inside the earlier one (its pattern is covered by
+ * the earlier one's): then the inner, more special setting wins on purpose. The same pattern
+ * twice or two crossing patterns are an error, the later one would win by position alone.
+ * Every `yv/` key must be a rule of `known`, and an `off` must switch off a rule that is on
+ * there (top level, or an earlier enclosing override); anything else is a dead exception.
+ * @param {Record<string, unknown>} topRules - the top-level rules
+ * @param {{ files: string[], rules: Record<string, unknown> }[]} overrides
+ * @param {string[]} known - the rule names of the plugin
  */
-export function checkNesting(overrides, mayDrop) {
+export function checkOverrides(topRules, overrides, known) {
+  const knownKeys = new Set(known.map(key));
+  const yv = (/** @type {string} */ k) => k.startsWith(`${PLUGIN}/`);
+  for (const k of [...Object.keys(topRules), ...overrides.flatMap((o) => Object.keys(o.rules))]) {
+    if (yv(k) && !knownKeys.has(k)) throw new Error(`oxlint rule ${k} is no pattern rule of scripts/oxlint-tags.mjs`);
+  }
   overrides.forEach((a, i) => overrides.slice(i + 1).forEach((b) => {
+    const common = Object.keys(a.rules).filter((k) => k in b.rules);
+    if (common.length === 0) return;
     for (const f of a.files) for (const g of b.files) {
       if (!patternsOverlap(f, g)) continue;
-      if (f === g || !patternCovers(f, g)) throw new Error(`oxlint overrides overlap: ${f} and ${g}`);
-      const kept = new Set(b.rules[RULE].slice(1));
-      const lost = a.rules[RULE].slice(1).filter((s) => !kept.has(s) && !mayDrop(g).includes(/** @type {object} */ (s)));
-      if (lost.length > 0) throw new Error(`oxlint override ${g} loses what ${f} adds: ${lost.map((s) => /** @type {{ message: string }} */ (s).message.split(':')[0]).join(', ')}`);
+      if (f === g || !patternCovers(f, g)) throw new Error(`oxlint overrides overlap on ${common.join(', ')}: ${f} and ${g}`);
     }
   }));
+  overrides.forEach((o, i) => {
+    for (const [k, value] of Object.entries(o.rules)) {
+      if (!yv(k) || value !== 'off') continue;
+      for (const g of o.files) {
+        const outer = overrides.slice(0, i).filter((p) => k in p.rules && p.files.some((f) => patternCovers(f, g)));
+        const last = outer.at(-1);
+        const on = last ? last.rules[k] !== 'off' : k in topRules;
+        if (!on) throw new Error(`oxlint override ${g} switches off ${k}, which is not on there`);
+      }
+    }
+  });
 }
 
 /**
  * @param {any} config - the parsed .oxlintrc.json
  * @param {string[]} senders - the push senders, push.js apart
- * @returns {any[]} the overrides
+ * @returns {any} the config with the pattern rules written
  */
-export function buildOverrides(config, senders) {
-  const [severity, ...base] = config.rules[RULE];
-  const server = [...base, ...CHANNEL_SELECTORS, PUSH_SELECTOR, WEBPUSH_SELECTOR, ...RIGHTS_SELECTORS, ...SQL_LIST_SELECTORS, TX_DRIVER_SELECTOR, ...DOC_CONTENT_SELECTORS, ...ZONE_SELECTORS];
-  const utc = base.filter((/** @type {{ message: string }} */ s) => s.message.startsWith('UTC-DAY-KEY:'));
-  // Areas add selectors to every file under them; exceptions drop selectors from their files.
-  /** @type {{ files: string[], add: object[] }[]} */
-  const areas = AREAS;
-  /** @type {{ files: string[], drop: object[] }[]} */
-  const exceptions = [
-    { files: ['server/utils/timezone.js'], drop: [...utc, ...ZONE_SELECTORS] },
-    { files: [CHANNEL_DELIVERY], drop: CHANNEL_SELECTORS },
-    { files: senders, drop: [PUSH_SELECTOR] },
-    { files: [PUSH_SERVICE], drop: [PUSH_SELECTOR, WEBPUSH_SELECTOR] },
-    { files: RIGHTS_HOME, drop: RIGHTS_SELECTORS },
-    { files: SCHEMA_HOME, drop: [...RIGHTS_SELECTORS, ...SQL_LIST_SELECTORS, ...DOC_CONTENT_SELECTORS] },
-    ...SYNC_EXEMPT_GROUPS,
-  ];
-  // Exceptions never overlap one another: what a file may drop is named in one place.
-  exceptions.forEach((a, i) => exceptions.slice(i + 1).forEach((b) => {
-    for (const f of a.files) for (const g of b.files) {
-      if (patternsOverlap(f, g)) throw new Error(`oxlint overrides overlap: ${f} and ${g}`);
-    }
-  }));
-  /** @param {string} pattern */
-  const dropsOf = (pattern) => exceptions.filter((e) => e.files.some((f) => patternCovers(f, pattern))).flatMap((e) => e.drop);
-  /** @param {string} pattern */
-  const listOf = (pattern) => {
-    const add = areas.filter((a) => a.files.some((f) => patternCovers(f, pattern))).flatMap((a) => a.add);
-    const drop = dropsOf(pattern);
-    return [severity, ...[...server, ...add].filter((s) => !drop.includes(s))];
+export function buildConfig(config, senders) {
+  checkRules(RULES);
+  /** @type {Map<string, Map<string, unknown>>} pattern -> rule key -> setting, in the order named */
+  const byPattern = new Map();
+  /** @param {string} pattern @param {string} rule @param {unknown} setting */
+  const set = (pattern, rule, setting) => {
+    if (!RULES.some((r) => r.rule === rule)) throw new Error(`unknown pattern rule ${rule}`);
+    const rules = byPattern.get(pattern) ?? new Map();
+    if (rules.has(key(rule))) throw new Error(`pattern rule ${rule} set twice for ${pattern}`);
+    rules.set(key(rule), setting);
+    byPattern.set(pattern, rules);
   };
-  // Every pattern once, in the order it is first named (exceptions, then areas); its rank is
-  // the number of other patterns around it, so an enclosing pattern always comes first and
+  for (const r of RULES) for (const p of r.on ?? []) set(p, r.rule, ['error', ...r.selectors]);
+  for (const e of exceptions(senders)) for (const p of e.files) for (const rule of e.off) set(p, rule, 'off');
+  // Rank = the number of other patterns around it: an enclosing pattern always comes first,
   // the more special one later (the later override wins).
-  const patterns = [...new Set([...exceptions, ...areas].flatMap((e) => e.files))];
+  const patterns = [...byPattern.keys()];
   const rank = (/** @type {string} */ p) => patterns.filter((q) => q !== p && patternCovers(q, p)).length;
   const ordered = patterns.map((p, i) => ({ p, i, r: rank(p) })).sort((a, b) => a.r - b.r || a.i - b.i);
-  // Patterns of one rank with the same list share an entry.
-  /** @type {{ files: string[], rules: Record<string, unknown[]>, rank: number }[]} */
+  // Patterns of one rank with the same settings share an entry.
+  /** @type {{ files: string[], rules: Record<string, unknown>, rank: number }[]} */
   const entries = [];
   for (const { p, r } of ordered) {
-    const list = listOf(p);
-    const key = JSON.stringify(list);
-    const same = entries.find((e) => e.rank === r && JSON.stringify(e.rules[RULE]) === key);
+    const rules = Object.fromEntries([...(byPattern.get(p) ?? [])].sort(([a], [b]) => order(a) - order(b)));
+    const same = entries.find((e) => e.rank === r && JSON.stringify(e.rules) === JSON.stringify(rules));
     if (same) same.files.push(p);
-    else entries.push({ files: [p], rules: { [RULE]: list }, rank: r });
+    else entries.push({ files: [p], rules, rank: r });
   }
-  const overrides = [{ files: ['server/**'], rules: { [RULE]: [severity, ...server] } }, ...entries.map(({ files, rules }) => ({ files, rules }))];
-  // A pattern may lose against an enclosing one exactly what its own exceptions drop.
-  checkNesting(overrides, dropsOf);
-  return overrides;
+  const overrides = entries.map(({ files, rules }) => ({ files, rules }));
+  const others = Object.entries(config.rules ?? {}).filter(([k]) => !k.startsWith(`${PLUGIN}/`));
+  const top = Object.fromEntries([...others, ...RULES.filter((r) => r.on === null).map((r) => [key(r.rule), ['error', ...r.selectors]])]);
+  checkOverrides(top, overrides, RULES.map((r) => r.rule));
+  const plugins = (config.jsPlugins ?? []).filter((/** @type {{ name?: string }} */ p) => p?.name !== PLUGIN);
+  return { ...config, jsPlugins: [...plugins, { name: PLUGIN, specifier: PLUGIN_SPECIFIER }], rules: top, overrides };
+}
+
+/** @param {string} k */
+function order(k) {
+  return RULES.findIndex((r) => key(r.rule) === k);
 }
 
 async function main() {
@@ -388,19 +507,18 @@ async function main() {
   const root = rootAt >= 0 ? resolve(args[rootAt + 1]) : fileURLToPath(new URL('..', import.meta.url));
   const path = resolve(root, '.oxlintrc.json');
   const before = readFileSync(path, 'utf8');
-  const config = JSON.parse(before);
-  config.overrides = buildOverrides(config, await pushSenders(root));
+  const config = buildConfig(JSON.parse(before), await pushSenders(root));
   const after = `${JSON.stringify(config, null, 2)}\n`;
   if (args.includes('--check')) {
     if (after !== before) {
-      console.error('.oxlintrc.json overrides are out of date: run node scripts/generate-oxlint-overrides.mjs');
+      console.error('.oxlintrc.json pattern rules are out of date: run node scripts/generate-oxlint-overrides.mjs');
       process.exit(1);
     }
-    console.log('.oxlintrc.json overrides are current.');
+    console.log('.oxlintrc.json pattern rules are current.');
     return;
   }
   writeFileSync(path, after);
-  console.log(after === before ? '.oxlintrc.json unchanged.' : '.oxlintrc.json overrides rewritten.');
+  console.log(after === before ? '.oxlintrc.json unchanged.' : '.oxlintrc.json pattern rules rewritten.');
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) await main();
