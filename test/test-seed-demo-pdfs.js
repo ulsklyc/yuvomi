@@ -161,7 +161,7 @@ for (const locale of ['en', 'de']) {
       const label = `${locale}/${doc.original_name}`;
       // Der Leser des Servers, nicht ein eigener: so kommt die Datei an, wie
       // /preview und /download sie ausliefern.
-      const { buffer, mime } = await readDocumentContent(doc);
+      const { buffer, mime } = await readDocumentContent(dbModule.get(), doc);
       assert.equal(mime, 'application/pdf', `${label}: MIME`);
       assertPdfStructure(buffer, label);
 
@@ -203,7 +203,7 @@ test('Seed: jedes Dokument mit image/jpeg ist ein JPEG, das ein Bild traegt', as
   const images = seed('de').filter((doc) => doc.mime_type === 'image/jpeg');
   assert.ok(images.length >= 3, `erwartet die drei Bildbelege, gefunden ${images.length}`);
   for (const doc of images) {
-    const { buffer, mime } = await readDocumentContent(doc);
+    const { buffer, mime } = await readDocumentContent(dbModule.get(), doc);
     assert.equal(mime, 'image/jpeg', `${doc.original_name}: MIME`);
     const size = jpegSize(buffer);
     assert.ok(size, `${doc.original_name}: kein JPEG (beginnt mit ${buffer.subarray(0, 8).toString('hex')})`);

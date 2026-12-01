@@ -210,6 +210,7 @@ const MAX_FILL_DAYS = 100;
 
 
 router.get('/entries', validateRequest(), (req, res) => {
+  const database = db.get();
   const from = date(req.query.from, 'from', true); const to = date(req.query.to, 'to', true);
   const requested = req.query.user_id == null ? null : id(req.query.user_id, 'user_id');
   const errors = collectErrors([from, to, requested].filter(Boolean));
@@ -219,14 +220,17 @@ router.get('/entries', validateRequest(), (req, res) => {
     return fail(res, 400, `The range must not exceed ${MAX_RANGE_DAYS} days.`);
   }
   if (requested && !userExists(requested.value)) return fail(res, 404, 'User not found.');
-  res.json({ data: scheduleData(from.value, to.value, requested?.value ?? null) });
+  res.json({ data: scheduleData(database, from.value, to.value, requested?.value ?? null) });
 });
 
-// Bettet die eigenen Felder in EINE Schichttyp-Zeile ein - dasselbe fieldsForShiftTypes(), nur fuer
-// den Ein-Zeilen-Fall (create/update), damit eine Antwort nach POST/PUT dieselbe Form traegt wie
-// eine Zeile aus der Liste, statt "fields" nur dort zu zeigen, wo ohnehin schon gelistet wird.
-function withFields(type) {
-  return { ...type, fields: fieldsForShiftTypes([type.id]).get(type.id) ?? [] };
+/**
+ * Bettet die eigenen Felder in EINE Schichttyp-Zeile ein - dasselbe fieldsForShiftTypes(), nur fuer
+ * den Ein-Zeilen-Fall (create/update), damit eine Antwort nach POST/PUT dieselbe Form traegt wie
+ * eine Zeile aus der Liste, statt "fields" nur dort zu zeigen, wo ohnehin schon gelistet wird.
+ * @param {ReturnType<typeof import('../db.js').get>} database  die Verbindung des Aufrufers
+ */
+function withFields(database, type) {
+  return { ...type, fields: fieldsForShiftTypes(database, [type.id]).get(type.id) ?? [] };
 }
 
 function fieldValue(v) {
@@ -281,19 +285,21 @@ export function replaceFieldValues(entryType, entryId, values) {
   for (const [fieldId, value] of values) insert.run(entryType, entryId, fieldId, value);
 }
 router.get('/shift-types', validateRequest(), (_req, res) => {
-  const types = db.get().prepare(`SELECT ${typeColumns} FROM schedule_shift_types ORDER BY name COLLATE NOCASE`).all();
-  const fields = fieldsForShiftTypes(types.map((type) => type.id));
+  const database = db.get();
+  const types = database.prepare(`SELECT ${typeColumns} FROM schedule_shift_types ORDER BY name COLLATE NOCASE`).all();
+  const fields = fieldsForShiftTypes(database, types.map((type) => type.id));
   res.json({ data: types.map((type) => ({ ...type, fields: fields.get(type.id) ?? [] })) });
 });
 router.post('/shift-types', validateRequest(), (req, res) => {
+  const database = db.get();
   const name = str(req.body?.name, 'name'); const shortCode = str(req.body?.short_code, 'short_code', { required: false, max: MAX_SHORT_CODE });
   const start = shapeChecked(req.body?.start_time); const end = shapeChecked(req.body?.end_time); const shade = shapeChecked(req.body?.color || SHIFT_COLOR_DEFAULT);
   const icon = shiftIcon(req.body?.icon);
   const errors = collectErrors([name, shortCode, start, end, shade, icon]);
   if ((start.value == null) !== (end.value == null)) errors.push('start_time and end_time must be provided together.');
   if (errors.length) return res.status(400).json({ error: errors.join(' '), code: 400 });
-  const result = db.get().prepare('INSERT INTO schedule_shift_types (name, short_code, start_time, end_time, color, icon, created_by) VALUES (?, ?, ?, ?, ?, ?, ?)').run(name.value, shortCode.value, start.value, end.value, shade.value, icon.value, actorId(req));
-  res.status(201).json({ data: withFields(db.get().prepare(`SELECT ${typeColumns} FROM schedule_shift_types WHERE id = ?`).get(result.lastInsertRowid)) });
+  const result = database.prepare('INSERT INTO schedule_shift_types (name, short_code, start_time, end_time, color, icon, created_by) VALUES (?, ?, ?, ?, ?, ?, ?)').run(name.value, shortCode.value, start.value, end.value, shade.value, icon.value, actorId(req));
+  res.status(201).json({ data: withFields(database, database.prepare(`SELECT ${typeColumns} FROM schedule_shift_types WHERE id = ?`).get(result.lastInsertRowid)) });
 });
 router.delete('/shift-types/:id', validateRequest(), (req, res) => {
   const shiftType = id(req.params.id, 'id');
@@ -369,6 +375,7 @@ router.post('/patterns', refuseForeignOwner('body'), validateRequest(), (req, re
   res.status(201).json({ data: db.get().prepare('SELECT * FROM schedule_patterns WHERE id = ?').get(result.lastInsertRowid) });
 });
 router.put('/overrides/:dateKey', refuseForeignOwner('body'), validateRequest(), (req, res) => {
+  const database = db.get();
   const key = date(req.params.dateKey, 'date_key', true); const user = id(req.body?.user_id ?? actorId(req), 'user_id'); const typeId = req.body?.shift_type_id == null ? null : id(req.body.shift_type_id, 'shift_type_id'); const note = str(req.body.note, 'note', { required: false, max: MAX_SCHEDULE_NOTE });
   // Das Recht haelt refuseForeignOwner() davor (#2810). Das Schema verlangt
   // shift_type_id, note und field_values (volle Darstellung, #2810): null ist
@@ -382,19 +389,20 @@ router.put('/overrides/:dateKey', refuseForeignOwner('body'), validateRequest(),
   // Feld-Id) liess die erste Zeile committed und den Aufruf trotzdem mit einem
   // 500er scheitern. `field_values` ersetzt die gespeicherten Werte immer,
   // `{}` und `null` leeren sie (das Schema verlangt das Feld, #2810).
-  const row = withTx(db.get(), () => {
-    const upserted = db.get().prepare('INSERT INTO schedule_overrides (user_id, date_key, shift_type_id, note) VALUES (?, ?, ?, ?) ON CONFLICT(user_id, date_key) DO UPDATE SET shift_type_id = excluded.shift_type_id, note = excluded.note RETURNING *').get(user.value, key.value, typeId?.value ?? null, note.value);
+  const row = withTx(database, () => {
+    const upserted = database.prepare('INSERT INTO schedule_overrides (user_id, date_key, shift_type_id, note) VALUES (?, ?, ?, ?) ON CONFLICT(user_id, date_key) DO UPDATE SET shift_type_id = excluded.shift_type_id, note = excluded.note RETURNING *').get(user.value, key.value, typeId?.value ?? null, note.value);
     replaceFieldValues('override', upserted.id, fields.values);
     return upserted;
   });
-  try { syncScheduleRemindersForUser(db.get(), user.value); }
+  try { syncScheduleRemindersForUser(database, user.value); }
   catch (err) { log.error('Error resyncing schedule reminders after override write:', err.message); }
-  res.json({ data: { ...row, field_values: fieldValuesFor('override', [row.id]).get(row.id) ?? {} } });
+  res.json({ data: { ...row, field_values: fieldValuesFor(database, 'override', [row.id]).get(row.id) ?? {} } });
 });
 
 router.put('/shift-types/:id', validateRequest(), (req, res) => {
+  const database = db.get();
   const key = id(req.params.id, 'id'); if (key.error) return fail(res, 400, key.error);
-  const old = db.get().prepare(`SELECT ${typeColumns} FROM schedule_shift_types WHERE id = ?`).get(key.value);
+  const old = database.prepare(`SELECT ${typeColumns} FROM schedule_shift_types WHERE id = ?`).get(key.value);
   if (!old) return fail(res, 404, 'Shift type not found.', { reason: 'schedule_shift_type_not_found' });
   if (!ownTypeOrAdmin(req, old)) return fail(res, 403, 'Forbidden.');
   const name = req.body?.name === undefined ? { value: old.name } : str(req.body.name, 'name');
@@ -409,15 +417,16 @@ router.put('/shift-types/:id', validateRequest(), (req, res) => {
   const errors = collectErrors([name, shortCode, start, end, shade, icon]);
   if ((start.value == null) !== (end.value == null)) errors.push('start_time and end_time must be provided together.');
   if (errors.length) return fail(res, 400, errors.join(' '));
-  db.get().prepare('UPDATE schedule_shift_types SET name=?, short_code=?, start_time=?, end_time=?, color=?, icon=? WHERE id=?').run(name.value, shortCode.value, start.value, end.value, shade.value, icon.value, key.value);
-  return res.json({ data: withFields(db.get().prepare(`SELECT ${typeColumns} FROM schedule_shift_types WHERE id = ?`).get(key.value)) });
+  database.prepare('UPDATE schedule_shift_types SET name=?, short_code=?, start_time=?, end_time=?, color=?, icon=? WHERE id=?').run(name.value, shortCode.value, start.value, end.value, shade.value, icon.value, key.value);
+  return res.json({ data: withFields(database, database.prepare(`SELECT ${typeColumns} FROM schedule_shift_types WHERE id = ?`).get(key.value)) });
 });
 // Ersetzt IMMER die gesamte Feldzuordnung eines Schichttyps in einem Rutsch (loeschen, neu
 // anlegen) - derselbe Grund wie PUT /patterns/:id/days: kein natuerliches Merkmal, an dem sich
 // "unveraendert" von "entfernt" unterscheiden liesse.
 router.put('/shift-types/:id/fields', validateRequest(), (req, res) => {
+  const database = db.get();
   const key = id(req.params.id, 'id'); if (key.error) return fail(res, 400, key.error);
-  const old = db.get().prepare('SELECT id, created_by FROM schedule_shift_types WHERE id = ?').get(key.value);
+  const old = database.prepare('SELECT id, created_by FROM schedule_shift_types WHERE id = ?').get(key.value);
   if (!old) return fail(res, 404, 'Shift type not found.', { reason: 'schedule_shift_type_not_found' });
   if (!ownTypeOrAdmin(req, old)) return fail(res, 403, 'Forbidden.');
   // `fields` als Liste von Objekten, `position` als ganze Zahl ab 0 und
@@ -433,12 +442,12 @@ router.put('/shift-types/:id/fields', validateRequest(), (req, res) => {
     seen.add(fieldId.value);
     rows.push([fieldId.value, row.position, Number(row.show_in_overlay ?? false)]);
   }
-  withTx(db.get(), () => {
-    db.get().prepare('DELETE FROM schedule_shift_type_fields WHERE shift_type_id=?').run(old.id);
-    const add = db.get().prepare('INSERT INTO schedule_shift_type_fields (shift_type_id,custom_field_id,position,show_in_overlay) VALUES (?,?,?,?)');
+  withTx(database, () => {
+    database.prepare('DELETE FROM schedule_shift_type_fields WHERE shift_type_id=?').run(old.id);
+    const add = database.prepare('INSERT INTO schedule_shift_type_fields (shift_type_id,custom_field_id,position,show_in_overlay) VALUES (?,?,?,?)');
     rows.forEach((row) => add.run(old.id, ...row));
   });
-  return res.json({ data: withFields(db.get().prepare(`SELECT ${typeColumns} FROM schedule_shift_types WHERE id = ?`).get(old.id)) });
+  return res.json({ data: withFields(database, database.prepare(`SELECT ${typeColumns} FROM schedule_shift_types WHERE id = ?`).get(old.id)) });
 });
 router.put('/patterns/:id', validateRequest(), (req, res) => {
   const key = id(req.params.id, 'id'); if (key.error) return fail(res, 400, key.error);
@@ -484,8 +493,9 @@ router.delete('/patterns/:id', validateRequest(), (req, res) => {
 router.get('/patterns/:id/days', validateRequest(), (req, res) => {
   const key = id(req.params.id, 'id'); if (key.error) return fail(res, 400, key.error);
   if (!db.get().prepare('SELECT 1 FROM schedule_patterns WHERE id=?').get(key.value)) return fail(res, 404, 'Pattern not found.', { reason: 'schedule_pattern_not_found' });
-  const rows = db.get().prepare('SELECT * FROM schedule_pattern_days WHERE pattern_id=? ORDER BY position, id').all(key.value);
-  const values = fieldValuesFor('pattern_day', rows.map((row) => row.id));
+  const database = db.get();
+  const rows = database.prepare('SELECT * FROM schedule_pattern_days WHERE pattern_id=? ORDER BY position, id').all(key.value);
+  const values = fieldValuesFor(database, 'pattern_day', rows.map((row) => row.id));
   return res.json({ data: rows.map((row) => ({ ...row, field_values: values.get(row.id) ?? {} })) });
 });
 // Ersetzt IMMER alle Zyklustage des Musters in einem Rutsch (loeschen, neu
@@ -499,8 +509,9 @@ router.get('/patterns/:id/days', validateRequest(), (req, res) => {
 // (server/services/schedule-ics.js) sind bewusst so gebaut, dass sie das
 // verkraften (Selbstheilung beim naechsten Sync-Lauf statt einer Kaskade).
 router.put('/patterns/:id/days', validateRequest(), (req, res) => {
+  const database = db.get();
   const key = id(req.params.id, 'id'); if (key.error) return fail(res, 400, key.error);
-  const old = db.get().prepare('SELECT * FROM schedule_patterns WHERE id=?').get(key.value);
+  const old = database.prepare('SELECT * FROM schedule_patterns WHERE id=?').get(key.value);
   if (!old) return fail(res, 404, 'Pattern not found.', { reason: 'schedule_pattern_not_found' }); if (!mineOrAdmin(req, old.user_id)) return fail(res, 403, 'Forbidden.');
   // `days` als Liste von hoechstens MAX_PATTERN_DAY_ROWS Objekten und
   // `position` als ganze Zahl ab 0 haelt das Schema (#2810). Die Obergrenze
@@ -521,30 +532,31 @@ router.put('/patterns/:id/days', validateRequest(), (req, res) => {
   // derselben Transaktion, in dieser Reihenfolge: alte Werte weg (ueber die
   // NOCH bekannten alten Ids), alte Tage weg, neue Tage rein, neue Werte fuer
   // die frischen Ids rein.
-  withTx(db.get(), () => {
-    const oldIds = db.get().prepare('SELECT id FROM schedule_pattern_days WHERE pattern_id=?').all(old.id).map((row) => row.id);
+  withTx(database, () => {
+    const oldIds = database.prepare('SELECT id FROM schedule_pattern_days WHERE pattern_id=?').all(old.id).map((row) => row.id);
     if (oldIds.length) {
       const oldList = sqlInList(oldIds);
-      db.get().prepare(`DELETE FROM schedule_custom_field_values WHERE entry_type='pattern_day' AND entry_id IN (${oldList.sql})`).run(oldList.param);
+      database.prepare(`DELETE FROM schedule_custom_field_values WHERE entry_type='pattern_day' AND entry_id IN (${oldList.sql})`).run(oldList.param);
     }
-    db.get().prepare('DELETE FROM schedule_pattern_days WHERE pattern_id=?').run(old.id);
-    const add = db.get().prepare('INSERT INTO schedule_pattern_days (pattern_id,position,shift_type_id) VALUES (?,?,?)');
+    database.prepare('DELETE FROM schedule_pattern_days WHERE pattern_id=?').run(old.id);
+    const add = database.prepare('INSERT INTO schedule_pattern_days (pattern_id,position,shift_type_id) VALUES (?,?,?)');
     for (const day of days) {
       const newId = add.run(old.id, day.position, day.shiftTypeId).lastInsertRowid;
       if (day.fieldValues.length) replaceFieldValues('pattern_day', newId, day.fieldValues);
     }
   });
-  const rows = db.get().prepare('SELECT * FROM schedule_pattern_days WHERE pattern_id=? ORDER BY position').all(old.id);
-  const values = fieldValuesFor('pattern_day', rows.map((row) => row.id));
+  const rows = database.prepare('SELECT * FROM schedule_pattern_days WHERE pattern_id=? ORDER BY position').all(old.id);
+  const values = fieldValuesFor(database, 'pattern_day', rows.map((row) => row.id));
   return res.json({ data: rows.map((row) => ({ ...row, field_values: values.get(row.id) ?? {} })) });
 });
 router.get('/overrides', validateRequest(), (req, res) => {
+  const database = db.get();
   const user = req.query.user_id == null ? null : id(req.query.user_id, 'user_id'); const from = date(req.query.from, 'from'); const to = date(req.query.to, 'to');
   const errors = collectErrors([user, from, to].filter(Boolean)); if (from.value && to.value && from.value > to.value) errors.push(RANGE_REVERSED_MESSAGE);
   if (errors.length) return fail(res, 400, errors.join(' ')); if (user && !userExists(user.value)) return fail(res, 404, 'User not found.');
   const where = []; const args = []; if (user) { where.push('user_id=?'); args.push(user.value); } if (from.value) { where.push('date_key>=?'); args.push(from.value); } if (to.value) { where.push('date_key<=?'); args.push(to.value); }
-  const rows = db.get().prepare(`SELECT * FROM schedule_overrides${where.length ? ` WHERE ${where.join(' AND ')}` : ''} ORDER BY user_id,date_key`).all(...args);
-  const values = fieldValuesFor('override', rows.map((row) => row.id));
+  const rows = database.prepare(`SELECT * FROM schedule_overrides${where.length ? ` WHERE ${where.join(' AND ')}` : ''} ORDER BY user_id,date_key`).all(...args);
+  const values = fieldValuesFor(database, 'override', rows.map((row) => row.id));
   return res.json({ data: rows.map((row) => ({ ...row, field_values: values.get(row.id) ?? {} })) });
 });
 /**

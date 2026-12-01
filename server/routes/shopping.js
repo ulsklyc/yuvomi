@@ -1220,7 +1220,8 @@ router.post('/:listId/send', sendListLimiter, validateRequest(), async (req, res
   // Wert nie gesetzt und es bleibt beim Standarddienst.
   const emailService = req.app?.locals?.emailService || defaultEmailService;
   try {
-    const list = db.get().prepare('SELECT * FROM shopping_lists WHERE id = ?').get(listId);
+    const database = db.get();
+    const list = database.prepare('SELECT * FROM shopping_lists WHERE id = ?').get(listId);
     if (!list) return res.status(404).json({ error: 'List not found.', code: 404, reason: 'shopping_list_not_found' });
 
     const userId = Number(req.body?.userId);
@@ -1240,23 +1241,23 @@ router.post('/:listId/send', sendListLimiter, validateRequest(), async (req, res
     // die Grenze nur zu verstecken statt sie zu ziehen. Dieselbe Antwort wie
     // fuer ein unbekanntes Konto, damit sich aus ihr nicht ablesen laesst,
     // welche Konten es gibt.
-    if (!isHouseholdMember(userId, { db: db.get() })) {
+    if (!isHouseholdMember(userId, { db: database })) {
       return res.status(404).json({ error: 'Recipient not found.', code: 404 });
     }
-    const recipient = db.get().prepare('SELECT id, display_name FROM users WHERE id = ?').get(userId);
+    const recipient = database.prepare('SELECT id, display_name FROM users WHERE id = ?').get(userId);
 
     // `reason` neben der Meldung: die drei Absagen sind alle 422, und der Text
     // ist englisch wie jede Server-Meldung hier. Ohne eine maschinenlesbare
     // Unterscheidung koennte die Oberflaeche sie nicht in ihrer eigenen Sprache
     // ausdruecken - der Nutzen der drei getrennten Gruende endet sonst an der
     // Sprachgrenze. Additiv, also fuer bestehende Aufrufer unveraendert.
-    const to = memberEmail(userId, { db: db.get() });
+    const to = memberEmail(userId, { db: database });
     if (!to) {
       return res.status(422).json({
         error: 'This member has no email address on their contact.', code: 422, reason: 'recipient_no_email',
       });
     }
-    if (!emailService.isConfigured()) {
+    if (!emailService.isConfigured(database)) {
       return res.status(422).json({
         error: 'Email is not configured. Set up SMTP in Settings first.', code: 422, reason: 'smtp_unconfigured',
       });
@@ -1268,8 +1269,8 @@ router.post('/:listId/send', sendListLimiter, validateRequest(), async (req, res
     // geschickt" ueber der eigenen Einkaufsliste.
     const sender = userId === req.authUserId
       ? null
-      : db.get().prepare('SELECT display_name FROM users WHERE id = ?').get(req.authUserId);
-    const wall = utcToWall(new Date().toISOString(), householdTimeZone(db.get()));
+      : database.prepare('SELECT display_name FROM users WHERE id = ?').get(req.authUserId);
+    const wall = utcToWall(new Date().toISOString(), householdTimeZone(database));
     const sentAt = wall ? `${wall.date} ${wall.time}` : new Date().toISOString().slice(0, 16).replace('T', ' ');
 
     let mail;
@@ -1293,7 +1294,7 @@ router.post('/:listId/send', sendListLimiter, validateRequest(), async (req, res
       return next(err);
     }
 
-    await emailService.sendMail({
+    await emailService.sendMail(database, {
       to,
       subject: mail.subject,
       text: mail.text,

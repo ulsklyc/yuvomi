@@ -10,6 +10,8 @@
  * Referenz: Apple HIG Sidebar-Pattern
  */
 
+@layer legacy {
+
 /* --------------------------------------------------------
  * App-Shell
  * -------------------------------------------------------- */
@@ -12572,3 +12574,4 @@ p.field-hint--warn svg {
   display: grid;
   gap: var(--space-2);
 }
+} /* @layer legacy */

@@ -80,7 +80,7 @@ async function deliver() {
     database: db,
     channelStore: createNotificationChannelStore({ db }),
     pushService: /** @type {any} */ ({
-      sendPushToUser: async (/** @type {number} */ _userId, /** @type {{ tag?: string }} */ payload) => {
+      sendPushToUser: async (/** @type {unknown} */ _db, /** @type {number} */ _userId, /** @type {{ tag?: string }} */ payload) => {
         if (payload.tag) tags.push(payload.tag);
         return 1;
       },

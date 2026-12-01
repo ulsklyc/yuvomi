@@ -863,7 +863,7 @@ const mails = [];
 const resetRouter = express.Router();
 buildResetRoutes(resetRouter, {
   database: db,
-  emailService: { isConfigured: () => true, sendMail: async (mail) => { mails.push(mail); } },
+  emailService: { isConfigured: () => true, sendMail: async (_db, mail) => { mails.push(mail); } },
   resetService: passwordResetService,
   baseUrl: 'https://yuvomi.example',
   limiter: (_req, _res, next) => next(),
@@ -957,9 +957,9 @@ test('Push: Abos und eigene Kanaele sind weg, und auch ein wieder eingesetztes A
   // Auch wenn ein Abo danach noch dasteht: der eine Engpass fuer Web Push fragt selbst.
   db.prepare("INSERT INTO push_subscriptions (user_id, endpoint, p256dh, auth) VALUES (?, 'https://push.example/spaet', 'k', 'a')").run(u.id);
   const webpush = fakeWebpush();
-  const push = createPushService({ db, webpush });
-  assert.equal(await push.sendPushToUser(u.id, { title: 't' }), 0);
-  assert.equal(await push.sendPushToUser(control.id, { title: 't' }), 1, 'Kontrolle: ein aktives Konto bekommt den Push');
+  const push = createPushService({ webpush });
+  assert.equal(await push.sendPushToUser(db, u.id, { title: 't' }), 0);
+  assert.equal(await push.sendPushToUser(db, control.id, { title: 't' }), 1, 'Kontrolle: ein aktives Konto bekommt den Push');
   assert.deepEqual(webpush.calls, [`https://push.example/${control.username}`]);
 });
 
@@ -990,7 +990,7 @@ test('Erinnerungen: offene sind geloescht, und eine neu entstandene geht weder a
   await processDueNotifications({
     database: db,
     now: new Date('2020-01-03T00:00:00Z'),
-    pushService: { sendPushToUser: async (userId) => { pushed.push(userId); return 1; } },
+    pushService: { sendPushToUser: async (_db, userId) => { pushed.push(userId); return 1; } },
     providers: { ntfy: { send: async ({ payload }) => { channelled.push(payload); } } },
   });
   assert.deepEqual(pushed, [control.id], 'Push nur an das aktive Konto');

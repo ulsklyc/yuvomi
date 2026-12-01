@@ -1,3 +1,4 @@
+@layer legacy {
 .housekeeping-page {
   --module-accent: var(--module-housekeeping);
   /* Full-bleed-Root (Issue #577): Content-Spalte über --page-inline-pad auf den
@@ -1170,4 +1171,4 @@
 .housekeeping-dashboard-columns--single {
   grid-template-columns: minmax(0, 1fr);
 }
-
+} /* @layer legacy */

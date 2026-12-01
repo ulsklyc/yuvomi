@@ -11,6 +11,11 @@ import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 
+// Die Verbindung, die die Dienste frueher selbst ueber db.get() holten: seit dem
+// Umbau reicht der Aufrufer sie als erstes Argument hinein.
+const { get: getDbConnection } = await import('../server/db.js');
+const db = getDbConnection();
+
 // Nested under a root we control, so one test can revoke write access on the
 // parent and exercise the "backup directory is not writable" path (issue #579).
 //
@@ -68,7 +73,7 @@ describe('Backup Scheduler', () => {
   });
 
   it('should report correct status when disabled', () => {
-    const status = backupScheduler.getStatus();
+    const status = backupScheduler.getStatus(db);
     assert.strictEqual(status.enabled, false, 'Scheduler should be disabled');
     assert.strictEqual(status.schedule, '0 2 * * *', 'Default schedule should be set');
     assert.strictEqual(status.backupDir, TEST_BACKUP_DIR, 'Backup directory should match');
@@ -83,7 +88,7 @@ describe('Backup Scheduler', () => {
     } catch {}
 
     // Trigger a backup
-    const result = await backupScheduler.triggerBackup();
+    const result = await backupScheduler.triggerBackup(db);
 
     assert.ok(result, 'Trigger should return result');
     assert.ok(result.timestamp, 'Result should have timestamp');
@@ -96,7 +101,7 @@ describe('Backup Scheduler', () => {
   it('should create a backup file with timestamp', async () => {
     const beforeFiles = await fs.readdir(TEST_BACKUP_DIR).catch(() => []);
 
-    await backupScheduler.triggerBackup();
+    await backupScheduler.triggerBackup(db);
 
     const afterFiles = await fs.readdir(TEST_BACKUP_DIR);
     const newFiles = afterFiles.filter(f => !beforeFiles.includes(f));
@@ -109,7 +114,7 @@ describe('Backup Scheduler', () => {
   it('should rotate old backups (keep only last N)', async () => {
     // Create 5 backups (more than BACKUP_KEEP=3)
     for (let i = 0; i < 5; i++) {
-      await backupScheduler.triggerBackup();
+      await backupScheduler.triggerBackup(db);
       // Small delay to ensure different timestamps
       await new Promise(resolve => setTimeout(resolve, 100));
     }
@@ -121,9 +126,9 @@ describe('Backup Scheduler', () => {
   });
 
   it('should update lastBackup status after trigger', async () => {
-    await backupScheduler.triggerBackup();
+    await backupScheduler.triggerBackup(db);
 
-    const status = backupScheduler.getStatus();
+    const status = backupScheduler.getStatus(db);
     assert.ok(status.lastBackup, 'Should have lastBackup info');
     assert.ok(status.lastBackup.timestamp, 'Last backup should have timestamp');
     assert.strictEqual(status.lastBackup.success, true, 'Last backup should be successful');
@@ -171,7 +176,7 @@ describe('Backup Scheduler', () => {
     await fs.chmod(TEST_BACKUP_ROOT, 0o500);
 
     try {
-      const { result, log } = await withErrorLog(() => backupScheduler.triggerBackup());
+      const { result, log } = await withErrorLog(() => backupScheduler.triggerBackup(db));
 
       assert.strictEqual(result.success, false, 'backup must fail on an unwritable directory');
       // VERANKERT AN DEN ANFUEHRUNGSZEICHEN DER MELDUNG. Der relative BACKUP_DIR fuehrt
@@ -193,7 +198,7 @@ describe('Backup Scheduler', () => {
       assert.match(log, /BACKUP_DIR/, 'the log must point at the BACKUP_DIR setting');
       assert.match(log, /EACCES|EPERM|EROFS/, 'the log must keep the original errno');
 
-      const status = backupScheduler.getStatus();
+      const status = backupScheduler.getStatus(db);
       assert.strictEqual(result.reason, 'backup_dir_not_writable');
       assert.strictEqual(status.lastError.reason, 'backup_dir_not_writable');
       assert.strictEqual(status.lastError.message, result.error, 'one sentence in both places');
@@ -216,7 +221,7 @@ describe('Backup Scheduler', () => {
     // aelteste gute weg.
     const { get } = await import('../server/db.js');
     const live = get();
-    await backupScheduler.triggerBackup();
+    await backupScheduler.triggerBackup(db);
     const before = (await fs.readdir(TEST_BACKUP_DIR)).sort();
     assert.ok(before.length > 0, 'a good backup must exist before the damaged one');
 
@@ -232,11 +237,11 @@ describe('Backup Scheduler', () => {
     try {
       for (let i = 0; i < 4; i++) {
         await new Promise((resolve) => setTimeout(resolve, 5));
-        const result = await backupScheduler.triggerBackup();
+        const result = await backupScheduler.triggerBackup(db);
         assert.strictEqual(result.success, false, 'a damaged backup must not count as a success');
         assert.match(result.error, /integrity check/);
       }
-      const status = backupScheduler.getStatus();
+      const status = backupScheduler.getStatus(db);
       assert.ok(status.lastError, 'the failure must show in the scheduler status');
       assert.match(status.lastError.message, /integrity check/);
       assert.strictEqual(status.lastError.reason, 'backup_verify_failed');
@@ -249,7 +254,7 @@ describe('Backup Scheduler', () => {
     } finally {
       live.exec('DROP INDEX probe_2520_x; DROP TABLE probe_2520;');
     }
-    assert.strictEqual((await backupScheduler.triggerBackup()).success, true,
+    assert.strictEqual((await backupScheduler.triggerBackup(db)).success, true,
       'a repaired database backs up again');
   });
 
@@ -279,7 +284,7 @@ describe('Backup status survives a restart', () => {
     const realError = console.error;
     console.error = () => {};
     try {
-      return await backupScheduler.triggerBackup();
+      return await backupScheduler.triggerBackup(db);
     } finally {
       fs.mkdir = realMkdir;
       console.error = realError;
@@ -287,12 +292,12 @@ describe('Backup status survives a restart', () => {
   }
 
   it('the status of a successful run is there after a restart', async () => {
-    const result = await backupScheduler.triggerBackup();
+    const result = await backupScheduler.triggerBackup(db);
     assert.strictEqual(result.success, true);
-    const earlier = backupScheduler.getStatus();
+    const earlier = backupScheduler.getStatus(db);
     assert.strictEqual(earlier.lastSuccess, earlier.lastBackup.timestamp);
 
-    const status = (await afterRestart()).getStatus();
+    const status = (await afterRestart()).getStatus(db);
     assert.ok(status.lastBackup, 'after a restart the last backup is not "never"');
     assert.strictEqual(status.lastBackup.timestamp, earlier.lastBackup.timestamp);
     assert.strictEqual(status.lastBackup.success, true);
@@ -301,14 +306,14 @@ describe('Backup status survives a restart', () => {
   });
 
   it('the status of a failed run is there after a restart, with the last success before it', async () => {
-    const lastSuccess = backupScheduler.getStatus().lastSuccess;
+    const lastSuccess = backupScheduler.getStatus(db).lastSuccess;
     const result = await failingBackup(Object.assign(
       new Error("ENOSPC: no space left on device, mkdir '/srv/secret/backups'"), { code: 'ENOSPC' }));
     assert.strictEqual(result.success, false);
     assert.strictEqual(result.reason, 'disk_full');
-    const earlier = backupScheduler.getStatus();
+    const earlier = backupScheduler.getStatus(db);
 
-    const status = (await afterRestart()).getStatus();
+    const status = (await afterRestart()).getStatus(db);
     assert.strictEqual(status.lastBackup.success, false);
     assert.strictEqual(status.lastBackup.timestamp, earlier.lastBackup.timestamp);
     assert.deepStrictEqual(status.lastError, earlier.lastError);
@@ -319,7 +324,7 @@ describe('Backup status survives a restart', () => {
 
   it('a failure the scheduler cannot name is "unknown", and its text reaches neither the API nor the database', async () => {
     const result = await failingBackup(new Error("something broke at /srv/secret/backups on host nas.internal"));
-    const status = backupScheduler.getStatus();
+    const status = backupScheduler.getStatus(db);
     assert.strictEqual(result.reason, 'unknown');
     assert.strictEqual(status.lastError.reason, 'unknown');
     for (const text of [result.error, status.lastError.message]) {
@@ -349,25 +354,25 @@ describe('Backup status survives a restart', () => {
 
     const { get } = await import('../server/db.js');
     get().prepare("UPDATE sync_config SET value = 'made_up_reason' WHERE key = 'backup_last_reason'").run();
-    const status = (await afterRestart()).getStatus();
+    const status = (await afterRestart()).getStatus(db);
     assert.strictEqual(status.lastError.reason, 'unknown');
   });
 
   it('a fresh process whose first run fails keeps the last success from the database', async () => {
-    assert.strictEqual((await backupScheduler.triggerBackup()).success, true);
-    const lastSuccess = backupScheduler.getStatus().lastSuccess;
+    assert.strictEqual((await backupScheduler.triggerBackup(db)).success, true);
+    const lastSuccess = backupScheduler.getStatus(db).lastSuccess;
     // No status call before the run: the failure itself has to look the success up.
     const fresh = await afterRestart();
     const realMkdir = fs.mkdir;
     fs.mkdir = async () => { throw Object.assign(new Error('ENOSPC'), { code: 'ENOSPC' }); };
     try {
-      const { result } = await withErrorLog(() => fresh.triggerBackup());
+      const { result } = await withErrorLog(() => fresh.triggerBackup(db));
       assert.strictEqual(result.success, false);
     } finally {
       fs.mkdir = realMkdir;
     }
-    assert.strictEqual(fresh.getStatus().lastSuccess, lastSuccess);
-    assert.strictEqual((await afterRestart()).getStatus().lastSuccess, lastSuccess, 'and it is still stored');
+    assert.strictEqual(fresh.getStatus(db).lastSuccess, lastSuccess);
+    assert.strictEqual((await afterRestart()).getStatus(db).lastSuccess, lastSuccess, 'and it is still stored');
   });
 
   it('a backup directory that exists but refuses writes is "backup_dir_not_writable", not "unknown"', async (t) => {
@@ -382,7 +387,7 @@ describe('Backup status survives a restart', () => {
     const before = (await fs.readdir(TEST_BACKUP_DIR)).sort();
     await fs.chmod(TEST_BACKUP_DIR, 0o500);
     try {
-      const { result, log } = await withErrorLog(() => backupScheduler.triggerBackup());
+      const { result, log } = await withErrorLog(() => backupScheduler.triggerBackup(db));
       assert.strictEqual(result.success, false);
       assert.strictEqual(result.reason, 'backup_dir_not_writable');
       assert.match(log, /BACKUP_DIR/, 'the log points at the setting');
@@ -394,7 +399,7 @@ describe('Backup status survives a restart', () => {
   });
 
   it('the status names the next scheduled run while the schedule is on, and null without one', async () => {
-    assert.strictEqual(backupScheduler.getStatus().nextRun, null, 'the suite runs with BACKUP_ENABLED=false');
+    assert.strictEqual(backupScheduler.getStatus(db).nextRun, null, 'the suite runs with BACKUP_ENABLED=false');
     const env = { BACKUP_ENABLED: process.env.BACKUP_ENABLED, BACKUP_SCHEDULE: process.env.BACKUP_SCHEDULE };
     process.env.BACKUP_ENABLED = 'true';
     process.env.BACKUP_SCHEDULE = '0 3 * * *';
@@ -402,7 +407,7 @@ describe('Backup status survives a restart', () => {
     const fresh = await afterRestart();
     try {
       fresh.startScheduler();
-      const { nextRun } = fresh.getStatus();
+      const { nextRun } = fresh.getStatus(db);
       assert.match(nextRun, /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/);
       const ahead = Date.parse(nextRun) - Date.now();
       assert.ok(ahead > 0 && ahead <= 24 * 60 * 60 * 1000, `a daily schedule fires within a day, got ${nextRun}`);
@@ -413,13 +418,13 @@ describe('Backup status survives a restart', () => {
         else process.env[name] = value;
       }
     }
-    assert.strictEqual(fresh.getStatus().nextRun, null, 'stopped: no next run');
+    assert.strictEqual(fresh.getStatus(db).nextRun, null, 'stopped: no next run');
   });
 
   it('a success after a failure clears the reason, also after a restart', async () => {
-    assert.strictEqual((await backupScheduler.triggerBackup()).success, true);
-    assert.strictEqual(backupScheduler.getStatus().lastError, null);
-    const status = (await afterRestart()).getStatus();
+    assert.strictEqual((await backupScheduler.triggerBackup(db)).success, true);
+    assert.strictEqual(backupScheduler.getStatus(db).lastError, null);
+    const status = (await afterRestart()).getStatus(db);
     assert.strictEqual(status.lastError, null);
     assert.strictEqual(status.lastBackup.success, true);
   });
@@ -434,9 +439,9 @@ describe('Backup Scheduler: zone of the schedule', () => {
     const saved = process.env.TZ;
     try {
       process.env.TZ = 'Europe/Berlin';
-      assert.strictEqual(scheduler.getStatus().timezone, 'Europe/Berlin');
+      assert.strictEqual(scheduler.getStatus(db).timezone, 'Europe/Berlin');
       delete process.env.TZ;
-      assert.strictEqual(scheduler.getStatus().timezone, 'UTC');
+      assert.strictEqual(scheduler.getStatus(db).timezone, 'UTC');
     } finally {
       if (saved === undefined) delete process.env.TZ;
       else process.env.TZ = saved;

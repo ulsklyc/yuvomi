@@ -150,7 +150,7 @@ export function createResetRoutes({ passwordResetLimiter }: { passwordResetLimit
       if (!(isPasswordLoginEnabled(getDb()) || isSplitExpenseGuest(userId, getDb()))
           || !hasResettablePassword(userId)
           || !isActiveAccount(userId, { db: getDb() })
-          || !emailService.isConfigured()) {
+          || !emailService.isConfigured(getDb())) {
         return;
       }
       const to = emailFor(userId);
@@ -162,7 +162,7 @@ export function createResetRoutes({ passwordResetLimiter }: { passwordResetLimit
       if (to && origin) {
         const { token } = resetService.createToken(userId);
         const link = `${origin}/reset-password?token=${token}`;
-        await emailService.sendMail({
+        await emailService.sendMail(getDb(), {
           to,
           subject: 'Reset your Yuvomi password',
           text: `Open this link to choose a new password (valid for 1 hour): ${link}`,

@@ -161,7 +161,7 @@ const app = await createShoppingDocumentsApp({
 const mail = { configured: true, sent: /** @type {unknown[]} */ ([]) };
 app.locals.emailService = {
   isConfigured: () => mail.configured,
-  sendMail: async (/** @type {{ to: string, subject: string }} */ message) => { mail.sent.push({ to: message.to, subject: message.subject }); },
+  sendMail: async (/** @type {unknown} */ _db, /** @type {{ to: string, subject: string }} */ message) => { mail.sent.push({ to: message.to, subject: message.subject }); },
 };
 
 /** The send route allows 10 requests a minute; the table sends more. */
@@ -1267,7 +1267,7 @@ test('the handled cases keep their own answer and never reach the central handle
     deletionLock.unlockDocumentDeletes([doc]);
   }
   // The store refuses the upload (StorageError): its 502, not a 500.
-  _setStageUploadForTest(async () => { throw new StorageError('DOCUMENT_STORAGE_UPLOAD_FAILED', 'down'); });
+  _setStageUploadForTest(async (/** @type {unknown} */ _db) => { throw new StorageError('DOCUMENT_STORAGE_UPLOAD_FAILED', 'down'); });
   try {
     assert.deepEqual(await call('POST', '/documents', DOC({ name: 'Kein Speicher' })), {
       status: 502, body: { error: 'Document storage upload failed.', code: 502, storage_code: 'DOCUMENT_STORAGE_UPLOAD_FAILED', reason: 'documents_storage_failed' },
@@ -1277,9 +1277,9 @@ test('the handled cases keep their own answer and never reach the central handle
   }
   // The chosen folder goes while the file is staged: the folder's 400.
   const folder = await created('/documents/folders', { name: 'Verschwindet' });
-  _setStageUploadForTest(async (/** @type {any} */ upload) => {
+  _setStageUploadForTest(async (/** @type {unknown} */ _db, /** @type {any} */ upload) => {
     database().prepare('DELETE FROM family_document_folders WHERE id = ?').run(folder);
-    return stageDocumentUpload(upload);
+    return stageDocumentUpload(_db, upload);
   });
   try {
     assert.deepEqual(await call('POST', '/documents', DOC({ name: 'Ohne Ordner', folder_id: folder })), EXPECTED['doc create folder gone']);

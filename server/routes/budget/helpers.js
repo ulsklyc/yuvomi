@@ -917,8 +917,9 @@ export function toBudgetAmount(amount, loan) {
  * Darlehens (#582). Eine dritte Waehrung geht ueber den festen Kurs bis zur
  * Budget-Waehrung und von dort ueber den Kurs-Cache - null, wenn der keinen
  * kennt: dann gibt es keine richtige Zahl, und der Aufrufer lehnt ab.
+ * @param {ReturnType<typeof import('../../db.js').get>} database  die Verbindung des Aufrufers
  */
-export function loanEntryRate(loan, accountId, { bookedRate = null } = {}) {
+export function loanEntryRate(database, loan, accountId, { bookedRate = null } = {}) {
   const base = budgetCurrency();
   const target = accountId != null ? budgetAccountCurrency(accountId) : base;
   if (target === (loan?.currency || base)) return 1;
@@ -926,7 +927,7 @@ export function loanEntryRate(loan, accountId, { bookedRate = null } = {}) {
   // Eine schon gebuchte Rate behaelt ihren Kurs: der Cache aendert sich, die
   // Buchung nicht (Codex zu #2302).
   if (bookedRate > 0 && Number.isFinite(bookedRate)) return bookedRate;
-  const onward = cachedRate(base, target);
+  const onward = cachedRate(database, base, target);
   return onward == null ? null : loanRate(loan) * onward;
 }
 
@@ -938,8 +939,9 @@ export function loanEntryRate(loan, accountId, { bookedRate = null } = {}) {
  * es eine Naeherung ist und von wann ihr aeltester Kurs stammt. Fehlt ein Kurs,
  * ist `net_worth` null, und `net_worth_by_currency` traegt die Summe je Waehrung -
  * keine Zahl ist besser als eine falsche.
+ * @param {ReturnType<typeof import('../../db.js').get>} database  die Verbindung des Aufrufers
  */
-export function netWorthSummary(accounts) {
+export function netWorthSummary(database, accounts) {
   const base = budgetCurrency();
   const totals = new Map();
   for (const a of accounts) {
@@ -959,7 +961,7 @@ export function netWorthSummary(accounts) {
   let sum = 0;
   let ratesAt = null;
   for (const part of byCurrency) {
-    const info = cachedRateInfo(part.currency, base);
+    const info = cachedRateInfo(database, part.currency, base);
     if (!info) return { net_worth: null, net_worth_by_currency: byCurrency };
     sum += part.amount * info.rate;
     if (info.fetchedAt && (!ratesAt || info.fetchedAt < ratesAt)) ratesAt = info.fetchedAt;

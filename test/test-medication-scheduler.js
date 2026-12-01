@@ -52,7 +52,7 @@ function makeMocks() {
     pushed,
     channelSent,
     pushService: {
-      async sendPushToUser(userId, payload) { pushed.push({ userId, payload }); return 1; },
+      async sendPushToUser(/** @type {unknown} */ _db, userId, payload) { pushed.push({ userId, payload }); return 1; },
     },
     channelStore: {
       // `scope: 'user'`: ein Kanal der Person selbst. Ohne `scope` zaehlt er als

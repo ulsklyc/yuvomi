@@ -9,7 +9,6 @@ import { isIP } from 'node:net';
 import fs from 'node:fs/promises';
 import { constants as fsConstants } from 'node:fs';
 import path from 'node:path';
-import * as db from '../db.js';
 import * as googleDriveStorage from './google-drive-storage.js';
 import { isBlockedAddress, isBlockedHostname, normalizeHostname } from '../utils/ssrf.js';
 import { isPathPersistent } from '../utils/container-persistence.js';
@@ -163,23 +162,27 @@ export async function checkLocalStorageMount(log) {
   return 'ok';
 }
 
-function storedSelectedUploadBackend() {
-  const value = db.get().prepare('SELECT value FROM sync_config WHERE key = ?')
-    .get(SELECTED_BACKEND_KEY)?.value ?? null;
-  return SELECTABLE_BACKENDS.has(value) ? value : null;
+/** @param {import('../authorize/index.ts').Database} db */
+function storedSelectedUploadBackend(db) {
+  const value = /** @type {{ value: string } | undefined} */ (db.prepare('SELECT value FROM sync_config WHERE key = ?')
+    .get(SELECTED_BACKEND_KEY))?.value ?? null;
+  return value !== null && SELECTABLE_BACKENDS.has(value) ? value : null;
 }
 
-export function isUploadBackendSelectionExplicit() {
-  return storedSelectedUploadBackend() !== null;
+/** @param {import('../authorize/index.ts').Database} db */
+export function isUploadBackendSelectionExplicit(db) {
+  return storedSelectedUploadBackend(db) !== null;
 }
 
-export function getSelectedUploadBackend() {
-  const selected = storedSelectedUploadBackend();
+/** @param {import('../authorize/index.ts').Database} db */
+export function getSelectedUploadBackend(db) {
+  const selected = storedSelectedUploadBackend(db);
   if (selected) return selected;
-  return getConfig().enabled ? 'webdav' : 'local';
+  return getConfig(db).enabled ? 'webdav' : 'local';
 }
 
-export function setSelectedUploadBackend(backend) {
+/** @param {import('../authorize/index.ts').Database} db */
+export function setSelectedUploadBackend(db, backend) {
   if (!SELECTABLE_BACKENDS.has(backend)) {
     throw new StorageError(
       'DOCUMENT_STORAGE_INVALID_CONFIG',
@@ -187,7 +190,7 @@ export function setSelectedUploadBackend(backend) {
     );
   }
   if (backend === 'webdav') {
-    const status = getStatus();
+    const status = getStatus(db);
     if (!status.enabled || !status.configured) {
       throw new StorageError(
         'DOCUMENT_STORAGE_NOT_CONFIGURED',
@@ -196,7 +199,7 @@ export function setSelectedUploadBackend(backend) {
     }
   }
   if (backend === 'google_drive') {
-    const status = googleDriveStorage.getStatus();
+    const status = googleDriveStorage.getStatus(db);
     if (!status.configured || !status.connected) {
       throw new StorageError(
         'DOCUMENT_STORAGE_NOT_CONFIGURED',
@@ -204,7 +207,7 @@ export function setSelectedUploadBackend(backend) {
       );
     }
   }
-  db.get().prepare(`
+  db.prepare(`
     INSERT INTO sync_config (key, value)
     VALUES (?, ?)
     ON CONFLICT(key) DO UPDATE SET
@@ -217,9 +220,10 @@ export function setSelectedUploadBackend(backend) {
 // New uploads resolve in this order: an environment-managed local folder,
 // then the administrator's explicit destination, then the legacy default
 // (enabled WebDAV or the SQLite BLOB). Connecting Drive never selects it.
-export function getActiveUploadBackend() {
+/** @param {import('../authorize/index.ts').Database} db */
+export function getActiveUploadBackend(db) {
   if (getLocalStorageConfig().enabled) return 'local_folder';
-  return getSelectedUploadBackend();
+  return getSelectedUploadBackend(db);
 }
 
 // Resolve a validated storage key to an absolute path inside basePath.
@@ -239,15 +243,24 @@ function resolveLocalPath(basePath, storageKey) {
   return full;
 }
 
-function cfgGet(field) {
-  const row = db.get().prepare(
+/**
+ * @param {import('../authorize/index.ts').Database} db
+ * @param {string} field
+ */
+function cfgGet(db, field) {
+  const row = /** @type {{ value: string } | undefined} */ (db.prepare(
     'SELECT value FROM sync_config WHERE key = ?'
-  ).get(`${CONFIG_PREFIX}${field}`);
+  ).get(`${CONFIG_PREFIX}${field}`));
   return row?.value ?? null;
 }
 
-function cfgSet(field, value) {
-  db.get().prepare(`
+/**
+ * @param {import('../authorize/index.ts').Database} db
+ * @param {string} field
+ * @param {string} value
+ */
+function cfgSet(db, field, value) {
+  db.prepare(`
     INSERT INTO sync_config (key, value)
     VALUES (?, ?)
     ON CONFLICT(key) DO UPDATE SET
@@ -256,8 +269,12 @@ function cfgSet(field, value) {
   `).run(`${CONFIG_PREFIX}${field}`, value);
 }
 
-function cfgDelete(field) {
-  db.get().prepare('DELETE FROM sync_config WHERE key = ?')
+/**
+ * @param {import('../authorize/index.ts').Database} db
+ * @param {string} field
+ */
+function cfgDelete(db, field) {
+  db.prepare('DELETE FROM sync_config WHERE key = ?')
     .run(`${CONFIG_PREFIX}${field}`);
 }
 
@@ -671,13 +688,14 @@ function toStorageError(error, storageCode, message) {
   return new StorageError(storageCode, message, { cause: error });
 }
 
-export function getConfig() {
+/** @param {import('../authorize/index.ts').Database} db */
+export function getConfig(db) {
   const envControlled = {};
   const effective = {};
   for (const field of Object.keys(ENV_FIELDS)) {
     const env = readEnv(field);
     envControlled[field] = env.controlled;
-    effective[field] = env.controlled ? env.value : cfgGet(field);
+    effective[field] = env.controlled ? env.value : cfgGet(db, field);
   }
 
   return {
@@ -686,14 +704,15 @@ export function getConfig() {
     username: effective.username ? String(effective.username).trim() : null,
     password: effective.password || null,
     basePath: normalizeBasePath(effective.path),
-    lastTest: cfgGet('last_test'),
-    lastError: cfgGet('last_error'),
+    lastTest: cfgGet(db, 'last_test'),
+    lastError: cfgGet(db, 'last_error'),
     envControlled,
   };
 }
 
-export function getStatus() {
-  const config = getConfig();
+/** @param {import('../authorize/index.ts').Database} db */
+export function getStatus(db) {
+  const config = getConfig(db);
   let configured = false;
   try {
     requireWebdavConfig(config);
@@ -715,12 +734,14 @@ export function getStatus() {
   };
 }
 
-export function isWebdavUploadEnabled() {
-  return getConfig().enabled;
+/** @param {import('../authorize/index.ts').Database} db */
+export function isWebdavUploadEnabled(db) {
+  return getConfig(db).enabled;
 }
 
-export function resolveConfig(overrides = {}) {
-  const current = getConfig();
+/** @param {import('../authorize/index.ts').Database} db */
+export function resolveConfig(db, overrides = {}) {
+  const current = getConfig(db);
   const config = { ...current };
   const controlled = current.envControlled;
 
@@ -754,7 +775,7 @@ export function resolveConfig(overrides = {}) {
   return config;
 }
 
-export function getEffectiveTarget(config = getConfig()) {
+export function getEffectiveTarget(config) {
   if (!config.url) return null;
   try {
     const url = validateUrl(config.url);
@@ -767,8 +788,9 @@ export function getEffectiveTarget(config = getConfig()) {
   }
 }
 
-export function saveConfig(data = {}) {
-  const controlled = getConfig().envControlled;
+/** @param {import('../authorize/index.ts').Database} db */
+export function saveConfig(db, data = {}) {
+  const controlled = getConfig(db).envControlled;
   const fields = {
     enabled: data.enabled,
     url: data.url,
@@ -777,28 +799,28 @@ export function saveConfig(data = {}) {
     path: data.path ?? data.basePath,
   };
   if (fields.enabled !== undefined && !controlled.enabled) {
-    cfgSet('enabled', parseEnabled(fields.enabled) ? '1' : '0');
+    cfgSet(db, 'enabled', parseEnabled(fields.enabled) ? '1' : '0');
   }
   for (const field of ['url', 'username', 'password']) {
     if (fields[field] === undefined || controlled[field]) continue;
     const value = String(fields[field] ?? '');
     if (field === 'password') {
-      if (value.trim() && !isPasswordMask(value)) cfgSet(field, value);
+      if (value.trim() && !isPasswordMask(value)) cfgSet(db, field, value);
     } else if (value.trim() === '') {
-      cfgDelete(field);
+      cfgDelete(db, field);
     } else {
-      cfgSet(field, value.trim());
+      cfgSet(db, field, value.trim());
     }
   }
   if (data.clear_password === true && !controlled.password) {
-    cfgDelete('password');
+    cfgDelete(db, 'password');
   }
   if (fields.path !== undefined && !controlled.path) {
     const value = String(fields.path);
-    if (value.trim() === '') cfgDelete('path');
-    else cfgSet('path', normalizeBasePath(value));
+    if (value.trim() === '') cfgDelete(db, 'path');
+    else cfgSet(db, 'path', normalizeBasePath(value));
   }
-  return getStatus();
+  return getStatus(db);
 }
 
 export function buildStorageKey({ category, originalName } = {}) {
@@ -812,16 +834,17 @@ export function buildStorageKey({ category, originalName } = {}) {
  * backend and the identity of its target (#2946). A WebDAV password or a
  * Google token never goes in; a changed password still reaches the same
  * files, a changed URL, base path, user or Drive account does not.
+ * @param {import('../authorize/index.ts').Database} db
  */
-function currentUploadTarget() {
+function currentUploadTarget(db) {
   const localCfg = getLocalStorageConfig();
   if (localCfg.enabled) return { backend: 'local_folder', base_path: localCfg.basePath };
-  const backend = getSelectedUploadBackend();
+  const backend = getSelectedUploadBackend(db);
   if (backend === 'local') return { backend: 'local' };
   if (backend === 'google_drive') {
-    return { backend: 'google_drive', account_id: googleDriveStorage.connectedAccountId() };
+    return { backend: 'google_drive', account_id: googleDriveStorage.connectedAccountId(db) };
   }
-  const config = getConfig();
+  const config = getConfig(db);
   return { backend: 'webdav', target: getEffectiveTarget(config), username: config.username };
 }
 
@@ -849,23 +872,27 @@ const stagedUploads = new WeakMap();
  * no longer holds (#2946). A staged object not made by stageDocumentUpload
  * (a test double) carries no stamp and is not checked.
  *
+ * @param {any} db
  * @param {object | null | undefined} staged
  */
-export function assertStagedTargetCurrent(staged) {
+export function assertStagedTargetCurrent(db, staged) {
   const stamp = staged ? stagedUploads.get(staged) : undefined;
   if (!stamp) return;
-  if (JSON.stringify(stamp.target) === JSON.stringify(currentUploadTarget())) return;
+  if (JSON.stringify(stamp.target) === JSON.stringify(currentUploadTarget(db))) return;
   throw new StorageError('DOCUMENT_STORAGE_CONFIG_CHANGED', STORAGE_CONFIG_CHANGED_MESSAGE);
 }
 
-/** @param {any} options the upload, as stageDocumentContent() takes it */
-export async function stageDocumentUpload(options) {
-  let target = currentUploadTarget();
+/**
+ * @param {any} db
+ * @param {any} options the upload, as stageDocumentContent() takes it
+ */
+export async function stageDocumentUpload(db, options) {
+  let target = currentUploadTarget(db);
   const {
     webdav_config: webdavConfig,
     drive_connection: driveConnection,
     ...staged
-  } = await stageDocumentContent(options);
+  } = await stageDocumentContent(db, options);
   // Drive: the account the upload connection was opened for, the same
   // account the file went to.
   if (driveConnection) target = { backend: 'google_drive', account_id: driveConnection.accountId };
@@ -873,7 +900,8 @@ export async function stageDocumentUpload(options) {
   return staged;
 }
 
-async function stageDocumentContent({
+/** @param {import('../authorize/index.ts').Database} db */
+async function stageDocumentContent(db, {
   buffer,
   mime = 'application/octet-stream',
   category,
@@ -907,7 +935,7 @@ async function stageDocumentContent({
     };
   }
 
-  const activeBackend = getSelectedUploadBackend();
+  const activeBackend = getSelectedUploadBackend(db);
   if (activeBackend === 'local') {
     return {
       storage_backend: 'local',
@@ -923,8 +951,8 @@ async function stageDocumentContent({
       // The account the file goes to is decided here, in one step with its
       // client: the stamp names this account, and a refused write removes
       // the file through this client (#2946).
-      const driveConnection = googleDriveStorage.openUploadConnection();
-      const fileId = await googleDriveStorage.uploadFile({
+      const driveConnection = googleDriveStorage.openUploadConnection(db);
+      const fileId = await googleDriveStorage.uploadFile(db, {
         buffer: content,
         mime,
         originalName,
@@ -946,7 +974,7 @@ async function stageDocumentContent({
     }
   }
 
-  const config = getConfig();
+  const config = getConfig(db);
   if (!config.enabled) {
     throw new StorageError(
       'DOCUMENT_STORAGE_NOT_CONFIGURED',
@@ -1024,7 +1052,8 @@ function toStoredBinary(value) {
   return Buffer.from(String(value), 'base64');
 }
 
-export async function readDocumentContent(document, { dmsResolver } = {}) {
+/** @param {import('../authorize/index.ts').Database} db */
+export async function readDocumentContent(db, document, { dmsResolver } = {}) {
   if (document.storage_backend === 'local') {
     // Folder-backed local storage: a non-null storage_key points to a relative
     // path under the configured base. Legacy rows keep storage_key=null and are
@@ -1062,7 +1091,7 @@ export async function readDocumentContent(document, { dmsResolver } = {}) {
   }
   if (document.storage_backend === 'google_drive') {
     try {
-      const resolved = await googleDriveStorage.readFile(document.storage_key);
+      const resolved = await googleDriveStorage.readFile(db, document.storage_key);
       return {
         buffer: resolved.buffer,
         mime: document.mime_type || resolved.mime || 'application/octet-stream',
@@ -1109,7 +1138,7 @@ export async function readDocumentContent(document, { dmsResolver } = {}) {
     );
   }
 
-  const config = requireWebdavConfig(getConfig());
+  const config = requireWebdavConfig(getConfig(db));
   try {
     const response = await davFetch(config, 'GET', [
       ...config.basePath.split('/'),
@@ -1134,15 +1163,16 @@ export async function readDocumentContent(document, { dmsResolver } = {}) {
 }
 
 /**
+ * @param {any} db
  * @param {any} document
  * @param {{ webdavConfig?: any, driveConnection?: any }} [options] the WebDAV
  *   connection or the Drive connection to delete with; without them the
  *   stored one
  */
-export async function deleteDocumentContent(document, { webdavConfig, driveConnection } = {}) {
+export async function deleteDocumentContent(db, document, { webdavConfig, driveConnection } = {}) {
   if (document.storage_backend === 'google_drive') {
     try {
-      await googleDriveStorage.deleteFile(document.storage_key, { connection: driveConnection });
+      await googleDriveStorage.deleteFile(db, document.storage_key, { connection: driveConnection });
     } catch (error) {
       throw toStorageError(
         error,
@@ -1155,7 +1185,7 @@ export async function deleteDocumentContent(document, { webdavConfig, driveConne
 
   // WebDAV deletion
   if (document.storage_backend === 'webdav') {
-    const config = requireWebdavConfig(webdavConfig ?? getConfig());
+    const config = requireWebdavConfig(webdavConfig ?? getConfig(db));
     try {
       const response = await davFetch(config, 'DELETE', [
         ...config.basePath.split('/'),
@@ -1196,10 +1226,11 @@ export async function deleteDocumentContent(document, { webdavConfig, driveConne
   // Other backends: nothing to do
 }
 
-export async function cleanupStagedUpload(staged) {
+/** @param {import('../authorize/index.ts').Database} db */
+export async function cleanupStagedUpload(db, staged) {
   try {
     const stamp = stagedUploads.get(staged);
-    return await deleteDocumentContent(staged, {
+    return await deleteDocumentContent(db, staged, {
       webdavConfig: stamp?.webdavConfig,
       driveConnection: stamp?.driveConnection,
     });
@@ -1212,8 +1243,9 @@ export async function cleanupStagedUpload(staged) {
   }
 }
 
-export async function testConnection(overrides = {}) {
-  const config = resolveConfig(overrides);
+/** @param {import('../authorize/index.ts').Database} db */
+export async function testConnection(db, overrides = {}) {
+  const config = resolveConfig(db, overrides);
   const testedAt = new Date().toISOString();
   let testKey;
   let primaryError;
@@ -1265,7 +1297,7 @@ export async function testConnection(overrides = {}) {
 
   if (primaryError) {
     if (primaryError instanceof StorageError) {
-      cfgSet('last_error', primaryError.message);
+      cfgSet(db, 'last_error', primaryError.message);
       throw primaryError;
     }
     const error = new StorageError(
@@ -1280,11 +1312,11 @@ export async function testConnection(overrides = {}) {
     // error for the log; the route answers with a fixed sentence.
     const failure = remoteFailure(primaryError);
     const shown = failure && failure.reason !== 'remote_failed' ? failure.detail : primaryError.message;
-    cfgSet('last_error', `WebDAV connection test failed: ${shown}`);
+    cfgSet(db, 'last_error', `WebDAV connection test failed: ${shown}`);
     throw error;
   }
-  cfgSet('last_test', testedAt);
-  cfgDelete('last_error');
+  cfgSet(db, 'last_test', testedAt);
+  cfgDelete(db, 'last_error');
   return { ok: true };
 }
 

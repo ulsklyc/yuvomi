@@ -2,6 +2,8 @@
  * Kalender, siehe time-grid.css. */
 @import url('/styles/time-grid.css');
 
+@layer legacy {
+
 .schedule-page {
   --module-accent: var(--module-schedule);
   /* DIE BAUART DER KALENDER-WOCHE (R24 S7b, Entscheidung S7-F1). Die Seite
@@ -1336,3 +1338,4 @@
 .schedule-library--extras > .empty-state--compact .empty-state__cta {
   margin: 0;
 }
+} /* @layer legacy */

@@ -115,7 +115,7 @@ async function withResetRoutes(fn) {
   const router = express.Router();
   buildResetRoutes(router, {
     database: db,
-    emailService: { isConfigured: () => true, sendMail: async (m) => { sent.push(m); } },
+    emailService: { isConfigured: () => true, sendMail: async (_db, m) => { sent.push(m); } },
     resetService: createPasswordResetService({ db }),
     baseUrl: 'https://yuvomi.test',
     limiter: (_req, _res, next) => next(),

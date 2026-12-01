@@ -329,17 +329,46 @@ function preloadStyleImports(href) {
   }
 }
 
-function loadPageStyle(moduleName, routeStyle = null) {
+/**
+ * The sheet a page style element stands for: an app sheet by its href, an extension sheet by its marker.
+ * @param {Element | null} el
+ */
+const pageStyleHref = (el) => el?.getAttribute('data-page-style') || el?.getAttribute('href');
+
+/**
+ * EXTENSION CSS GOES TO ITS OWN LAYER (phase 4, D1, decision E4). Every app sheet sits in
+ * `@layer legacy` (order in tokens.css); an unlayered sheet would beat all of them whatever its
+ * specificity. A CSS import with `layer(extensions)` puts the sheet of an extension into the last
+ * layer: above the app for normal rules, below it for `!important`. A <style> fires load and
+ * error for its import like a <link> does.
+ * @param {string} href
+ */
+function extensionStyle(href) {
+  const style = document.createElement('style');
+  style.setAttribute('data-page-style', href);
+  const url = href.replace(/["\\\n]/g, encodeURIComponent);
+  style.textContent = `@import url("${url}") layer(extensions);`;
+  return style;
+}
+
+function loadPageStyle(moduleName, routeStyle = null, { extension = false } = {}) {
   if (!moduleName && !routeStyle) return { ready: Promise.resolve(), cleanup: () => {}, abandon: () => {} };
   const href = routeStyle || `/styles/${moduleName}.css`;
-  if (activePageStyle?.getAttribute('href') === href) {
+  if (pageStyleHref(activePageStyle) === href) {
     return { ready: Promise.resolve(), cleanup: () => {}, abandon: () => {} };
   }
 
   preloadStyleImports(href);
-  const link = document.createElement('link');
-  link.rel = 'stylesheet';
-  link.href = href;
+  /** @type {HTMLLinkElement | HTMLStyleElement} */
+  let link;
+  if (extension) {
+    link = extensionStyle(href);
+  } else {
+    const sheet = document.createElement('link');
+    sheet.rel = 'stylesheet';
+    sheet.href = href;
+    link = sheet;
+  }
 
   const oldLink = activePageStyle;
 
@@ -1869,7 +1898,8 @@ async function renderPage(route, previousPath = null, scrollTarget = 0, { signal
   // gewirkt: `.app-loading { display: flex }` schlug es (#1340).
 
   try {
-    const style = loadPageStyle(route.thirdPartyModule ? null : route.module, route.style);
+    const extension = Boolean(route.thirdPartyModule);
+    const style = loadPageStyle(extension ? null : route.module, route.style, { extension });
     const loading = Promise.all([
       importPage(route.page),
       style.ready,

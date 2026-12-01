@@ -1,3 +1,4 @@
+@layer legacy {
 .subscriptions-page {
   /* Sub-Domain erbt den Parent-Akzent (DESIGN.md §2): Abos leben unter Budget
    * und tragen Teal - nicht das globale Violett (Akzentregel „Modul-Akzent führt"). */
@@ -1249,3 +1250,4 @@
 .subscriptions-logo-option {
   transition: border-color var(--transition-fast), box-shadow var(--transition-fast);
 }
+} /* @layer legacy */

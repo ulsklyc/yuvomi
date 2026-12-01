@@ -96,7 +96,7 @@ function makeAuthApp(db, { baseUrl = 'https://oikos.test', sendMail = null } = {
     const pending = [];
     buildResetRoutes(router, {
       database: db,
-      emailService: { isConfigured: () => true, sendMail: sendMail || (async (m) => { sent.push(m); }) },
+      emailService: { isConfigured: () => true, sendMail: sendMail || (async (_db, m) => { sent.push(m); }) },
       resetService: createPasswordResetService({ db }),
       baseUrl,
       limiter: (_req, _res, next) => next(), // bypass rate limiting in tests
@@ -265,7 +265,7 @@ test('forgot-password antwortet, bevor der Versand fertig ist, und in jedem Fall
   const gate = new Promise((r) => { release = r; });
   const started = [];
   const { app } = await makeAuthApp(db, {
-    sendMail: async (m) => { started.push(m); await gate; },
+    sendMail: async (_db, m) => { started.push(m); await gate; },
   });
   const { createServer } = await import('node:http');
   const server = createServer(app);
@@ -330,7 +330,7 @@ test('forgot-password: zwei schnelle Anfragen fuer dasselbe Konto - die zuletzt 
   const calls = [];
   const delivered = [];
   const { app } = await makeAuthApp(db, {
-    sendMail: (m) => new Promise((resolve) => {
+    sendMail: (_db, m) => new Promise((resolve) => {
       calls.push({ m, release: () => { delivered.push(m); resolve(); } });
     }),
   });
@@ -381,7 +381,7 @@ test('forgot-password: drei schnelle Anfragen ergeben hoechstens zwei Versande, 
   const calls = [];
   const delivered = [];
   const { app } = await makeAuthApp(db, {
-    sendMail: (m) => new Promise((resolve) => {
+    sendMail: (_db, m) => new Promise((resolve) => {
       calls.push({ m, release: () => { delivered.push(m); resolve(); } });
     }),
   });

@@ -24,7 +24,7 @@ export function buildRouter({ pushService = defaultPushService, database } = {})
   const router = express.Router();
 
   router.get('/vapid-public-key', validateRequest(), (req, res) => {
-    res.json({ data: { key: pushService.getPublicKey() } });
+    res.json({ data: { key: pushService.getPublicKey(getDb()) } });
   });
 
   router.post('/subscribe', validateRequest(), (req, res) => {
@@ -99,7 +99,7 @@ export function buildRouter({ pushService = defaultPushService, database } = {})
     if (testEndpoint) {
       getDb().prepare("UPDATE push_subscriptions SET wall_paused_at = NULL WHERE user_id = ? AND endpoint = ?").run(userId, testEndpoint);
     }
-    const sent = await pushService.sendPushToUser(userId, { title, body, url: '/reminders', tag: 'push-test' });
+    const sent = await pushService.sendPushToUser(getDb(), userId, { title, body, url: '/reminders', tag: 'push-test' });
     res.json({ data: { sent, devices } });
   });
 

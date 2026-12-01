@@ -1,4 +1,6 @@
 /* ------------------------------------------------------------------ */
+
+@layer legacy {
 /* Symbolauswahl (#873)                                                */
 /*                                                                     */
 /* EIN EIGENES STYLESHEET UND KEIN EINGEBETTETES <style>. Der Zuschnitt-*/
@@ -142,3 +144,4 @@
 .icon-picker__footer #icon-picker-clear {
   margin-right: auto;
 }
+} /* @layer legacy */

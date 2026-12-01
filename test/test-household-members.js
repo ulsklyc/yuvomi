@@ -253,7 +253,7 @@ test('members only: a task comment mention notifies neither staff nor guests', a
 
   const pushed = [];
   const original = pushService.sendPushToUser;
-  pushService.sendPushToUser = async (userId) => { pushed.push(userId); };
+  pushService.sendPushToUser = async (_db, userId) => { pushed.push(userId); };
   try {
     const r = await call('POST', `/api/v1/tasks/${task.body.data.id}/comments`, {
       body: { comment: '@Ben @Clara @Dora wer uebernimmt das?' },

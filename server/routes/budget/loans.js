@@ -573,6 +573,7 @@ router.put('/loans/:id', validateRequest(), (req, res) => {
 });
 
 router.post('/loans/:id/payments', validateRequest(), (req, res) => {
+  const database = db.get();
   const id = pathId(req);
   const loan = loadLoan(id);
   if (!loan) return res.status(404).json({ error: 'Loan not found.', code: 404 });
@@ -616,7 +617,7 @@ router.post('/loans/:id/payments', validateRequest(), (req, res) => {
   // dem festen Kurs umgerechnet. Der Kurs wird nur hier, zum Buchungszeitpunkt,
   // angewandt: eine spätere Kursänderung lässt gebuchte Raten unberührt.
   // Seit #2302 in der Waehrung des Kontos, auf das die Rate bucht.
-  const entryRate = loanEntryRate(loan, loanRow.account_id ?? null);
+  const entryRate = loanEntryRate(database, loan, loanRow.account_id ?? null);
   if (entryRate == null) {
     return refuse(res, [refusal('loan_payment_rate_unavailable', 'No exchange rate is known for the account currency.')], 409);
   }

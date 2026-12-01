@@ -1,3 +1,4 @@
+@layer legacy {
 .birthdays-page {
   --module-accent: var(--module-birthdays);
   /* Kohärenter Modul-Ton für Fokus-Ringe (Router setzt --active-module-accent). */
@@ -678,3 +679,4 @@
   block-size: var(--space-16);
   font-size: var(--text-xl);
 }
+} /* @layer legacy */
