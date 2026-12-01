@@ -194,10 +194,11 @@ jobs:
       - name: Run the fasting browser suite
         run: npm run test:fasting-browser
 
-      # The suites rebuild the test layout first (their `pretest:` scripts), so
-      # each step stands on its own.
+      # The fasting step above built the test layout (its `pretest:` script);
+      # --ignore-scripts skips the two `pretest:` rebuilds of the same tree and
+      # still runs the named scripts (npm run docs).
       - name: Run the renderer probe browser suites
-        run: npm run test:quick-links-browser && npm run test:component-harness
+        run: npm run --ignore-scripts test:quick-links-browser && npm run --ignore-scripts test:component-harness
 
   # Restore-Drill (Phase 1b, Abschnitt B): jede Korpus-DB der Releases ueber den
   # echten Restore-Weg einspielen und auf den Kopf DIESES Stands migrieren - eine
