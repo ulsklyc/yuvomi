@@ -737,10 +737,12 @@ interface ManagerState {
   savedIds: number[];
   /** EIN ZUG ZUR ZEIT (Codex an #2177): the order being saved, else null. */
   inflight: number[] | null;
+  /** The running order save; a list read after a form waits for it. */
+  saving: Promise<void> | null;
 }
 
 function createManager(initial: QuickLink[], onChange: () => unknown): { open: (focus?: FocusAfter) => void } {
-  const state: ManagerState = { items: initial, savedIds: initial.map((s) => s.id), inflight: null };
+  const state: ManagerState = { items: initial, savedIds: initial.map((s) => s.id), inflight: null, saving: null };
   /** The one render path of the open manager dialog, set by `mount`. */
   let draw = () => {};
 
@@ -754,6 +756,11 @@ function createManager(initial: QuickLink[], onChange: () => unknown): { open: (
     // Coming back is an open wish: another dialog or a route change while the
     // overview reloads ends it, and the manager stays closed.
     if (!wish) return;
+    // ONE WRITER OF THE STATE AT A TIME: an order save that is still running
+    // (a move, then "add" at once) answers first. Read before it, the list
+    // shows the old order, and the save's late answer writes its ids over the
+    // fresh list - a refused move later went back to a list without the new row.
+    await state.saving?.catch(() => {});
     const items = await loadList(wish);
     if (!items) return;
     state.items = items;
@@ -768,7 +775,12 @@ function createManager(initial: QuickLink[], onChange: () => unknown): { open: (
   // ist EINE Reihe, und zwei Mitglieder, die sie verschieden sortieren,
   // hätten zwei Wahrheiten über dieselben Kacheln. Wer eine eigene
   // Ordnung will, hat dafür die privaten Kacheln.
-  const persistOrder = async () => {
+  const persistOrder = (): Promise<void> => {
+    const run = saveOrder();
+    state.saving = run;
+    return run.finally(() => { if (state.saving === run) state.saving = null; });
+  };
+  const saveOrder = async () => {
     const ids = state.items.map((s) => s.id);
     state.inflight = ids;
     try {
