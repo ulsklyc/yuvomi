@@ -377,3 +377,90 @@ test('token: closeModal({ context }) of a replaced dialog leaves the newer one o
   });
   assert.deepEqual(seen, { own: false, title: 'B' });
 });
+
+// --------------------------------------------------------
+// The dialog handle (phase 4, B3, decision E2): openModal() returns
+// { signal, close(), isOpen() }, the successor of captureModalContext(),
+// isOwnModalOpen() and closeModal({ context }).
+// --------------------------------------------------------
+
+test('handle: openModal returns the dialog signal, and isOpen() follows close()', async () => {
+  const seen = await inPage(async (modal) => {
+    /** @type {AbortSignal | undefined} */
+    let fromContent;
+    const dialog = modal.openModal({
+      title: 'A',
+      content: (/** @type {any} */ arg) => { fromContent = arg?.signal; return '<p id="a">A</p>'; },
+    });
+    const keys = Object.keys(dialog ?? {}).sort();
+    const same = dialog?.signal === fromContent;
+    const openBefore = dialog?.isOpen?.();
+    const closed = await dialog?.close?.({ force: true });
+    return { keys, same, openBefore, closed, openAfter: dialog?.isOpen?.(), aborted: dialog?.signal?.aborted };
+  });
+  assert.deepEqual(seen, { keys: ['close', 'isOpen', 'signal'], same: true, openBefore: true, closed: true, openAfter: false, aborted: true });
+});
+
+test('handle: close() of a replaced dialog leaves the newer one open', async () => {
+  const seen = await inPage(async (modal) => {
+    const a = modal.openModal({ title: 'A', content: '<p id="a">A</p>' });
+    const b = modal.openModal({ title: 'B', content: '<p id="b">B</p>' });
+    const aOpen = a?.isOpen?.();
+    await a?.close?.({ force: true });
+    return {
+      aOpen,
+      aAborted: a?.signal?.aborted,
+      bOpen: b?.isOpen?.(),
+      title: document.querySelector('#shared-modal-overlay #shared-modal-title')?.textContent,
+    };
+  });
+  assert.deepEqual(seen, { aOpen: false, aAborted: true, bOpen: true, title: 'B' });
+});
+
+test('handle: a dialog opened from onSave does not become the handle of the opener', async () => {
+  const seen = await inPage(async (modal) => {
+    /** @type {any} */
+    let b;
+    const a = modal.openModal({
+      title: 'A',
+      content: '<p id="a">A</p>',
+      onSave() { b = modal.openModal({ title: 'B', content: '<p id="b">B</p>' }); },
+    });
+    const aOpen = a?.isOpen?.();
+    await a?.close?.({ force: true });
+    return {
+      aOpen,
+      aAborted: a?.signal?.aborted,
+      bOpen: b?.isOpen?.(),
+      title: document.querySelector('#shared-modal-overlay #shared-modal-title')?.textContent,
+    };
+  });
+  assert.deepEqual(seen, { aOpen: false, aAborted: true, bOpen: true, title: 'B' });
+});
+
+test('handle: isOpen() is false while the dialog closes', async () => {
+  const seen = await inPage(async (modal) => {
+    const dialog = modal.openModal({ title: 'A', content: '<p id="a">A</p>' });
+    const closing = dialog?.close?.({ force: true });
+    const during = dialog?.isOpen?.();
+    await closing;
+    return { during };
+  });
+  assert.deepEqual(seen, { during: false });
+});
+
+test('handle: close() without force asks before it throws away changes, like closeModal()', async () => {
+  const seen = await inPage(async (modal) => {
+    const dialog = modal.openModal({ title: 'A', content: '<form><input id="a-field" name="a" value=""></form>' });
+    await new Promise((r) => setTimeout(r, 200)); // the dirty base is taken after 150 ms
+    const field = /** @type {HTMLInputElement} */ (document.getElementById('a-field'));
+    field.value = 'typed';
+    field.dispatchEvent(new Event('input', { bubbles: true }));
+    const closing = dialog?.close?.();
+    await new Promise((r) => setTimeout(r, 50));
+    const stillOwn = dialog?.signal?.aborted;
+    return { stillOwn, pending: closing instanceof Promise };
+  });
+  assert.equal(seen.pending, true);
+  assert.equal(seen.stillOwn, false, 'the dialog is not gone before the answer');
+});

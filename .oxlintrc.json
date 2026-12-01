@@ -429,11 +429,11 @@
           "error",
           {
             "selector": "CallExpression[callee.type='Identifier'][callee.name=/^(captureOpenContext|isModalContextCurrent)$/]",
-            "message": "MODAL-TOKEN: a dialog that opens or closes after an answer takes the dialog signal of components/modal.js (onSave(panel, { signal }), beginModalOpen()), not the token captureOpenContext()/isModalContextCurrent(). The baseline only sinks: Phase 4 migrates pages to the dialog signal."
+            "message": "MODAL-TOKEN: a dialog that opens or closes after an answer takes the dialog handle of components/modal.js (openModal() returns { signal, close(), isOpen() }; onSave(panel, { signal }); beginModalOpen() before it opens), not the token captureOpenContext()/isModalContextCurrent(). The baseline only sinks: Phase 4 migrates pages to the dialog handle."
           },
           {
             "selector": "CallExpression[callee.type='MemberExpression'][callee.computed=false][callee.property.name=/^(captureOpenContext|isModalContextCurrent)$/]",
-            "message": "MODAL-TOKEN: a dialog that opens or closes after an answer takes the dialog signal of components/modal.js (onSave(panel, { signal }), beginModalOpen()), not the token captureOpenContext()/isModalContextCurrent(). The baseline only sinks: Phase 4 migrates pages to the dialog signal."
+            "message": "MODAL-TOKEN: a dialog that opens or closes after an answer takes the dialog handle of components/modal.js (openModal() returns { signal, close(), isOpen() }; onSave(panel, { signal }); beginModalOpen() before it opens), not the token captureOpenContext()/isModalContextCurrent(). The baseline only sinks: Phase 4 migrates pages to the dialog handle."
           }
         ],
         "yv/lit-unsafe": [
