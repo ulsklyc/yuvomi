@@ -79,6 +79,9 @@ const DEPCRUISE_TARGETS = ['server', 'public', 'scripts', 'tools', 'vite.config.
 // that skips the setting or a fixed zone puts a day key on the neighbour day.
 // F16, package 4: the server text guards that became pattern rules, each with no finding
 // outside its home (scripts/generate-oxlint-overrides.mjs says what each one keeps).
+// F16, package 5: TASK-STATUS and CAL-UPLOAD-FLAG, written as code in scripts/oxlint-rules/,
+// with no finding at all. GERMAN-TEXT is a debt that only sinks: it found two German
+// sentences the line reader it replaced did not see.
 const HARD = new Set([
   'oxlint/no-restricted-syntax/RRULE-LINE',
   'oxlint/no-restricted-syntax/CASE-REASONS',
@@ -104,6 +107,8 @@ const HARD = new Set([
   'oxlint/no-restricted-syntax/UPLOAD-CONTENT',
   'oxlint/no-restricted-syntax/SSRF-BOUND',
   'oxlint/no-restricted-syntax/HOUSEHOLD-ZONE',
+  'oxlint/no-restricted-syntax/TASK-STATUS',
+  'oxlint/no-restricted-syntax/CAL-UPLOAD-FLAG',
   'oxlint/no-restricted-syntax/DOC-CONTENT',
   'oxlint/no-restricted-syntax/SYNC-ONLY',
   'oxlint/no-restricted-syntax/HTML-STRING-WRITE',
@@ -142,6 +147,12 @@ const HARD = new Set([
 // on return). Everything else runs through withTx().
 // MEMBER-ORDER and ACCOUNT-ACTIVE (F16): an ORDER BY display_name stands only where the list
 // is no list of members; deactivated_at stands only as a field of the user answer.
+// F16, package 5 (scripts/oxlint-rules/): FLOATING-JOB stands only where the floating promise
+// touches no database or the restore waits for it anyway (#1532); GET-LATE-WRITE only where the
+// restore waits for the write (#1551); GET-AWAIT only where the route writes nothing to the
+// database after its await; PEOPLE-LIST and PEOPLE-LIST-ACTIVE only where a list must see every
+// row of users, staff, guests and displays included, and say what it does with a deactivated
+// account (#1207, #1381). Each key counts the places of its file.
 // A new key of any of them is red like any new key, and --update never takes one in (it only
 // lowers), so the list grows only by hand, with its reason.
 const REASONED = new Set([
@@ -152,6 +163,11 @@ const REASONED = new Set([
   'oxlint/no-restricted-syntax/TX-MANUAL',
   'oxlint/no-restricted-syntax/MEMBER-ORDER',
   'oxlint/no-restricted-syntax/ACCOUNT-ACTIVE',
+  'oxlint/no-restricted-syntax/FLOATING-JOB',
+  'oxlint/no-restricted-syntax/GET-LATE-WRITE',
+  'oxlint/no-restricted-syntax/GET-AWAIT',
+  'oxlint/no-restricted-syntax/PEOPLE-LIST',
+  'oxlint/no-restricted-syntax/PEOPLE-LIST-ACTIVE',
 ]);
 const MIN_REASON = 20;
 

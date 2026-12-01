@@ -537,11 +537,14 @@ export async function pushSenders(root) {
 
 /**
  * @typedef {{ selector: string, message: string }} Selector
- * @typedef {{ rule: string, tag: string, on: string[] | null, selectors: Selector[] }} PatternRule
+ * @typedef {{ rule: string, tag: string, on: string[] | null, selectors: Selector[], code?: boolean }} PatternRule
  */
 /**
  * Every pattern rule: its name under the `yv` plugin, its tag, where it is on (null: in every
- * linted file) and its selectors. The order is the order of the keys in .oxlintrc.json.
+ * linted file) and its selectors. A rule with `code: true` has no selectors: it is written as an
+ * ESLint rule of its own in scripts/oxlint-rules/ (index.mjs names it), because it needs more than
+ * one node (F16, package 5); .oxlintrc.json switches it on with a bare `["error"]`. The order is
+ * the order of the keys in .oxlintrc.json.
  * @type {PatternRule[]}
  */
 export const RULES = [
@@ -589,6 +592,21 @@ export const RULES = [
   { rule: 'account-active', tag: 'ACCOUNT-ACTIVE', on: SERVER, selectors: ACCOUNT_ACTIVE_SELECTORS },
   { rule: 'sync-only', tag: 'SYNC-ONLY', on: SYNC_HOME, selectors: SYNC_SELECTORS },
   { rule: 'db-singleton', tag: 'DB-SINGLETON', on: DB_HOME, selectors: [DB_SELECTOR] },
+  // F16, package 5: the server text guards that needed more than a selector, written as code in
+  // scripts/oxlint-rules/ (each file's head says what it keeps and what it does not see).
+  // FLOATING-JOB, GET-LATE-WRITE and GET-AWAIT read the call graph of the whole server/ tree
+  // (#1532, #1551); PEOPLE-LIST and PEOPLE-LIST-ACTIVE every list of people from users (#1207,
+  // #1381); all five stand only as listed exceptions with their reason. TASK-STATUS (#1836) and
+  // CAL-UPLOAD-FLAG (#899) are hard; GERMAN-TEXT (#1695) is a debt that only sinks (two German
+  // sentences the line reader before it did not see).
+  { rule: 'floating-job', tag: 'FLOATING-JOB', on: SERVER, selectors: [], code: true },
+  { rule: 'get-late-write', tag: 'GET-LATE-WRITE', on: SERVER, selectors: [], code: true },
+  { rule: 'get-await', tag: 'GET-AWAIT', on: SERVER, selectors: [], code: true },
+  { rule: 'people-list', tag: 'PEOPLE-LIST', on: SERVER, selectors: [], code: true },
+  { rule: 'people-list-active', tag: 'PEOPLE-LIST-ACTIVE', on: SERVER, selectors: [], code: true },
+  { rule: 'task-status', tag: 'TASK-STATUS', on: SERVER, selectors: [], code: true },
+  { rule: 'german-text', tag: 'GERMAN-TEXT', on: ['server/routes/**', 'server/settings/**'], selectors: [], code: true },
+  { rule: 'cal-upload-flag', tag: 'CAL-UPLOAD-FLAG', on: SERVER, selectors: [], code: true },
 ];
 
 const RIGHTS_RULES = ['rights-sql', 'rights-module', 'rights-row'];
@@ -616,6 +634,8 @@ export function exceptions(senders) {
     { files: RIGHTS_HOME, off: RIGHTS_RULES },
     { files: SCHEMA_HOME, off: [...RIGHTS_RULES, 'sql-in-list', 'doc-content', 'member-order', 'account-active', 'cal-color-gate', 'cal-color-read', 'series-authored', 'cal-selection'] },
     { files: SYNC_EXEMPT, off: ['sync-only'] },
+    // The migrations are frozen and book no history (#1836).
+    { files: ['server/migrations/**'], off: ['task-status'] },
   ];
 }
 
@@ -629,12 +649,16 @@ const key = (rule) => `${PLUGIN}/${rule}`;
  */
 export function checkRules(rules) {
   const seen = new Set();
-  for (const { rule, tag, selectors } of rules) {
+  for (const { rule, tag, selectors, code } of rules) {
     if (seen.has(rule)) throw new Error(`pattern rule ${rule} twice`);
     seen.add(rule);
     if (!/^[A-Z0-9][A-Z0-9-]*$/.test(tag)) throw new Error(`pattern rule ${rule}: tag ${tag} is not upper case`);
     const base = tag.toLowerCase();
     if (rule !== base && !rule.startsWith(`${base}-`)) throw new Error(`pattern rule ${rule} does not carry its tag ${tag}`);
+    if (code) {
+      if (selectors.length > 0) throw new Error(`pattern rule ${rule} is written as code and carries selectors`);
+      continue;
+    }
     if (selectors.length === 0) throw new Error(`pattern rule ${rule} has no selector`);
     const stray = selectors.filter((s) => !s.message.startsWith(`${tag}:`));
     if (stray.length > 0) throw new Error(`pattern rule ${rule}: a message without its tag ${tag}: ${stray[0]?.message}`);

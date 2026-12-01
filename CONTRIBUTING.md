@@ -225,6 +225,15 @@ calendar (`BOOKED-ONLY`, `PENDING-LITERAL`, `HEALTH-SCOPE`, `CAL-COLOR-GATE`, `C
 name (`CAL-NAME-TRIM`); `MEMBER-ORDER` (an ORDER BY display_name) and `ACCOUNT-ACTIVE`
 (deactivated_at) stand only as listed exceptions with their reason. The comment above each rule in
 `scripts/generate-oxlint-overrides.mjs` says what it keeps and what it does not see.
+The guards that need more than one node are rules written as code under `scripts/oxlint-rules/`
+(`code: true` in `RULES`, the head of each file says what it keeps and what it does not see):
+work a restore cannot see (`FLOATING-JOB`, `GET-LATE-WRITE`, `GET-AWAIT`, over the call graph
+of `server/`), lists of people past `householdMemberSql()` (`PEOPLE-LIST`, `PEOPLE-LIST-ACTIVE`,
+the latter when the query names `activeAccountSql()`), all five only as listed exceptions with
+their reason; `TASK-STATUS` (a write of `tasks.status` without `syncTaskCompletion()` after it)
+and `CAL-UPLOAD-FLAG` (an UPDATE that makes an event a mirror without `color_modified`), hard;
+and `GERMAN-TEXT` (a German sentence or field name that goes into an API answer), a debt that
+only sinks.
 knip (`knip.json`) adds dead code: files no entry point reaches, exports nobody imports, an export
 under two names, packages imported but not listed and listed but not used. Its entry points are the
 server, the router and pages, the three facades, the classic scripts the HTML pages load, the two
