@@ -15,6 +15,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { eachRule } from './css-rules.js';
+import { pageSourceFiles } from './page-files.js';
 
 const STYLES_DIR = new URL('../public/styles/', import.meta.url);
 
@@ -442,8 +443,7 @@ test('kein sichtbarer Titel wiederholt den Namen eines Tabs seiner eigenen Leist
   // liegen die geteilten Leisten (health-tabs.js, kitchen-tabs.js); die Module
   // stehen nicht als Liste im Test.
   const readPublic = (path) => readFileSync(new URL(`../public${path}`, import.meta.url), 'utf8');
-  const pageFiles = readdirSync(new URL('../public/pages/', import.meta.url))
-    .filter((name) => /\.(js|ts)$/.test(name));
+  const pageFiles = pageSourceFiles();
 
   const failures = [];
   let barsSeen = 0;
@@ -539,8 +539,7 @@ test('kein sichtbarer Titel wiederholt den Namen des gewählten Eintrags einer A
   // davon, welchen Wert er zur Laufzeit hat. Guard-Ebene Signatur: weder
   // Dateiname noch Helfername, weder `role` noch Elementtyp.
   const readPublic = (path) => readFileSync(new URL(`../public${path}`, import.meta.url), 'utf8');
-  const pageFiles = readdirSync(new URL('../public/pages/', import.meta.url))
-    .filter((name) => /\.(js|ts)$/.test(name));
+  const pageFiles = pageSourceFiles();
 
   // Ein Titel-Slot ist, was die Shell als Titel setzt (.page-toolbar__title,
   // .panel-head__title) oder was als Überschrift ausgezeichnet ist. sr-only

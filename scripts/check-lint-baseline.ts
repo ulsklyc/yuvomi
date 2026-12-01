@@ -134,6 +134,8 @@ const HARD = new Set([
   'depcruise/settings-is-a-leaf',
   'depcruise/server-not-to-public-except-shared',
   'depcruise/shared-is-self-contained',
+  'depcruise/page-private',
+  'depcruise/page-private-across',
   'directive/blanket-disable',
   'directive/disable-no-restricted-syntax',
 ]);

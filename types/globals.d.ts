@@ -57,6 +57,6 @@ declare var yuvomiNightHours: {
  * Code nutzt, statt `vite/client` mit allen Asset-Modulen.
  */
 interface ImportMeta {
-  glob(pattern: string): Record<string, () => Promise<any>>;
+  glob(pattern: string | string[]): Record<string, () => Promise<any>>;
   readonly env?: { readonly DEV: boolean };
 }

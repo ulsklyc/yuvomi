@@ -24,6 +24,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { getSupportedLocales } from '../public/i18n.js';
+import { pageSourceFiles } from './page-files.js';
 
 const {
   parseRRule, buildRRule, describeRRule, renderRRuleFields, getRRuleValues,
@@ -628,11 +629,11 @@ test('jeder Aufrufer des Wiederholungsformulars beantwortet die Expansionsfrage 
   // aus (Kalender), steht dort true; schreibt es ein einzelnes Datum fort
   // (Aufgaben), false. Ein neues Modul kann die Frage damit nicht stillschweigend
   // ueberspringen und den falschen Hinweis erben - es muss sie beantworten.
-  const { readFileSync, readdirSync } = await import('node:fs');
+  const { readFileSync } = await import('node:fs');
   const dir = new URL('../public/pages/', import.meta.url);
 
   const aufrufe = [];
-  for (const datei of readdirSync(dir).filter((f) => /\.(js|ts)$/.test(f))) {
+  for (const datei of pageSourceFiles()) {
     const quelle = readFileSync(new URL(datei, dir), 'utf8');
     for (const m of quelle.matchAll(/renderRRuleFields\s*\(/g)) {
       // Von der Klammer an so weit lesen, wie der Aufruf reicht - die Optionen

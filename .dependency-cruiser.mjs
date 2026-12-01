@@ -247,6 +247,21 @@ export default {
       to: { pathNot: '^public/shared/' },
     },
     {
+      name: 'page-private',
+      comment: 'A page folder public/pages/<module>/ is reached from outside only through its index.ts (phase 4, decision E1): '
+        + 'the rest of the folder is private, so cutting a page into parts adds no second public surface.',
+      severity: 'error',
+      from: { pathNot: '^public/pages/[^/]+/' },
+      to: { path: '^public/pages/[^/]+/', pathNot: '^public/pages/[^/]+/index\\.ts$' },
+    },
+    {
+      name: 'page-private-across',
+      comment: 'One page folder reaches another only through its index.ts, like any other caller (phase 4, decision E1).',
+      severity: 'error',
+      from: { path: '^public/pages/([^/]+)/' },
+      to: { path: '^public/pages/[^/]+/', pathNot: ['^public/pages/$1/', '^public/pages/[^/]+/index\\.ts$'] },
+    },
+    {
       name: 'public-not-to-server',
       comment: 'Browser code never imports server code.',
       severity: 'error',
