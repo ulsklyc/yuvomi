@@ -5089,7 +5089,7 @@ test('#1997: Synchronisation, Kalender-Abo und Schnellzugriff schliessen nur mit
   const { __test: syncCalendar } = await import('../public/settings/pages/sync-calendar.js');
   const { __test: syncContacts } = await import('../public/settings/pages/sync-contacts.js');
   const { __test: icsSubs } = await import('../public/settings/pages/personal-calendar-subscriptions.js');
-  const { __test: quickLinks } = await import('../public/components/quick-links-manager.js');
+  const { __test: quickLinks } = await import('../public/components/quick-links-manager.ts');
   const vorher = { window: globalThis.window, document: globalThis.document };
   const toasts = [];
   globalThis.window = { ...(vorher.window ?? {}), yuvomi: { showToast: (text, kind) => toasts.push([text, kind]) } };
@@ -5118,7 +5118,8 @@ test('#1997: Synchronisation, Kalender-Abo und Schnellzugriff schliessen nur mit
     const handlers = {};
     const els = {};
     const el = (sel) => { els[sel] ??= element(handlers, sel, werte); return els[sel]; };
-    opts.onSave({ querySelector: el, querySelectorAll: () => [], addEventListener() {} });
+    // Wie openModal(): das Panel und das Signal des Dialogs (Phase 3, E4).
+    opts.onSave({ querySelector: el, querySelectorAll: () => [], addEventListener() {} }, { signal: new AbortController().signal });
     return () => {
       const fn = handlers[ziel];
       assert.equal(typeof fn, 'function', `${ziel} ist verdrahtet`);

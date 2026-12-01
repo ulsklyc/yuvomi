@@ -134,7 +134,7 @@ test('jeder Aufrufer nennt seinen Ausloeser', () => {
   // das auf derselben Seite schliesst, bekaeme den Dialog trotzdem.
   const callers = [
     '../public/settings/pages/modules-health.js',
-    '../public/components/quick-links-manager.js',
+    '../public/components/quick-links-manager.ts',
     '../public/pages/schedule.js',
     '../public/pages/waste.js',
   ];

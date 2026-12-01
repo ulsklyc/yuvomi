@@ -9459,7 +9459,7 @@ function wireLinks(container, refresh, { editing = false, user = null, signal = 
       // Erst beim Tipp geladen (Critique R19): der Verwalter samt Sortierung
       // lag sonst in der Startkette jeder Uebersicht, geoeffnet wird er selten.
       el.addEventListener('click', async () => {
-        const { openQuickLinksManager } = await import('/components/quick-links-manager.js');
+        const { openQuickLinksManager } = await import('/components/quick-links-manager.ts');
         openQuickLinksManager({ onChange: refresh });
       });
     });

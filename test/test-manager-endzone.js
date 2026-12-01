@@ -41,7 +41,7 @@ await import('../public/components/tag-manager.js');
 const CategoryManager = defined.get('yuvomi-category-manager');
 const TagManager = defined.get('yuvomi-tag-manager');
 const { __test: subscriptions } = await import('../public/pages/subscriptions.js');
-const { __test: quickLinks, openQuickLinksManager } = await import('../public/components/quick-links-manager.js');
+const { __test: quickLinks, openQuickLinksManager } = await import('../public/components/quick-links-manager.ts');
 const { sortableSet } = await import('../public/utils/sortable.js');
 const { __test: family } = await import('../public/settings/pages/admin-family.js');
 
@@ -443,7 +443,7 @@ test('Abos und Schnelllinks: der Verwalten-Dialog gibt seine Sortable-Instanzen 
   assert.equal(opened.length, 2, 'beide Dialoge gehen auf');
   for (const opts of opened) assert.equal(typeof opts.onClose, 'function', `${opts.title}: kein onClose, die Instanzen verwaisen`);
   const { readFileSync } = await import('node:fs');
-  for (const [file, name] of [['../public/pages/subscriptions.js', 'metaSortables'], ['../public/components/quick-links-manager.js', 'manageSortables']]) {
+  for (const [file, name] of [['../public/pages/subscriptions.js', 'metaSortables'], ['../public/components/quick-links-manager.ts', 'manageSortables']]) {
     const src = readFileSync(new URL(file, import.meta.url), 'utf8');
     assert.match(src, new RegExp(`onClose: \\(\\) => ${name}\\.clear\\(\\)`), `${file}: onClose gibt frei`);
     assert.match(src, new RegExp(`${name}\\.clear\\(\\);\\n\\s*(?:for |${name}\\.add)`), `${file}: der Neuaufbau gibt erst frei`);
