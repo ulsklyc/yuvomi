@@ -850,6 +850,7 @@ test('keine Absage von Essensplan, Vorrat und Rezepten traegt deutschen Wortlaut
     await run('meal-title', 'POST', '/meals', { date: '2026-11-02', meal_type: 'dinner' });
     await run('meal-notes', 'POST', '/meals', { date: '2026-11-02', meal_type: 'dinner', title: 'A', notes: longText });
     await run('meal-until', 'POST', '/meals', { date: '2026-11-02', meal_type: 'dinner', title: 'A', repeat_weekly: true, repeat_until: 'x' });
+    await run('meal-until-before', 'POST', '/meals', { date: '2026-11-02', meal_type: 'dinner', title: 'A', repeat_weekly: true, repeat_until: '2026-10-01' });
     await run('plan-skip', 'POST', '/meals/apply-plan', { assignments: [], skip_occupied: 'x' });
     await run('plan-both', 'POST', '/meals/apply-plan', { assignments: [], skip_occupied: true, replace_existing: true });
     await run('plan-empty', 'POST', '/meals/apply-plan', { assignments: [] });
