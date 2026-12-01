@@ -80,8 +80,8 @@ const DEPCRUISE_TARGETS = ['server', 'public', 'scripts', 'tools', 'vite.config.
 // F16, package 4: the server text guards that became pattern rules, each with no finding
 // outside its home (scripts/generate-oxlint-overrides.mjs says what each one keeps).
 // F16, package 5: TASK-STATUS and CAL-UPLOAD-FLAG, written as code in scripts/oxlint-rules/,
-// with no finding at all. GERMAN-TEXT is a debt that only sinks: it found two German
-// sentences the line reader it replaced did not see.
+// with no finding at all, and GERMAN-TEXT, once the two German sentences it found that the
+// line reader it replaced did not see were put into English.
 const HARD = new Set([
   'oxlint/no-restricted-syntax/RRULE-LINE',
   'oxlint/no-restricted-syntax/CASE-REASONS',
@@ -109,6 +109,7 @@ const HARD = new Set([
   'oxlint/no-restricted-syntax/HOUSEHOLD-ZONE',
   'oxlint/no-restricted-syntax/TASK-STATUS',
   'oxlint/no-restricted-syntax/CAL-UPLOAD-FLAG',
+  'oxlint/no-restricted-syntax/GERMAN-TEXT',
   'oxlint/no-restricted-syntax/DOC-CONTENT',
   'oxlint/no-restricted-syntax/SYNC-ONLY',
   'oxlint/no-restricted-syntax/HTML-STRING-WRITE',
