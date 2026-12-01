@@ -151,6 +151,11 @@ let _pageSignal = null;
 let _slotController = new AbortController();
 // Faellt bei jedem neueren Oeffnungswunsch (beginModalOpen/captureOpenContext).
 let _wishController = new AbortController();
+// Faellt, sobald eine Navigation beginnt (leaveModalRoute, router-navigate.js):
+// vor dem neuen Eintrag in der History, also VOR dem Seitensignal, das erst
+// nach dem Laden des Zielmoduls faellt. Ohne diesen Schritt oeffnete eine
+// Antwort, die in dieser Luecke kommt, einen Dialog ueber der gehenden Seite.
+let _routeController = new AbortController();
 
 /**
  * Der Router reicht hier das Signal jedes Seitenaufbaus herein (router.js,
@@ -162,11 +167,23 @@ export function bindModalsToPage(signal) {
   _pageSignal = signal ?? null;
 }
 
-/** Ein Controller, der mit der Seite und einem Slotwechsel faellt - die Basis jedes Kontexts. */
+/**
+ * Eine Navigation beginnt (router-navigate.js, nach dem Verlassen-Schutz und
+ * dem History-Eintrag, auch bei Soft-Navigation und Zurueck): jeder Kontext,
+ * jeder Oeffnungswunsch und jeder noch offene Dialog endet damit, wie es das
+ * Token per Adressvergleich tat - nur ohne auf das Lesen zu warten.
+ */
+export function leaveModalRoute() {
+  _routeController.abort(ROUTE_CHANGED);
+  _routeController = new AbortController();
+}
+
+/** Ein Controller, der mit der Seite, der Route und einem Slotwechsel faellt - die Basis jedes Kontexts. */
 function _contextController() {
   const controller = new AbortController();
   _follow(controller, _slotController.signal);
   _follow(controller, _pageSignal);
+  _follow(controller, _routeController.signal);
   return controller;
 }
 
@@ -2345,7 +2362,20 @@ export function openModal({
   // Das Signal DIESES Dialogs (E4): faellt beim Schliessen, beim Verdraengen
   // und mit der Seite; `content` und `onSave` bekommen es als `{ signal }`.
   const dialogController = new AbortController();
+  // EIN DIALOG UEBERLEBT SEINE SEITE NICHT (#871): geht die Seite oder beginnt
+  // eine Navigation, waehrend er noch offen ist, schliesst er - sonst stuende
+  // er da mit einem gefallenen Signal, und nichts in ihm zeichnete mehr.
+  // Vor den _follow-Aufrufen angemeldet: die brechen dialogController ab, und
+  // dessen Abbruch nimmt diesen Zuhoerer sonst mit, bevor er laeuft.
+  // Der Zuhoerer haengt am Signal DIESES Dialogs: schliesst er, wird er
+  // verdraengt oder geparkt-und-verworfen, ist der Zuhoerer schon weg. Laeuft er,
+  // ist der Dialog also noch da - samt allem, was ueber ihm geparkt ist.
+  const closeWithPage = () => {
+    if (modalState !== 'closing') _closeFromBackNavigation({ force: true });
+  };
+  for (const signal of [_pageSignal, _routeController.signal]) signal?.addEventListener('abort', closeWithPage, { once: true, signal: dialogController.signal });
   _follow(dialogController, _pageSignal);
+  _follow(dialogController, _routeController.signal);
   const lifecycle = { signal: dialogController.signal };
   const markup = () => (typeof content === 'function' ? content(lifecycle) : content);
   const html = `

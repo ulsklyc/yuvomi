@@ -664,6 +664,36 @@ test('late answer: the first list arriving after a route change opens nothing', 
   });
 });
 
+// The gap between the new address and the new page (pr-reviewer, Phase 3 P3):
+// the router pushes the address at once, but the page signal only falls once the
+// next page's module and stylesheet have loaded. A list that answers in between must not open
+// the manager over the page that is leaving. The stylesheet request is held (the
+// module itself is warmed in idle time and may never ask the network), so the
+// answer lands right inside that gap.
+test('late answer: a list arriving while the next page still loads opens nothing', async () => {
+  await withPage(async (page) => {
+    await seedLinks(page, [THREE[0]]);
+    const list = holdNext(page, 'GET', '/quick-links');
+    await requestManager(page);
+    await list.arrived;
+    const next = holdNext(page, 'GET', (p) => p === '/styles/tasks.css');
+    await page.evaluate(() => { void (/** @type {any} */ (window).yuvomi.navigate('/tasks')); });
+    await next.arrived;
+    await page.waitForFunction(() => window.location.pathname === '/tasks');
+
+    await list.release();
+    await managerCallsDone(page);
+    await quiet(page);
+    const during = await dialogState(page);
+    await next.release();
+    await page.waitForFunction(() => Boolean(document.querySelector('#main-content [data-page="tasks"], #main-content .tasks-page, #main-content > *')));
+    await quiet(page);
+    assert.deepEqual(during, NO_DIALOG, 'the manager opened over the leaving page');
+    assert.deepEqual(await dialogState(page), NO_DIALOG);
+    assert.equal((await probeState(page)).renders.manager, 0);
+  });
+});
+
 for (const outcome of ['saved', 'refused']) {
   test(`late answer: a reorder ${outcome} after the manager closed opens nothing`, async () => {
     await withPage(async (page) => {

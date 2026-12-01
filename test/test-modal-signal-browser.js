@@ -267,6 +267,28 @@ test('signal: the page signal the router hands over aborts wish, context and ope
   assert.deepEqual(seen, { before: [false, false], after: [true, true, true, true], current: false });
 });
 
+test('signal: a navigation that begins ends wish, context and open dialog before the page signal falls', async () => {
+  const seen = await inPage(async (modal) => {
+    const page = new AbortController();
+    modal.bindModalsToPage(page.signal);
+    /** @type {AbortSignal | undefined} */
+    let dialog;
+    modal.openModal({ title: 'A', content: '<p id="route-a">A</p>', onSave: (/** @type {any} */ _p, /** @type {any} */ arg) => { dialog = arg?.signal; } });
+    // After the dialog: opening one changes the slot and ends what came before.
+    const wish = modal.beginModalOpen();
+    const ctx = modal.captureModalContext();
+    const before = [wish.aborted, ctx.signal.aborted, dialog?.aborted];
+    modal.leaveModalRoute();
+    const after = [wish.aborted, ctx.signal.aborted, dialog?.aborted, page.signal.aborted];
+    await new Promise((resolve) => setTimeout(resolve, 600));
+    const open = document.querySelectorAll('dialog.modal-overlay').length;
+    const fresh = modal.beginModalOpen();
+    modal.bindModalsToPage(null);
+    return { before, after, open, fresh: fresh.aborted };
+  });
+  assert.deepEqual(seen, { before: [false, false, false], after: [true, true, true, false], open: 0, fresh: false });
+});
+
 test('signal: a context taken on a page that is already left starts aborted', async () => {
   const seen = await inPage((modal) => {
     const page = new AbortController();
