@@ -7500,6 +7500,14 @@ dialog.dialog-surface.dialog-surface--closing::backdrop {
  * Chips, Abhakkreis, modul-eigene Segmente. Der Router fuehrt den Ton des
  * offenen Moduls theme-fest als `--active-module-accent` an der Wurzel; ohne
  * Modul greift der Markenton. Guard: test-frontend-audit.js. */
+/* The element a renderer (lit-html render()) owns inside a container that has
+ * other children as well (docs/frontend-templates.md, LIT-CONTAINER). It adds
+ * no box: the parent's flex or grid lays out the rendered nodes directly. A
+ * child combinator (`.modal-panel__body > x`) does not see through it. */
+.renderer-host {
+  display: contents;
+}
+
 .modal-panel__body {
   --module-accent: var(--active-module-accent, var(--color-accent));
   padding: var(--space-4);

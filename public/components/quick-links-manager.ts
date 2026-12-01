@@ -277,7 +277,7 @@ interface DialogView {
 }
 
 /**
- * Draws a dialog through lit: the body is one container, the footer a second
+ * Draws a dialog through lit: a host in the body is one container, the footer a second
  * one (an element the modal layer lifts to the panel, mountFooter). Returns
  * `draw`, the one render path of the dialog; it does nothing once the dialog
  * signal fell. On that signal the root parts are disconnected - what lit
@@ -285,18 +285,22 @@ interface DialogView {
  * exit animation and goes with the overlay.
  */
 function mountDialog(body: HTMLElement, { signal }: DialogLifecycle, view: DialogView): () => void {
+  // Each container has one writer (docs/frontend-templates.md, LIT-CONTAINER):
+  // lit draws into `host`, the footer is its sibling, and openModal lifts the
+  // footer to the panel right after `mount` returns. `renderer-host` is
+  // display: contents, so the body's flex gap still spaces lit's own nodes.
+  const host = document.createElement('div');
+  host.className = 'renderer-host';
   const footer = document.createElement('div');
   footer.className = 'modal-panel__footer modal-panel__footer--plain';
+  body.append(host, footer);
   const parts: RootPart[] = [];
   const draw = () => {
     if (signal.aborted) return;
-    parts[0] = render(view.body(), body);
+    parts[0] = render(view.body(), host);
     parts[1] = render(view.footer(), footer);
   };
   draw();
-  // After the body's own content, outside nothing lit draws again: openModal
-  // lifts it to the panel right after `mount` returns.
-  body.append(footer);
   signal.addEventListener('abort', () => parts.forEach((part) => part.setConnected(false)), { once: true });
   return draw;
 }
