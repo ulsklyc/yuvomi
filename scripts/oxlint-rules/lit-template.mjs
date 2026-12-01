@@ -152,6 +152,21 @@ const templateStrings = (node) => node.quasi.quasis.map((/** @type {any} */ q) =
 // HTML void elements have no content and no end tag: they open no element on the stack.
 // The contenteditable values that make an element editable (HTML, the contenteditable attribute).
 const EDITABLE = new Set(['', 'true', 'plaintext-only']);
+/**
+ * A static contenteditable value as the parser reads it: numeric character references decoded
+ * (also without `;`, as in an attribute value), lower case (an enumerated attribute). A named
+ * reference never yields an ASCII letter or `-`, so a value with one matches no keyword and
+ * inherits, as in the browser (Codex on #3055).
+ * @param {string | undefined} value
+ */
+function editableValue(value) {
+  if (value === undefined) return undefined;
+  return value.replace(/&#(?:[xX]([0-9a-fA-F]+)|([0-9]+));?/g, (_, hex, dec) => {
+    const n = hex ? parseInt(hex, 16) : parseInt(dec, 10);
+    return n > 0 && n <= 0x10ffff && (n < 0xd800 || n > 0xdfff) ? String.fromCodePoint(n) : '\uFFFD';
+  }).toLowerCase();
+}
+
 const VOID_ELEMENTS = new Set(['area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'input', 'link', 'meta', 'source', 'track', 'wbr']);
 
 /**
@@ -223,7 +238,7 @@ function templateBindings(quasis) {
     }
     if (!tag || !bare || VOID_ELEMENTS.has(bare)) return;
     const parent = open.at(-1)?.place ?? null;
-    const editable = tag.attrs.get('contenteditable');
+    const editable = editableValue(tag.attrs.get('contenteditable'));
     const bound = tag.bound;
     /** @type {Place | null} */
     let place = parent;
@@ -232,8 +247,8 @@ function templateBindings(quasis) {
     // Bound as attribute, boolean or property (.contentEditable), it is decided at run time.
     else if (['contenteditable', '?contenteditable', '.contenteditable'].some((n) => bound.has(n))) place = null;
     // HTML: "", "true" and "plaintext-only" edit, "false" stops; any other value inherits.
-    else if (EDITABLE.has(editable?.toLowerCase() ?? '-')) place = 'contenteditable';
-    else if (editable?.toLowerCase() === 'false') place = null;
+    else if (EDITABLE.has(editable ?? '-')) place = 'contenteditable';
+    else if (editable === 'false') place = null;
     if (bare === 'textarea') raw = true;
     open.push({ name: bare, place });
   };
