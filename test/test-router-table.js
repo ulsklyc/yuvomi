@@ -43,6 +43,11 @@ const Router = requireFromExpress('router');
 
 const MOUNT_PATH = Symbol('mountPath');
 const originalUse = Router.prototype.use;
+/**
+ * @this {{ stack: any[] }}
+ * @param {any} first
+ * @param {...any} rest
+ */
 Router.prototype.use = function useNotingPath(first, ...rest) {
   const before = this.stack.length;
   const result = originalUse.call(this, first, ...rest);
@@ -55,14 +60,22 @@ Router.prototype.use = function useNotingPath(first, ...rest) {
   return result;
 };
 
-/** Text form of a path argument (string, RegExp or array of both). */
+/**
+ * Text form of a path argument (string, RegExp or array of both).
+ * @param {unknown} path
+ * @returns {string}
+ */
 function pathText(path) {
   if (Array.isArray(path)) return `[${path.map(pathText).join(', ')}]`;
   if (path instanceof RegExp) return String(path);
   return String(path);
 }
 
-/** Joins a mount prefix and a path the way a request URL would read. */
+/**
+ * Joins a mount prefix and a path the way a request URL would read.
+ * @param {string} prefix
+ * @param {unknown} path
+ */
 function join(prefix, path) {
   const text = pathText(path);
   if (prefix === '' || prefix === '/') return text;
@@ -70,6 +83,7 @@ function join(prefix, path) {
   return `${prefix}${text}`;
 }
 
+/** @param {Function} fn */
 const handlerName = (fn) => fn.name || '<anonymous>';
 
 /**
@@ -83,7 +97,7 @@ function collect(stack, prefix, out) {
     if (layer.route) {
       const route = layer.route;
       const methods = Object.keys(route.methods).map((m) => (m === '_all' ? 'ALL' : m.toUpperCase()));
-      const names = route.stack.map((l) => handlerName(l.handle));
+      const names = route.stack.map((/** @type {any} */ l) => handlerName(l.handle));
       out.push(`${methods.join(',')} ${join(prefix, route.path)} [${names.join(', ')}]`);
       continue;
     }

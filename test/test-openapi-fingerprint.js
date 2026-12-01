@@ -40,6 +40,7 @@ const UPDATE = process.env.UPDATE_OPENAPI_FINGERPRINT === '1';
 // not touch the fixture.
 const VERSION = '0.0.0';
 
+/** @param {unknown} value */
 const sha = (value) => createHash('sha256').update(JSON.stringify(value)).digest('hex');
 
 /**
@@ -76,14 +77,16 @@ test('the fingerprint covers the paths and schemas of the document', () => {
 });
 
 test('the OpenAPI document equals test/fixtures/openapi-fingerprint.json', { skip: UPDATE }, () => {
+  /** @type {string[][]} */
   const expected = JSON.parse(readFileSync(FIXTURE, 'utf8'));
   if (JSON.stringify(actual) === JSON.stringify(expected)) return;
   const was = new Map(expected.map(([key, hash], i) => [key, { hash, i }]));
   const now = new Map(actual.map(([key, hash], i) => [key, { hash, i }]));
   const lines = [];
   for (const [key, { hash }] of now) {
-    if (!was.has(key)) lines.push(`+ ${key} (new)`);
-    else if (was.get(key).hash !== hash) lines.push(`~ ${key} (changed)`);
+    const before = was.get(key);
+    if (!before) lines.push(`+ ${key} (new)`);
+    else if (before.hash !== hash) lines.push(`~ ${key} (changed)`);
   }
   for (const key of was.keys()) if (!now.has(key)) lines.push(`- ${key} (gone)`);
   if (lines.length === 0) lines.push('same entries, different order (the first moved one is the first index that differs)');
