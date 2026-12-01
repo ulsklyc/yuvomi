@@ -23,7 +23,9 @@
   <!-- iOS-spezifisch.
        `default` statt `black-translucent` (#2390): iOS 26 rendert die
        Statusleiste damit mit einem soliden Hintergrund, den die
-       `theme-color`-Metas oben steuern. -->
+       `theme-color`-Metas oben steuern. Das Fenster der Seite beginnt
+       dann UNTER der Statusleiste; die Hoehe bleibt 100dvh, ohne die
+       lvh-Weiche aus #2417 (test:old-browser-fallbacks). -->
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <meta name="apple-mobile-web-app-title" content="Yuvomi" />

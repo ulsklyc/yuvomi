@@ -24,7 +24,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   is logged as a warning. Thanks to @orshih6 for the fix (#2929).
 - **The status bar no longer shows a blurred strip beside the Dynamic Island on iOS 26 (PWA).**
   It now has a solid background instead of the translucent one iOS 26's Liquid Glass material
-  turned into a frosted smear around the pill. (#2390)
+  turned into a frosted smear around the pill, in the colour of the current light or dark theme.
+  The installed app now ends exactly at the bottom edge with this status bar, so the tab bar is
+  fully visible without scrolling. Thanks to @nomi25home for the fix. (#2390)
 
 ## [2.97.0] - 2026-11-30
 
