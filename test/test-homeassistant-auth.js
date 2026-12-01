@@ -20,7 +20,7 @@ delete process.env.OIDC_REDIRECT_URI;
 delete process.env.OIDC_ALLOW_SIGNUP;
 delete process.env.AUTH_ALLOW_PASSWORD_LOGIN;
 
-import test from 'node:test';
+import test, { mock } from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
 import { createHash } from 'node:crypto';
@@ -129,6 +129,30 @@ process.env.BASE_URL = 'https://family.example.test';
 // ---------------------------------------------------------------------------
 // Yuvomi
 // ---------------------------------------------------------------------------
+
+/**
+ * Laeuft einmal im await von `calculatePKCECodeChallenge` - also zwischen dem
+ * Eingang von `/oidc/link/start` und dem Speichern der Sitzung (#2626).
+ * Der Rest von openid-client bleibt echt: Home Assistant prueft die Challenge.
+ * @type {null | (() => void)}
+ */
+let duringPkce = null;
+// Eigene Instanz ueber eine Abfrage am Specifier: ein schon geladenes
+// 'openid-client' erreichte der Mock nicht mehr.
+const realOidcClient = await import(`${import.meta.resolve('openid-client')}?real`);
+mock.module('openid-client', {
+  namedExports: {
+    ...realOidcClient,
+    /** @param {string} verifier */
+    calculatePKCECodeChallenge: async (verifier) => {
+      const challenge = await realOidcClient.calculatePKCECodeChallenge(verifier);
+      const during = duringPkce;
+      duringPkce = null;
+      if (during) during();
+      return challenge;
+    },
+  },
+});
 
 const dbmod = await import('../server/db.js');
 const { router: authRouter, sessionMiddleware } = await import('../server/auth.js');
@@ -338,6 +362,36 @@ test('Verknuepfen: ein angemeldetes Konto bindet seinen HA-Benutzer und meldet s
   assert.equal(cb2.headers.get('location'), '/');
   const who = await (await fetch(`${base}/__test/whoami`, { headers: { cookie: cookiesOf(cb2, fresh) } })).json();
   assert.equal(who.userId, MEMBER);
+});
+
+test('Verknuepfen: eine waehrend des Starts widerrufene Sitzung legt das Speichern nicht neu an (#2626)', async (t) => {
+  // Der Verknuepfungs-Test davor hat das Konto gebunden; ein gebundenes Konto
+  // bekommt beim Start die 409 und kaeme nie an den await.
+  const bound = database.prepare('SELECT oidc_sub, oidc_provider FROM users WHERE id = ?').get(MEMBER);
+  database.prepare('UPDATE users SET oidc_sub = NULL, oidc_provider = NULL WHERE id = ?').run(MEMBER);
+  t.after(() => database.prepare('UPDATE users SET oidc_sub = ?, oidc_provider = ? WHERE id = ?')
+    .run(bound.oidc_sub, bound.oidc_provider, MEMBER));
+  const signIn = await fetch(`${base}/__test/sign-in`, { method: 'POST' });
+  const cookie = cookiesOf(signIn);
+  /** @returns {any[]} */
+  const memberSessions = () => database.prepare('SELECT sid, sess FROM sessions').all()
+    .filter((/** @type {any} */ r) => JSON.parse(r.sess).userId === MEMBER);
+  const before = memberSessions().length;
+  assert.ok(before >= 1, 'Vorbedingung: die Sitzung steht');
+  // "Auf anderen Geraeten abmelden" oder ein Passwortwechsel, waehrend der
+  // Lauf noch rechnet: die Zeilen verschwinden, das Konto bleibt aktiv.
+  duringPkce = () => {
+    for (const r of memberSessions()) database.prepare('DELETE FROM sessions WHERE sid = ?').run(r.sid);
+  };
+  const linkStart = await fetch(`${base}/api/v1/auth/oidc/link/start`, {
+    method: 'POST',
+    headers: { cookie, 'content-type': 'application/json', 'x-csrf-token': CSRF },
+    body: '{}',
+  });
+  assert.equal(duringPkce, null, 'Vorbedingung: der Widerruf lief im await');
+  assert.deepEqual([linkStart.status, await linkStart.json()], [401, { error: 'Not authenticated.', code: 401 }],
+    'die Antwort von requireAuth');
+  assert.equal(memberSessions().length, 0, 'die widerrufene Sitzung steht nicht wieder da');
 });
 
 // ---------------------------------------------------------------------------
