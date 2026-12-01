@@ -7,7 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- **Live folders can use local tag-filter views.** Create further views from selected Paperless tags, matching all or any of them, without creating a saved view in Paperless. Administrators can also choose which metadata fields appear beside document titles in the Live-folder overview.
+- **Live-folder settings centrally control available tags and DMS authentication.** Administrators can choose allowed tags per Paperless connection and use either the shared connection token or personal tokens. Users save and remove their own write-only tokens in Documents settings. Personal mode never falls back to the shared token, and existing folder visibility still applies. Tags outside the allowed selection are preserved when editing Live-folder documents.
+- **Saved Paperless views can be opened as live document folders.** Connect a
+  view in Documents, keep it private or explicitly share its current and future
+  matches with selected members or the family. Source filters, ordering and pagination are read on
+  demand; preview and download recheck membership. Disconnecting only removes
+  the binding.
+- **Paperless document tags are visible and editable.** Administrators with Documents write access can assign existing tags on linked documents and saved-view members, with stale-edit detection and paginated tag selection. Family readers can view assigned tags.
+- **Live-folder credentials end when their user leaves.** Deactivation clears personal Paperless tokens and received folder grants. Deleting an otherwise empty account also clears its tokens and grants.
+- **Live-folder tags show names and IDs in settings and document dialogs.** The central catalogue also loads in all-tags mode. Assigned tag names are resolved across source pages with a targeted detail fallback for incomplete batch responses; unpaginated and nested tag catalogues are normalized. Missing Paperless tag-read permissions are explained in settings and tag dialogs.
+
 ### Fixed
+- **Linking Home Assistant no longer brings back a session that was just signed out.** When "Sign out other devices", a password change or a deactivation ended the session while the link was starting, saving the link step wrote the ended session back. Home Assistant now runs the same check right before saving as the OIDC link, through one shared step for both.
 - **Completing a recurring task carries its reminder over to the next occurrence.** The next task got its title, due date, tags and subtasks, but no reminder, so "15 minutes before" had to be set again after every completion. The reminder keeps its distance to the due time in the household time zone, also across a daylight saving change. Thanks to @orshih6 for the fix (#2971).
 - **The wall on a paired display shows waste pickups, expiring pantry items and a housekeeper
   who is in** (#2753). Since #1903 the dashboard delivers them to the
@@ -22,6 +35,38 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   their real address, a backup name with a space works whether the server lists it with a path
   or a full URL, and only a successful answer counts as rotated; a backup that is already gone
   is logged as a warning. Thanks to @orshih6 for the fix (#2929).
+- **A task reminder without a lead time says so, at the lead time.** With the reminder switched on
+  and "None" chosen as lead time, saving the task said "Set a due date to enable task reminders.",
+  even when a date was set, and the line stood at the bottom of the dialog. The message now names
+  the missing lead time and stands under that field, which the dialog moves to. Thanks to @chris-david-scholz for the fix (#2705).
+- **Testing a notification channel whose host name resolves into your LAN says which switch
+  allows it** (#2837). A webhook, Gotify or ntfy channel with a public-looking name that your
+  DNS resolves to a private address (such as `192.168.x.x`) is saved, but its test was answered
+  with a 500 `"Internal server error."` and an "Unhandled error" in the log, and the settings
+  page said only that the channel could not be updated. The test now answers 400 with
+  `reason: notifications_private_network` and the sentence the save already gave for an IP
+  literal, which names `NOTIFICATION_ALLOW_PRIVATE_NETWORK=true`; the channel's `lastError`
+  says the same. The save carries the reason too, and the page shows both in your language.
+  Nothing changes about what is allowed: private targets still need the switch. Thanks to @duntik for the fix.
+- **Notifications show the Yuvomi mark in the Android status bar, not a white square.** Android
+  keeps only the shape of a notification's badge and paints it in one colour, and the badge was the
+  coloured app icon, so the status bar showed its tile as a plain white square. The badge is now
+  its own picture, `badge-96.png`: the three circles of the mark, white on transparent. The
+  notification itself keeps the coloured icon. Thanks to @chris-david-scholz for the fix (#2979).
+- **CalDAV: a calendar address that points at one calendar is honoured.** Point an account's
+  CalDAV address directly at a specific calendar collection - a public or shared calendar
+  outside your own folder, for example `.../dav/calendars/public/FamilyCalendar/` on
+  Grommunio or Nextcloud - and the account now lists, reads and writes that calendar.
+  Before, synchronization followed the sign-in discovery to the user's own root folder and
+  silently used that instead: the configured calendar never appeared in the selection, and
+  one that was selected was switched off as if it had vanished. Thanks to @CloudCorpRecords for the fix (#2529).
+- **A done or archived task no longer reminds.** Ticking a task off or archiving it did not stop
+  its reminders: the toast and the bell in the app (`GET /reminders/pending`) and the push
+  notification and channel delivery still sent them, while the notifications the apps schedule
+  ahead of time (`GET /reminders/upcoming`) already left such tasks out. All three now do. A
+  reminder that came due while the task was done or archived counts as missed: reopening the task
+  later does not send it. A reminder that is not due yet comes back when the task is reopened
+  before its time. Thanks to @chris-david-scholz for the fix (#2721).
 - **The status bar no longer shows a blurred strip beside the Dynamic Island on iOS 26 (PWA).**
   It now has a solid background instead of the translucent one iOS 26's Liquid Glass material
   turned into a frosted smear around the pill, in the colour of the current light or dark theme.

@@ -214,6 +214,26 @@ it, `['all', ...].includes(it)`, one side of a `||` or `??`) stand only as liste
 `ERROR-TEXT` below. None of them sees a level under another name, passed through a call first, compared with a
 constant or through a named list, a computed module key, a module level read into a variable first, or SQL
 assembled from pieces; review those.
+Phase 2 turned the server's text guards into pattern rules as well (F16), each hard and with
+its home as the one exception: an RRULE line through `rruleValue()` (`RRULE-LINE`), helpers that
+live once (`CASE-REASONS`, `CAL-COLOR-HOME`, `CALDAV-CLIENT`, `CALDAV-WRAP`, `DRIVER-GATE`), the
+upload limit and the Node versions from one source (`UPLOAD-LIMIT`, `NODE-VERSION`,
+`NOTE-NAME-LIMIT`), `req.authUserId` in routes (`SESSION-USERID`), SQL shapes of budget, health and
+calendar (`BOOKED-ONLY`, `PENDING-LITERAL`, `HEALTH-SCOPE`, `CAL-COLOR-GATE`, `CAL-COLOR-OWN`,
+`CAL-COLOR-READ`, `SERIES-AUTHORED`, `CAL-SELECTION`), wiring (`SYNC-WIRING`, `UPLOAD-CONTENT`,
+`SSRF-BOUND`), a trailing-run regex in document storage (`STORAGE-REDOS`) and a trimmed calendar
+name (`CAL-NAME-TRIM`); `MEMBER-ORDER` (an ORDER BY display_name) and `ACCOUNT-ACTIVE`
+(deactivated_at) stand only as listed exceptions with their reason. The comment above each rule in
+`scripts/generate-oxlint-overrides.mjs` says what it keeps and what it does not see.
+The guards that need more than one node are rules written as code under `scripts/oxlint-rules/`
+(`code: true` in `RULES`, the head of each file says what it keeps and what it does not see):
+work a restore cannot see (`FLOATING-JOB`, `GET-LATE-WRITE`, `GET-AWAIT`, over the call graph
+of `server/`), lists of people past `householdMemberSql()` (`PEOPLE-LIST`, `PEOPLE-LIST-ACTIVE`,
+the latter when the query names `activeAccountSql()`), all five only as listed exceptions with
+their reason; `TASK-STATUS` (a write of `tasks.status` without `syncTaskCompletion()` after it)
+and `CAL-UPLOAD-FLAG` (an UPDATE that makes an event a mirror without `color_modified`), hard;
+and `GERMAN-TEXT` (a German sentence or field name that goes into an API answer), a debt that
+only sinks.
 knip (`knip.json`) adds dead code: files no entry point reaches, exports nobody imports, an export
 under two names, packages imported but not listed and listed but not used. Its entry points are the
 server, the router and pages, the three facades, the classic scripts the HTML pages load, the two
@@ -223,12 +243,26 @@ whose JSDoc tags it `public`, `beta` or `alias`; such a tag counts like a disabl
 (`directive/knip-tag`). In the same job zizmor
 audits `.github/`; a finding that stays is listed in `.github/zizmor.yml` with its reason, per file
 and audit.
+Each pattern rule (a tag such as `TX-DRIVER`, the start of its message) is an oxlint rule of its
+own, `yv/<tag in lower case>`, which `scripts/oxlint-tags.mjs` registers as ESLint's
+`no-restricted-syntax`; the baseline still keys it as `no-restricted-syntax/<TAG>`.
+`.oxlintrc.json` is generated around them: `node scripts/generate-oxlint-overrides.mjs` writes
+the `yv` plugin, the rules that hold everywhere and every override, and `--check` (in
+`test:lint-baseline`) fails when the file is stale. A new tag is three steps in that script and
+one fixture: the selectors with a message that starts with `<TAG>:`; one `RULES` entry with the
+rule name, the tag and where it holds (`on: null` everywhere, `SERVER`, or the patterns of an
+area); the files that may do it as an entry of `exceptions()` that switches the rule `off`; then a
+fixture under `test/fixtures/lint/` with a test in `test/test-lint-baseline.js` that marks the
+lines it must report, and a hard tag in `HARD` of `scripts/check-lint-baseline.ts`. An override
+names only the rules it switches, so a new tag costs its selectors plus a line or two of
+`.oxlintrc.json` per place it is on or off; the generator refuses a rule set twice for one
+pattern, two crossing settings of one rule and an `off` where the rule is not on.
 Everything else works like the type baseline: a count that rises or a new key fails, a change that
 fixes findings runs `node scripts/check-lint-baseline.ts --update`, which only lowers counts. The
 rules themselves are tested on the fixture `test/fixtures/lint/` (`npm run test:lint-baseline`).
 An `eslint-disable` or `oxlint-disable` comment counts as a finding of its own (`directive/disable`),
 so a suppression needs the same review as the finding it hides; one without a rule list or one that
-names `no-restricted-syntax` is a hard finding. A file that is renamed or split takes its keys
+names `no-restricted-syntax` or a pattern rule (`yv/...`) is a hard finding. A file that is renamed or split takes its keys
 along by hand: move them to the new path in `lint-baseline.json` with the same or lower counts.
 
 The `ERROR-TEXT` rule (no text of an exception in a response, see [Backend](#backend)), the
@@ -563,7 +597,7 @@ stops being one.
 
 - One route file per module in `server/routes/`
 - API responses: `{ data: ... }` on success, `{ error: string, code: number }` on failure
-- Input is checked by the schema, not by the handler. Every route carries `validateRequest()` from `server/api/validate-request.ts` as its first handler (`router.post('/', validateRequest(), handler)`); it checks path, query and JSON body against the route's operation in the OpenAPI document under `server/openapi/paths/` and answers a mismatch with a 400 before the handler runs: `{ error, code: 400, reason, fields: [{ path, rule, reason? }] }`. A new route therefore gets its operation first, a route without one throws. A rule the schema can express belongs in the schema, with `x-reason` on the node where the client already translates a reason of its own; the helpers in `server/api/formats.ts` are for what a schema cannot say (rules across fields, lookups). `npm run test:validate-request-coverage` reads every router at runtime and has no exception list left.
+- Input is checked by the schema, not by the handler. Every route carries `validateRequest()` from `server/api/validate-request.ts` after the gates and before the domain logic: first the limiters and the access checks that need no input (rate limit, setup, auth/admin, CSRF, module right, ownership), then `validateRequest()`, then the handler (`router.post('/', requireAdmin, validateRequest(), handler)`, #3025). A refused caller thus learns nothing about the shape of the input, and a write gate such as `refuseWhileRestoring` answers before a schema error (#3028); it checks path, query and JSON body against the route's operation in the OpenAPI document under `server/openapi/paths/` and answers a mismatch with a 400 before the handler runs: `{ error, code: 400, reason, fields: [{ path, rule, reason? }] }`. A new route therefore gets its operation first, a route without one throws. A rule the schema can express belongs in the schema, with `x-reason` on the node where the client already translates a reason of its own; the helpers in `server/api/formats.ts` are for what a schema cannot say (rules across fields, lookups). `npm run test:validate-request-coverage` reads every router at runtime and has no exception list left.
 - Database migrations: one file per migration, `server/migrations/NNNN.ts` (`export default { version, description, up }`), appended at the end of `server/migrations/index.ts`; helpers a migration calls live frozen in `server/migrations/helpers.ts` - **never modify existing entries** (`npm run test:migrations-append-only` compares them byte for byte with the base)
 - A transaction is `withTx(db, fn)` from `server/db/tx.ts`, the one way for both SQLite drivers: `fn` is synchronous and its return value is the result; a throw rolls back; a call inside an open transaction becomes a savepoint; `{ immediate: true }` takes the write lock at `BEGIN` for a write that must not wait for an upgrade. Nothing that awaits (network, password hash, file, provider) runs inside it: a read, check and write that spans an `await` checks again inside the transaction after the last `await`, or writes conditionally (`WHERE` carries the checked value, `changes` is read). `TX-DRIVER`, `TX-MANUAL`, `TX-ASYNC-FN` and `TX-AWAIT-INSIDE` hold this.
 - A new database does not run the migrations one by one: it starts from `server/migrations/baseline.sql` (schema and default rows of migrations 1 to N, N in `baseline.json`) and then runs the migrations above N. The two files are generated by `node scripts/build-schema-baseline.ts` and never edited; a new migration does not touch them. They are re-cut only with a foundation release. `npm run test:schema-baseline` holds that baseline plus the rest equals every migration from zero, on both SQLite drivers

@@ -11,13 +11,13 @@
  *             unten gefuehrten Anfragen muss abgelehnt werden (4xx), und ihr
  *             Satz darf kein deutsches Wort tragen. Ein Fall, der ploetzlich
  *             durchgeht, ist rot - sonst misst die Zeile nichts mehr.
- *          2. Die Anfrageliste deckt nur, was in ihr steht. Deshalb liest ein
- *             zweiter Test die Saetze und Feldnamen, die die Routen-Dateien
- *             an `error`, `refusal()` und die geteilten Validatoren reichen,
- *             und prueft sie mit DERSELBEN Regel. Er allein waere ein
- *             Textguard; er faengt die Stelle, fuer die noch keine Anfrage
- *             gefuehrt ist.
- *
+ *          2. Die Anfrageliste deckt nur, was in ihr steht. Deshalb liest die
+ *             Lint-Regel GERMAN-TEXT (scripts/oxlint-rules/german-text.mjs,
+ *             seit Phase 2 F16) die Saetze und Feldnamen, die die
+ *             Routen-Dateien an `error`, `refusal()` und die geteilten
+ *             Validatoren reichen, mit DERSELBEN Regel. Sie faengt die Stelle,
+ *             fuer die noch keine Anfrage gefuehrt ist.
+
  *        AUSNAHME, bewusst: "must be one of: <Schluessel>" zaehlt die
  *        erlaubten Werte auf, und die Schluessel der mitgelieferten
  *        Einnahmekategorien sind deutsche Woerter ("Erwerbseinkommen").
@@ -36,8 +36,8 @@ process.env.DB_PATH = ':memory:';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createBudgetApp } from './budget-app.js';
-import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
-import { germanIn, outboundLiterals } from './error-language.js';
+import { writeFileSync } from 'node:fs';
+import { germanIn } from '../scripts/oxlint-rules/german-text.mjs';
 
 const dbmod = await import('../server/db.js');
 const db = dbmod.get();
@@ -68,8 +68,8 @@ async function call(method, route, body) {
 }
 
 // ── Die eine Regel ────────────────────────────────────────────────────────────
-// Geteilt mit test:api-error-language (test/error-language.js), damit beide
-// Guards dasselbe "deutsch" meinen.
+// Geteilt mit test:api-error-language und der Lint-Regel GERMAN-TEXT
+// (scripts/oxlint-rules/german-text.mjs), damit alle dasselbe "deutsch" meinen.
 test('die Regel selbst: sie erkennt die alten Saetze und laesst die neuen durch', () => {
   for (const old of [
     'month muss YYYY-MM sein',
@@ -226,24 +226,4 @@ test('keine Absage der Budget-Routen traegt deutschen Wortlaut', async () => {
     .filter((s) => s.word)
     .map((s) => `${s.label} (${s.method} ${s.route.slice(0, 40)}): "${s.error.slice(0, 120)}" - deutsch: "${s.word}"`);
   assert.deepEqual(german, [], `Absagen mit deutschem Wortlaut:\n  ${german.join('\n  ')}`);
-});
-
-// ── Bein 2: was die Dateien an Saetzen und Feldnamen hinausreichen ────────────
-// Der Leser (`outboundLiterals`) steht in test/error-language.js.
-test('kein Satz und kein Feldname, den die Budget-Routen hinausreichen, ist deutsch', () => {
-  const dir = new URL('../server/routes/budget/', import.meta.url);
-  // .ts too: a route file written in TypeScript (phase 2 onward) is a route file.
-  const files = readdirSync(dir).filter((f) => /\.(js|ts)$/.test(f));
-  assert.ok(files.length >= 8, `Vorbedingung: die Routen-Dateien sind da (${files.length})`);
-  let read = 0;
-  const offenders = [];
-  for (const file of files) {
-    for (const lit of outboundLiterals(readFileSync(new URL(file, dir), 'utf8'))) {
-      read += 1;
-      const word = germanIn(lit.text);
-      if (word) offenders.push(`${file}:${lit.line} "${lit.text.slice(0, 100)}" - deutsch: "${word}"`);
-    }
-  }
-  assert.ok(read > 100, `Vorbedingung: der Leser findet die Saetze ueberhaupt (${read})`);
-  assert.deepEqual(offenders, [], `deutsche Saetze oder Feldnamen:\n  ${offenders.join('\n  ')}`);
 });

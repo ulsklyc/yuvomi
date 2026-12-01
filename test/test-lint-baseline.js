@@ -5,8 +5,8 @@
  *          (.oxlintrc.json, copied with the plugin path made absolute): an extra finding gives
  *          exit 1 naming file and rule, a fixed one exit 0 with "Baseline can sink", --update
  *          lowers and never raises, a hard rule fails even with --init, a broken tool run is
- *          exit 2, a disable comment is a finding of its own (hard without a rule list or for
- *          no-restricted-syntax). The fixture test/fixtures/lint/ must give exactly its sixteen
+ *          exit 2, a disable comment is a finding of its own (hard without a rule list, for
+ *          no-restricted-syntax or for a pattern rule `yv/<tag>`). The fixture test/fixtures/lint/ must give exactly its sixteen
  *          findings, the TypeScript layer fixture test/fixtures/lint/layers/ exactly its three
  *          dependency-cruiser violations, the knip fixture test/fixtures/lint/knip/ (run with the
  *          real knip.json) exactly its six findings; a knip entry that names no file is exit 2;
@@ -31,12 +31,12 @@
  *          per spelling) and nothing in server/db.js; a SQL-IN-LIST key needs a reason.
  *          A TX-MANUAL key needs a reason as well (phase 2, F6b: exec or prepare, string or
  *          template literal), and in the server only server/db/tx.ts and the instance lock
- *          carry one. Phase 2, F6c: effectiveSelectors() resolves the overrides as oxlint does
- *          (measured on a fixture), and over it SYNC-ONLY (hard) holds in exactly the files of
+ *          carry one. Phase 2, F6c: effectiveSelectors() resolves the overrides per rule key as
+ *          oxlint does (measured on a fixture; every tag is a rule `yv/<tag>` of its own), and over it SYNC-ONLY (hard) holds in exactly the files of
  *          the synchronous areas, DB-SINGLETON (a baseline that only sinks) in exactly
  *          server/services/ and server/authorize/, and every server/ file gets the server list
- *          plus its areas minus its named exemptions; the generator's nesting check refuses
- *          two entries of one rank; the fixtures sync-only/ and db-singleton/ give exactly
+ *          plus its areas minus its named exemptions; the generator refuses a rule set twice for
+ *          one pattern, crossing settings of one rule and an `off` where the rule is not on; the fixtures sync-only/ and db-singleton/ give exactly
  *          their marked lines. Phase 2, F6d: TX-DRIVER (hard) holds in server/ only; the fixture
  *          tx-driver/ gives exactly its marked driver calls and the withTx lines with options
  *          under TX-ASYNC-FN and TX-AWAIT-INSIDE, and nothing under test/.
@@ -50,7 +50,7 @@ import { copyFileSync, cpSync, existsSync, mkdirSync, readFileSync, readdirSync,
 import { join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { tempDir } from './tmp-dir.js';
-import { buildOverrides, checkNesting, patternCovers, pushSenders } from '../scripts/generate-oxlint-overrides.mjs';
+import { PLUGIN, RULES, buildConfig, checkOverrides, checkRules, patternCovers, pushSenders } from '../scripts/generate-oxlint-overrides.mjs';
 
 const REPO = fileURLToPath(new URL('..', import.meta.url));
 const SCRIPT = join(REPO, 'scripts', 'check-lint-baseline.ts');
@@ -60,17 +60,23 @@ const DEPCRUISE = join(REPO, 'node_modules', 'dependency-cruiser', 'bin', 'depen
 const DEPCRUISE_CONFIG = join(REPO, '.dependency-cruiser.mjs');
 const KNIP = join(REPO, 'node_modules', 'knip', 'bin', 'knip.js');
 const CONFIG = JSON.parse(readFileSync(join(REPO, '.oxlintrc.json'), 'utf8'));
-const HARD_RULES = ['HTML-STRING-WRITE', 'TX-ASYNC-FN', 'TX-AWAIT-INSIDE', 'CHANNEL-SEND', 'PUSH-SEND',
-  'push-service-importers', 'web-push-only-in-push-service', 'channel-delivery-importers', 'providers-only-in-channel-delivery',
-  'RIGHTS-MODULE', 'rights-only-through-authorize', 'authorize-not-to-db', 'settings-is-a-leaf',
-  'blanket-disable', 'disable-no-restricted-syntax', 'SYNC-ONLY', 'TX-DRIVER', 'DOC-CONTENT'];
+// The hard keys come from the script itself: a second copy of the list here drifted
+// (HOUSEHOLD-ZONE was hard in the script and missing here).
+const HARD_KEYS = (() => {
+  const src = readFileSync(join(REPO, 'scripts', 'check-lint-baseline.ts'), 'utf8');
+  const body = src.match(/^const HARD = new Set\(\[([\s\S]*?)^\]\);/m)?.[1] ?? '';
+  return new Set([...body.replace(/\/\/.*$/gm, '').matchAll(/'([^']+)'/g)].map((m) => m[1]));
+})();
 
 /** The real rule set for a directory outside the repo: no fixture ignore, plugin by absolute URL. */
 function portableConfig() {
   const config = structuredClone(CONFIG);
   delete config.$schema;
   config.ignorePatterns = config.ignorePatterns.filter((/** @type {string} */ p) => p !== 'test/fixtures/lint/**');
-  config.jsPlugins = config.jsPlugins.map((/** @type {{ name: string, specifier: string }} */ p) => ({ ...p, specifier: import.meta.resolve(p.specifier) }));
+  // The pattern plugin is a repository file named relative to .oxlintrc.json.
+  config.jsPlugins = config.jsPlugins.map((/** @type {{ name: string, specifier: string }} */ p) => ({
+    ...p, specifier: p.specifier.startsWith('./') ? pathToFileURL(join(REPO, p.specifier)).href : import.meta.resolve(p.specifier),
+  }));
   return config;
 }
 
@@ -201,7 +207,7 @@ test('a broken lint run is exit 2 and leaves the baseline alone', () => {
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
 
-test('a disable comment is counted: a new one fails, a blanket one or one for no-restricted-syntax is hard', () => {
+test('a disable comment is counted: a new one fails, a blanket one or one for no-restricted-syntax or a pattern rule is hard', () => {
   const dir = project(NONE);
   try {
     run(dir, '--init');
@@ -214,6 +220,9 @@ test('a disable comment is counted: a new one fails, a blanket one or one for no
       [`${DISABLE} eslint-js/no-restricted-syntax -- why\n`, 'disable-no-restricted-syntax'],
       [`/* ${'oxlint'}-disable */\n`, 'blanket-disable'],
       [`/* ${'eslint'}-disable no-await-in-loop,\n   eslint-js/no-restricted-syntax */\n`, 'disable-no-restricted-syntax'],
+      // One rule key per tag: naming the pattern rule switches the tag off just the same.
+      [`${DISABLE} yv/html-string-write -- why\n`, 'disable-no-restricted-syntax'],
+      [`/* ${'oxlint'}-disable no-unused-vars, yv/tx-driver */\n`, 'disable-no-restricted-syntax'],
     ]) {
       writeFileSync(join(dir, 'server', 'y.js'), `${line}export function g(el) { el.innerHTML = '<b></b>'; }\n`);
       const r = run(dir, '--init');
@@ -498,36 +507,47 @@ test('the error-text fixture gives exactly its thirty-three findings, and nothin
 });
 
 /** @typedef {{ selector: string, message: string }} Selector */
-/** @typedef {{ files: string[], rules: Record<string, [string, ...Selector[]]> }} Override */
-const RESTRICTED = 'eslint-js/no-restricted-syntax';
+/** @typedef {{ files: string[], rules: Record<string, 'off' | [string, ...Selector[]]> }} Override */
+/** @param {string} key */
+const isPattern = (key) => key.startsWith(`${PLUGIN}/`);
 /** @param {string} file */
 const overrideFor = (file) => CONFIG.overrides.find((/** @type {Override} */ o) => o.files.includes(file));
 /**
- * The selectors server/ files get: the base rule plus the sender selectors.
- * @returns {[string, ...Selector[]]}
+ * The selectors every server/ file starts from: the top-level pattern rules plus the rules the
+ * server/** override switches on.
+ * @returns {Selector[]}
  */
 function serverSelectors() {
   const override = overrideFor('server/**');
   assert.ok(override, 'no override for server/**');
-  return override.rules[RESTRICTED];
+  return [...Object.entries(CONFIG.rules), ...Object.entries(override.rules)]
+    .filter(([k, v]) => isPattern(k) && Array.isArray(v)).flatMap(([, v]) => v.slice(1));
 }
 /** @param {string} tag @returns {(s: Selector) => boolean} */
 const tagged = (tag) => (s) => s.message.startsWith(`${tag}:`);
 
-const SERVER_ONLY = ['CHANNEL-SEND', 'PUSH-SEND', 'RIGHTS-SQL', 'RIGHTS-MODULE', 'RIGHTS-ROW', 'SQL-IN-LIST', 'TX-DRIVER', 'DOC-CONTENT'];
-/** @param {Selector} s */
-const serverOnly = (s) => SERVER_ONLY.some((tag) => tagged(tag)(s));
+const SERVER_ONLY = ['CHANNEL-SEND', 'PUSH-SEND', 'RIGHTS-SQL', 'RIGHTS-MODULE', 'RIGHTS-ROW', 'SQL-IN-LIST', 'TX-DRIVER', 'DOC-CONTENT', 'HOUSEHOLD-ZONE', 'RRULE-LINE', 'CAL-COLOR-HOME', 'CALDAV-CLIENT', 'MEMBER-ORDER', 'ACCOUNT-ACTIVE', 'UPLOAD-LIMIT', 'CAL-COLOR-GATE', 'CAL-COLOR-READ', 'SERIES-AUTHORED', 'CAL-SELECTION'];
 
-test('server/ gets the whole base rule plus the sender, rights and SQL list selectors, nothing else', () => {
-  const [severity, ...base] = CONFIG.rules[RESTRICTED];
-  const [serverSeverity, ...server] = serverSelectors();
-  assert.equal(serverSeverity, severity);
-  assert.deepEqual(server.slice(0, base.length), base);
-  const extra = server.slice(base.length);
-  assert.ok(extra.every(serverOnly), 'only sender, rights and SQL list selectors are added');
-  for (const tag of SERVER_ONLY) assert.ok(extra.some(tagged(tag)), `server/** carries no ${tag} selector`);
-  // Test files may stub a sender or seed a visibility value; the rules are for server/ only.
-  assert.ok(!base.some(serverOnly), 'a server-only selector in the base rule');
+test('every tag is a rule of its own; server/ switches on the sender, rights, list, driver, content and zone rules, nothing else', () => {
+  const top = Object.keys(CONFIG.rules).filter(isPattern);
+  /** @param {string[]} keys */
+  const tagsOf = (keys) => new Set(keys.flatMap((k) => {
+    /** @type {Selector[]} */
+    const list = (CONFIG.rules[k] ?? overrideFor('server/**')?.rules[k] ?? []).slice(1);
+    return list.map((s) => s.message.split(':')[0]);
+  }));
+  assert.deepEqual([...tagsOf(top)].sort(), ['DRIVER-GATE', 'ERROR-TEXT', 'HTML-STRING-WRITE', 'LOG-PLUS-500', 'TX-ASYNC-FN', 'TX-AWAIT-INSIDE', 'TX-MANUAL', 'UTC-DAY-KEY']);
+  const server = overrideFor('server/**');
+  assert.ok(server);
+  const serverKeys = Object.keys(server.rules);
+  assert.ok(serverKeys.every((k) => isPattern(k) && Array.isArray(server.rules[k])), 'server/** only switches pattern rules on');
+  assert.deepEqual([...tagsOf(serverKeys)].sort(), [...SERVER_ONLY].sort());
+  // One rule key per tag, PUSH-SEND apart (sendPushToUser and web-push have other exceptions).
+  for (const r of RULES) assert.ok(r.rule === r.tag.toLowerCase() || r.rule.startsWith(`${r.tag.toLowerCase()}-`), r.rule);
+  assert.deepEqual(RULES.filter((r) => RULES.some((q) => q !== r && q.tag === r.tag)).map((r) => r.rule), ['push-send-user', 'push-send-web']);
+  // No override carries a selector list of a rule it does not switch on, and no eslint-js rule is left.
+  assert.ok(!JSON.stringify(CONFIG).includes('eslint-js'), 'a rule of the old single-key model');
+  assert.deepEqual(CONFIG.jsPlugins, [{ name: PLUGIN, specifier: './scripts/oxlint-tags.mjs' }]);
 });
 
 // Where the rights rules are the rule itself (phase 2, B5, B8c): the permission module and
@@ -540,26 +560,29 @@ const RIGHTS_HOME = ['server/authorize/**', 'server/openapi/**'];
 const SCHEMA_HOME = ['server/db.js', 'server/migrations/**'];
 
 /**
- * The no-restricted-syntax list oxlint applies to `file` (repository-relative, `/`): the LAST
- * override whose `files` match wins whole, else the base rule. This is how oxlint 1.93
- * resolves overrides, measured on a fixture below ("oxlint resolves overrides ...").
+ * The pattern selectors oxlint applies to `file` (repository-relative, `/`): per rule key the
+ * LAST override whose `files` match and that names the key wins, else the top-level rule; an
+ * override leaves the keys it does not name alone; `off` switches a rule off. This is how oxlint
+ * 1.93 resolves overrides, measured on a fixture below ("oxlint resolves overrides ...").
  * Patterns: `dir/**` and `*` inside one path segment.
  * @param {any} config @param {string} file @returns {Selector[]}
  */
 function effectiveSelectors(config, file) {
   /** @param {string} glob */
   const re = (glob) => new RegExp(`^${glob.replace(/\/\*\*$/, '').replace(/[.+?^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '[^/]*')}${glob.endsWith('/**') ? '/.*' : ''}$`);
-  let list = config.rules[RESTRICTED];
+  /** @type {Map<string, unknown>} */
+  const state = new Map(Object.entries(config.rules).filter(([k]) => isPattern(k)));
   for (const o of config.overrides ?? []) {
-    if (o.rules?.[RESTRICTED] && o.files.some((/** @type {string} */ g) => re(g).test(file))) list = o.rules[RESTRICTED];
+    if (!o.files.some((/** @type {string} */ g) => re(g).test(file))) continue;
+    for (const [k, v] of Object.entries(o.rules)) if (isPattern(k)) state.set(k, v);
   }
-  return list.slice(1);
+  return [...state.values()].filter(Array.isArray).flatMap((v) => v.slice(1));
 }
 /** @param {string} file @param {string} tag */
 const hasTag = (file, tag) => effectiveSelectors(CONFIG, file).some(tagged(tag));
-/** Every selector with `tag` in any override (the areas add theirs in overrides only). @param {string} tag */
-const selectorsTagged = (tag) => [...new Map(CONFIG.overrides
-  .flatMap((/** @type {Override} */ o) => o.rules[RESTRICTED].slice(1))
+/** Every selector with `tag`, top level or override. @param {string} tag */
+const selectorsTagged = (tag) => [...new Map([CONFIG.rules, ...CONFIG.overrides.map((/** @type {Override} */ o) => o.rules)]
+  .flatMap((rules) => Object.entries(rules).filter(([k, v]) => isPattern(k) && Array.isArray(v)).flatMap(([, v]) => v.slice(1)))
   .filter(tagged(tag)).map((/** @type {Selector} */ s) => [JSON.stringify(s), s])).values()];
 
 /** Every file under server/ that oxlint lints, as oxlint names it. */
@@ -572,38 +595,43 @@ const SYNC_EXEMPT = ['server/db/backup.ts', 'server/db/restore.ts'];
 /** @param {string} f */
 const inSyncArea = (f) => !SYNC_EXEMPT.includes(f) && (['server/authorize/', 'server/migrations/', 'server/db/'].some((d) => f.startsWith(d))
   || f === 'server/db.js' || /^server\/services\/[^/]+-slices\.ts$/.test(f));
+/** The two area rules, which have checks of their own above. */
+const AREA_TAGS = ['SYNC-ONLY', 'DB-SINGLETON'];
 /** @param {string} f */
 const inDbArea = (f) => f.startsWith('server/services/') || f.startsWith('server/authorize/');
 
-test('oxlint resolves overrides as effectiveSelectors() does: the last match wins whole, * stays in one segment', () => {
+test('oxlint resolves overrides as effectiveSelectors() does: per rule the last match wins, off switches off, * stays in one segment', () => {
   const dir = tempDir('yuvomi-oxlint-resolve-');
   try {
     for (const d of ['server/x', 'server/s/sub']) mkdirSync(join(dir, d), { recursive: true });
     const source = 'export async function f(db: any): Promise<number> { return db.get(); }\n';
-    const files = ['server/a.ts', 'server/x/b.ts', 'server/s/a-slices.ts', 'server/s/sub/b-slices.ts'];
+    const files = ['top.ts', 'server/a.ts', 'server/x/b.ts', 'server/s/a-slices.ts', 'server/s/sub/b-slices.ts'];
     for (const f of files) writeFileSync(join(dir, f), source);
     const get = { selector: "CallExpression[arguments.length=0][callee.property.name='get']", message: 'GET: get' };
     const fnA = { selector: ':function[async=true]', message: 'ASYNC-A: async' };
     const fnB = { selector: ':function[async=true]', message: 'ASYNC-B: async' };
+    // Any two rule names of the plugin will do; the selectors are the probe's own.
+    const [one, two] = [`${PLUGIN}/${RULES[0]?.rule}`, `${PLUGIN}/${RULES[1]?.rule}`];
     const config = {
-      ...portableConfig(), rules: { [RESTRICTED]: ['error'] },
+      ...portableConfig(), rules: { [one]: ['error', get] },
       overrides: [
-        { files: ['server/**'], rules: { [RESTRICTED]: ['error', get] } },
-        { files: ['server/x/**'], rules: { [RESTRICTED]: ['error', fnA] } },
-        { files: ['server/s/*-slices.ts'], rules: { [RESTRICTED]: ['error', fnB, get] } },
+        { files: ['server/**'], rules: { [two]: ['error', fnA] } },
+        { files: ['server/x/**'], rules: { [one]: 'off' } },
+        { files: ['server/s/*-slices.ts'], rules: { [two]: ['error', fnB] } },
       ],
     };
     writeFileSync(join(dir, '.oxlintrc.json'), JSON.stringify(config));
     const r = spawnSync(process.execPath, [OXLINT, '--format', 'json', '.'], { cwd: dir, encoding: 'utf8' });
     const found = JSON.parse(r.stdout).diagnostics
-      .filter((/** @type {{ code: string }} */ d) => d.code.includes('no-restricted-syntax'))
+      .filter((/** @type {{ code: string }} */ d) => d.code.startsWith(`${PLUGIN}(`))
       .map((/** @type {{ filename: string, message: string }} */ d) => `${d.filename} ${d.message.split(':')[0]}`).sort();
     const predicted = files.flatMap((f) => effectiveSelectors(config, f).map((s) => `${f} ${s.message.split(':')[0]}`)).sort();
     assert.deepEqual(found, predicted);
-    // The measurement itself: server/x/b.ts lost GET to the later override; a slice one level
-    // deeper is not matched by `*`.
+    // The measurement itself: server/x/b.ts lost GET to `off` but kept ASYNC-A from the earlier
+    // override; a slice one level deeper is not matched by `*`.
     assert.deepEqual(predicted, [
-      'server/a.ts GET', 'server/s/a-slices.ts ASYNC-B', 'server/s/a-slices.ts GET', 'server/s/sub/b-slices.ts GET', 'server/x/b.ts ASYNC-A',
+      'server/a.ts ASYNC-A', 'server/a.ts GET', 'server/s/a-slices.ts ASYNC-B', 'server/s/a-slices.ts GET',
+      'server/s/sub/b-slices.ts ASYNC-A', 'server/s/sub/b-slices.ts GET', 'server/x/b.ts ASYNC-A', 'top.ts GET',
     ]);
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
@@ -647,41 +675,43 @@ test('the rights exception covers exactly the permission module and the API docs
   assert.deepEqual(SCHEMA_HOME, ['server/db.js', 'server/migrations/**']);
 });
 
-test('the generator refuses a file under two exceptions (the later list would win whole)', () => {
-  assert.throws(() => buildOverrides(CONFIG, ['server/authorize/x.js']), /overlap: server\/authorize\/x\.js and server\/authorize\/\*\*/);
-  assert.throws(() => buildOverrides(CONFIG, ['server/utils/timezone.js']), /overlap/);
-  assert.throws(() => buildOverrides(CONFIG, ['server/db/backup.ts']), /overlap/);
+test('the generator refuses a rule set twice for one pattern, and an exception where its rule is not on', () => {
+  // push.js already switches push-send-user off; naming it as a sender a second time is refused.
+  assert.throws(() => buildConfig(CONFIG, ['server/services/push.js']), /push-send-user set twice for server\/services\/push\.js/);
+  // Exceptions of different rules may now share files: each override names only its rules.
+  buildConfig(CONFIG, ['server/utils/timezone.js', 'server/db/backup.ts', 'server/authorize/x.js']);
+  const off = { files: ['public/x.js'], rules: { [`${PLUGIN}/tx-driver`]: 'off' } };
+  assert.throws(() => checkOverrides(CONFIG.rules, [off], RULES.map((r) => r.rule)), /public\/x\.js switches off yv\/tx-driver, which is not on there/);
+  assert.throws(() => checkOverrides(CONFIG.rules, [{ files: ['server/**'], rules: { 'yv/no-such-tag': ['error'] } }], RULES.map((r) => r.rule)), /no pattern rule/);
 });
 
-test('the nesting check lets through only an inner entry after its outer one that keeps what it adds', () => {
-  const a = { selector: 'A', message: 'A: a' };
-  const b = { selector: 'B', message: 'B: b' };
-  /** @param {string[]} files @param {object[]} list */
-  const entry = (files, list) => ({ files, rules: { [RESTRICTED]: ['error', ...list] } });
-  const none = () => [];
+test('the overlap check lets a setting of a rule through only after the enclosing one', () => {
+  const on = (/** @type {string[]} */ files, rule = 'yv/a') => ({ files, rules: { [rule]: ['error'] } });
+  const known = ['a', 'b'];
   // Same pattern twice, crossing file globs, the outer entry after the inner one: refused.
-  assert.throws(() => checkNesting([entry(['server/**'], [a]), entry(['server/**'], [a])], none), /overlap: server\/\*\* and server\/\*\*/);
-  assert.throws(() => checkNesting([entry(['server/s/*-a.ts'], [a]), entry(['server/s/b-*.ts'], [a])], none), /overlap/);
-  assert.throws(() => checkNesting([entry(['server/x/**'], [a]), entry(['server/**'], [a])], none), /overlap/);
-  // Nested, but the inner one loses what the outer one has and may not drop it.
-  assert.throws(() => checkNesting([entry(['server/**'], [a, b]), entry(['server/x/**'], [a])], none), /server\/x\/\*\* loses what server\/\*\* adds: B/);
-  // Allowed: nested and keeping it, or dropping exactly what its exception names.
-  checkNesting([entry(['server/**'], [a]), entry(['server/x/**'], [a, b]), entry(['server/x/y.js'], [a, b])], none);
-  checkNesting([entry(['server/**'], [a, b]), entry(['server/x/**'], [a])], () => [b]);
-  checkNesting([entry(['server/s/**'], [a]), entry(['server/s/*-slices.ts'], [a, b])], none);
+  assert.throws(() => checkOverrides({}, [on(['server/**']), on(['server/**'])], known), /overlap on yv\/a: server\/\*\* and server\/\*\*/);
+  assert.throws(() => checkOverrides({}, [on(['server/s/*-a.ts']), on(['server/s/b-*.ts'])], known), /overlap/);
+  assert.throws(() => checkOverrides({}, [on(['server/x/**']), on(['server/**'])], known), /overlap/);
+  // Allowed: nested in order, or the same files for another rule.
+  checkOverrides({}, [on(['server/**']), on(['server/x/**']), on(['server/x/y.js'])], known);
+  checkOverrides({}, [on(['server/x/**']), on(['server/**'], 'yv/b')], known);
+  checkOverrides({}, [on(['server/s/**']), on(['server/s/*-slices.ts'])], known);
   assert.ok(patternCovers('server/s/*-slices.ts', 'server/s/x-slices.ts'));
   assert.ok(!patternCovers('server/s/*-slices.ts', 'server/s/sub/x-slices.ts'), '* stays in one segment');
+  checkRules(RULES);
+  assert.throws(() => checkRules([{ rule: 'tx', tag: 'TX-DRIVER', on: null, selectors: [{ selector: 'X', message: 'TX-DRIVER: x' }] }]), /does not carry its tag/);
+  assert.throws(() => checkRules([{ rule: 'tx-driver', tag: 'TX-DRIVER', on: null, selectors: [{ selector: 'X', message: 'TX: x' }] }]), /without its tag/);
 });
 
-test('the timezone exception drops only the UTC selector', () => {
-  const [, ...selectors] = serverSelectors();
+test('the timezone exception drops only the UTC and the zone selectors', () => {
+  const selectors = serverSelectors();
   const kept = new Set(effectiveSelectors(CONFIG, 'server/utils/timezone.js').map((s) => JSON.stringify(s)));
   const lost = selectors.filter((s) => !kept.has(JSON.stringify(s)));
-  assert.deepEqual(lost, selectors.filter(tagged('UTC-DAY-KEY')));
+  assert.deepEqual(lost, selectors.filter((s) => tagged('UTC-DAY-KEY')(s) || tagged('HOUSEHOLD-ZONE')(s)));
 });
 
 test('each sender exception drops only its own sender selectors', () => {
-  const [, ...selectors] = serverSelectors();
+  const selectors = serverSelectors();
   const push = selectors.filter(tagged('PUSH-SEND'));
   const sendPushToUser = push.filter((s) => s.selector.includes('sendPushToUser'));
   assert.equal(sendPushToUser.length, 1);
@@ -693,10 +723,9 @@ test('each sender exception drops only its own sender selectors', () => {
 });
 
 test('no server/ file loses a sender, area or other selector it is not exempt from', () => {
-  // oxlint replaces the whole option list per override and the later one wins, so an
-  // override that copies only the base rule would switch the sender rules off for its files,
-  // and one written before an area's override would switch the area's rule off.
-  const [, ...selectors] = serverSelectors();
+  // Per rule the later override wins: an exception written before an area's override, or one
+  // that switches off more than its rule, would take a tag away from files without a sound.
+  const selectors = serverSelectors();
   const channel = selectors.filter(tagged('CHANNEL-SEND'));
   const push = selectors.filter(tagged('PUSH-SEND'));
   const sync = selectorsTagged('SYNC-ONLY');
@@ -709,16 +738,28 @@ test('no server/ file loses a sender, area or other selector it is not exempt fr
     if (file === 'server/services/channel-delivery.js') return channel;
     if (file === 'server/services/push.js') return push;
     if (PUSH_SENDERS.includes(file)) return push.filter((s) => s.selector.includes('sendPushToUser'));
-    if (file === 'server/utils/timezone.js') return byTags(['UTC-DAY-KEY']);
-    // The migrations may move document content (#2956: DOC-CONTENT).
-    if (file === 'server/db.js' || file.startsWith('server/migrations/')) return byTags([...RIGHTS_TAGS, 'SQL-IN-LIST', 'DOC-CONTENT']);
+    if (file === 'server/utils/timezone.js') return byTags(['UTC-DAY-KEY', 'HOUSEHOLD-ZONE']);
+    // F16: the home of each rule that has one.
+    if (file === 'server/services/recurrence.js') return byTags(['RRULE-LINE']);
+    if (file === 'server/utils/calendar-meta.js') return byTags(['CAL-COLOR-HOME']);
+    if (file === 'server/utils/caldav-client.js') return byTags(['CALDAV-CLIENT']);
+    if (file === 'server/utils/sqlite-driver.js') return byTags(['DRIVER-GATE']);
+    if (['server/services/account-state.js', 'server/services/user-removal.js'].includes(file)) return byTags(['ACCOUNT-ACTIVE']);
+    if (['server/mcp/tools.js', 'server/services/subscription-logo.js', 'server/utils/upload-limit.js', 'server/routes/backup.js'].includes(file)) return byTags(['UPLOAD-LIMIT']);
+    // The migrations may move document content (#2956: DOC-CONTENT) and keep their SQL as applied.
+    if (file === 'server/db.js' || file.startsWith('server/migrations/')) {
+      return byTags([...RIGHTS_TAGS, 'SQL-IN-LIST', 'DOC-CONTENT', 'MEMBER-ORDER', 'ACCOUNT-ACTIVE', 'CAL-COLOR-GATE', 'CAL-COLOR-READ', 'SERIES-AUTHORED', 'CAL-SELECTION']);
+    }
     if (RIGHTS_HOME.some((h) => file.startsWith(h.slice(0, -2)))) return byTags(RIGHTS_TAGS);
     return [];
   };
   const key = (/** @type {Selector} */ s) => JSON.stringify(s);
   const wrong = [];
   for (const file of new Set([...SERVER_FILES, ...PUSH_SENDERS])) {
-    const expected = [...selectors, ...(inSyncArea(file) ? sync : []), ...(inDbArea(file) ? handle : [])]
+    // The rules of one file or one directory (F16): on where their patterns say.
+    const own = RULES.filter((r) => r.on && r.on[0] !== 'server/**' && !AREA_TAGS.includes(r.tag) && r.on.some((p) => patternCovers(p, file)))
+      .flatMap((r) => r.selectors);
+    const expected = [...selectors, ...own, ...(inSyncArea(file) ? sync : []), ...(inDbArea(file) ? handle : [])]
       .filter((s) => !mayDrop(file).includes(s)).map(key).sort();
     const actual = effectiveSelectors(CONFIG, file).map(key).sort();
     if (JSON.stringify(actual) !== JSON.stringify(expected)) {
@@ -770,7 +811,8 @@ test('the overrides in .oxlintrc.json are what the generator writes', () => {
     // The new sender sits under server/services/, so its entry comes after the services area.
     const at = (/** @type {string} */ f) => regenerated.overrides.findLastIndex((/** @type {Override} */ o) => o.files.includes(f));
     assert.ok(at('server/services/sixth.js') > at('server/services/**'));
-    const list = regenerated.overrides[at('server/services/sixth.js')].rules[RESTRICTED].slice(1);
+    assert.deepEqual(regenerated.overrides[at('server/services/sixth.js')].rules, { [`${PLUGIN}/push-send-user`]: 'off' });
+    const list = effectiveSelectors(regenerated, 'server/services/sixth.js');
     assert.ok(!list.some((/** @type {Selector} */ s) => s.selector?.includes('sendPushToUser')), 'the new sender may call sendPushToUser');
     assert.ok(list.some(tagged('DB-SINGLETON')), 'the new sender keeps the services area');
   } finally {
@@ -980,6 +1022,9 @@ test('a SQL-IN-LIST key stands only with a reason (a fixed column list), never a
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
 
+/** The tags of the rules written as code (scripts/oxlint-rules/). */
+const CODE_TAGS = RULES.filter((r) => r.code).map((r) => r.tag);
+
 /**
  * Lints a copy of a fixture project with the real rule set; returns the marked lines (`// <mark>-N`)
  * and the no-restricted-syntax findings, both as `file:line TAG`.
@@ -994,9 +1039,13 @@ function markedFixture(name, mark, tag) {
     const marked = files.flatMap((file) => readFileSync(join(dir, file), 'utf8').split('\n')
       .flatMap((line, i) => (new RegExp(`// ${mark}-\\d+$`).test(line) ? [`${file}:${i + 1} ${tag}`] : []))).sort();
     const r = spawnSync(process.execPath, [OXLINT, '--format', 'json', '.'], { cwd: dir, encoding: 'utf8' });
+    // The rules written as code (scripts/oxlint-rules/) read whole statements or the whole
+    // tree; in another rule's fixture their findings are not its near misses, they have
+    // fixtures of their own (F16, package 5).
     const found = JSON.parse(r.stdout).diagnostics
-      .filter((/** @type {{ code: string }} */ d) => d.code.includes('no-restricted-syntax'))
+      .filter((/** @type {{ code: string }} */ d) => d.code.startsWith(`${PLUGIN}(`))
       .map((/** @type {{ filename: string, message: string, labels: { span: { line: number } }[] }} */ d) => `${d.filename}:${d.labels[0].span.line} ${d.message.split(':')[0]}`)
+      .filter((/** @type {string} */ f) => { const t = f.split(' ').at(-1); return t === tag || !CODE_TAGS.includes(t ?? ''); })
       .sort();
     return { marked, found };
   } finally { rmSync(dir, { recursive: true, force: true }); }
@@ -1032,7 +1081,7 @@ test('the TX-DRIVER fixture gives exactly its marked lines, withTx with options 
     assert.equal(marked.filter((m) => m.endsWith('TX-DRIVER')).length, 4, 'the fixture marks four driver spellings');
     const r = spawnSync(process.execPath, [OXLINT, '--format', 'json', '.'], { cwd: dir, encoding: 'utf8' });
     const found = JSON.parse(r.stdout).diagnostics
-      .filter((/** @type {{ code: string }} */ d) => d.code.includes('no-restricted-syntax'))
+      .filter((/** @type {{ code: string }} */ d) => d.code.startsWith(`${PLUGIN}(`))
       .map((/** @type {{ filename: string, message: string, labels: { span: { line: number } }[] }} */ d) => `${d.filename}:${d.labels[0].span.line} ${d.message.split(':')[0]}`)
       .sort();
     // Silent: withTx(db, fn) with and without options, idb.transactions, transaction as a
@@ -1040,6 +1089,66 @@ test('the TX-DRIVER fixture gives exactly its marked lines, withTx with options 
     assert.deepEqual(found, marked);
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
+
+test('the HOUSEHOLD-ZONE fixture gives exactly its eight marked lines, its home and the tests stay silent (F16)', () => {
+  const { marked, found } = markedFixture('household-zone', 'zone', 'HOUSEHOLD-ZONE');
+  // serverTimeZone() bare and as a member, a null for householdTimeZone/todayKey with one and two
+  // arguments, two fixed zones, the UTC month of now.
+  assert.equal(marked.length, 8, 'the fixture marks eight spellings');
+  // Silent: a null as a default parameter, the words in a comment or string, 'UTC', the zone of
+  // a db, the month of a built date, slice(0, 4), server/utils/timezone.js and test/.
+  assert.deepEqual(found, marked);
+});
+
+// F16: the server text guards that became pattern rules, one fixture each under
+// test/fixtures/lint/<dir>/. Every line that ends in `// <mark>-N` is reported once by its rule,
+// every other line stays silent: the rule's home or exception, the near misses and the blind
+// spots its comment in scripts/generate-oxlint-overrides.mjs names. The header of each fixture
+// file says what it reports and what it leaves alone.
+/** @type {[string, string, string, number][]} directory, mark, tag, marked lines */
+const F16_FIXTURES = [
+  ['rrule-line', 'rrule', 'RRULE-LINE', 2],
+  ['case-reasons', 'reasons', 'CASE-REASONS', 3],
+  ['cal-color-home', 'color', 'CAL-COLOR-HOME', 2],
+  ['cal-name-trim', 'name', 'CAL-NAME-TRIM', 2],
+  ['caldav-client', 'client', 'CALDAV-CLIENT', 2],
+  ['caldav-wrap', 'wrap', 'CALDAV-WRAP', 1],
+  ['storage-redos', 'redos', 'STORAGE-REDOS', 2],
+  ['upload-limit', 'upload', 'UPLOAD-LIMIT', 5],
+  ['node-version', 'version', 'NODE-VERSION', 2],
+  ['session-userid', 'session', 'SESSION-USERID', 2],
+  ['driver-gate', 'driver', 'DRIVER-GATE', 4],
+  ['series-authored', 'series', 'SERIES-AUTHORED', 2],
+  ['sync-wiring', 'wiring', 'SYNC-WIRING', 1],
+  ['cal-selection', 'selection', 'CAL-SELECTION', 2],
+  ['note-name-limit', 'limit', 'NOTE-NAME-LIMIT', 4],
+  ['upload-content', 'content', 'UPLOAD-CONTENT', 2],
+  ['ssrf-bound', 'ssrf', 'SSRF-BOUND', 2],
+  ['health-scope', 'scope', 'HEALTH-SCOPE', 2],
+  ['member-order', 'order', 'MEMBER-ORDER', 3],
+  ['account-active', 'active', 'ACCOUNT-ACTIVE', 4],
+  ['booked-only', 'booked', 'BOOKED-ONLY', 2],
+  ['pending-literal', 'pending', 'PENDING-LITERAL', 2],
+  ['cal-color-gate', 'gate', 'CAL-COLOR-GATE', 2],
+  ['cal-color-own', 'own', 'CAL-COLOR-OWN', 3],
+  ['cal-color-read', 'read', 'CAL-COLOR-READ', 2],
+  // F16, package 5: the rules written as code in scripts/oxlint-rules/.
+  ['floating-job', 'job', 'FLOATING-JOB', 4],
+  ['task-status', 'status', 'TASK-STATUS', 3],
+  ['get-late-write', 'late', 'GET-LATE-WRITE', 3],
+  ['get-await', 'await', 'GET-AWAIT', 2],
+  ['people-list', 'people', 'PEOPLE-LIST', 2],
+  ['people-list-active', 'active', 'PEOPLE-LIST-ACTIVE', 2],
+  ['german-text', 'german', 'GERMAN-TEXT', 6],
+  ['cal-upload-flag', 'flag', 'CAL-UPLOAD-FLAG', 2],
+];
+for (const [dir, mark, tag, count] of F16_FIXTURES) {
+  test(`the ${tag} fixture gives exactly its ${count} marked line(s), its home and the near misses stay silent (F16)`, () => {
+    const { marked, found } = markedFixture(dir, mark, tag);
+    assert.equal(marked.length, count, `the ${dir} fixture marks ${count} spellings`);
+    assert.deepEqual(found, marked);
+  });
+}
 
 test('TX-DRIVER is hard: a driver transaction in the server is red even with --init (phase 2, F6d)', () => {
   const dir = project('export function f(db) { return db.get().transaction(() => 1)(); }\n');
@@ -1063,7 +1172,7 @@ test('the DOC-CONTENT fixture gives exactly its marked lines, migrations and tes
     assert.equal(marked.length, 14, 'the fixture marks fourteen spellings');
     const r = spawnSync(process.execPath, [OXLINT, '--format', 'json', '.'], { cwd: dir, encoding: 'utf8' });
     const found = JSON.parse(r.stdout).diagnostics
-      .filter((/** @type {{ code: string }} */ d) => d.code.includes('no-restricted-syntax'))
+      .filter((/** @type {{ code: string }} */ d) => d.code.startsWith(`${PLUGIN}(`))
       .map((/** @type {{ filename: string, message: string, labels: { span: { line: number } }[] }} */ d) => `${d.filename}:${d.labels[0].span.line} ${d.message.split(':')[0]}`)
       .sort();
     // Silent: a metadata update, a content column in WHERE, another table, an
@@ -1301,13 +1410,14 @@ test('the real lint-baseline.json is sorted, has no hard rule and names only exi
   const baseline = JSON.parse(readFileSync(join(REPO, 'lint-baseline.json'), 'utf8'));
   const keys = Object.keys(baseline);
   assert.ok(keys.length > 0, 'empty baseline');
+  assert.ok(HARD_KEYS.size >= 19 && HARD_KEYS.has('oxlint/no-restricted-syntax/HOUSEHOLD-ZONE'), `hard keys not read from the script: ${HARD_KEYS.size}`);
   assert.deepEqual(keys, [...keys].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0)), 'keys not sorted');
   const stale = [];
   for (const key of keys) {
     const [file, rule] = key.split('\t');
     assert.match(rule, /^(oxlint|directive|depcruise|knip)\/[\w/-]+$/, `key without a tool and rule: ${key}`);
     assert.ok(Number.isInteger(baseline[key]) && baseline[key] > 0, `count invalid: ${key}`);
-    assert.ok(!HARD_RULES.some((h) => rule.endsWith(`/${h}`)), `hard rule in the baseline: ${key}`);
+    assert.ok(!HARD_KEYS.has(rule), `hard rule in the baseline: ${key}`);
     assert.ok(!file.includes('/vendor/') && !file.startsWith('test/fixtures/lint/'), `excluded file in the baseline: ${file}`);
     if (!existsSync(join(REPO, file))) stale.push(file);
   }

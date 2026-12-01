@@ -332,17 +332,54 @@ test('das Aufräumen fasst nur Abgelaufenes an', async () => {
     'Frisches bleibt');
 });
 
-test('die Middleware liegt hinter Auth, Scopes und CSRF', async () => {
-  // Ein abgewiesener Aufruf darf keinen Schlüssel verbrauchen - sonst könnte
-  // ein 403 den Schlüssel des rechtmäßigen Aufrufers belegen.
-  const { readFileSync } = await import('node:fs');
-  const src = readFileSync(new URL('../server/index.js', import.meta.url), 'utf8');
-  const csrf = src.indexOf("app.use('/api/v1', csrfMiddleware)");
-  const idem = src.indexOf("app.use('/api/v1', idempotencyMiddleware)");
-  const firstRouter = src.indexOf("app.use('/api/v1/dashboard'");
-  assert.ok(csrf > 0 && idem > 0 && firstRouter > 0, 'alle drei Stellen müssen existieren');
-  assert.ok(idem > csrf, 'die Idempotenz gehört hinter den CSRF-Schutz');
-  assert.ok(idem < firstRouter, 'und vor jeden Router, den sie abdecken soll');
+test('die Middleware liegt hinter Auth und CSRF und vor den Routern (am echten Server)', async () => {
+  // Ein abgewiesener Aufruf darf keinen Schluessel verbrauchen und keine gespeicherte
+  // Antwort abspielen - sonst spielte ein Aufruf ohne CSRF-Token oder ohne Sitzung die
+  // Antwort des rechtmaessigen Aufrufers ab. Gefahren wird server/index.js als Prozess
+  // (die Reihenfolge der app.use-Zeilen ist das, was hier gilt), nicht sein Text.
+  const { startServerProcess } = await import('./helpers/server-process.js');
+  const server = await startServerProcess();
+  /** @param {string} path @param {{ body?: object, headers?: Record<string, string> }} [options] */
+  const call = (path, { body, headers = {} } = {}) => fetch(`${server.baseUrl}${path}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...headers },
+    body: JSON.stringify(body ?? {}),
+  });
+  const setup = await call('/api/v1/auth/setup', { body: { username: 'admin', display_name: 'Admin', password: 'adminpass123' } });
+  assert.equal(setup.status, 201, await setup.text());
+  const login = await call('/api/v1/auth/login', { body: { username: 'admin', password: 'adminpass123' } });
+  assert.equal(login.status, 200);
+  const cookie = (login.headers.getSetCookie?.() ?? [login.headers.get('set-cookie') ?? ''])
+    .map((c) => c.split(';')[0]).join('; ');
+  const me = await fetch(`${server.baseUrl}/api/v1/auth/me`, { headers: { Cookie: cookie } });
+  const { csrfToken } = await me.json();
+  const signedIn = { Cookie: cookie, 'X-CSRF-Token': csrfToken };
+
+  // Vor jedem Router, den sie abdecken soll: je ein POST zweimal mit demselben Schluessel.
+  for (const [path, body] of /** @type {[string, object][]} */ ([
+    ['/api/v1/tasks', { title: 'Idempotenz-Reihenfolge' }],
+    ['/api/v1/notes', { title: 'Idempotenz-Reihenfolge', content: 'x' }],
+    ['/api/v1/shopping/categories', { name: 'Idempotenz-Reihenfolge' }],
+  ])) {
+    const key = randomUUID();
+    const first = await call(path, { body, headers: { ...signedIn, 'Idempotency-Key': key } });
+    assert.ok(first.status >= 200 && first.status < 300, `${path}: ${first.status} ${await first.text()}`);
+    const again = await call(path, { body, headers: { ...signedIn, 'Idempotency-Key': key } });
+    assert.equal(again.headers.get('idempotent-replayed'), 'true', `${path}: die Wiederholung spielt nicht ab - die Middleware liegt hinter dem Router`);
+  }
+
+  // Hinter CSRF und Auth: derselbe Schluessel ohne Token oder ohne Sitzung spielt nichts ab.
+  const key = randomUUID();
+  const body = { title: 'Nur mit Token' };
+  const created = await call('/api/v1/tasks', { body, headers: { ...signedIn, 'Idempotency-Key': key } });
+  assert.equal(created.status, 201);
+  const noToken = await call('/api/v1/tasks', { body, headers: { Cookie: cookie, 'Idempotency-Key': key } });
+  assert.equal(noToken.status, 403, 'ohne CSRF-Token: die Absage, nicht die gespeicherte Antwort');
+  assert.equal(noToken.headers.get('idempotent-replayed'), null);
+  const noSession = await call('/api/v1/tasks', { body, headers: { 'Idempotency-Key': key } });
+  assert.equal(noSession.status, 401, 'ohne Sitzung: die Absage, nicht die gespeicherte Antwort');
+  assert.equal(noSession.headers.get('idempotent-replayed'), null);
+  await server.stop();
 });
 
 // --------------------------------------------------------

@@ -31,6 +31,8 @@ const ENV_FIELDS = {
   password: 'DOCUMENT_STORAGE_WEBDAV_PASSWORD',
   path: 'DOCUMENT_STORAGE_WEBDAV_PATH',
 };
+/** The env names that lock the settings UI (envControlled); the deploy descriptors leave them empty. */
+export const UI_LOCKING_ENV_KEYS = Object.freeze(Object.values(ENV_FIELDS));
 const ENV_ALLOW_PRIVATE_NETWORK = 'DOCUMENT_STORAGE_WEBDAV_ALLOW_PRIVATE_NETWORK';
 const PASSWORD_MASK_RE = /^(?:\*|•){4,}$/;
 
@@ -811,7 +813,7 @@ export function buildStorageKey({ category, originalName } = {}) {
  * Google token never goes in; a changed password still reaches the same
  * files, a changed URL, base path, user or Drive account does not.
  */
-export function currentUploadTarget() {
+function currentUploadTarget() {
   const localCfg = getLocalStorageConfig();
   if (localCfg.enabled) return { backend: 'local_folder', base_path: localCfg.basePath };
   const backend = getSelectedUploadBackend();
