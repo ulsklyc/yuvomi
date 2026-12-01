@@ -50,7 +50,7 @@ globalThis.window.yuvomi = {
 };
 
 const { seriesDoneText, repeatsElsewhere } = await import('../public/utils/task-fields.js');
-const { nowFields } = await import('../public/utils/timezone.js');
+const { nowFields } = await import('../public/shared/timezone.js');
 const { openTaskDetail, __test: detail } = await import('../public/components/task-detail.js');
 const { __test: tasks } = await import('../public/pages/tasks.js');
 

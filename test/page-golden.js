@@ -194,7 +194,7 @@ export async function pinFont(regularUrl, boldUrl) {
  * returns the render context. Runs in the page.
  * @param {string} apiPath '/api.js'
  * @param {string} i18nPath '/i18n.js' (setWeekStart)
- * @param {string} zonePath '/utils/timezone.js' (setDisplayTimeZone)
+ * @param {string} zonePath '/shared/timezone.js' (setDisplayTimeZone)
  */
 export async function prepareRouterContext(apiPath, i18nPath, zonePath) {
   const { auth, api } = await import(apiPath);

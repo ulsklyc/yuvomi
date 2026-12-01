@@ -43,10 +43,10 @@
 // `todayKey` heisst hier schon ein Parameter (bzw. eine lokale Bindung), der den
 // Bezugstag traegt - der Import kommt deshalb unter eigenem Namen herein.
 //
-// RELATIV, NICHT '/utils/date.js': anders als der Rest der App (die feste
+// RELATIV, NICHT '/shared/date.js': anders als der Rest der App (die feste
 // Wurzel-Pfade fuer browser-weite Eindeutigkeit nutzt) muss DIESE Datei auch
 // ausserhalb des Browsers ohne Loader-Trick importierbar bleiben - Node
-// kennt '/utils/date.js' nicht als Web-Root-Pfad, sondern als absoluten
+// kennt '/shared/date.js' nicht als Web-Root-Pfad, sondern als absoluten
 // Dateisystempfad, der nicht existiert. server/services/cycle-reminders.js
 // importiert diese Datei direkt (Single Source of Truth fuer die
 // Vorhersage-Mathematik, server und Client rechnen dasselbe), und date.js

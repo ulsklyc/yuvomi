@@ -7,7 +7,7 @@
  *            Serie);
  *          - das OpenAPI-Dokument (server/openapi/paths/splitexpenses.js), dessen
  *            Schemata validateRequest() vor dem Handler prueft.
- *        Die Waehrungen stehen in public/utils/currency-codes.js (eine Liste
+ *        Die Waehrungen stehen in public/shared/currency-codes.js (eine Liste
  *        fuer Server und Browser, #841). Diese Datei importiert nichts:
  *        server/openapi.js muss ohne node_modules ladbar bleiben
  *        (Paketvertrag), und die Routen-Datei zieht express und die Datenbank

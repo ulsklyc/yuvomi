@@ -5,7 +5,7 @@
 
 import express from 'express';
 import { validateRequest } from '../../api/validate-request.ts';
-import { SAVINGS_CHART_CATEGORY } from '../../../public/utils/budget-chart-category.js';
+import { SAVINGS_CHART_CATEGORY } from '../../../public/shared/budget-chart-category.js';
 import { transferPair, mirrorTransfer, deleteTransfer } from '../../services/budget-transfers.js';
 import * as db from '../../db.js';
 import { withTx } from '../../db/tx.ts';

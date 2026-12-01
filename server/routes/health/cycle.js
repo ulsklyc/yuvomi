@@ -8,7 +8,7 @@
  *        (POST /cycle/import - Alles-oder-nichts, siehe dortiger Kommentar).
  *        Die
  *        Vorhersage-Logik (nächste Periode, Eisprung, fruchtbares Fenster) liegt
- *        bewusst in EINER Datei, public/utils/health-cycle.js, absichtlich
+ *        bewusst in EINER Datei, public/shared/health-cycle.js, absichtlich
  *        DOM-frei geschrieben, damit sie auch außerhalb des Browsers läuft.
  *        Dieser Router speichert nur - aber server/services/cycle-reminders.js
  *        importiert dieselbe Datei für die Erinnerungs-Zeitpunkte, statt eine
@@ -36,7 +36,7 @@ import { syncCycleRemindersForUser, isEligibleCyclePartner, eligibleCyclePartner
 // (server/openapi/paths/health.js), das genau diese Listen importiert -
 // test/test-health-cycle.js haelt das am gebauten Dokument fest. Die Werte
 // fliessen hier in keinen Nachschlag, nur in die Spalte.
-import { normalizeSymptomEntries, BASAL_TEMP_UNITS } from '../../../public/utils/health-cycle.js';
+import { normalizeSymptomEntries, BASAL_TEMP_UNITS } from '../../../public/shared/health-cycle.js';
 import { MAX_SYMPTOMS_COUNT } from '../../services/health-fields.js';
 import {
   log,
@@ -421,7 +421,7 @@ router.delete('/cycle/logs/:id', validateRequest(), (req, res) => {
 // ueberall sonst in diesem Modul. Die *hormonelle* Teilmenge (pill,
 // hormonal_iud, implant, injection, patch, ring) schaltet clientseitig die
 // Eisprung-/Fruchtbarkeitsvorhersage ab; Kupferspirale/Kondom/keine aendern
-// daran nichts - das entscheidet public/utils/health-cycle.js, nicht diese
+// daran nichts - das entscheidet public/shared/health-cycle.js, nicht diese
 // Route. CONTRACEPTION_VALUES (aus CONTRACEPTION_TYPES abgeleitet) prueft das
 // Schema vor der Route (#2810).
 

@@ -55,7 +55,7 @@ global.document = {
 };
 global.localStorage = { getItem: () => null, setItem() {}, removeItem() {} };
 const { __test: budgetUi } = await import('../public/pages/budget.js');
-const { todayKey } = await import('../public/utils/date.js');
+const { todayKey } = await import('../public/shared/date.js');
 
 // --------------------------------------------------------
 // Monatsnavigation und Neu-Aktion je Untertab
@@ -411,12 +411,12 @@ test('neue Einträge landen im angezeigten Monat, nicht im heutigen', () => {
   // GEPRÜFT WIRD DIE HERKUNFT, NICHT DIE SCHREIBWEISE. Die Vorgängerfassung
   // verlangte die Zeile buchstabengetreu
   // (`state.month === todayMonth ? today : ...`) und schlug deshalb an, als die
-  // Regel unverändert nach utils/date.js zog - ein Guard, der ein Refactoring
+  // Regel unverändert nach shared/date.js zog - ein Guard, der ein Refactoring
   // ohne Verhaltensänderung als Verstoß meldet, hat die falsche Ebene.
   // Verlangt wird jetzt: der Standardwert stammt aus der hausweiten Regel,
   // angewandt auf den angezeigten Monat.
   assert.match(budget, /defaultDateInPeriod/,
-    'das Standarddatum kommt nicht mehr aus defaultDateInPeriod() (utils/date.js)');
+    'das Standarddatum kommt nicht mehr aus defaultDateInPeriod() (shared/date.js)');
   // Seit #1775 rechnet newEntryDefaultDate(): der Zeitraum des Aufrufers (die
   // Statistik), sonst der angezeigte Monat - als Programm weiter unten geprueft.
   assert.match(budget, /period\?\.from \? period : monthPeriodKeys\(month\)/,
@@ -1209,7 +1209,7 @@ test('keine Seite schreibt einen Dezimaltrenner von Hand um', () => {
   //    deutsche Oberflaeche "4.5");
   //  - KEIN `numberingSystem`-Zwang mehr: bis v2.65 stand hier `latn`, weil der
   //    Server nur ASCII lesen konnte und eine Menge in persischen Ziffern aus der
-  //    Summierung fiel. Seit er dieselbe Umschrift benutzt (utils/digits.js), ist
+  //    Summierung fiel. Seit er dieselbe Umschrift benutzt (shared/digits.js), ist
   //    der Grund entfallen - und eine skalierte Zeile mischt nicht mehr zwei
   //    Schriften. Gemessen wird das in test-money-utils.js gegen den ECHTEN
   //    parseQuantity statt gegen einen Nachbau seiner Regex;
@@ -5323,7 +5323,7 @@ test('R16: ein Kontoname bricht auf zwei Zeilen um, statt gekappt zu werden', ()
 // Faelligkeitstag am Darlehen (#1631)
 // --------------------------------------------------------
 
-const { setDisplayTimeZone } = await import('../public/utils/timezone.js');
+const { setDisplayTimeZone } = await import('../public/shared/timezone.js');
 
 /** Uhr und Haushaltszone der SEITE fuer die Dauer von `fn` stellen. */
 async function seiteAm(iso, zone, fn) {
@@ -7896,8 +7896,8 @@ test('R23: ein Satzbaustein fuer Geldfehler, auch mit den Stellen des Servers', 
 // Bis 30 Tage genau, darueber die grobe Stufe wie jeder Abstand der App.
 test('R23: die Abo-Faelligkeit nennt ueber einen Monat Wochen, Monate oder Jahre', async () => {
   const { __test: abos } = await import('../public/pages/subscriptions.js');
-  const { todayKey } = await import('/utils/date.js');
-  const { addLocalDays } = await import('/utils/date.js');
+  const { todayKey } = await import('/shared/date.js');
+  const { addLocalDays } = await import('/shared/date.js');
   const { daysFromTodayText } = await import('/utils/date-format.js');
   const due = (days) => abos.dueLabel({ next_payment_date: addLocalDays(todayKey(), days) });
   assert.match(due(6), /subscriptions\.dueInDays/, 'bis 30 Tage genau');

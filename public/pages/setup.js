@@ -9,7 +9,7 @@ import { auth, ApiError } from '/api.js';
 import { getLocale, t } from '/i18n.js';
 import { esc } from '/utils/html.js';
 import { authHeroHtml, authErrorHtml, wirePasswordToggle, passwordRuleHtml, flagField, hideAuthError, showAuthError } from '/utils/auth-ui.js';
-import { browserTimeZone } from '/utils/timezone.js';
+import { browserTimeZone } from '/shared/timezone.js';
 
 const VERSION_URL = '/api/v1/version';
 const DEFAULT_APP_NAME = 'Yuvomi';

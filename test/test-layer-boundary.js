@@ -5,11 +5,11 @@
  *   - `public/` (Browser-Frontend) importiert NIEMALS aus `server/`.
  *     Frontend-Code läuft im Browser; ein Server-Modul (node:*, better-sqlite3,
  *     Middleware) dort zu importieren bricht zur Laufzeit und vermischt die Schichten.
- *   - `server/` (Node-Backend) importiert aus `public/` NUR bewusst geteilte,
- *     isomorphe Utilities aus der Liste SERVER_PUBLIC_IMPORT_NAMES in
- *     `.dependency-cruiser.mjs` (reine Funktionen ohne DOM/Node-Abhängigkeit, die
- *     Front- und Backend identisch nutzen sollen). Die Liste steht nur dort, mit
- *     dem Grund je Eintrag; dieser Test liest sie.
+ *   - `server/` (Node-Backend) importiert aus `public/` NUR den Ordner
+ *     `public/shared/` (Phase 4, B1, Entscheidung E9): reine Funktionen ohne
+ *     DOM/Node-Abhängigkeit, die Front- und Backend identisch nutzen sollen. Jedes
+ *     Modul dort steht mit seinem Grund in SHARED_MODULES (`.dependency-cruiser.mjs`);
+ *     dieser Test hält Ordner und Liste deckungsgleich.
  *
  * Motivation: Ein AST-Namensauflöser (z. B. graphify) band gleichnamige Funktionen
  * (`num()`, `save()`) über die Schichtgrenze hinweg falsch aneinander. Die Regel
@@ -18,24 +18,23 @@
  * Produkts. Dieser Guard erzwingt sie an der Quelle statt am regenerierten Graphen.
  *
  * Eine neue geteilte isomorphe Util wird bewusst durch Aufnahme in
- * SERVER_PUBLIC_IMPORT_NAMES freigegeben - nicht durch Aufweichen der Regel.
+ * SHARED_MODULES samt Grund freigegeben - nicht durch Aufweichen der Regel.
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
-import { SERVER_PUBLIC_IMPORT_NAMES } from '../.dependency-cruiser.mjs';
+import { SHARED_DIR, SHARED_MODULES } from '../.dependency-cruiser.mjs';
 
 const ROOT = fileURLToPath(new URL('../', import.meta.url));
 const PUBLIC_DIR = path.join(ROOT, 'public');
 const SERVER_DIR = path.join(ROOT, 'server');
 
-// The shared isomorphic modules server/ may import from public/ are listed once, in
-// SERVER_PUBLIC_IMPORT_NAMES in .dependency-cruiser.mjs (decision E16, frozen until
-// phase 4), each with the reason it is shared. Names without extension: the rename to
-// TypeScript in phase 2 is no new target.
-const SHARED_ISOMORPHIC = new Set(SERVER_PUBLIC_IMPORT_NAMES.map((name) => `public/utils/${name}`));
+// The shared isomorphic modules server/ may import from public/ lie under public/shared/
+// (decision E9, phase 4 B1), each named with the reason it is shared in SHARED_MODULES in
+// .dependency-cruiser.mjs. Names without extension: a rename to TypeScript is no new target.
+const SHARED_ISOMORPHIC = new Set(SHARED_MODULES.map((name) => `${SHARED_DIR}${name}`));
 
 const SOURCE_EXT = /\.(js|mjs|ts)$/;
 
@@ -130,10 +129,19 @@ test('server/ importiert aus public/ nur geteilte isomorphe Utils (Allowlist)', 
     [],
     'Backend darf aus public/ nur bewusst freigegebene isomorphe Utils importieren.\n' +
       'Ist das Modul wirklich isomorph (rein, ohne DOM/Node), ist das eine Entwurfsentscheidung:\n' +
-      'Name samt Grund in SERVER_PUBLIC_IMPORT_NAMES (.dependency-cruiser.mjs) aufnehmen -\n' +
+      'Datei nach public/shared/ und Name samt Grund in SHARED_MODULES (.dependency-cruiser.mjs) -\n' +
       'sonst die Logik ins Backend verschieben:\n' +
       violations.join('\n'),
   );
+});
+
+test('public/shared/ holds exactly the modules SHARED_MODULES names with their reason', () => {
+  // The rule reads the folder (phase 4, B1); the list is where each module says why it is
+  // shared. A file dropped into the folder without a reason, or a name left behind after a
+  // module moved out, is red here.
+  const inFolder = readdirSync(path.join(ROOT, SHARED_DIR)).filter((f) => SOURCE_EXT.test(f)).map((f) => f.replace(SOURCE_EXT, '')).sort();
+  assert.deepEqual(inFolder, [...SHARED_MODULES].sort());
+  assert.equal(new Set(SHARED_MODULES).size, SHARED_MODULES.length, 'a name stands twice in SHARED_MODULES');
 });
 
 // ── Keine Quelldatei ist fuer Textwerkzeuge unsichtbar ───────────────────────

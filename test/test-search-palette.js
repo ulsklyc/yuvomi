@@ -41,7 +41,7 @@ test('ein Termin-Treffer oeffnet den Kalender an SEINEM Tag (#1607)', async () =
 
   // Der AUFRUFER muss den Helfer auch hereinreichen - sonst ist der Zweig oben
   // tot, und der Test bliebe gruen.
-  assert.ok(/import \{[^}]*\bzonedDateKey\b[^}]*\} from '\/utils\/timezone\.js'/.test(router),
+  assert.ok(/import \{[^}]*\bzonedDateKey\b[^}]*\} from '\/shared\/timezone\.js'/.test(router),
     'router.js holt den Tagesschluessel der Anzeigezone nicht');
   assert.ok(/const fmt = \{[^}]*\bdateKey: zonedDateKey\b[^}]*\}/.test(router), 'fmt traegt keinen dateKey');
   assert.ok(router.includes('route: (item) => section.route(item, fmt)'),

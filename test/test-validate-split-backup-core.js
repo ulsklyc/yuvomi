@@ -36,7 +36,7 @@
  *              stays 403, also for a broken body;
  *            - ONE SOURCE: every list of the schema is the constant the handler
  *              reads (server/services/split-expense-fields.js,
- *              public/utils/currency-codes.js), and GET /meta hands out the
+ *              public/shared/currency-codes.js), and GET /meta hands out the
  *              same lists.
  *          The household zone is pinned; no answer asserted here carries a
  *          date of the clock.
@@ -61,7 +61,7 @@ const { defaultEmptyBody } = await import('../server/middleware/empty-body.js');
 const { createErrorHandler } = await import('../server/middleware/error-handler.js');
 const { buildOpenApiSpec } = await import('../server/openapi.js');
 const fields = await import('../server/services/split-expense-fields.js');
-const { CURRENCY_CODES } = await import('../public/utils/currency-codes.js');
+const { CURRENCY_CODES } = await import('../public/shared/currency-codes.js');
 const { keptConversion, exactShareBasis, conversionKept } = await import('../public/utils/split-conversion.js');
 const db = dbmod.get();
 

@@ -15,6 +15,7 @@ import { calUploadFlag } from './cal-upload-flag.mjs';
 import { germanText } from './german-text.mjs';
 import { litBinding, litContainer, litEsc, litUnsafe, litUrl } from './lit-template.mjs';
 import { peopleList, peopleListActive } from './people-list.mjs';
+import { sharedDom } from './shared-dom.mjs';
 import { taskStatus } from './task-status.mjs';
 
 /** @type {Record<string, { create: (context: any) => Record<string, (node: any) => void> | {} }>} */
@@ -32,4 +33,5 @@ export const CODE_RULES = {
   'lit-esc': litEsc,
   'lit-container': litContainer,
   'lit-binding': litBinding,
+  'shared-dom': sharedDom,
 };

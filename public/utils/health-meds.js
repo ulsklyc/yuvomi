@@ -8,7 +8,7 @@
  * Abhängigkeiten: /utils/date.js (ebenfalls DOM-frei).
  */
 
-import { parseLocalDateKey, addLocalDays } from '/utils/date.js';
+import { parseLocalDateKey, addLocalDays } from '/shared/date.js';
 
 // Wochentags-Konvention der days_mask: Bit 0 = Montag … Bit 6 = Sonntag.
 // NULL/undefined = täglich (jeder Wochentag). 0 = kein Wochentag.

@@ -24,7 +24,7 @@ import { getAdapter } from './recipe-providers/index.js';
 import { householdDisabledModules } from './household-modules.js';
 import { isPrivateNetworkRefusal, withPrivateNetworkHint } from './recipe-providers/private-network.js';
 import { ProviderResponseError, classifyProviderFailure } from './recipe-providers/failure.js';
-import { ingredientMatchKey } from '../../public/utils/ingredient-match-key.js';
+import { ingredientMatchKey } from '../../public/shared/ingredient-match-key.js';
 
 const log = createLogger('RecipeProviderSync');
 

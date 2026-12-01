@@ -10,7 +10,7 @@
  *        syncPartnerReminder()): eine Benachrichtigung für eine andere Person
  *        (`cycle_settings.notify_partner_user_id`), die der Eigentümer
  *        veröffentlicht, ohne dass die Partnerperson selbst etwas einräumt.
- * Abhängigkeiten: server/utils/reminder-schedule.js, public/utils/health-cycle.js
+ * Abhängigkeiten: server/utils/reminder-schedule.js, public/shared/health-cycle.js
  *                 (dieselbe Vorhersage-Mathematik wie der Zyklus-Tab selbst -
  *                 ein zweites Rechenmodell hier wäre eine zweite Wahrheit).
  *
@@ -37,7 +37,7 @@ import { reminderDateBefore } from '../utils/reminder-schedule.js';
 import { todayKey } from '../utils/timezone.js';
 import { actorForUser, authorize } from '../authorize/index.ts';
 import { createLogger } from '../logger.js';
-import { predictCycle } from '../../public/utils/health-cycle.js';
+import { predictCycle } from '../../public/shared/health-cycle.js';
 import { readSetting } from '../settings/registry.ts';
 import { isHouseholdMember } from './household-members.js';
 import { listHouseholdMembers } from './member-email.js';

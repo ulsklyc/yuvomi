@@ -833,7 +833,7 @@ test('der Upload hat EINEN Weg zur Dateiwahl, einen Nebenweg zum Ordner und EINE
 // Critique 2026-09-25, Entscheidung 3 - Ablauf mobil
 // --------------------------------------------------------
 
-const expiry = await import('../public/utils/document-expiry.js').catch(() => null);
+const expiry = await import('../public/shared/document-expiry.js').catch(() => null);
 
 test('der Ablauf-Chip steht als ERSTES Meta-Element', () => {
   // Er stand zuletzt, und die Zeilen-Meta ist einzeilig mit overflow: hidden:
@@ -883,7 +883,7 @@ test('das Zeilen-Icon bleibt quadratisch', () => {
 });
 
 test('Zeile und Viewer lesen den Ablauf aus EINER Regel (als Programm)', () => {
-  assert.ok(expiry, 'public/utils/document-expiry.js fehlt');
+  assert.ok(expiry, 'public/shared/document-expiry.js fehlt');
   const status = (state, days) => ({ state, days, endDateKey: '2026-09-30' });
   // Zeile: nur wenn es Aufmerksamkeit braucht.
   assert.equal(expiry.expiryChipSpec(null), null);

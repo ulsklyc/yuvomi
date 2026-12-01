@@ -720,7 +720,7 @@ test('R16: vier Messungen der Vorwoche ergeben am Monatsanfang einen Trend', () 
 
 test('R16: "heute" ist der Tag des HAUSHALTS, auch wenn das Geraet noch im Vortag steht', async () => {
   const { mock } = await import('node:test');
-  const tz = await import('/utils/timezone.js');
+  const tz = await import('/shared/timezone.js');
   const prevTz = process.env.TZ;
   // 23:30 UTC am 04.10.: in Berlin 01:30 am 05.10., in Los Angeles 16:30 am 04.10.
   process.env.TZ = 'America/Los_Angeles';
@@ -926,7 +926,7 @@ test('SpO2 ohne oder mit fremder Einheit haelt beide Raender, in Formular und Se
 // Seiten, nicht dass die Datei existiert.
 test('#2375: Server, Dialog und Umrechnung lesen dieselbe Einheitenliste', async () => {
   const client = await import('../public/utils/health-vitals.js');
-  const units = await import('../public/utils/vital-units.js');
+  const units = await import('../public/shared/vital-units.js');
   const server = await import('../server/routes/health/vital-limits.js');
   assert.deepEqual(
     Object.fromEntries(client.VITAL_METRICS.map((m) => [m.type, m.units])),

@@ -22,7 +22,7 @@ import { shiftTypeLabel } from '/utils/shift-label.js';
 import { hourOffset, alignedHourScroll, scrollGridToNow, hourGutterLabel, compactHourLabel, timeGridDayHeadHtml, timeGridHoursHtml, timeGridHourLinesHtml, timeGridNowLineHtml } from '/utils/time-grid.js';
 import { shiftEndDateKey, isEndBeforeStart, weekStartIndex, weekdayOrder,
          monthPeriodKeys, startOfLocalWeekKey, addLocalDays, defaultDateInPeriod,
-         isWeekendKey } from '/utils/date.js';
+         isWeekendKey } from '/shared/date.js';
 import {
   calendarOccurrenceDeleteTarget,
   calendarOccurrenceMutationTarget,
@@ -41,7 +41,7 @@ import {
 import { getReadableTextColor } from '/utils/color.js';
 import { USER_COLOR_DEFAULT } from '/utils/color.js';
 import { colorPickerHtml, wireColorPicker } from '/utils/color-picker.js';
-import { resolveEventColor } from '/utils/event-color.js';
+import { resolveEventColor } from '/shared/event-color.js';
 import { EVENT_ICON_CATEGORIES, CUSTOM_EVENT_ICON_PATHS, eventIconName, hasEventIcon, eventIconHtml } from '/utils/event-icon.js';
 import { packLanes } from '/utils/week-strip.js';
 import { assignLanes, assignLanesByPerson, memberRank } from '/utils/overlap-lanes.js';
@@ -65,12 +65,12 @@ import { canChangeRecord, isNavModuleReadOnly } from '/permissions.js';
 // in eine eigene Runde. Der Import benennt die Schuld, statt sie zu umgehen.
 import { toggleRowHtml, formSwitchRowHtml } from '/settings/components.js';
 import { localizeBirthdayEvent } from '/utils/birthday-event.js';
-import { googleTargetValue, caldavTargetValue, outlookTargetValue, assigneeSyncTarget } from '/utils/sync-target.js';
+import { googleTargetValue, caldavTargetValue, outlookTargetValue, assigneeSyncTarget } from '/shared/sync-target.js';
 import { renderSkeletonList } from '/utils/skeleton.js';
 import { findPageFab } from '/utils/fab.js';
 import { lendPageStyle } from '/utils/component-style.js';
 import { renderPageSearch, wirePageSearch } from '/utils/page-search.js';
-import { nowFields, todayKey, wallTimeToInstantMs, zonedDateKey, zonedTimeKey } from '/utils/timezone.js';
+import { nowFields, todayKey, wallTimeToInstantMs, zonedDateKey, zonedTimeKey } from '/shared/timezone.js';
 import { dayHeading, dayHeadingLabel } from '/utils/day-label.js';
 import { withTimeSuffix, clockText, timeSpanText, shiftTimeText, dateRangeText, dateText, dateTimeText } from '/utils/date-format.js';
 import { maxUploadBytes, maxUploadMb } from '/utils/upload-limit.js';
