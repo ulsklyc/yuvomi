@@ -664,6 +664,42 @@ test('late answer: the first list arriving after a route change opens nothing', 
   });
 });
 
+// pr-reviewer, Phase 3 P3: an order save that answers after a form came back
+// wrote its old ids over the list the form had just loaded; a later refused
+// move then went back to that old list, and the new row was gone.
+test('order: a save still running when a form comes back keeps the new row on a later refusal', async () => {
+  await withPage(async (page) => {
+    await seedLinks(page, THREE);
+    await openManager(page);
+    const first = holdNext(page, 'PUT', '/quick-links/order');
+    await focusHandle(page, 'Alpha');
+    await page.keyboard.press('ArrowDown');
+    await first.arrived;
+    await clickIn(page, '#quick-link-add');
+    await page.waitForSelector(FORM);
+    await quiet(page);
+    await setValue(page, '#quick-link-name', 'Router');
+    await setValue(page, '#quick-link-url', 'https://router.example');
+    const created = page.waitForResponse((r) => r.request().method() === 'POST' && new URL(r.url()).pathname === '/api/v1/quick-links');
+    await clickIn(page, '#quick-link-save');
+    await created;
+    // Room for the reload after the form, which must not overtake the save.
+    await new Promise((resolve) => setTimeout(resolve, 400));
+    await first.release();
+    await waitForRows(page, 4);
+    await quiet(page);
+    assert.deepEqual(await rowNames(page), ['Bravo', 'Alpha', 'Charlie', 'Router']);
+
+    const refused = holdNext(page, 'PUT', '/quick-links/order');
+    await focusHandle(page, 'Router');
+    await page.keyboard.press('ArrowUp');
+    await refused.arrived;
+    await refused.respond(500, { error: 'probe', code: 500 });
+    await quiet(page);
+    assert.deepEqual(await rowNames(page), ['Bravo', 'Alpha', 'Charlie', 'Router'], 'the refused move took the new row away');
+  }, { allowErrors: /status of 500/ });
+});
+
 // The gap between the new address and the new page (pr-reviewer, Phase 3 P3):
 // the router pushes the address at once, but the page signal only falls once the
 // next page's module and stylesheet have loaded. A list that answers in between must not open
