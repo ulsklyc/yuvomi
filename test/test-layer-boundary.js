@@ -222,7 +222,11 @@ test('one @layer order, as the first rule of tokens.css, the first stylesheet of
   const html = readFileSync(path.join(PUBLIC_DIR, 'index.html'), 'utf8');
   const first = /<link\s+rel="stylesheet"\s+href="([^"]+)"/.exec(html)?.[1];
   assert.equal(first, '/styles/tokens.css', 'tokens.css is the first stylesheet, so its order is the first one');
-  assert.ok(!/<style[\s>]/.test(html.replace(/<!--[\s\S]*?-->/g, '')), 'no inline <style> in index.html ahead of the order');
+  // Strip comments until nothing changes: one pass can leave a comment that two
+  // overlapping ones spell out (CodeQL js/incomplete-multi-character-sanitization).
+  let markup = html;
+  for (let prev = ''; prev !== markup;) { prev = markup; markup = markup.replace(/<!--[\s\S]*?-->/g, ''); }
+  assert.ok(!/<style[\s>]/.test(markup), 'no inline <style> in index.html ahead of the order');
 });
 
 test('every rule of every app stylesheet stands in a layer of the order', () => {
