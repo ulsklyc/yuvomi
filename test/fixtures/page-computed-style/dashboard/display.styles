@@ -1,0 +1,3196 @@
+main#component-root
+  box-sizing: border-box
+  color: rgb(29, 27, 23)
+  font-family: yuvomi-golden-pin
+  line-height: 23.52px
+  color-scheme: light
+  div.app-page.app-page--dashboard.dashboard
+    display: flex
+    box-sizing: border-box
+    margin-right: auto
+    margin-left: auto
+    padding-top: 12px
+    padding-right: max(32px, 50% - 640px)
+    padding-bottom: 24px
+    padding-left: max(32px, 50% - 640px)
+    flex-direction: column
+    flex-grow: 1
+    flex-basis: 0%
+    h1.sr-only
+      position: absolute
+      box-sizing: border-box
+      margin-top: -1px
+      margin-right: -1px
+      margin-bottom: -1px
+      margin-left: -1px
+      overflow-x: hidden
+      overflow-y: hidden
+      font-size: 32px
+      font-weight: 600
+      line-height: 38.72px
+      white-space: nowrap
+    div#dashboard-shell.dashboard-shell
+      display: flex
+      box-sizing: border-box
+      min-width: auto
+      min-height: auto
+      flex-direction: column
+      row-gap: 20px
+      column-gap: 20px
+      section.dashboard-masthead.dashboard-masthead--morning
+        display: flex
+        position: relative
+        box-sizing: border-box
+        min-width: auto
+        min-height: auto
+        flex-direction: column
+        row-gap: 16px
+        column-gap: 16px
+        section.dashboard-overview
+          display: flex
+          box-sizing: border-box
+          min-width: auto
+          min-height: auto
+          flex-direction: column
+          row-gap: 16px
+          column-gap: 16px
+          div.dashboard-overview__header
+            display: grid
+            box-sizing: border-box
+            min-width: auto
+            min-height: auto
+            align-items: start
+            column-gap: 12px
+            span.dashboard-overview__date
+              display: block
+              box-sizing: border-box
+              min-width: auto
+              min-height: auto
+              align-self: end
+              grid-column-start: date
+              grid-column-end: date
+              grid-row-start: date
+              grid-row-end: date
+              color: rgb(99, 97, 91)
+              font-size: 12px
+              font-weight: 600
+              font-variant-numeric: tabular-nums
+              line-height: 17.64px
+              letter-spacing: 0.6px
+              text-transform: uppercase
+            h2.dashboard-overview__title.dashboard-overview__title--morning
+              box-sizing: border-box
+              min-width: auto
+              min-height: auto
+              margin-top: 4px
+              margin-bottom: 0px
+              grid-column-start: title
+              grid-column-end: title
+              grid-row-start: title
+              grid-row-end: title
+              font-size: 34px
+              font-weight: 700
+              line-height: 41.14px
+              letter-spacing: -0.51px
+            div.dashboard-overview__tools
+              display: flex
+              box-sizing: border-box
+              min-height: 44px
+              flex-wrap: wrap
+              justify-content: flex-end
+              align-items: center
+              row-gap: 8px
+              column-gap: 8px
+              grid-column-start: tools
+              grid-column-end: tools
+              grid-row-start: tools
+              grid-row-end: tools
+              button#dashboard-wall-enter.btn.btn--icon.btn--secondary.dashboard-icon-btn
+                display: flex
+                min-width: 40px
+                min-height: 40px
+                padding-top: 0px
+                padding-right: 0px
+                padding-bottom: 0px
+                padding-left: 0px
+                border-top-width: 1px
+                border-right-width: 1px
+                border-bottom-width: 1px
+                border-left-width: 1px
+                border-top-style: solid
+                border-right-style: solid
+                border-bottom-style: solid
+                border-left-style: solid
+                border-top-color: rgb(228, 224, 215)
+                border-right-color: rgb(228, 224, 215)
+                border-bottom-color: rgb(228, 224, 215)
+                border-left-color: rgb(228, 224, 215)
+                border-top-left-radius: 9999px
+                border-top-right-radius: 9999px
+                border-bottom-right-radius: 9999px
+                border-bottom-left-radius: 9999px
+                background-color: rgba(0, 0, 0, 0)
+                flex-shrink: 0
+                justify-content: center
+                align-items: center
+                row-gap: 8px
+                column-gap: 8px
+                color: rgb(108, 58, 237)
+                font-size: 14px
+                font-weight: 500
+                line-height: 20.58px
+                text-align: center
+                white-space: nowrap
+                cursor: pointer
+                i
+                  display: block
+                  box-sizing: border-box
+                  min-width: auto
+                  min-height: auto
+                  pointer-events: none
+                  font-style: italic
+        section.today-cockpit
+          display: flex
+          box-sizing: border-box
+          min-width: auto
+          min-height: auto
+          padding-top: 16px
+          flex-direction: column
+          row-gap: 12px
+          column-gap: 12px
+          div.today-cockpit__grid
+            display: grid
+            box-sizing: border-box
+            min-width: auto
+            min-height: auto
+            border-top-left-radius: 26px
+            border-top-right-radius: 26px
+            border-bottom-right-radius: 26px
+            border-bottom-left-radius: 26px
+            background-color: rgb(255, 255, 255)
+            box-shadow: rgba(0, 0, 0, 0.12) 0px 8px 28px 0px, rgba(0, 0, 0, 0.04) 0px 2px 6px 0px
+            overflow-x: hidden
+            overflow-y: hidden
+            div.today-cockpit__header
+              display: flex
+              box-sizing: border-box
+              min-width: auto
+              min-height: auto
+              padding-top: 20px
+              padding-right: 24px
+              padding-bottom: 16px
+              padding-left: 24px
+              align-items: center
+              row-gap: 12px
+              column-gap: 12px
+              span.module-seal.today-cockpit__seal
+                display: flex
+                box-sizing: border-box
+                min-width: auto
+                min-height: auto
+                border-top-left-radius: 9999px
+                border-top-right-radius: 9999px
+                border-bottom-right-radius: 9999px
+                border-bottom-left-radius: 9999px
+                background-color: rgb(108, 58, 237)
+                background-image: linear-gradient(rgba(255, 255, 255, 0.35), rgba(0, 0, 0, 0) 55%), none
+                background-size: auto, auto
+                background-position: 0% 0%, 0% 0%
+                background-repeat: repeat, repeat
+                flex-shrink: 0
+                justify-content: center
+                align-items: center
+                color: rgb(255, 255, 255)
+                i.module-glyph
+                  display: block
+                  box-sizing: border-box
+                  min-width: auto
+                  min-height: auto
+                  font-style: italic
+                  stroke-width: 1.5px
+              div.today-cockpit__heading
+                display: flex
+                box-sizing: border-box
+                min-height: auto
+                flex-wrap: wrap
+                flex-grow: 1
+                flex-basis: 0%
+                align-items: baseline
+                row-gap: 2px
+                column-gap: 12px
+                h2#today-cockpit-title
+                  box-sizing: border-box
+                  min-width: auto
+                  min-height: auto
+                  margin-top: 0px
+                  margin-bottom: 0px
+                  font-size: 20px
+                  font-weight: 600
+                  line-height: 26px
+                p.today-cockpit__summary
+                  box-sizing: border-box
+                  min-width: auto
+                  min-height: auto
+                  margin-top: 0px
+                  margin-bottom: 0px
+                  color: rgb(99, 97, 91)
+                  font-size: 15px
+                  font-variant-numeric: tabular-nums
+                  line-height: 22.05px
+            div.today-cockpit__rows.today-cockpit__rows--next
+              display: grid
+              box-sizing: border-box
+              min-width: auto
+              min-height: auto
+              margin-top: 16px
+              border-top-width: 1px
+              border-top-style: solid
+              border-top-color: rgb(237, 234, 227)
+              a.today-cockpit-card.today-cockpit-card--task
+                display: grid
+                box-sizing: border-box
+                min-width: auto
+                min-height: 44px
+                padding-top: 16px
+                padding-right: 24px
+                padding-bottom: 16px
+                padding-left: 24px
+                align-items: center
+                row-gap: 12px
+                column-gap: 12px
+                text-align: left
+                cursor: pointer
+                span
+                  display: block
+                  box-sizing: border-box
+                  min-width: auto
+                  min-height: auto
+                  span.module-seal.today-cockpit-card__icon
+                    display: inline-flex
+                    box-sizing: border-box
+                    border-top-left-radius: 9999px
+                    border-top-right-radius: 9999px
+                    border-bottom-right-radius: 9999px
+                    border-bottom-left-radius: 9999px
+                    background-color: rgb(21, 127, 61)
+                    background-image: linear-gradient(rgba(255, 255, 255, 0.35), rgba(0, 0, 0, 0) 55%), none
+                    background-size: auto, auto
+                    background-position: 0% 0%, 0% 0%
+                    background-repeat: repeat, repeat
+                    flex-shrink: 0
+                    justify-content: center
+                    align-items: center
+                    color: rgb(255, 255, 255)
+                    svg.module-glyph
+                      display: block
+                      box-sizing: border-box
+                      min-width: auto
+                      max-width: 100%
+                      min-height: auto
+                      fill: none
+                      stroke: rgb(255, 255, 255)
+                      stroke-width: 1.5px
+                      rect
+                        box-sizing: border-box
+                      path
+                        box-sizing: border-box
+                span.today-cockpit-card__body
+                  display: flex
+                  box-sizing: border-box
+                  min-height: auto
+                  flex-direction: column
+                  row-gap: 2px
+                  column-gap: 2px
+                  strong.today-cockpit-card__value
+                    display: flow-root
+                    box-sizing: border-box
+                    min-width: auto
+                    min-height: auto
+                    overflow-x: hidden
+                    overflow-y: hidden
+                    font-size: 17px
+                    font-weight: 600
+                    font-variant-numeric: tabular-nums
+                    line-height: 22.1px
+                  span.today-cockpit-card__sub
+                    display: block
+                    box-sizing: border-box
+                    min-width: auto
+                    min-height: auto
+                    overflow-x: hidden
+                    overflow-y: hidden
+                    text-overflow: ellipsis
+                    color: rgb(99, 97, 91)
+                    font-size: 13px
+                    font-variant-numeric: tabular-nums
+                    line-height: 15.73px
+                    white-space: nowrap
+              a.today-cockpit-card.today-cockpit-card--task
+                display: grid
+                box-sizing: border-box
+                min-width: auto
+                min-height: 44px
+                padding-top: 16px
+                padding-right: 24px
+                padding-bottom: 16px
+                padding-left: 24px
+                border-left-width: 1px
+                border-left-style: solid
+                border-left-color: rgb(237, 234, 227)
+                align-items: center
+                row-gap: 12px
+                column-gap: 12px
+                text-align: left
+                cursor: pointer
+                span
+                  display: block
+                  box-sizing: border-box
+                  min-width: auto
+                  min-height: auto
+                  span.module-seal.today-cockpit-card__icon
+                    display: inline-flex
+                    box-sizing: border-box
+                    border-top-left-radius: 9999px
+                    border-top-right-radius: 9999px
+                    border-bottom-right-radius: 9999px
+                    border-bottom-left-radius: 9999px
+                    background-color: rgb(21, 127, 61)
+                    background-image: linear-gradient(rgba(255, 255, 255, 0.35), rgba(0, 0, 0, 0) 55%), none
+                    background-size: auto, auto
+                    background-position: 0% 0%, 0% 0%
+                    background-repeat: repeat, repeat
+                    flex-shrink: 0
+                    justify-content: center
+                    align-items: center
+                    color: rgb(255, 255, 255)
+                    svg.module-glyph
+                      display: block
+                      box-sizing: border-box
+                      min-width: auto
+                      max-width: 100%
+                      min-height: auto
+                      fill: none
+                      stroke: rgb(255, 255, 255)
+                      stroke-width: 1.5px
+                      rect
+                        box-sizing: border-box
+                      path
+                        box-sizing: border-box
+                span.today-cockpit-card__body
+                  display: flex
+                  box-sizing: border-box
+                  min-height: auto
+                  flex-direction: column
+                  row-gap: 2px
+                  column-gap: 2px
+                  strong.today-cockpit-card__value
+                    display: flow-root
+                    box-sizing: border-box
+                    min-width: auto
+                    min-height: auto
+                    overflow-x: hidden
+                    overflow-y: hidden
+                    font-size: 17px
+                    font-weight: 600
+                    font-variant-numeric: tabular-nums
+                    line-height: 22.1px
+                  span.today-cockpit-card__sub
+                    display: block
+                    box-sizing: border-box
+                    min-width: auto
+                    min-height: auto
+                    overflow-x: hidden
+                    overflow-y: hidden
+                    text-overflow: ellipsis
+                    color: rgb(99, 97, 91)
+                    font-size: 13px
+                    font-variant-numeric: tabular-nums
+                    line-height: 15.73px
+                    white-space: nowrap
+              a.today-cockpit-card.today-cockpit-card--task
+                display: grid
+                box-sizing: border-box
+                min-width: auto
+                min-height: 44px
+                padding-top: 16px
+                padding-right: 24px
+                padding-bottom: 16px
+                padding-left: 24px
+                border-left-width: 1px
+                border-left-style: solid
+                border-left-color: rgb(237, 234, 227)
+                align-items: center
+                row-gap: 12px
+                column-gap: 12px
+                text-align: left
+                cursor: pointer
+                span
+                  display: block
+                  box-sizing: border-box
+                  min-width: auto
+                  min-height: auto
+                  span.module-seal.today-cockpit-card__icon
+                    display: inline-flex
+                    box-sizing: border-box
+                    border-top-left-radius: 9999px
+                    border-top-right-radius: 9999px
+                    border-bottom-right-radius: 9999px
+                    border-bottom-left-radius: 9999px
+                    background-color: rgb(21, 127, 61)
+                    background-image: linear-gradient(rgba(255, 255, 255, 0.35), rgba(0, 0, 0, 0) 55%), none
+                    background-size: auto, auto
+                    background-position: 0% 0%, 0% 0%
+                    background-repeat: repeat, repeat
+                    flex-shrink: 0
+                    justify-content: center
+                    align-items: center
+                    color: rgb(255, 255, 255)
+                    svg.module-glyph
+                      display: block
+                      box-sizing: border-box
+                      min-width: auto
+                      max-width: 100%
+                      min-height: auto
+                      fill: none
+                      stroke: rgb(255, 255, 255)
+                      stroke-width: 1.5px
+                      rect
+                        box-sizing: border-box
+                      path
+                        box-sizing: border-box
+                span.today-cockpit-card__body
+                  display: flex
+                  box-sizing: border-box
+                  min-height: auto
+                  flex-direction: column
+                  row-gap: 2px
+                  column-gap: 2px
+                  strong.today-cockpit-card__value
+                    display: flow-root
+                    box-sizing: border-box
+                    min-width: auto
+                    min-height: auto
+                    overflow-x: hidden
+                    overflow-y: hidden
+                    font-size: 17px
+                    font-weight: 600
+                    font-variant-numeric: tabular-nums
+                    line-height: 22.1px
+                  span.today-cockpit-card__sub
+                    display: block
+                    box-sizing: border-box
+                    min-width: auto
+                    min-height: auto
+                    overflow-x: hidden
+                    overflow-y: hidden
+                    text-overflow: ellipsis
+                    color: rgb(99, 97, 91)
+                    font-size: 13px
+                    font-variant-numeric: tabular-nums
+                    line-height: 15.73px
+                    white-space: nowrap
+            div#today-cockpit-more.today-cockpit__rows.today-cockpit__rows--more.today-cockpit__rows--next
+              display: none
+              box-sizing: border-box
+              border-top-width: 1px
+              border-top-style: solid
+              border-top-color: rgb(237, 234, 227)
+              a.today-cockpit-card.today-cockpit-card--event
+                display: grid
+                box-sizing: border-box
+                min-height: 44px
+                padding-top: 16px
+                padding-right: 24px
+                padding-bottom: 16px
+                padding-left: 24px
+                align-items: center
+                row-gap: 12px
+                column-gap: 12px
+                text-align: left
+                cursor: pointer
+                span
+                  display: block
+                  box-sizing: border-box
+                  span.module-seal.today-cockpit-card__icon
+                    display: inline-flex
+                    box-sizing: border-box
+                    border-top-left-radius: 9999px
+                    border-top-right-radius: 9999px
+                    border-bottom-right-radius: 9999px
+                    border-bottom-left-radius: 9999px
+                    background-color: rgb(0, 102, 143)
+                    background-image: linear-gradient(rgba(255, 255, 255, 0.35), rgba(0, 0, 0, 0) 55%), none
+                    background-size: auto, auto
+                    background-position: 0% 0%, 0% 0%
+                    background-repeat: repeat, repeat
+                    flex-shrink: 0
+                    justify-content: center
+                    align-items: center
+                    color: rgb(255, 255, 255)
+                    svg.module-glyph
+                      display: block
+                      box-sizing: border-box
+                      max-width: 100%
+                      fill: none
+                      stroke: rgb(255, 255, 255)
+                      stroke-width: 1.5px
+                      rect
+                        box-sizing: border-box
+                      path
+                        box-sizing: border-box
+                      path
+                        box-sizing: border-box
+                      circle
+                        box-sizing: border-box
+                        fill: rgb(255, 255, 255)
+                        stroke: none
+                      circle
+                        box-sizing: border-box
+                        fill: rgb(255, 255, 255)
+                        stroke: none
+                      circle
+                        box-sizing: border-box
+                        fill: rgb(255, 255, 255)
+                        stroke: none
+                span.today-cockpit-card__body
+                  display: flex
+                  box-sizing: border-box
+                  flex-direction: column
+                  row-gap: 2px
+                  column-gap: 2px
+                  strong.today-cockpit-card__value
+                    display: flow-root
+                    box-sizing: border-box
+                    overflow-x: hidden
+                    overflow-y: hidden
+                    font-size: 17px
+                    font-weight: 600
+                    font-variant-numeric: tabular-nums
+                    line-height: 22.1px
+                  span.today-cockpit-card__sub
+                    display: block
+                    box-sizing: border-box
+                    overflow-x: hidden
+                    overflow-y: hidden
+                    text-overflow: ellipsis
+                    color: rgb(99, 97, 91)
+                    font-size: 13px
+                    font-variant-numeric: tabular-nums
+                    line-height: 15.73px
+                    white-space: nowrap
+              a.today-cockpit-card.today-cockpit-card--event
+                display: grid
+                box-sizing: border-box
+                min-height: 44px
+                padding-top: 16px
+                padding-right: 24px
+                padding-bottom: 16px
+                padding-left: 24px
+                border-left-width: 1px
+                border-left-style: solid
+                border-left-color: rgb(237, 234, 227)
+                align-items: center
+                row-gap: 12px
+                column-gap: 12px
+                text-align: left
+                cursor: pointer
+                span
+                  display: block
+                  box-sizing: border-box
+                  span.module-seal.today-cockpit-card__icon
+                    display: inline-flex
+                    box-sizing: border-box
+                    border-top-left-radius: 9999px
+                    border-top-right-radius: 9999px
+                    border-bottom-right-radius: 9999px
+                    border-bottom-left-radius: 9999px
+                    background-color: rgb(0, 102, 143)
+                    background-image: linear-gradient(rgba(255, 255, 255, 0.35), rgba(0, 0, 0, 0) 55%), none
+                    background-size: auto, auto
+                    background-position: 0% 0%, 0% 0%
+                    background-repeat: repeat, repeat
+                    flex-shrink: 0
+                    justify-content: center
+                    align-items: center
+                    color: rgb(255, 255, 255)
+                    svg.module-glyph
+                      display: block
+                      box-sizing: border-box
+                      max-width: 100%
+                      fill: none
+                      stroke: rgb(255, 255, 255)
+                      stroke-width: 1.5px
+                      rect
+                        box-sizing: border-box
+                      path
+                        box-sizing: border-box
+                      path
+                        box-sizing: border-box
+                      circle
+                        box-sizing: border-box
+                        fill: rgb(255, 255, 255)
+                        stroke: none
+                      circle
+                        box-sizing: border-box
+                        fill: rgb(255, 255, 255)
+                        stroke: none
+                      circle
+                        box-sizing: border-box
+                        fill: rgb(255, 255, 255)
+                        stroke: none
+                span.today-cockpit-card__body
+                  display: flex
+                  box-sizing: border-box
+                  flex-direction: column
+                  row-gap: 2px
+                  column-gap: 2px
+                  strong.today-cockpit-card__value
+                    display: flow-root
+                    box-sizing: border-box
+                    overflow-x: hidden
+                    overflow-y: hidden
+                    font-size: 17px
+                    font-weight: 600
+                    font-variant-numeric: tabular-nums
+                    line-height: 22.1px
+                  span.today-cockpit-card__sub
+                    display: block
+                    box-sizing: border-box
+                    overflow-x: hidden
+                    overflow-y: hidden
+                    text-overflow: ellipsis
+                    color: rgb(99, 97, 91)
+                    font-size: 13px
+                    font-variant-numeric: tabular-nums
+                    line-height: 15.73px
+                    white-space: nowrap
+              a.today-cockpit-card.today-cockpit-card--event
+                display: grid
+                box-sizing: border-box
+                min-height: 44px
+                padding-top: 16px
+                padding-right: 24px
+                padding-bottom: 16px
+                padding-left: 24px
+                border-left-width: 1px
+                border-left-style: solid
+                border-left-color: rgb(237, 234, 227)
+                align-items: center
+                row-gap: 12px
+                column-gap: 12px
+                text-align: left
+                cursor: pointer
+                span
+                  display: block
+                  box-sizing: border-box
+                  span.module-seal.today-cockpit-card__icon
+                    display: inline-flex
+                    box-sizing: border-box
+                    border-top-left-radius: 9999px
+                    border-top-right-radius: 9999px
+                    border-bottom-right-radius: 9999px
+                    border-bottom-left-radius: 9999px
+                    background-color: rgb(0, 102, 143)
+                    background-image: linear-gradient(rgba(255, 255, 255, 0.35), rgba(0, 0, 0, 0) 55%), none
+                    background-size: auto, auto
+                    background-position: 0% 0%, 0% 0%
+                    background-repeat: repeat, repeat
+                    flex-shrink: 0
+                    justify-content: center
+                    align-items: center
+                    color: rgb(255, 255, 255)
+                    svg.module-glyph
+                      display: block
+                      box-sizing: border-box
+                      max-width: 100%
+                      fill: none
+                      stroke: rgb(255, 255, 255)
+                      stroke-width: 1.5px
+                      rect
+                        box-sizing: border-box
+                      path
+                        box-sizing: border-box
+                      path
+                        box-sizing: border-box
+                      circle
+                        box-sizing: border-box
+                        fill: rgb(255, 255, 255)
+                        stroke: none
+                      circle
+                        box-sizing: border-box
+                        fill: rgb(255, 255, 255)
+                        stroke: none
+                      circle
+                        box-sizing: border-box
+                        fill: rgb(255, 255, 255)
+                        stroke: none
+                span.today-cockpit-card__body
+                  display: flex
+                  box-sizing: border-box
+                  flex-direction: column
+                  row-gap: 2px
+                  column-gap: 2px
+                  strong.today-cockpit-card__value
+                    display: flow-root
+                    box-sizing: border-box
+                    overflow-x: hidden
+                    overflow-y: hidden
+                    font-size: 17px
+                    font-weight: 600
+                    font-variant-numeric: tabular-nums
+                    line-height: 22.1px
+                  span.today-cockpit-card__sub
+                    display: block
+                    box-sizing: border-box
+                    overflow-x: hidden
+                    overflow-y: hidden
+                    text-overflow: ellipsis
+                    color: rgb(99, 97, 91)
+                    font-size: 13px
+                    font-variant-numeric: tabular-nums
+                    line-height: 15.73px
+                    white-space: nowrap
+              a.today-cockpit-card.today-cockpit-card--event
+                display: grid
+                box-sizing: border-box
+                min-height: 44px
+                padding-top: 16px
+                padding-right: 24px
+                padding-bottom: 16px
+                padding-left: 24px
+                border-top-width: 1px
+                border-top-style: solid
+                border-top-color: rgb(237, 234, 227)
+                align-items: center
+                row-gap: 12px
+                column-gap: 12px
+                text-align: left
+                cursor: pointer
+                span
+                  display: block
+                  box-sizing: border-box
+                  span.module-seal.today-cockpit-card__icon
+                    display: inline-flex
+                    box-sizing: border-box
+                    border-top-left-radius: 9999px
+                    border-top-right-radius: 9999px
+                    border-bottom-right-radius: 9999px
+                    border-bottom-left-radius: 9999px
+                    background-color: rgb(0, 102, 143)
+                    background-image: linear-gradient(rgba(255, 255, 255, 0.35), rgba(0, 0, 0, 0) 55%), none
+                    background-size: auto, auto
+                    background-position: 0% 0%, 0% 0%
+                    background-repeat: repeat, repeat
+                    flex-shrink: 0
+                    justify-content: center
+                    align-items: center
+                    color: rgb(255, 255, 255)
+                    svg.module-glyph
+                      display: block
+                      box-sizing: border-box
+                      max-width: 100%
+                      fill: none
+                      stroke: rgb(255, 255, 255)
+                      stroke-width: 1.5px
+                      rect
+                        box-sizing: border-box
+                      path
+                        box-sizing: border-box
+                      path
+                        box-sizing: border-box
+                      circle
+                        box-sizing: border-box
+                        fill: rgb(255, 255, 255)
+                        stroke: none
+                      circle
+                        box-sizing: border-box
+                        fill: rgb(255, 255, 255)
+                        stroke: none
+                      circle
+                        box-sizing: border-box
+                        fill: rgb(255, 255, 255)
+                        stroke: none
+                span.today-cockpit-card__body
+                  display: flex
+                  box-sizing: border-box
+                  flex-direction: column
+                  row-gap: 2px
+                  column-gap: 2px
+                  strong.today-cockpit-card__value
+                    display: flow-root
+                    box-sizing: border-box
+                    overflow-x: hidden
+                    overflow-y: hidden
+                    font-size: 17px
+                    font-weight: 600
+                    font-variant-numeric: tabular-nums
+                    line-height: 22.1px
+                  span.today-cockpit-card__sub
+                    display: block
+                    box-sizing: border-box
+                    overflow-x: hidden
+                    overflow-y: hidden
+                    text-overflow: ellipsis
+                    color: rgb(99, 97, 91)
+                    font-size: 13px
+                    font-variant-numeric: tabular-nums
+                    line-height: 15.73px
+                    white-space: nowrap
+              button.today-cockpit-card.today-cockpit-card--task
+                display: grid
+                min-height: 44px
+                padding-top: 16px
+                padding-right: 24px
+                padding-bottom: 16px
+                padding-left: 24px
+                border-top-width: 1px
+                border-right-width: 0px
+                border-bottom-width: 0px
+                border-left-width: 1px
+                border-top-style: solid
+                border-right-style: none
+                border-bottom-style: none
+                border-left-style: solid
+                border-top-color: rgb(237, 234, 227)
+                border-left-color: rgb(237, 234, 227)
+                background-color: rgba(0, 0, 0, 0)
+                align-items: center
+                row-gap: 12px
+                column-gap: 12px
+                text-align: left
+                cursor: pointer
+                span.seal-pair
+                  display: flex
+                  position: relative
+                  box-sizing: border-box
+                  flex-shrink: 0
+                  align-items: center
+                  span.module-seal.today-cockpit-card__icon
+                    display: flex
+                    box-sizing: border-box
+                    border-top-left-radius: 9999px
+                    border-top-right-radius: 9999px
+                    border-bottom-right-radius: 9999px
+                    border-bottom-left-radius: 9999px
+                    background-color: rgb(21, 127, 61)
+                    background-image: linear-gradient(rgba(255, 255, 255, 0.35), rgba(0, 0, 0, 0) 55%), none
+                    background-size: auto, auto
+                    background-position: 0% 0%, 0% 0%
+                    background-repeat: repeat, repeat
+                    flex-shrink: 0
+                    justify-content: center
+                    align-items: center
+                    color: rgb(255, 255, 255)
+                    svg.module-glyph
+                      display: block
+                      box-sizing: border-box
+                      max-width: 100%
+                      pointer-events: none
+                      fill: none
+                      stroke: rgb(255, 255, 255)
+                      stroke-width: 1.5px
+                      rect
+                        box-sizing: border-box
+                      path
+                        box-sizing: border-box
+                  span.seal-pair__who
+                    display: flex
+                    box-sizing: border-box
+                    margin-left: -8px
+                    border-top-left-radius: 9999px
+                    border-top-right-radius: 9999px
+                    border-bottom-right-radius: 9999px
+                    border-bottom-left-radius: 9999px
+                    background-color: rgb(217, 119, 6)
+                    box-shadow: rgb(255, 255, 255) 0px 0px 0px 2px
+                    overflow-x: hidden
+                    overflow-y: hidden
+                    flex-shrink: 0
+                    justify-content: center
+                    align-items: center
+                    color: rgb(0, 0, 0)
+                    font-size: 10px
+                    font-weight: 600
+                    line-height: 10px
+                    span.sr-only
+                      display: block
+                      position: absolute
+                      box-sizing: border-box
+                      margin-top: -1px
+                      margin-right: -1px
+                      margin-bottom: -1px
+                      margin-left: -1px
+                      overflow-x: hidden
+                      overflow-y: hidden
+                      white-space: nowrap
+                    span
+                      display: block
+                      box-sizing: border-box
+                span.today-cockpit-card__body
+                  display: flex
+                  box-sizing: border-box
+                  flex-direction: column
+                  row-gap: 2px
+                  column-gap: 2px
+                  strong.today-cockpit-card__value
+                    display: flow-root
+                    box-sizing: border-box
+                    overflow-x: hidden
+                    overflow-y: hidden
+                    font-size: 17px
+                    font-weight: 600
+                    font-variant-numeric: tabular-nums
+                    line-height: 22.1px
+                  span.today-cockpit-card__sub
+                    display: block
+                    box-sizing: border-box
+                    overflow-x: hidden
+                    overflow-y: hidden
+                    text-overflow: ellipsis
+                    color: rgb(99, 97, 91)
+                    font-size: 13px
+                    font-variant-numeric: tabular-nums
+                    line-height: 15.73px
+                    white-space: nowrap
+                  span.sr-only
+                    display: block
+                    position: absolute
+                    box-sizing: border-box
+                    margin-top: -1px
+                    margin-right: -1px
+                    margin-bottom: -1px
+                    margin-left: -1px
+                    overflow-x: hidden
+                    overflow-y: hidden
+                    white-space: nowrap
+                span.today-cockpit-card__time.today-cockpit-card__time--overdue
+                  display: block
+                  box-sizing: border-box
+                  color: rgb(184, 0, 18)
+                  font-size: 13px
+                  font-weight: 600
+                  font-variant-numeric: tabular-nums
+                  line-height: 19.11px
+                  white-space: nowrap
+              button.today-cockpit-card.today-cockpit-card--task
+                display: grid
+                min-height: 44px
+                padding-top: 16px
+                padding-right: 24px
+                padding-bottom: 16px
+                padding-left: 24px
+                border-top-width: 1px
+                border-right-width: 0px
+                border-bottom-width: 0px
+                border-left-width: 1px
+                border-top-style: solid
+                border-right-style: none
+                border-bottom-style: none
+                border-left-style: solid
+                border-top-color: rgb(237, 234, 227)
+                border-left-color: rgb(237, 234, 227)
+                background-color: rgba(0, 0, 0, 0)
+                align-items: center
+                row-gap: 12px
+                column-gap: 12px
+                text-align: left
+                cursor: pointer
+                span.seal-pair
+                  display: flex
+                  position: relative
+                  box-sizing: border-box
+                  flex-shrink: 0
+                  align-items: center
+                  span.module-seal.today-cockpit-card__icon
+                    display: flex
+                    box-sizing: border-box
+                    border-top-left-radius: 9999px
+                    border-top-right-radius: 9999px
+                    border-bottom-right-radius: 9999px
+                    border-bottom-left-radius: 9999px
+                    background-color: rgb(21, 127, 61)
+                    background-image: linear-gradient(rgba(255, 255, 255, 0.35), rgba(0, 0, 0, 0) 55%), none
+                    background-size: auto, auto
+                    background-position: 0% 0%, 0% 0%
+                    background-repeat: repeat, repeat
+                    flex-shrink: 0
+                    justify-content: center
+                    align-items: center
+                    color: rgb(255, 255, 255)
+                    svg.module-glyph
+                      display: block
+                      box-sizing: border-box
+                      max-width: 100%
+                      pointer-events: none
+                      fill: none
+                      stroke: rgb(255, 255, 255)
+                      stroke-width: 1.5px
+                      rect
+                        box-sizing: border-box
+                      path
+                        box-sizing: border-box
+                  span.seal-pair__who
+                    display: flex
+                    box-sizing: border-box
+                    margin-left: -8px
+                    border-top-left-radius: 9999px
+                    border-top-right-radius: 9999px
+                    border-bottom-right-radius: 9999px
+                    border-bottom-left-radius: 9999px
+                    background-color: rgb(217, 119, 6)
+                    box-shadow: rgb(255, 255, 255) 0px 0px 0px 2px
+                    overflow-x: hidden
+                    overflow-y: hidden
+                    flex-shrink: 0
+                    justify-content: center
+                    align-items: center
+                    color: rgb(0, 0, 0)
+                    font-size: 10px
+                    font-weight: 600
+                    line-height: 10px
+                    span.sr-only
+                      display: block
+                      position: absolute
+                      box-sizing: border-box
+                      margin-top: -1px
+                      margin-right: -1px
+                      margin-bottom: -1px
+                      margin-left: -1px
+                      overflow-x: hidden
+                      overflow-y: hidden
+                      white-space: nowrap
+                    span
+                      display: block
+                      box-sizing: border-box
+                span.today-cockpit-card__body
+                  display: flex
+                  box-sizing: border-box
+                  flex-direction: column
+                  row-gap: 2px
+                  column-gap: 2px
+                  strong.today-cockpit-card__value
+                    display: flow-root
+                    box-sizing: border-box
+                    overflow-x: hidden
+                    overflow-y: hidden
+                    font-size: 17px
+                    font-weight: 600
+                    font-variant-numeric: tabular-nums
+                    line-height: 22.1px
+                  span.today-cockpit-card__sub
+                    display: block
+                    box-sizing: border-box
+                    overflow-x: hidden
+                    overflow-y: hidden
+                    text-overflow: ellipsis
+                    color: rgb(99, 97, 91)
+                    font-size: 13px
+                    font-variant-numeric: tabular-nums
+                    line-height: 15.73px
+                    white-space: nowrap
+                  span.sr-only
+                    display: block
+                    position: absolute
+                    box-sizing: border-box
+                    margin-top: -1px
+                    margin-right: -1px
+                    margin-bottom: -1px
+                    margin-left: -1px
+                    overflow-x: hidden
+                    overflow-y: hidden
+                    white-space: nowrap
+                span.today-cockpit-card__time.today-cockpit-card__time--overdue
+                  display: block
+                  box-sizing: border-box
+                  color: rgb(184, 0, 18)
+                  font-size: 13px
+                  font-weight: 600
+                  font-variant-numeric: tabular-nums
+                  line-height: 19.11px
+                  white-space: nowrap
+              a.today-cockpit-card.today-cockpit-card--event
+                display: grid
+                box-sizing: border-box
+                min-height: 44px
+                padding-top: 16px
+                padding-right: 24px
+                padding-bottom: 16px
+                padding-left: 24px
+                border-top-width: 1px
+                border-top-style: solid
+                border-top-color: rgb(237, 234, 227)
+                align-items: center
+                row-gap: 12px
+                column-gap: 12px
+                text-align: left
+                cursor: pointer
+                span
+                  display: block
+                  box-sizing: border-box
+                  span.module-seal.today-cockpit-card__icon
+                    display: inline-flex
+                    box-sizing: border-box
+                    border-top-left-radius: 9999px
+                    border-top-right-radius: 9999px
+                    border-bottom-right-radius: 9999px
+                    border-bottom-left-radius: 9999px
+                    background-color: rgb(0, 102, 143)
+                    background-image: linear-gradient(rgba(255, 255, 255, 0.35), rgba(0, 0, 0, 0) 55%), none
+                    background-size: auto, auto
+                    background-position: 0% 0%, 0% 0%
+                    background-repeat: repeat, repeat
+                    flex-shrink: 0
+                    justify-content: center
+                    align-items: center
+                    color: rgb(255, 255, 255)
+                    i.module-glyph
+                      display: block
+                      box-sizing: border-box
+                      font-style: italic
+                      stroke-width: 1.5px
+                span.today-cockpit-card__body
+                  display: flex
+                  box-sizing: border-box
+                  flex-direction: column
+                  row-gap: 2px
+                  column-gap: 2px
+                  strong.today-cockpit-card__value
+                    display: flow-root
+                    box-sizing: border-box
+                    overflow-x: hidden
+                    overflow-y: hidden
+                    font-size: 17px
+                    font-weight: 600
+                    font-variant-numeric: tabular-nums
+                    line-height: 22.1px
+                  span.today-cockpit-card__sub
+                    display: block
+                    box-sizing: border-box
+                    overflow-x: hidden
+                    overflow-y: hidden
+                    text-overflow: ellipsis
+                    color: rgb(99, 97, 91)
+                    font-size: 13px
+                    font-variant-numeric: tabular-nums
+                    line-height: 15.73px
+                    white-space: nowrap
+                span.today-cockpit-card__time
+                  display: block
+                  box-sizing: border-box
+                  color: rgb(99, 97, 91)
+                  font-size: 13px
+                  font-variant-numeric: tabular-nums
+                  line-height: 19.11px
+                  white-space: nowrap
+              button.today-cockpit-card.today-cockpit-card--task
+                display: grid
+                min-height: 44px
+                padding-top: 16px
+                padding-right: 24px
+                padding-bottom: 16px
+                padding-left: 24px
+                border-top-width: 1px
+                border-right-width: 0px
+                border-bottom-width: 0px
+                border-left-width: 1px
+                border-top-style: solid
+                border-right-style: none
+                border-bottom-style: none
+                border-left-style: solid
+                border-top-color: rgb(237, 234, 227)
+                border-left-color: rgb(237, 234, 227)
+                background-color: rgba(0, 0, 0, 0)
+                align-items: center
+                row-gap: 12px
+                column-gap: 12px
+                text-align: left
+                cursor: pointer
+                span.seal-pair
+                  display: flex
+                  position: relative
+                  box-sizing: border-box
+                  flex-shrink: 0
+                  align-items: center
+                  span.module-seal.today-cockpit-card__icon
+                    display: flex
+                    box-sizing: border-box
+                    border-top-left-radius: 9999px
+                    border-top-right-radius: 9999px
+                    border-bottom-right-radius: 9999px
+                    border-bottom-left-radius: 9999px
+                    background-color: rgb(21, 127, 61)
+                    background-image: linear-gradient(rgba(255, 255, 255, 0.35), rgba(0, 0, 0, 0) 55%), none
+                    background-size: auto, auto
+                    background-position: 0% 0%, 0% 0%
+                    background-repeat: repeat, repeat
+                    flex-shrink: 0
+                    justify-content: center
+                    align-items: center
+                    color: rgb(255, 255, 255)
+                    svg.module-glyph
+                      display: block
+                      box-sizing: border-box
+                      max-width: 100%
+                      pointer-events: none
+                      fill: none
+                      stroke: rgb(255, 255, 255)
+                      stroke-width: 1.5px
+                      rect
+                        box-sizing: border-box
+                      path
+                        box-sizing: border-box
+                  span.seal-pair__who
+                    display: flex
+                    box-sizing: border-box
+                    margin-left: -8px
+                    border-top-left-radius: 9999px
+                    border-top-right-radius: 9999px
+                    border-bottom-right-radius: 9999px
+                    border-bottom-left-radius: 9999px
+                    background-color: rgb(217, 119, 6)
+                    box-shadow: rgb(255, 255, 255) 0px 0px 0px 2px
+                    overflow-x: hidden
+                    overflow-y: hidden
+                    flex-shrink: 0
+                    justify-content: center
+                    align-items: center
+                    color: rgb(0, 0, 0)
+                    font-size: 10px
+                    font-weight: 600
+                    line-height: 10px
+                    span.sr-only
+                      display: block
+                      position: absolute
+                      box-sizing: border-box
+                      margin-top: -1px
+                      margin-right: -1px
+                      margin-bottom: -1px
+                      margin-left: -1px
+                      overflow-x: hidden
+                      overflow-y: hidden
+                      white-space: nowrap
+                    span
+                      display: block
+                      box-sizing: border-box
+                span.today-cockpit-card__body
+                  display: flex
+                  box-sizing: border-box
+                  flex-direction: column
+                  row-gap: 2px
+                  column-gap: 2px
+                  strong.today-cockpit-card__value
+                    display: flow-root
+                    box-sizing: border-box
+                    overflow-x: hidden
+                    overflow-y: hidden
+                    font-size: 17px
+                    font-weight: 600
+                    font-variant-numeric: tabular-nums
+                    line-height: 22.1px
+                  span.today-cockpit-card__sub
+                    display: block
+                    box-sizing: border-box
+                    overflow-x: hidden
+                    overflow-y: hidden
+                    text-overflow: ellipsis
+                    color: rgb(99, 97, 91)
+                    font-size: 13px
+                    font-variant-numeric: tabular-nums
+                    line-height: 15.73px
+                    white-space: nowrap
+                  span.sr-only
+                    display: block
+                    position: absolute
+                    box-sizing: border-box
+                    margin-top: -1px
+                    margin-right: -1px
+                    margin-bottom: -1px
+                    margin-left: -1px
+                    overflow-x: hidden
+                    overflow-y: hidden
+                    white-space: nowrap
+              button.today-cockpit-card.today-cockpit-card--task
+                display: grid
+                min-height: 44px
+                padding-top: 16px
+                padding-right: 24px
+                padding-bottom: 16px
+                padding-left: 24px
+                border-top-width: 1px
+                border-right-width: 0px
+                border-bottom-width: 0px
+                border-left-width: 1px
+                border-top-style: solid
+                border-right-style: none
+                border-bottom-style: none
+                border-left-style: solid
+                border-top-color: rgb(237, 234, 227)
+                border-left-color: rgb(237, 234, 227)
+                background-color: rgba(0, 0, 0, 0)
+                align-items: center
+                row-gap: 12px
+                column-gap: 12px
+                text-align: left
+                cursor: pointer
+                span.seal-pair
+                  display: flex
+                  position: relative
+                  box-sizing: border-box
+                  flex-shrink: 0
+                  align-items: center
+                  span.module-seal.today-cockpit-card__icon
+                    display: flex
+                    box-sizing: border-box
+                    border-top-left-radius: 9999px
+                    border-top-right-radius: 9999px
+                    border-bottom-right-radius: 9999px
+                    border-bottom-left-radius: 9999px
+                    background-color: rgb(21, 127, 61)
+                    background-image: linear-gradient(rgba(255, 255, 255, 0.35), rgba(0, 0, 0, 0) 55%), none
+                    background-size: auto, auto
+                    background-position: 0% 0%, 0% 0%
+                    background-repeat: repeat, repeat
+                    flex-shrink: 0
+                    justify-content: center
+                    align-items: center
+                    color: rgb(255, 255, 255)
+                    svg.module-glyph
+                      display: block
+                      box-sizing: border-box
+                      max-width: 100%
+                      pointer-events: none
+                      fill: none
+                      stroke: rgb(255, 255, 255)
+                      stroke-width: 1.5px
+                      rect
+                        box-sizing: border-box
+                      path
+                        box-sizing: border-box
+                  span.seal-pair__who
+                    display: flex
+                    box-sizing: border-box
+                    margin-left: -8px
+                    border-top-left-radius: 9999px
+                    border-top-right-radius: 9999px
+                    border-bottom-right-radius: 9999px
+                    border-bottom-left-radius: 9999px
+                    background-color: rgb(217, 119, 6)
+                    box-shadow: rgb(255, 255, 255) 0px 0px 0px 2px
+                    overflow-x: hidden
+                    overflow-y: hidden
+                    flex-shrink: 0
+                    justify-content: center
+                    align-items: center
+                    color: rgb(0, 0, 0)
+                    font-size: 10px
+                    font-weight: 600
+                    line-height: 10px
+                    span.sr-only
+                      display: block
+                      position: absolute
+                      box-sizing: border-box
+                      margin-top: -1px
+                      margin-right: -1px
+                      margin-bottom: -1px
+                      margin-left: -1px
+                      overflow-x: hidden
+                      overflow-y: hidden
+                      white-space: nowrap
+                    span
+                      display: block
+                      box-sizing: border-box
+                span.today-cockpit-card__body
+                  display: flex
+                  box-sizing: border-box
+                  flex-direction: column
+                  row-gap: 2px
+                  column-gap: 2px
+                  strong.today-cockpit-card__value
+                    display: flow-root
+                    box-sizing: border-box
+                    overflow-x: hidden
+                    overflow-y: hidden
+                    font-size: 17px
+                    font-weight: 600
+                    font-variant-numeric: tabular-nums
+                    line-height: 22.1px
+                  span.today-cockpit-card__sub
+                    display: block
+                    box-sizing: border-box
+                    overflow-x: hidden
+                    overflow-y: hidden
+                    text-overflow: ellipsis
+                    color: rgb(99, 97, 91)
+                    font-size: 13px
+                    font-variant-numeric: tabular-nums
+                    line-height: 15.73px
+                    white-space: nowrap
+                  span.sr-only
+                    display: block
+                    position: absolute
+                    box-sizing: border-box
+                    margin-top: -1px
+                    margin-right: -1px
+                    margin-bottom: -1px
+                    margin-left: -1px
+                    overflow-x: hidden
+                    overflow-y: hidden
+                    white-space: nowrap
+                span.today-cockpit-card__time
+                  display: block
+                  box-sizing: border-box
+                  color: rgb(99, 97, 91)
+                  font-size: 13px
+                  font-variant-numeric: tabular-nums
+                  line-height: 19.11px
+                  white-space: nowrap
+              button.today-cockpit-card.today-cockpit-card--task
+                display: grid
+                min-height: 44px
+                padding-top: 16px
+                padding-right: 24px
+                padding-bottom: 16px
+                padding-left: 24px
+                border-top-width: 1px
+                border-right-width: 0px
+                border-bottom-width: 0px
+                border-left-width: 0px
+                border-top-style: solid
+                border-right-style: none
+                border-bottom-style: none
+                border-left-style: none
+                border-top-color: rgb(237, 234, 227)
+                background-color: rgba(0, 0, 0, 0)
+                align-items: center
+                row-gap: 12px
+                column-gap: 12px
+                text-align: left
+                cursor: pointer
+                span.seal-pair
+                  display: flex
+                  position: relative
+                  box-sizing: border-box
+                  flex-shrink: 0
+                  align-items: center
+                  span.module-seal.today-cockpit-card__icon
+                    display: flex
+                    box-sizing: border-box
+                    border-top-left-radius: 9999px
+                    border-top-right-radius: 9999px
+                    border-bottom-right-radius: 9999px
+                    border-bottom-left-radius: 9999px
+                    background-color: rgb(21, 127, 61)
+                    background-image: linear-gradient(rgba(255, 255, 255, 0.35), rgba(0, 0, 0, 0) 55%), none
+                    background-size: auto, auto
+                    background-position: 0% 0%, 0% 0%
+                    background-repeat: repeat, repeat
+                    flex-shrink: 0
+                    justify-content: center
+                    align-items: center
+                    color: rgb(255, 255, 255)
+                    svg.module-glyph
+                      display: block
+                      box-sizing: border-box
+                      max-width: 100%
+                      pointer-events: none
+                      fill: none
+                      stroke: rgb(255, 255, 255)
+                      stroke-width: 1.5px
+                      rect
+                        box-sizing: border-box
+                      path
+                        box-sizing: border-box
+                  span.seal-pair__who
+                    display: flex
+                    box-sizing: border-box
+                    margin-left: -8px
+                    border-top-left-radius: 9999px
+                    border-top-right-radius: 9999px
+                    border-bottom-right-radius: 9999px
+                    border-bottom-left-radius: 9999px
+                    background-color: rgb(217, 119, 6)
+                    box-shadow: rgb(255, 255, 255) 0px 0px 0px 2px
+                    overflow-x: hidden
+                    overflow-y: hidden
+                    flex-shrink: 0
+                    justify-content: center
+                    align-items: center
+                    color: rgb(0, 0, 0)
+                    font-size: 10px
+                    font-weight: 600
+                    line-height: 10px
+                    span.sr-only
+                      display: block
+                      position: absolute
+                      box-sizing: border-box
+                      margin-top: -1px
+                      margin-right: -1px
+                      margin-bottom: -1px
+                      margin-left: -1px
+                      overflow-x: hidden
+                      overflow-y: hidden
+                      white-space: nowrap
+                    span
+                      display: block
+                      box-sizing: border-box
+                span.today-cockpit-card__body
+                  display: flex
+                  box-sizing: border-box
+                  flex-direction: column
+                  row-gap: 2px
+                  column-gap: 2px
+                  strong.today-cockpit-card__value
+                    display: flow-root
+                    box-sizing: border-box
+                    overflow-x: hidden
+                    overflow-y: hidden
+                    font-size: 17px
+                    font-weight: 600
+                    font-variant-numeric: tabular-nums
+                    line-height: 22.1px
+                  span.today-cockpit-card__sub
+                    display: block
+                    box-sizing: border-box
+                    overflow-x: hidden
+                    overflow-y: hidden
+                    text-overflow: ellipsis
+                    color: rgb(99, 97, 91)
+                    font-size: 13px
+                    font-variant-numeric: tabular-nums
+                    line-height: 15.73px
+                    white-space: nowrap
+                  span.sr-only
+                    display: block
+                    position: absolute
+                    box-sizing: border-box
+                    margin-top: -1px
+                    margin-right: -1px
+                    margin-bottom: -1px
+                    margin-left: -1px
+                    overflow-x: hidden
+                    overflow-y: hidden
+                    white-space: nowrap
+                span.today-cockpit-card__time
+                  display: block
+                  box-sizing: border-box
+                  color: rgb(99, 97, 91)
+                  font-size: 13px
+                  font-variant-numeric: tabular-nums
+                  line-height: 19.11px
+                  white-space: nowrap
+            div.today-cockpit__foot
+              display: flex
+              box-sizing: border-box
+              min-width: auto
+              min-height: 40px
+              padding-top: 12px
+              padding-right: 24px
+              padding-bottom: 14px
+              padding-left: 24px
+              border-top-width: 1px
+              border-top-style: solid
+              border-top-color: rgb(237, 234, 227)
+              align-items: center
+              row-gap: 12px
+              column-gap: 12px
+              button.today-cockpit__more.today-cockpit__more--link
+                display: flex
+                min-width: auto
+                min-height: 44px
+                margin-left: auto
+                padding-top: 0px
+                padding-right: 0px
+                padding-bottom: 0px
+                padding-left: 0px
+                border-top-width: 0px
+                border-right-width: 0px
+                border-bottom-width: 0px
+                border-left-width: 0px
+                border-top-style: none
+                border-right-style: none
+                border-bottom-style: none
+                border-left-style: none
+                background-color: rgba(0, 0, 0, 0)
+                justify-content: space-between
+                align-items: center
+                row-gap: 8px
+                column-gap: 8px
+                color: rgb(99, 97, 91)
+                font-size: 13px
+                font-variant-numeric: tabular-nums
+                line-height: 19.11px
+                cursor: pointer
+                span
+                  display: block
+                  box-sizing: border-box
+                  min-width: auto
+                  min-height: auto
+                i.icon-sm.today-cockpit__more-icon
+                  display: block
+                  box-sizing: border-box
+                  min-width: auto
+                  min-height: auto
+                  flex-shrink: 0
+                  pointer-events: none
+                  font-style: italic
+      h2#dashboard-widgets-title.sr-only
+        position: absolute
+        box-sizing: border-box
+        margin-top: -1px
+        margin-right: -1px
+        margin-bottom: -1px
+        margin-left: -1px
+        overflow-x: hidden
+        overflow-y: hidden
+        font-size: 24px
+        font-weight: 600
+        line-height: 29.04px
+        white-space: nowrap
+      div#dashboard-widget-grid.dashboard__grid
+        display: grid
+        box-sizing: border-box
+        min-width: auto
+        min-height: auto
+        margin-bottom: -20px
+        row-gap: 0px
+        column-gap: 20px
+        grid-auto-flow: dense
+        div.widget-size--1x2.widget-wrapper
+          display: flex
+          position: relative
+          box-sizing: border-box
+          min-height: auto
+          margin-bottom: 20px
+          flex-direction: column
+          align-self: stretch
+          grid-column-start: span 1
+          grid-row-start: span 113
+          div.widget.widget--birthdays
+            display: flex
+            position: relative
+            box-sizing: border-box
+            border-top-width: 1px
+            border-right-width: 1px
+            border-bottom-width: 1px
+            border-left-width: 1px
+            border-top-style: solid
+            border-right-style: solid
+            border-bottom-style: solid
+            border-left-style: solid
+            border-top-color: rgba(0, 0, 0, 0)
+            border-right-color: rgba(0, 0, 0, 0)
+            border-bottom-color: rgba(0, 0, 0, 0)
+            border-left-color: rgba(0, 0, 0, 0)
+            border-top-left-radius: 12px
+            border-top-right-radius: 12px
+            border-bottom-right-radius: 12px
+            border-bottom-left-radius: 12px
+            background-color: rgb(255, 255, 255)
+            box-shadow: rgba(0, 0, 0, 0.08) 0px 2px 10px 0px, rgba(0, 0, 0, 0.04) 0px 1px 2px 0px
+            overflow-x: hidden
+            overflow-y: hidden
+            flex-direction: column
+            flex-grow: 1
+            flex-basis: 0%
+            div.widget__header
+              display: flex
+              position: relative
+              box-sizing: border-box
+              z-index: 2
+              min-width: auto
+              min-height: auto
+              padding-top: 12px
+              padding-right: 16px
+              padding-bottom: 8px
+              padding-left: 16px
+              justify-content: space-between
+              align-items: center
+              row-gap: 8px
+              column-gap: 8px
+              h3.widget__title
+                display: flex
+                box-sizing: border-box
+                min-height: 32px
+                margin-top: 0px
+                margin-bottom: 0px
+                align-items: center
+                row-gap: 8px
+                column-gap: 8px
+                font-size: 17px
+                font-weight: 600
+                line-height: 22.1px
+                span.module-seal.module-seal--sm
+                  display: flex
+                  box-sizing: border-box
+                  min-width: auto
+                  min-height: auto
+                  border-top-left-radius: 9999px
+                  border-top-right-radius: 9999px
+                  border-bottom-right-radius: 9999px
+                  border-bottom-left-radius: 9999px
+                  background-color: rgb(206, 42, 99)
+                  background-image: linear-gradient(rgba(255, 255, 255, 0.35), rgba(0, 0, 0, 0) 55%), none
+                  background-size: auto, auto
+                  background-position: 0% 0%, 0% 0%
+                  background-repeat: repeat, repeat
+                  flex-shrink: 0
+                  justify-content: center
+                  align-items: center
+                  color: rgb(255, 255, 255)
+                  svg.module-glyph
+                    display: block
+                    box-sizing: border-box
+                    min-width: auto
+                    max-width: 100%
+                    min-height: auto
+                    fill: none
+                    stroke: rgb(255, 255, 255)
+                    stroke-width: 1.5px
+                    path
+                      box-sizing: border-box
+                    path
+                      box-sizing: border-box
+                    path
+                      box-sizing: border-box
+                    path
+                      box-sizing: border-box
+                    path
+                      box-sizing: border-box
+                      fill: rgb(255, 255, 255)
+                      stroke: none
+                span.widget__title-text
+                  display: block
+                  box-sizing: border-box
+                  min-height: auto
+                  overflow-x: hidden
+                  overflow-y: hidden
+                  text-overflow: ellipsis
+                  white-space: nowrap
+                span.widget__badge
+                  display: flex
+                  box-sizing: border-box
+                  min-width: 16px
+                  min-height: auto
+                  padding-right: 4px
+                  padding-left: 4px
+                  border-top-left-radius: 9999px
+                  border-top-right-radius: 9999px
+                  border-bottom-right-radius: 9999px
+                  border-bottom-left-radius: 9999px
+                  background-color: rgb(237, 234, 227)
+                  justify-content: center
+                  align-items: center
+                  color: rgb(99, 97, 91)
+                  font-size: 12px
+                  font-weight: 700
+                  font-variant-numeric: tabular-nums
+                  line-height: 12px
+              span.sr-only
+                display: block
+                position: absolute
+                box-sizing: border-box
+                margin-top: -1px
+                margin-right: -1px
+                margin-bottom: -1px
+                margin-left: -1px
+                overflow-x: hidden
+                overflow-y: hidden
+                white-space: nowrap
+              a.widget__link
+                display: flex
+                position: relative
+                box-sizing: border-box
+                min-width: 48px
+                min-height: 32px
+                margin-right: -8px
+                padding-right: 8px
+                padding-left: 8px
+                border-top-left-radius: 9999px
+                border-top-right-radius: 9999px
+                border-bottom-right-radius: 9999px
+                border-bottom-left-radius: 9999px
+                flex-shrink: 0
+                justify-content: center
+                align-items: center
+                row-gap: 2px
+                column-gap: 2px
+                color: rgb(99, 97, 91)
+                font-size: 15px
+                font-weight: 500
+                line-height: 22.05px
+                cursor: pointer
+                ::before content: ""
+                  display: block
+                  position: absolute
+                  box-sizing: border-box
+            div.widget__body.widget__body--rows
+              display: flex
+              box-sizing: border-box
+              min-width: auto
+              padding-top: 8px
+              padding-right: 16px
+              padding-bottom: 12px
+              padding-left: 16px
+              flex-direction: column
+              flex-grow: 1
+              div.row-divided.widget__rows
+                box-sizing: border-box
+                min-width: auto
+                min-height: auto
+                margin-right: -16px
+                margin-left: -16px
+                list-style-type: none
+                div.birthday-widget-item.list-row
+                  display: flex
+                  position: relative
+                  box-sizing: border-box
+                  isolation: isolate
+                  padding-top: 4px
+                  padding-right: 16px
+                  padding-bottom: 4px
+                  padding-left: 16px
+                  align-items: center
+                  row-gap: 12px
+                  column-gap: 12px
+                  cursor: pointer
+                  div.birthday-widget-item__avatar.list-row__lead
+                    display: grid
+                    box-sizing: border-box
+                    min-width: auto
+                    min-height: auto
+                    border-top-left-radius: 9999px
+                    border-top-right-radius: 9999px
+                    border-bottom-right-radius: 9999px
+                    border-bottom-left-radius: 9999px
+                    background-color: rgb(237, 234, 227)
+                    overflow-x: hidden
+                    overflow-y: hidden
+                    flex-shrink: 0
+                    align-items: center
+                    justify-items: center
+                    color: rgb(99, 97, 91)
+                    font-size: 12px
+                    font-weight: 700
+                    line-height: 17.64px
+                    span
+                      display: block
+                      box-sizing: border-box
+                      min-width: auto
+                      min-height: auto
+                  div.birthday-widget-item__body.list-row__main
+                    display: grid
+                    box-sizing: border-box
+                    min-height: auto
+                    flex-grow: 1
+                    align-content: center
+                    row-gap: 2px
+                    column-gap: 2px
+                    div.birthday-widget-item__name.list-row__name
+                      display: flow-root
+                      box-sizing: border-box
+                      min-height: auto
+                      overflow-x: hidden
+                      overflow-y: hidden
+                      text-overflow: ellipsis
+                      flex-grow: 1
+                      font-weight: 500
+                      white-space: nowrap
+                      overflow-wrap: anywhere
+                      hyphens: auto
+                    div.birthday-widget-item__meta.list-row__meta
+                      box-sizing: border-box
+                      min-height: auto
+                      overflow-x: hidden
+                      overflow-y: hidden
+                      text-overflow: ellipsis
+                      color: rgb(99, 97, 91)
+                      font-size: 13px
+                      font-variant-numeric: tabular-nums
+                      line-height: 19.11px
+                      white-space: nowrap
+                      overflow-wrap: break-word
+                  div.birthday-widget-item__age.list-row__end
+                    box-sizing: border-box
+                    min-width: auto
+                    min-height: auto
+                    flex-shrink: 0
+                    color: rgb(99, 97, 91)
+                    font-size: 13px
+                    font-weight: 600
+                    font-variant-numeric: tabular-nums
+                    line-height: 19.11px
+                    white-space: nowrap
+                div.birthday-widget-item.list-row
+                  display: flex
+                  position: relative
+                  box-sizing: border-box
+                  isolation: isolate
+                  padding-top: 4px
+                  padding-right: 16px
+                  padding-bottom: 4px
+                  padding-left: 16px
+                  border-top-width: 1px
+                  border-top-style: solid
+                  border-top-color: rgb(237, 234, 227)
+                  align-items: center
+                  row-gap: 12px
+                  column-gap: 12px
+                  cursor: pointer
+                  div.birthday-widget-item__avatar.list-row__lead
+                    display: grid
+                    box-sizing: border-box
+                    min-width: auto
+                    min-height: auto
+                    border-top-left-radius: 9999px
+                    border-top-right-radius: 9999px
+                    border-bottom-right-radius: 9999px
+                    border-bottom-left-radius: 9999px
+                    background-color: rgb(237, 234, 227)
+                    overflow-x: hidden
+                    overflow-y: hidden
+                    flex-shrink: 0
+                    align-items: center
+                    justify-items: center
+                    color: rgb(99, 97, 91)
+                    font-size: 12px
+                    font-weight: 700
+                    line-height: 17.64px
+                    span
+                      display: block
+                      box-sizing: border-box
+                      min-width: auto
+                      min-height: auto
+                  div.birthday-widget-item__body.list-row__main
+                    display: grid
+                    box-sizing: border-box
+                    min-height: auto
+                    flex-grow: 1
+                    align-content: center
+                    row-gap: 2px
+                    column-gap: 2px
+                    div.birthday-widget-item__name.list-row__name
+                      display: flow-root
+                      box-sizing: border-box
+                      min-height: auto
+                      overflow-x: hidden
+                      overflow-y: hidden
+                      text-overflow: ellipsis
+                      flex-grow: 1
+                      font-weight: 500
+                      white-space: nowrap
+                      overflow-wrap: anywhere
+                      hyphens: auto
+                    div.birthday-widget-item__meta.list-row__meta
+                      box-sizing: border-box
+                      min-height: auto
+                      overflow-x: hidden
+                      overflow-y: hidden
+                      text-overflow: ellipsis
+                      color: rgb(99, 97, 91)
+                      font-size: 13px
+                      font-variant-numeric: tabular-nums
+                      line-height: 19.11px
+                      white-space: nowrap
+                      overflow-wrap: break-word
+                  div.birthday-widget-item__age.list-row__end
+                    box-sizing: border-box
+                    min-width: auto
+                    min-height: auto
+                    flex-shrink: 0
+                    color: rgb(99, 97, 91)
+                    font-size: 13px
+                    font-weight: 600
+                    font-variant-numeric: tabular-nums
+                    line-height: 19.11px
+                    white-space: nowrap
+                div.birthday-widget-item.list-row
+                  display: flex
+                  position: relative
+                  box-sizing: border-box
+                  isolation: isolate
+                  padding-top: 4px
+                  padding-right: 16px
+                  padding-bottom: 4px
+                  padding-left: 16px
+                  border-top-width: 1px
+                  border-top-style: solid
+                  border-top-color: rgb(237, 234, 227)
+                  align-items: center
+                  row-gap: 12px
+                  column-gap: 12px
+                  cursor: pointer
+                  div.birthday-widget-item__avatar.list-row__lead
+                    display: grid
+                    box-sizing: border-box
+                    min-width: auto
+                    min-height: auto
+                    border-top-left-radius: 9999px
+                    border-top-right-radius: 9999px
+                    border-bottom-right-radius: 9999px
+                    border-bottom-left-radius: 9999px
+                    background-color: rgb(237, 234, 227)
+                    overflow-x: hidden
+                    overflow-y: hidden
+                    flex-shrink: 0
+                    align-items: center
+                    justify-items: center
+                    color: rgb(99, 97, 91)
+                    font-size: 12px
+                    font-weight: 700
+                    line-height: 17.64px
+                    span
+                      display: block
+                      box-sizing: border-box
+                      min-width: auto
+                      min-height: auto
+                  div.birthday-widget-item__body.list-row__main
+                    display: grid
+                    box-sizing: border-box
+                    min-height: auto
+                    flex-grow: 1
+                    align-content: center
+                    row-gap: 2px
+                    column-gap: 2px
+                    div.birthday-widget-item__name.list-row__name
+                      display: flow-root
+                      box-sizing: border-box
+                      min-height: auto
+                      overflow-x: hidden
+                      overflow-y: hidden
+                      text-overflow: ellipsis
+                      flex-grow: 1
+                      font-weight: 500
+                      white-space: nowrap
+                      overflow-wrap: anywhere
+                      hyphens: auto
+                    div.birthday-widget-item__meta.list-row__meta
+                      box-sizing: border-box
+                      min-height: auto
+                      overflow-x: hidden
+                      overflow-y: hidden
+                      text-overflow: ellipsis
+                      color: rgb(99, 97, 91)
+                      font-size: 13px
+                      font-variant-numeric: tabular-nums
+                      line-height: 19.11px
+                      white-space: nowrap
+                      overflow-wrap: break-word
+                  div.birthday-widget-item__age.list-row__end
+                    box-sizing: border-box
+                    min-width: auto
+                    min-height: auto
+                    flex-shrink: 0
+                    color: rgb(99, 97, 91)
+                    font-size: 13px
+                    font-weight: 600
+                    font-variant-numeric: tabular-nums
+                    line-height: 19.11px
+                    white-space: nowrap
+                div.birthday-widget-item.list-row
+                  display: flex
+                  position: relative
+                  box-sizing: border-box
+                  isolation: isolate
+                  padding-top: 4px
+                  padding-right: 16px
+                  padding-bottom: 4px
+                  padding-left: 16px
+                  border-top-width: 1px
+                  border-top-style: solid
+                  border-top-color: rgb(237, 234, 227)
+                  align-items: center
+                  row-gap: 12px
+                  column-gap: 12px
+                  cursor: pointer
+                  div.birthday-widget-item__avatar.list-row__lead
+                    display: grid
+                    box-sizing: border-box
+                    min-width: auto
+                    min-height: auto
+                    border-top-left-radius: 9999px
+                    border-top-right-radius: 9999px
+                    border-bottom-right-radius: 9999px
+                    border-bottom-left-radius: 9999px
+                    background-color: rgb(237, 234, 227)
+                    overflow-x: hidden
+                    overflow-y: hidden
+                    flex-shrink: 0
+                    align-items: center
+                    justify-items: center
+                    color: rgb(99, 97, 91)
+                    font-size: 12px
+                    font-weight: 700
+                    line-height: 17.64px
+                    span
+                      display: block
+                      box-sizing: border-box
+                      min-width: auto
+                      min-height: auto
+                  div.birthday-widget-item__body.list-row__main
+                    display: grid
+                    box-sizing: border-box
+                    min-height: auto
+                    flex-grow: 1
+                    align-content: center
+                    row-gap: 2px
+                    column-gap: 2px
+                    div.birthday-widget-item__name.list-row__name
+                      display: flow-root
+                      box-sizing: border-box
+                      min-height: auto
+                      overflow-x: hidden
+                      overflow-y: hidden
+                      text-overflow: ellipsis
+                      flex-grow: 1
+                      font-weight: 500
+                      white-space: nowrap
+                      overflow-wrap: anywhere
+                      hyphens: auto
+                    div.birthday-widget-item__meta.list-row__meta
+                      box-sizing: border-box
+                      min-height: auto
+                      overflow-x: hidden
+                      overflow-y: hidden
+                      text-overflow: ellipsis
+                      color: rgb(99, 97, 91)
+                      font-size: 13px
+                      font-variant-numeric: tabular-nums
+                      line-height: 19.11px
+                      white-space: nowrap
+                      overflow-wrap: break-word
+                  div.birthday-widget-item__age.list-row__end
+                    box-sizing: border-box
+                    min-width: auto
+                    min-height: auto
+                    flex-shrink: 0
+                    color: rgb(99, 97, 91)
+                    font-size: 13px
+                    font-weight: 600
+                    font-variant-numeric: tabular-nums
+                    line-height: 19.11px
+                    white-space: nowrap
+                div.birthday-widget-item.list-row
+                  display: flex
+                  position: relative
+                  box-sizing: border-box
+                  isolation: isolate
+                  padding-top: 4px
+                  padding-right: 16px
+                  padding-bottom: 4px
+                  padding-left: 16px
+                  border-top-width: 1px
+                  border-top-style: solid
+                  border-top-color: rgb(237, 234, 227)
+                  align-items: center
+                  row-gap: 12px
+                  column-gap: 12px
+                  cursor: pointer
+                  div.birthday-widget-item__avatar.list-row__lead
+                    display: grid
+                    box-sizing: border-box
+                    min-width: auto
+                    min-height: auto
+                    border-top-left-radius: 9999px
+                    border-top-right-radius: 9999px
+                    border-bottom-right-radius: 9999px
+                    border-bottom-left-radius: 9999px
+                    background-color: rgb(237, 234, 227)
+                    overflow-x: hidden
+                    overflow-y: hidden
+                    flex-shrink: 0
+                    align-items: center
+                    justify-items: center
+                    color: rgb(99, 97, 91)
+                    font-size: 12px
+                    font-weight: 700
+                    line-height: 17.64px
+                    span
+                      display: block
+                      box-sizing: border-box
+                      min-width: auto
+                      min-height: auto
+                  div.birthday-widget-item__body.list-row__main
+                    display: grid
+                    box-sizing: border-box
+                    min-height: auto
+                    flex-grow: 1
+                    align-content: center
+                    row-gap: 2px
+                    column-gap: 2px
+                    div.birthday-widget-item__name.list-row__name
+                      display: flow-root
+                      box-sizing: border-box
+                      min-height: auto
+                      overflow-x: hidden
+                      overflow-y: hidden
+                      text-overflow: ellipsis
+                      flex-grow: 1
+                      font-weight: 500
+                      white-space: nowrap
+                      overflow-wrap: anywhere
+                      hyphens: auto
+                    div.birthday-widget-item__meta.list-row__meta
+                      box-sizing: border-box
+                      min-height: auto
+                      overflow-x: hidden
+                      overflow-y: hidden
+                      text-overflow: ellipsis
+                      color: rgb(99, 97, 91)
+                      font-size: 13px
+                      font-variant-numeric: tabular-nums
+                      line-height: 19.11px
+                      white-space: nowrap
+                      overflow-wrap: break-word
+                  div.birthday-widget-item__age.list-row__end
+                    box-sizing: border-box
+                    min-width: auto
+                    min-height: auto
+                    flex-shrink: 0
+                    color: rgb(99, 97, 91)
+                    font-size: 13px
+                    font-weight: 600
+                    font-variant-numeric: tabular-nums
+                    line-height: 19.11px
+                    white-space: nowrap
+                div.birthday-widget-item.list-row
+                  display: flex
+                  position: relative
+                  box-sizing: border-box
+                  isolation: isolate
+                  padding-top: 4px
+                  padding-right: 16px
+                  padding-bottom: 4px
+                  padding-left: 16px
+                  border-top-width: 1px
+                  border-top-style: solid
+                  border-top-color: rgb(237, 234, 227)
+                  align-items: center
+                  row-gap: 12px
+                  column-gap: 12px
+                  cursor: pointer
+                  div.birthday-widget-item__avatar.list-row__lead
+                    display: grid
+                    box-sizing: border-box
+                    min-width: auto
+                    min-height: auto
+                    border-top-left-radius: 9999px
+                    border-top-right-radius: 9999px
+                    border-bottom-right-radius: 9999px
+                    border-bottom-left-radius: 9999px
+                    background-color: rgb(237, 234, 227)
+                    overflow-x: hidden
+                    overflow-y: hidden
+                    flex-shrink: 0
+                    align-items: center
+                    justify-items: center
+                    color: rgb(99, 97, 91)
+                    font-size: 12px
+                    font-weight: 700
+                    line-height: 17.64px
+                    span
+                      display: block
+                      box-sizing: border-box
+                      min-width: auto
+                      min-height: auto
+                  div.birthday-widget-item__body.list-row__main
+                    display: grid
+                    box-sizing: border-box
+                    min-height: auto
+                    flex-grow: 1
+                    align-content: center
+                    row-gap: 2px
+                    column-gap: 2px
+                    div.birthday-widget-item__name.list-row__name
+                      display: flow-root
+                      box-sizing: border-box
+                      min-height: auto
+                      overflow-x: hidden
+                      overflow-y: hidden
+                      text-overflow: ellipsis
+                      flex-grow: 1
+                      font-weight: 500
+                      white-space: nowrap
+                      overflow-wrap: anywhere
+                      hyphens: auto
+                    div.birthday-widget-item__meta.list-row__meta
+                      box-sizing: border-box
+                      min-height: auto
+                      overflow-x: hidden
+                      overflow-y: hidden
+                      text-overflow: ellipsis
+                      color: rgb(99, 97, 91)
+                      font-size: 13px
+                      font-variant-numeric: tabular-nums
+                      line-height: 19.11px
+                      white-space: nowrap
+                      overflow-wrap: break-word
+                  div.birthday-widget-item__age.list-row__end
+                    box-sizing: border-box
+                    min-width: auto
+                    min-height: auto
+                    flex-shrink: 0
+                    color: rgb(99, 97, 91)
+                    font-size: 13px
+                    font-weight: 600
+                    font-variant-numeric: tabular-nums
+                    line-height: 19.11px
+                    white-space: nowrap
+                div.birthday-widget-item.list-row
+                  display: none
+                  position: relative
+                  box-sizing: border-box
+                  isolation: isolate
+                  padding-top: 4px
+                  padding-right: 16px
+                  padding-bottom: 4px
+                  padding-left: 16px
+                  border-top-width: 1px
+                  border-top-style: solid
+                  border-top-color: rgb(237, 234, 227)
+                  align-items: center
+                  row-gap: 12px
+                  column-gap: 12px
+                  cursor: pointer
+                  div.birthday-widget-item__avatar.list-row__lead
+                    display: inline-grid
+                    box-sizing: border-box
+                    border-top-left-radius: 9999px
+                    border-top-right-radius: 9999px
+                    border-bottom-right-radius: 9999px
+                    border-bottom-left-radius: 9999px
+                    background-color: rgb(237, 234, 227)
+                    overflow-x: hidden
+                    overflow-y: hidden
+                    flex-shrink: 0
+                    align-items: center
+                    justify-items: center
+                    color: rgb(99, 97, 91)
+                    font-size: 12px
+                    font-weight: 700
+                    line-height: 17.64px
+                    span
+                      display: block
+                      box-sizing: border-box
+                  div.birthday-widget-item__body.list-row__main
+                    display: grid
+                    box-sizing: border-box
+                    flex-grow: 1
+                    align-content: center
+                    row-gap: 2px
+                    column-gap: 2px
+                    div.birthday-widget-item__name.list-row__name
+                      display: flow-root
+                      box-sizing: border-box
+                      overflow-x: hidden
+                      overflow-y: hidden
+                      text-overflow: ellipsis
+                      flex-grow: 1
+                      font-weight: 500
+                      white-space: nowrap
+                      overflow-wrap: anywhere
+                      hyphens: auto
+                    div.birthday-widget-item__meta.list-row__meta
+                      box-sizing: border-box
+                      overflow-x: hidden
+                      overflow-y: hidden
+                      text-overflow: ellipsis
+                      color: rgb(99, 97, 91)
+                      font-size: 13px
+                      font-variant-numeric: tabular-nums
+                      line-height: 19.11px
+                      white-space: nowrap
+                      overflow-wrap: break-word
+                  div.birthday-widget-item__age.list-row__end
+                    box-sizing: border-box
+                    flex-shrink: 0
+                    color: rgb(99, 97, 91)
+                    font-size: 13px
+                    font-weight: 600
+                    font-variant-numeric: tabular-nums
+                    line-height: 19.11px
+                    white-space: nowrap
+                div.birthday-widget-item.list-row
+                  display: none
+                  position: relative
+                  box-sizing: border-box
+                  isolation: isolate
+                  padding-top: 4px
+                  padding-right: 16px
+                  padding-bottom: 4px
+                  padding-left: 16px
+                  border-top-width: 1px
+                  border-top-style: solid
+                  border-top-color: rgb(237, 234, 227)
+                  align-items: center
+                  row-gap: 12px
+                  column-gap: 12px
+                  cursor: pointer
+                  div.birthday-widget-item__avatar.list-row__lead
+                    display: inline-grid
+                    box-sizing: border-box
+                    border-top-left-radius: 9999px
+                    border-top-right-radius: 9999px
+                    border-bottom-right-radius: 9999px
+                    border-bottom-left-radius: 9999px
+                    background-color: rgb(237, 234, 227)
+                    overflow-x: hidden
+                    overflow-y: hidden
+                    flex-shrink: 0
+                    align-items: center
+                    justify-items: center
+                    color: rgb(99, 97, 91)
+                    font-size: 12px
+                    font-weight: 700
+                    line-height: 17.64px
+                    span
+                      display: block
+                      box-sizing: border-box
+                  div.birthday-widget-item__body.list-row__main
+                    display: grid
+                    box-sizing: border-box
+                    flex-grow: 1
+                    align-content: center
+                    row-gap: 2px
+                    column-gap: 2px
+                    div.birthday-widget-item__name.list-row__name
+                      display: flow-root
+                      box-sizing: border-box
+                      overflow-x: hidden
+                      overflow-y: hidden
+                      text-overflow: ellipsis
+                      flex-grow: 1
+                      font-weight: 500
+                      white-space: nowrap
+                      overflow-wrap: anywhere
+                      hyphens: auto
+                    div.birthday-widget-item__meta.list-row__meta
+                      box-sizing: border-box
+                      overflow-x: hidden
+                      overflow-y: hidden
+                      text-overflow: ellipsis
+                      color: rgb(99, 97, 91)
+                      font-size: 13px
+                      font-variant-numeric: tabular-nums
+                      line-height: 19.11px
+                      white-space: nowrap
+                      overflow-wrap: break-word
+                  div.birthday-widget-item__age.list-row__end
+                    box-sizing: border-box
+                    flex-shrink: 0
+                    color: rgb(99, 97, 91)
+                    font-size: 13px
+                    font-weight: 600
+                    font-variant-numeric: tabular-nums
+                    line-height: 19.11px
+                    white-space: nowrap
+              p.widget-list-more
+                box-sizing: border-box
+                min-width: auto
+                min-height: auto
+                margin-top: 8px
+                margin-bottom: 0px
+                padding-left: 44px
+                color: rgb(107, 103, 95)
+                font-size: 13px
+                font-variant-numeric: tabular-nums
+                line-height: 19.11px
+        div.widget-size--1x2.widget-wrapper
+          display: flex
+          position: relative
+          box-sizing: border-box
+          min-height: auto
+          margin-bottom: 20px
+          flex-direction: column
+          align-self: stretch
+          grid-column-start: 2
+          grid-column-end: span 2
+          grid-row-end: span 113
+          div.widget.widget--family
+            display: flex
+            position: relative
+            box-sizing: border-box
+            border-top-width: 1px
+            border-right-width: 1px
+            border-bottom-width: 1px
+            border-left-width: 1px
+            border-top-style: solid
+            border-right-style: solid
+            border-bottom-style: solid
+            border-left-style: solid
+            border-top-color: rgba(0, 0, 0, 0)
+            border-right-color: rgba(0, 0, 0, 0)
+            border-bottom-color: rgba(0, 0, 0, 0)
+            border-left-color: rgba(0, 0, 0, 0)
+            border-top-left-radius: 12px
+            border-top-right-radius: 12px
+            border-bottom-right-radius: 12px
+            border-bottom-left-radius: 12px
+            background-color: rgb(255, 255, 255)
+            box-shadow: rgba(0, 0, 0, 0.08) 0px 2px 10px 0px, rgba(0, 0, 0, 0.04) 0px 1px 2px 0px
+            overflow-x: hidden
+            overflow-y: hidden
+            flex-direction: column
+            flex-grow: 1
+            flex-basis: 0%
+            div.widget__header
+              display: flex
+              position: relative
+              box-sizing: border-box
+              z-index: 2
+              min-width: auto
+              min-height: auto
+              padding-top: 12px
+              padding-right: 16px
+              padding-bottom: 8px
+              padding-left: 16px
+              justify-content: space-between
+              align-items: center
+              row-gap: 8px
+              column-gap: 8px
+              h3.widget__title
+                display: flex
+                box-sizing: border-box
+                min-height: 32px
+                margin-top: 0px
+                margin-bottom: 0px
+                align-items: center
+                row-gap: 8px
+                column-gap: 8px
+                font-size: 17px
+                font-weight: 600
+                line-height: 22.1px
+                span.module-seal.module-seal--sm
+                  display: flex
+                  box-sizing: border-box
+                  min-width: auto
+                  min-height: auto
+                  border-top-left-radius: 9999px
+                  border-top-right-radius: 9999px
+                  border-bottom-right-radius: 9999px
+                  border-bottom-left-radius: 9999px
+                  background-color: rgb(206, 42, 99)
+                  background-image: linear-gradient(rgba(255, 255, 255, 0.35), rgba(0, 0, 0, 0) 55%), none
+                  background-size: auto, auto
+                  background-position: 0% 0%, 0% 0%
+                  background-repeat: repeat, repeat
+                  flex-shrink: 0
+                  justify-content: center
+                  align-items: center
+                  color: rgb(255, 255, 255)
+                  svg.module-glyph
+                    display: block
+                    box-sizing: border-box
+                    min-width: auto
+                    max-width: 100%
+                    min-height: auto
+                    fill: none
+                    stroke: rgb(255, 255, 255)
+                    stroke-width: 1.5px
+                    circle
+                      box-sizing: border-box
+                    path
+                      box-sizing: border-box
+                    path
+                      box-sizing: border-box
+                    path
+                      box-sizing: border-box
+                span.widget__title-text
+                  display: block
+                  box-sizing: border-box
+                  min-height: auto
+                  overflow-x: hidden
+                  overflow-y: hidden
+                  text-overflow: ellipsis
+                  white-space: nowrap
+            div.family-widget
+              display: flex
+              box-sizing: border-box
+              min-width: auto
+              padding-top: 8px
+              padding-right: 16px
+              padding-bottom: 16px
+              padding-left: 16px
+              flex-direction: column
+              flex-grow: 1
+              div.family-widget__list.row-divided.widget__rows
+                box-sizing: border-box
+                min-width: auto
+                min-height: auto
+                margin-right: -16px
+                margin-left: -16px
+                list-style-type: none
+                div.family-member.list-row
+                  display: flex
+                  position: relative
+                  box-sizing: border-box
+                  isolation: isolate
+                  padding-top: 4px
+                  padding-right: 16px
+                  padding-bottom: 4px
+                  padding-left: 16px
+                  align-items: center
+                  row-gap: 12px
+                  column-gap: 12px
+                  span.family-member__face.list-row__lead
+                    display: flex
+                    position: relative
+                    box-sizing: border-box
+                    min-width: auto
+                    min-height: auto
+                    flex-shrink: 0
+                    align-items: center
+                    justify-items: center
+                    span.family-widget-avatar
+                      display: flex
+                      box-sizing: border-box
+                      min-width: auto
+                      min-height: auto
+                      border-top-width: 2px
+                      border-right-width: 2px
+                      border-bottom-width: 2px
+                      border-left-width: 2px
+                      border-top-style: solid
+                      border-right-style: solid
+                      border-bottom-style: solid
+                      border-left-style: solid
+                      border-top-left-radius: 9999px
+                      border-top-right-radius: 9999px
+                      border-bottom-right-radius: 9999px
+                      border-bottom-left-radius: 9999px
+                      background-color: rgb(219, 39, 119)
+                      box-shadow: rgba(0, 0, 0, 0.08) 0px 1px 2px 0px
+                      overflow-x: hidden
+                      overflow-y: hidden
+                      flex-shrink: 0
+                      justify-content: center
+                      align-items: center
+                      color: rgb(255, 255, 255)
+                      font-size: 12px
+                      font-weight: 700
+                      line-height: 17.64px
+                    span.family-member__count
+                      display: none
+                      box-sizing: border-box
+                      i.family-member__count-icon
+                        box-sizing: border-box
+                        font-style: italic
+                  span.family-member__short
+                    display: none
+                    box-sizing: border-box
+                  span.family-member__body.list-row__main
+                    display: grid
+                    box-sizing: border-box
+                    min-height: auto
+                    flex-grow: 1
+                    align-content: center
+                    row-gap: 2px
+                    column-gap: 2px
+                    span.family-member__name.list-row__name
+                      display: flow-root
+                      box-sizing: border-box
+                      min-height: auto
+                      overflow-x: hidden
+                      overflow-y: hidden
+                      text-overflow: ellipsis
+                      flex-grow: 1
+                      font-weight: 500
+                      white-space: nowrap
+                      overflow-wrap: anywhere
+                      hyphens: auto
+                    span.family-member__status.list-row__meta
+                      display: block
+                      box-sizing: border-box
+                      min-height: auto
+                      overflow-x: hidden
+                      overflow-y: hidden
+                      text-overflow: ellipsis
+                      color: rgb(99, 97, 91)
+                      font-size: 13px
+                      font-variant-numeric: tabular-nums
+                      line-height: 19.11px
+                      white-space: nowrap
+                      overflow-wrap: break-word
+                div.family-member.list-row
+                  display: flex
+                  position: relative
+                  box-sizing: border-box
+                  isolation: isolate
+                  padding-top: 4px
+                  padding-right: 16px
+                  padding-bottom: 4px
+                  padding-left: 16px
+                  border-top-width: 1px
+                  border-top-style: solid
+                  border-top-color: rgb(237, 234, 227)
+                  align-items: center
+                  row-gap: 12px
+                  column-gap: 12px
+                  span.family-member__face.list-row__lead
+                    display: flex
+                    position: relative
+                    box-sizing: border-box
+                    min-width: auto
+                    min-height: auto
+                    flex-shrink: 0
+                    align-items: center
+                    justify-items: center
+                    span.family-widget-avatar
+                      display: flex
+                      box-sizing: border-box
+                      min-width: auto
+                      min-height: auto
+                      border-top-width: 2px
+                      border-right-width: 2px
+                      border-bottom-width: 2px
+                      border-left-width: 2px
+                      border-top-style: solid
+                      border-right-style: solid
+                      border-bottom-style: solid
+                      border-left-style: solid
+                      border-top-left-radius: 9999px
+                      border-top-right-radius: 9999px
+                      border-bottom-right-radius: 9999px
+                      border-bottom-left-radius: 9999px
+                      background-color: rgb(124, 58, 237)
+                      box-shadow: rgba(0, 0, 0, 0.08) 0px 1px 2px 0px
+                      overflow-x: hidden
+                      overflow-y: hidden
+                      flex-shrink: 0
+                      justify-content: center
+                      align-items: center
+                      color: rgb(255, 255, 255)
+                      font-size: 12px
+                      font-weight: 700
+                      line-height: 17.64px
+                    span.family-member__count
+                      display: none
+                      box-sizing: border-box
+                      i.family-member__count-icon
+                        box-sizing: border-box
+                        font-style: italic
+                  span.family-member__short
+                    display: none
+                    box-sizing: border-box
+                  span.family-member__body.list-row__main
+                    display: grid
+                    box-sizing: border-box
+                    min-height: auto
+                    flex-grow: 1
+                    align-content: center
+                    row-gap: 2px
+                    column-gap: 2px
+                    span.family-member__name.list-row__name
+                      display: flow-root
+                      box-sizing: border-box
+                      min-height: auto
+                      overflow-x: hidden
+                      overflow-y: hidden
+                      text-overflow: ellipsis
+                      flex-grow: 1
+                      font-weight: 500
+                      white-space: nowrap
+                      overflow-wrap: anywhere
+                      hyphens: auto
+                    span.family-member__status.list-row__meta
+                      display: block
+                      box-sizing: border-box
+                      min-height: auto
+                      overflow-x: hidden
+                      overflow-y: hidden
+                      text-overflow: ellipsis
+                      color: rgb(99, 97, 91)
+                      font-size: 13px
+                      font-variant-numeric: tabular-nums
+                      line-height: 19.11px
+                      white-space: nowrap
+                      overflow-wrap: break-word
+                div.family-member.list-row
+                  display: flex
+                  position: relative
+                  box-sizing: border-box
+                  isolation: isolate
+                  padding-top: 4px
+                  padding-right: 16px
+                  padding-bottom: 4px
+                  padding-left: 16px
+                  border-top-width: 1px
+                  border-top-style: solid
+                  border-top-color: rgb(237, 234, 227)
+                  align-items: center
+                  row-gap: 12px
+                  column-gap: 12px
+                  span.family-member__face.list-row__lead
+                    display: flex
+                    position: relative
+                    box-sizing: border-box
+                    min-width: auto
+                    min-height: auto
+                    flex-shrink: 0
+                    align-items: center
+                    justify-items: center
+                    span.family-widget-avatar
+                      display: flex
+                      box-sizing: border-box
+                      min-width: auto
+                      min-height: auto
+                      border-top-width: 2px
+                      border-right-width: 2px
+                      border-bottom-width: 2px
+                      border-left-width: 2px
+                      border-top-style: solid
+                      border-right-style: solid
+                      border-bottom-style: solid
+                      border-left-style: solid
+                      border-top-color: rgb(255, 255, 255)
+                      border-right-color: rgb(255, 255, 255)
+                      border-bottom-color: rgb(255, 255, 255)
+                      border-left-color: rgb(255, 255, 255)
+                      border-top-left-radius: 9999px
+                      border-top-right-radius: 9999px
+                      border-bottom-right-radius: 9999px
+                      border-bottom-left-radius: 9999px
+                      background-color: rgb(217, 119, 6)
+                      box-shadow: rgba(0, 0, 0, 0.08) 0px 1px 2px 0px
+                      overflow-x: hidden
+                      overflow-y: hidden
+                      flex-shrink: 0
+                      justify-content: center
+                      align-items: center
+                      color: rgb(0, 0, 0)
+                      font-size: 12px
+                      font-weight: 700
+                      line-height: 17.64px
+                    span.family-member__count
+                      display: none
+                      box-sizing: border-box
+                      i.family-member__count-icon
+                        box-sizing: border-box
+                        font-style: italic
+                  span.family-member__short
+                    display: none
+                    box-sizing: border-box
+                  span.family-member__body.list-row__main
+                    display: grid
+                    box-sizing: border-box
+                    min-height: auto
+                    flex-grow: 1
+                    align-content: center
+                    row-gap: 2px
+                    column-gap: 2px
+                    span.family-member__name.list-row__name
+                      display: flow-root
+                      box-sizing: border-box
+                      min-height: auto
+                      overflow-x: hidden
+                      overflow-y: hidden
+                      text-overflow: ellipsis
+                      flex-grow: 1
+                      font-weight: 500
+                      white-space: nowrap
+                      overflow-wrap: anywhere
+                      hyphens: auto
+                    span.family-member__status.list-row__meta
+                      display: block
+                      box-sizing: border-box
+                      min-height: auto
+                      overflow-x: hidden
+                      overflow-y: hidden
+                      text-overflow: ellipsis
+                      color: rgb(99, 97, 91)
+                      font-size: 13px
+                      font-variant-numeric: tabular-nums
+                      line-height: 19.11px
+                      white-space: nowrap
+                      overflow-wrap: break-word
+                div.family-member.list-row
+                  display: flex
+                  position: relative
+                  box-sizing: border-box
+                  isolation: isolate
+                  padding-top: 4px
+                  padding-right: 16px
+                  padding-bottom: 4px
+                  padding-left: 16px
+                  border-top-width: 1px
+                  border-top-style: solid
+                  border-top-color: rgb(237, 234, 227)
+                  align-items: center
+                  row-gap: 12px
+                  column-gap: 12px
+                  span.family-member__face.list-row__lead
+                    display: flex
+                    position: relative
+                    box-sizing: border-box
+                    min-width: auto
+                    min-height: auto
+                    flex-shrink: 0
+                    align-items: center
+                    justify-items: center
+                    span.family-widget-avatar
+                      display: flex
+                      box-sizing: border-box
+                      min-width: auto
+                      min-height: auto
+                      border-top-width: 2px
+                      border-right-width: 2px
+                      border-bottom-width: 2px
+                      border-left-width: 2px
+                      border-top-style: solid
+                      border-right-style: solid
+                      border-bottom-style: solid
+                      border-left-style: solid
+                      border-top-color: rgb(255, 255, 255)
+                      border-right-color: rgb(255, 255, 255)
+                      border-bottom-color: rgb(255, 255, 255)
+                      border-left-color: rgb(255, 255, 255)
+                      border-top-left-radius: 9999px
+                      border-top-right-radius: 9999px
+                      border-bottom-right-radius: 9999px
+                      border-bottom-left-radius: 9999px
+                      background-color: rgb(5, 150, 105)
+                      box-shadow: rgba(0, 0, 0, 0.08) 0px 1px 2px 0px
+                      overflow-x: hidden
+                      overflow-y: hidden
+                      flex-shrink: 0
+                      justify-content: center
+                      align-items: center
+                      color: rgb(0, 0, 0)
+                      font-size: 12px
+                      font-weight: 700
+                      line-height: 17.64px
+                    span.family-member__count
+                      display: none
+                      box-sizing: border-box
+                      i.family-member__count-icon
+                        box-sizing: border-box
+                        font-style: italic
+                  span.family-member__short
+                    display: none
+                    box-sizing: border-box
+                  span.family-member__body.list-row__main
+                    display: grid
+                    box-sizing: border-box
+                    min-height: auto
+                    flex-grow: 1
+                    align-content: center
+                    row-gap: 2px
+                    column-gap: 2px
+                    span.family-member__name.list-row__name
+                      display: flow-root
+                      box-sizing: border-box
+                      min-height: auto
+                      overflow-x: hidden
+                      overflow-y: hidden
+                      text-overflow: ellipsis
+                      flex-grow: 1
+                      font-weight: 500
+                      white-space: nowrap
+                      overflow-wrap: anywhere
+                      hyphens: auto
+                    span.family-member__status.list-row__meta
+                      display: block
+                      box-sizing: border-box
+                      min-height: auto
+                      overflow-x: hidden
+                      overflow-y: hidden
+                      text-overflow: ellipsis
+                      color: rgb(99, 97, 91)
+                      font-size: 13px
+                      font-variant-numeric: tabular-nums
+                      line-height: 19.11px
+                      white-space: nowrap
+                      overflow-wrap: break-word
+                div.family-member.list-row
+                  display: flex
+                  position: relative
+                  box-sizing: border-box
+                  isolation: isolate
+                  padding-top: 4px
+                  padding-right: 16px
+                  padding-bottom: 4px
+                  padding-left: 16px
+                  border-top-width: 1px
+                  border-top-style: solid
+                  border-top-color: rgb(237, 234, 227)
+                  align-items: center
+                  row-gap: 12px
+                  column-gap: 12px
+                  span.family-member__face.list-row__lead
+                    display: flex
+                    position: relative
+                    box-sizing: border-box
+                    min-width: auto
+                    min-height: auto
+                    flex-shrink: 0
+                    align-items: center
+                    justify-items: center
+                    span.family-widget-avatar
+                      display: flex
+                      box-sizing: border-box
+                      min-width: auto
+                      min-height: auto
+                      border-top-width: 2px
+                      border-right-width: 2px
+                      border-bottom-width: 2px
+                      border-left-width: 2px
+                      border-top-style: solid
+                      border-right-style: solid
+                      border-bottom-style: solid
+                      border-left-style: solid
+                      border-top-color: rgb(255, 255, 255)
+                      border-right-color: rgb(255, 255, 255)
+                      border-bottom-color: rgb(255, 255, 255)
+                      border-left-color: rgb(255, 255, 255)
+                      border-top-left-radius: 9999px
+                      border-top-right-radius: 9999px
+                      border-bottom-right-radius: 9999px
+                      border-bottom-left-radius: 9999px
+                      background-color: rgb(8, 145, 178)
+                      box-shadow: rgba(0, 0, 0, 0.08) 0px 1px 2px 0px
+                      overflow-x: hidden
+                      overflow-y: hidden
+                      flex-shrink: 0
+                      justify-content: center
+                      align-items: center
+                      color: rgb(0, 0, 0)
+                      font-size: 12px
+                      font-weight: 700
+                      line-height: 17.64px
+                  span.family-member__short
+                    display: none
+                    box-sizing: border-box
+                  span.family-member__body.list-row__main
+                    display: grid
+                    box-sizing: border-box
+                    min-height: auto
+                    flex-grow: 1
+                    align-content: center
+                    row-gap: 2px
+                    column-gap: 2px
+                    span.family-member__name.list-row__name
+                      display: flow-root
+                      box-sizing: border-box
+                      min-height: auto
+                      overflow-x: hidden
+                      overflow-y: hidden
+                      text-overflow: ellipsis
+                      flex-grow: 1
+                      font-weight: 500
+                      white-space: nowrap
+                      overflow-wrap: anywhere
+                      hyphens: auto
+                    span.family-member__status.family-member__status--free.list-row__meta
+                      display: block
+                      box-sizing: border-box
+                      min-height: auto
+                      overflow-x: hidden
+                      overflow-y: hidden
+                      text-overflow: ellipsis
+                      color: rgb(107, 103, 95)
+                      font-size: 13px
+                      font-variant-numeric: tabular-nums
+                      line-height: 19.11px
+                      white-space: nowrap
+                      overflow-wrap: break-word
+                div.family-member.list-row
+                  display: flex
+                  position: relative
+                  box-sizing: border-box
+                  isolation: isolate
+                  padding-top: 4px
+                  padding-right: 16px
+                  padding-bottom: 4px
+                  padding-left: 16px
+                  border-top-width: 1px
+                  border-top-style: solid
+                  border-top-color: rgb(237, 234, 227)
+                  align-items: center
+                  row-gap: 12px
+                  column-gap: 12px
+                  span.family-member__face.list-row__lead
+                    display: flex
+                    position: relative
+                    box-sizing: border-box
+                    min-width: auto
+                    min-height: auto
+                    flex-shrink: 0
+                    align-items: center
+                    justify-items: center
+                    span.family-widget-avatar
+                      display: flex
+                      box-sizing: border-box
+                      min-width: auto
+                      min-height: auto
+                      border-top-width: 2px
+                      border-right-width: 2px
+                      border-bottom-width: 2px
+                      border-left-width: 2px
+                      border-top-style: solid
+                      border-right-style: solid
+                      border-bottom-style: solid
+                      border-left-style: solid
+                      border-top-left-radius: 9999px
+                      border-top-right-radius: 9999px
+                      border-bottom-right-radius: 9999px
+                      border-bottom-left-radius: 9999px
+                      background-color: rgb(220, 38, 38)
+                      box-shadow: rgba(0, 0, 0, 0.08) 0px 1px 2px 0px
+                      overflow-x: hidden
+                      overflow-y: hidden
+                      flex-shrink: 0
+                      justify-content: center
+                      align-items: center
+                      color: rgb(255, 255, 255)
+                      font-size: 12px
+                      font-weight: 700
+                      line-height: 17.64px
+                  span.family-member__short
+                    display: none
+                    box-sizing: border-box
+                  span.family-member__body.list-row__main
+                    display: grid
+                    box-sizing: border-box
+                    min-height: auto
+                    flex-grow: 1
+                    align-content: center
+                    row-gap: 2px
+                    column-gap: 2px
+                    span.family-member__name.list-row__name
+                      display: flow-root
+                      box-sizing: border-box
+                      min-height: auto
+                      overflow-x: hidden
+                      overflow-y: hidden
+                      text-overflow: ellipsis
+                      flex-grow: 1
+                      font-weight: 500
+                      white-space: nowrap
+                      overflow-wrap: anywhere
+                      hyphens: auto
+                    span.family-member__status.family-member__status--free.list-row__meta
+                      display: block
+                      box-sizing: border-box
+                      min-height: auto
+                      overflow-x: hidden
+                      overflow-y: hidden
+                      text-overflow: ellipsis
+                      color: rgb(107, 103, 95)
+                      font-size: 13px
+                      font-variant-numeric: tabular-nums
+                      line-height: 19.11px
+                      white-space: nowrap
+                      overflow-wrap: break-word
+              p.family-widget__footer
+                box-sizing: border-box
+                min-width: auto
+                min-height: auto
+                margin-top: auto
+                margin-bottom: 0px
+                padding-top: 12px
+                border-top-width: 1px
+                border-top-style: solid
+                border-top-color: rgb(237, 234, 227)
+                color: rgb(99, 97, 91)
+                font-size: 13px
+                font-variant-numeric: tabular-nums
+                line-height: 15.73px

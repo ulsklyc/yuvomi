@@ -214,3 +214,147 @@ export async function prepareRouterContext(apiPath, i18nPath, zonePath) {
   w.yuvomi = new Proxy({}, { get: () => () => undefined });
   return { user };
 }
+
+/**
+ * The computed-style master (phase 4, K4): the properties read for every
+ * element of a state. Values that are the result of layout (width, height,
+ * inset, grid tracks, transforms with percentages) stay out: they follow the
+ * fonts of the machine, the markup master already records what is drawn.
+ * The list is fixed; a cut or the move into cascade layers must leave every
+ * value of it unchanged.
+ */
+export const STYLE_PROPS = [
+  'display', 'position', 'float', 'clear', 'box-sizing', 'z-index', 'isolation',
+  'min-width', 'max-width', 'min-height', 'max-height',
+  'margin-top', 'margin-right', 'margin-bottom', 'margin-left',
+  'padding-top', 'padding-right', 'padding-bottom', 'padding-left',
+  'border-top-width', 'border-right-width', 'border-bottom-width', 'border-left-width',
+  'border-top-style', 'border-right-style', 'border-bottom-style', 'border-left-style',
+  'border-top-color', 'border-right-color', 'border-bottom-color', 'border-left-color',
+  'border-top-left-radius', 'border-top-right-radius', 'border-bottom-right-radius', 'border-bottom-left-radius',
+  'outline-style', 'outline-width', 'outline-color', 'outline-offset',
+  'background-color', 'background-image', 'background-size', 'background-position', 'background-repeat',
+  'box-shadow', 'opacity', 'filter', 'backdrop-filter', 'mix-blend-mode',
+  'overflow-x', 'overflow-y', 'text-overflow', 'content-visibility', 'contain',
+  'flex-direction', 'flex-wrap', 'flex-grow', 'flex-shrink', 'flex-basis', 'order',
+  'justify-content', 'align-items', 'align-content', 'align-self', 'justify-self', 'justify-items',
+  'row-gap', 'column-gap', 'grid-column-start', 'grid-column-end', 'grid-row-start', 'grid-row-end', 'grid-auto-flow',
+  'aspect-ratio', 'object-fit', 'vertical-align', 'pointer-events', 'user-select', 'appearance',
+  'text-decoration-line', 'text-decoration-color',
+  'color', 'font-family', 'font-size', 'font-weight', 'font-style', 'font-variant-numeric', 'font-feature-settings',
+  'line-height', 'letter-spacing', 'word-spacing', 'text-align', 'text-transform', 'text-indent',
+  'white-space', 'word-break', 'overflow-wrap', 'hyphens', 'visibility', 'cursor', 'list-style-type',
+  'caret-color', 'accent-color', 'color-scheme', 'fill', 'stroke', 'stroke-width',
+];
+
+/** The properties of STYLE_PROPS an element inherits from its parent. */
+export const INHERITED_PROPS = [
+  'color', 'font-family', 'font-size', 'font-weight', 'font-style', 'font-variant-numeric', 'font-feature-settings',
+  'line-height', 'letter-spacing', 'word-spacing', 'text-align', 'text-transform', 'text-indent',
+  'white-space', 'word-break', 'overflow-wrap', 'hyphens', 'visibility', 'cursor', 'list-style-type',
+  'caret-color', 'accent-color', 'color-scheme', 'fill', 'stroke', 'stroke-width', 'pointer-events',
+];
+
+/**
+ * Serialises the computed style of the page root in the browser (pass it as
+ * `(${serializeComputedStyle.toString()})(props, inherited)`). One line per
+ * element, indented by depth, `tag#id.class.class` sorted like the markup
+ * master; under it the properties that differ - an inherited property when it
+ * differs from the parent, any other when it differs from the same element in
+ * a document without stylesheets. `::before`/`::after` with content follow
+ * their element with every property that differs from that default.
+ * @param {string[]} props
+ * @param {string[]} inherited
+ * @returns {string}
+ */
+export function serializeComputedStyle(props, inherited) {
+  const inheritedSet = new Set(inherited);
+  // getComputedStyle gives the USED value for margins and paddings: `auto` and percentages
+  // come back as the pixels the layout made of them, which hang on the viewport, the text
+  // and the font of the machine. computedStyleMap() keeps the computed value (`auto`, `10%`).
+  // Sizes keep their `ch` values stable only because the harness pins the font (PIN_FONT).
+  const usedValue = /^(?:margin|padding)-/;
+  /** @param {Element} el @param {CSSStyleDeclaration} cs @param {string} p */
+  const valueOf = (el, cs, p) => (usedValue.test(p) && typeof el.computedStyleMap === 'function'
+    ? String(el.computedStyleMap().get(p) ?? cs.getPropertyValue(p))
+    : cs.getPropertyValue(p));
+  // These follow currentcolor unless a rule sets them; equal to the element's
+  // own colour they only repeat it.
+  const followsColor = new Set(['border-top-color', 'border-right-color', 'border-bottom-color', 'border-left-color',
+    'outline-color', 'text-decoration-color', 'caret-color']);
+  const frame = document.createElement('iframe');
+  frame.style.cssText = 'position:absolute;width:0;height:0;border:0;visibility:hidden';
+  document.body.append(frame);
+  const blank = /** @type {Document} */ (frame.contentDocument);
+  const blankView = /** @type {Window} */ (frame.contentWindow);
+  /** @type {Map<string, Record<string, string>>} */
+  const defaults = new Map();
+  /** @param {Element} el */
+  const defaultOf = (el) => {
+    const key = `${el.namespaceURI} ${el.localName}`;
+    let values = defaults.get(key);
+    if (!values) {
+      const probe = blank.createElementNS(el.namespaceURI, el.localName);
+      (el.namespaceURI === 'http://www.w3.org/2000/svg' && el.localName !== 'svg'
+        ? blank.body.appendChild(blank.createElementNS(el.namespaceURI, 'svg'))
+        : blank.body).appendChild(probe);
+      const cs = blankView.getComputedStyle(probe);
+      values = Object.fromEntries(props.map((p) => [p, valueOf(probe, cs, p)]));
+      defaults.set(key, values);
+    }
+    return values;
+  };
+  /** @param {Element} el */
+  const label = (el) => {
+    const id = el.id ? `#${el.id}` : '';
+    const classes = [...el.classList].sort().map((c) => `.${c}`).join('');
+    return `${el.localName}${id}${classes}`;
+  };
+  /** @type {string[]} */
+  const lines = [];
+  /** @param {Element} el @param {CSSStyleDeclaration | null} parent @param {number} depth */
+  const walk = (el, parent, depth) => {
+    const pad = '  '.repeat(depth);
+    const cs = getComputedStyle(el);
+    const base = defaultOf(el);
+    lines.push(`${pad}${label(el)}`);
+    for (const p of props) {
+      const v = valueOf(el, cs, p);
+      const ref = inheritedSet.has(p) && parent ? parent.getPropertyValue(p) : base[p];
+      if (followsColor.has(p) && v === cs.getPropertyValue('color')) continue;
+      if (v !== ref) lines.push(`${pad}  ${p}: ${v}`);
+    }
+    for (const pseudo of ['::before', '::after']) {
+      const ps = getComputedStyle(el, pseudo);
+      const content = ps.getPropertyValue('content');
+      if (content === 'none' || content === 'normal') continue;
+      lines.push(`${pad}  ${pseudo} content: ${content}`);
+      for (const p of props) {
+        const v = ps.getPropertyValue(p);
+        const ref = inheritedSet.has(p) ? cs.getPropertyValue(p) : base[p];
+        if (followsColor.has(p) && v === ps.getPropertyValue('color')) continue;
+        if (v !== ref) lines.push(`${pad}    ${p}: ${v}`);
+      }
+    }
+    for (const child of el.children) walk(child, cs, depth + 1);
+  };
+  // A root has no parent to compare with: its inherited values are measured against the
+  // unstyled document, so a change on html or body that the page inherits still shows
+  // (compared with body, the root would match it and every child its parent - Codex #3066).
+  const root = /** @type {Element} */ (document.getElementById('component-root'));
+  walk(root, null, 0);
+  // Dialogs a state opens live outside the root.
+  for (const dialog of document.querySelectorAll('body > dialog')) walk(dialog, null, 0);
+  frame.remove();
+  return `${lines.join('\n')}\n`;
+}
+
+/**
+ * The stylesheets public/index.html links, in its order: the cascade every
+ * page draws in before its own sheet.
+ * @param {string} indexHtml
+ * @returns {string[]}
+ */
+export function appStylesheets(indexHtml) {
+  return [...indexHtml.matchAll(/<link\s+rel="stylesheet"\s+href="([^"]+)"/g)].map((m) => m[1]);
+}

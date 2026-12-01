@@ -22,6 +22,12 @@
  * where the page draws differently, and the error the page shows when its
  * main read fails.
  *
+ * COMPUTED STYLE (phase 4, K4). Each state is drawn a second time with the
+ * app's stylesheets and the page's own; the values of a fixed property list
+ * (STYLE_PROPS in test/page-golden.js) go to
+ * test/fixtures/page-computed-style/<page>/<state>.styles. The move of every
+ * stylesheet into `@layer legacy` (D1) and each cut leave them unchanged.
+ *
  * Run: npm run test:page-golden (builds the test layout first). Runs in CI in
  * the browser job next to test:fasting-browser and in test:document-guards.
  */
@@ -32,7 +38,7 @@ import puppeteer from 'puppeteer';
 import { launchBrowser } from '../scripts/lib/chrome-executable.js';
 import { startGoldenServer, FROZEN_NOW } from './golden-server.js';
 import { openComponentPage } from './component-harness.js';
-import { serializeDocument, prepareRouterContext, pinFont, PIN_FONT, SETTLE_QUIET_MS, SETTLE_LIMIT_MS, SETTLE_STABLE_MS } from './page-golden.js';
+import { serializeDocument, serializeComputedStyle, appStylesheets, STYLE_PROPS, INHERITED_PROPS, prepareRouterContext, pinFont, PIN_FONT, SETTLE_QUIET_MS, SETTLE_LIMIT_MS, SETTLE_STABLE_MS } from './page-golden.js';
 import { DEVICES } from './document-guards-harness.js';
 
 // The page-side `import(path)` calls are browser URLs, but test:db-isolation
@@ -40,12 +46,14 @@ import { DEVICES } from './document-guards-harness.js';
 process.env.DB_PATH = process.env.DB_PATH || ':memory:';
 
 const FIXTURE_DIR = new URL('./fixtures/page-golden/', import.meta.url);
+const STYLE_DIR = new URL('./fixtures/page-computed-style/', import.meta.url);
+const APP_STYLES = appStylesheets(readFileSync(new URL('../public/index.html', import.meta.url), 'utf8'));
 const UPDATE = process.env.UPDATE_GOLDEN === '1';
 const LOCALE = 'de';
 
 /**
  * @typedef {{ role: string, device?: 'desktop' | 'mobile', stubs?: Array<[string, string, unknown, number]>, console?: RegExp[] }} State
- * @typedef {{ module: string, states: Record<string, State> }} PageSpec
+ * @typedef {{ module: string, style: string, states: Record<string, State> }} PageSpec
  */
 
 /**
@@ -56,6 +64,7 @@ const LOCALE = 'de';
 export const PAGES = {
   dashboard: {
     module: '/pages/dashboard.js',
+    style: '/styles/dashboard.css',
     states: {
       'admin': { role: 'admin' },
       'admin-mobile': { role: 'admin', device: 'mobile' },
@@ -79,7 +88,15 @@ const golden = await startGoldenServer({ name: 'page-golden', env: { YUVOMI_BUIL
 let browser;
 
 before(async () => {
-  browser = await launchBrowser(puppeteer, { headless: true, args: ['--no-sandbox', '--disable-dev-shm-usage'] });
+  // The pointer is part of the machine: a desktop with a mouse matches (hover: hover) and
+  // (pointer: fine), headless Linux without one does not, and the touch-target rules then give
+  // 48 px where the Mac gave 40 (first CI run of #3066). A fine pointer for every page; the
+  // phone states turn it coarse through hasTouch (DEVICES.mobile).
+  browser = await launchBrowser(puppeteer, {
+    headless: true,
+    args: ['--no-sandbox', '--disable-dev-shm-usage',
+      '--blink-settings=primaryPointerType=4,availablePointerTypes=4,primaryHoverType=2,availableHoverTypes=2'],
+  });
 });
 
 after(async () => {
@@ -102,29 +119,44 @@ function cookiesOf(role) {
  * Draws one state in a fresh page and returns its master text.
  * @param {PageSpec} spec
  * @param {State} state
- * @param {{ systemFonts?: Record<string, string> }} [opts] `systemFonts`: the
+ * @param {{ systemFonts?: Record<string, string>, styled?: boolean }} [opts] `systemFonts`: the
  *   browser's generic font families (CDP Page.setFontFamilies), to stand in
- *   for a machine with other default fonts
+ *   for a machine with other default fonts; `styled`: draw with the app's
+ *   stylesheets and the page's own (the order of public/index.html, then the
+ *   router's page sheet) and return the computed-style master instead
  */
-export async function drawState(spec, state, { systemFonts } = {}) {
+export async function drawState(spec, state, { systemFonts, styled = false } = {}) {
   const context = await browser.createBrowserContext();
   try {
     const components = await openComponentPage(
       { baseUrl: golden.baseUrl, context, cookies: cookiesOf(state.role) },
-      { locale: LOCALE, device: state.device ?? 'desktop', frozenNow: FROZEN_NOW },
+      { locale: LOCALE, device: state.device ?? 'desktop', frozenNow: FROZEN_NOW, styles: styled ? [...APP_STYLES, spec.style] : [] },
     );
     const { page } = components;
+    // A running transition or animation would be caught at a machine-dependent frame.
+    // The colour scheme is the machine's too: a Mac in dark mode drew the dark tokens.
+    if (styled) {
+      await page.emulateMediaFeatures([
+        { name: 'prefers-reduced-motion', value: 'reduce' },
+        { name: 'prefers-color-scheme', value: 'light' },
+      ]);
+    }
     if (systemFonts) await (await page.createCDPSession()).send('Page.setFontFamilies', { fontFamilies: systemFonts });
     for (const [method, path, body, status] of state.stubs ?? []) components.stub(method, path, body, status);
     // The page lays out at the width of the device it names: a phone state
     // that lays out at Chromium's default 980 px draws the wide stage.
     const device = DEVICES[state.device ?? 'desktop'];
     assert.equal(await page.evaluate('window.innerWidth'), device.width, 'the page lays out at the device width');
+    assert.equal(await page.evaluate(`matchMedia('(hover: hover) and (pointer: fine)').matches`), !device.hasTouch,
+      'a desktop state draws with a mouse, a phone state with touch');
 
-    let inFlight = 0;
-    page.on('request', () => { inFlight += 1; });
-    page.on('requestfinished', () => { inFlight -= 1; });
-    page.on('requestfailed', () => { inFlight -= 1; });
+    // A set, not a counter: a stylesheet requested before these listeners
+    // finishes after them, and a counter would drop to -1 and never settle.
+    /** @type {Set<import('puppeteer').HTTPRequest>} */
+    const open = new Set();
+    page.on('request', (req) => { open.add(req); });
+    page.on('requestfinished', (req) => { open.delete(req); });
+    page.on('requestfailed', (req) => { open.delete(req); });
     /** @type {Set<string>} */
     const reads = new Set();
     page.on('response', (res) => {
@@ -153,24 +185,28 @@ export async function drawState(spec, state, { systemFonts } = {}) {
     const started = performance.now();
     for (;;) {
       const quietFor = await page.evaluate('performance.now() - window.__goldenLastChange');
-      if (inFlight === 0 && /** @type {number} */ (quietFor) >= SETTLE_QUIET_MS) break;
+      if (open.size === 0 && /** @type {number} */ (quietFor) >= SETTLE_QUIET_MS) break;
       if (performance.now() - started > SETTLE_LIMIT_MS) {
-        throw new Error(`not settled after ${SETTLE_LIMIT_MS} ms (${inFlight} request(s) in flight)`);
+        throw new Error(`not settled after ${SETTLE_LIMIT_MS} ms (${open.size} request(s) in flight)`);
       }
       await new Promise((resolve) => setTimeout(resolve, 50));
     }
-    const markup = /** @type {string} */ (await page.evaluate(`(${serializeDocument.toString()})()`));
+    const snapshot = styled
+      ? `(${serializeComputedStyle.toString()})(${JSON.stringify(STYLE_PROPS)}, ${JSON.stringify(INHERITED_PROPS)})`
+      : `(${serializeDocument.toString()})()`;
+    const markup = /** @type {string} */ (await page.evaluate(snapshot));
     // Settled means final: a timer the page left running (a deferred dialog,
     // a hint that clears itself) would otherwise land before or after the
     // snapshot depending on the machine.
     await new Promise((resolve) => setTimeout(resolve, SETTLE_STABLE_MS));
-    const later = /** @type {string} */ (await page.evaluate(`(${serializeDocument.toString()})()`));
+    const later = /** @type {string} */ (await page.evaluate(snapshot));
     if (later !== markup) assert.fail(`the state changed ${SETTLE_STABLE_MS} ms after it settled:\n${lineDiff(later, markup)}`);
     // A refused read shows in the trail above; the browser's own line for it is no page error.
     const errors = components.takeErrors()
       .filter((line) => !/^console: Failed to load resource: the server responded with a status of \d+/.test(line))
       .filter((line) => !(state.console ?? []).some((re) => re.test(line.replace(/^console: /, ''))));
     assert.deepEqual(errors, [], 'the page reported errors while drawing');
+    if (styled) return markup;
     const trail = [...reads].sort().map((line) => `# ${line}`).join('\n');
     return `${trail}\n${markup}`;
   } finally {
@@ -228,6 +264,32 @@ for (const [pageName, spec] of Object.entries(PAGES)) {
       }
       assert.ok(existsSync(file), `${pageName}/${stateName}.html exists (UPDATE_GOLDEN=1 writes it)`);
       assertSameMaster(text, readFileSync(file, 'utf8'), `${pageName}/${stateName}`);
+    });
+  }
+}
+
+for (const [pageName, spec] of Object.entries(PAGES)) {
+  const dir = new URL(`${pageName}/`, STYLE_DIR);
+
+  test(`${pageName}: one computed-style master per state`, { skip: UPDATE }, () => {
+    assert.ok(existsSync(dir), `test/fixtures/page-computed-style/${pageName}/ exists (UPDATE_GOLDEN=1 writes it)`);
+    const onDisk = readdirSync(dir).filter((f) => f.endsWith('.styles')).sort();
+    assert.deepEqual(onDisk, Object.keys(spec.states).map((s) => `${s}.styles`).sort());
+  });
+
+  for (const [stateName, state] of Object.entries(spec.states)) {
+    test(`${pageName} / ${stateName}: computed style`, async (t) => {
+      const started = performance.now();
+      const text = await drawState(spec, state, { styled: true });
+      t.diagnostic(`${Math.round(performance.now() - started)} ms, ${text.split('\n').length - 1} lines`);
+      const file = new URL(`${stateName}.styles`, dir);
+      if (UPDATE) {
+        mkdirSync(dir, { recursive: true });
+        writeFileSync(file, text);
+        return;
+      }
+      assert.ok(existsSync(file), `${pageName}/${stateName}.styles exists (UPDATE_GOLDEN=1 writes it)`);
+      assertSameMaster(text, readFileSync(file, 'utf8'), `${pageName}/${stateName} (computed style)`);
     });
   }
 }
@@ -319,6 +381,18 @@ test('font: a machine with other default fonts draws the same master', { skip: U
     systemFonts: { standard: other, serif: other, sansSerif: other, fixed: other },
   });
   assertSameMaster(text, readFileSync(new URL('dashboard/admin-mobile.html', FIXTURE_DIR), 'utf8'), 'dashboard/admin-mobile with other system fonts');
+});
+
+test('font: a machine with other default fonts gives the same computed-style master', { skip: UPDATE }, async () => {
+  // The list leaves out what layout decides (width, height, grid tracks); a
+  // value that still follows the fonts would differ between macOS and Linux.
+  const other = 'Verdana';
+  for (const stateName of ['admin', 'admin-mobile']) {
+    const text = await drawState(PAGES.dashboard, PAGES.dashboard.states[stateName], {
+      styled: true, systemFonts: { standard: other, serif: other, sansSerif: other, fixed: other },
+    });
+    assertSameMaster(text, readFileSync(new URL(`dashboard/${stateName}.styles`, STYLE_DIR), 'utf8'), `dashboard/${stateName} computed style with other system fonts`);
+  }
 });
 
 test('setup: no request of the seed ran into a rate limit', () => {
