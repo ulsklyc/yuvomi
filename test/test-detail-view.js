@@ -38,6 +38,8 @@ const reLiteral = (s) => s.replace(/[.*+?^${}()|[\]\\-]/g, (ch) => `\\${ch}`);
 const detailJs   = () => read('public/components/detail-view.js');
 const detailCss  = () => read('public/styles/detail-view.css');
 const modalJs    = () => read('public/components/modal.js');
+// Since phase 4, B3 the focus helpers live here; modal.js re-exports them.
+const dialogFocusTs = () => read('public/components/dialog-focus.ts');
 const calendarJs = () => read('public/pages/calendar.js');
 const tasksJs    = () => read('public/pages/tasks.js');
 const taskDetailJs = () => read('public/components/task-detail.js');
@@ -266,7 +268,8 @@ test('modal.js exportiert die Bausteine des Pane-Wechsels', async () => {
   const src = await modalJs();
   assert.match(src, /export function refreshDirtySnapshot\(/);
   assert.match(src, /export function mountFooter\(/);
-  assert.match(src, /export function focusFirstField\(/);
+  assert.match(src, /^export \{[^}]*\bfocusFirstField,[^}]*\} from '\/components\/dialog-focus\.ts';/m, 'modal.js reicht focusFirstField weiter');
+  assert.match(await dialogFocusTs(), /export function focusFirstField\(/);
   assert.match(src, /export function updateHeaderAction\(/);
 });
 
@@ -281,7 +284,7 @@ test('initialFocus ist rückwärtskompatibel voreingestellt', async () => {
 });
 
 test('nach dem Wechsel entscheidet die Zeigerfähigkeit über den Fokus', async () => {
-  const src = await modalJs();
+  const src = await dialogFocusTs();
   const fn = src.slice(src.indexOf('export function focusFirstField'));
   assert.match(fn, /\(pointer: coarse\)/, 'auf Fingergeräten kein Feldfokus');
   assert.match(fn, /modal-panel__title/, 'stattdessen der Panel-Kopf');
