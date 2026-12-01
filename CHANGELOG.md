@@ -34,6 +34,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   and the MCP bridge get their enums, bounds and `format: date` back. The server accepts exactly what
   it accepted before; what it takes beyond the documented values now stands in `x-accepts` next to
   the parameter.
+- **The availability routes check every request against the published API description.** This
+  is about your own API clients; the app sends nothing that is refused now. Under
+  `/api/v1/availability`, `PUT` with a `state` outside `available`/`busy`/`do_not_disturb`/`away`,
+  a `note` longer than 200 characters or not text, or an `expires_at` missing or not an
+  ISO-8601 UTC timestamp (`YYYY-MM-DDTHH:MM:SSZ`) still answers 400, now with `reason: validation`
+  and `fields` instead of its own sentence. `expires_at` being in the future and within 30 days is
+  still checked by the route itself and keeps its own sentence (`"expires_at must be in the
+  future."`, `"expires_at must be within 30 days from now."`), since that depends on when the
+  request is made, not on its shape.
 
 ### Fixed
 - **A quick-link save that finishes after you moved on no longer reopens the manager.** Saving a tile and then leaving the overview, opening another dialog or closing the form before the answer came opened the manager again on top of whatever you were doing. The overview still updates with the saved tile.
@@ -91,17 +100,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   turned into a frosted smear around the pill, in the colour of the current light or dark theme.
   The installed app now ends exactly at the bottom edge with this status bar, so the tab bar is
   fully visible without scrolling. Thanks to @nomi25home for the fix. (#2390)
-
-### Changed
-- **The availability routes check every request against the published API description.** This
-  is about your own API clients; the app sends nothing that is refused now. Under
-  `/api/v1/availability`, `PUT` with a `state` outside `available`/`busy`/`do_not_disturb`/`away`,
-  a `note` longer than 200 characters or not text, or an `expires_at` missing or not an
-  ISO-8601 UTC timestamp (`YYYY-MM-DDTHH:MM:SSZ`) still answers 400, now with `reason: validation`
-  and `fields` instead of its own sentence. `expires_at` being in the future and within 30 days is
-  still checked by the route itself and keeps its own sentence (`"expires_at must be in the
-  future."`, `"expires_at must be within 30 days from now."`), since that depends on when the
-  request is made, not on its shape.
 
 ## [2.97.0] - 2026-11-30
 
