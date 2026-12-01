@@ -624,6 +624,12 @@ export const RULES = [
   { rule: 'task-status', tag: 'TASK-STATUS', on: SERVER, selectors: [], code: true },
   { rule: 'german-text', tag: 'GERMAN-TEXT', on: ['server/routes/**', 'server/settings/**'], selectors: [], code: true },
   { rule: 'cal-upload-flag', tag: 'CAL-UPLOAD-FLAG', on: SERVER, selectors: [], code: true },
+  // Phase 3, P3: the template conventions of docs/frontend-templates.md (lit-html), hard from the
+  // start - the probe is their only user (scripts/oxlint-rules/lit-template.mjs).
+  { rule: 'lit-unsafe', tag: 'LIT-UNSAFE', on: ['public/**'], selectors: [], code: true },
+  { rule: 'lit-url', tag: 'LIT-URL', on: ['public/**'], selectors: [], code: true },
+  { rule: 'lit-esc', tag: 'LIT-ESC', on: ['public/**'], selectors: [], code: true },
+  { rule: 'lit-container', tag: 'LIT-CONTAINER', on: ['public/**'], selectors: [], code: true },
 ];
 
 const RIGHTS_RULES = ['rights-sql', 'rights-module', 'rights-row'];

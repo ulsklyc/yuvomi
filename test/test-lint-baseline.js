@@ -1075,6 +1075,39 @@ test('the MODAL-TOKEN fixture gives exactly its four marked calls, nothing in mo
   assert.deepEqual(found, marked);
 });
 
+test('the LIT-UNSAFE fixture gives exactly its eighteen marked imports, re-exports, HTML sinks and facades, nothing outside public/ (Phase 3, P3)', () => {
+  const { marked, found } = markedFixture('lit-unsafe', 'unsafe', 'LIT-UNSAFE');
+  assert.equal(marked.length, 18, 'the fixture marks the three unsafe directives, an alias, static.js, two re-exports, six HTML sink bindings (one after static text in the value, one spelled with a JavaScript escape, one in a function before the alias it uses) and six facades of lit (specifier, star, own name, exported const, default, an export before its alias)');
+  // Silent: repeat and live, a local function named like a directive, the name as a string, a
+  // textContent binding, `.innerHTML=` as text, an exported function that is not lit's, server/.
+  assert.deepEqual(found, marked);
+});
+
+test('the LIT-URL fixture gives exactly its thirty-nine marked bindings (Phase 3, P3)', () => {
+  const { marked, found } = markedFixture('lit-url', 'url', 'LIT-URL');
+  assert.equal(marked.length, 39, 'the fixture marks a bound <animate> values list for href, an attributeName that holds a character reference (decimal, hex, named), a function before the alias it uses (also through a chain), a parameter that shadows safeUrl, a static scheme outside the allowlist, JavaScript escapes read as lit reads them (cooked), static text the browser normalizes into a scheme (tab, newline, character reference, a space after safeUrl()), unquoted, quoted, spaced, property, svg, handler, second, srcset, animation (attributeName before and after), fake safeUrl, static text after safeUrl() (quoted and unquoted), a static prefix that does not fix the scheme, namespace, main-file and alias bindings');
+  // Silent: safeUrl() at the start, static text before the binding (a path, a query, a
+  // relative name), safeUrl() followed by a path or fragment, @click, other attributes, text and
+  // a comment or another attribute's value that only look like an attribute, a tag not lit's.
+  assert.deepEqual(found, marked);
+});
+
+test('the LIT-ESC fixture gives exactly its eight marked calls, nothing without lit-html (Phase 3, P3)', () => {
+  const { marked, found } = markedFixture('lit-esc', 'esc', 'LIT-ESC');
+  assert.equal(marked.length, 8, 'the fixture marks text, attribute, nested, member, conditional, namespace and alias bindings, and one in a function before the alias it uses');
+  // Silent: esc() outside a template, the raw value, a file without lit-html.
+  assert.deepEqual(found, marked);
+});
+
+test('the LIT-CONTAINER fixture gives exactly its eleven marked writers, nothing without lit-html (Phase 3, P3)', () => {
+  const { marked, found } = markedFixture('lit-container', 'container', 'LIT-CONTAINER');
+  assert.equal(marked.length, 11, 'the fixture marks calls and assignments on three containers, computed members, a field of the same class, through an alias (also one declared after its use) and a namespace of render');
+  // Silent: a host of its own beside a footer, reads, an insertion beside the container
+  // (beforebegin, afterend), a render() that is not lit's, the same
+  // spelling in another function or another class.
+  assert.deepEqual(found, marked);
+});
+
 test('the TX-DRIVER fixture gives exactly its marked lines, withTx with options stays under the async rules (phase 2, F6d)', () => {
   const dir = tempDir('yuvomi-tx-driver-fixture-');
   try {
