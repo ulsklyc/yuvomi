@@ -6,13 +6,20 @@
  *        nimmt in den nächsten Lauf mit, was der vorige hinterlassen hat.
  *        Dieser Test verfolgt die relativen Importe jeder Test-Suite und
  *        verlangt DB_PATH genau dort, wo db.js wirklich erreicht wird.
+ *        Ein berechneter Import (`import(file)`, `import(\`../server/x.js?n=${i}\`)`)
+ *        zaehlt mit (#3029: test:installer-schema oeffnete so die echte
+ *        yuvomi.db): ein Template mit festem Pfad vor `?` oder `${` wird
+ *        verfolgt (ein Verzeichnis davor mit allem darunter), `new URL('x',
+ *        import.meta.url)` ebenso; jedes andere Ziel ist unbekannt und zaehlt,
+ *        als erreiche es db.js. Blind: Code fuer einen Kindprozess (ein
+ *        Import in einem String), dessen Umgebung die Suite selbst uebergibt.
  * Ausführen: node --test test/test-db-isolation.js
  */
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, existsSync, writeFileSync, mkdtempSync, rmSync } from 'node:fs';
-import { dirname, resolve, relative, join } from 'node:path';
+import { readFileSync, existsSync, writeFileSync, mkdtempSync, rmSync, statSync, readdirSync } from 'node:fs';
+import { dirname, resolve, relative, join, sep } from 'node:path';
 import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 
@@ -34,23 +41,103 @@ const DYNAMIC_IMPORT = /\bimport\s*\(\s*['"](\.[^'"]+)['"]/g; // await import('.
  *   process.env dann zu spät käme.
  */
 function reachableFiles(entry, staticOnly = false) {
-  const patterns = staticOnly ? [STATIC_IMPORT] : [STATIC_IMPORT, DYNAMIC_IMPORT];
   const seen = new Set();
   const queue = [entry];
 
   while (queue.length) {
     const file = queue.pop();
-    if (seen.has(file) || !existsSync(file)) continue;
+    if (seen.has(file)) continue;
     seen.add(file);
-
-    const src = readFileSync(file, 'utf8');
-    for (const pattern of patterns) {
-      for (const match of src.matchAll(pattern)) {
-        queue.push(resolve(dirname(file), match[1]));
-      }
+    for (const next of edgesOf(file, staticOnly)) {
+      if (next === UNKNOWN) seen.add(UNKNOWN);
+      else queue.push(next);
     }
   }
   return seen;
+}
+
+/** @type {Map<string, (string | typeof UNKNOWN)[]>} Kanten je Datei und Art, einmal gelesen. */
+const EDGES = new Map();
+
+/**
+ * Wohin `file` importiert: relative statische (und dynamische) Ziele, ein Verzeichnis
+ * als alle Dateien darunter, berechnete Ziele einer Testdatei (UNKNOWN, wo offen).
+ * @param {string} file @param {boolean} staticOnly
+ */
+function edgesOf(file, staticOnly) {
+  const cacheKey = `${staticOnly}:${file}`;
+  const known = EDGES.get(cacheKey);
+  if (known) return known;
+  /** @type {(string | typeof UNKNOWN)[]} */
+  const edges = [];
+  if (!existsSync(file)) {
+    // nichts
+  } else if (statSync(file).isDirectory()) {
+    for (const name of readdirSync(file, { recursive: true })) {
+      if (/\.(m?js|ts)$/.test(String(name))) edges.push(join(file, String(name)));
+    }
+  } else {
+    const src = readFileSync(file, 'utf8');
+    const patterns = staticOnly ? [STATIC_IMPORT] : [STATIC_IMPORT, DYNAMIC_IMPORT];
+    for (const pattern of patterns) {
+      for (const match of src.matchAll(pattern)) edges.push(resolve(dirname(file), match[1]));
+    }
+    // Testcode: test/ und Dateien ausserhalb des Repos (die Fixtures dieser Suite im Temp-Verzeichnis).
+    if (!staticOnly && (file.startsWith(TEST_DIR) || !file.startsWith(ROOT + sep))) {
+      for (const { target } of computedImports(src)) {
+        if (target === UNKNOWN) edges.push(UNKNOWN);
+        else if (target) edges.push(resolve(dirname(file), target));
+      }
+    }
+  }
+  EDGES.set(cacheKey, edges);
+  return edges;
+}
+
+/** Ziel eines berechneten Imports, das der Verfolger nicht ausrechnen kann. */
+const UNKNOWN = Symbol('berechneter Import');
+const TEST_DIR = resolve(ROOT, 'test') + sep;
+const COMPUTED_IMPORT = /\bimport\s*\(\s*(?=[\w$`])([^\n]*)/g;
+
+/**
+ * Steht `index` in einem String? Ungerade Zahl von Backticks davor (Template ueber
+ * Zeilen), oder von ' bzw. " davor auf derselben Zeile. Grob, aber ein Import im
+ * String ist Code fuer einen Kindprozess, kein Import dieser Datei.
+ * @param {string} code @param {number} index @param {number[]} ticks - Stellen der Backticks
+ */
+function inString(code, index, ticks) {
+  if (ticks.filter((t) => t < index).length % 2 === 1) return true;
+  const line = code.slice(code.lastIndexOf('\n', index) + 1, index);
+  return ['\'', '"'].some((q) => (line.match(new RegExp(`(?<!\\\\)${q}`, 'g')) ?? []).length % 2 === 1);
+}
+
+/**
+ * Die berechneten Importe einer Testdatei, Kommentare ausgenommen, je mit Ziel:
+ * ein relativer Pfad (Datei oder Verzeichnis), UNKNOWN, oder null fuer Code
+ * eines Kindprozesses (`import(${...})` in einem String).
+ * @param {string} src
+ * @returns {{ index: number, target: string | typeof UNKNOWN | null }[]}
+ */
+function computedImports(src) {
+  const code = src
+    .replace(/\/\*[\s\S]*?\*\//g, (c) => c.replace(/[^\n]/g, ' '))
+    .replace(/^\s*\/\/.*$/gm, (c) => ' '.repeat(c.length));
+  const ticks = [...code.matchAll(/`/g)].map((t) => t.index);
+  return [...code.matchAll(COMPUTED_IMPORT)].map((m) => {
+    const arg = m[1];
+    if (arg.startsWith('${') || inString(code, m.index, ticks)) return { index: m.index, target: null };
+    const url = /^new URL\(\s*['"](\.[^'"]+)['"]\s*,\s*import\.meta\.url\s*\)/.exec(arg);
+    if (url) return { index: m.index, target: url[1] };
+    const tpl = /^`(\.[^`$?]*)(\?|\$\{)/.exec(arg);
+    if (tpl && (tpl[2] === '?' || tpl[1].endsWith('/'))) return { index: m.index, target: tpl[1] };
+    return { index: m.index, target: UNKNOWN };
+  });
+}
+
+/** Erreicht `entry` server/db.js, oder einen Import, dessen Ziel offen ist? */
+function reachesDb(entry) {
+  const seen = reachableFiles(entry);
+  return seen.has(DB_MODULE) || seen.has(UNKNOWN);
 }
 
 /** Statisch importierte Nachbardateien samt der Namen, die von dort kommen. */
@@ -123,9 +210,14 @@ function setsDbPathInTime(entry, seen = new Set()) {
   if (!from.length) return false;
   const first = Math.min(...from);
 
-  const loadPositions = [...src.matchAll(DYNAMIC_IMPORT)]
-    .filter((m) => reachableFiles(resolve(dirname(entry), m[1])).has(DB_MODULE))
-    .map((m) => m.index);
+  const loadPositions = [
+    ...[...src.matchAll(DYNAMIC_IMPORT)]
+      .filter((m) => reachesDb(resolve(dirname(entry), m[1])))
+      .map((m) => m.index),
+    ...computedImports(src)
+      .filter(({ target }) => target === UNKNOWN || (target && reachesDb(resolve(dirname(entry), target))))
+      .map(({ index }) => index),
+  ];
 
   return loadPositions.every((pos) => first < pos);
 }
@@ -155,7 +247,7 @@ test('jede Suite, die server/db.js lädt, setzt DB_PATH', () => {
     if (name !== 'test' && !name.startsWith('test:')) continue;
 
     for (const { segment, entry } of nodeInvocations(command)) {
-      if (!reachableFiles(entry).has(DB_MODULE)) continue;
+      if (!reachesDb(entry)) continue;
 
       // Zwei gleichwertige Wege: als Env-Prefix vor dem Aufruf, oder in der
       // Suite selbst gesetzt, bevor sie db.js lädt.
@@ -255,4 +347,30 @@ test('der Importverfolger erkennt db.js überhaupt', () => {
     reachableFiles(known).has(DB_MODULE),
     'test-holidays.js importiert server/db.js, der Verfolger sieht es aber nicht'
   );
+});
+
+test('der Verfolger sieht berechnete Importe (#3029)', () => {
+  const targets = (src) => computedImports(src).map(({ target }) => (target === UNKNOWN ? 'UNKNOWN' : target));
+  // So oeffnete test:installer-schema die echte yuvomi.db: das Ziel kommt aus einer Liste.
+  assert.deepEqual(targets('const mods = await Promise.all(files.map((f) => import(f)));'), ['UNKNOWN']);
+  assert.deepEqual(targets('await import(`../server/db.js?scenario=${++n}`);'), ['../server/db.js']);
+  assert.deepEqual(targets('await import(`../server/routes/${file}`);'), ['../server/routes/']);
+  assert.deepEqual(targets("await import(new URL('../server/db.js', import.meta.url));"), ['../server/db.js']);
+  // Code fuer einen Kindprozess und Kommentare zaehlen nicht.
+  assert.deepEqual(targets('const child = `const m = await import(auth);`;'), [null]);
+  assert.deepEqual(targets("spawn(node, ['-e', 'await import(process.env.X)']);"), [null]);
+  assert.deepEqual(targets('// import(file) nur im Kommentar\n/* import(x) */'), []);
+  // Ein unbekanntes Ziel zaehlt, als erreiche es db.js.
+  const dir = mkdtempSync(join(tmpdir(), 'yuvomi-dbguard-'));
+  try {
+    const suite = join(dir, 'computed.js');
+    writeFileSync(suite, 'for (const f of list) await import(f);\n');
+    assert.ok(reachesDb(suite), 'ein offenes Ziel zaehlt als db.js');
+    assert.strictEqual(setsDbPathInTime(suite), false, 'ohne DB_PATH');
+    const set = join(dir, 'computed-set.js');
+    writeFileSync(set, "process.env.DB_PATH = ':memory:';\nfor (const f of list) await import(f);\n");
+    assert.strictEqual(setsDbPathInTime(set), true, 'DB_PATH vor dem offenen Import');
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });
