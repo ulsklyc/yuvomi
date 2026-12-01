@@ -27,8 +27,10 @@ the guarantees are what did not change:
    SortableJS, libphonenumber) and `public/lucide.min.js` stay until phase 4 of the
    architecture roadmap moves them.
 4. **Markup is the DOM.** Pages build their markup with `insertAdjacentHTML`,
-   `replaceChildren()` and the DOM API, and user data goes through `esc()`. No virtual DOM, no
-   component framework, no `innerHTML` assignment.
+   `replaceChildren()` and the DOM API, and user data goes through `esc()`; a component may
+   instead draw with lit-html templates, which bind values without a markup string
+   ([docs/frontend-templates.md](docs/frontend-templates.md)). No virtual DOM, no component
+   framework, no `innerHTML` assignment.
 5. **The build is reproducible.** `npm run build` (Vite 8) turns `public/` into `dist/`, the
    same source gives the same bytes (checked on every pull request), and every release ships
    two attested artifacts, the container image and the `dist` tarball, so anyone can rebuild
@@ -544,7 +546,7 @@ without this repository's private tooling.
 - ES modules everywhere (`import`/`export`, never `require`)
 - Semicolons: **yes**
 - No `try/catch` around a whole route handler: Express 5 passes a rejected promise on to the central error handler. Catch only to translate an error you know into a 4xx, or to clean up
-- No dynamic code execution. Never write user data directly into an HTML string - use `esc()` from `public/utils/html.js` in template literals, or DOM API (`createElement`, `textContent`). Use `insertAdjacentHTML` to append HTML fragments, `replaceChildren()` to replace content. Direct `innerHTML` and `outerHTML` assignments are rejected by `npm run lint` (see [Linting](#linting)); `npm test` checks the same hard rules through `test:lint-baseline`.
+- No dynamic code execution. Never write user data directly into an HTML string - use `esc()` from `public/utils/html.js` in template literals, or DOM API (`createElement`, `textContent`). Use `insertAdjacentHTML` to append HTML fragments, `replaceChildren()` to replace content. A lit-html template binds values instead and never takes `esc()` or an unsafe directive ([docs/frontend-templates.md](docs/frontend-templates.md)). Direct `innerHTML` and `outerHTML` assignments are rejected by `npm run lint` (see [Linting](#linting)); `npm test` checks the same hard rules through `test:lint-baseline`.
 - Hyphens, not dashes: write `-`, never `—` or `–`. This holds for text people read rather than execute: the READMEs, the CHANGELOG, commit messages, UI strings and locale values. `npm run test:readme-consistency` enforces it for `README.md` and `README.de.md`; everywhere else it is on you. Existing code comments on `main` are inconsistent about this and are deliberately left alone, so `git grep` is not a reliable guide here.
 
 ### Frontend
