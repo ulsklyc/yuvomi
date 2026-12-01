@@ -20,6 +20,7 @@ import assert from 'node:assert/strict';
 import { readFile, readdir } from 'node:fs/promises';
 import { readFileSync } from 'node:fs';
 import { isPrecachedSource } from './dist-build.js';
+import { pageSourceFiles } from './page-files.js';
 
 const read = (path) => readFile(new URL(`../${path}`, import.meta.url), 'utf8');
 
@@ -1298,10 +1299,9 @@ test('R19: Bearbeiten ist ueberall der eine Primaerknopf am Ende des Fusses', as
 // Aussage (Marken-, Kalenderfarbe), nie nur den Modulton - wie seit R18 bei
 // Geburtstagen und Terminen.
 test('R20: keine Leseansicht zieht einen Farbstreifen im blossen Modulton', async () => {
-  const { readdirSync } = await import('node:fs');
   const dir = new URL('../public/pages/', import.meta.url);
   const hits = [];
-  for (const file of readdirSync(dir).filter((f) => /\.(js|ts)$/.test(f))) {
+  for (const file of pageSourceFiles()) {
     const src = readFileSync(new URL(file, dir), 'utf8');
     for (const m of src.matchAll(/accentColor:\s*'var\(--module-[a-z-]+\)'/g)) hits.push(`${file}: ${m[0]}`);
   }

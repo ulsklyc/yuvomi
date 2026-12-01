@@ -492,8 +492,14 @@ const moduleCache = new Map();
 // (#yuvomi-page-urls, scripts/build/vite-plugins.ts), damit das Vorwaermen
 // (`modulepreload`) die gebaute Datei trifft. Ein Pfad ohne Loader ist ein
 // Drittmodul unter /api/v1/modules/assets/ und laedt wie bisher.
+// Phase 4, B4 (Entscheidung E1): eine Seite ist `pages/<modul>.js` oder der
+// Ordner `pages/<modul>/` mit `index.ts` als einzigem Einstieg (die Route nennt
+// dann '/pages/<modul>/index.ts'); Teile im Ordner laedt die Seite selbst per
+// `import()`, sie sind privat (depcruise page-private). Kein Modul steht in
+// beiden Formen (test:page-folders). Nach der letzten Seite faellt die erste
+// Form aus der Liste.
 // --------------------------------------------------------
-const PAGE_LOADERS = import.meta.glob('./pages/*.js');
+const PAGE_LOADERS = import.meta.glob(['./pages/*.js', './pages/*/index.ts']);
 
 /** @type {Record<string, string> | null} */
 let _pageUrls = null;

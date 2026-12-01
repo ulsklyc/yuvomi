@@ -25,6 +25,7 @@ import assert from 'node:assert/strict';
 global.HTMLElement = class HTMLElement {};
 
 const { foldSearchItem, installPopoverMenus, pageToolsMenuHtml, popoverMenuHtml, showPopoverMenuAt } = await import('../public/utils/popover-menu.js');
+const { pageSourceFiles } = await import('./page-files.js');
 
 /** Kleinstes Element, das die Selektorwege des Moduls bedient. */
 function el(selector, attrs = {}) {
@@ -399,11 +400,11 @@ test('R16: ein Werkzeug des Kopfs antwortet als Menue-Eintrag UND als direkter K
   // Klick ueber den Helfer. Ein `closest('.popover-menu__item[data-action...')`
   // mit vollem Namen oder ganz ohne trifft den direkten Knopf nie; ein
   // Praefix-Selektor (`^=`) gehoert einem Zeilenmenue und bleibt erlaubt.
-  const { readFileSync, readdirSync } = await import('node:fs');
+  const { readFileSync } = await import('node:fs');
   const dir = new URL('../public/pages/', import.meta.url);
   const offenders = [];
   let carriers = 0;
-  for (const file of readdirSync(dir).filter((name) => /\.(js|ts)$/.test(name))) {
+  for (const file of pageSourceFiles()) {
     const src = readFileSync(new URL(file, dir), 'utf8');
     if (!/pageToolsMenuHtml\(/.test(src)) continue;
     carriers += 1;
