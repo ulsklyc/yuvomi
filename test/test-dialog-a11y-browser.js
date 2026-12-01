@@ -18,7 +18,10 @@
  *    critical) und liegt nicht in der Tab-Folge: Vorschau und Stift oeffnen ihn.
  * 3. Der Erstfokus in "Mitglied bearbeiten" liegt auf dem Benutzernamen. Vorher
  *    lag er auf dem versteckten Datei-Input, den `.sr-only:focus-visible` als
- *    Streifen ueber dem Dialogkopf sichtbar machte.
+ *    Streifen ueber dem Dialogkopf sichtbar machte. *
+ * 4. The quick-links manager and its form (Phase 3, criterion K8): axe with the
+ *    WCAG 2.1 A/AA rules finds nothing in either panel, on desktop and mobile.
+ *    The baseline the lit-html probe is measured against.
  */
 
 import { test, before, beforeEach, after } from 'node:test';
@@ -197,4 +200,45 @@ for (const dialog of PHOTO_DIALOGS) {
       }
     });
   }
+}
+
+/*
+ * THE QUICK-LINKS DIALOGS (Phase 3, K8). The manager behind the quick-link row
+ * and its form, opened the way the dashboard tile opens them (dynamic import of
+ * the module), with two links created through the API so the list carries
+ * handles and edit buttons. axe runs the WCAG 2.1 A/AA rules on each panel.
+ */
+const WCAG = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'];
+
+/** @param {import('puppeteer').Page} page @param {string} selector */
+async function axeViolations(page, selector) {
+  await page.evaluate(AXE_SOURCE);
+  return page.evaluate(async (sel, tags) => {
+    const result = await /** @type {any} */ (window).axe.run(document.querySelector(sel), { runOnly: { type: 'tag', values: tags } });
+    return result.violations.map((/** @type {any} */ v) => `${v.id} (${v.impact}): ${v.nodes.map((/** @type {any} */ n) => n.target.join(' ')).join(', ')}`);
+  }, selector, WCAG);
+}
+
+for (const device of ['desktop', 'mobile']) {
+  test(`quick links ${device}: manager and form pass axe (WCAG 2.1 A/AA)`, async () => {
+    const page = await openPage(harness, { device, locale: 'en' });
+    try {
+      await page.evaluate(async (apiPath, modulePath) => {
+        const { api } = await import(apiPath);
+        for (const name of ['Router', 'NAS']) await api.post('/quick-links', { name, url: `https://${name.toLowerCase()}.example`, visibility: 'all' });
+        const { openQuickLinksManager } = await import(modulePath);
+        await openQuickLinksManager({ onChange: () => {} });
+      }, '/api.js', '/components/quick-links-manager.js');
+      await page.waitForSelector('#shared-modal-overlay #quick-link-manage-list [data-sortable-handle]');
+      await new Promise((r) => setTimeout(r, 300));
+      assert.deepEqual(await axeViolations(page, '#shared-modal-overlay .modal-panel'), [], 'manager');
+
+      await page.$eval('#shared-modal-overlay #quick-link-add', (el) => /** @type {HTMLElement} */ (el).click());
+      await page.waitForSelector('#shared-modal-overlay .quick-link-form');
+      await new Promise((r) => setTimeout(r, 300));
+      assert.deepEqual(await axeViolations(page, '#shared-modal-overlay .modal-panel'), [], 'form');
+    } finally {
+      await page.close();
+    }
+  });
 }

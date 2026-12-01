@@ -155,15 +155,19 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
-  # DIE EINZIGE BROWSER-SUITE IN DER CI (Entscheidung vom 23.9.2026). Die uebrigen
-  # Browser-Suiten haengen an `test:document-guards` und laufen nur von Hand (rund
-  # 80 Minuten, docs/test-suites.md). test:fasting-browser lief genauso und war seit
-  # 05e6ef250 in 4 von 15 Journal-Tests rot, ohne dass es jemand sah. Sie braucht
-  # allein rund 7 Minuten und laeuft deshalb hier als eigener Job, parallel zu den
-  # Tests. Eine Node-Version reicht: die Suite misst das Dokument im Browser, nicht
-  # die Laufzeit; 24.x ist die des Images. Chromium bringt `npm ci` mit (puppeteer,
-  # freigegeben unter `allowScripts` in package.json), der Harness startet es
-  # headless mit --no-sandbox (test/document-guards-harness.js).
+  # THE BROWSER JOB OF CI. The other browser suites hang in `test:document-guards`
+  # and run by hand only (about 80 minutes, docs/test-suites.md). Since 23.9.2026
+  # test:fasting-browser runs here: it was red in 4 of 15 journal tests since
+  # 05e6ef250 without anyone seeing it. It takes about 7 minutes alone and runs as
+  # its own job, in parallel with the tests. Since Phase 3 (renderer probe, plan
+  # decision E3) the same job also runs the probe suites: test:quick-links-browser
+  # (the quick-links manager, the editor the probe rebuilds) and
+  # test:component-harness (one module in an empty page). The job keeps its name
+  # because branch protection requires "Fasting browser suite (Node.js 24.x)".
+  # One Node version is enough: the suites measure the document in the browser,
+  # not the runtime; 24.x is the one of the image. Chromium comes with `npm ci`
+  # (puppeteer, allowed under `allowScripts` in package.json), the harness starts
+  # it headless with --no-sandbox (test/document-guards-harness.js).
   fasting-browser:
     name: Fasting browser suite (Node.js 24.x)
     runs-on: ubuntu-latest
@@ -189,6 +193,11 @@ jobs:
 
       - name: Run the fasting browser suite
         run: npm run test:fasting-browser
+
+      # The suites rebuild the test layout first (their `pretest:` scripts), so
+      # each step stands on its own.
+      - name: Run the renderer probe browser suites
+        run: npm run test:quick-links-browser && npm run test:component-harness
 
   # Restore-Drill (Phase 1b, Abschnitt B): jede Korpus-DB der Releases ueber den
   # echten Restore-Weg einspielen und auf den Kopf DIESES Stands migrieren - eine
