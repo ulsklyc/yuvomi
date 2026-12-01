@@ -1732,11 +1732,11 @@ test('Wand-Display: familyStatuses zeigt den Status, nie die Notiz (#1591)', asy
   `).run(ANNA);
 
   const memberWall = await overview(ANNA);
-  const annaMember = memberWall.familyStatuses.find((s) => s.user_id === ANNA);
+  const annaMember = memberWall.familyStatuses.find((/** @type {{ user_id: number }} */ s) => s.user_id === ANNA);
   assert.equal(annaMember?.note, 'In a call with the bank', 'Mitglied sieht die Notiz');
 
   const displayWall = await asCoupledDisplay(() => overview(DISPLAY));
-  const annaDisplay = displayWall.familyStatuses.find((s) => s.user_id === ANNA);
+  const annaDisplay = displayWall.familyStatuses.find((/** @type {{ user_id: number }} */ s) => s.user_id === ANNA);
   assert.equal(annaDisplay?.state, 'busy', 'Wand zeigt den Zustand');
   assert.equal(annaDisplay?.note, undefined, 'Wand zeigt die Notiz nicht (#1591)');
   assert.ok(!JSON.stringify(displayWall).includes('In a call with the bank'), 'Freitext erreicht die Wand nirgendwo');

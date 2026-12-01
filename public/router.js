@@ -1185,11 +1185,11 @@ function refreshThemeColorForTheme() {
 // eigenen Zeile auf der Familien-Kachel, von jeder Seite aus erreichbar.
 async function openOwnAvailabilityModal() {
   if (!routerState.currentUser) return;
-  const userId = routerState.currentUser.id;
+  const userId = /** @type {{ id: number }} */ (routerState.currentUser).id;
   let currentAvail = null;
   try {
     const { data } = await api.get('/availability');
-    currentAvail = data?.find((a) => a.user_id === userId) ?? null;
+    currentAvail = data?.find((/** @type {{ user_id: number }} */ a) => a.user_id === userId) ?? null;
   } catch { /* ohne Vorbesetzung oeffnen - PUT/DELETE pruefen ohnehin serverseitig */ }
   const { openAvailabilityModal } = await import('/pages/dashboard.js');
   openAvailabilityModal(userId, currentAvail, refreshCurrentRoute);

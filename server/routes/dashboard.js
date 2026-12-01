@@ -427,10 +427,10 @@ router.get('/', validateRequest(), (req, res) => {
 
   // Verfuegbarkeitsstatus je Mitglied fuer die Familien-Kachel (#1591). Kein
   // Modul-Gate: der Status gehoert der Person, nicht dem Family-Modul.
-  Object.assign(result, familyStatusesOverviewSlice(d, rowsReader, overviewCtx, {}, runSlice));
+  const statusSlice = familyStatusesOverviewSlice(d, rowsReader, overviewCtx, {}, runSlice);
   // Die Wand zeigt den Status nur lesend und ohne Notiz (#1591, Review): eine
   // Notiz ist Freitext und die Wand steht in einem gemeinsamen Raum.
-  Object.assign(result, { familyStatuses: wallFamilyStatuses(result.familyStatuses, wallAudience) });
+  Object.assign(result, { familyStatuses: wallFamilyStatuses(statusSlice.familyStatuses, wallAudience) });
 
   // DIE HAUSHALTSFASSUNG (#1817): von der leeren Fassung aus, nur was die Wand
   // zeichnet. Hier, hinter jeder Abfrage - ein Block, den jemand oben ergaenzt,

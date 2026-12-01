@@ -2767,7 +2767,7 @@ function renderFamilyWidget(users, data, { manageHref = null, size = '1x2' } = {
   // kommen vom Server; der Client prueft kein Verfallsdatum mehr.
   const availByUser = new Map(
     (Array.isArray(data?.familyStatuses) ? data.familyStatuses : [])
-      .map((r) => [r.user_id, r])
+      .map((/** @type {AvailabilityRow} */ r) => [r.user_id, r])
   );
   // Eigene Termine je Mitglied (#1449): die Liste der Kachel ist bei fuenf
   // Kommenden gedeckelt und traegt deren „nur meine". Ein aelterer Server ohne
@@ -2825,7 +2825,7 @@ function renderFamilyWidget(users, data, { manageHref = null, size = '1x2' } = {
       parts.push(esc(avail.note ? `${stateLabel}: ${avail.note}` : stateLabel));
     } else {
       if (mine.nextToday) parts.push(familyEventLabel(mine.nextToday, todayKey));
-      const myShift = scheduleEntriesToday.find((entry) => Number(entry.user_id) === Number(u.id) && entry.shift_type);
+      const myShift = scheduleEntriesToday.find((/** @type {{ user_id: number, shift_type?: string }} */ entry) => Number(entry.user_id) === Number(u.id) && entry.shift_type);
       if (myShift) parts.push(esc(shiftTypeLabel(myShift.shift_type)));
     }
     const open = openByUser.get(u.id) ?? 0;
@@ -2929,6 +2929,12 @@ function renderFamilyWidget(users, data, { manageHref = null, size = '1x2' } = {
 // STATUS-DIALOG (#1591): eigenen Verfuegbarkeitsstatus setzen oder loeschen.
 // Vier States, optionale Notiz, Ablaufdauer-Auswahl. Geoeffnet aus der
 // Familien-Kachel (data-avail-set) und aus dem Konto-Menue (router.js).
+/**
+ * @typedef {{ user_id?: number, state: string, note?: string | null, expires_at?: string }} AvailabilityRow
+ * @param {number} userId
+ * @param {AvailabilityRow | null} currentAvail
+ * @param {() => unknown} [refresh]
+ */
 export async function openAvailabilityModal(userId, currentAvail, refresh) {
   const STATES = ['available', 'busy', 'do_not_disturb', 'away'];
   const DURATIONS = [
@@ -2939,6 +2945,7 @@ export async function openAvailabilityModal(userId, currentAvail, refresh) {
     { key: 'avail1w' },
   ];
 
+  /** @param {string} key */
   function expiresAt(key) {
     const now = new Date();
     if (key === 'avail1h') return new Date(now.getTime() + 60 * 60 * 1000);
@@ -2989,6 +2996,7 @@ export async function openAvailabilityModal(userId, currentAvail, refresh) {
     title: t('dashboard.availTitle'),
     size: 'sm',
     content,
+    /** @param {HTMLElement} panel */
     onSave(panel) {
       panel.querySelector('[data-action="cancel"]')?.addEventListener('click', () => closeModal({ force: true }));
       panel.querySelector('[data-action="clear"]')?.addEventListener('click', async () => {
@@ -3001,9 +3009,9 @@ export async function openAvailabilityModal(userId, currentAvail, refresh) {
       });
       panel.querySelector('#avail-form')?.addEventListener('submit', async (e) => {
         e.preventDefault();
-        const state = panel.querySelector('[name="avail-state"]:checked')?.value;
-        const note = panel.querySelector('[name="avail-note"]')?.value?.trim() || null;
-        const durKey = panel.querySelector('[name="avail-duration"]')?.value ?? 'avail1h';
+        const state = /** @type {HTMLInputElement | null} */ (panel.querySelector('input[name="avail-state"]:checked'))?.value;
+        const note = /** @type {HTMLInputElement | null} */ (panel.querySelector('input[name="avail-note"]'))?.value?.trim() || null;
+        const durKey = /** @type {HTMLSelectElement | null} */ (panel.querySelector('select[name="avail-duration"]'))?.value ?? 'avail1h';
         const exp = expiresAt(durKey);
         const expires_at = exp.toISOString().replace(/\.\d{3}Z$/, 'Z');
         const dialog = captureModalContext();
@@ -9572,18 +9580,18 @@ function wireLinks(container, refresh, { editing = false, user = null, signal = 
   // Eigene Familien-Kachel-Zeile: Klick oeffnet den Status-Dialog (#1591).
   // Nur die Zeile der eingeloggten Person - die anderen sind nur lesbar.
   if (!editing && user) {
-    const escId = globalThis.CSS?.escape ? CSS.escape(String(user.id)) : String(user.id).replace(/["\\]/g, '\\$&');
-    const selfRow = container.querySelector(`[data-avail-set="${escId}"]`);
+    // A user id is a number: it needs no CSS escaping inside the attribute selector.
+    const ownId = Number(/** @type {{ id: number }} */ (user).id);
+    const selfRow = /** @type {HTMLElement | null} */ (container.querySelector(`[data-avail-set="${ownId}"]`));
     if (selfRow) {
-      const currentAvail = selfRow.querySelector('.family-widget-avatar[data-avail]')
-        ? { state: selfRow.querySelector('.family-widget-avatar[data-avail]').dataset.avail }
-        : null;
+      const availAvatar = /** @type {HTMLElement | null} */ (selfRow.querySelector('.family-widget-avatar[data-avail]'));
+      const currentAvail = availAvatar ? { state: String(availAvatar.dataset.avail) } : null;
       selfRow.style.cursor = 'pointer';
       selfRow.setAttribute('role', 'button');
       selfRow.setAttribute('tabindex', '0');
-      selfRow.addEventListener('click', () => openAvailabilityModal(user.id, currentAvail, refresh));
+      selfRow.addEventListener('click', () => openAvailabilityModal(ownId, currentAvail, refresh));
       selfRow.addEventListener('keydown', (e) => {
-        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openAvailabilityModal(user.id, currentAvail, refresh); }
+        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openAvailabilityModal(ownId, currentAvail, refresh); }
       });
     }
   }
