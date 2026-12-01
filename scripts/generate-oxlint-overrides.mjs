@@ -509,7 +509,7 @@ const DB_HOME = ['server/services/**', 'server/authorize/**'];
 // by page; a new call is red. modal.js, where both are defined, is the exception.
 // Blind: a call through an alias that is not one of the two names (`const current =
 // isModalContextCurrent`), a computed member (`modal['captureOpenContext']`).
-const MODAL_TOKEN = 'MODAL-TOKEN: a dialog that opens or closes after an answer takes the dialog signal of components/modal.js (onSave(panel, { signal }), beginModalOpen()), not the token captureOpenContext()/isModalContextCurrent(). The baseline only sinks: Phase 4 migrates pages to the dialog signal.';
+const MODAL_TOKEN = 'MODAL-TOKEN: a dialog that opens or closes after an answer takes the dialog handle of components/modal.js (openModal() returns { signal, close(), isOpen() }; onSave(panel, { signal }); beginModalOpen() before it opens), not the token captureOpenContext()/isModalContextCurrent(). The baseline only sinks: Phase 4 migrates pages to the dialog handle.';
 const MODAL_TOKEN_NAMES = '/^(captureOpenContext|isModalContextCurrent)$/';
 const MODAL_TOKEN_SELECTORS = [
   { selector: `CallExpression[callee.type='Identifier'][callee.name=${MODAL_TOKEN_NAMES}]`, message: MODAL_TOKEN },

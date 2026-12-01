@@ -217,11 +217,12 @@ function _context(controller) {
  * Seite fragt sie selbst nur fuer das, was AN DIESEM DIALOG haengt (etwa den
  * Fokus nach dem Schliessen zurueckzutragen).
  */
+/** @param {{ overlay?: Element | null } | null | undefined} context */
 export function isOwnModalOpen(context) {
   // Schliessend zaehlt nicht als offen: activeOverlay zeigt bis _doClose()
   // noch auf den Knoten, waehrend er schon ausfaehrt - der Nutzer hat ihn
   // dann bewusst zugemacht, und nichts soll ihn danach neu aufbauen (Codex an #2021).
-  return Boolean(context?.overlay) && context.overlay === activeOverlay && modalState !== 'closing';
+  return Boolean(context?.overlay) && context?.overlay === activeOverlay && modalState !== 'closing';
 }
 
 /**
@@ -2303,6 +2304,21 @@ function _afterNextPaint(fn) {
  */
 
 /**
+ * What openModal() returns (phase 4, B3, decision E2): the handle of THIS dialog.
+ * - `signal` is the one `content`, `mount` and `onSave` get: it aborts when the
+ *   dialog closes, is replaced or its page goes.
+ * - `close(opts)` closes this dialog and no other, like closeModal({ context })
+ *   (#1997): a replaced dialog leaves the newer one open, a dialog parked under a
+ *   question closes when it comes back; without `force` it asks before it throws
+ *   away changes. Resolves like closeModal().
+ * - `isOpen()` is true while this dialog is the open one, not while it closes.
+ * Successor of captureModalContext()/isOwnModalOpen()/closeModal({ context }) for a
+ * caller that opened the dialog itself; the token API stays until the last page
+ * moved (MODAL-TOKEN).
+ * @typedef {{ signal: AbortSignal, close: (opts?: { force?: boolean }) => Promise<boolean>, isOpen: () => boolean }} DialogHandle
+ */
+
+/**
  * @typedef {object} ModalOptions
  * @property {string} [title]
  * @property {string | ((lifecycle: DialogLifecycle) => string)} [content]
@@ -2324,7 +2340,10 @@ function _afterNextPaint(fn) {
  * @property {boolean} [staged]
  */
 
-/** @param {ModalOptions} [options] */
+/**
+ * @param {ModalOptions} [options]
+ * @returns {DialogHandle}
+ */
 export function openModal({
   title, content = '', mount, onSave, onDelete, onClose, size = 'md',
   initialFocus = 'first-field', headerAction = null, dirtyGuard = true,
@@ -2591,6 +2610,22 @@ export function openModal({
   }
 
   modalState = 'open';
+  return _handleOf(/** @type {Element} */ (activeOverlay), dialogController.signal);
+}
+
+/**
+ * The handle of one dialog (DialogHandle). It holds the node, not a copy of the
+ * state: a question that parks the dialog and gives it back keeps it the same.
+ * @param {Element} overlay @param {AbortSignal} signal
+ * @returns {DialogHandle}
+ */
+function _handleOf(overlay, signal) {
+  const context = { overlay };
+  return Object.freeze({
+    signal,
+    close: ({ force = false } = {}) => closeModal({ force, context: /** @type {any} */ (context) }),
+    isOpen: () => isOwnModalOpen(context),
+  });
 }
 
 /**
