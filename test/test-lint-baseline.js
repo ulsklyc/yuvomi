@@ -60,10 +60,13 @@ const DEPCRUISE = join(REPO, 'node_modules', 'dependency-cruiser', 'bin', 'depen
 const DEPCRUISE_CONFIG = join(REPO, '.dependency-cruiser.mjs');
 const KNIP = join(REPO, 'node_modules', 'knip', 'bin', 'knip.js');
 const CONFIG = JSON.parse(readFileSync(join(REPO, '.oxlintrc.json'), 'utf8'));
-const HARD_RULES = ['HTML-STRING-WRITE', 'TX-ASYNC-FN', 'TX-AWAIT-INSIDE', 'CHANNEL-SEND', 'PUSH-SEND',
-  'push-service-importers', 'web-push-only-in-push-service', 'channel-delivery-importers', 'providers-only-in-channel-delivery',
-  'RIGHTS-MODULE', 'rights-only-through-authorize', 'authorize-not-to-db', 'settings-is-a-leaf',
-  'blanket-disable', 'disable-no-restricted-syntax', 'SYNC-ONLY', 'TX-DRIVER', 'DOC-CONTENT'];
+// The hard keys come from the script itself: a second copy of the list here drifted
+// (HOUSEHOLD-ZONE was hard in the script and missing here).
+const HARD_KEYS = (() => {
+  const src = readFileSync(join(REPO, 'scripts', 'check-lint-baseline.ts'), 'utf8');
+  const body = src.match(/^const HARD = new Set\(\[([\s\S]*?)^\]\);/m)?.[1] ?? '';
+  return new Set([...body.replace(/\/\/.*$/gm, '').matchAll(/'([^']+)'/g)].map((m) => m[1]));
+})();
 
 /** The real rule set for a directory outside the repo: no fixture ignore, plugin by absolute URL. */
 function portableConfig() {
@@ -1336,13 +1339,14 @@ test('the real lint-baseline.json is sorted, has no hard rule and names only exi
   const baseline = JSON.parse(readFileSync(join(REPO, 'lint-baseline.json'), 'utf8'));
   const keys = Object.keys(baseline);
   assert.ok(keys.length > 0, 'empty baseline');
+  assert.ok(HARD_KEYS.size >= 19 && HARD_KEYS.has('oxlint/no-restricted-syntax/HOUSEHOLD-ZONE'), `hard keys not read from the script: ${HARD_KEYS.size}`);
   assert.deepEqual(keys, [...keys].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0)), 'keys not sorted');
   const stale = [];
   for (const key of keys) {
     const [file, rule] = key.split('\t');
     assert.match(rule, /^(oxlint|directive|depcruise|knip)\/[\w/-]+$/, `key without a tool and rule: ${key}`);
     assert.ok(Number.isInteger(baseline[key]) && baseline[key] > 0, `count invalid: ${key}`);
-    assert.ok(!HARD_RULES.some((h) => rule.endsWith(`/${h}`)), `hard rule in the baseline: ${key}`);
+    assert.ok(!HARD_KEYS.has(rule), `hard rule in the baseline: ${key}`);
     assert.ok(!file.includes('/vendor/') && !file.startsWith('test/fixtures/lint/'), `excluded file in the baseline: ${file}`);
     if (!existsSync(join(REPO, file))) stale.push(file);
   }
