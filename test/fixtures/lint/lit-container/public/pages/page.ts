@@ -11,6 +11,11 @@ body.insertAdjacentHTML('beforeend', '<p></p>'); // container-3
 body.textContent = ''; // container-4
 panel.body.appendChild(document.createElement('i')); // container-5
 body.innerText = ''; // container-6
+body['textContent'] = ''; // container-9
+body['append'](document.createElement('i')); // container-10
+// Silent: beside the container, not in it.
+body.insertAdjacentElement('afterend', document.createElement('i'));
+body.insertAdjacentHTML('beforebegin', '<i></i>');
 
 // Silent: an own element beside lit's content, a read, an element that is no container.
 const host = document.createElement('div');

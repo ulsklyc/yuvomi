@@ -28,6 +28,12 @@ export const red = [
   h`<a href=${safeUrl(link.name)}x:y>x</a>`, // url-20
   h`<a href="\n${link.url}">x</a>`, // url-21
   h`<a \x68ref=${link.url}>x</a>`, // url-22
+  h`<a href="jav\tascript:${link.url}">x</a>`, // url-23
+  h`<a href="&#106;ava${link.url}">x</a>`, // url-24
+  h`<a href="${safeUrl(link.name)}\t:alert(1)">x</a>`, // url-25
+  h`<a href="${safeUrl(link.name)} javascript:alert(1)">x</a>`, // url-26
+  h`<a href="ja\nva${link.url}">x</a>`, // url-27
+  h`<a href="javascript:${link.name}">x</a>`, // url-28
 ];
 
 function fakeSafeUrl(value: string) { return value; }
@@ -52,4 +58,7 @@ export const silent = [
   h`<a href="a/${link.name}">x</a>`,
   h`<a href="${safeUrl(link.icon)}#${link.name}">x</a>`,
   h`<!-- <a href=${link.name}> --><i></i>`,
+  h`<a href="${safeUrl(link.icon)} ">x</a>`,
+  h`<a href="https://example.test/${link.name}">x</a>`,
+  h`<a href="mailto:${link.name}">x</a>`,
 ];

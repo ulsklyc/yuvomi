@@ -30,12 +30,14 @@
  *          value is text, and an HTML sink is red wherever the binding sits in its value.
  *          LIT-URL takes safeUrl() only as imported from utils/safe-url and reads the whole
  *          value: a binding at its start (after spaces too) goes through safeUrl(), and only a
- *          path, query or fragment may follow it (`${safeUrl(x)}:y` makes a scheme of a relative
- *          "javascript"); static text before a binding must decide the scheme (`java${x}` does
- *          not); a second binding right after safeUrl() is red; srcset; the to/values/from/by of
+ *          path, query or fragment may follow it directly (`${safeUrl(x)}:y` or `\t:y` makes a
+ *          scheme of a relative "javascript"); static text before a binding must decide the
+ *          scheme, by an allowlist (http, https, mailto, tel, or a relative start), never by a
+ *          pattern of bad schemes (`java${x}`, `jav\tascript:`, `&#106;ava` are red); a second binding right after safeUrl() is red; srcset; the to/values/from/by of
  *          an <set>/<animate> whose static attributeName is href, before or after it.
  *          LIT-CONTAINER compares elements, not spellings: the root of the expression resolves
- *          through scope analysis to its variable, `this` to its class.
+ *          through scope analysis to its variable, `this` to its class; a computed member
+ *          (`el['textContent']`) is a writer, an insertion beside it (beforebegin, afterend) not.
  *          Files that do not import lit-html are never read by LIT-URL, LIT-ESC and LIT-CONTAINER.
  * Blind:   LIT-URL: an attributeName that is itself bound; a write outside the template text (a
  *          directive or ref() callback calling setAttribute, `el.href = v`); `style=${...}`
@@ -63,12 +65,18 @@ const ANIMATION_VALUE = /^(to|values|from|by)$/i;
 const ANIMATED_HREF = /^\s*(?:xlink:)?href\s*$/i;
 const HANDLER_ATTRIBUTE = /^on[a-z]+$/i;
 const HTML_SINK = /^(\.(?:innerHTML|outerHTML)|\.?srcdoc)$/i;
-// A URL value whose static start is only scheme characters lets the next binding finish the
-// scheme (`java${x}`); anything else (a path, a query, a fixed scheme) has decided it.
-const OPEN_SCHEME = /^[a-z][a-z0-9+.-]*$/i;
-// After a URL from safeUrl() only a path, query or fragment may follow: `${safeUrl(x)}:y`
-// turns a relative "javascript" into a scheme.
-const SAFE_SUFFIX = /^[/?#\s]/;
+// Static text before a binding decides the scheme only in two shapes: a fixed scheme from this
+// list, or a relative reference whose first delimiter (/ ? #) follows nothing but scheme
+// characters. An allowlist, not a pattern of what is bad: the browser drops tab, CR and LF in a
+// URL and decodes character references, so `jav\tascript:` and `&#106;ava` are `javascript`;
+// both fall out of it (a tab or `&` is neither a scheme character nor a delimiter), as does
+// `java${x}`.
+const FIXED_SCHEME = /^(?:https?|mailto|tel):/i;
+const RELATIVE_START = /^[a-z0-9+.-]*[/?#]/i;
+// After a URL from safeUrl() only a path, query or fragment may follow (`${safeUrl(x)}:y`,
+// `${safeUrl(x)}\t:y` turn a relative "javascript" into a scheme), or whitespace that ends the
+// value (the parser trims it).
+const SAFE_SUFFIX = /^[/?#]/;
 const UNSAFE_MODULE = /^lit-html\/(?:static\.js|directives\/unsafe-(?:html|svg|mathml)\.js)$/;
 const LIT_MODULE = /^lit-html(?:\/|$)/;
 // The modules that export lit's tags and render(): the package root and its main file.
@@ -334,7 +342,9 @@ export const litUrl = {
           const start = parts[first];
           if (typeof start === 'string') {
             const next = parts[first + 1];
-            if (typeof next === 'number' && OPEN_SCHEME.test(start.trim())) report(next, `the static text "${start.trim()}" before this binding does not fix the scheme of ${value.attr}; the value can finish it (javascript:). Build the whole URL and bind it once through safeUrl().`);
+            const prefix = start.trimStart();
+            const decided = FIXED_SCHEME.test(prefix) || RELATIVE_START.test(prefix);
+            if (typeof next === 'number' && !decided) report(next, `the static text "${start.trim()}" before this binding does not fix the scheme of ${value.attr.replace(/^\./, '')} (only http:, https:, mailto:, tel: or a path, query or fragment do, written out plainly); the value can finish it (javascript:). Build the whole URL and bind it once through safeUrl().`);
             continue;
           }
           if (start === undefined) continue;
@@ -346,7 +356,7 @@ export const litUrl = {
           const following = typeof after === 'string' && after.trim() === '' ? parts[first + 2] : after;
           // safeUrl('') is '', so a second binding would choose the scheme.
           if (typeof following === 'number') report(following, 'a second binding in the same URL value can choose the scheme (safeUrl() of an empty value is empty); build the whole URL first and bind it once through safeUrl().');
-          else if (typeof after === 'string' && after !== '' && !SAFE_SUFFIX.test(after)) report(start, `safeUrl() checks only its own value, and the static text "${after}" after it can turn a relative URL into a scheme (javascript + :alert(1)); bind the whole URL through safeUrl(), or follow it with a path, query or fragment.`);
+          else if (typeof after === 'string' && after.trim() !== '' && !SAFE_SUFFIX.test(after)) report(start, `safeUrl() checks only its own value, and the static text "${after}" after it can turn a relative URL into a scheme (javascript + :alert(1)); bind the whole URL through safeUrl(), or follow it directly with a path, query or fragment.`);
         }
       },
     };
@@ -384,6 +394,12 @@ export const litContainer = {
     /** @type {{ node: any, target: string, key: string, what: string }[]} */
     const writes = [];
     const text = (/** @type {any} */ node) => context.sourceCode.getText(node);
+    /** `el.x` or `el['x']`: the member's name, else null. @param {any} member */
+    const memberName = (member) => {
+      if (member.type !== 'MemberExpression') return null;
+      if (!member.computed && member.property.type === 'Identifier') return member.property.name;
+      return member.computed && member.property.type === 'Literal' && typeof member.property.value === 'string' ? member.property.value : null;
+    };
     /** @type {Map<unknown, number>} */
     const owners = new Map();
     /**
@@ -418,13 +434,17 @@ export const litContainer = {
           containers.add(keyOf(node.arguments[1]));
           return;
         }
-        const name = calleeName(node.callee);
-        if (node.callee.type === 'MemberExpression' && name && WRITERS.has(name)) writes.push({ node, target: text(node.callee.object), key: keyOf(node.callee.object), what: `${name}()` });
+        const name = memberName(node.callee);
+        // insertAdjacent*('beforebegin' | 'afterend') writes into the parent, beside the container.
+        const position = node.arguments[0]?.type === 'Literal' ? String(node.arguments[0].value).toLowerCase() : null;
+        if (name?.startsWith('insertAdjacent') && (position === 'beforebegin' || position === 'afterend')) return;
+        if (name && WRITERS.has(name)) writes.push({ node, target: text(node.callee.object), key: keyOf(node.callee.object), what: `${name}()` });
       },
       AssignmentExpression(/** @type {any} */ node) {
         const left = node.left;
-        if (!usesLit(names) || left.type !== 'MemberExpression' || left.computed) return;
-        if (WRITTEN_PROPERTIES.has(left.property.name)) writes.push({ node, target: text(left.object), key: keyOf(left.object), what: `${left.property.name} =` });
+        const name = memberName(left);
+        if (!usesLit(names) || !name) return;
+        if (WRITTEN_PROPERTIES.has(name)) writes.push({ node, target: text(left.object), key: keyOf(left.object), what: `${name} =` });
       },
       'Program:exit'() {
         for (const { node, target, key, what } of writes) {
