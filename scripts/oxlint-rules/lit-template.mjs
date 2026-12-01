@@ -59,7 +59,7 @@
  *          (prose rule in the docs; CSP covers script, not CSS); an alias made by reassignment
  *          or destructuring; `<style>` content is read as markup (`<textarea>` content is text).
  *          LIT-BINDING: markup the parser repairs (no-invalid-html is not checked);
- *          `contenteditable` set by a binding or by code.
+ *          `contenteditable` set by a binding (decided at run time, so silent) or by code.
  *          LIT-ESC: esc() called in a helper whose result is bound; a callback whose result lit
  *          renders counts only as the argument of map/flatMap/repeat with esc() in what it
  *          returns (#3050) - any other function in a binding is a handler and stays silent. LIT-CONTAINER: the container
@@ -132,7 +132,7 @@ const WRITTEN_PROPERTIES = new Set(['innerHTML', 'outerHTML', 'textContent', 'in
  * @typedef {'tags' | 'namespaces' | 'render' | 'safeUrl'} Kind
  * @typedef {{ tags: Set<string>, namespaces: Set<string>, render: Set<string>, safeUrl: Set<string>,
  *   vars: Record<Kind, Set<unknown>>, resolve: (id: any) => unknown, imports: { kind: Kind, id: any }[] }} LitNames
- * @typedef {{ name: string, attrs: Map<string, string>, names: string[] }} Tag
+ * @typedef {{ name: string, attrs: Map<string, string>, names: string[], bound: Set<string> }} Tag
  * @typedef {{ attr: string, tag: Tag, parts: (string | number)[], repeated: boolean }} Value
  * @typedef {'text' | 'attribute' | 'element' | 'tag-name' | 'attribute-name' | 'comment' | 'template' | 'textarea' | 'contenteditable'} Place
  * @typedef {{ index: number, value: Value | null, place: Place }} Binding
@@ -187,7 +187,10 @@ function templateBindings(quasis) {
     else parts.push(c);
   };
   const endValue = () => {
-    if (tag && value) tag.attrs.set(value.attr.toLowerCase(), value.parts.filter((p) => typeof p === 'string').join(''));
+    if (tag && value) {
+      tag.attrs.set(value.attr.toLowerCase(), value.parts.filter((p) => typeof p === 'string').join(''));
+      if (value.parts.some((p) => typeof p === 'number')) tag.bound.add(value.attr.toLowerCase());
+    }
     value = null;
     pending = null;
   };
@@ -209,16 +212,17 @@ function templateBindings(quasis) {
     if (closing || !tag) return;
     const editable = tag.attrs.get('contenteditable');
     if (INERT_CONTENT.has(bare)) inert = { name: bare, place: /** @type {Place} */ (bare), depth: 1 };
-    else if (editable !== undefined && editable.toLowerCase() !== 'false') inert = { name: bare, place: 'contenteditable', depth: 1 };
+    // A bound contenteditable is decided at run time; only a static one opens the region.
+    else if (editable !== undefined && !tag.bound.has('contenteditable') && editable.toLowerCase() !== 'false') inert = { name: bare, place: 'contenteditable', depth: 1 };
   };
   quasis.forEach((text, q) => {
     for (let i = 0; i < text.length; i++) {
       const c = text[i];
       if (mode === 'text') {
         if (inert?.name === 'textarea') {
-          if (text.slice(i, i + 10).toLowerCase() === '</textarea') { mode = 'tagname'; tag = { name: '', attrs: new Map(), names: [] }; }
+          if (text.slice(i, i + 10).toLowerCase() === '</textarea') { mode = 'tagname'; tag = { name: '', attrs: new Map(), names: [], bound: new Set() }; }
         } else if (text.startsWith('<!--', i)) { mode = 'comment'; i += 3; }
-        else if (c === '<' && /[a-z/]/i.test(text[i + 1] ?? '')) { mode = 'tagname'; tag = { name: '', attrs: new Map(), names: [] }; }
+        else if (c === '<' && /[a-z/]/i.test(text[i + 1] ?? '')) { mode = 'tagname'; tag = { name: '', attrs: new Map(), names: [], bound: new Set() }; }
       } else if (mode === 'comment') {
         if (text.startsWith('-->', i)) { mode = 'text'; i += 2; }
       } else if (mode === 'tagname') {

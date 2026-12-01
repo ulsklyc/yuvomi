@@ -38,6 +38,8 @@ render(html`<template id=${name}>static</template><p>${text}</p>`, document.body
 render(html`<textarea id=${name} .value=${text}></textarea><p>${text}</p>`, document.body);
 render(html`<div contenteditable="false">${text}</div><div contenteditable></div><p>${text}</p>`, document.body);
 render(html`<template><template></template></template><p>${text}</p>`, document.body);
+// A bound contenteditable is decided at run time, not here (Codex on #3055).
+render(html`<div contenteditable=${on ? 'true' : 'false'}>${text}</div>`, document.body);
 render(html`<p class=${name} .class=${name}></p>`, document.body);
 render(html`<select><option value=${name}>a</option></select><button value=${name}>b</button>`, document.body);
 render(html`<p>1 < ${text}</p>`, document.body);
