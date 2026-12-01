@@ -361,7 +361,7 @@ function frontendScripts(dir = new URL('../public/', import.meta.url)) {
     if (entry.name === 'vendor' || entry.name === 'locales') continue;
     const url = new URL(entry.name + (entry.isDirectory() ? '/' : ''), dir);
     if (entry.isDirectory()) out.push(...frontendScripts(url));
-    else if (entry.name.endsWith('.js')) out.push(url);
+    else if (/\.(js|ts)$/.test(entry.name)) out.push(url);
   }
   return out;
 }

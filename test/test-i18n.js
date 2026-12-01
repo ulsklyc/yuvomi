@@ -231,7 +231,7 @@ test('jeder statisch geschriebene t()-Schlüssel steht auch in der Referenz-Loca
       if (entry.name === 'vendor' || entry.name === 'locales') continue;
       const child = new URL(`${entry.name}${entry.isDirectory() ? '/' : ''}`, dir);
       if (entry.isDirectory()) walk(child);
-      else if (entry.name.endsWith('.js')) files.push(child);
+      else if (/\.(js|ts)$/.test(entry.name)) files.push(child);
     }
   };
   walk(new URL('../public/', import.meta.url));
@@ -696,7 +696,7 @@ test('kein String im Frontend-JS traegt einen Gedankenstrich', async () => {
   const { withoutCommentsKeepingLines } = await import('./source-text.js');
   const root = new URL('../public/', import.meta.url);
   const files = readdirSync(root, { recursive: true })
-    .filter((f) => f.endsWith('.js') && !f.startsWith('vendor/'));
+    .filter((f) => /\.(js|ts)$/.test(f) && !f.startsWith('vendor/'));
   assert.ok(files.length > 100, `zu wenige Dateien gelesen: ${files.length}`);
   const hits = [];
   for (const file of files) {

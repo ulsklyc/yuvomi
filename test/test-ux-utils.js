@@ -185,7 +185,7 @@ test('stagger: ein neuer Traeger (Seite neu aufgebaut) blendet wieder ein', () =
  */
 test('stagger: jeder Aufruf in public/ nennt seinen Listentraeger (host)', () => {
   const offenders = [];
-  for (const file of globSync('public/**/*.js', { cwd: fileURLToPath(new URL('..', import.meta.url)) })) {
+  for (const file of globSync('public/**/*.{js,ts}', { cwd: fileURLToPath(new URL('..', import.meta.url)) })) {
     if (file.includes('vendor') || file.endsWith('utils/ux.js')) continue;
     const src = readFileSync(new URL(`../${file}`, import.meta.url), 'utf8');
     for (const m of src.matchAll(/\bstagger\(/g)) {
@@ -578,7 +578,7 @@ test('scheduleUndoableDelete ist das einzige Undo-Löschmuster', () => {
 
   // Aufruf oder Import — erklärende Kommentare dürfen den alten Namen nennen.
   const usage = /deleteWithUndo\s*\(|import\s*\{[^}]*\bdeleteWithUndo\b/;
-  const pages = globSync('public/{pages,settings/pages,components,utils}/**/*.js');
+  const pages = globSync('public/{pages,settings/pages,components,utils}/**/*.{js,ts}');
   const offenders = pages.filter((file) => usage.test(readFileSync(file, 'utf8')));
   assert.deepEqual(offenders, [], 'deleteWithUndo darf nirgends mehr verwendet werden');
 });
@@ -2242,7 +2242,7 @@ test('jeder Enter-Handler eines Textfelds fragt isImeComposing', () => {
   const allowed = new Set(['utils/master-detail.js']);
   const root = fileURLToPath(new URL('../public/', import.meta.url));
   const offenders = [];
-  for (const rel of globSync('**/*.js', { cwd: root })) {
+  for (const rel of globSync('**/*.{js,ts}', { cwd: root })) {
     if (rel.startsWith('vendor/') || allowed.has(rel)) continue;
     const lines = readFileSync(root + rel, 'utf8').split('\n');
     lines.forEach((line, i) => {

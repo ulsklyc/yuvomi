@@ -717,7 +717,7 @@ test('keine Datenreihe deckt sich mit dem Modulton einer Seite, die Diagramme ze
   //    aus einer Liste hier - eine Liste wäre wieder die Allowlist von oben.
   const pagesDir = new URL('../public/pages/', import.meta.url);
   const users = readdirSync(pagesDir)
-    .filter((f) => f.endsWith('.js'))
+    .filter((f) => /\.(js|ts)$/.test(f))
     // Seit der Critique 2026-10-16 steht die Budget-Palette in
     // utils/budget-category-colors.js: wer sie importiert, bezieht sie.
     .filter((f) => {
@@ -981,7 +981,7 @@ const transferDialog = read('../public/components/budget-transfer-dialog.js');
 const MONEY_INPUT_PAGES = [...BUDGET_PAGES, ['housekeeping.js', housekeeping], ['inventory.js', inventory],
   ['budget-transfer-dialog.js', transferDialog]];
 
-/** Alle `.js`-Dateien unter public/, ohne vendor - die ganze App, keine Liste. */
+/** Alle .js- und .ts-Dateien unter public/, ohne vendor - die ganze App, keine Liste. */
 function publicSources() {
   const out = [];
   const walk = (dir) => {
@@ -989,7 +989,7 @@ function publicSources() {
       if (entry.name === 'vendor') continue;
       const rel = `${dir}${entry.name}`;
       if (entry.isDirectory()) walk(`${rel}/`);
-      else if (entry.name.endsWith('.js')) out.push([rel.replace('../public/', ''), read(rel)]);
+      else if (/\.(js|ts)$/.test(entry.name)) out.push([rel.replace('../public/', ''), read(rel)]);
     }
   };
   walk('../public/');
@@ -1244,7 +1244,7 @@ test('keine Seite schreibt einen Dezimaltrenner von Hand um', () => {
   // Und die Regel gilt fuer JEDE Seite, nicht fuer die drei, die bisher aufgefallen
   // sind: weder `replace(',', '.')` noch `replace(/,/g, '.')`. Genau das Auslassen
   // einer bekannten Fundstelle hat die Mengenzeile des Einkaufs offengehalten.
-  const seiten = readdirSync(new URL('../public/pages/', import.meta.url)).filter((f) => f.endsWith('.js'));
+  const seiten = readdirSync(new URL('../public/pages/', import.meta.url)).filter((f) => /\.(js|ts)$/.test(f));
   assert.ok(seiten.length > 10, `zu wenige Seiten gefunden (${seiten.length})`);
   for (const datei of seiten) {
     assert.doesNotMatch(
@@ -5104,7 +5104,7 @@ test('#2440/#2443: steht der Titel neben dem Stepper nicht ganz, hat der Zeitrau
   // Nur das Budget traegt den Stepper auf dem Telefon NEBEN dem Titel: der
   // Schichtplan fuehrt `--period-inline` erst ab 768px, darunter steht seine
   // Zeile schon fuer sich. Wer das Muster uebernimmt, muss hier vorbei.
-  const carriers = readdirSync(new URL('../public/pages/', import.meta.url)).filter((f) => f.endsWith('.js')
+  const carriers = readdirSync(new URL('../public/pages/', import.meta.url)).filter((f) => /\.(js|ts)$/.test(f)
     && /<(?:div|header) class="[^"]*\bpage-toolbar--period-inline\b/.test(read(`../public/pages/${f}`)));
   assert.deepEqual(carriers.sort(), ['budget.js', 'schedule.js'], 'ein neuer Traeger braucht seine eigene Antwort');
   const schedule = [...eachRule(read('../public/styles/schedule.css'))].find((r) => r.at.some((a) => /max-width:\s*767px/.test(a))

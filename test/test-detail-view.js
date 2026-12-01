@@ -1301,7 +1301,7 @@ test('R20: keine Leseansicht zieht einen Farbstreifen im blossen Modulton', asyn
   const { readdirSync } = await import('node:fs');
   const dir = new URL('../public/pages/', import.meta.url);
   const hits = [];
-  for (const file of readdirSync(dir).filter((f) => f.endsWith('.js'))) {
+  for (const file of readdirSync(dir).filter((f) => /\.(js|ts)$/.test(f))) {
     const src = readFileSync(new URL(file, dir), 'utf8');
     for (const m of src.matchAll(/accentColor:\s*'var\(--module-[a-z-]+\)'/g)) hits.push(`${file}: ${m[0]}`);
   }

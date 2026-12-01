@@ -78,7 +78,7 @@ test('itemCategoryLabel loest die denormalisierten Item-Felder gleich auf', () =
 // vorbeizulaufen.
 const pagesDir = new URL('../public/pages/', import.meta.url);
 const localizedPages = readdirSync(pagesDir)
-  .filter((f) => f.endsWith('.js'))
+  .filter((f) => /\.(js|ts)$/.test(f))
   // Kommentare raus, bevor der Guard liest: ein Kommentar, der `label_key` oder
   // `.name` erwaehnt, ist keine Regel (siehe Kopf von test/source-text.js).
   .map((f) => ({

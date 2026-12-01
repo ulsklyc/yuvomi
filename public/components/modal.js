@@ -987,10 +987,10 @@ function _syncTopLayerGuests(leaving = null) {
 
 /** Ein Overlay aus dem Dokument nehmen - vorher die Gaeste herausholen, sonst gingen Toasts mit. */
 function _removeOverlay(overlay) {
-  // Jeder Weg aus dem Dokument (auch Sitzungsende, Zurueck-Geste) beendet den Dialog.
-  _abortDialog(overlay, DIALOG_CLOSED);
   if (overlay?.querySelector?.(TOP_LAYER_GUESTS)) _syncTopLayerGuests(overlay);
   overlay?.remove?.();
+  // Jeder Weg aus dem Dokument (auch Sitzungsende, Zurueck-Geste) beendet den Dialog.
+  _abortDialog(overlay, DIALOG_CLOSED);
 }
 
 /**

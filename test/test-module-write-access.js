@@ -85,7 +85,7 @@ function publicSources(dir = PUBLIC_DIR, prefix = '') {
     const url = new URL(entry, dir);
     if (statSync(url).isDirectory()) {
       out.push(...publicSources(new URL(`${entry}/`, dir), `${prefix}${entry}/`));
-    } else if (entry.endsWith('.js')) {
+    } else if (/\.(js|ts)$/.test(entry)) {
       out.push({ rel: `${prefix}${entry}`, src: withoutCommentsKeepingLines(readFileSync(url, 'utf8')) });
     }
   }

@@ -73,7 +73,7 @@ test('Wer week_start frisch vom Server liest, gibt ihn an i18n.js weiter', () =>
   // `week_start` aus einer Antwort liest, ruft auch setWeekStart().
   const root = new URL('../public/', import.meta.url);
   const files = readdirSync(root, { recursive: true })
-    .filter((f) => f.endsWith('.js') && !f.startsWith('vendor/') && f !== 'i18n.js');
+    .filter((f) => /\.(js|ts)$/.test(f) && !f.startsWith('vendor/') && f !== 'i18n.js');
   const readers = [];
   const silent = [];
   for (const file of files) {
