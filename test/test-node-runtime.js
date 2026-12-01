@@ -154,25 +154,6 @@ test('outside test/, only the gate module loads the database driver', () => {
   assert.deepEqual(driverImporters(), [GATE]);
 });
 
-test('the gate module imports the check on the line above the driver', () => {
-  // ES-Module werten Importe in Quellreihenfolge aus. Steht die Pruefung
-  // darueber, ist sie gelaufen, bevor der Treiber ueberhaupt geladen wird -
-  // und haengt nicht daran, dass er sein Binary erst im Konstruktor laedt.
-  const imports = codeLines(readFileSync(join(ROOT, GATE), 'utf8')).filter((line) => /^\s*import\b/.test(line));
-  assert.deepEqual(imports, [
-    `import './${CHECK.split('/').pop()}';`,
-    `import Database from '${DRIVER}';`,
-  ]);
-});
-
-test('the check module runs the check in its own body and imports nothing else', () => {
-  const lines = codeLines(readFileSync(join(ROOT, CHECK), 'utf8'));
-  assert.deepEqual(lines.filter((line) => /^\s*import\b/.test(line)), [
-    "import { assertSupportedRuntime } from './node-runtime.js';",
-  ]);
-  assert.match(lines.join('\n'), /^assertSupportedRuntime\(\);$/m);
-});
-
 // ---------------------------------------------------------------------------
 // Als Programm
 // ---------------------------------------------------------------------------

@@ -20,6 +20,8 @@ const CONFIG_KEYS = {
   fromAddress: { key: 'email_from_address', env: 'EMAIL_FROM_ADDRESS' },
   fromName:    { key: 'email_from_name',    env: 'EMAIL_FROM_NAME' },
 };
+/** The env names that lock the settings UI (envControlled); the deploy descriptors leave them empty. */
+export const UI_LOCKING_ENV_KEYS = Object.freeze(Object.values(CONFIG_KEYS).map((c) => c.env));
 
 const VALID_SECURE = new Set(['ssl', 'starttls', 'none']);
 

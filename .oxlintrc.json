@@ -254,6 +254,22 @@
           {
             "selector": "TemplateElement[value.raw=/UPDATE\\s+(OR\\s+\\w+\\s+)?([\"`\\[]?\\w+[\"`\\]]?\\.)?[\"`\\[]?family_documents[\"`\\]]?(\\s+(AS\\s+)?[\"`\\[]?\\w+[\"`\\]]?)?\\s+SET((?!\\bWHERE\\b)[\\s\\S])*?\\b(storage_key|storage_backend|storage_provider|content_data|mime_type|file_size)[\"`\\]]?(\\s*=|[\\w\\s,\"`\\[\\]]*\\)\\s*=)|INSERT\\s+(OR\\s+\\w+\\s+)?INTO\\s+([\"`\\[]?\\w+[\"`\\]]?\\.)?[\"`\\[]?family_documents[\"`\\]]?\\b[\\s\\S]*?\\bDO\\s+UPDATE\\s+SET((?!\\bWHERE\\b)[\\s\\S])*?\\b(storage_key|storage_backend|storage_provider|content_data|mime_type|file_size)[\"`\\]]?(\\s*=|[\\w\\s,\"`\\[\\]]*\\)\\s*=)|(INSERT\\s+OR\\s+REPLACE|REPLACE)\\s+INTO\\s+([\"`\\[]?\\w+[\"`\\]]?\\.)?[\"`\\[]?family_documents[\"`\\]]?\\b/i]",
             "message": "DOC-CONTENT: the content of a document row (storage_key, storage_backend, storage_provider, content_data, mime_type, file_size) is fixed once it is created; a new file is a new document row. The calendar attachment copies rely on it (#2956)."
+          },
+          {
+            "selector": "CallExpression:matches([callee.name='serverTimeZone'], [callee.property.name='serverTimeZone'])",
+            "message": "HOUSEHOLD-ZONE: the household zone is householdTimeZone(db) or todayKey(db) from server/utils/timezone.js; serverTimeZone() reads TZ only, a null skips the setting (a default parameter apart), a fixed zone literal no setting reaches, and new Date().toISOString().slice(0, 7) is the UTC month."
+          },
+          {
+            "selector": "CallExpression:matches([callee.name=/^(householdTimeZone|todayKey)$/], [callee.property.name=/^(householdTimeZone|todayKey)$/])[arguments.0.raw='null']:not(AssignmentPattern > CallExpression)",
+            "message": "HOUSEHOLD-ZONE: the household zone is householdTimeZone(db) or todayKey(db) from server/utils/timezone.js; serverTimeZone() reads TZ only, a null skips the setting (a default parameter apart), a fixed zone literal no setting reaches, and new Date().toISOString().slice(0, 7) is the UTC month."
+          },
+          {
+            "selector": "CallExpression[callee.property.name=/^(slice|substring|substr)$/][callee.object.type='CallExpression'][callee.object.callee.property.name='toISOString'][callee.object.callee.object.type='NewExpression'][callee.object.callee.object.arguments.length=0][arguments.0.value=0][arguments.1.value=7]",
+            "message": "HOUSEHOLD-ZONE: the household zone is householdTimeZone(db) or todayKey(db) from server/utils/timezone.js; serverTimeZone() reads TZ only, a null skips the setting (a default parameter apart), a fixed zone literal no setting reaches, and new Date().toISOString().slice(0, 7) is the UTC month."
+          },
+          {
+            "selector": "Literal[value=/^(Africa|America|Antarctica|Asia|Atlantic|Australia|Europe|Indian|Pacific)\\/[A-Z]/]",
+            "message": "HOUSEHOLD-ZONE: the household zone is householdTimeZone(db) or todayKey(db) from server/utils/timezone.js; serverTimeZone() reads TZ only, a null skips the setting (a default parameter apart), a fixed zone literal no setting reaches, and new Date().toISOString().slice(0, 7) is the UTC month."
           }
         ]
       }
@@ -579,6 +595,22 @@
           {
             "selector": "TemplateElement[value.raw=/UPDATE\\s+(OR\\s+\\w+\\s+)?([\"`\\[]?\\w+[\"`\\]]?\\.)?[\"`\\[]?family_documents[\"`\\]]?(\\s+(AS\\s+)?[\"`\\[]?\\w+[\"`\\]]?)?\\s+SET((?!\\bWHERE\\b)[\\s\\S])*?\\b(storage_key|storage_backend|storage_provider|content_data|mime_type|file_size)[\"`\\]]?(\\s*=|[\\w\\s,\"`\\[\\]]*\\)\\s*=)|INSERT\\s+(OR\\s+\\w+\\s+)?INTO\\s+([\"`\\[]?\\w+[\"`\\]]?\\.)?[\"`\\[]?family_documents[\"`\\]]?\\b[\\s\\S]*?\\bDO\\s+UPDATE\\s+SET((?!\\bWHERE\\b)[\\s\\S])*?\\b(storage_key|storage_backend|storage_provider|content_data|mime_type|file_size)[\"`\\]]?(\\s*=|[\\w\\s,\"`\\[\\]]*\\)\\s*=)|(INSERT\\s+OR\\s+REPLACE|REPLACE)\\s+INTO\\s+([\"`\\[]?\\w+[\"`\\]]?\\.)?[\"`\\[]?family_documents[\"`\\]]?\\b/i]",
             "message": "DOC-CONTENT: the content of a document row (storage_key, storage_backend, storage_provider, content_data, mime_type, file_size) is fixed once it is created; a new file is a new document row. The calendar attachment copies rely on it (#2956)."
+          },
+          {
+            "selector": "CallExpression:matches([callee.name='serverTimeZone'], [callee.property.name='serverTimeZone'])",
+            "message": "HOUSEHOLD-ZONE: the household zone is householdTimeZone(db) or todayKey(db) from server/utils/timezone.js; serverTimeZone() reads TZ only, a null skips the setting (a default parameter apart), a fixed zone literal no setting reaches, and new Date().toISOString().slice(0, 7) is the UTC month."
+          },
+          {
+            "selector": "CallExpression:matches([callee.name=/^(householdTimeZone|todayKey)$/], [callee.property.name=/^(householdTimeZone|todayKey)$/])[arguments.0.raw='null']:not(AssignmentPattern > CallExpression)",
+            "message": "HOUSEHOLD-ZONE: the household zone is householdTimeZone(db) or todayKey(db) from server/utils/timezone.js; serverTimeZone() reads TZ only, a null skips the setting (a default parameter apart), a fixed zone literal no setting reaches, and new Date().toISOString().slice(0, 7) is the UTC month."
+          },
+          {
+            "selector": "CallExpression[callee.property.name=/^(slice|substring|substr)$/][callee.object.type='CallExpression'][callee.object.callee.property.name='toISOString'][callee.object.callee.object.type='NewExpression'][callee.object.callee.object.arguments.length=0][arguments.0.value=0][arguments.1.value=7]",
+            "message": "HOUSEHOLD-ZONE: the household zone is householdTimeZone(db) or todayKey(db) from server/utils/timezone.js; serverTimeZone() reads TZ only, a null skips the setting (a default parameter apart), a fixed zone literal no setting reaches, and new Date().toISOString().slice(0, 7) is the UTC month."
+          },
+          {
+            "selector": "Literal[value=/^(Africa|America|Antarctica|Asia|Atlantic|Australia|Europe|Indian|Pacific)\\/[A-Z]/]",
+            "message": "HOUSEHOLD-ZONE: the household zone is householdTimeZone(db) or todayKey(db) from server/utils/timezone.js; serverTimeZone() reads TZ only, a null skips the setting (a default parameter apart), a fixed zone literal no setting reaches, and new Date().toISOString().slice(0, 7) is the UTC month."
           }
         ]
       }
@@ -713,6 +745,22 @@
           {
             "selector": "TemplateElement[value.raw=/UPDATE\\s+(OR\\s+\\w+\\s+)?([\"`\\[]?\\w+[\"`\\]]?\\.)?[\"`\\[]?family_documents[\"`\\]]?(\\s+(AS\\s+)?[\"`\\[]?\\w+[\"`\\]]?)?\\s+SET((?!\\bWHERE\\b)[\\s\\S])*?\\b(storage_key|storage_backend|storage_provider|content_data|mime_type|file_size)[\"`\\]]?(\\s*=|[\\w\\s,\"`\\[\\]]*\\)\\s*=)|INSERT\\s+(OR\\s+\\w+\\s+)?INTO\\s+([\"`\\[]?\\w+[\"`\\]]?\\.)?[\"`\\[]?family_documents[\"`\\]]?\\b[\\s\\S]*?\\bDO\\s+UPDATE\\s+SET((?!\\bWHERE\\b)[\\s\\S])*?\\b(storage_key|storage_backend|storage_provider|content_data|mime_type|file_size)[\"`\\]]?(\\s*=|[\\w\\s,\"`\\[\\]]*\\)\\s*=)|(INSERT\\s+OR\\s+REPLACE|REPLACE)\\s+INTO\\s+([\"`\\[]?\\w+[\"`\\]]?\\.)?[\"`\\[]?family_documents[\"`\\]]?\\b/i]",
             "message": "DOC-CONTENT: the content of a document row (storage_key, storage_backend, storage_provider, content_data, mime_type, file_size) is fixed once it is created; a new file is a new document row. The calendar attachment copies rely on it (#2956)."
+          },
+          {
+            "selector": "CallExpression:matches([callee.name='serverTimeZone'], [callee.property.name='serverTimeZone'])",
+            "message": "HOUSEHOLD-ZONE: the household zone is householdTimeZone(db) or todayKey(db) from server/utils/timezone.js; serverTimeZone() reads TZ only, a null skips the setting (a default parameter apart), a fixed zone literal no setting reaches, and new Date().toISOString().slice(0, 7) is the UTC month."
+          },
+          {
+            "selector": "CallExpression:matches([callee.name=/^(householdTimeZone|todayKey)$/], [callee.property.name=/^(householdTimeZone|todayKey)$/])[arguments.0.raw='null']:not(AssignmentPattern > CallExpression)",
+            "message": "HOUSEHOLD-ZONE: the household zone is householdTimeZone(db) or todayKey(db) from server/utils/timezone.js; serverTimeZone() reads TZ only, a null skips the setting (a default parameter apart), a fixed zone literal no setting reaches, and new Date().toISOString().slice(0, 7) is the UTC month."
+          },
+          {
+            "selector": "CallExpression[callee.property.name=/^(slice|substring|substr)$/][callee.object.type='CallExpression'][callee.object.callee.property.name='toISOString'][callee.object.callee.object.type='NewExpression'][callee.object.callee.object.arguments.length=0][arguments.0.value=0][arguments.1.value=7]",
+            "message": "HOUSEHOLD-ZONE: the household zone is householdTimeZone(db) or todayKey(db) from server/utils/timezone.js; serverTimeZone() reads TZ only, a null skips the setting (a default parameter apart), a fixed zone literal no setting reaches, and new Date().toISOString().slice(0, 7) is the UTC month."
+          },
+          {
+            "selector": "Literal[value=/^(Africa|America|Antarctica|Asia|Atlantic|Australia|Europe|Indian|Pacific)\\/[A-Z]/]",
+            "message": "HOUSEHOLD-ZONE: the household zone is householdTimeZone(db) or todayKey(db) from server/utils/timezone.js; serverTimeZone() reads TZ only, a null skips the setting (a default parameter apart), a fixed zone literal no setting reaches, and new Date().toISOString().slice(0, 7) is the UTC month."
           },
           {
             "selector": ":function[async=true]",
@@ -863,6 +911,22 @@
           {
             "selector": "TemplateElement[value.raw=/UPDATE\\s+(OR\\s+\\w+\\s+)?([\"`\\[]?\\w+[\"`\\]]?\\.)?[\"`\\[]?family_documents[\"`\\]]?(\\s+(AS\\s+)?[\"`\\[]?\\w+[\"`\\]]?)?\\s+SET((?!\\bWHERE\\b)[\\s\\S])*?\\b(storage_key|storage_backend|storage_provider|content_data|mime_type|file_size)[\"`\\]]?(\\s*=|[\\w\\s,\"`\\[\\]]*\\)\\s*=)|INSERT\\s+(OR\\s+\\w+\\s+)?INTO\\s+([\"`\\[]?\\w+[\"`\\]]?\\.)?[\"`\\[]?family_documents[\"`\\]]?\\b[\\s\\S]*?\\bDO\\s+UPDATE\\s+SET((?!\\bWHERE\\b)[\\s\\S])*?\\b(storage_key|storage_backend|storage_provider|content_data|mime_type|file_size)[\"`\\]]?(\\s*=|[\\w\\s,\"`\\[\\]]*\\)\\s*=)|(INSERT\\s+OR\\s+REPLACE|REPLACE)\\s+INTO\\s+([\"`\\[]?\\w+[\"`\\]]?\\.)?[\"`\\[]?family_documents[\"`\\]]?\\b/i]",
             "message": "DOC-CONTENT: the content of a document row (storage_key, storage_backend, storage_provider, content_data, mime_type, file_size) is fixed once it is created; a new file is a new document row. The calendar attachment copies rely on it (#2956)."
+          },
+          {
+            "selector": "CallExpression:matches([callee.name='serverTimeZone'], [callee.property.name='serverTimeZone'])",
+            "message": "HOUSEHOLD-ZONE: the household zone is householdTimeZone(db) or todayKey(db) from server/utils/timezone.js; serverTimeZone() reads TZ only, a null skips the setting (a default parameter apart), a fixed zone literal no setting reaches, and new Date().toISOString().slice(0, 7) is the UTC month."
+          },
+          {
+            "selector": "CallExpression:matches([callee.name=/^(householdTimeZone|todayKey)$/], [callee.property.name=/^(householdTimeZone|todayKey)$/])[arguments.0.raw='null']:not(AssignmentPattern > CallExpression)",
+            "message": "HOUSEHOLD-ZONE: the household zone is householdTimeZone(db) or todayKey(db) from server/utils/timezone.js; serverTimeZone() reads TZ only, a null skips the setting (a default parameter apart), a fixed zone literal no setting reaches, and new Date().toISOString().slice(0, 7) is the UTC month."
+          },
+          {
+            "selector": "CallExpression[callee.property.name=/^(slice|substring|substr)$/][callee.object.type='CallExpression'][callee.object.callee.property.name='toISOString'][callee.object.callee.object.type='NewExpression'][callee.object.callee.object.arguments.length=0][arguments.0.value=0][arguments.1.value=7]",
+            "message": "HOUSEHOLD-ZONE: the household zone is householdTimeZone(db) or todayKey(db) from server/utils/timezone.js; serverTimeZone() reads TZ only, a null skips the setting (a default parameter apart), a fixed zone literal no setting reaches, and new Date().toISOString().slice(0, 7) is the UTC month."
+          },
+          {
+            "selector": "Literal[value=/^(Africa|America|Antarctica|Asia|Atlantic|Australia|Europe|Indian|Pacific)\\/[A-Z]/]",
+            "message": "HOUSEHOLD-ZONE: the household zone is householdTimeZone(db) or todayKey(db) from server/utils/timezone.js; serverTimeZone() reads TZ only, a null skips the setting (a default parameter apart), a fixed zone literal no setting reaches, and new Date().toISOString().slice(0, 7) is the UTC month."
           }
         ]
       }
@@ -958,6 +1022,22 @@
           {
             "selector": "CallExpression[callee.type='MemberExpression'][callee.computed=false][callee.property.name='transaction']",
             "message": "TX-DRIVER: a transaction is withTx(db, fn) from server/db/tx.ts, one way for both SQLite drivers, without the second call that conn.transaction(fn) needs and that runs nothing when it is forgotten."
+          },
+          {
+            "selector": "CallExpression:matches([callee.name='serverTimeZone'], [callee.property.name='serverTimeZone'])",
+            "message": "HOUSEHOLD-ZONE: the household zone is householdTimeZone(db) or todayKey(db) from server/utils/timezone.js; serverTimeZone() reads TZ only, a null skips the setting (a default parameter apart), a fixed zone literal no setting reaches, and new Date().toISOString().slice(0, 7) is the UTC month."
+          },
+          {
+            "selector": "CallExpression:matches([callee.name=/^(householdTimeZone|todayKey)$/], [callee.property.name=/^(householdTimeZone|todayKey)$/])[arguments.0.raw='null']:not(AssignmentPattern > CallExpression)",
+            "message": "HOUSEHOLD-ZONE: the household zone is householdTimeZone(db) or todayKey(db) from server/utils/timezone.js; serverTimeZone() reads TZ only, a null skips the setting (a default parameter apart), a fixed zone literal no setting reaches, and new Date().toISOString().slice(0, 7) is the UTC month."
+          },
+          {
+            "selector": "CallExpression[callee.property.name=/^(slice|substring|substr)$/][callee.object.type='CallExpression'][callee.object.callee.property.name='toISOString'][callee.object.callee.object.type='NewExpression'][callee.object.callee.object.arguments.length=0][arguments.0.value=0][arguments.1.value=7]",
+            "message": "HOUSEHOLD-ZONE: the household zone is householdTimeZone(db) or todayKey(db) from server/utils/timezone.js; serverTimeZone() reads TZ only, a null skips the setting (a default parameter apart), a fixed zone literal no setting reaches, and new Date().toISOString().slice(0, 7) is the UTC month."
+          },
+          {
+            "selector": "Literal[value=/^(Africa|America|Antarctica|Asia|Atlantic|Australia|Europe|Indian|Pacific)\\/[A-Z]/]",
+            "message": "HOUSEHOLD-ZONE: the household zone is householdTimeZone(db) or todayKey(db) from server/utils/timezone.js; serverTimeZone() reads TZ only, a null skips the setting (a default parameter apart), a fixed zone literal no setting reaches, and new Date().toISOString().slice(0, 7) is the UTC month."
           },
           {
             "selector": ":function[async=true]",
@@ -1138,6 +1218,22 @@
             "message": "DOC-CONTENT: the content of a document row (storage_key, storage_backend, storage_provider, content_data, mime_type, file_size) is fixed once it is created; a new file is a new document row. The calendar attachment copies rely on it (#2956)."
           },
           {
+            "selector": "CallExpression:matches([callee.name='serverTimeZone'], [callee.property.name='serverTimeZone'])",
+            "message": "HOUSEHOLD-ZONE: the household zone is householdTimeZone(db) or todayKey(db) from server/utils/timezone.js; serverTimeZone() reads TZ only, a null skips the setting (a default parameter apart), a fixed zone literal no setting reaches, and new Date().toISOString().slice(0, 7) is the UTC month."
+          },
+          {
+            "selector": "CallExpression:matches([callee.name=/^(householdTimeZone|todayKey)$/], [callee.property.name=/^(householdTimeZone|todayKey)$/])[arguments.0.raw='null']:not(AssignmentPattern > CallExpression)",
+            "message": "HOUSEHOLD-ZONE: the household zone is householdTimeZone(db) or todayKey(db) from server/utils/timezone.js; serverTimeZone() reads TZ only, a null skips the setting (a default parameter apart), a fixed zone literal no setting reaches, and new Date().toISOString().slice(0, 7) is the UTC month."
+          },
+          {
+            "selector": "CallExpression[callee.property.name=/^(slice|substring|substr)$/][callee.object.type='CallExpression'][callee.object.callee.property.name='toISOString'][callee.object.callee.object.type='NewExpression'][callee.object.callee.object.arguments.length=0][arguments.0.value=0][arguments.1.value=7]",
+            "message": "HOUSEHOLD-ZONE: the household zone is householdTimeZone(db) or todayKey(db) from server/utils/timezone.js; serverTimeZone() reads TZ only, a null skips the setting (a default parameter apart), a fixed zone literal no setting reaches, and new Date().toISOString().slice(0, 7) is the UTC month."
+          },
+          {
+            "selector": "Literal[value=/^(Africa|America|Antarctica|Asia|Atlantic|Australia|Europe|Indian|Pacific)\\/[A-Z]/]",
+            "message": "HOUSEHOLD-ZONE: the household zone is householdTimeZone(db) or todayKey(db) from server/utils/timezone.js; serverTimeZone() reads TZ only, a null skips the setting (a default parameter apart), a fixed zone literal no setting reaches, and new Date().toISOString().slice(0, 7) is the UTC month."
+          },
+          {
             "selector": ":function[async=true]",
             "message": "SYNC-ONLY: the database driver is synchronous and every await is a yield point between a read and its write; server/authorize/, server/migrations/, server/db/ (backup.ts and restore.ts apart), server/db.js and the read slices server/services/*-slices.ts stay without async/await."
           },
@@ -1316,6 +1412,22 @@
             "message": "DOC-CONTENT: the content of a document row (storage_key, storage_backend, storage_provider, content_data, mime_type, file_size) is fixed once it is created; a new file is a new document row. The calendar attachment copies rely on it (#2956)."
           },
           {
+            "selector": "CallExpression:matches([callee.name='serverTimeZone'], [callee.property.name='serverTimeZone'])",
+            "message": "HOUSEHOLD-ZONE: the household zone is householdTimeZone(db) or todayKey(db) from server/utils/timezone.js; serverTimeZone() reads TZ only, a null skips the setting (a default parameter apart), a fixed zone literal no setting reaches, and new Date().toISOString().slice(0, 7) is the UTC month."
+          },
+          {
+            "selector": "CallExpression:matches([callee.name=/^(householdTimeZone|todayKey)$/], [callee.property.name=/^(householdTimeZone|todayKey)$/])[arguments.0.raw='null']:not(AssignmentPattern > CallExpression)",
+            "message": "HOUSEHOLD-ZONE: the household zone is householdTimeZone(db) or todayKey(db) from server/utils/timezone.js; serverTimeZone() reads TZ only, a null skips the setting (a default parameter apart), a fixed zone literal no setting reaches, and new Date().toISOString().slice(0, 7) is the UTC month."
+          },
+          {
+            "selector": "CallExpression[callee.property.name=/^(slice|substring|substr)$/][callee.object.type='CallExpression'][callee.object.callee.property.name='toISOString'][callee.object.callee.object.type='NewExpression'][callee.object.callee.object.arguments.length=0][arguments.0.value=0][arguments.1.value=7]",
+            "message": "HOUSEHOLD-ZONE: the household zone is householdTimeZone(db) or todayKey(db) from server/utils/timezone.js; serverTimeZone() reads TZ only, a null skips the setting (a default parameter apart), a fixed zone literal no setting reaches, and new Date().toISOString().slice(0, 7) is the UTC month."
+          },
+          {
+            "selector": "Literal[value=/^(Africa|America|Antarctica|Asia|Atlantic|Australia|Europe|Indian|Pacific)\\/[A-Z]/]",
+            "message": "HOUSEHOLD-ZONE: the household zone is householdTimeZone(db) or todayKey(db) from server/utils/timezone.js; serverTimeZone() reads TZ only, a null skips the setting (a default parameter apart), a fixed zone literal no setting reaches, and new Date().toISOString().slice(0, 7) is the UTC month."
+          },
+          {
             "selector": "CallExpression[arguments.length=0][callee.type='MemberExpression'][callee.computed=false][callee.property.name='get'][callee.object.type='Identifier'][callee.object.name=/^(db|dbModule)$/]",
             "message": "DB-SINGLETON: a service reads the module-wide connection with db.get(); take the connection as the first parameter (resolvePermissions(db, ...), withTx(db, fn)) and leave db.get() to routes and entry points. The baseline only sinks."
           }
@@ -1464,6 +1576,22 @@
           {
             "selector": "TemplateElement[value.raw=/UPDATE\\s+(OR\\s+\\w+\\s+)?([\"`\\[]?\\w+[\"`\\]]?\\.)?[\"`\\[]?family_documents[\"`\\]]?(\\s+(AS\\s+)?[\"`\\[]?\\w+[\"`\\]]?)?\\s+SET((?!\\bWHERE\\b)[\\s\\S])*?\\b(storage_key|storage_backend|storage_provider|content_data|mime_type|file_size)[\"`\\]]?(\\s*=|[\\w\\s,\"`\\[\\]]*\\)\\s*=)|INSERT\\s+(OR\\s+\\w+\\s+)?INTO\\s+([\"`\\[]?\\w+[\"`\\]]?\\.)?[\"`\\[]?family_documents[\"`\\]]?\\b[\\s\\S]*?\\bDO\\s+UPDATE\\s+SET((?!\\bWHERE\\b)[\\s\\S])*?\\b(storage_key|storage_backend|storage_provider|content_data|mime_type|file_size)[\"`\\]]?(\\s*=|[\\w\\s,\"`\\[\\]]*\\)\\s*=)|(INSERT\\s+OR\\s+REPLACE|REPLACE)\\s+INTO\\s+([\"`\\[]?\\w+[\"`\\]]?\\.)?[\"`\\[]?family_documents[\"`\\]]?\\b/i]",
             "message": "DOC-CONTENT: the content of a document row (storage_key, storage_backend, storage_provider, content_data, mime_type, file_size) is fixed once it is created; a new file is a new document row. The calendar attachment copies rely on it (#2956)."
+          },
+          {
+            "selector": "CallExpression:matches([callee.name='serverTimeZone'], [callee.property.name='serverTimeZone'])",
+            "message": "HOUSEHOLD-ZONE: the household zone is householdTimeZone(db) or todayKey(db) from server/utils/timezone.js; serverTimeZone() reads TZ only, a null skips the setting (a default parameter apart), a fixed zone literal no setting reaches, and new Date().toISOString().slice(0, 7) is the UTC month."
+          },
+          {
+            "selector": "CallExpression:matches([callee.name=/^(householdTimeZone|todayKey)$/], [callee.property.name=/^(householdTimeZone|todayKey)$/])[arguments.0.raw='null']:not(AssignmentPattern > CallExpression)",
+            "message": "HOUSEHOLD-ZONE: the household zone is householdTimeZone(db) or todayKey(db) from server/utils/timezone.js; serverTimeZone() reads TZ only, a null skips the setting (a default parameter apart), a fixed zone literal no setting reaches, and new Date().toISOString().slice(0, 7) is the UTC month."
+          },
+          {
+            "selector": "CallExpression[callee.property.name=/^(slice|substring|substr)$/][callee.object.type='CallExpression'][callee.object.callee.property.name='toISOString'][callee.object.callee.object.type='NewExpression'][callee.object.callee.object.arguments.length=0][arguments.0.value=0][arguments.1.value=7]",
+            "message": "HOUSEHOLD-ZONE: the household zone is householdTimeZone(db) or todayKey(db) from server/utils/timezone.js; serverTimeZone() reads TZ only, a null skips the setting (a default parameter apart), a fixed zone literal no setting reaches, and new Date().toISOString().slice(0, 7) is the UTC month."
+          },
+          {
+            "selector": "Literal[value=/^(Africa|America|Antarctica|Asia|Atlantic|Australia|Europe|Indian|Pacific)\\/[A-Z]/]",
+            "message": "HOUSEHOLD-ZONE: the household zone is householdTimeZone(db) or todayKey(db) from server/utils/timezone.js; serverTimeZone() reads TZ only, a null skips the setting (a default parameter apart), a fixed zone literal no setting reaches, and new Date().toISOString().slice(0, 7) is the UTC month."
           },
           {
             "selector": "CallExpression[arguments.length=0][callee.type='MemberExpression'][callee.computed=false][callee.property.name='get'][callee.object.type='Identifier'][callee.object.name=/^(db|dbModule)$/]",
@@ -1633,6 +1761,22 @@
             "message": "DOC-CONTENT: the content of a document row (storage_key, storage_backend, storage_provider, content_data, mime_type, file_size) is fixed once it is created; a new file is a new document row. The calendar attachment copies rely on it (#2956)."
           },
           {
+            "selector": "CallExpression:matches([callee.name='serverTimeZone'], [callee.property.name='serverTimeZone'])",
+            "message": "HOUSEHOLD-ZONE: the household zone is householdTimeZone(db) or todayKey(db) from server/utils/timezone.js; serverTimeZone() reads TZ only, a null skips the setting (a default parameter apart), a fixed zone literal no setting reaches, and new Date().toISOString().slice(0, 7) is the UTC month."
+          },
+          {
+            "selector": "CallExpression:matches([callee.name=/^(householdTimeZone|todayKey)$/], [callee.property.name=/^(householdTimeZone|todayKey)$/])[arguments.0.raw='null']:not(AssignmentPattern > CallExpression)",
+            "message": "HOUSEHOLD-ZONE: the household zone is householdTimeZone(db) or todayKey(db) from server/utils/timezone.js; serverTimeZone() reads TZ only, a null skips the setting (a default parameter apart), a fixed zone literal no setting reaches, and new Date().toISOString().slice(0, 7) is the UTC month."
+          },
+          {
+            "selector": "CallExpression[callee.property.name=/^(slice|substring|substr)$/][callee.object.type='CallExpression'][callee.object.callee.property.name='toISOString'][callee.object.callee.object.type='NewExpression'][callee.object.callee.object.arguments.length=0][arguments.0.value=0][arguments.1.value=7]",
+            "message": "HOUSEHOLD-ZONE: the household zone is householdTimeZone(db) or todayKey(db) from server/utils/timezone.js; serverTimeZone() reads TZ only, a null skips the setting (a default parameter apart), a fixed zone literal no setting reaches, and new Date().toISOString().slice(0, 7) is the UTC month."
+          },
+          {
+            "selector": "Literal[value=/^(Africa|America|Antarctica|Asia|Atlantic|Australia|Europe|Indian|Pacific)\\/[A-Z]/]",
+            "message": "HOUSEHOLD-ZONE: the household zone is householdTimeZone(db) or todayKey(db) from server/utils/timezone.js; serverTimeZone() reads TZ only, a null skips the setting (a default parameter apart), a fixed zone literal no setting reaches, and new Date().toISOString().slice(0, 7) is the UTC month."
+          },
+          {
             "selector": "CallExpression[arguments.length=0][callee.type='MemberExpression'][callee.computed=false][callee.property.name='get'][callee.object.type='Identifier'][callee.object.name=/^(db|dbModule)$/]",
             "message": "DB-SINGLETON: a service reads the module-wide connection with db.get(); take the connection as the first parameter (resolvePermissions(db, ...), withTx(db, fn)) and leave db.get() to routes and entry points. The baseline only sinks."
           }
@@ -1793,6 +1937,22 @@
           {
             "selector": "TemplateElement[value.raw=/UPDATE\\s+(OR\\s+\\w+\\s+)?([\"`\\[]?\\w+[\"`\\]]?\\.)?[\"`\\[]?family_documents[\"`\\]]?(\\s+(AS\\s+)?[\"`\\[]?\\w+[\"`\\]]?)?\\s+SET((?!\\bWHERE\\b)[\\s\\S])*?\\b(storage_key|storage_backend|storage_provider|content_data|mime_type|file_size)[\"`\\]]?(\\s*=|[\\w\\s,\"`\\[\\]]*\\)\\s*=)|INSERT\\s+(OR\\s+\\w+\\s+)?INTO\\s+([\"`\\[]?\\w+[\"`\\]]?\\.)?[\"`\\[]?family_documents[\"`\\]]?\\b[\\s\\S]*?\\bDO\\s+UPDATE\\s+SET((?!\\bWHERE\\b)[\\s\\S])*?\\b(storage_key|storage_backend|storage_provider|content_data|mime_type|file_size)[\"`\\]]?(\\s*=|[\\w\\s,\"`\\[\\]]*\\)\\s*=)|(INSERT\\s+OR\\s+REPLACE|REPLACE)\\s+INTO\\s+([\"`\\[]?\\w+[\"`\\]]?\\.)?[\"`\\[]?family_documents[\"`\\]]?\\b/i]",
             "message": "DOC-CONTENT: the content of a document row (storage_key, storage_backend, storage_provider, content_data, mime_type, file_size) is fixed once it is created; a new file is a new document row. The calendar attachment copies rely on it (#2956)."
+          },
+          {
+            "selector": "CallExpression:matches([callee.name='serverTimeZone'], [callee.property.name='serverTimeZone'])",
+            "message": "HOUSEHOLD-ZONE: the household zone is householdTimeZone(db) or todayKey(db) from server/utils/timezone.js; serverTimeZone() reads TZ only, a null skips the setting (a default parameter apart), a fixed zone literal no setting reaches, and new Date().toISOString().slice(0, 7) is the UTC month."
+          },
+          {
+            "selector": "CallExpression:matches([callee.name=/^(householdTimeZone|todayKey)$/], [callee.property.name=/^(householdTimeZone|todayKey)$/])[arguments.0.raw='null']:not(AssignmentPattern > CallExpression)",
+            "message": "HOUSEHOLD-ZONE: the household zone is householdTimeZone(db) or todayKey(db) from server/utils/timezone.js; serverTimeZone() reads TZ only, a null skips the setting (a default parameter apart), a fixed zone literal no setting reaches, and new Date().toISOString().slice(0, 7) is the UTC month."
+          },
+          {
+            "selector": "CallExpression[callee.property.name=/^(slice|substring|substr)$/][callee.object.type='CallExpression'][callee.object.callee.property.name='toISOString'][callee.object.callee.object.type='NewExpression'][callee.object.callee.object.arguments.length=0][arguments.0.value=0][arguments.1.value=7]",
+            "message": "HOUSEHOLD-ZONE: the household zone is householdTimeZone(db) or todayKey(db) from server/utils/timezone.js; serverTimeZone() reads TZ only, a null skips the setting (a default parameter apart), a fixed zone literal no setting reaches, and new Date().toISOString().slice(0, 7) is the UTC month."
+          },
+          {
+            "selector": "Literal[value=/^(Africa|America|Antarctica|Asia|Atlantic|Australia|Europe|Indian|Pacific)\\/[A-Z]/]",
+            "message": "HOUSEHOLD-ZONE: the household zone is householdTimeZone(db) or todayKey(db) from server/utils/timezone.js; serverTimeZone() reads TZ only, a null skips the setting (a default parameter apart), a fixed zone literal no setting reaches, and new Date().toISOString().slice(0, 7) is the UTC month."
           },
           {
             "selector": "CallExpression[arguments.length=0][callee.type='MemberExpression'][callee.computed=false][callee.property.name='get'][callee.object.type='Identifier'][callee.object.name=/^(db|dbModule)$/]",
@@ -1964,6 +2124,22 @@
           {
             "selector": "TemplateElement[value.raw=/UPDATE\\s+(OR\\s+\\w+\\s+)?([\"`\\[]?\\w+[\"`\\]]?\\.)?[\"`\\[]?family_documents[\"`\\]]?(\\s+(AS\\s+)?[\"`\\[]?\\w+[\"`\\]]?)?\\s+SET((?!\\bWHERE\\b)[\\s\\S])*?\\b(storage_key|storage_backend|storage_provider|content_data|mime_type|file_size)[\"`\\]]?(\\s*=|[\\w\\s,\"`\\[\\]]*\\)\\s*=)|INSERT\\s+(OR\\s+\\w+\\s+)?INTO\\s+([\"`\\[]?\\w+[\"`\\]]?\\.)?[\"`\\[]?family_documents[\"`\\]]?\\b[\\s\\S]*?\\bDO\\s+UPDATE\\s+SET((?!\\bWHERE\\b)[\\s\\S])*?\\b(storage_key|storage_backend|storage_provider|content_data|mime_type|file_size)[\"`\\]]?(\\s*=|[\\w\\s,\"`\\[\\]]*\\)\\s*=)|(INSERT\\s+OR\\s+REPLACE|REPLACE)\\s+INTO\\s+([\"`\\[]?\\w+[\"`\\]]?\\.)?[\"`\\[]?family_documents[\"`\\]]?\\b/i]",
             "message": "DOC-CONTENT: the content of a document row (storage_key, storage_backend, storage_provider, content_data, mime_type, file_size) is fixed once it is created; a new file is a new document row. The calendar attachment copies rely on it (#2956)."
+          },
+          {
+            "selector": "CallExpression:matches([callee.name='serverTimeZone'], [callee.property.name='serverTimeZone'])",
+            "message": "HOUSEHOLD-ZONE: the household zone is householdTimeZone(db) or todayKey(db) from server/utils/timezone.js; serverTimeZone() reads TZ only, a null skips the setting (a default parameter apart), a fixed zone literal no setting reaches, and new Date().toISOString().slice(0, 7) is the UTC month."
+          },
+          {
+            "selector": "CallExpression:matches([callee.name=/^(householdTimeZone|todayKey)$/], [callee.property.name=/^(householdTimeZone|todayKey)$/])[arguments.0.raw='null']:not(AssignmentPattern > CallExpression)",
+            "message": "HOUSEHOLD-ZONE: the household zone is householdTimeZone(db) or todayKey(db) from server/utils/timezone.js; serverTimeZone() reads TZ only, a null skips the setting (a default parameter apart), a fixed zone literal no setting reaches, and new Date().toISOString().slice(0, 7) is the UTC month."
+          },
+          {
+            "selector": "CallExpression[callee.property.name=/^(slice|substring|substr)$/][callee.object.type='CallExpression'][callee.object.callee.property.name='toISOString'][callee.object.callee.object.type='NewExpression'][callee.object.callee.object.arguments.length=0][arguments.0.value=0][arguments.1.value=7]",
+            "message": "HOUSEHOLD-ZONE: the household zone is householdTimeZone(db) or todayKey(db) from server/utils/timezone.js; serverTimeZone() reads TZ only, a null skips the setting (a default parameter apart), a fixed zone literal no setting reaches, and new Date().toISOString().slice(0, 7) is the UTC month."
+          },
+          {
+            "selector": "Literal[value=/^(Africa|America|Antarctica|Asia|Atlantic|Australia|Europe|Indian|Pacific)\\/[A-Z]/]",
+            "message": "HOUSEHOLD-ZONE: the household zone is householdTimeZone(db) or todayKey(db) from server/utils/timezone.js; serverTimeZone() reads TZ only, a null skips the setting (a default parameter apart), a fixed zone literal no setting reaches, and new Date().toISOString().slice(0, 7) is the UTC month."
           }
         ]
       }
@@ -2130,6 +2306,22 @@
           {
             "selector": "TemplateElement[value.raw=/UPDATE\\s+(OR\\s+\\w+\\s+)?([\"`\\[]?\\w+[\"`\\]]?\\.)?[\"`\\[]?family_documents[\"`\\]]?(\\s+(AS\\s+)?[\"`\\[]?\\w+[\"`\\]]?)?\\s+SET((?!\\bWHERE\\b)[\\s\\S])*?\\b(storage_key|storage_backend|storage_provider|content_data|mime_type|file_size)[\"`\\]]?(\\s*=|[\\w\\s,\"`\\[\\]]*\\)\\s*=)|INSERT\\s+(OR\\s+\\w+\\s+)?INTO\\s+([\"`\\[]?\\w+[\"`\\]]?\\.)?[\"`\\[]?family_documents[\"`\\]]?\\b[\\s\\S]*?\\bDO\\s+UPDATE\\s+SET((?!\\bWHERE\\b)[\\s\\S])*?\\b(storage_key|storage_backend|storage_provider|content_data|mime_type|file_size)[\"`\\]]?(\\s*=|[\\w\\s,\"`\\[\\]]*\\)\\s*=)|(INSERT\\s+OR\\s+REPLACE|REPLACE)\\s+INTO\\s+([\"`\\[]?\\w+[\"`\\]]?\\.)?[\"`\\[]?family_documents[\"`\\]]?\\b/i]",
             "message": "DOC-CONTENT: the content of a document row (storage_key, storage_backend, storage_provider, content_data, mime_type, file_size) is fixed once it is created; a new file is a new document row. The calendar attachment copies rely on it (#2956)."
+          },
+          {
+            "selector": "CallExpression:matches([callee.name='serverTimeZone'], [callee.property.name='serverTimeZone'])",
+            "message": "HOUSEHOLD-ZONE: the household zone is householdTimeZone(db) or todayKey(db) from server/utils/timezone.js; serverTimeZone() reads TZ only, a null skips the setting (a default parameter apart), a fixed zone literal no setting reaches, and new Date().toISOString().slice(0, 7) is the UTC month."
+          },
+          {
+            "selector": "CallExpression:matches([callee.name=/^(householdTimeZone|todayKey)$/], [callee.property.name=/^(householdTimeZone|todayKey)$/])[arguments.0.raw='null']:not(AssignmentPattern > CallExpression)",
+            "message": "HOUSEHOLD-ZONE: the household zone is householdTimeZone(db) or todayKey(db) from server/utils/timezone.js; serverTimeZone() reads TZ only, a null skips the setting (a default parameter apart), a fixed zone literal no setting reaches, and new Date().toISOString().slice(0, 7) is the UTC month."
+          },
+          {
+            "selector": "CallExpression[callee.property.name=/^(slice|substring|substr)$/][callee.object.type='CallExpression'][callee.object.callee.property.name='toISOString'][callee.object.callee.object.type='NewExpression'][callee.object.callee.object.arguments.length=0][arguments.0.value=0][arguments.1.value=7]",
+            "message": "HOUSEHOLD-ZONE: the household zone is householdTimeZone(db) or todayKey(db) from server/utils/timezone.js; serverTimeZone() reads TZ only, a null skips the setting (a default parameter apart), a fixed zone literal no setting reaches, and new Date().toISOString().slice(0, 7) is the UTC month."
+          },
+          {
+            "selector": "Literal[value=/^(Africa|America|Antarctica|Asia|Atlantic|Australia|Europe|Indian|Pacific)\\/[A-Z]/]",
+            "message": "HOUSEHOLD-ZONE: the household zone is householdTimeZone(db) or todayKey(db) from server/utils/timezone.js; serverTimeZone() reads TZ only, a null skips the setting (a default parameter apart), a fixed zone literal no setting reaches, and new Date().toISOString().slice(0, 7) is the UTC month."
           },
           {
             "selector": ":function[async=true]",

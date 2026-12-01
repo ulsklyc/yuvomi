@@ -26,6 +26,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   and "None" chosen as lead time, saving the task said "Set a due date to enable task reminders.",
   even when a date was set, and the line stood at the bottom of the dialog. The message now names
   the missing lead time and stands under that field, which the dialog moves to. Thanks to @chris-david-scholz for the fix (#2705).
+- **Testing a notification channel whose host name resolves into your LAN says which switch
+  allows it** (#2837). A webhook, Gotify or ntfy channel with a public-looking name that your
+  DNS resolves to a private address (such as `192.168.x.x`) is saved, but its test was answered
+  with a 500 `"Internal server error."` and an "Unhandled error" in the log, and the settings
+  page said only that the channel could not be updated. The test now answers 400 with
+  `reason: notifications_private_network` and the sentence the save already gave for an IP
+  literal, which names `NOTIFICATION_ALLOW_PRIVATE_NETWORK=true`; the channel's `lastError`
+  says the same. The save carries the reason too, and the page shows both in your language.
+  Nothing changes about what is allowed: private targets still need the switch. Thanks to @duntik for the fix.
 - **Notifications show the Yuvomi mark in the Android status bar, not a white square.** Android
   keeps only the shape of a notification's badge and paints it in one colour, and the badge was the
   coloured app icon, so the status bar showed its tile as a plain white square. The badge is now
