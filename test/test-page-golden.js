@@ -88,7 +88,15 @@ const golden = await startGoldenServer({ name: 'page-golden', env: { YUVOMI_BUIL
 let browser;
 
 before(async () => {
-  browser = await launchBrowser(puppeteer, { headless: true, args: ['--no-sandbox', '--disable-dev-shm-usage'] });
+  // The pointer is part of the machine: a desktop with a mouse matches (hover: hover) and
+  // (pointer: fine), headless Linux without one does not, and the touch-target rules then give
+  // 48 px where the Mac gave 40 (first CI run of #3066). A fine pointer for every page; the
+  // phone states turn it coarse through hasTouch (DEVICES.mobile).
+  browser = await launchBrowser(puppeteer, {
+    headless: true,
+    args: ['--no-sandbox', '--disable-dev-shm-usage',
+      '--blink-settings=primaryPointerType=4,availablePointerTypes=4,primaryHoverType=2,availableHoverTypes=2'],
+  });
 });
 
 after(async () => {
@@ -126,13 +134,21 @@ export async function drawState(spec, state, { systemFonts, styled = false } = {
     );
     const { page } = components;
     // A running transition or animation would be caught at a machine-dependent frame.
-    if (styled) await page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'reduce' }]);
+    // The colour scheme is the machine's too: a Mac in dark mode drew the dark tokens.
+    if (styled) {
+      await page.emulateMediaFeatures([
+        { name: 'prefers-reduced-motion', value: 'reduce' },
+        { name: 'prefers-color-scheme', value: 'light' },
+      ]);
+    }
     if (systemFonts) await (await page.createCDPSession()).send('Page.setFontFamilies', { fontFamilies: systemFonts });
     for (const [method, path, body, status] of state.stubs ?? []) components.stub(method, path, body, status);
     // The page lays out at the width of the device it names: a phone state
     // that lays out at Chromium's default 980 px draws the wide stage.
     const device = DEVICES[state.device ?? 'desktop'];
     assert.equal(await page.evaluate('window.innerWidth'), device.width, 'the page lays out at the device width');
+    assert.equal(await page.evaluate(`matchMedia('(hover: hover) and (pointer: fine)').matches`), !device.hasTouch,
+      'a desktop state draws with a mouse, a phone state with touch');
 
     // A set, not a counter: a stylesheet requested before these listeners
     // finishes after them, and a counter would drop to -1 and never settle.

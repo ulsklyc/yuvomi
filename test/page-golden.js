@@ -269,6 +269,15 @@ export const INHERITED_PROPS = [
  */
 export function serializeComputedStyle(props, inherited) {
   const inheritedSet = new Set(inherited);
+  // getComputedStyle gives the USED value for margins and paddings: `auto` and percentages
+  // come back as the pixels the layout made of them, which hang on the viewport, the text
+  // and the font of the machine. computedStyleMap() keeps the computed value (`auto`, `10%`).
+  // Sizes keep their `ch` values stable only because the harness pins the font (PIN_FONT).
+  const usedValue = /^(?:margin|padding)-/;
+  /** @param {Element} el @param {CSSStyleDeclaration} cs @param {string} p */
+  const valueOf = (el, cs, p) => (usedValue.test(p) && typeof el.computedStyleMap === 'function'
+    ? String(el.computedStyleMap().get(p) ?? cs.getPropertyValue(p))
+    : cs.getPropertyValue(p));
   // These follow currentcolor unless a rule sets them; equal to the element's
   // own colour they only repeat it.
   const followsColor = new Set(['border-top-color', 'border-right-color', 'border-bottom-color', 'border-left-color',
@@ -290,7 +299,7 @@ export function serializeComputedStyle(props, inherited) {
         ? blank.body.appendChild(blank.createElementNS(el.namespaceURI, 'svg'))
         : blank.body).appendChild(probe);
       const cs = blankView.getComputedStyle(probe);
-      values = Object.fromEntries(props.map((p) => [p, cs.getPropertyValue(p)]));
+      values = Object.fromEntries(props.map((p) => [p, valueOf(probe, cs, p)]));
       defaults.set(key, values);
     }
     return values;
@@ -310,7 +319,7 @@ export function serializeComputedStyle(props, inherited) {
     const base = defaultOf(el);
     lines.push(`${pad}${label(el)}`);
     for (const p of props) {
-      const v = cs.getPropertyValue(p);
+      const v = valueOf(el, cs, p);
       const ref = inheritedSet.has(p) && parent ? parent.getPropertyValue(p) : base[p];
       if (followsColor.has(p) && v === cs.getPropertyValue('color')) continue;
       if (v !== ref) lines.push(`${pad}  ${p}: ${v}`);
@@ -329,10 +338,13 @@ export function serializeComputedStyle(props, inherited) {
     }
     for (const child of el.children) walk(child, cs, depth + 1);
   };
+  // A root has no parent to compare with: its inherited values are measured against the
+  // unstyled document, so a change on html or body that the page inherits still shows
+  // (compared with body, the root would match it and every child its parent - Codex #3066).
   const root = /** @type {Element} */ (document.getElementById('component-root'));
-  walk(root, getComputedStyle(document.body), 0);
+  walk(root, null, 0);
   // Dialogs a state opens live outside the root.
-  for (const dialog of document.querySelectorAll('body > dialog')) walk(dialog, getComputedStyle(document.body), 0);
+  for (const dialog of document.querySelectorAll('body > dialog')) walk(dialog, null, 0);
   frame.remove();
   return `${lines.join('\n')}\n`;
 }

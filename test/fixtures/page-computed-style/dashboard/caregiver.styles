@@ -1,12 +1,18 @@
 main#component-root
   box-sizing: border-box
+  color: rgb(29, 27, 23)
+  font-family: yuvomi-golden-pin
+  line-height: 23.52px
+  color-scheme: light
   div.app-page.app-page--dashboard.dashboard
     display: flex
     box-sizing: border-box
+    margin-right: auto
+    margin-left: auto
     padding-top: 12px
-    padding-right: 32px
+    padding-right: max(32px, 50% - 640px)
     padding-bottom: 24px
-    padding-left: 32px
+    padding-left: max(32px, 50% - 640px)
     flex-direction: column
     flex-grow: 1
     flex-basis: 0%
@@ -65,7 +71,7 @@ main#component-root
               grid-column-end: date
               grid-row-start: date
               grid-row-end: date
-              color: rgb(180, 174, 165)
+              color: rgb(99, 97, 91)
               font-size: 12px
               font-weight: 600
               font-variant-numeric: tabular-nums
@@ -115,10 +121,10 @@ main#component-root
                 border-right-style: solid
                 border-bottom-style: solid
                 border-left-style: solid
-                border-top-color: rgb(71, 66, 59)
-                border-right-color: rgb(71, 66, 59)
-                border-bottom-color: rgb(71, 66, 59)
-                border-left-color: rgb(71, 66, 59)
+                border-top-color: rgb(228, 224, 215)
+                border-right-color: rgb(228, 224, 215)
+                border-bottom-color: rgb(228, 224, 215)
+                border-left-color: rgb(228, 224, 215)
                 border-top-left-radius: 9999px
                 border-top-right-radius: 9999px
                 border-bottom-right-radius: 9999px
@@ -129,7 +135,7 @@ main#component-root
                 align-items: center
                 row-gap: 8px
                 column-gap: 8px
-                color: rgb(167, 139, 250)
+                color: rgb(108, 58, 237)
                 font-size: 14px
                 font-weight: 500
                 line-height: 20.58px
@@ -159,10 +165,10 @@ main#component-root
                 border-right-style: solid
                 border-bottom-style: solid
                 border-left-style: solid
-                border-top-color: rgb(71, 66, 59)
-                border-right-color: rgb(71, 66, 59)
-                border-bottom-color: rgb(71, 66, 59)
-                border-left-color: rgb(71, 66, 59)
+                border-top-color: rgb(228, 224, 215)
+                border-right-color: rgb(228, 224, 215)
+                border-bottom-color: rgb(228, 224, 215)
+                border-left-color: rgb(228, 224, 215)
                 border-top-left-radius: 9999px
                 border-top-right-radius: 9999px
                 border-bottom-right-radius: 9999px
@@ -173,7 +179,7 @@ main#component-root
                 align-items: center
                 row-gap: 8px
                 column-gap: 8px
-                color: rgb(167, 139, 250)
+                color: rgb(108, 58, 237)
                 font-size: 14px
                 font-weight: 500
                 line-height: 20.58px
@@ -203,10 +209,10 @@ main#component-root
                 border-right-style: solid
                 border-bottom-style: solid
                 border-left-style: solid
-                border-top-color: rgb(71, 66, 59)
-                border-right-color: rgb(71, 66, 59)
-                border-bottom-color: rgb(71, 66, 59)
-                border-left-color: rgb(71, 66, 59)
+                border-top-color: rgb(228, 224, 215)
+                border-right-color: rgb(228, 224, 215)
+                border-bottom-color: rgb(228, 224, 215)
+                border-left-color: rgb(228, 224, 215)
                 border-top-left-radius: 9999px
                 border-top-right-radius: 9999px
                 border-bottom-right-radius: 9999px
@@ -217,7 +223,7 @@ main#component-root
                 align-items: center
                 row-gap: 8px
                 column-gap: 8px
-                color: rgb(167, 139, 250)
+                color: rgb(108, 58, 237)
                 font-size: 14px
                 font-weight: 500
                 line-height: 20.58px
@@ -247,10 +253,10 @@ main#component-root
                 border-right-style: solid
                 border-bottom-style: solid
                 border-left-style: solid
-                border-top-color: rgb(71, 66, 59)
-                border-right-color: rgb(71, 66, 59)
-                border-bottom-color: rgb(71, 66, 59)
-                border-left-color: rgb(71, 66, 59)
+                border-top-color: rgb(228, 224, 215)
+                border-right-color: rgb(228, 224, 215)
+                border-bottom-color: rgb(228, 224, 215)
+                border-left-color: rgb(228, 224, 215)
                 border-top-left-radius: 9999px
                 border-top-right-radius: 9999px
                 border-bottom-right-radius: 9999px
@@ -261,7 +267,7 @@ main#component-root
                 align-items: center
                 row-gap: 8px
                 column-gap: 8px
-                color: rgb(167, 139, 250)
+                color: rgb(108, 58, 237)
                 font-size: 14px
                 font-weight: 500
                 line-height: 20.58px
@@ -291,16 +297,16 @@ main#component-root
                 border-right-style: solid
                 border-bottom-style: solid
                 border-left-style: solid
-                border-top-color: rgb(71, 66, 59)
-                border-right-color: rgb(71, 66, 59)
-                border-bottom-color: rgb(71, 66, 59)
-                border-left-color: rgb(71, 66, 59)
+                border-top-color: rgb(228, 224, 215)
+                border-right-color: rgb(228, 224, 215)
+                border-bottom-color: rgb(228, 224, 215)
+                border-left-color: rgb(228, 224, 215)
                 border-top-left-radius: 18px
                 border-top-right-radius: 18px
                 border-bottom-right-radius: 18px
                 border-bottom-left-radius: 18px
-                background-color: rgb(43, 40, 37)
-                box-shadow: rgba(0, 0, 0, 0.4) 0px 4px 14px 0px, rgba(255, 255, 255, 0.06) 0px 0px 0px 1px
+                background-color: rgb(255, 255, 255)
+                box-shadow: rgba(0, 0, 0, 0.08) 0px 2px 10px 0px, rgba(0, 0, 0, 0.04) 0px 1px 2px 0px
                 opacity: 0
                 overflow-x: auto
                 overflow-y: auto
@@ -309,7 +315,7 @@ main#component-root
                 row-gap: 2px
                 column-gap: 2px
                 pointer-events: none
-                color: rgb(255, 255, 255)
+                color: rgb(0, 0, 0)
                 button.popover-menu__item
                   display: flex
                   min-height: 40px
@@ -333,7 +339,7 @@ main#component-root
                   align-items: center
                   row-gap: 8px
                   column-gap: 8px
-                  color: rgb(245, 243, 237)
+                  color: rgb(29, 27, 23)
                   font-size: 14px
                   line-height: 20.58px
                   cursor: pointer
@@ -341,7 +347,7 @@ main#component-root
                     display: block
                     box-sizing: border-box
                     flex-shrink: 0
-                    color: rgb(180, 174, 165)
+                    color: rgb(99, 97, 91)
                     font-style: italic
                   span
                     display: block
@@ -369,7 +375,7 @@ main#component-root
                   align-items: center
                   row-gap: 8px
                   column-gap: 8px
-                  color: rgb(245, 243, 237)
+                  color: rgb(29, 27, 23)
                   font-size: 14px
                   line-height: 20.58px
                   cursor: pointer
@@ -377,7 +383,7 @@ main#component-root
                     display: block
                     box-sizing: border-box
                     flex-shrink: 0
-                    color: rgb(180, 174, 165)
+                    color: rgb(99, 97, 91)
                     font-style: italic
                   span
                     display: block
@@ -386,6 +392,7 @@ main#component-root
                 display: flex
                 box-sizing: border-box
                 min-height: auto
+                margin-left: auto
                 flex-shrink: 0
                 align-items: center
                 row-gap: 8px
@@ -411,13 +418,13 @@ main#component-root
                   border-top-right-radius: 9999px
                   border-bottom-right-radius: 9999px
                   border-bottom-left-radius: 9999px
-                  background-color: color(srgb 0.694431 0.597333 0.97898)
-                  box-shadow: rgba(0, 0, 0, 0.3) 0px 1px 3px 0px, rgba(255, 255, 255, 0.06) 0px 0px 0px 1px, rgba(255, 255, 255, 0.22) 0px 1px 0px 0px inset
+                  background-color: color(srgb 0.379294 0.206275 0.823059)
+                  box-shadow: rgba(0, 0, 0, 0.04) 0px 1px 2px 0px, rgba(0, 0, 0, 0.04) 0px 2px 6px 0px, rgba(255, 255, 255, 0.22) 0px 1px 0px 0px inset
                   justify-content: center
                   align-items: center
                   row-gap: 8px
                   column-gap: 8px
-                  color: rgb(10, 10, 12)
+                  color: rgb(255, 255, 255)
                   font-size: 14px
                   font-weight: 500
                   line-height: 20.58px
@@ -454,16 +461,16 @@ main#component-root
                   border-right-style: solid
                   border-bottom-style: solid
                   border-left-style: solid
-                  border-top-color: rgb(71, 66, 59)
-                  border-right-color: rgb(71, 66, 59)
-                  border-bottom-color: rgb(71, 66, 59)
-                  border-left-color: rgb(71, 66, 59)
+                  border-top-color: rgb(228, 224, 215)
+                  border-right-color: rgb(228, 224, 215)
+                  border-bottom-color: rgb(228, 224, 215)
+                  border-left-color: rgb(228, 224, 215)
                   border-top-left-radius: 18px
                   border-top-right-radius: 18px
                   border-bottom-right-radius: 18px
                   border-bottom-left-radius: 18px
-                  background-color: rgb(43, 40, 37)
-                  box-shadow: rgba(0, 0, 0, 0.4) 0px 4px 14px 0px, rgba(255, 255, 255, 0.06) 0px 0px 0px 1px
+                  background-color: rgb(255, 255, 255)
+                  box-shadow: rgba(0, 0, 0, 0.08) 0px 2px 10px 0px, rgba(0, 0, 0, 0.04) 0px 1px 2px 0px
                   opacity: 0
                   overflow-x: auto
                   overflow-y: auto
@@ -472,7 +479,7 @@ main#component-root
                   row-gap: 2px
                   column-gap: 2px
                   pointer-events: none
-                  color: rgb(255, 255, 255)
+                  color: rgb(0, 0, 0)
                   button.popover-menu__item
                     display: flex
                     min-height: 40px
@@ -496,7 +503,7 @@ main#component-root
                     align-items: center
                     row-gap: 8px
                     column-gap: 8px
-                    color: rgb(245, 243, 237)
+                    color: rgb(29, 27, 23)
                     font-size: 14px
                     line-height: 20.58px
                     cursor: pointer
@@ -504,7 +511,7 @@ main#component-root
                       display: block
                       box-sizing: border-box
                       flex-shrink: 0
-                      color: rgb(180, 174, 165)
+                      color: rgb(99, 97, 91)
                       font-style: italic
                     span
                       display: block
@@ -532,7 +539,7 @@ main#component-root
                     align-items: center
                     row-gap: 8px
                     column-gap: 8px
-                    color: rgb(245, 243, 237)
+                    color: rgb(29, 27, 23)
                     font-size: 14px
                     line-height: 20.58px
                     cursor: pointer
@@ -540,7 +547,7 @@ main#component-root
                       display: block
                       box-sizing: border-box
                       flex-shrink: 0
-                      color: rgb(180, 174, 165)
+                      color: rgb(99, 97, 91)
                       font-style: italic
                     span
                       display: block
@@ -568,7 +575,7 @@ main#component-root
                     align-items: center
                     row-gap: 8px
                     column-gap: 8px
-                    color: rgb(245, 243, 237)
+                    color: rgb(29, 27, 23)
                     font-size: 14px
                     line-height: 20.58px
                     cursor: pointer
@@ -576,7 +583,7 @@ main#component-root
                       display: block
                       box-sizing: border-box
                       flex-shrink: 0
-                      color: rgb(180, 174, 165)
+                      color: rgb(99, 97, 91)
                       font-style: italic
                     span
                       display: block
@@ -604,7 +611,7 @@ main#component-root
                     align-items: center
                     row-gap: 8px
                     column-gap: 8px
-                    color: rgb(245, 243, 237)
+                    color: rgb(29, 27, 23)
                     font-size: 14px
                     line-height: 20.58px
                     cursor: pointer
@@ -612,7 +619,7 @@ main#component-root
                       display: block
                       box-sizing: border-box
                       flex-shrink: 0
-                      color: rgb(180, 174, 165)
+                      color: rgb(99, 97, 91)
                       font-style: italic
                     span
                       display: block
@@ -635,8 +642,8 @@ main#component-root
             border-top-right-radius: 26px
             border-bottom-right-radius: 26px
             border-bottom-left-radius: 26px
-            background-color: rgb(43, 40, 37)
-            box-shadow: rgba(0, 0, 0, 0.5) 0px 8px 28px 0px, rgba(255, 255, 255, 0.05) 0px 0px 0px 1px
+            background-color: rgb(255, 255, 255)
+            box-shadow: rgba(0, 0, 0, 0.12) 0px 8px 28px 0px, rgba(0, 0, 0, 0.04) 0px 2px 6px 0px
             overflow-x: hidden
             overflow-y: hidden
             div.today-cockpit__header
@@ -660,15 +667,15 @@ main#component-root
                 border-top-right-radius: 9999px
                 border-bottom-right-radius: 9999px
                 border-bottom-left-radius: 9999px
-                background-color: rgb(167, 139, 250)
-                background-image: linear-gradient(rgba(255, 255, 255, 0.16), rgba(0, 0, 0, 0) 55%), none
+                background-color: rgb(108, 58, 237)
+                background-image: linear-gradient(rgba(255, 255, 255, 0.35), rgba(0, 0, 0, 0) 55%), none
                 background-size: auto, auto
                 background-position: 0% 0%, 0% 0%
                 background-repeat: repeat, repeat
                 flex-shrink: 0
                 justify-content: center
                 align-items: center
-                color: rgb(10, 10, 12)
+                color: rgb(255, 255, 255)
                 i.module-glyph
                   display: block
                   box-sizing: border-box
@@ -701,7 +708,7 @@ main#component-root
                   min-height: auto
                   margin-top: 0px
                   margin-bottom: 0px
-                  color: rgb(180, 174, 165)
+                  color: rgb(99, 97, 91)
                   font-size: 15px
                   font-variant-numeric: tabular-nums
                   line-height: 22.05px
@@ -719,7 +726,7 @@ main#component-root
                 box-sizing: border-box
                 min-width: auto
                 min-height: auto
-                color: rgb(169, 163, 154)
+                color: rgb(107, 103, 95)
                 font-size: 13px
                 font-weight: 500
                 line-height: 19.11px
@@ -758,7 +765,7 @@ main#component-root
                     border-top-right-radius: 9999px
                     border-bottom-right-radius: 9999px
                     border-bottom-left-radius: 9999px
-                    background-color: color(srgb 0.189333 0.247216 0.272471)
+                    background-color: color(srgb 0.84 0.904 0.929725)
                     overflow-x: clip
                     overflow-y: clip
                     flex-direction: column
@@ -766,7 +773,7 @@ main#component-root
                     row-gap: 2px
                     column-gap: 2px
                     appearance: none
-                    color: color(srgb 0.496863 0.79098 0.937647)
+                    color: color(srgb 0.0341177 0.311765 0.419608)
                     line-height: 19.36px
                     white-space: nowrap
                     cursor: pointer
@@ -804,7 +811,7 @@ main#component-root
                 min-width: auto
                 min-height: auto
                 grid-column-start: 2
-                color: rgb(169, 163, 154)
+                color: rgb(107, 103, 95)
                 font-size: 11px
                 font-variant-numeric: tabular-nums
                 line-height: 13.31px
@@ -899,9 +906,9 @@ main#component-root
                   border-top-right-radius: 9999px
                   border-bottom-right-radius: 9999px
                   border-bottom-left-radius: 9999px
-                  background-color: color(srgb 0.364392 0.256627 0.166745)
-                  box-shadow: color(srgb 0.984314 0.572549 0.235294 / 0.5) 0px 0px 0px 1px inset
-                  color: color(srgb 0.977255 0.686667 0.443529)
+                  background-color: color(srgb 0.942588 0.821176 0.771294)
+                  box-shadow: color(srgb 0.760784 0.254902 0.0470588 / 0.5) 0px 0px 0px 1px inset
+                  color: color(srgb 0.566667 0.210196 0.06)
                   font-weight: 600
                   white-space: nowrap
               div.today-timeline__grid
@@ -912,77 +919,77 @@ main#component-root
                   display: block
                   position: absolute
                   box-sizing: border-box
-                  background-color: rgb(62, 57, 51)
+                  background-color: rgb(237, 234, 227)
                 span
                   display: block
                   position: absolute
                   box-sizing: border-box
-                  background-color: rgb(62, 57, 51)
+                  background-color: rgb(237, 234, 227)
                 span
                   display: block
                   position: absolute
                   box-sizing: border-box
-                  background-color: rgb(62, 57, 51)
+                  background-color: rgb(237, 234, 227)
                 span
                   display: block
                   position: absolute
                   box-sizing: border-box
-                  background-color: rgb(62, 57, 51)
+                  background-color: rgb(237, 234, 227)
                 span
                   display: block
                   position: absolute
                   box-sizing: border-box
-                  background-color: rgb(62, 57, 51)
+                  background-color: rgb(237, 234, 227)
                 span
                   display: block
                   position: absolute
                   box-sizing: border-box
-                  background-color: rgb(62, 57, 51)
+                  background-color: rgb(237, 234, 227)
                 span
                   display: block
                   position: absolute
                   box-sizing: border-box
-                  background-color: rgb(62, 57, 51)
+                  background-color: rgb(237, 234, 227)
                 span
                   display: block
                   position: absolute
                   box-sizing: border-box
-                  background-color: rgb(62, 57, 51)
+                  background-color: rgb(237, 234, 227)
                 span
                   display: block
                   position: absolute
                   box-sizing: border-box
-                  background-color: rgb(62, 57, 51)
+                  background-color: rgb(237, 234, 227)
                 span
                   display: block
                   position: absolute
                   box-sizing: border-box
-                  background-color: rgb(62, 57, 51)
+                  background-color: rgb(237, 234, 227)
                 span
                   display: block
                   position: absolute
                   box-sizing: border-box
-                  background-color: rgb(62, 57, 51)
+                  background-color: rgb(237, 234, 227)
                 span
                   display: block
                   position: absolute
                   box-sizing: border-box
-                  background-color: rgb(62, 57, 51)
+                  background-color: rgb(237, 234, 227)
                 span
                   display: block
                   position: absolute
                   box-sizing: border-box
-                  background-color: rgb(62, 57, 51)
+                  background-color: rgb(237, 234, 227)
                 span
                   display: block
                   position: absolute
                   box-sizing: border-box
-                  background-color: rgb(62, 57, 51)
+                  background-color: rgb(237, 234, 227)
                 span
                   display: block
                   position: absolute
                   box-sizing: border-box
-                  background-color: rgb(62, 57, 51)
+                  background-color: rgb(237, 234, 227)
               div.today-timeline__lane
                 display: contents
                 box-sizing: border-box
@@ -995,7 +1002,7 @@ main#component-root
                   row-gap: 10px
                   column-gap: 10px
                   grid-column-start: 1
-                  color: rgb(180, 174, 165)
+                  color: rgb(99, 97, 91)
                   font-size: 13px
                   font-weight: 500
                   line-height: 19.11px
@@ -1008,7 +1015,7 @@ main#component-root
                     border-top-right-radius: 9999px
                     border-bottom-right-radius: 9999px
                     border-bottom-left-radius: 9999px
-                    background-color: rgb(55, 51, 46)
+                    background-color: rgb(237, 234, 227)
                     flex-shrink: 0
                     justify-content: center
                     align-items: center
@@ -1037,7 +1044,7 @@ main#component-root
                   padding-left: 0px
                   border-top-width: 1px
                   border-top-style: solid
-                  border-top-color: rgb(62, 57, 51)
+                  border-top-color: rgb(237, 234, 227)
                   grid-column-start: 2
                   list-style-type: none
                   li.today-timeline__slot.today-timeline__slot--point
@@ -1061,7 +1068,7 @@ main#component-root
                       border-top-right-radius: 9999px
                       border-bottom-right-radius: 9999px
                       border-bottom-left-radius: 9999px
-                      background-color: rgb(55, 51, 46)
+                      background-color: rgb(237, 234, 227)
                       overflow-x: clip
                       overflow-y: clip
                       justify-content: flex-start
@@ -1069,7 +1076,7 @@ main#component-root
                       row-gap: 6px
                       column-gap: 6px
                       appearance: none
-                      color: rgb(180, 174, 165)
+                      color: rgb(99, 97, 91)
                       line-height: 19.36px
                       white-space: nowrap
                       cursor: pointer
@@ -1093,7 +1100,7 @@ main#component-root
                         border-top-right-radius: 9999px
                         border-bottom-right-radius: 9999px
                         border-bottom-left-radius: 9999px
-                        background-color: rgb(251, 146, 60)
+                        background-color: rgb(194, 65, 12)
                         flex-shrink: 0
                         appearance: none
                       span.sr-only
@@ -1166,7 +1173,7 @@ main#component-root
                       border-top-right-radius: 9999px
                       border-bottom-right-radius: 9999px
                       border-bottom-left-radius: 9999px
-                      background-color: color(srgb 0.364392 0.256627 0.166745)
+                      background-color: color(srgb 0.942588 0.821176 0.771294)
                       overflow-x: clip
                       overflow-y: clip
                       justify-content: flex-start
@@ -1174,7 +1181,7 @@ main#component-root
                       row-gap: 6px
                       column-gap: 6px
                       appearance: none
-                      color: color(srgb 0.977255 0.686667 0.443529)
+                      color: color(srgb 0.566667 0.210196 0.06)
                       line-height: 19.36px
                       white-space: nowrap
                       cursor: pointer
@@ -1198,7 +1205,7 @@ main#component-root
                         border-top-right-radius: 9999px
                         border-bottom-right-radius: 9999px
                         border-bottom-left-radius: 9999px
-                        background-color: rgb(251, 146, 60)
+                        background-color: rgb(194, 65, 12)
                         flex-shrink: 0
                         appearance: none
                       span.sr-only
@@ -1244,7 +1251,7 @@ main#component-root
               div.today-timeline__past
                 position: absolute
                 box-sizing: border-box
-                background-color: color(srgb 0.960784 0.952941 0.929412 / 0.0266666)
+                background-color: color(srgb 0.113725 0.105882 0.0901961 / 0.0266666)
                 pointer-events: none
               div.today-timeline__now
                 position: absolute
@@ -1255,7 +1262,7 @@ main#component-root
                 border-top-right-radius: 9999px
                 border-bottom-right-radius: 9999px
                 border-bottom-left-radius: 9999px
-                background-color: rgb(167, 139, 250)
+                background-color: rgb(108, 58, 237)
                 pointer-events: none
                 span.today-timeline__now-time
                   display: block
@@ -1269,8 +1276,8 @@ main#component-root
                   border-top-right-radius: 9999px
                   border-bottom-right-radius: 9999px
                   border-bottom-left-radius: 9999px
-                  background-color: rgb(167, 139, 250)
-                  color: rgb(10, 10, 12)
+                  background-color: rgb(108, 58, 237)
+                  color: rgb(255, 255, 255)
                   font-size: 11px
                   font-weight: 600
                   font-variant-numeric: tabular-nums
@@ -1282,7 +1289,7 @@ main#component-root
               margin-top: 16px
               border-top-width: 1px
               border-top-style: solid
-              border-top-color: rgb(62, 57, 51)
+              border-top-color: rgb(237, 234, 227)
               div.today-timeline__detail-row
                 display: none
                 box-sizing: border-box
@@ -1310,15 +1317,15 @@ main#component-root
                       border-top-right-radius: 9999px
                       border-bottom-right-radius: 9999px
                       border-bottom-left-radius: 9999px
-                      background-color: rgb(76, 184, 240)
-                      background-image: linear-gradient(rgba(255, 255, 255, 0.16), rgba(0, 0, 0, 0) 55%), none
+                      background-color: rgb(0, 102, 143)
+                      background-image: linear-gradient(rgba(255, 255, 255, 0.35), rgba(0, 0, 0, 0) 55%), none
                       background-size: auto, auto
                       background-position: 0% 0%, 0% 0%
                       background-repeat: repeat, repeat
                       flex-shrink: 0
                       justify-content: center
                       align-items: center
-                      color: rgb(10, 10, 12)
+                      color: rgb(255, 255, 255)
                       i.module-glyph
                         display: block
                         box-sizing: border-box
@@ -1345,7 +1352,7 @@ main#component-root
                       overflow-x: hidden
                       overflow-y: hidden
                       text-overflow: ellipsis
-                      color: rgb(180, 174, 165)
+                      color: rgb(99, 97, 91)
                       font-size: 13px
                       font-variant-numeric: tabular-nums
                       line-height: 15.73px
@@ -1353,7 +1360,7 @@ main#component-root
                   span.today-cockpit-card__time
                     display: block
                     box-sizing: border-box
-                    color: rgb(180, 174, 165)
+                    color: rgb(99, 97, 91)
                     font-size: 13px
                     font-variant-numeric: tabular-nums
                     line-height: 19.11px
@@ -1385,15 +1392,15 @@ main#component-root
                       border-top-right-radius: 9999px
                       border-bottom-right-radius: 9999px
                       border-bottom-left-radius: 9999px
-                      background-color: rgb(251, 146, 60)
-                      background-image: linear-gradient(rgba(255, 255, 255, 0.16), rgba(0, 0, 0, 0) 55%), none
+                      background-color: rgb(194, 65, 12)
+                      background-image: linear-gradient(rgba(255, 255, 255, 0.35), rgba(0, 0, 0, 0) 55%), none
                       background-size: auto, auto
                       background-position: 0% 0%, 0% 0%
                       background-repeat: repeat, repeat
                       flex-shrink: 0
                       justify-content: center
                       align-items: center
-                      color: rgb(10, 10, 12)
+                      color: rgb(255, 255, 255)
                       i.module-glyph
                         display: block
                         box-sizing: border-box
@@ -1420,7 +1427,7 @@ main#component-root
                       overflow-x: hidden
                       overflow-y: hidden
                       text-overflow: ellipsis
-                      color: rgb(180, 174, 165)
+                      color: rgb(99, 97, 91)
                       font-size: 13px
                       font-variant-numeric: tabular-nums
                       line-height: 15.73px
@@ -1428,7 +1435,7 @@ main#component-root
                   span.today-cockpit-card__time
                     display: block
                     box-sizing: border-box
-                    color: rgb(180, 174, 165)
+                    color: rgb(99, 97, 91)
                     font-size: 13px
                     font-variant-numeric: tabular-nums
                     line-height: 19.11px
@@ -1463,15 +1470,15 @@ main#component-root
                       border-top-right-radius: 9999px
                       border-bottom-right-radius: 9999px
                       border-bottom-left-radius: 9999px
-                      background-color: rgb(251, 146, 60)
-                      background-image: linear-gradient(rgba(255, 255, 255, 0.16), rgba(0, 0, 0, 0) 55%), none
+                      background-color: rgb(194, 65, 12)
+                      background-image: linear-gradient(rgba(255, 255, 255, 0.35), rgba(0, 0, 0, 0) 55%), none
                       background-size: auto, auto
                       background-position: 0% 0%, 0% 0%
                       background-repeat: repeat, repeat
                       flex-shrink: 0
                       justify-content: center
                       align-items: center
-                      color: rgb(10, 10, 12)
+                      color: rgb(255, 255, 255)
                       i.module-glyph
                         display: block
                         box-sizing: border-box
@@ -1486,7 +1493,7 @@ main#component-root
                       border-bottom-right-radius: 9999px
                       border-bottom-left-radius: 9999px
                       background-color: rgb(5, 150, 105)
-                      box-shadow: rgb(43, 40, 37) 0px 0px 0px 2px
+                      box-shadow: rgb(255, 255, 255) 0px 0px 0px 2px
                       overflow-x: hidden
                       overflow-y: hidden
                       flex-shrink: 0
@@ -1531,7 +1538,7 @@ main#component-root
                       overflow-x: hidden
                       overflow-y: hidden
                       text-overflow: ellipsis
-                      color: rgb(180, 174, 165)
+                      color: rgb(99, 97, 91)
                       font-size: 13px
                       font-variant-numeric: tabular-nums
                       line-height: 15.73px
@@ -1550,7 +1557,7 @@ main#component-root
                   span.today-cockpit-card__time
                     display: block
                     box-sizing: border-box
-                    color: rgb(180, 174, 165)
+                    color: rgb(99, 97, 91)
                     font-size: 13px
                     font-variant-numeric: tabular-nums
                     line-height: 19.11px
@@ -1565,8 +1572,8 @@ main#component-root
               padding-left: 24px
               border-top-width: 1px
               border-top-style: solid
-              border-top-color: rgb(62, 57, 51)
-              color: rgb(180, 174, 165)
+              border-top-color: rgb(237, 234, 227)
+              color: rgb(99, 97, 91)
               font-size: 13px
               font-weight: 600
               line-height: 19.11px
@@ -1601,15 +1608,15 @@ main#component-root
                     border-top-right-radius: 9999px
                     border-bottom-right-radius: 9999px
                     border-bottom-left-radius: 9999px
-                    background-color: rgb(74, 222, 128)
-                    background-image: linear-gradient(rgba(255, 255, 255, 0.16), rgba(0, 0, 0, 0) 55%), none
+                    background-color: rgb(21, 127, 61)
+                    background-image: linear-gradient(rgba(255, 255, 255, 0.35), rgba(0, 0, 0, 0) 55%), none
                     background-size: auto, auto
                     background-position: 0% 0%, 0% 0%
                     background-repeat: repeat, repeat
                     flex-shrink: 0
                     justify-content: center
                     align-items: center
-                    color: rgb(10, 10, 12)
+                    color: rgb(255, 255, 255)
                     svg.module-glyph
                       display: block
                       box-sizing: border-box
@@ -1617,7 +1624,7 @@ main#component-root
                       max-width: 100%
                       min-height: auto
                       fill: none
-                      stroke: rgb(10, 10, 12)
+                      stroke: rgb(255, 255, 255)
                       stroke-width: 1.5px
                       rect
                         box-sizing: border-box
@@ -1649,7 +1656,7 @@ main#component-root
                     overflow-x: hidden
                     overflow-y: hidden
                     text-overflow: ellipsis
-                    color: rgb(180, 174, 165)
+                    color: rgb(99, 97, 91)
                     font-size: 13px
                     font-variant-numeric: tabular-nums
                     line-height: 15.73px
@@ -1665,7 +1672,7 @@ main#component-root
                 padding-left: 24px
                 border-left-width: 1px
                 border-left-style: solid
-                border-left-color: rgb(62, 57, 51)
+                border-left-color: rgb(237, 234, 227)
                 align-items: center
                 row-gap: 12px
                 column-gap: 12px
@@ -1683,15 +1690,15 @@ main#component-root
                     border-top-right-radius: 9999px
                     border-bottom-right-radius: 9999px
                     border-bottom-left-radius: 9999px
-                    background-color: rgb(74, 222, 128)
-                    background-image: linear-gradient(rgba(255, 255, 255, 0.16), rgba(0, 0, 0, 0) 55%), none
+                    background-color: rgb(21, 127, 61)
+                    background-image: linear-gradient(rgba(255, 255, 255, 0.35), rgba(0, 0, 0, 0) 55%), none
                     background-size: auto, auto
                     background-position: 0% 0%, 0% 0%
                     background-repeat: repeat, repeat
                     flex-shrink: 0
                     justify-content: center
                     align-items: center
-                    color: rgb(10, 10, 12)
+                    color: rgb(255, 255, 255)
                     svg.module-glyph
                       display: block
                       box-sizing: border-box
@@ -1699,7 +1706,7 @@ main#component-root
                       max-width: 100%
                       min-height: auto
                       fill: none
-                      stroke: rgb(10, 10, 12)
+                      stroke: rgb(255, 255, 255)
                       stroke-width: 1.5px
                       rect
                         box-sizing: border-box
@@ -1731,7 +1738,7 @@ main#component-root
                     overflow-x: hidden
                     overflow-y: hidden
                     text-overflow: ellipsis
-                    color: rgb(180, 174, 165)
+                    color: rgb(99, 97, 91)
                     font-size: 13px
                     font-variant-numeric: tabular-nums
                     line-height: 15.73px
@@ -1747,7 +1754,7 @@ main#component-root
                 padding-left: 24px
                 border-left-width: 1px
                 border-left-style: solid
-                border-left-color: rgb(62, 57, 51)
+                border-left-color: rgb(237, 234, 227)
                 align-items: center
                 row-gap: 12px
                 column-gap: 12px
@@ -1765,15 +1772,15 @@ main#component-root
                     border-top-right-radius: 9999px
                     border-bottom-right-radius: 9999px
                     border-bottom-left-radius: 9999px
-                    background-color: rgb(251, 146, 60)
-                    background-image: linear-gradient(rgba(255, 255, 255, 0.16), rgba(0, 0, 0, 0) 55%), none
+                    background-color: rgb(194, 65, 12)
+                    background-image: linear-gradient(rgba(255, 255, 255, 0.35), rgba(0, 0, 0, 0) 55%), none
                     background-size: auto, auto
                     background-position: 0% 0%, 0% 0%
                     background-repeat: repeat, repeat
                     flex-shrink: 0
                     justify-content: center
                     align-items: center
-                    color: rgb(10, 10, 12)
+                    color: rgb(255, 255, 255)
                     svg.module-glyph
                       display: block
                       box-sizing: border-box
@@ -1781,7 +1788,7 @@ main#component-root
                       max-width: 100%
                       min-height: auto
                       fill: none
-                      stroke: rgb(10, 10, 12)
+                      stroke: rgb(255, 255, 255)
                       stroke-width: 1.5px
                       path
                         box-sizing: border-box
@@ -1815,7 +1822,7 @@ main#component-root
                     overflow-x: hidden
                     overflow-y: hidden
                     text-overflow: ellipsis
-                    color: rgb(180, 174, 165)
+                    color: rgb(99, 97, 91)
                     font-size: 13px
                     font-variant-numeric: tabular-nums
                     line-height: 15.73px
@@ -1832,7 +1839,7 @@ main#component-root
               box-sizing: border-box
               border-top-width: 1px
               border-top-style: solid
-              border-top-color: rgb(62, 57, 51)
+              border-top-color: rgb(237, 234, 227)
               a.today-cockpit-card.today-cockpit-card--task
                 display: grid
                 box-sizing: border-box
@@ -1856,21 +1863,21 @@ main#component-root
                     border-top-right-radius: 9999px
                     border-bottom-right-radius: 9999px
                     border-bottom-left-radius: 9999px
-                    background-color: rgb(74, 222, 128)
-                    background-image: linear-gradient(rgba(255, 255, 255, 0.16), rgba(0, 0, 0, 0) 55%), none
+                    background-color: rgb(21, 127, 61)
+                    background-image: linear-gradient(rgba(255, 255, 255, 0.35), rgba(0, 0, 0, 0) 55%), none
                     background-size: auto, auto
                     background-position: 0% 0%, 0% 0%
                     background-repeat: repeat, repeat
                     flex-shrink: 0
                     justify-content: center
                     align-items: center
-                    color: rgb(10, 10, 12)
+                    color: rgb(255, 255, 255)
                     svg.module-glyph
                       display: block
                       box-sizing: border-box
                       max-width: 100%
                       fill: none
-                      stroke: rgb(10, 10, 12)
+                      stroke: rgb(255, 255, 255)
                       stroke-width: 1.5px
                       rect
                         box-sizing: border-box
@@ -1897,7 +1904,7 @@ main#component-root
                     overflow-x: hidden
                     overflow-y: hidden
                     text-overflow: ellipsis
-                    color: rgb(180, 174, 165)
+                    color: rgb(99, 97, 91)
                     font-size: 13px
                     font-variant-numeric: tabular-nums
                     line-height: 15.73px
@@ -1912,7 +1919,7 @@ main#component-root
                 padding-left: 24px
                 border-left-width: 1px
                 border-left-style: solid
-                border-left-color: rgb(62, 57, 51)
+                border-left-color: rgb(237, 234, 227)
                 align-items: center
                 row-gap: 12px
                 column-gap: 12px
@@ -1928,21 +1935,21 @@ main#component-root
                     border-top-right-radius: 9999px
                     border-bottom-right-radius: 9999px
                     border-bottom-left-radius: 9999px
-                    background-color: rgb(74, 222, 128)
-                    background-image: linear-gradient(rgba(255, 255, 255, 0.16), rgba(0, 0, 0, 0) 55%), none
+                    background-color: rgb(21, 127, 61)
+                    background-image: linear-gradient(rgba(255, 255, 255, 0.35), rgba(0, 0, 0, 0) 55%), none
                     background-size: auto, auto
                     background-position: 0% 0%, 0% 0%
                     background-repeat: repeat, repeat
                     flex-shrink: 0
                     justify-content: center
                     align-items: center
-                    color: rgb(10, 10, 12)
+                    color: rgb(255, 255, 255)
                     svg.module-glyph
                       display: block
                       box-sizing: border-box
                       max-width: 100%
                       fill: none
-                      stroke: rgb(10, 10, 12)
+                      stroke: rgb(255, 255, 255)
                       stroke-width: 1.5px
                       rect
                         box-sizing: border-box
@@ -1969,7 +1976,7 @@ main#component-root
                     overflow-x: hidden
                     overflow-y: hidden
                     text-overflow: ellipsis
-                    color: rgb(180, 174, 165)
+                    color: rgb(99, 97, 91)
                     font-size: 13px
                     font-variant-numeric: tabular-nums
                     line-height: 15.73px
@@ -1984,7 +1991,7 @@ main#component-root
                 padding-left: 24px
                 border-left-width: 1px
                 border-left-style: solid
-                border-left-color: rgb(62, 57, 51)
+                border-left-color: rgb(237, 234, 227)
                 align-items: center
                 row-gap: 12px
                 column-gap: 12px
@@ -2000,21 +2007,21 @@ main#component-root
                     border-top-right-radius: 9999px
                     border-bottom-right-radius: 9999px
                     border-bottom-left-radius: 9999px
-                    background-color: rgb(76, 184, 240)
-                    background-image: linear-gradient(rgba(255, 255, 255, 0.16), rgba(0, 0, 0, 0) 55%), none
+                    background-color: rgb(0, 102, 143)
+                    background-image: linear-gradient(rgba(255, 255, 255, 0.35), rgba(0, 0, 0, 0) 55%), none
                     background-size: auto, auto
                     background-position: 0% 0%, 0% 0%
                     background-repeat: repeat, repeat
                     flex-shrink: 0
                     justify-content: center
                     align-items: center
-                    color: rgb(10, 10, 12)
+                    color: rgb(255, 255, 255)
                     svg.module-glyph
                       display: block
                       box-sizing: border-box
                       max-width: 100%
                       fill: none
-                      stroke: rgb(10, 10, 12)
+                      stroke: rgb(255, 255, 255)
                       stroke-width: 1.5px
                       rect
                         box-sizing: border-box
@@ -2024,15 +2031,15 @@ main#component-root
                         box-sizing: border-box
                       circle
                         box-sizing: border-box
-                        fill: rgb(10, 10, 12)
+                        fill: rgb(255, 255, 255)
                         stroke: none
                       circle
                         box-sizing: border-box
-                        fill: rgb(10, 10, 12)
+                        fill: rgb(255, 255, 255)
                         stroke: none
                       circle
                         box-sizing: border-box
-                        fill: rgb(10, 10, 12)
+                        fill: rgb(255, 255, 255)
                         stroke: none
                 span.today-cockpit-card__body
                   display: flex
@@ -2055,7 +2062,7 @@ main#component-root
                     overflow-x: hidden
                     overflow-y: hidden
                     text-overflow: ellipsis
-                    color: rgb(180, 174, 165)
+                    color: rgb(99, 97, 91)
                     font-size: 13px
                     font-variant-numeric: tabular-nums
                     line-height: 15.73px
@@ -2070,7 +2077,7 @@ main#component-root
                 padding-left: 24px
                 border-top-width: 1px
                 border-top-style: solid
-                border-top-color: rgb(62, 57, 51)
+                border-top-color: rgb(237, 234, 227)
                 align-items: center
                 row-gap: 12px
                 column-gap: 12px
@@ -2086,21 +2093,21 @@ main#component-root
                     border-top-right-radius: 9999px
                     border-bottom-right-radius: 9999px
                     border-bottom-left-radius: 9999px
-                    background-color: rgb(76, 184, 240)
-                    background-image: linear-gradient(rgba(255, 255, 255, 0.16), rgba(0, 0, 0, 0) 55%), none
+                    background-color: rgb(0, 102, 143)
+                    background-image: linear-gradient(rgba(255, 255, 255, 0.35), rgba(0, 0, 0, 0) 55%), none
                     background-size: auto, auto
                     background-position: 0% 0%, 0% 0%
                     background-repeat: repeat, repeat
                     flex-shrink: 0
                     justify-content: center
                     align-items: center
-                    color: rgb(10, 10, 12)
+                    color: rgb(255, 255, 255)
                     svg.module-glyph
                       display: block
                       box-sizing: border-box
                       max-width: 100%
                       fill: none
-                      stroke: rgb(10, 10, 12)
+                      stroke: rgb(255, 255, 255)
                       stroke-width: 1.5px
                       rect
                         box-sizing: border-box
@@ -2110,15 +2117,15 @@ main#component-root
                         box-sizing: border-box
                       circle
                         box-sizing: border-box
-                        fill: rgb(10, 10, 12)
+                        fill: rgb(255, 255, 255)
                         stroke: none
                       circle
                         box-sizing: border-box
-                        fill: rgb(10, 10, 12)
+                        fill: rgb(255, 255, 255)
                         stroke: none
                       circle
                         box-sizing: border-box
-                        fill: rgb(10, 10, 12)
+                        fill: rgb(255, 255, 255)
                         stroke: none
                 span.today-cockpit-card__body
                   display: flex
@@ -2141,96 +2148,7 @@ main#component-root
                     overflow-x: hidden
                     overflow-y: hidden
                     text-overflow: ellipsis
-                    color: rgb(180, 174, 165)
-                    font-size: 13px
-                    font-variant-numeric: tabular-nums
-                    line-height: 15.73px
-                    white-space: nowrap
-              a.today-cockpit-card.today-cockpit-card--event
-                display: grid
-                box-sizing: border-box
-                min-height: 44px
-                padding-top: 16px
-                padding-right: 24px
-                padding-bottom: 16px
-                padding-left: 24px
-                border-top-width: 1px
-                border-left-width: 1px
-                border-top-style: solid
-                border-left-style: solid
-                border-top-color: rgb(62, 57, 51)
-                border-left-color: rgb(62, 57, 51)
-                align-items: center
-                row-gap: 12px
-                column-gap: 12px
-                text-align: left
-                cursor: pointer
-                span
-                  display: block
-                  box-sizing: border-box
-                  span.module-seal.today-cockpit-card__icon
-                    display: inline-flex
-                    box-sizing: border-box
-                    border-top-left-radius: 9999px
-                    border-top-right-radius: 9999px
-                    border-bottom-right-radius: 9999px
-                    border-bottom-left-radius: 9999px
-                    background-color: rgb(76, 184, 240)
-                    background-image: linear-gradient(rgba(255, 255, 255, 0.16), rgba(0, 0, 0, 0) 55%), none
-                    background-size: auto, auto
-                    background-position: 0% 0%, 0% 0%
-                    background-repeat: repeat, repeat
-                    flex-shrink: 0
-                    justify-content: center
-                    align-items: center
-                    color: rgb(10, 10, 12)
-                    svg.module-glyph
-                      display: block
-                      box-sizing: border-box
-                      max-width: 100%
-                      fill: none
-                      stroke: rgb(10, 10, 12)
-                      stroke-width: 1.5px
-                      rect
-                        box-sizing: border-box
-                      path
-                        box-sizing: border-box
-                      path
-                        box-sizing: border-box
-                      circle
-                        box-sizing: border-box
-                        fill: rgb(10, 10, 12)
-                        stroke: none
-                      circle
-                        box-sizing: border-box
-                        fill: rgb(10, 10, 12)
-                        stroke: none
-                      circle
-                        box-sizing: border-box
-                        fill: rgb(10, 10, 12)
-                        stroke: none
-                span.today-cockpit-card__body
-                  display: flex
-                  box-sizing: border-box
-                  flex-direction: column
-                  row-gap: 2px
-                  column-gap: 2px
-                  strong.today-cockpit-card__value
-                    display: flow-root
-                    box-sizing: border-box
-                    overflow-x: hidden
-                    overflow-y: hidden
-                    font-size: 17px
-                    font-weight: 600
-                    font-variant-numeric: tabular-nums
-                    line-height: 22.1px
-                  span.today-cockpit-card__sub
-                    display: block
-                    box-sizing: border-box
-                    overflow-x: hidden
-                    overflow-y: hidden
-                    text-overflow: ellipsis
-                    color: rgb(180, 174, 165)
+                    color: rgb(99, 97, 91)
                     font-size: 13px
                     font-variant-numeric: tabular-nums
                     line-height: 15.73px
@@ -2247,8 +2165,8 @@ main#component-root
                 border-left-width: 1px
                 border-top-style: solid
                 border-left-style: solid
-                border-top-color: rgb(62, 57, 51)
-                border-left-color: rgb(62, 57, 51)
+                border-top-color: rgb(237, 234, 227)
+                border-left-color: rgb(237, 234, 227)
                 align-items: center
                 row-gap: 12px
                 column-gap: 12px
@@ -2264,21 +2182,21 @@ main#component-root
                     border-top-right-radius: 9999px
                     border-bottom-right-radius: 9999px
                     border-bottom-left-radius: 9999px
-                    background-color: rgb(76, 184, 240)
-                    background-image: linear-gradient(rgba(255, 255, 255, 0.16), rgba(0, 0, 0, 0) 55%), none
+                    background-color: rgb(0, 102, 143)
+                    background-image: linear-gradient(rgba(255, 255, 255, 0.35), rgba(0, 0, 0, 0) 55%), none
                     background-size: auto, auto
                     background-position: 0% 0%, 0% 0%
                     background-repeat: repeat, repeat
                     flex-shrink: 0
                     justify-content: center
                     align-items: center
-                    color: rgb(10, 10, 12)
+                    color: rgb(255, 255, 255)
                     svg.module-glyph
                       display: block
                       box-sizing: border-box
                       max-width: 100%
                       fill: none
-                      stroke: rgb(10, 10, 12)
+                      stroke: rgb(255, 255, 255)
                       stroke-width: 1.5px
                       rect
                         box-sizing: border-box
@@ -2288,15 +2206,15 @@ main#component-root
                         box-sizing: border-box
                       circle
                         box-sizing: border-box
-                        fill: rgb(10, 10, 12)
+                        fill: rgb(255, 255, 255)
                         stroke: none
                       circle
                         box-sizing: border-box
-                        fill: rgb(10, 10, 12)
+                        fill: rgb(255, 255, 255)
                         stroke: none
                       circle
                         box-sizing: border-box
-                        fill: rgb(10, 10, 12)
+                        fill: rgb(255, 255, 255)
                         stroke: none
                 span.today-cockpit-card__body
                   display: flex
@@ -2319,7 +2237,96 @@ main#component-root
                     overflow-x: hidden
                     overflow-y: hidden
                     text-overflow: ellipsis
-                    color: rgb(180, 174, 165)
+                    color: rgb(99, 97, 91)
+                    font-size: 13px
+                    font-variant-numeric: tabular-nums
+                    line-height: 15.73px
+                    white-space: nowrap
+              a.today-cockpit-card.today-cockpit-card--event
+                display: grid
+                box-sizing: border-box
+                min-height: 44px
+                padding-top: 16px
+                padding-right: 24px
+                padding-bottom: 16px
+                padding-left: 24px
+                border-top-width: 1px
+                border-left-width: 1px
+                border-top-style: solid
+                border-left-style: solid
+                border-top-color: rgb(237, 234, 227)
+                border-left-color: rgb(237, 234, 227)
+                align-items: center
+                row-gap: 12px
+                column-gap: 12px
+                text-align: left
+                cursor: pointer
+                span
+                  display: block
+                  box-sizing: border-box
+                  span.module-seal.today-cockpit-card__icon
+                    display: inline-flex
+                    box-sizing: border-box
+                    border-top-left-radius: 9999px
+                    border-top-right-radius: 9999px
+                    border-bottom-right-radius: 9999px
+                    border-bottom-left-radius: 9999px
+                    background-color: rgb(0, 102, 143)
+                    background-image: linear-gradient(rgba(255, 255, 255, 0.35), rgba(0, 0, 0, 0) 55%), none
+                    background-size: auto, auto
+                    background-position: 0% 0%, 0% 0%
+                    background-repeat: repeat, repeat
+                    flex-shrink: 0
+                    justify-content: center
+                    align-items: center
+                    color: rgb(255, 255, 255)
+                    svg.module-glyph
+                      display: block
+                      box-sizing: border-box
+                      max-width: 100%
+                      fill: none
+                      stroke: rgb(255, 255, 255)
+                      stroke-width: 1.5px
+                      rect
+                        box-sizing: border-box
+                      path
+                        box-sizing: border-box
+                      path
+                        box-sizing: border-box
+                      circle
+                        box-sizing: border-box
+                        fill: rgb(255, 255, 255)
+                        stroke: none
+                      circle
+                        box-sizing: border-box
+                        fill: rgb(255, 255, 255)
+                        stroke: none
+                      circle
+                        box-sizing: border-box
+                        fill: rgb(255, 255, 255)
+                        stroke: none
+                span.today-cockpit-card__body
+                  display: flex
+                  box-sizing: border-box
+                  flex-direction: column
+                  row-gap: 2px
+                  column-gap: 2px
+                  strong.today-cockpit-card__value
+                    display: flow-root
+                    box-sizing: border-box
+                    overflow-x: hidden
+                    overflow-y: hidden
+                    font-size: 17px
+                    font-weight: 600
+                    font-variant-numeric: tabular-nums
+                    line-height: 22.1px
+                  span.today-cockpit-card__sub
+                    display: block
+                    box-sizing: border-box
+                    overflow-x: hidden
+                    overflow-y: hidden
+                    text-overflow: ellipsis
+                    color: rgb(99, 97, 91)
                     font-size: 13px
                     font-variant-numeric: tabular-nums
                     line-height: 15.73px
@@ -2334,7 +2341,7 @@ main#component-root
                 padding-left: 24px
                 border-top-width: 1px
                 border-top-style: solid
-                border-top-color: rgb(62, 57, 51)
+                border-top-color: rgb(237, 234, 227)
                 align-items: center
                 row-gap: 12px
                 column-gap: 12px
@@ -2350,21 +2357,21 @@ main#component-root
                     border-top-right-radius: 9999px
                     border-bottom-right-radius: 9999px
                     border-bottom-left-radius: 9999px
-                    background-color: rgb(76, 184, 240)
-                    background-image: linear-gradient(rgba(255, 255, 255, 0.16), rgba(0, 0, 0, 0) 55%), none
+                    background-color: rgb(0, 102, 143)
+                    background-image: linear-gradient(rgba(255, 255, 255, 0.35), rgba(0, 0, 0, 0) 55%), none
                     background-size: auto, auto
                     background-position: 0% 0%, 0% 0%
                     background-repeat: repeat, repeat
                     flex-shrink: 0
                     justify-content: center
                     align-items: center
-                    color: rgb(10, 10, 12)
+                    color: rgb(255, 255, 255)
                     svg.module-glyph
                       display: block
                       box-sizing: border-box
                       max-width: 100%
                       fill: none
-                      stroke: rgb(10, 10, 12)
+                      stroke: rgb(255, 255, 255)
                       stroke-width: 1.5px
                       rect
                         box-sizing: border-box
@@ -2374,15 +2381,15 @@ main#component-root
                         box-sizing: border-box
                       circle
                         box-sizing: border-box
-                        fill: rgb(10, 10, 12)
+                        fill: rgb(255, 255, 255)
                         stroke: none
                       circle
                         box-sizing: border-box
-                        fill: rgb(10, 10, 12)
+                        fill: rgb(255, 255, 255)
                         stroke: none
                       circle
                         box-sizing: border-box
-                        fill: rgb(10, 10, 12)
+                        fill: rgb(255, 255, 255)
                         stroke: none
                 span.today-cockpit-card__body
                   display: flex
@@ -2405,7 +2412,7 @@ main#component-root
                     overflow-x: hidden
                     overflow-y: hidden
                     text-overflow: ellipsis
-                    color: rgb(180, 174, 165)
+                    color: rgb(99, 97, 91)
                     font-size: 13px
                     font-variant-numeric: tabular-nums
                     line-height: 15.73px
@@ -2422,8 +2429,8 @@ main#component-root
                 border-left-width: 1px
                 border-top-style: solid
                 border-left-style: solid
-                border-top-color: rgb(62, 57, 51)
-                border-left-color: rgb(62, 57, 51)
+                border-top-color: rgb(237, 234, 227)
+                border-left-color: rgb(237, 234, 227)
                 align-items: center
                 row-gap: 12px
                 column-gap: 12px
@@ -2439,21 +2446,21 @@ main#component-root
                     border-top-right-radius: 9999px
                     border-bottom-right-radius: 9999px
                     border-bottom-left-radius: 9999px
-                    background-color: rgb(126, 155, 204)
-                    background-image: linear-gradient(rgba(255, 255, 255, 0.16), rgba(0, 0, 0, 0) 55%), none
+                    background-color: rgb(66, 88, 126)
+                    background-image: linear-gradient(rgba(255, 255, 255, 0.35), rgba(0, 0, 0, 0) 55%), none
                     background-size: auto, auto
                     background-position: 0% 0%, 0% 0%
                     background-repeat: repeat, repeat
                     flex-shrink: 0
                     justify-content: center
                     align-items: center
-                    color: rgb(10, 10, 12)
+                    color: rgb(255, 255, 255)
                     svg.module-glyph
                       display: block
                       box-sizing: border-box
                       max-width: 100%
                       fill: none
-                      stroke: rgb(10, 10, 12)
+                      stroke: rgb(255, 255, 255)
                       stroke-width: 1.5px
                       path
                         box-sizing: border-box
@@ -2480,7 +2487,7 @@ main#component-root
                     overflow-x: hidden
                     overflow-y: hidden
                     text-overflow: ellipsis
-                    color: rgb(180, 174, 165)
+                    color: rgb(99, 97, 91)
                     font-size: 13px
                     font-variant-numeric: tabular-nums
                     line-height: 15.73px
@@ -2497,8 +2504,8 @@ main#component-root
                 border-left-width: 1px
                 border-top-style: solid
                 border-left-style: solid
-                border-top-color: rgb(62, 57, 51)
-                border-left-color: rgb(62, 57, 51)
+                border-top-color: rgb(237, 234, 227)
+                border-left-color: rgb(237, 234, 227)
                 align-items: center
                 row-gap: 12px
                 column-gap: 12px
@@ -2514,21 +2521,21 @@ main#component-root
                     border-top-right-radius: 9999px
                     border-bottom-right-radius: 9999px
                     border-bottom-left-radius: 9999px
-                    background-color: rgb(126, 155, 204)
-                    background-image: linear-gradient(rgba(255, 255, 255, 0.16), rgba(0, 0, 0, 0) 55%), none
+                    background-color: rgb(66, 88, 126)
+                    background-image: linear-gradient(rgba(255, 255, 255, 0.35), rgba(0, 0, 0, 0) 55%), none
                     background-size: auto, auto
                     background-position: 0% 0%, 0% 0%
                     background-repeat: repeat, repeat
                     flex-shrink: 0
                     justify-content: center
                     align-items: center
-                    color: rgb(10, 10, 12)
+                    color: rgb(255, 255, 255)
                     svg.module-glyph
                       display: block
                       box-sizing: border-box
                       max-width: 100%
                       fill: none
-                      stroke: rgb(10, 10, 12)
+                      stroke: rgb(255, 255, 255)
                       stroke-width: 1.5px
                       path
                         box-sizing: border-box
@@ -2555,7 +2562,7 @@ main#component-root
                     overflow-x: hidden
                     overflow-y: hidden
                     text-overflow: ellipsis
-                    color: rgb(180, 174, 165)
+                    color: rgb(99, 97, 91)
                     font-size: 13px
                     font-variant-numeric: tabular-nums
                     line-height: 15.73px
@@ -2570,7 +2577,7 @@ main#component-root
                 padding-left: 24px
                 border-top-width: 1px
                 border-top-style: solid
-                border-top-color: rgb(62, 57, 51)
+                border-top-color: rgb(237, 234, 227)
                 align-items: center
                 row-gap: 12px
                 column-gap: 12px
@@ -2586,21 +2593,21 @@ main#component-root
                     border-top-right-radius: 9999px
                     border-bottom-right-radius: 9999px
                     border-bottom-left-radius: 9999px
-                    background-color: rgb(126, 155, 204)
-                    background-image: linear-gradient(rgba(255, 255, 255, 0.16), rgba(0, 0, 0, 0) 55%), none
+                    background-color: rgb(66, 88, 126)
+                    background-image: linear-gradient(rgba(255, 255, 255, 0.35), rgba(0, 0, 0, 0) 55%), none
                     background-size: auto, auto
                     background-position: 0% 0%, 0% 0%
                     background-repeat: repeat, repeat
                     flex-shrink: 0
                     justify-content: center
                     align-items: center
-                    color: rgb(10, 10, 12)
+                    color: rgb(255, 255, 255)
                     svg.module-glyph
                       display: block
                       box-sizing: border-box
                       max-width: 100%
                       fill: none
-                      stroke: rgb(10, 10, 12)
+                      stroke: rgb(255, 255, 255)
                       stroke-width: 1.5px
                       path
                         box-sizing: border-box
@@ -2627,7 +2634,7 @@ main#component-root
                     overflow-x: hidden
                     overflow-y: hidden
                     text-overflow: ellipsis
-                    color: rgb(180, 174, 165)
+                    color: rgb(99, 97, 91)
                     font-size: 13px
                     font-variant-numeric: tabular-nums
                     line-height: 15.73px
@@ -2644,8 +2651,8 @@ main#component-root
                 border-left-width: 1px
                 border-top-style: solid
                 border-left-style: solid
-                border-top-color: rgb(62, 57, 51)
-                border-left-color: rgb(62, 57, 51)
+                border-top-color: rgb(237, 234, 227)
+                border-left-color: rgb(237, 234, 227)
                 align-items: center
                 row-gap: 12px
                 column-gap: 12px
@@ -2661,21 +2668,21 @@ main#component-root
                     border-top-right-radius: 9999px
                     border-bottom-right-radius: 9999px
                     border-bottom-left-radius: 9999px
-                    background-color: rgb(126, 155, 204)
-                    background-image: linear-gradient(rgba(255, 255, 255, 0.16), rgba(0, 0, 0, 0) 55%), none
+                    background-color: rgb(66, 88, 126)
+                    background-image: linear-gradient(rgba(255, 255, 255, 0.35), rgba(0, 0, 0, 0) 55%), none
                     background-size: auto, auto
                     background-position: 0% 0%, 0% 0%
                     background-repeat: repeat, repeat
                     flex-shrink: 0
                     justify-content: center
                     align-items: center
-                    color: rgb(10, 10, 12)
+                    color: rgb(255, 255, 255)
                     svg.module-glyph
                       display: block
                       box-sizing: border-box
                       max-width: 100%
                       fill: none
-                      stroke: rgb(10, 10, 12)
+                      stroke: rgb(255, 255, 255)
                       stroke-width: 1.5px
                       path
                         box-sizing: border-box
@@ -2702,7 +2709,7 @@ main#component-root
                     overflow-x: hidden
                     overflow-y: hidden
                     text-overflow: ellipsis
-                    color: rgb(180, 174, 165)
+                    color: rgb(99, 97, 91)
                     font-size: 13px
                     font-variant-numeric: tabular-nums
                     line-height: 15.73px
@@ -2722,8 +2729,8 @@ main#component-root
                 border-right-style: none
                 border-bottom-style: none
                 border-left-style: solid
-                border-top-color: rgb(62, 57, 51)
-                border-left-color: rgb(62, 57, 51)
+                border-top-color: rgb(237, 234, 227)
+                border-left-color: rgb(237, 234, 227)
                 background-color: rgba(0, 0, 0, 0)
                 align-items: center
                 row-gap: 12px
@@ -2743,22 +2750,22 @@ main#component-root
                     border-top-right-radius: 9999px
                     border-bottom-right-radius: 9999px
                     border-bottom-left-radius: 9999px
-                    background-color: rgb(74, 222, 128)
-                    background-image: linear-gradient(rgba(255, 255, 255, 0.16), rgba(0, 0, 0, 0) 55%), none
+                    background-color: rgb(21, 127, 61)
+                    background-image: linear-gradient(rgba(255, 255, 255, 0.35), rgba(0, 0, 0, 0) 55%), none
                     background-size: auto, auto
                     background-position: 0% 0%, 0% 0%
                     background-repeat: repeat, repeat
                     flex-shrink: 0
                     justify-content: center
                     align-items: center
-                    color: rgb(10, 10, 12)
+                    color: rgb(255, 255, 255)
                     svg.module-glyph
                       display: block
                       box-sizing: border-box
                       max-width: 100%
                       pointer-events: none
                       fill: none
-                      stroke: rgb(10, 10, 12)
+                      stroke: rgb(255, 255, 255)
                       stroke-width: 1.5px
                       rect
                         box-sizing: border-box
@@ -2773,7 +2780,7 @@ main#component-root
                     border-bottom-right-radius: 9999px
                     border-bottom-left-radius: 9999px
                     background-color: rgb(217, 119, 6)
-                    box-shadow: rgb(43, 40, 37) 0px 0px 0px 2px
+                    box-shadow: rgb(255, 255, 255) 0px 0px 0px 2px
                     overflow-x: hidden
                     overflow-y: hidden
                     flex-shrink: 0
@@ -2818,7 +2825,7 @@ main#component-root
                     overflow-x: hidden
                     overflow-y: hidden
                     text-overflow: ellipsis
-                    color: rgb(180, 174, 165)
+                    color: rgb(99, 97, 91)
                     font-size: 13px
                     font-variant-numeric: tabular-nums
                     line-height: 15.73px
@@ -2837,7 +2844,7 @@ main#component-root
                 span.today-cockpit-card__time.today-cockpit-card__time--overdue
                   display: block
                   box-sizing: border-box
-                  color: rgb(255, 133, 126)
+                  color: rgb(184, 0, 18)
                   font-size: 13px
                   font-weight: 600
                   font-variant-numeric: tabular-nums
@@ -2858,7 +2865,7 @@ main#component-root
                 border-right-style: none
                 border-bottom-style: none
                 border-left-style: none
-                border-top-color: rgb(62, 57, 51)
+                border-top-color: rgb(237, 234, 227)
                 background-color: rgba(0, 0, 0, 0)
                 align-items: center
                 row-gap: 12px
@@ -2878,22 +2885,22 @@ main#component-root
                     border-top-right-radius: 9999px
                     border-bottom-right-radius: 9999px
                     border-bottom-left-radius: 9999px
-                    background-color: rgb(74, 222, 128)
-                    background-image: linear-gradient(rgba(255, 255, 255, 0.16), rgba(0, 0, 0, 0) 55%), none
+                    background-color: rgb(21, 127, 61)
+                    background-image: linear-gradient(rgba(255, 255, 255, 0.35), rgba(0, 0, 0, 0) 55%), none
                     background-size: auto, auto
                     background-position: 0% 0%, 0% 0%
                     background-repeat: repeat, repeat
                     flex-shrink: 0
                     justify-content: center
                     align-items: center
-                    color: rgb(10, 10, 12)
+                    color: rgb(255, 255, 255)
                     svg.module-glyph
                       display: block
                       box-sizing: border-box
                       max-width: 100%
                       pointer-events: none
                       fill: none
-                      stroke: rgb(10, 10, 12)
+                      stroke: rgb(255, 255, 255)
                       stroke-width: 1.5px
                       rect
                         box-sizing: border-box
@@ -2908,7 +2915,7 @@ main#component-root
                     border-bottom-right-radius: 9999px
                     border-bottom-left-radius: 9999px
                     background-color: rgb(217, 119, 6)
-                    box-shadow: rgb(43, 40, 37) 0px 0px 0px 2px
+                    box-shadow: rgb(255, 255, 255) 0px 0px 0px 2px
                     overflow-x: hidden
                     overflow-y: hidden
                     flex-shrink: 0
@@ -2953,7 +2960,7 @@ main#component-root
                     overflow-x: hidden
                     overflow-y: hidden
                     text-overflow: ellipsis
-                    color: rgb(180, 174, 165)
+                    color: rgb(99, 97, 91)
                     font-size: 13px
                     font-variant-numeric: tabular-nums
                     line-height: 15.73px
@@ -2972,7 +2979,7 @@ main#component-root
                 span.today-cockpit-card__time.today-cockpit-card__time--overdue
                   display: block
                   box-sizing: border-box
-                  color: rgb(255, 133, 126)
+                  color: rgb(184, 0, 18)
                   font-size: 13px
                   font-weight: 600
                   font-variant-numeric: tabular-nums
@@ -2990,8 +2997,8 @@ main#component-root
                 border-left-width: 1px
                 border-top-style: solid
                 border-left-style: solid
-                border-top-color: rgb(62, 57, 51)
-                border-left-color: rgb(62, 57, 51)
+                border-top-color: rgb(237, 234, 227)
+                border-left-color: rgb(237, 234, 227)
                 align-items: center
                 row-gap: 12px
                 column-gap: 12px
@@ -3007,15 +3014,15 @@ main#component-root
                     border-top-right-radius: 9999px
                     border-bottom-right-radius: 9999px
                     border-bottom-left-radius: 9999px
-                    background-color: rgb(74, 222, 128)
-                    background-image: linear-gradient(rgba(255, 255, 255, 0.16), rgba(0, 0, 0, 0) 55%), none
+                    background-color: rgb(21, 127, 61)
+                    background-image: linear-gradient(rgba(255, 255, 255, 0.35), rgba(0, 0, 0, 0) 55%), none
                     background-size: auto, auto
                     background-position: 0% 0%, 0% 0%
                     background-repeat: repeat, repeat
                     flex-shrink: 0
                     justify-content: center
                     align-items: center
-                    color: rgb(10, 10, 12)
+                    color: rgb(255, 255, 255)
                     i.module-glyph
                       display: block
                       box-sizing: border-box
@@ -3042,7 +3049,7 @@ main#component-root
                     overflow-x: hidden
                     overflow-y: hidden
                     text-overflow: ellipsis
-                    color: rgb(180, 174, 165)
+                    color: rgb(99, 97, 91)
                     font-size: 13px
                     font-variant-numeric: tabular-nums
                     line-height: 15.73px
@@ -3059,8 +3066,8 @@ main#component-root
                 border-left-width: 1px
                 border-top-style: solid
                 border-left-style: solid
-                border-top-color: rgb(62, 57, 51)
-                border-left-color: rgb(62, 57, 51)
+                border-top-color: rgb(237, 234, 227)
+                border-left-color: rgb(237, 234, 227)
                 align-items: center
                 row-gap: 12px
                 column-gap: 12px
@@ -3076,21 +3083,21 @@ main#component-root
                     border-top-right-radius: 9999px
                     border-bottom-right-radius: 9999px
                     border-bottom-left-radius: 9999px
-                    background-color: rgb(251, 146, 60)
-                    background-image: linear-gradient(rgba(255, 255, 255, 0.16), rgba(0, 0, 0, 0) 55%), none
+                    background-color: rgb(194, 65, 12)
+                    background-image: linear-gradient(rgba(255, 255, 255, 0.35), rgba(0, 0, 0, 0) 55%), none
                     background-size: auto, auto
                     background-position: 0% 0%, 0% 0%
                     background-repeat: repeat, repeat
                     flex-shrink: 0
                     justify-content: center
                     align-items: center
-                    color: rgb(10, 10, 12)
+                    color: rgb(255, 255, 255)
                     svg.module-glyph
                       display: block
                       box-sizing: border-box
                       max-width: 100%
                       fill: none
-                      stroke: rgb(10, 10, 12)
+                      stroke: rgb(255, 255, 255)
                       stroke-width: 1.5px
                       rect
                         box-sizing: border-box
@@ -3119,7 +3126,7 @@ main#component-root
                     overflow-x: hidden
                     overflow-y: hidden
                     text-overflow: ellipsis
-                    color: rgb(180, 174, 165)
+                    color: rgb(99, 97, 91)
                     font-size: 13px
                     font-variant-numeric: tabular-nums
                     line-height: 15.73px
@@ -3139,7 +3146,7 @@ main#component-root
                 border-right-style: none
                 border-bottom-style: none
                 border-left-style: none
-                border-top-color: rgb(62, 57, 51)
+                border-top-color: rgb(237, 234, 227)
                 background-color: rgba(0, 0, 0, 0)
                 align-items: center
                 row-gap: 12px
@@ -3159,22 +3166,22 @@ main#component-root
                     border-top-right-radius: 9999px
                     border-bottom-right-radius: 9999px
                     border-bottom-left-radius: 9999px
-                    background-color: rgb(74, 222, 128)
-                    background-image: linear-gradient(rgba(255, 255, 255, 0.16), rgba(0, 0, 0, 0) 55%), none
+                    background-color: rgb(21, 127, 61)
+                    background-image: linear-gradient(rgba(255, 255, 255, 0.35), rgba(0, 0, 0, 0) 55%), none
                     background-size: auto, auto
                     background-position: 0% 0%, 0% 0%
                     background-repeat: repeat, repeat
                     flex-shrink: 0
                     justify-content: center
                     align-items: center
-                    color: rgb(10, 10, 12)
+                    color: rgb(255, 255, 255)
                     svg.module-glyph
                       display: block
                       box-sizing: border-box
                       max-width: 100%
                       pointer-events: none
                       fill: none
-                      stroke: rgb(10, 10, 12)
+                      stroke: rgb(255, 255, 255)
                       stroke-width: 1.5px
                       rect
                         box-sizing: border-box
@@ -3189,7 +3196,7 @@ main#component-root
                     border-bottom-right-radius: 9999px
                     border-bottom-left-radius: 9999px
                     background-color: rgb(217, 119, 6)
-                    box-shadow: rgb(43, 40, 37) 0px 0px 0px 2px
+                    box-shadow: rgb(255, 255, 255) 0px 0px 0px 2px
                     overflow-x: hidden
                     overflow-y: hidden
                     flex-shrink: 0
@@ -3234,7 +3241,7 @@ main#component-root
                     overflow-x: hidden
                     overflow-y: hidden
                     text-overflow: ellipsis
-                    color: rgb(180, 174, 165)
+                    color: rgb(99, 97, 91)
                     font-size: 13px
                     font-variant-numeric: tabular-nums
                     line-height: 15.73px
@@ -3265,8 +3272,8 @@ main#component-root
                 border-right-style: none
                 border-bottom-style: none
                 border-left-style: solid
-                border-top-color: rgb(62, 57, 51)
-                border-left-color: rgb(62, 57, 51)
+                border-top-color: rgb(237, 234, 227)
+                border-left-color: rgb(237, 234, 227)
                 background-color: rgba(0, 0, 0, 0)
                 align-items: center
                 row-gap: 12px
@@ -3286,22 +3293,22 @@ main#component-root
                     border-top-right-radius: 9999px
                     border-bottom-right-radius: 9999px
                     border-bottom-left-radius: 9999px
-                    background-color: rgb(74, 222, 128)
-                    background-image: linear-gradient(rgba(255, 255, 255, 0.16), rgba(0, 0, 0, 0) 55%), none
+                    background-color: rgb(21, 127, 61)
+                    background-image: linear-gradient(rgba(255, 255, 255, 0.35), rgba(0, 0, 0, 0) 55%), none
                     background-size: auto, auto
                     background-position: 0% 0%, 0% 0%
                     background-repeat: repeat, repeat
                     flex-shrink: 0
                     justify-content: center
                     align-items: center
-                    color: rgb(10, 10, 12)
+                    color: rgb(255, 255, 255)
                     svg.module-glyph
                       display: block
                       box-sizing: border-box
                       max-width: 100%
                       pointer-events: none
                       fill: none
-                      stroke: rgb(10, 10, 12)
+                      stroke: rgb(255, 255, 255)
                       stroke-width: 1.5px
                       rect
                         box-sizing: border-box
@@ -3316,7 +3323,7 @@ main#component-root
                     border-bottom-right-radius: 9999px
                     border-bottom-left-radius: 9999px
                     background-color: rgb(217, 119, 6)
-                    box-shadow: rgb(43, 40, 37) 0px 0px 0px 2px
+                    box-shadow: rgb(255, 255, 255) 0px 0px 0px 2px
                     overflow-x: hidden
                     overflow-y: hidden
                     flex-shrink: 0
@@ -3361,7 +3368,7 @@ main#component-root
                     overflow-x: hidden
                     overflow-y: hidden
                     text-overflow: ellipsis
-                    color: rgb(180, 174, 165)
+                    color: rgb(99, 97, 91)
                     font-size: 13px
                     font-variant-numeric: tabular-nums
                     line-height: 15.73px
@@ -3380,7 +3387,7 @@ main#component-root
                 span.today-cockpit-card__time
                   display: block
                   box-sizing: border-box
-                  color: rgb(180, 174, 165)
+                  color: rgb(99, 97, 91)
                   font-size: 13px
                   font-variant-numeric: tabular-nums
                   line-height: 19.11px
@@ -3397,8 +3404,8 @@ main#component-root
                 border-left-width: 1px
                 border-top-style: solid
                 border-left-style: solid
-                border-top-color: rgb(62, 57, 51)
-                border-left-color: rgb(62, 57, 51)
+                border-top-color: rgb(237, 234, 227)
+                border-left-color: rgb(237, 234, 227)
                 align-items: center
                 row-gap: 12px
                 column-gap: 12px
@@ -3414,21 +3421,21 @@ main#component-root
                     border-top-right-radius: 9999px
                     border-bottom-right-radius: 9999px
                     border-bottom-left-radius: 9999px
-                    background-color: rgb(74, 222, 128)
-                    background-image: linear-gradient(rgba(255, 255, 255, 0.16), rgba(0, 0, 0, 0) 55%), none
+                    background-color: rgb(21, 127, 61)
+                    background-image: linear-gradient(rgba(255, 255, 255, 0.35), rgba(0, 0, 0, 0) 55%), none
                     background-size: auto, auto
                     background-position: 0% 0%, 0% 0%
                     background-repeat: repeat, repeat
                     flex-shrink: 0
                     justify-content: center
                     align-items: center
-                    color: rgb(10, 10, 12)
+                    color: rgb(255, 255, 255)
                     svg.module-glyph
                       display: block
                       box-sizing: border-box
                       max-width: 100%
                       fill: none
-                      stroke: rgb(10, 10, 12)
+                      stroke: rgb(255, 255, 255)
                       stroke-width: 1.5px
                       path
                         box-sizing: border-box
@@ -3459,7 +3466,7 @@ main#component-root
                     overflow-x: hidden
                     overflow-y: hidden
                     text-overflow: ellipsis
-                    color: rgb(180, 174, 165)
+                    color: rgb(99, 97, 91)
                     font-size: 13px
                     font-variant-numeric: tabular-nums
                     line-height: 15.73px
@@ -3467,7 +3474,7 @@ main#component-root
                 span.today-cockpit-card__time
                   display: block
                   box-sizing: border-box
-                  color: rgb(180, 174, 165)
+                  color: rgb(99, 97, 91)
                   font-size: 13px
                   font-variant-numeric: tabular-nums
                   line-height: 19.11px
@@ -3487,7 +3494,7 @@ main#component-root
                 border-right-style: none
                 border-bottom-style: none
                 border-left-style: none
-                border-top-color: rgb(62, 57, 51)
+                border-top-color: rgb(237, 234, 227)
                 background-color: rgba(0, 0, 0, 0)
                 align-items: center
                 row-gap: 12px
@@ -3507,22 +3514,22 @@ main#component-root
                     border-top-right-radius: 9999px
                     border-bottom-right-radius: 9999px
                     border-bottom-left-radius: 9999px
-                    background-color: rgb(74, 222, 128)
-                    background-image: linear-gradient(rgba(255, 255, 255, 0.16), rgba(0, 0, 0, 0) 55%), none
+                    background-color: rgb(21, 127, 61)
+                    background-image: linear-gradient(rgba(255, 255, 255, 0.35), rgba(0, 0, 0, 0) 55%), none
                     background-size: auto, auto
                     background-position: 0% 0%, 0% 0%
                     background-repeat: repeat, repeat
                     flex-shrink: 0
                     justify-content: center
                     align-items: center
-                    color: rgb(10, 10, 12)
+                    color: rgb(255, 255, 255)
                     svg.module-glyph
                       display: block
                       box-sizing: border-box
                       max-width: 100%
                       pointer-events: none
                       fill: none
-                      stroke: rgb(10, 10, 12)
+                      stroke: rgb(255, 255, 255)
                       stroke-width: 1.5px
                       rect
                         box-sizing: border-box
@@ -3537,7 +3544,7 @@ main#component-root
                     border-bottom-right-radius: 9999px
                     border-bottom-left-radius: 9999px
                     background-color: rgb(217, 119, 6)
-                    box-shadow: rgb(43, 40, 37) 0px 0px 0px 2px
+                    box-shadow: rgb(255, 255, 255) 0px 0px 0px 2px
                     overflow-x: hidden
                     overflow-y: hidden
                     flex-shrink: 0
@@ -3582,7 +3589,7 @@ main#component-root
                     overflow-x: hidden
                     overflow-y: hidden
                     text-overflow: ellipsis
-                    color: rgb(180, 174, 165)
+                    color: rgb(99, 97, 91)
                     font-size: 13px
                     font-variant-numeric: tabular-nums
                     line-height: 15.73px
@@ -3601,7 +3608,7 @@ main#component-root
                 span.today-cockpit-card__time
                   display: block
                   box-sizing: border-box
-                  color: rgb(180, 174, 165)
+                  color: rgb(99, 97, 91)
                   font-size: 13px
                   font-variant-numeric: tabular-nums
                   line-height: 19.11px
@@ -3617,7 +3624,7 @@ main#component-root
               padding-left: 24px
               border-top-width: 1px
               border-top-style: solid
-              border-top-color: rgb(62, 57, 51)
+              border-top-color: rgb(237, 234, 227)
               align-items: center
               row-gap: 12px
               column-gap: 12px
@@ -3625,7 +3632,7 @@ main#component-root
                 display: flex
                 min-width: auto
                 min-height: 44px
-                margin-left: 1044.28px
+                margin-left: auto
                 padding-top: 0px
                 padding-right: 0px
                 padding-bottom: 0px
@@ -3643,7 +3650,7 @@ main#component-root
                 align-items: center
                 row-gap: 8px
                 column-gap: 8px
-                color: rgb(180, 174, 165)
+                color: rgb(99, 97, 91)
                 font-size: 13px
                 font-variant-numeric: tabular-nums
                 line-height: 19.11px
@@ -3713,8 +3720,8 @@ main#component-root
             border-top-right-radius: 12px
             border-bottom-right-radius: 12px
             border-bottom-left-radius: 12px
-            background-color: rgb(43, 40, 37)
-            box-shadow: rgba(0, 0, 0, 0.4) 0px 4px 14px 0px, rgba(255, 255, 255, 0.06) 0px 0px 0px 1px
+            background-color: rgb(255, 255, 255)
+            box-shadow: rgba(0, 0, 0, 0.08) 0px 2px 10px 0px, rgba(0, 0, 0, 0.04) 0px 1px 2px 0px
             overflow-x: hidden
             overflow-y: hidden
             flex-direction: column
@@ -3756,15 +3763,15 @@ main#component-root
                   border-top-right-radius: 9999px
                   border-bottom-right-radius: 9999px
                   border-bottom-left-radius: 9999px
-                  background-color: rgb(251, 113, 133)
-                  background-image: linear-gradient(rgba(255, 255, 255, 0.16), rgba(0, 0, 0, 0) 55%), none
+                  background-color: rgb(206, 42, 99)
+                  background-image: linear-gradient(rgba(255, 255, 255, 0.35), rgba(0, 0, 0, 0) 55%), none
                   background-size: auto, auto
                   background-position: 0% 0%, 0% 0%
                   background-repeat: repeat, repeat
                   flex-shrink: 0
                   justify-content: center
                   align-items: center
-                  color: rgb(10, 10, 12)
+                  color: rgb(255, 255, 255)
                   svg.module-glyph
                     display: block
                     box-sizing: border-box
@@ -3772,7 +3779,7 @@ main#component-root
                     max-width: 100%
                     min-height: auto
                     fill: none
-                    stroke: rgb(10, 10, 12)
+                    stroke: rgb(255, 255, 255)
                     stroke-width: 1.5px
                     path
                       box-sizing: border-box
@@ -3784,7 +3791,7 @@ main#component-root
                       box-sizing: border-box
                     path
                       box-sizing: border-box
-                      fill: rgb(10, 10, 12)
+                      fill: rgb(255, 255, 255)
                       stroke: none
                 span.widget__title-text
                   display: block
@@ -3805,10 +3812,10 @@ main#component-root
                   border-top-right-radius: 9999px
                   border-bottom-right-radius: 9999px
                   border-bottom-left-radius: 9999px
-                  background-color: rgb(55, 51, 46)
+                  background-color: rgb(237, 234, 227)
                   justify-content: center
                   align-items: center
-                  color: rgb(180, 174, 165)
+                  color: rgb(99, 97, 91)
                   font-size: 12px
                   font-weight: 700
                   font-variant-numeric: tabular-nums
@@ -3842,7 +3849,7 @@ main#component-root
                 align-items: center
                 row-gap: 2px
                 column-gap: 2px
-                color: rgb(180, 174, 165)
+                color: rgb(99, 97, 91)
                 font-size: 15px
                 font-weight: 500
                 line-height: 22.05px
@@ -3890,13 +3897,13 @@ main#component-root
                     border-top-right-radius: 9999px
                     border-bottom-right-radius: 9999px
                     border-bottom-left-radius: 9999px
-                    background-color: rgb(55, 51, 46)
+                    background-color: rgb(237, 234, 227)
                     overflow-x: hidden
                     overflow-y: hidden
                     flex-shrink: 0
                     align-items: center
                     justify-items: center
-                    color: rgb(180, 174, 165)
+                    color: rgb(99, 97, 91)
                     font-size: 12px
                     font-weight: 700
                     line-height: 17.64px
@@ -3931,7 +3938,7 @@ main#component-root
                       overflow-x: hidden
                       overflow-y: hidden
                       text-overflow: ellipsis
-                      color: rgb(180, 174, 165)
+                      color: rgb(99, 97, 91)
                       font-size: 13px
                       font-variant-numeric: tabular-nums
                       line-height: 19.11px
@@ -3942,7 +3949,7 @@ main#component-root
                     min-width: auto
                     min-height: auto
                     flex-shrink: 0
-                    color: rgb(180, 174, 165)
+                    color: rgb(99, 97, 91)
                     font-size: 13px
                     font-weight: 600
                     font-variant-numeric: tabular-nums
@@ -3959,7 +3966,7 @@ main#component-root
                   padding-left: 16px
                   border-top-width: 1px
                   border-top-style: solid
-                  border-top-color: rgb(62, 57, 51)
+                  border-top-color: rgb(237, 234, 227)
                   align-items: center
                   row-gap: 12px
                   column-gap: 12px
@@ -3973,13 +3980,13 @@ main#component-root
                     border-top-right-radius: 9999px
                     border-bottom-right-radius: 9999px
                     border-bottom-left-radius: 9999px
-                    background-color: rgb(55, 51, 46)
+                    background-color: rgb(237, 234, 227)
                     overflow-x: hidden
                     overflow-y: hidden
                     flex-shrink: 0
                     align-items: center
                     justify-items: center
-                    color: rgb(180, 174, 165)
+                    color: rgb(99, 97, 91)
                     font-size: 12px
                     font-weight: 700
                     line-height: 17.64px
@@ -4014,7 +4021,7 @@ main#component-root
                       overflow-x: hidden
                       overflow-y: hidden
                       text-overflow: ellipsis
-                      color: rgb(180, 174, 165)
+                      color: rgb(99, 97, 91)
                       font-size: 13px
                       font-variant-numeric: tabular-nums
                       line-height: 19.11px
@@ -4025,7 +4032,7 @@ main#component-root
                     min-width: auto
                     min-height: auto
                     flex-shrink: 0
-                    color: rgb(180, 174, 165)
+                    color: rgb(99, 97, 91)
                     font-size: 13px
                     font-weight: 600
                     font-variant-numeric: tabular-nums
@@ -4042,7 +4049,7 @@ main#component-root
                   padding-left: 16px
                   border-top-width: 1px
                   border-top-style: solid
-                  border-top-color: rgb(62, 57, 51)
+                  border-top-color: rgb(237, 234, 227)
                   align-items: center
                   row-gap: 12px
                   column-gap: 12px
@@ -4056,13 +4063,13 @@ main#component-root
                     border-top-right-radius: 9999px
                     border-bottom-right-radius: 9999px
                     border-bottom-left-radius: 9999px
-                    background-color: rgb(55, 51, 46)
+                    background-color: rgb(237, 234, 227)
                     overflow-x: hidden
                     overflow-y: hidden
                     flex-shrink: 0
                     align-items: center
                     justify-items: center
-                    color: rgb(180, 174, 165)
+                    color: rgb(99, 97, 91)
                     font-size: 12px
                     font-weight: 700
                     line-height: 17.64px
@@ -4097,7 +4104,7 @@ main#component-root
                       overflow-x: hidden
                       overflow-y: hidden
                       text-overflow: ellipsis
-                      color: rgb(180, 174, 165)
+                      color: rgb(99, 97, 91)
                       font-size: 13px
                       font-variant-numeric: tabular-nums
                       line-height: 19.11px
@@ -4108,7 +4115,7 @@ main#component-root
                     min-width: auto
                     min-height: auto
                     flex-shrink: 0
-                    color: rgb(180, 174, 165)
+                    color: rgb(99, 97, 91)
                     font-size: 13px
                     font-weight: 600
                     font-variant-numeric: tabular-nums
@@ -4125,7 +4132,7 @@ main#component-root
                   padding-left: 16px
                   border-top-width: 1px
                   border-top-style: solid
-                  border-top-color: rgb(62, 57, 51)
+                  border-top-color: rgb(237, 234, 227)
                   align-items: center
                   row-gap: 12px
                   column-gap: 12px
@@ -4139,13 +4146,13 @@ main#component-root
                     border-top-right-radius: 9999px
                     border-bottom-right-radius: 9999px
                     border-bottom-left-radius: 9999px
-                    background-color: rgb(55, 51, 46)
+                    background-color: rgb(237, 234, 227)
                     overflow-x: hidden
                     overflow-y: hidden
                     flex-shrink: 0
                     align-items: center
                     justify-items: center
-                    color: rgb(180, 174, 165)
+                    color: rgb(99, 97, 91)
                     font-size: 12px
                     font-weight: 700
                     line-height: 17.64px
@@ -4180,7 +4187,7 @@ main#component-root
                       overflow-x: hidden
                       overflow-y: hidden
                       text-overflow: ellipsis
-                      color: rgb(180, 174, 165)
+                      color: rgb(99, 97, 91)
                       font-size: 13px
                       font-variant-numeric: tabular-nums
                       line-height: 19.11px
@@ -4191,7 +4198,7 @@ main#component-root
                     min-width: auto
                     min-height: auto
                     flex-shrink: 0
-                    color: rgb(180, 174, 165)
+                    color: rgb(99, 97, 91)
                     font-size: 13px
                     font-weight: 600
                     font-variant-numeric: tabular-nums
@@ -4208,7 +4215,7 @@ main#component-root
                   padding-left: 16px
                   border-top-width: 1px
                   border-top-style: solid
-                  border-top-color: rgb(62, 57, 51)
+                  border-top-color: rgb(237, 234, 227)
                   align-items: center
                   row-gap: 12px
                   column-gap: 12px
@@ -4222,13 +4229,13 @@ main#component-root
                     border-top-right-radius: 9999px
                     border-bottom-right-radius: 9999px
                     border-bottom-left-radius: 9999px
-                    background-color: rgb(55, 51, 46)
+                    background-color: rgb(237, 234, 227)
                     overflow-x: hidden
                     overflow-y: hidden
                     flex-shrink: 0
                     align-items: center
                     justify-items: center
-                    color: rgb(180, 174, 165)
+                    color: rgb(99, 97, 91)
                     font-size: 12px
                     font-weight: 700
                     line-height: 17.64px
@@ -4263,7 +4270,7 @@ main#component-root
                       overflow-x: hidden
                       overflow-y: hidden
                       text-overflow: ellipsis
-                      color: rgb(180, 174, 165)
+                      color: rgb(99, 97, 91)
                       font-size: 13px
                       font-variant-numeric: tabular-nums
                       line-height: 19.11px
@@ -4274,7 +4281,7 @@ main#component-root
                     min-width: auto
                     min-height: auto
                     flex-shrink: 0
-                    color: rgb(180, 174, 165)
+                    color: rgb(99, 97, 91)
                     font-size: 13px
                     font-weight: 600
                     font-variant-numeric: tabular-nums
@@ -4291,7 +4298,7 @@ main#component-root
                   padding-left: 16px
                   border-top-width: 1px
                   border-top-style: solid
-                  border-top-color: rgb(62, 57, 51)
+                  border-top-color: rgb(237, 234, 227)
                   align-items: center
                   row-gap: 12px
                   column-gap: 12px
@@ -4305,13 +4312,13 @@ main#component-root
                     border-top-right-radius: 9999px
                     border-bottom-right-radius: 9999px
                     border-bottom-left-radius: 9999px
-                    background-color: rgb(55, 51, 46)
+                    background-color: rgb(237, 234, 227)
                     overflow-x: hidden
                     overflow-y: hidden
                     flex-shrink: 0
                     align-items: center
                     justify-items: center
-                    color: rgb(180, 174, 165)
+                    color: rgb(99, 97, 91)
                     font-size: 12px
                     font-weight: 700
                     line-height: 17.64px
@@ -4346,7 +4353,7 @@ main#component-root
                       overflow-x: hidden
                       overflow-y: hidden
                       text-overflow: ellipsis
-                      color: rgb(180, 174, 165)
+                      color: rgb(99, 97, 91)
                       font-size: 13px
                       font-variant-numeric: tabular-nums
                       line-height: 19.11px
@@ -4357,7 +4364,7 @@ main#component-root
                     min-width: auto
                     min-height: auto
                     flex-shrink: 0
-                    color: rgb(180, 174, 165)
+                    color: rgb(99, 97, 91)
                     font-size: 13px
                     font-weight: 600
                     font-variant-numeric: tabular-nums
@@ -4374,7 +4381,7 @@ main#component-root
                   padding-left: 16px
                   border-top-width: 1px
                   border-top-style: solid
-                  border-top-color: rgb(62, 57, 51)
+                  border-top-color: rgb(237, 234, 227)
                   align-items: center
                   row-gap: 12px
                   column-gap: 12px
@@ -4388,13 +4395,13 @@ main#component-root
                     border-top-right-radius: 9999px
                     border-bottom-right-radius: 9999px
                     border-bottom-left-radius: 9999px
-                    background-color: rgb(55, 51, 46)
+                    background-color: rgb(237, 234, 227)
                     overflow-x: hidden
                     overflow-y: hidden
                     flex-shrink: 0
                     align-items: center
                     justify-items: center
-                    color: rgb(180, 174, 165)
+                    color: rgb(99, 97, 91)
                     font-size: 12px
                     font-weight: 700
                     line-height: 17.64px
@@ -4429,7 +4436,7 @@ main#component-root
                       overflow-x: hidden
                       overflow-y: hidden
                       text-overflow: ellipsis
-                      color: rgb(180, 174, 165)
+                      color: rgb(99, 97, 91)
                       font-size: 13px
                       font-variant-numeric: tabular-nums
                       line-height: 19.11px
@@ -4440,7 +4447,7 @@ main#component-root
                     min-width: auto
                     min-height: auto
                     flex-shrink: 0
-                    color: rgb(180, 174, 165)
+                    color: rgb(99, 97, 91)
                     font-size: 13px
                     font-weight: 600
                     font-variant-numeric: tabular-nums
@@ -4457,7 +4464,7 @@ main#component-root
                   padding-left: 16px
                   border-top-width: 1px
                   border-top-style: solid
-                  border-top-color: rgb(62, 57, 51)
+                  border-top-color: rgb(237, 234, 227)
                   align-items: center
                   row-gap: 12px
                   column-gap: 12px
@@ -4471,13 +4478,13 @@ main#component-root
                     border-top-right-radius: 9999px
                     border-bottom-right-radius: 9999px
                     border-bottom-left-radius: 9999px
-                    background-color: rgb(55, 51, 46)
+                    background-color: rgb(237, 234, 227)
                     overflow-x: hidden
                     overflow-y: hidden
                     flex-shrink: 0
                     align-items: center
                     justify-items: center
-                    color: rgb(180, 174, 165)
+                    color: rgb(99, 97, 91)
                     font-size: 12px
                     font-weight: 700
                     line-height: 17.64px
@@ -4512,7 +4519,7 @@ main#component-root
                       overflow-x: hidden
                       overflow-y: hidden
                       text-overflow: ellipsis
-                      color: rgb(180, 174, 165)
+                      color: rgb(99, 97, 91)
                       font-size: 13px
                       font-variant-numeric: tabular-nums
                       line-height: 19.11px
@@ -4523,7 +4530,7 @@ main#component-root
                     min-width: auto
                     min-height: auto
                     flex-shrink: 0
-                    color: rgb(180, 174, 165)
+                    color: rgb(99, 97, 91)
                     font-size: 13px
                     font-weight: 600
                     font-variant-numeric: tabular-nums
@@ -4536,7 +4543,7 @@ main#component-root
                 margin-top: 8px
                 margin-bottom: 0px
                 padding-left: 44px
-                color: rgb(169, 163, 154)
+                color: rgb(107, 103, 95)
                 font-size: 13px
                 font-variant-numeric: tabular-nums
                 line-height: 19.11px
@@ -4570,8 +4577,8 @@ main#component-root
             border-top-right-radius: 12px
             border-bottom-right-radius: 12px
             border-bottom-left-radius: 12px
-            background-color: rgb(43, 40, 37)
-            box-shadow: rgba(0, 0, 0, 0.4) 0px 4px 14px 0px, rgba(255, 255, 255, 0.06) 0px 0px 0px 1px
+            background-color: rgb(255, 255, 255)
+            box-shadow: rgba(0, 0, 0, 0.08) 0px 2px 10px 0px, rgba(0, 0, 0, 0.04) 0px 1px 2px 0px
             overflow-x: hidden
             overflow-y: hidden
             flex-direction: column
@@ -4613,15 +4620,15 @@ main#component-root
                   border-top-right-radius: 9999px
                   border-bottom-right-radius: 9999px
                   border-bottom-left-radius: 9999px
-                  background-color: rgb(167, 139, 250)
-                  background-image: linear-gradient(rgba(255, 255, 255, 0.16), rgba(0, 0, 0, 0) 55%), none
+                  background-color: rgb(108, 58, 237)
+                  background-image: linear-gradient(rgba(255, 255, 255, 0.35), rgba(0, 0, 0, 0) 55%), none
                   background-size: auto, auto
                   background-position: 0% 0%, 0% 0%
                   background-repeat: repeat, repeat
                   flex-shrink: 0
                   justify-content: center
                   align-items: center
-                  color: rgb(10, 10, 12)
+                  color: rgb(255, 255, 255)
                   svg.module-glyph
                     display: block
                     box-sizing: border-box
@@ -4629,7 +4636,7 @@ main#component-root
                     max-width: 100%
                     min-height: auto
                     fill: none
-                    stroke: rgb(10, 10, 12)
+                    stroke: rgb(255, 255, 255)
                     stroke-width: 1.5px
                     path
                       box-sizing: border-box
@@ -4639,7 +4646,7 @@ main#component-root
                       box-sizing: border-box
                     path
                       box-sizing: border-box
-                      fill: rgb(10, 10, 12)
+                      fill: rgb(255, 255, 255)
                       stroke: none
                 span.widget__title-text
                   display: block
@@ -4660,10 +4667,10 @@ main#component-root
                   border-top-right-radius: 9999px
                   border-bottom-right-radius: 9999px
                   border-bottom-left-radius: 9999px
-                  background-color: rgb(55, 51, 46)
+                  background-color: rgb(237, 234, 227)
                   justify-content: center
                   align-items: center
-                  color: rgb(180, 174, 165)
+                  color: rgb(99, 97, 91)
                   font-size: 12px
                   font-weight: 700
                   font-variant-numeric: tabular-nums
@@ -4718,12 +4725,12 @@ main#component-root
                     border-top-right-radius: 9999px
                     border-bottom-right-radius: 9999px
                     border-bottom-left-radius: 9999px
-                    background-color: color(srgb 0.494118 0.607843 0.8 / 0.16)
-                    box-shadow: rgb(126, 155, 204) 0px 0px 0px 2px inset
+                    background-color: color(srgb 0.258824 0.345098 0.494118 / 0.16)
+                    box-shadow: rgb(66, 88, 126) 0px 0px 0px 2px inset
                     flex-shrink: 0
                     align-items: center
                     justify-items: center
-                    color: color(srgb 0.797451 0.832157 0.884118)
+                    color: color(srgb 0.16451 0.189608 0.231569)
                     i
                       display: block
                       box-sizing: border-box
@@ -4756,7 +4763,7 @@ main#component-root
                       overflow-x: hidden
                       overflow-y: hidden
                       text-overflow: ellipsis
-                      color: rgb(180, 174, 165)
+                      color: rgb(99, 97, 91)
                       font-size: 13px
                       line-height: 19.11px
                       white-space: nowrap
@@ -4800,8 +4807,8 @@ main#component-root
             border-top-right-radius: 12px
             border-bottom-right-radius: 12px
             border-bottom-left-radius: 12px
-            background-color: rgb(43, 40, 37)
-            box-shadow: rgba(0, 0, 0, 0.4) 0px 4px 14px 0px, rgba(255, 255, 255, 0.06) 0px 0px 0px 1px
+            background-color: rgb(255, 255, 255)
+            box-shadow: rgba(0, 0, 0, 0.08) 0px 2px 10px 0px, rgba(0, 0, 0, 0.04) 0px 1px 2px 0px
             overflow-x: hidden
             overflow-y: hidden
             flex-direction: column
@@ -4843,15 +4850,15 @@ main#component-root
                   border-top-right-radius: 9999px
                   border-bottom-right-radius: 9999px
                   border-bottom-left-radius: 9999px
-                  background-color: rgb(251, 113, 133)
-                  background-image: linear-gradient(rgba(255, 255, 255, 0.16), rgba(0, 0, 0, 0) 55%), none
+                  background-color: rgb(206, 42, 99)
+                  background-image: linear-gradient(rgba(255, 255, 255, 0.35), rgba(0, 0, 0, 0) 55%), none
                   background-size: auto, auto
                   background-position: 0% 0%, 0% 0%
                   background-repeat: repeat, repeat
                   flex-shrink: 0
                   justify-content: center
                   align-items: center
-                  color: rgb(10, 10, 12)
+                  color: rgb(255, 255, 255)
                   svg.module-glyph
                     display: block
                     box-sizing: border-box
@@ -4859,7 +4866,7 @@ main#component-root
                     max-width: 100%
                     min-height: auto
                     fill: none
-                    stroke: rgb(10, 10, 12)
+                    stroke: rgb(255, 255, 255)
                     stroke-width: 1.5px
                     circle
                       box-sizing: border-box
@@ -4928,16 +4935,12 @@ main#component-root
                       border-right-style: solid
                       border-bottom-style: solid
                       border-left-style: solid
-                      border-top-color: rgb(43, 40, 37)
-                      border-right-color: rgb(43, 40, 37)
-                      border-bottom-color: rgb(43, 40, 37)
-                      border-left-color: rgb(43, 40, 37)
                       border-top-left-radius: 9999px
                       border-top-right-radius: 9999px
                       border-bottom-right-radius: 9999px
                       border-bottom-left-radius: 9999px
                       background-color: rgb(219, 39, 119)
-                      box-shadow: rgba(0, 0, 0, 0.35) 0px 1px 2px 0px
+                      box-shadow: rgba(0, 0, 0, 0.08) 0px 1px 2px 0px
                       overflow-x: hidden
                       overflow-y: hidden
                       flex-shrink: 0
@@ -4983,7 +4986,7 @@ main#component-root
                       overflow-x: hidden
                       overflow-y: hidden
                       text-overflow: ellipsis
-                      color: rgb(180, 174, 165)
+                      color: rgb(99, 97, 91)
                       font-size: 13px
                       font-variant-numeric: tabular-nums
                       line-height: 19.11px
@@ -5000,7 +5003,7 @@ main#component-root
                   padding-left: 16px
                   border-top-width: 1px
                   border-top-style: solid
-                  border-top-color: rgb(62, 57, 51)
+                  border-top-color: rgb(237, 234, 227)
                   align-items: center
                   row-gap: 12px
                   column-gap: 12px
@@ -5026,16 +5029,12 @@ main#component-root
                       border-right-style: solid
                       border-bottom-style: solid
                       border-left-style: solid
-                      border-top-color: rgb(43, 40, 37)
-                      border-right-color: rgb(43, 40, 37)
-                      border-bottom-color: rgb(43, 40, 37)
-                      border-left-color: rgb(43, 40, 37)
                       border-top-left-radius: 9999px
                       border-top-right-radius: 9999px
                       border-bottom-right-radius: 9999px
                       border-bottom-left-radius: 9999px
                       background-color: rgb(124, 58, 237)
-                      box-shadow: rgba(0, 0, 0, 0.35) 0px 1px 2px 0px
+                      box-shadow: rgba(0, 0, 0, 0.08) 0px 1px 2px 0px
                       overflow-x: hidden
                       overflow-y: hidden
                       flex-shrink: 0
@@ -5081,7 +5080,7 @@ main#component-root
                       overflow-x: hidden
                       overflow-y: hidden
                       text-overflow: ellipsis
-                      color: rgb(180, 174, 165)
+                      color: rgb(99, 97, 91)
                       font-size: 13px
                       font-variant-numeric: tabular-nums
                       line-height: 19.11px
@@ -5098,7 +5097,7 @@ main#component-root
                   padding-left: 16px
                   border-top-width: 1px
                   border-top-style: solid
-                  border-top-color: rgb(62, 57, 51)
+                  border-top-color: rgb(237, 234, 227)
                   align-items: center
                   row-gap: 12px
                   column-gap: 12px
@@ -5124,16 +5123,16 @@ main#component-root
                       border-right-style: solid
                       border-bottom-style: solid
                       border-left-style: solid
-                      border-top-color: rgb(43, 40, 37)
-                      border-right-color: rgb(43, 40, 37)
-                      border-bottom-color: rgb(43, 40, 37)
-                      border-left-color: rgb(43, 40, 37)
+                      border-top-color: rgb(255, 255, 255)
+                      border-right-color: rgb(255, 255, 255)
+                      border-bottom-color: rgb(255, 255, 255)
+                      border-left-color: rgb(255, 255, 255)
                       border-top-left-radius: 9999px
                       border-top-right-radius: 9999px
                       border-bottom-right-radius: 9999px
                       border-bottom-left-radius: 9999px
                       background-color: rgb(217, 119, 6)
-                      box-shadow: rgba(0, 0, 0, 0.35) 0px 1px 2px 0px
+                      box-shadow: rgba(0, 0, 0, 0.08) 0px 1px 2px 0px
                       overflow-x: hidden
                       overflow-y: hidden
                       flex-shrink: 0
@@ -5179,7 +5178,7 @@ main#component-root
                       overflow-x: hidden
                       overflow-y: hidden
                       text-overflow: ellipsis
-                      color: rgb(180, 174, 165)
+                      color: rgb(99, 97, 91)
                       font-size: 13px
                       font-variant-numeric: tabular-nums
                       line-height: 19.11px
@@ -5196,7 +5195,7 @@ main#component-root
                   padding-left: 16px
                   border-top-width: 1px
                   border-top-style: solid
-                  border-top-color: rgb(62, 57, 51)
+                  border-top-color: rgb(237, 234, 227)
                   align-items: center
                   row-gap: 12px
                   column-gap: 12px
@@ -5222,16 +5221,16 @@ main#component-root
                       border-right-style: solid
                       border-bottom-style: solid
                       border-left-style: solid
-                      border-top-color: rgb(43, 40, 37)
-                      border-right-color: rgb(43, 40, 37)
-                      border-bottom-color: rgb(43, 40, 37)
-                      border-left-color: rgb(43, 40, 37)
+                      border-top-color: rgb(255, 255, 255)
+                      border-right-color: rgb(255, 255, 255)
+                      border-bottom-color: rgb(255, 255, 255)
+                      border-left-color: rgb(255, 255, 255)
                       border-top-left-radius: 9999px
                       border-top-right-radius: 9999px
                       border-bottom-right-radius: 9999px
                       border-bottom-left-radius: 9999px
                       background-color: rgb(5, 150, 105)
-                      box-shadow: rgba(0, 0, 0, 0.35) 0px 1px 2px 0px
+                      box-shadow: rgba(0, 0, 0, 0.08) 0px 1px 2px 0px
                       overflow-x: hidden
                       overflow-y: hidden
                       flex-shrink: 0
@@ -5277,7 +5276,7 @@ main#component-root
                       overflow-x: hidden
                       overflow-y: hidden
                       text-overflow: ellipsis
-                      color: rgb(180, 174, 165)
+                      color: rgb(99, 97, 91)
                       font-size: 13px
                       font-variant-numeric: tabular-nums
                       line-height: 19.11px
@@ -5294,7 +5293,7 @@ main#component-root
                   padding-left: 16px
                   border-top-width: 1px
                   border-top-style: solid
-                  border-top-color: rgb(62, 57, 51)
+                  border-top-color: rgb(237, 234, 227)
                   align-items: center
                   row-gap: 12px
                   column-gap: 12px
@@ -5320,16 +5319,16 @@ main#component-root
                       border-right-style: solid
                       border-bottom-style: solid
                       border-left-style: solid
-                      border-top-color: rgb(43, 40, 37)
-                      border-right-color: rgb(43, 40, 37)
-                      border-bottom-color: rgb(43, 40, 37)
-                      border-left-color: rgb(43, 40, 37)
+                      border-top-color: rgb(255, 255, 255)
+                      border-right-color: rgb(255, 255, 255)
+                      border-bottom-color: rgb(255, 255, 255)
+                      border-left-color: rgb(255, 255, 255)
                       border-top-left-radius: 9999px
                       border-top-right-radius: 9999px
                       border-bottom-right-radius: 9999px
                       border-bottom-left-radius: 9999px
                       background-color: rgb(8, 145, 178)
-                      box-shadow: rgba(0, 0, 0, 0.35) 0px 1px 2px 0px
+                      box-shadow: rgba(0, 0, 0, 0.08) 0px 1px 2px 0px
                       overflow-x: hidden
                       overflow-y: hidden
                       flex-shrink: 0
@@ -5369,7 +5368,7 @@ main#component-root
                       overflow-x: hidden
                       overflow-y: hidden
                       text-overflow: ellipsis
-                      color: rgb(169, 163, 154)
+                      color: rgb(107, 103, 95)
                       font-size: 13px
                       font-variant-numeric: tabular-nums
                       line-height: 19.11px
@@ -5386,7 +5385,7 @@ main#component-root
                   padding-left: 16px
                   border-top-width: 1px
                   border-top-style: solid
-                  border-top-color: rgb(62, 57, 51)
+                  border-top-color: rgb(237, 234, 227)
                   align-items: center
                   row-gap: 12px
                   column-gap: 12px
@@ -5412,16 +5411,12 @@ main#component-root
                       border-right-style: solid
                       border-bottom-style: solid
                       border-left-style: solid
-                      border-top-color: rgb(43, 40, 37)
-                      border-right-color: rgb(43, 40, 37)
-                      border-bottom-color: rgb(43, 40, 37)
-                      border-left-color: rgb(43, 40, 37)
                       border-top-left-radius: 9999px
                       border-top-right-radius: 9999px
                       border-bottom-right-radius: 9999px
                       border-bottom-left-radius: 9999px
                       background-color: rgb(220, 38, 38)
-                      box-shadow: rgba(0, 0, 0, 0.35) 0px 1px 2px 0px
+                      box-shadow: rgba(0, 0, 0, 0.08) 0px 1px 2px 0px
                       overflow-x: hidden
                       overflow-y: hidden
                       flex-shrink: 0
@@ -5461,7 +5456,7 @@ main#component-root
                       overflow-x: hidden
                       overflow-y: hidden
                       text-overflow: ellipsis
-                      color: rgb(169, 163, 154)
+                      color: rgb(107, 103, 95)
                       font-size: 13px
                       font-variant-numeric: tabular-nums
                       line-height: 19.11px
@@ -5471,13 +5466,13 @@ main#component-root
                 box-sizing: border-box
                 min-width: auto
                 min-height: auto
-                margin-top: 329.281px
+                margin-top: auto
                 margin-bottom: 0px
                 padding-top: 12px
                 border-top-width: 1px
                 border-top-style: solid
-                border-top-color: rgb(62, 57, 51)
-                color: rgb(180, 174, 165)
+                border-top-color: rgb(237, 234, 227)
+                color: rgb(99, 97, 91)
                 font-size: 13px
                 font-variant-numeric: tabular-nums
                 line-height: 15.73px
@@ -5512,8 +5507,8 @@ main#component-root
             border-top-right-radius: 12px
             border-bottom-right-radius: 12px
             border-bottom-left-radius: 12px
-            background-color: rgb(43, 40, 37)
-            box-shadow: rgba(0, 0, 0, 0.4) 0px 4px 14px 0px, rgba(255, 255, 255, 0.06) 0px 0px 0px 1px
+            background-color: rgb(255, 255, 255)
+            box-shadow: rgba(0, 0, 0, 0.08) 0px 2px 10px 0px, rgba(0, 0, 0, 0.04) 0px 1px 2px 0px
             overflow-x: hidden
             overflow-y: hidden
             flex-direction: column
@@ -5555,15 +5550,15 @@ main#component-root
                   border-top-right-radius: 9999px
                   border-bottom-right-radius: 9999px
                   border-bottom-left-radius: 9999px
-                  background-color: rgb(126, 155, 204)
-                  background-image: linear-gradient(rgba(255, 255, 255, 0.16), rgba(0, 0, 0, 0) 55%), none
+                  background-color: rgb(66, 88, 126)
+                  background-image: linear-gradient(rgba(255, 255, 255, 0.35), rgba(0, 0, 0, 0) 55%), none
                   background-size: auto, auto
                   background-position: 0% 0%, 0% 0%
                   background-repeat: repeat, repeat
                   flex-shrink: 0
                   justify-content: center
                   align-items: center
-                  color: rgb(10, 10, 12)
+                  color: rgb(255, 255, 255)
                   svg.module-glyph
                     display: block
                     box-sizing: border-box
@@ -5571,7 +5566,7 @@ main#component-root
                     max-width: 100%
                     min-height: auto
                     fill: none
-                    stroke: rgb(10, 10, 12)
+                    stroke: rgb(255, 255, 255)
                     stroke-width: 1.5px
                     path
                       box-sizing: border-box
@@ -5598,10 +5593,10 @@ main#component-root
                   border-top-right-radius: 9999px
                   border-bottom-right-radius: 9999px
                   border-bottom-left-radius: 9999px
-                  background-color: rgb(55, 51, 46)
+                  background-color: rgb(237, 234, 227)
                   justify-content: center
                   align-items: center
-                  color: rgb(180, 174, 165)
+                  color: rgb(99, 97, 91)
                   font-size: 12px
                   font-weight: 700
                   font-variant-numeric: tabular-nums
@@ -5635,7 +5630,7 @@ main#component-root
                 align-items: center
                 row-gap: 2px
                 column-gap: 2px
-                color: rgb(180, 174, 165)
+                color: rgb(99, 97, 91)
                 font-size: 15px
                 font-weight: 500
                 line-height: 22.05px
@@ -5669,7 +5664,7 @@ main#component-root
                 border-top-right-radius: 10px
                 border-bottom-right-radius: 10px
                 border-bottom-left-radius: 10px
-                background-color: color(srgb 0.278431 0.257725 0.184471)
+                background-color: color(srgb 0.935059 0.917961 0.83749)
                 cursor: pointer
                 div.note-item__body
                   box-sizing: border-box
@@ -5688,7 +5683,7 @@ main#component-root
                     box-sizing: border-box
                     overflow-x: hidden
                     overflow-y: hidden
-                    color: rgb(180, 174, 165)
+                    color: rgb(99, 97, 91)
                     font-size: 15px
                     line-height: 22.05px
                     p.note-md-p
@@ -5707,7 +5702,7 @@ main#component-root
                 border-top-right-radius: 10px
                 border-bottom-right-radius: 10px
                 border-bottom-left-radius: 10px
-                background-color: color(srgb 0.278431 0.257725 0.184471)
+                background-color: color(srgb 0.935059 0.917961 0.83749)
                 cursor: pointer
                 div.note-item__body
                   box-sizing: border-box
@@ -5726,7 +5721,7 @@ main#component-root
                     box-sizing: border-box
                     overflow-x: hidden
                     overflow-y: hidden
-                    color: rgb(180, 174, 165)
+                    color: rgb(99, 97, 91)
                     font-size: 15px
                     line-height: 22.05px
                     p.note-md-p
@@ -5745,7 +5740,7 @@ main#component-root
                 border-top-right-radius: 10px
                 border-bottom-right-radius: 10px
                 border-bottom-left-radius: 10px
-                background-color: color(srgb 0.278431 0.257725 0.184471)
+                background-color: color(srgb 0.935059 0.917961 0.83749)
                 cursor: pointer
                 div.note-item__body
                   box-sizing: border-box
@@ -5764,7 +5759,7 @@ main#component-root
                     box-sizing: border-box
                     overflow-x: hidden
                     overflow-y: hidden
-                    color: rgb(180, 174, 165)
+                    color: rgb(99, 97, 91)
                     font-size: 15px
                     line-height: 22.05px
                     p.note-md-p
@@ -5783,7 +5778,7 @@ main#component-root
                 border-top-right-radius: 10px
                 border-bottom-right-radius: 10px
                 border-bottom-left-radius: 10px
-                background-color: color(srgb 0.278431 0.257725 0.184471)
+                background-color: color(srgb 0.935059 0.917961 0.83749)
                 cursor: pointer
                 div.note-item__body
                   box-sizing: border-box
@@ -5802,7 +5797,7 @@ main#component-root
                     box-sizing: border-box
                     overflow-x: hidden
                     overflow-y: hidden
-                    color: rgb(180, 174, 165)
+                    color: rgb(99, 97, 91)
                     font-size: 15px
                     line-height: 22.05px
                     p.note-md-p
@@ -5821,7 +5816,7 @@ main#component-root
                 border-top-right-radius: 10px
                 border-bottom-right-radius: 10px
                 border-bottom-left-radius: 10px
-                background-color: color(srgb 0.278431 0.257725 0.184471)
+                background-color: color(srgb 0.935059 0.917961 0.83749)
                 cursor: pointer
                 div.note-item__body
                   box-sizing: border-box
@@ -5840,7 +5835,7 @@ main#component-root
                     box-sizing: border-box
                     overflow-x: hidden
                     overflow-y: hidden
-                    color: rgb(180, 174, 165)
+                    color: rgb(99, 97, 91)
                     font-size: 15px
                     line-height: 22.05px
                     p.note-md-p
@@ -5856,7 +5851,7 @@ main#component-root
               padding-right: 16px
               padding-bottom: 12px
               padding-left: 16px
-              color: rgb(169, 163, 154)
+              color: rgb(107, 103, 95)
               font-size: 13px
               font-variant-numeric: tabular-nums
               line-height: 19.11px
