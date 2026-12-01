@@ -102,8 +102,9 @@ test('server/openapi.js builds the same document from server/ + public/ without 
     cpSync(join(ROOT, 'server'), join(dir, 'server'), { recursive: true });
     cpSync(join(ROOT, 'public'), join(dir, 'public'), { recursive: true });
     cpSync(join(ROOT, 'package.json'), join(dir, 'package.json'));
-    const script = `import('./server/openapi.js').then((m) => process.stdout.write(JSON.stringify(m.buildOpenApiSpec({}, ${JSON.stringify(VERSION)}))))`;
-    const out = execFileSync(process.execPath, ['--input-type=module', '-e', script], {
+    // A fixed script; the version goes in as an argument, not as code.
+    const script = "import('./server/openapi.js').then((m) => process.stdout.write(JSON.stringify(m.buildOpenApiSpec({}, process.argv[1]))))";
+    const out = execFileSync(process.execPath, ['--input-type=module', '-e', script, VERSION], {
       cwd: dir,
       encoding: 'utf8',
       maxBuffer: 64 * 1024 * 1024,
