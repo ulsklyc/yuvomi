@@ -361,7 +361,7 @@ function formTemplate(state: FormState, b: FormBindings): TemplateResult {
       <div class="quick-link-form__face">
         <button type="button" class="quick-link-face quick-link-face--lg${faceInk(state.color)}" id="quick-link-icon-trigger"
                 style="--quick-link-color:${state.color}"
-                aria-label=${t('quickLinks.iconChoose')} @click=${b.onSymbol}>${face(state.iconData, state.iconName, state.name)}</button>
+                aria-label="${t('quickLinks.iconChoose')}" @click=${b.onSymbol}>${face(state.iconData, state.iconName, state.name)}</button>
         <div class="quick-link-form__face-actions">
           <button type="button" class="btn btn--secondary btn--sm" id="quick-link-icon-symbol" @click=${b.onSymbol}>
             ${t('quickLinks.iconSymbol')}
@@ -381,13 +381,13 @@ function formTemplate(state: FormState, b: FormBindings): TemplateResult {
       <div class="form-group">
         <label class="form-label" for="quick-link-name">${t('quickLinks.nameLabel')}</label>
         <input type="text" class="form-input" id="quick-link-name" maxlength="100"
-               .value=${live(state.name)} placeholder=${t('quickLinks.namePlaceholder')} @input=${b.onName}>
+               .value=${live(state.name)} placeholder="${t('quickLinks.namePlaceholder')}" @input=${b.onName}>
       </div>
 
       <div class="form-group">
         <label class="form-label" for="quick-link-url">${t('quickLinks.urlLabel')}</label>
         <input type="text" class="form-input" id="quick-link-url" inputmode="url"
-               .value=${live(state.url)} placeholder=${t('quickLinks.urlPlaceholder')} @input=${b.onUrl}>
+               .value=${live(state.url)} placeholder="${t('quickLinks.urlPlaceholder')}" @input=${b.onUrl}>
         <p class="form-hint">${t('quickLinks.urlHint')}</p>
       </div>
 
@@ -417,7 +417,7 @@ function formFooterTemplate(state: FormState, b: FormBindings): TemplateResult {
   return html`
       ${b.isEdit
     ? html`<button type="button" class="btn btn--danger-outline" id="quick-link-delete"
-                   aria-label=${deleteName ? t('common.deleteNamed', { name: deleteName }) : nothing}
+                   aria-label="${deleteName ? t('common.deleteNamed', { name: deleteName }) : nothing}"
                    @click=${b.onDelete}><span class="btn__label">${t('common.delete')}</span></button>`
     : nothing}
       <button type="button" class="btn btn--secondary" id="quick-link-cancel" @click=${b.onCancel}>${t('common.cancel')}</button>
@@ -657,7 +657,7 @@ interface RowBindings {
 function rowTemplate(s: QuickLink, index: number, total: number, b: RowBindings): TemplateResult {
   const color = s.color || TILE_FALLBACK_COLOR;
   return html`
-    <li class="quick-link-manage-row" data-id=${s.id} data-name=${s.name}>
+    <li class="quick-link-manage-row" data-id="${s.id}" data-name="${s.name}">
       <span class="quick-link-face${faceInk(color)}" style="--quick-link-color:${color}" data-face>${face(s.icon_data, s.icon_name, s.name)}</span>
       <span class="quick-link-manage-row__body">
         <span class="quick-link-manage-row__name">${s.name}</span>
@@ -665,7 +665,7 @@ function rowTemplate(s: QuickLink, index: number, total: number, b: RowBindings)
       </span>
       ${s.visibility === 'private' ? icon('lock', 'quick-link-manage-row__private', t('quickLinks.privateBadge')) : nothing}
       ${s.can_edit
-    ? html`<button type="button" class="row-action" aria-label=${t('quickLinks.editOne', { name: s.name })} data-edit=${s.id}
+    ? html`<button type="button" class="row-action" aria-label="${t('quickLinks.editOne', { name: s.name })}" data-edit="${s.id}"
                    @click=${() => b.onEdit(s)}>${icon('pencil')}</button>`
     // EINE FREMDE KACHEL IST SICHTBAR, ABER NICHT BEARBEITBAR, und das steht
     // hier auch so da. Ein Knopf, den der Server mit 403 beantwortet, wäre die
@@ -673,7 +673,7 @@ function rowTemplate(s: QuickLink, index: number, total: number, b: RowBindings)
     : html`<span class="quick-link-manage-row__locked">${t('quickLinks.notYours')}</span>`}${total > 1
     ? html`
       <button type="button" class="row-action list-row__drag quick-link-manage-row__handle" data-sortable-handle
-              aria-label=${handleLabel(s.name, index, total)} title=${t('shopping.reorderHandleHint')}>
+              aria-label="${handleLabel(s.name, index, total)}" title="${t('shopping.reorderHandleHint')}">
         ${icon('grip-vertical', 'icon-md')}
       </button>`
     : nothing}
