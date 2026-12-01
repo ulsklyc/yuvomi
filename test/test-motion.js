@@ -2090,7 +2090,9 @@ test('R18: der Aufgaben-Dialog schliesst mit dem Speichern - die aufziehende Zei
   // Der Fehlerpfad der Dokument-Verknuepfung haelt das Formular weiter offen.
   assert.match(save, /resetSubmit\(t\('tasks\.documentsLinkFailed'\)\);\s*btnError\(submitBtn\);/);
   // btnSuccess bleibt als Baustein fuer Formulare, die OFFEN bleiben.
-  assert.match(publicSource('components/modal.js'), /export function btnSuccess\(/);
+  // Since phase 4, B3 it lives in form-feedback.ts; modal.js re-exports it.
+  assert.match(publicSource('components/form-feedback.ts'), /export function btnSuccess\(/);
+  assert.match(publicSource('components/modal.js'), /^export \{[^}]*\bbtnSuccess,[^}]*\} from '\/components\/form-feedback\.ts';/m);
 });
 
 // --------------------------------------------------------------------------
@@ -2677,7 +2679,10 @@ test('R18: die Vitalwert-Kurven zeichnen sich einmal ein (drawChartOnce), Raster
 
 test('R18: der Theme-Wechsel blendet ueber die Wurzel - nur der gewaehlte, nicht der Nachtwechsel der Wand', async () => {
   const router = publicSource('router.js');
-  const apply = router.slice(router.indexOf('applyTheme: (value) => {'), router.indexOf('applyTheme: (value) => {') + 2600);
+  // Seit B2 (Phase 4) ist der Wechsel die benannte Funktion, die der Router bei public/shell/theme.ts registriert.
+  assert.match(router, /registerTheme\(\{[\s\S]*?\bapplyTheme: applyChosenTheme,/, 'die Shell bekommt den gewaehlten Wechsel');
+  assert.ok(router.includes('function applyChosenTheme(value) {'), 'applyChosenTheme fehlt');
+  const apply = router.slice(router.indexOf('function applyChosenTheme(value) {'), router.indexOf('function applyChosenTheme(value) {') + 2600);
   assert.match(apply, /swapTheme\(\(\) => \{/, 'der sichtbare Wechsel laeuft im Callback');
   assert.doesNotMatch(publicSource('utils/wall-mode.js').replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, ''), /swapTheme|startViewTransition/, 'die Wand schaltet nachts ohne Blende');
 

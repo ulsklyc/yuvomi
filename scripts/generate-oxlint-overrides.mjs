@@ -517,6 +517,19 @@ const MODAL_TOKEN_SELECTORS = [
 ];
 const MODAL_HOME = 'public/components/modal.js';
 
+// SHELL-GLOBAL (phase 4, B2, decision E2; a baseline that only sinks, ends with Phase 4): a page
+// imports the shell from public/shell/ instead of reading window.yuvomi (or its alias oikos). An
+// import is an edge dependency-cruiser, knip and tsc see; the global is not. The router defines
+// the global for third-party modules and is the one exception.
+const SHELL_GLOBAL = 'SHELL-GLOBAL: import the shell (public/shell/navigation.ts, modules.ts, theme.ts; toasts from utils/toast-show.js) instead of window.yuvomi. The baseline only sinks: each page moves in its Phase 4 window.';
+const SHELL_HOSTS = "/^(window|globalThis|self)$/";
+const SHELL_NAMES = "/^(yuvomi|oikos)$/";
+const SHELL_GLOBAL_SELECTORS = [
+  { selector: `MemberExpression[object.type='Identifier'][object.name=${SHELL_HOSTS}][computed=false][property.name=${SHELL_NAMES}]`, message: SHELL_GLOBAL },
+  { selector: `MemberExpression[object.type='Identifier'][object.name=${SHELL_HOSTS}][computed=true][property.value=${SHELL_NAMES}]`, message: SHELL_GLOBAL },
+];
+const SHELL_HOME = 'public/router.js';
+
 const isSend = ":matches([callee.property.name='send'], [callee.property.value='send'])";
 const CHANNEL_SELECTORS = [
   // provider.send(...), providers.send(...)
@@ -609,6 +622,7 @@ export const RULES = [
   { rule: 'sync-only', tag: 'SYNC-ONLY', on: SYNC_HOME, selectors: SYNC_SELECTORS },
   { rule: 'db-singleton', tag: 'DB-SINGLETON', on: DB_HOME, selectors: [DB_SELECTOR] },
   { rule: 'modal-token', tag: 'MODAL-TOKEN', on: ['public/**'], selectors: MODAL_TOKEN_SELECTORS },
+  { rule: 'shell-global', tag: 'SHELL-GLOBAL', on: ['public/**'], selectors: SHELL_GLOBAL_SELECTORS },
   // F16, package 5: the server text guards that needed more than a selector, written as code in
   // scripts/oxlint-rules/ (each file's head says what it keeps and what it does not see).
   // FLOATING-JOB, GET-LATE-WRITE and GET-AWAIT read the call graph of the whole server/ tree
@@ -665,6 +679,8 @@ export function exceptions(senders) {
     { files: ['server/migrations/**'], off: ['task-status'] },
     // Where the token is defined, as a view of the dialog signal (Phase 3, E4).
     { files: [MODAL_HOME], off: ['modal-token'] },
+    // The router defines the global, as a view on public/shell/ (Phase 4, B2).
+    { files: [SHELL_HOME], off: ['shell-global'] },
   ];
 }
 

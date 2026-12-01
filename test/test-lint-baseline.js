@@ -1080,6 +1080,14 @@ test('the SHARED-DOM fixture gives exactly its six marked reaches, nothing outsi
   assert.deepEqual(found, marked);
 });
 
+test('the SHELL-GLOBAL fixture gives exactly its seven marked reaches, nothing in router.js (phase 4, B2)', () => {
+  const { marked, found } = markedFixture('shell-global', 'shell', 'SHELL-GLOBAL');
+  assert.equal(marked.length, 7, 'the fixture marks yuvomi and oikos on window, optional, computed, through globalThis and self, and the bare object');
+  // Silent: the import from public/shell/, a property of the same name on another object, a longer
+  // name, a string, and router.js, which defines the global for third-party modules.
+  assert.deepEqual(found, marked);
+});
+
 test('the LIT-CONTAINER fixture gives exactly its eleven marked writers, nothing without lit-html (Phase 3, P3)', () => {
   const { marked, found } = markedFixture('lit-container', 'container', 'LIT-CONTAINER');
   assert.equal(marked.length, 11, 'the fixture marks calls and assignments on three containers, computed members, a field of the same class, through an alias (also one declared after its use) and a namespace of render');

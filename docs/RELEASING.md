@@ -49,8 +49,8 @@ visible to every household on the next start.
 ## Two tracks, and the check that decides
 
 Releases run on two tracks, described in [CONTRIBUTING.md](../CONTRIBUTING.md#release-cadence):
-anything under `public/pages`, `public/styles`, `public/utils`, `public/shared`, `public/components` or
-`public/settings` ships on Wednesdays and Sundays only; everything else ships any day, at most once
+anything under `public/pages`, `public/styles`, `public/utils`, `public/shared`, `public/shell`,
+`public/components` or `public/settings` ships on Wednesdays and Sundays only; everything else ships any day, at most once
 per calendar day. `npm run check:release-cadence` decides, and it runs **before the tag**, because it compares
 `git describe --tags` with `HEAD` and an already-set tag makes that diff empty. It judges the whole
 release, not the last commit: a server-only fix on a `main` that also carries interface work since
