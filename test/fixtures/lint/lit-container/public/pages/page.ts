@@ -1,0 +1,22 @@
+// LIT-CONTAINER fixture: the container of render() has one writer, lit.
+import { html, render as draw } from 'lit-html';
+
+const body = document.createElement('div');
+const panel = { body };
+draw(html`<p>a</p>`, body);
+draw(html`<p>b</p>`, panel.body);
+body.append(document.createElement('footer')); // container-1
+body.replaceChildren(); // container-2
+body.insertAdjacentHTML('beforeend', '<p></p>'); // container-3
+body.textContent = ''; // container-4
+panel.body.appendChild(document.createElement('i')); // container-5
+body.innerText = ''; // container-6
+
+// Silent: an own element beside lit's content, a read, an element that is no container.
+const host = document.createElement('div');
+const footer = document.createElement('footer');
+const outer = document.createElement('section');
+outer.append(host, footer);
+draw(html`<p>c</p>`, host);
+footer.textContent = 'x';
+void body.textContent; void body.querySelector('p');

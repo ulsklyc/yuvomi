@@ -1075,6 +1075,35 @@ test('the MODAL-TOKEN fixture gives exactly its four marked calls, nothing in mo
   assert.deepEqual(found, marked);
 });
 
+test('the LIT-UNSAFE fixture gives exactly its six marked imports and re-exports, nothing outside public/ (Phase 3, P3)', () => {
+  const { marked, found } = markedFixture('lit-unsafe', 'unsafe', 'LIT-UNSAFE');
+  assert.equal(marked.length, 6, 'the fixture marks the three unsafe directives, an alias, static.js and two re-exports');
+  // Silent: repeat and live, a local function named like a directive, the name as a string, server/.
+  assert.deepEqual(found, marked);
+});
+
+test('the LIT-URL fixture gives exactly its ten marked bindings (Phase 3, P3)', () => {
+  const { marked, found } = markedFixture('lit-url', 'url', 'LIT-URL');
+  assert.equal(marked.length, 10, 'the fixture marks unquoted, quoted, property, svg and handler bindings');
+  // Silent: safeUrl() at the start, static text before the binding, @click, other attributes,
+  // text that only looks like an attribute, a template tag that is not lit's.
+  assert.deepEqual(found, marked);
+});
+
+test('the LIT-ESC fixture gives exactly its five marked calls, nothing without lit-html (Phase 3, P3)', () => {
+  const { marked, found } = markedFixture('lit-esc', 'esc', 'LIT-ESC');
+  assert.equal(marked.length, 5, 'the fixture marks text, attribute, nested, member and conditional bindings');
+  // Silent: esc() outside a template, the raw value, a file without lit-html.
+  assert.deepEqual(found, marked);
+});
+
+test('the LIT-CONTAINER fixture gives exactly its six marked writers, nothing without lit-html (Phase 3, P3)', () => {
+  const { marked, found } = markedFixture('lit-container', 'container', 'LIT-CONTAINER');
+  assert.equal(marked.length, 6, 'the fixture marks calls and assignments on two containers, one an alias of render');
+  // Silent: a host of its own beside a footer, reads, a render() that is not lit's.
+  assert.deepEqual(found, marked);
+});
+
 test('the TX-DRIVER fixture gives exactly its marked lines, withTx with options stays under the async rules (phase 2, F6d)', () => {
   const dir = tempDir('yuvomi-tx-driver-fixture-');
   try {

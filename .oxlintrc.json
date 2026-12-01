@@ -435,6 +435,18 @@
             "selector": "CallExpression[callee.type='MemberExpression'][callee.computed=false][callee.property.name=/^(captureOpenContext|isModalContextCurrent)$/]",
             "message": "MODAL-TOKEN: a dialog that opens or closes after an answer takes the dialog signal of components/modal.js (onSave(panel, { signal }), beginModalOpen()), not the token captureOpenContext()/isModalContextCurrent(). The baseline only sinks: Phase 4 migrates pages to the dialog signal."
           }
+        ],
+        "yv/lit-unsafe": [
+          "error"
+        ],
+        "yv/lit-url": [
+          "error"
+        ],
+        "yv/lit-esc": [
+          "error"
+        ],
+        "yv/lit-container": [
+          "error"
         ]
       }
     },

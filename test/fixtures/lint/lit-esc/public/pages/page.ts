@@ -1,0 +1,17 @@
+// LIT-ESC fixture: esc() inside a lit binding escapes twice.
+import { html, render } from 'lit-html';
+import { esc } from '../../utils/html.js';
+
+const name = 'Tom & Jerry';
+const items = [name];
+render(html`<p>${esc(name)}</p>`, document.body); // esc-1
+render(html`<p title=${esc(name)}></p>`, document.body); // esc-2
+render(html`<ul>${items.map((i) => html`<li>${esc(i)}</li>`)}</ul>`, document.body); // esc-3
+render(html`<p>${utils.esc(name)}</p>`, document.body); // esc-4
+render(html`<p>${name ? esc(name) : ''}</p>`, document.body); // esc-5
+
+// Silent: esc() outside a template (a string for a string API), the value bound raw.
+const forTitle = esc(name);
+document.title = forTitle;
+render(html`<p>${name}</p>`, document.body);
+declare const utils: { esc: (s: string) => string };
