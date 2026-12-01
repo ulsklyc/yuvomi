@@ -381,6 +381,27 @@
             "selector": ":matches(Identifier, PrivateIdentifier)[name=/deactivated_at/]",
             "message": "ACCOUNT-ACTIVE: ask activeAccountSql() from server/services/account-state.js whether an account is active; deactivated_at is named only there and in user-removal.js (a field of an answer stands in lint-baseline-reasons.json)."
           }
+        ],
+        "yv/floating-job": [
+          "error"
+        ],
+        "yv/get-late-write": [
+          "error"
+        ],
+        "yv/get-await": [
+          "error"
+        ],
+        "yv/people-list": [
+          "error"
+        ],
+        "yv/people-list-active": [
+          "error"
+        ],
+        "yv/task-status": [
+          "error"
+        ],
+        "yv/cal-upload-flag": [
+          "error"
         ]
       }
     },
@@ -485,6 +506,9 @@
             "selector": "Program:has(:matches(Literal[value=/data:image\\/|;base64,/], Literal[regex.pattern=/data:image|data:\\(\\[\\^|;base64,/], TemplateElement[value.raw=/data:image\\/|;base64,/], Identifier[name=/ALLOWED_MIME/])):not(:has(CallExpression[arguments.length>0]:matches([callee.name=/^(contentMatchesMime|dataUrlContentMatches|readDataUrlFile)$/], [callee.property.name=/^(contentMatchesMime|dataUrlContentMatches|readDataUrlFile)$/])))",
             "message": "UPLOAD-CONTENT: a route that takes a data URL checks its bytes: call readDataUrlFile() or contentMatchesMime() from server/utils/file-signature.js."
           }
+        ],
+        "yv/german-text": [
+          "error"
         ]
       }
     },
@@ -560,7 +584,62 @@
     },
     {
       "files": [
-        "server/migrations/**",
+        "server/migrations/**"
+      ],
+      "rules": {
+        "yv/rights-sql": "off",
+        "yv/rights-module": "off",
+        "yv/rights-row": "off",
+        "yv/sql-in-list": "off",
+        "yv/doc-content": "off",
+        "yv/member-order": "off",
+        "yv/cal-color-gate": "off",
+        "yv/cal-color-read": "off",
+        "yv/series-authored": "off",
+        "yv/cal-selection": "off",
+        "yv/account-active": "off",
+        "yv/sync-only": [
+          "error",
+          {
+            "selector": ":function[async=true]",
+            "message": "SYNC-ONLY: the database driver is synchronous and every await is a yield point between a read and its write; server/authorize/, server/migrations/, server/db/ (backup.ts and restore.ts apart), server/db.js and the read slices server/services/*-slices.ts stay without async/await."
+          },
+          {
+            "selector": "AwaitExpression",
+            "message": "SYNC-ONLY: the database driver is synchronous and every await is a yield point between a read and its write; server/authorize/, server/migrations/, server/db/ (backup.ts and restore.ts apart), server/db.js and the read slices server/services/*-slices.ts stay without async/await."
+          },
+          {
+            "selector": "ForOfStatement[await=true]",
+            "message": "SYNC-ONLY: the database driver is synchronous and every await is a yield point between a read and its write; server/authorize/, server/migrations/, server/db/ (backup.ts and restore.ts apart), server/db.js and the read slices server/services/*-slices.ts stay without async/await."
+          }
+        ],
+        "yv/task-status": "off"
+      }
+    },
+    {
+      "files": [
+        "server/db/**"
+      ],
+      "rules": {
+        "yv/sync-only": [
+          "error",
+          {
+            "selector": ":function[async=true]",
+            "message": "SYNC-ONLY: the database driver is synchronous and every await is a yield point between a read and its write; server/authorize/, server/migrations/, server/db/ (backup.ts and restore.ts apart), server/db.js and the read slices server/services/*-slices.ts stay without async/await."
+          },
+          {
+            "selector": "AwaitExpression",
+            "message": "SYNC-ONLY: the database driver is synchronous and every await is a yield point between a read and its write; server/authorize/, server/migrations/, server/db/ (backup.ts and restore.ts apart), server/db.js and the read slices server/services/*-slices.ts stay without async/await."
+          },
+          {
+            "selector": "ForOfStatement[await=true]",
+            "message": "SYNC-ONLY: the database driver is synchronous and every await is a yield point between a read and its write; server/authorize/, server/migrations/, server/db/ (backup.ts and restore.ts apart), server/db.js and the read slices server/services/*-slices.ts stay without async/await."
+          }
+        ]
+      }
+    },
+    {
+      "files": [
         "server/db.js"
       ],
       "rules": {
@@ -594,28 +673,6 @@
     },
     {
       "files": [
-        "server/db/**"
-      ],
-      "rules": {
-        "yv/sync-only": [
-          "error",
-          {
-            "selector": ":function[async=true]",
-            "message": "SYNC-ONLY: the database driver is synchronous and every await is a yield point between a read and its write; server/authorize/, server/migrations/, server/db/ (backup.ts and restore.ts apart), server/db.js and the read slices server/services/*-slices.ts stay without async/await."
-          },
-          {
-            "selector": "AwaitExpression",
-            "message": "SYNC-ONLY: the database driver is synchronous and every await is a yield point between a read and its write; server/authorize/, server/migrations/, server/db/ (backup.ts and restore.ts apart), server/db.js and the read slices server/services/*-slices.ts stay without async/await."
-          },
-          {
-            "selector": "ForOfStatement[await=true]",
-            "message": "SYNC-ONLY: the database driver is synchronous and every await is a yield point between a read and its write; server/authorize/, server/migrations/, server/db/ (backup.ts and restore.ts apart), server/db.js and the read slices server/services/*-slices.ts stay without async/await."
-          }
-        ]
-      }
-    },
-    {
-      "files": [
         "server/services/**"
       ],
       "rules": {
@@ -625,6 +682,16 @@
             "selector": "CallExpression[arguments.length=0][callee.type='MemberExpression'][callee.computed=false][callee.property.name='get'][callee.object.type='Identifier'][callee.object.name=/^(db|dbModule)$/]",
             "message": "DB-SINGLETON: a service reads the module-wide connection with db.get(); take the connection as the first parameter (resolvePermissions(db, ...), withTx(db, fn)) and leave db.get() to routes and entry points. The baseline only sinks."
           }
+        ]
+      }
+    },
+    {
+      "files": [
+        "server/settings/**"
+      ],
+      "rules": {
+        "yv/german-text": [
+          "error"
         ]
       }
     },

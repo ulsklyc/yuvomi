@@ -1125,6 +1125,9 @@ const F16_FIXTURES = [
   ['cal-color-gate', 'gate', 'CAL-COLOR-GATE', 2],
   ['cal-color-own', 'own', 'CAL-COLOR-OWN', 3],
   ['cal-color-read', 'read', 'CAL-COLOR-READ', 2],
+  // F16, package 5: the rules written as code in scripts/oxlint-rules/.
+  ['floating-job', 'job', 'FLOATING-JOB', 4],
+  ['task-status', 'status', 'TASK-STATUS', 3],
 ];
 for (const [dir, mark, tag, count] of F16_FIXTURES) {
   test(`the ${tag} fixture gives exactly its ${count} marked line(s), its home and the near misses stay silent (F16)`, () => {
