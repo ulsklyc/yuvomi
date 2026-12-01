@@ -787,6 +787,7 @@
     "dependency-cruiser": "18.7.2",
     "esbuild": "0.28.2",
     "knip": "6.45.0",
+    "lit-html": "3.3.3",
     "oxlint": "1.93.0",
     "oxlint-plugin-eslint": "1.93.0",
     "puppeteer": "^25.16.0",
