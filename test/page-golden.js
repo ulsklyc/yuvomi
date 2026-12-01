@@ -62,6 +62,12 @@
 export const SETTLE_QUIET_MS = 300;
 /** A state that is not settled after this long fails. */
 export const SETTLE_LIMIT_MS = 15_000;
+/**
+ * After it settled, the state is read again this much later and must be the
+ * same: longer than any deferral a page schedules after its render (the
+ * overview's onboarding waits 400 ms).
+ */
+export const SETTLE_STABLE_MS = 1_000;
 
 /**
  * Turns the body of the page into the master text. Runs in the page, so it

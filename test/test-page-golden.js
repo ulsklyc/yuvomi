@@ -32,7 +32,8 @@ import puppeteer from 'puppeteer';
 import { launchBrowser } from '../scripts/lib/chrome-executable.js';
 import { startGoldenServer, FROZEN_NOW } from './golden-server.js';
 import { openComponentPage } from './component-harness.js';
-import { serializeDocument, prepareRouterContext, SETTLE_QUIET_MS, SETTLE_LIMIT_MS } from './page-golden.js';
+import { serializeDocument, prepareRouterContext, SETTLE_QUIET_MS, SETTLE_LIMIT_MS, SETTLE_STABLE_MS } from './page-golden.js';
+import { DEVICES } from './document-guards-harness.js';
 
 // The page-side `import(path)` calls are browser URLs, but test:db-isolation
 // cannot tell them from a Node import that might reach server/db.js.
@@ -111,6 +112,10 @@ export async function drawState(spec, state) {
     );
     const { page } = components;
     for (const [method, path, body, status] of state.stubs ?? []) components.stub(method, path, body, status);
+    // The page lays out at the width of the device it names: a phone state
+    // that lays out at Chromium's default 980 px draws the wide stage.
+    const device = DEVICES[state.device ?? 'desktop'];
+    assert.equal(await page.evaluate('window.innerWidth'), device.width, 'the page lays out at the device width');
 
     let inFlight = 0;
     page.on('request', () => { inFlight += 1; });
@@ -124,6 +129,11 @@ export async function drawState(spec, state) {
     });
 
     await page.evaluate(`(async () => {
+      // The first-run guides (onboarding, the customise hint) are dialogs of
+      // their own that a timer opens after the render; a state records them on
+      // purpose or not at all. Same markers as document-guards-harness.js.
+      localStorage.setItem('yuvomi-onboarded', '1');
+      localStorage.setItem('yuvomi-dash-customize-hint', '1');
       window.__goldenLastChange = performance.now();
       new MutationObserver(() => { window.__goldenLastChange = performance.now(); })
         .observe(document.body, { subtree: true, childList: true, attributes: true, characterData: true });
@@ -145,6 +155,12 @@ export async function drawState(spec, state) {
       await new Promise((resolve) => setTimeout(resolve, 50));
     }
     const markup = /** @type {string} */ (await page.evaluate(`(${serializeDocument.toString()})()`));
+    // Settled means final: a timer the page left running (a deferred dialog,
+    // a hint that clears itself) would otherwise land before or after the
+    // snapshot depending on the machine.
+    await new Promise((resolve) => setTimeout(resolve, SETTLE_STABLE_MS));
+    const later = /** @type {string} */ (await page.evaluate(`(${serializeDocument.toString()})()`));
+    if (later !== markup) assert.fail(`the state changed ${SETTLE_STABLE_MS} ms after it settled:\n${lineDiff(later, markup)}`);
     // A refused read shows in the trail above; the browser's own line for it is no page error.
     const errors = components.takeErrors()
       .filter((line) => !/^console: Failed to load resource: the server responded with a status of \d+/.test(line))
@@ -166,6 +182,15 @@ export async function drawState(spec, state) {
  */
 function assertSameMaster(actual, expected, name) {
   if (actual === expected) return;
+  assert.fail(`${name} differs from the golden master (UPDATE_GOLDEN=1 rewrites it after a deliberate change):\n${lineDiff(actual, expected)}`);
+}
+
+/**
+ * The first lines that differ, with their line number.
+ * @param {string} actual
+ * @param {string} expected
+ */
+function lineDiff(actual, expected) {
   const a = actual.split('\n');
   const e = expected.split('\n');
   /** @type {string[]} */
@@ -173,7 +198,7 @@ function assertSameMaster(actual, expected, name) {
   for (let i = 0; i < Math.max(a.length, e.length) && report.length < 30; i++) {
     if (a[i] !== e[i]) report.push(`line ${i + 1}\n  - ${e[i] ?? '(none)'}\n  + ${a[i] ?? '(none)'}`);
   }
-  assert.fail(`${name} differs from the golden master (UPDATE_GOLDEN=1 rewrites it after a deliberate change):\n${report.join('\n')}`);
+  return report.join('\n');
 }
 
 for (const [pageName, spec] of Object.entries(PAGES)) {

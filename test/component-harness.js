@@ -43,6 +43,12 @@ const PAGE_PATH = '/__component-harness';
 const ROOT_ID = 'component-root';
 
 /**
+ * The viewport line of public/index.html: without it a mobile device lays out
+ * at Chromium's default 980 px and a page draws its wide stage on a phone.
+ */
+const VIEWPORT_META = '<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=5">';
+
+/**
  * The empty document. Stylesheets are optional because most cases read the
  * DOM; a case that measures layout names the sheets it needs.
  * @param {string} locale
@@ -50,7 +56,7 @@ const ROOT_ID = 'component-root';
  */
 function pageHtml(locale, styles) {
   const links = styles.map((href) => `<link rel="stylesheet" href="${href}">`).join('');
-  return `<!doctype html><html lang="${locale}"><head><meta charset="utf-8">${links}</head>`
+  return `<!doctype html><html lang="${locale}"><head><meta charset="utf-8">${VIEWPORT_META}${links}</head>`
     + `<body><main id="${ROOT_ID}"></main></body></html>`;
 }
 
