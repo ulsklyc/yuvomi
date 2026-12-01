@@ -2815,7 +2815,7 @@ test('jede @keyframes hat einen Nutzer - im Stylesheet oder im Skript', () => {
   const walk = (dir) => {
     for (const ent of readdirSync(dir, { withFileTypes: true })) {
       const url = new URL(ent.name + (ent.isDirectory() ? '/' : ''), dir);
-      if (ent.isDirectory()) { if (ent.name !== 'vendor') walk(url); } else if (/\.(?:js|html)$/.test(ent.name)) scripts.push(readFileSync(url, 'utf8'));
+      if (ent.isDirectory()) { if (ent.name !== 'vendor') walk(url); } else if (/\.(?:js|ts|html)$/.test(ent.name)) scripts.push(readFileSync(url, 'utf8'));
     }
   };
   walk(new URL('../public/', import.meta.url));
