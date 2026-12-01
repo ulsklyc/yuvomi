@@ -26,12 +26,15 @@ const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8').repl
 // (`attrs: { id: 'foo' }`). Beide meinen dasselbe gerenderte Attribut.
 const controlIdPattern = (id) => new RegExp(`id="${id}"|id:\\s*['"]${id}['"]`);
 
+// TypeScript modules count as script (Phase 3, P1: quick-links-manager.ts is the first under
+// public/). A walker that kept `.js` only would let every guard below lose a module silently
+// when it is renamed to `.ts`.
 function walkJsFiles(dir) {
   const entries = readdirSync(new URL(dir, import.meta.url), { withFileTypes: true });
   return entries.flatMap((entry) => {
     const path = `${dir}${entry.name}`;
     if (entry.isDirectory()) return walkJsFiles(`${path}/`);
-    return entry.isFile() && entry.name.endsWith('.js') ? [path] : [];
+    return entry.isFile() && /\.(js|ts)$/.test(entry.name) ? [path] : [];
   });
 }
 
@@ -40,7 +43,7 @@ function walkFrontendFiles(dir) {
   return entries.flatMap((entry) => {
     const path = `${dir}${entry.name}`;
     if (entry.isDirectory()) return walkFrontendFiles(`${path}/`);
-    return entry.isFile() && /\.(html|js)$/.test(entry.name) ? [path] : [];
+    return entry.isFile() && /\.(html|js|ts)$/.test(entry.name) ? [path] : [];
   });
 }
 
@@ -267,7 +270,7 @@ test('kein HTML-Kommentar im Markup enthält ein Backtick', () => {
 // mit; eine neue Datei steht bei 0.
 const LATE_MODAL_BESTAND = {
   close: {
-    'components/quick-links-manager.js': 0,
+    'components/quick-links-manager.ts': 0,
     'pages/birthdays.js': 0,
     'pages/budget-plans.js': 0,
     'pages/budget.js': 0,
@@ -293,7 +296,7 @@ const LATE_MODAL_BESTAND = {
   },
   open: {
     'components/budget-transfer-dialog.js': 0,
-    'components/quick-links-manager.js': 0,
+    'components/quick-links-manager.ts': 0,
     'pages/birthdays.js': 0,
     'pages/calendar.js': 0,
     'pages/contacts.js': 0,
@@ -22335,7 +22338,7 @@ test('keine Seite zeigt den Text des Servers ohne Zuordnung, die offenen stehen 
     'pages/documents.js', 'utils/document-folder-delete.js', 'pages/recipes.js', 'pages/subscriptions.js',
     'pages/inventory.js', 'pages/notes.js', 'pages/contacts.js', 'pages/birthdays.js', 'pages/tasks.js',
     'components/task-detail.js', 'components/modal.js', 'pages/schedule.js',
-    'components/quick-links-manager.js', 'settings/pages/modules-kitchen.js', 'pages/calendar.js',
+    'components/quick-links-manager.ts', 'settings/pages/modules-kitchen.js', 'pages/calendar.js',
     'settings/pages/admin-immich.js', 'pages/dashboard.js', 'pages/meals.js', 'pages/pantry.js']) {
     assert.equal(SERVER_TEXT_OPEN.has(name), false, `${name} steht auf 0 und gehoert nicht in die Liste`);
   }

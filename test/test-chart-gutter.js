@@ -356,7 +356,7 @@ test('chart.js beobachtet document.body, sobald es geladen ist', async () => {
 test('keine Seite ruft fitChartGutter selbst: der Weg ist einer', () => {
   // TEXTGUARD, und als solcher gemeint: ein zweiter Weg neben dem Beobachter
   // waere wieder ein Aufruf, den die naechste Seite vergessen kann.
-  for (const file of readdirSync(new URL('../public/pages/', import.meta.url)).filter((name) => name.endsWith('.js'))) {
+  for (const file of readdirSync(new URL('../public/pages/', import.meta.url)).filter((name) => /\.(js|ts)$/.test(name))) {
     assert.doesNotMatch(read(`../public/pages/${file}`), /\bfitChartGutter\b/, `${file} ruft fitChartGutter selbst`);
   }
 });

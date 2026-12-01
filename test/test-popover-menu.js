@@ -403,7 +403,7 @@ test('R16: ein Werkzeug des Kopfs antwortet als Menue-Eintrag UND als direkter K
   const dir = new URL('../public/pages/', import.meta.url);
   const offenders = [];
   let carriers = 0;
-  for (const file of readdirSync(dir).filter((name) => name.endsWith('.js'))) {
+  for (const file of readdirSync(dir).filter((name) => /\.(js|ts)$/.test(name))) {
     const src = readFileSync(new URL(file, dir), 'utf8');
     if (!/pageToolsMenuHtml\(/.test(src)) continue;
     carriers += 1;

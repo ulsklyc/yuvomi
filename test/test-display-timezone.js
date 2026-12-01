@@ -270,7 +270,7 @@ function jsFiles(dir, out = []) {
     if (statSync(full).isDirectory()) {
       if (entry === 'vendor' || entry === 'locales') continue;
       jsFiles(full, out);
-    } else if (entry.endsWith('.js') && !entry.endsWith('.min.js')) {
+    } else if (/\.(js|ts)$/.test(entry) && !entry.endsWith('.min.js')) {
       out.push(full);
     }
   }

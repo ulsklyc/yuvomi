@@ -313,7 +313,7 @@ async function publicScripts() {
       if (ent.name === 'lucide.min.js') continue;
       const child = new URL(ent.name + (ent.isDirectory() ? '/' : ''), url);
       if (ent.isDirectory()) await walk(child);
-      else if (ent.name.endsWith('.js')) {
+      else if (/\.(js|ts)$/.test(ent.name)) {
         files.push({ rel: `public/${child.href.slice(root.href.length)}`, src: await readFile(child, 'utf8') });
       }
     }

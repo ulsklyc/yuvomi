@@ -110,7 +110,7 @@ function jsFiles(dir) {
     const full = join(dir, name);
     if (name === 'vendor') continue;
     if (statSync(full).isDirectory()) out.push(...jsFiles(full));
-    else if (name.endsWith('.js')) out.push(full);
+    else if (/\.(js|ts)$/.test(name)) out.push(full);
   }
   return out;
 }

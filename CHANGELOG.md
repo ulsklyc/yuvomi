@@ -20,6 +20,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Live-folder tags show names and IDs in settings and document dialogs.** The central catalogue also loads in all-tags mode. Assigned tag names are resolved across source pages with a targeted detail fallback for incomplete batch responses; unpaginated and nested tag catalogues are normalized. Missing Paperless tag-read permissions are explained in settings and tag dialogs.
 
 ### Changed
+- **After adding, editing or deleting a quick link, the focus stays on that tile in the manager.** Until now the manager came back with the focus on its close button (after a delete on its title), and keyboard and screen-reader users started again at the top of the dialog. Now the focus returns to the edited or added tile, after a delete to the tile that took its place (then the one before it, then "Add"), as the WAI-ARIA dialog pattern asks for a dialog that closes.
 - **The API documentation names the allowed values of 31 query parameters again** (#3035). Since the
   request check moved into the schema (#2810), parameters the server reads leniently, such as the
   dashboard filters, `lang`, `limit`/`offset` of split expenses or the `from`/`to` days of waste and
@@ -29,6 +30,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   the parameter.
 
 ### Fixed
+- **A quick-link save that finishes after you moved on no longer reopens the manager.** Saving a tile and then leaving the overview, opening another dialog or closing the form before the answer came opened the manager again on top of whatever you were doing. The overview still updates with the saved tile.
 - **Deleting a cared-for member also removes the prevention reminders their caregivers inherited.** The inherited reminder lost its link to that member and looked like the caregiver's own, pointing at a deleted record; until the next minute's sync it could show up in the caregiver's bell without a title. It now goes together with the account.
 - **Two API error messages are English like all others.** A weekly meal whose repeat end lies before its date was refused with a German sentence, and an invalid color on a calendar subscription named the field "Farbe". Both now answer in English (`repeat_until must not be before date.`, `color must be a valid HEX color (#RRGGBB).`); the lint rule GERMAN-TEXT that found them now has no exception left.
 - **Linking Home Assistant no longer brings back a session that was just signed out.** When "Sign out other devices", a password change or a deactivation ended the session while the link was starting, saving the link step wrote the ended session back. Home Assistant now runs the same check right before saving as the OIDC link, through one shared step for both.

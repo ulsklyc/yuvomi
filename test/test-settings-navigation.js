@@ -3097,7 +3097,7 @@ test('S2: der Controller leitet Alt-Adressen samt Abschnitt und Parametern um', 
   // Die Blaetter selbst verlinken intern auf die neuen Orte, nicht ueber die Umleitung.
   const pages = await readdir(new URL('../public/settings/pages/', import.meta.url));
   const stale = [];
-  for (const file of pages.filter((name) => name.endsWith('.js'))) {
+  for (const file of pages.filter((name) => /\.(js|ts)$/.test(name))) {
     const text = await readFile(new URL(`../public/settings/pages/${file}`, import.meta.url), 'utf8');
     for (const path of RENAMED_SETTINGS_SOURCE_PATHS) {
       if (text.includes(`'${path}'`) || text.includes(`"${path}"`)) stale.push(`${file}: ${path}`);
@@ -3277,7 +3277,7 @@ test('S1: ein Modul geht nur in Aktive Module an und aus - die Modulblaetter zei
     }
     return text;
   };
-  const pages = (await readdir(new URL('../public/settings/pages/', import.meta.url))).filter((name) => name.endsWith('.js'));
+  const pages = (await readdir(new URL('../public/settings/pages/', import.meta.url))).filter((name) => /\.(js|ts)$/.test(name));
   const writers = [];
   for (const file of pages) {
     const text = strip(await readFile(new URL(`../public/settings/pages/${file}`, import.meta.url), 'utf8'));
@@ -5089,7 +5089,7 @@ test('#1997: Synchronisation, Kalender-Abo und Schnellzugriff schliessen nur mit
   const { __test: syncCalendar } = await import('../public/settings/pages/sync-calendar.js');
   const { __test: syncContacts } = await import('../public/settings/pages/sync-contacts.js');
   const { __test: icsSubs } = await import('../public/settings/pages/personal-calendar-subscriptions.js');
-  const { __test: quickLinks } = await import('../public/components/quick-links-manager.js');
+  const { __test: quickLinks } = await import('../public/components/quick-links-manager.ts');
   const vorher = { window: globalThis.window, document: globalThis.document };
   const toasts = [];
   globalThis.window = { ...(vorher.window ?? {}), yuvomi: { showToast: (text, kind) => toasts.push([text, kind]) } };
@@ -5118,7 +5118,8 @@ test('#1997: Synchronisation, Kalender-Abo und Schnellzugriff schliessen nur mit
     const handlers = {};
     const els = {};
     const el = (sel) => { els[sel] ??= element(handlers, sel, werte); return els[sel]; };
-    opts.onSave({ querySelector: el, querySelectorAll: () => [], addEventListener() {} });
+    // Wie openModal(): das Panel und das Signal des Dialogs (Phase 3, E4).
+    opts.onSave({ querySelector: el, querySelectorAll: () => [], addEventListener() {} }, { signal: new AbortController().signal });
     return () => {
       const fn = handlers[ziel];
       assert.equal(typeof fn, 'function', `${ziel} ist verdrahtet`);

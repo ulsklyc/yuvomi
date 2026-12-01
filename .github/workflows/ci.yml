@@ -162,7 +162,8 @@ jobs:
   # its own job, in parallel with the tests. Since Phase 3 (renderer probe, plan
   # decision E3) the same job also runs the probe suites: test:quick-links-browser
   # (the quick-links manager, the editor the probe rebuilds) and
-  # test:component-harness (one module in an empty page). The job keeps its name
+  # test:component-harness (one module in an empty page), and since P1
+  # test:modal-signal-browser (the dialog signal of modal.js). The job keeps its name
   # because branch protection requires "Fasting browser suite (Node.js 24.x)".
   # One Node version is enough: the suites measure the document in the browser,
   # not the runtime; 24.x is the one of the image. Chromium comes with `npm ci`
@@ -198,7 +199,7 @@ jobs:
       # --ignore-scripts skips the two `pretest:` rebuilds of the same tree and
       # still runs the named scripts (npm run docs).
       - name: Run the renderer probe browser suites
-        run: npm run --ignore-scripts test:quick-links-browser && npm run --ignore-scripts test:component-harness
+        run: npm run --ignore-scripts test:quick-links-browser && npm run --ignore-scripts test:component-harness && npm run --ignore-scripts test:modal-signal-browser
 
   # Restore-Drill (Phase 1b, Abschnitt B): jede Korpus-DB der Releases ueber den
   # echten Restore-Weg einspielen und auf den Kopf DIESES Stands migrieren - eine

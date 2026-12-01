@@ -15,6 +15,26 @@
  * dem Absenden, und beide sagen dasselbe - eine eigene Regel hier wäre die
  * zweite Wahrheit, und sie liefe genau bei den Eingaben auseinander, auf die
  * es ankommt.
+ *
+ * ONE STATE, ONE RENDER PATH PER CHANGE (Phase 3, P1, criterion K3). The
+ * manager of one opening keeps its list in memory (`ManagerState.items`) and
+ * draws only from it (`render`). A reorder changes the list in memory and
+ * moves the one row; the order is never read back from the DOM. After a form
+ * the list comes from the server again - the server decides visibility and
+ * edit rights, a second rule here would be the second truth the header above
+ * warns about - and the manager is drawn once, with the focus on the row the
+ * change came from. Until P1 every change reopened the manager through a
+ * recursive `openQuickLinksManager()` that captured its open context only
+ * after the save (a save ending on another page opened the manager there).
+ * The dialog slot is shared with the form (the modal layer does not stack),
+ * so after a form the manager is a new dialog either way.
+ *
+ * LIFECYCLE: the dialog signal of components/modal.js (E4). The first list is
+ * an open wish (`beginModalOpen()`, also the request's signal); a form hands
+ * back only while its own dialog signal stands; the return to the manager is a
+ * new open wish that a route change or any other dialog ends. No token
+ * (`captureOpenContext`/`isModalContextCurrent`) any more - the lint rule
+ * MODAL-TOKEN keeps it that way.
  */
 
 import { api } from '/api.js';
@@ -24,14 +44,35 @@ import { rowActionHtml } from '/utils/row-action.js';
 import { USER_COLOR_DEFAULT } from '/utils/color.js';
 import { colorPickerHtml, wireColorPicker } from '/utils/color-picker.js';
 import { prefersInkText } from '/utils/contrast.js';
-import { openModal, closeModal, captureModalContext, captureOpenContext, isModalContextCurrent, confirmOverModal, reportFieldError, btnError, refocusAfterRender, dialogInitialFocus } from '/components/modal.js';
+import { openModal, closeModal, captureModalContext, isOwnModalOpen, beginModalOpen, confirmOverModal, reportFieldError, btnError, dialogInitialFocus } from '/components/modal.js';
 import { normalizeQuickLinkUrl, quickLinkHost } from '/utils/quick-link-url.js';
 import { iconElement } from '/utils/lucide-icons.js';
 import { sortableSet, restoreOrder } from '/utils/sortable.js';
+import { errorSentence, isGone, isAlreadyDeleted } from '/utils/friendly-error.js';
+
+/** A tile as GET /api/v1/quick-links answers it (server/routes/quick-links.js). */
+interface QuickLink {
+  id: number;
+  name: string;
+  url: string;
+  icon_data?: string | null;
+  icon_name?: string | null;
+  color?: string | null;
+  visibility?: string;
+  /** Only in the list answer; a tile this person just saved is theirs to edit. */
+  can_edit?: boolean;
+}
+
+/** What `content` and `onSave` get from openModal(). */
+interface DialogLifecycle {
+  signal: AbortSignal;
+}
+
+/** Where the focus goes when the manager is drawn: a selector, or the dialog's own first focus. */
+type FocusAfter = string | null;
 
 /** Die Sortable-Instanz der Verwaltung: frei beim Neuaufbau und beim Schliessen (Codex an #2177). */
 const manageSortables = sortableSet();
-import { errorSentence, isGone, isAlreadyDeleted } from '/utils/friendly-error.js';
 
 /** Dieselben Werte wie in server/routes/quick-links.js. */
 const VISIBILITY_VALUES = ['all', 'private'];
@@ -55,7 +96,7 @@ const MAX_ICON_DATA_LENGTH = 128 * 1024;
  * (Der Guard, der das prüft, hat diese Zeile beim ersten Anlauf selbst
  * angemahnt - er las den Beispielnamen im Kommentar als Aufrufstelle.)
  */
-const URL_ERROR_KEYS = {
+const URL_ERROR_KEYS: Record<string, string> = {
   'empty':     'quickLinks.urlRequired',
   'too-long':  'quickLinks.urlTooLong',
   'protocol':  'quickLinks.urlProtocol',
@@ -74,7 +115,7 @@ const URL_ERROR_KEYS = {
  */
 const TILE_FALLBACK_COLOR = '#007AFF';
 
-function monogram(name) {
+function monogram(name: string | null | undefined): string {
   // Der erste BUCHSTABE, nicht das erste Zeichen: ein Name wie "🎬 Jellyfin"
   // ergäbe sonst eine Kachel, die auf jedem Gerät anders aussieht.
   const match = String(name ?? '').match(/\p{L}|\p{N}/u);
@@ -101,10 +142,8 @@ function monogram(name) {
  * KENNT LUCIDE DEN NAMEN NICHT, GILT DER BUCHSTABE. Ein Symbolname steht in
  * der Datenbank und überlebt ein Lucide-Update, das ihn umbenennt; die Kachel
  * fällt dann auf ihr Ersatzgesicht zurück statt leer zu bleiben.
- *
- * @returns {Node}
  */
-function faceInner(iconData, iconName, name) {
+function faceInner(iconData: string | null | undefined, iconName: string | null | undefined, name: string): Node {
   if (iconData) {
     const img = document.createElement('img');
     img.src = iconData;
@@ -128,7 +167,7 @@ function faceInner(iconData, iconName, name) {
  * Weiss auf einer frei gewaehlten Farbe haelt WCAG AA nicht durchgehend -
  * dieselbe Messung, die die Avatar-Initialen einmal gekostet hat.
  */
-function faceInk(color) {
+function faceInk(color: string): string {
   return prefersInkText(color) ? ' quick-link-face--ink' : '';
 }
 
@@ -137,9 +176,9 @@ function faceInk(color) {
  * Derselbe Weg wie beim Mitgliedsfoto (#901) - hier nur mit der engeren
  * Obergrenze einer Kachel und dem eigenen Vokabular: was hier gewählt wird,
  * ist ein Symbol und kein Profilbild.
- * @returns {Promise<string|undefined>} Data-URL, oder undefined bei Abbruch
+ * @returns Data-URL, oder undefined bei Abbruch
  */
-async function readIconAsDataUrl(file) {
+async function readIconAsDataUrl(file: File | undefined): Promise<string | undefined> {
   const { pickCroppedImage } = await import('/utils/avatar-crop.js');
   return pickCroppedImage(file, {
     maxDataLength: MAX_ICON_DATA_LENGTH,
@@ -157,7 +196,7 @@ async function readIconAsDataUrl(file) {
  * jeder Sprache. Jetzt nennt der Server den Fall (`reason`), und der Satz
  * kommt aus utils/friendly-error.js. */
 /** Loeschen, das schon erledigt ist, ist kein Fehler. */
-async function deleteUnlessGone(path) {
+async function deleteUnlessGone(path: string): Promise<void> {
   try {
     await api.delete(path);
   } catch (err) {
@@ -165,11 +204,24 @@ async function deleteUnlessGone(path) {
   }
 }
 
+function toast(message: string, kind: 'success' | 'danger'): void {
+  (window as Window & { yuvomi?: { showToast?: (text: string, type: string) => void } }).yuvomi?.showToast?.(message, kind);
+}
+
 // --------------------------------------------------------
 // Formular für eine Kachel
 // --------------------------------------------------------
 
-function formHtml(state, isEdit) {
+interface FormState {
+  name: string;
+  url: string;
+  iconData: string | null;
+  iconName: string | null;
+  color: string;
+  visibility: string;
+}
+
+function formHtml(state: FormState, isEdit: boolean): string {
   return `
     <div class="quick-link-form">
       <div class="quick-link-form__face">
@@ -228,20 +280,31 @@ function formHtml(state, isEdit) {
     </div>`;
 }
 
+/** What a form hands back to the manager: the tile as the server saved it, or the id that is gone. */
+type FormResult = { saved: QuickLink } | { removed: number };
+
+/**
+ * After every change that reached the server. `wish` is the open wish of the
+ * way back to the manager, null when there is none: the form was closed by the
+ * user, replaced by another dialog or left with its page while it saved. The
+ * change itself counts either way (the overview reloads).
+ */
+type FormDone = (result: FormResult, wish: AbortSignal | null) => Promise<void>;
+
 /**
  * Formular für eine neue oder bestehende Kachel.
- * @param {object|null} link  null = neu
- * @param {Function} onDone       nach erfolgreichem Speichern
+ * @param link  null = neu
+ * @param onDone nach erfolgreichem Speichern oder Löschen, mit dem, was jetzt gilt
  */
-function openQuickLinkForm(link, onDone) {
+function openQuickLinkForm(link: QuickLink | null, onDone: FormDone): void {
   const isEdit = Boolean(link);
-  const state = {
+  const state: FormState = {
     name: link?.name ?? '',
     url: link?.url ?? '',
     iconData: link?.icon_data ?? null,
     iconName: link?.icon_name ?? null,
     color: link?.color ?? USER_COLOR_DEFAULT,
-    visibility: VISIBILITY_VALUES.includes(link?.visibility) ? link.visibility : 'all',
+    visibility: link?.visibility && VISIBILITY_VALUES.includes(link.visibility) ? link.visibility : 'all',
   };
 
   openModal({
@@ -250,11 +313,11 @@ function openQuickLinkForm(link, onDone) {
     initialFocus: dialogInitialFocus(isEdit),
     size: 'sm',
     content: formHtml(state, isEdit),
-    onSave(panel) {
-      const face = panel.querySelector('#quick-link-icon-trigger');
-      const fileInput = panel.querySelector('#quick-link-icon-file');
-      const clearBtn = panel.querySelector('#quick-link-icon-clear');
-      const nameInput = panel.querySelector('#quick-link-name');
+    onSave(panel: HTMLElement, { signal }: DialogLifecycle) {
+      const face = panel.querySelector<HTMLButtonElement>('#quick-link-icon-trigger')!;
+      const fileInput = panel.querySelector<HTMLInputElement>('#quick-link-icon-file')!;
+      const clearBtn = panel.querySelector<HTMLButtonElement>('#quick-link-icon-clear')!;
+      const nameInput = panel.querySelector<HTMLInputElement>('#quick-link-name')!;
 
       const repaintFace = () => {
         face.style.setProperty('--quick-link-color', state.color);
@@ -267,8 +330,8 @@ function openQuickLinkForm(link, onDone) {
 
       // Der Buchstabe folgt dem Namen beim Tippen: die Vorschau ist die Kachel,
       // die gleich auf der Übersicht steht, und nicht ihr Platzhalter.
-      nameInput.addEventListener('input', (e) => {
-        state.name = e.target.value;
+      nameInput.addEventListener('input', () => {
+        state.name = nameInput.value;
         if (!state.iconData && !state.iconName) repaintFace();
       });
 
@@ -278,8 +341,8 @@ function openQuickLinkForm(link, onDone) {
        * Wege, und der Griff auf die Vorschau soll den nehmen, der nichts
        * kostet: kein Dateibrowser, kein Zuschnitt, kein Bild, das irgendwo
        * gesucht werden muss. Wer ein eigenes Bild will, sagt das ausdrücklich. */
-      const openSymbolPicker = async (event) => {
-        const trigger = event.currentTarget;
+      const openSymbolPicker = async (event: Event) => {
+        const trigger = event.currentTarget as HTMLElement;
         const { openIconPicker } = await import('/components/icon-picker.js');
         const chosen = await openIconPicker(state.iconName, { owner: trigger });
         if (chosen === undefined) return;
@@ -291,10 +354,10 @@ function openQuickLinkForm(link, onDone) {
       };
 
       [face, panel.querySelector('#quick-link-icon-symbol')].forEach((el) => {
-        el.addEventListener('click', openSymbolPicker);
+        el?.addEventListener('click', openSymbolPicker);
       });
 
-      panel.querySelector('#quick-link-icon-pick').addEventListener('click', () => fileInput.click());
+      panel.querySelector('#quick-link-icon-pick')?.addEventListener('click', () => fileInput.click());
 
       fileInput.addEventListener('change', async () => {
         const file = fileInput.files?.[0];
@@ -310,7 +373,8 @@ function openQuickLinkForm(link, onDone) {
         } catch (err) {
           // Die Pruefung des Bildes sagt ihren eigenen Satz (ImageProblem);
           // jeder andere Wurf den allgemeinen, nie seinen eigenen Text (#1909).
-          window.yuvomi?.showToast(err?.name === 'ImageProblem' && err.sentence ? err.sentence : t('common.errorGeneric'), 'danger');
+          const problem = err as { name?: string, sentence?: string } | null;
+          toast(problem?.name === 'ImageProblem' && problem.sentence ? problem.sentence : t('common.errorGeneric'), 'danger');
         }
       });
 
@@ -322,14 +386,15 @@ function openQuickLinkForm(link, onDone) {
 
       // Die Farbe ist der geteilte Waehler; die Kachel oben malt jede Wahl mit.
       wireColorPicker(panel);
-      panel.querySelector('#quick-link-color')?.addEventListener('change', (e) => {
-        state.color = e.target.value;
+      panel.querySelector<HTMLInputElement>('#quick-link-color')?.addEventListener('change', (e) => {
+        state.color = (e.target as HTMLInputElement).value;
         repaintFace();
       });
 
-      panel.querySelector('#quick-link-cancel').addEventListener('click', () => closeModal());
+      panel.querySelector('#quick-link-cancel')?.addEventListener('click', () => closeModal());
 
       panel.querySelector('#quick-link-delete')?.addEventListener('click', async () => {
+        if (!link) return;
         // OHNE `danger: true`, und das ist eine Entscheidung: die Warnfarbe ist
         // für Handlungen reserviert, die etwas zerstören, das nicht
         // wiederkommt. Ein gelöschter Link ist ein Name und eine Adresse - in
@@ -341,20 +406,22 @@ function openQuickLinkForm(link, onDone) {
         // und schließt es selbst, sobald bestätigt wurde.
         const ok = await confirmOverModal(t('quickLinks.deleteConfirm', { name: link.name }));
         if (!ok) return;
+        // The confirmation closed the form; the way back starts now, before
+        // the request, so a route change during it ends the way back too.
+        const wish = beginModalOpen();
         try {
           // Schon geloescht (eine andere Person war schneller) ist erledigt (#1909).
           await deleteUnlessGone(`/quick-links/${link.id}`);
-          window.yuvomi?.showToast(t('quickLinks.deleted'), 'success');
-          await onDone();
-          refocusAfterRender();
+          toast(t('quickLinks.deleted'), 'success');
+          await onDone({ removed: link.id }, wish);
         } catch (err) {
-          window.yuvomi?.showToast(errorSentence(err, 'quickLinks.deleteError'), 'danger');
+          toast(errorSentence(err, 'quickLinks.deleteError'), 'danger');
         }
       });
 
-      const saveBtn = panel.querySelector('#quick-link-save');
+      const saveBtn = panel.querySelector<HTMLButtonElement>('#quick-link-save')!;
       saveBtn.addEventListener('click', async () => {
-        const urlInput = panel.querySelector('#quick-link-url');
+        const urlInput = panel.querySelector<HTMLInputElement>('#quick-link-url')!;
         const name = nameInput.value.trim();
         const rawUrl = urlInput.value.trim();
 
@@ -369,30 +436,37 @@ function openQuickLinkForm(link, onDone) {
           icon_data: state.iconData,
           icon_name: state.iconName,
           color: state.color,
-          visibility: panel.querySelector('#quick-link-visibility').value,
+          visibility: panel.querySelector<HTMLSelectElement>('#quick-link-visibility')!.value,
         };
 
         const label = saveBtn.textContent;
         // Geschlossen wird nur dieser Dialog, nicht einer, der waehrend der
         // Anfrage aufgegangen ist (#1997).
         const modalContext = captureModalContext();
+        // Still the form the user is looking at: not closed, replaced or left
+        // with its page (its signal), and not parked under a question such as
+        // "Discard changes?" (#1997) - only then does the manager come back.
+        const stillOpen = () => !signal.aborted && isOwnModalOpen(modalContext);
         saveBtn.disabled = true;
         saveBtn.textContent = '…';
         try {
-          if (isEdit) await api.put(`/quick-links/${link.id}`, body);
-          else await api.post('/quick-links', body);
+          const answer = isEdit && link
+            ? await api.put(`/quick-links/${link.id}`, body)
+            : await api.post('/quick-links', body);
+          // The way back only while this form still stands; otherwise the
+          // save is done and nothing reopens.
+          const wish = stillOpen() ? beginModalOpen() : null;
           closeModal({ force: true, context: modalContext });
-          window.yuvomi?.showToast(isEdit ? t('quickLinks.saved') : t('quickLinks.added'), 'success');
-          await onDone();
-          refocusAfterRender();
+          toast(isEdit ? t('quickLinks.saved') : t('quickLinks.added'), 'success');
+          await onDone({ saved: answer?.data as QuickLink }, wish);
         } catch (err) {
-          window.yuvomi?.showToast(errorSentence(err, 'quickLinks.saveError'), 'danger');
+          toast(errorSentence(err, 'quickLinks.saveError'), 'danger');
           // Die Kachel gibt es nicht mehr: der Dialog hat nichts mehr zu
           // speichern, die Verwaltung kommt mit dem aktuellen Stand (#1909).
-          if (isGone(err)) {
+          if (isGone(err) && link) {
+            const wish = stillOpen() ? beginModalOpen() : null;
             closeModal({ force: true, context: modalContext });
-            await onDone();
-            refocusAfterRender();
+            await onDone({ removed: link.id }, wish);
             return;
           }
           btnError(saveBtn);
@@ -417,10 +491,10 @@ function openQuickLinkForm(link, onDone) {
  * aus dem Vorrat und nicht als Markup, das erneut geparst werden müsste. Die
  * Zeile trägt ihre Angaben so lange in `data-`-Attributen mit sich.
  */
-function paintFaces(scope, items) {
+function paintFaces(scope: ParentNode, items: QuickLink[]): void {
   const byId = new Map(items.map((s) => [String(s.id), s]));
-  scope.querySelectorAll('.quick-link-manage-row [data-face]').forEach((face) => {
-    const item = byId.get(face.closest('.quick-link-manage-row')?.dataset.id);
+  scope.querySelectorAll<HTMLElement>('.quick-link-manage-row [data-face]').forEach((face) => {
+    const item = byId.get(face.closest<HTMLElement>('.quick-link-manage-row')?.dataset.id ?? '');
     if (item) face.replaceChildren(faceInner(item.icon_data, item.icon_name, item.name));
   });
 }
@@ -429,7 +503,7 @@ function paintFaces(scope, items) {
  * Das Label des Griffs: Objekt und Position (wie im Einkauf). Nach einem
  * Schritt per Pfeiltaste zieht `refreshHandleLabels` es nach.
  */
-function handleLabel(name, index, total) {
+function handleLabel(name: string, index: number, total: number): string {
   return `${t('shopping.reorderHandle', { name })}, ${t('shopping.reorderPosition', { index, total })}`;
 }
 
@@ -440,7 +514,7 @@ function handleLabel(name, index, total) {
  * nicht. Jetzt ein Button wie `.list-row__drag` im Einkauf, die Pfeiltasten
  * bei Fokus sind der Tastaturpfad. Eine Kachel allein hat keine Reihenfolge.
  */
-function handleHtml(name, index, total) {
+function handleHtml(name: string, index: number, total: number): string {
   return `
       <button type="button" class="row-action list-row__drag quick-link-manage-row__handle" data-sortable-handle
               aria-label="${esc(handleLabel(name, index, total))}" title="${esc(t('shopping.reorderHandleHint'))}">
@@ -448,7 +522,7 @@ function handleHtml(name, index, total) {
       </button>`;
 }
 
-function listRowHtml(s, canEdit, index = 1, total = 1) {
+function listRowHtml(s: QuickLink, canEdit: boolean | undefined, index = 1, total = 1): string {
   const host = quickLinkHost(s.url);
   return `
     <li class="quick-link-manage-row" data-id="${s.id}" data-name="${esc(s.name)}">
@@ -469,48 +543,11 @@ function listRowHtml(s, canEdit, index = 1, total = 1) {
     </li>`;
 }
 
-function refreshHandleLabels(list) {
-  const rows = [...list.querySelectorAll('.quick-link-manage-row')];
-  rows.forEach((row, i) => {
-    row.querySelector('[data-sortable-handle]')
-      ?.setAttribute('aria-label', handleLabel(row.dataset.name ?? '', i + 1, rows.length));
-  });
-}
-
-/**
- * Öffnet die Verwaltung.
- * @param {object} opts
- * @param {Function} opts.onChange  nach jeder Änderung (Übersicht neu laden)
- */
-export async function openQuickLinksManager({ onChange = () => {} } = {}) {
-  // Kommt die Liste erst, nachdem der Nutzer einen anderen Dialog geoeffnet
-  // oder die Seite verlassen hat, geht die Verwaltung nicht mehr auf (#1997).
-  const context = captureOpenContext();
-  let items = [];
-  try {
-    items = (await api.get('/quick-links'))?.data ?? [];
-  } catch {
-    window.yuvomi?.showToast(t('quickLinks.loadError'), 'danger');
-    return;
-  }
-  if (!isModalContextCurrent(context)) return;
-
-  // Nach einer Änderung zeigt die Verwaltung wieder den neuen Stand - sonst
-  // stünde die Liste, aus der man gerade gelöscht hat, unverändert da.
-  const reload = async () => {
-    await onChange();
-    await openQuickLinksManager({ onChange });
-  };
-
+function managerHtml(items: QuickLink[]): string {
   const body = items.length
     ? `<ul class="quick-link-manage-list" id="quick-link-manage-list">${items.map((s, i) => listRowHtml(s, s.can_edit, i + 1, items.length)).join('')}</ul>`
     : `<p class="quick-link-manage-empty">${esc(t('quickLinks.emptyManage'))}</p>`;
-
-  openModal({
-    title: t('quickLinks.manageTitle'),
-    size: 'sm',
-    onClose: () => manageSortables.clear(),
-    content: `
+  return `
       ${body}
       <button type="button" class="btn btn--secondary quick-link-manage-add" id="quick-link-add">
         <i data-lucide="plus" aria-hidden="true"></i>
@@ -518,87 +555,205 @@ export async function openQuickLinksManager({ onChange = () => {} } = {}) {
       </button>
       <div class="modal-panel__footer modal-panel__footer--plain">
         <button type="button" class="btn btn--secondary" id="quick-link-manage-close">${esc(t('common.close'))}</button>
-      </div>`,
-    onSave(panel) {
-      paintFaces(panel, items);
-      panel.querySelector('#quick-link-manage-close').addEventListener('click', () => closeModal({ force: true }));
-      panel.querySelector('#quick-link-add').addEventListener('click', () => openQuickLinkForm(null, reload));
+      </div>`;
+}
 
-      panel.querySelectorAll('[data-edit]').forEach((btn) => {
-        btn.addEventListener('click', () => {
-          const s = items.find((x) => String(x.id) === btn.dataset.edit);
-          if (s) openQuickLinkForm(s, reload);
-        });
-      });
-
-      const list = panel.querySelector('#quick-link-manage-list');
-      if (!list) return;
-      // Ein Weg fuer Ziehen und Pfeiltaste: die Liste im DOM ist die Wahrheit.
-      // `savedIds` ist der Stand des Servers - dorthin geht es zurueck, wenn
-      // ein Zug nicht gespeichert werden kann (Codex an #2177).
-      let savedIds = items.map((s) => s.id);
-      // EIN ZUG ZUR ZEIT (Codex an #2177): die Folge, die gerade speichert,
-      // sonst null. Ein zweiter Schritt waehrend der Anfrage entfaellt, ein
-      // gezogener wird zurueckgenommen - sonst rechnete die Ruecknahme eines
-      // gescheiterten ersten Zugs einen zweiten, schon gespeicherten weg.
-      let inflight = null;
-      const persistOrder = async () => {
-          // Die Reihenfolge gilt für den ganzen Haushalt, nicht pro Person: es
-          // ist EINE Reihe, und zwei Mitglieder, die sie verschieden sortieren,
-          // hätten zwei Wahrheiten über dieselben Kacheln. Wer eine eigene
-          // Ordnung will, hat dafür die privaten Kacheln.
-          //
-          // Gelesen wird die Reihenfolge aus dem DOM und nicht aus dem Event:
-          // `oldIndex`/`newIndex` beschreiben EINEN Zug, die Liste danach ist
-          // die Wahrheit - und genau sie schickt der Server zurück.
-          const ids = [...list.querySelectorAll('.quick-link-manage-row')]
-            .map((li) => Number(li.dataset.id))
-            .filter(Number.isInteger);
-          if (inflight) {
-            restoreOrder(list, inflight, (li) => li.dataset.id);
-            refreshHandleLabels(list);
-            return;
-          }
-          inflight = ids;
-          refreshHandleLabels(list);
-          try {
-            await api.put('/quick-links/order', { ids });
-          } catch {
-            window.yuvomi?.showToast(t('quickLinks.orderError'), 'danger');
-            restoreOrder(list, savedIds, (li) => li.dataset.id);
-            refreshHandleLabels(list);
-            return;
-          } finally {
-            inflight = null;
-          }
-          savedIds = ids;
-          await onChange();
-      };
-      // Der Tastaturpfad am Griff (#2152): Pfeil hoch/runter verschiebt die
-      // Zeile um einen Platz, der Fokus bleibt auf dem Griff - die Zeile wird
-      // verschoben, nicht neu gezeichnet.
-      list.addEventListener('keydown', (event) => {
-        if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return;
-        const handle = event.target.closest?.('[data-sortable-handle]');
-        if (!handle) return;
-        event.preventDefault();
-        if (inflight) return;
-        const row = handle.closest('.quick-link-manage-row');
-        const sibling = event.key === 'ArrowUp' ? row.previousElementSibling : row.nextElementSibling;
-        if (!sibling) return;
-        if (event.key === 'ArrowUp') list.insertBefore(row, sibling);
-        else list.insertBefore(sibling, row);
-        handle.focus();
-        persistOrder();
-      });
-      manageSortables.clear();
-      manageSortables.add(list, {
-        handle: '[data-sortable-handle]',
-        draggable: '.quick-link-manage-row',
-        onEnd: persistOrder,
-      }).catch(() => { /* ohne SortableJS bleibt der Tastaturpfad */ });
-    },
+/** The labels follow the order in memory, not the DOM. */
+function refreshHandleLabels(list: HTMLElement, items: QuickLink[]): void {
+  const position = new Map(items.map((item, i) => [String(item.id), i]));
+  list.querySelectorAll<HTMLElement>('.quick-link-manage-row').forEach((row) => {
+    const i = position.get(row.dataset.id ?? '');
+    if (i === undefined) return;
+    row.querySelector('[data-sortable-handle]')?.setAttribute('aria-label', handleLabel(items[i].name, i + 1, items.length));
   });
+}
+
+/** `items` in the order of `ids`; ids that are not there are skipped. */
+function inOrder(items: QuickLink[], ids: number[]): QuickLink[] {
+  const byId = new Map(items.map((item) => [item.id, item]));
+  return ids.flatMap((id) => byId.get(id) ?? []);
+}
+
+/**
+ * Where the focus goes when the row `id` changed: its own edit button, or -
+ * on a tile of someone else - its handle; a removed row hands the focus to the
+ * row that took its place, then to the one before it, then to "Add". The user
+ * keeps their place in the list instead of starting over at the dialog's top
+ * (WAI-ARIA APG dialog pattern: focus returns to the element that invoked the
+ * form, or to a logical successor when that element is gone).
+ */
+function focusFor(items: QuickLink[], index: number): FocusAfter {
+  const item = items[Math.min(index, items.length - 1)];
+  if (!item) return '#quick-link-add';
+  const row = `.quick-link-manage-row[data-id="${item.id}"]`;
+  if (item.can_edit) return `${row} [data-edit]`;
+  return items.length > 1 ? `${row} [data-sortable-handle]` : '#quick-link-add';
+}
+
+/** The manager of one opening: its list in memory and the one way to draw it. */
+interface ManagerState {
+  items: QuickLink[];
+  /** The order the server holds - where a refused move goes back to. */
+  savedIds: number[];
+  /** EIN ZUG ZUR ZEIT (Codex an #2177): the order being saved, else null. */
+  inflight: number[] | null;
+  /** The running order save; a list read after a form waits for it. */
+  saving: Promise<void> | null;
+}
+
+function createManager(initial: QuickLink[], onChange: () => unknown): { render: (focus?: FocusAfter) => void } {
+  const state: ManagerState = { items: initial, savedIds: initial.map((s) => s.id), inflight: null, saving: null };
+
+  /**
+   * After a form: the list again from the server, then the manager once, with
+   * the focus on the row the change came from (focusFor).
+   */
+  const afterForm: FormDone = async (result, wish) => {
+    const before = state.items;
+    await onChange();
+    // Coming back is an open wish: another dialog or a route change while the
+    // overview reloads ends it, and the manager stays closed.
+    if (!wish) return;
+    // ONE WRITER OF THE STATE AT A TIME: an order save that is still running
+    // (a move, then "add" at once) answers first. Read before it, the list
+    // shows the old order, and the save's late answer writes its ids over the
+    // fresh list - a refused move later went back to a list without the new row.
+    await state.saving?.catch(() => {});
+    const items = await loadList(wish);
+    if (!items) return;
+    state.items = items;
+    state.savedIds = items.map((s) => s.id);
+    const index = 'saved' in result
+      ? items.findIndex((s) => s.id === result.saved?.id)
+      : before.findIndex((s) => s.id === result.removed);
+    render(index >= 0 ? focusFor(items, index) : null);
+  };
+
+  /** Der Tastaturpfad am Griff (#2152) und das Ziehen: one move, one save. */
+  const wireOrder = (list: HTMLElement) => {
+    const persistOrder = (): Promise<void> => {
+      const run = saveOrder();
+      state.saving = run;
+      return run.finally(() => { if (state.saving === run) state.saving = null; });
+    };
+    const saveOrder = async () => {
+      // Die Reihenfolge gilt für den ganzen Haushalt, nicht pro Person: es
+      // ist EINE Reihe, und zwei Mitglieder, die sie verschieden sortieren,
+      // hätten zwei Wahrheiten über dieselben Kacheln. Wer eine eigene
+      // Ordnung will, hat dafür die privaten Kacheln.
+      const ids = state.items.map((s) => s.id);
+      state.inflight = ids;
+      refreshHandleLabels(list, state.items);
+      try {
+        await api.put('/quick-links/order', { ids });
+      } catch {
+        toast(t('quickLinks.orderError'), 'danger');
+        state.items = inOrder(state.items, state.savedIds);
+        restoreOrder(list, state.savedIds, (li: HTMLElement) => li.dataset.id ?? '');
+        refreshHandleLabels(list, state.items);
+        return;
+      } finally {
+        state.inflight = null;
+      }
+      state.savedIds = ids;
+      await onChange();
+    };
+    /** Moves the item at `from` to `to` in memory; false while a move is saving. */
+    const move = (from: number, to: number): boolean => {
+      if (state.inflight) return false;
+      const items = [...state.items];
+      const [moved] = items.splice(from, 1);
+      items.splice(to, 0, moved);
+      state.items = items;
+      return true;
+    };
+
+    // Pfeil hoch/runter verschiebt die Zeile um einen Platz, der Fokus bleibt
+    // auf dem Griff - die Zeile wird verschoben, nicht neu gezeichnet.
+    list.addEventListener('keydown', (event) => {
+      if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return;
+      const handle = (event.target as Element | null)?.closest?.<HTMLElement>('[data-sortable-handle]');
+      if (!handle) return;
+      event.preventDefault();
+      const row = handle.closest<HTMLElement>('.quick-link-manage-row');
+      const from = state.items.findIndex((s) => String(s.id) === row?.dataset.id);
+      const to = event.key === 'ArrowUp' ? from - 1 : from + 1;
+      if (!row || from < 0 || to < 0 || to >= state.items.length) return;
+      if (!move(from, to)) return;
+      const sibling = event.key === 'ArrowUp' ? row.previousElementSibling : row.nextElementSibling;
+      if (event.key === 'ArrowUp') list.insertBefore(row, sibling);
+      else list.insertBefore(sibling as Node, row);
+      handle.focus();
+      persistOrder();
+    });
+    manageSortables.clear();
+    manageSortables.add(list, {
+      handle: '[data-sortable-handle]',
+      draggable: '.quick-link-manage-row',
+      // SortableJS has moved the row already; memory follows the move it
+      // reports. A drop while a move is saving goes back (one move at a time).
+      onEnd: (evt: { oldIndex: number, newIndex: number }) => {
+        if (move(evt.oldIndex, evt.newIndex)) {
+          persistOrder();
+          return;
+        }
+        restoreOrder(list, state.items.map((s) => s.id), (li: HTMLElement) => li.dataset.id ?? '');
+        refreshHandleLabels(list, state.items);
+      },
+    }).catch(() => { /* ohne SortableJS bleibt der Tastaturpfad */ });
+  };
+
+  /** The one render path: the whole manager from `state.items`. */
+  const render = (focus: FocusAfter = null) => {
+    openModal({
+      title: t('quickLinks.manageTitle'),
+      size: 'sm',
+      ...(focus ? { initialFocus: focus } : {}),
+      onClose: () => manageSortables.clear(),
+      content: managerHtml(state.items),
+      onSave(panel: HTMLElement) {
+        paintFaces(panel, state.items);
+        panel.querySelector('#quick-link-manage-close')?.addEventListener('click', () => closeModal({ force: true }));
+        panel.querySelector('#quick-link-add')?.addEventListener('click', () => openQuickLinkForm(null, afterForm));
+        panel.querySelectorAll<HTMLElement>('[data-edit]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const s = state.items.find((x) => String(x.id) === btn.dataset.edit);
+            if (s) openQuickLinkForm(s, afterForm);
+          });
+        });
+        const list = panel.querySelector<HTMLElement>('#quick-link-manage-list');
+        if (list) wireOrder(list);
+      },
+    });
+  };
+
+  return { render };
+}
+
+/**
+ * The list of quick links for an open wish; null when the wish ended or the
+ * list could not be loaded (then with a toast).
+ */
+async function loadList(wish: AbortSignal): Promise<QuickLink[] | null> {
+  try {
+    const items: QuickLink[] = (await api.get('/quick-links', { signal: wish }))?.data ?? [];
+    return wish.aborted ? null : items;
+  } catch {
+    if (!wish.aborted) toast(t('quickLinks.loadError'), 'danger');
+    return null;
+  }
+}
+
+/**
+ * Öffnet die Verwaltung.
+ * @param opts.onChange  nach jeder Änderung (Übersicht neu laden)
+ */
+export async function openQuickLinksManager({ onChange = () => {} }: { onChange?: () => unknown } = {}): Promise<void> {
+  // Kommt die Liste erst, nachdem der Nutzer einen anderen Dialog geoeffnet
+  // oder die Seite verlassen hat, geht die Verwaltung nicht mehr auf (#1997).
+  // The wish is also the request's signal: a newer wish cancels the older list.
+  const items = await loadList(beginModalOpen());
+  if (items) createManager(items, onChange).render();
 }
 
 // #1997: das Formular einer Kachel, bis in seinen Speichern-Weg.

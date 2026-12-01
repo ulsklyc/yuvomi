@@ -20,11 +20,11 @@
  * creates its own links through the API, so the date the seed ran on does not
  * matter: the manager reads no date, no clock and no random value.
  *
- * The focus values below are today's, not a wish: after add and edit the
- * rebuilt manager takes its own first focus (the close button), after delete
- * its title - the trigger the user came from is gone with the old manager.
- * That is the K3 finding the probe sets out to change; a variant that keeps the
- * focus on the row changes these lines on purpose.
+ * Focus after a change (K3, changed on purpose in P1): the manager comes back
+ * with the focus on the row the change came from - the edited or added row's
+ * edit button, after a delete the row that took its place, then the one
+ * before it, then "Add". Until P1 the rebuilt manager took its own first focus
+ * (close button after add and edit, title after delete).
  */
 
 import { test, before, beforeEach, afterEach, after } from 'node:test';
@@ -453,7 +453,7 @@ test('add: the form opens on the name field, saving reopens the manager with the
     assert.deepEqual(await rowNames(page), ['Alpha', 'Router']);
     assert.deepEqual(await serverNames(page), ['Alpha', 'Router']);
     assert.equal((await probeState(page)).changes, 1);
-    assert.equal(await focusOf(page), 'button.modal-panel__close');
+    assert.equal(await focusOf(page), 'edit:Router', 'the focus is on the row that was added');
   });
 });
 
@@ -475,7 +475,7 @@ test('edit: the form opens prefilled, saving reopens the manager with the new na
     assert.deepEqual(await rowNames(page), ['Alpha', 'Bravo Two']);
     assert.deepEqual(await serverNames(page), ['Alpha', 'Bravo Two']);
     assert.equal((await probeState(page)).changes, 1);
-    assert.equal(await focusOf(page), 'button.modal-panel__close');
+    assert.equal(await focusOf(page), 'edit:Bravo Two', 'the focus is back on the row that was edited');
   });
 });
 
@@ -510,7 +510,27 @@ test('delete: confirming removes the link and reopens the manager without it', a
     assert.deepEqual(await rowNames(page), ['Bravo']);
     assert.deepEqual(await serverNames(page), ['Bravo']);
     assert.equal((await probeState(page)).changes, 1);
-    assert.equal(await focusOf(page), '#shared-modal-title');
+    assert.equal(await focusOf(page), 'edit:Bravo', 'the focus is on the row that took the deleted one\'s place');
+  });
+});
+
+test('focus after delete: the row before the last one, then "Add" when the list is empty', async () => {
+  await withPage(async (page) => {
+    await seedLinks(page, THREE.slice(0, 2));
+    await openManager(page);
+    await clickEdit(page, 'Bravo');
+    await clickIn(page, '#quick-link-delete');
+    await clickPastDeadTime(page, '#confirm-modal-ok');
+    await waitForRows(page, 1);
+    await quiet(page);
+    assert.equal(await focusOf(page), 'edit:Alpha', 'the last row is gone: the one before it');
+
+    await clickEdit(page, 'Alpha');
+    await clickIn(page, '#quick-link-delete');
+    await clickPastDeadTime(page, '#confirm-modal-ok');
+    await page.waitForSelector('#shared-modal-overlay .quick-link-manage-empty');
+    await quiet(page);
+    assert.equal(await focusOf(page), '#quick-link-add', 'no row left: the way to add one');
   });
 });
 
@@ -644,6 +664,72 @@ test('late answer: the first list arriving after a route change opens nothing', 
   });
 });
 
+// pr-reviewer, Phase 3 P3: an order save that answers after a form came back
+// wrote its old ids over the list the form had just loaded; a later refused
+// move then went back to that old list, and the new row was gone.
+test('order: a save still running when a form comes back keeps the new row on a later refusal', async () => {
+  await withPage(async (page) => {
+    await seedLinks(page, THREE);
+    await openManager(page);
+    const first = holdNext(page, 'PUT', '/quick-links/order');
+    await focusHandle(page, 'Alpha');
+    await page.keyboard.press('ArrowDown');
+    await first.arrived;
+    await clickIn(page, '#quick-link-add');
+    await page.waitForSelector(FORM);
+    await quiet(page);
+    await setValue(page, '#quick-link-name', 'Router');
+    await setValue(page, '#quick-link-url', 'https://router.example');
+    const created = page.waitForResponse((r) => r.request().method() === 'POST' && new URL(r.url()).pathname === '/api/v1/quick-links');
+    await clickIn(page, '#quick-link-save');
+    await created;
+    // Room for the reload after the form, which must not overtake the save.
+    await new Promise((resolve) => setTimeout(resolve, 400));
+    await first.release();
+    await waitForRows(page, 4);
+    await quiet(page);
+    assert.deepEqual(await rowNames(page), ['Bravo', 'Alpha', 'Charlie', 'Router']);
+
+    const refused = holdNext(page, 'PUT', '/quick-links/order');
+    await focusHandle(page, 'Router');
+    await page.keyboard.press('ArrowUp');
+    await refused.arrived;
+    await refused.respond(500, { error: 'probe', code: 500 });
+    await quiet(page);
+    assert.deepEqual(await rowNames(page), ['Bravo', 'Alpha', 'Charlie', 'Router'], 'the refused move took the new row away');
+  }, { allowErrors: /status of 500/ });
+});
+
+// The gap between the new address and the new page (pr-reviewer, Phase 3 P3):
+// the router pushes the address at once, but the page signal only falls once the
+// next page's module and stylesheet have loaded. A list that answers in between must not open
+// the manager over the page that is leaving. The stylesheet request is held (the
+// module itself is warmed in idle time and may never ask the network), so the
+// answer lands right inside that gap.
+test('late answer: a list arriving while the next page still loads opens nothing', async () => {
+  await withPage(async (page) => {
+    await seedLinks(page, [THREE[0]]);
+    const list = holdNext(page, 'GET', '/quick-links');
+    await requestManager(page);
+    await list.arrived;
+    const next = holdNext(page, 'GET', (p) => p === '/styles/tasks.css');
+    await page.evaluate(() => { void (/** @type {any} */ (window).yuvomi.navigate('/tasks')); });
+    await next.arrived;
+    await page.waitForFunction(() => window.location.pathname === '/tasks');
+
+    await list.release();
+    await managerCallsDone(page);
+    await quiet(page);
+    const during = await dialogState(page);
+    await next.release();
+    await page.waitForFunction(() => Boolean(document.querySelector('#main-content [data-page="tasks"], #main-content .tasks-page, #main-content > *')));
+    await quiet(page);
+    assert.deepEqual(during, NO_DIALOG, 'the manager opened over the leaving page');
+    assert.deepEqual(await dialogState(page), NO_DIALOG);
+    assert.equal((await probeState(page)).renders.manager, 0);
+  });
+});
+
 for (const outcome of ['saved', 'refused']) {
   test(`late answer: a reorder ${outcome} after the manager closed opens nothing`, async () => {
     await withPage(async (page) => {
@@ -667,9 +753,9 @@ for (const outcome of ['saved', 'refused']) {
   });
 }
 
-test('late answer: a save finishing after a route change does not open the manager on the new page', {
-  todo: 'red on main (P0 finding): the reload after a save captures its open context only after the save, on the new route',
-}, async () => {
+// Red on main (P0 finding, held as `todo` until P1): the reload after a save
+// captured its open context only after the save, on the new route.
+test('late answer: a save finishing after a route change does not open the manager on the new page', async () => {
   await withPage(async (page) => {
     await seedLinks(page, THREE.slice(0, 2));
     await openManager(page);
@@ -688,6 +774,43 @@ test('late answer: a save finishing after a route change does not open the manag
     assert.equal((await dialogState(page)).manager, false, 'the manager opened on /tasks after the user had left');
   });
 });
+
+for (const leave of ['another dialog', 'Escape']) {
+  // Red on main: the reload after the save captured its open context after
+  // the save, so the manager came back over whatever the user did meanwhile.
+  test(`late answer: a save answering after ${leave} took the form away does not reopen the manager, the overview still reloads`, async () => {
+    await withPage(async (page) => {
+      await seedLinks(page, THREE.slice(0, 2));
+      await openManager(page);
+      await clickEdit(page, 'Alpha');
+      const save = holdNext(page, 'PUT', (p) => /^\/api\/v1\/quick-links\/\d+$/.test(p));
+      // Escape closes only a clean form at once (a dirty one asks first), so
+      // that variant saves the name unchanged.
+      if (leave === 'another dialog') await setValue(page, '#quick-link-name', 'Alpha Two');
+      await clickIn(page, '#quick-link-save');
+      await save.arrived;
+      if (leave === 'another dialog') {
+        await page.evaluate(async (path) => {
+          const { openModal } = await import(path);
+          openModal({ title: 'Another dialog', content: '<p id="another-dialog">Another</p>' });
+        }, MODAL);
+        await page.waitForSelector('#another-dialog');
+        await quiet(page);
+      }
+      await page.keyboard.press('Escape');
+      await quiet(page);
+      const before = await probeState(page);
+
+      await save.release();
+      await page.waitForFunction((n) => /** @type {any} */ (window).__probe.changes > n, {}, before.changes);
+      await managerCallsDone(page);
+      await quiet(page);
+      assert.deepEqual(await dialogState(page), NO_DIALOG);
+      assert.equal((await probeState(page)).renders.manager, before.renders.manager, 'the manager came back after the user left it');
+      assert.deepEqual(await serverNames(page), [leave === 'another dialog' ? 'Alpha Two' : 'Alpha', 'Bravo'], 'the save itself went through');
+    });
+  });
+}
 
 // --------------------------------------------------------
 // Error class (b): the newer open wish wins
@@ -768,6 +891,66 @@ test('rebuild count: add, edit and delete rebuild the manager once, reorder not 
       edit: { manager: 1, form: 1 },
       delete: { manager: 1, form: 1 },
     });
+  });
+});
+
+// --------------------------------------------------------
+// Behaviour cases that replace source-text readers (P1)
+// --------------------------------------------------------
+
+/**
+ * Whether SortableJS holds an instance on the element: `Sortable.get()` of the
+ * vendored build the app loads; destroy() empties it.
+ * @param {Page} page @param {import('puppeteer').ElementHandle<Element>} list
+ */
+async function hasSortable(page, list) {
+  return page.evaluate(async (el, path) => Boolean((await import(path)).default.get(el)), list, '/vendor/sortablejs/sortable.esm.min.js');
+}
+
+// Was a regex on the source in test-manager-endzone.js (`onClose: () =>
+// manageSortables.clear()`, clear before add).
+test('sortable: a rebuilt manager frees the instance of the old list, closing frees the last one', async () => {
+  await withPage(async (page) => {
+    await seedLinks(page, THREE.slice(0, 2));
+    await openManager(page);
+    const first = /** @type {import('puppeteer').ElementHandle<Element>} */ (await page.$(MANAGER));
+    await page.waitForFunction(async (el, path) => Boolean((await import(path)).default.get(el)), {}, first, '/vendor/sortablejs/sortable.esm.min.js');
+
+    await clickIn(page, '#quick-link-add');
+    await page.waitForSelector(FORM);
+    await quiet(page);
+    await setValue(page, '#quick-link-name', 'Charlie');
+    await setValue(page, '#quick-link-url', 'https://charlie.example');
+    await clickIn(page, '#quick-link-save');
+    await waitForRows(page, 3);
+    await quiet(page);
+    const second = /** @type {import('puppeteer').ElementHandle<Element>} */ (await page.$(MANAGER));
+    assert.equal(await hasSortable(page, first), false, 'the list of the first manager still holds its instance');
+    assert.equal(await hasSortable(page, second), true, 'the rebuilt list has no instance');
+
+    await page.keyboard.press('Escape');
+    await quiet(page);
+    assert.equal(await hasSortable(page, second), false, 'closing left the instance behind');
+  });
+});
+
+// Was a regex on the source in test-icon-picker-request.js (every
+// openIconPicker() call names its `owner`).
+test('icon picker: a symbol list that is ready only after the form closed opens nothing', async () => {
+  await withPage(async (page) => {
+    await seedLinks(page, [THREE[0]]);
+    await openManager(page);
+    await clickEdit(page, 'Alpha');
+    const sheet = holdNext(page, 'GET', (p) => p === '/styles/icon-picker.css');
+    await clickIn(page, '#quick-link-icon-symbol');
+    await sheet.arrived;
+    await page.keyboard.press('Escape');
+    await quiet(page);
+    assert.deepEqual(await dialogState(page), NO_DIALOG);
+
+    await sheet.release();
+    await quiet(page);
+    assert.equal(await page.$('dialog.icon-picker'), null, 'the symbol list opened over a page whose form was gone');
   });
 });
 

@@ -262,7 +262,7 @@ test('every page scroll port names itself for the restore (R22, D2)', () => {
   // faellt beim Zurueck still auf 0 - der Befund aus sieben Modulen.
   const dir = new URL('../public/pages/', import.meta.url);
   const unnamed = [];
-  for (const file of readdirSync(dir).filter((f) => f.endsWith('.js'))) {
+  for (const file of readdirSync(dir).filter((f) => /\.(js|ts)$/.test(f))) {
     const src = readFileSync(new URL(file, dir), 'utf8');
     for (const m of src.matchAll(/<[a-z]+\b[^<>]*\bpage-scrollport\b[^<>]*>/g)) {
       if (!/data-scroll-port="[a-z-]+"/.test(m[0])) unnamed.push(`${file}: ${m[0].slice(0, 80)}`);

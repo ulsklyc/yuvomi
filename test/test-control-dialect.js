@@ -80,7 +80,7 @@ function walk(dir, out = []) {
 
 const ALL_FILES = walk(PUBLIC);
 const JS = ALL_FILES
-  .filter((f) => f.endsWith('.js') && !f.endsWith('.min.js'))
+  .filter((f) => /\.(js|ts)$/.test(f) && !f.endsWith('.min.js'))
   .map((f) => ({ file: relative(REPO, f).split(sep).join('/'), src: readFileSync(f, 'utf8') }));
 const CSS = ALL_FILES
   .filter((f) => f.endsWith('.css'))
@@ -2827,7 +2827,7 @@ test('R23 D14: ein Leerzustand neben dem FAB hat keine zweite Primaeraktion', ()
   assert.deepEqual(emptyStateCallsWithPrimary("emptyStateHTML({ variant: 'error', action: { label: 'y' } })"), []);
   const pagesDir = fileURLToPath(new URL('../public/pages/', import.meta.url));
   const offenders = [];
-  for (const file of readdirSync(pagesDir).filter((f) => f.endsWith('.js'))) {
+  for (const file of readdirSync(pagesDir).filter((f) => /\.(js|ts)$/.test(f))) {
     const src = readFileSync(join(pagesDir, file), 'utf8');
     if (!/createPageFab|pageFabHtml|setPageFabAction|class="page-fab"/.test(src)) continue;
     for (const line of emptyStateCallsWithPrimary(src)) offenders.push(`${file}:${line}`);

@@ -345,7 +345,7 @@ function walk(dir, out = []) {
     if (name === 'vendor' || name === 'locales' || name === 'toast-placement.js') continue;
     const path = join(dir, name);
     if (statSync(path).isDirectory()) walk(path, out);
-    else if (name.endsWith('.js')) out.push(path);
+    else if (/\.(js|ts)$/.test(name)) out.push(path);
   }
   return out;
 }

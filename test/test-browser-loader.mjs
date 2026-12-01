@@ -279,6 +279,25 @@ const STUBS = {
     // von captureModalContext().
     let openIntent = 0;
     export const captureOpenContext = () => ({ openContext: captureModalContext(), intent: ++openIntent });
+    // Der Oeffnungswunsch mit Signal (Phase 3, E4), aus denselben Zutaten wie
+    // captureOpenContext oben: er faellt bei einem neueren Wunsch und wenn
+    // __modalContextId wechselt (ein anderer Dialog, eine andere Seite) - beim
+    // Lesen, wie das Original Route und Seitenwurzel. Wer einen Abbruch selbst
+    // ausloesen will, bekommt den Controller ueber globalThis.__modalWish.
+    export const beginModalOpen = () => {
+      const intent = ++openIntent;
+      const openContext = captureModalContext();
+      const controller = new AbortController();
+      globalThis.__modalWish?.(controller);
+      const stale = () => intent !== openIntent
+        || (globalThis.__modalContextId?.() !== undefined && globalThis.__modalContextId() !== openContext);
+      return {
+        get aborted() { if (!controller.signal.aborted && stale()) controller.abort(); return controller.signal.aborted; },
+        get reason() { return controller.signal.reason; },
+        addEventListener: (...args) => controller.signal.addEventListener(...args),
+        removeEventListener: (...args) => controller.signal.removeEventListener(...args),
+      };
+    };
     export const isModalContextCurrent = (context) => {
       if (context && typeof context === 'object' && 'openContext' in context) {
         if (context.intent !== openIntent) return false;
@@ -288,6 +307,8 @@ const STUBS = {
         ? true
         : globalThis.__modalContextId() === context;
     };
+    // Der Router reicht hier sein Seitensignal herein; ohne Router nichts zu tun.
+    export const bindModalsToPage = () => {};
     // Ob der festgehaltene Dialog noch offen ist (#1997). Ohne Sonde: ja - wer
     // die spaete Antwort messen will, setzt globalThis.__isOwnModalOpen.
     export const isOwnModalOpen = (context) => (
