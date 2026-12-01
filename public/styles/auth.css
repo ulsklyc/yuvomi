@@ -14,6 +14,8 @@
  * layout.css.
  */
 
+@layer legacy {
+
 /* DIE ZUGANGSSEITEN HABEN EINEN ORT (R18, 2026-10-07).
  *
  * Bis hierher: eine 380px-Karte mit dem Kartenradius auf planer Buehne, Marke
@@ -383,3 +385,4 @@
 .auth-passkeys--pending {
   visibility: hidden;
 }
+} /* @layer legacy */

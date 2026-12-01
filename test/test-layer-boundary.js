@@ -26,6 +26,7 @@ import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import { SHARED_DIR, SHARED_MODULES } from '../.dependency-cruiser.mjs';
+import { eachRule } from './css-rules.js';
 
 const ROOT = fileURLToPath(new URL('../', import.meta.url));
 const PUBLIC_DIR = path.join(ROOT, 'public');
@@ -183,4 +184,77 @@ test('keine Quelldatei enthaelt ein rohes NUL-Byte', () => {
     'Diese Dateien enthalten ein rohes NUL-Byte und gelten damit als Binaerdateien - '
     + 'grep und Konsorten ueberspringen sie stumm. Schreib das Zeichen als \\x00:\n  '
     + binary.join('\n  '));
+});
+
+// --------------------------------------------------------
+// CSS cascade layers (phase 4, D1, decision E4, K8)
+// --------------------------------------------------------
+// One layer order, declared once as the first rule of tokens.css, the first stylesheet of
+// index.html: the first `@layer a, b;` a browser meets fixes the order for the document.
+// Every app rule stands in a layer. A rule outside any layer beats every layered rule
+// whatever its specificity, so one unwrapped sheet - or one injected <style> - turns the
+// cascade round for all the others. D1 put every sheet in `legacy`; D2 moves rules out of
+// `legacy` into their layer page by page, until `legacy` is empty and goes.
+
+const LAYER_ORDER = ['tokens', 'reset', 'base', 'layout', 'components', 'legacy', 'pages', 'utilities', 'extensions'];
+const STYLES_DIR = path.join(PUBLIC_DIR, 'styles');
+const styleSheets = () => readdirSync(STYLES_DIR).filter((f) => f.endsWith('.css')).sort();
+
+/**
+ * The `@layer a, b, c;` statements of a sheet (comments stripped), as name lists.
+ * @param {string} css
+ * @returns {string[][]}
+ */
+function layerStatements(css) {
+  const src = css.replace(/\/\*[\s\S]*?\*\//g, '');
+  return [...src.matchAll(/@layer\s+([^{;]+);/g)].map((m) => m[1].split(',').map((/** @type {string} */ n) => n.trim()));
+}
+
+test('one @layer order, as the first rule of tokens.css, the first stylesheet of index.html', () => {
+  const found = [];
+  for (const file of styleSheets()) {
+    for (const names of layerStatements(readFileSync(path.join(STYLES_DIR, file), 'utf8'))) found.push({ file, names });
+  }
+  assert.deepEqual(found, [{ file: 'tokens.css', names: LAYER_ORDER }],
+    'the layer order stands once, in tokens.css; a second statement could add or reorder a layer');
+  const tokens = readFileSync(path.join(STYLES_DIR, 'tokens.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').trim();
+  assert.ok(tokens.startsWith(`@layer ${LAYER_ORDER.join(', ')};`), 'the order is the first rule of tokens.css');
+  const html = readFileSync(path.join(PUBLIC_DIR, 'index.html'), 'utf8');
+  const first = /<link\s+rel="stylesheet"\s+href="([^"]+)"/.exec(html)?.[1];
+  assert.equal(first, '/styles/tokens.css', 'tokens.css is the first stylesheet, so its order is the first one');
+  assert.ok(!/<style[\s>]/.test(html.replace(/<!--[\s\S]*?-->/g, '')), 'no inline <style> in index.html ahead of the order');
+});
+
+test('every rule of every app stylesheet stands in a layer of the order', () => {
+  const files = styleSheets();
+  assert.ok(files.length >= 40, `only ${files.length} stylesheets found - the search no longer reaches public/styles`);
+  const outside = [];
+  const unknown = new Set();
+  for (const file of files) {
+    for (const rule of eachRule(readFileSync(path.join(STYLES_DIR, file), 'utf8'))) {
+      if (!rule.layer) outside.push(`${file}: ${rule.selector}`);
+      else if (!LAYER_ORDER.includes(rule.layer.split('.')[0])) unknown.add(`${file}: @layer ${rule.layer}`);
+    }
+  }
+  assert.deepEqual(outside.slice(0, 10), [], `rules outside any layer beat every layered rule (${outside.length}); wrap the sheet in @layer legacy { ... } after its @import lines`);
+  assert.deepEqual([...unknown], [], 'a layer outside the order is appended after extensions and beats all of them');
+});
+
+test('a <style> the app injects puts its rules in a layer too', () => {
+  // Shadow roots have their own cascade and stay as they are (yuvomi-install-prompt).
+  const offenders = [];
+  let seen = 0;
+  for (const file of sourceFiles(PUBLIC_DIR)) {
+    if (file.includes(`${path.sep}vendor${path.sep}`)) continue;
+    const code = readFileSync(file, 'utf8');
+    if (!/createElement\(\s*['"]style['"]\s*\)/.test(code) || /attachShadow\(/.test(code)) continue;
+    for (const m of code.matchAll(/\.textContent\s*=\s*`\s*([^`]{0,120})/g)) {
+      seen += 1;
+      if (!/^@layer\s+[\w-]+\s*\{|^@import\s+url\([^)]*\)\s+layer\([\w-]+\)/.test(m[1])) {
+        offenders.push(`${path.relative(ROOT, file)}: ${m[1].slice(0, 40).replace(/\s+/g, ' ')}`);
+      }
+    }
+  }
+  assert.ok(seen >= 2, `only ${seen} injected styles found (avatar-crop, router extension sheet) - the search no longer reaches them`);
+  assert.deepEqual(offenders, []);
 });

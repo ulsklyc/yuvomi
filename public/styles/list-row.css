@@ -40,6 +40,8 @@
  * eine eigene Spalte mit `min-width: 0`, die Bedienung eine unschrumpfbare.
  */
 
+@layer legacy {
+
 /* --------------------------------------------------------
  * Container
  * -------------------------------------------------------- */
@@ -1069,3 +1071,4 @@
   background: var(--color-warning-light);
   color: var(--color-warning-ink);
 }
+} /* @layer legacy */

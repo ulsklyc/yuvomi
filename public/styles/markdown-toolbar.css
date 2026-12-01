@@ -6,6 +6,8 @@
  * gehoert; Verhalten und Beschriftungen in /utils/markdown-toolbar.js.
  */
 
+@layer legacy {
+
 /* EINE ZEILE, DIE SCROLLT (Critique 2026-10-05, R16). Die Leiste brach um:
  * zwoelf 48px-Knoepfe in 332px waren drei Reihen und 162px vor dem Textfeld,
  * dem sie dient. Sie laeuft jetzt einzeilig; was nicht passt, liegt hinter dem
@@ -82,3 +84,4 @@
   background-color: var(--color-border);
   color: var(--color-text-secondary);
 }
+} /* @layer legacy */

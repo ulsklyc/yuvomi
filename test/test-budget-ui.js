@@ -1394,10 +1394,11 @@ test('Arbeitsflächen des Moduls sind opak, Glass bleibt den Overlays', () => {
   // Arbeitsfläche. Neue Arbeitsflächen fallen damit automatisch durch.
   const OVERLAY_ROLES = /modal|dialog|popover|overlay|picker-panel|form__section|tooltip|menu/;
   for (const [file, css] of AUDITED_STYLESHEETS) {
-    // Regelblöcke grob zerlegen: Selektorliste bis '{', Body bis '}'.
-    for (const rule of css.matchAll(/([^{}]+)\{([^}]*)\}/g)) {
-      const selector = rule[1].split('*/').pop().trim();
-      if (!/--glass-bg-card|--glass-shadow/.test(rule[2])) continue;
+    // eachRule: a `([^{}]+)\{([^}]*)\}` scan swallows the first rule of every block, and
+    // since phase 4 (D1) every sheet is one `@layer legacy {}` block.
+    for (const rule of eachRule(css)) {
+      const selector = rule.selector.trim();
+      if (!/--glass-bg-card|--glass-shadow/.test(rule.body)) continue;
       assert.match(
         selector,
         OVERLAY_ROLES,
@@ -1425,15 +1426,14 @@ test('kein Kontrast im Modul hängt an der Datenlage', () => {
 
   const varsIn = (decls) => [...decls.matchAll(/var\(\s*(--[a-z0-9-]+)/gi)].map((m) => m[1]);
   for (const [file, css] of AUDITED_STYLESHEETS) {
-    for (const rule of css.matchAll(/([^{}]+)\{([^}]*)\}/g)) {
-      const body = rule[2];
+    for (const { selector, body } of eachRule(css)) {
       const fg = [...body.matchAll(/(?:^|;)\s*color\s*:([^;]*)/g)].map((m) => m[1]).join(' ');
       const bg = [...body.matchAll(/(?:^|;)\s*background(?:-color)?\s*:([^;]*)/g)].map((m) => m[1]).join(' ');
       if (!fg.trim() || !bg.trim()) continue;
       const shared = varsIn(fg).filter((v) => DATA_COLORS.has(v) && varsIn(bg).includes(v));
       assert.equal(
         shared.length, 0,
-        `${file}: "${rule[1].split('*/').pop().trim()}" zieht ${shared.join(', ')} `
+        `${file}: "${selector.trim()}" zieht ${shared.join(', ')} `
         + 'für Schrift UND Fläche - der Kontrast hängt damit an den Nutzerdaten',
       );
     }

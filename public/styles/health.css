@@ -1,5 +1,7 @@
 @import url('/styles/fasting-controls.css');
 
+@layer legacy {
+
 /* Modul: Gesundheit (Health)
  * Phase 0: Gerüst — Sub-Tab-Leiste + fünf leere Panels mit Empty-States.
  * Alle Werte aus tokens.css; --module-accent auf den Page-Root gescoped.
@@ -4407,3 +4409,4 @@ button.cycle-cal__day:not(:disabled):hover { background: var(--color-surface-2);
     grid-row: 2;
   }
 }
+} /* @layer legacy */

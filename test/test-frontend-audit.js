@@ -5018,9 +5018,10 @@ test('der Page-FAB hängt in der Shell, nicht im Scrollport', () => {
   //    die den Umzug überleben (Dokument, Shell, Layer).
   const ALLOWED_ROOT = /^(html|body|:root|\.app-shell|\.fab-layer|\.keyboard-visible)/;
   for (const file of readdirSync(styleDir).filter((f) => f.endsWith('.css'))) {
-    const live = read(`../public/styles/${file}`).replace(/\/\*[\s\S]*?\*\//g, '');
-    for (const block of live.match(/[^{}]*\{[^}]*\}/g) ?? []) {
-      const selectors = block.slice(0, block.indexOf('{')).split(',');
+    // eachRule: a `[^{}]*\{[^}]*\}` scan swallows the first rule of every block, and since
+    // phase 4 (D1) every sheet is one `@layer legacy {}` block.
+    for (const { selector: list } of eachRule(read(`../public/styles/${file}`))) {
+      const selectors = list.split(',');
       for (const selector of selectors) {
         if (!selector.includes('.page-fab')) continue;
         const prefix = selector.slice(0, selector.indexOf('.page-fab')).trim();

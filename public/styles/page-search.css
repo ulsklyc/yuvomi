@@ -9,6 +9,8 @@
  * Modul dasselbe (Eine-Stimme-Regel, DESIGN.md).
  * -------------------------------------------------------- */
 
+@layer legacy {
+
 .page-search {
   display: grid;
   gap: var(--space-1);
@@ -245,3 +247,4 @@
     max-width: var(--page-search-width);
   }
 }
+} /* @layer legacy */

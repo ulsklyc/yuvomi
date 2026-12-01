@@ -11,6 +11,8 @@
  *        beitraegt.
  */
 
+@layer legacy {
+
 .inventory-page {
   --module-accent: var(--module-inventory);
 }
@@ -678,3 +680,4 @@
     grid-column: 1 / -1;
   }
 }
+} /* @layer legacy */
