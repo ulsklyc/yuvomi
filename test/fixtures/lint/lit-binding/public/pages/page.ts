@@ -44,6 +44,12 @@ render(html`<div contenteditable=${on ? 'true' : 'false'}>${text}</div>`, docume
 render(html`<div contenteditable><span @input=${() => {}} class=${name} .title=${name}>x</span></div>`, document.body);
 // A void element has no content: its contenteditable opens no region (Codex on #3055).
 render(html`<hr contenteditable><p>${text}</p><br contenteditable="true"><p>${text}</p>`, document.body);
+// A descendant that opts out is not editable; textarea text inside an editor is text (Codex on #3055).
+render(html`<div contenteditable><span contenteditable="false">${text}</span></div>`, document.body);
+render(html`<div contenteditable><textarea><div></textarea></div><p>${text}</p>`, document.body);
+render(html`<textarea><!-- </textarea><p>${text}</p>`, document.body);
+// An end tag also closes a child left open (<p> without </p>).
+render(html`<div contenteditable><p>a</div><p>${text}</p>`, document.body);
 render(html`<p class=${name} .class=${name}></p>`, document.body);
 render(html`<select><option value=${name}>a</option></select><button value=${name}>b</button>`, document.body);
 render(html`<p>1 < ${text}</p>`, document.body);

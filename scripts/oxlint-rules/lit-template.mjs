@@ -23,7 +23,8 @@
  *            locations"; lit throws in development and renders nonsense in production): not where
  *            a tag or attribute name belongs, not in a comment, not in the content of <template>
  *            or <textarea>, not as child content of a contenteditable element (a descendant's
- *            attribute, property and event parts survive an edit); not on an attribute the element names twice
+ *            attribute, property and event parts survive an edit, contenteditable="false" ends
+ *            it); not on an attribute the element names twice
  *            (the parser keeps the first); not `value=` on <input> (the default value; bind
  *            `.value`). It stands in for eslint-plugin-lit (#3047: binding-positions,
  *            no-duplicate-template-bindings, no-value-attribute) without eslint as a peer.
@@ -148,9 +149,7 @@ const WRITTEN_PROPERTIES = new Set(['innerHTML', 'outerHTML', 'textContent', 'in
  */
 const templateStrings = (node) => node.quasi.quasis.map((/** @type {any} */ q) => q.value.cooked ?? q.value.raw);
 
-// Elements whose content lit does not keep parts in (lit.dev, "Valid expression locations").
-const INERT_CONTENT = new Set(['template', 'textarea']);
-// HTML void elements have no content and no end tag, so contenteditable on them opens no region.
+// HTML void elements have no content and no end tag: they open no element on the stack.
 const VOID_ELEMENTS = new Set(['area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'input', 'link', 'meta', 'source', 'track', 'wbr']);
 
 /**
@@ -174,9 +173,13 @@ function templateBindings(quasis) {
   /** @type {string | null} */
   let pending = null;
   let quote = '';
-  // The element whose content lit does not update, and how deep its own name is nested in it.
-  /** @type {{ name: string, place: Place, depth: number } | null} */
-  let inert = null;
+  // The open elements, each with the place its content gives a binding (null: lit keeps parts).
+  // <template> content stays <template> all the way down (lit does not walk it); contenteditable
+  // holds until a descendant sets "false"; a bound contenteditable is decided at run time (null).
+  /** @type {{ name: string, place: Place | null }[]} */
+  const open = [];
+  // Inside <textarea> content: raw text up to </textarea, wherever the textarea sits.
+  let raw = false;
   // A value for the attribute just named; repeated when the element named it before.
   const newValue = () => {
     const attr = pending ?? '';
@@ -202,27 +205,35 @@ function templateBindings(quasis) {
     if (tag && pending !== null && !tag.attrs.has(pending.toLowerCase())) tag.attrs.set(pending.toLowerCase(), '');
     pending = null;
   };
-  /** The tag just closed with `>`: open or close an inert region. */
+  /** The tag just closed with `>`: push or pop it on the stack of open elements. */
   const closeTag = () => {
     const tagName = (tag?.name ?? '').toLowerCase();
     const closing = tagName.startsWith('/');
     const bare = closing ? tagName.slice(1) : tagName;
-    if (inert) {
-      if (bare === inert.name) inert.depth += closing ? -1 : 1;
-      if (inert.depth === 0) inert = null;
+    if (closing) {
+      raw = false;
+      // An end tag closes its element and whatever was left open inside it.
+      const at = open.map((e) => e.name).lastIndexOf(bare);
+      if (at !== -1) open.length = at;
       return;
     }
-    if (closing || !tag) return;
+    if (!tag || !bare || VOID_ELEMENTS.has(bare)) return;
+    const parent = open.at(-1)?.place ?? null;
     const editable = tag.attrs.get('contenteditable');
-    if (INERT_CONTENT.has(bare)) inert = { name: bare, place: /** @type {Place} */ (bare), depth: 1 };
-    // A bound contenteditable is decided at run time; only a static one opens the region.
-    else if (editable !== undefined && !VOID_ELEMENTS.has(bare) && !tag.bound.has('contenteditable') && editable.toLowerCase() !== 'false') inert = { name: bare, place: 'contenteditable', depth: 1 };
+    /** @type {Place | null} */
+    let place = parent;
+    if (parent === 'template' || bare === 'template') place = 'template';
+    else if (bare === 'textarea') place = 'textarea';
+    else if (tag.bound.has('contenteditable')) place = null;
+    else if (editable !== undefined) place = editable.toLowerCase() === 'false' ? null : 'contenteditable';
+    if (bare === 'textarea') raw = true;
+    open.push({ name: bare, place });
   };
   quasis.forEach((text, q) => {
     for (let i = 0; i < text.length; i++) {
       const c = text[i];
       if (mode === 'text') {
-        if (inert?.name === 'textarea') {
+        if (raw) {
           if (text.slice(i, i + 10).toLowerCase() === '</textarea') { mode = 'tagname'; tag = { name: '', attrs: new Map(), names: [], bound: new Set() }; }
         } else if (text.startsWith('<!--', i)) { mode = 'comment'; i += 3; }
         else if (c === '<' && /[a-z/]/i.test(text[i + 1] ?? '')) { mode = 'tagname'; tag = { name: '', attrs: new Map(), names: [], bound: new Set() }; }
@@ -260,13 +271,14 @@ function templateBindings(quasis) {
     let place = 'text';
     if (mode === 'value') place = 'attribute';
     else if (mode === 'comment') place = 'comment';
-    else if (mode === 'tagname' || (mode === 'text' && !inert && /<\/?$/.test(text))) place = 'tag-name';
+    else if (mode === 'tagname' || (mode === 'text' && !raw && /<\/?$/.test(text))) place = 'tag-name';
     else if (mode === 'attrname') place = 'attribute-name';
     // In a tag, a binding followed by a name character or `=` is part of an attribute name.
     else if (mode === 'tag') place = /^[^\s/>]/.test(quasis[q + 1] ?? '') ? 'attribute-name' : 'element';
     // lit does not walk <template>/<textarea> content at all; in a contenteditable element only
     // child content is lost to an edit, parts on a descendant's attributes stay (Codex on #3055).
-    if (inert && place !== 'tag-name' && (inert.place !== 'contenteditable' || place === 'text')) place = inert.place;
+    const region = open.at(-1)?.place ?? null;
+    if (region && place !== 'tag-name' && (region !== 'contenteditable' || place === 'text')) place = region;
     if (mode === 'value' && value) {
       /** @type {Value} */ (value).parts.push(q);
       bindings.push({ index: q, value, place });
