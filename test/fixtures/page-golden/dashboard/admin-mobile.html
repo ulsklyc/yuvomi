@@ -54,7 +54,7 @@
             </div>
           </div>
         </section>
-        <section aria-labelledby="today-cockpit-title" class="today-cockpit" data-program-cap="22" data-program-lead="4" data-program-shopping="1" data-program-total="30" data-today-stage="phone">
+        <section aria-labelledby="today-cockpit-title" class="today-cockpit" data-program-cap="11" data-program-lead="4" data-program-shopping="1" data-program-total="30" data-today-stage="phone">
           <div class="today-cockpit__grid">
             <div class="today-cockpit__header">
               <span aria-hidden="true" class="module-seal today-cockpit__seal">
@@ -118,7 +118,7 @@
                   </span>
                 </div>
               </div>
-              <button aria-controls="today-cockpit-more" aria-expanded="false" aria-label="Ganzen Tag zeigen" class="today-timeline-peek__hit" data-peek-target="task:40" data-today-more data-today-peek id="today-cockpit-peek" type="button">
+              <button aria-controls="today-cockpit-more" aria-expanded="false" aria-label="Ganzen Tag zeigen" class="today-timeline-peek__hit" data-peek-target="reminder:12" data-today-more data-today-peek id="today-cockpit-peek" type="button">
               </button>
             </div>
             <div class="today-cockpit__rows">
@@ -371,6 +371,8 @@
                   </span>
                 </span>
               </a>
+            </div>
+            <div class="today-cockpit__rows today-cockpit__rows--more" hidden id="today-cockpit-more">
               <a class="today-cockpit-card today-cockpit-card--event" data-object-id="12" data-object-kind="reminder" data-route="/calendar" href="/calendar">
                 <span class>
                   <span class="module-seal today-cockpit-card__icon">
@@ -611,14 +613,16 @@
                   </span>
                 </span>
               </a>
-              <button aria-controls="today-cockpit-overdue" aria-expanded="false" class="today-cockpit-card today-cockpit-card--group today-cockpit-card--task" data-today-overdue type="button">
-                <span class="module-seal today-cockpit-card__icon">
-                  <svg aria-hidden="true" class="module-glyph" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6" viewBox="0 0 24 24" width="24">
-                    <rect height="17" rx="4.5" width="17" x="3.5" y="3.5">
-                    </rect>
-                    <path d="m8 12.3 2.8 2.8 5.6-5.6">
-                    </path>
-                  </svg>
+              <a class="today-cockpit-card today-cockpit-card--task" data-route="/tasks?due=today" href="/tasks?due=today">
+                <span class>
+                  <span class="module-seal today-cockpit-card__icon">
+                    <svg aria-hidden="true" class="module-glyph" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6" viewBox="0 0 24 24" width="24">
+                      <rect height="17" rx="4.5" width="17" x="3.5" y="3.5">
+                      </rect>
+                      <path d="m8 12.3 2.8 2.8 5.6-5.6">
+                      </path>
+                    </svg>
+                  </span>
                 </span>
                 <span class="today-cockpit-card__body">
                   <strong class="today-cockpit-card__value">
@@ -627,92 +631,8 @@
                   <span class="today-cockpit-card__sub">
                     Aufgaben
                   </span>
-                  <span class="sr-only">
-                    , child, member, Admin
-                  </span>
                 </span>
-                <span aria-hidden="true" class="today-cockpit-card__trail">
-                  <span class="avatar-stack">
-                    <span class="avatar-stack__item" style="width: 24px; height: 24px; font-size: 11px; background-color: rgb(217, 119, 6); color: var(--color-ink-on-bright);" title="child">
-                      CH
-                    </span>
-                    <span class="avatar-stack__item" style="width: 24px; height: 24px; font-size: 11px; background-color: rgb(5, 150, 105); color: var(--color-ink-on-bright);" title="member">
-                      ME
-                    </span>
-                    <span class="avatar-stack__item" style="width: 24px; height: 24px; font-size: 11px; background-color: rgb(219, 39, 119); color: var(--color-text-on-accent);" title="Admin">
-                      A
-                    </span>
-                  </span>
-                  <i class="icon-sm today-cockpit__more-icon" data-lucide="chevron-down">
-                  </i>
-                </span>
-              </button>
-              <div class="today-cockpit__rows today-cockpit__rows--group today-cockpit__rows--more" hidden id="today-cockpit-overdue">
-                <button class="today-cockpit-card today-cockpit-card--task" data-object-id="26" data-object-kind="task" data-route="/tasks" type="button">
-                  <span aria-hidden="true" class="seal-pair">
-                    <span class="module-seal today-cockpit-card__icon">
-                      <svg aria-hidden="true" class="module-glyph" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6" viewBox="0 0 24 24" width="24">
-                        <rect height="17" rx="4.5" width="17" x="3.5" y="3.5">
-                        </rect>
-                        <path d="m8 12.3 2.8 2.8 5.6-5.6">
-                        </path>
-                      </svg>
-                    </span>
-                    <span class="seal-pair__who" style="background-color: rgb(217, 119, 6); color: var(--color-ink-on-bright);">
-                      <span class="sr-only">
-                        child
-                      </span>
-                      <span aria-hidden="true">
-                        CH
-                      </span>
-                    </span>
-                  </span>
-                  <span class="today-cockpit-card__body">
-                    <strong class="today-cockpit-card__value">
-                      goldkiwi task assigned three
-                    </strong>
-                    <span class="today-cockpit-card__sub">
-                      Aufgabe
-                    </span>
-                    <span class="sr-only">
-                      , child
-                    </span>
-                  </span>
-                </button>
-                <button class="today-cockpit-card today-cockpit-card--task" data-object-id="11" data-object-kind="task" data-route="/tasks" type="button">
-                  <span aria-hidden="true" class="seal-pair">
-                    <span class="module-seal today-cockpit-card__icon">
-                      <svg aria-hidden="true" class="module-glyph" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6" viewBox="0 0 24 24" width="24">
-                        <rect height="17" rx="4.5" width="17" x="3.5" y="3.5">
-                        </rect>
-                        <path d="m8 12.3 2.8 2.8 5.6-5.6">
-                        </path>
-                      </svg>
-                    </span>
-                    <span class="seal-pair__who" style="background-color: rgb(217, 119, 6); color: var(--color-ink-on-bright);">
-                      <span class="sr-only">
-                        child
-                      </span>
-                      <span aria-hidden="true">
-                        CH
-                      </span>
-                    </span>
-                  </span>
-                  <span class="today-cockpit-card__body">
-                    <strong class="today-cockpit-card__value">
-                      golden.task.overdue
-                    </strong>
-                    <span class="today-cockpit-card__sub">
-                      Aufgabe
-                    </span>
-                    <span class="sr-only">
-                      , child
-                    </span>
-                  </span>
-                </button>
-              </div>
-            </div>
-            <div class="today-cockpit__rows today-cockpit__rows--more" hidden id="today-cockpit-more">
+              </a>
               <a class="today-cockpit-card today-cockpit-card--waste" data-route="/waste?type=1&amp;date=2026-03-11" href="/waste?type=1&amp;date=2026-03-11">
                 <span class>
                   <span class="module-seal today-cockpit-card__icon">
@@ -947,9 +867,9 @@
                 </i>
               </a>
             </div>
-            <button aria-controls="today-cockpit-more" aria-expanded="false" class="today-cockpit__more today-cockpit__more--link today-cockpit__more--row" data-less-label="Weniger anzeigen" data-more-label="+9 weitere heute" data-today-more type="button">
+            <button aria-controls="today-cockpit-more" aria-expanded="false" class="today-cockpit__more today-cockpit__more--link today-cockpit__more--row" data-less-label="Weniger anzeigen" data-more-label="+20 weitere heute" data-today-more type="button">
               <span>
-                +9 weitere heute
+                +20 weitere heute
               </span>
               <i aria-hidden="true" class="icon-sm today-cockpit__more-icon" data-lucide="chevron-down">
               </i>

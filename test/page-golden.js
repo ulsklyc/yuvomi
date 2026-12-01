@@ -20,6 +20,11 @@
  *   - Clock, chance, zone, locale: `frozenNow` of the harness (Date frozen at
  *     FROZEN_NOW, seeded Math.random and randomUUID, Intl locale), zone
  *     Europe/Berlin, the app language from `locale`.
+ *   - Font: every element is drawn in Liberation Sans (the copy under
+ *     public/vendor/pdfjs/standard_fonts/, same origin, so the app's CSP lets
+ *     it load), see `pinFont`. A page turns some measurements into markup
+ *     (the overview's phone stage draws as many rows as fit above the fold),
+ *     and the default fonts of macOS and of the Linux runner differ.
  *   - Router context: what the router hands a page and sets before the first
  *     render, done the same way (see `prepareRouterContext` in the page):
  *     the user from `auth.me()`, date and time format, week start and display
@@ -159,6 +164,29 @@ export function serializeDocument() {
 
   walkAll(document.body.childNodes, 0);
   return `${lines.join('\n')}\n`;
+}
+
+/** The pinned font, regular and bold, as the test server serves it. */
+export const PIN_FONT = {
+  regular: '/vendor/pdfjs/standard_fonts/LiberationSans-Regular.ttf',
+  bold: '/vendor/pdfjs/standard_fonts/LiberationSans-Bold.ttf',
+};
+
+/**
+ * Draws every element of the document in the pinned font, loaded before it
+ * returns. A constructed stylesheet, because the app's CSP refuses an inline
+ * one; it is not part of the DOM and so not of the master. Runs in the page.
+ * @param {string} regularUrl
+ * @param {string} boldUrl
+ */
+export async function pinFont(regularUrl, boldUrl) {
+  const family = 'yuvomi-golden-pin';
+  for (const [url, weight] of [[regularUrl, '400'], [boldUrl, '700']]) {
+    document.fonts.add(await new FontFace(family, `url(${url})`, { weight }).load());
+  }
+  const sheet = new CSSStyleSheet();
+  sheet.replaceSync(`*, *::before, *::after { font-family: '${family}' !important; }`);
+  document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet];
 }
 
 /**

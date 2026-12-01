@@ -32,7 +32,7 @@ import puppeteer from 'puppeteer';
 import { launchBrowser } from '../scripts/lib/chrome-executable.js';
 import { startGoldenServer, FROZEN_NOW } from './golden-server.js';
 import { openComponentPage } from './component-harness.js';
-import { serializeDocument, prepareRouterContext, SETTLE_QUIET_MS, SETTLE_LIMIT_MS, SETTLE_STABLE_MS } from './page-golden.js';
+import { serializeDocument, prepareRouterContext, pinFont, PIN_FONT, SETTLE_QUIET_MS, SETTLE_LIMIT_MS, SETTLE_STABLE_MS } from './page-golden.js';
 import { DEVICES } from './document-guards-harness.js';
 
 // The page-side `import(path)` calls are browser URLs, but test:db-isolation
@@ -102,8 +102,11 @@ function cookiesOf(role) {
  * Draws one state in a fresh page and returns its master text.
  * @param {PageSpec} spec
  * @param {State} state
+ * @param {{ systemFonts?: Record<string, string> }} [opts] `systemFonts`: the
+ *   browser's generic font families (CDP Page.setFontFamilies), to stand in
+ *   for a machine with other default fonts
  */
-export async function drawState(spec, state) {
+export async function drawState(spec, state, { systemFonts } = {}) {
   const context = await browser.createBrowserContext();
   try {
     const components = await openComponentPage(
@@ -111,6 +114,7 @@ export async function drawState(spec, state) {
       { locale: LOCALE, device: state.device ?? 'desktop', frozenNow: FROZEN_NOW },
     );
     const { page } = components;
+    if (systemFonts) await (await page.createCDPSession()).send('Page.setFontFamilies', { fontFamilies: systemFonts });
     for (const [method, path, body, status] of state.stubs ?? []) components.stub(method, path, body, status);
     // The page lays out at the width of the device it names: a phone state
     // that lays out at Chromium's default 980 px draws the wide stage.
@@ -134,6 +138,7 @@ export async function drawState(spec, state) {
       // purpose or not at all. Same markers as document-guards-harness.js.
       localStorage.setItem('yuvomi-onboarded', '1');
       localStorage.setItem('yuvomi-dash-customize-hint', '1');
+      await (${pinFont.toString()})(${JSON.stringify(PIN_FONT.regular)}, ${JSON.stringify(PIN_FONT.bold)});
       window.__goldenLastChange = performance.now();
       new MutationObserver(() => { window.__goldenLastChange = performance.now(); })
         .observe(document.body, { subtree: true, childList: true, attributes: true, characterData: true });
@@ -304,6 +309,16 @@ test('normaliser: a measured custom property is masked, a fixed length is not', 
 test('normaliser: a different text on one side is a different master', async () => {
   const [asString, withLit] = await drawBothWays({ litText: 'Bread' });
   assert.notEqual(withLit, asString);
+});
+
+test('font: a machine with other default fonts draws the same master', { skip: UPDATE }, async () => {
+  // The phone stage measures how many rows fit above the fold
+  // (measurePhoneProgram); the macOS and the Linux defaults differ by a row.
+  const other = 'Verdana';
+  const text = await drawState(PAGES.dashboard, PAGES.dashboard.states['admin-mobile'], {
+    systemFonts: { standard: other, serif: other, sansSerif: other, fixed: other },
+  });
+  assertSameMaster(text, readFileSync(new URL('dashboard/admin-mobile.html', FIXTURE_DIR), 'utf8'), 'dashboard/admin-mobile with other system fonts');
 });
 
 test('setup: no request of the seed ran into a rate limit', () => {
