@@ -618,7 +618,7 @@ test('every page names the alreadyDeletedReason of its manager, once per manager
   const { withoutCommentsKeepingLines } = await import('./source-text.js');
   const dir = new URL('../public/pages/', import.meta.url);
   const found = [];
-  for (const file of readdirSync(dir).filter((f) => f.endsWith('.js'))) {
+  for (const file of readdirSync(dir).filter((f) => /\.(js|ts)$/.test(f))) {
     const page = withoutCommentsKeepingLines(readFileSync(new URL(file, dir), 'utf8'));
     for (const m of page.matchAll(/alreadyDeletedReason:\s*'([^']+)'/g)) found.push(`${file}: ${m[1]}`);
   }
@@ -808,7 +808,7 @@ test('numericKeys: only the managers keyed by row ids switch it on (pantry and i
   const { withoutCommentsKeepingLines } = await import('./source-text.js');
   const dir = new URL('../public/pages/', import.meta.url);
   const found = [];
-  for (const file of readdirSync(dir).filter((f) => f.endsWith('.js'))) {
+  for (const file of readdirSync(dir).filter((f) => /\.(js|ts)$/.test(f))) {
     const page = withoutCommentsKeepingLines(readFileSync(new URL(file, dir), 'utf8'));
     for (const m of page.matchAll(/basePath:\s*'([^']+)'[\s\S]*?\}\);/g)) {
       if (/numericKeys:\s*true/.test(m[0])) found.push(`${file}: ${m[1]}`);

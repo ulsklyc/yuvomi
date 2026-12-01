@@ -227,7 +227,7 @@ test('R23: kein rohes formatDate/toLocaleDateString ausserhalb der Datums-Bauste
     for (const name of readdirSync(dir)) {
       const full = path.join(dir, name);
       if (statSync(full).isDirectory()) { if (name !== 'vendor') walk(full); continue; }
-      if (name.endsWith('.js')) files.push(full);
+      if (/\.(js|ts)$/.test(name)) files.push(full);
     }
   };
   walk(path.join(root, 'public'));

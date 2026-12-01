@@ -244,7 +244,7 @@ test('kein Markup greift die entfallene Eyebrow-Klasse wieder auf', () => {
     for (const entry of readdirSync(new URL(dir, import.meta.url), { withFileTypes: true })) {
       const path = `${dir}${entry.name}`;
       if (entry.isDirectory()) { walk(`${path}/`); continue; }
-      if (!entry.name.endsWith('.js')) continue;
+      if (!/\.(js|ts)$/.test(entry.name)) continue;
       if (/\bu-eyebrow\b/.test(readFileSync(new URL(path, import.meta.url), 'utf8'))) offenders.push(path);
     }
   };
@@ -282,7 +282,7 @@ test('die Kopf-Titelrolle ist nicht frei adressierbar (u-toolbar-title bleibt en
     for (const entry of readdirSync(new URL(dir, import.meta.url), { withFileTypes: true })) {
       const path = `${dir}${entry.name}`;
       if (entry.isDirectory()) { walk(`${path}/`); continue; }
-      if (!entry.name.endsWith('.js')) continue;
+      if (!/\.(js|ts)$/.test(entry.name)) continue;
       if (/\bu-toolbar-title\b/.test(readFileSync(new URL(path, import.meta.url), 'utf8'))) offenders.push(path);
     }
   };
@@ -443,7 +443,7 @@ test('kein sichtbarer Titel wiederholt den Namen eines Tabs seiner eigenen Leist
   // stehen nicht als Liste im Test.
   const readPublic = (path) => readFileSync(new URL(`../public${path}`, import.meta.url), 'utf8');
   const pageFiles = readdirSync(new URL('../public/pages/', import.meta.url))
-    .filter((name) => name.endsWith('.js'));
+    .filter((name) => /\.(js|ts)$/.test(name));
 
   const failures = [];
   let barsSeen = 0;
@@ -540,7 +540,7 @@ test('kein sichtbarer Titel wiederholt den Namen des gewählten Eintrags einer A
   // Dateiname noch Helfername, weder `role` noch Elementtyp.
   const readPublic = (path) => readFileSync(new URL(`../public${path}`, import.meta.url), 'utf8');
   const pageFiles = readdirSync(new URL('../public/pages/', import.meta.url))
-    .filter((name) => name.endsWith('.js'));
+    .filter((name) => /\.(js|ts)$/.test(name));
 
   // Ein Titel-Slot ist, was die Shell als Titel setzt (.page-toolbar__title,
   // .panel-head__title) oder was als Überschrift ausgezeichnet ist. sr-only
@@ -1082,7 +1082,7 @@ test('R21: die Metazeile ist eine Rolle - Footnote 13, kein Modul setzt eine eig
   const PUBLIC = new URL('../', STYLES_DIR);
   const jsFiles = (dir) => readdirSync(new URL(dir, PUBLIC), { withFileTypes: true }).flatMap((e) => {
     if (e.isDirectory()) return e.name === 'vendor' ? [] : jsFiles(`${dir}${e.name}/`);
-    return e.name.endsWith('.js') ? [`${dir}${e.name}`] : [];
+    return /\.(js|ts)$/.test(e.name) ? [`${dir}${e.name}`] : [];
   });
   for (const file of jsFiles('')) {
     const src = readFileSync(new URL(file, PUBLIC), 'utf8');

@@ -1998,7 +1998,7 @@ test('A2 P1-2: in jedem Dialogfuss steht Loeschen am Anfang, Abbrechen und Prima
       if (name === 'vendor' || name === 'locales') continue;
       const path = join(dir, name);
       if (statSync(path).isDirectory()) walk(path);
-      else if (name.endsWith('.js')) files.push(path);
+      else if (/\.(js|ts)$/.test(name)) files.push(path);
     }
   };
   walk(join(root, 'public'));
