@@ -9,6 +9,9 @@ render(html`<p title=${esc(name)}></p>`, document.body); // esc-2
 render(html`<ul>${items.map((i) => html`<li>${esc(i)}</li>`)}</ul>`, document.body); // esc-3
 render(html`<p>${utils.esc(name)}</p>`, document.body); // esc-4
 render(html`<p>${name ? esc(name) : ''}</p>`, document.body); // esc-5
+// A function that stands before the alias it uses (Codex on #3045).
+export function before() { return lateHtml`<p>${esc(name)}</p>`; } // esc-8
+const lateHtml = html;
 
 // Silent: esc() outside a template (a string for a string API), the value bound raw, esc()
 // inside a handler in a binding (a string built at click time).

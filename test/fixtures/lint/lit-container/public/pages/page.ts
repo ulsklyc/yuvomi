@@ -40,3 +40,8 @@ class Both {
   fill() { this.body.append(document.createElement('i')); } // container-8
 }
 void Drawn; void Plain; void Both;
+// A function that stands before the alias it uses (Codex on #3045).
+const late = document.createElement('div');
+export function before() { lateDraw(html`<p>f</p>`, late); }
+const lateDraw = draw;
+late.append(document.createElement('i')); // container-11

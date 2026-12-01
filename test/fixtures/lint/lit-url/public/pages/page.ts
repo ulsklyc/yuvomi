@@ -34,7 +34,14 @@ export const red = [
   h`<a href="${safeUrl(link.name)} javascript:alert(1)">x</a>`, // url-26
   h`<a href="ja\nva${link.url}">x</a>`, // url-27
   h`<a href="javascript:${link.name}">x</a>`, // url-28
+  svg`<a><animate attributeName="href" values=${safeUrl(link.url)} dur="1s"></animate></a>`, // url-29
 ];
+
+// A function that stands before the alias it uses, and a parameter that shadows safeUrl (Codex on #3045).
+export function before(target: string) { return lateTag`<a href=${target}>x</a>`; } // url-30
+export function chained(target: string) { const inner = lateTag; return inner`<a href=${target}>x</a>`; } // url-32
+const lateTag = h;
+export function shadowed(safeUrl: (v: string) => string, target: string) { return h`<a href=${safeUrl(target)}>x</a>`; } // url-31
 
 function fakeSafeUrl(value: string) { return value; }
 declare const other: { safeUrl: (v: string) => string };
@@ -61,4 +68,6 @@ export const silent = [
   h`<a href="${safeUrl(link.icon)} ">x</a>`,
   h`<a href="https://example.test/${link.name}">x</a>`,
   h`<a href="mailto:${link.name}">x</a>`,
+  svg`<a><animate attributeName="href" to=${safeUrl(link.url)} dur="1s"></animate></a>`,
+  svg`<a><animate attributeName="opacity" values=${link.name} dur="1s"></animate></a>`,
 ];

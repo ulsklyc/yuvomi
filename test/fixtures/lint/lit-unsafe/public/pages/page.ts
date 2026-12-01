@@ -19,6 +19,9 @@ export const sinks = [
   html`<p title=${text} .textContent=${text}></p>`,
   html`<p>.innerHTML=${text}</p>`,
 ];
+// A function that stands before the alias it uses (Codex on #3045).
+export function before(v: string) { return lateHtml`<div .innerHTML=${v}></div>`; } // unsafe-18
+const lateHtml = html;
 
 // Silent: the names as strings, a local function called unsafeHTML, lit's safe directives.
 const word = 'unsafeHTML';

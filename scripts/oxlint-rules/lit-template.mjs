@@ -33,8 +33,12 @@
  *          path, query or fragment may follow it directly (`${safeUrl(x)}:y` or `\t:y` makes a
  *          scheme of a relative "javascript"); static text before a binding must decide the
  *          scheme, by an allowlist (http, https, mailto, tel, or a relative start), never by a
- *          pattern of bad schemes (`java${x}`, `jav\tascript:`, `&#106;ava` are red); a second binding right after safeUrl() is red; srcset; the to/values/from/by of
- *          an <set>/<animate> whose static attributeName is href, before or after it.
+ *          pattern of bad schemes (`java${x}`, `jav\tascript:`, `&#106;ava` are red); a second binding right after safeUrl() is red; srcset; the to/from/by of
+ *          an <set>/<animate> whose static attributeName is href, before or after it, and
+ *          its values (a list of URLs, red like srcset). safeUrl() counts only where the name
+ *          resolves to the module's import, not to a parameter or local of the same name.
+ *          Every check waits for the end of the file: an alias declared after the function that
+ *          uses it (`function f() { return h`...`; } const h = html;`) is known by then.
  *          LIT-CONTAINER compares elements, not spellings: the root of the expression resolves
  *          through scope analysis to its variable, `this` to its class; a computed member
  *          (`el['textContent']`) is a writer, an insertion beside it (beforebegin, afterend) not.
@@ -219,6 +223,41 @@ function followAlias(node, names) {
   else if (isRender(node.init, names)) names.render.add(node.id.name);
 }
 
+/**
+ * Every alias of the file, whatever the order: a declarator may name an alias declared later.
+ * Repeated until nothing new turns up, so chains resolve as well.
+ * @param {any[]} declarators @param {LitNames} names
+ */
+function resolveAliases(declarators, names) {
+  let size = -1;
+  while (size !== names.tags.size + names.render.size) {
+    size = names.tags.size + names.render.size;
+    for (const declarator of declarators) followAlias(declarator, names);
+  }
+}
+
+/**
+ * The checks of a rule wait for Program:exit, when resolveAliases has seen every alias (Codex on
+ * #3045: a function before `const h = html` was checked while `h` was still unknown).
+ * @param {() => LitNames} names
+ */
+function deferred(names) {
+  /** @type {any[]} */
+  const declarators = [];
+  /** @type {(() => void)[]} */
+  const checks = [];
+  return {
+    /** @param {any} node */
+    alias(node) { declarators.push(node); },
+    /** @param {() => void} check */
+    later(check) { checks.push(check); },
+    run() {
+      resolveAliases(declarators, names());
+      for (const check of checks) check();
+    },
+  };
+}
+
 /** @param {any} node @param {Set<string>} locals @param {Set<string>} namespaces @param {(name: string) => boolean} exported */
 const isLitName = (node, locals, namespaces, exported) => (node.type === 'Identifier' && locals.has(node.name))
   || (node.type === 'MemberExpression' && !node.computed && node.object.type === 'Identifier' && namespaces.has(node.object.name) && exported(node.property.name));
@@ -256,15 +295,18 @@ export const litUnsafe = {
     let names = litNames({ body: [] });
     /** @type {{ spec: any, local: string }[]} */
     const ownExports = [];
+    const defer = deferred(() => names);
     return {
       Program(/** @type {any} */ node) { names = litNames(node); },
-      VariableDeclarator(/** @type {any} */ node) { followAlias(node, names); },
+      VariableDeclarator(/** @type {any} */ node) { defer.alias(node); },
       TaggedTemplateExpression(/** @type {any} */ node) {
-        if (!isTemplate(node, names)) return;
-        // Anywhere in the value: `.innerHTML="<b>${x}</b>"` hands the whole string to innerHTML.
-        for (const { index, value } of templateBindings(templateStrings(node))) {
-          if (value && HTML_SINK.test(value.attr)) report(node.quasi.expressions[index], `a binding to ${value.attr}`);
-        }
+        defer.later(() => {
+          if (!isTemplate(node, names)) return;
+          // Anywhere in the value: `.innerHTML="<b>${x}</b>"` hands the whole string to innerHTML.
+          for (const { index, value } of templateBindings(templateStrings(node))) {
+            if (value && HTML_SINK.test(value.attr)) report(node.quasi.expressions[index], `a binding to ${value.attr}`);
+          }
+        });
       },
       ImportDeclaration(/** @type {any} */ node) {
         const source = String(node.source.value);
@@ -280,7 +322,7 @@ export const litUnsafe = {
         if (source && UNSAFE_MODULE.test(source)) { report(node, `re-exporting ${source}`); return; }
         // `export const h = html`: the declaration is the facade.
         for (const declarator of node.declaration?.type === 'VariableDeclaration' ? node.declaration.declarations : []) {
-          if (declarator.init && isLitValue(declarator.init, names)) reportFacade(declarator);
+          defer.later(() => { if (declarator.init && isLitValue(declarator.init, names)) reportFacade(declarator); });
         }
         for (const spec of node.specifiers ?? []) {
           const local = spec.local.name ?? spec.local.value;
@@ -290,9 +332,10 @@ export const litUnsafe = {
         }
       },
       ExportDefaultDeclaration(/** @type {any} */ node) {
-        if (isLitValue(node.declaration, names)) reportFacade(node);
+        defer.later(() => { if (isLitValue(node.declaration, names)) reportFacade(node); });
       },
       'Program:exit'() {
+        defer.run();
         for (const { spec, local } of ownExports) {
           if (names.tags.has(local) || names.render.has(local) || names.namespaces.has(local)) reportFacade(spec);
         }
@@ -310,55 +353,74 @@ export const litUrl = {
   create(/** @type {any} */ context) {
     /** @type {LitNames} */
     let names = litNames({ body: [] });
-    /** @param {any} expression */
-    const isSafeUrl = (expression) => expression.type === 'CallExpression' && expression.callee.type === 'Identifier' && names.safeUrl.has(expression.callee.name);
+    /**
+     * A call of the imported safeUrl(): the name must resolve to the module scope, where the
+     * import lives, not to a parameter or local that shadows it (Codex on #3045).
+     * @param {any} expression
+     */
+    const isSafeUrl = (expression) => {
+      const callee = expression.type === 'CallExpression' ? expression.callee : null;
+      if (callee?.type !== 'Identifier' || !names.safeUrl.has(callee.name)) return false;
+      for (let scope = context.sourceCode.getScope(callee); scope; scope = scope.upper) {
+        if (scope.set.has(callee.name)) return scope.type === 'module';
+      }
+      return false;
+    };
+    const defer = deferred(() => names);
+    /** @param {any} node */
+    const check = (node) => {
+      if (!isTemplate(node, names)) return;
+      const expressions = node.quasi.expressions;
+      /** @param {number} index @param {string} message */
+      const report = (index, message) => context.report({ node: expressions[index], message: `LIT-URL: ${message}` });
+      /** @type {Set<Value>} */
+      const seen = new Set();
+      for (const { value } of templateBindings(templateStrings(node))) {
+        if (!value || seen.has(value)) continue;
+        seen.add(value);
+        const bound = /** @type {number[]} */ (value.parts.filter((p) => typeof p === 'number'));
+        if (HANDLER_ATTRIBUTE.test(value.attr)) {
+          for (const i of bound) report(i, `a value bound to the handler attribute ${value.attr} is code from a string; bind the function as an event (@${value.attr.slice(2)}=\${fn}).`);
+          continue;
+        }
+        if (LIST_ATTRIBUTE.test(value.attr)) {
+          for (const i of bound) report(i, `${value.attr.replace(/^\./, '')} is a list of URLs, which safeUrl() cannot check as one; bind src through safeUrl() instead.`);
+          continue;
+        }
+        const animated = ANIMATION_VALUE.test(value.attr) && ANIMATED_HREF.test(value.tag.attrs.get('attributename') ?? '');
+        if (animated && /^values$/i.test(value.attr)) {
+          for (const i of bound) report(i, 'values of an animation on href is a list of URLs (separated by ;), which safeUrl() cannot check as one; bind to= through safeUrl() instead.');
+          continue;
+        }
+        if (!URL_ATTRIBUTE.test(value.attr) && !animated) continue;
+        // The start of the value decides the scheme: a binding there, or static text before it.
+        const parts = value.parts;
+        const first = parts.findIndex((p) => typeof p === 'number' || p.trim() !== '');
+        const start = parts[first];
+        if (typeof start === 'string') {
+          const next = parts[first + 1];
+          const prefix = start.trimStart();
+          const decided = FIXED_SCHEME.test(prefix) || RELATIVE_START.test(prefix);
+          if (typeof next === 'number' && !decided) report(next, `the static text "${start.trim()}" before this binding does not fix the scheme of ${value.attr.replace(/^\./, '')} (only http:, https:, mailto:, tel: or a path, query or fragment do, written out plainly); the value can finish it (javascript:). Build the whole URL and bind it once through safeUrl().`);
+          continue;
+        }
+        if (start === undefined) continue;
+        if (!isSafeUrl(expressions[start])) {
+          report(start, `lit sets ${value.attr.replace(/^\./, '')} as it is and does not filter javascript: - pass the value through safeUrl() imported from utils/safe-url.ts.`);
+          continue;
+        }
+        const after = parts[first + 1];
+        const following = typeof after === 'string' && after.trim() === '' ? parts[first + 2] : after;
+        // safeUrl('') is '', so a second binding would choose the scheme.
+        if (typeof following === 'number') report(following, 'a second binding in the same URL value can choose the scheme (safeUrl() of an empty value is empty); build the whole URL first and bind it once through safeUrl().');
+        else if (typeof after === 'string' && after.trim() !== '' && !SAFE_SUFFIX.test(after)) report(start, `safeUrl() checks only its own value, and the static text "${after}" after it can turn a relative URL into a scheme (javascript + :alert(1)); bind the whole URL through safeUrl(), or follow it directly with a path, query or fragment.`);
+      }
+    };
     return {
       Program(/** @type {any} */ node) { names = litNames(node); },
-      VariableDeclarator(/** @type {any} */ node) { followAlias(node, names); },
-      TaggedTemplateExpression(/** @type {any} */ node) {
-        if (!isTemplate(node, names)) return;
-        const expressions = node.quasi.expressions;
-        /** @param {number} index @param {string} message */
-        const report = (index, message) => context.report({ node: expressions[index], message: `LIT-URL: ${message}` });
-        /** @type {Set<Value>} */
-        const seen = new Set();
-        for (const { value } of templateBindings(templateStrings(node))) {
-          if (!value || seen.has(value)) continue;
-          seen.add(value);
-          const bound = /** @type {number[]} */ (value.parts.filter((p) => typeof p === 'number'));
-          if (HANDLER_ATTRIBUTE.test(value.attr)) {
-            for (const i of bound) report(i, `a value bound to the handler attribute ${value.attr} is code from a string; bind the function as an event (@${value.attr.slice(2)}=\${fn}).`);
-            continue;
-          }
-          if (LIST_ATTRIBUTE.test(value.attr)) {
-            for (const i of bound) report(i, `${value.attr.replace(/^\./, '')} is a list of URLs, which safeUrl() cannot check as one; bind src through safeUrl() instead.`);
-            continue;
-          }
-          const animated = ANIMATION_VALUE.test(value.attr) && ANIMATED_HREF.test(value.tag.attrs.get('attributename') ?? '');
-          if (!URL_ATTRIBUTE.test(value.attr) && !animated) continue;
-          // The start of the value decides the scheme: a binding there, or static text before it.
-          const parts = value.parts;
-          const first = parts.findIndex((p) => typeof p === 'number' || p.trim() !== '');
-          const start = parts[first];
-          if (typeof start === 'string') {
-            const next = parts[first + 1];
-            const prefix = start.trimStart();
-            const decided = FIXED_SCHEME.test(prefix) || RELATIVE_START.test(prefix);
-            if (typeof next === 'number' && !decided) report(next, `the static text "${start.trim()}" before this binding does not fix the scheme of ${value.attr.replace(/^\./, '')} (only http:, https:, mailto:, tel: or a path, query or fragment do, written out plainly); the value can finish it (javascript:). Build the whole URL and bind it once through safeUrl().`);
-            continue;
-          }
-          if (start === undefined) continue;
-          if (!isSafeUrl(expressions[start])) {
-            report(start, `lit sets ${value.attr.replace(/^\./, '')} as it is and does not filter javascript: - pass the value through safeUrl() imported from utils/safe-url.ts.`);
-            continue;
-          }
-          const after = parts[first + 1];
-          const following = typeof after === 'string' && after.trim() === '' ? parts[first + 2] : after;
-          // safeUrl('') is '', so a second binding would choose the scheme.
-          if (typeof following === 'number') report(following, 'a second binding in the same URL value can choose the scheme (safeUrl() of an empty value is empty); build the whole URL first and bind it once through safeUrl().');
-          else if (typeof after === 'string' && after.trim() !== '' && !SAFE_SUFFIX.test(after)) report(start, `safeUrl() checks only its own value, and the static text "${after}" after it can turn a relative URL into a scheme (javascript + :alert(1)); bind the whole URL through safeUrl(), or follow it directly with a path, query or fragment.`);
-        }
-      },
+      VariableDeclarator(/** @type {any} */ node) { defer.alias(node); },
+      TaggedTemplateExpression(/** @type {any} */ node) { defer.later(() => check(node)); },
+      'Program:exit'() { defer.run(); },
     };
   },
 };
@@ -367,21 +429,27 @@ export const litEsc = {
   create(/** @type {any} */ context) {
     /** @type {LitNames} */
     let names = litNames({ body: [] });
+    const defer = deferred(() => names);
     return {
       Program(/** @type {any} */ node) { names = litNames(node); },
-      VariableDeclarator(/** @type {any} */ node) { followAlias(node, names); },
+      VariableDeclarator(/** @type {any} */ node) { defer.alias(node); },
+      'Program:exit'() { defer.run(); },
       CallExpression(/** @type {any} */ node) {
-        if (!usesLit(names) || calleeName(node.callee) !== 'esc') return;
-        const ancestors = context.sourceCode.getAncestors(node);
-        // The nearest lit binding around the call, and no function between them: esc()
-        // inside a handler (`@click=${() => toast(esc(x))}`) builds a string for a string
-        // API at click time, not a value lit draws.
-        const binding = ancestors.findLastIndex((/** @type {any} */ a, /** @type {number} */ i) => a.type === 'TemplateLiteral'
-          && isTemplate(ancestors[i - 1], names) && a.expressions.includes(ancestors[i + 1] ?? node));
-        const inBinding = binding >= 0 && !ancestors.slice(binding + 1).some((/** @type {any} */ a) => /Function/.test(a.type));
-        if (inBinding) context.report({ node, message: 'LIT-ESC: esc() inside a lit binding escapes twice - lit sets text, never markup, so the user sees &amp;. Bind the raw value.' });
+        if (calleeName(node.callee) === 'esc') defer.later(() => checkEsc(node));
       },
     };
+    /** @param {any} node */
+    function checkEsc(node) {
+      if (!usesLit(names)) return;
+      const ancestors = context.sourceCode.getAncestors(node);
+      // The nearest lit binding around the call, and no function between them: esc()
+      // inside a handler (`@click=${() => toast(esc(x))}`) builds a string for a string
+      // API at click time, not a value lit draws.
+      const binding = ancestors.findLastIndex((/** @type {any} */ a, /** @type {number} */ i) => a.type === 'TemplateLiteral'
+        && isTemplate(ancestors[i - 1], names) && a.expressions.includes(ancestors[i + 1] ?? node));
+      const inBinding = binding >= 0 && !ancestors.slice(binding + 1).some((/** @type {any} */ a) => /Function/.test(a.type));
+      if (inBinding) context.report({ node, message: 'LIT-ESC: esc() inside a lit binding escapes twice - lit sets text, never markup, so the user sees &amp;. Bind the raw value.' });
+    }
   },
 };
 
@@ -425,33 +493,39 @@ export const litContainer = {
       if (!owners.has(owner)) owners.set(owner, owners.size);
       return `${owners.get(owner)} ${text(expression)}`;
     };
+    const defer = deferred(() => names);
     return {
       Program(/** @type {any} */ node) { names = litNames(node); },
-      VariableDeclarator(/** @type {any} */ node) { followAlias(node, names); },
-      CallExpression(/** @type {any} */ node) {
-        if (!usesLit(names)) return;
-        if (isRender(node.callee, names) && node.arguments.length >= 2) {
-          containers.add(keyOf(node.arguments[1]));
-          return;
-        }
-        const name = memberName(node.callee);
-        // insertAdjacent*('beforebegin' | 'afterend') writes into the parent, beside the container.
-        const position = node.arguments[0]?.type === 'Literal' ? String(node.arguments[0].value).toLowerCase() : null;
-        if (name?.startsWith('insertAdjacent') && (position === 'beforebegin' || position === 'afterend')) return;
-        if (name && WRITERS.has(name)) writes.push({ node, target: text(node.callee.object), key: keyOf(node.callee.object), what: `${name}()` });
-      },
-      AssignmentExpression(/** @type {any} */ node) {
-        const left = node.left;
-        const name = memberName(left);
-        if (!usesLit(names) || !name) return;
-        if (WRITTEN_PROPERTIES.has(name)) writes.push({ node, target: text(left.object), key: keyOf(left.object), what: `${name} =` });
-      },
+      VariableDeclarator(/** @type {any} */ node) { defer.alias(node); },
+      CallExpression(/** @type {any} */ node) { defer.later(() => call(node)); },
+      AssignmentExpression(/** @type {any} */ node) { defer.later(() => assignment(node)); },
       'Program:exit'() {
+        defer.run();
         for (const { node, target, key, what } of writes) {
           if (!containers.has(key)) continue;
           context.report({ node, message: `LIT-CONTAINER: ${target} is a container of lit's render() and ${what} writes into it as well; lit's parts break on the next render. Give what sits beside lit's content an element of its own.` });
         }
       },
     };
+    /** @param {any} node */
+    function call(node) {
+      if (!usesLit(names)) return;
+      if (isRender(node.callee, names) && node.arguments.length >= 2) {
+        containers.add(keyOf(node.arguments[1]));
+        return;
+      }
+      const name = memberName(node.callee);
+      // insertAdjacent*('beforebegin' | 'afterend') writes into the parent, beside the container.
+      const position = node.arguments[0]?.type === 'Literal' ? String(node.arguments[0].value).toLowerCase() : null;
+      if (name?.startsWith('insertAdjacent') && (position === 'beforebegin' || position === 'afterend')) return;
+      if (name && WRITERS.has(name)) writes.push({ node, target: text(node.callee.object), key: keyOf(node.callee.object), what: `${name}()` });
+    }
+    /** @param {any} node */
+    function assignment(node) {
+      const left = node.left;
+      const name = memberName(left);
+      if (!usesLit(names) || !name) return;
+      if (WRITTEN_PROPERTIES.has(name)) writes.push({ node, target: text(left.object), key: keyOf(left.object), what: `${name} =` });
+    }
   },
 };
