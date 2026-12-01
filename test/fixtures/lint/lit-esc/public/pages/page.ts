@@ -1,6 +1,6 @@
 // LIT-ESC fixture: esc() inside a lit binding escapes twice.
 import { html, render } from 'lit-html';
-import { esc } from '../../utils/html.js';
+import { esc } from '../utils/html.js';
 
 const name = 'Tom & Jerry';
 const items = [name];

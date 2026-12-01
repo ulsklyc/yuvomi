@@ -8,7 +8,7 @@ lit-html is a template library, not a framework: no virtual DOM, no components, 
 
 lit-html parses only the static strings of a template literal as HTML. Every `${...}` is a value: text, an attribute, a property or an event listener. A user's name bound as `${link.name}` is set as text and can never become markup. That replaces `esc()` for everything a template draws (the manager went from 32 `esc(` calls to 0).
 
-Four spellings take that guarantee back. Each is a hard lint rule under `public/**` and sees lit's tags and `render()` under any local name: a named import from `lit-html` or `lit-html/lit-html.js`, a namespace import (`lit.html`), or a `const` alias (`scripts/oxlint-rules/lit-template.mjs`, fixtures under `test/fixtures/lint/lit-*`, `npm run test:lint-baseline`).
+Four spellings take that guarantee back. Each is a hard lint rule under `public/**` and sees lit's tags and `render()` under any local name: a named import from `lit-html` (the package exports no other path to them), a namespace import (`lit.html`), or a `const` alias (`scripts/oxlint-rules/lit-template.mjs`, fixtures under `test/fixtures/lint/lit-*`, `npm run test:lint-baseline`).
 
 | Rule | Red | Do instead |
 |---|---|---|

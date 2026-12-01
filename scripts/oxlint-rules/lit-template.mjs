@@ -20,7 +20,7 @@
  *            file breaks lit's parts on the next render; what sits beside lit's content gets its
  *            own element.
  *          A template is a tagged template whose tag is `html`, `svg` or `mathml` from lit-html
- *          (`lit-html` or `lit-html/lit-html.js`): a named import under any local name, a
+ *          (`lit-html`, the only entry its package exports for them): a named import under any local name, a
  *          namespace import (`lit.html`), or a const alias of either; render() the same way.
  *          A facade that re-exports them is red (LIT-UNSAFE), since it would hide every
  *          template behind it. LIT-URL takes safeUrl() only as imported from utils/safe-url,
@@ -50,7 +50,7 @@ const HTML_SINK = /(?:^|[\s"'])(\.(?:innerHTML|outerHTML)|\.?srcdoc)\s*=\s*["']?
 const UNSAFE_MODULE = /^lit-html\/(?:static\.js|directives\/unsafe-(?:html|svg|mathml)\.js)$/;
 const LIT_MODULE = /^lit-html(?:\/|$)/;
 // The modules that export lit's tags and render(): the package root and its main file.
-const LIT_CORE = /^lit-html(?:\/lit-html\.js)?$/;
+const LIT_CORE = /^lit-html$/;
 const SAFE_URL_MODULE = /(?:^|\/)safe-url(?:\.ts|\.js)?$/;
 const TAG_EXPORTS = new Set(['html', 'svg', 'mathml']);
 const WRITERS = new Set(['replaceChildren', 'append', 'appendChild', 'prepend', 'insertBefore', 'removeChild', 'replaceChild', 'insertAdjacentHTML', 'insertAdjacentElement', 'insertAdjacentText', 'setHTMLUnsafe']);

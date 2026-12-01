@@ -1,6 +1,6 @@
-// The same rule through a namespace import, the main file and a const alias.
+// The same rule through a namespace import, a second named import and a const alias.
 import * as lit from 'lit-html';
-import { html as main } from 'lit-html/lit-html.js';
+import { html as main } from 'lit-html';
 
 const url = 'javascript:alert(1)';
 const tag = lit.html;
