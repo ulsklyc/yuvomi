@@ -9,6 +9,14 @@ import { live } from 'lit-html/directives/live.js';
 export * from 'lit-html/directives/unsafe-html.js'; // unsafe-5
 export { unsafeSVG } from 'lit-html/directives/unsafe-svg.js'; // unsafe-6
 
+const text = '<b>x</b>';
+export const sinks = [
+  html`<div .outerHTML=${text}></div>`, // unsafe-7
+  html`<iframe srcdoc=${text}></iframe>`, // unsafe-8
+  html`<iframe .srcdoc="${text}"></iframe>`, // unsafe-9
+  html`<p title=${text} .textContent=${text}></p>`,
+];
+
 // Silent: the names as strings, a local function called unsafeHTML, lit's safe directives.
 const word = 'unsafeHTML';
 function unsafeLocal(text: string) { return text; }

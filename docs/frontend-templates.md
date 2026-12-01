@@ -12,7 +12,7 @@ Four spellings take that guarantee back. Each is a hard lint rule under `public/
 
 | Rule | Red | Do instead |
 |---|---|---|
-| `LIT-UNSAFE` | `unsafeHTML`, `unsafeSVG`, `unsafeMathML`, `unsafeStatic`, anything from `lit-html/static.js` | bind the value, or build the node and bind it (see "Foreign markup" below) |
+| `LIT-UNSAFE` | `unsafeHTML`, `unsafeSVG`, `unsafeMathML`, `unsafeStatic`, anything from `lit-html/static.js`; a property binding to `innerHTML` or `outerHTML`; `srcdoc` | bind the value, or build the node and bind it (see "Foreign markup" below) |
 | `LIT-URL` | a binding that starts the value of a URL attribute (`href`, `src`, `action`, `formaction`, `xlink:href`, `poster`, ...), quoted or not, attribute or property; any binding to an inline handler attribute (`onclick=${...}`) | `href=${safeUrl(link.url)}`; events as `@click=${fn}` |
 | `LIT-ESC` | `esc()` inside a binding: lit escapes once more, the user sees `&amp;` | bind the raw value |
 | `LIT-CONTAINER` | a second writer (`append`, `replaceChildren`, `insertAdjacentHTML`, `textContent =`, ...) on an element given to `render()` in the same file | give what sits beside lit's content an element of its own |

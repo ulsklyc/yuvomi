@@ -5,8 +5,9 @@
  *          value (text, attribute, property, event). That is the guarantee that replaces esc()
  *          (Phase 3, plan K1), and four spellings take it back:
  *          - LIT-UNSAFE: the directives and statics that parse a string as HTML again
- *            (unsafeHTML, unsafeSVG, unsafeMathML, unsafeStatic, `lit-html/static.js`). They are
- *            innerHTML under another name; Yuvomi has no case for them.
+ *            (unsafeHTML, unsafeSVG, unsafeMathML, unsafeStatic, `lit-html/static.js`), and the
+ *            bindings that do the same (a property binding to innerHTML or outerHTML, `srcdoc`).
+ *            They are innerHTML under another name; Yuvomi has no case for them.
  *          - LIT-URL: lit sets an attribute value as it is and does not filter `javascript:`.
  *            A binding that starts the value of a URL attribute (href, src, action, formaction,
  *            xlink:href, poster, ...) goes through safeUrl() (public/utils/safe-url.ts); a
@@ -32,7 +33,8 @@
 
 const URL_ATTRIBUTES = /(?:^|[\s"'])\.?(href|src|srcset|action|formaction|xlink:href|poster|ping|background|cite|codebase|data|manifest|longdesc|usemap|icon)\s*=\s*["']?$/i;
 const HANDLER_ATTRIBUTE = /(?:^|[\s"'])(on[a-z]+)\s*=\s*["']?$/i;
-const UNSAFE_MODULE = /^lit-html\/(?:static\.js|directives\/unsafe-(?:html|svg|mathml)\.js)$/;
+const HTML_SINK = /(?:^|[\s"'])(\.(?:innerHTML|outerHTML)|\.?srcdoc)\s*=\s*["']?$/i;
+const UNSAFE_MODULE =/^lit-html\/(?:static\.js|directives\/unsafe-(?:html|svg|mathml)\.js)$/;
 const LIT_MODULE = /^lit-html(?:\/|$)/;
 const WRITERS = new Set(['replaceChildren', 'append', 'appendChild', 'prepend', 'insertBefore', 'removeChild', 'replaceChild', 'insertAdjacentHTML', 'insertAdjacentElement', 'insertAdjacentText', 'setHTMLUnsafe']);
 const WRITTEN_PROPERTIES = new Set(['innerHTML', 'outerHTML', 'textContent', 'innerText']);
@@ -70,7 +72,17 @@ export const litUnsafe = {
   create(/** @type {any} */ context) {
     /** @param {any} node @param {string} what */
     const report = (node, what) => context.report({ node, message: `LIT-UNSAFE: ${what} parses a string as HTML again - innerHTML under another name, and the end of lit's guarantee that only template literals become markup. Bind the value (text, attribute, property) or build the node; see docs/frontend-templates.md.` });
+    /** @type {Set<string>} */
+    let tags = new Set();
     return {
+      Program(/** @type {any} */ node) { tags = litNames(node).tags; },
+      TaggedTemplateExpression(/** @type {any} */ node) {
+        if (!isTemplate(node, tags)) return;
+        node.quasi.expressions.forEach((/** @type {any} */ expression, /** @type {number} */ i) => {
+          const sink = HTML_SINK.exec(node.quasi.quasis[i].value.raw);
+          if (sink) report(expression, `a binding to ${sink[1]}`);
+        });
+      },
       ImportDeclaration(/** @type {any} */ node) {
         const source = String(node.source.value);
         if (UNSAFE_MODULE.test(source)) { report(node, `importing ${source}`); return; }

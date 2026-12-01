@@ -1075,10 +1075,11 @@ test('the MODAL-TOKEN fixture gives exactly its four marked calls, nothing in mo
   assert.deepEqual(found, marked);
 });
 
-test('the LIT-UNSAFE fixture gives exactly its six marked imports and re-exports, nothing outside public/ (Phase 3, P3)', () => {
+test('the LIT-UNSAFE fixture gives exactly its nine marked imports, re-exports and HTML sinks, nothing outside public/ (Phase 3, P3)', () => {
   const { marked, found } = markedFixture('lit-unsafe', 'unsafe', 'LIT-UNSAFE');
-  assert.equal(marked.length, 6, 'the fixture marks the three unsafe directives, an alias, static.js and two re-exports');
-  // Silent: repeat and live, a local function named like a directive, the name as a string, server/.
+  assert.equal(marked.length, 9, 'the fixture marks the three unsafe directives, an alias, static.js, two re-exports and three HTML sink bindings');
+  // Silent: repeat and live, a local function named like a directive, the name as a string, a
+  // textContent binding, server/.
   assert.deepEqual(found, marked);
 });
 
