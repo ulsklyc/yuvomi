@@ -955,6 +955,152 @@ test('icon picker: a symbol list that is ready only after the form closed opens 
 });
 
 // --------------------------------------------------------
+// Reorder in memory, drawn by the renderer (P2: the first two
+// were Node cases on fake lists in test-manager-endzone.js
+// until lit-html, which needs a real DOM)
+// --------------------------------------------------------
+
+/** The order on screen and what holds the focus. @param {Page} page */
+async function orderState(page) {
+  return { rows: await rowNames(page), focus: await focusOf(page) };
+}
+
+test('reorder refused: the rows go back to the saved order, the focus stays on the handle and the labels follow', async () => {
+  await withPage(async (page) => {
+    await seedLinks(page, THREE);
+    await openManager(page);
+    const order = holdNext(page, 'PUT', '/quick-links/order');
+    await focusHandle(page, 'Alpha');
+    await page.keyboard.press('ArrowDown');
+    await order.arrived;
+    assert.deepEqual(await orderState(page), { rows: ['Bravo', 'Alpha', 'Charlie'], focus: 'handle:Alpha' }, 'the step shows at once');
+
+    await order.respond(500, { error: 'probe', code: 500 });
+    await quiet(page);
+    assert.deepEqual(await orderState(page), { rows: ['Alpha', 'Bravo', 'Charlie'], focus: 'handle:Alpha' });
+    assert.equal((await rows(page))[0].handle, await handleLabel(page, 'Alpha', 1, 3));
+    assert.deepEqual(await serverNames(page), ['Alpha', 'Bravo', 'Charlie']);
+    assert.equal((await probeState(page)).changes, 0, 'a refused order is no change');
+  }, { allowErrors: /status of 500/ });
+});
+
+test('reorder: one move at a time - a step while the first saves is dropped, a refused first leaves the saved order', async () => {
+  await withPage(async (page) => {
+    await seedLinks(page, THREE);
+    await openManager(page);
+    /** @type {string[]} */
+    const sent = [];
+    page.on('request', (req) => { if (isApi(req, 'PUT', '/quick-links/order')) sent.push(req.postData() ?? ''); });
+    const order = holdNext(page, 'PUT', '/quick-links/order');
+    await focusHandle(page, 'Alpha');
+    await page.keyboard.press('ArrowDown');
+    await order.arrived;
+    await focusHandle(page, 'Charlie');
+    await page.keyboard.press('ArrowUp');
+    await quiet(page);
+    assert.deepEqual(await orderState(page), { rows: ['Bravo', 'Alpha', 'Charlie'], focus: 'handle:Charlie' }, 'the second step is dropped, not queued');
+
+    await order.respond(500, { error: 'probe', code: 500 });
+    await quiet(page);
+    assert.deepEqual(await rowNames(page), ['Alpha', 'Bravo', 'Charlie'], 'what shows is what is saved');
+    assert.equal(sent.length, 1, `only the first step was sent (${JSON.stringify(sent)})`);
+  }, { allowErrors: /status of 500/ });
+});
+
+/**
+ * Drags the row `name` by its handle onto the row `target` with the mouse
+ * (SortableJS runs in fallback mode: pointer events, no native DnD).
+ * @param {Page} page @param {string} name @param {string} target
+ */
+async function dragRow(page, name, target) {
+  /** @param {string} selector */
+  const box = async (selector) => {
+    const b = await (await page.$(selector))?.boundingBox();
+    if (!b) throw new Error(`${selector} has no box`);
+    return b;
+  };
+  const from = await box(`${MANAGER} .quick-link-manage-row[data-name="${name}"] [data-sortable-handle]`);
+  const to = await box(`${MANAGER} .quick-link-manage-row[data-name="${target}"]`);
+  const x = from.x + from.width / 2;
+  const startY = from.y + from.height / 2;
+  const endY = to.y + (to.y > from.y ? to.height * 0.8 : to.height * 0.2);
+  await page.mouse.move(x, startY);
+  await page.mouse.down();
+  const steps = 15;
+  for (let i = 1; i <= steps; i += 1) {
+    await page.mouse.move(x, startY + ((endY - startY) * i) / steps);
+    await new Promise((r) => setTimeout(r, 30));
+  }
+  await new Promise((r) => setTimeout(r, 250));
+  await page.mouse.up();
+}
+
+test('drag: a dropped row lands where it was dropped, and the next keyboard step and drag move the right rows', async () => {
+  await withPage(async (page) => {
+    await seedLinks(page, [...THREE, { name: 'Delta', url: 'https://delta.example' }]);
+    await openManager(page);
+    const list = /** @type {import('puppeteer').ElementHandle<Element>} */ (await page.$(MANAGER));
+    await page.waitForFunction(async (el, path) => Boolean((await import(path)).default.get(el)), {}, list, '/vendor/sortablejs/sortable.esm.min.js');
+
+    let saved = page.waitForResponse((res) => isApi(res.request(), 'PUT', '/quick-links/order'));
+    await dragRow(page, 'Alpha', 'Charlie');
+    assert.equal((await saved).status(), 200);
+    await quiet(page);
+    const afterDrag = await rowNames(page);
+    assert.deepEqual(afterDrag, await serverNames(page), 'the screen shows the saved order');
+    assert.notEqual(afterDrag[0], 'Alpha', 'the drag moved nothing');
+
+    // The rows must still be where lit-html thinks they are: a keyboard step
+    // and a second drag move exactly the rows they name.
+    saved = page.waitForResponse((res) => isApi(res.request(), 'PUT', '/quick-links/order'));
+    await focusHandle(page, 'Delta');
+    await page.keyboard.press('ArrowUp');
+    await saved;
+    await quiet(page);
+    const expected = [...afterDrag];
+    const at = expected.indexOf('Delta');
+    expected.splice(at - 1, 0, ...expected.splice(at, 1));
+    assert.deepEqual(await orderState(page), { rows: expected, focus: 'handle:Delta' });
+    assert.deepEqual(await serverNames(page), expected);
+
+    saved = page.waitForResponse((res) => isApi(res.request(), 'PUT', '/quick-links/order'));
+    const last = expected[expected.length - 1];
+    await dragRow(page, last, expected[0]);
+    await saved;
+    await quiet(page);
+    const screen = await rowNames(page);
+    assert.deepEqual(screen, await serverNames(page), 'the second drag shows the saved order');
+    assert.equal(screen[0], last, 'the second drag moved the row it held');
+    assert.equal(await page.$$eval(`${MANAGER} > li`, (items) => items.length), 4, 'no row doubled or lost');
+    const labels = (await rows(page)).map((r) => r.handle);
+    const want = [];
+    for (const [i, name] of screen.entries()) want.push(await handleLabel(page, name, i + 1, 4));
+    assert.deepEqual(labels, want);
+  });
+});
+
+test('form: typed values survive a redraw - the URL stays after a colour pick, the name drives the monogram', async () => {
+  await withPage(async (page) => {
+    await seedLinks(page, [THREE[0]]);
+    await openManager(page);
+    await clickEdit(page, 'Alpha');
+    await setValue(page, '#quick-link-url', 'https://typed.example/path');
+    await setValue(page, '#quick-link-name', 'Zulu');
+    // A colour pick draws the form again (the face takes the colour).
+    await clickIn(page, '#shared-modal-overlay .color-picker .color-swatch:not(.color-swatch--active)');
+    await quiet(page);
+    assert.equal(await valueOf(page, '#quick-link-url'), 'https://typed.example/path');
+    assert.equal(await valueOf(page, '#quick-link-name'), 'Zulu');
+    assert.equal(await page.$eval('#quick-link-icon-trigger', (el) => el.textContent?.trim()), 'Z');
+
+    await clickIn(page, '#quick-link-save');
+    await page.waitForSelector(`${MANAGER} .quick-link-manage-row[data-name="Zulu"]`);
+    const [row] = await rows(page);
+    assert.equal(row.host, 'typed.example');
+  });
+});
+
+// --------------------------------------------------------
 // Error class (e): render time, reported (K7)
 // --------------------------------------------------------
 

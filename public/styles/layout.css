@@ -7486,6 +7486,14 @@ dialog.dialog-surface.dialog-surface--closing::backdrop {
   color: var(--color-text-primary);
 }
 
+/* The element a renderer (lit-html render()) owns inside a container that has
+ * other children as well (docs/frontend-templates.md, LIT-CONTAINER). It adds
+ * no box: the parent's flex or grid lays out the rendered nodes directly. A
+ * child combinator (`.modal-panel__body > x`) does not see through it. */
+.renderer-host {
+  display: contents;
+}
+
 /* DER INHALT EINES DIALOGS SPRICHT DEN TON SEINES MODULS (Critique 2026-10-05,
  * R16). Das Modal haengt an <body>, also AUSSERHALB der Modulwurzel, die
  * `--module-accent` setzt: was im Dialog `var(--module-accent,

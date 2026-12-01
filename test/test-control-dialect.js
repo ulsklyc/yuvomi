@@ -2592,7 +2592,8 @@ test('N3: der Ziehplatz ist ein leerer Schlitz, das Ziehbild deckend, die Kurve 
   assert.match(ghost.body, /opacity:\s*1\b/);
   assert.ok(layout.some((r) => r.selector.trim() === '.sortable-ghost > *' && /visibility:\s*hidden/.test(r.body)), 'der Inhalt des Platzes ist unsichtbar');
   const sortable = readFileSync(join(PUBLIC, 'utils/sortable.js'), 'utf8');
-  assert.match(sortable, /onStart\(\) \{ liftDragImage\(\); \}/, 'die Inline-0.8 von SortableJS wird zurueckgenommen');
+  // onStart takes the event since Phase 3, P2 (rendererOwned records where the row was picked up).
+  assert.match(sortable, /onStart\([^)]*\) \{\s*liftDragImage\(\);/, 'die Inline-0.8 von SortableJS wird zurueckgenommen');
   assert.match(sortable, /clone\.style\.opacity = ''/);
   assert.match(sortable, /easing: easingToken\('--ease-out'/);
   assert.doesNotMatch(sortable, /--ease-glass'/);

@@ -5081,15 +5081,17 @@ test('#1909: die Karte eines Rezeptdienstes sagt die Ursache des letzten Fehlsch
   }
 });
 
-// Dieselbe Regel fuer die Konten der Synchronisation, die Kalender-Abos und
-// die Schnellzugriffe der Uebersicht (#1997). Gefahren wird je Weg der echte
+// Dieselbe Regel fuer die Konten der Synchronisation und die Kalender-Abos
+// (#1997). Die Schnellzugriffe der Uebersicht stehen seit Phase 3, P2 in der
+// Browser-Suite (lit-html braucht ein echtes DOM): test:quick-links-browser,
+// "late answer: a save answering after ... took the form away ..." und
+// "late answer: a save finishing after a route change ...". Gefahren wird je Weg der echte
 // Submit- oder Klick-Handler an einem Attrappen-Panel, in dem jedes Element
 // jeden Aufruf schluckt; die schreibende Anfrage wechselt den Kontext.
-test('#1997: Synchronisation, Kalender-Abo und Schnellzugriff schliessen nur mit dem Kontext von VOR der Anfrage', async () => {
+test('#1997: Synchronisation und Kalender-Abo schliessen nur mit dem Kontext von VOR der Anfrage', async () => {
   const { __test: syncCalendar } = await import('../public/settings/pages/sync-calendar.js');
   const { __test: syncContacts } = await import('../public/settings/pages/sync-contacts.js');
   const { __test: icsSubs } = await import('../public/settings/pages/personal-calendar-subscriptions.js');
-  const { __test: quickLinks } = await import('../public/components/quick-links-manager.ts');
   const vorher = { window: globalThis.window, document: globalThis.document };
   const toasts = [];
   globalThis.window = { ...(vorher.window ?? {}), yuvomi: { showToast: (text, kind) => toasts.push([text, kind]) } };
@@ -5136,8 +5138,6 @@ test('#1997: Synchronisation, Kalender-Abo und Schnellzugriff schliessen nur mit
     '#cardav-name': { value: 'Nextcloud' }, '#cardav-url': { value: 'https://dav.example' },
     '#cardav-username': { value: 'ada' }, '#cardav-password': { value: 'test-passwort' },
   };
-  const LINK = { id: 9, name: 'Wiki', url: 'https://wiki.example', color: null, visibility: 'all' };
-  const QUICK = { '#quick-link-name': { value: 'Wiki' }, '#quick-link-url': { value: 'https://wiki.example' }, '#quick-link-visibility': { value: 'all' } };
   const ABO = { id: 4, name: 'Feiertage', color: '#123456', shared: 0, default_assignee_user_id: null };
   const WEGE = [
     ['CalDAV-Konto anlegen', () => dialog(() => { syncCalendar.bindCalDAVAddButton(container, { role: 'admin' }); klicks.click(); }, '#caldav-add-form:submit', {
@@ -5149,8 +5149,6 @@ test('#1997: Synchronisation, Kalender-Abo und Schnellzugriff schliessen nur mit
     ['Kalender-Abo aendern', () => dialog(() => icsSubs.openIcsEditModal(container, ABO, [ABO], { id: 1 }), '#ics-edit-form:submit', {
       '#ics-edit-name': { value: 'Feiertage' }, '#ics-edit-color': { value: '#123456' },
     })],
-    ['Schnellzugriff anlegen', () => dialog(() => quickLinks.openQuickLinkForm(null, async () => {}), '#quick-link-save:click', QUICK)],
-    ['Schnellzugriff aendern', () => dialog(() => quickLinks.openQuickLinkForm(LINK, async () => {}), '#quick-link-save:click', QUICK)],
   ];
   try {
     for (const [name, vorbereiten] of WEGE) {
