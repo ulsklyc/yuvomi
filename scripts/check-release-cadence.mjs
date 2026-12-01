@@ -13,7 +13,7 @@
  * waehrend sie sich aendert". Deshalb zielt die Regel auf die Oberflaeche und
  * nicht auf die Release-Zahl:
  *
- *   Spur 1 (Oberflaeche): alles unter public/pages, public/styles, public/utils,
+ *   Spur 1 (Oberflaeche): alles unter public/pages, public/styles, public/utils, public/shared,
  *     public/components, public/settings faehrt nur im Oberflaechen-Zug,
  *     mittwochs und sonntags.
  *   Spur 2 (alles andere): Server, Doku, Tests, Deploy - jederzeit, aber
@@ -53,6 +53,7 @@ const UI_PREFIXES = [
   'public/pages/',
   'public/styles/',
   'public/utils/',
+  'public/shared/',
   'public/components/',
   'public/settings/',
 ];

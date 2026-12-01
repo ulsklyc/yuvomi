@@ -81,6 +81,27 @@ test('control: the same diff passes on a train day', () => {
   assert.match(r.out, /Oberflaechen-Zug, 1 Oberflaechen-Datei/);
 });
 
+test('the modules shared with the server (public/shared/, phase 4 B1) ride the interface train', () => {
+  // They moved out of public/utils/, which the train named; the browser loads them like any util.
+  const own = tempDir('yuvomi-cadence-shared-');
+  const run = (/** @type {string[]} */ args) => execFileSync('git', [
+    '-c', 'user.name=Cadence Test', '-c', 'user.email=cadence@example.invalid',
+    '-c', 'commit.gpgsign=false', '-c', 'tag.gpgsign=false', '-c', 'core.hooksPath=/dev/null', ...args,
+  ], { cwd: own, env: { ...env, GIT_AUTHOR_DATE: OLD_DATE, GIT_COMMITTER_DATE: OLD_DATE }, encoding: 'utf8' });
+  run(['init', '-q', '-b', 'main']);
+  writeFileSync(join(own, 'README.md'), 'fixture\n');
+  run(['add', 'README.md']);
+  run(['commit', '-q', '-m', 'base']);
+  run(['tag', 'v0.0.1']);
+  mkdirSync(join(own, 'public', 'shared'), { recursive: true });
+  writeFileSync(join(own, 'public', 'shared', 'date.js'), 'export const day = 1;\n');
+  run(['add', 'public/shared/date.js']);
+  run(['commit', '-q', '-m', 'shared change']);
+  const res = spawnSync(process.execPath, [SCRIPT, '--since', 'v0.0.1', '--day', '4'], { cwd: own, env, encoding: 'utf8' });
+  assert.equal(res.status, 1, `${res.stdout}\n${res.stderr}`);
+  assert.match(`${res.stdout}\n${res.stderr}`, /public\/shared\/date\.js/, 'the refusal names the shared file');
+});
+
 test('track 2: a second release on the same day is refused', () => {
   const r = cadence(...SERVER_ONLY, '--day', '4');
   assert.equal(r.code, 1, r.out);

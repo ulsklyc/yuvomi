@@ -19,7 +19,8 @@ const BROWSER_PATHS = 'public/tsconfig.json';
 // names each module once with the reason it is shared (two copies would drift apart), and
 // test/test-layer-boundary.js holds the folder and the list to the same names, so a new shared
 // module is a design decision with its reason, not a file dropped into a folder. Each module is
-// pure: no DOM (lint SHARED-DOM), no package and no import outside the folder
+// pure: no window or document (lint SHARED-DOM; timezone.js reads localStorage inside a try,
+// the server has none and falls back), no package and no import outside the folder
 // (shared-is-self-contained), so server/openapi.js stays loadable from server/ + public/
 // without node_modules (iOS spec update, .claude/rules/deploy-targets.md).
 export const SHARED_DIR = 'public/shared/';
