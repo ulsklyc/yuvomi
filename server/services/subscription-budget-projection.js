@@ -354,7 +354,7 @@ export function expectedSubscriptionEntries(database, { from, to, filter, accoun
     if (subscription.currency === target) source = subscription.amount;
     else if (bookedCurrency === target) source = subscription.booked_amount;
     else {
-      const rate = cachedRate(subscription.currency, target);
+      const rate = cachedRate(database, subscription.currency, target);
       source = rate == null ? null : Math.round(Number(subscription.amount) * rate * 100) / 100;
     }
     if (source == null || !Number.isFinite(Number(source))) continue;

@@ -463,7 +463,7 @@ function buildVersionPayload(includeVersion = false) {
       .get(OIDC_PASSWORD_SENTINEL, DISPLAY_PASSWORD_SENTINEL);
     passwordResetEnabled = isPasswordLoginEnabled()
       && hasResettable
-      && emailService.isConfigured()
+      && emailService.isConfigured(db.get())
       && Boolean(String(process.env.BASE_URL || '').trim());
   } catch {
     passwordResetEnabled = false;
@@ -882,7 +882,7 @@ async function runSync() {
 // schon die erste Liste das Modul wieder kennt. Wirft nie.
 await recoverInterruptedInstalls();
 try {
-  await listModules({ admin: true });
+  await listModules(db.get(), { admin: true });
 } catch (err) {
   log.warn('Initial module registry scan failed:', err.message);
 }

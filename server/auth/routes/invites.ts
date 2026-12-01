@@ -145,12 +145,12 @@ export function createInviteRoutes({ requireAuth, passwordResetLimiter }: {
         const origin = String(baseUrl || '').trim().replace(/\/$/, '');
         if (!origin) {
           log.warn('BASE_URL not configured; invite mail not sent.');
-        } else if (!emailService.isConfigured()) {
+        } else if (!emailService.isConfigured(getDb())) {
           log.warn('Email not configured; invite mail not sent.');
         } else {
           const link = `${origin}/join?token=${token}`;
           try {
-            await emailService.sendMail({
+            await emailService.sendMail(getDb(), {
               to: email,
               subject: 'You have been invited to Yuvomi',
               text: `Open this link to set up your account (valid for 7 days): ${link}`,

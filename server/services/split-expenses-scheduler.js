@@ -185,8 +185,14 @@ function rememberFailure(database, recurring) {
 //
 // `book` ist die Naht fuer den Test der Fehlerrichtung, sonst immer
 // generateRecurringExpense.
-function processDueRecurringExpenses(today = todayKey(db.get()), book = generateRecurringExpense) {
+/**
+ * @param {string} [today] - der Tag des Laufs, sonst heute in der Haushaltszone
+ * @param {typeof generateRecurringExpense} [book]
+ */
+function processDueRecurringExpenses(today, book = generateRecurringExpense) {
+  // Die Verbindung einmal am Einstieg des Laufs (S-E3): auch der Tag kommt aus ihr.
   const database = db.get();
+  const day = today ?? todayKey(database);
   const due = database.prepare(`
     SELECT r.*
     FROM recurring_expenses r
@@ -194,7 +200,7 @@ function processDueRecurringExpenses(today = todayKey(db.get()), book = generate
     WHERE r.paused_at IS NULL AND r.next_run_date <= ? AND g.status = 'active'
     ORDER BY r.next_run_date ASC, r.id ASC
     LIMIT 100
-  `).all(today);
+  `).all(day);
   const result = { generated: 0, paused: 0, failed: 0 };
   for (const recurring of due) {
     try {

@@ -34,10 +34,13 @@ let scanRunning = false;
  * #1431, siehe server/utils/restore-state.js).
  */
 export function runDueWasteSourceRefreshes() {
-  return runExternalJob(() => runDueWasteSourceRefreshesUntracked());
+  return runExternalJob(() => runDueWasteSourceRefreshesUntracked(db.get()));
 }
 
-async function runDueWasteSourceRefreshesUntracked() {
+/**
+ * @param {import('../authorize/index.ts').Database} database - einmal am Einstieg des Jobs gelesen (S-E3)
+ */
+async function runDueWasteSourceRefreshesUntracked(database) {
   if (scanRunning) {
     log.info('Waste source scan already running - skipped this tick.');
     return;
@@ -47,8 +50,8 @@ async function runDueWasteSourceRefreshesUntracked() {
     // A household that has switched Waste off entirely shouldn't have its URL
     // sources quietly fetched and committed in the background - the reminder
     // sync (waste-reminders.js) already respects this same switch.
-    if (wasteDisabled(db.get())) return;
-    const due = listDueUrlSources(db.get());
+    if (wasteDisabled(database)) return;
+    const due = listDueUrlSources(database);
     // Parallel, not sequential (M-2 der Auditrunde): ein Haushalt hat
     // hoechstens eine Handvoll Quellen (invariant #8), und jede ist bereits
     // per eigenem `inFlight`-Claim isoliert (waste-url-source.js) - nichts
@@ -58,7 +61,7 @@ async function runDueWasteSourceRefreshesUntracked() {
     // Riegel - der Scan als Ganzes lief noch - laengst durchlaufen war.
     await Promise.allSettled(due.map(async (source) => {
       try {
-        await refreshUrlSource(db.get(), source.id);
+        await refreshUrlSource(database, source.id);
       } catch (err) {
         // Diese Quelle aktualisiert gerade jemand von Hand - kein Fehler,
         // sondern genau das, was der Claim leisten soll. Sie ist danach

@@ -9,7 +9,6 @@
 
 import fs from 'node:fs/promises';
 import path from 'node:path';
-import * as db from '../db.js';
 import { createLogger } from '../logger.js';
 import { sameCredentialOrigin } from '../utils/credential-origin.js';
 import { remoteFailure } from '../utils/http.js';
@@ -66,17 +65,19 @@ function timestampFromName(name) {
 
 // ─── DB-Helpers ───────────────────────────────────────────────────────────────
 
-function cfgGet(key) {
+/** @param {import('../authorize/index.ts').Database} db */
+function cfgGet(db, key) {
   try {
-    const row = db.get().prepare('SELECT value FROM sync_config WHERE key = ?').get(key);
+    const row = db.prepare('SELECT value FROM sync_config WHERE key = ?').get(key);
     return row ? row.value : null;
   } catch {
     return null;
   }
 }
 
-function cfgSet(key, value) {
-  db.get().prepare(`
+/** @param {import('../authorize/index.ts').Database} db */
+function cfgSet(db, key, value) {
+  db.prepare(`
     INSERT INTO sync_config (key, value)
     VALUES (?, ?)
     ON CONFLICT(key) DO UPDATE SET value = excluded.value,
@@ -84,17 +85,13 @@ function cfgSet(key, value) {
   `).run(key, value);
 }
 
-function cfgDelete(key) {
-  db.get().prepare('DELETE FROM sync_config WHERE key = ?').run(key);
+/** @param {import('../authorize/index.ts').Database} db */
+function cfgDelete(db, key) {
+  db.prepare('DELETE FROM sync_config WHERE key = ?').run(key);
 }
 
 // ─── Configuration helpers ────────────────────────────────────────────────────
 
-/**
- * Read effective configuration (env vars take precedence over DB values).
- * @returns {{ enabled: boolean, url: string|null, username: string|null,
- *             password: string|null, remotePath: string, keep: number }}
- */
 /**
  * Eine env-Variable zaehlt nur als gesetzt, wenn sie auch einen Wert traegt.
  *
@@ -121,20 +118,26 @@ function envValue(raw) {
  */
 export const PASSWORD_MASK = '****';
 
-export function getConfig() {
+/**
+ * Read effective configuration (env vars take precedence over DB values).
+ * @param {import('../authorize/index.ts').Database} db
+ * @returns {{ enabled: boolean, url: string|null, username: string|null,
+ *             password: string|null, remotePath: string, keep: number }}
+ */
+export function getConfig(db) {
   const envEnabled = envValue(ENV_ENABLED);
   const enabled = envEnabled !== undefined
     ? envEnabled === 'true' || envEnabled === '1'
-    : cfgGet('webdav_backup_enabled') === '1';
+    : cfgGet(db, 'webdav_backup_enabled') === '1';
 
-  const url      = envValue(ENV_URL)  ?? cfgGet('webdav_backup_url')      ?? null;
-  const username = envValue(ENV_USER) ?? cfgGet('webdav_backup_username')  ?? null;
-  const password = envValue(ENV_PASS) ?? cfgGet('webdav_backup_password')  ?? null;
+  const url      = envValue(ENV_URL)  ?? cfgGet(db, 'webdav_backup_url')      ?? null;
+  const username = envValue(ENV_USER) ?? cfgGet(db, 'webdav_backup_username')  ?? null;
+  const password = envValue(ENV_PASS) ?? cfgGet(db, 'webdav_backup_password')  ?? null;
 
-  const rawPath  = envValue(ENV_PATH) ?? cfgGet('webdav_backup_path') ?? '/yuvomi/backups/';
+  const rawPath  = envValue(ENV_PATH) ?? cfgGet(db, 'webdav_backup_path') ?? '/yuvomi/backups/';
   const remotePath = rawPath.endsWith('/') ? rawPath : `${rawPath}/`;
 
-  const keepRaw  = envValue(ENV_KEEP) ?? cfgGet('webdav_backup_keep') ?? '7';
+  const keepRaw  = envValue(ENV_KEEP) ?? cfgGet(db, 'webdav_backup_keep') ?? '7';
   const keep     = Math.max(1, parseInt(keepRaw, 10) || 7);
 
   return { enabled, url, username, password, remotePath, keep };
@@ -151,12 +154,13 @@ export function getConfig() {
  * naechsten Backup. Ein anderer Pfad auf demselben Server braucht nichts.
  * Die Maske aus `getStatus()` (`PASSWORD_MASK`) zaehlt nicht als Passwort.
  *
+ * @param {import('../authorize/index.ts').Database} db
  * @param {{ url?: string|null, username?: string|null, password?: string|null }} next
  * @returns {boolean}
  */
-export function passwordRequired({ url, username, password } = {}) {
+export function passwordRequired(db, { url, username, password } = {}) {
   if (typeof password === 'string' && password !== '' && password !== PASSWORD_MASK) return false;
-  const cfg = getConfig();
+  const cfg = getConfig(db);
   if (!cfg.password) return false;
   const nextUrl = typeof url === 'string' ? url.trim() : '';
   const nextUser = typeof username === 'string' ? username.trim() : '';
@@ -167,45 +171,47 @@ export function passwordRequired({ url, username, password } = {}) {
 /**
  * Persist configuration to the DB (env-var fields are ignored/read-only).
  * Admin-only — caller must enforce that.
+ * @param {import('../authorize/index.ts').Database} db
  * @param {{ enabled?: boolean, url?: string, username?: string,
  *           password?: string, remotePath?: string, keep?: number }} data
  */
-export function saveConfig(data) {
+export function saveConfig(db, data) {
   if (!process.env.DB_ENCRYPTION_KEY) {
     log.warn('WARNING: DB_ENCRYPTION_KEY is not set — WebDAV password will be stored unencrypted.');
   }
 
   if (data.enabled !== undefined) {
-    cfgSet('webdav_backup_enabled', data.enabled ? '1' : '0');
+    cfgSet(db, 'webdav_backup_enabled', data.enabled ? '1' : '0');
   }
   if (data.url !== undefined) {
-    if (data.url) cfgSet('webdav_backup_url', data.url.trim());
-    else cfgDelete('webdav_backup_url');
+    if (data.url) cfgSet(db, 'webdav_backup_url', data.url.trim());
+    else cfgDelete(db, 'webdav_backup_url');
   }
   if (data.username !== undefined) {
-    if (data.username) cfgSet('webdav_backup_username', data.username.trim());
-    else cfgDelete('webdav_backup_username');
+    if (data.username) cfgSet(db, 'webdav_backup_username', data.username.trim());
+    else cfgDelete(db, 'webdav_backup_username');
   }
   // Nur ein echtes neues Passwort ueberschreibt: leer oder die Maske aus
   // getStatus() heisst "unveraendert" (bis dahin wurde die Maske gespeichert).
   if (data.password !== undefined && data.password !== '' && data.password !== PASSWORD_MASK) {
-    cfgSet('webdav_backup_password', data.password);
+    cfgSet(db, 'webdav_backup_password', data.password);
   }
   if (data.remotePath !== undefined) {
     const p = String(data.remotePath).trim() || '/yuvomi/backups/';
-    cfgSet('webdav_backup_path', p.endsWith('/') ? p : `${p}/`);
+    cfgSet(db, 'webdav_backup_path', p.endsWith('/') ? p : `${p}/`);
   }
   if (data.keep !== undefined) {
     const k = Math.max(1, parseInt(data.keep, 10) || 7);
-    cfgSet('webdav_backup_keep', String(k));
+    cfgSet(db, 'webdav_backup_keep', String(k));
   }
 }
 
 /**
  * Returns whether WebDAV backup is currently enabled and fully configured.
+ * @param {import('../authorize/index.ts').Database} db
  */
-export function isEnabled() {
-  const cfg = getConfig();
+export function isEnabled(db) {
+  const cfg = getConfig(db);
   return cfg.enabled && Boolean(cfg.url) && Boolean(cfg.username) && Boolean(cfg.password);
 }
 
@@ -387,10 +393,11 @@ async function listRemoteBackups(cfg) {
 /**
  * Upload a local backup file to the WebDAV server.
  * Updates `webdav_backup_last_upload` / `webdav_backup_last_error` in sync_config.
+ * @param {import('../authorize/index.ts').Database} db
  * @param {string} localFilePath  Absolute path to the local .db backup
  */
-export async function uploadBackup(localFilePath) {
-  const cfg = getConfig();
+export async function uploadBackup(db, localFilePath) {
+  const cfg = getConfig(db);
   if (!cfg.enabled) {
     log.info('WebDAV backup is disabled — skipping upload.');
     return;
@@ -418,27 +425,28 @@ export async function uploadBackup(localFilePath) {
     if (!putRes.ok) throw refusedBy(`PUT ${putUrl} failed: ${putRes.status} ${putRes.statusText}`, putRes.status);
 
     log.info(`WebDAV upload successful: ${fileName}`);
-    cfgSet('webdav_backup_last_upload', new Date().toISOString());
-    cfgDelete('webdav_backup_last_error');
+    cfgSet(db, 'webdav_backup_last_upload', new Date().toISOString());
+    cfgDelete(db, 'webdav_backup_last_error');
 
-    await rotateRemoteBackups(cfg, { protect: fileName });
+    await rotateRemoteBackups(db, cfg, { protect: fileName });
   } catch (err) {
     log.error('WebDAV upload failed:', err);
     // Shown on the backup page: the class of the failure (`HTTP 507`,
     // `ECONNREFUSED`), never the server's or fetch's text with its URL
     // (Phase 0 section H). The text is in the log above.
-    cfgSet('webdav_backup_last_error', remoteFailure(err)?.detail ?? 'WebDAV upload failed.');
+    cfgSet(db, 'webdav_backup_last_error', remoteFailure(err)?.detail ?? 'WebDAV upload failed.');
     throw err;
   }
 }
 
 /**
  * Delete oldest remote backups, keeping only the last cfg.keep files.
+ * @param {import('../authorize/index.ts').Database} db
  * @param {object} [existingCfg]  Pass already-loaded config to avoid a second read
  * @param {{ protect?: string }} [opts]  Dateiname, der nie rotiert werden darf
  */
-export async function rotateRemoteBackups(existingCfg, opts = {}) {
-  const cfg = existingCfg ?? getConfig();
+export async function rotateRemoteBackups(db, existingCfg, opts = {}) {
+  const cfg = existingCfg ?? getConfig(db);
   const { protect } = opts;
   try {
     const files = await listRemoteBackups(cfg);
@@ -473,11 +481,12 @@ export async function rotateRemoteBackups(existingCfg, opts = {}) {
 
 /**
  * Test the WebDAV connection (PROPFIND on server root).
+ * @param {import('../authorize/index.ts').Database} db
  * @param {object} [overrides]  Optional field overrides for the test
  * @returns {Promise<{ ok: true, files: number }>}
  */
-export async function testConnection(overrides = {}) {
-  const cfg = { ...getConfig(), ...overrides };
+export async function testConnection(db, overrides = {}) {
+  const cfg = { ...getConfig(db), ...overrides };
 
   if (!cfg.url || !cfg.username || !cfg.password) {
     throw Object.assign(new Error('URL, username and password are required.'), { code: 'webdav_config_incomplete' });
@@ -505,16 +514,18 @@ export async function testConnection(overrides = {}) {
 
 /**
  * List remote backup files (for the UI).
+ * @param {import('../authorize/index.ts').Database} db
  */
-export async function getRemoteFiles() {
-  return listRemoteBackups(getConfig());
+export async function getRemoteFiles(db) {
+  return listRemoteBackups(getConfig(db));
 }
 
 /**
  * Trigger an immediate upload of the most recent local backup file.
+ * @param {import('../authorize/index.ts').Database} db
  * @param {string} backupDir  Local directory to look for the latest backup
  */
-export async function triggerUpload(backupDir) {
+export async function triggerUpload(db, backupDir) {
   const entries = await fs.readdir(backupDir);
   const dbFiles = entries.filter(isBackupFile);
   if (dbFiles.length === 0) throw new Error('No local backup files found to upload.');
@@ -529,16 +540,17 @@ export async function triggerUpload(backupDir) {
   withStats.sort((a, b) => b.mtime - a.mtime);
 
   const latestFile = withStats[0].file;
-  await uploadBackup(latestFile);
+  await uploadBackup(db, latestFile);
   return path.basename(latestFile);
 }
 
 /**
  * Return combined status (config + last upload/error) for the API.
  * Password is always masked.
+ * @param {import('../authorize/index.ts').Database} db
  */
-export function getStatus() {
-  const cfg = getConfig();
+export function getStatus(db) {
+  const cfg = getConfig(db);
   return {
     enabled:       cfg.enabled,
     configured:    Boolean(cfg.url && cfg.username && cfg.password),
@@ -547,8 +559,8 @@ export function getStatus() {
     password:      cfg.password ? PASSWORD_MASK : null,
     remotePath:    cfg.remotePath,
     keep:          cfg.keep,
-    lastUpload:    cfgGet('webdav_backup_last_upload') ?? null,
-    lastError:     cfgGet('webdav_backup_last_error')  ?? null,
+    lastUpload:    cfgGet(db, 'webdav_backup_last_upload') ?? null,
+    lastError:     cfgGet(db, 'webdav_backup_last_error')  ?? null,
     // Dasselbe Kriterium wie getConfig(): nur eine nach dem Trimmen nicht-leere URL
     // kommt aus der Umgebung. Boolean(ENV_URL) sperrte schon bei reinem Leerraum,
     // obwohl getConfig() genau diesen Wert ignoriert und die DB-URL nimmt.

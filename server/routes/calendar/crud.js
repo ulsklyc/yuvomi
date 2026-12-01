@@ -255,10 +255,10 @@ async function runWithAttachmentClonePlan(database, stagedClones, operation, { m
         let staged;
         try {
           if (!contents.has(sourceId)) {
-            contents.set(sourceId, await readDocumentContent(sourceDocument));
+            contents.set(sourceId, await readDocumentContent(database, sourceDocument));
           }
           const content = contents.get(sourceId);
-          staged = await stageDocumentUpload({
+          staged = await stageDocumentUpload(database, {
             buffer: content.buffer,
             mime: content.mime,
             category: sourceDocument.category,
@@ -347,7 +347,7 @@ async function runWithAttachmentClonePlan(database, stagedClones, operation, { m
       if (index >= 0) stagedClones.splice(index, 1);
       if (!written.has(file)) {
         try {
-          await cleanupStagedUpload(file.staged);
+          await cleanupStagedUpload(database, file.staged);
         } catch (cleanupError) {
           log.warn('Unused attachment clone cleanup failed after calendar commit:', cleanupError);
         }
@@ -357,11 +357,12 @@ async function runWithAttachmentClonePlan(database, stagedClones, operation, { m
   }
 }
 
-async function cleanupCalendarUploads(uploads) {
+/** @param {import('../../authorize/index.ts').Database} database */
+async function cleanupCalendarUploads(database, uploads) {
   let firstError = null;
   for (const staged of [...new Set(uploads.filter(Boolean))]) {
     try {
-      await cleanupStagedUpload(staged);
+      await cleanupStagedUpload(database, staged);
     } catch (error) {
       firstError ??= error;
     }
@@ -453,11 +454,14 @@ function assertAttachmentStillChangeable(req, database, storedDocumentId, { repl
   if (attachmentLockedNow(req, database, storedDocumentId)) throw new AttachmentLockedError();
 }
 
-/** Anhang inzwischen gesperrt: gestagte Uploads wegraeumen, dann dieselbe 403 wie die fruehe Pruefung. */
-async function sendAttachmentLocked(res, staged) {
+/**
+ * Anhang inzwischen gesperrt: gestagte Uploads wegraeumen, dann dieselbe 403 wie die fruehe Pruefung.
+ * @param {import('../../authorize/index.ts').Database} database
+ */
+async function sendAttachmentLocked(database, res, staged) {
   if (staged.length > 0) {
     try {
-      await cleanupCalendarUploads(staged);
+      await cleanupCalendarUploads(database, staged);
     } catch (cleanupError) {
       return sendStorageError(res, cleanupError, 'Calendar attachment storage cleanup failed.');
     }
@@ -465,11 +469,14 @@ async function sendAttachmentLocked(res, staged) {
   return res.status(403).json({ error: ATTACHMENT_CHANGE_REFUSAL, code: 403, reason: 'ATTACHMENT_CHANGE_REFUSED' });
 }
 
-/** Eine abgelehnte Personenwahl: gestagte Uploads wegraeumen, dann 400 mit ihrer Meldung. */
-async function sendNonMemberAssignment(res, err, staged) {
+/**
+ * Eine abgelehnte Personenwahl: gestagte Uploads wegraeumen, dann 400 mit ihrer Meldung.
+ * @param {import('../../authorize/index.ts').Database} database
+ */
+async function sendNonMemberAssignment(database, res, err, staged) {
   if (staged.length > 0) {
     try {
-      await cleanupCalendarUploads(staged);
+      await cleanupCalendarUploads(database, staged);
     } catch (cleanupError) {
       return sendStorageError(res, cleanupError, 'Calendar attachment storage cleanup failed.');
     }
@@ -493,14 +500,15 @@ class RefusedAfterUploadError extends Error {
 }
 
 /**
+ * @param {any} database
  * @param {any} res
  * @param {(res: any) => any} respond
  * @param {any[]} staged
  */
-async function sendRefusalAfterUpload(res, respond, staged) {
+async function sendRefusalAfterUpload(database, res, respond, staged) {
   if (staged.length > 0) {
     try {
-      await cleanupCalendarUploads(staged);
+      await cleanupCalendarUploads(database, staged);
     } catch (cleanupError) {
       return sendStorageError(res, cleanupError, 'Calendar attachment storage cleanup failed.');
     }
@@ -701,6 +709,7 @@ function sendSeriesRefusal(res, refusal) {
 // --------------------------------------------------------
 router.post('/', refuseUploadWithoutDocumentsWrite, validateRequest(), async (req, res) => {
   let stagedUpload;
+  const database = db.get();
   try {
     const userId = getUserId(req);
     if (!userId) {
@@ -784,7 +793,7 @@ router.post('/', refuseUploadWithoutDocumentsWrite, validateRequest(), async (re
     // Ein Befund ist oben schon eine 400 geworden.
     const attachment = /** @type {import('./helpers.js').Attachment} */ (vAttachment.value);
     if (attachment.buffer) {
-      stagedUpload = await stageDocumentUpload({
+      stagedUpload = await stageDocumentUpload(database, {
         buffer: attachment.buffer,
         mime: attachment.mime,
         category: 'other',
@@ -803,14 +812,14 @@ router.post('/', refuseUploadWithoutDocumentsWrite, validateRequest(), async (re
     const checkErrorsNow = collectErrors(checksNow).length > 0;
     const strangersNow = checkErrorsNow ? [] : newNonMembers(parseAssignedTo(req.body.assigned_to));
     if (checkErrorsNow || strangersNow.length) {
-      if (stagedUpload) await cleanupStagedUpload(stagedUpload);
+      if (stagedUpload) await cleanupStagedUpload(database, stagedUpload);
       if (strangersNow.length) return res.status(400).json({ error: nonMemberMessage(strangersNow), code: 400 });
       return sendValidationErrors(res, checksNow);
     }
     // Das Modul-Gate gilt am Schreiben (#2947): dieselbe Absage wie am Eingang.
     const gateNow = gateRefusalNow(db.get(), req);
     if (gateNow) {
-      if (stagedUpload) await cleanupStagedUpload(stagedUpload);
+      if (stagedUpload) await cleanupStagedUpload(database, stagedUpload);
       return gateNow(res);
     }
     const rights = attachmentRights(req);
@@ -912,13 +921,13 @@ router.post('/', refuseUploadWithoutDocumentsWrite, validateRequest(), async (re
     }
     // Das Dokumente-Recht ging waehrend des Uploads verloren (#2947).
     if (err instanceof RefusedAfterUploadError) {
-      return sendRefusalAfterUpload(res, err.respond, [stagedUpload].filter(Boolean));
+      return sendRefusalAfterUpload(database, res, err.respond, [stagedUpload].filter(Boolean));
     }
     // Ein unerwarteter Fehler geht an den zentralen Handler (#2810) - aber
     // erst, wenn der bereitgestellte Anhang wieder weg ist.
     if (stagedUpload) {
       try {
-        await cleanupStagedUpload(stagedUpload);
+        await cleanupStagedUpload(database, stagedUpload);
       } catch (cleanupError) {
         log.error('POST / cleanup error after database failure:', cleanupError);
         return sendStorageError(
@@ -1141,6 +1150,7 @@ function rejectLinkedOccurrenceResource(res, event, req) {
 router.put('/:id', refuseUploadWithoutDocumentsWrite, validateRequest(), async (req, res) => {
   let stagedUpload;
   const stagedClones = [];
+  const database = db.get();
   try {
     // Das Dokumente-Schreibrecht fragt `refuseUploadWithoutDocumentsWrite` vor
     // der Suche: die Absage verraet nicht, ob es den Termin gibt.
@@ -1417,7 +1427,7 @@ router.put('/:id', refuseUploadWithoutDocumentsWrite, validateRequest(), async (
       ? /** @type {import('./helpers.js').Attachment} */ (vAttachment.value)
       : null;
     if (attachment?.buffer) {
-      stagedUpload = await stageDocumentUpload({
+      stagedUpload = await stageDocumentUpload(database, {
         buffer: attachment.buffer,
         mime: attachment.mime,
         category: 'other',
@@ -1770,8 +1780,8 @@ router.put('/:id', refuseUploadWithoutDocumentsWrite, validateRequest(), async (
     if (err instanceof CalendarOccurrenceError && staged.length === 0) {
       return sendCalendarOccurrenceError(res, err);
     }
-    if (err instanceof NonMemberAssignmentError) return sendNonMemberAssignment(res, err, staged);
-    if (err instanceof RefusedAfterUploadError) return sendRefusalAfterUpload(res, err.respond, staged);
+    if (err instanceof NonMemberAssignmentError) return sendNonMemberAssignment(database, res, err, staged);
+    if (err instanceof RefusedAfterUploadError) return sendRefusalAfterUpload(database, res, err.respond, staged);
     if (err instanceof StorageError && staged.length === 0) {
       log.error('PUT /:id storage error:', err);
       return sendStorageError(res, err, 'Calendar attachment storage upload failed.');
@@ -1780,7 +1790,7 @@ router.put('/:id', refuseUploadWithoutDocumentsWrite, validateRequest(), async (
     // erst, wenn Anhang und Kopien wieder weg sind.
     if (staged.length > 0) {
       try {
-        await cleanupCalendarUploads(staged);
+        await cleanupCalendarUploads(database, staged);
       } catch (cleanupError) {
         log.error('PUT /:id cleanup error after database failure:', cleanupError);
         return sendStorageError(
@@ -1807,6 +1817,7 @@ router.put('/:seriesId/occurrences/:recurrenceId', refuseUploadWithoutDocumentsW
     return res.status(400).json({ error: 'Calendar membership applies to the whole series.', code: 400 });
   }
   let stagedUpload;
+  const database = db.get();
   try {
     const seriesId = pathId(req, 'seriesId');
     const actorId = getUserId(req);
@@ -1874,7 +1885,7 @@ router.put('/:seriesId/occurrences/:recurrenceId', refuseUploadWithoutDocumentsW
       ? /** @type {import('./helpers.js').Attachment} */ (vAttachment.value)
       : null;
     if (parsedAttachment?.buffer) {
-      stagedUpload = await stageDocumentUpload({
+      stagedUpload = await stageDocumentUpload(database, {
         buffer: parsedAttachment.buffer,
         mime: parsedAttachment.mime,
         category: 'other',
@@ -1947,17 +1958,17 @@ router.put('/:seriesId/occurrences/:recurrenceId', refuseUploadWithoutDocumentsW
       log.error('PUT occurrence storage error:', err);
       return sendStorageError(res, err, 'Calendar attachment storage upload failed.');
     }
-    if (err instanceof NonMemberAssignmentError) return sendNonMemberAssignment(res, err, [stagedUpload].filter(Boolean));
-    if (err instanceof AttachmentLockedError) return sendAttachmentLocked(res, [stagedUpload].filter(Boolean));
+    if (err instanceof NonMemberAssignmentError) return sendNonMemberAssignment(database, res, err, [stagedUpload].filter(Boolean));
+    if (err instanceof AttachmentLockedError) return sendAttachmentLocked(database, res, [stagedUpload].filter(Boolean));
     // Das Dokumente-Recht ging waehrend des Uploads verloren (#2947).
     if (err instanceof RefusedAfterUploadError) {
-      return sendRefusalAfterUpload(res, err.respond, [stagedUpload].filter(Boolean));
+      return sendRefusalAfterUpload(database, res, err.respond, [stagedUpload].filter(Boolean));
     }
     // Ein unerwarteter Fehler geht an den zentralen Handler (#2810) - aber
     // erst, wenn der bereitgestellte Anhang wieder weg ist.
     if (stagedUpload) {
       try {
-        await cleanupStagedUpload(stagedUpload);
+        await cleanupStagedUpload(database, stagedUpload);
       } catch (cleanupError) {
         log.error('PUT occurrence cleanup error after database failure:', cleanupError);
         return sendStorageError(
@@ -1979,6 +1990,7 @@ router.put('/:seriesId/occurrences/:recurrenceId', refuseUploadWithoutDocumentsW
 router.put('/:seriesId/occurrences/:recurrenceId/following', refuseUploadWithoutDocumentsWrite, validateRequest(), async (req, res) => {
   let stagedUpload;
   const stagedClones = [];
+  const database = db.get();
   try {
     const seriesId = pathId(req, 'seriesId');
     const actorId = getUserId(req);
@@ -1991,7 +2003,7 @@ router.put('/:seriesId/occurrences/:recurrenceId/following', refuseUploadWithout
       ));
     }
     if (refuseForeignEvent(req, res, master)) return;
-    const eligibility = isEligibleLocalSeries(db.get(), master, actorId);
+    const eligibility = isEligibleLocalSeries(database, master, actorId);
     if (!eligibility.eligible) {
       const unauthorized = eligibility.reason === 'not_authorized';
       return sendCalendarOccurrenceError(res, new CalendarOccurrenceError(
@@ -1999,10 +2011,10 @@ router.put('/:seriesId/occurrences/:recurrenceId/following', refuseUploadWithout
         { status: unauthorized ? 403 : 400, code: eligibility.reason },
       ));
     }
-    const seriesZone = householdTimeZone(db.get());
+    const seriesZone = householdTimeZone(database);
     const selectedBase = baseOccurrenceFor(master, req.params.recurrenceId, seriesZone, { ambiguous: 'reject' });
 
-    const mutation = validateOccurrenceMutationBody(db.get(), req.body, { following: true, master });
+    const mutation = validateOccurrenceMutationBody(database, req.body, { following: true, master });
     const { values: validated } = mutation;
     const caldavProvided = req.body.target_caldav_account_id !== undefined
       || req.body.target_caldav_calendar_url !== undefined;
@@ -2019,7 +2031,7 @@ router.put('/:seriesId/occurrences/:recurrenceId/following', refuseUploadWithout
       ...mutation.errors,
       ...[vCaldav, vGoogle, vOutlook, vAttachment].filter(Boolean),
       // Ein NEUES Ziel muss angeboten sein; das der Serie kommt durch (#1860).
-      ...(vCaldav && !vCaldav.error ? [caldavTargetOffered(db.get(), vCaldav.value, master)] : []),
+      ...(vCaldav && !vCaldav.error ? [caldavTargetOffered(database, vCaldav.value, master)] : []),
     ].flatMap((result) => typeof result === 'string' ? [result] : (result.error ? [result.error] : []));
     if (errors.length) {
       return res.status(400).json({
@@ -2063,7 +2075,7 @@ router.put('/:seriesId/occurrences/:recurrenceId/following', refuseUploadWithout
       });
     }
     if ((replacementRequested || removalRequested)
-        && storedAttachmentLocked(req, db.get(), storedOccurrenceAttachmentDocument(db.get(), master, req.params.recurrenceId))) {
+        && storedAttachmentLocked(req, database, storedOccurrenceAttachmentDocument(database, master, req.params.recurrenceId))) {
       return res.status(403).json({ error: ATTACHMENT_CHANGE_REFUSAL, code: 403, reason: 'ATTACHMENT_CHANGE_REFUSED' });
     }
     // Ziel oder lokaler Kalender: hier gegen die geladene Zeile, je Lauf gegen die von jetzt (#2956).
@@ -2075,7 +2087,7 @@ router.put('/:seriesId/occurrences/:recurrenceId/following', refuseUploadWithout
       ? /** @type {import('./helpers.js').Attachment} */ (vAttachment.value)
       : null;
     if (parsedAttachment?.buffer) {
-      stagedUpload = await stageDocumentUpload({
+      stagedUpload = await stageDocumentUpload(database, {
         buffer: parsedAttachment.buffer,
         mime: parsedAttachment.mime,
         category: 'other',
@@ -2121,7 +2133,7 @@ router.put('/:seriesId/occurrences/:recurrenceId/following', refuseUploadWithout
             attachment_size: parsedAttachment.size,
             attachment_data: null,
             attachment_document_id: rights.createAttachmentDocument(
-              db.get(),
+              database,
               parsedAttachment,
               stagedUpload,
               req.body,
@@ -2135,24 +2147,23 @@ router.put('/:seriesId/occurrences/:recurrenceId/following', refuseUploadWithout
       confirmedOrphanCount: req.body.confirmed_orphan_count,
     };
     const result = await runWithAttachmentClonePlan(
-      db.get(),
-      stagedClones,
+      database, stagedClones,
       (cloneOptions) => {
         // Je Lauf, synchron nach dem letzten await: alles, wie es JETZT steht (#1358, #2956).
         const run = followingSeriesNow({ seriesId, req, actorId, baseChanges: changes, syncTargetOf }); seriesNow = run.now;
-        assertNoNewNonMembers(db.get(), mutation.assignments, storedOccurrenceAssignees(db.get(), seriesNow, req.params.recurrenceId));
-        assertAttachmentStillChangeable(req, db.get(),
-          storedOccurrenceAttachmentDocument(db.get(), seriesNow, req.params.recurrenceId),
+        assertNoNewNonMembers(database, mutation.assignments, storedOccurrenceAssignees(database, seriesNow, req.params.recurrenceId));
+        assertAttachmentStillChangeable(req, database,
+          storedOccurrenceAttachmentDocument(database, seriesNow, req.params.recurrenceId),
           { replacementRequested, removalRequested });
-        return splitSeries(db.get(), { ...commonOptions, changes: run.changes, ...cloneOptions });
+        return splitSeries(database, { ...commonOptions, changes: run.changes, ...cloneOptions });
       },
       { mayClone: rights.mayCloneAttachment },
     );
     stagedUpload = null;
     res.status(result.wholeSeries ? 200 : 201).json({
-      data: serializeEvent({ ...result.series, ...localCalendarProjection(db.get(), result.series.id) }, {
+      data: serializeEvent({ ...result.series, ...localCalendarProjection(database, result.series.id) }, {
         viewer: documentViewer(req),
-        database: db.get(),
+        database: database,
         actorId,
         isAdmin,
       }),
@@ -2165,14 +2176,14 @@ router.put('/:seriesId/occurrences/:recurrenceId/following', refuseUploadWithout
     if (err instanceof StorageError && staged.length === 0) {
       return sendStorageError(res, err, 'Calendar attachment storage upload failed.');
     }
-    if (err instanceof NonMemberAssignmentError) return sendNonMemberAssignment(res, err, staged);
-    if (err instanceof AttachmentLockedError) return sendAttachmentLocked(res, staged);
-    if (err instanceof RefusedAfterUploadError) return sendRefusalAfterUpload(res, err.respond, staged);
+    if (err instanceof NonMemberAssignmentError) return sendNonMemberAssignment(database, res, err, staged);
+    if (err instanceof AttachmentLockedError) return sendAttachmentLocked(database, res, staged);
+    if (err instanceof RefusedAfterUploadError) return sendRefusalAfterUpload(database, res, err.respond, staged);
     // Ein unerwarteter Fehler geht an den zentralen Handler (#2810) - aber
     // erst, wenn Anhang und Kopien wieder weg sind.
     if (staged.length > 0) {
       try {
-        await cleanupCalendarUploads(staged);
+        await cleanupCalendarUploads(database, staged);
       } catch (cleanupError) {
         return sendStorageError(
           res,

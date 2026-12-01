@@ -1256,7 +1256,7 @@ router.post('/:listId/send', sendListLimiter, validateRequest(), async (req, res
         error: 'This member has no email address on their contact.', code: 422, reason: 'recipient_no_email',
       });
     }
-    if (!emailService.isConfigured()) {
+    if (!emailService.isConfigured(db.get())) {
       return res.status(422).json({
         error: 'Email is not configured. Set up SMTP in Settings first.', code: 422, reason: 'smtp_unconfigured',
       });
@@ -1293,7 +1293,7 @@ router.post('/:listId/send', sendListLimiter, validateRequest(), async (req, res
       return next(err);
     }
 
-    await emailService.sendMail({
+    await emailService.sendMail(db.get(), {
       to,
       subject: mail.subject,
       text: mail.text,

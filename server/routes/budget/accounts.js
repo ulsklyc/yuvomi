@@ -36,9 +36,10 @@ function pathId(req, name = 'id') {
  * (netWorthSummary in helpers.js, #2302)
  */
 router.get('/accounts', validateRequest(), (req, res) => {
+  const database = db.get();
   const includeArchived = req.query.include_archived === '1' || req.query.include_archived === 'true';
   const accounts = listAccounts(includeArchived, budgetFilter(req, 'e', { scoped: false }));
-  res.json({ data: { accounts, ...netWorthSummary(accounts) } });
+  res.json({ data: { accounts, ...netWorthSummary(database, accounts) } });
 });
 
 /**

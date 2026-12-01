@@ -938,6 +938,7 @@ router.delete('/:id/series', validateRequest(), (req, res) => {
  */
 router.put('/:id', validateRequest(), (req, res) => {
   try {
+    const database = db.get();
     const id    = pathId(req);
     const entry = db.get().prepare('SELECT * FROM budget_entries WHERE id = ?').get(id);
     if (!entry) return res.status(404).json({ error: 'Entry not found', code: 404 });
@@ -1000,7 +1001,7 @@ router.put('/:id', validateRequest(), (req, res) => {
       ? Math.abs(Number(entry.amount)) / Number(linkedPayment?.amount)
       : null;
     const linkedRate = linkedPayment && amount !== undefined
-      ? loanEntryRate(linkedLoan, linkedAccount, { bookedRate })
+      ? loanEntryRate(database, linkedLoan, linkedAccount, { bookedRate })
       : null;
     const linkedPaymentAmount = linkedRate ? Math.abs(cents(Number(amount || 0) / linkedRate)) : null;
     if (linkedPayment && amount !== undefined) {

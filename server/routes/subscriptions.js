@@ -40,7 +40,7 @@ const router = express.Router();
  * A path id as the number the schema checked: plain decimal digits with an
  * optional minus, at most MAX_PATH_ID (validateRequest(), #2810). `0`, `-0`
  * and `-1` find no subscription, category or payment method (404), a leading zero reaches the row.
- * @param {any} req
+ * @param {ReturnType<typeof import('../db.js').get>} req
  * @param {string} [name]
  * @returns {number}
  */
@@ -50,9 +50,19 @@ function pathId(req, name = 'id') {
 const URL_RE = /^https?:\/\/[^\s]+$/i;
 
 // Die Kurse fuer die Buchung des Abos, austauschbar fuer test:subscriptions-errors:
-// dort verschwindet das Abo genau waehrend dieses await.
-let ratesFor = getRates;
-export function _setRatesForTest(fn) { ratesFor = fn || getRates; }
+// dort verschwindet das Abo genau waehrend dieses await. Der Seam haelt seine
+// Form (base, currencies) - die Verbindung holt die Route selbst, wie sie es
+// immer tat; getRates() bekommt sie als erstes Argument.
+/**
+ * @param {string} baseCurrency
+ * @param {string[]} currencies
+ * @param {{ refresh?: boolean }} [options]
+ */
+function bookedRates(baseCurrency, currencies, options) {
+  return getRates(db.get(), baseCurrency, currencies, options);
+}
+let ratesFor = bookedRates;
+export function _setRatesForTest(fn) { ratesFor = fn || bookedRates; }
 // Die Logo-Suche geht ins Netz; test:subscriptions-errors setzt das Ergebnis.
 let logoFinder = findLogoOptions;
 export function _setLogoFinderForTest(fn) { logoFinder = fn || findLogoOptions; }
@@ -388,7 +398,7 @@ function writeLinkedBooking(row, budgetCur, amount) {
  * `any` wie vor dem Umzug auf withTx: die beiden Zweige liefern verschiedene
  * Formen, und der Aufrufer prueft `row` bzw. `needs` (wie
  * runTransaction() in services/calendar-occurrence-overrides.js).
- * @returns {any}
+ * @returns {ReturnType<typeof import('../db.js').get>}
  */
 const applyBooking = (id, fetched) => withTx(db.get(), () => {
   const row = loadSubscription(id);
@@ -609,8 +619,9 @@ function validatePayload(body, { partial = false } = {}) {
   return { errors, currency, cycleInterval, reminderDays };
 }
 
-async function subscriptionsWithConversions(rows, baseCurrency, refresh = false) {
-  const ratesResult = await getRates(baseCurrency, rows.map((row) => row.currency), { refresh });
+/** @param {ReturnType<typeof import('../db.js').get>} database  die Verbindung des Aufrufers */
+async function subscriptionsWithConversions(database, rows, baseCurrency, refresh = false) {
+  const ratesResult = await getRates(database, baseCurrency, rows.map((row) => row.currency), { refresh });
   return {
     rows: rows.map((row) => {
       const nativeMonthly = monthlyEquivalent(row.amount, row.billing_cycle, row.cycle_interval);
@@ -872,6 +883,7 @@ router.post('/logo-search', validateRequest(), async (req, res) => {
 // gespeichert: waehrend eines Restores 503, sonst festgehalten wie eine
 // schreibende Anfrage (#1551).
 router.get('/', refuseWhileRestoring, validateRequest(), async (req, res) => {
+  const database = db.get();
   const clauses = [];
   const params = [];
   // Status-Filter (#594): active/paused/completed statt nur enabled-Boolean.
@@ -901,7 +913,7 @@ router.get('/', refuseWhileRestoring, validateRequest(), async (req, res) => {
     clauses.push(visibleWhere('budget', 's', '?', { mode: 'personal' }));
     params.push(actorId(req));
   }
-  const rows = db.get().prepare(`
+  const rows = database.prepare(`
     SELECT s.*, c.name AS category_name, c.color AS category_color,
            c.label_key AS category_label_key, c.budget_subcategory_key,
            p.name AS payment_method_name, p.label_key AS payment_method_label_key,
@@ -916,7 +928,7 @@ router.get('/', refuseWhileRestoring, validateRequest(), async (req, res) => {
   `).all(...params);
   hideUnreadableEntryLinks(rows, actorId(req));
   const configured = settings();
-  const converted = await subscriptionsWithConversions(rows, configured.base_currency, req.query.refresh_rates === 'true');
+  const converted = await subscriptionsWithConversions(database, rows, configured.base_currency, req.query.refresh_rates === 'true');
   const enabledRows = converted.rows.filter((row) => row.enabled);
   const completedCount = converted.rows.filter((row) => row.status === 'completed').length;
   const monthlyTotal = enabledRows.reduce((sum, row) => sum + (row.monthly_base || 0), 0);

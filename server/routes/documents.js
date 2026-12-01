@@ -389,14 +389,15 @@ function ensureFolder(key, name, actorId) {
   return ensureModuleFolder(db.get(), { key, name }, actorId);
 }
 
-async function resolveDocumentContent(document) {
+/** @param {import('../authorize/index.ts').Database} database */
+async function resolveDocumentContent(database, document) {
   let dmsResolver;
   if (document.storage_backend === 'dms') {
     const account = loadDmsAccount(document.dms_account_id);
     if (!account) throw new DmsDocumentUnavailableError();
     dmsResolver = async () => dmsAdapterFactory(account).fetchContent(document.storage_key);
   }
-  return readDocumentContent(document, { dmsResolver });
+  return readDocumentContent(database, document, { dmsResolver });
 }
 
 // Kompaktes Vorschaubild (Issue #533). Nur für DMS-verknüpfte Dokumente, deren
@@ -461,18 +462,19 @@ function sendStorageError(res, error, fallbackMessage, { configText = false, adm
   return true;
 }
 
-function storageConfigStatus() {
-  const config = getStorageConfig();
-  const status = getStorageStatus();
+/** @param {import('../authorize/index.ts').Database} database */
+function storageConfigStatus(database) {
+  const config = getStorageConfig(database);
+  const status = getStorageStatus(database);
   const local = getLocalStorageConfig();
-  const selectedBackend = getSelectedUploadBackend();
-  const activeBackend = getActiveUploadBackend();
-  const webdavCount = db.get().prepare(`
+  const selectedBackend = getSelectedUploadBackend(database);
+  const activeBackend = getActiveUploadBackend(database);
+  const webdavCount = /** @type {{ count: number }} */ (database.prepare(`
     SELECT COUNT(*) AS count
     FROM family_documents
     WHERE storage_backend = 'webdav'
-  `).get().count;
-  const googleDrive = getGoogleDriveStatus();
+  `).get()).count;
+  const googleDrive = getGoogleDriveStatus(database);
   const effectiveTarget = activeBackend === 'local_folder'
     ? local.basePath
     : activeBackend === 'webdav'
@@ -515,7 +517,8 @@ function configProtected(message, options = {}) {
 // Bis dahin stand die Pruefung als erste Zeile im Handler.
 router.get('/storage/config', requireAdmin, validateRequest(), (req, res) => {
   try {
-    res.json({ data: storageConfigStatus() });
+    const database = db.get();
+    res.json({ data: storageConfigStatus(database) });
   } catch (err) {
     // Only the store's own refusal is answered here; anything else goes to
     // the central error handler (#2810).
@@ -525,8 +528,9 @@ router.get('/storage/config', requireAdmin, validateRequest(), (req, res) => {
   }
 });
 
-function firstWebdavDocument() {
-  return db.get().prepare(`
+/** @param {import('../authorize/index.ts').Database} database */
+function firstWebdavDocument(database) {
+  return database.prepare(`
     SELECT *
     FROM family_documents
     WHERE storage_backend = 'webdav'
@@ -590,13 +594,14 @@ function webdavChangeNeedsVerification(body, existing, current, proposed) {
 }
 
 router.put('/storage/config', requireAdmin, validateRequest(), async (req, res) => {
+  const database = db.get();
   try {
     // `selected_upload_backend` (one of DOCUMENT_UPLOAD_BACKENDS),
     // `confirm_existing_access` and `clear_password` (booleans) are the
     // schema's checks (#2810); the service checks the backend again.
-    const existing = firstWebdavDocument();
-    const current = getStorageConfig();
-    let proposed = resolveConfig(req.body);
+    const existing = firstWebdavDocument(database);
+    const current = getStorageConfig(database);
+    let proposed = resolveConfig(database, req.body);
     const targetChanged = (
       (!current.envControlled.url && Object.hasOwn(req.body, 'url'))
       || (!current.envControlled.path
@@ -628,12 +633,12 @@ router.put('/storage/config', requireAdmin, validateRequest(), async (req, res) 
     // decided again on the documents and the configuration as they are now;
     // nothing below awaits before the write. A connection verified above
     // counts only if it is still the one that would be saved.
-    proposed = resolveConfig(req.body);
+    proposed = resolveConfig(database, req.body);
     if (
       webdavChangeNeedsVerification(
         req.body,
-        firstWebdavDocument(),
-        getStorageConfig(),
+        firstWebdavDocument(database),
+        getStorageConfig(database),
         proposed
       )
       && !(verified && !webdavConnectionDiffers(verified, proposed))
@@ -646,7 +651,7 @@ router.put('/storage/config', requireAdmin, validateRequest(), async (req, res) 
     const selectorProvided = Object.hasOwn(req.body, 'selected_upload_backend');
     const selectedBackend = selectorProvided
       ? req.body.selected_upload_backend
-      : (isUploadBackendSelectionExplicit() ? getSelectedUploadBackend() : null);
+      : (isUploadBackendSelectionExplicit(database) ? getSelectedUploadBackend(database) : null);
     if (selectedBackend === 'webdav' && (
       !proposed.enabled
       || !proposed.url
@@ -660,7 +665,7 @@ router.put('/storage/config', requireAdmin, validateRequest(), async (req, res) 
       );
     }
     if (selectedBackend === 'google_drive') {
-      const driveStatus = getGoogleDriveStatus();
+      const driveStatus = getGoogleDriveStatus(database);
       if (!driveStatus.configured || !driveStatus.connected) {
         throw new StorageError(
           'DOCUMENT_STORAGE_NOT_CONFIGURED',
@@ -669,9 +674,9 @@ router.put('/storage/config', requireAdmin, validateRequest(), async (req, res) 
       }
     }
 
-    saveStorageConfig(req.body);
-    if (selectorProvided) setSelectedUploadBackend(req.body.selected_upload_backend);
-    res.json({ data: storageConfigStatus() });
+    saveStorageConfig(database, req.body);
+    if (selectorProvided) setSelectedUploadBackend(database, req.body.selected_upload_backend);
+    res.json({ data: storageConfigStatus(database) });
   } catch (err) {
     // Only the store's own refusal is answered here; anything else goes to
     // the central error handler (#2810).
@@ -683,8 +688,9 @@ router.put('/storage/config', requireAdmin, validateRequest(), async (req, res) 
 
 router.post('/storage/test', requireAdmin, validateRequest(), async (req, res) => {
   try {
-    await assertWebdavTargetAllowed(resolveConfig(req.body));
-    const result = await testStorageConnection(req.body);
+    const database = db.get();
+    await assertWebdavTargetAllowed(resolveConfig(database, req.body));
+    const result = await testStorageConnection(database, req.body);
     res.json({ data: result });
   } catch (err) {
     // Only the store's own refusal is answered here; anything else goes to
@@ -705,7 +711,7 @@ router.get('/meta/options', validateRequest(), (req, res) => {
       max_file_size: MAX_FILE_BYTES,
       allowed_mime_types: Array.from(ALLOWED_MIME),
       storage_providers: ['local', 'external'],
-      active_upload_backend: getActiveUploadBackend(),
+      active_upload_backend: getActiveUploadBackend(db.get()),
       // Der Client blendet Deep-Links in die (admin-only) Dokument-Einstellungen
       // nur ein, wenn sie auch erreichbar sind - kein toter Link für Mitglieder.
       is_admin: isAdminRequest(req),
@@ -1042,6 +1048,7 @@ router.put('/folders/:id', validateRequest(), (req, res) => {
 
 router.delete('/folders/:id', validateRequest(), async (req, res) => {
   let deletionLock = null;
+  const database = db.get();
   try {
     const id = pathId(req);
     if (!Number.isInteger(id) || id <= 0) {
@@ -1159,7 +1166,7 @@ router.delete('/folders/:id', validateRequest(), async (req, res) => {
       const storageDeletedDocuments = [];
       for (const document of documents) {
         try {
-          await deleteDocumentContent(document);
+          await deleteDocumentContent(database, document);
           storageDeletedDocuments.push(document);
         } catch (err) {
           log.error(`DELETE /folders/:id document ${document.id} storage error:`, err);
@@ -1328,6 +1335,7 @@ router.get('/', validateRequest(), (req, res) => {
 router.post('/', validateRequest(), async (req, res) => {
   /** @type {any} */
   let stagedUpload;
+  const database = db.get();
   try {
     const vName = str(req.body.name, 'Name', { max: MAX_TITLE });
     const vDescription = str(req.body.description, 'Description', { max: MAX_TEXT, required: false });
@@ -1369,13 +1377,12 @@ router.post('/', validateRequest(), async (req, res) => {
     // Freigeben laesst sich ein neues Dokument nur Haushaltsmitgliedern (#1207).
     const strangers = accessStrangers(allowedIds);
     if (strangers.length) return res.status(400).json({ error: nonMemberMessage(strangers), code: 400 });
-    stagedUpload = await stageUpload({
+    stagedUpload = await stageUpload(database, {
       buffer: upload.buffer,
       mime: upload.mime,
       category,
       originalName: vOriginalName.value,
     });
-    const database = db.get();
     const row = withTx(database, () => {
       // NOCHMAL, OHNE YIELD DAZWISCHEN: die Pruefung oben lag vor dem await des
       // Ablegens, und dort kann ein anderes Loeschen den Ordner nehmen (Review
@@ -1387,7 +1394,7 @@ router.post('/', validateRequest(), async (req, res) => {
       // Ebenso das Ziel der Ablage (#2946): wurden die Speicher-Einstellungen
       // waehrend des Ablegens geaendert, stuende die Zeile hinter einer
       // Verbindung, die nicht mehr gilt. 409, die Datei raeumt der catch weg.
-      assertStagedTargetCurrent(stagedUpload);
+      assertStagedTargetCurrent(database, stagedUpload);
       // Und die Freigabeliste (#2947): wer waehrend des Ablegens aus dem
       // Haushalt fiel, bekommt keinen Zugriff, sondern dieselbe 400 wie vorher.
       const strangersNow = accessStrangers(allowedIds);
@@ -1449,7 +1456,7 @@ router.post('/', validateRequest(), async (req, res) => {
     // goes on to the central error handler (#2810).
     if (stagedUpload) {
       try {
-        await cleanupStagedUpload(stagedUpload);
+        await cleanupStagedUpload(database, stagedUpload);
       } catch (cleanupError) {
         log.error('POST / cleanup error after database failure:', cleanupError);
         return sendStorageError(
@@ -1606,7 +1613,7 @@ router.get('/:id/preview', refuseWhileRestoring, validateRequest(), async (req, 
     const id = pathId(req);
     const doc = getVisibleDocument(id, req, true);
     if (!doc) return res.status(404).json({ error: 'Document not found.', code: 404 });
-    const content = await resolveDocumentContent(doc);
+    const content = await resolveDocumentContent(db.get(), doc);
     const rawMime = effectiveMime(content, doc);
     // Inline-Auslieferung nur für nicht-skriptfähige Typen. Alles andere kann über
     // /download (als attachment) geholt werden.
@@ -1649,7 +1656,7 @@ router.get('/:id/download', refuseWhileRestoring, validateRequest(), async (req,
     const id = pathId(req);
     const doc = getVisibleDocument(id, req, true);
     if (!doc) return res.status(404).json({ error: 'Document not found.', code: 404 });
-    const content = await resolveDocumentContent(doc);
+    const content = await resolveDocumentContent(db.get(), doc);
     const rawMime = effectiveMime(content, doc);
     const filename = encodeURIComponent((doc.original_name || `${doc.id}`).replace(/[/\\]/g, '_'));
     res.setHeader('Content-Type', rawMime);
@@ -1677,7 +1684,7 @@ router.delete('/:id', validateRequest(), async (req, res) => {
     if (documentDeleteIsActive(id)) return documentDeletionInProgress(res);
     lockDocumentDeletes([id]);
     lockedId = id;
-    await deleteDocumentContent(existing);
+    await deleteDocumentContent(db.get(), existing);
     db.get().prepare('DELETE FROM family_documents WHERE id = ?').run(id);
     removeDocumentExpiryReminder(id);
     res.status(204).end();
