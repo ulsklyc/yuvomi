@@ -116,6 +116,22 @@ async function instrument(page) {
   });
 }
 
+/**
+ * Where an edit form puts its first focus on this machine. modal.js
+ * resolveInitialFocus('edit') gives a finger (`hover: none`) the sheet title,
+ * so no keyboard covers the form, and a pointer the first field. Headless
+ * Chromium on a CI runner has no pointing device and matches `hover: none`, a
+ * desktop machine does not; neither CDP `Emulation.setEmulatedMedia` nor
+ * Puppeteer's emulateMediaFeatures move `hover` (measured 01.12.: only touch
+ * emulation does, and only towards the finger). So the case reads the state
+ * the page reports and expects the branch that belongs to it.
+ * @param {Page} page
+ */
+async function editEntryFocus(page) {
+  const finger = await page.evaluate(() => matchMedia('(hover: none)').matches);
+  return finger ? '#shared-modal-title' : '#quick-link-name';
+}
+
 /** Opens a signed-in app page with the probe installed and the error logs attached. */
 async function appPage() {
   const page = await openPage(harness, { device: 'desktop', locale: LOCALE });
@@ -274,6 +290,9 @@ function holdNext(page, method, pathname) {
     // A request that never comes fails the case instead of hanging the suite.
     setTimeout(() => reject(new Error(`${method} ${String(pathname)} never came`)), 15000).unref();
   });
+  // A case that fails before it awaits `arrived` must not leave the timeout as
+  // an unhandled rejection that lands in a later case; awaiting still throws.
+  arrived.catch(() => {});
   intercept(page, (req) => {
     const path = new URL(req.url()).pathname;
     const match = typeof pathname === 'function' ? pathname(path) : path === `/api/v1${pathname}`;
@@ -446,7 +465,7 @@ test('edit: the form opens prefilled, saving reopens the manager with the new na
     assert.equal((await dialogState(page)).title, await tr(page, 'quickLinks.editTitle'));
     assert.equal(await valueOf(page, '#quick-link-name'), 'Bravo');
     assert.equal(await valueOf(page, '#quick-link-url'), 'https://bravo.example/path');
-    assert.equal(await focusOf(page), '#quick-link-name');
+    assert.equal(await focusOf(page), await editEntryFocus(page));
 
     await setValue(page, '#quick-link-name', 'Bravo Two');
     await clickIn(page, '#quick-link-save');
@@ -457,6 +476,24 @@ test('edit: the form opens prefilled, saving reopens the manager with the new na
     assert.deepEqual(await serverNames(page), ['Alpha', 'Bravo Two']);
     assert.equal((await probeState(page)).changes, 1);
     assert.equal(await focusOf(page), 'button.modal-panel__close');
+  });
+});
+
+test('edit on a finger: the form gives the sheet title the first focus', async () => {
+  await withPage(async (page) => {
+    // Touch emulation is the one lever that moves `hover` (towards the
+    // finger), so this branch holds on every machine; the case above checks
+    // whichever branch the machine itself reports.
+    // Switching touch on reloads the page, which drops the probe: install it again.
+    const viewport = page.viewport();
+    assert.ok(viewport, 'the page has no viewport');
+    await page.setViewport({ ...viewport, hasTouch: true });
+    await instrument(page);
+    assert.equal(await page.evaluate(() => matchMedia('(hover: none)').matches), true, 'touch emulation did not apply');
+    await seedLinks(page, THREE.slice(0, 2));
+    await openManager(page);
+    await clickEdit(page, 'Bravo');
+    assert.equal(await focusOf(page), '#shared-modal-title');
   });
 });
 
