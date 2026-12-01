@@ -14,19 +14,19 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { copyFileSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { copyFileSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { pageEntries, pageSourceFiles, pagesInBothForms } from './page-files.js';
 import { baselineOf, project, run } from './lint-harness.js';
+import { tempDir } from './tmp-dir.js';
 
 const REPO = fileURLToPath(new URL('..', import.meta.url));
 const DEPCRUISE_CONFIG = join(REPO, '.dependency-cruiser.mjs');
 
 /** @param {Record<string, string>} files */
 function pagesDir(files) {
-  const dir = mkdtempSync(join(tmpdir(), 'yuvomi-pages-'));
+  const dir = tempDir('yuvomi-pages-');
   for (const [file, body] of Object.entries(files)) {
     mkdirSync(join(dir, file, '..'), { recursive: true });
     writeFileSync(join(dir, file), body);
