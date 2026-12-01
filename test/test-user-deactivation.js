@@ -1029,6 +1029,33 @@ test('Betreuung: fuer die Daten eines Ehemaligen kommt kein NEUER Leser dazu, we
   assert.deepEqual(grants(), []);
 });
 
+test('Betreuung: wird die betreute Person geloescht, geht die geerbte Erinnerung mit, statt als scheinbar eigene liegen zu bleiben', async () => {
+  const kid = await member('Betreutes Kind');
+  const carer = await member('Betreuung mit Erinnerung');
+  const typeId = db.prepare(`
+    INSERT INTO health_prevention_types (name, kind, default_interval_months, icon) VALUES ('Impfung Waise', 'vaccination', 12, 'syringe')
+  `).run().lastInsertRowid;
+  const recordId = db.prepare(`
+    INSERT INTO health_prevention_records (user_id, type_id, given_on, visibility, created_by) VALUES (?, ?, '2025-07-01', 'private', ?)
+  `).run(kid.id, typeId, kid.id).lastInsertRowid;
+  const insert = db.prepare(`
+    INSERT INTO reminders (entity_type, entity_id, remind_at, created_by, assigned_from)
+    VALUES ('health_prevention_due', ?, '2026-06-01T09:00:00', ?, ?) RETURNING id
+  `);
+  insert.get(recordId, kid.id, null);
+  const inherited = insert.get(recordId, carer.id, kid.id).id;
+  // Eine eigene Zeile der Betreuung, die mit dem Kind nichts zu tun hat.
+  const own = insert.get(recordId + 100000, carer.id, null).id;
+
+  const r = await remove(kid);
+  assert.equal(r.body.outcome, 'deleted');
+  // ON DELETE SET NULL machte aus der geerbten Zeile sonst eine scheinbar
+  // selbst gesetzte (assigned_from leer), die auf einen geloeschten Datensatz zeigt.
+  assert.equal(db.prepare('SELECT 1 FROM reminders WHERE id = ?').get(inherited), undefined, 'die geerbte Zeile ist weg');
+  assert.ok(db.prepare('SELECT 1 FROM reminders WHERE id = ?').get(own), 'die eigene Zeile der Betreuung bleibt');
+  db.prepare('DELETE FROM reminders WHERE id = ?').run(own);
+});
+
 // --------------------------------------------------------------------------
 // Der letzte Administrator
 // --------------------------------------------------------------------------
