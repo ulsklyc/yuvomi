@@ -567,6 +567,7 @@ without this repository's private tooling.
   of this and run in CI - a UI change without complete locales will not pass.
 - Date format: `DD.MM.YYYY` - Time format: `HH:MM` (24h)
 - CSS uses design tokens from `public/styles/tokens.css` - never hardcode values
+- Every stylesheet in `public/styles/` stands in a cascade layer; the order is declared once, as the first rule of `tokens.css`. Until a page moves its rules into their layer, a sheet keeps its rules in `@layer legacy { ... }` after its `@import` lines - an unlayered rule would beat every layered one (`npm run test:layer-boundary`)
 - Pages export a `render()` function, no side effects on import
 
 ### Page layout

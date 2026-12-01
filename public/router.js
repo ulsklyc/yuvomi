@@ -329,17 +329,46 @@ function preloadStyleImports(href) {
   }
 }
 
-function loadPageStyle(moduleName, routeStyle = null) {
+/**
+ * The sheet a page style element stands for: an app sheet by its href, an extension sheet by its marker.
+ * @param {Element | null} el
+ */
+const pageStyleHref = (el) => el?.getAttribute('data-page-style') || el?.getAttribute('href');
+
+/**
+ * EXTENSION CSS GOES TO ITS OWN LAYER (phase 4, D1, decision E4). Every app sheet sits in
+ * `@layer legacy` (order in tokens.css); an unlayered sheet would beat all of them whatever its
+ * specificity. A CSS import with `layer(extensions)` puts the sheet of an extension into the last
+ * layer: above the app for normal rules, below it for `!important`. A <style> fires load and
+ * error for its import like a <link> does.
+ * @param {string} href
+ */
+function extensionStyle(href) {
+  const style = document.createElement('style');
+  style.setAttribute('data-page-style', href);
+  const url = href.replace(/["\\\n]/g, encodeURIComponent);
+  style.textContent = `@import url("${url}") layer(extensions);`;
+  return style;
+}
+
+function loadPageStyle(moduleName, routeStyle = null, { extension = false } = {}) {
   if (!moduleName && !routeStyle) return { ready: Promise.resolve(), cleanup: () => {}, abandon: () => {} };
   const href = routeStyle || `/styles/${moduleName}.css`;
-  if (activePageStyle?.getAttribute('href') === href) {
+  if (pageStyleHref(activePageStyle) === href) {
     return { ready: Promise.resolve(), cleanup: () => {}, abandon: () => {} };
   }
 
   preloadStyleImports(href);
-  const link = document.createElement('link');
-  link.rel = 'stylesheet';
-  link.href = href;
+  /** @type {HTMLLinkElement | HTMLStyleElement} */
+  let link;
+  if (extension) {
+    link = extensionStyle(href);
+  } else {
+    const sheet = document.createElement('link');
+    sheet.rel = 'stylesheet';
+    sheet.href = href;
+    link = sheet;
+  }
 
   const oldLink = activePageStyle;
 
@@ -1181,6 +1210,20 @@ function refreshThemeColorForTheme() {
 // Mehr-Sheet). Teilt den Server-Logout mit den Einstellungen; das finally räumt
 // die lokale Session auch bei Netzfehler, damit man nie „eingeloggt festhängt"
 // (siehe clearSession/#478). Danger-Confirm schützt vor versehentlichem Klick.
+// Kontomenue -> eigenen Status setzen (#1591): der zweite Weg neben der
+// eigenen Zeile auf der Familien-Kachel, von jeder Seite aus erreichbar.
+async function openOwnAvailabilityModal() {
+  if (!routerState.currentUser) return;
+  const userId = /** @type {{ id: number }} */ (routerState.currentUser).id;
+  let currentAvail = null;
+  try {
+    const { data } = await api.get('/availability');
+    currentAvail = data?.find((/** @type {{ user_id: number }} */ a) => a.user_id === userId) ?? null;
+  } catch { /* ohne Vorbesetzung oeffnen - PUT/DELETE pruefen ohnehin serverseitig */ }
+  const { openAvailabilityModal } = await import('/pages/dashboard.js');
+  openAvailabilityModal(userId, currentAvail, refreshCurrentRoute);
+}
+
 async function confirmAndLogout() {
   // Kein danger/Rot: Abmelden ist reversibel (wieder einloggen), nicht
   // destruktiv — Rot bleibt echten Löschaktionen vorbehalten. Der Confirm-
@@ -1320,6 +1363,11 @@ function sidebarAccountEl({ isDisplayShell = false } = {}) {
     btn.append(i, span);
     return btn;
   };
+  // VERFUEGBARKEIT HAT HIER KEINEN EINZELNEN TRAEGER (#1591): ein Display
+  // vertritt niemanden Bestimmten, so wie es sich auch nicht abmelden kann.
+  if (!isDisplayShell) {
+    menu.append(item('availability', 'circle-dot', 'nav.setStatus', 'nav-account__availability'));
+  }
   menu.append(
     item('help', 'circle-help', 'nav.help', 'nav-account__help'),
     // `nav-item--changelog` traegt den Update-Hinweis im Namen (applyUpdateBadge).
@@ -1337,7 +1385,8 @@ function sidebarAccountEl({ isDisplayShell = false } = {}) {
   }
   menu.addEventListener('click', (event) => {
     const action = event.target.closest?.('.popover-menu__item')?.dataset.action;
-    if (action === 'help') showHelpModal();
+    if (action === 'availability') openOwnAvailabilityModal();
+    else if (action === 'help') showHelpModal();
     else if (action === 'changelog') showChangelogModal();
     else if (action === 'logout') confirmAndLogout();
   });
@@ -1849,7 +1898,8 @@ async function renderPage(route, previousPath = null, scrollTarget = 0, { signal
   // gewirkt: `.app-loading { display: flex }` schlug es (#1340).
 
   try {
-    const style = loadPageStyle(route.thirdPartyModule ? null : route.module, route.style);
+    const extension = Boolean(route.thirdPartyModule);
+    const style = loadPageStyle(extension ? null : route.module, route.style, { extension });
     const loading = Promise.all([
       importPage(route.page),
       style.ready,
