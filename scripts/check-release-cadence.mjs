@@ -14,7 +14,7 @@
  * nicht auf die Release-Zahl:
  *
  *   Spur 1 (Oberflaeche): alles unter public/pages, public/styles, public/utils, public/shared,
- *     public/components, public/settings faehrt nur im Oberflaechen-Zug,
+ *     public/shell, public/components, public/settings faehrt nur im Oberflaechen-Zug,
  *     mittwochs und sonntags.
  *   Spur 2 (alles andere): Server, Doku, Tests, Deploy - jederzeit, aber
  *     hoechstens ein Release pro Kalendertag.
@@ -54,6 +54,7 @@ const UI_PREFIXES = [
   'public/styles/',
   'public/utils/',
   'public/shared/',
+  'public/shell/',
   'public/components/',
   'public/settings/',
 ];
