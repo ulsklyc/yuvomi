@@ -1,6 +1,6 @@
 /**
  * Tests: die Fehler der Aufgaben-Seite (#1909)
- * Module: server/routes/tasks.js; public/pages/tasks.js
+ * Module: server/routes/tasks/; public/pages/tasks.js
  *
  * Die Seite zeigte bei jedem gescheiterten Schreibweg `err.message` - den Text
  * des Servers ("Task not found.") oder den des Browsers, in jeder Sprache der

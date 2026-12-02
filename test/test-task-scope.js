@@ -28,7 +28,7 @@ process.env.DB_PATH = ':memory:';
 process.env.SESSION_SECRET = 'task-scope-test-secret';
 
 const { MIGRATIONS, get, _setTestDatabase } = await import('../server/db.js');
-const { default: tasksRouter } = await import('../server/routes/tasks.js');
+const { default: tasksRouter } = await import('../server/routes/tasks/index.ts');
 const { createCalendarApp } = await import('./calendar-app.js');
 const { taskScopeWhere, taskScopeNeedsToday } = await import('../server/services/task-scope.js');
 

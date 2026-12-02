@@ -1664,7 +1664,7 @@ test('calendar: write loescht die Erinnerung weiter, wenn der Schalter aus ist',
 // Faelligkeitsdatum. Mit `write` verweigert die App genau diese Kombination
 // seit immer; ohne Schreibrecht ging die Aufgabe mit `due_date: null` durch und
 // liess die Erinnerung an einer Aufgabe ohne Faelligkeit zurueck
-// (`server/routes/tasks.js` fasst die Tabelle nicht an). Die Meldung nennt
+// (`server/routes/tasks/` fasst die Tabelle nicht an). Die Meldung nennt
 // deshalb das Faelligkeitsdatum, das dieser Nutzer BEDIENEN kann, nicht den
 // Schalter, den er nicht bedienen kann.
 test('calendar: read darf das Faelligkeitsdatum nicht wegraeumen, solange eine Erinnerung haengt', async () => {

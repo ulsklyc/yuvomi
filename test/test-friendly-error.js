@@ -278,7 +278,7 @@ test('jeder Fall hat seinen Satz in jeder Sprache, und der Server nennt ihn', ()
     '../server/routes/contacts.js', '../server/routes/birthdays.js',
     // Aufgaben (#1909); die echte Antwort misst test:tasks-errors, Teilaufgabe
     // und Kommentar test:task-detail-errors.
-    '../server/routes/tasks.js',
+    ...readdirSync(new URL('../server/routes/tasks/', import.meta.url)).map((name) => `../server/routes/tasks/${name}`),
     // Dienstplan (#1909); die echte Antwort misst test:task-detail-errors.
     '../server/routes/schedule.js', '../server/routes/schedule-extras.js',
     // Haushaltshilfe und Belohnungen (#1909); die echte Antwort messen
