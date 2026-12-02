@@ -253,7 +253,6 @@
  "server/mcp/protocol.js\tknip/exports": 5,
  "server/middleware/error-handler.js\toxlint/no-restricted-syntax/ERROR-TEXT": 2,
  "server/middleware/idempotency.js\tknip/exports": 2,
- "server/middleware/idempotency.js\tknip/unlisted": 1,
  "server/openapi/helpers.js\tknip/exports": 2,
  "server/openapi/paths/auth.js\toxlint/no-restricted-syntax/ACCOUNT-ACTIVE": 1,
  "server/openapi/schemas/shared.ts\toxlint/no-restricted-syntax/ACCOUNT-ACTIVE": 1,

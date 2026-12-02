@@ -579,7 +579,7 @@ app.use('/api/v1', trackAdmittedWrite);
 // System-Metadaten: authentifiziert, aber bewusst vor Guest-/Token-Scope-Gates
 // wie /version behandelt. Keine Haushaltsdaten, nur upstream Release Notes.
 app.use('/api/v1/changelog', changelogRouter);
-app.use('/api/v1', (req, res, next) => {
+app.use('/api/v1', function splitGuestGate(req, res, next) {
   try {
     // Die Art des Akteurs entscheidet (server/authorize/, Phase 2 B1): `guest`
     // heisst Gast-Abfrage ja oder fehlgeschlagen, gleich was die Display-Seite
@@ -609,7 +609,7 @@ app.use('/api/v1', (req, res, next) => {
 // Display gibt es einen zweiten Träger, und die Methode zu prüfen hieße, ihn
 // hier durchzulassen. Für Sessions ändert sich nichts: sie tragen
 // `authScopes === null` und steigen in derselben Zeile aus wie vorher.
-app.use('/api/v1', (req, res, next) => {
+app.use('/api/v1', function tokenScopeGate(req, res, next) {
   if (req.authScopes == null) return next();
   // DAS PROFILBILD EINER PERSON IST KEIN MODUL (routes/people.js). Ein Display
   // bekommt seine Adresse in den Zeilen, die es lesen darf (Aufgaben, Termine,
@@ -644,7 +644,7 @@ app.use('/api/v1', (req, res, next) => {
 // gesperrt, jeder unbekannte Pfad (/auth, /preferences, /settings-Daten …) bleibt
 // erreichbar, damit die App bedienbar bleibt. Admins haben sessionModuleAccess
 // === null (Bypass), ebenso unbeschränkte Mitglieder (Fast-Path).
-app.use('/api/v1', (req, res, next) => {
+app.use('/api/v1', function moduleAccessGate(req, res, next) {
   // Die Regel selbst steht in server/authorize/modules.ts — dieselbe Funktion prüft den
   // MCP-Endpoint (#823), damit beide Oberflächen nicht auseinanderlaufen.
   //
@@ -711,7 +711,7 @@ app.use('/api/v1', idempotencyMiddleware);
 // HINTER der Idempotenz: so speichert sie die Antwort, die das Token bekam,
 // und eine Wiederholung gibt genau diese zurueck - davor setzte sie beim
 // Wiederholen das Bild von jetzt ein (Codex-Review zu #2056).
-app.use('/api/v1', (req, res, next) => {
+app.use('/api/v1', function inlineAvatarsForTokens(req, res, next) {
   if (req.authMethod !== 'api_token') return next();
   const json = res.json.bind(res);
   const lookup = (id) => db.get().prepare('SELECT avatar_data FROM users WHERE id = ?').get(id)?.avatar_data ?? null;
