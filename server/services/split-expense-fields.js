@@ -1,7 +1,7 @@
 /**
  * Modul: Geteilte Ausgaben - Wertelisten und Grenzen der Eingabefelder (#2810)
  * Zweck: EINE Quelle fuer zwei Leser, die nie auseinanderlaufen duerfen:
- *          - server/routes/split-expenses.js, dessen `GET /meta` sie ausliefert
+ *          - server/routes/split-expenses/, dessen `GET /meta` sie ausliefert
  *            (seit #2810 Schritt b prueft der Handler keine dieser Listen mehr
  *            selbst, ausser SPLIT_METHODS fuer die gespeicherte Methode einer
  *            Serie);
