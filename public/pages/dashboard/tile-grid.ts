@@ -560,13 +560,13 @@ export function applyRowFill(grid: HTMLElement, { editing = false, columns: know
 
 /* Zeigt die ersten `k` Zusatzzeilen einer Kachel (U14) und zaehlt "+N weitere"
  * herunter. Schreibt nur, was sich aendert; liest kein Layout. */
-function showFillRows(el, k) {
+function showFillRows(el: HTMLElement, k: number) {
   if ((Number(el.dataset.fillShown) || 0) === k) return;
   if (k) el.dataset.fillShown = String(k);
   else delete el.dataset.fillShown;
-  (el as HTMLElement).querySelectorAll('[data-fill-row]').forEach((row, i) => row.toggleAttribute('data-fill-on', i < k));
-  (el as HTMLElement).querySelectorAll('[data-fill-group]').forEach((group) => group.toggleAttribute('data-fill-on', k > 0));
-  for (const more of (el as HTMLElement).querySelectorAll<HTMLElement>('[data-fill-more]')) {
+  el.querySelectorAll('[data-fill-row]').forEach((row, i) => row.toggleAttribute('data-fill-on', i < k));
+  el.querySelectorAll('[data-fill-group]').forEach((group) => group.toggleAttribute('data-fill-on', k > 0));
+  for (const more of el.querySelectorAll<HTMLElement>('[data-fill-more]')) {
     more.dataset.moreBase ??= more.textContent as string;
     const rest = (Number(more.dataset.moreRest) || 0) - k;
     const done = rest <= 0 ? more.dataset.moreDone ?? '' : '';

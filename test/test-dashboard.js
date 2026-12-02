@@ -3824,7 +3824,7 @@ test('U14: applyRowFill zeigt im gestreckten Platz weitere Zeilen - und die Pack
 
 test('U14: die Zusatzzeilen fragen nie zurueck - kein Layout-Lesen, keine eigene Spanne, versteckt bis applyRowFill sie zeigt', () => {
   const src = withoutBlockComments(overviewBuildSource());
-  const body = /function showFillRows\(el, k\) \{([\s\S]*?)\n\}/.exec(src)?.[1] ?? '';
+  const body = /function showFillRows\(el(?:: \w+)?, k(?:: \w+)?\) \{([\s\S]*?)\n\}/.exec(src)?.[1] ?? '';
   nodeAssert.ok(body, 'showFillRows fehlt');
   nodeAssert.doesNotMatch(body, /getComputedStyle|getBoundingClientRect|offset(Height|Width|Top)|client(Height|Width)|scrollHeight/, 'kein Layout-Lesen');
   nodeAssert.doesNotMatch(body, /--tile-rows|spanRows\s*=|fillGridSpans|packGrid/, 'keine Rueckkopplung in die Spanne');
