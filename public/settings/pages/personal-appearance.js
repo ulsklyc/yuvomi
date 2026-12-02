@@ -46,6 +46,7 @@ import {
   numberLocaleFor,
 } from '/settings/region-presets.js';
 import { errorSentence } from '/utils/friendly-error.js';
+import { showToast } from '/utils/toast-show.js';
 
 // Der Name jedes Segments ist sein sichtbares Wort - vorher trug es ein
 // abweichendes aria-label („Dunkles Design" zu „Dunkel"), und die Gruppe
@@ -1080,9 +1081,9 @@ function bindModuleColors(container) {
         // Apply immediately so the sidebar and widgets reflect the new colour.
         applyModuleColorOverrides(saved?.data?.module_colors);
         updateWarn();
-        window.yuvomi?.showToast(t('settings.moduleColorsSaved'), 'success');
+        showToast(t('settings.moduleColorsSaved'), 'success');
       } catch {
-        window.yuvomi?.showToast(t('settings.preferenceSaveFailed'), 'danger');
+        showToast(t('settings.preferenceSaveFailed'), 'danger');
       }
     }
 
@@ -1102,9 +1103,9 @@ function bindModuleColors(container) {
         resetBtn.hidden = true;
         applyModuleColorOverrides(saved?.data?.module_colors);
         if (warnEl) { warnEl.textContent = ''; warnEl.hidden = true; }
-        window.yuvomi?.showToast(t('settings.moduleColorsResetSaved'), 'success');
+        showToast(t('settings.moduleColorsResetSaved'), 'success');
       } catch {
-        window.yuvomi?.showToast(t('settings.preferenceSaveFailed'), 'danger');
+        showToast(t('settings.preferenceSaveFailed'), 'danger');
       }
     });
 
