@@ -5,6 +5,7 @@ import { popoverMenuHtml } from '/utils/popover-menu.js';
 import { onDesktopStage, renderNewPill } from '../fab.ts';
 import { greeting, greetingPeriod, mastheadDateLabel } from '../format.ts';
 import { mastheadWeatherHtml } from '../weather.ts';
+import type { DashboardUser, WidgetConfig } from '../widgets.ts';
 
 /* Vorgabe setzen und Zuruecksetzen - die zwei Knoepfe, die die REICHWEITE
  * einer Anordnung aendern. Sie stehen am Desktop in der Anpassen-Leiste und
@@ -60,7 +61,7 @@ export function renderCustomizeFootnote({ followsDefault = true, canPublish = fa
  * aktuelle Stand kommt (die Vorgabe des Haushalts), steht hinter "Mehr dazu" -
  * dasselbe native `<details>` wie die Erklaerungen der Einstellungen
  * (hintFoldHtml, R22 D13). Ohne Vorgabe gibt es nichts aufzuklappen. */
-function renderCustomizeScopeHint(followsDefault, { phoneCustomize = false } = {}) {
+function renderCustomizeScopeHint(followsDefault: boolean, { phoneCustomize = false } = {}) {
   if (phoneCustomize) return `<p>${t('dashboard.customizePhoneScopeHint')}</p>`;
   const more = followsDefault ? `
       <details class="dashboard-customize-scope__more">
@@ -86,7 +87,7 @@ function renderCustomizeScopeHint(followsDefault, { phoneCustomize = false } = {
  * (`.wall__updated`, renderWallSurface). Auf dem Telefon und am Schreibtisch
  * kostete er eine Zeile Kopf fuer eine Frage, die dort niemand stellt: wer die
  * Seite in der Hand hat, laedt sie im Zweifel selbst neu. */
-export function renderDashboardOverview(user, editing = false, weather = null, scope = {}) {
+export function renderDashboardOverview(user: DashboardUser, editing = false, weather: unknown = null, scope: { followsDefault?: boolean; canPublish?: boolean; offerNew?: boolean; weatherCard?: boolean; phoneCustomize?: boolean } = {}) {
   // Wer der Vorgabe des Haushalts folgt, hat nichts zurueckzusetzen; wer sie
   // setzen darf, ist Admin (#827).
   // `offerNew: false` im Fehlerzustand: wie der Speed-Dial dort (#634-Kommentar
@@ -216,7 +217,7 @@ export function renderDashboardOverview(user, editing = false, weather = null, s
  * Rein und mit gereichten Abhaengigkeiten, damit ein Test sie fahren kann.
  * @returns {Promise<boolean>} ob der Wechsel weitergehen darf
  */
-export async function customizeLeaveAllowed({ customizing, changed, askDiscard, discard }) {
+export async function customizeLeaveAllowed({ customizing, changed, askDiscard, discard }: { customizing: () => boolean; changed: () => boolean; askDiscard: () => boolean | Promise<boolean>; discard: () => void }) {
   if (!customizing()) return true;
   if (changed()) {
     const confirmed = await askDiscard();
@@ -228,7 +229,7 @@ export async function customizeLeaveAllowed({ customizing, changed, askDiscard, 
   return true;
 }
 
-export function customizeHasChanges({ widgetConfig, savedWidgetConfig, glanceVisible, savedGlanceVisible }) {
+export function customizeHasChanges({ widgetConfig, savedWidgetConfig, glanceVisible, savedGlanceVisible }: { widgetConfig: WidgetConfig[]; savedWidgetConfig: WidgetConfig[]; glanceVisible?: boolean; savedGlanceVisible?: boolean }) {
   return !sameWidgetConfig(savedWidgetConfig, widgetConfig)
     || Boolean(glanceVisible) !== Boolean(savedGlanceVisible);
 }

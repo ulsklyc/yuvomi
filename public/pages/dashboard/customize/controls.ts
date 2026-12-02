@@ -6,6 +6,7 @@ import { attachSegmentIndicator } from '/utils/segment-indicator.js';
 import { popoverMenuHtml } from '/utils/popover-menu.js';
 import { renderSizeMiniGrid } from './options-data.ts';
 import { isWidgetModuleEnabled, widgetHasOptions, widgetIcon, widgetLabel } from '../widgets.ts';
+import type { WidgetConfig } from '../widgets.ts';
 
 /* DIE GROESSE GLEITET WIE JEDES SEGMENT (Kanon D1, utils/segment-indicator.js).
  * Die Kapsel misst ihren Eintrag; je Kachel einmal Layout lesen, darum erst
@@ -13,12 +14,12 @@ import { isWidgetModuleEnabled, widgetHasOptions, widgetIcon, widgetLabel } from
  * und bis dahin traegt das aktive Segment seine eigene Flaeche (`.is-active`).
  * Unter 768px ist das Segment aus (dort waehlt das Menue), also auch keine
  * Kapsel. Eine Leiste, die mit ihrer Kachel geht, raeumt sich selbst ab. */
-export function attachSizeIndicators(root, signal) {
+export function attachSizeIndicators(root: Element | null | undefined, signal: AbortSignal | null | undefined) {
   if (!root || typeof requestAnimationFrame !== 'function') return;
   if (!globalThis.matchMedia?.('(min-width: 768px)').matches) return;
   requestAnimationFrame(() => setTimeout(() => {
     if (signal?.aborted || !root.isConnected) return;
-    for (const bar of root.querySelectorAll('.widget-edit-controls__size:not(.has-seg-indicator)')) {
+    for (const bar of root.querySelectorAll<HTMLElement>('.widget-edit-controls__size:not(.has-seg-indicator)')) {
       attachSegmentIndicator(bar);
     }
   }, 0));
@@ -27,18 +28,18 @@ export function attachSizeIndicators(root, signal) {
 /** Name und Massangabe einer Groesse: „Breit (2×1)" -> „Breit" + „(2×1)".
  *  Jede Sprache fuehrt ihre Groessen so (test:dashboard-clarity haelt das
  *  Format); ohne Klammer bleibt der ganze Text der Name. */
-function sizeLabelParts(label) {
+function sizeLabelParts(label: string) {
   const match = /^(.*\S)\s*(\([^()]*\))$/u.exec(label);
   return match ? { name: match[1], dims: match[2] } : { name: label, dims: '' };
 
-function renderWidgetSizeControls(w, sizeButtons) {
+function renderWidgetSizeControls(w: WidgetConfig, sizeButtons: string) {
   return `<div class="widget-edit-controls__size" role="group" aria-label="${esc(t('dashboard.customizeSizeFor', { widget: widgetLabel(w.id) }))}">
         ${sizeButtons}
       </div>
       ${renderWidgetSizeMenu(w.id, nearestPreset(w.size))}`;
 }
 
-function renderWidgetOptionsButton(w) {
+function renderWidgetOptionsButton(w: WidgetConfig) {
   return `<button type="button" class="widget-edit-controls__options" data-widget-options="${esc(w.id)}"
               aria-label="${esc(t('dashboard.optionsFor', { widget: widgetLabel(w.id) }))}"
               title="${esc(t('dashboard.optionsFor', { widget: widgetLabel(w.id) }))}">
@@ -47,7 +48,7 @@ function renderWidgetOptionsButton(w) {
 }
 }
 
-export function renderWidgetCustomizeControls(w, index = 0, total = 1, { phoneCustomize = false } = {}) {
+export function renderWidgetCustomizeControls(w: WidgetConfig, index = 0, total = 1, { phoneCustomize = false } = {}) {
   const isFirst = index === 0;
   const isLast = index === total - 1;
   const activeSize = nearestPreset(w.size);
@@ -131,7 +132,7 @@ export function renderWidgetCustomizeControls(w, index = 0, total = 1, { phoneCu
  * am Finger dieser Knopf (nur an Kacheln mit Optionen), am Zeiger das Menue.
  * Derselbe Handler (`[data-widget-options]`), dieselbe Form, derselbe Name
  * wie der Eintrag im Menue. */
-function renderWidgetOptionsButton(w) {
+function renderWidgetOptionsButton(w: WidgetConfig) {
   if (!widgetHasOptions(w.id)) return '';
   return `<button type="button" class="widget-edit-controls__options widget-edit-controls__options--direct" data-widget-options="${esc(w.id)}"
             aria-label="${esc(t('dashboard.optionsFor', { widget: widgetLabel(w.id) }))}">
@@ -139,7 +140,7 @@ function renderWidgetOptionsButton(w) {
     </button>`;
 }
 
-export function renderWidgetTileMenu(w, index = 0, total = 1, { phoneCustomize = false } = {}) {
+export function renderWidgetTileMenu(w: WidgetConfig, index = 0, total = 1, { phoneCustomize = false } = {}) {
   const label = widgetLabel(w.id);
   const hasOptions = !phoneCustomize && widgetHasOptions(w.id);
   const items = [
@@ -174,7 +175,7 @@ export function renderWidgetTileMenu(w, index = 0, total = 1, { phoneCustomize =
  * sichtbar ist, entscheidet dieselbe Grenze wie das Raster (dashboard.css).
  * Die Eintraege tragen `data-widget-size-preset` wie die Knoepfe und laufen
  * durch denselben Handler. */
-export function renderWidgetSizeMenu(id, activeSize) {
+export function renderWidgetSizeMenu(id: string, activeSize: string) {
   const width = activeSize.split('x')[0] === '2' ? '2' : '1';
   const panelId = `widget-size-menu-${id}`;
   const label = t('dashboard.customizeSizeFor', { widget: widgetLabel(id) });
@@ -204,7 +205,7 @@ export function renderWidgetSizeMenu(id, activeSize) {
 // Edit-Modus ausgeblendetes Widget landet als Chip hier und lässt sich mit einem
 // Klick zurückholen — so ist der Inline-Editor allein vollständig (Zeigen +
 // Verstecken + Größe + Reihenfolge) und das frühere zweite Editor-Modal entfällt.
-export function renderHiddenWidgetsTray(cfg, glanceHidden = false) {
+export function renderHiddenWidgetsTray(cfg: WidgetConfig[], glanceHidden = false) {
   const hidden = cfg.filter((w) => !w.visible && allWidgetIds().includes(w.id) && isWidgetModuleEnabled(w.id));
   if (!hidden.length && !glanceHidden) return '';
   // Das Kopfband steht mit in dieser Leiste, obwohl es keine Rasterkachel ist:
@@ -260,7 +261,7 @@ export function renderHiddenWidgetsTray(cfg, glanceHidden = false) {
   `;
 }
 
-export function mergePhoneDisplayCfg(desktopCfg, phoneCfg) {
+export function mergePhoneDisplayCfg(desktopCfg: WidgetConfig[], phoneCfg: WidgetConfig[]) {
   return phoneCfg.map((p) => {
     const desk = desktopCfg.find((w) => w.id === p.id);
     return desk ? { ...desk, visible: p.visible, order: p.order } : p;

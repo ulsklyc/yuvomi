@@ -23,11 +23,11 @@ import { BUDGET_CATEGORY_LABEL_KEYS } from './widgets.ts';
  * Namen oder einen Spitznamen. Ohne Leerzeichen bleibt er, wie er ist - das
  * Kuerzen darf nie mehr wegnehmen, als es findet.
  */
-export function firstName(displayName) {
+export function firstName(displayName: string | null | undefined) {
   return String(displayName ?? '').trim().split(/\s+/)[0] || String(displayName ?? '');
 }
 
-export function greeting(displayName) {
+export function greeting(displayName: string | null | undefined) {
   const h = nowFields().hour;
   const name = esc(firstName(displayName));
   if (h >= 5 && h < 12) return t('dashboard.greetingMorning', { name });
@@ -48,16 +48,16 @@ export function greetingPeriod() {
 // Monat in der aktiven App-Locale; die Versalisierung uebernimmt die CSS-Rolle
 // (.dashboard-overview__date, text-transform). Bewusst lokales new Date()
 // (reines Anzeige-Datum, keine ISO-Konvertierung - Zeitzonen-Falle).
-export function mastheadDateLabel(now = new Date()) {
+export function mastheadDateLabel(now: Date = new Date()) {
   return new Intl.DateTimeFormat(getLocale(), {
     weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC',
-  }).format(zonedUTCProxy(now));
+  }).format(zonedUTCProxy(now)!);
 }
 
 // `relativeDateLabel` wohnt in utils/day-label.js: das Heute-Blatt braucht
 // dieselbe Stufung (#1452), und eine zweite Fassung liefe auseinander.
 
-export function formatDateTime(isoString) {
+export function formatDateTime(isoString: string | null | undefined) {
   if (!isoString) return '';
   // Der Wert geht als STRING weiter. In `start_datetime` liegen zwei Formen in
   // einer Spalte: zonenlose Wanduhrzeit ('2026-08-21T19:00') und echte Instants
@@ -70,7 +70,7 @@ export function formatDateTime(isoString) {
 }
 
 /** 'YYYY-MM-DDTHH:mm' als Millisekunden - reine Feldarithmetik, kein Zeitpunkt. */
-function wallStampMs(stamp) {
+function wallStampMs(stamp: string) {
   const m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/.exec(stamp);
   if (!m) return NaN;
   return Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]), Number(m[4]), Number(m[5]));
@@ -90,21 +90,21 @@ function wallStampMs(stamp) {
  * Dieselbe Uhr entschied ueber „heute"/„morgen". Sie war die des Browsers, nicht
  * die des Haushalts - die siebte Uhr, die #829 Teil 3 uebersehen hat.
  */
-export function formatDueDate(dateStr, timeStr) {
+export function formatDueDate(dateStr: string | null | undefined, timeStr: string | null | undefined) {
   if (!dateStr) return null;
 
   const dayKey = String(dateStr).slice(0, 10);
   if (!/^\d{4}-\d{2}-\d{2}$/.test(dayKey)) return null;
 
   const dueTime = timeStr ? String(timeStr).slice(0, 5) : null;
-  if (timeStr && !/^\d{2}:\d{2}$/.test(dueTime)) return null;
+  if (timeStr && !/^\d{2}:\d{2}$/.test(dueTime!)) return null;
   // Ohne due_time laeuft der Tag bis zu seinem Ende. Das ist die interne
   // Sortier-Kruecke und wird unten nie als Uhrzeit angezeigt.
   const dueStamp = `${dayKey}T${dueTime ?? '23:59'}`;
 
   const now = nowFields();
   if (!now) return null;
-  const p2 = (n) => String(n).padStart(2, '0');
+  const p2 = (n: number) => String(n).padStart(2, '0');
   const todayKey = `${now.year}-${p2(now.month)}-${p2(now.day)}`;
   const nowStamp = `${todayKey}T${p2(now.hour)}:${p2(now.minute)}`;
 
@@ -115,7 +115,7 @@ export function formatDueDate(dateStr, timeStr) {
   // Kalendertage, nicht Millisekunden: ueber eine Sommerzeitgrenze liegen zwei
   // aufeinanderfolgende Tage nicht 24h auseinander, ihre Keys aber immer genau
   // einen.
-  const dayMs = (key) => wallStampMs(`${key}T00:00`);
+  const dayMs = (key: string) => wallStampMs(`${key}T00:00`);
   const calDayDiff = Math.round((dayMs(dayKey) - dayMs(todayKey)) / (1000 * 60 * 60 * 24));
 
   // Die Stempel gehen als STRING an die Formatierer, nicht als Date: nur so
@@ -159,7 +159,7 @@ export const PRIORITY_LABELS = () => ({
 
 export const MEAL_ORDER = Object.freeze(['breakfast', 'lunch', 'dinner', 'snack']);
 
-export function normalizeVisibleMealTypes(visibleMealTypes) {
+export function normalizeVisibleMealTypes(visibleMealTypes: unknown) {
   if (!Array.isArray(visibleMealTypes)) return MEAL_ORDER;
   const filtered = MEAL_ORDER.filter((type) => visibleMealTypes.includes(type));
   return filtered.length ? filtered : MEAL_ORDER;
@@ -179,12 +179,12 @@ export const MEAL_ICONS = {
   snack:     'apple',
 };
 
-export function budgetCategoryLabel(category) {
-  const key = BUDGET_CATEGORY_LABEL_KEYS[category];
+export function budgetCategoryLabel(category: string | null | undefined) {
+  const key = BUDGET_CATEGORY_LABEL_KEYS[category as keyof typeof BUDGET_CATEGORY_LABEL_KEYS];
   return key ? t(`budget.${key}`) : (category || '-');
 }
 
-export function formatCurrency(amount, currency = 'EUR') {
+export function formatCurrency(amount: number, currency = 'EUR') {
   return getNumberFormat({
     style: 'currency',
     currency,
@@ -192,6 +192,6 @@ export function formatCurrency(amount, currency = 'EUR') {
   }).format(amount || 0);
 }
 
-export function formatPoints(value) {
+export function formatPoints(value: unknown) {
   return getNumberFormat().format(Number(value) || 0);
 }

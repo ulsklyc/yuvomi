@@ -7,13 +7,47 @@ import { childDefaultWidgetConfig } from '/utils/dashboard-widgets.js';
 import { whoMark } from '/utils/seal-pair.js';
 import { moduleIconHTML } from '/nav-icons.js';
 import { calendarEventRoute, eventCalendarName, eventHasEnded, eventOccurrenceDateKey, householdNowStamp, overviewEventSpan, overviewEventTime, wallEventEnd } from '../events.ts';
+import type { EventSpan } from '../events.ts';
 import { MEAL_ICONS, MEAL_LABELS } from '../format.ts';
-import { render } from '../index.ts';
 import { overviewState } from '../state.ts';
+import type { MealType, OverviewData, OverviewEvent, OverviewMeal, OverviewMember, OverviewTask } from '../state.ts';
 import { onPhoneStage } from '../tile-grid.ts';
 import { todayStage } from './cockpit.ts';
 
-export function buildTodayHighlights(data) {
+/**
+ * One row of the today sheet: an event, a task, a meal, a shift, the shopping line, the
+ * overdue group, or a row a source contributes. Every consumer (list, timeline, wall)
+ * reads these fields.
+ */
+export interface TodayRow {
+  kind: string;
+  objectId?: number | string | null;
+  sortKey: string;
+  timeLabel: string;
+  title: string;
+  sub: string;
+  icon: string;
+  tone: string;
+  route: string;
+  who: OverviewMember | null;
+  people?: OverviewMember[];
+  priority: number;
+  open: boolean;
+  overdue?: boolean;
+  soon?: boolean;
+  chevron?: boolean;
+  othersOnly?: boolean;
+  wallTimeEnd?: string;
+  eventIcon?: string | null;
+  namesInSub?: boolean;
+  members?: TodayRow[];
+  timelineKey?: string;
+}
+
+/** The global the Lucide script sets on `window`; only the part this module calls. */
+type LucideGlobal = { createIcons: (options: { el: Element }) => void };
+
+export function buildTodayHighlights(data: OverviewData | null | undefined) {
   const tasks = Array.isArray(data?.tasks)
     ? data.tasks
     : Array.isArray(data?.urgentTasks)
@@ -74,24 +108,24 @@ export const MEAL_SORT_TIME = { breakfast: '08:00', lunch: '12:30', snack: '15:3
 
 // Die Slots im Tagesverlauf, aus denselben nominalen Zeiten: der Snack (15:30)
 // liegt zwischen Mittag und Abend.
-const MEAL_DAY_ORDER = Object.freeze(
-  Object.keys(MEAL_SORT_TIME).sort((a, b) => MEAL_SORT_TIME[a].localeCompare(MEAL_SORT_TIME[b])),
+const MEAL_DAY_ORDER: readonly MealType[] = Object.freeze(
+  (Object.keys(MEAL_SORT_TIME) as MealType[]).sort((a, b) => MEAL_SORT_TIME[a].localeCompare(MEAL_SORT_TIME[b])),
 );
 
 // Pick the meal relevant to the current time of day (matches greeting thresholds:
 // morning → breakfast, afternoon → lunch, evening → dinner). If the target meal
 // is not planned, fall back to the next planned meal later today - in day order,
 // snack included (#2206): seit 2.79.0 traegt `todayMeals` ihn mit an die Wand.
-function selectTodayMeal(meals) {
+function selectTodayMeal(meals: OverviewMeal[] | Partial<Record<MealType, OverviewMeal | null>> | null | undefined) {
   const order = MEAL_DAY_ORDER;
-  const list = Array.isArray(meals)
+  const list: OverviewMeal[] = Array.isArray(meals)
     ? meals
     : meals && typeof meals === 'object'
-      ? order.map((type) => (meals[type] ? { ...meals[type], meal_type: type } : null)).filter(Boolean)
+      ? order.map((type) => (meals[type] ? { ...meals[type], meal_type: type } : null)).filter(Boolean) as OverviewMeal[]
       : [];
 
   const h = nowFields().hour;
-  const targetType = h < 12 ? 'breakfast' : h < 18 ? 'lunch' : 'dinner';
+  const targetType: MealType = h < 12 ? 'breakfast' : h < 18 ? 'lunch' : 'dinner';
 
   for (let i = order.indexOf(targetType); i < order.length; i++) {
     const found = list.find((m) => m.meal_type === order[i]);
@@ -119,7 +153,7 @@ function selectTodayMeal(meals) {
  * geht mit jeder Antwort von `/dashboard` mit, auch an ein Wandtablett. Ein
  * Koch, der kein Mitglied (mehr) ist, steht dort nicht und zeigt Initialen.
  */
-export function mealCookPerson(meal, users) {
+export function mealCookPerson(meal: OverviewMeal | null | undefined, users: OverviewMember[] | null | undefined): OverviewMember | null {
   if (!meal?.cook_user_id) return null;
   return {
     id: meal.cook_user_id,
@@ -134,7 +168,7 @@ export function mealCookPerson(meal, users) {
 
 
 /** Ein Kinderkonto, das der Vorgabe folgt, bekommt die Kinder-Vorgabe der Kacheln. */
-export function childDefaultFor(config, user, followsDefault) {
+export function childDefaultFor(config: unknown, user: OverviewMember | null | undefined, followsDefault: boolean) {
   return followsDefault && user?.family_role === 'child' ? childDefaultWidgetConfig(config) : config;
 }
 
@@ -143,7 +177,7 @@ export function childDefaultFor(config, user, followsDefault) {
  * niemandem zugewiesene Aufgaben zuerst. Erwachsene sehen das Blatt wie
  * bisher - ihre Rolle ist es, den Ueberblick ueber alle zu haben. Nichts
  * verschwindet, die Aufgabenliste zeigt weiter alles. */
-export function taskForOthersOnly(task, viewer) {
+export function taskForOthersOnly(task: OverviewTask | null | undefined, viewer: OverviewMember | null | undefined) {
   if (viewer?.family_role !== 'child' || viewer?.id == null) return false;
   const people = Array.isArray(task?.assigned_users) ? task.assigned_users : [];
   return people.length > 0 && !people.some((person) => person?.id === viewer.id);
@@ -154,7 +188,7 @@ export function taskForOthersOnly(task, viewer) {
  * Zeile unter der Zeitleiste (renderTodayTimeline), damit beide dieselbe
  * Anatomie tragen.
  */
-export function todayEventRow(event, span) {
+export function todayEventRow(event: OverviewEvent, span: EventSpan): TodayRow {
   // Der Platz im Tag nach der Wanduhr des HAUSHALTS: hier stand
   // `getHours()` eines Date, also die Zone des Geraets (#1457). Was schon
   // vor heute begann, steht oben bei den ganztaegigen.
@@ -191,12 +225,12 @@ export function todayEventRow(event, span) {
   };
 }
 
-export function buildTodayProgram(data, { includeTasks = true, includeCalendar = true, includeMeals = true, now = new Date(), viewer = overviewState.viewer } = {}) {
+export function buildTodayProgram(data: OverviewData | null | undefined, { includeTasks = true, includeCalendar = true, includeMeals = true, now = new Date(), viewer = overviewState.viewer }: { includeTasks?: boolean; includeCalendar?: boolean; includeMeals?: boolean; now?: Date; viewer?: OverviewMember | null } = {}) {
   const highlights = buildTodayHighlights(data);
   const todayKey = zonedDateKey(now);
   const nowStamp = householdNowStamp(now);
   const events = Array.isArray(data?.upcomingEvents) ? data.upcomingEvents : [];
-  const rows = [];
+  const rows: TodayRow[] = [];
 
   if (includeCalendar) {
     for (const event of events) {
@@ -299,7 +333,7 @@ export function buildTodayProgram(data, { includeTasks = true, includeCalendar =
  * nur dieses eine, und ein Termin fuer zwei stand bei einer Person. Zeilen
  * ohne Liste (das Kochen, Beitraege anderer Module) bleiben bei `who`.
  */
-export function rowPeopleIds(row) {
+export function rowPeopleIds(row: TodayRow) {
   const ids = (Array.isArray(row.people) ? row.people : [])
     .map((person) => person?.id)
     .filter((id) => id != null);
@@ -318,7 +352,7 @@ export function rowPeopleIds(row) {
  * Sammelzeile und Zustandszeile sprechen fuer kein einzelnes Objekt und fragen
  * hier nicht.
  */
-export function programRowGlyph(row) {
+export function programRowGlyph(row: TodayRow) {
   return row.kind === 'event' && hasEventIcon(row.eventIcon)
     ? eventIconHtml(row.eventIcon, 'module-glyph')
     : moduleIconHTML(row.icon);
@@ -333,8 +367,8 @@ export function programRowGlyph(row) {
  * Es erscheint NUR dann - nicht am Einkauf, nicht am Essen, und im
  * Solo-Haushalt an keiner Zeile (`whoMark` entscheidet das selbst). Ein
  * Zeichen, das immer da ist, sagt nichts. */
-export function renderTodayRow(row, extraClass = '') {
-  const mark = whoMark(row.who);
+export function renderTodayRow(row: TodayRow, extraClass = '') {
+  const mark = whoMark(row.who as { display_name?: string; avatar_color?: string; avatar_data?: string } | null);
   // Trailing-Detail ist die ZEIT, kein Zähler mehr: die Programm-Zeile
   // beantwortet „wann", und dieselbe Badge-Form für drei Bedeutungen
   // (Anzahl/offen/Alter) war ein Critique-Befund (H6).
@@ -388,7 +422,7 @@ export function renderTodayRow(row, extraClass = '') {
 // Zustands-Zeile des Tagesprogramms: „Heute frei" / „Alles für heute erledigt".
 // Gleiche Zeilen-Anatomie wie das Programm; mit Ausblick (nächster Termin) ist
 // sie ein Link dorthin, ohne bleibt sie ein ruhiges <div> ohne Interaktion.
-export function renderTodayStateRow({ title, sub, icon, route }) {
+export function renderTodayStateRow({ title, sub, icon, route }: { title: string; sub?: string | null; icon: string; route?: string | null }) {
   const inner = `
       <span class="module-seal today-cockpit-card__icon">${moduleIconHTML(icon)}</span>
       <span class="today-cockpit-card__body">
@@ -427,9 +461,9 @@ export const PROGRAM_ROW_CAP = 6;
 export const PROGRAM_ROW_CAP_PHONE = 2;
 
 /** Zuletzt gemessene Zeilenzahl je Fensterhoehe (fitPhoneProgram). */
-let phoneProgramFit = null;
+let phoneProgramFit: { height: number | undefined; cap: number; ceiling?: number } | null = null;
 /** Zuletzt gemessene Hoehe der Ueberschrift „Ausserdem heute" (D6). */
-let phoneDividerHeight = null;
+let phoneDividerHeight: number | null = null;
 
 export function phoneProgramCap() {
   const height = globalThis.window?.innerHeight;
@@ -456,10 +490,10 @@ export function phoneProgramCap() {
  * Zeilen der Leiste noch eine des Rests, traegt die Liste „Ausserdem heute"
  * (`divider` hoch) - die Rechnung nimmt sie nur dann mit, wenn der Deckel
  * ueber `lead` hinausreicht. */
-export function programRowsThatFit({ fold, rowsTop, rowHeight, trailing, total, rest = 0, lead = 0, divider = 0 }) {
+export function programRowsThatFit({ fold, rowsTop, rowHeight, trailing, total, rest = 0, lead = 0, divider = 0 }: { fold: number; rowsTop: number; rowHeight: number; trailing: number; total: number; rest?: number; lead?: number; divider?: number }) {
   if (!(rowHeight > 0) || !(total > 0)) return PROGRAM_ROW_CAP_PHONE;
   const room = fold - rowsTop;
-  const dividerFor = (cap) => (lead > 0 && cap > lead ? divider : 0);
+  const dividerFor = (cap: number) => (lead > 0 && cap > lead ? divider : 0);
   if (total * rowHeight + dividerFor(total) + rest <= room) return total;
   let fit = Math.floor((room - trailing) / rowHeight);
   if (dividerFor(fit)) fit = Math.max(lead, Math.floor((room - trailing - divider) / rowHeight));
@@ -476,16 +510,16 @@ export function programRowsThatFit({ fold, rowsTop, rowHeight, trailing, total, 
  * @param {{ shrinkOnly?: boolean }} [opts]
  * @returns {number|null}
  */
-export function measurePhoneProgram(shell, { shrinkOnly = false } = {}) {
-  const section = shell?.querySelector?.('.today-cockpit[data-program-cap]');
+export function measurePhoneProgram(shell: ParentNode | null | undefined, { shrinkOnly = false }: { shrinkOnly?: boolean } = {}) {
+  const section = shell?.querySelector?.<HTMLElement>('.today-cockpit[data-program-cap]');
   if (!section || !onPhoneStage()) return null;
   const rows = section.querySelector('.today-cockpit__rows:not(.today-cockpit__rows--more)');
   const first = rows?.querySelector(':scope > .today-cockpit-card');
   if (!rows || !first) return null;
-  const scroller = section.closest('.app-content');
+  const scroller = section.closest<HTMLElement>('.app-content');
   const scrollTop = scroller?.scrollTop ?? 0;
   const capsule = document.querySelector('.nav-bottom__items');
-  const capsuleTop = capsule?.getBoundingClientRect().top;
+  const capsuleTop = capsule?.getBoundingClientRect().top as number;
   // Ohne sichtbare Kapsel (Anzeige, Querformat ohne Leiste) ist der Falz die Fensterkante.
   const foldViewport = capsuleTop > 0 ? capsuleTop : window.innerHeight;
   const gap = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--space-2')) || 8;
@@ -544,8 +578,8 @@ export function measurePhoneProgram(shell, { shrinkOnly = false } = {}) {
  * jetzt steht es, und ist es schmaler oder breiter als geschaetzt, zeichnet es
  * sich im selben Task neu - bevor der Browser ein Bild davon malt.
  */
-export function refitTodayStage(shell, render) {
-  const drawn = shell?.querySelector?.('.today-cockpit')?.dataset.todayStage;
+export function refitTodayStage(shell: HTMLElement, render: () => string) {
+  const drawn = shell?.querySelector?.<HTMLElement>('.today-cockpit')?.dataset.todayStage;
   if (drawn && drawn !== todayStage()) replaceProgramSheet(shell, render());
 }
 
@@ -555,8 +589,8 @@ export function refitTodayStage(shell, render) {
  * bleibt am SVG (lucide-scope.js) -, und jeder Ersatz legte die Flaeche neu
  * aus (DW-P2-4).
  */
-export function createPendingIcons(root) {
-  const lucide = globalThis.window?.lucide;
+export function createPendingIcons(root: Element | null | undefined) {
+  const lucide = (globalThis.window as (Window & { lucide?: LucideGlobal }) | undefined)?.lucide;
   if (!lucide || !root?.querySelectorAll) return;
   // Frisch gezeichnet (noch kein fertiges Zeichen darin): ein Lauf ueber alles.
   if (!root.querySelector('svg[data-lucide]')) {
@@ -567,7 +601,7 @@ export function createPendingIcons(root) {
 }
 
 /** Tauscht das Heute-Blatt gegen eine neu gezeichnete Fassung (gleicher Platz). */
-export function replaceProgramSheet(shell, html) {
+export function replaceProgramSheet(shell: HTMLElement, html: string) {
   shell.querySelector('.today-cockpit')?.insertAdjacentHTML('afterend', html);
   shell.querySelector('.today-cockpit')?.remove();
 }
@@ -579,7 +613,7 @@ export function replaceProgramSheet(shell, html) {
  * hinter der Kapsel. Hier wird bei jeder Groessenaenderung (ein Bild spaeter,
  * gebuendelt) nachgemessen, und nur wenn die Zahl nicht mehr stimmt oder die
  * Buehne zwischen Telefon und breit wechselt, baut die Uebersicht neu. */
-export function createPhoneProgramFit(win, signal, rebuild) {
+export function createPhoneProgramFit(win: Window, signal: AbortSignal, rebuild: (force: boolean) => void) {
   let frame = 0;
   win.addEventListener('resize', () => {
     if (frame) return;
@@ -587,13 +621,13 @@ export function createPhoneProgramFit(win, signal, rebuild) {
       frame = 0;
       // Die Buehne, fuer die das Blatt gezeichnet ist, gegen die gemessene:
       // Telefon, schmal oder breit (todayStage).
-      const drawn = win.document?.querySelector?.('.today-cockpit')?.dataset?.todayStage;
+      const drawn = win.document?.querySelector?.<HTMLElement>('.today-cockpit')?.dataset?.todayStage;
       /* UND DIE DER KACHELN, OHNE DAS BLATT (Review p11, B6). Das Blatt ist
        * abwaehlbar; ohne es sah das Drehen vom Telefon zur breiten Buehne
        * keinen Wechsel, und die Kacheln blieben ohne Spannen (tileSpanAttrs
        * rechnet am Telefon nichts) - gemessen 390 -> 800px: Notizen 1x2
        * 546px hoch, nach Daten 612, und die Listen kurz wie am Telefon. */
-      const tiles = win.document?.querySelector?.('#dashboard-widget-grid')?.dataset?.tileStage;
+      const tiles = win.document?.querySelector?.<HTMLElement>('#dashboard-widget-grid')?.dataset?.tileStage;
       const tilesCrossed = Boolean(tiles) && tiles !== (onPhoneStage() ? 'phone' : 'wide');
       rebuild((Boolean(drawn) && drawn !== todayStage()) || tilesCrossed);
     });

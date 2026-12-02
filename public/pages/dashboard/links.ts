@@ -2,6 +2,7 @@ import { errorSentence } from '/utils/friendly-error.js';
 import { openAvailabilityModal } from '/components/availability-modal.js';
 import { wireTodayMore, wireTodayOverdue } from './today/cockpit-model.ts';
 import { wireTodayTimeline } from './today/timeline.ts';
+import type { DashboardRefresh, DashboardUser } from './widgets.ts';
 
 // --------------------------------------------------------
 // Eine Aufgabe aus der Übersicht öffnen (#918)
@@ -30,21 +31,36 @@ import { wireTodayTimeline } from './today/timeline.ts';
  * weil an ihm haengt, wem seine eigenen Kommentare gehoeren und wer eine
  * gesperrte Aufgabe umschreiben darf.
  */
-async function openTaskFromOverview(taskId, container, refresh, user) {
+async function openTaskFromOverview(taskId: string, container: HTMLElement, refresh: DashboardRefresh | null, user: DashboardUser | null) {
   try {
     const { openTaskById } = await import('/pages/tasks.js');
-    await openTaskById(taskId, { user, container, onChanged: refresh });
+    await openTaskById(taskId, { user, container, onChanged: refresh as DashboardRefresh | undefined });
   } catch (err) {
     console.error('[Dashboard] Aufgabe konnte nicht geöffnet werden:', err);
     window.yuvomi?.showToast(errorSentence(err, 'tasks.loadError'), 'danger');
   }
 }
 
+/** Ein Termin aus einer Kalender-Adresse: `id` und das Datum der Zeile, falls genannt. */
+interface EventLink {
+  id: string;
+  date: string | null;
+}
+
+/** Was das Blatt gerade loescht: Termin, Serie und der Umfang (scheduleCalendarDeleteWithUndo). */
+interface EventRemoval {
+  eventId?: number | string | null;
+  seriesId?: number | string | null;
+  scope?: string;
+  occurrenceDate?: string | null;
+  recurrenceId?: string | null;
+}
+
 /**
  * Der Termin hinter einer Kalender-Adresse (`/calendar?open=<id>&date=..`) -
  * oder null. Heute-Blatt, Termin-Kachel und Countdown nennen ihren Termin so.
  */
-export function eventLinkOf(route) {
+export function eventLinkOf(route: string | undefined): EventLink | null {
   if (typeof route !== 'string' || !route.startsWith('/calendar?')) return null;
   const params = new URLSearchParams(route.slice('/calendar?'.length));
   const id = params.get('open');
@@ -59,7 +75,7 @@ export function eventLinkOf(route) {
  * nimmt alle seine Zeilen mit, "nur dieser" den einen Tag, "dieser und
  * folgende" alle Tage ab dem Vorkommen.
  */
-export function eventRowRemovedBy(link, scope) {
+export function eventRowRemovedBy(link: EventLink | null, scope: EventRemoval | null) {
   if (!link || !scope) return false;
   const ids = [scope.eventId, scope.seriesId].filter((id) => id != null).map(String);
   if (!ids.includes(String(link.id))) return false;
@@ -80,9 +96,9 @@ export function eventRowRemovedBy(link, scope) {
  * Scheitert das Laden, fuehrt die Zeile wie bisher in den Kalender - ein
  * Fehler soll den Weg nicht verschliessen.
  */
-async function openEventFromOverview(link, anchor, { container = null, refresh = null, user = null, signal = null } = {}) {
-  const onRemoving = (scope, removing) => {
-    container?.querySelectorAll('[data-route]').forEach((row) => {
+async function openEventFromOverview(link: EventLink, anchor: HTMLElement, { container = null, refresh = null, user = null, signal = null }: { container?: HTMLElement | null; refresh?: DashboardRefresh | null; user?: DashboardUser | null; signal?: AbortSignal | null } = {}) {
+  const onRemoving = (scope: EventRemoval, removing: boolean) => {
+    container?.querySelectorAll<HTMLElement>('[data-route]').forEach((row) => {
       if (eventRowRemovedBy(eventLinkOf(row.dataset.route), scope)) row.hidden = removing;
     });
   };
@@ -90,7 +106,7 @@ async function openEventFromOverview(link, anchor, { container = null, refresh =
     const { openEventById } = await import('/pages/calendar.js');
     // `signal` ist die Lebenszeit der Uebersicht: so lange leiht das Blatt
     // calendar.css fuer sein Formular (Farbwahl, Erinnerungszeilen).
-    await openEventById(link.id, { date: link.date, anchor, user, onChanged: refresh, onRemoving, signal });
+    await openEventById(link.id, { date: link.date, anchor, user, onChanged: refresh as (() => void | Promise<void>) | undefined, onRemoving, signal });
   } catch (err) {
     console.error('[Dashboard] Termin konnte nicht geöffnet werden:', err);
     const params = new URLSearchParams({ open: link.id });
@@ -103,11 +119,11 @@ async function openEventFromOverview(link, anchor, { container = null, refresh =
 // Navigations-Links verdrahten
 // --------------------------------------------------------
 
-export function wireLinks(container, refresh, { editing = false, user = null, signal = null } = {}) {
+export function wireLinks(container: HTMLElement, refresh: DashboardRefresh | null, { editing = false, user = null, signal = null }: { editing?: boolean; user?: DashboardUser | null; signal?: AbortSignal | null } = {}) {
   wireTodayMore(container);
   wireTodayOverdue(container);
   wireTodayTimeline(container);
-  container.querySelectorAll('[data-route]').forEach((el) => {
+  container.querySelectorAll<HTMLElement>('[data-route]').forEach((el) => {
     if (el.id === 'fab-main' || el.closest('#fab-actions')) return;
     if (editing && el.closest('.widget-wrapper--editing')) return;
     // Objekt-Deep-Link (Paket 2): die Cockpit-Aufgabenzeile nennt EIN Objekt,
@@ -117,7 +133,7 @@ export function wireLinks(container, refresh, { editing = false, user = null, si
     // Essen-Zeile bewusst ohne Sonderweg: /meals öffnet die aktuelle Woche und
     // scrollt den Heute-Slot selbst in den Blick (meals.js, day-header--today).
     if (!editing && el.dataset.objectKind === 'task' && el.dataset.objectId) {
-      const show = () => openTaskFromOverview(el.dataset.objectId, container, refresh, user);
+      const show = () => openTaskFromOverview(el.dataset.objectId as string, container, refresh, user);
       el.addEventListener('click', show);
       el.addEventListener('keydown', (e) => {
         if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); show(); }
@@ -129,7 +145,7 @@ export function wireLinks(container, refresh, { editing = false, user = null, si
     const eventLink = editing ? null : eventLinkOf(el.dataset.route);
     const go = eventLink
       ? () => openEventFromOverview(eventLink, el, { container, refresh, user, signal })
-      : () => window.yuvomi.navigate(el.dataset.route);
+      : () => window.yuvomi.navigate(el.dataset.route as string);
     if (el.tagName === 'A') {
       el.addEventListener('click', (e) => {
         // DER BROWSER BEHÄLT SEINEN KLICK. Ein bedingungsloses
@@ -153,12 +169,12 @@ export function wireLinks(container, refresh, { editing = false, user = null, si
   // Reihe hat keine Seite, weil sie kein Modul ist. Im Anpassen-Modus nicht -
   // dort zieht man Kacheln, man bearbeitet ihren Inhalt nicht.
   if (!editing) {
-    container.querySelectorAll('[data-quick-links-manage]').forEach((el) => {
+    container.querySelectorAll<HTMLElement>('[data-quick-links-manage]').forEach((el) => {
       // Erst beim Tipp geladen (Critique R19): der Verwalter samt Sortierung
       // lag sonst in der Startkette jeder Uebersicht, geoeffnet wird er selten.
       el.addEventListener('click', async () => {
         const { openQuickLinksManager } = await import('/components/quick-links-manager.ts');
-        openQuickLinksManager({ onChange: refresh });
+        openQuickLinksManager({ onChange: refresh as DashboardRefresh | undefined });
       });
     });
   }
@@ -168,9 +184,9 @@ export function wireLinks(container, refresh, { editing = false, user = null, si
   if (!editing && user) {
     // A user id is a number: it needs no CSS escaping inside the attribute selector.
     const ownId = Number(/** @type {{ id: number }} */ (user).id);
-    const selfRow = /** @type {HTMLElement | null} */ (container.querySelector(`[data-avail-set="${ownId}"]`));
+    const selfRow = container.querySelector<HTMLElement>(`[data-avail-set="${ownId}"]`);
     if (selfRow) {
-      const availAvatar = /** @type {HTMLElement | null} */ (selfRow.querySelector('.family-widget-avatar[data-avail]'));
+      const availAvatar = selfRow.querySelector<HTMLElement>('.family-widget-avatar[data-avail]');
       const currentAvail = availAvatar ? {
         state: String(availAvatar.dataset.avail),
         note: availAvatar.dataset.availNote || null,
@@ -180,9 +196,9 @@ export function wireLinks(container, refresh, { editing = false, user = null, si
       selfRow.setAttribute('role', 'button');
       selfRow.setAttribute('tabindex', '0');
       selfRow.setAttribute('aria-haspopup', 'dialog');
-      selfRow.addEventListener('click', () => openAvailabilityModal(ownId, currentAvail, refresh));
+      selfRow.addEventListener('click', () => openAvailabilityModal(ownId, currentAvail, refresh as DashboardRefresh | undefined));
       selfRow.addEventListener('keydown', (e) => {
-        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openAvailabilityModal(ownId, currentAvail, refresh); }
+        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openAvailabilityModal(ownId, currentAvail, refresh as DashboardRefresh | undefined); }
       });
     }
   }
@@ -192,8 +208,8 @@ export function wireLinks(container, refresh, { editing = false, user = null, si
   // Die Countdown-Zeile einer Aufgabe hängt an demselben Griff (#647): sie
   // nennt ein Objekt, also trifft der Klick dieses Objekt. Ein eigener Handler
   // daneben wäre ein zweiter Weg zur selben Handlung.
-  container.querySelectorAll('.task-item[data-task-id], .countdown-item[data-task-id]').forEach((el) => {
-    const show = () => openTaskFromOverview(el.dataset.taskId, container, refresh, user);
+  container.querySelectorAll<HTMLElement>('.task-item[data-task-id], .countdown-item[data-task-id]').forEach((el) => {
+    const show = () => openTaskFromOverview(el.dataset.taskId as string, container, refresh, user);
     el.addEventListener('click', show);
     el.addEventListener('keydown', (e) => {
       if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); show(); }

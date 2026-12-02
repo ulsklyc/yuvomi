@@ -391,6 +391,10 @@ const WALL_DISPLAY_MODULES = new Set(['meals', 'shopping', 'housekeeping', 'wast
 /**
  * Der Kontext, den jede Quelle liest. Die Riegel kommen von aussen, damit
  * Cockpit (mit Widget-Konfiguration) und Wand (ohne) dieselben Quellen fragen.
+ * @param {{ todayKey?: string, tomorrowKey?: string, nowTime?: string,
+ *   cfg?: Array<{ id: string, visible?: boolean }>, isAdmin?: boolean, viewer?: object | null,
+ *   isModuleDisabled?: (module: string) => boolean, canSeeWidget?: (widgetId: string) => boolean,
+ *   existing?: unknown[], isDisplay?: boolean }} [options]
  */
 export function todaySheetContext({
   todayKey, tomorrowKey, nowTime, cfg = [], isAdmin = isPermAdmin(), viewer = null,

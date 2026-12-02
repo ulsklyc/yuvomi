@@ -1,5 +1,6 @@
 import { getLocale } from '/i18n.js';
 import { overviewState } from './state.ts';
+import type { OverviewMemo, OverviewMember } from './state.ts';
 
 
 // DIE RUECKKEHR IN DEN TAB LAEDT NUR, WAS ALT IST (Modern-Web-Guidance-Audit,
@@ -9,7 +10,7 @@ import { overviewState } from './state.ts';
 // Haushaltstag seitdem gewechselt hat ("Heute" waere sonst gestern).
 const RETURN_REFRESH_MIN_MS = 60_000;
 
-export function staleOnReturn({ loadedAt, loadedDay }, { now, today }) {
+export function staleOnReturn({ loadedAt, loadedDay }: { loadedAt?: Date | null; loadedDay?: string | null }, { now, today }: { now: Date; today: string }) {
   if (!loadedAt) return true;
   if (loadedDay !== today) return true;
   return now.getTime() - loadedAt.getTime() >= RETURN_REFRESH_MIN_MS;
@@ -27,12 +28,12 @@ export function staleOnReturn({ loadedAt, loadedDay }, { now, today }) {
  * Die Wand nimmt nie einen gemerkten Stand: sie fragt als Haushalt. */
 let _overviewMemoWatched = false;
 
-export function overviewMemoKey(user) {
+export function overviewMemoKey(user: OverviewMember | null | undefined) {
   return `${user?.id ?? ''}|${getLocale()}`;
 }
 
 /** Der gemerkte Stand, wenn er fuer diesen Aufbau taugt - sonst null. */
-export function usableOverviewMemo(memo, { key, now, today }) {
+export function usableOverviewMemo(memo: OverviewMemo | null | undefined, { key, now, today }: { key: string; now: Date; today: string }) {
   if (!memo || memo.key !== key) return null;
   if (staleOnReturn({ loadedAt: memo.at, loadedDay: memo.day }, { now, today })) return null;
   return memo;
@@ -48,12 +49,12 @@ export function watchOverviewWrites() {
 }
 
 /** Vergleichbarer Abdruck eines Stands; null, wenn er sich nicht fassen laesst. */
-export function overviewSignature(value) {
+export function overviewSignature(value: Record<string, unknown> | null | undefined) {
   if (!value || typeof value !== 'object') return null;
   try {
     // Oben nach Schluessel sortiert: die Slices haengen je nach Weg in anderer
     // Reihenfolge an (Erstaufbau vs. Nachfrage), der Inhalt ist derselbe.
-    const sorted = {};
+    const sorted: Record<string, unknown> = {};
     for (const key of Object.keys(value).sort()) sorted[key] = value[key];
     return JSON.stringify(sorted);
   } catch {

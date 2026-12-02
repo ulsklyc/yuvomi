@@ -10,18 +10,111 @@ import { shiftTypeLabel } from '/utils/shift-label.js';
 import { layoutTodayTimeline, timelineHourCovered, timelineScale } from '/utils/today-timeline.js';
 import { hourGutterLabel } from '/utils/time-grid.js';
 import { overviewEventSpan, overviewEventTime } from '../events.ts';
+import type { EventSpan } from '../events.ts';
 import { MEAL_ICONS, MEAL_LABELS } from '../format.ts';
 import { overviewState } from '../state.ts';
+import type { OverviewData, OverviewEvent, OverviewMember, OverviewShift, OverviewShiftType } from '../state.ts';
 import { MEAL_SORT_TIME, mealCookPerson, renderTodayRow, todayEventRow } from './program.ts';
+import type { TodayRow } from './program.ts';
+
+/** Where an entry stands against the clock: over, running, or still ahead. */
+export type TimelineState = 'past' | 'now' | 'next';
+
+/**
+ * One entry of the timeline before the layout places it: an event, a meal or a shift.
+ * `start` and `end` are minutes of the household day; they are absent on the all-day band.
+ */
+export interface TimelineEntry {
+  id?: number | string | null;
+  peopleIds: (number | string)[];
+  title: string;
+  kind: string;
+  tone: string;
+  key: string;
+  sheetRow: TodayRow;
+  start?: number;
+  end?: number;
+  timeLabel?: string;
+  endLabel?: string;
+  rangeLabel?: string;
+  point?: boolean;
+  sheetRowEnd?: number;
+  state?: TimelineState;
+}
+
+/** A timed entry, as the layout receives it. */
+export interface TimelineTimed extends TimelineEntry {
+  start: number;
+  end: number;
+}
+
+/** A timed entry as the layout places it: its row in the lane and its share of the axis. */
+export interface TimelinePlaced extends TimelineTimed {
+  row: number;
+  left: number;
+  width: number;
+  state: TimelineState;
+}
+
+/** The weighted axis of the timeline (timelineScale in utils/today-timeline.js). */
+export interface TimelineScale {
+  start: number;
+  end: number;
+  knee: number | null;
+  share: number;
+  density: number;
+  x: (minute: number) => number;
+  width: (a: number, b: number) => number;
+}
+
+/** One hour mark on the axis. */
+export interface TimelineMark {
+  minute: number;
+  at: number;
+  odd?: boolean;
+  sparse?: boolean;
+}
+
+/** One lane: the household (member null) or one person. */
+export interface TimelineLane {
+  key: string | number;
+  member: OverviewMember | null;
+  rows: number;
+  items: TimelinePlaced[];
+}
+
+/** The laid-out timeline of a day, as buildTodayTimeline returns it. */
+export interface TodayTimeline {
+  start: number;
+  end: number;
+  knee: number | null;
+  scale: TimelineScale;
+  hours: number[];
+  marks: TimelineMark[];
+  now: number | null;
+  lanes: TimelineLane[];
+  allDay: TimelineEntry[];
+  members: Pick<OverviewMember, 'id' | 'display_name'>[];
+  nextKey: string | null;
+}
+
+/** The layout's part of a TodayTimeline (what layoutTodayTimeline returns, without the rest). */
+type TimelineLayout = Omit<TodayTimeline, 'allDay' | 'members' | 'nextKey'>;
+
+/** The relative wording of a row's start ("in 25 Min", "in 2 Std."). */
+interface RelativeWhen {
+  label: string;
+  soon: boolean;
+}
 
 /** Minute des Tages (0-1439) aus einem Wert, gelesen in der Wanduhr des Haushalts. */
-function householdMinuteOf(value) {
+function householdMinuteOf(value: Date | string) {
   const [hour, minute] = String(zonedTimeKey(value) || '').split(':').map(Number);
   return Number.isFinite(hour) && Number.isFinite(minute) ? hour * 60 + minute : null;
 }
 
 /** Minute des Tages aus einer Wanduhrzeit 'HH:MM' (Schicht, Nennzeit einer Mahlzeit). */
-export function clockMinute(time) {
+export function clockMinute(time: string | null | undefined) {
   const match = /^(\d{2}):(\d{2})/.exec(String(time ?? ''));
   return match ? Number(match[1]) * 60 + Number(match[2]) : null;
 }
@@ -33,7 +126,7 @@ export function clockMinute(time) {
  * Kopfrechnen. Ueber Intl.RelativeTimeFormat, damit jede Sprache ihre Kurzform
  * hat. `null`, wenn es schon begonnen hat.
  */
-export function relativeWhen(minuteOfDay, now, clock = '') {
+export function relativeWhen(minuteOfDay: number | null | undefined, now: Date, clock = ''): RelativeWhen | null {
   const nowMinute = householdMinuteOf(now);
   if (nowMinute == null || minuteOfDay == null || minuteOfDay <= nowMinute) return null;
   const delta = minuteOfDay - nowMinute;
@@ -56,13 +149,13 @@ export function relativeWhen(minuteOfDay, now, clock = '') {
  * @returns {{ timed: object[], allDay: object[] }}  `timed` fuer die Achse
  *   (Minuten in der Haushaltszone), `allDay` fuer das Band ueber ihr
  */
-function todayEventsForTimeline(data, now = new Date()) {
+function todayEventsForTimeline(data: OverviewData | null | undefined, now: Date = new Date()): { timed: TimelineTimed[]; allDay: TimelineEntry[] } {
   const todayKey = zonedDateKey(now);
   const memberIds = (Array.isArray(data?.users) ? data.users : []).map((user) => user.id);
-  const seen = new Set();
-  const timed = [];
-  const allDay = [];
-  for (const key of ['upcomingEvents', 'familyEvents']) {
+  const seen = new Set<string>();
+  const timed: TimelineTimed[] = [];
+  const allDay: TimelineEntry[] = [];
+  for (const key of ['upcomingEvents', 'familyEvents'] as const) {
     for (const event of Array.isArray(data?.[key]) ? data[key] : []) {
       const id = `${event.id}@${event.start_datetime}`;
       if (seen.has(id)) continue;
@@ -90,7 +183,7 @@ function todayEventsForTimeline(data, now = new Date()) {
       // Was ueber Mitternacht reicht, endet auf der Achse am Tagesende.
       const end = endRaw.length > 10 ? (endsToday ? householdMinuteOf(endRaw) : 24 * 60) : start;
       const timeLabel = overviewEventTime(event, span);
-      const endLabel = endsToday && end > start ? formatTime(endRaw) : '';
+      const endLabel = endsToday && end! > start ? formatTime(endRaw) : '';
       timed.push({
         ...base,
         start,
@@ -117,9 +210,9 @@ function todayEventsForTimeline(data, now = new Date()) {
  * er steht in der Spur „Alle", und Alex' Avatar daran sagte etwas anderes
  * (Critique 2026-10-26).
  */
-function timelineEventRow(event, span, memberIds = []) {
+function timelineEventRow(event: OverviewEvent, span: EventSpan, memberIds: number[] = []): TodayRow {
   const row = todayEventRow(event, span);
-  const people = isSoloHousehold() ? [] : (event.assigned_users ?? []);
+  const people: OverviewMember[] = isSoloHousehold() ? [] : (event.assigned_users ?? []);
   const everyone = memberIds.length >= 2 && memberIds.every((id) => people.some((person) => person.id === id));
   if (everyone) {
     row.who = null;
@@ -127,7 +220,7 @@ function timelineEventRow(event, span, memberIds = []) {
   } else if (people.length > 1) {
     // Bei geteiltem Nachnamen die Vornamen (R19), wie in den Spuren.
     const surname = sharedSurname(people);
-    const given = (name) => (surname && name.endsWith(` ${surname}`) ? name.slice(0, -(surname.length + 1)) : name);
+    const given = (name: string) => (surname && name.endsWith(` ${surname}`) ? name.slice(0, -(surname.length + 1)) : name);
     row.sub = `${row.sub} · ${people.map((person) => given(String(person.display_name ?? ''))).join(', ')}`;
     // Die Unterzeile nennt schon alle - der Name hinter dem Avatar entfaellt,
     // sonst hoerte der Screenreader die erste Person zweimal.
@@ -150,15 +243,15 @@ function timelineEventRow(event, span, memberIds = []) {
  * haelt auch den Neuaufbau: wo eine Zeile geht, beginnt eine andere Mahlzeit,
  * und das merkt der Fingerabdruck des Tages (todayFingerprint, `passed`).
  */
-function todayMealsForTimeline(data) {
+function todayMealsForTimeline(data: OverviewData | null | undefined): TimelineTimed[] {
   const labels = MEAL_LABELS();
   const meals = (Array.isArray(data?.todayMeals) ? data.todayMeals : [])
     .filter((meal) => MEAL_SORT_TIME[meal?.meal_type]);
-  const slots = meals.map((meal) => clockMinute(MEAL_SORT_TIME[meal.meal_type]));
+  const slots = meals.map((meal) => clockMinute(MEAL_SORT_TIME[meal.meal_type]) as number);
   return meals
     .map((meal) => {
       const time = MEAL_SORT_TIME[meal.meal_type];
-      const start = clockMinute(time);
+      const start = clockMinute(time) as number;
       const sheetRowEnd = Math.min(24 * 60, ...slots.filter((slot) => slot > start));
       const label = labels[meal.meal_type] ?? t('dashboard.todayDinner');
       return {
@@ -200,10 +293,10 @@ function todayMealsForTimeline(data) {
  * steckte. Die Antwort traegt nur die EIGENE (`myShiftsToday`); die der
  * anderen zeigt die Schichtplan-Kachel. Ohne Uhrzeit hat sie keinen Platz.
  */
-function todayShiftsForTimeline(data, viewer) {
+function todayShiftsForTimeline(data: OverviewData | null | undefined, viewer: OverviewMember | null | undefined): TimelineTimed[] {
   if (viewer?.id == null) return [];
-  return (Array.isArray(data?.myShiftsToday) ? data.myShiftsToday : []).flatMap((entry) => {
-    const type = entry.shift_type ?? {};
+  return (Array.isArray(data?.myShiftsToday) ? data.myShiftsToday : []).flatMap((entry: OverviewShift) => {
+    const type: OverviewShiftType = entry.shift_type ?? {};
     const start = clockMinute(type.start_time);
     const endClock = clockMinute(type.end_time);
     if (start == null || endClock == null) return [];
@@ -247,7 +340,7 @@ function todayShiftsForTimeline(data, viewer) {
  * naechsten kommenden Eintrags (`nextKey`, Befund 2: „Als Naechstes" spricht
  * in der Leiste, nicht als zweite Zeile daneben).
  */
-export function buildTodayTimeline(data, { now = new Date(), includeMeals = false, includeShifts = false, viewer = overviewState.viewer } = {}) {
+export function buildTodayTimeline(data: OverviewData | null | undefined, { now = new Date(), includeMeals = false, includeShifts = false, viewer = overviewState.viewer }: { now?: Date; includeMeals?: boolean; includeShifts?: boolean; viewer?: OverviewMember | null } = {}): TodayTimeline | null {
   const { timed, allDay } = todayEventsForTimeline(data, now);
   if (includeMeals) timed.push(...todayMealsForTimeline(data));
   if (includeShifts) timed.push(...todayShiftsForTimeline(data, viewer));
@@ -256,20 +349,22 @@ export function buildTodayTimeline(data, { now = new Date(), includeMeals = fals
     // renderAvatarStack liest `color`, die Mitgliederliste traegt `avatar_color`.
     color: user.color ?? user.avatar_color,
   }));
+  // The layout takes the minute of the day as a number; null (no parseable clock) is
+  // handled inside it, so the cast only states what the JSDoc of layoutTodayTimeline says.
   const layout = layoutTodayTimeline(timed, {
-    nowMinute: householdMinuteOf(now),
+    nowMinute: householdMinuteOf(now) as number,
     members,
     solo: isSoloHousehold(),
-  });
+  }) as TimelineLayout | null;
   if (!layout) return null;
   const upcoming = layout.lanes.flatMap((lane) => lane.items).filter((item) => item.state === 'next');
-  const next = upcoming.reduce((best, item) => (!best || item.start < best.start ? item : best), null);
+  const next = upcoming.reduce<TimelinePlaced | null>((best, item) => (!best || item.start < best.start ? item : best), null);
   return { ...layout, allDay, members, nextKey: next?.key ?? null };
 }
 
 /** Alles, was die Leiste traegt, als `art:id` - diese Zeilen verlassen die Liste. */
-export function timelineRowKeys(timeline) {
-  if (!timeline) return new Set();
+export function timelineRowKeys(timeline: TodayTimeline | null | undefined) {
+  if (!timeline) return new Set<string>();
   const items = [...timeline.lanes.flatMap((lane) => lane.items), ...(timeline.allDay ?? [])];
   return new Set(items.map((item) => `${item.kind}:${item.id}`));
 }
@@ -289,10 +384,10 @@ export const TIMELINE_PROGRAM_KINDS = new Set(['event', 'meal']);
  * Ein Termin fuer zwei steht in zwei Spuren und EINMAL als Zeile. Das
  * Ganztaegige bleibt Zeile - es hat keinen Balken, aber dieselbe Quelle.
  */
-export function timelineSheetRows(data, timeline, now = new Date()) {
-  const rows = [];
-  const seen = new Set();
-  const nowMinute = householdMinuteOf(now);
+export function timelineSheetRows(data: OverviewData | null | undefined, timeline: TodayTimeline | null | undefined, now: Date = new Date()): TodayRow[] {
+  const rows: TodayRow[] = [];
+  const seen = new Set<string>();
+  const nowMinute = householdMinuteOf(now) as number;
   const allDay = timeline?.allDay ?? todayEventsForTimeline(data, now).allDay;
   for (const item of allDay) {
     if (seen.has(item.key)) continue;
@@ -315,7 +410,7 @@ export function timelineSheetRows(data, timeline, now = new Date()) {
  * Moduls; Beginn und Ende nennt der Block und die Zeile dahinter. Der
  * Uebertrag von gestern behaelt sein „bis 10:00" (kein Beginn heute), die
  * Schicht ihre Spanne. */
-function runningRow(row) {
+function runningRow(row: TodayRow): TodayRow {
   if (row.kind !== 'event' || !/^\d{2}:\d{2}$/.test(String(row.sortKey)) || row.sortKey <= '00:02') return row;
   return { ...row, timeLabel: t('dashboard.todayTimelineRunning'), soon: true };
 }
@@ -330,13 +425,13 @@ function runningRow(row) {
  * keiner mehr uebrig, entfaellt der Teil. Der Minutentakt baut neu, sobald ein
  * Termin endet (todayFingerprint, `ended`).
  */
-function todayEventsAhead(data, timeline, now = new Date()) {
+function todayEventsAhead(data: OverviewData | null | undefined, timeline: TodayTimeline | null | undefined, now: Date = new Date()) {
   return timelineSheetRows(data, timeline, now).filter((row) => row.kind === 'event').length;
 }
 
 /* Die Mahlzeit nennt ihre Zeit rechts (withRelativeWhen); die Unterzeile
  * traegt nur ihre Art, wie die Mahlzeit des Programms. */
-const timelineMealRow = (item) => ({ ...item.sheetRow, sub: item.title, timeLabel: item.timeLabel });
+const timelineMealRow = (item: TimelineEntry | TimelinePlaced): TodayRow => ({ ...item.sheetRow, sub: item.title, timeLabel: item.timeLabel as string });
 
 /**
  * DIE AUFGEKLAPPTE ZEILE NENNT DIE SPANNE (Critique 2026-10-26, Lauf 2). Der
@@ -345,7 +440,7 @@ const timelineMealRow = (item) => ({ ...item.sheetRow, sub: item.title, timeLabe
  * Die Liste bleibt beim Beginn allein (#1698); ein Punkt (Mahlzeit) hat keine
  * Dauer und nennt seinen Beginn, die Schicht traegt ihre Spanne schon.
  */
-function timelineDetailRow(item) {
+function timelineDetailRow(item: TimelineEntry | TimelinePlaced): TodayRow {
   if (item.kind === 'meal') return timelineMealRow(item);
   return item.rangeLabel ? { ...item.sheetRow, timeLabel: item.rangeLabel } : item.sheetRow;
 }
@@ -355,8 +450,8 @@ function timelineDetailRow(item) {
  * spricht: Termine, wenn der Kalender im Blatt spricht (Kein-Echo-Regel),
  * Ueberfaelliges, wenn die Aufgaben es tun. Ohne beides steht keine Summe da -
  * „0 Termine" waere ein Satz ueber nichts. */
-export function todaySummary(data, model, timeline = null, now = new Date()) {
-  const parts = [];
+export function todaySummary(data: OverviewData | null | undefined, model: { includeCalendar: boolean; includeTasks: boolean; allRows: TodayRow[] }, timeline: TodayTimeline | null = null, now: Date = new Date()) {
+  const parts: string[] = [];
   const events = model.includeCalendar ? todayEventsAhead(data, timeline, now) : 0;
   if (events > 0) parts.push(t('dashboard.todaySummaryEventsAhead', { count: events }));
   if (model.includeTasks) {
@@ -369,8 +464,8 @@ export function todaySummary(data, model, timeline = null, now = new Date()) {
 }
 
 /** Der Ton eines Eintrags der Leiste: das Modul, aus dem er kommt. */
-const TIMELINE_TONES = { calendar: 'calendar', meals: 'meals', schedule: 'schedule' };
-const timelineTone = (item) => `var(--module-${TIMELINE_TONES[item.tone] ?? 'calendar'})`;
+const TIMELINE_TONES: Record<string, string> = { calendar: 'calendar', meals: 'meals', schedule: 'schedule' };
+const timelineTone = (item: TimelineEntry | TimelinePlaced) => `var(--module-${TIMELINE_TONES[item.tone] ?? 'calendar'})`;
 
 /**
  * DIE ZEITLEISTE DES TAGES (Entwurf „Heute wichtig", 2026-10-26; Modell in
@@ -391,7 +486,7 @@ const timelineTone = (item) => `var(--module-${TIMELINE_TONES[item.tone] ?? 'cal
  * Der zugaengliche Name eines Blocks nennt Person, Titel, Beginn und Ende und
  * den Zustand: „Emma: Schule, 08:00 bis 13:00, laeuft gerade".
  */
-export function renderTodayTimeline(timeline, now = new Date(), openKey = null) {
+export function renderTodayTimeline(timeline: TodayTimeline, now: Date = new Date(), openKey: string | null = null) {
   if (!timeline) return '';
   const nowMinute = householdMinuteOf(now);
   // Stunden, Gitter, Bloecke, Strich und Fahne stehen auf DERSELBEN gewichteten
@@ -404,23 +499,23 @@ export function renderTodayTimeline(timeline, now = new Date(), openKey = null) 
     return `<span class="${classes.join(' ')}" data-minute="${mark.minute}" style="--tl-at:${mark.at}">${esc(axisHourLabel(mark.minute))}</span>`;
   }).join('');
   const grid = `<div class="today-timeline__grid" aria-hidden="true">${timeline.marks.map((mark) => `<span style="--tl-at:${mark.at}"></span>`).join('')}</div>`;
-  const stateLabel = { past: t('dashboard.todayTimelinePast'), now: t('dashboard.todayTimelineRunning') };
+  const stateLabel: Partial<Record<TimelineState, string>> = { past: t('dashboard.todayTimelinePast'), now: t('dashboard.todayTimelineRunning') };
   const solo = timeline.lanes.length === 1 && timeline.lanes[0].key === 'all' && isSoloHousehold();
   // Der geteilte Nachname steht nicht in jeder Spur (R19): „Johnson" viermal
   // unterscheidet niemanden. Der volle Name bleibt der zugaengliche Name.
-  const surname = sharedSurname(timeline.lanes.map((lane) => lane.member).filter(Boolean));
-  const shortName = (full) => (surname && full.endsWith(` ${surname}`) ? full.slice(0, -(surname.length + 1)) : full);
+  const surname = sharedSurname(timeline.lanes.map((lane) => lane.member).filter(Boolean) as OverviewMember[]);
+  const shortName = (full: string) => (surname && full.endsWith(` ${surname}`) ? full.slice(0, -(surname.length + 1)) : full);
   const everyone = t('dashboard.todayTimelineEveryone');
   // EIN Tab-Stopp: der aufgeklappte Eintrag, sonst der naechste, sonst der erste.
   const allKeys = [...(timeline.allDay ?? []).map((item) => item.key), ...timeline.lanes.flatMap((lane) => lane.items.map((item) => item.key))];
   const focusKey = [openKey, timeline.nextKey, allKeys[0]].find((key) => key && allKeys.includes(key));
   let focusTaken = false;
-  const tabindex = (key) => {
+  const tabindex = (key: string) => {
     if (focusTaken || key !== focusKey) return ' tabindex="-1"';
     focusTaken = true;
     return '';
   };
-  const button = (item, laneName, { allDay = false } = {}) => {
+  const button = (item: TimelineEntry & { state: TimelineState }, laneName: string, { allDay = false }: { allDay?: boolean } = {}) => {
     const next = item.key === timeline.nextKey;
     const when = next ? relativeWhen(item.start, now, item.timeLabel) : null;
     // EINE QUELLE FUER „WANN" (Critique 2026-10-26, Lauf 2, D2): das Naechste
@@ -478,11 +573,11 @@ export function renderTodayTimeline(timeline, now = new Date(), openKey = null) 
       <div class="today-timeline__past" aria-hidden="true"></div>
       <div class="today-timeline__now" aria-hidden="true"><span class="today-timeline__now-time">${esc(formatTime(now))}</span></div>`;
   // Je Eintrag EINE Zeile, auch wenn er in zwei Spuren steht.
-  const details = new Map();
+  const details = new Map<string, TodayRow>();
   for (const item of [...(timeline.allDay ?? []), ...timeline.lanes.flatMap((lane) => lane.items)]) {
     if (!details.has(item.key)) details.set(item.key, timelineDetailRow(item));
   }
-  const open = details.has(openKey) ? openKey : null;
+  const open = details.has(openKey as string) ? openKey : null;
   const detail = `
     <div class="today-timeline__detail" id="today-timeline-detail"${open ? '' : ' hidden'}>${
       [...details].map(([key, row]) => `<div class="today-timeline__detail-row" data-timeline-detail="${esc(key)}"${key === open ? '' : ' hidden'}>${renderTodayRow(row)}</div>`).join('')
@@ -498,7 +593,7 @@ export function renderTodayTimeline(timeline, now = new Date(), openKey = null) 
 }
 
 /** Wessen ein ganztaegiger Termin ist - fuer den zugaenglichen Namen seines Bands. */
-function laneNameFor(item, timeline, everyone) {
+function laneNameFor(item: TimelineEntry, timeline: TodayTimeline, everyone: string) {
   const people = (timeline.members ?? []).filter((member) => item.peopleIds.includes(member.id));
   if (!people.length || people.length === (timeline.members ?? []).length) return everyone;
   return people.map((person) => person.display_name ?? '').join(', ');
@@ -510,13 +605,13 @@ function laneNameFor(item, timeline, everyone) {
  * bleibt (Punkt in `id`, persische Ziffern in `fa`) - gekuerzt wird nur ein
  * „:00"/„.00" am Ende.
  */
-function axisHourLabel(minute) {
+function axisHourLabel(minute: number) {
   const full = hourGutterLabel(minute / 60);
   return full.replace(/^(\S+?)[:.]\D?[0０۰٠]{2}$/u, '$1');
 }
 
 /** Was der zugaengliche Name des Naechsten sagt: „in 25 Min, 15:00" - unter einer Stunde mit der Uhrzeit dahinter. */
-const spokenWhen = (when, clock) => (when.soon && clock ? `${when.label}, ${clock}` : when.label);
+const spokenWhen = (when: RelativeWhen, clock: string | undefined) => (when.soon && clock ? `${when.label}, ${clock}` : when.label);
 
 /**
  * DAS NAECHSTE SPRICHT, AUCH WENN SEIN BLOCK SCHMAL IST (Critique 2026-10-26,
@@ -532,11 +627,11 @@ const spokenWhen = (when, clock) => (when.soon && clock ? `${when.label}, ${cloc
  * Fahne weicht nach hinten aus - und nie ueber das Achsenende hinaus. Die
  * Breiten dafuer misst placeTodayTimelineFlag.
  */
-function renderTimelineFlag(timeline, now) {
+function renderTimelineFlag(timeline: TodayTimeline, now: Date) {
   const item = timeline.lanes.flatMap((lane) => lane.items).find((entry) => entry.key === timeline.nextKey);
   const when = item ? relativeWhen(item.start, now, item.timeLabel) : null;
   if (!when) return '';
-  return `<span class="today-timeline__flag" data-timeline-flag aria-hidden="true" data-flag-at="${item.start}" data-flag-clock="${esc(item.timeLabel)}" style="--tl-at:${item.left};--c:${timelineTone(item)}">${esc(when.label)}</span>`;
+  return `<span class="today-timeline__flag" data-timeline-flag aria-hidden="true" data-flag-at="${item!.start}" data-flag-clock="${esc(item!.timeLabel)}" style="--tl-at:${item!.left};--c:${timelineTone(item!)}">${esc(when.label)}</span>`;
 }
 
 /* Abstand zwischen Fahne und dem, dem sie ausweicht (Jetzt-Pille, Stunde). */
@@ -550,8 +645,8 @@ const TIMELINE_FLAG_GAP = 4;
  * Laeuft beim Verdrahten, im Minutentakt und wenn die Leiste ihre Breite
  * aendert (ResizeObserver in wireTodayTimeline).
  */
-export function placeTodayTimelineFlag(timeline) {
-  const flag = timeline?.querySelector?.('[data-timeline-flag]');
+export function placeTodayTimelineFlag(timeline: HTMLElement) {
+  const flag = timeline?.querySelector?.<HTMLElement>('[data-timeline-flag]');
   if (!flag) return;
   const pill = timeline.querySelector('.today-timeline__now-time');
   const half = pill ? pill.getBoundingClientRect().width / 2 + TIMELINE_FLAG_GAP : 0;
@@ -589,7 +684,7 @@ export function placeTodayTimelineFlag(timeline) {
  *     Eine duenne Zeile je Reihe zeigt jeden Termin ganz; bis drei Reihen
  *     passen neben das 20px-Gesicht, ohne die Spur zu erhoehen.
  */
-export function renderTodayMiniTimeline(timeline, now = new Date()) {
+export function renderTodayMiniTimeline(timeline: TodayTimeline, now: Date = new Date()) {
   if (!timeline) return '';
   const ahead = timeline.lanes.filter((lane) => lane.items.some((item) => item.state !== 'past'));
   if (!ahead.length) return '';
@@ -599,11 +694,11 @@ export function renderTodayMiniTimeline(timeline, now = new Date()) {
   // breiten Leiste, deren Bloecke Titel tragen.
   const linear = timelineScale({ start: timeline.start, end: timeline.end });
   const step = Math.ceil(span / 60 / 5) * 60;
-  const marks = [];
+  const marks: number[] = [];
   for (let minute = timeline.start; minute <= timeline.end; minute += step) marks.push(minute);
   // Die Marke unter der Jetzt-Pille schweigt; schmal deckt die Pille mehr Zeit.
-  const nowMinute = householdMinuteOf(now);
-  const covered = (minute) => timeline.now != null && nowMinute != null && Math.abs(minute - nowMinute) < span / 12;
+  const nowMinute = householdMinuteOf(now) as number;
+  const covered = (minute: number) => timeline.now != null && nowMinute != null && Math.abs(minute - nowMinute) < span / 12;
   const axis = marks.map((minute) => `<span${covered(minute) ? ' class="today-timeline__hour--covered"' : ''} style="--tl-at:${linear.x(minute)}">${esc(axisHourLabel(minute))}</span>`).join('');
   const solo = timeline.lanes.length === 1 && timeline.lanes[0].key === 'all' && isSoloHousehold();
   const lanes = ahead.map((lane) => {
@@ -642,7 +737,7 @@ export function renderTodayMiniTimeline(timeline, now = new Date()) {
  * @param {{ route?: string|null, open?: boolean, target?: string }} [peek]
  *   route: Ziel von `+N weitere`; sonst klappt der Knopf die Region auf
  */
-export function renderTodayPeek(picture, peek = null) {
+export function renderTodayPeek(picture: string, peek: { route?: string | null; open?: boolean; target?: string } | null = null) {
   if (!picture) return '';
   const label = esc(t('dashboard.todayShowDay'));
   let hit = '';
@@ -661,9 +756,9 @@ export function renderTodayPeek(picture, peek = null) {
  * Uhrzeit nach jetzt) - das, wonach man gefragt hat, als man den ganzen Tag
  * sehen wollte. Sonst die erste verdeckte Zeile mit Objekt. `kind:id`.
  */
-export function todayPeekTarget(hidden, now) {
+export function todayPeekTarget(hidden: TodayRow[], now: Date) {
   const nowKey = zonedTimeKey(now);
-  const upcoming = (row) => ['event', 'meal', 'shift'].includes(row?.kind)
+  const upcoming = (row: TodayRow) => ['event', 'meal', 'shift'].includes(row?.kind)
     && /^\d{2}:\d{2}$/.test(String(row.sortKey)) && row.sortKey > '00:02' && row.sortKey > nowKey;
   const row = hidden.find((r) => upcoming(r) && r.objectId != null) ?? hidden.find((r) => r?.objectId != null);
   return row ? `${row.kind}:${row.objectId}` : '';
@@ -675,12 +770,12 @@ export function todayPeekTarget(hidden, now) {
  * mit dem scroll-padding des Scrollports (layout.css, --nav-tail): die Zeile
  * landet ueber der Kapsel, nicht dahinter.
  */
-export function revealTodayPeekTarget(region, target) {
+export function revealTodayPeekTarget(region: HTMLElement | null | undefined, target: string | null | undefined) {
   if (!region?.querySelector) return;
   const [kind, id] = String(target ?? '').split(':');
-  const quote = (value) => (globalThis.CSS?.escape ? CSS.escape(value) : String(value).replace(/["\\]/g, '\\$&'));
-  const row = (kind && id ? region.querySelector(`[data-object-kind="${quote(kind)}"][data-object-id="${quote(id)}"]`) : null)
-    ?? region.querySelector('a[href], button');
+  const quote = (value: string) => ((globalThis as { CSS?: { escape?: (ident: string) => string } }).CSS?.escape ? CSS.escape(value) : String(value).replace(/["\\]/g, '\\$&'));
+  const row = (kind && id ? region.querySelector<HTMLElement>(`[data-object-kind="${quote(kind)}"][data-object-id="${quote(id)}"]`) : null)
+    ?? region.querySelector<HTMLElement>('a[href], button');
   if (!row) return;
   row.focus?.({ preventScroll: true });
   const still = globalThis.window?.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
@@ -688,16 +783,16 @@ export function revealTodayPeekTarget(region, target) {
 }
 
 /** Aufgeklappt bleibt aufgeklappt, auch wenn der Minutentakt das Blatt neu zeichnet. */
-export let todayTimelineOpen = null;
+export let todayTimelineOpen: string | null = null;
 
 /* Welcher Block die Zeile aufgeklappt hat, als Schluessel und Stelle unter den
  * Bloecken mit diesem Schluessel: ein Termin fuer zwei steht in zwei Spuren,
  * und Esc gibt den Fokus dem zurueck, der ihn geoeffnet hat - auch nach einem
  * Neuaufbau im Minutentakt. */
-let todayTimelineOwner = null;
+let todayTimelineOwner: { key: string | null; nth: number } | null = null;
 
 /* Misst die Fahne nach, wenn die Leiste ihre Breite aendert; einer je Aufbau. */
-let todayFlagObserver = null;
+let todayFlagObserver: ResizeObserver | null = null;
 
 /**
  * Ein Block klappt seine Zeile unter der Leiste auf, ein zweiter Klick auf
@@ -716,19 +811,19 @@ let todayFlagObserver = null;
  * stehen und nur der Inhalt blendet ueber - mit dem Inhaltswechsel der App
  * (swapContent), nicht mit einer eigenen Kurve.
  */
-export function wireTodayTimeline(root) {
-  const region = root?.querySelector?.('#today-timeline-detail');
+export function wireTodayTimeline(root: ParentNode) {
+  const region = root?.querySelector?.<HTMLElement>('#today-timeline-detail');
   if (!region) return;
-  const buttons = [...root.querySelectorAll('[data-timeline-event]')];
-  const keyOf = (btn) => btn.dataset.timelineEvent;
-  const sameKey = (key) => buttons.filter((btn) => keyOf(btn) === key);
+  const buttons = [...root.querySelectorAll<HTMLElement>('[data-timeline-event]')];
+  const keyOf = (btn: HTMLElement) => btn.dataset.timelineEvent as string;
+  const sameKey = (key: string | null) => buttons.filter((btn) => keyOf(btn) === key);
   // Die Spuren in Lesereihenfolge: das Band des Ganztaegigen, dann je Person.
-  const laneOf = (btn) => btn.closest('ul');
+  const laneOf = (btn: HTMLElement) => btn.closest('ul');
   const lanes = [...new Set(buttons.map(laneOf))];
-  let owner = todayTimelineOwner?.key === todayTimelineOpen
+  let owner: HTMLElement | null = todayTimelineOwner?.key === todayTimelineOpen
     ? sameKey(todayTimelineOpen)[todayTimelineOwner.nth] ?? null
     : null;
-  const setOpen = (next, from = null) => {
+  const setOpen = (next: string | null, from: HTMLElement | null = null) => {
     const switching = todayTimelineOpen != null && next != null && !region.hidden;
     todayTimelineOpen = next;
     owner = next == null ? null : from;
@@ -738,7 +833,7 @@ export function wireTodayTimeline(root) {
       toggleRegion(region, false);
       return;
     }
-    const rows = [...region.querySelectorAll('[data-timeline-detail]')];
+    const rows = [...region.querySelectorAll<HTMLElement>('[data-timeline-detail]')];
     const showRow = () => {
       for (const row of rows) row.hidden = row.dataset.timelineDetail !== next;
     };
@@ -747,41 +842,41 @@ export function wireTodayTimeline(root) {
     // Auch beim Wechsel: ein Zuklappen, das gerade laeuft, haelt hier an.
     toggleRegion(region, true);
   };
-  const focusButton = (btn) => {
+  const focusButton = (btn: HTMLElement | null | undefined) => {
     if (!btn) return;
     for (const other of buttons) other.setAttribute('tabindex', other === btn ? '0' : '-1');
     btn.focus();
   };
   // Der Block der Nachbarspur, dessen Beginn dem eigenen am naechsten liegt;
   // im Band (ohne Beginn) der erste. Gleich nah gewinnt der fruehere.
-  const across = (btn, step) => {
+  const across = (btn: HTMLElement, step: number) => {
     const lane = lanes[lanes.indexOf(laneOf(btn)) + step];
     if (!lane) return null;
-    const startOf = (other) => Number(other.closest('[data-timeline-at]')?.dataset.timelineAt ?? NaN);
+    const startOf = (other: HTMLElement) => Number(other.closest<HTMLElement>('[data-timeline-at]')?.dataset.timelineAt ?? NaN);
     const at = startOf(btn);
-    const distance = (other) => (Number.isFinite(at) && Number.isFinite(startOf(other)) ? Math.abs(startOf(other) - at) : 0);
+    const distance = (other: HTMLElement) => (Number.isFinite(at) && Number.isFinite(startOf(other)) ? Math.abs(startOf(other) - at) : 0);
     return buttons.filter((other) => laneOf(other) === lane)
-      .reduce((best, other) => (!best || distance(other) < distance(best) ? other : best), null);
+      .reduce<HTMLElement | null>((best, other) => (!best || distance(other) < distance(best) ? other : best), null);
   };
   buttons.forEach((btn, index) => {
     btn.addEventListener('click', () => {
       const key = keyOf(btn);
       setOpen(todayTimelineOpen === key ? null : key, btn);
     });
-    btn.addEventListener('keydown', (e) => {
+    btn.addEventListener('keydown', (e: KeyboardEvent) => {
       if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
         e.preventDefault();
         focusButton(across(btn, e.key === 'ArrowUp' ? -1 : 1));
         return;
       }
-      const move = { ArrowRight: index + 1, ArrowLeft: index - 1, Home: 0, End: buttons.length - 1 }[e.key];
+      const move = ({ ArrowRight: index + 1, ArrowLeft: index - 1, Home: 0, End: buttons.length - 1 } as Record<string, number>)[e.key];
       if (move != null) {
         e.preventDefault();
         focusButton(buttons[Math.max(0, Math.min(buttons.length - 1, move))]);
       }
     });
   });
-  const close = (e) => {
+  const close = (e: KeyboardEvent) => {
     if (e.key !== 'Escape' || todayTimelineOpen == null) return;
     const back = owner ?? sameKey(todayTimelineOpen)[0];
     e.preventDefault();
@@ -790,7 +885,7 @@ export function wireTodayTimeline(root) {
   };
   region.addEventListener('keydown', close);
   for (const btn of buttons) btn.addEventListener('keydown', close);
-  const timeline = root.querySelector('.today-timeline:not(.today-timeline--mini)');
+  const timeline = root.querySelector<HTMLElement>('.today-timeline:not(.today-timeline--mini)');
   todayFlagObserver?.disconnect();
   todayFlagObserver = null;
   if (timeline?.querySelector('[data-timeline-flag]')) {
@@ -811,10 +906,10 @@ export function wireTodayTimeline(root) {
  * zugaenglichen Namen ihres Blocks. Hat er begonnen, schweigt sie, bis der
  * Neuaufbau den naechsten nennt.
  */
-export function updateTodayTimelineNow(root, now = new Date()) {
-  const timeline = root?.querySelector?.('.today-timeline');
+export function updateTodayTimelineNow(root: ParentNode | null | undefined, now: Date = new Date()) {
+  const timeline = root?.querySelector?.<HTMLElement>('.today-timeline');
   if (!timeline) return;
-  const flag = timeline.querySelector('[data-timeline-flag]');
+  const flag = timeline.querySelector<HTMLElement>('[data-timeline-flag]');
   if (flag) {
     const clock = flag.dataset.flagClock ?? '';
     const when = relativeWhen(Number(flag.dataset.flagAt), now, clock);
@@ -837,10 +932,10 @@ export function updateTodayTimelineNow(root, now = new Date()) {
   const kneeAttr = timeline.dataset.timelineKnee;
   const scale = timelineScale({ start, end, knee: kneeAttr == null || kneeAttr === '' ? null : Number(kneeAttr) });
   timeline.style.setProperty('--tl-now', String(scale.x(minute)));
-  for (const hour of timeline.querySelectorAll('.today-timeline__hour[data-minute]')) {
+  for (const hour of timeline.querySelectorAll<HTMLElement>('.today-timeline__hour[data-minute]')) {
     hour.classList.toggle('today-timeline__hour--covered', timelineHourCovered(scale, Number(hour.dataset.minute), minute));
   }
-  const label = timeline.querySelector('.today-timeline__now-time');
+  const label = timeline.querySelector<HTMLElement>('.today-timeline__now-time');
   if (label) label.textContent = formatTime(now);
   placeTodayTimelineFlag(timeline);
 }

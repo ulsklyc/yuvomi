@@ -3,6 +3,21 @@ import { esc } from '/utils/html.js';
 import { findPageFab } from '/utils/fab.js';
 import { installPopoverMenus } from '/utils/popover-menu.js';
 import { DESKTOP_STAGE_QUERY, FAB_ACTIONS } from './wall/surface.ts';
+import type { DashboardRefresh, DashboardUser } from './widgets.ts';
+
+/** Was ein Anlegen-Blatt vom Aufrufer bekommt. */
+interface OpenTargetHost {
+  user?: DashboardUser | null;
+  refresh?: DashboardRefresh | null;
+  signal?: AbortSignal | null;
+}
+
+/** Die Optionen, mit denen ein Anlegen-Blatt geoeffnet wird. */
+interface NewSheetOptions {
+  user: DashboardUser | null;
+  onChanged: DashboardRefresh;
+  signal: AbortSignal | null;
+}
 
 export function onDesktopStage() {
   try {
@@ -34,13 +49,13 @@ export function renderNewPill() {
 }
 
 /** Die Menuepunkte der Pille: dieselben Wege wie der Speed-Dial (openNewTarget). */
-export function wireNewMenu(container, signal, host = {}) {
+export function wireNewMenu(container: HTMLElement, signal: AbortSignal, host: OpenTargetHost = {}) {
   installPopoverMenus(container);
   container.addEventListener('click', async (event) => {
-    const item = event.target.closest?.('[data-new-route]');
+    const item = (event.target as Element).closest?.('[data-new-route]') as HTMLElement | null | undefined;
     if (!item) return;
-    item.closest('[popover]')?.hidePopover?.();
-    await openNewTarget(item.dataset.newRoute, { ...host, signal });
+    item.closest<HTMLElement>('[popover]')?.hidePopover?.();
+    await openNewTarget(item.dataset.newRoute as string, { ...host, signal });
   }, { signal });
 }
 
@@ -62,7 +77,7 @@ export function wireNewMenu(container, signal, host = {}) {
  * die Eingabezeile ueber der Liste, in die sie schreibt (shopping.js,
  * syncQuickAddDisclosure: "KEIN BOTTOM-SHEET"); ein Blatt dafuer gibt es nicht.
  */
-export const NEW_SHEETS = {
+export const NEW_SHEETS: Record<string, (opts: NewSheetOptions) => Promise<unknown>> = {
   '/tasks':    async (opts) => (await import('/pages/tasks.js')).openNewTask(opts),
   '/calendar': async (opts) => (await import('/pages/calendar.js')).openNewEvent(opts),
   '/notes':    async (opts) => (await import('/pages/notes.js')).openNewNote(opts),
@@ -79,7 +94,7 @@ export const NEW_SHEETS = {
  * Stelle. Dass jede Id im Markup ihrer Zielseite steht, haelt
  * `test:dashboard-clarity`.
  */
-export const FAB_NEW_BTN = {
+export const FAB_NEW_BTN: Record<string, string> = {
   '/tasks':    'fab-new-task',
   '/calendar': 'fab-new-event',
   '/shopping': 'fab-new-item',
@@ -98,7 +113,7 @@ export const FAB_NEW_BTN = {
  * @param {string} route
  * @param {{ user?: object|null, refresh?: () => Promise<void>, signal?: AbortSignal|null }} [host]
  */
-export async function openNewTarget(route, { user = null, refresh = null, signal = null } = {}) {
+export async function openNewTarget(route: string, { user = null, refresh = null, signal = null }: OpenTargetHost = {}) {
   const sheet = NEW_SHEETS[route];
   if (sheet) {
     findPageFab('fab-main')?.focus({ preventScroll: true });
@@ -169,13 +184,13 @@ export function renderFab() {
  * `--fab-safe-zone` - eine versteckte Gruppe liesse beide stehen und die Seite
  * einen Nachlauf fuer einen Knopf freihalten, den es nicht gibt.
  */
-export function setCustomizeFabHidden(hidden) {
+export function setCustomizeFabHidden(hidden: boolean) {
   const fab = findPageFab('fab-main');
   if (!fab) return;
   fab.hidden = hidden;
 }
 
-export function initFab(signal, host = {}) {
+export function initFab(signal: AbortSignal, host: OpenTargetHost = {}) {
   const fabMain     = findPageFab('fab-main');
   const fabGroup    = fabMain?.closest('.page-fab-group');
   const fabActions  = fabGroup?.querySelector('#fab-actions');
@@ -184,15 +199,15 @@ export function initFab(signal, host = {}) {
 
   let open = false;
 
-  function toggleFab(force) {
+  function toggleFab(force?: boolean) {
     open = force !== undefined ? force : !open;
     // Kein zweiter Zustandsträger neben `aria-expanded`: die Drehung zum X
     // hängt in dashboard.css direkt am Attribut.
-    fabMain.setAttribute('aria-expanded', String(open));
-    fabActions.classList.toggle('fab-actions--visible', open);
-    fabActions.setAttribute('aria-hidden', String(!open));
+    fabMain!.setAttribute('aria-expanded', String(open));
+    fabActions!.classList.toggle('fab-actions--visible', open);
+    fabActions!.setAttribute('aria-hidden', String(!open));
     fabBackdrop?.classList.toggle('fab-backdrop--visible', open);
-    fabActions.querySelectorAll('.fab-action').forEach((el) => {
+    fabActions!.querySelectorAll<HTMLElement>('.fab-action').forEach((el) => {
       el.tabIndex = open ? 0 : -1;
     });
     if (window.lucide) window.lucide.createIcons({ el: fabGroup });
@@ -206,10 +221,10 @@ export function initFab(signal, host = {}) {
     toggleFab();
   });
 
-  fabActions.querySelectorAll('[data-route]').forEach((el) => {
+  fabActions.querySelectorAll<HTMLElement>('[data-route]').forEach((el) => {
     const go = async () => {
       toggleFab(false);
-      await openNewTarget(el.dataset.route, { ...host, signal });
+      await openNewTarget(el.dataset.route as string, { ...host, signal });
     };
     el.addEventListener('click', go);
     el.addEventListener('keydown', (e) => {

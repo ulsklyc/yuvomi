@@ -1,5 +1,103 @@
 /**
  * Module state of the overview that more than one part writes: the memo of the last full
  * load, the member the page draws for, and the focus intent of the wall.
+ *
+ * The shapes of the `/dashboard` payload that the today parts read are declared here too:
+ * this file has no imports, so every part can import these types without a runtime cycle.
  */
-export const overviewState = { overviewMemo: null, viewer: null, wallFocusIntent: null };
+
+/** The meal slots of the household (keys of the built-in slots). */
+export type MealType = 'breakfast' | 'lunch' | 'dinner' | 'snack';
+
+/** A member as the payload's `users` list carries it: name, colours and avatar. */
+export interface OverviewMember {
+  id: number;
+  display_name: string;
+  color: string | null;
+  avatar_color?: string | null;
+  avatar_data?: string | null;
+  family_role?: string | null;
+}
+
+/** A calendar entry as the payload carries it (`upcomingEvents`, `familyEvents`). */
+export interface OverviewEvent {
+  id: number | string;
+  title: string;
+  start_datetime: string;
+  end_datetime?: string | null;
+  all_day?: boolean | number | null;
+  assigned_users?: OverviewMember[] | null;
+  source_calendar_name?: string | null;
+  cal_name?: string | null;
+  icon?: string | null;
+}
+
+/** A task as the payload carries it (`tasks`, `urgentTasks`). */
+export interface OverviewTask {
+  id: number | string;
+  title: string;
+  priority?: string | null;
+  status?: string | null;
+  due_date?: string | null;
+  due_time?: string | null;
+  assigned_users?: OverviewMember[] | null;
+}
+
+/** A planned meal as the payload carries it (`todayMeals`). */
+export interface OverviewMeal {
+  id?: number | string | null;
+  meal_type: MealType;
+  title: string;
+  cook_user_id?: number | null;
+  cook_name?: string | null;
+  cook_color?: string | null;
+}
+
+/** The shift type of a shift; its clock times are wall-clock 'HH:MM' strings. */
+export interface OverviewShiftType {
+  id?: number | string | null;
+  name?: string | null;
+  short_code?: string | null;
+  start_time?: string | null;
+  end_time?: string | null;
+}
+
+/** A shift of the viewer today (`myShiftsToday`). */
+export interface OverviewShift {
+  shift_type?: OverviewShiftType | null;
+  crosses_midnight?: boolean;
+}
+
+/** The payload of `/dashboard` as far as the overview's today parts read it. */
+export interface OverviewData {
+  users?: OverviewMember[];
+  upcomingEvents?: OverviewEvent[];
+  familyEvents?: OverviewEvent[];
+  events?: OverviewEvent[];
+  tasks?: OverviewTask[];
+  urgentTasks?: OverviewTask[];
+  todayMeals?: OverviewMeal[];
+  meals?: OverviewMeal[] | null;
+  myShiftsToday?: OverviewShift[];
+  shopping?: { items?: { is_checked?: boolean }[] } | null;
+  shoppingLists?: { open_count?: number; openCount?: number; items?: { is_checked?: boolean }[] }[];
+  shoppingOpenCount?: number | null;
+  tasksDoneToday?: number | string | null;
+}
+
+/** The overview's memo of its last full load (overview-memo.ts). */
+export interface OverviewMemo {
+  key: string;
+  at: Date;
+  day: string;
+  lastLoadedAt?: unknown;
+  data?: unknown;
+  weatherRes?: unknown;
+  prefs?: unknown;
+}
+
+export const overviewState: {
+  overviewMemo: OverviewMemo | null;
+  viewer: OverviewMember | null;
+  wallFocusIntent: string | null;
+} = { overviewMemo: null, viewer: null, wallFocusIntent: null };

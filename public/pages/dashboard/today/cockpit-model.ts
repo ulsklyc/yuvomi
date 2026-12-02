@@ -12,31 +12,52 @@ import { firstStepsActive } from '/utils/first-steps.js';
 import { calendarEventRoute, eventOccurrenceDateKey, eventStartDate } from '../events.ts';
 import { formatDateTime } from '../format.ts';
 import { overviewState } from '../state.ts';
+import type { OverviewData, OverviewMember } from '../state.ts';
 import { onPhoneStage } from '../tile-grid.ts';
 import { shoppingSoleListRoute } from '../tiles/metrics.ts';
 import { OVERDUE_GROUP_MIN, PROGRAM_ROW_CAP, buildTodayProgram, phoneProgramCap, renderTodayRow } from './program.ts';
+import type { TodayRow } from './program.ts';
 import { TIMELINE_PROGRAM_KINDS, buildTodayTimeline, revealTodayPeekTarget, timelineRowKeys, timelineSheetRows } from './timeline.ts';
+import type { TodayTimeline } from './timeline.ts';
 
-function groupOverdueRows(rows) {
+/** One widget of the dashboard layout, as the today parts read it: its id and whether it shows. */
+export interface WidgetEntry {
+  id: string;
+  visible?: boolean;
+}
+
+/** The window as the shell exposes it to this module (only the call made here). */
+type YuvomiWindow = Window & { yuvomi?: { isModuleDisabled: (module: string) => boolean } };
+
+/** What composeTodaySheet returns: the shown rows, all rows, the overflow, and the lead's shown count. */
+interface ComposedSheet {
+  rows: TodayRow[];
+  allRows: TodayRow[];
+  overflow: number;
+  openCount: number;
+  leadShown: number;
+}
+
+function groupOverdueRows(rows: TodayRow[]): TodayRow[] {
   // Fremde Aufgaben eines Kindes (`othersOnly`) gehen nicht in die Gruppe, die
   // oben steht - sie bleiben einzeln am Ende des Blatts.
   const overdue = rows.filter((row) => row.kind === 'task' && row.overdue && !row.othersOnly);
   if (overdue.length < OVERDUE_GROUP_MIN) return rows;
   const seen = new Set();
-  const people = [];
+  const people: OverviewMember[] = [];
   for (const row of overdue) {
     // JEDE zugewiesene Person, nicht nur das eine Gesicht der Zeile (#1828):
     // eine Aufgabe fuer zwei geht beide an.
-    const assigned = Array.isArray(row.people) && row.people.length ? row.people : [row.who];
+    const assigned = (Array.isArray(row.people) && row.people.length ? row.people : [row.who]) as OverviewMember[];
     for (const person of assigned) {
       const id = person?.id;
       if (id == null || seen.has(id)) continue;
       seen.add(id);
       // renderAvatarStack liest `color`, die Zeilen tragen `avatar_color`.
-      people.push({ ...person, color: person.color ?? person.avatar_color });
+      people.push({ ...person, color: person.color ?? person.avatar_color } as OverviewMember);
     }
   }
-  const group = {
+  const group: TodayRow = {
     kind: 'overdue',
     objectId: null,
     members: overdue,
@@ -71,21 +92,21 @@ function groupOverdueRows(rows) {
  *            shopping: object|null, coda: string|null}}
  */
 /** Der Blatt-Kontext - Cockpit, Wand und Kennzahlreihe fragen denselben. */
-function todaySheetContextFor(cfg, now, existing = [], { isDisplay = false } = {}) {
+function todaySheetContextFor(cfg: WidgetEntry[], now: Date, existing: TodayRow[] = [], { isDisplay = false }: { isDisplay?: boolean } = {}) {
   const todayKey = zonedDateKey(now);
   return todaySheetContext({
     todayKey,
     tomorrowKey: addLocalDays(todayKey, 1),
     nowTime: zonedTimeKey(now),
     cfg,
-    isModuleDisabled: (module) => Boolean(window.yuvomi?.isModuleDisabled(module)),
+    isModuleDisabled: (module: string) => Boolean((window as YuvomiWindow).yuvomi?.isModuleDisabled(module)),
     existing,
     isDisplay,
   });
 }
 
 /** Die Quellen, die im Heute-Blatt gerade eine Zeile tragen (siehe speakingSourceIds). */
-export function todaySheetSpeaks(data, cfg, now = new Date()) {
+export function todaySheetSpeaks(data: OverviewData | null | undefined, cfg: WidgetEntry[], now: Date = new Date()) {
   return speakingSourceIds(data, todaySheetContextFor(cfg, now));
 }
 
@@ -96,9 +117,9 @@ export function todaySheetSpeaks(data, cfg, now = new Date()) {
  * doppelt zu zeigen. Die Zeitleiste fragt dieselbe Regel, bevor es das Modell
  * gibt.
  */
-export function todayDomainSpeaks(cfg, module) {
+export function todayDomainSpeaks(cfg: WidgetEntry[] | null | undefined, module: string) {
   const widgetShown = Array.isArray(cfg) && cfg.some((w) => w.id === module && w.visible);
-  return !window.yuvomi?.isModuleDisabled(module) && !widgetShown;
+  return !(window as YuvomiWindow).yuvomi?.isModuleDisabled(module) && !widgetShown;
 }
 
 /**
@@ -112,7 +133,7 @@ export function todayDomainSpeaks(cfg, module) {
  * Kachel-Konfiguration. Eine eigene Schicht kennt die Wand nicht: sie fragt
  * die Haushaltsfassung der Daten, ein Wandtablet ist keine Person.
  */
-export function wallTimelineOptions(data, now = new Date()) {
+export function wallTimelineOptions(data: OverviewData | null | undefined, now: Date = new Date()) {
   if (!todayDomainSpeaks([], 'calendar')) return {};
   return {
     timeline: buildTodayTimeline(data, { now, includeMeals: todayDomainSpeaks([], 'meals'), includeShifts: todayDomainSpeaks([], 'schedule') }),
@@ -120,7 +141,7 @@ export function wallTimelineOptions(data, now = new Date()) {
   };
 }
 
-export function buildTodayCockpitModel(data, cfg = [], {
+export function buildTodayCockpitModel(data: OverviewData | null | undefined, cfg: WidgetEntry[] = [], {
   cap = onPhoneStage() ? phoneProgramCap() : PROGRAM_ROW_CAP,
   now = new Date(),
   groupOverdue = onPhoneStage(),
@@ -130,9 +151,17 @@ export function buildTodayCockpitModel(data, cfg = [], {
   // (true) SIND ihre kommenden Eintraege die Zeilen (timelineSheetRows).
   timelineRows = false,
   viewer = overviewState.viewer,
+}: {
+  cap?: number;
+  now?: Date;
+  groupOverdue?: boolean;
+  isDisplay?: boolean;
+  timeline?: TodayTimeline | null;
+  timelineRows?: boolean;
+  viewer?: OverviewMember | null;
 } = {}) {
-  const widgetShown = (id) => Array.isArray(cfg) && cfg.some((w) => w.id === id && w.visible);
-  const domainInCockpit = (module) => todayDomainSpeaks(cfg, module);
+  const widgetShown = (id: string) => Array.isArray(cfg) && cfg.some((w) => w.id === id && w.visible);
+  const domainInCockpit = (module: string) => todayDomainSpeaks(cfg, module);
 
   const includeTasks = domainInCockpit('tasks');
   const includeCalendar = domainInCockpit('calendar');
@@ -169,7 +198,7 @@ export function buildTodayCockpitModel(data, cfg = [], {
   // Unter der breiten Buehne stehen die Eintraege der Leiste schon in
   // `program.rows`; die Beitraege verlieren nur ihre Doppel (die Schicht).
   const inTimeline = timelineRowKeys(timeline);
-  const notInTimeline = (row) => !inTimeline.has(`${row.kind}:${row.objectId}`);
+  const notInTimeline = (row: TodayRow) => !inTimeline.has(`${row.kind}:${row.objectId}`);
   const listed = inTimeline.size && !rowsFromTimeline ? program.rows.filter(notInTimeline) : program.rows;
   // ZWEI TEILE (D6, composeTodaySheet): unter der breiten Buehne fuehren die
   // Eintraege der Leiste, der Rest steht unter „Ausserdem heute". Der erste
@@ -178,9 +207,10 @@ export function buildTodayCockpitModel(data, cfg = [], {
   const lead = rowsFromTimeline ? listed.filter((row) => row.timelineKey) : null;
   const own = lead ? listed.filter((row) => !row.timelineKey) : listed;
   const programRows = groupOverdue ? groupOverdueRows(own) : own;
-  const anchor = (lead ?? []).reduce((best, row) => (/^\d{2}:\d{2}$/.test(String(row.sortKey)) && row.sortKey > '00:02'
+  const anchor = (lead ?? []).reduce<TodayRow | null>((best, row) => (/^\d{2}:\d{2}$/.test(String(row.sortKey))
+    && row.sortKey > '00:02'
     && (!best || row.sortKey < best.sortKey) ? row : best), null);
-  const sheet = composeTodaySheet([...programRows, ...(inTimeline.size ? contributed.rows.filter(notInTimeline) : contributed.rows)], { cap, lead, anchor });
+  const sheet = composeTodaySheet([...programRows, ...(inTimeline.size ? contributed.rows.filter(notInTimeline) : contributed.rows)], { cap, lead: lead as null, anchor: anchor as null }) as ComposedSheet;
   const visibleRows = sheet.rows;
   const overflow = sheet.overflow;
 
@@ -191,7 +221,7 @@ export function buildTodayCockpitModel(data, cfg = [], {
   // Cockpit spricht.
   const outlookEvent = includeCalendar ? program.nextUpcoming : null;
   const outlookTask = includeTasks ? program.nextDueTask : null;
-  let outlook = null;
+  let outlook: { sub: string; route: string | null } | null = null;
   if (outlookEvent || outlookTask) {
     const eventStart = outlookEvent ? eventStartDate(outlookEvent) : null;
     const eventTimed = outlookEvent && !outlookEvent.all_day && eventStart && String(outlookEvent.start_datetime).length > 10;
@@ -210,18 +240,18 @@ export function buildTodayCockpitModel(data, cfg = [], {
         ? formatDateTime(outlookEvent.start_datetime)
         : relativeDateLabel(eventOccurrenceDateKey(outlookEvent));
       outlook = {
-        sub: t('dashboard.todayNextUp', { event: `${when} · ${outlookEvent.title}` }),
+        sub: t('dashboard.todayNextUp', { event: `${when} · ${outlookEvent!.title}` }),
         route: calendarEventRoute(outlookEvent),
       };
     } else {
       // Faelligkeit ist zonenlose Wanduhrzeit: Key und Stempel, kein Date.
-      const dueDay = String(outlookTask.due_date).slice(0, 10);
-      const dueTime = outlookTask.due_time ? String(outlookTask.due_time).slice(0, 5) : null;
+      const dueDay = String(outlookTask!.due_date).slice(0, 10);
+      const dueTime = outlookTask!.due_time ? String(outlookTask!.due_time).slice(0, 5) : null;
       const when = dueTime
         ? `${relativeDateLabel(dueDay)}, ${formatTime(`${dueDay}T${dueTime}`)}`
         : relativeDateLabel(dueDay);
       outlook = {
-        sub: t('dashboard.todayNextUp', { event: `${when} · ${outlookTask.title}` }),
+        sub: t('dashboard.todayNextUp', { event: `${when} · ${outlookTask!.title}` }),
         route: '/tasks',
       };
     }
@@ -247,8 +277,8 @@ export function buildTodayCockpitModel(data, cfg = [], {
   // nichts mehr zeigt - ohne den Modul-Check wuerde das "Heute frei"/"Fuer
   // heute alles erledigt" faelschlich unterdrueckt, obwohl gar keine
   // Schichtplan-Kachel mehr etwas behauptet.
-  const scheduleWidgetVisible = !window.yuvomi?.isModuleDisabled('schedule') && widgetShown('schedule');
-  let state = null;
+  const scheduleWidgetVisible = !(window as YuvomiWindow).yuvomi?.isModuleDisabled('schedule') && widgetShown('schedule');
+  let state: { title: string; sub: string; icon: string; route: string | null } | null = null;
   // Steht in der Leiste noch etwas aus, ist der Tag weder frei noch durch.
   const timelineAhead = (timeline?.lanes ?? []).some((lane) => lane.items.some((item) => item.state !== 'past'));
   if (!sheet.allRows.length && !scheduleWidgetVisible && !timelineAhead) {
@@ -282,7 +312,7 @@ export function buildTodayCockpitModel(data, cfg = [], {
         tone: 'shopping',
         route: shoppingSoleListRoute(data),
         who: null,
-      }
+      } as TodayRow
     : null;
 
   // Abschluss-Zeile (Peak-End): das beruhigende „danach nichts mehr" - aber nur,
@@ -299,7 +329,7 @@ export function buildTodayCockpitModel(data, cfg = [], {
   // Die Coda schliesst auch eine Leiste ab, deren Termine noch ausstehen und
   // deren Zeilen deshalb nicht in der Liste stehen - sonst fiele unter einem
   // Tag nur aus Terminen die Warnung vor der Morgen-Frist weg (Critique P3).
-  let coda = null;
+  let coda: string | null = null;
   if (codaAllowed(sheet) || (timelineAhead && !sheet.allRows.length)) {
     const tomorrowKey = sheetContext.tomorrowKey;
     const tomorrowTask = includeTasks && program.nextDueTask?.due_date === tomorrowKey ? program.nextDueTask : null;
@@ -338,10 +368,10 @@ export function buildTodayCockpitModel(data, cfg = [], {
  *     Ort und Stelle aufklappt (renderTodayCockpit, wireTodayMore).
  * Ein Termin nennt in seiner Zeile genau EIN Vorkommen (`open=`); fuer mehrere
  * ist der Tag das ehrliche Ziel. */
-export function todayMoreRoute(hiddenRows, todayKey) {
+export function todayMoreRoute(hiddenRows: TodayRow[], todayKey: string) {
   if (!hiddenRows.length || hiddenRows.some((row) => !row?.route)) return null;
   const routes = hiddenRows.map((row) => String(row.route));
-  const base = (route) => route.split('?')[0];
+  const base = (route: string) => route.split('?')[0];
   const bases = new Set(routes.map(base));
   if (bases.size === 1 && bases.has('/tasks')) return '/tasks?due=today';
   const calendarShowsAll = [...bases].every((b) => b === '/calendar' || b === '/tasks')
@@ -362,8 +392,8 @@ export let todayOverdueOpen = false;
  * wie beim „+N weitere"-Knopf dreht. Die aufgeklappten Zeilen tragen kein
  * zweites „Ueberfaellig": die Sammelzeile hat es einmal gesagt.
  */
-export function renderTodayOverdueGroup(row, open) {
-  const who = isSoloHousehold() ? [] : (row.people ?? []);
+export function renderTodayOverdueGroup(row: TodayRow, open: boolean) {
+  const who: OverviewMember[] = isSoloHousehold() ? [] : (row.people ?? []);
   const people = who.length ? renderAvatarStack(who, { size: 24, maxVisible: 3 }) : '';
   // Die Avatare sind Bild; wen die Zeile angeht, spricht der Name dahinter.
   const names = who.length ? `<span class="sr-only">, ${esc(who.map((p) => p.display_name ?? '').join(', '))}</span>` : '';
@@ -381,11 +411,11 @@ export function renderTodayOverdueGroup(row, open) {
 }
 
 /** Die Sammelzeile klappt an Ort und Stelle, wie der „+N weitere"-Knopf. */
-export function wireTodayOverdue(root) {
-  root.querySelectorAll('[data-today-overdue]').forEach((btn) => {
+export function wireTodayOverdue(root: ParentNode) {
+  root.querySelectorAll<HTMLElement>('[data-today-overdue]').forEach((btn) => {
     btn.addEventListener('click', () => {
       const open = btn.getAttribute('aria-expanded') !== 'true';
-      const region = root.querySelector(`#${btn.getAttribute('aria-controls')}`);
+      const region = root.querySelector<HTMLElement>(`#${btn.getAttribute('aria-controls')}`);
       toggleRegion(region, open);
       btn.setAttribute('aria-expanded', open ? 'true' : 'false');
       todayOverdueOpen = open;
@@ -404,19 +434,19 @@ export function wireTodayOverdue(root) {
  * kommenden Zeile. `+N weitere` behaelt den Fokus: das Aufgeklappte steht
  * direkt ueber ihm, das Bild dagegen liegt ueber allen Zeilen.
  */
-export function wireTodayMore(root) {
-  const toggles = [...root.querySelectorAll('[data-today-more]')];
+export function wireTodayMore(root: ParentNode) {
+  const toggles = [...root.querySelectorAll<HTMLElement>('[data-today-more]')];
   toggles.forEach((btn) => {
     btn.addEventListener('click', () => {
       const open = btn.getAttribute('aria-expanded') !== 'true';
       const controls = btn.getAttribute('aria-controls');
-      const region = root.querySelector(`#${controls}`);
+      const region = root.querySelector<HTMLElement>(`#${controls}`);
       toggleRegion(region, open);
       for (const toggle of toggles) {
         if (toggle !== btn && toggle.getAttribute('aria-controls') !== controls) continue;
         toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
         const label = toggle.dataset.lessLabel ? toggle.querySelector('span') : null;
-        if (label) label.textContent = open ? toggle.dataset.lessLabel : toggle.dataset.moreLabel;
+        if (label) label.textContent = (open ? toggle.dataset.lessLabel : toggle.dataset.moreLabel) as string;
       }
       todayMoreOpen = open;
       if (open && btn.dataset.todayPeek != null) revealTodayPeekTarget(region, btn.dataset.peekTarget);

@@ -3,16 +3,43 @@ import { t } from '/i18n.js';
 import { esc } from '/utils/html.js';
 import { WIDGET_SIZE_OPTIONS } from '/utils/dashboard-widgets.js';
 
-export function widgetSizeClass(size) {
+/** Eine waehlbare Kategorie: Aufgaben-Kategorie (`key`) oder Notiz-Kategorie (`id`). */
+export interface CategoryChoice {
+  key?: string;
+  id?: number;
+  name?: string;
+  label_key?: string | null;
+  scope?: string;
+}
+
+/** Eine Einkaufsliste im Optionen-Dialog. */
+export interface ShoppingListChoice {
+  id: number;
+  name: string;
+}
+
+/** Ein waehlbarer Kalender (eigener, synchronisierter oder Abo). */
+export interface CalendarChoice {
+  key: string;
+  name: string;
+}
+
+/** Ein Abfalltyp im Optionen-Dialog. */
+export interface WasteTypeChoice {
+  id: number;
+  name: string;
+}
+
+export function widgetSizeClass(size: string) {
   return WIDGET_SIZE_OPTIONS.includes(size) ? `widget-size--${size}` : 'widget-size--1x1';
 }
 
-export function renderSizeMiniGrid(size) {
+export function renderSizeMiniGrid(size: string) {
   // `data-size`: woran syncCustomizeControls erkennt, ob die Form noch stimmt.
   return `<span class="widget-size-mini" aria-hidden="true" data-size="${esc(size)}">${renderSizeMiniGridCells(size)}</span>`;
 }
 
-export function renderSizeMiniGridCells(size) {
+export function renderSizeMiniGridCells(size: string) {
   // 2x2-Basisraster statt 4x4: die vier Presets unterscheiden sich nur in
   // Breite/Höhe 1 vs. 2 - auf 16 winzigen Zellen war das kaum ablesbar und
   // die Buttons wirkten identisch (Audit A1-17).
@@ -44,14 +71,14 @@ export function renderSizeMiniGridCells(size) {
  * (`catLabel` in pages/tasks.js): die mitgelieferten Kategorien tragen einen
  * i18n-Schluessel, die selbst angelegten ihren Namen. Wer hier `key` anzeigt,
  * stellt „household" neben „Einkaufen" in dieselbe Liste. */
-export function taskCategoryLabel(category) {
+export function taskCategoryLabel(category: CategoryChoice | null | undefined) {
   if (!category) return '';
   return category.label_key ? t(category.label_key) : (category.name || category.key);
 }
 
 /** Kategorien der Aufgaben - nur wenn der Dialog sie braucht, und nur einmal. */
-let taskCategoriesCache = null;
-export async function loadTaskCategories() {
+let taskCategoriesCache: CategoryChoice[] | null = null;
+export async function loadTaskCategories(): Promise<CategoryChoice[]> {
   if (taskCategoriesCache) return taskCategoriesCache;
   try {
     const res = await api.get('/tasks/categories');
@@ -59,12 +86,12 @@ export async function loadTaskCategories() {
   } catch {
     taskCategoriesCache = [];
   }
-  return taskCategoriesCache;
+  return taskCategoriesCache as CategoryChoice[];
 }
 
 /** Waste-Typen fuer den Optionen-Dialog - nur wenn er sie braucht, und nur einmal. Wie loadTaskCategories(). */
-let wasteTypesCache = null;
-export async function loadWasteTypes() {
+let wasteTypesCache: WasteTypeChoice[] | null = null;
+export async function loadWasteTypes(): Promise<WasteTypeChoice[]> {
   if (wasteTypesCache) return wasteTypesCache;
   try {
     const res = await api.get('/waste/types');
@@ -72,7 +99,7 @@ export async function loadWasteTypes() {
   } catch {
     wasteTypesCache = [];
   }
-  return wasteTypesCache;
+  return wasteTypesCache as WasteTypeChoice[];
 }
 
 /**
@@ -81,7 +108,7 @@ export async function loadWasteTypes() {
  * Liste muss waehlbar sein, und ein Dialog ohne Katalog darf eine bestehende
  * Auswahl nicht als "nichts gewaehlt" speichern.
  */
-export async function loadShoppingLists(getLists = (path) => api.get(path)) {
+export async function loadShoppingLists(getLists = (path: string) => api.get(path)): Promise<ShoppingListChoice[] | null> {
   try {
     const res = await getLists('/shopping');
     return Array.isArray(res?.data) ? res.data : null;
@@ -98,7 +125,7 @@ export async function loadShoppingLists(getLists = (path) => api.get(path)) {
  * Einkaufslisten: ein Dialog ohne Katalog darf eine bestehende Auswahl nicht
  * als "nichts gewaehlt" speichern.
  */
-export async function loadCalendarSources(getSources = (path) => api.get(path)) {
+export async function loadCalendarSources(getSources = (path: string) => api.get(path)): Promise<CalendarChoice[] | null> {
   try {
     const res = await getSources('/calendar/calendars');
     return Array.isArray(res?.sources) ? res.sources : null;
@@ -107,7 +134,7 @@ export async function loadCalendarSources(getSources = (path) => api.get(path)) 
   }
 }
 
-export async function loadNoteCategories(getCategories = (path) => api.get(path)) {
+export async function loadNoteCategories(getCategories = (path: string) => api.get(path)): Promise<CategoryChoice[] | null> {
   try {
     const res = await getCategories('/notes/categories');
     return Array.isArray(res?.data) ? res.data : null;

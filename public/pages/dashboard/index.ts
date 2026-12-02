@@ -83,7 +83,7 @@ import { loadPendingReminders, loadScheduleSlice, todayFingerprint } from './ses
 // Hält den AbortController des aktuellen FAB-Listeners - wird bei jedem render() erneuert.
 
 export async function render(container, { user, signal: routeSignal = null } = {}) {
-  const ses = { container, user, routeSignal } as OverviewSession;
+  const ses = { container, user, routeSignal, render } as OverviewSession;
   installSlices(ses);
   installConfig(ses);
   installGrid(ses);

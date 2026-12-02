@@ -2,6 +2,7 @@ import { t, formatTime } from '/i18n.js';
 import { parseLocalDateKey, addLocalDays } from '/shared/date.js';
 import { zonedDateKey, zonedTimeKey } from '/shared/timezone.js';
 import { localizeBirthdayEvent } from '/utils/birthday-event.js';
+import type { OverviewData, OverviewEvent } from './state.ts';
 
 /* DER TAG EINES TERMINS IST DER TAG DER HAUSHALTSZONE, nicht der des Browsers.
  *
@@ -16,7 +17,7 @@ import { localizeBirthdayEvent } from '/utils/birthday-event.js';
  * `zonedDateKey` ist dieselbe Antwort, die der Kalender gibt (`localDate` in
  * pages/calendar.js): Wanduhrzeit wird gelesen, ein Zeitpunkt in die
  * Anzeigezone umgerechnet, ohne gesetzte Zone bleibt es beim Browser. */
-export function eventOccurrenceDateKey(event) {
+export function eventOccurrenceDateKey(event: OverviewEvent | null | undefined) {
   const value = String(event?.start_datetime || '');
   if (!value) return '';
   if (value.length <= 10) return value.slice(0, 10);
@@ -27,14 +28,14 @@ export function eventOccurrenceDateKey(event) {
 // that with `new Date()` yields UTC midnight, which shifts the calendar day back
 // one day west of UTC. Parse date-only values as local calendar dates so all-day
 // events land on the correct day in the dashboard widget (issue #466).
-export function eventStartDate(event) {
+export function eventStartDate(event: OverviewEvent | null | undefined) {
   const value = String(event?.start_datetime || '');
   if (!value) return null;
   if (value.length <= 10) return parseLocalDateKey(value);
   return new Date(value);
 }
 
-export function calendarEventRoute(event) {
+export function calendarEventRoute(event: OverviewEvent | null | undefined) {
   if (!event?.id) return '/calendar';
   const params = new URLSearchParams({ open: String(event.id) });
   const occurrenceDate = eventOccurrenceDateKey(event);
@@ -43,27 +44,40 @@ export function calendarEventRoute(event) {
 }
 
 /**
+ * The span of an event on one day, as the overview shows it.
+ * `day` is the row's day (household zone), `carried` means it began before today and
+ * reaches into today, `allDay` covers all-day and carried events, `until` is the end
+ * when a carried event ends today (otherwise null).
+ */
+export interface EventSpan {
+  day: string;
+  carried: boolean;
+  allDay: boolean;
+  until: string | null;
+}
+
+/**
  * Ein Zeitpunkt oder eine Wanduhrzeit als Stempel des Haushalts
  * ('YYYY-MM-DDTHH:MM', Anzeigezone): Wanduhrzeit wird gelesen, ein Zeitpunkt
  * umgerechnet. Leer, wenn der Wert keinen hergibt. Termin-Kachel, Heute-Blatt
  * und Familienkarte vergleichen mit DIESEM Stempel.
  */
-export function householdStamp(value) {
+export function householdStamp(value: Date | string | number) {
   const day = zonedDateKey(value);
   const time = zonedTimeKey(value);
   return day && time ? `${day}T${time}` : '';
 }
 
 /** Jetzt als Wanduhr-Stempel des Haushalts ('YYYY-MM-DDTHH:MM'). */
-export function householdNowStamp(now = new Date()) {
+export function householdNowStamp(now: Date = new Date()) {
   return householdStamp(now);
 }
 
 /** Geburtstags-Termine tragen serverseitig einen sprachneutralen Titel (#524) -
  * in beiden Terminlisten der Antwort, der der Kachel und der der Familienkarte. */
-export function localizeEventLists(payload) {
-  for (const key of ['upcomingEvents', 'familyEvents']) {
-    if (Array.isArray(payload?.[key])) payload[key] = payload[key].map(localizeBirthdayEvent);
+export function localizeEventLists(payload: OverviewData | null | undefined) {
+  for (const key of ['upcomingEvents', 'familyEvents'] as const) {
+    if (Array.isArray(payload?.[key])) payload[key] = payload[key].map(localizeBirthdayEvent) as OverviewEvent[];
   }
 }
 
@@ -78,7 +92,7 @@ export function localizeEventLists(payload) {
  * zwei Abrufen endet: das unberuehrte Wandtablet soll um 9:31 nicht mehr den
  * Termin bis 9:30 zeigen, sondern erst in einer Viertelstunde.
  */
-export function eventHasEnded(event, nowStamp) {
+export function eventHasEnded(event: OverviewEvent | null | undefined, nowStamp: string) {
   if (!event || event.all_day) return false;
   const end = String(event.end_datetime || event.start_datetime || '');
   if (end.length <= 10) return false;
@@ -102,7 +116,7 @@ export function eventHasEnded(event, nowStamp) {
  * `allDay`  ganztaegig oder ueber heute hinweg
  * `until`   das Ende, wenn ein mitgetragener Termin heute endet, sonst null
  */
-export function overviewEventSpan(event, todayKey) {
+export function overviewEventSpan(event: OverviewEvent | null | undefined, todayKey: string): EventSpan {
   const raw = String(event?.start_datetime || '');
   const allDay = Boolean(event?.all_day) || raw.length <= 10;
   const day = eventOccurrenceDateKey(event);
@@ -118,7 +132,7 @@ export function overviewEventSpan(event, todayKey) {
 }
 
 /** Reicht der Termin ueber die Mitternacht vor `dayKey` hinaus? Ganztaegig inklusiv, wie im Kalender. */
-function eventReachesInto(event, dayKey, allDay) {
+function eventReachesInto(event: OverviewEvent | null | undefined, dayKey: string, allDay: boolean) {
   const raw = String(event?.start_datetime || '');
   if (allDay) {
     const startKey = raw.slice(0, 10);
@@ -130,7 +144,7 @@ function eventReachesInto(event, dayKey, allDay) {
 }
 
 /** Die Zeitangabe eines Termins auf der Uebersicht: „bis 12:00", „Ganztaegig" oder der Beginn. */
-export function overviewEventTime(event, span) {
+export function overviewEventTime(event: OverviewEvent, span: EventSpan) {
   if (span.until) return t('dashboard.todayUntil', { time: formatTime(span.until) });
   if (span.allDay) return t('dashboard.allDay');
   return formatTime(event.start_datetime);
@@ -146,7 +160,7 @@ export function overviewEventTime(event, span) {
  * noch den alten Kalender. `source_calendar_name` nennt in beiden Faellen das
  * Ziel, das der Mensch gewaehlt hat.
  */
-export function eventCalendarName(event) {
+export function eventCalendarName(event: OverviewEvent | null | undefined) {
   return String(event?.source_calendar_name ?? '').trim() || String(event?.cal_name ?? '').trim();
 }
 
@@ -177,7 +191,7 @@ export function eventCalendarName(event) {
  * Der Bindestrich ist dieselbe Form wie bei den Schichten des Blatts
  * (utils/today-sheet.js).
  */
-export function wallEventEnd(event, span) {
+export function wallEventEnd(event: OverviewEvent | null | undefined, span: EventSpan) {
   if (span.until || span.allDay) return '';
   const end = String(event?.end_datetime || '');
   // Ein Ende ohne Uhrzeit ('YYYY-MM-DD') ist kein Ende einer Spanne. Der

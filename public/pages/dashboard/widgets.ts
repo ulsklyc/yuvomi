@@ -6,6 +6,56 @@ import { widgetDisplayLabel } from '/utils/extension-i18n.js';
 import { MODULE_ICON } from '/nav-icons.js';
 import { renderWidgetError } from './layout.ts';
 
+// Shared shapes of the dashboard. Other parts of the overview import them with
+// `import type`, so they cost nothing at runtime.
+
+/** Die Optionen einer Kachel; fehlt ein Feld, gilt die Vorgabe des Renderers. */
+export interface WidgetOptions {
+  scope?: string;
+  birthdays?: string;
+  limit?: number;
+  calendars?: string[];
+  types?: number[];
+  lists?: number[];
+  categories?: unknown[];
+}
+
+/** Eine Zeile der Kachelanordnung (`cfg`), gespeichert oder als Standard. */
+export interface WidgetConfig {
+  id: string;
+  size: string;
+  visible: boolean;
+  order?: number;
+  options?: WidgetOptions;
+}
+
+/** Der angemeldete Mensch, wie die Uebersicht ihn braucht. */
+export interface DashboardUser {
+  id: number;
+  display_name: string;
+  access_scope?: string | null;
+}
+
+/** Ein Countdown-Eintrag aus `data.countdowns`; `source` nennt seine Herkunft. */
+export interface CountdownItem {
+  source: string;
+}
+
+/** Antwort des Wetter-Proxys: Daten oder der Grund, warum es keine gibt. */
+export interface WeatherResponse {
+  data?: unknown;
+  reason?: string | null;
+}
+
+/** Die Praeferenzen, aus denen die Wetter-Verfuegbarkeit ablesbar ist. */
+export interface WeatherPrefs {
+  weather_source?: { source?: string | null } | null;
+  weather_user?: { lat?: number | null; lon?: number | null } | null;
+}
+
+/** Der stille Abgleich der Uebersicht (refreshDashboardData). */
+export type DashboardRefresh = () => void | Promise<void>;
+
 // --------------------------------------------------------
 // Widget-Definitionen (Reihenfolge = Standard-Layout)
 // --------------------------------------------------------
@@ -22,22 +72,22 @@ import { renderWidgetError } from './layout.ts';
 // `split-expenses` ist kein Widget, sondern eine Kachel der Kennzahlreihe -
 // steht aber hier, weil `isWidgetModuleEnabled()` auch die Kacheln filtert, und
 // die geteilten Ausgaben haengen am Budget-Modul (server/scopes.js).
-export const MODULE_FOR_WIDGET = { tasks: 'tasks', calendar: 'calendar', shopping: 'shopping', meals: 'meals', notes: 'notes', birthdays: 'birthdays', budget: 'budget', 'split-expenses': 'budget', rewards: 'rewards', health: 'health', cycle: 'health', fasting: 'health', nutrition: 'health', housekeeping: 'housekeeping', schedule: 'schedule', waste: 'waste', pantry: 'pantry' };
+export const MODULE_FOR_WIDGET: Record<string, string> = { tasks: 'tasks', calendar: 'calendar', shopping: 'shopping', meals: 'meals', notes: 'notes', birthdays: 'birthdays', budget: 'budget', 'split-expenses': 'budget', rewards: 'rewards', health: 'health', cycle: 'health', fasting: 'health', nutrition: 'health', housekeeping: 'housekeeping', schedule: 'schedule', waste: 'waste', pantry: 'pantry' };
 
 const WIDGETS_WITH_OPTIONS = new Set(['calendar', 'tasks', 'notes', 'waste', 'shopping']);
 
 const _extensionWidgetModules = new Map();
 
-export function widgetHasOptions(id) {
+export function widgetHasOptions(id: string) {
   if (WIDGETS_WITH_OPTIONS.has(id)) return true;
   const meta = getExtensionWidgetMeta(id);
   return Boolean(meta?.optionsSchema && Object.keys(meta.optionsSchema).length);
 }
 
-export async function mountExtensionWidgets(shell, cfg, user) {
+export async function mountExtensionWidgets(shell: Element, cfg: WidgetConfig[], user: DashboardUser | null) {
   const mounts = shell.querySelectorAll('[data-extension-widget-mount]');
   await Promise.all([...mounts].map(async (mount) => {
-    const wrapper = mount.closest('[data-widget-id]');
+    const wrapper = mount.closest<HTMLElement>('[data-widget-id]');
     const id = wrapper?.dataset?.widgetId;
     if (!id) return;
     const w = cfg.find((item) => item.id === id);
@@ -88,7 +138,7 @@ export async function mountExtensionWidgets(shell, cfg, user) {
  * gesetzt - ein Stand von vorhin darf keine Kachel versprechen. */
 let countdownAvailable = false;
 
-export function setCountdownAvailability(items) {
+export function setCountdownAvailability(items: CountdownItem[] | null | undefined) {
   countdownAvailable = Array.isArray(items) && visibleCountdowns(items).length > 0;
 }
 
@@ -115,7 +165,7 @@ export function setCountdownAvailability(items) {
  * Anfrage selbst scheiterte und der Server gar nichts sagen konnte. */
 export let weatherAvailable = false;
 
-export function weatherAvailableFrom(res, prefs) {
+export function weatherAvailableFrom(res: WeatherResponse | null | undefined, prefs: WeatherPrefs | null | undefined) {
   if (res?.data) return true;
   if (res?.reason === 'not_configured') return false;
   // `upstream_error` und jeder kuenftige Grund: eingerichtet. Im Zweifel bleibt
@@ -126,14 +176,14 @@ export function weatherAvailableFrom(res, prefs) {
   return Boolean((household && household !== 'none') || (user?.lat && user?.lon));
 }
 
-export function setWeatherAvailability(res, prefs) {
+export function setWeatherAvailability(res: WeatherResponse | null | undefined, prefs: WeatherPrefs | null | undefined) {
   weatherAvailable = weatherAvailableFrom(res, prefs);
 }
 
 // Das Gegenstück zu `COUNTDOWN_SOURCES` in services/countdowns.js: die Herkunft
 // einer Zeile und das Modul, dem sie gehört. Daran hängen der Filter hier und
 // der Modulton der Zeile.
-export const COUNTDOWN_MODULE = { event: 'calendar', task: 'tasks', document: 'documents' };
+export const COUNTDOWN_MODULE: Record<string, string> = { event: 'calendar', task: 'tasks', document: 'documents' };
 
 // Aus welchem Modul ein Countdown stammt, entscheidet über ihn: wer den
 // Kalender abgeschaltet hat, soll dessen Einträge auch hier nicht sehen. Die
@@ -147,11 +197,11 @@ export const COUNTDOWN_MODULE = { event: 'calendar', task: 'tasks', document: 'd
 // Kachel verschwand mitsamt der Aufgabe, die dahinter gestanden hätte.
 // Stehen bleibt der Filter für den Fall, dass ein Modul umgeschaltet wird,
 // ohne dass das Dashboard neu lädt.
-export function visibleCountdowns(items) {
+export function visibleCountdowns(items: CountdownItem[] | null | undefined) {
   return (Array.isArray(items) ? items : []).filter((c) => !window.yuvomi?.isModuleDisabled(COUNTDOWN_MODULE[c.source]));
 }
 
-export function isWidgetModuleEnabled(id) {
+export function isWidgetModuleEnabled(id: string) {
   if (isExtensionWidget(id)) {
     const meta = getExtensionWidgetMeta(id);
     if (!meta) return false;
@@ -178,15 +228,15 @@ export function isWidgetModuleEnabled(id) {
   return true;
 }
 
-export function setHtml(element, html) {
+export function setHtml(element: Element, html: string) {
   element.replaceChildren();
   element.insertAdjacentHTML('afterbegin', html);
 }
 
-export function widgetLabel(id) {
+export function widgetLabel(id: string) {
   const ext = getExtensionWidgetMeta(id);
   if (ext) return widgetDisplayLabel(ext);
-  const map = {
+  const map: Record<string, () => string> = {
     tasks:    () => t('nav.tasks'),
     calendar: () => t('nav.calendar'),
     shopping: () => t('nav.shopping'),
@@ -219,10 +269,12 @@ export function widgetLabel(id) {
  * Die Zuordnung steht jetzt einmal in MODULE_ICON (nav-icons.js) - inklusive
  * der vier Dashboard-eigenen Karten (Wetter, Uhr, Kennzahlen, Countdown), die
  * keine Module sind, aber dieselbe Absender-Rolle im Kopf tragen. */
-export function widgetIcon(id) {
+export function widgetIcon(id: string) {
   const ext = getExtensionWidgetMeta(id);
   if (ext?.icon) return ext.icon;
-  return MODULE_ICON[id] ?? MODULE_ICON.dashboard;
+  // MODULE_ICON is an object literal without an index signature; the lookup by a
+  // runtime id needs the widening cast.
+  return (MODULE_ICON as Record<string, string>)[id] ?? MODULE_ICON.dashboard;
 }
 
 export const BUDGET_CATEGORY_LABEL_KEYS = {

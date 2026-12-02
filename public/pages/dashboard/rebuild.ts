@@ -5,15 +5,28 @@ import { isExtensionWidget } from '/utils/extension-widgets.js';
 import { renderWidgetSizeMenu } from './customize/controls.ts';
 import { renderSizeMiniGridCells } from './customize/options-data.ts';
 import { FOCUS_IDENTITY_ATTRS } from './customize/overview.ts';
+import type { WidgetConfig } from './widgets.ts';
 
-export function focusKeyOf(el) {
+/** Ein Inhaltszeilen-Schluessel: Selektor, Stelle unter den Treffern, ohne Scrollen (rowFocusKeyOf). */
+interface RowFocusKey {
+  selector: string;
+  index: number;
+  preventScroll: boolean;
+}
+
+/** Ein Tween-Plan je Kachel: neu einblenden, oder von der gemessenen Lage gleiten. */
+type TilePlan =
+  | { tile: HTMLElement; enter: true; dx?: undefined; dy?: undefined; dw?: undefined; dh?: undefined; radius?: undefined }
+  | { tile: HTMLElement; enter?: false; dx: number; dy: number; dw: number; dh: number; radius: string };
+
+export function focusKeyOf(el: Element) {
   if (el.id) return `#${CSS.escape(el.id)}`;
   if (el.hasAttribute('data-timeline-event')) return timelineFocusKeyOf(el);
   const attr = FOCUS_IDENTITY_ATTRS.find((a) => el.hasAttribute(a));
   if (!attr) return rowFocusKeyOf(el);
   const value = el.getAttribute(attr);
   const own = value ? `[${attr}="${CSS.escape(value)}"]` : `[${attr}]`;
-  const tile = el.closest('.widget-wrapper[data-widget-id]')?.dataset.widgetId;
+  const tile = el.closest<HTMLElement>('.widget-wrapper[data-widget-id]')?.dataset.widgetId;
   return tile ? `.widget-wrapper[data-widget-id="${CSS.escape(tile)}"] ${own}` : own;
 }
 
@@ -32,10 +45,10 @@ export function focusKeyOf(el) {
  * `preventScroll`: der stille Neuaufbau darf niemanden zu einer Zeile
  * zurueckholen, von der er weggescrollt hat.
  */
-function rowFocusKeyOf(el) {
-  const row = el.closest?.('[data-route], [data-task-id]');
+function rowFocusKeyOf(el: Element): RowFocusKey | null {
+  const row = el.closest?.<HTMLElement>('[data-route], [data-task-id]');
   if (!row) return null;
-  const quoted = (name, value) => `[${name}="${CSS.escape(value)}"]`;
+  const quoted = (name: string, value: string | null | undefined) => `[${name}="${CSS.escape(value as string)}"]`;
   let own = row.hasAttribute('data-task-id')
     ? quoted('data-task-id', row.getAttribute('data-task-id'))
     : quoted('data-route', row.getAttribute('data-route'));
@@ -47,9 +60,9 @@ function rowFocusKeyOf(el) {
     if (!cls) return null;
     own += ` .${CSS.escape(cls)}`;
   }
-  const tile = row.closest('.widget-wrapper[data-widget-id]')?.dataset.widgetId;
+  const tile = row.closest<HTMLElement>('.widget-wrapper[data-widget-id]')?.dataset.widgetId;
   const selector = tile ? `.widget-wrapper[data-widget-id="${CSS.escape(tile)}"] ${own}` : own;
-  const root = row.closest('#dashboard-shell') ?? row.ownerDocument;
+  const root: ParentNode = row.closest('#dashboard-shell') ?? row.ownerDocument;
   const index = Math.max(0, [...root.querySelectorAll(selector)].indexOf(el));
   return { selector, index, preventScroll: true };
 }
@@ -58,8 +71,8 @@ function rowFocusKeyOf(el) {
 const OBJECT_ROW_SELECTOR = '[data-task-id], [data-object-id], [data-route*="?open="]';
 
 /** Die sichtbaren Objektzeilen der Flaeche, je die aeusserste. */
-function shownObjectRows(shell) {
-  const hits = [...(shell?.querySelectorAll?.(OBJECT_ROW_SELECTOR) ?? [])];
+function shownObjectRows(shell: Element | null | undefined) {
+  const hits = [...(shell?.querySelectorAll?.<HTMLElement>(OBJECT_ROW_SELECTOR) ?? [])];
   return hits
     .filter((el) => !hits.some((other) => other !== el && other.contains(el)))
     .filter((el) => !el.hidden && el.getClientRects?.().length !== 0);
@@ -71,12 +84,12 @@ function shownObjectRows(shell) {
  * breit als Zeitleiste) - was dort nach dem Abgleich neu steht, ist meist
  * nur nachgerueckt, nicht angekommen.
  */
-function shownTileRows(shell) {
+function shownTileRows(shell: Element | null | undefined) {
   return shownObjectRows(shell).filter((row) => row.closest('.widget-wrapper[data-widget-id]'));
 }
 
 /** Die Schluessel (rowFocusKeyOf) der sichtbaren Kachelzeilen - fuer rowsArriving. */
-export function shownRowKeys(shell) {
+export function shownRowKeys(shell: Element | null | undefined) {
   return new Set(shownTileRows(shell).map((row) => rowFocusKeyOf(row)?.selector).filter(Boolean));
 }
 
@@ -92,11 +105,11 @@ export function shownRowKeys(shell) {
  * @param {Set<string>} known  shownRowKeys(shell) davor
  * @returns {Element[]}
  */
-export function rowsArriving(shell, known) {
+export function rowsArriving(shell: Element | null | undefined, known: Set<string>) {
   if (!known?.size) return [];
   const fresh = shownTileRows(shell).filter((row) => {
     const key = rowFocusKeyOf(row)?.selector;
-    return Boolean(key) && !known.has(key);
+    return Boolean(key) && !known.has(key as string);
   });
   return fresh.length <= ROWS_ARRIVING_MAX ? fresh : [];
 }
@@ -115,7 +128,7 @@ const ROWS_ARRIVING_MAX = 3;
  * @param {string} nextHtml   ihr Markup aus dem neuen Stand
  * @returns {Element[]}
  */
-export function rowsLeaving(shell, nextHtml, doc = typeof document === 'undefined' ? null : document) {
+export function rowsLeaving(shell: Element | null | undefined, nextHtml: string, doc: Document | null = typeof document === 'undefined' ? null : document) {
   if (!shell?.querySelectorAll || typeof doc?.implementation?.createHTMLDocument !== 'function') return [];
   const rows = shownObjectRows(shell);
   if (!rows.length) return [];
@@ -123,7 +136,7 @@ export function rowsLeaving(shell, nextHtml, doc = typeof document === 'undefine
   next.body.insertAdjacentHTML('afterbegin', nextHtml);
   return rows.filter((row) => {
     const key = rowFocusKeyOf(row);
-    return Boolean(key) && !next.querySelector(key.selector);
+    return Boolean(key) && !next.querySelector(key!.selector);
   });
 }
 
@@ -134,9 +147,9 @@ export function rowsLeaving(shell, nextHtml, doc = typeof document === 'undefine
  * unter den Bloecken desselben Eintrags - ein Termin fuer zwei steht in zwei
  * Spuren, und der Fokus bleibt in der eigenen.
  */
-function timelineFocusKeyOf(el) {
-  const selector = `[data-timeline-event="${CSS.escape(el.getAttribute('data-timeline-event'))}"]`;
-  const root = el.closest('#dashboard-shell') ?? el.ownerDocument;
+function timelineFocusKeyOf(el: Element): RowFocusKey {
+  const selector = `[data-timeline-event="${CSS.escape(el.getAttribute('data-timeline-event') as string)}"]`;
+  const root: ParentNode | null = el.closest('#dashboard-shell') ?? el.ownerDocument;
   const index = Math.max(0, [...(root?.querySelectorAll?.(selector) ?? [])].indexOf(el));
   return { selector, index, preventScroll: true };
 }
@@ -152,11 +165,11 @@ function timelineFocusKeyOf(el) {
  * des Blatts.
  * @returns {Array<string|object>} Kandidaten fuer restoreFocusAfterRebuild
  */
-export function todayFocusFallbacks(active) {
+export function todayFocusFallbacks(active: Element | null | undefined): Array<string | RowFocusKey> {
   const sheet = active?.closest?.('.today-cockpit');
   if (!sheet) return [];
-  const key = active.getAttribute?.('data-timeline-event');
-  const detail = key == null ? null : [...sheet.querySelectorAll('[data-timeline-detail]')].find((row) => row.dataset.timelineDetail === key);
+  const key = active!.getAttribute?.('data-timeline-event');
+  const detail = key == null ? null : [...sheet.querySelectorAll<HTMLElement>('[data-timeline-detail]')].find((row) => row.dataset.timelineDetail === key);
   const route = detail?.querySelector('[data-route]')?.getAttribute('data-route');
   return [
     ...(route ? [{ selector: `.today-cockpit__rows [data-route="${CSS.escape(route)}"]`, index: 0, preventScroll: true }] : []),
@@ -172,9 +185,9 @@ export function todayFocusFallbacks(active) {
  *
  * @returns {{key: (string|object|null), had: boolean}}
  */
-export function captureRebuildFocus(shell, active, body) {
+export function captureRebuildFocus(shell: Element | null | undefined, active: Element | null, body: HTMLElement | null) {
   const had = Boolean(active) && active !== body && Boolean(shell?.contains(active));
-  return { key: had ? focusKeyOf(active) : null, had };
+  return { key: had ? focusKeyOf(active as Element) : null, had };
 }
 
 /**
@@ -187,12 +200,12 @@ export function captureRebuildFocus(shell, active, body) {
  *
  * @returns {Element|null} das fokussierte Element
  */
-export function restoreFocusAfterRebuild(container, candidates) {
-  for (const candidate of (candidates ?? []).filter(Boolean)) {
+export function restoreFocusAfterRebuild(container: Element, candidates: Array<string | RowFocusKey | null | undefined> | null | undefined) {
+  for (const candidate of (candidates ?? []).filter(Boolean) as Array<string | RowFocusKey>) {
     const isRow = typeof candidate !== 'string';
     const el = isRow
-      ? container.querySelectorAll(candidate.selector)[candidate.index]
-      : container.querySelector(candidate);
+      ? container.querySelectorAll<HTMLButtonElement>(candidate.selector)[candidate.index]
+      : container.querySelector<HTMLButtonElement>(candidate);
     // Ein Knopf, der bei dieser Breite nicht gerendert ist (Anpassen mobil im
     // Menue, R19), nimmt keinen Fokus - weiter zum naechsten Kandidaten.
     if (el && !el.disabled && el.getClientRects?.().length !== 0) {
@@ -214,11 +227,11 @@ export function restoreFocusAfterRebuild(container, candidates) {
  * sonst Seitenwechsel - eine Zustandsaenderung dieser Seite ist dieselbe Sorte
  * Nachricht. Leeren und verzoegert setzen ist sein eigenes Muster: derselbe Text
  * zweimal hintereinander waere sonst keine Aenderung. */
-let announceTimer = null;
-export function announceDashboard(message) {
+let announceTimer: number | null = null;
+export function announceDashboard(message: string) {
   const region = typeof document === 'undefined' ? null : document.getElementById('route-announcer');
   if (!region || !message) return;
-  clearTimeout(announceTimer);
+  clearTimeout(announceTimer as number);
   region.textContent = '';
   announceTimer = setTimeout(() => { region.textContent = message; }, 50);
 }
@@ -257,9 +270,9 @@ export function announceDashboard(message) {
  * dann alles schreiben: eine Auslegung fuer das ganze Raster. */
 const DASHBOARD_TILE_SELECTOR = '#dashboard-widget-grid > .widget-wrapper[data-widget-id]';
 
-export function captureTileRects(root) {
+export function captureTileRects(root: ParentNode) {
   const rects = new Map();
-  root.querySelectorAll(DASHBOARD_TILE_SELECTOR).forEach((tile) => {
+  root.querySelectorAll<HTMLElement>(DASHBOARD_TILE_SELECTOR).forEach((tile) => {
     rects.set(tile.dataset.widgetId, tile.getBoundingClientRect());
   });
   return rects;
@@ -277,7 +290,7 @@ function prefersReducedMotion() {
  * Ziel); unter reduzierter Bewegung und ohne messbaren Versatz geschieht nichts.
  * Der Endzustand steht vor dem Aufruf: die Animation hat kein `fill`.
  */
-export function playGridShift(root, topBefore, options = {}) {
+export function playGridShift(root: ParentNode, topBefore: number | null | undefined, options: { reduced?: boolean } = {}) {
   const reduced = options.reduced ?? prefersReducedMotion();
   if (topBefore == null || reduced) return null;
   const grid = root.querySelector('#dashboard-widget-grid');
@@ -293,7 +306,7 @@ export function playGridShift(root, topBefore, options = {}) {
 // Die laufende Gleitbewegung je Kachel - die naechste Geste beendet sie.
 const tileFlips = new WeakMap();
 
-export function playTileFlip(root, before, options = {}) {
+export function playTileFlip(root: ParentNode, before: Map<string | undefined, DOMRect> | null | undefined, options: { reduced?: boolean } = {}) {
   return startTileFlip(measureTileFlip(root, before, options));
 }
 
@@ -302,17 +315,17 @@ export function playTileFlip(root, before, options = {}) {
  * Abspielen, damit ein Aufrufer (patchCustomize) weitere Lesungen an DIESELBE
  * Auslegung haengen kann, bevor die Animationen den Stil wieder anfassen.
  */
-export function measureTileFlip(root, before, options = {}) {
+export function measureTileFlip(root: ParentNode, before: Map<string | undefined, DOMRect> | null | undefined, options: { reduced?: boolean } = {}) {
   const reduced = options.reduced ?? prefersReducedMotion();
   if (!before) return null;
-  const tiles = [...root.querySelectorAll(DASHBOARD_TILE_SELECTOR)].filter((tile) => typeof tile.animate === 'function');
+  const tiles = [...root.querySelectorAll<HTMLElement>(DASHBOARD_TILE_SELECTOR)].filter((tile) => typeof tile.animate === 'function');
   // Nur eine LAUFENDE beenden: ein cancel() auf einer fertigen verlangte
   // trotzdem eine neue Stilrechnung, bevor gemessen werden kann.
   for (const tile of tiles) {
     const running = tileFlips.get(tile);
     if (running && running.playState !== 'finished' && running.playState !== 'idle') running.cancel?.();
   }
-  const plans = [];
+  const plans: TilePlan[] = [];
   for (const tile of tiles) {
     const from = before.get(tile.dataset.widgetId);
     if (!from) {
@@ -333,7 +346,7 @@ export function measureTileFlip(root, before, options = {}) {
 }
 
 /** Der schreibende Teil: jede Kachel laeuft von der gemessenen Lage nach Hause. */
-export function startTileFlip(measured) {
+export function startTileFlip(measured: { reduced: boolean; plans: TilePlan[] } | null | undefined): Animation[] {
   if (!measured) return [];
   const { reduced, plans } = measured;
   const timing = {
@@ -341,14 +354,14 @@ export function startTileFlip(measured) {
     easing: easingToken('--ease-out', 'ease-out'),
   };
   return plans.map(({ tile, enter, dx, dy, dw, dh, radius }) => {
-    let keyframes;
+    let keyframes: Keyframe[];
     if (reduced) {
       keyframes = [{ opacity: SWAP_FROM_OPACITY }, { opacity: 1 }];
     } else if (enter) {
       keyframes = [{ opacity: 0, transform: 'scale(0.96)' }, { opacity: 1, transform: 'none' }];
     } else {
-      const first = { transform: `translate(${dx}px, ${dy}px)` };
-      const last = { transform: 'none' };
+      const first: Keyframe = { transform: `translate(${dx}px, ${dy}px)` };
+      const last: Keyframe = { transform: 'none' };
       if (dw >= 1 || dh >= 1) {
         first.clipPath = `inset(0px ${Math.max(0, dw)}px ${Math.max(0, dh)}px 0px round ${radius})`;
         last.clipPath = `inset(0px 0px 0px 0px round ${radius})`;
@@ -372,7 +385,7 @@ export function startTileFlip(measured) {
  * patchCustomize danach zurueck. Ein Knoten, der noch nicht im Dokument
  * haengt (eine neu eingeblendete Kachel), geht immer den klassischen Weg:
  * moveBefore nimmt ihn nicht an. */
-export function placeBefore(parent, node, ref) {
+export function placeBefore(parent: Element, node: Element, ref: Element | null) {
   if (node.isConnected && typeof parent.moveBefore === 'function') {
     try {
       parent.moveBefore(node, ref);
@@ -387,7 +400,7 @@ export function placeBefore(parent, node, ref) {
  * schon an seinem Platz steht, wird nicht angefasst. Ein Tausch zweier
  * Nachbarn ist so EINE Bewegung, keine zweiundzwanzig.
  */
-export function arrangeChildren(parent, nodes) {
+export function arrangeChildren(parent: Element, nodes: Element[]) {
   const keep = new Set(nodes);
   for (const child of [...parent.children]) if (!keep.has(child)) child.remove();
   nodes.forEach((node, index) => {
@@ -397,30 +410,30 @@ export function arrangeChildren(parent, nodes) {
 }
 
 /** Der erste bedienbare Kandidat (Selektoren in Reihenfolge) - nur gelesen, nicht fokussiert. */
-export function focusTarget(root, candidates) {
+export function focusTarget(root: ParentNode, candidates: Array<string | null | undefined> | null | undefined) {
   for (const selector of candidates ?? []) {
-    const el = selector ? root.querySelector(selector) : null;
+    const el = selector ? root.querySelector<HTMLButtonElement>(selector) : null;
     if (el && !el.disabled && el.getClientRects?.().length !== 0) return el;
   }
   return null;
 }
 
 /** Wie weit `scrollIntoView({ block: 'nearest' })` die Ansicht schoebe - ohne zu schieben. */
-export function nearestScrollDelta(rect, view) {
+export function nearestScrollDelta(rect: { top: number; bottom: number }, view: { top: number; bottom: number }) {
   if (rect.top < view.top) return rect.top - view.top;
   if (rect.bottom > view.bottom) return Math.min(rect.bottom - view.bottom, rect.top - view.top);
   return 0;
 }
 
 /** Elemente aus Markup, im Dokument der Seite geparst (nicht im Dokument eines <template>). */
-export function elementsFromHtml(html) {
+export function elementsFromHtml(html: string) {
   const holder = document.createElement('div');
   holder.insertAdjacentHTML('afterbegin', html);
   return [...holder.children];
 }
 
 /** Was eine Kachel neu zeichnen laesst: Groesse und Optionen. */
-export function tileDrawKey(w) {
+export function tileDrawKey(w: WidgetConfig | null | undefined) {
   return `${w?.size}|${JSON.stringify(w?.options ?? null)}`;
 }
 
@@ -430,7 +443,7 @@ export function tileDrawKey(w) {
  * Markups sah darum nie eine Aenderung, und die Kachel zeigte nach einer
  * Geste im Anpassen-Modus den alten Inhalt in der neuen Groesse. Gerufen nur,
  * wenn sich Groesse oder Optionen geaendert haben (`tileDrawKey`). */
-export function tileBodyChanged(w, body, drawn) {
+export function tileBodyChanged(w: { id?: string } | null | undefined, body: string, drawn: string | undefined) {
   return body !== drawn || isExtensionWidget(w?.id);
 }
 
@@ -439,7 +452,7 @@ export function tileBodyChanged(w, body, drawn) {
  * sichtbar sind, ihre Optionen und das Kopfband - nicht Reihenfolge oder
  * Groesse. Ein Verschieben rechnet so keines von beiden (Kein-Echo-Regel).
  */
-export function visibilityKey(cfg, glanceVisible) {
+export function visibilityKey(cfg: WidgetConfig[], glanceVisible: boolean | undefined) {
   return [...cfg].map((w) => `${w.id}:${w.visible ? 1 : 0}:${JSON.stringify(w.options ?? null)}`).sort().join('|') + `|${glanceVisible ? 1 : 0}`;
 }
 
@@ -452,26 +465,26 @@ export function visibilityKey(cfg, glanceVisible) {
  * die Breite waehlt man am Desktop, wo dieses Menue nicht steht.
  * @returns {Element|null} das neu gezeichnete Menue (fuer seine Zeichen)
  */
-export function syncCustomizeControls(wrapper, w, index, total) {
+export function syncCustomizeControls(wrapper: HTMLElement, w: WidgetConfig, index: number, total: number): Element | null {
   const controls = wrapper.querySelector(':scope > [data-widget-controls]');
   if (!controls) return null;
   const moves = [
-    ...controls.querySelectorAll('[data-widget-move]'),
-    ...[...controls.querySelectorAll('.popover-menu > template')].flatMap((tpl) => [...tpl.content.querySelectorAll('[data-widget-move]')]),
+    ...controls.querySelectorAll<HTMLButtonElement>('[data-widget-move]'),
+    ...[...controls.querySelectorAll<HTMLTemplateElement>('.popover-menu > template')].flatMap((tpl) => [...tpl.content.querySelectorAll<HTMLButtonElement>('[data-widget-move]')]),
   ];
   for (const btn of moves) {
     const off = btn.dataset.widgetMove === 'up' ? index === 0 : index === total - 1;
     if (btn.disabled !== off) btn.disabled = off;
   }
   const active = nearestPreset(w.size);
-  for (const btn of controls.querySelectorAll('.widget-edit-controls__size > [data-widget-size-preset]')) {
+  for (const btn of controls.querySelectorAll<HTMLElement>('.widget-edit-controls__size > [data-widget-size-preset]')) {
     const on = btn.dataset.widgetSizePreset === active;
     btn.classList.toggle('is-active', on);
     if (btn.getAttribute('aria-pressed') !== String(on)) btn.setAttribute('aria-pressed', String(on));
   }
-  const menu = controls.querySelector('.widget-edit-controls__size-menu');
+  const menu = controls.querySelector<HTMLElement>('.widget-edit-controls__size-menu');
   if (!menu) return null;
-  const items = [...menu.querySelectorAll('[data-widget-size-preset]')];
+  const items = [...menu.querySelectorAll<HTMLElement>('[data-widget-size-preset]')];
   if (!items.some((item) => item.dataset.widgetSizePreset === active)) {
     const [next] = elementsFromHtml(renderWidgetSizeMenu(w.id, active));
     menu.replaceWith(next);
@@ -483,7 +496,7 @@ export function syncCustomizeControls(wrapper, w, index, total) {
     item.setAttribute('aria-checked', String(on));
     item.querySelector('.popover-menu__item-check')?.classList.toggle('popover-menu__item-check--hidden', !on);
   }
-  const mini = menu.querySelector('.widget-edit-controls__size-trigger > .widget-size-mini');
+  const mini = menu.querySelector<HTMLElement>('.widget-edit-controls__size-trigger > .widget-size-mini');
   if (mini && mini.dataset.size !== active) {
     mini.replaceChildren();
     mini.insertAdjacentHTML('afterbegin', renderSizeMiniGridCells(active));

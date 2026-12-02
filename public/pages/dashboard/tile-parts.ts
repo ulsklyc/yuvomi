@@ -4,6 +4,14 @@ import { moduleIconHTML } from '/nav-icons.js';
 import { cardEmptyRowHtml } from '/utils/empty-state.js';
 import { widgetIcon } from './widgets.ts';
 
+/** Die Aktion einer leeren Kachel: ein Knopf, der in den Modul-Flow fuehrt. */
+export interface EmptyAction {
+  id?: string;
+  label: string;
+  icon?: string;
+  attrs?: Record<string, string>;
+}
+
 /**
  * Kopfzeile eines Dashboard-Widgets: Siegel, Titel, Zaehler, Sprung ins Modul.
  *
@@ -34,7 +42,7 @@ import { widgetIcon } from './widgets.ts';
  * weil kein Kopf ihn je fragte. Notizen trug hier weiter `pin`, waehrend die
  * Leiste daneben `sticky-note` zeichnete. Wer die Id uebergibt, kann diese
  * Abweichung gar nicht mehr schreiben. */
-export function widgetHeader(widgetId, title, count, linkHref, linkLabel, sealSlug = null, { action = '' } = {}) {
+export function widgetHeader(widgetId: string, title: string, count: unknown, linkHref: string | null, linkLabel: string | null, sealSlug: string | null = null, { action = '' }: { action?: string } = {}) {
   const icon = widgetIcon(widgetId);
   // Ein eigenes Link-Label spricht auch im aria-Label mit eigener Stimme:
   // „Alle: Familienmitglieder" für einen „Verwalten"-Link wäre eine Lüge.
@@ -117,7 +125,7 @@ export function widgetHeader(widgetId, title, count, linkHref, linkLabel, sealSl
  * Siegel im Kopf nennt die Kachel schon; die Zeile sagt nur noch, was fehlt,
  * und bietet am Ende den einen Weg dahin. `.widget__empty` bleibt die Klasse
  * des Traegers (Polster der Kachel, Sonden der Browser-Suiten). */
-export function widgetEmptyHtml(text, action = null, widgetId = '') {
+export function widgetEmptyHtml(text: string, action: EmptyAction | null = null, widgetId = '') {
   return cardEmptyRowHtml(text, { action, className: 'widget__empty', id: action && widgetId ? `widget-empty-${widgetId}` : '' });
 }
 
@@ -126,7 +134,7 @@ export function widgetEmptyHtml(text, action = null, widgetId = '') {
 // das VERB ("Hinzufuegen"), wo der Satz das Objekt schon nennt ("Noch keine
 // Abfallarten"): "Ersten Schnellzugriff anlegen" nahm am Telefon 240px und liess
 // dem Satz 80. Den Bezug fuer den Screenreader stellt `aria-describedby` her.
-export function emptyRouteAction(route, label) {
+export function emptyRouteAction(route: string, label: string): EmptyAction {
   return { label, attrs: { 'data-route': route } };
 }
 
@@ -161,6 +169,6 @@ export const TASK_STATUS_IN_PROGRESS = () => t('tasks.statusInProgress');
  * Zeilen-Dialekte in einem Raster (Titel 15/600 bis 17/600, Fuehrung 5 bis
  * 40px, drei Trennerformen). Was die Liste kommentiert ("+N weitere"), steht
  * ausserhalb - eine Fussnote ist kein Eintrag. */
-export function widgetRows(rows, { tag = 'div', className = '' } = {}) {
+export function widgetRows(rows: string, { tag = 'div', className = '' }: { tag?: string; className?: string } = {}) {
   return `<${tag} class="widget__rows row-divided${className ? ` ${className}` : ''}">${rows}</${tag}>`;
 }

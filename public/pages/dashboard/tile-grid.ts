@@ -6,6 +6,7 @@ import { rememberLayoutHint, rememberHeadHint } from '/utils/dashboard-layout-hi
 import { widgetSizeClass } from './customize/options-data.ts';
 import { LIST_ROWS_SHORT, LIST_ROWS_TALL, PHONE_STAGE_QUERY } from './tiles/calendar.ts';
 import { widgetLabel } from './widgets.ts';
+import type { WidgetConfig } from './widgets.ts';
 
 export function onPhoneStage() {
   try {
@@ -15,11 +16,11 @@ export function onPhoneStage() {
   }
 }
 
-export function isTallSize(size) {
+export function isTallSize(size?: string | null) {
   return Number(String(size ?? '1x1').split('x')[1]) >= 2;
 }
 
-export function listRowCap(size) {
+export function listRowCap(size?: string | null) {
   if (onPhoneStage()) return LIST_ROWS_SHORT;
   return isTallSize(size) ? LIST_ROWS_TALL : LIST_ROWS_SHORT;
 }
@@ -28,7 +29,7 @@ export function listRowCap(size) {
  * die der Groesse. Auf der Telefon-Buehne bleibt es fuer die hohe Fassung bei
  * der Stufe: dort steht die Kachel unter, nicht neben einer Nachbarin, und
  * #1676 hat zugesagt, dass eine laengere Liste eine hoehere Kachel ist. */
-export function calendarRowCap(size, limit) {
+export function calendarRowCap(size: string | null | undefined, limit: unknown) {
   return isTallSize(size ?? '1x2') ? clampEventLimit(limit) : listRowCap(size);
 }
 
@@ -128,12 +129,12 @@ export const TILE_PARTS = Object.freeze({
 });
 
 /** Die Spalten, die eine Groesse ab 768px belegt: 1 oder 2 (3x/4x auch 2+). */
-export function tileColumns(size) {
+export function tileColumns(size?: string | null) {
   return Number(String(size ?? '1x1').split('x')[0]) >= 2 ? 2 : 1;
 }
 
 /** Eine Kachel ohne Eintrag: Kopf und genau die Leerzeile, in jeder Groesse. */
-export function emptySpanAttrs(size) {
+export function emptySpanAttrs(size?: string | null) {
   return tileSpanAttrs(() => ({ items: 0 }), size ?? '1x1');
 }
 
@@ -142,12 +143,12 @@ export function emptySpanAttrs(size) {
  * und `data-fill-steps` sagt fuer k = 1 ... fill die Spuren, die sie dafuer
  * braeuchte (`fillRowCount`, applyRowFill). Die Spanne selbst bleibt die ohne
  * Zusatzzeilen - die Packung sieht sie nie. */
-export function tileSpanAttrs(model, size, fill = 0) {
+export function tileSpanAttrs(model: (size: string, k?: number) => unknown, size: string, fill = 0) {
   // Am Telefon steht jede Kachel in ihrer eigenen Hoehe untereinander (eine
   // Spalte, kein Raster aus Spuren): dort wird nichts gerechnet. Ein Wechsel
   // zur breiten Buehne baut die Uebersicht neu (createPhoneProgramFit).
   if (onPhoneStage()) return '';
-  const rowsAt = (s, k = 0) => contentSpanRows(model(s, k) ?? {}).rows;
+  const rowsAt = (s: string, k = 0) => contentSpanRows(model(s, k) ?? {}).rows;
   const sizes = [...new Set([...SPAN_SIZES, size].filter(Boolean))];
   const steps = Array.from({ length: Math.max(0, fill | 0) }, (_, i) => rowsAt(size, i + 1));
   return ` data-span-rows="${rowsAt(size)}" data-span-sizes="${sizes.map((s) => `${s}:${rowsAt(s)}`).join(',')}"`
@@ -155,7 +156,7 @@ export function tileSpanAttrs(model, size, fill = 0) {
 }
 
 /** Die Spanne aus dem Markup eines Renderers (erstes `data-span-rows`). */
-export function tileSpanOf(html) {
+export function tileSpanOf(html: string | null | undefined) {
   const rows = /\sdata-span-rows="(\d+)"/.exec(String(html ?? ''))?.[1];
   const sizes = /\sdata-span-sizes="([0-9x:,]*)"/.exec(String(html ?? ''))?.[1];
   const steps = /\sdata-fill-steps="([0-9,]*)"/.exec(String(html ?? ''))?.[1];
@@ -163,7 +164,7 @@ export function tileSpanOf(html) {
 }
 
 /** Die Attribute des Rahmens: Spanne und, als Wert fuer dashboard.css, `--tile-rows`. */
-export function tileSpanWrapperAttrs(html) {
+export function tileSpanWrapperAttrs(html: string) {
   const span = tileSpanOf(html);
   return span
     ? ` data-span-rows="${span.rows}" data-span-sizes="${esc(span.sizes)}"${span.steps ? ` data-fill-steps="${esc(span.steps)}"` : ''} style="--tile-rows: ${span.rows}"`
@@ -176,12 +177,12 @@ export function tileSpanWrapperAttrs(html) {
  * sieben Zeilen; Entsorgung und Schichtplan liefern ungedeckelt). Am Telefon
  * keine: dort wird nicht gestreckt. */
 const FILL_ROWS_MAX = 6;
-export function fillRows(loaded, shown) {
+export function fillRows(loaded: unknown, shown: unknown) {
   return onPhoneStage() ? 0 : Math.min(FILL_ROWS_MAX, Math.max(0, (Number(loaded) || 0) - (Number(shown) || 0)));
 }
 
 /** Markiert die i-te Zeile einer Liste als Zusatzzeile, wenn sie hinter `cap` steht. */
-export function fillRowAttr(index, cap) {
+export function fillRowAttr(index: number, cap: number) {
   return index >= cap ? ' data-fill-row' : '';
 }
 
@@ -189,7 +190,7 @@ export function fillRowAttr(index, cap) {
  * (`data-more-key`, `data-more-rest`) und nimmt die Zeile weg, wenn alles
  * steht - oder setzt dann `data-more-done` (der Kalender behaelt seine
  * Faltzeile). */
-export function fillMoreAttrs(fill, rest, key = '', done = '') {
+export function fillMoreAttrs(fill: number, rest: number, key = '', done = '') {
   if (!(fill > 0)) return '';
   return ` data-fill-more data-more-rest="${rest}"${key ? ` data-more-key="${esc(key)}"` : ''}${done ? ` data-more-done="${esc(done)}"` : ''}`;
 }
@@ -197,12 +198,12 @@ export function fillMoreAttrs(fill, rest, key = '', done = '') {
 /* Die zuletzt gezeichnete Spanne je Kachel - fuer den Layout-Hinweis, der dem
  * Skelett beim naechsten Laden dieselben Hoehen vorhersagt (DW-P2-5, U1 b). */
 export const drawnSpanRows = new Map();
-export function drawnSpanOf(w) {
+export function drawnSpanOf(w: { id?: string } | null | undefined) {
   return drawnSpanRows.get(w?.id) ?? null;
 }
 
 /** Ein neu gezeichneter Koerper bringt seine Spanne an den vorhandenen Rahmen (Geste, U1 b). */
-export function setTileSpan(el, html) {
+export function setTileSpan(el: HTMLElement, html: string) {
   const span = tileSpanOf(html);
   if (el.dataset?.widgetId) drawnSpanRows.set(el.dataset.widgetId, span?.rows ?? 0);
   // Der neue Koerper zeigt noch keine Zusatzzeile (U14); applyRowFill setzt sie.
@@ -221,7 +222,7 @@ export function setTileSpan(el, html) {
 }
 
 /** Spuren einer Kachel in einer anderen Groesse (aus `data-span-sizes`), sonst null. */
-function spanRowsForSize(el, size) {
+function spanRowsForSize(el: HTMLElement, size: string) {
   const entry = String(el?.dataset?.spanSizes ?? '').split(',').find((part) => part.startsWith(`${size}:`));
   const rows = Number(entry?.slice(size.length + 1));
   return Number.isInteger(rows) && rows > 0 ? rows : null;
@@ -246,12 +247,12 @@ function spanRowsForSize(el, size) {
  * Was nicht in die Kachel passt, wird genannt: eine ruhige Fusszeile „+N
  * weitere", dieselbe Form wie beim Countdown und bei der Entsorgung.
  */
-export function listTotal(total, loaded) {
+export function listTotal(total: unknown, loaded: number) {
   const n = total === null || total === undefined || total === '' ? NaN : Number(total);
   return Number.isFinite(n) ? Math.max(n, loaded) : loaded;
 }
 
-export function listMoreLine(key, rest, fill = 0) {
+export function listMoreLine(key: string, rest: number, fill = 0) {
   return rest > 0 ? `<p class="widget-list-more"${fillMoreAttrs(fill, rest, key)}>${esc(t(key, { count: rest }))}</p>` : '';
 }
 
@@ -261,7 +262,7 @@ export function listMoreLine(key, rest, fill = 0) {
  * mit Jahr, drei Tage voraus („26.09.2026 · 3 Tage"), neben einem Termin, der
  * „Sa." sagte. Heute und morgen sagen beide Haelften dasselbe Wort; dann steht
  * es einmal da. */
-export function dateAndCount(dateLabel, countLabel) {
+export function dateAndCount(dateLabel: string | null | undefined, countLabel: string) {
   if (!dateLabel || dateLabel === countLabel) return countLabel;
   return `${esc(dateLabel)} · ${countLabel}`;
 }
@@ -277,7 +278,7 @@ const tileBlockSizes = new Map();
 // Die Fensterbreite wird gelesen, solange das Layout sauber ist (vor dem
 // Zeichnen bzw. im Rueckruf nach dem Layout) - `innerWidth` mitten im Aufbau
 // verlangte ein Layout der halbfertigen Flaeche.
-const tileSizeKey = (width, id) => `${width}:${id}`;
+const tileSizeKey = (width: number, id: string | undefined) => `${width}:${id}`;
 
 /**
  * DAS SKELETT SAGT DAS RASTER VORAUS, DAS GEZEICHNET WURDE (DW-P2-5). Gemerkt
@@ -287,7 +288,7 @@ const tileSizeKey = (width, id) => `${width}:${id}`;
  * dahinter. Jetzt lernt der Hinweis aus derselben Liste, die das Raster
  * gezeichnet hat (`drawn` in renderDashboardLayout).
  */
-export function rememberGridHint(drawn, cfg) {
+export function rememberGridHint(drawn: WidgetConfig[], cfg: WidgetConfig[]) {
   rememberLayoutHint(drawn, dashboardQuery(cfg), drawnSpanOf);
 }
 
@@ -298,7 +299,7 @@ export function viewportKey() {
 }
 
 /** Merkt die gezeichnete Hoehe des Kopfbands fuer das naechste Skelett. */
-export function watchHeadSize(shell) {
+export function watchHeadSize(shell: Element | null | undefined) {
   const band = shell?.querySelector?.(':scope > .dashboard-masthead');
   if (!band || typeof ResizeObserver !== 'function') return null;
   const observer = new ResizeObserver((entries) => {
@@ -310,19 +311,19 @@ export function watchHeadSize(shell) {
   return observer;
 }
 
-export function carryTileSizes(shell, width) {
-  for (const el of shell.querySelectorAll('#dashboard-widget-grid > .widget-wrapper[data-widget-id]')) {
+export function carryTileSizes(shell: ParentNode, width: number) {
+  for (const el of shell.querySelectorAll<HTMLElement>('#dashboard-widget-grid > .widget-wrapper[data-widget-id]')) {
     const px = tileBlockSizes.get(tileSizeKey(width, el.dataset.widgetId));
     if (px) el.style.setProperty('--tile-block-size', `${px}px`);
   }
 }
 
-export function watchTileSizes(grid) {
+export function watchTileSizes(grid: HTMLElement | null | undefined) {
   if (!grid || typeof ResizeObserver !== 'function') return null;
   const observer = new ResizeObserver((entries) => {
     const width = globalThis.window?.innerWidth ?? 0;
     for (const entry of entries) {
-      const id = entry.target.dataset?.widgetId;
+      const id = (entry.target as HTMLElement).dataset?.widgetId;
       const px = Math.round(entry.borderBoxSize?.[0]?.blockSize ?? entry.contentRect?.height ?? 0);
       if (id && px > 0 && entry.target.isConnected) tileBlockSizes.set(tileSizeKey(width, id), px);
     }
@@ -331,7 +332,7 @@ export function watchTileSizes(grid) {
   return observer;
 }
 
-export function reorderWidgetConfig(config, fromId, toId, placement = 'before') {
+export function reorderWidgetConfig(config: WidgetConfig[], fromId: string, toId: string, placement = 'before'): WidgetConfig[] {
   const fromIdx = config.findIndex((w) => w.id === fromId);
   let toIdx = config.findIndex((w) => w.id === toId);
   if (fromIdx === -1 || toIdx === -1 || fromIdx === toIdx) return config;
@@ -357,9 +358,9 @@ export function reorderWidgetConfig(config, fromId, toId, placement = 'before') 
  * dashboard.css. Fuer eine Kandidaten-Groesse wird die Klasse kurz getauscht
  * und der berechnete Stil gelesen - ein Stil-Recalc, kein Layout, und der
  * Tausch ist zurueckgenommen, bevor der Browser das naechste Bild malt. */
-function gridSpans(el) {
+function gridSpans(el: HTMLElement) {
   const cs = getComputedStyle(el);
-  const span = (start, end) => Number(/span (\d+)/.exec(`${start} ${end}`)?.[1] || 1);
+  const span = (start: string, end: string) => Number(/span (\d+)/.exec(`${start} ${end}`)?.[1] || 1);
   return { cols: span(cs.gridColumnStart, cs.gridColumnEnd), rows: span(cs.gridRowStart, cs.gridRowEnd) };
 }
 
@@ -377,26 +378,26 @@ function gridSpans(el) {
  * Fuellung geht fuer die Probe mit der Klasse weg und kommt mit ihr zurueck. */
 const FILL_ATTRIBUTES = ['data-col-fill', 'data-row-fill', 'data-col-lock'];
 
-function spansForSize(el, size) {
+function spansForSize(el: HTMLElement, size: string) {
   const current = [...el.classList].find((c) => c.startsWith('widget-size--'));
   const probe = widgetSizeClass(size);
   const own = Number(el.dataset?.spanRows);
   const content = spanRowsForSize(el, size);
-  const withContent = (spans) => (content && own ? { ...spans, rows: spans.rows - own + content } : spans);
+  const withContent = (spans: { cols: number; rows: number }) => (content && own ? { ...spans, rows: spans.rows - own + content } : spans);
   const fills = FILL_ATTRIBUTES.filter((name) => el.hasAttribute(name));
   const swap = current && current !== probe;
   if (!swap && !fills.length) return withContent(gridSpans(el));
   for (const name of fills) el.removeAttribute(name);
-  if (swap) el.classList.replace(current, probe);
+  if (swap) el.classList.replace(current as string, probe);
   try {
     return withContent(gridSpans(el));
   } finally {
-    if (swap) el.classList.replace(probe, current);
+    if (swap) el.classList.replace(probe, current as string);
     for (const name of fills) el.setAttribute(name, '');
   }
 }
 
-export function gridColumnCount(grid) {
+export function gridColumnCount(grid: HTMLElement) {
   return getComputedStyle(grid).gridTemplateColumns.split(' ').filter((v) => v && v !== 'none').length;
 }
 
@@ -410,7 +411,7 @@ export function gridColumnCount(grid) {
  * Rasters - darum gilt sie je Spurbild, und nach der ersten Runde misst eine
  * Geste nichts mehr nach. */
 const tileSpanMemo = new Map();
-function memoSpans(el, size, tracks) {
+function memoSpans(el: HTMLElement, size: string, tracks: string) {
   const key = `${tracks}|${size}|${el.dataset?.spanRows ?? ''}|${el.dataset?.spanSizes ?? ''}`;
   let spans = tileSpanMemo.get(key);
   if (!spans) {
@@ -421,16 +422,16 @@ function memoSpans(el, size, tracks) {
   return spans;
 }
 
-export function gridHoleSuggestion(grid) {
+export function gridHoleSuggestion(grid: HTMLElement) {
   const tracks = getComputedStyle(grid).gridTemplateColumns;
   const columns = tracks.split(' ').filter((v) => v && v !== 'none').length;
   if (columns < 2) return null;
-  const items = [...grid.querySelectorAll(':scope > .widget-wrapper[data-widget-id]')].map((el) => {
+  const items = [...grid.querySelectorAll<HTMLElement>(':scope > .widget-wrapper[data-widget-id]')].map((el) => {
     const size = [...el.classList].find((c) => c.startsWith('widget-size--'))?.slice('widget-size--'.length) ?? '1x1';
     return { id: el.dataset.widgetId, el, size, ...memoSpans(el, size, tracks) };
   });
   return suggestGridHoleFill(items, columns,
-    (item) => WIDGET_SIZE_PRESETS.map((p) => ({ size: p.value, ...memoSpans(item.el, p.value, tracks) })));
+    (item) => WIDGET_SIZE_PRESETS.map((p) => ({ size: p.value, ...memoSpans((item as { el: HTMLElement }).el, p.value, tracks) })));
 }
 
 /* WAS BREITE IN INHALT UMSETZT (DW-P2-6, U1 b): das Wetter zeigt in der
@@ -464,9 +465,9 @@ const FILL_WIDE_WIDGETS = new Set(['weather']);
  */
 export const seenGridColumns = new WeakMap();
 
-export function applyRowFill(grid, { editing = false, columns: knownColumns = null } = {}) {
+export function applyRowFill(grid: HTMLElement, { editing = false, columns: knownColumns = null }: { editing?: boolean; columns?: number | null } = {}) {
   // Nur, was im Raster steht: ein verborgenes Kind belegt keine Zelle.
-  const tiles = [...grid.children].filter((el) => getComputedStyle(el).display !== 'none');
+  const tiles = [...grid.children].filter((el) => getComputedStyle(el).display !== 'none') as HTMLElement[];
   /* ERST LESEN, DANN SCHREIBEN (DW-P2-4). Die Kacheln sind Container
    * (`container: dashboard-widget`); ein `getComputedStyle` nach dem ersten
    * gesetzten Fuell-Attribut verlangte darum Stil UND Layout der ganzen
@@ -488,7 +489,7 @@ export function applyRowFill(grid, { editing = false, columns: knownColumns = nu
           id: el.dataset.widgetId || `#${index}`,
           el,
           ...spans,
-          wide: FILL_WIDE_WIDGETS.has(el.dataset.widgetId) && spans.cols >= 2,
+          wide: FILL_WIDE_WIDGETS.has(el.dataset.widgetId as string) && spans.cols >= 2,
           // Die Kennzahlreihe waechst nicht (so hoch wie ihre Kacheln, `align-self: start`).
           grow: !el.querySelector(':scope > .metric-tiles'),
         };
@@ -496,7 +497,7 @@ export function applyRowFill(grid, { editing = false, columns: knownColumns = nu
     };
   };
   const early = filled ? null : read();
-  for (const el of grid.children) {
+  for (const el of grid.children as HTMLCollectionOf<HTMLElement>) {
     if ('colLock' in el.dataset) {
       delete el.dataset.colLock;
       el.style.removeProperty('--tile-col');
@@ -516,12 +517,12 @@ export function applyRowFill(grid, { editing = false, columns: knownColumns = nu
   const { columns, items: read0 } = early ?? read();
   if (columns < 2) {
     // Einspaltig wird nichts gestreckt, also steht auch keine Zusatzzeile (U14).
-    for (const el of grid.children) if (el.dataset?.fillShown) showFillRows(el, 0);
+    for (const el of grid.children as HTMLCollectionOf<HTMLElement>) if (el.dataset?.fillShown) showFillRows(el, 0);
     return;
   }
   // Packen und Fuellen: eine reine Rechnung (fillGridSpans, utils/dashboard-widgets.js).
   const items = read0;
-  const spans = fillGridSpans(items, columns);
+  const spans = fillGridSpans(items, columns) as Array<(typeof items)[number] & { col?: number }>; // fillGridSpans keeps each item's `el` and `col`; its JSDoc type leaves them out
   // Die Spalte breiter und gewachsener Kacheln steht fest: gleich frueh,
   // weniger Loch (packGrid), und wer nach links waechst, beginnt dort (F9).
   spans.forEach((item, i) => {
@@ -564,10 +565,10 @@ function showFillRows(el, k) {
   if ((Number(el.dataset.fillShown) || 0) === k) return;
   if (k) el.dataset.fillShown = String(k);
   else delete el.dataset.fillShown;
-  el.querySelectorAll('[data-fill-row]').forEach((row, i) => row.toggleAttribute('data-fill-on', i < k));
-  el.querySelectorAll('[data-fill-group]').forEach((group) => group.toggleAttribute('data-fill-on', k > 0));
-  for (const more of el.querySelectorAll('[data-fill-more]')) {
-    more.dataset.moreBase ??= more.textContent;
+  (el as HTMLElement).querySelectorAll('[data-fill-row]').forEach((row, i) => row.toggleAttribute('data-fill-on', i < k));
+  (el as HTMLElement).querySelectorAll('[data-fill-group]').forEach((group) => group.toggleAttribute('data-fill-on', k > 0));
+  for (const more of (el as HTMLElement).querySelectorAll<HTMLElement>('[data-fill-more]')) {
+    more.dataset.moreBase ??= more.textContent as string;
     const rest = (Number(more.dataset.moreRest) || 0) - k;
     const done = rest <= 0 ? more.dataset.moreDone ?? '' : '';
     more.toggleAttribute('data-fill-gone', rest <= 0 && !done);
@@ -575,7 +576,7 @@ function showFillRows(el, k) {
   }
 }
 
-export function renderGridHint(suggestion) {
+export function renderGridHint(suggestion: { id: string; size: string }) {
   const preset = WIDGET_SIZE_PRESETS.find((p) => p.value === suggestion.size);
   const text = t('dashboard.gridHoleHint', {
     widget: widgetLabel(suggestion.id),
@@ -589,7 +590,7 @@ export function renderGridHint(suggestion) {
     </div>`;
 }
 
-export function updateWidgetConfig(config, id, patch) {
+export function updateWidgetConfig(config: WidgetConfig[], id: string, patch: Partial<WidgetConfig>) {
   return config.map((w) => w.id === id ? { ...w, ...patch } : w)
     .map((w, i) => ({ ...w, order: i }));
 }

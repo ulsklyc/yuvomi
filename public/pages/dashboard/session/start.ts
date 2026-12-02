@@ -118,7 +118,7 @@ export function phase1(ses: OverviewSession) {
   // Wand, keinen. Ohne diesen Schritt stand beim Betreten der alte Knopf auf der
   // Wand und nach dem Verlassen der neue ohne Plus im Scrollport (#1588).
   ses.rerender = () => {
-    const done = render(ses.container, { user: ses.user, signal: ses.routeSignal });
+    const done = ses.render(ses.container, { user: ses.user, signal: ses.routeSignal });
     window.yuvomi?.replacePageFab?.();
     return done;
   };

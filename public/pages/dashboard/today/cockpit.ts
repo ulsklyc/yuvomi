@@ -3,12 +3,15 @@ import { esc } from '/utils/html.js';
 import { zonedTimeKey, zonedDateKey } from '/shared/timezone.js';
 import { moduleIconHTML } from '/nav-icons.js';
 import { overviewState } from '../state.ts';
+import type { OverviewData, OverviewMember } from '../state.ts';
 import { onPhoneStage } from '../tile-grid.ts';
 import { buildTodayCockpitModel, renderTodayOverdueGroup, todayDomainSpeaks, todayMoreOpen, todayMoreRoute, todayOverdueOpen } from './cockpit-model.ts';
+import type { WidgetEntry } from './cockpit-model.ts';
 import { renderTodayRow, renderTodayStateRow } from './program.ts';
+import type { TodayRow } from './program.ts';
 import { PROGRAM_COMPACT_CAP, PROGRAM_STRIP_CAP, TODAY_COMPACT_WIDTH, buildTodayTimeline, clockMinute, relativeWhen, renderTodayMiniTimeline, renderTodayPeek, renderTodayTimeline, todayPeekTarget, todaySummary, todayTimelineOpen } from './timeline.ts';
 
-let todayLastWidth = null;
+let todayLastWidth: number | null = null;
 
 export function todayStage() {
   if (onPhoneStage()) return 'phone';
@@ -30,7 +33,7 @@ const PAGE_PAD_ESTIMATE = 32;
  * Intl.RelativeTimeFormat, damit jede Sprache ihre eigene Kurzform hat.
  * Aufgaben behalten ihr „bis 18:00" - eine Frist ist kein Beginn.
  */
-function withRelativeWhen(row, now) {
+function withRelativeWhen(row: TodayRow, now: Date): TodayRow {
   if (!row || !['event', 'meal'].includes(row.kind)) return row;
   const time = String(row.sortKey ?? '');
   if (!/^\d{2}:\d{2}$/.test(time) || time <= '00:02') return row;
@@ -46,20 +49,20 @@ function withRelativeWhen(row, now) {
  * hinter dem Deckel, tauscht er mit der letzten sichtbaren Zeile. Die Zahl
  * hinter „+N weitere" bleibt dieselbe; ihr Ziel rechnet neu.
  */
-function nextFirst(model, now) {
+function nextFirst(model: ReturnType<typeof buildTodayCockpitModel>, now: Date) {
   // In zwei Teilen (D6) steht die Leiste schon chronologisch vorn, und der
   // Deckel haelt ihr Naechstes (composeTodaySheet, anchor) - ein Vorziehen
   // stellte es vor das Ganztaegige und das Laufende.
   if (model.lead) return model;
   const nowKey = zonedTimeKey(now);
-  const upcoming = (row) => ['event', 'meal'].includes(row?.kind)
+  const upcoming = (row: TodayRow) => ['event', 'meal'].includes(row?.kind)
     && /^\d{2}:\d{2}$/.test(String(row.sortKey)) && row.sortKey > '00:02' && row.sortKey > nowKey;
-  const soonest = (list) => list.reduce((best, row, index) => (upcoming(row) && (best < 0 || row.sortKey < list[best].sortKey) ? index : best), -1);
+  const soonest = (list: TodayRow[]) => list.reduce((best, row, index) => (upcoming(row) && (best < 0 || row.sortKey < list[best].sortKey) ? index : best), -1);
   const visible = soonest(model.rows);
   const hiddenIndex = soonest(model.hiddenRows);
-  if (hiddenIndex >= 0 && model.rows.length && model.rows.at(-1).kind !== 'overdue' && (visible < 0 || model.hiddenRows[hiddenIndex].sortKey < model.rows[visible].sortKey)) {
+  if (hiddenIndex >= 0 && model.rows.length && model.rows.at(-1)!.kind !== 'overdue' && (visible < 0 || model.hiddenRows[hiddenIndex].sortKey < model.rows[visible].sortKey)) {
     const promoted = model.hiddenRows[hiddenIndex];
-    const demoted = model.rows.at(-1);
+    const demoted = model.rows.at(-1)!;
     const hiddenRows = [demoted, ...model.hiddenRows.filter((_, i) => i !== hiddenIndex)];
     return {
       ...model,
@@ -72,7 +75,7 @@ function nextFirst(model, now) {
   return { ...model, rows: [model.rows[visible], ...model.rows.slice(0, visible), ...model.rows.slice(visible + 1)] };
 }
 
-export function renderTodayCockpit(data, cfg = [], editing = false, { now = new Date(), moreOpen = todayMoreOpen, overdueOpen = todayOverdueOpen, timelineOpen = todayTimelineOpen, cap, stage = todayStage(), viewer = overviewState.viewer } = {}) {
+export function renderTodayCockpit(data: OverviewData | null | undefined, cfg: WidgetEntry[] = [], editing = false, { now = new Date(), moreOpen = todayMoreOpen, overdueOpen = todayOverdueOpen, timelineOpen = todayTimelineOpen, cap, stage = todayStage(), viewer = overviewState.viewer }: { now?: Date; moreOpen?: boolean; overdueOpen?: boolean; timelineOpen?: string | null; cap?: number; stage?: string; viewer?: OverviewMember | null } = {}) {
   const phone = stage === 'phone';
   const wide = stage === 'wide';
   // Die Leiste nur, wenn der Kalender im Blatt spricht: neben einer sichtbaren
@@ -100,13 +103,13 @@ export function renderTodayCockpit(data, cfg = [], editing = false, { now = new 
   const rows = model.rows.map((row) => withRelativeWhen(row, now));
   const shopping = model.shopping ? { ...model.shopping, chevron: true } : null;
 
-  const parts = [];
+  const parts: string[] = [];
   // Die Kurzfassung steht vorn, ihr Knopf kennt aber erst unten das Ziel von
   // „+N weitere" (renderTodayPeek) - sie wird dort eingesetzt.
   const picture = timeline && !wide ? renderTodayMiniTimeline(timeline, now) : '';
   if (timeline && wide) parts.push(renderTodayTimeline(timeline, now, timelineOpen));
 
-  const listRows = [];
+  const listRows: string[] = [];
   if (state) listRows.push(renderTodayStateRow(state));
   listRows.push(...rows.map((row) => (row.kind === 'overdue'
     ? renderTodayOverdueGroup(row, overdueOpen)
@@ -149,7 +152,7 @@ export function renderTodayCockpit(data, cfg = [], editing = false, { now = new 
   // nebeneinander, eine Zeile im Raster gibt es nicht.
   const moreRow = wide ? '' : ' today-cockpit__more--row';
   let more = '';
-  let peek = null;
+  let peek: { route?: string | null; open?: boolean; target?: string } | null = null;
   if (model.overflow > 0 && model.moreRoute) {
     peek = { route: model.moreRoute };
     more = `<a href="${esc(model.moreRoute)}" class="today-cockpit__more today-cockpit__more--link${moreRow}" data-route="${esc(model.moreRoute)}">
@@ -159,13 +162,13 @@ export function renderTodayCockpit(data, cfg = [], editing = false, { now = new 
     // Keine Ansicht zeigt alle verdeckten Zeilen (todayMoreRoute): sie stehen
     // hier, zugeklappt, und der Knopf darunter klappt sie auf. Auf dem Telefon
     // klappt die Einkaufszeile mit (R14).
-    const hidden = (foldShopping ? [...model.hiddenRows, shopping] : model.hiddenRows).map((row) => withRelativeWhen(row, now));
+    const hidden = (foldShopping ? [...model.hiddenRows, shopping] : model.hiddenRows).map((row) => withRelativeWhen(row as TodayRow, now));
     // Die verdeckten Zeilen der Leiste stehen vorn (composeTodaySheet); folgt
     // ihnen der Rest und hat ihn oben noch keine Ueberschrift eingeleitet,
     // beginnt er hier.
     const hiddenLead = lead ? lead.total - lead.shown : 0;
     const alsoInMore = Boolean(lead?.total) && !alsoInRows && !alsoBeforeShopping && hidden.length > hiddenLead;
-    const hiddenRowsHtml = (list) => list.map((row, index) => `${alsoInMore && index === hiddenLead ? also : ''}${renderTodayRow(row)}`).join('');
+    const hiddenRowsHtml = (list: TodayRow[]) => list.map((row, index) => `${alsoInMore && index === hiddenLead ? also : ''}${renderTodayRow(row)}`).join('');
     const moreText = t('dashboard.todayMore', { count: hidden.length });
     const lessText = t('dashboard.todayLess');
     peek = { open: moreOpen, target: todayPeekTarget(hidden, now) };
