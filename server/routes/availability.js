@@ -17,30 +17,34 @@
 
 import express from '../utils/http-router.ts';
 import * as db from '../db.js';
-import { householdMemberSql } from '../services/household-members.js';
 import { validateRequest } from '../api/validate-request.ts';
+import { redactOthersAvailabilityNotes } from '../services/family-statuses-visibility.ts';
+import { familyStatusesOverviewSlice } from '../services/family-statuses-slices.ts';
 
 const router = express.Router();
 
-/** Alle aktuellen (noch nicht abgelaufenen) Verfuegbarkeitsstati im Haushalt. */
+/** Alle aktuellen (noch nicht abgelaufenen) Verfuegbarkeitsstati im Haushalt:
+ *  dieselbe Abfrage wie die Familienkarte der Uebersicht (#3071) - eine SQL,
+ *  nicht zwei, die auseinanderlaufen koennten. `_actor`/`_ctx` bleiben leer:
+ *  die Liste ist haushaltsweit und ohne Modul-Gate (siehe Datei-Kommentar). */
 function getAllStatuses() {
-  return db.get().prepare(`
-    SELECT a.user_id,
-           a.state,
-           a.note,
-           a.expires_at,
-           a.updated_at
-    FROM user_availability a
-    JOIN users u ON u.id = a.user_id
-    WHERE ${householdMemberSql('u')}
-      AND a.expires_at > strftime('%Y-%m-%dT%H:%M:%SZ', 'now')
-    ORDER BY a.updated_at DESC
-  `).all();
+  const now = new Date();
+  return familyStatusesOverviewSlice(
+    db.get(),
+    { userId: null, wall: false },
+    { today: '', zone: 'UTC', now },
+    {},
+  ).familyStatuses;
 }
 
-/** GET /api/v1/availability — Haushaltsliste aller aktiven Stati. */
+/** GET /api/v1/availability — Haushaltsliste aller aktiven Stati.
+ *  Die Notiz eines ANDEREN Mitglieds sieht nur, wer das Modul `family` lesen
+ *  darf (#3071): ein gescoptes Token ohne `family:read`/`write`, oder ein
+ *  Mitglied mit `family: none`, sieht Status und Ablauf, aber keine Notiz.
+ *  Die eigene Notiz bleibt immer sichtbar.
+ */
 router.get('/', validateRequest(), (req, res) => {
-  res.json({ data: getAllStatuses() });
+  res.json({ data: redactOthersAvailabilityNotes(getAllStatuses(), req) });
 });
 
 /** PUT /api/v1/availability — eigenen Status setzen oder aktualisieren.
@@ -59,14 +63,14 @@ router.put('/', validateRequest(), (req, res) => {
   // survives the round trip unchanged is a real instant.
   if (Number.isNaN(parsedExpiry.getTime())
     || parsedExpiry.toISOString().replace(/\.\d{3}Z$/, 'Z') !== expires_at) {
-    return res.status(400).json({ error: 'expires_at is not a valid date.', code: 400 });
+    return res.status(400).json({ error: 'expires_at is not a valid date.', code: 400, reason: 'availability_expiry_invalid' });
   }
   if (parsedExpiry.getTime() <= nowMs) {
-    return res.status(400).json({ error: 'expires_at must be in the future.', code: 400 });
+    return res.status(400).json({ error: 'expires_at must be in the future.', code: 400, reason: 'availability_expiry_past' });
   }
   const MAX_EXPIRY_MS = 30 * 24 * 60 * 60 * 1000;
   if (parsedExpiry.getTime() - nowMs > MAX_EXPIRY_MS) {
-    return res.status(400).json({ error: 'expires_at must be within 30 days from now.', code: 400 });
+    return res.status(400).json({ error: 'expires_at must be within 30 days from now.', code: 400, reason: 'availability_expiry_too_far' });
   }
 
   db.get().prepare(`
@@ -80,7 +84,7 @@ router.put('/', validateRequest(), (req, res) => {
   `).run(userId, state, note ?? null, expires_at);
 
   const row = db.get().prepare(
-    'SELECT state, note, expires_at, updated_at FROM user_availability WHERE user_id = ?'
+    'SELECT user_id, state, note, expires_at, updated_at FROM user_availability WHERE user_id = ?'
   ).get(userId);
   res.json({ data: row });
 });
