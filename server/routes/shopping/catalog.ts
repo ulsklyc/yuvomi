@@ -1,0 +1,159 @@
+/**
+ * Module: Shopping lists (catalog)
+ * Purpose: GET /suggestions, the four /stores routes and GET /price-history.
+ */
+
+import * as db from '../../db.js';
+import { str, collectErrors, MAX_SHORT } from '../../api/formats.ts';
+import { validateRequest } from '../../api/validate-request.ts';
+import {
+  pathId,
+  bodyId,
+} from './core.ts';
+
+export function registerCatalogRoutes(router: any) {
+  // --------------------------------------------------------
+  // GET /api/v1/shopping/suggestions?q=…
+  // Autocomplete-Vorschläge aus bisherigen Artikelnamen.
+  // Response: { data: { name, category, quantity }[] }
+  //
+  // KATEGORIE UND MENGE REISEN MIT (#1103). Ein Name allein macht aus der Liste
+  // bisheriger Einkaeufe keinen Vorschlag, der etwas spart - ohne die Kategorie
+  // landet jeder abgetippte Vorschlag wieder in "Sonstiges" und die
+  // Gang-Reihenfolge, derentwegen jemand ueberhaupt Kategorien pflegt, ist beim
+  // naechsten Einkauf neu zu sortieren. Die juengste Zeile mit diesem Namen
+  // entscheidet, welche Kategorie/Menge vorgeschlagen wird - sie ist die
+  // aktuellste Aussage darueber, wie der Haushalt den Artikel heute einordnet.
+  //
+  // REIHENFOLGE NACH ZULETZT VERWENDET, NICHT ALPHABETISCH (#1103). Ein
+  // Haushalt kauft dieselbe Handvoll Artikel immer wieder - die zuletzt
+  // eingekauften stehen oben, statt hinter allem, was zufaellig frueher im
+  // Alphabet liegt.
+  // --------------------------------------------------------
+  router.get('/suggestions', validateRequest(), (req, res) => {
+    const q = (req.query.q ?? '').trim();
+    if (q.length < 1) return res.json({ data: [] });
+
+    const names = db.get().prepare(`
+    SELECT name, MAX(created_at) AS latest, MAX(id) AS latest_id FROM shopping_items
+    WHERE name LIKE ? COLLATE NOCASE
+    GROUP BY name
+    ORDER BY latest DESC, latest_id DESC
+    LIMIT 8
+  `).all(`${q}%`);
+
+    const mostRecent = db.get().prepare(`
+    SELECT category, quantity FROM shopping_items
+    WHERE name = ?
+    ORDER BY created_at DESC, id DESC
+    LIMIT 1
+  `);
+    const data = names.map((r) => {
+      const recent = mostRecent.get(r.name);
+      return { name: r.name, category: recent?.category ?? null, quantity: recent?.quantity ?? null };
+    });
+
+    res.json({ data });
+  });
+
+  // GET /api/v1/shopping/stores  -> { data: Store[] }
+  router.get('/stores', validateRequest(), (_req, res) => {
+    const stores = db.get().prepare('SELECT * FROM shopping_stores ORDER BY name COLLATE NOCASE ASC').all();
+    res.json({ data: stores });
+  });
+
+  // POST /api/v1/shopping/stores  Body: { name }
+  router.post('/stores', validateRequest(), (req, res) => {
+    const vName = str(req.body.name, 'name', { max: MAX_SHORT });
+    const errors = collectErrors([vName]);
+    if (errors.length) return res.status(400).json({ error: errors.join(' '), code: 400 });
+
+    // Derselbe Laden zweimal ist kein Fehler des Nutzers, sondern schon da:
+    // die vorhandene Zeile zurueckgeben statt einen Konflikt zu melden.
+    const vorhanden = db.get().prepare('SELECT * FROM shopping_stores WHERE name = ? COLLATE NOCASE').get(vName.value);
+    if (vorhanden) return res.status(200).json({ data: vorhanden });
+
+    const result = db.get().prepare(
+      'INSERT INTO shopping_stores (name, created_by) VALUES (?, ?)'
+    ).run(vName.value, req.authUserId || req.session.userId);
+    res.status(201).json({ data: db.get().prepare('SELECT * FROM shopping_stores WHERE id = ?').get(result.lastInsertRowid) });
+  });
+
+  // PUT /api/v1/shopping/stores/:id  Body: { name }
+  //
+  // Umbenennen statt neu anlegen: der Laden haengt an bezahlten Preisen, und ein
+  // Tippfehler soll die Historie nicht spalten. Die Form (PUT mit { name }) ist
+  // die, die der geteilte Kategorie-Manager erwartet - so verwaltet dieselbe
+  // Komponente Kategorien und Laeden, ohne einen zweiten Schirm.
+  router.put('/stores/:id', validateRequest(), (req, res) => {
+    const id = pathId(req);
+    if (!id) return res.status(400).json({ error: 'Invalid store ID.', code: 400 });
+    const store = db.get().prepare('SELECT * FROM shopping_stores WHERE id = ?').get(id);
+    if (!store) return res.status(404).json({ error: 'Store not found.', code: 404, reason: 'shopping_store_not_found' });
+
+    const vName = str(req.body.name, 'name', { max: MAX_SHORT });
+    const errors = collectErrors([vName]);
+    if (errors.length) return res.status(400).json({ error: errors.join(' '), code: 400 });
+
+    const kollision = db.get().prepare(
+      'SELECT id FROM shopping_stores WHERE name = ? COLLATE NOCASE AND id != ?'
+    ).get(vName.value, id);
+    if (kollision) return res.status(409).json({ error: 'Store already exists.', code: 409, reason: 'shopping_store_exists' });
+
+    db.get().prepare('UPDATE shopping_stores SET name = ? WHERE id = ?').run(vName.value, id);
+    res.json({ data: db.get().prepare('SELECT * FROM shopping_stores WHERE id = ?').get(id) });
+  });
+
+  // DELETE /api/v1/shopping/stores/:id
+  router.delete('/stores/:id', validateRequest(), (req, res) => {
+    const id = pathId(req);
+    if (!id) return res.status(400).json({ error: 'Invalid store ID.', code: 400 });
+    const store = db.get().prepare('SELECT id FROM shopping_stores WHERE id = ?').get(id);
+    if (!store) return res.status(404).json({ error: 'Store not found.', code: 404, reason: 'shopping_store_not_found' });
+    // Der Fremdschluessel steht auf SET NULL: bezahlte Preise bleiben stehen,
+    // sie verlieren nur ihren Laden. Was einmal bezahlt wurde, bleibt wahr.
+    db.get().prepare('DELETE FROM shopping_stores WHERE id = ?').run(id);
+    res.status(204).end();
+  });
+
+  // GET /api/v1/shopping/price-history?name=...
+  //
+  // Liefert die Kaufhistorie fuer einen Artikelnamen (#1003),
+  // unbeeinflusst von Gross-/Kleinschreibung (COLLATE NOCASE).
+  // Response: { data: Purchase[] }
+  router.get('/price-history', validateRequest(), (req, res) => {
+    const rawName = String(req.query.name ?? '').trim();
+    if (!rawName) {
+      return res.json({ data: [] });
+    }
+    const limit = Math.min(Math.max(Number(req.query.limit) || 10, 1), 50);
+    // Ohne Pruefung wuerde "abc" zu NaN, das SQLite als NULL bindet - und
+    // "shopping_item_id IS NOT NULL" blendete dann jeden geraeumten Kauf aus.
+    const rawExclude = req.query.exclude_item_id;
+    let excludeItemId = null;
+    if (rawExclude !== undefined && rawExclude !== '') {
+      excludeItemId = bodyId(rawExclude);
+      if (excludeItemId === null) {
+        return res.status(400).json({ error: 'exclude_item_id must be an item id.', code: 400 });
+      }
+    }
+
+    const sql = `
+    SELECT p.id, p.item_name, p.price_cents, p.store_id, p.purchased_at,
+           s.name AS store_name
+    FROM shopping_purchases p
+    LEFT JOIN shopping_stores s ON s.id = p.store_id
+    WHERE p.item_name = ? COLLATE NOCASE
+      ${excludeItemId != null ? 'AND p.shopping_item_id IS NOT ?' : ''}
+    ORDER BY p.purchased_at DESC, p.id DESC
+    LIMIT ?
+  `;
+    const params = excludeItemId != null
+      ? [rawName, excludeItemId, limit]
+      : [rawName, limit];
+
+    const purchases = db.get().prepare(sql).all(...params);
+
+    res.json({ data: purchases });
+  });
+}
