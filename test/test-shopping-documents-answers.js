@@ -73,7 +73,7 @@ const dbmod = await import('../server/db.js');
 const { MAX_TITLE, MAX_TEXT, MAX_SHORT } = await import('../server/api/formats.ts');
 const driveStorage = await import('../server/services/google-drive-storage.js');
 const { _setAdapterFactory } = await import('../server/routes/dms.js');
-const { _setDmsAdapterFactory, _setStageUploadForTest } = await import('../server/routes/documents.js');
+const { _setDmsAdapterFactory, _setStageUploadForTest } = await import('../server/routes/documents/index.ts');
 const { StorageError, stageDocumentUpload } = await import('../server/services/document-storage.js');
 const { __test: shoppingInternals } = await import('../server/routes/shopping.js');
 const deletionLock = await import('../server/services/document-deletion-lock.js');
@@ -1414,7 +1414,7 @@ test('sink: send keeps its recipient check', async () => {
 
 test('sink: a document keeps its access list check and the reminder days in front of the date computation', async () => {
   const doc = await created('/documents', DOC({ name: 'Senke', expires_at: '2027-03-01' }));
-  const put = (/** @type {unknown} */ body) => callBare('documents.js', 'put', '/:id', { body, params: { id: String(doc) } });
+  const put = (/** @type {unknown} */ body) => callBare('documents/index.ts', 'put', '/:id', { body, params: { id: String(doc) } });
   const access = await put({ visibility: 'restricted', allowed_member_ids: { length: 1e9 } });
   assert.equal(access.status, 200);
   assert.deepEqual(/** @type {any} */ (access.body).data.allowed_member_ids, []);

@@ -363,7 +363,7 @@ function readOnly() {
  * loeschen? Zwei Riegel, wie am Server: das Schreibrecht aufs Modul (der
  * Pfad-Guard) UND die Besitzregel - angelegt hat es die Person selbst, oder sie
  * ist Admin (`canManageDocument()` in server/services/document-access.js, an
- * PUT, PATCH /archive und DELETE von routes/documents.js).
+ * PUT, PATCH /archive und DELETE von routes/documents/items.ts).
  *
  * Bis #1265 fragte die Oberflaeche keinen der beiden: jedes sichtbare Dokument
  * trug das volle Menue, und Speichern, Archivieren oder Loeschen eines fremden

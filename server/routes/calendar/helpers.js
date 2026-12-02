@@ -237,7 +237,7 @@ export function googleTarget(body) {
 /**
  * Termin-Anhaenge landen im Systemordner `calendarItems`. Die Aufloesung
  * kommt aus `services/document-folders.js` - sie stand hier in einer zweiten
- * Kopie neben der in `routes/documents.js`, und beide suchten ueber den
+ * Kopie neben der in `routes/documents/`, und beide suchten ueber den
  * uebersetzten Namen statt ueber den Schluessel (Migration v157).
  */
 export function ensureDocumentFolder(database, name, actorId) {
