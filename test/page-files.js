@@ -63,3 +63,26 @@ export function pageSource(module, dir = PAGES_DIR) {
   if (existsSync(flat)) return readFileSync(flat, 'utf8');
   return pageSourceFiles(join(dir, module)).map((file) => readFileSync(join(dir, module, file), 'utf8')).join('\n');
 }
+
+/**
+ * TRANSITIONAL (phase 4 C, until the overview's text readers are gone in step 3): the overview
+ * as the suites that read render() knew it. render() now builds through a session object `ses`
+ * and feature modules under `dashboard/session/`; this view drops the `ses.` prefix and puts the
+ * build files first in build order and writes the installed functions as declarations again, so a reader that looks for `data.schedule = undefined;` or
+ * slices between two functions of the build still finds the code it checks.
+ * @returns {string}
+ */
+export function overviewBuildSource() {
+  const dir = join(PAGES_DIR, 'dashboard');
+  const first = ['index.ts', 'session/start.ts', 'session/slices.ts', 'session/config.ts', 'session/grid.ts', 'session/customize.ts', 'session/draw.ts', 'session/refresh.ts'];
+  const rest = pageSourceFiles(dir).filter((file) => !first.includes(file));
+  return [...first, ...rest].map((file) => {
+    const text = readFileSync(join(dir, file), 'utf8');
+    // An installed function ends in `  };`, a function in render() ended in `  }`.
+    return file.startsWith('session/') ? text.replace(/^ {2}\};$/gm, '  }') : text;
+  }).join('\n').replace(/\bses\./g, '')
+    // `f = async function f(` was `async function f(` inside render().
+    .replace(/^(\s*)([\w$]+) = (async )?function \2\(/gm, '$1$3function $2(')
+    // `{ user: user }` was the shorthand `{ user }`.
+    .replace(/\b([\w$]+): \1(?=[,\s}])/g, '$1');
+}

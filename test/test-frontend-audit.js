@@ -18,7 +18,7 @@ import {
 } from './dialog-grammar.js';
 import { lateModalCalls } from './late-modal-close.js';
 import { reloadsAfterWrite } from './reload-after-write.js';
-import { pageEntries, pageSourceFiles, pageSource } from './page-files.js';
+import { pageEntries, pageSourceFiles, pageSource, overviewBuildSource } from './page-files.js';
 
 // A page cut into a folder (`public/pages/<module>/`, phase 4 C) still answers to its old
 // name: `read('../public/pages/<module>.js')` returns the whole folder as one text.
@@ -28,7 +28,7 @@ const folderPage = (path) => {
 };
 const read = (path) => {
   const page = folderPage(path);
-  return (page ? pageSource(page) : readFileSync(new URL(path, import.meta.url), 'utf8')).replace(/\r/g, '');
+  return (page === 'dashboard' ? overviewBuildSource() : page ? pageSource(page) : readFileSync(new URL(path, import.meta.url), 'utf8')).replace(/\r/g, '');
 };
 const pageExists = (name) => existsSync(new URL(`../public/pages/${name}`, import.meta.url)) || folderPage(`../public/pages/${name}`) !== null;
 
@@ -1048,7 +1048,7 @@ test('keine Bewegungskurve steht ausserhalb von tokens.css als Literal', () => {
  * Guard-Ebene: Struktur (aus der JS-Abbildung abgeleitet) + Wert.
  */
 test('jede Wetterlage traegt ihren Ton in beiden Themes und loest ihn auch auf', () => {
-  const page = pageSource('dashboard');
+  const page = overviewBuildSource();
   const tokens = read('../public/styles/tokens.css');
   const css = read('../public/styles/dashboard.css');
 
@@ -1082,7 +1082,7 @@ test('jede Wetterlage traegt ihren Ton in beiden Themes und loest ihn auch auf',
 });
 
 test('jede Bewegung des Wetter-Widgets steht unter einer Bewegungs-Bedingung', () => {
-  const page = pageSource('dashboard');
+  const page = overviewBuildSource();
   const css = read('../public/styles/dashboard.css');
 
   const motionFn = page.match(/function weatherMotionAttr\([\s\S]*?\n}/);
@@ -2088,7 +2088,7 @@ test('synchronization-by-data-type leaves exist and export async render function
 });
 
 test('die Widget-Optionen sind auch am ausgeblendeten Widget erreichbar (#814)', () => {
-  const source = pageSource('dashboard');
+  const source = overviewBuildSource();
   const widgets = read('../public/utils/dashboard-widgets.js');
 
   // DIE VORAUSSETZUNG, DIE DIESE REGEL NOETIG MACHT: Aufgaben und Kalender sind
@@ -2121,7 +2121,7 @@ test('die Widget-Optionen sind auch am ausgeblendeten Widget erreichbar (#814)',
 });
 
 test('das Kopfband faehrt im selben Anpassen-Zyklus wie die Kacheln (#740)', () => {
-  const source = pageSource('dashboard');
+  const source = overviewBuildSource();
 
   // Der eigentliche Fehler waere nicht ein fehlender Schalter, sondern einer,
   // der neben dem Zyklus steht: Abbrechen holt die Kacheln zurueck und laesst
@@ -6877,7 +6877,7 @@ test('showToast is never called with an unsupported variant', () => {
   for (const file of files) {
     assert.doesNotMatch(read(file), /showToast\([^;]*?,\s*'error'\)/s, `${file} uses showToast(..., 'error')`);
   }
-  assert.doesNotMatch(pageSource('dashboard'), /showToast\([^;]*?,\s*'error'\)/s, "the overview uses showToast(..., 'error')");
+  assert.doesNotMatch(overviewBuildSource(), /showToast\([^;]*?,\s*'error'\)/s, "the overview uses showToast(..., 'error')");
 });
 
 // Critique R17 liess den Kopf "Weitere Notizen" in die angebrochene Zeile der
@@ -7059,7 +7059,7 @@ test('Birthday page exposes a single creation action (FAB), no duplicate toolbar
 });
 
 test('dashboard polish keeps one page heading and native quick-action controls', () => {
-  const dashboard = pageSource('dashboard');
+  const dashboard = overviewBuildSource();
   const css = read('../public/styles/dashboard.css');
 
   assert.equal((dashboard.match(/<h1\b/g) || []).length, 1, 'dashboard must expose one h1');
@@ -8168,7 +8168,7 @@ test('dashboard „Heute wichtig" is one inset-grouped list, not a tile grid', (
   assert.deepEqual(sealGrounds, [],
     'Das Siegel hat ein Gesicht: kein --seal-base (den brauchte nur die Toenung) und '
     + 'kein --vivid (das waehlte zwischen zweien aus).\n' + sealGrounds.join('\n'));
-  const dashboardJs = pageSource('dashboard');
+  const dashboardJs = overviewBuildSource();
   assert.match(dashboardJs, /class="module-seal today-cockpit-card__icon"/, 'the cockpit icon well takes its form from the seal');
 
   // Sehr schmale Container bleiben einspaltig (Container-Query, kein Viewport-BP)
@@ -10352,7 +10352,7 @@ test('holiday chips derive readable ink from each configured color', () => {
 });
 
 test('user-selected avatar colors derive readable text ink', () => {
-  const dashboard = pageSource('dashboard');
+  const dashboard = overviewBuildSource();
   const multiSelect = read('../public/components/user-multi-select.js');
   const color = read('../public/utils/color.js');
 
@@ -11374,7 +11374,7 @@ test('ein Kategoriebalken bleibt proportional - kein Prozentboden im Anteil', ()
 });
 
 test('dashboard and task progress bars animate with transforms instead of widths', () => {
-  const dashboardPage = pageSource('dashboard');
+  const dashboardPage = overviewBuildSource();
   const dashboardCss = read('../public/styles/dashboard.css');
   const tasksPage = read('../public/pages/tasks.js');
   const tasksCss = read('../public/styles/tasks.css');
@@ -13711,7 +13711,7 @@ test('row lists sit in exactly one carrier', () => {
       }
     }
   }
-  const page = pageSource('dashboard');
+  const page = overviewBuildSource();
   assert.match(page, /function widgetRows\([^)]*\) \{\s*return `<\$\{tag\} class="widget__rows row-divided/,
     'die Zeilenfolge einer Kachel traegt `.row-divided`: die Kachel ist ihr EINER Traeger');
   for (const row of DASH_ROWS) {
@@ -15757,7 +15757,7 @@ test('kein var() auf ein Token, das nirgends entsteht', () => {
         if (entry.name !== 'vendor') collectJs(`${dir}${entry.name}/`);
         continue;
       }
-      if (!entry.name.endsWith('.js')) continue;
+      if (!/\.(js|ts)$/.test(entry.name)) continue;
       const src = read(`${dir}${entry.name}`);
       for (const m of src.matchAll(/setProperty\(\s*['"`](--[\w-]+)/g)) runtime.add(m[1]);
       // Ein style-Attribut kann MEHRERE Properties tragen
@@ -16938,7 +16938,7 @@ test('ein Modul fuehrt EIN Zeichen, und die Zuordnung steht an einer Stelle', ()
   //     (Dashboard), BUILT_IN_MODULES und KITCHEN_CHILD_ICONS
   //     (settings/module-order.js). Jede einzelne ist hier benannt, weil jede
   //     einzeln zurueckkommen kann.
-  const dashboard = pageSource('dashboard');
+  const dashboard = overviewBuildSource();
   // Core-Widgets: eine Quelle (MODULE_ICON). Extension-Widgets: Icon aus dem
   // Manifest (capabilities.widgets[].icon) - keine zweite Kern-Tabelle.
   assert.match(dashboard, /function widgetIcon\(id\)\s*\{[\s\S]*?getExtensionWidgetMeta\(id\)[\s\S]*?MODULE_ICON\[id\]/,
@@ -17283,7 +17283,7 @@ test('der Wand-Modus laesst die Shell abtreten - und versteckt den FAB NICHT per
   // rendert ihn dort gar nicht erst (public/pages/dashboard.js).
   const viaCss = [...hidden].filter((s) => /page-fab/.test(s));
   assert.deepEqual(viaCss, [], 'der FAB wird nicht gerendert, nicht weggeblendet');
-  assert.match(pageSource('dashboard'), /wallMode \|\| loadFailed/,
+  assert.match(overviewBuildSource(), /wallMode \|\| loadFailed/,
     'der Wand-Modus raeumt den FAB im JS ab, wie es der Fehlerzustand tut');
 });
 
@@ -19644,12 +19644,12 @@ test('router: ein AbortController je Seitenaufbau, abgebrochen vor dem naechsten
 });
 
 test('dashboard: Timer und Listener haengen am Signal des eigenen Aufbaus, nicht am Modul-Feld (#976/#977)', () => {
-  const dashboard = withoutBlockComments(pageSource('dashboard'));
+  const dashboard = withoutBlockComments(overviewBuildSource());
   assert.match(dashboard, /import \{ createPageController \} from '\/utils\/page-lifecycle\.js'/);
   const render = dashboard.slice(dashboard.indexOf('export async function render('));
   assert.match(render, /signal: routeSignal = null/, 'render() nimmt das Router-Signal aus dem Kontext');
-  assert.match(render, /const controller = createPageController\(routeSignal\);/);
-  assert.match(render, /const \{ signal \} = controller;/);
+  assert.match(render, /(?:const )?controller = createPageController\(routeSignal\);/);
+  assert.match(render, /(?:const |\()\{ signal \} = controller\)?;/);
   // Kein Listener und kein Timer-Abbau darf auf das Modul-Feld zeigen: ein
   // ueberholter Aufbau registrierte sich sonst am Controller des neueren.
   assert.doesNotMatch(render, /_fabController\.signal/,
@@ -19657,7 +19657,7 @@ test('dashboard: Timer und Listener haengen am Signal des eigenen Aufbaus, nicht
   // Der Neuaufbau ist seit #1588 ein Block: nach dem synchronen Teil holt er
   // den FAB in die Shell-Ebene (window.yuvomi.replacePageFab, gemessen in
   // test:dashboard-surface-browser). Das Signal reicht er unveraendert weiter.
-  assert.match(render, /const rerender = \(\) => \{\s*const done = render\(container, \{ user, signal: routeSignal \}\);/,
+  assert.match(render, /(?:const )?rerender = \(\) => \{\s*const done = render\(container, \{ user, signal: routeSignal \}\);/,
     'ein Neuaufbau reicht das Router-Signal weiter, sonst ueberlebt er das Verlassen der Seite');
   // Der Engpass fuer verspaetete Antworten (#977) und die Pruefungen hinter den
   // awaits, die selbst zeichnen.
@@ -19665,7 +19665,7 @@ test('dashboard: Timer und Listener haengen am Signal des eigenen Aufbaus, nicht
   // Zwischen Kopf und Pruefung duerfen nur Zeilenkommentare stehen.
   assert.match(rebuild, /function rebuildDashboard\(cfg\) \{\n(?:\s*\/\/[^\n]*\n)*\s*if \(signal\.aborted\) return;/,
     'rebuildDashboard() prueft als Erstes, ob dieser Aufbau noch gilt');
-  for (const fn of ['async function refreshDashboardData(', 'const doAutoRefresh = async () =>', 'const doWeatherRefresh = async () =>']) {
+  for (const fn of ['async function refreshDashboardData(', 'doAutoRefresh = async () =>', 'doWeatherRefresh = async () =>']) {
     const at = render.indexOf(fn);
     assert.ok(at > 0, `${fn} nicht gefunden`);
     const body = render.slice(at, at + 1200);
@@ -23007,7 +23007,7 @@ test('R20: der Auswahlmodus nimmt Kapsel, FAB und Wisch-Pfeil weg, die ganze Zei
 // sichtbares Wort, und die Zaehlmarke deckte bei 1280x800 79 bis 118px² der
 // Initialen zu.
 test('R20: der Wand-Modus fuehrt den Fokus, benennt den Timer und laesst die Initialen frei', () => {
-  const dash = pageSource('dashboard');
+  const dash = overviewBuildSource();
   assert.match(dash, /<div class="wall" id="wall-surface" tabindex="-1"/, 'die Flaeche ist der Landeplatz des Fokus');
   const enter = dash.slice(dash.indexOf("querySelector('#dashboard-wall-enter')?.addEventListener('click'"));
   assert.match(enter.slice(0, 200), /overviewState\.wallFocusIntent = 'enter'/, 'der Start merkt sich, wohin der Fokus soll');
@@ -23294,14 +23294,14 @@ test('DW-P2-11: die ruhige Zeile haelt die Aktion am Ende, und die Uebersicht ha
     assert.doesNotMatch(r.body, /display|flex|font-size|color/, `dashboard.css ${r.selector.trim()}: der Traeger hat nur sein Polster`);
   }
   assert.doesNotMatch(dash, /\.widget__empty-cta|\.widget__retry/, 'die eigenen Leerzustands-Knoepfe sind weg');
-  const page = pageSource('dashboard');
+  const page = overviewBuildSource();
   assert.doesNotMatch(page, /class="widget__empty"/, 'jede leere Kachel geht ueber widgetEmptyHtml/cardEmptyRowHtml');
   assert.match(read('../public/pages/health.js'), /import \{[^}]*cardEmptyRowHtml[^}]*\} from '\/utils\/empty-state\.js';/, 'die Gesundheit nimmt dieselbe Zeile');
   assert.doesNotMatch(read('../public/pages/health.js'), /function cardEmptyRowHtml\(/, 'keine zweite Fassung in health.js');
 });
 
 test('Dashboard: der Kachelname steht im Markup immer in esc()', () => {
-  const lines = pageSource('dashboard').split('\n');
+  const lines = overviewBuildSource().split('\n');
   const offenders = [];
   lines.forEach((line, i) => {
     if (/\$\{(?!esc\()[^}]*widgetLabel\(/.test(line)) offenders.push(`pages/dashboard.js:${i + 1}`);
@@ -23514,7 +23514,7 @@ test('a starred label marks a required field, and a required field in a mixed fo
  * ziehen weiter immer nach. Gefahren wird die ECHTE Pruefung aus dashboard.js.
  */
 test('dashboard: returning to the tab refreshes only a stale overview', () => {
-  const src = pageSource('dashboard');
+  const src = overviewBuildSource();
   const start = src.indexOf('function staleOnReturn(');
   assert.ok(start > 0, 'staleOnReturn() fehlt in dashboard.js');
   const body = src.slice(start, src.indexOf('\n}\n', start) + 3);
@@ -23532,7 +23532,7 @@ test('dashboard: returning to the tab refreshes only a stale overview', () => {
   assert.match(handler, /if \(staleOnReturn\(\{ loadedAt: freshAt, loadedDay: freshDay \}, \{ now: new Date\(\), today: householdToday\(\) \}\)\) refreshDashboardData\(\);/,
     'der Handler fragt staleOnReturn(), bevor er neu laedt');
   assert.deepEqual(src.match(/lastLoadedAt = new Date\(\);/g), ['lastLoadedAt = new Date();'], 'jeder Ladepunkt geht durch markLoaded()');
-  assert.match(src, /const markLoaded = \(day, \{ partial = false \} = \{\}\) => \{ lastLoadedAt = new Date\(\); if \(!partial\) \{ freshAt = lastLoadedAt; freshDay = day; \} \};/,
+  assert.match(src, /(?:const )?markLoaded = \(day, \{ partial = false \} = \{\}\) => \{ lastLoadedAt = new Date\(\); if \(!partial\) \{ freshAt = lastLoadedAt; freshDay = day; \} \};/,
     'markLoaded() rechnet den Tag nicht selbst aus, ein Teilstand zaehlt nicht als frisch');
   // Der Server legt den Tag beim EINGANG der Anfrage fest. Kommt die Antwort
   // nach Mitternacht an, ist sie trotzdem der alte Tag - gemerkt wird also der
@@ -23863,7 +23863,7 @@ test('DW-P2-4: Uebersicht-Kacheln ausser Sicht aufgeschoben, Hoehe aus dem letzt
     const reg = rules.find((r) => r.selector.trim() === `@property ${prop}`);
     assert.match(reg?.body ?? '', /inherits:\s*false/, `${prop} erbt nicht`);
   }
-  const page = pageSource('dashboard');
+  const page = overviewBuildSource();
   assert.match(page, /el\.style\.setProperty\('--tile-block-size', `\$\{px\}px`\)/, 'der Aufbau gibt die gemerkte Hoehe mit');
 });
 
@@ -24091,7 +24091,7 @@ test('F4.8: in der schmalen Listenbahn traegt der Aufgaben-Platzhalter die zweiz
  * zurueck - Deckkraft beim Ziehen gehoert dem geteilten Baustein.
  */
 test('DW-P2-3: die Uebersicht zieht ueber den geteilten Baustein - kein natives draggable, keine eigene Zieh-Deckkraft', () => {
-  const js = withoutBlockComments(pageSource('dashboard'));
+  const js = withoutBlockComments(overviewBuildSource());
   assert.doesNotMatch(js, /draggable="true"/, 'kein natives draggable am Kachel-Wrapper');
   for (const type of ['dragstart', 'dragover', 'dragleave', 'dragend', 'drop']) {
     assert.doesNotMatch(js, new RegExp(`addEventListener\\('${type}'`), `kein HTML5-Zuhoerer "${type}" mehr`);

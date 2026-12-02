@@ -15,7 +15,7 @@ import { openSchemaDb } from './helpers/schema-db.js';
 import { addLocalDays, toLocalDateKey } from '../public/shared/date.js';
 import { withoutBlockComments } from './source-text.js';
 import { eachRule } from './css-rules.js';
-import { pageSource } from './page-files.js';
+import { pageSource, overviewBuildSource } from './page-files.js';
 
 // Dynamisch geladen, weil beide Module inzwischen server/db.js in ihren
 // Import-Graphen ziehen: statische Imports laufen vor der DB_PATH-Zuweisung
@@ -3549,7 +3549,7 @@ test('das Fuellen ist verdrahtet: CSS liest Spannen und Spalte, der Aufbau ruft 
     nodeAssert.match(r.body, body, sel);
     nodeAssert.ok(r.at.some((a) => /min-width:\s*768px/.test(a)), `${sel}: nur ab zwei Spalten`);
   }
-  const src = withoutBlockComments(pageSource('dashboard'));
+  const src = withoutBlockComments(overviewBuildSource());
   // Seit DW-P2-4 direkt nach dem Zeichnen: dort ist das Layout noch sauber,
   // und die Packung liest, bevor eine Verdrahtung schreibt.
   nodeAssert.match(src, /\}, \{ animate: fromSkeleton \}\);\s*(?:\/\/[^\n]*\n\s*)*wireRowFill\(\);/, 'rebuildDashboard ruft wireRowFill() direkt nach dem Zeichnen');
@@ -3823,7 +3823,7 @@ test('U14: applyRowFill zeigt im gestreckten Platz weitere Zeilen - und die Pack
 });
 
 test('U14: die Zusatzzeilen fragen nie zurueck - kein Layout-Lesen, keine eigene Spanne, versteckt bis applyRowFill sie zeigt', () => {
-  const src = withoutBlockComments(pageSource('dashboard'));
+  const src = withoutBlockComments(overviewBuildSource());
   const body = /function showFillRows\(el, k\) \{([\s\S]*?)\n\}/.exec(src)?.[1] ?? '';
   nodeAssert.ok(body, 'showFillRows fehlt');
   nodeAssert.doesNotMatch(body, /getComputedStyle|getBoundingClientRect|offset(Height|Width|Top)|client(Height|Width)|scrollHeight/, 'kein Layout-Lesen');
@@ -3937,7 +3937,7 @@ test('R21 D5: auf dem Telefon zeigt das Blatt so viele Zeilen, wie in den ersten
   nodeAssert.equal(__test.programRowsThatFit({ ...phone, fold: 420 }), __test.PROGRAM_ROW_CAP_PHONE,
     'auf einem sehr kleinen Schirm bleiben die zwei Zeilen als Untergrenze');
   // Verdrahtet: gemessen wird im selben Task wie das Zeichnen, vor dem Bild.
-  const src = withoutBlockComments(pageSource('dashboard'));
+  const src = withoutBlockComments(overviewBuildSource());
   // Das Markup kommt seit DW-P1-2 aus dashboardShellHtml() - der stille Abgleich
   // liest daraus voraus, welche Zeilen gehen.
   // Seit DW-P2-4 stehen dazwischen nur die mitgenommenen Kachelhoehen und
@@ -3978,7 +3978,7 @@ test('R21 S7: das Heute-Blatt misst nach Drehung und Fensterhoehe neu', async ()
   frames[0]();
   nodeAssert.deepEqual(calls, [false], 'nach dem Bild wird nachgemessen');
   // Verdrahtet: die Seite reicht den Neuaufbau durch, nicht nur der Test.
-  const src = withoutBlockComments(pageSource('dashboard'));
+  const src = withoutBlockComments(overviewBuildSource());
   nodeAssert.match(src, /createPhoneProgramFit\(window, signal, \(crossed\) => \{[\s\S]{0,300}measurePhoneProgram\(container\.querySelector\('#dashboard-shell'\)\)\) rebuildDashboard\(widgetConfig\)/,
     'render() verdrahtet das Nachmessen mit dem Neuaufbau');
 });
@@ -4102,7 +4102,7 @@ test('Kennzahlreihe wiederholt nicht, was ein sichtbares Widget schon sagt', asy
 // rollover on a wall-mounted tablet, unlike the owner-only, privacy-gated
 // cycle slice.
 test('das Schedule-Widget wird an der periodischen Refresh-Stelle zurueckgesetzt und neu geladen, nicht nur uebernommen wie an der query-getriebenen Stelle', () => {
-  const src = pageSource('dashboard');
+  const src = overviewBuildSource();
   assert(/schedule:\s*'schedule'/.test(src), 'MODULE_FOR_WIDGET kennt das Modul hinter dem Widget nicht');
   assert(/schedule:\s*\(size\)\s*=>\s*renderScheduleWidget/.test(src), 'widgetById hat keinen Eintrag fuer schedule, oder er reicht die Groesse nicht durch (PR #930 review)');
 
@@ -4360,7 +4360,7 @@ test('DW-P2-7: die Kennzahlreihe ist aus dem Material der Widgets und ein metric
     if (saved) Object.defineProperty(globalThis, 'ResizeObserver', saved);
     else delete globalThis.ResizeObserver;
   }
-  const source = withoutBlockComments(pageSource('dashboard'));
+  const source = withoutBlockComments(overviewBuildSource());
   assert(/applyRowFill\(grid, \{ editing: isCustomizing \}\);[^}]*?fitMetricLeads\(grid\);/.test(source),
     'die Uebersicht ruft fitMetricLeads nach der Packung ihres Rasters (wireRowFill)');
 });
@@ -5543,7 +5543,7 @@ test('DW-P2-5: das Skelett traegt Kopf und Heute-Blatt, seine Kacheln sind die g
 // Kachel; der Neuaufbau gehoert dem Moduswechsel (Betreten, Speichern,
 // Abbrechen) und dem Laden.
 test('DW-P2-1: eine Anpassen-Geste ruft rebuildDashboard nicht, sie haengt Knoten um', async () => {
-  const src = withoutBlockComments(pageSource('dashboard'));
+  const src = withoutBlockComments(overviewBuildSource());
   const bodyOf = (head) => {
     const start = src.indexOf(head);
     nodeAssert.ok(start > -1, `${head} nicht gefunden - die Signatur greift nicht mehr`);
@@ -5661,7 +5661,7 @@ test('DW p7: eine Terminzeile reicht das Signal der Uebersicht an openEventById 
     }
   }
   // Und render() reicht es an beiden Aufrufen herein (Flaeche und Heute-Blatt).
-  const src = pageSource('dashboard');
+  const src = overviewBuildSource();
   const calls = [...src.matchAll(/wireLinks\((?:sheet|container), refreshAfterSheet, \{[^}]*\}\)/g)].map((m) => m[0]);
   nodeAssert.equal(calls.length, 2, `Reichweite: zwei Aufrufe in render() (${calls.length})`);
   for (const call of calls) nodeAssert.match(call, /\bsignal\b/, `${call}: ohne Signal leiht das Blatt kein calendar.css`);
@@ -5812,7 +5812,7 @@ test('Review p11 (B4): eine Erweiterungs-Kachel wird nach Groesse oder Option ne
   nodeAssert.equal(__test.tileBodyChanged({ id: 'clock', size: '2x1' }, '<div>b</div>', '<div>a</div>'), true);
   // Der echte Aufrufer: patchCustomize entscheidet damit, ob die Kachel neu
   // gezeichnet und ueber wireFreshTiles (mountExtensionWidgets) verdrahtet wird.
-  const src = withoutBlockComments(pageSource('dashboard'));
+  const src = withoutBlockComments(overviewBuildSource());
   const patch = src.slice(src.indexOf('  function patchCustomize('), src.indexOf('  function wireFreshTiles('));
   nodeAssert.match(patch, /if \(tileBodyChanged\(w, body, drawnBodies\.get\(w\.id\)\)\) \{[\s\S]{0,400}fresh\.push\(old\);/,
     'patchCustomize zeichnet neu und gibt die Kachel an wireFreshTiles');
@@ -5853,7 +5853,7 @@ test('Review p11 (B5): der Fasten-Knopf ist im Anpassen-Modus gesperrt und schre
   disposeEditing?.();
   disposeNormal?.();
   // Beide Aufrufer reichen den Modus durch: der Aufbau und die Geste im Anpassen-Modus.
-  const src = withoutBlockComments(pageSource('dashboard'));
+  const src = withoutBlockComments(overviewBuildSource());
   const calls = src.match(/wireFastingWidget\(container, refreshAfterSheet, data\.fasting, signal(?:, \{ editing: isCustomizing \})?\)/g) ?? [];
   nodeAssert.equal(calls.length, 2, 'Reichweite: zwei Aufrufer');
   nodeAssert.ok(calls.every((call) => call.includes('editing: isCustomizing')), `jeder Aufrufer nennt den Modus: ${calls.join(' | ')}`);
@@ -5977,7 +5977,7 @@ test('Review p11: ein Anlegen-Blatt, das erst nach dem Verlassen der Uebersicht 
 // Der Pruefer bat um einen Test, der eine Geste im Telefon-Modus ausfuehrt.
 // --------------------------------------------------------
 test('Review p11 (B7): patchCustomize leitet phoneCustomize ab und baut cfg aus mergePhoneDisplayCfg', async () => {
-  const src = withoutBlockComments(pageSource('dashboard'));
+  const src = withoutBlockComments(overviewBuildSource());
   const start = src.indexOf('  function patchCustomize(');
   nodeAssert.ok(start > -1, 'patchCustomize nicht gefunden');
   const end = src.indexOf('\n  }\n', start);

@@ -11,7 +11,7 @@ import { readFileSync } from 'node:fs';
 import {
   FIRST_STEPS, startFirstSteps, markFirstStep, dismissFirstSteps, firstStepsModel, firstStepsHtml, firstStepsActive,
 } from '../public/utils/first-steps.js';
-import { pageSource } from './page-files.js';
+import { pageSource, overviewBuildSource } from './page-files.js';
 
 function memoryStorage() {
   const map = new Map();
@@ -74,11 +74,11 @@ test('Bauform: Abhakkreis als Zeichen, Zaehler, Schliessen mit Namen, erledigt f
 });
 
 test('dashboard.js: die Karte steht vom ersten Bild an neben dem Zonen-Hinweis und beginnt nach dem Rundgang', () => {
-  const src = pageSource('dashboard');
+  const src = overviewBuildSource();
   for (const name of ['firstStepsActive', 'mountFirstSteps', 'startFirstSteps']) {
     assert.match(src, new RegExp(`import \\{[^}]*\\b${name}\\b[^}]*\\} from '/utils/first-steps\\.js';`), name);
   }
-  assert.match(src, /let firstSteps = mountSteps\(\);/);
+  assert.match(src, /(?:let )?firstSteps = mountSteps\(\);/);
   assert.match(src, /firstSteps\.update\(Array\.isArray\(data\?\.users\) \? data\.users\.length : null\);/);
   assert.match(src, /if \(!replayTour\) startFirstSteps\(\);/, 'nach dem ersten Rundgang, nicht nach einer Wiederholung aus der Hilfe');
   const css = readFileSync(new URL('../public/styles/dashboard.css', import.meta.url), 'utf8');
@@ -89,7 +89,7 @@ test('dashboard.js: die Karte steht vom ersten Bild an neben dem Zonen-Hinweis u
 // Rundgang hat ab Schritt 2 einen Weg zurueck und laesst sich aus der Hilfe
 // wiederholen.
 test('Rundgang: Zurueck ab Schritt 2, Wiederholen aus der Hilfe', () => {
-  const dash = pageSource('dashboard');
+  const dash = overviewBuildSource();
   assert.match(dash, /if \(current > 0\) actions\.appendChild\(backBtn\);\s*else if \(!isLast\) actions\.appendChild\(skipBtn\);/);
   assert.match(dash, /swapContent\(stepEl, \(\) => \{ next = fillStep\(\); \}, \{ direction: -1 \}\);/);
   assert.match(dash, /replayTour = sessionStorage\.getItem\('yuvomi-replay-tour'\) === '1'; sessionStorage\.removeItem\('yuvomi-replay-tour'\);/);
