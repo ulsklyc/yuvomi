@@ -1,10 +1,12 @@
 // Serves the .ts modules of public/ to a browser probe as JavaScript with their types stripped.
-// Plain express.static sends .ts as video/mp2t, which a browser refuses as a module script;
-// since modal.js imports components/*.ts (#3062), every probe that opens a dialog needs this.
-// Mount it before express.static(root), which keeps serving everything else.
+// Plain express.static sends .ts as video/mp2t, and a probe that answers intercepted requests
+// by extension sends it as octet-stream; a browser refuses both as a module script. Since
+// modal.js imports components/*.ts (#3062), every probe that loads a page module needs this.
+// serveTs() mounts before express.static(root); publicFileResponse() answers an intercepted request.
+import { readFileSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { stripTypeScriptTypes } from 'node:module';
-import { join, normalize, sep } from 'node:path';
+import { extname, join, normalize, sep } from 'node:path';
 
 /**
  * @param {string} root
@@ -24,4 +26,18 @@ export function serveTs(root) {
     }
     res.type('text/javascript').send(stripTypeScriptTypes(code, { mode: 'strip' }));
   };
+}
+
+/**
+ * The answer to an intercepted probe request for a file of public/: a .ts module as JavaScript
+ * with its types stripped, any other file as it is, typed by its extension.
+ * @param {string} file
+ * @param {Record<string, string>} mime
+ * @returns {{ contentType: string, body: string | Buffer }}
+ */
+export function publicFileResponse(file, mime) {
+  if (file.endsWith('.ts')) {
+    return { contentType: 'text/javascript', body: stripTypeScriptTypes(readFileSync(file, 'utf8'), { mode: 'strip' }) };
+  }
+  return { contentType: mime[extname(file)] ?? 'application/octet-stream', body: readFileSync(file) };
 }
