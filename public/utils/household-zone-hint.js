@@ -323,7 +323,7 @@ export function zoneHintButtons(el) {
  * @param {Function} deps.t
  * @param {{get:Function,put:Function}} deps.api
  * @param {boolean} [deps.wall]  Wandmodus: nie
- * @param {(message:string, type:string) => void} [deps.toast]
+ * @param {(message:string, type:'success'|'danger') => void} [deps.toast]
  * @param {(error:unknown) => string} [deps.sentence]  Satz der App zu einem gescheiterten Speichern;
  *   ohne ihn der allgemeine Satz der Einstellungen, nie der Text des Servers
  * @param {Node|null} [deps.before]  Kind von `host`, vor dem die Zeile steht

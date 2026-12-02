@@ -16,10 +16,18 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { register } from 'node:module';
+import { overviewBuildSource } from './page-files.js';
 
 register('./test-browser-loader.mjs', import.meta.url);
 
-const { __test } = await import('../public/pages/dashboard.js');
+/** @typedef {import('../public/pages/dashboard/state.ts').OverviewTask} OverviewTask */
+/** @typedef {import('../public/pages/dashboard/state.ts').OverviewMember} OverviewMember */
+/** @typedef {import('../public/pages/dashboard/state.ts').OverviewMeal} OverviewMeal */
+/** @typedef {import('../public/pages/dashboard/widgets.ts').DashboardUser} DashboardUser */
+/** @typedef {import('../public/pages/dashboard/widgets.ts').WidgetConfig} WidgetConfig */
+/** @typedef {import('../public/pages/dashboard/today/program.ts').TodayRow} TodayRow */
+
+const { __test } = await import('../public/pages/dashboard/index.ts');
 const { widgetHeader, renderDashboardLayout, renderMetricTiles, mergePhoneDisplayCfg } = __test;
 
 /** Der Text, den ein Screenreader aus einem Markup-Stueck liest: ohne aria-hidden und ohne Tags. */
@@ -96,7 +104,7 @@ test('jedes Widget-Siegel nennt einen Modulton, den tokens.css kennt (R18)', asy
   const known = new Set([...read('../public/styles/tokens.css').matchAll(/--module-([a-z-]+)\s*:/g)].map((m) => m[1]));
   assert.ok(known.has('budget') && known.has('health'), 'Reichweite: die Modulliste wurde gelesen');
 
-  const src = read('../public/pages/dashboard.js');
+  const src = overviewBuildSource();
   const constants = Object.fromEntries(
     [...src.matchAll(/^const ([A-Z_]+_ROUTE) = '([^']+)';/gm)].map((m) => [m[1], m[2]]));
   const slugOf = (html) => html.match(/--seal-accent: var\(--module-([^,)]*)/)?.[1];
@@ -194,7 +202,7 @@ test('die Kennzahlen-Reihe hat eine Ueberschrift', () => {
 const { familyManageHref, customizeHasChanges, todayMoreRoute, renderDashboardOverview, renderTodayCockpit } = __test;
 const { toLocalDateKey } = await import('../public/shared/date.js');
 const { readFile } = await import('node:fs/promises');
-const dashboardSource = await readFile(new URL('../public/pages/dashboard.js', import.meta.url), 'utf8');
+const dashboardSource = overviewBuildSource();
 
 function familyWidgetOf(html) {
   const at = html.indexOf('widget--family');
@@ -213,15 +221,15 @@ test('„Verwalten" am Familie-Widget fuehrt an das Familienblatt - und nur, wer
     const cfg = [{ id: 'family', visible: true, size: '1x2' }];
     // Die Wurzel stellt das zuletzt besuchte Blatt her (pages/settings.js):
     // ein Link dorthin landet irgendwo. Ohne Ziel gibt es keinen Link.
-    const bare = familyWidgetOf(renderDashboardLayout(cfg, { users }, null, 'EUR'));
+    const bare = familyWidgetOf(renderDashboardLayout(cfg, { users: /** @type {OverviewMember[]} */ (/** @type {Partial<OverviewMember>[]} */ (users)) }, null, 'EUR'));
     assert.doesNotMatch(bare, /href="\/settings"/, 'nie die Einstellungs-Wurzel');
 
-    const admin = familyWidgetOf(renderDashboardLayout(cfg, { users }, null, 'EUR',
+    const admin = familyWidgetOf(renderDashboardLayout(cfg, { users: /** @type {OverviewMember[]} */ (/** @type {Partial<OverviewMember>[]} */ (users)) }, null, 'EUR',
       { familyManage: familyManageHref({ role: 'admin' }) }));
     assert.match(admin, /<a href="\/settings\/admin\/family"[^>]*class="widget__link"/, 'Admin: fest ans Familienblatt');
 
     assert.equal(familyManageHref({ role: 'member' }), null, 'Mitglied darf das Blatt nicht oeffnen');
-    const member = familyWidgetOf(renderDashboardLayout(cfg, { users }, null, 'EUR',
+    const member = familyWidgetOf(renderDashboardLayout(cfg, { users: /** @type {OverviewMember[]} */ (/** @type {Partial<OverviewMember>[]} */ (users)) }, null, 'EUR',
       { familyManage: familyManageHref({ role: 'member' }) }));
     assert.doesNotMatch(member, /widget__link/, 'Mitglied: kein Link, der auf das eigene Konto umleitet');
 
@@ -234,7 +242,7 @@ test('„Verwalten" am Familie-Widget fuehrt an das Familienblatt - und nur, wer
 
 test('der Anpassen-Modus hat kein X, das still verwirft - nur Abbrechen und Speichern (H2)', () => {
   global.window ??= { yuvomi: null };
-  const user = { display_name: 'Linda' };
+  const user = /** @type {DashboardUser} */ (/** @type {Partial<DashboardUser>} */ ({ display_name: 'Linda' }));
   const editing = renderDashboardOverview(user, true, null, { followsDefault: true, canPublish: false });
   assert.match(editing, /id="dashboard-customize-cancel"/, 'Reichweite: die Leiste steht');
   assert.match(editing, /id="dashboard-customize-save"/);
@@ -246,7 +254,7 @@ test('der Anpassen-Modus hat kein X, das still verwirft - nur Abbrechen und Spei
 
 test('die globale Suche ist von der Uebersicht mit einem Tipp erreichbar, und nicht mitten im Anpassen (R11 S1)', () => {
   global.window ??= { yuvomi: null };
-  const user = { display_name: 'Linda' };
+  const user = /** @type {DashboardUser} */ (/** @type {Partial<DashboardUser>} */ ({ display_name: 'Linda' }));
   const normal = renderDashboardOverview(user, false, null, { followsDefault: true, canPublish: false });
   // D1 (Critique 2026-10-16): dieselbe Kopf-Icon-Haut wie jeder Modulkopf.
   assert.match(normal, /<button class="btn btn--secondary btn--icon dashboard-icon-btn" id="dashboard-search"[^>]*aria-label="nav\.search"[^>]*aria-haspopup="dialog"/,
@@ -264,21 +272,21 @@ test('am Wandtablett bietet der Kopf weder Anpassen noch die Suche an (#1808)', 
   // echten Server in test:display-account). Der Melder ordnete sein Brett um
   // und bekam beim Speichern den englischen Rohtext der Scope-Sperre.
   global.window ??= { yuvomi: null };
-  const mensch = renderDashboardOverview({ display_name: 'Linda' }, false, null, {});
+  const mensch = renderDashboardOverview(/** @type {DashboardUser} */ (/** @type {Partial<DashboardUser>} */ ({ display_name: 'Linda' })), false, null, {});
   // BEIM MENSCHEN ZUERST: eine Zusicherung ueber eine Abwesenheit braucht den
   // Gegenfall, sonst ist sie auch gruen, wenn der Kopf die Knoepfe gar nicht
   // mehr zeichnet.
   assert.match(mensch, /id="dashboard-customize-btn"/, 'der Mensch behaelt den Einstieg');
   assert.match(mensch, /id="dashboard-search"/, 'und die Suche');
 
-  const tablett = renderDashboardOverview({ display_name: 'Kueche', access_scope: 'display' }, false, null, {});
+  const tablett = renderDashboardOverview(/** @type {DashboardUser} */ (/** @type {Partial<DashboardUser>} */ ({ display_name: 'Kueche', access_scope: 'display' })), false, null, {});
   assert.doesNotMatch(tablett, /id="dashboard-customize-btn"/, 'kein Einstieg in eine Anordnung, die sich nicht speichern laesst');
   assert.doesNotMatch(tablett, /id="dashboard-search"/, 'keine Suche, die nur 403 antworten kann');
   // Der Wandmodus bleibt: er ist ein Zustand der Seite und schreibt nichts.
   assert.match(tablett, /id="dashboard-wall-enter"/, 'der Wandmodus gehoert gerade an dieses Geraet');
   // Ein Ausgaben-Gast oder ein anderes enges Konto ist nicht mitgemeint:
   // `/preferences` steht ihnen offen.
-  const gast = renderDashboardOverview({ display_name: 'Gast', access_scope: 'split_guest' }, false, null, {});
+  const gast = renderDashboardOverview(/** @type {DashboardUser} */ (/** @type {Partial<DashboardUser>} */ ({ display_name: 'Gast', access_scope: 'split_guest' })), false, null, {});
   assert.match(gast, /id="dashboard-customize-btn"/, 'die Regel haengt am Display, nicht an jedem engen Konto');
 });
 
@@ -297,31 +305,31 @@ test('Abbrechen fragt nur, wenn es etwas zu verlieren gibt (H2)', () => {
   // und Verlassen - gemessen wird, dass sie an der Aenderung haengt und die
   // Verwerfen-Frage ist, nicht wie sie heisst.
   assert.match(body, /if \(customizeHasChanges\([\s\S]*?confirmDiscardCustomize\(/, 'die Rueckfrage haengt an der Aenderung');
-  assert.match(dashboardSource, /const confirmDiscardCustomize = \(\) => confirmModal\(t\('modal\.unsavedChanges'\)/,
+  assert.match(dashboardSource, /(?:const |ses\.)?confirmDiscardCustomize = \(\) => \(?confirmModal(?: as ConfirmModal\))?\(t\('modal\.unsavedChanges'\)/,
     'und sie ist die Verwerfen-Frage');
 });
 
 test('„+N weitere heute" ist ein Weg dorthin, wo die verdeckten Zeilen stehen (H13)', () => {
   const day = '2026-09-27';
-  assert.equal(todayMoreRoute([{ route: '/tasks' }, { route: '/tasks' }], day), '/tasks?due=today',
+  assert.equal(todayMoreRoute(/** @type {TodayRow[]} */ ([{ route: '/tasks' }, { route: '/tasks' }]), day), '/tasks?due=today',
     'nur Aufgaben: die Liste, gefiltert auf bis heute faellig (S2)');
-  assert.equal(todayMoreRoute([{ route: '/calendar?open=4&date=2026-09-27' }, { route: '/calendar?open=5' }], day),
+  assert.equal(todayMoreRoute(/** @type {TodayRow[]} */ ([{ route: '/calendar?open=4&date=2026-09-27' }, { route: '/calendar?open=5' }]), day),
     '/calendar?date=2026-09-27', 'mehrere Termine: der Tag, nicht ein einzelnes Vorkommen');
-  assert.equal(todayMoreRoute([{ route: '/tasks' }, { route: '/calendar?open=4' }], day), '/calendar?date=2026-09-27',
+  assert.equal(todayMoreRoute(/** @type {TodayRow[]} */ ([{ route: '/tasks' }, { route: '/calendar?open=4' }]), day), '/calendar?date=2026-09-27',
     'heute faellige Aufgabe mit Termin: der Kalendertag zeigt beides');
-  assert.equal(todayMoreRoute([{ route: '/pantry?filter=soon' }], day), '/pantry?filter=soon', 'ein Modul allein: sein Ziel samt Filter');
+  assert.equal(todayMoreRoute(/** @type {TodayRow[]} */ ([{ route: '/pantry?filter=soon' }]), day), '/pantry?filter=soon', 'ein Modul allein: sein Ziel samt Filter');
   assert.equal(todayMoreRoute([], day), null);
   // Codex an #1485: ein Link nur, wenn EINE Ansicht ALLE verdeckten Zeilen zeigt.
-  assert.equal(todayMoreRoute([{ route: '/tasks' }, { route: '/health' }], day), null,
+  assert.equal(todayMoreRoute(/** @type {TodayRow[]} */ ([{ route: '/tasks' }, { route: '/health' }]), day), null,
     'Aufgabe plus Dosis: die Aufgabenliste zeigt die Dosis nicht');
-  assert.equal(todayMoreRoute([{ route: '/calendar?open=4' }, { route: '/waste' }], day), null,
+  assert.equal(todayMoreRoute(/** @type {TodayRow[]} */ ([{ route: '/calendar?open=4' }, { route: '/waste' }]), day), null,
     'Termin plus Nicht-Kalender: kein Tag, der beides zeigt');
-  assert.equal(todayMoreRoute([{ route: '/tasks', overdue: true }, { route: '/calendar?open=4' }], day), null,
+  assert.equal(todayMoreRoute(/** @type {TodayRow[]} */ ([{ route: '/tasks', overdue: true }, { route: '/calendar?open=4' }]), day), null,
     'eine ueberfaellige Aufgabe steht nicht am heutigen Kalendertag');
-  assert.equal(todayMoreRoute([{ route: '/tasks', overdue: true }, { route: '/tasks' }], day), '/tasks?due=today',
+  assert.equal(todayMoreRoute(/** @type {TodayRow[]} */ ([{ route: '/tasks', overdue: true }, { route: '/tasks' }]), day), '/tasks?due=today',
     'der Filter schliesst Ueberfaelliges ein');
-  assert.equal(todayMoreRoute([{ route: '/tasks' }, { route: null }], day), null, 'eine Zeile ohne Ziel hat keine Ansicht');
-  assert.equal(todayMoreRoute([{ route: '/budget?tab=a' }, { route: '/budget?tab=b' }], day), null,
+  assert.equal(todayMoreRoute(/** @type {TodayRow[]} */ ([{ route: '/tasks' }, { route: null }]), day), null, 'eine Zeile ohne Ziel hat keine Ansicht');
+  assert.equal(todayMoreRoute(/** @type {TodayRow[]} */ ([{ route: '/budget?tab=a' }, { route: '/budget?tab=b' }]), day), null,
     'zwei Filter desselben Moduls sind zwei Ansichten');
 
   global.window ??= { yuvomi: null };
@@ -330,7 +338,7 @@ test('„+N weitere heute" ist ein Weg dorthin, wo die verdeckten Zeilen stehen 
     id: i + 1, title: `Aufgabe ${i + 1}`, due_date: todayStr,
     due_time: `${String(8 + i).padStart(2, '0')}:00`, status: 'open', assigned_users: [],
   }));
-  const html = renderTodayCockpit({ urgentTasks }, []);
+  const html = renderTodayCockpit({ urgentTasks: /** @type {OverviewTask[]} */ (/** @type {Partial<OverviewTask>[]} */ (urgentTasks)) }, []);
   const more = html.match(/<(a|div)\b[^>]*class="today-cockpit__more[^"]*"[^>]*>/);
   assert.ok(more, `Reichweite: acht Aufgaben laufen ueber den Deckel: ${html.slice(0, 200)}`);
   assert.equal(more[1], 'a', 'die Fusszeile ist ein Link, keine Sackgasse');
@@ -352,7 +360,7 @@ test('Codex an #1485: gemischte verdeckte Zeilen klappen an Ort und Stelle auf, 
       id: i + 1, title: `Aufgabe ${i + 1}`, due_date: '2000-01-01', status: 'open', assigned_users: [],
     }));
     const upcomingEvents = [{ id: 40, title: 'Elternabend', start_datetime: todayStr, all_day: 1 }];
-    const html = renderTodayCockpit({ urgentTasks, upcomingEvents }, [], false, { moreOpen: false });
+    const html = renderTodayCockpit({ urgentTasks: /** @type {OverviewTask[]} */ (/** @type {Partial<OverviewTask>[]} */ (urgentTasks)), upcomingEvents }, [], false, { moreOpen: false });
     const more = html.match(/<(a|div|button)\b[^>]*class="today-cockpit__more[^"]*"[^>]*>/);
     assert.ok(more, `Reichweite: die Zeilen laufen ueber den Deckel: ${html.slice(0, 200)}`);
     assert.equal(more[1], 'button', 'kein Link in eine Ansicht, die nur einen Teil zeigt');
@@ -413,10 +421,10 @@ test('die Heute-Zeile nennt den Titel vor der Person (H13, A7 Sam)', () => {
   {
     const todayStr = toLocalDateKey(new Date());
     const html = renderTodayCockpit({
-      urgentTasks: [{
+      urgentTasks: /** @type {OverviewTask[]} */ (/** @type {Partial<OverviewTask>[]} */ ([{
         id: 1, title: 'Einverstaendnis abgeben', due_date: todayStr, due_time: '09:00', status: 'open',
-        assigned_users: [{ id: 3, display_name: 'Linda Johnson', avatar_color: '#6a5acd' }],
-      }],
+        assigned_users: /** @type {OverviewMember[]} */ (/** @type {Partial<OverviewMember>[]} */ ([{ id: 3, display_name: 'Linda Johnson', avatar_color: '#6a5acd' }])),
+      }])),
     }, []);
     assert.match(html, /seal-pair__who/, 'Reichweite: das Zeichen erscheint');
     const row = html.match(/<(?:a|button)\b[^>]*today-cockpit-card[\s\S]*?<\/(?:a|button)>/)?.[0] ?? '';
@@ -436,7 +444,7 @@ test('die Heute-Zeile nennt den Titel vor der Person (H13, A7 Sam)', () => {
 test('R9 M7: mobil eine Kopfzeile [Abbrechen] Titel [Fertig], Reichweite als Fussnote', async () => {
   const { eachRule } = await import('./css-rules.js');
   const css = await readFile(new URL('../public/styles/dashboard.css', import.meta.url), 'utf8');
-  const editing = renderDashboardOverview({ display_name: 'Linda' }, true, null, { followsDefault: false, canPublish: true });
+  const editing = renderDashboardOverview(/** @type {DashboardUser} */ (/** @type {Partial<DashboardUser>} */ ({ display_name: 'Linda' })), true, null, { followsDefault: false, canPublish: true });
   const bar = editing.slice(editing.indexOf('dashboard-customize-toolbar'));
   const order = ['dashboard-customize-toolbar__title', 'id="dashboard-customize-cancel"', 'id="dashboard-customize-save"'].map((s) => bar.indexOf(s));
   assert.ok(order.every((i) => i > 0), `Titel, Abbrechen und Fertig stehen in der Leiste: ${order}`);
@@ -475,8 +483,8 @@ test('R9 M7: einspaltig bietet die Kachel EIN Groessen-Menue mit nur den wirksam
   assert.match(dashboardSource, /'data-widget-size-preset', 'data-widget-size-menu'/, 'der Menue-Knopf ist eine Fokus-Identitaet');
   assert.match(dashboardSource, /installPopoverMenus\(container\)/, 'Position, Pfeiltasten und Schliessen kommen vom geteilten Menue');
   // Seit DW-P2-1 ein Handler am Zuhoerer der Flaeche (wireDashboardEditMode).
-  const handler = dashboardSource.slice(dashboardSource.indexOf('const resize = (btn) => {'));
-  assert.match(handler.slice(0, 900), /menu\.hidePopover\?\.\(\);\s*grid\.querySelector\(`\[popovertarget=/, 'nach der Wahl gehoert der Fokus dem Menue-Knopf');
+  const handler = dashboardSource.slice(dashboardSource.indexOf('const resize = (btn'));
+  assert.match(handler.slice(0, 900), /menu\.hidePopover\?\.\(\);\s*grid\.querySelector(?:<HTMLElement>)?\(`\[popovertarget=/, 'nach der Wahl gehoert der Fokus dem Menue-Knopf');
 
   const rules = [...eachRule(css)];
   const oneCol = (r) => r.at.some((a) => /\(max-width:\s*767px\)/.test(a));
@@ -495,7 +503,7 @@ test('R9 M7: einspaltig bietet die Kachel EIN Groessen-Menue mit nur den wirksam
 test('R9 M7: mobil klappt "Heute wichtig" beim Anpassen auf die Kopfzeile zusammen', async () => {
   const { eachRule } = await import('./css-rules.js');
   const css = await readFile(new URL('../public/styles/dashboard.css', import.meta.url), 'utf8');
-  const urgentTasks = [{ id: 1, title: 'Muell', due_date: '2026-09-27', status: 'open' }];
+  const urgentTasks = /** @type {OverviewTask[]} */ (/** @type {Partial<OverviewTask>[]} */ ([{ id: 1, title: 'Muell', due_date: '2026-09-27', status: 'open' }]));
   const editing = renderTodayCockpit({ urgentTasks }, [], true);
   const viewing = renderTodayCockpit({ urgentTasks }, [], false);
   assert.match(editing, /<section class="today-cockpit today-cockpit--editing"/, 'das Band traegt den Modus');
@@ -577,8 +585,7 @@ test('Anpassen: der Speed-Dial ist ausgeblendet, und der Neuaufbau meldet den Sc
   } finally {
     globalThis.document = vorher;
   }
-  const { readFileSync } = await import('node:fs');
-  const src = readFileSync(new URL('../public/pages/dashboard.js', import.meta.url), 'utf8');
+  const src = overviewBuildSource();
   const rebuild = src.slice(src.indexOf('function rebuildDashboard('), src.indexOf('setHtml(shell, `\n      <section class="dashboard-masthead'));
   assert.ok(/syncLeaveGuard\(\);/.test(rebuild), 'jeder Neuaufbau gleicht den Verlassen-Schutz mit dem Modus ab');
   assert.ok(/setCustomizeFabHidden\(isCustomizing\);/.test(rebuild), 'und blendet den Speed-Dial mit dem Modus');
@@ -666,14 +673,14 @@ function overdueDay() {
 }
 
 function fiveOverdue() {
-  const who = [
+  const who = /** @type {OverviewMember[]} */ (/** @type {Partial<OverviewMember>[]} */ ([
     { id: 3, display_name: 'Linda Johnson', avatar_color: '#6a5acd' },
     { id: 4, display_name: 'Emma Johnson', avatar_color: '#c2185b' },
     { id: 5, display_name: 'Alex Johnson', avatar_color: '#1565c0' },
-  ];
-  return Array.from({ length: 5 }, (_, i) => ({
+  ]));
+  return /** @type {OverviewTask[]} */ (/** @type {Partial<OverviewTask>[]} */ (Array.from({ length: 5 }, (_, i) => ({
     id: i + 1, title: `Rueckstand ${i + 1}`, due_date: overdueDay(), status: 'open', assigned_users: [who[i % 3]],
-  }));
+  }))));
 }
 
 test('R14 P2: mobil stehen mehrere Ueberfaellige als EINE Sammelzeile, die an Ort und Stelle aufklappt', () => withStage(true, () => {
@@ -702,13 +709,13 @@ test('R14 P2: mobil stehen mehrere Ueberfaellige als EINE Sammelzeile, die an Or
 }));
 
 test('#1828 Sammelzeile: eine ueberfaellige Aufgabe fuer zwei nennt BEIDE, nicht nur die erste Person', () => withStage(true, () => {
-  const linda = { id: 3, display_name: 'Linda Johnson', avatar_color: '#6a5acd' };
-  const emma = { id: 4, display_name: 'Emma Johnson', avatar_color: '#c2185b' };
+  const linda = /** @type {OverviewMember} */ (/** @type {Partial<OverviewMember>} */ ({ id: 3, display_name: 'Linda Johnson', avatar_color: '#6a5acd' }));
+  const emma = /** @type {OverviewMember} */ (/** @type {Partial<OverviewMember>} */ ({ id: 4, display_name: 'Emma Johnson', avatar_color: '#c2185b' }));
   const html = renderTodayCockpit({
-    urgentTasks: [
+    urgentTasks: /** @type {OverviewTask[]} */ (/** @type {Partial<OverviewTask>[]} */ ([
       { id: 1, title: 'Rueckstand 1', due_date: overdueDay(), status: 'open', assigned_users: [linda, emma] },
       { id: 2, title: 'Rueckstand 2', due_date: overdueDay(), status: 'open', assigned_users: [linda] },
-    ],
+    ])),
   }, [], false, { overdueOpen: false });
   const group = html.match(/<button\b[^>]*data-today-overdue[^>]*>[\s\S]*?<\/button>/)?.[0];
   assert.ok(group, `eine Sammelzeile steht im Blatt: ${html.slice(0, 300)}`);
@@ -744,7 +751,7 @@ test('R14 P2: mobil deckelt das Blatt bei zwei Zeilen, die Sammelzeile zaehlt al
   // Seit D1 (Critique 2026-10-26, Lauf 2) steht eine Mahlzeit nur als Zeile, solange ihre Zeit
   // noch kommt: um 13:00 ist das Mittagessen vorbei. Der Snack rueckt als Naechstes nach vorn
   // (nextFirst), das Abendessen bleibt verdeckt.
-  const shop = { urgentTasks: fiveOverdue(), upcomingEvents, todayMeals: [{ id: 9, meal_type: 'snack', title: 'Obst' }, { id: 10, meal_type: 'dinner', title: 'Pasta' }],
+  const shop = { urgentTasks: fiveOverdue(), upcomingEvents, todayMeals: /** @type {OverviewMeal[]} */ (/** @type {Partial<OverviewMeal>[]} */ ([{ id: 9, meal_type: 'snack', title: 'Obst' }, { id: 10, meal_type: 'dinner', title: 'Pasta' }])),
     shoppingLists: [{ id: 1, name: 'Wocheneinkauf', open_count: 7 }] };
   const withShop = renderTodayCockpit(shop, [], false, { now, moreOpen: false });
   assert.match(withShop, /dashboard\.todayShopping</, 'Reichweite: die Einkaufszeile steht im Blatt');
@@ -830,7 +837,7 @@ test('R14 P2: Telefon-Anpassen blendet Groesse und Optionen aus - sie werden dor
 test('R14: am Desktop traegt die Uebersicht "+ Neu" als angedockte Pille mit demselben Menue', () => withStage(false, () => {
   const desk = { ...globalThis.window, matchMedia: (q) => ({ matches: /min-width:\s*1024px/.test(q), media: q }) };
   globalThis.window = desk;
-  const header = renderDashboardOverview({ display_name: 'Linda' }, false, null, {});
+  const header = renderDashboardOverview(/** @type {DashboardUser} */ (/** @type {Partial<DashboardUser>} */ ({ display_name: 'Linda' })), false, null, {});
   const pill = header.match(/<button\b[^>]*id="fab-main"[^>]*>[\s\S]*?<\/button>/)?.[0];
   assert.ok(pill, 'die Pille steht im Kopf');
   assert.match(pill, /class="page-fab btn btn--primary page-fab--docked/, 'dieselbe angedockte Form wie jedes Modul');
@@ -845,16 +852,16 @@ test('R14: am Desktop traegt die Uebersicht "+ Neu" als angedockte Pille mit dem
   }
   assert.match(header, /class="page-toolbar__actions dashboard-overview__new"/, 'der Slot, in den die Shell andockt');
   assert.equal(__test.renderFab(), '', 'kein schwebender Speed-Dial daneben');
-  const editing = renderDashboardOverview({ display_name: 'Linda' }, true, null, {});
+  const editing = renderDashboardOverview(/** @type {DashboardUser} */ (/** @type {Partial<DashboardUser>} */ ({ display_name: 'Linda' })), true, null, {});
   assert.doesNotMatch(editing, /id="fab-main"/, 'im Anpassen-Modus gibt es kein Anlegen');
   // Seit U2 reist der Gastgeber mit (user, refresh): das Blatt geht ueber der Uebersicht auf.
-  assert.match(dashboardSource, /function wireNewMenu\(container, signal, host = \{\}\)/);
+  assert.match(dashboardSource, /function wireNewMenu\(container(?:: \w+)?, signal(?:: \w+)?, host(?:: \w+)? = \{\}\)/);
   assert.match(dashboardSource, /wireNewMenu\(container, signal, \{ user, refresh: refreshAfterSheet \}\)/);
 }));
 
 test('R14: auf dem Telefon bleibt der Speed-Dial in der Kapsel', () => withStage(true, () => {
   assert.match(__test.renderFab(), /class="page-fab-group"/);
-  assert.doesNotMatch(renderDashboardOverview({ display_name: 'Linda' }, false, null, {}), /id="fab-main"/);
+  assert.doesNotMatch(renderDashboardOverview(/** @type {DashboardUser} */ (/** @type {Partial<DashboardUser>} */ ({ display_name: 'Linda' })), false, null, {}), /id="fab-main"/);
 }));
 
 // Critique 2026-10-16: jede Kachel fuehrt mit „Alle" zu ihrer Seite, nur die
@@ -878,8 +885,7 @@ test('Dashboard: ein Wort fuer den Kopf-Link, Onboarding-Karte als schwebende Ta
 // Knopf (mit Rueckfrage bei Aenderungen) und laesst offene Dialoge und Menues
 // ihr eigenes Esc behalten.
 test('R20: Esc beendet das Anpassen wie "Abbrechen", nicht an einem offenen Dialog vorbei', async () => {
-  const { readFileSync } = await import('node:fs');
-  const src = readFileSync(new URL('../public/pages/dashboard.js', import.meta.url), 'utf8');
+  const src = overviewBuildSource();
   const at = src.indexOf("if (event.key !== 'Escape' || event.defaultPrevented || !isCustomizing) return;");
   assert.ok(at > 0, 'kein Esc-Ausstieg aus dem Anpassen');
   const block = src.slice(src.lastIndexOf('if (isCustomizing) {', at), src.indexOf('}, { signal: signal });', at));
@@ -898,14 +904,14 @@ test('R20: Esc beendet das Anpassen wie "Abbrechen", nicht an einem offenen Dial
  * Gemessen im Browser (s1/probes/dash.mjs): Termin -> "/" mit Blatt. */
 test('R22 D3: ein Termin aus der Uebersicht oeffnet sein Blatt ueber ihr, die anderen Zeilen nennen ihr Objekt', async () => {
   const { readFileSync } = await import('node:fs');
-  const { eventLinkOf } = await import('../public/pages/dashboard.js');
+  const { eventLinkOf } = await import('../public/pages/dashboard/index.ts');
   assert.deepEqual(eventLinkOf('/calendar?open=7&date=2026-10-23'), { id: '7', date: '2026-10-23' });
   assert.deepEqual(eventLinkOf('/calendar?open=7'), { id: '7', date: null });
   assert.equal(eventLinkOf('/calendar?date=2026-10-23'), null, 'ein Tag ist kein Termin');
   assert.equal(eventLinkOf('/calendar?open=7.2026-10-23'), null, 'die Auswahl-Form der Agenda bleibt dem Kalender');
   assert.equal(eventLinkOf('/tasks?open=7'), null);
 
-  const dash = readFileSync(new URL('../public/pages/dashboard.js', import.meta.url), 'utf8');
+  const dash = overviewBuildSource();
   const wire = dash.slice(dash.indexOf('function wireLinks('), dash.indexOf('function reorderWidgetConfig('));
   assert.match(wire, /const eventLink = editing \? null : eventLinkOf\(el\.dataset\.route\);/);
   assert.match(wire, /\? \(\) => openEventFromOverview\(eventLink, el, \{ container, refresh, user, signal \}\)/, 'der Termin geht ueber das Blatt, nicht ueber navigate()');
@@ -923,9 +929,9 @@ test('R22 D3: ein Termin aus der Uebersicht oeffnet sein Blatt ueber ihr, die an
 
   const { TODAY_SHEET_SOURCES } = await import('../public/utils/today-sheet.js');
   const ctx = { todayKey: '2026-10-23', tomorrowKey: '2026-10-24', nowTime: '09:00', existing: [] };
-  const doses = TODAY_SHEET_SOURCES.find((s) => s.id === 'doses').collect({ health: { dosesTotal: 1, dosesTaken: 0, nextDose: { name: 'Eisen', time: '08:00' } } }, ctx);
+  const doses = /** @type {(typeof TODAY_SHEET_SOURCES)[number]} */ (TODAY_SHEET_SOURCES.find((s) => s.id === 'doses')).collect({ health: { dosesTotal: 1, dosesTaken: 0, nextDose: { name: 'Eisen', time: '08:00' } } }, ctx);
   assert.equal(doses[0].route, '/health/meds', 'die Dosis fuehrt in den Bereich, in dem eingenommen wird');
-  const birthdays = TODAY_SHEET_SOURCES.find((s) => s.id === 'birthdays').collect({ birthdays: [{ id: 4, name: 'Oma', days_until: 0 }] }, ctx);
+  const birthdays = /** @type {(typeof TODAY_SHEET_SOURCES)[number]} */ (TODAY_SHEET_SOURCES.find((s) => s.id === 'birthdays')).collect({ birthdays: [{ id: 4, name: 'Oma', days_until: 0 }] }, ctx);
   assert.equal(birthdays[0].route, '/birthdays?open=4', 'der Geburtstag nennt sich selbst');
 });
 
@@ -942,7 +948,7 @@ test('R22-F: ein Termin wird ueber der Uebersicht bearbeitet und geloescht, die 
   globalThis.ResizeObserver ??= class { observe() {} disconnect() {} };
   const priorYuvomi = globalThis.window.yuvomi;
   const navigated = [];
-  globalThis.window.yuvomi = { showToast: () => {}, navigate: (to) => navigated.push(to) };
+  globalThis.window.yuvomi = /** @type {YuvomiApi} */ (/** @type {Partial<YuvomiApi>} */ ({ showToast: () => {}, navigate: (to) => navigated.push(to) }));
   const event = { id: 7, title: 'Sportfest', start_datetime: '2026-10-23', end_datetime: '2026-10-23', all_day: 1, assigned_users: [], external_source: 'local' };
   const calls = [];
   let opened = null;
@@ -1010,7 +1016,7 @@ test('R22-F: ein Termin wird ueber der Uebersicht bearbeitet und geloescht, die 
   assert.match(save, /if \(reloadAfter && hosted\)/, 'und laedt keine Kalenderansicht, die nicht steht');
 
   // Welche Zeilen der Uebersicht ein Loeschen mitnimmt.
-  const { eventRowRemovedBy } = await import('../public/pages/dashboard.js');
+  const { eventRowRemovedBy } = await import('../public/pages/dashboard/index.ts');
   const row = (id, date) => ({ id: String(id), date });
   assert.equal(eventRowRemovedBy(row(7, '2026-10-23'), { eventId: 7, seriesId: 7, scope: 'all' }), true);
   assert.equal(eventRowRemovedBy(row(8, '2026-10-23'), { eventId: 7, seriesId: 7, scope: 'all' }), false, 'ein anderer Termin bleibt');
@@ -1045,22 +1051,22 @@ test('R22 D16: die Optionen einer ausgeblendeten Kachel stehen am Chip, in einem
 // Telefon-Anzeige: Reihenfolge und Sichtbarkeit kommen vom Telefon-Aufriss,
 // Optionen und Groesse bleiben die des Desktops (#2109).
 test('R14 P2: mergePhoneDisplayCfg haelt Desktop-Optionen, nimmt Reihenfolge und Sichtbarkeit vom Telefon', () => {
-  const desktop = [
+  const desktop = /** @type {WidgetConfig[]} */ (/** @type {Partial<WidgetConfig>[]} */ ([
     { id: 'calendar', visible: true,  order: 0, size: '1x2', limit: 5 },
     { id: 'tasks',    visible: true,  order: 1, size: '1x1', filter: 'mine' },
     { id: 'weather',  visible: false, order: 2, size: '1x1' },
-  ];
-  const phone = [
+  ]));
+  const phone = /** @type {WidgetConfig[]} */ (/** @type {Partial<WidgetConfig>[]} */ ([
     { id: 'tasks',    visible: true,  order: 0 },
     { id: 'calendar', visible: false, order: 1 },
     { id: 'weather',  visible: true,  order: 2 },
-  ];
+  ]));
   const merged = mergePhoneDisplayCfg(desktop, phone);
-  const byId = (id) => merged.find((w) => w.id === id);
+  const byId = (id) => /** @type {WidgetConfig & { limit?: number; filter?: string }} */ (merged.find((w) => w.id === id));
 
   // Reihenfolge und Sichtbarkeit kommen vom Telefon
-  assert.equal(merged[0].id, 'tasks',    'Telefon-Reihenfolge: tasks zuerst');
-  assert.equal(merged[1].id, 'calendar', 'Telefon-Reihenfolge: calendar zweiter');
+  assert.equal(/** @type {WidgetConfig} */ (merged[0]).id, 'tasks',    'Telefon-Reihenfolge: tasks zuerst');
+  assert.equal(/** @type {WidgetConfig} */ (merged[1]).id, 'calendar', 'Telefon-Reihenfolge: calendar zweiter');
   assert.equal(byId('calendar').visible, false, 'Sichtbarkeit vom Telefon: calendar ausgeblendet');
   assert.equal(byId('weather').visible,  true,  'Sichtbarkeit vom Telefon: weather eingeblendet');
 
@@ -1130,12 +1136,12 @@ test('U10: am Finger oeffnet EIN Tipp die Optionen - der direkte Knopf statt des
   const dashboardCss = await readFile(new URL('../public/styles/dashboard.css', import.meta.url), 'utf8');
   const visible = (html) => html.replace(/<template[\s\S]*?<\/template>/g, '');
   const direct = (html) => [...visible(html).matchAll(/<button type="button" class="widget-edit-controls__options widget-edit-controls__options--direct" data-widget-options="([^"]+)"\s+aria-label="([^"]+)"/g)];
-  const withOptions = __test.renderWidgetCustomizeControls({ id: 'calendar', size: '1x1' }, 1, 3);
+  const withOptions = __test.renderWidgetCustomizeControls(/** @type {WidgetConfig} */ (/** @type {Partial<WidgetConfig>} */ ({ id: 'calendar', size: '1x1' })), 1, 3);
   const [hit] = direct(withOptions);
   assert.ok(hit, 'eine Kachel mit Optionen traegt den direkten Knopf - ausserhalb des Menues, also ohne Oeffnen erreichbar');
   assert.equal(hit[1], 'calendar', 'er nennt seine Kachel - derselbe Handler wie der Menue-Eintrag ([data-widget-options])');
   assert.match(hit[2], /dashboard\.optionsFor/, 'derselbe Name wie der Eintrag im Menue');
-  assert.equal(direct(__test.renderWidgetCustomizeControls({ id: 'birthdays', size: '1x1' }, 1, 3)).length, 0,
+  assert.equal(direct(__test.renderWidgetCustomizeControls(/** @type {WidgetConfig} */ (/** @type {Partial<WidgetConfig>} */ ({ id: 'birthdays', size: '1x1' })), 1, 3)).length, 0,
     'ohne Optionen kein Knopf - er oeffnete nichts');
   assert.match(withOptions, /class="widget-edit-controls__menu"/, 'das Menue bleibt im Markup: am Zeiger ist es der Weg zu Nach vorn/hinten');
 
@@ -1183,7 +1189,7 @@ test('U7: ein Eintrag aus dem Menue ordnet ueber denselben Weg wie Hoch/Runter u
   const click = wiring.slice(wiring.indexOf("shell.addEventListener('click', (event) => {"));
   assert.match(click.slice(0, 700), /if \(btn\.matches\('\.popover-menu \[data-widget-move\]'\)\) moveFromMenu\(btn\);\s*else if \(btn\.matches\('\[data-widget-move\]'\)\) move\(btn\);/,
     'der Menue-Eintrag hat seinen eigenen Weg (Fokus), vor dem Knopf');
-  const fromMenu = wiring.slice(wiring.indexOf('const moveFromMenu = (item) => {'), wiring.indexOf('\n    };\n', wiring.indexOf('const moveFromMenu = (item) => {')));
+  const fromMenu = wiring.slice(wiring.indexOf('const moveFromMenu = (item'), wiring.indexOf('\n    };\n', wiring.indexOf('const moveFromMenu = (item')));
   assert.match(fromMenu, /menu\?\.hidePopover\?\.\(\);/, 'das Menue schliesst');
   assert.match(fromMenu, /trigger\?\.focus\(\{ preventScroll: true \}\);[\s\S]*moveWidget\(item\.dataset\.widgetId, item\.dataset\.widgetMove\)/,
     'der Fokus geht VOR dem Umhaengen an den Ausloeser - arrangeChildren gibt ihn dann zurueck');
@@ -1222,7 +1228,7 @@ test('DW p7: openEventById leiht calendar.css fuer sein Formular - mit dem Signa
   globalThis.window ??= {};
   globalThis.window.matchMedia ??= () => ({ matches: false, addEventListener() {}, removeEventListener() {} });
   const priorYuvomi = globalThis.window.yuvomi;
-  globalThis.window.yuvomi = { showToast: () => {}, navigate: () => {} };
+  globalThis.window.yuvomi = /** @type {YuvomiApi} */ (/** @type {Partial<YuvomiApi>} */ ({ showToast: () => {}, navigate: () => {} }));
   let opened = null;
   globalThis.__apiStub = {
     get: async (path) => {
@@ -1288,7 +1294,7 @@ test('DW p11: verlaesst man die Uebersicht, waehrend ein Anlegen-Blatt laedt, ge
   globalThis.window ??= {};
   globalThis.window.matchMedia ??= () => ({ matches: false, addEventListener() {}, removeEventListener() {} });
   const priorYuvomi = globalThis.window.yuvomi;
-  globalThis.window.yuvomi = { showToast: () => {}, navigate: () => {} };
+  globalThis.window.yuvomi = /** @type {YuvomiApi} */ (/** @type {Partial<YuvomiApi>} */ ({ showToast: () => {}, navigate: () => {} }));
   globalThis.__apiStub = {
     get: async (path) => {
       // /tasks/meta/options antwortet ohne data-Huelle (ensureAwayMeta).
@@ -1356,7 +1362,7 @@ test('Review p11 (B7): openNewTask uebernimmt tasks_default_target, ohne dass di
   globalThis.window ??= {};
   globalThis.window.matchMedia ??= () => ({ matches: false, addEventListener() {}, removeEventListener() {} });
   const priorYuvomi = globalThis.window.yuvomi;
-  globalThis.window.yuvomi = { showToast: () => {}, navigate: () => {} };
+  globalThis.window.yuvomi = /** @type {YuvomiApi} */ (/** @type {Partial<YuvomiApi>} */ ({ showToast: () => {}, navigate: () => {} }));
   const target = 'caldav:3|https://dav.example/lists/family/';
   globalThis.__apiStub = {
     get: async (path) => {
@@ -1440,9 +1446,9 @@ test('R24: die Rundgang-Karte haengt an der Seite des Rings, die Platz hat', () 
 
 test('R24: der Rundgang setzt nach einem Tipp keinen Ring - der Titel nimmt den Fokus', () => {
   const src = dashboardSource;
-  const fn = src.slice(src.indexOf('function focusStep(button)'), src.indexOf('let finished = false;'));
+  const fn = src.slice(src.search(/function focusStep\(button(?:: [^)]+)?\)/), src.indexOf('let finished = false;'));
   assert.match(fn, /if \(lastInputWasKeyboard\(\) && !touch\) \{ button\?\.focus\(\); return; \}/);
-  assert.match(fn, /querySelector\('\.onboarding-title'\)\?\.focus\(\{ preventScroll: true \}\)/);
+  assert.match(fn, /querySelector(?:<\w+>)?\('\.onboarding-title'\)\?\.focus\(\{ preventScroll: true \}\)/);
   assert.doesNotMatch(src, /next\?\.focus\(\);/, 'kein Fokus an "Weiter" am Zeiger vorbei');
-  assert.match(src, /setTimeout\(\(\) => focusStep\(stepEl\.querySelector\('\.btn--primary'\)\), 50\);/);
+  assert.match(src, /setTimeout\(\(\) => focusStep\(stepEl\.querySelector(?:<\w+>)?\('\.btn--primary'\)\), 50\);/);
 });

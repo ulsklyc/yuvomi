@@ -26,6 +26,7 @@ import {
   matchChecklistLine,
   splitKeepingLineEndings,
 } from '../public/shared/markdown-checklist.js';
+import { pageSource } from './page-files.js';
 
 // --------------------------------------------------------------------------
 // Die geteilte Regel
@@ -172,7 +173,7 @@ test('der Renderer maskiert auch im interaktiven Modus', () => {
 // --------------------------------------------------------------------------
 
 test('das Dashboard rendert Notizen NICHT interaktiv', async () => {
-  const src = await readFile(new URL('../public/pages/dashboard.js', import.meta.url), 'utf8');
+  const src = pageSource('dashboard');
   const call = src.match(/renderMarkdownLight\([^)]*\)/g) ?? [];
   assert.ok(call.length > 0, 'das Dashboard rendert Notizen');
   for (const c of call) {

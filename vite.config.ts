@@ -80,7 +80,7 @@ export default defineConfig(async ({ command }): Promise<UserConfig> => ({
     nonModuleTagsPlugin(),
     facadesPlugin(publicDir),
     staticCopyPlugin(publicDir),
-    indexHtmlPlugin(publicDir, 'pages/dashboard.js'),
+    indexHtmlPlugin(publicDir, 'pages/dashboard/index.ts'),
     moduleListPlugin(repoRoot),
     serviceWorkerPlugin(repoRoot, publicDir),
     noticesPlugin(repoRoot),

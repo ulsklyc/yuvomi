@@ -9,6 +9,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
+import { pageSource } from './page-files.js';
 
 const LOCALE_DIR = new URL('../public/locales/', import.meta.url);
 const localeFile = (locale) => JSON.parse(readFileSync(new URL(`${locale}.json`, LOCALE_DIR), 'utf8'));
@@ -721,7 +722,7 @@ test('Vorrat und Uebersicht setzen die Menge ueber den flektierenden Helfer', ()
     return src.slice(at, src.indexOf('\n}\n', at));
   };
   const pantry = strip(readFileSync(new URL('../public/pages/pantry.js', import.meta.url), 'utf8'));
-  const dashboard = strip(readFileSync(new URL('../public/pages/dashboard.js', import.meta.url), 'utf8'));
+  const dashboard = strip(pageSource('dashboard'));
   for (const [src, fn, file] of [[pantry, 'quantityText', 'pantry.js'], [pantry, 'shortfallText', 'pantry.js'],
     [dashboard, 'pantryQuantityText', 'dashboard.js']]) {
     const own = body(src, fn);

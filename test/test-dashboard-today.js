@@ -30,6 +30,7 @@ import http from 'node:http';
 import { register } from 'node:module';
 import { readFileSync, readdirSync } from 'node:fs';
 import Database from 'better-sqlite3-multiple-ciphers';
+import { overviewBuildSource } from './page-files.js';
 
 register('./test-browser-loader.mjs', import.meta.url);
 
@@ -316,8 +317,12 @@ test('#1457: /calendar/upcoming und MCP (ohne fromToday) bleiben „ab jetzt"', 
 // --- dieselben Termine im Browser: Kachel, Tagesprogramm, Familienkarte ---
 
 const tz = await import('/shared/timezone.js');
-const { __test: dash } = await import('../public/pages/dashboard.js');
+const { __test: dash } = await import('../public/pages/dashboard/index.ts');
 const { setPermissions, clearPermissions } = await import('../public/permissions.js');
+
+/** @typedef {import('../public/pages/dashboard/state.ts').OverviewTask} OverviewTask */
+/** @typedef {import('../public/pages/dashboard/state.ts').OverviewMember} OverviewMember */
+/** @typedef {import('../public/pages/dashboard/state.ts').OverviewMeal} OverviewMeal */
 
 function inBrowser(iso, zone, fn) {
   return async () => {
@@ -483,7 +488,7 @@ test('#1449 Browser: endet ein Termin der Familienkarte, baut der Minutentakt ne
 // belegt, dass der Renderer liest, was der Test ihm hinlegt.
 
 const { moduleIconHTML } = await import('/nav-icons.js');
-const wallTask = (title, extra = {}) => ({ id: 1, title, due_date: '2026-09-24', due_time: '18:00', status: 'open', assigned_users: [], ...extra });
+const wallTask = (title, extra = {}) => /** @type {OverviewTask} */ (/** @type {Partial<OverviewTask>} */ ({ id: 1, title, due_date: '2026-09-24', due_time: '18:00', status: 'open', assigned_users: [], ...extra }));
 
 function onTheWall(iso, zone, fn) {
   return async () => {
@@ -635,8 +640,8 @@ test('#1829 Heute wichtig: Aufgabe und Sammelzeile behalten das Modulzeichen',
   }));
 
 test('#1828 Wand: auch eine Aufgabe fuer zwei zaehlt bei beiden', onTheWall(THU_14_BERLIN, 'Europe/Berlin', () => {
-  const anna = { id: 8, display_name: 'Anna', avatar_color: '#7C3AED' };
-  const leo = { id: 7, display_name: 'Leo', avatar_color: '#FF9500' };
+  const anna = /** @type {OverviewMember} */ (/** @type {Partial<OverviewMember>} */ ({ id: 8, display_name: 'Anna', avatar_color: '#7C3AED' }));
+  const leo = /** @type {OverviewMember} */ (/** @type {Partial<OverviewMember>} */ ({ id: 7, display_name: 'Leo', avatar_color: '#FF9500' }));
   // Seit #1817 zaehlt die Wand die Aufgaben einer Person aus `wallTasks`, nicht
   // mehr aus den (gekappten) Programmzeilen: der Server liefert je zugewiesener
   // Person einen Eintrag (test:wall-tasks, "mehrere Zugewiesene"). Die
@@ -680,7 +685,7 @@ function inProcessZone(processZone, fn) {
   };
 }
 
-const dueToday = (id, title, dueTime) => ({ id, title, due_date: '2026-09-24', due_time: dueTime, status: 'open', assigned_users: [] });
+const dueToday = (id, title, dueTime) => /** @type {OverviewTask} */ (/** @type {Partial<OverviewTask>} */ ({ id, title, due_date: '2026-09-24', due_time: dueTime, status: 'open', assigned_users: [] }));
 function todayUntil(row) {
   const m = /^dashboard\.todayUntil(\{.*\})$/.exec(row?.timeLabel ?? '');
   assert.ok(m, `Zeile ohne „heute bis": ${row?.timeLabel}`);
@@ -928,16 +933,16 @@ test('#1698 Wand: Beginn UND Ende gehen durch den echten Formatierer (12-Stunden
 // 6. Kinder-Standards (R20): eigene Aufgaben zuerst, Punkte vor Budget
 // --------------------------------------------------------------------------
 
-const KIND = { id: 3, family_role: 'child', display_name: 'Emma' };
-const MAMA = { id: 1, family_role: 'mom', display_name: 'Linda' };
-const assigned = (task, ...people) => ({ ...task, assigned_users: people.map((p) => ({ id: p.id, display_name: p.display_name })) });
-const childTasks = () => [
+const KIND = /** @type {OverviewMember} */ (/** @type {Partial<OverviewMember>} */ ({ id: 3, family_role: 'child', display_name: 'Emma' }));
+const MAMA = /** @type {OverviewMember} */ (/** @type {Partial<OverviewMember>} */ ({ id: 1, family_role: 'mom', display_name: 'Linda' }));
+const assigned = (task, ...people) => /** @type {OverviewTask} */ (/** @type {Partial<OverviewTask>} */ ({ ...task, assigned_users: people.map((p) => ({ id: p.id, display_name: p.display_name })) }));
+const childTasks = () => /** @type {OverviewTask[]} */ (/** @type {Partial<OverviewTask>[]} */ ([
   assigned({ id: 11, title: 'Steuer', due_date: '2026-09-23', status: 'open' }, MAMA),
   assigned({ id: 12, title: 'Arzt anrufen', due_date: '2026-09-23', status: 'open' }, MAMA),
   assigned({ id: 13, title: 'Zimmer aufraeumen', due_date: '2026-09-24', due_time: '17:00', status: 'open' }, KIND),
   { id: 14, title: 'Blumen giessen', due_date: '2026-09-24', status: 'open', assigned_users: [] },
   assigned({ id: 15, title: 'Hausaufgaben', due_date: '2026-09-23', status: 'open' }, KIND),
-];
+]));
 
 test('R20: ein Kind sieht im Heute-Blatt eigene und freie Aufgaben vor denen der Eltern',
   inProcessZone('Europe/Berlin', inBrowser(THU_10_BERLIN, 'Europe/Berlin', () => {
@@ -983,9 +988,10 @@ test('R20: die Seite setzt den Betrachter, den das Heute-Blatt fragt', () => {
   // Die Optionen oben reichen den Betrachter selbst herein; diese Zeile haelt
   // fest, dass der echte Aufrufer (render -> buildTodayCockpitModel ohne
   // `viewer`) ihn auch bekommt.
-  const src = readFileSync(new URL('../public/pages/dashboard.js', import.meta.url), 'utf8');
-  assert.match(src, /export async function render\([\s\S]{0,1500}?dashboardViewer = user \?\? null;/);
-  assert.match(src, /viewer = dashboardViewer,\n\} = \{\}\) \{/, 'buildTodayCockpitModel faellt auf den gesetzten Betrachter zurueck');
+  const src = overviewBuildSource();
+  // render() starts its build in phase1 (dashboard/session/start.ts).
+  assert.match(src, /export function phase1\([\s\S]{0,1500}?overviewState\.viewer = user \?\? null;/);
+  assert.match(src, /viewer = overviewState\.viewer,\n\}(?:: \{[\s\S]{0,1500}?\n\})? = \{\}\) \{/, 'buildTodayCockpitModel faellt auf den gesetzten Betrachter zurueck');
   assert.match(src, /buildTodayProgram\(data, \{ includeTasks, includeCalendar, includeMeals, now, viewer \}\)/);
 });
 
@@ -995,8 +1001,8 @@ test('R20: die Seite setzt den Betrachter, den das Heute-Blatt fragt', () => {
 // Fussleiste hinter den Zellen. Der Einkauf steht weiter VOR dem Aufklapper.
 test('Entwurf „Heute wichtig": breit drei Zellen, der Einkauf zuletzt, „+N weitere" in der Fussleiste', inBrowser(THU_10_BERLIN, 'Europe/Berlin', () => {
   // Aufgaben mit Uhrzeit: Termine stehen auf der breiten Buehne in der Zeitleiste, nicht in der Liste.
-  const tasks = Array.from({ length: 9 }, (_, i) => ({ id: i + 1, title: `T${i + 1}`, due_date: '2026-09-24',
-    due_time: `${String(11 + i).padStart(2, '0')}:00`, status: 'open', assigned_users: [] }));
+  const tasks = /** @type {OverviewTask[]} */ (/** @type {Partial<OverviewTask>[]} */ (Array.from({ length: 9 }, (_, i) => ({ id: i + 1, title: `T${i + 1}`, due_date: '2026-09-24',
+    due_time: `${String(11 + i).padStart(2, '0')}:00`, status: 'open', assigned_users: [] }))));
   const sheet = dash.renderTodayCockpit({ urgentTasks: tasks, users: [], shoppingOpenCount: 3 }, [], false, { now: new Date(), moreOpen: false });
   const strip = /<div class="today-cockpit__rows today-cockpit__rows--next" style="--today-next-cols:(\d)">([\s\S]*?)<\/div>\s*<div class="today-cockpit__foot">/.exec(sheet);
   assert.ok(strip, 'Vorbedingung: die Leiste „Als Naechstes" steht im Blatt, die Fussleiste folgt ihr');
@@ -1066,13 +1072,13 @@ test('R22 D16 + R23: die Anfrage folgt den Punkten - im Kindkonto wie in der Elt
 // Vergangenes zurueckgetreten statt verschwunden, ganztaegig nur in der Summe,
 // und die Leiste schweigt, wo sie Echo waere (sichtbare Termin-Kachel) oder
 // keinen Platz hat (Telefon). Das reine Layout prueft test:today-timeline.
-const TIMELINE_USERS = [
+const TIMELINE_USERS = /** @type {OverviewMember[]} */ (/** @type {Partial<OverviewMember>[]} */ ([
   { id: 1, display_name: 'Alex Johnson', avatar_color: '#0A84FF' },
   { id: 2, display_name: 'Linda Johnson', avatar_color: '#FF2D55' },
   { id: 3, display_name: 'Emma Johnson', avatar_color: '#BF5AF2' },
   { id: 4, display_name: 'Leo Johnson', avatar_color: '#FF9500' },
-];
-const person = (id) => ({ id, display_name: TIMELINE_USERS.find((u) => u.id === id).display_name, color: '#0A84FF' });
+]));
+const person = (id) => ({ id, display_name: /** @type {OverviewMember} */ (TIMELINE_USERS.find((u) => u.id === id)).display_name, color: '#0A84FF' });
 const timelineDay = () => ({
   upcomingEvents: [
     ev(11, 'Zahnarzt', '2026-09-24T08:30', '2026-09-24T09:30', { assigned_users: [person(1)] }),
@@ -1086,7 +1092,7 @@ const timelineDay = () => ({
     ev(12, 'Schule', '2026-09-24T08:00', '2026-09-24T13:00', { assigned_users: [person(3)] }),
     ev(15, 'Fussball', '2026-09-24T16:00', '2026-09-24T17:30', { assigned_users: [person(4)] }),
   ],
-  urgentTasks: [{ id: 21, title: 'Stromrechnung', due_date: '2026-09-22', status: 'open', assigned_users: [] }],
+  urgentTasks: /** @type {OverviewTask[]} */ (/** @type {Partial<OverviewTask>[]} */ ([{ id: 21, title: 'Stromrechnung', due_date: '2026-09-22', status: 'open', assigned_users: [] }])),
   users: TIMELINE_USERS,
 });
 const { sharedSurname: realSharedSurname } = await import("../public/components/user-multi-select.js");
@@ -1125,7 +1131,7 @@ test('Heute-Blatt: keine Zeitleiste neben der Termin-Kachel, auf dem Telefon nur
   assert.ok(!withTile.includes('today-timeline'), 'die Leiste waere das Echo der Kachel');
   assert.ok(!withTile.includes('todaySummaryEventsAhead'), 'und die Termine zaehlt die Kachel');
   assert.match(withTile, /todaySummaryOverdue/, 'das Ueberfaellige spricht weiter, solange die Aufgaben im Blatt sprechen');
-  global.window.matchMedia = (query) => ({ matches: /max-width:\s*639px/.test(query), media: query });
+  global.window.matchMedia = (query) => /** @type {MediaQueryList} */ ({ matches: /max-width:\s*639px/.test(query), media: query });
   const phone = dash.renderTodayCockpit(timelineDay(), []);
   // Mobil die Kurzfassung des Entwurfs: Bild, ohne Knoepfe und ohne Text in
   // den Balken - die Termine bleiben Zeilen.
@@ -1194,7 +1200,7 @@ test('Entwurf „Heute wichtig": der Kopf steht mit Siegel und Summe in der Kart
 test('Critique 2026-10-26: das Abendessen ist ein Punkt, als Naechstes markiert, und steht nicht noch einmal im Streifen', inBrowser(THU_1805_BERLIN, 'Europe/Berlin', () => {
   const day = {
     ...timelineDay(),
-    todayMeals: [{ id: 9, meal_type: 'dinner', title: 'Lachs & Ofengemuese' }],
+    todayMeals: /** @type {OverviewMeal[]} */ (/** @type {Partial<OverviewMeal>[]} */ ([{ id: 9, meal_type: 'dinner', title: 'Lachs & Ofengemuese' }])),
   };
   const sheet = dash.renderTodayCockpit(day, []);
   const meal = /<button type="button" class="([^"]*)" data-timeline-event="meal-9"([^>]*)>([\s\S]*?)<\/button>/.exec(sheet);
@@ -1266,11 +1272,11 @@ const busyAfternoon = () => ({
     // Hinter dem Deckel der Kachel: nur die Familienliste kennt ihn.
     ev(45, 'Filmabend', '2026-09-24T20:00', '2026-09-24T22:00', { assigned_users: [person(4)] }),
   ],
-  todayMeals: [
+  todayMeals: /** @type {OverviewMeal[]} */ (/** @type {Partial<OverviewMeal>[]} */ ([
     { id: 61, meal_type: 'lunch', title: 'Linsensuppe' },
     { id: 62, meal_type: 'snack', title: 'Apfelschnitze' },
     { id: 63, meal_type: 'dinner', title: 'Ofengemuese' },
-  ],
+  ])),
   myShiftsToday: [{ date_key: '2026-09-24', shift_type: { id: 7, name: 'Fruehschicht', short_code: 'F', start_time: '06:00', end_time: '14:00' } }],
   urgentTasks: [],
   users: TIMELINE_USERS,
@@ -1278,7 +1284,7 @@ const busyAfternoon = () => ({
 const reachableText = (html) => html.slice(html.indexOf('class="today-cockpit__rows'));
 const eventRowIds = (html) => [...html.matchAll(/data-object-kind="event" data-object-id="(\d+)"/g)].map((m) => Number(m[1]));
 const summaryEvents = (html) => Number(/todaySummaryEventsAhead\{&quot;count&quot;:(\d+)\}/.exec(html)?.[1] ?? 0);
-const onPhone = () => { global.window.matchMedia = (query) => ({ matches: /max-width:\s*639px/.test(query), media: query }); };
+const onPhone = () => { global.window.matchMedia = (query) => /** @type {MediaQueryList} */ ({ matches: /max-width:\s*639px/.test(query), media: query }); };
 
 for (const stage of ['compact', 'phone']) {
   test(`D1 (${stage}): die Zeilen kommen aus der Leiste - Kommendes als Text, Vergangenes nicht`, inBrowser(THU_1430_BERLIN, 'Europe/Berlin', () => {
@@ -1624,7 +1630,7 @@ test('Lauf 2, P2: die Zeile gleitet auf und zu wie „+N weitere"; der Wechsel b
 }));
 
 test('Lauf 2, P2: die aufgeklappte Zeile nennt Beginn - Ende; der Punkt nur seinen Beginn; die Zeit steht am Titel', inBrowser(THU_1805_BERLIN, 'Europe/Berlin', () => {
-  const day = { ...timelineDay(), todayMeals: [{ id: 9, meal_type: 'dinner', title: 'Lachs' }] };
+  const day = { ...timelineDay(), todayMeals: /** @type {OverviewMeal[]} */ (/** @type {Partial<OverviewMeal>[]} */ ([{ id: 9, meal_type: 'dinner', title: 'Lachs' }])) };
   const sheet = dash.renderTodayCockpit(day, []);
   const detail = (key) => new RegExp(`data-timeline-detail="${key}"[^>]*>([\\s\\S]*?)</(?:a|button)>`).exec(sheet)?.[1] ?? '';
   assert.match(detail('14@2026-09-24T20:15'), /today-cockpit-card__time">2026-09-24T20:15 - 2026-09-24T22:00</, 'der Filmabend: 20:15 - 22:00');
@@ -1885,8 +1891,8 @@ for (const stage of ['compact', 'phone']) {
 }
 
 test('D3: breit bleibt „+N weitere" rechts im Fuss; die Zeile hat Zielhoehe und die Titelkante', inBrowser(THU_1430_BERLIN, 'Europe/Berlin', () => {
-  const tasks = Array.from({ length: 9 }, (_, i) => ({ id: i + 1, title: `T${i + 1}`, due_date: '2026-09-24',
-    due_time: `${String(15 + (i % 6)).padStart(2, '0')}:00`, status: 'open', assigned_users: [] }));
+  const tasks = /** @type {OverviewTask[]} */ (/** @type {Partial<OverviewTask>[]} */ (Array.from({ length: 9 }, (_, i) => ({ id: i + 1, title: `T${i + 1}`, due_date: '2026-09-24',
+    due_time: `${String(15 + (i % 6)).padStart(2, '0')}:00`, status: 'open', assigned_users: [] }))));
   const sheet = dash.renderTodayCockpit({ urgentTasks: tasks, users: [] }, [], false, { stage: 'wide' });
   assert.match(sheet, /<div class="today-cockpit__foot">\s*<a href="\/tasks\?due=today" class="today-cockpit__more today-cockpit__more--link" data-route=/, 'breit unveraendert im Fuss');
   assert.ok(!sheet.includes('today-cockpit__more--row'));
@@ -1980,12 +1986,12 @@ const rushHour = (extra = {}) => ({
     ev(54, 'Filmabend', '2026-09-24T20:00', '2026-09-24T22:00'),
   ],
   familyEvents: [ev(55, 'Zahnarzt', '2026-09-24T08:30', '2026-09-24T09:30', { assigned_users: [person(1)] })],
-  todayMeals: [{ id: 63, meal_type: 'dinner', title: 'Ofengemuese' }],
-  urgentTasks: [
+  todayMeals: /** @type {OverviewMeal[]} */ (/** @type {Partial<OverviewMeal>[]} */ ([{ id: 63, meal_type: 'dinner', title: 'Ofengemuese' }])),
+  urgentTasks: /** @type {OverviewTask[]} */ (/** @type {Partial<OverviewTask>[]} */ ([
     { id: 21, title: 'Stromrechnung', due_date: '2026-09-22', status: 'open', assigned_users: [] },
     { id: 22, title: 'Formular', due_date: '2026-09-24', status: 'open', assigned_users: [] },
     { id: 23, title: 'Pfand', due_date: '2026-09-24', due_time: '18:00', status: 'open', assigned_users: [] },
-  ],
+  ])),
   health: { dosesTotal: 1, dosesTaken: 0, nextDose: { name: 'Eisen', time: '18:00' } },
   users: TIMELINE_USERS,
   ...extra,
@@ -2086,7 +2092,7 @@ test('R24: die Wand fuehrt mit der Leiste, wie das Cockpit', inBrowser(THU_1630_
   const titles = [...html.matchAll(/wall-row__title">([^<]*)</g)].map((m) => m[1]);
   assert.deepEqual(titles.slice(0, 4), LEAD_TITLES.slice(0, 4), `Ganztaegiges, dann nach Uhrzeit: ${titles}`);
   assert.ok(!titles.includes('Stromrechnung'), 'eine offene Aufgabe verdraengt keinen Termin des Tages');
-  const src = readFileSync(new URL('../public/pages/dashboard.js', import.meta.url), 'utf8');
+  const src = overviewBuildSource();
   const calls = [...src.matchAll(/buildTodayCockpitModel\(data, \[\], \{[^}]*\}\)/g)].map((m) => m[0]);
   assert.ok(calls.length >= 3 && calls.every((call) => call.includes('...wallTimelineOptions(data, now)')),
     `jeder Aufruf der Wand rechnet mit der Leiste (Deckel, Leiter, Abgabe): ${calls.length}`);
@@ -2113,8 +2119,10 @@ test('D6: der Telefon-Fit rechnet die Ueberschrift mit, sobald der Deckel ueber 
   // Verdrahtet: das Blatt nennt die Zahl der Leiste, die Messung reicht sie samt Hoehe weiter.
   onPhone();
   assert.match(dash.renderTodayCockpit(rushHour(), [], false, { stage: 'phone' }), /data-program-lead="5"/);
-  const src = readFileSync(new URL('../public/pages/dashboard.js', import.meta.url), 'utf8');
-  const measure = src.slice(src.indexOf('function measurePhoneProgram'), src.indexOf('function refitTodayStage'));
+  const src = overviewBuildSource();
+  // Bis zur naechsten Funktion: welche das ist, haengt am Schnitt der Dateien.
+  const measureAt = src.indexOf('function measurePhoneProgram');
+  const measure = src.slice(measureAt, src.slice(measureAt + 1).search(/\n(?:export )?(?:async )?function /) + measureAt + 1);
   assert.match(measure, /section\.dataset\.programLead/);
   assert.match(measure, /\.today-cockpit__also--row/);
   assert.match(measure, /const geometry = \{[\s\S]*?\blead,\s*divider,\s*\};/);

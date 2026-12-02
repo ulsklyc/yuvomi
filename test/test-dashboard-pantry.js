@@ -31,6 +31,7 @@ import { readFileSync } from 'node:fs';
 import http from 'node:http';
 import { register } from 'node:module';
 import Database from 'better-sqlite3-multiple-ciphers';
+import { overviewBuildSource } from './page-files.js';
 
 register('./test-browser-loader.mjs', import.meta.url);
 
@@ -40,10 +41,12 @@ process.env.SESSION_SECRET = 'dashboard-pantry-test-secret';
 const widgets = await import('../public/utils/dashboard-widgets.js');
 const { PERMISSION_WIDGETS, resolvePermissions, buildSessionModuleAccess } = await import('../server/authorize/index.ts');
 const { EXPIRY_SOON_DAYS, pantryFilterFromSearch } = await import('../public/utils/pantry-status.js');
-const { __test } = await import('../public/pages/dashboard.js');
+const { __test } = await import('../public/pages/dashboard/index.ts');
 const { renderPantryWidget, listRowCap } = __test;
 
 const src = (path) => readFileSync(new URL(path, import.meta.url), 'utf8');
+
+/** @typedef {import('../public/pages/dashboard/state.ts').OverviewData} OverviewData */
 
 // --------------------------------------------------------------------------
 // 1. Registrierung
@@ -80,8 +83,8 @@ test('Registrierung: Rechte hängen am Modul pantry', () => {
 });
 
 test('Registrierung: Modulschalter, Dispatch, Beschriftung und Ton sind verdrahtet', () => {
-  const page = src('../public/pages/dashboard.js');
-  assert.match(page, /const MODULE_FOR_WIDGET = \{[^}]*\bpantry: 'pantry'/,
+  const page = overviewBuildSource();
+  assert.match(page, /const MODULE_FOR_WIDGET(?:: [^=]+)? = \{[^}]*\bpantry: 'pantry'/,
     'MODULE_FOR_WIDGET: ein abgeschalteter Vorrat muss die Kachel aus Raster UND Tray nehmen');
   assert.match(page, /pantry: \(size\) => renderPantryWidget\(data\.pantryExpiring, size\)/,
     'widgetById muss die Kachel mit ihrer Größe rendern, sonst greift der Zeilendeckel nicht');
@@ -499,7 +502,7 @@ const sheetRows = (model) => model.rows.filter((row) => row.kind === 'pantry');
 
 test('Heute-Blatt: was heute abläuft, steht als eine Zeile im Blatt und hält die Coda auf', () => withSheet({}, () => {
   const model = __test.buildTodayCockpitModel(
-    { birthdays: birthdayToday, pantryExpiring: expiringToday(['Milch', 'Joghurt']) }, [],
+    /** @type {OverviewData} */ ({ birthdays: birthdayToday, pantryExpiring: expiringToday(['Milch', 'Joghurt']) }), [],
   );
   const rows = sheetRows(model);
   assert.equal(rows.length, 1, `zwei Chargen von heute sind eine Zeile, erhalten: ${model.rows.map((r) => r.kind)}`);
@@ -509,22 +512,22 @@ test('Heute-Blatt: was heute abläuft, steht als eine Zeile im Blatt und hält d
   assert.match(rows[0].route, /^\/pantry\?filter=soon$/, 'die Zeile öffnet den Vorrat mit dem passenden Filter');
   assert.equal(model.coda, null, 'solange heute etwas abläuft, keine Entwarnung');
 
-  const nothing = __test.buildTodayCockpitModel({ birthdays: birthdayToday, pantryExpiring: expiringToday([]) }, []);
+  const nothing = __test.buildTodayCockpitModel(/** @type {OverviewData} */ ({ birthdays: birthdayToday, pantryExpiring: expiringToday([]) }), []);
   assert.equal(sheetRows(nothing).length, 0);
   assert.match(String(nothing.coda), /todayNothingElse/, 'Gegenprobe: ohne Ablauf fällt die Coda');
 }));
 
 test('Heute-Blatt: mehr als die gelieferten Chargen - der Rest steht als Zahl da', () => withSheet({}, () => {
-  const model = __test.buildTodayCockpitModel({ pantryExpiring: expiringToday(['A', 'B', 'C', 'D', 'E'], 7) }, []);
+  const model = __test.buildTodayCockpitModel(/** @type {OverviewData} */ ({ pantryExpiring: expiringToday(['A', 'B', 'C', 'D', 'E'], 7) }), []);
   assert.match(sheetRows(model)[0].title, /pantryExpiringMore.*"count":2/, 'todayCount ist ungedeckelt, die Liste nicht');
 }));
 
 test('Heute-Blatt: Kein-Echo gegen die Vorrats-Kachel, Rechte und Modulschalter', () => {
-  const data = { pantryExpiring: expiringToday(['Milch']) };
+  const data = /** @type {OverviewData} */ ({ pantryExpiring: expiringToday(['Milch']) });
   withSheet({}, () => {
-    const beside = __test.buildTodayCockpitModel(data, [{ id: 'pantry', visible: true, size: '1x2' }]);
+    const beside = __test.buildTodayCockpitModel(data, /** @type {(import('../public/pages/dashboard/today/cockpit-model.ts').WidgetEntry & { size: string })[]} */ ([{ id: 'pantry', visible: true, size: '1x2' }]));
     assert.equal(sheetRows(beside).length, 0, 'neben der sichtbaren Kachel keine zweite Zeile');
-    const hiddenTile = __test.buildTodayCockpitModel(data, [{ id: 'pantry', visible: false, size: '1x2' }]);
+    const hiddenTile = __test.buildTodayCockpitModel(data, /** @type {(import('../public/pages/dashboard/today/cockpit-model.ts').WidgetEntry & { size: string })[]} */ ([{ id: 'pantry', visible: false, size: '1x2' }]));
     assert.equal(sheetRows(hiddenTile).length, 1, 'ausgeblendete Kachel: das Blatt spricht');
   });
   withSheet({ modules: { pantry: 'none' } }, () => {
@@ -543,7 +546,7 @@ test('Heute-Blatt: Kein-Echo gegen die Vorrats-Kachel, Rechte und Modulschalter'
     global.window = prevWindow;
   }
   withSheet({}, () => {
-    assert.equal(sheetRows(__test.buildTodayCockpitModel({ pantryExpiring: null }, [])).length, 0,
+    assert.equal(sheetRows(__test.buildTodayCockpitModel(/** @type {OverviewData} */ ({ pantryExpiring: null }), [])).length, 0,
       'ein Ladefehler (null) ist keine Zeile');
   });
 });

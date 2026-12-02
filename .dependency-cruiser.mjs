@@ -116,10 +116,10 @@ export default {
   forbidden: [
     {
       name: 'no-circular',
-      comment: 'A cycle makes load order matter and blocks every later cut of a module.',
+      comment: 'A cycle makes load order matter and blocks every later cut of a module. A cycle made only of type-only imports is gone after type stripping and is allowed.',
       severity: 'error',
       from: {},
-      to: { circular: true },
+      to: { circular: true, viaOnly: { dependencyTypesNot: ['type-only'] } },
     },
     {
       name: 'lower-layers-not-to-routes',

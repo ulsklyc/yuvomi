@@ -67,7 +67,7 @@ const LOCALE = 'de';
  */
 export const PAGES = {
   dashboard: {
-    module: '/pages/dashboard.js',
+    module: '/pages/dashboard/index.js',
     style: '/styles/dashboard.css',
     states: {
       'admin': { role: 'admin' },
@@ -186,7 +186,7 @@ export async function drawState(spec, state, { systemFonts, styled = false } = {
       window.__goldenLastChange = performance.now();
       new MutationObserver(() => { window.__goldenLastChange = performance.now(); })
         .observe(document.body, { subtree: true, childList: true, attributes: true, characterData: true });
-      const ctx = await (${prepareRouterContext.toString()})('/api.js', '/i18n.js', '/shared/timezone.js');
+      const ctx = await (${prepareRouterContext.toString()})('/api.js', '/i18n.js', '/shared/timezone.js', ['/shell/navigation.js', '/shell/modules.js']);
       const mod = await import(${JSON.stringify(spec.module)});
       const root = document.getElementById('component-root');
       const controller = new AbortController();

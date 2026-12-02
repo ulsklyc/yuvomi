@@ -37,6 +37,7 @@ import test from 'node:test';
 
 import { eachRule } from './css-rules.js';
 import { withoutCommentsKeepingLines } from './source-text.js';
+import { pageSource as pageText, overviewBuildSource } from './page-files.js';
 
 const stylesDir = new URL('../public/styles/', import.meta.url);
 const indexHtml = readFileSync(new URL('../public/index.html', import.meta.url), 'utf8');
@@ -1635,7 +1636,7 @@ test('collapseRow: klappt die Zeile aus, mit der letzten Zeile die Gruppe - und 
  *     eine eigene Einzelloesung trug). Wer einen davon wieder direkt neu
  *     zeichnet, macht den Guard rot.
  */
-const pageSource = (name) => readFileSync(new URL(`../public/pages/${name}.js`, import.meta.url), 'utf8');
+const pageSource = (name) => pageText(name);
 
 test('Inhaltswechsel: Reiter, Zeitraeume und Bereiche tauschen ueber swapContent/swapPeriod', () => {
   const carriers = [
@@ -1840,7 +1841,7 @@ test('Kalender: das Filter-Popover ist das geteilte - Ein- und Ausgang aus layou
 });
 
 test('Erststart: die Karte steht, der Schritt wechselt ueber swapContent mit fester Hoehe', () => {
-  const dash = pageSource('dashboard');
+  const dash = overviewBuildSource();
   const fn = dash.slice(dash.indexOf('function showOnboarding('), dash.indexOf('function maybeHintCustomize('));
   assert.doesNotMatch(fn, /overlay\.replaceChildren\(\)/, 'die Karte wird nicht mehr je Schritt neu gebaut');
   // Seit R24 (G6-Rundgang-P3-1) ueber focusStep: Hauptknopf nach Tastatur, Titel nach Tipp.
@@ -2253,7 +2254,7 @@ test('DW-P3-11: der Speed-Dial der Uebersicht schliesst schneller, als er aufgeh
 // growBars: "eine gebaute Bewegung, die nie zu sehen ist"). Ein Balken der
 // Uebersicht bewegt sich nur, wenn dashboard.js ihn ueber growBars waechst.
 test('DW-P3-10: kein Balken der Uebersicht traegt eine Transition, die nie laeuft', () => {
-  const page = publicSource('pages/dashboard.js');
+  const page = overviewBuildSource();
   const grows = /growBars\(/.test(page);
   const bars = ['.shopping-widget-list__bar', '.budget-widget__share-saved', '.budget-widget__goal-fill', '.rewards-goal__fill', '.health-widget__bar-fill', '.cycle-widget__ring-arc', '.nutrition-widget__fill'];
   const stray = [];
@@ -2934,7 +2935,7 @@ test('R19: das Skelett blendet nach --duration-sm ein und schimmert nur mit tran
 });
 
 test('R19: die Uebersicht blendet vom Skelett zum Inhalt ueber swapContent', () => {
-  const src = readFileSync(new URL('../public/pages/dashboard.js', import.meta.url), 'utf8');
+  const src = overviewBuildSource();
   assert.match(src, /const fromSkeleton = Boolean\(shell\.querySelector\('\.widget-skeleton'\)\)\s*&& !document\.documentElement\.classList\.contains\('page-swapping'\);/);
   // Seit R21 (D5) misst der Rueckruf nach dem Zeichnen noch das Heute-Blatt
   // (measurePhoneProgram) - im selben Rueckruf, also unter derselben Blende.
@@ -3387,7 +3388,7 @@ test('easingToken reicht eine linear()-Kurve unveraendert durch', async () => {
 // laeuft auf --ease-out. Gelesen wird der CODE, nicht die Kommentare, die
 // den Befund erzaehlen.
 test('DW-P2-2: dashboard.js liest keine Glasfeder - ausser dem Blatt-Eintritt', () => {
-  const src = readFileSync(new URL('../public/pages/dashboard.js', import.meta.url), 'utf8');
+  const src = overviewBuildSource();
   const code = withoutCommentsKeepingLines(src);
   const offenders = code.split('\n')
     .map((line, i) => ({ line, at: i + 1 }))

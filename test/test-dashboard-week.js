@@ -46,7 +46,7 @@ const HOUSEHOLD = 'Europe/Berlin';
 /* Ueber DENSELBEN Spezifizierer, den dashboard.js benutzt - nur so trifft
  * `setDisplayTimeZone` den Zonen-Cache, aus dem die Seite liest. */
 const tz = await import('/shared/timezone.js');
-const { __test: dash } = await import('../public/pages/dashboard.js');
+const { __test: dash } = await import('../public/pages/dashboard/index.ts');
 // Tolerant geladen: fehlt das Modul, sollen die Tests EINZELN rot werden und
 // nicht die ganze Datei beim Import - sonst waere Teil 1 nie gegen den
 // unveraenderten Stand gelaufen.
@@ -68,25 +68,25 @@ test('Vorbedingung: Browser und Haushalt liegen in verschiedenen Zonen', () => {
 test('eventOccurrenceDateKey liest einen synchronisierten Termin in der Haushaltszone', () => {
   withHouseholdZone(() => {
     // 23:30 in Berlin (CEST) - in Tokio bereits 06:30 am 25.
-    assert.equal(dash.eventOccurrenceDateKey({ start_datetime: '2026-09-24T21:30:00Z' }), '2026-09-24');
+    assert.equal(dash.eventOccurrenceDateKey(/** @type {import('../public/pages/dashboard/state.ts').OverviewEvent} */ ({ start_datetime: '2026-09-24T21:30:00Z' })), '2026-09-24');
     // Mit Offset statt Z: dieselbe Frage, dieselbe Antwort.
-    assert.equal(dash.eventOccurrenceDateKey({ start_datetime: '2026-09-24T23:30:00+02:00' }), '2026-09-24');
+    assert.equal(dash.eventOccurrenceDateKey(/** @type {import('../public/pages/dashboard/state.ts').OverviewEvent} */ ({ start_datetime: '2026-09-24T23:30:00+02:00' })), '2026-09-24');
     // Zonenlose Wanduhrzeit ist bereits die Antwort und wird nur gelesen.
-    assert.equal(dash.eventOccurrenceDateKey({ start_datetime: '2026-09-24T23:30' }), '2026-09-24');
-    assert.equal(dash.eventOccurrenceDateKey({ start_datetime: '2026-09-24' }), '2026-09-24');
+    assert.equal(dash.eventOccurrenceDateKey(/** @type {import('../public/pages/dashboard/state.ts').OverviewEvent} */ ({ start_datetime: '2026-09-24T23:30' })), '2026-09-24');
+    assert.equal(dash.eventOccurrenceDateKey(/** @type {import('../public/pages/dashboard/state.ts').OverviewEvent} */ ({ start_datetime: '2026-09-24' })), '2026-09-24');
   });
 });
 
 test('calendarEventRoute verlinkt den Tag der Haushaltszone', () => {
   withHouseholdZone(() => {
-    const route = dash.calendarEventRoute({ id: 7, start_datetime: '2026-09-24T21:30:00Z' });
+    const route = dash.calendarEventRoute(/** @type {import('../public/pages/dashboard/state.ts').OverviewEvent} */ ({ id: 7, start_datetime: '2026-09-24T21:30:00Z' }));
     assert.equal(new URLSearchParams(route.split('?')[1]).get('date'), '2026-09-24');
   });
 });
 
 test('Ohne gesetzte Haushaltszone bleibt es beim Browser (Verhalten vor #829)', () => {
   tz.setDisplayTimeZone(null);
-  assert.equal(dash.eventOccurrenceDateKey({ start_datetime: '2026-09-24T21:30:00Z' }), '2026-09-25');
+  assert.equal(dash.eventOccurrenceDateKey(/** @type {import('../public/pages/dashboard/state.ts').OverviewEvent} */ ({ start_datetime: '2026-09-24T21:30:00Z' })), '2026-09-25');
 });
 
 // --------------------------------------------------------------------------
@@ -251,8 +251,8 @@ test('ein Termin erscheint als Punkt an seinem Tag und nennt sich im Tagesnamen'
   const html = withHouseholdZone(() => dash.renderCalendarWidget({
     upcomingEvents: [],
     weekEvents: [
-      { id: 1, title: 'Zahnarzt <b>', start_datetime: `${today}T14:00`, color: '#112233' },
-      { id: 2, title: 'Ferien', all_day: 1, start_datetime: today, end_datetime: today },
+      /** @type {import('../public/pages/dashboard/state.ts').OverviewEvent} */ ({ id: 1, title: 'Zahnarzt <b>', start_datetime: `${today}T14:00`, color: '#112233' }),
+      /** @type {import('../public/pages/dashboard/state.ts').OverviewEvent} */ ({ id: 2, title: 'Ferien', all_day: 1, start_datetime: today, end_datetime: today }),
     ],
   }, '2x1'));
   assert.match(html, /class="week-strip__dot"[^>]*style="--dot-color:#112233"/);

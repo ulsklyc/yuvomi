@@ -562,7 +562,7 @@ test('Hauspersonal: die Zeile einer Kraft', async () => {
 });
 
 test('Uebersicht: Familie, Geburtstage, Dienstplan, Belohnungen und Wandansicht', async () => {
-  const { __test: dashboard, renderUpcomingBirthdays } = await import('../public/pages/dashboard.js');
+  const { __test: dashboard, renderUpcomingBirthdays } = await import('../public/pages/dashboard/index.ts');
   const user = { id: 1, display_name: MINSU, avatar_color: '#34C759' };
 
   assertShows(dashboard.renderFamilyWidget([user, { id: 2, display_name: 'Anna Maria Schmidt' }], { upcomingEvents: [] }), '민수', 'Familie');
@@ -578,7 +578,7 @@ test('Uebersicht: Familie, Geburtstage, Dienstplan, Belohnungen und Wandansicht'
   }, '2x2');
   assertShows(rewards, '민수', 'Belohnungen');
 
-  const wall = dashboard.renderWallWho({ users: [user] }, { allRows: [{ who: { id: 1 } }] });
+  const wall = dashboard.renderWallWho({ users: /** @type {import('../public/pages/dashboard/state.ts').OverviewMember[]} */ ([user]) }, /** @type {import('../public/pages/dashboard/wall/program.ts').WallModel} */ ({ allRows: [/** @type {import('../public/pages/dashboard/today/program.ts').TodayRow} */ ({ who: /** @type {import('../public/pages/dashboard/state.ts').OverviewMember} */ ({ id: 1 }) })] }));
   assertShows(wall, '민수', 'Wandansicht');
 });
 
@@ -696,7 +696,7 @@ test('mit Haushalt: JEDER Aufrufer zeigt fuer Linda LI und fuer Leo LE', async (
   const { __test: birthdays } = await import('../public/pages/birthdays.js');
   const { __test: rewards } = await import('../public/pages/rewards.js');
   const { __test: hk } = await import('../public/pages/housekeeping.js');
-  const { __test: dashboard, renderUpcomingBirthdays } = await import('../public/pages/dashboard.js');
+  const { __test: dashboard, renderUpcomingBirthdays } = await import('../public/pages/dashboard/index.ts');
 
   const withState = (state, patch, run) => {
     const before = Object.fromEntries(Object.keys(patch).map((key) => [key, state[key]]));
@@ -740,7 +740,7 @@ test('mit Haushalt: JEDER Aufrufer zeigt fuer Linda LI und fuer Leo LE', async (
     'Uebersicht Belohnungen': (name) => dashboard.renderRewardsWidget({
       view: 'household', me: 99, standings: [{ id: 1, display_name: name, avatar_color: '#34C759', balance: 10 }], catalog: [], recent: [],
     }, '2x2'),
-    'Uebersicht Wandansicht': (name) => dashboard.renderWallWho({ users: [person(name)] }, { allRows: [{ who: { id: 1 } }] }),
+    'Uebersicht Wandansicht': (name) => dashboard.renderWallWho({ users: /** @type {import('../public/pages/dashboard/state.ts').OverviewMember[]} */ ([person(name)]) }, /** @type {import('../public/pages/dashboard/wall/program.ts').WallModel} */ ({ allRows: [/** @type {import('../public/pages/dashboard/today/program.ts').TodayRow} */ ({ who: /** @type {import('../public/pages/dashboard/state.ts').OverviewMember} */ ({ id: 1 }) })] })),
   };
 
   // Die Kontozeile der Seitenleiste: derselbe Weg wie im Test weiter oben.
