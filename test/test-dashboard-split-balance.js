@@ -27,7 +27,7 @@ register('./test-browser-loader.mjs', import.meta.url);
 const { MIGRATIONS, get, _setTestDatabase } = await import('../server/db.js');
 const { resolvePermissions, buildSessionModuleAccess } = await import('../server/authorize/index.ts');
 const { default: dashboardRouter } = await import('../server/routes/dashboard.js');
-const { default: splitRouter } = await import('../server/routes/split-expenses.js');
+const { default: splitRouter } = await import('../server/routes/split-expenses/index.ts');
 const { defaultEmptyBody } = await import('../server/middleware/empty-body.js');
 const { createErrorHandler } = await import('../server/middleware/error-handler.js');
 

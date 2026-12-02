@@ -53,7 +53,7 @@ mock.module('openid-client', {
 
 const dbmod = await import('../server/db.js');
 const { router: authRouter, sessionMiddleware } = await import('../server/auth.js');
-const { default: housekeepingRouter } = await import('../server/routes/housekeeping.js');
+const { default: housekeepingRouter } = await import('../server/routes/housekeeping/index.ts');
 const { hashPassword } = await import('../server/utils/password.js');
 const { generateSecret, hashRecoveryCode } = await import('../server/utils/totp.js');
 const database = dbmod.get();

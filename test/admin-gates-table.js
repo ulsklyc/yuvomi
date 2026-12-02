@@ -16,7 +16,7 @@
  *   form 'requireAdmin'  a use of the middleware as a route argument or in
  *                        `router.use(...)` (server/middleware/require-admin.js;
  *                        until C2 four routers had a local copy of their own);
- *   form 'assertAdmin'   a call of assertAdmin() in routes/housekeeping.js; the
+ *   form 'assertAdmin'   a call of assertAdmin() in routes/housekeeping/visits.ts; the
  *                        call inside assertMayTouchSettled() counts once per
  *                        route that calls that helper;
  *   form 'inline'        a call of refuseAdmin(), or a 403 of its own right
@@ -278,18 +278,18 @@ export const ROWS = [
 
   // An assertAdmin() in the handler until #2810: requireAdmin stands before
   // validateRequest() now, so a member's invalid body is a 403, not a 400.
-  ...middlewareRows('server/routes/housekeeping.js', '/api/v1/housekeeping', ADMIN_REQUIRED, [
+  ...middlewareRows('server/routes/housekeeping/workers.ts', '/api/v1/housekeeping', ADMIN_REQUIRED, [
     ['POST', '/worker', '/worker', { daily_rate: 'x' }],
   ]),
   // --- assertAdmin (housekeeping) ----------------------------------------------
   // A settled (paid) visit: assertMayTouchSettled() asks assertAdmin().
-  { form: 'assertAdmin', file: 'server/routes/housekeeping.js', key: 'POST /visits/:id/unpay', method: 'POST',
+  { form: 'assertAdmin', file: 'server/routes/housekeeping/visits.ts', key: 'POST /visits/:id/unpay', method: 'POST',
     path: (s) => `/api/v1/housekeeping/visits/${s.ids.paidVisit}/unpay`, body: {}, expect: ADMIN_REQUIRED },
-  { form: 'assertAdmin', file: 'server/routes/housekeeping.js', key: 'PUT /visits/:id', method: 'PUT',
+  { form: 'assertAdmin', file: 'server/routes/housekeeping/visits.ts', key: 'PUT /visits/:id', method: 'PUT',
     path: (s) => `/api/v1/housekeeping/visits/${s.ids.paidVisit}`, body: { date: '2026-02-30' }, expect: ADMIN_REQUIRED },
-  { form: 'assertAdmin', file: 'server/routes/housekeeping.js', key: 'POST /visits/:id/pay', method: 'POST',
+  { form: 'assertAdmin', file: 'server/routes/housekeeping/visits.ts', key: 'POST /visits/:id/pay', method: 'POST',
     path: (s) => `/api/v1/housekeeping/visits/${s.ids.paidVisit}/pay`, body: {}, expect: ADMIN_REQUIRED },
-  { form: 'assertAdmin', file: 'server/routes/housekeeping.js', key: 'DELETE /visits/:id', method: 'DELETE',
+  { form: 'assertAdmin', file: 'server/routes/housekeeping/visits.ts', key: 'DELETE /visits/:id', method: 'DELETE',
     path: (s) => `/api/v1/housekeeping/visits/${s.ids.paidVisit}`, expect: ADMIN_REQUIRED },
 
   // --- inline gates --------------------------------------------------------------
@@ -325,14 +325,14 @@ export const ROWS = [
   { form: 'inline', file: 'server/routes/preferences.js', key: 'POST /holidays/sync', method: 'POST',
     path: '/api/v1/preferences/holidays/sync', body: {}, expect: ADMIN_REQUIRED },
   // A done task whose payment visit is paid: reopening it is for an admin.
-  { form: 'inline', file: 'server/routes/tasks.js', key: 'PUT /:id', method: 'PUT',
+  { form: 'inline', file: 'server/routes/tasks/crud.ts', key: 'PUT /:id', method: 'PUT',
     path: (s) => `/api/v1/tasks/${s.ids.settledTask}`, body: { status: 'open' }, expect: ADMIN_REQUIRED },
-  { form: 'inline', file: 'server/routes/tasks.js', key: 'PATCH /:id/status', method: 'PATCH',
+  { form: 'inline', file: 'server/routes/tasks/status.ts', key: 'PATCH /:id/status', method: 'PATCH',
     path: (s) => `/api/v1/tasks/${s.ids.settledTask}/status`, body: { status: 'open' }, expect: ADMIN_REQUIRED },
   // In front of validateRequest() (#2810): the invalid input meets the 403 first.
-  { form: 'requireAdmin', file: 'server/routes/tasks.js', key: 'GET /points/affected', method: 'GET',
+  { form: 'requireAdmin', file: 'server/routes/tasks/meta.ts', key: 'GET /points/affected', method: 'GET',
     path: '/api/v1/tasks/points/affected?points=x', expect: ADMIN_REQUIRED },
-  { form: 'requireAdmin', file: 'server/routes/tasks.js', key: 'POST /points/rebase', method: 'POST',
+  { form: 'requireAdmin', file: 'server/routes/tasks/meta.ts', key: 'POST /points/rebase', method: 'POST',
     path: '/api/v1/tasks/points/rebase', body: { from: 'x', to: 'x' }, expect: ADMIN_REQUIRED },
   // A pending reward redemption of the member: fulfilling is for an admin.
   { form: 'inline', file: 'server/routes/rewards.js', key: 'PATCH /redemptions/:id', method: 'PATCH',
@@ -349,7 +349,7 @@ export const ROWS = [
   // The document storage settings: until #2810 (group 8) inline in the handler,
   // now requireAdmin in front of validateRequest(). The PUT row sends a body
   // outside the schema: the member still meets the 403, not the 400.
-  ...middlewareRows('server/routes/documents.js', '/api/v1/documents', ADMIN_REQUIRED, [
+  ...middlewareRows('server/routes/documents/storage.ts', '/api/v1/documents', ADMIN_REQUIRED, [
     ['GET', '/storage/config'],
     ['PUT', '/storage/config', '/storage/config', { selected_upload_backend: 'x' }],
     ['POST', '/storage/test', '/storage/test', {}],
@@ -369,7 +369,7 @@ export const EXCEPTIONS = [];
  * @type {{ form: string, file: string, key: string, reason: string }[]}
  */
 export const MIXED = [
-  { form: 'inline', file: 'server/routes/calendar/crud.js', key: 'POST /:id/reset',
+  { form: 'inline', file: 'server/routes/calendar/crud/series.ts', key: 'POST /:id/reset',
     reason: 'creator, subscription owner or admin may reset an ICS event (test:calendar-routes)' },
   { form: 'inline', file: 'server/routes/calendar/subscriptions.js', key: 'POST /subscriptions/:id/sync',
     reason: 'owner or admin may sync a subscription (test:calendar-routes)' },

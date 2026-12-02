@@ -431,7 +431,7 @@ const DEFAULT_SPLIT_CONFIG = {
 
 const QUERY_NOTE = 'A doubled value or a value outside its type is 400.';
 // The bounds of `limit` and `offset` are documentation only (#3035): the
-// route keeps a value outside them within them (server/routes/split-expenses.js),
+// route keeps a value outside them within them (server/routes/split-expenses/),
 // so validateRequest() checks the type in `x-accepts`.
 const LIMIT_QUERY = {
   name: 'limit', in: 'query', required: false, schema: { type: 'integer', minimum: 1, maximum: 100, default: 30 },

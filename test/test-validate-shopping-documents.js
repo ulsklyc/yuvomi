@@ -1,7 +1,7 @@
 /**
  * Test: request validation in shopping, documents, Google Drive storage and
  *       the DMS (#2810, phase 2 section E, group 8)
- * Purpose: server/routes/shopping.js (28 routes), documents.js (17),
+ * Purpose: server/routes/shopping/ (28 routes), documents.js (17),
  *          document-storage-google-drive.js (4) and dms.js (8) check every
  *          request against the schema of its operation in the OpenAPI
  *          document (`validateRequest()` in every route) before the handler

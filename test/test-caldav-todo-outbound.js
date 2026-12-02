@@ -518,7 +518,7 @@ test('Eine entkoppelte Aufgabe lässt sich löschen, ohne am Fremdschlüssel zu 
   const task = insertTask({ accountId });
   deleteAccount(accountId);
 
-  // Der Löschpfad in routes/tasks.js liest die Zeile vor dem DELETE - nach der
+  // Der Löschpfad in routes/tasks/crud.ts liest die Zeile vor dem DELETE - nach der
   // Entkopplung ist sie lokal, also gibt es nichts vorzumerken.
   const doomed = reloadTask(task.id);
   assert.strictEqual(queueTodoDeletion('tasks', doomed), false);

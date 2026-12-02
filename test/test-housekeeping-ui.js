@@ -70,7 +70,7 @@ const count = (html, needle) => html.split(needle).length - 1;
 // #1135: Aktionen je Besuch
 // ---------------------------------------------------------------------------
 
-// So liefert der Server die Felder (visitCapabilities in server/routes/housekeeping.js).
+// So liefert der Server die Felder (visitCapabilities in server/routes/housekeeping/visits.ts).
 const asMember = (visit) => ({ ...visit, can_edit: !visit.paid_at, can_delete: !visit.paid_at, can_mark_paid: !visit.paid_at });
 const asAdmin = (visit) => ({ ...visit, can_edit: true, can_delete: true, can_mark_paid: !visit.paid_at });
 // Housekeeping nur zum Lesen: der Server bietet nichts an.

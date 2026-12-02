@@ -91,7 +91,7 @@ const MOUNTS = [
   { file: 'inventory/items.js', mount: '/api/v1/inventory/items' },
   { file: 'inventory/entries.js', mount: '/api/v1/inventory/entries' },
   { file: 'inventory/deadlines-feed.js', mount: '/api/v1/inventory/deadlines-feed' },
-  { file: 'housekeeping.js', mount: '/api/v1/housekeeping' },
+  { file: 'housekeeping/index.ts', mount: '/api/v1/housekeeping' },
   { file: 'rewards.js', mount: '/api/v1/rewards' },
   { file: 'waste/types.js', mount: '/api/v1/waste/types' },
   { file: 'waste/schedules.js', mount: '/api/v1/waste/schedules' },
@@ -106,7 +106,7 @@ const MOUNTS = [
   { file: 'schedule-preferences.js', mount: '/api/v1/schedule/preferences' },
   { file: 'schedule-extras.js', mount: '/api/v1/schedule/extras' },
   { file: 'schedule.js', mount: '/api/v1/schedule' },
-  { file: 'split-expenses.js', mount: '/api/v1/split-expenses' },
+  { file: 'split-expenses/index.ts', mount: '/api/v1/split-expenses' },
   { file: 'backup.js', mount: '/api/v1/backup' },
   { file: 'system.js', mount: '/api/v1/system' },
   { file: 'changelog.js', mount: '/api/v1/changelog' },
@@ -120,10 +120,10 @@ const MOUNTS = [
   { file: 'contacts.js', mount: '/api/v1/contacts' },
   // In der Reihenfolge von server/index.js: Google Drive und DMS vor den
   // Dokumenten (sonst faenge `/:id/thumbnail` den DMS-Pfad `/dms/thumbnail`).
-  { file: 'shopping.js', mount: '/api/v1/shopping' },
+  { file: 'shopping/index.ts', mount: '/api/v1/shopping' },
   { file: 'document-storage-google-drive.js', mount: '/api/v1/documents/storage/google-drive' },
   { file: 'dms.js', mount: '/api/v1/documents/dms' },
-  { file: 'documents.js', mount: '/api/v1/documents' },
+  { file: 'documents/index.ts', mount: '/api/v1/documents' },
   // In der Reihenfolge von server/index.js: die Abos VOR dem Budget (sonst
   // faenge `/:id` der Buchungen `/subscriptions/...`), die sieben Budget-
   // Router in der Reihenfolge von server/routes/budget.js.
@@ -138,9 +138,9 @@ const MOUNTS = [
   { file: 'dashboard.js', mount: '/api/v1/dashboard' },
   // Die Aufgaben (Gruppe 11a) stehen in server/index.js gleich hinter der
   // Uebersicht; die festen Pfade vor `/:id`.
-  { file: 'tasks.js', mount: '/api/v1/tasks' },
+  { file: 'tasks/index.ts', mount: '/api/v1/tasks' },
   ...['read', 'google', 'apple', 'subscriptions', 'feed', 'local-calendars', 'sync-targets', 'crud', 'caldav', 'outlook']
-    .map((name) => ({ file: `calendar/${name}.js`, mount: '/api/v1/calendar' })),
+    .map((name) => ({ file: name === 'crud' ? 'calendar/crud/index.ts' : `calendar/${name}.js`, mount: '/api/v1/calendar' })),
   // Gruppe 11b: Einstellungen und Push, eigene Praefixe ohne Ueberschneidung.
   { file: 'preferences.js', mount: '/api/v1/preferences' },
   { file: 'push.js', mount: '/api/v1/push' },

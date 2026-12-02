@@ -1,6 +1,6 @@
 /**
  * Test: the answers of shared expenses, backup and the core routes stay byte-equal (#2810, phase 2 section E, group 5)
- * Purpose: server/routes/split-expenses.js (28 routes), server/routes/backup.js (10),
+ * Purpose: server/routes/split-expenses/ (28 routes), server/routes/backup.js (10),
  *          server/routes/system.js (1) and server/routes/changelog.js (1) dropped the hand
  *          checks the schema of their operation already covers (`validateRequest()` runs before
  *          every handler since #2838) and the try/catch blocks that answered an unexpected error
@@ -58,7 +58,7 @@ import assert from 'node:assert/strict';
 import express from 'express';
 
 const dbmod = await import('../server/db.js');
-const { default: splitRouter } = await import('../server/routes/split-expenses.js');
+const { default: splitRouter } = await import('../server/routes/split-expenses/index.ts');
 const { default: backupRouter } = await import('../server/routes/backup.js');
 const { default: systemRouter } = await import('../server/routes/system.js');
 const { buildRouter: buildChangelogRouter } = await import('../server/routes/changelog.js');

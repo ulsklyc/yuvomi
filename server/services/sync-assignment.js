@@ -277,7 +277,7 @@ const UNASSIGNED_MAPPED_EVENTS = `
 //     gesehen; hier fehlt dieser Beleg, und "genau die Person von A" kann auch
 //     eine Hand sein, die einen Termin in B bewusst dieser Person gegeben hat.
 //     Jede Bearbeitung in Yuvomi - auch die Zuweisung - setzt `user_modified`
-//     an einem externen Termin (routes/calendar/crud.js, PUT), und der Inbound
+//     an einem externen Termin (routes/calendar/crud/events.ts, PUT), und der Inbound
 //     setzt es nie zurueck. Ein so bearbeiteter Termin bleibt stehen; die
 //     sichere Richtung.
 //

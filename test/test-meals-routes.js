@@ -22,7 +22,7 @@ const dbmod = await import('../server/db.js');
 // ihn läuft (POST /shopping/items/undo-transfer). Beim Mahlzeit-Pfad gehört das
 // `on_shopping_list`-Flag zum Übertrag und muss mit zurück - das ist ohne beide
 // Router nicht prüfbar.
-const { default: shoppingRouter } = await import('../server/routes/shopping.js');
+const { default: shoppingRouter } = await import('../server/routes/shopping/index.ts');
 const { addDays, mealWeekday } = await import('../server/services/meal-recurrence.js');
 const db = dbmod.get();
 

@@ -783,8 +783,8 @@ const { readFileSync, readdirSync, statSync } = await import('node:fs');
 const serverRoot = new URL('../server/', import.meta.url);
 const serverSource = (rel) => readFileSync(new URL(rel, serverRoot), 'utf8');
 
-const EXPLAINED_REFUSALS = [
-  // [Datei, Satzanfang, Grund] - der Grund steht hoechstens 160 Zeichen dahinter.
+const EXPLAINED_REFUSALS = /** @type {Array<[string | string[], string, string]>} */ ([
+  // [Datei oder Dateien, Satzanfang, Grund] - der Grund steht hoechstens 160 Zeichen dahinter.
   ['middleware/csrf.js', 'Invalid CSRF token.', 'csrf_invalid'],
   ['auth/require-auth.ts', 'A paired display cannot use the account routes.', 'display_account'],
   ['auth/routes/passkeys.ts', 'This account cannot sign in.', 'account_cannot_sign_in'],
@@ -794,33 +794,33 @@ const EXPLAINED_REFUSALS = [
   ['auth/require-auth.ts', 'Setup has already been completed.', 'setup_completed'],
   ['auth/routes/two-factor.ts', 'Two-factor authentication is required for this household.', 'required'],
   ['index.js', 'This account can only access Shared expenses.', 'split_guest_scope'],
-  ['routes/tasks.js', 'This task is locked; only its creator and administrators can change it.', 'task_locked'],
-  ['routes/tasks.js', 'A paired display can only tick a task off.', 'display_action'],
-  ['routes/tasks.js', 'Write access to tasks is required.', 'cross_module_access'],
-  ['routes/tasks.js', 'Reading linked documents requires access to documents.', 'cross_module_access'],
+  ['routes/tasks/core.ts', 'This task is locked; only its creator and administrators can change it.', 'task_locked'],
+  ['routes/tasks/status.ts', 'A paired display can only tick a task off.', 'display_action'],
+  ['routes/tasks/meta.ts', 'Write access to tasks is required.', 'cross_module_access'],
+  ['routes/tasks/documents.ts', 'Reading linked documents requires access to documents.', 'cross_module_access'],
   ['services/display-acting.js', 'The selected person does not have access to this module.', 'acting_person_no_access'],
   ['routes/displays.js', 'This route is for paired displays.', 'display_only'],
   ['routes/recipes.js', 'Mirrored recipes are managed by their source provider and cannot be edited here.', 'recipe_mirrored'],
   ['routes/recipes.js', 'Mirrored recipes are managed by their source provider and cannot be deleted here.', 'recipe_mirrored'],
   ['routes/recipes.js', 'Write access to the shopping list is required.', 'cross_module_access'],
   ['routes/recipes.js', 'Write access to the pantry is required.', 'cross_module_access'],
-  ['routes/shopping.js', 'Write access to the meal plan is required.', 'cross_module_access'],
-  ['routes/shopping.js', 'Read access to the pantry is required.', 'cross_module_access'],
+  [['routes/shopping/handover.ts', 'routes/shopping/items.ts'], 'Write access to the meal plan is required.', 'cross_module_access'],
+  ['routes/shopping/handover.ts', 'Read access to the pantry is required.', 'cross_module_access'],
   ['routes/meals.js', 'Write access to the shopping list is required.', 'cross_module_access'],
   ['routes/pantry.js', 'Read access to the shopping list is required.', 'cross_module_access'],
-  ['routes/housekeeping.js', 'Write access to the shopping list is required.', 'cross_module_access'],
+  ['routes/housekeeping/supplies.ts', 'Write access to the shopping list is required.', 'cross_module_access'],
   ['routes/birthdays.js', 'Contact access is required to import birthdays.', 'cross_module_access'],
-  ['routes/split-expenses.js', 'Write access to contacts is required to add a contact without an account.', 'cross_module_access'],
+  ['routes/split-expenses/groups.ts', 'Write access to contacts is required to add a contact without an account.', 'cross_module_access'],
   ['routes/calendar/sync-targets.js', 'Write access to the calendar is required.', 'cross_module_access'],
   // Der Satz steht in der Fehlerklasse; die Antwort baut `sendDocumentLinkRefusal`.
   ['services/document-links.js', 'err.message, code: 403', 'cross_module_access'],
   ['routes/contacts.js', 'A household member cannot be deleted from the contact list.', 'family_member_contact'],
   ['routes/contacts.js', 'can change the email addresses of a household member.', 'contact_email_protected'],
-  ['routes/documents.js', 'Not authorized to delete every document in this folder.', 'FOLDER_DOCUMENTS_NOT_MANAGEABLE'],
-];
+  ['routes/documents/folders.ts', 'Not authorized to delete every document in this folder.', 'FOLDER_DOCUMENTS_NOT_MANAGEABLE'],
+]);
 
 test('jede 403 mit eigener Auskunft traegt ihren reason', () => {
-  for (const [file, text, reason] of EXPLAINED_REFUSALS) {
+  for (const [files, text, reason] of EXPLAINED_REFUSALS) for (const file of [files].flat()) {
     const src = serverSource(file);
     let from = 0;
     let seen = 0;
@@ -917,9 +917,9 @@ const REASONS_WITHOUT_SENTENCE = new Set([
 // dass `at403` vollstaendig ist - das ist die Zusage dessen, der die Zeile schreibt.
 const REASONS_PASSED_THROUGH = new Map([
   ['auth/routes/passkeys.ts: error.reason', { sites: 1, at403: [], why: 'Passkey audit metadata only; HTTP proof failures return literal passkey_failed at 400, never this log reason' }],
-  ['routes/calendar/crud.js: error.code', { sites: 1, at403: [['not_authorized', 'services/calendar-occurrence-overrides.js']],
+  ['routes/calendar/crud/core.ts: error.code', { sites: 1, at403: [['not_authorized', 'services/calendar-occurrence-overrides.js']],
     why: 'sendCalendarOccurrenceError: 403 nur bei not_authorized, sonst 400/404/409' }],
-  ['routes/calendar/crud.js: eligibility.reason', { sites: 1, at403: [], why: 'feste 400' }],
+  ['routes/calendar/crud/series.ts: eligibility.reason', { sites: 1, at403: [], why: 'feste 400' }],
   // Personen einer Sync-Quelle (#1897, #1221, #1940): validateAssigneeIds
   // (services/default-assignees.js) liefert den Grund, die Routen senden ihn an
   // einer festen 400.
@@ -937,17 +937,17 @@ const REASONS_PASSED_THROUGH = new Map([
   ['authorize/modules.ts: null', { sites: 1, at403: [], why: 'keine Antwort; das erlaubte Verdict von authorize()' }],
   // server/db/backup.ts (phase 2 F3): the type of restoreError()'s parameter, no response.
   ['db/backup.ts: string', { sites: 1, at403: [], why: 'keine Antwort; Typ des Parameters von restoreError()' }],
-  ['routes/tasks.js: actor.reason', { sites: 1, at403: [['acting_person_no_access', 'services/display-acting.js']],
+  ['routes/tasks/status.ts: actor.reason', { sites: 1, at403: [['acting_person_no_access', 'services/display-acting.js']],
     why: 'displayActingPerson: 400 ohne Grund oder 403 mit diesem' }],
   ['routes/rewards.js: actor.reason', { sites: 1, at403: [['acting_person_no_access', 'services/display-acting.js']],
-    why: 'displayActingPerson, wie in tasks.js' }],
+    why: 'displayActingPerson, wie in tasks/status.ts' }],
   ['routes/health/fasting.js: error.reason', { sites: 1, at403: [
     ['FASTING_CAPABILITY_REQUIRED', 'services/fasting.js'], ['FASTING_SUBJECT_FORBIDDEN', 'services/fasting.js'],
     ['FASTING_ACK_FORBIDDEN', 'services/fasting.js'], ['FASTING_SETTINGS_FORBIDDEN', 'services/fasting.js'],
   ], why: 'FastingError: jeder Grund aus fail(403, ...)' }],
   ['routes/health/visibility-defaults.js: error.reason', { sites: 1, at403: [['FASTING_CAPABILITY_REQUIRED', 'services/fasting.js']],
     why: 'requireFastingCapability wirft nur diesen' }],
-  ['routes/split-expenses.js: err.reason', { sites: 1, at403: [],
+  ['routes/split-expenses/core.ts: err.reason', { sites: 1, at403: [],
     why: 'Refusal: ein Grund nur an 409 (email_in_use, group_archived); die 403 dort tragen keinen' }],
   ['routes/system.js: backup?.lastError?.reason ?? null', { sites: 1, at403: [],
     why: 'Diagnose (Phase 1b F): Feld `backup.reason` einer festen 200, der Grund des letzten Backup-Fehlschlags aus der geschlossenen Menge' }],
@@ -973,10 +973,10 @@ const REASONS_PASSED_THROUGH = new Map([
   ['services/email.js: smtpFailureReason(err)', { sites: 1, at403: [], why: 'sendTest: in der 200-Antwort von POST /email/test' }],
   ['routes/family.js: problem.reason', { sites: 1, at403: [], why: 'memberOrderProblem: feste 400; die 403 sendet requireAdmin vor der Route' }],
   // parseDataUrl (#1909): der Fall einer gewaehlten Datei (Typ, Inhalt, leer).
-  ['routes/documents.js: parsed.reason', { sites: 1, at403: [], why: 'parseDataUrl: feste 400' }],
+  ['routes/documents/items.ts: parsed.reason', { sites: 1, at403: [], why: 'parseDataUrl: feste 400' }],
   // problemBody (#1909): der Grund einer Abo-Pruefung, nur bei genau einem Befund.
   ['routes/subscriptions.js: items[0].reason', { sites: 1, at403: [], why: 'problemBody: feste 400' }],
-  ['routes/tasks.js: result.reason', { sites: 1, at403: [], why: 'feste 409' }],
+  ['routes/tasks/status.ts: result.reason', { sites: 1, at403: [], why: 'feste 409' }],
   // Inventar (#1909): linkEntry/unlinkEntry/completeTrackedDate geben ihren
   // Grund an 404/409/400 zurueck, der gewaehlte Ort reist an einer festen 400.
   ['routes/inventory/items.js: result.reason', { sites: 3, at403: [], why: 'entry-links.js/service-log.js: 404, 409 oder 400' }],
