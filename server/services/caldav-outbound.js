@@ -20,7 +20,7 @@
 // --------------------------------------------------------
 
 import { createLogger } from '../logger.js';
-import * as outbound from './calendar-outbound.js';
+import * as outbound from './calendar-outbound/index.js';
 import { patchICSEvent } from '../utils/ics-patch.js';
 import { eventDateTimeFields, rruleForDtstart } from '../utils/ics-datetime.js';
 import { householdTimeZone } from '../utils/timezone.js';

@@ -1940,7 +1940,7 @@ they do to network errors:
   (events, tasks, and the source deletion a refused move queues) an answer about the whole account
   or server - `401`, `403`, `429`, `5xx` or no connection (`isAccountWideRefusal()` in
   `server/utils/caldav-client.js`, an allowlist) - costs no attempt: the change or deletion waits
-  (`davFailureAction()` in `server/services/calendar-outbound.js`). Before, every such refusal
+  (`davFailureAction()` in `server/services/calendar-outbound/policy.js`). Before, every such refusal
   counted, also in the immediate attempt after each edit, so an expired password or an hour of
   rate limiting gave up waiting deletions after five edits and the next fetch brought the entries
   back. Answers about the entry (`400`, `409`, `412`, `422`, `423`, an unknown status) count as
@@ -2103,7 +2103,7 @@ response, and retried by the next sync run (at-least-once, given up after 5 atte
   `last_error`, UNIQUE `(account_id, module, uid)`) outlives the deleted row, which is where the UID
   and object URL would otherwise be read from. Separate from `calendar_pending_deletions`, whose key
   is cut for calendars and events; the failure and give-up rules stay shared
-  (`calendar-outbound.js: outboundFailureAction`).
+  (`calendar-outbound/policy.js: outboundFailureAction`).
 - A change is a **patch of the original object**, never a rebuild: only the mirrored properties
   (`SUMMARY`, `DESCRIPTION`, `DUE`, `PRIORITY`, `STATUS`, `COMPLETED`, `PERCENT-COMPLETE`; for tasks
   also `RRULE`, `DTSTART` and the marker `X-YUVOMI-RRULE`, #2350) are replaced, so alarms, categories

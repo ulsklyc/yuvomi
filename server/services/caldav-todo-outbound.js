@@ -47,7 +47,7 @@
 import { createLogger } from '../logger.js';
 import * as db from '../db.js';
 import { withTx } from '../db/tx.ts';
-import { davFailureAction, createRefusalStop, MAX_OUTBOUND_ATTEMPTS } from './calendar-outbound.js';
+import { davFailureAction, createRefusalStop, MAX_OUTBOUND_ATTEMPTS } from './calendar-outbound/policy.js';
 import { patchICSTodo, unfoldICS } from '../utils/ics-patch.js';
 import {
   createCalDAVClient, collectionUrlOf, createUploadGate, sameObjectAddress, withAccountOrigin, isOriginRefusal,
@@ -1670,7 +1670,7 @@ function listStillServes(module, accountId, listUrl) {
 /**
  * Wie steht die Zeile JETZT zu dem Objekt, das ein nie gebuchter Upload an
  * diesem Platz hinterlassen haben kann? Dieselben drei Antworten wie bei den
- * Terminen (`uploadAttemptState` in calendar-outbound.js):
+ * Terminen (`uploadAttemptState` in calendar-outbound/upload.js):
  *
  *   waiting  - lokal, und sie gehört weiter genau dorthin;
  *   mirrored - Spiegel an genau diesem Platz: das Objekt ist ihres;

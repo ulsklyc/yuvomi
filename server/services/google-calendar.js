@@ -23,7 +23,7 @@ import { google } from 'googleapis';
 import crypto from 'node:crypto';
 import * as db from '../db.js';
 import { withTx } from '../db/tx.ts';
-import * as outbound from './calendar-outbound.js';
+import * as outbound from './calendar-outbound/index.js';
 import { decodeHtmlEntities } from '../utils/html-entities.js';
 import { nearestColorId } from '../utils/ical-color.js';
 // Fallback-Zone für den Outbound-Sync, wenn Google für den Zielkalender keine liefert.
@@ -303,7 +303,7 @@ async function ensureAccessToken(calendar) {
 // --------------------------------------------------------
 // Ausgehende Löschungen und Änderungen (Issue #593)
 // Vormerkung, Versuchslimit und Fehlereinordnung sind providerunabhängig und
-// liegen in calendar-outbound.js; hier steht nur die Google-Ausführung.
+// liegen unter calendar-outbound/; hier steht nur die Google-Ausführung.
 // --------------------------------------------------------
 
 /**
@@ -374,7 +374,7 @@ function pendingDeletionCount() {
 }
 
 /**
- * Fehlerregel und Stopp für die Handler in calendar-outbound.js (#2136): eine
+ * Fehlerregel und Stopp für die Handler in calendar-outbound/queue.js (#2136): eine
  * Absage für das ganze Konto (Ratenlimit, Kontingent, 5xx, Netz) verbraucht
  * keinen Versuch und hält den Durchgang an.
  */
