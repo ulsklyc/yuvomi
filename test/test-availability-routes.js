@@ -168,7 +168,11 @@ test('GET: does not return expired status', async () => {
 
 // Mitglied mit read-only family-Modulrecht: PUT und DELETE gehen trotzdem durch,
 // weil /availability kein Modul-Gate traegt (es setzt den eigenen Status, kein
-// Familien-Datensatz im engeren Sinne).
+// Familien-Datensatz im engeren Sinne). Dieses Setup haengt den Router ohne die
+// echten Gates ein (server/index.js) und beweist deshalb keine Absage - die
+// negativen Faelle (Display, gescoptes Token, Ausgaben-Gast, ignoriertes
+// `user_id` im Rumpf) stehen seit #3071 in test-availability-auth-gates.js,
+// ueber den echten Server.
 test('PUT/DELETE: read-only family module member can still set and clear own status', async () => {
   // Simuliert den Pfad-Guard aus server/index.js: moduleForPath('/availability')
   // liefert null (kein Modul), also laesst moduleAccessVerdict() durch.
