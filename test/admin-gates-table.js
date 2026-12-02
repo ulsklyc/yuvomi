@@ -369,7 +369,7 @@ export const EXCEPTIONS = [];
  * @type {{ form: string, file: string, key: string, reason: string }[]}
  */
 export const MIXED = [
-  { form: 'inline', file: 'server/routes/calendar/crud.js', key: 'POST /:id/reset',
+  { form: 'inline', file: 'server/routes/calendar/crud/series.ts', key: 'POST /:id/reset',
     reason: 'creator, subscription owner or admin may reset an ICS event (test:calendar-routes)' },
   { form: 'inline', file: 'server/routes/calendar/subscriptions.js', key: 'POST /subscriptions/:id/sync',
     reason: 'owner or admin may sync a subscription (test:calendar-routes)' },

@@ -917,9 +917,9 @@ const REASONS_WITHOUT_SENTENCE = new Set([
 // dass `at403` vollstaendig ist - das ist die Zusage dessen, der die Zeile schreibt.
 const REASONS_PASSED_THROUGH = new Map([
   ['auth/routes/passkeys.ts: error.reason', { sites: 1, at403: [], why: 'Passkey audit metadata only; HTTP proof failures return literal passkey_failed at 400, never this log reason' }],
-  ['routes/calendar/crud.js: error.code', { sites: 1, at403: [['not_authorized', 'services/calendar-occurrence-overrides.js']],
+  ['routes/calendar/crud/core.ts: error.code', { sites: 1, at403: [['not_authorized', 'services/calendar-occurrence-overrides.js']],
     why: 'sendCalendarOccurrenceError: 403 nur bei not_authorized, sonst 400/404/409' }],
-  ['routes/calendar/crud.js: eligibility.reason', { sites: 1, at403: [], why: 'feste 400' }],
+  ['routes/calendar/crud/series.ts: eligibility.reason', { sites: 1, at403: [], why: 'feste 400' }],
   // Personen einer Sync-Quelle (#1897, #1221, #1940): validateAssigneeIds
   // (services/default-assignees.js) liefert den Grund, die Routen senden ihn an
   // einer festen 400.

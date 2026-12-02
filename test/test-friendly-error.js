@@ -302,7 +302,7 @@ test('jeder Fall hat seinen Satz in jeder Sprache, und der Server nennt ihn', ()
     '../server/routes/calendar/local-calendars.js', '../server/services/local-calendars.js',
     // Termine speichern, zuruecksetzen, loeschen (#1909); die echte Antwort
     // misst test:calendar-routes.
-    '../server/routes/calendar/crud.js',
+    ...readdirSync(new URL('../server/routes/calendar/crud/', import.meta.url)).map((name) => `../server/routes/calendar/crud/${name}`),
     // Immich-Bildschirmschoner in den Admin-Einstellungen (#1909); die echte
     // Antwort misst test:screensaver.
     '../server/routes/screensaver.js',
@@ -352,7 +352,7 @@ test('jeder Fall hat seinen Satz in jeder Sprache, und der Server nennt ihn', ()
     // A CalendarOccurrenceError carries its reason as `code`, and
     // sendCalendarOccurrenceError sends it as `reason` (#2956); the real
     // answer measures test:calendar-routes.
-    + `\n${read('../server/routes/calendar/crud.js').replace(/code: '(calendar_series_changed)'/g, "reason: '$1'")}`
+    + `\n${read('../server/routes/calendar/crud/core.ts').replace(/code: '(calendar_series_changed)'/g, "reason: '$1'")}`
     // Since group 4 step (b) the bounds and the time of a waste reminder
     // setting are refused by the schema only; the real answer, with `fields`,
     // measures test:waste-schedule-answers.

@@ -155,7 +155,7 @@ const MIGRATED = [
   'server/routes/budget/accounts.js', 'server/routes/budget/categories.js', 'server/routes/budget/entries.js',
   'server/routes/budget/loans.js', 'server/routes/budget/plans.js', 'server/routes/budget/stats.js',
   'server/routes/budget/transfers.js', 'server/routes/subscriptions.js',
-  'server/routes/calendar/read.js', 'server/routes/calendar/crud.js', 'server/routes/calendar/local-calendars.js',
+  'server/routes/calendar/read.js', 'server/routes/calendar/crud/index.ts', 'server/routes/calendar/local-calendars.js',
   'server/routes/calendar/feed.js', 'server/routes/calendar/sync-targets.js', 'server/routes/calendar/subscriptions.js',
   'server/routes/dashboard.js',
   'server/routes/calendar/google.js', 'server/routes/calendar/apple.js', 'server/routes/calendar/caldav.js',

@@ -192,7 +192,7 @@ const TX_DRIVER = 'TX-DRIVER: a transaction is withTx(db, fn) from server/db/tx.
 const TX_DRIVER_SELECTOR = { selector: "CallExpression[callee.type='MemberExpression'][callee.computed=false][callee.property.name='transaction']", message: TX_DRIVER };
 // #2956 (hard): DOC-CONTENT keeps the content of a document row fixed once it is created.
 // The calendar's attachment copies reuse a read buffer and staged files across planning
-// rounds (runWithAttachmentClonePlan in server/routes/calendar/crud.js); that holds because
+// rounds (runWithAttachmentClonePlan in server/routes/calendar/crud/core.ts); that holds because
 // nothing in the server rewrites storage_key, storage_backend, storage_provider,
 // content_data, mime_type or file_size of a family_documents row. The selectors read the SQL
 // text of a string or of one template part (also multi-line) and find three forms:

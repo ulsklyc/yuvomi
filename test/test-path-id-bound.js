@@ -140,7 +140,7 @@ const MOUNTS = [
   // Uebersicht; die festen Pfade vor `/:id`.
   { file: 'tasks.js', mount: '/api/v1/tasks' },
   ...['read', 'google', 'apple', 'subscriptions', 'feed', 'local-calendars', 'sync-targets', 'crud', 'caldav', 'outlook']
-    .map((name) => ({ file: `calendar/${name}.js`, mount: '/api/v1/calendar' })),
+    .map((name) => ({ file: name === 'crud' ? 'calendar/crud/index.ts' : `calendar/${name}.js`, mount: '/api/v1/calendar' })),
   // Gruppe 11b: Einstellungen und Push, eigene Praefixe ohne Ueberschneidung.
   { file: 'preferences.js', mount: '/api/v1/preferences' },
   { file: 'push.js', mount: '/api/v1/push' },
