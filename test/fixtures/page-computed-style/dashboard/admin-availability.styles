@@ -5770,7 +5770,7 @@ main#component-root
                 margin-right: -16px
                 margin-left: -16px
                 list-style-type: none
-                div.family-member.list-row
+                div.family-member.family-member--own.list-row
                   display: flex
                   position: relative
                   box-sizing: border-box
@@ -7430,6 +7430,15 @@ dialog#shared-modal-overlay.modal-overlay
         label.widget-options__field
           box-sizing: border-box
           user-select: text
+          span.form-label
+            display: block
+            box-sizing: border-box
+            margin-bottom: 4px
+            user-select: text
+            color: rgb(99, 97, 91)
+            font-size: 13px
+            font-weight: 500
+            line-height: 19.11px
           select.form-input
             min-height: 40px
             padding-top: 8px
