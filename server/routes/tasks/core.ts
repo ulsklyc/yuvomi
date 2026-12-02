@@ -1,0 +1,276 @@
+/**
+ * Module: Tasks (core)
+ * Purpose: helpers that two or more parts use: path ids, the CalDAV push, task
+ *          loading and decoration, assignments, locks and input checks.
+ */
+
+import { createLogger } from '../../logger.js';
+import { visibleWhere } from '../../authorize/index.ts';
+import * as db from '../../db.js';
+import { sqlInList } from '../../utils/sql-in-list.ts';
+import { flushOutbound, continuesForeignSeries } from '../../services/caldav-todo-outbound.js';
+import { taskVisibleWhere } from '../../authorize/index.ts';
+import { isAdminRequest } from '../../middleware/require-admin.js';
+import { todayKey } from '../../utils/timezone.js';
+import { TASK_MAX_POINTS as MAX_POINTS } from '../../services/task-fields.js';
+
+export const log = createLogger('Tasks');
+
+/**
+ * Ausgehende Arbeit an einem CalDAV-Spiegel anstoßen (#617). Bewusst nach der
+ * Antwort und ohne await: der Server-Aufruf darf die Antwort weder verzögern
+ * noch scheitern lassen. Schlägt er fehl, bleibt die Vormerkung liegen und der
+ * nächste Sync-Lauf holt sie nach.
+ */
+export function pushToCalDAV(what) {
+  flushOutbound().catch((err) => log.warn(`${what} vorgemerkt, Sofortversuch fehlgeschlagen:`, err.message));
+}
+
+/**
+ * Die Kennung im Pfad (`id` der Aufgabe, `commentId` des Kommentars): das
+ * Schema laesst nur Dezimalziffern durch, mit Vorzeichen und ohne Untergrenze
+ * (`idParam()`, #2810). `0`, `-1` und `-0` erreichen deshalb den Handler und
+ * finden keine Zeile (404), eine fuehrende Null liest sich als dieselbe Zahl.
+ * @param {any} req
+ * @param {string} [name]
+ */
+export function pathId(req, name = 'id') {
+  return Number(req.params[name]);
+}
+
+/** Zeitstempel im Format der übrigen Spalten (UTC, sekundengenau). */
+export function nowStamp() {
+  return new Date().toISOString().slice(0, 19) + 'Z';
+}
+
+/**
+ * Eine Aufgabe ablegen oder zurückholen (#688). Rührt den Status nicht an: was
+ * erledigt war, bleibt erledigt, was offen war, bleibt offen.
+ * Rückgabe: der neue archived_at-Wert (null = zurückgeholt).
+ */
+export function setArchived(taskId, archived) {
+  const value = archived ? nowStamp() : null;
+  db.get().prepare('UPDATE tasks SET archived_at = ? WHERE id = ?').run(value, taskId);
+  return value;
+}
+
+/** Verwaltbare Kategorien aus der DB (nach sort_order). */
+export function loadTaskCategories() {
+  return db.get().prepare(
+    'SELECT key, name, label_key, sort_order FROM task_categories ORDER BY sort_order ASC, key ASC'
+  ).all();
+}
+
+/**
+ * Der heutige Tag in der Zone des Haushalts (YYYY-MM-DD).
+ *
+ * Wichtig für die Serienrechnung (#658): "an dem Tag, an dem ich sie erledigt
+ * habe" ist eine Wanduhr-Aussage. Wer um 00:30 in Berlin abhakt, hat es am
+ * neuen Tag getan, auch wenn in UTC noch der Vortag läuft - eine wöchentliche
+ * Aufgabe wäre sonst sechs statt sieben Tage später fällig. Dieselbe Zone
+ * begrenzt auch das Aufholen der fälligkeitsverankerten Serien, damit die
+ * Folgeinstanz nicht in einem Zeitzonen-Saum als überfällig entsteht;
+ * `due_date` ist ohnehin ein reiner Wanduhr-Wert (siehe utils/timezone.js).
+ */
+export function todayInHouseholdZone() {
+  return todayKey(db.get());
+}
+
+/** Punktewert einer Aufgabe auf eine nichtnegative Ganzzahl normalisieren. */
+export function clampPoints(val) {
+  const n = Math.trunc(Number(val));
+  if (!Number.isFinite(n) || n <= 0) return 0;
+  return Math.min(n, MAX_POINTS);
+}
+
+/**
+ * Haushaltweiter Standard-Punktwert für neue Aufgaben (#578). 0 = kein Standard.
+ * Liegt in sync_config, damit die Einstellung im selben Speicher wie die
+ * übrigen Haushalt-Präferenzen liegt (siehe server/routes/preferences.js).
+ */
+export function defaultTaskPoints() {
+  const row = db.get().prepare("SELECT value FROM sync_config WHERE key = 'tasks_default_points'").get();
+  return clampPoints(row?.value);
+}
+
+export function setAssignments(d, taskId, userIds) {
+  d.prepare('DELETE FROM task_assignments WHERE task_id = ?').run(taskId);
+  const ins = d.prepare('INSERT OR IGNORE INTO task_assignments (task_id, user_id) VALUES (?, ?)');
+  for (const uid of userIds) ins.run(taskId, uid);
+}
+
+export function syncHousekeepingPaymentStatus(d, taskId, status) {
+  const table = d.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'housekeeping_work_sessions'").get();
+  if (!table) return;
+  d.prepare(`
+    UPDATE housekeeping_work_sessions
+    SET paid_at = CASE
+      WHEN ? = 'done' THEN COALESCE(paid_at, strftime('%Y-%m-%dT%H:%M:%SZ', 'now'))
+      ELSE NULL
+    END
+    WHERE payment_task_id = ?
+  `).run(status, taskId);
+}
+
+// Ein bezahlter Besuch der Haushaltshilfe ist abgerechnet: aendern, loeschen
+// oder erneut bezahlen darf ihn nur ein Admin (GHSA-4p5w-5346-8598,
+// `assertMayTouchSettled` in routes/housekeeping/visits.ts). Die Zahlungsaufgabe ist
+// ein zweiter Weg an dieselbe Zeile: verlaesst sie 'done', setzt
+// syncHousekeepingPaymentStatus den Besuch auf unbezahlt, und danach sind
+// Aendern und Loeschen wieder Mitgliedssache. Deshalb gilt hier dieselbe Grenze.
+export function reopensSettledVisit(d, taskId, fromStatus, toStatus) {
+  if (fromStatus !== 'done' || toStatus === 'done') return false;
+  const table = d.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'housekeeping_work_sessions'").get();
+  if (!table) return false;
+  return !!d.prepare(
+    'SELECT 1 FROM housekeeping_work_sessions WHERE payment_task_id = ? AND paid_at IS NOT NULL'
+  ).get(taskId);
+}
+
+/** Alle Subtasks einer Aufgabe laden (eine Ebene tief). */
+// Who may see a task is asked of server/authorize: rowVisible(db, 'tasks', row, me)
+// for a loaded row, the same rule every read query applies. The write routes below
+// ask it before they act (#748/#769: PUT and DELETE used to load the row by id and
+// work on it - a foreign private task could be changed or deleted by its id). The
+// reasoning stands at rowVisible's rule, authorize/rows/assignees.ts.
+
+/**
+ * Die Aufgabe, deren Sperre hier gilt - sie selbst, ihre Elternaufgabe, oder
+ * null, wenn nichts gesperrt ist (#830).
+ *
+ * Eine Unteraufgabe erbt die Sperre ihrer Elternaufgabe. Sie ist ein
+ * Checklistenpunkt und damit Teil derselben Anweisung: waeren die Punkte frei
+ * aenderbar, waere die Sperre der Elternaufgabe wertlos, weil sich "vor dem
+ * Abendessen" einfach eine Ebene tiefer umschreiben liesse.
+ */
+function lockingTask(task) {
+  if (!task) return null;
+  if (task.locked) return task;
+  if (!task.parent_task_id) return null;
+  const parent = db.get().prepare('SELECT id, locked, created_by FROM tasks WHERE id = ?')
+    .get(task.parent_task_id);
+  return parent && parent.locked ? parent : null;
+}
+
+/**
+ * Darf diese Person die DEFINITION der Aufgabe aendern oder sie loeschen? (#830)
+ *
+ * Gesperrt heisst nicht unsichtbar und nicht unantastbar: Ansehen, Abhaken,
+ * Kommentieren, die eigene Erinnerung und die eigene Zuweisung bleiben fuer
+ * alle offen. Zu ist nur, was die Aufgabe zu dem macht, was sie ist.
+ *
+ * Berechtigt sind Ersteller:in und Admins - bewusst NICHT abgeleitet aus
+ * `family_role`: die Rolle sagt, wer jemand ist, nicht was er darf, und
+ * "Elternteil" ist dort kein einzelner Wert. Siehe Migration v155.
+ */
+export function mayEditTaskDefinition(task, req) {
+  const lock = lockingTask(task);
+  if (!lock) return true;
+  if (isAdminRequest(req)) return true;
+  return lock.created_by === (req.authUserId || req.session?.userId);
+}
+
+export const LOCKED_ERROR = { error: 'This task is locked; only its creator and administrators can change it.', code: 403, reason: 'task_locked' };
+
+/**
+ * Abhaken einer Serie, deren Regel eine andere App fuehrt (#2506, #2515).
+ *
+ * iOS Erinnerungen und Tasks.org beenden eine Serie, sobald ihr Master
+ * COMPLETED traegt - sie selbst ruecken beim Abhaken nur das naechste
+ * Vorkommen nach. Eine Regel, die Yuvomi abbilden kann, liest der Inbound als
+ * Serie ein, und das Abhaken folgt dann der besitzenden App
+ * (`handOverForeignSeries`). Gesperrt bleibt nur, was Yuvomi nicht
+ * weiterfuehrt (`continuesForeignSeries`): eine Regel ausserhalb der
+ * Teilmenge, eine hier abgeschaltete Wiederholung, eine Serie ohne
+ * Faelligkeit. 409 statt 403: es fehlt kein Recht, die Aufgabe steht nur
+ * woanders unter Verwaltung. Gilt fuer jeden Uebergang nach 'done', auch am
+ * Wandtablett; alles andere (in Arbeit, Ablage, Bearbeiten) bleibt erlaubt.
+ */
+export const FOREIGN_SERIES_ERROR = {
+  error: 'This task repeats in another app; tick it off there so the series continues.',
+  code: 409,
+  reason: 'task_foreign_series',
+};
+
+export function completesForeignSeries(task, nextStatus) {
+  return nextStatus === 'done' && task.status !== 'done' && Boolean(task.external_rrule)
+    && !continuesForeignSeries(task);
+}
+
+/**
+ * Aufgaben-IDs, deren Definition diese Person anfassen darf - fuer die
+ * Sammeloperationen, die nicht eine Aufgabe meinen, sondern viele (#830).
+ *
+ * Eine gesperrte Aufgabe wird dort UEBERSPRUNGEN statt den ganzen Aufruf
+ * abzuweisen: ein Tag ueber 40 Aufgaben umzubenennen, von denen eine gesperrt
+ * ist, soll die anderen 39 nicht blockieren. Was wegfiel, steht in der Antwort.
+ */
+export function editableTaskIds(ids, req) {
+  if (!ids.length) return ids;
+  const idList = sqlInList(ids);
+  const rows = db.get().prepare(
+    `SELECT id, locked, created_by, parent_task_id FROM tasks WHERE id IN (${idList.sql})`
+  ).all(idList.param);
+  const byId = new Map(rows.map((r) => [r.id, r]));
+  return ids.filter((id) => {
+    const row = byId.get(id);
+    return row ? mayEditTaskDefinition(row, req) : true;
+  });
+}
+
+/** Aus einer Liste von IDs die, die `me` sehen darf. */
+export function visibleTaskIds(ids, me) {
+  if (!ids.length) return [];
+  const idList = sqlInList(ids);
+  return db.get().prepare(`
+    SELECT t.id AS id FROM tasks t
+    WHERE t.id IN (${idList.sql})
+      AND ${visibleWhere('tasks', 't', '@me')}
+  `).all(idList.param, { me }).map((r) => r.id);
+}
+
+// --------------------------------------------------------
+// Verknüpfte Dokumente (#503)
+// Dokumente aus dem Dokumente-Modul können optional mit einer Aufgabe
+// verbunden werden. Die Sichtbarkeit spiegelt documents.js: sichtbar ist ein
+// Dokument nur für Ersteller:in, bei visibility='family' oder über einen
+// expliziten Freigabe-Eintrag (family_document_access).
+// --------------------------------------------------------
+
+// Sichtbarkeits-Fragment für ein Dokument (Alias `d`, benannter Bind @me).
+export const DOC_VISIBLE_SQL = visibleWhere('documents', 'd', '@me');
+
+/**
+ * Die Aufgabe, wenn dieser Leser sie sieht (taskReader: a paired display under the
+ * wall rule, people under the task row rule), sonst undefined.
+ * @param {unknown} id @param {import('../authorize/index.ts').TaskReader} reader
+ */
+export function findReadableTask(id, reader) {
+  return db.get().prepare(`
+    SELECT t.id, t.locked, t.created_by, t.parent_task_id FROM tasks t
+    WHERE t.id = ? AND ${taskVisibleWhere(reader, 't')}
+  `).get(id, { me: reader.userId });
+}
+
+/** Aufgabe nur zurückgeben, wenn sie für die betrachtende Person sichtbar ist. */
+export function findVisibleTask(id, me) {
+  return findReadableTask(id, { userId: me, wall: false });
+}
+
+/**
+ * Für die Person sichtbare, mit der Aufgabe verknüpfte Dokumente. Ohne
+ * Leserecht auf das Dokumente-Modul `null` (#1358): die Aufgabe sagt dann
+ * weder Namen noch IDs noch, wie viele es sind.
+ */
+export function loadTaskDocuments(taskId, viewer) {
+  if (!viewer?.readsDocuments) return null;
+  const me = viewer.userId;
+  return db.get().prepare(`
+    SELECT d.id, d.name, d.category, d.original_name, d.mime_type, d.file_size,
+           d.storage_backend, td.created_at AS linked_at
+    FROM task_documents td
+    JOIN family_documents d ON d.id = td.document_id
+    WHERE td.task_id = @taskId AND d.status != 'archived' AND ${DOC_VISIBLE_SQL}
+    ORDER BY d.name COLLATE NOCASE ASC
+  `).all({ taskId, me });
+}
