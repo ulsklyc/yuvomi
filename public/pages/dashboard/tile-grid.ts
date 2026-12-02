@@ -4,7 +4,6 @@ import { WIDGET_SIZE_PRESETS, contentSpanRows, dashboardQuery, suggestGridHoleFi
 import { clampEventLimit } from '/shared/dashboard-event-limit.js';
 import { rememberLayoutHint, rememberHeadHint } from '/utils/dashboard-layout-hint.js';
 import { widgetSizeClass } from './customize/options-data.ts';
-import { LIST_ROWS_SHORT, LIST_ROWS_TALL, PHONE_STAGE_QUERY } from './tiles/calendar.ts';
 import { widgetLabel } from './widgets.ts';
 import type { WidgetConfig } from './widgets.ts';
 
@@ -594,3 +593,51 @@ export function updateWidgetConfig(config: WidgetConfig[], id: string, patch: Pa
   return config.map((w) => w.id === id ? { ...w, ...patch } : w)
     .map((w, i) => ({ ...w, order: i }));
 }
+
+
+/**
+ * WIE VIELE ZEILEN EINE LISTENKACHEL ZEIGT, STEHT IN IHRER HOEHE.
+ *
+ * Bis hierher war jede Zeilenzahl eine Konstante irgendwo zwischen Server und
+ * Renderer - und damit dieselbe fuer eine Kachel, die eine Rasterzeile hoch ist,
+ * und fuer eine, die zwei belegt. Die hohe Fassung lief deshalb unten leer, und
+ * das war kein Layoutfehler, sondern fehlender Nachschub.
+ *
+ * Die Regel steht HIER und nicht an den Aufrufstellen, damit die naechste
+ * Listenkachel sie erbt statt eine eigene Zahl zu erfinden. Sie liest den
+ * Zeilen-Span der Groessenklasse (`<spalten>x<zeilen>`), nicht die Pixelhoehe:
+ * die kennt erst der Browser, und eine Zeilenzahl, die vom Messzeitpunkt
+ * abhaengt, springt beim Laden.
+ *
+ * DIE REGEL GILT AUCH FUER KALENDER UND AUFGABEN (#2087, D#2038). Beide waren
+ * Ausnahmen: der Kalender zeigte seine Stufe (5/8/12) plus zwei beendete in
+ * jeder Groesse, die Aufgaben bekamen gar keine Groesse und zeigten immer
+ * fuenf. Eine 1x1-Kachel wurde so hoeher als eine Rasterzeile, und weil die
+ * Zeile mit ihrer hoechsten Kachel waechst (`grid-auto-rows: minmax(132px,
+ * auto)`), stand bei den Nachbarn „+N weitere" ueber leerem Raum. Jetzt:
+ *   - 1x1 zeigt drei Zeilen, auch Kalender und Aufgaben, plus Fusszeile.
+ *   - Hoch zeigt fuenf; beim Kalender die Stufe aus seinen Optionen. Eine
+ *     laengere Liste ist eine hoehere Kachel, nicht eine hoehere Zeile der
+ *     Nachbarn. Seit U1 b (DW-P1-3) ist das die Regel fuer JEDE Liste: die
+ *     Zahl hier ist die Obergrenze, die Hoehe kommt aus den gezeigten Zeilen
+ *     (`tileSpanAttrs` -> `contentSpanRows`). Darstellung, keine gespeicherte
+ *     Groesse.
+ *   - Beendete Termine zaehlen innerhalb der Zeilen, nach dem Kommenden
+ *     (`ENDED_EVENTS_SHOWN`).
+ *   - Die Wand hat ihren eigenen Deckel (`WALL_ROW_CAP`) und liest weder
+ *     Groesse noch Stufe.
+ * NICHT geloest ist die Pixelvarianz zwischen Kacheltypen: eine Notizzeile ist
+ * hoeher als eine Geburtstagszeile, drei Zeilen sind also nicht ueberall
+ * gleich hoch.
+ */
+export const LIST_ROWS_SHORT = 3;
+export const LIST_ROWS_TALL = 5;
+
+/* DIE TELEFON-BUEHNE (R14, A7 P2-2). Unter 640px ist das Raster eine Spalte
+ * und die Uebersicht ein Scroll von 3,8 Bildschirmen (gemessen 3192px bei
+ * 390x844); jede hohe Kachel trug dort fuenf Zeilen, obwohl ihre Hoehe nicht
+ * neben einer Nachbarin stand, sondern unter ihr. Dieselbe Grenze wie der
+ * Anpassen-Kopf (dashboard.css, 639px), damit beide dieselbe Frage gleich
+ * beantworten. Ohne `matchMedia` (Node-Tests, alte Umgebungen) ist es die
+ * breite Buehne - dort aendert sich nichts. */
+export const PHONE_STAGE_QUERY = '(max-width: 639px)';

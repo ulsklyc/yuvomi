@@ -4,14 +4,14 @@ import { announceDashboard, arrangeChildren, captureTileRects, elementsFromHtml,
 import { applyRowFill, gridColumnCount, reorderWidgetConfig, seenGridColumns, setTileSpan, updateWidgetConfig } from '../tile-grid.ts';
 import { attachSizeIndicators, mergePhoneDisplayCfg, renderHiddenWidgetsTray } from '../customize/controls.ts';
 import { renderTodayCockpit } from '../today/cockpit.ts';
-import { dashboardTileListed, dashboardTileRenderers, renderWidgetBody, renderWidgetWrapper } from '../layout.ts';
+import { dashboardTileListed, dashboardTileRenderers, mountExtensionWidgets, renderWidgetBody, renderWidgetWrapper } from '../layout.ts';
 import { familyManageHref } from '../tiles/family.ts';
 import { renderMetricTiles } from '../tiles/metrics.ts';
 import { widgetSizeClass } from '../customize/options-data.ts';
 import { emptyHintHTML } from '/utils/empty-state.js';
 import { getNumberFormat, t } from '/i18n.js';
 import { createPendingIcons, measurePhoneProgram, replaceProgramSheet } from '../today/program.ts';
-import { isWidgetModuleEnabled, mountExtensionWidgets, widgetLabel } from '../widgets.ts';
+import { isWidgetModuleEnabled, widgetLabel } from '../widgets.ts';
 import { placeTodayTimelineFlag } from '../today/timeline.ts';
 import { wireLinks } from '../links.ts';
 import { wireRecipeThumbs } from '/utils/recipe-thumb.js';

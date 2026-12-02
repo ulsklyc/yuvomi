@@ -13,7 +13,7 @@ import { getLocale, t } from '/i18n.js';
 import { releaseWallMarker, renderWallSurface, wireWallExit } from '../wall/surface.ts';
 import { renderDashboardSkeleton } from '../layout.ts';
 import { initFab, renderFab, wireNewMenu } from '../fab.ts';
-import { childDefaultFor, createPendingIcons, createPhoneProgramFit, measurePhoneProgram } from '../today/program.ts';
+import { childDefaultFor, createPendingIcons, measurePhoneProgram } from '../today/program.ts';
 import { mountZonePrompt } from '/utils/household-zone-hint.js';
 import { api } from '/api.js';
 import { errorSentence } from '/utils/friendly-error.js';
@@ -36,6 +36,7 @@ import { WALL_HEAL_MS, startClockTicker, updateClockWidget } from '../clock.ts';
 import { updateTodayTimelineNow } from '../today/timeline.ts';
 import { maybeUpdateAutoLocation } from '../weather.ts';
 import { ONBOARDING_KEY, maybeHintCustomize, showOnboarding } from '../onboarding.ts';
+import { createPhoneProgramFit } from '../today/cockpit.ts';
 
 export function phase1(ses: OverviewSession) {
   overviewState.fabController?.abort();

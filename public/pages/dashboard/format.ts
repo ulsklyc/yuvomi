@@ -4,7 +4,6 @@ import { dateText } from '/utils/date-format.js';
 import { esc } from '/utils/html.js';
 import { nowFields, zonedUTCProxy } from '/shared/timezone.js';
 import { mealTypeList } from '/utils/meal-types.js';
-import { BUDGET_CATEGORY_LABEL_KEYS } from './widgets.ts';
 
 // --------------------------------------------------------
 // Hilfsfunktionen
@@ -195,3 +194,21 @@ export function formatCurrency(amount: number, currency = 'EUR') {
 export function formatPoints(value: unknown) {
   return getNumberFormat().format(Number(value) || 0);
 }
+
+
+export const BUDGET_CATEGORY_LABEL_KEYS = {
+  housing: 'catHousing',
+  food: 'catFood',
+  transport: 'catTransport',
+  personal_health: 'catPersonalHealth',
+  leisure: 'catLeisure',
+  shopping_clothing: 'catShoppingClothing',
+  education: 'catEducation',
+  financial_other: 'catFinancialOther',
+  subscriptions: 'catSubscriptions',
+  'Erwerbseinkommen': 'catEarnedIncome',
+  'Kapitalerträge': 'catInvestmentIncome',
+  'Geschenke & Transfers': 'catTransferGiftIncome',
+  'Sozialleistungen': 'catGovernmentBenefits',
+  'Sonstiges Einkommen': 'catOtherIncome',
+};

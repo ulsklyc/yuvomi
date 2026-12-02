@@ -7,7 +7,7 @@ import type { OverviewData, OverviewMember } from '../state.ts';
 import { onPhoneStage } from '../tile-grid.ts';
 import { buildTodayCockpitModel, renderTodayOverdueGroup, todayDomainSpeaks, todayMoreOpen, todayMoreRoute, todayOverdueOpen } from './cockpit-model.ts';
 import type { WidgetEntry } from './cockpit-model.ts';
-import { renderTodayRow, renderTodayStateRow } from './program.ts';
+import { renderTodayRow, renderTodayStateRow, replaceProgramSheet } from './program.ts';
 import type { TodayRow } from './program.ts';
 import { PROGRAM_COMPACT_CAP, PROGRAM_STRIP_CAP, TODAY_COMPACT_WIDTH, buildTodayTimeline, clockMinute, relativeWhen, renderTodayMiniTimeline, renderTodayPeek, renderTodayTimeline, todayPeekTarget, todaySummary, todayTimelineOpen } from './timeline.ts';
 
@@ -233,4 +233,44 @@ export function renderTodayCockpit(data: OverviewData | null | undefined, cfg: W
       </div>
     </section>
   `;
+}
+
+
+/**
+ * Die erste Schaetzung der Buehne (todayStage) kannte das Blatt noch nicht:
+ * jetzt steht es, und ist es schmaler oder breiter als geschaetzt, zeichnet es
+ * sich im selben Task neu - bevor der Browser ein Bild davon malt.
+ */
+export function refitTodayStage(shell: HTMLElement, render: () => string) {
+  const drawn = shell?.querySelector?.<HTMLElement>('.today-cockpit')?.dataset.todayStage;
+  if (drawn && drawn !== todayStage()) replaceProgramSheet(shell, render());
+}
+
+/* DAS BLATT PASST SICH DEM SCHIRM AN, NICHT NUR DEM AUFBAU (R21 S7, Handoff 5).
+ * `measurePhoneProgram` lief nur beim Neuaufbau: nach einer Drehung oder wenn
+ * die Browserleiste die Fensterhoehe aendert, blieb die Zeilenzahl der alten
+ * Hoehe stehen - gemessen 390x844 -> 390x664: acht Zeilen, die letzten fuenf
+ * hinter der Kapsel. Hier wird bei jeder Groessenaenderung (ein Bild spaeter,
+ * gebuendelt) nachgemessen, und nur wenn die Zahl nicht mehr stimmt oder die
+ * Buehne zwischen Telefon und breit wechselt, baut die Uebersicht neu. */
+export function createPhoneProgramFit(win: Window, signal: AbortSignal, rebuild: (force: boolean) => void) {
+  let frame = 0;
+  win.addEventListener('resize', () => {
+    if (frame) return;
+    frame = win.requestAnimationFrame(() => {
+      frame = 0;
+      // Die Buehne, fuer die das Blatt gezeichnet ist, gegen die gemessene:
+      // Telefon, schmal oder breit (todayStage).
+      const drawn = win.document?.querySelector?.<HTMLElement>('.today-cockpit')?.dataset?.todayStage;
+      /* UND DIE DER KACHELN, OHNE DAS BLATT (Review p11, B6). Das Blatt ist
+       * abwaehlbar; ohne es sah das Drehen vom Telefon zur breiten Buehne
+       * keinen Wechsel, und die Kacheln blieben ohne Spannen (tileSpanAttrs
+       * rechnet am Telefon nichts) - gemessen 390 -> 800px: Notizen 1x2
+       * 546px hoch, nach Daten 612, und die Listen kurz wie am Telefon. */
+      const tiles = win.document?.querySelector?.<HTMLElement>('#dashboard-widget-grid')?.dataset?.tileStage;
+      const tilesCrossed = Boolean(tiles) && tiles !== (onPhoneStage() ? 'phone' : 'wide');
+      rebuild((Boolean(drawn) && drawn !== todayStage()) || tilesCrossed);
+    });
+  }, { signal, passive: true });
+  signal.addEventListener('abort', () => win.cancelAnimationFrame(frame), { once: true });
 }

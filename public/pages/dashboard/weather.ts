@@ -4,7 +4,6 @@ import { esc } from '/utils/html.js';
 import { nearestPreset } from '/utils/dashboard-widgets.js';
 import { TILE_PARTS, emptySpanAttrs, tileSpanAttrs } from './tile-grid.ts';
 import { widgetEmptyHtml, widgetHeader } from './tile-parts.ts';
-import { WEATHER_ICON_BASE } from './tiles/shopping.ts';
 
 /** Temperature units the provider answers in. */
 export type WeatherUnits = 'metric' | 'imperial' | 'standard';
@@ -437,3 +436,10 @@ export function wireWeatherRefresh(container: ParentNode, onUpdated: ((weather: 
   };
   refreshBtn.addEventListener('click', doWeatherRefresh, { signal: signal });
 }
+
+
+// --------------------------------------------------------
+// Wetter-Widget
+// --------------------------------------------------------
+
+export const WEATHER_ICON_BASE = '/api/v1/weather/icon/';

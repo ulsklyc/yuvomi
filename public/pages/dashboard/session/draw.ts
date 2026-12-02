@@ -1,18 +1,18 @@
 /** Drawing the overview shell and rebuilding it from the layout. */
 import type { OverviewSession } from './types.ts';
-import { renderTodayCockpit } from '../today/cockpit.ts';
+import { refitTodayStage, renderTodayCockpit } from '../today/cockpit.ts';
 import { captureRebuildFocus, captureTileRects, playGridShift, playTileFlip, restoreFocusAfterRebuild, todayFocusFallbacks, visibilityKey } from '../rebuild.ts';
-import { isWidgetModuleEnabled, mountExtensionWidgets, setHtml } from '../widgets.ts';
+import { isWidgetModuleEnabled, setHtml } from '../widgets.ts';
 import { greetingPeriod } from '../format.ts';
 import { renderCustomizeFootnote, renderDashboardOverview } from '../customize/overview.ts';
-import { renderDashboardError, renderDashboardLayout } from '../layout.ts';
+import { mountExtensionWidgets, renderDashboardError, renderDashboardLayout } from '../layout.ts';
 import { familyManageHref } from '../tiles/family.ts';
 import { rebuildWall, takeWallFocusIntent } from '../wall/surface.ts';
 import { mergePhoneDisplayCfg } from '../customize/controls.ts';
 import { carryTileSizes, onPhoneStage } from '../tile-grid.ts';
 import { setCustomizeFabHidden } from '../fab.ts';
 import { swapContent } from '/utils/content-swap.js';
-import { createPendingIcons, measurePhoneProgram, refitTodayStage, replaceProgramSheet } from '../today/program.ts';
+import { createPendingIcons, measurePhoneProgram, replaceProgramSheet } from '../today/program.ts';
 import { wireLinks } from '../links.ts';
 import { wireFastingWidget } from '../tiles/health.ts';
 import { wireRecipeThumbs } from '/utils/recipe-thumb.js';

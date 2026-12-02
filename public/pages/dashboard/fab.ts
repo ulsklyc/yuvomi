@@ -2,7 +2,7 @@ import { t } from '/i18n.js';
 import { esc } from '/utils/html.js';
 import { findPageFab } from '/utils/fab.js';
 import { installPopoverMenus } from '/utils/popover-menu.js';
-import { DESKTOP_STAGE_QUERY, FAB_ACTIONS } from './wall/surface.ts';
+import { navModuleAccess } from '/permissions.js';
 import type { DashboardRefresh, DashboardUser } from './widgets.ts';
 
 /** Was ein Anlegen-Blatt vom Aufrufer bekommt. */
@@ -246,3 +246,40 @@ export function initFab(signal: AbortSignal, host: OpenTargetHost = {}) {
     fabMain.focus();
   }, { signal });
 }
+
+
+// --------------------------------------------------------
+// FAB Speed-Dial
+// --------------------------------------------------------
+
+/**
+ * Der Speed-Dial bietet nur an, was der Betrachter auch ANLEGEN darf.
+ *
+ * Die Liste stand bis #1208 ungefiltert da: wer Notizen auf `none` hatte, bekam
+ * trotzdem „Notiz anlegen" angeboten und lief in ein 403. Aufgefallen ist es am
+ * Wandtablett, wo ALLE vier Eintraege ins Leere fuehren - dessen Module stehen
+ * samt und sonders auf `read`. Der Filter ist deshalb nicht am Display
+ * aufgehaengt, sondern an der Frage, um die es geht: darf diese Route beschrieben
+ * werden? Damit verschwindet derselbe tote Knopf auch fuer ein eingeschraenktes
+ * Mitglied.
+ *
+ * `navModuleAccess` und nicht `moduleAccess`: die Schluessel hier sind
+ * NAVIGATIONS-Routen, und die Zuordnung auf den Rechte-Schluessel steht in
+ * permissions.js (`/shopping` haengt etwa am Kuechen-Modul). Eine eigene
+ * Uebersetzung hier waere die zweite Tabelle dafuer.
+ */
+export const FAB_ACTIONS = () => [
+  { route: '/tasks',    label: t('dashboard.fabTask'),     icon: 'check-square'   },
+  { route: '/calendar', label: t('dashboard.fabCalendar'), icon: 'calendar-plus'  },
+  { route: '/shopping', label: t('dashboard.fabShopping'), icon: 'shopping-cart'  },
+  { route: '/notes',    label: t('dashboard.fabNote'),     icon: 'sticky-note'    },
+].filter((a) => navModuleAccess(a.route.slice(1)) === 'write');
+
+/* AM DESKTOP IST ANLEGEN EINE ANGEDOCKTE PILLE (R14, A8 P3-2). Die Uebersicht
+ * war der einzige schwebende FAB am Desktop - 48x48 unten rechts, nur
+ * "Schnellaktionen" als Name -, waehrend jedes andere Modul "+ Nomen" im Kopf
+ * traegt. Dieselbe Grenze wie das Andocken der Shell (router.js,
+ * isDesktopViewport); dieselbe Form (`page-fab--docked`, schon so gerendert,
+ * damit ein Neuaufbau des Kopfs nicht auf das Andocken warten muss), dasselbe
+ * Menue als Popover. Der Kurzbefehl `n` klickt den `.page-fab` und oeffnet es. */
+export const DESKTOP_STAGE_QUERY = '(min-width: 1024px)';

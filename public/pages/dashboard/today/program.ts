@@ -12,7 +12,7 @@ import { MEAL_ICONS, MEAL_LABELS } from '../format.ts';
 import { overviewState } from '../state.ts';
 import type { MealType, OverviewData, OverviewEvent, OverviewMeal, OverviewMember, OverviewTask } from '../state.ts';
 import { onPhoneStage } from '../tile-grid.ts';
-import { todayStage } from './cockpit.ts';
+import { mealCookPerson } from '../tiles/meals.ts';
 
 /**
  * One row of the today sheet: an event, a task, a meal, a shift, the shopping line, the
@@ -132,35 +132,6 @@ function selectTodayMeal(meals: OverviewMeal[] | Partial<Record<MealType, Overvi
     if (found) return { meal: found, mealType: order[i] };
   }
   return { meal: null, mealType: targetType };
-}
-
-/**
- * Tagesprogramm (Seele-Paket): heutige Termine, fällige Aufgaben und die nächste
- * Mahlzeit als EINE chronologische Erzählung statt drei Modul-Aggregaten.
- * Sortiert wird über einen HH:MM-Schlüssel; Zeitloses ordnet sich bewusst ein:
- * Überfälliges zuerst (00:00, es ist schon zu spät), dann Ganztägiges (00:01),
- * dann heute Fälliges ohne Uhrzeit (00:02). upcomingEvents liefert nur „ab
- * jetzt" - Vergangenes verschwindet also von selbst aus dem Programm.
- */
-/**
- * Der Koch einer Mahlzeit als Person (#1679) - oder null. `todayMeals` traegt
- * ihn flach neben der Mahlzeit (`cook_user_id`, `cook_name`, `cook_color`);
- * Avatar-Stapel und Ueberlappungszeichen lesen eine Person mit `display_name`,
- * `color` und `avatar_data`.
- *
- * DAS BILD KOMMT AUS `users` DER DASHBOARD-ANTWORT, nicht aus der Mahlzeit:
- * dieselbe Liste, aus der "Wer heute dran ist" seine Gesichter nimmt - sie
- * geht mit jeder Antwort von `/dashboard` mit, auch an ein Wandtablett. Ein
- * Koch, der kein Mitglied (mehr) ist, steht dort nicht und zeigt Initialen.
- */
-export function mealCookPerson(meal: OverviewMeal | null | undefined, users: OverviewMember[] | null | undefined): OverviewMember | null {
-  if (!meal?.cook_user_id) return null;
-  return {
-    id: meal.cook_user_id,
-    display_name: meal.cook_name ?? '',
-    color: meal.cook_color ?? null,
-    avatar_data: (Array.isArray(users) ? users : []).find((user) => user.id === meal.cook_user_id)?.avatar_data ?? null,
-  };
 }
 
 /* WER SCHAUT (R20, Kinder-Standards). Die Seite setzt das in `render()`; die
@@ -574,16 +545,6 @@ export function measurePhoneProgram(shell: ParentNode | null | undefined, { shri
 }
 
 /**
- * Die erste Schaetzung der Buehne (todayStage) kannte das Blatt noch nicht:
- * jetzt steht es, und ist es schmaler oder breiter als geschaetzt, zeichnet es
- * sich im selben Task neu - bevor der Browser ein Bild davon malt.
- */
-export function refitTodayStage(shell: HTMLElement, render: () => string) {
-  const drawn = shell?.querySelector?.<HTMLElement>('.today-cockpit')?.dataset.todayStage;
-  if (drawn && drawn !== todayStage()) replaceProgramSheet(shell, render());
-}
-
-/**
  * Ersetzt nur die Zeichen, die noch Platzhalter sind. `createIcons` auf der
  * ganzen Flaeche ersetzte jedes fertige SVG ein zweites Mal - `data-lucide`
  * bleibt am SVG (lucide-scope.js) -, und jeder Ersatz legte die Flaeche neu
@@ -604,35 +565,6 @@ export function createPendingIcons(root: Element | null | undefined) {
 export function replaceProgramSheet(shell: HTMLElement, html: string) {
   shell.querySelector('.today-cockpit')?.insertAdjacentHTML('afterend', html);
   shell.querySelector('.today-cockpit')?.remove();
-}
-
-/* DAS BLATT PASST SICH DEM SCHIRM AN, NICHT NUR DEM AUFBAU (R21 S7, Handoff 5).
- * `measurePhoneProgram` lief nur beim Neuaufbau: nach einer Drehung oder wenn
- * die Browserleiste die Fensterhoehe aendert, blieb die Zeilenzahl der alten
- * Hoehe stehen - gemessen 390x844 -> 390x664: acht Zeilen, die letzten fuenf
- * hinter der Kapsel. Hier wird bei jeder Groessenaenderung (ein Bild spaeter,
- * gebuendelt) nachgemessen, und nur wenn die Zahl nicht mehr stimmt oder die
- * Buehne zwischen Telefon und breit wechselt, baut die Uebersicht neu. */
-export function createPhoneProgramFit(win: Window, signal: AbortSignal, rebuild: (force: boolean) => void) {
-  let frame = 0;
-  win.addEventListener('resize', () => {
-    if (frame) return;
-    frame = win.requestAnimationFrame(() => {
-      frame = 0;
-      // Die Buehne, fuer die das Blatt gezeichnet ist, gegen die gemessene:
-      // Telefon, schmal oder breit (todayStage).
-      const drawn = win.document?.querySelector?.<HTMLElement>('.today-cockpit')?.dataset?.todayStage;
-      /* UND DIE DER KACHELN, OHNE DAS BLATT (Review p11, B6). Das Blatt ist
-       * abwaehlbar; ohne es sah das Drehen vom Telefon zur breiten Buehne
-       * keinen Wechsel, und die Kacheln blieben ohne Spannen (tileSpanAttrs
-       * rechnet am Telefon nichts) - gemessen 390 -> 800px: Notizen 1x2
-       * 546px hoch, nach Daten 612, und die Listen kurz wie am Telefon. */
-      const tiles = win.document?.querySelector?.<HTMLElement>('#dashboard-widget-grid')?.dataset?.tileStage;
-      const tilesCrossed = Boolean(tiles) && tiles !== (onPhoneStage() ? 'phone' : 'wide');
-      rebuild((Boolean(drawn) && drawn !== todayStage()) || tilesCrossed);
-    });
-  }, { signal, passive: true });
-  signal.addEventListener('abort', () => win.cancelAnimationFrame(frame), { once: true });
 }
 
 /* AB ZWEI UEBERFAELLIGEN EINE SAMMELZEILE (R14, A7 P2-2). Fuenfmal rotes

@@ -126,9 +126,3 @@ export function renderShoppingLists(lists: ShoppingList[], openTotal: number | n
     <div class="widget__body widget__body--rows">${widgetRows(listsHtml)}${listMoreLine('dashboard.shoppingMoreLists', moreLists)}</div>
   </div>`;
 }
-
-// --------------------------------------------------------
-// Wetter-Widget
-// --------------------------------------------------------
-
-export const WEATHER_ICON_BASE = '/api/v1/weather/icon/';

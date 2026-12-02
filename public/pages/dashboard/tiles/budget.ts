@@ -1,9 +1,8 @@
 import { t } from '/i18n.js';
 import { esc } from '/utils/html.js';
 import { budgetCategoryLabel, formatCurrency } from '../format.ts';
-import { TILE_PARTS, fillRowAttr, fillRows, listRowCap, tileSpanAttrs } from '../tile-grid.ts';
+import { LIST_ROWS_TALL, TILE_PARTS, fillRowAttr, fillRows, listRowCap, tileSpanAttrs } from '../tile-grid.ts';
 import { emptyRouteAction, widgetEmptyHtml, widgetHeader } from '../tile-parts.ts';
-import { LIST_ROWS_TALL } from './calendar.ts';
 
 interface BudgetTopExpense {
   category: string;

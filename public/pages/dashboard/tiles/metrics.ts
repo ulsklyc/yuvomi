@@ -402,29 +402,3 @@ export function renderMetricTiles(data: MetricsData, currency: string, shown = n
   return `<h3 class="sr-only">${esc(t('dashboard.metrics'))}</h3>
     <div class="metric-tiles"${span} style="--metric-cols: ${metricColumns(size)}">${tiles.map(renderMetricTile).join('')}</div>`;
 }
-
-// --------------------------------------------------------
-// Belohnungen-Widget: der eigene Weg zur Praemie, kein Wettbewerb
-// --------------------------------------------------------
-
-/* HIER STAND EINE RANGLISTE, UND SIE WAR FUER JEDEN DIESELBE (Critique
- * 2026-09-23, Persona Emma, 9). "1 Leo 60 / 2 Emma 30" las ein Kind als
- * Wettbewerb unter Geschwistern - PRODUCT.md verspricht jedem
- * Familienmitglied den eigenen Blick. Seitdem gibt es keinen Platz und keinen
- * hervorgehobenen Spitzenreiter mehr, und die Sicht folgt der Rolle, die das
- * Modul selbst fuer "darf freigeben" fragt (der Server liefert sie als
- * `view`, siehe routes/dashboard.js):
- *
- *   self     - das Kind sieht NUR sich: Stand, einen ruhigen Balken zur
- *              naechsten Praemie, die zuletzt verdienten Punkte;
- *   approver - Eltern sehen jedes Kind nebeneinander (nach Namen), je Kind
- *              Stand und Ziel, dazu die offenen Freigaben als Sprung;
- *   family   - Wandtablett und Mitglieder ohne eigene Punkte: wie die Eltern,
- *              ohne Freigaben.
- *
- * Das Ziel waehlt /utils/reward-goal.js, dieselbe Regel wie der Balken auf der
- * Belohnungen-Seite - zwei Balken mit zwei Zielen waeren zwei Wahrheiten. */
-
-/** So viele Mitglieder zeigt die Eltern-Sicht je Kachelhoehe; der Rest spricht als Zahl. */
-export const REWARD_MEMBERS_SHORT = 2;
-export const REWARD_MEMBERS_TALL = 5;

@@ -1,6 +1,6 @@
 import { t } from '/i18n.js';
 import { esc } from '/utils/html.js';
-import { isExtensionWidget, buildDefaultWidgetConfig } from '/utils/extension-widgets.js';
+import { getExtensionWidgetMeta, isExtensionWidget, buildDefaultWidgetConfig } from '/utils/extension-widgets.js';
 import { layoutHintTiles } from '/utils/dashboard-layout-hint.js';
 import { emptyHintHTML } from '/utils/empty-state.js';
 import { renderClockWidget } from './clock.ts';
@@ -295,4 +295,41 @@ export function renderWidgetError(id: string) {
     ${widgetHeader(id, title, null, null, null, widgetErrorSeal(id))}
     ${widgetEmptyHtml(t('dashboard.widgetError'), { label: t('common.retry'), icon: 'refresh-cw', attrs: { 'data-widget-retry': id } }, id)}
   </div>`;
+}
+
+
+const _extensionWidgetModules = new Map();
+
+export async function mountExtensionWidgets(shell: Element, cfg: WidgetConfig[], user: DashboardUser | null) {
+  const mounts = shell.querySelectorAll('[data-extension-widget-mount]');
+  await Promise.all([...mounts].map(async (mount) => {
+    const wrapper = mount.closest<HTMLElement>('[data-widget-id]');
+    const id = wrapper?.dataset?.widgetId;
+    if (!id) return;
+    const w = cfg.find((item) => item.id === id);
+    const meta = getExtensionWidgetMeta(id);
+    if (!meta?.entry) return;
+    try {
+      let mod = _extensionWidgetModules.get(meta.entry);
+      if (!mod) {
+        mod = await import(/* @vite-ignore */ meta.entry);
+        _extensionWidgetModules.set(meta.entry, mod);
+      }
+      mount.replaceChildren();
+      if (typeof mod.renderWidget !== 'function') {
+        throw new Error('renderWidget export missing');
+      }
+      await mod.renderWidget(mount, {
+        size: w?.size,
+        options: w?.options ?? {},
+        user,
+      });
+      if (window.lucide) window.lucide.createIcons({ el: mount });
+    } catch (err) {
+      console.error(`[dashboard] Extension widget "${id}" konnte nicht gerendert werden`, err);
+      mount.replaceChildren();
+      mount.insertAdjacentHTML('afterbegin', renderWidgetError(id));
+      if (window.lucide) window.lucide.createIcons({ el: mount });
+    }
+  }));
 }

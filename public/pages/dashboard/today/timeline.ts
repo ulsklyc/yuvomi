@@ -14,8 +14,9 @@ import type { EventSpan } from '../events.ts';
 import { MEAL_ICONS, MEAL_LABELS } from '../format.ts';
 import { overviewState } from '../state.ts';
 import type { OverviewData, OverviewEvent, OverviewMember, OverviewShift, OverviewShiftType } from '../state.ts';
-import { MEAL_SORT_TIME, mealCookPerson, renderTodayRow, todayEventRow } from './program.ts';
+import { MEAL_SORT_TIME, renderTodayRow, todayEventRow } from './program.ts';
 import type { TodayRow } from './program.ts';
+import { mealCookPerson } from '../tiles/meals.ts';
 
 /** Where an entry stands against the clock: over, running, or still ahead. */
 export type TimelineState = 'past' | 'now' | 'next';

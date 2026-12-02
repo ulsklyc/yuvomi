@@ -4,7 +4,6 @@ import { isSoloHousehold } from '/utils/household.js';
 import { getExtensionWidgetMeta, isExtensionWidget } from '/utils/extension-widgets.js';
 import { widgetDisplayLabel } from '/utils/extension-i18n.js';
 import { MODULE_ICON } from '/nav-icons.js';
-import { renderWidgetError } from './layout.ts';
 
 // Shared shapes of the dashboard. Other parts of the overview import them with
 // `import type`, so they cost nothing at runtime.
@@ -76,46 +75,10 @@ export const MODULE_FOR_WIDGET: Record<string, string> = { tasks: 'tasks', calen
 
 const WIDGETS_WITH_OPTIONS = new Set(['calendar', 'tasks', 'notes', 'waste', 'shopping']);
 
-const _extensionWidgetModules = new Map();
-
 export function widgetHasOptions(id: string) {
   if (WIDGETS_WITH_OPTIONS.has(id)) return true;
   const meta = getExtensionWidgetMeta(id);
   return Boolean(meta?.optionsSchema && Object.keys(meta.optionsSchema).length);
-}
-
-export async function mountExtensionWidgets(shell: Element, cfg: WidgetConfig[], user: DashboardUser | null) {
-  const mounts = shell.querySelectorAll('[data-extension-widget-mount]');
-  await Promise.all([...mounts].map(async (mount) => {
-    const wrapper = mount.closest<HTMLElement>('[data-widget-id]');
-    const id = wrapper?.dataset?.widgetId;
-    if (!id) return;
-    const w = cfg.find((item) => item.id === id);
-    const meta = getExtensionWidgetMeta(id);
-    if (!meta?.entry) return;
-    try {
-      let mod = _extensionWidgetModules.get(meta.entry);
-      if (!mod) {
-        mod = await import(/* @vite-ignore */ meta.entry);
-        _extensionWidgetModules.set(meta.entry, mod);
-      }
-      mount.replaceChildren();
-      if (typeof mod.renderWidget !== 'function') {
-        throw new Error('renderWidget export missing');
-      }
-      await mod.renderWidget(mount, {
-        size: w?.size,
-        options: w?.options ?? {},
-        user,
-      });
-      if (window.lucide) window.lucide.createIcons({ el: mount });
-    } catch (err) {
-      console.error(`[dashboard] Extension widget "${id}" konnte nicht gerendert werden`, err);
-      mount.replaceChildren();
-      mount.insertAdjacentHTML('afterbegin', renderWidgetError(id));
-      if (window.lucide) window.lucide.createIcons({ el: mount });
-    }
-  }));
 }
 
 /* DER COUNTDOWN IST EIN WIDGET, DAS ES ERST GIBT, WENN JEMAND ETWAS MARKIERT
@@ -276,20 +239,3 @@ export function widgetIcon(id: string) {
   // runtime id needs the widening cast.
   return (MODULE_ICON as Record<string, string>)[id] ?? MODULE_ICON.dashboard;
 }
-
-export const BUDGET_CATEGORY_LABEL_KEYS = {
-  housing: 'catHousing',
-  food: 'catFood',
-  transport: 'catTransport',
-  personal_health: 'catPersonalHealth',
-  leisure: 'catLeisure',
-  shopping_clothing: 'catShoppingClothing',
-  education: 'catEducation',
-  financial_other: 'catFinancialOther',
-  subscriptions: 'catSubscriptions',
-  'Erwerbseinkommen': 'catEarnedIncome',
-  'Kapitalerträge': 'catInvestmentIncome',
-  'Geschenke & Transfers': 'catTransferGiftIncome',
-  'Sozialleistungen': 'catGovernmentBenefits',
-  'Sonstiges Einkommen': 'catOtherIncome',
-};
