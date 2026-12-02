@@ -25,8 +25,9 @@ function generateToken() {
 }
 
 /**
- * Ob der mitgeschickte Token zum Token der Sitzung passt: beide 64 Hex-Zeichen,
- * verglichen per timingSafeEqual. Ohne Express, damit ein zweiter Eingang (der
+ * Ob der mitgeschickte Token zum Token der Sitzung passt: beide 64 Zeichen, der
+ * mitgeschickte nur Hex, verglichen per timingSafeEqual (ein fehlender oder
+ * kaputter Sitzungs-Token wirft dort und ergibt false). Ohne Express, damit ein zweiter Eingang (der
  * direkte MCP-Weg, Strang 4S S3b) dieselbe Prüfung ruft statt sie nachzubauen.
  * @param {string} headerToken  der Wert des X-CSRF-Token-Kopfs ('' wenn keiner kam)
  * @param {string} sessionToken der Token der Sitzung
