@@ -442,7 +442,9 @@ test('Uebersicht: die Kacheln ziehen ueber den Wrapper, am Griff, nicht ueber na
   const source = pageSource('dashboard');
   assert.match(source, /import\('\/utils\/sortable\.js'\)/,
     'erst im Anpassen-Modus geladen - der Startgraph der Uebersicht bleibt ohne sortable.js');
-  const call = callBlockOf(source, 'makeSortable(grid, {');
+  // The typed source casts the loaded function before calling it.
+  const callHead = source.match(/makeSortable(?: as MakeSortable\))?\(grid, \{/)?.[0] ?? 'makeSortable(grid, {';
+  const call = callBlockOf(source, callHead);
   assert.match(call, /handle:\s*'\[data-widget-drag-handle\]'/, 'gezogen wird am Griff, nicht an der ganzen Kachel');
   assert.match(call, /draggable:\s*'\.widget-wrapper\[data-widget-id\]'/, 'nur Kacheln sind ziehbar');
   assert.match(call, /onEnd:\s*\(evt\)\s*=>\s*dropWidget\(evt\.item\)/, 'das Ablegen laeuft durch dropWidget');
