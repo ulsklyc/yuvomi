@@ -533,9 +533,14 @@ const PAGE_LOADERS = import.meta.glob(['./pages/*.js', './pages/*/index.ts']);
 /** @type {Record<string, string> | null} */
 let _pageUrls = null;
 
+// Vite replaces `import.meta.env.DEV` with a constant; in Node (tests) it is absent.
+const VITE_DEV_SERVER = Boolean(/** @type {any} */ (import.meta).env?.DEV);
+
 /**
  * Die ausgelieferte Adresse eines Seitenmoduls: im Build die gehashte Datei
  * aus der Liste in index.html, unter `vite dev` (keine Liste) die Quelle.
+ * The test layout (build:browser-tests) has no list either, but it compiles:
+ * a page folder's `index.ts` is served as `index.js` there.
  * @param {string} pagePath
  * @returns {string}
  */
@@ -552,7 +557,8 @@ function pageModuleUrl(pagePath) {
   // Rolldown-Standard `assets/[name]-[hash].js`); alles andere, auch eine
   // eingeschleuste Adresse, faellt auf den Quellpfad der Route zurueck.
   const built = Object.prototype.hasOwnProperty.call(_pageUrls ?? {}, pagePath) ? _pageUrls?.[pagePath] : null;
-  return typeof built === 'string' && /^\/assets\/[A-Za-z0-9_-][A-Za-z0-9._-]*\.js$/.test(built) ? built : pagePath;
+  if (typeof built === 'string' && /^\/assets\/[A-Za-z0-9_-][A-Za-z0-9._-]*\.js$/.test(built)) return built;
+  return !VITE_DEV_SERVER && /^\/pages\/[A-Za-z0-9_-]+\/index\.ts$/.test(pagePath) ? pagePath.replace(/\.ts$/, '.js') : pagePath;
 }
 
 /**
