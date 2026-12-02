@@ -67,7 +67,7 @@ const LOCALE = 'de';
  */
 export const PAGES = {
   dashboard: {
-    module: '/pages/dashboard.js',
+    module: '/pages/dashboard/index.js',
     style: '/styles/dashboard.css',
     states: {
       'admin': { role: 'admin' },
