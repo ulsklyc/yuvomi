@@ -1,10 +1,10 @@
-<!-- version: 2.97.0 -->
-You can now sign in with passkeys. Add one under Settings > Account and sign in with your phone, computer or security key, without an external identity provider. If two-factor authentication is on, Yuvomi still asks for a code. Changing your password removes your passkeys, and removing a passkey signs out your other devices. Passkeys need Yuvomi on a trusted HTTPS address.
+<!-- version: 2.98.0 -->
+Family members can now share their own availability. Tap your row on the family tile to set yourself as available, busy, do not disturb or away, with an optional note and an expiry; everyone in the household sees it on your row until it runs out.
 
-Yuvomi can also use Home Assistant for sign-in. Once its address is configured (HOMEASSISTANT_URL), the sign-in page offers "Sign in with Home Assistant"; nothing needs to be registered in Home Assistant. Home Assistant sends no email address, so an administrator links existing members to their Home Assistant user in the member dialog. New accounts always start as members.
+Live folders in Documents grow up: saved Paperless views open as live document folders you can keep private or share, local tag-filter views work without creating a view in Paperless, and tags on linked documents can be seen and edited. Administrators choose the allowed tags per connection and whether members use the shared token or their own.
 
-Several fixes: a document larger than 1 MB uploads behind a reverse proxy with the example configuration, and a rejected upload now says that it was too large. Deleting many contacts at once or importing a large vCard file no longer runs into "Too many requests". Editing a contact shows the birthday from its linked Birthdays entry. A Mealie recipe sync keeps ingredient notes, linked recipe names and step headings; mirrored recipes are fetched again once. A failed database restore no longer shows the raw error text.
+Several fixes: completing a recurring task carries its reminder over to the next occurrence, and a done or archived task no longer reminds. Backup rotation deletes old WebDAV backups on servers with a base path, a CalDAV address that points at one calendar is honoured, and notifications show the Yuvomi mark in the Android status bar instead of a white square. The wall on a paired display shows waste pickups, expiring pantry items and the housekeeper again.
 
 This update changes the database once on start. No action is needed from you.
 
-Full release notes are available at https://github.com/ulsklyc/yuvomi/releases/tag/v2.97.0
+Full release notes are available at https://github.com/ulsklyc/yuvomi/releases/tag/v2.98.0

@@ -349,7 +349,7 @@ export const ROWS = [
   // The document storage settings: until #2810 (group 8) inline in the handler,
   // now requireAdmin in front of validateRequest(). The PUT row sends a body
   // outside the schema: the member still meets the 403, not the 400.
-  ...middlewareRows('server/routes/documents.js', '/api/v1/documents', ADMIN_REQUIRED, [
+  ...middlewareRows('server/routes/documents/storage.ts', '/api/v1/documents', ADMIN_REQUIRED, [
     ['GET', '/storage/config'],
     ['PUT', '/storage/config', '/storage/config', { selected_upload_backend: 'x' }],
     ['POST', '/storage/test', '/storage/test', {}],

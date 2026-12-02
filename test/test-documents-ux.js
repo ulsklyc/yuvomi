@@ -370,7 +370,7 @@ test('der Speicherort steht als Satz fuer Admins - ohne Link aus dem halb ausgef
   assert.match(page, /\$\{state\.isAdmin \? `<p class="document-storage-target">[\s\S]*?documents\.activeUploadTarget[\s\S]*?<\/p>` : ''\}/);
   assert.doesNotMatch(page, /document-storage-target__link|documents\.storageSettingsLink/);
   assert.equal((page.match(/class="document-storage-target"/g) ?? []).length, 1, 'kein zweiter Weg zur Auskunft');
-  const routes = read('../server/routes/documents.js');
+  const routes = read('../server/routes/documents/items.ts');
   assert.match(routes, /is_admin: isAdminRequest\(req\)/);
 });
 
@@ -590,7 +590,7 @@ import { allowedPluralVariant } from './i18n-plural-keys.js';
 test('die Teilbarkeit eines Typs wohnt in web-share.js und ist eine Teilmenge der Upload-Typen', () => {
   // Die Web Share API kennt keine Office-Formate. Wer die Liste im Viewer ein
   // zweites Mal ausschriebe, haette beim naechsten Upload-Typ zwei Wahrheiten.
-  const server = read('../server/routes/documents.js');
+  const server = read('../server/routes/documents/items.ts');
   const allowed = server.slice(server.indexOf('const ALLOWED_MIME'), server.indexOf(']);', server.indexOf('const ALLOWED_MIME')));
   for (const mime of SHAREABLE_MIME) {
     assert.ok(allowed.includes(`'${mime}'`), `${mime} ist teilbar, aber kein Upload-Typ - die Liste ist keine Teilmenge mehr`);
