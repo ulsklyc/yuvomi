@@ -347,7 +347,7 @@
 ["paths /api/v1/weather","e4e12b048aa2dbe0c4d2e5c75c33a4e73af6bf26e33ad45300b593bae478d787"],
 ["paths /api/v1/weather/geocode","8fa1c9d0f3d92631b29a226a45fba4af1037b0716f2da2f1e5c28fe0bf0d8732"],
 ["paths /api/v1/weather/icon/{code}","1082396e5cf7dc4481bc589e3a26ffec261152a7921ffd53639b40bb52a086b1"],
-["paths /api/v1/preferences","cc2a2747308e6cbe1568f19ac185583b7b181e6b226407a48266e2a12817c0d1"],
+["paths /api/v1/preferences","11fd8fce60449dca132b2842dac1c666733859b03d1d48b583a00675bd8fdb9f"],
 ["paths /api/v1/preferences/holidays/countries","c035107ad94fc1e734c0403e0f80dc3837750125bad629df292b0c94c685c9bc"],
 ["paths /api/v1/preferences/holidays/subdivisions/{countryCode}","17f5b80b5aa838716f65e0985b9e395fd80018c18d27ed32fe1dc719d160992b"],
 ["paths /api/v1/preferences/holidays/groups/{countryCode}","889db43eea3dbd65d6667483ec70bb1d9d7f2aca816cf21e3c2c01fe59c1689e"],
