@@ -447,8 +447,9 @@ const CYCLE_IMPORT_RESPONSES = {
   500: { $ref: '#/components/responses/InternalServerError' },
 };
 
-export function healthPaths() {
-  return withNotFoundReasons(NOT_FOUND, {
+/** `/api/v1/health/vitals` to `/api/v1/health/export/meds-logs`. */
+function healthRecordPaths() {
+  return {
     '/api/v1/health/vitals': {
       get: checked({ summary: 'List vital measurements', tag: 'Health', params: [PERSON_QUERY, typeQuery('measurements'), ...boundQueries('measured_at')], description: 'Scoped to the viewer; `?user_id=` filters to a family member (only their `family`-visible rows).' }),
       post: checked({ summary: 'Create a vital measurement', tag: 'Health', stateChanging: true, requestBody: body({ required: ['type', 'measured_at'], properties: { ...VITAL_FIELDS, user_id: OWNER } }), description: (WALL_CLOCK_INPUT + VITAL_LIMITS).trim() }),
@@ -575,6 +576,12 @@ export function healthPaths() {
     '/api/v1/health/export/meds-logs': {
       get: checked({ summary: 'Export medication dose logs as CSV', tag: 'Health', params: [PERSON_QUERY, ...DAY_QUERIES], description: 'Scoped to the viewer. Returns `text/csv`.' }),
     },
+  };
+}
+
+/** `/api/v1/health/fasting` to `/api/v1/health/export/fasting`. */
+function healthFastingPaths() {
+  return {
     '/api/v1/health/fasting': {
       get: withValidationRefusal(op({ summary: 'List completed fasts', tag: 'Health', params: historyParams, responses: fastingResponses(), description: fastingText('Alias of /fasting/history. Returns data, has_more and next_cursor, ordered by start_at DESC, id DESC.') })),
       post: withValidationRefusal(op({ summary: 'Start or backfill a fast', tag: 'Health', stateChanging: true, responses: fastingResponses(201), requestBody: fastingBody({ ...recordFields, user_id: fastingSubject, acknowledge_safety: { type: 'boolean', description: 'true explicitly acknowledges the first-use safety information for the authenticated owner.' } }, ['start_tzid']), description: fastingText('Omitted start_at uses the server time. Omitted/null end_at creates an active fast. At most one active row per person; intervals cannot overlap. Owner or explicitly granted caregiver with both fasting capabilities and Health write access. Safety acknowledgement is personal: a caregiver cannot acknowledge for another person. `goal_minutes`, `rating` and `expected_revision` are numbers; text is 400 (until #2810 digit text was read).') })),
@@ -605,6 +612,12 @@ export function healthPaths() {
     '/api/v1/health/export/fasting': {
       get: withValidationRefusal(op({ summary: 'Export fasting history as CSV', tag: 'Health', params: [userParam, ...dates], responses: { ...fastingResponses(), 200: { description: 'Visibility-scoped UTF-8 CSV with BOM; spreadsheet formula-safe escaped cells.', content: { 'text/csv': { schema: { type: 'string' } } } } }, description: fastingText('Columns: start_at,end_at,start_tzid,duration_minutes,goal_minutes,goal_reached,rating,note,visibility. Uses the same household display-zone completion-date filters as history.') })),
     },
+  };
+}
+
+/** `/api/v1/health/cycle/periods` to `/api/v1/health/cycle/import`. */
+function healthCyclePaths() {
+  return {
     '/api/v1/health/cycle/periods': {
       get: checked({ summary: 'List menstrual period episodes', tag: 'Health', params: [PERSON_QUERY, ...boundQueries('start_date')], description: 'Scoped to the viewer.' }),
       post: checked({ summary: 'Log a menstrual period episode', tag: 'Health', stateChanging: true, requestBody: body({ required: ['start_date'], properties: PERIOD_FIELDS }) }),
@@ -666,6 +679,12 @@ export function healthPaths() {
         description: withOrder('Body: { csv: string }. Header-tolerant CSV in the export\'s own column order (`start_date`, `end_date` first - see GET /export/cycle); extra columns are ignored. Accepts both comma and semicolon separators (German Excel exports use `;`) and both `YYYY-MM-DD` and `DD.MM.YYYY` dates (again a German-export accommodation). All-or-nothing: any invalid row rejects the whole import with 400 and up to the first 10 row errors, nothing is inserted. A row whose `start_date` matches an existing period of the caller is skipped (counted, not an error); other overlaps are allowed. Rejects with 400 if the payload exceeds 100 KB or 500 data rows. New periods take the caller\'s `default_visibility` from `/cycle/settings` (falls back to `private`). Response: `{ imported, skipped, errors: [] }`. Re-syncs the caller\'s cycle reminders once after commit. A refusal a user reaches with the file carries a `reason` (#1909): `health_cycle_import_too_large` with `params.limit_kb`, `health_cycle_import_no_rows` (header only), `health_cycle_import_too_many_rows` with `params.limit`.'),
       })),
     },
+  };
+}
+
+/** `/api/v1/health/caregivers/me` to `/api/v1/health/visibility-defaults/apply`. */
+function healthCaregiverPaths() {
+  return {
     '/api/v1/health/caregivers/me': {
       get: op({ summary: 'List who the caller may record health data for', tag: 'Health', description: 'Open to every member: it is the answer about their own rights, not about anyone else\'s data.' }),
     },
@@ -719,6 +738,12 @@ export function healthPaths() {
     '/api/v1/health/visibility-defaults/apply': {
       patch: checked({ summary: 'Move existing entries of one area to a visibility', tag: 'Health', stateChanging: true, requestBody: body({ required: ['scope', 'visibility'], properties: { scope: { type: 'string', pattern: SCOPE_KEY_PATTERN, description: `\`vital:<type>\` or one of ${FLAT_SCOPE_KEYS.map((key) => `\`${key}\``).join(', ')}.` }, visibility: oneOf(VISIBILITIES, '`private` or `family`.') } }), description: 'Body `{ scope, visibility }`. Touches the CALLER\'s own rows only, and only in the named area - a caregiver may tend individual entries but not relabel somebody else\'s history in one move. The target comes from the request rather than from the stored default, because `private` is not stored at all. `scope: "fasting"` without the fasting capability is 403 `FASTING_CAPABILITY_REQUIRED` before the request is checked.' }),
     },
+  };
+}
+
+/** `/api/v1/health/prevention/types` to `/api/v1/health/prevention/due`. */
+function healthPreventionAndNutritionPaths() {
+  return {
     '/api/v1/health/prevention/types': {
       get: op({ summary: 'List the household\'s preventive-care type registry', tag: 'Health', description: 'Open to every member. Nothing is seeded - the household names its own vaccination/checkup types.' }),
       post: checked({ summary: 'Add a preventive-care type', tag: 'Health', admin: true, stateChanging: true, requestBody: body({ required: ['name', 'kind'], properties: preventionTypeFields() }), description: 'Body: { name, kind: "vaccination"|"checkup", default_interval_months?, icon?, sort_order? }. `default_interval_months` omitted/null means one-off (no recurrence). A member gets 403 before the request is checked.' }),
@@ -756,6 +781,16 @@ export function healthPaths() {
     '/api/v1/health/prevention/due': {
       get: checked({ summary: 'List preventive-care items due or overdue', tag: 'Health', params: [{ ...PERSON_QUERY, description: `Computes the list for a family member instead of the caller (subject to the same visibility rule as the records list). ${QUERY_NOTE}` }], description: 'Scoped to the viewer. Derived from each type\'s most recent record plus its interval - the same computation the reminder sync uses, never duplicated.' }),
     },
+  };
+}
+
+export function healthPaths() {
+  return withNotFoundReasons(NOT_FOUND, {
+    ...healthRecordPaths(),
+    ...healthFastingPaths(),
+    ...healthCyclePaths(),
+    ...healthCaregiverPaths(),
+    ...healthPreventionAndNutritionPaths(),
   });
 }
 

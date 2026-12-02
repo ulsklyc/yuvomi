@@ -10,8 +10,9 @@ const SCHEMA_REFUSAL = 'or the request does not match the documented schema (`re
  */
 const passkeyOp = /** @type {(options:PasskeyOperation)=>ReturnType<typeof op>} */ (/** @type {unknown} */ (op));
 
-export function authPaths() {
-  return withCaseReasons('auth', CASE_REASONS, {
+/** `/api/v1/auth/passkeys/config` to `/api/v1/auth/passkeys/login/verify`. */
+function authPasskeyPaths() {
+  return {
     '/api/v1/auth/passkeys/config': {
       get: passkeyOp({ summary: "Read passkey availability", tag: 'Auth', auth: false, stateChanging: false,
         description: "Returns enabled and login_enabled; no sign-in or configured origin is required to read availability.",
@@ -78,6 +79,12 @@ export function authPaths() {
         } }, 400: { description: "Invalid or expired credential proof" }, 403: { description: "Origin, account or policy refusal" }, 409: { description: "Passkeys unavailable" }, 429: { description: "Too many attempts" }, 500: { description: "Unexpected authentication failure" } },
       }),
     },
+  };
+}
+
+/** `/api/v1/auth/login` to `/api/v1/auth/logout-others`. */
+function authSignInPaths() {
+  return {
     '/api/v1/auth/login': {
       post: op({
         summary: 'Login with username and password',
@@ -253,6 +260,12 @@ export function authPaths() {
         },
       }),
     },
+  };
+}
+
+/** `/api/v1/auth/oidc/config` to `/api/v1/auth/oidc/link/start`. */
+function authOidcPaths() {
+  return {
     '/api/v1/auth/oidc/config': {
       get: op({
         summary: 'Get sign-in availability',
@@ -339,6 +352,12 @@ export function authPaths() {
         },
       }),
     },
+  };
+}
+
+/** `/api/v1/auth/setup` to `/api/v1/auth/reset-password/check`. */
+function authSetupAndResetPaths() {
+  return {
     '/api/v1/auth/setup': {
       post: op({
         summary: 'Initial setup: create first admin',
@@ -457,6 +476,12 @@ export function authPaths() {
         },
       }),
     },
+  };
+}
+
+/** `/api/v1/auth/invites` to `/api/v1/auth/invites/accept`. */
+function authInvitePaths() {
+  return {
     '/api/v1/auth/invites': {
       get: op({
         summary: 'List pending invitations',
@@ -550,6 +575,12 @@ export function authPaths() {
         },
       }),
     },
+  };
+}
+
+/** `/api/v1/auth/me` to `/api/v1/auth/me/avatar/gravatar`. */
+function authOwnAccountPaths() {
+  return {
     '/api/v1/auth/me': {
       get: op({
         summary: 'Get current authenticated user',
@@ -678,6 +709,12 @@ export function authPaths() {
         },
       }),
     },
+  };
+}
+
+/** `/api/v1/auth/users` to `/api/v1/auth/users/{id}`. */
+function authUserPaths() {
+  return {
     '/api/v1/auth/users': {
       get: op({
         summary: 'List family users',
@@ -781,6 +818,12 @@ export function authPaths() {
         },
       }),
     },
+  };
+}
+
+/** `/api/v1/auth/devices` to `/api/v1/auth/users/{id}/devices/sign-out`. */
+function authDevicePaths() {
+  return {
     '/api/v1/auth/devices': {
       get: op({
         summary: 'List your signed-in devices',
@@ -911,6 +954,12 @@ export function authPaths() {
         },
       }),
     },
+  };
+}
+
+/** `/api/v1/auth/api-tokens` to `/api/v1/auth/api-tokens/{id}/remove`. */
+function authApiTokenPaths() {
+  return {
     '/api/v1/auth/api-tokens': {
       get: op({ summary: 'List API tokens', tag: 'Auth', admin: true }),
       post: op({
@@ -967,6 +1016,20 @@ export function authPaths() {
         },
       }),
     },
+  };
+}
+
+export function authPaths() {
+  return withCaseReasons('auth', CASE_REASONS, {
+    ...authPasskeyPaths(),
+    ...authSignInPaths(),
+    ...authOidcPaths(),
+    ...authSetupAndResetPaths(),
+    ...authInvitePaths(),
+    ...authOwnAccountPaths(),
+    ...authUserPaths(),
+    ...authDevicePaths(),
+    ...authApiTokenPaths(),
   });
 }
 
