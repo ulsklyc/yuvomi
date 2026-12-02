@@ -19,8 +19,12 @@
  * on a device, optionally with a stubbed answer (`stubs`) for a refusal or a
  * failure the seed cannot produce. Each page names the states that change
  * what it draws: every role that sees a different page, the narrow device
- * where the page draws differently, and the error the page shows when its
- * main read fails.
+ * where the page draws differently, the error the page shows when its
+ * main read fails, and each dialog of its own (plan E3, at most 15 states a
+ * page). A dialog state names its click trail in `actions`: one selector a
+ * step, clicked in the page once the previous step settled; the master is
+ * taken after the last step settled. A selector that matches nothing fails
+ * the state instead of drawing the page without its dialog.
  *
  * COMPUTED STYLE (phase 4, K4). Each state is drawn a second time with the
  * app's stylesheets and the page's own; the values of a fixed property list
@@ -52,7 +56,7 @@ const UPDATE = process.env.UPDATE_GOLDEN === '1';
 const LOCALE = 'de';
 
 /**
- * @typedef {{ role: string, device?: 'desktop' | 'mobile', stubs?: Array<[string, string, unknown, number]>, console?: RegExp[] }} State
+ * @typedef {{ role: string, device?: 'desktop' | 'mobile', stubs?: Array<[string, string, unknown, number]>, console?: RegExp[], actions?: string[] }} State
  * @typedef {{ module: string, style: string, states: Record<string, State> }} PageSpec
  */
 
@@ -78,6 +82,14 @@ export const PAGES = {
         stubs: [['GET', '/api/v1/dashboard', { error: 'Internal server error.', code: 500 }, 500]],
         console: [/^\[Dashboard\] Ladefehler: ApiError: Internal server error\. Status: 500$/],
       },
+      // The page's own dialogs (plan E3).
+      'admin-availability': { role: 'admin', actions: ['[data-avail-set][role="button"]'] },
+      'admin-customize': { role: 'admin', actions: ['#dashboard-customize-btn'] },
+      'admin-mobile-customize': { role: 'admin', device: 'mobile', actions: ['#dashboard-customize-btn'] },
+      'admin-options-tasks': { role: 'admin', actions: ['#dashboard-customize-btn', '[data-widget-options="tasks"]'] },
+      'admin-options-calendar': { role: 'admin', actions: ['#dashboard-customize-btn', '[data-widget-options="calendar"]'] },
+      'admin-options-notes': { role: 'admin', actions: ['#dashboard-customize-btn', '[data-widget-options="notes"]'] },
+      'admin-customize-publish': { role: 'admin', actions: ['#dashboard-customize-btn', '#dashboard-customize-publish'] },
     },
   },
 };
@@ -182,14 +194,30 @@ export async function drawState(spec, state, { systemFonts, styled = false } = {
       await mod.render(root, { user: ctx.user, signal: controller.signal });
     })()`);
 
-    const started = performance.now();
-    for (;;) {
-      const quietFor = await page.evaluate('performance.now() - window.__goldenLastChange');
-      if (open.size === 0 && /** @type {number} */ (quietFor) >= SETTLE_QUIET_MS) break;
-      if (performance.now() - started > SETTLE_LIMIT_MS) {
-        throw new Error(`not settled after ${SETTLE_LIMIT_MS} ms (${open.size} request(s) in flight)`);
+    const settle = async () => {
+      const started = performance.now();
+      for (;;) {
+        const quietFor = await page.evaluate('performance.now() - window.__goldenLastChange');
+        if (open.size === 0 && /** @type {number} */ (quietFor) >= SETTLE_QUIET_MS) break;
+        if (performance.now() - started > SETTLE_LIMIT_MS) {
+          throw new Error(`not settled after ${SETTLE_LIMIT_MS} ms (${open.size} request(s) in flight)`);
+        }
+        await new Promise((resolve) => setTimeout(resolve, 50));
       }
-      await new Promise((resolve) => setTimeout(resolve, 50));
+    };
+    await settle();
+    for (const selector of state.actions ?? []) {
+      // A click through the DOM, not the mouse: an entry of a closed popover
+      // menu is a step too, and the pointer position is no part of the state.
+      const found = await page.evaluate(`(() => {
+        const el = document.querySelector(${JSON.stringify(selector)});
+        if (!el) return false;
+        el.click();
+        window.__goldenLastChange = performance.now();
+        return true;
+      })()`);
+      assert.ok(found, `the step ${selector} finds its element`);
+      await settle();
     }
     const snapshot = styled
       ? `(${serializeComputedStyle.toString()})(${JSON.stringify(STYLE_PROPS)}, ${JSON.stringify(INHERITED_PROPS)})`
