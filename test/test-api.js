@@ -783,7 +783,7 @@ const { readFileSync, readdirSync, statSync } = await import('node:fs');
 const serverRoot = new URL('../server/', import.meta.url);
 const serverSource = (rel) => readFileSync(new URL(rel, serverRoot), 'utf8');
 
-const EXPLAINED_REFUSALS = [
+const EXPLAINED_REFUSALS = /** @type {Array<[string | string[], string, string]>} */ ([
   // [Datei oder Dateien, Satzanfang, Grund] - der Grund steht hoechstens 160 Zeichen dahinter.
   ['middleware/csrf.js', 'Invalid CSRF token.', 'csrf_invalid'],
   ['auth/require-auth.ts', 'A paired display cannot use the account routes.', 'display_account'],
@@ -817,7 +817,7 @@ const EXPLAINED_REFUSALS = [
   ['routes/contacts.js', 'A household member cannot be deleted from the contact list.', 'family_member_contact'],
   ['routes/contacts.js', 'can change the email addresses of a household member.', 'contact_email_protected'],
   ['routes/documents/folders.ts', 'Not authorized to delete every document in this folder.', 'FOLDER_DOCUMENTS_NOT_MANAGEABLE'],
-];
+]);
 
 test('jede 403 mit eigener Auskunft traegt ihren reason', () => {
   for (const [files, text, reason] of EXPLAINED_REFUSALS) for (const file of [files].flat()) {
