@@ -1,7 +1,7 @@
 /**
  * Geteiltes Vokabular für die Dokument-Vorschau (Client-Seite).
  *
- * Die sechs Typen spiegeln `PREVIEWABLE_MIME` in server/routes/documents.js — nur
+ * Die sechs Typen spiegeln `PREVIEWABLE_MIME` in server/routes/documents/items.ts — nur
  * diese liefert der Server mit `Content-Disposition: inline` aus, alles andere
  * beantwortet /preview mit 415. Die Server-Liste bleibt bewusst eine eigene,
  * unabhängige Allowlist (Defense-in-Depth): sie darf nicht aus dem Client

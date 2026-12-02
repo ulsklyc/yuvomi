@@ -123,7 +123,7 @@ const MOUNTS = [
   { file: 'shopping.js', mount: '/api/v1/shopping' },
   { file: 'document-storage-google-drive.js', mount: '/api/v1/documents/storage/google-drive' },
   { file: 'dms.js', mount: '/api/v1/documents/dms' },
-  { file: 'documents.js', mount: '/api/v1/documents' },
+  { file: 'documents/index.ts', mount: '/api/v1/documents' },
   // In der Reihenfolge von server/index.js: die Abos VOR dem Budget (sonst
   // faenge `/:id` der Buchungen `/subscriptions/...`), die sieben Budget-
   // Router in der Reihenfolge von server/routes/budget.js.
