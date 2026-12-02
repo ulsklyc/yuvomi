@@ -717,7 +717,7 @@ forgot to ask about.
 - `mayWriteModule()` in `server/authorize/modules.ts`, both axes in one call. The transfer routes ask it
   before any lookup that could answer 404, so a refusal does not confirm that an id exists: the
   `to-shopping-list` routes in `server/routes/meals.js` and `server/routes/recipes.js` for
-  `shopping`, `import-meal-plan` and the undo of a meal transfer in `server/routes/shopping.js` for
+  `shopping`, `import-meal-plan` and the undo of a meal transfer in `server/routes/shopping/` for
   `meals`, `PUT /recipes/:id/ingredient-match` for `pantry`, because it hooks a row of the pantry
   into a recipe, the housekeeping supply request with #1353, and a calendar attachment upload for
   `documents` (#1358, `attachmentUploadRefused()` in `server/routes/calendar/helpers.js`): the

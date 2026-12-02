@@ -150,7 +150,7 @@ const MIGRATED = [
   'server/routes/health/cycle-feed.js', 'server/routes/health/caregivers.js', 'server/routes/health/visibility-defaults.js',
   'server/routes/health/fasting.js', 'server/routes/health/prevention.js', 'server/routes/health/nutrition.js',
   'server/routes/contacts.js', 'server/routes/cardav.js', 'server/routes/meals.js',
-  'server/routes/shopping.js', 'server/routes/documents/index.ts', 'server/routes/document-storage-google-drive.js',
+  'server/routes/shopping/index.ts', 'server/routes/documents/index.ts', 'server/routes/document-storage-google-drive.js',
   'server/routes/dms.js',
   'server/routes/budget/accounts.js', 'server/routes/budget/categories.js', 'server/routes/budget/entries.js',
   'server/routes/budget/loans.js', 'server/routes/budget/plans.js', 'server/routes/budget/stats.js',

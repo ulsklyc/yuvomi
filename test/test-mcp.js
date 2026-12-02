@@ -35,7 +35,7 @@ const { buildSessionModuleAccess, resolvePermissions } = await import('../server
 const { csrfMiddleware } = await import('../server/middleware/csrf.js');
 const { default: idempotencyMiddleware } = await import('../server/middleware/idempotency.js');
 const { createTasksApp } = await import('./tasks-app.js');
-const { default: shoppingRouter } = await import('../server/routes/shopping.js');
+const { default: shoppingRouter } = await import('../server/routes/shopping/index.ts');
 const { default: calendarRouter } = await import('../server/routes/calendar.js');
 
 const uid = db.prepare(

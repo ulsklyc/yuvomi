@@ -252,6 +252,9 @@ test('jeder Fall hat seinen Satz in jeder Sprache, und der Server nennt ihn', ()
     .map((m) => `reason: 'waste_import_${m[1]}'`).join('\n');
   // Die Gesundheit nennt ihre Faelle in den Routen selbst; dass eine ECHTE
   // Antwort sie traegt, misst test:health-errors.
+  // Der Einkauf, seit S7 ein Ordner mit einem Router.
+  const shoppingServer = readdirSync(new URL('../server/routes/shopping/', import.meta.url))
+    .map((name) => read(`../server/routes/shopping/${name}`)).join('\n');
   const healthServer = readdirSync(new URL('../server/routes/health/', import.meta.url))
     .map((name) => read(`../server/routes/health/${name}`)).join('\n');
   // Die Dokumente ebenso, dazu Verknuepfen und Senden an ein DMS; dass eine
@@ -357,7 +360,7 @@ test('jeder Fall hat seinen Satz in jeder Sprache, und der Server nennt ihn', ()
     // setting are refused by the schema only; the real answer, with `fields`,
     // measures test:waste-schedule-answers.
     + `\n${read('../server/openapi/waste-inputs.js').replace(/'x-reason': (?:\{ [a-zA-Z]+: )?'([a-z_]+)'/g, "reason: '$1'")}`;
-  const routes = `${read('../server/routes/shopping.js')}\n${healthServer}\n${documentsServer}\n${recipesServer}\n${subscriptionsServer}\n${restServer}\n${wasteServer.replace(/,\s*'([a-z_]+)'\s*[),]/g, ", reason: '$1')")}\n${importCodes}`;
+  const routes = `${shoppingServer}\n${healthServer}\n${documentsServer}\n${recipesServer}\n${subscriptionsServer}\n${restServer}\n${wasteServer.replace(/,\s*'([a-z_]+)'\s*[),]/g, ", reason: '$1')")}\n${importCodes}`;
   return load().then(({ CASE_MESSAGES, REFUSAL_MESSAGES }) => {
     for (const [reason, key] of CASE_MESSAGES) {
       assert.equal(REFUSAL_MESSAGES.has(reason), false, `${reason} steht in beiden Listen`);

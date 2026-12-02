@@ -36,7 +36,7 @@ mock.module(new URL('../server/services/shopping-mail.js', import.meta.url).href
 });
 
 const dbmod = await import('../server/db.js');
-const { __test: shoppingInternals } = await import('../server/routes/shopping.js');
+const { __test: shoppingInternals } = await import('../server/routes/shopping/index.ts');
 const db = dbmod.get();
 
 const SENDER = db.prepare(

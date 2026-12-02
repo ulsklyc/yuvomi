@@ -69,7 +69,7 @@
  "server/routes/schedule-extras.js\toxlint/no-restricted-syntax/ERROR-TEXT": "fail: `error` is the route's own sentence passed as a parameter; String(error) only picks the range reason",
  "server/routes/schedule.js\toxlint/no-restricted-syntax/ERROR-TEXT": "fail: `error` is the route's own sentence passed as a parameter; String(error) only picks the range reason",
  "server/routes/screensaver.js\toxlint/no-restricted-syntax/GET-AWAIT": "GET /photos and GET /photos/:id fetch from Immich and cache in memory, never in the database.",
- "server/routes/shopping.js\toxlint/no-restricted-syntax/ERROR-TEXT": "POST /:listId/send: gated on err.code === nothing_open, set by buildShoppingListMail",
+ "server/routes/shopping/handover.ts\toxlint/no-restricted-syntax/ERROR-TEXT": "POST /:listId/send: gated on err.code === nothing_open, set by buildShoppingListMail",
  "server/routes/split-expenses/core.ts\toxlint/no-restricted-syntax/ERROR-TEXT": "sendRefusal: callers gate on instanceof Refusal, the route's own refusal class; sendWriteFailure: gated on err.name === SplitInputError, the split rules' own input errors",
  "server/routes/split-expenses/search.ts\toxlint/no-restricted-syntax/PEOPLE-LIST-ACTIVE": "GET /search: scoped by shared expense groups, not by household; guests are legitimate co-members there. Active accounts only.",
  "server/routes/subscriptions.js\toxlint/no-restricted-syntax/ERROR-TEXT": "POST /logo-search: gated on err.code === logo_search_refused, the logo search's own sentences (subscription-logo.js logoRefusal)",
