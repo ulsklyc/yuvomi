@@ -353,5 +353,20 @@ test('expandRRULE: UNTIL als reines Datum schliesst den ganzen Tag ein (#1269)',
     `der UNTIL-Tag zaehlt noch dazu: ${occ.join()}`);
 });
 
+// Outlook/Exchange schreibt Windows-Zonennamen ("W. Europe Standard Time", #3083),
+// die keine IANA-Zone sind: Start und Ende bleiben zonenlose Wanduhr. Das Ende
+// eines Serienvorkommens kam trotzdem als UTC heraus, gerechnet in der Zone des
+// PROZESSES - Start "08:15:00", Ende "07:30:00Z" (Berlin) bzw. "08:30:00Z" (UTC).
+test('expandRRULE: zonenlose Serie behaelt die Wanduhr auch im Ende', () => {
+  const tz = 'W. Europe Standard Time';
+  const ics = 'BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nUID:outlook-daily@x\r\nSUMMARY:Daily\r\n'
+    + `DTSTART;TZID=${tz}:20261116T081500\r\nDTEND;TZID=${tz}:20261116T083000\r\n`
+    + 'RRULE:FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR\r\nEND:VEVENT\r\nEND:VCALENDAR';
+  const [ev] = parseICS(ics);
+  const [occ] = expandRRULE(ev, '2026-12-02', '2026-12-02');
+  assert(occ && occ.dtstart === '2026-12-02T08:15:00', `dtstart: ${occ && occ.dtstart}`);
+  assert(occ.dtend === '2026-12-02T08:30:00', `dtend in derselben Form wie der Start: ${occ.dtend}`);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 if (failed > 0) process.exit(1);

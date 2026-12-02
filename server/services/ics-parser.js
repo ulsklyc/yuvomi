@@ -483,9 +483,16 @@ function expandRRULE(vevent, windowStart, windowEnd) {
   const startDate  = vevent.dtstart.slice(0, 10);
   const timeSuffix = vevent.allDay ? '' : (vevent.dtstart.slice(10) || '');
   let durationMs = null;
+  // Zonenlose Wanduhr (z. B. eine Windows-TZID wie "W. Europe Standard Time",
+  // die keine IANA-Zone ist) bleibt Wanduhr: gerechnet wird mit angehaengtem
+  // 'Z', nie in der Zone des Prozesses (vgl. #1993).
+  const wallClock = !vevent.allDay && !hasExplicitZone(vevent.dtstart);
+  const asInstant = (value) => new Date(
+    vevent.allDay ? value + 'T00:00:00Z' : (wallClock && !hasExplicitZone(value) ? value + 'Z' : value),
+  );
   if (vevent.dtend) {
-    const s = new Date(vevent.allDay ? vevent.dtstart + 'T00:00:00Z' : vevent.dtstart);
-    const e = new Date(vevent.allDay ? vevent.dtend   + 'T00:00:00Z' : vevent.dtend);
+    const s = asInstant(vevent.dtstart);
+    const e = asInstant(vevent.dtend);
     if (!isNaN(s) && !isNaN(e)) durationMs = e - s;
   }
   const countMatch = /;COUNT=(\d+)/i.exec(vevent.rrule);
@@ -570,9 +577,16 @@ function expandRRULE(vevent, windowStart, windowEnd) {
           const d = new Date(current + 'T00:00:00Z');
           d.setUTCMilliseconds(d.getUTCMilliseconds() + durationMs);
           occEnd = d.toISOString().slice(0, 10);
-        } else {
+        } else if (hasExplicitZone(occStart)) {
           occEnd = new Date(new Date(occStart).getTime() + durationMs)
             .toISOString().replace('.000Z', 'Z');
+        } else {
+          // Das Ende in derselben Form wie der Start: zonenlose Wanduhr. Bis
+          // hierher las `new Date(occStart)` die Ziffern in der Prozesszone und
+          // schrieb das Ende als UTC - Start "08:15:00", Ende "07:30:00Z"; unter
+          // TZ=UTC lag das Ende sogar eine Stunde daneben.
+          occEnd = new Date(Date.parse(occStart + 'Z') + durationMs)
+            .toISOString().slice(0, 19);
         }
       }
       results.push({
