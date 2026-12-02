@@ -816,7 +816,7 @@ const EXPLAINED_REFUSALS = [
   ['services/document-links.js', 'err.message, code: 403', 'cross_module_access'],
   ['routes/contacts.js', 'A household member cannot be deleted from the contact list.', 'family_member_contact'],
   ['routes/contacts.js', 'can change the email addresses of a household member.', 'contact_email_protected'],
-  ['routes/documents.js', 'Not authorized to delete every document in this folder.', 'FOLDER_DOCUMENTS_NOT_MANAGEABLE'],
+  ['routes/documents/folders.ts', 'Not authorized to delete every document in this folder.', 'FOLDER_DOCUMENTS_NOT_MANAGEABLE'],
 ];
 
 test('jede 403 mit eigener Auskunft traegt ihren reason', () => {
@@ -917,9 +917,9 @@ const REASONS_WITHOUT_SENTENCE = new Set([
 // dass `at403` vollstaendig ist - das ist die Zusage dessen, der die Zeile schreibt.
 const REASONS_PASSED_THROUGH = new Map([
   ['auth/routes/passkeys.ts: error.reason', { sites: 1, at403: [], why: 'Passkey audit metadata only; HTTP proof failures return literal passkey_failed at 400, never this log reason' }],
-  ['routes/calendar/crud.js: error.code', { sites: 1, at403: [['not_authorized', 'services/calendar-occurrence-overrides.js']],
+  ['routes/calendar/crud/core.ts: error.code', { sites: 1, at403: [['not_authorized', 'services/calendar-occurrence-overrides.js']],
     why: 'sendCalendarOccurrenceError: 403 nur bei not_authorized, sonst 400/404/409' }],
-  ['routes/calendar/crud.js: eligibility.reason', { sites: 1, at403: [], why: 'feste 400' }],
+  ['routes/calendar/crud/series.ts: eligibility.reason', { sites: 1, at403: [], why: 'feste 400' }],
   // Personen einer Sync-Quelle (#1897, #1221, #1940): validateAssigneeIds
   // (services/default-assignees.js) liefert den Grund, die Routen senden ihn an
   // einer festen 400.
@@ -973,7 +973,7 @@ const REASONS_PASSED_THROUGH = new Map([
   ['services/email.js: smtpFailureReason(err)', { sites: 1, at403: [], why: 'sendTest: in der 200-Antwort von POST /email/test' }],
   ['routes/family.js: problem.reason', { sites: 1, at403: [], why: 'memberOrderProblem: feste 400; die 403 sendet requireAdmin vor der Route' }],
   // parseDataUrl (#1909): der Fall einer gewaehlten Datei (Typ, Inhalt, leer).
-  ['routes/documents.js: parsed.reason', { sites: 1, at403: [], why: 'parseDataUrl: feste 400' }],
+  ['routes/documents/items.ts: parsed.reason', { sites: 1, at403: [], why: 'parseDataUrl: feste 400' }],
   // problemBody (#1909): der Grund einer Abo-Pruefung, nur bei genau einem Befund.
   ['routes/subscriptions.js: items[0].reason', { sites: 1, at403: [], why: 'problemBody: feste 400' }],
   ['routes/tasks.js: result.reason', { sites: 1, at403: [], why: 'feste 409' }],

@@ -256,7 +256,10 @@ test('jeder Fall hat seinen Satz in jeder Sprache, und der Server nennt ihn', ()
     .map((name) => read(`../server/routes/health/${name}`)).join('\n');
   // Die Dokumente ebenso, dazu Verknuepfen und Senden an ein DMS; dass eine
   // ECHTE Antwort sie traegt, misst test:documents-errors.
-  const documentsServer = ['../server/routes/documents.js', '../server/routes/dms.js'].map(read).join('\n');
+  const documentsServer = [
+    ...readdirSync(new URL('../server/routes/documents/', import.meta.url)).map((name) => `../server/routes/documents/${name}`),
+    '../server/routes/dms.js',
+  ].map(read).join('\n');
   // Die Rezepte ebenso, dazu das Einplanen eines Rezepts in den Essensplan;
   // dass eine ECHTE Antwort sie traegt, misst test:recipes-errors.
   const recipesServer = ['../server/routes/recipes.js', '../server/routes/meals.js'].map(read).join('\n');
@@ -299,7 +302,7 @@ test('jeder Fall hat seinen Satz in jeder Sprache, und der Server nennt ihn', ()
     '../server/routes/calendar/local-calendars.js', '../server/services/local-calendars.js',
     // Termine speichern, zuruecksetzen, loeschen (#1909); die echte Antwort
     // misst test:calendar-routes.
-    '../server/routes/calendar/crud.js',
+    ...readdirSync(new URL('../server/routes/calendar/crud/', import.meta.url)).map((name) => `../server/routes/calendar/crud/${name}`),
     // Immich-Bildschirmschoner in den Admin-Einstellungen (#1909); die echte
     // Antwort misst test:screensaver.
     '../server/routes/screensaver.js',
@@ -349,7 +352,7 @@ test('jeder Fall hat seinen Satz in jeder Sprache, und der Server nennt ihn', ()
     // A CalendarOccurrenceError carries its reason as `code`, and
     // sendCalendarOccurrenceError sends it as `reason` (#2956); the real
     // answer measures test:calendar-routes.
-    + `\n${read('../server/routes/calendar/crud.js').replace(/code: '(calendar_series_changed)'/g, "reason: '$1'")}`
+    + `\n${read('../server/routes/calendar/crud/core.ts').replace(/code: '(calendar_series_changed)'/g, "reason: '$1'")}`
     // Since group 4 step (b) the bounds and the time of a waste reminder
     // setting are refused by the schema only; the real answer, with `fields`,
     // measures test:waste-schedule-answers.
@@ -562,7 +565,7 @@ test('CASE_PARAMS: jeder Eintrag gehoert zu einem Fall, kein Name waehlt die Plu
   assert.ok(CASE_PARAMS.size >= 7);
   const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8');
   const server = ['../server/services/waste-import.js', '../server/services/waste-url-source.js', '../server/routes/waste/sources.js',
-    '../server/routes/health/cycle.js', '../server/routes/documents.js', '../server/routes/contacts.js',
+    '../server/routes/health/cycle.js', ...readdirSync(new URL('../server/routes/documents/', import.meta.url)).map((name) => `../server/routes/documents/${name}`), '../server/routes/contacts.js',
     '../server/routes/screensaver.js'].map(read).join('\n');
   for (const [reason, names] of CASE_PARAMS) {
     assert.ok(CASE_MESSAGES.has(reason), `${reason}: Zahlen ohne Satz`);

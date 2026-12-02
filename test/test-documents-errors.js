@@ -1,6 +1,6 @@
 /**
  * Tests: die Fehler der Dokumente (#1909)
- * Module: server/routes/documents.js, server/routes/dms.js (link, push),
+ * Module: server/routes/documents/, server/routes/dms.js (link, push),
  *         public/pages/documents.js, public/utils/document-folder-delete.js
  *
  * Der Server nennt den Fall (`reason`), die Seite sagt den Satz der App - nie
@@ -48,7 +48,7 @@ globalThis.window.matchMedia = globalThis.window.matchMedia
   ?? (() => ({ matches: false, addEventListener() {}, removeEventListener() {} }));
 
 const { MIGRATIONS, get, _setTestDatabase } = await import('../server/db.js');
-const { default: documentsRouter, _setStageUploadForTest } = await import('../server/routes/documents.js');
+const { default: documentsRouter, _setStageUploadForTest } = await import('../server/routes/documents/index.ts');
 const { defaultEmptyBody } = await import('../server/middleware/empty-body.js');
 const { createErrorHandler } = await import('../server/middleware/error-handler.js');
 const { stageDocumentUpload } = await import('../server/services/document-storage.js');

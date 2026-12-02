@@ -31,7 +31,7 @@ const ROUTERS = [
   ['shopping', '/api/v1/shopping', '../server/routes/shopping.js'],
   ['google-drive', '/api/v1/documents/storage/google-drive', '../server/routes/document-storage-google-drive.js'],
   ['dms', '/api/v1/documents/dms', '../server/routes/dms.js'],
-  ['documents', '/api/v1/documents', '../server/routes/documents.js'],
+  ['documents', '/api/v1/documents', '../server/routes/documents/index.ts'],
 ];
 
 /**

@@ -122,7 +122,7 @@ export function filterVisibleIds(
  * archivieren oder loeschen darf, wer es angelegt hat, oder ein Admin.
  * Sichtbarkeit allein reicht nie - ein Familien-Dokument sehen alle.
  *
- * Bis #989 stand die Regel fuenfmal in routes/documents.js: dreimal woertlich
+ * Bis #989 stand die Regel fuenfmal in routes/documents/: dreimal woertlich
  * an den Einzelrouten, zweimal fuer einen ganzen Ordnerzweig umgestellt. Eine
  * kuenftige Rolle, die Dokumente pflegen darf, aendert diese eine Stelle.
  * @param {{created_by: number}} document

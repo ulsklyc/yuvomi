@@ -250,7 +250,7 @@ Konfiguration so, dass du auf einen EU-Provider umstellen könntest.
 ### 2.6 WebDAV-Dokumentspeicher
 
 - **Code-Stelle:** `server/services/document-storage.js`, gesteuert über
-  `server/routes/documents.js`.
+  `server/routes/documents/`.
 - **Aktiv nur, wenn:** ein Admin WebDAV als Ziel für neue Dokumentdateien
   aktiviert oder die entsprechenden `DOCUMENT_STORAGE_WEBDAV_*`-Variablen
   setzt.

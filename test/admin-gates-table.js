@@ -349,7 +349,7 @@ export const ROWS = [
   // The document storage settings: until #2810 (group 8) inline in the handler,
   // now requireAdmin in front of validateRequest(). The PUT row sends a body
   // outside the schema: the member still meets the 403, not the 400.
-  ...middlewareRows('server/routes/documents.js', '/api/v1/documents', ADMIN_REQUIRED, [
+  ...middlewareRows('server/routes/documents/storage.ts', '/api/v1/documents', ADMIN_REQUIRED, [
     ['GET', '/storage/config'],
     ['PUT', '/storage/config', '/storage/config', { selected_upload_backend: 'x' }],
     ['POST', '/storage/test', '/storage/test', {}],
@@ -369,7 +369,7 @@ export const EXCEPTIONS = [];
  * @type {{ form: string, file: string, key: string, reason: string }[]}
  */
 export const MIXED = [
-  { form: 'inline', file: 'server/routes/calendar/crud.js', key: 'POST /:id/reset',
+  { form: 'inline', file: 'server/routes/calendar/crud/series.ts', key: 'POST /:id/reset',
     reason: 'creator, subscription owner or admin may reset an ICS event (test:calendar-routes)' },
   { form: 'inline', file: 'server/routes/calendar/subscriptions.js', key: 'POST /subscriptions/:id/sync',
     reason: 'owner or admin may sync a subscription (test:calendar-routes)' },

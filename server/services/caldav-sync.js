@@ -1297,7 +1297,7 @@ async function runSync({ createClient } = {}) {
   // `user_modified = 1`: nur diese Zeilen hat Migration 167 als "umgefaerbt"
   // uebernommen. Ein alter lokaler Termin, der jetzt hochgeladen wird, bleibt
   // bei 0 und ist kein Kandidat. Bearbeitet ihn danach jemand, setzt die Route
-  // user_modified = 1 (routes/calendar/crud.js) - dann kann er geheilt werden,
+  // user_modified = 1 (routes/calendar/crud/events.ts) - dann kann er geheilt werden,
   // sofern er vor dem Fix entstand und der Server ihn ohne COLOR-Zeile
   // zurueckgibt. Das ist hingenommen: die Bearbeitung schickt seine Farbe als
   // COLOR-Zeile hinaus, und behaelt der Server sie, gehoert sie dem Termin.
