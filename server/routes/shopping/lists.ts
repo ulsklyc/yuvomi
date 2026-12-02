@@ -22,7 +22,7 @@ export function registerVersionRoute(router: any) {
   // Die Laufnummern aller Listen. Statisch vor /:listId, wie /categories.
   // Response: { data: [{ list_id, version }] }
   // --------------------------------------------------------
-  router.get('/versions', validateRequest(), (_req, res) => {
+  router.get('/versions', validateRequest(), (_req: any, res: any) => {
     const rows = db.get()
       .prepare('SELECT list_id, version FROM shopping_list_changes ORDER BY list_id')
       .all();
@@ -36,7 +36,7 @@ export function registerListRoutes(router: any) {
   // Alle Einkaufslisten mit Artikel-Zähler und `accepts_new_items` (#2283).
   // Response: { data: ShoppingList[] }
   // --------------------------------------------------------
-  router.get('/', validateRequest(), (req, res) => {
+  router.get('/', validateRequest(), (req: any, res: any) => {
     const lists = db.get().prepare(`
     SELECT
       sl.*,
@@ -57,7 +57,7 @@ export function registerListRoutes(router: any) {
   // Body: { name }
   // Response: { data: ShoppingList }
   // --------------------------------------------------------
-  router.post('/', validateRequest(), (req, res) => {
+  router.post('/', validateRequest(), (req: any, res: any) => {
     const vName = str(req.body.name, 'name', { max: MAX_TITLE });
     if (vName.error) return res.status(400).json({ error: vName.error, code: 400 });
 
@@ -77,7 +77,7 @@ export function registerListRoutes(router: any) {
   // Body: { name }
   // Response: { data: ShoppingList }
   // --------------------------------------------------------
-  router.put('/:listId', validateRequest(), (req, res) => {
+  router.put('/:listId', validateRequest(), (req: any, res: any) => {
     const listId = pathId(req, 'listId');
     const vName = str(req.body.name, 'name', { max: MAX_TITLE });
     if (vName.error) return res.status(400).json({ error: vName.error, code: 400 });
@@ -124,7 +124,7 @@ export function registerListRoutes(router: any) {
   //     haengen damit an denselben Sync-Spalten, die oben nicht mitkommen -
   //     dieselbe Regel, nicht ein Versehen.
   // --------------------------------------------------------
-  router.post('/:listId/duplicate', validateRequest(), (req, res) => {
+  router.post('/:listId/duplicate', validateRequest(), (req: any, res: any) => {
     const listId = pathId(req, 'listId');
     const list = db.get()
       .prepare('SELECT * FROM shopping_lists WHERE id = ?')
@@ -184,7 +184,7 @@ export function registerListRoutes(router: any) {
   // Liste und alle Artikel löschen (CASCADE).
   // Response: { ok: true }
   // --------------------------------------------------------
-  router.delete('/:listId', validateRequest(), (req, res) => {
+  router.delete('/:listId', validateRequest(), (req: any, res: any) => {
     const listId = pathId(req, 'listId');
     // Die Artikel gehen per CASCADE mit, also müssen ihre Löschungen vorher
     // vorgemerkt sein (#617).

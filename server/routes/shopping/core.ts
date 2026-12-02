@@ -26,7 +26,7 @@ export const log = createLogger('Shopping');
  * @param {string} [name]
  * @returns {number}
  */
-export function pathId(req, name = 'id') {
+export function pathId(req: any, name: string = 'id'): number {
   return Number(req.params[name]);
 }
 
@@ -34,7 +34,7 @@ export function pathId(req, name = 'id') {
  * Aus einer CalDAV-Liste gespiegelte Artikel einer Auswahl - vor dem Löschen zu
  * ermitteln, danach sind UID und Objekt-URL weg (#617).
  */
-export function mirroredItems(where, ...params) {
+export function mirroredItems(where: string, ...params: any[]) {
   return db.get().prepare(
     `SELECT * FROM shopping_items WHERE ${where} AND external_source = 'caldav'`
   ).all(...params);
@@ -46,7 +46,7 @@ export function mirroredItems(where, ...params) {
  * noch scheitern lassen. Schlägt er fehl, bleibt die Vormerkung liegen und der
  * nächste Sync-Lauf holt sie nach.
  */
-export function pushToCalDAV(what) {
+export function pushToCalDAV(what: string) {
   flushOutbound().catch((err) => log.warn(`${what} vorgemerkt, Sofortversuch fehlgeschlagen:`, err.message));
 }
 
@@ -60,7 +60,7 @@ export function pushToCalDAV(what) {
  * gefragt: `true`, ein Array oder ein Objekt sind keine Ids, auch wenn
  * `Number()` aus manchen eine Zahl macht.
  */
-export function bodyId(raw) {
+export function bodyId(raw: any) {
   if (typeof raw === 'number') return Number.isSafeInteger(raw) && raw > 0 ? raw : null;
   if (typeof raw !== 'string' || !/^[1-9][0-9]*$/.test(raw)) return null;
   const n = Number(raw);
@@ -74,7 +74,7 @@ export function loadCategories() {
 
 /** Kategorie-Namen-Array für Validierung. */
 export function validCategoryNames() {
-  return loadCategories().map((c) => c.name);
+  return loadCategories().map((c: any) => c.name);
 }
 
 /**
@@ -87,7 +87,7 @@ export function validCategoryNames() {
  * auseinanderlaufen - die Antwort auf ein Umsortieren muss genau das zeigen,
  * was das nächste Laden liefert.
  */
-export function loadListItems(listId, categories) {
+export function loadListItems(listId: number, categories: any[]) {
   const categoryOrder = categories.map((c, i) => `WHEN '${c.name.replace(/'/g, "''")}' THEN ${i}`).join(' ');
   const items = db.get().prepare(`
     SELECT * FROM shopping_items
@@ -101,7 +101,7 @@ export function loadListItems(listId, categories) {
 
   // Gespiegelte CATEGORIES der Quellliste (#586). Eine Abfrage für die ganze
   // Liste, nicht eine pro Zeile.
-  const tagMap = loadItemTagsFor(db.get(), items.map((i) => i.id));
+  const tagMap = loadItemTagsFor(db.get(), items.map((i: any) => i.id));
   for (const item of items) item.tags = tagMap.get(item.id) ?? [];
   return items;
 }

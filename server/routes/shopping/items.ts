@@ -42,7 +42,7 @@ import {
 // --------------------------------------------------------
 
 /** Die Laufnummer einer Liste; null, wenn es die Liste (oder ihre Zeile) nicht gibt. */
-function listVersion(listId) {
+function listVersion(listId: number) {
   return db.get()
     .prepare('SELECT version FROM shopping_list_changes WHERE list_id = ?')
     .get(listId)?.version ?? null;
@@ -62,7 +62,7 @@ function listVersion(listId) {
  * Kein Transaktionsrahmen noetig: die Aufrufe hier sind synchron, und ein
  * anderer Request kommt zwischen den beiden Lesungen nicht zum Zug.
  */
-function withListChange(listId, write) {
+function withListChange(listId: number, write: () => any) {
   const before = listVersion(listId);
   const result = write();
   return { result, list_change: { list_id: Number(listId), before, after: listVersion(listId) } };
@@ -91,7 +91,7 @@ function withListChange(listId, write) {
  * setzt SQLite die Spalte ueber ON DELETE SET NULL auf NULL und der Eintrag
  * bleibt dauerhaft in der Historie stehen.
  */
-function recordShoppingPurchase(database, item) {
+function recordShoppingPurchase(database: ReturnType<typeof db.get>, item: any) {
   if (!item || item.price_cents == null || !item.name?.trim()) return;
 
   const conn = database || db.get();
@@ -106,7 +106,7 @@ function recordShoppingPurchase(database, item) {
   `).run(item.name.trim(), item.price_cents, item.store_id ?? null, item.id);
 }
 
-function removeShoppingPurchase(database, itemId) {
+function removeShoppingPurchase(database: ReturnType<typeof db.get>, itemId: number) {
   if (!itemId) return;
   const conn = database || db.get();
   conn.prepare('DELETE FROM shopping_purchases WHERE shopping_item_id = ?').run(itemId);
@@ -129,7 +129,7 @@ export function registerItemRoutes(router: any) {
   // Zettel, den der Schreibende offen hat. Die Zielliste bewegt ihre Nummer
   // über denselben Trigger wie jeder andere Schreibweg.
   // --------------------------------------------------------
-  router.patch('/items/:itemId', validateRequest(), (req, res) => {
+  router.patch('/items/:itemId', validateRequest(), (req: any, res: any) => {
     const itemId = pathId(req, 'itemId');
     const item = db.get()
       .prepare('SELECT * FROM shopping_items WHERE id = ?')
@@ -144,7 +144,7 @@ export function registerItemRoutes(router: any) {
     const body = req.body ?? {};
     const shapeErrors = collectErrors([
       textShape(body.name,     'name'),
-      body.name !== undefined ? str(body.name, 'name', { max: MAX_TITLE }) : {},
+      body.name !== undefined ? str(body.name, 'name', { max: MAX_TITLE }) : {} as { error: null },
       str(body.quantity, 'quantity', { max: MAX_SHORT, required: false }),
     ]);
     if (shapeErrors.length) return res.status(400).json({ error: shapeErrors.join(' '), code: 400 });
@@ -337,7 +337,7 @@ export function registerItemRoutes(router: any) {
   // was tatsächlich zurückging, und ein Undo, das mit einem Fehler endet, weil ein
   // Artikel inzwischen von Hand gelöscht wurde, wäre die schlechtere Antwort.
   // --------------------------------------------------------
-  router.post('/items/undo-transfer', validateRequest(), (req, res) => {
+  router.post('/items/undo-transfer', validateRequest(), (req: any, res: any) => {
     const ids = Array.isArray(req.body?.ids)
       ? req.body.ids.map(Number).filter(Number.isInteger)
       : [];
@@ -361,7 +361,7 @@ export function registerItemRoutes(router: any) {
     // Je ID eine Abfrage statt eines `IN (...)`: die Liste kommt vom Client
     // und ist unbegrenzt, die Platzhalter-Grenze von SQLite dagegen nicht.
     const findSource = db.get().prepare('SELECT added_from_meal FROM shopping_items WHERE id = ?');
-    const touchesMealPlan = Boolean(ingredientIds?.length) || ids.some((id) => findSource.get(id)?.added_from_meal);
+    const touchesMealPlan = Boolean(ingredientIds?.length) || ids.some((id: any) => findSource.get(id)?.added_from_meal);
     if (touchesMealPlan && !mayWriteModule(req, 'meals')) {
       return res.status(403).json({ error: 'Write access to the meal plan is required.', code: 403, reason: 'cross_module_access' });
     }
@@ -399,7 +399,7 @@ export function registerItemRoutes(router: any) {
   // Einzelnen Artikel löschen.
   // Response: { ok: true }
   // --------------------------------------------------------
-  router.delete('/items/:itemId', validateRequest(), (req, res) => {
+  router.delete('/items/:itemId', validateRequest(), (req: any, res: any) => {
     const itemId = pathId(req, 'itemId');
     const item = db.get()
       .prepare('SELECT id, list_id FROM shopping_items WHERE id = ?')
@@ -430,7 +430,7 @@ export function registerListItemRoutes(router: any) {
   // gesetzte Reihenfolge (#678).
   // Response: { data: ShoppingItem[], list: ShoppingList, categories: ShoppingCategory[] }
   // --------------------------------------------------------
-  router.get('/:listId/items', validateRequest(), (req, res) => {
+  router.get('/:listId/items', validateRequest(), (req: any, res: any) => {
     const listId = pathId(req, 'listId');
     const list = db.get()
       .prepare('SELECT * FROM shopping_lists WHERE id = ?')
@@ -461,7 +461,7 @@ export function registerListItemRoutes(router: any) {
   // Ränge der Ausgelassenen mit den neu vergebenen kollidieren lassen - danach
   // entschiede wieder created_at, und der Zug wäre teilweise verpufft.
   // --------------------------------------------------------
-  router.patch('/:listId/items/reorder', validateRequest(), (req, res) => {
+  router.patch('/:listId/items/reorder', validateRequest(), (req: any, res: any) => {
     const listId = pathId(req, 'listId');
     const list = db.get()
       .prepare('SELECT id FROM shopping_lists WHERE id = ?')
@@ -489,7 +489,7 @@ export function registerListItemRoutes(router: any) {
     const own = db.get()
       .prepare('SELECT id FROM shopping_items WHERE list_id = ? AND category = ?')
       .all(listId, vCat.value)
-      .map((r) => r.id);
+      .map((r: any) => r.id);
     const ownSet = new Set(own);
     if (ids.some((id) => !ownSet.has(id)))
       return res.status(400).json({ error: 'order contains items outside this list or category.', code: 400 });
@@ -514,7 +514,7 @@ export function registerListItemRoutes(router: any) {
   // Body: { name, quantity?, category?, notes?, url? }
   // Response: { data: ShoppingItem }
   // --------------------------------------------------------
-  router.post('/:listId/items', validateRequest(), (req, res) => {
+  router.post('/:listId/items', validateRequest(), (req: any, res: any) => {
     const listId = pathId(req, 'listId');
     const list = db.get()
       .prepare('SELECT id FROM shopping_lists WHERE id = ?')
@@ -569,7 +569,7 @@ export function registerCheckedItemsRoute(router: any) {
   // Body (optional): { ids: number[] } - nur diese, sonst alle abgehakten.
   // Response: { deleted: number, list_change }
   // --------------------------------------------------------
-  router.delete('/:listId/items/checked', validateRequest(), (req, res) => {
+  router.delete('/:listId/items/checked', validateRequest(), (req: any, res: any) => {
     const listId = pathId(req, 'listId');
     const list = db.get()
       .prepare('SELECT id FROM shopping_lists WHERE id = ?')
@@ -587,7 +587,7 @@ export function registerCheckedItemsRoute(router: any) {
       if (!Array.isArray(req.body.ids) || req.body.ids.length === 0)
         return res.status(400).json({ error: 'ids must be a non-empty array of item ids.', code: 400 });
       ids = req.body.ids.map(Number);
-      if (ids.some((id) => !Number.isInteger(id) || id <= 0))
+      if (ids.some((id: any) => !Number.isInteger(id) || id <= 0))
         return res.status(400).json({ error: 'ids may only contain item ids.', code: 400 });
     }
     // The ids go in as one JSON parameter (Refs #2810): one placeholder per id broke at

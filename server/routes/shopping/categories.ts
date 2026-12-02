@@ -26,7 +26,7 @@ const KITCHEN_CATEGORY_TABLES = [
   'recipe_ingredients', 'meal_ingredients', 'meal_recurrence_ingredients', 'pantry_items', 'pantry_products',
 ];
 
-function renameKitchenCategory(from, to) {
+function renameKitchenCategory(from: string, to: string | null) {
   for (const table of KITCHEN_CATEGORY_TABLES) {
     db.get().prepare(`UPDATE ${table} SET category = ? WHERE category = ?`).run(to, from);
   }
@@ -38,7 +38,7 @@ export function registerCategoryRoutes(router: any) {
   // Alle Kategorien zurückgeben.
   // Response: { data: ShoppingCategory[] }
   // --------------------------------------------------------
-  router.get('/categories', validateRequest(), (_req, res) => {
+  router.get('/categories', validateRequest(), (_req: any, res: any) => {
     res.json({ data: loadCategories() });
   });
 
@@ -48,7 +48,7 @@ export function registerCategoryRoutes(router: any) {
   // Body: { name }
   // Response: { data: ShoppingCategory }
   // --------------------------------------------------------
-  router.post('/categories', validateRequest(), (req, res) => {
+  router.post('/categories', validateRequest(), (req: any, res: any) => {
     const vName = str(req.body.name, 'name', { max: MAX_SHORT });
     if (vName.error) return res.status(400).json({ error: vName.error, code: 400 });
 
@@ -77,7 +77,7 @@ export function registerCategoryRoutes(router: any) {
   // Body: { name }
   // Response: { data: ShoppingCategory }
   // --------------------------------------------------------
-  router.put('/categories/:catId', validateRequest(), (req, res) => {
+  router.put('/categories/:catId', validateRequest(), (req: any, res: any) => {
     const catId = pathId(req, 'catId');
     const cat = db.get()
       .prepare('SELECT * FROM shopping_categories WHERE id = ?')
@@ -115,7 +115,7 @@ export function registerCategoryRoutes(router: any) {
   // Die letzte verbleibende Kategorie kann nicht gelöscht werden.
   // Response: { ok: true }
   // --------------------------------------------------------
-  router.delete('/categories/:catId', validateRequest(), (req, res) => {
+  router.delete('/categories/:catId', validateRequest(), (req: any, res: any) => {
     const catId = pathId(req, 'catId');
     const cat = db.get()
       .prepare('SELECT * FROM shopping_categories WHERE id = ?')
@@ -170,7 +170,7 @@ export function registerCategoryRoutes(router: any) {
   // Body: { order: number[] }  (Array von IDs in gewünschter Reihenfolge)
   // Response: { data: ShoppingCategory[] }
   // --------------------------------------------------------
-  router.patch('/categories/reorder', validateRequest(), (req, res) => {
+  router.patch('/categories/reorder', validateRequest(), (req: any, res: any) => {
     const { order } = req.body;
     if (!Array.isArray(order) || order.length === 0)
       return res.status(400).json({ error: 'order must be a non-empty array of ids.', code: 400 });

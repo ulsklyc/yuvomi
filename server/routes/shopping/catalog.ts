@@ -30,7 +30,7 @@ export function registerCatalogRoutes(router: any) {
   // eingekauften stehen oben, statt hinter allem, was zufaellig frueher im
   // Alphabet liegt.
   // --------------------------------------------------------
-  router.get('/suggestions', validateRequest(), (req, res) => {
+  router.get('/suggestions', validateRequest(), (req: any, res: any) => {
     const q = (req.query.q ?? '').trim();
     if (q.length < 1) return res.json({ data: [] });
 
@@ -48,7 +48,7 @@ export function registerCatalogRoutes(router: any) {
     ORDER BY created_at DESC, id DESC
     LIMIT 1
   `);
-    const data = names.map((r) => {
+    const data = names.map((r: any) => {
       const recent = mostRecent.get(r.name);
       return { name: r.name, category: recent?.category ?? null, quantity: recent?.quantity ?? null };
     });
@@ -57,13 +57,13 @@ export function registerCatalogRoutes(router: any) {
   });
 
   // GET /api/v1/shopping/stores  -> { data: Store[] }
-  router.get('/stores', validateRequest(), (_req, res) => {
+  router.get('/stores', validateRequest(), (_req: any, res: any) => {
     const stores = db.get().prepare('SELECT * FROM shopping_stores ORDER BY name COLLATE NOCASE ASC').all();
     res.json({ data: stores });
   });
 
   // POST /api/v1/shopping/stores  Body: { name }
-  router.post('/stores', validateRequest(), (req, res) => {
+  router.post('/stores', validateRequest(), (req: any, res: any) => {
     const vName = str(req.body.name, 'name', { max: MAX_SHORT });
     const errors = collectErrors([vName]);
     if (errors.length) return res.status(400).json({ error: errors.join(' '), code: 400 });
@@ -85,7 +85,7 @@ export function registerCatalogRoutes(router: any) {
   // Tippfehler soll die Historie nicht spalten. Die Form (PUT mit { name }) ist
   // die, die der geteilte Kategorie-Manager erwartet - so verwaltet dieselbe
   // Komponente Kategorien und Laeden, ohne einen zweiten Schirm.
-  router.put('/stores/:id', validateRequest(), (req, res) => {
+  router.put('/stores/:id', validateRequest(), (req: any, res: any) => {
     const id = pathId(req);
     if (!id) return res.status(400).json({ error: 'Invalid store ID.', code: 400 });
     const store = db.get().prepare('SELECT * FROM shopping_stores WHERE id = ?').get(id);
@@ -105,7 +105,7 @@ export function registerCatalogRoutes(router: any) {
   });
 
   // DELETE /api/v1/shopping/stores/:id
-  router.delete('/stores/:id', validateRequest(), (req, res) => {
+  router.delete('/stores/:id', validateRequest(), (req: any, res: any) => {
     const id = pathId(req);
     if (!id) return res.status(400).json({ error: 'Invalid store ID.', code: 400 });
     const store = db.get().prepare('SELECT id FROM shopping_stores WHERE id = ?').get(id);
@@ -121,7 +121,7 @@ export function registerCatalogRoutes(router: any) {
   // Liefert die Kaufhistorie fuer einen Artikelnamen (#1003),
   // unbeeinflusst von Gross-/Kleinschreibung (COLLATE NOCASE).
   // Response: { data: Purchase[] }
-  router.get('/price-history', validateRequest(), (req, res) => {
+  router.get('/price-history', validateRequest(), (req: any, res: any) => {
     const rawName = String(req.query.name ?? '').trim();
     if (!rawName) {
       return res.json({ data: [] });

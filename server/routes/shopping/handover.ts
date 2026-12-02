@@ -54,11 +54,8 @@ const sendListLimiter = rateLimit({
  * zuvor als erste Zeile des Handlers. Die Ruecknahme (`undo-transfer`) fragt
  * ihr Recht weiter im Handler: ob sie den Essensplan beruehrt, steht erst im
  * Rumpf.
- * @param {any} req
- * @param {any} res
- * @param {() => void} next
  */
-function requireMealsWrite(req, res, next) {
+function requireMealsWrite(req: any, res: any, next: () => void) {
   // Der Import markiert die Zutaten als uebertragen - das sind Daten des
   // Essensplans, also braucht er dessen Schreibrecht, auch fuer die Vorschau.
   if (!mayWriteModule(req, 'meals')) {
@@ -67,12 +64,7 @@ function requireMealsWrite(req, res, next) {
   return next();
 }
 
-/**
- * @param {any} req
- * @param {any} res
- * @param {() => void} next
- */
-function requirePantryRead(req, res, next) {
+function requirePantryRead(req: any, res: any, next: () => void) {
   if (!mayReadModule(req, 'pantry')) {
     return res.status(403).json({ error: 'Read access to the pantry is required.', code: 403, reason: 'cross_module_access' });
   }
@@ -100,7 +92,7 @@ export function registerSendRecipientsRoute(router: any) {
   // Die Adressen bleiben hier: fuer die Auswahl reicht der Name, und wer sie
   // nicht herausgibt, kann sie auch nicht versehentlich anzeigen.
   // --------------------------------------------------------
-  router.get('/send-recipients', validateRequest(), (req, res) => {
+  router.get('/send-recipients', validateRequest(), (req: any, res: any) => {
     void req;
     const members = listEmailableMembers(db.get())
       .map(({ id, display_name }) => ({ id, display_name }));
@@ -124,7 +116,7 @@ export function registerHandoverRoutes(router: any) {
   // Gesendet wird eine Abschrift, kein Zugang: kein Link, kein Token, nichts das
   // weiterlebt. Wer die Liste laufend braucht, ist Mitglied und hat die App.
   // --------------------------------------------------------
-  router.post('/:listId/send', sendListLimiter, validateRequest(), async (req, res, /** @type {(err: unknown) => void} */ next) => {
+  router.post('/:listId/send', sendListLimiter, validateRequest(), async (req: any, res: any, next: (err: unknown) => void) => {
     const listId = pathId(req, 'listId');
     // Diese Datei exportiert einen fertigen Router, keine Fabrik - eine
     // Abhaengigkeit laesst sich daher nicht ueber Parameter hineinreichen.
@@ -195,7 +187,7 @@ export function registerHandoverRoutes(router: any) {
           senderName: sender?.display_name || null,
           sentAt,
         });
-      } catch (err) {
+      } catch (err: any) {
         // Eine leere Liste ist kein Serverfehler, sondern eine Eingabe, die
         // nichts bewirken kann. Only that case keeps its sentence; a failure
         // while rendering the mail goes to the central error handler (#2810) -
@@ -217,7 +209,7 @@ export function registerHandoverRoutes(router: any) {
         logLabel: 'shopping list',
       });
       res.json({ data: { sent: true, items: mail.openCount } });
-    } catch (err) {
+    } catch (err: any) {
       log.error('POST /:listId/send error:', err.message);
       res.status(502).json({ error: 'The email could not be sent.', code: 502 });
     }
@@ -237,7 +229,7 @@ export function registerHandoverRoutes(router: any) {
   // fuer das Rueckgaengig - der Import schrieb bis dahin als einziger Kuechenweg
   // ohne Ruecknahme in die Liste.
   // --------------------------------------------------------
-  router.post('/:listId/import-meal-plan', requireMealsWrite, validateRequest(), (req, res) => {
+  router.post('/:listId/import-meal-plan', requireMealsWrite, validateRequest(), (req: any, res: any) => {
     const listId = pathId(req, 'listId');
     // DIE GEGENRICHTUNG (#1290): der Pfad sagt `shopping`, geschrieben wird
     // auch in den Essensplan. Die Uebernahme setzt das Flag
@@ -261,7 +253,7 @@ export function registerHandoverRoutes(router: any) {
     const vTo = date(req.body.to, 'To date', true);
     const errors = collectErrors([vFrom, vTo]);
     if (errors.length) return res.status(400).json({ error: errors.join(' '), code: 400 });
-    if (vFrom.value > vTo.value) {
+    if (vFrom.value! > vTo.value!) {
       return res.status(400).json({ error: 'From date must be before or equal to end date.', code: 400 });
     }
 
@@ -327,7 +319,7 @@ export function registerHandoverRoutes(router: any) {
   // Liste. Deshalb fragt die Route selbst nach `pantry: read` (beide Achsen),
   // vor der Listensuche wie die Uebertraege darueber.
   // --------------------------------------------------------
-  router.post('/:listId/import-pantry', requirePantryRead, validateRequest(), (req, res) => {
+  router.post('/:listId/import-pantry', requirePantryRead, validateRequest(), (req: any, res: any) => {
     const listId = pathId(req, 'listId');
     // Das Leserecht auf den Vorrat prueft requirePantryRead() vor diesem Handler.
     const list = db.get()
