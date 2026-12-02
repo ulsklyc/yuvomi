@@ -106,7 +106,7 @@ const MOUNTS = [
   { file: 'schedule-preferences.js', mount: '/api/v1/schedule/preferences' },
   { file: 'schedule-extras.js', mount: '/api/v1/schedule/extras' },
   { file: 'schedule.js', mount: '/api/v1/schedule' },
-  { file: 'split-expenses.js', mount: '/api/v1/split-expenses' },
+  { file: 'split-expenses/index.ts', mount: '/api/v1/split-expenses' },
   { file: 'backup.js', mount: '/api/v1/backup' },
   { file: 'system.js', mount: '/api/v1/system' },
   { file: 'changelog.js', mount: '/api/v1/changelog' },

@@ -11606,7 +11606,12 @@ test('split expenses reflows from container width, not viewport width', () => {
 // aus dem Quellcode ab, damit jeder neue activity()-Aufruf seinen Key erzwingt.
 test('split activity feed translates every type the backend writes', () => {
   const sources = {
-    'server/routes/split-expenses.js': read('../server/routes/split-expenses.js'),
+    'server/routes/split-expenses/core.ts': read('../server/routes/split-expenses/core.ts'),
+    'server/routes/split-expenses/groups.ts': read('../server/routes/split-expenses/groups.ts'),
+    'server/routes/split-expenses/expenses.ts': read('../server/routes/split-expenses/expenses.ts'),
+    'server/routes/split-expenses/balances.ts': read('../server/routes/split-expenses/balances.ts'),
+    'server/routes/split-expenses/activity.ts': read('../server/routes/split-expenses/activity.ts'),
+    'server/routes/split-expenses/recurring.ts': read('../server/routes/split-expenses/recurring.ts'),
     'server/services/split-expenses-scheduler.js': read('../server/services/split-expenses-scheduler.js'),
     'scripts/seed-demo.js': read('../scripts/seed-demo.js'),
     // Migrationen, die selbst in expense_activity schreiben (v226:

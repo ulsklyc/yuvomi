@@ -66,7 +66,7 @@ import googleDriveStorageRouter from './routes/document-storage-google-drive.js'
 import { checkLocalStorageMount } from './services/document-storage.js';
 import dmsRouter from './routes/dms.js';
 import recipeProvidersRouter from './routes/recipe-providers.js';
-import splitExpensesRouter from './routes/split-expenses.js';
+import splitExpensesRouter from './routes/split-expenses/index.ts';
 import weatherRouter from './routes/weather.js';
 import preferencesRouter from './routes/preferences.js';
 import screensaverRouter from './routes/screensaver.js';

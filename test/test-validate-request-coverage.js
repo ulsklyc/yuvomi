@@ -144,7 +144,7 @@ const MIGRATED = [
   'server/routes/waste/reminder-settings.js', 'server/routes/waste/feed.js',
   'server/routes/schedule.js', 'server/routes/schedule-extras.js', 'server/routes/schedule-feed.js',
   'server/routes/schedule-preferences.js',
-  'server/routes/split-expenses.js', 'server/routes/backup.js', 'server/routes/system.js', 'server/routes/changelog.js',
+  'server/routes/split-expenses/index.ts', 'server/routes/backup.js', 'server/routes/system.js', 'server/routes/changelog.js',
   'server/routes/health/vitals.js', 'server/routes/health/medications.js', 'server/routes/health/labs.js',
   'server/routes/health/activities.js', 'server/routes/health/export.js', 'server/routes/health/cycle.js',
   'server/routes/health/cycle-feed.js', 'server/routes/health/caregivers.js', 'server/routes/health/visibility-defaults.js',

@@ -122,11 +122,14 @@ function routerSources(entry, prefix = '', seen = new Map()) {
 
   // Die Routenmodule der Auth-Fassade (server/auth/routes/, #2810 Abschnitt G)
   // legen ihre Routen ueber Builder auf den Router von server/auth.js: sie
-  // teilen dessen Praefix. Ohne diesen Zweig fiele der bewegte Teil des
-  // /auth-Zweigs still aus der Pruefung.
+  // teilen dessen Praefix. Ebenso die Teile eines geschnittenen Routers unter
+  // server/routes/ (Strang 4S, S7: `registerGroupRoutes(router)` aus
+  // `./groups.ts`), die ihre Routen auf den EINEN Router des Ordners legen.
+  // Ohne diesen Zweig fielen die bewegten Routen still aus der Pruefung.
   for (const m of src.matchAll(/import\s+\{[^}]+\}\s+from\s+'(\.[^']+\.ts)'/g)) {
     const file = resolve(dirname(entry), m[1]);
-    if (!file.includes(`${resolve(ROOT, 'server/auth/routes')}${sep}`)) continue;
+    if (!file.includes(`${resolve(ROOT, 'server/auth/routes')}${sep}`)
+      && !file.includes(`${resolve(ROOT, 'server/routes')}${sep}`)) continue;
     routerSources(file, prefix, seen);
   }
   return seen;
