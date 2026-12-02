@@ -407,7 +407,7 @@ tasks move into them, and Housekeeping keeps the helper side (#787). The first s
   switch off; it does not own the rows.
 - **The same move elsewhere:** cycle reminders (migration 177) anchor to
   `cycle_reminder_anchors` for a stable reminder id, but reuse `predictCycle()` from
-  `public/utils/health-cycle.js` rather than keeping a second copy of the prediction maths.
+  `public/shared/health-cycle.js` rather than keeping a second copy of the prediction maths.
 
 ### What counts as undoing it
 
