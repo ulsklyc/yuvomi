@@ -303,7 +303,7 @@ async function ensureAccessToken(calendar) {
 // --------------------------------------------------------
 // Ausgehende Löschungen und Änderungen (Issue #593)
 // Vormerkung, Versuchslimit und Fehlereinordnung sind providerunabhängig und
-// liegen in calendar-outbound.js; hier steht nur die Google-Ausführung.
+// liegen unter calendar-outbound/; hier steht nur die Google-Ausführung.
 // --------------------------------------------------------
 
 /**
@@ -374,7 +374,7 @@ function pendingDeletionCount() {
 }
 
 /**
- * Fehlerregel und Stopp für die Handler in calendar-outbound.js (#2136): eine
+ * Fehlerregel und Stopp für die Handler in calendar-outbound/queue.js (#2136): eine
  * Absage für das ganze Konto (Ratenlimit, Kontingent, 5xx, Netz) verbraucht
  * keinen Versuch und hält den Durchgang an.
  */

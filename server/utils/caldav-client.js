@@ -396,7 +396,7 @@ export async function createCardDAVClient(account) {
 /**
  * Die Anfrage wurde nicht gestellt: ihre Adresse liegt nicht auf dem Server des
  * Kontos (siehe `withAccountOrigin`). `code` statt `status`, damit die
- * Einordnung in calendar-outbound.js sie nicht für eine HTTP-Antwort hält.
+ * Einordnung in calendar-outbound/policy.js sie nicht für eine HTTP-Antwort hält.
  */
 export class DavOriginError extends Error {
   constructor(operation, url) {
@@ -499,7 +499,7 @@ const NOT_A_LISTING_TEXT = {
 
 /**
  * Eine Absage des Servers, als Fehler. `status` ist das Feld, das
- * `classifyOutboundError` (calendar-outbound.js) liest; `code` bleibt bewusst
+ * `classifyOutboundError` (calendar-outbound/policy.js) liest; `code` bleibt bewusst
  * leer, denn das liest die Einordnung zuerst und dort stehen bei Netzfehlern
  * Zeichenketten wie `ECONNREFUSED`.
  */
@@ -557,7 +557,7 @@ const NETWORK_ERROR_NAMES = new Set(['AbortError', 'TimeoutError', 'FetchError']
  * `TypeError: fetch failed` und hängt den Systemfehler als `cause` an;
  * node-fetch trägt den Code am Fehler selbst - so auch der googleapis-Client
  * (gaxios), dessen Netzfehler etwa `code: 'ECONNREFUSED'` ohne `status` trägt
- * (`googleFailureAction`, calendar-outbound.js, #2136).
+ * (`googleFailureAction`, calendar-outbound/policy.js, #2136).
  */
 export function isNetworkFailure(err) {
   for (let current = err, depth = 0; current && depth < 4; current = current.cause, depth++) {
@@ -579,7 +579,7 @@ export function isCollectionRefusal(err) {
  * Sagt die Absage etwas über das Konto oder den Server als Ganzes statt über
  * den einen Eintrag (#1863)? Daran hängt, ob sie einen der fünf Versuche
  * eines wartenden Löschens oder Änderns verbraucht (`davFailureAction`,
- * calendar-outbound.js).
+ * calendar-outbound/policy.js).
  *
  * Bewusst eine Positivliste und nicht das Gegenstück zu `isCollectionRefusal`:
  * dort kostet ein verkannter Status nur einen Upload je Lauf, hier hiesse er
@@ -600,7 +600,7 @@ export function isAccountWideRefusal(err) {
  * ohne Aufgeben - im nächsten Lauf ist die Schranke wieder offen.
  *
  * `stop` ist das Stoppsignal des Durchgangs (`createRefusalStop`,
- * calendar-outbound.js, #2135): sperrt es das ganze Konto, gilt hier jede
+ * calendar-outbound/policy.js, #2135): sperrt es das ganze Konto, gilt hier jede
  * Collection als geschlossen, und eine kontoweite Absage eines Uploads (ohne
  * 403) löst es für alle übrigen Phasen aus.
  *

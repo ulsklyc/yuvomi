@@ -463,7 +463,7 @@ function deleteBirthdayArtifacts(database, birthday) {
  * vorgemerkt. Ohne das bliebe genau der Kanal englisch, um den es hier geht:
  * `title` und `description` stehen in MIRRORED_FIELDS, aber der Sync holt sich
  * seine Arbeit ausschließlich über `outbound_dirty` (pendingUpdates in
- * server/services/calendar-outbound.js). Geburtstags-Termine landen dort, weil
+ * server/services/calendar-outbound/queue.js). Geburtstags-Termine landen dort, weil
  * der Apple-Sync jedes lokale Event ohne Kalenderzuordnung hochlädt und die
  * Zeile danach auf `external_source = 'apple'` stellt.
  *

@@ -30,8 +30,10 @@
 // auf die Quelle; ihre Abfragen nennen die Spalte gar nicht erst.
 //
 // Bewusst ohne statische Provider-Importe: die Vormerkung läuft synchron im
-// Route-Handler, und ein Provider-Service importiert die Teile über
-// calendar-outbound/index.js, nie diese Datei. Sonst entstünde ein Zyklus.
+// Route-Handler. Services unter server/services/ importieren die Teile
+// (index.js, policy.js oder queue.js), nie diese Datei: der Sofortversuch hier
+// lädt die Provider dynamisch, ein Import zurück wäre ein Zyklus. Diese Datei
+// ist der Einstieg für Routen und Tests.
 // --------------------------------------------------------
 
 import { createLogger } from '../logger.js';

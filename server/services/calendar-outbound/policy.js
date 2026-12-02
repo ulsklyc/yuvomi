@@ -3,7 +3,7 @@
 //
 // Was als gespiegeltes Feld gilt, wie ein Provider-Fehler eingeordnet wird und
 // wie oft wiederholt wird. Ohne Datenbank und ohne Provider-Importe; Queue,
-// Upload und der VTODO-Outbound (caldav-todo-outbound.js) lesen von hier.
+// Upload, die Provider-Services und der VTODO-Outbound lesen von hier.
 // Überblick: server/services/calendar-outbound.js.
 // --------------------------------------------------------
 

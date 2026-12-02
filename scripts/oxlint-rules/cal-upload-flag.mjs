@@ -5,7 +5,7 @@
  *          and replaces the colour the user chose. The moment a LOCAL event becomes a mirror is the
  *          moment its colour first goes out, and it is an UPDATE of calendar_events whose SET list
  *          gives `external_source` a provider (`?` bound, as in markEventUploaded() of
- *          server/services/calendar-outbound.js, or a literal other than 'local'). Every such SET
+ *          server/services/calendar-outbound/upload.js, or a literal other than 'local'). Every such SET
  *          list sets `color_modified` as well. Read from string literals and template literals
  *          (the `${...}` parts as `?`), under server/.
  *          The shared helper and its caller bookEventUpload() are held by behaviour in
