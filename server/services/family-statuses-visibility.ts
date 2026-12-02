@@ -2,20 +2,21 @@
  * Module: availability note visibility (#3071, follow-up to #1591/#2405)
  * Purpose: the one rule for the free-text `note` on a household member's
  *          availability status: a viewer who may not READ the `family`
- *          module (a scoped API token without `family:read`/`write`, or a
- *          household member whose `family` module access is `none`) sees
- *          every OTHER member's state and expiry, never their note. A row's
- *          own author always sees their own note - it is their own text, not
- *          family-module data.
+ *          module sees every OTHER member's state and expiry, never their
+ *          note. A row's own author always sees their own note - it is their
+ *          own text, not family-module data.
+ *
+ *          Today only a scoped API token can lack it (no `family:read` or
+ *          `family:write`). `family` is a scope module, not a member
+ *          permission module: PUT /api/v1/permissions refuses it as an
+ *          unknown module, so a session always reads it. Asking
+ *          `mayReadModule()` keeps the rule correct if that changes.
  *
  *          Until this fix the two surfaces disagreed: GET /api/v1/availability
  *          is unmapped in server/scopes.js, so a scoped token is refused the
- *          route outright (least privilege, scopes.js' tokenAllows()), while a
- *          household member with `family: none` passed (moduleAccessVerdict()
- *          allows an unmapped module). The overview's family card asked
- *          neither question and always included the note. `mayReadModule()`
- *          (authorize/modules.ts) already answers both axes in one call - the
- *          missing piece was asking it here at all.
+ *          route outright (least privilege, scopes.js' tokenAllows()), while
+ *          the overview's family card asked nothing and always included the
+ *          note.
  *
  * Dependencies: authorize/index.ts.
  */

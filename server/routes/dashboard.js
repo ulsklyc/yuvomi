@@ -431,8 +431,8 @@ router.get('/', validateRequest(), (req, res) => {
   const statusSlice = familyStatusesOverviewSlice(d, rowsReader, overviewCtx, {}, runSlice);
   // Die Notiz eines ANDEREN Mitglieds sieht nur, wer das Modul `family` lesen
   // darf (#3071): dieselbe Frage wie auf GET /api/v1/availability, jetzt auch
-  // hier - vorher sah ein gescoptes Token oder ein Mitglied mit `family: none`
-  // die Notiz ueber die Uebersicht, obwohl die eigene Route sie verweigerte.
+  // hier - vorher sah ein gescoptes Token ohne `family:read` die Notiz ueber
+  // die Uebersicht, obwohl die eigene Route es abwies.
   const visibleStatuses = redactOthersAvailabilityNotes(statusSlice.familyStatuses, req);
   // Die Wand zeigt den Status nur lesend und ohne Notiz (#1591, Review): eine
   // Notiz ist Freitext und die Wand steht in einem gemeinsamen Raum.

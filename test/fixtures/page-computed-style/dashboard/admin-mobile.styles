@@ -4383,7 +4383,7 @@ main#component-root
                 row-gap: 8px
                 column-gap: 4px
                 list-style-type: none
-                div.family-member.list-row
+                div.family-member.family-member--own.list-row
                   display: flex
                   position: relative
                   box-sizing: border-box

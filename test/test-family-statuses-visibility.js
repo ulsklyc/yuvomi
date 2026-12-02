@@ -2,7 +2,8 @@
  * Test: redactOthersAvailabilityNotes (#3071, review of #2405)
  * Purpose: the one rule for the free-text `note` on an availability status -
  *          a viewer who may not read the `family` module (a scoped token
- *          without `family:read`/`write`, or a session with `family: none`)
+ *          without `family:read`/`write`; for a session `family` is no
+ *          permission module, so a session always reads it)
  *          sees every member's state and expiry, never another member's
  *          note. The row's own author always sees their own note.
  * Run: node --test test/test-family-statuses-visibility.js
@@ -22,14 +23,6 @@ test('an unrestricted session (sessionModuleAccess null) sees every note', () =>
   assert.deepEqual(redactOthersAvailabilityNotes(ROWS, req), ROWS);
 });
 
-test('a session with family: none sees state and expiry, but not another member\'s note', () => {
-  const req = { authUserId: 1, authScopes: null, sessionModuleAccess: { family: 'none' } };
-  const out = redactOthersAvailabilityNotes(ROWS, req);
-  assert.equal(out.find((r) => r.user_id === 1).note, 'On holiday', 'own row keeps its note');
-  assert.equal(out.find((r) => r.user_id === 2).note, null, 'another member\'s note is redacted');
-  assert.equal(out.find((r) => r.user_id === 2).state, 'busy', 'state is not redacted');
-});
-
 test('a session with family: read sees every note (read is enough, only none redacts)', () => {
   const req = { authUserId: 1, authScopes: null, sessionModuleAccess: { family: 'read' } };
   assert.deepEqual(redactOthersAvailabilityNotes(ROWS, req), ROWS);
@@ -38,7 +31,7 @@ test('a session with family: read sees every note (read is enough, only none red
 test('a scoped token without family:read/write sees state, not another member\'s note', () => {
   const req = { authUserId: 1, authScopes: ['dashboard:read'], sessionModuleAccess: null };
   const out = redactOthersAvailabilityNotes(ROWS, req);
-  assert.equal(out.find((r) => r.user_id === 2).note, null);
+  assert.equal(out.find((r) => r.user_id === 2)?.note, null);
 });
 
 test('a scoped token with family:read sees every note', () => {

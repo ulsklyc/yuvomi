@@ -5770,7 +5770,7 @@ main#component-root
                 margin-right: -16px
                 margin-left: -16px
                 list-style-type: none
-                div.family-member.list-row
+                div.family-member.family-member--own.list-row
                   display: flex
                   position: relative
                   box-sizing: border-box

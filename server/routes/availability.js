@@ -39,8 +39,9 @@ function getAllStatuses() {
 
 /** GET /api/v1/availability — Haushaltsliste aller aktiven Stati.
  *  Die Notiz eines ANDEREN Mitglieds sieht nur, wer das Modul `family` lesen
- *  darf (#3071): ein gescoptes Token ohne `family:read`/`write`, oder ein
- *  Mitglied mit `family: none`, sieht Status und Ablauf, aber keine Notiz.
+ *  darf (#3071): ein gescoptes Token ohne `family:read`/`write` sieht Status
+ *  und Ablauf, aber keine Notiz. Fuer Mitglieder ist `family` kein
+ *  Rechte-Modul (PUT /permissions lehnt es ab), eine Sitzung sieht sie immer.
  *  Die eigene Notiz bleibt immer sichtbar.
  */
 router.get('/', validateRequest(), (req, res) => {
