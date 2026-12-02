@@ -24,6 +24,7 @@ import express from 'express';
 import puppeteer from 'puppeteer';
 import { launchBrowser } from '../scripts/lib/chrome-executable.js';
 import { fileURLToPath } from 'node:url';
+import { servePublic } from './serve-public.js';
 
 process.env.SESSION_SECRET = process.env.SESSION_SECRET || 'test-secret';
 process.env.DB_PATH = ':memory:';
@@ -70,7 +71,7 @@ before(async () => {
   await window.__enter();
   window.__ready = true;
 </script></body></html>`));
-  app.use(express.static(PUBLIC));
+  app.use(servePublic(PUBLIC));
   server = app.listen(0, '127.0.0.1');
   await new Promise((resolve) => server.on('listening', resolve));
   baseUrl = `http://127.0.0.1:${server.address().port}`;
