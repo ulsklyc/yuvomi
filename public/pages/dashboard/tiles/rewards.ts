@@ -310,5 +310,5 @@ function rewardsTileModel(r: RewardsData, own: RewardMember | undefined, members
  * Belohnungen-Seite - zwei Balken mit zwei Zielen waeren zwei Wahrheiten. */
 
 /** So viele Mitglieder zeigt die Eltern-Sicht je Kachelhoehe; der Rest spricht als Zahl. */
-export const REWARD_MEMBERS_SHORT = 2;
-export const REWARD_MEMBERS_TALL = 5;
+const REWARD_MEMBERS_SHORT = 2;
+const REWARD_MEMBERS_TALL = 5;

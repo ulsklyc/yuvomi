@@ -44,7 +44,7 @@ export interface TimelineEntry {
 }
 
 /** A timed entry, as the layout receives it. */
-export interface TimelineTimed extends TimelineEntry {
+interface TimelineTimed extends TimelineEntry {
   start: number;
   end: number;
 }
@@ -58,7 +58,7 @@ export interface TimelinePlaced extends TimelineTimed {
 }
 
 /** The weighted axis of the timeline (timelineScale in utils/today-timeline.js). */
-export interface TimelineScale {
+interface TimelineScale {
   start: number;
   end: number;
   knee: number | null;
@@ -69,7 +69,7 @@ export interface TimelineScale {
 }
 
 /** One hour mark on the axis. */
-export interface TimelineMark {
+interface TimelineMark {
   minute: number;
   at: number;
   odd?: boolean;
@@ -77,7 +77,7 @@ export interface TimelineMark {
 }
 
 /** One lane: the household (member null) or one person. */
-export interface TimelineLane {
+interface TimelineLane {
   key: string | number;
   member: OverviewMember | null;
   rows: number;

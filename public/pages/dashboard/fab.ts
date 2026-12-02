@@ -283,4 +283,4 @@ export const FAB_ACTIONS = () => [
  * isDesktopViewport); dieselbe Form (`page-fab--docked`, schon so gerendert,
  * damit ein Neuaufbau des Kopfs nicht auf das Andocken warten muss), dasselbe
  * Menue als Popover. Der Kurzbefehl `n` klickt den `.page-fab` und oeffnet es. */
-export const DESKTOP_STAGE_QUERY = '(min-width: 1024px)';
+const DESKTOP_STAGE_QUERY = '(min-width: 1024px)';

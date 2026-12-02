@@ -36,7 +36,7 @@ export interface OverviewEvent {
 }
 
 /** The priorities a task can carry (server: TASK_PRIORITIES; `none` is the default). */
-export type TaskPriority = 'urgent' | 'high' | 'medium' | 'low' | 'none';
+type TaskPriority = 'urgent' | 'high' | 'medium' | 'low' | 'none';
 
 /** A task as the payload carries it (`tasks`, `urgentTasks`). */
 export interface OverviewTask {

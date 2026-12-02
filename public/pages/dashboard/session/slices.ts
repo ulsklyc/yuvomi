@@ -3,7 +3,6 @@ import type { OverviewSession } from './types.ts';
 import { api } from '/api.js';
 import { loadScheduleSlice } from './helpers.ts';
 import { todayKey as householdToday } from '/shared/date.js';
-import { renderWasteWidget } from '../tiles/waste.ts';
 import { dashboardQuery } from '/utils/dashboard-widgets.js';
 import { isModuleDisabled } from '/shell/modules.ts';
 import { localizeEventLists } from '../events.ts';

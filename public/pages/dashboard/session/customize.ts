@@ -1,19 +1,17 @@
 /** The customize mode of the overview: patching the controls and wiring the edit mode. */
 import type { OverviewSession, WireNoteCategoryOverflow } from './types.ts';
 import type { WidgetConfig } from '../widgets.ts';
-import { announceDashboard, arrangeChildren, captureTileRects, elementsFromHtml, focusTarget, measureTileFlip, nearestScrollDelta, playTileFlip, startTileFlip, syncCustomizeControls, tileBodyChanged, tileDrawKey, visibilityKey } from '../rebuild.ts';
+import { announceDashboard, arrangeChildren, captureTileRects, elementsFromHtml, focusTarget, measureTileFlip, nearestScrollDelta, startTileFlip, syncCustomizeControls, tileBodyChanged, tileDrawKey, visibilityKey } from '../rebuild.ts';
 import { applyRowFill, gridColumnCount, reorderWidgetConfig, seenGridColumns, setTileSpan, updateWidgetConfig } from '../tile-grid.ts';
 import { attachSizeIndicators, mergePhoneDisplayCfg, renderHiddenWidgetsTray } from '../customize/controls.ts';
 import { renderTodayCockpit } from '../today/cockpit.ts';
 import { dashboardTileListed, dashboardTileRenderers, mountExtensionWidgets, renderWidgetBody, renderWidgetWrapper } from '../layout.ts';
 import { familyManageHref } from '../tiles/family.ts';
-import { renderMetricTiles } from '../tiles/metrics.ts';
 import { widgetSizeClass } from '../customize/options-data.ts';
 import { emptyHintHTML } from '/utils/empty-state.js';
 import { getNumberFormat, t } from '/i18n.js';
-import { createPendingIcons, measurePhoneProgram, replaceProgramSheet } from '../today/program.ts';
+import { createPendingIcons, replaceProgramSheet } from '../today/program.ts';
 import { isWidgetModuleEnabled, widgetLabel } from '../widgets.ts';
-import { placeTodayTimelineFlag } from '../today/timeline.ts';
 import { wireLinks } from '../links.ts';
 import { wireRecipeThumbs } from '/utils/recipe-thumb.js';
 import { fitMetricLeads } from '/utils/metric-card.js';
@@ -39,7 +37,12 @@ type MakeSortable = (
 ) => Promise<{ destroy: () => void } | null>;
 
 export function installCustomize(ses: OverviewSession): void {
+  installTilePatch(ses);
+  installEditMode(ses);
+}
 
+/** Following a gesture in place, and wiring what a freshly drawn tile needs. */
+function installTilePatch(ses: OverviewSession): void {
   /* DIE GESTE AENDERT, WAS SIE AENDERT (DW-P2-1).
    *
    * Bis hierher baute jede Anpassen-Geste die ganze Uebersicht neu: Kopf,
@@ -236,7 +239,10 @@ export function installCustomize(ses: OverviewSession): void {
       }, ses.signal);
     }
   };
+}
 
+/** The edit mode: one listener for every control of the bars and the tray, the keyboard handle, dragging. */
+function installEditMode(ses: OverviewSession): void {
   ses.wireDashboardEditMode = function wireDashboardEditMode() {
     ses.gridHintObserver?.disconnect();
     ses.gridHintObserver = null;

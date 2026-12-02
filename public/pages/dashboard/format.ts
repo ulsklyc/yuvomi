@@ -196,7 +196,7 @@ export function formatPoints(value: unknown) {
 }
 
 
-export const BUDGET_CATEGORY_LABEL_KEYS = {
+const BUDGET_CATEGORY_LABEL_KEYS = {
   housing: 'catHousing',
   food: 'catFood',
   transport: 'catTransport',

@@ -164,6 +164,11 @@ export function installConfig(ses: OverviewSession): void {
     ses.cancelDashboardConfig();
   };
 
+  installHouseholdDefault(ses);
+}
+
+/** The way back to the household default, and its publication (#827). */
+function installHouseholdDefault(ses: OverviewSession): void {
   /* „ZURÜCKSETZEN" HATTE SEIT #585 ZWEI PLAUSIBLE BEDEUTUNGEN und lieferte eine
    * dritte (Critique 2026-08-16). Solange die Anordnung dem Haushalt gehörte,
    * war „auf Standard" eindeutig. Seit sie der Person gehört, kann der Satz auch

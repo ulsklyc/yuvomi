@@ -13,7 +13,7 @@ import { PROGRAM_COMPACT_CAP, PROGRAM_STRIP_CAP, TODAY_COMPACT_WIDTH, buildToday
 
 let todayLastWidth: number | null = null;
 
-export function todayStage() {
+function todayStage() {
   if (onPhoneStage()) return 'phone';
   const doc = globalThis.document;
   const sheet = doc?.querySelector?.('.today-cockpit');

@@ -62,7 +62,7 @@ test('birthday metric identifies a name-day occurrence instead of calling it a b
     // zweite war bis R21 der Saldo; seit D5 steht kein Kontostand mehr in der
     // Reihe, also traegt eine angeheftete Notiz die Reihe. Die Geburtstagskachel
     // selbst ist unveraendert in METRIC_TILE_ORDER (test-dashboard.js prueft das).
-    const tiles = dashboard.__test.selectMetricTiles({
+    const tiles = dashboard.__test.selectMetricTiles(/** @type {Parameters<typeof dashboard.__test.selectMetricTiles>[0]} */ (/** @type {unknown} */ ({
       pinnedNotes: [{ title: 'Zettel', pinned: 1 }],
       pinnedNotesCount: 1,
       birthdays: [{
@@ -71,7 +71,7 @@ test('birthday metric identifies a name-day occurrence instead of calling it a b
         name: 'Jiří',
         days_until: 2,
       }],
-    }, 'EUR');
+    })), 'EUR');
 
     const birthdayTile = tiles.find((tile) => tile.id === 'birthdays');
     assert.ok(birthdayTile);

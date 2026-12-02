@@ -430,14 +430,14 @@ test('a broken dependency-cruiser config is exit 2', () => {
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
 
-test('the TypeScript layer fixture gives exactly its three violations', () => {
-  // Without a TypeScript parser dependency-cruiser sees 1 of these 5 modules and reports
+test('the TypeScript layer fixture gives exactly its three violations, none for a type-only cycle', () => {
+  // Without a TypeScript parser dependency-cruiser sees 1 of these 7 modules and reports
   // nothing, without an error (measured 10 Nov 2026); @swc/core is that parser.
   const r = spawnSync(process.execPath, [DEPCRUISE, '--config', DEPCRUISE_CONFIG, '--output-type', 'json', 'server', 'public'], {
     cwd: join(FIXTURE, 'layers'), encoding: 'utf8',
   });
   const report = JSON.parse(r.stdout);
-  assert.equal(report.summary.totalCruised, 5, 'dependency-cruiser does not read the .ts files');
+  assert.equal(report.summary.totalCruised, 7, 'dependency-cruiser does not read the .ts files');
   const b = report.modules.find((/** @type {{ source: string }} */ m) => m.source === 'server/routes/b.ts');
   assert.ok(b?.dependencies.some((/** @type {{ resolved: string, dependencyTypes: string[] }} */ d) => d.resolved === 'server/services/types.ts'
     && d.dependencyTypes.includes('type-only')), 'the type-only import is not an edge');

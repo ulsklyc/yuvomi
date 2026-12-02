@@ -24,6 +24,17 @@ register('./test-browser-loader.mjs', import.meta.url);
 const tz = await import('/shared/timezone.js');
 const { __test, renderUpcomingBirthdays } = await import('../public/pages/dashboard/index.ts');
 
+/** @typedef {import('../public/pages/dashboard/tiles/tasks.ts').Task} Task */
+/** @typedef {import('../public/pages/dashboard/tiles/notes.ts').Note} Note */
+/** @typedef {import('../public/pages/dashboard/state.ts').OverviewEvent} OverviewEvent */
+/** @typedef {import('../public/pages/dashboard/state.ts').OverviewMemo} OverviewMemo */
+/** @typedef {import('../public/pages/dashboard/state.ts').OverviewData} OverviewData */
+/** @typedef {import('../public/pages/dashboard/widgets.ts').DashboardUser} DashboardUser */
+/** @typedef {import('../public/pages/dashboard/weather.ts').WeatherData} WeatherData */
+/** @typedef {Parameters<typeof __test.selectMetricTiles>[0]} MetricsData */
+/** @typedef {ReturnType<typeof __test.selectMetricTiles>[number]} MetricTile */
+/** @typedef {ReturnType<typeof __test.buildTodayCockpitModel>['rows'][number]} CockpitRow */
+
 // --------------------------------------------------------
 // Festgenagelte Zeit und Zone
 // --------------------------------------------------------
@@ -39,7 +50,7 @@ function at(iso, zone, fn) {
 
     static now() { return fixed; }
   }
-  globalThis.Date = FixedDate;
+  globalThis.Date = /** @type {DateConstructor} */ (FixedDate);
   tz.setDisplayTimeZone(zone);
   try {
     return fn();
@@ -97,7 +108,7 @@ test('Aufgaben: Badge nennt alle offenen, nicht die fuenf dringendsten', () => {
  * dringendsten - auch als 1x1, wo jede andere Liste drei zeigt. */
 function onPhone(fn) {
   const prev = globalThis.window;
-  globalThis.window = { ...(prev ?? {}), matchMedia: (query) => ({ matches: query === '(max-width: 639px)' }) };
+  globalThis.window = /** @type {Window & typeof globalThis} */ ({ ...(prev ?? {}), matchMedia: (query) => /** @type {MediaQueryList} */ ({ matches: query === '(max-width: 639px)' }) });
   try {
     return fn();
   } finally {
@@ -126,10 +137,10 @@ test('Aufgaben: das Raster reicht der Kachel ihre Groesse durch (#2087)', async 
   const { setPermissions, clearPermissions } = await import('../public/permissions.js');
   const tasks = Array.from({ length: 5 }, (_, i) => ({ id: i + 1, title: `Aufgabe ${i}`, priority: 'none', status: 'open' }));
   const layout = (size) => __test.renderDashboardLayout(
-    [{ id: 'tasks', visible: true, order: 0, size }], { urgentTasks: tasks, openTaskCount: 12 }, null, 'EUR',
+    [{ id: 'tasks', visible: true, order: 0, size }], { urgentTasks: /** @type {Task[]} */ (tasks), openTaskCount: 12 }, null, 'EUR',
   );
   const prev = globalThis.window;
-  globalThis.window = { yuvomi: { isModuleDisabled: () => false }, matchMedia: () => ({ matches: false }) };
+  globalThis.window = /** @type {Window & typeof globalThis} */ (/** @type {unknown} */ ({ yuvomi: /** @type {YuvomiApi} */ (/** @type {Partial<YuvomiApi>} */ ({ isModuleDisabled: () => false })), matchMedia: () => /** @type {MediaQueryList} */ ({ matches: false }) }));
   setPermissions({ admin: true, modules: {}, widgets: {}, capabilities: {} });
   try {
     assert.equal(taskRows(layout('1x1')), 3);
@@ -197,9 +208,9 @@ test('Einkauf: jede Listenzeile fuehrt zu IHRER Liste, per Klick und per Tastatu
   const visited = [];
   const hadWindow = 'window' in globalThis;
   const prevWindow = globalThis.window;
-  globalThis.window = { yuvomi: { navigate: (path) => { visited.push(path); } } };
+  globalThis.window = /** @type {Window & typeof globalThis} */ ({ yuvomi: /** @type {YuvomiApi} */ (/** @type {Partial<YuvomiApi>} */ ({ navigate: (path) => { visited.push(path); } })) });
   try {
-    __test.wireLinks({ querySelectorAll: (sel) => (sel === '[data-route]' ? elements : []) }, () => {});
+    __test.wireLinks({ querySelectorAll: (sel) => /** @type {NodeListOf<HTMLElement>} */ (/** @type {unknown} */ (sel === '[data-route]' ? elements : [])) }, () => {});
     const key = (k) => ({ key: k, preventDefault() {}, metaKey: false, ctrlKey: false, shiftKey: false, altKey: false, button: 0 });
     // JEDE GESTE WIRD AN IHREM EIGENEN SCHRITT GEMESSEN (#1821). Bis hierher
     // las `target()` einfach den letzten Eintrag: eine Geste, die gar nicht
@@ -331,7 +342,7 @@ test('#1821 Prefetch: die Query faellt auch von `data-route` ab', async () => {
 
 test('#1821 Suche: ein Geburtstags-Treffer fuehrt zu SEINEM Anlass', async () => {
   const { SEARCH_SECTIONS } = await import('../public/utils/search-sections.js');
-  const route = (bucket, item) => SEARCH_SECTIONS.find((s) => s.bucket === bucket).route(item, {});
+  const route = (bucket, item) => /** @type {(typeof SEARCH_SECTIONS)[number]} */ (SEARCH_SECTIONS.find((s) => s.bucket === bucket)).route(item, {});
   assert.equal(route('birthdays', { id: 4 }), '/birthdays?open=4');
   // Derselbe Parameter wie bei den Nachbarn mit Tiefenlink.
   assert.equal(route('notes', { id: 4 }), '/notes?open=4');
@@ -342,7 +353,10 @@ test('#1821 Suche: ein Geburtstags-Treffer fuehrt zu SEINEM Anlass', async () =>
 // #1821: wohin der Router den Fokus nach einer Navigation legt
 // --------------------------------------------------------
 
-/** Die echte Funktion des Routers, mit einem Dokument, das nur den Fokus kennt. */
+/**
+ * Die echte Funktion des Routers, mit einem Dokument, das nur den Fokus kennt.
+ * @param {{ path?: string, active?: unknown, overlayOpen?: boolean, inMain?: unknown[], atFrame?: ((ctx: { doc: { activeElement: unknown }, main: unknown, openOverlay: () => void }) => void) | null }} opts
+ */
 async function navigateFocus({ path = '/', active, overlayOpen = false, inMain = [], atFrame = null }) {
   const { focusMainAfterNavigation } = await import('../public/utils/router-navigate.js');
   const frames = [];
@@ -355,7 +369,7 @@ async function navigateFocus({ path = '/', active, overlayOpen = false, inMain =
   doc.getElementById = (id) => (id === 'main-content' ? main : null);
   let overlay = overlayOpen;
   focusMainAfterNavigation(path, {
-    document: doc,
+    document: /** @type {Document} */ (/** @type {unknown} */ (doc)),
     requestAnimationFrame: (cb) => { frames.push(cb); },
     hasOpenOverlay: () => overlay,
   });
@@ -431,7 +445,10 @@ test('#1821 Router-Fokus: Anmeldung und Einrichtung bleiben unberuehrt, und der 
 // #1821: der Fokus auf einer Inhaltszeile ueberlebt den stillen Neuaufbau
 // --------------------------------------------------------
 
-/** Ein Element, wie `focusKeyOf` es liest - ohne DOM, mit benannten Vorfahren. */
+/**
+ * Ein Element, wie `focusKeyOf` es liest - ohne DOM, mit benannten Vorfahren.
+ * @param {{ attrs?: Record<string, string>, classes?: string[], ancestors?: Record<string, unknown>, matches?: unknown[] }} [opts]
+ */
 function fakeEl({ attrs = {}, classes = [], ancestors = {}, matches = [] } = {}) {
   const el = {
     id: attrs.id ?? '',
@@ -459,7 +476,7 @@ test('#1821 Fokus: eine Zeile nennt sich ueber Ziel, Kachel und Stelle', () => {
   const prevCss = globalThis.CSS;
   // Node kennt `CSS.escape` nicht; die Probe braucht nur, dass die Werte
   // unveraendert im Selektor ankommen.
-  globalThis.CSS = { escape: (v) => String(v) };
+  globalThis.CSS = /** @type {typeof CSS} */ ({ escape: (v) => String(v) });
   try {
     const shellOf = (matches) => ({ querySelectorAll: () => matches });
     const tile = { dataset: { widgetId: 'shopping' } };
@@ -469,7 +486,7 @@ test('#1821 Fokus: eine Zeile nennt sich ueber Ziel, Kachel und Stelle', () => {
     const row = fakeEl({ attrs: { 'data-route': '/shopping?list=7' } });
     row.closest = ((orig) => (sel) => (sel === '.widget-wrapper[data-widget-id]' ? tile
       : sel === '#dashboard-shell' ? shellOf([row]) : orig(sel)))(row.closest);
-    assert.deepEqual(__test.focusKeyOf(row), {
+    assert.deepEqual(__test.focusKeyOf(/** @type {Element} */ (/** @type {unknown} */ (row))), {
       selector: '.widget-wrapper[data-widget-id="shopping"] [data-route="/shopping?list=7"]',
       index: 0,
       preventScroll: true,
@@ -479,33 +496,33 @@ test('#1821 Fokus: eine Zeile nennt sich ueber Ziel, Kachel und Stelle', () => {
     const other = {};
     const third = fakeEl({ attrs: { 'data-route': '/schedule/patterns' } });
     third.closest = ((orig) => (sel) => (sel === '#dashboard-shell' ? shellOf([other, other, third]) : orig(sel)))(third.closest);
-    assert.equal(__test.focusKeyOf(third).index, 2);
-    assert.equal(__test.focusKeyOf(third).selector, '[data-route="/schedule/patterns"]');
+    assert.equal(__test.focusKeyOf(/** @type {Element} */ (/** @type {unknown} */ (third))).index, 2);
+    assert.equal(__test.focusKeyOf(/** @type {Element} */ (/** @type {unknown} */ (third))).selector, '[data-route="/schedule/patterns"]');
 
     // Der Tabstopp der Notizkarte ist ein KIND der Zeile.
     const card = fakeEl({ attrs: { 'data-route': '/notes?open=5' } });
     const body = fakeEl({ classes: ['note-item__body'], ancestors: { '[data-route]': card } });
-    assert.equal(__test.focusKeyOf(body).selector, '[data-route="/notes?open=5"] .note-item__body');
+    assert.equal(__test.focusKeyOf(/** @type {Element} */ (/** @type {unknown} */ (body))).selector, '[data-route="/notes?open=5"] .note-item__body');
     // Die Stelle zaehlt das KIND, nicht die Zeile: liegt der Fokus auf dem
     // zweiten Treffer des Kind-Selektors, ist es der zweite - die Zeile selbst
     // steht in dieser Trefferliste gar nicht.
     const otherBody = {};
     card.closest = ((orig) => (sel) => (sel === '#dashboard-shell' ? { querySelectorAll: () => [otherBody, body] } : orig(sel)))(card.closest);
-    assert.equal(__test.focusKeyOf(body).index, 1);
+    assert.equal(__test.focusKeyOf(/** @type {Element} */ (/** @type {unknown} */ (body))).index, 1);
 
     // Eine Aufgabenzeile fuehrt nirgendhin, sie oeffnet ein Objekt.
     const task = fakeEl({ attrs: { 'data-task-id': '31' } });
-    assert.equal(__test.focusKeyOf(task).selector, '[data-task-id="31"]');
+    assert.equal(__test.focusKeyOf(/** @type {Element} */ (/** @type {unknown} */ (task))).selector, '[data-task-id="31"]');
 
     // Die Heute-Zeile einer Aufgabe: Ziel UND Objekt, sonst traefe `/tasks` die erste.
     const cockpit = fakeEl({ attrs: { 'data-route': '/tasks', 'data-object-kind': 'task', 'data-object-id': '31' } });
-    assert.equal(__test.focusKeyOf(cockpit).selector, '[data-route="/tasks"][data-object-kind="task"][data-object-id="31"]');
+    assert.equal(__test.focusKeyOf(/** @type {Element} */ (/** @type {unknown} */ (cockpit))).selector, '[data-route="/tasks"][data-object-kind="task"][data-object-id="31"]');
 
     // Was vorher galt, gilt weiter: Id zuerst, dann die Bearbeiten-Attribute.
-    assert.equal(__test.focusKeyOf(fakeEl({ attrs: { id: 'dashboard-customize-btn', 'data-route': '/x' } })), '#dashboard-customize-btn');
-    assert.equal(__test.focusKeyOf(fakeEl({ attrs: { 'data-widget-hide': 'notes' } })), '[data-widget-hide="notes"]');
+    assert.equal(__test.focusKeyOf(/** @type {Element} */ (/** @type {unknown} */ (fakeEl({ attrs: { id: 'dashboard-customize-btn', 'data-route': '/x' } })))), '#dashboard-customize-btn');
+    assert.equal(__test.focusKeyOf(/** @type {Element} */ (/** @type {unknown} */ (fakeEl({ attrs: { 'data-widget-hide': 'notes' } })))), '[data-widget-hide="notes"]');
     // Und was keine Zeile ist, bekommt keinen Schluessel.
-    assert.equal(__test.focusKeyOf(fakeEl({ classes: ['widget__title'] })), null);
+    assert.equal(__test.focusKeyOf(/** @type {Element} */ (/** @type {unknown} */ (fakeEl({ classes: ['widget__title'] })))), null);
   } finally {
     if (hadCss) globalThis.CSS = prevCss; else delete globalThis.CSS;
   }
@@ -531,29 +548,29 @@ function fakeSurface(nodes) {
 test('#1821 Fokus: der Neuaufbau gibt der Zeile den Fokus zurueck - an ihrer Stelle, ohne zu scrollen', () => {
   const hadCss = 'CSS' in globalThis;
   const prevCss = globalThis.CSS;
-  globalThis.CSS = { escape: (v) => String(v) };
+  globalThis.CSS = /** @type {typeof CSS} */ ({ escape: (v) => String(v) });
   try {
     // VORHER: die dritte Schichtplan-Zeile hat den Fokus.
     const body = {};
     const rowsBefore = [{}, {}, null];
     const row = fakeEl({ attrs: { 'data-route': '/schedule/patterns' } });
     rowsBefore[2] = row;
-    const shellBefore = { contains: (el) => el === row, querySelectorAll: () => rowsBefore };
+    const shellBefore = /** @type {Element} */ (/** @type {unknown} */ ({ contains: (el) => el === row, querySelectorAll: () => rowsBefore }));
     row.closest = ((orig) => (sel) => (sel === '#dashboard-shell' ? shellBefore : orig(sel)))(row.closest);
-    const before = __test.captureRebuildFocus(shellBefore, row, body);
+    const before = __test.captureRebuildFocus(shellBefore, /** @type {Element} */ (/** @type {unknown} */ (row)), body);
     assert.equal(before.had, true);
     assert.deepEqual(before.key, { selector: '[data-route="/schedule/patterns"]', index: 2, preventScroll: true },
       'die Erfassung gibt den Zeilenschluessel weiter');
 
     // NACHHER: neue Elemente, derselbe Selektor. Die dritte bekommt den Fokus.
     const after = fakeSurface({ '[data-route="/schedule/patterns"]': ['erste', 'zweite', 'dritte'] });
-    const got = __test.restoreFocusAfterRebuild(after, [before.key]);
+    const got = __test.restoreFocusAfterRebuild(/** @type {Element} */ (/** @type {unknown} */ (after)), [before.key]);
     assert.equal(got?.name, 'dritte');
     assert.deepEqual(after.log, [['dritte', { preventScroll: true }]]);
 
     // Die Zeile gibt es nach dem Neuaufbau nicht mehr (eine weniger): kein Fokus, kein Wurf.
     const fewer = fakeSurface({ '[data-route="/schedule/patterns"]': ['erste', 'zweite'] });
-    assert.equal(__test.restoreFocusAfterRebuild(fewer, [before.key]), null);
+    assert.equal(__test.restoreFocusAfterRebuild(/** @type {Element} */ (/** @type {unknown} */ (fewer)), [before.key]), null);
     assert.deepEqual(fewer.log, []);
   } finally {
     if (hadCss) globalThis.CSS = prevCss; else delete globalThis.CSS;
@@ -561,14 +578,14 @@ test('#1821 Fokus: der Neuaufbau gibt der Zeile den Fokus zurueck - an ihrer Ste
 });
 
 test('#1821 Fokus: ausserhalb der Flaeche oder auf <body> wird nichts erfasst', () => {
-  const body = {};
-  const outside = fakeEl({ attrs: { id: 'nav-link' } });
-  const shell = { contains: () => false };
+  const body = /** @type {HTMLElement} */ (/** @type {unknown} */ ({}));
+  const outside = /** @type {Element} */ (/** @type {unknown} */ (fakeEl({ attrs: { id: 'nav-link' } })));
+  const shell = /** @type {Element} */ (/** @type {unknown} */ ({ contains: () => false }));
   assert.deepEqual(__test.captureRebuildFocus(shell, outside, body), { key: null, had: false });
-  assert.deepEqual(__test.captureRebuildFocus({ contains: () => true }, body, body), { key: null, had: false });
-  assert.deepEqual(__test.captureRebuildFocus({ contains: () => true }, null, body), { key: null, had: false });
+  assert.deepEqual(__test.captureRebuildFocus(/** @type {Element} */ (/** @type {unknown} */ ({ contains: () => true })), body, body), { key: null, had: false });
+  assert.deepEqual(__test.captureRebuildFocus(/** @type {Element} */ (/** @type {unknown} */ ({ contains: () => true })), null, body), { key: null, had: false });
   // In der Flaeche, aber ohne Identitaet: Fokus war da, einen Schluessel gibt es nicht.
-  assert.deepEqual(__test.captureRebuildFocus({ contains: () => true }, fakeEl({ classes: ['widget__title'] }), body), { key: null, had: true });
+  assert.deepEqual(__test.captureRebuildFocus(/** @type {Element} */ (/** @type {unknown} */ ({ contains: () => true })), /** @type {Element} */ (/** @type {unknown} */ (fakeEl({ classes: ['widget__title'] }))), body), { key: null, had: true });
 });
 
 test('#1821 Fokus: Selektor-Kandidaten des Anpassen-Modus gelten weiter - erster Treffer, mit Scrollen, in Reihenfolge', () => {
@@ -580,14 +597,14 @@ test('#1821 Fokus: Selektor-Kandidaten des Anpassen-Modus gelten weiter - erster
     '[data-widget-hide="notes"]': ['ausblenden-a', 'ausblenden-b'],
     '#gesperrt': [{ name: 'gesperrt', disabled: true }],
   });
-  assert.equal(__test.restoreFocusAfterRebuild(surface, ['[data-widget-hide="notes"]', '#dashboard-customize-btn']).name, 'ausblenden-a');
+  assert.equal(__test.restoreFocusAfterRebuild(/** @type {Element} */ (/** @type {unknown} */ (surface)), ['[data-widget-hide="notes"]', '#dashboard-customize-btn']).name, 'ausblenden-a');
   assert.deepEqual(surface.log.at(-1), ['ausblenden-a', undefined], 'ohne preventScroll');
   // Der erste Kandidat fehlt nach dem Aufbau: der naechste ist dran.
-  assert.equal(__test.restoreFocusAfterRebuild(surface, [null, '#gibt-es-nicht', '#dashboard-customize-cancel', '#dashboard-customize-btn']).name, 'abbrechen');
+  assert.equal(__test.restoreFocusAfterRebuild(/** @type {Element} */ (/** @type {unknown} */ (surface)), [null, '#gibt-es-nicht', '#dashboard-customize-cancel', '#dashboard-customize-btn']).name, 'abbrechen');
   // Ein gesperrter Knopf wird uebersprungen.
-  assert.equal(__test.restoreFocusAfterRebuild(surface, ['#gesperrt', '#dashboard-customize-btn']).name, 'anpassen');
-  assert.equal(__test.restoreFocusAfterRebuild(surface, []), null);
-  assert.equal(__test.restoreFocusAfterRebuild(surface, null), null);
+  assert.equal(__test.restoreFocusAfterRebuild(/** @type {Element} */ (/** @type {unknown} */ (surface)), ['#gesperrt', '#dashboard-customize-btn']).name, 'anpassen');
+  assert.equal(__test.restoreFocusAfterRebuild(/** @type {Element} */ (/** @type {unknown} */ (surface)), []), null);
+  assert.equal(__test.restoreFocusAfterRebuild(/** @type {Element} */ (/** @type {unknown} */ (surface)), null), null);
   assert.equal(surface.log.length, 3);
 });
 
@@ -616,7 +633,7 @@ test('#1821 Fokus: der Neuaufbau der Seite ruft Erfassen und Wiederfokus, um das
 test('der Aufrufer reicht die Gesamtzahlen aus der Antwort an die Kacheln durch', () => {
   // Der Renderer allein beweist nichts, wenn niemand ihm die Zahl gibt.
   const prevWindow = global.window;
-  global.window = { yuvomi: { isModuleDisabled: () => false } };
+  global.window = /** @type {Window & typeof globalThis} */ ({ yuvomi: /** @type {YuvomiApi} */ (/** @type {Partial<YuvomiApi>} */ ({ isModuleDisabled: () => false })) });
   try {
     const notes = ['A', 'B', 'C', 'D', 'E'].map((x, i) => ({ id: i + 1, title: `Notiz ${x}`, content: x, pinned: 1 }));
     const tasks = Array.from({ length: 5 }, (_, i) => ({ id: i + 1, title: `Aufgabe ${i}`, priority: 'none', status: 'open' }));
@@ -628,8 +645,8 @@ test('der Aufrufer reicht die Gesamtzahlen aus der Antwort an die Kacheln durch'
         { id: 'birthdays', visible: true, size: '1x1' },
       ],
       {
-        pinnedNotes: notes, notesTotal: 9,
-        urgentTasks: tasks, openTaskCount: 12,
+        pinnedNotes: /** @type {Note[]} */ (/** @type {unknown} */ (notes)), notesTotal: 9,
+        urgentTasks: /** @type {Task[]} */ (tasks), openTaskCount: 12,
         birthdays, birthdayTotal: 8,
         users: [],
       },
@@ -646,15 +663,15 @@ test('der Aufrufer reicht die Gesamtzahlen aus der Antwort an die Kacheln durch'
 
 test('Kennzahlen nennen Zustand und Zeitraum: "2 offen", "9 im Monat", "im Haus seit 08:30"', () => {
   const prevWindow = global.window;
-  global.window = { yuvomi: { isModuleDisabled: () => false } };
+  global.window = /** @type {Window & typeof globalThis} */ ({ yuvomi: /** @type {YuvomiApi} */ (/** @type {Partial<YuvomiApi>} */ ({ isModuleDisabled: () => false })) });
   try {
     at('2026-09-23T19:18:00Z', 'Europe/Berlin', () => {
       const tiles = __test.selectMetricTiles({
         health: { hasMeds: true, dosesTotal: 3, dosesTaken: 1, dosesSkipped: 0, lowStockCount: 0, nextDose: { time: '20:00', name: 'Vitamin D3' } },
-        housekeeping: { configured: true, present: true, presentSince: '2026-09-23T06:30:00.000Z', visitsThisMonth: 9 },
+        housekeeping: /** @type {MetricsData['housekeeping']} */ ({ configured: true, present: true, presentSince: '2026-09-23T06:30:00.000Z', visitsThisMonth: 9 }),
       }, 'EUR');
-      const health = tiles.find((tile) => tile.id === 'health');
-      const hk = tiles.find((tile) => tile.id === 'housekeeping');
+      const health = /** @type {MetricTile} */ (tiles.find((tile) => tile.id === 'health'));
+      const hk = /** @type {MetricTile} */ (tiles.find((tile) => tile.id === 'housekeeping'));
       assert.equal(health.value, 'dashboard.metricDoses{"count":2}');
       assert.equal(health.note, '20:00 Vitamin D3', 'die Zweitzeile nennt die NAECHSTE Dosis mit Uhrzeit');
       assert.equal(hk.value, 'dashboard.metricVisitsMonth{"count":9}', 'der Zeitraum steht im Wert');
@@ -665,7 +682,7 @@ test('Kennzahlen nennen Zustand und Zeitraum: "2 offen", "9 im Monat", "im Haus 
       // Dieselbe offene Sitzung einen Tag spaeter: eine vergessene Abmeldung.
       const [, hk] = __test.selectMetricTiles({
         health: { hasMeds: true, dosesTotal: 1, dosesTaken: 0, dosesSkipped: 0, lowStockCount: 0, nextDose: { time: '20:00', name: 'X' } },
-        housekeeping: { configured: true, present: true, presentSince: '2026-09-23T06:30:00.000Z', visitsThisMonth: 9 },
+        housekeeping: /** @type {MetricsData['housekeeping']} */ ({ configured: true, present: true, presentSince: '2026-09-23T06:30:00.000Z', visitsThisMonth: 9 }),
       }, 'EUR');
       assert.match(hk.note, /DM:2026-09-23, /, `ein Beginn von gestern nennt sein Datum, bekam: ${hk.note}`);
     });
@@ -746,7 +763,7 @@ const ALEX = { id: 1, display_name: 'Alex', avatar_color: '#2563EB' };
 const LEO = { id: 2, display_name: 'Leo', avatar_color: '#F97316' };
 const LINDA = { id: 3, display_name: 'Linda', avatar_color: '#EC4899' };
 const who = (...people) => people.map((p) => ({ id: p.id, display_name: p.display_name, avatar_color: p.avatar_color }));
-const ev = (id, title, start, end, people, allDay = 0) => ({
+const ev = (id, title, start, end, people, allDay = 0) => /** @type {OverviewEvent} */ ({
   id, title, start_datetime: start, end_datetime: end, all_day: allDay, assigned_users: who(...people),
 });
 
@@ -904,7 +921,7 @@ test('FLIP: jede Kachel laeuft von ihrer alten Lage in die neue, statt zu spring
     flipTile('still', box(400, 0, 100, 100)),
     flipTile('shown', box(0, 400, 100, 100)),
   ];
-  const root = { querySelectorAll: (sel) => (sel === '#dashboard-widget-grid > .widget-wrapper[data-widget-id]' ? tiles : []) };
+  const root = /** @type {ParentNode} */ (/** @type {unknown} */ ({ querySelectorAll: (sel) => (sel === '#dashboard-widget-grid > .widget-wrapper[data-widget-id]' ? tiles : []) }));
   const played = __test.playTileFlip(root, before, { reduced: false });
   const [moved, grown, shrunk, still, shown] = tiles;
 
@@ -967,7 +984,7 @@ test('Anpassen-Modus betreten/verlassen: das Raster gleitet als Ganzes, ohne Fed
     getBoundingClientRect: () => ({ top: grid.top }),
     animate: (keyframes, timing) => { calls.push({ keyframes, timing }); return {}; },
   };
-  const root = { querySelector: (sel) => (sel === '#dashboard-widget-grid' ? grid : null) };
+  const root = /** @type {ParentNode} */ (/** @type {unknown} */ ({ querySelector: (sel) => (sel === '#dashboard-widget-grid' ? grid : null) }));
   __test.playGridShift(root, 486, { reduced: false });
   assert.equal(calls.length, 1);
   assert.deepEqual(calls[0].keyframes, [{ transform: 'translateY(-382px)' }, { transform: 'none' }], 'von der alten Oberkante an die neue');
@@ -978,7 +995,7 @@ test('Anpassen-Modus betreten/verlassen: das Raster gleitet als Ganzes, ohne Fed
   __test.playGridShift(root, 486, { reduced: true });
   __test.playGridShift(root, null, { reduced: false });
   __test.playGridShift(root, 868.4, { reduced: false });
-  __test.playGridShift({ querySelector: () => ({ getBoundingClientRect: () => ({ top: 0 }) }) }, 100, { reduced: false });
+  __test.playGridShift(/** @type {ParentNode} */ (/** @type {unknown} */ ({ querySelector: () => ({ getBoundingClientRect: () => ({ top: 0 }) }) })), 100, { reduced: false });
   assert.equal(calls.length, 1, 'reduzierte Bewegung, kein Vorher-Wert, kein Versatz, kein animate: nichts');
 
   const src = overviewBuildSource();
@@ -1153,7 +1170,7 @@ test('#1454: ueber den Tag der Geburtstagszeile entscheidet die Haushaltszone', 
 
 test('#1454: Countdown-Zeilen folgen derselben Stufung und sagen „Heute" nicht zweimal', () => {
   const prevWindow = global.window;
-  global.window = { yuvomi: { isModuleDisabled: () => false } };
+  global.window = /** @type {Window & typeof globalThis} */ ({ yuvomi: /** @type {YuvomiApi} */ (/** @type {Partial<YuvomiApi>} */ ({ isModuleDisabled: () => false })) });
   try { at(CRITIQUE_NOW, 'Europe/Berlin', () => {
     globalThis.__locale = 'de';
     const html = __test.renderCountdowns([
@@ -1171,7 +1188,7 @@ test('#1454: Countdown-Zeilen folgen derselben Stufung und sagen „Heute" nicht
 test('#1705: die Zeile eines Dokuments nennt die Person, trifft das Dokument und folgt seinem Modul', () => {
   const prevWindow = global.window;
   const off = new Set();
-  global.window = { yuvomi: { isModuleDisabled: (module) => off.has(module) } };
+  global.window = /** @type {Window & typeof globalThis} */ ({ yuvomi: /** @type {YuvomiApi} */ (/** @type {Partial<YuvomiApi>} */ ({ isModuleDisabled: (module) => off.has(module) })) });
   try { at(CRITIQUE_NOW, 'Europe/Berlin', () => {
     globalThis.__locale = 'de';
     const rows = [
@@ -1193,14 +1210,14 @@ test('#1705: die Zeile eines Dokuments nennt die Person, trifft das Dokument und
 
 test('#1454: der letzte Besuch liest rueckwaerts, ohne Jahr', () => {
   const prevWindow = global.window;
-  global.window = { yuvomi: { isModuleDisabled: () => false } };
+  global.window = /** @type {Window & typeof globalThis} */ ({ yuvomi: /** @type {YuvomiApi} */ (/** @type {Partial<YuvomiApi>} */ ({ isModuleDisabled: () => false })) });
   try {
     at(CRITIQUE_NOW, 'Europe/Berlin', () => {
       const hk = (lastVisit) => ({ configured: true, present: false, unpaidAmount: 0, visitsThisMonth: 3, lastVisit });
       // Zwei Kacheln, sonst ist es keine Reihe (selectMetricTiles).
       const health = { hasMeds: true, dosesTotal: 1, dosesTaken: 0, dosesSkipped: 0, lowStockCount: 0, nextDose: { time: '22:00', name: 'X' } };
-      const note = (lastVisit) => __test.selectMetricTiles({ health, housekeeping: hk(lastVisit) }, 'EUR')
-        .find((tile) => tile.id === 'housekeeping').note;
+      const note = (lastVisit) => /** @type {MetricTile} */ (__test.selectMetricTiles({ health, housekeeping: hk(lastVisit) }, 'EUR')
+        .find((tile) => tile.id === 'housekeeping')).note;
       assert.equal(note('2026-09-22T07:00:00.000Z'), 'dashboard.housekeepingLastVisit{"date":"common.yesterday"}');
       // Seit R23 S11 ueber dateText: der Tag der Haushaltszone, dann ohne Jahr.
       assert.equal(note('2026-09-10T07:00:00.000Z'), 'dashboard.housekeepingLastVisit{"date":"DM:2026-09-10"}');
@@ -1235,7 +1252,7 @@ test('#1454: der naechste Zyklusbeginn sagt den Wochentag', () => {
 async function withSheet(fn) {
   const { setPermissions, clearPermissions } = await import('../public/permissions.js');
   const prevWindow = global.window;
-  global.window = { yuvomi: { isModuleDisabled: () => false } };
+  global.window = /** @type {Window & typeof globalThis} */ ({ yuvomi: /** @type {YuvomiApi} */ (/** @type {Partial<YuvomiApi>} */ ({ isModuleDisabled: () => false })) });
   setPermissions({ admin: true, modules: {}, widgets: {}, capabilities: {} });
   try {
     return fn();
@@ -1246,13 +1263,13 @@ async function withSheet(fn) {
 }
 
 const SINCE_YESTERDAY = '2026-09-23T06:30:00.000Z'; // 08:30 in Berlin
-const hkRow = (now) => __test.buildTodayCockpitModel({
+const hkRow = (now) => /** @type {CockpitRow} */ (__test.buildTodayCockpitModel(/** @type {OverviewData} */ ({
   housekeeping: { configured: true, present: true, presentSince: SINCE_YESTERDAY, workerName: 'Maria', visitsThisMonth: 9 },
-}, [], { now }).rows.find((row) => row.kind === 'housekeeping');
-const tileNote = () => __test.selectMetricTiles({
+}), [], { now }).rows.find((row) => row.kind === 'housekeeping'));
+const tileNote = () => /** @type {MetricTile} */ (__test.selectMetricTiles({
   health: { hasMeds: true, dosesTotal: 1, dosesTaken: 0, dosesSkipped: 0, lowStockCount: 0, nextDose: { time: '22:00', name: 'X' } },
-  housekeeping: { configured: true, present: true, presentSince: SINCE_YESTERDAY, visitsThisMonth: 9 },
-}, 'EUR').find((tile) => tile.id === 'housekeeping').note;
+  housekeeping: /** @type {MetricsData['housekeeping']} */ ({ configured: true, present: true, presentSince: SINCE_YESTERDAY, visitsThisMonth: 9 }),
+}, 'EUR').find((tile) => tile.id === 'housekeeping')).note;
 const timeParam = (text) => JSON.parse(String(text).replace(/^[^{]*/, '')).time;
 
 test('#1452: der Check-in von gestern steht im Heute-Blatt mit Datum und oben', () => withSheet(() => {
@@ -1310,15 +1327,15 @@ test('#1607: jeder Weg aus der Budget-Kachel nennt den Reiter der Monatsuebersic
 
 test('#1607 + R21: der Monatssaldo steht nur im Budget-Widget, und dessen Kopf nennt denselben Reiter', async () => {
   const prevWindow = global.window;
-  global.window = { yuvomi: { isModuleDisabled: () => false } };
+  global.window = /** @type {Window & typeof globalThis} */ ({ yuvomi: /** @type {YuvomiApi} */ (/** @type {Partial<YuvomiApi>} */ ({ isModuleDisabled: () => false })) });
   try {
     // R21 (D5): die Kennzahlreihe fuehrt keinen Kontostand mehr - auch wenn
     // das Budget-Widget fehlt, was seit R21 die Vorgabe ist.
-    const tiles = __test.selectMetricTiles({
+    const tiles = __test.selectMetricTiles(/** @type {MetricsData} */ ({
       budget: { income: 100, expenses: 40, balance: 60, entryCount: 2 },
-      housekeeping: { configured: true, present: false, visitsThisMonth: 4 },
+      housekeeping: /** @type {MetricsData['housekeeping']} */ ({ configured: true, present: false, visitsThisMonth: 4 }),
       birthdays: [{ name: 'Oma', days_until: 3 }],
-    }, 'EUR');
+    }), 'EUR');
     assert.ok(tiles.length >= 2, 'Reichweite: die Reihe steht');
     assert.ok(!tiles.some((entry) => entry.id === 'budget'), 'kein Saldo in der Reihe');
   } finally {
@@ -1354,7 +1371,7 @@ test('R18: Geld, Zeit und Zaehler der Uebersicht stehen in tabular-nums', async 
     for (const rule of eachRule(read(`../public/styles/${file}`))) {
       if (!/font-variant-numeric:\s*tabular-nums/.test(rule.body)) continue;
       for (const part of rule.selector.split(',')) {
-        const last = part.trim().split(/[\s>+~]+/).pop();
+        const last = /** @type {string} */ (part.trim().split(/[\s>+~]+/).pop());
         for (const cls of last.match(/\.[\w-]+/g) ?? []) tabular.add(cls.slice(1));
       }
     }
@@ -1564,7 +1581,7 @@ test('R21 S7 mobil: ab sechs Gesichtern liegt keine Marke auf dem Nachbarn, der 
   // DW-P2-10: der Termin nimmt die volle Breite - kein Prozentdeckel mehr (60 %
   // eines inhaltsbreiten Koerpers kuerzten "20:00 Filmabend" auf 82px neben
   // "Alle"); die Namen schrumpfen zuerst, hundertfach schneller als er.
-  const name = rules.find((r) => r.selector.trim() === '.family-member--shared .family-member__name');
+  const name = /** @type {(typeof rules)[number]} */ (rules.find((r) => r.selector.trim() === '.family-member--shared .family-member__name'));
   const shrink = (body) => Number(/flex:\s*0 (\d+) auto/.exec(body)?.[1]);
   assert.ok(shrink(name.body) >= 100, 'die Namensliste schrumpft zuerst');
   assert.match(name.body, /min-inline-size:\s*0/);
@@ -1579,8 +1596,8 @@ test('R24 E7: die Wetterzeile steht im Masthead auch neben der Karte, in jeder B
   const css = readFileSync(new URL('../public/styles/dashboard.css', import.meta.url), 'utf8');
   assert.match(src, /renderDashboardOverview\(user, isCustomizing, weather, \{ followsDefault, canPublish, weatherCard: weatherCardShown, phoneCustomize \}\)/,
     'das Wetter geht immer in den Kopf, die Karte nur als Merkmal');
-  const weather = { current: { temp: 18, desc: 'Sonnig', icon: '01d' }, units: 'metric' };
-  const head = __test.renderDashboardOverview({ display_name: 'Linda' }, false, weather, { weatherCard: true });
+  const weather = /** @type {WeatherData} */ ({ current: { temp: 18, desc: 'Sonnig', icon: '01d' }, units: 'metric' });
+  const head = __test.renderDashboardOverview(/** @type {DashboardUser} */ ({ display_name: 'Linda' }), false, weather, { weatherCard: true });
   assert.match(head, /class="dashboard-overview__weather dashboard-overview__weather--card"/);
   // Bis R24 blendete ab 768px eine Regel die Zeile aus, sobald die Karte stand -
   // am Desktop lag das Jetzt dann nur unter der Falz (Critique G1-Uebersicht-P3-5).
@@ -1593,16 +1610,16 @@ test('R19 mobil: der Wand-Modus steht im Anpassen-Menue, je Breite ein Weg', asy
   const { readFileSync } = await import('node:fs');
   const css = readFileSync(new URL('../public/styles/dashboard.css', import.meta.url), 'utf8');
   const src = overviewBuildSource();
-  const head = __test.renderDashboardOverview({ display_name: 'Linda' }, false, null, {});
+  const head = __test.renderDashboardOverview(/** @type {DashboardUser} */ ({ display_name: 'Linda' }), false, null, {});
   assert.match(head, /class="btn btn--secondary btn--icon dashboard-icon-btn dashboard-tools-btn popover-menu__trigger"/);
   assert.match(head, /data-action="dashboard-customize"[\s\S]*data-action="dashboard-wall"/, 'Anpassen und Wand-Modus als Eintraege');
   assert.match(head, /id="dashboard-wall-enter"/, 'der Wand-Knopf bleibt im Baum - die Eintraege klicken ihn');
-  const display = __test.renderDashboardOverview({ display_name: 'Wand', access_scope: 'display' }, false, null, {});
+  const display = __test.renderDashboardOverview(/** @type {DashboardUser} */ ({ display_name: 'Wand', access_scope: 'display' }), false, null, {});
   assert.doesNotMatch(display, /dashboard-tools-btn/, 'ein Display hat kein Anpassen und damit kein Menue');
   assert.match(css, /\.dashboard-tools-btn \{\s*display: none;\s*\}/, 'breit gibt es das Menue nicht');
   assert.match(css, /@media \(max-width: 767px\) \{\s*\.dashboard-tools-btn \{\s*display: inline-flex;\s*\}\s*\.dashboard-overview__tools:has\(> \.dashboard-tools-btn\) > #dashboard-wall-enter,\s*\.dashboard-overview__tools:has\(> \.dashboard-tools-btn\) > #dashboard-customize-btn \{\s*display: none;/,
     'schmal ersetzt das Menue die zwei Knoepfe');
-  assert.match(src, /if \(action === 'dashboard-wall'\) container\.querySelector\('#dashboard-wall-enter'\)\?\.click\(\);/);
+  assert.match(src, /if \(action === 'dashboard-wall'\) (?:ses\.)?container\.querySelector(?:<HTMLElement>)?\('#dashboard-wall-enter'\)\?\.click\(\);/);
 });
 
 // --------------------------------------------------------
@@ -1630,10 +1647,10 @@ test('R21 Rueckweg: ein frischer Stand desselben Mitglieds taugt, ein alter, fre
 test('R21 Rueckweg: ein Schreibvorgang irgendwo verwirft den gemerkten Stand', () => {
   const prev = globalThis.window;
   const target = new EventTarget();
-  globalThis.window = { addEventListener: target.addEventListener.bind(target) };
+  globalThis.window = /** @type {Window & typeof globalThis} */ ({ addEventListener: target.addEventListener.bind(target) });
   try {
     __test.watchOverviewWrites();
-    __test.setOverviewMemo({ key: '7|de' });
+    __test.setOverviewMemo(/** @type {OverviewMemo} */ ({ key: '7|de' }));
     target.dispatchEvent(new Event('yuvomi:other'));
     assert.ok(__test.getOverviewMemo(), 'ein fremdes Ereignis verwarf den Stand');
     // Dasselbe Ereignis, das api.js nach jedem geglueckten Schreiben meldet (test:api).
@@ -1745,17 +1762,17 @@ async function withNewTargets(fn) {
   // eine andere Id liefert wie im Browser `null`.
   const pageIds = new Set();
   const byId = (id) => (pageIds.has(id) ? { click: () => clicked.push(id) } : null);
-  globalThis.document = {
-    getElementById: byId,
+  globalThis.document = /** @type {Document} */ (/** @type {unknown} */ ({
+    getElementById: /** @type {(elementId: string) => HTMLElement | null} */ (/** @type {unknown} */ (byId)),
     // Auch der Selektor-Weg sieht nur Knoepfe, die es gibt - so misst die Probe
     // das Ziel, nicht die Art der Suche.
     querySelector: (sel) => (sel.startsWith('#') ? byId(sel.slice(1)) : null),
     addEventListener() {},
-  };
-  globalThis.window = {
-    yuvomi: { navigate: async (route) => { visited.push(route); }, isModuleDisabled: () => false },
-    matchMedia: () => ({ matches: false }),
-  };
+  }));
+  globalThis.window = /** @type {Window & typeof globalThis} */ (/** @type {unknown} */ ({
+    yuvomi: /** @type {YuvomiApi} */ (/** @type {Partial<YuvomiApi>} */ ({ navigate: async (route) => { visited.push(route); }, isModuleDisabled: () => false })),
+    matchMedia: () => /** @type {MediaQueryList} */ ({ matches: false }),
+  }));
   setPermissions({ admin: true, modules: {}, widgets: {}, capabilities: {} });
   try {
     return await fn({ visited, clicked, pageIds });
@@ -1803,7 +1820,7 @@ test('DW-P1-1 + U2: ohne Blatt ueber der Uebersicht wechseln Pille und Speed-Dia
       real.forEach((id) => pageIds.add(id));
       // Pille (Desktop): Klick auf einen Menuepunkt im Seiten-Container.
       const container = stubEl();
-      __test.wireNewMenu(container, new AbortController().signal);
+      __test.wireNewMenu(/** @type {HTMLElement} */ (/** @type {unknown} */ (container)), new AbortController().signal);
       const onClick = container.listeners.find((l) => l.type === 'click' && !l.opts?.capture)?.fn;
       assert.ok(onClick, 'wireNewMenu haengt keinen Klick an den Container');
       for (const route of Object.keys(targets)) {
@@ -1821,7 +1838,7 @@ test('DW-P1-1 + U2: ohne Blatt ueber der Uebersicht wechseln Pille und Speed-Dia
       const group = stubEl({ querySelector: (sel) => (sel === '#fab-actions' ? fabActions : null) });
       const fabMain = stubEl({ closest: (sel) => (sel === '.page-fab-group' ? group : null) });
       const getById = globalThis.document.getElementById;
-      globalThis.document.getElementById = (id) => (id === 'fab-main' ? fabMain : getById(id));
+      globalThis.document.getElementById = (id) => (id === 'fab-main' ? /** @type {HTMLElement} */ (/** @type {unknown} */ (fabMain)) : getById(id));
       __test.initFab(new AbortController().signal);
       for (const el of items) {
         const go = el.listeners.find((l) => l.type === 'click')?.fn;

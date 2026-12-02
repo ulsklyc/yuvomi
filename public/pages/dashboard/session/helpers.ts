@@ -1,6 +1,6 @@
 import { buildTodayCockpitModel } from '../today/cockpit-model.ts';
 import { eventHasEnded, householdNowStamp } from '../events.ts';
-import { buildTodayTimeline, updateTodayTimelineNow } from '../today/timeline.ts';
+import { buildTodayTimeline } from '../today/timeline.ts';
 import { fetchPendingReminders } from '/utils/dashboard-widgets.js';
 import { api } from '/api.js';
 import type { SessionData } from './types.ts';

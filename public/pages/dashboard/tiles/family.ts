@@ -9,7 +9,6 @@ import { TILE_GEOMETRY } from '/utils/dashboard-widgets.js';
 import { MODULE_ICON } from '/nav-icons.js';
 import { shiftTypeLabel } from '/utils/shift-label.js';
 import { eventHasEnded, householdNowStamp, householdStamp, overviewEventSpan } from '../events.ts';
-import { firstName } from '../format.ts';
 import { TILE_PARTS, tileSpanAttrs } from '../tile-grid.ts';
 import { widgetHeader } from '../tile-parts.ts';
 import type { OverviewEvent } from '../state.ts';

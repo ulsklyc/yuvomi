@@ -59,6 +59,10 @@ const { createCalendarApp } = await import('./calendar-app.js');
 const { default: remindersRouter } = await import('../server/routes/reminders.js');
 const { DISPLAY_SCOPES } = await import('../server/services/display-accounts.js');
 
+/** @typedef {import('../public/pages/dashboard/wall/program.ts').WallData} WallData */
+/** @typedef {import('../public/pages/dashboard/wall/program.ts').WallModel} WallModel */
+/** @typedef {import('../public/pages/dashboard/state.ts').OverviewMember} OverviewMember */
+
 function buildMigratedDatabase(migrations) {
   const database = new Database(':memory:');
   database.pragma('foreign_keys = ON');
@@ -399,9 +403,9 @@ function onWall(fn) {
     const prevWindow = global.window;
     const prevDocument = global.document;
     const prevComputed = global.getComputedStyle;
-    global.window = { yuvomi: { isModuleDisabled: () => false }, innerHeight: 800 };
+    global.window = /** @type {Window & typeof globalThis} */ (/** @type {unknown} */ ({ yuvomi: { isModuleDisabled: () => false }, innerHeight: 800 }));
     global.document = { documentElement: { classList: { toggle() {}, add() {}, remove() {} } } };
-    global.getComputedStyle = (element) => ({ gridTemplateColumns: element?.__columns ?? '' });
+    global.getComputedStyle = (element) => /** @type {CSSStyleDeclaration} */ (/** @type {Partial<CSSStyleDeclaration>} */ ({ gridTemplateColumns: element?.__columns ?? '' }));
     setPermissions({ admin: true, modules: {}, widgets: {}, capabilities: {} });
     setHouseholdSize(4);
     try {
@@ -416,18 +420,18 @@ function onWall(fn) {
   };
 }
 
-const U = (id, name) => ({ id, display_name: name, avatar_color: '#7C3AED' });
+const U = (id, name) => /** @type {OverviewMember} */ ({ id, display_name: name, avatar_color: '#7C3AED' });
 const members = (html) => [...html.matchAll(/<li class="wall-who__member">([\s\S]*?)<\/li>\s*(?=<li class="wall-who__member">|<\/ul>(?:<p|\s*<\/section>))/g)].map((m) => m[1]);
-const NO_ROWS = { allRows: [] };
+const NO_ROWS = /** @type {WallModel} */ (/** @type {Partial<WallModel>} */ ({ allRows: [] }));
 
 test('Flaeche: Titel unter dem Gesicht, Haken darunter, die Zahl ist die der offenen', onWall(() => {
-  const data = {
+  const data = /** @type {WallData} */ ({
     users: [U(1, 'Anna Muster'), U(2, 'Ben Muster'), U(3, 'Cleo Muster')],
     wallTasks: [
       { user_id: 2, ...entry(['Klavier <b>ueben</b>', 'Zimmer'], ['Bett machen']) },
       { user_id: 3, ...entry([], ['Tisch decken']) },
     ],
-  };
+  });
   const html = dash.renderWallWho(data, NO_ROWS);
   assert.match(html, /wall-who__list--tasks/);
   assert.ok(!html.includes('Anna'), 'wer nichts hat und in keinem Programm steht, ist nicht dran');
@@ -443,17 +447,17 @@ test('Flaeche: Titel unter dem Gesicht, Haken darunter, die Zahl ist die der off
 }));
 
 test('Flaeche: die Zahl zaehlt offene Aufgaben und was das Programm sonst fuehrt - nie dessen Aufgabenzeilen', onWall(() => {
-  const data = {
+  const data = /** @type {WallData} */ ({
     users: [U(1, 'Anna'), U(2, 'Ben'), U(3, 'Cleo')],
     wallTasks: [{ user_id: 2, ...entry(['a', 'b', 'c'], []) }],
-  };
+  });
   const model = { allRows: [
     { kind: 'event', title: 'Elternabend', who: { id: 1 } },   // Annas Termin
     { kind: 'meal', title: 'Lasagne', who: { id: 2 } },        // Ben kocht
     { kind: 'task', title: 'a', who: { id: 2 } },              // dieselbe Aufgabe wie in wallTasks
     { kind: 'task', title: 'Geheim', who: { id: 3 } },         // Cleos Aufgabe ist "nur Zugewiesene"
   ] };
-  const html = dash.renderWallWho(data, model);
+  const html = dash.renderWallWho(data, /** @type {WallModel} */ (/** @type {Partial<WallModel>} */ (model)));
   const count = (block) => (/wall-who__count">\s*<span aria-hidden="true">(\d+)</.exec(block) ?? [])[1] ?? null;
   const by = Object.fromEntries(members(html).map((block) => [/wall-who__name">([^<]*)/.exec(block)[1], block]));
   assert.equal(count(by.Ben), '4', 'drei offene Aufgaben und das Kochen - die Programmzeile der Aufgabe zaehlt nicht doppelt');
@@ -476,21 +480,21 @@ test('Flaeche: die Zahl zaehlt offene Aufgaben und was das Programm sonst fuehrt
 }));
 
 test('Flaeche: ohne Titel bleibt die Reihe der Gesichter', onWall(() => {
-  const data = { users: [U(1, 'Anna'), U(2, 'Ben')], wallTasks: [] };
-  const html = dash.renderWallWho(data, { allRows: [{ kind: 'event', title: 'Elternabend', who: { id: 1 } }] }, dash.WALL_WHO_LADDER.at(-1));
+  const data = /** @type {WallData} */ ({ users: [U(1, 'Anna'), U(2, 'Ben')], wallTasks: [] });
+  const html = dash.renderWallWho(data, /** @type {WallModel} */ (/** @type {Partial<WallModel>} */ ({ allRows: [{ kind: 'event', title: 'Elternabend', who: { id: 1 } }] })), dash.WALL_WHO_LADDER.at(-1));
   assert.match(html, /Anna/);
   assert.ok(!html.includes('wall-who__list--tasks'), 'die unterste Stufe der Leiter zeigt nur Gesichter');
   assert.ok(!html.includes('Elternabend'));
 }));
 
 test('Flaeche: was nicht passt, ist eine Zahl - offene als „weitere", Haken als „erledigt"', onWall(() => {
-  const data = {
+  const data = /** @type {WallData} */ ({
     users: [U(1, 'Anna'), U(2, 'Ben')],
     wallTasks: [
       { user_id: 1, ...entry(['a', 'b', 'c', 'd'], []) },
       { user_id: 2, ...entry([], ['x', 'y', 'z']) },
     ],
-  };
+  });
   const html = dash.renderWallWho(data, NO_ROWS, { rows: 2, doneRows: 0 });
   const [anna, ben] = members(html);
   assert.match(anna, /wall-who__task--more">dashboard\.shoppingMore\{&quot;count&quot;:3\}/);
@@ -519,19 +523,19 @@ function fakeWall(initialHtml, base, { columns = '600px 400px', aside = '400px',
       return Math.max(floor, state.base + 40 * (state.html.match(/class="wall-who__task[ "]/g) ?? []).length);
     },
   };
-  return { root: { querySelector: () => wall }, html: () => state.html, state, wall };
+  return { root: /** @type {Element} */ (/** @type {unknown} */ ({ querySelector: () => wall })), html: () => state.html, state, wall };
 }
 const countTasks = (html, cls) => (html.match(new RegExp(`class="wall-who__task${cls}`, 'g')) ?? []).length;
 
 test('Flaeche: fitWallWho steigt hinab, bis die Wand passt - Haken zuerst', onWall(() => {
-  const data = {
+  const data = /** @type {WallData} */ ({
     users: [U(1, 'Anna'), U(2, 'Ben')],
     upcomingEvents: [], urgentTasks: [],
     wallTasks: [
       { user_id: 1, ...entry(['a1', 'a2', 'a3'], ['x1', 'x2']) },
       { user_id: 2, ...entry(['b1'], ['y1', 'y2', 'y3']) },
     ],
-  };
+  });
   // Eine Attrappe der Wand: 600px Sockel, 40px je Zeile unter den Gesichtern.
   const makeWall = (base, opts) => fakeWall(dash.renderWallWho(data, NO_ROWS), base, opts);
   const count = countTasks;
@@ -607,7 +611,7 @@ test('Flaeche: reicht das Tablett nicht, gibt das Programm Zeilen ab - zwei blei
       remove() {},
       get nextElementSibling() { return section(); },
     });
-    const wall = { querySelector: (sel) => (sel === '.wall__program' ? section() : null) };
+    const wall = /** @type {Element} */ ({ querySelector: (sel) => (sel === '.wall__program' ? section() : null) });
     const overflows = () => base + 100 * rowsIn(state.html) > 800;
     return { shed: dash.shedWallProgram(wall, data, overflows, { now }), state };
   };
@@ -650,14 +654,14 @@ function fakeWindow() {
   };
 }
 
-const FIT_DATA = {
+const FIT_DATA = /** @type {WallData} */ ({
   users: [U(1, 'Anna'), U(2, 'Ben')],
   upcomingEvents: [], urgentTasks: [],
   wallTasks: [
     { user_id: 1, ...entry(['a1', 'a2', 'a3'], ['x1', 'x2']) },
     { user_id: 2, ...entry(['b1'], ['y1', 'y2', 'y3']) },
   ],
-};
+});
 
 test('Verdrahtung: der Aufbau der Wand passt sie ein', onWall(() => {
   const controller = new AbortController();
@@ -675,9 +679,9 @@ test('Verdrahtung: der Aufbau der Wand passt sie ein', onWall(() => {
     },
     querySelector: (selector) => (selector === '.wall' ? wall?.wall ?? null : null),
   };
-  const container = { querySelector: () => null };
-  const fit = dash.createWallFit(win, controller.signal);
-  const step = dash.rebuildWall(container, shell, {
+  const container = /** @type {Element} */ (/** @type {unknown} */ ({ querySelector: () => null }));
+  const fit = dash.createWallFit(/** @type {Parameters<typeof dash.createWallFit>[0]} */ (/** @type {unknown} */ (win)), controller.signal);
+  const step = dash.rebuildWall(container, /** @type {HTMLElement} */ (/** @type {unknown} */ (shell)), {
     data: FIT_DATA, weather: null, failed: false, updatedAt: null, rerender() {}, signal: controller.signal, fit,
   });
   assert.ok(step > 0, 'die zu hohe Flaeche wurde beim Aufbau eingepasst');
@@ -689,7 +693,7 @@ test('Verdrahtung: ein Resize schrumpft die Wand UND laesst sie wieder wachsen',
   const controller = new AbortController();
   const win = fakeWindow();
   global.window = win;
-  const fit = dash.createWallFit(win, controller.signal);
+  const fit = dash.createWallFit(/** @type {Parameters<typeof dash.createWallFit>[0]} */ (/** @type {unknown} */ (win)), controller.signal);
   const wall = fakeWall(dash.renderWallWho(FIT_DATA, NO_ROWS), 300);
 
   assert.equal(fit.show(wall.root, FIT_DATA), 0, 'Vorbedingung: mit Platz steht alles da');
@@ -711,7 +715,7 @@ test('Verdrahtung: nach dem Verlassen der Seite haengt kein Hoerer mehr am Fenst
   const controller = new AbortController();
   const win = fakeWindow();
   global.window = win;
-  const fit = dash.createWallFit(win, controller.signal);
+  const fit = dash.createWallFit(/** @type {Parameters<typeof dash.createWallFit>[0]} */ (/** @type {unknown} */ (win)), controller.signal);
   const wall = fakeWall(dash.renderWallWho(FIT_DATA, NO_ROWS), 300);
   fit.show(wall.root, FIT_DATA);
   assert.equal(win.count('resize'), 1, 'Vorbedingung: ein Hoerer');
@@ -1163,7 +1167,7 @@ test('Erinnerungen: Glocke und Uebersicht teilen sich beim Start EINEN Abruf', a
   // beim Abmelden.
   const { readFileSync } = await import('node:fs');
   const page = overviewBuildSource();
-  assert.match(page, /async function loadPendingReminders\(request = \(path\) => path, get = \(path\) => fetchPendingReminders\(path, \{ get: \(p\) => api\.get\(p\) \}\)\)/);
+  assert.match(page, /async function loadPendingReminders\(request\b[\s\S]{0,60}? = \(path\) => path, get\b[\s\S]{0,120}? = \(path\) => fetchPendingReminders\(path, \{ get: \(p\) => api\.get\(p\) \}\)\)/);
   const bellSrc = readFileSync(new URL('../public/reminders.js', import.meta.url), 'utf8');
   assert.match(bellSrc, /await fetchPendingReminders\(dashboardRequest\('\/reminders\/pending', \{ wall \}\), \{ get: \(path\) => api\.get\(path\), fresh \}\)/);
   assert.doesNotMatch(bellSrc, /api\.get\(dashboardRequest\('\/reminders\/pending'/);

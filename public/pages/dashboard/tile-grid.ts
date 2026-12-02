@@ -630,7 +630,7 @@ export function updateWidgetConfig(config: WidgetConfig[], id: string, patch: Pa
  * hoeher als eine Geburtstagszeile, drei Zeilen sind also nicht ueberall
  * gleich hoch.
  */
-export const LIST_ROWS_SHORT = 3;
+const LIST_ROWS_SHORT = 3;
 export const LIST_ROWS_TALL = 5;
 
 /* DIE TELEFON-BUEHNE (R14, A7 P2-2). Unter 640px ist das Raster eine Spalte
@@ -640,4 +640,4 @@ export const LIST_ROWS_TALL = 5;
  * Anpassen-Kopf (dashboard.css, 639px), damit beide dieselbe Frage gleich
  * beantworten. Ohne `matchMedia` (Node-Tests, alte Umgebungen) ist es die
  * breite Buehne - dort aendert sich nichts. */
-export const PHONE_STAGE_QUERY = '(max-width: 639px)';
+const PHONE_STAGE_QUERY = '(max-width: 639px)';

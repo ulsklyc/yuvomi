@@ -5,7 +5,6 @@ import type { WeatherData } from '../weather.ts';
 import type { WallFit } from '../wall/program.ts';
 import type { mountFirstSteps } from '/utils/first-steps.js';
 import type { gridHoleSuggestion } from '../tile-grid.ts';
-import type { wireFastingWidget } from '../tiles/health.ts';
 
 /** Ends the build of the overview early: a phase returns it where render() used to return. */
 export const STOP = Symbol('stop');
@@ -18,25 +17,6 @@ export interface SessionUser extends DashboardUser {
   onboarding_pending?: boolean;
 }
 
-/** The cycle slice (owner-only, loaded by ensureCycleSlice): periods and settings as the API returns them. */
-export interface CycleSlice {
-  periods: unknown[];
-  settings: unknown;
-}
-
-/** The schedule slice of today (loaded by loadScheduleSlice). */
-export interface ScheduleSlice {
-  entries: unknown[];
-  hasTypes: boolean;
-  people: unknown[];
-}
-
-/** The waste slice: the next pickup per type, and whether a source needs a refresh. */
-export interface WasteSlice {
-  items: unknown[];
-  needsRefresh: boolean;
-}
-
 /**
  * The data of the overview: the `/dashboard` payload as the tiles read it (DashboardData) plus
  * the slices the build loads on top of it. The index signature keeps it assignable to the
@@ -47,20 +27,17 @@ export type SessionData = DashboardData & {
   pendingReminders?: unknown[];
 };
 
-/** The fasting block as wireFastingWidget takes it (its interface is not exported). */
-export type FastingData = NonNullable<Parameters<typeof wireFastingWidget>[2]>;
-
 /** The tile a grid hint suggests (null when the grid has no hole to fill). */
-export type GridHintPlan = { suggestion: NonNullable<ReturnType<typeof gridHoleSuggestion>> | null };
+type GridHintPlan = { suggestion: NonNullable<ReturnType<typeof gridHoleSuggestion>> | null };
 
 /** The skeleton's head state: whether the sheet is shown and its height in px. */
-export interface SessionHead {
+interface SessionHead {
   sheet: boolean;
   px: number;
 }
 
 /** The first-steps card handle that mountFirstSteps returns. */
-export type FirstStepsHandle = ReturnType<typeof mountFirstSteps>;
+type FirstStepsHandle = ReturnType<typeof mountFirstSteps>;
 
 /** mountFirstSteps() as its JSDoc describes it: `before` is the child of `host` the card goes in front of (inferred from its `= null` default, the parameter type lacks it). */
 export type MountFirstSteps = (

@@ -36,6 +36,7 @@ const { __test } = await import('../public/pages/dashboard/index.ts');
 const { selectMetricTiles } = __test;
 // Die Stub-Uebersetzung liefert `key{"a":1}`; im Markup steht das durch esc()
 // als `&quot;`. Gelesen wird der Text, den ein Mensch saehe.
+/** @type {(...args: Parameters<typeof __test.renderRewardsWidget>) => string} */
 const renderRewardsWidget = (...args) => __test.renderRewardsWidget(...args)
   .replace(/&quot;/g, '"').replace(/&amp;/g, '&');
 
@@ -313,7 +314,7 @@ test('Kennzahlkachel: das Kind sieht den eigenen Stand, niemand einen Spitzenrei
   global.window = { yuvomi: null };
   // Eine Kachelreihe braucht mindestens zwei Kacheln - die Notiz ist die zweite
   // (der Saldo steht seit R21 nicht mehr in der Reihe).
-  const base = { birthdays: [], pinnedNotes: [{ title: 'Zettel', pinned: 1 }], pinnedNotesCount: 1, health: {}, housekeeping: {} };
+  const base = /** @type {Parameters<typeof selectMetricTiles>[0]} */ (/** @type {unknown} */ ({ birthdays: [], pinnedNotes: [{ title: 'Zettel', pinned: 1 }], pinnedNotesCount: 1, health: {}, housekeeping: {} }));
   const kidTile = selectMetricTiles({
     ...base, rewards: { view: 'self', me: 7, standings: [emma(45)], catalog: [KINO] },
   }, 'EUR', new Set()).find((tile) => tile.id === 'rewards');
@@ -330,8 +331,8 @@ test('Kennzahlkachel: das Kind sieht den eigenen Stand, niemand einen Spitzenrei
 
 test('Kennzahlkachel: offene Geld-Anfragen zaehlen mit - aber nur fuer den, der freigibt', () => {
   global.window = { yuvomi: null };
-  const base = { birthdays: [], pinnedNotes: [{ title: 'Zettel', pinned: 1 }], pinnedNotesCount: 1, health: {}, housekeeping: {} };
-  const tile = (rewards) => selectMetricTiles({ ...base, rewards }, 'EUR', new Set()).find((t) => t.id === 'rewards');
+  const base = /** @type {Parameters<typeof selectMetricTiles>[0]} */ (/** @type {unknown} */ ({ birthdays: [], pinnedNotes: [{ title: 'Zettel', pinned: 1 }], pinnedNotesCount: 1, health: {}, housekeeping: {} }));
+  const tile = (rewards) => /** @type {ReturnType<typeof selectMetricTiles>[number]} */ (selectMetricTiles({ ...base, rewards }, 'EUR', new Set()).find((t) => t.id === 'rewards'));
   // Eltern: Praemien- und Geld-Anfragen zusammen, auch wenn nur Geld offen ist.
   const both = tile({ view: 'approver', me: 1, standings: [leo(60), emma(30)], catalog: [KINO], pending: 1, moneyPending: 2 });
   assert.match(both.value.replace(/&quot;/g, '"'), /dashboard\.rewardsPending\{"count":3\}/);
@@ -633,9 +634,9 @@ test('Server: auch nach dem Loeschen der Aufgabe bleibt die zurueckgenommene Gut
 
 test('Widget: ein Minus traegt seinen Satz, der Balken steht bei null (#1607)', () => {
   for (const [view, size] of [['self', '1x2'], ['approver', '2x2'], ['family', '2x2']]) {
-    const html = renderRewardsWidget({
+    const html = renderRewardsWidget(/** @type {import('../public/pages/dashboard/tiles/rewards.ts').RewardsData} */ ({
       view, me: 7, standings: [emma(-50)], participantCount: 1, pending: 0, catalog: [KINO], recent: [],
-    }, size);
+    }), size);
     assert.doesNotMatch(html, /NaN|undefined/, `${view}: keine kaputte Zahl`);
     assert.equal(progressValue(html), 0, `${view}: der Balken steht bei null`);
     assert.match(html, /--rewards-progress:0[;"]/, `${view}: keine negative Breite`);
@@ -697,7 +698,7 @@ test('Kachel, eine Rasterzeile hoch: das Minus steht sichtbar da, nicht nur in d
   const kids = [emma(-50), leo(15)];
   for (const size of ['1x1', '2x1']) {
     for (const view of ['approver', 'family']) {
-      const html = renderRewardsWidget({ view, me: 1, standings: kids, participantCount: 2, pending: 0, catalog: [KINO] }, size);
+      const html = renderRewardsWidget(/** @type {import('../public/pages/dashboard/tiles/rewards.ts').RewardsData} */ ({ view, me: 1, standings: kids, participantCount: 2, pending: 0, catalog: [KINO] }), size);
       const sichtbar = html.match(/<p class="rewards-goal__label[^"]*"[^>]*>([^<]*)<\/p>/g) || [];
       assert.equal(sichtbar.length, 1, `${view} ${size}: genau eine sichtbare Zeile - Emmas, nicht Leos`);
       assert.match(sichtbar[0], /rewards-goal__label--compact/, `${view} ${size}: die kompakte Zeile`);
@@ -717,7 +718,7 @@ test('Kachel, eine Rasterzeile hoch: das Minus steht sichtbar da, nicht nur in d
     }
   }
   // Hoch bleibt, wie es war: der ganze Satz, keine Kurzform.
-  const tall = renderRewardsWidget({ view: 'approver', me: 1, standings: kids, participantCount: 2, pending: 0, catalog: [KINO] }, '1x2');
+  const tall = renderRewardsWidget(/** @type {import('../public/pages/dashboard/tiles/rewards.ts').RewardsData} */ ({ view: 'approver', me: 1, standings: kids, participantCount: 2, pending: 0, catalog: [KINO] }), '1x2');
   assert.match(tall, /class="rewards-goal__label"[^>]*>rewards\.balanceBelowZero</);
   assert.doesNotMatch(tall, /balanceBelowZeroShort/);
   assert.doesNotMatch(tall, /sr-only/, 'hoch bleibt der Balken sichtbar');

@@ -23,6 +23,7 @@ import { pageEntries, pageSourceFiles, pageSource, overviewBuildSource } from '.
 
 // A page cut into a folder (`public/pages/<module>/`, phase 4 C) still answers to its old
 // name: `read('../public/pages/<module>.js')` returns the whole folder as one text.
+/** @param {string} path */
 const folderPage = (path) => {
   const m = /^\.\.\/public\/pages\/([\w-]+)\.js$/.exec(path);
   return m && !existsSync(new URL(path, import.meta.url)) && existsSync(new URL(`../public/pages/${m[1]}/index.ts`, import.meta.url)) ? m[1] : null;
@@ -31,6 +32,7 @@ const read = (path) => {
   const page = folderPage(path);
   return (page === 'dashboard' ? overviewBuildSource() : page ? pageSource(page) : readFileSync(new URL(path, import.meta.url), 'utf8')).replace(/\r/g, '');
 };
+/** @param {string} name */
 const pageExists = (name) => existsSync(new URL(`../public/pages/${name}`, import.meta.url)) || folderPage(`../public/pages/${name}`) !== null;
 
 // Control-IDs stehen seit dem Toggle-Primitiv in zwei Formen im Quelltext:

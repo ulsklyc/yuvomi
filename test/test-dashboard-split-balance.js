@@ -292,10 +292,13 @@ test('ausgeglichen: keine Positionen, kein Netto', async () => {
 // Browser: Registrierung, Kachel, Formatierung
 // --------------------------------------------------------------------------
 
+/** Eine Ausgleichs-Position der Kachel plus die Felder, die der Test mitliefert. */
+/** @typedef {NonNullable<import('../public/pages/dashboard/tiles/metrics.ts').SplitBalance['positions']>[number] & { userId?: number, groupName?: string, amountMinor?: number, amount?: string }} SplitPositionFixture */
+
 const BASE_DATA = {
   // Eine zweite Kachel, damit die Reihe ueberhaupt steht (unter zwei Kacheln
   // blendet sie sich aus).
-  rewards: { standings: [{ display_name: 'Leo', balance: 60 }] },
+  rewards: { standings: /** @type {import('../public/pages/dashboard/tiles/rewards.ts').RewardsData['standings']} */ ([{ display_name: 'Leo', balance: 60 }]) },
 };
 
 async function dashboardTest() {
@@ -325,10 +328,10 @@ test('Kachel: Netto als Wert, groesste Position plus Rest als Fussnote, Sprung i
     ...BASE_DATA,
     splitBalance: {
       net: [{ currency: 'EUR', netMinor: 200, amount: '2.00' }],
-      positions: [
+      positions: /** @type {SplitPositionFixture[]} */ ([
         { direction: 'owed', userId: 3, name: 'Bea', groupId: 7, groupName: 'WG', currency: 'EUR', amountMinor: 1500, amount: '15.00' },
         { direction: 'owe', userId: 2, name: 'Alex', groupId: 4, groupName: 'Urlaub', currency: 'EUR', amountMinor: 1300, amount: '13.00' },
-      ],
+      ]),
     },
   }, 'EUR', new Set()));
   assert.ok(tile, 'mit offenen Positionen steht die Kachel in der Reihe');
@@ -347,7 +350,7 @@ test('Kachel: wer schuldet, sieht ein Minus in Textfarbe (D8)', async () => {
     ...BASE_DATA,
     splitBalance: {
       net: [{ currency: 'EUR', netMinor: -1300, amount: '-13.00' }],
-      positions: [{ direction: 'owe', userId: 2, name: 'Alex', groupId: 4, groupName: 'Urlaub', currency: 'EUR', amountMinor: 1300, amount: '13.00' }],
+      positions: /** @type {SplitPositionFixture[]} */ ([{ direction: 'owe', userId: 2, name: 'Alex', groupId: 4, groupName: 'Urlaub', currency: 'EUR', amountMinor: 1300, amount: '13.00' }]),
     },
   }, 'EUR', new Set()));
   assert.equal(nbsp(tile.value), '-13,00 €');
@@ -385,7 +388,7 @@ test('Formatierung: Nachkommastellen nach ISO 4217 (0, 2, 3), nicht nach CLDR', 
     ...BASE_DATA,
     splitBalance: {
       net: [{ currency, netMinor, amount }],
-      positions: [{ direction: 'owed', userId: 3, name: 'Bea', groupId: 7, groupName: 'WG', currency, amountMinor: Math.abs(netMinor), amount }],
+      positions: /** @type {SplitPositionFixture[]} */ ([{ direction: 'owed', userId: 3, name: 'Bea', groupId: 7, groupName: 'WG', currency, amountMinor: Math.abs(netMinor), amount }]),
     },
   }, 'EUR', new Set())).value);
   assert.equal(valueFor('JPY', '1235', 1235), '1.235 ¥', 'JPY: keine Nachkommastellen');

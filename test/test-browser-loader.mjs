@@ -7,6 +7,10 @@
  */
 
 /** The real public/shell/<name>.ts with a stand-in registered that forwards to window.yuvomi. */
+/**
+ * @param {string} name
+ * @param {string} register
+ */
 function shellStub(name, register) {
   const real = new URL(`../public/shell/${name}.ts`, import.meta.url).href;
   return `

@@ -10,7 +10,7 @@ import { widgetEmptyHtml, widgetHeader } from './tile-parts.ts';
 export type WeatherUnits = 'metric' | 'imperial' | 'standard';
 
 /** The current-conditions block of the weather payload. */
-export interface WeatherCurrent {
+interface WeatherCurrent {
   icon: string;
   desc: string;
   temp: number | null;
@@ -443,4 +443,4 @@ export function wireWeatherRefresh(container: ParentNode, onUpdated: ((weather: 
 // Wetter-Widget
 // --------------------------------------------------------
 
-export const WEATHER_ICON_BASE = '/api/v1/weather/icon/';
+const WEATHER_ICON_BASE = '/api/v1/weather/icon/';
