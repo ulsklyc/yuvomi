@@ -26,6 +26,7 @@ import { emptyScheduleOverview, scheduleOverviewSlice } from '../services/schedu
 import { emptyWasteOverview, wasteOverviewSlice } from '../services/waste-slices.ts';
 import { emptyMembersOverview, membersOverviewSlice } from '../services/members-slices.ts';
 import { familyStatusesOverviewSlice } from '../services/family-statuses-slices.ts';
+import { redactOthersAvailabilityNotes } from '../services/family-statuses-visibility.ts';
 import { sliceRunner } from '../services/slice-runner.ts';
 import { COUNTDOWN_MODULES } from '../services/countdowns.js';
 import { listQuickLinksFor } from './quick-links.js';
@@ -428,9 +429,14 @@ router.get('/', validateRequest(), (req, res) => {
   // Verfuegbarkeitsstatus je Mitglied fuer die Familien-Kachel (#1591). Kein
   // Modul-Gate: der Status gehoert der Person, nicht dem Family-Modul.
   const statusSlice = familyStatusesOverviewSlice(d, rowsReader, overviewCtx, {}, runSlice);
+  // Die Notiz eines ANDEREN Mitglieds sieht nur, wer das Modul `family` lesen
+  // darf (#3071): dieselbe Frage wie auf GET /api/v1/availability, jetzt auch
+  // hier - vorher sah ein gescoptes Token ohne `family:read` die Notiz ueber
+  // die Uebersicht, obwohl die eigene Route es abwies.
+  const visibleStatuses = redactOthersAvailabilityNotes(statusSlice.familyStatuses, req);
   // Die Wand zeigt den Status nur lesend und ohne Notiz (#1591, Review): eine
   // Notiz ist Freitext und die Wand steht in einem gemeinsamen Raum.
-  Object.assign(result, { familyStatuses: wallFamilyStatuses(statusSlice.familyStatuses, wallAudience) });
+  Object.assign(result, { familyStatuses: wallFamilyStatuses(visibleStatuses, wallAudience) });
 
   // DIE HAUSHALTSFASSUNG (#1817): von der leeren Fassung aus, nur was die Wand
   // zeichnet. Hier, hinter jeder Abfrage - ein Block, den jemand oben ergaenzt,

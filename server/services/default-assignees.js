@@ -191,7 +191,7 @@ export function validateAssigneeIds(d, body, { stored = [], listField, singleFie
   if (unknown.length) {
     return { present: true, error: `Unknown user ID: ${unknown.join(', ')}.`, reason: 'calendar_assignee_unknown' };
   }
-  const strangers = newNonMembers(parsed.ids, { stored, db: d });
+  const strangers = newNonMembers(d, parsed.ids, { stored });
   if (strangers.length) {
     return { present: true, error: nonMemberMessage(strangers), reason: 'calendar_assignee_not_member' };
   }

@@ -5526,6 +5526,12 @@ button.today-cockpit__more--link {
   font-size: var(--type-caption);
 }
 
+/* The one row that IS a target (#3071): the viewer's own, opening the
+ * availability dialog. Every other row stays information, no pointer. */
+.family-member--own {
+  cursor: pointer;
+}
+
 /* Der Rest der Familie ist eine Fussnote, kein Eintrag: ohne Linie davor. */
 .family-widget__list > .family-member--more {
   border-top: 0;

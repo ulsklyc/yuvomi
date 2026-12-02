@@ -891,13 +891,13 @@ async function settle(expected) {
 test('Passwort-Reset: kein Link an einen Ehemaligen, und ein alter Link gilt nicht mehr', async () => {
   const u = await member('Reset', { email: 'reset-former@example.com' });
   const control = await member('Reset Kontrolle', { email: 'reset-control@example.com' });
-  const { token: oldToken } = passwordResetService.createToken(u.id);
+  const { token: oldToken } = passwordResetService.createToken(db, u.id);
   const hashBefore = row(u.id).password_hash;
 
   await deactivate(u);
   assert.equal(count('SELECT COUNT(*) AS n FROM password_resets WHERE user_id = ?', u.id), 0, 'offene Reset-Tokens sind geloescht');
-  assert.equal(memberEmail(u.id, { db }), null, 'an dieses Konto geht keine Mail mehr');
-  assert.equal(memberEmail(control.id, { db }), 'reset-control@example.com');
+  assert.equal(memberEmail(db, u.id), null, 'an dieses Konto geht keine Mail mehr');
+  assert.equal(memberEmail(db, control.id), 'reset-control@example.com');
 
   const before = await forgot(u.username);
   await forgot('reset-former@example.com');
@@ -913,7 +913,7 @@ test('Passwort-Reset: kein Link an einen Ehemaligen, und ein alter Link gilt nic
   assert.equal(redeemOld.status, 400);
 
   // Auch wenn nach dem Deaktivieren noch ein gueltiges Token entsteht.
-  const { token: lateToken } = passwordResetService.createToken(u.id);
+  const { token: lateToken } = passwordResetService.createToken(db, u.id);
   const redeemLate = await fetch(`${RESET}/reset-password`, {
     method: 'POST', headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ token: lateToken, password: 'ein-neues-passwort-123' }),
