@@ -328,7 +328,7 @@ export function renderWeatherWidget(weather: WeatherData | null, size = '2x1') {
 
   return `
     <div class="widget widget--weather weather-widget" id="weather-widget"${span}${weatherToneAttr(current.icon)}${weatherMotionAttr(current.icon)}>
-      ${widgetHeader('weather', t('dashboard.weather'), null, null, null, 'dashboard' as never, { action: weatherRefreshButton() })}
+      ${widgetHeader('weather', t('dashboard.weather'), null, null, null, 'dashboard', { action: weatherRefreshButton() })}
       <div class="weather-widget__inner">
         <div class="weather-widget__main">
           <div class="weather-widget__left">
@@ -356,7 +356,7 @@ export function renderWeatherWidget(weather: WeatherData | null, size = '2x1') {
 export function renderWeatherUnavailable(size = '2x1') {
   return `
     <div class="widget widget--weather weather-widget weather-widget--unavailable" id="weather-widget"${emptySpanAttrs(size)}>
-      ${widgetHeader('weather', t('dashboard.weather'), null, null, null, 'dashboard' as never, { action: weatherRefreshButton() })}
+      ${widgetHeader('weather', t('dashboard.weather'), null, null, null, 'dashboard', { action: weatherRefreshButton() })}
       ${widgetEmptyHtml(t('dashboard.weatherUnavailable'))}
     </div>`;
 }

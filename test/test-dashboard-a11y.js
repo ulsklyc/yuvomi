@@ -16,7 +16,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { register } from 'node:module';
-import { pageSource } from './page-files.js';
+import { overviewBuildSource } from './page-files.js';
 
 register('./test-browser-loader.mjs', import.meta.url);
 
@@ -97,7 +97,7 @@ test('jedes Widget-Siegel nennt einen Modulton, den tokens.css kennt (R18)', asy
   const known = new Set([...read('../public/styles/tokens.css').matchAll(/--module-([a-z-]+)\s*:/g)].map((m) => m[1]));
   assert.ok(known.has('budget') && known.has('health'), 'Reichweite: die Modulliste wurde gelesen');
 
-  const src = pageSource('dashboard');
+  const src = overviewBuildSource();
   const constants = Object.fromEntries(
     [...src.matchAll(/^const ([A-Z_]+_ROUTE) = '([^']+)';/gm)].map((m) => [m[1], m[2]]));
   const slugOf = (html) => html.match(/--seal-accent: var\(--module-([^,)]*)/)?.[1];
@@ -195,7 +195,7 @@ test('die Kennzahlen-Reihe hat eine Ueberschrift', () => {
 const { familyManageHref, customizeHasChanges, todayMoreRoute, renderDashboardOverview, renderTodayCockpit } = __test;
 const { toLocalDateKey } = await import('../public/shared/date.js');
 const { readFile } = await import('node:fs/promises');
-const dashboardSource = pageSource('dashboard');
+const dashboardSource = overviewBuildSource();
 
 function familyWidgetOf(html) {
   const at = html.indexOf('widget--family');
@@ -298,7 +298,7 @@ test('Abbrechen fragt nur, wenn es etwas zu verlieren gibt (H2)', () => {
   // und Verlassen - gemessen wird, dass sie an der Aenderung haengt und die
   // Verwerfen-Frage ist, nicht wie sie heisst.
   assert.match(body, /if \(customizeHasChanges\([\s\S]*?confirmDiscardCustomize\(/, 'die Rueckfrage haengt an der Aenderung');
-  assert.match(dashboardSource, /const confirmDiscardCustomize = \(\) => confirmModal\(t\('modal\.unsavedChanges'\)/,
+  assert.match(dashboardSource, /(?:const )?confirmDiscardCustomize = \(\) => confirmModal\(t\('modal\.unsavedChanges'\)/,
     'und sie ist die Verwerfen-Frage');
 });
 
@@ -578,7 +578,7 @@ test('Anpassen: der Speed-Dial ist ausgeblendet, und der Neuaufbau meldet den Sc
   } finally {
     globalThis.document = vorher;
   }
-  const src = pageSource('dashboard');
+  const src = overviewBuildSource();
   const rebuild = src.slice(src.indexOf('function rebuildDashboard('), src.indexOf('setHtml(shell, `\n      <section class="dashboard-masthead'));
   assert.ok(/syncLeaveGuard\(\);/.test(rebuild), 'jeder Neuaufbau gleicht den Verlassen-Schutz mit dem Modus ab');
   assert.ok(/setCustomizeFabHidden\(isCustomizing\);/.test(rebuild), 'und blendet den Speed-Dial mit dem Modus');
@@ -848,7 +848,7 @@ test('R14: am Desktop traegt die Uebersicht "+ Neu" als angedockte Pille mit dem
   const editing = renderDashboardOverview({ display_name: 'Linda' }, true, null, {});
   assert.doesNotMatch(editing, /id="fab-main"/, 'im Anpassen-Modus gibt es kein Anlegen');
   // Seit U2 reist der Gastgeber mit (user, refresh): das Blatt geht ueber der Uebersicht auf.
-  assert.match(dashboardSource, /function wireNewMenu\(container, signal, host = \{\}\)/);
+  assert.match(dashboardSource, /function wireNewMenu\(container(?:: \w+)?, signal(?:: \w+)?, host(?:: \w+)? = \{\}\)/);
   assert.match(dashboardSource, /wireNewMenu\(container, signal, \{ user, refresh: refreshAfterSheet \}\)/);
 }));
 
@@ -878,7 +878,7 @@ test('Dashboard: ein Wort fuer den Kopf-Link, Onboarding-Karte als schwebende Ta
 // Knopf (mit Rueckfrage bei Aenderungen) und laesst offene Dialoge und Menues
 // ihr eigenes Esc behalten.
 test('R20: Esc beendet das Anpassen wie "Abbrechen", nicht an einem offenen Dialog vorbei', async () => {
-  const src = pageSource('dashboard');
+  const src = overviewBuildSource();
   const at = src.indexOf("if (event.key !== 'Escape' || event.defaultPrevented || !isCustomizing) return;");
   assert.ok(at > 0, 'kein Esc-Ausstieg aus dem Anpassen');
   const block = src.slice(src.lastIndexOf('if (isCustomizing) {', at), src.indexOf('}, { signal: signal });', at));
@@ -904,7 +904,7 @@ test('R22 D3: ein Termin aus der Uebersicht oeffnet sein Blatt ueber ihr, die an
   assert.equal(eventLinkOf('/calendar?open=7.2026-10-23'), null, 'die Auswahl-Form der Agenda bleibt dem Kalender');
   assert.equal(eventLinkOf('/tasks?open=7'), null);
 
-  const dash = pageSource('dashboard');
+  const dash = overviewBuildSource();
   const wire = dash.slice(dash.indexOf('function wireLinks('), dash.indexOf('function reorderWidgetConfig('));
   assert.match(wire, /const eventLink = editing \? null : eventLinkOf\(el\.dataset\.route\);/);
   assert.match(wire, /\? \(\) => openEventFromOverview\(eventLink, el, \{ container, refresh, user, signal \}\)/, 'der Termin geht ueber das Blatt, nicht ueber navigate()');
@@ -1439,9 +1439,9 @@ test('R24: die Rundgang-Karte haengt an der Seite des Rings, die Platz hat', () 
 
 test('R24: der Rundgang setzt nach einem Tipp keinen Ring - der Titel nimmt den Fokus', () => {
   const src = dashboardSource;
-  const fn = src.slice(src.indexOf('function focusStep(button)'), src.indexOf('let finished = false;'));
+  const fn = src.slice(src.search(/function focusStep\(button(?:: [^)]+)?\)/), src.indexOf('let finished = false;'));
   assert.match(fn, /if \(lastInputWasKeyboard\(\) && !touch\) \{ button\?\.focus\(\); return; \}/);
-  assert.match(fn, /querySelector\('\.onboarding-title'\)\?\.focus\(\{ preventScroll: true \}\)/);
+  assert.match(fn, /querySelector(?:<\w+>)?\('\.onboarding-title'\)\?\.focus\(\{ preventScroll: true \}\)/);
   assert.doesNotMatch(src, /next\?\.focus\(\);/, 'kein Fokus an "Weiter" am Zeiger vorbei');
-  assert.match(src, /setTimeout\(\(\) => focusStep\(stepEl\.querySelector\('\.btn--primary'\)\), 50\);/);
+  assert.match(src, /setTimeout\(\(\) => focusStep\(stepEl\.querySelector(?:<\w+>)?\('\.btn--primary'\)\), 50\);/);
 });

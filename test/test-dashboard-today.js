@@ -987,7 +987,7 @@ test('R20: die Seite setzt den Betrachter, den das Heute-Blatt fragt', () => {
   const src = overviewBuildSource();
   // render() starts its build in phase1 (dashboard/session/start.ts).
   assert.match(src, /export function phase1\([\s\S]{0,1500}?overviewState\.viewer = user \?\? null;/);
-  assert.match(src, /viewer = overviewState\.viewer,\n\} = \{\}\) \{/, 'buildTodayCockpitModel faellt auf den gesetzten Betrachter zurueck');
+  assert.match(src, /viewer = overviewState\.viewer,\n\}(?:: \{[\s\S]{0,1500}?\n\})? = \{\}\) \{/, 'buildTodayCockpitModel faellt auf den gesetzten Betrachter zurueck');
   assert.match(src, /buildTodayProgram\(data, \{ includeTasks, includeCalendar, includeMeals, now, viewer \}\)/);
 });
 

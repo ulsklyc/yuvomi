@@ -61,7 +61,7 @@ export function renderClockWidget({ wall = false, size = '2x1' }: { wall?: boole
   const span = tileSpanAttrs((s: string) => ({ body: TILE_PARTS.clock[nearestPreset(s) as keyof typeof TILE_PARTS.clock] ?? TILE_PARTS.clock['2x1'] }), size);
   return `
     <div class="${cls}" id="clock-widget"${span}>
-      ${widgetHeader('clock', t('dashboard.clock'), null, null, null, 'dashboard' as never)}
+      ${widgetHeader('clock', t('dashboard.clock'), null, null, null, 'dashboard')}
       <div class="widget__body clock-widget__body">${body}</div>
     </div>`;
 }
