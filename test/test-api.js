@@ -783,8 +783,8 @@ const { readFileSync, readdirSync, statSync } = await import('node:fs');
 const serverRoot = new URL('../server/', import.meta.url);
 const serverSource = (rel) => readFileSync(new URL(rel, serverRoot), 'utf8');
 
-const EXPLAINED_REFUSALS = [
-  // [Datei, Satzanfang, Grund] - der Grund steht hoechstens 160 Zeichen dahinter.
+const EXPLAINED_REFUSALS = /** @type {Array<[string | string[], string, string]>} */ ([
+  // [Datei oder Dateien, Satzanfang, Grund] - der Grund steht hoechstens 160 Zeichen dahinter.
   ['middleware/csrf.js', 'Invalid CSRF token.', 'csrf_invalid'],
   ['auth/require-auth.ts', 'A paired display cannot use the account routes.', 'display_account'],
   ['auth/routes/passkeys.ts', 'This account cannot sign in.', 'account_cannot_sign_in'],
@@ -804,8 +804,8 @@ const EXPLAINED_REFUSALS = [
   ['routes/recipes.js', 'Mirrored recipes are managed by their source provider and cannot be deleted here.', 'recipe_mirrored'],
   ['routes/recipes.js', 'Write access to the shopping list is required.', 'cross_module_access'],
   ['routes/recipes.js', 'Write access to the pantry is required.', 'cross_module_access'],
-  ['routes/shopping.js', 'Write access to the meal plan is required.', 'cross_module_access'],
-  ['routes/shopping.js', 'Read access to the pantry is required.', 'cross_module_access'],
+  [['routes/shopping/handover.ts', 'routes/shopping/items.ts'], 'Write access to the meal plan is required.', 'cross_module_access'],
+  ['routes/shopping/handover.ts', 'Read access to the pantry is required.', 'cross_module_access'],
   ['routes/meals.js', 'Write access to the shopping list is required.', 'cross_module_access'],
   ['routes/pantry.js', 'Read access to the shopping list is required.', 'cross_module_access'],
   ['routes/housekeeping/supplies.ts', 'Write access to the shopping list is required.', 'cross_module_access'],
@@ -817,10 +817,10 @@ const EXPLAINED_REFUSALS = [
   ['routes/contacts.js', 'A household member cannot be deleted from the contact list.', 'family_member_contact'],
   ['routes/contacts.js', 'can change the email addresses of a household member.', 'contact_email_protected'],
   ['routes/documents/folders.ts', 'Not authorized to delete every document in this folder.', 'FOLDER_DOCUMENTS_NOT_MANAGEABLE'],
-];
+]);
 
 test('jede 403 mit eigener Auskunft traegt ihren reason', () => {
-  for (const [file, text, reason] of EXPLAINED_REFUSALS) {
+  for (const [files, text, reason] of EXPLAINED_REFUSALS) for (const file of [files].flat()) {
     const src = serverSource(file);
     let from = 0;
     let seen = 0;
