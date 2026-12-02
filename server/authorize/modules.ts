@@ -23,7 +23,7 @@ import type { Actor } from './types.ts';
 type ModuleAccessInput = Readonly<Record<string, string>> | null | undefined;
 
 /** The request fields read here; requireAuth sets them (server/auth.js). */
-type PermissionRequest = {
+export type PermissionRequest = {
   authRole?: string | null;
   authMethod?: string;
   authUserId?: number | null;

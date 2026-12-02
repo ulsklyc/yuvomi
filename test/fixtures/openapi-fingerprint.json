@@ -70,7 +70,7 @@
 ["paths /api/v1/people/{id}/avatar","504458ab088f2ffb3e9527c03659705831df9e52bfbf0acd164e8b66fea5d279"],
 ["paths /api/v1/family/members","e130ac36ef30e37138bcdd8c476153dde85dfdc5bf6187aaadef594d0eea13d5"],
 ["paths /api/v1/family/members/reorder","8f7ea43edc885b4fcee51f2b73b518189fd373647091ccd38d1971da10870761"],
-["paths /api/v1/availability","618ba1c61bdea2a3ff5d82b249918241f970956b62ba5c144f6fc7a01095fcbf"],
+["paths /api/v1/availability","e9f0bd9b0dad599672bbd59675485a9d6ba1d8ffd17061d8cf0d169bcacc9c22"],
 ["paths /api/v1/displays","a89080f420429e95569e23f564736e93e77c1511519dd2d4ca75ebe2e96a0176"],
 ["paths /api/v1/displays/pair","207ad014e79c3cf2b23f67b787e7903c64df83240214b2f7b27c35ceb4455343"],
 ["paths /api/v1/displays/{id}","45968bd79d7c0e39ed580e301329760e54cca42f369eeccf5f13d8be3e4256ff"],
