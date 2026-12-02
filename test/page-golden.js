@@ -282,6 +282,11 @@ export function serializeComputedStyle(props, inherited) {
   // own colour they only repeat it.
   const followsColor = new Set(['border-top-color', 'border-right-color', 'border-bottom-color', 'border-left-color',
     'outline-color', 'text-decoration-color', 'caret-color']);
+  // Defaults the platform decides: the unstyled `select` is white on macOS and grey on the
+  // Linux runner, so "differs from the default" kept the line on one machine and dropped it on
+  // the other (first CI run of the availability dialog state). These are always written.
+  /** @type {Record<string, Set<string>>} */
+  const platformDefaults = { select: new Set(['background-color']) };
   const frame = document.createElement('iframe');
   frame.style.cssText = 'position:absolute;width:0;height:0;border:0;visibility:hidden';
   document.body.append(frame);
@@ -322,7 +327,7 @@ export function serializeComputedStyle(props, inherited) {
       const v = valueOf(el, cs, p);
       const ref = inheritedSet.has(p) && parent ? parent.getPropertyValue(p) : base[p];
       if (followsColor.has(p) && v === cs.getPropertyValue('color')) continue;
-      if (v !== ref) lines.push(`${pad}  ${p}: ${v}`);
+      if (v !== ref || platformDefaults[el.localName]?.has(p)) lines.push(`${pad}  ${p}: ${v}`);
     }
     for (const pseudo of ['::before', '::after']) {
       const ps = getComputedStyle(el, pseudo);
