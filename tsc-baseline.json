@@ -1476,7 +1476,6 @@
  "server/openapi/paths/splitexpenses.js\tTS7006": 2,
  "server/openapi/paths/tasks.js\tTS7006": 4,
  "server/openapi/paths/waste.js\tTS7006": 3,
- "server/openapi/schemas.js\tTS7006": 4,
  "server/routes/backup.js\tTS18046": 1,
  "server/routes/backup.js\tTS2339": 7,
  "server/routes/backup.js\tTS7006": 33,

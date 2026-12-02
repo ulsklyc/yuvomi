@@ -32,7 +32,7 @@
  "server/index.js\toxlint/no-restricted-syntax/GET-AWAIT": "GET /readyz (readiness, phase 1b E11) awaits only fs.access on the data directory, reads before it synchronously and writes nothing to the database.",
  "server/middleware/error-handler.js\toxlint/no-restricted-syntax/ERROR-TEXT": "errorHandler: gated on reason restore_in_progress (the sentence of server/utils/restore-messages.js) and on expose of a 4xx (HttpError, http-errors: the thrower vouches for the text)",
  "server/openapi/paths/auth.js\toxlint/no-restricted-syntax/ACCOUNT-ACTIVE": "The description of the same answer field at GET /auth/users.",
- "server/openapi/schemas.js\toxlint/no-restricted-syntax/ACCOUNT-ACTIVE": "The same answer field in the schema `User`.",
+ "server/openapi/schemas/shared.ts\toxlint/no-restricted-syntax/ACCOUNT-ACTIVE": "The same answer field in the schema `User`.",
  "server/routes/backup.js\toxlint/no-restricted-syntax/ERROR-TEXT": "our own text since #2692: POST /restore answers with err.message only for an error carrying a restore `reason` (restoreError in server/db/restore.ts writes those sentences, never a key); every error without one goes to the central error handler (500, text in the log). HttpError cannot carry these: only a 4xx is exposed (restore_busy is 503), and the handler turns restore_in_progress into 503 instead of the route's 409",
  "server/routes/backup.js\toxlint/no-restricted-syntax/GET-AWAIT": "GET /webdav/files lists the files on the WebDAV server and writes nothing.",
  "server/routes/backup.js\toxlint/no-restricted-syntax/GET-LATE-WRITE": "GET /database, the backup download: backupToFile counts as a running backup (activeBackups in server/db.js) and the restore waits for it; VACUUM INTO writes a new file, not into the database.",
