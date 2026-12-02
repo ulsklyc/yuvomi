@@ -31,7 +31,7 @@ import { readFileSync } from 'node:fs';
 import http from 'node:http';
 import { register } from 'node:module';
 import Database from 'better-sqlite3-multiple-ciphers';
-import { pageSource } from './page-files.js';
+import { overviewBuildSource } from './page-files.js';
 
 register('./test-browser-loader.mjs', import.meta.url);
 
@@ -81,8 +81,8 @@ test('Registrierung: Rechte hängen am Modul pantry', () => {
 });
 
 test('Registrierung: Modulschalter, Dispatch, Beschriftung und Ton sind verdrahtet', () => {
-  const page = pageSource('dashboard');
-  assert.match(page, /const MODULE_FOR_WIDGET = \{[^}]*\bpantry: 'pantry'/,
+  const page = overviewBuildSource();
+  assert.match(page, /const MODULE_FOR_WIDGET(?:: [^=]+)? = \{[^}]*\bpantry: 'pantry'/,
     'MODULE_FOR_WIDGET: ein abgeschalteter Vorrat muss die Kachel aus Raster UND Tray nehmen');
   assert.match(page, /pantry: \(size\) => renderPantryWidget\(data\.pantryExpiring, size\)/,
     'widgetById muss die Kachel mit ihrer Größe rendern, sonst greift der Zeilendeckel nicht');

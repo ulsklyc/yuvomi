@@ -2925,7 +2925,7 @@ test('R24 G0-Shell-P3-3: EIN Etikett (`.tag`) fuer Aufgaben-Tags, Einkaufs-Etike
     ['public/pages/tasks.js', /class="tag task-tag task-tag--filter"/],
     ['public/pages/shopping.js', /class="tag list-row__tag"/],
     ['public/pages/notes.js', /class="tag note-category-badge/],
-    ['public/pages/dashboard/tiles/notes.js', /class="tag note-item__category"/],
+    ['public/pages/dashboard/tiles/notes.ts', /class="tag note-item__category"/],
     ['public/pages/health.js', /<span class="tag">/],
   ];
   for (const [file, re] of uses) assert.match(jsOf(file), re, file);

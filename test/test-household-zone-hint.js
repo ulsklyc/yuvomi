@@ -30,7 +30,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { MiniElement, installMiniDom } from './mini-dom.js';
 import { isPrecachedSource } from './dist-build.js';
-import { pageSource } from './page-files.js';
+import { overviewBuildSource, overviewSyncPart } from './page-files.js';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const read = (rel) => readFileSync(path.join(HERE, '..', rel), 'utf8');
@@ -429,7 +429,7 @@ test('ein Knopf ist waehrend seines Aufrufs gesperrt und meldet den Fehler', asy
 // Die Verdrahtung
 // --------------------------------------------------------
 
-const code = (rel) => (rel === 'dashboard' ? pageSource('dashboard') : read(rel)).split('\n').filter((line) => {
+const code = (rel) => (rel === 'dashboard' ? overviewBuildSource() : read(rel)).split('\n').filter((line) => {
   const s = line.trimStart();
   return !s.startsWith('//') && !s.startsWith('*') && !s.startsWith('/*');
 }).join('\n');
@@ -467,11 +467,10 @@ test('router.js zieht den Stand bei jedem timezone-changed nach - an EINER Stell
 test('die Uebersicht setzt den Hinweis im synchronen Teil, nicht nach den Daten', () => {
   // Kein Layout-Sprung: der Hinweis steht schon neben dem Skelett. Kaeme er
   // erst mit den Daten, schoebe er alles Gezeichnete um seine Hoehe nach unten.
-  const dashboard = code('dashboard');
-  const render = dashboard.slice(dashboard.indexOf('export async function render(container'));
+  // Der synchrone Teil von render() ist phase1(); overviewSyncPart() prueft, dass er vor dem ersten await laeuft.
+  const render = overviewSyncPart();
   const mount = render.indexOf('mountZonePrompt(');
-  assert.ok(mount > 0, 'render() ruft mountZonePrompt nicht');
-  assert.ok(mount < render.indexOf('await '), 'mountZonePrompt steht hinter dem ersten await');
+  assert.ok(mount > 0, 'render() ruft mountZonePrompt nicht vor dem ersten await');
   assert.ok(mount > render.indexOf('setHtml(container'), 'mountZonePrompt steht vor dem Geruest, das es fuellt');
   assert.match(render.slice(mount, mount + 200), /wall:\s*wallMode/, 'der Wandmodus wird nicht durchgereicht');
 });

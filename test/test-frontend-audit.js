@@ -2,6 +2,7 @@
  * Frontend audit regression tests.
  * Guards the accessibility and hard-constraint fixes from the UX audit.
  */
+import { stripTypeScriptTypes } from 'node:module';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
@@ -2116,7 +2117,7 @@ test('die Widget-Optionen sind auch am ausgeblendeten Widget erreichbar (#814)',
   // Zuhoerer am Raster erreichte sie nicht. Seit DW-P2-1 haengt EIN Zuhoerer
   // an der Flaeche (`shell`), die Raster UND Ablage traegt - die Knoepfe
   // kommen und gehen mit den Gesten.
-  assert.match(source, /shell\.addEventListener\('click', \(event\) => \{\s*const btn = event\.target\?\.closest\?\.\('[^']*\[data-widget-options\]/,
+  assert.match(source, /shell\.addEventListener\('click', \(event\) => \{\s*const btn = (?:event\.target|\(event\.target as [^)]+\))\?\.closest\?\.(?:<\w+>)?\('[^']*\[data-widget-options\]/,
     'die Optionen-Knoepfe der Ablage bekommen keinen Listener');
 });
 
@@ -16941,7 +16942,7 @@ test('ein Modul fuehrt EIN Zeichen, und die Zuordnung steht an einer Stelle', ()
   const dashboard = overviewBuildSource();
   // Core-Widgets: eine Quelle (MODULE_ICON). Extension-Widgets: Icon aus dem
   // Manifest (capabilities.widgets[].icon) - keine zweite Kern-Tabelle.
-  assert.match(dashboard, /function widgetIcon\(id\)\s*\{[\s\S]*?getExtensionWidgetMeta\(id\)[\s\S]*?MODULE_ICON\[id\]/,
+  assert.match(dashboard, /function widgetIcon\(id(?:: string)?\)\s*\{[\s\S]*?getExtensionWidgetMeta\(id\)[\s\S]*?MODULE_ICON(?: as [^)]+\))?\[id\]/,
     'widgetIcon leitet Core-Widgets aus MODULE_ICON ab und Extension-Widgets aus dem Manifest');
   assert.doesNotMatch(dashboard, /const map = \{ tasks:/,
     'die zweite Modul→Zeichen-Tabelle ist wieder da');
@@ -23520,7 +23521,7 @@ test('dashboard: returning to the tab refreshes only a stale overview', () => {
   const body = src.slice(start, src.indexOf('\n}\n', start) + 3);
   const minMs = Number(src.match(/const RETURN_REFRESH_MIN_MS = ([\d_]+);/)?.[1]?.replace(/_/g, ''));
   assert.equal(minMs, 60_000, 'eine Minute Mindestalter');
-  const staleOnReturn = new Function('RETURN_REFRESH_MIN_MS', `${body}; return staleOnReturn;`)(minMs);
+  const staleOnReturn = new Function('RETURN_REFRESH_MIN_MS', `${stripTypeScriptTypes(body, { mode: 'strip' })}; return staleOnReturn;`)(minMs);
   const at = new Date('2026-10-18T10:00:00Z');
   const later = (ms) => new Date(at.getTime() + ms);
   assert.equal(staleOnReturn({ loadedAt: null, loadedDay: null }, { now: at, today: '2026-10-18' }), true, 'nie geladen');

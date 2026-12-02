@@ -86,3 +86,19 @@ export function overviewBuildSource() {
     // `{ user: user }` was the shorthand `{ user }`.
     .replace(/\b([\w$]+): \1(?=[,\s}])/g, '$1');
 }
+
+/**
+ * The part of the overview's render() that runs before its first await. render() calls phase1()
+ * synchronously before it awaits phase2(); this returns phase1() as it reads in overviewBuildSource().
+ * Throws when that order changes, so a reader never measures the wrong slice.
+ */
+export function overviewSyncPart() {
+  const src = overviewBuildSource();
+  const render = src.slice(src.indexOf('export async function render('));
+  const call = render.indexOf('phase1(ses)');
+  if (call < 0 || call > render.indexOf('await ')) throw new Error('render() no longer calls phase1() before its first await');
+  const start = src.indexOf('export function phase1(');
+  const part = src.slice(start, src.indexOf('export async function phase2(', start));
+  if (start < 0 || part.includes('await ')) throw new Error('phase1() is missing or awaits');
+  return part;
+}
