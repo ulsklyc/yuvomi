@@ -9,7 +9,7 @@ import { taskProperties, taskRequired } from './helpers.ts';
 // `urgentTasks` der Uebersicht liest `t.*` mit den Zugewiesenen, ohne Bild und Tags.
 const {
   assigned_avatar: _assignedAvatar, tags: _tags,
-  // Pool und naechster Kopf haengt erst attachRotation an (routes/tasks.js), die Uebersicht nicht.
+  // Pool und naechster Kopf haengt erst attachRotation an (routes/tasks/crud.ts), die Uebersicht nicht.
   rotation_pool: _rotationPool, rotation_next_user: _rotationNextUser,
   ...dashboardTaskProperties
 } = taskProperties;

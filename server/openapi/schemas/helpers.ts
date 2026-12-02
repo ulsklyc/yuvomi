@@ -106,7 +106,7 @@ export const avatarField = (description: string) => ({
 });
 
 // Eine Aufgabe, wie sie die Routen liefern: `t.*`, die Namen der Person und die
-// Tags (server/routes/tasks.js). Flach und nicht ueber `allOf`, damit ein
+// Tags (server/routes/tasks/crud.ts). Flach und nicht ueber `allOf`, damit ein
 // erzeugtes Modell keine verschachtelten Teile bekommt.
 export const taskProperties = {
   id: { type: 'integer' },
