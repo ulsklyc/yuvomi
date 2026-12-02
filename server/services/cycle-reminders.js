@@ -91,7 +91,7 @@ export function lacksHealth(database, userId) {
 export function isEligibleCyclePartner(database, candidateId) {
   const row = database.prepare('SELECT family_role FROM users WHERE id = ?').get(candidateId);
   if (!row || row.family_role === CHILD_FAMILY_ROLE) return false;
-  return isHouseholdMember(candidateId, { db: database }) && !lacksHealth(database, candidateId);
+  return isHouseholdMember(database, candidateId) && !lacksHealth(database, candidateId);
 }
 
 /**
@@ -100,7 +100,7 @@ export function isEligibleCyclePartner(database, candidateId) {
  * `isEligibleCyclePartner()` oben.
  */
 export function eligibleCyclePartners(database, viewerId) {
-  return listHouseholdMembers({ db: database })
+  return listHouseholdMembers(database)
     .filter((m) => m.id !== viewerId && isEligibleCyclePartner(database, m.id))
     .map((m) => ({ id: m.id, display_name: m.display_name }));
 }

@@ -8,6 +8,7 @@
  */
 
 import express from 'express';
+import * as db from './db.js';
 import { passwordResetService as defaultResetService } from './services/password-reset.js';
 import { inviteService as defaultInviteService } from './services/invites.js';
 import { requireAdmin } from './middleware/require-admin.js';
@@ -130,10 +131,10 @@ buildPasswordRoute(router, { requireAuth });
 buildUserRemovalRoute(router, { requireAuth });
 
 setInterval(() => {
-  try { defaultResetService.cleanupExpired(); } catch { /* best effort */ }
+  try { defaultResetService.cleanupExpired(db.get()); } catch { /* best effort */ }
   // Abgelaufene, nie eingelöste Einladungen gehören in denselben Lauf.
   // Eingelöste bleiben liegen, sie sind die Spur "wer hat wen eingeladen".
-  try { defaultInviteService.cleanupExpired(); } catch { /* best effort */ }
+  try { defaultInviteService.cleanupExpired(db.get()); } catch { /* best effort */ }
 }, 60 * 60_000).unref();
 
 export { router, sessionMiddleware, requireAuth, requireAdmin, syncFamilyMemberArtifacts, normalizeAvatarData };

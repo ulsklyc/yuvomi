@@ -3,7 +3,7 @@
  * Zweck: Die eine Antwort auf "ist diese users-Zeile ein Haushaltsmitglied?",
  *        die eine Herleitung von `access_scope` und die eine Pruefung fuer
  *        Routen, die Personen annehmen (#1207).
- * Abhaengigkeiten: server/db.js
+ * Abhaengigkeiten: server/db/tx.ts (die Verbindung kommt vom Aufrufer)
  *
  * EINE users-ZEILE IST NICHT AUTOMATISCH EIN HAUSHALTSMITGLIED (docs/DECISIONS.md,
  * Eintrag 4). Zwei Arten stehen heute daneben, das Display-Konto (#913) wird die
@@ -41,7 +41,6 @@
  * Verweis (Zustaendiger, Teilnehmer, Ersteller) seinen Namen behaelt. "Ehemalig" und "ohne Login" bleiben zwei Tatsachen: Hauspersonal ist
  * aktiv und meldet sich trotzdem nie an.
  */
-import * as dbModule from '../db.js';
 import { withTx } from '../db/tx.ts';
 import { activeAccountSql, deactivatedAtColumnSql } from './account-state.js';
 
@@ -62,10 +61,11 @@ function checkedAlias(alias) {
  *
  * Ein Konto, das es nicht gibt, ist NICHT aktiv: wer hier fragt, will wissen,
  * ob er diesem Konto etwas geben darf (eine Sitzung, eine Mail, einen Push).
+ *
+ * @param {ReturnType<typeof import('../db.js').get>} db
  */
-export function isActiveAccount(userId, { db } = {}) {
-  const database = db || dbModule.get();
-  return Boolean(database.prepare(`SELECT 1 FROM users u WHERE u.id = ? AND ${activeAccountSql('u')}`).get(userId));
+export function isActiveAccount(db, userId) {
+  return Boolean(db.prepare(`SELECT 1 FROM users u WHERE u.id = ? AND ${activeAccountSql('u')}`).get(userId));
 }
 
 /**
@@ -185,11 +185,11 @@ export function memberOrderSql(alias, ...rest) {
  * Die Haushaltsmitglieder in der Haushaltsreihenfolge: id und Position. Fuer
  * den Schreibweg (wer darf in der Liste stehen) und fuer Tests.
  *
+ * @param {ReturnType<typeof import('../db.js').get>} db
  * @returns {Array<{ id: number, sort_order: number|null }>}
  */
-export function listMemberOrder({ db } = {}) {
-  const database = db || dbModule.get();
-  return database.prepare(`
+export function listMemberOrder(db) {
+  return db.prepare(`
     SELECT u.id, ${memberPositionSql('u')} AS sort_order
     FROM users u
     WHERE ${householdMemberSql('u')}
@@ -207,10 +207,11 @@ export function listMemberOrder({ db } = {}) {
  * Teilliste zwei Lesarten haette (die Uebrigen behalten ihre Zahl? werden
  * unplatziert?) und der Client sie ohnehin ganz kennt.
  *
+ * @param {ReturnType<typeof import('../db.js').get>} db
  * @param {unknown} order
  * @returns {{ reason: string, error: string }|null}
  */
-export function memberOrderProblem(order, { db } = {}) {
+export function memberOrderProblem(db, order) {
   if (!Array.isArray(order) || !order.length
     || order.some((id) => typeof id !== 'number' || !Number.isInteger(id) || id <= 0)) {
     return { reason: 'invalid_order', error: 'order must be a non-empty array of user ids (positive integers).' };
@@ -218,7 +219,7 @@ export function memberOrderProblem(order, { db } = {}) {
   if (new Set(order).size !== order.length) {
     return { reason: 'duplicate_member', error: 'Each household member can be listed only once.' };
   }
-  const members = new Set(listMemberOrder({ db }).map((row) => row.id));
+  const members = new Set(listMemberOrder(db).map((row) => row.id));
   const strangers = order.filter((id) => !members.has(id));
   if (strangers.length) {
     return {
@@ -244,12 +245,13 @@ export function memberOrderProblem(order, { db } = {}) {
  * (ehemalig, Personal), stand nicht in der Liste, die jemand geordnet hat -
  * kaeme er spaeter zurueck, waere er "neu" und damit unplatziert, statt mit
  * einer alten Zahl mitten in eine Folge zu fallen, die ohne ihn entstand.
+ * @param {ReturnType<typeof import('../db.js').get>} db
+ * @param {number[]} order
  */
-export function writeMemberOrder(order, { db } = {}) {
-  const database = db || dbModule.get();
-  const clear = database.prepare('UPDATE users SET sort_order = NULL WHERE sort_order IS NOT NULL');
-  const place = database.prepare('UPDATE users SET sort_order = ? WHERE id = ?');
-  withTx(database, () => {
+export function writeMemberOrder(db, order) {
+  const clear = db.prepare('UPDATE users SET sort_order = NULL WHERE sort_order IS NOT NULL');
+  const place = db.prepare('UPDATE users SET sort_order = ? WHERE id = ?');
+  withTx(db, () => {
     clear.run();
     order.forEach((id, index) => place.run(index + 1, id));
   });
@@ -292,10 +294,11 @@ export function accessScopeSql(alias) {
  * beiden Absagen verschiedene sind: "kenne ich nicht" gegen "hat keine
  * Adresse hinterlegt". Wer sie zusammenwirft, kann dem Nutzer nicht sagen,
  * was zu tun ist.
+ * @param {ReturnType<typeof import('../db.js').get>} db
+ * @param {number} userId
  */
-export function isHouseholdMember(userId, { db } = {}) {
-  const database = db || dbModule.get();
-  return Boolean(database.prepare(`
+export function isHouseholdMember(db, userId) {
+  return Boolean(db.prepare(`
     SELECT 1 FROM users u WHERE u.id = ? AND ${householdMemberSql('u')}
   `).get(userId));
 }
@@ -317,17 +320,17 @@ export function isHouseholdMember(userId, { db } = {}) {
  * Hauspersonal bleibt auch dort draussen. Eine Liste macht daraus keine
  * Fassung - das Praedikat selbst kennt keine Optionen.
  *
+ * @param {ReturnType<typeof import('../db.js').get>} db
  * @param {Iterable<number>} userIds
- * @param {{ stored?: Iterable<number>, guestsAllowed?: boolean, db?: object }} [options]
+ * @param {{ stored?: Iterable<number>, guestsAllowed?: boolean }} [options]
  * @returns {number[]} die abzulehnenden ids, in der Reihenfolge der Anfrage
  */
-export function newNonMembers(userIds, { stored = [], guestsAllowed = false, db } = {}) {
-  const database = db || dbModule.get();
+export function newNonMembers(db, userIds, { stored = [], guestsAllowed = false } = {}) {
   const keep = new Set([...stored].map(Number));
-  const exists = database.prepare('SELECT 1 FROM users WHERE id = ?');
-  const member = database.prepare(`SELECT 1 FROM users u WHERE u.id = ? AND ${householdMemberSql('u')}`);
-  const scope = database.prepare(`SELECT ${accessScopeSql('u')} AS scope FROM users u WHERE u.id = ?`);
-  const active = database.prepare(`SELECT 1 FROM users u WHERE u.id = ? AND ${activeAccountSql('u')}`);
+  const exists = db.prepare('SELECT 1 FROM users WHERE id = ?');
+  const member = db.prepare(`SELECT 1 FROM users u WHERE u.id = ? AND ${householdMemberSql('u')}`);
+  const scope = db.prepare(`SELECT ${accessScopeSql('u')} AS scope FROM users u WHERE u.id = ?`);
+  const active = db.prepare(`SELECT 1 FROM users u WHERE u.id = ? AND ${activeAccountSql('u')}`);
   return [...new Set([...userIds].map(Number))]
     .filter((id) => Number.isInteger(id) && !keep.has(id) && exists.get(id) && !member.get(id))
     // Ein Gast ist nur dort erlaubt, wo Gaeste hingehoeren - und nur ein

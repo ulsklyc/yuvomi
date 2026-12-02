@@ -103,7 +103,7 @@ export function deviceRouteGate(req: any, res: any, next: Next) {
   const displayToken = displayTokenFromRequest(req);
   if (displayToken) {
     let device: DisplayDevice | null = null;
-    try { device = authenticateDisplayDevice(displayToken); } catch { device = null; }
+    try { device = authenticateDisplayDevice(db.get(), displayToken); } catch { device = null; }
     // `GET /auth/me` ist die eine Ausnahme, und sie ist keine Grosszuegigkeit,
     // sondern die Voraussetzung dafuer, dass die App auf dem Tablett ueberhaupt
     // startet: der Auth-Guard in public/router.js fragt sie als erstes und
@@ -179,7 +179,8 @@ export function createRequireAuth({ sessionStore }: { sessionStore: BetterSQLite
     // Sichtbarkeitsregel sehen ein Display wie ein gescoptes Token.
     const displayToken = displayTokenFromRequest(req);
     if (displayToken) {
-      const device = authenticateDisplayDevice(displayToken) as DisplayDevice | null;
+      const conn = db.get();
+      const device = authenticateDisplayDevice(conn, displayToken) as DisplayDevice | null;
       if (device) {
         req.authMethod = 'display';
         req.authUserId = device.userId;
@@ -209,7 +210,7 @@ export function createRequireAuth({ sessionStore }: { sessionStore: BetterSQLite
           // hinaus. Der Riegel des Auth-Routers oben ruft dieselbe Pruefung und
           // wirft ihr Ergebnis weg; verbrauchte schon sie, bekaeme `/auth/me` nie
           // eine Auffrischung.
-          markDisplayCookieRefreshed(device.deviceId);
+          markDisplayCookieRefreshed(conn, device.deviceId);
         }
         applyRoleModuleAccess(req);
         return next();

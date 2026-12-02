@@ -326,7 +326,7 @@ export function buildUserUpdateRoute(targetRouter: TargetRouter, { requireAuth }
       // anmelden kann; ein echter Administrator koennte sich dann selbst
       // herabstufen und den Haushalt ohne jeden Zugang zurueck lassen.
       // Verwaltet wird ein Display unter /displays, sonst nirgends.
-      if (isDisplayAccount(userId, { db: db.get() })) {
+      if (isDisplayAccount(db.get(), userId)) {
         return res.status(404).json({ error: 'User not found.', code: 404, reason: 'members_member_not_found' });
       }
 
@@ -423,7 +423,7 @@ export function buildUserUpdateRoute(targetRouter: TargetRouter, { requireAuth }
 
       // Ein Ehemaliger wird nicht Administrator (#1381): er kaeme nie an
       // `requireAdmin` vorbei, stuende aber als Administrator in der Verwaltung.
-      if (nextRole === 'admin' && existing.role !== 'admin' && !isActiveAccount(userId, { db: db.get() })) {
+      if (nextRole === 'admin' && existing.role !== 'admin' && !isActiveAccount(db.get(), userId)) {
         return res.status(400).json({
           error: 'A deactivated account cannot become an administrator.', code: 400, reason: 'account_deactivated',
         });
@@ -544,7 +544,7 @@ export function buildUserRemovalRoute(targetRouter: TargetRouter, { requireAuth 
       // Wie beim Aendern: ein Display wird unter /displays verwaltet, nicht hier.
       // Zwei Tueren zu demselben Konto waeren zwei Stellen, an denen die Regeln
       // dieses Kontotyps gelten muessten.
-      if (isDisplayAccount(userId, { db: db.get() })) {
+      if (isDisplayAccount(db.get(), userId)) {
         return res.status(404).json({ error: 'User not found.', code: 404 });
       }
 
