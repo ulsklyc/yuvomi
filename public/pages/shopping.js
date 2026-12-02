@@ -36,6 +36,7 @@ import { startLiveFeed } from '/utils/live-feed.js';
 import { createPageController } from '/utils/page-lifecycle.js';
 import { errorSentence, isGone, isAlreadyDeleted } from '/utils/friendly-error.js';
 import { reloadAfterSave } from '/utils/reload-after-save.js';
+import { showToast } from '/utils/toast-show.js';
 
 
 // --------------------------------------------------------
@@ -4691,7 +4692,7 @@ function wireListContentEvents(container) {
     if (action === 'send-webhook') {
       try {
         const result = await api.post(`/shopping/${state.activeListId}/send-webhook`, {});
-        window.yuvomi.showToast(t('shopping.sendWebhookSent', { count: result.data?.items ?? 0 }), 'info');
+        showToast(t('shopping.sendWebhookSent', { count: result.data?.items ?? 0 }), 'default');
       } catch (err) {
         // `err.data`, NICHT `err.body` (Review zu #2502): ApiError legt die
         // Antwort unter `data` ab (public/api.js). Ueber `body` gelesen war der
@@ -4703,7 +4704,7 @@ function wireListContentEvents(container) {
           shopping_webhook_unconfigured: 'shopping.sendWebhookUnconfigured',
           shopping_webhook_private_network: 'shopping.sendWebhookPrivateNetwork',
         }[err.data?.reason];
-        window.yuvomi.showToast(t(byReason ?? 'shopping.sendWebhookError'), 'warning');
+        showToast(t(byReason ?? 'shopping.sendWebhookError'), 'warning');
       }
     }
 
