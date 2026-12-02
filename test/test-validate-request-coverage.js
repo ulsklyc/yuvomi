@@ -138,7 +138,7 @@ const MIGRATED = [
   'server/routes/recipes.js', 'server/routes/recipe-providers.js', 'server/routes/pantry.js',
   'server/routes/inventory/locations.js', 'server/routes/inventory/categories.js', 'server/routes/inventory/items.js',
   'server/routes/inventory/entries.js', 'server/routes/inventory/deadlines-feed.js',
-  'server/routes/housekeeping.js', 'server/routes/rewards.js',
+  'server/routes/housekeeping/index.ts', 'server/routes/rewards.js',
   'server/routes/waste/types.js', 'server/routes/waste/schedules.js', 'server/routes/waste/pickups.js',
   'server/routes/waste/occurrences.js', 'server/routes/waste/sources.js', 'server/routes/waste/import.js',
   'server/routes/waste/reminder-settings.js', 'server/routes/waste/feed.js',

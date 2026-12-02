@@ -137,7 +137,7 @@ export function revokeCompletion(d, taskId) {
  * und dem neuen Status auf - im selben Zug wie das UPDATE. Heute sind das:
  *   - routes/tasks.js: POST, PUT /:id und PATCH /:id/status (neben
  *     syncTaskRewards, das nur dort steht);
- *   - routes/housekeeping.js: /pay und /unpay für die Zahlungsaufgabe. Wer die
+ *   - routes/housekeeping/visits.ts: /pay und /unpay für die Zahlungsaufgabe. Wer die
  *     Zahlung markiert, steht als abhakende Person im Eintrag;
  *   - services/caldav-reminders-sync.js: der eingehende Sync, wenn eine
  *     gespiegelte Aufgabe in Apple Erinnerungen o. ä. abgehakt oder wieder

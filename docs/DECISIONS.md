@@ -277,7 +277,7 @@ in this schema points at `users.id`, and a second table would make every new fea
   valid, so an old record keeps its staff member or guest and still saves. Split expenses are
   the one place guests belong: the candidates are members plus the guests of that group, and
   adding a group member refuses staff only.
-- `server/routes/housekeeping.js` (`createWorkerUser`) - a worker is a `users` row with a
+- `server/routes/housekeeping/workers.ts` (`createWorkerUser`) - a worker is a `users` row with a
   random password, role `member`, family role `other`.
 - `server/services/oidc.js` - the `$oidc$` placeholder: "this account has no password" is a
   state of the column itself, which is the pattern "can sign in" follows.
@@ -605,7 +605,7 @@ What this shape does for chores:
 - **The fixed key is the identity the deletion record needs.** @Kyrodan's condition in #736 was
   that a shipped chore somebody deleted must not come back with the next update of its set, and
   recognising it needs something to match on. Today's eight suggestions have nothing: they are
-  entries in the source (`TASK_TEMPLATES` in `server/routes/housekeeping.js`), and applying one
+  entries in the source (`TASK_TEMPLATES` in `server/routes/housekeeping/workers.ts`), and applying one
   stores the translated name and nothing else. The translation key cannot be the identity either: a
   rename drops it, on purpose, because the new name belongs to whoever typed it. So a shipped
   chore gets a fixed key of its own, the way the task, contact and inventory categories keep a
@@ -738,7 +738,7 @@ forgot to ask about.
   both axes and checks the effect after each refusal, not only the status.
   `npm run test:split-expenses-routes` holds the member candidates and adding a contact,
   `npm run test:inventory-item-entries` the budget bookings of an inventory item.
-- The follow-on entries of a visit in `server/routes/housekeeping.js`: `createVisitCalendarEvent()`
+- The follow-on entries of a visit in `server/routes/housekeeping/visits.ts`: `createVisitCalendarEvent()`
   and `createPaymentTask()` at check-in, the completed task at payment, `updateVisitLinks()` and
   `deleteVisitLinks()` on edit and delete. None of them asks for more than `housekeeping`.
 - The same shape, older than the question: a task's status change books its points and takes them
