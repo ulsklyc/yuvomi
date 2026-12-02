@@ -1,7 +1,14 @@
-import { jsonBody, op, withValidationRefusal } from '../helpers.js';
+import { jsonBody, op, withCaseReasons, withValidationRefusal } from '../helpers.js';
+
+// The route checks the expiry itself after the schema passed (server/routes/availability.js).
+const CASE_REASONS = {
+  '/api/v1/availability': {
+    put: '`availability_expiry_invalid` (400, not a real date), `availability_expiry_past` (400, not in the future), `availability_expiry_too_far` (400, more than 30 days out)',
+  },
+};
 
 export function availabilityPaths() {
-  return {
+  return withCaseReasons('availability', CASE_REASONS, {
     '/api/v1/availability': {
       get: op({
         summary: 'List household availability statuses',
@@ -83,5 +90,5 @@ export function availabilityPaths() {
         },
       }),
     },
-  };
+  });
 }

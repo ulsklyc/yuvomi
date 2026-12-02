@@ -207,9 +207,8 @@ function updateAccount(accountId, { name, autoSyncCalendarId, ownerUserId } = {}
         throw new Error('Unknown owner user id.');
       }
       // Neu nur Haushaltsmitglieder (#1207); der gespeicherte Owner bleibt gueltig.
-      const strangers = newNonMembers([userId], {
+      const strangers = newNonMembers(conn, [userId], {
         stored: account.owner_user_id == null ? [] : [account.owner_user_id],
-        db: conn,
       });
       if (strangers.length) {
         const rejected = new Error(nonMemberMessage(strangers));

@@ -26,6 +26,7 @@ import { nowFields, zonedUTCProxy, zonedDateKey, zonedTimeKey } from '/shared/ti
 import { predictCycle, PHASE } from '/shared/health-cycle.js';
 import { NUTRIENTS, nutrientProgress } from '/utils/health-nutrition.js';
 import { startFasting, finishFasting, startFastingClock, fastingClockSwitchHtml, fastingError } from '/components/fasting-controls.js';
+import { openAvailabilityModal } from '/components/availability-modal.js';
 import { localizeBirthdayEvent } from '/utils/birthday-event.js';
 import { countdownPhrase, countdownRank } from '/utils/countdown.js';
 import { EXPIRY_SOON_DAYS, pantryExpiryPhrase, pantryExpiryTone } from '/utils/pantry-status.js';
@@ -33,7 +34,7 @@ import { locationLabel } from '/utils/pantry-locations.js';
 import { pantryQuantityLabel } from '/shared/pantry-units.js';
 import { findPageFab } from '/utils/fab.js';
 import { setLeaveGuard } from '/utils/leave-guard.js';
-import { openModal, closeModal, confirmModal, refocusAfterRender, lastInputWasKeyboard, captureModalContext } from '/components/modal.js';
+import { openModal, closeModal, confirmModal, refocusAfterRender, lastInputWasKeyboard } from '/components/modal.js';
 import { renderAvatarStack, sharedSurname } from '/components/user-multi-select.js';
 import { isSoloHousehold } from '/utils/household.js';
 import { toggleRegion, durationToken, easingToken, expandIn } from '/utils/ux.js';
@@ -2767,7 +2768,7 @@ function renderFamilyWidget(users, data, { manageHref = null, size = '1x2' } = {
   // kommen vom Server; der Client prueft kein Verfallsdatum mehr.
   const availByUser = new Map(
     (Array.isArray(data?.familyStatuses) ? data.familyStatuses : [])
-      .map((/** @type {AvailabilityRow} */ r) => [r.user_id, r])
+      .map((/** @type {import('/components/availability-modal.js').AvailabilityRow} */ r) => [r.user_id, r])
   );
   // Eigene Termine je Mitglied (#1449): die Liste der Kachel ist bei fuenf
   // Kommenden gedeckelt und traegt deren „nur meine". Ein aelterer Server ohne
@@ -2864,7 +2865,7 @@ function renderFamilyWidget(users, data, { manageHref = null, size = '1x2' } = {
     return `
       <div class="list-row family-member" data-avail-set="${esc(String(u.id))}">
         <span class="list-row__lead family-member__face">
-          <span class="family-widget-avatar" style="background:${esc(u.avatar_color || AVATAR_FALLBACK_COLOR)};color:${getReadableTextColor(u.avatar_color || AVATAR_FALLBACK_COLOR)}"${avail ? ` data-avail="${esc(avail.state)}"` : ''}>
+          <span class="family-widget-avatar" style="background:${esc(u.avatar_color || AVATAR_FALLBACK_COLOR)};color:${getReadableTextColor(u.avatar_color || AVATAR_FALLBACK_COLOR)}"${avail ? ` data-avail="${esc(avail.state)}" data-avail-note="${esc(avail.note || '')}" data-avail-expires="${esc(avail.expires_at || '')}"` : ''}>
             ${u.avatar_data ? `<img src="${esc(u.avatar_data)}" alt="" loading="lazy">` : esc(initials(u.display_name))}
             ${avail ? `<span class="sr-only">${esc(stateLabel)}</span>` : ''}
           </span>
@@ -2924,105 +2925,6 @@ function renderFamilyWidget(users, data, { manageHref = null, size = '1x2' } = {
       <p class="family-widget__footer">${footer}</p>
     </div>
   </div>`;
-}
-
-// STATUS-DIALOG (#1591): eigenen Verfuegbarkeitsstatus setzen oder loeschen.
-// Vier States, optionale Notiz, Ablaufdauer-Auswahl. Geoeffnet aus der
-// Familien-Kachel (data-avail-set) und aus dem Konto-Menue (router.js).
-/**
- * @typedef {{ user_id?: number, state: string, note?: string | null, expires_at?: string }} AvailabilityRow
- * @param {number} userId
- * @param {AvailabilityRow | null} currentAvail
- * @param {() => unknown} [refresh]
- */
-export async function openAvailabilityModal(userId, currentAvail, refresh) {
-  const STATES = ['available', 'busy', 'do_not_disturb', 'away'];
-  const DURATIONS = [
-    { key: 'avail1h' },
-    { key: 'avail4h' },
-    { key: 'availEndOfDay' },
-    { key: 'availTomorrow' },
-    { key: 'avail1w' },
-  ];
-
-  /** @param {string} key */
-  function expiresAt(key) {
-    const now = new Date();
-    if (key === 'avail1h') return new Date(now.getTime() + 60 * 60 * 1000);
-    if (key === 'avail4h') return new Date(now.getTime() + 4 * 60 * 60 * 1000);
-    if (key === 'avail1w') return new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000);
-    if (key === 'availEndOfDay') {
-      const d = new Date(now);
-      d.setHours(23, 59, 59, 0);
-      return d;
-    }
-    // availTomorrow: morgen 08:00
-    const d = new Date(now);
-    d.setDate(d.getDate() + 1);
-    d.setHours(8, 0, 0, 0);
-    return d;
-  }
-
-  const defaultState = currentAvail?.state ?? 'available';
-  const defaultNote = currentAvail?.note ?? '';
-
-  const content = `
-    <form id="avail-form" class="widget-options">
-      <fieldset class="widget-options__group">
-        <legend class="widget-options__label">${esc(t('dashboard.availTitle'))}</legend>
-        ${STATES.map((s) => `
-          <label class="widget-options__choice">
-            <input type="radio" name="avail-state" value="${esc(s)}"${s === defaultState ? ' checked' : ''}>
-            <span>${esc(t(`dashboard.availState_${s}`))}</span>
-          </label>`).join('')}
-      </fieldset>
-      <label class="widget-options__field">
-        <span class="form-label">${esc(t('dashboard.availNoteLabel'))}</span>
-        <input type="text" name="avail-note" maxlength="200" value="${esc(defaultNote)}" class="form-input">
-      </label>
-      <label class="widget-options__field">
-        <select name="avail-duration" class="form-input">
-          ${DURATIONS.map((d) => `<option value="${esc(d.key)}">${esc(t(`dashboard.${d.key}`))}</option>`).join('')}
-        </select>
-      </label>
-      <div class="modal-panel__footer modal-panel__footer--plain">
-        ${currentAvail ? `<button type="button" class="btn btn--secondary" data-action="clear">${esc(t('dashboard.availClear'))}</button>` : ''}
-        <button type="button" class="btn btn--secondary" data-action="cancel">${esc(t('common.cancel'))}</button>
-        <button type="submit" class="btn btn--primary">${esc(t('common.save'))}</button>
-      </div>
-    </form>`;
-
-  openModal({
-    title: t('dashboard.availTitle'),
-    size: 'sm',
-    content,
-    /** @param {HTMLElement} panel */
-    onSave(panel) {
-      panel.querySelector('[data-action="cancel"]')?.addEventListener('click', () => closeModal({ force: true }));
-      panel.querySelector('[data-action="clear"]')?.addEventListener('click', async () => {
-        const dialog = captureModalContext();
-        try {
-          await api.delete('/availability');
-          closeModal({ force: true, context: dialog });
-          refresh?.();
-        } catch { /* still closes */ closeModal({ force: true, context: dialog }); }
-      });
-      panel.querySelector('#avail-form')?.addEventListener('submit', async (e) => {
-        e.preventDefault();
-        const state = /** @type {HTMLInputElement | null} */ (panel.querySelector('input[name="avail-state"]:checked'))?.value;
-        const note = /** @type {HTMLInputElement | null} */ (panel.querySelector('input[name="avail-note"]'))?.value?.trim() || null;
-        const durKey = /** @type {HTMLSelectElement | null} */ (panel.querySelector('select[name="avail-duration"]'))?.value ?? 'avail1h';
-        const exp = expiresAt(durKey);
-        const expires_at = exp.toISOString().replace(/\.\d{3}Z$/, 'Z');
-        const dialog = captureModalContext();
-        try {
-          await api.put('/availability', { state, note, expires_at });
-          closeModal({ force: true, context: dialog });
-          refresh?.();
-        } catch { /* ignore */ }
-      });
-    },
-  });
 }
 
 // Sparziel-Fortschritt statt bloßer Sparquote, sobald ein Budgetplan-Sparziel
@@ -9585,10 +9487,15 @@ function wireLinks(container, refresh, { editing = false, user = null, signal = 
     const selfRow = /** @type {HTMLElement | null} */ (container.querySelector(`[data-avail-set="${ownId}"]`));
     if (selfRow) {
       const availAvatar = /** @type {HTMLElement | null} */ (selfRow.querySelector('.family-widget-avatar[data-avail]'));
-      const currentAvail = availAvatar ? { state: String(availAvatar.dataset.avail) } : null;
-      selfRow.style.cursor = 'pointer';
+      const currentAvail = availAvatar ? {
+        state: String(availAvatar.dataset.avail),
+        note: availAvatar.dataset.availNote || null,
+        expires_at: availAvatar.dataset.availExpires || undefined,
+      } : null;
+      selfRow.classList.add('family-member--own');
       selfRow.setAttribute('role', 'button');
       selfRow.setAttribute('tabindex', '0');
+      selfRow.setAttribute('aria-haspopup', 'dialog');
       selfRow.addEventListener('click', () => openAvailabilityModal(ownId, currentAvail, refresh));
       selfRow.addEventListener('keydown', (e) => {
         if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openAvailabilityModal(ownId, currentAvail, refresh); }

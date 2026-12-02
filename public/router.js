@@ -1220,7 +1220,7 @@ async function openOwnAvailabilityModal() {
     const { data } = await api.get('/availability');
     currentAvail = data?.find((/** @type {{ user_id: number }} */ a) => a.user_id === userId) ?? null;
   } catch { /* ohne Vorbesetzung oeffnen - PUT/DELETE pruefen ohnehin serverseitig */ }
-  const { openAvailabilityModal } = await import('/pages/dashboard.js');
+  const { openAvailabilityModal } = await import('/components/availability-modal.js');
   openAvailabilityModal(userId, currentAvail, refreshCurrentRoute);
 }
 

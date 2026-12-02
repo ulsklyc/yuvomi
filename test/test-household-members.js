@@ -200,7 +200,7 @@ function assertRejectsNonMember(r, what) {
 // --------------------------------------------------------------------------
 
 test('isHouseholdMember() says yes to members only', () => {
-  assert.deepEqual(EVERYONE.filter((id) => isHouseholdMember(id, { db })), MEMBERS);
+  assert.deepEqual(EVERYONE.filter((id) => isHouseholdMember(db, id)), MEMBERS);
 });
 
 test('the predicate has one form: no options, and an alias that is a name', () => {
@@ -217,7 +217,7 @@ test('the predicate has one form: no options, and an alias that is a name', () =
 // --------------------------------------------------------------------------
 
 test('members only: the shopping list recipient picker', () => {
-  assert.deepEqual(idsOf(listEmailableMembers({ db })), MEMBERS);
+  assert.deepEqual(idsOf(listEmailableMembers(db)), MEMBERS);
 });
 
 test('members only: GET /schedule/household-members', async () => {
@@ -1056,7 +1056,7 @@ test('B9: displayActingPerson per role, family role, level and module - producti
           setModuleRow('user', id, moduleKey, level);
           const effective = level === 'absent' ? (PROFILE[familyRole]?.[moduleKey] ?? 'write') : level;
           const expected = role === 'admin' || effective === 'write' ? { ok: true, userId: id } : NO_ACCESS;
-          const production = displayActingPerson({}, id, moduleKey, { db });
+          const production = displayActingPerson(db, {}, id, moduleKey);
           const actor = authorizeApi.actorForUser(db, id);
           const verdict = authorizeApi.authorize(actor, 'write', { module: moduleKey });
           const byAuthorize = verdict.allowed ? { ok: true, userId: id } : NO_ACCESS;
@@ -1078,12 +1078,12 @@ test('B9: displayActingPerson per role, family role, level and module - producti
     for (const [name, id] of /** @type {[string, number][]} */ ([['staff', CLARA], ['split guest', DORA], ['display', display], ['deactivated', former]])) {
       for (const moduleKey of /** @type {const} */ (['tasks', 'rewards'])) {
         setModuleRow('user', id, moduleKey, 'write');
-        assert.deepEqual(displayActingPerson({}, id, moduleKey, { db }), notMember(id), `${name} ${moduleKey}`);
+        assert.deepEqual(displayActingPerson(db, {}, id, moduleKey), notMember(id), `${name} ${moduleKey}`);
         rowCount += 1;
       }
     }
-    assert.deepEqual(displayActingPerson({}, 999999, 'tasks', { db }), notMember(999999), 'unknown account');
-    assert.deepEqual(displayActingPerson({}, null, 'tasks', { db }),
+    assert.deepEqual(displayActingPerson(db, {}, 999999, 'tasks'), notMember(999999), 'unknown account');
+    assert.deepEqual(displayActingPerson(db, {}, null, 'tasks'),
       { ok: false, status: 400, error: 'A paired display must name the person it is acting for.' }, 'no person');
     rowCount += 2;
     // A module key the two display actions do not use is refused, whoever is chosen:
@@ -1091,7 +1091,7 @@ test('B9: displayActingPerson per role, family role, level and module - producti
     // typo in a future caller has to close, not open (as before B9).
     for (const moduleKey of ['dashboard', 'budget', 'constructor', '__proto__', '']) {
       for (const name of /** @type {const} */ (['member/parent', 'admin/parent'])) {
-        assert.deepEqual(displayActingPerson({}, people[name], /** @type {any} */ (moduleKey), { db }),
+        assert.deepEqual(displayActingPerson(db, {}, people[name], /** @type {any} */ (moduleKey)),
           NO_ACCESS, `${name} ${moduleKey || '(empty)'}: no display action`);
         rowCount += 1;
       }

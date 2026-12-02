@@ -1294,11 +1294,12 @@ export function seedSeriesResponsibles(anchorId) {
  * replaceResponsibles(). Vor jedem Schreiben zu fragen: replaceResponsibles()
  * laeuft erst nach dem eigentlichen Update und verwirft Unbekannte still.
  *
+ * @param {ReturnType<typeof import('../../db.js').get>} database
  * @param {number|null} entryId
  * @param {Array<number>|undefined} rawUserIds
  * @returns {number[]}
  */
-export function responsibleNonMembers(entryId, rawUserIds, { series = false } = {}) {
+export function responsibleNonMembers(database, entryId, rawUserIds, { series = false } = {}) {
   if (!Array.isArray(rawUserIds)) return [];
   const ids = rawUserIds.map(Number).filter((n) => Number.isInteger(n) && n > 0);
   // Fuer eine Serien-Aenderung zaehlt der Stand der Definition (#1035), nicht
@@ -1306,8 +1307,8 @@ export function responsibleNonMembers(entryId, rawUserIds, { series = false } = 
   const sql = series
     ? 'SELECT user_id FROM budget_series_responsibles WHERE anchor_id = ?'
     : 'SELECT user_id FROM budget_entry_responsibles WHERE entry_id = ?';
-  const stored = entryId == null ? [] : db.get().prepare(sql).all(entryId).map((r) => r.user_id);
-  return newNonMembers(ids, { stored });
+  const stored = entryId == null ? [] : database.prepare(sql).all(entryId).map((r) => r.user_id);
+  return newNonMembers(database, ids, { stored });
 }
 
 /** Das JSON aus RESPONSIBLE_USERS_SQL in ein Array wandeln. */
