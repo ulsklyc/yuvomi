@@ -9,7 +9,7 @@ import { announceDashboard, captureRebuildFocus, restoreFocusAfterRebuild } from
 import { overviewState } from '../state.ts';
 import { buildTodayCockpitModel, wallTimelineOptions } from '../today/cockpit-model.ts';
 import { renderWallProgram, renderWallWho } from './program.ts';
-import type { CockpitOptions, WallData, WallFit } from './program.ts';
+import type { WallData, WallFit } from './program.ts';
 import { weatherDayLabel, weatherDescText, weatherIconHtml, weatherMotionAttr, weatherTodayRange, weatherToneAttr, weatherUnitSymbol } from '../weather.ts';
 import type { WeatherData } from '../weather.ts';
 import { setHtml } from '../widgets.ts';
@@ -43,14 +43,9 @@ let _wallLeave: (() => void) | null = null;
  *   'leave' -> der Knopf, der die Wand wieder oeffnet (am Finger das Menue).
  * Einmal gelesen, dann vergessen. */
 
-type WallFocusIntent = 'enter' | 'leave';
-// overviewState (state.ts) types `wallFocusIntent` as a bare null, so this
-// module reads and writes it through a view that names the real values.
-type WallFocusView = { wallFocusIntent: WallFocusIntent | null };
-
-export function takeWallFocusIntent(kind: WallFocusIntent) {
-  if ((overviewState as WallFocusView).wallFocusIntent !== kind) return false;
-  (overviewState as WallFocusView).wallFocusIntent = null;
+export function takeWallFocusIntent(kind: 'enter' | 'leave') {
+  if (overviewState.wallFocusIntent !== kind) return false;
+  overviewState.wallFocusIntent = null;
   return true;
 }
 
@@ -175,7 +170,7 @@ export function renderWallSurface(data: WallData | null, weather: WeatherData | 
   // weniger, und „+N weitere" zaehlt sie mit. Der Start und das Ende rufen
   // ohnehin `rerender()` (wall-timer.js), der Deckel folgt also von selbst.
   const cap = timer.display ? WALL_ROW_CAP - 1 : WALL_ROW_CAP;
-  const model = failed || loading ? null : buildTodayCockpitModel(data, [], { cap, now, groupOverdue: false, isDisplay, ...(wallTimelineOptions(data, now) as CockpitOptions) });
+  const model = failed || loading ? null : buildTodayCockpitModel(data, [], { cap, now, groupOverdue: false, isDisplay, ...wallTimelineOptions(data, now) });
 
   let main;
   if (failed) {
@@ -263,7 +258,7 @@ export function wireWallExit(container: HTMLElement, rerender: () => void, signa
   const leave = () => {
     releaseWallMarker();
     exitWallMode();
-    (overviewState as WallFocusView).wallFocusIntent = 'leave';
+    overviewState.wallFocusIntent = 'leave';
     // Der Toast sagt, WO der Weg zurueck liegt - wer versehentlich aussteigt,
     // soll nicht suchen muessen. Der Name kommt aus dem Schluessel des Knopfes
     // statt aus dem Satz: sonst driftet die Wegbeschreibung, sobald der Knopf

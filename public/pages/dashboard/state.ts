@@ -105,7 +105,7 @@ export interface OverviewMemo {
 export const overviewState: {
   overviewMemo: OverviewMemo | null;
   viewer: OverviewMember | null;
-  wallFocusIntent: string | null;
+  wallFocusIntent: 'enter' | 'leave' | null;
   /** The controller of the build that drew last; the next build aborts it (was `_fabController`). */
   fabController: AbortController | null;
 } = { overviewMemo: null, viewer: null, wallFocusIntent: null, fabController: null };

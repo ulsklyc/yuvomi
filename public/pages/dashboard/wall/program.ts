@@ -12,12 +12,6 @@ import { programRowGlyph, rowPeopleIds } from '../today/program.ts';
 import type { TodayRow } from '../today/program.ts';
 import type { OverviewData } from '../state.ts';
 
-/**
- * The options argument of buildTodayCockpitModel. wallTimelineOptions() returns a wider
- * union (timeline: object | null), which cockpit-model.ts does not accept (its default is null).
- */
-export type CockpitOptions = NonNullable<Parameters<typeof buildTodayCockpitModel>[2]>;
-
 /** A program row as the wall reads it: the same row the cockpit model produces (TodayRow). */
 export type WallRow = TodayRow;
 
@@ -388,7 +382,7 @@ export function fitWallWho(root: ParentNode | null | undefined, data: WallData |
   if (!reset && !overflows()) return 0;
 
   // `allRows` haengt nicht am Deckel, der Timer spielt hier also keine Rolle.
-  const model = buildTodayCockpitModel(data, [], { cap: WALL_ROW_CAP, now, groupOverdue: false, ...(wallTimelineOptions(data, now) as CockpitOptions) });
+  const model = buildTodayCockpitModel(data, [], { cap: WALL_ROW_CAP, now, groupOverdue: false, ...wallTimelineOptions(data, now) });
   const place = (step: number) => {
     const section = wall.querySelector('.wall__who');
     if (!section) return false;
@@ -468,7 +462,7 @@ export function shedWallProgram(wall: Element, data: WallData | null | undefined
   let shed = 0;
   while (rows > 2 && overflows()) {
     rows -= 1;
-    const model = buildTodayCockpitModel(data, [], { cap: rows, now, groupOverdue: false, isDisplay, ...(wallTimelineOptions(data, now) as CockpitOptions) });
+    const model = buildTodayCockpitModel(data, [], { cap: rows, now, groupOverdue: false, isDisplay, ...wallTimelineOptions(data, now) });
     section!.insertAdjacentHTML('afterend', renderWallProgram(model));
     const next: Element | null = section!.nextElementSibling;
     section!.remove();
