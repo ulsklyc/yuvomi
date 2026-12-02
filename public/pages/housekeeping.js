@@ -136,7 +136,7 @@ function readOnly() {
  * Darf dieser Nutzer ein Profil anlegen oder bearbeiten?
  *
  * Eine ZWEITE Grenze neben dem Modulrecht: `POST /housekeeping/worker` prueft
- * `assertAdmin` (server/routes/housekeeping/visits.ts), denn das Profil traegt das
+ * `requireAdmin` (server/routes/housekeeping/workers.ts), denn das Profil traegt das
  * Arbeitsverhaeltnis - Satz, Zahlungsrhythmus, Anmeldename. Ein Mitglied mit
  * Schreibrecht am Modul checkt ein und aus und pflegt offene Besuche, aber kein
  * Profil. Vorher fragte die Seite nur `readOnly()`: das Mitglied sah
