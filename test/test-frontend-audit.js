@@ -5155,7 +5155,7 @@ test('jede Übergabe in den Einkauf geht über die eine Dublettenregel', () => {
   const routesDir = new URL('../server/routes/', import.meta.url);
   let checked = 0;
   // recursive: since S7 a large module is a folder of route files.
-  for (const entry of readdirSync(routesDir, { recursive: true })) {
+  for (const entry of readdirSync(routesDir, { recursive: true, encoding: 'utf8' })) {
     // .ts too: a route file written in TypeScript (phase 2 onward) is a route file.
     if (!/\.(js|ts)$/.test(entry)) continue;
     for (const route of transferRoutes(read(`../server/routes/${entry}`))) {
@@ -5285,7 +5285,7 @@ test('jeder Ein-Tipp-Transfer in eine fremde Liste ist rücknehmbar', () => {
   const routesDir = new URL('../server/routes/', import.meta.url);
   let routesChecked = 0;
   // recursive: since S7 a large module is a folder of route files.
-  for (const entry of readdirSync(routesDir, { recursive: true })) {
+  for (const entry of readdirSync(routesDir, { recursive: true, encoding: 'utf8' })) {
     // .ts too: a route file written in TypeScript (phase 2 onward) is a route file.
     if (!/\.(js|ts)$/.test(entry)) continue;
     for (const route of transferRoutes(read(`../server/routes/${entry}`))) {
