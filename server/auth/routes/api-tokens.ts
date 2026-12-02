@@ -119,12 +119,12 @@ export function buildApiTokenRoutes(targetRouter: TargetRouter, { requireAuth }:
     // gewoehnlichen Mitglieds unter dem Namen des Wandtabletts. Ein Konto, das
     // sich nicht anmelden kann, darf auch kein Credential neben seinem Geraet
     // bekommen; dieselbe Erwaegung wie beim Ausgaben-Gast eine Zeile darueber.
-    if (isDisplayAccount(subjectUserId, { db: db.get() })) {
+    if (isDisplayAccount(db.get(), subjectUserId)) {
       return res.status(400).json({ error: 'A display cannot be an API token subject.', code: 400 });
     }
     // Und ein Ehemaliger handelt nicht mehr (#1381): die Anmeldung wiese das
     // Token ohnehin ab, also entsteht es gar nicht erst.
-    if (!isActiveAccount(subjectUserId, { db: db.get() })) {
+    if (!isActiveAccount(db.get(), subjectUserId)) {
       return res.status(400).json({
         error: 'A deactivated account cannot be an API token subject.', code: 400, reason: 'account_deactivated',
       });

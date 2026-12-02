@@ -276,7 +276,7 @@ export function createPushService({
     // und die Medikamenten-Meldung enden alle hier. Ein ehemaliges Konto
     // bekommt nichts mehr (#1381) - auch nicht ueber ein Abo, das nach dem
     // Deaktivieren noch dasteht. Synchron vor dem ersten `await`.
-    if (!isActiveAccount(userId, { db })) return 0;
+    if (!isActiveAccount(db, userId)) return 0;
     const { subject } = ensureVapid(db);
     /** @type {Array<{ id: number, endpoint: string, p256dh: string, auth: string }>} */
     const subs = /** @type {any} */ (db.prepare(

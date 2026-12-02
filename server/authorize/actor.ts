@@ -142,9 +142,9 @@ function guestLookup(database: Database, userId: number): Lookup {
  * A display account? `failed` when the lookup throws.
  *
  * The table belongs to the display module (services/display-accounts.js), whose
- * isDisplayAccount() asks the same question through the db.js singleton. It is
- * asked here with the request's own connection, so this module does not load
- * db.js (see the header).
+ * isDisplayAccount() asks the same question, but that module loads db.js for
+ * isRestoreRunning(). It is asked here with the request's own connection, so
+ * this module does not load db.js (see the header).
  */
 function displayAccountLookup(database: Database, userId: number): Lookup {
   try {

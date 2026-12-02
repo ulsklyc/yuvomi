@@ -375,7 +375,7 @@ router.patch('/categories/reorder', validateRequest(), (req, res) => {
 // --------------------------------------------------------
 router.get('/send-recipients', validateRequest(), (req, res) => {
   void req;
-  const members = listEmailableMembers({ db: db.get() })
+  const members = listEmailableMembers(db.get())
     .map(({ id, display_name }) => ({ id, display_name }));
   res.json({ data: members });
 });
@@ -1241,7 +1241,7 @@ router.post('/:listId/send', sendListLimiter, validateRequest(), async (req, res
     // die Grenze nur zu verstecken statt sie zu ziehen. Dieselbe Antwort wie
     // fuer ein unbekanntes Konto, damit sich aus ihr nicht ablesen laesst,
     // welche Konten es gibt.
-    if (!isHouseholdMember(userId, { db: database })) {
+    if (!isHouseholdMember(database, userId)) {
       return res.status(404).json({ error: 'Recipient not found.', code: 404 });
     }
     const recipient = database.prepare('SELECT id, display_name FROM users WHERE id = ?').get(userId);
@@ -1251,7 +1251,7 @@ router.post('/:listId/send', sendListLimiter, validateRequest(), async (req, res
     // Unterscheidung koennte die Oberflaeche sie nicht in ihrer eigenen Sprache
     // ausdruecken - der Nutzen der drei getrennten Gruende endet sonst an der
     // Sprachgrenze. Additiv, also fuer bestehende Aufrufer unveraendert.
-    const to = memberEmail(userId, { db: database });
+    const to = memberEmail(database, userId);
     if (!to) {
       return res.status(422).json({
         error: 'This member has no email address on their contact.', code: 422, reason: 'recipient_no_email',

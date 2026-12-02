@@ -485,7 +485,7 @@ router.post('/', validateRequest(), (req, res) => {
     const accountRef = validateAccountRef(req.body.account_id, budgetFilter(req, 'e', { scoped: false }));
     if (accountRef.error) return refuse(res, [refusal('entry_account_invalid', accountRef.error)]);
     // Zustaendig nur Haushaltsmitglieder (#1207).
-    const strangers = responsibleNonMembers(null, req.body.responsible_user_ids);
+    const strangers = responsibleNonMembers(db.get(), null, req.body.responsible_user_ids);
     if (strangers.length) return refuse(res, [refusal('entry_responsible_invalid', nonMemberMessage(strangers))]);
 
     // Intervall + virtuelles Budget nur für wiederkehrende Einträge.
@@ -611,7 +611,7 @@ router.put('/:id/series', validateRequest(), (req, res) => {
   }
   // Neu nur Haushaltsmitglieder (#1207), gegen den Stand der Serie - ihrer
   // Definition, nicht ihrer ersten Buchung (#1035).
-  const strangers = responsibleNonMembers(parentId, req.body.responsible_user_ids, { series: true });
+  const strangers = responsibleNonMembers(db.get(), parentId, req.body.responsible_user_ids, { series: true });
   if (strangers.length) return refuse(res, [refusal('entry_responsible_invalid', nonMemberMessage(strangers))]);
 
   const { title, amount, category, subcategory: requestedSubcategory, is_recurring, recurrence_rule } = req.body;
@@ -969,7 +969,7 @@ router.put('/:id', validateRequest(), (req, res) => {
     const errors = checks.flatMap(([reason, result]) => refusals(reason, [result]));
     if (errors.length) return refuse(res, errors);
     // Neu nur Haushaltsmitglieder (#1207); wer schon zustaendig ist, bleibt es.
-    const strangers = responsibleNonMembers(id, req.body.responsible_user_ids);
+    const strangers = responsibleNonMembers(db.get(), id, req.body.responsible_user_ids);
     if (strangers.length) return refuse(res, [refusal('entry_responsible_invalid', nonMemberMessage(strangers))]);
     const { title, amount, category, subcategory: requestedSubcategory, date, is_recurring, recurrence_rule } = req.body;
     const linkedPayment = database.prepare(`

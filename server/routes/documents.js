@@ -240,13 +240,14 @@ function vExpiryReminderDays(value) {
  * Mitglied mehr ist - sonst liesse sich das Dokument nicht mehr speichern, ohne
  * sie zu entfernen. Anders als `newNonMembers()` lehnt das auch ein Konto ab,
  * das es nicht gibt: der Fremdschluessel machte daraus sonst eine 500.
+ * @param {ReturnType<typeof import('../db.js').get>} database
  */
-function vSubjectUserId(value, stored = null) {
+function vSubjectUserId(database, value, stored = null) {
   if (value === undefined) return { value: undefined, error: null };
   if (value === null || value === '') return { value: null, error: null };
   // A positive integer or its digits: the schema checked it (#2810).
   const subjectUserId = Number(value);
-  if (subjectUserId !== stored && !isHouseholdMember(subjectUserId)) {
+  if (subjectUserId !== stored && !isHouseholdMember(database, subjectUserId)) {
     return { value: null, error: nonMemberMessage([subjectUserId]) };
   }
   return { value: subjectUserId, error: null };
@@ -303,14 +304,15 @@ function removeDocumentExpiryReminder(documentId) {
  * gespeicherten) und - seit #2810 - wer gar kein Konto hat. Eine solche id lief
  * bis dahin in `replaceAccess()` auf den Fremdschluessel und endete als 500;
  * jetzt nennt sie dieselbe 400 wie ein Nicht-Mitglied.
+ * @param {ReturnType<typeof import('../db.js').get>} database
  * @param {number[]} ids
  * @param {number[]} [stored]
  * @returns {number[]}
  */
-function accessStrangers(ids, stored = []) {
-  const exists = db.get().prepare('SELECT 1 FROM users WHERE id = ?');
+function accessStrangers(database, ids, stored = []) {
+  const exists = database.prepare('SELECT 1 FROM users WHERE id = ?');
   const unknown = ids.filter((id) => !exists.get(id));
-  return [...new Set([...unknown, ...newNonMembers(ids, { stored })])];
+  return [...new Set([...unknown, ...newNonMembers(database, ids, { stored })])];
 }
 
 function parseMemberIds(value) {
@@ -1344,7 +1346,7 @@ router.post('/', validateRequest(), async (req, res) => {
     const vFolderName = str(req.body.folder_name, 'Folder name', { max: MAX_TITLE, required: false });
     const vExpiresAtField = vExpiresAt(req.body.expires_at);
     const vExpiryReminderDaysField = vExpiryReminderDays(req.body.expiry_reminder_days);
-    const vSubjectField = vSubjectUserId(req.body.subject_user_id);
+    const vSubjectField = vSubjectUserId(database, req.body.subject_user_id);
     const errors = collectErrors([vName, vDescription, vOriginalName, vFolderName, vExpiresAtField, vExpiryReminderDaysField, vSubjectField]);
     if (errors.length) return res.status(400).json({ error: errors.join(' '), code: 400 });
 
@@ -1376,7 +1378,7 @@ router.post('/', validateRequest(), async (req, res) => {
 
     const allowedIds = visibility === 'restricted' ? parseMemberIds(req.body.allowed_member_ids) : [];
     // Freigeben laesst sich ein neues Dokument nur Haushaltsmitgliedern (#1207).
-    const strangers = accessStrangers(allowedIds);
+    const strangers = accessStrangers(database, allowedIds);
     if (strangers.length) return res.status(400).json({ error: nonMemberMessage(strangers), code: 400 });
     stagedUpload = await stageUpload(database, {
       buffer: upload.buffer,
@@ -1398,10 +1400,10 @@ router.post('/', validateRequest(), async (req, res) => {
       assertStagedTargetCurrent(database, stagedUpload);
       // Und die Freigabeliste (#2947): wer waehrend des Ablegens aus dem
       // Haushalt fiel, bekommt keinen Zugriff, sondern dieselbe 400 wie vorher.
-      const strangersNow = accessStrangers(allowedIds);
+      const strangersNow = accessStrangers(database, allowedIds);
       if (strangersNow.length) throw new AccessStrangersError(strangersNow);
       // Ebenso die Person, um die es geht: dieselbe Pruefung wie vSubjectUserId().
-      if (vSubjectField.value != null && !isHouseholdMember(vSubjectField.value)) {
+      if (vSubjectField.value != null && !isHouseholdMember(database, vSubjectField.value)) {
         throw new AccessStrangersError([vSubjectField.value]);
       }
       const folderId = selectedFolderId ?? ensureFolder(folderKey, vFolderName.value, userId(req));
@@ -1478,6 +1480,7 @@ router.post('/', validateRequest(), async (req, res) => {
 });
 
 router.put('/:id', validateRequest(), (req, res) => {
+  const database = db.get();
   const id = pathId(req);
   const existing = getVisibleDocument(id, req);
   if (!existing) return res.status(404).json({ error: 'Document not found.', code: 404, reason: 'documents_document_not_found' });
@@ -1488,7 +1491,7 @@ router.put('/:id', validateRequest(), (req, res) => {
   const vDescription = req.body.description !== undefined ? str(req.body.description, 'Description', { max: MAX_TEXT, required: false }) : { value: null };
   const vExpiresAtField = vExpiresAt(req.body.expires_at);
   const vExpiryReminderDaysField = vExpiryReminderDays(req.body.expiry_reminder_days);
-  const vSubjectField = vSubjectUserId(req.body.subject_user_id, existing.subject_user_id);
+  const vSubjectField = vSubjectUserId(database, req.body.subject_user_id, existing.subject_user_id);
   const errors = collectErrors([vName, vDescription, vExpiresAtField, vExpiryReminderDaysField, vSubjectField]);
   if (errors.length) return res.status(400).json({ error: errors.join(' '), code: 400 });
 
@@ -1512,9 +1515,9 @@ router.put('/:id', validateRequest(), (req, res) => {
   // Neu freigeben laesst sich nur Haushaltsmitgliedern (#1207). Wer schon
   // freigegeben ist - auch Hauspersonal oder ein Gast -, bleibt speicherbar.
   // Geprueft vor dem UPDATE: eine abgelehnte Anfrage aendert nichts.
-  const storedAccess = db.get().prepare('SELECT user_id FROM family_document_access WHERE document_id = ?')
+  const storedAccess = database.prepare('SELECT user_id FROM family_document_access WHERE document_id = ?')
     .all(id).map((row) => row.user_id);
-  const strangers = accessStrangers(allowedIds, storedAccess);
+  const strangers = accessStrangers(database, allowedIds, storedAccess);
   if (strangers.length) return res.status(400).json({ error: nonMemberMessage(strangers), code: 400 });
   const expiresAt = req.body.expires_at !== undefined ? vExpiresAtField.value : existing.expires_at;
   const expiryReminderDays = req.body.expiry_reminder_days !== undefined ? vExpiryReminderDaysField.value : existing.expiry_reminder_days;

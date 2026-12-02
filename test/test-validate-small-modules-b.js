@@ -449,7 +449,7 @@ test('pair: no code, a code or label that is not text, a label over 120 characte
 test('pair: kept - a label of 120 characters, null or empty, a wrong code is the handler\'s 400', async () => {
   const id = await newDisplay();
   for (const label of ['x'.repeat(120), null, '']) {
-    const { code } = issuePairingCode(id, ADMIN);
+    const { code } = issuePairingCode(db, id, ADMIN);
     const res = await call('POST', '/displays/pair', { json: { code: code.replace(/^(.{5})/, '$1-'), label } });
     assertPassed(res, 201);
   }

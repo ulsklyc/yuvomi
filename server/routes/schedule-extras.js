@@ -80,7 +80,7 @@ router.post('/', refuseForeignOwner('body'), validateRequest(), (req, res) => {
   const database = db.get();
   const key = date(req.body?.date_key, 'date_key', true); const user = id(req.body?.user_id ?? actorId(req), 'user_id'); const typeId = id(req.body?.shift_type_id, 'shift_type_id'); const note = str(req.body?.note, 'note', { required: false, max: MAX_SCHEDULE_NOTE }); const offset = reminderOffset(req.body?.reminder_offset_minutes);
   const fields = validateFieldValues(req.body?.field_values, typeId.value ?? null);
-  const errors = collectErrors([key, user, typeId, note, offset].filter(Boolean)); if (fields.error) errors.push(fields.error); if (user.value && !userExists(user.value)) errors.push('user_id does not exist.'); else if (user.value && rejectedScheduleOwner(user.value)) errors.push(nonMemberMessage([user.value])); if (typeId.value && !typeExists(typeId.value)) errors.push(SHIFT_TYPE_GONE_MESSAGE);
+  const errors = collectErrors([key, user, typeId, note, offset].filter(Boolean)); if (fields.error) errors.push(fields.error); if (user.value && !userExists(user.value)) errors.push('user_id does not exist.'); else if (user.value && rejectedScheduleOwner(database, user.value)) errors.push(nonMemberMessage([user.value])); if (typeId.value && !typeExists(typeId.value)) errors.push(SHIFT_TYPE_GONE_MESSAGE);
   // Das Recht haelt refuseForeignOwner() davor (#2810).
   if (errors.length) return res.status(400).json({ error: errors.join(' '), code: 400, ...rangeReason(errors) });
   // Anlegen und replaceFieldValues() in EINER Transaktion: sonst stand die
@@ -102,6 +102,7 @@ router.post('/', refuseForeignOwner('body'), validateRequest(), (req, res) => {
  * ON CONFLICT noetig, jede Zeile ist unabhaengig, es gibt nichts zu ersetzen.
  */
 router.post('/fill', refuseForeignOwner('body'), validateRequest(), (req, res) => {
+  const database = db.get();
   const user = id(req.body?.user_id ?? actorId(req), 'user_id');
   const from = date(req.body?.from, 'from', true);
   const to = date(req.body?.to, 'to', true);
@@ -113,7 +114,7 @@ router.post('/fill', refuseForeignOwner('body'), validateRequest(), (req, res) =
   if (fields.error) errors.push(fields.error);
   if (from.value && to.value && from.value > to.value) errors.push(RANGE_REVERSED_MESSAGE);
   if (user.value && !userExists(user.value)) errors.push('user_id does not exist.');
-  else if (user.value && rejectedScheduleOwner(user.value)) errors.push(nonMemberMessage([user.value]));
+  else if (user.value && rejectedScheduleOwner(database, user.value)) errors.push(nonMemberMessage([user.value]));
   if (typeId.value && !typeExists(typeId.value)) errors.push(SHIFT_TYPE_GONE_MESSAGE);
   // Das Recht haelt refuseForeignOwner() davor (#2810).
   if (errors.length) return res.status(400).json({ error: errors.join(' '), code: 400, ...rangeReason(errors) });

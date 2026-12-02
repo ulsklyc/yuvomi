@@ -74,7 +74,7 @@ const GRAVATAR_REFUSALS: Record<string, { status: number, error: () => string }>
  * prueft. Als Boolean an GET /auth/me; die URL selbst verlaesst den Server nie.
  */
 function gravatarAvailable(userId: number) {
-  return gravatarEnabled() && isHouseholdMember(userId, { db: db.get() });
+  return gravatarEnabled() && isHouseholdMember(db.get(), userId);
 }
 
 /**
@@ -333,13 +333,13 @@ export function createGravatarRoute({ requireAuth, gravatarLimiter }: { requireA
       const userId = req.authUserId;
       const existing = db.get().prepare('SELECT id, avatar_data FROM users WHERE id = ?').get(userId);
       if (!existing) return res.status(404).json({ error: 'User not found.', code: 404 });
-      if (!isHouseholdMember(userId, { db: db.get() })) {
+      if (!isHouseholdMember(db.get(), userId)) {
         return res.status(403).json({ error: 'Only household members can fetch a Gravatar.', code: 403, reason: 'not_a_household_member' });
       }
 
       // Der Schnappschuss, gegen den die Transaktion unten prueft.
       const avatarBefore = existing.avatar_data ?? null;
-      const email = memberEmail(userId);
+      const email = memberEmail(db.get(), userId);
       const keyBefore = emailMatchKey(email);
       // Die Seite schickt die Adresse mit, die ihr Hinweis nennt. Hat ein
       // anderes Mitglied den Kontakt seitdem geaendert, wird nicht das Bild
@@ -395,8 +395,8 @@ export function createGravatarRoute({ requireAuth, gravatarLimiter }: { requireA
       const stored = withTx(db.get(), () => {
         const now = db.get().prepare('SELECT avatar_data FROM users WHERE id = ?').get(userId);
         if (!now
-          || !isHouseholdMember(userId, { db: db.get() })
-          || emailMatchKey(memberEmail(userId)) !== keyBefore
+          || !isHouseholdMember(db.get(), userId)
+          || emailMatchKey(memberEmail(db.get(), userId)) !== keyBefore
           || (now.avatar_data ?? null) !== avatarBefore) {
           return false;
         }

@@ -249,8 +249,7 @@ test('device credentials, scoped tokens and paired displays cannot reach any pas
   const display = user();
   database.prepare("UPDATE users SET password_hash = '$display$' WHERE id = ?").run(display.id);
   database.prepare('INSERT INTO display_accounts (user_id, created_by) VALUES (?, ?)').run(display.id, person.id);
-  const pairingOptions = {db:database,label:null};
-  const paired = redeemPairingCode(issuePairingCode(display.id, person.id, pairingOptions).code, pairingOptions);
+  const paired = redeemPairingCode(database, issuePairingCode(database, display.id, person.id).code, { label: null });
   assert.ok(paired);
   const deviceToken = 'yuvomi_passkey_device_boundary';
   const scopedToken = 'yuvomi_passkey_scoped_boundary';
@@ -524,8 +523,8 @@ test('the four credential-recovery paths revoke planted passkeys and pending enr
       let response;
       if (action === 'password-change') response = await route('/me/password', 'PATCH', {current_password:password, new_password:'Replacement-password-123!'});
       if (action === 'password-reset') {
-        const resetOptions={db:database,now:Date.now};
-        const { token } = createPasswordResetService(resetOptions).createToken(person.id);
+        const resetOptions={now:Date.now};
+        const { token } = createPasswordResetService(resetOptions).createToken(database, person.id);
         response = await route('/reset-password', 'POST', {token, password:'Replacement-password-123!'});
       }
       if (action === 'admin-password') response = await route(`/users/${person.id}`, 'PATCH', {password:'Replacement-password-123!'});
