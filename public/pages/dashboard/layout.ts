@@ -37,15 +37,14 @@ import type { Task } from './tiles/tasks.ts';
 import type { Birthday, Countdown } from './tiles/dates.ts';
 import type { BudgetData } from './tiles/budget.ts';
 import type { RewardsData } from './tiles/rewards.ts';
-import type { CycleData, FastingData, HealthData, NutritionData } from './tiles/health.ts';
-import type { HousekeepingStatus } from './tiles/housekeeping.ts';
+import type { CycleData, FastingData, NutritionData } from './tiles/health.ts';
 import type { MealEntry } from './tiles/meals.ts';
 import type { Note } from './tiles/notes.ts';
 import type { PantryData } from './tiles/pantry.ts';
 import type { QuickLink } from './tiles/quick-links.ts';
 import type { ScheduleData } from './tiles/schedule.ts';
 import type { ShoppingList } from './tiles/shopping.ts';
-import type { SplitBalance } from './tiles/metrics.ts';
+import type { MetricsHealthBlock, MetricsHousekeepingBlock, SplitBalance } from './tiles/metrics.ts';
 import type { AvailabilityRow } from './tiles/family.ts';
 import type { WasteData } from './tiles/waste.ts';
 
@@ -72,13 +71,13 @@ export interface DashboardData extends OverviewData {
   countdownTotal?: number | null;
   budget?: BudgetData;
   rewards?: RewardsData;
-  health?: HealthData;
-  cycle?: CycleData;
-  fasting?: FastingData;
+  health?: MetricsHealthBlock;
+  cycle?: CycleData | null;
+  fasting?: FastingData | null;
   nutrition?: NutritionData;
-  housekeeping?: HousekeepingStatus;
-  schedule?: ScheduleData;
-  waste?: WasteData;
+  housekeeping?: MetricsHousekeepingBlock;
+  schedule?: ScheduleData | null;
+  waste?: WasteData | null;
   pantryExpiring?: PantryData;
   pinnedNotes?: Note[];
   pinnedNotesCount?: number | null;
@@ -99,7 +98,7 @@ interface SkeletonHead {
  * Anpassen-Geste nur die, die sie aendert (patchCustomize in render()) - aus
  * DENSELBEN drei Teilen, damit Geste und Aufbau nie zwei Fassungen einer Kachel
  * zeichnen: die Renderer je Widget, der Koerper einer Kachel, ihr Rahmen. */
-export function dashboardTileRenderers(cfg: WidgetConfig[], data: DashboardData, weather: unknown, currency: string, { visibleMealTypes = MEAL_ORDER, glanceHidden = false, familyManage = null }: { visibleMealTypes?: readonly string[]; glanceHidden?: boolean; familyManage?: string | null } = {}): TileRenderers {
+export function dashboardTileRenderers(cfg: WidgetConfig[], data: DashboardData, weather: WeatherData | null, currency: string, { visibleMealTypes = MEAL_ORDER, glanceHidden = false, familyManage = null }: { visibleMealTypes?: readonly string[]; glanceHidden?: boolean; familyManage?: string | null } = {}): TileRenderers {
   return {
     tasks: (size) => renderUrgentTasks(data.urgentTasks ?? [], data.openTaskCount as null, size),
     calendar: (size, options) => renderCalendarWidget(data, size, options),
@@ -169,7 +168,7 @@ export function renderWidgetWrapper(w: WidgetConfig, html: string, { editing = f
       </div>`;
 }
 
-export function renderDashboardLayout(cfg: WidgetConfig[], data: DashboardData, weather: unknown, currency: string, { editing = false, visibleMealTypes = MEAL_ORDER, glanceHidden = false, familyManage = null, drawn = null, bodies = null, phoneCustomize = false }: { editing?: boolean; visibleMealTypes?: readonly string[]; glanceHidden?: boolean; familyManage?: string | null; drawn?: WidgetConfig[] | null; bodies?: Map<string, string> | null; phoneCustomize?: boolean } = {}) {
+export function renderDashboardLayout(cfg: WidgetConfig[], data: DashboardData, weather: WeatherData | null, currency: string, { editing = false, visibleMealTypes = MEAL_ORDER, glanceHidden = false, familyManage = null, drawn = null, bodies = null, phoneCustomize = false }: { editing?: boolean; visibleMealTypes?: readonly string[]; glanceHidden?: boolean; familyManage?: string | null; drawn?: WidgetConfig[] | null; bodies?: Map<string, string> | null; phoneCustomize?: boolean } = {}) {
   const widgetById = dashboardTileRenderers(cfg, data, weather, currency, { visibleMealTypes, glanceHidden, familyManage });
 
   const tiles = cfg

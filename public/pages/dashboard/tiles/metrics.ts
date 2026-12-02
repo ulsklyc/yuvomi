@@ -54,6 +54,9 @@ interface MetricsHealth {
   nextDose?: { time?: string | null; name: string } | null;
 }
 
+/** The health block: the figures the tile reads, or the empty block `{}` of a household without health data. */
+export type MetricsHealthBlock = MetricsHealth | Record<string, never>;
+
 interface MetricsHousekeeping {
   configured?: boolean;
   present?: boolean;
@@ -62,6 +65,9 @@ interface MetricsHousekeeping {
   visitsThisMonth?: number | null;
   lastVisit?: string | null;
 }
+
+/** The housekeeping block: the figures the tile reads, or the empty block `{}` of a household without a housekeeper. */
+export type MetricsHousekeepingBlock = MetricsHousekeeping | Record<string, never>;
 
 interface MetricsData {
   openTaskCount?: number | null;
@@ -75,8 +81,8 @@ interface MetricsData {
   pinnedNotes?: MetricsNote[];
   pinnedNotesCount?: number | null;
   rewards?: RewardsData;
-  health?: MetricsHealth;
-  housekeeping?: MetricsHousekeeping;
+  health?: MetricsHealthBlock;
+  housekeeping?: MetricsHousekeepingBlock;
 }
 
 /**

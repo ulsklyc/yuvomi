@@ -33,7 +33,7 @@ export function overviewMemoKey(user: OverviewMember | null | undefined) {
 }
 
 /** Der gemerkte Stand, wenn er fuer diesen Aufbau taugt - sonst null. */
-export function usableOverviewMemo(memo: OverviewMemo | null | undefined, { key, now, today }: { key: string; now: Date; today: string }) {
+export function usableOverviewMemo<M extends Pick<OverviewMemo, 'key' | 'at' | 'day'>>(memo: M | null | undefined, { key, now, today }: { key: string; now: Date; today: string }) {
   if (!memo || memo.key !== key) return null;
   if (staleOnReturn({ loadedAt: memo.at, loadedDay: memo.day }, { now, today })) return null;
   return memo;

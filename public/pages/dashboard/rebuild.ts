@@ -105,7 +105,7 @@ export function shownRowKeys(shell: Element | null | undefined) {
  * @param {Set<string>} known  shownRowKeys(shell) davor
  * @returns {Element[]}
  */
-export function rowsArriving(shell: Element | null | undefined, known: Set<string>) {
+export function rowsArriving(shell: Element | null | undefined, known: Set<string | undefined>) {
   if (!known?.size) return [];
   const fresh = shownTileRows(shell).filter((row) => {
     const key = rowFocusKeyOf(row)?.selector;
@@ -429,7 +429,8 @@ export function nearestScrollDelta(rect: { top: number; bottom: number }, view: 
 export function elementsFromHtml(html: string) {
   const holder = document.createElement('div');
   holder.insertAdjacentHTML('afterbegin', html);
-  return [...holder.children];
+  // Markup der Kacheln und Leisten ist HTML, kein SVG-Wurzelknoten.
+  return [...holder.children] as HTMLElement[];
 }
 
 /** Was eine Kachel neu zeichnen laesst: Groesse und Optionen. */
@@ -465,7 +466,7 @@ export function visibilityKey(cfg: WidgetConfig[], glanceVisible: boolean | unde
  * die Breite waehlt man am Desktop, wo dieses Menue nicht steht.
  * @returns {Element|null} das neu gezeichnete Menue (fuer seine Zeichen)
  */
-export function syncCustomizeControls(wrapper: HTMLElement, w: WidgetConfig, index: number, total: number): Element | null {
+export function syncCustomizeControls(wrapper: HTMLElement, w: WidgetConfig, index: number, total: number): HTMLElement | null {
   const controls = wrapper.querySelector(':scope > [data-widget-controls]');
   if (!controls) return null;
   const moves = [

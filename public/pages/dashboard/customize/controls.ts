@@ -246,9 +246,9 @@ export function renderHiddenWidgetsTray(cfg: WidgetConfig[], glanceHidden = fals
   `;
 }
 
-export function mergePhoneDisplayCfg(desktopCfg: WidgetConfig[], phoneCfg: WidgetConfig[]) {
+export function mergePhoneDisplayCfg(desktopCfg: WidgetConfig[] | null, phoneCfg: WidgetConfig[]) {
   return phoneCfg.map((p) => {
-    const desk = desktopCfg.find((w) => w.id === p.id);
+    const desk = desktopCfg!.find((w) => w.id === p.id);
     return desk ? { ...desk, visible: p.visible, order: p.order } : p;
   });
 }

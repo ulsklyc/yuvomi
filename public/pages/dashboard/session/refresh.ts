@@ -28,7 +28,7 @@ export function installRefresh(ses: OverviewSession): void {
   ses.refreshDashboardData = async function refreshDashboardData({ onlyIfChanged = false } = {}) {
     if (ses.isCustomizing || ses.loadFailed) return;
     if (ses.refreshInFlight) { ses.refreshAgain = true; return ses.refreshInFlight; }
-    let settled;
+    let settled!: () => void;
     ses.refreshInFlight = new Promise((resolve) => { settled = resolve; });
     const before = onlyIfChanged ? overviewSignature(ses.data) : null;
     try {

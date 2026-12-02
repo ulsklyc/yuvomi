@@ -9,16 +9,19 @@ interface BudgetTopExpense {
   amount: number;
 }
 
-export interface BudgetData {
+/** The single top expense: the category and its amount come together or not at all. */
+type BudgetTopExpenseSummary =
+  | { topExpenseCategory?: null | undefined; topExpenseAmount?: number }
+  | { topExpenseCategory: string; topExpenseAmount: number };
+
+export type BudgetData = {
   income?: number | null;
   expenses?: number | null;
   balance?: number | null;
   entryCount?: number | null;
   savingsGoal?: number | null;
   topExpenses?: BudgetTopExpense[] | null;
-  topExpenseCategory?: string | null;
-  topExpenseAmount?: number;
-}
+} & BudgetTopExpenseSummary;
 
 // Sparziel-Fortschritt statt bloßer Sparquote, sobald ein Budgetplan-Sparziel
 // gesetzt ist (#468). Ohne Ziel bleibt die bekannte Sparquoten-Zeile.
@@ -93,7 +96,7 @@ function renderBudgetTopExpenses(budget: BudgetData | null | undefined, currency
   const cap = listRowCap(size) === LIST_ROWS_TALL ? BUDGET_TOP_TALL : 1;
   const rows = (Array.isArray(budget?.topExpenses) && budget.topExpenses.length
     ? budget.topExpenses
-    : budget?.topExpenseCategory ? [{ category: budget.topExpenseCategory, amount: budget.topExpenseAmount as number }] : [])
+    : budget?.topExpenseCategory ? [{ category: budget.topExpenseCategory, amount: budget.topExpenseAmount }] : [])
     .slice(0, cap + (cap > 1 ? fill : 0));
   if (!rows.length) return '';
   if (rows.length === 1) {

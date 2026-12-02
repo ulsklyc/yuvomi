@@ -1,5 +1,5 @@
 /** Drawing the overview shell and rebuilding it from the layout. */
-import type { OverviewSession } from './types.ts';
+import type { OverviewSession, WireNoteCategoryOverflow } from './types.ts';
 import { refitTodayStage, renderTodayCockpit } from '../today/cockpit.ts';
 import { captureRebuildFocus, captureTileRects, playGridShift, playTileFlip, restoreFocusAfterRebuild, todayFocusFallbacks, visibilityKey } from '../rebuild.ts';
 import { isWidgetModuleEnabled, setHtml } from '../widgets.ts';
@@ -58,7 +58,7 @@ export function installDraw(ses: OverviewSession): void {
     if (ses.signal.aborted) return;
     ses.disposeNoteCategories();
     ses.disposeFastingClock();
-    const shell = ses.container.querySelector('#dashboard-shell');
+    const shell = ses.container.querySelector<HTMLElement>('#dashboard-shell');
     if (!shell) return;
     if (ses.wallMode) {
       rebuildWall(ses.container, shell, {
@@ -173,7 +173,7 @@ export function installDraw(ses: OverviewSession): void {
     // Vorschaubilder der Mahlzeitenkachel: Ruecksturz auf den Platzhalter per
     // Listener, weil ein `onerror` im Markup gegen die CSP liefe (#1059).
     wireRecipeThumbs(shell);
-    ses.disposeNoteCategories = wireNoteCategoryOverflow(
+    ses.disposeNoteCategories = (wireNoteCategoryOverflow as WireNoteCategoryOverflow)(
       shell,
       (count) => getNumberFormat().format(count),
       (count) => t('noteCategories.moreAction', { count }),
@@ -214,10 +214,10 @@ export function installDraw(ses: OverviewSession): void {
     }, { signal: ses.signal });
     // Die Eintraege des mobilen Anpassen-Menues loesen die Knoepfe aus, die sie
     // dort ersetzen - derselbe Weg, dieselbe Rueckmeldung.
-    ses.container.querySelector('#dashboard-tools-menu')?.addEventListener('click', (event) => {
-      const action = event.target.closest('[data-action]')?.dataset.action;
-      if (action === 'dashboard-customize') ses.container.querySelector('#dashboard-customize-btn')?.click();
-      if (action === 'dashboard-wall') ses.container.querySelector('#dashboard-wall-enter')?.click();
+    ses.container.querySelector<HTMLElement>('#dashboard-tools-menu')?.addEventListener('click', (event) => {
+      const action = (event.target as Element).closest<HTMLElement>('[data-action]')?.dataset.action;
+      if (action === 'dashboard-customize') ses.container.querySelector<HTMLElement>('#dashboard-customize-btn')?.click();
+      if (action === 'dashboard-wall') ses.container.querySelector<HTMLElement>('#dashboard-wall-enter')?.click();
     }, { signal: ses.signal });
     ses.container.querySelector('#dashboard-customize-save')?.addEventListener('click', ses.saveDashboardConfig, { signal: ses.signal });
     ses.container.querySelector('#dashboard-customize-cancel')?.addEventListener('click', ses.requestCancelDashboardConfig, { signal: ses.signal });

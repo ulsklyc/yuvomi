@@ -1,5 +1,7 @@
-import type { OverviewData, OverviewEvent, OverviewMember, OverviewMemo, OverviewMeal, OverviewTask } from '../state.ts';
-import type { CountdownItem, DashboardUser, WeatherPrefs, WidgetConfig } from '../widgets.ts';
+import type { OverviewMemo } from '../state.ts';
+import type { DashboardUser, WeatherPrefs, WidgetConfig } from '../widgets.ts';
+import type { DashboardData } from '../layout.ts';
+import type { WeatherData } from '../weather.ts';
 import type { WallFit } from '../wall/program.ts';
 import type { mountFirstSteps } from '/utils/first-steps.js';
 import type { gridHoleSuggestion } from '../tile-grid.ts';
@@ -36,29 +38,12 @@ export interface WasteSlice {
 }
 
 /**
- * The data of the overview: the `/dashboard` payload plus the slices the build loads on top of it.
- * Declared as a type literal (not an interface) so that it stays assignable to the index-signature
- * shapes the layout renders from.
+ * The data of the overview: the `/dashboard` payload as the tiles read it (DashboardData) plus
+ * the slices the build loads on top of it. The index signature keeps it assignable to the
+ * `Record<string, unknown>` shapes the signature and the memo read from.
  */
-export type SessionData = {
+export type SessionData = DashboardData & {
   [block: string]: unknown;
-  users?: OverviewMember[];
-  upcomingEvents?: OverviewEvent[];
-  familyEvents?: OverviewEvent[];
-  urgentTasks?: OverviewTask[];
-  todayMeals?: OverviewMeal[];
-  pinnedNotes?: unknown[];
-  shoppingLists?: OverviewData['shoppingLists'];
-  birthdays?: unknown[];
-  countdowns?: CountdownItem[];
-  budget?: unknown;
-  rewards?: unknown;
-  health?: unknown;
-  housekeeping?: unknown;
-  fasting?: FastingData | null;
-  cycle?: CycleSlice | null;
-  schedule?: ScheduleSlice | null;
-  waste?: WasteSlice | null;
   pendingReminders?: unknown[];
 };
 
@@ -76,6 +61,25 @@ export interface SessionHead {
 
 /** The first-steps card handle that mountFirstSteps returns. */
 export type FirstStepsHandle = ReturnType<typeof mountFirstSteps>;
+
+/** mountFirstSteps() as its JSDoc describes it: `before` is the child of `host` the card goes in front of (inferred from its `= null` default, the parameter type lacks it). */
+export type MountFirstSteps = (
+  host: Element | null,
+  options: { user: SessionUser | null; wall: boolean; before: Element | null; t: (key: string) => string; navigate: (path: string) => void },
+) => FirstStepsHandle;
+
+/** confirmModal() as its JSDoc describes it: the inferred type of its destructured parameter carries only `danger` and `detail: null`. */
+export type ConfirmModal = (
+  message: string,
+  options?: { confirmLabel?: string; cancelLabel?: string; danger?: boolean; detail?: string | null; onConfirm?: () => unknown },
+) => Promise<boolean>;
+
+/** wireNoteCategoryOverflow() as it behaves: the two formatters are functions (their `= String` defaults type them as StringConstructor); it returns its disposer. */
+export type WireNoteCategoryOverflow = (
+  root: ParentNode,
+  formatCount: (count: number) => string,
+  formatMoreAction: (count: number) => string,
+) => () => void;
 
 /**
  * Everything one build of the overview shares between its phases and features: the
@@ -107,7 +111,7 @@ export interface OverviewSession {
 
   // The loaded data (start.ts phase2, refresh.ts, slices.ts).
   data: SessionData;
-  weather: unknown;
+  weather: WeatherData | null;
   weatherPrefs: WeatherPrefs | null;
   weatherAutoLocate: boolean;
   screensaverEnabled: boolean;

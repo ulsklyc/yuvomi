@@ -3,6 +3,8 @@ import { eventHasEnded, householdNowStamp } from '../events.ts';
 import { buildTodayTimeline, updateTodayTimelineNow } from '../today/timeline.ts';
 import { fetchPendingReminders } from '/utils/dashboard-widgets.js';
 import { api } from '/api.js';
+import type { SessionData } from './types.ts';
+import type { WidgetConfig } from '../widgets.ts';
 
 
 /**
@@ -10,13 +12,13 @@ import { api } from '/api.js';
  * (samt offen/ueberfaellig) und welche Termine vorbei sind. Ein Stempel, kein
  * Markup - verglichen wird nur, ob ein Neuaufbau etwas anderes zeigen wuerde.
  */
-export function todayFingerprint(data, cfg, now = new Date()) {
+export function todayFingerprint(data: SessionData | null | undefined, cfg: WidgetConfig[], now = new Date()) {
   if (!data) return '';
   const model = buildTodayCockpitModel(data, cfg, { now });
   const nowStamp = householdNowStamp(now);
   // Beide Terminlisten: auch die Familienkarte wechselt am Ende eines Termins
   // auf den naechsten oder auf „fuer heute durch" (#1449).
-  const ended = ['upcomingEvents', 'familyEvents']
+  const ended = (['upcomingEvents', 'familyEvents'] as const)
     .flatMap((key) => (Array.isArray(data[key]) ? data[key] : []))
     .filter((event) => eventHasEnded(event, nowStamp))
     .map((event) => `${event.id}@${event.start_datetime}`);
@@ -57,7 +59,7 @@ export function todayFingerprint(data, cfg, now = new Date()) {
  * auch hier die Haushaltsfassung ab, und die ist leer - eine Erinnerung gilt
  * der Person, die um sie gebeten hat, nicht der Kueche (#1817).
  */
-export async function loadPendingReminders(request = (path) => path, get = (path) => fetchPendingReminders(path, { get: (p) => api.get(p) })) {
+export async function loadPendingReminders(request: (path: string) => string = (path) => path, get: (path: string) => Promise<{ data?: unknown } | null | undefined> = (path) => fetchPendingReminders(path, { get: (p) => api.get(p) })) {
   try {
     const res = await get(request('/reminders/pending'));
     return Array.isArray(res?.data) ? res.data : [];
@@ -75,7 +77,7 @@ export async function loadPendingReminders(request = (path) => path, get = (path
  * Faellt nur das Verzeichnis aus, bleibt die Kachel stehen und nennt die
  * Mitglieder wie zuvor.
  */
-export async function loadScheduleSlice(day) {
+export async function loadScheduleSlice(day: string) {
   const [entriesRes, typesRes, peopleRes] = await Promise.all([
     api.get(`/schedule/entries?from=${day}&to=${day}`),
     api.get('/schedule/shift-types'),

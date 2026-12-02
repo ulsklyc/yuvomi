@@ -139,7 +139,7 @@ function selectTodayMeal(meals: OverviewMeal[] | Partial<Record<MealType, Overvi
 
 
 /** Ein Kinderkonto, das der Vorgabe folgt, bekommt die Kinder-Vorgabe der Kacheln. */
-export function childDefaultFor(config: unknown, user: OverviewMember | null | undefined, followsDefault: boolean) {
+export function childDefaultFor<T>(config: T, user: OverviewMember | null | undefined, followsDefault: boolean) {
   return followsDefault && user?.family_role === 'child' ? childDefaultWidgetConfig(config) : config;
 }
 

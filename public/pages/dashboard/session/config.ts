@@ -1,5 +1,6 @@
 /** Saving, cancelling and resetting the layout of the overview, and the household default. */
-import type { OverviewSession } from './types.ts';
+import type { ConfirmModal, OverviewSession } from './types.ts';
+import type { WidgetConfig } from '../widgets.ts';
 import { dashboardQuery, sameWidgetConfig } from '/utils/dashboard-widgets.js';
 import { api } from '/api.js';
 import { buildDefaultWidgetConfig, normalizeDashboardConfigWithExtensions } from '/utils/extension-widgets.js';
@@ -128,7 +129,7 @@ export function installConfig(ses: OverviewSession): void {
 
   // Telefon-Arrangement zuruecksetzen auf "wie Desktop" (#2109).
   ses.resetPhoneConfig = async function resetPhoneConfig() {
-    const confirmed = await confirmModal(t('dashboard.customizePhoneResetConfirm'), {
+    const confirmed = await (confirmModal as ConfirmModal)(t('dashboard.customizePhoneResetConfirm'), {
       confirmLabel: t('dashboard.customizePhoneReset'),
     });
     if (!confirmed) return;
@@ -176,7 +177,7 @@ export function installConfig(ses: OverviewSession): void {
    * Änderung des Admins erreicht mich nie wieder. Deshalb schreibt diese
    * Funktion `null` und wartet nicht auf „Speichern" - sie IST das Speichern. */
   ses.resetDashboardConfig = async function resetDashboardConfig() {
-    const confirmed = await confirmModal(t('dashboard.customizeResetConfirm'), {
+    const confirmed = await (confirmModal as ConfirmModal)(t('dashboard.customizeResetConfirm'), {
       confirmLabel: t('dashboard.customizeReset'),
       detail: t('dashboard.customizeResetDetail'),
     });
@@ -248,13 +249,13 @@ export function installConfig(ses: OverviewSession): void {
    * damit stillschweigend einen eigenen Stand bekäme, verlöre jede spätere
    * Änderung eines zweiten Admins - und würde es nicht merken. */
   ses.publishHouseholdDefault = async function publishHouseholdDefault() {
-    const confirmed = await confirmModal(t('dashboard.customizeSetDefaultConfirm'), {
+    const confirmed = await (confirmModal as ConfirmModal)(t('dashboard.customizeSetDefaultConfirm'), {
       confirmLabel: t('dashboard.customizeSetDefault'),
       detail: t('dashboard.customizeSetDefaultDetail'),
     });
     if (!confirmed) return;
     const previousQuery = dashboardQuery(ses.savedWidgetConfig);
-    const payload = {
+    const payload: { dashboard_widgets_default: WidgetConfig[]; dashboard_today_glance_default: boolean; dashboard_widgets?: WidgetConfig[]; dashboard_today_glance?: boolean } = {
       dashboard_widgets_default: ses.widgetConfig,
       dashboard_today_glance_default: ses.glanceVisible,
     };

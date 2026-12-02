@@ -1,6 +1,6 @@
 /** The build of the overview in order: each phase returns STOP where the build ends early. */
 import { STOP } from './types.ts';
-import type { OverviewSession, SessionData } from './types.ts';
+import type { ConfirmModal, MountFirstSteps, OverviewSession } from './types.ts';
 import { overviewState } from '../state.ts';
 import { createPageController } from '/utils/page-lifecycle.js';
 import { isWallActive, syncWallMode } from '/utils/wall-mode.js';
@@ -108,7 +108,7 @@ export function phase1(ses: OverviewSession): typeof STOP | void {
   // ERSTE SCHRITTE (R23 D14): nach dem Rundgang drei Wege - Familie, Module,
   // Region - an derselben Stelle wie der Zonen-Hinweis, vom ersten Bild an
   // (utils/first-steps.js). Den Haken der Mitglieder setzt das Laden.
-  ses.mountSteps = () => mountFirstSteps(ses.container.querySelector('.dashboard'), {
+  ses.mountSteps = () => (mountFirstSteps as MountFirstSteps)(ses.container.querySelector('.dashboard'), {
     user: ses.user, t, wall: ses.wallMode,
     before: ses.container.querySelector('#dashboard-shell'),
     navigate: (path: string) => navigate(path),
@@ -212,7 +212,7 @@ export async function phase2(ses: OverviewSession): Promise<typeof STOP | void> 
     // er schon traegt (die ensure*-Aufrufe unten fragen dann nichts; die
     // stille Nachfrage danach holt sie neu, siehe refreshDashboardData).
     const [dashRes, weatherRes, prefsRes, remindersRes] = ses.memo
-      ? [ses.memo.data as SessionData, ses.memo.weatherRes, { data: ses.memo.prefs }, (ses.memo.data as SessionData).pendingReminders]
+      ? [ses.memo.data, ses.memo.weatherRes, { data: ses.memo.prefs }, ses.memo.data.pendingReminders]
       : await Promise.all([
         api.get(ses.overviewRequest(layoutHintQuery('/dashboard'))),
         api.get(`/weather?lang=${encodeURIComponent(getLocale())}`).catch(() => ({ data: null })),
@@ -303,7 +303,7 @@ export async function phase2(ses: OverviewSession): Promise<typeof STOP | void> 
     // Ein gemerkter Stand behaelt seine Zeit: er ist nicht frischer, weil er
     // noch einmal gezeichnet wird.
     if (ses.memo) {
-      ses.lastLoadedAt = ses.memo.lastLoadedAt as Date | null;
+      ses.lastLoadedAt = ses.memo.lastLoadedAt;
       ses.freshAt = ses.memo.at;
       ses.freshDay = ses.memo.day;
     } else {
@@ -356,7 +356,7 @@ export function phase3(ses: OverviewSession): typeof STOP | void {
    * Rueckfrage ohne Folge waere nur Reibung. Nach dem Verwerfen steht der Fokus
    * wieder auf „Anpassen", wie nach jedem Moduswechsel. */
   // Die eine Rueckfrage fuer Abbrechen UND Verlassen.
-  ses.confirmDiscardCustomize = () => confirmModal(t('modal.unsavedChanges'), {
+  ses.confirmDiscardCustomize = () => (confirmModal as ConfirmModal)(t('modal.unsavedChanges'), {
     danger: true,
     confirmLabel: t('modal.discardChanges'),
     detail: t('dashboard.customizeDiscardDetail'),

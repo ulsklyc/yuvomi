@@ -343,7 +343,7 @@ export function buildTodayCockpitModel(data: OverviewData | null | undefined, cf
   // ganzen Tag - sonst verschwaende jemand aus der Antwort, nur weil seine
   // Zeilen hinter dem Deckel liegen.
   const hidden = sheet.allRows.filter((row) => !visibleRows.includes(row));
-  const moreRoute = overflow > 0 ? todayMoreRoute(hidden, sheetContext.todayKey) : null;
+  const moreRoute = overflow > 0 ? todayMoreRoute(hidden, sheetContext.todayKey!) : null;
   // `lead`: wie viele Zeilen der Leiste es gibt und wie viele davon stehen
   // (D6) - die verdeckten folgen in `hiddenRows` derselben Gliederung.
   const leadPart = lead ? { shown: sheet.leadShown, total: lead.length } : null;

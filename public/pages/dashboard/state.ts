@@ -3,8 +3,11 @@
  * load, the member the page draws for, and the focus intent of the wall.
  *
  * The shapes of the `/dashboard` payload that the today parts read are declared here too:
- * this file has no imports, so every part can import these types without a runtime cycle.
+ * this file has no runtime imports, so every part can import these types without a runtime cycle.
  */
+import type { SessionData } from './session/types.ts';
+import type { WeatherData } from './weather.ts';
+import type { WeatherPrefs } from './widgets.ts';
 
 /** The meal slots of the household (keys of the built-in slots). */
 export type MealType = 'breakfast' | 'lunch' | 'dinner' | 'snack';
@@ -93,10 +96,10 @@ export interface OverviewMemo {
   key: string;
   at: Date;
   day: string;
-  lastLoadedAt?: unknown;
-  data?: unknown;
-  weatherRes?: unknown;
-  prefs?: unknown;
+  lastLoadedAt: Date | null;
+  data: SessionData;
+  weatherRes: { data: WeatherData | null };
+  prefs: WeatherPrefs | null;
 }
 
 export const overviewState: {

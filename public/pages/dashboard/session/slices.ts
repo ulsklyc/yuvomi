@@ -67,8 +67,8 @@ export function installSlices(ses: OverviewSession): void {
       const selectedTypes = ses.widgetConfig.find((w) => w.id === 'waste')?.options?.types;
       const items = nextRes.data ?? [];
       ses.data.waste = {
-        items: (selectedTypes?.length ? items.filter((i) => selectedTypes.includes(i.type.id)) : items),
-        needsRefresh: (sourcesRes.data ?? []).some((s) => s.needs_refresh),
+        items: (selectedTypes?.length ? items.filter((i: { type: { id: number } }) => selectedTypes.includes(i.type.id)) : items),
+        needsRefresh: (sourcesRes.data ?? []).some((s: { needs_refresh?: boolean }) => s.needs_refresh),
       };
     } catch (err) {
       console.error('[Dashboard] Waste-Slice Ladefehler:', err);

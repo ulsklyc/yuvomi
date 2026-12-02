@@ -1,5 +1,6 @@
 /** The customize mode of the overview: patching the controls and wiring the edit mode. */
-import type { OverviewSession } from './types.ts';
+import type { OverviewSession, WireNoteCategoryOverflow } from './types.ts';
+import type { WidgetConfig } from '../widgets.ts';
 import { announceDashboard, arrangeChildren, captureTileRects, elementsFromHtml, focusTarget, measureTileFlip, nearestScrollDelta, playTileFlip, startTileFlip, syncCustomizeControls, tileBodyChanged, tileDrawKey, visibilityKey } from '../rebuild.ts';
 import { applyRowFill, gridColumnCount, reorderWidgetConfig, seenGridColumns, setTileSpan, updateWidgetConfig } from '../tile-grid.ts';
 import { attachSizeIndicators, mergePhoneDisplayCfg, renderHiddenWidgetsTray } from '../customize/controls.ts';
@@ -23,6 +24,19 @@ import { wireWeatherRefresh } from '../weather.ts';
 import { installPopoverMenus } from '/utils/popover-menu.js';
 import { WIDGET_SIZE_OPTIONS, WIDGET_SIZE_PRESETS } from '/utils/dashboard-widgets.js';
 import { openWidgetOptions } from '../dialogs/widget-options.ts';
+
+/** What the drop and move handlers read of a tile and its neighbours: an optional `dataset`, and the siblings. */
+interface DatasetNode {
+  dataset?: DOMStringMap;
+  nextElementSibling: DatasetNode | null;
+  previousElementSibling: DatasetNode | null;
+}
+
+/** makeSortable() as it behaves: the options its destructured parameter takes (the inferred type of the `= {}` default names only two of them). */
+type MakeSortable = (
+  listEl: HTMLElement,
+  options: { handle?: string; draggable?: string; filter?: string; group?: string; sort?: boolean; rendererOwned?: boolean; onEnd: (evt: { item: HTMLElement }) => void },
+) => Promise<{ destroy: () => void } | null>;
 
 export function installCustomize(ses: OverviewSession): void {
 
@@ -49,8 +63,8 @@ export function installCustomize(ses: OverviewSession): void {
    * `focus`: wohin der Fokus geht, wenn sein Knopf mit der Geste gegangen ist. */
   ses.patchCustomize = function patchCustomize({ focus = [] } = {}) {
     if (ses.signal.aborted || !ses.isCustomizing || ses.wallMode || ses.loadFailed) return;
-    const shell = ses.container.querySelector('#dashboard-shell');
-    const grid = shell?.querySelector('#dashboard-widget-grid');
+    const shell = ses.container.querySelector<HTMLElement>('#dashboard-shell')!;
+    const grid = shell?.querySelector<HTMLElement>('#dashboard-widget-grid');
     if (!grid) return;
     const before = captureTileRects(shell);
     // Geht der gedrueckte Knopf mit der Geste (Aus, Ein), wechselt der Fokus
@@ -60,7 +74,7 @@ export function installCustomize(ses: OverviewSession): void {
     // Nachbar ruecht an den Platz des gegangenen - die Ansicht bleibt stehen.
     const early = focus.length ? focusTarget(ses.container, focus) : null;
     if (early && early !== document.activeElement) early.focus({ preventScroll: true });
-    const active = document.activeElement;
+    const active = document.activeElement as (Element & HTMLOrSVGElement) | null;
     // Im Telefon-Anpassen-Modus: dieselbe merged cfg wie der erste Aufbau (#1115
     // Blocker: tileDrawKey sah sonst bei jeder Geste eine Aenderung weil
     // patchCustomize die bare phone-cfg las, der Aufbau aber die merged cfg).
@@ -79,12 +93,12 @@ export function installCustomize(ses: OverviewSession): void {
       visibleMealTypes: ses.visibleMealTypes, glanceHidden: !ses.glanceVisible, familyManage: familyManageHref(ses.user),
     });
     const previous = new Map(ses.drawnTiles.map((w) => [w.id, w]));
-    const present = new Map([...grid.querySelectorAll(':scope > .widget-wrapper[data-widget-id]')]
+    const present = new Map([...grid.querySelectorAll<HTMLElement>(':scope > .widget-wrapper[data-widget-id]')]
       .map((el) => [el.dataset.widgetId, el]));
-    const listed = [];
-    const nodes = [];
+    const listed: WidgetConfig[] = [];
+    const nodes: HTMLElement[] = [];
     // Was neues Markup bekam - es braucht Zeichen und seine Verdrahtung.
-    const fresh = [];
+    const fresh: Element[] = [];
     for (const w of cfg) {
       if (!dashboardTileListed(w, renderers)) continue;
       const old = present.get(w.id);
@@ -131,11 +145,11 @@ export function installCustomize(ses: OverviewSession): void {
       grid.before(el);
       fresh.push(el);
     } else {
-      const chipKey = (el) => (el.matches('[data-glance-show]') ? '' : el.querySelector(':scope > [data-widget-show]')?.dataset.widgetShow);
-      const list = tray.querySelector('.widget-restore__chips');
+      const chipKey = (el: Element) => (el.matches('[data-glance-show]') ? '' : el.querySelector<HTMLElement>(':scope > [data-widget-show]')?.dataset.widgetShow);
+      const list = tray.querySelector('.widget-restore__chips')!;
       const have = new Map([...list.children].map((el) => [chipKey(el), el]));
       const [next] = elementsFromHtml(trayHtml);
-      arrangeChildren(list, [...next.querySelector('.widget-restore__chips').children].map((el) => {
+      arrangeChildren(list, [...next.querySelector('.widget-restore__chips')!.children].map((el) => {
         const kept = have.get(chipKey(el));
         if (kept) return kept;
         fresh.push(el);
@@ -151,7 +165,7 @@ export function installCustomize(ses: OverviewSession): void {
     if (cockpitHtml !== ses.drawnCockpit) {
       ses.drawnCockpit = cockpitHtml;
       replaceProgramSheet(shell, cockpitHtml);
-      sheet = shell.querySelector('.today-cockpit');
+      sheet = shell.querySelector<HTMLElement>('.today-cockpit');
       createPendingIcons(sheet);
     }
     // Die Wetterzeile im Kopf schweigt, solange die Karte im Raster steht.
@@ -159,7 +173,7 @@ export function installCustomize(ses: OverviewSession): void {
     shell.querySelector('.dashboard-overview__weather')?.classList.toggle('dashboard-overview__weather--card', weatherCardShown);
 
     for (const el of fresh) createPendingIcons(el);
-    ses.wireFreshTiles(shell, fresh.filter((el) => el.matches('.widget-wrapper')));
+    ses.wireFreshTiles(shell, fresh.filter((el): el is HTMLElement => el.matches('.widget-wrapper')));
     // DASSELBE RASTER WIE AUSSERHALB (DW-P2-9, WYSIWYG): neu gefuellt nach den
     // Spannen, die die Geste gesetzt hat - ohne Neuaufbau, und ohne Auslegung:
     // die Spaltenzahl ist die der letzten (sie aendert keine Geste).
@@ -180,14 +194,14 @@ export function installCustomize(ses: OverviewSession): void {
     // braucht (wie `block: 'nearest'`) - `focus()` allein holte ihn in die
     // Mitte, und die ganze Seite sprang unter dem Finger weg.
     const scroller = successor ? shell.closest('.app-content') : null;
-    const scrollBy = scroller ? nearestScrollDelta(successor.getBoundingClientRect(), scroller.getBoundingClientRect()) : 0;
+    const scrollBy = scroller ? nearestScrollDelta(successor!.getBoundingClientRect(), scroller.getBoundingClientRect()) : 0;
     // Schreiben. Blieb der Knopf, bleibt der Fokus dort (ohne moveBefore nahm
     // das Umhaengen ihn mit).
     if (active?.isConnected) {
       if (document.activeElement !== active && active !== document.body) active.focus({ preventScroll: true });
     } else {
       successor?.focus({ preventScroll: true });
-      if (scrollBy) scroller.scrollTop += scrollBy;
+      if (scrollBy) scroller!.scrollTop += scrollBy;
     }
     startTileFlip(flip);
     ses.applyGridHintAfterPaint(grid, hintPlan);
@@ -209,7 +223,7 @@ export function installCustomize(ses: OverviewSession): void {
     }
     if (ids.has('notes')) {
       ses.disposeNoteCategories();
-      ses.disposeNoteCategories = wireNoteCategoryOverflow(
+      ses.disposeNoteCategories = (wireNoteCategoryOverflow as WireNoteCategoryOverflow)(
         shell,
         (count) => getNumberFormat().format(count),
         (count) => t('noteCategories.moreAction', { count }),
@@ -229,8 +243,8 @@ export function installCustomize(ses: OverviewSession): void {
     ses.editWiring?.abort();
     ses.editWiring = null;
     if (!ses.isCustomizing) return;
-    const shell = ses.container.querySelector('#dashboard-shell');
-    const grid = ses.container.querySelector('#dashboard-widget-grid');
+    const shell = ses.container.querySelector<HTMLElement>('#dashboard-shell');
+    const grid = ses.container.querySelector<HTMLElement>('#dashboard-widget-grid');
     if (!shell || !grid) return;
     ses.editWiring = new AbortController();
     const wired = { signal: ses.editWiring.signal };
@@ -251,38 +265,38 @@ export function installCustomize(ses: OverviewSession): void {
       ses.gridHintObserver.observe(grid);
     }
 
-    const resize = (btn) => {
+    const resize = (btn: HTMLElement) => {
       const size = btn.dataset.widgetSizePreset;
-      if (!WIDGET_SIZE_OPTIONS.includes(size)) return;
+      if (!(WIDGET_SIZE_OPTIONS as readonly (string | undefined)[]).includes(size)) return;
       // Aus dem Groessen-Menue (R9 M7): der Fokus gehoert danach dem Knopf,
       // der das Menue oeffnete - der Eintrag steht in einem geschlossenen
       // Panel und naehme ihn nicht an.
-      const menu = btn.closest('.popover-menu');
+      const menu = btn.closest<HTMLElement>('.popover-menu');
       if (menu) {
         menu.hidePopover?.();
-        grid.querySelector(`[popovertarget="${CSS.escape(menu.id)}"]`)?.focus();
+        grid.querySelector<HTMLElement>(`[popovertarget="${CSS.escape(menu.id)}"]`)?.focus();
       }
-      ses.widgetConfig = updateWidgetConfig(ses.widgetConfig, btn.dataset.widgetId, { size });
+      ses.widgetConfig = updateWidgetConfig(ses.widgetConfig, btn.dataset.widgetId!, { size });
       // Der Fokus bleibt auf demselben Knopf (die Leiste wird nicht neu
       // gezeichnet), und der traegt jetzt aria-pressed - gesagt wird trotzdem,
       // was sich geaendert hat: die Kachel ist gewachsen, nicht der Knopf.
       ses.patchCustomize();
       const preset = WIDGET_SIZE_PRESETS.find((p) => p.value === size);
       announceDashboard(t('dashboard.customizeSizeDone', {
-        widget: widgetLabel(btn.dataset.widgetId),
+        widget: widgetLabel(btn.dataset.widgetId!),
         size: preset ? t(preset.labelKey) : size,
       }));
     };
 
-    const editOptions = async (btn) => {
-      const id = btn.dataset.widgetOptions;
+    const editOptions = async (btn: HTMLElement) => {
+      const id = btn.dataset.widgetOptions!;
       // Aus einem Menue (Kachel, Chip der Ablage): der Dialog gibt den Fokus
       // dem zurueck, der ihn beim Oeffnen hielt - das soll der Ausloeser sein,
       // nicht der Eintrag im geschlossenen Menue.
-      const menu = btn.closest('.popover-menu');
+      const menu = btn.closest<HTMLElement>('.popover-menu');
       if (menu) {
         menu.hidePopover?.();
-        shell.querySelector(`[popovertarget="${CSS.escape(menu.id)}"]`)?.focus({ preventScroll: true });
+        shell.querySelector<HTMLElement>(`[popovertarget="${CSS.escape(menu.id)}"]`)?.focus({ preventScroll: true });
       }
       const current = ses.widgetConfig.find((w) => w.id === id)?.options ?? {};
       const next = await openWidgetOptions(id, current);
@@ -302,15 +316,15 @@ export function installCustomize(ses: OverviewSession): void {
      * Knopf der Nachbarkachel (so laesst sich eine Reihe nacheinander
      * abraeumen), und wo es keine gibt, zum Chip, der sie zurueckholt. Beim
      * Einblenden spiegelbildlich. */
-    const neighbourIds = (el, selector, attr) => {
+    const neighbourIds = (el: Element | null, selector: string, attr: string) => {
       const next = el?.nextElementSibling?.closest(selector) ? el.nextElementSibling : null;
       const prev = el?.previousElementSibling?.closest(selector) ? el.previousElementSibling : null;
       return [next, prev].map((n) => n?.getAttribute(attr) ?? n?.querySelector(`[${attr}]`)?.getAttribute(attr))
-        .filter(Boolean);
+        .filter(Boolean) as string[];
     };
 
-    const hide = (btn) => {
-      const id = btn.dataset.widgetHide;
+    const hide = (btn: HTMLElement) => {
+      const id = btn.dataset.widgetHide!;
       const wrapper = btn.closest('.widget-wrapper');
       const focus = [
         ...neighbourIds(wrapper, '.widget-wrapper', 'data-widget-id')
@@ -324,8 +338,8 @@ export function installCustomize(ses: OverviewSession): void {
 
     // Wieder-Einblenden aus der Ablage (ausserhalb des Rasters): der Gegenpart
     // zum Ausblenden, macht den Inline-Editor komplett.
-    const show = (btn) => {
-      const id = btn.dataset.widgetShow;
+    const show = (btn: HTMLElement) => {
+      const id = btn.dataset.widgetShow!;
       const focus = [
         ...neighbourIds(btn.closest('.widget-restore-chip-group') ?? btn, '.widget-restore-chip-group, [data-glance-show]', 'data-widget-show')
           .map((n) => `[data-widget-show="${CSS.escape(n)}"]`),
@@ -338,7 +352,7 @@ export function installCustomize(ses: OverviewSession): void {
 
     // Kopfband: beide Knoepfe sitzen ausserhalb des Rasters (der eine im
     // Heute-Blatt, der andere in der Ablage).
-    const glance = (visible) => {
+    const glance = (visible: boolean) => {
       ses.glanceVisible = visible;
       ses.patchCustomize({ focus: [visible ? '[data-glance-hide]' : '[data-glance-show]'] });
       announceDashboard(t(visible ? 'dashboard.customizeShownDone' : 'dashboard.customizeHiddenDone', { widget: t('dashboard.todayTitle') }));
@@ -349,19 +363,19 @@ export function installCustomize(ses: OverviewSession): void {
      * neben eine andere - ueber dasselbe reorderWidgetConfig und denselben
      * Patch (patchCustomize), nie ueber einen Neuaufbau. Gesagt wird der neue
      * Platz: wohin sie gerutscht ist, sieht nur, wer hinsieht. */
-    const placeWidget = (id, targetId, placement) => {
+    const placeWidget = (id: string, targetId: string, placement: string) => {
       ses.widgetConfig = reorderWidgetConfig(ses.widgetConfig, id, targetId, placement);
       ses.patchCustomize();
-      const order = [...grid.querySelectorAll(':scope > .widget-wrapper[data-widget-id]')]
+      const order = [...grid.querySelectorAll<HTMLElement>(':scope > .widget-wrapper[data-widget-id]')]
         .map((w) => w.dataset.widgetId);
       announceDashboard(t('dashboard.customizeMovedTo', {
         widget: widgetLabel(id), position: order.indexOf(id) + 1, total: order.length,
       }));
     };
 
-    const moveWidget = (id, dir) => {
-      const wrapper = grid.querySelector(`.widget-wrapper[data-widget-id="${CSS.escape(id)}"]`);
-      const sibling = dir === 'up' ? wrapper?.previousElementSibling : wrapper?.nextElementSibling;
+    const moveWidget = (id: string | undefined, dir: string | undefined) => {
+      const wrapper = grid.querySelector(`.widget-wrapper[data-widget-id="${CSS.escape(id!)}"]`);
+      const sibling: DatasetNode | null | undefined = dir === 'up' ? wrapper?.previousElementSibling : wrapper?.nextElementSibling;
       const siblingId = sibling?.dataset?.widgetId;
       if (!id || !siblingId) return false;
       placeWidget(id, siblingId, dir === 'up' ? 'before' : 'after');
@@ -370,24 +384,24 @@ export function installCustomize(ses: OverviewSession): void {
 
     // Nach dem Ablegen steht die Kachel schon an ihrem Platz (SortableJS haengt
     // sie selbst um); der Stand folgt dem Platz, den sie im Raster hat.
-    const dropWidget = (item) => {
+    const dropWidget = (item: DatasetNode | null | undefined) => {
       const id = item?.dataset?.widgetId;
       const nextId = item?.nextElementSibling?.dataset?.widgetId;
       const prevId = item?.previousElementSibling?.dataset?.widgetId;
       if (!id || !(nextId || prevId)) return;
-      placeWidget(id, nextId || prevId, nextId ? 'before' : 'after');
+      placeWidget(id, (nextId || prevId)!, nextId ? 'before' : 'after');
     };
 
-    const move = (btn) => {
+    const move = (btn: HTMLButtonElement) => {
       const id = btn.dataset.widgetId;
       const dir = btn.dataset.widgetMove;
       if (!moveWidget(id, dir)) return;
       // Am Rand ist der gedrueckte Knopf jetzt gesperrt: der Fokus geht zur
       // Gegenrichtung derselben Kachel (Tastatur-Kontinuitaet).
       if (!btn.disabled && document.activeElement === btn) return;
-      const movedWrapper = grid.querySelector(`.widget-wrapper[data-widget-id="${CSS.escape(id)}"]`);
-      const sameDir = movedWrapper?.querySelector(`[data-widget-move="${dir}"]:not([disabled])`);
-      const anyMove = movedWrapper?.querySelector('[data-widget-move]:not([disabled])');
+      const movedWrapper = grid.querySelector(`.widget-wrapper[data-widget-id="${CSS.escape(id!)}"]`);
+      const sameDir = movedWrapper?.querySelector<HTMLElement>(`[data-widget-move="${dir}"]:not([disabled])`);
+      const anyMove = movedWrapper?.querySelector<HTMLElement>('[data-widget-move]:not([disabled])');
       (sameDir ?? anyMove)?.focus();
     };
 
@@ -395,10 +409,10 @@ export function installCustomize(ses: OverviewSession): void {
     // seinem Ausloeser - der wandert mit der Kachel (arrangeChildren haengt
     // sie um und gibt den Fokus zurueck), wie der Griff bei den Pfeiltasten.
     // Gesagt wird der neue Platz wie bei Hoch/Runter (placeWidget).
-    const moveFromMenu = (item) => {
-      const menu = item.closest('.popover-menu');
+    const moveFromMenu = (item: HTMLElement) => {
+      const menu = item.closest<HTMLElement>('.popover-menu');
       menu?.hidePopover?.();
-      const trigger = menu ? shell.querySelector(`[popovertarget="${CSS.escape(menu.id)}"]`) : null;
+      const trigger = menu ? shell.querySelector<HTMLElement>(`[popovertarget="${CSS.escape(menu.id)}"]`) : null;
       trigger?.focus({ preventScroll: true });
       if (moveWidget(item.dataset.widgetId, item.dataset.widgetMove) && trigger && document.activeElement !== trigger) {
         trigger.focus({ preventScroll: true });
@@ -408,7 +422,7 @@ export function installCustomize(ses: OverviewSession): void {
     // EIN Zuhoerer fuer alle Knoepfe der Leisten und der Ablage: die Knoepfe
     // kommen und gehen mit den Gesten, die Flaeche bleibt.
     shell.addEventListener('click', (event) => {
-      const btn = event.target?.closest?.('[data-widget-move], [data-widget-size-preset], [data-widget-options], [data-widget-hide], [data-widget-show], [data-glance-hide], [data-glance-show]');
+      const btn = (event.target as Element | null)?.closest?.<HTMLButtonElement>('[data-widget-move], [data-widget-size-preset], [data-widget-options], [data-widget-hide], [data-widget-show], [data-glance-hide], [data-glance-show]');
       if (!btn || !shell.contains(btn) || btn.disabled) return;
       if (btn.matches('.popover-menu [data-widget-move]')) moveFromMenu(btn);
       else if (btn.matches('[data-widget-move]')) move(btn);
@@ -423,12 +437,12 @@ export function installCustomize(ses: OverviewSession): void {
     // ordnet um. Schliesst die Inline-Reorder-Luecke fuer Tastatur-Nutzer, ohne die
     // schmale Edit-Leiste mit zusaetzlichen Buttons zu ueberladen.
     grid.addEventListener('keydown', (event) => {
-      const handle = event.target?.closest?.('[data-widget-drag-handle]');
+      const handle = (event.target as Element | null)?.closest?.<HTMLElement>('[data-widget-drag-handle]');
       if (!handle) return;
       const dir = event.key === 'ArrowUp' ? 'up' : event.key === 'ArrowDown' ? 'down' : null;
       if (!dir) return;
       event.preventDefault();
-      const id = handle.closest('.widget-wrapper[data-widget-id]')?.dataset.widgetId;
+      const id = handle.closest<HTMLElement>('.widget-wrapper[data-widget-id]')?.dataset.widgetId;
       if (moveWidget(id, dir) && document.activeElement !== handle) handle.focus({ preventScroll: true });
     }, wired);
 
@@ -445,7 +459,7 @@ export function installCustomize(ses: OverviewSession): void {
      * Runter und die Pfeiltasten. */
     const ownWiring = ses.editWiring;
     void import('/utils/sortable.js')
-      .then(({ makeSortable }) => (ownWiring.signal.aborted ? null : makeSortable(grid, {
+      .then(({ makeSortable }) => (ownWiring.signal.aborted ? null : (makeSortable as MakeSortable)(grid, {
         handle: '[data-widget-drag-handle]',
         draggable: '.widget-wrapper[data-widget-id]',
         onEnd: (evt) => dropWidget(evt.item),

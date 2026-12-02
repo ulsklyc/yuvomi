@@ -88,7 +88,7 @@ function renderCustomizeScopeHint(followsDefault: boolean, { phoneCustomize = fa
  * (`.wall__updated`, renderWallSurface). Auf dem Telefon und am Schreibtisch
  * kostete er eine Zeile Kopf fuer eine Frage, die dort niemand stellt: wer die
  * Seite in der Hand hat, laedt sie im Zweifel selbst neu. */
-export function renderDashboardOverview(user: DashboardUser, editing = false, weather: WeatherData | null = null, scope: { followsDefault?: boolean; canPublish?: boolean; offerNew?: boolean; weatherCard?: boolean; phoneCustomize?: boolean } = {}) {
+export function renderDashboardOverview(user: DashboardUser | null, editing = false, weather: WeatherData | null = null, scope: { followsDefault?: boolean; canPublish?: boolean; offerNew?: boolean; weatherCard?: boolean; phoneCustomize?: boolean } = {}) {
   // Wer der Vorgabe des Haushalts folgt, hat nichts zurueckzusetzen; wer sie
   // setzen darf, ist Admin (#827).
   // `offerNew: false` im Fehlerzustand: wie der Speed-Dial dort (#634-Kommentar
@@ -113,7 +113,7 @@ export function renderDashboardOverview(user: DashboardUser, editing = false, we
     <section class="dashboard-overview">
       <div class="dashboard-overview__header${editing ? ' dashboard-overview__header--editing' : ''}">
         <span class="dashboard-overview__date">${dateLabel}</span>
-        <h2 class="dashboard-overview__title dashboard-overview__title--${greetingPeriod()}">${greeting(user.display_name)}</h2>
+        <h2 class="dashboard-overview__title dashboard-overview__title--${greetingPeriod()}">${greeting(user!.display_name)}</h2>
         ${mastheadWeatherHtml(weather, { card: weatherCard })}
         <div class="dashboard-overview__tools">
           ${editing ? `

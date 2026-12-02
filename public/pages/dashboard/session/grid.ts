@@ -13,7 +13,7 @@ export function installGrid(ses: OverviewSession): void {
     ses.tileSizeObserver = null;
     ses.headSizeObserver?.disconnect();
     ses.headSizeObserver = null;
-    const grid = ses.container.querySelector('#dashboard-widget-grid');
+    const grid = ses.container.querySelector<HTMLElement>('#dashboard-widget-grid');
     if (!grid) return;
     if (!ses.isCustomizing) {
       rememberGridHint(ses.drawnTiles, ses.widgetConfig);
@@ -45,7 +45,7 @@ export function installGrid(ses: OverviewSession): void {
    * Raster gleitet dann an seine neue Oberkante (playGridShift). */
   ses.planGridHint = function planGridHint(grid) {
     const suggestion = gridHoleSuggestion(grid);
-    const apply = ses.container.querySelector('.dashboard-grid-hint [data-grid-hint-apply]');
+    const apply = ses.container.querySelector<HTMLElement>('.dashboard-grid-hint [data-grid-hint-apply]');
     if (!suggestion) return apply ? { suggestion: null } : null;
     if (apply?.dataset.widgetId === suggestion.id && apply.dataset.size === suggestion.size) return null;
     return { suggestion };
@@ -59,11 +59,11 @@ export function installGrid(ses: OverviewSession): void {
       shown?.remove();
       return;
     }
-    const apply = shown?.querySelector('[data-grid-hint-apply]');
+    const apply = shown?.querySelector<HTMLElement>('[data-grid-hint-apply]');
     if (apply) {
       // Ein anderer Vorschlag wechselt nur seine Worte im selben Knoten.
       const [next] = elementsFromHtml(renderGridHint(suggestion));
-      const text = shown.querySelector('.dashboard-grid-hint__text');
+      const text = shown!.querySelector('.dashboard-grid-hint__text');
       if (text) text.textContent = next.querySelector('.dashboard-grid-hint__text')?.textContent ?? '';
       apply.dataset.widgetId = suggestion.id;
       apply.dataset.size = suggestion.size;
@@ -74,7 +74,7 @@ export function installGrid(ses: OverviewSession): void {
     grid.insertAdjacentHTML('beforebegin', renderGridHint(suggestion));
     ses.container.querySelector('.dashboard-grid-hint [data-grid-hint-apply]')?.addEventListener('click', (event) => {
       // Der Vorschlag steht am Knopf: er wechselt mit den Gesten (oben).
-      const { widgetId: id, size } = event.currentTarget.dataset;
+      const { widgetId: id, size } = (event.currentTarget as HTMLElement & { dataset: { widgetId: string; size: string } }).dataset;
       ses.widgetConfig = updateWidgetConfig(ses.widgetConfig, id, { size });
       ses.patchCustomize();
       // Der Hinweis geht nach dem naechsten Bild; der Fokus geht schon jetzt
