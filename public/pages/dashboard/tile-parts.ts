@@ -42,7 +42,7 @@ export interface EmptyAction {
  * weil kein Kopf ihn je fragte. Notizen trug hier weiter `pin`, waehrend die
  * Leiste daneben `sticky-note` zeichnete. Wer die Id uebergibt, kann diese
  * Abweichung gar nicht mehr schreiben. */
-export function widgetHeader(widgetId: string, title: string, count: unknown, linkHref: string | null, linkLabel: string | null, sealSlug: string | null = null, { action = '' }: { action?: string } = {}) {
+export function widgetHeader(widgetId: string, title: string, count: unknown, linkHref: string | null, linkLabel?: string | null, sealSlug: string | null = null, { action = '' }: { action?: string } = {}) {
   const icon = widgetIcon(widgetId);
   // Ein eigenes Link-Label spricht auch im aria-Label mit eigener Stimme:
   // „Alle: Familienmitglieder" für einen „Verwalten"-Link wäre eine Lüge.
