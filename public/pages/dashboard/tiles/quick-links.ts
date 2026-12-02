@@ -24,7 +24,7 @@ import { widgetEmptyHtml, widgetHeader } from '../tile-parts.ts';
  * auf seiner Farbe, dieselbe Antwort wie ein Mitglied ohne Foto: zwölf gleiche
  * Weltkugeln unterscheiden nichts, "J" auf Violett schon.
  */
-interface QuickLink {
+export interface QuickLink {
   name?: string | null;
   url: string;
   icon_data?: string | null;

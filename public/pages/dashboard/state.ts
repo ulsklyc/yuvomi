@@ -32,11 +32,14 @@ export interface OverviewEvent {
   icon?: string | null;
 }
 
+/** The priorities a task can carry (server: TASK_PRIORITIES; `none` is the default). */
+export type TaskPriority = 'urgent' | 'high' | 'medium' | 'low' | 'none';
+
 /** A task as the payload carries it (`tasks`, `urgentTasks`). */
 export interface OverviewTask {
   id: number | string;
   title: string;
-  priority?: string | null;
+  priority: TaskPriority;
   status?: string | null;
   due_date?: string | null;
   due_time?: string | null;
@@ -80,7 +83,7 @@ export interface OverviewData {
   meals?: OverviewMeal[] | null;
   myShiftsToday?: OverviewShift[];
   shopping?: { items?: { is_checked?: boolean }[] } | null;
-  shoppingLists?: { open_count?: number; openCount?: number; items?: { is_checked?: boolean }[] }[];
+  shoppingLists?: { id: number; name?: string; open_count?: number; openCount?: number; items?: { name?: string; is_checked?: boolean }[] }[];
   shoppingOpenCount?: number | null;
   tasksDoneToday?: number | string | null;
 }

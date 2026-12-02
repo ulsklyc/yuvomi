@@ -77,7 +77,7 @@ export function releaseWallMarker() {
  * Einpassen stand zuerst als lose Zeile in `rebuildDashboard`, und kein Test
  * merkte, wenn sie fehlte.
  */
-export function rebuildWall(container: ParentNode, shell: HTMLElement, { data, weather, failed, updatedAt, rerender, signal, fit, screensaverEnabled = false, isDisplay = false }: { data: WallData | null; weather: WeatherData | null | undefined; failed?: boolean; updatedAt?: Date | null; rerender: () => void; signal: AbortSignal; fit: WallFit; screensaverEnabled?: boolean; isDisplay?: boolean }) {
+export function rebuildWall(container: Element, shell: HTMLElement, { data, weather, failed, updatedAt, rerender, signal, fit, screensaverEnabled = false, isDisplay = false }: { data: WallData | null; weather: WeatherData | null | undefined; failed?: boolean; updatedAt?: Date | null; rerender: () => void; signal: AbortSignal; fit: WallFit; screensaverEnabled?: boolean; isDisplay?: boolean }) {
   // Der stille Neuaufbau (Minutentakt, Timer) nimmt den Fokus mit, statt ihn
   // auf <body> fallen zu lassen - dasselbe Paar wie in rebuildDashboard.
   const doc = globalThis.document;

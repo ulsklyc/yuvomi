@@ -161,7 +161,7 @@ export const COUNTDOWN_MODULE: Record<string, string> = { event: 'calendar', tas
 // Kachel verschwand mitsamt der Aufgabe, die dahinter gestanden hätte.
 // Stehen bleibt der Filter für den Fall, dass ein Modul umgeschaltet wird,
 // ohne dass das Dashboard neu lädt.
-export function visibleCountdowns(items: CountdownItem[] | null | undefined) {
+export function visibleCountdowns<T extends CountdownItem>(items: T[] | null | undefined) {
   return (Array.isArray(items) ? items : []).filter((c) => !isModuleDisabled(COUNTDOWN_MODULE[c.source]));
 }
 

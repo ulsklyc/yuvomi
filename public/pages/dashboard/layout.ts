@@ -31,10 +31,59 @@ import { PROGRAM_ROW_CAP } from './today/program.ts';
 import { renderWeatherUnavailable, renderWeatherWidget } from './weather.ts';
 import { MODULE_FOR_WIDGET, isWidgetModuleEnabled, widgetLabel } from './widgets.ts';
 import type { DashboardUser, WidgetConfig, WidgetOptions } from './widgets.ts';
+import type { OverviewData, OverviewEvent } from './state.ts';
+import type { WeatherData } from './weather.ts';
+import type { Task } from './tiles/tasks.ts';
+import type { Birthday, Countdown } from './tiles/dates.ts';
+import type { BudgetData } from './tiles/budget.ts';
+import type { RewardsData } from './tiles/rewards.ts';
+import type { CycleData, FastingData, HealthData, NutritionData } from './tiles/health.ts';
+import type { HousekeepingStatus } from './tiles/housekeeping.ts';
+import type { MealEntry } from './tiles/meals.ts';
+import type { Note } from './tiles/notes.ts';
+import type { PantryData } from './tiles/pantry.ts';
+import type { QuickLink } from './tiles/quick-links.ts';
+import type { ScheduleData } from './tiles/schedule.ts';
+import type { ShoppingList } from './tiles/shopping.ts';
+import type { SplitBalance } from './tiles/metrics.ts';
+import type { AvailabilityRow } from './tiles/family.ts';
+import type { WasteData } from './tiles/waste.ts';
 
-/** Die Daten der Uebersicht (`/dashboard`): jeder Block reicht unveraendert an seinen Renderer. */
-export interface DashboardData {
-  [block: string]: unknown;
+/**
+ * The `/dashboard` payload as the tile renderers read it: the shared fields of the today parts
+ * (OverviewData) plus every block a tile draws. Each block is typed with the shape its renderer
+ * takes; a block read by two renderers is typed so that both accept it.
+ */
+export interface DashboardData extends OverviewData {
+  urgentTasks?: Task[];
+  openTaskCount?: number | null;
+  overdueTaskCount?: number | null;
+  memberTodayTasks?: { user_id: number; open_count?: number | string | null }[];
+  familyStatuses?: AvailabilityRow[];
+  todayMeals?: MealEntry[];
+  weekEvents?: OverviewEvent[];
+  shoppingLists?: ShoppingList[];
+  shoppingTile?: { lists?: ShoppingList[]; openCount?: number | null; listCount?: number | null } | null;
+  shoppingOpenLists?: number | null;
+  splitBalance?: SplitBalance | null;
+  birthdays?: Birthday[];
+  birthdayTotal?: number | null;
+  countdowns?: Countdown[];
+  countdownTotal?: number | null;
+  budget?: BudgetData;
+  rewards?: RewardsData;
+  health?: HealthData;
+  cycle?: CycleData;
+  fasting?: FastingData;
+  nutrition?: NutritionData;
+  housekeeping?: HousekeepingStatus;
+  schedule?: ScheduleData;
+  waste?: WasteData;
+  pantryExpiring?: PantryData;
+  pinnedNotes?: Note[];
+  pinnedNotesCount?: number | null;
+  notesTotal?: number | null;
+  quicklinks?: QuickLink[];
 }
 
 /** Ein Renderer je Kachel-Id: Koerper der Kachel bei dieser Groesse und diesen Optionen. */

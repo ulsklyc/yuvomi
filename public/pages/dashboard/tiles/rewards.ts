@@ -46,7 +46,7 @@ export interface RewardsData {
   recent?: RewardLedgerRow[];
   pending?: number | null;
   moneyPending?: number | null;
-  catalog: RewardCatalogItem[];
+  catalog?: RewardCatalogItem[];
 }
 
 interface TileSpans {
@@ -60,7 +60,7 @@ function sizeSpans(size: string): TileSpans {
 }
 
 /** Der Satz zur naechsten Praemie - fuer Balken und Kennzahlkachel derselbe. */
-export function rewardGoalLabel(balance: number, catalog: RewardCatalogItem[], goal: RewardGoal | null = nextRewardGoal(balance, catalog) as RewardGoal | null) {
+export function rewardGoalLabel(balance: number, catalog: RewardCatalogItem[] | undefined, goal: RewardGoal | null = nextRewardGoal(balance, catalog) as RewardGoal | null) {
   // Ein Minus steht nie ohne Satz da (#1607) - derselbe Satz und dieselbe
   // Reihenfolge wie nextRewardHint() auf der Belohnungsseite.
   if (Number(balance) < 0) return t('rewards.balanceBelowZero');
@@ -88,7 +88,7 @@ export function rewardGoalLabel(balance: number, catalog: RewardCatalogItem[], g
  * (so 9px). Er bleibt per `.sr-only` im DOM - die Ansage behaelt Rolle, Wert
  * und den ganzen Satz. Ueber null und auf der hohen Kachel aendert sich nichts.
  */
-function rewardGoalHTML(balance: number, catalog: RewardCatalogItem[], who = '', { compact = false }: { compact?: boolean } = {}) {
+function rewardGoalHTML(balance: number, catalog: RewardCatalogItem[] | undefined, who = '', { compact = false }: { compact?: boolean } = {}) {
   const goal = nextRewardGoal(balance, catalog) as RewardGoal | null;
   const label = rewardGoalLabel(balance, catalog, goal);
   if (!goal) return `<p class="rewards-goal__label rewards-goal__label--muted">${esc(label)}</p>`;

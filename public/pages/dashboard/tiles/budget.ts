@@ -6,10 +6,10 @@ import { emptyRouteAction, widgetEmptyHtml, widgetHeader } from '../tile-parts.t
 
 interface BudgetTopExpense {
   category: string;
-  amount?: number | string | null;
+  amount: number;
 }
 
-interface BudgetData {
+export interface BudgetData {
   income?: number | null;
   expenses?: number | null;
   balance?: number | null;
@@ -17,7 +17,7 @@ interface BudgetData {
   savingsGoal?: number | null;
   topExpenses?: BudgetTopExpense[] | null;
   topExpenseCategory?: string | null;
-  topExpenseAmount?: number | string | null;
+  topExpenseAmount?: number;
 }
 
 // Sparziel-Fortschritt statt bloßer Sparquote, sobald ein Budgetplan-Sparziel
@@ -93,7 +93,7 @@ function renderBudgetTopExpenses(budget: BudgetData | null | undefined, currency
   const cap = listRowCap(size) === LIST_ROWS_TALL ? BUDGET_TOP_TALL : 1;
   const rows = (Array.isArray(budget?.topExpenses) && budget.topExpenses.length
     ? budget.topExpenses
-    : budget?.topExpenseCategory ? [{ category: budget.topExpenseCategory, amount: budget.topExpenseAmount }] : [])
+    : budget?.topExpenseCategory ? [{ category: budget.topExpenseCategory, amount: budget.topExpenseAmount as number }] : [])
     .slice(0, cap + (cap > 1 ? fill : 0));
   if (!rows.length) return '';
   if (rows.length === 1) {

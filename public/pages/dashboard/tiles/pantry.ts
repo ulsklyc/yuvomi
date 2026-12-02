@@ -20,7 +20,7 @@ interface PantryItem {
   location_name?: string | null;
 }
 
-interface PantryData {
+export interface PantryData {
   items?: PantryItem[];
   total?: number | string | null;
 }

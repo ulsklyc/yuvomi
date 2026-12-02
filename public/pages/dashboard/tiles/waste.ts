@@ -38,7 +38,7 @@ interface WasteEntry {
   next: WasteNext | null;
 }
 
-interface WasteData {
+export interface WasteData {
   items?: WasteEntry[];
   needsRefresh?: boolean;
 }

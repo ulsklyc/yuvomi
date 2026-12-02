@@ -10,13 +10,16 @@ import type { OverviewMeal, OverviewMember } from '../state.ts';
 
 type MealType = 'breakfast' | 'lunch' | 'dinner' | 'snack';
 
-interface MealEntry {
+export interface MealEntry {
   meal_type: MealType;
-  recipe_id: number;
+  recipe_id: number | null;
   title: string;
   recipe_has_image?: boolean;
   recipe_has_own_image?: boolean;
   recipe_image_version?: number | null;
+  cook_user_id?: number | null;
+  cook_name?: string | null;
+  cook_color?: string | null;
 }
 
 export function renderTodayMeals(meals: MealEntry[] | null | undefined, visibleMealTypes = MEAL_ORDER, users: Member[] = [], size = '2x1') {
@@ -92,7 +95,7 @@ export function renderTodayMeals(meals: MealEntry[] | null | undefined, visibleM
  * geht mit jeder Antwort von `/dashboard` mit, auch an ein Wandtablett. Ein
  * Koch, der kein Mitglied (mehr) ist, steht dort nicht und zeigt Initialen.
  */
-export function mealCookPerson(meal: OverviewMeal | null | undefined, users: OverviewMember[] | null | undefined): OverviewMember | null {
+export function mealCookPerson(meal: OverviewMeal | null | undefined, users: Member[] | null | undefined): OverviewMember | null {
   if (!meal?.cook_user_id) return null;
   return {
     id: meal.cook_user_id,

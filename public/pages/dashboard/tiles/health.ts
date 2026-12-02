@@ -12,7 +12,7 @@ import { TILE_PARTS, emptySpanAttrs, tileColumns, tileSpanAttrs } from '../tile-
 import { emptyRouteAction, widgetEmptyHtml, widgetHeader } from '../tile-parts.ts';
 import { fmtDashNum } from './schedule.ts';
 
-interface HealthData {
+export interface HealthData {
   hasMeds?: boolean;
   dosesTotal?: number | string | null;
   dosesTaken?: number | string | null;
@@ -20,7 +20,7 @@ interface HealthData {
   nextDose?: { time?: string | null; name: string } | null;
 }
 
-interface CycleData {
+export interface CycleData {
   periods?: object[];
   settings?: object;
 }
@@ -36,13 +36,13 @@ interface CyclePrediction {
   daysUntilNext: number;
 }
 
-interface FastingData {
+export interface FastingData {
   active?: object;
   lastCompleted?: object;
   settings?: object;
 }
 
-interface NutritionData {
+export interface NutritionData {
   target?: Record<string, number | null | undefined> | null;
   totals?: Record<string, number | null | undefined> | null;
   entryCount?: number | string | null;

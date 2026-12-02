@@ -10,7 +10,7 @@ import { earnedWhenLabel } from './rewards.ts';
 // Haushaltshilfe-Widget (Anwesenheit + offene Zahlung)
 // --------------------------------------------------------
 
-interface HousekeepingStatus {
+export interface HousekeepingStatus {
   configured?: boolean;
   present?: boolean;
   workerName?: string | null;

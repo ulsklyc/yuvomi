@@ -5,6 +5,7 @@ import { popoverMenuHtml } from '/utils/popover-menu.js';
 import { onDesktopStage, renderNewPill } from '../fab.ts';
 import { greeting, greetingPeriod, mastheadDateLabel } from '../format.ts';
 import { mastheadWeatherHtml } from '../weather.ts';
+import type { WeatherData } from '../weather.ts';
 import type { DashboardUser, WidgetConfig } from '../widgets.ts';
 
 /* Vorgabe setzen und Zuruecksetzen - die zwei Knoepfe, die die REICHWEITE
@@ -87,7 +88,7 @@ function renderCustomizeScopeHint(followsDefault: boolean, { phoneCustomize = fa
  * (`.wall__updated`, renderWallSurface). Auf dem Telefon und am Schreibtisch
  * kostete er eine Zeile Kopf fuer eine Frage, die dort niemand stellt: wer die
  * Seite in der Hand hat, laedt sie im Zweifel selbst neu. */
-export function renderDashboardOverview(user: DashboardUser, editing = false, weather: unknown = null, scope: { followsDefault?: boolean; canPublish?: boolean; offerNew?: boolean; weatherCard?: boolean; phoneCustomize?: boolean } = {}) {
+export function renderDashboardOverview(user: DashboardUser, editing = false, weather: WeatherData | null = null, scope: { followsDefault?: boolean; canPublish?: boolean; offerNew?: boolean; weatherCard?: boolean; phoneCustomize?: boolean } = {}) {
   // Wer der Vorgabe des Haushalts folgt, hat nichts zurueckzusetzen; wer sie
   // setzen darf, ist Admin (#827).
   // `offerNew: false` im Fehlerzustand: wie der Speed-Dial dort (#634-Kommentar

@@ -21,7 +21,7 @@ interface ShoppingItem {
   quantity?: string | null;
 }
 
-interface ShoppingList {
+export interface ShoppingList {
   id: number;
   name: string;
   total_count: number;
@@ -29,7 +29,7 @@ interface ShoppingList {
   items: ShoppingItem[];
 }
 
-interface ShoppingData {
+export interface ShoppingData {
   shoppingTile?: { lists?: ShoppingList[]; openCount?: number | null; listCount?: number | null } | null;
   shoppingLists?: ShoppingList[];
   shoppingOpenCount?: number | null;

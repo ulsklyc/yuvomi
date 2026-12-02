@@ -9,7 +9,7 @@ import { dateAndCount, fillMoreAttrs, fillRowAttr, fillRows, listMoreLine, listR
 import { widgetEmptyHtml, widgetHeader, widgetRows } from '../tile-parts.ts';
 import { COUNTDOWN_MODULE, visibleCountdowns } from '../widgets.ts';
 
-interface Birthday {
+export interface Birthday {
   id?: number | null;
   name: string;
   days_until: number;
@@ -21,7 +21,7 @@ interface Birthday {
   photo_data?: string | null;
 }
 
-interface Countdown {
+export interface Countdown {
   id: number | string;
   source: 'event' | 'task' | 'document';
   title: string;

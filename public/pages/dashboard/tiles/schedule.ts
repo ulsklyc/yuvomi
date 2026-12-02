@@ -29,7 +29,7 @@ interface ScheduleEntry {
   source?: string;
 }
 
-interface ScheduleData {
+export interface ScheduleData {
   entries?: ScheduleEntry[];
   hasTypes?: boolean;
   people?: Member[] | null;

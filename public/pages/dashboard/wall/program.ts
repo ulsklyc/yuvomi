@@ -9,6 +9,8 @@ import { WALL_ROW_CAP, WALL_WHO_CAP } from '../clock.ts';
 import { firstName } from '../format.ts';
 import { buildTodayCockpitModel, wallTimelineOptions } from '../today/cockpit-model.ts';
 import { programRowGlyph, rowPeopleIds } from '../today/program.ts';
+import type { TodayRow } from '../today/program.ts';
+import type { OverviewData } from '../state.ts';
 
 /**
  * The options argument of buildTodayCockpitModel. wallTimelineOptions() returns a wider
@@ -16,19 +18,8 @@ import { programRowGlyph, rowPeopleIds } from '../today/program.ts';
  */
 export type CockpitOptions = NonNullable<Parameters<typeof buildTodayCockpitModel>[2]>;
 
-/** A program row as the wall reads it; only the fields used in this file. */
-export interface WallRow {
-  kind?: string;
-  title: string;
-  sub: string;
-  tone: string;
-  icon?: string;
-  timeLabel?: string | null;
-  wallTimeEnd?: string | null;
-  overdue?: boolean;
-  people?: { id: number }[];
-  who?: { id: number } | null;
-}
+/** A program row as the wall reads it: the same row the cockpit model produces (TodayRow). */
+export type WallRow = TodayRow;
 
 /** The line that replaces the program on an empty day. */
 interface WallState {
@@ -72,9 +63,8 @@ export interface WallTaskEntry extends WhoEntry {
   user_id?: number | null;
 }
 
-/** The dashboard payload as the wall reads it; only the fields used in this file. */
-export interface WallData {
-  users?: WallUser[];
+/** The dashboard payload as the wall reads it: the shared today fields plus `wallTasks`. */
+export interface WallData extends OverviewData {
   wallTasks?: WallTaskEntry[];
 }
 

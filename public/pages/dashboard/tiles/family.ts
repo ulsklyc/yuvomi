@@ -12,6 +12,7 @@ import { eventHasEnded, householdNowStamp, householdStamp, overviewEventSpan } f
 import { firstName } from '../format.ts';
 import { TILE_PARTS, tileSpanAttrs } from '../tile-grid.ts';
 import { widgetHeader } from '../tile-parts.ts';
+import type { OverviewEvent } from '../state.ts';
 
 /** A member as the tiles read it: name, colour and picture. */
 export interface Member {
@@ -29,19 +30,15 @@ export interface AssignedUser {
 }
 
 /** Availability per member (#1591): only entries that have not expired. */
-interface AvailabilityRow {
+export interface AvailabilityRow {
   user_id: number;
   state: string;
   note?: string | null;
   expires_at?: string | null;
 }
 
-/** An event as the family tile reads it. */
-interface AgendaEvent {
-  title: string;
-  start_datetime: string;
-  assigned_users?: { id: number }[] | null;
-}
+/** An event as the family tile reads it: the payload's calendar entry (`familyEvents`). */
+export type AgendaEvent = OverviewEvent;
 
 /** An event of the household day with the shares of the shown members. */
 interface AgendaItem {

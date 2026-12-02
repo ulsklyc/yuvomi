@@ -29,7 +29,7 @@ interface SplitPosition {
   groupId: number | string;
 }
 
-interface SplitBalance {
+export interface SplitBalance {
   positions?: SplitPosition[];
   net?: { netMinor: number | string; currency: string; amount: number | string }[];
 }

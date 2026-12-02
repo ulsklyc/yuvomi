@@ -6,10 +6,10 @@ import { fillRowAttr, fillRows, listMoreLine, listRowCap, listTotal, tileSpanAtt
 import { TASK_STATUS_IN_PROGRESS, widgetEmptyHtml, widgetHeader, widgetRows } from '../tile-parts.ts';
 import type { AssignedUser } from './family.ts';
 
-interface Task {
-  id: number;
+export interface Task {
+  id: number | string;
   title: string;
-  status?: string;
+  status?: string | null;
   priority: 'urgent' | 'high' | 'medium' | 'low' | 'none';
   due_date?: string | null;
   due_time?: string | null;
