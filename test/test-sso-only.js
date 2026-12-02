@@ -217,7 +217,7 @@ async function makeAuthApp(db) {
   buildResetRoutes(router, {
     database: db,
     emailService: { isConfigured: () => true, sendMail: async (_db, m) => { sent.push(m); } },
-    resetService: createPasswordResetService({ db }),
+    resetService: createPasswordResetService(),
     baseUrl: 'https://oikos.test',
     limiter: (_req, _res, next) => next(),
     // Der Versand laeuft nach der Antwort; `drain` wartet auf ihn.
@@ -713,7 +713,7 @@ test('kein Weg legt ein Konto an, das seinen Zugang sofort verliert', async () =
     const other = account(db, 'anderes-mitglied', { email: 'haupt@example.com' });
     const contact = db.prepare('SELECT id FROM contacts WHERE family_user_id = ?').get(other).id;
     db.prepare("INSERT INTO contact_emails (contact_id, value) VALUES (?, 'zweit@example.com')").run(contact);
-    const invite = (/** @type {string | null} */ email) => /** @type {any} */ (inviteService).createInvite({ email, username: `gast-${++ipCounter}`, displayName: 'Gast' });
+    const invite = (/** @type {string | null} */ email) => /** @type {any} */ (inviteService).createInvite(db, { email, username: `gast-${++ipCounter}`, displayName: 'Gast' });
     const isOpen = (/** @type {number} */ id) => db.prepare('SELECT accepted_at FROM invites WHERE id = ?').get(id).accepted_at === null;
 
     await withOidc({ AUTH_ALLOW_PASSWORD_LOGIN: 'false' }, async () => {

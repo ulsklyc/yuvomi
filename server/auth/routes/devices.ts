@@ -81,7 +81,8 @@ function readDeviceFields(body: any): any {
 
 /** Darf diese Person ein Geraet haben? Eine `users`-Zeile ist noch kein Mitglied. */
 function mayHaveDevice(userId: number) {
-  return canSignIn(db.get(), userId) && isHouseholdMember(userId, { db: db.get() });
+  const database = db.get();
+  return canSignIn(database, userId) && isHouseholdMember(database, userId);
 }
 
 /**

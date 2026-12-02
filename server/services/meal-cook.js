@@ -96,7 +96,7 @@ export function cookRefusal(db, cookId, stored = []) {
   const kept = stored.filter((id) => id !== null && id !== undefined).map(Number);
   if (kept.includes(cookId)) return null;
   if (!db.prepare('SELECT 1 FROM users WHERE id = ?').get(cookId)) return nonMemberMessage([cookId]);
-  const strangers = newNonMembers([cookId], { stored: kept, db });
+  const strangers = newNonMembers(db, [cookId], { stored: kept });
   return strangers.length ? nonMemberMessage(strangers) : null;
 }
 

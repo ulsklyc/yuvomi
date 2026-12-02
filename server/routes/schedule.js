@@ -73,14 +73,16 @@ const userExists = (value) => !!db.get().prepare('SELECT 1 FROM users WHERE id =
  * einen Plan hat - Muster, Abweichung oder Zusatzschicht -, bleibt gueltig:
  * ein bestehender Plan von Hauspersonal darf beim Bearbeiten nicht scheitern.
  * Auch von routes/schedule-extras.js benutzt.
+ *
+ * @param {ReturnType<typeof import('../db.js').get>} database
  */
-export function rejectedScheduleOwner(userId) {
-  const owns = db.get().prepare(`
+export function rejectedScheduleOwner(database, userId) {
+  const owns = database.prepare(`
     SELECT 1 FROM schedule_patterns WHERE user_id = @id
     UNION SELECT 1 FROM schedule_overrides WHERE user_id = @id
     UNION SELECT 1 FROM schedule_extra_shifts WHERE user_id = @id
   `).get({ id: userId });
-  return newNonMembers([userId], { stored: owns ? [userId] : [] }).length > 0;
+  return newNonMembers(database, [userId], { stored: owns ? [userId] : [] }).length > 0;
 }
 const typeExists = (value) => !!db.get().prepare('SELECT 1 FROM schedule_shift_types WHERE id = ?').get(value);
 const customFieldExists = (value) => !!db.get().prepare('SELECT 1 FROM schedule_custom_fields WHERE id = ?').get(value);
@@ -362,13 +364,14 @@ router.get('/patterns', validateRequest(), (req, res) => {
   res.json({ data: rows });
 });
 router.post('/patterns', refuseForeignOwner('body'), validateRequest(), (req, res) => {
+  const database = db.get();
   const user = id(req.body?.user_id ?? actorId(req), 'user_id'); const name = str(req.body?.name, 'name'); const anchor = date(req.body?.anchor_date, 'anchor_date', true);
   // cycle_length (Pflicht, ganze Zahl MIN_CYCLE_LENGTH..MAX_CYCLE_LENGTH) und
   // is_active (Boolean) haelt das Schema. Das Recht haelt refuseForeignOwner()
   // davor: ein Mitglied kommt hier nur mit der eigenen Id oder ohne an.
   const length = req.body.cycle_length; const from = date(req.body?.valid_from, 'valid_from'); const until = date(req.body?.valid_until, 'valid_until');
   const active = req.body.is_active ?? true;
-  const errors = collectErrors([user, name, anchor, from, until]); if (user.value && !userExists(user.value)) errors.push('user_id does not exist.'); else if (user.value && rejectedScheduleOwner(user.value)) errors.push(nonMemberMessage([user.value]));
+  const errors = collectErrors([user, name, anchor, from, until]); if (user.value && !userExists(user.value)) errors.push('user_id does not exist.'); else if (user.value && rejectedScheduleOwner(database, user.value)) errors.push(nonMemberMessage([user.value]));
   if (from.value && until.value && from.value > until.value) errors.push('valid_from must be before valid_until.');
   if (errors.length) return res.status(400).json({ error: errors.join(' '), code: 400, ...rangeReason(errors) });
   const result = db.get().prepare('INSERT INTO schedule_patterns (user_id, name, anchor_date, cycle_length, valid_from, valid_until, is_active) VALUES (?, ?, ?, ?, ?, ?, ?)').run(user.value, name.value, anchor.value, length, from.value, until.value, Number(active));
@@ -380,7 +383,7 @@ router.put('/overrides/:dateKey', refuseForeignOwner('body'), validateRequest(),
   // Das Recht haelt refuseForeignOwner() davor (#2810). Das Schema verlangt
   // shift_type_id, note und field_values (volle Darstellung, #2810): null ist
   // der ausdrueckliche freie Tag bzw. keine Notiz; user_id adressiert nur die Zeile.
-  const errors = collectErrors([key, user, typeId, note].filter(Boolean)); if (user.value && !userExists(user.value)) errors.push('user_id does not exist.'); else if (user.value && rejectedScheduleOwner(user.value)) errors.push(nonMemberMessage([user.value])); if (typeId && !typeExists(typeId.value)) errors.push(SHIFT_TYPE_GONE_MESSAGE);
+  const errors = collectErrors([key, user, typeId, note].filter(Boolean)); if (user.value && !userExists(user.value)) errors.push('user_id does not exist.'); else if (user.value && rejectedScheduleOwner(database, user.value)) errors.push(nonMemberMessage([user.value])); if (typeId && !typeExists(typeId.value)) errors.push(SHIFT_TYPE_GONE_MESSAGE);
   const fields = validateFieldValues(req.body.field_values, typeId?.value ?? null); if (fields.error) errors.push(fields.error);
   if (errors.length) return res.status(400).json({ error: errors.join(' '), code: 400, ...rangeReason(errors) });
   // Upsert und replaceFieldValues() in EINER Transaktion: ohne sie stand der
@@ -567,6 +570,7 @@ router.get('/overrides', validateRequest(), (req, res) => {
  * leeren Array bei einem invertierten Bereich durchrutschen.
  */
 router.post('/overrides/fill', refuseForeignOwner('body'), validateRequest(), (req, res) => {
+  const database = db.get();
   const user = id(req.body?.user_id ?? actorId(req), 'user_id');
   const from = date(req.body?.from, 'from', true);
   const to = date(req.body?.to, 'to', true);
@@ -577,7 +581,7 @@ router.post('/overrides/fill', refuseForeignOwner('body'), validateRequest(), (r
   if (fields.error) errors.push(fields.error);
   if (from.value && to.value && from.value > to.value) errors.push(RANGE_REVERSED_MESSAGE);
   if (user.value && !userExists(user.value)) errors.push('user_id does not exist.');
-  else if (user.value && rejectedScheduleOwner(user.value)) errors.push(nonMemberMessage([user.value]));
+  else if (user.value && rejectedScheduleOwner(database, user.value)) errors.push(nonMemberMessage([user.value]));
   if (typeId && !typeExists(typeId.value)) errors.push(SHIFT_TYPE_GONE_MESSAGE);
   // Das Recht haelt refuseForeignOwner() davor (#2810).
   if (errors.length) return res.status(400).json({ error: errors.join(' '), code: 400, ...rangeReason(errors) });
