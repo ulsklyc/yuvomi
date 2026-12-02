@@ -10,8 +10,91 @@ import { firstName } from '../format.ts';
 import { buildTodayCockpitModel, wallTimelineOptions } from '../today/cockpit-model.ts';
 import { programRowGlyph, rowPeopleIds } from '../today/program.ts';
 
+/**
+ * The options argument of buildTodayCockpitModel. wallTimelineOptions() returns a wider
+ * union (timeline: object | null), which cockpit-model.ts does not accept (its default is null).
+ */
+export type CockpitOptions = NonNullable<Parameters<typeof buildTodayCockpitModel>[2]>;
+
+/** A program row as the wall reads it; only the fields used in this file. */
+export interface WallRow {
+  kind?: string;
+  title: string;
+  sub: string;
+  tone: string;
+  icon?: string;
+  timeLabel?: string | null;
+  wallTimeEnd?: string | null;
+  overdue?: boolean;
+  people?: { id: number }[];
+  who?: { id: number } | null;
+}
+
+/** The line that replaces the program on an empty day. */
+interface WallState {
+  icon: string;
+  title: string;
+  sub?: string | null;
+}
+
+/** The cockpit model as the wall reads it (the shape documented on buildTodayCockpitModel). */
+export interface WallModel {
+  rows: WallRow[];
+  allRows: WallRow[];
+  overflow: number;
+  state: WallState | null;
+  shopping: WallRow | null;
+  coda: string | null;
+}
+
+/** A household member as the dashboard payload lists them. */
+export interface WallUser {
+  id: number;
+  display_name: string;
+  avatar_color?: string | null;
+  avatar_data?: string | null;
+}
+
+/** One task title in the who-section. */
+interface WallTask {
+  title: string;
+}
+
+/** The open and done tasks of one person (the `wallTasks` entries, not capped). */
+interface WhoEntry {
+  open?: WallTask[];
+  done?: WallTask[];
+  open_count?: number;
+  done_count?: number;
+}
+
+export interface WallTaskEntry extends WhoEntry {
+  user_id?: number | null;
+}
+
+/** The dashboard payload as the wall reads it; only the fields used in this file. */
+export interface WallData {
+  users?: WallUser[];
+  wallTasks?: WallTaskEntry[];
+}
+
+/** One step of the who-ladder: how many lines a person gets and how many of them may be done ticks. */
+interface WhoBudget {
+  rows: number;
+  doneRows: number;
+}
+
+interface WhoPlan {
+  open: WallTask[];
+  done: WallTask[];
+  moreOpen: number;
+  moreDone: number;
+  openTotal: number;
+  doneTotal: number;
+}
+
 /** Eine Programmzeile als reiner Text - kein href, kein data-route, kein Modal. */
-function renderWallRow(row) {
+function renderWallRow(row: WallRow) {
   // Der Termin nennt an der Wand, hinter dem Beginn, sein Ende (#1698). Es
   // steht in einem eigenen Element, weil es auf einer Flaeche unter
   // Tablettbreite weicht (dashboard.css): dort naehme „9:30 PM - 11:30 PM" dem
@@ -38,7 +121,7 @@ function renderWallRow(row) {
  * Das Tagesprogramm in Distanzgroesse. Dieselben Zeilen, derselbe Deckel,
  * dieselbe Coda wie im Cockpit - nur ohne Bedienung.
  */
-export function renderWallProgram(model) {
+export function renderWallProgram(model: WallModel) {
   const parts = [];
   if (model.state) {
     // Ein leerer Tag muss auf Distanz sprechen: eine leere Flaeche liest sich
@@ -99,7 +182,7 @@ const WALL_WHO_ROWS_MAX = 5;
 export const WALL_WHO_LADDER = Object.freeze([
   ...Array.from({ length: WALL_WHO_ROWS_MAX }, (_, i) => ({ rows: WALL_WHO_ROWS_MAX, doneRows: WALL_WHO_ROWS_MAX - 1 - i })),
   ...Array.from({ length: WALL_WHO_ROWS_MAX }, (_, i) => ({ rows: WALL_WHO_ROWS_MAX - 1 - i, doneRows: 0 })),
-].map(Object.freeze));
+].map<WhoBudget>(Object.freeze));
 
 /**
  * Was unter EINER Person steht, bei gegebenem Budget.
@@ -110,15 +193,15 @@ export const WALL_WHO_LADDER = Object.freeze([
  * laese sich als „noch N zu tun". Bei genau einer Zeile gewinnt der Titel, die
  * Zahl am Gesicht nennt den Rest.
  *
- * @param {{open?: object[], done?: object[], open_count?: number, done_count?: number}|null} entry
- * @param {{rows: number, doneRows: number}} budget
+ * @param entry open and done tasks of the person, or null
+ * @param budget one step of the ladder
  */
-export function planWallWhoLines(entry, { rows, doneRows }) {
+export function planWallWhoLines(entry: WhoEntry | null | undefined, { rows, doneRows }: WhoBudget): WhoPlan {
   const open = Array.isArray(entry?.open) ? entry.open : [];
   const done = Array.isArray(entry?.done) ? entry.done : [];
   const openTotal = Math.max(Number(entry?.open_count) || 0, open.length);
   const doneTotal = Math.max(Number(entry?.done_count) || 0, done.length);
-  const plan = { open: [], done: [], moreOpen: 0, moreDone: 0, openTotal, doneTotal };
+  const plan: WhoPlan = { open: [], done: [], moreOpen: 0, moreDone: 0, openTotal, doneTotal };
   if (rows <= 0) return plan;
 
   // Wer nichts Offenes mehr hat, behaelt einen Haken (siehe oben).
@@ -176,16 +259,16 @@ export function planWallWhoLines(entry, { rows, doneRows }) {
  * Metern schlechter als gar keiner. Im eigenen Haushalt ist der Vorname
  * ohnehin die Antwort.
  *
- * @param {{rows: number, doneRows: number}} [budget] eine Stufe der Leiter;
- *   ohne Angabe die oberste. `fitWallWho` steigt von dort hinab.
+ * @param [budget] one step of the ladder; without it the top step.
+ *   `fitWallWho` steigt von dort hinab.
  */
-export function renderWallWho(data, model, budget = WALL_WHO_LADDER[0]) {
+export function renderWallWho(data: WallData | null | undefined, model: WallModel, budget: WhoBudget = WALL_WHO_LADDER[0]) {
   if (isSoloHousehold()) return '';
   const users = Array.isArray(data?.users) ? data.users : [];
   if (!users.length) return '';
 
-  const inProgram = new Set();
-  const otherRows = new Map();
+  const inProgram = new Set<number>();
+  const otherRows = new Map<number, WallTask[]>();
   for (const row of model.allRows) {
     // ALLE Personen der Zeile (#1828), nicht nur ihr eines Gesicht. Die
     // Aufgabenzeilen des Programms zaehlen hier nicht mit: die Zahl der
@@ -202,11 +285,11 @@ export function renderWallWho(data, model, budget = WALL_WHO_LADDER[0]) {
   // stehen deshalb als offene Zeilen VOR ihren Aufgaben, mit derselben Leiter
   // und derselben Zaehlzeile - was an Titeln steht plus „+N weitere" ist die
   // Zahl. Die Aufgabenzeilen des Programms bleiben draussen (siehe oben).
-  const tasksOf = new Map();
+  const tasksOf = new Map<number, WallTaskEntry>();
   for (const entry of Array.isArray(data?.wallTasks) ? data.wallTasks : []) {
     if (entry?.user_id != null) tasksOf.set(entry.user_id, entry);
   }
-  const entryOf = (id) => {
+  const entryOf = (id: number) => {
     const entry = tasksOf.get(id);
     const others = otherRows.get(id) ?? [];
     if (!others.length) return entry;
@@ -216,30 +299,30 @@ export function renderWallWho(data, model, budget = WALL_WHO_LADDER[0]) {
   };
   // Der Plan auf der OBERSTEN Stufe sagt, wer ueberhaupt etwas hat - die
   // Rangfolge darf sich nicht aendern, waehrend die Leiter hinabsteigt.
-  const totals = new Map(users.map((u) => [u.id, planWallWhoLines(entryOf(u.id), WALL_WHO_LADDER[0])]));
+  const totals = new Map<number, WhoPlan>(users.map((u) => [u.id, planWallWhoLines(entryOf(u.id), WALL_WHO_LADDER[0])]));
   // Die Aufgabenbilanz fuer Screenreader bleibt eine Aufgabenbilanz.
-  const taskTotals = new Map(users.map((u) => [u.id, planWallWhoLines(tasksOf.get(u.id), WALL_WHO_LADDER[0])]));
+  const taskTotals = new Map<number, WhoPlan>(users.map((u) => [u.id, planWallWhoLines(tasksOf.get(u.id), WALL_WHO_LADDER[0])]));
 
-  const ahead = (u) => totals.get(u.id).openTotal;
+  const ahead = (u: WallUser) => totals.get(u.id)!.openTotal;
 
   const onDuty = users
-    .filter((u) => inProgram.has(u.id) || totals.get(u.id).openTotal > 0 || totals.get(u.id).doneTotal > 0)
+    .filter((u) => inProgram.has(u.id) || totals.get(u.id)!.openTotal > 0 || totals.get(u.id)!.doneTotal > 0)
     // Wer am meisten vor sich hat, zuerst; bei Gleichstand die Haushaltsreihenfolge (#1644).
     .sort((a, b) => (ahead(b) - ahead(a)) || compareMembers(a, b));
 
   const shown = onDuty.slice(0, WALL_WHO_CAP);
-  const plans = new Map(shown.map((u) => [u.id, planWallWhoLines(entryOf(u.id), budget)]));
+  const plans = new Map<number, WhoPlan>(shown.map((u) => [u.id, planWallWhoLines(entryOf(u.id), budget)]));
   const withTitles = shown.some((u) => {
-    const plan = plans.get(u.id);
+    const plan = plans.get(u.id)!;
     return plan.open.length || plan.done.length || plan.moreOpen || plan.moreDone;
   });
 
   const body = shown.length
     ? `<ul class="wall-who__list${withTitles ? ' wall-who__list--tasks' : ''}">${shown.map((u) => {
         const color = u.avatar_color || AVATAR_FALLBACK_COLOR;
-        const plan = plans.get(u.id);
+        const plan = plans.get(u.id)!;
         const { doneTotal } = plan;
-        const { openTotal } = taskTotals.get(u.id);
+        const { openTotal } = taskTotals.get(u.id)!;
         const count = ahead(u);
         const mark = count > 0
           ? `<span class="wall-who__count">
@@ -303,11 +386,11 @@ export function renderWallWho(data, model, budget = WALL_WHO_LADDER[0]) {
  * Neubeginn. Alles geschieht synchron vor dem naechsten Bild - niemand sieht
  * die Zwischenstufen.
  *
- * @returns {number} die Stufe, auf der die Flaeche steht (-1: nichts zu tun)
+ * @returns the Stufe, auf der die Flaeche steht (-1: nichts zu tun)
  */
-export function fitWallWho(root, data, { now = new Date(), reset = false, isDisplay = false } = {}) {
+export function fitWallWho(root: ParentNode | null | undefined, data: WallData | null | undefined, { now = new Date(), reset = false, isDisplay = false }: { now?: Date; reset?: boolean; isDisplay?: boolean } = {}): number {
   const wall = root?.querySelector?.('.wall');
-  const overflows = () => wall.scrollHeight > (globalThis.window?.innerHeight ?? 0) + 1;
+  const overflows = () => wall!.scrollHeight > (globalThis.window?.innerHeight ?? 0) + 1;
   if (!wall?.querySelector('.wall__who')) {
     if (wall && overflows() && !wallIsStacked(wall)) shedWallProgram(wall, data, overflows, { now, isDisplay });
     return -1;
@@ -315,8 +398,8 @@ export function fitWallWho(root, data, { now = new Date(), reset = false, isDisp
   if (!reset && !overflows()) return 0;
 
   // `allRows` haengt nicht am Deckel, der Timer spielt hier also keine Rolle.
-  const model = buildTodayCockpitModel(data, [], { cap: WALL_ROW_CAP, now, groupOverdue: false, ...wallTimelineOptions(data, now) });
-  const place = (step) => {
+  const model = buildTodayCockpitModel(data, [], { cap: WALL_ROW_CAP, now, groupOverdue: false, ...(wallTimelineOptions(data, now) as CockpitOptions) });
+  const place = (step: number) => {
     const section = wall.querySelector('.wall__who');
     if (!section) return false;
     section.insertAdjacentHTML('afterend', renderWallWho(data, model, WALL_WHO_LADDER[step]));
@@ -386,19 +469,19 @@ export function fitWallWho(root, data, { now = new Date(), reset = false, isDisp
  * zwei Zeilen bleiben immer. Jeder Neuaufbau beginnt wieder beim vollen
  * Deckel. Das Telefon scrollt ohnehin und gibt nichts ab.
  *
- * @returns {number} wie viele Zeilen gewichen sind
+ * @returns wie viele Zeilen gewichen sind
  */
-export function shedWallProgram(wall, data, overflows, { now = new Date(), isDisplay = false } = {}) {
-  let section = wall.querySelector?.('.wall__program');
+export function shedWallProgram(wall: Element, data: WallData | null | undefined, overflows: () => boolean, { now = new Date(), isDisplay = false }: { now?: Date; isDisplay?: boolean } = {}): number {
+  let section: Element | null | undefined = wall.querySelector?.('.wall__program');
   if (!section) return 0;
   let rows = section.querySelectorAll('.wall-program__list > .wall-row:not(.wall-row--shopping):not(.wall-row--state)').length;
   let shed = 0;
   while (rows > 2 && overflows()) {
     rows -= 1;
-    const model = buildTodayCockpitModel(data, [], { cap: rows, now, groupOverdue: false, isDisplay, ...wallTimelineOptions(data, now) });
-    section.insertAdjacentHTML('afterend', renderWallProgram(model));
-    const next = section.nextElementSibling;
-    section.remove();
+    const model = buildTodayCockpitModel(data, [], { cap: rows, now, groupOverdue: false, isDisplay, ...(wallTimelineOptions(data, now) as CockpitOptions) });
+    section!.insertAdjacentHTML('afterend', renderWallProgram(model));
+    const next: Element | null = section!.nextElementSibling;
+    section!.remove();
     section = next;
     if (globalThis.window?.lucide && section) globalThis.window.lucide.createIcons({ el: section });
     shed += 1;
@@ -411,8 +494,8 @@ export function shedWallProgram(wall, data, overflows, { now = new Date(), isDis
  * das Telefon. Ein Hochformat-Tablett stapelt nur die Buehne und stellt „Wer"
  * und Wetter nebeneinander; es ist keine Flaeche, die scrollen soll.
  */
-function wallIsStacked(wall) {
-  const single = (selector) => {
+function wallIsStacked(wall: Element | null | undefined): boolean {
+  const single = (selector: string) => {
     const element = wall?.querySelector?.(selector);
     const columns = element ? globalThis.getComputedStyle?.(element)?.gridTemplateColumns : null;
     // Ohne Antwort (kein Layout) gilt nichts als gestapelt: der vorsichtige
@@ -431,8 +514,8 @@ function wallIsStacked(wall) {
  * Tabletts, Tastatur, Vollbild). Er haengt am Signal der Seite und faellt mit
  * ihr; pro Bild laeuft er hoechstens einmal.
  */
-export function createWallFit(win, signal) {
-  let shown = null;
+export function createWallFit(win: Window, signal: AbortSignal) {
+  let shown: { shell: ParentNode; data: WallData | null | undefined; isDisplay: boolean } | null = null;
   let frame = 0;
   win.addEventListener('resize', () => {
     if (!shown || frame) return;
@@ -446,9 +529,12 @@ export function createWallFit(win, signal) {
     shown = null;
   }, { once: true });
   return {
-    show(shell, data, { isDisplay = false } = {}) {
+    show(shell: ParentNode, data: WallData | null | undefined, { isDisplay = false }: { isDisplay?: boolean } = {}) {
       shown = { shell, data, isDisplay };
       return fitWallWho(shell, data, { isDisplay });
     },
   };
 }
+
+/** What createWallFit returns; the wall surface takes it as `fit`. */
+export type WallFit = ReturnType<typeof createWallFit>;

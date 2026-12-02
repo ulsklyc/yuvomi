@@ -15,11 +15,23 @@ const ONBOARDING_TITLE_ID = 'onboarding-step-title';
 const APP_NAME_STORAGE_KEY = 'yuvomi-app-name';
 const CUSTOMIZE_HINT_KEY = 'yuvomi-dash-customize-hint';
 
+/** A viewport rectangle as getBoundingClientRect() reports it, reduced to its edges. */
+interface OnboardingRect { left: number; top: number; right: number; bottom: number }
+type OnboardingSide = 'above' | 'below' | 'right' | 'left';
+
+interface OnboardingStep {
+  mark?: true;
+  icon?: string;
+  title: string;
+  body: string;
+  target?: () => Element | null;
+}
+
 function getAppName() {
   return localStorage.getItem(APP_NAME_STORAGE_KEY) || 'Yuvomi';
 }
 
-function getOnboardingSteps() {
+function getOnboardingSteps(): OnboardingStep[] {
   const appName = getAppName();
   // Plattform-bewusste Copy (Critique P5/Paket 3): der allererste Eindruck darf
   // keine UI beschreiben, die der Nutzer nicht sieht - Desktop mit Sidebar
@@ -45,7 +57,7 @@ function getOnboardingSteps() {
 }
 
 /** Steht das Element sichtbar im Fenster? (Ziel eines Rundgang-Schritts) */
-function isShownOnScreen(el) {
+function isShownOnScreen(el: Element | null | undefined): el is Element {
   if (!el || !el.getClientRects().length) return false;
   const r = el.getBoundingClientRect();
   return r.width > 0 && r.height > 0 && r.bottom > 0 && r.right > 0
@@ -68,23 +80,23 @@ const ONBOARDING_CARD_GAP = 16;
  *
  * Rein: Rechteck des Rings, Groesse der Karte, Fenster -> linke obere Ecke.
  *
- * @param {{ left: number, top: number, right: number, bottom: number }} spot
- * @param {{ width: number, height: number }} card
- * @param {{ width: number, height: number }} view
- * @param {number} [gap]
- * @returns {{ x: number, y: number, side: string } | null}
+ * @param spot Rechteck des Rings
+ * @param card Groesse der Karte
+ * @param view Groesse des Fensters
+ * @param [gap]
+ * @returns Ecke der Karte samt Seite, oder null (dann bleibt sie in der Mitte)
  */
-export function onboardingCardPlacement(spot, card, view, gap = ONBOARDING_CARD_GAP) {
+export function onboardingCardPlacement(spot: OnboardingRect, card: { width: number; height: number }, view: { width: number; height: number }, gap: number = ONBOARDING_CARD_GAP): { x: number; y: number; side: OnboardingSide } | null {
   const spotW = spot.right - spot.left;
   const spotH = spot.bottom - spot.top;
-  const clamp = (value, max) => Math.round(Math.max(gap, Math.min(value, max - gap)));
-  const room = {
+  const clamp = (value: number, max: number) => Math.round(Math.max(gap, Math.min(value, max - gap)));
+  const room: Record<OnboardingSide, boolean> = {
     above: spot.top - gap * 2 >= card.height,
     below: view.height - spot.bottom - gap * 2 >= card.height,
     right: view.width - spot.right - gap * 2 >= card.width,
     left: spot.left - gap * 2 >= card.width,
   };
-  const order = spotH > spotW ? ['right', 'left', 'below', 'above'] : ['above', 'below', 'right', 'left'];
+  const order: OnboardingSide[] = spotH > spotW ? ['right', 'left', 'below', 'above'] : ['above', 'below', 'right', 'left'];
   const side = order.find((name) => room[name]);
   if (!side) return null;
   if (side === 'above' || side === 'below') {
@@ -101,12 +113,12 @@ export function onboardingCardPlacement(spot, card, view, gap = ONBOARDING_CARD_
   };
 }
 
-export function showOnboarding(appContainer, onDone) {
+export function showOnboarding(appContainer: HTMLElement, onDone?: () => void) {
   const steps = getOnboardingSteps();
   let current = 0;
 
   // Fokus vor dem Dialog merken, um ihn beim Schließen zurückzugeben.
-  const previouslyFocused = document.activeElement;
+  const previouslyFocused = document.activeElement as HTMLElement | null;
 
   const overlay = document.createElement('div');
   overlay.className = 'onboarding-overlay';
@@ -119,13 +131,13 @@ export function showOnboarding(appContainer, onDone) {
   // sich also selbst benennen.
   overlay.setAttribute('aria-labelledby', ONBOARDING_TITLE_ID);
 
-  const onKeydown = (event) => {
+  const onKeydown = (event: KeyboardEvent) => {
     if (event.key === 'Escape') { finish(); return; }
     if (event.key !== 'Tab') return;
     // Fokus-Trap (WCAG 2.4.3/2.1.2): der Erststart-Dialog darf den Fokus nicht
     // auf die verdeckte Seite dahinter entlassen. Fokussierbare Elemente je
     // Tab-Druck neu ermitteln, da fillStep() den Karteninhalt austauscht.
-    const focusables = overlay.querySelectorAll(
+    const focusables = overlay.querySelectorAll<HTMLElement>(
       'button, [href], input, [tabindex]:not([tabindex="-1"])',
     );
     if (!focusables.length) return;
@@ -189,7 +201,7 @@ export function showOnboarding(appContainer, onDone) {
    * wie der Ring (FLIP ueber transform, --duration-lg), unter reduzierter
    * Bewegung springt er. Ohne Ziel steht sie wieder, wie das Overlay sie
    * stellt (Mitte, mobil oben). */
-  function placeCard(spotRect) {
+  function placeCard(spotRect: OnboardingRect | null) {
     const before = card.getBoundingClientRect();
     const place = spotRect && onboardingCardPlacement(
       spotRect,
@@ -236,7 +248,7 @@ export function showOnboarding(appContainer, onDone) {
     const isLast = current === steps.length - 1;
     stepEl.replaceChildren();
 
-    let icon;
+    let icon: HTMLElement;
     if (step.mark) {
       icon = document.createElement('span');
       icon.className = 'onboarding-mark';
@@ -244,7 +256,7 @@ export function showOnboarding(appContainer, onDone) {
       icon.insertAdjacentHTML('beforeend', brandMarkSvg());
     } else {
       icon = document.createElement('i');
-      icon.dataset.lucide = step.icon;
+      icon.dataset.lucide = step.icon!;
       icon.className = 'onboarding-icon';
       icon.setAttribute('aria-hidden', 'true');
     }
@@ -293,7 +305,7 @@ export function showOnboarding(appContainer, onDone) {
       current++;
       // Der Fokus geht an den NEUEN Hauptknopf (der alte ist mit dem Schritt
       // gegangen) - synchron nach dem Tausch, die Blende sperrt nichts.
-      let next = null;
+      let next: HTMLButtonElement | null = null;
       swapContent(stepEl, () => { next = fillStep(); }, { direction: 1 });
       focusStep(next);
     });
@@ -308,7 +320,7 @@ export function showOnboarding(appContainer, onDone) {
     backBtn.textContent = t('common.back');
     backBtn.addEventListener('click', () => {
       current--;
-      let next = null;
+      let next: HTMLButtonElement | null = null;
       swapContent(stepEl, () => { next = fillStep(); }, { direction: -1 });
       focusStep(next);
     });
@@ -335,10 +347,10 @@ export function showOnboarding(appContainer, onDone) {
    * nach Tastatur der Hauptknopf mit Ring, nach Zeiger oder auf einem
    * Touchgeraet ohne Eingabe der Titel des Schritts (`tabindex=-1`, ohne
    * Ring) - der Fokus bleibt in der Karte, und Tab fuehrt zu den Knoepfen. */
-  function focusStep(button) {
+  function focusStep(button: HTMLElement | null) {
     const touch = window.matchMedia?.('(hover: none) and (pointer: coarse)').matches === true;
     if (lastInputWasKeyboard() && !touch) { button?.focus(); return; }
-    stepEl.querySelector('.onboarding-title')?.focus({ preventScroll: true });
+    stepEl.querySelector<HTMLElement>('.onboarding-title')?.focus({ preventScroll: true });
   }
 
   let finished = false;
@@ -376,7 +388,7 @@ export function showOnboarding(appContainer, onDone) {
   // Die Seite hinter dem Rundgang ist gesperrt, solange er laeuft
   // (utils/background-inert.js); finish() gibt sie vor dem Fokus frei.
   const releaseBackground = inertOutside(overlay);
-  setTimeout(() => focusStep(stepEl.querySelector('.btn--primary')), 50);
+  setTimeout(() => focusStep(stepEl.querySelector<HTMLElement>('.btn--primary')), 50);
   // Die Zurueck-Geste beendet die Einfuehrung, statt hinter ihr zu navigieren
   // (#871). `finish()` ist der EINE Weg hinaus und merkt sich das auch.
   attachOverlay(overlay, finish);
@@ -385,7 +397,7 @@ export function showOnboarding(appContainer, onDone) {
 // Einmaliger, zurückhaltender Hinweis auf den „Anpassen"-Einstieg: Da vier Widgets
 // standardmäßig hinter dem Cockpit ausgeblendet sind, macht ein sanfter Puls beim
 // Erststart sichtbar, wo sie sich wieder einblenden lassen. Danach nie wieder.
-export function maybeHintCustomize(container) {
+export function maybeHintCustomize(container: ParentNode) {
   if (localStorage.getItem(CUSTOMIZE_HINT_KEY)) return;
   // Mobil steht der Einstieg im Menue (R19) - der Hinweis gehoert dem
   // sichtbaren Knopf.

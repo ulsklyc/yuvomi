@@ -6,19 +6,51 @@ import { TILE_PARTS, emptySpanAttrs, tileSpanAttrs } from './tile-grid.ts';
 import { widgetEmptyHtml, widgetHeader } from './tile-parts.ts';
 import { WEATHER_ICON_BASE } from './tiles/shopping.ts';
 
+/** Temperature units the provider answers in. */
+export type WeatherUnits = 'metric' | 'imperial' | 'standard';
+
+/** The current-conditions block of the weather payload. */
+export interface WeatherCurrent {
+  icon: string;
+  desc: string;
+  temp: number | null;
+  feels_like: number | null;
+  humidity: number | null;
+  wind_speed: number | null;
+}
+
+/** One forecast day; a temperature is null when the provider does not report it. */
+export interface WeatherDay {
+  date: string;
+  icon: string;
+  desc: string;
+  temp_max: number | null;
+  temp_min: number | null;
+}
+
+/** The `weather` block of `/dashboard` (same shape as `/weather`), only the fields read here. */
+export interface WeatherData {
+  provider: string;
+  units: WeatherUnits;
+  city?: string | null;
+  current: WeatherCurrent;
+  forecast: WeatherDay[];
+  today?: { date?: string; temp_max?: number | null; temp_min?: number | null };
+}
+
 // Geteilte Wetter-Bausteine für Karte UND Masthead-Zeile: Open-Meteo liefert
 // Lucide-Icon-Namen + wmo.*-i18n-Keys; OWM (Legacy) liefert OWM-Icon-Codes
 // (via /icon-Proxy) + bereits lokalisierten Beschreibungstext. OWM-Legacy kann
 // zudem 'standard' (Kelvin) liefern; Open-Meteo nur metric/imperial.
-export function weatherUnitSymbol(units) {
+export function weatherUnitSymbol(units: WeatherUnits): string {
   return units === 'imperial' ? '°F' : units === 'standard' ? 'K' : '°C';
 }
 
-export function weatherDescText(weather, desc) {
+export function weatherDescText(weather: WeatherData | null | undefined, desc: string): string {
   return weather?.provider === 'open-meteo' ? t(desc) : desc;
 }
 
-export function weatherIconHtml(weather, icon, cls, size, desc) {
+export function weatherIconHtml(weather: WeatherData | null | undefined, icon: string, cls: string, size: number, desc: string): string {
   if (weather?.provider === 'open-meteo') {
     return `<i data-lucide="${esc(icon)}" class="${cls}" aria-hidden="true"></i>`;
   }
@@ -40,7 +72,7 @@ export function weatherIconHtml(weather, icon, cls, size, desc) {
  * Ein unbekannter Schlüssel liefert bewusst `null`: das Widget fällt dann auf
  * seinen bisherigen Modulton zurück, statt eine falsche Lage zu behaupten.
  */
-export function weatherToneKey(icon) {
+export function weatherToneKey(icon: string): string | null {
   const key = String(icon || '');
   if (/^\d{2}[dn]$/.test(key)) {
     const code = key.slice(0, 2);
@@ -62,7 +94,7 @@ export function weatherToneKey(icon) {
   return null;
 }
 
-export function weatherToneAttr(icon) {
+export function weatherToneAttr(icon: string): string {
   const tone = weatherToneKey(icon);
   return tone ? ` data-weather-tone="${tone}"` : '';
 }
@@ -84,7 +116,7 @@ export function weatherToneAttr(icon) {
  * danach). Ändert Lucide seinen Aufbau, greift die Regel nicht mehr und die
  * Glyphe steht still - der schlechtestmögliche Ausgang ist kein Defekt.
  */
-export function weatherMotionAttr(icon) {
+export function weatherMotionAttr(icon: string): string {
   const key = String(icon || '');
   const owm = /^(\d{2})([dn])$/.exec(key);
   const code = owm?.[1];
@@ -94,7 +126,7 @@ export function weatherMotionAttr(icon) {
   // Lucide-Namen kommt es nie.
   if (key === 'sun') return ' data-weather-motion="rays"';
   if (key === 'moon') return '';
-  if (code === '01') return owm[2] === 'n' ? '' : ' data-weather-motion="rays"';
+  if (code === '01') return owm![2] === 'n' ? '' : ' data-weather-motion="rays"';
   if (key === 'cloud-rain' || key === 'cloud-drizzle' || key === 'cloud-snow'
       || code === '09' || code === '10' || code === '13') {
     return ' data-weather-motion="fall"';
@@ -117,7 +149,7 @@ export function weatherMotionAttr(icon) {
  * als die Zahl daneben.
  */
 const WEATHER_BANDS = ['icy', 'cold', 'mild', 'warm', 'hot'];
-const WEATHER_BAND_EDGES = {
+const WEATHER_BAND_EDGES: Record<WeatherUnits, number[]> = {
   metric:   [0, 10, 20, 28],
   imperial: [32, 50, 68, 82],
   standard: [273, 283, 293, 301],
@@ -129,13 +161,13 @@ const WEATHER_BAND_EDGES = {
  * „0 Grad, also kalt" geworden. Ein Test hat genau das gefunden. Die 0 selbst
  * muss durch: sie ist der haeufigste Winterwert.
  */
-function weatherNumber(value) {
+function weatherNumber(value: unknown): number | null {
   if (value === null || value === undefined || value === '') return null;
   const num = Number(value);
   return Number.isFinite(num) ? num : null;
 }
 
-export function weatherTempBand(temp, units) {
+export function weatherTempBand(temp: unknown, units: WeatherUnits): string | null {
   const value = weatherNumber(temp);
   if (value === null) return null;
   const edges = WEATHER_BAND_EDGES[units] || WEATHER_BAND_EDGES.metric;
@@ -148,7 +180,7 @@ export function weatherTempBand(temp, units) {
 // (Apple-Today-Muster) statt einer eigenen Karte - die Karte bleibt als Opt-in
 // für Wandtablets im Anpassen-Tray. Kein Echo: ist die Karte sichtbar, reicht
 // der Aufrufer kein weather herein und die Zeile entfällt.
-export function mastheadWeatherHtml(weather, { card = false } = {}) {
+export function mastheadWeatherHtml(weather: WeatherData | null | undefined, { card = false }: { card?: boolean } = {}): string {
   if (!weather?.current) return '';
   const desc = weatherDescText(weather, weather.current.desc);
   // AUCH NEBEN DER KARTE (R19 mobil, seit R24 E7 in jeder Breite): die
@@ -174,12 +206,12 @@ export function mastheadWeatherHtml(weather, { card = false } = {}) {
  * Provider. Fehlt die Angabe, bleibt es beim Wochentag - lieber kein „Heute" als
  * ein falsches.
  */
-function weatherIsToday(weather, dateKey) {
+function weatherIsToday(weather: WeatherData | null | undefined, dateKey: string): boolean {
   const ref = weather?.today?.date;
   return Boolean(ref) && dateKey === ref;
 }
 
-export function weatherDayLabel(weather, dateKey) {
+export function weatherDayLabel(weather: WeatherData | null | undefined, dateKey: string): string {
   if (weatherIsToday(weather, dateKey)) return t('common.today');
   return new Intl.DateTimeFormat(getLocale(), { weekday: 'short' })
     .format(new Date(`${dateKey}T12:00:00`));
@@ -191,7 +223,7 @@ export function weatherDayLabel(weather, dateKey) {
  * Hauptblock heute IST - ohne sie trug die Karte fuer jeden Folgetag eine
  * Spanne, fuer heute aber nur den Momentanwert (#851).
  */
-export function weatherTodayRange(weather, cls) {
+export function weatherTodayRange(weather: WeatherData | null | undefined, cls: string): string {
   const hi = weatherNumber(weather?.today?.temp_max);
   const lo = weatherNumber(weather?.today?.temp_min);
   if (hi === null || lo === null) return '';
@@ -221,7 +253,7 @@ export function weatherTodayRange(weather, cls) {
  */
 const WEATHER_SPAN_MIN = 0.14;
 
-export function weatherSpanModel(forecast) {
+export function weatherSpanModel(forecast: WeatherDay[] | null | undefined) {
   const days = Array.isArray(forecast) ? forecast : [];
   const values = days.flatMap((d) => [weatherNumber(d.temp_min), weatherNumber(d.temp_max)])
     .filter((v) => v !== null);
@@ -229,7 +261,7 @@ export function weatherSpanModel(forecast) {
   const lo = Math.min(...values);
   const hi = Math.max(...values);
   const span = hi - lo;
-  return (d) => {
+  return (d: WeatherDay) => {
     const min = weatherNumber(d.temp_min);
     const max = weatherNumber(d.temp_max);
     if (min === null || max === null) return null;
@@ -256,18 +288,18 @@ function weatherRefreshButton() {
       </button>`;
 }
 
-export function renderWeatherWidget(weather, size = '2x1') {
+export function renderWeatherWidget(weather: WeatherData | null, size = '2x1') {
   if (!weather) return '';
   // Jetzt-Block mit oder ohne Vorhersage daneben/darunter - eine Hoehe je Groesse.
-  const span = tileSpanAttrs((s) => ({ body: TILE_PARTS.weather[nearestPreset(s)] ?? TILE_PARTS.weather['2x1'] }), size);
+  const span = tileSpanAttrs((s: string) => ({ body: TILE_PARTS.weather[nearestPreset(s) as keyof typeof TILE_PARTS.weather] ?? TILE_PARTS.weather['2x1'] }), size);
 
   const { city, current, forecast, units } = weather;
 
   const unitSymbol = weatherUnitSymbol(units);
   const windUnit   = units === 'imperial' ? 'mph' : 'km/h';
 
-  const descText = (desc) => weatherDescText(weather, desc);
-  const iconHtml = (icon, cls, size, desc) => weatherIconHtml(weather, icon, cls, size, desc);
+  const descText = (desc: string) => weatherDescText(weather, desc);
+  const iconHtml = (icon: string, cls: string, size: number, desc: string) => weatherIconHtml(weather, icon, cls, size, desc);
 
   const spanOf = weatherSpanModel(forecast);
 
@@ -296,7 +328,7 @@ export function renderWeatherWidget(weather, size = '2x1') {
 
   return `
     <div class="widget widget--weather weather-widget" id="weather-widget"${span}${weatherToneAttr(current.icon)}${weatherMotionAttr(current.icon)}>
-      ${widgetHeader('weather', t('dashboard.weather'), null, null, null, 'dashboard', { action: weatherRefreshButton() })}
+      ${widgetHeader('weather', t('dashboard.weather'), null, null, null, 'dashboard' as never, { action: weatherRefreshButton() })}
       <div class="weather-widget__inner">
         <div class="weather-widget__main">
           <div class="weather-widget__left">
@@ -324,7 +356,7 @@ export function renderWeatherWidget(weather, size = '2x1') {
 export function renderWeatherUnavailable(size = '2x1') {
   return `
     <div class="widget widget--weather weather-widget weather-widget--unavailable" id="weather-widget"${emptySpanAttrs(size)}>
-      ${widgetHeader('weather', t('dashboard.weather'), null, null, null, 'dashboard', { action: weatherRefreshButton() })}
+      ${widgetHeader('weather', t('dashboard.weather'), null, null, null, 'dashboard' as never, { action: weatherRefreshButton() })}
       ${widgetEmptyHtml(t('dashboard.weatherUnavailable'))}
     </div>`;
 }
@@ -334,10 +366,14 @@ export function renderWeatherUnavailable(size = '2x1') {
 // --------------------------------------------------------
 
 // Dependencies injiziert, damit die Funktion ohne DOM/`navigator`-Globals testbar ist.
-export async function maybeUpdateAutoLocation({ autoLocateEnabled, geolocation, putPreferences }) {
+export async function maybeUpdateAutoLocation({ autoLocateEnabled, geolocation, putPreferences }: {
+  autoLocateEnabled: boolean;
+  geolocation: Geolocation | null | undefined;
+  putPreferences: (prefs: { weather_user: { lat: string; lon: string; city: null } }) => Promise<unknown>;
+}): Promise<boolean> {
   if (!autoLocateEnabled || !geolocation) return false;
   try {
-    const position = await new Promise((resolve, reject) => {
+    const position = await new Promise<GeolocationPosition>((resolve, reject) => {
       geolocation.getCurrentPosition(resolve, reject, { enableHighAccuracy: true, timeout: 8000 });
     });
     await putPreferences({
@@ -360,8 +396,8 @@ export async function maybeUpdateAutoLocation({ autoLocateEnabled, geolocation, 
 // ein ueberholter Aufbau haengte seinen Klick damit an den Controller des
 // neueren, und der Rauchtest im Browser fand den Zugriff als ReferenceError,
 // nachdem das Feld aus render() verschwunden war. Der Aufrufer reicht es herein.
-export function wireWeatherRefresh(container, onUpdated = null, signal) {
-  const refreshBtn = container.querySelector('#weather-refresh-btn');
+export function wireWeatherRefresh(container: ParentNode, onUpdated: ((weather: WeatherData) => void) | null = null, signal: AbortSignal) {
+  const refreshBtn = container.querySelector<HTMLButtonElement>('#weather-refresh-btn');
   if (!refreshBtn) return;
   const doWeatherRefresh = async () => {
     refreshBtn.disabled = true;

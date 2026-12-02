@@ -9,7 +9,9 @@ import { announceDashboard, captureRebuildFocus, restoreFocusAfterRebuild } from
 import { overviewState } from '../state.ts';
 import { buildTodayCockpitModel, wallTimelineOptions } from '../today/cockpit-model.ts';
 import { renderWallProgram, renderWallWho } from './program.ts';
+import type { CockpitOptions, WallData, WallFit } from './program.ts';
 import { weatherDayLabel, weatherDescText, weatherIconHtml, weatherMotionAttr, weatherTodayRange, weatherToneAttr, weatherUnitSymbol } from '../weather.ts';
+import type { WeatherData } from '../weather.ts';
 import { setHtml } from '../widgets.ts';
 
 /* DIE WAND HAELT DEN EINEN HISTORY-MARKER (#1559). Zurueck beendete sie nicht:
@@ -27,8 +29,8 @@ import { setHtml } from '../widgets.ts';
  * `force` (Navigation, Sitzungsende) gibt nur den Marker frei, der Modus BLEIBT
  * gemerkt: wer per Kurzbefehl woandershin geht, hat die Wand nicht abbestellt.
  * Sie gilt ohnehin nur auf `/` (isWallRoute). */
-let _wallOverlay = null;
-let _wallLeave = null;
+let _wallOverlay: number | null = null;
+let _wallLeave: (() => void) | null = null;
 
 /* WOHIN DER FOKUS NACH DEM MODUSWECHSEL GEHT (R20, Re-Critique 2026-10-17 A1
  * P2-6). Start und Ausstieg bauen die ganze Seite neu (`rerender`), und danach
@@ -41,13 +43,18 @@ let _wallLeave = null;
  *   'leave' -> der Knopf, der die Wand wieder oeffnet (am Finger das Menue).
  * Einmal gelesen, dann vergessen. */
 
-export function takeWallFocusIntent(kind) {
-  if (overviewState.wallFocusIntent !== kind) return false;
-  overviewState.wallFocusIntent = null;
+type WallFocusIntent = 'enter' | 'leave';
+// overviewState (state.ts) types `wallFocusIntent` as a bare null, so this
+// module reads and writes it through a view that names the real values.
+type WallFocusView = { wallFocusIntent: WallFocusIntent | null };
+
+export function takeWallFocusIntent(kind: WallFocusIntent) {
+  if ((overviewState as WallFocusView).wallFocusIntent !== kind) return false;
+  (overviewState as WallFocusView).wallFocusIntent = null;
   return true;
 }
 
-function holdWallMarker(leave) {
+function holdWallMarker(leave: () => void) {
   _wallLeave = leave;
   if (_wallOverlay !== null && isOverlayOpen(_wallOverlay)) return;
   _wallOverlay = pushOverlay(({ force }) => {
@@ -70,7 +77,7 @@ export function releaseWallMarker() {
  * Einpassen stand zuerst als lose Zeile in `rebuildDashboard`, und kein Test
  * merkte, wenn sie fehlte.
  */
-export function rebuildWall(container, shell, { data, weather, failed, updatedAt, rerender, signal, fit, screensaverEnabled = false, isDisplay = false }) {
+export function rebuildWall(container: ParentNode, shell: HTMLElement, { data, weather, failed, updatedAt, rerender, signal, fit, screensaverEnabled = false, isDisplay = false }: { data: WallData | null; weather: WeatherData | null | undefined; failed?: boolean; updatedAt?: Date | null; rerender: () => void; signal: AbortSignal; fit: WallFit; screensaverEnabled?: boolean; isDisplay?: boolean }) {
   // Der stille Neuaufbau (Minutentakt, Timer) nimmt den Fokus mit, statt ihn
   // auf <body> fallen zu lassen - dasselbe Paar wie in rebuildDashboard.
   const doc = globalThis.document;
@@ -89,7 +96,7 @@ export function rebuildWall(container, shell, { data, weather, failed, updatedAt
  * ohne den Aktualisieren-Knopf: den drueckt am Wandtablet niemand, und ein
  * Bedienelement in einer reinen Anzeige waere ein falsches Versprechen.
  */
-export function renderWallWeather(weather) {
+export function renderWallWeather(weather: WeatherData | null | undefined) {
   if (!weather?.current) return '';
   const { city, current, forecast, units } = weather;
   const desc = weatherDescText(weather, current.desc);
@@ -156,7 +163,7 @@ function renderWallError() {
  * sollte, keinen Timer startet, weckt der erste Zeiger auf eine schlafende
  * Wand dort nur (wall-timer.js).
  */
-export function renderWallSurface(data, weather, { failed = false, loading = false, updatedAt = null, now = new Date(), screensaverEnabled = false, isDisplay = false } = {}) {
+export function renderWallSurface(data: WallData | null, weather: WeatherData | null | undefined, { failed = false, loading = false, updatedAt = null, now = new Date(), screensaverEnabled = false, isDisplay = false }: { failed?: boolean; loading?: boolean; updatedAt?: Date | null; now?: Date; screensaverEnabled?: boolean; isDisplay?: boolean } = {}) {
   // Der Kuechentimer (#844). Er wird auch im Lade- und Fehlerzustand gebaut: er
   // haengt an nichts, was geladen werden koennte, und ein laufender Timer, der
   // beim naechsten Netzfehler verschwaende, waere schlimmer als gar keiner.
@@ -168,7 +175,7 @@ export function renderWallSurface(data, weather, { failed = false, loading = fal
   // weniger, und „+N weitere" zaehlt sie mit. Der Start und das Ende rufen
   // ohnehin `rerender()` (wall-timer.js), der Deckel folgt also von selbst.
   const cap = timer.display ? WALL_ROW_CAP - 1 : WALL_ROW_CAP;
-  const model = failed || loading ? null : buildTodayCockpitModel(data, [], { cap, now, groupOverdue: false, isDisplay, ...wallTimelineOptions(data, now) });
+  const model = failed || loading ? null : buildTodayCockpitModel(data, [], { cap, now, groupOverdue: false, isDisplay, ...(wallTimelineOptions(data, now) as CockpitOptions) });
 
   let main;
   if (failed) {
@@ -176,9 +183,9 @@ export function renderWallSurface(data, weather, { failed = false, loading = fal
   } else if (loading) {
     main = '<div class="wall__loading" aria-hidden="true"></div>';
   } else {
-    const aside = `${renderWallWho(data, model)}${renderWallWeather(weather)}`;
+    const aside = `${renderWallWho(data, model!)}${renderWallWeather(weather)}`;
     main = `
-      ${renderWallProgram(model)}
+      ${renderWallProgram(model!)}
       ${aside ? `<div class="wall__aside">${aside}</div>` : ''}`;
   }
 
@@ -217,20 +224,20 @@ export function renderWallSurface(data, weather, { failed = false, loading = fal
  * Das Wecken haengt an den Ereignissen, die auch der Screensaver hoert - es
  * verbraucht sie aber nicht, sondern setzt nur ein Attribut.
  */
-function wireWallSurface(container, rerender, signal) {
-  const wall = container.querySelector('.wall');
+function wireWallSurface(container: ParentNode, rerender: () => void, signal: AbortSignal) {
+  const wall = container.querySelector<HTMLElement>('.wall');
   if (!wall) return;
 
-  let awakeTimer = null;
+  let awakeTimer: number | null = null;
   const wake = () => {
     wall.setAttribute('data-wall-awake', '');
-    clearTimeout(awakeTimer);
+    clearTimeout(awakeTimer!);
     awakeTimer = setTimeout(() => wall.removeAttribute('data-wall-awake'), WALL_AWAKE_MS);
   };
   for (const type of ['pointerdown', 'pointermove', 'keydown']) {
     window.addEventListener(type, wake, { passive: true, signal });
   }
-  signal.addEventListener('abort', () => clearTimeout(awakeTimer));
+  signal.addEventListener('abort', () => clearTimeout(awakeTimer!));
 
   wireWallTimer(wall, rerender, signal, { announce: announceDashboard });
 
@@ -252,11 +259,11 @@ function wireWallSurface(container, rerender, signal) {
  * der Container selbst bleibt. So ueberlebt die eine Verdrahtung beide Renders,
  * und es braucht keinen zweiten Aufruf, der Escape ein zweites Mal registrierte.
  */
-export function wireWallExit(container, rerender, signal) {
+export function wireWallExit(container: HTMLElement, rerender: () => void, signal: AbortSignal) {
   const leave = () => {
     releaseWallMarker();
     exitWallMode();
-    overviewState.wallFocusIntent = 'leave';
+    (overviewState as WallFocusView).wallFocusIntent = 'leave';
     // Der Toast sagt, WO der Weg zurueck liegt - wer versehentlich aussteigt,
     // soll nicht suchen muessen. Der Name kommt aus dem Schluessel des Knopfes
     // statt aus dem Satz: sonst driftet die Wegbeschreibung, sobald der Knopf
@@ -273,10 +280,10 @@ export function wireWallExit(container, rerender, signal) {
     rerender();
   };
 
-  container.addEventListener('click', (event) => {
-    if (event.target.closest('#wall-exit')) leave();
+  container.addEventListener('click', (event: MouseEvent) => {
+    if ((event.target as Element).closest('#wall-exit')) leave();
   }, { signal });
-  window.addEventListener('keydown', (event) => {
+  window.addEventListener('keydown', (event: KeyboardEvent) => {
     if (event.key === 'Escape') leave();
   }, { signal });
   // Der dritte Weg hinaus: Zurueck (#1559). Er schliesst die Wand wie ein

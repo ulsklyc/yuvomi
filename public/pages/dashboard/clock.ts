@@ -23,7 +23,7 @@ function clockWidgetParts(now = new Date()) {
   const f = nowFields(now);
   const weekday = new Intl.DateTimeFormat(getLocale(), {
     weekday: 'long', timeZone: 'UTC',
-  }).format(zonedUTCProxy(now));
+  }).format(zonedUTCProxy(now)!);
   return {
     time: formatTime(now),
     date: `${weekday}, ${formatDate(now)}`,
@@ -32,12 +32,12 @@ function clockWidgetParts(now = new Date()) {
 }
 
 /**
- * @param {{wall?: boolean}} [options] `wall` nimmt der Uhr die Kachel: im
+ * @param [options] `wall` nimmt der Uhr die Kachel: im
  *   Wand-Modus ist sie keine Kachel im Raster, sondern der Anker der Flaeche.
  *   Ihre IDs bleiben dieselben - der Minutentakt (`updateClockWidget`) findet
  *   sie so in beiden Zustaenden, statt ein zweites Mal geschrieben zu werden.
  */
-export function renderClockWidget({ wall = false, size = '2x1' } = {}) {
+export function renderClockWidget({ wall = false, size = '2x1' }: { wall?: boolean; size?: string } = {}) {
   const { time, date, machineTime } = clockWidgetParts();
   const cls = wall ? 'clock-widget clock-widget--wall' : 'widget widget--clock clock-widget';
   // SPERRZONE FUER MELDUNGEN, NUR AN DER WAND (#1917): dort steht der Stapel
@@ -58,10 +58,10 @@ export function renderClockWidget({ wall = false, size = '2x1' } = {}) {
     return `<div class="${cls}" id="clock-widget">${body}</div>`;
   }
   // Die Ziffern wachsen mit der Hoehe der Groesse (dashboard.css, --clock-time-max).
-  const span = tileSpanAttrs((s) => ({ body: TILE_PARTS.clock[nearestPreset(s)] ?? TILE_PARTS.clock['2x1'] }), size);
+  const span = tileSpanAttrs((s: string) => ({ body: TILE_PARTS.clock[nearestPreset(s) as keyof typeof TILE_PARTS.clock] ?? TILE_PARTS.clock['2x1'] }), size);
   return `
     <div class="${cls}" id="clock-widget"${span}>
-      ${widgetHeader('clock', t('dashboard.clock'), null, null, null, 'dashboard')}
+      ${widgetHeader('clock', t('dashboard.clock'), null, null, null, 'dashboard' as never)}
       <div class="widget__body clock-widget__body">${body}</div>
     </div>`;
 }
@@ -76,7 +76,7 @@ export function renderClockWidget({ wall = false, size = '2x1' } = {}) {
  * Raster wird beim Anpassen neu aufgebaut, und ein Tick, der die Elemente nicht
  * findet, kostet nichts - eine Anmeldung an jeden Umbau dagegen schon.
  */
-export function updateClockWidget(container) {
+export function updateClockWidget(container: ParentNode) {
   const timeEl = container.querySelector('#clock-widget-time');
   if (!timeEl) return;
   const { time, date, machineTime } = clockWidgetParts();
@@ -86,8 +86,8 @@ export function updateClockWidget(container) {
   if (dateEl) dateEl.textContent = date;
 }
 
-export function startClockTicker(container, signal, onTick = null) {
-  let timerId = null;
+export function startClockTicker(container: ParentNode, signal: AbortSignal, onTick: (() => void) | null = null) {
+  let timerId: number | null = null;
 
   const tick = () => {
     updateClockWidget(container);
@@ -102,7 +102,7 @@ export function startClockTicker(container, signal, onTick = null) {
   };
 
   schedule();
-  signal.addEventListener('abort', () => clearTimeout(timerId));
+  signal.addEventListener('abort', () => clearTimeout(timerId!));
 }
 
 // --------------------------------------------------------
