@@ -34,7 +34,7 @@ import {
 // --------------------------------------------------------
 
 /** Kommentare einer Aufgabe, ältester zuerst - eine Unterhaltung liest sich vorwärts. */
-function loadTaskComments(taskId) {
+function loadTaskComments(taskId: number) {
   return db.get().prepare(`
     SELECT c.id, c.task_id, c.user_id, c.comment, c.created_at, c.updated_at,
            u.display_name AS author_name, u.avatar_color AS author_color
@@ -52,7 +52,7 @@ function loadTaskComments(taskId) {
  * kein Weg, jemandem den Titel einer privaten Aufgabe zuzustellen. Sich selbst
  * zu erwähnen löst nichts aus.
  */
-function notifyMentions(task, comment, authorId, previousComment = '') {
+function notifyMentions(task: any, comment: string, authorId: any, previousComment: string = '') {
   // DIESELBE Personenliste, die `meta/options` an den Browser gibt: dort sind
   // Haushaltshilfen ausgenommen, und der Client hebt deshalb nur diese Namen
   // hervor. Ohne den Ausschluss haette der Server jemanden benachrichtigt, den
@@ -70,7 +70,7 @@ function notifyMentions(task, comment, authorId, previousComment = '') {
     .filter((id) => id !== authorId && !schon.includes(id));
   if (!ids.length) return;
 
-  const author = users.find((u) => u.id === authorId)?.display_name || '';
+  const author = users.find((u: any) => u.id === authorId)?.display_name || '';
   for (const id of ids) {
     if (!findVisibleTask(task.id, id)) continue;
     // Die Sichtbarkeit der Zeile ist nicht die einzige Huerde: wem das
@@ -104,7 +104,7 @@ const COMMENT_GONE = { error: 'Comment not found.', code: 404, reason: 'tasks_co
 
 const COMMENT_NOT_YOURS = { error: 'Not authorized.', code: 403 };
 
-function commentForWrite(req, { allowAdmin = false } = {}) {
+function commentForWrite(req: any, { allowAdmin = false }: { allowAdmin?: boolean } = {}) {
   const me = req.authUserId || req.session.userId;
   const found = findVisibleTask(pathId(req), me);
   if (!found) return { refusal: COMMENT_TASK_GONE };
@@ -123,7 +123,7 @@ function commentForWrite(req, { allowAdmin = false } = {}) {
 
 export function registerCommentRoutes(router: any) {
   // GET /api/v1/tasks/:id/comments → { data: Comment[] }
-  router.get('/:id/comments', validateRequest(), (req, res) => {
+  router.get('/:id/comments', validateRequest(), (req: any, res: any) => {
     // A paired display reads the comments under the wall rule (taskReader).
     const task = findReadableTask(pathId(req), taskReader(req));
     if (!task) return res.status(404).json({ error: 'Task not found.', code: 404, reason: 'tasks_task_not_found' });
@@ -131,7 +131,7 @@ export function registerCommentRoutes(router: any) {
   });
 
   // POST /api/v1/tasks/:id/comments  Body: { comment }
-  router.post('/:id/comments', validateRequest(), (req, res) => {
+  router.post('/:id/comments', validateRequest(), (req: any, res: any) => {
     const me = req.authUserId || req.session.userId;
     const task = db.get().prepare(`
     SELECT t.id, t.title FROM tasks t
@@ -158,7 +158,7 @@ export function registerCommentRoutes(router: any) {
   });
 
   // PATCH /api/v1/tasks/:id/comments/:commentId  Body: { comment }
-  router.patch('/:id/comments/:commentId', validateRequest(), (req, res) => {
+  router.patch('/:id/comments/:commentId', validateRequest(), (req: any, res: any) => {
     const found = commentForWrite(req);
     if (found.refusal) return res.status(found.refusal.code).json(found.refusal);
 
@@ -184,7 +184,7 @@ export function registerCommentRoutes(router: any) {
   });
 
   // DELETE /api/v1/tasks/:id/comments/:commentId
-  router.delete('/:id/comments/:commentId', validateRequest(), (req, res) => {
+  router.delete('/:id/comments/:commentId', validateRequest(), (req: any, res: any) => {
     const found = commentForWrite(req, { allowAdmin: true });
     if (found.refusal) return res.status(found.refusal.code).json(found.refusal);
     db.get().prepare('DELETE FROM task_comments WHERE id = ?').run(found.row.id);

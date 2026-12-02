@@ -34,7 +34,7 @@ import {
 const REBASE_EXCLUDED_STATUS = 'done';
 
 /** Nicht erledigte Hauptaufgaben, die exakt auf einem Punktwert stehen. */
-function countRebasableTasks(points) {
+function countRebasableTasks(points: number) {
   return db.get().prepare(`
     SELECT COUNT(*) AS n FROM tasks
     WHERE points = ? AND parent_task_id IS NULL AND status != ?
@@ -58,7 +58,7 @@ export function registerFeedRoutes(router: any) {
   // Aufgabe dorthin zu schieben hieße, sie als Einkaufsposten zurückzubekommen.
   // Muss wie /categories vor den /:id-Routen stehen, sonst matcht „sync-targets" als :id.
   // --------------------------------------------------------
-  router.get('/sync-targets', validateRequest(), (req, res) => {
+  router.get('/sync-targets', validateRequest(), (req: any, res: any) => {
     // NUR FUER DEN, DER AUCH SPEICHERN DARF. Die Liste fuellt ein Feld im
     // Aufgabendialog, und sie traegt Kontonamen samt Sammlungs-URL der
     // angebundenen CalDAV-Konten. Der Kommentar darueber sagt "keine
@@ -93,12 +93,12 @@ export function registerFeedRoutes(router: any) {
   // Oberfläche. Der Server liefert Zeitpunkte und blättert über einen Cursor;
   // gruppiert wird dort, wo die Uhr steht.
   // --------------------------------------------------------
-  router.get('/completions', validateRequest(), (req, res) => {
+  router.get('/completions', validateRequest(), (req: any, res: any) => {
     // A paired display reads the feed under the wall rule (taskReader).
     const { entries, hasMore } = completionFeed(db.get(), {
       reader: taskReader(req),
       limit: req.query.limit,
-      userId: req.query.user_id ? Number(req.query.user_id) : null,
+      userId: (req.query.user_id ? Number(req.query.user_id) : null) as any,
       beforeAt: req.query.before_at || null,
       beforeId: req.query.before_id || null,
     });
@@ -130,7 +130,7 @@ export function registerTaskCompletionsRoute(router: any) {
   // the wall shows only what the whole household sees, even for a task that names the
   // display, and seriesHistory applies the same rule to every earlier instance.
   // --------------------------------------------------------
-  router.get('/:id/completions', validateRequest(), (req, res) => {
+  router.get('/:id/completions', validateRequest(), (req: any, res: any) => {
     const reader = taskReader(req);
     const task = db.get().prepare('SELECT * FROM tasks WHERE id = ?').get(pathId(req));
     if (!taskRowVisible(db.get(), reader, task)) {
@@ -146,7 +146,7 @@ export function registerMetaRoutes(router: any) {
   // Liefert Filteroptionen: alle User + gültige Werte für Dropdowns.
   // Response: { users, priorities, statuses, categories, tags }
   // --------------------------------------------------------
-  router.get('/meta/options', validateRequest(), (req, res) => {
+  router.get('/meta/options', validateRequest(), (req: any, res: any) => {
     const users = db.get().prepare(
       `SELECT u.id, u.display_name, u.avatar_color, ${memberPositionSql('u')} AS sort_order FROM users u
      WHERE ${householdMemberSql('u')}
@@ -177,7 +177,7 @@ export function registerMetaRoutes(router: any) {
   // `points` ist Pflicht und eine Ganzzahl von 0 bis TASK_MAX_POINTS, in Ziffern
   // geschrieben: das prueft das Schema der Operation (#2810), bevor der Handler
   // laeuft.
-  router.get('/points/affected', requireAdmin, validateRequest(), (req, res) => {
+  router.get('/points/affected', requireAdmin, validateRequest(), (req: any, res: any) => {
     const points = Number(req.query.points);
     res.json({ data: { count: countRebasableTasks(points) } });
   });
@@ -193,7 +193,7 @@ export function registerMetaRoutes(router: any) {
   // 0 als Quelle würde jede punktelose Aufgabe erfassen - das ist kein „nutzt
   // noch den Standard", sondern schlicht „hat keine Punkte". Beides prueft das
   // Schema der Operation (#2810, TaskPointsRebaseInput), bevor der Handler laeuft.
-  router.post('/points/rebase', requireAdmin, validateRequest(), (req, res) => {
+  router.post('/points/rebase', requireAdmin, validateRequest(), (req: any, res: any) => {
     const from = Number(req.body.from);
     const to   = Number(req.body.to);
     if (from === to) return res.json({ data: { updated: 0 } });

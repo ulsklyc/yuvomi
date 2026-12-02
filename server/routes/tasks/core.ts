@@ -10,6 +10,7 @@ import * as db from '../../db.js';
 import { sqlInList } from '../../utils/sql-in-list.ts';
 import { flushOutbound, continuesForeignSeries } from '../../services/caldav-todo-outbound.js';
 import { taskVisibleWhere } from '../../authorize/index.ts';
+import type { TaskReader } from '../../authorize/index.ts';
 import { isAdminRequest } from '../../middleware/require-admin.js';
 import { todayKey } from '../../utils/timezone.js';
 import { TASK_MAX_POINTS as MAX_POINTS } from '../../services/task-fields.js';
@@ -22,7 +23,7 @@ export const log = createLogger('Tasks');
  * noch scheitern lassen. Schlägt er fehl, bleibt die Vormerkung liegen und der
  * nächste Sync-Lauf holt sie nach.
  */
-export function pushToCalDAV(what) {
+export function pushToCalDAV(what: string) {
   flushOutbound().catch((err) => log.warn(`${what} vorgemerkt, Sofortversuch fehlgeschlagen:`, err.message));
 }
 
@@ -34,7 +35,7 @@ export function pushToCalDAV(what) {
  * @param {any} req
  * @param {string} [name]
  */
-export function pathId(req, name = 'id') {
+export function pathId(req: any, name: string = 'id') {
   return Number(req.params[name]);
 }
 
@@ -48,7 +49,7 @@ export function nowStamp() {
  * erledigt war, bleibt erledigt, was offen war, bleibt offen.
  * Rückgabe: der neue archived_at-Wert (null = zurückgeholt).
  */
-export function setArchived(taskId, archived) {
+export function setArchived(taskId: number | bigint, archived: boolean) {
   const value = archived ? nowStamp() : null;
   db.get().prepare('UPDATE tasks SET archived_at = ? WHERE id = ?').run(value, taskId);
   return value;
@@ -77,7 +78,7 @@ export function todayInHouseholdZone() {
 }
 
 /** Punktewert einer Aufgabe auf eine nichtnegative Ganzzahl normalisieren. */
-export function clampPoints(val) {
+export function clampPoints(val: any) {
   const n = Math.trunc(Number(val));
   if (!Number.isFinite(n) || n <= 0) return 0;
   return Math.min(n, MAX_POINTS);
@@ -93,13 +94,13 @@ export function defaultTaskPoints() {
   return clampPoints(row?.value);
 }
 
-export function setAssignments(d, taskId, userIds) {
+export function setAssignments(d: ReturnType<typeof db.get>, taskId: number | bigint, userIds: any[]) {
   d.prepare('DELETE FROM task_assignments WHERE task_id = ?').run(taskId);
   const ins = d.prepare('INSERT OR IGNORE INTO task_assignments (task_id, user_id) VALUES (?, ?)');
   for (const uid of userIds) ins.run(taskId, uid);
 }
 
-export function syncHousekeepingPaymentStatus(d, taskId, status) {
+export function syncHousekeepingPaymentStatus(d: ReturnType<typeof db.get>, taskId: number | bigint, status: string) {
   const table = d.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'housekeeping_work_sessions'").get();
   if (!table) return;
   d.prepare(`
@@ -118,7 +119,7 @@ export function syncHousekeepingPaymentStatus(d, taskId, status) {
 // ein zweiter Weg an dieselbe Zeile: verlaesst sie 'done', setzt
 // syncHousekeepingPaymentStatus den Besuch auf unbezahlt, und danach sind
 // Aendern und Loeschen wieder Mitgliedssache. Deshalb gilt hier dieselbe Grenze.
-export function reopensSettledVisit(d, taskId, fromStatus, toStatus) {
+export function reopensSettledVisit(d: ReturnType<typeof db.get>, taskId: number | bigint, fromStatus: string, toStatus: string) {
   if (fromStatus !== 'done' || toStatus === 'done') return false;
   const table = d.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'housekeeping_work_sessions'").get();
   if (!table) return false;
@@ -143,7 +144,7 @@ export function reopensSettledVisit(d, taskId, fromStatus, toStatus) {
  * aenderbar, waere die Sperre der Elternaufgabe wertlos, weil sich "vor dem
  * Abendessen" einfach eine Ebene tiefer umschreiben liesse.
  */
-function lockingTask(task) {
+function lockingTask(task: any) {
   if (!task) return null;
   if (task.locked) return task;
   if (!task.parent_task_id) return null;
@@ -163,7 +164,7 @@ function lockingTask(task) {
  * `family_role`: die Rolle sagt, wer jemand ist, nicht was er darf, und
  * "Elternteil" ist dort kein einzelner Wert. Siehe Migration v155.
  */
-export function mayEditTaskDefinition(task, req) {
+export function mayEditTaskDefinition(task: any, req: any) {
   const lock = lockingTask(task);
   if (!lock) return true;
   if (isAdminRequest(req)) return true;
@@ -192,7 +193,7 @@ export const FOREIGN_SERIES_ERROR = {
   reason: 'task_foreign_series',
 };
 
-export function completesForeignSeries(task, nextStatus) {
+export function completesForeignSeries(task: any, nextStatus: string) {
   return nextStatus === 'done' && task.status !== 'done' && Boolean(task.external_rrule)
     && !continuesForeignSeries(task);
 }
@@ -205,13 +206,13 @@ export function completesForeignSeries(task, nextStatus) {
  * abzuweisen: ein Tag ueber 40 Aufgaben umzubenennen, von denen eine gesperrt
  * ist, soll die anderen 39 nicht blockieren. Was wegfiel, steht in der Antwort.
  */
-export function editableTaskIds(ids, req) {
+export function editableTaskIds(ids: any[], req: any) {
   if (!ids.length) return ids;
   const idList = sqlInList(ids);
   const rows = db.get().prepare(
     `SELECT id, locked, created_by, parent_task_id FROM tasks WHERE id IN (${idList.sql})`
   ).all(idList.param);
-  const byId = new Map(rows.map((r) => [r.id, r]));
+  const byId = new Map(rows.map((r: any) => [r.id, r]));
   return ids.filter((id) => {
     const row = byId.get(id);
     return row ? mayEditTaskDefinition(row, req) : true;
@@ -219,14 +220,14 @@ export function editableTaskIds(ids, req) {
 }
 
 /** Aus einer Liste von IDs die, die `me` sehen darf. */
-export function visibleTaskIds(ids, me) {
+export function visibleTaskIds(ids: any[], me: number) {
   if (!ids.length) return [];
   const idList = sqlInList(ids);
   return db.get().prepare(`
     SELECT t.id AS id FROM tasks t
     WHERE t.id IN (${idList.sql})
       AND ${visibleWhere('tasks', 't', '@me')}
-  `).all(idList.param, { me }).map((r) => r.id);
+  `).all(idList.param, { me }).map((r: any) => r.id);
 }
 
 // --------------------------------------------------------
@@ -243,9 +244,9 @@ export const DOC_VISIBLE_SQL = visibleWhere('documents', 'd', '@me');
 /**
  * Die Aufgabe, wenn dieser Leser sie sieht (taskReader: a paired display under the
  * wall rule, people under the task row rule), sonst undefined.
- * @param {unknown} id @param {import('../authorize/index.ts').TaskReader} reader
+ * @param {unknown} id @param {import('../../authorize/index.ts').TaskReader} reader
  */
-export function findReadableTask(id, reader) {
+export function findReadableTask(id: number, reader: TaskReader) {
   return db.get().prepare(`
     SELECT t.id, t.locked, t.created_by, t.parent_task_id FROM tasks t
     WHERE t.id = ? AND ${taskVisibleWhere(reader, 't')}
@@ -253,7 +254,7 @@ export function findReadableTask(id, reader) {
 }
 
 /** Aufgabe nur zurückgeben, wenn sie für die betrachtende Person sichtbar ist. */
-export function findVisibleTask(id, me) {
+export function findVisibleTask(id: number, me: number) {
   return findReadableTask(id, { userId: me, wall: false });
 }
 
@@ -262,7 +263,7 @@ export function findVisibleTask(id, me) {
  * Leserecht auf das Dokumente-Modul `null` (#1358): die Aufgabe sagt dann
  * weder Namen noch IDs noch, wie viele es sind.
  */
-export function loadTaskDocuments(taskId, viewer) {
+export function loadTaskDocuments(taskId: number, viewer: any) {
   if (!viewer?.readsDocuments) return null;
   const me = viewer.userId;
   return db.get().prepare(`

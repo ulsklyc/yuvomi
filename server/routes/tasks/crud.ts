@@ -69,7 +69,7 @@ import {
  * @returns {{ok: true, target: {accountId: number, listUrl: string}|null}
  *          |{ok: false, error: string}} target === null heißt "nur lokal".
  */
-function resolveTaskSyncTarget(value, current = null) {
+function resolveTaskSyncTarget(value: any, current: any = null) {
   const parsed = parseSyncTargetValue(value);
   if (parsed === null) {
     return { ok: false, error: 'sync_target must be "caldav:<accountId>|<url>" or empty.' };
@@ -114,7 +114,7 @@ const FALLBACK_CATEGORY = 'misc';
 
 /** Nur die Keys — für die dynamische category-Validierung. */
 function validTaskCategoryKeys() {
-  return loadTaskCategories().map((c) => c.key);
+  return loadTaskCategories().map((c: any) => c.key);
 }
 
 // --------------------------------------------------------
@@ -132,7 +132,7 @@ const ASSIGNED_USERS_SQL = `(
   WHERE ta.task_id = t.id
 ) AS assigned_users_json`;
 
-function addAssignedUsers(task) {
+function addAssignedUsers(task: any) {
   task.assigned_users = task.assigned_users_json ? JSON.parse(task.assigned_users_json) : [];
   delete task.assigned_users_json;
   return task;
@@ -147,7 +147,7 @@ function addAssignedUsers(task) {
  * (Mitgliedsrecht UND Token-Scope, `documentViewer(req)`) ist sie `null` -
  * "nicht gesagt", nicht 0 ("keine").
  */
-function attachDocumentCounts(tasks, viewer) {
+function attachDocumentCounts(tasks: any[], viewer: any) {
   if (!tasks.length) return tasks;
   if (!viewer?.readsDocuments) {
     for (const task of tasks) task.document_count = null;
@@ -160,7 +160,7 @@ function attachDocumentCounts(tasks, viewer) {
     WHERE d.status != 'archived' AND ${DOC_VISIBLE_SQL}
     GROUP BY td.task_id
   `).all({ me: viewer.userId });
-  const map = new Map(counts.map((r) => [r.id, r.n]));
+  const map = new Map(counts.map((r: any) => [r.id, r.n]));
   for (const task of tasks) task.document_count = map.get(task.id) ?? 0;
   return tasks;
 }
@@ -169,9 +169,9 @@ function attachDocumentCounts(tasks, viewer) {
  * Hängt jeder Aufgabe ihre Tags an (#586). Eine Abfrage für die ganze Liste,
  * aus demselben Grund wie attachDocumentCounts.
  */
-function attachTags(tasks) {
+function attachTags(tasks: any[]) {
   if (!tasks.length) return tasks;
-  const map = loadTagsFor(db.get(), tasks.map((t) => t.id));
+  const map = loadTagsFor(db.get(), tasks.map((t: any) => t.id));
   for (const task of tasks) task.tags = map.get(task.id) ?? [];
   return tasks;
 }
@@ -185,9 +185,9 @@ function attachTags(tasks) {
  * loest sie auf, damit die Leseansicht den naechsten Kopf nennt, ohne eine
  * zweite Quelle der Wahrheit zu besitzen.
  */
-function attachRotation(tasks) {
+function attachRotation(tasks: any[]) {
   if (!tasks.length) return tasks;
-  const idList = sqlInList(tasks.map((t) => t.id));
+  const idList = sqlInList(tasks.map((t: any) => t.id));
   const rows = db.get().prepare(`
     SELECT p.task_id, p.user_id, p.position, ${activeAccountSql('u')} AS active
     FROM task_rotation_pool p
@@ -202,7 +202,7 @@ function attachRotation(tasks) {
   }
   for (const task of tasks) {
     const pool = byTask.get(task.id) ?? [];
-    task.rotation_pool = pool.length ? pool.map((r) => r.user_id) : null;
+    task.rotation_pool = pool.length ? pool.map((r: any) => r.user_id) : null;
     const entry = task.rotation_mode
       ? nextRotationEntry(pool, {
         pointer: task.rotation_last_position ?? null,
@@ -215,7 +215,7 @@ function attachRotation(tasks) {
   return tasks;
 }
 
-function parseAssignedTo(val) {
+function parseAssignedTo(val: any): number[] {
   if (Array.isArray(val)) return val.map(Number).filter(Boolean);
   if (val !== null && val !== undefined && val !== '') return [Number(val)].filter(Boolean);
   return [];
@@ -228,12 +228,9 @@ function parseAssignedTo(val) {
  * Route hat dafuer ihre eigene Antwort); hier lief sie bis dahin in den
  * Fremdschluessel von `task_assignments` und endete als 500. Jetzt nennt sie
  * dieselbe 400 wie ein Nicht-Mitglied, wie bei den Dokumenten.
- * @param {ReturnType<typeof import('../db.js').get>} database
- * @param {number[]} userIds
- * @param {number[]} [stored] die schon gespeicherten Zuweisungen
- * @returns {number[]}
+ * `stored` sind die schon gespeicherten Zuweisungen.
  */
-function assigneeStrangers(database, userIds, stored = []) {
+function assigneeStrangers(database: ReturnType<typeof db.get>, userIds: number[], stored: number[] = []): number[] {
   const exists = database.prepare('SELECT 1 FROM users WHERE id = ?');
   const unknown = userIds.filter((id) => !exists.get(id));
   return [...new Set([...unknown, ...newNonMembers(database, userIds, { stored })])];
@@ -252,10 +249,10 @@ function assigneeStrangers(database, userIds, stored = []) {
  * Kopf geht raus, ein deaktivierter bleibt an seinem Rang (er ist im Dialog
  * nicht zu sehen, seine Abwahl ist keine Aussage). Ein normaler Save
  * (nur Titel) kommt deshalb unveraendert als Bestand zurueck.
+ * `database` ist die Verbindung des Aufrufers.
  * Zurueck: { ok, mode, pool } | { ok: false, error }.
- * @param {ReturnType<typeof import('../db.js').get>} database die Verbindung des Aufrufers
  */
-function parseRotationInput(database, body, { isRecurring, assignedUserIds = [], existingRows = null }) {
+function parseRotationInput(database: ReturnType<typeof db.get>, body: any, { isRecurring, assignedUserIds = [], existingRows = null }: { isRecurring: boolean; assignedUserIds?: number[]; existingRows?: any[] | null }) {
   const modePresent = body.rotation_mode !== undefined;
   const poolPresent = body.rotation_pool !== undefined;
   if (!modePresent && !poolPresent) return { ok: true, mode: undefined, pool: undefined };
@@ -299,12 +296,11 @@ function parseRotationInput(database, body, { isRecurring, assignedUserIds = [],
 }
 
 /** Wertevergleich fuer den Definitionsabgleich: NULL, '' und 0 bleiben unterscheidbar. */
-function sameFieldValue(a, b) {
+function sameFieldValue(a: any, b: any) {
   return String(a ?? '') === String(b ?? '');
 }
 
-/** @param {number} taskId @param {import('../authorize/index.ts').TaskReader} reader */
-function loadSubtasks(taskId, reader) {
+function loadSubtasks(taskId: number, reader: ReturnType<typeof taskReader>) {
   // Eine Unteraufgabe trägt eine eigene Sichtbarkeit (POST nimmt das Feld
   // entgegen). Sie hing hier noch nie an der Regel: unter einer geteilten
   // Elternaufgabe wurde eine private Unteraufgabe samt Titel ausgeliefert.
@@ -345,7 +341,7 @@ function loadSubtasks(taskId, reader) {
  * Nur Strings werden angefasst: eine falsche Form bleibt, wie sie ist, und
  * das Schema der Operation weist sie vorher ab (#2810).
  */
-function normalizeBlankTaskFields(body) {
+function normalizeBlankTaskFields(body: any) {
   if (!body || typeof body !== 'object') return;
   for (const field of ['start_date', 'due_date', 'due_time']) {
     if (body[field] === '') body[field] = null;
@@ -380,7 +376,7 @@ function normalizeBlankTaskFields(body) {
  * BYMONTHDAY - und ohne die Ausnahme scheiterte jede Änderung an einem anderen
  * Feld an einer Regel, die niemand angefasst hat (#756, Kalender-Gegenstück).
  */
-function validateTaskInput(body, isCreate = true, currentRule = undefined) {
+function validateTaskInput(body: any, isCreate: boolean = true, currentRule: any = undefined) {
   const ruleUnchanged = !isCreate
     && body.recurrence_rule !== undefined
     && body.recurrence_rule === currentRule;
@@ -393,7 +389,7 @@ function validateTaskInput(body, isCreate = true, currentRule = undefined) {
     v.oneOf(body.category,  validTaskCategoryKeys(), 'category'),
     v.date(body.start_date, 'start_date'),
     v.date(body.due_date,   'due_date'),
-    ruleUnchanged ? {} : v.rrule(body.recurrence_rule, 'recurrence_rule'),
+    ruleUnchanged ? {} as { error: null } : v.rrule(body.recurrence_rule, 'recurrence_rule'),
   ]);
 }
 
@@ -404,7 +400,7 @@ export function registerTaskReadRoutes(router: any) {
   // Query-Parameter: status, priority, assigned_to, category, archived
   // Response: { data: Task[] }  (jede Task enthält subtask_progress)
   // --------------------------------------------------------
-  router.get('/', validateRequest(), (req, res) => {
+  router.get('/', validateRequest(), (req: any, res: any) => {
     const { status, priority, assigned_to, category, tag, include_future, archived } = req.query;
     // A paired display reads the list under the wall rule (taskReader), the parent
     // rows and the three subtask subqueries alike; people under the task row rule.
@@ -449,7 +445,7 @@ export function registerTaskReadRoutes(router: any) {
     // zugleich" ging nicht, weil jede Reihe nur einen Wert zuließ.
     // Zwischen den Gruppen bleibt es UND: jede Reihe engt weiter ein.
     // Ein einzelner Wert kommt weiterhin als String an (API-Token, Bookmarks).
-    const asList = (v) => (v === undefined ? [] : [v].flat().filter((x) => x !== ''));
+    const asList = (v: any) => (v === undefined ? [] : [v].flat().filter((x) => x !== ''));
 
     // Archiv (#688): eine eigene Achse, kein Status. Ohne Zutun bleibt es
     // ausgeblendet - eine abgelegte Aufgabe soll sich wie gelöscht anfühlen und
@@ -533,7 +529,7 @@ export function registerTaskReadRoutes(router: any) {
       t.created_at DESC
   `;
 
-    const rows = db.get().prepare(sql).all(...params, { me: reader.userId }).map(task => ({ ...task, subtasks: JSON.parse(task.subtasks || '[]') })).map(addAssignedUsers);
+    const rows = db.get().prepare(sql).all(...params, { me: reader.userId }).map((task: any) => ({ ...task, subtasks: JSON.parse(task.subtasks || '[]') })).map(addAssignedUsers);
     res.json({ data: attachRotation(attachTags(attachDocumentCounts(rows, documentViewer(req)))) });
   });
 
@@ -542,7 +538,7 @@ export function registerTaskReadRoutes(router: any) {
   // Einzelne Aufgabe mit Subtasks.
   // Response: { data: Task & { subtasks: Task[] } }
   // --------------------------------------------------------
-  router.get('/:id', validateRequest(), (req, res) => {
+  router.get('/:id', validateRequest(), (req: any, res: any) => {
     // A paired display reads the task and its subtasks under the wall rule.
     const reader = taskReader(req);
     const task = db.get().prepare(`
@@ -581,7 +577,7 @@ export function registerTaskCreateRoute(router: any) {
   //         assigned_to?, parent_task_id? }
   // Response: { data: Task }
   // --------------------------------------------------------
-  router.post('/', validateRequest(), (req, res) => {
+  router.post('/', validateRequest(), (req: any, res: any) => {
     normalizeBlankTaskFields(req.body);
     const errors = validateTaskInput(req.body, true);
     if (errors.length) return res.status(400).json({ error: errors.join(' '), code: 400 });
@@ -702,7 +698,7 @@ export function registerTaskCreateRoute(router: any) {
       );
       setAssignments(db.get(), result.lastInsertRowid, userIds);
       if (rotationIn.mode !== undefined || rotationIn.pool !== undefined) {
-        setRotation(db.get(), result.lastInsertRowid, { mode: rotationIn.mode ?? null, pool: rotationIn.pool ?? null });
+        setRotation(db.get(), result.lastInsertRowid, { mode: rotationIn.mode ?? null, pool: (rotationIn.pool ?? null) as any });
       }
       if (req.body.tags !== undefined) setTags(db.get(), result.lastInsertRowid, req.body.tags);
       if (syncTarget) {
@@ -762,7 +758,7 @@ export function registerTaskUpdateRoute(router: any) {
   // (nextDueDateAfter): gesetzt nur, wenn dieses Speichern eine Serie erledigt
   // hat und ein Vorkommen ansteht, das der Aufrufer sieht - sonst null.
   // --------------------------------------------------------
-  router.put('/:id', validateRequest(), (req, res) => {
+  router.put('/:id', validateRequest(), (req: any, res: any) => {
     const task = db.get().prepare('SELECT * FROM tasks WHERE id = ?').get(pathId(req));
     if (!task) return res.status(404).json({ error: 'Task not found.', code: 404, reason: 'tasks_task_not_found' });
     // 404 statt 403: ob es die Aufgabe gibt, ist selbst schon eine Auskunft.
@@ -815,10 +811,10 @@ export function registerTaskUpdateRoute(router: any) {
     // ORDER BY liefert der Primaerschluessel (task_id, user_id) nach user_id,
     // und ein PUT ohne `assigned_to` machte so die niedrigste ID zur
     // Primaerperson. Nicht mitgeschickt heisst nicht angefasst, wie bei Terminen.
-    const assignedBefore = db.get().prepare(`
+    const assignedBefore: number[] = db.get().prepare(`
     SELECT user_id FROM task_assignments WHERE task_id = ?
     ORDER BY user_id IS NOT ?, rowid
-  `).all(task.id, task.assigned_to).map((r) => r.user_id);
+  `).all(task.id, task.assigned_to).map((r: any) => r.user_id);
     const userIds  = req.body.assigned_to !== undefined
       ? parseAssignedTo(req.body.assigned_to)
       : assignedBefore;
@@ -851,7 +847,7 @@ export function registerTaskUpdateRoute(router: any) {
     // zwischen Listen, und den gibt es bewusst nicht. Das Feld wird dann still
     // ignoriert statt abgewiesen - der Dialog zeigt es in diesem Zustand als
     // festen Wert, ein 400 träfe also niemanden, der es geändert hätte.
-    let syncTarget;
+    let syncTarget: any;
     const targetEditable = task.external_source !== 'caldav';
     if (req.body.sync_target !== undefined && targetEditable && !task.parent_task_id) {
       const resolved = resolveTaskSyncTarget(req.body.sync_target, task);
@@ -878,11 +874,11 @@ export function registerTaskUpdateRoute(router: any) {
       // die gesendete liest (getrimmt, leer -> NULL). Ein alter Schreibweg liess
       // sie ungetrimmt in der Zeile; wer sie unveraendert zurueckschickt, aendert
       // nichts an der Definition und bekam bisher 200, nicht 403.
-      const descriptionKey = (/** @type {any} */ value) =>
+      const descriptionKey = (value: any) =>
         (typeof value === 'string' ? (value.trim() || null) : value);
       let touchesDefinition = Object.keys(wanted).some((k) => (k === 'description'
-        ? !sameFieldValue(descriptionKey(wanted[k]), descriptionKey(task[k]))
-        : !sameFieldValue(wanted[k], task[k])));
+        ? !sameFieldValue(descriptionKey((wanted as any)[k]), descriptionKey(task[k]))
+        : !sameFieldValue((wanted as any)[k], task[k])));
 
       if (req.body.tags !== undefined
           && tagsKey(normalizeTags(req.body.tags)) !== tagsKey(tagsBefore)) touchesDefinition = true;
@@ -906,8 +902,8 @@ export function registerTaskUpdateRoute(router: any) {
       // Der gemergte Pool zaehlt: ein Dialog, der den Pool nur mitschickt,
       // bleibt mit dem Bestand identisch und toucht nichts.
       const modeAfter = rotationIn.mode !== undefined ? rotationIn.mode : task.rotation_mode;
-      const storedPool = rotationRows.map((r) => r.user_id).join(',');
-      const poolAfter = rotationIn.pool !== undefined ? rotationIn.pool.join(',') : storedPool;
+      const storedPool = rotationRows.map((r: any) => r.user_id).join(',');
+      const poolAfter = rotationIn.pool !== undefined ? rotationIn.pool!.join(',') : storedPool;
       if (modeAfter !== task.rotation_mode) touchesDefinition = true;
       if (poolAfter !== storedPool) touchesDefinition = true;
 
@@ -931,7 +927,7 @@ export function registerTaskUpdateRoute(router: any) {
     let undone  = 0;
     let spawned = false;
     let nextDueDate = null;
-    let updated;
+    let updated: any;
     withTx(db.get(), () => {
       db.get().prepare(`
       UPDATE tasks SET
@@ -966,7 +962,7 @@ export function registerTaskUpdateRoute(router: any) {
         const sameMode = mode === task.rotation_mode;
         setRotation(db.get(), task.id, {
           mode,
-          pool: rotationIn.pool ?? null,
+          pool: (rotationIn.pool ?? null) as any,
           lastUser: sameMode ? task.rotation_last_user : null,
           lastPosition: sameMode ? task.rotation_last_position : null,
         });
@@ -1041,7 +1037,7 @@ export function registerTaskDeleteRoute(router: any) {
   // Aufgabe löschen (Subtasks werden per CASCADE mitgelöscht).
   // Response: { ok: true }
   // --------------------------------------------------------
-  router.delete('/:id', validateRequest(), (req, res) => {
+  router.delete('/:id', validateRequest(), (req: any, res: any) => {
     // Vor dem DELETE vormerken (#617): danach sind UID und Objekt-URL weg. Die
     // per CASCADE mitgelöschten Unteraufgaben gehören dazu - eine gespiegelte
     // Aufgabe kann lokal welche bekommen haben, und die stammen dann selbst aus
@@ -1058,7 +1054,7 @@ export function registerTaskDeleteRoute(router: any) {
     const doomed = db.get().prepare(
       `SELECT * FROM tasks WHERE (id = ? OR parent_task_id = ?) AND external_source = 'caldav'`
     ).all(pathId(req), pathId(req));
-    const queued = doomed.reduce((n, row) => n + (queueTodoDeletion('tasks', row) ? 1 : 0), 0);
+    const queued = doomed.reduce((n: number, row: any) => n + (queueTodoDeletion('tasks', row) ? 1 : 0), 0);
 
     const result = db.get().prepare('DELETE FROM tasks WHERE id = ?').run(pathId(req));
     if (result.changes === 0)

@@ -21,7 +21,7 @@ import {
  * Auskunft.
  * @param {any} req @param {any} res @param {() => void} next
  */
-function requireTasksReorderFamily(req, res, next) {
+function requireTasksReorderFamily(req: any, res: any, next: () => void) {
   if (!requestHasCapability(db.get(), req, 'tasks_reorder_family')) {
     return res.status(403).json({ error: 'You may not change the household order.', code: 403, reason: 'reorder_not_allowed' });
   }
@@ -41,7 +41,7 @@ function requireTasksReorderFamily(req, res, next) {
  * oder Unteraufgaben-ID antwortet wie eine unbekannte (404) - sonst wuerde eine
  * Aufgabe umnummeriert, die in keiner Liste dieser Person steht.
  */
-function parseReorderIds(req, res, list) {
+function parseReorderIds(req: any, res: any, list: any) {
   if (!Array.isArray(list) || list.length === 0) {
     res.status(400).json({ error: 'A non-empty array of task IDs is required.', code: 400 });
     return null;
@@ -51,7 +51,7 @@ function parseReorderIds(req, res, list) {
   const listParam = sqlInList(list);
   const topLevel = new Set(db.get().prepare(
     `SELECT id FROM tasks WHERE parent_task_id IS NULL AND id IN (${listParam.sql})`
-  ).all(listParam.param).map((r) => r.id));
+  ).all(listParam.param).map((r: any) => r.id));
   if (list.some((id) => !visible.has(id) || !topLevel.has(id))) {
     res.status(404).json({ error: 'Task not found.', code: 404, reason: 'tasks_task_not_found' });
     return null;
@@ -79,12 +79,12 @@ export function registerReorderRoutes(router: any) {
   // Umsortieren aendert keinen Inhalt, darum greift die Sperre einzelner Aufgaben
   // (locked) hier nicht: die Reihenfolge gehoert dem Haushalt wie die der
   // Kategorien, nicht dem Ersteller.
-  router.patch('/reorder', requireTasksReorderFamily, validateRequest(), (req, res) => {
+  router.patch('/reorder', requireTasksReorderFamily, validateRequest(), (req: any, res: any) => {
     const ids = parseReorderIds(req, res, req.body?.order);
     if (!ids) return;
 
     const idList = sqlInList(ids);
-    let ranks;
+    let ranks: any;
     withTx(db.get(), () => {
       // Jeder gehaltene Rang wird nur EINMAL ausgeteilt. Dieselbe Zahl kann im
       // Pool zweimal stehen: die Folgeinstanz einer Wiederholung erbt den Rang
@@ -94,7 +94,7 @@ export function registerReorderRoutes(router: any) {
       // Aufgaben ohne Rang: hinter dem groessten in Gebrauch.
       const current = [...new Set(db.get()
         .prepare(`SELECT sort_order FROM tasks WHERE id IN (${idList.sql}) AND sort_order IS NOT NULL`)
-        .all(idList.param).map((r) => r.sort_order))].sort((a, b) => a - b);
+        .all(idList.param).map((r: any) => r.sort_order))].sort((a: any, b: any) => a - b);
       const max = db.get().prepare('SELECT COALESCE(MAX(sort_order), 0) AS m FROM tasks').get().m;
       // Neue Raenge liegen alle ueber dem groessten bestehenden, die Liste
       // bleibt also aufsteigend.
@@ -112,7 +112,7 @@ export function registerReorderRoutes(router: any) {
   // wieder nach Faelligkeit und Prioritaet. Ohne diesen Weg machte ein einziger
   // versehentlicher Zug die Handordnung dauerhaft. Gleiche Regeln wie PATCH
   // /reorder: nur sichtbare oberste Aufgaben, gesperrte eingeschlossen.
-  router.post('/reorder/reset', requireTasksReorderFamily, validateRequest(), (req, res) => {
+  router.post('/reorder/reset', requireTasksReorderFamily, validateRequest(), (req: any, res: any) => {
     const ids = parseReorderIds(req, res, req.body?.ids);
     if (!ids) return;
     const clear = db.get().prepare('UPDATE tasks SET sort_order = NULL WHERE id = ?');

@@ -52,7 +52,7 @@ export function registerBulkArchiveRoute(router: any) {
   // server/index.js, wie fuer jeden schreibenden Aufruf unter /tasks.
   // Schon Abgelegtes bleibt, wie es ist: sein archived_at ist der Zeitpunkt des
   // ersten Ablegens, und den ueberschreibt eine Sammelaktion nicht.
-  router.post('/archive', validateRequest(), (req, res) => {
+  router.post('/archive', validateRequest(), (req: any, res: any) => {
     const ids = Array.isArray(req.body.ids)
       ? [...new Set(req.body.ids.map(Number).filter(Number.isInteger))]
       : [];
@@ -63,7 +63,7 @@ export function registerBulkArchiveRoute(router: any) {
     const stamp = nowStamp();
     const update = db.get().prepare('UPDATE tasks SET archived_at = ? WHERE id = ? AND archived_at IS NULL');
     const archived = withTx(db.get(), () =>
-      allowed.reduce((n, id) => n + update.run(stamp, id).changes, 0));
+      allowed.reduce((n: any, id: any) => n + update.run(stamp, id).changes, 0));
 
     res.json({ data: { archived, skipped: targets.length - allowed.length } });
   });
@@ -96,7 +96,7 @@ export function registerStatusRoute(router: any) {
   // Laden von `prev` sah den Uebergang noch gar nicht und wies eine Nutzlast ab,
   // die sie im selben Atemzug als bedeutungslos beschrieb (Review Runde 1).
   // --------------------------------------------------------
-  router.patch('/:id/status', validateRequest(), (req, res) => {
+  router.patch('/:id/status', validateRequest(), (req: any, res: any) => {
     // `status` (Pflicht, einer aus TASK_STATUSES) und die Form von
     // `done_by_user_id` (Ganzzahl >= 1 oder null) prueft das Schema der
     // Operation, bevor der Handler laeuft (#2810, TaskStatusInput).
@@ -215,7 +215,7 @@ export function registerStatusRoute(router: any) {
     const doneByUserId = displayDoneBy != null
       ? (namesDoer ? displayDoneBy : null)
       : (namesDoer ? Number(doneByRaw) : null);
-    if (displayDoneBy == null && namesDoer && !isHouseholdMember(db.get(), /** @type {number} */ (doneByUserId))) {
+    if (displayDoneBy == null && namesDoer && !isHouseholdMember(db.get(), doneByUserId!)) {
       return res.status(400).json({ error: nonMemberMessage([doneByUserId]), code: 400 });
     }
 
@@ -235,10 +235,10 @@ export function registerStatusRoute(router: any) {
 
       syncHousekeepingPaymentStatus(db.get(), pathId(req), status);
       // Punkte-Gutschrift/Storno an den Aufgaben-Statuswechsel koppeln.
-      syncTaskRewards(db.get(), pathId(req), prev.status, status, req.authUserId || req.session.userId, doneByUserId);
+      syncTaskRewards(db.get(), pathId(req), prev.status, status, req.authUserId || req.session.userId, doneByUserId as any);
       // Der Verlauf hängt am selben Übergang (#791). Dieser Weg trägt ihn
       // dreifach: Checkbox, Swipe und die Sammelaktion gehen alle hier durch.
-      syncTaskCompletion(db.get(), pathId(req), prev.status, status, req.authUserId || req.session.userId, doneByUserId);
+      syncTaskCompletion(db.get(), pathId(req), prev.status, status, req.authUserId || req.session.userId, doneByUserId as any);
 
       // Zurückgenommenes Abhaken macht auch die Folgeinstanz rückgängig (#650).
       // Sonst stünde die beim Erledigen erzeugte nächste Instanz neben der wieder
@@ -273,7 +273,7 @@ export function registerArchiveCheckRoutes(router: any) {
   // Body: { archived: boolean }  (fehlt/true = ablegen, wie bei den Dokumenten)
   // Response: { data: { id, status, archived_at } }
   // --------------------------------------------------------
-  router.patch('/:id/archive', validateRequest(), (req, res) => {
+  router.patch('/:id/archive', validateRequest(), (req: any, res: any) => {
     // Ganze Zeile statt id+status: die Sichtbarkeit und die Sperre stehen in
     // Feldern, die die schmale Auswahl nicht mitbrachte.
     const task = db.get().prepare('SELECT * FROM tasks WHERE id = ?').get(pathId(req));
@@ -323,7 +323,7 @@ export function registerArchiveCheckRoutes(router: any) {
    * Body: { line: number, checked: boolean, expect?: string }
    * Response: { data: { id, description } } | 409 { code: 409, reason }
    */
-  router.patch('/:id/check', validateRequest(), (req, res) => {
+  router.patch('/:id/check', validateRequest(), (req: any, res: any) => {
     const id   = pathId(req);
     const task = db.get().prepare('SELECT * FROM tasks WHERE id = ?').get(id);
     if (!task) return res.status(404).json({ error: 'Task not found.', code: 404, reason: 'tasks_task_not_found' });

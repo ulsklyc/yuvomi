@@ -13,7 +13,7 @@ import {
 } from './core.ts';
 
 /** Anzahl Aufgaben, die eine Kategorie referenzieren (Guard vor dem Löschen). */
-function taskCategoryInUseCount(key) {
+function taskCategoryInUseCount(key: string) {
   return db.get().prepare('SELECT COUNT(*) AS n FROM tasks WHERE category = ?').get(key).n;
 }
 
@@ -25,14 +25,14 @@ export function registerCategoryListRoute(router: any) {
   // --------------------------------------------------------
 
   // GET /api/v1/tasks/categories → { data: TaskCategory[] }
-  router.get('/categories', validateRequest(), (_req, res) => {
+  router.get('/categories', validateRequest(), (_req: any, res: any) => {
     res.json({ data: loadTaskCategories() });
   });
 }
 
 export function registerCategoryCreateRoutes(router: any) {
   // POST /api/v1/tasks/categories  Body: { name } → { data: TaskCategory }
-  router.post('/categories', validateRequest(), (req, res) => {
+  router.post('/categories', validateRequest(), (req: any, res: any) => {
     const vName = v.str(req.body.name, 'name', { max: v.MAX_SHORT });
     if (vName.error) return res.status(400).json({ error: vName.error, code: 400 });
 
@@ -52,10 +52,10 @@ export function registerCategoryCreateRoutes(router: any) {
   });
 
   // PATCH /api/v1/tasks/categories/reorder  Body: { order: string[] }
-  router.patch('/categories/reorder', validateRequest(), (req, res) => {
+  router.patch('/categories/reorder', validateRequest(), (req: any, res: any) => {
     const order = Array.isArray(req.body.order) ? req.body.order : [];
     const update = db.get().prepare('UPDATE task_categories SET sort_order = ? WHERE key = ?');
-    withTx(db.get(), () => order.forEach((key, i) => update.run(i, key)));
+    withTx(db.get(), () => order.forEach((key: string, i: number) => update.run(i, key)));
     res.json({ data: loadTaskCategories() });
   });
 }
@@ -63,7 +63,7 @@ export function registerCategoryCreateRoutes(router: any) {
 export function registerCategoryEditRoutes(router: any) {
   // PUT /api/v1/tasks/categories/:key  Body: { name } → benennt um (Key bleibt stabil,
   // label_key wird gelöscht → der Custom-Name gilt fortan).
-  router.put('/categories/:key', validateRequest(), (req, res) => {
+  router.put('/categories/:key', validateRequest(), (req: any, res: any) => {
     const cat = db.get().prepare('SELECT * FROM task_categories WHERE key = ?').get(req.params.key);
     if (!cat) return res.status(404).json({ error: 'Category not found.', code: 404, reason: 'tasks_category_not_found' });
 
@@ -81,7 +81,7 @@ export function registerCategoryEditRoutes(router: any) {
   });
 
   // DELETE /api/v1/tasks/categories/:key → 409 wenn in Benutzung oder letzte Kategorie.
-  router.delete('/categories/:key', validateRequest(), (req, res) => {
+  router.delete('/categories/:key', validateRequest(), (req: any, res: any) => {
     const cat = db.get().prepare('SELECT * FROM task_categories WHERE key = ?').get(req.params.key);
     if (!cat) return res.status(404).json({ error: 'Category not found.', code: 404, reason: 'tasks_category_not_found' });
 

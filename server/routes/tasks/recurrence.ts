@@ -45,7 +45,7 @@ import {
  * sie - die nächste Instanz verlor lautlos eine Unteraufgabe (#924). Nur die
  * erste Bedeutung ist eine Folgeinstanz.
  */
-function recurrenceFollowupOf(taskId) {
+function recurrenceFollowupOf(taskId: any) {
   return db.get().prepare(
     `SELECT * FROM tasks
       WHERE recurrence_origin_id = ? AND parent_task_id IS NULL
@@ -88,7 +88,7 @@ function recurrenceFollowupOf(taskId) {
  * @param {number|string} taskId
  * @param {(task: any) => boolean} [mayRead]
  */
-function nextPendingOccurrenceOf(taskId, mayRead = () => true) {
+function nextPendingOccurrenceOf(taskId: number | string, mayRead: (task: any) => boolean = () => true) {
   const seen = new Set([Number(taskId)]);
   let current = recurrenceFollowupOf(taskId);
   while (current) {
@@ -132,7 +132,7 @@ function nextPendingOccurrenceOf(taskId, mayRead = () => true) {
  * @param {string} status     Status nach dieser Anfrage
  * @returns {string|null} YYYY-MM-DD oder null
  */
-export function nextDueDateAfter(req, taskId, prevStatus, status) {
+export function nextDueDateAfter(req: any, taskId: number | string, prevStatus: string, status: string) {
   if (status !== 'done' || prevStatus === 'done') return null;
   const reader = taskReader(req);
   return nextPendingOccurrenceOf(taskId, (task) => taskRowVisible(db.get(), reader, task))?.due_date ?? null;
@@ -142,22 +142,22 @@ export function nextDueDateAfter(req, taskId, prevStatus, status) {
  * Prüft, ob Unteraufgaben einer Folgeinstanz durch den Benutzer verändert wurden
  * (editiert, erledigt, hinzugefügt oder gelöscht).
  */
-function isFollowupSubtasksTouched(followup) {
+function isFollowupSubtasksTouched(followup: any) {
   const originTaskId = followup.recurrence_origin_id;
   // Mit dem Master einer fremden Serie weitergezogene Unteraufgaben und ihre
   // Abbilder an der Vorgaengerin (#2506) sind kein Eingriff: sie stehen beim
   // Zuruecknehmen fuer sich (returnMirroredSubtasks), was die andere App an
   // ihnen geaendert hat, gehoert ihr.
   const carried = originTaskId ? carriedMirroredSubtasks(originTaskId, followup.id) : [];
-  const skip = new Set(carried.flatMap((pair) => [pair.mirror_id, pair.copy_id]));
+  const skip = new Set(carried.flatMap((pair: any) => [pair.mirror_id, pair.copy_id]));
   const originSubtasks = originTaskId
     ? db.get().prepare('SELECT * FROM tasks WHERE parent_task_id = ?').all(originTaskId)
-      .filter((sub) => !skip.has(sub.id))
+      .filter((sub: any) => !skip.has(sub.id))
     : [];
   const currentSubtasks = db.get()
     .prepare('SELECT * FROM tasks WHERE parent_task_id = ?')
     .all(followup.id)
-    .filter((sub) => !skip.has(sub.id));
+    .filter((sub: any) => !skip.has(sub.id));
 
   if (currentSubtasks.length !== originSubtasks.length) return true;
 
@@ -167,7 +167,7 @@ function isFollowupSubtasksTouched(followup) {
 
   for (const sub of currentSubtasks) {
     if (sub.status !== 'open' || !sub.recurrence_origin_id) return true;
-    const origin = originSubtasks.find((o) => o.id === sub.recurrence_origin_id);
+    const origin = originSubtasks.find((o: any) => o.id === sub.recurrence_origin_id);
     if (!origin) return true;
 
     if (
@@ -204,7 +204,7 @@ function isFollowupSubtasksTouched(followup) {
  * Arbeit, die ein Klick auf die Vorgängerin nicht wegwerfen darf.
  * Rückgabe: Anzahl vorgemerkter CalDAV-Löschungen.
  */
-export function discardRecurrenceFollowup(taskId) {
+export function discardRecurrenceFollowup(taskId: any) {
   const followup = recurrenceFollowupOf(taskId);
   if (!followup || followup.status !== 'open') return 0;
 
@@ -242,7 +242,7 @@ export function discardRecurrenceFollowup(taskId) {
  * nennt die gespiegelte Zeile ("Kopie von Y", wie jede Teilaufgabenkopie), so
  * findet das Zuruecknehmen beide wieder (`returnMirroredSubtasks`).
  */
-function carryMirroredSubtask(sub, doneId, followupId) {
+function carryMirroredSubtask(sub: any, doneId: any, followupId: any) {
   const d = db.get();
   const copy = d.prepare(`
     INSERT INTO tasks (title, description, category, priority, status,
@@ -259,7 +259,7 @@ function carryMirroredSubtask(sub, doneId, followupId) {
   // Eine Teilaufgabe steht nie im Verlauf, der Aufruf bucht hier also nichts.
   syncTaskCompletion(d, Number(copy.lastInsertRowid), 'open', sub.status, null);
   setAssignments(d, copy.lastInsertRowid, d.prepare('SELECT user_id FROM task_assignments WHERE task_id = ?')
-    .all(sub.id).map((r) => r.user_id));
+    .all(sub.id).map((r: any) => r.user_id));
   setTags(d, copy.lastInsertRowid, loadTags(d, sub.id));
   d.prepare('UPDATE tasks SET parent_task_id = ? WHERE id = ?').run(followupId, sub.id);
 }
@@ -269,7 +269,7 @@ function carryMirroredSubtask(sub, doneId, followupId) {
  * Folgeinstanz gegeben hat - je mit ihrem Abbild an der Vorgaengerin.
  * @returns {{mirror: object, copy: object}[]}
  */
-function carriedMirroredSubtasks(originId, followupId) {
+function carriedMirroredSubtasks(originId: any, followupId: any) {
   return db.get().prepare(`
     SELECT m.id AS mirror_id, c.id AS copy_id
       FROM tasks m JOIN tasks c ON c.recurrence_origin_id = m.id AND c.parent_task_id = ?
@@ -278,7 +278,7 @@ function carriedMirroredSubtasks(originId, followupId) {
 }
 
 /** Der Rueckweg dazu: gespiegelte zurueck an `originId`, Abbilder fort. */
-function returnMirroredSubtasks(originId, followupId) {
+function returnMirroredSubtasks(originId: any, followupId: any) {
   for (const { mirror_id: mirrorId, copy_id: copyId } of carriedMirroredSubtasks(originId, followupId)) {
     db.get().prepare('UPDATE tasks SET parent_task_id = ? WHERE id = ?').run(originId, mirrorId);
     db.get().prepare('DELETE FROM tasks WHERE id = ?').run(copyId);
@@ -294,7 +294,7 @@ function returnMirroredSubtasks(originId, followupId) {
  * auch ohne Fälligkeitsdatum weiter, und dann fehlt der Bezugspunkt, an dem ein
  * Vorlauf gemessen wäre.
  */
-function shiftedStartDate(startDate, dueDate, nextDue) {
+function shiftedStartDate(startDate: string | null, dueDate: string | null, nextDue: string) {
   if (!startDate || !dueDate) return null;
   const lead = Date.parse(`${dueDate}T00:00:00Z`) - Date.parse(`${startDate}T00:00:00Z`);
   if (!Number.isFinite(lead)) return null;
@@ -314,7 +314,7 @@ function shiftedStartDate(startDate, dueDate, nextDue) {
  * @param {string} fromDue        YYYY-MM-DD
  * @param {string} toDue          YYYY-MM-DD
  */
-function carryTaskReminders(fromId, toId, fromDue, toDue) {
+function carryTaskReminders(fromId: number | bigint, toId: number | bigint, fromDue: string, toDue: string) {
   const days = daysBetweenDateKeys(fromDue, toDue);
   if (days === null) return;
   const rows = db.get().prepare(`
@@ -358,7 +358,7 @@ function carryTaskReminders(fromId, toId, fromDue, toDue) {
  * Savepoint. Sie bleibt trotzdem stehen: sie hält Aufgabe, Zuweisungen und Tags
  * auch dann zusammen, wenn später jemand von außerhalb einer Transaktion ruft.
  */
-export function spawnRecurrenceFollowup(task) {
+export function spawnRecurrenceFollowup(task: any) {
   if (!task?.is_recurring || !task.recurrence_rule || task.parent_task_id) return false;
   // Höchstens eine Folgeinstanz je Erledigung - sonst legt doppeltes Abhaken nach.
   if (recurrenceFollowupOf(task.id)) return false;
@@ -377,7 +377,7 @@ export function spawnRecurrenceFollowup(task) {
 
   const existingAssignments = db.get()
     .prepare('SELECT user_id FROM task_assignments WHERE task_id = ?')
-    .all(task.id).map((r) => r.user_id);
+    .all(task.id).map((r: any) => r.user_id);
   // Die Tags gehören zur Aufgabe, nicht zum einzelnen Durchlauf (#586).
   // Ohne das Mitnehmen verlöre eine wöchentliche Aufgabe ihre Etiketten
   // beim ersten Abhaken - und zwar lautlos, weil die Folgeinstanz sonst
@@ -472,7 +472,7 @@ export function spawnRecurrenceFollowup(task) {
       }
       const subAssignments = db.get()
         .prepare('SELECT user_id FROM task_assignments WHERE task_id = ?')
-        .all(sub.id).map((r) => r.user_id);
+        .all(sub.id).map((r: any) => r.user_id);
       const subTags = loadTags(db.get(), sub.id);
 
       const subAnchorDate = task.due_date || sub.due_date;

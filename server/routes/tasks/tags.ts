@@ -29,13 +29,13 @@ import {
  * Die Tags reisen als kanonischer Schlüssel mit: sie liegen in task_tags, der
  * Feldvergleich in markTodoOutbound sieht aber nur die Zeile selbst.
  */
-function pushTagChanges(changed, what) {
+function pushTagChanges(changed: any[], what: string) {
   if (!changed.length) return;
-  const idList = sqlInList(changed.map((c) => c.id));
+  const idList = sqlInList(changed.map((c: any) => c.id));
   const rows = db.get().prepare(
     `SELECT * FROM tasks WHERE id IN (${idList.sql})`
   ).all(idList.param);
-  const byId = new Map(rows.map((r) => [r.id, r]));
+  const byId = new Map(rows.map((r: any) => [r.id, r]));
 
   let pending = 0;
   for (const { id, before, after } of changed) {
@@ -56,7 +56,7 @@ export function registerTagRoutes(router: any) {
   // Freitext und verriete sonst den Inhalt einer privaten Aufgabe (#474).
   // Muss wie /categories vor den /:id-Routen stehen, sonst matcht „tags" als :id.
   // A paired display lists the tags under the wall rule (taskReader).
-  router.get('/tags', validateRequest(), (req, res) => {
+  router.get('/tags', validateRequest(), (req: any, res: any) => {
     res.json({ data: allTags(db.get(), null, { reader: taskReader(req) }) });
   });
 
@@ -74,7 +74,7 @@ export function registerTagRoutes(router: any) {
   // Endpunkt statt einer Schleife über PUT /:id im Client: zum Anhängen müsste der
   // Client jede Aufgabe erst lesen, die Liste mischen und die ganze Aufgabe
   // zurückschreiben - und überschriebe dabei jede parallele Änderung.
-  router.post('/tags/apply', validateRequest(), (req, res) => {
+  router.post('/tags/apply', validateRequest(), (req: any, res: any) => {
     const ids = Array.isArray(req.body.ids) ? req.body.ids.map(Number).filter(Number.isInteger) : [];
     const add   = normalizeTags(req.body.add ?? []);
     const remove = normalizeTags(req.body.remove ?? []);
@@ -89,7 +89,7 @@ export function registerTagRoutes(router: any) {
     const targets = visibleTaskIds(ids, me);
     const allowed = editableTaskIds(targets, req);
     const changed = withTx(db.get(), () =>
-      applyTagChanges(db.get(), { taskIds: allowed, add, remove }));
+      applyTagChanges(db.get(), { taskIds: allowed, add, remove } as any));
 
     res.json({ data: { updated: changed.length, skipped: targets.length - allowed.length, tags: allTags(db.get(), me) } });
     pushTagChanges(changed, 'Tag-Vergabe');
@@ -101,7 +101,7 @@ export function registerTagEditRoutes(router: any) {
   // Benennt einen Tag auf allen sichtbaren Aufgaben um. Zielt der neue Name auf
   // einen vorhandenen Tag, führt das die beiden zusammen - das ist gewollt und der
   // übliche Weg, ein versehentliches Duplikat einzusammeln.
-  router.put('/tags/:tag', validateRequest(), (req, res) => {
+  router.put('/tags/:tag', validateRequest(), (req: any, res: any) => {
     // Als Array-Element, nicht als String: die String-Form von normalizeTags
     // trennt am Komma, und ein Umbenennen auf "Haus, Hof" behielte nur "Haus" -
     // bei gemeldetem Erfolg. Denselben Fehler hatte der Filter eine Funktion
@@ -123,7 +123,7 @@ export function registerTagEditRoutes(router: any) {
     ])];
     const allowed = editableTaskIds(affected, req);
     const changed = withTx(db.get(), () =>
-      renameTag(db.get(), { from: req.params.tag, to, me, ids: allowed }));
+      renameTag(db.get(), { from: req.params.tag, to, me, ids: allowed as any }));
 
     res.json({ data: { updated: changed.length, skipped: affected.length - allowed.length, tag: to, tags: allTags(db.get(), me) } });
     pushTagChanges(changed, 'Tag-Umbenennung');
@@ -133,7 +133,7 @@ export function registerTagEditRoutes(router: any) {
   // Nimmt den Tag von allen sichtbaren Aufgaben. Anders als bei Kategorien gibt es
   // keine 409-Sperre "noch in Benutzung": ein Tag IST nur seine Verwendungen, und
   // ihn zu löschen heißt genau, sie zu lösen. Die Aufgaben selbst bleiben.
-  router.delete('/tags/:tag', validateRequest(), (req, res) => {
+  router.delete('/tags/:tag', validateRequest(), (req: any, res: any) => {
     const me = req.authUserId || req.session.userId;
     const affected = taskIdsWithTag(db.get(), req.params.tag, me);
     if (!affected.length)
@@ -142,7 +142,7 @@ export function registerTagEditRoutes(router: any) {
     // Wie beim Umbenennen: an gesperrten Aufgaben bleibt der Tag haengen (#830).
     const allowed = editableTaskIds(affected, req);
     const changed = withTx(db.get(), () =>
-      removeTagEverywhere(db.get(), { tag: req.params.tag, me, ids: allowed }));
+      removeTagEverywhere(db.get(), { tag: req.params.tag, me, ids: allowed as any }));
 
     res.json({ data: { updated: changed.length, skipped: affected.length - allowed.length, tags: allTags(db.get(), me) } });
     pushTagChanges(changed, 'Tag-Löschung');

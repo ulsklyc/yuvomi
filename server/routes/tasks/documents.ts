@@ -25,7 +25,7 @@ import {
 
 export function registerDocumentRoutes(router: any) {
   // GET /api/v1/tasks/:id/documents → { data: LinkedDocument[] }
-  router.get('/:id/documents', validateRequest(), (req, res) => {
+  router.get('/:id/documents', validateRequest(), (req: any, res: any) => {
     // A paired display asks under the wall rule (taskReader): a task the whole
     // household does not see answers 404 like an unknown id, before the 403 below.
     const task = findReadableTask(pathId(req), taskReader(req));
@@ -46,7 +46,7 @@ export function registerDocumentRoutes(router: any) {
   // ersetzt - unsichtbare (z.B. private Dokumente anderer) bleiben unberührt.
   // `document_ids` verlangt das Schema (TaskDocumentsInput, #2810): ohne das Feld
   // leerte der Weg still jede sichtbare Verknüpfung; `[]` leert sie bewusst.
-  router.put('/:id/documents', validateRequest(), (req, res) => {
+  router.put('/:id/documents', validateRequest(), (req: any, res: any) => {
     try {
       const me = req.authUserId || req.session.userId;
       const task = findVisibleTask(pathId(req), me);
