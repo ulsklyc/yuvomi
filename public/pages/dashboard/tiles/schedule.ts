@@ -5,15 +5,35 @@ import { initials } from '/utils/initials.js';
 import { shiftTypeLabel } from '/utils/shift-label.js';
 import { fillRowAttr, fillRows, listRowCap, tileSpanAttrs } from '../tile-grid.ts';
 import { emptyRouteAction, widgetEmptyHtml, widgetHeader, widgetRows } from '../tile-parts.ts';
+import type { Member } from './family.ts';
 
 /** Eine Naehrwert-Zahl auf der Kachel: hoechstens eine Nachkommastelle. */
-export function fmtDashNum(value) {
+export function fmtDashNum(value: unknown) {
   return getNumberFormat({ maximumFractionDigits: 1 }).format(Number(value) || 0);
 }
 
 // --------------------------------------------------------
 // Schedule-Widget (wer heute im Dienst oder frei ist)
 // --------------------------------------------------------
+
+interface ShiftType {
+  color?: string | null;
+  icon?: string | null;
+  short_code?: string | null;
+  name?: string | null;
+}
+
+interface ScheduleEntry {
+  user_id: number;
+  shift_type?: ShiftType | null;
+  source?: string;
+}
+
+interface ScheduleData {
+  entries?: ScheduleEntry[];
+  hasTypes?: boolean;
+  people?: Member[] | null;
+}
 
 /**
  * schedule: { entries, hasTypes } (haushaltsweit, kein Owner-Filter noetig -
@@ -28,7 +48,7 @@ export function fmtDashNum(value) {
  * „Heute"-Karte fuellt (renderToday() in schedule.js). Alle Mitglieder
  * aufzulisten wuerde hier etwas zeigen, das die Seite selbst nicht zeigt.
  */
-export function renderScheduleWidget(schedule, users, size) {
+export function renderScheduleWidget(schedule: ScheduleData | null | undefined, users: Member[], size: string) {
   // M-6b: ein Ladefehler ist kein leerer Tag - ohne diesen Wurf faellt `null`
   // (Fehler) auf denselben Zweig wie `hasTypes === false` (echtes Onboarding)
   // und zeigt die "Schicht-Typ anlegen"-CTA statt der Fehlerkachel, und bleibt
@@ -42,7 +62,7 @@ export function renderScheduleWidget(schedule, users, size) {
   // Kein "+N weitere": die Kachel nennt die Zahl der Schichten im Kopf.
   const cap = listRowCap(size);
   const fill = hasTypes ? fillRows(entries.length, cap) : 0;
-  const span = tileSpanAttrs((s, k = 0) => ({ items: hasTypes ? entries.length : 0, cap: listRowCap(s) + k, more: false }), size, fill);
+  const span = tileSpanAttrs((s: string, k = 0) => ({ items: hasTypes ? entries.length : 0, cap: listRowCap(s) + k, more: false }), size, fill);
 
   if (!hasTypes) {
     return `<div class="widget widget--schedule"${span}>

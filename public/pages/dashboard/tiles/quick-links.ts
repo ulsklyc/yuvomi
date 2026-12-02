@@ -24,14 +24,23 @@ import { widgetEmptyHtml, widgetHeader } from '../tile-parts.ts';
  * auf seiner Farbe, dieselbe Antwort wie ein Mitglied ohne Foto: zwölf gleiche
  * Weltkugeln unterscheiden nichts, "J" auf Violett schon.
  */
-function quickLinkMonogram(name) {
+interface QuickLink {
+  name?: string | null;
+  url: string;
+  icon_data?: string | null;
+  icon_name?: string | null;
+  color?: string | null;
+  visibility?: string | null;
+}
+
+function quickLinkMonogram(name: string) {
   // Der erste BUCHSTABE, nicht das erste Zeichen: ein Name wie "🎬 Jellyfin"
   // ergäbe sonst eine Kachel, die auf jedem Gerät anders aussieht.
   const match = String(name ?? '').match(/\p{L}|\p{N}/u);
   return (match ? match[0] : '?').toUpperCase();
 }
 
-function renderQuickLinkTile(s) {
+function renderQuickLinkTile(s: QuickLink) {
   const name = String(s.name ?? '');
   const host = quickLinkHost(s.url);
   // Bild, dann Symbol, dann Buchstabe - dieselbe Rangfolge wie im Verwaltungs-
@@ -76,12 +85,12 @@ function renderQuickLinkTile(s) {
   </a>`;
 }
 
-export function renderQuickLinks(items, size = '2x1') {
+export function renderQuickLinks(items: QuickLink[] | null | undefined, size = '2x1') {
   const list = Array.isArray(items) ? items : [];
   const header = widgetHeader('quicklinks', t('dashboard.quickLinksTitle'), list.length, null, null, 'dashboard');
   // Feste Spalten je Breite ab 768px (dashboard.css): drei schmal, sechs breit;
   // dazu die Kachel "Verwalten".
-  const span = tileSpanAttrs((s) => {
+  const span = tileSpanAttrs((s: string) => {
     if (!list.length) return { items: 0 };
     const rows = Math.ceil((list.length + 1) / (tileColumns(s) >= 2 ? 6 : 3));
     return { body: TILE_PARTS.quickLinksPad + rows * TILE_PARTS.quickLinkTile + (rows - 1) * TILE_PARTS.quickLinkGap };

@@ -12,14 +12,56 @@ import { formatPoints } from '../format.ts';
 import { TILE_PARTS, fillMoreAttrs, fillRowAttr, fillRows, tileSpanAttrs } from '../tile-grid.ts';
 import { emptyRouteAction, widgetEmptyHtml, widgetHeader, widgetRows } from '../tile-parts.ts';
 import { REWARD_MEMBERS_SHORT, REWARD_MEMBERS_TALL } from './metrics.ts';
+import type { Member } from './family.ts';
 
-function sizeSpans(size) {
+interface RewardCatalogItem {
+  name: string;
+  cost: number;
+  is_active?: number;
+  remaining?: number | null;
+}
+
+/** The result of nextRewardGoal(): the sentence about the next reward. */
+interface RewardGoal {
+  reached: boolean;
+  pct: number;
+  missing: number;
+  target: { name: string };
+}
+
+interface RewardMember extends Member {
+  balance: number;
+}
+
+interface RewardLedgerRow {
+  delta: number | string;
+  reason?: string | null;
+  type: string;
+  created_at: string;
+}
+
+export interface RewardsData {
+  view?: string;
+  me?: number;
+  standings?: RewardMember[];
+  recent?: RewardLedgerRow[];
+  pending?: number | null;
+  moneyPending?: number | null;
+  catalog: RewardCatalogItem[];
+}
+
+interface TileSpans {
+  cols: number;
+  rows: number;
+}
+
+function sizeSpans(size: string): TileSpans {
   const [cols, rows] = String(size ?? '1x2').split('x').map(Number);
   return { cols: cols || 1, rows: rows || 1 };
 }
 
 /** Der Satz zur naechsten Praemie - fuer Balken und Kennzahlkachel derselbe. */
-export function rewardGoalLabel(balance, catalog, goal = nextRewardGoal(balance, catalog)) {
+export function rewardGoalLabel(balance: number, catalog: RewardCatalogItem[], goal: RewardGoal | null = nextRewardGoal(balance, catalog) as RewardGoal | null) {
   // Ein Minus steht nie ohne Satz da (#1607) - derselbe Satz und dieselbe
   // Reihenfolge wie nextRewardHint() auf der Belohnungsseite.
   if (Number(balance) < 0) return t('rewards.balanceBelowZero');
@@ -47,8 +89,8 @@ export function rewardGoalLabel(balance, catalog, goal = nextRewardGoal(balance,
  * (so 9px). Er bleibt per `.sr-only` im DOM - die Ansage behaelt Rolle, Wert
  * und den ganzen Satz. Ueber null und auf der hohen Kachel aendert sich nichts.
  */
-function rewardGoalHTML(balance, catalog, who = '', { compact = false } = {}) {
-  const goal = nextRewardGoal(balance, catalog);
+function rewardGoalHTML(balance: number, catalog: RewardCatalogItem[], who = '', { compact = false }: { compact?: boolean } = {}) {
+  const goal = nextRewardGoal(balance, catalog) as RewardGoal | null;
   const label = rewardGoalLabel(balance, catalog, goal);
   if (!goal) return `<p class="rewards-goal__label rewards-goal__label--muted">${esc(label)}</p>`;
   const name = who ? `${t('rewards.progressLabel')}: ${who}` : t('rewards.progressLabel');
@@ -62,7 +104,7 @@ function rewardGoalHTML(balance, catalog, who = '', { compact = false } = {}) {
     ${compact ? compactHint : `<p class="rewards-goal__label" aria-hidden="true">${esc(label)}</p>`}`;
 }
 
-function rewardAvatarHTML(m) {
+function rewardAvatarHTML(m: Member) {
   const color = m.avatar_color || AVATAR_FALLBACK_COLOR;
   const inner = m.avatar_data
     ? `<img src="${esc(m.avatar_data)}" alt="" loading="lazy">`
@@ -77,7 +119,7 @@ function rewardAvatarHTML(m) {
  * ausgegraut aussieht, ist keins von beidem. Jetzt steht sie im Zeilengeruest
  * der Kachel: Zeichen vorn, der Satz als Titel, der Druck auf der ganzen
  * Zeile, der Pfeil sagt "fuehrt weiter". */
-function rewardsFooterHTML(text) {
+function rewardsFooterHTML(text: string) {
   return `<a class="list-row rewards-widget__footer" href="/rewards" data-route="/rewards">
       <span class="list-row__lead rewards-widget__footer-icon" aria-hidden="true"><i data-lucide="clock"></i></span>
       <span class="list-row__main"><span class="list-row__name">${esc(text)}</span></span>
@@ -91,7 +133,7 @@ function rewardsFooterHTML(text) {
  * Zeile, die ohnehin nur die letzten Tage traegt, ist das Jahr Laerm. Es steht
  * nur, wenn es ein anderes ist.
  */
-export function earnedWhenLabel(value) {
+export function earnedWhenLabel(value: string) {
   const day = zonedDateKey(value);
   if (!day) return '';
   const today = householdToday();
@@ -104,20 +146,20 @@ export function earnedWhenLabel(value) {
  * Kachel traegt nur den Weg zum Ziel - mit einer Verlaufszeile und dem
  * Anfrage-Chip stand sie bei 275px gegen 183px der Nachbarn (gemessen 1440px).
  * Breit steht der Verlauf daneben, hoch darunter. */
-function rewardsRecentCap(spans) {
+function rewardsRecentCap(spans: TileSpans) {
   return spans.rows >= 2 ? 3 : spans.cols >= 2 ? 2 : 0;
 }
 
 /* Die Zusatzzeilen der Belohnungskachel (U14): die juengsten Punkte, die die
  * eigene Sicht geladen, aber in ihrer Groesse nicht zeigt, bzw. die Mitglieder
  * hinter dem Deckel der Familiensicht. */
-function rewardsFillRows(r, own, members, spans) {
+function rewardsFillRows(r: RewardsData, own: RewardMember | undefined, members: RewardMember[], spans: TileSpans) {
   if (!members.length) return 0;
   if (own && members.length === 1) return fillRows((Array.isArray(r.recent) ? r.recent : []).length, rewardsRecentCap(spans));
   return fillRows(members.length, spans.rows >= 2 ? REWARD_MEMBERS_TALL : REWARD_MEMBERS_SHORT);
 }
 
-function renderRewardsSelf(me, rewards, spans, fill = 0) {
+function renderRewardsSelf(me: RewardMember, rewards: RewardsData, spans: TileSpans, fill = 0) {
   // HOEHE WIRD INHALT (U14, vorher R22 S10 als eigene CSS-Fuell-Liste): was
   // die Packung der Kachel an Hoehe zuteilt, fuellen weitere juengste Punkte -
   // in der kleinen Kachel samt Ueberschrift, die dann mit der ersten Zeile kommt.
@@ -151,7 +193,7 @@ function renderRewardsSelf(me, rewards, spans, fill = 0) {
     </div>`;
 }
 
-function renderRewardsFamily(members, rewards, spans, fill = 0) {
+function renderRewardsFamily(members: RewardMember[], rewards: RewardsData, spans: TileSpans, fill = 0) {
   // In der Haushaltsreihenfolge (#1644), nicht nach Punkten: eine Reihenfolge
   // nach Stand WAERE die Rangliste, nur ohne Ziffern. Der Server liefert die
   // Liste schon so; sortiert wird hier trotzdem, weil die Zusage dieser Kachel
@@ -159,7 +201,7 @@ function renderRewardsFamily(members, rewards, spans, fill = 0) {
   const sorted = sortMembers(members);
   const cap = spans.rows >= 2 ? REWARD_MEMBERS_TALL : REWARD_MEMBERS_SHORT;
   const shown = sorted.slice(0, cap + fill);
-  const rows = shown.map((m, index) => `
+  const rows = shown.map((m: RewardMember, index) => `
       <li class="list-row rewards-member"${fillRowAttr(index, cap)}>
         ${rewardAvatarHTML(m)}
         <span class="list-row__main rewards-member__body">
@@ -178,15 +220,15 @@ function renderRewardsFamily(members, rewards, spans, fill = 0) {
     </div>`;
 }
 
-export function renderRewardsWidget(rewards, size) {
-  const r = rewards ?? {};
+export function renderRewardsWidget(rewards: RewardsData | null | undefined, size: string) {
+  const r: RewardsData = rewards ?? ({} as RewardsData);
   const standings = Array.isArray(r.standings) ? r.standings : [];
   const own = standings.find((m) => m.id === r.me);
   // Das Kind sieht NUR sich, auch wenn eine Antwort mehr mitbraechte.
   const members = r.view === 'self' ? (own ? [own] : []) : standings;
   const header = widgetHeader('rewards', t('nav.rewards'), null, '/rewards');
   const fill = rewardsFillRows(r, own, members, sizeSpans(size));
-  const span = tileSpanAttrs((sz, k = 0) => rewardsTileModel(r, own, members, sizeSpans(sz), k), size, fill);
+  const span = tileSpanAttrs((sz: string, k = 0) => rewardsTileModel(r, own, members, sizeSpans(sz), k), size, fill);
 
   if (!members.length) {
     // Praemien anlegen ist Elternsache: einem Kind einen Knopf zu zeigen, der
@@ -216,7 +258,7 @@ export function renderRewardsWidget(rewards, size) {
 /* Die Hoehe der Belohnungskachel aus denselben Zahlen wie ihre zwei Fassungen
  * (U1 b): die eigene (Stand, Ziel, juengste Punkte, offene Freigaben) oder die
  * der Familie (eine Zeile mit Balken je Mitglied, flach in 1x1). */
-function rewardsTileModel(r, own, members, spans, k = 0) {
+function rewardsTileModel(r: RewardsData, own: RewardMember | undefined, members: RewardMember[], spans: TileSpans, k = 0) {
   if (!members.length) return { items: 0 };
   const pendingAll = (Number(r.pending) || 0) + (Number(r.moneyPending) || 0);
   const recentAll = Array.isArray(r.recent) ? r.recent : [];

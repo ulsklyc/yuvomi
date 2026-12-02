@@ -9,7 +9,30 @@ import { dateAndCount, fillMoreAttrs, fillRowAttr, fillRows, listMoreLine, listR
 import { widgetEmptyHtml, widgetHeader, widgetRows } from '../tile-parts.ts';
 import { COUNTDOWN_MODULE, visibleCountdowns } from '../widgets.ts';
 
-export function renderUpcomingBirthdays(allBirthdays, size, total = null) {
+interface Birthday {
+  id?: number | null;
+  name: string;
+  days_until: number;
+  next_date?: string | null;
+  next_birthday?: string | null;
+  next_age?: number | null;
+  kind?: string;
+  family_user_color?: string | null;
+  photo_data?: string | null;
+}
+
+interface Countdown {
+  id: number | string;
+  source: 'event' | 'task' | 'document';
+  title: string;
+  date: string;
+  days_until: number;
+  color?: string | null;
+  icon?: string | null;
+  person_name?: string | null;
+}
+
+export function renderUpcomingBirthdays(allBirthdays: Birthday[], size: string, total: number | null = null) {
   // Der Vorrat kommt fuer die groesste Fassung vom Server (routes/dashboard.js);
   // was davon erscheint, entscheidet die Kachel. Die Badge zaehlte hier die
   // gezeigten Zeilen und sagte damit „5" bei acht anstehenden Anlaessen - jetzt
@@ -17,7 +40,7 @@ export function renderUpcomingBirthdays(allBirthdays, size, total = null) {
   const cap = listRowCap(size);
   const fill = fillRows(allBirthdays.length, cap);
   const birthdays = allBirthdays.slice(0, cap + fill);
-  const span = tileSpanAttrs((s, k = 0) => ({ items: allBirthdays.length, total: listTotal(total, allBirthdays.length), cap: listRowCap(s) + k }), size, fill);
+  const span = tileSpanAttrs((s: string, k = 0) => ({ items: allBirthdays.length, total: listTotal(total, allBirthdays.length), cap: listRowCap(s) + k }), size, fill);
   if (!birthdays.length) {
     return `<div class="widget widget--birthdays"${span}>
       ${widgetHeader('birthdays', t('nav.birthdays'), 0, '/birthdays')}
@@ -25,7 +48,7 @@ export function renderUpcomingBirthdays(allBirthdays, size, total = null) {
     </div>`;
   }
 
-  const items = birthdays.map((b, index) => {
+  const items = birthdays.map((b: Birthday, index) => {
     // "in 9 Tagen" wie im Geburtstagsmodul (R23, D11), nicht "9 Tage".
     const daysLabel = daysFromTodayText(b.days_until);
     // Familien-Geburtstage tragen die Identitaetsfarbe des Mitglieds - dieselbe
@@ -78,7 +101,7 @@ export function renderUpcomingBirthdays(allBirthdays, size, total = null) {
  * ist, kommt eine Nachfrist lang weiter an und steht dann ganz oben - seine
  * Tageszahl ist negativ. Wie lange und für wen, entscheidet der Server; die
  * Kachel nimmt die Liste, wie sie kommt (siehe services/countdowns.js). */
-export function renderCountdowns(allItems, size, total = null) {
+export function renderCountdowns(allItems: Countdown[], size: string, total: number | null = null) {
   const shown = visibleCountdowns(allItems);
   const cap = listRowCap(size);
   const fill = fillRows(shown.length, cap);
@@ -88,7 +111,7 @@ export function renderCountdowns(allItems, size, total = null) {
   // Fall, dass die Verfügbarkeit und die Daten auseinanderlaufen.
   if (!items.length) return '';
 
-  const rows = items.map((c, index) => {
+  const rows = items.map((c: Countdown, index) => {
     const phrase = countdownPhrase(c.days_until);
     const label = phrase.count === undefined ? t(phrase.key) : t(phrase.key, { count: phrase.count });
     // Sagt der Zaehler rechts schon „Heute"/„Morgen", traegt die Zeile kein
@@ -162,7 +185,7 @@ export function renderCountdowns(allItems, size, total = null) {
     ? `<p class="countdown-more"${fillMoreAttrs(fill, rest, 'dashboard.countdownMore')}>${esc(t('dashboard.countdownMore', { count: rest }))}</p>`
     : '';
 
-  const span = tileSpanAttrs((s, k = 0) => ({ items: shown.length, total: gesamt, cap: listRowCap(s) + k }), size, fill);
+  const span = tileSpanAttrs((s: string, k = 0) => ({ items: shown.length, total: gesamt, cap: listRowCap(s) + k }), size, fill);
   return `<div class="widget widget--countdown"${span}>
     ${widgetHeader('countdown', t('dashboard.countdownTitle'), gesamt, null, null, 'dashboard')}
     <div class="widget__body widget__body--rows">${widgetRows(rows)}${more}</div>

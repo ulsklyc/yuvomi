@@ -13,6 +13,25 @@ import { calendarEventRoute, eventHasEnded, householdNowStamp, overviewEventSpan
 import { TILE_PARTS, calendarRowCap, fillMoreAttrs, fillRowAttr, onPhoneStage, tileSpanAttrs } from '../tile-grid.ts';
 import { widgetEmptyHtml, widgetHeader, widgetRows } from '../tile-parts.ts';
 import { ENDED_EVENTS_SHOWN } from './tasks.ts';
+import type { AssignedUser } from './family.ts';
+
+interface CalendarEvent {
+  id: number | string;
+  title: string;
+  start_datetime: string;
+  location?: string | null;
+  cal_name?: string | null;
+  assigned_users?: AssignedUser[] | null;
+}
+
+interface CalendarData {
+  upcomingEvents?: CalendarEvent[];
+  weekEvents?: CalendarEvent[];
+}
+
+interface CalendarOptions {
+  limit?: number;
+}
 
 /* Wie viele Kommende, steht in den Optionen der Kachel (#1680) und geht durch
  * dieselbe Klemme wie der Parameter der Route (`clampEventLimit`) - in den
@@ -21,7 +40,7 @@ import { ENDED_EVENTS_SHOWN } from './tasks.ts';
  * Anpassen-Modus steht bis zum Speichern die alte Antwort da, und wer von
  * zwoelf auf fuenf zurueckstellt, soll fuenf sehen und nicht zwoelf bis zum
  * naechsten Abruf. */
-export function renderUpcomingEvents(allEvents, { now = new Date(), limit = EVENT_LIMIT_DEFAULT, rows = clampEventLimit(limit), span = '', fill = 0 } = {}) {
+export function renderUpcomingEvents(allEvents: CalendarEvent[], { now = new Date(), limit = EVENT_LIMIT_DEFAULT, rows = clampEventLimit(limit), span = '', fill = 0 }: { now?: Date; limit?: number; rows?: number; span?: string; fill?: number } = {}) {
   const todayKey = zonedDateKey(now);
   const nowStamp = householdNowStamp(now);
   const endedToday = allEvents.filter((e) => overviewEventSpan(e, todayKey).day === todayKey && eventHasEnded(e, nowStamp));
@@ -125,7 +144,7 @@ export function renderUpcomingEvents(allEvents, { now = new Date(), limit = EVEN
 const WEEKDAY_SHORT_KEYS = ['dayShortSunday', 'dayShortMonday', 'dayShortTuesday', 'dayShortWednesday', 'dayShortThursday', 'dayShortFriday', 'dayShortSaturday'];
 const WEEKDAY_LONG_KEYS = ['dayLongSunday', 'dayLongMonday', 'dayLongTuesday', 'dayLongWednesday', 'dayLongThursday', 'dayLongFriday', 'dayLongSaturday'];
 
-function renderWeekStrip(weekEvents, span = '') {
+function renderWeekStrip(weekEvents: CalendarEvent[] | null | undefined, span = '') {
   // Geburtstage tragen serverseitig einen sprachneutralen Titel (#524) - hier
   // und nicht im Ladepfad uebersetzt, weil der Titel nur im Tagesnamen steht.
   const events = (Array.isArray(weekEvents) ? weekEvents : []).map(localizeBirthdayEvent);
@@ -168,7 +187,7 @@ function renderWeekStrip(weekEvents, span = '') {
 /** Das Kalender-Widget in seiner Groesse: 2x1 ist die Woche, alles andere die Liste.
  *  Die Stufe aus den Optionen (#1680) gilt nur der hohen Liste - die Woche
  *  zeigt sieben Tage, keine Zeilen, und 1x1 die Zeilen seiner Groesse. */
-export function renderCalendarWidget(data, size, options = {}) {
+export function renderCalendarWidget(data: CalendarData | null | undefined, size: string | null | undefined, options: CalendarOptions = {}) {
   const model = calendarTileModel(data, options);
   const fill = model.fillFor(size ?? '1x2');
   const span = tileSpanAttrs(model, size ?? '1x2', fill);
@@ -182,7 +201,7 @@ export function renderCalendarWidget(data, size, options = {}) {
  * der Liste "+N weitere" oder ueber ihr die Faltzeile steht (beide eine
  * Footnote-Zeile). 2x1 ist der Wochenstreifen: Kopfzeile, eine Spur je
  * Mehrtagesband, die Punktzeile und ggf. der Satz "keine Termine". */
-export function calendarTileModel(data, options = {}, now = new Date()) {
+export function calendarTileModel(data: CalendarData | null | undefined, options: CalendarOptions = {}, now = new Date()) {
   const limit = options?.limit;
   const allEvents = data?.upcomingEvents ?? [];
   const todayKey = zonedDateKey(now);
@@ -190,7 +209,7 @@ export function calendarTileModel(data, options = {}, now = new Date()) {
   const endedToday = allEvents.filter((e) => overviewEventSpan(e, todayKey).day === todayKey && eventHasEnded(e, nowStamp));
   const aheadAll = allEvents.length - endedToday.length;
   let week = null;
-  const model = (s, k = 0) => {
+  const model = (s: string, k = 0) => {
     if (nearestPreset(s) === '2x1') {
       week ??= (() => {
         const strip = buildWeekStrip((Array.isArray(data?.weekEvents) ? data.weekEvents : []).map(localizeBirthdayEvent), householdToday());
@@ -215,7 +234,7 @@ export function calendarTileModel(data, options = {}, now = new Date()) {
   };
   // Wie viele Kommende die Groesse geladen, aber nicht gezeigt hat - ohne
   // "Weitere Termine" keine (die Liste zeigt dann schon alles).
-  model.fillFor = (s) => {
+  model.fillFor = (s: string) => {
     if (nearestPreset(s) === '2x1' || onPhoneStage()) return 0;
     const cap = calendarRowCap(s, limit);
     return cap < clampEventLimit(limit) ? Math.max(0, aheadAll - Math.min(aheadAll, cap)) : 0;

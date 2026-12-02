@@ -10,7 +10,17 @@ import { earnedWhenLabel } from './rewards.ts';
 // Haushaltshilfe-Widget (Anwesenheit + offene Zahlung)
 // --------------------------------------------------------
 
-export function renderHousekeepingWidget(hk, currency, size = '1x1') {
+interface HousekeepingStatus {
+  configured?: boolean;
+  present?: boolean;
+  workerName?: string | null;
+  presentSince?: string | null;
+  unpaidAmount?: number | null;
+  visitsThisMonth?: number | null;
+  lastVisit?: string | null;
+}
+
+export function renderHousekeepingWidget(hk: HousekeepingStatus | null | undefined, currency: string, size = '1x1') {
   if (!hk?.configured) {
     return `<div class="widget widget--housekeeping"${emptySpanAttrs(size)}>
       ${widgetHeader('housekeeping', t('nav.housekeeping'), null, '/housekeeping')}

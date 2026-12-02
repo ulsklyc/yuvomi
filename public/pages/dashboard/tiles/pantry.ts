@@ -11,9 +11,23 @@ import { widgetEmptyHtml, widgetHeader, widgetRows } from '../tile-parts.ts';
 // Vorrat-Widget „Laeuft bald ab" (Critique 2026-09-23)
 // --------------------------------------------------------
 
+interface PantryItem {
+  name: string;
+  quantity: number | string;
+  unit: string;
+  days_left: number | string;
+  location_icon?: string | null;
+  location_name?: string | null;
+}
+
+interface PantryData {
+  items?: PantryItem[];
+  total?: number | string | null;
+}
+
 /** Menge knapp: 2 bleibt "2", 2,5 wird lokalisiert - wie auf der Vorratsseite,
  *  und ueber denselben Helfer, damit die Einheit mitflektiert („6 Dosen"). */
-function pantryQuantityText(item) {
+function pantryQuantityText(item: PantryItem) {
   const nf = getNumberFormat({ maximumFractionDigits: 2 });
   return pantryQuantityLabel(item.quantity, item.unit, { t, formatNumber: (n) => nf.format(n) });
 }
@@ -39,14 +53,14 @@ function pantryQuantityText(item) {
  * Reine Anzeige - kein Knopf, der schreibt. Wer nur lesen darf, sieht dieselbe
  * Kachel; die Zeilen fuehren in den passend gefilterten Vorrat.
  */
-export function renderPantryWidget(pantry, size) {
+export function renderPantryWidget(pantry: PantryData | null | undefined, size: string) {
   if (pantry === null || pantry === undefined) throw new Error('pantry widget slice failed to load');
   const title = t('dashboard.pantryExpiringTitle');
   const items = Array.isArray(pantry.items) ? pantry.items : [];
   const pantryTotal = Number.isFinite(Number(pantry.total)) ? Number(pantry.total) : items.length;
   const cap = listRowCap(size);
   const fill = fillRows(items.length, cap);
-  const span = tileSpanAttrs((s, k = 0) => ({ items: items.length, total: pantryTotal, cap: listRowCap(s) + k }), size, fill);
+  const span = tileSpanAttrs((s: string, k = 0) => ({ items: items.length, total: pantryTotal, cap: listRowCap(s) + k }), size, fill);
 
   if (!items.length) {
     return `<div class="widget widget--pantry"${span}>

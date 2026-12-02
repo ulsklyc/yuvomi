@@ -6,11 +6,23 @@ import { MEAL_ICONS, MEAL_LABELS, MEAL_ORDER, normalizeVisibleMealTypes } from '
 import { TILE_PARTS, tileColumns, tileSpanAttrs } from '../tile-grid.ts';
 import { widgetHeader } from '../tile-parts.ts';
 import { mealCookPerson } from '../today/program.ts';
+import type { Member } from './family.ts';
 
-export function renderTodayMeals(meals, visibleMealTypes = MEAL_ORDER, users = [], size = '2x1') {
+type MealType = 'breakfast' | 'lunch' | 'dinner' | 'snack';
+
+interface MealEntry {
+  meal_type: MealType;
+  recipe_id: number;
+  title: string;
+  recipe_has_image?: boolean;
+  recipe_has_own_image?: boolean;
+  recipe_image_version?: number | null;
+}
+
+export function renderTodayMeals(meals: MealEntry[] | null | undefined, visibleMealTypes = MEAL_ORDER, users: Member[] = [], size = '2x1') {
   const mealLabels = MEAL_LABELS();
   const safeMeals = Array.isArray(meals) ? meals : [];
-  const slots = normalizeVisibleMealTypes(visibleMealTypes).map((type) => {
+  const slots = (normalizeVisibleMealTypes(visibleMealTypes) as MealType[]).map((type: MealType) => {
     const meal = safeMeals.find((m) => m.meal_type === type);
     // WER KOCHT (#1679): der Avatar steht in der Kopfzeile des Slots, vor dem
     // Symbol der Mahlzeitenart - dort ist neben dem kurzen Typ-Label Platz,
@@ -48,7 +60,7 @@ export function renderTodayMeals(meals, visibleMealTypes = MEAL_ORDER, users = [
   // Zwei Slots je Zeile; der Gerichtname steht breit in einer, schmal in zwei
   // Zeilen (dashboard.css, "MIT SPALTEN IST DIE ZEILE EIN TAKT").
   const slotRows = Math.ceil(normalizeVisibleMealTypes(visibleMealTypes).length / 2);
-  const span = tileSpanAttrs((s) => {
+  const span = tileSpanAttrs((s: string) => {
     const slot = tileColumns(s) >= 2 ? TILE_PARTS.mealSlot : TILE_PARTS.mealSlotTwoLines;
     return { body: TILE_PARTS.mealsPad + slotRows * slot + Math.max(0, slotRows - 1) * TILE_PARTS.mealGap };
   }, size);

@@ -17,12 +17,38 @@ import { emptyRouteAction, widgetEmptyHtml, widgetHeader, widgetRows } from '../
  * rendert die geteilte Fehlerkachel ueber den bestehenden try/catch in
  * renderDashboardLayout) | undefined (Kachel versteckt, kein Request gelaufen).
  */
-export function renderWasteWidget(waste, size) {
+interface WasteType {
+  id: number;
+  name: string;
+  color?: string | null;
+  icon?: string | null;
+  sort_order: number;
+}
+
+interface WasteNext {
+  date_key: string;
+  moved?: boolean;
+  coalesced?: boolean;
+  origins: { kind: string; original_date?: string | null }[];
+  deep_link: string;
+}
+
+interface WasteEntry {
+  type: WasteType;
+  next: WasteNext | null;
+}
+
+interface WasteData {
+  items?: WasteEntry[];
+  needsRefresh?: boolean;
+}
+
+export function renderWasteWidget(waste: WasteData | null | undefined, size: string) {
   if (waste === null) throw new Error('waste widget slice failed to load');
   const items = waste?.items ?? [];
   const cap = listRowCap(size);
   const fill = fillRows(items.length, cap);
-  const span = tileSpanAttrs((s, k = 0) => ({ items: items.length, cap: listRowCap(s) + k, extra: waste?.needsRefresh ? TILE_PARTS.wasteWarning : 0 }), size, fill);
+  const span = tileSpanAttrs((s: string, k = 0) => ({ items: items.length, cap: listRowCap(s) + k, extra: waste?.needsRefresh ? TILE_PARTS.wasteWarning : 0 }), size, fill);
 
   if (!items.length) {
     return `<div class="widget widget--waste"${span}>
@@ -42,7 +68,7 @@ export function renderWasteWidget(waste, size) {
     if (!ad && bd) return 1;
     return (a.type.sort_order - b.type.sort_order) || (a.type.id - b.type.id);
   });
-  const earliestDate = sorted.find((e) => e.next)?.next.date_key ?? null;
+  const earliestDate = sorted.find((e) => e.next)?.next!.date_key ?? null;
   const upcomingCount = items.filter((e) => e.next).length;
 
   const capped = sorted.slice(0, cap + fill);

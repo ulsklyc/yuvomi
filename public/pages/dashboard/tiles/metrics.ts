@@ -8,7 +8,76 @@ import { formatCurrency } from '../format.ts';
 import { TILE_PARTS, tileColumns, tileSpanAttrs } from '../tile-grid.ts';
 import { METRIC_TILE_COUNT, METRIC_TILE_ORDER } from './budget.ts';
 import { earnedWhenLabel, rewardGoalLabel } from './rewards.ts';
+import type { RewardsData } from './rewards.ts';
 import { isWidgetModuleEnabled, widgetIcon } from '../widgets.ts';
+
+interface MetricTile {
+  id: string;
+  route: string;
+  icon: string;
+  label: string;
+  value: string;
+  note: string;
+  noteTone?: string | null;
+  tone?: string;
+}
+
+interface SplitPosition {
+  currency: string;
+  direction: string;
+  name: string;
+  groupId: number | string;
+}
+
+interface SplitBalance {
+  positions?: SplitPosition[];
+  net?: { netMinor: number | string; currency: string; amount: number | string }[];
+}
+
+interface MetricsBirthday {
+  name: string;
+  kind?: string;
+  days_until: number;
+}
+
+interface MetricsNote {
+  title?: string | null;
+  pinned?: boolean;
+}
+
+interface MetricsHealth {
+  hasMeds?: boolean;
+  dosesTotal: number;
+  dosesTaken?: number | null;
+  dosesSkipped?: number | null;
+  lowStockCount: number;
+  nextDose?: { time?: string | null; name: string } | null;
+}
+
+interface MetricsHousekeeping {
+  configured?: boolean;
+  present?: boolean;
+  presentSince?: string | null;
+  unpaidAmount: number;
+  visitsThisMonth?: number | null;
+  lastVisit?: string | null;
+}
+
+interface MetricsData {
+  openTaskCount?: number | null;
+  overdueTaskCount?: number | null;
+  shoppingOpenCount?: number | null;
+  shoppingOpenLists?: number | null;
+  shoppingLists?: { id: number }[];
+  splitBalance?: SplitBalance | null;
+  birthdays?: MetricsBirthday[];
+  todayMeals?: { title?: string | null }[];
+  pinnedNotes?: MetricsNote[];
+  pinnedNotesCount?: number | null;
+  rewards?: RewardsData;
+  health?: MetricsHealth;
+  housekeeping?: MetricsHousekeeping;
+}
 
 /**
  * Wohin eine Zeile fuehrt, die ueber ALLE Einkaufslisten zaehlt (#1821).
@@ -20,14 +89,14 @@ import { isWidgetModuleEnabled, widgetIcon } from '../widgets.ts';
  * ueber alle Listen; `shoppingLists` traegt hoechstens drei, bei einer einzigen
  * also genau sie.
  */
-export function shoppingSoleListRoute(data) {
+export function shoppingSoleListRoute(data: MetricsData | null | undefined) {
   const lists = Array.isArray(data?.shoppingLists) ? data.shoppingLists : [];
   if (Number(data?.shoppingOpenLists) !== 1 || lists.length !== 1 || lists[0]?.id == null) return '/shopping';
   return `/shopping?list=${encodeURIComponent(String(lists[0].id))}`;
 }
 
-function metricTileFor(id, data, currency, sheetSpeaks = new Set()) {
-  const route = { tasks: '/tasks', shopping: '/shopping', birthdays: '/birthdays', meals: '/meals', notes: '/notes', rewards: '/rewards', health: '/health', housekeeping: '/housekeeping' }[id];
+function metricTileFor(id: string, data: MetricsData, currency: string, sheetSpeaks = new Set<string>()): MetricTile | null {
+  const route = ({ tasks: '/tasks', shopping: '/shopping', birthdays: '/birthdays', meals: '/meals', notes: '/notes', rewards: '/rewards', health: '/health', housekeeping: '/housekeeping' } as Record<string, string>)[id];
   switch (id) {
     case 'tasks': {
       const open = data.openTaskCount;
@@ -92,7 +161,7 @@ function metricTileFor(id, data, currency, sheetSpeaks = new Set()) {
       // hoechsten Stand samt Namen - dieselbe Rangliste wie das alte Widget,
       // nur kuerzer. Wer selbst sammelt, sieht den eigenen Stand und sein Ziel;
       // wer freigibt, sieht nur, ob etwas auf ihn wartet.
-      const r = data.rewards ?? {};
+      const r = data.rewards ?? ({} as RewardsData);
       const standings = Array.isArray(r.standings) ? r.standings : [];
       const own = standings.find((m) => m.id === r.me);
       if (own && (r.view === 'self' || standings.length === 1)) {
@@ -114,7 +183,7 @@ function metricTileFor(id, data, currency, sheetSpeaks = new Set()) {
       };
     }
     case 'health': {
-      const h = data.health ?? {};
+      const h = data.health ?? ({} as MetricsHealth);
       // Ohne Medikamente hat die Kachel keine Kennzahl - und der Zyklus ist
       // bewusst NICHT ihr Ersatz: er haengt an expliziten Grants (#584), und
       // eine Kachel, die je nach Berechtigung etwas anderes zeigt, ist zwei
@@ -145,7 +214,7 @@ function metricTileFor(id, data, currency, sheetSpeaks = new Set()) {
       };
     }
     case 'housekeeping': {
-      const hk = data.housekeeping ?? {};
+      const hk = data.housekeeping ?? ({} as MetricsHousekeeping);
       if (!hk.configured) return null;
       return {
         id, route, icon: widgetIcon('housekeeping'), label: t('nav.housekeeping'),
@@ -185,7 +254,7 @@ function metricTileFor(id, data, currency, sheetSpeaks = new Set()) {
  * „13" da). Und anders als `formatCurrency()` bleiben die Stellen auch ab 1000:
  * ein offener Betrag ist eine Forderung, keine Groessenordnung.
  */
-function formatLedgerAmount(amount, currency) {
+function formatLedgerAmount(amount: number | string, currency: string) {
   const digits = (String(amount).split('.')[1] ?? '').length;
   return getNumberFormat({
     style: 'currency', currency, minimumFractionDigits: digits, maximumFractionDigits: digits,
@@ -214,7 +283,7 @@ function formatLedgerAmount(amount, currency) {
  * split-expenses.js, groupBalanceRows) - die Kachel zeigt, was das Modul zeigt,
  * auch dessen offenen Fehler #1445.
  */
-function splitBalanceTile(balance) {
+function splitBalanceTile(balance: SplitBalance | null | undefined): MetricTile | null {
   const positions = Array.isArray(balance?.positions) ? balance.positions : [];
   // Das Netto entscheidet, nicht die Positionen: es summiert ueber alle
   // Gruppen und laesst eine Waehrung mit Summe 0 weg, die Positionen bleiben je
@@ -245,7 +314,7 @@ function splitBalanceTile(balance) {
   };
 }
 
-function renderMetricTile(tile) {
+function renderMetricTile(tile: MetricTile) {
   const noteClass = tile.noteTone === 'danger' ? ' metric-card__note--danger' : '';
   const toneClass = tile.tone ? ` metric-card--${tile.tone}` : '';
   return `
@@ -292,13 +361,13 @@ function renderMetricTile(tile) {
  * dessen Kachel - und wer es wieder einblendet, verliert sie. Die Reihe folgt
  * dem Layout, statt eine eigene Vorstellung davon zu pflegen.
  */
-export function selectMetricTiles(data, currency, shown = new Set(), sheetSpeaks = new Set()) {
-  const tiles = METRIC_TILE_ORDER
+export function selectMetricTiles(data: MetricsData, currency: string, shown = new Set<string>(), sheetSpeaks = new Set<string>()) {
+  const tiles = (METRIC_TILE_ORDER
     .filter((id) => isWidgetModuleEnabled(id))
     .filter((id) => !COCKPIT_COVERED_WIDGETS.has(id))
     .filter((id) => !shown.has(id))
     .map((id) => metricTileFor(id, data, currency, sheetSpeaks))
-    .filter(Boolean)
+    .filter(Boolean) as MetricTile[])
     .slice(0, METRIC_TILE_COUNT);
 
   // Weniger als zwei Kacheln sind keine Kachelreihe, sondern eine einsame
@@ -309,7 +378,7 @@ export function selectMetricTiles(data, currency, shown = new Set(), sheetSpeaks
 /* Die AUSWAHL steht getrennt von der DARSTELLUNG, damit die Zusage pruefbar ist,
  * ohne ein Dokument zu bauen: was die Reihe zeigt, ist die Aussage - dass sie es
  * in einem <a> zeigt, ist ihre Form. */
-export function renderMetricTiles(data, currency, shown = new Set(), sheetSpeaks = new Set(), size = '2x1') {
+export function renderMetricTiles(data: MetricsData, currency: string, shown = new Set<string>(), sheetSpeaks = new Set<string>(), size = '2x1') {
   const tiles = selectMetricTiles(data, currency, shown, sheetSpeaks);
   if (!tiles.length) return '';
   /* Keine Karte, kein Kopf: vier Kacheln je Reihe breit, zwei schmal (U1 b).
@@ -319,8 +388,8 @@ export function renderMetricTiles(data, currency, shown = new Set(), sheetSpeaks
    * abgeschnitten. Jetzt bekommt es die Spaltenzahl von hier (`--metric-cols`,
    * dashboard.css ab 768px), und Name und Notiz stehen dort in einer Zeile:
    * die Kachel ist 119px hoch, wie breit sie auch ist. */
-  const metricColumns = (s) => Math.min(tiles.length, tileColumns(s) >= 2 ? 4 : 2);
-  const span = tileSpanAttrs((s) => {
+  const metricColumns = (s: string) => Math.min(tiles.length, tileColumns(s) >= 2 ? 4 : 2);
+  const span = tileSpanAttrs((s: string) => {
     const rows = Math.ceil(tiles.length / metricColumns(s));
     return { bare: true, body: rows * TILE_PARTS.metricCard + (rows - 1) * TILE_PARTS.metricGap };
   }, size);

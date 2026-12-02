@@ -5,9 +5,25 @@ import { TILE_PARTS, fillRowAttr, fillRows, listRowCap, tileSpanAttrs } from '..
 import { emptyRouteAction, widgetEmptyHtml, widgetHeader } from '../tile-parts.ts';
 import { LIST_ROWS_TALL } from './calendar.ts';
 
+interface BudgetTopExpense {
+  category: string;
+  amount?: number | string | null;
+}
+
+interface BudgetData {
+  income?: number | null;
+  expenses?: number | null;
+  balance?: number | null;
+  entryCount?: number | null;
+  savingsGoal?: number | null;
+  topExpenses?: BudgetTopExpense[] | null;
+  topExpenseCategory?: string | null;
+  topExpenseAmount?: number | string | null;
+}
+
 // Sparziel-Fortschritt statt bloßer Sparquote, sobald ein Budgetplan-Sparziel
 // gesetzt ist (#468). Ohne Ziel bleibt die bekannte Sparquoten-Zeile.
-function renderBudgetSavings(budget, balance, income, savingsRate) {
+function renderBudgetSavings(budget: BudgetData | null | undefined, balance: number, income: number, savingsRate: number) {
   const goal = budget?.savingsGoal;
   if (goal && goal > 0) {
     const pct = Math.max(0, Math.min(100, Math.round((balance / goal) * 100)));
@@ -70,11 +86,11 @@ const BUDGET_TOP_TALL = 3;
  * geladen (der Server liefert fuenf). Die flache Kachel nennt eine Kategorie in
  * einer Satzzeile - eine Liste wuerde sie erst durch Streckung, das ist kein
  * Mehr an Zeilen, sondern eine andere Form. */
-function budgetTopFill(topCount, size) {
+function budgetTopFill(topCount: number, size: string) {
   return listRowCap(size) === LIST_ROWS_TALL ? fillRows(topCount, BUDGET_TOP_TALL) : 0;
 }
 
-function renderBudgetTopExpenses(budget, currency, size, fill = 0) {
+function renderBudgetTopExpenses(budget: BudgetData | null | undefined, currency: string, size: string, fill = 0) {
   const cap = listRowCap(size) === LIST_ROWS_TALL ? BUDGET_TOP_TALL : 1;
   const rows = (Array.isArray(budget?.topExpenses) && budget.topExpenses.length
     ? budget.topExpenses
@@ -105,7 +121,7 @@ function renderBudgetTopExpenses(budget, currency, size, fill = 0) {
  * Wege auf die Monatsuebersicht. */
 const BUDGET_MONTH_ROUTE = '/budget?tab=budget';
 
-export function renderBudgetWidget(budget, currency, size = '1x1') {
+export function renderBudgetWidget(budget: BudgetData | null | undefined, currency: string, size = '1x1') {
   const income = budget?.income || 0;
   const expenses = budget?.expenses || 0;
   const balance = budget?.balance || 0;
@@ -115,10 +131,10 @@ export function renderBudgetWidget(budget, currency, size = '1x1') {
   const topCount = (Array.isArray(budget?.topExpenses) && budget.topExpenses.length
     ? budget.topExpenses.length : budget?.topExpenseCategory ? 1 : 0);
   const fill = hasData ? budgetTopFill(topCount, size) : 0;
-  const span = tileSpanAttrs((s, k = 0) => {
+  const span = tileSpanAttrs((s: string, k = 0) => {
     if (!hasData) return { items: 0 };
     const n = Math.min(topCount, listRowCap(s) === LIST_ROWS_TALL ? BUDGET_TOP_TALL + k : 1);
-    const savings = budget?.savingsGoal > 0 ? TILE_PARTS.budgetGoal : income > 0 ? TILE_PARTS.budgetSavings : TILE_PARTS.budgetSavingsBare;
+    const savings = budget?.savingsGoal! > 0 ? TILE_PARTS.budgetGoal : income > 0 ? TILE_PARTS.budgetSavings : TILE_PARTS.budgetSavingsBare;
     const top = n === 0 ? 0 : n === 1 ? TILE_PARTS.budgetTopOne : TILE_PARTS.budgetTopList + n * TILE_PARTS.budgetTopRow - 4;
     return { body: TILE_PARTS.budgetPad + TILE_PARTS.budgetHeadline + savings + TILE_PARTS.budgetFlow + top };
   }, size, fill);

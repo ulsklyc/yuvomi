@@ -4,15 +4,26 @@ import { renderAvatarStack } from '/components/user-multi-select.js';
 import { PRIORITY_LABELS, formatDueDate } from '../format.ts';
 import { fillRowAttr, fillRows, listMoreLine, listRowCap, listTotal, tileSpanAttrs } from '../tile-grid.ts';
 import { TASK_STATUS_IN_PROGRESS, widgetEmptyHtml, widgetHeader, widgetRows } from '../tile-parts.ts';
+import type { AssignedUser } from './family.ts';
+
+interface Task {
+  id: number;
+  title: string;
+  status?: string;
+  priority: 'urgent' | 'high' | 'medium' | 'low' | 'none';
+  due_date?: string | null;
+  due_time?: string | null;
+  assigned_users?: AssignedUser[] | null;
+}
 
 /* Die Zeilen folgen der Groesse wie bei jeder Liste (`listRowCap`, #2087):
  * der Server liefert die fuenf dringendsten fuer die hohe Fassung, eine
  * 1x1-Kachel zeigt davon drei. Ohne Groesse ist es die Vorgabe der Kachel. */
-export function renderUrgentTasks(allTasks, openTotal = null, size = '1x2') {
+export function renderUrgentTasks(allTasks: Task[], openTotal: number | null = null, size = '1x2') {
   const cap = listRowCap(size);
   const fill = fillRows(allTasks.length, cap);
   const tasks = allTasks.slice(0, cap + fill);
-  const span = tileSpanAttrs((s, k = 0) => ({ items: allTasks.length, total: listTotal(openTotal, allTasks.length), cap: listRowCap(s) + k }), size, fill);
+  const span = tileSpanAttrs((s: string, k = 0) => ({ items: allTasks.length, total: listTotal(openTotal, allTasks.length), cap: listRowCap(s) + k }), size, fill);
   if (!tasks.length) {
     return `<div class="widget widget--tasks"${span}>
       ${widgetHeader('tasks', t('nav.tasks'), 0, '/tasks')}
@@ -20,7 +31,7 @@ export function renderUrgentTasks(allTasks, openTotal = null, size = '1x2') {
     </div>`;
   }
 
-  const items = tasks.map((t, index) => {
+  const items = tasks.map((t: Task, index) => {
     const due = formatDueDate(t.due_date, t.due_time);
     // Begonnen traegt dasselbe Zeichen wie in der Aufgabenliste (#1251), keine
     // eigene Bauart, und es steht in der Fuehrung der Zeile: dort, wo sonst der
@@ -36,7 +47,7 @@ export function renderUrgentTasks(allTasks, openTotal = null, size = '1x2') {
     return `
       <div class="list-row task-item" data-task-id="${t.id}" data-task-title="${esc(t.title)}" role="button" tabindex="0"${fillRowAttr(index, cap)}>
         <span class="list-row__lead task-item__lead" aria-hidden="true">${lead}</span>
-        <span class="sr-only">${PRIORITY_LABELS()[t.priority] ?? t.priority}</span>
+        <span class="sr-only">${(PRIORITY_LABELS() as Record<string, string>)[t.priority] ?? t.priority}</span>
         ${started ? `<span class="sr-only">${esc(TASK_STATUS_IN_PROGRESS())}</span>` : ''}
         <div class="list-row__main task-item__content">
           <div class="list-row__name task-item__title">${esc(t.title)}</div>

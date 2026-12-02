@@ -13,6 +13,69 @@ import { firstName } from '../format.ts';
 import { TILE_PARTS, tileSpanAttrs } from '../tile-grid.ts';
 import { widgetHeader } from '../tile-parts.ts';
 
+/** A member as the tiles read it: name, colour and picture. */
+export interface Member {
+  id: number;
+  display_name: string;
+  avatar_color?: string | null;
+  avatar_data?: string | null;
+}
+
+/** A person assigned to an event or task (avatar stack). */
+export interface AssignedUser {
+  id: number;
+  display_name: string;
+  color: string | null;
+}
+
+/** Availability per member (#1591): only entries that have not expired. */
+interface AvailabilityRow {
+  user_id: number;
+  state: string;
+  note?: string | null;
+  expires_at?: string | null;
+}
+
+/** An event as the family tile reads it. */
+interface AgendaEvent {
+  title: string;
+  start_datetime: string;
+  assigned_users?: { id: number }[] | null;
+}
+
+/** An event of the household day with the shares of the shown members. */
+interface AgendaItem {
+  event: AgendaEvent;
+  day: string;
+  allDay: boolean;
+  until?: string | null;
+  start: string;
+  ended: boolean;
+  people: Set<number>;
+  shared: boolean;
+}
+
+interface PersonAgenda {
+  nextToday: AgendaItem | null;
+  hadToday: boolean;
+  sharedToday: boolean;
+  nextLater: AgendaItem | null;
+}
+
+interface ShiftEntry {
+  user_id: number;
+  shift_type?: { color?: string | null; icon?: string | null; short_code?: string | null; name?: string | null } | null;
+}
+
+interface FamilyData {
+  memberTodayTasks?: { user_id: number; open_count?: number | string | null }[];
+  familyStatuses?: AvailabilityRow[];
+  familyEvents?: AgendaEvent[];
+  upcomingEvents?: AgendaEvent[];
+  schedule?: { entries?: ShiftEntry[] } | null;
+  tasksDoneToday?: number | string | null;
+}
+
 /*
  * DIE TAGESLAGE DER FAMILIENKARTE (#1449, Critique 2026-09-23).
  *
@@ -33,9 +96,9 @@ import { widgetHeader } from '../tile-parts.ts';
  * geladen - nicht mehr aus der Liste der Kalenderkachel (fuenf Eintraege, ihr
  * „nur meine"-Filter).
  */
-function familyAgenda(events, shownIds, todayKey, now = new Date()) {
+function familyAgenda(events: AgendaEvent[], shownIds: Set<number>, todayKey: string, now: Date = new Date()) {
   const nowStamp = householdNowStamp(now);
-  const items = events.map((event) => {
+  const items: AgendaItem[] = events.map((event) => {
     const raw = String(event?.start_datetime || '');
     // Was vor heute begann und heute noch laeuft, ist ein Termin von HEUTE
     // (#1457) - ganztaegig, wenn es ueber heute hinausgeht, sonst „bis".
@@ -49,11 +112,11 @@ function familyAgenda(events, shownIds, todayKey, now = new Date()) {
     return { event, day, allDay, until, start, ended, people, shared: people.size >= 2 };
   }).filter((item) => item.day && item.day >= todayKey && item.people.size > 0);
 
-  const cmp = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
+  const cmp = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
   items.sort((a, b) => cmp(a.day, b.day) || (Number(a.allDay) - Number(b.allDay)) || cmp(a.start, b.start));
   const ahead = items.filter((item) => !item.ended);
 
-  const byPerson = new Map();
+  const byPerson = new Map<number, PersonAgenda>();
   for (const id of shownIds) {
     const own = ahead.filter((item) => !item.shared && item.people.has(id));
     byPerson.set(id, {
@@ -67,7 +130,7 @@ function familyAgenda(events, shownIds, todayKey, now = new Date()) {
 }
 
 /** „10:00 Zahnarzt" heute, „Sa. · Zahnarzt" an einem spaeteren Tag (escaped). */
-function familyEventLabel(item, todayKey) {
+function familyEventLabel(item: AgendaItem, todayKey: string) {
   const title = esc(item.event.title);
   if (item.day === todayKey) {
     if (item.until) return `${esc(t('dashboard.todayUntil', { time: formatTime(item.until) }))} ${title}`;
@@ -77,7 +140,7 @@ function familyEventLabel(item, todayKey) {
 }
 
 /** „Alex und Linda" in der Grammatik der App-Sprache. */
-function familyNameList(names) {
+function familyNameList(names: string[]) {
   try {
     return new Intl.ListFormat(getLocale(), { style: 'long', type: 'conjunction' }).format(names);
   } catch {
@@ -94,11 +157,11 @@ function familyNameList(names) {
  * Link, der ihn auf sein Konto umleitet. */
 const FAMILY_SETTINGS_LEAF = '/settings/admin/family';
 
-export function familyManageHref(user) {
+export function familyManageHref(user: unknown) {
   return findSettingsLeaf(FAMILY_SETTINGS_LEAF, user)?.path ?? null;
 }
 
-export function renderFamilyWidget(users, data, { manageHref = null, size = '1x2' } = {}) {
+export function renderFamilyWidget(users: Member[], data: FamilyData | null | undefined, { manageHref = null, size = '1x2' }: { manageHref?: string | null; size?: string } = {}) {
   // IM SOLO-HAUSHALT GIBT ES DIESES WIDGET NICHT - entschieden in
   // `isWidgetModuleEnabled`, damit es auch aus der „Anpassen"-Ablage faellt.
   // Es war das prominenteste Widget rechts oben und zeigte einer Solo-Nutzerin
@@ -110,13 +173,13 @@ export function renderFamilyWidget(users, data, { manageHref = null, size = '1x2
   // statt einer Zahl, die sich nie aendert. Zaehlerquelle ist memberTodayTasks
   // (serverseitig aggregiert, sichtbarkeitsgefiltert); aus dem 5er-Limit von
   // urgentTasks zu zaehlen wuerde luegen, sobald mehr ansteht.
-  const openByUser = new Map(
+  const openByUser = new Map<number, number>(
     (Array.isArray(data?.memberTodayTasks) ? data.memberTodayTasks : [])
       .map((r) => [r.user_id, Number(r.open_count) || 0])
   );
   // Verfuegbarkeitsstatus je Mitglied (#1591): nur nicht abgelaufene Eintraege
   // kommen vom Server; der Client prueft kein Verfallsdatum mehr.
-  const availByUser = new Map(
+  const availByUser = new Map<number, AvailabilityRow>(
     (Array.isArray(data?.familyStatuses) ? data.familyStatuses : [])
       .map((/** @type {import('/components/availability-modal.js').AvailabilityRow} */ r) => [r.user_id, r])
   );
@@ -191,7 +254,7 @@ export function renderFamilyWidget(users, data, { manageHref = null, size = '1x2
     // wer heute nur noch den gemeinsamen Termin oben vor sich hat, ist nicht
     // frei; und wer heute Termine HATTE und keiner mehr kommt, ist „fuer heute
     // durch" - nicht frei und nicht mit dem Termin von 06:30 beschriftet.
-    let status;
+    let status: string;
     let free = false;
     if (parts.length) {
       status = parts.join(' · ');

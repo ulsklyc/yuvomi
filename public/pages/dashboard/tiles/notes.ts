@@ -3,12 +3,26 @@ import { esc, renderMarkdownLight } from '/utils/html.js';
 import { TILE_PARTS, fillRowAttr, fillRows, isTallSize, listMoreLine, listRowCap, listTotal, tileColumns, tileSpanAttrs } from '../tile-grid.ts';
 import { widgetEmptyHtml, widgetHeader } from '../tile-parts.ts';
 
-export const noteCategoryName = (category) => String(category?.name || '');
-export const noteCategoryScope = (category) => t(
+interface NoteCategory {
+  name?: string | null;
+  scope?: string | null;
+}
+
+interface Note {
+  id: number;
+  title?: string | null;
+  content?: string | null;
+  color?: string | null;
+  pinned?: boolean;
+  categories?: NoteCategory[] | null;
+}
+
+export const noteCategoryName = (category: NoteCategory | null | undefined) => String(category?.name || '');
+export const noteCategoryScope = (category: NoteCategory | null | undefined) => t(
   category?.scope === 'personal' ? 'noteCategories.personal' : 'noteCategories.household',
 );
 
-export function renderPinnedNotes(allNotes, size, total = null) {
+export function renderPinnedNotes(allNotes: Note[], size: string, total: number | null = null) {
   /* WIE VIELE ZEILEN, ENTSCHEIDET DIE KACHEL - wie bei jeder anderen
    * Listenkachel (`listRowCap`). Die Notizen waren die einzige, die ihre Groesse
    * gar nicht las: der Server schnitt bei drei, und drei war damit die
@@ -27,12 +41,12 @@ export function renderPinnedNotes(allNotes, size, total = null) {
    * jeder einspaltigen und jeder einzeiligen Groesse aus; mitgezaehlt standen
    * fuenf Notizen in 1x2 auf 177 statt 145 Spuren, rund 128px leer. */
   const notesTotal = listTotal(total, allNotes.length);
-  const span = tileSpanAttrs((s, k = 0) => {
+  const span = tileSpanAttrs((s: string, k = 0) => {
     const shown = allNotes.slice(0, listRowCap(s) + k);
     if (!shown.length) return { items: 0 };
     const cols = tileColumns(s) >= 2 ? 3 : 1;
     const categoryRow = tileColumns(s) >= 2 && isTallSize(s) ? TILE_PARTS.noteCategories : 0;
-    const card = (n) => TILE_PARTS.noteCard + (n.title ? TILE_PARTS.noteTitle : 0) + TILE_PARTS.noteContent
+    const card = (n: Note) => TILE_PARTS.noteCard + (n.title ? TILE_PARTS.noteTitle : 0) + TILE_PARTS.noteContent
       + ((n.categories || []).length ? categoryRow : 0);
     let body = TILE_PARTS.notesPad;
     for (let i = 0; i < shown.length; i += cols) {
@@ -52,7 +66,7 @@ export function renderPinnedNotes(allNotes, size, total = null) {
   // (Critique P5). 200 Zeichen decken die zwei sichtbaren Zeilen reichlich;
   // der Volltext wohnt auf /notes. Schnitt an der Wortgrenze, damit kein
   // halbes Wort vor der Ellipse steht.
-  const excerpt = (text) => {
+  const excerpt = (text: unknown) => {
     const s = String(text ?? '');
     if (s.length <= 200) return s;
     const cut = s.slice(0, 200);
@@ -72,7 +86,7 @@ export function renderPinnedNotes(allNotes, size, total = null) {
       <div class="note-item__content">${renderMarkdownLight(excerpt(n.content))}</div>
       </div>
       ${(n.categories || []).length ? `<div class="note-item__categories" role="group" aria-label="${esc(t('noteCategories.categories'))}">
-        ${n.categories.map((category) => `<span class="tag note-item__category">${esc(noteCategoryName(category))}<span class="sr-only"> (${esc(noteCategoryScope(category))})</span></span>`).join('')}
+        ${n.categories!.map((category) => `<span class="tag note-item__category">${esc(noteCategoryName(category))}<span class="sr-only"> (${esc(noteCategoryScope(category))})</span></span>`).join('')}
         <button type="button" class="tag note-item__categories-more" aria-label="${esc(t('noteCategories.categories'))}" hidden></button>
       </div>` : ''}
     </div>

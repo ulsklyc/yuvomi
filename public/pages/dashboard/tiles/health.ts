@@ -12,11 +12,47 @@ import { TILE_PARTS, emptySpanAttrs, tileColumns, tileSpanAttrs } from '../tile-
 import { emptyRouteAction, widgetEmptyHtml, widgetHeader } from '../tile-parts.ts';
 import { fmtDashNum } from './schedule.ts';
 
+interface HealthData {
+  hasMeds?: boolean;
+  dosesTotal?: number | string | null;
+  dosesTaken?: number | string | null;
+  lowStockCount?: number | string | null;
+  nextDose?: { time?: string | null; name: string } | null;
+}
+
+interface CycleData {
+  periods?: object[];
+  settings?: object;
+}
+
+type CyclePhase = (typeof PHASE)[keyof typeof PHASE];
+
+interface CyclePrediction {
+  hasData: boolean;
+  phase: CyclePhase;
+  cycleDay: number;
+  avgCycle: number;
+  nextStart: string;
+  daysUntilNext: number;
+}
+
+interface FastingData {
+  active?: object;
+  lastCompleted?: object;
+  settings?: object;
+}
+
+interface NutritionData {
+  target?: Record<string, number | null | undefined> | null;
+  totals?: Record<string, number | null | undefined> | null;
+  entryCount?: number | string | null;
+}
+
 // --------------------------------------------------------
 // Gesundheit-Widget (heutige Medikamenten-Dosen)
 // --------------------------------------------------------
 
-export function renderHealthWidget(health, size = '2x1') {
+export function renderHealthWidget(health: HealthData | null | undefined, size = '2x1') {
   if (!health?.hasMeds) {
     return `<div class="widget widget--health"${emptySpanAttrs(size)}>
       ${widgetHeader('health', t('nav.health'), null, '/health')}
@@ -34,7 +70,7 @@ export function renderHealthWidget(health, size = '2x1') {
     ? `<div class="health-widget__refill"><i data-lucide="package" aria-hidden="true"></i><span>${t('dashboard.healthRefill', { count: lowStock })}</span></div>`
     : '';
 
-  let main;
+  let main: string;
   if (total === 0) {
     main = `<div class="health-widget__none">
       <i data-lucide="coffee" class="health-widget__none-icon" aria-hidden="true"></i>
@@ -82,7 +118,7 @@ export function renderHealthWidget(health, size = '2x1') {
 // familienweiten /dashboard-Payload. Zeigt Phase + Zyklustag (Mini-Ring) und die
 // nächste Periode als Countdown — die eine glanceable Zahl für den Alltag.
 
-const CYCLE_WIDGET_PHASE_KEYS = {
+const CYCLE_WIDGET_PHASE_KEYS: Record<CyclePhase, string> = {
   [PHASE.MENSTRUATION]: 'health.cycle.phase.menstruation',
   [PHASE.FOLLICULAR]:   'health.cycle.phase.follicular',
   [PHASE.FERTILE]:      'health.cycle.phase.fertile',
@@ -91,24 +127,25 @@ const CYCLE_WIDGET_PHASE_KEYS = {
 };
 
 // Phasenfarbe für den Ring-Bogen; Follikel-/Lutealphase tragen den Modul-Akzent.
-const CYCLE_WIDGET_PHASE_COLOR = {
+const CYCLE_WIDGET_PHASE_COLOR: Partial<Record<CyclePhase, string>> = {
   [PHASE.MENSTRUATION]: 'var(--cycle-period)',
   [PHASE.FERTILE]:      'var(--cycle-fertile)',
   [PHASE.OVULATION]:    'var(--cycle-ovulation)',
 };
 
-function cycleWidgetCountdown(prediction) {
+function cycleWidgetCountdown(prediction: CyclePrediction) {
   const d = prediction.daysUntilNext;
   if (d === 0) return t('health.cycle.status.today');
   if (d < 0) return t('health.cycle.status.overdue', { count: Math.abs(d) });
   return t('health.cycle.status.inDays', { count: d });
 }
 
-export function renderCycleWidget(cycle, size = '2x1') {
+export function renderCycleWidget(cycle: CycleData | null | undefined, size = '2x1') {
   // cycle: { periods, settings } (owner-only) | null (Ladefehler) | undefined (Kachel versteckt)
-  const prediction = cycle
+  // predictCycle() is typed `Object` via JSDoc; the fields here are the ones this tile reads.
+  const prediction = (cycle
     ? predictCycle(cycle.periods || [], cycle.settings || {})
-    : { hasData: false };
+    : { hasData: false }) as CyclePrediction;
 
   // Ohne Historie: Onboarding-Empty statt Fehlerkachel — führt in den Zyklus-Flow.
   if (!prediction.hasData) {
@@ -175,11 +212,11 @@ export function renderCycleWidget(cycle, size = '2x1') {
  * Text daneben, und "Fasten starten/beenden" ist sekundaer: der eine gefuellte
  * Knopf des Schirms ist das Anlegen. Die Selektoren der Uhr (`data-fasting-*`)
  * gelten fuer die ganze Kachel, nicht nur fuer den Ring. */
-export function renderFastingWidget(fasting, size = '2x1') {
+export function renderFastingWidget(fasting: FastingData | null | undefined, size = '2x1') {
   if (!fasting) throw new Error('fasting widget slice failed to load');
   const active = fasting.active;
   const writable = moduleAccess('health') === 'write';
-  const span = tileSpanAttrs((s) => ({
+  const span = tileSpanAttrs((s: string) => ({
     body: (active ? TILE_PARTS.fastingActive : TILE_PARTS.fasting)[tileColumns(s) >= 2 ? 'wide' : 'narrow'],
   }), size);
   return `<div class="widget widget--fasting"${span}>${widgetHeader('fasting', t('health.fasting.title'), null, null, null, 'health')}
@@ -210,19 +247,19 @@ export function renderFastingWidget(fasting, size = '2x1') {
 // Anpassens, und die Kachel bot nach "Starten" weiter "Fasten starten" an -
 // auch nach "Abbrechen", das aus den alten Daten neu baut. Er steht dort
 // gesperrt; die Uhr laeuft weiter.
-export function wireFastingWidget(container, refresh, fasting, signal, { editing = false } = {}) {
+export function wireFastingWidget(container: HTMLElement, refresh: () => unknown, fasting: FastingData | null | undefined, signal: AbortSignal, { editing = false }: { editing?: boolean } = {}) {
   const root = container.querySelector('.fasting-widget');
   if (!root || !fasting) return () => {};
-  const action = root.querySelector('[data-fasting-widget-action]');
+  const action = root.querySelector<HTMLButtonElement>('[data-fasting-widget-action]');
   if (editing && action) action.disabled = true;
   if (!editing) action?.addEventListener('click', async (event) => {
-    const button = event.currentTarget;
+    const button = event.currentTarget as HTMLButtonElement;
     button.disabled = true;
     try {
       if (fasting.active) await finishFasting(fasting.active, refresh, () => !signal.aborted);
       else if (await startFasting()) { await refresh(); refocusAfterRender(); }
     } catch (error) {
-      if (root.isConnected) root.querySelector('[data-fasting-widget-error]').textContent = fastingError(error);
+      if (root.isConnected) root.querySelector('[data-fasting-widget-error]')!.textContent = fastingError(error);
     } finally { button.disabled = false; }
   }, { signal });
   return startFastingClock(root, fasting.active, fasting.lastCompleted, fasting.settings, { refresh });
@@ -247,7 +284,7 @@ export function wireFastingWidget(container, refresh, fasting, signal, { editing
  *   - ein Ziel von 0 (etwa Zucker) -> ein echtes Ziel, gegen das gemessen wird.
  *     `nutrientProgress()` haelt diesen Fall von "kein Ziel" getrennt.
  */
-export function renderNutritionWidget(nutrition, size = '2x1') {
+export function renderNutritionWidget(nutrition: NutritionData | null | undefined, size = '2x1') {
   if (nutrition === null || nutrition === undefined) throw new Error('nutrition widget slice failed to load');
   const target = nutrition.target;
   const writable = moduleAccess('health') === 'write';

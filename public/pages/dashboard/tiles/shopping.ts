@@ -16,7 +16,27 @@ import { emptyRouteAction, widgetEmptyHtml, widgetHeader, widgetRows } from '../
  * Feld fehlt) gelten die Felder, die auch das Heute-Blatt und die Wand lesen.
  * Die Kachel ist der EINZIGE Leser von `shoppingTile`.
  */
-export function renderShoppingTile(data, size = '2x1') {
+interface ShoppingItem {
+  name: string;
+  quantity?: string | null;
+}
+
+interface ShoppingList {
+  id: number;
+  name: string;
+  total_count: number;
+  open_count: number;
+  items: ShoppingItem[];
+}
+
+interface ShoppingData {
+  shoppingTile?: { lists?: ShoppingList[]; openCount?: number | null; listCount?: number | null } | null;
+  shoppingLists?: ShoppingList[];
+  shoppingOpenCount?: number | null;
+  shoppingOpenLists?: number | null;
+}
+
+export function renderShoppingTile(data: ShoppingData | null | undefined, size = '2x1') {
   const tile = data?.shoppingTile;
   if (tile && Array.isArray(tile.lists)) {
     return renderShoppingLists(tile.lists, tile.openCount, tile.listCount, size);
@@ -24,7 +44,7 @@ export function renderShoppingTile(data, size = '2x1') {
   return renderShoppingLists(data?.shoppingLists ?? [], data?.shoppingOpenCount, data?.shoppingOpenLists, size);
 }
 
-export function renderShoppingLists(lists, openTotal = null, listTotalCount = null, size = '2x1') {
+export function renderShoppingLists(lists: ShoppingList[], openTotal: number | null = null, listTotalCount: number | null = null, size = '2x1') {
   if (!lists.length) {
     return `<div class="widget widget--shopping"${emptySpanAttrs(size)}>
       ${widgetHeader('shopping', t('nav.shopping'), 0, '/shopping')}
@@ -92,7 +112,7 @@ export function renderShoppingLists(lists, openTotal = null, listTotalCount = nu
 
   /* Je Liste eine zusammengesetzte Zeile (U11): Name und Zahl, Balken, die
    * Artikel in je einer Zeile, ggf. "+N weitere" bzw. "nichts offen". */
-  const listPx = (list) => {
+  const listPx = (list: ShoppingList) => {
     const n = list.items.length;
     return TILE_PARTS.shoppingList + n * TILE_PARTS.shoppingItem + Math.max(0, n - 1) * TILE_PARTS.shoppingItemGap
       + (list.open_count - n > 0 ? TILE_PARTS.shoppingMore : 0) + (list.open_count === 0 ? TILE_PARTS.shoppingNothing : 0);
