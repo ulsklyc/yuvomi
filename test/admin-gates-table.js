@@ -325,14 +325,14 @@ export const ROWS = [
   { form: 'inline', file: 'server/routes/preferences.js', key: 'POST /holidays/sync', method: 'POST',
     path: '/api/v1/preferences/holidays/sync', body: {}, expect: ADMIN_REQUIRED },
   // A done task whose payment visit is paid: reopening it is for an admin.
-  { form: 'inline', file: 'server/routes/tasks.js', key: 'PUT /:id', method: 'PUT',
+  { form: 'inline', file: 'server/routes/tasks/crud.ts', key: 'PUT /:id', method: 'PUT',
     path: (s) => `/api/v1/tasks/${s.ids.settledTask}`, body: { status: 'open' }, expect: ADMIN_REQUIRED },
-  { form: 'inline', file: 'server/routes/tasks.js', key: 'PATCH /:id/status', method: 'PATCH',
+  { form: 'inline', file: 'server/routes/tasks/status.ts', key: 'PATCH /:id/status', method: 'PATCH',
     path: (s) => `/api/v1/tasks/${s.ids.settledTask}/status`, body: { status: 'open' }, expect: ADMIN_REQUIRED },
   // In front of validateRequest() (#2810): the invalid input meets the 403 first.
-  { form: 'requireAdmin', file: 'server/routes/tasks.js', key: 'GET /points/affected', method: 'GET',
+  { form: 'requireAdmin', file: 'server/routes/tasks/meta.ts', key: 'GET /points/affected', method: 'GET',
     path: '/api/v1/tasks/points/affected?points=x', expect: ADMIN_REQUIRED },
-  { form: 'requireAdmin', file: 'server/routes/tasks.js', key: 'POST /points/rebase', method: 'POST',
+  { form: 'requireAdmin', file: 'server/routes/tasks/meta.ts', key: 'POST /points/rebase', method: 'POST',
     path: '/api/v1/tasks/points/rebase', body: { from: 'x', to: 'x' }, expect: ADMIN_REQUIRED },
   // A pending reward redemption of the member: fulfilling is for an admin.
   { form: 'inline', file: 'server/routes/rewards.js', key: 'PATCH /redemptions/:id', method: 'PATCH',

@@ -46,7 +46,7 @@ import { startWasteSourceScheduler } from './services/waste-source-scheduler.js'
 import { emailService } from './services/email.js';
 import { passwordLoginWarning, OIDC_PASSWORD_SENTINEL } from './services/oidc.js';
 import dashboardRouter from './routes/dashboard.js';
-import tasksRouter from './routes/tasks.js';
+import tasksRouter from './routes/tasks/index.ts';
 import shoppingRouter from './routes/shopping/index.ts';
 import mealsRouter from './routes/meals.js';
 import recipesRouter from './routes/recipes.js';

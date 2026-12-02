@@ -29,7 +29,7 @@
  *      node scripts/generate-oxlint-overrides.mjs --check   (exit 1 if the file would change)
  *      --root <dir> reads and writes in <dir> instead of the repository (tests).
  */
-import { readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
@@ -560,7 +560,9 @@ export async function pushSenders(root) {
   return [rule.from.pathNot].flat().map((/** @type {string} */ pattern) => {
     const match = /^\^(server\/[\w/-]+)\\\.\[jt\]s\$$/.exec(pattern);
     if (!match) throw new Error(`push-service-importers: ${pattern} does not name one file (^server/x/y\\.[jt]s$)`);
-    return `${match[1]}.js`;
+    // A sender written in TypeScript is linted as its .ts file; the .js name only fits
+    // a file that is still JavaScript (or not written yet).
+    return existsSync(resolve(root, `${match[1]}.ts`)) ? `${match[1]}.ts` : `${match[1]}.js`;
   }).filter((file) => file !== PUSH_SERVICE);
 }
 

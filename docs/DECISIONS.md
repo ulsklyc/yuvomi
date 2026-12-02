@@ -638,7 +638,7 @@ which nothing would bound.
 
 - The five tables in `server/migrations/`: `task_categories` and `contact_categories` (migrations 83 and
   84), `inventory_categories` (143), `subscription_categories` and `subscription_payment_methods`
-  (170). A rename clears `label_key` in `server/routes/tasks.js`, `server/routes/contacts.js`,
+  (170). A rename clears `label_key` in `server/routes/tasks/categories.ts`, `server/routes/contacts.js`,
   `server/routes/inventory/categories.js` and `server/routes/subscriptions.js`, and the pages read
   `label_key ? t(label_key) : name`, for instance `public/utils/task-fields.js`.
 - The fixed key beside the pair, where there is one: `key` in the three category tables,
@@ -743,7 +743,7 @@ forgot to ask about.
   `deleteVisitLinks()` on edit and delete. None of them asks for more than `housekeeping`.
 - The same shape, older than the question: a task's status change books its points and takes them
   back through `syncTaskRewards()` in `server/services/rewards.js`, called from
-  `server/routes/tasks.js`, and asks nothing of `rewards`.
+  `server/routes/tasks/`, and asks nothing of `rewards`.
 - On the page: rule 8 in the header of `public/utils/module-access.js`.
 
 ### What counts as undoing it
