@@ -63,8 +63,9 @@ function typed(status, name, refusals = {}) {
   };
 }
 
-export function shoppingPaths() {
-  return withCaseReasons('shopping', CASE_REASONS, {
+/** `/api/v1/shopping` to `/api/v1/shopping/categories/reorder`. */
+function shoppingSetupPaths() {
+  return {
     '/api/v1/shopping': {
       get: op({ summary: 'List shopping lists', operationId: 'listShoppingLists', tag: 'Shopping', responses: typed(200, 'ShoppingListsResponse'), description: 'Each list carries `item_total`, `item_checked` and `accepts_new_items` (1 or 0). `accepts_new_items` is 0 when the list mirrors a CalDAV reminder list that is read-only for its account: such a list is not offered as the target of a move, and moving an item there is refused.' }),
       post: op({ summary: 'Create shopping list', operationId: 'createShoppingList', tag: 'Shopping', stateChanging: true, requestBody: jsonBody('#/components/schemas/ShoppingListCreateInput'), responses: typed(201, 'ShoppingListResponse', { 400: BAD_REQUEST }) }),
@@ -125,6 +126,12 @@ export function shoppingPaths() {
         responses: answers({ 200: { description: 'All categories in their new order' } }),
       }),
     },
+  };
+}
+
+/** `/api/v1/shopping/price-history` to `/api/v1/shopping/items/{itemId}`. */
+function shoppingHistoryAndItemPaths() {
+  return {
     '/api/v1/shopping/price-history': {
       get: op({
         summary: 'Get purchase price history for an item',
@@ -226,6 +233,12 @@ export function shoppingPaths() {
       }),
       delete: op({ summary: 'Delete shopping item', operationId: 'deleteShoppingItem', tag: 'Shopping', params: [itemId()], stateChanging: true, responses: typed(200, 'ShoppingItemDeleteResponse', { 400: BAD_REQUEST, 404: ITEM_NOT_FOUND }) }),
     },
+  };
+}
+
+/** `/api/v1/shopping/{listId}` to `/api/v1/shopping/{listId}/import-meal-plan`. */
+function shoppingListPaths() {
+  return {
     '/api/v1/shopping/{listId}': {
       put: op({ summary: 'Rename shopping list', tag: 'Shopping', params: [listId()], stateChanging: true, requestBody: NAME_BODY, responses: answers({ 200: { description: 'Successful response' }, 404: LIST_NOT_FOUND }) }),
       delete: op({ summary: 'Delete shopping list', tag: 'Shopping', params: [listId()], stateChanging: true, responses: answers({ 200: { description: 'Successful response' }, 404: LIST_NOT_FOUND }) }),
@@ -367,6 +380,14 @@ export function shoppingPaths() {
         responses: answers({ 200: { description: 'Successful response' }, 403: { $ref: '#/components/responses/Forbidden' }, 404: LIST_NOT_FOUND }),
       }),
     },
+  };
+}
+
+export function shoppingPaths() {
+  return withCaseReasons('shopping', CASE_REASONS, {
+    ...shoppingSetupPaths(),
+    ...shoppingHistoryAndItemPaths(),
+    ...shoppingListPaths(),
   });
 }
 

@@ -557,7 +557,10 @@ test('compact dashboard note widgets hide category badges', () => {
 });
 
 test('OpenAPI documents note category payloads and permission capabilities', () => {
-  const schemas = readFileSync(new URL('../server/openapi/schemas.js', import.meta.url), 'utf8');
+  // The schemas live one file per module under server/openapi/schemas/ (strand 4S, S2);
+  // the note schemas are in notes.ts, the shared `NoteCategory` in shared.ts.
+  const schemaDir = new URL('../server/openapi/schemas/', import.meta.url);
+  const schemas = readdirSync(schemaDir).sort().map((file) => readFileSync(new URL(file, schemaDir), 'utf8')).join('\n');
   const notesPaths = readFileSync(new URL('../server/openapi/paths/notes.js', import.meta.url), 'utf8');
   const permissionPaths = readFileSync(new URL('../server/openapi/paths/permissions.js', import.meta.url), 'utf8');
   for (const name of ['NoteCategoryInput', 'NoteCategoryRenameInput', 'NoteCreateInput', 'NoteUpdateInput', 'NoteCategoryListResponse']) {
@@ -576,7 +579,7 @@ test('OpenAPI documents note category payloads and permission capabilities', () 
       `${schemaName} must use the shared note category name limit`,
     );
   }
-  assert.match(schemas, /import\s*\{\s*NOTE_CATEGORY_NAME_MAX_LENGTH\s*\}\s*from\s*'\.\.\/\.\.\/public\/shared\/note-category-name\.js'/);
+  assert.match(schemas, /import\s*\{\s*NOTE_CATEGORY_NAME_MAX_LENGTH\s*\}\s*from\s*'\.\.\/\.\.\/\.\.\/public\/shared\/note-category-name\.js'/);
   assert.equal(
     (schemas.match(/maxLength:\s*NOTE_CATEGORY_NAME_MAX_LENGTH/g) || []).length,
     3,

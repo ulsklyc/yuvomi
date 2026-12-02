@@ -794,10 +794,10 @@ const EXPLAINED_REFUSALS = /** @type {Array<[string | string[], string, string]>
   ['auth/require-auth.ts', 'Setup has already been completed.', 'setup_completed'],
   ['auth/routes/two-factor.ts', 'Two-factor authentication is required for this household.', 'required'],
   ['index.js', 'This account can only access Shared expenses.', 'split_guest_scope'],
-  ['routes/tasks.js', 'This task is locked; only its creator and administrators can change it.', 'task_locked'],
-  ['routes/tasks.js', 'A paired display can only tick a task off.', 'display_action'],
-  ['routes/tasks.js', 'Write access to tasks is required.', 'cross_module_access'],
-  ['routes/tasks.js', 'Reading linked documents requires access to documents.', 'cross_module_access'],
+  ['routes/tasks/core.ts', 'This task is locked; only its creator and administrators can change it.', 'task_locked'],
+  ['routes/tasks/status.ts', 'A paired display can only tick a task off.', 'display_action'],
+  ['routes/tasks/meta.ts', 'Write access to tasks is required.', 'cross_module_access'],
+  ['routes/tasks/documents.ts', 'Reading linked documents requires access to documents.', 'cross_module_access'],
   ['services/display-acting.js', 'The selected person does not have access to this module.', 'acting_person_no_access'],
   ['routes/displays.js', 'This route is for paired displays.', 'display_only'],
   ['routes/recipes.js', 'Mirrored recipes are managed by their source provider and cannot be edited here.', 'recipe_mirrored'],
@@ -937,10 +937,10 @@ const REASONS_PASSED_THROUGH = new Map([
   ['authorize/modules.ts: null', { sites: 1, at403: [], why: 'keine Antwort; das erlaubte Verdict von authorize()' }],
   // server/db/backup.ts (phase 2 F3): the type of restoreError()'s parameter, no response.
   ['db/backup.ts: string', { sites: 1, at403: [], why: 'keine Antwort; Typ des Parameters von restoreError()' }],
-  ['routes/tasks.js: actor.reason', { sites: 1, at403: [['acting_person_no_access', 'services/display-acting.js']],
+  ['routes/tasks/status.ts: actor.reason', { sites: 1, at403: [['acting_person_no_access', 'services/display-acting.js']],
     why: 'displayActingPerson: 400 ohne Grund oder 403 mit diesem' }],
   ['routes/rewards.js: actor.reason', { sites: 1, at403: [['acting_person_no_access', 'services/display-acting.js']],
-    why: 'displayActingPerson, wie in tasks.js' }],
+    why: 'displayActingPerson, wie in tasks/status.ts' }],
   ['routes/health/fasting.js: error.reason', { sites: 1, at403: [
     ['FASTING_CAPABILITY_REQUIRED', 'services/fasting.js'], ['FASTING_SUBJECT_FORBIDDEN', 'services/fasting.js'],
     ['FASTING_ACK_FORBIDDEN', 'services/fasting.js'], ['FASTING_SETTINGS_FORBIDDEN', 'services/fasting.js'],
@@ -976,7 +976,7 @@ const REASONS_PASSED_THROUGH = new Map([
   ['routes/documents/items.ts: parsed.reason', { sites: 1, at403: [], why: 'parseDataUrl: feste 400' }],
   // problemBody (#1909): der Grund einer Abo-Pruefung, nur bei genau einem Befund.
   ['routes/subscriptions.js: items[0].reason', { sites: 1, at403: [], why: 'problemBody: feste 400' }],
-  ['routes/tasks.js: result.reason', { sites: 1, at403: [], why: 'feste 409' }],
+  ['routes/tasks/status.ts: result.reason', { sites: 1, at403: [], why: 'feste 409' }],
   // Inventar (#1909): linkEntry/unlinkEntry/completeTrackedDate geben ihren
   // Grund an 404/409/400 zurueck, der gewaehlte Ort reist an einer festen 400.
   ['routes/inventory/items.js: result.reason', { sites: 3, at403: [], why: 'entry-links.js/service-log.js: 404, 409 oder 400' }],

@@ -54,7 +54,8 @@ function normalizePath(path) {
  *  (`{ router as authRouter }`) und Sammelimport. */
 function importMap(source) {
   const map = new Map();
-  for (const m of source.matchAll(/import\s+([^;]+?)\s+from\s+'(\.[^']+\.js)'/g)) {
+  // .ts seit S7: die Routenordner haben eine index.ts als Einstieg.
+  for (const m of source.matchAll(/import\s+([^;]+?)\s+from\s+'(\.[^']+\.[jt]s)'/g)) {
     const [, spec, file] = m;
     const named = spec.match(/\{([^}]*)\}/);
     if (named) {
@@ -107,6 +108,17 @@ function collectMounts() {
     }
     // Ein Sammelrouter kann neben den Untermodulen eigene Routen halten.
     expanded.push(mount);
+  }
+  // Ein Routenordner seit S7 (tasks/, shopping/, calendar/crud/ ...): seine
+  // index.ts ruft registerXRoutes(router) aus den Dateien daneben auf, die
+  // Routen liegen also dort, auf demselben Router und unter demselben Praefix.
+  for (const mount of [...expanded]) {
+    if (posix.basename(mount.file) !== 'index.ts') continue;
+    let src;
+    try { src = read(mount.file); } catch { continue; }
+    for (const m of src.matchAll(/import\s+\{[^}]*\bregister\w+[^}]*\}\s+from\s+'(\.\/[^'/]+\.ts)'/g)) {
+      expanded.push({ prefix: mount.prefix, file: posix.resolve('/' + posix.dirname(mount.file), m[1]).slice(1) });
+    }
   }
   return expanded;
 }

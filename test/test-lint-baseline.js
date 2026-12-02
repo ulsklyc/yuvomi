@@ -641,7 +641,7 @@ test('SYNC-ONLY holds in every real file of the synchronous areas, and nowhere e
   assert.deepEqual(missing, [], 'a file of a synchronous area without SYNC-ONLY');
   const stray = SERVER_FILES.filter((f) => !inSyncArea(f) && hasTag(f, 'SYNC-ONLY'));
   assert.deepEqual(stray, [], 'SYNC-ONLY outside its areas');
-  for (const f of [...SYNC_EXEMPT, 'server/routes/tasks.js', 'server/index.js', 'public/app.js', 'server/services/push.js']) {
+  for (const f of [...SYNC_EXEMPT, 'server/routes/tasks/crud.ts', 'server/index.js', 'public/app.js', 'server/services/push.js']) {
     assert.ok(!hasTag(f, 'SYNC-ONLY'), `${f} carries SYNC-ONLY`);
   }
   assert.equal(selectorsTagged('SYNC-ONLY').length, 3, 'async function, await, for await');
@@ -652,7 +652,7 @@ test('DB-SINGLETON holds in every real file under server/services/ and server/au
   assert.ok(area.length > 100, 'too few files in the services and the permission module');
   assert.deepEqual(area.filter((f) => !hasTag(f, 'DB-SINGLETON')), [], 'a service without DB-SINGLETON');
   assert.deepEqual(SERVER_FILES.filter((f) => !inDbArea(f) && hasTag(f, 'DB-SINGLETON')), [], 'DB-SINGLETON outside its areas');
-  for (const f of ['server/db/backup.ts', 'server/routes/tasks.js', 'server/index.js', 'public/app.js']) {
+  for (const f of ['server/db/backup.ts', 'server/routes/tasks/crud.ts', 'server/index.js', 'public/app.js']) {
     assert.ok(!hasTag(f, 'DB-SINGLETON'), `${f} carries DB-SINGLETON`);
   }
   assert.equal(selectorsTagged('DB-SINGLETON').length, 1);
@@ -779,7 +779,7 @@ const GENERATOR = join(REPO, 'scripts', 'generate-oxlint-overrides.mjs');
 
 test('the push senders are read from push-service-importers', () => {
   assert.deepEqual([...PUSH_SENDERS].sort(), [
-    'server/routes/push.js', 'server/routes/tasks.js',
+    'server/routes/push.js', 'server/routes/tasks/comments.ts',
     'server/services/medication-scheduler.js', 'server/services/notifications.js',
   ]);
 });

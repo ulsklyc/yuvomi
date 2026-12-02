@@ -69,11 +69,9 @@ const documentId = () => idParam('id', 'Document ID, plain decimal digits.');
 const folderId = () => idParam('id', 'Folder ID, plain decimal digits; `0` or below is the route\'s 400 `Invalid folder id.`.');
 const accountId = () => idParam('id', 'DMS account ID, plain decimal digits.');
 
-export function documentsPaths() {
-  return withCaseReasons('documents', CASE_REASONS, {
-    ...paperlessFolderPaths(),
-    ...paperlessTagPaths(),
-    ...paperlessLiveSettingsPaths(),
+/** `/api/v1/documents/meta/options` to `/api/v1/documents/storage/google-drive/disconnect`. */
+function documentsStoragePaths() {
+  return {
     '/api/v1/documents/meta/options': {
       get: op({
         summary: 'Get family document options',
@@ -213,6 +211,12 @@ export function documentsPaths() {
         },
       }),
     },
+  };
+}
+
+/** `/api/v1/documents/folders` to `/api/v1/documents/folders/{id}/delete-impact`. */
+function documentsFolderPaths() {
+  return {
     '/api/v1/documents/folders': {
       get: op({ summary: 'List document folders', tag: 'Documents' }),
       post: op({
@@ -315,6 +319,12 @@ export function documentsPaths() {
         },
       }),
     },
+  };
+}
+
+/** `/api/v1/documents`. */
+function documentsListPaths() {
+  return {
     '/api/v1/documents': {
       get: op({
         summary: 'List family documents',
@@ -400,6 +410,12 @@ export function documentsPaths() {
         },
       }),
     },
+  };
+}
+
+/** `/api/v1/documents/{id}` to `/api/v1/documents/{id}/download`. */
+function documentsItemPaths() {
+  return {
     '/api/v1/documents/{id}': {
       put: op({
         summary: 'Update family document metadata',
@@ -520,6 +536,12 @@ export function documentsPaths() {
         },
       }),
     },
+  };
+}
+
+/** `/api/v1/documents/dms/accounts` to `/api/v1/documents/dms/push`. */
+function documentsDmsPaths() {
+  return {
     '/api/v1/documents/dms/accounts': {
       get: op({
         summary: 'List DMS accounts',
@@ -672,6 +694,12 @@ export function documentsPaths() {
         },
       }),
     },
+  };
+}
+
+/** `/api/v1/documents/{id}/thumbnail` to `/api/v1/documents/dms/thumbnail`. */
+function documentsThumbnailPaths() {
+  return {
     '/api/v1/documents/{id}/thumbnail': {
       get: op({
         summary: 'Fetch the thumbnail of a document',
@@ -711,6 +739,20 @@ export function documentsPaths() {
         },
       }),
     },
+  };
+}
+
+export function documentsPaths() {
+  return withCaseReasons('documents', CASE_REASONS, {
+    ...paperlessFolderPaths(),
+    ...paperlessTagPaths(),
+    ...paperlessLiveSettingsPaths(),
+    ...documentsStoragePaths(),
+    ...documentsFolderPaths(),
+    ...documentsListPaths(),
+    ...documentsItemPaths(),
+    ...documentsDmsPaths(),
+    ...documentsThumbnailPaths(),
   });
 }
 

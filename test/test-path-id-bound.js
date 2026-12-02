@@ -138,7 +138,7 @@ const MOUNTS = [
   { file: 'dashboard.js', mount: '/api/v1/dashboard' },
   // Die Aufgaben (Gruppe 11a) stehen in server/index.js gleich hinter der
   // Uebersicht; die festen Pfade vor `/:id`.
-  { file: 'tasks.js', mount: '/api/v1/tasks' },
+  { file: 'tasks/index.ts', mount: '/api/v1/tasks' },
   ...['read', 'google', 'apple', 'subscriptions', 'feed', 'local-calendars', 'sync-targets', 'crud', 'caldav', 'outlook']
     .map((name) => ({ file: name === 'crud' ? 'calendar/crud/index.ts' : `calendar/${name}.js`, mount: '/api/v1/calendar' })),
   // Gruppe 11b: Einstellungen und Push, eigene Praefixe ohne Ueberschneidung.
