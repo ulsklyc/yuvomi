@@ -578,7 +578,6 @@ test('Anpassen: der Speed-Dial ist ausgeblendet, und der Neuaufbau meldet den Sc
   } finally {
     globalThis.document = vorher;
   }
-  const { readFileSync } = await import('node:fs');
   const src = pageSource('dashboard');
   const rebuild = src.slice(src.indexOf('function rebuildDashboard('), src.indexOf('setHtml(shell, `\n      <section class="dashboard-masthead'));
   assert.ok(/syncLeaveGuard\(\);/.test(rebuild), 'jeder Neuaufbau gleicht den Verlassen-Schutz mit dem Modus ab');
@@ -879,7 +878,6 @@ test('Dashboard: ein Wort fuer den Kopf-Link, Onboarding-Karte als schwebende Ta
 // Knopf (mit Rueckfrage bei Aenderungen) und laesst offene Dialoge und Menues
 // ihr eigenes Esc behalten.
 test('R20: Esc beendet das Anpassen wie "Abbrechen", nicht an einem offenen Dialog vorbei', async () => {
-  const { readFileSync } = await import('node:fs');
   const src = pageSource('dashboard');
   const at = src.indexOf("if (event.key !== 'Escape' || event.defaultPrevented || !isCustomizing) return;");
   assert.ok(at > 0, 'kein Esc-Ausstieg aus dem Anpassen');

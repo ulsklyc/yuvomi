@@ -11,7 +11,7 @@ import { readFileSync } from 'node:fs';
 import {
   FIRST_STEPS, startFirstSteps, markFirstStep, dismissFirstSteps, firstStepsModel, firstStepsHtml, firstStepsActive,
 } from '../public/utils/first-steps.js';
-import { pageSource, overviewBuildSource } from './page-files.js';
+import { overviewBuildSource } from './page-files.js';
 
 function memoryStorage() {
   const map = new Map();

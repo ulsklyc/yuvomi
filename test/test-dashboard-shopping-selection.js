@@ -540,7 +540,6 @@ test('Lader: der Dialog holt die Listen von /shopping, und ein Fehler loescht di
   assert.equal((await openWithRealLoader({}, async () => ({ data: [] }))).opened, true);
 
   // Der Aufrufer nimmt `null` als "nichts aendern" - sonst wuerde er `undefined` speichern.
-  const { readFileSync } = await import('node:fs');
   const src = pageSource('dashboard');
   // Seit DW-P2-1 (p4) ein Handler am Zuhoerer der Flaeche (`editOptions`); der
   // alte Anker `container.querySelectorAll('[data-widget-options]')` gibt es

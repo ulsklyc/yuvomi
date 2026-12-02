@@ -901,7 +901,6 @@ test('Geteilte Flaeche: die Wand fragt die Haushaltsfassung ab, die Uebersicht n
   // JEDER Abruf der Seite geht durch diese eine Stelle - auch der stille
   // Refresh, sonst stuende nach einer Viertelstunde wieder die persoenliche
   // Fassung an der Wand.
-  const { readFileSync } = await import('node:fs');
   const page = pageSource('dashboard');
   const calls = [...page.matchAll(/api\.get\(([^\n]*(?:dashboardQuery|layoutHintQuery)[^\n]*)/g)].map((m) => m[1]);
   assert.ok(calls.length >= 4, `nur ${calls.length} Abrufe der Uebersicht gefunden - misst der Leser noch?`);
@@ -1125,7 +1124,6 @@ test('Persoenliches: die Erinnerungen der Seite gehen durch dieselbe Stelle wie 
   assert.deepEqual(asked, ['/reminders/pending?audience=household', '/reminders/pending']);
   // Und die Seite reicht an BEIDEN Stellen ihre eine Regel herein - der stille
   // Refresh braechte sonst nach einer Viertelstunde die Erinnerungen zurueck.
-  const { readFileSync } = await import('node:fs');
   const page = pageSource('dashboard');
   const calls = [...page.matchAll(/(?<!function )loadPendingReminders\(([^)]*)\)/g)].map((m) => m[1]);
   assert.ok(calls.length >= 2, `nur ${calls.length} Aufrufe gefunden - misst der Leser noch?`);

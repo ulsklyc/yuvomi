@@ -17,7 +17,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { register } from 'node:module';
-import { pageSource, overviewBuildSource } from './page-files.js';
+import { overviewBuildSource } from './page-files.js';
 
 register('./test-browser-loader.mjs', import.meta.url);
 
@@ -595,7 +595,6 @@ test('#1821 Fokus: der Neuaufbau der Seite ruft Erfassen und Wiederfokus, um das
   // rebuildDashboard() lebt im Abschluss von render() und laesst sich nicht
   // rufen. Was die beiden Funktionen TUN, messen die Tests darueber; hier steht
   // nur, dass der Abschluss sie in dieser Reihenfolge und mit diesen Werten ruft.
-  const { readFileSync } = await import('node:fs');
   const src = overviewBuildSource();
   const fn = src.slice(src.indexOf('  function rebuildDashboard(cfg) {'));
   const body = fn.slice(0, fn.indexOf('\n  }\n')).split('\n').filter((line) => !/^\s*(\/\/|\/?\*)/.test(line)).join('\n');
@@ -940,7 +939,6 @@ test('FLIP: jede Kachel laeuft von ihrer alten Lage in die neue, statt zu spring
 });
 
 test('FLIP haengt am Neuaufbau: vorher messen, nach dem setHtml abspielen - im Anpassen-Modus und beim stillen Abgleich', async () => {
-  const { readFileSync } = await import('node:fs');
   const src = overviewBuildSource();
   const body = src.match(/function rebuildDashboard\(cfg\) \{[\s\S]*?\n {2}\}\n/)?.[0];
   assert.ok(body, 'rebuildDashboard() nicht gefunden - die Signatur greift nicht mehr');
@@ -983,7 +981,6 @@ test('Anpassen-Modus betreten/verlassen: das Raster gleitet als Ganzes, ohne Fed
   __test.playGridShift({ querySelector: () => ({ getBoundingClientRect: () => ({ top: 0 }) }) }, 100, { reduced: false });
   assert.equal(calls.length, 1, 'reduzierte Bewegung, kein Vorher-Wert, kein Versatz, kein animate: nichts');
 
-  const { readFileSync } = await import('node:fs');
   const src = overviewBuildSource();
   const body = src.match(/function rebuildDashboard\(cfg\) \{[\s\S]*?\n {2}\}\n/)?.[0] ?? '';
   const capture = body.search(/const gridTopBefore = modeChanged\s*\?/);
@@ -1312,7 +1309,6 @@ test('#1607: jeder Weg aus der Budget-Kachel nennt den Reiter der Monatsuebersic
 });
 
 test('#1607 + R21: der Monatssaldo steht nur im Budget-Widget, und dessen Kopf nennt denselben Reiter', async () => {
-  const { readFileSync } = await import('node:fs');
   const prevWindow = global.window;
   global.window = { yuvomi: { isModuleDisabled: () => false } };
   try {
@@ -1657,7 +1653,6 @@ test('R21 Rueckweg: die Nachfrage vergleicht den Inhalt, nicht die Reihenfolge d
   // Und render() nimmt den Stand wirklich (ohne DOM nur am Quelltext lesbar;
   // die Wirkung misst die Browser-Sonde oben): kein Skelett, keine Anfrage
   // davor, danach still nachfragen und nur bei Aenderung neu bauen.
-  const { readFileSync } = await import('node:fs');
   const src = overviewBuildSource();
   const render = src.slice(src.indexOf('export async function render('));
   assert.match(render, /: memo \? '' : renderDashboardSkeleton\(user, \{ head \}\)/, 'mit gemerktem Stand steht wieder ein Skelett im ersten Bild');
@@ -1679,7 +1674,6 @@ test('R21 Rueckweg: die Nachfrage vergleicht den Inhalt, nicht die Reihenfolge d
 // uebernimmt, wird deshalb vorher zurueckgesetzt und neu geholt - derselbe Weg
 // wie beim Dienstplan (test:dashboard, M-6a).
 test('R21 Rueckweg: die stille Nachfrage holt jeden eigenen Slice neu, bevor sie den Stand neu stempelt', async () => {
-  const { readFileSync } = await import('node:fs');
   const src = overviewBuildSource();
   const refreshFn = src.slice(src.indexOf('async function refreshDashboardData('), src.indexOf('const refreshTimerId'));
   assert.ok(refreshFn.length > 0, 'refreshDashboardData() nicht gefunden');

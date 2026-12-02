@@ -34,7 +34,7 @@ import http from 'node:http';
 import { register } from 'node:module';
 import Database from 'better-sqlite3-multiple-ciphers';
 import { readFileSync } from 'node:fs';
-import { pageSource, overviewBuildSource } from './page-files.js';
+import { overviewBuildSource } from './page-files.js';
 
 register('./test-browser-loader.mjs', import.meta.url);
 
@@ -754,7 +754,7 @@ function functionBody(source, signature) {
 }
 
 test('die Seite reicht dem Zahlenspeicher die Antwort nach der geteilten Regel, nicht nach „hat Parameter"', () => {
-  const call = /primeModuleCountsFrom\?\.\(dashRes, \{\s*filtered: ([^\n]+?),?\s*\}\)/.exec(overviewSource);
+  const call = /primeModuleCountsFrom\(dashRes, \{\s*filtered: ([^\n]+?),?\s*\}\)/.exec(overviewSource);
   assert.ok(call, 'der Aufruf von primeModuleCountsFrom ist nicht mehr zu finden');
   // Gefragt wird nach dem Pfad, der WIRKLICH abgerufen wurde: seit #1817 haengt
   // die Wand `audience=household` an (`overviewRequest`), und deren Zahlen sind

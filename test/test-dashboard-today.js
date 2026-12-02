@@ -30,7 +30,7 @@ import http from 'node:http';
 import { register } from 'node:module';
 import { readFileSync, readdirSync } from 'node:fs';
 import Database from 'better-sqlite3-multiple-ciphers';
-import { pageSource, overviewBuildSource } from './page-files.js';
+import { overviewBuildSource } from './page-files.js';
 
 register('./test-browser-loader.mjs', import.meta.url);
 
@@ -2116,7 +2116,9 @@ test('D6: der Telefon-Fit rechnet die Ueberschrift mit, sobald der Deckel ueber 
   onPhone();
   assert.match(dash.renderTodayCockpit(rushHour(), [], false, { stage: 'phone' }), /data-program-lead="5"/);
   const src = overviewBuildSource();
-  const measure = src.slice(src.indexOf('function measurePhoneProgram'), src.indexOf('function refitTodayStage'));
+  // Bis zur naechsten Funktion: welche das ist, haengt am Schnitt der Dateien.
+  const measureAt = src.indexOf('function measurePhoneProgram');
+  const measure = src.slice(measureAt, src.slice(measureAt + 1).search(/\n(?:export )?(?:async )?function /) + measureAt + 1);
   assert.match(measure, /section\.dataset\.programLead/);
   assert.match(measure, /\.today-cockpit__also--row/);
   assert.match(measure, /const geometry = \{[\s\S]*?\blead,\s*divider,\s*\};/);

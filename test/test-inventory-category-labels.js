@@ -15,7 +15,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { withoutBlockComments } from './source-text.js';
-import { pageEntries, pageSource, pageSourceFiles } from './page-files.js';
+import { pageEntries, pageSource } from './page-files.js';
 
 const { __test: inventory } = await import('../public/pages/inventory.js');
 

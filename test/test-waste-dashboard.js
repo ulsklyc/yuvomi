@@ -17,9 +17,8 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import { register } from 'node:module';
-import { pageSource } from './page-files.js';
+import { overviewBuildSource } from './page-files.js';
 
 register('./test-browser-loader.mjs', import.meta.url);
 
@@ -28,7 +27,7 @@ const { renderWasteWidget, listRowCap } = __test;
 const widgetsUtil = await import('../public/utils/dashboard-widgets.js');
 const permissions = await import('../server/authorize/index.ts');
 
-const src = () => pageSource('dashboard');
+const src = () => overviewBuildSource();
 
 // -------------------------------------------------------------------------
 // Registrierung (Quelltext-Verdrahtung, wie beim Schedule-Widget)
