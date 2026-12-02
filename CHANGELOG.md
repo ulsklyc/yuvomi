@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.98.0] - 2026-12-02
+
 ### Added
 - **Family members can share their own availability** (#1591). Tap your row on the family
   tile to set a status - available, busy, do not disturb or away - with an optional note and
@@ -97,6 +99,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   reminder that came due while the task was done or archived counts as missed: reopening the task
   later does not send it. A reminder that is not due yet comes back when the task is reopened
   before its time. Thanks to @chris-david-scholz for the fix (#2721).
+- **Two API routes check their gates before the request schema, like all others.** During a
+  restore, `GET /api/v1/subscriptions` with a query the schema refuses answered 400 instead of
+  503, and `DELETE /api/v1/auth/passkeys/:id` with a malformed id told a session without a fresh
+  identity proof 400 instead of 403 `passkey_reauth_required`. Both now refuse at the gate first
+  (#3028, #3025).
 - **The status bar no longer shows a blurred strip beside the Dynamic Island on iOS 26 (PWA).**
   It now has a solid background instead of the translucent one iOS 26's Liquid Glass material
   turned into a frosted smear around the pill, in the colour of the current light or dark theme.
