@@ -1222,7 +1222,7 @@ function addExpense(groupId, payerId, memberIds, title, description, euros, cate
   // Ledger: payer +full, each member -their share
   insertLedger.run(groupId, expId, payerId, null, amount, title, payerId);
   for (const s of shares) insertLedger.run(groupId, expId, s.uid, payerId, -s.amount_minor, title, payerId);
-  // Typ muss exakt einer der Typen sein, die server/routes/split-expenses.js
+  // Typ muss exakt einer der Typen sein, die server/routes/split-expenses/
   // schreibt - der Feed übersetzt über splitExpenses.activityType.<type>, ein
   // erfundener Typ rendert als roher Key.
   insertActivity.run(groupId, payerId, 'expense_created', 'expense', expId, JSON.stringify({ title, amount_minor: amount }));

@@ -472,7 +472,7 @@ export function seedRowRules({ db, ids, dates, shiftDateKey }) {
   // the route, because that route runs isEligibleLocalSeries - the rule under
   // test - and a mutant of it must turn cells red, not stop the seed.
   // PUT/DELETE /calendar/:childId reach the series rule through
-  // rejectLinkedOccurrenceResource (calendar/crud.js ~828).
+  // rejectLinkedOccurrenceResource (calendar/crud/series.ts).
   // The occurrence of a `private` or `assignees` series is shared (visibility
   // all, overridden): a viewer who may not see the series still gets the
   // occurrence in GET /calendar, the capability map loads the hidden master

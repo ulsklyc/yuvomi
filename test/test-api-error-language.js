@@ -715,7 +715,7 @@ test('keine Absage der Kalender-Abos, Apple-Anbindung und Kalenderziele traegt d
 });
 
 test('keine Absage von Einkauf, Aufgaben, Push und Wetter traegt deutschen Wortlaut', async () => {
-  const { default: shoppingRouter } = await import('../server/routes/shopping.js');
+  const { default: shoppingRouter } = await import('../server/routes/shopping/index.ts');
   const { createTasksApp } = await import('./tasks-app.js');
   const { default: pushRouter } = await import('../server/routes/push.js');
   const { buildRouter: buildWeatherRouter } = await import('../server/routes/weather.js');

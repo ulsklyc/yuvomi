@@ -316,7 +316,7 @@ function readOnly() {
 
 /**
  * Gehoert mir dieser Termin (R23, D5)? Angelegt oder zugewiesen - dieselbe
- * Regel wie `ownsEvent()` in server/routes/calendar/crud.js.
+ * Regel wie `ownsEvent()` in server/routes/calendar/crud/core.ts.
  */
 function ownsEvent(ev) {
   const me = state.currentUserId;
@@ -10035,7 +10035,7 @@ async function saveEvent(overlay, mode, event, existingReminder = null, attachme
   // ging durch, der Server speicherte es, und die Serie fand nie statt.
   // Gefragt wird nur, wenn dieses Speichern Regel oder Starttag aendert: eine
   // eingelesene Serie, die schon so dasteht, bleibt bearbeitbar (der Server
-  // zieht dieselbe Grenze, `serieBeruehrt` in routes/calendar/crud.js).
+  // zieht dieselbe Grenze, `serieBeruehrt` in routes/calendar/crud/events.ts).
   if (datesValid && seriesEndConflict(mode, event, getRRuleValues(overlay, 'event').recurrence_rule, start_datetime)) {
     fieldErrors.push([overlay.querySelector('#event-rrule-until'), t('calendar.recurrenceEndBeforeStart')]);
   }

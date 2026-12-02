@@ -37,7 +37,7 @@ const googleDriveStorage = await import('../server/services/google-drive-storage
 const {
   default: documentsRouter,
   _setDmsAdapterFactory,
-} = await import('../server/routes/documents.js');
+} = await import('../server/routes/documents/index.ts');
 const { defaultEmptyBody } = await import('../server/middleware/empty-body.js');
 const { createErrorHandler } = await import('../server/middleware/error-handler.js');
 const { default: calendarRouter } = await import('../server/routes/calendar.js');

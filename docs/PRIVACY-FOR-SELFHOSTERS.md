@@ -250,7 +250,7 @@ Konfiguration so, dass du auf einen EU-Provider umstellen könntest.
 ### 2.6 WebDAV-Dokumentspeicher
 
 - **Code-Stelle:** `server/services/document-storage.js`, gesteuert über
-  `server/routes/documents.js`.
+  `server/routes/documents/`.
 - **Aktiv nur, wenn:** ein Admin WebDAV als Ziel für neue Dokumentdateien
   aktiviert oder die entsprechenden `DOCUMENT_STORAGE_WEBDAV_*`-Variablen
   setzt.
@@ -510,7 +510,7 @@ Konfiguration so, dass du auf einen EU-Provider umstellen könntest.
   bleibt lokal, der Text nicht. Push-fähig sind auch automatisch erzeugte
   Termine, denn sie sind gewöhnliche lokale Termine: Geburtstage
   (`server/services/birthdays.js`) und Haushaltshilfe-Einsätze **samt Namen der
-  Beschäftigten** (`server/routes/housekeeping.js`). Wer das nicht möchte, hält
+  Beschäftigten** (`server/routes/housekeeping/`). Wer das nicht möchte, hält
   den Freitext knapp oder stellt den Termin auf `private` — er erreicht dann nur
   noch das Konto der erstellenden Person und nicht das eines anderen
   Familienmitglieds (siehe Sichtbarkeit).

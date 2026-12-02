@@ -1147,7 +1147,7 @@ test('sink: the occurrence routes keep the check of the reminder lead times in f
   const sentence = { error: 'reminder_offsets: at most five distinct lead times in whole minutes from 0.', code: 400 };
   for (const raw of RAW) {
     for (const routePath of ['/:seriesId/occurrences/:recurrenceId', '/:seriesId/occurrences/:recurrenceId/following']) {
-      assert.deepEqual(await callBare('calendar/crud.js', 'put', routePath, { body: { reminder_offsets: raw }, params: { seriesId: String(series), recurrenceId: KEY(20) } }),
+      assert.deepEqual(await callBare('calendar/crud/index.ts', 'put', routePath, { body: { reminder_offsets: raw }, params: { seriesId: String(series), recurrenceId: KEY(20) } }),
         { status: 400, body: sentence }, `${routePath} ${JSON.stringify(raw)}`);
     }
   }
@@ -1158,7 +1158,7 @@ test('sink: the occurrence routes keep the check of the assignee ids in front of
   const sentence = { error: 'Assignment: choose people by valid positive user IDs.', code: 400 };
   for (const raw of [[{}], ['x'], [1.5], { length: 1e9 }]) {
     for (const routePath of ['/:seriesId/occurrences/:recurrenceId', '/:seriesId/occurrences/:recurrenceId/following']) {
-      assert.deepEqual(await callBare('calendar/crud.js', 'put', routePath, { body: { assigned_to: raw }, params: { seriesId: String(series), recurrenceId: KEY(20) } }),
+      assert.deepEqual(await callBare('calendar/crud/index.ts', 'put', routePath, { body: { assigned_to: raw }, params: { seriesId: String(series), recurrenceId: KEY(20) } }),
         { status: 400, body: sentence }, `${routePath} ${JSON.stringify(raw)}`);
     }
   }
@@ -1168,7 +1168,7 @@ test('sink: the occurrence routes keep the type check of a date in front of .tri
   const series = await created(C, SERIES({ title: 'Senke Datum' }));
   for (const raw of [5, { length: 1e9 }, ['2026-11-20']]) {
     for (const routePath of ['/:seriesId/occurrences/:recurrenceId', '/:seriesId/occurrences/:recurrenceId/following']) {
-      assert.deepEqual(await callBare('calendar/crud.js', 'put', routePath, { body: { start_datetime: raw }, params: { seriesId: String(series), recurrenceId: KEY(20) } }),
+      assert.deepEqual(await callBare('calendar/crud/index.ts', 'put', routePath, { body: { start_datetime: raw }, params: { seriesId: String(series), recurrenceId: KEY(20) } }),
         { status: 400, body: { error: 'start_datetime: enter a date with an optional time.', code: 400 } }, `${routePath} ${JSON.stringify(raw)}`);
     }
   }
@@ -1177,7 +1177,7 @@ test('sink: the occurrence routes keep the type check of a date in front of .tri
 test('sink: PUT of an event keeps the type check of the title in front of .trim()', async () => {
   const event = await created(C, EV({ title: 'Senke Titel' }));
   for (const raw of [5, { length: 1e9 }, ['x']]) {
-    assert.deepEqual(await callBare('calendar/crud.js', 'put', '/:id', { body: { title: raw }, params: { id: String(event) } }),
+    assert.deepEqual(await callBare('calendar/crud/index.ts', 'put', '/:id', { body: { title: raw }, params: { id: String(event) } }),
       { status: 400, body: { error: 'title must be text.', code: 400 } }, JSON.stringify(raw));
   }
 });

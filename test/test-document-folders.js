@@ -17,7 +17,7 @@ process.env.DB_PATH = ':memory:';
 process.env.SESSION_SECRET = 'document-folders-test-secret';
 
 const { MIGRATIONS, get, _setTestDatabase } = await import('../server/db.js');
-const { default: documentsRouter } = await import('../server/routes/documents.js');
+const { default: documentsRouter } = await import('../server/routes/documents/index.ts');
 const { createTasksApp } = await import('./tasks-app.js');
 
 const moduleDatabase = get();

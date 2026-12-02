@@ -2535,7 +2535,7 @@ test('PUT /:id - a source document deleted during the copy upload leaves the ove
 
 // DIE QUELLE WIRD WAEHREND DES LESENS GELOESCHT (#2956). Die Dokument-Route
 // sperrt das Dokument, loescht erst die Datei (await) und dann die Zeile
-// (routes/documents.js, DELETE /:id). Liest die Kopie die Quelle in diesem
+// (routes/documents/items.ts, DELETE /:id). Liest die Kopie die Quelle in diesem
 // Fenster, schlaegt das Lesen fehl, waehrend die Zeile noch steht. Dasselbe
 // Ergebnis wie eine vor dem Lesen geloeschte Quelle: keine Kopie, das
 // Speichern laeuft durch. Ein Lesefehler ohne Loeschung bleibt 502.

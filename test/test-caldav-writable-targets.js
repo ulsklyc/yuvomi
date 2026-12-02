@@ -34,7 +34,7 @@ const caldavSync    = await import('../server/services/caldav-sync.js');
 const remindersSync = await import('../server/services/caldav-reminders-sync.js');
 const appleCalendar = await import('../server/services/apple-calendar.js');
 const { createCalendarApp } = await import('./calendar-app.js');
-const { default: tasksRouter }    = await import('../server/routes/tasks.js');
+const { default: tasksRouter }    = await import('../server/routes/tasks/index.ts');
 
 const userId = Number(db.prepare(
   "INSERT INTO users (username, display_name, password_hash, role) VALUES ('admin','Admin','x','admin')"

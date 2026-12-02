@@ -29,7 +29,7 @@
  *      node scripts/generate-oxlint-overrides.mjs --check   (exit 1 if the file would change)
  *      --root <dir> reads and writes in <dir> instead of the repository (tests).
  */
-import { readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
@@ -192,7 +192,7 @@ const TX_DRIVER = 'TX-DRIVER: a transaction is withTx(db, fn) from server/db/tx.
 const TX_DRIVER_SELECTOR = { selector: "CallExpression[callee.type='MemberExpression'][callee.computed=false][callee.property.name='transaction']", message: TX_DRIVER };
 // #2956 (hard): DOC-CONTENT keeps the content of a document row fixed once it is created.
 // The calendar's attachment copies reuse a read buffer and staged files across planning
-// rounds (runWithAttachmentClonePlan in server/routes/calendar/crud.js); that holds because
+// rounds (runWithAttachmentClonePlan in server/routes/calendar/crud/core.ts); that holds because
 // nothing in the server rewrites storage_key, storage_backend, storage_provider,
 // content_data, mime_type or file_size of a family_documents row. The selectors read the SQL
 // text of a string or of one template part (also multi-line) and find three forms:
@@ -560,7 +560,9 @@ export async function pushSenders(root) {
   return [rule.from.pathNot].flat().map((/** @type {string} */ pattern) => {
     const match = /^\^(server\/[\w/-]+)\\\.\[jt\]s\$$/.exec(pattern);
     if (!match) throw new Error(`push-service-importers: ${pattern} does not name one file (^server/x/y\\.[jt]s$)`);
-    return `${match[1]}.js`;
+    // A sender written in TypeScript is linted as its .ts file; the .js name only fits
+    // a file that is still JavaScript (or not written yet).
+    return existsSync(resolve(root, `${match[1]}.ts`)) ? `${match[1]}.ts` : `${match[1]}.js`;
   }).filter((file) => file !== PUSH_SERVICE);
 }
 
