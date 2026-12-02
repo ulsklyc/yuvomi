@@ -120,7 +120,7 @@ const MOUNTS = [
   { file: 'contacts.js', mount: '/api/v1/contacts' },
   // In der Reihenfolge von server/index.js: Google Drive und DMS vor den
   // Dokumenten (sonst faenge `/:id/thumbnail` den DMS-Pfad `/dms/thumbnail`).
-  { file: 'shopping.js', mount: '/api/v1/shopping' },
+  { file: 'shopping/index.ts', mount: '/api/v1/shopping' },
   { file: 'document-storage-google-drive.js', mount: '/api/v1/documents/storage/google-drive' },
   { file: 'dms.js', mount: '/api/v1/documents/dms' },
   { file: 'documents/index.ts', mount: '/api/v1/documents' },

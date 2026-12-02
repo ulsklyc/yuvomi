@@ -49,7 +49,7 @@ import express from 'express';
 const dbmod = await import('../server/db.js');
 const { default: mealsRouter } = await import('../server/routes/meals.js');
 const { default: recipesRouter } = await import('../server/routes/recipes.js');
-const { default: shoppingRouter } = await import('../server/routes/shopping.js');
+const { default: shoppingRouter } = await import('../server/routes/shopping/index.ts');
 const { default: housekeepingRouter } = await import('../server/routes/housekeeping/index.ts');
 const { default: pantryRouter } = await import('../server/routes/pantry.js');
 const { defaultEmptyBody } = await import('../server/middleware/empty-body.js');

@@ -5114,7 +5114,8 @@ function transferCalls(source) {
 
 /** Dieselben Pfade auf der Serverseite. */
 function transferRoutes(source) {
-  const heads = [...source.matchAll(/^router\.(get|post|put|patch|delete)\('([^']+)'/gm)];
+  // Indented too: since S7 a route folder registers its routes inside a function.
+  const heads = [...source.matchAll(/^[ \t]*router\.(get|post|put|patch|delete)\('([^']+)'/gm)];
   return heads
     .map((head, index) => ({
       method: head[1],
@@ -5153,7 +5154,8 @@ const isConfirmedTransfer = (url) => [...CONFIRMED_TRANSFERS.keys()].some((name)
 test('jede Übergabe in den Einkauf geht über die eine Dublettenregel', () => {
   const routesDir = new URL('../server/routes/', import.meta.url);
   let checked = 0;
-  for (const entry of readdirSync(routesDir)) {
+  // recursive: since S7 a large module is a folder of route files.
+  for (const entry of readdirSync(routesDir, { recursive: true })) {
     // .ts too: a route file written in TypeScript (phase 2 onward) is a route file.
     if (!/\.(js|ts)$/.test(entry)) continue;
     for (const route of transferRoutes(read(`../server/routes/${entry}`))) {
@@ -5172,7 +5174,7 @@ test('jede Übergabe in den Einkauf geht über die eine Dublettenregel', () => {
   const service = read('../server/services/kitchen-handover.js');
   assert.match(service, /is_checked = 0/, 'nur OFFENE Artikel zählen - was gekauft ist, braucht das nächste Gericht wieder');
   assert.match(service, /ingredientMatchKey/, 'der Name wird wie jede Küchen-Identität normalisiert, nicht per SQLite-NOCASE');
-  for (const route of ['meals.js', 'shopping.js']) {
+  for (const route of ['meals.js', 'shopping/handover.ts']) {
     assert.match(read(`../server/routes/${route}`), /mealPlanSource\(db\.get\(\), \{ (?:mealId|from, to) \}\)|mealPlanSource\(db\.get\(\), range/,
       `${route}: der Essensplan wird über die eine Quelle gelesen, die Rezept-Mahlzeiten mitnimmt`);
   }
@@ -5282,7 +5284,8 @@ test('jeder Ein-Tipp-Transfer in eine fremde Liste ist rücknehmbar', () => {
   // weil er Duplikate überspringt.
   const routesDir = new URL('../server/routes/', import.meta.url);
   let routesChecked = 0;
-  for (const entry of readdirSync(routesDir)) {
+  // recursive: since S7 a large module is a folder of route files.
+  for (const entry of readdirSync(routesDir, { recursive: true })) {
     // .ts too: a route file written in TypeScript (phase 2 onward) is a route file.
     if (!/\.(js|ts)$/.test(entry)) continue;
     for (const route of transferRoutes(read(`../server/routes/${entry}`))) {
@@ -5314,7 +5317,7 @@ test('jeder Ein-Tipp-Transfer in eine fremde Liste ist rücknehmbar', () => {
   // Mahlzeit-Pfad setzt beim Übertragen `on_shopping_list`. Wer nur die
   // Einkaufsartikel löscht, lässt die Zutaten für immer als „schon übertragen"
   // zurück - weder auf der Liste noch erneut übertragbar.
-  const shoppingRoute = read('../server/routes/shopping.js');
+  const shoppingRoute = read('../server/routes/shopping/items.ts');
   // Nur die Undo-Route selbst: bis zum naechsten `router.` danach, sonst treffen
   // die Pruefungen unten auch spaetere Routen der Datei.
   const undoStart = shoppingRoute.indexOf("router.post('/items/undo-transfer'");
