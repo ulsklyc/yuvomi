@@ -76,6 +76,9 @@ const app = await createTasksApp({
     // relativ zu ihrem eigenen Mount, der Router hängt eine Ebene tiefer.
     ['/api/v1', idempotencyMiddleware],
   ],
+  // Eine Route, die ohne res.json() endet: dann hält niemand eine Antwort
+  // fest, und der Platzhalter muss beim Ende der Antwort wieder weg.
+  after: [['/api/v1/raw-end', (/** @type {any} */ _req, /** @type {any} */ res) => { res.status(204).end(); }]],
 });
 const server = http.createServer(app);
 await new Promise((r) => server.listen(0, '127.0.0.1', r));
@@ -83,6 +86,11 @@ const base = `http://127.0.0.1:${server.address().port}/api/v1`;
 
 test.after(() => { server.close(); db.close(); });
 
+/**
+ * @param {string} method
+ * @param {string} path
+ * @param {{ as?: { id: any, role: string }, body?: any, key?: string, headers?: Record<string, string> }} [options]
+ */
 async function call(method, path, { as, body, key, headers = {} } = {}) {
   if (as) actor = as;
   const hdrs = { ...headers };
@@ -301,6 +309,21 @@ test('ein abgebrochener Vorgang blockiert seinen Schlüssel nicht für immer', a
   const r = await call('POST', '/tasks/', { as: { id: ALICE, role: 'admin' }, body, key });
   assert.equal(r.status, 201);
   assert.equal(countTasks('Wiederaufnahme'), 1);
+
+  // Die Übernahme gehört dieser Anfrage: ihre Antwort wird festgehalten und
+  // spielt beim nächsten Versuch ab, statt ein zweites Mal anzulegen.
+  const again = await call('POST', '/tasks/', { as: { id: ALICE, role: 'admin' }, body, key });
+  assert.equal(again.replayed, 'true', 'die übernommene Anfrage muss ihre Antwort festhalten');
+  assert.equal(again.body.data.id, r.body.data.id);
+  assert.equal(countTasks('Wiederaufnahme'), 1);
+});
+
+test('eine Antwort ohne res.json() gibt ihren Platzhalter frei', async () => {
+  const key = randomUUID();
+  const r = await call('POST', '/raw-end', { as: { id: ALICE, role: 'admin' }, body: { x: 1 }, key });
+  assert.equal(r.status, 204);
+  assert.equal(db.prepare('SELECT COUNT(*) AS n FROM idempotency_keys WHERE key = ?').get(key).n, 0,
+    'ohne festgehaltene Antwort darf kein Platzhalter den Schlüssel sperren');
 });
 
 test('ein abgelaufener Schlüssel ist wieder frei', async () => {
