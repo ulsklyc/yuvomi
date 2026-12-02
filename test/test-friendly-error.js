@@ -277,7 +277,8 @@ test('jeder Fall hat seinen Satz in jeder Sprache, und der Server nennt ihn', ()
     '../server/routes/schedule.js', '../server/routes/schedule-extras.js',
     // Haushaltshilfe und Belohnungen (#1909); die echte Antwort messen
     // test:housekeeping-routes und test:rewards-routes.
-    '../server/routes/housekeeping.js', '../server/routes/rewards.js',
+    ...readdirSync(new URL('../server/routes/housekeeping/', import.meta.url)).map((name) => `../server/routes/housekeeping/${name}`),
+    '../server/routes/rewards.js',
     // Schnellzugriffe (#1909); die echte Antwort misst test:quick-links.
     '../server/routes/quick-links.js',
     // Rezeptdienste in den Kuechen-Einstellungen (#1909); die echte Antwort

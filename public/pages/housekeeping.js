@@ -104,7 +104,7 @@ let state = {
  * endete am 403. Die Besuchszeilen waren schon ehrlich: dort bietet der Server
  * je Besuch an (`can_edit`, `can_delete`, `can_mark_paid`, #1135/#1136) und
  * rechnet das Modulrecht mit ein (`mayWriteHousekeeping()` in
- * server/routes/housekeeping.js). Die Seite fragt dort trotzdem selbst, weil
+ * server/routes/housekeeping/). Die Seite fragt dort trotzdem selbst, weil
  * ein Rechtewechsel ohne Neuladen ankommt und die Felder so alt sind wie die
  * letzte Antwort.
  *
@@ -136,7 +136,7 @@ function readOnly() {
  * Darf dieser Nutzer ein Profil anlegen oder bearbeiten?
  *
  * Eine ZWEITE Grenze neben dem Modulrecht: `POST /housekeeping/worker` prueft
- * `assertAdmin` (server/routes/housekeeping.js), denn das Profil traegt das
+ * `requireAdmin` (server/routes/housekeeping/workers.ts), denn das Profil traegt das
  * Arbeitsverhaeltnis - Satz, Zahlungsrhythmus, Anmeldename. Ein Mitglied mit
  * Schreibrecht am Modul checkt ein und aus und pflegt offene Besuche, aber kein
  * Profil. Vorher fragte die Seite nur `readOnly()`: das Mitglied sah
@@ -205,7 +205,7 @@ function readOnlyLatch(event) {
 
 /**
  * Sieht dieser Nutzer Loehne, Zahlungen und Betraege (R20)? Ohne das Recht
- * schickt der Server die Felder als `null` (server/routes/housekeeping.js,
+ * schickt der Server die Felder als `null` (server/routes/housekeeping/,
  * `housekeeping_view_amounts`). Die Seite fragt BEIDES: das Recht aus
  * /auth/me und die Antwort selbst - eine `null` darf nie als „0,00 €" stehen.
  */
@@ -507,7 +507,7 @@ function renderCurrentTab(container, { direction = null } = {}) {
 /* DER SATZ DER APP, NIE DER DES SERVERS (#1909). Bis dahin zeigte jeder
  * gescheiterte Schreibvorgang hier `err.message` - den englischen Text des
  * Servers ("Visit not found.") oder den des Browsers. Jetzt nennt der Server
- * den Fall (`reason`, server/routes/housekeeping.js), und
+ * den Fall (`reason`, server/routes/housekeeping/), und
  * utils/friendly-error.js haelt den Satz dazu; alles andere bekommt den
  * allgemeinen Satz.
  *

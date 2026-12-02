@@ -16,7 +16,7 @@
  *   form 'requireAdmin'  a use of the middleware as a route argument or in
  *                        `router.use(...)` (server/middleware/require-admin.js;
  *                        until C2 four routers had a local copy of their own);
- *   form 'assertAdmin'   a call of assertAdmin() in routes/housekeeping.js; the
+ *   form 'assertAdmin'   a call of assertAdmin() in routes/housekeeping/visits.ts; the
  *                        call inside assertMayTouchSettled() counts once per
  *                        route that calls that helper;
  *   form 'inline'        a call of refuseAdmin(), or a 403 of its own right
@@ -278,18 +278,18 @@ export const ROWS = [
 
   // An assertAdmin() in the handler until #2810: requireAdmin stands before
   // validateRequest() now, so a member's invalid body is a 403, not a 400.
-  ...middlewareRows('server/routes/housekeeping.js', '/api/v1/housekeeping', ADMIN_REQUIRED, [
+  ...middlewareRows('server/routes/housekeeping/workers.ts', '/api/v1/housekeeping', ADMIN_REQUIRED, [
     ['POST', '/worker', '/worker', { daily_rate: 'x' }],
   ]),
   // --- assertAdmin (housekeeping) ----------------------------------------------
   // A settled (paid) visit: assertMayTouchSettled() asks assertAdmin().
-  { form: 'assertAdmin', file: 'server/routes/housekeeping.js', key: 'POST /visits/:id/unpay', method: 'POST',
+  { form: 'assertAdmin', file: 'server/routes/housekeeping/visits.ts', key: 'POST /visits/:id/unpay', method: 'POST',
     path: (s) => `/api/v1/housekeeping/visits/${s.ids.paidVisit}/unpay`, body: {}, expect: ADMIN_REQUIRED },
-  { form: 'assertAdmin', file: 'server/routes/housekeeping.js', key: 'PUT /visits/:id', method: 'PUT',
+  { form: 'assertAdmin', file: 'server/routes/housekeeping/visits.ts', key: 'PUT /visits/:id', method: 'PUT',
     path: (s) => `/api/v1/housekeeping/visits/${s.ids.paidVisit}`, body: { date: '2026-02-30' }, expect: ADMIN_REQUIRED },
-  { form: 'assertAdmin', file: 'server/routes/housekeeping.js', key: 'POST /visits/:id/pay', method: 'POST',
+  { form: 'assertAdmin', file: 'server/routes/housekeeping/visits.ts', key: 'POST /visits/:id/pay', method: 'POST',
     path: (s) => `/api/v1/housekeeping/visits/${s.ids.paidVisit}/pay`, body: {}, expect: ADMIN_REQUIRED },
-  { form: 'assertAdmin', file: 'server/routes/housekeeping.js', key: 'DELETE /visits/:id', method: 'DELETE',
+  { form: 'assertAdmin', file: 'server/routes/housekeeping/visits.ts', key: 'DELETE /visits/:id', method: 'DELETE',
     path: (s) => `/api/v1/housekeeping/visits/${s.ids.paidVisit}`, expect: ADMIN_REQUIRED },
 
   // --- inline gates --------------------------------------------------------------

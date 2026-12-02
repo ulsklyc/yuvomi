@@ -6015,7 +6015,7 @@ The surface carries four things, in this order: **the time**, large (this is whe
 **Member availability status (#1591).** Any household member sets their own availability — `available`,
 `busy`, `do_not_disturb` or `away` — with an optional note and a required expiry, from their row on the
 family widget or the account menu; the end is chosen at the same moment ("for 1 hour", "until <time>",
-"until end of day"). `user_availability` (migration 283) holds one row per `user_id` (`UNIQUE`), written
+"until end of day"). `user_availability` (migration 287) holds one row per `user_id` (`UNIQUE`), written
 through `PUT /api/v1/availability` (`state`, `note?`, `expires_at`) and cleared through
 `DELETE /api/v1/availability`; `expires_at` is a real ISO-8601 UTC timestamp, checked against `Date`
 parsing (not just the shape), must be in the future and capped at 30 days out — a status always ends.

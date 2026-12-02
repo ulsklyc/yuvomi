@@ -91,7 +91,7 @@ const MOUNTS = [
   { file: 'inventory/items.js', mount: '/api/v1/inventory/items' },
   { file: 'inventory/entries.js', mount: '/api/v1/inventory/entries' },
   { file: 'inventory/deadlines-feed.js', mount: '/api/v1/inventory/deadlines-feed' },
-  { file: 'housekeeping.js', mount: '/api/v1/housekeeping' },
+  { file: 'housekeeping/index.ts', mount: '/api/v1/housekeeping' },
   { file: 'rewards.js', mount: '/api/v1/rewards' },
   { file: 'waste/types.js', mount: '/api/v1/waste/types' },
   { file: 'waste/schedules.js', mount: '/api/v1/waste/schedules' },

@@ -423,7 +423,7 @@ function syncHousekeepingPaymentStatus(d, taskId, status) {
 
 // Ein bezahlter Besuch der Haushaltshilfe ist abgerechnet: aendern, loeschen
 // oder erneut bezahlen darf ihn nur ein Admin (GHSA-4p5w-5346-8598,
-// `assertMayTouchSettled` in routes/housekeeping.js). Die Zahlungsaufgabe ist
+// `assertMayTouchSettled` in routes/housekeeping/visits.ts). Die Zahlungsaufgabe ist
 // ein zweiter Weg an dieselbe Zeile: verlaesst sie 'done', setzt
 // syncHousekeepingPaymentStatus den Besuch auf unbezahlt, und danach sind
 // Aendern und Loeschen wieder Mitgliedssache. Deshalb gilt hier dieselbe Grenze.

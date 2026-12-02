@@ -28,7 +28,7 @@ import crypto from 'node:crypto';
 
 const dbmod = await import('../server/db.js');
 const { router: authRouter, requireAuth } = await import('../server/auth.js');
-const { default: housekeepingRouter } = await import('../server/routes/housekeeping.js');
+const { default: housekeepingRouter } = await import('../server/routes/housekeeping/index.ts');
 const { default: dashboardRouter } = await import('../server/routes/dashboard.js');
 const { createTasksApp } = await import('./tasks-app.js');
 const { default: searchRouter } = await import('../server/routes/search.js');
