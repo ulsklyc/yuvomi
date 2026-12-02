@@ -31,21 +31,6 @@ export function attachSizeIndicators(root: Element | null | undefined, signal: A
 function sizeLabelParts(label: string) {
   const match = /^(.*\S)\s*(\([^()]*\))$/u.exec(label);
   return match ? { name: match[1], dims: match[2] } : { name: label, dims: '' };
-
-function renderWidgetSizeControls(w: WidgetConfig, sizeButtons: string) {
-  return `<div class="widget-edit-controls__size" role="group" aria-label="${esc(t('dashboard.customizeSizeFor', { widget: widgetLabel(w.id) }))}">
-        ${sizeButtons}
-      </div>
-      ${renderWidgetSizeMenu(w.id, nearestPreset(w.size))}`;
-}
-
-function renderWidgetOptionsButton(w: WidgetConfig) {
-  return `<button type="button" class="widget-edit-controls__options" data-widget-options="${esc(w.id)}"
-              aria-label="${esc(t('dashboard.optionsFor', { widget: widgetLabel(w.id) }))}"
-              title="${esc(t('dashboard.optionsFor', { widget: widgetLabel(w.id) }))}">
-        <i data-lucide="sliders-horizontal" aria-hidden="true"></i>
-      </button>`;
-}
 }
 
 export function renderWidgetCustomizeControls(w: WidgetConfig, index = 0, total = 1, { phoneCustomize = false } = {}) {
