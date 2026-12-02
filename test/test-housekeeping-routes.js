@@ -15,7 +15,7 @@ import test, { mock } from 'node:test';
 import assert from 'node:assert/strict';
 
 const dbmod = await import('../server/db.js');
-const { default: housekeepingRouter } = await import('../server/routes/housekeeping.js');
+const { default: housekeepingRouter } = await import('../server/routes/housekeeping/index.ts');
 const { createTasksApp } = await import('./tasks-app.js');
 const { computeHourlyAmount } = await import('../server/services/housekeeping-billing.js');
 const { lockDocumentDeletes, unlockDocumentDeletes } = await import('../server/services/document-deletion-lock.js');

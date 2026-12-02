@@ -76,7 +76,7 @@ test('describeDeepLinkError: 404 ist ein Endzustand - kein Retry', () => {
 });
 
 test('describeDeepLinkError: ein geloeschter Einsatz sagt den Satz der App, nie den Text des Servers (#1909)', () => {
-  // So antwortet GET /housekeeping/visits/:id (server/routes/housekeeping.js).
+  // So antwortet GET /housekeeping/visits/:id (server/routes/housekeeping/visits.ts).
   const err = apiError(404, 'Visit not found.');
   err.data = { error: 'Visit not found.', code: 404, reason: 'housekeeping_visit_not_found' };
   const { message, offerRetry } = describeDeepLinkError(err);

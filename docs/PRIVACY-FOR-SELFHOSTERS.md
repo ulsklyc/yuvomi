@@ -510,7 +510,7 @@ Konfiguration so, dass du auf einen EU-Provider umstellen könntest.
   bleibt lokal, der Text nicht. Push-fähig sind auch automatisch erzeugte
   Termine, denn sie sind gewöhnliche lokale Termine: Geburtstage
   (`server/services/birthdays.js`) und Haushaltshilfe-Einsätze **samt Namen der
-  Beschäftigten** (`server/routes/housekeeping.js`). Wer das nicht möchte, hält
+  Beschäftigten** (`server/routes/housekeeping/`). Wer das nicht möchte, hält
   den Freitext knapp oder stellt den Termin auf `private` — er erreicht dann nur
   noch das Konto der erstellenden Person und nicht das eines anderen
   Familienmitglieds (siehe Sichtbarkeit).

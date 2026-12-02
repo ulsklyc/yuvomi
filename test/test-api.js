@@ -808,7 +808,7 @@ const EXPLAINED_REFUSALS = [
   ['routes/shopping.js', 'Read access to the pantry is required.', 'cross_module_access'],
   ['routes/meals.js', 'Write access to the shopping list is required.', 'cross_module_access'],
   ['routes/pantry.js', 'Read access to the shopping list is required.', 'cross_module_access'],
-  ['routes/housekeeping.js', 'Write access to the shopping list is required.', 'cross_module_access'],
+  ['routes/housekeeping/supplies.ts', 'Write access to the shopping list is required.', 'cross_module_access'],
   ['routes/birthdays.js', 'Contact access is required to import birthdays.', 'cross_module_access'],
   ['routes/split-expenses/groups.ts', 'Write access to contacts is required to add a contact without an account.', 'cross_module_access'],
   ['routes/calendar/sync-targets.js', 'Write access to the calendar is required.', 'cross_module_access'],
