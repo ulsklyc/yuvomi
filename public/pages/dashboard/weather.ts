@@ -2,6 +2,7 @@ import { api } from '/api.js';
 import { t, getLocale } from '/i18n.js';
 import { esc } from '/utils/html.js';
 import { nearestPreset } from '/utils/dashboard-widgets.js';
+import { showToast } from '/utils/toast-show.js';
 import { TILE_PARTS, emptySpanAttrs, tileSpanAttrs } from './tile-grid.ts';
 import { widgetEmptyHtml, widgetHeader } from './tile-parts.ts';
 
@@ -410,7 +411,7 @@ export function wireWeatherRefresh(container: ParentNode, onUpdated: ((weather: 
       // Manuelle Aktion: ein Fehlschlag darf nicht still als Erfolg quittiert
       // werden (sonst wirkt der Button tot). Kein Datensatz → Fehler-Toast.
       if (!res.data) {
-        window.yuvomi?.showToast(t('common.errorGeneric'), 'danger');
+        showToast(t('common.errorGeneric'), 'danger');
         return;
       }
       const wWidget = container.querySelector('#weather-widget');
@@ -423,10 +424,10 @@ export function wireWeatherRefresh(container: ParentNode, onUpdated: ((weather: 
         const newWidget = container.querySelector('#weather-widget');
         if (newWidget && window.lucide) window.lucide.createIcons({ el: newWidget });
         onUpdated?.(res.data);
-        window.yuvomi?.showToast(t('dashboard.weatherUpdated'), 'success', 1500);
+        showToast(t('dashboard.weatherUpdated'), 'success', 1500);
       }
     } catch {
-      window.yuvomi?.showToast(t('common.errorGeneric'), 'danger');
+      showToast(t('common.errorGeneric'), 'danger');
     } finally {
       // Immer aufräumen, damit der Button nach jedem Ausgang wieder bedienbar
       // ist (bei Erfolg wird das Widget ohnehin frisch gerendert).

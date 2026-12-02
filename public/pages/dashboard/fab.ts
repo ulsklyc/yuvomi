@@ -3,6 +3,7 @@ import { esc } from '/utils/html.js';
 import { findPageFab } from '/utils/fab.js';
 import { installPopoverMenus } from '/utils/popover-menu.js';
 import { navModuleAccess } from '/permissions.js';
+import { navigate } from '/shell/navigation.ts';
 import type { DashboardRefresh, DashboardUser } from './widgets.ts';
 
 /** Was ein Anlegen-Blatt vom Aufrufer bekommt. */
@@ -128,7 +129,7 @@ export async function openNewTarget(route: string, { user = null, refresh = null
     // prueft dasselbe Signal, bevor es aufgeht.
     if (signal?.aborted) return;
   }
-  await window.yuvomi.navigate(route);
+  await navigate(route);
   const id = FAB_NEW_BTN[route];
   if (id) findPageFab(id)?.click();
 }

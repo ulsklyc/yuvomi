@@ -3,6 +3,7 @@ import { esc } from '/utils/html.js';
 import { exitWallMode } from '/utils/wall-mode.js';
 import { renderWallTimer, wireWallTimer } from '/components/wall-timer.js';
 import { isOverlayOpen, pushOverlay, dropOverlay } from '/utils/overlay-history.js';
+import { showToast } from '/utils/toast-show.js';
 import { WALL_AWAKE_MS, WALL_ROW_CAP, renderClockWidget } from '../clock.ts';
 import { announceDashboard, captureRebuildFocus, restoreFocusAfterRebuild } from '../rebuild.ts';
 import { overviewState } from '../state.ts';
@@ -242,7 +243,7 @@ function wireWallSurface(container: ParentNode, rerender: () => void, signal: Ab
 
   wall.querySelector('#wall-screensaver-start')?.addEventListener('click', async () => {
     const { preview } = await import('/components/photo-screensaver.js');
-    if (!await preview()) window.yuvomi?.showToast(t('dashboard.wallScreensaverNone'), 'info');
+    if (!await preview()) showToast(t('dashboard.wallScreensaverNone'), 'default');
   }, { signal });
 }
 
@@ -273,7 +274,7 @@ export function wireWallExit(container: HTMLElement, rerender: () => void, signa
     // der Werkzeugzeile steht, waere es der Umweg - und ein Hinweis, der den
     // Umweg nennt, waehrend der kurze Weg sichtbar danebenliegt, ist eine
     // schlechtere Auskunft als gar keiner.
-    window.yuvomi?.showToast(t('dashboard.wallExited', {
+    showToast(t('dashboard.wallExited', {
       action: t('dashboard.wallEnter'),
     }), 'success', 6000);
     rerender();

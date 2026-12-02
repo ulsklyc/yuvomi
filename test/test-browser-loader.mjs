@@ -6,6 +6,16 @@
  * Dependencies: none
  */
 
+/** The real public/shell/<name>.ts with a stand-in registered that forwards to window.yuvomi. */
+function shellStub(name, register) {
+  const real = new URL(`../public/shell/${name}.ts`, import.meta.url).href;
+  return `
+    import { ${register} } from '${real}';
+    ${register}(new Proxy({}, { get: (_target, key) => (...args) => globalThis.window?.yuvomi?.[key]?.(...args) }));
+    export * from '${real}';
+  `;
+}
+
 const STUBS = {
   '/sw-register.js': `
     export function clearApiCache() {}
@@ -564,6 +574,21 @@ const STUBS = {
     });
     export const onPwaInstallStateChanged = () => () => {};
     export const promptPwaInstall = async () => ({ outcome: 'unavailable' });
+  `,
+  // DIE SHELL ALS IMPORT (Phase 4, B2): eine Seite ruft navigate,
+  // isModuleDisabled & Co. aus public/shell/*.ts statt aus window.yuvomi. Im
+  // Browser registriert der Router vor der ersten Seite; hier tut es der Stub:
+  // er laedt das ECHTE Modul und registriert einen Stellvertreter, der an das
+  // window.yuvomi der Suite weiterreicht - die Stubs der Suiten bleiben, wie
+  // sie sind, und ohne window.yuvomi bleibt jeder Aufruf still (undefined).
+  '/shell/navigation.ts': shellStub('navigation', 'registerNavigation'),
+  '/shell/modules.ts': shellStub('modules', 'registerModules'),
+  // showToast ist ein Modul (utils/toast-show.js), keine Shell-Funktion; die
+  // Suiten pruefen Rueckmeldungen aber am window.yuvomi.showToast-Stub. Der
+  // Rest des Moduls bleibt echt (test:toast-show laedt es relativ, ungestubbt).
+  '/utils/toast-show.js': `
+    export * from '${new URL('../public/utils/toast-show.js', import.meta.url).href}';
+    export const showToast = (...args) => globalThis.window?.yuvomi?.showToast?.(...args);
   `,
   // /shared/timezone.js steht ebenfalls nicht hier - localStorage ist dort in
   // try/catch gekapselt, in Node faellt der ReferenceError also auf 'keine Zone'

@@ -5,6 +5,7 @@ import { loadScheduleSlice } from './helpers.ts';
 import { todayKey as householdToday } from '/shared/date.js';
 import { renderWasteWidget } from '../tiles/waste.ts';
 import { dashboardQuery } from '/utils/dashboard-widgets.js';
+import { isModuleDisabled } from '/shell/modules.ts';
 import { localizeEventLists } from '../events.ts';
 import { setCountdownAvailability } from '../widgets.ts';
 
@@ -17,7 +18,7 @@ export function installSlices(ses: OverviewSession): void {
   // Onboarding-Empty fallen, statt das Dashboard zu kippen.
   ses.ensureCycleSlice = async function ensureCycleSlice() {
     if (ses.data.cycle !== undefined) return;
-    if (window.yuvomi?.isModuleDisabled('health')) return;
+    if (isModuleDisabled('health')) return;
     try {
       const [periodsRes, settingsRes] = await Promise.all([
         api.get('/health/cycle/periods'),
@@ -37,7 +38,7 @@ export function installSlices(ses: OverviewSession): void {
   // unterscheidet „niemand hat heute Dienst" von „das Modul ist noch leer".
   ses.ensureScheduleSlice = async function ensureScheduleSlice() {
     if (ses.data.schedule !== undefined) return;
-    if (window.yuvomi?.isModuleDisabled('schedule')) return;
+    if (isModuleDisabled('schedule')) return;
     try {
       ses.data.schedule = await loadScheduleSlice(householdToday());
     } catch (err) {
@@ -53,7 +54,7 @@ export function installSlices(ses: OverviewSession): void {
   // selbst (siehe Kommentar an renderWasteWidget).
   ses.ensureWasteSlice = async function ensureWasteSlice() {
     if (ses.data.waste !== undefined) return;
-    if (window.yuvomi?.isModuleDisabled('waste')) return;
+    if (isModuleDisabled('waste')) return;
     try {
       const [nextRes, sourcesRes] = await Promise.all([
         api.get('/waste/occurrences/next'),

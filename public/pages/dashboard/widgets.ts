@@ -4,6 +4,7 @@ import { isSoloHousehold } from '/utils/household.js';
 import { getExtensionWidgetMeta, isExtensionWidget } from '/utils/extension-widgets.js';
 import { widgetDisplayLabel } from '/utils/extension-i18n.js';
 import { MODULE_ICON } from '/nav-icons.js';
+import { isModuleDisabled } from '/shell/modules.ts';
 
 // Shared shapes of the dashboard. Other parts of the overview import them with
 // `import type`, so they cost nothing at runtime.
@@ -161,7 +162,7 @@ export const COUNTDOWN_MODULE: Record<string, string> = { event: 'calendar', tas
 // Stehen bleibt der Filter für den Fall, dass ein Modul umgeschaltet wird,
 // ohne dass das Dashboard neu lädt.
 export function visibleCountdowns(items: CountdownItem[] | null | undefined) {
-  return (Array.isArray(items) ? items : []).filter((c) => !window.yuvomi?.isModuleDisabled(COUNTDOWN_MODULE[c.source]));
+  return (Array.isArray(items) ? items : []).filter((c) => !isModuleDisabled(COUNTDOWN_MODULE[c.source]));
 }
 
 export function isWidgetModuleEnabled(id: string) {
@@ -173,7 +174,7 @@ export function isWidgetModuleEnabled(id: string) {
     return true;
   }
   const mod = MODULE_FOR_WIDGET[id];
-  if (mod && window.yuvomi?.isModuleDisabled(mod)) return false;
+  if (mod && isModuleDisabled(mod)) return false;
   // Rollen-/Mitglied-Rechte (#467): serverseitig gesperrtes Widget (bzw. Widget
   // eines Moduls ohne Zugriff — die Modulsperre wird bereits serverseitig auf die
   // Widget-Map durchgereicht) hier nicht anbieten.

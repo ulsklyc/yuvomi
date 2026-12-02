@@ -9,6 +9,7 @@ import { mergePhoneDisplayCfg } from '../customize/controls.ts';
 import { t } from '/i18n.js';
 import { reloadAfterSave } from '/utils/reload-after-save.js';
 import { confirmModal } from '/components/modal.js';
+import { showToast } from '/utils/toast-show.js';
 import { customizeHasChanges } from '../customize/overview.ts';
 import { childDefaultFor } from '../today/program.ts';
 
@@ -49,7 +50,7 @@ export function installConfig(ses: OverviewSession): void {
         );
       }
       ses.rebuildDashboard(ses.widgetConfig);
-      window.yuvomi?.showToast(t('dashboard.customizeSaved'), 'success', 1500, null);
+      showToast(t('dashboard.customizeSaved'), 'success', 1500, null);
       return;
     }
 
@@ -94,20 +95,20 @@ export function installConfig(ses: OverviewSession): void {
             if (ses.widgetConfig.some((w) => w.id === 'waste' && w.visible)) await ses.ensureWasteSlice();
             await reloadAfterSave(() => ses.reloadIfQueryChanged(queryBeforeUndo));
           } catch {
-            window.yuvomi?.showToast(t('common.errorGeneric'), 'danger');
+            showToast(t('common.errorGeneric'), 'danger');
           }
           ses.isCustomizing = false;
           ses.rebuildDashboard(ses.widgetConfig);
         }
       : null;
-    window.yuvomi?.showToast(t('dashboard.customizeSaved'), 'success', onUndo ? 6000 : 1500, onUndo);
+    showToast(t('dashboard.customizeSaved'), 'success', onUndo ? 6000 : 1500, onUndo);
   };
 
   ses.saveDashboardConfig = async function saveDashboardConfig() {
     try {
       await ses.persistWidgetConfig(ses.widgetConfig);
     } catch {
-      window.yuvomi?.showToast(t('common.errorGeneric'), 'danger');
+      showToast(t('common.errorGeneric'), 'danger');
     }
   };
 
@@ -134,7 +135,7 @@ export function installConfig(ses: OverviewSession): void {
     try {
       await api.put('/preferences', { dashboard_widgets_phone: null, dashboard_today_glance: ses.glanceVisible });
     } catch {
-      window.yuvomi?.showToast(t('common.errorGeneric'), 'danger');
+      showToast(t('common.errorGeneric'), 'danger');
       return;
     }
     ses.phoneWidgetConfig = null;
@@ -150,7 +151,7 @@ export function installConfig(ses: OverviewSession): void {
     ses.isCustomizing = false;
     ses.focusAfterRebuild = ['#dashboard-customize-btn'];
     ses.rebuildDashboard(ses.widgetConfig);
-    window.yuvomi?.showToast(t('dashboard.customizePhoneResetDone'), 'success', 1500, null);
+    showToast(t('dashboard.customizePhoneResetDone'), 'success', 1500, null);
   };
 
   ses.requestCancelDashboardConfig = async function requestCancelDashboardConfig() {
@@ -192,7 +193,7 @@ export function installConfig(ses: OverviewSession): void {
       );
       ses.glanceVisible = res.data?.dashboard_today_glance !== false;
     } catch {
-      window.yuvomi?.showToast(t('common.errorGeneric'), 'danger');
+      showToast(t('common.errorGeneric'), 'danger');
       return;
     }
     ses.savedWidgetConfig = ses.widgetConfig.map((w) => ({ ...w }));
@@ -214,7 +215,7 @@ export function installConfig(ses: OverviewSession): void {
     ses.rebuildDashboard(ses.widgetConfig);
     // Ein Zurücksetzen ist so umkehrbar wie jedes andere Speichern (#821):
     // der vorherige eigene Stand wird zurückgeschrieben, nicht nachgebaut.
-    window.yuvomi?.showToast(t('dashboard.customizeResetDone'), 'success', 6000, async () => {
+    showToast(t('dashboard.customizeResetDone'), 'success', 6000, async () => {
       // Der Stand, fuer den die aktuell angezeigten Daten geholt wurden.
       const queryBeforeUndo = dashboardQuery(ses.widgetConfig);
       const wasteOptionsBeforeUndo = JSON.stringify(ses.widgetConfig.find((w) => w.id === 'waste')?.options ?? null);
@@ -230,7 +231,7 @@ export function installConfig(ses: OverviewSession): void {
         if (ses.widgetConfig.some((w) => w.id === 'waste' && w.visible)) await ses.ensureWasteSlice();
         await reloadAfterSave(() => ses.reloadIfQueryChanged(queryBeforeUndo));
       } catch {
-        window.yuvomi?.showToast(t('common.errorGeneric'), 'danger');
+        showToast(t('common.errorGeneric'), 'danger');
       }
       ses.isCustomizing = false;
       ses.rebuildDashboard(ses.widgetConfig);
@@ -264,7 +265,7 @@ export function installConfig(ses: OverviewSession): void {
     try {
       await api.put('/preferences', payload);
     } catch {
-      window.yuvomi?.showToast(t('common.errorGeneric'), 'danger');
+      showToast(t('common.errorGeneric'), 'danger');
       return;
     }
     ses.savedWidgetConfig = ses.widgetConfig.map((w) => ({ ...w }));
@@ -277,6 +278,6 @@ export function installConfig(ses: OverviewSession): void {
     // zwoelf veroeffentlicht wurden (#1680) - und „nur meine" weiter alle.
     await ses.reloadIfQueryChanged(previousQuery);
     ses.rebuildDashboard(ses.widgetConfig);
-    window.yuvomi?.showToast(t('dashboard.customizeSetDefaultDone'), 'success');
+    showToast(t('dashboard.customizeSetDefaultDone'), 'success');
   };
 }

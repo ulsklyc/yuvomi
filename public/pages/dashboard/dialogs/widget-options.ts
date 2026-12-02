@@ -5,6 +5,7 @@ import { normalizeShoppingListSelection, normalizeCalendarSelection } from '/uti
 import { EVENT_LIMIT_STEPS, clampEventLimit, EVENT_LIMIT_DEFAULT } from '/shared/dashboard-event-limit.js';
 import { getExtensionWidgetMeta } from '/utils/extension-widgets.js';
 import { optionFieldLabel } from '/utils/extension-i18n.js';
+import { showToast } from '/utils/toast-show.js';
 import { loadCalendarSources, loadNoteCategories, loadShoppingLists, loadTaskCategories, loadWasteTypes, taskCategoryLabel } from '../customize/options-data.ts';
 import type { CategoryChoice, WasteTypeChoice } from '../customize/options-data.ts';
 import { noteCategoryName, noteCategoryScope } from '../tiles/notes.ts';
@@ -115,12 +116,12 @@ export async function openWidgetOptions(id: string, current: WidgetOptions = {},
   // null makes the caller preserve current options instead of saving `{}` and
   // silently erasing an existing category filter after a transient failure.
   if (id === 'notes' && categories === null) {
-    window.yuvomi?.showToast(t('dashboard.loadError'), 'danger');
+    showToast(t('dashboard.loadError'), 'danger');
     return null;
   }
   const shoppingLists = id === 'shopping' ? await loadLists() : [];
   if (shoppingLists === null) {
-    window.yuvomi?.showToast(t('dashboard.loadError'), 'danger');
+    showToast(t('dashboard.loadError'), 'danger');
     return null;
   }
   // Angehakt ist, was gespeichert UND noch da ist: eine geloeschte Liste hat
@@ -130,7 +131,7 @@ export async function openWidgetOptions(id: string, current: WidgetOptions = {},
   // noch im Katalog ist; ein entfernter Kalender faellt mit dem Speichern weg.
   const calendarChoices = id === 'calendar' ? await loadCalendars() : [];
   if (calendarChoices === null) {
-    window.yuvomi?.showToast(t('dashboard.loadError'), 'danger');
+    showToast(t('dashboard.loadError'), 'danger');
     return null;
   }
   const pickedCalendars = new Set(normalizeCalendarSelection(options.calendars));

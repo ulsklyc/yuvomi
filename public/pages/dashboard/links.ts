@@ -1,5 +1,7 @@
 import { errorSentence } from '/utils/friendly-error.js';
 import { openAvailabilityModal } from '/components/availability-modal.js';
+import { navigate } from '/shell/navigation.ts';
+import { showToast } from '/utils/toast-show.js';
 import { wireTodayMore, wireTodayOverdue } from './today/cockpit-model.ts';
 import { wireTodayTimeline } from './today/timeline.ts';
 import type { DashboardRefresh, DashboardUser } from './widgets.ts';
@@ -37,7 +39,7 @@ async function openTaskFromOverview(taskId: string, container: HTMLElement, refr
     await openTaskById(taskId, { user, container, onChanged: refresh as DashboardRefresh | undefined });
   } catch (err) {
     console.error('[Dashboard] Aufgabe konnte nicht geöffnet werden:', err);
-    window.yuvomi?.showToast(errorSentence(err, 'tasks.loadError'), 'danger');
+    showToast(errorSentence(err, 'tasks.loadError'), 'danger');
   }
 }
 
@@ -111,7 +113,7 @@ async function openEventFromOverview(link: EventLink, anchor: HTMLElement, { con
     console.error('[Dashboard] Termin konnte nicht geöffnet werden:', err);
     const params = new URLSearchParams({ open: link.id });
     if (link.date) params.set('date', link.date);
-    window.yuvomi.navigate(`/calendar?${params.toString()}`);
+    navigate(`/calendar?${params.toString()}`);
   }
 }
 
@@ -145,7 +147,7 @@ export function wireLinks(container: HTMLElement, refresh: DashboardRefresh | nu
     const eventLink = editing ? null : eventLinkOf(el.dataset.route);
     const go = eventLink
       ? () => openEventFromOverview(eventLink, el, { container, refresh, user, signal })
-      : () => window.yuvomi.navigate(el.dataset.route as string);
+      : () => navigate(el.dataset.route as string);
     if (el.tagName === 'A') {
       el.addEventListener('click', (e) => {
         // DER BROWSER BEHÄLT SEINEN KLICK. Ein bedingungsloses

@@ -32,6 +32,9 @@ import { customizeHasChanges, customizeLeaveAllowed } from '../customize/overvie
 import { setLeaveGuard } from '/utils/leave-guard.js';
 import { createWallFit } from '../wall/program.ts';
 import { findPageFab } from '/utils/fab.js';
+import { primeModuleCountsFrom } from '/shell/modules.ts';
+import { navigate, replacePageFab, takeStartPreferences } from '/shell/navigation.ts';
+import { showToast } from '/utils/toast-show.js';
 import { WALL_HEAL_MS, startClockTicker, updateClockWidget } from '../clock.ts';
 import { updateTodayTimelineNow } from '../today/timeline.ts';
 import { maybeUpdateAutoLocation } from '../weather.ts';
@@ -99,7 +102,7 @@ export function phase1(ses: OverviewSession) {
   mountZonePrompt(ses.container.querySelector('.dashboard'), {
     user: ses.user, t, api, wall: ses.wallMode,
     before: ses.container.querySelector('#dashboard-shell'),
-    toast: (message, type) => window.yuvomi?.showToast(message, type),
+    toast: (message, type) => showToast(message, type),
     sentence: (error) => errorSentence(error, 'settings.preferenceSaveFailed'),
   });
   // ERSTE SCHRITTE (R23 D14): nach dem Rundgang drei Wege - Familie, Module,
@@ -108,7 +111,7 @@ export function phase1(ses: OverviewSession) {
   ses.mountSteps = () => mountFirstSteps(ses.container.querySelector('.dashboard'), {
     user: ses.user, t, wall: ses.wallMode,
     before: ses.container.querySelector('#dashboard-shell'),
-    navigate: (path) => window.yuvomi?.navigate(path),
+    navigate: (path) => navigate(path),
   });
   ses.firstSteps = ses.mountSteps();
 
@@ -120,7 +123,7 @@ export function phase1(ses: OverviewSession) {
   // Wand und nach dem Verlassen der neue ohne Plus im Scrollport (#1588).
   ses.rerender = () => {
     const done = ses.render(ses.container, { user: ses.user, signal: ses.routeSignal });
-    window.yuvomi?.replacePageFab?.();
+    replacePageFab();
     return done;
   };
   // Steht keine Wand mehr (Ausstieg, Einstellungen), gehoert der Marker nicht
@@ -216,7 +219,7 @@ export async function phase2(ses: OverviewSession) {
         // Beim Start hat der Router dieselbe Antwort schon unterwegs und reicht
         // sie herein (utils/start-handoff.js) - sonst zwei `/preferences` je
         // Kaltstart. Danach gibt es nichts mehr abzuholen, und die Seite fragt selbst.
-        (window.yuvomi?.takeStartPreferences?.() ?? api.get('/preferences')).catch(() => ({ data: {} })),
+        (takeStartPreferences() ?? api.get('/preferences')).catch(() => ({ data: {} })),
         loadPendingReminders(ses.overviewRequest),
       ]);
     // Ueberholt oder verlassen, waehrend die Antworten unterwegs waren (#977):
@@ -233,7 +236,7 @@ export async function phase2(ses: OverviewSession) {
      * der Kalender-Kachel (`events_limit`, #1680) ist kein Filter: sie aendert
      * keine Zahl, und mit ihr als „gefiltert" holte der Router die Antwort bei
      * jedem Kaltstart ein zweites Mal (`dashboardQueryFiltersCounts`). */
-    if (!ses.memo) window.yuvomi?.primeModuleCountsFrom?.(dashRes, {
+    if (!ses.memo) primeModuleCountsFrom(dashRes, {
       filtered: dashboardQueryFiltersCounts(ses.overviewRequest(layoutHintQuery('/dashboard'))),
     });
     // Geburtstags-Termine tragen serverseitig einen sprachneutralen Titel

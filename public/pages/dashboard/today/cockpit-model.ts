@@ -9,6 +9,7 @@ import { isSoloHousehold } from '/utils/household.js';
 import { toggleRegion } from '/utils/ux.js';
 import { moduleIconHTML } from '/nav-icons.js';
 import { firstStepsActive } from '/utils/first-steps.js';
+import { isModuleDisabled } from '/shell/modules.ts';
 import { calendarEventRoute, eventOccurrenceDateKey, eventStartDate } from '../events.ts';
 import { formatDateTime } from '../format.ts';
 import { overviewState } from '../state.ts';
@@ -27,7 +28,6 @@ export interface WidgetEntry {
 }
 
 /** The window as the shell exposes it to this module (only the call made here). */
-type YuvomiWindow = Window & { yuvomi?: { isModuleDisabled: (module: string) => boolean } };
 
 /** What composeTodaySheet returns: the shown rows, all rows, the overflow, and the lead's shown count. */
 interface ComposedSheet {
@@ -99,7 +99,7 @@ function todaySheetContextFor(cfg: WidgetEntry[], now: Date, existing: TodayRow[
     tomorrowKey: addLocalDays(todayKey, 1),
     nowTime: zonedTimeKey(now),
     cfg,
-    isModuleDisabled: (module: string) => Boolean((window as YuvomiWindow).yuvomi?.isModuleDisabled(module)),
+    isModuleDisabled: (module: string) => Boolean(isModuleDisabled(module)),
     existing,
     isDisplay,
   });
@@ -119,7 +119,7 @@ export function todaySheetSpeaks(data: OverviewData | null | undefined, cfg: Wid
  */
 export function todayDomainSpeaks(cfg: WidgetEntry[] | null | undefined, module: string) {
   const widgetShown = Array.isArray(cfg) && cfg.some((w) => w.id === module && w.visible);
-  return !(window as YuvomiWindow).yuvomi?.isModuleDisabled(module) && !widgetShown;
+  return !isModuleDisabled(module) && !widgetShown;
 }
 
 /**
@@ -277,7 +277,7 @@ export function buildTodayCockpitModel(data: OverviewData | null | undefined, cf
   // nichts mehr zeigt - ohne den Modul-Check wuerde das "Heute frei"/"Fuer
   // heute alles erledigt" faelschlich unterdrueckt, obwohl gar keine
   // Schichtplan-Kachel mehr etwas behauptet.
-  const scheduleWidgetVisible = !(window as YuvomiWindow).yuvomi?.isModuleDisabled('schedule') && widgetShown('schedule');
+  const scheduleWidgetVisible = !isModuleDisabled('schedule') && widgetShown('schedule');
   let state: { title: string; sub: string; icon: string; route: string | null } | null = null;
   // Steht in der Leiste noch etwas aus, ist der Tag weder frei noch durch.
   const timelineAhead = (timeline?.lanes ?? []).some((lane) => lane.items.some((item) => item.state !== 'past'));

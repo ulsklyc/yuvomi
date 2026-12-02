@@ -4963,7 +4963,7 @@ test('Wand-Modus: render() reicht screensaver_enabled bis zum Knopf, der Klick r
     asked.length = 0;
     await clicks[0]({ detail: 1 });
     nodeAssert.ok(asked.includes('/screensaver/photos'), 'der Klick ruft preview() - die Fotoroute wurde gefragt');
-    nodeAssert.deepEqual(toasts, [['dashboard.wallScreensaverNone', 'info']], 'false: der Toast sagt es');
+    nodeAssert.deepEqual(toasts, [['dashboard.wallScreensaverNone', 'default']], 'false: der Toast sagt es (info ist kein Toast-Typ von utils/toast-show.js)');
 
     // preview() meldet true (ein Foto): kein zweiter Toast.
     photos = { data: { enabled: true, photos: [{ id: 'p1', takenAt: null }] } };

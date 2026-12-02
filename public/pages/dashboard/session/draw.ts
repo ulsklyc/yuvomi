@@ -20,6 +20,8 @@ import { wireNoteCategoryOverflow } from '/utils/note-category-overflow.js';
 import { getNumberFormat, t } from '/i18n.js';
 import { wireWeatherRefresh } from '../weather.ts';
 import { enterWallMode } from '/utils/wall-mode.js';
+import { openSearch } from '/shell/navigation.ts';
+import { showToast } from '/utils/toast-show.js';
 import { overviewState } from '../state.ts';
 
 export function installDraw(ses: OverviewSession): void {
@@ -181,7 +183,7 @@ export function installDraw(ses: OverviewSession): void {
       ses.rebuildDashboard(cfg);
     }, ses.signal);
     ses.container.querySelector('#dashboard-search')?.addEventListener('click', () => {
-      window.yuvomi?.openSearch?.();
+      openSearch();
     }, { signal: ses.signal });
     ses.container.querySelector('#dashboard-wall-enter')?.addEventListener('click', () => {
       enterWallMode();
@@ -191,7 +193,7 @@ export function installDraw(ses: OverviewSession): void {
       // Eine Zeile sagt, was das ist und wie man herauskommt - der Name des
       // Ausstiegs kommt aus dessen Schluessel, wie beim Gegenstueck
       // `wallExited`, damit die Wegbeschreibung nicht vom Knopf wegdriftet.
-      window.yuvomi?.showToast(t('dashboard.wallEntered', {
+      showToast(t('dashboard.wallEntered', {
         action: t('dashboard.wallExit'),
       }), 'default', 8000);
       ses.rerender();

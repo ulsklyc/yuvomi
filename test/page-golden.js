@@ -195,8 +195,9 @@ export async function pinFont(regularUrl, boldUrl) {
  * @param {string} apiPath '/api.js'
  * @param {string} i18nPath '/i18n.js' (setWeekStart)
  * @param {string} zonePath '/shared/timezone.js' (setDisplayTimeZone)
+ * @param {string[]} shellPaths the built '/shell/*.js' modules a page imports
  */
-export async function prepareRouterContext(apiPath, i18nPath, zonePath) {
+export async function prepareRouterContext(apiPath, i18nPath, zonePath, shellPaths = []) {
   const { auth, api } = await import(apiPath);
   const me = await auth.me();
   const user = me?.user ?? null;
@@ -212,6 +213,12 @@ export async function prepareRouterContext(apiPath, i18nPath, zonePath) {
   /** @type {any} */
   const w = window;
   w.yuvomi = new Proxy({}, { get: () => () => undefined });
+  // A page imports the shell (public/shell/*.ts), whose slots the router
+  // registers before the first page; here the same stand-in is registered.
+  for (const path of shellPaths) {
+    const shell = await import(path);
+    for (const [name, register] of Object.entries(shell)) if (/^register[A-Z]/.test(name)) register(w.yuvomi);
+  }
   return { user };
 }
 
