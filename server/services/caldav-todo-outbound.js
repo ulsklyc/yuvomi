@@ -47,7 +47,7 @@
 import { createLogger } from '../logger.js';
 import * as db from '../db.js';
 import { withTx } from '../db/tx.ts';
-import { davFailureAction, createRefusalStop, MAX_OUTBOUND_ATTEMPTS } from './calendar-outbound.js';
+import { davFailureAction, createRefusalStop, MAX_OUTBOUND_ATTEMPTS } from './calendar-outbound/policy.js';
 import { patchICSTodo, unfoldICS } from '../utils/ics-patch.js';
 import {
   createCalDAVClient, collectionUrlOf, createUploadGate, sameObjectAddress, withAccountOrigin, isOriginRefusal,

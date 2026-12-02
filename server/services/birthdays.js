@@ -1,6 +1,7 @@
 import { formatDateKey, resolveHouseholdFormats, translate } from '../utils/i18n.js';
 import { householdTimeZone, localToUTC, todayKey } from '../utils/timezone.js';
-import { OUTBOUND_SOURCES, markInlineOutbound, queueEventDeletion } from './calendar-outbound.js';
+import { OUTBOUND_SOURCES } from './calendar-outbound/policy.js';
+import { markInlineOutbound, queueEventDeletion } from './calendar-outbound/queue.js';
 import { householdDisabledModules } from './household-modules.js';
 
 const BIRTHDAY_COLOR = '#E11D48';

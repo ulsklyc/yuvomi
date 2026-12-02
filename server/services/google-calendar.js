@@ -23,7 +23,7 @@ import { google } from 'googleapis';
 import crypto from 'node:crypto';
 import * as db from '../db.js';
 import { withTx } from '../db/tx.ts';
-import * as outbound from './calendar-outbound.js';
+import * as outbound from './calendar-outbound/index.js';
 import { decodeHtmlEntities } from '../utils/html-entities.js';
 import { nearestColorId } from '../utils/ical-color.js';
 // Fallback-Zone für den Outbound-Sync, wenn Google für den Zielkalender keine liefert.

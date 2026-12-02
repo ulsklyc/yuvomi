@@ -20,7 +20,7 @@ import {
   pruneDeletedEvents, countMirroredEvents, deleteMirroredEvents,
   countAccountEvents as countEventsOfAccount, deleteAccountEvents,
 } from './calendar-prune.js';
-import * as outbound from './calendar-outbound.js';
+import * as outbound from './calendar-outbound/index.js';
 import { dropUploadAttemptsOf } from './caldav-upload-attempts.js';
 import { processPendingDeletions, processPendingUpdates, flushAccount, ObjectIndex } from './caldav-outbound.js';
 import { detachAccountRows } from './caldav-todo-outbound.js';
