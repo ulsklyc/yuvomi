@@ -9,6 +9,7 @@ import express from 'express';
 import { get } from '../server/db.js';
 import scheduleRouter, { isStillReferenced, validateFieldValues, fieldValuesFor } from '../server/routes/schedule.js';
 import { cyclePosition, resolveEntries } from '../server/services/schedule.js';
+import { pageSource } from './page-files.js';
 
 // Fuer die Verhaltenstests von overrideGroups()/rangeDifference() unten - laedt
 // public/pages/schedule.js als echtes Modul statt nur seinen Quelltext zu lesen.
@@ -3738,8 +3739,8 @@ test('R22 D5: das Kuerzel doppelt den Namen nicht, und kein Ort schreibt das Eti
     Object.assign(st, before);
     __test.setOwnerContext({});
   }
-  for (const file of ['pages/schedule.js', 'pages/calendar.js', 'pages/dashboard.js', 'utils/today-sheet.js']) {
-    const src = readFileSync(new URL(`../public/${file}`, import.meta.url), 'utf8');
+  for (const file of ['pages/schedule.js', 'pages/calendar.js', 'pages/dashboard/', 'utils/today-sheet.js']) {
+    const src = file === 'pages/dashboard/' ? pageSource('dashboard') : readFileSync(new URL(`../public/${file}`, import.meta.url), 'utf8');
     assert.doesNotMatch(src, /short_code\}? ?(?:\+ ' · ' \+|· \$\{)/, `${file}: das Etikett kommt aus shiftTypeLabel()`);
   }
 });

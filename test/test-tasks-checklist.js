@@ -23,6 +23,7 @@ process.env.DB_PATH = ':memory:';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile, readdir } from 'node:fs/promises';
+import { pageSource } from './page-files.js';
 
 const dbmod = await import('../server/db.js');
 const { createTasksApp } = await import('./tasks-app.js');
@@ -272,8 +273,8 @@ test('der Zeilenindex wird gegen den GESEHENEN Text geprueft', async () => {
 test('Dashboard und Kalender rendern Aufgabentext NICHT interaktiv', async () => {
   // Dieselbe Begruendung wie bei den Notizen: beide zeigen einen Auszug, dessen
   // Zeilennummern nicht die der Aufgabe sind.
-  for (const page of ['dashboard.js', 'calendar.js']) {
-    const src = await readFile(new URL(`../public/pages/${page}`, import.meta.url), 'utf8');
+  for (const page of ['dashboard', 'calendar']) {
+    const src = pageSource(page);
     for (const c of src.match(/renderMarkdownLight\([^)]*\)/g) ?? []) {
       assert.doesNotMatch(c, /checklist|interactive/, `${page} zeigt einen Auszug, keinen Stand`);
     }

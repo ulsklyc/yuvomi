@@ -220,7 +220,7 @@ test('R23: kein rohes formatDate/toLocaleDateString ausserhalb der Datums-Bauste
     // Geburtsdatum: das Jahr IST die Aussage (oder fehlt bewusst).
     'public/utils/birth-date.js': Infinity,
     // Der Tageskopf der Wand: langer Wochentag + volles Datum, eine eigene Form.
-    'public/pages/dashboard.js': 1,
+    'public/pages/dashboard/clock.js': 1,
   };
   const files = [];
   const walk = (dir) => {

@@ -7,7 +7,8 @@
  * drop out of its guard without an error. `pageSourceFiles()` lists both forms, recursively,
  * and test:page-folders keeps every suite on it.
  */
-import { readdirSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 export const PAGES_DIR = fileURLToPath(new URL('../public/pages/', import.meta.url));
@@ -47,4 +48,18 @@ export function pagesInBothForms(dir = PAGES_DIR) {
   const entries = pageEntries(dir);
   const flat = new Set(entries.filter((file) => !file.includes('/')).map((file) => file.slice(0, -'.js'.length)));
   return entries.filter((file) => file.includes('/')).map((file) => file.split('/')[0]).filter((name) => flat.has(name)).sort();
+}
+
+/**
+ * The source of one page as one text: `<module>.js`, or every file of the folder
+ * `<module>/` joined in sorted order. Suites that read the page as text keep reading the
+ * whole page after it is cut into a folder (phase 4, C, step 2 of a page).
+ * @param {string} module
+ * @param {string} [dir]
+ * @returns {string}
+ */
+export function pageSource(module, dir = PAGES_DIR) {
+  const flat = join(dir, `${module}.js`);
+  if (existsSync(flat)) return readFileSync(flat, 'utf8');
+  return pageSourceFiles(join(dir, module)).map((file) => readFileSync(join(dir, module, file), 'utf8')).join('\n');
 }

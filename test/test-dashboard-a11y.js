@@ -16,10 +16,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { register } from 'node:module';
+import { pageSource } from './page-files.js';
 
 register('./test-browser-loader.mjs', import.meta.url);
 
-const { __test } = await import('../public/pages/dashboard.js');
+const { __test } = await import('../public/pages/dashboard/index.ts');
 const { widgetHeader, renderDashboardLayout, renderMetricTiles, mergePhoneDisplayCfg } = __test;
 
 /** Der Text, den ein Screenreader aus einem Markup-Stueck liest: ohne aria-hidden und ohne Tags. */
@@ -96,7 +97,7 @@ test('jedes Widget-Siegel nennt einen Modulton, den tokens.css kennt (R18)', asy
   const known = new Set([...read('../public/styles/tokens.css').matchAll(/--module-([a-z-]+)\s*:/g)].map((m) => m[1]));
   assert.ok(known.has('budget') && known.has('health'), 'Reichweite: die Modulliste wurde gelesen');
 
-  const src = read('../public/pages/dashboard.js');
+  const src = pageSource('dashboard');
   const constants = Object.fromEntries(
     [...src.matchAll(/^const ([A-Z_]+_ROUTE) = '([^']+)';/gm)].map((m) => [m[1], m[2]]));
   const slugOf = (html) => html.match(/--seal-accent: var\(--module-([^,)]*)/)?.[1];
@@ -194,7 +195,7 @@ test('die Kennzahlen-Reihe hat eine Ueberschrift', () => {
 const { familyManageHref, customizeHasChanges, todayMoreRoute, renderDashboardOverview, renderTodayCockpit } = __test;
 const { toLocalDateKey } = await import('../public/shared/date.js');
 const { readFile } = await import('node:fs/promises');
-const dashboardSource = await readFile(new URL('../public/pages/dashboard.js', import.meta.url), 'utf8');
+const dashboardSource = pageSource('dashboard');
 
 function familyWidgetOf(html) {
   const at = html.indexOf('widget--family');
@@ -578,7 +579,7 @@ test('Anpassen: der Speed-Dial ist ausgeblendet, und der Neuaufbau meldet den Sc
     globalThis.document = vorher;
   }
   const { readFileSync } = await import('node:fs');
-  const src = readFileSync(new URL('../public/pages/dashboard.js', import.meta.url), 'utf8');
+  const src = pageSource('dashboard');
   const rebuild = src.slice(src.indexOf('function rebuildDashboard('), src.indexOf('setHtml(shell, `\n      <section class="dashboard-masthead'));
   assert.ok(/syncLeaveGuard\(\);/.test(rebuild), 'jeder Neuaufbau gleicht den Verlassen-Schutz mit dem Modus ab');
   assert.ok(/setCustomizeFabHidden\(isCustomizing\);/.test(rebuild), 'und blendet den Speed-Dial mit dem Modus');
@@ -879,7 +880,7 @@ test('Dashboard: ein Wort fuer den Kopf-Link, Onboarding-Karte als schwebende Ta
 // ihr eigenes Esc behalten.
 test('R20: Esc beendet das Anpassen wie "Abbrechen", nicht an einem offenen Dialog vorbei', async () => {
   const { readFileSync } = await import('node:fs');
-  const src = readFileSync(new URL('../public/pages/dashboard.js', import.meta.url), 'utf8');
+  const src = pageSource('dashboard');
   const at = src.indexOf("if (event.key !== 'Escape' || event.defaultPrevented || !isCustomizing) return;");
   assert.ok(at > 0, 'kein Esc-Ausstieg aus dem Anpassen');
   const block = src.slice(src.lastIndexOf('if (isCustomizing) {', at), src.indexOf('}, { signal: signal });', at));
@@ -898,14 +899,14 @@ test('R20: Esc beendet das Anpassen wie "Abbrechen", nicht an einem offenen Dial
  * Gemessen im Browser (s1/probes/dash.mjs): Termin -> "/" mit Blatt. */
 test('R22 D3: ein Termin aus der Uebersicht oeffnet sein Blatt ueber ihr, die anderen Zeilen nennen ihr Objekt', async () => {
   const { readFileSync } = await import('node:fs');
-  const { eventLinkOf } = await import('../public/pages/dashboard.js');
+  const { eventLinkOf } = await import('../public/pages/dashboard/index.ts');
   assert.deepEqual(eventLinkOf('/calendar?open=7&date=2026-10-23'), { id: '7', date: '2026-10-23' });
   assert.deepEqual(eventLinkOf('/calendar?open=7'), { id: '7', date: null });
   assert.equal(eventLinkOf('/calendar?date=2026-10-23'), null, 'ein Tag ist kein Termin');
   assert.equal(eventLinkOf('/calendar?open=7.2026-10-23'), null, 'die Auswahl-Form der Agenda bleibt dem Kalender');
   assert.equal(eventLinkOf('/tasks?open=7'), null);
 
-  const dash = readFileSync(new URL('../public/pages/dashboard.js', import.meta.url), 'utf8');
+  const dash = pageSource('dashboard');
   const wire = dash.slice(dash.indexOf('function wireLinks('), dash.indexOf('function reorderWidgetConfig('));
   assert.match(wire, /const eventLink = editing \? null : eventLinkOf\(el\.dataset\.route\);/);
   assert.match(wire, /\? \(\) => openEventFromOverview\(eventLink, el, \{ container, refresh, user, signal \}\)/, 'der Termin geht ueber das Blatt, nicht ueber navigate()');
@@ -1010,7 +1011,7 @@ test('R22-F: ein Termin wird ueber der Uebersicht bearbeitet und geloescht, die 
   assert.match(save, /if \(reloadAfter && hosted\)/, 'und laedt keine Kalenderansicht, die nicht steht');
 
   // Welche Zeilen der Uebersicht ein Loeschen mitnimmt.
-  const { eventRowRemovedBy } = await import('../public/pages/dashboard.js');
+  const { eventRowRemovedBy } = await import('../public/pages/dashboard/index.ts');
   const row = (id, date) => ({ id: String(id), date });
   assert.equal(eventRowRemovedBy(row(7, '2026-10-23'), { eventId: 7, seriesId: 7, scope: 'all' }), true);
   assert.equal(eventRowRemovedBy(row(8, '2026-10-23'), { eventId: 7, seriesId: 7, scope: 'all' }), false, 'ein anderer Termin bleibt');

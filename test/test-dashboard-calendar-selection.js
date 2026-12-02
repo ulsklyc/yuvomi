@@ -296,7 +296,7 @@ test('die Haushaltsfassung (Wand) folgt derselben Auswahl', async () => {
   assert.deepEqual(titles(await getJson(`${query(`local:${ARBEIT}`)}&audience=household`)), ['Arbeit 1', 'Ohne Kalender']);
 });
 
-const { __test: dash } = await import('../public/pages/dashboard.js');
+const { __test: dash } = await import('../public/pages/dashboard/index.ts');
 
 test('Kachel: Liste und "weitere"-Hinweis folgen der Auswahl', async () => {
   const now = new Date(NOW);

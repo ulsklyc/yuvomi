@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-const dashboard = await import('../public/pages/dashboard.js');
+const dashboard = await import('../public/pages/dashboard/index.ts');
 
 test('birthday widget renders a name day as its own labelled occurrence', () => {
   assert.equal(typeof dashboard.renderUpcomingBirthdays, 'function');

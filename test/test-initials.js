@@ -562,7 +562,7 @@ test('Hauspersonal: die Zeile einer Kraft', async () => {
 });
 
 test('Uebersicht: Familie, Geburtstage, Dienstplan, Belohnungen und Wandansicht', async () => {
-  const { __test: dashboard, renderUpcomingBirthdays } = await import('../public/pages/dashboard.js');
+  const { __test: dashboard, renderUpcomingBirthdays } = await import('../public/pages/dashboard/index.ts');
   const user = { id: 1, display_name: MINSU, avatar_color: '#34C759' };
 
   assertShows(dashboard.renderFamilyWidget([user, { id: 2, display_name: 'Anna Maria Schmidt' }], { upcomingEvents: [] }), '민수', 'Familie');
@@ -696,7 +696,7 @@ test('mit Haushalt: JEDER Aufrufer zeigt fuer Linda LI und fuer Leo LE', async (
   const { __test: birthdays } = await import('../public/pages/birthdays.js');
   const { __test: rewards } = await import('../public/pages/rewards.js');
   const { __test: hk } = await import('../public/pages/housekeeping.js');
-  const { __test: dashboard, renderUpcomingBirthdays } = await import('../public/pages/dashboard.js');
+  const { __test: dashboard, renderUpcomingBirthdays } = await import('../public/pages/dashboard/index.ts');
 
   const withState = (state, patch, run) => {
     const before = Object.fromEntries(Object.keys(patch).map((key) => [key, state[key]]));

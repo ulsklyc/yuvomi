@@ -15,7 +15,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { withoutBlockComments } from './source-text.js';
-import { pageSourceFiles } from './page-files.js';
+import { pageEntries, pageSource, pageSourceFiles } from './page-files.js';
 
 const { __test: inventory } = await import('../public/pages/inventory.js');
 
@@ -78,12 +78,14 @@ test('itemCategoryLabel loest die denormalisierten Item-Felder gleich auf', () =
 // Kategorien faellt damit automatisch unter die Regel, statt an einer Allowlist
 // vorbeizulaufen.
 const pagesDir = new URL('../public/pages/', import.meta.url);
-const localizedPages = pageSourceFiles()
+// A page cut into a folder is read as one text (pageSource), so a control and the list it
+// iterates may live in different files of the folder.
+const localizedPages = pageEntries()
   // Kommentare raus, bevor der Guard liest: ein Kommentar, der `label_key` oder
   // `.name` erwaehnt, ist keine Regel (siehe Kopf von test/source-text.js).
   .map((f) => ({
-    file: f,
-    src: withoutBlockComments(readFileSync(new URL(f, pagesDir), 'utf8')).replace(/^\s*\/\/.*$/gm, ''),
+    file: f.includes('/') ? `${f.split('/')[0]}/` : f,
+    src: withoutBlockComments(f.includes('/') ? pageSource(f.split('/')[0]) : readFileSync(new URL(f, pagesDir), 'utf8')).replace(/^\s*\/\/.*$/gm, ''),
   }))
   .filter(({ src }) => /label_key/.test(src));
 

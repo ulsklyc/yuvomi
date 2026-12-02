@@ -300,7 +300,7 @@ const BASE_DATA = {
 
 async function dashboardTest() {
   globalThis.window = { yuvomi: { isModuleDisabled: () => false } };
-  return (await import('../public/pages/dashboard.js')).__test;
+  return (await import('../public/pages/dashboard/index.ts')).__test;
 }
 
 function splitTile(tiles) {

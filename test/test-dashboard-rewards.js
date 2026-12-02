@@ -23,6 +23,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { register } from 'node:module';
 import { eachRule } from './css-rules.js';
+import { pageSource } from './page-files.js';
 
 process.env.DB_PATH = ':memory:';
 process.env.SESSION_SECRET = process.env.SESSION_SECRET || 'dashboard-rewards-test-secret';
@@ -31,7 +32,7 @@ register('./test-browser-loader.mjs', import.meta.url);
 
 const { get } = await import('../server/db.js');
 const { createCalendarApp } = await import('./calendar-app.js');
-const { __test } = await import('../public/pages/dashboard.js');
+const { __test } = await import('../public/pages/dashboard/index.ts');
 const { selectMetricTiles } = __test;
 // Die Stub-Uebersetzung liefert `key{"a":1}`; im Markup steht das durch esc()
 // als `&quot;`. Gelesen wird der Text, den ein Mensch saehe.
@@ -345,7 +346,7 @@ test('Kennzahlkachel: offene Geld-Anfragen zaehlen mit - aber nur fuer den, der 
 });
 
 test('Verdrahtung: das Widget bekommt seine Groesse, und das Ziel kommt aus EINER Regel', () => {
-  const dash = readFileSync(new URL('../public/pages/dashboard.js', import.meta.url), 'utf8');
+  const dash = pageSource('dashboard');
   assert.ok(/rewards:\s*\(size\)\s*=>\s*renderRewardsWidget\(data\.rewards \?\? \{\}, size\)/.test(dash),
     'widgetById reicht die Kachelgroesse nicht an das Belohnungen-Widget durch');
   const page = readFileSync(new URL('../public/pages/rewards.js', import.meta.url), 'utf8');

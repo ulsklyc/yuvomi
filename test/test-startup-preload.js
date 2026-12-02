@@ -88,9 +88,9 @@ function builtStart() {
   };
   const entry = manifest['index.html'];
   assert.ok(entry?.isEntry, 'index.html ist kein Eintrag im Manifest');
-  assert.ok(manifest['pages/dashboard.js'], 'die Startseite fehlt im Manifest');
+  assert.ok(manifest['pages/dashboard/index.ts'], 'die Startseite fehlt im Manifest');
   const shell = staticClosure('index.html').slice(1);
-  const dashboard = staticClosure('pages/dashboard.js').filter((f) => !shell.includes(f) && f !== `/${entry.file}`);
+  const dashboard = staticClosure('pages/dashboard/index.ts').filter((f) => !shell.includes(f) && f !== `/${entry.file}`);
   const preloads = [...builtHead.matchAll(/<link rel="modulepreload"([^>]*)>/g)]
     .map((m) => ({ href: m[1].match(/\bhref="([^"]+)"/)?.[1] ?? '', low: /fetchpriority="low"/.test(m[1]), index: m.index }));
   return { entry, builtHead, shell, dashboard, preloads };

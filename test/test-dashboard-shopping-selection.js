@@ -32,6 +32,7 @@ import { randomUUID } from 'node:crypto';
 import http from 'node:http';
 import { register } from 'node:module';
 import Database from 'better-sqlite3-multiple-ciphers';
+import { pageSource } from './page-files.js';
 
 register('./test-browser-loader.mjs', import.meta.url);
 
@@ -408,7 +409,7 @@ test('die Auswahl filtert keine Zahl der Navigation: kein zweiter Abruf, und die
   assert.equal(picked.shoppingOpenCount, plain.shoppingOpenCount);
 });
 
-const { __test: dash } = await import('../public/pages/dashboard.js');
+const { __test: dash } = await import('../public/pages/dashboard/index.ts');
 
 /** Den Dialog oeffnen, ohne DOM: der Stub faengt Inhalt und Speichern-Handler. */
 async function openShoppingDialog(current, { lists, picked = [] }) {
@@ -540,7 +541,7 @@ test('Lader: der Dialog holt die Listen von /shopping, und ein Fehler loescht di
 
   // Der Aufrufer nimmt `null` als "nichts aendern" - sonst wuerde er `undefined` speichern.
   const { readFileSync } = await import('node:fs');
-  const src = readFileSync(new URL('../public/pages/dashboard.js', import.meta.url), 'utf8');
+  const src = pageSource('dashboard');
   // Seit DW-P2-1 (p4) ein Handler am Zuhoerer der Flaeche (`editOptions`); der
   // alte Anker `container.querySelectorAll('[data-widget-options]')` gibt es
   // nicht mehr, und dieser Guard las seither ins Leere (rot seit p4, DW p7).

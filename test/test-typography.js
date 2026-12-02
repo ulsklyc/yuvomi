@@ -15,7 +15,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { eachRule } from './css-rules.js';
-import { pageSourceFiles } from './page-files.js';
+import { pageSourceFiles, pageSource } from './page-files.js';
 
 const STYLES_DIR = new URL('../public/styles/', import.meta.url);
 
@@ -1168,7 +1168,7 @@ test('R21 S5: die Uebersicht traegt 14 und 12 nur an Bedienelementen, Badges, Av
 // ein eigenes Gewicht). Eine neue Listen-Kachel, die ihre Zeile selbst baut,
 // faellt hier auf - und eine bestehende, die zurueckfaellt, ebenso.
 test('R21 S5 + DW-P1-4: die Zeilen der Listen-Kacheln stehen in den Rollen der geteilten Zeile', () => {
-  const src = readFileSync(new URL('../public/pages/dashboard.js', import.meta.url), 'utf8');
+  const src = pageSource('dashboard');
   const css = readFileSync(new URL('dashboard.css', STYLES_DIR), 'utf8');
   const ROLES = {
     'list-row': ['task-item', 'event-item', 'birthday-widget-item', 'countdown-item', 'pantry-widget-row', 'schedule-widget-row',

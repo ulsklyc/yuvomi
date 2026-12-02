@@ -34,6 +34,7 @@ import http from 'node:http';
 import { register } from 'node:module';
 import Database from 'better-sqlite3-multiple-ciphers';
 import { readFileSync } from 'node:fs';
+import { pageSource } from './page-files.js';
 
 register('./test-browser-loader.mjs', import.meta.url);
 
@@ -337,7 +338,7 @@ test('dashboardQuery: die Stufe reist nur, wenn sie von der Vorgabe abweicht', (
 });
 
 const tz = await import('/shared/timezone.js');
-const { __test: dash } = await import('../public/pages/dashboard.js');
+const { __test: dash } = await import('../public/pages/dashboard/index.ts');
 const { setPermissions, clearPermissions } = await import('../public/permissions.js');
 
 function inBrowser(iso, zone, fn, { phone = false } = {}) {
@@ -602,7 +603,7 @@ test('Skelett: jede Kachel steht schon in ihrer gezeichneten Hoehe da (Review #2
   hintLayouts.rememberLayoutHint(cfg, '/dashboard?events_limit=12', (w) => spans[w.id] ?? null);
   assert.deepEqual(skeletonTiles(dash.renderDashboardSkeleton()), ['widget-size--1x2 style="--tile-rows: 182"', 'widget-size--1x1 style="--tile-rows: 66"']);
   // Der Aufbau merkt sich, was er gezeichnet hat (drawnSpanOf in rememberGridHint).
-  const src = readFileSync(new URL('../public/pages/dashboard.js', import.meta.url), 'utf8');
+  const src = pageSource('dashboard');
   assert.match(src, /rememberLayoutHint\(drawn, dashboardQuery\(cfg\), drawnSpanOf\)/);
 
   // Alte Eintraege (vor U1 b, auch die Array-Form und die Listenstufe aus #2087)
@@ -741,7 +742,7 @@ test('die Zahlen der Navigation sind mit und ohne Stufe dieselben - und mit eine
 // (dieselbe Lage wie in test-waste-dashboard.js). Der Text haelt deshalb den
 // AUFRUF fest; das Verhalten dahinter - die geteilte Funktion und die Zahlen -
 // messen die zwei Tests darueber, den Ablauf die Browser-Probe im PR.
-const pageSource = readFileSync(new URL('../public/pages/dashboard.js', import.meta.url), 'utf8');
+const overviewSource = pageSource('dashboard');
 /** Der Rumpf einer Funktion bis zur schliessenden Klammer auf ihrer Einrueckung. */
 function functionBody(source, signature) {
   const start = source.indexOf(signature);
@@ -753,7 +754,7 @@ function functionBody(source, signature) {
 }
 
 test('die Seite reicht dem Zahlenspeicher die Antwort nach der geteilten Regel, nicht nach „hat Parameter"', () => {
-  const call = /primeModuleCountsFrom\?\.\(dashRes, \{\s*filtered: ([^\n]+?),?\s*\}\)/.exec(pageSource);
+  const call = /primeModuleCountsFrom\?\.\(dashRes, \{\s*filtered: ([^\n]+?),?\s*\}\)/.exec(overviewSource);
   assert.ok(call, 'der Aufruf von primeModuleCountsFrom ist nicht mehr zu finden');
   // Gefragt wird nach dem Pfad, der WIRKLICH abgerufen wurde: seit #1817 haengt
   // die Wand `audience=household` an (`overviewRequest`), und deren Zahlen sind
@@ -764,7 +765,7 @@ test('die Seite reicht dem Zahlenspeicher die Antwort nach der geteilten Regel, 
 });
 
 test('„Als Vorgabe fuer alle" holt die Antwort neu, wenn sich die Abfrage geaendert hat', () => {
-  const body = functionBody(pageSource, 'async function publishHouseholdDefault()');
+  const body = functionBody(overviewSource, 'async function publishHouseholdDefault()');
   const before = body.indexOf('const previousQuery = dashboardQuery(savedWidgetConfig);');
   const saved = body.indexOf('savedWidgetConfig = widgetConfig.map(');
   const reload = body.indexOf('await reloadIfQueryChanged(previousQuery);');
@@ -774,6 +775,6 @@ test('„Als Vorgabe fuer alle" holt die Antwort neu, wenn sich die Abfrage geae
   assert.ok(before < saved, 'der alte Pfad muss gelesen sein, bevor savedWidgetConfig ueberschrieben wird');
   assert.ok(saved < reload && reload < rebuild, 'erst speichern, dann neu holen, dann zeichnen');
   // Derselbe Ablauf wie beim Speichern - der Zwilling, an dem die Luecke auffiel.
-  const persist = functionBody(pageSource, 'async function persistWidgetConfig(nextConfig)');
+  const persist = functionBody(overviewSource, 'async function persistWidgetConfig(nextConfig)');
   assert.match(persist, /await reloadIfQueryChanged\(previousQuery\);\s*rebuildDashboard\(widgetConfig\);/);
 });

@@ -18,6 +18,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { eachRule } from './css-rules.js';
+import { pageSource } from './page-files.js';
 
 // Ein localStorage, das sich wie eines verhaelt - der Timer liest und schreibt
 // nichts anderes. Muss VOR dem Import stehen: das Modul greift beim ersten
@@ -220,7 +221,7 @@ test('ein Aufruf raeumt den vorigen Takt ab - sonst laeuten zwei (Review zu #844
 });
 
 test('der Timer wird verdrahtet, bevor auf die Dashboard-Daten gewartet wird', () => {
-  const dash = readFileSync(new URL('../public/pages/dashboard.js', import.meta.url), 'utf8');
+  const dash = pageSource('dashboard');
   // Der Timer haengt an nichts, was geladen werden koennte. Stuende seine
   // Verdrahtung nur hinter dem Laden, waeren Takt und Attribut weg, solange
   // eine haengende Anfrage laeuft - die Anzeige stuende still und der
@@ -238,7 +239,7 @@ test('der Timer wird verdrahtet, bevor auf die Dashboard-Daten gewartet wird', (
 });
 
 test('auch der Ausstieg wird verdrahtet, bevor auf die Daten gewartet wird', () => {
-  const dash = readFileSync(new URL('../public/pages/dashboard.js', import.meta.url), 'utf8');
+  const dash = pageSource('dashboard');
   // Auf der Ladeflaeche ist der Knopf sichtbar. War er dort nicht verdrahtet,
   // kam bei einer haengenden Anfrage niemand mehr aus dem Wandmodus heraus - in
   // der installierten PWA ohne Browserleiste heisst das: gar nicht mehr.

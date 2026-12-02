@@ -20,7 +20,7 @@ import assert from 'node:assert/strict';
 import { readFile, readdir } from 'node:fs/promises';
 import { readFileSync } from 'node:fs';
 import { isPrecachedSource } from './dist-build.js';
-import { pageSourceFiles } from './page-files.js';
+import { pageSourceFiles, pageSource } from './page-files.js';
 
 const read = (path) => readFile(new URL(`../${path}`, import.meta.url), 'utf8');
 
@@ -43,7 +43,7 @@ const dialogFocusTs = () => read('public/components/dialog-focus.ts');
 const calendarJs = () => read('public/pages/calendar.js');
 const tasksJs    = () => read('public/pages/tasks.js');
 const taskDetailJs = () => read('public/components/task-detail.js');
-const dashboardJs  = () => read('public/pages/dashboard.js');
+const dashboardJs  = () => pageSource('dashboard');
 const contactsJs = () => read('public/pages/contacts.js');
 const rruleJs    = () => read('public/rrule-ui.js');
 

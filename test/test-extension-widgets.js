@@ -7,6 +7,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { withoutBlockComments } from './source-text.js';
+import { pageSource } from './page-files.js';
 
 const ext = await import('../public/utils/extension-widgets.js');
 
@@ -145,7 +146,7 @@ test('normalizeDashboardConfigWithExtensions still drops unknown core widget ids
 
 test('openExtensionWidgetOptions uses its own empty-schema copy, not the task-categories one', () => {
   const src = withoutBlockComments(
-    readFileSync(new URL('../public/pages/dashboard.js', import.meta.url), 'utf8'),
+    pageSource('dashboard'),
   ).replace(/^\s*\/\/.*$/gm, '');
   const start = src.indexOf('async function openExtensionWidgetOptions');
   const end = src.indexOf('async function openWidgetOptions', start);

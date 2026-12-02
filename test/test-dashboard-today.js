@@ -30,6 +30,7 @@ import http from 'node:http';
 import { register } from 'node:module';
 import { readFileSync, readdirSync } from 'node:fs';
 import Database from 'better-sqlite3-multiple-ciphers';
+import { pageSource } from './page-files.js';
 
 register('./test-browser-loader.mjs', import.meta.url);
 
@@ -316,7 +317,7 @@ test('#1457: /calendar/upcoming und MCP (ohne fromToday) bleiben „ab jetzt"', 
 // --- dieselben Termine im Browser: Kachel, Tagesprogramm, Familienkarte ---
 
 const tz = await import('/shared/timezone.js');
-const { __test: dash } = await import('../public/pages/dashboard.js');
+const { __test: dash } = await import('../public/pages/dashboard/index.ts');
 const { setPermissions, clearPermissions } = await import('../public/permissions.js');
 
 function inBrowser(iso, zone, fn) {
@@ -983,9 +984,9 @@ test('R20: die Seite setzt den Betrachter, den das Heute-Blatt fragt', () => {
   // Die Optionen oben reichen den Betrachter selbst herein; diese Zeile haelt
   // fest, dass der echte Aufrufer (render -> buildTodayCockpitModel ohne
   // `viewer`) ihn auch bekommt.
-  const src = readFileSync(new URL('../public/pages/dashboard.js', import.meta.url), 'utf8');
-  assert.match(src, /export async function render\([\s\S]{0,1500}?dashboardViewer = user \?\? null;/);
-  assert.match(src, /viewer = dashboardViewer,\n\} = \{\}\) \{/, 'buildTodayCockpitModel faellt auf den gesetzten Betrachter zurueck');
+  const src = pageSource('dashboard');
+  assert.match(src, /export async function render\([\s\S]{0,1500}?overviewState\.viewer = user \?\? null;/);
+  assert.match(src, /viewer = overviewState\.viewer,\n\} = \{\}\) \{/, 'buildTodayCockpitModel faellt auf den gesetzten Betrachter zurueck');
   assert.match(src, /buildTodayProgram\(data, \{ includeTasks, includeCalendar, includeMeals, now, viewer \}\)/);
 });
 
@@ -2086,7 +2087,7 @@ test('R24: die Wand fuehrt mit der Leiste, wie das Cockpit', inBrowser(THU_1630_
   const titles = [...html.matchAll(/wall-row__title">([^<]*)</g)].map((m) => m[1]);
   assert.deepEqual(titles.slice(0, 4), LEAD_TITLES.slice(0, 4), `Ganztaegiges, dann nach Uhrzeit: ${titles}`);
   assert.ok(!titles.includes('Stromrechnung'), 'eine offene Aufgabe verdraengt keinen Termin des Tages');
-  const src = readFileSync(new URL('../public/pages/dashboard.js', import.meta.url), 'utf8');
+  const src = pageSource('dashboard');
   const calls = [...src.matchAll(/buildTodayCockpitModel\(data, \[\], \{[^}]*\}\)/g)].map((m) => m[0]);
   assert.ok(calls.length >= 3 && calls.every((call) => call.includes('...wallTimelineOptions(data, now)')),
     `jeder Aufruf der Wand rechnet mit der Leiste (Deckel, Leiter, Abgabe): ${calls.length}`);
@@ -2113,7 +2114,7 @@ test('D6: der Telefon-Fit rechnet die Ueberschrift mit, sobald der Deckel ueber 
   // Verdrahtet: das Blatt nennt die Zahl der Leiste, die Messung reicht sie samt Hoehe weiter.
   onPhone();
   assert.match(dash.renderTodayCockpit(rushHour(), [], false, { stage: 'phone' }), /data-program-lead="5"/);
-  const src = readFileSync(new URL('../public/pages/dashboard.js', import.meta.url), 'utf8');
+  const src = pageSource('dashboard');
   const measure = src.slice(src.indexOf('function measurePhoneProgram'), src.indexOf('function refitTodayStage'));
   assert.match(measure, /section\.dataset\.programLead/);
   assert.match(measure, /\.today-cockpit__also--row/);

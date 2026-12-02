@@ -31,6 +31,7 @@ import { readFileSync } from 'node:fs';
 import http from 'node:http';
 import { register } from 'node:module';
 import Database from 'better-sqlite3-multiple-ciphers';
+import { pageSource } from './page-files.js';
 
 register('./test-browser-loader.mjs', import.meta.url);
 
@@ -40,7 +41,7 @@ process.env.SESSION_SECRET = 'dashboard-pantry-test-secret';
 const widgets = await import('../public/utils/dashboard-widgets.js');
 const { PERMISSION_WIDGETS, resolvePermissions, buildSessionModuleAccess } = await import('../server/authorize/index.ts');
 const { EXPIRY_SOON_DAYS, pantryFilterFromSearch } = await import('../public/utils/pantry-status.js');
-const { __test } = await import('../public/pages/dashboard.js');
+const { __test } = await import('../public/pages/dashboard/index.ts');
 const { renderPantryWidget, listRowCap } = __test;
 
 const src = (path) => readFileSync(new URL(path, import.meta.url), 'utf8');
@@ -80,7 +81,7 @@ test('Registrierung: Rechte hängen am Modul pantry', () => {
 });
 
 test('Registrierung: Modulschalter, Dispatch, Beschriftung und Ton sind verdrahtet', () => {
-  const page = src('../public/pages/dashboard.js');
+  const page = pageSource('dashboard');
   assert.match(page, /const MODULE_FOR_WIDGET = \{[^}]*\bpantry: 'pantry'/,
     'MODULE_FOR_WIDGET: ein abgeschalteter Vorrat muss die Kachel aus Raster UND Tray nehmen');
   assert.match(page, /pantry: \(size\) => renderPantryWidget\(data\.pantryExpiring, size\)/,

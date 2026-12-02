@@ -46,6 +46,7 @@ import { randomUUID } from 'node:crypto';
 import http from 'node:http';
 import { register } from 'node:module';
 import Database from 'better-sqlite3-multiple-ciphers';
+import { pageSource } from './page-files.js';
 
 register('./test-browser-loader.mjs', import.meta.url);
 
@@ -312,7 +313,7 @@ test('Server: der Tag einer Erledigung ist der des Haushalts, nicht der UTC-Tag'
 // 2. Plan
 // --------------------------------------------------------------------------
 
-const { __test: dash } = await import('../public/pages/dashboard.js');
+const { __test: dash } = await import('../public/pages/dashboard/index.ts');
 const { setPermissions, clearPermissions } = await import('../public/permissions.js');
 const { setHouseholdSize, clearHouseholdSize } = await import('../public/utils/household.js');
 
@@ -901,7 +902,7 @@ test('Geteilte Flaeche: die Wand fragt die Haushaltsfassung ab, die Uebersicht n
   // Refresh, sonst stuende nach einer Viertelstunde wieder die persoenliche
   // Fassung an der Wand.
   const { readFileSync } = await import('node:fs');
-  const page = readFileSync(new URL('../public/pages/dashboard.js', import.meta.url), 'utf8');
+  const page = pageSource('dashboard');
   const calls = [...page.matchAll(/api\.get\(([^\n]*(?:dashboardQuery|layoutHintQuery)[^\n]*)/g)].map((m) => m[1]);
   assert.ok(calls.length >= 4, `nur ${calls.length} Abrufe der Uebersicht gefunden - misst der Leser noch?`);
   const bare = calls.filter((call) => !call.startsWith('overviewRequest('));
@@ -1125,7 +1126,7 @@ test('Persoenliches: die Erinnerungen der Seite gehen durch dieselbe Stelle wie 
   // Und die Seite reicht an BEIDEN Stellen ihre eine Regel herein - der stille
   // Refresh braechte sonst nach einer Viertelstunde die Erinnerungen zurueck.
   const { readFileSync } = await import('node:fs');
-  const page = readFileSync(new URL('../public/pages/dashboard.js', import.meta.url), 'utf8');
+  const page = pageSource('dashboard');
   const calls = [...page.matchAll(/(?<!function )loadPendingReminders\(([^)]*)\)/g)].map((m) => m[1]);
   assert.ok(calls.length >= 2, `nur ${calls.length} Aufrufe gefunden - misst der Leser noch?`);
   assert.deepEqual(calls.filter((args) => args !== 'overviewRequest'), [], 'Erinnerungen an `overviewRequest` vorbei geladen');
@@ -1163,7 +1164,7 @@ test('Erinnerungen: Glocke und Uebersicht teilen sich beim Start EINEN Abruf', a
   // fragt nach einer eigenen Aenderung frisch und vergisst beim Wegklicken und
   // beim Abmelden.
   const { readFileSync } = await import('node:fs');
-  const page = readFileSync(new URL('../public/pages/dashboard.js', import.meta.url), 'utf8');
+  const page = pageSource('dashboard');
   assert.match(page, /async function loadPendingReminders\(request = \(path\) => path, get = \(path\) => fetchPendingReminders\(path, \{ get: \(p\) => api\.get\(p\) \}\)\)/);
   const bellSrc = readFileSync(new URL('../public/reminders.js', import.meta.url), 'utf8');
   assert.match(bellSrc, /await fetchPendingReminders\(dashboardRequest\('\/reminders\/pending', \{ wall \}\), \{ get: \(path\) => api\.get\(path\), fresh \}\)/);

@@ -18,9 +18,19 @@ import {
 } from './dialog-grammar.js';
 import { lateModalCalls } from './late-modal-close.js';
 import { reloadsAfterWrite } from './reload-after-write.js';
-import { pageSourceFiles } from './page-files.js';
+import { pageEntries, pageSourceFiles, pageSource } from './page-files.js';
 
-const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8').replace(/\r/g, '');
+// A page cut into a folder (`public/pages/<module>/`, phase 4 C) still answers to its old
+// name: `read('../public/pages/<module>.js')` returns the whole folder as one text.
+const folderPage = (path) => {
+  const m = /^\.\.\/public\/pages\/([\w-]+)\.js$/.exec(path);
+  return m && !existsSync(new URL(path, import.meta.url)) && existsSync(new URL(`../public/pages/${m[1]}/index.ts`, import.meta.url)) ? m[1] : null;
+};
+const read = (path) => {
+  const page = folderPage(path);
+  return (page ? pageSource(page) : readFileSync(new URL(path, import.meta.url), 'utf8')).replace(/\r/g, '');
+};
+const pageExists = (name) => existsSync(new URL(`../public/pages/${name}`, import.meta.url)) || folderPage(`../public/pages/${name}`) !== null;
 
 // Control-IDs stehen seit dem Toggle-Primitiv in zwei Formen im Quelltext:
 // literal im Markup (`id="foo"`) und als Option von toggleRowHtml
@@ -1038,7 +1048,7 @@ test('keine Bewegungskurve steht ausserhalb von tokens.css als Literal', () => {
  * Guard-Ebene: Struktur (aus der JS-Abbildung abgeleitet) + Wert.
  */
 test('jede Wetterlage traegt ihren Ton in beiden Themes und loest ihn auch auf', () => {
-  const page = read('../public/pages/dashboard.js');
+  const page = pageSource('dashboard');
   const tokens = read('../public/styles/tokens.css');
   const css = read('../public/styles/dashboard.css');
 
@@ -1072,7 +1082,7 @@ test('jede Wetterlage traegt ihren Ton in beiden Themes und loest ihn auch auf',
 });
 
 test('jede Bewegung des Wetter-Widgets steht unter einer Bewegungs-Bedingung', () => {
-  const page = read('../public/pages/dashboard.js');
+  const page = pageSource('dashboard');
   const css = read('../public/styles/dashboard.css');
 
   const motionFn = page.match(/function weatherMotionAttr\([\s\S]*?\n}/);
@@ -2078,7 +2088,7 @@ test('synchronization-by-data-type leaves exist and export async render function
 });
 
 test('die Widget-Optionen sind auch am ausgeblendeten Widget erreichbar (#814)', () => {
-  const source = read('../public/pages/dashboard.js');
+  const source = pageSource('dashboard');
   const widgets = read('../public/utils/dashboard-widgets.js');
 
   // DIE VORAUSSETZUNG, DIE DIESE REGEL NOETIG MACHT: Aufgaben und Kalender sind
@@ -2111,7 +2121,7 @@ test('die Widget-Optionen sind auch am ausgeblendeten Widget erreichbar (#814)',
 });
 
 test('das Kopfband faehrt im selben Anpassen-Zyklus wie die Kacheln (#740)', () => {
-  const source = read('../public/pages/dashboard.js');
+  const source = pageSource('dashboard');
 
   // Der eigentliche Fehler waere nicht ein fehlender Schalter, sondern einer,
   // der neben dem Zyklus steht: Abbrechen holt die Kacheln zurueck und laesst
@@ -4467,7 +4477,8 @@ test('das Lesemass haengt an der Seite, nicht am Traeger', () => {
   // Seiten, die `.list-row` rendern; Dokumente ist die benannte Ausnahme
   // (zweispaltig, Begruendung im Quelltext).
   const ZWEISPALTIG = /ZWEISPALTIG/;
-  for (const page of walkJsFiles('../public/pages/')) {
+  for (const entry of pageEntries()) {
+    const page = `../public/pages/${entry.split('/')[0].replace(/\.js$/, '')}.js`;
     const src = read(page);
     if (!/class="[^"]*\blist-row\b/.test(src)) continue;
     if (ZWEISPALTIG.test(src)) continue;
@@ -6859,7 +6870,6 @@ test('showToast is never called with an unsupported variant', () => {
     '../public/pages/budget.js',
     '../public/pages/calendar.js',
     '../public/pages/contacts.js',
-    '../public/pages/dashboard.js',
     '../public/pages/meals.js',
     '../public/pages/recipes.js',
     '../public/pages/budget-plans.js',
@@ -6867,6 +6877,7 @@ test('showToast is never called with an unsupported variant', () => {
   for (const file of files) {
     assert.doesNotMatch(read(file), /showToast\([^;]*?,\s*'error'\)/s, `${file} uses showToast(..., 'error')`);
   }
+  assert.doesNotMatch(pageSource('dashboard'), /showToast\([^;]*?,\s*'error'\)/s, "the overview uses showToast(..., 'error')");
 });
 
 // Critique R17 liess den Kopf "Weitere Notizen" in die angebrochene Zeile der
@@ -7048,7 +7059,7 @@ test('Birthday page exposes a single creation action (FAB), no duplicate toolbar
 });
 
 test('dashboard polish keeps one page heading and native quick-action controls', () => {
-  const dashboard = read('../public/pages/dashboard.js');
+  const dashboard = pageSource('dashboard');
   const css = read('../public/styles/dashboard.css');
 
   assert.equal((dashboard.match(/<h1\b/g) || []).length, 1, 'dashboard must expose one h1');
@@ -8157,7 +8168,7 @@ test('dashboard „Heute wichtig" is one inset-grouped list, not a tile grid', (
   assert.deepEqual(sealGrounds, [],
     'Das Siegel hat ein Gesicht: kein --seal-base (den brauchte nur die Toenung) und '
     + 'kein --vivid (das waehlte zwischen zweien aus).\n' + sealGrounds.join('\n'));
-  const dashboardJs = read('../public/pages/dashboard.js');
+  const dashboardJs = pageSource('dashboard');
   assert.match(dashboardJs, /class="module-seal today-cockpit-card__icon"/, 'the cockpit icon well takes its form from the seal');
 
   // Sehr schmale Container bleiben einspaltig (Container-Query, kein Viewport-BP)
@@ -10341,7 +10352,7 @@ test('holiday chips derive readable ink from each configured color', () => {
 });
 
 test('user-selected avatar colors derive readable text ink', () => {
-  const dashboard = read('../public/pages/dashboard.js');
+  const dashboard = pageSource('dashboard');
   const multiSelect = read('../public/components/user-multi-select.js');
   const color = read('../public/utils/color.js');
 
@@ -10349,7 +10360,9 @@ test('user-selected avatar colors derive readable text ink', () => {
   // getReadableTextColor needs a value it can measure luminance on).
   assert.match(color, /export const AVATAR_FALLBACK_COLOR = '#[0-9a-fA-F]{6}';/);
 
-  assert.match(dashboard, /import \{ getReadableTextColor, AVATAR_FALLBACK_COLOR \} from '\/utils\/color\.js'/);
+  for (const name of ['getReadableTextColor', 'AVATAR_FALLBACK_COLOR']) {
+    assert.match(dashboard, new RegExp(`import \\{[^}]*\\b${name}\\b[^}]*\\} from '/utils/color\\.js'`), name);
+  }
   assert.match(
     dashboard,
     /color:\$\{getReadableTextColor\(u\.avatar_color \|\| AVATAR_FALLBACK_COLOR\)\}/,
@@ -11361,7 +11374,7 @@ test('ein Kategoriebalken bleibt proportional - kein Prozentboden im Anteil', ()
 });
 
 test('dashboard and task progress bars animate with transforms instead of widths', () => {
-  const dashboardPage = read('../public/pages/dashboard.js');
+  const dashboardPage = pageSource('dashboard');
   const dashboardCss = read('../public/styles/dashboard.css');
   const tasksPage = read('../public/pages/tasks.js');
   const tasksCss = read('../public/styles/tasks.css');
@@ -13698,7 +13711,7 @@ test('row lists sit in exactly one carrier', () => {
       }
     }
   }
-  const page = read('../public/pages/dashboard.js');
+  const page = pageSource('dashboard');
   assert.match(page, /function widgetRows\([^)]*\) \{\s*return `<\$\{tag\} class="widget__rows row-divided/,
     'die Zeilenfolge einer Kachel traegt `.row-divided`: die Kachel ist ihr EINER Traeger');
   for (const row of DASH_ROWS) {
@@ -16925,7 +16938,7 @@ test('ein Modul fuehrt EIN Zeichen, und die Zuordnung steht an einer Stelle', ()
   //     (Dashboard), BUILT_IN_MODULES und KITCHEN_CHILD_ICONS
   //     (settings/module-order.js). Jede einzelne ist hier benannt, weil jede
   //     einzeln zurueckkommen kann.
-  const dashboard = read('../public/pages/dashboard.js');
+  const dashboard = pageSource('dashboard');
   // Core-Widgets: eine Quelle (MODULE_ICON). Extension-Widgets: Icon aus dem
   // Manifest (capabilities.widgets[].icon) - keine zweite Kern-Tabelle.
   assert.match(dashboard, /function widgetIcon\(id\)\s*\{[\s\S]*?getExtensionWidgetMeta\(id\)[\s\S]*?MODULE_ICON\[id\]/,
@@ -17270,7 +17283,7 @@ test('der Wand-Modus laesst die Shell abtreten - und versteckt den FAB NICHT per
   // rendert ihn dort gar nicht erst (public/pages/dashboard.js).
   const viaCss = [...hidden].filter((s) => /page-fab/.test(s));
   assert.deepEqual(viaCss, [], 'der FAB wird nicht gerendert, nicht weggeblendet');
-  assert.match(read('../public/pages/dashboard.js'), /wallMode \|\| loadFailed/,
+  assert.match(pageSource('dashboard'), /wallMode \|\| loadFailed/,
     'der Wand-Modus raeumt den FAB im JS ab, wie es der Fehlerzustand tut');
 });
 
@@ -18353,7 +18366,7 @@ const COMPOSITION_MODES = ['reading', 'data', 'dashboard', 'form', 'split', 'ful
 function routerPageRows() {
   const router = read('../public/router.js');
   const rows = [...router.matchAll(
-    /page:\s*'\/pages\/([\w-]+)\.js'[^}]*?requiresAuth:\s*(true|false)/g)]
+    /page:\s*'\/pages\/([\w-]+)(?:\.js|\/index\.ts)'[^}]*?requiresAuth:\s*(true|false)/g)]
     .map((r) => ({ name: `${r[1]}.js`, auth: r[2] === 'true' }));
   // DER AUSDRUCK MUSS SELBST ETWAS GELESEN HABEN, bevor das Dateisystem dazu
   // kommt. Sonst kippt der Geltungsbereich beim Tod des Ausdrucks nicht auf
@@ -18374,8 +18387,8 @@ function pagesBehindAppShell() {
   const standalone = new Set(rows.filter((r) => !r.auth).map((r) => r.name));
   // Unterseiten ohne eigene Route (budget-stats, split-expenses ...) werden von
   // einer App-Route nachgeladen und gehoeren damit ebenfalls hinter die Shell.
-  for (const file of walkJsFiles('../public/pages/')) {
-    const name = file.split('/').pop();
+  for (const entry of pageEntries()) {
+    const name = `${entry.split('/')[0].replace(/\.js$/, '')}.js`;
     if (!standalone.has(name)) shell.add(name);
   }
   return [...shell].sort();
@@ -18427,7 +18440,7 @@ test('PAGE-000: der Geltungsbereich ist nicht leer und deckt fast alle Seiten', 
     `Nur ${standalone} Routen ohne App-Shell erkannt (Login, Setup, Einladung, Reset) - der Ausdruck liest requiresAuth nicht mehr`);
   const shell = pagesBehindAppShell();
   const scope = compositionScope();
-  const all = walkJsFiles('../public/pages/').length;
+  const all = pageEntries().length;
   assert.ok(shell.length >= 20,
     `Nur ${shell.length} Seiten hinter der App-Shell erkannt - liest der Router-Ausdruck noch?`);
   assert.ok(!shell.includes('login.js') && !shell.includes('setup.js'),
@@ -18448,7 +18461,7 @@ test('PAGE-000: der Geltungsbereich ist nicht leer und deckt fast alle Seiten', 
   // faellt sofort auf), und die Ausnahmeliste deckelt PAGE-011 bei
   // COMPOSITION_PENDING_MAX.
   const standaloneFiles = rows.filter((r) => !r.auth)
-    .filter((r) => existsSync(new URL(`../public/pages/${r.name}`, import.meta.url))).length;
+    .filter((r) => pageExists(r.name)).length;
   const exempt = all - scope.length;
   assert.ok(exempt <= standaloneFiles + COMPOSITION_PENDING_MAX,
     `${exempt} von ${all} Seiten sind ausgenommen, erlaubt sind ${standaloneFiles} eigenstaendige `
@@ -18468,7 +18481,7 @@ test('PAGE-011: die Ausnahmeliste waechst nicht und enthaelt nur echte Seiten', 
     + 'der Guard Platz frei, den niemand mehr braucht.');
   const shell = new Set(pagesBehindAppShell());
   for (const name of COMPOSITION_PENDING) {
-    assert.ok(existsSync(new URL(`../public/pages/${name}`, import.meta.url)),
+    assert.ok(pageExists(name),
       `PAGE-011: ${name} steht auf der Ausnahmeliste, die Datei gibt es nicht mehr`);
     assert.ok(shell.has(name),
       `PAGE-011: ${name} liegt nicht hinter der App-Shell und braucht keine Ausnahme`);
@@ -19631,7 +19644,7 @@ test('router: ein AbortController je Seitenaufbau, abgebrochen vor dem naechsten
 });
 
 test('dashboard: Timer und Listener haengen am Signal des eigenen Aufbaus, nicht am Modul-Feld (#976/#977)', () => {
-  const dashboard = withoutBlockComments(read('../public/pages/dashboard.js'));
+  const dashboard = withoutBlockComments(pageSource('dashboard'));
   assert.match(dashboard, /import \{ createPageController \} from '\/utils\/page-lifecycle\.js'/);
   const render = dashboard.slice(dashboard.indexOf('export async function render('));
   assert.match(render, /signal: routeSignal = null/, 'render() nimmt das Router-Signal aus dem Kontext');
@@ -22994,15 +23007,15 @@ test('R20: der Auswahlmodus nimmt Kapsel, FAB und Wisch-Pfeil weg, die ganze Zei
 // sichtbares Wort, und die Zaehlmarke deckte bei 1280x800 79 bis 118px² der
 // Initialen zu.
 test('R20: der Wand-Modus fuehrt den Fokus, benennt den Timer und laesst die Initialen frei', () => {
-  const dash = read('../public/pages/dashboard.js');
+  const dash = pageSource('dashboard');
   assert.match(dash, /<div class="wall" id="wall-surface" tabindex="-1"/, 'die Flaeche ist der Landeplatz des Fokus');
   const enter = dash.slice(dash.indexOf("querySelector('#dashboard-wall-enter')?.addEventListener('click'"));
-  assert.match(enter.slice(0, 200), /_wallFocusIntent = 'enter'/, 'der Start merkt sich, wohin der Fokus soll');
+  assert.match(enter.slice(0, 200), /overviewState\.wallFocusIntent = 'enter'/, 'der Start merkt sich, wohin der Fokus soll');
   const wall = dash.slice(dash.indexOf('function rebuildWall('), dash.indexOf('function renderWallWeather('));
   assert.match(wall, /captureRebuildFocus\(/, 'der stille Neuaufbau nimmt den Fokus mit');
   assert.match(wall, /takeWallFocusIntent\('enter'\) \? '#wall-surface'/, 'nach dem Start steht er auf der Flaeche');
   const leave = dash.slice(dash.indexOf('function wireWallExit('), dash.indexOf('function wireWallExit(') + 400);
-  assert.match(leave, /_wallFocusIntent = 'leave'/, 'der Ausstieg merkt sich den Rueckweg');
+  assert.match(leave, /overviewState\.wallFocusIntent = 'leave'/, 'der Ausstieg merkt sich den Rueckweg');
   assert.match(dash, /takeWallFocusIntent\('leave'\) \? \['#dashboard-wall-enter', '\.dashboard-tools-btn'\]/, 'nach Esc steht er auf dem Knopf, der die Wand wieder oeffnet');
 
   const timer = read('../public/components/wall-timer.js');
@@ -23281,14 +23294,14 @@ test('DW-P2-11: die ruhige Zeile haelt die Aktion am Ende, und die Uebersicht ha
     assert.doesNotMatch(r.body, /display|flex|font-size|color/, `dashboard.css ${r.selector.trim()}: der Traeger hat nur sein Polster`);
   }
   assert.doesNotMatch(dash, /\.widget__empty-cta|\.widget__retry/, 'die eigenen Leerzustands-Knoepfe sind weg');
-  const page = read('../public/pages/dashboard.js');
+  const page = pageSource('dashboard');
   assert.doesNotMatch(page, /class="widget__empty"/, 'jede leere Kachel geht ueber widgetEmptyHtml/cardEmptyRowHtml');
   assert.match(read('../public/pages/health.js'), /import \{[^}]*cardEmptyRowHtml[^}]*\} from '\/utils\/empty-state\.js';/, 'die Gesundheit nimmt dieselbe Zeile');
   assert.doesNotMatch(read('../public/pages/health.js'), /function cardEmptyRowHtml\(/, 'keine zweite Fassung in health.js');
 });
 
 test('Dashboard: der Kachelname steht im Markup immer in esc()', () => {
-  const lines = read('../public/pages/dashboard.js').split('\n');
+  const lines = pageSource('dashboard').split('\n');
   const offenders = [];
   lines.forEach((line, i) => {
     if (/\$\{(?!esc\()[^}]*widgetLabel\(/.test(line)) offenders.push(`pages/dashboard.js:${i + 1}`);
@@ -23501,7 +23514,7 @@ test('a starred label marks a required field, and a required field in a mixed fo
  * ziehen weiter immer nach. Gefahren wird die ECHTE Pruefung aus dashboard.js.
  */
 test('dashboard: returning to the tab refreshes only a stale overview', () => {
-  const src = read('../public/pages/dashboard.js');
+  const src = pageSource('dashboard');
   const start = src.indexOf('function staleOnReturn(');
   assert.ok(start > 0, 'staleOnReturn() fehlt in dashboard.js');
   const body = src.slice(start, src.indexOf('\n}\n', start) + 3);
@@ -23850,7 +23863,7 @@ test('DW-P2-4: Uebersicht-Kacheln ausser Sicht aufgeschoben, Hoehe aus dem letzt
     const reg = rules.find((r) => r.selector.trim() === `@property ${prop}`);
     assert.match(reg?.body ?? '', /inherits:\s*false/, `${prop} erbt nicht`);
   }
-  const page = read('../public/pages/dashboard.js');
+  const page = pageSource('dashboard');
   assert.match(page, /el\.style\.setProperty\('--tile-block-size', `\$\{px\}px`\)/, 'der Aufbau gibt die gemerkte Hoehe mit');
 });
 
@@ -24078,7 +24091,7 @@ test('F4.8: in der schmalen Listenbahn traegt der Aufgaben-Platzhalter die zweiz
  * zurueck - Deckkraft beim Ziehen gehoert dem geteilten Baustein.
  */
 test('DW-P2-3: die Uebersicht zieht ueber den geteilten Baustein - kein natives draggable, keine eigene Zieh-Deckkraft', () => {
-  const js = withoutBlockComments(read('../public/pages/dashboard.js'));
+  const js = withoutBlockComments(pageSource('dashboard'));
   assert.doesNotMatch(js, /draggable="true"/, 'kein natives draggable am Kachel-Wrapper');
   for (const type of ['dragstart', 'dragover', 'dragleave', 'dragend', 'drop']) {
     assert.doesNotMatch(js, new RegExp(`addEventListener\\('${type}'`), `kein HTML5-Zuhoerer "${type}" mehr`);

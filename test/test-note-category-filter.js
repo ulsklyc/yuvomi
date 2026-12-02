@@ -14,6 +14,7 @@ import { schemas as openApiSchemas } from '../server/openapi/schemas.js';
 import { notesPaths as buildNotePaths } from '../server/openapi/paths/notes.js';
 import { visibleCategoryCount, scrollCategoryTooltip, wireNoteCategoryOverflow } from '../public/utils/note-category-overflow.js';
 import { eachRule } from './css-rules.js';
+import { pageSource } from './page-files.js';
 
 test('category overflow fits the largest prefix and reserves the actual +N width', () => {
   assert.equal(visibleCategoryCount([40, 50, 60], 158, 4, () => 44), 3);
@@ -548,7 +549,7 @@ test('category scope select fills the available creation row space', () => {
 });
 
 test('compact dashboard note widgets hide category badges', () => {
-  const source = readFileSync(new URL('../public/pages/dashboard.js', import.meta.url), 'utf8');
+  const source = pageSource('dashboard');
   const css = readFileSync(new URL('../public/styles/dashboard.css', import.meta.url), 'utf8');
   assert.match(source, /noteCategoryScope/);
   assert.match(source, /sr-only[^\n]*noteCategoryScope/);

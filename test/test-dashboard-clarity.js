@@ -17,11 +17,12 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { register } from 'node:module';
+import { pageSource } from './page-files.js';
 
 register('./test-browser-loader.mjs', import.meta.url);
 
 const tz = await import('/shared/timezone.js');
-const { __test, renderUpcomingBirthdays } = await import('../public/pages/dashboard.js');
+const { __test, renderUpcomingBirthdays } = await import('../public/pages/dashboard/index.ts');
 
 // --------------------------------------------------------
 // Festgenagelte Zeit und Zone
@@ -595,7 +596,7 @@ test('#1821 Fokus: der Neuaufbau der Seite ruft Erfassen und Wiederfokus, um das
   // rufen. Was die beiden Funktionen TUN, messen die Tests darueber; hier steht
   // nur, dass der Abschluss sie in dieser Reihenfolge und mit diesen Werten ruft.
   const { readFileSync } = await import('node:fs');
-  const src = readFileSync(new URL('../public/pages/dashboard.js', import.meta.url), 'utf8');
+  const src = pageSource('dashboard');
   const fn = src.slice(src.indexOf('  function rebuildDashboard(cfg) {'));
   const body = fn.slice(0, fn.indexOf('\n  }\n')).split('\n').filter((line) => !/^\s*(\/\/|\/?\*)/.test(line)).join('\n');
   const capture = body.indexOf('const { key: keepFocus, had: hadFocus } = captureRebuildFocus(shell, document.activeElement, document.body);');
@@ -940,7 +941,7 @@ test('FLIP: jede Kachel laeuft von ihrer alten Lage in die neue, statt zu spring
 
 test('FLIP haengt am Neuaufbau: vorher messen, nach dem setHtml abspielen - im Anpassen-Modus und beim stillen Abgleich', async () => {
   const { readFileSync } = await import('node:fs');
-  const src = readFileSync(new URL('../public/pages/dashboard.js', import.meta.url), 'utf8');
+  const src = pageSource('dashboard');
   const body = src.match(/function rebuildDashboard\(cfg\) \{[\s\S]*?\n {2}\}\n/)?.[0];
   assert.ok(body, 'rebuildDashboard() nicht gefunden - die Signatur greift nicht mehr');
   // U1 b: auch ein stiller Abgleich gleitet (die Spanne einer Kachel folgt ihren
@@ -983,7 +984,7 @@ test('Anpassen-Modus betreten/verlassen: das Raster gleitet als Ganzes, ohne Fed
   assert.equal(calls.length, 1, 'reduzierte Bewegung, kein Vorher-Wert, kein Versatz, kein animate: nichts');
 
   const { readFileSync } = await import('node:fs');
-  const src = readFileSync(new URL('../public/pages/dashboard.js', import.meta.url), 'utf8');
+  const src = pageSource('dashboard');
   const body = src.match(/function rebuildDashboard\(cfg\) \{[\s\S]*?\n {2}\}\n/)?.[0] ?? '';
   const capture = body.search(/const gridTopBefore = modeChanged\s*\?/);
   // Das Markup kommt seit DW-P1-2 aus dashboardShellHtml(cfg).
@@ -1327,7 +1328,7 @@ test('#1607 + R21: der Monatssaldo steht nur im Budget-Widget, und dessen Kopf n
   } finally {
     global.window = prevWindow;
   }
-  const src = readFileSync(new URL('../public/pages/dashboard.js', import.meta.url), 'utf8');
+  const src = pageSource('dashboard');
   assert.match(src, /const BUDGET_MONTH_ROUTE = '\/budget\?tab=budget';/);
   assert.match(src, /widgetHeader\('budget', t\('nav\.budget'\), null, BUDGET_MONTH_ROUTE\)/,
     'der Widget-Kopf fuehrt in den Monatsreiter');
@@ -1362,7 +1363,7 @@ test('R18: Geld, Zeit und Zaehler der Uebersicht stehen in tabular-nums', async 
       }
     }
   }
-  const source = read('../public/pages/dashboard.js');
+  const source = pageSource('dashboard');
   const carriers = [
     'dashboard-overview__date', 'today-cockpit-card__value', 'today-cockpit-card__sub', 'today-cockpit__more',
     'family-member__status', 'family-widget__footer', 'budget-widget__savings', 'budget-widget__flow-item',
@@ -1429,7 +1430,7 @@ test('R18: die umgestellten Inhaltsklassen der Uebersicht stehen auf der Lese-Le
 // schalten an derselben Breite.
 test('Onboarding Schritt 3 nennt am Desktop den Knopf oben rechts, nicht unten (Critique R19)', async () => {
   const { readFileSync, readdirSync } = await import('node:fs');
-  const dashboard = readFileSync(new URL('../public/pages/dashboard.js', import.meta.url), 'utf8');
+  const dashboard = pageSource('dashboard');
   const router = readFileSync(new URL('../public/router.js', import.meta.url), 'utf8');
   const steps = dashboard.slice(dashboard.indexOf('function getOnboardingSteps'), dashboard.indexOf('function showOnboarding'));
   const onboardingBreak = /matchMedia\('\(min-width: (\d+)px\)'\)/.exec(steps)?.[1];
@@ -1455,7 +1456,7 @@ test('Onboarding Schritt 3 nennt am Desktop den Knopf oben rechts, nicht unten (
 // seinem Abdunkler (positioniert), sonst stuende sie selbst im Grau.
 test('Onboarding: Bildmarke im ersten Schritt, Lichtring auf Leiste und Plus-Knopf (Re-Critique 2026-10-17)', async () => {
   const { readFileSync } = await import('node:fs');
-  const dashboard = readFileSync(new URL('../public/pages/dashboard.js', import.meta.url), 'utf8');
+  const dashboard = pageSource('dashboard');
   const css = readFileSync(new URL('../public/styles/dashboard.css', import.meta.url), 'utf8');
   const steps = dashboard.slice(dashboard.indexOf('function getOnboardingSteps'), dashboard.indexOf('function showOnboarding'));
   const show = dashboard.slice(dashboard.indexOf('function showOnboarding'), dashboard.indexOf('function maybeHintCustomize'));
@@ -1578,7 +1579,7 @@ test('R21 S7 mobil: ab sechs Gesichtern liegt keine Marke auf dem Nachbarn, der 
 
 test('R24 E7: die Wetterzeile steht im Masthead auch neben der Karte, in jeder Breite', async () => {
   const { readFileSync } = await import('node:fs');
-  const src = readFileSync(new URL('../public/pages/dashboard.js', import.meta.url), 'utf8');
+  const src = pageSource('dashboard');
   const css = readFileSync(new URL('../public/styles/dashboard.css', import.meta.url), 'utf8');
   assert.match(src, /renderDashboardOverview\(user, isCustomizing, weather, \{ followsDefault, canPublish, weatherCard: weatherCardShown, phoneCustomize \}\)/,
     'das Wetter geht immer in den Kopf, die Karte nur als Merkmal');
@@ -1595,7 +1596,7 @@ test('R24 E7: die Wetterzeile steht im Masthead auch neben der Karte, in jeder B
 test('R19 mobil: der Wand-Modus steht im Anpassen-Menue, je Breite ein Weg', async () => {
   const { readFileSync } = await import('node:fs');
   const css = readFileSync(new URL('../public/styles/dashboard.css', import.meta.url), 'utf8');
-  const src = readFileSync(new URL('../public/pages/dashboard.js', import.meta.url), 'utf8');
+  const src = pageSource('dashboard');
   const head = __test.renderDashboardOverview({ display_name: 'Linda' }, false, null, {});
   assert.match(head, /class="btn btn--secondary btn--icon dashboard-icon-btn dashboard-tools-btn popover-menu__trigger"/);
   assert.match(head, /data-action="dashboard-customize"[\s\S]*data-action="dashboard-wall"/, 'Anpassen und Wand-Modus als Eintraege');
@@ -1657,7 +1658,7 @@ test('R21 Rueckweg: die Nachfrage vergleicht den Inhalt, nicht die Reihenfolge d
   // die Wirkung misst die Browser-Sonde oben): kein Skelett, keine Anfrage
   // davor, danach still nachfragen und nur bei Aenderung neu bauen.
   const { readFileSync } = await import('node:fs');
-  const src = readFileSync(new URL('../public/pages/dashboard.js', import.meta.url), 'utf8');
+  const src = pageSource('dashboard');
   const render = src.slice(src.indexOf('export async function render('));
   assert.match(render, /: memo \? '' : renderDashboardSkeleton\(user, \{ head \}\)/, 'mit gemerktem Stand steht wieder ein Skelett im ersten Bild');
   assert.match(render, /= memo\s*\? \[memo\.data, memo\.weatherRes, \{ data: memo\.prefs \}, memo\.data\.pendingReminders\]\s*: await Promise\.all\(/,
@@ -1679,7 +1680,7 @@ test('R21 Rueckweg: die Nachfrage vergleicht den Inhalt, nicht die Reihenfolge d
 // wie beim Dienstplan (test:dashboard, M-6a).
 test('R21 Rueckweg: die stille Nachfrage holt jeden eigenen Slice neu, bevor sie den Stand neu stempelt', async () => {
   const { readFileSync } = await import('node:fs');
-  const src = readFileSync(new URL('../public/pages/dashboard.js', import.meta.url), 'utf8');
+  const src = pageSource('dashboard');
   const refreshFn = src.slice(src.indexOf('async function refreshDashboardData('), src.indexOf('const refreshTimerId'));
   assert.ok(refreshFn.length > 0, 'refreshDashboardData() nicht gefunden');
   const carried = [...refreshFn.matchAll(/fresh\.(\w+) = data\.\1;/g)].map((m) => m[1]);
@@ -1710,7 +1711,7 @@ test('R21 Rueckweg: die stille Nachfrage holt jeden eigenen Slice neu, bevor sie
 // Wischen fuer alle Listeneintraege - es gibt es in Aufgaben, Einkauf, Vorrat.
 test('R22: der Rundgang zeigt in Schritt 2 Module und verspricht das Wischen nur, wo es geht', async () => {
   const { readFileSync } = await import('node:fs');
-  const dashboard = readFileSync(new URL('../public/pages/dashboard.js', import.meta.url), 'utf8');
+  const dashboard = pageSource('dashboard');
   const steps = dashboard.slice(dashboard.indexOf('function getOnboardingSteps'), dashboard.indexOf('function showOnboarding'));
   assert.match(steps, /icon: 'layout-grid',\s+title: t\('onboarding\.step2Title'\)/);
   assert.doesNotMatch(steps, /icon: 'navigation'/, 'kein Ortungspfeil');

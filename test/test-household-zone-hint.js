@@ -30,6 +30,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { MiniElement, installMiniDom } from './mini-dom.js';
 import { isPrecachedSource } from './dist-build.js';
+import { pageSource } from './page-files.js';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const read = (rel) => readFileSync(path.join(HERE, '..', rel), 'utf8');
@@ -428,7 +429,7 @@ test('ein Knopf ist waehrend seines Aufrufs gesperrt und meldet den Fehler', asy
 // Die Verdrahtung
 // --------------------------------------------------------
 
-const code = (rel) => read(rel).split('\n').filter((line) => {
+const code = (rel) => (rel === 'dashboard' ? pageSource('dashboard') : read(rel)).split('\n').filter((line) => {
   const s = line.trimStart();
   return !s.startsWith('//') && !s.startsWith('*') && !s.startsWith('/*');
 }).join('\n');
@@ -451,7 +452,7 @@ test('router.js zieht den Stand bei jedem timezone-changed nach - an EINER Stell
   // assert.ok statt assert.match: ein Fehlschlag druckte sonst ganz router.js.
   assert.ok(/addEventListener\('timezone-changed',\s*\(event\)\s*=>\s*noteZoneDecision\(event\.detail\?\.timezone\)\)/.test(router),
     'router.js zieht den Stand nach einem Zonenwechsel nicht nach');
-  const dashboard = code('public/pages/dashboard.js');
+  const dashboard = code('dashboard');
   assert.doesNotMatch(dashboard, /rememberZonePrefs|noteZoneDecision/,
     'die Uebersicht darf den Stand nicht aus ihrer eigenen Antwort fuettern');
   const render = dashboard.slice(dashboard.indexOf('export async function render(container'));
@@ -466,7 +467,7 @@ test('router.js zieht den Stand bei jedem timezone-changed nach - an EINER Stell
 test('die Uebersicht setzt den Hinweis im synchronen Teil, nicht nach den Daten', () => {
   // Kein Layout-Sprung: der Hinweis steht schon neben dem Skelett. Kaeme er
   // erst mit den Daten, schoebe er alles Gezeichnete um seine Hoehe nach unten.
-  const dashboard = code('public/pages/dashboard.js');
+  const dashboard = code('dashboard');
   const render = dashboard.slice(dashboard.indexOf('export async function render(container'));
   const mount = render.indexOf('mountZonePrompt(');
   assert.ok(mount > 0, 'render() ruft mountZonePrompt nicht');
