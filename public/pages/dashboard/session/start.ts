@@ -1,6 +1,6 @@
 /** The build of the overview in order: each phase returns STOP where the build ends early. */
 import { STOP } from './types.ts';
-import type { OverviewSession } from './types.ts';
+import type { OverviewSession, SessionData } from './types.ts';
 import { overviewState } from '../state.ts';
 import { createPageController } from '/utils/page-lifecycle.js';
 import { isWallActive, syncWallMode } from '/utils/wall-mode.js';
@@ -41,7 +41,7 @@ import { maybeUpdateAutoLocation } from '../weather.ts';
 import { ONBOARDING_KEY, maybeHintCustomize, showOnboarding } from '../onboarding.ts';
 import { createPhoneProgramFit } from '../today/cockpit.ts';
 
-export function phase1(ses: OverviewSession) {
+export function phase1(ses: OverviewSession): typeof STOP | void {
   overviewState.fabController?.abort();
   // Zwei Achsen, ein Controller (#976/#977): das Router-Signal faellt beim
   // Verlassen der Seite, der eigene Controller beim naechsten eigenen Aufbau.
@@ -86,7 +86,7 @@ export function phase1(ses: OverviewSession) {
     // gleiche Spannen. Erst ab zwei Spalten - einspaltig gibt es nichts zu
     // fuellen, und das Lesen kostete am Telefon ein Layout der ganzen Shell
     // vor dem ersten Bild (gemessen rund 50 ms bei 4x CPU).
-    const skeletonGrid = ses.container.querySelector('#dashboard-shell > .dashboard__grid');
+    const skeletonGrid = ses.container.querySelector<HTMLElement>('#dashboard-shell > .dashboard__grid');
     if (skeletonGrid) applyRowFill(skeletonGrid);
   }
   // Das Plus des Speed-Dials steht im ERSTEN Bild, nicht erst mit den Daten
@@ -111,7 +111,7 @@ export function phase1(ses: OverviewSession) {
   ses.mountSteps = () => mountFirstSteps(ses.container.querySelector('.dashboard'), {
     user: ses.user, t, wall: ses.wallMode,
     before: ses.container.querySelector('#dashboard-shell'),
-    navigate: (path) => navigate(path),
+    navigate: (path: string) => navigate(path),
   });
   ses.firstSteps = ses.mountSteps();
 
@@ -141,7 +141,7 @@ export function phase1(ses: OverviewSession) {
   // nach dem Laden bleibt und ersetzt diesen hier - `wireWallTimer` raeumt
   // seinen vorigen Takt selbst ab.
   if (ses.wallMode) {
-    wireWallTimer(ses.container.querySelector('.wall'), ses.rerender, ses.signal, { announce: announceDashboard });
+    wireWallTimer(ses.container.querySelector<HTMLElement>('.wall')!, ses.rerender, ses.signal, { announce: announceDashboard });
     // Der Ausstieg gehoert zur selben Sorte: er haengt an nichts, was geladen
     // wird. Einmal verdrahtet, ueber den Container - er ueberlebt das zweite
     // Rendern und braucht keinen zweiten Aufruf.
@@ -187,7 +187,7 @@ export function phase1(ses: OverviewSession) {
   ses.isCustomizing = false;
 }
 
-export async function phase2(ses: OverviewSession) {
+export async function phase2(ses: OverviewSession): Promise<typeof STOP | void> {
   ses.screensaverEnabled = false;
   ses.currency = 'EUR';
   ses.visibleMealTypes = MEAL_ORDER;
@@ -212,7 +212,7 @@ export async function phase2(ses: OverviewSession) {
     // er schon traegt (die ensure*-Aufrufe unten fragen dann nichts; die
     // stille Nachfrage danach holt sie neu, siehe refreshDashboardData).
     const [dashRes, weatherRes, prefsRes, remindersRes] = ses.memo
-      ? [ses.memo.data, ses.memo.weatherRes, { data: ses.memo.prefs }, ses.memo.data.pendingReminders]
+      ? [ses.memo.data as SessionData, ses.memo.weatherRes, { data: ses.memo.prefs }, (ses.memo.data as SessionData).pendingReminders]
       : await Promise.all([
         api.get(ses.overviewRequest(layoutHintQuery('/dashboard'))),
         api.get(`/weather?lang=${encodeURIComponent(getLocale())}`).catch(() => ({ data: null })),
@@ -303,16 +303,16 @@ export async function phase2(ses: OverviewSession) {
     // Ein gemerkter Stand behaelt seine Zeit: er ist nicht frischer, weil er
     // noch einmal gezeichnet wird.
     if (ses.memo) {
-      ses.lastLoadedAt = ses.memo.lastLoadedAt;
+      ses.lastLoadedAt = ses.memo.lastLoadedAt as Date | null;
       ses.freshAt = ses.memo.at;
       ses.freshDay = ses.memo.day;
     } else {
       ses.markLoaded(requestDay);
     }
   } catch (err) {
-    console.error('[Dashboard] Ladefehler:', err, 'Status:', err.status ?? 'network');
+    console.error('[Dashboard] Ladefehler:', err, 'Status:', (err as { status?: number }).status ?? 'network');
     ses.loadFailed = true;
-    ses.loadErrorStatus = Number.isFinite(err?.status) ? err.status : null;
+    ses.loadErrorStatus = Number.isFinite((err as { status?: number } | undefined)?.status) ? (err as { status: number }).status : null;
   }
 
   // Nur wenn die opt-in-Kachel sichtbar ist — die Mehrheit ohne aktivierte Kachel
@@ -338,7 +338,7 @@ export async function phase2(ses: OverviewSession) {
     overviewState.overviewMemo = {
       key: overviewMemoKey(ses.user),
       at: ses.freshAt,
-      day: ses.freshDay,
+      day: ses.freshDay!,
       lastLoadedAt: ses.lastLoadedAt,
       data: ses.data,
       weatherRes: { data: ses.weather },
@@ -348,7 +348,7 @@ export async function phase2(ses: OverviewSession) {
   ses.rememberOverview();
 }
 
-export function phase3(ses: OverviewSession) {
+export function phase3(ses: OverviewSession): typeof STOP | void {
 
   /* ABBRECHEN FRAGT, SOBALD ES ETWAS ZU VERLIEREN GIBT (Re-Critique
    * 2026-09-27, A7 P2-5). Ein Fehlgriff neben „Speichern" warf die ganze
@@ -495,7 +495,7 @@ export function phase3(ses: OverviewSession) {
   ses.refreshAgain = false;
 }
 
-export function phase4(ses: OverviewSession) {
+export function phase4(ses: OverviewSession): typeof STOP | void {
   ses.refreshTimerId = setInterval(() => {
     if (!document.hidden) ses.refreshDashboardData();
   }, 15 * 60 * 1000);
@@ -505,7 +505,7 @@ export function phase4(ses: OverviewSession) {
     const titleEl = ses.container.querySelector('.dashboard-overview__title');
     if (titleEl) {
       titleEl.replaceChildren();
-      titleEl.insertAdjacentHTML('afterbegin', greeting(ses.user.display_name));
+      titleEl.insertAdjacentHTML('afterbegin', greeting(ses.user!.display_name));
       // Gradient-Periode mit-resyncen: sonst aktualisieren sich über Mittag/18 Uhr
       // die Worte, aber der Tageszeit-Gradient bliebe auf dem alten Fenster stehen.
       titleEl.classList.remove(
