@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- **A newer iOS app keeps working against an older server.** The API description no longer
+  marks `familyStatuses` in the dashboard response as required; the server still sends it.
+  A field added to a response the app uses now always stays optional, so an app built against
+  a newer server version does not fail to read an older server's dashboard.
+
 ## [2.98.0] - 2026-12-02
 
 ### Added
