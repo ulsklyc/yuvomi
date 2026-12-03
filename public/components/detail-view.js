@@ -159,7 +159,7 @@ export function detailRowEl({ icon, label, value, node, multiline = false, actio
  * abweichendem Modell baut seine Zeile über detailRowEl selbst, statt diese
  * Funktion um Sonderfälle zu erweitern.
  *
- * @param {string} visibility - 'all' | 'assignees' | 'private'
+ * @param {string|null|undefined} visibility - 'all' | 'assignees' | 'private'
  * @returns {{icon: string, label: string, value: string}}
  */
 export function visibilityRow(visibility) {

@@ -2182,7 +2182,7 @@ test('Pfeilnamen folgen der Schrittweite, die Agenda nennt ihre Spanne', () => {
   const upd = src.slice(src.indexOf('function updateLabel('), src.indexOf('function updateLabel(') + 2200);
   assert(/syncPeriodArrows\(\)/.test(upd), 'updateLabel() benennt die Pfeile nach einem Ansichtswechsel nicht um');
   assert(!/agendaFrom/.test(src), 'die Agenda nennt wieder nur ihren Anfang („Ab ...")');
-  assert(/view === 'agenda'\)[\s\S]{0,200}getAgendaRange\(state\.cursor\)[\s\S]{0,200}dayRangeLabel/.test(upd),
+  assert(/view === 'agenda'\)[\s\S]{0,200}getAgendaRange\(state\.cursor!\)[\s\S]{0,200}dayRangeLabel/.test(upd),
     'das Agenda-Label nennt nicht die Spanne, die getAgendaRange() laedt');
 });
 
@@ -5644,9 +5644,9 @@ test('Ansichtswechsel ist raeumlich: Richtung nach der Leiste, Tausch per swapRe
   assert(dir('agenda', 'month') === -1, 'nach links von links');
   assert(dir('day', 'day') === 0);
   const src = calendarSource();
-  const onChange = src.slice(src.indexOf("activeClass: 'is-active'"), src.indexOf("attachSegmentIndicator(bar.querySelector('.cal-toolbar__views')"));
+  const onChange = src.slice(src.indexOf("activeClass: 'is-active'"), src.indexOf("attachSegmentIndicator(bar.querySelector<HTMLElement>('.cal-toolbar__views')"));
   assert(/const direction = viewSwapDirection\(state\.view, view\);\s*state\.view = view;/.test(onChange), 'die Richtung kommt aus der Ansicht VOR dem Wechsel');
-  assert(/await swapRegion\(_container\.querySelector\('#cal-body'\), \(\) => \{\s*updateLabel\(\);\s*renderView\(\);\s*\}, \{ direction \}\);/.test(onChange),
+  assert(/await swapRegion\(_container!\.querySelector<HTMLElement>\('#cal-body'\), \(\) => \{\s*updateLabel\(\);\s*renderView\(\);\s*\}, \{ direction \}\);/.test(onChange),
     'der Neuaufbau laeuft im Wechsel, nicht davor');
   assert(!/cal-view-swap-in/.test(calendarCss), 'die alte Blende ist weg');
 });
@@ -6278,7 +6278,7 @@ test('am Display bietet das Filterblatt „Mir zugewiesen" nicht an (#1808)', ()
 test('Woche mobil: Ganztaegiges als EINE Zeile plus „+n", aufklappbar (Critique 2026-10-16)', () => {
   // renderWeekView stands alone in views/week.ts; chronological() moved to time-text.ts.
   const weekPart = calendarSource('views/week.ts');
-  const week = weekPart.slice(weekPart.indexOf('function renderWeekView(container)'), weekPart.indexOf('function chronological(items)'));
+  const week = weekPart.slice(weekPart.indexOf('function renderWeekView(container: HTMLElement)'), weekPart.indexOf('function chronological(items)'));
   assert(/const alldayFolds = isMobile && \(alldayCounts\.some\(\(n\) => n > 1\) \|\| band\.laneCount > 1\);/.test(week),
     'nur mobil, und nur wenn eine Zelle mehr als einen Eintrag hat oder Baender mehr als eine Zeile brauchen');
   assert(/class="allday-more" data-allday-toggle aria-expanded="\$\{alldayOpen\}"\s+aria-label="\$\{esc\(t\('calendar\.moreEvents', \{ count: n - 1 \}\)\)\}">\+\$\{n - 1\}<\/button>/.test(week),
@@ -7134,7 +7134,7 @@ test('R23: steht die Seitenleiste, traegt das Filterblatt nur Ebenen und Anzeige
   for (const axis of ['state.assignedToMe', 'state.people.size > 0', 'state.hiddenSources?.size > 0']) {
     assert(count.includes(`if (!rail && ${axis})`), `der Zaehler zaehlt ${axis} nur ohne Leiste`);
   }
-  assert(/if \(!first\) renderToolbar\(\);/.test(fnOf('wireSidebar')), 'erscheint oder geht die Leiste, zaehlt der Knopf neu');
+  assert(/if \(!first\) renderToolbar!\(\);/.test(fnOf('wireSidebar')), 'erscheint oder geht die Leiste, zaehlt der Knopf neu');
 });
 
 // R23 (Critique G1 P3 "Maps eigene Zeile mobil"): mit 10rem stand "In Maps

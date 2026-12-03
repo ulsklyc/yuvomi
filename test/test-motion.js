@@ -1646,8 +1646,8 @@ test('Inhaltswechsel: Reiter, Zeitraeume und Bereiche tauschen ueber swapContent
     ['budget', /swapContent\(_container\.querySelector\('#budget-body'\), renderBody, \{ direction \}\)/, 'Reiterwechsel'],
     ['budget', /swapPeriod\(bodyEl\(\), dir,/, 'Monat/Berichtszeitraum'],
     ['budget', /swapContent\((?:body|bodyEl\(\)), renderBody\)/, 'Aufloesung der Statistik (seit R24 am Zeitraum, changeStatsRange)'],
-    ['calendar', /swapPeriod\(_container\?\.querySelector\('#cal-body'\), dir, renderView\)/, 'Blaettern per Pfeil und Kuerzel'],
-    ['calendar', /swapPeriod\(_container\?\.querySelector\('#cal-body'\), towardsToday, renderView\)/, 'Heute'],
+    ['calendar', /swapPeriod\(_container\?\.querySelector<HTMLElement>\('#cal-body'\), dir, renderView\)/, 'Blaettern per Pfeil und Kuerzel'],
+    ['calendar', /swapPeriod\(_container\?\.querySelector<HTMLElement>\('#cal-body'\), towardsToday, renderView\)/, 'Heute'],
     ['meals', /swapPeriod\(_container\?\.querySelector\('#week-grid'\) \?\? null, step, renderWeekGrid\)/, 'Woche'],
     ['schedule', /swapContent\(bodyEl\(\), renderPage, \{ direction \}\)/, 'Reiterwechsel'],
     ['schedule', /swapPeriod\(bodyEl\(\), step, renderPage\)/, 'Woche/Tag der Uebersicht'],
@@ -1658,7 +1658,7 @@ test('Inhaltswechsel: Reiter, Zeitraeume und Bereiche tauschen ueber swapContent
   // Der Wisch im Kalender bringt sein eigenes Hereingleiten mit - kein zweiter Uebergang darueber.
   // Seit R21 (D2) ueber stepFromSwipe, das die Uhrzeit des Nachbarn behaelt.
   assert.match(pageSource('calendar'), /onStep: \(step\) => stepFromSwipe\(bodyEl, step\)/);
-  assert.match(pageSource('calendar'), /async function stepFromSwipe\(bodyEl, step\) \{[\s\S]*?await navigate\(step, \{ swap: false \}\);/);
+  assert.match(pageSource('calendar'), /async function stepFromSwipe\(bodyEl: HTMLElement, step: number\) \{[\s\S]*?await navigate\(step, \{ swap: false \}\);/);
   // Die zwei Einzelloesungen sind im Helfer aufgegangen.
   for (const file of ['budget.css', 'health.css']) {
     assert.ok(![...eachRule(css(file))].some((r) => /--entering\b/.test(r.selector)), `${file}: eigene Einblend-Klasse`);

@@ -314,7 +314,7 @@ test('jeder Weg zu einem Termin führt in die Detailansicht', async () => {
   const src = await calendarJs();
   // Seit R10 (L5) mit der Detailspalte der Agenda als drittem Ort - derselbe Einstieg.
   // Seit R22-F auch ueber der Uebersicht (openEventById ruft denselben Einstieg).
-  assert.match(src, /async function openEventDetail\(ev, anchor = null, \{ pane = null, formReady: formReadyExtra = null \} = \{\}\)/, 'ein einziger Einstieg');
+  assert.match(src, /async function openEventDetail\(ev: CalendarEventDetail, anchor: HTMLElement \| null = null, \{ pane = null, formReady: formReadyExtra = null \}: \{[^}]*\} = \{\}\)/, 'ein einziger Einstieg');
   assert.match(src, /await openEventDetail\(ev, anchor, \{ formReady: away\?\.ready \}\);/, 'auch der Termin ueber der Uebersicht');
   assert.match(src, /import \{ openDetailView.*\} from '\/components\/detail-view\.js'/);
 
@@ -360,9 +360,9 @@ test('ein neuer Termin startet weiterhin direkt im Formular', async () => {
 
 test('die Termin-Verdrahtung ist zweigeteilt', async () => {
   const src = await calendarJs();
-  assert.match(src, /function wireEventForm\(panel, \{ mode, event = null, reminder = null \}\)/);
+  assert.match(src, /function wireEventForm\(panel: HTMLElement, \{ mode, event = null, reminder = null \}: \{[^}]*\}\)/);
   assert.match(src, /onSave\(panel\) \{ wireEventForm\(panel/, 'openEventModal nutzt dieselbe Verdrahtung');
-  assert.match(src, /mount: \(panel, pane\) =>/, 'die Detailansicht mountet das Formular später');
+  assert.match(src, /mount: \(panel: HTMLElement, pane: HTMLElement\) =>/, 'die Detailansicht mountet das Formular später');
 
   // Die Sync-Ziele braucht nur das Formular: ein Roundtrip je Nachschauen wäre
   // verschenkt.
@@ -534,7 +534,7 @@ test('die Leseansicht ist nicht an ihr Modul genagelt (#918)', async () => {
   assert.match(cal, /user: state\.user,/, 'der Kalender reicht den Betrachter durch');
   assert.doesNotMatch(cal, /navigate\(`\/tasks\?open=/,
     'ein Aufgaben-Chip wirft den Nutzer nicht mehr aus dem Kalender');
-  assert.match(cal, /openTaskFromCalendar\(taskChip\.dataset\.taskId\)/,
+  assert.match(cal, /openTaskFromCalendar\(taskChip\.dataset\.taskId!\)/,
     'er oeffnet die Aufgabe an Ort und Stelle');
 });
 

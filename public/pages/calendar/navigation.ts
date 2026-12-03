@@ -32,7 +32,7 @@ export async function navigate(dir: number, { swap = true }: { swap?: boolean } 
   state.cursor = neighborCursor(dir);
   await reloadForView();
   updateLabel();
-  if (swap) swapPeriod(calState._container?.querySelector<HTMLElement>('#cal-body')!, dir, calHooks.renderView!);
+  if (swap) swapPeriod(calState._container?.querySelector<HTMLElement>('#cal-body'), dir, calHooks.renderView);
   else calHooks.renderView!();
   if (gridFocus) focusMonthCell(state.cursor!);
   // Eingeklappt waehlt der Schritt einen anderen Tag - die Liste darunter
@@ -50,7 +50,7 @@ export async function goToday(): Promise<void> {
   state.cursor = state.today;
   await reloadForView();
   updateLabel();
-  swapPeriod(calState._container?.querySelector<HTMLElement>('#cal-body')!, towardsToday, calHooks.renderView!);
+  swapPeriod(calState._container?.querySelector<HTMLElement>('#cal-body'), towardsToday, calHooks.renderView);
   if (gridFocus) focusMonthCell(state.cursor);
   else if (state.view === 'month') announceMonthDay(state.cursor);
 }

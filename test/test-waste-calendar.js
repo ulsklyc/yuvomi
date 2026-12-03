@@ -257,7 +257,7 @@ test('availableLayers(): enthaelt die waste-Zeile nur, wenn wasteEnabled() true 
 
 test('die Waste-Ebene startet AUS (Erststand UND localStorage-Wiederherstellung), anders als holidays/school/schedule/birthdays', () => {
   const text = src();
-  const stateLiteralStart = text.indexOf('layerWaste:');
+  const stateLiteralStart = text.indexOf('layerWaste:', text.indexOf('const state: CalendarPageState = {'));
   assert(/layerWaste:\s*false,/.test(text.slice(stateLiteralStart, stateLiteralStart + 30)),
     'der Erststand von state.layerWaste muss false sein, wie DEFAULT_HIDDEN_WIDGETS es fuer das Dashboard-Widget bereits vorgibt');
   const restoreIdx = text.indexOf('localStorage.getItem(LAYER_WASTE_KEY)');
@@ -268,7 +268,7 @@ test('die Waste-Ebene startet AUS (Erststand UND localStorage-Wiederherstellung)
 
 test('openCalendarFilters(): LAYER_STATE kennt waste, wie holidays/school/schedule/birthdays', () => {
   const text = src();
-  const block = text.slice(text.indexOf('const LAYER_STATE ='), text.indexOf('const LAYER_STATE =') + 400);
+  const block = text.slice(text.indexOf('const LAYER_STATE: '), text.indexOf('const LAYER_STATE: ') + 400);
   assert(
     /waste:\s*\['layerWaste',\s*LAYER_WASTE_KEY\]/.test(block),
     'LAYER_STATE muss waste auf state.layerWaste/LAYER_WASTE_KEY abbilden, sonst aendert die Checkbox im Blatt nichts',
@@ -286,7 +286,7 @@ test('openCalendarFilters(): der Reset-Knopf setzt layerWaste auf SEINE EIGENE V
 
 test('loadRange(): der Waste-Fetch laeuft eigenstaendig (eigener Fehlerzustand statt eines mit events/tasks/holidays/schedule geteilten)', () => {
   const text = src();
-  const fnStart = text.indexOf('async function loadRange(from, to)');
+  const fnStart = text.indexOf('async function loadRange(from: string, to: string)');
   const fnBody = text.slice(fnStart, text.indexOf('\nasync function openTaskFromCalendar'));
   assert(/const wastePromise = loadWasteRange\(from, to\);/.test(fnBody),
     'loadRange() muss loadWasteRange() parallel zum Haupt-Koordinator anstossen');
@@ -296,7 +296,7 @@ test('loadRange(): der Waste-Fetch laeuft eigenstaendig (eigener Fehlerzustand s
 
 test('loadWasteRange(): loest keinen Request aus, wenn wasteEnabled() false ist, und setzt statt eines Fehlers eine leere Liste', () => {
   const text = src();
-  const fnStart = text.indexOf('async function loadWasteRange(from, to)');
+  const fnStart = text.indexOf('async function loadWasteRange(from: string, to: string)');
   const fnBody = text.slice(fnStart, fnStart + 1000);
   assert(/if \(!wasteEnabled\(\)\) \{/.test(fnBody), 'ein abgeschaltetes/ungelesenes Modul darf keinen Request ausloesen');
   assert(/state\.wasteLoadError = err;/.test(fnBody),

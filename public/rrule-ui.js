@@ -108,7 +108,7 @@ function untilDayOf(value, { seriesZone = null, seriesStart = null } = {}) {
  * der Sync trug den Verlust zurück in den Fremdkalender (#756). Der Server
  * macht dasselbe seit jeher (`server/services/recurrence.js`).
  *
- * @param {string|null} rule - z.B. "FREQ=WEEKLY;BYDAY=MO,TH;INTERVAL=2;COUNT=10"
+ * @param {string|null|undefined} rule - z.B. "FREQ=WEEKLY;BYDAY=MO,TH;INTERVAL=2;COUNT=10"
  * @param {{ seriesZone?: string|null, seriesStart?: string|null }} [series]
  *        Zone und Start der Serie, fuer ein UNTIL mit Uhrzeit (`untilDayOf`).
  * @returns {{ freq: string, interval: number, byday: string[], until: string, count: number|null }}
@@ -449,7 +449,7 @@ export function intervalUnitLabel(unit, count = 1) {
  * im Bearbeitungsformular zu sehen - man musste den Termin öffnen, um eine
  * Leseinformation zu bekommen.
  *
- * @param {string|null} rule
+ * @param {string|null|undefined} rule
  * @param {{ fromCompletion?: boolean, seriesZone?: string|null, seriesStart?: string|null }} [opts]
  *        Der Anker steht nicht in der
  *        RRULE (RFC 5545 kennt ihn nicht) und muss deshalb hier hereingereicht
@@ -502,8 +502,8 @@ export function describeRRule(rule, opts = {}) {
  * „Wiederholungsregel" besitzt - Kalender und Aufgaben bauten die Zeile sonst
  * beide selbst, wortgleich bis auf die Entität.
  *
- * @param {string|null} rule
- * @param {{ fromCompletion?: boolean }} [opts] siehe describeRRule
+ * @param {string|null|undefined} rule
+ * @param {Parameters<typeof describeRRule>[1]} [opts] siehe describeRRule
  * @returns {{icon: string, label: string, value: string}}
  */
 export function recurrenceRow(rule, opts = {}) {

@@ -329,7 +329,7 @@ export function renderEventDetail(ev: CalendarEventDetail, reminders: CalendarRe
     // Worten, die Personen als Avatare. Eine Zeile bleibt nur fuer den frei
     // eingetragenen Namen ohne Konto - er hat kein Bild fuer den Kopf.
     // Zone und Start der Serie: ein UNTIL mit Uhrzeit endet an ihrem Ortstag (#1974).
-    recurrenceRow(ev.recurrence_rule as string | null, { seriesZone: ev.tzid, seriesStart: ev.start_datetime } as { fromCompletion?: boolean } & { seriesZone?: string | null; seriesStart: string }),
+    recurrenceRow(ev.recurrence_rule, { seriesZone: ev.tzid, seriesStart: ev.start_datetime }),
     { icon: 'map-pin', label: t('calendar.locationLabel'), value: ev.location ? fmtLocation(ev.location) : '', action: mapRowAction(ev) },
     ev.assigned_users?.length ? null : assignedRow([], t('calendar.assignedLabel'), ev.assigned_name || ''),
     {
@@ -337,7 +337,7 @@ export function renderEventDetail(ev: CalendarEventDetail, reminders: CalendarRe
       label: reminders.length > 1 ? t('reminders.sectionTitlePlural') : t('reminders.sectionTitle'),
       value: reminderSummary(ev, reminders),
     },
-    visibilityRow(ev.visibility as string),
+    visibilityRow(ev.visibility),
     // Nur wenn markiert (#647): eine Zeile „Countdown: nein" an jedem Termin
     // wäre ein Feld, das die Leseansicht erklärt statt sie zu beantworten. Die
     // Detailansicht lässt leere Werte ohnehin weg.
