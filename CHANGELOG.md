@@ -41,6 +41,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [2.99.0] - 2026-12-07
 
 ### Added
+- **A shopping list can send its open items to a webhook.** An admin sets a household-wide
+  webhook URL under Settings > Notifications. Once a URL is set, the list menu shows "Send open
+  items": a single tap posts the list name and all unchecked items - name, quantity and
+  category - as JSON to that URL. Useful for n8n, Home Assistant and any other consumer that
+  accepts a JSON POST. A target on your own network only works if the server was started with
+  `NOTIFICATION_ALLOW_PRIVATE_NETWORK=true`; without it the list says so instead of reporting a
+  failure. Only admins can see or set the URL. (#2502)
 - **Calendar and task lists show a bell when a reminder of yours will notify for an entry**
   (#2687). Until now a reminder only showed at the bottom of the edit form and in the detail
   view, so a list did not tell which appointments and tasks would notify you. The bell stands
@@ -85,13 +92,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [2.98.0] - 2026-12-02
 
 ### Added
-- **A shopping list can send its open items to a webhook.** An admin sets a household-wide
-  webhook URL under Settings > Notifications. Once a URL is set, the list menu shows "Send open
-  items": a single tap posts the list name and all unchecked items - name, quantity and
-  category - as JSON to that URL. Useful for n8n, Home Assistant and any other consumer that
-  accepts a JSON POST. A target on your own network only works if the server was started with
-  `NOTIFICATION_ALLOW_PRIVATE_NETWORK=true`; without it the list says so instead of reporting a
-  failure. Only admins can see or set the URL. (#2502)
 - **Family members can share their own availability** (#1591). Tap your row on the family
   tile to set a status - available, busy, do not disturb or away - with an optional note and
   an expiry (1 hour, 4 hours, until midnight, until tomorrow 8am, or 1 week). Everyone in the
