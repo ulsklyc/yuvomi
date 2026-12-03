@@ -27,12 +27,35 @@ import { storeImportedExceptions } from '../imported-occurrence-key.js';
 import { parseICS, normalizeRecurrenceOverrides, providerStatusOf } from '../ics-parser.js';
 import { uploadedRowRule, legacyHealState } from './legacy.js';
 import {
-  accountUrls, selectionOf, reportWaitingDeletions, YIELD_EVERY, localUploadsOf,
-  rememberCalendarWritability, uploadWaitingEvents,
+  selectionOf, reportWaitingDeletions, localUploadsOf, rememberCalendarWritability,
+  uploadWaitingEvents,
 } from './uploads.js';
 import { getAllAccounts } from './accounts.js';
 
 const log = createLogger('CalDAV');
+
+/**
+ * Die Adressen, an die dieses Konto gezielte Anfragen stellen darf: sein Server
+ * und die Kalender seiner Auswahl (`withAccountOrigin`, #1860).
+ */
+function accountUrls(account) {
+  return [
+    account.caldav_url,
+    ...db.get().prepare(
+      'SELECT calendar_url FROM caldav_calendar_selection WHERE account_id = ?'
+    ).all(account.id).map((r) => r.calendar_url),
+  ];
+}
+
+// --------------------------------------------------------
+// Sync
+// --------------------------------------------------------
+
+// Beim Inbound-Sync werden Kalenderobjekte synchron geparst und in die (synchrone)
+// node:sqlite-DB geschrieben. Damit ein großer Kalender den Event-Loop nicht für die
+// gesamte Dauer blockiert (App friert beim Navigieren ein, #519), wird nach je
+// YIELD_EVERY verarbeiteten Objekten kurz an den Event-Loop zurückgegeben.
+const YIELD_EVERY = 50;
 
 /** Echter tsdav-Client für einen Account; in Tests durch eine Factory ersetzbar. */
 const defaultClientFactory = createCalDAVClient;

@@ -66,19 +66,6 @@ export function buildCalDAVICS(event, householdZone = null) {
 }
 
 /**
- * Die Adressen, an die dieses Konto gezielte Anfragen stellen darf: sein Server
- * und die Kalender seiner Auswahl (`withAccountOrigin`, #1860).
- */
-export function accountUrls(account) {
-  return [
-    account.caldav_url,
-    ...db.get().prepare(
-      'SELECT calendar_url FROM caldav_calendar_selection WHERE account_id = ?'
-    ).all(account.id).map((r) => r.calendar_url),
-  ];
-}
-
-/**
  * Ist dieser Kalender für das Konto JETZT eingeschaltet (#1884)? Gelesen bei
  * jedem Aufruf: gefragt wird unmittelbar vor einem DELETE, und zwischen zwei
  * Aufträgen liegt ein await, in dem die Auswahl sich ändern kann. Ohne
@@ -113,16 +100,6 @@ export function reportWaitingDeletions(account) {
   if (waiting !== before) log.info(line);
   else log.debug(line);
 }
-
-// --------------------------------------------------------
-// Sync
-// --------------------------------------------------------
-
-// Beim Inbound-Sync werden Kalenderobjekte synchron geparst und in die (synchrone)
-// node:sqlite-DB geschrieben. Damit ein großer Kalender den Event-Loop nicht für die
-// gesamte Dauer blockiert (App friert beim Navigieren ein, #519), wird nach je
-// YIELD_EVERY verarbeiteten Objekten kurz an den Event-Loop zurückgegeben.
-export const YIELD_EVERY = 50;
 
 /**
  * Lokale Termine, die auf ihren Upload in dieses Konto warten. EINE Auswahl für
