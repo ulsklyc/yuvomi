@@ -950,7 +950,8 @@
     },
     {
       "files": [
-        "server/services/google-calendar.js"
+        "server/services/google-calendar.js",
+        "server/services/google-calendar/**"
       ],
       "rules": {
         "yv/cal-color-own": [

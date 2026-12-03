@@ -20,7 +20,7 @@
  *
  * Also wird erst beim Hinausgehen umgerechnet, je Empfaenger in der Zone, in der
  * er die Vorkommen rechnet: bei Google die mitgesendete `timeZone`
- * (google-calendar.js), bei CalDAV, iCloud und dem ICS-Feed die TZID des
+ * (google-calendar/fields.js), bei CalDAV, iCloud und dem ICS-Feed die TZID des
  * DTSTART - oder UTC, wenn DTSTART selbst in UTC steht.
  */
 

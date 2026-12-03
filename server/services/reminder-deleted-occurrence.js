@@ -20,7 +20,7 @@
  * ALLE LOESCHWEGE LANDEN IN DERSELBEN TABELLE: das lokale Loeschen
  * (`deleteOccurrence`, `POST /:id/exceptions`), die EXDATE eines ICS-, CalDAV-
  * oder Apple-Imports (imported-occurrence-key.js) und Google
- * (google-calendar.js). Deshalb steht die Pruefung am Lesen und nicht an einem
+ * (google-calendar/sync.js). Deshalb steht die Pruefung am Lesen und nicht an einem
  * dieser Schreiber - und sie fragt die Ausnahme so, wie die Expansion sie
  * fragt (`exceptionsInclude`, beide Schluesselformen von #2034), statt eine
  * zweite Lesart zu bauen.

@@ -167,7 +167,7 @@ export function isEcho(row, incoming) {
 
 /**
  * Die fuenf Felder aus dem, was der Google-Abruf in die Zeile schreibt
- * (`inboundFields` in google-calendar.js).
+ * (`inboundFields` in google-calendar/fields.js).
  */
 export function googleReading({ allDay, startDt, endDt, tzid, rrule }) {
   return { start: startDt, end: endDt, allDay, zone: tzid, rule: rrule };

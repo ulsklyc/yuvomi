@@ -584,7 +584,7 @@ function rruleToGraphRecurrence(rrule, startDate, tz = outlookTimeZone()) {
 }
 
 // Yuvomi speichert inklusive Ganztags-Enden; Graph verlangt exklusiv
-// (Mitternacht-zu-Mitternacht) — +1 Tag (Muster google-calendar.js).
+// (Mitternacht-zu-Mitternacht) - +1 Tag (Muster google-calendar/fields.js).
 function allDayEndToExclusive(dateStr) {
   if (!dateStr) return null;
   const d = new Date(dateStr + 'T00:00:00Z');

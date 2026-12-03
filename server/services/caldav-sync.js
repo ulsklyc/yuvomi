@@ -117,7 +117,7 @@ function buildCalDAVICS(event, householdZone = null) {
  * haeufigste Gruppe von #1270, pauschal ausnehmen darf man sie nicht.
  *
  * Sie ist aber auch der Weg fuer Zeilen, die NIE eingebrannt wurden - etwa ein
- * von `retireLegacyInstances()` (google-calendar.js) abgeloestes
+ * von `retireLegacyInstances()` (google-calendar/sync.js) abgeloestes
  * Google-Vorkommen mit user_modified = 1, altem created_at und bewusst
  * gewaehlter Farbe. Deshalb gilt fuer sie die engere Frage: ist ihre Farbe
  * genau die ihres EIGENEN Zielkalenders, also die, die damals eingebrannt

@@ -1667,7 +1667,7 @@ describe('CalDAV: die eingebrannte Kalenderfarbe loest sich (#1270)', () => {
     assert.strictEqual(healState(d, `caldav_legacy_color_heal_since_${accountId}`), 'never');
   }));
 
-  // Ein von retireLegacyInstances() (google-calendar.js) abgeloestes
+  // Ein von retireLegacyInstances() (google-calendar/sync.js) abgeloestes
   // Google-Vorkommen: lokal, user_modified = 1, color_modified = 1, altes
   // created_at, bewusst gewaehlte Farbe - hier gleich der Farbe von B, einem
   // ANDEREN Kalender des Kontos als seinem Ziel A. Nur die Farbe des eigenen
