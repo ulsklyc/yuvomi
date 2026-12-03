@@ -58,6 +58,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { eachRule } from './css-rules.js';
+import { pageSource } from './page-files.js';
 
 // Die Seiten ziehen Web Components mit, die zur Ladezeit von HTMLElement
 // ableiten. Node kennt das Global nicht; ein leerer Platzhalter reicht, weil
@@ -78,7 +79,7 @@ const { __test: detail } = await import('../public/components/task-detail.js');
 const { renderMarkdownLight } = await import('../public/utils/html.js');
 const { __test: tasks } = await import('../public/pages/tasks.js');
 const { __test: rewards } = await import('../public/pages/rewards.js');
-const { __test: calendar } = await import('../public/pages/calendar.js');
+const { __test: calendar } = await import('../public/pages/calendar/index.ts');
 // #1265 P1: Pinnwand, Kontakte, Geburtstage.
 const { __test: notes } = await import('../public/pages/notes.js');
 const { __test: contacts } = await import('../public/pages/contacts.js');
@@ -1196,7 +1197,7 @@ test('Geldbuchungen im Verlauf: was sie waren, steht in ihren Feldern', () => {
 // Nur-lesen-Frage selbst am echten Rechte-Store.
 // -------------------------------------------------------------------------
 
-const CAL_SRC = readFileSync(new URL('../public/pages/calendar.js', import.meta.url), 'utf8');
+const CAL_SRC = pageSource('calendar');
 // Ohne diesen Schnitt hielte ausgerechnet die BEGRÜNDUNG den Test grün: die
 // Kommentare nennen `readOnly()` und `page-fab` mehrfach beim Namen.
 const CAL_CODE = CAL_SRC.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');

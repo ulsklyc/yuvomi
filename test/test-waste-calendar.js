@@ -21,7 +21,8 @@
 
 import { readFileSync } from 'node:fs';
 import { installMiniDom } from './mini-dom.js';
-const { __test: calendarHelpers } = await import('../public/pages/calendar.js');
+import { calendarSource } from './page-files.js';
+const { __test: calendarHelpers } = await import('../public/pages/calendar/index.ts');
 const permissions = await import('../public/permissions.js');
 
 let passed = 0;
@@ -33,7 +34,7 @@ function test(name, fn) {
 }
 function assert(cond, msg) { if (!cond) throw new Error(msg || 'Assertion fehlgeschlagen'); }
 
-const src = () => readFileSync(new URL('../public/pages/calendar.js', import.meta.url), 'utf8');
+const src = () => calendarSource();
 
 // -------------------------------------------------------------------------
 // Fixtures

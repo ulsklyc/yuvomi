@@ -36,6 +36,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { pageSource } from './page-files.js';
 
 const tz = await import('../public/shared/timezone.js');
 test('explicit recorded zone retains fold offset and rejects a missing local hour', () => {
@@ -304,7 +305,7 @@ const SOURCES = jsFiles(PUBLIC).map((file) => {
 test('der Guard sieht ueberhaupt Dateien - sonst waere er gruen und blind', () => {
   assert.ok(SOURCES.length > 50, `nur ${SOURCES.length} Dateien gefunden`);
   assert.ok(SOURCES.some((s) => s.rel === 'i18n.js'));
-  assert.ok(SOURCES.some((s) => s.rel === path.join('pages', 'calendar.js')));
+  assert.ok(SOURCES.some((s) => s.rel === path.join('pages', 'calendar', 'index.ts')));
 });
 
 /** `const x = new Date(`${key}T00:00:00`)` - ein Datums-Key, zur Browser-Mitternacht gemacht. */
@@ -510,7 +511,7 @@ test('meals.js leitet den Wochentag ueber zonedWeekday ab', () => {
 });
 
 test('der Kalender liest Tag und Uhrzeit eines Termins ueber die Anzeigezone', () => {
-  const src = SOURCES.find((s) => s.rel === path.join('pages', 'calendar.js')).text;
+  const src = pageSource('calendar');
   assert.match(src, /import \{[^}]*zonedDateKey[^}]*\} from '\/shared\/timezone\.js'/);
   for (const fn of ['localDate', 'localTime']) {
     const body = src.slice(src.indexOf(`function ${fn}(`));

@@ -447,8 +447,8 @@ test('jede _one-Variante traegt in JEDER Locale einen brauchbaren Wert (#1010)',
 const ONE_WITHOUT_COUNT = {
   // calendar.js periodArrowLabels/periodStepOf: 'days' ist 3 (Telefon-Woche) oder
   // 30 (Agenda); die Eins geht an calendar.prevDay/nextDay.
-  'calendar.prevDays': { counts: [3, 30], where: 'public/pages/calendar.js periodStepOf' },
-  'calendar.nextDays': { counts: [3, 30], where: 'public/pages/calendar.js periodStepOf' },
+  'calendar.prevDays': { counts: [3, 30], where: 'public/pages/calendar/dates.ts periodStepOf' },
+  'calendar.nextDays': { counts: [3, 30], where: 'public/pages/calendar/dates.ts periodStepOf' },
   // dashboard.js: count ist die Konstante EXPIRY_SOON_DAYS = 7 (utils/pantry-status.js).
   'dashboard.pantryExpiringEmpty': { counts: [7], where: 'public/utils/pantry-status.js EXPIRY_SOON_DAYS' },
   // cron-label.js formatCronSchedule: `count < 1 || count > 23` -> null.

@@ -37,7 +37,7 @@ import test from 'node:test';
 
 import { eachRule } from './css-rules.js';
 import { withoutCommentsKeepingLines } from './source-text.js';
-import { pageSource as pageText, overviewBuildSource } from './page-files.js';
+import { pageSource as pageText, overviewBuildSource, calendarSource } from './page-files.js';
 
 const stylesDir = new URL('../public/styles/', import.meta.url);
 const indexHtml = readFileSync(new URL('../public/index.html', import.meta.url), 'utf8');
@@ -1653,7 +1653,7 @@ test('Inhaltswechsel: Reiter, Zeitraeume und Bereiche tauschen ueber swapContent
     ['schedule', /swapPeriod\(bodyEl\(\), step, renderPage\)/, 'Woche/Tag der Uebersicht'],
     ['health', /swapContent\(panel, null, \{ direction \}\)/, 'Bereichswechsel in jeder Breite (schmal mit Richtung, R18)'],
   ];
-  const missing = carriers.filter(([name, pattern]) => !pattern.test(pageSource(name))).map(([name, , what]) => `${name}.js: ${what}`);
+  const missing = carriers.filter(([name, pattern]) => !pattern.test(name === 'calendar' ? calendarSource() : pageSource(name))).map(([name, , what]) => `${name}.js: ${what}`);
   assert.deepEqual(missing, [], `Traeger ohne den geteilten Uebergang:\n  ${missing.join('\n  ')}`);
   // Der Wisch im Kalender bringt sein eigenes Hereingleiten mit - kein zweiter Uebergang darueber.
   // Seit R21 (D2) ueber stepFromSwipe, das die Uhrzeit des Nachbarn behaelt.
@@ -1835,7 +1835,7 @@ test('Kalender: das Filter-Popover ist das geteilte - Ein- und Ausgang aus layou
   // eine Kopie (`.cal-filters-popover`, eigene Ein-/Ausgangs-Regeln). Die
   // Bewegung des geteilten `.filter-popover` haelt test:mobile-chrome.
   assert.equal(ruleBodies('calendar.css', '.cal-filters-popover').length, 0, 'keine zweite Popover-Bewegung im Modul-Blatt');
-  const cal = pageSource('calendar');
+  const cal = calendarSource();
   assert.doesNotMatch(cal, /pop\.showPopover\(\)/, 'kein eigenes Popover im Kalender');
   assert.match(cal, /openFilterSheet\(\{[\s\S]{0,200}anchor: \(\) => _container\?\.querySelector\('#cal-filters'\)/, 'der Kalender verankert das geteilte Popover am Knopf');
 });

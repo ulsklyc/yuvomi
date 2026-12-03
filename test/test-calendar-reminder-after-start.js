@@ -43,7 +43,7 @@ const toasts = [];
 globalThis.window = globalThis.window ?? {};
 globalThis.window.yuvomi = { showToast: (message, type) => toasts.push({ message, type }) };
 
-const { __test: calendar } = await import('../public/pages/calendar.js');
+const { __test: calendar } = await import('../public/pages/calendar/index.ts');
 const recurrenceScope = await import('../public/utils/recurrence-scope.js');
 const { scopeQuestion, settles } = await import('./calendar-scope-question.js');
 

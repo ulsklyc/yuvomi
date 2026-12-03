@@ -15,6 +15,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { pageSource } from './page-files.js';
 
 const perms = await import('../public/permissions.js');
 const { childStartSummary } = await import('../public/settings/pages/admin-permissions.js');
@@ -53,7 +54,7 @@ test('Client-Helfer: Fremdes aendern folgt der Capability, Eigenes bleibt offen'
 });
 
 test('Seiten fragen je Eintrag: Kalender, Notizen, Inventar, Aufgaben-Griffe', () => {
-  const calendar = src('pages/calendar.js');
+  const calendar = pageSource('calendar');
   assert.match(calendar, /function mayChangeEvent\(ev\)[\s\S]{0,120}canChangeRecord\('calendar', ownsEvent\(ev\)\)/);
   assert.match(calendar, /const locked = !mayChangeEvent\(ev\);/);
   assert.match(calendar, /edit: locked \? undefined :/);

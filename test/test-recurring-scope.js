@@ -15,6 +15,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { getSupportedLocales } from '../public/i18n.js';
 import { readFileSync, readdirSync } from 'node:fs';
+import { pageSource } from './page-files.js';
 
 const { withoutBlockComments } = await import('./source-text.js');
 
@@ -576,7 +577,7 @@ test('orphan confirmation stops after three changing conflicts', async () => {
 // --------------------------------------------------------
 
 const calendarSrc = withoutBlockComments(
-  readFileSync(new URL('../public/pages/calendar.js', import.meta.url), 'utf-8'),
+  pageSource('calendar'),
 );
 
 function requestDeleteEventBody() {
@@ -705,7 +706,7 @@ test('Gruende eines abgelehnten Vorkommens haben einen Satz in allen Locales (#2
   // Die Kalenderseite exportiert ihren Uebersetzer nicht: geprueft wird, dass
   // sie beide Gruende auf Schluessel abbildet, an allen vier Stellen fragt und
   // dass es die Schluessel in jeder Sprache gibt.
-  const page = readFileSync(new URL('../public/pages/calendar.js', import.meta.url), 'utf-8');
+  const page = pageSource('calendar');
   assert.match(page, /'invalid_recurrence_id'\) return t\('calendar\.occurrenceGoneError'\)/);
   assert.match(page, /'malformed_recurrence_id'\) return t\('calendar\.occurrenceMalformedError'\)/);
   // Seit #1909 fragt auch das Loeschen eines ganzen Termins: seine Serie kann weg sein.

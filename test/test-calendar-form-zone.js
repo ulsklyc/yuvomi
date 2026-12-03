@@ -40,7 +40,7 @@ globalThis.window.yuvomi = { showToast() {} };
 const dbmod = await import('../server/db.js');
 const { createCalendarApp } = await import('./calendar-app.js');
 const { householdTimeZone, configuredHouseholdTimeZone, storedToInstantMs } = await import('../server/utils/timezone.js');
-const { __test: calendar } = await import('../public/pages/calendar.js');
+const { __test: calendar } = await import('../public/pages/calendar/index.ts');
 const { displayTimeZone } = await import('../public/shared/timezone.js');
 const db = dbmod.get();
 

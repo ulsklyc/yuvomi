@@ -870,7 +870,7 @@ test('jeder Eintrag der Syntax-Verbotsliste ist neuer als die dokumentierte Mind
 test('kein Modul der App traegt Syntax, die neuer ist als die Mindestversion (#1369)', () => {
   const files = appScripts();
   // Reichweiten-Nachweis: Start, Seiten, Einstellungen und der Service Worker.
-  for (const must of ['public/router.js', 'public/pages/calendar.js', 'public/settings/shell.js', 'public/sw.js']) {
+  for (const must of ['public/router.js', 'public/pages/tasks.js', 'public/settings/shell.js', 'public/sw.js']) {
     assert.ok(files.includes(must), `Reichweiten-Nachweis: ${must} fehlt in der Dateiliste`);
   }
   assert.ok(files.length >= 150, `Reichweiten-Nachweis: nur ${files.length} Skripte gefunden`);

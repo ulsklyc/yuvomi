@@ -30,7 +30,7 @@ import assert from 'node:assert/strict';
 globalThis.window = globalThis.window ?? {};
 globalThis.window.yuvomi = { showToast: () => {} };
 
-const { __test: calendar } = await import('../public/pages/calendar.js');
+const { __test: calendar } = await import('../public/pages/calendar/index.ts');
 
 // --------------------------------------------------------------------------
 // Ein Formular-Doppel

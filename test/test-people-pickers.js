@@ -22,6 +22,7 @@
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { pageSource } from './page-files.js';
 
 globalThis.HTMLElement = globalThis.HTMLElement ?? class {};
 globalThis.customElements = globalThis.customElements ?? { define() {}, get() {} };
@@ -374,7 +375,7 @@ test('schedule: members and existing plan owners stay on offer', () => {
 // aendert, und Anzeigen, die Namen gespeicherter Verweise aufloesen
 // --------------------------------------------------------------------------
 
-const { __test: calendar } = await import('../public/pages/calendar.js');
+const { __test: calendar } = await import('../public/pages/calendar/index.ts');
 const { __test: documents } = await import('../public/pages/documents.js');
 const { __test: dashboard } = await import('../public/pages/dashboard/index.ts');
 
@@ -746,7 +747,7 @@ test('R24: Aufgaben-Verlauf, Filterblatt, Belohnungen und Kalender bauen ihre Pe
   assert.match(tasksSrc, /personChipsHtml\(\{\s*filter: 'assigned_to'/, 'Filterblatt');
   assert.doesNotMatch(tasksSrc, /group-toggle history-people|history-people__mark|data-history-user/, 'kein Umschalter-Dialekt mehr im Verlauf');
   assert.match(read('pages/rewards.js'), /personChipsHtml\(\{\s*filter: 'ledger-member'/, 'Belohnungen');
-  assert.match(read('pages/calendar.js'), /personChipsHtml\(\{\s*filter: 'person'/, 'Kalender');
+  assert.match(pageSource('calendar'), /personChipsHtml\(\{\s*filter: 'person'/, 'Kalender');
   // S10 (G4-Notizen-P3-2): der Verfasserfilter der Notizen war die vierte
   // Form - Namen-Chips ohne Scheibe, von Hand gebaut.
   const notesSrc = read('pages/notes.js');

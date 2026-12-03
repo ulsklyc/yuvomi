@@ -52,6 +52,19 @@ function walkJsFiles(dir) {
   });
 }
 
+/**
+ * The `.js` files of one directory; under pages/ also each folder page by its former file name
+ * (`calendar.js`), which read() reads as the whole page. A guard that lists the directory flat
+ * lost a page the moment it was cut into a folder (phase 4, C).
+ * @param {string} dir
+ * @param {URL} basis
+ */
+function flatJsWithFolderPages(dir, basis) {
+  const names = readdirSync(basis).filter((f) => f.endsWith('.js'));
+  if (!/\/public\/pages\/?$/.test(dir)) return names;
+  return [...names, ...pageEntries().filter((e) => e.includes('/')).map((e) => `${e.split('/')[0]}.js`)];
+}
+
 function walkFrontendFiles(dir) {
   const entries = readdirSync(new URL(dir, import.meta.url), { withFileTypes: true });
   return entries.flatMap((entry) => {
@@ -2759,7 +2772,8 @@ test('wer an der Frische haengt UND offline gecacht wird, liest ueber getWithSou
   assert.ok(whitelist, 'API_CACHE_WHITELIST in sw.js nicht gefunden - der Guard liest ins Leere');
   const cached = [...whitelist.matchAll(/'([^']+)'/g)].map((m) => m[1]);
 
-  const seiten = pageSourceFiles();
+  // A folder page (pages/calendar/) counts as one page under its former name, read as a whole.
+  const seiten = [...new Set(pageSourceFiles().map((f) => (f.includes('/') ? `${f.split('/')[0]}.js` : f)))];
 
   const verletzt = [];
   const ungeprueft = [];
@@ -3803,7 +3817,7 @@ test('Fokusringe lesen die Tokens aus tokens.css §7b', () => {
 test('kein Ladefehler wird nur in einen Toast gelegt', () => {
   const offenders = [];
   for (const file of walkFrontendFiles('../public/')) {
-    if (!file.endsWith('.js') || file.startsWith('../public/vendor/')) continue;
+    if (!/\.(js|ts)$/.test(file) || file.startsWith('../public/vendor/')) continue;
     const src = withoutBlockComments(read(file));
     for (const [name, body] of topLevelFunctions(src)) {
       const block = body.slice(body.search(/\bcatch\s*[({]/));
@@ -4569,7 +4583,14 @@ test('wer seinen eigenen Scrollport mitbringt, markiert ihn', () => {
     + `gefunden: ${eigenerPort.join(', ')}`);
 
   // 2. Und jede von ihnen vergibt die Rolle in der Datei, die sie rendert.
-  const seiten = walkJsFiles('../public/pages/').map((f) => ({ f, src: read(f) }));
+  // A folder page (pages/<module>/) renders its root in one part and its scrollports in
+  // others: it counts as one page, read as a whole (pageSource).
+  const seiten = [...new Map(walkJsFiles('../public/pages/').map((f) => {
+    const folder = /^\.\.\/public\/pages\/([\w-]+)\//.exec(f);
+    return folder
+      ? [folder[1], { f: `../public/pages/${folder[1]}/`, src: pageSource(folder[1]) }]
+      : [f, { f, src: read(f) }];
+  })).values()];
   for (const root of new Set(eigenerPort)) {
     const traeger = seiten.filter(({ src }) => src.includes(root));
     assert.ok(traeger.length > 0, `kein public/pages/*.js rendert ${root}`);
@@ -14518,7 +14539,9 @@ test('ob ein Seitentitel ueber einer Leiste steht, entscheidet der module:-Wert 
     const file = importedFrom.get(symbol);
     if (!page || !file) continue;
     let source;
-    try { source = read(`../public${file}`); } catch { continue; }
+    // A folder page (`/pages/x/index.ts`) is read as a whole, under its former name.
+    const folder = /^\/pages\/([\w-]+)\/index\.ts$/.exec(file);
+    try { source = read(folder ? `../public/pages/${folder[1]}.js` : `../public${file}`); } catch { continue; }
     const declaration = source.slice(source.indexOf(`export const ${symbol}`));
     const body = declaration.slice(0, declaration.indexOf('\n]'));
     const paths = [...body.matchAll(/path:\s*'([^']+)'/g)].map((p) => p[1]);
@@ -19985,7 +20008,7 @@ test('jede Seite, die nach einem await neu rendert, zieht den Fokus nach', () =>
   const fehlend = [];
   for (const dir of dirs) {
     const basis = new URL(`${dir}/`, import.meta.url);
-    for (const datei of readdirSync(basis).filter((f) => f.endsWith('.js'))) {
+    for (const datei of flatJsWithFolderPages(dir, basis)) {
       // Neutralisieren, sonst zaehlt ein auskommentierter Aufruf als vorhanden.
       const lines = withoutCommentsKeepingLines(read(`${dir}/${datei}`)).split('\n');
       fehlend.push(...fokusLuecken(datei, lines));
@@ -20151,7 +20174,7 @@ test('ein Handler, der bei offenem Dialog asynchron rendert, zieht den Fokus nac
   const fehlend = [];
   for (const dir of ['../public/pages', '../public/components', '../public/settings/pages']) {
     const basis = new URL(`${dir}/`, import.meta.url);
-    for (const datei of readdirSync(basis).filter((f) => f.endsWith('.js'))) {
+    for (const datei of flatJsWithFolderPages(dir, basis)) {
       const lines = withoutCommentsKeepingLines(read(`${dir}/${datei}`)).split('\n');
       const wrapper = rendererIn(lines);
       const starts = [];
@@ -20218,7 +20241,7 @@ test('refocusAfterRender steht nach dem LETZTEN Neuaufbau im Block', () => {
   const zuFrueh = [];
   for (const dir of ['../public/pages', '../public/components', '../public/settings/pages']) {
     const basis = new URL(`${dir}/`, import.meta.url);
-    for (const datei of readdirSync(basis).filter((f) => f.endsWith('.js'))) {
+    for (const datei of flatJsWithFolderPages(dir, basis)) {
       const lines = withoutCommentsKeepingLines(read(`${dir}/${datei}`)).split('\n');
       const wrapper = rendererIn(lines);
       lines.forEach((zeile, i) => {
@@ -20263,7 +20286,7 @@ test('jede exportierte close-Fassade steht in SCHLIESS_FASSADEN', () => {
   const fehlend = [];
   for (const dir of ['../public/components', '../public/utils']) {
     const basis = new URL(`${dir}/`, import.meta.url);
-    for (const datei of readdirSync(basis).filter((f) => f.endsWith('.js'))) {
+    for (const datei of flatJsWithFolderPages(dir, basis)) {
       const lines = withoutCommentsKeepingLines(read(`${dir}/${datei}`)).split('\n');
       const grenzen = [];
       lines.forEach((l, i) => { if (/^(?:export )?(?:async )?function [A-Za-z_]/.test(l)) grenzen.push(i); });
@@ -20304,7 +20327,7 @@ test('kein refocusAfterRender ohne ein Schliessen, auf das es sich beziehen kann
   const tot = [];
   for (const dir of ['../public/pages', '../public/components', '../public/settings/pages']) {
     const basis = new URL(`${dir}/`, import.meta.url);
-    for (const datei of readdirSync(basis).filter((f) => f.endsWith('.js'))) {
+    for (const datei of flatJsWithFolderPages(dir, basis)) {
       const lines = withoutCommentsKeepingLines(read(`${dir}/${datei}`)).split('\n');
       const schliesst = schliessNamen(lines);
       const grenzen = [];
@@ -20569,7 +20592,7 @@ test('wer refocusAfterRender importiert, ruft es auch', () => {
   const tot = [];
   for (const dir of ['../public/pages', '../public/components', '../public/settings/pages']) {
     const basis = new URL(`${dir}/`, import.meta.url);
-    for (const datei of readdirSync(basis).filter((f) => f.endsWith('.js'))) {
+    for (const datei of flatJsWithFolderPages(dir, basis)) {
       const src = withoutCommentsKeepingLines(read(`${dir}/${datei}`));
       const importiert = /import\s*\{[^}]*\brefocusAfterRender\b[^}]*\}\s*from\s*'\/components\/modal\.js'/.test(src);
       if (!importiert) continue;
@@ -21677,7 +21700,7 @@ test('R17 E6: die Zwei-Felder-Zeile steht einmal in layout.css, kein Modulblatt 
 // Liste darf nur schrumpfen.
 const ALIAS_PENDING = new Set([
   '../public/pages/tasks.js', '../public/pages/documents.js',
-  '../public/pages/rewards.js', '../public/pages/calendar.js', '../public/pages/setup.js',
+  '../public/pages/rewards.js', '../public/pages/calendar/event-form.ts', '../public/pages/setup.js',
   '../public/pages/join.js', '../public/pages/login.js', '../public/pages/reset-password.js',
   '../public/pages/forgot-password.js', '../public/components/user-multi-select.js',
   '../public/components/tag-manager.js',

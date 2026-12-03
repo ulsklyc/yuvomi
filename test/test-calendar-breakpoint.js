@@ -18,6 +18,7 @@
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { pageSource } from './page-files.js';
 
 let phone = false;
 globalThis.window = globalThis.window ?? {};
@@ -26,7 +27,7 @@ globalThis.window.matchMedia = (query) => ({ matches: /max-width:\s*639px/.test(
 globalThis.window.yuvomi = { showToast: () => {} };
 globalThis.ResizeObserver = globalThis.ResizeObserver ?? class { observe() {} disconnect() {} };
 
-const { __test: calendar } = await import('../public/pages/calendar.js');
+const { __test: calendar } = await import('../public/pages/calendar/index.ts');
 
 function node() {
   const classes = new Set();
@@ -181,7 +182,7 @@ test('das Kuerzel f trifft das Suchfeld, das der Kalender rendert', async () => 
   // Kalender und tat dann still nichts.
   const { readFileSync } = await import('node:fs');
   const router = readFileSync(new URL('../public/router.js', import.meta.url), 'utf8');
-  const cal = readFileSync(new URL('../public/pages/calendar.js', import.meta.url), 'utf8');
+  const cal = pageSource('calendar');
   const action = router.match(/key: 'f',[\s\S]*?\} \},/)?.[0] ?? '';
   const ids = [...action.matchAll(/querySelector\('#([\w-]+)'\)/g)].map((m) => m[1]);
   assert.ok(ids.length > 0, 'die f-Aktion sucht ein Element per ID');

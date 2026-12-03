@@ -54,7 +54,7 @@ const { __test: feed } = await import('../server/services/ics-export.js');
 const { expandRecurringEvents } = await import('../server/services/calendar-events.js');
 // Ueber den Loader: calendar.js bekommt den rrule-ui-Stub, dessen Haken
 // (__renderRRuleFields, __recurrenceRow) hier die ECHTEN Funktionen bedienen.
-const { __test: calendarPage } = await import('../public/pages/calendar.js');
+const { __test: calendarPage } = await import('../public/pages/calendar/index.ts');
 const realRRule = await import('../public/rrule-ui.js');
 
 // ── Unabhaengige Uhr ────────────────────────────────────────────────────────

@@ -1434,7 +1434,7 @@ test('R22 D6: die Uebersicht baut Kopf, Achse und Jetzt-Linie aus dem geteilten 
   }
   const src = readFileSync(new URL('../public/pages/schedule.js', import.meta.url), 'utf8');
   assert.match(src, /import \{[^}]*timeGridDayHeadHtml[^}]*\} from '\/utils\/time-grid\.js'/, 'der Kopf kommt aus dem Zeitraster');
-  const calendar = readFileSync(new URL('../public/pages/calendar.js', import.meta.url), 'utf8');
+  const calendar = pageSource('calendar');
   assert.match(calendar, /import \{[^}]*timeGridDayHeadHtml[^}]*\} from '\/utils\/time-grid\.js'/, 'derselbe Kopf im Kalender');
   for (const sheet of ['calendar.css', 'schedule.css']) {
     const css = readFileSync(new URL(`../public/styles/${sheet}`, import.meta.url), 'utf8');
@@ -1453,7 +1453,7 @@ test('R22 D6: das Raster steht beim Oeffnen auf der laufenden Stunde, der Morgen
   const align = src.slice(src.indexOf('function alignOverviewToNow()'), src.indexOf('function openOverviewPeople()'));
   // R24 S7b: DERSELBE Weg wie die Kalender-Woche, im eigenen Port.
   assert.match(align, /scrollGridToNow\(port, grid, \{ hour: nowFields\(\)\.hour,/, 'geteilter Weg, gerechnet mit der Uhr des Haushalts');
-  const calendar = readFileSync(new URL('../public/pages/calendar.js', import.meta.url), 'utf8');
+  const calendar = pageSource('calendar');
   assert.match(calendar, /scrollGridToNow\(scroll, body, \{ hour: nowFields\(\)\.hour \}\)/, 'der Kalender geht denselben Weg');
   assert.doesNotMatch(calendar, /function earliestBlockHour\(/, 'keine zweite Morgenregel im Kalender');
   // R22-Sichtpruefung, im Browser gemessen (390x844): heute lag rechts
@@ -1911,7 +1911,7 @@ test('the Statistics tab offers a print action that leaves nav/tabs/filters off 
 // R23 D14: Zeitbloecke sind die Vorgabe, die kompakten Chips eine bewusste Wahl;
 // die Striche im Monat haben eine Legende im Filterblatt.
 test('calendar defaults to Schedule time blocks, keeps compact strips as a choice, and keeps 24-hour shifts in their start-day strip', () => {
-  const calendarPage = readFileSync(new URL('../public/pages/calendar.js', import.meta.url), 'utf8');
+  const calendarPage = pageSource('calendar');
   assert.match(calendarPage, /scheduleDisplay: 'blocks'/);
   assert.match(calendarPage, /state\.scheduleDisplay = localStorage\.getItem\(SCHEDULE_DISPLAY_KEY\) === 'compact' \? 'compact' : 'blocks';/, 'nur wer Chips gewaehlt hat, behaelt sie');
   assert.match(calendarPage, /t\('schedule\.fullBlocksHint'\)\}<\/p>` \+ scheduleLegendHtml\(\)/, 'die Legende steht im Filterblatt beim Anzeigeschalter');
@@ -3739,8 +3739,8 @@ test('R22 D5: das Kuerzel doppelt den Namen nicht, und kein Ort schreibt das Eti
     Object.assign(st, before);
     __test.setOwnerContext({});
   }
-  for (const file of ['pages/schedule.js', 'pages/calendar.js', 'pages/dashboard/', 'utils/today-sheet.js']) {
-    const src = file === 'pages/dashboard/' ? pageSource('dashboard') : readFileSync(new URL(`../public/${file}`, import.meta.url), 'utf8');
+  for (const file of ['pages/schedule.js', 'pages/calendar/', 'pages/dashboard/', 'utils/today-sheet.js']) {
+    const src = file === 'pages/dashboard/' ? pageSource('dashboard') : file === 'pages/calendar/' ? pageSource('calendar') : readFileSync(new URL(`../public/${file}`, import.meta.url), 'utf8');
     assert.doesNotMatch(src, /short_code\}? ?(?:\+ ' · ' \+|· \$\{)/, `${file}: das Etikett kommt aus shiftTypeLabel()`);
   }
 });

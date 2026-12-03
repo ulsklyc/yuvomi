@@ -20,6 +20,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { installMiniDom } from './mini-dom.js';
 import { eachRule } from './css-rules.js';
+import { pageSource } from './page-files.js';
 
 // ── Kleinstes DOM ─────────────────────────────────────────────────────────
 
@@ -1385,7 +1386,7 @@ test('R22-F: unter splitMedia fragt der Baustein die Box nicht ab', () => {
     globalThis.getComputedStyle = savedGcs;
     globalThis.window.matchMedia = savedMm;
   }
-  const cal = readFileSync(new URL('../public/pages/calendar.js', import.meta.url), 'utf8');
+  const cal = pageSource('calendar');
   const agenda = cal.slice(cal.indexOf('function mountAgendaDetail('), cal.indexOf('function mountAgendaDetail(') + 1200);
   assert.match(agenda, /splitMedia: '\(min-width: 65rem\)'/, 'die Agenda nennt die Schwelle von module-surface (layout.css)');
 });

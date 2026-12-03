@@ -3679,7 +3679,7 @@ test('occurrence assignment changes own only the effective reminder recipients',
     `).run(seriesId, seriesId);
     // 06:00 UTC ist 08:00 in Europe/Berlin und damit die Stunde vor dem Beginn -
     // so schreibt der Dialog die Erinnerung des ganzen Termins (naiv-UTC,
-    // public/pages/calendar.js#reminderTimesFromOffsets). Stuende hier die
+    // public/pages/calendar/reminders.ts#reminderTimesFromOffsets). Stuende hier die
     // Wanduhrzeit, traefe die geerbte Zeile den neu gerechneten Vorlauf nicht
     // mehr und verloere ihr `dismissed` (#1291).
     database.prepare(`

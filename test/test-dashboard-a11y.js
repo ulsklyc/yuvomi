@@ -1058,7 +1058,7 @@ test('R22-F: ein Termin wird ueber der Uebersicht bearbeitet und geloescht, die 
   const changed = [];
   const removing = [];
   try {
-    const { openEventById, __test: cal } = await import('../public/pages/calendar.js');
+    const { openEventById, __test: cal } = await import('../public/pages/calendar/index.ts');
     await openEventById(7, {
       date: '2026-10-23',
       user: { id: 1, role: 'admin' },
@@ -1339,7 +1339,7 @@ test('DW p7: openEventById leiht calendar.css fuer sein Formular - mit dem Signa
     : { data: [] }) });
   const page = new AbortController();
   try {
-    const { openEventById } = await import('../public/pages/calendar.js');
+    const { openEventById } = await import('../public/pages/calendar/index.ts');
     await openEventById(7, { date: '2026-10-23', user: { id: 1, role: 'admin' }, onChanged: () => {}, signal: page.signal });
     const opened = /** @type {{ edit: { ready: Promise<void> } } | undefined} */ (away.details[0]);
     assert.ok(opened, 'das Blatt geht auf');
@@ -1380,7 +1380,7 @@ test('DW p11: verlaesst man die Uebersicht, waehrend ein Anlegen-Blatt laedt, ge
   try {
     const sheets = {
       '/tasks': (await import('../public/pages/tasks.js')).openNewTask,
-      '/calendar': (await import('../public/pages/calendar.js')).openNewEvent,
+      '/calendar': (await import('../public/pages/calendar/index.ts')).openNewEvent,
       '/notes': (await import('../public/pages/notes.js')).openNewNote,
     };
     for (const [route, openNew] of Object.entries(sheets)) {

@@ -484,7 +484,7 @@ test('kein Farbname stammt aus CSS Color Level 4 - RFC 7986 kennt nur Level 3', 
 });
 
 test('jede Farbe der Yuvomi-Palette findet einen Namen, den der eigene Parser zurueckliest', () => {
-  // Die Palette aus public/pages/calendar.js. Sie steht hier als Kopie, weil der
+  // Die Palette aus public/pages/calendar/constants.ts. Sie steht hier als Kopie, weil der
   // Server die Frontend-Palette nicht importieren darf (Schichtgrenze). Driftet sie,
   // meldet dieser Test nur den Fall, auf den es ankommt: eine Farbe, die keinen Namen
   // findet - und damit farblos hinausginge.

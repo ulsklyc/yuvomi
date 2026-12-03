@@ -22,6 +22,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { pageSource } from './page-files.js';
 
 globalThis.window = globalThis.window ?? {};
 globalThis.window.matchMedia = () => ({ matches: false });
@@ -29,7 +30,7 @@ globalThis.window.yuvomi = { showToast: () => {} };
 // Der Monat misst seine Zellen; ohne Layout gibt es nichts zu messen.
 globalThis.ResizeObserver = globalThis.ResizeObserver ?? class { observe() {} disconnect() {} };
 
-const { __test: calendar } = await import('../public/pages/calendar.js');
+const { __test: calendar } = await import('../public/pages/calendar/index.ts');
 const { scopeQuestion, settles } = await import('./calendar-scope-question.js');
 const { dayHeadingLabel } = await import('../public/utils/day-label.js');
 
@@ -304,7 +305,7 @@ test('ein Chip ohne passendes Vorkommen oeffnet NICHTS statt eines anderen Vorko
 });
 
 test('keine Ansicht loest einen Chip mehr nur ueber seine id auf', () => {
-  const src = readFileSync(new URL('../public/pages/calendar.js', import.meta.url), 'utf8');
+  const src = pageSource('calendar');
   const hits = src.match(/events\.find\(\(\w+\) => \w+\.id === parseInt\(\w+\.dataset\.id/g) ?? [];
   assert.deepEqual(hits, [], 'ein Chip nennt sein Vorkommen ueber eventForChip()');
 });

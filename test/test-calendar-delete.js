@@ -13,6 +13,7 @@ import {
   createCalendarLoadCoordinator,
   scheduleCalendarDeleteWithUndo,
 } from '../public/utils/calendar-delete.js';
+import { pageSource } from './page-files.js';
 
 function makeState() {
   return {
@@ -487,10 +488,7 @@ test('a committed overlapping delete cannot be resurrected by another Undo', () 
 });
 
 test('calendar page guards the complete range', () => {
-  const calendarPageSource = readFileSync(
-    new URL('../public/pages/calendar.js', import.meta.url),
-    'utf8',
-  );
+  const calendarPageSource = pageSource('calendar');
   function functionIndex(name, from = 0) {
     const match = new RegExp(`(?:async\\s+)?function\\s+${name}\\s*\\(`)
       .exec(calendarPageSource.slice(from));
@@ -834,7 +832,7 @@ test('only the late re-renders go through keepFocus, the gesture render does not
 });
 
 test('every calendar delete passes the focus keeper to the scheduler (#1083)', () => {
-  const src = readFileSync(new URL('../public/pages/calendar.js', import.meta.url), 'utf8');
+  const src = pageSource('calendar');
   const calls = src.split('scheduleCalendarDeleteWithUndo({').slice(1)
     .map((part) => part.slice(0, part.indexOf('\n  });')));
   assert.ok(calls.length >= 3, `expected the three delete paths, found ${calls.length}`);

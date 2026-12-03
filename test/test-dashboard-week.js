@@ -269,7 +269,7 @@ test('ohne Wochendaten (gesperrtes Modul, alte Antwort) bleibt der Streifen steh
 });
 
 test('der Kalender kennt den Tag-Link: /calendar?date= ohne Termin oeffnet diesen Tag', async () => {
-  const { __test: cal } = await import('../public/pages/calendar.js');
+  const { __test: cal } = await import('../public/pages/calendar/index.ts');
   assert.equal(typeof cal.dayDeepLinkDate, 'function', 'der Kalender liest date nur zusammen mit open');
   assert.equal(cal.dayDeepLinkDate(new URLSearchParams('date=2026-09-24')), '2026-09-24');
   // Mit Termin bleibt es der bestehende Termin-Link (Vorkommen dieses Tages).

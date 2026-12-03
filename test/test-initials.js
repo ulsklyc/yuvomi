@@ -480,7 +480,7 @@ test('Einstellungen: Familie, Konto und Rechte', async () => {
 });
 
 test('Kalender: die Scheibe im Filterblatt', async () => {
-  const { __test: calendar } = await import('../public/pages/calendar.js');
+  const { __test: calendar } = await import('../public/pages/calendar/index.ts');
   const html = calendar.personFilterChipsHtml([{ id: 1, display_name: MINSU, avatar_color: '#34C759' }]);
   assertShows(html, '민수', 'Filterblatt');
 });
@@ -690,7 +690,7 @@ test('mit Haushalt: JEDER Aufrufer zeigt fuer Linda LI und fuer Leo LE', async (
   const family = await import('../public/settings/pages/admin-family.js');
   const account = await import('../public/settings/pages/personal-account.js');
   const permissions = await import('../public/settings/pages/admin-permissions.js');
-  const { __test: calendar } = await import('../public/pages/calendar.js');
+  const { __test: calendar } = await import('../public/pages/calendar/index.ts');
   const { __test: schedule } = await import('../public/pages/schedule.js');
   const { __test: contacts } = await import('../public/pages/contacts.js');
   const { __test: birthdays } = await import('../public/pages/birthdays.js');
