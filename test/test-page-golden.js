@@ -222,6 +222,23 @@ export async function drawState(spec, state, { systemFonts, styled = false } = {
       localStorage.setItem('yuvomi-dash-customize-hint', '1');
       await (${pinFont.toString()})(${JSON.stringify(PIN_FONT.regular)}, ${JSON.stringify(PIN_FONT.bold)});
       window.__goldenLastChange = performance.now();
+      // A view transition changes no DOM while it runs and takes its names off
+      // when it ends (utils/content-swap.js swapRegion): on a slower machine
+      // the quiet window passed in the middle of it and the master caught the
+      // name. Settled waits for every transition the page started.
+      window.__goldenTransitions = 0;
+      const startViewTransition = document.startViewTransition?.bind(document);
+      if (startViewTransition) {
+        document.startViewTransition = (arg) => {
+          const transition = startViewTransition(arg);
+          window.__goldenTransitions += 1;
+          transition.finished.catch(() => {}).then(() => {
+            window.__goldenTransitions -= 1;
+            window.__goldenLastChange = performance.now();
+          });
+          return transition;
+        };
+      }
       new MutationObserver(() => { window.__goldenLastChange = performance.now(); })
         .observe(document.body, { subtree: true, childList: true, attributes: true, characterData: true });
       const ctx = await (${prepareRouterContext.toString()})('/api.js', '/i18n.js', '/shared/timezone.js', ['/shell/navigation.js', '/shell/modules.js']);
@@ -235,10 +252,11 @@ export async function drawState(spec, state, { systemFonts, styled = false } = {
     const settle = async () => {
       const started = performance.now();
       for (;;) {
-        const quietFor = await page.evaluate('performance.now() - window.__goldenLastChange');
-        if (open.size === 0 && /** @type {number} */ (quietFor) >= SETTLE_QUIET_MS) break;
+        const { quietFor, transitions } = /** @type {{ quietFor: number, transitions: number }} */ (await page.evaluate(
+          '({ quietFor: performance.now() - window.__goldenLastChange, transitions: window.__goldenTransitions })'));
+        if (open.size === 0 && transitions === 0 && quietFor >= SETTLE_QUIET_MS) break;
         if (performance.now() - started > SETTLE_LIMIT_MS) {
-          throw new Error(`not settled after ${SETTLE_LIMIT_MS} ms (${open.size} request(s) in flight)`);
+          throw new Error(`not settled after ${SETTLE_LIMIT_MS} ms (${open.size} request(s) in flight, ${transitions} view transition(s) running)`);
         }
         await new Promise((resolve) => setTimeout(resolve, 50));
       }

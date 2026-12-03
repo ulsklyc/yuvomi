@@ -105,9 +105,26 @@
                   Heute wichtig
                 </h2>
                 <p class="today-cockpit__summary">
-                  2 Aufgaben überfällig
+                  noch 1 Termin · 2 Aufgaben überfällig
                 </p>
               </div>
+            </div>
+            <div class="today-timeline__allday">
+              <span class="today-timeline__allday-label">
+                Ganztägig
+              </span>
+              <ul aria-label="Ganztägig" class="today-timeline__allday-list">
+                <li style="--c: var(--module-calendar);">
+                  <button aria-controls="today-timeline-detail" aria-expanded="false" class="today-timeline__event today-timeline__event--next" data-timeline-event="71@2026-03-11" tabindex="-1" title="Geburtstag: goldkiwi birthday a" type="button">
+                    <span class="sr-only">
+                      Alle:
+                    </span>
+                    <span class="today-timeline__title">
+                      Geburtstag: goldkiwi birthday a
+                    </span>
+                  </button>
+                </li>
+              </ul>
             </div>
             <div aria-label="Tagesverlauf" class="today-timeline" data-timeline-end="1320" data-timeline-start="360" role="group" style="--tl-now: 0.28125;">
               <div aria-hidden="true" class="today-timeline__axis">
@@ -290,6 +307,27 @@
               </div>
             </div>
             <div class="today-timeline__detail" hidden id="today-timeline-detail">
+              <div class="today-timeline__detail-row" data-timeline-detail="71@2026-03-11" hidden>
+                <a class="today-cockpit-card today-cockpit-card--event" data-object-id="71" data-object-kind="event" data-route="/calendar?open=71&amp;date=2026-03-11" href="/calendar?open=71&amp;date=2026-03-11">
+                  <span class>
+                    <span class="module-seal today-cockpit-card__icon">
+                      <i aria-hidden="true" class="module-glyph" data-lucide="cake">
+                      </i>
+                    </span>
+                  </span>
+                  <span class="today-cockpit-card__body">
+                    <strong class="today-cockpit-card__value">
+                      Geburtstag: goldkiwi birthday a
+                    </strong>
+                    <span class="today-cockpit-card__sub">
+                      Termin
+                    </span>
+                  </span>
+                  <span class="today-cockpit-card__time">
+                    Ganztägig
+                  </span>
+                </a>
+              </div>
               <div class="today-timeline__detail-row" data-timeline-detail="meal-2" hidden>
                 <a class="today-cockpit-card today-cockpit-card--dinner" data-object-id="2" data-object-kind="meal" data-route="/meals?open=2" href="/meals?open=2">
                   <span class>
