@@ -329,7 +329,16 @@ function refreshReparentedChild(database, child, oldResolved, successor, success
   return true;
 }
 
-/** Splits a series at one original slot and reparents all later override state. */
+/**
+ * Splits a series at one original slot and reparents all later override state.
+ *
+ * Die Schritte in Reihenfolge, alle in einer Transaktion: Slot und spaetere
+ * Ersatzvorkommen laden, Werte und Zuweisungen der Folgeserie bestimmen,
+ * verwaiste Ersatzvorkommen und wandernde Ausnahmen bestimmen, den Anhang
+ * klaeren (wirft, bevor geschrieben wird), dann schreiben: Waisen loesen,
+ * Serie kuerzen, Folgeserie anlegen, Erinnerungen, Ausnahmen und Kinder
+ * umhaengen, Anhangsrechte nachziehen, Kinder auf die Folgeserie aufloesen.
+ */
 export function splitSeries(database, {
   mayWidenAttachment = () => false,
   seriesId,
@@ -370,133 +379,21 @@ export function splitSeries(database, {
       return { series: result.series, wholeSeries: true };
     }
 
-    // Ab dem Schleifentag des gewaehlten Slots, nach Lage statt nach Text
-    // (#2034: zwei Schluesselformen in einer Serie).
-    const masterClock = occurrenceClock(master, seriesZone);
-    const children = linkedChildren(database, master.id, forms.day, masterClock.keyOrder);
-    const resolvedById = new Map(children.map((row) => [
-      Number(row.id),
-      resolveOccurrence(database, row, master),
-    ]));
-    const selectedRow = findSlotChild(database, master.id, forms);
-    const selectedChild = selectedRow
-      ? children.find((row) => Number(row.id) === Number(selectedRow.id))
-      : undefined;
-    const selectedResolved = selectedChild
-      ? resolvedById.get(Number(selectedChild.id))
-      : selectedBase;
-    const successorValues = { ...selectedResolved };
-    for (const field of SCALAR_OVERRIDE_FIELDS) {
-      if (Object.hasOwn(changes, field)) successorValues[field] = normalizeScalar(field, changes[field]);
-    }
-    for (const field of [
-      'local_calendar_id',
-      'target_google_calendar_id',
-      'target_caldav_account_id',
-      'target_caldav_calendar_url',
-      'target_outlook_account_id',
-      'target_outlook_calendar_id',
-    ]) {
-      if (Object.hasOwn(changes, field)) successorValues[field] = changes[field] ?? null;
-    }
-    successorValues.recurrence_rule = Object.hasOwn(changes, 'recurrence_rule')
-      && changes.recurrence_rule !== master.recurrence_rule
-      ? changes.recurrence_rule
-      : remainingCountRule(master, selectedBase, seriesZone);
-    successorValues.recurrence_parent_id = null;
-    successorValues.recurrence_id = null;
-    successorValues.overridden_fields = null;
-    successorValues.created_by = master.created_by;
-
-    const selectedFields = selectedChild ? parseOverrideFields(selectedChild.overridden_fields) : [];
-    const requestedAssignments = assignments === undefined ? undefined : orderedIds(assignments);
-    const selectedAssignments = selectedFields.includes('assignments')
-      ? canonicalIds(assignmentIds(database, selectedChild.id))
-      : canonicalIds(assignmentIds(database, master.id));
-    const successorAssignments = requestedAssignments === undefined
-      ? selectedAssignments
-      : requestedAssignments;
-    successorValues.assigned_to = requestedAssignments === undefined
-      ? selectedFields.includes('assignments')
-        ? assignmentPrimary(selectedChild, successorAssignments)
-        : assignmentPrimary(master, successorAssignments)
-      : requestedAssignments[0] ?? null;
-
+    const split = loadSplitSlot(database, master, forms, selectedBase, seriesZone);
+    const successorValues = successorSeriesValues(master, selectedBase, split.selectedResolved, changes, seriesZone);
+    const people = successorAssignmentState(database, master, split, assignments);
+    successorValues.assigned_to = people.assignedTo;
     assertValidEffectiveInterval(successorValues);
     assertSuccessorHasOccurrence(successorValues, seriesZone);
-    const futureChildren = children.filter((child) =>
-      !selectedChild || Number(child.id) !== Number(selectedChild.id));
-    // Die Folgeserie hat ihre eigene Uhr (ihr Start ist der des gewaehlten
-    // Vorkommens, ggf. geaendert): Einzelvorkommen und Ausnahmen, die zu ihr
-    // wandern, werden in DERSELBEN Transaktion auf sie umgeschluesselt (#2034).
-    const proposedRekey = slotRekeyer(master, successorValues, seriesZone);
-    const orphans = classifyOrphans(
-      futureChildren,
-      successorValues,
-      hasOutboundTarget(successorValues)
-        || hasConfiguredOutlookAutoSyncTarget(database, successorValues, successorAssignments),
-      seriesZone,
-      (child) => proposedRekey(child.recurrence_id) ?? child.recurrence_id,
-    );
-    const confirmationSupplied = confirmedOrphanCount !== undefined;
-    if ((orphans.length > 0 || confirmationSupplied)
-        && confirmedOrphanCount !== orphans.length) {
-      throw orphanConflict(orphans.length);
-    }
+    const orphans = confirmedSplitOrphans(database, master, split, successorValues, people.successor, {
+      seriesZone, confirmedOrphanCount,
+    });
     const orphanIds = new Set(orphans.map((child) => Number(child.id)));
-    const futureExceptions = database.prepare(`
-      SELECT exception_date FROM calendar_event_exceptions
-      WHERE event_id = ?
-      ORDER BY exception_date
-    `).all(master.id)
-      .filter((exception) => masterClock.keyOrder(exception.exception_date) >= forms.day);
-    const transferableExceptions = futureExceptions.filter((exception) =>
-      exception.exception_date !== forms.key
-      && !(exception.exception_date === forms.legacyKey && forms.legacyExclusive));
-
-    const inheritedDocumentId = !selectedFields.includes('attachment')
-      ? Number(master.attachment_document_id)
-      : null;
-    const inheritedDocumentExists = attachmentDocumentExists(database, inheritedDocumentId);
-    const detachedCloneRequests = detachedAttachmentCloneRequests(database, orphans, master);
-    const cloneRequests = [];
-    const successorInheritsDocument = createAttachment === undefined
-      && attachment === undefined
-      && inheritedDocumentExists;
-    if (successorInheritsDocument && typeof cloneAttachment !== 'function') {
-      cloneRequests.push({
-        owner: 'successor',
-        sourceDocumentId: inheritedDocumentId,
-        attachment: attachmentValues(master),
-      });
-    }
-    if (detachedCloneRequests.length > 0 && typeof cloneDetachedAttachment !== 'function') {
-      cloneRequests.push(...detachedCloneRequests);
-    }
-    if (cloneRequests.length > 0) {
-      throw new CalendarAttachmentCloneRequiredError(cloneRequests);
-    }
-    const claimedDocumentIds = new Set([
-      Number(master.attachment_document_id),
-      ...children.map((child) => Number(child.attachment_document_id)),
-    ].filter((documentId) => Number.isInteger(documentId) && documentId > 0));
-    const createdAttachment = typeof createAttachment === 'function'
-      ? createAttachment()
-      : attachment;
-    const clonedAttachment = createdAttachment === undefined && inheritedDocumentExists
-      ? independentAttachmentValues(
-          database,
-          cloneAttachment(inheritedDocumentId),
-          inheritedDocumentId,
-          claimedDocumentIds,
-        )
-      : undefined;
-    const successorAttachment = createdAttachment === undefined
-      ? selectedFields.includes('attachment')
-        ? attachmentValues(selectedChild)
-        : attachmentValues(clonedAttachment ?? master)
-      : attachmentValues(createdAttachment);
-    Object.assign(successorValues, successorAttachment);
+    const exceptions = splitExceptions(database, master, split.masterClock, forms);
+    const files = successorAttachmentPlan(database, master, split, orphans, {
+      attachment, createAttachment, cloneAttachment, cloneDetachedAttachment,
+    });
+    Object.assign(successorValues, files.successorAttachment);
 
     // Die Zone des Haushalts einmal je Vorgang, nicht je Kind: siehe die Regel
     // am Docblock von `reminderState()`.
@@ -504,7 +401,7 @@ export function splitSeries(database, {
     for (const child of orphans) {
       materializeDetachedChild(database, child, master, {
         cloneDetachedAttachment,
-        claimedDocumentIds,
+        claimedDocumentIds: files.claimedDocumentIds,
         tz: reminderZone,
         mayWidenAttachment,
       });
@@ -515,89 +412,376 @@ export function splitSeries(database, {
     const successorRow = database.prepare('SELECT * FROM calendar_events WHERE id = ?').get(successorId);
     const rekey = slotRekeyer(master, successorRow, seriesZone);
     const successorKey = (key) => rekey(key) ?? key;
-    replaceAssignments(database, successorId, successorAssignments);
-    const reminderSource = selectedFields.includes('reminders') ? selectedChild : master;
-    copyResolvedReminderState(database, {
-      sourceEventId: reminderSource.id,
-      targetEventId: successorId,
-      sourceAnchor: selectedFields.includes('reminders')
-        ? selectedResolved.start_datetime
-        : master.start_datetime,
-      targetAnchor: successorValues.start_datetime,
-      tz: reminderZone,
+    replaceAssignments(database, successorId, people.successor);
+    deriveSuccessorReminders(database, master, split, successorId, successorValues, {
+      requestedReminderOffsets, actorId, reminderZone,
     });
-    if (requestedReminderOffsets !== undefined) {
-      replaceReminders(
-        database,
-        successorId,
-        actorId,
-        successorValues.start_datetime,
-        canonicalOffsets(requestedReminderOffsets),
-        reminderZone,
-      );
-    }
-    fanOutEventReminders(database, successorId, master.created_by, { dropDerivedWhenOwn: true });
-    const insertException = database.prepare(`
-      INSERT OR IGNORE INTO calendar_event_exceptions (event_id, exception_date)
-      VALUES (?, ?)
-    `);
-    for (const exception of transferableExceptions) {
-      insertException.run(successorId, successorKey(exception.exception_date));
-    }
-    const removeException = database.prepare(`
-      DELETE FROM calendar_event_exceptions
-      WHERE event_id = ? AND exception_date = ?
-    `);
-    for (const exception of futureExceptions) removeException.run(master.id, exception.exception_date);
-    const reparent = database.prepare('UPDATE calendar_events SET recurrence_parent_id = ? WHERE id = ?');
-    const moving = children.filter((child) => !orphanIds.has(Number(child.id)));
-    for (const child of moving) reparent.run(successorId, child.id);
-    rekeyChildren(database, moving.map((child) => ({
-      id: child.id, from: child.recurrence_id, to: rekey(child.recurrence_id),
-    })));
+    moveSplitState(database, master, split.children, successorId, {
+      exceptions, orphanIds, rekey, successorKey,
+    });
 
     const successor = database.prepare('SELECT * FROM calendar_events WHERE id = ?').get(successorId);
     syncOwnedAttachmentAccess(
       database,
       successor.attachment_document_id,
       successor.visibility,
-      successorAssignments,
+      people.successor,
       mayWidenAttachment,
       {
         // Verglichen wird mit dem Publikum, dem das Dokument bisher folgte: dem
         // des Serientermins, wenn er den Anhang selbst trug, sonst dem des
         // Serienkopfs - eine geerbte Kopie folgt einem engeren Termin (Review #1443).
-        before: selectedFields.includes('attachment')
-          ? { visibility: selectedResolved.visibility, userIds: selectedAssignments }
+        before: split.selectedFields.includes('attachment')
+          ? { visibility: split.selectedResolved.visibility, userIds: people.selected }
           : { visibility: master.visibility, userIds: canonicalIds(assignmentIds(database, master.id)) },
-        attachmentSet: createdAttachment !== undefined,
+        attachmentSet: files.createdAttachment !== undefined,
       },
     );
-    for (const child of children) {
-      if (orphanIds.has(Number(child.id))) continue;
-      if (selectedChild && Number(child.id) === Number(selectedChild.id)) {
-        deleteEventReminders(database, [child.id]);
-        database.prepare('DELETE FROM calendar_events WHERE id = ?').run(child.id);
-        database.prepare(`
-          DELETE FROM calendar_event_exceptions
-          WHERE event_id = ? AND exception_date = ?
-        `).run(successorId, successorKey(forms.key));
-        continue;
-      }
-      refreshReparentedChild(
-        database,
-        { ...child, recurrence_parent_id: successorId, recurrence_id: successorKey(child.recurrence_id) },
-        resolvedById.get(Number(child.id)),
-        successor,
-        successorAssignments,
-        reminderZone,
-        mayWidenAttachment,
-      );
-    }
+    settleSplitChildren(database, split, successor, {
+      orphanIds, successorKey, successorAssignments: people.successor, reminderZone, mayWidenAttachment, forms,
+    });
     return {
       series: loadProjectedEvent(database, successorId),
       wholeSeries: false,
       orphanedOverrideCount: orphans.length,
     };
   });
+}
+
+/**
+ * @typedef {any} SplitConnection  Verbindung (better-sqlite3, in Tests node:sqlite); Zeilen bleiben ungetypt wie in core.js
+ * @typedef {any} SplitRow  Zeile aus calendar_events bzw. aufgeloestes Vorkommen (core.js typt sie nicht)
+ * @typedef {{
+ *   masterClock: any, children: SplitRow[], resolvedById: Map<number, SplitRow>,
+ *   selectedChild: SplitRow | undefined, selectedResolved: SplitRow, selectedFields: string[],
+ * }} SplitSlot
+ * @typedef {{ selected: number[], successor: number[], assignedTo: number | null }} SuccessorAssignments
+ * @typedef {{ futureExceptions: { exception_date: string }[], transferableExceptions: { exception_date: string }[] }} SplitExceptions
+ */
+
+/**
+ * Ab dem Schleifentag des gewaehlten Slots, nach Lage statt nach Text
+ * (#2034: zwei Schluesselformen in einer Serie): die Ersatzvorkommen, ihre
+ * aufgeloesten Werte und das des gewaehlten Slots.
+ *
+ * @param {SplitConnection} database
+ * @param {SplitRow} master
+ * @param {any} forms
+ * @param {SplitRow} selectedBase
+ * @param {string} seriesZone
+ * @returns {SplitSlot}
+ */
+function loadSplitSlot(database, master, forms, selectedBase, seriesZone) {
+  const masterClock = occurrenceClock(master, seriesZone);
+  const children = linkedChildren(database, master.id, forms.day, masterClock.keyOrder);
+  const resolvedById = new Map(children.map((row) => [
+    Number(row.id),
+    resolveOccurrence(database, row, master),
+  ]));
+  const selectedRow = findSlotChild(database, master.id, forms);
+  const selectedChild = selectedRow
+    ? children.find((row) => Number(row.id) === Number(selectedRow.id))
+    : undefined;
+  const selectedResolved = selectedChild
+    ? resolvedById.get(Number(selectedChild.id))
+    : selectedBase;
+  const selectedFields = selectedChild ? parseOverrideFields(selectedChild.overridden_fields) : [];
+  return { masterClock, children, resolvedById, selectedChild, selectedResolved, selectedFields };
+}
+
+/**
+ * Werte der Folgeserie: das gewaehlte Vorkommen mit den Aenderungen, die
+ * Ziele der Ausgaenge, die Regel (geaendert oder der Rest der alten) und
+ * ohne Verweis auf eine Elternserie.
+ *
+ * @param {SplitRow} master
+ * @param {SplitRow} selectedBase
+ * @param {SplitRow} selectedResolved
+ * @param {Record<string, any>} changes
+ * @param {string} seriesZone
+ * @returns {SplitRow}
+ */
+function successorSeriesValues(master, selectedBase, selectedResolved, changes, seriesZone) {
+  const successorValues = { ...selectedResolved };
+  for (const field of SCALAR_OVERRIDE_FIELDS) {
+    if (Object.hasOwn(changes, field)) successorValues[field] = normalizeScalar(field, changes[field]);
+  }
+  for (const field of [
+    'local_calendar_id',
+    'target_google_calendar_id',
+    'target_caldav_account_id',
+    'target_caldav_calendar_url',
+    'target_outlook_account_id',
+    'target_outlook_calendar_id',
+  ]) {
+    if (Object.hasOwn(changes, field)) successorValues[field] = changes[field] ?? null;
+  }
+  successorValues.recurrence_rule = Object.hasOwn(changes, 'recurrence_rule')
+    && changes.recurrence_rule !== master.recurrence_rule
+    ? changes.recurrence_rule
+    : remainingCountRule(master, selectedBase, seriesZone);
+  successorValues.recurrence_parent_id = null;
+  successorValues.recurrence_id = null;
+  successorValues.overridden_fields = null;
+  successorValues.created_by = master.created_by;
+  return successorValues;
+}
+
+/**
+ * @param {SplitConnection} database
+ * @param {SplitRow} master
+ * @param {SplitSlot} split
+ * @param {unknown[] | undefined} assignments
+ * @returns {SuccessorAssignments}
+ */
+function successorAssignmentState(database, master, { selectedChild, selectedFields }, assignments) {
+  const requestedAssignments = assignments === undefined ? undefined : orderedIds(assignments);
+  const selectedAssignments = selectedFields.includes('assignments')
+    ? canonicalIds(assignmentIds(database, selectedChild.id))
+    : canonicalIds(assignmentIds(database, master.id));
+  const successorAssignments = requestedAssignments === undefined
+    ? selectedAssignments
+    : requestedAssignments;
+  const assignedTo = requestedAssignments === undefined
+    ? selectedFields.includes('assignments')
+      ? assignmentPrimary(selectedChild, successorAssignments)
+      : assignmentPrimary(master, successorAssignments)
+    : requestedAssignments[0] ?? null;
+  return { selected: selectedAssignments, successor: successorAssignments, assignedTo };
+}
+
+/**
+ * Spaetere Ersatzvorkommen, die in der Folgeserie keinen Slot mehr haetten.
+ * Ihre Zahl muss der Aufrufer bestaetigt haben, sonst Konflikt.
+ *
+ * @param {SplitConnection} database
+ * @param {SplitRow} master
+ * @param {SplitSlot} split
+ * @param {SplitRow} successorValues
+ * @param {number[]} successorAssignments
+ * @param {{ seriesZone: string, confirmedOrphanCount: number | undefined }} options
+ * @returns {SplitRow[]}
+ */
+function confirmedSplitOrphans(database, master, { children, selectedChild }, successorValues, successorAssignments, {
+  seriesZone, confirmedOrphanCount,
+}) {
+  const futureChildren = children.filter((child) =>
+    !selectedChild || Number(child.id) !== Number(selectedChild.id));
+  // Die Folgeserie hat ihre eigene Uhr (ihr Start ist der des gewaehlten
+  // Vorkommens, ggf. geaendert): Einzelvorkommen und Ausnahmen, die zu ihr
+  // wandern, werden in DERSELBEN Transaktion auf sie umgeschluesselt (#2034).
+  const proposedRekey = slotRekeyer(master, successorValues, seriesZone);
+  const orphans = classifyOrphans(
+    futureChildren,
+    successorValues,
+    hasOutboundTarget(successorValues)
+      || hasConfiguredOutlookAutoSyncTarget(database, successorValues, successorAssignments),
+    seriesZone,
+    (child) => proposedRekey(child.recurrence_id) ?? child.recurrence_id,
+  );
+  const confirmationSupplied = confirmedOrphanCount !== undefined;
+  if ((orphans.length > 0 || confirmationSupplied)
+      && confirmedOrphanCount !== orphans.length) {
+    throw orphanConflict(orphans.length);
+  }
+  return orphans;
+}
+
+/**
+ * Ausnahmen ab dem Schleifentag; die des gewaehlten Slots (und eine alte, nur
+ * ihm gehoerende) wandern nicht mit.
+ *
+ * @param {SplitConnection} database
+ * @param {SplitRow} master
+ * @param {any} masterClock
+ * @param {any} forms
+ * @returns {SplitExceptions}
+ */
+function splitExceptions(database, master, masterClock, forms) {
+  const futureExceptions = database.prepare(`
+    SELECT exception_date FROM calendar_event_exceptions
+    WHERE event_id = ?
+    ORDER BY exception_date
+  `).all(master.id)
+    .filter((exception) => masterClock.keyOrder(exception.exception_date) >= forms.day);
+  const transferableExceptions = futureExceptions.filter((exception) =>
+    exception.exception_date !== forms.key
+    && !(exception.exception_date === forms.legacyKey && forms.legacyExclusive));
+  return { futureExceptions, transferableExceptions };
+}
+
+/**
+ * Anhang der Folgeserie. Fehlt ein noetiger Klon-Rueckruf, wirft der Schritt
+ * `CalendarAttachmentCloneRequiredError`, bevor irgendetwas geschrieben ist;
+ * sonst ruft er `createAttachment()` und ggf. `cloneAttachment()` je einmal.
+ *
+ * @param {SplitConnection} database
+ * @param {SplitRow} master
+ * @param {SplitSlot} split
+ * @param {SplitRow[]} orphans
+ * @param {{
+ *   attachment: SplitRow | undefined, createAttachment: (() => SplitRow | undefined) | undefined,
+ *   cloneAttachment: any, cloneDetachedAttachment: unknown,
+ * }} options
+ */
+function successorAttachmentPlan(database, master, { children, selectedChild, selectedFields }, orphans, {
+  attachment, createAttachment, cloneAttachment, cloneDetachedAttachment,
+}) {
+  const inheritedDocumentId = !selectedFields.includes('attachment')
+    ? Number(master.attachment_document_id)
+    : null;
+  const inheritedDocumentExists = attachmentDocumentExists(database, inheritedDocumentId);
+  const detachedCloneRequests = detachedAttachmentCloneRequests(database, orphans, master);
+  const cloneRequests = [];
+  const successorInheritsDocument = createAttachment === undefined
+    && attachment === undefined
+    && inheritedDocumentExists;
+  if (successorInheritsDocument && typeof cloneAttachment !== 'function') {
+    cloneRequests.push({
+      owner: 'successor',
+      sourceDocumentId: inheritedDocumentId,
+      attachment: attachmentValues(master),
+    });
+  }
+  if (detachedCloneRequests.length > 0 && typeof cloneDetachedAttachment !== 'function') {
+    cloneRequests.push(...detachedCloneRequests);
+  }
+  if (cloneRequests.length > 0) {
+    throw new CalendarAttachmentCloneRequiredError(cloneRequests);
+  }
+  const claimedDocumentIds = new Set([
+    Number(master.attachment_document_id),
+    ...children.map((child) => Number(child.attachment_document_id)),
+  ].filter((documentId) => Number.isInteger(documentId) && documentId > 0));
+  const createdAttachment = typeof createAttachment === 'function'
+    ? createAttachment()
+    : attachment;
+  const clonedAttachment = createdAttachment === undefined && inheritedDocumentExists
+    ? independentAttachmentValues(
+        database,
+        cloneAttachment(inheritedDocumentId),
+        inheritedDocumentId,
+        claimedDocumentIds,
+      )
+    : undefined;
+  const successorAttachment = createdAttachment === undefined
+    ? selectedFields.includes('attachment')
+      ? attachmentValues(selectedChild)
+      : attachmentValues(clonedAttachment ?? master)
+    : attachmentValues(createdAttachment);
+  return { claimedDocumentIds, createdAttachment, successorAttachment };
+}
+
+/**
+ * Erinnerungen der Folgeserie: der aufgeloeste Zustand des gewaehlten
+ * Vorkommens (oder der Serie), angefragte Abstaende ersetzen ihn, dann die
+ * Verteilung an die Empfaenger.
+ *
+ * @param {SplitConnection} database
+ * @param {SplitRow} master
+ * @param {SplitSlot} split
+ * @param {number} successorId
+ * @param {SplitRow} successorValues
+ * @param {{ requestedReminderOffsets: unknown[] | undefined, actorId: number, reminderZone: string }} options
+ */
+function deriveSuccessorReminders(database, master, { selectedChild, selectedResolved, selectedFields }, successorId, successorValues, {
+  requestedReminderOffsets, actorId, reminderZone,
+}) {
+  const reminderSource = selectedFields.includes('reminders') ? selectedChild : master;
+  copyResolvedReminderState(database, {
+    sourceEventId: reminderSource.id,
+    targetEventId: successorId,
+    sourceAnchor: selectedFields.includes('reminders')
+      ? selectedResolved.start_datetime
+      : master.start_datetime,
+    targetAnchor: successorValues.start_datetime,
+    tz: reminderZone,
+  });
+  if (requestedReminderOffsets !== undefined) {
+    replaceReminders(
+      database,
+      successorId,
+      actorId,
+      successorValues.start_datetime,
+      canonicalOffsets(requestedReminderOffsets),
+      reminderZone,
+    );
+  }
+  fanOutEventReminders(database, successorId, master.created_by, { dropDerivedWhenOwn: true });
+}
+
+/**
+ * Ausnahmen wandern umgeschluesselt zur Folgeserie und fallen bei der alten;
+ * die nicht verwaisten Ersatzvorkommen haengen danach an der Folgeserie.
+ *
+ * @param {SplitConnection} database
+ * @param {SplitRow} master
+ * @param {SplitRow[]} children
+ * @param {number} successorId
+ * @param {{
+ *   exceptions: SplitExceptions, orphanIds: Set<number>,
+ *   rekey: (key: string) => string | null | undefined, successorKey: (key: string) => string,
+ * }} options
+ */
+function moveSplitState(database, master, children, successorId, {
+  exceptions, orphanIds, rekey, successorKey,
+}) {
+  const insertException = database.prepare(`
+    INSERT OR IGNORE INTO calendar_event_exceptions (event_id, exception_date)
+    VALUES (?, ?)
+  `);
+  for (const exception of exceptions.transferableExceptions) {
+    insertException.run(successorId, successorKey(exception.exception_date));
+  }
+  const removeException = database.prepare(`
+    DELETE FROM calendar_event_exceptions
+    WHERE event_id = ? AND exception_date = ?
+  `);
+  for (const exception of exceptions.futureExceptions) removeException.run(master.id, exception.exception_date);
+  const reparent = database.prepare('UPDATE calendar_events SET recurrence_parent_id = ? WHERE id = ?');
+  const moving = children.filter((child) => !orphanIds.has(Number(child.id)));
+  for (const child of moving) reparent.run(successorId, child.id);
+  rekeyChildren(database, moving.map((child) => ({
+    id: child.id, from: child.recurrence_id, to: rekey(child.recurrence_id),
+  })));
+}
+
+/**
+ * Der Ersatz des gewaehlten Slots geht in der Folgeserie auf (Zeile und ihre
+ * Ausnahme fallen); jedes andere umgehaengte Kind wird gegen die Folgeserie
+ * neu aufgeloest.
+ *
+ * @param {SplitConnection} database
+ * @param {SplitSlot} split
+ * @param {SplitRow} successor
+ * @param {{
+ *   orphanIds: Set<number>, successorKey: (key: string) => string, successorAssignments: number[],
+ *   reminderZone: string, mayWidenAttachment: () => boolean, forms: any,
+ * }} options
+ */
+function settleSplitChildren(database, { children, selectedChild, resolvedById }, successor, {
+  orphanIds, successorKey, successorAssignments, reminderZone, mayWidenAttachment, forms,
+}) {
+  const successorId = successor.id;
+  for (const child of children) {
+    if (orphanIds.has(Number(child.id))) continue;
+    if (selectedChild && Number(child.id) === Number(selectedChild.id)) {
+      deleteEventReminders(database, [child.id]);
+      database.prepare('DELETE FROM calendar_events WHERE id = ?').run(child.id);
+      database.prepare(`
+        DELETE FROM calendar_event_exceptions
+        WHERE event_id = ? AND exception_date = ?
+      `).run(successorId, successorKey(forms.key));
+      continue;
+    }
+    refreshReparentedChild(
+      database,
+      { ...child, recurrence_parent_id: successorId, recurrence_id: successorKey(child.recurrence_id) },
+      resolvedById.get(Number(child.id)),
+      successor,
+      successorAssignments,
+      reminderZone,
+      mayWidenAttachment,
+    );
+  }
 }
