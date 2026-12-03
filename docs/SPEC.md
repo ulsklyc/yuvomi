@@ -1326,7 +1326,7 @@ occurrence key at all `400 malformed_recurrence_id`. Until then any well-formed 
 unchecked. A change of a series' clock through `PUT /calendar/:id` (start time, `tzid`) and a change
 of the household time zone rewrite the exact keys of its exceptions and linked replacements in the
 same transaction (`rekeySeriesAfterUpdate()`, `rekeyForHouseholdZoneChange()` in
-`server/services/calendar-occurrence-overrides.js`), so each keeps its occurrence.
+`server/services/calendar-occurrence-overrides/series.js`), so each keeps its occurrence.
 
 **The clock-change day (#2034, v2.79.0).** A series with a `tzid` keeps the local time of every
 occurrence also on the day the clocks change, in the expansion and in imported ICS

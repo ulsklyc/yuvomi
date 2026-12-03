@@ -129,7 +129,7 @@ function deletedFirstOccurrenceStart(database, eventId) {
 
   // Ein reines Datum zaehlt als 09:00 Ortszeit, derselbe Anker wie beim
   // Rechnen der Vorlaeufe (reminderAnchorInstantMs in
-  // calendar-occurrence-overrides.js).
+  // calendar-occurrence-overrides/write.js).
   const start = String(first.start_datetime);
   const ms = storedToInstantMsPrecise(start.includes('T') ? start : `${start}T09:00:00`, householdTimeZone(database));
   return ms === null ? null : remindAtCompareKey(ms);
