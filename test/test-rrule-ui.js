@@ -815,7 +815,6 @@ test('ohne Startdatum wird kein Tag erfunden (#1607)', () => {
 });
 
 test('der Kalender meldet JEDE Startaenderung an die Wochentags-Vorauswahl (#1607)', async () => {
-  const { readFileSync } = await import('node:fs');
   const quelle = pageSource('calendar');
   for (const feld of ['#modal-start-date', '#modal-allday-start']) {
     // assert.ok statt assert.match: ein Fehlschlag druckte sonst die ganze Datei.

@@ -6276,7 +6276,6 @@ test('am Display bietet das Filterblatt „Mir zugewiesen" nicht an (#1808)', ()
 // jede Zelle eingeklappt EINEN Eintrag plus „+n"; Zahl und Beschriftung
 // klappen die Zeile auf (gemessen: Band 105 -> 56px, Raster ab y=218).
 test('Woche mobil: Ganztaegiges als EINE Zeile plus „+n", aufklappbar (Critique 2026-10-16)', () => {
-  const src = calendarSource();
   // renderWeekView stands alone in views/week.ts; chronological() moved to time-text.ts.
   const weekPart = calendarSource('views/week.ts');
   const week = weekPart.slice(weekPart.indexOf('function renderWeekView(container)'), weekPart.indexOf('function chronological(items)'));

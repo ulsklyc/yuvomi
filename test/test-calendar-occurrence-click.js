@@ -21,7 +21,6 @@
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import { pageSource } from './page-files.js';
 
 globalThis.window = globalThis.window ?? {};

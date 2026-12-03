@@ -19,7 +19,6 @@
  * Ausführen: node --loader ./test/test-browser-loader.mjs test/test-waste-calendar.js
  */
 
-import { readFileSync } from 'node:fs';
 import { installMiniDom } from './mini-dom.js';
 import { calendarSource } from './page-files.js';
 const { __test: calendarHelpers } = await import('../public/pages/calendar/index.ts');

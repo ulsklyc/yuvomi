@@ -332,7 +332,6 @@ test('the manager names an invalid name, a changed order and an export only an a
 
 test('renaming a calendar has the same length limit as creating one (#1909)', async () => {
   // Seit R24 (E6) benennt EIN Blatt beim Anlegen und Bearbeiten - mit einem Feld.
-  const { readFileSync } = await import('node:fs');
   const src = pageSource('calendar');
   const sheet = src.slice(src.indexOf('function localCalendarSheet('), src.indexOf('\n}\n', src.indexOf('function localCalendarSheet(')));
   assert.match(sheet, /<input class="form-input" id="local-calendar-name" maxlength="80" required/);
