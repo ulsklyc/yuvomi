@@ -1506,6 +1506,11 @@ test('restoring owned fields to series defaults removes child reminder rows', ()
     SELECT COUNT(*) AS count FROM reminders
     WHERE entity_type = 'event' AND entity_id = ?
   `).get(childId).count, 0);
+  // Faellt der Ersatz erst ueber die Erinnerungen auf die Serie zurueck, geht
+  // seine EXDATE mit - sonst bliebe der Slot ohne Vorkommen.
+  assert.equal(database.prepare(
+    'SELECT COUNT(*) AS count FROM calendar_event_exceptions WHERE event_id = ?'
+  ).get(seriesId).count, 0);
 });
 
 test('occurrence reminder ownership keeps inherited assignment projection and fanout', () => {
