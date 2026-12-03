@@ -1220,10 +1220,10 @@ test('openEventModal() riegelt ALLE Anlegewege an einer Stelle ab', () => {
 test('requestDeleteEvent() riegelt alle drei Serien-Löschwege ab', () => {
   // Seit R23 (D5) fragt der Riegel je Termin: mayChangeEvent() schliesst
   // readOnly() ein und sperrt dazu fremde Termine ohne `calendar_edit_others`.
-  const fn = CAL_CODE.slice(CAL_CODE.indexOf('async function requestDeleteEvent(event) {'));
+  const fn = CAL_CODE.slice(CAL_CODE.indexOf('async function requestDeleteEvent(event: DeletableEvent | null) {'));
   const riegel = fn.indexOf('if (!mayChangeEvent(event)) return;');
   assert.ok(riegel > -1 && riegel < 400);
-  assert.match(CAL_CODE, /function mayChangeEvent\(ev\) \{\s*if \(readOnly\(\) \|\| !ev\) return false;/);
+  assert.match(CAL_CODE, /function mayChangeEvent\(ev: CalendarEvent \| null \| undefined\): boolean \{\s*if \(readOnly\(\) \|\| !ev\) return false;/);
 });
 
 test('Kalender: FAB und der Leerzustands-CTA der Agenda hängen an readOnly()', () => {
@@ -1243,7 +1243,7 @@ test('Kalender: FAB und der Leerzustands-CTA der Agenda hängen an readOnly()', 
 
 test('Kalender-Detailansicht: Löschen, Zurücksetzen und Bearbeiten fallen weg, die Karte bleibt', () => {
   // `locked` = !mayChangeEvent(ev): Nur-lesen ODER fremder Termin ohne Recht (R23).
-  assert.match(CAL_CODE, /const locked = !mayChangeEvent\(ev\);\s*const actions = locked \? \[\] : \[\{\s*id: 'detail-delete'/,
+  assert.match(CAL_CODE, /const locked = !mayChangeEvent\(ev\);\s*const actions: DetailAction\[\] = locked \? \[\] : \[\{\s*id: 'detail-delete'/,
     'die Fußzeile fängt bei Nur-lesen leer an');
   assert.match(CAL_CODE, /ev\.external_source === 'ics' && ev\.user_modified === 1 && !locked/,
     'auch das Zurücksetzen eines ICS-Termins ist ein Schreibvorgang');

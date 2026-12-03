@@ -619,7 +619,7 @@ test('a local series without occurrence authority confirms edit and delete as wh
   const restrictedBranch = deleteBody.slice(deleteBody.indexOf('!canEditCalendarOccurrence('));
   assert.match(
     restrictedBranch,
-    /if\s*\(\s*await\s+confirmLocalWholeSeriesDelete\(event\)\s*\)\s*await\s+deleteEvent\(event\)/,
+    /if\s*\(\s*await\s+confirmLocalWholeSeriesDelete\(event!\)\s*\)\s*await\s+deleteEvent\(event!\)/,
     'restricted local series deletion is not conditional on the whole-series confirmation',
   );
 
@@ -627,7 +627,7 @@ test('a local series without occurrence authority confirms edit and delete as wh
   const saveEnd = calendarSrc.indexOf('\n}', saveStart);
   const saveBody = calendarSrc.slice(saveStart, saveEnd);
   assert.match(saveBody, /requiresWholeSeriesConfirmation\(event\)/);
-  assert.match(saveBody, /await\s+confirmLocalWholeSeriesEdit\(event\)/);
+  assert.match(saveBody, /await\s+confirmLocalWholeSeriesEdit\(event!\)/);
 
   const renderStart = calendarSrc.indexOf('function buildEventModalContent(');
   const renderEnd = calendarSrc.indexOf('\n}', renderStart);
@@ -710,7 +710,7 @@ test('Gruende eines abgelehnten Vorkommens haben einen Satz in allen Locales (#2
   assert.match(page, /'invalid_recurrence_id'\) return t\('calendar\.occurrenceGoneError'\)/);
   assert.match(page, /'malformed_recurrence_id'\) return t\('calendar\.occurrenceMalformedError'\)/);
   // Seit #1909 fragt auch das Loeschen eines ganzen Termins: seine Serie kann weg sein.
-  assert.equal((page.match(/occurrenceErrorMessage\(err\) \?\?/g) ?? []).length, 4, 'Speichern und die drei Loeschwege');
+  assert.equal((page.match(/occurrenceErrorMessage\(err(?: as ApiErrorLike)?\) \?\?/g) ?? []).length, 4, 'Speichern und die drei Loeschwege');
   const dir = new URL('../public/locales/', import.meta.url);
   for (const file of readdirSync(dir).filter((name) => name.endsWith('.json'))) {
     const cal = JSON.parse(readFileSync(new URL(file, dir), 'utf-8')).calendar;
