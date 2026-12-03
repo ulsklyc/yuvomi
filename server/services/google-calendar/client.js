@@ -275,12 +275,6 @@ export async function ensureAccessToken(calendar) {
   if (typeof auth?.getAccessToken === 'function') await auth.getAccessToken();
 }
 
-// --------------------------------------------------------
-// Ausgehende Löschungen und Änderungen (Issue #593)
-// Vormerkung, Versuchslimit und Fehlereinordnung sind providerunabhängig und
-// liegen unter calendar-outbound/; hier steht nur die Google-Ausführung.
-// --------------------------------------------------------
-
 /**
  * Kalender-Metadaten (Rolle, Zeitzone, Name, Farbe) einmal je Sync-Lauf holen.
  * Inbound braucht Name/Farbe, Outbound Rolle/Zeitzone - beides steckt in
@@ -322,6 +316,10 @@ const metaFailures = new WeakMap();
 export function metaFailure(cache, calendarId) {
   return metaFailures.get(cache)?.get(calendarId) ?? null;
 }
+
+// --------------------------------------------------------
+// Kalenderauswahl (Mehrkalender, Issue #237)
+// --------------------------------------------------------
 
 /** Alle bekannten Kalenderauswahl-Zeilen. */
 export function listSelection() {
@@ -692,6 +690,10 @@ export function disconnect({ deleteEvents = false } = {}) {
   });
 }
 
+// --------------------------------------------------------
+// Helfer: Event-Farbpalette (colorId → Hex)
+// --------------------------------------------------------
+
 // Die Event-Palette ist praktisch statisch — modul-weit cachen, damit nicht jeder
 // Sync (u. U. alle paar Minuten) einen colors.get-Roundtrip auslöst.
 let _eventColorCache = null; // { map: Record<string,string>, ts: number }
@@ -725,7 +727,3 @@ export async function fetchEventColorMap(calendar) {
     return _eventColorCache?.map || {};
   }
 }
-
-// --------------------------------------------------------
-// Helfer: Google-Event in lokale DB upserten
-// --------------------------------------------------------

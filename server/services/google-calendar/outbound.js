@@ -18,6 +18,12 @@ import {
 
 const log = createLogger('Google');
 
+// --------------------------------------------------------
+// Ausgehende Löschungen und Änderungen (Issue #593)
+// Vormerkung, Versuchslimit und Fehlereinordnung sind providerunabhängig und
+// liegen unter calendar-outbound/; hier steht nur die Google-Ausführung.
+// --------------------------------------------------------
+
 /**
  * Kalender, in dem das Event bei Google tatsächlich liegt - aufgelöst über
  * calendar_ref_id, das Inbound wie Outbound-Push setzen. null, wenn unbekannt.
@@ -333,10 +339,6 @@ async function runFlushWith(createCalendar, hasDeletions, hasUpdates, hasUploads
   }
   return { deleted, updated };
 }
-
-// --------------------------------------------------------
-// Kalenderauswahl (Mehrkalender, Issue #237)
-// --------------------------------------------------------
 
 /**
  * Lädt die lokalen Termine mit Google-Ziel hoch. EINE Schleife für den

@@ -34,7 +34,7 @@ export function localAllDayEndToExclusive(dateStr) {
 }
 
 // --------------------------------------------------------
-// Helfer: Event-Farbpalette (colorId → Hex)
+// Helfer: Google-Event in lokale DB upserten
 // --------------------------------------------------------
 
 /**
