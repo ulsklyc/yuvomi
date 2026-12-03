@@ -75,8 +75,8 @@ test('erzeugt pending-Log für fällige Dose und fan-outet Web Push + Kanal', as
   seedSchedule(db, med, { time: '08:00' }); // 08:00 <= 09:00 → fällig
   const m = makeMocks();
 
-  const res = await processDueMedications({
-    database: db, now: MONDAY_0900,
+  const res = await processDueMedications(db, {
+    now: MONDAY_0900,
     pushService: m.pushService, channelStore: m.channelStore, providers: m.providers,
   });
 
@@ -103,10 +103,10 @@ test('ist idempotent: zweiter Lauf erzeugt keinen zweiten Log, kein erneuter Fan
   const med = seedMed(db, user);
   seedSchedule(db, med, { time: '08:00' });
   const m1 = makeMocks();
-  await processDueMedications({ database: db, now: MONDAY_0900, ...m1 });
+  await processDueMedications(db, { now: MONDAY_0900, ...m1 });
 
   const m2 = makeMocks();
-  const res2 = await processDueMedications({ database: db, now: MONDAY_0900, ...m2 });
+  const res2 = await processDueMedications(db, { now: MONDAY_0900, ...m2 });
 
   assert.equal(res2.due, 1);
   assert.equal(res2.created, 0);
@@ -123,7 +123,7 @@ test('noch nicht fällige Zeitfenster (später am Tag) werden übersprungen', as
   seedSchedule(db, med, { time: '22:00' }); // 22:00 > 09:00 → nicht fällig
   const m = makeMocks();
 
-  const res = await processDueMedications({ database: db, now: MONDAY_0900, ...m });
+  const res = await processDueMedications(db, { now: MONDAY_0900, ...m });
   assert.equal(res.due, 0);
   assert.equal(res.created, 0);
   assert.equal(db.prepare('SELECT COUNT(*) AS c FROM medication_logs').get().c, 0);
@@ -136,7 +136,7 @@ test('days_mask filtert Wochentage (Dienstag-Plan an einem Montag)', async () =>
   seedSchedule(db, med, { time: '08:00', daysMask: 1 << 1 }); // nur Dienstag
   const m = makeMocks();
 
-  const res = await processDueMedications({ database: db, now: MONDAY_0900, ...m });
+  const res = await processDueMedications(db, { now: MONDAY_0900, ...m });
   assert.equal(res.due, 0);
   assert.equal(db.prepare('SELECT COUNT(*) AS c FROM medication_logs').get().c, 0);
 });
@@ -152,7 +152,7 @@ test('inaktive Medikamente/Pläne und Start-/End-Grenzen', async () => {
   seedSchedule(db, med, { time: '08:00', endDate: '2026-06-10' });     // schon beendet
   const m = makeMocks();
 
-  const res = await processDueMedications({ database: db, now: MONDAY_0900, ...m });
+  const res = await processDueMedications(db, { now: MONDAY_0900, ...m });
   assert.equal(res.created, 0);
   assert.equal(db.prepare('SELECT COUNT(*) AS c FROM medication_logs').get().c, 0);
 });
@@ -165,7 +165,7 @@ test('kein Push-Abo: Fan-out zählt nur zugestellte Kanäle', async () => {
   const m = makeMocks();
   m.pushService = { async sendPushToUser() { return 0; } }; // kein aktives Abo
 
-  const res = await processDueMedications({ database: db, now: MONDAY_0900, ...m });
+  const res = await processDueMedications(db, { now: MONDAY_0900, ...m });
   assert.equal(res.notified, 1);
   assert.equal(res.sent, 1); // nur der Gotify-Kanal
 });
@@ -197,7 +197,7 @@ test('Betreuer bekommen die Erinnerung mit dem Namen der betreuten Person, die P
   const m = makeMocks();
   m.channelStore = makeRecordingChannelStore();
 
-  const res = await processDueMedications({ database: db, now: MONDAY_0900, ...m });
+  const res = await processDueMedications(db, { now: MONDAY_0900, ...m });
 
   assert.equal(res.created, 1);
   assert.equal(res.notified, 1, 'notified zaehlt Dosen, nicht Empfaenger');
@@ -235,7 +235,7 @@ test('zwei Betreuer bekommen die Erinnerung in der Reihenfolge ihrer IDs, nicht 
   const m = makeMocks();
   const store = makeRecordingChannelStore();
 
-  await processDueMedications({ database: db, now: MONDAY_0900, ...m, channelStore: store });
+  await processDueMedications(db, { now: MONDAY_0900, ...m, channelStore: store });
 
   assert.deepEqual(
     m.pushed.map((p) => [p.userId, p.payload.body]),
@@ -254,7 +254,7 @@ test('eine Betreuung fuer eine ANDERE Person loest keine Erinnerung aus', async 
   seedSchedule(db, med, { time: '08:00' });
   const m = makeMocks();
 
-  await processDueMedications({ database: db, now: MONDAY_0900, ...m });
+  await processDueMedications(db, { now: MONDAY_0900, ...m });
 
   assert.deepEqual(m.pushed.map((p) => p.userId), [anna]);
 });
@@ -268,7 +268,7 @@ test('ohne Medikamentennamen traegt die Betreuer-Erinnerung Name und Fallback-Ru
   seedSchedule(db, med, { time: '08:00' });
   const m = makeMocks();
 
-  await processDueMedications({ database: db, now: MONDAY_0900, ...m });
+  await processDueMedications(db, { now: MONDAY_0900, ...m });
 
   assert.equal(m.pushed[0].payload.body, 'Medication reminder');
   assert.equal(m.pushed[1].payload.body, 'anna: Medication reminder');
@@ -302,7 +302,7 @@ function setHouseholdZone(db, zone) {
 
 async function runAt(db, iso) {
   const m = makeMocks();
-  const res = await processDueMedications({ database: db, now: new Date(iso), ...m });
+  const res = await processDueMedications(db, { now: new Date(iso), ...m });
   const logs = db.prepare('SELECT scheduled_at FROM medication_logs ORDER BY id').all().map((r) => r.scheduled_at);
   return { res, logs };
 }
@@ -389,8 +389,8 @@ test('Health abgeschaltet: der Lauf legt keine Dosis an und meldet nichts, auch 
   setDisabledModules(db, ['health']);
   const m = makeMocks();
 
-  const res = await processDueMedications({
-    database: db, now: NOON,
+  const res = await processDueMedications(db, {
+    now: NOON,
     pushService: m.pushService, channelStore: m.channelStore, providers: m.providers,
   });
 
@@ -409,8 +409,8 @@ test('Health abgeschaltet: ein anderes abgeschaltetes Modul haelt den Lauf nicht
   setDisabledModules(db, ['budget', 'inventory']);
   const m = makeMocks();
 
-  const res = await processDueMedications({
-    database: db, now: NOON,
+  const res = await processDueMedications(db, {
+    now: NOON,
     pushService: m.pushService, channelStore: m.channelStore, providers: m.providers,
   });
 
@@ -430,8 +430,8 @@ test('Health wieder eingeschaltet: nur die Dosen von HEUTE kommen, die Tage dazw
   // Tag 1: abgeschaltet, beide Zeitpunkte verstreichen ohne Spur.
   setDisabledModules(db, ['health']);
   const off = makeMocks();
-  await processDueMedications({
-    database: db, now: NOON,
+  await processDueMedications(db, {
+    now: NOON,
     pushService: off.pushService, channelStore: off.channelStore, providers: off.providers,
   });
   assert.equal(off.pushed.length, 0);
@@ -439,8 +439,8 @@ test('Health wieder eingeschaltet: nur die Dosen von HEUTE kommen, die Tage dazw
   // Tag 2: wieder an. Faellig sind die zwei von heute, nicht die vier seit gestern.
   setDisabledModules(db, []);
   const on = makeMocks();
-  const res = await processDueMedications({
-    database: db, now: NEXT_DAY_NOON,
+  const res = await processDueMedications(db, {
+    now: NEXT_DAY_NOON,
     pushService: on.pushService, channelStore: on.channelStore, providers: on.providers,
   });
 
@@ -480,7 +480,7 @@ function delivered(m) {
 async function runCareCase(db) {
   const m = makeMocks();
   m.channelStore = makeRecordingChannelStore();
-  const res = await processDueMedications({ database: db, now: MONDAY_0900, ...m });
+  const res = await processDueMedications(db, { now: MONDAY_0900, ...m });
   return { res, m };
 }
 
@@ -622,7 +622,7 @@ test('ein Haushaltskanal bekommt keine Medikamenten-Erinnerung, auch nicht fuer 
   });
   const { pushService, providers, channelSent, pushed } = makeMocks();
 
-  await processDueMedications({ database: db, now: MONDAY_0900, pushService, providers: { ntfy: providers.gotify } });
+  await processDueMedications(db, { now: MONDAY_0900, pushService, providers: { ntfy: providers.gotify } });
 
   assert.deepEqual(channelSent.map((s) => s.payload.body), [], 'der Haushaltskanal hoerte von einem Medikament');
   assert.deepEqual(pushed.map((p) => p.payload.body).sort(), ['Sertraline', 'Vitamin D'], 'Push bleibt der Weg');
@@ -640,7 +640,7 @@ test('ein eigener Kanal (scope user) bekommt die Erinnerung, der Haushaltskanal 
   store.createChannel({ provider: 'ntfy', name: 'Ben', enabled: true, scope: 'user', userId: other, config, secrets: {} });
   const { pushService, providers, channelSent } = makeMocks();
 
-  await processDueMedications({ database: db, now: MONDAY_0900, pushService, providers: { ntfy: providers.gotify } });
+  await processDueMedications(db, { now: MONDAY_0900, pushService, providers: { ntfy: providers.gotify } });
 
   assert.deepEqual(channelSent.map((s) => [s.channel.name, s.payload.body]), [['Alice', 'Vitamin D']]);
   assert.equal(channelSent[0].channel.id, own.id);
@@ -664,7 +664,7 @@ test('ein entfernter Betreuer bekommt nichts mehr, weder per Push noch ueber ein
   assert.equal(removeUser(db, parent).outcome, 'deactivated');
   const { pushService, providers, channelSent, pushed } = makeMocks();
 
-  await processDueMedications({ database: db, now: MONDAY_0900, pushService, providers: { ntfy: providers.gotify } });
+  await processDueMedications(db, { now: MONDAY_0900, pushService, providers: { ntfy: providers.gotify } });
 
   assert.deepEqual({
     push: pushed.map((p) => [p.userId, p.payload.body]),
@@ -714,8 +714,8 @@ test('ohne fetchImpl geht die Erinnerung an den eigenen Kanal ueber den SSRF-Sch
     const db = buildTestDb();
     const user = seedUser(db, 'alice');
     seedSchedule(db, seedMed(db, user), { time: '08:00' });
-    const run = await processDueMedications({
-      database: db, now: MONDAY_0900,
+    const run = await processDueMedications(db, {
+      now: MONDAY_0900,
       // Push reaches nobody, so `sent` counts the channel alone.
       pushService: { async sendPushToUser() { return 0; } },
       channelStore: {

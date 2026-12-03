@@ -1,10 +1,9 @@
 /**
  * Modul: Notification-Orchestrator
  * Zweck: Reminder an Web Push und externe Notification-Channels fan-outen und Delivery-State pflegen.
- * Abhaengigkeiten: server/db.js, push.js, notification-channels.js, channel-delivery.js
+ * Abhaengigkeiten: push.js, notification-channels.js, channel-delivery.js
  */
 import { createLogger } from '../logger.js';
-import * as dbModule from '../db.js';
 import { activeAccountSql } from './account-state.js';
 import { pushService as defaultPushService } from './push.js';
 import { createNotificationChannelStore } from './notification-channels.js';
@@ -729,21 +728,20 @@ function planReminderTargets(activeDb, store, reminder) {
 }
 
 /**
+ * @param {any} activeDb - the connection of the run, read once at its entry (S-E3)
  * @param {{
- *   database?: any, pushService?: typeof defaultPushService, channelStore?: any,
+ *   pushService?: typeof defaultPushService, channelStore?: any,
  *   providers?: typeof defaultProviders, now?: Date, fetchImpl?: Function,
  * }} [opts] - `fetchImpl` is for tests; without it the delivery takes the SSRF-guarded
  *   fetch that channel-delivery.js sets as the default for every sender.
  */
-export async function processDueNotifications({
-  database,
+export async function processDueNotifications(activeDb, {
   pushService = defaultPushService,
   channelStore,
   providers = defaultProviders,
   now = new Date(),
   fetchImpl,
 } = {}) {
-  const activeDb = database || dbModule.get();
   const nowIso = iso(now);
   const store = channelStore || createNotificationChannelStore({ db: activeDb });
 

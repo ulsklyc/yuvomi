@@ -3,19 +3,31 @@
  * Zweck: Kompatibilitaets-Scheduler fuer faellige Reminder-Notifications.
  * Abhängigkeiten: server/services/notifications.js
  */
-import { runExternalJob } from '../utils/restore-state.js';
+import { runDbJob } from '../utils/db-job.ts';
 import { createLogger } from '../logger.js';
 import { processDueNotifications } from './notifications.js';
 
 const log = createLogger('PushScheduler');
 
-export async function processDuePushes(options = {}) {
-  const result = await processDueNotifications(options);
+/**
+ * @param {any} database - the connection of the run, read once at its entry (S-E3)
+ * @param {Parameters<typeof processDueNotifications>[1]} [options]
+ */
+export async function processDuePushes(database, options = {}) {
+  const result = await processDueNotifications(database, options);
   return { ...result, pushed: result.sent + result.skipped };
 }
 
+/**
+ * Ein Takt: Restore-Riegel pruefen, dann die Verbindung einmal lesen (S-E3).
+ * @param {Parameters<typeof processDueNotifications>[1]} [options]
+ */
+export function runDuePushes(options) {
+  return runDbJob((database) => processDuePushes(database, options));
+}
+
 /** @param {{ job?: () => Promise<unknown> }} [opts] - `job` is for tests. */
-export function startScheduler({ job = () => processDuePushes() } = {}) {
+export function startScheduler({ job = runDuePushes } = {}) {
   // Versendet nach aussen und vermerkt es danach: waehrend eines Restores
   // beginnt kein Lauf, ein laufender wird abgewartet (Codex-Befund in #1431).
   // Ein Lauf zur Zeit (#2942): dauert einer laenger als das Intervall (ein
@@ -25,7 +37,7 @@ export function startScheduler({ job = () => processDuePushes() } = {}) {
   const run = () => {
     if (running) return;
     running = true;
-    runExternalJob(job)
+    new Promise((resolve) => { resolve(job()); })
       .catch((err) => log.error('Push scheduler run failed:', err?.message || err))
       .finally(() => { running = false; });
   };

@@ -21,20 +21,26 @@ const DB_URL = new URL('../server/db.js', import.meta.url).href;
 const realDb = await import(DB_URL);
 
 let reads = 0;
+// A read that throws stands for a closed connection ("[DB] Not initialized",
+// before init or after the shutdown close).
+let failReads = false;
 mock.module(DB_URL, {
   namedExports: {
     ...realDb,
     get: () => {
       reads += 1;
+      if (failReads) throw new Error('[DB] Not initialized');
       return realDb.get();
     },
   },
 });
 
-const { processDueRecurringExpenses } = await import('../server/services/split-expenses-scheduler.js');
+const { runDueRecurringExpenses } = await import('../server/services/split-expenses-scheduler.js');
 const { runDueWasteSourceRefreshes } = await import('../server/services/waste-source-scheduler.js');
 const { scheduledSync } = await import('../server/services/recipe-provider-sync.js');
-const { processDueMedications } = await import('../server/services/medication-scheduler.js');
+const { runDueMedications } = await import('../server/services/medication-scheduler.js');
+const { runDuePushes } = await import('../server/services/push-scheduler.js');
+const { runDueAllowances } = await import('../server/services/reward-money-scheduler.js');
 
 const db = realDb.get();
 
@@ -63,14 +69,14 @@ function seedDueRecurringExpense() {
 }
 
 test('the split-expense tick reads the connection once, with nothing due', async () => {
-  assert.equal(await readsDuring(() => processDueRecurringExpenses()), 1);
+  assert.equal(await readsDuring(() => runDueRecurringExpenses()), 1);
 });
 
 test('the split-expense tick reads the connection once while it books', async () => {
   seedDueRecurringExpense();
   /** @type {any} */
   let result;
-  assert.equal(await readsDuring(() => { result = processDueRecurringExpenses(); }), 1);
+  assert.equal(await readsDuring(async () => { result = await runDueRecurringExpenses(); }), 1);
   assert.ok(result.generated + result.paused + result.failed >= 1, 'the seeded series was due');
 });
 
@@ -86,7 +92,7 @@ test('the scheduled recipe-provider sync reads the connection once', async () =>
 });
 
 test('the medication tick reads the connection once', async () => {
-  assert.equal(await readsDuring(() => processDueMedications()), 1);
+  assert.equal(await readsDuring(() => runDueMedications()), 1);
 });
 
 test('the medication tick reads the connection once while it notifies', async () => {
@@ -107,8 +113,34 @@ test('the medication tick reads the connection once while it notifies', async ()
   /** @type {any} */
   let result;
   const count = await readsDuring(async () => {
-    result = await processDueMedications({ now: new Date(2026, 5, 15, 9, 0, 0) });
+    result = await runDueMedications({ now: new Date(2026, 5, 15, 9, 0, 0) });
   });
   assert.equal(result.due, 1, 'the seeded dose was due');
   assert.equal(count, 1);
 });
+
+test('the push tick reads the connection once', async () => {
+  /** @type {any} */
+  let result;
+  assert.equal(await readsDuring(async () => { result = await runDuePushes(); }), 1);
+  assert.equal(typeof result.pushed, 'number', 'the tick ran to its count');
+});
+
+test('the pocket-money tick reads the connection once', async () => {
+  assert.equal(await readsDuring(() => runDueAllowances()), 1);
+});
+
+for (const [name, tick] of /** @type {const} */ ([
+  ['split-expense', () => runDueRecurringExpenses()],
+  ['pocket-money', () => runDueAllowances()],
+])) {
+  test(`the ${name} tick settles when the connection read fails`, async () => {
+    // Its timer has no catch of its own: the tick logs the failure and settles.
+    failReads = true;
+    try {
+      assert.equal(await tick(), null);
+    } finally {
+      failReads = false;
+    }
+  });
+}

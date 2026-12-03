@@ -698,7 +698,7 @@ test('ohne fetchImpl geht die faellige Erinnerung ueber den SSRF-Schutz - ein pr
       .run('2026-06-19T09:59:00.000Z');
     // Push erreicht niemanden, die Zaehler gelten dem Kanal allein.
     const pushService = /** @type {any} */ ({ sendPushToUser: async () => 0 });
-    return processDueNotifications({ database: db, channelStore: store, pushService, now: new Date() });
+    return processDueNotifications(db, { channelStore: store, pushService, now: new Date() });
   };
   const before = process.env.NOTIFICATION_ALLOW_PRIVATE_NETWORK;
   try {
@@ -754,13 +754,13 @@ test('notification processor fans out and deduplicates reminder deliveries', asy
   };
   const pushService = { sendPushToUser: async () => { calls.webpush += 1; return 1; } };
 
-  const first = await processDueNotifications({ database: db, channelStore: store, pushService, providers, now: new Date() });
+  const first = await processDueNotifications(db, { channelStore: store, pushService, providers, now: new Date() });
   assert.deepEqual(first, { due: 1, attempted: 3, sent: 3, failed: 0, skipped: 0 });
   assert.deepEqual(calls, { webpush: 1, gotify: 1, ntfy: 1 });
   assert.equal(db.prepare("SELECT COUNT(*) c FROM notification_deliveries WHERE status = 'sent'").get().c, 3);
   assert.notEqual(db.prepare('SELECT pushed_at FROM reminders WHERE id = 1').get().pushed_at, null);
 
-  const second = await processDueNotifications({ database: db, channelStore: store, pushService, providers, now: new Date() });
+  const second = await processDueNotifications(db, { channelStore: store, pushService, providers, now: new Date() });
   assert.equal(second.due, 0);
   assert.deepEqual(calls, { webpush: 1, gotify: 1, ntfy: 1 });
 });
@@ -786,8 +786,8 @@ test('a second run while a delivery is still sending does not send it again (#29
   /** @type {any} */
   const providers = {};
 
-  const runA = processDueNotifications({ database: db, channelStore: store, pushService, providers, now: new Date() });
-  const runB = processDueNotifications({ database: db, channelStore: store, pushService, providers, now: new Date() });
+  const runA = processDueNotifications(db, { channelStore: store, pushService, providers, now: new Date() });
+  const runB = processDueNotifications(db, { channelStore: store, pushService, providers, now: new Date() });
   const sendsWhileOpen = pending.length;
   for (const resolve of pending) resolve(1);
   const [a, b] = await Promise.all([runA, runB]);
@@ -820,7 +820,7 @@ async function runWhileSending(db, store, whileSending, { providers = {} } = {})
       return new Promise((resolve) => { pending.push(resolve); });
     },
   };
-  const run = processDueNotifications({ database: db, channelStore: store, pushService, providers, now: new Date() });
+  const run = processDueNotifications(db, { channelStore: store, pushService, providers, now: new Date() });
   assert.equal(pending.length, 1, 'the run waits on its first push');
   whileSending();
   pending[0](1);
@@ -1008,7 +1008,7 @@ test('subscription reminders carry name, amount and renewal date as body (#581)'
   };
   const pushService = { sendPushToUser: async () => 0 };
 
-  await processDueNotifications({ database: db, channelStore: store, pushService, providers, now: new Date() });
+  await processDueNotifications(db, { channelStore: store, pushService, providers, now: new Date() });
   assert.equal(payloads.length, 1);
   assert.equal(payloads[0].body, 'Netflix - 12.99 EUR - 2026-06-22');
   // Der Titel nennt die Herkunft, nicht den App-Namen (Block 2): ein Siegel
@@ -1039,7 +1039,7 @@ test('a notification names its origin in the title, in the household language', 
   };
   const pushService = { sendPushToUser: async () => 0 };
 
-  await processDueNotifications({ database: db, channelStore: store, pushService, providers, now: new Date() });
+  await processDueNotifications(db, { channelStore: store, pushService, providers, now: new Date() });
 
   const titles = payloads.map((p) => p.title);
   assert.deepEqual(titles, ['Aufgaben', 'Kalender', 'Abonnements'],
@@ -1070,8 +1070,7 @@ test('next-fast channel notification uses household-localized actionable copy', 
     ntfy: { id: 'ntfy', send: async ({ channel, payload }) => { payloads.push({ ...payload, channel: channel.name }); return { ok: true, status: 200 }; } },
   };
 
-  await processDueNotifications({
-    database: db,
+  await processDueNotifications(db, {
     channelStore: store,
     pushService: { sendPushToUser: async () => 0 },
     providers,
@@ -1099,8 +1098,7 @@ test('household-disabled Health removes fasting rows before periodic delivery', 
     .run('2026-06-19T09:59:00.000Z');
   let sent = 0;
 
-  await processDueNotifications({
-    database,
+  await processDueNotifications(database, {
     channelStore: store,
     pushService: { sendPushToUser: async () => 0 },
     providers: { ntfy: { id: 'ntfy', send: async () => { sent += 1; return { ok: true, status: 200 }; } } },
@@ -1134,8 +1132,7 @@ test('a failing fasting reconciliation skips fasting but still delivers other re
     },
   });
 
-  const result = await processDueNotifications({
-    database: failingDatabase,
+  const result = await processDueNotifications(failingDatabase, {
     channelStore: store,
     pushService: { sendPushToUser: async () => 0 },
     providers: { ntfy: { id: 'ntfy', send: async ({ payload }) => { payloads.push(payload); return { ok: true, status: 200 }; } } },
@@ -1158,8 +1155,7 @@ test('a partner period push names the cycle owner in the reminder body', async (
 
   /** @type {string[]} */
   const bodies = [];
-  await processDueNotifications({
-    database: db,
+  await processDueNotifications(db, {
     pushService: {
       ...pushService,
       sendPushToUser: async (_database, recipient, payload) => {
@@ -1189,7 +1185,7 @@ test('subscription reminders degrade to the bare name when amount or date are mi
   };
   const pushService = { sendPushToUser: async () => 0 };
 
-  await processDueNotifications({ database: db, channelStore: store, pushService, providers, now: new Date() });
+  await processDueNotifications(db, { channelStore: store, pushService, providers, now: new Date() });
   assert.equal(payloads.length, 1);
   assert.equal(payloads[0].body, 'Netflix');
 });
@@ -1209,7 +1205,7 @@ test('inventory warranty reminders carry item name and warranty end as body', as
   };
   const pushService = { sendPushToUser: async () => 0 };
 
-  await processDueNotifications({ database: db, channelStore: store, pushService, providers, now: new Date() });
+  await processDueNotifications(db, { channelStore: store, pushService, providers, now: new Date() });
   assert.equal(payloads.length, 1);
   // Regression: ohne den inventory_item-Zweig im entity_title-CASE kam hier der
   // Fallback-Body 'Reminder' an, also eine Notification ohne jede Sachinfo.
@@ -1234,7 +1230,7 @@ test('inventory warranty reminders degrade to the bare item name without warrant
   };
   const pushService = { sendPushToUser: async () => 0 };
 
-  await processDueNotifications({ database: db, channelStore: store, pushService, providers, now: new Date() });
+  await processDueNotifications(db, { channelStore: store, pushService, providers, now: new Date() });
   assert.equal(payloads.length, 1);
   assert.equal(payloads[0].body, 'Waschmaschine');
 });
@@ -1255,7 +1251,7 @@ test('inventory tracked-date reminders carry item name, label and date as body',
   };
   const pushService = { sendPushToUser: async () => 0 };
 
-  await processDueNotifications({ database: db, channelStore: store, pushService, providers, now: new Date() });
+  await processDueNotifications(db, { channelStore: store, pushService, providers, now: new Date() });
   assert.equal(payloads.length, 1);
   // Regression: ohne den inventory_tracked_date-Zweig im entity_title-CASE kaeme
   // hier der Fallback-Body 'Reminder' an, also eine Notification ohne jede Sachinfo.
@@ -1290,7 +1286,7 @@ test('processDueNotifications legt fehlende Vorrats-Erinnerungen nach', async ()
   db.prepare("INSERT INTO pantry_items (id, name, quantity, expires_on, created_by) VALUES (1, 'Marmelade', 2, '2099-06-01', 1)").run();
   assert.equal(db.prepare("SELECT COUNT(*) AS c FROM reminders WHERE entity_type = 'pantry_item'").get().c, 0);
 
-  await processDueNotifications({ database: db, channelStore: store, pushService: { sendPushToUser: async () => 0 }, providers: {}, now: new Date() });
+  await processDueNotifications(db, { channelStore: store, pushService: { sendPushToUser: async () => 0 }, providers: {}, now: new Date() });
 
   const reminder = db.prepare("SELECT * FROM reminders WHERE entity_type = 'pantry_item' AND entity_id = 1").get();
   assert.ok(reminder, 'der Bestand meldet sonst nie - der Lauf legt nichts nach');
@@ -1318,7 +1314,7 @@ test('pantry reminders carry the item name and its best-before date as body', as
   };
   const pushService = { sendPushToUser: async () => 0 };
 
-  await processDueNotifications({ database: db, channelStore: store, pushService, providers, now: new Date('2026-08-20T10:00:00Z') });
+  await processDueNotifications(db, { channelStore: store, pushService, providers, now: new Date('2026-08-20T10:00:00Z') });
   assert.equal(payloads.length, 1);
   // Regression: ohne den pantry_item-Zweig im entity_title-CASE kaeme hier der
   // Fallback-Body 'Reminder' an - eine Meldung, die nicht sagt, welcher Artikel.
@@ -1345,7 +1341,7 @@ test('eine Vorrats-Erinnerung ohne Artikel wird abgeraeumt statt inhaltslos zuge
   };
   const pushService = { sendPushToUser: async () => 0 };
 
-  await processDueNotifications({ database: db, channelStore: store, pushService, providers, now: new Date() });
+  await processDueNotifications(db, { channelStore: store, pushService, providers, now: new Date() });
 
   // Vorher waere hier eine Meldung mit dem Ersatztext 'Reminder' rausgegangen -
   // eine Unterbrechung, die nicht sagen kann, worum es geht.
@@ -1371,7 +1367,7 @@ test('inventory tracked-date reminders degrade to the bare title without a date'
   };
   const pushService = { sendPushToUser: async () => 0 };
 
-  await processDueNotifications({ database: db, channelStore: store, pushService, providers, now: new Date() });
+  await processDueNotifications(db, { channelStore: store, pushService, providers, now: new Date() });
   assert.equal(payloads.length, 1);
   assert.equal(payloads[0].body, 'Reminder');
 });
@@ -1391,7 +1387,7 @@ test('task reminders keep their bare title as body (#581)', async () => {
   };
   const pushService = { sendPushToUser: async () => 0 };
 
-  await processDueNotifications({ database: db, channelStore: store, pushService, providers, now: new Date() });
+  await processDueNotifications(db, { channelStore: store, pushService, providers, now: new Date() });
   assert.equal(payloads.length, 1);
   assert.equal(payloads[0].body, 'Müll rausbringen');
 });
@@ -1422,7 +1418,7 @@ test('reminders for deleted entities never send the app name as body (#581)', as
   };
   const pushService = { sendPushToUser: async () => 0 };
 
-  await processDueNotifications({ database: db, channelStore: store, pushService, providers, now: new Date() });
+  await processDueNotifications(db, { channelStore: store, pushService, providers, now: new Date() });
   assert.equal(payloads.length, 1);
   assert.notEqual(payloads[0].body, payloads[0].title);
   assert.equal(payloads[0].body, 'Reminder');
@@ -1456,7 +1452,7 @@ test('notification processor retries failed external channels after backoff', as
   };
   const pushService = { sendPushToUser: async () => 0 };
   const firstNow = new Date('2026-06-19T10:00:00.000Z');
-  const first = await processDueNotifications({ database: db, channelStore: store, pushService, providers, now: firstNow });
+  const first = await processDueNotifications(db, { channelStore: store, pushService, providers, now: firstNow });
   assert.equal(first.failed, 1);
   assert.equal(db.prepare('SELECT pushed_at FROM reminders WHERE id = 1').get().pushed_at, null);
   let ntfyRow = db.prepare("SELECT * FROM notification_deliveries WHERE provider = 'ntfy'").get();
@@ -1464,10 +1460,10 @@ test('notification processor retries failed external channels after backoff', as
   assert.equal(ntfyRow.attempt_count, 1);
   assert.equal(ntfyRow.next_attempt_at > firstNow.toISOString(), true);
 
-  await processDueNotifications({ database: db, channelStore: store, pushService, providers, now: new Date('2026-06-19T10:02:00.000Z') });
+  await processDueNotifications(db, { channelStore: store, pushService, providers, now: new Date('2026-06-19T10:02:00.000Z') });
   assert.equal(ntfyAttempts, 1);
 
-  await processDueNotifications({ database: db, channelStore: store, pushService, providers, now: new Date('2026-06-19T10:06:00.000Z') });
+  await processDueNotifications(db, { channelStore: store, pushService, providers, now: new Date('2026-06-19T10:06:00.000Z') });
   ntfyRow = db.prepare("SELECT * FROM notification_deliveries WHERE provider = 'ntfy'").get();
   assert.equal(ntfyRow.status, 'sent');
   assert.notEqual(db.prepare('SELECT pushed_at FROM reminders WHERE id = 1').get().pushed_at, null);
@@ -1570,8 +1566,7 @@ async function channelsHearingPrivateReminder(db, store) {
   db.prepare("INSERT INTO reminders (entity_type, entity_id, remind_at, created_by) VALUES ('task', ?, ?, 2)")
     .run(task.lastInsertRowid, pastIso());
   const heard = [];
-  await processDueNotifications({
-    database: db,
+  await processDueNotifications(db, {
     channelStore: store,
     pushService: { sendPushToUser: async () => 0 },
     providers: { ntfy: { id: 'ntfy', send: async ({ channel }) => { heard.push(channel.name); return { ok: true, status: 200 }; } } },
@@ -1924,14 +1919,14 @@ test('der Erinnerungslauf stellt ueber einen Mail-Kanal zu (#944)', async () => 
   };
   const pushService = { sendPushToUser: async () => 0 };
 
-  const first = await processDueNotifications({ database: db, channelStore: store, pushService, providers, now: new Date() });
+  const first = await processDueNotifications(db, { channelStore: store, pushService, providers, now: new Date() });
   assert.deepEqual(first, { due: 1, attempted: 1, sent: 1, failed: 0, skipped: 0 });
   assert.equal(mailer.sent.length, 1);
   assert.equal(mailer.sent[0].to, 'oma@example.org');
   assert.match(mailer.sent[0].subject, /Müll rausbringen/);
 
   // Zweiter Lauf: dieselbe Erinnerung darf nicht erneut zugestellt werden.
-  const second = await processDueNotifications({ database: db, channelStore: store, pushService, providers, now: new Date() });
+  const second = await processDueNotifications(db, { channelStore: store, pushService, providers, now: new Date() });
   assert.equal(second.due, 0);
   assert.equal(mailer.sent.length, 1, 'keine zweite Mail fuer dieselbe Erinnerung');
 });
