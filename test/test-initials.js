@@ -481,7 +481,7 @@ test('Einstellungen: Familie, Konto und Rechte', async () => {
 
 test('Kalender: die Scheibe im Filterblatt', async () => {
   const { __test: calendar } = await import('../public/pages/calendar/index.ts');
-  const html = calendar.personFilterChipsHtml([{ id: 1, display_name: MINSU, avatar_color: '#34C759' }]);
+  const html = calendar.personFilterChipsHtml(/** @type {import('../public/pages/calendar/state.ts').CalendarUser[]} */ (/** @type {unknown} */ ([{ id: 1, display_name: MINSU, avatar_color: '#34C759' }])));
   assertShows(html, '민수', 'Filterblatt');
 });
 

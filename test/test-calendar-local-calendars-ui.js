@@ -2,40 +2,44 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { getPermissions, setPermissions } from '../public/permissions.js';
 import { pageSource } from './page-files.js';
+/** @typedef {import('../public/pages/calendar/state.ts').CalendarEvent} CalendarEvent */
+/** @typedef {import('../public/pages/calendar/state.ts').CalendarLocalCalendar} CalendarLocalCalendar */
+/** @typedef {import('../public/pages/calendar/event-form.ts').CalendarEventDetail} CalendarEventDetail */
+/** @typedef {import('../public/pages/calendar/series-scope.ts').ApiErrorLike} ApiErrorLike */
 
 const { __test: calendar } = await import('../public/pages/calendar/index.ts');
 
 test('the default local calendar displays its saved name', () => {
   assert.equal(
-    calendar.localCalendarDisplayName({ id: 1, name: 'Yuvomi', is_default: true }),
+    calendar.localCalendarDisplayName(/** @type {Pick<CalendarLocalCalendar, 'name'>} */ (/** @type {unknown} */ ({ id: 1, name: 'Yuvomi', is_default: true }))),
     'Yuvomi',
   );
 });
 
 test('renamed and additional calendars display their saved names', () => {
   assert.equal(
-    calendar.localCalendarDisplayName({ id: 1, name: 'Renamed default', is_default: true }),
+    calendar.localCalendarDisplayName(/** @type {Pick<CalendarLocalCalendar, 'name'>} */ (/** @type {unknown} */ ({ id: 1, name: 'Renamed default', is_default: true }))),
     'Renamed default',
   );
   assert.equal(
-    calendar.localCalendarDisplayName({ id: 2, name: 'Work', is_default: false }),
+    calendar.localCalendarDisplayName(/** @type {Pick<CalendarLocalCalendar, 'name'>} */ (/** @type {unknown} */ ({ id: 2, name: 'Work', is_default: false }))),
     'Work',
   );
   assert.equal(
-    calendar.localCalendarDisplayName({ id: 2, name: 'Yuvomi', is_default: false }),
+    calendar.localCalendarDisplayName(/** @type {Pick<CalendarLocalCalendar, 'name'>} */ (/** @type {unknown} */ ({ id: 2, name: 'Yuvomi', is_default: false }))),
     'Yuvomi',
   );
 });
 
 test('one local calendar adds neither an event name nor a destination picker', () => {
   const before = calendar.localCalendarState.localCalendars;
-  const event = { local_calendar_id: 1, local_calendar_name: 'Yuvomi' };
+  const event = /** @type {CalendarEvent} */ (/** @type {unknown} */ ({ local_calendar_id: 1, local_calendar_name: 'Yuvomi' }));
   try {
-    calendar.localCalendarState.localCalendars = [{ id: 1, name: 'Yuvomi', is_default: true }];
+    calendar.localCalendarState.localCalendars = /** @type {CalendarLocalCalendar[]} */ (/** @type {unknown} */ ([{ id: 1, name: 'Yuvomi', is_default: true }]));
     assert.equal(calendar.eventLocalCalendarDisplayName(event), '');
-    assert.equal(calendar.eventLocalCalendarDisplayName({ cal_name: 'External' }), 'External');
+    assert.equal(calendar.eventLocalCalendarDisplayName(/** @type {CalendarEvent} */ (/** @type {unknown} */ ({ cal_name: 'External' }))), 'External');
     assert.doesNotMatch(calendar.buildEventModalContent({ mode: 'create', date: '2035-05-01' }), /id="event-local-calendar"/);
-    calendar.localCalendarState.localCalendars.push({ id: 2, name: 'Work' });
+    calendar.localCalendarState.localCalendars.push(/** @type {CalendarLocalCalendar} */ (/** @type {unknown} */ ({ id: 2, name: 'Work' })));
     assert.equal(calendar.eventLocalCalendarDisplayName(event), 'Yuvomi');
     assert.match(calendar.buildEventModalContent({ mode: 'create', date: '2035-05-01' }), /id="event-local-calendar"/);
   } finally { calendar.localCalendarState.localCalendars = before; }
@@ -50,8 +54,8 @@ test('calendar manager rows keep edit and more visible, with labelled feed and d
       for (const isDefault of [true, false]) {
         for (const hasFeed of [true, false]) {
           setPermissions({ admin, modules: { calendar: 'write' } });
-          const html = calendar.renderLocalCalendarRow({ id: 7, name: 'Family', color: '#336699',
-            is_default: isDefault, feed_url: hasFeed ? 'http://lan/feed/calendar/token.ics' : null });
+          const html = calendar.renderLocalCalendarRow(/** @type {CalendarLocalCalendar} */ (/** @type {unknown} */ ({ id: 7, name: 'Family', color: '#336699',
+            is_default: isDefault, feed_url: hasFeed ? 'http://lan/feed/calendar/token.ics' : null })));
           const buttons = html.match(/<button\b[^>]*>/g) ?? [];
           const visible = buttons.filter(button => !button.includes('role="menuitem"'));
           assert.ok(visible.length <= 2, 'at most the row body and the menu remain outside the menu');
@@ -83,7 +87,7 @@ test('calendar ordering menus disable boundaries and moving saves the complete o
   const permissions = getPermissions();
   const apiStub = globalThis.__apiStub;
   const calls = [];
-  const rows = [1, 2, 3].map(id => ({ id, name: `Calendar ${id}`, color: '#336699', sort_order: 40 }));
+  const rows = /** @type {CalendarLocalCalendar[]} */ (/** @type {unknown} */ ([1, 2, 3].map(id => ({ id, name: `Calendar ${id}`, color: '#336699', sort_order: 40 }))));
   try {
     calendar.localCalendarState.localCalendars = rows;
     setPermissions({ admin: false, modules: { calendar: 'write' } });
@@ -129,8 +133,8 @@ test('copying a calendar feed works without Clipboard API and exposes the link i
   let succeeds = true;
   const textarea = { style: {}, focus() {}, select() {}, remove() { removed = true; } };
   globalThis.document = { createElement: () => textarea, body: { appendChild() {} },
-    activeElement: { focus() { restoredFocus = true; } }, execCommand(command) { copied.push([command, textarea.value]); return succeeds; } };
-  globalThis.window = { yuvomi: { showToast() {} } };
+    activeElement: /** @type {Element} */ (/** @type {unknown} */ ({ focus() { restoredFocus = true; } })), execCommand(command) { copied.push([command, textarea.value]); return succeeds; } };
+  globalThis.window = { yuvomi: /** @type {YuvomiApi} */ (/** @type {Partial<YuvomiApi>} */ ({ showToast() {} })) };
   globalThis.__promptModal = (...args) => {
     assert.equal(removed, true, 'temporary input is removed before opening the modal');
     assert.equal(restoredFocus, true, 'focus is restored before opening the modal');
@@ -180,7 +184,7 @@ test('deleting a calendar names the iCloud upload only while the default calenda
   } } };
   globalThis.document = { querySelector: (selector) => (selector.includes('.modal-panel') ? panel : null),
     querySelectorAll: () => [], addEventListener() {}, removeEventListener() {} };
-  globalThis.window = { yuvomi: { showToast() {} } };
+  globalThis.window = { yuvomi: /** @type {YuvomiApi} */ (/** @type {Partial<YuvomiApi>} */ ({ showToast() {} })) };
   globalThis.__apiStub = {
     get: async () => ({ data: served }),
     delete: async (...args) => { deleted.push(args); return { data: true }; },
@@ -233,7 +237,7 @@ async function withManager(api, run) {
   const panel = { dataset: {}, addEventListener(type, handler) { handlers[type] = handler; }, querySelector: () => null, querySelectorAll: () => [] };
   globalThis.document = { querySelector: (selector) => (selector.includes('.modal-panel') ? panel : null),
     querySelectorAll: () => [], addEventListener() {}, removeEventListener() {} };
-  globalThis.window = { yuvomi: { showToast(message, type) { toasts.push([message, type]); } } };
+  globalThis.window = { yuvomi: /** @type {YuvomiApi} */ (/** @type {Partial<YuvomiApi>} */ ({ showToast(message, type) { toasts.push([message, type]); } })) };
   const served = [
     { id: 1, name: 'Yuvomi', color: '#007AFF', is_default: true },
     { id: 2, name: 'School', color: '#336699', is_default: false },
@@ -266,7 +270,7 @@ async function withManager(api, run) {
   } finally {
     calendar.localCalendarState.localCalendars = previous.calendars;
     setPermissions(permissions);
-    calendar.setContainerForTest(null);
+    calendar.setContainerForTest(/** @type {HTMLElement} */ (/** @type {unknown} */ (null)));
     globalThis.document = previous.document; globalThis.window = previous.window;
     if (previous.apiStub === undefined) delete globalThis.__apiStub; else globalThis.__apiStub = previous.apiStub;
     if (previous.confirmOverModal === undefined) delete globalThis.__confirmOverModal;
@@ -280,7 +284,7 @@ const GONE = apiError(404, { error: 'Kalender nicht gefunden', code: 404, reason
 
 test('a calendar that is gone says the app sentence and reloads the manager (#1909)', async () => {
   for (const [action, api] of [
-    ['save', { put: async () => { throw GONE; } }],
+    ['save', /** @type {Error} */ (/** @type {unknown} */ ({ put: async () => { throw GONE; } }))],
     ['calendar-enable-feed', { post: async () => { throw GONE; } }],
   ]) {
     await withManager(api, async ({ click, toasts, gets }) => {
@@ -353,7 +357,7 @@ test('saving an event says the app sentence, never the server text (#1909)', () 
     [apiError(400, { error: 'Titel: Gib einen gültigen Text ein.', code: 400 }), 'calendar.saveError'],
     [apiError(400, { error: 'Die Einzelausnahme konnte nicht geändert werden.', code: 400, reason: 'invalid_override_fields' }), 'calendar.saveError'],
   ];
-  for (const [err, key] of cases) assert.equal(calendar.calendarSaveErrorMessage(err), key, err.data.error);
+  for (const [err, key] of cases) assert.equal(calendar.calendarSaveErrorMessage(/** @type {ApiErrorLike} */ (/** @type {unknown} */ (err))), key, err.data.error);
 });
 
 test('an event that is gone counts as deleted, every other failure stays one (#1909)', async () => {
@@ -384,7 +388,7 @@ test('the three event delete paths: gone is done, any other failure says the app
     events: calendar.localCalendarState.events };
   const toasts = [];
   let expire = null;
-  globalThis.window = { yuvomi: { showToast(message, type) { toasts.push([message, type]); } } };
+  globalThis.window = { yuvomi: /** @type {YuvomiApi} */ (/** @type {Partial<YuvomiApi>} */ ({ showToast(message, type) { toasts.push([message, type]); } })) };
   // Der Undo-Toast (utils/ux.js, im Loader ersetzt): sein Ablauf schreibt.
   globalThis.__undoStub = ({ commit, restore }) => {
     expire = async () => { try { await commit({ keepalive: false }); } catch (err) { restore(err); } };
@@ -423,7 +427,7 @@ test('the three event delete paths: gone is done, any other failure says the app
     }
   } finally {
     calendar.localCalendarState.events = previous.events;
-    calendar.setContainerForTest(null);
+    calendar.setContainerForTest(/** @type {HTMLElement} */ (/** @type {unknown} */ (null)));
     globalThis.window = previous.window;
     if (previous.apiStub === undefined) delete globalThis.__apiStub; else globalThis.__apiStub = previous.apiStub;
     if (previous.undoStub === undefined) delete globalThis.__undoStub; else globalThis.__undoStub = previous.undoStub;
@@ -437,11 +441,11 @@ test('resetting an ICS event shows the feed values without a page reload (D#2330
     events: calendar.localCalendarState.events };
   const toasts = [];
   const bodyLookups = [];
-  globalThis.window = { yuvomi: { showToast(message, type) { toasts.push([message, type]); } } };
-  globalThis.document = { ...previous.document, body: {}, activeElement: {} };
+  globalThis.window = { yuvomi: /** @type {YuvomiApi} */ (/** @type {Partial<YuvomiApi>} */ ({ showToast(message, type) { toasts.push([message, type]); } })) };
+  globalThis.document = { ...previous.document, body: /** @type {HTMLElement} */ (/** @type {unknown} */ ({})), activeElement: /** @type {Element} */ (/** @type {unknown} */ ({})) };
   calendar.setContainerForTest({ isConnected: true, querySelectorAll: () => [],
     querySelector: (selector) => { if (selector === '#cal-body') bodyLookups.push(selector); return null; } });
-  const local = { id: 51, title: 'Lokal', start_datetime: '2035-05-02T15:00', external_source: 'ics', user_modified: 1 };
+  const local = /** @type {CalendarEvent} */ (/** @type {unknown} */ ({ id: 51, title: 'Lokal', start_datetime: '2035-05-02T15:00', external_source: 'ics', user_modified: 1 }));
   const feed = { ...local, title: 'Feed', start_datetime: '2035-05-02T09:00', user_modified: 0 };
   try {
     for (const restored of [true, false]) {
@@ -464,7 +468,7 @@ test('resetting an ICS event shows the feed values without a page reload (D#2330
     }
   } finally {
     calendar.localCalendarState.events = previous.events;
-    calendar.setContainerForTest(null);
+    calendar.setContainerForTest(/** @type {HTMLElement} */ (/** @type {unknown} */ (null)));
     globalThis.window = previous.window;
     globalThis.document = previous.document;
     if (previous.apiStub === undefined) delete globalThis.__apiStub; else globalThis.__apiStub = previous.apiStub;
@@ -477,14 +481,14 @@ test('resetting an ICS event shows the feed values without a page reload (D#2330
 test('after an ICS reset in the agenda pane the selected row takes the focus (D#2330)', async () => {
   const previous = { window: globalThis.window, apiStub: globalThis.__apiStub, document: globalThis.document,
     events: calendar.localCalendarState.events };
-  const local = { id: 52, title: 'Lokal', start_datetime: '2035-05-02T15:00', external_source: 'ics', user_modified: 1 };
-  globalThis.window = { yuvomi: { showToast() {} } };
+  const local = /** @type {CalendarEvent} */ (/** @type {unknown} */ ({ id: 52, title: 'Lokal', start_datetime: '2035-05-02T15:00', external_source: 'ics', user_modified: 1 }));
+  globalThis.window = { yuvomi: /** @type {YuvomiApi} */ (/** @type {Partial<YuvomiApi>} */ ({ showToast() {} })) };
   try {
     for (const [label, holder, expected] of [['body', 'body', 1], ['another element', 'other', 0]]) {
       let focused = 0;
       const row = { focus() { focused += 1; } };
       const body = {};
-      globalThis.document = { ...previous.document, body, activeElement: holder === 'body' ? body : {} };
+      globalThis.document = { ...previous.document, body: /** @type {HTMLElement} */ (/** @type {unknown} */ (body)), activeElement: /** @type {Element} */ (/** @type {unknown} */ (holder === 'body' ? body : {})) };
       calendar.setContainerForTest({ isConnected: true, querySelectorAll: () => [],
         querySelector: (selector) => (selector === calendar.AGENDA_SELECTED_ROW ? row : null) });
       calendar.localCalendarState.events = [{ ...local }];
@@ -494,11 +498,11 @@ test('after an ICS reset in the agenda pane the selected row takes the focus (D#
         get: async () => ({ data: [] }),
       };
       await calendar.resetIcsEvent(local, async () => {});
-      assert.equal(focused, expected, label);
+      assert.equal(focused, expected, /** @type {string} */ (/** @type {unknown} */ (label)));
     }
   } finally {
     calendar.localCalendarState.events = previous.events;
-    calendar.setContainerForTest(null);
+    calendar.setContainerForTest(/** @type {HTMLElement} */ (/** @type {unknown} */ (null)));
     globalThis.window = previous.window;
     globalThis.document = previous.document;
     if (previous.apiStub === undefined) delete globalThis.__apiStub; else globalThis.__apiStub = previous.apiStub;
@@ -516,18 +520,18 @@ test('the event form names the iCloud upload under the calendar picker while the
   };
   try {
     for (const uploads of [true, false, undefined]) {
-      calendar.localCalendarState.localCalendars = [
+      calendar.localCalendarState.localCalendars = /** @type {CalendarLocalCalendar[]} */ (/** @type {unknown} */ ([
         { id: 1, name: 'Yuvomi', is_default: true, uploads_to_icloud: uploads },
         { id: 2, name: 'School', is_default: false, uploads_to_icloud: false },
-      ];
+      ]));
       const html = calendar.buildEventModalContent({ mode: 'create', date: '2035-05-01' });
       assert.match(html, /id="event-local-calendar-upload-hint" hidden>calendar\.localCalendarUploadsHint</,
         'the line is part of the picker and starts hidden');
 
       const select = fakeSelect();
       const hint = { id: 'event-local-calendar-upload-hint', hidden: true };
-      const panel = { querySelector: (sel) => (sel === '#event-local-calendar' ? select
-        : sel === '#event-local-calendar-upload-hint' ? hint : null) };
+      const panel = /** @type {HTMLElement} */ (/** @type {unknown} */ ({ querySelector: (sel) => (sel === '#event-local-calendar' ? select
+        : sel === '#event-local-calendar-upload-hint' ? hint : null) }));
 
       select.value = '1';
       calendar.syncLocalCalendarUploadHint(panel);
@@ -554,7 +558,7 @@ test('with a single local calendar the event form names the iCloud upload under 
   };
   try {
     for (const uploads of [true, false]) {
-      calendar.localCalendarState.localCalendars = [{ id: 1, name: 'Yuvomi', is_default: true, uploads_to_icloud: uploads }];
+      calendar.localCalendarState.localCalendars = /** @type {CalendarLocalCalendar[]} */ (/** @type {unknown} */ ([{ id: 1, name: 'Yuvomi', is_default: true, uploads_to_icloud: uploads }]));
       const html = calendar.buildEventModalContent({ mode: 'create', date: '2035-05-01' });
       assert.doesNotMatch(html, /id="event-local-calendar"/, 'no picker with one calendar');
       const hintAt = html.indexOf('id="event-local-calendar-upload-hint"');
@@ -563,8 +567,8 @@ test('with a single local calendar the event form names the iCloud upload under 
 
       const hint = { ...fakeEl(), id: 'event-local-calendar-upload-hint' };
       const syncTarget = fakeEl('');
-      const panel = { querySelector: (sel) => (sel === '#event-local-calendar-upload-hint' ? hint
-        : sel === '#event-sync-target' ? syncTarget : null) };
+      const panel = /** @type {HTMLElement} */ (/** @type {unknown} */ ({ querySelector: (sel) => (sel === '#event-local-calendar-upload-hint' ? hint
+        : sel === '#event-sync-target' ? syncTarget : null) }));
       calendar.syncLocalCalendarUploadHint(panel);
       assert.equal(hint.hidden, !uploads, `uploads: ${uploads}`);
 
@@ -577,11 +581,11 @@ test('with a single local calendar the event form names the iCloud upload under 
     }
 
     // Ein schon zu einem anderen Anbieter gespiegelter Termin bekommt die Zeile nicht.
-    calendar.localCalendarState.localCalendars = [{ id: 1, name: 'Yuvomi', is_default: true, uploads_to_icloud: true }];
-    const mirrored = calendar.buildEventModalContent({ mode: 'edit', event: {
+    calendar.localCalendarState.localCalendars = /** @type {CalendarLocalCalendar[]} */ (/** @type {unknown} */ ([{ id: 1, name: 'Yuvomi', is_default: true, uploads_to_icloud: true }]));
+    const mirrored = calendar.buildEventModalContent({ mode: 'edit', event: /** @type {CalendarEventDetail} */ (/** @type {unknown} */ ({
       id: 3, title: 'Termin', start_datetime: '2035-05-01T10:00', end_datetime: '2035-05-01T11:00',
       external_source: 'apple', assigned_users: [],
-    } });
+    })) });
     assert.doesNotMatch(mirrored, /id="event-local-calendar-upload-hint"/);
   } finally { calendar.localCalendarState.localCalendars = before; }
 });

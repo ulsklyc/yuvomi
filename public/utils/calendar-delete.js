@@ -40,7 +40,8 @@ export function createCalendarLoadCoordinator() {
       } catch (err) {
         if (current !== generation || !isCurrent()) return false;
         if (applyError) {
-          await applyError(err);
+          // The loads reject with the Error of /api.js (or a network TypeError).
+          await applyError(/** @type {Error} */ (err));
           return true;
         }
         throw err;

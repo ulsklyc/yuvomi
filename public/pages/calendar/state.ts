@@ -36,6 +36,7 @@ export interface CalendarUser {
 /** The signed-in person as the router hands them in (`state.user`). */
 export interface CalendarViewer {
   id: number;
+  role?: string | null;
   access_scope?: string | null;
 }
 

@@ -28,7 +28,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 globalThis.window = globalThis.window ?? {};
-globalThis.window.yuvomi = { showToast: () => {} };
+globalThis.window.yuvomi = /** @type {YuvomiApi} */ (/** @type {unknown} */ ({ showToast: () => {} }));
 
 const { __test: calendar } = await import('../public/pages/calendar/index.ts');
 
@@ -242,7 +242,7 @@ async function openForm({ mode = 'create', event = null, targets = TARGETS, defa
   globalThis.__apiStub = {
     get: async (path) => (path === '/calendar/sync-targets' ? { data: targets } : { data: [] }),
   };
-  calendar.wireEventForm(panel, { mode, event, reminder: [] });
+  calendar.wireEventForm(/** @type {HTMLElement} */ (/** @type {unknown} */ (panel)), /** @type {Parameters<typeof calendar.wireEventForm>[1]} */ (/** @type {unknown} */ ({ mode, event, reminder: [] })));
   delete globalThis.__apiStub;
   await settle();
   return panel;

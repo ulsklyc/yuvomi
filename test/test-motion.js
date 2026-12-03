@@ -71,7 +71,7 @@ function keyframesBody(name) {
     }
     return src.slice(start, i - 1);
   }
-  return null;
+  return /** @type {string} */ (/** @type {unknown} */ (null));
 }
 
 /**
@@ -1149,7 +1149,7 @@ function glassAncestors() {
       if (!v || v === 'none') continue;
       for (const sel of selectorList(rule.selector)) {
         const parts = compoundsOf(sel);
-        const subject = parts.at(-1);
+        const subject = /** @type {string} */ (parts.at(-1));
         const own = compoundKey(subject);
         const ancestors = new Set(SHELL_ROOTS);
         parts.slice(0, -1).map(compoundKey).filter(Boolean).forEach((k) => ancestors.add(k));
@@ -1197,7 +1197,7 @@ test('Glas: kein Vorfahre eines backdrop-filter-Elements ist dauerhaft eine Back
       if (!cause) continue;
       for (const sel of selectorList(rule.selector)) {
         if (sel.includes('::view-transition') || TRANSIENT_GATE.test(sel)) continue;
-        const subject = compoundsOf(sel).at(-1);
+        const subject = /** @type {string} */ (compoundsOf(sel).at(-1));
         if (/::/.test(subject)) continue;
         const key = compoundKey(subject);
         for (const [glassSel, ancestors] of glass) {
@@ -1294,7 +1294,7 @@ function motionEl(key, top = 0) {
     // `finished` loest NIE auf: wer darauf wartet, haengt (Zusage c).
     animate(keyframes, timing) {
       const anim = { keyframes, timing, finished: new Promise(() => {}), cancel: () => { el.cancelled += 1; } };
-      el.calls.push(anim);
+      el.calls.push(/** @type {never} */ (anim));
       return anim;
     },
   };
@@ -1366,11 +1366,11 @@ test('swapContent: ohne Blende (verdeckt, kein animate, animate:false, kein Trae
     ['kein Traeger', {}, () => null, {}],
   ];
   for (const [name, env, makeHost, opts] of cases) {
-    const restore = motionEnv(env);
+    const restore = motionEnv(/** @type {Parameters<typeof motionEnv>[0]} */ (/** @type {unknown} */ (env)));
     try {
       const host = makeHost();
       let ran = 0;
-      const anim = swapContent(host, () => { ran += 1; }, opts);
+      const anim = swapContent(host, () => { ran += 1; }, /** @type {Parameters<typeof swapContent>[2]} */ (/** @type {unknown} */ (opts)));
       assert.equal(ran, 1, `${name}: der Tausch laeuft`);
       assert.equal(anim, null, `${name}: keine Blende`);
       assert.equal(host?.calls?.length ?? 0, 0, `${name}: animate nicht gerufen`);
@@ -1544,7 +1544,7 @@ test('collapseOut R21 (D3): erst gleiten, dann schliessen - die Karte geht mit, 
       animate(keyframes, timing) {
         const anim = { keyframes, timing, playState: 'running', finished: Promise.resolve(), cancel: () => { anim.playState = 'idle'; if (anim.closes) closed -= 1; log.push(`cancel ${name}`); } };
         if (keyframes.some((k) => k.height === '0px')) { anim.closes = true; closed += 1; }
-        el.calls.push(anim);
+        el.calls.push(/** @type {never} */ (anim));
         log.push(`animate ${name} ${Object.keys(keyframes.at(-1)).join(',')}`);
         return anim;
       },
@@ -2236,10 +2236,10 @@ test('DW-P3-11: der Speed-Dial der Uebersicht schliesst schneller, als er aufgeh
   const ms = (decl) => {
     const name = /var\((--(?:duration|transition)-[\w-]+)\)/.exec(decl ?? '')?.[1];
     assert.ok(name, `keine Token-Dauer in "${decl}"`);
-    const value = tokens.match(new RegExp(`${name}:\\s*([^;]+);`))?.[1].trim();
+    const value = /** @type {string} */ (tokens.match(new RegExp(`${name}:\\s*([^;]+);`))?.[1].trim());
     if (/^\d+ms$/.test(value)) return Number.parseInt(value, 10);
     const inner = /var\((--duration-[\w-]+)\)/.exec(value)?.[1];
-    return Number.parseInt(tokens.match(new RegExp(`${inner}:\\s*(\\d+)ms`))?.[1], 10);
+    return Number.parseInt(/** @type {string} */ (tokens.match(new RegExp(`${inner}:\\s*(\\d+)ms`))?.[1]), 10);
   };
   const exit = /transition:\s*([^;]+)/.exec(body('.fab-actions'))?.[1];
   const enter = /transition:\s*([^;]+)/.exec(body('.fab-actions--visible'))?.[1];
@@ -2371,16 +2371,16 @@ test('R18: stagger startet nicht unter der Seitenblende - und holt es danach nic
     const { stagger } = await import('../public/utils/ux.js');
     const host = motionEl('host');
     const rows = [motionEl('a'), motionEl('b')];
-    stagger(rows, { host });
+    stagger(/** @type {Parameters<typeof stagger>[0]} */ (/** @type {unknown} */ (rows)), /** @type {Parameters<typeof stagger>[1]} */ (/** @type {unknown} */ ({ host })));
     assert.equal(rows[0].calls.length, 0, 'unter der Blende setzt nichts die Zeilen auf 0');
     // Die Blende WAR das Einblenden dieses Aufbaus: ein spaeteres Neuzeichnen staffelt nicht nach.
     classes.delete('page-swapping');
     const again = [motionEl('a'), motionEl('b')];
-    stagger(again, { host });
+    stagger(/** @type {Parameters<typeof stagger>[0]} */ (/** @type {unknown} */ (again)), /** @type {Parameters<typeof stagger>[1]} */ (/** @type {unknown} */ ({ host })));
     assert.equal(again[0].calls.length, 0, 'der Merker ist verbraucht');
     // Ohne Seitenwechsel (Kaltstart, Reiter im Modul) staffelt es wie bisher.
     const fresh = [motionEl('x')];
-    stagger(fresh, { host: motionEl('anderer') });
+    stagger(/** @type {Parameters<typeof stagger>[0]} */ (/** @type {unknown} */ (fresh)), /** @type {Parameters<typeof stagger>[1]} */ (/** @type {unknown} */ ({ host: motionEl('anderer') })));
     assert.ok(staggered(fresh[0]));
   } finally { restore(); }
   await new Promise((r) => setTimeout(r, 500));
@@ -2542,12 +2542,12 @@ test('Blatt-Geste: die Abdunklung folgt dem Zug, kehrt beim Zurueckfedern zuruec
 
 test('Blatt-Geste: ohne animate oder unter reduzierter Bewegung bleibt es beim Ausgang des Stylesheets', async () => {
   for (const [name, env, opts] of [['reduzierte Bewegung', { reduced: true }, {}], ['kein animate', {}, { animate: false }]]) {
-    const restore = motionEnv(env);
+    const restore = motionEnv(/** @type {Parameters<typeof motionEnv>[0]} */ (/** @type {unknown} */ (env)));
     globalThis.requestAnimationFrame = (fn) => fn();
     try {
       const { wireSheetDrag } = await import('../public/utils/sheet-drag.js');
       let dismissed = 0;
-      const sheet = gestureSheet(opts);
+      const sheet = gestureSheet(/** @type {Parameters<typeof gestureSheet>[0]} */ (/** @type {unknown} */ (opts)));
       wireSheetDrag(sheet.panel, { onDismiss: () => { dismissed += 1; } });
       sheet.start(600); sheet.move(700, 16); sheet.end(700, 1);
       assert.equal(dismissed, 1, name);

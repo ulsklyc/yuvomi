@@ -23,6 +23,7 @@ import { installMiniDom } from './mini-dom.js';
 import { calendarSource } from './page-files.js';
 const { __test: calendarHelpers } = await import('../public/pages/calendar/index.ts');
 const permissions = await import('../public/permissions.js');
+/** @typedef {import('../public/pages/calendar/state.ts').CalendarWasteOccurrence} CalendarWasteOccurrence */
 
 let passed = 0;
 let failed = 0;
@@ -40,14 +41,14 @@ const src = () => calendarSource();
 // -------------------------------------------------------------------------
 
 function occurrence(overrides = {}) {
-  return {
+  return /** @type {CalendarWasteOccurrence} */ (/** @type {unknown} */ ({
     key: '1:2026-09-10', date_key: '2026-09-10', type_id: 1,
     type_name: 'Bioabfall', type_icon: 'trash-2', type_color: '#4CAF50',
     type_sort_order: 0, moved: false, coalesced: false,
     origins: [{ kind: 'schedule', schedule_id: 1, original_date: null, moved: false }],
     deep_link: '?type=1&date=2026-09-10',
     ...overrides,
-  };
+  }));
 }
 
 /** Ein Klick-Ziel, das nur den angegebenen Selektor(en) "ist" - alles andere
@@ -361,7 +362,7 @@ test('renderWasteChip(): interactive:false (Monat/Woche/Tag) traegt kein role/ta
 test('renderMonthView: eine Waste-Abholung erscheint als Balken in der Tageszelle', () => {
   withWasteViewState({ wasteOccurrences: [occurrence()] }, {}, () => {
     const container = listenerContainer();
-    calendarHelpers.renderMonthView(container);
+    calendarHelpers.renderMonthView(/** @type {HTMLElement} */ (/** @type {unknown} */ (container)));
     assert(container.html.includes('waste-occurrence-chip'), 'die Zelle des 10.9. muss den Waste-Chip zeigen');
     assert(container.html.includes('data-deep-link="?type=1&amp;date=2026-09-10"'));
   });
@@ -370,7 +371,7 @@ test('renderMonthView: eine Waste-Abholung erscheint als Balken in der Tageszell
 test('renderMonthView: Klick (Desktop) auf den Waste-Chip navigiert direkt und fuehrt NICHT in switchToDayView', () => {
   withWasteViewState({ wasteOccurrences: [occurrence()] }, {}, (navigated) => {
     const container = listenerContainer();
-    calendarHelpers.renderMonthView(container);
+    calendarHelpers.renderMonthView(/** @type {HTMLElement} */ (/** @type {unknown} */ (container)));
     // Der Klick muss AUCH die '.month-day'-Zelle treffen (closest() faellt sonst
     // schon an der ersten Zeile des Handlers ("if (!dayEl) return;") heraus, wie
     // bei einem echten DOM-Element, dessen Chip innerhalb der Zelle liegt).
@@ -386,7 +387,7 @@ test('renderMonthView: Klick (Desktop) auf den Waste-Chip navigiert direkt und f
 test('renderWeekView: die Ganztagszeile zeigt den Waste-Chip fuer den richtigen Tag, und ein Klick darauf navigiert', () => {
   withWasteViewState({ wasteOccurrences: [occurrence()] }, {}, (navigated) => {
     const container = listenerContainer();
-    calendarHelpers.renderWeekView(container);
+    calendarHelpers.renderWeekView(/** @type {HTMLElement} */ (/** @type {unknown} */ (container)));
     assert(container.html.includes('waste-occurrence-chip'), 'die Woche vom 10.9. muss den Chip zeigen');
 
     const target = fakeClickTarget(['.waste-occurrence-chip'], { deepLink: '?type=1&date=2026-09-10' });
@@ -399,7 +400,7 @@ test('renderWeekView: die Ganztagszeile zeigt den Waste-Chip fuer den richtigen 
 test('renderDayView: die Ganztagszeile zeigt den Waste-Chip, und ein Klick darauf navigiert statt den Termin-Editor zu oeffnen', () => {
   withWasteViewState({ wasteOccurrences: [occurrence()] }, {}, (navigated) => {
     const container = listenerContainer();
-    calendarHelpers.renderDayView(container);
+    calendarHelpers.renderDayView(/** @type {HTMLElement} */ (/** @type {unknown} */ (container)));
     assert(container.html.includes('waste-occurrence-chip'));
 
     const target = fakeClickTarget(['.waste-occurrence-chip'], { deepLink: '?type=1&date=2026-09-10' });

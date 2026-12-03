@@ -80,6 +80,9 @@ const { renderMarkdownLight } = await import('../public/utils/html.js');
 const { __test: tasks } = await import('../public/pages/tasks.js');
 const { __test: rewards } = await import('../public/pages/rewards.js');
 const { __test: calendar } = await import('../public/pages/calendar/index.ts');
+/** @typedef {import('../public/pages/calendar/event-form.ts').CalendarEventDetail} CalendarEventDetail */
+/** @typedef {import('../public/pages/calendar/series-scope.ts').ApiErrorLike} ApiErrorLike */
+/** @typedef {import('../public/pages/calendar/series-scope.ts').AttachmentState} AttachmentState */
 // #1265 P1: Pinnwand, Kontakte, Geburtstage.
 const { __test: notes } = await import('../public/pages/notes.js');
 const { __test: contacts } = await import('../public/pages/contacts.js');
@@ -1117,7 +1120,7 @@ async function mitSeitenSonde(fn) {
   globalThis.document = {
     querySelector: (sel) => { if (sel === '.rewards-page') sonde.reloads += 1; return null; },
     getElementById: () => null,
-    body: {},
+    body: /** @type {HTMLElement} */ (/** @type {unknown} */ ({})),
   };
   globalThis.__confirmModal = async (text) => { sonde.gefragt.push(text); return true; };
   try {
@@ -1569,7 +1572,7 @@ async function speichernUndAufrufeSammeln({
   };
   const echtesDocument = globalThis.document;
   const doc = attrappenDokument(taskId);
-  globalThis.document = doc;
+  globalThis.document = /** @type {Document} */ (/** @type {unknown} */ (doc));
   // `installMiniDom()` setzt `window.yuvomi = {}` - ohne `showToast` wirft der
   // Handler NACH dem erfolgreichen PUT, das aeussere catch macht daraus eine
   // Fehlermeldung, und die Erinnerungs-Anfrage bleibt aus. Das saehe wie der
@@ -1578,7 +1581,7 @@ async function speichernUndAufrufeSammeln({
   // gehoert also zur Attrappe, nicht zum Befund.
   const echterToast = globalThis.window.yuvomi.showToast;
   globalThis.window.yuvomi.showToast = () => {};
-  const form = attrappenFormular({
+  const form = attrappenFormular(/** @type {Parameters<typeof attrappenFormular>[0]} */ (/** @type {unknown} */ ({
     title: 'Fenster putzen',
     description: '',
     priority: 'none',
@@ -1598,7 +1601,7 @@ async function speichernUndAufrufeSammeln({
         ? { dataset: { lockedDue: dueDateWhenOpened } }
         : null,
     },
-  });
+  })));
   try {
     await withAccess(modules, () => tasks.handleFormSubmit(
       { preventDefault() {}, target: form },
@@ -1984,7 +1987,7 @@ test('#1821 Notizen: `?open=<id>` oeffnet die Notiz und verlaesst danach die Adr
     opened = [];
     const written = [];
     const hist = { state: { path: `/notes${search}`, mark: 1 }, replaceState: (state, _, url) => written.push([state, url]) };
-    const result = withAccess({ notes: 'write' }, () => notes.openNoteFromQuery({ pathname: '/notes', search, hash }, hist));
+    const result = withAccess({ notes: 'write' }, () => notes.openNoteFromQuery(/** @type {Location} */ (/** @type {unknown} */ ({ pathname: '/notes', search, hash })), hist));
     return { result, written, title: opened[0]?.title ?? null, count: opened.length };
   };
   try {
@@ -2038,7 +2041,7 @@ test('#1821 Geburtstage: `?open=` oeffnet unter der Spaltenschwelle das Leseblat
     const steps = [];
     const md = { isSplit: () => split, clear: (opts) => steps.push(['clear', opts]) };
     const result = birthdays.openBirthdayFromQueryNarrow(md, find, {
-      loc: { search }, openSheet: (b) => steps.push(['sheet', b.name]),
+      loc: /** @type {Location} */ (/** @type {unknown} */ ({ search })), openSheet: (b) => steps.push(['sheet', b.name]),
     });
     return { result, steps };
   };
@@ -2051,7 +2054,7 @@ test('#1821 Geburtstage: `?open=` oeffnet unter der Spaltenschwelle das Leseblat
   assert.deepEqual(run(''), { result: false, steps: [] });
   // Geloescht oder Unsinn: kein Blatt, der tote Parameter geht trotzdem.
   assert.deepEqual(run('?open=404'), { result: false, steps: [['clear', { history: 'replace' }]] });
-  assert.equal(birthdays.openBirthdayFromQueryNarrow(null, find, { loc: { search: '?open=9' }, openSheet() {} }), false);
+  assert.equal(birthdays.openBirthdayFromQueryNarrow(null, find, { loc: /** @type {Location} */ (/** @type {unknown} */ ({ search: '?open=9' })), openSheet() {} }), false);
 
   // Die Seite ruft es nach dem Einhaengen, als eigene Anweisung, und laesst
   // den Baustein unter der Schwelle NICHT selbst einloesen (sonst ginge das
@@ -3476,7 +3479,7 @@ async function vitalwertSpeichern(row, bedienen = () => {}) {
     return { data: { id: row.id } };
   };
   globalThis.__apiStub = { get: async () => ({ data: [] }), patch: mitschreiben('patch'), post: mitschreiben('post') };
-  globalThis.window = { yuvomi: { showToast() {} } };
+  globalThis.window = /** @type {Window & typeof globalThis} */ (/** @type {unknown} */ ({ yuvomi: /** @type {YuvomiApi} */ (/** @type {Partial<YuvomiApi>} */ ({ showToast() {} })) }));
   try {
     await withAccess({ health: 'write' }, async () => {
       for (const fn of form.handlers?.submit ?? []) await fn({ preventDefault() {}, target: form });
@@ -3578,7 +3581,7 @@ async function analytSpeichern(report, { editId = null, felder = {}, badInput = 
   };
   globalThis.__apiStub = { get: async () => ({ data: [] }), patch: mitschreiben('patch'), post: mitschreiben('post') };
   globalThis.__reportFieldError = (el, text) => { fehler.push(text); };
-  globalThis.window = { yuvomi: { showToast() {} } };
+  globalThis.window = /** @type {Window & typeof globalThis} */ (/** @type {unknown} */ ({ yuvomi: /** @type {YuvomiApi} */ (/** @type {Partial<YuvomiApi>} */ ({ showToast() {} })) }));
   try {
     health.renderResultEditor(panel, report, { editId });
     const knopf = editId != null ? 'res-save' : 'res-add';
@@ -4377,7 +4380,7 @@ test('nach dem Loeschen aus dem Dialog bekommt die nachgerueckte Zeile den Fokus
   const liste = (ids) => { const k = ids.map(knopf); return { k, querySelectorAll: (sel) => (sel === '[data-edit-task]' ? k : []) }; };
   const body = { tagName: 'BODY' };
   const doc = { body, activeElement: body };
-  globalThis.document = doc;
+  globalThis.document = /** @type {Document} */ (/** @type {unknown} */ (doc));
   try {
     // Die mittlere von drei Zeilen (Index 1) ist weg: die dritte rueckt nach.
     let content = liste([1, 3]);
@@ -4391,13 +4394,13 @@ test('nach dem Loeschen aus dem Dialog bekommt die nachgerueckte Zeile den Fokus
     assert.equal(doc.activeElement, content.k[1]);
 
     // Die Seitenwurzel (Rueckfall der Modal-Schicht) gilt als frei.
-    doc.activeElement = { id: 'main-content' };
+    doc.activeElement = /** @type {Element} */ (/** @type {unknown} */ ({ id: 'main-content' }));
     hk.focusTaskRowAfterDelete(content, 3, 0);
     assert.equal(doc.activeElement, content.k[0]);
 
     // Der Dialog schliesst noch (Ausgangsanimation), das Neuzeichnen war
     // schneller: der Fokus in ihm ist keine Wahl des Nutzers.
-    doc.activeElement = { id: '', closest: (sel) => (sel === '.modal-overlay--closing' ? {} : null) };
+    doc.activeElement = /** @type {Element} */ (/** @type {unknown} */ ({ id: '', closest: (sel) => (sel === '.modal-overlay--closing' ? {} : null) }));
     hk.focusTaskRowAfterDelete(content, 3, 1);
     assert.equal(doc.activeElement, content.k[1]);
 
@@ -4864,9 +4867,9 @@ function besuchAbsenden(dialog, { mitDatei = true } = {}) {
 /** `FileReader` gibt es in Node nicht; die Seite liest die Datei damit als Data-URL. */
 async function mitFileReader(fn) {
   const vorher = globalThis.FileReader;
-  globalThis.FileReader = class {
+  globalThis.FileReader = /** @type {typeof FileReader} */ (/** @type {unknown} */ (class {
     readAsDataURL() { this.result = 'data:application/pdf;base64,AA=='; this.onload?.(); }
-  };
+  }));
   try { return await fn(); } finally { globalThis.FileReader = vorher; }
 }
 
@@ -5150,10 +5153,10 @@ test('Termin-Dialog: die Anhang-Ablage steht nur mit documents-Schreibrecht (#13
 });
 
 test('Termin-Dialog: ein fremder privater Anhang ist ein klarer Zustand, ohne Ablage und ohne Entfernen (#1358)', () => {
-  const gesperrt = {
+  const gesperrt = /** @type {CalendarEventDetail} */ (/** @type {unknown} */ ({
     id: 8, title: 'Arzt', start_datetime: '2030-05-01T10:00', end_datetime: '2030-05-01T11:00', visibility: 'all',
     attachment_locked: true, attachment_document_id: null, attachment_name: null,
-  };
+  }));
   for (const documents of ['write', 'read']) {
     const html = withAccess({ calendar: 'write', documents }, () => calendar.buildEventModalContent({ mode: 'edit', event: gesperrt }));
     assert.match(html, /id="modal-attachment-locked"[^>]*>documentAttach\.lockedPrivate</, `${documents}: der Zustand steht da`);
@@ -5171,13 +5174,13 @@ test('Termin-Dialog: Anhang-Absagen des Servers kommen uebersetzt, der Entfernen
   assert.equal(calendar.calendarSaveErrorMessage(fehler({ error: 'Attaching a file needs write access to documents.', reason: 'ATTACHMENT_UPLOAD_REFUSED' })),
     'calendar.attachmentUploadRefused');
   assert.equal(calendar.calendarSaveErrorMessage(fehler({ error: 'Titel fehlt' })), 'calendar.saveError', 'der Text des Servers nie (#1909)');
-  assert.equal(calendar.calendarSaveErrorMessage(new Error('x')), 'calendar.saveError');
+  assert.equal(calendar.calendarSaveErrorMessage(/** @type {ApiErrorLike} */ (/** @type {unknown} */ (new Error('x')))), 'calendar.saveError');
 
-  const mit = { attachment_document_id: 12, attachment_name: 'befund.pdf' };
+  const mit = /** @type {CalendarEventDetail} */ (/** @type {unknown} */ ({ attachment_document_id: 12, attachment_name: 'befund.pdf' }));
   assert.equal(calendar.hasCurrentAttachment({ name: 'befund.pdf', changed: false }, mit), true);
-  assert.equal(calendar.hasCurrentAttachment({ name: null, changed: true, removed: true }, mit), false,
+  assert.equal(calendar.hasCurrentAttachment(/** @type {AttachmentState} */ (/** @type {unknown} */ ({ name: null, changed: true, removed: true })), mit), false,
     'nach dem Entfernen ist nichts mehr zu entfernen - auch ohne Ablage (Stufe read)');
-  assert.equal(calendar.hasCurrentAttachment({ name: null, changed: false }, { attachment_data: 'data:x' }), true,
+  assert.equal(calendar.hasCurrentAttachment({ name: null, changed: false }, /** @type {CalendarEventDetail} */ (/** @type {unknown} */ ({ attachment_data: 'data:x' }))), true,
     'ein alter Anhang ohne Namen bleibt entfernbar');
 });
 
@@ -5223,7 +5226,7 @@ test('Termin-Dialog, Stufe read: nach dem Entfernen bleibt der Entfernen-Knopf n
     attachment_document_id: 12, attachment_name: 'befund.pdf', attachment_mime: 'application/pdf',
   };
   withAccess({ calendar: 'write', documents: 'read' }, () => {
-    calendar.wireEventForm(panel, { mode: 'edit', event });
+    calendar.wireEventForm(/** @type {HTMLElement} */ (/** @type {unknown} */ (panel)), { mode: 'edit', event });
   });
   assert.equal(typeof listeners.click, 'function', 'der Knopf ist verdrahtet');
   assert.equal(entfernen.hidden, false, 'vor dem Entfernen steht er');
@@ -5232,17 +5235,17 @@ test('Termin-Dialog, Stufe read: nach dem Entfernen bleibt der Entfernen-Knopf n
 });
 
 test('Termin-Lesepopup: ein fremder privater Anhang zeigt denselben Hinweis wie der Dialog (#1358)', () => {
-  const gesperrt = {
+  const gesperrt = /** @type {CalendarEventDetail} */ (/** @type {unknown} */ ({
     id: 8, title: 'Arzt', attachment_locked: true,
     attachment_document_id: null, attachment_name: null, attachment_data: null,
-  };
+  }));
   const node = calendar.attachmentNode(gesperrt);
   assert.ok(node, 'die Zeile steht da');
   assert.equal(node.textContent, 'documentAttach.lockedPrivate', 'derselbe Text wie im Dialog');
   assert.equal(node.href, undefined, 'kein Link');
   assert.equal(node.tagName?.toLowerCase(), 'span', 'ein Zustand, keine Handlung');
   // Ohne Sperre und ohne Anhang bleibt die Zeile weg wie bisher.
-  assert.equal(calendar.attachmentNode({ id: 9, attachment_locked: false }), null);
+  assert.equal(calendar.attachmentNode(/** @type {CalendarEventDetail} */ (/** @type {unknown} */ ({ id: 9, attachment_locked: false }))), null);
   assert.equal(calendar.attachmentNode({ id: 9, attachment_locked: null }), null);
 });
 
@@ -5495,7 +5498,7 @@ test('R8 H14: Kontakt-Auswahl ist ein Knopf mit Auswahlkreis und Objektnamen, ke
   // liegen liess: im vollen Lauf gruen, einzeln und in der CI rot. Ohne
   // Shell-Schicht (getElementById -> null) malt die Pille nichts.
   const echtesDocument = globalThis.document;
-  globalThis.document = { getElementById: () => null };
+  globalThis.document = /** @type {Document} */ (/** @type {unknown} */ ({ getElementById: () => null }));
   try {
     contacts.state.selectMode = true;
     contacts.state.selected = new Set([7]);
@@ -5542,7 +5545,7 @@ test('R8 H14: Dokument-Auswahl ist ein Auswahlkreis mit Objektnamen, keine nativ
   // Eigenes document: die Sammelaktions-Pille sucht ihre Schicht - ohne Shell
   // gibt es keine, und der Test darf nicht vom Rest eines frueheren leben.
   const echtesDocument = globalThis.document;
-  globalThis.document = { getElementById: () => null };
+  globalThis.document = /** @type {Document} */ (/** @type {unknown} */ ({ getElementById: () => null }));
   try {
     st.selectMode = true;
     st.selected = new Set([4]);

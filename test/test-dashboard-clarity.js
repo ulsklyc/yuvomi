@@ -2011,7 +2011,10 @@ async function withNewTargets(fn) {
   }
 }
 
-/** The page of a top-level route: `pages/<modul>.js`, or the folder page's `pages/<modul>/index.ts`. */
+/**
+ * The page of a top-level route: `pages/<modul>.js`, or the folder page's `pages/<modul>/index.ts`.
+ * @param {string} route
+ */
 function pageFile(route) {
   return existsSync(new URL(`../public/pages${route}/index.ts`, import.meta.url)) ? `/pages${route}/index.ts` : `/pages${route}.js`;
 }

@@ -27,12 +27,12 @@ import { pageSource } from './page-files.js';
 globalThis.HTMLElement = globalThis.HTMLElement ?? class {};
 globalThis.customElements = globalThis.customElements ?? { define() {}, get() {} };
 const store = new Map();
-globalThis.localStorage = {
+globalThis.localStorage = /** @type {Storage} */ ({
   getItem: (k) => (store.has(k) ? store.get(k) : null),
   setItem: (k, v) => { store.set(k, String(v)); },
   removeItem: (k) => { store.delete(k); },
   clear: () => store.clear(),
-};
+});
 globalThis.document = globalThis.document ?? {
   documentElement: { classList: { toggle() {}, add() {}, remove() {}, contains() { return false; } } },
 };
@@ -509,7 +509,7 @@ test('privacy: with one member, the protective fields stay while another account
   // den Kalender lesen kann: ein neuer Eintrag ohne Sichtbarkeitsfeld bliebe
   // bei "alle" und waere fuer das Personal lesbar.
   setHouseholdSize(1);
-  const event = { id: 8, title: 'Arzt', start_datetime: '2030-05-01T10:00', end_datetime: '2030-05-01T11:00', visibility: 'all', assigned_users: [] };
+  const event = /** @type {import('../public/pages/calendar/event-form.ts').CalendarEventDetail} */ (/** @type {unknown} */ ({ id: 8, title: 'Arzt', start_datetime: '2030-05-01T10:00', end_datetime: '2030-05-01T11:00', visibility: 'all', assigned_users: [] }));
   const render = () => ({
     task: tasks.renderModalContent({ task: null, users: [ANNA] }),
     document: documents.documentVisibilityFieldHtml(null),

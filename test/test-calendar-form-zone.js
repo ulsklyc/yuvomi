@@ -35,7 +35,7 @@ const SERVER_ZONE = 'UTC';
 const BROWSER_ZONES = ['America/New_York', 'Europe/Berlin'];
 
 globalThis.window = globalThis.window ?? {};
-globalThis.window.yuvomi = { showToast() {} };
+globalThis.window.yuvomi = /** @type {YuvomiApi} */ (/** @type {unknown} */ ({ showToast() {} }));
 
 const dbmod = await import('../server/db.js');
 const { createCalendarApp } = await import('./calendar-app.js');
@@ -178,7 +178,7 @@ function openDialog(event, create = null) {
   const fields = field('modal-reminder-fields', '', 'div');
   fields.append(new FakeEl('div', { id: 'modal-reminder-rows' }));
   fields.append(new FakeEl('button', { id: 'modal-reminder-add' }));
-  calendar.wireEventForm(panel, { mode: create ? 'create' : 'edit', event, reminder: [] });
+  calendar.wireEventForm(/** @type {HTMLElement} */ (/** @type {unknown} */ (panel)), { mode: create ? 'create' : 'edit', event, reminder: [] });
   return panel;
 }
 

@@ -23,8 +23,8 @@ import { pageSource } from './page-files.js';
 let phone = false;
 globalThis.window = globalThis.window ?? {};
 // Jede Query der Seite, die nach der Telefonbreite fragt, folgt dem Schalter.
-globalThis.window.matchMedia = (query) => ({ matches: /max-width:\s*639px/.test(String(query)) ? phone : false });
-globalThis.window.yuvomi = { showToast: () => {} };
+globalThis.window.matchMedia = (query) => /** @type {MediaQueryList} */ (/** @type {unknown} */ ({ matches: /max-width:\s*639px/.test(String(query)) ? phone : false }));
+globalThis.window.yuvomi = /** @type {YuvomiApi} */ (/** @type {unknown} */ ({ showToast: () => {} }));
 globalThis.ResizeObserver = globalThis.ResizeObserver ?? class { observe() {} disconnect() {} };
 
 const { __test: calendar } = await import('../public/pages/calendar/index.ts');
@@ -71,7 +71,7 @@ function mountPage() {
     querySelector: (sel) => parts[sel] ?? null,
     querySelectorAll: () => [],
   };
-  calendar.setContainerForTest(container);
+  calendar.setContainerForTest(/** @type {HTMLElement} */ (/** @type {unknown} */ (container)));
   return {
     columns: () => [...parts['#cal-body'].html.matchAll(/class="week-view__col" data-date="(\d{4}-\d{2}-\d{2})"/g)].map((m) => m[1]),
     label: () => parts['#cal-label'].textContent,
@@ -98,7 +98,7 @@ async function withWeek({ cursor }, fn) {
     await fn(requests);
   } finally {
     delete globalThis.__apiStub;
-    calendar.setContainerForTest(null);
+    calendar.setContainerForTest(/** @type {HTMLElement} */ (/** @type {unknown} */ (null)));
     Object.assign(calendar.state, previous);
     phone = false;
   }
@@ -170,7 +170,7 @@ test('Suche schliessen: das Feld im Kopf leert sich, sein Loeschen-Knopf verschw
     closest: (sel) => (sel === '.page-search__control' ? { querySelector: () => clear } : null),
   };
   const container = { querySelector: (sel) => (sel === '#cal-search-input' ? input : null) };
-  calendar.closeSearchForTest(container);
+  calendar.closeSearchForTest(/** @type {HTMLElement} */ (/** @type {unknown} */ (container)));
   assert.equal(input.value, '', 'das Feld ist leer');
   assert.equal(clear.hidden, true, 'der Loeschen-Knopf ist weg');
 });

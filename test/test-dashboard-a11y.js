@@ -1102,7 +1102,7 @@ test('R22-F: ein Termin wird ueber der Uebersicht bearbeitet und geloescht, die 
       '#modal-location': { value: '' },
       '#modal-description': { value: '' },
     };
-    const form = { querySelector: (sel) => fields[sel] ?? null, querySelectorAll: () => [] };
+    const form = /** @type {HTMLElement} */ (/** @type {unknown} */ ({ querySelector: (sel) => fields[sel] ?? null, querySelectorAll: () => [] }));
     calls.length = 0;
     globalThis.__apiStub = {
       get: async (path) => { calls.push(`GET ${path}`); return { data: [] }; },

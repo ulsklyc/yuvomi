@@ -114,7 +114,7 @@ app.use((req, _res, next) => {
   req.authRole = actor.role;
   // cookieSession: a session sent along with an API token - requireAuth then
   // takes authUserId/authRole from the token, req.session stays the session.
-  req.session = actor.cookieSession ?? { userId: actor.id, role: actor.role };
+  req.session = /** @type {{ cookieSession?: { userId: number; role: string } }} */ (actor).cookieSession ?? { userId: actor.id, role: actor.role };
   next();
 });
 app.use(express.json());
@@ -127,7 +127,7 @@ const server = app.listen(0, '127.0.0.1');
 const baseUrl = await new Promise((resolveServer) => server.on('listening', () => resolveServer(`http://127.0.0.1:${server.address().port}/api/v1/schedule`)));
 test.after(() => server.close());
 
-async function call(method, path, { as = ALICE, body } = {}) {
+async function call(method, path, { as = ALICE, body } = /** @type {{ as?: typeof ALICE, body?: unknown }} */ ({})) {
   actor = as;
   const headers = body === undefined ? {} : { 'Content-Type': 'application/json' };
   const response = await fetch(`${baseUrl}${path}`, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) });
@@ -1124,7 +1124,7 @@ test('#1775: ein entferntes eigenes Feld kehrt in die Auswahl des Schichtart-Dia
     };
     const rows = [];
     const container = {
-      inserted: [],
+      inserted: /** @type {string[]} */ ([]),
       get children() { return rows.length ? rows : this.inserted.filter((html) => html.includes('u-meta')); },
       get lastElementChild() { return rows.at(-1) ?? null; },
       querySelector: () => null,
@@ -1748,7 +1748,7 @@ test('the Patterns tab folds patterns, overrides, and extras into one tab and on
 // another icon into the button instead of replacing the old one.
 function makeFakeIconButton() {
   const button = {
-    children: [],
+    children: /** @type {{ tag: string; attrs: Record<string, string> }[]} */ ([]),
     querySelectorAll(selector) {
       const wantsI = selector.includes('i[data-lucide]');
       const wantsSvg = selector.includes('svg.lucide');
@@ -1770,7 +1770,7 @@ test('setShiftIconButtonIcon replaces the previous icon even after lucide has co
   const originalWindow = globalThis.window;
   globalThis.window = {
     lucide: {
-      createIcons({ el }) {
+      createIcons(/** @type {{ el: { children: { tag: string; attrs: Record<string, string> }[] } }} */ { el }) {
         el.children = el.children.map((node) => ((node.tag === 'i' && 'data-lucide' in node.attrs)
           ? { tag: 'svg', attrs: { class: `lucide lucide-${node.attrs['data-lucide']}` } }
           : node));
@@ -3440,7 +3440,7 @@ test('R19: ein Ladefehler (429) bleibt in der Seite - Ladefehler mit Wiederholen
   globalThis.__apiStub = {
     get: async () => {
       calls += 1;
-      const err = new Error('Too many requests');
+      const err = /** @type {Error & { status?: number }} */ (new Error('Too many requests'));
       err.status = 429;
       throw err;
     },
@@ -3605,7 +3605,7 @@ test('#1997: Erfolg nach Dialogwechsel - jeder Speichern-Weg schliesst nur mit d
     querySelectorAll: () => [], addEventListener() {},
   });
   const field = (name, value) => rangeFieldStub(name, value);
-  const form = (kind, fields, extra = {}) => rangeFormStub(fields, {
+  const form = (kind, fields, extra = /** @type {{ dataset?: Record<string, string> }} */ ({})) => rangeFormStub(fields, {
     dataset: { form: kind, ...(extra.dataset ?? {}) },
     elements: { reminder_enabled: { checked: false }, is_active: { checked: true } },
   });
@@ -3824,7 +3824,7 @@ test('R24 S12: Extra ohne Schichttyp meldet sich beim Absenden am Hinweis, statt
   assert.match(src, /if \(reportFieldErrors\(constraintErrors\(form\)\)\) return;\s*if \(reportMissingShiftTypes\(form\)\) return;/,
     'saveCreatedSchedule fragt vor dem Senden');
   const typesBefore = __test.scheduleState().types;
-  const attrs = {};
+  const attrs = /** @type {Record<string, string>} */ ({});
   const classes = new Set();
   let focused = false;
   const hint = {
