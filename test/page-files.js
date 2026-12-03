@@ -65,8 +65,10 @@ export function pageSource(module, dir = PAGES_DIR) {
 }
 
 /**
- * TRANSITIONAL (phase 4 C, until the overview's text readers are gone in step 3): the overview
- * as the suites that read render() knew it. render() now builds through a session object `ses`
+ * TRANSITIONAL: the overview as the suites that read render() knew it. The overview's own suites
+ * no longer read it (phase 4 C3); it stays for the spelling blocks of the suites whose fate falls
+ * with another file (detail-view, frontend-audit, household-zone-hint, motion, start-handoff,
+ * wall-timer, see test/text-reader-inventory.json) and goes with the last of them. render() now builds through a session object `ses`
  * and feature modules under `dashboard/session/`; this view drops the `ses.` prefix and puts the
  * build files first in build order and writes the installed functions as declarations again, so a reader that looks for `data.schedule = undefined;` or
  * slices between two functions of the build still finds the code it checks.

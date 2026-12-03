@@ -1,0 +1,256 @@
+/**
+ * Modul: Test-Infrastruktur - die Buehne einer Seite ohne Browser.
+ * Zweck: EIN Weg, die Globals zu setzen, die eine Seite beim Laufen fragt
+ *        (`window`, `document`, Speicher, Timer, Beobachter), und sie danach
+ *        wieder herzustellen - statt dass jede Suite ihren eigenen Satz baut
+ *        und vergisst, was sie nicht zuruecksetzt. Dazu die Netzschicht und
+ *        die Rueckfragen der Shell ueber die Haken, die test/test-browser-loader.mjs
+ *        liest (`__apiStub`, `__confirmModal`, `__openModal` ...).
+ *
+ * WARUM: Timer der Seite (Fokus nach dem Rundgang, der Viertelstundentakt der
+ * Uebersicht) duerfen nicht ueber den Fall hinaus laufen: sie faenden danach
+ * kein `window` mehr. Die Buehne merkt sich jeden Timer und loescht ihn beim
+ * Aufraeumen.
+ *
+ * GRENZEN: `matchMedia` beantwortet Breite (`min-/max-width` in px) und die
+ * Merkmale aus `media`; alles andere ist nicht erfuellt. `getComputedStyle`
+ * hat kein Layout: es liefert, was der Fall vorgibt (`computed`), sonst leere
+ * Werte. Ein Bild (`requestAnimationFrame`) laeuft einen Takt spaeter.
+ *
+ * Ausfuehren: keine eigene Suite - Teil von test/overview-harness/.
+ */
+import { FakeDocument, element } from '../fake-dom.js';
+
+/** `globalThis` als Ablage der Haken, die test-browser-loader.mjs liest. */
+export const hooks = /** @type {Record<string, any>} */ (/** @type {unknown} */ (globalThis));
+
+/**
+ * Setzt globale Namen; die Rueckgabe stellt den alten Stand her (auch: nicht gesetzt).
+ * @param {Record<string, unknown>} values
+ * @returns {() => void}
+ */
+export function installGlobals(values) {
+  const saved = Object.keys(values).map((name) => /** @type {const} */ ([name, Object.getOwnPropertyDescriptor(globalThis, name)]));
+  for (const [name, value] of Object.entries(values)) Object.defineProperty(globalThis, name, { value, configurable: true, writable: true });
+  return () => {
+    for (const [name, descriptor] of saved.reverse()) {
+      if (descriptor) Object.defineProperty(globalThis, name, descriptor);
+      else delete hooks[name];
+    }
+  };
+}
+
+/**
+ * `fn` mit diesen Globals, danach wie vorher.
+ * @template T
+ * @param {Record<string, unknown>} values
+ * @param {() => T | Promise<T>} fn
+ * @returns {Promise<T>}
+ */
+export async function withGlobals(values, fn) {
+  const restore = installGlobals(values);
+  try {
+    return await fn();
+  } finally {
+    restore();
+  }
+}
+
+/** Ein paar Takte warten, bis Antworten und Folgeaufrufe der Seite durch sind. */
+export const settle = async (rounds = 20) => { for (let i = 0; i < rounds; i += 1) await new Promise((resolve) => setImmediate(resolve)); };
+
+/**
+ * Ein Speicher wie localStorage, mit `map` zum Nachsehen.
+ * @param {[string, string][]} [entries]
+ */
+export function memoryStore(entries = []) {
+  const map = new Map(entries);
+  return {
+    /** @param {string} k */
+    getItem: (k) => (map.has(k) ? map.get(k) ?? null : null),
+    /** @param {string} k @param {unknown} v */
+    setItem: (k, v) => { map.set(k, String(v)); },
+    /** @param {string} k */
+    removeItem: (k) => { map.delete(k); },
+    map,
+  };
+}
+
+/**
+ * `matchMedia` eines Fensters dieser Breite und dieser Merkmale.
+ * @param {number} width
+ * @param {Record<string, string>} media etwa `{ pointer: 'coarse', 'prefers-reduced-motion': 'reduce' }`
+ */
+export function mediaQueries(width, media) {
+  /** @param {string} feature */
+  const holds = (feature) => {
+    const m = /^\(\s*([\w-]+)\s*:\s*([^)]+?)\s*\)$/.exec(feature.trim());
+    if (!m) return feature.trim() === 'screen' || feature.trim() === 'all';
+    const n = Number.parseFloat(m[2]);
+    if (m[1] === 'min-width') return width >= n;
+    if (m[1] === 'max-width') return width <= n;
+    return media[m[1]] === m[2];
+  };
+  return (/** @type {string} */ query) => ({
+    matches: query.split(',').some((q) => q.split(/\s+and\s+/).every(holds)),
+    media: query,
+    addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {},
+  });
+}
+
+/**
+ * @typedef {{
+ *   width?: number, height?: number, media?: Record<string, string>,
+ *   local?: [string, string][], session?: [string, string][],
+ *   computed?: (el: unknown) => Record<string, unknown>,
+ *   yuvomi?: Record<string, unknown>, globals?: Record<string, unknown>,
+ * }} StageOptions
+ */
+
+/** @typedef {{ doc: FakeDocument, window: ReturnType<typeof element>, localStore: ReturnType<typeof memoryStore>, sessionStore: ReturnType<typeof memoryStore>, history: { state: unknown }, restore: () => void }} Stage */
+
+/**
+ * Baut die Buehne und setzt sie ein: ein Dokument aus test/fake-dom.js, ein
+ * Fenster (selbst ein Ereignisziel: `window.listeners`), Speicher, Verlauf,
+ * Beobachter und gemerkte Timer. `restore()` raeumt alles ab.
+ * @param {StageOptions} [options]
+ * @returns {Stage}
+ */
+export function stage({ width = 1280, height = 900, media = {}, local = [], session = [], computed, yuvomi = {}, globals = {} } = {}) {
+  const doc = new FakeDocument();
+  const features = { pointer: 'fine', hover: 'hover', 'prefers-reduced-motion': 'no-preference', 'prefers-color-scheme': 'light', ...media };
+  /** @type {ReturnType<typeof setTimeout>[]} */
+  const timers = [];
+  const realSetTimeout = globalThis.setTimeout;
+  const realSetInterval = globalThis.setInterval;
+  const setTimeoutTracked = (/** @type {Parameters<typeof setTimeout>} */ ...args) => { const h = realSetTimeout(...args); timers.push(h); return h; };
+  const setIntervalTracked = (/** @type {Parameters<typeof setInterval>} */ ...args) => { const h = realSetInterval(...args); timers.push(h); return h; };
+  const frame = (/** @type {(t: number) => void} */ cb) => setTimeoutTracked(() => cb(0), 0);
+  const cancelFrame = (/** @type {ReturnType<typeof setTimeout>} */ h) => clearTimeout(h);
+  const style = (/** @type {unknown} */ el) => new Proxy(/** @type {Record<string, any>} */ ({
+    display: 'block', gridTemplateColumns: 'none', borderTopLeftRadius: '0px', getPropertyValue: () => '', ...computed?.(el),
+  }), { get: (t, k) => (typeof k === 'string' && k in t ? t[k] : '') });
+  const location = { pathname: '/', search: '', hash: '', href: 'http://localhost/', origin: 'http://localhost' };
+  /** @type {{ state: unknown, pushState(state: unknown): void, replaceState(state: unknown): void, back(): void, go(): void }} */
+  const history = { state: null, pushState(state) { this.state = state; }, replaceState(state) { this.state = state; }, back() {}, go() {} };
+  const localStore = memoryStore(local);
+  const sessionStore = memoryStore(session);
+  const win = element({
+    innerWidth: width, innerHeight: height, devicePixelRatio: 1, scrollY: 0,
+    matchMedia: mediaQueries(width, features),
+    requestAnimationFrame: frame, cancelAnimationFrame: cancelFrame,
+    getComputedStyle: style, scrollTo() {},
+    yuvomi: { isModuleDisabled: () => false, navigate: async () => {}, showToast() {}, replacePageFab() {}, ...yuvomi },
+    location, history, localStorage: localStore, sessionStorage: sessionStore,
+  }, { tag: '#window', doc });
+  const restoreGlobals = installGlobals({
+    window: win,
+    document: doc,
+    CSS: { escape: (/** @type {unknown} */ v) => String(v).replace(/["\\]/g, '\\$&'), supports: () => false },
+    getComputedStyle: style,
+    requestAnimationFrame: frame,
+    cancelAnimationFrame: cancelFrame,
+    ResizeObserver: class { observe() {} unobserve() {} disconnect() {} },
+    IntersectionObserver: class { observe() {} unobserve() {} disconnect() {} },
+    MutationObserver: class { observe() {} disconnect() {} takeRecords() { return []; } },
+    localStorage: localStore,
+    sessionStorage: sessionStore,
+    location,
+    history,
+    setTimeout: setTimeoutTracked,
+    setInterval: setIntervalTracked,
+    ...globals,
+  });
+  const restore = () => {
+    for (const handle of timers) { clearTimeout(handle); clearInterval(handle); }
+    doc.closed = true;
+    restoreGlobals();
+  };
+  return { doc, window: win, localStore, sessionStore, history, restore };
+}
+
+/**
+ * `fn` auf einer frischen Buehne, danach wie vorher.
+ * @template T
+ * @param {StageOptions} options
+ * @param {(stage: Stage) => T | Promise<T>} fn
+ * @returns {Promise<T>}
+ */
+export async function withStage(options, fn) {
+  const s = stage(options);
+  try {
+    return await fn(s);
+  } finally {
+    s.restore();
+  }
+}
+
+/**
+ * Die Netzschicht (`/api.js` des Loaders): `get(path)` beantwortet jede Anfrage,
+ * `asked` schreibt mit - ein GET als Pfad, alles andere als `METHODE pfad`.
+ * @param {{ get?: (path: string) => unknown, put?: (path: string, body?: unknown) => unknown, patch?: (path: string, body?: unknown) => unknown, post?: (path: string, body?: unknown) => unknown }} answers
+ */
+export function apiStub({ get = () => ({ data: null }), put = () => ({ data: {} }), patch = () => ({ data: null }), post = () => ({ data: null }) } = {}) {
+  /** @type {string[]} */
+  const asked = [];
+  /** @type {(method: string, fn: (path: string, body?: unknown) => unknown) => (path: string, body?: unknown) => Promise<unknown>} */
+  const log = (method, fn) => async (path, body) => { asked.push(method === 'GET' ? String(path) : `${method} ${path}`); return fn(String(path), body); };
+  return { stub: { get: log('GET', get), put: log('PUT', put), patch: log('PATCH', patch), post: log('POST', post) }, asked };
+}
+
+/**
+ * Die Antworten auf Rueckfragen (`confirmModal`): `answer` je Frage, mitgeschrieben in `asked`.
+ * Aufraeumen: `withOverview` loescht den Haken; sonst `delete hooks.__confirmModal`.
+ * @param {boolean} answer
+ */
+export function answerConfirms(answer) {
+  /** @type {{ answer: boolean, asked: string[] }} */
+  const state = { answer, asked: [] };
+  hooks.__confirmModal = async (/** @type {string} */ question) => { state.asked.push(question); return state.answer; };
+  return state;
+}
+
+/**
+ * Der Optionen-Dialog einer Kachel (`openModal` des Loaders): faengt Inhalt und
+ * Speichern; beim Speichern sind genau `picked` angehakt (Feld `name`). Die
+ * Rueckgabe sagt, ob der Dialog aufging und was er zeigte; `restore()` nimmt
+ * die Haken zurueck.
+ * @param {string} name das `name` der Haken, etwa `waste-type`
+ * @param {Array<string | number>} picked
+ */
+export function answerOptionsModal(name, picked) {
+  const seen = { opened: false, content: '' };
+  const restore = installGlobals({
+    __closeModal: () => true,
+    __openModal: (/** @type {{ content: string, onSave: (panel: unknown) => void }} */ config) => {
+      seen.opened = true;
+      seen.content = config.content;
+      /** @type {(event: { preventDefault(): void }) => void} */
+      let submit = () => {};
+      config.onSave({
+        querySelector: (/** @type {string} */ sel) => (sel === '#widget-options-form'
+          ? { addEventListener: (/** @type {string} */ _t, /** @type {typeof submit} */ fn) => { submit = fn; } }
+          : { addEventListener() {} }),
+        querySelectorAll: (/** @type {string} */ sel) => (sel === `input[name="${name}"]:checked` ? picked.map((v) => ({ value: String(v) })) : []),
+      });
+      submit({ preventDefault() {} });
+    },
+  });
+  return Object.assign(seen, { restore });
+}
+
+/**
+ * `fn` mit den Rechten eines Admins (alle Module, alle Kacheln), danach ohne.
+ * @template T
+ * @param {() => T | Promise<T>} fn
+ * @returns {Promise<T>}
+ */
+export async function asAdmin(fn) {
+  const { setPermissions, clearPermissions } = await import('../../public/permissions.js');
+  setPermissions({ admin: true, modules: {}, widgets: {}, capabilities: {} });
+  try {
+    return await fn();
+  } finally {
+    clearPermissions();
+  }
+}
