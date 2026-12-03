@@ -356,7 +356,6 @@
  "server/services/calendar-event-reader.js\tknip/exports": 1,
  "server/services/calendar-events.js\toxlint/no-restricted-syntax/UTC-DAY-KEY": 2,
  "server/services/calendar-occurrence-overrides/structure.js\toxlint/no-restricted-syntax/UTC-DAY-KEY": 1,
- "server/services/calendar-occurrence-overrides/write.js\toxlint/max-lines-per-function": 2,
  "server/services/calendar-occurrence-overrides/write.js\toxlint/no-restricted-syntax/RIGHTS-ROW": 2,
  "server/services/calendar-outbound.js\toxlint/no-restricted-syntax/DB-SINGLETON": 1,
  "server/services/calendar-outbound/policy.js\tknip/exports": 1,

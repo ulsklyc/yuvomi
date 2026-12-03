@@ -62,6 +62,9 @@ const STUBS = {
       getUsers: async () => ({ data: [] }),
       logout: async () => ({ ok: true }),
       updateProfile: async () => ({ user: null }),
+      // Das Ende des Rundgangs der Uebersicht vermerkt ihn am Konto
+      // (test:first-steps faehrt den Rundgang bis zum Ende).
+      markOnboardingSeen: async (...a) => viaStub('markOnboardingSeen', a, { ok: true }),
     };
     export const email = {
       getConfig: async () => ({ data: null }),

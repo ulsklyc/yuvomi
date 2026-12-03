@@ -1,0 +1,599 @@
+/**
+ * Modul: Test-Infrastruktur - die EINE kleine Kaskade fuer gezeichnetes Markup.
+ * Zweck: Eine Suite fragt das Stylesheet nicht, WIE eine Regel geschrieben ist,
+ *        sondern WAS an einem gezeichneten Element gilt: das Markup kommt aus
+ *        den echten Renderern (als Baum aus test/fake-dom.js), die Regeln aus
+ *        `eachRule()` (test/css-rules.js), und hier wird ausgerechnet, welche
+ *        Deklaration gewinnt (Bedingung der At-Regel, Spezifitaet,
+ *        Reihenfolge, `!important`), welche Custom Property das Element erbt
+ *        und was `var()`, `calc()` und `clamp()` daraus machen - bis zum
+ *        Token in tokens.css. Ein Fall bleibt gruen, wenn eine Regel
+ *        gleichwertig umgeschrieben wird, und wird rot, wenn sich der Wert
+ *        aendert.
+ *
+ * WAS SIE RECHNET, WIE DER BROWSER:
+ * - Kurzformen werden beim DEKLARIEREN in Langformen zerlegt (margin, padding
+ *   samt logischen und physischen Seiten, border, border-<seite>,
+ *   border-color/-style/-width, outline, background, flex, flex-flow,
+ *   container, grid-column, grid-row). Eine spaetere Kurzform schlaegt also
+ *   eine fruehere Langform und umgekehrt. Steht in der Kurzform ein `var()`,
+ *   zerlegt sie erst nach dem Einsetzen (wie "pending substitution").
+ * - `::before`/`::after`: `value(el, prop, { pseudo: 'after' })` nimmt die
+ *   Regeln des Pseudo-Elements; Custom Properties erbt es vom Element.
+ * - `@import` am Kopf eines Blatts (nach @charset/@layer, vor jeder Regel,
+ *   sonst ignoriert): die Regeln des eingebundenen Blatts stehen davor,
+ *   `imports` nennt die Kette.
+ *
+ * WAS SIE NICHT IST: kein Browser. Klassen, Tags, ids, Attribute, die vier
+ * Kombinatoren, `:first-child`, `:last-child`, `:not()/:is()/:where()`; jede
+ * andere Pseudoklasse (`:hover`, `:focus-visible`, `:has()`) trifft nur, wenn
+ * der Aufrufer sie als Zustand nennt (`state`). At-Bedingungen rechnet sie
+ * gegen eine Umgebung (`env`): Fensterbreite und -hoehe, Breite eines
+ * benannten Containers, Medienmerkmale; was sie nicht beantworten kann, gilt
+ * als nicht erfuellt. Kaskadenschichten (`@layer`) ordnet sie nicht. Die
+ * Kurzform selbst bleibt abfragbar, wie sie zuletzt gewann - auch wenn danach
+ * eine Langform gewann. Wo ein Befund an Layout haengt (Hoehen, Umbrueche),
+ * misst die Sichtpruefung (test:document-guards), nicht sie.
+ *
+ * LIEST: tokens.css und jedes Blatt, nach dem eine Suite fragt (`sheet(name)`
+ * unter public/styles/, samt seiner @import-Kette) - als Stylesheet, nicht als
+ * Schreibweise.
+ *
+ * Ausfuehren: keine eigene Suite - Helfer der Uebersichts-Suiten.
+ */
+
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { eachRule } from './css-rules.js';
+import { matchesComplex, parseComplex, parseCompound, parseHtml, select, splitTop } from './fake-dom.js';
+
+export { parseHtml, select, splitTop };
+
+const REM = 16;
+
+/** @typedef {import('./fake-dom.js').FakeElement} CssNode */
+/** @typedef {Map<CssNode, Set<string>>} CssState Pseudoklassen je Element (`focus-visible`, `hover`) */
+/** @typedef {{ viewport?: number, viewportHeight?: number, containers?: Record<string, number>, media?: Record<string, string>, supports?: boolean }} CssEnv */
+/** @typedef {{ prop: string, value: string, important: boolean, short?: string }} CssDecl  `short`: Langform, die erst aus dieser Kurzform gelesen wird */
+/** @typedef {{ env?: CssEnv, state?: CssState, pseudo?: 'before' | 'after' }} CssQuery */
+
+/**
+ * Deklarationen eines Rumpfs, in Reihenfolge (ohne Zerlegung der Kurzformen).
+ * @param {string} body
+ * @returns {CssDecl[]}
+ */
+export function declarations(body) {
+  return splitTop(body, ';').flatMap((decl) => {
+    const colon = decl.indexOf(':');
+    if (colon < 0) return [];
+    const prop = decl.slice(0, colon).trim();
+    let value = decl.slice(colon + 1).trim().replace(/\s+/g, ' ');
+    const important = /!\s*important$/i.test(value);
+    if (important) value = value.replace(/\s*!\s*important$/i, '').trim();
+    return [{ prop: prop.startsWith('--') ? prop : prop.toLowerCase(), value, important }];
+  });
+}
+
+// --------------------------------------------------------------------------
+// Kurzformen -> Langformen
+// --------------------------------------------------------------------------
+
+const SIDES = ['top', 'right', 'bottom', 'left'];
+/** Physisch -> logisch (horizontal-tb, ltr): beide Namen sind dieselbe Langform. */
+/** @type {Record<string, string>} */
+const LOGICAL = { top: 'block-start', right: 'inline-end', bottom: 'block-end', left: 'inline-start' };
+const BORDER_STYLES = new Set(['none', 'hidden', 'dotted', 'dashed', 'solid', 'double', 'groove', 'ridge', 'inset', 'outset']);
+
+/** @param {string} value */
+const words = (value) => splitTop(value, ' ');
+/** Vier Seiten aus 1-4 Werten (oben, rechts, unten, links). @param {string[]} parts */
+const fourSides = (parts) => { const [t, r = t, b = t, l = r] = parts; return { top: t, right: r, bottom: b, left: l }; };
+
+/**
+ * Die Langformen einer Kurzform: Name -> Leser, der aus dem (eingesetzten) Wert
+ * der Kurzform den Wert der Langform holt.
+ * @param {string} prop
+ * @returns {Record<string, (value: string) => string> | null}
+ */
+function longhandsOf(prop) {
+  /** @type {Record<string, (value: string) => string>} */
+  const out = {};
+  let m = /^(margin|padding)$/.exec(prop);
+  if (m) {
+    for (const side of SIDES) {
+      const read = (/** @type {string} */ v) => /** @type {Record<string, string>} */ (fourSides(words(v)))[side];
+      out[`${prop}-${side}`] = read;
+      out[`${prop}-${LOGICAL[side]}`] = read;
+    }
+    return out;
+  }
+  m = /^(margin|padding)-(top|right|bottom|left|block-start|block-end|inline-start|inline-end)$/.exec(prop);
+  if (m) {
+    const side = SIDES.find((s) => s === m?.[2] || LOGICAL[s] === m?.[2]) ?? 'top';
+    out[`${m[1]}-${side}`] = (v) => v;
+    out[`${m[1]}-${LOGICAL[side]}`] = (v) => v;
+    return out;
+  }
+  m = /^(margin|padding)-(inline|block)$/.exec(prop);
+  if (m) {
+    const [box, axis] = [m[1], m[2]];
+    const [first, second] = axis === 'block' ? ['top', 'bottom'] : ['left', 'right'];
+    const start = (/** @type {string} */ v) => words(v)[0];
+    const end = (/** @type {string} */ v) => words(v)[1] ?? words(v)[0];
+    Object.assign(out, { [`${box}-${first}`]: start, [`${box}-${LOGICAL[first]}`]: start, [`${box}-${second}`]: end, [`${box}-${LOGICAL[second]}`]: end });
+    return out;
+  }
+  /** Teile einer Linie: Breite, Stil, Farbe. @type {(part: string) => (value: string) => string} */
+  const line = (part) => (value) => {
+    const ws = words(value);
+    if (ws.length === 1 && /^(none|0)$/.test(ws[0])) return part === 'style' ? 'none' : part === 'width' ? '0' : 'currentcolor';
+    const style = ws.find((w) => BORDER_STYLES.has(w)) ?? 'none';
+    const width = ws.find((w) => w !== style && /^(?:-?[\d.]+[a-z%]*|thin|medium|thick|calc\(.*)$/.test(w)) ?? 'medium';
+    if (part === 'style') return style;
+    if (part === 'width') return width;
+    return ws.filter((w) => w !== style && w !== width).join(' ') || 'currentcolor';
+  };
+  if (prop === 'border' || prop === 'outline') {
+    for (const part of ['width', 'style', 'color']) {
+      out[`${prop}-${part}`] = line(part);
+      if (prop === 'border') for (const side of SIDES) out[`border-${side}-${part}`] = line(part);
+    }
+    return out;
+  }
+  m = /^border-(top|right|bottom|left)$/.exec(prop);
+  if (m) {
+    for (const part of ['width', 'style', 'color']) out[`border-${m[1]}-${part}`] = line(part);
+    return out;
+  }
+  m = /^border-(width|style|color)$/.exec(prop);
+  if (m) {
+    for (const side of SIDES) out[`border-${side}-${m[1]}`] = (v) => /** @type {Record<string, string>} */ (fourSides(words(v)))[side];
+    return out;
+  }
+  if (prop === 'background') {
+    const image = (/** @type {string} */ v) => words(v).find((w) => /gradient\(|url\(/.test(w));
+    return {
+      'background-image': (v) => image(v) ?? 'none',
+      'background-color': (v) => words(v).filter((w) => w !== image(v) && !/^(no-)?repeat|^(center|top|left|right|bottom)$/.test(w)).join(' ') || 'transparent',
+    };
+  }
+  if (prop === 'flex') {
+    const parts = (/** @type {string} */ v) => {
+      const ws = words(v);
+      if (ws[0] === 'none') return ['0', '0', 'auto'];
+      if (ws[0] === 'auto') return ['1', '1', 'auto'];
+      if (ws.length === 1 && !/^[\d.]+$/.test(ws[0])) return ['1', '1', ws[0]];
+      const [grow = '0', shrink = '1', basis = '0%'] = ws;
+      return [grow, ws.length === 2 && !/^[\d.]+$/.test(shrink) ? '1' : shrink, ws.length === 2 && !/^[\d.]+$/.test(shrink) ? shrink : basis];
+    };
+    return { 'flex-grow': (v) => parts(v)[0], 'flex-shrink': (v) => parts(v)[1], 'flex-basis': (v) => parts(v)[2] };
+  }
+  if (prop === 'flex-flow') {
+    return {
+      'flex-direction': (v) => words(v).find((w) => /^(row|column)(-reverse)?$/.test(w)) ?? 'row',
+      'flex-wrap': (v) => words(v).find((w) => /^(nowrap|wrap|wrap-reverse)$/.test(w)) ?? 'nowrap',
+    };
+  }
+  if (prop === 'container') {
+    return {
+      'container-name': (v) => splitTop(v, '/')[0] ?? 'none',
+      'container-type': (v) => splitTop(v, '/')[1] ?? 'normal',
+    };
+  }
+  m = /^grid-(column|row)$/.exec(prop);
+  if (m) {
+    const half = (/** @type {string} */ v) => splitTop(v, '/');
+    return {
+      [`${prop}-start`]: (v) => half(v)[0],
+      [`${prop}-end`]: (v) => half(v)[1] ?? (/^[a-zA-Z][\w-]*$/.test(half(v)[0]) && half(v)[0] !== 'auto' ? half(v)[0] : 'auto'),
+    };
+  }
+  return null;
+}
+
+/**
+ * Eine Deklaration samt den Langformen, in die sie zerfaellt (jede mit `short`).
+ * @param {CssDecl} decl
+ * @returns {CssDecl[]}
+ */
+function expand(decl) {
+  const longs = decl.prop.startsWith('--') ? null : longhandsOf(decl.prop);
+  if (!longs) return [decl];
+  return [decl, ...Object.keys(longs).filter((name) => name !== decl.prop).map((name) => ({ ...decl, prop: name, short: decl.prop }))];
+}
+
+// --------------------------------------------------------------------------
+// Spezifitaet und At-Bedingungen
+// --------------------------------------------------------------------------
+
+/**
+ * Spezifitaet eines komplexen Selektors als Zahl (ids, Klassen, Tags).
+ * @param {string} selector
+ * @returns {number}
+ */
+function specificity(selector) {
+  let a = 0;
+  let b = 0;
+  let c = 0;
+  let nested = 0;
+  for (const { compound } of parseComplex(selector)) {
+    for (const part of parseCompound(compound)) {
+      if (part.type === 'id') a += 1;
+      else if (part.type === 'class' || part.type === 'attr') b += 1;
+      else if (part.type === 'pseudo' && (part.name === 'not' || part.name === 'is')) {
+        nested += Math.max(0, ...splitTop(part.arg ?? '').map(specificity));
+      } else if (part.type === 'pseudo' && part.name !== 'where') b += 1;
+      else if ((part.type === 'tag' && part.name !== '*') || part.type === 'element') c += 1;
+    }
+  }
+  return a * 1e6 + b * 1e3 + c + nested;
+}
+
+/**
+ * @param {string} amount
+ * @param {string | undefined} unit
+ */
+function toPx(amount, unit) {
+  const n = Number(amount);
+  return unit === 'rem' || unit === 'em' ? n * REM : n;
+}
+
+/**
+ * @param {string} feature
+ * @param {number | undefined} width
+ * @param {CssEnv} env
+ * @returns {boolean}
+ */
+function featureHolds(feature, width, env) {
+  const m = /^\(\s*([\w-]+)\s*(?::\s*([^)]+))?\)$/.exec(feature.trim());
+  if (!m) return false;
+  const [, name, raw] = m;
+  const value = raw?.trim();
+  const len = value && /^(-?[\d.]+)(px|rem|em)?$/.exec(value);
+  if (name === 'max-width' && len) return width != null && width <= toPx(len[1], len[2]);
+  if (name === 'min-width' && len) return width != null && width >= toPx(len[1], len[2]);
+  if (name === 'max-height' && len) return env.viewportHeight != null && env.viewportHeight <= toPx(len[1], len[2]);
+  if (name === 'min-height' && len) return env.viewportHeight != null && env.viewportHeight >= toPx(len[1], len[2]);
+  const media = env.media?.[name];
+  return media != null && String(media) === value;
+}
+
+/**
+ * Gilt die At-Praeambel in der Umgebung?
+ * @param {string} preamble
+ * @param {CssEnv} env
+ * @returns {boolean}
+ */
+function atHolds(preamble, env) {
+  let m = /^@container\s+(?:([a-zA-Z][\w-]*)\s+)?(.+)$/.exec(preamble);
+  if (m) {
+    const width = env.containers?.[m[1] ?? '*'];
+    return splitTop(m[2], ',').every((q) => q.split(/\s+and\s+/).every((f) => featureHolds(f, width, env)));
+  }
+  m = /^@media\s+(.+)$/.exec(preamble);
+  if (m) {
+    return splitTop(m[1], ',').some((q) => q.split(/\s+and\s+/).every((f) => {
+      const t = f.trim();
+      if (t === 'screen' || t === 'all') return true;
+      return featureHolds(t, env.viewport, env);
+    }));
+  }
+  if (/^@supports\b/.test(preamble)) return env.supports !== false;
+  return false;
+}
+
+// --------------------------------------------------------------------------
+// Die Kaskade
+// --------------------------------------------------------------------------
+
+/** @param {string} rel */
+const read = (rel) => readFileSync(new URL(rel, import.meta.url), 'utf8');
+
+/**
+ * Die `@import` am Kopf eines Blatts, die der Browser gelten laesst: nur vor
+ * jeder anderen Regel, hoechstens nach @charset und @layer-Anweisungen (CSS
+ * Cascade 5). Ein `@import` weiter unten ignoriert er still.
+ * @param {string} css
+ * @returns {string[]} Pfade relativ zu test/
+ */
+function headImports(css) {
+  let rest = css.replace(/\/\*[\s\S]*?\*\//g, '').trimStart();
+  /** @type {string[]} */
+  const out = [];
+  for (;;) {
+    const statement = rest.match(/^@(charset|layer|import)\b[^;{]*;/);
+    if (!statement) break;
+    const target = statement[1] === 'import' && statement[0].match(/@import\s+(?:url\(\s*)?["']?\/styles\/([^"')\s]+)["']?/);
+    if (target) out.push(`../public/styles/${target[1]}`);
+    rest = rest.slice(statement[0].length).trimStart();
+  }
+  return out;
+}
+
+/** @type {Map<string, string> | null} */
+let tokenCache = null;
+/** Die Custom Properties der Basisebene von tokens.css (`:root` ohne At-Bedingung). */
+export function rootTokens() {
+  if (tokenCache) return tokenCache;
+  /** @type {Map<string, string>} */
+  const tokens = new Map();
+  for (const rule of eachRule(read('../public/styles/tokens.css'))) {
+    if (rule.at.length || !splitTop(rule.selector).includes(':root')) continue;
+    for (const { prop, value } of declarations(rule.body)) if (prop.startsWith('--')) tokens.set(prop, value);
+  }
+  tokenCache = tokens;
+  return tokens;
+}
+
+/**
+ * Ein Stylesheet als Kaskade, samt seiner @import-Kette.
+ * @param {string} rel Pfad relativ zu test/
+ * @param {string} [cssText] statt der Datei dieser Text (Selbstprobe der Kaskade an einem Fixture)
+ */
+export function stylesheet(rel, cssText) {
+  /** @type {string[]} */
+  const imports = [];
+  /** @param {string} path @param {string} [text] @returns {Array<{ selector: string, body: string, at: string[], layer: string }>} */
+  const rulesOf = (path, text) => {
+    const css = text ?? read(path);
+    const head = headImports(css);
+    imports.push(...head.map((p) => p.replace('../public/styles/', '')));
+    return [...head.flatMap((p) => rulesOf(p)), ...eachRule(css)];
+  };
+  const rules = rulesOf(rel, cssText).map((rule, order) => {
+    const selectors = splitTop(rule.selector);
+    return { ...rule, order, decls: declarations(rule.body).flatMap(expand), selectors };
+  });
+  /** @type {WeakMap<object, Map<string, Map<string, CssDecl>>>} */
+  const memo = new WeakMap();
+
+  /**
+   * Die gewinnenden Deklarationen eines Elements (oder seines Pseudo-Elements): prop -> Deklaration.
+   * @param {CssNode} el
+   * @param {CssEnv} env
+   * @param {CssState | undefined} state
+   * @param {string} [pseudo]
+   * @returns {Map<string, CssDecl>}
+   */
+  function cascaded(el, env, state, pseudo = '') {
+    const key = state ? null : `${pseudo}|${JSON.stringify(env)}`;
+    const known = key == null ? undefined : memo.get(el)?.get(key);
+    if (known) return known;
+    const tail = new RegExp(`::?${pseudo}$`);
+    /** @type {(CssDecl & { spec: number, order: number })[]} */
+    const hits = [];
+    for (const rule of rules) {
+      if (!rule.at.every((preamble) => atHolds(preamble, env))) continue;
+      const matched = rule.selectors.filter((s) => (pseudo
+        ? tail.test(s) && matchesComplex(s.replace(tail, '') || '*', el, state)
+        : matchesComplex(s, el, state)));
+      if (!matched.length) continue;
+      const spec = Math.max(...matched.map(specificity));
+      for (const decl of rule.decls) hits.push({ ...decl, spec, order: rule.order });
+    }
+    // Inline-Stil: hoechste Spezifitaet unter den normalen Deklarationen.
+    if (!pseudo) for (const decl of declarations(el.attrs?.get('style') ?? '').flatMap(expand)) hits.push({ ...decl, spec: 1e9, order: Infinity });
+    hits.sort((x, y) => (Number(x.important) - Number(y.important)) || (x.spec - y.spec) || (x.order - y.order));
+    /** @type {Map<string, CssDecl>} */
+    const out = new Map();
+    for (const hit of hits) out.set(hit.prop, hit);
+    if (key != null) {
+      const byKey = memo.get(el) ?? new Map();
+      byKey.set(key, out);
+      memo.set(el, byKey);
+    }
+    return out;
+  }
+
+  /**
+   * Der Wert einer Custom Property am Element - geerbt bis zu tokens.css.
+   * @param {CssNode | null} el
+   * @param {string} name
+   * @param {CssEnv} env
+   * @param {CssState | undefined} state
+   * @param {string} [pseudo]
+   * @returns {{ value: string, from: CssNode | null } | null}
+   */
+  function customProperty(el, name, env, state, pseudo = '') {
+    if (el && pseudo) {
+      const own = cascaded(el, env, state, pseudo).get(name);
+      if (own) return { value: own.value, from: el };
+    }
+    for (let node = el; node && node.tag !== '#root'; node = node.parentElement) {
+      const own = cascaded(node, env, state).get(name);
+      if (own) return { value: own.value, from: node };
+    }
+    const token = rootTokens().get(name);
+    return token == null ? null : { value: token, from: null };
+  }
+
+  /**
+   * Setzt `var()` ein, solange es etwas einzusetzen gibt; Unbekanntes bleibt `var(--x)`.
+   * @param {string} value
+   * @param {CssNode | null} el
+   * @param {CssEnv} env
+   * @param {CssState | undefined} state
+   * @param {number} [depth]
+   * @returns {string}
+   */
+  function resolveVars(value, el, env, state, depth = 0) {
+    if (depth > 20) return value;
+    let out = '';
+    let i = 0;
+    while (i < value.length) {
+      const at = value.indexOf('var(', i);
+      if (at < 0) { out += value.slice(i); break; }
+      out += value.slice(i, at);
+      let depthP = 0;
+      let end = at + 3;
+      for (; end < value.length; end += 1) {
+        if (value[end] === '(') depthP += 1;
+        else if (value[end] === ')') { depthP -= 1; if (depthP === 0) break; }
+      }
+      const inner = value.slice(at + 4, end);
+      const [name, ...rest] = splitTop(inner);
+      const fallback = rest.length ? inner.slice(inner.indexOf(',') + 1).trim() : null;
+      const token = rootTokens().get(name);
+      const found = el ? customProperty(el, name, env, state) : (token == null ? null : { value: token, from: null });
+      if (found) out += resolveVars(found.value, found.from, env, state, depth + 1);
+      else if (fallback != null) out += resolveVars(fallback, el, env, state, depth + 1);
+      else out += `var(${name})`;
+      i = end + 1;
+    }
+    return out.replace(/\s+/g, ' ').trim();
+  }
+
+  return {
+    rules,
+    /** Die Blaetter, die dieses Blatt per `@import` am Kopf einbindet (Dateinamen, Kette in Reihenfolge). */
+    imports,
+    /**
+     * Der Wert, den `prop` am Element (oder an seinem `::before`/`::after`) hat,
+     * mit eingesetzten Custom Properties; eine Langform auch aus ihrer Kurzform.
+     * @param {CssNode} el ein Knoten aus parseHtml()
+     * @param {string} prop
+     * @param {CssQuery} [opts]
+     * @returns {string | null}
+     */
+    value(el, prop, { env = {}, state, pseudo } = {}) {
+      if (prop.startsWith('--')) {
+        const custom = customProperty(el, prop, env, state, pseudo);
+        return custom == null ? null : resolveVars(custom.value, el, env, state);
+      }
+      const decl = cascaded(el, env, state, pseudo).get(prop);
+      if (!decl) return null;
+      const value = resolveVars(decl.value, el, env, state);
+      return decl.short ? /** @type {Record<string, (v: string) => string>} */ (longhandsOf(decl.short))[prop](value) : value;
+    },
+    /**
+     * Setzt Custom Properties eines freien Werts ein (gegen das Element oder nur tokens.css).
+     * @param {string} value
+     * @param {CssNode | null} [el]
+     * @param {CssQuery} [opts]
+     * @returns {string}
+     */
+    resolve(value, el = null, { env = {}, state } = {}) {
+      return resolveVars(value, el, env, state);
+    },
+  };
+}
+
+/** @type {Map<string, ReturnType<typeof stylesheet>>} */
+const SHEETS = new Map();
+
+/**
+ * Ein Blatt unter public/styles/ als Kaskade, einmal je Lauf gelesen.
+ * @param {string} file etwa `dashboard.css`
+ */
+export function sheet(file) {
+  let css = SHEETS.get(file);
+  if (!css) {
+    css = stylesheet(`../public/styles/${file}`);
+    SHEETS.set(file, css);
+  }
+  return css;
+}
+
+/**
+ * Ein Token aus tokens.css, aufgeloest.
+ * @param {string} name
+ * @returns {string}
+ */
+export function token(name) {
+  return sheet('tokens.css').resolve(`var(${name})`);
+}
+
+/**
+ * Das erste Element in `markup` (Markup oder schon ein Baum), das `selector`
+ * trifft - Pflicht: sonst prueft der Fall Luft.
+ * @param {string | CssNode} markup
+ * @param {string} selector
+ * @returns {CssNode}
+ */
+export function elementOf(markup, selector) {
+  const [el] = select(typeof markup === 'string' ? parseHtml(markup) : markup, selector);
+  assert.ok(el, `Reichweite: ${selector} steht im Markup`);
+  return el;
+}
+
+const MEDIA = { 'prefers-reduced-motion': 'no-preference', 'prefers-color-scheme': 'light' };
+/** Das Telefon: 390 x 844, Finger. @type {CssEnv & { viewport: number, media: Record<string, string> }} */
+export const PHONE = { viewport: 390, viewportHeight: 844, media: { ...MEDIA, pointer: 'coarse', hover: 'none' } };
+/** Der Desktop: 1280 x 800, Maus. @type {CssEnv & { viewport: number, media: Record<string, string> }} */
+export const DESKTOP = { viewport: 1280, viewportHeight: 800, media: { ...MEDIA, pointer: 'fine', hover: 'hover' } };
+
+/**
+ * Ein Fenster wie `base`, mit anderer Breite oder anderem Zeiger.
+ * @param {typeof PHONE} base
+ * @param {{ width?: number, pointer?: string, hover?: string }} [change]
+ * @returns {typeof PHONE}
+ */
+export const at = (base, { width = base.viewport, pointer = base.media.pointer, hover = base.media.hover } = {}) => ({
+  ...base, viewport: width, media: { ...base.media, pointer, hover },
+});
+
+// --------------------------------------------------------------------------
+// Laengen ausrechnen
+// --------------------------------------------------------------------------
+
+/**
+ * Rechnet einen aufgeloesten Laengenausdruck in px aus (calc, clamp, min, max,
+ * Zahlen mit px/rem/%). `percent` ist die Basis fuer `%`. Wirft bei allem,
+ * was keine Laenge ist - ein Test soll dann rot werden, nicht still raten.
+ * @param {string | null | undefined} expr
+ * @param {{ percent?: number | null }} [opts]
+ * @returns {number}
+ */
+export function px(expr, { percent = null } = {}) {
+  const src = String(expr).trim();
+  let i = 0;
+  const ws = () => { while (/\s/.test(src[i] ?? '')) i += 1; };
+  /** @type {(why: string) => never} */
+  const fail = (why) => { throw new Error(`px(${src}): ${why} bei ${i}`); };
+  /** @returns {number} */
+  function primary() {
+    ws();
+    const fn = /^(calc|clamp|min|max)\(/.exec(src.slice(i));
+    if (fn) {
+      i += fn[0].length;
+      /** @type {number[]} */
+      const args = [sum()];
+      ws();
+      while (src[i] === ',') { i += 1; args.push(sum()); ws(); }
+      if (src[i] !== ')') fail('erwartet )');
+      i += 1;
+      if (fn[1] === 'calc') return args[0];
+      if (fn[1] === 'min') return Math.min(...args);
+      if (fn[1] === 'max') return Math.max(...args);
+      return Math.max(args[0], Math.min(args[1], args[2]));
+    }
+    if (src[i] === '(') { i += 1; const v = sum(); ws(); if (src[i] !== ')') fail('erwartet )'); i += 1; return v; }
+    const num = /^(-?(?:\d+\.?\d*|\.\d+))(px|rem|%)?/.exec(src.slice(i));
+    if (!num) return fail('keine Zahl');
+    i += num[0].length;
+    const n = Number(num[1]);
+    if (num[2] === 'rem') return n * REM;
+    if (num[2] === '%') { if (percent == null) return fail('% ohne Basis'); return (n / 100) * percent; }
+    return n;
+  }
+  /** @returns {number} */
+  function product() {
+    let v = primary();
+    for (;;) {
+      ws();
+      if (src[i] === '*') { i += 1; v *= primary(); } else if (src[i] === '/') { i += 1; v /= primary(); } else return v;
+    }
+  }
+  /** @returns {number} */
+  function sum() {
+    let v = product();
+    for (;;) {
+      ws();
+      if (src[i] === '+' && /\s/.test(src[i + 1] ?? '')) { i += 1; v += product(); } else if (src[i] === '-' && /\s/.test(src[i + 1] ?? '')) { i += 1; v -= product(); } else return v;
+    }
+  }
+  const v = sum();
+  ws();
+  if (i < src.length) fail('Rest');
+  return v;
+}
