@@ -127,7 +127,11 @@ function reloadTask(id) {
   return db.prepare('SELECT * FROM tasks WHERE id = ?').get(id);
 }
 
-/** Attrappe: sammelt die Aufrufe und beantwortet sie nach Skript. */
+/**
+ * Attrappe: sammelt die Aufrufe und beantwortet sie nach Skript.
+ * @param {{ objects?: any[], onUpdate?: ((args: any) => any) | null,
+ *   onDelete?: ((args: any) => any) | null, onCreate?: ((args: any) => any) | null }} [opts]
+ */
 function fakeClient({ objects = [], onUpdate = null, onDelete = null, onCreate = null } = {}) {
   const calls = { updated: [], deleted: [], fetched: [], created: [] };
   return {
@@ -1387,6 +1391,33 @@ test('Der Sofortversuch laedt keinen Einkaufsartikel hoch, dessen Liste waehrend
   assert.strictEqual(result.created, 0);
   assert.strictEqual(client.calls.created.length, 0, 'die Server-Liste gehoert jetzt einer anderen Liste');
   assert.strictEqual(reloadItem(item.id).external_source, 'local');
+});
+
+test('Ein Einkaufsartikel, dessen Liste waehrend des Uploads abgewaehlt wurde, bleibt lokal und das Objekt wird zum Loeschen vorgemerkt', async () => {
+  // Die Buchung nach dem Upload fragt, ob der Artikel noch auf DIESE Liste
+  // wartet (waitsForUploadHere). Ein Artikel erbt sein Ziel von der
+  // Zuordnung seiner Liste - zaehlt dabei auch eine abgewaehlte
+  // (shoppingSelectionsOf ohne `enabled`), wird er Spiegel einer Liste, die
+  // nicht mehr gespiegelt wird.
+  const accountId = reset();
+  const listId    = insertShoppingList();
+  enableList(accountId, 'shopping', /** @type {any} */ (listId));
+  const item   = insertLocalItem(listId);
+  const client = fakeClient({
+    onCreate: () => {
+      db.prepare('UPDATE caldav_reminder_selection SET enabled = 0 WHERE account_id = ?').run(accountId);
+      return {};
+    },
+  });
+
+  await flushOutbound({ createClient: async () => client });
+
+  assert.strictEqual(client.calls.created.length, 1, 'der Upload war schon unterwegs');
+  assert.strictEqual(reloadItem(item.id).external_source, 'local', 'kein Spiegel einer abgewaehlten Liste');
+  const queued = db.prepare(
+    "SELECT COUNT(*) AS n FROM caldav_todo_pending_deletions WHERE account_id = ? AND module = 'shopping'"
+  ).get(accountId).n;
+  assert.strictEqual(queued, 1, 'das gerade angelegte Objekt wird zum Loeschen vorgemerkt');
 });
 
 test('Eine Liste, die auf Aufgaben zeigt, nimmt keine Einkaufsartikel an', async () => {
