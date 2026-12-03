@@ -3,9 +3,8 @@
  * Purpose: Generate due recurring shared expenses idempotently.
  */
 
-import { isRestoreRunning } from '../utils/restore-state.js';
+import { runDbJob } from '../utils/db-job.ts';
 import { createLogger } from '../logger.js';
-import * as db from '../db.js';
 import { withTx } from '../db/tx.ts';
 import { buildSplits, insertExpenseLedger, membershipRefusal, SplitInputError } from './split-expenses.js';
 import { todayKey } from '../utils/timezone.js';
@@ -186,12 +185,11 @@ function rememberFailure(database, recurring) {
 // `book` ist die Naht fuer den Test der Fehlerrichtung, sonst immer
 // generateRecurringExpense.
 /**
+ * @param {ReturnType<typeof import('../db.js').get>} database - die Verbindung des Laufs (S-E3): auch der Tag kommt aus ihr
  * @param {string} [today] - der Tag des Laufs, sonst heute in der Haushaltszone
  * @param {typeof generateRecurringExpense} [book]
  */
-function processDueRecurringExpenses(today, book = generateRecurringExpense) {
-  // Die Verbindung einmal am Einstieg des Laufs (S-E3): auch der Tag kommt aus ihr.
-  const database = db.get();
+function processDueRecurringExpenses(database, today, book = generateRecurringExpense) {
   const day = today ?? todayKey(database);
   const due = database.prepare(`
     SELECT r.*
@@ -233,17 +231,24 @@ function processDueRecurringExpenses(today, book = generateRecurringExpense) {
   return result;
 }
 
-function startScheduler() {
-  setInterval(() => {
-    // Rein lokal und ohne await, aber waehrend eines Restores gesperrt: den
-    // Lauf auslassen statt am Riegel zu scheitern, der naechste holt nach.
-    if (isRestoreRunning()) return;
+/**
+ * Der Stundenlauf als Job: rein lokal und ohne await, aber waehrend eines
+ * Restores gesperrt - der Lauf faellt aus statt am Riegel zu scheitern, der
+ * naechste holt nach. Die Verbindung liest runDbJob einmal, nach dem Riegel.
+ */
+function runDueRecurringExpenses() {
+  return runDbJob((database) => {
     try {
-      processDueRecurringExpenses();
+      return processDueRecurringExpenses(database);
     } catch (err) {
       log.error('Recurring split expense generation failed:', err);
+      return null;
     }
-  }, 60 * 60 * 1000).unref();
+  });
 }
 
-export { generateRecurringExpense, nextRunNotBefore, processDueRecurringExpenses, startScheduler, unbookableReason };
+function startScheduler() {
+  setInterval(runDueRecurringExpenses, 60 * 60 * 1000).unref();
+}
+
+export { generateRecurringExpense, nextRunNotBefore, processDueRecurringExpenses, runDueRecurringExpenses, startScheduler, unbookableReason };
