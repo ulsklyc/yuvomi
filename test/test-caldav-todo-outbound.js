@@ -801,6 +801,19 @@ test('Der Inbound überschreibt keine Bearbeitung, die noch auf ihren Push warte
   assert.ok(client.calls.updated[0].data.includes('SUMMARY:Hafermilch kaufen'));
 });
 
+test('Der Lauf zählt eine gepushte Bearbeitung in pushedItems', async () => {
+  const accountId = reset();
+  enableList(accountId, 'tasks');
+  const task = insertTask(/** @type {any} */ ({ accountId, title: 'Hafermilch kaufen' }));
+  db.prepare('UPDATE tasks SET outbound_dirty = 1 WHERE id = ?').run(task.id);
+
+  const client = fakeClient({ objects: [{ url: OBJ_URL, etag: 'e1', data: serverTodo() }] });
+  const result = await sync({ createClient: async () => client });
+
+  assert.strictEqual(client.calls.updated.length, 1, 'die Bearbeitung ging nicht hinaus - der Fall misst etwas anderes');
+  assert.strictEqual(result.pushedItems, 1, 'die gepushte Bearbeitung fehlt im Ergebnis des Laufs');
+});
+
 test('Der Inbound legt einen lokal gelöschten Eintrag nicht wieder an', async () => {
   const accountId = reset();
   enableList(accountId, 'tasks');

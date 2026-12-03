@@ -286,6 +286,23 @@ describe('Erinnerungslisten (#1221)', () => {
     assert.deepEqual(taskAssignees(taskId), []);
   });
 
+  it('a run imports a new task of a list with its default people', async () => {
+    const { accountId } = list();
+    reminders.updateReminderSelection(accountId, 'https://dav.example/list/', { defaultAssigneeUserIds: [BEN, ANNA] });
+    const vtodo = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'BEGIN:VTODO', 'UID:todo-run@example.org',
+      'DTSTAMP:20260101T090000Z', 'SUMMARY:Muell', 'STATUS:NEEDS-ACTION', 'END:VTODO', 'END:VCALENDAR'].join('\r\n');
+    await reminders.sync({
+      createClient: async () => ({
+        fetchCalendars: async () => [{ url: 'https://dav.example/list/', displayName: 'Liste', components: ['VTODO'] }],
+        fetchCalendarObjects: async () => [{ url: 'https://dav.example/list/todo-run.ics', etag: 'e1', data: vtodo }],
+      }),
+    });
+    const task = db.prepare("SELECT id, assigned_to FROM tasks WHERE external_uid = 'todo-run@example.org'").get();
+    assert.ok(task, 'the run imported the task');
+    assert.deepEqual(taskAssignees(task.id), sorted([ANNA, BEN]), 'the run gave the new task the default people of its list');
+    assert.equal(task.assigned_to, BEN);
+  });
+
   it('a list mapped to Shopping takes no default people', () => {
     const { accountId } = list('shopping');
     assert.throws(() => reminders.updateReminderSelection(accountId, 'https://dav.example/list/', { defaultAssigneeUserIds: [ANNA] }),

@@ -245,6 +245,19 @@ test('Aufgaben: nur beschreibbare Listen sind Ziel, der Lauf laesst nur lesbare 
   assert.equal(shared.waitingUploads, 1);
 });
 
+test('Aufgaben: jeder Lauf frischt die Rechte der Listen auf (#1840)', async () => {
+  reset();
+  const fake = /** @type {any} */ (dav);
+  const list = fake.addCollection('todo', { name: 'Erinnerungen', components: ['VTODO'], privileges: RW });
+  await remindersSync.getReminderLists(accountId, { refresh: true });
+  db.prepare("UPDATE caldav_reminder_selection SET enabled = 1, target_module = 'tasks'").run();
+  assert.equal(listSelection(list).writable, 1);
+  fake.reset();
+  fake.addCollection('todo', { name: 'Erinnerungen', components: ['VTODO'], privileges: RO });
+  await remindersSync.sync();
+  assert.equal(listSelection(list).writable, 0, 'der Lauf hat die neuen Rechte der Liste nicht gemerkt');
+});
+
 test('Einkauf: eine nur lesbare Liste wird gelesen, neue Artikel warten lokal', async () => {
   reset();
   const ro = dav.addCollection('shop', { name: 'Einkauf', components: ['VTODO'], privileges: RO });
