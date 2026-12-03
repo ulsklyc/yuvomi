@@ -17,10 +17,6 @@ import { openEventDetail, renderAgendaEvent } from './detail.ts';
 import { switchToDayView } from './period-title.ts';
 import { agendaDayHeadHtml } from './views/agenda.ts';
 
-// The icon library is a classic script (lucide.min.js) that sets window.lucide; this names
-// the global for the checker. The declaration is erased, so the call below stays as it was.
-declare const lucide: { createIcons(options?: { el?: Element | null }): void };
-
 export function onCalendarSearchInput(raw: string | null | undefined): void {
   if (!String(raw ?? '').trim()) {
     closeCalendarSearch();

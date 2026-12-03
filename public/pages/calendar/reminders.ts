@@ -20,9 +20,6 @@ import { state } from './state.ts';
 import type { CalendarEvent } from './state.ts';
 import { readDateInput } from './dates.ts';
 
-// lucide is the global from public/lucide.min.js; it has no module type of its own.
-declare const lucide: { createIcons(options?: { el?: Element }): void };
-
 // --------------------------------------------------------
 // Reminder-Helfer für Kalender-Events
 // --------------------------------------------------------

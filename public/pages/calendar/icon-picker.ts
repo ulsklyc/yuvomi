@@ -12,10 +12,6 @@ import { renderPageSearch, wirePageSearch } from '/utils/page-search.js';
 import { emptyHintHTML } from '/utils/empty-state.js';
 import { overlayHost } from '/utils/overlay-host.js';
 
-// The icon library is a classic script (lucide.min.js) that sets window.lucide; this names
-// the global for the checker. The declaration is erased, so the calls below stay as they were.
-declare const lucide: { createIcons(options?: { el?: Element | null }): void };
-
 function renderIconPickerResults(selectedIcon: string | null | undefined, query = ''): string {
   const q = query.trim().toLowerCase();
   if (q) {

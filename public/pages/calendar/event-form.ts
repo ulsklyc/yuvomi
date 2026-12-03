@@ -51,9 +51,6 @@ export interface CalendarReminder {
   remind_at?: string | null;
 }
 
-// The global lucide object is set by the page shell; the code calls it only behind `window.lucide`.
-declare const lucide: { createIcons: (options: { el?: Element | null }) => void };
-
 // --------------------------------------------------------
 // Event-Modal (Erstellen / Bearbeiten)
 // --------------------------------------------------------

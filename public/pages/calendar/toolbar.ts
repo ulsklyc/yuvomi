@@ -30,9 +30,6 @@ import { closeCalendarSearch, onCalendarSearchInput } from './search.ts';
 import { goToday, navigate } from './navigation.ts';
 import { renderView, viewSwapDirection } from './views/dispatch.ts';
 
-// The global lucide object is set by the page shell; the code calls it only behind `window.lucide`.
-declare const lucide: { createIcons: (options: { el?: Element | null }) => void };
-
 // --------------------------------------------------------
 // Toolbar
 // --------------------------------------------------------

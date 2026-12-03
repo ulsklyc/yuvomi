@@ -16,9 +16,6 @@ import { openEventModal } from '../event-form.ts';
 import { switchToDayView } from '../period-title.ts';
 import { agendaDayHeadHtml, dayGroupHtml, handleDayRowActivation } from './agenda.ts';
 
-// Bare `lucide` is the classic global the vendor script sets on window.
-declare const lucide: { createIcons(options?: { el?: Element | null }): void };
-
 /** Die Tagesliste unter dem Raster: fester Kopf, darunter der Scrollport. */
 export function monthListHtml() {
   return `

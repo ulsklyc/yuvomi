@@ -21,9 +21,6 @@ import { openEventDetail } from '../detail.ts';
 import { switchToDayView } from '../period-title.ts';
 import { handleGridKeydown, layoutScheduleBlocks, renderAllDayEvent, renderWeekBand, renderWeekEvent, scrollToHour, wireTimeGridCreate } from './time-grid.ts';
 
-// Bare `lucide` is the classic global the vendor script sets on window.
-declare const lucide: { createIcons(options?: { el?: Element | null }): void };
-
 // --------------------------------------------------------
 // Wochenansicht
 // --------------------------------------------------------

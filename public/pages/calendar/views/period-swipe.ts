@@ -19,9 +19,6 @@ import { renderMonthView } from './month.ts';
 import { renderWeekView } from './week.ts';
 import { renderDayView } from './day.ts';
 
-// Bare `lucide` is the classic global the vendor script sets on window.
-declare const lucide: { createIcons(options?: { el?: Element | null }): void };
-
 // --------------------------------------------------------
 // Blaettern per Wisch: der Nachbarzeitraum (Critique R21, D2)
 // --------------------------------------------------------

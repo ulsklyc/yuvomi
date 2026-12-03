@@ -18,9 +18,6 @@ import { renderDayView } from './day.ts';
 import { scheduleNeighborPrefetch } from './period-swipe.ts';
 import { renderSidebar } from '../sidebar.ts';
 
-// Bare `lucide` is the classic global the vendor script sets on window (see the guards below).
-declare const lucide: { createIcons(options?: { el?: Element | null }): void };
-
 // --------------------------------------------------------
 // Ansicht-Dispatcher
 // --------------------------------------------------------
