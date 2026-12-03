@@ -540,9 +540,39 @@ test('Lader: der Dialog holt die Listen von /shopping, und ein Fehler loescht di
 
 });
 
-// Der Aufrufer des Dialogs im Anpassen-Modus, als Programm
-// (test/c3-dashboard-shopping-selection-customize.js).
-const { editShoppingOptions } = await import('./c3-dashboard-shopping-selection-customize.js');
+// Der Aufrufer des Dialogs im Anpassen-Modus, als Programm (test/overview-harness/):
+// installCustomize() verdrahtet die Leisten am EINEN Zuhoerer der Flaeche; der
+// Klick auf "Optionen" geht durch ihn wie im Browser, der Dialog ueber die
+// Modal-Attrappe des Loaders, die Listen ueber `__apiStub`. Gemessen wird, was
+// danach im Layout steht und ob die Kachel neu gezeichnet wird.
+const { answerOptionsModal, overviewSession, withStage } = await import('./overview-harness/index.js');
+
+/**
+ * @param {(path: string) => Promise<unknown>} get die Antwort der Netzschicht
+ * @param {number[]} [picked] was beim Speichern angehakt ist
+ */
+async function editShoppingOptions(get, picked = []) {
+  const modal = answerOptionsModal('shopping-list', picked);
+  try {
+    return await withStage({ globals: { __apiStub: { get } } }, async () => {
+      const { ses, shell } = await overviewSession({
+        steps: ['customize'], isCustomizing: true, syncGridHint() {},
+        widgetConfig: [{ id: 'shopping', visible: true, order: 0, size: '1x2', options: { lists: [7] } }],
+      });
+      let patched = 0;
+      ses.patchCustomize = () => { patched += 1; };
+      shell.insertAdjacentHTML('beforeend', '<div class="dashboard__grid" id="dashboard-widget-grid"></div>');
+      ses.wireDashboardEditMode();
+      assert.equal(shell.listeners.get('click')?.length, 1, 'die Flaeche hat ihren einen Zuhoerer');
+      shell.insertAdjacentHTML('beforeend', '<button type="button" data-widget-options="shopping"></button>');
+      shell.querySelector('[data-widget-options]')?.click();
+      for (let i = 0; i < 20; i += 1) await new Promise((resolve) => setTimeout(resolve, 5));
+      return { options: ses.widgetConfig[0].options, patched, opened: modal.opened };
+    });
+  } finally {
+    modal.restore();
+  }
+}
 
 test('Anpassen: scheitert der Katalog, bleibt die gespeicherte Auswahl im Layout stehen', async () => {
   // `null` aus dem Dialog heisst "nichts aendern". Nahm der Aufrufer es als

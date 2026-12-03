@@ -30,7 +30,7 @@ import http from 'node:http';
 import { register } from 'node:module';
 import { readFileSync, readdirSync } from 'node:fs';
 import Database from 'better-sqlite3-multiple-ciphers';
-import { parseHtml, select, splitTop, stylesheet, px } from './css-cascade.js';
+import { parseHtml, select, splitTop, sheet, px } from './css-cascade.js';
 
 register('./test-browser-loader.mjs', import.meta.url);
 
@@ -324,7 +324,7 @@ const { setPermissions, clearPermissions } = await import('../public/permissions
 // die Bloecke unten fragen, was an einem gezeichneten Element GILT - welche
 // Regel gewinnt, was `var()` bis zum Token in tokens.css ergibt -, nicht, wie
 // eine Regel geschrieben ist.
-const overviewCss = stylesheet('../public/styles/dashboard.css');
+const overviewCss = sheet('dashboard.css');
 /** Ein Token aus tokens.css in px. */
 const tokenPx = (/** @type {string} */ name) => px(overviewCss.resolve(`var(${name})`));
 /** Die Spuren einer Rasterangabe, an Leerzeichen der obersten Ebene getrennt. */

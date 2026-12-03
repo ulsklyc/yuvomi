@@ -1,7 +1,12 @@
 /**
- * Testhelfer: Markup der Uebersicht lesen wie ein Screenreader, und die festen
- * Faelle der Suite test-dashboard-a11y.js (Telefon-Fenster, ueberfaellige
- * Aufgaben).
+ * Modul: Test-Infrastruktur - feste Faelle und Lesehilfen von test-dashboard-a11y.js.
+ * Zweck: Markup der Uebersicht lesen wie ein Screenreader (ohne aria-hidden,
+ *        ohne Tags), die erste h3 und das Familie-Widget finden, dazu die
+ *        festen Daten der Suite (ueberfaellige Aufgaben fuer drei Personen) und
+ *        ein Fenster ohne Shell fuer Renderer, die `window.yuvomi` fragen.
+ *        Liest das Markup, das die Renderer liefern - keinen Quelltext.
+ * WARUM eine eigene Datei: die Suite steht an der Zeilengrenze.
+ * Ausfuehren: keine eigene Suite - Helfer von test-dashboard-a11y.js.
  */
 import assert from 'node:assert/strict';
 
@@ -46,28 +51,6 @@ export function familyWidgetOf(html) {
   const at = html.indexOf('widget--family');
   assert.ok(at >= 0, `Reichweite: das Familie-Widget wurde gerendert: ${html.slice(0, 160)}`);
   return html.slice(at);
-}
-
-/**
- * Ein Fenster, das auf die Telefon-Frage `matches` antwortet - eigener Stub je Test.
- * @template T
- * @param {boolean} phone
- * @param {() => T | Promise<T>} fn
- * @returns {Promise<T>}
- */
-export async function withStage(phone, fn) {
-  const saved = Object.getOwnPropertyDescriptor(globalThis, 'window');
-  const stage = {
-    yuvomi: null,
-    matchMedia: (/** @type {string} */ q) => ({ matches: phone && /max-width:\s*639px/.test(q), media: q, addEventListener() {}, removeEventListener() {} }),
-  };
-  Object.defineProperty(globalThis, 'window', { value: stage, configurable: true, writable: true });
-  try {
-    return await fn();
-  } finally {
-    if (saved) Object.defineProperty(globalThis, 'window', saved);
-    else delete /** @type {Record<string, unknown>} */ (/** @type {unknown} */ (globalThis)).window;
-  }
 }
 
 /** Ein Tag weit vor jedem Heute. */

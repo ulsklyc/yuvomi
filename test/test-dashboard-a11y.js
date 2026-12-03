@@ -16,9 +16,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { register } from 'node:module';
-import { startOverview, withOverview, pressControl, makeNode, hideTile, answerConfirms, runTour, tapRow, toggleFixture, awayPage } from './c3-dashboard-a11y-session.js';
-import { accessibleText, h3Of, familyWidgetOf, withStage, overdueDay, fiveOverdue, ensureWindow } from './c3-dashboard-a11y-markup.js';
-import { PHONE, DESKTOP, at, styleAt, dashboardSheet } from './c3-dashboard-a11y-cascade.js';
+import { answerConfirms, awayPage, element, hideTile, pressControl, renderOverview, tapRow, toggleFixture, walkTour, withOverview, withStage } from './overview-harness/index.js';
+import { accessibleText, h3Of, familyWidgetOf, overdueDay, fiveOverdue, ensureWindow } from './dashboard-a11y-fixtures.js';
+import { DESKTOP, PHONE, at, elementOf, sheet } from './css-cascade.js'; const css = sheet('dashboard.css');
 
 register('./test-browser-loader.mjs', import.meta.url);
 
@@ -203,7 +203,7 @@ test('„Verwalten" am Familie-Widget fuehrt an das Familienblatt - und nur, wer
   const familyCfg = { dashboard_widgets: [{ id: 'family', visible: true, order: 0, size: '1x2' }] };
   const dashboard = { users: [{ id: 1, display_name: 'Alex', role: 'admin' }, { id: 2, display_name: 'Leo', role: 'member' }] };
   for (const [role, link] of [['admin', true], ['member', false]]) {
-    const page = await startOverview({ user: /** @type {SessionUser} */ (/** @type {Partial<SessionUser>} */ ({ id: role === 'admin' ? 1 : 2, role, display_name: 'X' })), dashboard, prefs: familyCfg });
+    const page = await renderOverview({ user: /** @type {SessionUser} */ (/** @type {Partial<SessionUser>} */ ({ id: role === 'admin' ? 1 : 2, role, display_name: 'X' })), dashboard, prefs: familyCfg });
     try {
       const after = familyWidgetOf(page.html());
       // Nur diese Kachel: die Notizen dahinter tragen ihren eigenen Link.
@@ -446,12 +446,12 @@ test('R9 M7: mobil eine Kopfzeile [Abbrechen] Titel [Fertig], Reichweite als Fus
   assert.deepEqual(confirms.asked, ['dashboard.customizeSetDefaultConfirm', 'dashboard.customizeSetDefaultConfirm'], 'beide Orte laufen durch denselben Handler');
   });
 
-  const areas = styleAt(editing, '.dashboard-overview__header--editing', 'grid-template-areas', PHONE) ?? '';
+  const areas = css.value(elementOf(editing, '.dashboard-overview__header--editing'), 'grid-template-areas', { env: PHONE }) ?? '';
   assert.equal(/^"([^"]*)"/.exec(areas)?.[1]?.split(/\s+/).join(' '), 'tools tools', 'die Leiste steht mobil ueber Datum und Gruss');
-  assert.equal(styleAt(editing, '.dashboard-overview__header--editing .dashboard-customize-scope', 'display', PHONE), 'none', 'kein Reichweiten-Satz im mobilen Kopf');
-  assert.equal(styleAt(editing, '.dashboard-customize-toolbar', 'grid-template-columns', PHONE), 'auto minmax(0, 1fr) auto', 'drei Spalten: Abbrechen, Titel, Fertig');
-  assert.equal(styleAt(foot, '.dashboard-customize-footnote', 'display', PHONE), 'flex');
-  assert.equal(styleAt(foot, '.dashboard-customize-footnote', 'display', DESKTOP), 'none', 'breit steht die Reichweite im Kopf, nicht doppelt');
+  assert.equal(css.value(elementOf(editing, '.dashboard-overview__header--editing .dashboard-customize-scope'), 'display', { env: PHONE }), 'none', 'kein Reichweiten-Satz im mobilen Kopf');
+  assert.equal(css.value(elementOf(editing, '.dashboard-customize-toolbar'), 'grid-template-columns', { env: PHONE }), 'auto minmax(0, 1fr) auto', 'drei Spalten: Abbrechen, Titel, Fertig');
+  assert.equal(css.value(elementOf(foot, '.dashboard-customize-footnote'), 'display', { env: PHONE }), 'flex');
+  assert.equal(css.value(elementOf(foot, '.dashboard-customize-footnote'), 'display', { env: DESKTOP }), 'none', 'breit steht die Reichweite im Kopf, nicht doppelt');
 });
 
 test('R9 M7: einspaltig bietet die Kachel EIN Groessen-Menue mit nur den wirksamen Hoehen', async () => {
@@ -465,9 +465,9 @@ test('R9 M7: einspaltig bietet die Kachel EIN Groessen-Menue mit nur den wirksam
 
   // Der Menue-Knopf ist eine Fokus-Identitaet: nach einem Neuaufbau findet der
   // Fokus ihn an seiner Kachel wieder (captureRebuildFocus).
-  const trigger2 = makeNode({ id: '' });
+  const trigger2 = element({ id: '' });
   trigger2.setAttribute('data-widget-size-menu', 'tasks');
-  trigger2.closest = (sel) => (sel === '.widget-wrapper[data-widget-id]' ? { dataset: { widgetId: 'tasks' } } : null);
+  trigger2.closest = (/** @type {string} */ sel) => (sel === '.widget-wrapper[data-widget-id]' ? { dataset: { widgetId: 'tasks' } } : null);
   /** @type {Record<string, unknown>} */ (/** @type {unknown} */ (globalThis)).CSS ??= { escape: String };
   assert.equal(__test.focusKeyOf(/** @type {Element} */ (/** @type {unknown} */ (trigger2))), '.widget-wrapper[data-widget-id="tasks"] [data-widget-size-menu="tasks"]');
 
@@ -479,7 +479,7 @@ test('R9 M7: einspaltig bietet die Kachel EIN Groessen-Menue mit nur den wirksam
   /** @type {string[]} */
   const log = [];
   const menuPanel = { id: 'widget-size-menu-tasks', hidePopover: () => log.push('hide') };
-  const sizeTrigger = makeNode({ focus: () => log.push('focus trigger') });
+  const sizeTrigger = element({ focus: () => log.push('focus trigger') });
   const grid = page.byId('dashboard-widget-grid');
   assert.ok(grid, 'Reichweite: das Raster steht');
   grid.querySelector = (sel) => (sel === '[popovertarget="widget-size-menu-tasks"]' ? sizeTrigger : null);
@@ -491,14 +491,14 @@ test('R9 M7: einspaltig bietet die Kachel EIN Groessen-Menue mit nur den wirksam
   ensureWindow();
   const layout = renderDashboardLayout([{ id: 'tasks', visible: true, size: '2x1' }], {}, null, 'EUR', { editing: true });
   const oneCol = at(DESKTOP, { width: 767 });
-  assert.equal(styleAt(layout, '.widget-edit-controls__size', 'display', oneCol), 'none', 'einspaltig keine vier Knoepfe');
-  assert.equal(styleAt(layout, '.widget-edit-controls__size-menu', 'display', oneCol), 'inline-flex', 'einspaltig das Menue');
-  assert.equal(styleAt(layout, '.widget-edit-controls__size-menu', 'display', DESKTOP), 'none', 'mehrspaltig bleiben die vier Knoepfe');
+  assert.equal(css.value(elementOf(layout, '.widget-edit-controls__size'), 'display', { env: oneCol }), 'none', 'einspaltig keine vier Knoepfe');
+  assert.equal(css.value(elementOf(layout, '.widget-edit-controls__size-menu'), 'display', { env: oneCol }), 'inline-flex', 'einspaltig das Menue');
+  assert.equal(css.value(elementOf(layout, '.widget-edit-controls__size-menu'), 'display', { env: DESKTOP }), 'none', 'mehrspaltig bleiben die vier Knoepfe');
   // Die Menue-Grenze ist die Grenze des Rasters - wandert sie, muss das Menue mit.
   const tracks = (value) => Number(/^repeat\((\d+),/.exec(value ?? '')?.[1] ?? String(value ?? '').split(' ').length);
   for (const width of [767, 768]) {
-    const menuShown = styleAt(layout, '.widget-edit-controls__size-menu', 'display', at(DESKTOP, { width })) !== 'none';
-    assert.equal(menuShown, tracks(styleAt(layout, '.dashboard__grid', 'grid-template-columns', at(DESKTOP, { width }))) === 1, `bei ${width}px`);
+    const menuShown = css.value(elementOf(layout, '.widget-edit-controls__size-menu'), 'display', { env: at(DESKTOP, { width }) }) !== 'none';
+    assert.equal(menuShown, tracks(css.value(elementOf(layout, '.dashboard__grid'), 'grid-template-columns', { env: at(DESKTOP, { width }) })) === 1, `bei ${width}px`);
   }
 });
 
@@ -515,7 +515,7 @@ test('R9 M7: mobil klappt "Heute wichtig" beim Anpassen auf die Kopfzeile zusamm
   assert.match(viewing, /<section class="today-cockpit"/);
   assert.doesNotMatch(viewing, /today-cockpit--editing/, 'ausserhalb des Anpassens bleibt das Band offen');
 
-  const grid = (html, env) => styleAt(html, '.today-cockpit__grid', 'display', env);
+  const grid = (html, env) => css.value(elementOf(html, '.today-cockpit__grid'), 'display', { env });
   assert.equal(grid(editing, PHONE), 'none', 'unter 640px faellt der Inhalt des Bands im Anpassen-Modus weg');
   assert.notEqual(grid(viewing, PHONE), 'none', 'Reichweite: ausserhalb des Anpassens steht er');
   for (const env of [at(PHONE, { width: 640 }), DESKTOP]) {
@@ -709,7 +709,7 @@ test('Router: ein abgelehntes Zurueck legt die Adresse erst zurueck, wenn der Di
 // erstes Widget y760, Seite 3192px.
 // -------------------------------------------------------------------------
 
-test('R14 P2: mobil stehen mehrere Ueberfaellige als EINE Sammelzeile, die an Ort und Stelle aufklappt', () => withStage(true, () => {
+test('R14 P2: mobil stehen mehrere Ueberfaellige als EINE Sammelzeile, die an Ort und Stelle aufklappt', () => withStage({ width: 390 }, () => {
   const todayStr = toLocalDateKey(new Date());
   const html = renderTodayCockpit({
     urgentTasks: fiveOverdue(),
@@ -734,7 +734,7 @@ test('R14 P2: mobil stehen mehrere Ueberfaellige als EINE Sammelzeile, die an Or
   assert.match(html, /Elternabend/, 'der Rest des Tages bleibt');
 }));
 
-test('#1828 Sammelzeile: eine ueberfaellige Aufgabe fuer zwei nennt BEIDE, nicht nur die erste Person', () => withStage(true, () => {
+test('#1828 Sammelzeile: eine ueberfaellige Aufgabe fuer zwei nennt BEIDE, nicht nur die erste Person', () => withStage({ width: 390 }, () => {
   const linda = /** @type {OverviewMember} */ (/** @type {Partial<OverviewMember>} */ ({ id: 3, display_name: 'Linda Johnson', avatar_color: '#6a5acd' }));
   const emma = /** @type {OverviewMember} */ (/** @type {Partial<OverviewMember>} */ ({ id: 4, display_name: 'Emma Johnson', avatar_color: '#c2185b' }));
   const html = renderTodayCockpit({
@@ -750,18 +750,18 @@ test('#1828 Sammelzeile: eine ueberfaellige Aufgabe fuer zwei nennt BEIDE, nicht
 }));
 
 test('R14 P2: am Desktop bleiben die Zeilen einzeln, und eine einzelne Ueberfaellige wird nie gesammelt', async () => {
-  await withStage(false, () => {
+  await withStage({ width: 1280 }, () => {
     const html = renderTodayCockpit({ urgentTasks: fiveOverdue() }, []);
     assert.doesNotMatch(html, /data-today-overdue/, 'breit ist Platz fuer die Zeilen');
   });
-  await withStage(true, () => {
+  await withStage({ width: 390 }, () => {
     const html = renderTodayCockpit({ urgentTasks: fiveOverdue().slice(0, 1) }, []);
     assert.doesNotMatch(html, /data-today-overdue/, 'eine Zeile braucht keine Sammlung');
     assert.match(html, /Rueckstand 1/);
   });
 });
 
-test('R14 P2: mobil deckelt das Blatt bei zwei Zeilen, die Sammelzeile zaehlt als eine, Einkauf klappt mit', () => withStage(true, () => {
+test('R14 P2: mobil deckelt das Blatt bei zwei Zeilen, die Sammelzeile zaehlt als eine, Einkauf klappt mit', () => withStage({ width: 390 }, () => {
   const todayStr = toLocalDateKey(new Date());
   // Die Uhr steht fest auf 13:00: die Termine liegen am Abend und waren
   // nach 21 Uhr schon vorbei - dann fiel der Test je nach Tageszeit. Um 13:00
@@ -793,7 +793,7 @@ test('R14 P2: mobil deckelt das Blatt bei zwei Zeilen, die Sammelzeile zaehlt al
   assert.equal(wall.rows.filter((r) => r.overdue).length, 5, 'die Wand bekommt ihre Zeilen, wenn sie es sagt');
 }));
 
-test('R14 P2: die Sammelzeile ist verdrahtet, und der Wand-Aufruf sammelt nicht', () => withStage(true, () => {
+test('R14 P2: die Sammelzeile ist verdrahtet, und der Wand-Aufruf sammelt nicht', () => withStage({ width: 390 }, () => {
   // Der Seitenweg (wireLinks, den jeder Aufbau ruft) haengt die Sammelzeile an:
   // ein Tipp klappt die verdeckten Zeilen an Ort und Stelle auf.
   const group = toggleFixture('[data-today-overdue]', 'today-overdue-rows');
@@ -814,18 +814,18 @@ test('R14 P2: die Sammelzeile ist verdrahtet, und der Wand-Aufruf sammelt nicht'
 test('R14 P2: mobil bricht die Heute-Zeile nicht neben ihrem Label um, und die violette Haarlinie ist weg', async () => {
   ensureWindow();
   const sheet = renderTodayCockpit({ urgentTasks: fiveOverdue().slice(0, 1) }, []);
-  assert.equal(styleAt(sheet, '.today-cockpit-card__value', '-webkit-line-clamp', PHONE), '1', 'eine Zeile Titel auf dem Telefon');
+  assert.equal(css.value(elementOf(sheet, '.today-cockpit-card__value'), '-webkit-line-clamp', { env: PHONE }), '1', 'eine Zeile Titel auf dem Telefon');
   for (const ctx of [PHONE, DESKTOP]) {
     for (const prop of ['border-top', 'border', 'border-block-start']) {
-      const value = styleAt(sheet, '.today-cockpit', prop, ctx);
+      const value = css.value(elementOf(sheet, '.today-cockpit'), prop, { env: ctx });
       assert.ok(value === null || /^(?:none|0)\b/.test(value), `keine Deko-Linie zwischen Gruss und Blatt (A7 P3): ${prop} ${value}`);
     }
   }
 });
 
-test('R14 P2: Listenkacheln zeigen auf dem Telefon die kurze Fassung', () => withStage(true, () => {
+test('R14 P2: Listenkacheln zeigen auf dem Telefon die kurze Fassung', () => withStage({ width: 390 }, () => {
   assert.equal(__test.listRowCap('1x2'), 3, 'hoch heisst auf dem Telefon nicht fuenf Zeilen');
-  return withStage(false, () => assert.equal(__test.listRowCap('1x2'), 5, 'am Desktop traegt die hohe Kachel fuenf'));
+  return withStage({ width: 1280 }, () => assert.equal(__test.listRowCap('1x2'), 5, 'am Desktop traegt die hohe Kachel fuenf'));
 }));
 
 test('R14 P2: Anpassen mobil ist eine kompakte Liste - Name, Griff, Auge - und der Vorrat steht oben', async () => {
@@ -844,14 +844,14 @@ test('R14 P2: Anpassen mobil ist eine kompakte Liste - Name, Griff, Auge - und d
   assert.ok(tray > 0 && grid > 0, 'Reichweite: Vorrat und Raster stehen da');
   assert.ok(tray < grid, 'der Wieder-Einblenden-Vorrat steht ueber dem Raster');
 
-  assert.equal(styleAt(html, '.widget-wrapper--editing > .widget', 'display', PHONE), 'none', 'mobil keine Kachel-Inhalte beim Anordnen');
-  assert.notEqual(styleAt(html, '.widget-wrapper--editing > .widget-edit-controls', 'display', PHONE), 'none', 'die Leiste bleibt');
-  assert.equal(styleAt(html, '.widget-restore__chips', 'flex-wrap', PHONE), 'nowrap', 'der Vorrat oben ist eine Zeile, keine Wand');
-  assert.equal(styleAt(html, '.widget-edit-controls__caption', 'display', PHONE), 'block', 'mobil steht der Name in der Zeile');
+  assert.equal(css.value(elementOf(html, '.widget-wrapper--editing > .widget'), 'display', { env: PHONE }), 'none', 'mobil keine Kachel-Inhalte beim Anordnen');
+  assert.notEqual(css.value(elementOf(html, '.widget-wrapper--editing > .widget-edit-controls'), 'display', { env: PHONE }), 'none', 'die Leiste bleibt');
+  assert.equal(css.value(elementOf(html, '.widget-restore__chips'), 'flex-wrap', { env: PHONE }), 'nowrap', 'der Vorrat oben ist eine Zeile, keine Wand');
+  assert.equal(css.value(elementOf(html, '.widget-edit-controls__caption'), 'display', { env: PHONE }), 'block', 'mobil steht der Name in der Zeile');
   // Seit #2344 liegt die Leiste auch breit UEBER dem Kachelkopf und verdeckt ihn:
   // dort traegt sie den Namen selbst (die Grundregel `display: none` gilt im
   // gezeichneten Raster nicht mehr - der fruehere Textguard las nur sie).
-  assert.equal(styleAt(html, '.widget-edit-controls__caption', 'display', DESKTOP), 'block', 'breit nennt die Leiste ueber dem verdeckten Kopf die Kachel');
+  assert.equal(css.value(elementOf(html, '.widget-edit-controls__caption'), 'display', { env: DESKTOP }), 'block', 'breit nennt die Leiste ueber dem verdeckten Kopf die Kachel');
 });
 
 test('R14 P2: Telefon-Anpassen blendet Groesse und Optionen aus - sie werden dort nicht gespeichert', () => {
@@ -872,7 +872,7 @@ test('R14 P2: Telefon-Anpassen blendet Groesse und Optionen aus - sie werden dor
 // R14 P12 (Re-Critique 2026-09-28, A8 P3-2): die Uebersicht war der einzige
 // schwebende FAB am Desktop (48x48 @1360,820, nur "Schnellaktionen" als Name);
 // jedes andere Modul dockt als Pille mit Nomen im Kopf an.
-test('R14: am Desktop traegt die Uebersicht "+ Neu" als angedockte Pille mit demselben Menue', async () => { await withStage(false, () => {
+test('R14: am Desktop traegt die Uebersicht "+ Neu" als angedockte Pille mit demselben Menue', async () => { await withStage({ width: 1280 }, () => {
   const desk = { ...globalThis.window, matchMedia: (q) => ({ matches: /min-width:\s*1024px/.test(q), media: q }) };
   globalThis.window = desk;
   const header = renderDashboardOverview(/** @type {DashboardUser} */ (/** @type {Partial<DashboardUser>} */ ({ display_name: 'Linda' })), false, null, {});
@@ -901,12 +901,12 @@ test('R14: am Desktop traegt die Uebersicht "+ Neu" als angedockte Pille mit dem
   /** @type {{ user?: unknown, signal?: AbortSignal | null, onChanged: () => unknown }[]} */
   const opened = [];
   sheets['/tasks'] = async (opts) => { opened.push(opts); };
-  const page = await startOverview({ user: ADMIN });
+  const page = await renderOverview({ user: ADMIN });
   try {
-    const item = makeNode({ dataset: { newRoute: '/tasks' } });
+    const item = element({ dataset: { newRoute: '/tasks' } });
     let closed = false;
-    item.closest = (sel) => (sel === '[data-new-route]' ? item : sel === '[popover]' ? { hidePopover: () => { closed = true; } } : null);
-    page.container.dispatch('click', { target: item });
+    item.closest = (/** @type {string} */ sel) => (sel === '[data-new-route]' ? item : sel === '[popover]' ? { hidePopover: () => { closed = true; } } : null);
+    page.container.dispatchEvent({ type: 'click', target: item });
     await page.settle();
     assert.equal(closed, true, 'das Menue schliesst');
     assert.equal(opened.length, 1, 'der Menuepunkt oeffnet das Anlegen-Blatt ueber der Uebersicht');
@@ -922,7 +922,7 @@ test('R14: am Desktop traegt die Uebersicht "+ Neu" als angedockte Pille mit dem
   }
 });
 
-test('R14: auf dem Telefon bleibt der Speed-Dial in der Kapsel', () => withStage(true, () => {
+test('R14: auf dem Telefon bleibt der Speed-Dial in der Kapsel', () => withStage({ width: 390 }, () => {
   assert.match(__test.renderFab(), /class="page-fab-group"/);
   assert.doesNotMatch(renderDashboardOverview(/** @type {DashboardUser} */ (/** @type {Partial<DashboardUser>} */ ({ display_name: 'Linda' })), false, null, {}), /id="fab-main"/);
 }));
@@ -943,10 +943,10 @@ test('Dashboard: ein Wort fuer den Kopf-Link, Onboarding-Karte als schwebende Ta
 
   const tour = '<div class="onboarding-overlay"><div class="onboarding-card"></div></div>';
   for (const ctx of [PHONE, DESKTOP]) {
-    assert.equal(styleAt(tour, '.onboarding-card', 'border', ctx), 'none', 'keine Haarlinie');
+    assert.equal(css.value(elementOf(tour, '.onboarding-card'), 'border', { env: ctx }), 'none', 'keine Haarlinie');
     // Das Material der schwebenden Tafel (glass.css): Tiefe samt Lichtring und die Lichtkante oben.
-    assert.equal(styleAt(tour, '.onboarding-card', 'box-shadow', ctx),
-      dashboardSheet.resolve('var(--glass-shadow-lg), var(--glass-inset-elevated)'), 'Tiefe und Lichtkante der schwebenden Tafel');
+    assert.equal(css.value(elementOf(tour, '.onboarding-card'), 'box-shadow', { env: ctx }),
+      css.resolve('var(--glass-shadow-lg), var(--glass-inset-elevated)'), 'Tiefe und Lichtkante der schwebenden Tafel');
   }
 });
 
@@ -957,7 +957,7 @@ test('Dashboard: ein Wort fuer den Kopf-Link, Onboarding-Karte als schwebende Ta
 test('R20: Esc beendet das Anpassen wie "Abbrechen", nicht an einem offenen Dialog vorbei', async () => {
   let dialogOpen = false;
   const confirms = answerConfirms(false);
-  await withOverview({ user: ADMIN, openDialog: () => (dialogOpen ? makeNode() : null) }, async (page) => {
+  await withOverview({ user: ADMIN, openDialog: () => (dialogOpen ? element() : null) }, async (page) => {
   const outside = await page.key('Escape');
   assert.equal(outside.defaultPrevented, false, 'ausserhalb des Anpassens gehoert Esc nicht der Uebersicht');
 
@@ -1253,7 +1253,7 @@ test('U10: am Finger oeffnet EIN Tipp die Optionen - der direkte Knopf statt des
 
   // Welcher Ausloeser steht, entscheidet die Zeigerart.
   const finger = at(DESKTOP, { pointer: 'coarse', hover: 'none' });
-  const shown = (selector, env) => styleAt(withOptions, selector, 'display', env);
+  const shown = (selector, env) => css.value(elementOf(withOptions, selector), 'display', { env });
   assert.equal(shown('.widget-edit-controls__options--direct', DESKTOP), 'none', 'am Zeiger steht der direkte Knopf nicht - die Optionen liegen im Menue');
   assert.equal(shown('.widget-edit-controls__options--direct', finger), 'inline-flex', 'am Finger steht der direkte Knopf');
   assert.equal(shown('.widget-edit-controls__menu', finger), 'none', 'am Finger kein Menue: Hoch/Runter stehen in der Leiste, die Optionen am Knopf');
@@ -1297,8 +1297,8 @@ test('U7: ein Eintrag aus dem Menue ordnet ueber denselben Weg wie Hoch/Runter u
   /** @type {string[]} */
   const log = [];
   const menu = { id: 'widget-tile-menu-notes', hidePopover: () => log.push('hide') };
-  const trigger = makeNode({ focus() { log.push('focus trigger'); page.document.activeElement = trigger; } });
-  const wrapper = makeNode({ previousElementSibling: { dataset: { widgetId: 'birthdays' } }, nextElementSibling: null });
+  const trigger = element({ focus() { log.push('focus trigger'); page.doc.activeElement = trigger; } });
+  const wrapper = element({ previousElementSibling: { dataset: { widgetId: 'birthdays' } }, nextElementSibling: null });
   const grid = page.byId('dashboard-widget-grid');
   assert.ok(grid, 'Reichweite: das Raster steht');
   grid.querySelector = (sel) => {
@@ -1349,7 +1349,7 @@ test('DW p7: openEventById leiht calendar.css fuer sein Formular - mit dem Signa
     void Promise.resolve(opened.edit?.ready).then(() => { ready = true; });
     await new Promise((resolve) => setImmediate(resolve));
     assert.equal(ready, false, 'das Formular wartet auf das Blatt - die Farbwahl stuende sonst ohne Regeln da');
-    lent[0].fire('load');
+    lent[0].dispatchEvent({ type: 'load', bubbles: false });
     await opened.edit.ready;
     page.abort();
     assert.equal(lent[0].isConnected, false, 'die Uebersicht geht, ihr geliehenes Blatt mit');
@@ -1484,13 +1484,13 @@ test('R24: die Rundgang-Karte haengt an der Seite des Rings, die Platz hat', () 
 });
 
 test('R24: der Rundgang setzt nach einem Tipp keinen Ring - der Titel nimmt den Fokus', async () => {
-  const pointer = await runTour({ keyboard: false, touch: false });
+  const pointer = await walkTour(1280, { steps: 1 });
   assert.ok(pointer.primary, 'Reichweite: der Schritt hat seinen Hauptknopf');
-  assert.deepEqual([pointer.first, pointer.second], ['title', 'title'], 'nach einem Tipp nimmt der Titel den Fokus - kein Ring an "Weiter"');
-  assert.deepEqual(pointer.firstOpts, { preventScroll: true });
-  const keys = await runTour({ keyboard: true, touch: false });
-  assert.deepEqual([keys.first, keys.second], ['primary', 'primary'], 'nach der Tastatur der Hauptknopf mit Ring');
-  assert.notEqual(keys.secondEl, keys.primary, 'der NEUE Hauptknopf - der alte ist mit dem Schritt gegangen');
-  const finger = await runTour({ keyboard: true, touch: true });
-  assert.deepEqual([finger.first, finger.second], ['title', 'title'], 'auf einem Touchgeraet ohne Eingabe der Titel');
+  assert.deepEqual([pointer.steps[0].focus.kind, pointer.after.kind], ['title', 'title'], 'nach einem Tipp nimmt der Titel den Fokus - kein Ring an "Weiter"');
+  assert.deepEqual(pointer.steps[0].focus.options, { preventScroll: true });
+  const keys = await walkTour(1280, { keyboard: true, steps: 1 });
+  assert.deepEqual([keys.steps[0].focus.kind, keys.after.kind], ['primary', 'primary'], 'nach der Tastatur der Hauptknopf mit Ring');
+  assert.notEqual(keys.after.el, keys.primary, 'der NEUE Hauptknopf - der alte ist mit dem Schritt gegangen');
+  const finger = await walkTour(1280, { keyboard: true, touch: true, steps: 1 });
+  assert.deepEqual([finger.steps[0].focus.kind, finger.after.kind], ['title', 'title'], 'auf einem Touchgeraet ohne Eingabe der Titel');
 });

@@ -749,8 +749,8 @@ test('Nacht: die Aufgaben unter den Gesichtern senken sich mit, der Haken gibt s
     .map((rule) => (/\bcolor\s*:\s*([^;]+);/.exec(rule.body) || [])[1]?.trim());
   const missing = [...coloured].filter((cls) => nightColour(cls).length === 0);
   assert.deepEqual(missing, [], `Klassen der Aufgabenliste ohne Nachtstufe: ${missing.join(', ')}`);
-  // Was die Stufen an der gezeichneten Aufgabenliste ergeben, bis zum Farbwert (test/c3-wall-tasks-overview.js).
-  const { colour, resolve } = (await import('./c3-wall-tasks-overview.js')).wallNightColours();
+  // Was die Stufen an der gezeichneten Aufgabenliste ergeben, bis zum Farbwert (test/wall-tasks-fixtures.js).
+  const { colour, resolve } = (await import('./wall-tasks-fixtures.js')).wallNightColours();
   const green = new Set([resolve('var(--color-success)'), resolve('var(--module-tasks)')]);
   for (const selector of ['.wall-who__task-check', '.wall-who__count--done']) {
     assert.equal(colour(selector), resolve('var(--color-text-tertiary)'), `${selector}: nachts die leiseste Textstufe`);
@@ -764,7 +764,7 @@ test('Nacht: die Aufgaben unter den Gesichtern senken sich mit, der Haken gibt s
 // --------------------------------------------------------------------------
 
 const { dashboardRequest, dashboardQueryFiltersCounts } = await import('../public/utils/dashboard-widgets.js');
-const { overviewFetches, bellAndOverview } = await import('./c3-wall-tasks-overview.js');
+const { overviewFetches, bellAndOverview } = await import('./wall-tasks-fixtures.js');
 const tzClient = await import('/shared/timezone.js');
 
 async function overview(userId, query = '') {

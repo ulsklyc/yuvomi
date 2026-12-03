@@ -33,7 +33,7 @@ import { randomUUID } from 'node:crypto';
 import http from 'node:http';
 import { register } from 'node:module';
 import Database from 'better-sqlite3-multiple-ciphers';
-import { parseHtml, px, select, stylesheet } from './css-cascade.js';
+import { parseHtml, px, select, sheet } from './css-cascade.js';
 
 register('./test-browser-loader.mjs', import.meta.url);
 
@@ -624,13 +624,13 @@ test('Skelett: jede Kachel steht schon in ihrer gezeichneten Hoehe da (Review #2
  * gesetzt). Dass keine Kachel mehr eine Listenstufe als Attribut traegt, haelt
  * "Raster: die hohe Kalenderkachel ..." - eine Regel, die sie liest, traefe nichts. */
 test('Raster: die Spanne einer Kachel kommt aus ihren Daten (--tile-rows), ohne sie aus der Groesse (U1 b)', inBrowser(THU_14_BERLIN, 'Europe/Berlin', () => {
-  const sheet = stylesheet('../public/styles/dashboard.css');
+  const css = sheet('dashboard.css');
   /** @param {ReturnType<typeof tileEvents>} events */
   const spanOf = (events, env = { viewport: 800 }) => {
     const html = dash.renderDashboardLayout(tileAt('1x2', { limit: 12 }), { upcomingEvents: events, weekEvents: [] }, null, 'EUR');
     const [wrapper] = select(parseHtml(html), '.dashboard__grid > .widget-wrapper');
     assert.ok(wrapper, 'die Kachel steht im Raster');
-    const value = sheet.value(wrapper, 'grid-row-end', { env }) ?? '';
+    const value = css.value(wrapper, 'grid-row-end', { env }) ?? '';
     const span = /^span (.+)$/.exec(value);
     assert.ok(span, `keine Spanne: ${value}`);
     return { span: px(span[1]), rows: Number(/--tile-rows: (\d+)/.exec(wrapperOf(html))?.[1]) };
@@ -756,10 +756,68 @@ test('die Zahlen der Navigation sind mit und ohne Stufe dieselben - und mit eine
 }));
 
 // Die Uebersicht als Programm und Speichern/Veroeffentlichen an einer Sitzung
-// (test/c3-dashboard-event-limit-session.js): gemessen wird, was die Seite dem
-// Zahlenspeicher der Navigation reicht, was sie sich fuer das naechste Skelett
-// merkt und in welcher Reihenfolge sie nach dem Speichern holt und zeichnet.
-const { drawOverview, saveWithNewLimit } = await import('./c3-dashboard-event-limit-session.js');
+// (test/overview-harness/): gemessen wird, was die Seite dem Zahlenspeicher der
+// Navigation reicht, was sie sich fuer das naechste Skelett merkt und in welcher
+// Reihenfolge sie nach dem Speichern holt und zeichnet.
+const { installGlobals, overviewSession, renderOverview, stage } = await import('./overview-harness/index.js');
+const { WIDGET_IDS } = await import('../public/utils/dashboard-widgets.js');
+const ADMIN_USER = { id: 1, role: 'admin', display_name: 'Anna' };
+
+/**
+ * Die echte Uebersicht mit genau der Kalenderkachel (alle anderen ausgeblendet);
+ * geliefert wird, was sie `primeModuleCountsFrom` reicht, und was sie abrief.
+ * @param {{ hintQuery?: string | null, wall?: boolean, options?: { limit?: number }, events?: unknown[] }} [setup]
+ */
+async function drawOverview({ hintQuery = null, wall = false, options, events = [] } = {}) {
+  /** @type {unknown[]} */
+  const primed = [];
+  /** @type {[string, string][]} */
+  const local = [['yuvomi-onboarded', '1']];
+  if (hintQuery) local.push(['yuvomi-dash-layout-hint', JSON.stringify({ sizes: ['1x2'], query: hintQuery })]);
+  const page = await renderOverview({
+    user: ADMIN_USER, local, wall,
+    yuvomi: { primeModuleCountsFrom: (/** @type {unknown} */ _data, /** @type {unknown} */ opts) => primed.push(opts) },
+    prefs: { dashboard_widgets: WIDGET_IDS.map((id, order) => (id === 'calendar'
+      ? { id, visible: true, order, size: '1x2', ...(options ? { options } : {}) } : { id, visible: false, order, size: '1x1' })) },
+    dashboard: () => ({ users: [], upcomingEvents: events, weekEvents: [] }),
+  });
+  page.restore();
+  return { primed, requests: page.asked, local: page.localStore };
+}
+
+/**
+ * Speichern oder Veroeffentlichen (installConfig/installSlices) an einer Sitzung,
+ * die die Kachel von fuenf auf zwoelf Termine stellt: die Reihenfolge von
+ * Schreiben, Abruf und Neuzeichnen.
+ * @param {(count: number) => unknown[]} tileEvents die Termine, wie die Route sie liefert
+ * @param {(ses: any) => Promise<unknown>} action
+ */
+async function saveWithNewLimit(tileEvents, action) {
+  /** @type {string[]} */
+  const log = [];
+  const s = stage();
+  const restore = installGlobals({
+    __apiStub: {
+      put: async (/** @type {string} */ path) => { log.push(`PUT ${path}`); return { data: null }; },
+      get: async (/** @type {string} */ path) => { log.push(`GET ${path}`); return { upcomingEvents: tileEvents(12), weekEvents: [] }; },
+    },
+    __confirmModal: async () => true,
+  });
+  /** @param {{ limit?: number }} [options] */
+  const calendarTile = (options) => [{ id: 'calendar', visible: true, order: 0, size: '1x2', ...(options ? { options } : {}) }];
+  try {
+    const { ses } = await overviewSession({
+      steps: ['slices', 'config'], savedWidgetConfig: calendarTile(undefined), widgetConfig: calendarTile({ limit: 12 }),
+      glanceVisible: true, savedGlanceVisible: true, data: { upcomingEvents: tileEvents(5) }, overviewRequest: (/** @type {string} */ query) => query,
+      rebuildDashboard: () => log.push(`DRAW ${ses.data.upcomingEvents.length}`),
+    });
+    await action(ses);
+    return log;
+  } finally {
+    restore();
+    s.restore();
+  }
+}
 
 test('die Seite reicht dem Zahlenspeicher die Antwort nach der geteilten Regel, nicht nach „hat Parameter"', async () => {
   // Gefragt wird nach dem Pfad, der WIRKLICH abgerufen wurde: die Stufe allein
@@ -785,11 +843,10 @@ test('Skelett: der Aufbau merkt sich die gezeichneten Hoehen fuer das naechste S
   const many = tileEvents(12);
   const few = tileEvents(2);
   assert.ok(drawnRows(many) > drawnRows(few), 'Vorbedingung: zwoelf Termine sind hoeher als zwei');
-  await drawOverview({ options: { limit: 12 }, events: many });
-  const skeleton = () => skeletonTiles(dash.renderDashboardSkeleton());
-  assert.deepEqual(skeleton(), [`widget-size--1x2 style="--tile-rows: ${drawnRows(many)}"`], 'das naechste Skelett hat die Hoehe von eben');
-  await drawOverview({ options: { limit: 12 }, events: few });
-  assert.deepEqual(skeleton(), [`widget-size--1x2 style="--tile-rows: ${drawnRows(few)}"`], 'und folgt, wenn die Kachel kuerzer gezeichnet wird');
+  /** Das naechste Skelett aus dem, was die Seite sich gemerkt hat (localStorage). @param {{ local: unknown }} drawn */
+  const skeleton = ({ local }) => { const restore = installGlobals({ localStorage: local }); try { return skeletonTiles(dash.renderDashboardSkeleton()); } finally { restore(); } };
+  assert.deepEqual(skeleton(await drawOverview({ options: { limit: 12 }, events: many })), [`widget-size--1x2 style="--tile-rows: ${drawnRows(many)}"`], 'das naechste Skelett hat die Hoehe von eben');
+  assert.deepEqual(skeleton(await drawOverview({ options: { limit: 12 }, events: few })), [`widget-size--1x2 style="--tile-rows: ${drawnRows(few)}"`], 'und folgt, wenn die Kachel kuerzer gezeichnet wird');
 }));
 
 test('„Als Vorgabe fuer alle" holt die Antwort neu, wenn sich die Abfrage geaendert hat', async () => {

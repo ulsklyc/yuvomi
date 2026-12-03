@@ -17,10 +17,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { register } from 'node:module';
-import { parseHtml, px, select } from './css-cascade.js';
-import { cssValue, elementOf, sidebarBreakpoint, token } from './c3-dashboard-clarity-css.js';
-import { withOverviewStage } from './c3-dashboard-clarity-dom.js';
-import { asAdmin, drawnOverview, layoutAcrossRebuild, overviewCarrierMarkup, refreshSlices, visitOverview, walkOnboarding } from './c3-dashboard-clarity-stage.js';
+import { elementOf, parseHtml, px, select, sheet, token } from './css-cascade.js';
+import { asAdmin, walkTour, withStage } from './overview-harness/index.js';
+import { drawnOverview, layoutAcrossRebuild, overviewCarrierMarkup, refreshSlices, visitOverview } from './dashboard-clarity-fixtures.js';
 
 register('./test-browser-loader.mjs', import.meta.url);
 
@@ -41,6 +40,7 @@ const { renderBudgetWidget } = await import('../public/pages/dashboard/tiles/bud
 /** @typedef {import('./css-cascade.js').CssNode} CssNode */
 /** @typedef {import('./css-cascade.js').CssEnv} CssEnv */
 /** @typedef {Awaited<ReturnType<typeof drawnOverview>>} DrawnOverview */
+const sidebarBreakpoint = (nav = elementOf('<nav class="nav-sidebar"></nav>', '.nav-sidebar')) => Array.from({ length: 1601 }, (_, n) => 320 + n).find((viewport) => sheet('layout.css').value(nav, 'display', { env: { viewport } }) !== 'none'); // die kleinste Breite (320-1920px), ab der layout.css die Seitenleiste zeigt
 
 // --------------------------------------------------------
 // Festgenagelte Zeit und Zone
@@ -643,15 +643,15 @@ test('#1821 Fokus: der Neuaufbau der Seite ruft Erfassen und Wiederfokus, um das
   // darueber. Hier zeichnet die echte Seite neu: erfasst sie den Fokus erst
   // NACH dem Zeichnen, liegt er schon auf <body> (die alte Zeile ist weg), und
   // wer per Tastatur auf einer Zeile stand, steht danach am Seitenanfang.
-  await asAdmin(() => withOverviewStage(async ({ doc }) => {
+  await asAdmin(() => withStage({}, async ({ doc }) => {
     // Stiller Neuaufbau: dieselbe Zeile, ein neuer Knoten, ohne zu scrollen.
-    const quiet = await drawnOverview(doc);
+    const quiet = await drawnOverview();
     quiet.rebuild();
     const row = quiet.shell.querySelector('[data-route="/shopping?list=3"]');
     assert.ok(row, 'Reichweite: die Zeile der Liste steht im Markup');
     row.focus();
     quiet.rebuild();
-    const now = /** @type {import('./c3-dashboard-clarity-dom.js').FakeElement} */ (doc.activeElement);
+    const now = /** @type {import('./fake-dom.js').FakeElement} */ (doc.activeElement);
     assert.ok(now !== row, 'Vorbedingung: der Neuaufbau hat die Zeile ersetzt');
     assert.equal(now.getAttribute('data-route'), '/shopping?list=3', 'der Fokus steht wieder auf derselben Zeile');
     assert.ok(quiet.shell.contains(now), 'und zwar auf der gezeichneten, nicht auf der alten');
@@ -660,14 +660,14 @@ test('#1821 Fokus: der Neuaufbau der Seite ruft Erfassen und Wiederfokus, um das
     // Die Geste nennt ihren Nachfolger (Ausblenden -> Nachbarkachel): er gilt,
     // wenn das fokussierte Element selbst nicht wiederkommt.
     doc.body.focus();
-    const named = await drawnOverview(doc, { focusAfterRebuild: ['#dashboard-search'] });
+    const named = await drawnOverview({ focusAfterRebuild: ['#dashboard-search'] });
     named.rebuild();
     assert.equal(/** @type {any} */ (doc.activeElement).id, 'dashboard-search', 'der genannte Nachfolger bekommt den Fokus');
     assert.equal(named.ses.focusAfterRebuild, null, 'und die Nennung gilt nur fuer diesen einen Aufbau');
 
     // Speichern verlaesst den Anpassen-Modus: wer in der Leiste stand, landet
     // auf dem Knopf, der ihn wieder oeffnet.
-    const leave = await drawnOverview(doc, { isCustomizing: true });
+    const leave = await drawnOverview({ isCustomizing: true });
     leave.rebuild();
     const inBar = leave.shell.querySelector('#dashboard-customize-save');
     assert.ok(inBar, 'Reichweite: im Anpassen-Modus steht die Leiste');
@@ -1010,15 +1010,15 @@ test('FLIP haengt am Neuaufbau: vorher messen, nach dem setHtml abspielen - im A
   // das Betreten des Modus nicht (die Leisten aller Kacheln wachsen, jede
   // Bewegung waere nur Unruhe). Die Scrolllage kommt VOR dem Gleiten zurueck
   // (DW-P1-2), sonst liefe der Versatz der Verankerung mit.
-  await asAdmin(() => withOverviewStage(async ({ doc }) => {
+  await asAdmin(() => withStage({}, async ({ doc }) => {
     const flips = (/** @type {DrawnOverview} */ o) => doc.animations.filter((a) => o.shell.contains(a.el) && a.el.matches('.widget-wrapper[data-widget-id]'));
 
-    const quiet = await drawnOverview(doc);
+    const quiet = await drawnOverview();
     quiet.rebuild();
     quiet.scroller.scrollTop = 400;
     // Die Scroll-Verankerung verliert beim Tausch ihren Anker (gemessen 400 -> 384).
     const replace = quiet.shell.replaceChildren.bind(quiet.shell);
-    quiet.shell.replaceChildren = (...nodes) => { replace(...nodes); quiet.scroller.scrollTop = 384; };
+    quiet.shell.replaceChildren = (/** @type {any[]} */ ...nodes) => { replace(...nodes); quiet.scroller.scrollTop = 384; };
     let scrollAtPlay = null;
     doc.onAnimate = () => { scrollAtPlay ??= quiet.scroller.scrollTop; };
     layoutAcrossRebuild(doc, quiet.shell, { tiles: { shopping: [0, 0], notes: [200, 320] } });
@@ -1032,7 +1032,7 @@ test('FLIP haengt am Neuaufbau: vorher messen, nach dem setHtml abspielen - im A
     doc.onAnimate = null;
 
     // Im Anpassen-Modus gleitet ein Neuaufbau ebenso.
-    const editing = await drawnOverview(doc, { isCustomizing: true });
+    const editing = await drawnOverview({ isCustomizing: true });
     editing.rebuild();
     layoutAcrossRebuild(doc, editing.shell, { tiles: { shopping: [0, 0], notes: [200, 320] } });
     doc.animations.length = 0;
@@ -1041,7 +1041,7 @@ test('FLIP haengt am Neuaufbau: vorher messen, nach dem setHtml abspielen - im A
 
     // Das Betreten des Modus nicht: gemessen wird, bevor der Neuaufbau den
     // Modus des letzten Bildes ueberschreibt.
-    const enter = await drawnOverview(doc);
+    const enter = await drawnOverview();
     enter.rebuild();
     layoutAcrossRebuild(doc, enter.shell, { tiles: { shopping: [0, 0], notes: [200, 320] } });
     doc.animations.length = 0;
@@ -1077,9 +1077,9 @@ test('Anpassen-Modus betreten/verlassen: das Raster gleitet als Ganzes, ohne Fed
 
   // Am Neuaufbau: nur der Moduswechsel laesst das Raster gleiten - gemessen
   // vor dem Zeichnen (alte Oberkante), abgespielt am neu gezeichneten Raster.
-  await asAdmin(() => withOverviewStage(async ({ doc }) => {
+  await asAdmin(() => withStage({}, async ({ doc }) => {
     const shifts = (/** @type {DrawnOverview} */ o) => doc.animations.filter((a) => o.shell.contains(a.el) && a.el.getAttribute('id') === 'dashboard-widget-grid');
-    const enter = await drawnOverview(doc);
+    const enter = await drawnOverview();
     enter.rebuild();
     layoutAcrossRebuild(doc, enter.shell, { grid: [486, 868] });
     doc.animations.length = 0;
@@ -1108,7 +1108,7 @@ test('Anpassen-Modus: das Raster traegt eine Kante, keine Toenung ueber allen Ka
   // Spalten im Anpassen-Modus schmaler als danach.
   const html = await withSheet(() => __test.renderDashboardLayout([{ id: 'notes', visible: true, order: 0, size: '1x1' }], /** @type {any} */ ({}), null, 'EUR', { editing: true }));
   const grid = elementOf(html, '.dashboard__grid--editing');
-  const at = (/** @type {number} */ viewport, /** @type {string} */ prop) => cssValue('dashboard.css', grid, prop, { viewport });
+  const at = (/** @type {number} */ viewport, /** @type {string} */ prop) => sheet('dashboard.css').value(grid, prop, { env: { viewport } });
   assert.equal(at(700, 'border-style'), 'dashed', 'mittelbreit: die Kante ist gestrichelt');
   assert.equal(at(1280, 'outline-style'), 'dashed', 'breit: die Kante ist eine gestrichelte outline');
   assert.notEqual(at(1280, 'border-style'), 'dashed', 'breit: nicht zusaetzlich als Rahmen');
@@ -1481,8 +1481,8 @@ test('R18: Geld, Zeit und Zaehler der Uebersicht stehen in tabular-nums', async 
   const files = ['layout.css', 'panel.css', 'dashboard.css'];
   /** Eigener Wert oder der naechste eines Vorfahren; das spaeter geladene Blatt zuletzt gefragt, gewinnt also. */
   const numeric = (/** @type {CssNode | null} */ el, /** @type {CssEnv} */ env) => {
-    for (let node = el; node && node.tag !== '#root'; node = node.parent) {
-      const own = files.map((file) => cssValue(file, node, 'font-variant-numeric', env)).filter((v) => v != null).at(-1);
+    for (let node = el; node && node.tag !== '#root'; node = node.parentElement) {
+      const own = files.map((file) => sheet(file).value(node, 'font-variant-numeric', { env })).filter((v) => v != null).at(-1);
       if (own) return own;
     }
     return null;
@@ -1538,16 +1538,16 @@ test('R18: die umgestellten Inhaltsklassen der Uebersicht stehen auf der Lese-Le
   for (const [html, selector, step] of expected) {
     const el = elementOf(html, selector);
     for (const env of envs) {
-      const size = cssValue('dashboard.css', el, 'font-size', env);
+      const size = sheet('dashboard.css').value(el, 'font-size', { env });
       assert.ok(size != null, `${selector} (${env.viewport}px): nennt seine Groesse nicht selbst - 16px waeren geerbt`);
       assert.ok(steps.has(px(size)), `${selector} (${env.viewport}px ${env.media?.pointer ?? 'fine'}): ${size} liegt nicht auf der Leiter`);
     }
-    assert.equal(px(cssValue('dashboard.css', el, 'font-size', { viewport: 1440 })), LADDER[step], `${selector}: ${step}`);
+    assert.equal(px(sheet('dashboard.css').value(el, 'font-size', { env: { viewport: 1440 } })), LADDER[step], `${selector}: ${step}`);
   }
   // Kein Fett auf den Nebenwerten: semibold traegt die Zahl, bold bleibt Kennzahl und Avatar.
   for (const selector of ['.budget-widget__savings strong', '.budget-widget__flow-item > strong']) {
     for (const viewport of [390, 1440]) {
-      assert.equal(Number(cssValue('dashboard.css', elementOf(budget, selector), 'font-weight', { viewport })), 600, `${selector} (${viewport}px)`);
+      assert.equal(Number(sheet('dashboard.css').value(elementOf(budget, selector), 'font-weight', { env: { viewport } })), 600, `${selector} (${viewport}px)`);
     }
   }
 });
@@ -1564,12 +1564,12 @@ test('Onboarding Schritt 3 nennt am Desktop den Knopf oben rechts, nicht unten (
   // Kapsel und schwebendem Knopf.
   const sidebarFrom = sidebarBreakpoint();
   assert.ok(sidebarFrom, 'Vorbedingung: die Seitenleiste steht ab irgendeiner Breite');
-  const below = await walkOnboarding(sidebarFrom - 1);
-  const from = await walkOnboarding(sidebarFrom);
+  const below = await walkTour(sidebarFrom - 1);
+  const from = await walkTour(sidebarFrom);
   assert.equal(from.steps[2].body, 'onboarding.step3BodyDesktop', `${sidebarFrom}px: die Seitenleiste steht, der Rundgang nennt den Knopf oben rechts`);
   assert.equal(below.steps[2].body, 'onboarding.step3Body', `${sidebarFrom - 1}px: keine Seitenleiste, der Rundgang nennt den schwebenden Knopf`);
-  const bottom = { de: /unten/, en: /bottom/, fr: /\ben bas\b/, es: /inferior/, nl: /onder/, it: /in basso/ };
-  const top = { de: /oben rechts/, en: /top right/, fr: /en haut/, es: /arriba/, nl: /rechtsboven/, it: /in alto/ };
+  const bottom = /** @type {Record<string, RegExp>} */ ({ de: /unten/, en: /bottom/, fr: /\ben bas\b/, es: /inferior/, nl: /onder/, it: /in basso/ });
+  const top = /** @type {Record<string, RegExp>} */ ({ de: /oben rechts/, en: /top right/, fr: /en haut/, es: /arriba/, nl: /rechtsboven/, it: /in alto/ });
   const dir = new URL('../public/locales/', import.meta.url);
   for (const file of readdirSync(dir).filter((f) => f.endsWith('.json'))) {
     const loc = file.slice(0, -5);
@@ -1600,17 +1600,17 @@ test('Onboarding: Bildmarke im ersten Schritt, Lichtring auf Leiste und Plus-Kno
   const { brandMarkSvg } = await import('../public/utils/brand-mark.js');
   const markBox = /viewBox="([^"]+)"/.exec(brandMarkSvg())?.[1];
   assert.ok(markBox, 'Vorbedingung: die Bildmarke ist ein SVG mit viewBox');
-  const desktop = await walkOnboarding(1280);
-  const phone = await walkOnboarding(390);
+  const desktop = await walkTour(1280);
+  const phone = await walkTour(390);
   assert.equal(desktop.steps[0].mark, markBox, 'Schritt 1 traegt die Bildmarke aus utils/brand-mark.js');
   assert.equal(desktop.steps[0].icon, null, 'kein generisches Zeichen (frueher das Lucide-Haus) als Zeichen des Produkts');
   assert.equal(desktop.steps[1].pointsAt, '.nav-sidebar', 'Schritt 2 zeigt am Desktop auf die Seitenleiste');
   assert.equal(phone.steps[1].pointsAt, '.nav-bottom__items', 'Schritt 2 zeigt am Telefon auf die Kapsel');
   assert.equal(desktop.steps[2].pointsAt, '.page-fab', 'Schritt 3 zeigt auf den sichtbaren Plus-Knopf');
   assert.equal(desktop.steps[0].pointsAt, null, 'Schritt 1 hat kein Ziel');
-  const noFab = await walkOnboarding(1280, { fabShown: false });
+  const noFab = await walkTour(1280, { fabShown: false });
   assert.equal(noFab.steps[2].pointsAt, null, 'ohne sichtbares Ziel bleibt die Unschaerfe');
-  const noSidebar = await walkOnboarding(1280, { sidebarShown: false });
+  const noSidebar = await walkTour(1280, { sidebarShown: false });
   assert.equal(noSidebar.steps[1].pointsAt, null, 'eine ausgeblendete Leiste bekommt keinen Ring - die Unschaerfe bleibt');
   assert.equal(desktop.spotHidden, 'true', 'der Ring ist Anzeige, nicht Inhalt');
   assert.equal(desktop.resizeAfter, 0, 'der Ring haengt nach dem Rundgang an keinem Resize mehr');
@@ -1619,7 +1619,7 @@ test('Onboarding: Bildmarke im ersten Schritt, Lichtring auf Leiste und Plus-Kno
   // Klicks und dunkelt nach aussen ab, die Tafel liegt ueber ihm.
   const overlay = '<div class="onboarding-overlay onboarding-overlay--spot" role="dialog"><div class="onboarding-spotlight" aria-hidden="true"></div><div class="onboarding-card"><div class="onboarding-step"></div></div></div>';
   for (const viewport of [390, 1280]) {
-    const css = (/** @type {string} */ selector, /** @type {string} */ prop) => cssValue('dashboard.css', elementOf(overlay, selector), prop, { viewport });
+    const css = (/** @type {string} */ selector, /** @type {string} */ prop) => sheet('dashboard.css').value(elementOf(overlay, selector), prop, { env: { viewport } });
     assert.equal(css('.onboarding-overlay', 'backdrop-filter'), 'none', `${viewport}px: mit Ziel keine Unschaerfe`);
     assert.equal(css('.onboarding-spotlight', 'pointer-events'), 'none', `${viewport}px: das Overlay faengt weiter die Klicks`);
     assert.match(css('.onboarding-spotlight', 'box-shadow') ?? '', /\b100vmax\b/, `${viewport}px: der Ring traegt den Abdunkler nach aussen`);
@@ -1637,7 +1637,7 @@ test('Anpassen am Telefon: eine Kapsel fuer Hoch/Runter, keine Ringe je Knopf (R
   const html = await withSheet(() => __test.renderDashboardLayout([{ id: 'notes', visible: true, order: 0, size: '1x1' }], /** @type {any} */ ({}), null, 'EUR', { editing: true }));
   const phone = { viewport: 390, media: { pointer: 'coarse' } };
   const desktop = { viewport: 1280, media: { pointer: 'fine' } };
-  const at = (/** @type {string} */ selector, /** @type {string} */ prop, /** @type {CssEnv} */ env) => cssValue('dashboard.css', elementOf(html, selector), prop, env);
+  const at = (/** @type {string} */ selector, /** @type {string} */ prop, /** @type {CssEnv} */ env) => sheet('dashboard.css').value(elementOf(html, selector), prop, { env });
   for (const plain of ['.widget-edit-controls__hide', '.widget-edit-controls__options', '.widget-edit-controls__size-trigger']) {
     for (const prop of ['border-top-color', 'background-color']) {
       assert.equal(at(plain, prop, phone), 'transparent', `${plain}: ohne Ring (${prop})`);
@@ -1673,10 +1673,10 @@ test('die Uebersicht polstert am Desktop mit --page-inline-pad und kennt kein ei
   assert.ok(edge && !edge.includes('var('), `Vorbedingung: --page-inline-pad loest sich auf (${edge})`);
   for (const viewport of [1024, 1280, 1440, 1920]) {
     for (const side of ['padding-inline-start', 'padding-inline-end']) {
-      const pad = cssValue('dashboard.css', root, side, { viewport });
+      const pad = sheet('dashboard.css').value(root, side, { env: { viewport } });
       assert.equal(pad, edge, `${viewport}px ${side}: die Uebersicht polstert mit "${pad}" statt mit der Kante der Module`);
     }
-    const cap = cssValue('dashboard.css', root, 'max-width', { viewport });
+    const cap = sheet('dashboard.css').value(root, 'max-width', { env: { viewport } });
     assert.ok(cap == null || cap === 'none', `${viewport}px: die Uebersicht deckelt sich auf ${cap} - ihre Kante wiche von den Modulen ab`);
   }
 });
@@ -1703,7 +1703,7 @@ test('R19 mobil: die Familie ist eine Avatar-Reihe mit Zaehler, Name und Satz bl
     upcomingEvents: [ev(1, 'Elternabend', '2026-09-26T18:30', '2026-09-26T20:00', [ALEX, LINDA])],
   }));
   const phone = { viewport: 390 };
-  const css = (/** @type {string} */ markup, /** @type {string} */ selector, /** @type {string} */ prop, /** @type {CssEnv} */ env = phone) => cssValue('dashboard.css', elementOf(markup, selector), prop, env);
+  const css = (/** @type {string} */ markup, /** @type {string} */ selector, /** @type {string} */ prop, /** @type {CssEnv} */ env = phone) => sheet('dashboard.css').value(elementOf(markup, selector), prop, { env });
   assert.equal(css(html, '.family-member__count-icon', 'inline-size'), token('--icon-sm'), 'das Zeichen hat die Groesse eines Inline-Markers');
   assert.equal(css(html, '.family-widget__list', 'flex-direction'), 'row', 'eine Reihe statt einer Liste');
   assert.equal(css(html, '.family-widget__list', 'flex-wrap'), 'wrap');
@@ -1727,7 +1727,7 @@ test('R21 S7 mobil: ab sechs Gesichtern liegt keine Marke auf dem Nachbarn, der 
     memberTodayTasks: [{ user_id: 1, open_count: 2 }],
     upcomingEvents: [ev(1, 'Elternabend', '2026-09-26T18:30', '2026-09-26T20:00', [ALEX, LINDA])],
   }));
-  const css = (/** @type {string} */ selector, /** @type {string} */ prop, /** @type {CssEnv} */ env = { viewport: 390 }) => cssValue('dashboard.css', elementOf(html, selector), prop, env);
+  const css = (/** @type {string} */ selector, /** @type {string} */ prop, /** @type {CssEnv} */ env = { viewport: 390 }) => sheet('dashboard.css').value(elementOf(html, selector), prop, { env });
   const person = '.family-member:not(.family-member--shared)';
   assert.equal(css(person, 'container-name'), 'family-member', 'jede Person ist ihr eigener Container namens family-member');
   assert.equal(css(person, 'container-type'), 'inline-size', 'gemessen wird die Breite der Zelle');
@@ -1759,9 +1759,9 @@ test('R24 E7: die Wetterzeile steht im Masthead auch neben der Karte, in jeder B
   setPermissions({ admin: true, modules: {}, widgets: {}, capabilities: {} });
   setWeatherAvailability(/** @type {any} */ ({ data: weather }), null);
   try {
-    await withOverviewStage(async ({ doc }) => {
+    await withStage({}, async () => {
       const line = (/** @type {DrawnOverview} */ o) => o.shell.querySelector('.dashboard-masthead .dashboard-overview__weather');
-      const withCard = await drawnOverview(doc, {
+      const withCard = await drawnOverview({
         weather,
         widgetConfig: [{ id: 'weather', visible: true, order: 0, size: '1x1' }, { id: 'notes', visible: true, order: 1, size: '1x1' }],
       });
@@ -1769,7 +1769,7 @@ test('R24 E7: die Wetterzeile steht im Masthead auch neben der Karte, in jeder B
       assert.ok(withCard.shell.querySelector('[data-widget-id="weather"]'), 'Reichweite: die Wetterkarte steht im Raster');
       assert.ok(line(withCard), 'neben der Karte steht die Wetterzeile weiter im Kopf');
       assert.equal(line(withCard)?.classList.contains('dashboard-overview__weather--card'), true, 'und traegt das Merkmal der Karte');
-      const alone = await drawnOverview(doc, { weather, widgetConfig: [{ id: 'notes', visible: true, order: 0, size: '1x1' }] });
+      const alone = await drawnOverview({ weather, widgetConfig: [{ id: 'notes', visible: true, order: 0, size: '1x1' }] });
       alone.rebuild();
       assert.ok(line(alone), 'ohne Karte steht die Zeile im Kopf');
       assert.equal(line(alone)?.classList.contains('dashboard-overview__weather--card'), false, 'ohne Karte kein Merkmal');
@@ -1784,7 +1784,7 @@ test('R24 E7: die Wetterzeile steht im Masthead auch neben der Karte, in jeder B
   const head = await withSheet(() => __test.renderDashboardOverview(/** @type {DashboardUser} */ ({ display_name: 'Linda' }), false, weather, { weatherCard: true }));
   const line = elementOf(head, '.dashboard-overview__weather.dashboard-overview__weather--card');
   for (const viewport of [390, 700, 768, 1024, 1440]) {
-    assert.notEqual(cssValue('dashboard.css', line, 'display', { viewport }), 'none', `${viewport}px: die Wetterzeile neben der Karte ist ausgeblendet`);
+    assert.notEqual(sheet('dashboard.css').value(line, 'display', { env: { viewport } }), 'none', `${viewport}px: die Wetterzeile neben der Karte ist ausgeblendet`);
   }
 });
 
@@ -1800,11 +1800,11 @@ test('R19 mobil: der Wand-Modus steht im Anpassen-Menue, je Breite ein Weg', asy
   // rechnet css-cascade.js nicht selbst: die Werkzeugzeile traegt das Menue
   // (oben belegt), also gilt der Zustand `has` fuer sie.
   const root = parseHtml(head);
-  const pick = (/** @type {string} */ selector) => { const el = select(root, selector)[0]; assert.ok(el, `Reichweite: ${selector}`); return el; };
+  const pick = (/** @type {string} */ selector) => elementOf(root, selector);
   const tools = pick('.dashboard-overview__tools');
-  assert.ok(select(tools, '.dashboard-tools-btn').some((btn) => btn.parent === tools), 'Vorbedingung: das Menue ist ein Kind der Werkzeugzeile');
+  assert.ok(select(tools, '.dashboard-tools-btn').some((btn) => btn.parentElement === tools), 'Vorbedingung: das Menue ist ein Kind der Werkzeugzeile');
   const state = new Map([[tools, new Set(['has'])]]);
-  const displayOf = (/** @type {string} */ selector, /** @type {number} */ viewport) => cssValue('dashboard.css', pick(selector), 'display', { viewport }, state);
+  const displayOf = (/** @type {string} */ selector, /** @type {number} */ viewport) => sheet('dashboard.css').value(pick(selector), 'display', { env: { viewport }, state });
   assert.equal(displayOf('.dashboard-tools-btn', 1280), 'none', 'breit gibt es das Menue nicht');
   assert.notEqual(displayOf('#dashboard-wall-enter', 1280), 'none', 'breit steht der Wand-Knopf');
   assert.equal(displayOf('.dashboard-tools-btn', 390), 'inline-flex', 'schmal steht das Menue');
@@ -1812,8 +1812,8 @@ test('R19 mobil: der Wand-Modus steht im Anpassen-Menue, je Breite ein Weg', asy
   assert.equal(displayOf('#dashboard-customize-btn', 390), 'none', 'und den Anpassen-Knopf');
   // Die Eintraege loesen die Knoepfe aus, die sie ersetzen - durch die echte
   // Verdrahtung des Neuaufbaus: derselbe Weg, dieselbe Rueckmeldung.
-  await asAdmin(() => withOverviewStage(async ({ doc }) => {
-    const o = await drawnOverview(doc);
+  await asAdmin(() => withStage({}, async () => {
+    const o = await drawnOverview();
     o.rebuild();
     const menu = o.shell.querySelector('#dashboard-tools-menu');
     assert.ok(menu, 'Reichweite: das Menue steht im Kopf');
@@ -1822,7 +1822,7 @@ test('R19 mobil: der Wand-Modus steht im Anpassen-Menue, je Breite ein Weg', asy
     for (const id of ['dashboard-wall-enter', 'dashboard-customize-btn']) {
       o.shell.querySelector(`#${id}`)?.addEventListener('click', () => pressed.push(id));
     }
-    const entry = (/** @type {string} */ action) => /** @type {import('./c3-dashboard-clarity-dom.js').FakeElement} */ (menu.querySelector(`[data-action="${action}"]`));
+    const entry = (/** @type {string} */ action) => /** @type {import('./fake-dom.js').FakeElement} */ (menu.querySelector(`[data-action="${action}"]`));
     assert.ok(entry('dashboard-wall') && entry('dashboard-customize'), 'Reichweite: beide Eintraege stehen im Menue');
     entry('dashboard-wall').click();
     assert.deepEqual(pressed, ['dashboard-wall-enter'], 'der Eintrag "Wand-Modus" drueckt den Wand-Knopf');
@@ -1948,7 +1948,7 @@ test('R22: der Rundgang zeigt in Schritt 2 Module und verspricht das Wischen nur
   const { readFileSync } = await import('node:fs');
   // Der gezeigte Rundgang, je Breite: Schritt 2 traegt das Zeichen der Module.
   for (const width of [390, 1280]) {
-    const { steps } = await walkOnboarding(width);
+    const { steps } = await walkTour(width);
     assert.match(steps[1].body, /^onboarding\.step2Body/, `${width}px: Reichweite, Schritt 2 ist der ueber Leiste und Module`);
     assert.equal(steps[1].icon, 'layout-grid', `${width}px: Schritt 2 zeigt Module, keinen Ortungspfeil (navigation)`);
   }
@@ -2104,14 +2104,13 @@ test('U2: jedes Blatt ueber der Uebersicht ruft eine Anlegen-Funktion, die sein 
     const offered = __test.FAB_ACTIONS().map((a) => a.route);
     for (const route of Object.keys(sheets)) assert.ok(offered.includes(route), `${route}: ein Blatt fuer ein Ziel, das "+ Neu" nicht anbietet`);
   });
-  // Das Modul, das ein Blatt beim Tipp nachlaedt, wirklich laden: exportiert
-  // es die Funktion nicht, die das Blatt ruft, faellt "+ Neu" still ins Modul zurueck.
+  // Das Blatt wirklich rufen, mit dem Signal einer schon verlassenen Seite: es
+  // laedt sein Modul nach und ruft dessen Anlegen-Funktion, die vor dem ersten
+  // Zeichnen abbricht. Exportiert das Modul die Funktion nicht, wirft der Aufruf,
+  // und "+ Neu" fiele still ins Modul zurueck.
   globalThis.HTMLElement = globalThis.HTMLElement ?? /** @type {any} */ (class {});
   globalThis.customElements = globalThis.customElements ?? /** @type {any} */ ({ define() {}, get() {} });
   for (const [route, open] of Object.entries(sheets)) {
-    const m = /import\('([^']+)'\)\)\.(\w+)\(/.exec(String(open));
-    assert.ok(m, `${route}: das Blatt laedt sein Modul nicht beim Tipp nach`);
-    const mod = await import(m[1]);
-    assert.equal(typeof mod[m[2]], 'function', `${m[1]} exportiert ${m[2]} nicht - "+ Neu" fiele still ins Modul zurueck`);
+    await assert.doesNotReject(open({ user: null, onChanged: () => {}, signal: AbortSignal.abort() }), `${route}: das Blatt ruft eine Funktion, die sein Modul nicht exportiert`);
   }
 });

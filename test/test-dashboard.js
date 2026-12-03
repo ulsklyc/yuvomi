@@ -14,8 +14,10 @@ import * as nodeAssert from 'node:assert/strict';
 import { openSchemaDb } from './helpers/schema-db.js';
 import { addLocalDays, toLocalDateKey } from '../public/shared/date.js';
 import { eachRule } from './css-rules.js';
-import { px, select } from './css-cascade.js';
-import { DASH, afterValue, atWidth, fakeNode, gestureSession, gestureStyle, htmlDocument, overviewGlobals, overviewSession, overviewTree, the, token, withGlobals } from './c3-test-dashboard-session.js';
+import { elementOf, px, select, sheet, token } from './css-cascade.js';
+import { element, gestureSession, gestureStyle, overviewMarkup, overviewSession, withGlobals, withStage } from './overview-harness/index.js';
+const DASH = sheet('dashboard.css'); // die Kaskade der Uebersicht; die breite Buehne der Sitzungsfaelle (drei Spalten im Raster):
+const OVERVIEW_STAGE = { width: 1440, computed: () => ({ display: 'flex', gridTemplateColumns: '300px 300px 300px' }) };
 
 // Dynamisch geladen, weil beide Module inzwischen server/db.js in ihren
 // Import-Graphen ziehen: statische Imports laufen vor der DB_PATH-Zuweisung
@@ -1279,10 +1281,10 @@ test('Aufgaben-Kachel: begonnene Aufgabe traegt das Zeichen der Aufgabenliste, s
   // Die Kachel laeuft auf `/`, wo tasks.css nicht geladen ist: ohne eigene Regel
   // in dashboard.css waere das Zeichen dort unsichtbar. Der Ring traegt die
   // Warnfarbe der Aufgabenliste, auf dem Telefon wie auf dem Desktop.
-  const tile = overviewTree(html);
-  const mark = the(tile, '.task-item .task-status-btn--in_progress');
+  const tile = overviewMarkup(html);
+  const mark = elementOf(tile, '.task-item .task-status-btn--in_progress');
   for (const width of [390, 1440]) {
-    const ring = afterValue(mark, 'border', width) ?? '';
+    const ring = DASH.value(mark, 'border', { env: { viewport: width }, pseudo: 'after' }) ?? '';
     nodeAssert.ok(ring.includes(token('--color-warning')),
       `${width}px: dashboard.css zeichnet den Ring in der Warnfarbe (${ring || 'kein Rand'})`);
     nodeAssert.ok(px(ring.split(' ')[0]) > 0, `${width}px: der Ring hat eine Strichstaerke (${ring})`);
@@ -1292,10 +1294,10 @@ test('Aufgaben-Kachel: begonnene Aufgabe traegt das Zeichen der Aufgabenliste, s
     // Trefflaeche (44px) samt negativem Rand. Die Regel hier muss die Masse selbst
     // festlegen, sonst waechst der Ring in der Kachel mit (Review zu #1400).
     for (const prop of ['width', 'height']) {
-      nodeAssert.equal(px(DASH.value(mark, prop, atWidth(width))), px(token('--space-5')),
+      nodeAssert.equal(px(DASH.value(mark, prop, { env: { viewport: width } })), px(token('--space-5')),
         `${width}px: ${prop} des Zeichens ist --space-5 - sonst uebernimmt tasks.css die Trefflaeche, sobald es geladen ist`);
     }
-    nodeAssert.equal(px(DASH.value(mark, 'margin-top', atWidth(width))), 0, `${width}px: kein Rand oben - sonst zieht der negative Rand aus tasks.css das Zeichen`);
+    nodeAssert.equal(px(DASH.value(mark, 'margin-top', { env: { viewport: width } })), 0, `${width}px: kein Rand oben - sonst zieht der negative Rand aus tasks.css das Zeichen`);
   }
 });
 
@@ -3594,16 +3596,16 @@ test('das Fuellen ist verdrahtet: CSS liest Spannen und Spalte, der Aufbau ruft 
   const placed = { rowFill: 0, colFill: 0, colLock: 0 };
   // Jede Kachel so, wie applyRowFill sie hinterlaesst: Attribute und Inline-Stil.
   const attrs = { rowFill: 'data-row-fill', colFill: 'data-col-fill', colLock: 'data-col-lock' };
-  const tree = overviewTree(plain.tiles.map((tile) => {
+  const tree = overviewMarkup(plain.tiles.map((tile) => {
     const flags = Object.entries(attrs).filter(([key]) => key in tile.dataset).map(([, name]) => ` ${name}`).join('');
     const style = [...tile.style.props].map(([k, v]) => `${k}: ${v}`).join('; ');
     return `<div class="widget-wrapper" data-widget-id="${tile.dataset.widgetId}"${flags} style="${style}"></div>`;
   }).join(''));
   for (const tile of plain.tiles) {
-    const el = the(tree, `[data-widget-id="${tile.dataset.widgetId}"]`);
+    const el = elementOf(tree, `[data-widget-id="${tile.dataset.widgetId}"]`);
     const vars = Object.fromEntries(tile.style.props);
     for (const width of [768, 1440]) {
-      const value = (/** @type {string} */ prop) => DASH.value(el, prop, atWidth(width));
+      const value = (/** @type {string} */ prop) => DASH.value(el, prop, { env: { viewport: width } });
       if ('colLock' in tile.dataset) {
         placed.colLock += 1;
         nodeAssert.equal(value('grid-column'), `${vars['--tile-col']} / span ${vars['--tile-span-cols']}`,
@@ -3621,12 +3623,12 @@ test('das Fuellen ist verdrahtet: CSS liest Spannen und Spalte, der Aufbau ruft 
       }
     }
     for (const prop of ['grid-column', 'grid-column-end', 'grid-row']) {
-      nodeAssert.equal(DASH.value(el, prop, atWidth(390)), null, `${tile.dataset.widgetId}: einspaltig (390px) streckt nichts (${prop})`);
+      nodeAssert.equal(DASH.value(el, prop, { env: { viewport: 390 } }), null, `${tile.dataset.widgetId}: einspaltig (390px) streckt nichts (${prop})`);
     }
   }
   nodeAssert.ok(placed.colLock && placed.colFill, `Reichweite: der Demo-Haushalt fuellt in Breite und Hoehe (${JSON.stringify(placed)})`);
 
-  await withGlobals(overviewGlobals(), async () => {
+  await withStage(OVERVIEW_STAGE, async () => {
     // 2. Der Aufbau fuellt direkt nach dem Zeichnen, einmal, vor der Verdrahtung des Anpassens.
     const grid = stubGrid(GRID_SEED);
     Object.assign(grid.grid, { querySelectorAll: () => [], childElementCount: grid.tiles.length });
@@ -3670,7 +3672,7 @@ test('das Fuellen ist verdrahtet: CSS liest Spannen und Spalte, der Aufbau ruft 
 
     const patched = stubGrid(PATCH_SEED);
     for (const tile of patched.tiles) {
-      Object.assign(tile, { classList: fakeNode().classList, children: [], matches: () => false, isConnected: true, remove() { log.push(`gone ${tile.dataset.widgetId}`); } });
+      Object.assign(tile, { classList: element().classList, children: [], matches: () => false, isConnected: true, remove() { log.push(`gone ${tile.dataset.widgetId}`); } });
     }
     Object.assign(patched.grid, {
       before() {}, isConnected: true, childElementCount: patched.tiles.length,
@@ -3756,15 +3758,15 @@ test('U1 b: TILE_GEOMETRY sind die Masse aus dashboard.css und tokens.css', asyn
   const tasks = Array.from({ length: 3 }, (_, i) => ({ id: i + 1, title: `T${i}`, priority: 'none', status: 'open', assigned_users: [] }));
   const w = /** @type {WidgetConfig} */ ({ id: 'tasks', visible: true, order: 0, size: '1x2' });
   const wrapperHtml = __test.renderWidgetWrapper(w, __test.renderUrgentTasks(/** @type {Task[]} */ (tasks), 3, '1x2'), {});
-  const tree = overviewTree(wrapperHtml);
-  const grid = the(tree, '.dashboard__grid');
-  const wrapper = the(tree, '.widget-wrapper');
-  const row = the(tree, '.widget__rows > .list-row');
-  const body = the(tree, '.widget__body--rows');
+  const tree = overviewMarkup(wrapperHtml);
+  const grid = elementOf(tree, '.dashboard__grid');
+  const wrapper = elementOf(tree, '.widget-wrapper');
+  const row = elementOf(tree, '.widget__rows > .list-row');
+  const body = elementOf(tree, '.widget__body--rows');
   const tileRows = Number(/--tile-rows: (\d+)/.exec(wrapperHtml)?.[1]);
   nodeAssert.ok(tileRows > 0, 'Reichweite: der Rahmen meldet seine Hoehe (--tile-rows)');
   for (const width of [768, 1024, 1440]) {
-    const at = atWidth(width);
+    const at = { env: { viewport: width } };
     // Eine Spur ist so hoch, wie die Rechnung annimmt, und waechst mit, statt Inhalt ragen zu lassen.
     nodeAssert.equal(DASH.value(grid, 'grid-auto-rows', at), `minmax(${g.unit}px, auto)`, `${width}px: eine Spur ist ${g.unit}px und waechst mit`);
     nodeAssert.equal(px(DASH.value(grid, 'row-gap', at)), 0, `${width}px: den Abstand tragen die Spuren, nicht das Raster`);
@@ -3780,7 +3782,7 @@ test('U1 b: TILE_GEOMETRY sind die Masse aus dashboard.css und tokens.css', asyn
     nodeAssert.equal(px(DASH.value(row, 'block-size', at)), g.row, `${width}px: Zeilenhoehe`);
     nodeAssert.equal(px(DASH.value(body, 'padding-block-start', at)) + px(DASH.value(body, 'padding-block-end', at)), g.rowsPad, `${width}px: Polster der Zeilenkachel`);
   }
-  nodeAssert.equal(DASH.value(wrapper, 'grid-row-end', atWidth(390)), null, 'einspaltig (390px) rechnet niemand Spuren');
+  nodeAssert.equal(DASH.value(wrapper, 'grid-row-end', { env: { viewport: 390 } }), null, 'einspaltig (390px) rechnet niemand Spuren');
 });
 
 /* Die Spanne jeder Listenkachel ist die ihrer gezeichneten Zeilen - gezaehlt
@@ -4017,15 +4019,15 @@ test('U14: die Zusatzzeilen fragen nie zurueck - kein Layout-Lesen, keine eigene
   const birthdays = Array.from({ length: 8 }, (_, i) => ({ id: i + 1, name: `B${i}`, days_until: i + 1, next_birthday: '2027-01-01' }));
   const tileHtml = __test.renderWidgetWrapper(/** @type {WidgetConfig} */ ({ id: 'birthdays', visible: true, order: 0, size: '1x1' }), dash.renderUpcomingBirthdays(birthdays, '1x1', 8), {});
   nodeAssert.match(tileHtml, /data-fill-row/, 'Reichweite: die Kachel traegt Zusatzzeilen');
-  const tree = overviewTree(tileHtml.replace('data-fill-row', 'data-fill-row data-fill-on'));
+  const tree = overviewMarkup(tileHtml.replace('data-fill-row', 'data-fill-row data-fill-on'));
   const [shown, hidden] = select(tree, '[data-fill-row]');
-  const more = the(tree, '[data-fill-more]');
-  const gone = the(overviewTree(tileHtml.replace('data-fill-more', 'data-fill-more data-fill-gone')), '[data-fill-more]');
+  const more = elementOf(tree, '[data-fill-more]');
+  const gone = elementOf(overviewMarkup(tileHtml.replace('data-fill-more', 'data-fill-more data-fill-gone')), '[data-fill-more]');
   for (const width of [390, 1440]) {
-    nodeAssert.equal(DASH.value(hidden, 'display', atWidth(width)), 'none', `${width}px: eine Zusatzzeile steht erst, wenn applyRowFill sie zeigt`);
-    nodeAssert.notEqual(DASH.value(shown, 'display', atWidth(width)), 'none', `${width}px: eine gezeigte Zusatzzeile steht`);
-    nodeAssert.notEqual(DASH.value(more, 'display', atWidth(width)), 'none', `${width}px: "+N weitere" steht, solange etwas fehlt`);
-    nodeAssert.equal(DASH.value(gone, 'display', atWidth(width)), 'none', `${width}px: "+N weitere" geht, wenn alles steht`);
+    nodeAssert.equal(DASH.value(hidden, 'display', { env: { viewport: width } }), 'none', `${width}px: eine Zusatzzeile steht erst, wenn applyRowFill sie zeigt`);
+    nodeAssert.notEqual(DASH.value(shown, 'display', { env: { viewport: width } }), 'none', `${width}px: eine gezeigte Zusatzzeile steht`);
+    nodeAssert.notEqual(DASH.value(more, 'display', { env: { viewport: width } }), 'none', `${width}px: "+N weitere" steht, solange etwas fehlt`);
+    nodeAssert.equal(DASH.value(gone, 'display', { env: { viewport: width } }), 'none', `${width}px: "+N weitere" geht, wenn alles steht`);
   }
 });
 
@@ -4145,26 +4147,25 @@ test('R21 D5: auf dem Telefon zeigt das Blatt so viele Zeilen, wie in den ersten
   let sheet = '';
   const attr = (/** @type {string} */ name) => /** @type {RegExpExecArray} */ (/<section class="today-cockpit"[^>]*>/.exec(sheet))?.[0].match(new RegExp(`${name}="([^"]*)"`))?.[1];
   const rect = (/** @type {number} */ top, /** @type {number} */ height) => ({ top, bottom: top + height, height, left: 0, right: 0, width: 0 });
-  const section = fakeNode({
+  const section = element({
     querySelector: (/** @type {string} */ sel) => (sel.startsWith('.today-cockpit__rows') ? rows : null),
     getBoundingClientRect: () => rect(226, Number(attr('data-program-cap')) * 64 + 48),
     /** @param {string} _where @param {string} html */ insertAdjacentHTML(_where, html) { sheet = html; log.push(`sheet ${attr('data-program-cap')}`); },
   });
   // Die Daten des Blatts stehen in seinem Markup (data-program-*), wie im Browser.
   Object.defineProperty(section, 'dataset', { get: () => ({ programCap: attr('data-program-cap'), programTotal: attr('data-program-total'), todayStage: attr('data-today-stage') }) });
-  const rows = fakeNode({
-    querySelector: () => fakeNode({ getBoundingClientRect: () => rect(226, 64) }),
+  const rows = element({
+    querySelector: () => element({ getBoundingClientRect: () => rect(226, 64) }),
     getBoundingClientRect: () => rect(226, Number(attr('data-program-cap')) * 64),
   });
-  await withGlobals(overviewGlobals({
-    getComputedStyle: () => ({ getPropertyValue: (/** @type {string} */ name) => (name === '--space-2' ? '8px' : '') }),
-  }), async () => {
+  const getComputedStyle = () => ({ gridTemplateColumns: 'none', getPropertyValue: (/** @type {string} */ name) => (name === '--space-2' ? '8px' : '') });
+  await withStage({ ...OVERVIEW_STAGE, globals: { getComputedStyle } }, async () => {
     Object.assign(globalThis.window, {
       innerWidth: 390, innerHeight: 811,
       matchMedia: () => ({ matches: true, addEventListener() {}, removeEventListener() {} }),
       lucide: { createIcons: () => log.push('icons') },
     });
-    globalThis.document.querySelector = (/** @type {string} */ sel) => (sel === '.nav-bottom__items' ? fakeNode({ getBoundingClientRect: () => rect(772, 72) }) : null);
+    globalThis.document.querySelector = (/** @type {string} */ sel) => (sel === '.nav-bottom__items' ? element({ getBoundingClientRect: () => rect(772, 72) }) : null);
     const { ses, shell, html } = await overviewSession({ steps: ['draw', 'grid'], data, glanceVisible: true });
     shell.querySelector = (/** @type {string} */ sel) => (sel.startsWith('.today-cockpit') && sheet ? section : null);
     const insert = shell.insertAdjacentHTML;
@@ -4223,10 +4224,10 @@ test('R21 S7: das Heute-Blatt misst nach Drehung und Fensterhoehe neu', async ()
   /** @type {Function[]} */
   const pending = [];
   let tileStage = 'phone';
-  await withGlobals(overviewGlobals(), async () => {
+  await withStage(OVERVIEW_STAGE, async () => {
     Object.assign(globalThis.window, {
       requestAnimationFrame: (/** @type {Function} */ fn) => pending.push(fn),
-      document: fakeNode({ querySelector: (/** @type {string} */ sel) => (sel === '#dashboard-widget-grid' ? { dataset: { tileStage } } : null) }),
+      document: element({ querySelector: (/** @type {string} */ sel) => (sel === '#dashboard-widget-grid' ? { dataset: { tileStage } } : null) }),
     });
     const { ses, abort } = await overviewSession();
     /** @type {string[]} */
@@ -4380,9 +4381,8 @@ test('das Schedule-Widget wird an der periodischen Refresh-Stelle zurueckgesetzt
   const cfg = [{ id: 'schedule', visible: true, order: 0, size: '1x2' }];
   /** @type {string[]} */
   const asked = [];
-  await withGlobals(overviewGlobals({
-    __apiStub: { get: async (/** @type {string} */ path) => { asked.push(path); return path.startsWith('/dashboard') ? { urgentTasks: [] } : { data: [] }; } },
-  }), async () => {
+  const __apiStub = { get: async (/** @type {string} */ path) => { asked.push(path); return path.startsWith('/dashboard') ? { urgentTasks: [] } : { data: [] }; } };
+  await withStage({ ...OVERVIEW_STAGE, globals: { __apiStub } }, async () => {
     // Die Kachel haengt am Dienstplan-Modul: ist es aus, steht sie nicht.
     nodeAssert.equal(isWidgetModuleEnabled('schedule'), true, 'Reichweite: mit Dienstplan steht die Kachel');
     globalThis.window.yuvomi.isModuleDisabled = (/** @type {string} */ mod) => mod === 'schedule';
@@ -4568,15 +4568,15 @@ test('Kennzahlreihe bezieht ihre Hoehe aus ihrem Inhalt, nicht von aussen', asyn
   const { __test } = await import('../public/pages/dashboard/index.ts');
   global.window ??= { yuvomi: null };
   const metricsHtml = __test.renderMetricTiles({ birthdays: [{ days_until: 3, name: 'Anna', kind: 'birthday' }], pinnedNotes: [{ id: 1, pinned: 1 }], pinnedNotesCount: 1 }, 'EUR', new Set(), new Set(), '2x1');
-  const tree = overviewTree(__test.renderWidgetWrapper(/** @type {WidgetConfig} */ ({ id: 'metrics', visible: true, order: 0, size: '2x1' }), metricsHtml, {}));
-  const row = the(tree, '.widget-wrapper > .metric-tiles');
-  const cell = /** @type {import('./css-cascade.js').CssNode} */ (row.parent);
+  const tree = overviewMarkup(__test.renderWidgetWrapper(/** @type {WidgetConfig} */ ({ id: 'metrics', visible: true, order: 0, size: '2x1' }), metricsHtml, {}));
+  const row = elementOf(tree, '.widget-wrapper > .metric-tiles');
+  const cell = /** @type {import('./css-cascade.js').CssNode} */ (row.parentElement);
   const holdsRow = new Map([[cell, new Set(['has'])]]);
   for (const width of [390, 1440]) {
-    const flex = DASH.value(row, 'flex', atWidth(width));
+    const flex = DASH.value(row, 'flex', { env: { viewport: width } });
     assert(flex !== null && Number(flex.split(' ')[0]) === 0,
       `${width}px: die Kennzahlreihe darf ihre Hoehe nicht vom Wrapper erben (flex-grow ${flex}) - gemessen wurden daraus 361px je Kachel fuer 71px Inhalt`);
-    const alignContent = DASH.value(row, 'align-content', atWidth(width)) ?? 'normal';
+    const alignContent = DASH.value(row, 'align-content', { env: { viewport: width } }) ?? 'normal';
     assert(!['stretch', 'normal'].includes(alignContent),
       `${width}px: align-content ${alignContent} gibt der einzigen Rasterzeile allen Ueberschuss - die Reihe waechst auf ihren Inhalt, nicht auf ihren Platz`);
 
@@ -4590,7 +4590,7 @@ test('Kennzahlreihe bezieht ihre Hoehe aus ihrem Inhalt, nicht von aussen', asyn
     // Guard hat es nicht gesehen, weil er dieselbe Ebene prueft wie der Fix,
     // den er begleitet. Das ist das Muster, das diese Runde dreimal gefunden
     // hat: die Sonde steht dort, wo repariert wurde, nicht dort, wo es weh tat.
-    const alignSelf = DASH.value(cell, 'align-self', atWidth(width, holdsRow));
+    const alignSelf = DASH.value(cell, 'align-self', { env: { viewport: width }, state: holdsRow });
     assert(['start', 'self-start', 'flex-start'].includes(String(alignSelf)),
       `${width}px: die ZELLE der Kennzahlreihe muss auf ihren Inhalt schrumpfen (align-self ${alignSelf}) - sonst steht die Reihe richtig und die Buehne darunter ist leer`);
   }
@@ -4611,17 +4611,17 @@ test('DW-P2-7: die Kennzahlreihe ist aus dem Material der Widgets und ein metric
   // Die Kennzahlreihe und eine Listenkachel nebeneinander im Raster, wie gezeichnet.
   const metricsHtml = __test.renderMetricTiles({ birthdays: [{ days_until: 3, name: 'Anna', kind: 'birthday' }], pinnedNotes: [{ id: 1, pinned: 1 }], pinnedNotesCount: 1 }, 'EUR', new Set(), new Set(), '2x1');
   const tasksHtml = __test.renderUrgentTasks(/** @type {Task[]} */ ([{ id: 1, title: 'T', priority: 'none', status: 'open', assigned_users: [] }]), 1, '1x1');
-  const tree = overviewTree([
+  const tree = overviewMarkup([
     __test.renderWidgetWrapper(/** @type {WidgetConfig} */ ({ id: 'metrics', visible: true, order: 0, size: '2x1' }), metricsHtml, {}),
     __test.renderWidgetWrapper(/** @type {WidgetConfig} */ ({ id: 'tasks', visible: true, order: 1, size: '1x1' }), tasksHtml, {}),
   ].join(''));
-  const grid = the(tree, '.dashboard__grid');
-  const row = the(tree, '.metric-tiles');
-  const card = the(tree, '.metric-tiles > .metric-card');
-  const label = the(tree, '.metric-tiles .metric-card__label');
-  const widget = the(tree, '[data-widget-id="tasks"] .widget');
+  const grid = elementOf(tree, '.dashboard__grid');
+  const row = elementOf(tree, '.metric-tiles');
+  const card = elementOf(tree, '.metric-tiles > .metric-card');
+  const label = elementOf(tree, '.metric-tiles .metric-card__label');
+  const widget = elementOf(tree, '[data-widget-id="tasks"] .widget');
   for (const width of [390, 1440]) {
-    const at = atWidth(width);
+    const at = { env: { viewport: width } };
     // Die Reihe ist der Container, den die Wertstufen von panel.css fragen.
     assert(DASH.value(row, 'container', at) === 'metric-grid / inline-size',
       `${width}px: .metric-tiles ist der Container metric-grid - sonst greifen die Wertstufen nie (mobil 6px Ueberlauf)`);
@@ -4677,7 +4677,7 @@ test('DW-P2-7: die Kennzahlreihe ist aus dem Material der Widgets und ein metric
     childElementCount: stub.tiles.length,
     /** @param {string} selector */ querySelectorAll: (selector) => { log.push(`fit ${selector}`); return []; },
   });
-  await withGlobals(overviewGlobals({ getComputedStyle: stub.style }), async () => {
+  await withStage({ ...OVERVIEW_STAGE, globals: { getComputedStyle: stub.style } }, async () => {
     const { ses } = await overviewSession({ grid: stub.grid, steps: ['grid'] });
     log.length = 0;
     ses.wireRowFill();
@@ -5875,7 +5875,7 @@ test('DW-P2-1: eine Anpassen-Geste ruft rebuildDashboard nicht, sie haengt Knote
   const ids = (/** @type {WidgetConfig[]} */ list) => list.map((w) => w.id).join(',');
   /** @type {string[]} */
   const log = [];
-  await withGlobals(overviewGlobals({ document: htmlDocument() }), async () => {
+  await withStage(OVERVIEW_STAGE, async () => {
     // 1. Jede Geste geht ueber den Patch, keine ueber den Neuaufbau: Groesse,
     //    Optionen, Aus, Ein, Kopfband, Umordnen per Knopf, aus dem Menue der
     //    Kachel (U7), per Pfeiltaste am Griff und per Ziehen (DW-P2-3) - die
@@ -5896,12 +5896,12 @@ test('DW-P2-1: eine Anpassen-Geste ruft rebuildDashboard nicht, sie haengt Knote
     const wrapper = (/** @type {string} */ id) => grid.children.find((/** @type {any} */ el) => el.dataset.widgetId === id);
     /** @param {Record<string, string>} attrs @param {{ menu?: boolean }} [where] */
     const button = (attrs, { menu = false } = {}) => {
-      const btn = fakeNode({ disabled: false, dataset: {} });
+      const btn = element({ disabled: false, dataset: {} });
       for (const [name, value] of Object.entries(attrs)) {
         btn.setAttribute(name, value);
         btn.dataset[name.slice(5).replace(/-([a-z])/g, (/** @type {string} */ _, /** @type {string} */ c) => c.toUpperCase())] = value;
       }
-      const popover = menu ? fakeNode({ id: 'menu-1', hidePopover() {} }) : null;
+      const popover = menu ? element({ id: 'menu-1', hidePopover() {} }) : null;
       btn.matches = (/** @type {string} */ sel) => sel.split(',').some((part) => {
         const p = part.trim();
         if (p.startsWith('.popover-menu ')) return menu && btn.hasAttribute(/\[([\w-]+)\]/.exec(p)?.[1] ?? '');
@@ -5927,7 +5927,7 @@ test('DW-P2-1: eine Anpassen-Geste ruft rebuildDashboard nicht, sie haengt Knote
     nodeAssert.equal(ids(ses.widgetConfig), 'birthdays,clock,notes,tasks', 'U7: derselbe Weg wie der Knopf');
     ses.widgetConfig = cfg;
     log.length = 0;
-    const handle = fakeNode({ closest: (/** @type {string} */ sel) => (sel === '[data-widget-drag-handle]' ? handle : wrapper('clock')) });
+    const handle = element({ closest: (/** @type {string} */ sel) => (sel === '[data-widget-drag-handle]' ? handle : wrapper('clock')) });
     keydown({ key: 'ArrowUp', target: { closest: () => handle }, preventDefault() {} });
     nodeAssert.deepEqual([log.join(), ids(ses.widgetConfig)], ['patch', 'clock,birthdays,tasks,notes'], 'Pfeiltaste am Griff: derselbe Weg');
     ses.widgetConfig = cfg;
@@ -5938,7 +5938,7 @@ test('DW-P2-1: eine Anpassen-Geste ruft rebuildDashboard nicht, sie haengt Knote
     nodeAssert.deepEqual([log.join(), ids(ses.widgetConfig)], ['patch', 'birthdays,notes,clock,tasks'], 'Ablegen nach dem Ziehen: derselbe Weg');
 
     // 2. Der Lueckenhinweis uebernimmt seinen Vorschlag ueber den Patch.
-    const apply = fakeNode();
+    const apply = element();
     const find = container.querySelector;
     container.querySelector = (/** @type {string} */ sel) => (sel.includes('[data-grid-hint-apply]') ? apply : sel === '.dashboard-grid-hint' ? null : find(sel));
     ses.applyGridHint(grid, { suggestion: { id: 'birthdays', size: '2x1' } });
@@ -6050,8 +6050,8 @@ test('DW p7: eine Terminzeile reicht das Signal der Uebersicht an openEventById 
   // waere wirkungslos.)
   /** @type {any} */
   let opened = null;
-  const eventRow = fakeNode({ tagName: 'DIV', id: '', dataset: { route: '/calendar?open=9&date=2026-10-23' } });
-  await withGlobals(overviewGlobals({ __openEventById: async (/** @type {string} */ id, /** @type {any} */ opts) => { opened = { id, opts }; } }), async () => {
+  const eventRow = element({ tagName: 'DIV', id: '', dataset: { route: '/calendar?open=9&date=2026-10-23' } });
+  await withStage({ ...OVERVIEW_STAGE, globals: { __openEventById: async (/** @type {string} */ id, /** @type {any} */ opts) => { opened = { id, opts }; } } }, async () => {
     const { ses, container } = await overviewSession({ steps: ['draw', 'grid'] });
     container.querySelectorAll = (/** @type {string} */ sel) => (sel === '[data-route]' ? [eventRow] : []);
     ses.wireDashboardEditMode = () => {};
@@ -6156,22 +6156,22 @@ test('U15: Kennzahlreihe - Spalten und Hoehe aus einer Regel, Name und Notiz ab 
         `${size}, ${n} Kacheln: die Hoehe sind genau ${rows} Kachelreihen`);
       if (rows === 1) nodeAssert.equal(span, card);
       // Ab 768px stehen so viele Spalten, wie das Modell rechnet - nicht so viele, wie die Breite hergibt.
-      const row = the(overviewTree(html), '.metric-tiles');
+      const row = elementOf(overviewMarkup(html), '.metric-tiles');
       for (const width of [768, 1330, 1440]) {
-        nodeAssert.equal(DASH.value(row, 'grid-template-columns', atWidth(width)), `repeat(${cols}, minmax(0, 1fr))`,
+        nodeAssert.equal(DASH.value(row, 'grid-template-columns', { env: { viewport: width } }), `repeat(${cols}, minmax(0, 1fr))`,
           `${width}px, ${size}, ${n} Kacheln: das Stylesheet stellt ${cols} Spalten`);
       }
       // Unter 768px rechnet niemand Spuren: dort bleibt die Spaltenzahl der Breite.
-      nodeAssert.match(DASH.value(row, 'grid-template-columns', atWidth(390)) ?? '', /^repeat\(auto-(fit|fill), minmax\(160px, 1fr\)\)$/,
+      nodeAssert.match(DASH.value(row, 'grid-template-columns', { env: { viewport: 390 } }) ?? '', /^repeat\(auto-(fit|fill), minmax\(160px, 1fr\)\)$/,
         `390px, ${size}: mobil bleibt die Spaltenzahl der Breite (Kacheln ab 160px)`);
       for (const part of ['.metric-card__label', '.metric-card__note']) {
-        for (const el of select(overviewTree(html), `.metric-tiles ${part}`)) {
+        for (const el of select(overviewMarkup(html), `.metric-tiles ${part}`)) {
           for (const width of [768, 1440]) {
-            const value = (/** @type {string} */ prop) => DASH.value(el, prop, atWidth(width));
+            const value = (/** @type {string} */ prop) => DASH.value(el, prop, { env: { viewport: width } });
             nodeAssert.ok(value('white-space') === 'nowrap' && value('text-overflow') === 'ellipsis' && value('overflow') === 'hidden',
               `${width}px: ${part} einzeilig mit Ellipse`);
           }
-          nodeAssert.notEqual(DASH.value(el, 'white-space', atWidth(390)), 'nowrap', `390px: ${part} bricht um`);
+          nodeAssert.notEqual(DASH.value(el, 'white-space', { env: { viewport: 390 } }), 'nowrap', `390px: ${part} bricht um`);
         }
       }
     }
@@ -6227,7 +6227,7 @@ test('Review p11 (B4): eine Erweiterungs-Kachel wird nach Groesse oder Option ne
   /** @type {string[]} */
   const log = [];
   try {
-    await withGlobals(overviewGlobals({ document: htmlDocument(), __extensionDrawn: (/** @type {{ size: string }} */ opts) => drawnAs.push(opts.size) }), async () => {
+    await withStage({ ...OVERVIEW_STAGE, globals: { __extensionDrawn: (/** @type {{ size: string }} */ opts) => drawnAs.push(opts.size) } }, async () => {
       const drawn = /** @type {WidgetConfig[]} */ ([{ id: 'demo:hello', visible: true, order: 0, size: '1x1' }, { id: 'clock', visible: true, order: 1, size: '1x1' }]);
       const { ses, grid, abort } = await gestureSession(drawn, { widgetConfig: drawn }, log);
       /** @type {any} */ (globalThis).getComputedStyle = gestureStyle(grid);
@@ -6278,7 +6278,7 @@ test('Review p11 (B5): der Fasten-Knopf ist im Anpassen-Modus gesperrt und schre
   disposeNormal?.();
   // Beide Aufrufer reichen den Modus durch: der Aufbau und die neu gezeichnete
   // Kachel nach einer Geste im Anpassen-Modus (wireFreshTiles).
-  await withGlobals(overviewGlobals(), async () => {
+  await withStage(OVERVIEW_STAGE, async () => {
     /** @param {boolean} isCustomizing */
     const session = async (isCustomizing) => {
       const tile = make();
@@ -6297,7 +6297,7 @@ test('Review p11 (B5): der Fasten-Knopf ist im Anpassen-Modus gesperrt und schre
       built.abort();
     }
     const gesture = await session(true);
-    gesture.ses.wireFreshTiles(gesture.shell, [fakeNode({ dataset: { widgetId: 'fasting' } })]);
+    gesture.ses.wireFreshTiles(gesture.shell, [element({ dataset: { widgetId: 'fasting' } })]);
     nodeAssert.equal(gesture.tile.button.disabled, true, 'neu gezeichnete Kachel im Anpassen-Modus: gesperrt');
     nodeAssert.equal(gesture.tile.listeners.length, 0, 'und ohne Handler');
     gesture.ses.disposeFastingClock?.();
@@ -6441,7 +6441,7 @@ test('Review p11 (B7): patchCustomize leitet phoneCustomize ab und baut cfg aus 
   const drawn = __test.mergePhoneDisplayCfg(desktop, phoneBefore).filter((w) => w.visible);
   /** @type {string[]} */
   const log = [];
-  await withGlobals(overviewGlobals({ document: htmlDocument() }), async () => {
+  await withStage(OVERVIEW_STAGE, async () => {
     const { ses, grid, abort } = await gestureSession(drawn, { desktopWidgetConfig: desktop, widgetConfig: phoneBefore }, log);
     /** @type {any} */ (globalThis).getComputedStyle = gestureStyle(grid);
     // Die Geste: Aufgaben einblenden, in der Telefon-Anordnung.
@@ -6452,7 +6452,7 @@ test('Review p11 (B7): patchCustomize leitet phoneCustomize ab und baut cfg aus 
     const tasks = grid.children.find((/** @type {any} */ el) => el.dataset.widgetId === 'tasks');
     nodeAssert.ok(tasks, 'Reichweite: die Aufgaben stehen im Raster');
     nodeAssert.ok(tasks.classList.contains('widget-size--2x2'), 'mit der Groesse vom Desktop');
-    nodeAssert.doesNotMatch(tasks.html, /widget-edit-controls__size/, 'und ohne Groessen-Auswahl (Telefon-Anpassen)');
+    nodeAssert.doesNotMatch(tasks.outerHTML, /widget-edit-controls__size/, 'und ohne Groessen-Auswahl (Telefon-Anpassen)');
     abort();
   });
 

@@ -12,8 +12,8 @@ import { register } from 'node:module';
 import {
   FIRST_STEPS, startFirstSteps, markFirstStep, dismissFirstSteps, firstStepsModel, firstStepsHtml, firstStepsActive,
 } from '../public/utils/first-steps.js';
-import { parseHtml, select, stylesheet } from './css-cascade.js';
-import { overviewPage } from './c3-first-steps-overview.js';
+import { parseHtml, select, sheet } from './css-cascade.js';
+import { renderOverview } from './overview-harness/index.js';
 
 register('./test-browser-loader.mjs', import.meta.url);
 
@@ -78,16 +78,20 @@ test('Bauform: Abhakkreis als Zeichen, Zaehler, Schliessen mit Namen, erledigt f
 });
 
 // --------------------------------------------------------------------------
-// Die Uebersicht als Programm (test/c3-first-steps-overview.js): gemessen wird,
+// Die Uebersicht als Programm (test/overview-harness/): gemessen wird,
 // was ein Admin sieht - die Karte am Container der Uebersicht, ihr Zaehler, der
 // Rundgang mit seinen Knoepfen und was nach ihm gilt.
 // --------------------------------------------------------------------------
 
-/** Die Uebersicht mit `members` Mitgliedern in der Antwort von /dashboard. */
-/** @param {{ members?: number } & Omit<Parameters<typeof overviewPage>[0], 'dashboard'>} options */
-const overview = ({ members = 3, ...rest }) => overviewPage({
-  ...rest, dashboard: () => ({ users: Array.from({ length: members }, (_, i) => ({ id: i + 1 })) }),
+/** Die Uebersicht mit `members` Mitgliedern in der Antwort von /dashboard; die Antwort wartet auf `loaded()`. */
+/** @param {{ members?: number } & Omit<NonNullable<Parameters<typeof renderOverview>[0]>, 'dashboard'>} options */
+const overview = ({ members = 3, local = [], ...rest }) => renderOverview({
+  ...rest, local, hold: true, dashboard: () => ({ users: Array.from({ length: members }, (_, i) => ({ id: i + 1 })) }),
 });
+/** Die Karte der Ersten Schritte auf der Uebersicht und ihr Zaehler. @param {{ container: import('./fake-dom.js').FakeElement }} page */
+const card = (page) => page.container.querySelector('.first-steps');
+/** @param {{ container: import('./fake-dom.js').FakeElement }} page */
+const count = (page) => card(page)?.querySelector('.first-steps__count')?.textContent ?? null;
 
 /** @type {[string, string]} */
 const ACTIVE = ['yuvomi-first-steps', JSON.stringify({ active: true, dismissed: false, done: {} })];
@@ -95,20 +99,20 @@ const ACTIVE = ['yuvomi-first-steps', JSON.stringify({ active: true, dismissed: 
 test('Uebersicht: die Karte steht vom ersten Bild an, und den Mitglieder-Haken setzt das Laden', async () => {
   const page = await overview({ user: admin, local: [ACTIVE, ['yuvomi-onboarded', '1']], members: 3 });
   try {
-    assert.equal(page.count(), '0/3', 'vor den Daten steht die Karte schon - neben dem Skelett, wie der Zonen-Hinweis');
+    assert.equal(count(page), '0/3', 'vor den Daten steht die Karte schon - neben dem Skelett, wie der Zonen-Hinweis');
     await page.loaded();
-    assert.equal(page.count(), '1/3', 'mit den Daten zaehlen drei Mitglieder als erledigter Familien-Schritt');
-    assert.equal(page.host.children.filter((c) => /class="first-steps"/.test(c.html)).length, 1, 'eine Karte, nicht zwei');
+    assert.equal(count(page), '1/3', 'mit den Daten zaehlen drei Mitglieder als erledigter Familien-Schritt');
+    assert.equal(page.container.querySelectorAll('.first-steps').length, 1, 'eine Karte, nicht zwei');
   } finally {
-    page.close();
+    page.restore();
   }
   // Ein Haushalt ohne laufende Karte sieht sie auch auf der Uebersicht nicht.
   const plain = await overview({ user: admin, local: [['yuvomi-onboarded', '1']] });
   try {
     await plain.loaded();
-    assert.equal(plain.card(), null);
+    assert.equal(card(plain), null);
   } finally {
-    plain.close();
+    plain.restore();
   }
 });
 
@@ -117,14 +121,14 @@ test('Uebersicht: nach dem ersten Rundgang beginnt die Karte, nach einer Wiederh
   try {
     await first.loaded();
     await first.waitForTour();
-    assert.equal(first.card(), null, 'waehrend des Rundgangs noch keine Karte');
+    assert.equal(card(first), null, 'waehrend des Rundgangs noch keine Karte');
     first.press('onboarding.next');
     first.press('onboarding.next');
     first.press('onboarding.done');
     assert.equal(firstStepsActive(first.localStore), true, 'der erste Rundgang startet die Ersten Schritte');
-    assert.equal(first.count(), '1/3', 'die Karte steht sofort, mit dem Mitglieder-Haken aus den geladenen Daten');
+    assert.equal(count(first), '1/3', 'die Karte steht sofort, mit dem Mitglieder-Haken aus den geladenen Daten');
   } finally {
-    first.close();
+    first.restore();
   }
 
   const replay = await overview({ user: admin, local: [['yuvomi-onboarded', '1']], session: [['yuvomi-replay-tour', '1']] });
@@ -136,9 +140,9 @@ test('Uebersicht: nach dem ersten Rundgang beginnt die Karte, nach einer Wiederh
     replay.press('onboarding.next');
     replay.press('onboarding.done');
     assert.equal(firstStepsActive(replay.localStore), false, 'eine Wiederholung startet die Karte nicht - der Haushalt laeuft schon');
-    assert.equal(replay.card(), null);
+    assert.equal(card(replay), null);
   } finally {
-    replay.close();
+    replay.restore();
   }
 });
 
@@ -160,16 +164,16 @@ test('Rundgang: Ueberspringen auf Schritt 1, Zurueck ab Schritt 2, und Zurueck b
     page.press('onboarding.next');
     assert.deepEqual(page.labels(), ['common.back', 'onboarding.done'], 'der letzte Schritt: Zurueck und Fertig');
   } finally {
-    page.close();
+    page.restore();
   }
 });
 
 test('Karte: ihre Flaeche ist die Kartenflaeche der App', () => {
   const storage = /** @type {any} */ (memoryStorage());
   startFirstSteps(storage);
-  const sheet = stylesheet('../public/styles/dashboard.css');
+  const css = sheet('dashboard.css');
   const [card] = select(parseHtml(firstStepsHtml(firstStepsModel({ user: admin, storage }), t)), '.first-steps');
-  assert.equal(sheet.value(card, 'background-color'), sheet.resolve('var(--color-surface)'));
+  assert.equal(css.value(card, 'background-color'), css.resolve('var(--color-surface)'));
 });
 
 // Die Hilfe bietet den Rundgang erneut an. router.js laesst sich nicht

@@ -35,7 +35,71 @@ const permissions = await import('../server/authorize/index.ts');
 // -------------------------------------------------------------------------
 
 const { isWidgetModuleEnabled } = await import('../public/pages/dashboard/widgets.ts');
-const { PICKUPS, typeIds, wasteTile, wasteSession, openWasteOptions } = await import('./c3-waste-dashboard-session.js');
+const { answerOptionsModal, asAdmin, overviewSession, withStage } = await import('./overview-harness/index.js');
+
+/** @typedef {{ id: string, visible: boolean, order: number, size: string, options?: { types?: number[] } }} WasteTile */
+/** @typedef {{ items?: { type: { id: number } }[], needsRefresh?: boolean } | null | undefined} WasteSlice */
+
+/** Die Antwort von /waste/occurrences/next: drei Typen. */
+const PICKUPS = [{ type: { id: 1 }, next: null }, { type: { id: 2 }, next: null }, { type: { id: 3 }, next: null }];
+/** @param {WasteSlice} waste */
+const typeIds = (waste) => (waste?.items ?? []).map((item) => item.type.id);
+/** @param {{ types?: number[] }} [options] @param {boolean} [visible] @returns {WasteTile} */
+const wasteTile = (options, visible = true) => ({ id: 'waste', visible, order: 0, size: '1x2', ...(options ? { options } : {}) });
+
+/**
+ * Eine Sitzung der Uebersicht mit Slices, stillem Refresh und Speichern
+ * (test/overview-harness/). `waste` ist die Antwort von /waste/occurrences/next
+ * (oder ein Fehler), `defaults` das Layout, das PUT /preferences zurueckgibt.
+ * @param {{ config?: WasteTile[], saved?: WasteTile[], defaults?: WasteTile[], data?: Record<string, unknown>, waste?: unknown[] | Error, disabled?: string[] }} setup
+ * @param {(ses: any, toasts: unknown[][]) => unknown} run
+ */
+async function wasteSession({ config = [wasteTile()], saved = config, defaults = saved, data = {}, waste = PICKUPS, disabled = [] }, run) {
+  /** @type {string[]} */
+  const asked = [];
+  /** @type {unknown[][]} */
+  const toasts = [];
+  /** @type {WasteSlice[]} */
+  const drawn = [];
+  const globals = {
+    __confirmModal: async () => true,
+    __apiStub: {
+      get: async (/** @type {string} */ path) => {
+        asked.push(path);
+        if (path === '/waste/occurrences/next') { if (waste instanceof Error) throw waste; return { data: waste }; }
+        if (path === '/waste/sources') return { data: [] };
+        return String(path).startsWith('/dashboard') ? { users: [] } : { data: null };
+      },
+      put: async () => ({ data: { dashboard_widgets: defaults } }),
+    },
+  };
+  const yuvomi = { isModuleDisabled: (/** @type {string} */ m) => disabled.includes(m), showToast: (/** @type {unknown[]} */ ...args) => toasts.push(args) };
+  return withStage({ yuvomi, globals }, () => asAdmin(async () => {
+    const { ses } = await overviewSession({
+      steps: ['slices', 'refresh', 'config'], widgetConfig: config.map((w) => ({ ...w })), savedWidgetConfig: saved.map((w) => ({ ...w })),
+      glanceVisible: true, savedGlanceVisible: true, followsDefault: false, data: { ...data }, overviewRequest: (/** @type {string} */ query) => query,
+      rebuildDashboard: () => drawn.push(ses.data.waste),
+    });
+    ses.closeLeavingRows = async () => {};
+    await run(ses, toasts);
+    return { ses, asked: asked.filter((path) => path.startsWith('/waste/occurrences')), drawn, toasts };
+  }));
+}
+
+/**
+ * Der Optionen-Dialog der Kachel: `picked` sind die angehakten Typen beim Speichern.
+ * @param {{ types?: number[] }} current
+ * @param {number[]} picked
+ */
+async function openWasteOptions(current, picked) {
+  const modal = answerOptionsModal('waste-type', picked);
+  const api = { __apiStub: { get: async (/** @type {string} */ path) => (path === '/waste/types' ? { data: [{ id: 1, name: 'Papier' }, { id: 4, name: 'Bio' }] } : { data: null }) } };
+  try {
+    return { saved: await withStage({ globals: api }, () => __test.openWidgetOptions('waste', current)), content: modal.content };
+  } finally {
+    modal.restore();
+  }
+}
 
 test('das Waste-Widget ist im Modul/Dispatch verdrahtet und der Refresh-Carry-over steht an beiden Stellen', async () => {
   // Modulschalter: ein abgeschaltetes Abfuhr-Modul nimmt die Kachel aus Raster und Tray.

@@ -31,7 +31,7 @@ import { readFileSync } from 'node:fs';
 import http from 'node:http';
 import { register } from 'node:module';
 import Database from 'better-sqlite3-multiple-ciphers';
-import { parseHtml, select, stylesheet } from './css-cascade.js';
+import { parseHtml, select, sheet } from './css-cascade.js';
 
 register('./test-browser-loader.mjs', import.meta.url);
 
@@ -112,9 +112,9 @@ test('Registrierung: Modulschalter, Dispatch, Beschriftung und Ton sind verdraht
     assert.equal(isWidgetModuleEnabled('pantry'), true, 'ein anderes Modul nimmt sie nicht mit');
     assert.equal(widgetLabel('pantry'), 'dashboard.pantryExpiringTitle', 'widgetLabel (Tray, Fehlerkachel)');
     // Familienton kitchen: der Akzent der gezeichneten Kachel loest zum Ton des Vorrats auf.
-    const sheet = stylesheet('../public/styles/dashboard.css');
+    const css = sheet('dashboard.css');
     const [drawn] = select(parseHtml(renderPantryWidget(slice([row(1, 0)]), '1x2')), '.widget');
-    assert.equal(sheet.value(drawn, '--widget-accent'), sheet.resolve('var(--module-pantry)'));
+    assert.equal(css.value(drawn, '--widget-accent'), css.resolve('var(--module-pantry)'));
   } finally {
     perms.clearPermissions();
     globalThis.window = prevWindow;
@@ -617,13 +617,13 @@ test('Heute-Blatt: die Vorratszeile hat ihren Ton in Cockpit und Wand', () => wi
   // Zeile ihre Klasse, und die Klasse loest zum Familienton kitchen auf.
   const data = /** @type {OverviewData} */ ({ pantryExpiring: expiringToday(['Milch']) });
   const html = __test.renderTodayCockpit(data, []);
-  const sheet = stylesheet('../public/styles/dashboard.css');
-  const pantryTone = sheet.resolve('var(--module-pantry)');
+  const css = sheet('dashboard.css');
+  const pantryTone = css.resolve('var(--module-pantry)');
   const [card] = select(parseHtml(html), '.today-cockpit-card[data-route="/pantry?filter=soon"]');
   assert.ok(card, 'die Vorratszeile steht im Blatt');
-  assert.equal(sheet.value(card, '--today-card-accent'), pantryTone, 'Cockpit');
+  assert.equal(css.value(card, '--today-card-accent'), pantryTone, 'Cockpit');
   const [wallRow] = select(parseHtml(__test.renderWallSurface(data, null, {})), '.wall-row');
   assert.ok(wallRow, 'die Vorratszeile steht an der Wand');
-  assert.equal(sheet.value(wallRow, '--wall-row-accent'), pantryTone, 'Wand');
-  assert.notEqual(pantryTone, sheet.resolve('var(--module-dashboard)'), 'Reichweite: nicht der Ton der Uebersicht');
+  assert.equal(css.value(wallRow, '--wall-row-accent'), pantryTone, 'Wand');
+  assert.notEqual(pantryTone, css.resolve('var(--module-dashboard)'), 'Reichweite: nicht der Ton der Uebersicht');
 }));
