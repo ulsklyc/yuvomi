@@ -2018,7 +2018,7 @@ test('PUT /:id — partielles Update lässt andere Felder unberührt', async () 
  * Tors dieser Haken in jedem Upload, mit der laufenden Nummer; `onGet` laeuft
  * bei jedem `files.get` mit der Datei-ID und darf werfen.
  * @param {string} fileId
- * @param {(held: { started: Promise<unknown>, release: () => void, deleted: string[], deleteStarted: Promise<unknown>, releaseDeletes: () => void }) => Promise<void>} probe
+ * @param {(held: { started: Promise<unknown>, release: () => void, deleted: string[], deleteStarted: Promise<unknown>, releaseDeletes: () => void, names: string[] }) => Promise<void>} probe
  * @param {{ holdDeletes?: boolean, eachUpload?: (n: number) => unknown, onGet?: (fileId: string) => unknown }} [options]
  */
 async function withHeldDriveUpload(fileId, probe, { holdDeletes = false, eachUpload, onGet } = {}) {
@@ -2052,6 +2052,8 @@ async function withHeldDriveUpload(fileId, probe, { holdDeletes = false, eachUpl
   let uploads = 0;
   /** @type {string[]} */
   const deleted = [];
+  /** @type {string[]} Der Dateiname jedes Uploads, wie Drive ihn bekommt. */
+  const names = [];
   try {
     process.env.DOCUMENT_STORAGE_LOCAL_ENABLED = 'false';
     process.env.GOOGLE_DRIVE_CLIENT_ID = 'held-drive-client';
@@ -2073,8 +2075,9 @@ async function withHeldDriveUpload(fileId, probe, { holdDeletes = false, eachUpl
             if (onGet) await onGet(id);
             return { data: { id, name: 'Documents', mimeType: 'application/vnd.google-apps.folder', trashed: false } };
           },
-          create: async () => {
+          create: async (/** @type {any} */ params) => {
             uploads += 1;
+            names.push(params?.requestBody?.name);
             const id = uploads === 1 ? fileId : `${fileId}-${uploads}`;
             uploadStarted();
             // Waehrend JEDES Uploads (#2956): der Test aendert den Stand, dann
@@ -2092,7 +2095,7 @@ async function withHeldDriveUpload(fileId, probe, { holdDeletes = false, eachUpl
         },
       }),
     });
-    await probe({ started, release, deleted, deleteStarted, releaseDeletes });
+    await probe({ started, release, deleted, deleteStarted, releaseDeletes, names });
   } finally {
     release();
     releaseDeletes();
@@ -2131,6 +2134,34 @@ test('PUT /:id - a change made during the attachment upload stays (#2940)', asyn
   assert.equal(row.location, 'Ort neu', 'der Ort der zweiten Anfrage bleibt');
   assert.equal(row.end_datetime, '2041-02-03T11:00', 'das Ende der zweiten Anfrage bleibt');
   assert.equal(row.countdown, 1, 'der Countdown der zweiten Anfrage bleibt');
+});
+
+// Die Vormerkung fuer den Anbieter vergleicht mit der Zeile beim Schreiben,
+// nicht mit der von vor dem Upload (#2940, #1064): eine Aenderung, die eine
+// zweite Anfrage waehrend des Uploads schrieb und die inzwischen hinausging,
+// darf die reine Anhang-Anfrage nicht ein zweites Mal vormerken.
+test('PUT /:id - the outbound mark compares with the row the upload save finds (#2940)', async () => {
+  const { id, cleanup } = seedMultilineLocationEvent('outbound-2940');
+  const dataUrl = `data:text/plain;base64,${Buffer.from('Anhang 2940').toString('base64')}`;
+  try {
+    await withHeldDriveUpload('drive-2940-outbound', async ({ started, release }) => {
+      const first = call('PUT', `/${id}`, /** @type {any} */ ({ body: { attachment_data: dataUrl, attachment_name: 'a.txt' } }));
+      await started;
+      const second = await call('PUT', `/${id}`, /** @type {any} */ ({ body: { description: 'neu waehrend des Uploads' } }));
+      assert.equal(second.status, 200);
+      // Die Aenderung der zweiten Anfrage ist beim Anbieter angekommen.
+      db.prepare('UPDATE calendar_events SET outbound_dirty = 0 WHERE id = ?').run(id);
+      release();
+      const replaced = await first;
+      assert.equal(replaced.status, 200, JSON.stringify(replaced.body));
+    });
+    const row = db.prepare('SELECT description, attachment_name, outbound_dirty FROM calendar_events WHERE id = ?').get(id);
+    assert.equal(row.attachment_name, 'a.txt');
+    assert.equal(row.description, 'neu waehrend des Uploads');
+    assert.equal(row.outbound_dirty, 0, 'der Anhang aendert kein gespiegeltes Feld, nichts ist vorzumerken');
+  } finally {
+    cleanup();
+  }
 });
 
 test('PUT /:id - an event deleted during the attachment upload answers 404 (#2940)', async () => {
@@ -2704,6 +2735,56 @@ test('PUT /:seriesId/occurrences/:recurrenceId - a series made private during th
   assert.deepEqual(answer.body, SERIES_GONE);
   assert.equal(db.prepare("SELECT COUNT(*) AS n FROM calendar_events WHERE recurrence_parent_id = ? AND recurrence_id LIKE '2059-03-03%'").get(seriesId).n, 0,
     'keine Ausnahme-Zeile fuer den 3.');
+});
+
+// Der Dateiname, unter dem der Anhang eines Vorkommens in den Speicher geht,
+// ist der mitgeschickte - an der Einzel- wie an der Folge-Route.
+test('PUT .../occurrences - the attachment goes to storage under its sent name', async () => {
+  const seriesId = insertEvent({ title: 'OCC-UPLOAD-NAME', start_datetime: '2059-04-01T09:00', recurrence_rule: 'FREQ=DAILY' });
+  await withHeldDriveUpload('drive-occ-name', async ({ names }) => {
+    const only = await call('PUT', `/${seriesId}/occurrences/2059-04-02`, /** @type {any} */ ({ body: { ...uploadBody('Befund-Einzeln') } }));
+    assert.equal(only.status, 200, JSON.stringify(only.body));
+    const following = await call('PUT', `/${seriesId}/occurrences/2059-04-04/following`, /** @type {any} */ ({ body: { ...uploadBody('Befund-Folge') } }));
+    assert.equal(following.status, 201, JSON.stringify(following.body));
+    assert.equal(names.length, 2, JSON.stringify(names));
+    assert.ok(names[0].endsWith('-Befund-Einzeln.txt'), `Einzel-Route: ${names[0]}`);
+    assert.ok(names[1].endsWith('-Befund-Folge.txt'), `Folge-Route: ${names[1]}`);
+  }, { eachUpload: () => undefined });
+});
+
+// Jedes mitgeschickte Feld geht an die Folgeserie, auch die Farbe und ihr Leeren.
+test('PUT .../following - the successor series takes the sent color', async () => {
+  const seriesId = insertEvent({ title: 'FOLLOW-COLOR', start_datetime: '2059-06-01T09:00', recurrence_rule: 'FREQ=DAILY', color: '#111111' });
+  const res = await call('PUT', `/${seriesId}/occurrences/2059-06-04/following`, /** @type {any} */ ({ body: { color: '#22AA33' } }));
+  assert.equal(res.status, 201, JSON.stringify(res.body));
+  const successor = res.body.data.id;
+  assert.notEqual(successor, seriesId);
+  assert.equal(db.prepare('SELECT color FROM calendar_events WHERE id = ?').get(successor).color, '#22AA33', 'die Folgeserie traegt die neue Farbe');
+  assert.equal(db.prepare('SELECT color FROM calendar_events WHERE id = ?').get(seriesId).color, '#111111', 'die alte Serie behaelt ihre');
+  const cleared = await call('PUT', `/${successor}/occurrences/2059-06-06/following`, /** @type {any} */ ({ body: { color: null } }));
+  assert.equal(cleared.status, 201, JSON.stringify(cleared.body));
+  assert.equal(db.prepare('SELECT color FROM calendar_events WHERE id = ?').get(cleared.body.data.id).color, null, 'null leert die Farbe');
+});
+
+// Ein gesperrter Anhang (#1358) wird an beiden Vorkommens-Routen VOR dem
+// Hochladen abgelehnt: die Absage nach dem Upload faengt denselben Fall, aber
+// erst, nachdem die neue Datei schon im Speicher lag.
+test('PUT .../occurrences - a locked attachment is refused before anything is uploaded (#1358)', async () => {
+  const created = await call('POST', '/', /** @type {any} */ ({ actor: MARIA, body: {
+    title: 'OCC-LOCK-EARLY', start_datetime: '2059-05-01T09:00:00', recurrence_rule: 'FREQ=DAILY;COUNT=5',
+    ...uploadBody('lock-early-alt'),
+  } }));
+  assert.equal(created.status, 201, JSON.stringify(created.body));
+  const seriesId = created.body.data.id;
+  db.prepare("UPDATE family_documents SET visibility = 'private', created_by = ? WHERE id = ?")
+    .run(ADMIN.id, created.body.data.attachment_document_id);
+  await withHeldDriveUpload('drive-occ-lock-early', async ({ names }) => {
+    for (const route of [`/${seriesId}/occurrences/2059-05-02`, `/${seriesId}/occurrences/2059-05-03/following`]) {
+      const answer = await call('PUT', route, /** @type {any} */ ({ actor: MARIA, body: { ...uploadBody('lock-early-neu') } }));
+      assert.deepEqual([answer.status, answer.body?.reason], [403, 'ATTACHMENT_CHANGE_REFUSED'], `${route}: ${JSON.stringify(answer.body)}`);
+    }
+    assert.deepEqual(names, [], 'nichts hochgeladen');
+  }, { eachUpload: () => undefined });
 });
 
 test('PUT .../following - a series deleted during the upload answers 404 (#2956)', async () => {
