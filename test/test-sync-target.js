@@ -162,7 +162,7 @@ test('#1060: das Terminformular ruft die Regel auf - nur beim Anlegen, und die e
   const laden = src.slice(src.indexOf('async function loadSyncTargets'), src.indexOf('function applyDefaultSyncTarget'));
   assert.match(laden, /\n  return targets;\n\}/, 'loadSyncTargets gibt die Ziele samt Standard-Zuweisung zurueck');
 
-  const form = src.slice(src.indexOf("const syncTargetSelect = panel.querySelector('#event-sync-target');"));
+  const form = src.slice(src.indexOf("const syncTargetSelect = panel.querySelector<HTMLSelectElement>('#event-sync-target');"));
   assert.match(form, /if \(mode !== 'create' \|\| zielVonHand \|\| !ziele\) return;/,
     'ein bestehender Termin zieht nie von selbst um, und eine Wahl von Hand bleibt stehen');
   assert.match(form, /assigneeSyncTarget\(ziele, getSelectedUserIds\(panel, 'cal_assigned'\)\)/);

@@ -46,9 +46,8 @@ function untouchedReminderAnchor(event: ReminderEvent, existingReminder: Calenda
   };
 }
 
-/** Reloads the shown range after a write that changes how a series expands (#532). */
-async function reloadAfterSeriesWrite(createdSeries: CalendarEvent | null) {
-  const reload = await reloadAfterSave(() => reloadCalendarEventsOnly());
+/** After the reload that follows a write that changes how a series expands (#532). */
+function keepSeriesWithoutFreshReload(createdSeries: CalendarEvent | null, reload: unknown) {
   // Scheitert das Neuladen oder kommt es aus dem Cache, kennt der Zustand
   // die neue Serie nicht. Dann steht sie wie vor dem Neuladen als
   // Stammzeile an ihrem Beginn - lieber dort als gar nicht, bis die
@@ -432,7 +431,7 @@ export async function saveEvent(overlay: HTMLElement, mode: 'create' | 'edit', e
     // Ueber einer fremden Seite (openEventById) gibt es keine Ansicht, die
     // neu zu laden waere: die Seite darunter frischt sich selbst auf.
     const hosted = hostedHere();
-    if (reloadAfter && hosted) await reloadAfterSeriesWrite(createdSeries);
+    if (reloadAfter && hosted) keepSeriesWithoutFreshReload(createdSeries, await reloadAfterSave(() => reloadCalendarEventsOnly()));
 
     // Angehaengt oder an alter Stelle ersetzt steht der Termin sonst am Ende
     // seines Tages: die Tageslisten folgen der Reihenfolge von state.events,

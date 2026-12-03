@@ -1919,7 +1919,7 @@ test('calendar defaults to Schedule time blocks, keeps compact strips as a choic
   assert.match(legend, /class="month-day__shift"/, 'derselbe Strich wie am Tageskopf');
   assert.match(legend, /passesPersonFilters\(scheduleAsAssignable\(entry\)\)/, 'nur was die Personenwahl zeigt');
   assert.match(calendarPage, /schedule-entry__start/);
-  assert.match(calendarPage, /function scheduleIsFullDayShift\(entry\)/);
+  assert.match(calendarPage, /function scheduleIsFullDayShift\(entry: CalendarScheduleEntry\): boolean/);
   assert.match(calendarPage, /scheduleHasTimes\(entry\) && !scheduleIsFullDayShift\(entry\)/);
   assert.match(calendarPage, /!scheduleHasTimes\(entry\) \|\| scheduleIsFullDayShift\(entry\)/);
 });

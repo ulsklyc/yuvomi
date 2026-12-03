@@ -422,6 +422,15 @@ test('der Spaet-Dialog-Scanner erkennt das Muster, das er zaehlt', () => {
   assert.deepEqual(zaehle('async function s() { if (x) { await api.get(1); } openModal({}); }'), ['open/await/offen']);
   assert.deepEqual(zaehle(`async function s() { const d = captureModalContext(); const r = await api.get(1);
     if (!isModalContextCurrent(d)) return; openModal({ content: r }); }`), ['open/await/geschuetzt']);
+  // The open wish of the dialog handle (beginModalOpen(), Phase 3 E4) guards the same way: its
+  // signal falls with a newer wish, any dialog that opens meanwhile and the page. Only a name
+  // bound to beginModalOpen() counts; another signal (the page, a request) sees the page, not the dialog.
+  assert.deepEqual(zaehle(`async function s() { const wish = beginModalOpen(); await load();
+    if (wish.aborted) return; openModal({}); }`), ['open/await/geschuetzt']);
+  assert.deepEqual(zaehle(`async function s(signal) { const wish = beginModalOpen(); await load();
+    if (signal.aborted) return; openModal({}); }`), ['open/await/offen']);
+  assert.deepEqual(zaehle(`async function s() { const wish = beginModalOpen(); if (wish.aborted) return;
+    await load(); openModal({}); }`), ['open/await/offen']);
   assert.deepEqual(zaehle('async function s() { await api.get(1); openModal({ onSave() { const context = 1; } }); }'), ['open/await/offen'],
     'ein `context` in den Optionen des Oeffnens ist kein Schutz');
   // Ein await, das nie zum Aufruf fuehrt: der Block davor endet mit return.
@@ -570,8 +579,16 @@ test('kein __test-Export listet denselben Namen zweimal', () => {
   for (const file of walkJsFiles('../public/')) {
     const block = read(file).match(/export const __test = \{([\s\S]*?)\n\};/);
     if (!block) continue;
-    const ohneKommentar = withoutCommentsKeepingLines(block[1]);
-    const namen = [...ohneKommentar.matchAll(/(?:^|,)\s*([A-Za-z_$][\w$]*)\s*(?=[,:}\n])/g)].map((m) => m[1]);
+    const ohneKommentar = withoutCommentsKeepingLines(block[1], { blankLiterals: true });
+    // Nur die oberste Ebene des Objekts: Parameter (auch typisierte, `data: T`) und
+    // Objekte in Methodenkoerpern sind keine Schluessel von __test.
+    let tiefe = 0;
+    const oben = [...ohneKommentar].map((c) => {
+      if ('({['.includes(c)) { tiefe += 1; return tiefe === 1 ? c : ' '; }
+      if (')}]'.includes(c)) { tiefe -= 1; return tiefe === 0 ? c : ' '; }
+      return tiefe === 0 || c === '\n' ? c : ' ';
+    }).join('');
+    const namen = [...oben.matchAll(/(?:^|,)\s*([A-Za-z_$][\w$]*)\s*(?=[,:}\n(])/g)].map((m) => m[1]);
     const zaehler = new Map();
     for (const name of namen) zaehler.set(name, (zaehler.get(name) ?? 0) + 1);
     for (const [name, anzahl] of zaehler) {
@@ -19808,7 +19825,7 @@ function rendererIn(lines) {
       // der alles fuer einen Renderer haelt, sagt nichts mehr aus.
       if (/\breturn\s+`/.test(text)) continue;
       if (RENDER_DIREKT.test(text)
-        || [...namen].some((r) => new RegExp(`\\b${r}\\s*\\(`).test(text))) {
+        || [...namen].some((r) => new RegExp(`\\b${r}!?\\s*\\(`).test(text))) {
         namen.add(name);
         gewachsen = true;
       }
@@ -19856,11 +19873,12 @@ const AWAIT_RUECKRUF = /\bawait\s+(\w+\.)*(on[A-Z]\w*|opts\.\w+)\s*\??\.?\(/;
 function istNeuaufbau(zeile, wrapper) {
   if (RENDER_DIREKT.test(zeile)) return true;
   if (AWAIT_RUECKRUF.test(zeile)) return true;
-  for (const w of wrapper) if (new RegExp(`\\b${w}\\s*\\(`).test(zeile)) return true;
+  for (const w of wrapper) if (new RegExp(`\\b${w}!?\\s*\\(`).test(zeile)) return true;
   return false;
 }
 
-const RENDER_DIREKT = /\b(render[A-Z]\w*|update[A-Z]\w*List)\s*\(/;
+// `!?`: a typed page calls a hook it installs later as `calHooks.renderView!()`.
+const RENDER_DIREKT = /\b(render[A-Z]\w*|update[A-Z]\w*List)!?\s*\(/;
 
 /**
  * Die Zeilen vom Anker bis zum Ende seines Blocks.
@@ -23062,7 +23080,7 @@ test('R20: ein leerer Tag gibt den Fokus an seinen Hinweis, nicht an den Reiter'
   const cal = read('../public/pages/calendar.js');
   assert.match(cal, /class="day-view__empty-hint" id="day-empty-hint" tabindex="-1"/, 'der Hinweis kann den Fokus nehmen');
   const fn = cal.slice(cal.indexOf('function focusFirstDayEntry('), cal.indexOf('function focusFirstDayEntry(') + 400);
-  assert.match(fn, /\?\? body\?\.querySelector\('#day-empty-hint'\)/, 'ohne Eintrag der Hinweis');
+  assert.match(fn, /\?\? body\?\.querySelector<HTMLElement>\('#day-empty-hint'\)/, 'ohne Eintrag der Hinweis');
   assert.ok(fn.indexOf('#day-empty-hint') < fn.indexOf('#cal-view-tab-day'), 'der Reiter ist nur noch der letzte Rueckfall');
 });
 

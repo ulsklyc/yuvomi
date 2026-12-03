@@ -55,10 +55,10 @@ test('Client-Helfer: Fremdes aendern folgt der Capability, Eigenes bleibt offen'
 
 test('Seiten fragen je Eintrag: Kalender, Notizen, Inventar, Aufgaben-Griffe', () => {
   const calendar = pageSource('calendar');
-  assert.match(calendar, /function mayChangeEvent\(ev\)[\s\S]{0,120}canChangeRecord\('calendar', ownsEvent\(ev\)\)/);
+  assert.match(calendar, /function mayChangeEvent\(ev: CalendarEvent \| null \| undefined\): boolean[\s\S]{0,120}canChangeRecord\('calendar', ownsEvent\(ev\)\)/);
   assert.match(calendar, /const locked = !mayChangeEvent\(ev\);/);
   assert.match(calendar, /edit: locked \? undefined :/);
-  assert.match(calendar, /async function requestDeleteEvent\(event\) \{[\s\S]{0,400}if \(!mayChangeEvent\(event\)\) return;/);
+  assert.match(calendar, /async function requestDeleteEvent\(event: DeletableEvent \| null\) \{[\s\S]{0,400}if \(!mayChangeEvent\(event\)\) return;/);
 
   const notes = src('pages/notes.js');
   assert.match(notes, /function mayChange\(note\)[\s\S]{0,120}canChangeRecord\('notes'/);
