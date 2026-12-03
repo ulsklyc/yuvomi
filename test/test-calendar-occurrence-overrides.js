@@ -48,7 +48,9 @@ test('calendar expansion stays independent from occurrence reader orchestration'
     new URL('../server/services/calendar-events.js', import.meta.url),
     'utf8',
   );
-  assert.doesNotMatch(source, /calendar-occurrence-overrides\.js/);
+  // Auch kein Teil unter calendar-occurrence-overrides/ (S6): core.js importiert
+  // calendar-events.js, ein Rueckimport waere ein Zyklus.
+  assert.doesNotMatch(source, /calendar-occurrence-overrides(\.js|\/)/);
 });
 
 test('calendar expansion, resolution and reader orchestration import concurrently', async () => {
