@@ -821,6 +821,7 @@
     {
       "files": [
         "server/services/caldav-sync.js",
+        "server/services/caldav-sync/**",
         "server/services/apple-calendar.js"
       ],
       "rules": {

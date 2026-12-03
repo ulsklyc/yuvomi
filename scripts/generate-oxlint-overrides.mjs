@@ -273,7 +273,7 @@ const CAL_NAME = 'CAL-NAME-TRIM: read a collection name through calendarDisplayN
 const CAL_NAME_SELECTORS = [
   { selector: "LogicalExpression[operator='||']:matches([left.property.name='displayName'], [left.expression.property.name='displayName'])", message: CAL_NAME },
 ];
-const CAL_NAME_FILES = ['server/services/caldav-sync.js', 'server/services/apple-calendar.js', 'server/services/caldav-reminders-sync.js', 'server/services/caldav-outbound.js', 'server/services/cardav-sync.js'];
+const CAL_NAME_FILES = ['server/services/caldav-sync.js', 'server/services/caldav-sync/**', 'server/services/apple-calendar.js', 'server/services/caldav-reminders-sync.js', 'server/services/caldav-outbound.js', 'server/services/cardav-sync.js'];
 // CALDAV-CLIENT (test-caldav-object-urls.js): only server/utils/caldav-client.js builds a
 // tsdav CalDAV client, and createCalDAVClient() hands it through withCalendarObjectUrlFilter();
 // without the wrapper tsdav's `.ics` default drops objects with other URLs. Blind: the
@@ -398,7 +398,7 @@ const COLOR_OWN = 'CAL-COLOR-OWN: the inherited calendar colour does not go into
 const COLOR_OWN_SELECTORS = [
   { selector: "LogicalExpression[operator='||'][left.property.name='color']:matches([right.name=/([Cc]olor|COLOR)$/], [right.property.name=/([Cc]olor|COLOR)$/]):not([right.name='fallbackColor'])", message: COLOR_OWN },
 ];
-const COLOR_OWN_FILES = ['server/services/caldav-sync.js', 'server/services/apple-calendar.js', 'server/services/google-calendar.js', 'server/services/google-calendar/**', 'server/services/ics-subscription.js'];
+const COLOR_OWN_FILES = ['server/services/caldav-sync.js', 'server/services/caldav-sync/**', 'server/services/apple-calendar.js', 'server/services/google-calendar.js', 'server/services/google-calendar/**', 'server/services/ics-subscription.js'];
 // CAL-COLOR-READ (same suite): every cal_color a read path delivers reads both pots,
 // COALESCE(ec.color, isub.color): ICS subscriptions have no external_calendars row.
 const COLOR_READ = 'CAL-COLOR-READ: cal_color is COALESCE(ec.color, isub.color); subscription events have no external_calendars row and lose their colour otherwise.';
