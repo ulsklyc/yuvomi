@@ -1214,6 +1214,12 @@ or a value of one of their enums is removed or given a new meaning only once the
 deliberate too: an installed app shows a new enum value as an unknown value, so the recorded list
 moves in the same PR as the value.
 
+A field added to one of these responses stays optional, even when the server always sends it.
+`client_api` does not move for an extension, so an app built against the newer spec still talks to
+older servers, and a new required field makes its decoder fail there (`familyStatuses` in v2.98.0,
+yuvomi-ios#59). Required is allowed only inside a field that is itself new and optional, because an
+older server leaves out the whole field. The recorded list therefore holds the optional fields too.
+
 ### Where the rule lives
 
 - `server/auth/routes/devices.ts` (`POST /api/v1/auth/devices`), `server/auth/tokens.ts`

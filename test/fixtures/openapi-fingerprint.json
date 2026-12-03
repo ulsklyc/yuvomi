@@ -750,7 +750,7 @@
 ["schemas DashboardWastePickup","71f33c7fb5855fefab5fd98c5a7a639a39d0af907a8f8dfa3e82771d163e25fd"],
 ["schemas DashboardShift","7db7ab7520de8afb3e71de8198546db2005b57a1929d350247cc8bf8011ec485"],
 ["schemas DashboardPantryExpiring","ff190118bbc40997f01bf6c5c3253c9a09830938038dbf562f547becc950f626"],
-["schemas DashboardResponse","2ad48def321f8b782d0284ebf7f9bdd8ae2fbd8a5c0d72929a5379e2079a623d"],
+["schemas DashboardResponse","74496d6724ebf9ef633c1a61b8737fefc80e6a09143ab15bd5b45d63157ca532"],
 ["schemas ExtensionModuleWidget","60d8a7ff5eb3ef14661ea41f52487bdfbb7184b4ce1dd13e0a6e4b4f663612f5"],
 ["schemas ExtensionModuleCapabilities","ac40307bde66d9d40654c1116099aa4a5f453b0a4ecd26009c01aa7500605e1b"],
 ["schemas ExtensionModule","82004ad0f6e70f4d8c02c807f9789a0a2f2450b8e94893d4184d8dda51a236b7"],

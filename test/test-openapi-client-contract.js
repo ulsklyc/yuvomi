@@ -36,6 +36,16 @@
  * einen neuen Enum-Wert als unbekannten Wert; die Liste wird im selben PR nachgezogen
  * (`node test/openapi-client-contract-snapshot.js --write`).
  *
+ * EIN NEUES ANTWORTFELD IST OPTIONAL. `client_api` bleibt bei einer Erweiterung
+ * gleich, also spricht eine neue App auch mit einem Server, der das Feld noch nicht
+ * kennt. Ein neues Pflichtfeld laesst ihren Decoder dort scheitern (yuvomi-ios#59:
+ * `familyStatuses` kam mit v2.98.0 als Pflicht, die Fixture von v2.84.0 dekodierte
+ * nicht mehr). Rot ist deshalb ein neues Pflichtfeld an der Wurzel einer Antwort oder
+ * unter einem Feld, das die Liste schon kennt, und ein optionales Feld, das Pflicht
+ * wird. Erlaubt bleibt ein Pflichtfeld INNERHALB eines neuen optionalen Feldes: ein
+ * alter Server sendet das ganze Feld nicht. Damit die Einordnung stimmt, haelt die
+ * Liste auch die optionalen Felder, und ein neues optionales Feld zieht sie nach.
+ *
  * GEGENPROBE: `operationId` an einer Operation entfernen oder ein Schema durch
  * `{ type: 'object' }` ersetzen macht den ersten Test rot und nennt die Operation.
  * Einen Wert aus einem Antwort-Enum (etwa `TaskStatus`) streichen macht "nichts
@@ -252,8 +262,18 @@ test('jede Ausnahme in CLIENT_OPAQUE_FIELDS gehoert zu einer Client-Operation', 
 // Der Client-Vertrag waechst nur, siehe Kopf der Datei.
 const RECORDED_CONTRACT = JSON.parse(readFileSync(SNAPSHOT_FILE, 'utf8'));
 
-/** Was in `from` steht und in `to` fehlt, je Operation, Pflichtfeld und Enum-Wert. */
-function contractGaps(from, to) {
+/** @type {Record<string, string>} */
+const KIND_LABEL = { required: 'Pflichtfeld', optional: 'optionales Feld', enums: 'Enum-Wert' };
+
+/**
+ * Was in `from` steht und in `to` fehlt, je Operation, Feld und Enum-Wert. Ein
+ * verschwundenes optionales Feld bricht keine App, deshalb zaehlt es nur in der
+ * Richtung "kommt dazu" (`kinds` mit `optional`).
+ * @param {Record<string, { required: string[], optional?: string[], enums: string[] }>} from
+ * @param {Record<string, { required: string[], optional?: string[], enums: string[] }>} to
+ * @param {string[]} [kinds]
+ */
+function contractGaps(from, to, kinds = ['required', 'enums']) {
   const gaps = [];
   for (const [operation, entry] of Object.entries(from)) {
     const other = to[operation];
@@ -261,12 +281,54 @@ function contractGaps(from, to) {
       gaps.push(`Operation ${operation}`);
       continue;
     }
-    for (const kind of ['required', 'enums']) {
-      const present = new Set(other[kind]);
-      for (const item of entry[kind]) if (!present.has(item)) gaps.push(`${operation}: ${kind === 'required' ? 'Pflichtfeld' : 'Enum-Wert'} ${item}`);
+    for (const kind of kinds) {
+      const present = new Set(/** @type {Record<string, string[] | undefined>} */ (other)[kind] ?? []);
+      for (const item of /** @type {Record<string, string[] | undefined>} */ (entry)[kind] ?? []) if (!present.has(item)) gaps.push(`${operation}: ${KIND_LABEL[kind]} ${item}`);
     }
   }
   return gaps;
+}
+
+/**
+ * Das Feld, in dem ein Feldpfad liegt: `response 200.a[].b` liegt in `response 200.a`,
+ * `response 200.oneOf[0].c` an der Wurzel `response 200`. Array-Element (`[]`), freier
+ * Schluessel (`.*`) und Zweig (`.oneOf[i]`, `.anyOf[i]`) sind keine Felder.
+ * @param {string} path
+ */
+function parentField(path) {
+  let parent = path.slice(0, path.lastIndexOf('.'));
+  for (;;) {
+    if (parent.endsWith('[]') || parent.endsWith('.*')) parent = parent.slice(0, -2);
+    else if (/\.(oneOf|anyOf)\[\d+\]$/.test(parent)) parent = parent.replace(/\.(oneOf|anyOf)\[\d+\]$/, '');
+    else return parent;
+  }
+}
+
+/**
+ * Pflichtfelder, die eine neue App gegen einen aelteren Server scheitern lassen:
+ * neu in `current` und entweder vorher optional oder in einem Feld (oder an der
+ * Wurzel), das `recorded` schon kennt. Eine ganz neue Operation kennt ein alter
+ * Server nicht, die App fragt sie dort nicht ab.
+ * @param {Record<string, { required: string[], optional?: string[], enums: string[] }>} recorded
+ * @param {Record<string, { required: string[], optional?: string[], enums: string[] }>} current
+ */
+function requiredBreakingOlderServers(recorded, current) {
+  const breaks = [];
+  for (const [operation, entry] of Object.entries(current)) {
+    const before = recorded[operation];
+    if (!before) continue;
+    const required = new Set(before.required);
+    const optional = new Set(before.optional ?? []);
+    for (const field of entry.required) {
+      if (required.has(field)) continue;
+      const parent = parentField(field);
+      if (optional.has(field)) breaks.push(`${operation}: ${field} war optional und wird Pflicht`);
+      else if (/^response \d+$/.test(parent) || required.has(parent) || optional.has(parent)) {
+        breaks.push(`${operation}: ${field} ist neu und Pflicht`);
+      }
+    }
+  }
+  return breaks;
 }
 
 const REMOVED_MESSAGE = 'Aus dem Client-Vertrag verschwindet etwas, an dem eine installierte App haengt. '
@@ -275,6 +337,9 @@ const REMOVED_MESSAGE = 'Aus dem Client-Vertrag verschwindet etwas, an dem eine 
   + 'node test/openapi-client-contract-snapshot.js --write';
 const ADDED_MESSAGE = 'Der Client-Vertrag waechst. Einen neuen Enum-Wert zeigt eine installierte App als unbekannten Wert; '
   + 'ist das gewollt, die Liste im selben PR nachziehen: node test/openapi-client-contract-snapshot.js --write';
+const REQUIRED_MESSAGE = 'Ein neues Pflichtfeld in einer Client-Antwort laesst eine neue App gegen einen aelteren '
+  + 'Server scheitern, denn client_api bleibt bei einer Erweiterung gleich (DECISIONS 18). Das Feld optional lassen '
+  + '(nicht in `required`); der Server darf es trotzdem immer senden.';
 
 test('nichts verschwindet aus dem Client-Vertrag', () => {
   const gaps = contractGaps(RECORDED_CONTRACT, buildClientContract(spec));
@@ -282,8 +347,43 @@ test('nichts verschwindet aus dem Client-Vertrag', () => {
 });
 
 test('nichts kommt still in den Client-Vertrag dazu', () => {
-  const gaps = contractGaps(buildClientContract(spec), RECORDED_CONTRACT);
+  const gaps = contractGaps(buildClientContract(spec), RECORDED_CONTRACT, ['required', 'optional', 'enums']);
   assert.deepEqual(gaps, [], `\n${ADDED_MESSAGE}\n${gaps.join('\n')}\n`);
+});
+
+test('kein neues Pflichtfeld bricht eine neue App gegen einen aelteren Server', () => {
+  const breaks = requiredBreakingOlderServers(RECORDED_CONTRACT, buildClientContract(spec));
+  assert.deepEqual(breaks, [], `\n${REQUIRED_MESSAGE}\n${breaks.join('\n')}\n`);
+});
+
+test('die Pflichtfeld-Pruefung trennt bekannte von neuen Feldern', () => {
+  /** @type {Record<string, { required: string[], optional: string[], enums: string[] }>} */
+  const recorded = {
+    'GET /x': {
+      required: ['response 200.a', 'response 200.a[].id', 'response 200.oneOf[0].b'],
+      optional: ['response 200.o', 'response 200.m'],
+      enums: [],
+    },
+  };
+  const grown = structuredClone(recorded);
+  grown['GET /x'].required.push(
+    'response 200.top', // neu an der Wurzel
+    'response 200.a[].state', // neu in einem bekannten Pflichtfeld
+    'response 200.m.*.v', // neu in einem bekannten optionalen Feld
+    'response 200.oneOf[0].c', // neu an der Wurzel eines Zweigs
+    'response 200.o', // war optional
+    'response 200.fresh[].k', // in einem neuen optionalen Feld: erlaubt
+  );
+  grown['GET /x'].optional = ['response 200.m', 'response 200.fresh'];
+  grown['GET /neu'] = { required: ['response 200.z'], optional: [], enums: [] };
+  assert.deepEqual(requiredBreakingOlderServers(recorded, grown), [
+    'GET /x: response 200.top ist neu und Pflicht',
+    'GET /x: response 200.a[].state ist neu und Pflicht',
+    'GET /x: response 200.m.*.v ist neu und Pflicht',
+    'GET /x: response 200.oneOf[0].c ist neu und Pflicht',
+    'GET /x: response 200.o war optional und wird Pflicht',
+  ]);
+  assert.deepEqual(requiredBreakingOlderServers(recorded, recorded), []);
 });
 
 test('der Vertragsvergleich sieht Entfernen und Hinzufuegen', () => {

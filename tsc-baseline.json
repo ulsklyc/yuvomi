@@ -5165,7 +5165,7 @@
  "test/test-onboarding-version.js\tTS7006": 5,
  "test/test-onboarding-version.js\tTS7031": 2,
  "test/test-openapi-client-contract.js\tTS2488": 1,
- "test/test-openapi-client-contract.js\tTS7006": 26,
+ "test/test-openapi-client-contract.js\tTS7006": 24,
  "test/test-openapi-client-contract.js\tTS7053": 5,
  "test/test-openapi-client-responses.js\tTS2339": 5,
  "test/test-openapi-client-responses.js\tTS2353": 1,

@@ -521,7 +521,10 @@ export const dashboardSchemas = {
         description: 'Null when the read failed, which is not the same as nothing expiring.',
       },
     },
-    required: ['users', 'upcomingEvents', 'familyEvents', 'familyStatuses', 'weekEvents', 'birthdays', 'birthdayCount', 'birthdayTotal',
+    // A field added after a release stays out of `required` even though the server always sends it: an
+    // app built against this spec also talks to older servers with the same client_api (DECISIONS 18,
+    // test:openapi-client-contract). familyStatuses came with v2.98.0.
+    required: ['users', 'upcomingEvents', 'familyEvents', 'weekEvents', 'birthdays', 'birthdayCount', 'birthdayTotal',
       'birthdaySoonCount', 'urgentTasks', 'openTaskCount', 'overdueTaskCount', 'memberTodayTasks', 'tasksDoneToday',
       'wallTasks', 'todayMeals', 'pinnedNotes', 'pinnedNotesCount', 'notesTotal', 'shoppingLists', 'shoppingOpenCount',
       'shoppingOpenLists', 'countdowns', 'countdownTotal', 'quicklinks', 'splitBalance', 'rewards', 'nutrition',
