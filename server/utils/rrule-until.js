@@ -9,7 +9,7 @@
  * `UNTIL=20351010` als Tag: das letzte Vorkommen ist das am 10. Oktober, in der
  * Zone, in der die Serie expandiert wird. So schreibt es das Formular
  * (`public/rrule-ui.js`), so schreibt es der Serienschnitt
- * (`calendar-occurrence-overrides.js`, der Vortag).
+ * (`calendar-occurrence-overrides/structure.js`, der Vortag).
  *
  * Die Empfaenger lesen es nicht so. RFC 5545 §3.3.10 verlangt, dass UNTIL den
  * Werttyp von DTSTART hat: an einem DTSTART mit Zone ein Zeitpunkt in UTC. Ein

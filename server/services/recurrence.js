@@ -157,7 +157,7 @@ function parseUntilDate(str) {
 //   YYYYMMDD          - ein Datum. Die Serie endet mit diesem Tag, und zwar
 //                       ganz. So schreiben Ganztagsserien ihr Ende, und so
 //                       schreibt es auch Yuvomis eigener Serienschnitt
-//                       (calendar-occurrence-overrides.js: der Vortag).
+//                       (calendar-occurrence-overrides/structure.js: der Vortag).
 //   YYYYMMDDTHHMMSSZ  - ein ZEITPUNKT in UTC.
 //   YYYYMMDDTHHMMSS   - eine Ortszeit ohne Zone. RFC 5545 verlangt bei einem
 //                       DTSTART mit TZID eigentlich die UTC-Form; Server halten
