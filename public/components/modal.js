@@ -60,7 +60,7 @@ let _modalFormSeq = 0;
  * NICHT JEDES MODAL IST EIN FORMULAR. Der Dirty-Guard vergleicht stumpf alle
  * `input/select/textarea` im Kasten gegen ihren Stand beim Oeffnen - fuer ein
  * Formular mit „Speichern" genau richtig, fuer ein ANSICHTSBLATT falsch: die
- * Filter des Kalenders (pages/calendar.js, openCalendarFilters) sind eine Reihe
+ * Filter des Kalenders (pages/calendar/filters-sheet.ts, openCalendarFilters) sind eine Reihe
  * Schalter, die SOFORT wirken und sofort gespeichert sind. Es gibt dort weder
  * einen Speichern-Knopf noch etwas zu verwerfen - trotzdem fragte jedes
  * Schliessen nach dem Umlegen einer Ebene „Aenderungen verwerfen?", und ein

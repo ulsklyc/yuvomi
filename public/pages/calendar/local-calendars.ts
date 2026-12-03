@@ -1,0 +1,353 @@
+/**
+ * The sheet that manages local calendars and subscriptions.
+ * Part of the calendar page; the entry and the order of the parts: calendar/index.ts.
+ */
+
+import { api } from '/api.js';
+import { openModal as openSharedModal, closeModal, confirmOverModal, askOverModal, promptModal, reportFieldError, refocusAfterRender, captureOpenContext, isModalContextCurrent, dialogInitialFocus } from '/components/modal.js';
+import { t } from '/i18n.js';
+import { esc, REQUIRED_MARK } from '/utils/html.js';
+import { USER_COLOR_DEFAULT } from '/utils/color.js';
+import { colorPickerHtml, wireColorPicker } from '/utils/color-picker.js';
+import { installPopoverMenus } from '/utils/popover-menu.js';
+import { rowMenuHtml } from '/utils/row-action.js';
+import { emptyStateHTML } from '/utils/empty-state.js';
+import { errorSentence, isAlreadyDeleted, isGone } from '/utils/friendly-error.js';
+import { overlayHost } from '/utils/overlay-host.js';
+import { isPermAdmin, moduleAccess } from '/permissions.js';
+import { reloadAfterSave } from '/utils/reload-after-save.js';
+import { calHooks, state } from './state.ts';
+import { sameColor } from './constants.ts';
+import { loadLocalCalendars } from './data.ts';
+
+export function renderLocalCalendarRow(calendar) {
+  const writable = moduleAccess('calendar') === 'write';
+  const admin = isPermAdmin();
+  const index = state.localCalendars.findIndex(item => item.id === calendar.id);
+  const menu = rowMenuHtml({
+    id: `local-calendar-actions-${calendar.id}`,
+    label: t('common.moreActionsNamed', { name: calendar.name }),
+    items: [
+      writable && index >= 0 && state.localCalendars.length > 1 && {
+        action: 'calendar-move-up', label: t('category.moveUpNamed', { name: calendar.name }), icon: 'arrow-up', disabled: index === 0,
+      },
+      writable && index >= 0 && state.localCalendars.length > 1 && {
+        action: 'calendar-move-down', label: t('category.moveDownNamed', { name: calendar.name }), icon: 'arrow-down', disabled: index === state.localCalendars.length - 1,
+      },
+      admin && calendar.feed_url && {
+        action: 'calendar-copy-feed', label: t('calendar.localCalendarCopyExport'), icon: 'copy',
+      },
+      admin && (calendar.feed_url ? {
+        action: 'calendar-disable-feed', label: t('calendar.localCalendarDisableExport'), icon: 'link-2-off', danger: true,
+      } : {
+        action: 'calendar-enable-feed', label: t('calendar.localCalendarEnableExport'), icon: 'upload',
+      }),
+      writable && !calendar.is_default && {
+        action: 'calendar-delete', label: t('common.delete'), icon: 'trash-2', danger: true,
+      },
+    ],
+  });
+  // DIE ZEILE IST PUNKT UND NAME (R24, Entscheidung E6, Critique
+  // G1-Kalender-P2-1). Bis R24 stand hier ein Formular je Kalender: Namensfeld,
+  // rohes Farbfeld neben dem Farbpunkt (dieselbe Farbe zweimal) und ein
+  // Disketten-Knopf zum Speichern - die Verwaltung las sich wie ein
+  // Admin-Formular. Jetzt eine Zeile wie in jeder Liste der App: der Tipp
+  // oeffnet das Bearbeiten-Blatt (Name, Farbreihe), das Seltene steht im „...".
+  const count = t('calendar.localCalendarEventCount', { count: calendar.event_count ?? 0 });
+  const main = writable
+    ? `<button type="button" class="list-row__main list-row__main--interactive js-calendar-edit">
+        <span class="list-row__name">${esc(calendar.name)}</span>
+        <span class="list-row__meta">${count}</span>
+      </button>`
+    : `<span class="list-row__main"><span class="list-row__name">${esc(calendar.name)}</span><span class="list-row__meta">${count}</span></span>`;
+  return `
+    <li class="list-row cal-calendar-row" data-calendar-id="${calendar.id}">
+      <span class="list-row__lead" aria-hidden="true"><span class="cal-calendar-row__swatch" style="background-color:${esc(calendar.color)}"></span></span>
+      ${main}
+      ${menu}
+    </li>
+  `;
+}
+
+function renderLocalCalendarsContent() {
+  if (state.localCalendarsError) {
+    return `<div class="cal-calendar-load-error" role="alert">
+      <p>${esc(t('common.errorGeneric'))} ${esc(t('common.loadErrorDescription'))}</p>
+      <button type="button" class="btn btn--secondary js-calendar-retry-load">${t('common.retry')}</button>
+    </div>`;
+  }
+  const rows = state.localCalendars.map(renderLocalCalendarRow).join('');
+
+  // „+ Kalender" ist eine Handlung NEBEN der Liste, nicht ihre Hauptsache:
+  // sekundaer und klein (vorher eine gefuellte Primaerpille mit Formular im
+  // Kopf des Dialogs). Unten fuehrt EIN Weg zu dem, was nicht hier lebt:
+  // Abos (ICS) und die Synchronisation stehen in den Einstellungen.
+  return `
+    <div class="cal-calendar-manager">
+      ${moduleAccess('calendar') === 'write' ? `<button type="button" class="btn btn--secondary btn--sm cal-calendar-manager__add js-calendar-add">
+          <i data-lucide="plus" class="icon-md" aria-hidden="true"></i>${esc(t('calendar.localCalendarLabel'))}
+        </button>` : ''}
+      ${rows ? `<ul class="row-carrier cal-calendar-list" aria-label="${esc(t('calendar.manageCalendars'))}">${rows}</ul>` : emptyStateHTML({
+        icon: 'calendar-days',
+        title: t('calendar.localCalendarEmpty'),
+        compact: true,
+      })}
+      <a class="cal-calendar-manager__link" href="/settings/modules/calendar" data-route="/settings/modules/calendar">
+        <span>${esc(t('calendar.manageSubscriptionsLink'))}</span><i data-lucide="chevron-right" class="icon-md" aria-hidden="true"></i>
+      </a>
+    </div>
+  `;
+}
+
+/**
+ * DAS BEARBEITEN-BLATT EINES KALENDERS (E6): Name und Farbe - die Farbe aus
+ * dem EINEN Farbwaehler (utils/color-picker.js), die Familientoene und
+ * „Eigene". Dasselbe Blatt legt an (ohne `calendar`). Es liegt UEBER der
+ * Verwaltung (askOverModal parkt sie) und loest mit `{ name, color }` oder
+ * `null` (abgebrochen) auf.
+ */
+function localCalendarSheet(calendar = null) {
+  const isEdit = Boolean(calendar);
+  return new Promise((resolve) => {
+    let resolved = false;
+    const finish = (value) => {
+      if (resolved) return;
+      resolved = true;
+      closeModal({ force: true });
+      resolve(value);
+    };
+    openSharedModal({
+      title: isEdit ? t('calendar.localCalendarEdit') : t('calendar.localCalendarNew'),
+      size: 'sm',
+      initialFocus: dialogInitialFocus(isEdit),
+      dirtyGuard: false,
+      content: `
+        <form class="form-stack" id="local-calendar-form" novalidate>
+          <div class="form-field">
+            <label class="form-label" for="local-calendar-name">${esc(t('calendar.localCalendarName'))}${REQUIRED_MARK}</label>
+            <input class="form-input" id="local-calendar-name" maxlength="80" required value="${esc(calendar?.name ?? '')}" autocomplete="off">
+          </div>
+          <div class="form-field">
+            <span class="form-label" id="local-calendar-color-label">${esc(t('calendar.localCalendarColor'))}</span>
+            ${colorPickerHtml({ id: 'local-calendar-color', value: calendar?.color ?? USER_COLOR_DEFAULT, labelledBy: 'local-calendar-color-label' })}
+          </div>
+          <div class="modal-panel__footer">
+            <button type="button" class="btn btn--secondary" id="local-calendar-cancel">${t('common.cancel')}</button>
+            <button type="submit" class="btn btn--primary">${isEdit ? t('common.save') : t('common.add')}</button>
+          </div>
+        </form>`,
+      onClose: () => finish(null),
+      onSave(panel) {
+        wireColorPicker(panel);
+        const form = panel.querySelector('#local-calendar-form');
+        const input = panel.querySelector('#local-calendar-name');
+        panel.querySelector('#local-calendar-cancel')?.addEventListener('click', () => finish(null));
+        form?.addEventListener('submit', (e) => {
+          e.preventDefault();
+          const name = input.value.trim();
+          if (!name) {
+            reportFieldError(input, t('common.required'));
+            return;
+          }
+          finish({ name, color: panel.querySelector('#local-calendar-color')?.value || USER_COLOR_DEFAULT });
+        });
+      },
+    });
+  });
+}
+
+export async function copyText(value, toastKey) {
+  if (navigator.clipboard?.writeText) {
+    try {
+      await navigator.clipboard.writeText(value);
+      window.yuvomi?.showToast(t(toastKey), 'success');
+      return;
+    } catch { /* Try selection-based copying below. */ }
+  }
+  const input = document.createElement('textarea');
+  input.value = value;
+  input.readOnly = true;
+  input.style.position = 'fixed';
+  input.style.opacity = '0';
+  // Im offenen Dialog, sonst nimmt das Feld keinen Fokus (D7).
+  overlayHost().appendChild(input);
+  const previousFocus = document.activeElement;
+  let copied = false;
+  try {
+    input.focus();
+    input.select();
+    try { copied = Boolean(document.execCommand?.('copy')); } catch { /* Expose the link below. */ }
+  } finally {
+    input.remove();
+    previousFocus?.focus();
+  }
+  if (copied) {
+    window.yuvomi?.showToast(t(toastKey), 'success');
+  } else {
+    await askOverModal(() => promptModal(t('calendar.localCalendarCopyExport'), value));
+  }
+}
+
+async function refreshLocalCalendarsPanel(panel) {
+  await loadLocalCalendars();
+  const body = panel.querySelector('.modal-panel__body');
+  if (body) {
+    body.replaceChildren();
+    body.insertAdjacentHTML('beforeend', renderLocalCalendarsContent());
+    window.lucide?.createIcons({ el: body });
+  }
+  calHooks.renderView();
+}
+
+// Lädt der Standardkalender zu iCloud hoch (alte Apple-Verbindung, vom Server
+// je Kalender gemeldet)? Die Rückfrage vor dem Löschen eines Kalenders nennt
+// es dann als Folge: seine Termine fallen in den Standardkalender und gehen
+// mit. Sonst bleibt ihr Satz, wie er war.
+function defaultCalendarUploadsToIcloud() {
+  return state.localCalendars.some((item) => item.is_default && item.uploads_to_icloud);
+}
+
+export async function moveLocalCalendar(id, direction) {
+  if (moduleAccess('calendar') !== 'write' || ![-1, 1].includes(direction)) return false;
+  const order = state.localCalendars.map(item => Number(item.id));
+  const index = order.indexOf(id);
+  const destination = index + direction;
+  if (index < 0 || destination < 0 || destination >= order.length) return false;
+  [order[index], order[destination]] = [order[destination], order[index]];
+  await api.patch('/calendar/calendars/reorder', { order });
+  return true;
+}
+
+/**
+ * Der Satz zu einem gescheiterten Schritt der Kalender-Verwaltung (#1909) -
+ * nie der Text des Servers. Die Absage beim Loeschen eines geteilten Kalenders
+ * liest nur diese Seite (das Mitglied sieht den Abo-Link nicht); alles andere
+ * kommt aus CASE_MESSAGES oder ist der allgemeine Satz.
+ */
+function localCalendarErrorSentence(err) {
+  if (err?.status === 403 && err?.data?.reason === 'calendar_feed_admin_only') {
+    return t('calendar.errorDeleteFeedAdminOnly');
+  }
+  return errorSentence(err, 'calendar.saveError');
+}
+
+/**
+ * Ist der Stand der Verwaltung veraltet? Ein Kalender ist weg, oder die Liste
+ * hat sich beim Umsortieren inzwischen geaendert: dann holt sie sich selbst
+ * den aktuellen Stand, statt dem Nutzer dazu zu raten (#1909).
+ */
+function localCalendarsStale(err) {
+  return isGone(err) || (err?.status === 400 && err?.data?.reason === 'calendar_order_changed');
+}
+
+export async function openLocalCalendarsModal() {
+  if (moduleAccess('calendar') !== 'write') return;
+  // Laden die Kalender erst, nachdem der Nutzer einen anderen Dialog geoeffnet
+  // oder die Seite verlassen hat, geht die Verwaltung nicht mehr auf (#1997).
+  const context = captureOpenContext();
+  await loadLocalCalendars();
+  if (!isModalContextCurrent(context)) return;
+  openSharedModal({
+    title: t('calendar.manageCalendars'),
+    content: renderLocalCalendarsContent(),
+    size: 'md',
+    initialFocus: 'none',
+    dirtyGuard: false,
+  });
+  const panel = document.querySelector('#shared-modal-overlay .modal-panel');
+  if (!panel) return;
+  window.lucide?.createIcons({ el: panel });
+  installPopoverMenus(panel);
+
+  panel.addEventListener('click', async (e) => {
+    if (e.target.closest('.js-calendar-retry-load')) {
+      await refreshLocalCalendarsPanel(panel);
+      return;
+    }
+    const link = e.target.closest('.cal-calendar-manager__link');
+    if (link) {
+      e.preventDefault();
+      await closeModal();
+      window.yuvomi?.navigate?.(link.getAttribute('href'));
+      return;
+    }
+    if (e.target.closest('.js-calendar-add')) {
+      const answer = await askOverModal(() => localCalendarSheet());
+      if (!answer) return;
+      try {
+        await api.post('/calendar/calendars', answer);
+        window.yuvomi?.showToast(t('calendar.localCalendarCreated'), 'success');
+        await reloadAfterSave(() => refreshLocalCalendarsPanel(panel));
+      } catch (err) {
+        window.yuvomi?.showToast(localCalendarErrorSentence(err), 'danger');
+      }
+      return;
+    }
+    const row = e.target.closest('.cal-calendar-row');
+    if (!row) return;
+    const id = Number(row.dataset.calendarId);
+    const calendar = state.localCalendars.find((item) => Number(item.id) === id);
+    if (!calendar) return;
+    try {
+      if (e.target.closest('[data-action="calendar-move-up"], [data-action="calendar-move-down"]')) {
+        const direction = e.target.closest('[data-action="calendar-move-up"]') ? -1 : 1;
+        if (!await moveLocalCalendar(id, direction)) return;
+        await refreshLocalCalendarsPanel(panel);
+        panel.querySelector(`.cal-calendar-row[data-calendar-id="${id}"] .popover-menu__trigger`)?.focus();
+      } else if (e.target.closest('.js-calendar-edit')) {
+        const answer = await askOverModal(() => localCalendarSheet(calendar));
+        if (!answer) return;
+        const changes = {};
+        if (!sameColor(answer.color, calendar.color)) changes.color = answer.color;
+        if (answer.name !== calendar.name) changes.name = answer.name;
+        if (!Object.keys(changes).length) return;
+        await api.put(`/calendar/calendars/${id}`, changes);
+        window.yuvomi?.showToast(t('calendar.localCalendarSaved'), 'success');
+        await reloadAfterSave(() => refreshLocalCalendarsPanel(panel));
+        panel.querySelector(`.cal-calendar-row[data-calendar-id="${id}"] .js-calendar-edit`)?.focus();
+      } else if (e.target.closest('[data-action="calendar-enable-feed"]')) {
+        await api.post(`/calendar/calendars/${id}/feed/regenerate`);
+        await reloadAfterSave(() => refreshLocalCalendarsPanel(panel));
+        refocusAfterRender();
+      } else if (e.target.closest('[data-action="calendar-copy-feed"]')) {
+        if (calendar.feed_url) await copyText(calendar.feed_url, 'calendar.localCalendarExportCopied');
+      } else if (e.target.closest('[data-action="calendar-disable-feed"]')) {
+        const ok = await confirmOverModal(t('settings.feedExportDisableConfirm'), {
+          closeOnConfirm: false,
+          danger: true,
+          confirmLabel: t('settings.feedExportDisable'),
+          detail: t('settings.feedExportDisableConfirmDetail'),
+          onConfirm: async () => {
+            await api.delete(`/calendar/calendars/${id}/feed`);
+            await refreshLocalCalendarsPanel(panel);
+          },
+        });
+        if (!ok) return;
+        refocusAfterRender();
+      } else if (e.target.closest('[data-action="calendar-delete"]')) {
+        const ok = await confirmOverModal(t('calendar.localCalendarDeleteConfirm', { name: calendar.name }), {
+          closeOnConfirm: false,
+          detail: defaultCalendarUploadsToIcloud()
+            ? t('calendar.localCalendarDeleteDetailIcloud')
+            : t('calendar.localCalendarDeleteDetail'),
+          confirmLabel: t('common.delete'),
+          danger: true,
+        });
+        if (!ok) return;
+        try {
+          await api.delete(`/calendar/calendars/${id}`);
+        } catch (err) {
+          // Schon geloescht (von jemand anderem im Haushalt): das ist, was
+          // der Nutzer wollte - kein Fehler (#1909).
+          if (!isAlreadyDeleted(err, 'calendar_calendar_not_found')) throw err;
+        }
+        window.yuvomi?.showToast(t('calendar.localCalendarDeleted'), 'success');
+        await reloadAfterSave(() => refreshLocalCalendarsPanel(panel));
+        refocusAfterRender();
+      }
+    } catch (err) {
+      window.yuvomi?.showToast(localCalendarErrorSentence(err), 'danger');
+      if (localCalendarsStale(err)) await reloadAfterSave(() => refreshLocalCalendarsPanel(panel));
+    }
+  });
+}

@@ -1,0 +1,790 @@
+/**
+ * The event form (create and edit).
+ * Part of the calendar page; the entry and the order of the parts: calendar/index.ts.
+ */
+
+import { renderRRuleFields, bindRRuleEvents } from '/rrule-ui.js';
+import { openModal as openSharedModal, closeModal, advancedSection, wireBlurValidation, refocusAfterRender, dialogInitialFocus } from '/components/modal.js';
+import { t, getLocale, formatDateInput, parseDateInput, isDateInputValid, formatTimeInput, parseTimeInput } from '/i18n.js';
+import { esc, REQUIRED_MARK } from '/utils/html.js';
+import { shiftEndDateKey } from '/shared/date.js';
+import { requiresWholeSeriesConfirmation } from '/utils/recurrence-scope.js';
+import { colorPickerHtml, wireColorPicker } from '/utils/color-picker.js';
+import { eventIconName, eventIconHtml } from '/utils/event-icon.js';
+import { renderUserMultiSelect, getSelectedUserIds, bindUserMultiSelect } from '/components/user-multi-select.js';
+import { withChosenPeople } from '/utils/people-picker.js';
+import { othersCanRead } from '/utils/household.js';
+// See the note on this import in ./reminders.ts.
+import { formSwitchRowHtml } from '/settings/components.js';
+import { assigneeSyncTarget } from '/shared/sync-target.js';
+import { nowFields } from '/shared/timezone.js';
+import { holdDocumentAttachStyle } from '/components/document-attach.js';
+import { pathAccess } from '/utils/module-access.js';
+import { state } from './state.ts';
+import { COLOR_INHERIT, EVENT_COLOR_NAMES, mayChangeEvent, pickerColors, readOnly } from './constants.ts';
+import { openIconPickerDialog } from './icon-picker.ts';
+import { attachmentPreviewHtml, eventIconElement, hasAttachment, localDate, localTime, pad, readDateInput, selectedAttachmentLabel, timeToMinutes } from './dates.ts';
+import { addDurationToDateTime } from './time-text.ts';
+import { eventTimeBaselines, eventTimesFromForm, renderCalendarReminderSection, wireReminderRows } from './reminders.ts';
+import { applyDefaultSyncTarget, landsInLocalCalendar, loadSyncTargets, populateLocalCalendarSelect, syncLocalCalendarUploadHint, wireLocalCalendarUploadHint } from './sync-targets.ts';
+import { eventFormBaselines, readEventFormState, rememberEventFormField } from './series-scope.ts';
+import { saveEvent } from './event-save.ts';
+import { requestDeleteEvent } from './event-delete.ts';
+
+// --------------------------------------------------------
+// Event-Modal (Erstellen / Bearbeiten)
+// --------------------------------------------------------
+
+// Zwei Hinweise an der Sichtbarkeit, beide warnen nur und aendern nichts:
+// - „Nur Zugewiesene" ohne Person: dann sieht faktisch nur der Ersteller den
+//   Termin (#474 Guard).
+// - „Nur ich" mit mindestens einer anderen Person als dem Ersteller: die Zugewiesenen sehen den Termin
+//   nicht. Die Kombination bleibt erlaubt und die
+//   Zuweisung stehen - Bestandsdaten und API-Clients fuehren sie.
+export function wireVisibilityWarning(panel, selectSel, msName, warnSel, privateWarnSel, creatorId = null) {
+  const select = panel.querySelector(selectSel);
+  const warn   = panel.querySelector(warnSel);
+  if (!select || !warn) return;
+  const privateWarn = privateWarnSel ? panel.querySelector(privateWarnSel) : null;
+  const ms = panel.querySelector(`.user-ms[data-ms-name="${msName}"]`);
+  const update = () => {
+    const ids = getSelectedUserIds(panel, msName).map(Number);
+    warn.hidden = !(select.value === 'assignees' && ids.length === 0);
+    // Wer den Eintrag angelegt hat, sieht ihn auch als „Nur ich": gezaehlt
+    // werden nur die anderen. Massgeblich ist `created_by` des Eintrags, nicht
+    // wer ihn gerade bearbeitet; ein neuer gehoert dem angemeldeten Konto.
+    const others = creatorId == null ? ids : ids.filter((id) => id !== Number(creatorId));
+    if (privateWarn) privateWarn.hidden = !(select.value === 'private' && others.length > 0);
+    // Die Sichtbarkeit steht unter „Weitere Einstellungen". Wer oben die
+    // letzte Person abwaehlt oder die erste zuweist, bekommt die Warnung sonst
+    // in einem geschlossenen <details> - aufklappen, nie zuklappen (wie die
+    // Hinweise der Zielwahl).
+    const shown = [warn, privateWarn].find((el) => el && !el.hidden);
+    shown?.closest('details')?.setAttribute('open', '');
+  };
+  select.addEventListener('change', update);
+  ms?.addEventListener('click', () => setTimeout(update, 0));
+  update();
+}
+
+export function openEventModal({ mode, event = null, date = null, reminder = null, time = null }) {
+  // DER LETZTE RIEGEL VOR DEM FORMULAR. Es gibt sieben Wege hierher - Kopfknopf,
+  // FAB, Doppelklick oder langer Druck in eine leere Stunde der Wochen- und der
+  // Tagesansicht (wireTimeGridCreate), zwei Leerzustands-CTAs und der
+  // Bearbeiten-Weg der Detailansicht. Sie alle
+  // einzeln zu sperren waere sechs Chancen, eine zu vergessen; der siebte Weg,
+  // der morgen dazukommt, findet den Riegel hier ohnehin.
+  if (readOnly()) return;
+  if (mode === 'edit' && event && !mayChangeEvent(event)) return;
+  if (mode === 'edit' && event?.housekeeping_visit_id) {
+    window.yuvomi.navigate(`/housekeeping?editVisit=${event.housekeeping_visit_id}`);
+    return;
+  }
+  const isEdit = mode === 'edit';
+  const content = buildEventModalContent({ mode, event, date, reminder, time });
+
+  openSharedModal({
+    title: isEdit ? t('calendar.editEvent') : t('calendar.newEvent'),
+    content,
+    // Erst die Buehne, dann das Formular (modal.js `staged`, Critique R21 a6).
+    staged: !isEdit,
+    size: 'md',
+    // Ein neuer Termin startet weiterhin mit dem Fokus im Titelfeld: Hier ist
+    // Tippen die Absicht, hier ist der Autofokus richtig. Bearbeiten holt am
+    // Finger keine Tastatur (D4, R23 D13): der Titel des Blatts nimmt ihn.
+    initialFocus: dialogInitialFocus(isEdit),
+    onSave(panel) { wireEventForm(panel, { mode, event, reminder }); },
+  });
+}
+
+/**
+ * Verdrahtet das Termin-Formular. Eigene Funktion, weil das Formular an zwei
+ * Orten entsteht: als eigenes Modal (neuer Termin, Desktop-Bearbeiten) und als
+ * zweites Pane der Detailansicht, das erst beim Wechsel gemountet wird.
+ */
+/**
+ * Hat der Termin im Dialog gerade einen Anhang? Ein gewaehlter Name zaehlt, und
+ * bis zur ersten Aenderung der gespeicherte. Danach traegt der Knopf
+ * "Entfernen" nichts mehr - in der Stufe `read` blieb er sonst allein stehen.
+ */
+export function hasCurrentAttachment(attachmentState, event) {
+  return Boolean(attachmentState?.name) || (!attachmentState?.changed && hasAttachment(event));
+}
+
+export function wireEventForm(panel, { mode, event = null, reminder = null }) {
+  const isEdit = mode === 'edit';
+  // Der Wiederholungsbaustein kennt absichtlich keine Feld-IDs des Kalenders.
+  // Der Kalender liefert ihm das aktive Startdatum ausdrücklich: bei einem
+  // Zeit-Termin aus dem Zeitbereich, bei „ganztägig" aus dessen eigenem Feld.
+  // So bleibt die Monatsletzten-Vorschau korrekt, ohne dass ein geteilter
+  // Baustein in fremdem DOM nach einem geratenen Selektor sucht (#975).
+  const recurrenceBinding = bindRRuleEvents(panel, 'event', {
+    expandsFromStart: true,
+    getStartDate: () => readDateInput(
+      panel,
+      panel.querySelector('#modal-allday')?.checked ? '#modal-allday-start' : '#modal-start-date',
+    ),
+  });
+  bindUserMultiSelect(panel, 'cal_assigned');
+  wireVisibilityWarning(panel, '#modal-visibility', 'cal_assigned', '#modal-visibility-warning', '#modal-visibility-private-warning',
+    event?.created_by ?? state.currentUserId);
+
+  // Der Farbwaehler war bis v2.35.0 ausgegraut, sobald jemand zugewiesen war,
+  // mit dem Hinweis, die Farbe der Person schlage sie ohnehin. Seit #815 steht
+  // die Terminfarbe in resolveEventColor VORN, womit der Hinweis unwahr wurde -
+  // die Sperre nahm dem Nutzer eine Wahl ab, um ein Versprechen zu halten, das
+  // der Code nicht mehr gab (#856). Sie ist deshalb weg und bleibt weg.
+  //
+  // Seit #891 ist die Aussage von damals wieder erreichbar, nur als WAHL statt
+  // als Sperre: der Erben-Swatch traegt sie, und wer stattdessen eine Farbe
+  // waehlt, behaelt sie. Wer der Termin ist, sagt weiterhin der Avatar-Stack.
+
+  // Leerstring = der Erben-Swatch (der Wert im Markup, colorPickerHtml). Ein
+  // neuer Termin startet dort, und ein bestehender ohne eigene Farbe steht dort
+  // ebenfalls - beides ist seit #891 ein ausdrueckbarer Zustand und nicht mehr
+  // der Palettenerste als Notloesung.
+  // Farbwahl: Auswahl, ARIA, Pfeiltasten und "Eigene" bringt der Baustein mit.
+  wireColorPicker(panel);
+
+  // Ganztägig-Toggle
+  const alldayCheck = panel.querySelector('#modal-allday');
+  const timeFields  = panel.querySelector('#time-fields');
+  const alldayFields = panel.querySelector('#allday-fields');
+  alldayCheck.addEventListener('change', () => {
+    if (alldayCheck.checked) { timeFields.style.display = 'none'; alldayFields.style.display = ''; }
+    else                      { timeFields.style.display = '';     alldayFields.style.display = 'none'; }
+    recurrenceBinding.refreshStartDate();
+  });
+  if (isEdit && event?.all_day) { timeFields.style.display = 'none'; alldayFields.style.display = ''; }
+
+  const iconInput = panel.querySelector('#modal-icon');
+  const iconTrigger = panel.querySelector('#modal-icon-trigger');
+  const selectIcon = (icon) => {
+    const nextIcon = eventIconName(icon);
+    if (iconInput) iconInput.value = nextIcon;
+    if (iconTrigger) {
+      iconTrigger.dataset.icon = nextIcon;
+      iconTrigger.replaceChildren(eventIconElement(nextIcon, 'event-icon-picker__trigger-icon'));
+    }
+    if (window.lucide) lucide.createIcons({ el: iconTrigger });
+  };
+
+  iconTrigger?.addEventListener('click', () => {
+    iconTrigger.setAttribute('aria-expanded', 'true');
+    openIconPickerDialog(iconInput?.value || 'calendar', (icon) => {
+      selectIcon(icon);
+      iconTrigger?.setAttribute('aria-expanded', 'false');
+      iconTrigger?.focus();
+    }, () => {
+      iconTrigger?.setAttribute('aria-expanded', 'false');
+      iconTrigger?.focus();
+    });
+  });
+
+  const attachmentInput = panel.querySelector('#modal-attachment');
+  const selectedAttachment = panel.querySelector('#modal-selected-attachment');
+  const attachmentPreview = panel.querySelector('#modal-attachment-preview');
+  const removeAttachment = panel.querySelector('#modal-remove-attachment');
+  const attachmentState = {
+    name: event?.attachment_name || null,
+    mime: event?.attachment_mime || null,
+    size: event?.attachment_size || null,
+    changed: false,
+    removed: false,
+  };
+
+  // Der Entfernen-Knopf folgt dem Zustand auch ohne Ablage (Stufe `read`): nach
+  // dem Entfernen blieb er dort sonst allein stehen, weil die Funktion vor ihm
+  // zurueckkehrte.
+  const syncSelectedAttachment = () => {
+    if (removeAttachment) removeAttachment.hidden = !hasCurrentAttachment(attachmentState, event);
+    if (!selectedAttachment) return;
+    selectedAttachment.hidden = !attachmentState.name;
+    selectedAttachment.textContent = attachmentState.name ? selectedAttachmentLabel(attachmentState.name) : '';
+  };
+
+  const syncAttachmentSelection = () => {
+    if (!selectedAttachment) return;
+    const file = attachmentInput.files?.[0];
+    if (file) {
+      attachmentState.name = file.name;
+      attachmentState.mime = file.type || 'application/octet-stream';
+      attachmentState.size = file.size;
+      attachmentState.changed = true;
+      attachmentState.removed = false;
+      selectedAttachment.hidden = false;
+      selectedAttachment.textContent = selectedAttachmentLabel(file.name);
+      if (removeAttachment) removeAttachment.hidden = false;
+      if (attachmentPreview) {
+        attachmentPreview.replaceChildren();
+        attachmentPreview.hidden = true;
+      }
+      return;
+    }
+    syncSelectedAttachment();
+  };
+
+  attachmentInput?.addEventListener('change', syncAttachmentSelection);
+  removeAttachment?.addEventListener('click', () => {
+    if (attachmentInput) attachmentInput.value = '';
+    attachmentState.name = null;
+    attachmentState.mime = null;
+    attachmentState.size = null;
+    attachmentState.changed = true;
+    attachmentState.removed = true;
+    if (attachmentPreview) {
+      attachmentPreview.replaceChildren();
+      attachmentPreview.hidden = true;
+    }
+    syncSelectedAttachment();
+  });
+
+  const attachmentDropzone = panel.querySelector('#modal-attachment-dropzone');
+  holdDocumentAttachStyle(attachmentDropzone);
+  if (attachmentDropzone && attachmentInput) {
+    ['dragenter', 'dragover'].forEach((eventName) => {
+      attachmentDropzone.addEventListener(eventName, (dropEvent) => {
+        dropEvent.preventDefault();
+        attachmentDropzone.classList.add('document-dropzone--active');
+      });
+    });
+    ['dragleave', 'drop'].forEach((eventName) => {
+      attachmentDropzone.addEventListener(eventName, (dropEvent) => {
+        dropEvent.preventDefault();
+        attachmentDropzone.classList.remove('document-dropzone--active');
+      });
+    });
+    attachmentDropzone.addEventListener('drop', (dropEvent) => {
+      const file = dropEvent.dataTransfer?.files?.[0];
+      if (!file) return;
+      const transfer = new DataTransfer();
+      transfer.items.add(file);
+      attachmentInput.files = transfer.files;
+      syncAttachmentSelection();
+    });
+  }
+
+  syncSelectedAttachment();
+
+  // Erinnerungen: Toggle blendet die Zeilenliste ein/aus; „Hinzufügen" und
+  // „Entfernen" verwalten mehrere Erinnerungen je Termin (#436). Der Termin
+  // reist mit, weil eine Zeile nach dem Beginn gegen dessen Anker neu bewertet
+  // wird, sobald jemand den Beginn verschiebt (#1260).
+  wireReminderRows(panel, { event });
+
+  // Populate the local calendar destination when several calendars exist.
+  populateLocalCalendarSelect(panel.querySelector('#event-local-calendar'), event);
+  wireLocalCalendarUploadHint(panel);
+
+  // Load unified sync targets (Google + CalDAV)
+  const syncTargetSelect = panel.querySelector('#event-sync-target');
+  if (syncTargetSelect) {
+    // Outlook ist der einzige One-way-Push: Aenderungen in Outlook werden beim
+    // naechsten Sync ueberschrieben. Der Hinweis gehoert an die Stelle der
+    // Zielwahl, nicht nur in die Sync-Einstellungen. Erst nach loadSyncTargets
+    // pruefen - die Vorauswahl eines bestehenden Outlook-Ziels setzt das select
+    // asynchron.
+    const outlookHint = panel.querySelector('#event-sync-target-outlook-hint');
+    const syncOutlookHint = () => {
+      if (outlookHint) outlookHint.hidden = !syncTargetSelect.value.startsWith('outlook:');
+      const localSelect = panel.querySelector('#event-local-calendar');
+      if (localSelect) {
+        localSelect.disabled = /^(google|caldav):/.test(syncTargetSelect.value);
+        localSelect.closest('.form-group').hidden = localSelect.disabled;
+      }
+      // Ohne Kalenderwahl haengt die iCloud-Zeile am Ziel (#1927).
+      if (!localSelect) syncLocalCalendarUploadHint(panel);
+    };
+
+    // DAS ZIEL FOLGT DER ZUWEISUNG (#1060) - nur beim Anlegen, und nur bis jemand
+    // selbst ein Ziel waehlt. Rangfolge: die eigene Wahl im Dialog, dann der
+    // Kalender, der die EINE zugewiesene Person als Standard nennt, dann der
+    // eigene Standard des Autors (#620). Ein bestehender Termin zieht nie von
+    // selbst um: das Verschieben zwischen Kalendern ist ein Vorgang
+    // (`outbound_move_to`, #593), keine Feldaenderung.
+    const mehrdeutigHint = panel.querySelector('#event-sync-target-assignee-hint');
+    // Mehrere Zugewiesene waehlen ebenfalls nichts, und der Termin geht an den
+    // eigenen Standard. Das geschah still, obwohl der CHANGELOG zu #1060 sagt,
+    // der Dialog sage es (#1332). Der Hinweis nennt, was stattdessen gilt.
+    const mehrerePersonenHint = panel.querySelector('#event-sync-target-several-hint');
+    let zielVonHand = false;
+    let ziele = null;
+    const zielNachZuweisung = () => {
+      if (mode !== 'create' || zielVonHand || !ziele) return;
+      const { value, ambiguous, severalAssignees } = assigneeSyncTarget(ziele, getSelectedUserIds(panel, 'cal_assigned'));
+      if (mehrdeutigHint) {
+        mehrdeutigHint.hidden = !ambiguous;
+        // Die Zielwahl steht unter „Weitere Einstellungen", und das ist beim
+        // Anlegen zu. Ein Hinweis in einem geschlossenen <details> sagt
+        // niemandem etwas - dabei ist er die ganze Antwort darauf, warum hier
+        // nicht geraten wird (Review zu #1125). Aufklappen, nie zuklappen: was
+        // jemand selbst geoeffnet hat, bleibt offen.
+        if (ambiguous) mehrdeutigHint.closest('details')?.setAttribute('open', '');
+      }
+      const angeboten = Boolean(value) && Array.from(syncTargetSelect.options).some((o) => o.value === value);
+      if (angeboten) {
+        syncTargetSelect.value = value;
+      } else {
+        syncTargetSelect.value = '';
+        applyDefaultSyncTarget(syncTargetSelect);
+      }
+      if (mehrerePersonenHint) {
+        mehrerePersonenHint.hidden = !severalAssignees;
+        if (severalAssignees) {
+          // Erst nach dem Rueckfall lesen: genannt wird das Ziel, das WIRKLICH
+          // eingestellt ist - der eigene Standard, oder „Nur lokal speichern",
+          // wenn der nicht (mehr) angeboten wird. Der Kalendername kommt vom
+          // Anbieter, deshalb textContent.
+          const gilt = Array.from(syncTargetSelect.options).find((o) => o.value === syncTargetSelect.value);
+          mehrerePersonenHint.textContent = t('calendar.syncTargetNoCalendarForPeople', { target: gilt?.textContent ?? '' });
+          mehrerePersonenHint.closest('details')?.setAttribute('open', '');
+        }
+      }
+      syncOutlookHint();
+    };
+    syncTargetSelect.addEventListener('change', () => {
+      // Ein programmatisch gesetzter Wert feuert kein change - das hier ist die Hand.
+      zielVonHand = true;
+      if (mehrdeutigHint) mehrdeutigHint.hidden = true;
+      if (mehrerePersonenHint) mehrerePersonenHint.hidden = true;
+      syncOutlookHint();
+    });
+    // Einen Tick spaeter lesen: bindUserMultiSelect raeumt "Niemand" im selben change ab.
+    panel.querySelector('.user-ms[data-ms-name="cal_assigned"]')
+      ?.addEventListener('change', () => setTimeout(zielNachZuweisung, 0));
+    loadSyncTargets(syncTargetSelect, event).then((geladen) => {
+      ziele = geladen ?? null;
+      zielNachZuweisung();
+      syncOutlookHint();
+      // Das Laden stellt das bestehende Ziel erst jetzt ein (auch ueber eine
+      // Wahl hinweg, die schneller war). Das ist der Ausgangsstand, keine
+      // Aenderung (#1284).
+      rememberEventFormField(panel, syncTargetSelect);
+    });
+  }
+
+  // Enddatum dem Startdatum nachführen, damit das Verschieben des Starts
+  // das Ende nicht davor zurücklässt (Dauer bleibt erhalten).
+  const wireDateFollow = (startSel, endSel) => {
+    const startEl = panel.querySelector(startSel);
+    const endEl   = panel.querySelector(endSel);
+    if (!startEl || !endEl) return;
+    let prevStart = startEl.value;
+    startEl.addEventListener('change', () => {
+      if (isDateInputValid(startEl.value) && isDateInputValid(endEl.value)) {
+        const oldKey = parseDateInput(prevStart);
+        const newKey = parseDateInput(startEl.value);
+        const endKey = parseDateInput(endEl.value);
+        if (oldKey && newKey && endKey) {
+          endEl.value = formatDateInput(shiftEndDateKey(oldKey, newKey, endKey));
+        }
+      }
+      prevStart = startEl.value;
+    });
+  };
+  wireDateFollow('#modal-start-date', '#modal-end-date');
+  wireDateFollow('#modal-allday-start', '#modal-allday-end');
+  panel.querySelector('#modal-start-date')?.addEventListener('change', recurrenceBinding.refreshStartDate);
+  panel.querySelector('#modal-allday-start')?.addEventListener('change', recurrenceBinding.refreshStartDate);
+
+  // Dynamische Termindauer (#441): das Ende folgt dem Start um die gemerkte
+  // Dauer. Ändert der Nutzer das Ende, wird die neue Dauer übernommen und bei
+  // der nächsten Start-Änderung angewendet. Nur für Zeit-Termine.
+  wireDurationMemory(panel);
+
+  panel.querySelector('#modal-cancel').addEventListener('click', closeModal);
+
+  panel.querySelector('#modal-delete')?.addEventListener('click', async () => {
+    closeModal({ force: true });
+    await requestDeleteEvent(event);
+    refocusAfterRender();
+  });
+
+  panel.querySelector('#modal-save').addEventListener('click', () => saveEvent(panel, mode, event, reminder, attachmentState));
+  // Pflichtfelder melden sich beim Verlassen inline statt erst beim
+  // Speichern als ortloser Toast (Critique P1).
+  wireBlurValidation(panel);
+  if (window.lucide) lucide.createIcons({ el: panel });
+  // Der Ausgangsstand, gegen den das Speichern eines Serientermins prueft, ob
+  // es ueberhaupt etwas zu fragen gibt (#1284). Als Letztes: alles darueber
+  // darf noch Werte setzen, die zum Ausgangsstand gehoeren.
+  eventFormBaselines.set(panel, readEventFormState(panel));
+  eventTimeBaselines.set(panel, eventTimesFromForm(panel));
+}
+
+/**
+ * Verdrahtet die dynamische Termindauer (#441) im Event-Modal.
+ * - Start-Zeit ändern → Ende = Start + gemerkte Dauer (mit Datums-Übertrag).
+ * - Ende-Zeit ändern → gemerkte Dauer = Ende − Start (nur wenn positiv).
+ * Wirkt nur auf die Zeit-Felder; „Ganztägig" bleibt unberührt.
+ */
+function wireDurationMemory(panel) {
+  const startDateEl = panel.querySelector('#modal-start-date');
+  const startTimeEl = panel.querySelector('#modal-start-time');
+  const endDateEl   = panel.querySelector('#modal-end-date');
+  const endTimeEl   = panel.querySelector('#modal-end-time');
+  if (!startDateEl || !startTimeEl || !endDateEl || !endTimeEl) return;
+
+  const daysBetween = (fromKey, toKey) =>
+    Math.round((new Date(toKey + 'T00:00:00') - new Date(fromKey + 'T00:00:00')) / 86400000);
+
+  const readDuration = () => {
+    const sd = parseDateInput(startDateEl.value);
+    const st = parseTimeInput(startTimeEl.value);
+    const ed = parseDateInput(endDateEl.value);
+    const et = parseTimeInput(endTimeEl.value);
+    if (!sd || !st || !ed || !et) return null;
+    const diff = daysBetween(sd, ed) * 1440 + (timeToMinutes(et) - timeToMinutes(st));
+    return diff > 0 ? diff : null;
+  };
+
+  // Init: bereits gesetzte Dauer übernehmen, sonst Präferenz-Default.
+  let durationMin = readDuration() ?? (state.defaultDuration || 60);
+
+  startTimeEl.addEventListener('change', () => {
+    const sd = parseDateInput(startDateEl.value);
+    const st = parseTimeInput(startTimeEl.value);
+    if (!sd || !st) return;
+    const next = addDurationToDateTime(sd, st, durationMin);
+    endTimeEl.value = formatTimeInput(next.time);
+    if (isDateInputValid(endDateEl.value)) endDateEl.value = formatDateInput(next.date);
+  });
+
+  endTimeEl.addEventListener('change', () => {
+    const dur = readDuration();
+    if (dur) durationMin = dur;
+  });
+}
+
+// Neue Termine ohne explizite Uhrzeit starten heute zur nächsten halben
+// Stunde: der starre 09:00-Default legte den Start nachmittags in die
+// Vergangenheit (Audit A1-18). Andere Tage behalten 09:00 als neutralen
+// Start; kippt die Rundung über Mitternacht, ebenfalls.
+function defaultNewEventTime(dateStr) {
+  if (dateStr !== state.today) return '09:00';
+  // Auf die naechste halbe Stunde aufrunden - auf den Feldern der Haushaltszone
+  // statt auf einem Date, damit der Vorschlag zu der Uhr passt, die daneben im
+  // Raster steht. Kippt die Rundung ueber Mitternacht, bleibt es bei 09:00.
+  const { hour, minute } = nowFields();
+  const rounded = minute <= 30 ? { hour, minute: 30 } : { hour: hour + 1, minute: 0 };
+  if (rounded.hour > 23) return '09:00';
+  return `${pad(rounded.hour)}:${pad(rounded.minute)}`;
+}
+
+/**
+ * Das Anhangsfeld im Termin-Dialog. Ein Anhang ist ein Dokument im
+ * Dokumente-Modul, das Hochladen also eine ausdrueckliche Uebertragung dorthin
+ * (docs/DECISIONS.md, Eintrag 10): die Ablage steht nur, wer dort schreiben darf
+ * - der Server verlangt dasselbe (`attachmentUploadRefused()`). Die drei Stufen
+ * wie in components/document-attach.js:
+ *   - `write`: Ablage, Vorschau, Entfernen;
+ *   - `read`: keine Ablage, ein sichtbarer Anhang bleibt mit Vorschau und
+ *     Entfernen (das Loesen legt nichts im Dokumente-Modul an);
+ *   - `none`: nichts - der Server nennt den Anhang dann gar nicht (#1358).
+ */
+function eventAttachmentFieldHtml(event) {
+  const access = pathAccess('/documents');
+  if (access === 'none') return '';
+  // Ein Anhang, dessen Dokument dieser Betrachter nicht sieht (#1358): der
+  // Server sagt nur `attachment_locked`, nichts ueber das Dokument. Stehen
+  // bleibt ein klarer Zustand - ohne Ablage und ohne Entfernen, denn beides
+  // wuerde der Server abweisen, und ein Ersetzen loeste den Anhang ab.
+  if (event?.attachment_locked === true) {
+    return `
+    <div class="form-group">
+      <span class="form-label">${t('calendar.attachmentLabel')}</span>
+      <p class="form-hint" id="modal-attachment-locked">${esc(t('documentAttach.lockedPrivate'))}</p>
+    </div>`;
+  }
+  const shown = hasAttachment(event);
+  if (access !== 'write') {
+    if (!shown) return '';
+    return `
+    <div class="form-group">
+      <span class="form-label">${t('calendar.attachmentLabel')}</span>
+      <div class="event-attachment-preview" id="modal-attachment-preview">
+        ${attachmentPreviewHtml(event)}
+      </div>
+      <button class="btn btn--secondary" id="modal-remove-attachment" type="button">${t('calendar.attachmentRemove')}</button>
+    </div>`;
+  }
+  return `
+    <div class="form-group">
+      <label class="form-label" for="modal-attachment">${t('calendar.attachmentLabel')}</label>
+      <p class="document-storage-target">
+        <i data-lucide="${state.documentUploadBackend === 'webdav' ? 'cloud' : state.documentUploadBackend === 'local_folder' ? 'folder' : 'database'}" aria-hidden="true"></i>
+        <span>${t('documents.activeUploadTarget', {
+          target: state.documentUploadBackend === 'webdav'
+            ? t('documents.storageWebdav')
+            : state.documentUploadBackend === 'local_folder'
+              ? t('documents.storageLocalFolder')
+              : t('documents.storageLocal'),
+        })}</span>
+      </p>
+      <label class="document-dropzone" id="modal-attachment-dropzone" for="modal-attachment">
+        <input class="sr-only" id="modal-attachment" type="file" accept="image/png,image/jpeg,image/webp,image/gif,application/pdf,text/plain,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet">
+        <span class="document-dropzone__icon">
+          <i data-lucide="file-up" aria-hidden="true"></i>
+        </span>
+        <span class="document-dropzone__title"><span class="u-pointer-only">${t('documents.dropzoneTitle')}</span><span class="u-touch-only">${t('documents.dropzoneTitleTouch')}</span></span>
+        <span class="document-dropzone__file" id="modal-selected-attachment" ${event?.attachment_name ? '' : 'hidden'}>
+          ${event?.attachment_name ? esc(selectedAttachmentLabel(event.attachment_name)) : ''}
+        </span>
+      </label>
+      <p class="form-hint">${t('calendar.attachmentHint')}</p>
+      <div class="event-attachment-preview" id="modal-attachment-preview" ${shown ? '' : 'hidden'}>
+        ${shown ? attachmentPreviewHtml(event) : ''}
+      </div>
+      <button class="btn btn--secondary" id="modal-remove-attachment" type="button"
+              ${shown ? '' : 'hidden'}>${t('calendar.attachmentRemove')}</button>
+    </div>`;
+}
+
+/**
+ * Was hinter „Weitere Einstellungen" im Termin-Dialog liegt, als eine Zeile
+ * („Sichtbarkeit, Stichtage, Farbe, Icon, Sync-Ziel und Anhang"). Aus den
+ * Beschriftungen der Felder selbst, und nur die, die der Dialog wirklich
+ * zeigt: die Sichtbarkeit fehlt, wo niemand sonst den Kalender liest, der
+ * Anhang, wo das Dokumente-Modul zu ist.
+ */
+export function eventAdvancedTopics({ visibilityOffered = true, attachment = true } = {}) {
+  const topics = [
+    t('calendar.descriptionLabel'),
+    visibilityOffered ? t('common.visibility.label') : null,
+    t('dashboard.countdownTitle'),
+    t('calendar.colorLabel'),
+    t('calendar.iconLabel'),
+    t('calendar.syncTargetLabel'),
+    attachment ? t('calendar.attachmentLabel') : null,
+  ].filter(Boolean);
+  try {
+    return new Intl.ListFormat(getLocale(), { style: 'long', type: 'conjunction' }).format(topics);
+  } catch {
+    return topics.join(', ');
+  }
+}
+
+export function buildEventModalContent({ mode, event, date, reminder = null, time = null }) {
+  const isEdit = mode === 'edit';
+  const today  = date || state.today;
+
+  const startDate = isEdit ? localDate(event.start_datetime) : today;
+  const startTime = isEdit && event.start_datetime.length > 10
+    ? localTime(event.start_datetime) : (time ?? defaultNewEventTime(today));
+  // Standard-Termindauer aus den Präferenzen: neue Termine erhalten ein Ende,
+  // das um die konfigurierte Dauer nach dem Start liegt (#441).
+  const durationMin = state.defaultDuration || 60;
+  const derivedEnd  = addDurationToDateTime(startDate, startTime, durationMin);
+  const endDate   = isEdit && event.end_datetime ? localDate(event.end_datetime) : derivedEnd.date;
+  const endTime   = isEdit && event.end_datetime && event.end_datetime.length > 10
+    ? localTime(event.end_datetime)
+    : derivedEnd.time;
+  const selectedIcon = eventIconName(isEdit ? event.icon : 'calendar');
+
+  // Neue Termine: optional den aktuellen Nutzer vorbelegen (#498).
+  const selectedUserIds = isEdit
+    ? (event.assigned_users?.map((u) => u.id) ?? (event.assigned_to ? [event.assigned_to] : []))
+    : (state.defaultAssignMe && state.currentUserId != null ? [state.currentUserId] : []);
+  const visibility = (isEdit ? event.visibility : null) || 'all';
+
+  // WAS OFT GEBRAUCHT WIRD, STEHT OBEN (Critique 2026-09-24, P2). Die
+  // Reihenfolge folgt der Haeufigkeit: Titel, Wann, Wer, Wiederholung,
+  // Erinnerung, Ort, Beschreibung. Sichtbarkeit, Stichtag, Farbe, Icon,
+  // Sync-Ziel und Anhang sind Entscheidungen fuer wenige Termine - sie standen
+  // vorher VOR Wiederholung und Erinnerung, und der Dialog war mobil drei
+  // Bildschirme lang (1559px bei 523 sichtbar, 23 sichtbare Eingaben).
+  //
+  // Beim Bearbeiten geht „Weitere Einstellungen" auf, sobald darin etwas steht,
+  // das der Termin sonst nirgends zeigt: eine eingeschraenkte Sichtbarkeit,
+  // der Stichtag, ein Anhang. Farbe und Icon traegt der Termin im Raster
+  // selbst, dafuer muss niemand aufklappen.
+  const visibilityOffered = state.users.length > 1 || othersCanRead('calendar');
+  const attachmentHtml = eventAttachmentFieldHtml(isEdit ? event : null);
+  const advancedFieldsOpen = isEdit && (
+    Boolean(event.description?.trim())
+    || (visibilityOffered && visibility !== 'all')
+    || !!event.countdown
+    || hasAttachment(event)
+    || event.attachment_locked === true
+  );
+  // Der Aufklapper nennt, was hinter ihm liegt - sonst faende den Stichtag
+  // nur, wer schon weiss, dass es ihn gibt (#647). Aus denselben Beschriftungen
+  // wie die Felder, damit Liste und Inhalt nicht auseinanderlaufen.
+  const advancedTopics = eventAdvancedTopics({ visibilityOffered, attachment: Boolean(attachmentHtml) });
+
+  // DIE BESCHREIBUNG STEHT HINTER DEM AUFKLAPPER (R19, Critique 2026-10-16:
+  // der Dialog war mobil 1,6 Bildschirme lang). Notizen sind am Termin das
+  // Seltenste der sichtbaren Felder - Apple Kalender stellt sie ans Ende. Ein
+  // Termin MIT Beschreibung oeffnet den Aufklapper (advancedFieldsOpen).
+  const advancedFieldsHtml = `
+    <div class="form-group">
+      <label class="form-label" for="modal-description">${t('calendar.descriptionLabel')}</label>
+      <textarea class="form-input" id="modal-description" rows="2"
+                placeholder="${t('calendar.descriptionPlaceholder')}">${esc(isEdit && event.description ? event.description : '')}</textarea>
+    </div>
+
+    <!-- Verborgen, nicht entfernt: der Speicherpfad liest
+         "#modal-visibility?.value || 'all'". Ohne den Knoten machte jedes
+         Speichern einen privaten Termin fuer alle sichtbar, sobald die Liste
+         hoechstens ein Mitglied hat - ein Haushalt aus einer Person und einer
+         Haushaltshilfe genauso. Das Aufgabenformular macht es ebenso.
+         Sichtbar bleibt es, solange ein anderes Konto den Kalender lesen kann -
+         auch Hauspersonal mit Zugriff: sonst bliebe jeder neue Termin bei
+         "alle" und waere fuer genau dieses Konto lesbar. -->
+    <div class="form-group"${visibilityOffered ? '' : ' hidden'}>
+      <label class="form-label" for="modal-visibility">${t('common.visibility.label')}</label>
+      <select class="input" id="modal-visibility" name="visibility">
+        <option value="all"       ${visibility === 'all'       ? 'selected' : ''}>${t('common.visibility.all')}</option>
+        <option value="assignees" ${visibility === 'assignees' ? 'selected' : ''}>${t('common.visibility.assignees')}</option>
+        <option value="private"   ${visibility === 'private'   ? 'selected' : ''}>${t('common.visibility.private')}</option>
+      </select>
+      <p class="form-hint">${t('common.visibility.hint')}</p>
+      <p class="form-hint field-hint--warn" id="modal-visibility-warning" role="status" hidden><i data-lucide="alert-triangle" aria-hidden="true"></i><span>${t('common.visibility.assigneesNobodyHint')}</span></p>
+      <p class="form-hint field-hint--warn" id="modal-visibility-private-warning" role="status" hidden><i data-lucide="alert-triangle" aria-hidden="true"></i><span>${t('common.visibility.privateAssignedHint')}</span></p>
+    </div>
+
+    <!-- #647: der Schalter, den @Kyrodan beschrieben hat - „einen Termin als
+         Countdown markieren" statt eines zweiten Systems daneben. Er steht
+         seit der Critique 2026-09-24 hier und nicht mehr im Hauptbereich: der
+         Aufklapper nennt ihn in seiner Zeile (eventAdvancedTopics), damit er
+         trotzdem gefunden wird, ohne dass jeder Termin ihn vor Wiederholung
+         und Erinnerung vorgelegt bekommt. -->
+    <div class="form-group">
+      ${formSwitchRowHtml({
+        label: t('calendar.countdownToggle'), checked: Boolean(isEdit && event.countdown),
+        hint: t('calendar.countdownHint'), hintId: 'modal-countdown-hint', attrs: { id: 'modal-countdown' },
+      })}
+    </div>
+
+    <div class="form-group">
+      <label class="form-label" id="event-color-label">${t('calendar.colorLabel')}</label>
+      <!-- DER EINE FARBWAEHLER (R24, E6; utils/color-picker.js): vorn der
+           Erben-Swatch - er ist der Standard, ein Termin ohne eigene Farbe
+           traegt die der zugewiesenen Person (#891), seine Optik kommt aus
+           calendar.css -, dann die Terminpalette mit einer fremden Farbe des
+           Termins (pickerColors, #856), dahinter "Eigene". -->
+      <div id="event-color-picker">
+        ${colorPickerHtml({
+          id: 'modal-color',
+          value: isEdit ? (event?.color || COLOR_INHERIT) : COLOR_INHERIT,
+          labelledBy: 'event-color-label',
+          options: [
+            { value: COLOR_INHERIT, paint: '', label: t('calendar.colorInherit'), title: t('calendar.colorInheritHint'), className: 'color-swatch--inherit' },
+            ...pickerColors(isEdit ? event : null).map((c) => ({ value: c, label: EVENT_COLOR_NAMES()[c] ?? t('calendar.colorCurrent') })),
+          ],
+        })}
+      </div>
+    </div>
+
+    <div class="form-group event-icon-picker">
+      <label class="form-label" for="modal-icon-trigger">${t('calendar.iconLabel')}</label>
+      <input type="hidden" id="modal-icon" value="${selectedIcon}">
+      <button type="button"
+              class="event-icon-picker__trigger"
+              id="modal-icon-trigger"
+              data-icon="${selectedIcon}"
+              aria-haspopup="true"
+              aria-expanded="false"
+              aria-label="${t('calendar.iconLabel')}">
+        ${eventIconHtml(selectedIcon, 'event-icon-picker__trigger-icon')}
+      </button>
+    </div>
+
+    <div class="form-group">
+      <label class="form-label" for="event-sync-target">${t('calendar.syncTargetLabel')}</label>
+      <select class="form-input" id="event-sync-target">
+        <option value="">${t('calendar.syncTargetLocal')}</option>
+      </select>
+      <small class="form-hint">${t('calendar.syncTargetHint')}</small>
+      <small class="form-hint" id="event-sync-target-outlook-hint" hidden>${t('settings.outlookPushHint')}</small>
+      <small class="form-hint" id="event-sync-target-assignee-hint" hidden>${t('calendar.syncTargetAssigneeAmbiguous')}</small>
+      <small class="form-hint" id="event-sync-target-several-hint" hidden></small>
+    </div>
+
+    ${attachmentHtml}`;
+
+  // Von und Bis sind je EINE Zeile: Datum und Uhrzeit nebeneinander unter
+  // einer Beschriftung. Vorher trug jedes der vier Felder ein eigenes Label
+  // (Startdatum, Startzeit, Enddatum, Endzeit), und mobil stand jedes auf
+  // einer eigenen Zeile - vier Zeilen fuer zwei Zeitpunkte. Das Datumsfeld
+  // heisst wie seine Zeile („Von"), damit der sichtbare Name im zugaenglichen
+  // steckt; das Zeitfeld bringt seinen eigenen Namen mit (`label`).
+  return `
+    <div class="cal-event-form">
+    <div class="form-group">
+      <label class="form-label" for="modal-title">${t('calendar.titleLabel')}${REQUIRED_MARK}</label>
+      <input type="text" class="form-input" id="modal-title" required
+             placeholder="${t('calendar.titlePlaceholder')}" value="${esc(isEdit ? event.title : '')}">
+    </div>
+
+    ${state.localCalendars.length > 1 && (!isEdit || event.local_calendar_id) ? `<div class="form-group">
+      <label class="form-label" for="event-local-calendar">${t('calendar.localCalendarLabel')}</label>
+      <select class="form-input" id="event-local-calendar"></select>
+      <p class="form-hint" id="event-local-calendar-upload-hint" hidden>${t('calendar.localCalendarUploadsHint')}</p>
+    </div>` : ''}
+
+    <div class="form-group">
+      ${formSwitchRowHtml({ label: t('calendar.allDayToggle'), checked: Boolean(isEdit && event.all_day), attrs: { id: 'modal-allday' } })}
+    </div>
+
+    <div class="cal-when" id="time-fields">
+      <label class="form-label cal-when__label" for="modal-start-date">${t('calendar.fromLabel')}</label>
+      <yuvomi-datepicker type="date" id="modal-start-date" value="${esc(formatDateInput(startDate))}"></yuvomi-datepicker>
+      <yuvomi-datepicker type="time" id="modal-start-time" value="${esc(formatTimeInput(startTime))}" label="${esc(t('calendar.startTimeLabel'))}"></yuvomi-datepicker>
+      <label class="form-label cal-when__label" for="modal-end-date">${t('calendar.toLabel')}</label>
+      <yuvomi-datepicker type="date" id="modal-end-date" value="${esc(formatDateInput(endDate))}"></yuvomi-datepicker>
+      <yuvomi-datepicker type="time" id="modal-end-time" value="${esc(formatTimeInput(endTime))}" label="${esc(t('calendar.endTimeLabel'))}"></yuvomi-datepicker>
+    </div>
+
+    <div class="cal-when cal-when--dates" id="allday-fields" style="display:none;">
+      <label class="form-label cal-when__label" for="modal-allday-start">${t('calendar.fromLabel')}</label>
+      <yuvomi-datepicker type="date" id="modal-allday-start" value="${esc(formatDateInput(startDate))}"></yuvomi-datepicker>
+      <label class="form-label cal-when__label" for="modal-allday-end">${t('calendar.toLabel')}</label>
+      <yuvomi-datepicker type="date" id="modal-allday-end" value="${esc(formatDateInput(endDate))}"></yuvomi-datepicker>
+    </div>
+    ${state.localCalendars.length === 1 && (!isEdit || landsInLocalCalendar(event))
+      ? `<p class="form-hint" id="event-local-calendar-upload-hint" hidden>${t('calendar.localCalendarUploadsHint')}</p>` : ''}
+
+    <div class="form-group">
+      ${renderUserMultiSelect(withChosenPeople(state.users, isEdit ? event.assigned_users : []), selectedUserIds, 'cal_assigned', 'calendar.assignedLabel')}
+    </div>
+
+    ${renderRRuleFields('event', isEdit ? event.recurrence_rule : null, {
+      allowCount: true,
+      expandsFromStart: true,
+      // Kanonischer Datums-Key aus dem Kalenderzustand. Das Widget formatiert
+      // ihn nur; es kennt weder die Zeit- noch die Ganztags-Feldnamen.
+      startDate,
+      // Ein UNTIL mit Uhrzeit endet am Ortstag der Serie, so wie der Server es
+      // liest (#1974) - dafuer braucht das Formular ihre Zone und ihren Start.
+      seriesZone: isEdit ? event.tzid : null,
+      seriesStart: isEdit ? event.start_datetime : null,
+    })}
+
+    ${isEdit && requiresWholeSeriesConfirmation(event) ? `
+      <p class="form-hint field-hint--warn" id="modal-whole-series-only" role="status">
+        <i data-lucide="alert-triangle" aria-hidden="true"></i>
+        <span>${t('calendar.wholeSeriesOnlyNotice')}</span>
+      </p>` : ''}
+
+    ${renderCalendarReminderSection(reminder, event, isEdit ? [] : state.defaultReminders)}
+
+    <div class="form-group">
+      <label class="form-label" for="modal-location">${t('calendar.locationLabel')}</label>
+      <input type="text" class="form-input" id="modal-location"
+             placeholder="${t('calendar.locationPlaceholder')}" value="${esc(isEdit && event.location ? event.location : '')}">
+    </div>
+
+    ${advancedSection(advancedFieldsHtml, { open: advancedFieldsOpen, hint: advancedTopics })}
+    </div>
+
+    <div class="modal-panel__footer modal-panel__footer--plain">
+      ${isEdit ? `<button class="btn btn--danger-outline" id="modal-delete">
+        <i data-lucide="trash-2" class="icon-md" aria-hidden="true"></i>${t('common.delete')}
+      </button>` : '<div></div>'}
+      <div class="modal-panel__footer-group">
+        <button type="button" class="btn btn--secondary" id="modal-cancel">${t('common.cancel')}</button>
+        <button class="btn btn--primary" id="modal-save">${isEdit ? t('common.save') : t('common.add')}</button>
+      </div>
+    </div>`;
+}

@@ -2415,7 +2415,7 @@ function reminderRemindAtFromForm(form, { dueDate, dueTime = null } = {}) {
 // --------------------------------------------------------
 
 // Zwei Hinweise an der Sichtbarkeit, beide warnen nur und aendern nichts
-// (dieselbe Regel wie im Termin-Dialog, pages/calendar.js):
+// (dieselbe Regel wie im Termin-Dialog, pages/calendar/):
 // - „Nur Zugewiesene" ohne Person: dann sieht faktisch nur der Ersteller den
 //   Eintrag (#474 Guard).
 // - „Nur ich" mit mindestens einer anderen Person als dem Ersteller: die Zugewiesenen sehen den Eintrag
