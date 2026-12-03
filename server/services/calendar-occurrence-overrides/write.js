@@ -371,6 +371,11 @@ function pruneInheritedRemindersToAssignments(database, eventId, userIds) {
  * Creates or updates one local replacement and its EXDATE in one transaction.
  * `changes` is already validated route data; omitted properties retain the
  * existing replacement value or continue inheriting from the master.
+ *
+ * Die Schritte in Reihenfolge: Slot laden, wirksamen Zustand bestimmen
+ * (Skalare, Zuweisungen, Anhang - `createAttachment()` laeuft erst nach den
+ * Zuweisungen), Feldliste bilden, Kindzeile schreiben, Erinnerungen ableiten,
+ * EXDATE setzen, Anhangsrechte nachziehen. Alles innerhalb einer Transaktion.
  */
 export function upsertOccurrenceOverride(database, {
   mayWidenAttachment = () => false,
@@ -385,242 +390,403 @@ export function upsertOccurrenceOverride(database, {
   reminderOffsets: requestedReminderOffsets,
 }) {
   return runTransaction(database, () => {
-    const master = loadSeriesForMutation(database, seriesId, actorId, isAdmin);
-    const slotZone = householdTimeZone(database);
-    const base = baseOccurrenceFor(master, recurrenceId, slotZone, { ambiguous: 'reject' });
-    // Geschrieben wird der exakte Schluessel (#2034); ein Einzelvorkommen in
-    // alter Form wird beim Speichern auf ihn umgeschrieben.
-    const forms = slotKeyForms(master, base, slotZone);
-    assertOccurrenceSlotCanBeMutated(database, master.id, forms);
-    const existing = findSlotChild(database, master.id, forms);
-    const dropSlotExceptions = () => {
-      database.prepare(`
-        DELETE FROM calendar_event_exceptions
-        WHERE event_id = ? AND exception_date = ?
-      `).run(master.id, forms.key);
-      // Die alte Ausnahme nur, wenn sie allein diesem Slot gehoerte - sonst
-      // blendete sie wie auf main auch den Nachbarn aus der Umstellungsnacht aus.
-      if (forms.legacyKey !== forms.key
-          && (forms.legacyExclusive || existing?.recurrence_id === forms.legacyKey)) {
-        database.prepare(`
-          DELETE FROM calendar_event_exceptions
-          WHERE event_id = ? AND exception_date = ?
-        `).run(master.id, forms.legacyKey);
-      }
-    };
-    const current = existing ? resolveOccurrence(database, existing, master) : base;
-    const existingFields = existing ? parseOverrideFields(existing.overridden_fields) : [];
-    const materialized = { ...current };
-    for (const field of SCALAR_OVERRIDE_FIELDS) {
-      if (Object.hasOwn(changes, field)) {
-        materialized[field] = normalizeScalar(field, changes[field]);
-      }
-    }
+    const slot = loadOverrideSlot(database, seriesId, recurrenceId, actorId, isAdmin);
+    const { master, base, forms, existing } = slot;
+    const materialized = materializeScalarChanges(slot.current, changes);
     assertValidEffectiveInterval(materialized);
-
-    const baseAssignments = canonicalIds(assignmentIds(database, master.id));
-    const currentAssignments = existingFields.includes('assignments')
-      ? canonicalIds(assignmentIds(database, existing.id))
-      : baseAssignments;
-    const requestedAssignments = assignments === undefined ? undefined : orderedIds(assignments);
-    const effectiveAssignments = assignments === undefined
-      ? currentAssignments
-      : requestedAssignments;
-    const basePrimary = assignmentPrimary(master, baseAssignments);
-    const currentPrimary = existingFields.includes('assignments')
-      ? assignmentPrimary(existing, currentAssignments)
-      : basePrimary;
-    const effectivePrimary = requestedAssignments === undefined
-      ? currentPrimary
-      : requestedAssignments[0] ?? null;
-
-    const baseAttachment = attachmentValues(master);
-    const currentAttachment = existingFields.includes('attachment')
-      ? attachmentValues(existing)
-      : baseAttachment;
-    const createdAttachment = typeof createAttachment === 'function'
-      ? createAttachment()
-      : attachment;
-    const effectiveAttachment = createdAttachment === undefined
-      ? currentAttachment
-      : attachmentValues(createdAttachment);
-
-    const remindersWereOwned = existingFields.includes('reminders');
-
-    const scalarDifferences = new Set(SCALAR_OVERRIDE_FIELDS.filter((field) =>
-      !sameScalar(materialized[field], base[field])
-    ));
-    const assignmentsDiffer = !sameNumberSet(
-      canonicalIds(effectiveAssignments),
-      baseAssignments,
-    ) || effectivePrimary !== basePrimary;
+    const people = effectiveAssignmentState(database, slot, assignments);
+    const files = effectiveAttachmentState(slot, attachment, createAttachment);
+    const remindersWereOwned = slot.existingFields.includes('reminders');
     const remindersMayDiffer = remindersWereOwned
       || requestedReminderOffsets !== undefined
-      || assignmentsDiffer;
-    const attachmentDiffers = !sameAttachment(effectiveAttachment, baseAttachment);
-    let fields = OVERRIDE_FIELDS.filter((field) =>
-      scalarDifferences.has(field)
-      || (field === 'assignments' && assignmentsDiffer)
-      || (field === 'attachment' && attachmentDiffers)
-      || (field === 'reminders' && remindersMayDiffer)
-    );
+      || people.differ;
+    let fields = overriddenFieldList(base, materialized, people, files, remindersMayDiffer);
     if (fields.length === 0) {
       if (existing) {
         deleteEventReminders(database, [existing.id]);
         database.prepare('DELETE FROM calendar_events WHERE id = ?').run(existing.id);
-        dropSlotExceptions();
+        dropSlotExceptions(database, slot);
       }
       return { event: base, restored: true };
     }
 
-    const overriddenFields = JSON.stringify(fields);
-    let childId;
-    if (existing) {
-      database.prepare(`
-        UPDATE calendar_events
-        SET title = ?, description = ?, start_datetime = ?, end_datetime = ?,
-            all_day = ?, location = ?, color = ?, icon = ?, assigned_to = ?,
-            visibility = ?, countdown = ?, attachment_name = ?,
-            attachment_mime = ?, attachment_size = ?, attachment_data = ?,
-            attachment_document_id = ?, recurrence_parent_id = ?, recurrence_id = ?,
-            overridden_fields = ?, local_calendar_id = ?
-        WHERE id = ?
-      `).run(
-        materialized.title,
-        materialized.description ?? null,
-        materialized.start_datetime,
-        materialized.end_datetime ?? null,
-        materialized.all_day ? 1 : 0,
-        materialized.location ?? null,
-        materialized.color ?? null,
-        materialized.icon ?? 'calendar',
-        assignmentsDiffer ? effectivePrimary : (materialized.assigned_to ?? null),
-        materialized.visibility ?? 'all',
-        materialized.countdown ? 1 : 0,
-        effectiveAttachment.attachment_name,
-        effectiveAttachment.attachment_mime,
-        effectiveAttachment.attachment_size,
-        effectiveAttachment.attachment_data,
-        effectiveAttachment.attachment_document_id,
-        master.id,
-        forms.key,
-        overriddenFields,
-        master.local_calendar_id ?? null,
-        existing.id,
-      );
-      childId = existing.id;
-    } else {
-      childId = database.prepare(`
-        INSERT INTO calendar_events (
-          title, description, start_datetime, end_datetime, all_day, location,
-          color, icon, assigned_to, created_by, external_source, recurrence_rule,
-          visibility, countdown, attachment_name, attachment_mime, attachment_size,
-          attachment_data, attachment_document_id, recurrence_parent_id,
-          recurrence_id, overridden_fields, local_calendar_id, series_authored
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'local', NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)
-      `).run(
-        materialized.title,
-        materialized.description ?? null,
-        materialized.start_datetime,
-        materialized.end_datetime ?? null,
-        materialized.all_day ? 1 : 0,
-        materialized.location ?? null,
-        materialized.color ?? null,
-        materialized.icon ?? 'calendar',
-        assignmentsDiffer ? effectivePrimary : (materialized.assigned_to ?? null),
-        master.created_by,
-        materialized.visibility ?? 'all',
-        materialized.countdown ? 1 : 0,
-        effectiveAttachment.attachment_name,
-        effectiveAttachment.attachment_mime,
-        effectiveAttachment.attachment_size,
-        effectiveAttachment.attachment_data,
-        effectiveAttachment.attachment_document_id,
-        master.id,
-        forms.key,
-        overriddenFields,
-        master.local_calendar_id ?? null,
-      ).lastInsertRowid;
-    }
-
-    replaceAssignments(database, childId, effectiveAssignments);
-    const reminderZone = householdTimeZone(database);
-    if (remindersWereOwned) {
-      shiftOwnedReminders(
-        database,
-        childId,
-        current.start_datetime,
-        materialized.start_datetime,
-        reminderZone,
-      );
-    } else if (remindersMayDiffer) {
-      deleteEventReminders(database, [childId]);
-      copyReminderState(
-        database,
-        master.id,
-        childId,
-        master.start_datetime,
-        materialized.start_datetime,
-        reminderZone,
-      );
-    }
-    if (requestedReminderOffsets !== undefined) {
-      replaceReminders(
-        database,
-        childId,
-        actorId,
-        materialized.start_datetime,
-        canonicalOffsets(requestedReminderOffsets),
-        reminderZone,
-      );
-    }
+    const childId = writeOverrideRow(database, slot, materialized, people, files, fields);
+    replaceAssignments(database, childId, people.effective);
     if (remindersMayDiffer) {
-      pruneInheritedRemindersToAssignments(database, childId, effectiveAssignments);
-    }
-    if (remindersMayDiffer) fanOutEventReminders(database, childId, master.created_by, { dropDerivedWhenOwn: true });
-
-    if (remindersMayDiffer && sameReminderState(
-      reminderState(database, childId, materialized.start_datetime, reminderZone),
-      reminderState(database, master.id, master.start_datetime, reminderZone),
-    )) {
-      deleteEventReminders(database, [childId]);
-      fields = fields.filter((field) => field !== 'reminders');
-      if (fields.length === 0) {
-        database.prepare('DELETE FROM calendar_events WHERE id = ?').run(childId);
-        if (existing) dropSlotExceptions();
-        return { event: base, restored: true };
-      }
-      database.prepare('UPDATE calendar_events SET overridden_fields = ? WHERE id = ?')
-        .run(JSON.stringify(fields), childId);
+      deriveOverrideReminders(database, slot, childId, materialized, {
+        remindersWereOwned,
+        requestedReminderOffsets,
+        actorId,
+        effectiveAssignments: people.effective,
+      });
+      fields = dropInheritedReminderField(database, slot, childId, materialized, fields);
+      if (fields.length === 0) return { event: base, restored: true };
     }
 
-    database.prepare(`
-      INSERT OR IGNORE INTO calendar_event_exceptions (event_id, exception_date)
-      VALUES (?, ?)
-    `).run(master.id, forms.key);
-    if (forms.legacyKey !== forms.key && forms.legacyExclusive) {
-      database.prepare(`
-        DELETE FROM calendar_event_exceptions
-        WHERE event_id = ? AND exception_date = ?
-      `).run(master.id, forms.legacyKey);
-    }
+    markSlotReplaced(database, master.id, forms);
     const child = loadProjectedEvent(database, childId);
-    if (attachmentDiffers) {
+    if (files.differ) {
       syncOwnedAttachmentAccess(
         database,
         child.attachment_document_id,
         child.visibility,
-        effectiveAssignments,
+        people.effective,
         mayWidenAttachment,
         {
-          before: { visibility: current.visibility, userIds: currentAssignments },
-          attachmentSet: createdAttachment !== undefined
-            && !sameAttachment(effectiveAttachment, currentAttachment),
+          before: { visibility: slot.current.visibility, userIds: people.current },
+          attachmentSet: files.created !== undefined
+            && !sameAttachment(files.effective, files.current),
         },
       );
     }
     return { event: resolveOccurrence(database, child, master), restored: false };
   });
+}
+
+/**
+ * @typedef {any} OverrideConnection  Verbindung (better-sqlite3, in Tests node:sqlite); Zeilen bleiben ungetypt wie in core.js
+ * @typedef {any} EventRow  Zeile aus calendar_events bzw. aufgeloestes Vorkommen (core.js typt sie nicht)
+ * @typedef {{ key: string, legacyKey: string, legacyExclusive: boolean }} SlotForms
+ * @typedef {{
+ *   master: EventRow, base: EventRow, forms: SlotForms, existing: EventRow | undefined,
+ *   current: EventRow, existingFields: string[],
+ * }} OverrideSlot
+ * @typedef {{
+ *   current: number[], effective: number[] | undefined, effectivePrimary: number | null, differ: boolean,
+ * }} AssignmentState
+ * @typedef {{
+ *   current: EventRow, created: EventRow | undefined, effective: EventRow, differ: boolean,
+ * }} AttachmentState
+ */
+
+/**
+ * Laedt Serie, Basisvorkommen und den Slot eines Ersatzes. Geschrieben wird
+ * der exakte Schluessel (#2034); ein Einzelvorkommen in alter Form wird beim
+ * Speichern auf ihn umgeschrieben.
+ *
+ * @param {OverrideConnection} database
+ * @param {number} seriesId
+ * @param {any} recurrenceId  Slot-Schluessel aus der Route
+ * @param {number} actorId
+ * @param {boolean} isAdmin
+ * @returns {OverrideSlot}
+ */
+function loadOverrideSlot(database, seriesId, recurrenceId, actorId, isAdmin) {
+  const master = loadSeriesForMutation(database, seriesId, actorId, isAdmin);
+  const slotZone = householdTimeZone(database);
+  const base = baseOccurrenceFor(master, recurrenceId, slotZone, { ambiguous: 'reject' });
+  const forms = slotKeyForms(master, base, slotZone);
+  assertOccurrenceSlotCanBeMutated(database, master.id, forms);
+  const existing = findSlotChild(database, master.id, forms);
+  const current = existing ? resolveOccurrence(database, existing, master) : base;
+  const existingFields = existing ? parseOverrideFields(existing.overridden_fields) : [];
+  return { master, base, forms, existing, current, existingFields };
+}
+
+/**
+ * Loescht die EXDATE eines Slots, dessen Ersatz entfaellt.
+ *
+ * @param {OverrideConnection} database
+ * @param {OverrideSlot} slot
+ */
+function dropSlotExceptions(database, { master, forms, existing }) {
+  database.prepare(`
+    DELETE FROM calendar_event_exceptions
+    WHERE event_id = ? AND exception_date = ?
+  `).run(master.id, forms.key);
+  // Die alte Ausnahme nur, wenn sie allein diesem Slot gehoerte - sonst
+  // blendete sie wie auf main auch den Nachbarn aus der Umstellungsnacht aus.
+  if (forms.legacyKey !== forms.key
+      && (forms.legacyExclusive || existing?.recurrence_id === forms.legacyKey)) {
+    database.prepare(`
+      DELETE FROM calendar_event_exceptions
+      WHERE event_id = ? AND exception_date = ?
+    `).run(master.id, forms.legacyKey);
+  }
+}
+
+/**
+ * @param {EventRow} current
+ * @param {Record<string, unknown>} changes
+ * @returns {EventRow}
+ */
+function materializeScalarChanges(current, changes) {
+  const materialized = { ...current };
+  for (const field of SCALAR_OVERRIDE_FIELDS) {
+    if (Object.hasOwn(changes, field)) {
+      materialized[field] = normalizeScalar(field, changes[field]);
+    }
+  }
+  return materialized;
+}
+
+/**
+ * Zuweisungen von Serie, bisherigem Ersatz und Anfrage. `differ` vergleicht
+ * gegen die Serie: Menge und Hauptperson.
+ *
+ * @param {OverrideConnection} database
+ * @param {OverrideSlot} slot
+ * @param {unknown[] | undefined} assignments
+ * @returns {AssignmentState}
+ */
+function effectiveAssignmentState(database, { master, existing, existingFields }, assignments) {
+  const baseAssignments = canonicalIds(assignmentIds(database, master.id));
+  const currentAssignments = existingFields.includes('assignments')
+    ? canonicalIds(assignmentIds(database, existing.id))
+    : baseAssignments;
+  const requestedAssignments = assignments === undefined ? undefined : orderedIds(assignments);
+  const effectiveAssignments = assignments === undefined
+    ? currentAssignments
+    : requestedAssignments;
+  const basePrimary = assignmentPrimary(master, baseAssignments);
+  const currentPrimary = existingFields.includes('assignments')
+    ? assignmentPrimary(existing, currentAssignments)
+    : basePrimary;
+  const effectivePrimary = requestedAssignments === undefined
+    ? currentPrimary
+    : requestedAssignments[0] ?? null;
+  const differ = !sameNumberSet(
+    canonicalIds(effectiveAssignments),
+    baseAssignments,
+  ) || effectivePrimary !== basePrimary;
+  return {
+    current: currentAssignments,
+    effective: effectiveAssignments,
+    effectivePrimary,
+    differ,
+  };
+}
+
+/**
+ * Anhang von Serie, bisherigem Ersatz und Anfrage; ruft `createAttachment()` genau einmal.
+ *
+ * @param {OverrideSlot} slot
+ * @param {EventRow | undefined} attachment
+ * @param {(() => EventRow | undefined) | undefined} createAttachment
+ * @returns {AttachmentState}
+ */
+function effectiveAttachmentState({ master, existing, existingFields }, attachment, createAttachment) {
+  const baseAttachment = attachmentValues(master);
+  const currentAttachment = existingFields.includes('attachment')
+    ? attachmentValues(existing)
+    : baseAttachment;
+  const createdAttachment = typeof createAttachment === 'function'
+    ? createAttachment()
+    : attachment;
+  const effectiveAttachment = createdAttachment === undefined
+    ? currentAttachment
+    : attachmentValues(createdAttachment);
+  return {
+    current: currentAttachment,
+    created: createdAttachment,
+    effective: effectiveAttachment,
+    differ: !sameAttachment(effectiveAttachment, baseAttachment),
+  };
+}
+
+/**
+ * @param {EventRow} base
+ * @param {EventRow} materialized
+ * @param {AssignmentState} people
+ * @param {AttachmentState} files
+ * @param {boolean} remindersMayDiffer
+ * @returns {string[]}
+ */
+function overriddenFieldList(base, materialized, people, files, remindersMayDiffer) {
+  const scalarDifferences = new Set(SCALAR_OVERRIDE_FIELDS.filter((field) =>
+    !sameScalar(materialized[field], base[field])
+  ));
+  return OVERRIDE_FIELDS.filter((field) =>
+    scalarDifferences.has(field)
+    || (field === 'assignments' && people.differ)
+    || (field === 'attachment' && files.differ)
+    || (field === 'reminders' && remindersMayDiffer)
+  );
+}
+
+/**
+ * Schreibt die Kindzeile des Slots (UPDATE des bisherigen Ersatzes oder INSERT) und liefert ihre id.
+ *
+ * @param {OverrideConnection} database
+ * @param {OverrideSlot} slot
+ * @param {EventRow} materialized
+ * @param {AssignmentState} people
+ * @param {AttachmentState} files
+ * @param {string[]} fields
+ * @returns {number}
+ */
+function writeOverrideRow(database, { master, forms, existing }, materialized, people, files, fields) {
+  const overriddenFields = JSON.stringify(fields);
+  const effectiveAttachment = files.effective;
+  if (existing) {
+    database.prepare(`
+      UPDATE calendar_events
+      SET title = ?, description = ?, start_datetime = ?, end_datetime = ?,
+          all_day = ?, location = ?, color = ?, icon = ?, assigned_to = ?,
+          visibility = ?, countdown = ?, attachment_name = ?,
+          attachment_mime = ?, attachment_size = ?, attachment_data = ?,
+          attachment_document_id = ?, recurrence_parent_id = ?, recurrence_id = ?,
+          overridden_fields = ?, local_calendar_id = ?
+      WHERE id = ?
+    `).run(
+      materialized.title,
+      materialized.description ?? null,
+      materialized.start_datetime,
+      materialized.end_datetime ?? null,
+      materialized.all_day ? 1 : 0,
+      materialized.location ?? null,
+      materialized.color ?? null,
+      materialized.icon ?? 'calendar',
+      people.differ ? people.effectivePrimary : (materialized.assigned_to ?? null),
+      materialized.visibility ?? 'all',
+      materialized.countdown ? 1 : 0,
+      effectiveAttachment.attachment_name,
+      effectiveAttachment.attachment_mime,
+      effectiveAttachment.attachment_size,
+      effectiveAttachment.attachment_data,
+      effectiveAttachment.attachment_document_id,
+      master.id,
+      forms.key,
+      overriddenFields,
+      master.local_calendar_id ?? null,
+      existing.id,
+    );
+    return existing.id;
+  }
+  return database.prepare(`
+    INSERT INTO calendar_events (
+      title, description, start_datetime, end_datetime, all_day, location,
+      color, icon, assigned_to, created_by, external_source, recurrence_rule,
+      visibility, countdown, attachment_name, attachment_mime, attachment_size,
+      attachment_data, attachment_document_id, recurrence_parent_id,
+      recurrence_id, overridden_fields, local_calendar_id, series_authored
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'local', NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)
+  `).run(
+    materialized.title,
+    materialized.description ?? null,
+    materialized.start_datetime,
+    materialized.end_datetime ?? null,
+    materialized.all_day ? 1 : 0,
+    materialized.location ?? null,
+    materialized.color ?? null,
+    materialized.icon ?? 'calendar',
+    people.differ ? people.effectivePrimary : (materialized.assigned_to ?? null),
+    master.created_by,
+    materialized.visibility ?? 'all',
+    materialized.countdown ? 1 : 0,
+    effectiveAttachment.attachment_name,
+    effectiveAttachment.attachment_mime,
+    effectiveAttachment.attachment_size,
+    effectiveAttachment.attachment_data,
+    effectiveAttachment.attachment_document_id,
+    master.id,
+    forms.key,
+    overriddenFields,
+    master.local_calendar_id ?? null,
+  ).lastInsertRowid;
+}
+
+/**
+ * Erinnerungen eines Kindes, dessen Erinnerungen abweichen koennen: eigene
+ * verschieben, sonst die der Serie neu ableiten; angefragte Abstaende
+ * ersetzen; geerbte auf die Zuweisungen beschneiden und an die Empfaenger
+ * verteilen.
+ *
+ * @param {OverrideConnection} database
+ * @param {OverrideSlot} slot
+ * @param {number} childId
+ * @param {EventRow} materialized
+ * @param {{
+ *   remindersWereOwned: boolean, requestedReminderOffsets: unknown[] | undefined,
+ *   actorId: number, effectiveAssignments: number[] | undefined,
+ * }} options
+ */
+function deriveOverrideReminders(database, { master, current }, childId, materialized, {
+  remindersWereOwned, requestedReminderOffsets, actorId, effectiveAssignments,
+}) {
+  const reminderZone = householdTimeZone(database);
+  if (remindersWereOwned) {
+    shiftOwnedReminders(
+      database,
+      childId,
+      current.start_datetime,
+      materialized.start_datetime,
+      reminderZone,
+    );
+  } else {
+    deleteEventReminders(database, [childId]);
+    copyReminderState(
+      database,
+      master.id,
+      childId,
+      master.start_datetime,
+      materialized.start_datetime,
+      reminderZone,
+    );
+  }
+  if (requestedReminderOffsets !== undefined) {
+    replaceReminders(
+      database,
+      childId,
+      actorId,
+      materialized.start_datetime,
+      canonicalOffsets(requestedReminderOffsets),
+      reminderZone,
+    );
+  }
+  pruneInheritedRemindersToAssignments(database, childId, effectiveAssignments);
+  fanOutEventReminders(database, childId, master.created_by, { dropDerivedWhenOwn: true });
+}
+
+/**
+ * Gleicht der Erinnerungszustand des Kindes dem der Serie, faellt
+ * `reminders` aus der Feldliste. Bleibt kein Feld, wird das Kind geloescht
+ * (Rueckgabe leere Liste); sonst die verbleibende Liste.
+ *
+ * @param {OverrideConnection} database
+ * @param {OverrideSlot} slot
+ * @param {number} childId
+ * @param {EventRow} materialized
+ * @param {string[]} fields
+ * @returns {string[]}
+ */
+function dropInheritedReminderField(database, slot, childId, materialized, fields) {
+  const { master, existing } = slot;
+  const reminderZone = householdTimeZone(database);
+  if (!sameReminderState(
+    reminderState(database, childId, materialized.start_datetime, reminderZone),
+    reminderState(database, master.id, master.start_datetime, reminderZone),
+  )) return fields;
+  deleteEventReminders(database, [childId]);
+  const remaining = fields.filter((field) => field !== 'reminders');
+  if (remaining.length === 0) {
+    database.prepare('DELETE FROM calendar_events WHERE id = ?').run(childId);
+    if (existing) dropSlotExceptions(database, slot);
+    return remaining;
+  }
+  database.prepare('UPDATE calendar_events SET overridden_fields = ? WHERE id = ?')
+    .run(JSON.stringify(remaining), childId);
+  return remaining;
+}
+
+/**
+ * Setzt die EXDATE unter dem exakten Schluessel; eine alte, nur diesem Slot gehoerende faellt.
+ *
+ * @param {OverrideConnection} database
+ * @param {number} masterId
+ * @param {SlotForms} forms
+ */
+function markSlotReplaced(database, masterId, forms) {
+  database.prepare(`
+    INSERT OR IGNORE INTO calendar_event_exceptions (event_id, exception_date)
+    VALUES (?, ?)
+  `).run(masterId, forms.key);
+  if (forms.legacyKey !== forms.key && forms.legacyExclusive) {
+    database.prepare(`
+      DELETE FROM calendar_event_exceptions
+      WHERE event_id = ? AND exception_date = ?
+    `).run(masterId, forms.legacyKey);
+  }
 }
 
 export function deleteEventReminders(database, eventIds) {
