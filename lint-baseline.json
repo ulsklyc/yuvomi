@@ -413,7 +413,6 @@
  "server/services/notifications.js\toxlint/no-restricted-syntax/PEOPLE-LIST-ACTIVE": 1,
  "server/services/oidc.js\tknip/exports": 4,
  "server/services/outbound-echo.js\tknip/exports": 1,
- "server/services/outlook-calendar.js\toxlint/no-restricted-syntax/DB-SINGLETON": 18,
  "server/services/outlook-calendar.js\toxlint/no-restricted-syntax/MEMBER-ORDER": 1,
  "server/services/outlook-calendar.js\toxlint/no-restricted-syntax/UTC-DAY-KEY": 2,
  "server/services/pantry-expiring.js\tknip/exports": 2,
