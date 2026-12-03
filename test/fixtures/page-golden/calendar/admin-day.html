@@ -1,0 +1,764 @@
+# GET /api/v1/auth/me 200
+# GET /api/v1/auth/users 200
+# GET /api/v1/calendar/calendars 200
+# GET /api/v1/calendar/holidays?from=2026-02-23&to=2026-04-05 200
+# GET /api/v1/calendar/holidays?from=2026-03-11&to=2026-03-18 200
+# GET /api/v1/calendar?from=2026-02-22&to=2026-04-06 200
+# GET /api/v1/calendar?from=2026-03-10&to=2026-03-19 200
+# GET /api/v1/documents/meta/options 200
+# GET /api/v1/family/members 200
+# GET /api/v1/preferences 200
+# GET /api/v1/schedule/entries?from=2026-02-23&to=2026-04-05 200
+# GET /api/v1/schedule/entries?from=2026-03-11&to=2026-03-18 200
+# GET /api/v1/tasks?include_future=1 200
+# GET /api/v1/waste/occurrences?from=2026-02-22&to=2026-04-06 200
+# GET /api/v1/waste/occurrences?from=2026-03-10&to=2026-03-19 200
+<main id="component-root">
+  <div class="app-page app-page--columns app-page--full calendar-page has-cal-sidebar" data-composition="full" id="calendar-page">
+    <div class="cal-toolbar page-toolbar page-toolbar--period page-toolbar--period-as-title page-toolbar--period-title page-toolbar--wrap" data-popover-menus="true" id="cal-toolbar">
+      <h1 class="page-toolbar__title">
+        Kalender
+      </h1>
+      <div class="cal-toolbar__month page-toolbar__center">
+        <div class="cal-toolbar__stepper">
+          <span aria-hidden="true" class="cal-toolbar__place">
+            Kalender
+          </span>
+          <button aria-keyshortcuts="k ArrowLeft" aria-label="Vorheriger Tag" class="btn btn--icon period-stepper__prev" data-collapse-fold id="cal-prev" title="Vorheriger Tag" type="button">
+            <i aria-hidden="true" data-lucide="chevron-left">
+            </i>
+          </button>
+          <span class="cal-toolbar__label page-toolbar__period-title period-stepper__value" id="cal-label" style="--period-title-min: measured;">
+            Mittwoch, 11.03.2026
+          </span>
+          <button aria-keyshortcuts="j ArrowRight" aria-label="Nächster Tag" class="btn btn--icon period-stepper__next" data-collapse-fold id="cal-next" title="Nächster Tag" type="button">
+            <i aria-hidden="true" data-lucide="chevron-right">
+            </i>
+          </button>
+          <button aria-keyshortcuts="t" class="btn btn--secondary cal-toolbar__today is-current period-stepper__reset" data-collapse-fold data-fold-icon="CalendarCheck" id="cal-today" inert type="button">
+            Heute
+          </button>
+        </div>
+        <button aria-expanded="false" aria-haspopup="menu" aria-label="Ansicht: Tag" class="btn btn--secondary cal-toolbar__view-menu popover-menu__trigger" data-collapse-fold-menu data-view="day" id="cal-views-menu" popovertarget="cal-views-menu-panel" title="Ansicht: Tag" type="button">
+          <span aria-hidden="true" class="cal-toolbar__view-menu-words">
+            <span class="cal-toolbar__view-menu-label">
+              Tag
+            </span>
+            <span class="cal-toolbar__view-menu-sizer">
+              Monat
+            </span>
+            <span class="cal-toolbar__view-menu-sizer">
+              Woche
+            </span>
+            <span class="cal-toolbar__view-menu-sizer">
+              Tag
+            </span>
+            <span class="cal-toolbar__view-menu-sizer">
+              Agenda
+            </span>
+          </span>
+          <i aria-hidden="true" class="icon-sm" data-lucide="chevrons-up-down">
+          </i>
+        </button>
+        <div class="popover-menu" id="cal-views-menu-panel" popover role="menu">
+          <button aria-checked="false" aria-keyshortcuts="m" class="popover-menu__item" data-cal-view="month" role="menuitemradio" type="button">
+            <i aria-hidden="true" class="icon-md" data-lucide="calendar-days">
+            </i>
+            <span>
+              Monat
+            </span>
+            <i aria-hidden="true" class="icon-md popover-menu__item-check popover-menu__item-check--hidden popover-menu__item-trail" data-lucide="check">
+            </i>
+          </button>
+          <button aria-checked="false" aria-keyshortcuts="w" class="popover-menu__item" data-cal-view="week" role="menuitemradio" type="button">
+            <i aria-hidden="true" class="icon-md" data-lucide="calendar-range">
+            </i>
+            <span>
+              Woche
+            </span>
+            <i aria-hidden="true" class="icon-md popover-menu__item-check popover-menu__item-check--hidden popover-menu__item-trail" data-lucide="check">
+            </i>
+          </button>
+          <button aria-checked="true" aria-keyshortcuts="d" class="popover-menu__item" data-cal-view="day" role="menuitemradio" type="button">
+            <i aria-hidden="true" class="icon-md" data-lucide="calendar-1">
+            </i>
+            <span>
+              Tag
+            </span>
+            <i aria-hidden="true" class="icon-md popover-menu__item-check popover-menu__item-trail" data-lucide="check">
+            </i>
+          </button>
+          <button aria-checked="false" aria-keyshortcuts="a" class="popover-menu__item" data-cal-view="agenda" role="menuitemradio" type="button">
+            <i aria-hidden="true" class="icon-md" data-lucide="list">
+            </i>
+            <span>
+              Agenda
+            </span>
+            <i aria-hidden="true" class="icon-md popover-menu__item-check popover-menu__item-check--hidden popover-menu__item-trail" data-lucide="check">
+            </i>
+          </button>
+        </div>
+      </div>
+      <div class="page-toolbar__actions">
+        <button aria-haspopup="dialog" aria-label="Kalender verwalten" class="btn btn--icon btn--secondary cal-toolbar__calendars-btn" id="cal-calendars" title="Kalender verwalten">
+          <i aria-hidden="true" class="icon-md" data-lucide="calendar-cog">
+          </i>
+        </button>
+      </div>
+      <div class="cal-toolbar__bar page-toolbar__bar">
+        <div aria-label="Ansicht" class="cal-toolbar__views has-seg-indicator segmented u-scroll-fade" role="tablist">
+          <span aria-hidden="true" class="seg-indicator" style="border-radius: 0px; transform: translate(127px, 140px); width: 38px; height: 21px;">
+          </span>
+          <button aria-keyshortcuts="m" aria-selected="false" class="cal-toolbar__view-btn segmented__item" data-tab-id="month" id="cal-view-tab-month" role="tab" tabindex="-1">
+            Monat
+          </button>
+          <button aria-keyshortcuts="w" aria-selected="false" class="cal-toolbar__view-btn segmented__item" data-tab-id="week" id="cal-view-tab-week" role="tab" tabindex="-1">
+            Woche
+          </button>
+          <button aria-controls="cal-body" aria-current="page" aria-keyshortcuts="d" aria-selected="true" class="cal-toolbar__view-btn is-active segmented__item" data-seg-active data-tab-id="day" id="cal-view-tab-day" role="tab" tabindex="0">
+            Tag
+          </button>
+          <button aria-keyshortcuts="a" aria-selected="false" class="cal-toolbar__view-btn segmented__item" data-tab-id="agenda" id="cal-view-tab-agenda" role="tab" tabindex="-1">
+            Agenda
+          </button>
+        </div>
+        <div class="cal-toolbar__tools page-toolbar__tools" role="search">
+          <label class="cal-toolbar__search page-search" for="cal-search-input">
+            <span class="page-search__label sr-only">
+              Termine suchen
+            </span>
+            <span class="page-search__control">
+              <i aria-hidden="true" class="page-search__icon" data-lucide="search">
+              </i>
+              <input :value autocomplete="off" class="page-search__input" enterkeyhint="search" id="cal-search-input" placeholder="Suchen" spellcheck="false" type="search">
+              <button aria-label="Suche leeren" class="page-search__clear" data-page-search-clear hidden type="button">
+                <i aria-hidden="true" data-lucide="x">
+                </i>
+              </button>
+            </span>
+          </label>
+          <button aria-haspopup="dialog" aria-label="Filter öffnen" class="btn btn--icon btn--secondary cal-toolbar__filter-btn page-filter-btn" id="cal-filters" title="Filter" type="button">
+            <i aria-hidden="true" class="icon-md" data-lucide="sliders-horizontal">
+            </i>
+            <span aria-hidden="true" class="page-filter-btn__count" hidden>
+            </span>
+          </button>
+          <span aria-live="polite" class="sr-only" id="cal-search-live" role="status">
+          </span>
+        </div>
+      </div>
+    </div>
+    <span aria-atomic="true" aria-live="polite" class="sr-only" id="cal-live" role="status">
+    </span>
+    <div class="cal-frame">
+      <aside aria-label="Seitenleiste des Kalenders" class="cal-sidebar" id="cal-sidebar">
+      </aside>
+      <div aria-labelledby="cal-view-tab-day" id="cal-body" role="tabpanel" style="flex: 1 1 0%; display: flex; flex-direction: column; overflow: hidden;">
+        <div class="day-layout">
+          <div class="day-view">
+            <div class="allday-row" style="display: grid; grid-template-columns: var(--cal-gutter-width) 1fr;">
+              <div class="calendar-all-day-label">
+                ganz­tägig
+              </div>
+              <div class="allday-cell">
+                <div aria-label="Wiederkehrender Termin, Geburtstag: goldkiwi birthday a, Ganztägig, Mittwoch, 11.03." class="allday-event" data-id="71" data-occurrence="2026-03-11" role="button" style="--ev-color: #E11D48;" tabindex="0" title="Geburtstag: goldkiwi birthday a">
+                  <i aria-hidden="true" class="event-icon event-icon--compact" data-lucide="cake">
+                  </i>
+                  <span aria-label="Wiederkehrender Termin" class="calendar-repeat-icon" role="img">
+                    <i aria-hidden="true" class="icon-sm" data-lucide="repeat">
+                    </i>
+                  </span>
+                  <span class="allday-event__line">
+                    <span class="allday-event__label">
+                      <span>
+                        Geburtstag: goldkiwi birthday a
+                      </span>
+                    </span>
+                  </span>
+                </div>
+                <div aria-label="Aufgabe: golden.task.urgent-today, Priorität: Dringend" class="cal-task-chip cal-task-chip--urgent" data-task-id="40" role="button" tabindex="0" title="golden.task.urgent-today">
+                  <i aria-hidden="true" class="icon-sm" data-lucide="circle">
+                  </i>
+                  <span aria-hidden="true" class="priority-dot priority-dot--urgent">
+                  </span>
+                  <span>
+                    golden.task.urgent-today
+                  </span>
+                </div>
+                <div aria-label="Aufgabe: task.admin.private.legacy-assigned-member mxtaskadmin, Priorität: Hoch" class="cal-task-chip cal-task-chip--high" data-task-id="10" role="button" tabindex="0" title="task.admin.private.legacy-assigned-member mxtaskadmin">
+                  <i aria-hidden="true" class="icon-sm" data-lucide="circle">
+                  </i>
+                  <span aria-hidden="true" class="priority-dot priority-dot--high">
+                  </span>
+                  <span>
+                    task.admin.private.legacy-assigned-member mxtaskadmin
+                  </span>
+                </div>
+                <div aria-label="Aufgabe: task.child.all mxtaskchild, Priorität: Hoch" class="cal-task-chip cal-task-chip--high" data-task-id="7" role="button" tabindex="0" title="task.child.all mxtaskchild">
+                  <i aria-hidden="true" class="icon-sm" data-lucide="circle">
+                  </i>
+                  <span aria-hidden="true" class="priority-dot priority-dot--high">
+                  </span>
+                  <span>
+                    task.child.all mxtaskchild
+                  </span>
+                </div>
+                <div aria-label="Aufgabe: task.member.all mxtaskmember, Priorität: Hoch" class="cal-task-chip cal-task-chip--high" data-task-id="4" role="button" tabindex="0" title="task.member.all mxtaskmember">
+                  <i aria-hidden="true" class="icon-sm" data-lucide="circle">
+                  </i>
+                  <span aria-hidden="true" class="priority-dot priority-dot--high">
+                  </span>
+                  <span>
+                    task.member.all mxtaskmember
+                  </span>
+                </div>
+                <div aria-label="Aufgabe: task.admin.assignees mxtaskadmin, Priorität: Hoch" class="cal-task-chip cal-task-chip--high" data-task-id="3" role="button" tabindex="0" title="task.admin.assignees mxtaskadmin">
+                  <i aria-hidden="true" class="icon-sm" data-lucide="circle">
+                  </i>
+                  <span aria-hidden="true" class="priority-dot priority-dot--high">
+                  </span>
+                  <span>
+                    task.admin.assignees mxtaskadmin
+                  </span>
+                </div>
+                <div aria-label="Aufgabe: task.admin.private mxtaskadmin, Priorität: Hoch" class="cal-task-chip cal-task-chip--high" data-task-id="2" role="button" tabindex="0" title="task.admin.private mxtaskadmin">
+                  <i aria-hidden="true" class="icon-sm" data-lucide="circle">
+                  </i>
+                  <span aria-hidden="true" class="priority-dot priority-dot--high">
+                  </span>
+                  <span>
+                    task.admin.private mxtaskadmin
+                  </span>
+                </div>
+                <div aria-label="Aufgabe: task.admin.all mxtaskadmin, Priorität: Hoch" class="cal-task-chip cal-task-chip--high" data-task-id="1" role="button" tabindex="0" title="task.admin.all mxtaskadmin">
+                  <i aria-hidden="true" class="icon-sm" data-lucide="circle">
+                  </i>
+                  <span aria-hidden="true" class="priority-dot priority-dot--high">
+                  </span>
+                  <span>
+                    task.admin.all mxtaskadmin
+                  </span>
+                </div>
+                <div aria-label="Aufgabe: golden.task.at-nine, Priorität: Niedrig, 09:00" class="cal-task-chip cal-task-chip--low" data-task-id="39" role="button" tabindex="0" title="golden.task.at-nine · 09:00">
+                  <i aria-hidden="true" class="icon-sm" data-lucide="circle">
+                  </i>
+                  <span aria-hidden="true" class="priority-dot priority-dot--low">
+                  </span>
+                  <span>
+                    golden.task.at-nine · 09:00
+                  </span>
+                </div>
+                <div aria-label="Aufgabe: golden.task.at-eleven, Priorität: Niedrig, 11:00" class="cal-task-chip cal-task-chip--low" data-task-id="38" role="button" tabindex="0" title="golden.task.at-eleven · 11:00">
+                  <i aria-hidden="true" class="icon-sm" data-lucide="circle">
+                  </i>
+                  <span aria-hidden="true" class="priority-dot priority-dot--low">
+                  </span>
+                  <span>
+                    golden.task.at-eleven · 11:00
+                  </span>
+                </div>
+                <div aria-label="Aufgabe: goldkiwi task g, Priorität: Niedrig" class="cal-task-chip cal-task-chip--low" data-task-id="25" role="button" tabindex="0" title="goldkiwi task g">
+                  <i aria-hidden="true" class="icon-sm" data-lucide="circle">
+                  </i>
+                  <span aria-hidden="true" class="priority-dot priority-dot--low">
+                  </span>
+                  <span>
+                    goldkiwi task g
+                  </span>
+                </div>
+                <div aria-label="Aufgabe: goldkiwi task f, Priorität: Niedrig" class="cal-task-chip cal-task-chip--low" data-task-id="24" role="button" tabindex="0" title="goldkiwi task f">
+                  <i aria-hidden="true" class="icon-sm" data-lucide="circle">
+                  </i>
+                  <span aria-hidden="true" class="priority-dot priority-dot--low">
+                  </span>
+                  <span>
+                    goldkiwi task f
+                  </span>
+                </div>
+                <div aria-label="Aufgabe: goldkiwi task e, Priorität: Niedrig" class="cal-task-chip cal-task-chip--low" data-task-id="23" role="button" tabindex="0" title="goldkiwi task e">
+                  <i aria-hidden="true" class="icon-sm" data-lucide="circle">
+                  </i>
+                  <span aria-hidden="true" class="priority-dot priority-dot--low">
+                  </span>
+                  <span>
+                    goldkiwi task e
+                  </span>
+                </div>
+                <div aria-label="Aufgabe: goldkiwi task d, Priorität: Niedrig" class="cal-task-chip cal-task-chip--low" data-task-id="22" role="button" tabindex="0" title="goldkiwi task d">
+                  <i aria-hidden="true" class="icon-sm" data-lucide="circle">
+                  </i>
+                  <span aria-hidden="true" class="priority-dot priority-dot--low">
+                  </span>
+                  <span>
+                    goldkiwi task d
+                  </span>
+                </div>
+                <div aria-label="Aufgabe: goldkiwi task c, Priorität: Niedrig" class="cal-task-chip cal-task-chip--low" data-task-id="21" role="button" tabindex="0" title="goldkiwi task c">
+                  <i aria-hidden="true" class="icon-sm" data-lucide="circle">
+                  </i>
+                  <span aria-hidden="true" class="priority-dot priority-dot--low">
+                  </span>
+                  <span>
+                    goldkiwi task c
+                  </span>
+                </div>
+                <div aria-label="Aufgabe: goldkiwi task b, Priorität: Niedrig" class="cal-task-chip cal-task-chip--low" data-task-id="20" role="button" tabindex="0" title="goldkiwi task b">
+                  <i aria-hidden="true" class="icon-sm" data-lucide="circle">
+                  </i>
+                  <span aria-hidden="true" class="priority-dot priority-dot--low">
+                  </span>
+                  <span>
+                    goldkiwi task b
+                  </span>
+                </div>
+                <div aria-label="Aufgabe: goldkiwi task a, Priorität: Niedrig" class="cal-task-chip cal-task-chip--low" data-task-id="19" role="button" tabindex="0" title="goldkiwi task a">
+                  <i aria-hidden="true" class="icon-sm" data-lucide="circle">
+                  </i>
+                  <span aria-hidden="true" class="priority-dot priority-dot--low">
+                  </span>
+                  <span>
+                    goldkiwi task a
+                  </span>
+                </div>
+              </div>
+            </div>
+            <div class="day-view__scroll page-scrollport" data-scroll-port="calendar-day" id="day-scroll">
+              <div class="day-view__body">
+                <div class="day-view__times">
+                  <div class="week-view__time-slot">
+                    <span class="week-view__time-label">
+                    </span>
+                  </div>
+                  <div class="week-view__time-slot">
+                    <span class="week-view__time-label">
+                      01:00
+                    </span>
+                  </div>
+                  <div class="week-view__time-slot">
+                    <span class="week-view__time-label">
+                      02:00
+                    </span>
+                  </div>
+                  <div class="week-view__time-slot">
+                    <span class="week-view__time-label">
+                      03:00
+                    </span>
+                  </div>
+                  <div class="week-view__time-slot">
+                    <span class="week-view__time-label">
+                      04:00
+                    </span>
+                  </div>
+                  <div class="week-view__time-slot">
+                    <span class="week-view__time-label">
+                      05:00
+                    </span>
+                  </div>
+                  <div class="week-view__time-slot">
+                    <span class="week-view__time-label">
+                      06:00
+                    </span>
+                  </div>
+                  <div class="week-view__time-slot">
+                    <span class="week-view__time-label">
+                      07:00
+                    </span>
+                  </div>
+                  <div class="week-view__time-slot">
+                    <span class="week-view__time-label">
+                      08:00
+                    </span>
+                  </div>
+                  <div class="week-view__time-slot">
+                    <span class="week-view__time-label">
+                      09:00
+                    </span>
+                  </div>
+                  <div class="week-view__time-slot">
+                    <span class="week-view__time-label">
+                      10:00
+                    </span>
+                  </div>
+                  <div class="week-view__time-slot">
+                    <span class="week-view__time-label">
+                      11:00
+                    </span>
+                  </div>
+                  <div class="week-view__time-slot">
+                    <span class="week-view__time-label">
+                      12:00
+                    </span>
+                  </div>
+                  <div class="week-view__time-slot">
+                    <span class="week-view__time-label">
+                      13:00
+                    </span>
+                  </div>
+                  <div class="week-view__time-slot">
+                    <span class="week-view__time-label">
+                      14:00
+                    </span>
+                  </div>
+                  <div class="week-view__time-slot">
+                    <span class="week-view__time-label">
+                      15:00
+                    </span>
+                  </div>
+                  <div class="week-view__time-slot">
+                    <span class="week-view__time-label">
+                      16:00
+                    </span>
+                  </div>
+                  <div class="week-view__time-slot">
+                    <span class="week-view__time-label">
+                      17:00
+                    </span>
+                  </div>
+                  <div class="week-view__time-slot">
+                    <span class="week-view__time-label">
+                      18:00
+                    </span>
+                  </div>
+                  <div class="week-view__time-slot">
+                    <span class="week-view__time-label">
+                      19:00
+                    </span>
+                  </div>
+                  <div class="week-view__time-slot">
+                    <span class="week-view__time-label">
+                      20:00
+                    </span>
+                  </div>
+                  <div class="week-view__time-slot">
+                    <span class="week-view__time-label">
+                      21:00
+                    </span>
+                  </div>
+                  <div class="week-view__time-slot">
+                    <span class="week-view__time-label">
+                      22:00
+                    </span>
+                  </div>
+                  <div class="week-view__time-slot">
+                    <span class="week-view__time-label">
+                      23:00
+                    </span>
+                  </div>
+                </div>
+                <div class="day-view__col" data-date="2026-03-11" id="day-col">
+                  <div class="week-view__hour-line" style="top: calc(var(--cal-hour-height) * 0);">
+                  </div>
+                  <div class="week-view__hour-line" style="top: calc(var(--cal-hour-height) * 1);">
+                  </div>
+                  <div class="week-view__hour-line" style="top: calc(var(--cal-hour-height) * 2);">
+                  </div>
+                  <div class="week-view__hour-line" style="top: calc(var(--cal-hour-height) * 3);">
+                  </div>
+                  <div class="week-view__hour-line" style="top: calc(var(--cal-hour-height) * 4);">
+                  </div>
+                  <div class="week-view__hour-line" style="top: calc(var(--cal-hour-height) * 5);">
+                  </div>
+                  <div class="week-view__hour-line" style="top: calc(var(--cal-hour-height) * 6);">
+                  </div>
+                  <div class="week-view__hour-line" style="top: calc(var(--cal-hour-height) * 7);">
+                  </div>
+                  <div class="week-view__hour-line" style="top: calc(var(--cal-hour-height) * 8);">
+                  </div>
+                  <div class="week-view__hour-line" style="top: calc(var(--cal-hour-height) * 9);">
+                  </div>
+                  <div class="week-view__hour-line" style="top: calc(var(--cal-hour-height) * 10);">
+                  </div>
+                  <div class="week-view__hour-line" style="top: calc(var(--cal-hour-height) * 11);">
+                  </div>
+                  <div class="week-view__hour-line" style="top: calc(var(--cal-hour-height) * 12);">
+                  </div>
+                  <div class="week-view__hour-line" style="top: calc(var(--cal-hour-height) * 13);">
+                  </div>
+                  <div class="week-view__hour-line" style="top: calc(var(--cal-hour-height) * 14);">
+                  </div>
+                  <div class="week-view__hour-line" style="top: calc(var(--cal-hour-height) * 15);">
+                  </div>
+                  <div class="week-view__hour-line" style="top: calc(var(--cal-hour-height) * 16);">
+                  </div>
+                  <div class="week-view__hour-line" style="top: calc(var(--cal-hour-height) * 17);">
+                  </div>
+                  <div class="week-view__hour-line" style="top: calc(var(--cal-hour-height) * 18);">
+                  </div>
+                  <div class="week-view__hour-line" style="top: calc(var(--cal-hour-height) * 19);">
+                  </div>
+                  <div class="week-view__hour-line" style="top: calc(var(--cal-hour-height) * 20);">
+                  </div>
+                  <div class="week-view__hour-line" style="top: calc(var(--cal-hour-height) * 21);">
+                  </div>
+                  <div class="week-view__hour-line" style="top: calc(var(--cal-hour-height) * 22);">
+                  </div>
+                  <div class="week-view__hour-line" style="top: calc(var(--cal-hour-height) * 23);">
+                  </div>
+                  <div aria-label="golden.shift.early · Admin · 06:00 - 14:00 Uhr" class="schedule-time-block" data-action="view-schedule-entry" data-schedule-key="2026-03-11:1:override:1" role="button" style="top: calc(var(--cal-hour-height) * 6); height: calc(calc(var(--cal-hour-height) * 8) - 2px); --band-lane: 0; --ev-color: #0EA5E9;" tabindex="0" title="golden.shift.early · Admin · 06:00 - 14:00 Uhr">
+                    <span aria-hidden="true" class="schedule-time-block__title">
+                      E · A
+                    </span>
+                  </div>
+                </div>
+                <div aria-hidden="true" class="day-view__now-line" style="top: calc(var(--cal-hour-height) * 10.5);">
+                </div>
+                <div aria-hidden="true" class="day-view__now-dot" style="top: calc(var(--cal-hour-height) * 10.5);">
+                </div>
+              </div>
+            </div>
+          </div>
+          <aside aria-label="Agenda" class="day-rail">
+            <h2 class="day-rail__title u-section-title">
+              <button class="day-rail__more section-title-link" type="button">
+                Agenda
+                <i aria-hidden="true" data-lucide="chevron-right">
+                </i>
+              </button>
+            </h2>
+            <div class="agenda-day">
+              <h3 class="agenda-day__header">
+                <span class="agenda-day__date">
+                  Morgen
+                </span>
+                <span class="agenda-day__weekday">
+                  Donnerstag, 12. März
+                </span>
+              </h3>
+              <div class="row-carrier">
+                <div aria-label="Wiederkehrender Termin, Geburtstag: golden.birthday.rené, Ganztägig" class="agenda-event list-row" data-date="2026-03-12" data-id="78" data-md-id="78.2026-03-12" data-occurrence="2026-03-12" role="button" style="--ev-color: #E11D48;" tabindex="0">
+                  <div class="agenda-event__body">
+                    <div class="agenda-event__title">
+                      <i aria-hidden="true" class="event-icon" data-lucide="cake">
+                      </i>
+                      <span aria-label="Wiederkehrender Termin" class="calendar-repeat-icon" role="img">
+                        <i aria-hidden="true" class="icon-sm" data-lucide="repeat">
+                        </i>
+                      </span>
+                      <span>
+                        Geburtstag: golden.birthday.rené
+                      </span>
+                    </div>
+                    <div class="agenda-event__meta">
+                      <span class="calendar-meta-item calendar-meta-item--time">
+                        <i aria-hidden="true" class="calendar-meta-icon icon-sm" data-lucide="clock">
+                        </i>
+                        <span>
+                          Ganztägig
+                        </span>
+                      </span>
+                    </div>
+                  </div>
+                </div>
+                <div aria-label="Wiederkehrender Termin, Geburtstag: golden.birthday.rené, Ganztägig" class="agenda-event list-row" data-date="2026-03-12" data-id="79" data-md-id="79.2026-03-12" data-occurrence="2026-03-12" role="button" style="--ev-color: #E11D48;" tabindex="0">
+                  <div class="agenda-event__body">
+                    <div class="agenda-event__title">
+                      <i aria-hidden="true" class="event-icon" data-lucide="cake">
+                      </i>
+                      <span aria-label="Wiederkehrender Termin" class="calendar-repeat-icon" role="img">
+                        <i aria-hidden="true" class="icon-sm" data-lucide="repeat">
+                        </i>
+                      </span>
+                      <span>
+                        Geburtstag: golden.birthday.rené
+                      </span>
+                    </div>
+                    <div class="agenda-event__meta">
+                      <span class="calendar-meta-item calendar-meta-item--time">
+                        <i aria-hidden="true" class="calendar-meta-icon icon-sm" data-lucide="clock">
+                        </i>
+                        <span>
+                          Ganztägig
+                        </span>
+                      </span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+              <div class="agenda-tasks">
+                <div aria-label="Aufgabe: golden.task.tomorrow, Priorität: Niedrig" class="cal-task-chip cal-task-chip--low" data-task-id="36" role="button" tabindex="0" title="golden.task.tomorrow">
+                  <i aria-hidden="true" class="icon-sm" data-lucide="circle">
+                  </i>
+                  <span aria-hidden="true" class="priority-dot priority-dot--low">
+                  </span>
+                  <span>
+                    golden.task.tomorrow
+                  </span>
+                </div>
+              </div>
+            </div>
+            <div class="agenda-day">
+              <h3 class="agenda-day__header">
+                <span class="agenda-day__date">
+                  Freitag, 13. März
+                </span>
+              </h3>
+              <div class="row-carrier">
+                <div aria-label="event.admin.all mxevtadmin, Ganztägig, Zugewiesen an: member" class="agenda-event list-row" data-date="2026-03-13" data-id="1" data-md-id="1.2026-03-13" data-occurrence="2026-03-13" role="button" style="--ev-color: #059669;" tabindex="0">
+                  <div class="agenda-event__body">
+                    <div class="agenda-event__title">
+                      <span>
+                        event.admin.all mxevtadmin
+                      </span>
+                    </div>
+                    <div class="agenda-event__meta">
+                      <span class="calendar-meta-item calendar-meta-item--time">
+                        <i aria-hidden="true" class="calendar-meta-icon icon-sm" data-lucide="clock">
+                        </i>
+                        <span>
+                          Ganztägig
+                        </span>
+                      </span>
+                      <span class="agenda-event__assigned">
+                        <span class="avatar-stack">
+                          <span class="avatar-stack__item" style="width: 22px; height: 22px; font-size: 12px; background-color: rgb(5, 150, 105); color: var(--color-ink-on-bright);" title="member">
+                            ME
+                          </span>
+                        </span>
+                      </span>
+                    </div>
+                  </div>
+                </div>
+                <div aria-label="event.admin.private mxevtadmin, Ganztägig" class="agenda-event list-row" data-date="2026-03-13" data-id="2" data-md-id="2.2026-03-13" data-occurrence="2026-03-13" role="button" style="--ev-color: #8E8E93;" tabindex="0">
+                  <div class="agenda-event__body">
+                    <div class="agenda-event__title">
+                      <span>
+                        event.admin.private mxevtadmin
+                      </span>
+                    </div>
+                    <div class="agenda-event__meta">
+                      <span class="calendar-meta-item calendar-meta-item--time">
+                        <i aria-hidden="true" class="calendar-meta-icon icon-sm" data-lucide="clock">
+                        </i>
+                        <span>
+                          Ganztägig
+                        </span>
+                      </span>
+                      <span class="calendar-meta-item" title="Nur ich">
+                        <i aria-hidden="true" class="calendar-meta-icon icon-sm" data-lucide="lock">
+                        </i>
+                        <span>
+                          Nur ich
+                        </span>
+                      </span>
+                    </div>
+                  </div>
+                </div>
+                <div aria-label="event.admin.assignees mxevtadmin, Ganztägig, Zugewiesen an: member" class="agenda-event list-row" data-date="2026-03-13" data-id="3" data-md-id="3.2026-03-13" data-occurrence="2026-03-13" role="button" style="--ev-color: #059669;" tabindex="0">
+                  <div class="agenda-event__body">
+                    <div class="agenda-event__title">
+                      <span>
+                        event.admin.assignees mxevtadmin
+                      </span>
+                    </div>
+                    <div class="agenda-event__meta">
+                      <span class="calendar-meta-item calendar-meta-item--time">
+                        <i aria-hidden="true" class="calendar-meta-icon icon-sm" data-lucide="clock">
+                        </i>
+                        <span>
+                          Ganztägig
+                        </span>
+                      </span>
+                      <span class="calendar-meta-item" title="Nur Zugewiesene">
+                        <i aria-hidden="true" class="calendar-meta-icon icon-sm" data-lucide="users">
+                        </i>
+                        <span>
+                          Nur Zugewiesene
+                        </span>
+                      </span>
+                      <span class="agenda-event__assigned">
+                        <span class="avatar-stack">
+                          <span class="avatar-stack__item" style="width: 22px; height: 22px; font-size: 12px; background-color: rgb(5, 150, 105); color: var(--color-ink-on-bright);" title="member">
+                            ME
+                          </span>
+                        </span>
+                      </span>
+                    </div>
+                  </div>
+                </div>
+                <div aria-label="event.member.all mxevtmember, Ganztägig, Zugewiesen an: child" class="agenda-event list-row" data-date="2026-03-13" data-id="4" data-md-id="4.2026-03-13" data-occurrence="2026-03-13" role="button" style="--ev-color: #D97706;" tabindex="0">
+                  <div class="agenda-event__body">
+                    <div class="agenda-event__title">
+                      <span>
+                        event.member.all mxevtmember
+                      </span>
+                    </div>
+                    <div class="agenda-event__meta">
+                      <span class="calendar-meta-item calendar-meta-item--time">
+                        <i aria-hidden="true" class="calendar-meta-icon icon-sm" data-lucide="clock">
+                        </i>
+                        <span>
+                          Ganztägig
+                        </span>
+                      </span>
+                      <span class="agenda-event__assigned">
+                        <span class="avatar-stack">
+                          <span class="avatar-stack__item" style="width: 22px; height: 22px; font-size: 12px; background-color: rgb(217, 119, 6); color: var(--color-ink-on-bright);" title="child">
+                            CH
+                          </span>
+                        </span>
+                      </span>
+                    </div>
+                  </div>
+                </div>
+                <div aria-label="event.child.all mxevtchild, Ganztägig, Zugewiesen an: caregiver" class="agenda-event list-row" data-date="2026-03-13" data-id="7" data-md-id="7.2026-03-13" data-occurrence="2026-03-13" role="button" style="--ev-color: #7C3AED;" tabindex="0">
+                  <div class="agenda-event__body">
+                    <div class="agenda-event__title">
+                      <span>
+                        event.child.all mxevtchild
+                      </span>
+                    </div>
+                    <div class="agenda-event__meta">
+                      <span class="calendar-meta-item calendar-meta-item--time">
+                        <i aria-hidden="true" class="calendar-meta-icon icon-sm" data-lucide="clock">
+                        </i>
+                        <span>
+                          Ganztägig
+                        </span>
+                      </span>
+                      <span class="agenda-event__assigned">
+                        <span class="avatar-stack">
+                          <span class="avatar-stack__item" style="width: 22px; height: 22px; font-size: 12px; background-color: rgb(124, 58, 237); color: var(--color-text-on-accent);" title="caregiver">
+                            CA
+                          </span>
+                        </span>
+                      </span>
+                    </div>
+                  </div>
+                </div>
+                <div aria-label="event.member.ics-shared mxevtmember, Ganztägig, matrix shared" class="agenda-event list-row" data-date="2026-03-13" data-id="11" data-md-id="11.2026-03-13" data-occurrence="2026-03-13" role="button" style="--ev-color: #6366f1;" tabindex="0">
+                  <div class="agenda-event__body">
+                    <div class="agenda-event__title">
+                      <span>
+                        event.member.ics-shared mxevtmember
+                      </span>
+                    </div>
+                    <div class="agenda-event__meta">
+                      <span class="calendar-meta-item calendar-meta-item--time">
+                        <i aria-hidden="true" class="calendar-meta-icon icon-sm" data-lucide="clock">
+                        </i>
+                        <span>
+                          Ganztägig
+                        </span>
+                      </span>
+                      <span class="calendar-meta-item calendar-meta-item--cal">
+                        <i aria-hidden="true" class="calendar-meta-icon icon-sm" data-lucide="calendar-days">
+                        </i>
+                        <span>
+                          matrix shared
+                        </span>
+                      </span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </aside>
+        </div>
+      </div>
+    </div>
+    <button aria-label="Neuer Termin" class="page-fab" data-dock-label="Termin" id="fab-new-event">
+      <i aria-hidden="true" class="icon-xl" data-lucide="plus">
+      </i>
+    </button>
+  </div>
+</main>

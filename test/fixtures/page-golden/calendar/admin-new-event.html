@@ -1,0 +1,1463 @@
+# GET /api/v1/auth/me 200
+# GET /api/v1/auth/users 200
+# GET /api/v1/calendar/calendars 200
+# GET /api/v1/calendar/holidays?from=2026-02-23&to=2026-04-05 200
+# GET /api/v1/calendar/sync-targets 200
+# GET /api/v1/calendar?from=2026-02-22&to=2026-04-06 200
+# GET /api/v1/documents/meta/options 200
+# GET /api/v1/family/members 200
+# GET /api/v1/preferences 200
+# GET /api/v1/schedule/entries?from=2026-02-23&to=2026-04-05 200
+# GET /api/v1/tasks?include_future=1 200
+# GET /api/v1/waste/occurrences?from=2026-02-22&to=2026-04-06 200
+<main id="component-root">
+  <div class="app-page app-page--full calendar-page has-cal-sidebar" data-composition="full" id="calendar-page">
+    <div class="cal-toolbar page-toolbar page-toolbar--period page-toolbar--period-as-title page-toolbar--period-title page-toolbar--wrap" data-popover-menus="true" id="cal-toolbar">
+      <h1 class="page-toolbar__title">
+        Kalender
+      </h1>
+      <div class="cal-toolbar__month page-toolbar__center">
+        <div class="cal-toolbar__stepper">
+          <span aria-hidden="true" class="cal-toolbar__place">
+            Kalender
+          </span>
+          <button aria-keyshortcuts="k ArrowLeft" aria-label="Vorheriger Monat" class="btn btn--icon period-stepper__prev" data-collapse-fold id="cal-prev" title="Vorheriger Monat" type="button">
+            <i aria-hidden="true" data-lucide="chevron-left">
+            </i>
+          </button>
+          <span class="cal-toolbar__label page-toolbar__period-title period-stepper__value" id="cal-label" style="--period-title-min: measured;">
+            März
+            <span class="page-toolbar__period-year">
+              2026
+            </span>
+          </span>
+          <button aria-keyshortcuts="j ArrowRight" aria-label="Nächster Monat" class="btn btn--icon period-stepper__next" data-collapse-fold id="cal-next" title="Nächster Monat" type="button">
+            <i aria-hidden="true" data-lucide="chevron-right">
+            </i>
+          </button>
+          <button aria-keyshortcuts="t" class="btn btn--secondary cal-toolbar__today is-current period-stepper__reset" data-collapse-fold data-fold-icon="CalendarCheck" id="cal-today" inert type="button">
+            Heute
+          </button>
+        </div>
+        <button aria-expanded="false" aria-haspopup="menu" aria-label="Ansicht: Monat" class="btn btn--secondary cal-toolbar__view-menu popover-menu__trigger" data-collapse-fold-menu data-view="month" id="cal-views-menu" popovertarget="cal-views-menu-panel" title="Ansicht: Monat" type="button">
+          <span aria-hidden="true" class="cal-toolbar__view-menu-words">
+            <span class="cal-toolbar__view-menu-label">
+              Monat
+            </span>
+            <span class="cal-toolbar__view-menu-sizer">
+              Monat
+            </span>
+            <span class="cal-toolbar__view-menu-sizer">
+              Woche
+            </span>
+            <span class="cal-toolbar__view-menu-sizer">
+              Tag
+            </span>
+            <span class="cal-toolbar__view-menu-sizer">
+              Agenda
+            </span>
+          </span>
+          <i aria-hidden="true" class="icon-sm" data-lucide="chevrons-up-down">
+          </i>
+        </button>
+        <div class="popover-menu" id="cal-views-menu-panel" popover role="menu">
+          <button aria-checked="true" aria-keyshortcuts="m" class="popover-menu__item" data-cal-view="month" role="menuitemradio" type="button">
+            <i aria-hidden="true" class="icon-md" data-lucide="calendar-days">
+            </i>
+            <span>
+              Monat
+            </span>
+            <i aria-hidden="true" class="icon-md popover-menu__item-check popover-menu__item-trail" data-lucide="check">
+            </i>
+          </button>
+          <button aria-checked="false" aria-keyshortcuts="w" class="popover-menu__item" data-cal-view="week" role="menuitemradio" type="button">
+            <i aria-hidden="true" class="icon-md" data-lucide="calendar-range">
+            </i>
+            <span>
+              Woche
+            </span>
+            <i aria-hidden="true" class="icon-md popover-menu__item-check popover-menu__item-check--hidden popover-menu__item-trail" data-lucide="check">
+            </i>
+          </button>
+          <button aria-checked="false" aria-keyshortcuts="d" class="popover-menu__item" data-cal-view="day" role="menuitemradio" type="button">
+            <i aria-hidden="true" class="icon-md" data-lucide="calendar-1">
+            </i>
+            <span>
+              Tag
+            </span>
+            <i aria-hidden="true" class="icon-md popover-menu__item-check popover-menu__item-check--hidden popover-menu__item-trail" data-lucide="check">
+            </i>
+          </button>
+          <button aria-checked="false" aria-keyshortcuts="a" class="popover-menu__item" data-cal-view="agenda" role="menuitemradio" type="button">
+            <i aria-hidden="true" class="icon-md" data-lucide="list">
+            </i>
+            <span>
+              Agenda
+            </span>
+            <i aria-hidden="true" class="icon-md popover-menu__item-check popover-menu__item-check--hidden popover-menu__item-trail" data-lucide="check">
+            </i>
+          </button>
+        </div>
+      </div>
+      <div class="page-toolbar__actions">
+        <button aria-haspopup="dialog" aria-label="Kalender verwalten" class="btn btn--icon btn--secondary cal-toolbar__calendars-btn" id="cal-calendars" title="Kalender verwalten">
+          <i aria-hidden="true" class="icon-md" data-lucide="calendar-cog">
+          </i>
+        </button>
+      </div>
+      <div class="cal-toolbar__bar page-toolbar__bar">
+        <div aria-label="Ansicht" class="cal-toolbar__views has-seg-indicator segmented u-scroll-fade" role="tablist">
+          <span aria-hidden="true" class="seg-indicator" style="border-radius: 0px; transform: translate(8px, 140px); width: 53px; height: 21px;">
+          </span>
+          <button aria-controls="cal-body" aria-current="page" aria-keyshortcuts="m" aria-selected="true" class="cal-toolbar__view-btn is-active segmented__item" data-seg-active data-tab-id="month" id="cal-view-tab-month" role="tab" tabindex="0">
+            Monat
+          </button>
+          <button aria-keyshortcuts="w" aria-selected="false" class="cal-toolbar__view-btn segmented__item" data-tab-id="week" id="cal-view-tab-week" role="tab" tabindex="-1">
+            Woche
+          </button>
+          <button aria-keyshortcuts="d" aria-selected="false" class="cal-toolbar__view-btn segmented__item" data-tab-id="day" id="cal-view-tab-day" role="tab" tabindex="-1">
+            Tag
+          </button>
+          <button aria-keyshortcuts="a" aria-selected="false" class="cal-toolbar__view-btn segmented__item" data-tab-id="agenda" id="cal-view-tab-agenda" role="tab" tabindex="-1">
+            Agenda
+          </button>
+        </div>
+        <div class="cal-toolbar__tools page-toolbar__tools" role="search">
+          <label class="cal-toolbar__search page-search" for="cal-search-input">
+            <span class="page-search__label sr-only">
+              Termine suchen
+            </span>
+            <span class="page-search__control">
+              <i aria-hidden="true" class="page-search__icon" data-lucide="search">
+              </i>
+              <input :value autocomplete="off" class="page-search__input" enterkeyhint="search" id="cal-search-input" placeholder="Suchen" spellcheck="false" type="search">
+              <button aria-label="Suche leeren" class="page-search__clear" data-page-search-clear hidden type="button">
+                <i aria-hidden="true" data-lucide="x">
+                </i>
+              </button>
+            </span>
+          </label>
+          <button aria-haspopup="dialog" aria-label="Filter öffnen" class="btn btn--icon btn--secondary cal-toolbar__filter-btn page-filter-btn" id="cal-filters" title="Filter" type="button">
+            <i aria-hidden="true" class="icon-md" data-lucide="sliders-horizontal">
+            </i>
+            <span aria-hidden="true" class="page-filter-btn__count" hidden>
+            </span>
+          </button>
+          <span aria-live="polite" class="sr-only" id="cal-search-live" role="status">
+          </span>
+        </div>
+      </div>
+    </div>
+    <span aria-atomic="true" aria-live="polite" class="sr-only" id="cal-live" role="status">
+    </span>
+    <div class="cal-frame">
+      <aside aria-label="Seitenleiste des Kalenders" class="cal-sidebar" id="cal-sidebar">
+      </aside>
+      <div aria-labelledby="cal-view-tab-month" id="cal-body" role="tabpanel" style="flex: 1 1 0%; display: flex; flex-direction: column; overflow: hidden;">
+        <div aria-labelledby="cal-label" aria-readonly="true" class="month-view" role="grid" style="--month-weeks: 6;">
+          <div class="month-weekdays" role="row">
+            <div aria-label="Montag" class="month-weekday" role="columnheader">
+              Mo
+            </div>
+            <div aria-label="Dienstag" class="month-weekday" role="columnheader">
+              Di
+            </div>
+            <div aria-label="Mittwoch" class="month-weekday" role="columnheader">
+              Mi
+            </div>
+            <div aria-label="Donnerstag" class="month-weekday" role="columnheader">
+              Do
+            </div>
+            <div aria-label="Freitag" class="month-weekday" role="columnheader">
+              Fr
+            </div>
+            <div aria-label="Samstag" class="month-weekday" role="columnheader">
+              Sa
+            </div>
+            <div aria-label="Sonntag" class="month-weekday" role="columnheader">
+              So
+            </div>
+          </div>
+          <div class="month-grid page-scrollport" data-scroll-port="calendar-month" id="month-grid" role="rowgroup">
+            <div class="month-grid__row" role="row">
+              <div class="month-day month-day--outside" data-date="2026-02-23" data-total="0" role="gridcell" tabindex="-1">
+                <span class="month-day__label sr-only">
+                  Montag, 23.02.
+                </span>
+                <div aria-hidden="true" class="month-day__visual">
+                  <div class="month-day__number">
+                    23
+                  </div>
+                  <div class="month-day__more" hidden>
+                  </div>
+                </div>
+              </div>
+              <div class="month-day month-day--outside" data-date="2026-02-24" data-total="0" role="gridcell" tabindex="-1">
+                <span class="month-day__label sr-only">
+                  Dienstag, 24.02.
+                </span>
+                <div aria-hidden="true" class="month-day__visual">
+                  <div class="month-day__number">
+                    24
+                  </div>
+                  <div class="month-day__more" hidden>
+                  </div>
+                </div>
+              </div>
+              <div class="month-day month-day--outside" data-date="2026-02-25" data-total="0" role="gridcell" tabindex="-1">
+                <span class="month-day__label sr-only">
+                  Mittwoch, 25.02.
+                </span>
+                <div aria-hidden="true" class="month-day__visual">
+                  <div class="month-day__number">
+                    25
+                  </div>
+                  <div class="month-day__more" hidden>
+                  </div>
+                </div>
+              </div>
+              <div class="month-day month-day--outside" data-date="2026-02-26" data-total="0" role="gridcell" tabindex="-1">
+                <span class="month-day__label sr-only">
+                  Donnerstag, 26.02.
+                </span>
+                <div aria-hidden="true" class="month-day__visual">
+                  <div class="month-day__number">
+                    26
+                  </div>
+                  <div class="month-day__more" hidden>
+                  </div>
+                </div>
+              </div>
+              <div class="month-day month-day--outside" data-date="2026-02-27" data-total="0" role="gridcell" tabindex="-1">
+                <span class="month-day__label sr-only">
+                  Freitag, 27.02.
+                </span>
+                <div aria-hidden="true" class="month-day__visual">
+                  <div class="month-day__number">
+                    27
+                  </div>
+                  <div class="month-day__more" hidden>
+                  </div>
+                </div>
+              </div>
+              <div class="month-day month-day--outside month-day--weekend" data-date="2026-02-28" data-total="0" role="gridcell" tabindex="-1">
+                <span class="month-day__label sr-only">
+                  Samstag, 28.02.
+                </span>
+                <div aria-hidden="true" class="month-day__visual">
+                  <div class="month-day__number">
+                    28
+                  </div>
+                  <div class="month-day__more" hidden>
+                  </div>
+                </div>
+              </div>
+              <div class="month-day month-day--weekend" data-date="2026-03-01" data-total="0" role="gridcell" tabindex="-1">
+                <span class="month-day__label sr-only">
+                  Sonntag, 01.03.
+                </span>
+                <div aria-hidden="true" class="month-day__visual">
+                  <div class="month-day__number">
+                    1
+                  </div>
+                  <div class="month-day__more" hidden>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <div class="month-grid__row" role="row">
+              <div class="month-day" data-date="2026-03-02" data-total="0" role="gridcell" tabindex="-1">
+                <span class="month-day__label sr-only">
+                  Montag, 02.03.
+                </span>
+                <div aria-hidden="true" class="month-day__visual">
+                  <div class="month-day__number">
+                    2
+                  </div>
+                  <div class="month-day__more" hidden>
+                  </div>
+                </div>
+              </div>
+              <div class="month-day" data-date="2026-03-03" data-total="0" role="gridcell" tabindex="-1">
+                <span class="month-day__label sr-only">
+                  Dienstag, 03.03.
+                </span>
+                <div aria-hidden="true" class="month-day__visual">
+                  <div class="month-day__number">
+                    3
+                  </div>
+                  <div class="month-day__more" hidden>
+                  </div>
+                </div>
+              </div>
+              <div class="month-day" data-date="2026-03-04" data-total="0" role="gridcell" tabindex="-1">
+                <span class="month-day__label sr-only">
+                  Mittwoch, 04.03.
+                </span>
+                <div aria-hidden="true" class="month-day__visual">
+                  <div class="month-day__number">
+                    4
+                  </div>
+                  <div class="month-day__more" hidden>
+                  </div>
+                </div>
+              </div>
+              <div class="month-day" data-date="2026-03-05" data-total="0" role="gridcell" tabindex="-1">
+                <span class="month-day__label sr-only">
+                  Donnerstag, 05.03.
+                </span>
+                <div aria-hidden="true" class="month-day__visual">
+                  <div class="month-day__number">
+                    5
+                  </div>
+                  <div class="month-day__more" hidden>
+                  </div>
+                </div>
+              </div>
+              <div class="month-day" data-date="2026-03-06" data-total="0" role="gridcell" tabindex="-1">
+                <span class="month-day__label sr-only">
+                  Freitag, 06.03.
+                </span>
+                <div aria-hidden="true" class="month-day__visual">
+                  <div class="month-day__number">
+                    6
+                  </div>
+                  <div class="month-day__more" hidden>
+                  </div>
+                </div>
+              </div>
+              <div class="month-day month-day--weekend" data-date="2026-03-07" data-total="0" role="gridcell" tabindex="-1">
+                <span class="month-day__label sr-only">
+                  Samstag, 07.03.
+                </span>
+                <div aria-hidden="true" class="month-day__visual">
+                  <div class="month-day__number">
+                    7
+                  </div>
+                  <div class="month-day__more" hidden>
+                  </div>
+                </div>
+              </div>
+              <div class="month-day month-day--weekend" data-date="2026-03-08" data-total="0" role="gridcell" tabindex="-1">
+                <span class="month-day__label sr-only">
+                  Sonntag, 08.03.
+                </span>
+                <div aria-hidden="true" class="month-day__visual">
+                  <div class="month-day__number">
+                    8
+                  </div>
+                  <div class="month-day__more" hidden>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <div class="month-grid__row" role="row">
+              <div class="month-day" data-date="2026-03-09" data-total="1" role="gridcell" tabindex="-1">
+                <span class="month-day__label sr-only">
+                  Montag, 09.03., 1 Eintrag: goldkiwi task assigned three
+                </span>
+                <div aria-hidden="true" class="month-day__visual">
+                  <div class="month-day__number">
+                    9
+                  </div>
+                  <div class="cal-task-chip cal-task-chip--low" data-task-id="26" title="goldkiwi task assigned three">
+                    <span aria-hidden="true" class="priority-dot priority-dot--low">
+                    </span>
+                    <span>
+                      goldkiwi task assigned three
+                    </span>
+                  </div>
+                  <div class="month-day__more" hidden>
+                  </div>
+                </div>
+              </div>
+              <div class="month-day" data-date="2026-03-10" data-total="2" role="gridcell" tabindex="-1">
+                <span class="month-day__label sr-only">
+                  Dienstag, 10.03., 2 Einträge: golden.task.overdue, golden.task.starts-later
+                </span>
+                <div aria-hidden="true" class="month-day__visual">
+                  <div class="month-day__number">
+                    10
+                  </div>
+                  <div class="cal-task-chip cal-task-chip--urgent" data-task-id="11" title="golden.task.overdue">
+                    <span aria-hidden="true" class="priority-dot priority-dot--urgent">
+                    </span>
+                    <span>
+                      golden.task.overdue
+                    </span>
+                  </div>
+                  <div class="cal-task-chip cal-task-chip--low" data-task-id="32" title="golden.task.starts-later">
+                    <span aria-hidden="true" class="priority-dot priority-dot--low">
+                    </span>
+                    <span>
+                      golden.task.starts-later
+                    </span>
+                  </div>
+                  <div class="month-day__more" hidden>
+                  </div>
+                </div>
+              </div>
+              <div aria-current="date" class="month-day month-day--shifts month-day--today" data-date="2026-03-11" data-total="17" role="gridcell" tabindex="0">
+                <span class="month-day__label sr-only">
+                  Mittwoch, 11.03., Heute, 18 Einträge: E · Admin, Wiederkehrender Termin: Geburtstag: goldkiwi birthday a, golden.task.urgent-today und 15 weitere
+                </span>
+                <div aria-hidden="true" class="month-day__visual">
+                  <div class="month-day__number">
+                    11
+                  </div>
+                  <div class="month-day__shifts">
+                    <span class="month-day__shift" style="--holi-color: #0EA5E9;">
+                    </span>
+                  </div>
+                  <div class="month-day__event" data-id="71" data-occurrence="2026-03-11" style="--ev-color: #E11D48;" title="Geburtstag: goldkiwi birthday a">
+                    <i aria-hidden="true" class="event-icon event-icon--compact" data-lucide="cake">
+                    </i>
+                    <span aria-label="Wiederkehrender Termin" class="calendar-repeat-icon" role="img">
+                      <i aria-hidden="true" class="icon-sm" data-lucide="repeat">
+                      </i>
+                    </span>
+                    <span>
+                      Geburtstag: goldkiwi birthday a
+                    </span>
+                  </div>
+                  <div class="cal-task-chip cal-task-chip--urgent" data-task-id="40" title="golden.task.urgent-today">
+                    <span aria-hidden="true" class="priority-dot priority-dot--urgent">
+                    </span>
+                    <span>
+                      golden.task.urgent-today
+                    </span>
+                  </div>
+                  <div class="cal-task-chip cal-task-chip--high" data-task-id="10" title="task.admin.private.legacy-assigned-member mxtaskadmin">
+                    <span aria-hidden="true" class="priority-dot priority-dot--high">
+                    </span>
+                    <span>
+                      task.admin.private.legacy-assigned-member mxtaskadmin
+                    </span>
+                  </div>
+                  <div class="cal-task-chip cal-task-chip--high" data-task-id="7" title="task.child.all mxtaskchild">
+                    <span aria-hidden="true" class="priority-dot priority-dot--high">
+                    </span>
+                    <span>
+                      task.child.all mxtaskchild
+                    </span>
+                  </div>
+                  <div class="cal-task-chip cal-task-chip--high" data-task-id="4" title="task.member.all mxtaskmember">
+                    <span aria-hidden="true" class="priority-dot priority-dot--high">
+                    </span>
+                    <span>
+                      task.member.all mxtaskmember
+                    </span>
+                  </div>
+                  <div class="cal-task-chip cal-task-chip--high" data-task-id="3" title="task.admin.assignees mxtaskadmin">
+                    <span aria-hidden="true" class="priority-dot priority-dot--high">
+                    </span>
+                    <span>
+                      task.admin.assignees mxtaskadmin
+                    </span>
+                  </div>
+                  <div class="cal-task-chip cal-task-chip--high" data-task-id="2" title="task.admin.private mxtaskadmin">
+                    <span aria-hidden="true" class="priority-dot priority-dot--high">
+                    </span>
+                    <span>
+                      task.admin.private mxtaskadmin
+                    </span>
+                  </div>
+                  <div class="cal-task-chip cal-task-chip--high" data-task-id="1" title="task.admin.all mxtaskadmin">
+                    <span aria-hidden="true" class="priority-dot priority-dot--high">
+                    </span>
+                    <span>
+                      task.admin.all mxtaskadmin
+                    </span>
+                  </div>
+                  <div class="cal-task-chip cal-task-chip--low" data-task-id="39" title="golden.task.at-nine · 09:00">
+                    <span aria-hidden="true" class="priority-dot priority-dot--low">
+                    </span>
+                    <span>
+                      golden.task.at-nine · 09:00
+                    </span>
+                  </div>
+                  <div class="cal-task-chip cal-task-chip--low" data-task-id="38" title="golden.task.at-eleven · 11:00">
+                    <span aria-hidden="true" class="priority-dot priority-dot--low">
+                    </span>
+                    <span>
+                      golden.task.at-eleven · 11:00
+                    </span>
+                  </div>
+                  <div class="cal-task-chip cal-task-chip--low" data-task-id="25" title="goldkiwi task g">
+                    <span aria-hidden="true" class="priority-dot priority-dot--low">
+                    </span>
+                    <span>
+                      goldkiwi task g
+                    </span>
+                  </div>
+                  <div class="cal-task-chip cal-task-chip--low" data-task-id="24" title="goldkiwi task f">
+                    <span aria-hidden="true" class="priority-dot priority-dot--low">
+                    </span>
+                    <span>
+                      goldkiwi task f
+                    </span>
+                  </div>
+                  <div class="cal-task-chip cal-task-chip--low" data-task-id="23" title="goldkiwi task e">
+                    <span aria-hidden="true" class="priority-dot priority-dot--low">
+                    </span>
+                    <span>
+                      goldkiwi task e
+                    </span>
+                  </div>
+                  <div class="cal-task-chip cal-task-chip--low" data-task-id="22" title="goldkiwi task d">
+                    <span aria-hidden="true" class="priority-dot priority-dot--low">
+                    </span>
+                    <span>
+                      goldkiwi task d
+                    </span>
+                  </div>
+                  <div class="month-day__more">
+                    +3 weitere
+                  </div>
+                </div>
+              </div>
+              <div class="month-day" data-date="2026-03-12" data-total="3" role="gridcell" tabindex="-1">
+                <span class="month-day__label sr-only">
+                  Donnerstag, 12.03., 3 Einträge: Wiederkehrender Termin: Geburtstag: golden.birthday.rené, Wiederkehrender Termin: Geburtstag: golden.birthday.rené, golden.task.tomorrow
+                </span>
+                <div aria-hidden="true" class="month-day__visual">
+                  <div class="month-day__number">
+                    12
+                  </div>
+                  <div class="month-day__event" data-id="78" data-occurrence="2026-03-12" style="--ev-color: #E11D48;" title="Geburtstag: golden.birthday.rené">
+                    <i aria-hidden="true" class="event-icon event-icon--compact" data-lucide="cake">
+                    </i>
+                    <span aria-label="Wiederkehrender Termin" class="calendar-repeat-icon" role="img">
+                      <i aria-hidden="true" class="icon-sm" data-lucide="repeat">
+                      </i>
+                    </span>
+                    <span>
+                      Geburtstag: golden.birthday.rené
+                    </span>
+                  </div>
+                  <div class="month-day__event" data-id="79" data-occurrence="2026-03-12" style="--ev-color: #E11D48;" title="Geburtstag: golden.birthday.rené">
+                    <i aria-hidden="true" class="event-icon event-icon--compact" data-lucide="cake">
+                    </i>
+                    <span aria-label="Wiederkehrender Termin" class="calendar-repeat-icon" role="img">
+                      <i aria-hidden="true" class="icon-sm" data-lucide="repeat">
+                      </i>
+                    </span>
+                    <span>
+                      Geburtstag: golden.birthday.rené
+                    </span>
+                  </div>
+                  <div class="cal-task-chip cal-task-chip--low" data-task-id="36" title="golden.task.tomorrow">
+                    <span aria-hidden="true" class="priority-dot priority-dot--low">
+                    </span>
+                    <span>
+                      golden.task.tomorrow
+                    </span>
+                  </div>
+                  <div class="month-day__more" hidden>
+                  </div>
+                </div>
+              </div>
+              <div class="month-day" data-date="2026-03-13" data-total="6" role="gridcell" tabindex="-1">
+                <span class="month-day__label sr-only">
+                  Freitag, 13.03., 6 Einträge: event.admin.all mxevtadmin, event.admin.private mxevtadmin, event.admin.assignees mxevtadmin und 3 weitere
+                </span>
+                <div aria-hidden="true" class="month-day__visual">
+                  <div class="month-day__number">
+                    13
+                  </div>
+                  <div class="month-day__event" data-id="1" data-occurrence="2026-03-13" style="--ev-color: #059669;" title="event.admin.all mxevtadmin · Zugewiesen an: member">
+                    <span>
+                      event.admin.all mxevtadmin
+                    </span>
+                  </div>
+                  <div class="month-day__event" data-id="2" data-occurrence="2026-03-13" style="--ev-color: #8E8E93;" title="event.admin.private mxevtadmin">
+                    <span>
+                      event.admin.private mxevtadmin
+                    </span>
+                  </div>
+                  <div class="month-day__event" data-id="3" data-occurrence="2026-03-13" style="--ev-color: #059669;" title="event.admin.assignees mxevtadmin · Zugewiesen an: member">
+                    <span>
+                      event.admin.assignees mxevtadmin
+                    </span>
+                  </div>
+                  <div class="month-day__event" data-id="4" data-occurrence="2026-03-13" style="--ev-color: #D97706;" title="event.member.all mxevtmember · Zugewiesen an: child">
+                    <span>
+                      event.member.all mxevtmember
+                    </span>
+                  </div>
+                  <div class="month-day__event" data-id="7" data-occurrence="2026-03-13" style="--ev-color: #7C3AED;" title="event.child.all mxevtchild · Zugewiesen an: caregiver">
+                    <span>
+                      event.child.all mxevtchild
+                    </span>
+                  </div>
+                  <div class="month-day__event" data-id="11" data-occurrence="2026-03-13" style="--ev-color: #6366f1;" title="event.member.ics-shared mxevtmember · matrix shared">
+                    <span>
+                      event.member.ics-shared mxevtmember
+                    </span>
+                  </div>
+                  <div class="month-day__more" hidden>
+                  </div>
+                </div>
+              </div>
+              <div class="month-day month-day--weekend" data-date="2026-03-14" data-total="0" role="gridcell" tabindex="-1">
+                <span class="month-day__label sr-only">
+                  Samstag, 14.03.
+                </span>
+                <div aria-hidden="true" class="month-day__visual">
+                  <div class="month-day__number">
+                    14
+                  </div>
+                  <div class="month-day__more" hidden>
+                  </div>
+                </div>
+              </div>
+              <div class="month-day month-day--weekend" data-date="2026-03-15" data-total="0" role="gridcell" tabindex="-1">
+                <span class="month-day__label sr-only">
+                  Sonntag, 15.03.
+                </span>
+                <div aria-hidden="true" class="month-day__visual">
+                  <div class="month-day__number">
+                    15
+                  </div>
+                  <div class="month-day__more" hidden>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <div class="month-grid__row" role="row">
+              <div class="month-day" data-date="2026-03-16" data-total="0" role="gridcell" tabindex="-1">
+                <span class="month-day__label sr-only">
+                  Montag, 16.03.
+                </span>
+                <div aria-hidden="true" class="month-day__visual">
+                  <div class="month-day__number">
+                    16
+                  </div>
+                  <div class="month-day__more" hidden>
+                  </div>
+                </div>
+              </div>
+              <div class="month-day" data-date="2026-03-17" data-total="0" role="gridcell" tabindex="-1">
+                <span class="month-day__label sr-only">
+                  Dienstag, 17.03.
+                </span>
+                <div aria-hidden="true" class="month-day__visual">
+                  <div class="month-day__number">
+                    17
+                  </div>
+                  <div class="month-day__more" hidden>
+                  </div>
+                </div>
+              </div>
+              <div class="month-day" data-date="2026-03-18" data-total="0" role="gridcell" tabindex="-1">
+                <span class="month-day__label sr-only">
+                  Mittwoch, 18.03.
+                </span>
+                <div aria-hidden="true" class="month-day__visual">
+                  <div class="month-day__number">
+                    18
+                  </div>
+                  <div class="month-day__more" hidden>
+                  </div>
+                </div>
+              </div>
+              <div class="month-day" data-date="2026-03-19" data-total="0" role="gridcell" tabindex="-1">
+                <span class="month-day__label sr-only">
+                  Donnerstag, 19.03.
+                </span>
+                <div aria-hidden="true" class="month-day__visual">
+                  <div class="month-day__number">
+                    19
+                  </div>
+                  <div class="month-day__more" hidden>
+                  </div>
+                </div>
+              </div>
+              <div class="month-day" data-date="2026-03-20" data-total="1" role="gridcell" tabindex="-1">
+                <span class="month-day__label sr-only">
+                  Freitag, 20.03., 1 Eintrag: Wiederkehrender Termin: Geburtstag: goldkiwi birthday b
+                </span>
+                <div aria-hidden="true" class="month-day__visual">
+                  <div class="month-day__number">
+                    20
+                  </div>
+                  <div class="month-day__event" data-id="72" data-occurrence="2026-03-20" style="--ev-color: #E11D48;" title="Geburtstag: goldkiwi birthday b">
+                    <i aria-hidden="true" class="event-icon event-icon--compact" data-lucide="cake">
+                    </i>
+                    <span aria-label="Wiederkehrender Termin" class="calendar-repeat-icon" role="img">
+                      <i aria-hidden="true" class="icon-sm" data-lucide="repeat">
+                      </i>
+                    </span>
+                    <span>
+                      Geburtstag: goldkiwi birthday b
+                    </span>
+                  </div>
+                  <div class="month-day__more" hidden>
+                  </div>
+                </div>
+              </div>
+              <div class="month-day month-day--weekend" data-date="2026-03-21" data-total="0" role="gridcell" tabindex="-1">
+                <span class="month-day__label sr-only">
+                  Samstag, 21.03.
+                </span>
+                <div aria-hidden="true" class="month-day__visual">
+                  <div class="month-day__number">
+                    21
+                  </div>
+                  <div class="month-day__more" hidden>
+                  </div>
+                </div>
+              </div>
+              <div class="month-day month-day--weekend" data-date="2026-03-22" data-total="0" role="gridcell" tabindex="-1">
+                <span class="month-day__label sr-only">
+                  Sonntag, 22.03.
+                </span>
+                <div aria-hidden="true" class="month-day__visual">
+                  <div class="month-day__number">
+                    22
+                  </div>
+                  <div class="month-day__more" hidden>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <div class="month-grid__row" role="row">
+              <div class="month-day" data-date="2026-03-23" data-total="0" role="gridcell" tabindex="-1">
+                <span class="month-day__label sr-only">
+                  Montag, 23.03.
+                </span>
+                <div aria-hidden="true" class="month-day__visual">
+                  <div class="month-day__number">
+                    23
+                  </div>
+                  <div class="month-day__more" hidden>
+                  </div>
+                </div>
+              </div>
+              <div class="month-day" data-date="2026-03-24" data-total="0" role="gridcell" tabindex="-1">
+                <span class="month-day__label sr-only">
+                  Dienstag, 24.03.
+                </span>
+                <div aria-hidden="true" class="month-day__visual">
+                  <div class="month-day__number">
+                    24
+                  </div>
+                  <div class="month-day__more" hidden>
+                  </div>
+                </div>
+              </div>
+              <div class="month-day" data-date="2026-03-25" data-total="0" role="gridcell" tabindex="-1">
+                <span class="month-day__label sr-only">
+                  Mittwoch, 25.03.
+                </span>
+                <div aria-hidden="true" class="month-day__visual">
+                  <div class="month-day__number">
+                    25
+                  </div>
+                  <div class="month-day__more" hidden>
+                  </div>
+                </div>
+              </div>
+              <div class="month-day" data-date="2026-03-26" data-total="0" role="gridcell" tabindex="-1">
+                <span class="month-day__label sr-only">
+                  Donnerstag, 26.03.
+                </span>
+                <div aria-hidden="true" class="month-day__visual">
+                  <div class="month-day__number">
+                    26
+                  </div>
+                  <div class="month-day__more" hidden>
+                  </div>
+                </div>
+              </div>
+              <div class="month-day" data-date="2026-03-27" data-total="0" role="gridcell" tabindex="-1">
+                <span class="month-day__label sr-only">
+                  Freitag, 27.03.
+                </span>
+                <div aria-hidden="true" class="month-day__visual">
+                  <div class="month-day__number">
+                    27
+                  </div>
+                  <div class="month-day__more" hidden>
+                  </div>
+                </div>
+              </div>
+              <div class="month-day month-day--weekend" data-date="2026-03-28" data-total="0" role="gridcell" tabindex="-1">
+                <span class="month-day__label sr-only">
+                  Samstag, 28.03.
+                </span>
+                <div aria-hidden="true" class="month-day__visual">
+                  <div class="month-day__number">
+                    28
+                  </div>
+                  <div class="month-day__more" hidden>
+                  </div>
+                </div>
+              </div>
+              <div class="month-day month-day--weekend" data-date="2026-03-29" data-total="1" role="gridcell" tabindex="-1">
+                <span class="month-day__label sr-only">
+                  Sonntag, 29.03., 1 Eintrag: Wiederkehrender Termin: Geburtstag: goldkiwi birthday c
+                </span>
+                <div aria-hidden="true" class="month-day__visual">
+                  <div class="month-day__number">
+                    29
+                  </div>
+                  <div class="month-day__event" data-id="73" data-occurrence="2026-03-29" style="--ev-color: #E11D48;" title="Geburtstag: goldkiwi birthday c">
+                    <i aria-hidden="true" class="event-icon event-icon--compact" data-lucide="cake">
+                    </i>
+                    <span aria-label="Wiederkehrender Termin" class="calendar-repeat-icon" role="img">
+                      <i aria-hidden="true" class="icon-sm" data-lucide="repeat">
+                      </i>
+                    </span>
+                    <span>
+                      Geburtstag: goldkiwi birthday c
+                    </span>
+                  </div>
+                  <div class="month-day__more" hidden>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <div class="month-grid__row" role="row">
+              <div class="month-day" data-date="2026-03-30" data-total="0" role="gridcell" tabindex="-1">
+                <span class="month-day__label sr-only">
+                  Montag, 30.03.
+                </span>
+                <div aria-hidden="true" class="month-day__visual">
+                  <div class="month-day__number">
+                    30
+                  </div>
+                  <div class="month-day__more" hidden>
+                  </div>
+                </div>
+              </div>
+              <div class="month-day" data-date="2026-03-31" data-total="0" role="gridcell" tabindex="-1">
+                <span class="month-day__label sr-only">
+                  Dienstag, 31.03.
+                </span>
+                <div aria-hidden="true" class="month-day__visual">
+                  <div class="month-day__number">
+                    31
+                  </div>
+                  <div class="month-day__more" hidden>
+                  </div>
+                </div>
+              </div>
+              <div class="month-day month-day--outside" data-date="2026-04-01" data-total="0" role="gridcell" tabindex="-1">
+                <span class="month-day__label sr-only">
+                  Mittwoch, 01.04.
+                </span>
+                <div aria-hidden="true" class="month-day__visual">
+                  <div class="month-day__number">
+                    1
+                  </div>
+                  <div class="month-day__more" hidden>
+                  </div>
+                </div>
+              </div>
+              <div class="month-day month-day--outside" data-date="2026-04-02" data-total="0" role="gridcell" tabindex="-1">
+                <span class="month-day__label sr-only">
+                  Donnerstag, 02.04.
+                </span>
+                <div aria-hidden="true" class="month-day__visual">
+                  <div class="month-day__number">
+                    2
+                  </div>
+                  <div class="month-day__more" hidden>
+                  </div>
+                </div>
+              </div>
+              <div class="month-day month-day--outside" data-date="2026-04-03" data-total="0" role="gridcell" tabindex="-1">
+                <span class="month-day__label sr-only">
+                  Freitag, 03.04.
+                </span>
+                <div aria-hidden="true" class="month-day__visual">
+                  <div class="month-day__number">
+                    3
+                  </div>
+                  <div class="month-day__more" hidden>
+                  </div>
+                </div>
+              </div>
+              <div class="month-day month-day--outside month-day--weekend" data-date="2026-04-04" data-total="0" role="gridcell" tabindex="-1">
+                <span class="month-day__label sr-only">
+                  Samstag, 04.04.
+                </span>
+                <div aria-hidden="true" class="month-day__visual">
+                  <div class="month-day__number">
+                    4
+                  </div>
+                  <div class="month-day__more" hidden>
+                  </div>
+                </div>
+              </div>
+              <div class="month-day month-day--outside month-day--weekend" data-date="2026-04-05" data-total="0" role="gridcell" tabindex="-1">
+                <span class="month-day__label sr-only">
+                  Sonntag, 05.04.
+                </span>
+                <div aria-hidden="true" class="month-day__visual">
+                  <div class="month-day__number">
+                    5
+                  </div>
+                  <div class="month-day__more" hidden>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <button aria-label="Neuer Termin" class="page-fab" data-dock-label="Termin" id="fab-new-event">
+      <i aria-hidden="true" class="icon-xl" data-lucide="plus">
+      </i>
+    </button>
+  </div>
+</main>
+<dialog aria-labelledby="shared-modal-title" class="modal-overlay" id="shared-modal-overlay" open>
+  <div aria-hidden="true" class="modal-overlay__scrim">
+  </div>
+  <div class="modal-panel">
+    <div class="modal-panel__header">
+      <h2 class="modal-panel__title" id="shared-modal-title">
+        Neuer Termin
+      </h2>
+      <div class="modal-panel__header-actions">
+        <button aria-label="Schließen" class="modal-panel__close" data-action="close-modal">
+          <i aria-hidden="true" class="icon-md" data-lucide="x">
+          </i>
+        </button>
+      </div>
+    </div>
+    <div class="modal-panel__body">
+      <div class="cal-event-form">
+        <div class="form-group">
+          <label class="form-label" for="modal-title">
+            Titel
+            <span aria-hidden="true" class="required-marker">
+              *
+            </span>
+          </label>
+          <input :value class="form-input" id="modal-title" placeholder="z.B. Zahnarzt" required type="text">
+        </div>
+        <div class="form-group">
+          <div class="form-switch">
+            <label class="toggle-row toggle-row--switch">
+              <span class="toggle-row__label">
+                Ganztägig
+              </span>
+              <span class="toggle">
+                <input id="modal-allday" role="switch" type="checkbox">
+                <span aria-hidden="true" class="toggle__track">
+                </span>
+              </span>
+            </label>
+          </div>
+        </div>
+        <div class="cal-when" id="time-fields">
+          <label class="cal-when__label form-label" for="modal-start-date">
+            Von
+          </label>
+          <yuvomi-datepicker id="modal-start-date" type="date" value="11.03.2026">
+          </yuvomi-datepicker>
+          <yuvomi-datepicker id="modal-start-time" label="Startzeit" type="time" value="10:30">
+          </yuvomi-datepicker>
+          <label class="cal-when__label form-label" for="modal-end-date">
+            Bis
+          </label>
+          <yuvomi-datepicker id="modal-end-date" type="date" value="11.03.2026">
+          </yuvomi-datepicker>
+          <yuvomi-datepicker id="modal-end-time" label="Endzeit" type="time" value="11:30">
+          </yuvomi-datepicker>
+        </div>
+        <div class="cal-when cal-when--dates" id="allday-fields" style="display: none;">
+          <label class="cal-when__label form-label" for="modal-allday-start">
+            Von
+          </label>
+          <yuvomi-datepicker id="modal-allday-start" type="date" value="11.03.2026">
+          </yuvomi-datepicker>
+          <label class="cal-when__label form-label" for="modal-allday-end">
+            Bis
+          </label>
+          <yuvomi-datepicker id="modal-allday-end" type="date" value="11.03.2026">
+          </yuvomi-datepicker>
+        </div>
+        <p class="form-hint" hidden id="event-local-calendar-upload-hint">
+          Termine in diesem Kalender werden über Apple Calendar zu iCloud hochgeladen.
+        </p>
+        <div class="form-group">
+          <div class="user-ms" data-ms-name="cal_assigned">
+            <label class="label">
+              Zugewiesen an
+            </label>
+            <div class="user-ms__options">
+              <label class="user-ms__option">
+                <input class="user-ms__checkbox" data-ms-input="cal_assigned" type="checkbox" value="1">
+                <span class="user-ms__avatar" style="background-color: rgb(219, 39, 119); color: var(--color-text-on-accent);">
+                  A
+                </span>
+                <span class="user-ms__name">
+                  Admin
+                </span>
+              </label>
+              <label class="user-ms__option">
+                <input class="user-ms__checkbox" data-ms-input="cal_assigned" type="checkbox" value="4">
+                <span class="user-ms__avatar" style="background-color: rgb(124, 58, 237); color: var(--color-text-on-accent);">
+                  CA
+                </span>
+                <span class="user-ms__name">
+                  caregiver
+                </span>
+              </label>
+              <label class="user-ms__option">
+                <input class="user-ms__checkbox" data-ms-input="cal_assigned" type="checkbox" value="3">
+                <span class="user-ms__avatar" style="background-color: rgb(217, 119, 6); color: var(--color-ink-on-bright);">
+                  CH
+                </span>
+                <span class="user-ms__name">
+                  child
+                </span>
+              </label>
+              <label class="user-ms__option">
+                <input class="user-ms__checkbox" data-ms-input="cal_assigned" type="checkbox" value="2">
+                <span class="user-ms__avatar" style="background-color: rgb(5, 150, 105); color: var(--color-ink-on-bright);">
+                  ME
+                </span>
+                <span class="user-ms__name">
+                  member
+                </span>
+              </label>
+              <label class="user-ms__option">
+                <input class="user-ms__checkbox" data-ms-input="cal_assigned" type="checkbox" value="5">
+                <span class="user-ms__avatar" style="background-color: rgb(8, 145, 178); color: var(--color-ink-on-bright);">
+                  MM
+                </span>
+                <span class="user-ms__name">
+                  member_none
+                </span>
+              </label>
+              <label class="user-ms__option">
+                <input class="user-ms__checkbox" data-ms-input="cal_assigned" type="checkbox" value="6">
+                <span class="user-ms__avatar" style="background-color: rgb(220, 38, 38); color: var(--color-text-on-accent);">
+                  MB
+                </span>
+                <span class="user-ms__name">
+                  member_read
+                </span>
+              </label>
+            </div>
+          </div>
+        </div>
+        <div class="rrule-fields" id="event-rrule-fields">
+          <div class="form-group">
+            <label class="form-label label" for="event-rrule-freq">
+              Wiederholung
+            </label>
+            <select aria-describedby="event-rrule-hint" class="form-input input" id="event-rrule-freq">
+              <option :selected value>
+                Keine Wiederholung
+              </option>
+              <option value="DAILY">
+                Täglich
+              </option>
+              <option value="WEEKLY">
+                Wöchentlich
+              </option>
+              <option value="MONTHLY">
+                Monatlich
+              </option>
+              <option value="YEARLY">
+                Jährlich
+              </option>
+            </select>
+            <p class="rrule-hint" id="event-rrule-hint">
+              Nach der Auswahl lässt sich der Takt frei einstellen - etwa alle 2 Wochen oder alle 3 Monate.
+            </p>
+          </div>
+          <div class="rrule-details" hidden id="event-rrule-details">
+            <div class="rrule-row">
+              <div class="form-group">
+                <label class="form-label label" for="event-rrule-interval">
+                  Alle
+                </label>
+                <div class="rrule-interval-wrap">
+                  <input :value="1" class="form-input input" id="event-rrule-interval" inputmode="numeric" max="99" min="1" style="width: 64px; text-align: center;" type="number">
+                  <span class="rrule-interval-unit" id="event-rrule-unit">
+                  </span>
+                </div>
+              </div>
+              <div class="form-group">
+                <label class="form-label label" for="event-rrule-end">
+                  Endet
+                </label>
+                <select class="form-input input" id="event-rrule-end">
+                  <option :selected value="never">
+                    Nie
+                  </option>
+                  <option value="until">
+                    An Datum
+                  </option>
+                  <option value="count">
+                    Nach Anzahl
+                  </option>
+                </select>
+              </div>
+            </div>
+            <div class="rrule-end-inputs rrule-row">
+              <div class="form-group rrule-until-field" hidden id="event-rrule-until-wrap">
+                <label class="form-label label" for="event-rrule-until">
+                  Endet am
+                </label>
+                <yuvomi-datepicker id="event-rrule-until" type="date" value>
+                </yuvomi-datepicker>
+              </div>
+              <div class="form-group rrule-count-field" hidden id="event-rrule-count-wrap">
+                <label class="form-label label" for="event-rrule-count">
+                  Anzahl Termine
+                </label>
+                <div class="rrule-interval-wrap">
+                  <input :value="10" class="form-input input" id="event-rrule-count" inputmode="numeric" max="999" min="1" style="width: 64px; text-align: center;" type="number">
+                  <span class="rrule-interval-unit">
+                    Terminen
+                  </span>
+                </div>
+              </div>
+            </div>
+            <div class="rrule-weekdays" hidden id="event-rrule-weekdays">
+              <label class="form-label label">
+                An diesen Tagen
+              </label>
+              <div class="rrule-day-grid">
+                <button aria-label="Mo" aria-pressed="false" class="rrule-day" data-day="MO" type="button">
+                  Mo
+                </button>
+                <button aria-label="Di" aria-pressed="false" class="rrule-day" data-day="TU" type="button">
+                  Di
+                </button>
+                <button aria-label="Mi" aria-pressed="false" class="rrule-day" data-day="WE" type="button">
+                  Mi
+                </button>
+                <button aria-label="Do" aria-pressed="false" class="rrule-day" data-day="TH" type="button">
+                  Do
+                </button>
+                <button aria-label="Fr" aria-pressed="false" class="rrule-day" data-day="FR" type="button">
+                  Fr
+                </button>
+                <button aria-label="Sa" aria-pressed="false" class="rrule-day" data-day="SA" type="button">
+                  Sa
+                </button>
+                <button aria-label="So" aria-pressed="false" class="rrule-day" data-day="SU" type="button">
+                  So
+                </button>
+              </div>
+            </div>
+            <div class="rrule-monthday" hidden id="event-rrule-monthday">
+              <div class="form-switch">
+                <label class="toggle-row toggle-row--switch">
+                  <span class="toggle-row__label">
+                    Am letzten Tag des Monats
+                  </span>
+                  <span class="toggle">
+                    <input id="event-rrule-last-day" role="switch" type="checkbox">
+                    <span aria-hidden="true" class="toggle__track">
+                    </span>
+                  </span>
+                </label>
+              </div>
+              <p class="rrule-anchor__hint" hidden id="event-rrule-monthday-hint">
+                Die Serie beginnt am ersten Monatsletzten ab dem Startdatum.
+              </p>
+            </div>
+          </div>
+        </div>
+        <div class="reminder-section">
+          <div class="reminder-section__header">
+            <div class="form-switch">
+              <label class="toggle-row toggle-row--switch">
+                <span class="toggle-row__label">
+                  Erinnerung setzen
+                </span>
+                <span class="toggle">
+                  <input id="modal-reminder-toggle" role="switch" type="checkbox">
+                  <span aria-hidden="true" class="toggle__track">
+                  </span>
+                </span>
+              </label>
+            </div>
+          </div>
+          <div class="reminder-fields" id="modal-reminder-fields" style="display: none;">
+            <div class="reminder-rows" id="modal-reminder-rows">
+              <div class="reminder-row" data-reminder-row>
+                <div class="reminder-row__main">
+                  <select aria-label="Erinnern" class="form-input js-reminder-offset">
+                    <option :selected value="0">
+                      Zum Startzeitpunkt
+                    </option>
+                    <option value="15">
+                      15 Minuten vorher
+                    </option>
+                    <option value="60">
+                      1 Stunde vorher
+                    </option>
+                    <option value="1440">
+                      1 Tag vorher
+                    </option>
+                    <option value="2880">
+                      2 Tage vorher
+                    </option>
+                    <option value="10080">
+                      1 Woche vorher
+                    </option>
+                    <option value="20160">
+                      2 Wochen vorher
+                    </option>
+                    <option value="custom">
+                      Benutzerdefiniert...
+                    </option>
+                  </select>
+                  <button aria-label="Erinnerung entfernen" class="btn btn--ghost btn--icon js-reminder-remove" type="button">
+                    <i aria-hidden="true" class="icon-md" data-lucide="x">
+                    </i>
+                  </button>
+                </div>
+                <div class="js-reminder-custom modal-grid modal-grid--2 reminder-custom" hidden>
+                  <div class="form-group">
+                    <label class="form-label">
+                      Anzahl
+                    </label>
+                    <input :value="1" class="form-input js-reminder-custom-amount" max="999" min="1" type="number">
+                  </div>
+                  <div class="form-group">
+                    <label class="form-label">
+                      Einheit
+                    </label>
+                    <select class="form-input js-reminder-custom-unit">
+                      <option value="minutes">
+                        Minuten
+                      </option>
+                      <option value="hours">
+                        Stunden
+                      </option>
+                      <option :selected value="days">
+                        Tage
+                      </option>
+                      <option value="weeks">
+                        Wochen
+                      </option>
+                    </select>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <button class="btn btn--secondary btn--sm" id="modal-reminder-add" type="button">
+              <i aria-hidden="true" class="icon-sm" data-lucide="plus">
+              </i>
+              Erinnerung hinzufügen
+            </button>
+            <p class="form-hint">
+              Wer diesem Termin zugewiesen ist, bekommt diese Erinnerung ebenfalls.
+            </p>
+          </div>
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="modal-location">
+            Ort
+          </label>
+          <input :value class="form-input" id="modal-location" placeholder="Optional" type="text">
+        </div>
+        <details class="form-advanced">
+          <summary class="form-advanced__summary">
+            <span class="form-advanced__label">
+              <span>
+                Weitere Angaben
+              </span>
+              <span class="form-advanced__hint">
+                Beschreibung, Sichtbarkeit, Stichtage, Farbe, Icon, Sync-Ziel und Anhang
+              </span>
+            </span>
+            <i aria-hidden="true" class="form-advanced__chevron" data-lucide="chevron-down">
+            </i>
+          </summary>
+          <div class="form-advanced__body">
+            <div class="form-group">
+              <label class="form-label" for="modal-description">
+                Beschreibung
+              </label>
+              <textarea :value class="form-input" id="modal-description" placeholder="Optional…" rows="2">
+              </textarea>
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="modal-visibility">
+                Sichtbarkeit
+              </label>
+              <select class="input" id="modal-visibility" name="visibility">
+                <option :selected value="all">
+                  Alle Familienmitglieder
+                </option>
+                <option value="assignees">
+                  Nur Zugewiesene
+                </option>
+                <option value="private">
+                  Nur ich
+                </option>
+              </select>
+              <p class="form-hint">
+                Legt fest, wer diesen Eintrag in Yuvomi sieht.
+              </p>
+              <p class="field-hint--warn form-hint" hidden id="modal-visibility-warning" role="status">
+                <i aria-hidden="true" data-lucide="alert-triangle">
+                </i>
+                <span>
+                  Ohne Zuweisung sieht diesen Eintrag nur du.
+                </span>
+              </p>
+              <p class="field-hint--warn form-hint" hidden id="modal-visibility-private-warning" role="status">
+                <i aria-hidden="true" data-lucide="alert-triangle">
+                </i>
+                <span>
+                  Diesen Eintrag sieht nur, wer ihn angelegt hat - die anderen zugewiesenen Personen nicht. Wähle „Nur Zugewiesene“, wenn sie ihn sehen sollen.
+                </span>
+              </p>
+            </div>
+            <div class="form-group">
+              <div class="form-switch">
+                <label class="toggle-row toggle-row--switch">
+                  <span class="toggle-row__label">
+                    Auf der Übersicht herunterzählen
+                  </span>
+                  <span class="toggle">
+                    <input aria-describedby="modal-countdown-hint" id="modal-countdown" role="switch" type="checkbox">
+                    <span aria-hidden="true" class="toggle__track">
+                    </span>
+                  </span>
+                </label>
+                <p class="form-hint form-switch__hint" id="modal-countdown-hint">
+                  Zeigt auf der Übersicht, wie lange es noch dauert - nur hier, nicht bei deinem Kalenderanbieter.
+                </p>
+              </div>
+            </div>
+            <div class="form-group">
+              <label class="form-label" id="event-color-label">
+                Farbe
+              </label>
+              <div id="event-color-picker">
+                <div class="color-picker" data-color-picker>
+                  <div aria-labelledby="event-color-label" class="color-picker__swatches" role="radiogroup">
+                    <button aria-checked="true" aria-label="Farbe der zugewiesenen Person" class="color-swatch color-swatch--active color-swatch--inherit" data-color role="radio" tabindex="0" title="Der Termin bekommt keine eigene Farbe und übernimmt die der zugewiesenen Person. Ist niemand zugewiesen, gilt die Farbe des Kalenders." type="button">
+                    </button>
+                    <button aria-checked="false" aria-label="Blau" class="color-swatch" data-color="#587DCE" role="radio" style="--swatch: #587DCE;" tabindex="-1" type="button">
+                    </button>
+                    <button aria-checked="false" aria-label="Grün" class="color-swatch" data-color="#3CA368" role="radio" style="--swatch: #3CA368;" tabindex="-1" type="button">
+                    </button>
+                    <button aria-checked="false" aria-label="Orange" class="color-swatch" data-color="#E0843E" role="radio" style="--swatch: #E0843E;" tabindex="-1" type="button">
+                    </button>
+                    <button aria-checked="false" aria-label="Rot" class="color-swatch" data-color="#CE5053" role="radio" style="--swatch: #CE5053;" tabindex="-1" type="button">
+                    </button>
+                    <button aria-checked="false" aria-label="Lila" class="color-swatch" data-color="#8156C0" role="radio" style="--swatch: #8156C0;" tabindex="-1" type="button">
+                    </button>
+                    <button aria-checked="false" aria-label="Korall" class="color-swatch" data-color="#DB684C" role="radio" style="--swatch: #DB684C;" tabindex="-1" type="button">
+                    </button>
+                    <button aria-checked="false" aria-label="Hellblau" class="color-swatch" data-color="#3E9DCA" role="radio" style="--swatch: #3E9DCA;" tabindex="-1" type="button">
+                    </button>
+                    <button aria-checked="false" aria-label="Gelb" class="color-swatch" data-color="#D8B349" role="radio" style="--swatch: #D8B349;" tabindex="-1" type="button">
+                    </button>
+                    <button aria-checked="false" aria-label="Grau" class="color-swatch" data-color="#85868B" role="radio" style="--swatch: #85868B;" tabindex="-1" type="button">
+                    </button>
+                    <button aria-checked="false" aria-label="Cyan" class="color-swatch" data-color="#279EA4" role="radio" style="--swatch: #279EA4;" tabindex="-1" type="button">
+                    </button>
+                  </div>
+                  <span class="color-picker__custom">
+                    <input :value="#000000" aria-label="Eigene Farbe wählen" class="color-picker__native" data-dirty-ignore title="Eigene Farbe wählen" type="color">
+                    <i aria-hidden="true" class="icon-sm" data-lucide="plus">
+                    </i>
+                  </span>
+                  <input id="modal-color" type="hidden" value>
+                </div>
+              </div>
+            </div>
+            <div class="event-icon-picker form-group">
+              <label class="form-label" for="modal-icon-trigger">
+                Icon
+              </label>
+              <input id="modal-icon" type="hidden" value="calendar">
+              <button aria-expanded="false" aria-haspopup="true" aria-label="Icon" class="event-icon-picker__trigger" data-icon="calendar" id="modal-icon-trigger" type="button">
+                <i aria-hidden="true" class="event-icon-picker__trigger-icon" data-lucide="calendar">
+                </i>
+              </button>
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="event-sync-target">
+                Sync-Ziel
+              </label>
+              <select class="form-input" id="event-sync-target">
+                <option :selected value>
+                  Nur lokal speichern
+                </option>
+              </select>
+              <small class="form-hint">
+                Wähle einen Kalender, mit dem dieser Termin synchronisiert wird.
+              </small>
+              <small class="form-hint" hidden id="event-sync-target-outlook-hint">
+                Termine mit Outlook-Ziel werden einseitig nach Outlook übertragen. Yuvomi bleibt führend - Änderungen in Outlook werden überschrieben.
+              </small>
+              <small class="form-hint" hidden id="event-sync-target-assignee-hint">
+                Mehrere Kalender haben diese Person als Standard-Zuweisung. Wähle das Ziel selbst.
+              </small>
+              <small class="form-hint" hidden id="event-sync-target-several-hint">
+              </small>
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="modal-attachment">
+                Anhang
+              </label>
+              <p class="document-storage-target">
+                <i aria-hidden="true" data-lucide="database">
+                </i>
+                <span>
+                  Neue Dateien werden gespeichert in: Lokal
+                </span>
+              </p>
+              <label class="document-dropzone" for="modal-attachment" id="modal-attachment-dropzone">
+                <input accept="image/png,image/jpeg,image/webp,image/gif,application/pdf,text/plain,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" class="sr-only" id="modal-attachment" type="file">
+                <span class="document-dropzone__icon">
+                  <i aria-hidden="true" data-lucide="file-up">
+                  </i>
+                </span>
+                <span class="document-dropzone__title">
+                  <span class="u-pointer-only">
+                    Datei hier ablegen oder klicken
+                  </span>
+                  <span class="u-touch-only">
+                    Tippen, um eine Datei auszuwählen
+                  </span>
+                </span>
+                <span class="document-dropzone__file" hidden id="modal-selected-attachment">
+                </span>
+              </label>
+              <p class="form-hint">
+                Bild, PDF oder Dokument. Bilder erscheinen in den Termindetails.
+              </p>
+              <div class="event-attachment-preview" hidden id="modal-attachment-preview">
+              </div>
+              <button class="btn btn--secondary" hidden id="modal-remove-attachment" type="button">
+                Anhang entfernen
+              </button>
+            </div>
+          </div>
+        </details>
+      </div>
+    </div>
+    <div class="modal-panel__footer modal-panel__footer--plain">
+      <div>
+      </div>
+      <div class="modal-panel__footer-group">
+        <button class="btn btn--secondary" id="modal-cancel" type="button">
+          Abbrechen
+        </button>
+        <button class="btn btn--primary" id="modal-save">
+          Hinzufügen
+        </button>
+      </div>
+    </div>
+  </div>
+</dialog>

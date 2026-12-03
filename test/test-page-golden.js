@@ -92,12 +92,44 @@ export const PAGES = {
       'admin-customize-publish': { role: 'admin', actions: ['#dashboard-customize-btn', '#dashboard-customize-publish'] },
     },
   },
+  calendar: {
+    module: '/pages/calendar.js',
+    style: '/styles/calendar.css',
+    states: {
+      'admin': { role: 'admin' },
+      'admin-mobile': { role: 'admin', device: 'mobile' },
+      'member': { role: 'member' },
+      'child': { role: 'child' },
+      'caregiver': { role: 'caregiver' },
+      'member-none': {
+        role: 'member_none',
+        console: [/^\[Calendar\] loadRange Fehler: ApiError: Du hast keinen Zugriff auf dieses Modul\.$/],
+      },
+      'display': { role: 'display' },
+      'admin-error': {
+        role: 'admin',
+        stubs: [['GET', '/api/v1/calendar', { error: 'Internal server error.', code: 500 }, 500]],
+        console: [/^\[Calendar\] loadRange Fehler: ApiError: Internal server error\.$/],
+      },
+      // The other views (month is the desktop default).
+      'admin-week': { role: 'admin', actions: ['#cal-view-tab-week'] },
+      'admin-day': { role: 'admin', actions: ['#cal-view-tab-day'] },
+      'admin-agenda': { role: 'admin', actions: ['#cal-view-tab-agenda'] },
+      // The page's own dialogs (plan E3).
+      'admin-new-event': { role: 'admin', actions: ['#fab-new-event'] },
+      'admin-event-detail': { role: 'admin', actions: ['.month-day__event[data-id="1"]'] },
+      'admin-filters': { role: 'admin', actions: ['#cal-filters'] },
+      'admin-calendars': { role: 'admin', actions: ['#cal-calendars'] },
+    },
+  },
 };
 
 const golden = await startGoldenServer({ name: 'page-golden', env: { YUVOMI_BUILD_LAYOUT: 'modules' } });
 
 /** @type {import('puppeteer').Browser} */
 let browser;
+/** Numbers the drawn states; each draws from its own address (drawState). */
+let drawCount = 1;
 
 before(async () => {
   // The pointer is part of the machine: a desktop with a mouse matches (hover: hover) and
@@ -145,6 +177,12 @@ export async function drawState(spec, state, { systemFonts, styled = false } = {
       { locale: LOCALE, device: state.device ?? 'desktop', frozenNow: FROZEN_NOW, styles: styled ? [...APP_STYLES, spec.style] : [] },
     );
     const { page } = components;
+    // Each state is one client: its reads count against its own address, as
+    // golden-server.js http() does for its callers. Two pages with all their
+    // states and the computed-style pass make more than the 300 reads a minute
+    // the API limiter allows one address (server/index.js apiLimiter).
+    await page.setExtraHTTPHeaders({ 'X-Forwarded-For': `10.13.${(drawCount >> 8) & 255}.${drawCount & 255}` });
+    drawCount += 1;
     // A running transition or animation would be caught at a machine-dependent frame.
     // The colour scheme is the machine's too: a Mac in dark mode drew the dark tokens.
     if (styled) {
