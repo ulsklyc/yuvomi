@@ -28,7 +28,7 @@ export function pad(n: number): string { return String(n).padStart(2, '0'); }
 export function isoDate(d: Date): string { return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; }
 
 export function normalizeCalendarView(view: string | null, fallback: CalendarView = 'month'): CalendarView {
-  return VIEWS.includes(view as string) ? view as CalendarView : fallback;
+  return VIEWS.includes(view as CalendarView) ? view as CalendarView : fallback;
 }
 
 export function defaultCalendarViewFromState({ savedView = null, isMobile = false }: { savedView?: string | null; isMobile?: boolean } = {}): CalendarView {

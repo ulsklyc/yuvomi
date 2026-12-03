@@ -8,6 +8,7 @@ import { esc } from '/utils/html.js';
 import { dateTimeText } from '/utils/date-format.js';
 import { mountLoadError } from '/utils/empty-state.js';
 import { calState, state } from '../state.ts';
+import type { CalendarView } from '../state.ts';
 import { VIEWS } from '../constants.ts';
 import { _dayIndex, buildDayIndex } from '../filters-model.ts';
 import { loadRange } from '../data.ts';
@@ -67,7 +68,7 @@ function updateOfflineNotice() {
  * @param {string} to    die gewaehlte Ansicht
  * @returns {number} +1 nach rechts in der Leiste, -1 nach links, 0 gleich
  */
-export function viewSwapDirection(from: string, to: string): number {
+export function viewSwapDirection(from: CalendarView, to: CalendarView): number {
   return Math.sign(VIEWS.indexOf(to) - VIEWS.indexOf(from));
 }
 

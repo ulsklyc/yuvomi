@@ -27,6 +27,7 @@ import { openIconPickerDialog } from './icon-picker.ts';
 import { attachmentPreviewHtml, eventIconElement, hasAttachment, localDate, localTime, pad, readDateInput, selectedAttachmentLabel, timeToMinutes } from './dates.ts';
 import { addDurationToDateTime } from './time-text.ts';
 import { eventTimeBaselines, eventTimesFromForm, renderCalendarReminderSection, wireReminderRows } from './reminders.ts';
+import type { CalendarReminder } from './reminders.ts';
 import { applyDefaultSyncTarget, landsInLocalCalendar, loadSyncTargets, populateLocalCalendarSelect, syncLocalCalendarUploadHint, wireLocalCalendarUploadHint } from './sync-targets.ts';
 import { eventFormBaselines, readEventFormState, rememberEventFormField } from './series-scope.ts';
 import { saveEvent } from './event-save.ts';
@@ -45,11 +46,6 @@ export interface CalendarEventDetail extends CalendarEvent {
   attachment_locked?: boolean;
 }
 
-/** One reminder of an event as `/reminders/all` lists it; `remind_at` is naive UTC. */
-export interface CalendarReminder {
-  id?: number;
-  remind_at?: string | null;
-}
 
 // --------------------------------------------------------
 // Event-Modal (Erstellen / Bearbeiten)
@@ -101,7 +97,8 @@ export function openEventModal({ mode, event = null, date = null, reminder = nul
     return;
   }
   const isEdit = mode === 'edit';
-  const content = buildEventModalContent({ mode, event, date, reminder, time });
+  // Create passes no event; the builder reads `event` only behind `isEdit`.
+  const content = buildEventModalContent({ mode, event: event as CalendarEventDetail, date, reminder, time });
 
   openSharedModal({
     title: isEdit ? t('calendar.editEvent') : t('calendar.newEvent'),
@@ -447,7 +444,7 @@ function wireDurationMemory(panel: HTMLElement) {
   if (!startDateEl || !startTimeEl || !endDateEl || !endTimeEl) return;
 
   const daysBetween = (fromKey: string, toKey: string) =>
-    Math.round((new Date(toKey + 'T00:00:00') - new Date(fromKey + 'T00:00:00')) / 86400000);
+    Math.round((new Date(toKey + 'T00:00:00').getTime() - new Date(fromKey + 'T00:00:00').getTime()) / 86400000);
 
   const readDuration = () => {
     const sd = parseDateInput(startDateEl.value);

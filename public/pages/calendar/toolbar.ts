@@ -344,7 +344,7 @@ export function renderToolbar() {
   bar.querySelector('#cal-filters')!.addEventListener('click', openCalendarFilters);
   installPopoverMenus(bar);
   bar.querySelector('#cal-views-menu-panel')?.addEventListener('click', (e) => {
-    const item = e.target.closest?.('[data-cal-view]');
+    const item = (e.target as Element).closest?.<HTMLElement>('[data-cal-view]');
     if (!item) return;
     // Die Mechanik schliesst das Menue selbst; der Fokus geht an den
     // Ausloeser zurueck, nicht in einen versteckten Eintrag.
@@ -415,7 +415,7 @@ export function syncToolbarFit(bar: HTMLElement) {
     return;
   }
   const cs = getComputedStyle(bar);
-  const inner = bar.clientWidth - parseFloat(cs.paddingInlineStart || 0) - parseFloat(cs.paddingInlineEnd || 0);
+  const inner = bar.clientWidth - parseFloat(cs.paddingInlineStart || '0') - parseFloat(cs.paddingInlineEnd || '0');
   const gap = parseFloat(cs.columnGap) || 0;
   const row = [...bar.children].filter((c) => !c.classList.contains('page-toolbar__bar')
     && getComputedStyle(c).display !== 'none' && c.getBoundingClientRect().width > 0);

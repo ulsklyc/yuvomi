@@ -184,8 +184,8 @@ export function filterChipsHtml(filter, label, items) {
  * @param {object} opts
  * @param {string} opts.filter        Achse (`data-filter` jedes Chips)
  * @param {string} opts.label         Name der Gruppe
- * @param {Array<{id: number|string, display_name: string, avatar_color?: string, color?: string}>} opts.people
- * @param {(person: object) => boolean} opts.isActive
+ * @param {Array<{id: number|string, display_name: string, avatar_color?: string | null, color?: string | null}>} opts.people
+ * @param {(person: {id: number|string, display_name: string}) => boolean} opts.isActive
  * @param {{ value?: string, label: string, active: boolean }} [opts.all]  Chip "Alle" vorn
  * @param {Array<{value: string, label: string, active: boolean}>} [opts.after]  weitere Chips hinten
  * @param {string} [opts.className='filter-panel__chips']  `page-chip-row` fuer eine Zeile auf der Seite (scrollt erst bei Ueberlauf)

@@ -29,7 +29,8 @@ import { REMINDER_OFFSETS, loadReminderForEvent, reminderOffsetFromEvent, remind
 import { hostedHere, resetIcsEvent } from './series-scope.ts';
 import { requestDeleteEvent } from './event-delete.ts';
 import { buildEventModalContent, openEventModal, wireEventForm } from './event-form.ts';
-import type { CalendarEventDetail, CalendarReminder } from './event-form.ts';
+import type { CalendarEventDetail } from './event-form.ts';
+import type { CalendarReminder } from './reminders.ts';
 import type { CalendarEvent, CalendarViewer } from './state.ts';
 
 /** One action of the detail sheet as openDetailView takes it (components/detail-view.js). */
@@ -40,7 +41,7 @@ type DetailAction = {
   variant?: string;
   align?: string;
   more?: boolean;
-  onClick: (ctx: { close: (options?: { force?: boolean }) => unknown }) => unknown;
+  onClick: (ctx: { close: (options?: { force?: boolean }) => Promise<unknown> }) => unknown;
 };
 
 export function renderAgendaEvent(ev: CalendarEventDetail, dayStr?: string | null) {

@@ -257,22 +257,22 @@ export function wireSidebar(signal?: AbortSignal) {
   if (!aside || !page) return;
   const afterFilter = () => { calHooks.renderToolbar!(); calHooks.renderView!(); };
   aside.addEventListener('click', (e) => {
-    const day = e.target.closest?.('[data-mini-date]');
-    if (day) { jumpToDate(day.dataset.miniDate); return; }
-    const step = e.target.closest?.('[data-mini-step]');
+    const day = (e.target as Element).closest?.<HTMLElement>('[data-mini-date]');
+    if (day) { jumpToDate(day.dataset.miniDate!); return; }
+    const step = (e.target as Element).closest?.<HTMLElement>('[data-mini-step]');
     if (step) {
       const base = calState._miniMonth ?? `${state.cursor!.slice(0, 7)}-01`;
       calState._miniMonth = addMonths(base, Number(step.dataset.miniStep));
       renderSidebar();
       return;
     }
-    if (e.target.closest?.('[data-filter-manage-calendars]')) { openLocalCalendarsModal(); return; }
-    if (toggleCalendarPersonChip(e.target.closest?.('[data-filter="person"]'), aside)) { afterFilter(); return; }
-    if (e.target.closest?.('[data-upnext-retry]')) { loadUpNext({ force: true }); renderSidebar(); return; }
-    const row = e.target.closest?.('[data-upnext-id]');
+    if ((e.target as Element).closest?.('[data-filter-manage-calendars]')) { openLocalCalendarsModal(); return; }
+    if (toggleCalendarPersonChip((e.target as Element).closest?.<HTMLElement>('[data-filter="person"]'), aside)) { afterFilter(); return; }
+    if ((e.target as Element).closest?.('[data-upnext-retry]')) { loadUpNext({ force: true }); renderSidebar(); return; }
+    const row = (e.target as Element).closest?.<HTMLElement>('[data-upnext-id]');
     if (row) {
       const ev = (calState._upNext.events ?? []).find((x) => String(x.id) === row.dataset.upnextId
-        && localDate(x.start_datetime) <= row.dataset.date && eventEndDate(x) >= row.dataset.date);
+        && localDate(x.start_datetime) <= row.dataset.date! && eventEndDate(x) >= row.dataset.date!);
       if (ev) openEventDetail(ev, row);
     }
   }, { signal });

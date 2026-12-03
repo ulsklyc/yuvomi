@@ -413,7 +413,7 @@ export const UP_NEXT_DAYS = 21;
 // das Fenster: darunter steht sie sicher nicht.
 const SIDEBAR_MIN_MEDIA = '(min-width: 86.25rem)';
 
-export function sidebarShown(aside: (Element & { hidden?: boolean }) | null | undefined): boolean {
+export function sidebarShown(aside: HTMLElement | null | undefined): boolean {
   if (!aside || aside.hidden) return false;
   // ERST DAS FENSTER, DANN DIE BOX (R22-F, F1 Punkt 5). getComputedStyle
   // muss hier die Container-Abfrage aufloesen und erzwang mitten im Aufbau
@@ -422,7 +422,7 @@ export function sidebarShown(aside: (Element & { hidden?: boolean }) | null | un
   return getComputedStyle(aside).display !== 'none';
 }
 
-export function localCalendarDisplayName(calendar: CalendarLocalCalendar | null | undefined): string {
+export function localCalendarDisplayName(calendar: Pick<CalendarLocalCalendar, 'name'> | null | undefined): string {
   return calendar?.name ?? '';
 }
 

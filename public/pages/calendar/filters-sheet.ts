@@ -391,7 +391,7 @@ export function openCalendarFilters() {
   });
 
   panel.addEventListener('click', (e) => {
-    if (toggleCalendarPersonChip(e.target.closest?.<HTMLElement>('[data-filter="person"]'), panel, people)) afterChange();
+    if (toggleCalendarPersonChip((e.target as Element).closest?.<HTMLElement>('[data-filter="person"]'), panel, people)) afterChange();
   });
 }
 

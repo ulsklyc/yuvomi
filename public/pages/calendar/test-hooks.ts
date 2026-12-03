@@ -36,6 +36,7 @@ import { monthBandsHtml, monthDayAriaLabel, monthDayClasses, monthViewClasses, r
 import { renderWeekView } from './views/week.ts';
 import { renderDayEvent, renderDayView } from './views/day.ts';
 import { CAL_SWIPE_AXIS, _neighborData, alignPeriodGhost, buildPeriodGhost, periodSpan, prefetchNeighbors, stepFromSwipe } from './views/period-swipe.ts';
+import type { NeighborPeriod } from './views/period-swipe.ts';
 import { loadUpNext, miniMonthHtml, miniMonthWanted, sidebarFiltersHtml, upNextEvents, upNextHtml, upNextNeedsLoad } from './sidebar.ts';
 import { viewSwapDirection } from './views/dispatch.ts';
 import { CAL_SHORTCUT_KEYS, openScheduleWarnings, periodArrowKeys, periodNavHtml, scheduleStatusHtml, syncToolbarFit, toolbarHtml, viewMenuHtml } from './toolbar.ts';
@@ -64,7 +65,7 @@ export const __test = {
   setContainerForTest(container: HTMLElement) { calState._container = container; },
   // R21 D2: der Nachbar als Bild - gezeichnet mit SEINEN Daten, der Zustand bleibt.
   buildPeriodGhost, neighborCursor, periodSpan, alignPeriodGhost, stepFromSwipe, CAL_SWIPE_AXIS,
-  setNeighborDataForTest(key: string, data) { _neighborData.set(key, { at: performance.now(), data }); },
+  setNeighborDataForTest(key: string, data: NeighborPeriod) { _neighborData.set(key, { at: performance.now(), data }); },
   clearNeighborDataForTest() { _neighborData.clear(); },
   // R21 S8: beide Nachbarn in einem Abruf je Quelle.
   prefetchNeighbors,

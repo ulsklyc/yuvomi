@@ -2664,7 +2664,10 @@ function createAskOverModal({
   };
 }
 
-export const askOverModal = createAskOverModal();
+// Wie confirmOverModal: die Form der gelieferten Funktion fuer Aufrufer mit Typen.
+export const askOverModal = /** @type {<T>(ask: () => Promise<T>) => Promise<T>} */ (
+  /** @type {unknown} */ (createAskOverModal())
+);
 
 /** Nur fuer Tests: Gesten und Bestaetigungen ohne echtes Panel treiben. */
 export const __test = {

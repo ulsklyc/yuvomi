@@ -25,7 +25,7 @@ import { handleGridKeydown, layoutScheduleBlocks, renderAllDayEvent, renderWeekB
 // Wochenansicht
 // --------------------------------------------------------
 
-export function renderWeekView(container) {
+export function renderWeekView(container: HTMLElement) {
   const isMobile = window.matchMedia(MOBILE_MEDIA_QUERY).matches;
   // Auf Mobile: 3-Tage-Fenster ab state.cursor statt vollem Mo-So
   const days = isMobile
@@ -114,7 +114,7 @@ export function renderWeekView(container) {
             ${waste[i].map((occ) => renderWasteChip(occ)).join('')}
             ${bandsFolded ? bandEvs[i].map((ev) => renderAllDayEvent(ev, d)).join('') : ''}
             ${alldayEvs[i].map((ev) => renderAllDayEvent(ev, d)).join('')}
-            ${tasksOnDay(d).map(renderTaskChip).join('')}
+            ${tasksOnDay(d).map((task) => renderTaskChip(task)).join('')}
             ${alldayMore(alldayCounts[i])}
           </div>
         `).join('')}
@@ -153,7 +153,7 @@ export function renderWeekView(container) {
     // langem Druck an (wireTimeGridCreate), nicht per Einzelklick.
     const blockEl = (e.target as Element).closest<HTMLElement>('.schedule-time-block');
     if (blockEl) {
-      const entry = findScheduleEntryByKey(blockEl.dataset.scheduleKey);
+      const entry = findScheduleEntryByKey(blockEl.dataset.scheduleKey!);
       if (entry) openScheduleEntryDetailModal(entry);
       return;
     }
@@ -188,19 +188,19 @@ export function renderWeekView(container) {
     }
     const taskChip = (e.target as Element).closest<HTMLElement>('.cal-task-chip');
     if (taskChip) {
-      openTaskFromCalendar(taskChip.dataset.taskId);
+      openTaskFromCalendar(taskChip.dataset.taskId!);
       return;
     }
     const wasteEl = (e.target as Element).closest<HTMLElement>('.waste-occurrence-chip');
     if (wasteEl) {
-      navigateToWasteOccurrence(wasteEl.dataset.deepLink);
+      navigateToWasteOccurrence(wasteEl.dataset.deepLink!);
       return;
     }
     // S-17: ein Schichtplan-Chip in Woche/Tag oeffnet jetzt dieselbe
     // Detailansicht, statt (wie bisher) nichts zu tun.
     const scheduleEl = (e.target as Element).closest<HTMLElement>('.schedule-entry');
     if (scheduleEl) {
-      const entry = findScheduleEntryByKey(scheduleEl.dataset.scheduleKey);
+      const entry = findScheduleEntryByKey(scheduleEl.dataset.scheduleKey!);
       if (entry) openScheduleEntryDetailModal(entry);
       return;
     }

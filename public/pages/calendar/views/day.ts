@@ -55,7 +55,7 @@ export function renderDayView(container: HTMLElement) {
           ${scheduleChips.map((entry) => renderScheduleChip(entry, 'allday-holiday', { showFullRange: true, clickable: true })).join('')}
           ${dayWaste.map((occ) => renderWasteChip(occ)).join('')}
           ${allday.map((ev) => renderAllDayEvent(ev, state.cursor!)).join('')}
-          ${tasksOnDay(state.cursor!).map(renderTaskChip).join('')}
+          ${tasksOnDay(state.cursor!).map((task) => renderTaskChip(task)).join('')}
         </div>
       </div>` : ''}
       <div class="day-view__scroll page-scrollport" data-scroll-port="calendar-day" id="day-scroll">
@@ -98,19 +98,19 @@ export function renderDayView(container: HTMLElement) {
   container.querySelector<HTMLElement>('.allday-row')?.addEventListener('click', (e) => {
     const taskChip = (e.target as Element).closest<HTMLElement>('.cal-task-chip');
     if (taskChip) {
-      openTaskFromCalendar(taskChip.dataset.taskId);
+      openTaskFromCalendar(taskChip.dataset.taskId!);
       return;
     }
     const wasteEl = (e.target as Element).closest<HTMLElement>('.waste-occurrence-chip');
     if (wasteEl) {
-      navigateToWasteOccurrence(wasteEl.dataset.deepLink);
+      navigateToWasteOccurrence(wasteEl.dataset.deepLink!);
       return;
     }
     // S-17: ein Schichtplan-Chip oeffnet jetzt dieselbe Detailansicht, statt
     // (wie bisher) nichts zu tun.
     const scheduleEl = (e.target as Element).closest<HTMLElement>('.schedule-entry');
     if (scheduleEl) {
-      const entry = findScheduleEntryByKey(scheduleEl.dataset.scheduleKey);
+      const entry = findScheduleEntryByKey(scheduleEl.dataset.scheduleKey!);
       if (entry) openScheduleEntryDetailModal(entry);
       return;
     }
@@ -127,7 +127,7 @@ export function renderDayView(container: HTMLElement) {
     // gleiche Kommentar in renderWeekView().
     const blockEl = (e.target as Element).closest<HTMLElement>('.schedule-time-block');
     if (blockEl) {
-      const entry = findScheduleEntryByKey(blockEl.dataset.scheduleKey);
+      const entry = findScheduleEntryByKey(blockEl.dataset.scheduleKey!);
       if (entry) openScheduleEntryDetailModal(entry);
       return;
     }

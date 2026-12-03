@@ -36,7 +36,7 @@ export interface CalendarUser {
 /** The signed-in person as the router hands them in (`state.user`). */
 export interface CalendarViewer {
   id: number;
-  access_scope?: string;
+  access_scope?: string | null;
 }
 
 /** A calendar entry as the API carries it (CalendarEvent); a series comes expanded into occurrences. */
@@ -252,7 +252,7 @@ export interface CalendarPageState {
   /** Selected person ids, plus 'none' for unassigned; an empty set means everyone. */
   people: Set<number | string>;
   /** Source key -> { name, color } of the hidden calendars and subscriptions. */
-  hiddenSources: Map<string, { name: string; color: string }>;
+  hiddenSources: Map<string, { name: string; color: string | null }>;
 }
 
 /** The module variables of the calendar page that its parts reassign (`calState` below). */
@@ -264,10 +264,10 @@ export interface CalendarPageVars {
   searchQuery: string;
   searchResults: CalendarEvent[];
   searchTotal: number;
-  toolbarFitObserver: ResizeObserver | null;
+  toolbarFitObserver: { target: HTMLElement; observer: ResizeObserver } | null;
   calendarsBtnWidth: number;
   statusTextWidth: number;
-  labelFitObserver: ResizeObserver | null;
+  labelFitObserver: { target: HTMLElement; observer: ResizeObserver } | null;
   periodTitleMeasure: { key: string; px: number };
   _monthGridResizeObserver: ResizeObserver | null;
   _monthFitRaf: number;

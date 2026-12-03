@@ -7,13 +7,13 @@
 import { t } from '/i18n.js';
 import { canChangeRecord, isNavModuleReadOnly } from '/permissions.js';
 import { state } from './state.ts';
-import type { CalendarEvent } from './state.ts';
+import type { CalendarEvent, CalendarView } from './state.ts';
 
 // --------------------------------------------------------
 // Konstanten
 // --------------------------------------------------------
 
-export const VIEWS      = ['month', 'week', 'day', 'agenda'];
+export const VIEWS: CalendarView[] = ['month', 'week', 'day', 'agenda'];
 
 /** So viele Folgetage zeigt die Seitenspalte der Tagesansicht (und laedt sie mit). */
 export const DAY_RAIL_DAYS = 7;
@@ -55,7 +55,7 @@ export const EVENT_COLORS = [
   '#85868B', '#279EA4',
 ];
 
-export const EVENT_COLOR_NAMES = () => ({
+export const EVENT_COLOR_NAMES = (): Record<string, string> => ({
   '#587DCE': t('calendar.colorBlue'),
   '#3CA368': t('calendar.colorGreen'),
   '#E0843E': t('calendar.colorOrange'),

@@ -57,13 +57,13 @@ export function handleDayRowActivation(e: Event, { keyboard = false }: { keyboar
   const taskChip = (e.target as Element).closest<HTMLElement>('.cal-task-chip');
   if (taskChip) {
     if (keyboard) e.preventDefault();
-    openTaskFromCalendar(taskChip.dataset.taskId);
+    openTaskFromCalendar(taskChip.dataset.taskId!);
     return;
   }
   const wasteEl = (e.target as Element).closest<HTMLElement>('.waste-occurrence-chip');
   if (wasteEl) {
     if (keyboard) e.preventDefault();
-    navigateToWasteOccurrence(wasteEl.dataset.deepLink);
+    navigateToWasteOccurrence(wasteEl.dataset.deepLink!);
     return;
   }
   const evEl = (e.target as Element).closest<HTMLElement>('.agenda-event');

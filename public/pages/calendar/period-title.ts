@@ -197,7 +197,7 @@ export function updateLabel(): void {
   // auf „Ab 24.10.2026" (Critique 2026-09-24). Die Spanne ist die, die
   // getAgendaRange() laedt und renderAgendaView() zeigt.
   if (state.view === 'agenda') {
-    const { from, to } = getAgendaRange(state.cursor);
+    const { from, to } = getAgendaRange(state.cursor!);
     lbl.textContent = t('calendar.dayRangeLabel', { from: formatDayMonth(from), to: dateText(to, { year: true }) });
   }
   syncPeriodTitleWidth(lbl);

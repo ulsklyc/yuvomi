@@ -269,11 +269,11 @@ export async function render(container: HTMLElement, { user, signal }: { user?: 
       if (calState._agendaMd?.isSplit() && chip.dataset.mdId) {
         if (calState._agendaMd.selectedId() == null) calState._agendaMd.select(chip.dataset.mdId, { history: 'replace' });
       }
-      else openEventDetail(occurrence, chip);
+      else openEventDetail(occurrence!, chip);
     } else {
       // Kein sichtbarer Chip (Termin außerhalb der aktuellen Ansicht): Der
       // Deep-Link landet trotzdem in der Leseansicht, nur ohne Verankerung.
-      openEventDetail(occurrence);
+      openEventDetail(occurrence!);
     }
     // Die Leseansicht schliesst - `?open=` geht mit ihr (R22, D2); in der
     // Agenda-Spalte ist die Adresse die Auswahl und bleibt.

@@ -43,7 +43,7 @@ const NEIGHBOR_TTL_MS = 60_000;
 export const _neighborData = new Map<string, { at: number; data: NeighborPeriod }>();
 
 /** The data of one period as the swipe needs it; the fields are the ones loadRange() sets. */
-interface NeighborPeriod {
+export interface NeighborPeriod {
   from: string;
   to: string;
   events: CalendarEvent[];

@@ -1118,7 +1118,7 @@ function openInPane(opts, token) {
  * @param {string} [opts.accentColor]    - Farbstreifen oben (Kalenderfarbe o. Ä.)
  * @param {Object} [opts.head]           - Kopf ueber den Zeilen: { media?, dot?, subtitle?, subtitleLabel?, facts?, people?, peopleLabel? },
  *                                         siehe detailHeadEl. Mit `dot` entfaellt der Farbstreifen.
- * @param {HTMLElement} [opts.anchor]    - Auslöser; ab 768px wird daran verankert
+ * @param {HTMLElement|null} [opts.anchor] - Auslöser; ab 768px wird daran verankert
  * @param {HTMLElement} [opts.pane]      - Koerper der Detailspalte (Liste + Detail); hat Vorrang
  * @param {Array}  [opts.sections]       - Metazeilen, siehe detailRowEl
  * @param {Array}  [opts.actions]        - Objektaktionen in der Fußzeile

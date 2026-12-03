@@ -188,7 +188,7 @@ export async function loadLocalCalendars() {
  * gezeichnet: Abhaken, Ablegen und Löschen ändern, WELCHE Aufgaben auf einem
  * Tag stehen, nicht nur wie sie aussehen.
  */
-export async function openTaskFromCalendar(taskId: number) {
+export async function openTaskFromCalendar(taskId: number | string) {
   try {
     const { openTaskById } = await import('/pages/tasks.js');
     await openTaskById(taskId, {

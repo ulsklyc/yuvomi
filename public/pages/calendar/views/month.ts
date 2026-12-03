@@ -119,7 +119,7 @@ export function renderMonthView(container: HTMLElement) {
       const taskChip = (e.target as Element).closest<HTMLElement>('.cal-task-chip');
       if (taskChip) {
         e.stopPropagation();
-        openTaskFromCalendar(taskChip.dataset.taskId);
+        openTaskFromCalendar(taskChip.dataset.taskId!);
         return;
       }
       const evEl = (e.target as Element).closest<HTMLElement>('.month-day__event');
@@ -132,7 +132,7 @@ export function renderMonthView(container: HTMLElement) {
       const wasteEl = (e.target as Element).closest<HTMLElement>('.waste-occurrence-chip');
       if (wasteEl) {
         e.stopPropagation();
-        navigateToWasteOccurrence(wasteEl.dataset.deepLink);
+        navigateToWasteOccurrence(wasteEl.dataset.deepLink!);
         return;
       }
     }

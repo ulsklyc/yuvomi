@@ -54,7 +54,7 @@ interface GridPress {
 
 /** The options of wireTimeGridCreate(); the default `{}` is never used, every caller passes slotAt. */
 interface GridOptions {
-  slotAt: (e: Event) => GridSlot | null;
+  slotAt: (e: MouseEvent) => GridSlot | null;
   scroller?: HTMLElement | null;
   onCreate?: (slot: GridSlot) => void;
 }
@@ -71,12 +71,12 @@ export function handleGridKeydown(e: KeyboardEvent) {
   if (!target || target !== e.target) return;
   e.preventDefault();
   if (target.matches('[data-action="view-schedule-entry"]')) {
-    const entry = findScheduleEntryByKey(target.dataset.scheduleKey);
+    const entry = findScheduleEntryByKey(target.dataset.scheduleKey!);
     if (entry) openScheduleEntryDetailModal(entry);
     return;
   }
   if (target.matches('.cal-task-chip')) {
-    openTaskFromCalendar(target.dataset.taskId);
+    openTaskFromCalendar(target.dataset.taskId!);
     return;
   }
   if (target.matches('.week-view__day-header')) {
@@ -205,7 +205,7 @@ export function wireTimeGridCreate(surface: HTMLElement, {
   // hoechstens eine Messung.
   const hoverable = typeof matchMedia === 'function' && matchMedia('(hover: hover) and (pointer: fine)').matches;
   let band: HTMLElement | null = null;
-  let hoverEvent: Event | null = null;
+  let hoverEvent: MouseEvent | null = null;
   let hoverFrame = 0;
   const hideBand = () => {
     if (hoverFrame) cancelAnimationFrame(hoverFrame);

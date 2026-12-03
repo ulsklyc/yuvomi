@@ -99,7 +99,7 @@ export function persistWasteTypeFilter() {
 
 export function scheduleHasTimes(entry: CalendarScheduleEntry): boolean { return Boolean(entry.shift_type?.start_time && entry.shift_type?.end_time); }
 
-export function scheduleOwnerName(entry: CalendarScheduleEntry): string {
+export function scheduleOwnerName(entry: Pick<CalendarScheduleEntry, 'user_id'>): string {
   const owner = (state.userDirectory ?? state.users).find((user) => Number(user.id) === Number(entry.user_id)) as CalendarOwner | undefined;
   return owner?.display_name || owner?.username || "";
 }
