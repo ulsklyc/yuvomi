@@ -1898,6 +1898,32 @@ test('scheduleEntriesOnDay() respektiert den Personenfilter und den "Mir zugewie
   }
 });
 
+test('a hidden birthday layer hides every birthday of a day, not only the first (#3109)', () => {
+  // filter() hands the index to the second parameter of isVisibleLayer: the
+  // first birthday got 0 (hidden), every later one 1, 2, ... (shown).
+  const { eventsOnDay, state } = calendarHelpers;
+  const saved = { events: state.events, people: state.people, assignedToMe: state.assignedToMe, layerBirthdays: state.layerBirthdays };
+  const DAY = '2026-09-10';
+  /** @param {number} id @param {string} name */
+  const birthday = (id, name) => /** @type {CalendarEvent} */ (/** @type {unknown} */ ({ id, title: name, birthday_name: name, start_datetime: DAY, all_day: 1, assigned_users: [] }));
+  try {
+    state.people = new Set();
+    state.assignedToMe = false;
+    state.events = [
+      birthday(1, 'Anna'), birthday(2, 'Ben'), birthday(3, 'Cleo'),
+      /** @type {CalendarEvent} */ (/** @type {unknown} */ ({ id: 4, title: 'Elternabend', start_datetime: `${DAY}T19:00:00`, assigned_users: [] })),
+    ];
+    state.layerBirthdays = false;
+    const off = eventsOnDay(DAY).map((e) => e.id).join(',');
+    assert(off === '4', `with the layer off no birthday of the day stays, got ${off}`);
+    state.layerBirthdays = true;
+    const on = eventsOnDay(DAY).map((e) => e.id).join(',');
+    assert(on === '1,2,3,4', `with the layer on all three birthdays are there, got ${on}`);
+  } finally {
+    Object.assign(state, saved);
+  }
+});
+
 test('Geburtstage ueberleben den Personenfilter und "Mir zugewiesen" - sie sind eine Ebene, keine Zuweisung (#1054)', () => {
   const { eventsOnDay, passesPersonFilters, state } = calendarHelpers;
   const saved = {
