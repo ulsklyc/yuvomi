@@ -417,7 +417,6 @@
  "server/services/notification-providers/ntfy.js\tknip/exports": 1,
  "server/services/notification-providers/webhook.js\tknip/duplicates": 1,
  "server/services/notification-providers/webhook.js\tknip/exports": 1,
- "server/services/notifications.js\toxlint/max-lines-per-function": 1,
  "server/services/notifications.js\toxlint/no-restricted-syntax/DB-SINGLETON": 1,
  "server/services/notifications.js\toxlint/no-restricted-syntax/PEOPLE-LIST-ACTIVE": 1,
  "server/services/oidc.js\tknip/exports": 4,
