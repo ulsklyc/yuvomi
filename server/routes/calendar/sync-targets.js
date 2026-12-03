@@ -25,6 +25,7 @@ import { createLogger } from '../../logger.js';
 import * as googleCalendar from '../../services/google-calendar.js';
 import * as caldavSync from '../../services/caldav-sync.js';
 import * as outlookCalendar from '../../services/outlook-calendar.js';
+import * as db from '../../db.js';
 
 const log = createLogger('Calendar');
 const router = express.Router();
@@ -98,12 +99,13 @@ async function listCaldavTargets() {
  * Outlook-Ziele: alle aktivierten UND beschreibbaren Kalender je Konto, aus der
  * DB (kein Netzzugriff). Konten im Reauth-Zustand bleiben wählbar - der Push
  * holt nach dem Reconnect nach.
+ * @param {ReturnType<typeof db.get>} conn
  * @returns {Array<{accountId: number, accountName: string, calendarId: string, calendarName: string}>}
  */
-function listOutlookTargets() {
+function listOutlookTargets(conn) {
   const targets = [];
-  for (const account of outlookCalendar.listAccounts()) {
-    for (const cal of outlookCalendar.listCalendarSelection(account.id)) {
+  for (const account of outlookCalendar.listAccounts(conn)) {
+    for (const cal of outlookCalendar.listCalendarSelection(conn, account.id)) {
       if (!cal.enabled || !cal.canEdit) continue;
       targets.push({
         accountId: account.id,
@@ -148,7 +150,7 @@ router.get('/sync-targets', refuseWhileRestoring, validateRequest(), async (req,
   ]);
   let outlook = [];
   try {
-    outlook = listOutlookTargets();
+    outlook = listOutlookTargets(db.get());
   } catch (err) {
     log.warn('Sync targets: Outlook list failed:', err);
   }
