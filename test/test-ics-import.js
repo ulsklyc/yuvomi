@@ -142,7 +142,7 @@ test('toLocalRRule: keeps BYMONTHDAY=-1, drops every other value (#960)', () => 
 // importToLocal (service, raw ICS text path)
 // --------------------------------------------------------
 test('importToLocal: inserts events as editable local events', async () => {
-  const res = await importToLocal(uid, { ics: SAMPLE_ICS });
+  const res = await importToLocal(db, uid, { ics: SAMPLE_ICS });
   assert.equal(res.total, 3);
   assert.equal(res.imported, 3);
   assert.equal(res.skipped, 0);
@@ -174,7 +174,7 @@ test('importToLocal: all-day event is stored as date-only all_day', () => {
 });
 
 test('importToLocal: re-import of the same feed is deduplicated per user', async () => {
-  const res = await importToLocal(uid, { ics: SAMPLE_ICS });
+  const res = await importToLocal(db, uid, { ics: SAMPLE_ICS });
   assert.equal(res.total, 3);
   assert.equal(res.imported, 0, 'all duplicates skipped');
   assert.equal(res.skipped, 3);
@@ -183,7 +183,7 @@ test('importToLocal: re-import of the same feed is deduplicated per user', async
 });
 
 test('importToLocal: another user can import the same feed independently', async () => {
-  const res = await importToLocal(otherUid, { ics: SAMPLE_ICS });
+  const res = await importToLocal(db, otherUid, { ics: SAMPLE_ICS });
   assert.equal(res.imported, 3);
   const n = db.prepare(`SELECT COUNT(*) c FROM calendar_events WHERE created_by = ?`).get(otherUid).c;
   assert.equal(n, 3);
@@ -200,20 +200,20 @@ test('importToLocal: targets the selected local calendar and deduplicates inside
     VALUES ('Imported work', '#123456', 0, 9, ?)
   `).run(uid).lastInsertRowid;
 
-  const first = await importToLocal(uid, { ics: SAMPLE_ICS, localCalendarId: targetId });
+  const first = await importToLocal(db, uid, { ics: SAMPLE_ICS, localCalendarId: targetId });
   assert.equal(first.imported, 3);
   assert.equal(
     db.prepare(`SELECT COUNT(*) AS c FROM calendar_events WHERE created_by = ? AND local_calendar_id = ?`).get(uid, targetId).c,
     3,
   );
 
-  const duplicate = await importToLocal(uid, { ics: SAMPLE_ICS, localCalendarId: targetId });
+  const duplicate = await importToLocal(db, uid, { ics: SAMPLE_ICS, localCalendarId: targetId });
   assert.equal(duplicate.imported, 0);
   assert.equal(duplicate.skipped, 3);
 });
 
 test('importToLocal: throws when neither ics nor url is provided', async () => {
-  await assert.rejects(() => importToLocal(uid, {}), /required/i);
+  await assert.rejects(() => importToLocal(db, uid, {}), /required/i);
 });
 
 // --------------------------------------------------------
@@ -321,7 +321,7 @@ test('#513: COUNT+EXDATE import stays finite (10 instances, 9 visible, none afte
   const reproUid = db.prepare(`INSERT INTO users (username, display_name, password_hash, role)
     VALUES ('repro', 'Repro', '$2b$12$x', 'member')`).run().lastInsertRowid;
 
-  await importToLocal(reproUid, { ics: REPRO_ICS });
+  await importToLocal(db, reproUid, { ics: REPRO_ICS });
   const master = db.prepare(
     `SELECT * FROM calendar_events WHERE created_by = ? AND external_calendar_id = 'yuvomi-count-reproduction@example.invalid'`,
   ).get(reproUid);

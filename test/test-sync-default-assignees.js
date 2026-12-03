@@ -331,7 +331,7 @@ describe('Import mit Personen (#1940)', () => {
   const byUid = (uid) => db.prepare('SELECT id FROM calendar_events WHERE external_calendar_id = ? ORDER BY id').all(uid);
 
   it('every new event of the run gets the chosen people', async () => {
-    const r = await ics.importToLocal(OWNER, { ics: feed('a', 'b'), assigneeIds: [ANNA, BEN] });
+    const r = await ics.importToLocal(db, OWNER, { ics: feed('a', 'b'), assigneeIds: [ANNA, BEN] });
     assert.deepEqual([r.imported, r.skipped, r.assigned], [2, 0, 0]);
     for (const uid of ['a', 'b']) {
       const [{ id }] = byUid(uid);
@@ -341,23 +341,23 @@ describe('Import mit Personen (#1940)', () => {
   });
 
   it('a shared event of a second run gets the second person added, once', async () => {
-    await ics.importToLocal(OWNER, { ics: feed('dentist', 'anna-only'), assigneeIds: [ANNA] });
-    const r = await ics.importToLocal(OWNER, { ics: feed('dentist', 'ben-only'), assigneeIds: [BEN] });
+    await ics.importToLocal(db, OWNER, { ics: feed('dentist', 'anna-only'), assigneeIds: [ANNA] });
+    const r = await ics.importToLocal(db, OWNER, { ics: feed('dentist', 'ben-only'), assigneeIds: [BEN] });
     assert.deepEqual([r.imported, r.skipped, r.assigned], [1, 1, 1]);
     assert.equal(byUid('dentist').length, 1, 'the shared event exists once');
     assert.deepEqual(assignmentsOf(byUid('dentist')[0].id), sorted([ANNA, BEN]));
     assert.equal(primaryOf(byUid('dentist')[0].id), ANNA, 'the primary stays');
     assert.deepEqual(assignmentsOf(byUid('ben-only')[0].id), [BEN]);
     // Dieselbe Person noch einmal: nichts kommt dazu, alles uebersprungen.
-    const again = await ics.importToLocal(OWNER, { ics: feed('dentist'), assigneeIds: [BEN] });
+    const again = await ics.importToLocal(db, OWNER, { ics: feed('dentist'), assigneeIds: [BEN] });
     assert.deepEqual([again.imported, again.skipped, again.assigned], [0, 1, 0]);
   });
 
   it('a re-import with a person assigns what an earlier run without one brought in', async () => {
-    const first = await ics.importToLocal(OWNER, { ics: feed('a', 'b') });
+    const first = await ics.importToLocal(db, OWNER, { ics: feed('a', 'b') });
     assert.deepEqual([first.imported, first.skipped, first.assigned], [2, 0, 0]);
     assert.deepEqual(assignmentsOf(byUid('a')[0].id), []);
-    const r = await ics.importToLocal(OWNER, { ics: feed('a', 'b'), assigneeIds: [CHRIS] });
+    const r = await ics.importToLocal(db, OWNER, { ics: feed('a', 'b'), assigneeIds: [CHRIS] });
     assert.deepEqual([r.imported, r.skipped, r.assigned], [0, 2, 2]);
     assert.deepEqual(assignmentsOf(byUid('a')[0].id), [CHRIS]);
     assert.equal(primaryOf(byUid('a')[0].id), CHRIS);
@@ -365,8 +365,8 @@ describe('Import mit Personen (#1940)', () => {
 
   it('with a person, an event already imported into another calendar is found there', async () => {
     const other = Number(db.prepare(`INSERT INTO local_calendars (name, color, sort_order) VALUES ('Zweit', '#111111', 99) RETURNING id`).get().id);
-    await ics.importToLocal(OWNER, { ics: feed('x'), assigneeIds: [ANNA] });
-    const r = await ics.importToLocal(OWNER, { ics: feed('x'), assigneeIds: [BEN], localCalendarId: other });
+    await ics.importToLocal(db, OWNER, { ics: feed('x'), assigneeIds: [ANNA] });
+    const r = await ics.importToLocal(db, OWNER, { ics: feed('x'), assigneeIds: [BEN], localCalendarId: other });
     assert.deepEqual([r.imported, r.assigned], [0, 1]);
     assert.equal(byUid('x').length, 1);
   });
@@ -375,25 +375,25 @@ describe('Import mit Personen (#1940)', () => {
     const cal = calendar(CAL_TOGETHER, 'Zusammen', []);
     const mirrored = Number(db.prepare(`INSERT INTO calendar_events (title, start_datetime, created_by, external_source,
       external_calendar_id, calendar_ref_id) VALUES ('m', '2026-05-01T09:00', ?, 'caldav', 'shared-uid', ?) RETURNING id`).get(OWNER, cal).id);
-    const r = await ics.importToLocal(OWNER, { ics: feed('shared-uid'), assigneeIds: [ANNA] });
+    const r = await ics.importToLocal(db, OWNER, { ics: feed('shared-uid'), assigneeIds: [ANNA] });
     assert.deepEqual([r.imported, r.assigned], [1, 0], 'imported as a local event of its own');
     assert.deepEqual(assignmentsOf(mirrored), [], 'the mirrored event keeps its assignment');
   });
 
   it('without a person, the run is what it was: the same rows and numbers', async () => {
-    await ics.importToLocal(OWNER, { ics: feed('a') });
-    const r = await ics.importToLocal(OWNER, { ics: feed('a', 'b') });
+    await ics.importToLocal(db, OWNER, { ics: feed('a') });
+    const r = await ics.importToLocal(db, OWNER, { ics: feed('a', 'b') });
     assert.deepEqual([r.imported, r.skipped, r.assigned], [1, 1, 0]);
     assert.deepEqual(assignmentsOf(byUid('b')[0].id), []);
   });
 
   it("the importer's future reminder on an existing event reaches the added person", async () => {
-    await ics.importToLocal(OWNER, { ics: feed('r'), assigneeIds: [ANNA] });
+    await ics.importToLocal(db, OWNER, { ics: feed('r'), assigneeIds: [ANNA] });
     const id = byUid('r')[0].id;
     db.prepare(`UPDATE calendar_events SET start_datetime = '2099-05-01T09:00:00Z', end_datetime = '2099-05-01T10:00:00Z' WHERE id = ?`).run(id);
     db.prepare(`INSERT INTO reminders (entity_type, entity_id, remind_at, created_by) VALUES ('event', ?, '2099-05-01T08:00:00Z', ?)`)
       .run(id, OWNER);
-    await ics.importToLocal(OWNER, { ics: feed('r'), assigneeIds: [BEN] });
+    await ics.importToLocal(db, OWNER, { ics: feed('r'), assigneeIds: [BEN] });
     const forBen = db.prepare(`SELECT 1 FROM reminders WHERE entity_type = 'event' AND entity_id = ? AND created_by = ?`).get(id, BEN);
     assert.ok(forBen, 'Ben inherits the reminder');
   });

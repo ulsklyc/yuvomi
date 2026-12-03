@@ -479,7 +479,7 @@ test('import rejects a calendar removed before insertion instead of reporting du
   const { importToLocal } = await import('../server/services/ics-subscription.js');
   const calendar = await createCalendar('Removed import destination', '#112233');
   assert.equal((await call('DELETE', `/calendars/${calendar.id}`)).status, 204);
-  await assert.rejects(importToLocal(ADMIN.id, {
+  await assert.rejects(importToLocal(db, ADMIN.id, {
     localCalendarId: calendar.id,
     ics: 'BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nUID:removed-destination\r\nDTSTART:20350501T100000Z\r\nSUMMARY:Import race\r\nEND:VEVENT\r\nEND:VCALENDAR',
   }), TypeError);
@@ -988,7 +988,7 @@ test('ein in einen neuen Kalender importierter Termin folgt der Kalenderfarbe (#
   // dann der Import mit derselben Farbe.
   const calendar = await createCalendar('Schulferien', '#2E7D32');
   try {
-    await importToLocal(ADMIN.id, { ics: importIcs('ferien-2303'), color: '#2E7D32', localCalendarId: calendar.id });
+    await importToLocal(db, ADMIN.id, { ics: importIcs('ferien-2303'), color: '#2E7D32', localCalendarId: calendar.id });
     assert.equal(shownColor(await listedImport('ferien-2303')), '#2E7D32');
 
     assert.equal((await call('PUT', `/calendars/${calendar.id}`, { body: { color: '#C62828' } })).status, 200);
@@ -1031,7 +1031,7 @@ test('ein Import mit eigener Farbe behaelt sie, auch wenn der Kalender umgefaerb
   const { importToLocal } = await import('../server/services/ics-subscription.js');
   const calendar = await createCalendar('Vereinstermine', '#1565C0');
   try {
-    await importToLocal(ADMIN.id, { ics: importIcs('verein-2303'), color: '#F9A825', localCalendarId: calendar.id });
+    await importToLocal(db, ADMIN.id, { ics: importIcs('verein-2303'), color: '#F9A825', localCalendarId: calendar.id });
     assert.equal((await call('PUT', `/calendars/${calendar.id}`, { body: { color: '#4E342E' } })).status, 200);
     assert.equal(shownColor(await listedImport('verein-2303')), '#F9A825');
   } finally {
@@ -1044,7 +1044,7 @@ test('eine COLOR aus der ICS-Datei bleibt, auch wenn sie der Kalenderfarbe gleic
   const calendar = await createCalendar('Chor', '#AD1457');
   try {
     const ics = 'BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nUID:chor-2303\r\nDTSTART:20360311T180000Z\r\nDTEND:20360311T190000Z\r\nCOLOR:#AD1457\r\nSUMMARY:Probe\r\nEND:VEVENT\r\nEND:VCALENDAR';
-    await importToLocal(ADMIN.id, { ics, color: '#AD1457', localCalendarId: calendar.id });
+    await importToLocal(db, ADMIN.id, { ics, color: '#AD1457', localCalendarId: calendar.id });
     assert.equal((await call('PUT', `/calendars/${calendar.id}`, { body: { color: '#283593' } })).status, 200);
     assert.equal(shownColor(await listedImport('chor-2303')), '#AD1457',
       'die Farbe stand in der Datei - sie gehoert dem Termin, nicht dem Kalender');
@@ -1061,7 +1061,7 @@ test('faellt der Haushalt auf einen Kalender zurueck, behalten geerbte Importe i
   }
   const standard = (await call('GET', '/calendars')).body.data.find((row) => row.is_default);
   const second = await createCalendar('Zweiter', '#558B2F');
-  await importToLocal(ADMIN.id, { ics: importIcs('erbe-2303'), color: standard.color, localCalendarId: standard.id });
+  await importToLocal(db, ADMIN.id, { ics: importIcs('erbe-2303'), color: standard.color, localCalendarId: standard.id });
   assert.equal(shownColor(await listedImport('erbe-2303')), standard.color.toUpperCase());
 
   assert.equal((await call('DELETE', `/calendars/${second.id}`)).status, 204);
@@ -1073,7 +1073,7 @@ test('eine im Formular abweichend gewaehlte Farbe ueberlebt jedes Umfaerben (#23
   const { importToLocal } = await import('../server/services/ics-subscription.js');
   const calendar = await createCalendar('Sportverein', '#1565C0');
   try {
-    await importToLocal(ADMIN.id, { ics: importIcs('sport-2303'), color: '#F9A825', localCalendarId: calendar.id });
+    await importToLocal(db, ADMIN.id, { ics: importIcs('sport-2303'), color: '#F9A825', localCalendarId: calendar.id });
     // Erst auf genau die gewaehlte Farbe, dann weiter: die Wahl ist keine Kopie.
     assert.equal((await call('PUT', `/calendars/${calendar.id}`, { body: { color: '#F9A825' } })).status, 200);
     assert.equal((await call('PUT', `/calendars/${calendar.id}`, { body: { color: '#4E342E' } })).status, 200);
@@ -1090,7 +1090,7 @@ test('der Schritt zurueck auf einen Kalender ueberdeckt die Farbe einer zugewies
   }
   const standard = (await call('GET', '/calendars')).body.data.find((row) => row.is_default);
   const second = await createCalendar('Noch einer', '#00695C');
-  await importToLocal(ADMIN.id, {
+  await importToLocal(db, ADMIN.id, {
     ics: importIcs('person-2303'), color: standard.color, localCalendarId: standard.id, assigneeIds: [ADMIN.id],
   });
   assert.equal((await call('DELETE', `/calendars/${second.id}`)).status, 204);
