@@ -1955,7 +1955,7 @@ they do to network errors:
   names the calendar or list (the same listing that switches a selected one off; an empty listing
   counts as an incomplete answer and drops nothing), or the account is deleted. An account with
   nothing selected asks for the listing only while such a deletion waits. Selection is read per
-  tombstone right before its request (`selectionOf` in `server/services/caldav-sync.js`,
+  tombstone right before its request (`selectionOf` in `server/services/caldav-sync/uploads.js`,
   `inUnselectedList` in `server/services/caldav-todo-outbound/queue.js`). An event tombstone names its
   calendar; a task or shopping tombstone does not, its list is the collection of its stored
   object address, and an address in no known list is not treated as switched off. If the fetch

@@ -808,6 +808,16 @@ test('tasks: eine Liste, die die Auswahl nicht kennt, wird nicht als verschwunde
   assert.equal(todoOutbound.dropDeletionsOfMissingLists(accountId, [b]), 1);
 });
 
+test('tasks: eingeschaltete Liste verschwindet - sie wird abgeschaltet, ihre Aufgaben bleiben in diesem Lauf (#508)', async () => {
+  const { a } = await mirroredTodo();
+  /** @type {any} */ (dav).removeCollection(a);
+
+  await remindersSync.sync();
+  assert.equal(db.prepare('SELECT enabled FROM caldav_reminder_selection WHERE list_url = ?').get(a).enabled, 0, 'die verschwundene Liste ist noch eingeschaltet');
+  assert.equal(db.prepare('SELECT COUNT(*) AS c FROM tasks WHERE external_uid = ?').get(TODO_UID).c, 1,
+    'der Lauf hat die Aufgaben einer nicht abgerufenen Liste geprunt');
+});
+
 test('tasks: abgewählte Liste auf dem Server gelöscht - der Auftrag fällt ohne Anfrage', async () => {
   const { a, row, table } = await mirroredTodo();
   selectList(a, false);
