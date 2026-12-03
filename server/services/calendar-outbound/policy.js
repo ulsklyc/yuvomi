@@ -146,7 +146,7 @@ export function googleErrorReasons(err) {
  * ein ERKANNTER Netzfehler ohne Status und ein 403 mit einem Grund aus
  * `GOOGLE_LIMIT_REASONS`. Ein 401 fehlt bewusst: eine abgelehnte Anmeldung
  * kommt als `invalid_grant` und wird vor den Handlern durchgereicht
- * (`passOnRefusal`, google-calendar.js).
+ * (`passOnRefusal`, google-calendar/client.js).
  */
 export function isGoogleAccountWideRefusal(err) {
   const status = outboundErrorStatus(err);

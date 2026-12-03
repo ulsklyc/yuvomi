@@ -579,7 +579,7 @@ describe('#1270 - ein hinausgepushter Termin behaelt seine Zuweisung', () => {
     const refB = externalCalendar('google', GCAL_B, 'Kalender B', BEN);
 
     // Der Stand, den der Google-Outbound nach dem Push schreibt
-    // (google-calendar.js: external_source='google' + calendar_ref_id, das
+    // (google-calendar/outbound.js: external_source='google' + calendar_ref_id, das
     // gewaehlte Ziel bleibt stehen). Von Hand an Anna, die auch A vergibt.
     const id = Number(db.prepare(`
       INSERT INTO calendar_events
