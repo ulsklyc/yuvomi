@@ -92,12 +92,44 @@ export const PAGES = {
       'admin-customize-publish': { role: 'admin', actions: ['#dashboard-customize-btn', '#dashboard-customize-publish'] },
     },
   },
+  calendar: {
+    module: '/pages/calendar.js',
+    style: '/styles/calendar.css',
+    states: {
+      'admin': { role: 'admin' },
+      'admin-mobile': { role: 'admin', device: 'mobile' },
+      'member': { role: 'member' },
+      'child': { role: 'child' },
+      'caregiver': { role: 'caregiver' },
+      'member-none': {
+        role: 'member_none',
+        console: [/^\[Calendar\] loadRange Fehler: ApiError: Du hast keinen Zugriff auf dieses Modul\.$/],
+      },
+      'display': { role: 'display' },
+      'admin-error': {
+        role: 'admin',
+        stubs: [['GET', '/api/v1/calendar', { error: 'Internal server error.', code: 500 }, 500]],
+        console: [/^\[Calendar\] loadRange Fehler: ApiError: Internal server error\.$/],
+      },
+      // The other views (month is the desktop default).
+      'admin-week': { role: 'admin', actions: ['#cal-view-tab-week'] },
+      'admin-day': { role: 'admin', actions: ['#cal-view-tab-day'] },
+      'admin-agenda': { role: 'admin', actions: ['#cal-view-tab-agenda'] },
+      // The page's own dialogs (plan E3).
+      'admin-new-event': { role: 'admin', actions: ['#fab-new-event'] },
+      'admin-event-detail': { role: 'admin', actions: ['.month-day__event[data-id="1"]'] },
+      'admin-filters': { role: 'admin', actions: ['#cal-filters'] },
+      'admin-calendars': { role: 'admin', actions: ['#cal-calendars'] },
+    },
+  },
 };
 
 const golden = await startGoldenServer({ name: 'page-golden', env: { YUVOMI_BUILD_LAYOUT: 'modules' } });
 
 /** @type {import('puppeteer').Browser} */
 let browser;
+/** Numbers the drawn states; each draws from its own address (drawState). */
+let drawCount = 1;
 
 before(async () => {
   // The pointer is part of the machine: a desktop with a mouse matches (hover: hover) and
@@ -145,6 +177,12 @@ export async function drawState(spec, state, { systemFonts, styled = false } = {
       { locale: LOCALE, device: state.device ?? 'desktop', frozenNow: FROZEN_NOW, styles: styled ? [...APP_STYLES, spec.style] : [] },
     );
     const { page } = components;
+    // Each state is one client: its reads count against its own address, as
+    // golden-server.js http() does for its callers. Two pages with all their
+    // states and the computed-style pass make more than the 300 reads a minute
+    // the API limiter allows one address (server/index.js apiLimiter).
+    await page.setExtraHTTPHeaders({ 'X-Forwarded-For': `10.13.${(drawCount >> 8) & 255}.${drawCount & 255}` });
+    drawCount += 1;
     // A running transition or animation would be caught at a machine-dependent frame.
     // The colour scheme is the machine's too: a Mac in dark mode drew the dark tokens.
     if (styled) {
@@ -184,6 +222,23 @@ export async function drawState(spec, state, { systemFonts, styled = false } = {
       localStorage.setItem('yuvomi-dash-customize-hint', '1');
       await (${pinFont.toString()})(${JSON.stringify(PIN_FONT.regular)}, ${JSON.stringify(PIN_FONT.bold)});
       window.__goldenLastChange = performance.now();
+      // A view transition changes no DOM while it runs and takes its names off
+      // when it ends (utils/content-swap.js swapRegion): on a slower machine
+      // the quiet window passed in the middle of it and the master caught the
+      // name. Settled waits for every transition the page started.
+      window.__goldenTransitions = 0;
+      const startViewTransition = document.startViewTransition?.bind(document);
+      if (startViewTransition) {
+        document.startViewTransition = (arg) => {
+          const transition = startViewTransition(arg);
+          window.__goldenTransitions += 1;
+          transition.finished.catch(() => {}).then(() => {
+            window.__goldenTransitions -= 1;
+            window.__goldenLastChange = performance.now();
+          });
+          return transition;
+        };
+      }
       new MutationObserver(() => { window.__goldenLastChange = performance.now(); })
         .observe(document.body, { subtree: true, childList: true, attributes: true, characterData: true });
       const ctx = await (${prepareRouterContext.toString()})('/api.js', '/i18n.js', '/shared/timezone.js', ['/shell/navigation.js', '/shell/modules.js']);
@@ -197,10 +252,11 @@ export async function drawState(spec, state, { systemFonts, styled = false } = {
     const settle = async () => {
       const started = performance.now();
       for (;;) {
-        const quietFor = await page.evaluate('performance.now() - window.__goldenLastChange');
-        if (open.size === 0 && /** @type {number} */ (quietFor) >= SETTLE_QUIET_MS) break;
+        const { quietFor, transitions } = /** @type {{ quietFor: number, transitions: number }} */ (await page.evaluate(
+          '({ quietFor: performance.now() - window.__goldenLastChange, transitions: window.__goldenTransitions })'));
+        if (open.size === 0 && transitions === 0 && quietFor >= SETTLE_QUIET_MS) break;
         if (performance.now() - started > SETTLE_LIMIT_MS) {
-          throw new Error(`not settled after ${SETTLE_LIMIT_MS} ms (${open.size} request(s) in flight)`);
+          throw new Error(`not settled after ${SETTLE_LIMIT_MS} ms (${open.size} request(s) in flight, ${transitions} view transition(s) running)`);
         }
         await new Promise((resolve) => setTimeout(resolve, 50));
       }

@@ -188,6 +188,18 @@ export async function startGoldenServer({ name, env = {} }) {
     },
   });
 
+  // The birthday sync writes as it reads: the first read of reminders (or the
+  // notification scheduler) gives each birthday its yearly calendar event. A
+  // running household did that long ago; left to the first reader, an event
+  // exists in a page's state only when an earlier state happened to read
+  // reminders, and a state drawn alone missed it. Same loop as the scheduler
+  // (services/notifications.js), once, before the clock stamps settle.
+  const { syncAllBirthdayReminders } = await import('../server/services/birthdays.js');
+  const { activeAccountSql } = await import('../server/services/account-state.js');
+  for (const { id } of db.prepare(`SELECT id FROM users WHERE ${activeAccountSql('users')} ORDER BY id`).all()) {
+    syncAllBirthdayReminders(db, id, new Date(FROZEN_NOW));
+  }
+
   for (const { id } of db.prepare('SELECT id FROM users ORDER BY id').all()) {
     db.prepare('UPDATE users SET avatar_color = ? WHERE id = ?').run(PALETTE[id % PALETTE.length], id);
   }

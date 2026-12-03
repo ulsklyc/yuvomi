@@ -31,8 +31,8 @@
  *     zone from `/preferences`, and `{ user, signal }` as the render context.
  *     `window.yuvomi` is a stand-in whose methods do nothing: toasts, counts
  *     and navigation are the shell's, not the page's markup.
- *   - Settled: after `render()` resolved, no request in flight and no DOM
- *     change for SETTLE_QUIET_MS; a page that does not settle within
+ *   - Settled: after `render()` resolved, no request in flight, no view
+ *     transition running and no DOM change for SETTLE_QUIET_MS; a page that does not settle within
  *     SETTLE_LIMIT_MS fails instead of being recorded half drawn.
  *
  * WHAT THE MASTER HOLDS (`serializeDocument`, runs in the page)
@@ -57,6 +57,11 @@
  *     measurements there (text widths), which follow the machine's fonts -
  *     macOS and the Linux runner differ by 1.6 px on the same flag. A fixed
  *     length (`width: 28px`) stays.
+ *   - every px length inside `style` of a popover or a segment indicator as
+ *     `measured`: the page places them from the box of another element
+ *     (`left`, `top`, `transform-origin`, `transform`), and without the app's
+ *     sheets that box follows the browser's own form controls, which differ
+ *     between macOS and the Linux runner.
  * Event listeners and properties other than these are not in the master.
  *
  * Update after a deliberate change: UPDATE_GOLDEN=1 npm run test:page-golden.
@@ -111,6 +116,15 @@ export function serializeDocument() {
         // layout (dashboard.js: `--tl-flag-w` from getBoundingClientRect());
         // it follows the fonts of the machine, not the markup.
         value = el.style.cssText.replace(/(--[\w-]+:\s*)-?[\d.]+px/g, '$1measured');
+        // An element the page places by measuring another one: a popover at
+        // its button, the segment indicator under its tab. Without the app's
+        // sheets those follow the browser's own form controls, and the search
+        // field before the calendar's filter button is 24 px wider on the
+        // Linux runner than on macOS. Where they land under the real sheets
+        // is the computed-style master's business.
+        if (el.hasAttribute('popover') || el.classList.contains('seg-indicator')) {
+          value = value.replace(/-?[\d.]+px/g, 'measured');
+        }
       }
       out.push([name, value]);
     }
