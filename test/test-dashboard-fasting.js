@@ -1,11 +1,15 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { readFileSync } from 'node:fs';
 import http from 'node:http';
 import Database from 'better-sqlite3-multiple-ciphers';
 import { WIDGET_IDS, DEFAULT_HIDDEN_WIDGETS, defaultWidgetSize } from '../public/utils/dashboard-widgets.js';
 import { PERMISSION_WIDGETS } from '../server/authorize/index.ts';
+import { readFileSync } from 'node:fs';
+import { register } from 'node:module';
+import { parseHtml, select, stylesheet } from './css-cascade.js';
+
+register('./test-browser-loader.mjs', import.meta.url);
 
 test('fasting dashboard widget is registered and sized as a compact timer', () => {
   assert.ok(WIDGET_IDS.includes('fasting'));
@@ -14,10 +18,42 @@ test('fasting dashboard widget is registered and sized as a compact timer', () =
   assert.deepEqual(PERMISSION_WIDGETS.find((item) => item.id === 'fasting'), { id: 'fasting', module: 'health' });
 });
 
+// Die geteilten Fasten-Bedienelemente (Uhr, Umschalter) erscheinen auch in einem
+// Dialog der Uebersicht, ohne dass health.css geladen ist: die Uebersicht muss sie
+// selbst mitbringen. Gemessen wird, was der Browser beim Laden von dashboard.css
+// bekommt (gueltige @import samt Inhalt), und welchen Ton die gezeichnete Kachel
+// aufgeloest traegt (test/css-cascade.js).
+//
+// Lokale Erweiterung zu css-cascade.js, das @import nicht verfolgt: die @import,
+// die der Browser gelten laesst - nur vor jeder anderen Regel, hoechstens nach
+// @charset und @layer-Anweisungen (CSS Cascade 5). Ein @import weiter unten
+// ignoriert er still.
+/** @param {string} file @returns {string[]} */
+function importedSheets(file) {
+  let rest = readFileSync(new URL(`../public/styles/${file}`, import.meta.url), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').trimStart();
+  /** @type {string[]} */
+  const out = [];
+  for (;;) {
+    const statement = rest.match(/^@(charset|layer|import)\b[^;{]*;/);
+    if (!statement) break;
+    const target = statement[1] === 'import' && statement[0].match(/@import\s+(?:url\(\s*)?["']?\/styles\/([^"')\s]+)["']?/);
+    if (target) out.push(target[1], ...importedSheets(target[1]));
+    rest = rest.slice(statement[0].length).trimStart();
+  }
+  return out;
+}
+
+const { __test: { renderFastingWidget } } = await import('../public/pages/dashboard/index.ts');
+
 test('dashboard owns the shared fasting control styles', () => {
-  const css = readFileSync(new URL('../public/styles/dashboard.css', import.meta.url), 'utf8');
-  assert.match(css, /^@import url\('\/styles\/fasting-controls\.css'\);/);
-  assert.match(css, /\.widget--fasting\s*\{\s*--widget-accent:\s*var\(--module-health\);\s*\}/);
+  assert.ok(importedSheets('dashboard.css').includes('fasting-controls.css'),
+    'a page that loads dashboard.css gets the shared fasting control rules');
+  const sheet = stylesheet('../public/styles/dashboard.css');
+  const [tile] = select(parseHtml(renderFastingWidget(/** @type {any} */ ({ settings: { clock_mode: 'auto', zone_mode: 'timer' }, active: null, lastCompleted: null }), '2x1')), '.widget');
+  assert.ok(tile, 'the fasting tile is drawn');
+  const accent = sheet.value(tile, '--widget-accent');
+  assert.equal(accent, sheet.resolve('var(--module-health)'), 'the fasting tile carries the Health tone');
+  assert.notEqual(accent, sheet.resolve('var(--module-dashboard)'), 'reach: the Health tone is not the overview default');
 });
 
 process.env.DB_PATH = ':memory:';

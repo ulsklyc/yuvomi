@@ -6,8 +6,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { withoutBlockComments } from './source-text.js';
-import { pageSource } from './page-files.js';
 
 const ext = await import('../public/utils/extension-widgets.js');
 
@@ -144,15 +142,33 @@ test('normalizeDashboardConfigWithExtensions still drops unknown core widget ids
   assert.equal(cfg.some((w) => w.id === 'not-a-widget'), false);
 });
 
-test('openExtensionWidgetOptions uses its own empty-schema copy, not the task-categories one', () => {
-  const src = withoutBlockComments(
-    pageSource('dashboard'),
-  ).replace(/^\s*\/\/.*$/gm, '');
-  const start = src.indexOf('async function openExtensionWidgetOptions');
-  const end = src.indexOf('async function openWidgetOptions', start);
-  assert.ok(start >= 0 && end > start, 'openExtensionWidgetOptions must precede openWidgetOptions');
-  const body = src.slice(start, end);
-  assert.equal(body.includes('optionTaskCategoriesEmpty'), false);
-  assert.equal(body.includes('optionExtensionEmpty'), true);
-  assert.equal(src.includes('optionTaskCategoriesEmpty'), true);
+// An extension widget whose optionsSchema has no fields used to say "no task
+// categories yet" - the copy of the tasks dialog. The dialog is opened through
+// the real openWidgetOptions; the modal stub (test-browser-loader) hands back
+// its content.
+test('openExtensionWidgetOptions uses its own empty-schema copy, not the task-categories one', async () => {
+  const { __test: dash } = await import('../public/pages/dashboard/index.ts');
+  ext.setExtensionModules([{
+    id: 'demo-ext', enabled: true, status: 'enabled',
+    capabilities: { widgets: [{ id: 'demo-ext:summary', defaultSize: '1x2', optionsSchema: {} }] },
+  }]);
+  /** @type {{ __openModal?: (config: { content: string, onClose?: () => void }) => void }} */
+  const hooks = /** @type {any} */ (globalThis);
+  /** @param {string} id @returns {Promise<string>} */
+  const opened = async (id) => {
+    const prev = hooks.__openModal;
+    let content = '';
+    hooks.__openModal = (config) => { content = config.content; config.onClose?.(); };
+    try {
+      await dash.openWidgetOptions(id, {});
+      return content;
+    } finally {
+      hooks.__openModal = prev;
+    }
+  };
+  const extension = await opened('demo-ext:summary');
+  assert.match(extension, /dashboard\.optionExtensionEmpty/);
+  assert.doesNotMatch(extension, /optionTaskCategoriesEmpty/);
+  // Reach: the tasks dialog without categories still says its own sentence.
+  assert.match(await opened('tasks'), /dashboard\.optionTaskCategoriesEmpty/);
 });

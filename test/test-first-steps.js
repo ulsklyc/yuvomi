@@ -8,10 +8,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { register } from 'node:module';
 import {
   FIRST_STEPS, startFirstSteps, markFirstStep, dismissFirstSteps, firstStepsModel, firstStepsHtml, firstStepsActive,
 } from '../public/utils/first-steps.js';
-import { overviewBuildSource } from './page-files.js';
+import { parseHtml, select, stylesheet } from './css-cascade.js';
+import { overviewPage } from './c3-first-steps-overview.js';
+
+register('./test-browser-loader.mjs', import.meta.url);
 
 function memoryStorage() {
   const map = new Map();
@@ -73,26 +77,106 @@ test('Bauform: Abhakkreis als Zeichen, Zaehler, Schliessen mit Namen, erledigt f
   assert.doesNotMatch(evil, /<img/);
 });
 
-test('dashboard.js: die Karte steht vom ersten Bild an neben dem Zonen-Hinweis und beginnt nach dem Rundgang', () => {
-  const src = overviewBuildSource();
-  for (const name of ['firstStepsActive', 'mountFirstSteps', 'startFirstSteps']) {
-    assert.match(src, new RegExp(`import \\{[^}]*\\b${name}\\b[^}]*\\} from '/utils/first-steps\\.js';`), name);
-  }
-  assert.match(src, /(?:let )?firstSteps = mountSteps\(\);/);
-  assert.match(src, /firstSteps\.update\(Array\.isArray\(data\?\.users\) \? data\.users\.length : null\);/);
-  assert.match(src, /if \(!replayTour\) startFirstSteps\(\);/, 'nach dem ersten Rundgang, nicht nach einer Wiederholung aus der Hilfe');
-  const css = readFileSync(new URL('../public/styles/dashboard.css', import.meta.url), 'utf8');
-  assert.match(css, /\.first-steps \{[^}]*background-color: var\(--color-surface\);/);
+// --------------------------------------------------------------------------
+// Die Uebersicht als Programm (test/c3-first-steps-overview.js): gemessen wird,
+// was ein Admin sieht - die Karte am Container der Uebersicht, ihr Zaehler, der
+// Rundgang mit seinen Knoepfen und was nach ihm gilt.
+// --------------------------------------------------------------------------
+
+/** Die Uebersicht mit `members` Mitgliedern in der Antwort von /dashboard. */
+/** @param {{ members?: number } & Omit<Parameters<typeof overviewPage>[0], 'dashboard'>} options */
+const overview = ({ members = 3, ...rest }) => overviewPage({
+  ...rest, dashboard: () => ({ users: Array.from({ length: members }, (_, i) => ({ id: i + 1 })) }),
 });
 
-// R23 S10 (Critique G6 P3 "Tour ohne Zurueck", "Hilfe nur Kuerzel"): der
-// Rundgang hat ab Schritt 2 einen Weg zurueck und laesst sich aus der Hilfe
-// wiederholen.
-test('Rundgang: Zurueck ab Schritt 2, Wiederholen aus der Hilfe', () => {
-  const dash = overviewBuildSource();
-  assert.match(dash, /if \(current > 0\) actions\.appendChild\(backBtn\);\s*else if \(!isLast\) actions\.appendChild\(skipBtn\);/);
-  assert.match(dash, /swapContent\(stepEl, \(\) => \{ next = fillStep\(\); \}, \{ direction: -1 \}\);/);
-  assert.match(dash, /replayTour = sessionStorage\.getItem\('yuvomi-replay-tour'\) === '1'; sessionStorage\.removeItem\('yuvomi-replay-tour'\);/);
+/** @type {[string, string]} */
+const ACTIVE = ['yuvomi-first-steps', JSON.stringify({ active: true, dismissed: false, done: {} })];
+
+test('Uebersicht: die Karte steht vom ersten Bild an, und den Mitglieder-Haken setzt das Laden', async () => {
+  const page = await overview({ user: admin, local: [ACTIVE, ['yuvomi-onboarded', '1']], members: 3 });
+  try {
+    assert.equal(page.count(), '0/3', 'vor den Daten steht die Karte schon - neben dem Skelett, wie der Zonen-Hinweis');
+    await page.loaded();
+    assert.equal(page.count(), '1/3', 'mit den Daten zaehlen drei Mitglieder als erledigter Familien-Schritt');
+    assert.equal(page.host.children.filter((c) => /class="first-steps"/.test(c.html)).length, 1, 'eine Karte, nicht zwei');
+  } finally {
+    page.close();
+  }
+  // Ein Haushalt ohne laufende Karte sieht sie auch auf der Uebersicht nicht.
+  const plain = await overview({ user: admin, local: [['yuvomi-onboarded', '1']] });
+  try {
+    await plain.loaded();
+    assert.equal(plain.card(), null);
+  } finally {
+    plain.close();
+  }
+});
+
+test('Uebersicht: nach dem ersten Rundgang beginnt die Karte, nach einer Wiederholung aus der Hilfe nicht', async () => {
+  const first = await overview({ user: { ...admin, onboarding_pending: true }, members: 2 });
+  try {
+    await first.loaded();
+    await first.waitForTour();
+    assert.equal(first.card(), null, 'waehrend des Rundgangs noch keine Karte');
+    first.press('onboarding.next');
+    first.press('onboarding.next');
+    first.press('onboarding.done');
+    assert.equal(firstStepsActive(first.localStore), true, 'der erste Rundgang startet die Ersten Schritte');
+    assert.equal(first.count(), '1/3', 'die Karte steht sofort, mit dem Mitglieder-Haken aus den geladenen Daten');
+  } finally {
+    first.close();
+  }
+
+  const replay = await overview({ user: admin, local: [['yuvomi-onboarded', '1']], session: [['yuvomi-replay-tour', '1']] });
+  try {
+    await replay.loaded();
+    await replay.waitForTour();
+    assert.equal(replay.sessionStore.getItem('yuvomi-replay-tour'), null, 'der Wunsch aus der Hilfe gilt einmal und ist verbraucht');
+    replay.press('onboarding.next');
+    replay.press('onboarding.next');
+    replay.press('onboarding.done');
+    assert.equal(firstStepsActive(replay.localStore), false, 'eine Wiederholung startet die Karte nicht - der Haushalt laeuft schon');
+    assert.equal(replay.card(), null);
+  } finally {
+    replay.close();
+  }
+});
+
+// R23 S10 (Critique G6 P3 "Tour ohne Zurueck"): der Rundgang hat ab Schritt 2
+// einen Weg zurueck; Schritt 1 bietet stattdessen das Ueberspringen.
+test('Rundgang: Ueberspringen auf Schritt 1, Zurueck ab Schritt 2, und Zurueck blendet rueckwaerts', async () => {
+  const page = await overview({ user: { ...admin, onboarding_pending: true } });
+  try {
+    await page.loaded();
+    await page.waitForTour();
+    assert.deepEqual(page.labels(), ['onboarding.skip', 'onboarding.next']);
+    page.press('onboarding.next');
+    assert.deepEqual(page.labels(), ['common.back', 'onboarding.next']);
+    assert.deepEqual(page.swaps.at(-1), ['swapContent', 1], 'Weiter blendet in Leserichtung');
+    page.press('common.back');
+    assert.deepEqual(page.swaps.at(-1), ['swapContent', -1], 'Zurueck blendet gegen die Leserichtung');
+    assert.deepEqual(page.labels(), ['onboarding.skip', 'onboarding.next'], 'wieder auf Schritt 1');
+    page.press('onboarding.next');
+    page.press('onboarding.next');
+    assert.deepEqual(page.labels(), ['common.back', 'onboarding.done'], 'der letzte Schritt: Zurueck und Fertig');
+  } finally {
+    page.close();
+  }
+});
+
+test('Karte: ihre Flaeche ist die Kartenflaeche der App', () => {
+  const storage = /** @type {any} */ (memoryStorage());
+  startFirstSteps(storage);
+  const sheet = stylesheet('../public/styles/dashboard.css');
+  const [card] = select(parseHtml(firstStepsHtml(firstStepsModel({ user: admin, storage }), t)), '.first-steps');
+  assert.equal(sheet.value(card, 'background-color'), sheet.resolve('var(--color-surface)'));
+});
+
+// Die Hilfe bietet den Rundgang erneut an. router.js laesst sich nicht
+// importieren (siehe test/router-navigate-harness.js), showHelpModal() hat
+// keinen Ausgang: bis dahin bleibt hier der Text-Leser. Die Seite der
+// Uebersicht, die den Wunsch einloest, misst der Test oben.
+test('Hilfe: der Knopf merkt den Wunsch zum Rundgang und fuehrt zur Uebersicht', () => {
   const router = readFileSync(new URL('../public/router.js', import.meta.url), 'utf8');
   const help = router.slice(router.indexOf('function showHelpModal()'), router.indexOf('function showHelpModal()') + 6000);
   assert.match(help, /data-help-tour/);

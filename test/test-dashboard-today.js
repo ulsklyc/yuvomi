@@ -30,7 +30,7 @@ import http from 'node:http';
 import { register } from 'node:module';
 import { readFileSync, readdirSync } from 'node:fs';
 import Database from 'better-sqlite3-multiple-ciphers';
-import { overviewBuildSource } from './page-files.js';
+import { parseHtml, select, splitTop, stylesheet, px } from './css-cascade.js';
 
 register('./test-browser-loader.mjs', import.meta.url);
 
@@ -319,6 +319,16 @@ test('#1457: /calendar/upcoming und MCP (ohne fromToday) bleiben „ab jetzt"', 
 const tz = await import('/shared/timezone.js');
 const { __test: dash } = await import('../public/pages/dashboard/index.ts');
 const { setPermissions, clearPermissions } = await import('../public/permissions.js');
+
+// Das Stylesheet der Uebersicht als Kaskade (test/css-cascade.js):
+// die Bloecke unten fragen, was an einem gezeichneten Element GILT - welche
+// Regel gewinnt, was `var()` bis zum Token in tokens.css ergibt -, nicht, wie
+// eine Regel geschrieben ist.
+const overviewCss = stylesheet('../public/styles/dashboard.css');
+/** Ein Token aus tokens.css in px. */
+const tokenPx = (/** @type {string} */ name) => px(overviewCss.resolve(`var(${name})`));
+/** Die Spuren einer Rasterangabe, an Leerzeichen der obersten Ebene getrennt. */
+const tracks = (/** @type {string | null | undefined} */ value) => splitTop(value ?? '', ' ');
 
 /** @typedef {import('../public/pages/dashboard/state.ts').OverviewTask} OverviewTask */
 /** @typedef {import('../public/pages/dashboard/state.ts').OverviewMember} OverviewMember */
@@ -780,10 +790,12 @@ test('#1698 Wand: das Ende steht in einem eigenen Element - die schmale Flaeche 
     upcomingEvents: [ev(1, 'Frueh', '2026-09-24T14:00', '2026-09-24T22:00')], urgentTasks: [], users: [],
   }, null, { now: new Date() });
   assert.match(html, /wall-row__time">2026-09-24T14:00<span class="wall-row__time-end"> - 2026-09-24T22:00<\/span><\/span>/);
-  // Und die Regel dazu steht im Stylesheet, an der Grenze des Titels.
-  const { readFileSync } = await import('node:fs');
-  const css = readFileSync(new URL('../public/styles/dashboard.css', import.meta.url), 'utf8');
-  assert.match(css, /@container wall \(max-width: 519px\) \{\s*\.wall-row__time-end \{\s*display: none;/);
+  // Und das Stylesheet blendet genau dieses Element aus, sobald die Wand
+  // schmaler als 520px ist (dort reicht der Platz neben dem Titel nicht).
+  const [end] = select(parseHtml(html), '.wall-row__time-end');
+  assert.ok(end, 'Reichweite: das Ende steht als Element');
+  assert.equal(overviewCss.value(end, 'display', { env: { containers: { wall: 519 } } }), 'none', 'schmale Wand: das Ende faellt weg');
+  assert.notEqual(overviewCss.value(end, 'display', { env: { containers: { wall: 520 } } }), 'none', 'ab 520px steht es');
 }));
 
 test('#1698: das Heute-Blatt nennt den Kalender - die Spanne bleibt der Wand', inBrowser(THU_10_BERLIN, 'Europe/Berlin', () => {
@@ -815,18 +827,21 @@ test('#1698: das Heute-Blatt nennt den Kalender - die Spanne bleibt der Wand', i
   assert.ok(!sheet.includes('wall-row__time-end'));
 }));
 
-test('#1698: die Unterzeile des Blatts bleibt eine Zeile, die Zustandskarte darf umbrechen', async () => {
-  const { readFileSync } = await import('node:fs');
-  const { eachRule } = await import('./css-rules.js');
-  const css = readFileSync(new URL('../public/styles/dashboard.css', import.meta.url), 'utf8');
-  const rules = [...eachRule(css)].filter((rule) => rule.at.length === 0);
-  const own = rules.find((rule) => rule.selector.trim() === '.today-cockpit-card__sub');
-  assert.ok(own, 'Reichweite: die Regel der Unterzeile');
-  assert.match(own.body, /white-space:\s*nowrap/);
-  assert.match(own.body, /text-overflow:\s*ellipsis/);
-  const state = rules.find((rule) => rule.selector.trim() === '.today-cockpit-card--state .today-cockpit-card__sub');
-  assert.match(state?.body ?? '', /white-space:\s*normal/);
-});
+test('#1698: die Unterzeile des Blatts bleibt eine Zeile, die Zustandskarte darf umbrechen', inBrowser(THU_10_BERLIN, 'Europe/Berlin', async () => {
+  // Ein langer Kalendername darf die Zeile nicht aufblaehen: er endet mit
+  // Ellipse in einer Zeile. Die Zustandskarte („Heute frei", mit Ausblick)
+  // ist ein Satz und bricht um.
+  const { renderTodayStateRow } = await import('../public/pages/dashboard/today/program.ts');
+  const sheet = dash.renderTodayCockpit({ upcomingEvents: [ev(1, 'Frueh', '2026-09-24T14:00', '2026-09-24T22:00', { cal_name: 'Niklas Arbeitskalender' })], urgentTasks: [], users: [] }, [], false, { stage: 'compact' });
+  const [sub] = select(parseHtml(sheet), '.today-cockpit__rows .today-cockpit-card__sub');
+  assert.ok(sub, 'Reichweite: die Zeile traegt ihre Unterzeile');
+  assert.equal(overviewCss.value(sub, 'white-space'), 'nowrap');
+  assert.equal(overviewCss.value(sub, 'text-overflow'), 'ellipsis');
+  assert.equal(overviewCss.value(sub, 'overflow'), 'hidden', 'ohne overflow: hidden keine Ellipse');
+  const [stateSub] = select(parseHtml(renderTodayStateRow({ title: 'Heute frei', sub: 'Naechster Termin morgen um 08:00 beim Zahnarzt', icon: 'calendar' })), '.today-cockpit-card__sub');
+  assert.ok(stateSub, 'Reichweite: die Zustandskarte traegt ihre Unterzeile');
+  assert.equal(overviewCss.value(stateSub, 'white-space'), 'normal', 'die Zustandskarte bricht um');
+}));
 
 test('#1698: der Kalendername ist der des gewaehlten Ziels - `source_calendar_name` vor `cal_name`', inBrowser(THU_10_BERLIN, 'Europe/Berlin', () => {
   // Wie im Kalendermodul: ein neu angelegter Termin wartet noch auf seinen
@@ -984,16 +999,35 @@ test('R20: die Kinder-Vorgabe der Kacheln - Punkte zuerst und sichtbar, Budget a
   assert.equal(dash.childDefaultFor(DEFAULT_WIDGET_CONFIG, MAMA, true), DEFAULT_WIDGET_CONFIG, 'Erwachsene bekommen die Haushaltsvorgabe');
 });
 
-test('R20: die Seite setzt den Betrachter, den das Heute-Blatt fragt', () => {
-  // Die Optionen oben reichen den Betrachter selbst herein; diese Zeile haelt
-  // fest, dass der echte Aufrufer (render -> buildTodayCockpitModel ohne
-  // `viewer`) ihn auch bekommt.
-  const src = overviewBuildSource();
-  // render() starts its build in phase1 (dashboard/session/start.ts).
-  assert.match(src, /export function phase1\([\s\S]{0,1500}?overviewState\.viewer = user \?\? null;/);
-  assert.match(src, /viewer = overviewState\.viewer,\n\}(?:: \{[\s\S]{0,1500}?\n\})? = \{\}\) \{/, 'buildTodayCockpitModel faellt auf den gesetzten Betrachter zurueck');
-  assert.match(src, /buildTodayProgram\(data, \{ includeTasks, includeCalendar, includeMeals, now, viewer \}\)/);
-});
+test('R20: die Seite setzt den Betrachter, den das Heute-Blatt fragt',
+  inProcessZone('Europe/Berlin', inBrowser(THU_10_BERLIN, 'Europe/Berlin', async () => {
+    // Die Optionen oben reichen den Betrachter selbst herein; hier ruft die
+    // echte Seite: render() merkt sich den angemeldeten Nutzer, und das Blatt
+    // (buildTodayCockpitModel, renderTodayCockpit) fragt ohne `viewer` nach ihm.
+    const { render } = await import('../public/pages/dashboard/index.ts');
+    const { overviewState } = await import('../public/pages/dashboard/state.ts');
+    const before = overviewState.viewer;
+    try {
+      overviewState.viewer = null;
+      const stub = { querySelector: () => null, querySelectorAll: () => [], insertAdjacentHTML() {}, replaceChildren() {} };
+      // Ohne document bricht render() nach seinem synchronen Anfang ab - den
+      // Betrachter hat es dann schon gesetzt.
+      await render(/** @type {HTMLElement} */ (/** @type {unknown} */ (stub)), { user: /** @type {any} */ (KIND) }).catch(() => {});
+      assert.equal(overviewState.viewer, KIND, 'render() setzt den Betrachter');
+      const model = dash.buildTodayCockpitModel({ urgentTasks: childTasks() }, [], { cap: 8, now: new Date(), groupOverdue: false });
+      assert.deepEqual(model.rows.map((row) => row.title), ['Hausaufgaben', 'Blumen giessen', 'Zimmer aufraeumen', 'Steuer', 'Arzt anrufen'],
+        'buildTodayCockpitModel faellt auf den gesetzten Betrachter zurueck: das Kind sieht seine Aufgaben zuerst');
+      const sheet = dash.renderTodayCockpit({ urgentTasks: childTasks(), users: [] }, [], false, { stage: 'compact', cap: 3, moreOpen: false });
+      const shown = [...sheet.slice(0, sheet.indexOf('today-cockpit__more') > -1 ? sheet.indexOf('today-cockpit__more') : sheet.length)
+        .matchAll(/today-cockpit-card__value">([^<]*)</g)].map((m) => m[1]);
+      assert.deepEqual(shown.slice(0, 3), ['Hausaufgaben', 'Blumen giessen', 'Zimmer aufraeumen'], 'das gezeichnete Blatt ebenso');
+      await render(/** @type {HTMLElement} */ (/** @type {unknown} */ (stub)), { user: /** @type {any} */ (MAMA) }).catch(() => {});
+      assert.deepEqual(dash.buildTodayCockpitModel({ urgentTasks: childTasks() }, [], { cap: 8, now: new Date(), groupOverdue: false }).rows.map((row) => row.title),
+        ['Steuer', 'Arzt anrufen', 'Hausaufgaben', 'Blumen giessen', 'Zimmer aufraeumen'], 'ein Erwachsener sieht nach der Uhr');
+    } finally {
+      overviewState.viewer = before;
+    }
+  })));
 
 // „ALS NAECHSTES" (Entwurf „Heute wichtig", 2026-10-26; loest R22 D16 ab):
 // breit stehen die Zeilen nicht mehr in zwei Spalten, sondern als drei Zellen
@@ -1019,53 +1053,93 @@ test('Entwurf „Heute wichtig": breit drei Zellen, der Einkauf zuletzt, „+N w
   assert.match(two, /today-cockpit__rows--next" style="--today-next-cols:2"/, 'zwei Zeilen fuellen zwei Spalten, keine leere dritte');
 }));
 
-test('Entwurf „Heute wichtig": die Zellen trennt eine senkrechte Haarlinie, die Leiste eine waagerechte', async () => {
-  const { readFileSync } = await import('node:fs');
-  const { eachRule } = await import('./css-rules.js');
-  const rules = [...eachRule(readFileSync(new URL('../public/styles/dashboard.css', import.meta.url), 'utf8'))].filter((r) => !r.at.length);
-  const body = (sel) => rules.find((r) => r.selector.trim() === sel)?.body ?? '';
-  assert.match(body('.today-cockpit__rows.today-cockpit__rows--next'), /grid-template-columns:\s*repeat\(var\(--today-next-cols, 3\), minmax\(0, 1fr\)\)/);
-  assert.match(body('.today-cockpit__rows.today-cockpit__rows--next'), /border-top:\s*1px solid var\(--color-border-subtle\)/);
-  const cell = body('.today-cockpit__rows--next > .today-cockpit-card + .today-cockpit-card');
-  assert.match(cell, /border-top:\s*none/, 'keine waagerechte Linie zwischen den Zellen einer Reihe');
-  assert.match(cell, /border-inline-start:\s*1px solid var\(--color-border-subtle\)/, 'eine senkrechte zwischen ihnen');
-  assert.ok(!rules.some((r) => /today-cockpit__rows--split/.test(r.selector)), 'die zweispaltige Liste ist abgeloest');
-});
+test('Entwurf „Heute wichtig": die Zellen trennt eine senkrechte Haarlinie, die Leiste eine waagerechte', inBrowser(THU_10_BERLIN, 'Europe/Berlin', () => {
+  const tasks = /** @type {OverviewTask[]} */ (/** @type {Partial<OverviewTask>[]} */ (Array.from({ length: 9 }, (_, i) => ({ id: i + 1, title: `T${i + 1}`, due_date: '2026-09-24',
+    due_time: `${String(11 + i).padStart(2, '0')}:00`, status: 'open', assigned_users: [] }))));
+  const env = { env: { viewport: 1440 } };
+  const columnsOf = (/** @type {string} */ sheet) => {
+    const [strip] = select(parseHtml(sheet), '.today-cockpit__rows--next');
+    const value = overviewCss.value(strip, 'grid-template-columns', env) ?? '';
+    return Number(/^repeat\((\d+),/.exec(value)?.[1] ?? tracks(value).length);
+  };
+  const sheet = dash.renderTodayCockpit({ urgentTasks: tasks, users: [], shoppingOpenCount: 3 }, [], false, { now: new Date(), moreOpen: false });
+  assert.equal(columnsOf(sheet), 3, 'drei Zellen nebeneinander');
+  assert.equal(columnsOf(dash.renderTodayCockpit({ urgentTasks: tasks.slice(0, 2), users: [] }, [], false, { now: new Date() })), 2, 'zwei Zeilen, zwei Spalten');
+  const tree = parseHtml(sheet);
+  const [strip] = select(tree, '.today-cockpit__rows--next');
+  const hairline = `1px solid ${overviewCss.resolve('var(--color-border-subtle)')}`;
+  assert.equal(overviewCss.value(strip, 'border-top', env), hairline, 'die Leiste traegt oben die Haarlinie');
+  const cells = select(tree, '.today-cockpit__rows--next > .today-cockpit-card');
+  assert.equal(cells.length, 3, 'Vorbedingung: drei Zellen');
+  assert.notEqual(overviewCss.value(cells[0], 'border-inline-start', env), hairline, 'vor der ersten Zelle keine Linie');
+  for (const cell of cells.slice(1)) {
+    assert.equal(overviewCss.value(cell, 'border-top', env), 'none', 'keine waagerechte Linie zwischen den Zellen einer Reihe');
+    assert.equal(overviewCss.value(cell, 'border-inline-start', env), hairline, 'eine senkrechte zwischen ihnen');
+  }
+  assert.ok(!sheet.includes('today-cockpit__rows--split'), 'die zweispaltige Liste ist abgeloest');
+}));
 
 // R23 (Critique G1 P2): die Titel des Blatts standen je Zeile 12px versetzt -
 // die erste Spalte war `auto`, und ein Siegel mit Avatar ist breiter als eines
 // allein. Mobil stand die erste Zeile bei y 226: Werkzeuge ueber dem Datum,
 // die Wetterzeile in einer eigenen Zeile, „Heute wichtig" darueber.
-test('R23: eine Titelkante im Blatt, mobil Wetter neben den Werkzeugen; die Blatt-Ueberschrift steht in der Karte', async () => {
-  const { readFileSync } = await import('node:fs');
-  const { eachRule } = await import('./css-rules.js');
-  const all = [...eachRule(readFileSync(new URL('../public/styles/dashboard.css', import.meta.url), 'utf8'))];
-  const rules = all.filter((r) => !r.at.length);
-  const card = rules.filter((r) => r.selector.trim() === '.today-cockpit-card' && /grid-template-columns/.test(r.body)).at(-1);
-  const columns = /grid-template-columns:\s*([^;]+)/.exec(card?.body ?? '')?.[1] ?? '';
-  assert.ok(columns && !/^auto\b/.test(columns.trim()), `die Siegelspalte ist fest, nicht auto (${columns})`);
-  assert.match(columns, /var\(--target-sm\)\s*\+\s*var\(--space-5\)\s*-\s*var\(--space-2\)/, 'so breit wie das Paar aus Siegel und Avatar (.seal-pair)');
-  const header = rules.filter((r) => r.selector.trim() === '.dashboard-overview__header' && /grid-template-areas/.test(r.body)).at(0);
-  assert.match(header?.body ?? '', /"date\s+tools"\s*"weather\s+tools"\s*"title\s+title"/, 'mobil: Datum und Wetter in der Hoehe der Knoepfe, der Gruss darunter');
+test('R23: eine Titelkante im Blatt, mobil Wetter neben den Werkzeugen; die Blatt-Ueberschrift steht in der Karte', inBrowser(THU_10_BERLIN, 'Europe/Berlin', () => {
+  const wide = { env: { viewport: 1440, containers: { 'dashboard-overview': 1000 } } };
+  const phone = { env: { viewport: 390, containers: { 'dashboard-overview': 390 } } };
+  // Die Siegelspalte jeder Zeile ist fest: so breit wie das Paar aus Siegel und
+  // Avatar (.seal-pair: 32 + 20 - 8px), mit und ohne Avatar dieselbe Titelkante.
+  const sheet = parseHtml(dash.renderTodayCockpit({
+    urgentTasks: [assigned({ id: 1, title: 'Mit Avatar', due_date: '2026-09-24', due_time: '11:00', status: 'open' }, MAMA),
+      /** @type {OverviewTask} */ (/** @type {Partial<OverviewTask>} */ ({ id: 2, title: 'Ohne', due_date: '2026-09-24', due_time: '12:00', status: 'open', assigned_users: [] }))],
+    users: [],
+  }, [], false, { now: new Date(), stage: 'compact' }));
+  const rows = select(sheet, '.today-cockpit__rows > .today-cockpit-card');
+  assert.ok(rows.length >= 2, 'Vorbedingung: zwei Zeilen');
+  for (const opts of [wide, phone]) {
+    const first = rows.map((row) => tracks(overviewCss.value(row, 'grid-template-columns', opts))[0]);
+    assert.ok(first.every((track) => track && track !== 'auto'), `die Siegelspalte ist fest, nicht auto (${first})`);
+    assert.deepEqual(first.map((track) => px(track)), rows.map(() => tokenPx('--target-sm') + tokenPx('--space-5') - tokenPx('--space-2')), 'so breit wie das Paar aus Siegel und Avatar');
+  }
+  // Mobil: Datum und Wetter in der Hoehe der Knoepfe, der Gruss darunter.
+  const [header] = select(parseHtml(dash.renderDashboardOverview(/** @type {any} */ ({ id: 1, display_name: 'Anna' }), false, null, {})), '.dashboard-overview__header');
+  assert.ok(header, 'Reichweite: der Kopf der Uebersicht');
+  const areas = (/** @type {typeof wide} */ opts) => [...(overviewCss.value(header, 'grid-template-areas', opts) ?? '').matchAll(/"([^"]*)"/g)].map((m) => m[1].trim().split(/\s+/));
+  assert.deepEqual(areas(phone), [['date', 'tools'], ['weather', 'tools'], ['title', 'title']], 'mobil: Wetter neben den Werkzeugen, der Gruss ueber die volle Breite darunter');
+  assert.notDeepEqual(areas(wide), areas(phone), 'breit gilt die eigene Anordnung');
   // Seit dem Entwurf „Heute wichtig" (2026-10-26) steht die Ueberschrift auch
-  // mobil in der Karte - kompakt, mit der Summe rechts. Keine Regel blendet sie aus.
-  assert.ok(!all.some((r) => /today-cockpit__header/.test(r.selector) && /clip:\s*rect/.test(r.body)), 'die Ueberschrift ist sichtbar');
-  const phoneHeader = all.find((r) => r.selector.trim() === '.today-cockpit__grid > .today-cockpit__header' && r.at.some((a) => /max-width:\s*639px/.test(a)));
-  assert.ok(phoneHeader, 'mobil hat der Kopf seine kompakte Fassung');
-});
+  // mobil in der Karte - kompakt, mit der Summe rechts. Nichts blendet sie aus.
+  const [cockpitHeader] = select(sheet, '.today-cockpit__header');
+  assert.ok(cockpitHeader, 'Reichweite: die Ueberschrift des Blatts');
+  for (const opts of [wide, phone]) {
+    assert.ok(!/^rect\(/.test(overviewCss.value(cockpitHeader, 'clip', opts) ?? ''), 'die Ueberschrift ist sichtbar');
+    assert.notEqual(overviewCss.value(cockpitHeader, 'display', opts), 'none');
+  }
+  const top = (/** @type {typeof wide} */ opts) => px(overviewCss.value(cockpitHeader, 'padding-block-start', opts));
+  assert.ok(top(phone) < top(wide), `mobil hat der Kopf seine kompakte Fassung (${top(phone)} < ${top(wide)})`);
+}));
 
 // R23 (Critique G1 P3): dieselbe Regel fuer die Eltern-Sicht - neben hohen
 // Nachbarn stand „2 zu bestaetigen" 230px unter den Punktestaenden (1440).
-test('R22 D16 + R23: die Anfrage folgt den Punkten - im Kindkonto wie in der Eltern-Sicht', async () => {
-  const { readFileSync } = await import('node:fs');
-  const { eachRule } = await import('./css-rules.js');
-  const rules = [...eachRule(readFileSync(new URL('../public/styles/dashboard.css', import.meta.url), 'utf8'))].filter((r) => !r.at.length);
-  const footer = rules.filter((r) => r.selector.split(',').some((s) => /\.rewards-widget\b[^,]*\.rewards-widget__footer/.test(s)));
-  const last = footer.filter((r) => /margin-block-start/.test(r.body)).at(-1);
-  assert.ok(last, 'Vorbedingung: eine Regel setzt den Abstand des Fusses');
-  assert.match(last.selector, /^\s*\.dashboard \.rewards-widget > \.rewards-widget__footer\s*$/, 'die Regel gilt jeder Belohnungskachel, nicht nur der eigenen');
-  assert.match(last.body, /margin-block-start:\s*0/, 'kein margin-block-start: auto unter Punkten und Balken');
-});
+test('R22 D16 + R23: die Anfrage folgt den Punkten - im Kindkonto wie in der Eltern-Sicht', inBrowser(THU_10_BERLIN, 'Europe/Berlin', () => {
+  // Gerechnet an der gezeichneten Kachel: die Fussregel aller Kacheln
+  // (`margin-block-start: auto`) schob die Anfrage ans Kachelende, 230px unter
+  // Punkte und Balken. Fuer die Belohnungskachel gewinnt 0 - in beiden Sichten.
+  const emma = { id: 7, display_name: 'Emma', avatar_color: '#AF52DE', balance: 30 };
+  const leo = { id: 8, display_name: 'Leo', avatar_color: '#FF9500', balance: 60 };
+  const views = {
+    Kindkonto: dash.renderRewardsWidget({ view: 'self', me: 7, standings: [emma], catalog: [], pending: 1, recent: [] }, '1x2'),
+    'Eltern-Sicht': dash.renderRewardsWidget({ view: 'approver', me: 1, standings: [emma, leo], catalog: [], pending: 2 }, '1x2'),
+  };
+  for (const [name, html] of Object.entries(views)) {
+    const [footer] = select(parseHtml(`<div class="dashboard"><div class="widget">${html}</div></div>`), '.rewards-widget__footer');
+    assert.ok(footer, `Vorbedingung (${name}): die Anfrage steht als Fuss`);
+    const margin = overviewCss.value(footer, 'margin-block-start', { env: { viewport: 1440 } });
+    assert.ok(margin !== 'auto' && px(margin) === 0, `${name}: kein margin-block-start: auto unter Punkten und Balken (${margin})`);
+  }
+  // Gegenprobe: eine andere Kachel mit Fuss behaelt das automatische Ende.
+  const [budgetFooter] = select(parseHtml('<div class="dashboard"><div class="widget"><div class="budget-widget"><a class="budget-widget__footer"></a></div></div></div>'), '.budget-widget__footer');
+  assert.equal(overviewCss.value(budgetFooter, 'margin-block-start'), 'auto', 'Reichweite: die allgemeine Fussregel greift');
+}));
 
 // DIE ZEITLEISTE DES HEUTE-BLATTS (Entwurf „Heute wichtig", 2026-10-26).
 // Gegen die echte Darstellung: Spuren je Person aus BEIDEN Terminlisten,
@@ -1412,14 +1486,8 @@ test('#2393: der Punkt auf der Leiste bleibt ein Punkt - nur die Zeile lebt laen
 // DAS NAECHSTE SPRICHT, AUSWAHL, FOKUS, BEWEGUNG (Critique 2026-10-26, Lauf 2,
 // D2 und P2). Die Fahne, ihr Minutentakt und ihre Lage, die Verdrahtung der
 // Leiste gegen ein nachgebautes DOM, der Fokus ueber den Buehnenwechsel und
-// die Regeln des Stylesheets, die sich ohne Browser lesen lassen. Was nur das
-// Auge pruefen kann (Ringe, Kante, Fuge), prueft die Sichtpruefung.
-const dashboardCss = readFileSync(new URL('../public/styles/dashboard.css', import.meta.url), 'utf8');
-/** Der Rumpf der ERSTEN Regel, deren Selektorliste genau `selector` ist (ab `from`). */
-const cssRule = (selector, from = 0) => {
-  const at = dashboardCss.indexOf(`\n${selector} {`, from);
-  return at < 0 ? null : dashboardCss.slice(dashboardCss.indexOf('{', at) + 1, dashboardCss.indexOf('\n}', at));
-};
+// was das Stylesheet an den gezeichneten Elementen ergibt (overviewCss oben).
+// Was nur das Auge pruefen kann (Ringe, Kante, Fuge), prueft die Sichtpruefung.
 
 test('Lauf 2, D2: das Naechste traegt eine Fahne in der Achse - nur es, aria-hidden, im Modulton, mit seiner Relativzeit', inBrowser(THU_10_BERLIN, 'Europe/Berlin', () => {
   const sheet = dash.renderTodayCockpit(timelineDay(), []);
@@ -1446,26 +1514,46 @@ test('Lauf 2, D2: das Naechste traegt eine Fahne in der Achse - nur es, aria-hid
   assert.ok(!late.includes('today-timeline__flag'), 'um 22:30 kommt nichts mehr');
 }));
 
-test('Lauf 2, D2: die Fahne weicht der Jetzt-Pille aus und bleibt in der Achse - das Stylesheet entscheidet, die Breiten sind gemessen', () => {
-  const rule = cssRule('.today-timeline__flag');
-  assert.ok(rule, 'die Fahne hat eine Regel');
-  const body = /inset-inline-start:\s*clamp\(([\s\S]*?)\);/.exec(rule)?.[1] ?? '';
-  // Die drei Argumente, getrennt an Kommas der obersten Klammerebene.
-  const clamp = ['', ''];
-  let depth = 0;
-  for (const ch of body) {
-    if (ch === ',' && depth === 0) { clamp.push(''); continue; }
-    if (ch === '(') depth += 1;
-    if (ch === ')') depth -= 1;
-    clamp[clamp.length - 1] += ch;
-  }
-  assert.equal(clamp.length, 4, 'die Lage ist ein clamp() aus drei Teilen');
-  assert.match(clamp[1], /var\(--tl-now[,)][\s\S]*var\(--tl-now-half/, 'untere Grenze: hinter der Jetzt-Pille - sie gewinnt, wenn beide Grenzen kollidieren');
-  assert.match(clamp[2], /var\(--tl-at\)/, 'bevorzugt: der Blockanfang');
-  assert.match(clamp[3], /100% - var\(--tl-flag-w/, 'obere Grenze: endet spaetestens am Achsenende');
-  assert.match(rule, /color-mix\(in srgb, var\(--c\) var\(--tint-ink\), var\(--color-text-primary\)\)/, 'Tinte aus der Toenungsleiter');
-  assert.match(rule, /background: color-mix\(in srgb, var\(--c\) var\(--tint-raised\), var\(--color-surface\)\)/);
-  assert.match(cssRule('.today-timeline__hour--flagged') ?? '', /visibility: hidden/, 'die Stunde unter der Fahne schweigt');
+test('Lauf 2, D2: die Fahne weicht der Jetzt-Pille aus und bleibt in der Achse - das Stylesheet entscheidet, die Breiten sind gemessen', inBrowser(THU_10_BERLIN, 'Europe/Berlin', () => {
+  // Die Lage rechnet das Stylesheet aus dem, was Markup und Minutentakt an die
+  // Leiste schreiben: --tl-at (Blockanfang), --tl-now und --tl-now-half (die
+  // Jetzt-Pille), --tl-flag-w (die eigene Breite). Gerechnet auf einer 1000px
+  // breiten Achse, an der gezeichneten Fahne.
+  const sheet = dash.renderTodayCockpit(timelineDay(), []);
+  const AXIS = 1000;
+  /** @param {{ at: number, now: number | null, half?: number, width?: number }} spot */
+  const flagLeft = ({ at, now, half = 24, width = 60 }) => {
+    const tree = parseHtml(sheet);
+    const [root] = select(tree, '.today-timeline');
+    const [flag] = select(tree, '.today-timeline__flag');
+    root.attrs.set('style', (root.attrs.get('style') ?? '').replace(/--tl-now:[^;]*;?/, '') + (now == null ? '' : `;--tl-now:${now}`));
+    flag.attrs.set('style', `${(flag.attrs.get('style') ?? '').replace(/--tl-at:[^;]*;?/, '')};--tl-at:${at};--tl-now-half:${half}px;--tl-flag-w:${width}px`);
+    return px(overviewCss.value(flag, 'inset-inline-start'), { percent: AXIS });
+  };
+  /** @type {(actual: number, expected: number, message: string) => void} */
+  const close = (actual, expected, message) => assert.ok(Math.abs(actual - expected) < 1e-6, `${message}: ${actual} statt ${expected}`);
+  close(flagLeft({ at: 0.6, now: 0.2 }), 600, 'bevorzugt: ueber dem Blockanfang');
+  close(flagLeft({ at: 0.31, now: 0.3 }), 324, 'untere Grenze: hinter der Jetzt-Pille (halbe Pille plus Fuge)');
+  close(flagLeft({ at: 0.98, now: 0.3 }), 940, 'obere Grenze: die Fahne endet spaetestens am Achsenende');
+  close(flagLeft({ at: 0.98, now: 0.95 }), 974, 'kollidieren beide Grenzen, gewinnt die Pille');
+  close(flagLeft({ at: 0.1, now: null }), 100, 'ohne Jetzt-Pille (vor oder nach der Achse) nur der Blockanfang');
+  // Die Farben aus der Toenungsleiter, im Ton des Blocks, den sie meint.
+  const drawn = parseHtml(sheet);
+  const [drawnFlag] = select(drawn, '.today-timeline__flag');
+  const [drawnUpnext] = select(drawn, '.today-timeline__event--upnext');
+  const tone = overviewCss.value(drawnFlag, '--c');
+  assert.equal(tone, overviewCss.resolve('var(--module-calendar)'), 'im Ton des Kalenders');
+  const ink = /^color-mix\(in srgb, (.+) ([\d.]+%), (.+)\)$/.exec(overviewCss.value(drawnFlag, 'color') ?? '');
+  assert.deepEqual(ink?.slice(1), [tone, overviewCss.resolve('var(--tint-ink)'), overviewCss.resolve('var(--color-text-primary)')], 'Tinte aus der Toenungsleiter');
+  assert.equal(overviewCss.value(drawnFlag, 'background'), overviewCss.value(drawnUpnext, 'background'), 'derselbe Grund wie der Block, ueber dem sie steht');
+  // Die Stunde, die unter der Fahne laege, schweigt (placeTodayTimelineFlag setzt die Klasse, siehe unten).
+  const firstHour = (/** @type {boolean} */ flagged) => {
+    const [hour] = select(parseHtml(sheet), '.today-timeline__hour:not(.today-timeline__hour--sparse)');
+    if (flagged) hour.classes.add('today-timeline__hour--flagged');
+    return overviewCss.value(hour, 'visibility');
+  };
+  assert.notEqual(firstHour(false), 'hidden', 'Vorbedingung: eine Stunde spricht');
+  assert.equal(firstHour(true), 'hidden', 'die Stunde unter der Fahne schweigt');
 
   // Die Messung dazu: halbe Pille plus Fuge, die eigene Breite, die verdeckten Stunden.
   const style = new Map();
@@ -1484,7 +1572,7 @@ test('Lauf 2, D2: die Fahne weicht der Jetzt-Pille aus und bleibt in der Achse -
   assert.equal(style.get('--tl-now-half'), '24px', 'halbe Pille (20) plus Fuge (4)');
   assert.equal(style.get('--tl-flag-w'), '60px');
   assert.deepEqual(hours.map((h) => h.classes.has('today-timeline__hour--flagged')), [false, true, true], '15 bleibt, 16 und 17 liegen unter der Fahne');
-});
+}));
 
 test('Lauf 2, D2: der Minutentakt zaehlt die Fahne herunter - samt zugaenglichem Namen - und laesst sie schweigen, sobald es begonnen hat', inBrowser(THU_10_BERLIN, 'Europe/Berlin', () => {
   const style = new Map();
@@ -1642,36 +1730,89 @@ test('Lauf 2, P2: die aufgeklappte Zeile nennt Beginn - Ende; der Punkt nur sein
   // Die Liste bleibt beim Beginn allein (#1698).
   const compact = dash.renderTodayCockpit(day, [], false, { stage: 'compact' });
   assert.ok(!/today-cockpit__rows[\s\S]*2026-09-24T20:15 - /.test(compact), 'die Zeile der Liste nennt keine Spanne');
-  const row = cssRule('.today-timeline__detail-row > .today-cockpit-card');
-  assert.match(row, /grid-template-columns:[^;]*minmax\(0, max-content\) auto;/, 'die Zeit folgt dem Titel');
-  assert.match(row, /justify-content: start;/);
+  // Die Zeit folgt dem Titel: in der aufgeklappten Zeile waechst die
+  // Titelspalte nur bis zu ihrem Inhalt und das Raster steht am Anfang - in
+  // der Liste nimmt sie den Rest, die Zeit steht rechts.
+  const drawn = parseHtml(sheet);
+  const [detailCard] = select(drawn, '.today-timeline__detail-row > .today-cockpit-card');
+  const [listCard] = select(drawn, '.today-cockpit__rows > .today-cockpit-card');
+  assert.ok(detailCard && listCard, 'Vorbedingung: eine aufgeklappte Zeile und eine Zeile der Liste');
+  const [seal, title, time] = tracks(overviewCss.value(detailCard, 'grid-template-columns'));
+  assert.equal(px(seal), px(tracks(overviewCss.value(listCard, 'grid-template-columns'))[0]), 'dieselbe Siegelspalte wie die Liste');
+  assert.equal(title, 'minmax(0, max-content)', 'die Titelspalte endet mit dem Titel');
+  assert.equal(time, 'auto');
+  assert.equal(overviewCss.value(detailCard, 'justify-content'), 'start', 'das Raster steht am Anfang, nicht verteilt');
+  assert.match(tracks(overviewCss.value(listCard, 'grid-template-columns'))[1], /\b1fr\b/, 'Gegenprobe: in der Liste nimmt der Titel den Rest');
 }));
 
-test('Lauf 2, P2: das Naechste und der gewaehlte Block sehen verschieden aus - Kante innen, Ring aussen, beide neben dem Fokusring', () => {
-  const upnext = cssRule('.today-timeline__event--upnext');
-  assert.match(upnext, /background: color-mix\(in srgb, var\(--c\) var\(--tint-raised\)/, 'eine Sprosse mehr Toenung');
-  assert.match(upnext, /border-inline-start: 2px solid var\(--c\)/, 'die Kante am Blockanfang');
-  const chosen = cssRule('.today-timeline__event[aria-expanded="true"]');
-  assert.ok(!/inset/.test(chosen), 'der Ring der Auswahl liegt aussen');
-  assert.match(chosen, /box-shadow: 0 0 0 2px var\(--color-surface\), 0 0 0 4px var\(--c\)/, 'mit Fuge, im Modulton');
-  assert.notEqual(upnext, chosen, 'nicht mehr dieselbe Optik');
-  const both = cssRule('.today-timeline__event[aria-expanded="true"]:focus-visible');
-  assert.match(both, /box-shadow: 0 0 0 2px var\(--c\)/, 'fokussiert rueckt die Auswahl an die Kante, der Fokusring umschliesst sie');
-  const narrow = dashboardCss.slice(dashboardCss.indexOf('@container tl-slot (max-width: 5rem)'));
-  assert.match(cssRule('  .today-timeline__title', dashboardCss.indexOf('@container tl-slot (max-width: 5rem)')) ?? narrow.slice(0, 900), /text-overflow: clip;/, 'zweizeilig keine Ellipse je Zeile');
-});
+test('Lauf 2, P2: das Naechste und der gewaehlte Block sehen verschieden aus - Kante innen, Ring aussen, beide neben dem Fokusring', inBrowser(THU_10_BERLIN, 'Europe/Berlin', () => {
+  const sheet = dash.renderTodayCockpit(timelineDay(), []);
+  /** Ein Block der Leiste: `upnext` das Naechste, sonst ein anderer; `chosen` aufgeklappt, `focus` mit Tastaturfokus. */
+  const block = ({ upnext = false, chosen = false, focus = false } = {}) => {
+    const drawn = parseHtml(sheet);
+    const el = select(drawn, 'button.today-timeline__event').find((b) => b.classes.has('today-timeline__event--upnext') === upnext);
+    assert.ok(el, `Vorbedingung: ein Block (${upnext ? 'das Naechste' : 'ein anderer'})`);
+    if (chosen) el.attrs.set('aria-expanded', 'true');
+    const state = focus ? new Map([[el, new Set(['focus-visible'])]]) : undefined;
+    const value = (/** @type {string} */ prop) => overviewCss.value(el, prop, { state });
+    return { value, tone: value('--c') };
+  };
+  /** Schichten eines box-shadow: { inset, spread, color }. */
+  const shadows = (/** @type {string | null} */ value) => splitTop(value ?? 'none').filter((v) => v !== 'none').map((layer) => {
+    const parts = splitTop(layer, ' ');
+    const inset = parts.includes('inset');
+    const lengths = parts.filter((p) => /^-?[\d.]+(px)?$/.test(p));
+    return { inset, spread: px(lengths[3] ?? '0'), color: parts.filter((p) => p !== 'inset' && !lengths.includes(p)).join(' ') };
+  });
+  const surface = overviewCss.resolve('var(--color-surface)');
+  // Das Naechste: eine Sprosse mehr Toenung und eine Kante INNEN am Blockanfang.
+  const next = block({ upnext: true });
+  const plain = block();
+  assert.equal(next.value('background'), `color-mix(in srgb, ${next.tone} ${overviewCss.resolve('var(--tint-raised)')}, ${surface})`, 'eine Sprosse mehr Toenung');
+  assert.notEqual(next.value('background'), plain.value('background'), 'getoenter als ein gewoehnlicher Block');
+  assert.deepEqual(splitTop(next.value('border-inline-start') ?? '', ' '), ['2px', 'solid', next.tone], 'die Kante am Blockanfang, im Modulton');
+  // Der gewaehlte Block: ein Ring AUSSEN, mit Fuge, im Modulton.
+  const chosen = block({ chosen: true });
+  const ring = shadows(chosen.value('box-shadow'));
+  assert.ok(ring.length && ring.every((layer) => !layer.inset), 'der Ring der Auswahl liegt aussen');
+  assert.deepEqual(ring.map((layer) => [layer.spread, layer.color]), [[2, surface], [4, chosen.tone]], 'erst die Fuge in der Flaeche, dann der Ring im Modulton');
+  assert.notDeepEqual([next.value('box-shadow'), next.value('border-inline-start')], [chosen.value('box-shadow'), chosen.value('border-inline-start')], 'nicht mehr dieselbe Optik');
+  // Fokussiert rueckt die Auswahl an die Kante, der Fokusring umschliesst sie.
+  const both = block({ chosen: true, focus: true });
+  assert.deepEqual(shadows(both.value('box-shadow')).map((layer) => [layer.inset, layer.spread, layer.color]), [[false, 2, both.tone]]);
+  // Zweizeilig (Slot schmaler als 5rem) keine Ellipse je Zeile.
+  const [title] = select(parseHtml(sheet), '.today-timeline__event .today-timeline__title');
+  assert.equal(overviewCss.value(title, 'text-overflow', { env: { containers: { 'tl-slot': 70 } } }), 'clip', 'zweizeilig keine Ellipse je Zeile');
+  assert.equal(overviewCss.value(title, 'text-overflow', { env: { containers: { 'tl-slot': 200 } } }), 'ellipsis', 'Gegenprobe: breit einzeilig mit Ellipse');
+}));
 
-test('Re-Kritik D7: gestaucht zeigt ein Block nur seinen Ton, eine Mahlzeit nur ihren Punkt - keine Buchstabenreste, der Titel bleibt im Dokument', () => {
-  const tiny = dashboardCss.indexOf('@container tl-slot (max-width: 3rem)');
-  assert.ok(tiny > -1, 'eine Schwelle fuer gestauchte Bloecke');
-  const title = cssRule('  .today-timeline__title', tiny);
-  assert.match(title, /clip: rect\(0, 0, 0, 0\);/, 'der Titel geht aus dem Bild ...');
-  assert.ok(!/display: none|visibility: hidden/.test(title), '... aber nicht aus dem zugaenglichen Namen');
-  const pointCut = dashboardCss.indexOf('@container tl-slot (max-width: 5.5rem)');
-  assert.ok(pointCut > -1, 'eine eigene Schwelle fuer den Typ neben dem Punkt');
-  assert.match(cssRule('  .today-timeline__event--point .today-timeline__title', pointCut), /clip: rect\(0, 0, 0, 0\);/);
-  assert.match(cssRule('.today-timeline__slot--point'), /container: tl-slot \/ inline-size;/, 'der Punkt-Slot fragt seine Breite wie jeder Block');
-});
+test('Re-Kritik D7: gestaucht zeigt ein Block nur seinen Ton, eine Mahlzeit nur ihren Punkt - keine Buchstabenreste, der Titel bleibt im Dokument', inBrowser(THU_1805_BERLIN, 'Europe/Berlin', () => {
+  const day = { ...timelineDay(), todayMeals: /** @type {OverviewMeal[]} */ (/** @type {Partial<OverviewMeal>[]} */ ([{ id: 9, meal_type: 'dinner', title: 'Lachs' }])) };
+  const drawn = parseHtml(dash.renderTodayCockpit(day, []));
+  const [blockTitle] = select(drawn, '.today-timeline__slot:not(.today-timeline__slot--point) .today-timeline__title');
+  const [pointTitle] = select(drawn, '.today-timeline__slot--point .today-timeline__title');
+  assert.ok(blockTitle && pointTitle, 'Vorbedingung: ein Block und eine Mahlzeit stehen in der Leiste');
+  /** Ist der Titel bei dieser Slotbreite aus dem Bild - und bleibt er im zugaenglichen Namen? */
+  /** @type {(title: import('./css-cascade.js').CssNode, width: number) => { clipped: boolean, inTree: boolean }} */
+  const at = (title, width) => {
+    const opts = { env: { containers: { 'tl-slot': width } } };
+    return {
+      clipped: /^rect\(0(px)?, 0(px)?, 0(px)?, 0(px)?\)$/.test(overviewCss.value(title, 'clip', opts) ?? '') && overviewCss.value(title, 'position', opts) === 'absolute',
+      inTree: overviewCss.value(title, 'display', opts) !== 'none' && overviewCss.value(title, 'visibility', opts) !== 'hidden',
+    };
+  };
+  assert.deepEqual(at(blockTitle, 40), { clipped: true, inTree: true }, 'ein gestauchter Block (unter 3rem): der Titel geht aus dem Bild, nicht aus dem Namen');
+  assert.deepEqual(at(blockTitle, 60), { clipped: false, inTree: true }, 'darueber steht er');
+  assert.deepEqual(at(pointTitle, 80), { clipped: true, inTree: true }, 'neben dem Punkt einer Mahlzeit gilt eine eigene Schwelle (5.5rem)');
+  assert.deepEqual(at(blockTitle, 80), { clipped: false, inTree: true }, 'die Schwelle der Mahlzeit gilt nicht fuer Bloecke');
+  assert.deepEqual(at(pointTitle, 100), { clipped: false, inTree: true });
+  // Die Schwellen fragen die Breite des Slots: der Punkt-Slot ist ein Container wie jeder Block.
+  const [pointSlot] = select(drawn, '.today-timeline__slot--point');
+  const [blockSlot] = select(drawn, '.today-timeline__slot:not(.today-timeline__slot--point)');
+  const container = (/** @type {import('./css-cascade.js').CssNode} */ el) => splitTop(overviewCss.value(el, 'container') ?? '', '/').map((part) => part.trim());
+  assert.deepEqual(container(pointSlot), ['tl-slot', 'inline-size'], 'der Punkt-Slot fragt seine Breite');
+  assert.deepEqual(container(pointSlot), container(blockSlot), 'wie jeder Block');
+}));
 
 test('Lauf 2, P2: der Fokus auf einem Block ueberlebt den Neuaufbau in seiner Spur und den Buehnenwechsel ueber Ersatzkandidaten', inBrowser(THU_10_BERLIN, 'Europe/Berlin', () => {
   const prevCss = globalThis.CSS;
@@ -1759,11 +1900,19 @@ test('D3: ueberlappende Termine einer Spur stehen in Teilspuren (item.row), nich
   assert.equal(emma.rows, 1, 'Schule und Kita folgen aufeinander - eine Reihe');
   assert.equal(leo.rows, 2, 'Training und Team-Call ueberlappen - zwei Reihen');
   assert.deepEqual(leo.bars.map((b) => /--tl-row:(\d+)/.exec(b.style)?.[1]), ['0', '1'], 'jeder Balken in seiner Reihe');
-  // Das Stylesheet liest die Reihe: ohne diese Regel laegen beide wieder uebereinander.
-  const bar = cssRule('.today-timeline__bar');
-  assert.match(bar, /inset-block-start:\s*calc\(var\(--tl-row, 0\) \* \(var\(--tl-bar\) \+ var\(--tl-bar-gap\)\)\)/);
-  assert.match(cssRule('.today-timeline__bars'), /block-size:\s*calc\(var\(--tl-rows\) \* var\(--tl-bar\)/, 'die Spur waechst mit ihren Reihen');
-  assert.match(cssRule('.today-timeline--mini'), /--tl-bar:\s*var\(--space-1h\)/, '6px je Balken');
+  // Das Stylesheet liest die Reihe: gerechnet an den gezeichneten Balken
+  // liegen sie untereinander, und die Spur ist hoch genug fuer beide.
+  const phoneEnv = { env: { viewport: 390 } };
+  const [, leoLane] = select(parseHtml(sheet), '.today-timeline--mini .today-timeline__bars');
+  assert.ok(leoLane, 'Vorbedingung: Leos Spur');
+  const boxes = select(leoLane, '.today-timeline__bar').map((el) => {
+    const top = px(overviewCss.value(el, 'inset-block-start', phoneEnv));
+    return { top, bottom: top + px(overviewCss.value(el, 'block-size', phoneEnv)) };
+  });
+  assert.equal(boxes.length, 2);
+  assert.equal(boxes[0].bottom - boxes[0].top, tokenPx('--space-1h'), '6px je Balken');
+  assert.ok(boxes[1].top >= boxes[0].bottom, `die zweite Reihe beginnt unter der ersten (${JSON.stringify(boxes)})`);
+  assert.ok(px(overviewCss.value(leoLane, 'block-size', phoneEnv)) >= boxes[1].bottom, 'die Spur waechst mit ihren Reihen');
 }));
 
 test('D3: hat keine Spur mehr etwas vor sich, entfaellt die Kurzfassung - die Zeilen sprechen', inBrowser(THU_1430_BERLIN, 'Europe/Berlin', () => {
@@ -1896,13 +2045,29 @@ test('D3: breit bleibt „+N weitere" rechts im Fuss; die Zeile hat Zielhoehe un
   const sheet = dash.renderTodayCockpit({ urgentTasks: tasks, users: [] }, [], false, { stage: 'wide' });
   assert.match(sheet, /<div class="today-cockpit__foot">\s*<a href="\/tasks\?due=today" class="today-cockpit__more today-cockpit__more--link" data-route=/, 'breit unveraendert im Fuss');
   assert.ok(!sheet.includes('today-cockpit__more--row'));
-  const row = cssRule('.today-cockpit__more--row');
-  assert.match(row, /min-height:\s*var\(--target-base\)/, '44px Ziel');
-  assert.match(row, /grid-template-columns:\s*calc\(var\(--target-sm\) \+ var\(--space-5\) - var\(--space-2\)\) minmax\(0, 1fr\) auto/, 'dasselbe Raster wie die Zeilen');
-  assert.match(cssRule('.today-cockpit__more--row > span'), /grid-column:\s*2/, 'der Text an der Titelkante');
-  const hit = cssRule('.today-timeline-peek--action');
-  assert.match(hit, /min-block-size:\s*var\(--target-base\)/, 'das Bild ist mindestens ein 44px-Ziel');
-  assert.match(cssRule('.today-timeline-peek__hit:focus-visible'), /outline-offset:\s*var\(--focus-ring-offset-inset\)/, 'sichtbarer Fokus innen');
+  // Darunter ist „+N weitere" eine Zeile der Liste: Zielhoehe, dasselbe Raster
+  // wie die Zeilen, der Text an der Titelkante; das Bild darueber ist als
+  // Ganzes ein Tippziel mit sichtbarem Fokus innen.
+  const compact = parseHtml(dash.renderTodayCockpit(busyAfternoon(), [], false, { stage: 'compact', viewer: TIMELINE_USERS[1], cap: 2 }));
+  const [moreRow] = select(compact, '.today-cockpit__more--row');
+  const [card] = select(compact, '.today-cockpit__rows > .today-cockpit-card');
+  const [label] = select(compact, '.today-cockpit__more--row > span');
+  const [peek] = select(compact, '.today-timeline-peek--action');
+  const [hit] = select(compact, '.today-timeline-peek__hit');
+  assert.ok(moreRow && card && label && peek && hit, 'Vorbedingung: Zeile, „+N weitere", Bild und Knopf stehen');
+  for (const viewport of [900, 390]) {
+    const opts = { env: { viewport } };
+    assert.equal(px(overviewCss.value(moreRow, 'min-height', opts)), tokenPx('--target-base'), `${viewport}: 44px Ziel`);
+    const own = tracks(overviewCss.value(moreRow, 'grid-template-columns', opts));
+    const rows = tracks(overviewCss.value(card, 'grid-template-columns', opts));
+    assert.equal(own.length, rows.length, `${viewport}: dasselbe Raster wie die Zeilen`);
+    assert.equal(px(own[0]), px(rows[0]), `${viewport}: dieselbe Siegelspalte`);
+    assert.equal(overviewCss.value(moreRow, 'padding-inline-start', opts), overviewCss.value(card, 'padding-inline-start', opts), `${viewport}: dieselbe Vorderkante`);
+    assert.equal(overviewCss.value(label, 'grid-column', opts), '2', `${viewport}: der Text an der Titelkante`);
+    assert.ok(px(overviewCss.value(peek, 'min-block-size', opts)) >= tokenPx('--target-base'), `${viewport}: das Bild ist mindestens ein 44px-Ziel`);
+  }
+  const focused = px(overviewCss.value(hit, 'outline-offset', { state: new Map([[hit, new Set(['focus-visible'])]]) }) ?? 'NaN');
+  assert.ok(focused < 0, `sichtbarer Fokus innen (${focused})`);
 }));
 
 
@@ -2075,11 +2240,27 @@ test('D6: die Ueberschrift nur zwischen zwei Teilen - vor der Einkaufszeile, wen
   assert.ok(!onlyRest.includes('today-cockpit__also'), 'ohne Leiste keine Ueberschrift');
   const shopping = dash.renderTodayCockpit(rushHour({ urgentTasks: [], health: null, shoppingOpenCount: 3 }), [], false, { stage: 'compact', cap: 12 });
   assert.match(shopping, new RegExp(`today-cockpit-card__value">Filmabend<[\\s\\S]*?</div>${ALSO_ROW.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&')}<a [^>]*today-cockpit-card--shopping`), 'die Einkaufszeile ist der Rest');
-  // Das Stylesheet: Vorderkante der Zeilen, Luft darueber, keine doppelte Linie am Aufklapp-Rand.
-  const row = cssRule('.today-cockpit__also--row');
-  assert.match(row, /margin:\s*0;/);
-  assert.match(row, /padding:\s*var\(--space-4\) var\(--space-4\) 0;/);
-  assert.match(cssRule('.today-cockpit__rows--more > .today-cockpit__also--row:first-child'), /border-top:\s*none/);
+  // Gerechnet an der gezeichneten Ueberschrift: sie steht an der Vorderkante
+  // der Zeilen, mit Luft darueber, und oeffnet die aufgeklappten Zeilen ohne
+  // zweite Linie an deren Rand.
+  const drawn = parseHtml(shopping);
+  const [also] = select(drawn, '.today-cockpit__also--row');
+  const [card] = select(drawn, '.today-cockpit__rows > .today-cockpit-card');
+  assert.ok(also && card, 'Vorbedingung: Ueberschrift und Zeile stehen');
+  for (const viewport of [900, 390]) {
+    const opts = { env: { viewport } };
+    assert.equal(overviewCss.value(also, 'padding-inline-start', opts), overviewCss.value(card, 'padding-inline-start', opts), `${viewport}: an der Vorderkante der Zeilen`);
+    assert.equal(px(overviewCss.value(also, 'margin-block-start', opts)), 0, `${viewport}: kein Aussenabstand - die Liste steht dicht`);
+    assert.ok(px(overviewCss.value(also, 'padding-block-start', opts)) > 0, `${viewport}: Luft darueber`);
+  }
+  const hairline = `1px solid ${overviewCss.resolve('var(--color-border-subtle)')}`;
+  assert.equal(overviewCss.value(also, 'border-top'), hairline, 'zwischen zwei Teilen steht die Haarlinie');
+  // Deckt der Deckel genau die Leiste (fuenf), steht sie als erste der
+  // aufgeklappten Zeilen - deren Rand traegt die Linie schon.
+  const lead = dash.renderTodayCockpit(rushHour(), [], false, { stage: 'compact', cap: LEAD_TITLES.length, moreOpen: true });
+  const [opened] = select(parseHtml(lead), '.today-cockpit__rows--more > .today-cockpit__also--row');
+  assert.ok(opened, 'Vorbedingung: die Ueberschrift oeffnet die aufgeklappten Zeilen');
+  assert.equal(overviewCss.value(opened, 'border-top'), 'none', 'keine doppelte Linie am Aufklapp-Rand');
 }));
 
 // R24 (Uebergabe S1 zu G1-Uebersicht-P2-1): die Wand deckelte „offen zuerst"
@@ -2092,10 +2273,32 @@ test('R24: die Wand fuehrt mit der Leiste, wie das Cockpit', inBrowser(THU_1630_
   const titles = [...html.matchAll(/wall-row__title">([^<]*)</g)].map((m) => m[1]);
   assert.deepEqual(titles.slice(0, 4), LEAD_TITLES.slice(0, 4), `Ganztaegiges, dann nach Uhrzeit: ${titles}`);
   assert.ok(!titles.includes('Stromrechnung'), 'eine offene Aufgabe verdraengt keinen Termin des Tages');
-  const src = overviewBuildSource();
-  const calls = [...src.matchAll(/buildTodayCockpitModel\(data, \[\], \{[^}]*\}\)/g)].map((m) => m[0]);
-  assert.ok(calls.length >= 3 && calls.every((call) => call.includes('...wallTimelineOptions(data, now)')),
-    `jeder Aufruf der Wand rechnet mit der Leiste (Deckel, Leiter, Abgabe): ${calls.length}`);
+
+  // Die Abgabe (shedWallProgram): reicht das Tablett nicht, weichen Zeilen -
+  // zuerst der Rest, die Eintraege der Leiste bleiben vorn.
+  const program = (/<section class="wall__program"[\s\S]*?<\/section>/.exec(html) || [])[0];
+  assert.ok(program, 'Reichweite: die Flaeche traegt das Programm');
+  const rowsIn = (/** @type {string} */ part) => (part.match(/class="wall-row wall-row--(?!shopping|state)/g) ?? []).length;
+  const state = { html: program };
+  const section = () => ({
+    querySelectorAll: () => Array.from({ length: rowsIn(state.html) }),
+    insertAdjacentHTML(/** @type {string} */ _pos, /** @type {string} */ next) { state.html = next; },
+    remove() {},
+    get nextElementSibling() { return section(); },
+  });
+  const wall = /** @type {Element} */ (/** @type {unknown} */ ({ querySelector: (/** @type {string} */ sel) => (sel === '.wall__program' ? section() : null) }));
+  const shed = dash.shedWallProgram(wall, rushHour(), () => rowsIn(state.html) > 3, { now: new Date() });
+  assert.ok(shed > 0, 'Vorbedingung: das Programm gab Zeilen ab');
+  assert.deepEqual([...state.html.matchAll(/wall-row__title">([^<]*)</g)].map((m) => m[1]), LEAD_TITLES.slice(0, 3), 'nach der Abgabe fuehrt weiter die Leiste');
+
+  // Die Leiter (fitWallWho): „Wer heute dran ist" zaehlt die Eintraege der
+  // Leiste mit - auch einen, den nur die Familienliste traegt.
+  const day = rushHour({ familyEvents: [...rushHour().familyEvents, ev(57, 'Kita abholen', '2026-09-24T17:00', '2026-09-24T17:30', { assigned_users: [person(3)] })] });
+  const who = { html: '' };
+  const whoSection = () => ({ insertAdjacentHTML(/** @type {string} */ _pos, /** @type {string} */ next) { who.html = next; }, remove() {} });
+  const whoWall = { scrollHeight: 0, querySelector: (/** @type {string} */ sel) => (sel === '.wall__who' ? whoSection() : null) };
+  dash.fitWallWho(/** @type {Element} */ (/** @type {unknown} */ ({ querySelector: () => whoWall })), day, { now: new Date(), reset: true });
+  assert.match(who.html, /Kita abholen/, 'Emma traegt den Termin der Leiste unter ihrem Gesicht');
 }));
 
 test('D6: breit bleibt alles, wie es war - keine Teile, keine zweite Ueberschrift', inBrowser(THU_1630_BERLIN, 'Europe/Berlin', () => {
@@ -2108,7 +2311,7 @@ test('D6: breit bleibt alles, wie es war - keine Teile, keine zweite Ueberschrif
   assert.deepEqual(model.rows.map((row) => row.title), ['Stromrechnung', 'Formular', 'Eisen'], 'Offenes bleibt, gezeigt nach dem Tag - wie bisher');
 }));
 
-test('D6: der Telefon-Fit rechnet die Ueberschrift mit, sobald der Deckel ueber die Leiste reicht', inBrowser(THU_1630_BERLIN, 'Europe/Berlin', () => {
+test('D6: der Telefon-Fit rechnet die Ueberschrift mit, sobald der Deckel ueber die Leiste reicht', inBrowser(THU_1630_BERLIN, 'Europe/Berlin', async () => {
   const day = { fold: 740, rowsTop: 226, rowHeight: 64, trailing: 44, total: 9, lead: 5, divider: 32 };
   assert.equal(dash.programRowsThatFit({ ...day, divider: 0 }), 7, 'Vorbedingung: ohne Ueberschrift sieben Zeilen');
   assert.equal(dash.programRowsThatFit(day), 6, 'die Ueberschrift kostet eine Zeile');
@@ -2119,13 +2322,36 @@ test('D6: der Telefon-Fit rechnet die Ueberschrift mit, sobald der Deckel ueber 
   // Verdrahtet: das Blatt nennt die Zahl der Leiste, die Messung reicht sie samt Hoehe weiter.
   onPhone();
   assert.match(dash.renderTodayCockpit(rushHour(), [], false, { stage: 'phone' }), /data-program-lead="5"/);
-  const src = overviewBuildSource();
-  // Bis zur naechsten Funktion: welche das ist, haengt am Schnitt der Dateien.
-  const measureAt = src.indexOf('function measurePhoneProgram');
-  const measure = src.slice(measureAt, src.slice(measureAt + 1).search(/\n(?:export )?(?:async )?function /) + measureAt + 1);
-  assert.match(measure, /section\.dataset\.programLead/);
-  assert.match(measure, /\.today-cockpit__also--row/);
-  assert.match(measure, /const geometry = \{[\s\S]*?\blead,\s*divider,\s*\};/);
+  // Die Messung am gezeichneten Blatt: dieselbe Geometrie wie oben (Falz 740,
+  // Zeilen ab 226, 64px je Zeile, 44px „+N weitere", neun Zeilen, sieben
+  // gezeichnet), die Ueberschrift mit ihrer gemessenen Hoehe.
+  const { measurePhoneProgram } = await import('../public/pages/dashboard/today/program.ts');
+  const rect = (/** @type {number} */ top, /** @type {number} */ height) => ({ top, bottom: top + height, height });
+  const prev = { document: globalThis.document, getComputedStyle: globalThis.getComputedStyle };
+  globalThis.document = /** @type {any} */ ({ documentElement: {}, querySelector: (/** @type {string} */ sel) => (sel === '.nav-bottom__items' ? { getBoundingClientRect: () => rect(748, 60) } : null) });
+  globalThis.getComputedStyle = /** @type {any} */ (() => ({ getPropertyValue: (/** @type {string} */ name) => (name === '--space-2' ? '8px' : '') }));
+  global.window.innerHeight = 844;
+  try {
+    /** @param {{ lead: number, also: number | null }} drawn */
+    const measure = ({ lead, also }) => {
+      const first = { getBoundingClientRect: () => rect(226, 64) };
+      const rows = { getBoundingClientRect: () => rect(226, 7 * 64), querySelector: (/** @type {string} */ sel) => (/today-cockpit-card/.test(sel) ? first : null) };
+      const alsoRow = also == null ? null : { getBoundingClientRect: () => rect(0, also) };
+      const section = {
+        dataset: { programCap: '7', programTotal: '9', programLead: String(lead) },
+        closest: () => null,
+        getBoundingClientRect: () => rect(200, 226 + 7 * 64 + 44 - 200),
+        querySelector: (/** @type {string} */ sel) => (/^\.today-cockpit__rows\b/.test(sel) ? rows : /today-cockpit__also--row/.test(sel) ? alsoRow : null),
+      };
+      return measurePhoneProgram(/** @type {ParentNode} */ (/** @type {unknown} */ ({ querySelector: (/** @type {string} */ sel) => (/^\.today-cockpit\b/.test(sel) ? section : null) })));
+    };
+    assert.equal(measure({ lead: 5, also: 100 }), 5, 'die gezeichnete Ueberschrift (100px) kostet zwei Zeilen');
+    assert.equal(measure({ lead: 5, also: 32 }), 6, 'mit 32px eine');
+    assert.equal(measure({ lead: 0, also: null }), null, 'ohne Leiste keine Ueberschrift: die sieben gezeichneten passen');
+  } finally {
+    globalThis.document = prev.document;
+    globalThis.getComputedStyle = prev.getComputedStyle;
+  }
 }));
 
 // DIE GEWICHTETE ACHSE (Ulas, 2026-10-26, D7). Gemessen bei 1440 (Spur 976px,
@@ -2169,13 +2395,25 @@ test('D7: breit stehen Bloecke, Strich, Fahne, Stunden und Gitter auf derselben 
   const grid = /<div class="today-timeline__grid" aria-hidden="true">([\s\S]*?)<\/div>/.exec(timeline)?.[1] ?? '';
   const lines = [...grid.matchAll(/--tl-at:([^"]+)"/g)].map((m) => Number(m[1]));
   assert.deepEqual(lines, hours.map(([, , , x]) => Number(x)), 'eine Linie je Stunde, auch vor dem Knie');
-  // Und das Stylesheet zeichnet die Linien aus der Ebene, nicht aus einem Hintergrund in gleichen Schritten.
-  assert.ok(!/background-size:\s*calc\(100% \/ var\(--tl-hours/.test(dashboardCss));
-  const line = cssRule('.today-timeline__grid > span') ?? '';
-  assert.match(line, /inset-inline-start: calc\(var\(--tl-at\) \* 100%\)/);
-  assert.match(line, /inline-size: 1px;[\s\S]*background: var\(--color-border-subtle\)/, 'eine feine Linie in der Farbe der Haarlinie');
-  assert.match(cssRule('.today-timeline__grid') ?? '', /pointer-events: none/);
-  assert.match(cssRule('.today-timeline__hour--sparse') ?? '', /visibility: hidden/);
+  // Und das Stylesheet zeichnet jede Linie dort, wo ihre Stunde steht - auf
+  // einer 1000px breiten Achse gerechnet -, nicht als Hintergrund in gleichen Schritten.
+  const drawn = parseHtml(timeline);
+  const lineEls = select(drawn, '.today-timeline__grid > span');
+  assert.equal(lineEls.length, hours.length, 'Vorbedingung: eine Linie je Stunde');
+  const hairline = overviewCss.resolve('var(--color-border-subtle)');
+  lineEls.forEach((el, index) => {
+    d7Close(px(overviewCss.value(el, 'inset-inline-start'), { percent: 1000 }) / 1000, Number(hours[index][3]), `Linie ${hours[index][2]} an ihrer Stunde`);
+    assert.equal(px(overviewCss.value(el, 'inline-size')), 1, 'eine feine Linie');
+    assert.equal(overviewCss.value(el, 'background'), hairline, 'in der Farbe der Haarlinie');
+  });
+  const [gridEl] = select(drawn, '.today-timeline__grid');
+  assert.equal(overviewCss.value(gridEl, 'pointer-events'), 'none', 'das Gitter nimmt keinen Tipp');
+  for (const el of select(drawn, '*')) {
+    assert.ok(!/tl-hours/.test(`${overviewCss.value(el, 'background-size') ?? ''} ${overviewCss.value(el, 'background-image') ?? ''}`), 'kein Hintergrund in gleichen Schritten');
+  }
+  const hourEls = select(drawn, '.today-timeline__hour');
+  assert.deepEqual(hourEls.filter((el) => overviewCss.value(el, 'visibility') === 'hidden').map((el) => Number(el.attrs.get('data-minute')) / 60), sparse,
+    'genau die duennen Stunden vor dem Knie schweigen');
 }));
 
 test('D7: frueh am Tag bleibt die breite Achse linear - die Vergangenheit ist schmaler als ein Drittel', inBrowser(THU_10_BERLIN, 'Europe/Berlin', () => {

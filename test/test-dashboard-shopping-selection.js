@@ -32,7 +32,6 @@ import { randomUUID } from 'node:crypto';
 import http from 'node:http';
 import { register } from 'node:module';
 import Database from 'better-sqlite3-multiple-ciphers';
-import { pageSource } from './page-files.js';
 
 register('./test-browser-loader.mjs', import.meta.url);
 
@@ -539,15 +538,20 @@ test('Lader: der Dialog holt die Listen von /shopping, und ein Fehler loescht di
   assert.equal((await openWithRealLoader({ lists: [7] }, async () => ({ data: [{ id: 7, name: 'Drogerie' }] }))).opened, true);
   assert.equal((await openWithRealLoader({}, async () => ({ data: [] }))).opened, true);
 
-  // Der Aufrufer nimmt `null` als "nichts aendern" - sonst wuerde er `undefined` speichern.
-  const src = pageSource('dashboard');
-  // Seit DW-P2-1 (p4) ein Handler am Zuhoerer der Flaeche (`editOptions`); der
-  // alte Anker `container.querySelectorAll('[data-widget-options]')` gibt es
-  // nicht mehr, und dieser Guard las seither ins Leere (rot seit p4, DW p7).
-  // The typed source annotates the parameter: `(btn: HTMLElement)`.
-  const at = src.search(/const editOptions = async \(btn(?:: HTMLElement)?\) => \{/);
-  assert.ok(at > -1, 'editOptions nicht gefunden - die Signatur greift nicht mehr');
-  assert.match(src.slice(at, at + 1200), /const next = await openWidgetOptions\(id, current\);\n\s+if \(next === null\b[^\n]*\) return;/);
+});
+
+// Der Aufrufer des Dialogs im Anpassen-Modus, als Programm
+// (test/c3-dashboard-shopping-selection-customize.js).
+const { editShoppingOptions } = await import('./c3-dashboard-shopping-selection-customize.js');
+
+test('Anpassen: scheitert der Katalog, bleibt die gespeicherte Auswahl im Layout stehen', async () => {
+  // `null` aus dem Dialog heisst "nichts aendern". Nahm der Aufrufer es als
+  // Optionen, waere die Auswahl der Kachel still fort.
+  const failed = await editShoppingOptions(async () => { throw new Error('offline'); });
+  assert.deepEqual([failed.opened, failed.options, failed.patched], [false, { lists: [7] }, 0]);
+  // Reichweite: mit Katalog und neuer Wahl landet sie im Layout, und die Kachel folgt.
+  const picked = await editShoppingOptions(async () => ({ data: [{ id: 7, name: 'Drogerie' }, { id: 9, name: 'Fest' }] }), [9]);
+  assert.deepEqual([picked.opened, picked.options, picked.patched], [true, { lists: [9] }, 1]);
 });
 
 test('Dialog: scheitert der Katalog, geht er nicht auf und die Auswahl bleibt', async () => {

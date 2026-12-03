@@ -31,7 +31,7 @@ import { readFileSync } from 'node:fs';
 import http from 'node:http';
 import { register } from 'node:module';
 import Database from 'better-sqlite3-multiple-ciphers';
-import { overviewBuildSource } from './page-files.js';
+import { parseHtml, select, stylesheet } from './css-cascade.js';
 
 register('./test-browser-loader.mjs', import.meta.url);
 
@@ -82,18 +82,51 @@ test('Registrierung: Rechte hängen am Modul pantry', () => {
     'ein gesperrter Vorrat muss auch die Kachel sperren (#467)');
 });
 
-test('Registrierung: Modulschalter, Dispatch, Beschriftung und Ton sind verdrahtet', () => {
-  const page = overviewBuildSource();
-  assert.match(page, /const MODULE_FOR_WIDGET(?:: [^=]+)? = \{[^}]*\bpantry: 'pantry'/,
-    'MODULE_FOR_WIDGET: ein abgeschalteter Vorrat muss die Kachel aus Raster UND Tray nehmen');
-  assert.match(page, /pantry: \(size\) => renderPantryWidget\(data\.pantryExpiring, size\)/,
-    'widgetById muss die Kachel mit ihrer Größe rendern, sonst greift der Zeilendeckel nicht');
-  assert.match(page, /pantry:\s*\(\) => t\('dashboard\.pantryExpiringTitle'\)/, 'widgetLabel (Tray, Fehlerkachel)');
+test('Registrierung: Modulschalter, Dispatch, Beschriftung und Ton sind verdrahtet', async () => {
+  const { isWidgetModuleEnabled, widgetLabel } = await import('../public/pages/dashboard/widgets.ts');
+  const perms = await import('../public/permissions.js');
+  const { dashboardTileRenderers, dashboardTileListed, renderWidgetBody } = __test;
+  const prevWindow = globalThis.window;
+  /** @type {string[]} */
+  let disabled = [];
+  globalThis.window = /** @type {any} */ ({ yuvomi: { isModuleDisabled: /** @param {string} m */ (m) => disabled.includes(m) } });
+  perms.setPermissions({ admin: true, modules: {}, widgets: {}, capabilities: {} });
+  try {
+    const items = [-2, -1, 0, 1, 2].map((d, i) => row(i + 1, d));
+    /** @type {any} */
+    const data = { pantryExpiring: slice(items, 8) };
+    /** @param {string} size */
+    const tile = (size) => ({ id: 'pantry', visible: true, order: 0, size });
+    const renderers = dashboardTileRenderers([tile('1x2')], data, null, 'EUR');
+    assert.equal(dashboardTileListed(tile('1x2'), renderers), true, 'eingeschaltet steht die Kachel im Raster');
+    // Der Renderer bekommt die Groesse der Kachel, sonst greift der Zeilendeckel nicht.
+    for (const size of ['1x1', '1x2']) {
+      assert.equal(renderWidgetBody(tile(size), renderers), renderPantryWidget(data.pantryExpiring, size), size);
+    }
+    assert.notEqual(renderWidgetBody(tile('1x1'), renderers), renderWidgetBody(tile('1x2'), renderers));
+    // Ein abgeschalteter Vorrat nimmt die Kachel aus Raster UND Tray (beide fragen isWidgetModuleEnabled).
+    disabled = ['pantry'];
+    assert.equal(isWidgetModuleEnabled('pantry'), false, 'Modulschalter Vorrat aus: die Kachel ist nicht verfuegbar');
+    assert.equal(dashboardTileListed(tile('1x2'), renderers), false);
+    disabled = ['shopping'];
+    assert.equal(isWidgetModuleEnabled('pantry'), true, 'ein anderes Modul nimmt sie nicht mit');
+    assert.equal(widgetLabel('pantry'), 'dashboard.pantryExpiringTitle', 'widgetLabel (Tray, Fehlerkachel)');
+    // Familienton kitchen: der Akzent der gezeichneten Kachel loest zum Ton des Vorrats auf.
+    const sheet = stylesheet('../public/styles/dashboard.css');
+    const [drawn] = select(parseHtml(renderPantryWidget(slice([row(1, 0)]), '1x2')), '.widget');
+    assert.equal(sheet.value(drawn, '--widget-accent'), sheet.resolve('var(--module-pantry)'));
+  } finally {
+    perms.clearPermissions();
+    globalThis.window = prevWindow;
+  }
+});
+
+// Die Rechteverwaltung (settings/pages/admin-permissions.js) nennt die Kachel
+// beim selben Namen wie die Uebersicht. Ihre Beschriftung ist nicht exportiert
+// (WIDGET_LABEL_KEYS, widgetLabel), deshalb bleibt hier der Text-Leser.
+test('Registrierung: die Rechteverwaltung nennt die Kachel beim selben Namen', () => {
   const admin = src('../public/settings/pages/admin-permissions.js');
   assert.match(admin, /pantry: 'dashboard\.pantryExpiringTitle'/, 'die Rechteverwaltung nennt die Kachel beim selben Namen');
-  const css = src('../public/styles/dashboard.css');
-  assert.match(css, /\.widget--pantry\s*\{\s*--widget-accent:\s*var\(--module-pantry\);\s*\}/,
-    'Familienton kitchen über --module-pantry');
 });
 
 // --------------------------------------------------------------------------
@@ -467,8 +500,36 @@ test('Vorratsseite: ?filter= öffnet den passenden Chip, Unbekanntes bleibt bei 
   assert.equal(pantryFilterFromSearch('?filter=low'), 'low');
   assert.equal(pantryFilterFromSearch('?filter=__proto__'), null);
   assert.equal(pantryFilterFromSearch(''), null);
-  const page = src('../public/pages/pantry.js');
-  assert.match(page, /pantryFilterFromSearch\(window\.location\.search\)/, 'die Seite liest den Link beim Rendern');
+});
+
+// Die Zeilen der Kachel fuehren auf /pantry?filter=...: die Seite muss den Link
+// beim Zeichnen lesen, sonst landet ein Tipp auf "Abgelaufen" in der ganzen Liste.
+// Gemessen an der echten render() auf dem Mini-DOM, am Filterstand der Seite.
+test('Vorratsseite: render() nimmt den Filter aus dem Link, ein unbekannter laesst ihn stehen', async () => {
+  const { MiniElement, installMiniDom } = await import('./mini-dom.js');
+  const pantry = await import('../public/pages/pantry.js');
+  /** @param {string} search */
+  const drawWith = async (search) => {
+    const restore = installMiniDom();
+    const prevWindow = globalThis.window;
+    globalThis.window = /** @type {any} */ ({
+      ...prevWindow, lucide: undefined, location: { search, pathname: '/pantry' },
+      yuvomi: { isModuleDisabled: () => false }, matchMedia: () => ({ matches: false }),
+      addEventListener() {}, removeEventListener() {},
+    });
+    pantry.__test.state.filter = 'all';
+    try {
+      await pantry.render(/** @type {any} */ (new MiniElement('main')));
+      return pantry.__test.state.filter;
+    } finally {
+      globalThis.window = prevWindow;
+      restore();
+    }
+  };
+  assert.equal(await drawWith('?filter=expired'), 'expired');
+  assert.equal(await drawWith('?filter=soon'), 'soon');
+  assert.equal(await drawWith('?filter=__proto__'), 'all');
+  assert.equal(await drawWith(''), 'all');
 });
 
 // --------------------------------------------------------------------------
@@ -551,8 +612,18 @@ test('Heute-Blatt: Kein-Echo gegen die Vorrats-Kachel, Rechte und Modulschalter'
   });
 });
 
-test('Heute-Blatt: die Vorratszeile hat ihren Ton in Cockpit und Wand', () => {
-  const css = src('../public/styles/dashboard.css');
-  assert.match(css, /\.today-cockpit-card--pantry\s*\{\s*--today-card-accent:\s*var\(--module-pantry\)/);
-  assert.match(css, /\.wall-row--pantry\s*\{\s*--wall-row-accent:\s*var\(--module-pantry\)/);
-});
+test('Heute-Blatt: die Vorratszeile hat ihren Ton in Cockpit und Wand', () => withSheet({}, () => {
+  // Der Ton der Zeile ist der des Vorrats: im Blatt und an der Wand zeichnet die
+  // Zeile ihre Klasse, und die Klasse loest zum Familienton kitchen auf.
+  const data = /** @type {OverviewData} */ ({ pantryExpiring: expiringToday(['Milch']) });
+  const html = __test.renderTodayCockpit(data, []);
+  const sheet = stylesheet('../public/styles/dashboard.css');
+  const pantryTone = sheet.resolve('var(--module-pantry)');
+  const [card] = select(parseHtml(html), '.today-cockpit-card[data-route="/pantry?filter=soon"]');
+  assert.ok(card, 'die Vorratszeile steht im Blatt');
+  assert.equal(sheet.value(card, '--today-card-accent'), pantryTone, 'Cockpit');
+  const [wallRow] = select(parseHtml(__test.renderWallSurface(data, null, {})), '.wall-row');
+  assert.ok(wallRow, 'die Vorratszeile steht an der Wand');
+  assert.equal(sheet.value(wallRow, '--wall-row-accent'), pantryTone, 'Wand');
+  assert.notEqual(pantryTone, sheet.resolve('var(--module-dashboard)'), 'Reichweite: nicht der Ton der Uebersicht');
+}));

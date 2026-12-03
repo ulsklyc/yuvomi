@@ -33,8 +33,7 @@ import { randomUUID } from 'node:crypto';
 import http from 'node:http';
 import { register } from 'node:module';
 import Database from 'better-sqlite3-multiple-ciphers';
-import { readFileSync } from 'node:fs';
-import { overviewBuildSource } from './page-files.js';
+import { parseHtml, px, select, stylesheet } from './css-cascade.js';
 
 register('./test-browser-loader.mjs', import.meta.url);
 
@@ -602,9 +601,8 @@ test('Skelett: jede Kachel steht schon in ihrer gezeichneten Hoehe da (Review #2
   const spans = { calendar: 182, tasks: 66 };
   hintLayouts.rememberLayoutHint(cfg, '/dashboard?events_limit=12', (w) => spans[w.id] ?? null);
   assert.deepEqual(skeletonTiles(dash.renderDashboardSkeleton()), ['widget-size--1x2 style="--tile-rows: 182"', 'widget-size--1x1 style="--tile-rows: 66"']);
-  // Der Aufbau merkt sich, was er gezeichnet hat (drawnSpanOf in rememberGridHint).
-  const src = overviewBuildSource();
-  assert.match(src, /rememberLayoutHint\(drawn, dashboardQuery\(cfg\), drawnSpanOf\)/);
+  // Dass der Aufbau sich merkt, was er gezeichnet hat, misst der Test
+  // "Skelett: der Aufbau merkt sich ..." am Ende der Datei.
 
   // Alte Eintraege (vor U1 b, auch die Array-Form und die Listenstufe aus #2087)
   // sagen weiter die Groessen voraus - die Hoehe kommt dann aus der Groesse.
@@ -619,12 +617,31 @@ test('Skelett: jede Kachel steht schon in ihrer gezeichneten Hoehe da (Review #2
   assert.deepEqual(skeletonTiles(dash.renderDashboardSkeleton()), ['widget-size--1x2'], 'Hoehen nur passend zu den Groessen');
 })));
 
-test('Raster: dashboard.css kennt keine Stufen-Spannen mehr - die Hoehe kommt aus --tile-rows (U1 b)', () => {
-  const css = readFileSync(new URL('../public/styles/dashboard.css', import.meta.url), 'utf8');
-  assert.doesNotMatch(css.replace(/\/\*[\s\S]*?\*\//g, ''), /\[data-list-rows=/, 'keine Regel liest mehr die Listenstufe');
-  assert.match(css, /grid-row-end:\s*span calc\(var\(--tile-rows, var\(--tile-size-rows\)\) \+ var\(--tile-gap-rows\)\)/,
-    'die Spanne jeder Kachel kommt aus ihren Daten');
-});
+/* Die Spanne einer gezeichneten Kalenderkachel im Raster, wie der Browser sie ab
+ * der Tablet-Breite bekommt (test/css-cascade.js): Markup aus renderDashboardLayout,
+ * die gewinnende `grid-row-end` am Rahmen, `var()` gegen Kachel und Raster
+ * aufgeloest. Die Hoehe kommt aus den Daten (`--tile-rows`, vom Renderer als Stil
+ * gesetzt). Dass keine Kachel mehr eine Listenstufe als Attribut traegt, haelt
+ * "Raster: die hohe Kalenderkachel ..." - eine Regel, die sie liest, traefe nichts. */
+test('Raster: die Spanne einer Kachel kommt aus ihren Daten (--tile-rows), ohne sie aus der Groesse (U1 b)', inBrowser(THU_14_BERLIN, 'Europe/Berlin', () => {
+  const sheet = stylesheet('../public/styles/dashboard.css');
+  /** @param {ReturnType<typeof tileEvents>} events */
+  const spanOf = (events, env = { viewport: 800 }) => {
+    const html = dash.renderDashboardLayout(tileAt('1x2', { limit: 12 }), { upcomingEvents: events, weekEvents: [] }, null, 'EUR');
+    const [wrapper] = select(parseHtml(html), '.dashboard__grid > .widget-wrapper');
+    assert.ok(wrapper, 'die Kachel steht im Raster');
+    const value = sheet.value(wrapper, 'grid-row-end', { env }) ?? '';
+    const span = /^span (.+)$/.exec(value);
+    assert.ok(span, `keine Spanne: ${value}`);
+    return { span: px(span[1]), rows: Number(/--tile-rows: (\d+)/.exec(wrapperOf(html))?.[1]) };
+  };
+  const many = spanOf(tileEvents(12));
+  const few = spanOf(tileEvents(2));
+  assert.ok(many.rows > few.rows, 'Vorbedingung: zwoelf Termine zeichnen hoeher');
+  assert.equal(many.span, many.rows + 4, 'die gezeichnete Hoehe plus die Fuge');
+  assert.equal(few.span, few.rows + 4, 'weniger Termine, kuerzere Spanne');
+  assert.equal(spanOf(tileEvents(12), { viewport: 1200 }).span, many.rows + 5, 'ab 1024 px eine Fugenzeile mehr');
+}));
 
 test('Kachel: weniger Termine als die Stufe - keine Luecke, kein Badge, Leerzustand bleibt', inBrowser(THU_14_BERLIN, 'Europe/Berlin', () => {
   const some = dash.renderCalendarWidget({ upcomingEvents: tileEvents(3) }, '1x2', { limit: 12 });
@@ -738,43 +755,49 @@ test('die Zahlen der Navigation sind mit und ohne Stufe dieselben - und mit eine
   }
 }));
 
-// Beide Stellen sind Closures in `render()` und ohne Browser nicht aufrufbar
-// (dieselbe Lage wie in test-waste-dashboard.js). Der Text haelt deshalb den
-// AUFRUF fest; das Verhalten dahinter - die geteilte Funktion und die Zahlen -
-// messen die zwei Tests darueber, den Ablauf die Browser-Probe im PR.
-const overviewSource = overviewBuildSource();
-/** Der Rumpf einer Funktion bis zur schliessenden Klammer auf ihrer Einrueckung. */
-function functionBody(source, signature) {
-  const start = source.indexOf(signature);
-  assert.ok(start >= 0, `${signature} nicht gefunden`);
-  const indent = source.slice(source.lastIndexOf('\n', start) + 1, start);
-  const end = source.indexOf(`\n${indent}}\n`, start);
-  assert.ok(end > start, `Ende von ${signature} nicht gefunden`);
-  return source.slice(start, end);
-}
+// Die Uebersicht als Programm und Speichern/Veroeffentlichen an einer Sitzung
+// (test/c3-dashboard-event-limit-session.js): gemessen wird, was die Seite dem
+// Zahlenspeicher der Navigation reicht, was sie sich fuer das naechste Skelett
+// merkt und in welcher Reihenfolge sie nach dem Speichern holt und zeichnet.
+const { drawOverview, saveWithNewLimit } = await import('./c3-dashboard-event-limit-session.js');
 
-test('die Seite reicht dem Zahlenspeicher die Antwort nach der geteilten Regel, nicht nach „hat Parameter"', () => {
-  const call = /primeModuleCountsFrom\(dashRes, \{\s*filtered: ([^\n]+?),?\s*\}\)/.exec(overviewSource);
-  assert.ok(call, 'der Aufruf von primeModuleCountsFrom ist nicht mehr zu finden');
-  // Gefragt wird nach dem Pfad, der WIRKLICH abgerufen wurde: seit #1817 haengt
-  // die Wand `audience=household` an (`overviewRequest`), und deren Zahlen sind
-  // die des Haushalts, nicht die der Person - sie duerfen nie in den Speicher
-  // der Navigations-Badges. Dass die Regel sie als gefiltert wertet, misst
-  // test:wall-tasks.
-  assert.equal(call[1], "dashboardQueryFiltersCounts(overviewRequest(layoutHintQuery('/dashboard')))");
+test('die Seite reicht dem Zahlenspeicher die Antwort nach der geteilten Regel, nicht nach „hat Parameter"', async () => {
+  // Gefragt wird nach dem Pfad, der WIRKLICH abgerufen wurde: die Stufe allein
+  // ist kein Filter, eine Kategorie schon, und die Wand haengt seit #1817
+  // `audience=household` an (`overviewRequest`) - deren Zahlen sind die des
+  // Haushalts und duerfen nie in den Speicher der Navigations-Badges.
+  for (const [label, run, filtered] of [
+    ['ohne Parameter', { hintQuery: '/dashboard' }, false],
+    ['nur die Stufe', { hintQuery: '/dashboard?events_limit=12' }, false],
+    ['ein echter Filter', { hintQuery: '/dashboard?tasks_category=household' }, true],
+    ['die Wand', { hintQuery: '/dashboard', wall: true }, true],
+  ]) {
+    const { primed, requests } = await drawOverview(/** @type {any} */ (run));
+    assert.deepEqual(primed, [{ filtered }], `${label}: abgerufen ${requests.filter((r) => r.startsWith('/dashboard'))}`);
+  }
 });
 
-test('„Als Vorgabe fuer alle" holt die Antwort neu, wenn sich die Abfrage geaendert hat', () => {
-  const body = functionBody(overviewSource, 'async function publishHouseholdDefault()');
-  const before = body.indexOf('const previousQuery = dashboardQuery(savedWidgetConfig);');
-  const saved = body.indexOf('savedWidgetConfig = widgetConfig.map(');
-  const reload = body.indexOf('await reloadIfQueryChanged(previousQuery);');
-  const rebuild = body.indexOf('rebuildDashboard(widgetConfig);');
-  assert.ok(before >= 0, 'der Pfad VOR dem Speichern wird nicht festgehalten');
-  assert.ok(reload >= 0, 'nach dem Veroeffentlichen wird nicht neu geholt - die Kachel zeigte weiter die alte Zahl');
-  assert.ok(before < saved, 'der alte Pfad muss gelesen sein, bevor savedWidgetConfig ueberschrieben wird');
-  assert.ok(saved < reload && reload < rebuild, 'erst speichern, dann neu holen, dann zeichnen');
+test('Skelett: der Aufbau merkt sich die gezeichneten Hoehen fuer das naechste Skelett (Review #2117, U1 b)', inBrowser(THU_14_BERLIN, 'Europe/Berlin', async () => {
+  /** @param {ReturnType<typeof tileEvents>} events */
+  const drawnRows = (events) => Number(/style="--tile-rows: (\d+)"/.exec(wrapperOf(
+    dash.renderDashboardLayout(tileAt('1x2', { limit: 12 }), { upcomingEvents: events, weekEvents: [] }, null, 'EUR'),
+  ))?.[1]);
+  const many = tileEvents(12);
+  const few = tileEvents(2);
+  assert.ok(drawnRows(many) > drawnRows(few), 'Vorbedingung: zwoelf Termine sind hoeher als zwei');
+  await drawOverview({ options: { limit: 12 }, events: many });
+  const skeleton = () => skeletonTiles(dash.renderDashboardSkeleton());
+  assert.deepEqual(skeleton(), [`widget-size--1x2 style="--tile-rows: ${drawnRows(many)}"`], 'das naechste Skelett hat die Hoehe von eben');
+  await drawOverview({ options: { limit: 12 }, events: few });
+  assert.deepEqual(skeleton(), [`widget-size--1x2 style="--tile-rows: ${drawnRows(few)}"`], 'und folgt, wenn die Kachel kuerzer gezeichnet wird');
+}));
+
+test('„Als Vorgabe fuer alle" holt die Antwort neu, wenn sich die Abfrage geaendert hat', async () => {
+  // Ohne den Abruf zeigte die Kachel nach dem Veroeffentlichen weiter fuenf
+  // Termine, obwohl gerade zwoelf veroeffentlicht wurden (#1680).
+  assert.deepEqual(await saveWithNewLimit(tileEvents, (ses) => ses.publishHouseholdDefault()),
+    ['PUT /preferences', 'GET /dashboard?events_limit=12', 'DRAW 12'], 'erst speichern, dann neu holen, dann zeichnen');
   // Derselbe Ablauf wie beim Speichern - der Zwilling, an dem die Luecke auffiel.
-  const persist = functionBody(overviewSource, 'async function persistWidgetConfig(nextConfig)');
-  assert.match(persist, /await reloadIfQueryChanged\(previousQuery\);\s*rebuildDashboard\(widgetConfig\);/);
+  assert.deepEqual(await saveWithNewLimit(tileEvents, (ses) => ses.persistWidgetConfig(ses.widgetConfig)),
+    ['PUT /preferences', 'GET /dashboard?events_limit=12', 'DRAW 12']);
 });

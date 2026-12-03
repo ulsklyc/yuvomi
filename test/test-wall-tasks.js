@@ -46,7 +46,6 @@ import { randomUUID } from 'node:crypto';
 import http from 'node:http';
 import { register } from 'node:module';
 import Database from 'better-sqlite3-multiple-ciphers';
-import { overviewBuildSource } from './page-files.js';
 
 register('./test-browser-loader.mjs', import.meta.url);
 
@@ -750,9 +749,14 @@ test('Nacht: die Aufgaben unter den Gesichtern senken sich mit, der Haken gibt s
     .map((rule) => (/\bcolor\s*:\s*([^;]+);/.exec(rule.body) || [])[1]?.trim());
   const missing = [...coloured].filter((cls) => nightColour(cls).length === 0);
   assert.deepEqual(missing, [], `Klassen der Aufgabenliste ohne Nachtstufe: ${missing.join(', ')}`);
-  assert.deepEqual(nightColour('.wall-who__task-check'), ['var(--color-text-tertiary)'], 'der Haken am Titel traegt nachts kein Gruen');
-  assert.deepEqual(nightColour('.wall-who__count--done'), ['var(--color-text-tertiary)'], 'der Haken am Gesicht auch nicht');
-  assert.deepEqual(nightColour('.wall-who__task'), ['var(--color-text-secondary)'], 'der offene Titel geht eine Stufe zurueck');
+  // Was die Stufen an der gezeichneten Aufgabenliste ergeben, bis zum Farbwert (test/c3-wall-tasks-overview.js).
+  const { colour, resolve } = (await import('./c3-wall-tasks-overview.js')).wallNightColours();
+  const green = new Set([resolve('var(--color-success)'), resolve('var(--module-tasks)')]);
+  for (const selector of ['.wall-who__task-check', '.wall-who__count--done']) {
+    assert.equal(colour(selector), resolve('var(--color-text-tertiary)'), `${selector}: nachts die leiseste Textstufe`);
+    assert.ok(!green.has(colour(selector)), `${selector} traegt nachts kein Gruen`);
+  }
+  assert.equal(colour('.wall-who__task:not(.wall-who__task--done)'), resolve('var(--color-text-secondary)'), 'der offene Titel geht eine Stufe zurueck');
 });
 
 // --------------------------------------------------------------------------
@@ -760,6 +764,7 @@ test('Nacht: die Aufgaben unter den Gesichtern senken sich mit, der Haken gibt s
 // --------------------------------------------------------------------------
 
 const { dashboardRequest, dashboardQueryFiltersCounts } = await import('../public/utils/dashboard-widgets.js');
+const { overviewFetches, bellAndOverview } = await import('./c3-wall-tasks-overview.js');
 const tzClient = await import('/shared/timezone.js');
 
 async function overview(userId, query = '') {
@@ -902,15 +907,12 @@ test('Geteilte Flaeche: die Wand fragt die Haushaltsfassung ab, die Uebersicht n
   assert.equal(dashboardQueryFiltersCounts(dashboardRequest('/dashboard', { wall: true })), true);
   assert.equal(dashboardQueryFiltersCounts(dashboardRequest('/dashboard?events_limit=8', { wall: true })), true);
   assert.equal(dashboardQueryFiltersCounts(dashboardRequest('/dashboard', { wall: false })), false);
-  // JEDER Abruf der Seite geht durch diese eine Stelle - auch der stille
-  // Refresh, sonst stuende nach einer Viertelstunde wieder die persoenliche
-  // Fassung an der Wand.
-  const page = overviewBuildSource();
-  const calls = [...page.matchAll(/api\.get\(([^\n]*(?:dashboardQuery|layoutHintQuery)[^\n]*)/g)].map((m) => m[1]);
-  assert.ok(calls.length >= 4, `nur ${calls.length} Abrufe der Uebersicht gefunden - misst der Leser noch?`);
-  const bare = calls.filter((call) => !call.startsWith('overviewRequest('));
-  assert.deepEqual(bare, [], 'Abruf der Uebersicht an `overviewRequest` vorbei');
-  assert.match(page, /(?:const )?overviewRequest = \(query(?:: \w+)?\) => dashboardRequest\(query, \{ wall: wallMode \}\);/);
+  // JEDER Abruf traegt die Regel: erster, gefilterter, stiller Refresh nach der Rueckkehr
+  // in den Tab - sonst stuende nach einer Viertelstunde die persoenliche Fassung da.
+  const wall = (await overviewFetches({ wall: true })).filter((path) => path.startsWith('/dashboard'));
+  assert.deepEqual(wall, ['/dashboard?audience=household', ...Array(2).fill('/dashboard?tasks_category=school&audience=household')]);
+  const personal = (await overviewFetches({ wall: false })).filter((path) => path.startsWith('/dashboard'));
+  assert.deepEqual(personal, ['/dashboard', '/dashboard?tasks_category=school', '/dashboard?tasks_category=school'], 'die Uebersicht fragt persoenlich');
 });
 
 // --------------------------------------------------------------------------
@@ -1128,10 +1130,10 @@ test('Persoenliches: die Erinnerungen der Seite gehen durch dieselbe Stelle wie 
   assert.deepEqual(asked, ['/reminders/pending?audience=household', '/reminders/pending']);
   // Und die Seite reicht an BEIDEN Stellen ihre eine Regel herein - der stille
   // Refresh braechte sonst nach einer Viertelstunde die Erinnerungen zurueck.
-  const page = overviewBuildSource();
-  const calls = [...page.matchAll(/(?<!function )loadPendingReminders\(([^)]*)\)/g)].map((m) => m[1]);
-  assert.ok(calls.length >= 2, `nur ${calls.length} Aufrufe gefunden - misst der Leser noch?`);
-  assert.deepEqual(calls.filter((args) => args !== 'overviewRequest'), [], 'Erinnerungen an `overviewRequest` vorbei geladen');
+  const atWall = (await overviewFetches({ wall: true })).filter((path) => path.startsWith('/reminders'));
+  assert.deepEqual(atWall, ['/reminders/pending?audience=household', '/reminders/pending?audience=household'], 'Aufbau und stiller Refresh');
+  const personal = (await overviewFetches({ wall: false })).filter((path) => path.startsWith('/reminders'));
+  assert.deepEqual(personal, ['/reminders/pending', '/reminders/pending']);
 });
 
 // EIN ABRUF FUER GLOCKE UND UEBERSICHT (Critique R19, Nachlese 1b). Beim Start
@@ -1162,20 +1164,15 @@ test('Erinnerungen: Glocke und Uebersicht teilen sich beim Start EINEN Abruf', a
   assert.equal(asked.length, 6, 'ein Fehler wird nicht weitergereicht');
   forgetPendingReminders();
 
-  // Die Verdrahtung: beide Stellen gehen durch den geteilten Abruf, die Glocke
-  // fragt nach einer eigenen Aenderung frisch und vergisst beim Wegklicken und
-  // beim Abmelden.
-  const { readFileSync } = await import('node:fs');
-  const page = overviewBuildSource();
-  assert.match(page, /async function loadPendingReminders\(request\b[\s\S]{0,60}? = \(path\) => path, get\b[\s\S]{0,120}? = \(path\) => fetchPendingReminders\(path, \{ get: \(p\) => api\.get\(p\) \}\)\)/);
-  const bellSrc = readFileSync(new URL('../public/reminders.js', import.meta.url), 'utf8');
-  assert.match(bellSrc, /await fetchPendingReminders\(dashboardRequest\('\/reminders\/pending', \{ wall \}\), \{ get: \(path\) => api\.get\(path\), fresh \}\)/);
-  assert.doesNotMatch(bellSrc, /api\.get\(dashboardRequest\('\/reminders\/pending'/);
-  assert.match(bellSrc, /function refresh\(\) \{\s*poll\(\{ fresh: true \}\);/);
-  assert.match(bellSrc, /\/dismiss`, \{\}\);\s*forgetPendingReminders\(\);/);
-  assert.match(bellSrc, /function stop\(\) \{[\s\S]*?forgetPendingReminders\(\);[\s\S]*?\n\}/);
 });
 
+// Glocke (public/reminders.js) und Uebersicht teilen den Abruf; vergass die Glocke beim
+// Wegklicken oder Abmelden nicht, naehme die Uebersicht die alte Antwort samt Erinnerung.
+test('Erinnerungen: Uebersicht und Glocke teilen den Abruf, frisch nach eigener Aenderung, vergessen beim Wegklicken und Abmelden', async () => {
+  // Abrufe je Schritt: Start ein geteilter, Glocke nach eigener Aenderung frisch, nach dem
+  // Wegklicken und nach dem Abmelden fragt die Uebersicht neu, im Teilfenster nicht (Reichweite).
+  assert.deepEqual(await bellAndOverview(), { atStart: 1, afterRefresh: 2, dismissed: true, afterDismiss: 1, withinWindow: 0, afterLogout: 1 });
+});
 // Die Glocke der Shell pollt denselben Endpunkt jede Minute und macht aus einer
 // faelligen Erinnerung einen Toast (30 s) und eine Browser-Benachrichtigung -
 // ueber der Wand eines Mitglieds stuende damit doch wieder, was nur ihm gilt
