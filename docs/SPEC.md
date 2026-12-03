@@ -2090,7 +2090,11 @@ Index: CREATE INDEX idx_caldav_reminder_selection_enabled ON caldav_reminder_sel
 The `tasks` and `shopping_items` tables carry `external_uid`, `external_source` (default `'local'`,
 set to `'caldav'` for imported reminders), and `external_account_id` columns for this linkage.
 Imported rows are keyed on `(external_source, external_account_id, external_uid)`; items that
-disappear from the remote list are pruned on the next sync.
+disappear from the remote list are pruned on the next sync. The prune covers only the lists that
+run has read: a row counts as belonging to the list its `external_object_url` lies in, so the
+entries of a list that is switched off, or that the server no longer names, stay (#508) - also
+while another list of the same module keeps syncing. A row without an object address cannot be
+placed in a list and is pruned as before.
 
 **Outbound: local change → server (migration v113 · #617).** Editing, completing or deleting a
 mirrored task or shopping item is pushed back to the CalDAV server. Same shape as the calendar

@@ -5,7 +5,7 @@
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { DatabaseSync } from 'node:sqlite';
+import { DatabaseSync, StatementSync } from 'node:sqlite';
 import express from 'express';
 import { createErrorHandler } from '../server/middleware/error-handler.js';
 import { MIGRATIONS } from '../server/db.js';
@@ -847,7 +847,7 @@ const deliveryRows = (db, reminderId) => db.prepare(
 /** @param {any} db @param {number} reminderId */
 const pushedAt = (db, reminderId) => db.prepare('SELECT pushed_at FROM reminders WHERE id = ?').get(reminderId)?.pushed_at ?? null;
 
-test('a reminder deleted while an earlier one is sending is not sent (#2942)', async () => {
+test('a reminder deleted while an earlier one is sending is not sent (#2942)', async (t) => {
   const { createNotificationChannelStore } = await import('../server/services/notification-channels.js');
   const db = makeDb();
   const store = createNotificationChannelStore({ db });
@@ -856,10 +856,16 @@ test('a reminder deleted while an earlier one is sending is not sent (#2942)', a
   db.prepare("INSERT INTO reminders (id, entity_type, entity_id, remind_at, created_by) VALUES (1, 'task', 1, ?, 1), (2, 'task', 2, ?, 2)")
     .run(earlierIso(), pastIso());
 
+  const reads = t.mock.method(StatementSync.prototype, 'all');
   const { pushes } = await runWhileSending(db, store, () => {
     db.prepare('DELETE FROM reminders WHERE id = 2').run();
   });
 
+  // Once the target check observes the deletion, the run must stop reading
+  // this reminder. A second lookup would reopen the final completion check.
+  const deletedRowReads = reads.mock.calls.filter(({ this: stmt, arguments: args }) =>
+    stmt instanceof StatementSync && stmt.sourceSQL.includes('FROM reminders r') && args.at(-1) === 2);
+  assert.equal(deletedRowReads.length, 1, 'stop after observing the withdrawn reminder');
   assert.deepEqual(pushes, [1], 'only the first reminder goes out');
   assert.deepEqual(deliveryRows(db, 2), []);
   assert.notEqual(pushedAt(db, 1), null);
@@ -1139,6 +1145,33 @@ test('a failing fasting reconciliation skips fasting but still delivers other re
   assert.deepEqual(result, { due: 1, attempted: 1, sent: 1, failed: 0, skipped: 0 });
   assert.ok(database.prepare('SELECT pushed_at FROM reminders WHERE id = 1').get().pushed_at);
   assert.equal(database.prepare('SELECT pushed_at FROM reminders WHERE id = 2').get().pushed_at, null);
+});
+
+test('a partner period push names the cycle owner in the reminder body', async () => {
+  const { processDueNotifications } = await import('../server/services/notifications.js');
+  const { pushService } = await import('../server/services/push.js');
+  const db = makeDb();
+  db.prepare("UPDATE users SET display_name = 'Ada' WHERE id = 1").run();
+  db.prepare("INSERT INTO cycle_reminder_anchors (id, user_id, anchor_date, kind) VALUES (10, 1, '2026-06-22', 'partner_period')").run();
+  db.prepare("INSERT INTO reminders (entity_type, entity_id, remind_at, created_by) VALUES ('cycle_period', 10, ?, 2)").run(pastIso());
+  db.prepare("INSERT INTO push_subscriptions (user_id, endpoint, p256dh, auth) VALUES (2, 'https://push/b', 'p', 'a')").run();
+
+  /** @type {string[]} */
+  const bodies = [];
+  await processDueNotifications({
+    database: db,
+    pushService: {
+      ...pushService,
+      sendPushToUser: async (_database, recipient, payload) => {
+        assert.equal(recipient, 2);
+        assert.ok(typeof payload.body === 'string');
+        bodies.push(payload.body);
+        return 1;
+      },
+    },
+  });
+  assert.equal(bodies.length, 1);
+  assert.match(bodies[0], /Ada/);
 });
 
 test('subscription reminders degrade to the bare name when amount or date are missing (#581)', async () => {
