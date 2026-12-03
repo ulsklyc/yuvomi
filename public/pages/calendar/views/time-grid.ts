@@ -21,6 +21,43 @@ import { openEventModal } from '../event-form.ts';
 import { eventBlockAttrs, openEventDetail } from '../detail.ts';
 import { switchToDayView } from '../period-title.ts';
 import { focusFirstDayEntry } from './month-keys.ts';
+import type { CalendarEvent, CalendarScheduleEntry } from '../state.ts';
+
+/** A free time slot under the pointer: the day, the time, and the column it sits in. */
+interface GridSlot {
+  date: string;
+  time: string;
+  col?: HTMLElement;
+}
+
+/** A band of an all-day row as bandSegments() (bands.ts) returns it; week and month draw the same shape. */
+export interface GridBandSegment {
+  ev: CalendarEvent;
+  startKey: string;
+  endKey: string;
+  first: number;
+  last: number;
+  lane: number;
+  continuesBefore: boolean;
+  continuesAfter: boolean;
+}
+
+/** A press on the grid, from the pointer down until it is armed, cancelled or released. */
+interface GridPress {
+  slot: GridSlot;
+  x: number;
+  y: number;
+  armed: boolean;
+  timer: number | null;
+  ghost: HTMLElement | null;
+}
+
+/** The options of wireTimeGridCreate(); the default `{}` is never used, every caller passes slotAt. */
+interface GridOptions {
+  slotAt: (e: Event) => GridSlot | null;
+  scroller?: HTMLElement | null;
+  onCreate?: (slot: GridSlot) => void;
+}
 
 /**
  * Enter/Leertaste in Woche und Tag - fuer jedes Ziel mit role="button" im
@@ -28,9 +65,9 @@ import { focusFirstDayEntry } from './month-keys.ts';
  * nahm der keydown-Listener nur Schichten an; eine Aufgabe in der
  * Ganztags-Zeile war Tab-Stopp und tat auf Enter nichts.
  */
-export function handleGridKeydown(e) {
+export function handleGridKeydown(e: KeyboardEvent) {
   if (e.key !== 'Enter' && e.key !== ' ') return;
-  const target = e.target.closest?.('[role="button"]');
+  const target = (e.target as Element).closest?.<HTMLElement>('[role="button"]');
   if (!target || target !== e.target) return;
   e.preventDefault();
   if (target.matches('[data-action="view-schedule-entry"]')) {
@@ -43,7 +80,7 @@ export function handleGridKeydown(e) {
     return;
   }
   if (target.matches('.week-view__day-header')) {
-    switchToDayView(target.dataset.date).then(focusFirstDayEntry);
+    switchToDayView(target.dataset.date!).then(focusFirstDayEntry);
     return;
   }
   if (target.matches('.week-event, .day-event, .allday-event')) {
@@ -115,13 +152,13 @@ const GRID_PRESS_SLOP = 10;
  * @param {(slot: {date: string, time: string}) => void} [opts.onCreate]
  */
 
-export function wireTimeGridCreate(surface, {
+export function wireTimeGridCreate(surface: HTMLElement, {
   slotAt,
   scroller = null,
   onCreate = (slot) => openEventModal({ mode: 'create', date: slot.date, time: slot.time }),
-} = {}) {
+}: GridOptions = {} as GridOptions) {
   if (!surface) return;
-  let press = null;
+  let press: GridPress | null = null;
   let lastPointer = 'mouse';
   let released = false;
   const clear = () => {
@@ -129,7 +166,7 @@ export function wireTimeGridCreate(surface, {
     press?.ghost?.remove();
     press = null;
   };
-  const ghostFor = (slot) => {
+  const ghostFor = (slot: GridSlot) => {
     const col = slot.col || surface;
     if (typeof document === 'undefined' || typeof col?.append !== 'function') return null;
     const [hour, minute] = slot.time.split(':').map(Number);
@@ -167,8 +204,8 @@ export function wireTimeGridCreate(surface, {
   // der Platzhalter des langen Drucks). Nur mit echtem Zeiger; je Frame
   // hoechstens eine Messung.
   const hoverable = typeof matchMedia === 'function' && matchMedia('(hover: hover) and (pointer: fine)').matches;
-  let band = null;
-  let hoverEvent = null;
+  let band: HTMLElement | null = null;
+  let hoverEvent: Event | null = null;
   let hoverFrame = 0;
   const hideBand = () => {
     if (hoverFrame) cancelAnimationFrame(hoverFrame);
@@ -231,7 +268,7 @@ export function wireTimeGridCreate(surface, {
  * Schichtplan-Uebersicht (R24 S7b). Der Morgen beginnt mit dem fruehesten
  * Termin oder Schichtband (R24 Critique G1 P1-1), die Uhr ist die des Haushalts.
  */
-export function scrollToHour(scroll, body) {
+export function scrollToHour(scroll: HTMLElement, body: HTMLElement) {
   scrollGridToNow(scroll, body, { hour: nowFields().hour });
 }
 
@@ -255,7 +292,7 @@ export function scrollToHour(scroll, body) {
  * bekommen nichts. 'single' erreicht die Ganztags-Zeile nicht - was dort als
  * Zeit-Termin landet, beruehrt mehrere Kalendertage.
  */
-function allDayChipTimeText(ev, dayStr, { suffix = false } = {}) {
+function allDayChipTimeText(ev: CalendarEvent, dayStr: string, { suffix = false }: { suffix?: boolean } = {}) {
   const kind = agendaSegmentKind(ev, dayStr);
   return (kind === 'start' || kind === 'end') ? eventTimeText(ev, dayStr, { suffix }) : '';
 }
@@ -266,7 +303,7 @@ function allDayChipTimeText(ev, dayStr, { suffix = false } = {}) {
  * nur im sichtbaren Text - der Chip hat keine Rolle, Tooltip und
  * zugaenglicher Name kommen aus diesem Attribut und dem Inhalt (#1350).
  */
-function allDayChipTitle(ev, timeText) {
+function allDayChipTitle(ev: CalendarEvent, timeText: string) {
   return [ev.title, timeText, eventLocalCalendarDisplayName(ev)].filter(Boolean).map((part) => esc(part)).join(' · ')
     + chipAssigneeTitleSuffix(ev);
 }
@@ -277,7 +314,7 @@ function allDayChipTitle(ev, timeText) {
  * nicht mehr, faellt sie dort ganz weg statt gekuerzt zu werden (calendar.css).
  * title-Attribut und Detailansicht nennen sie weiter.
  */
-function allDayChipTimeHtml(timeText) {
+function allDayChipTimeHtml(timeText: string) {
   return timeText ? `<small class="allday-event__time">${esc(timeText)}</small>` : '';
 }
 
@@ -286,7 +323,7 @@ function allDayChipTimeHtml(timeText) {
  * (vorher zwei zeichengleiche Kopien). Sichtbar steht die Rasterfassung der
  * Uhrzeit, Tooltip und gesprochener Name tragen die Listenfassung.
  */
-export function renderAllDayEvent(ev, dayStr) {
+export function renderAllDayEvent(ev: CalendarEvent, dayStr: string) {
   const timeText = allDayChipTimeText(ev, dayStr);
   // Ein mehrtaegiger Termin ist in der Tagesansicht ein STUECK seines Bands:
   // offene Kante zu den Nachbartagen, im Namen Spanne, „Tag 2 von 3" und
@@ -332,7 +369,7 @@ export function renderAllDayEvent(ev, dayStr) {
  * Ein Knopf wie jeder Block der Woche (role=button, tabindex=0); sein Name
  * nennt die Spanne und bei einem Stueck aus der Vorwoche „Fortsetzung".
  */
-export function renderWeekBand(band) {
+export function renderWeekBand(band: GridBandSegment) {
   const { ev, first, last, lane, continuesBefore, continuesAfter, startKey, endKey } = band;
   const from = continuesBefore ? '' : allDayChipTimeText(ev, startKey);
   const until = continuesAfter ? '' : allDayChipTimeText(ev, endKey);
@@ -343,7 +380,7 @@ export function renderWeekBand(band) {
          title="${[ev.title, bandSpokenWhen(ev), eventLocalCalendarDisplayName(ev)].filter(Boolean).map((part) => esc(part)).join(' · ')}${chipAssigneeTitleSuffix(ev)}">${continuesBefore ? bandContinuationHtml('before') : ''}${eventGlyphsHtml(ev)}<span class="allday-event__line"><span class="allday-event__label"><span>${esc(ev.title)}</span>${allDayChipTimeHtml(from)}</span>${until ? `<small class="allday-event__time cal-band__until">${esc(until)}</small>` : ''}${chipAssigneeStack(ev, { size: 14, maxVisible: 2 })}</span>${continuesAfter ? bandContinuationHtml('after') : ''}</div>`;
 }
 
-export function renderWeekEvent(ev, layout = null, dayStr = null, bandLanes = 0) {
+export function renderWeekEvent(ev: CalendarEvent, layout: { colIndex: number; totalCols: number } | null = null, dayStr: string | null = null, bandLanes = 0) {
   const { start, end } = timeRangeForEvent(ev, dayStr);
   const duration = Math.max(end - start, 30);
 
@@ -374,6 +411,6 @@ export function renderWeekEvent(ev, layout = null, dayStr = null, bandLanes = 0)
 // ueber scheduleBlockTimeRange() (Zeiten aus shift_type statt aus start/end_datetime),
 // mit dem Eintrags-Objekt selbst als Schluessel statt einer ID und NACH ZEIT
 // gepackt statt nach Person (siehe assignLanes in utils/overlap-lanes.js).
-export function layoutScheduleBlocks(entries) {
-  return assignLanes(entries, scheduleBlockTimeRange, (entry) => entry);
+export function layoutScheduleBlocks(entries: CalendarScheduleEntry[]) {
+  return assignLanes(entries, scheduleBlockTimeRange, (entry: CalendarScheduleEntry) => entry);
 }

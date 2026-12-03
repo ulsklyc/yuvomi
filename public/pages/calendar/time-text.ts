@@ -8,6 +8,7 @@ import { assignLanesByPerson, memberRank } from '/utils/overlap-lanes.js';
 import { nowFields } from '/shared/timezone.js';
 import { clockText, timeSpanText } from '/utils/date-format.js';
 import { state } from './state.ts';
+import type { CalendarEvent } from './state.ts';
 import { measuredHourHeight } from './constants.ts';
 import { addDays, localDate, localTime, pad, timeToMinutes } from './dates.ts';
 import { agendaSegmentKind } from './filters-model.ts';
@@ -18,7 +19,7 @@ import { agendaSegmentKind } from './filters-model.ts';
  * standen erst alle Schichten, dann die Termine in Ladereihenfolge, und Tab
  * sprang im Tag vor und zurück.
  */
-export function chronological(items) {
+export function chronological(items: Array<{ range: { start: number; end: number }; html: () => string }>): string {
   return [...items]
     .sort((a, b) => a.range.start - b.range.start || a.range.end - b.range.end)
     .map((item) => item.html())
@@ -62,7 +63,7 @@ export function chronological(items) {
  * Liste vorher selbst ab (dort steht „Ganztaegig"); im Raster kommen sie nicht
  * an (siehe gridTimeText()).
  */
-export function eventTimeText(ev, dayStr, { suffix = true } = {}) {
+export function eventTimeText(ev: CalendarEvent, dayStr: string | null | undefined, { suffix = true }: { suffix?: boolean } = {}): string {
   const kind = dayStr ? agendaSegmentKind(ev, dayStr) : 'single';
   if (kind === 'start') return t('calendar.spanFrom',  { time: clockText(ev.start_datetime, { suffix }) });
   if (kind === 'end')   return t('calendar.spanUntil', { time: clockText(ev.end_datetime, { suffix }) });
@@ -84,7 +85,7 @@ export function eventTimeText(ev, dayStr, { suffix = true } = {}) {
  * Kalendertage. Sie fallen wie 'single' auf den vollen Bereich zurueck -
  * dasselbe, was ohne `dayStr` gilt.
  */
-export function gridTimeText(ev, dayStr) {
+export function gridTimeText(ev: CalendarEvent, dayStr: string | null | undefined): string {
   return eventTimeText(ev, dayStr, { suffix: false });
 }
 
@@ -93,7 +94,7 @@ export function gridTimeText(ev, dayStr) {
  * Überlauf über Mitternacht auf das Datum über.
  * @returns {{ date: string, time: string }} lokaler Datums-Key (YYYY-MM-DD) + HH:MM
  */
-export function addDurationToDateTime(dateKey, timeStr, minutes) {
+export function addDurationToDateTime(dateKey: string, timeStr: string, minutes: number): { date: string; time: string } {
   const total    = timeToMinutes(timeStr) + Math.max(0, minutes);
   const dayShift = Math.floor(total / (24 * 60));
   const dayMins  = ((total % (24 * 60)) + 24 * 60) % (24 * 60);
@@ -116,7 +117,7 @@ export function nowMinutes() {
  *  relativ zum übergebenen Spalten-Element. Die Stundenhöhe wird an der Spalte
  *  gemessen (sie ist immer 24 Stunden hoch), nicht aus einer Zahl in dieser Datei
  *  gelesen - so stimmt der Treffer auch in der dichteren Tagesansicht. */
-export function clickedTime(e, colEl) {
+export function clickedTime(e: MouseEvent, colEl: Element): string {
   const rect = colEl.getBoundingClientRect();
   const hourHeight = measuredHourHeight(colEl);
   if (!hourHeight) return '09:00';
@@ -149,7 +150,7 @@ export function clickedTime(e, colEl) {
  * Mindesthoehe im Raster. Mitternacht am Folgetag ist das Tagesende. Fuer
  * jedes andere Ende sind beide Tage derselbe.
  */
-export function timeRangeForEvent(ev, dayStr = null) {
+export function timeRangeForEvent(ev: CalendarEvent, dayStr: string | null = null): { start: number; end: number } {
   const beginntFrueher = !!dayStr && dayStr > localDate(ev.start_datetime);
   const start = beginntFrueher ? 0 : timeToMinutes(localTime(ev.start_datetime));
   const endetSpaeter = !!dayStr && !!ev.end_datetime && dayStr < localDate(ev.end_datetime);
@@ -180,10 +181,10 @@ export function timeRangeForEvent(ev, dayStr = null) {
 // `state.users`, so wie loadUsers() die Liste haelt. Wer die Liste anders reiht,
 // reiht damit auch die Spalten; hier wird nichts sortiert. Die Personen eines
 // Termins sind `assigned_users`, dieselbe Quelle wie Personenfilter und Farbe.
-export function layoutOverlaps(events, dayStr = null) {
+export function layoutOverlaps(events: CalendarEvent[], dayStr: string | null = null) {
   return assignLanesByPerson(events, {
-    rangeFn: (ev) => timeRangeForEvent(ev, dayStr),
-    peopleFn: (ev) => (ev.assigned_users ?? []).map((u) => u.id),
+    rangeFn: (ev: CalendarEvent) => timeRangeForEvent(ev, dayStr),
+    peopleFn: (ev: CalendarEvent) => (ev.assigned_users ?? []).map((u) => u.id),
     rank: memberRank(state.users),
-  });
+  } as Parameters<typeof assignLanesByPerson>[1]);
 }

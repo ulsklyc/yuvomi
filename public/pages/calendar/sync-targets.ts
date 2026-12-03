@@ -7,13 +7,28 @@ import { api } from '/api.js';
 import { t } from '/i18n.js';
 import { googleTargetValue, caldavTargetValue, outlookTargetValue } from '/shared/sync-target.js';
 import { state } from './state.ts';
+import type { CalendarEvent } from './state.ts';
 import { localCalendarDisplayName } from './filters-model.ts';
+
+/** What `/calendar/sync-targets` answers: the writable targets, grouped by provider and account. */
+interface SyncTargetsAnswer {
+  google: Array<{ id: string; summary?: string | null }>;
+  caldav: Array<{ accountId: number; accountName: string; calendarUrl: string; calendarName?: string | null }>;
+  outlook: Array<{ accountId: number; accountName: string; calendarId: string; calendarName?: string | null }>;
+}
+
+/** An event as the sync-target helpers read it: the API adds the CalDAV and Outlook target fields. */
+export type SyncTargetEvent = CalendarEvent & {
+  target_caldav_calendar_url?: string | null;
+  target_outlook_account_id?: number | null;
+  target_outlook_calendar_id?: string | null;
+};
 
 // --------------------------------------------------------
 // CalDAV Target Helpers
 // --------------------------------------------------------
 
-export async function loadSyncTargets(selectElement, currentEvent = null) {
+export async function loadSyncTargets(selectElement: HTMLSelectElement | null, currentEvent: SyncTargetEvent | null = null) {
   if (!selectElement) return;
 
   selectElement.replaceChildren();
@@ -26,7 +41,7 @@ export async function loadSyncTargets(selectElement, currentEvent = null) {
   // sind admin-only und lieferten Familienmitgliedern nur 403 - übrig blieb
   // "Lokal speichern". /sync-targets liefert bereits gefiltert (aktiviert +
   // beschreibbar) und ohne Zugangsdaten.
-  let targets = { google: [], caldav: [], outlook: [] };
+  let targets: SyncTargetsAnswer = { google: [], caldav: [], outlook: [] };
   try {
     const res = await api.get('/calendar/sync-targets');
     targets = {
@@ -65,7 +80,7 @@ export async function loadSyncTargets(selectElement, currentEvent = null) {
     const option = document.createElement('option');
     option.value = caldavTargetValue(cal.accountId, cal.calendarUrl);
     option.textContent = cal.calendarName || cal.calendarUrl;
-    caldavGroup.appendChild(option);
+    caldavGroup!.appendChild(option);
   }
 
   // Outlook-Kalender nach Konto gruppieren (gleiche Grammatik wie CalDAV).
@@ -81,7 +96,7 @@ export async function loadSyncTargets(selectElement, currentEvent = null) {
     const option = document.createElement('option');
     option.value = outlookTargetValue(cal.accountId, cal.calendarId);
     option.textContent = cal.calendarName || cal.calendarId;
-    outlookGroup.appendChild(option);
+    outlookGroup!.appendChild(option);
   }
 
   // Pre-select the editing event's existing target
@@ -91,7 +106,7 @@ export async function loadSyncTargets(selectElement, currentEvent = null) {
     // gefilterten Liste steht: Option nachtragen, damit Speichern das Ziel nicht
     // still auf "Lokal" zurücksetzt. Der Server-Guard fängt den Outbound-Fall ab.
     if (!Array.from(selectElement.options).some((o) => o.value === value)) {
-      let group = selectElement.querySelector('optgroup.js-google-targets');
+      let group = selectElement.querySelector<HTMLOptGroupElement>('optgroup.js-google-targets');
       if (!group) {
         group = document.createElement('optgroup');
         group.className = 'js-google-targets';
@@ -146,7 +161,7 @@ export async function loadSyncTargets(selectElement, currentEvent = null) {
  * würde sie einen neuen Termin auf einen Kalender richten, der ihn nicht
  * annehmen kann.
  */
-export function applyDefaultSyncTarget(selectElement) {
+export function applyDefaultSyncTarget(selectElement: HTMLSelectElement) {
   const target = state.defaultSyncTarget;
   if (!target) return;
   const available = Array.from(selectElement.options).some((o) => o.value === target);
@@ -167,7 +182,7 @@ function defaultLocalCalendar() {
  * dieselbe Bedingung, mit der der Sync-Lauf startet); ohne die alte
  * Apple-Verbindung bleibt das Formular, wie es war.
  */
-export function localCalendarUploadsToIcloud(id) {
+export function localCalendarUploadsToIcloud(id: number | string | null | undefined) {
   return state.localCalendars.some((item) => Number(item.id) === Number(id) && item.uploads_to_icloud);
 }
 
@@ -176,19 +191,19 @@ export function localCalendarUploadsToIcloud(id) {
  * iCloud)? Ein gespiegelter Termin oder einer mit Google- bzw. CalDAV-Ziel
  * nicht; ein Outlook-Ziel ist ein Push daneben und aendert daran nichts.
  */
-export function landsInLocalCalendar(event) {
+export function landsInLocalCalendar(event: CalendarEvent | null | undefined) {
   return (event?.external_source ?? 'local') === 'local'
     && !event?.target_google_calendar_id && !event?.target_caldav_account_id;
 }
 
-export function syncLocalCalendarUploadHint(panel) {
-  const select = panel.querySelector('#event-local-calendar');
-  const hint = panel.querySelector('#event-local-calendar-upload-hint');
+export function syncLocalCalendarUploadHint(panel: HTMLElement) {
+  const select = panel.querySelector<HTMLSelectElement>('#event-local-calendar');
+  const hint = panel.querySelector<HTMLElement>('#event-local-calendar-upload-hint');
   if (!hint) return;
   // Ohne Kalenderwahl (ein einziger lokaler Kalender) gilt der Standard; ein
   // Google- oder CalDAV-Ziel nimmt den Termin aus dem lokalen Kalender.
   if (!select) {
-    const target = panel.querySelector('#event-sync-target')?.value ?? '';
+    const target = panel.querySelector<HTMLSelectElement>('#event-sync-target')?.value ?? '';
     hint.hidden = /^(google|caldav):/.test(target) || !localCalendarUploadsToIcloud(defaultLocalCalendar()?.id);
     return;
   }
@@ -200,13 +215,13 @@ export function syncLocalCalendarUploadHint(panel) {
   else select.removeAttribute('aria-describedby');
 }
 
-export function wireLocalCalendarUploadHint(panel) {
-  const select = panel.querySelector('#event-local-calendar');
+export function wireLocalCalendarUploadHint(panel: HTMLElement) {
+  const select = panel.querySelector<HTMLSelectElement>('#event-local-calendar');
   select?.addEventListener('change', () => syncLocalCalendarUploadHint(panel));
   syncLocalCalendarUploadHint(panel);
 }
 
-export function populateLocalCalendarSelect(selectElement, currentEvent = null) {
+export function populateLocalCalendarSelect(selectElement: HTMLSelectElement | null, currentEvent: CalendarEvent | null = null) {
   if (!selectElement) return;
   const calendars = state.localCalendars.length
     ? state.localCalendars

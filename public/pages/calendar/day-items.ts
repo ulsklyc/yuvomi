@@ -6,6 +6,7 @@
 import { t, formatTime } from '/i18n.js';
 import { esc } from '/utils/html.js';
 import { state } from './state.ts';
+import type { CalendarEvent, CalendarHoliday, CalendarScheduleEntry, CalendarTask, CalendarTaskPriority, CalendarWasteOccurrence } from './state.ts';
 import { _dayIndex, eventsOnDay, passesPersonFilters } from './filters-model.ts';
 import { scheduleEntriesOnDay, wasteOccurrencesOnDay } from './overlays.ts';
 
@@ -14,14 +15,14 @@ import { scheduleEntriesOnDay, wasteOccurrencesOnDay } from './overlays.ts';
  * Abgelegte bleiben draußen - der Server liefert sie hier ohnehin nicht mehr mit
  * (#688), die Prüfung steht als Rückfalllinie für vorgefüllte Listen.
  */
-export function filterTasksForCalendar(tasks) {
+export function filterTasksForCalendar(tasks: CalendarTask[]): CalendarTask[] {
   return tasks.filter(
     (t) => t.due_date && t.status !== 'done' && !t.archived_at
   );
 }
 
 /** Tasks, die an einem bestimmten Tag fällig sind. */
-export function tasksOnDay(dateStr) {
+export function tasksOnDay(dateStr: string): CalendarTask[] {
   const list = _dayIndex.active
     ? (_dayIndex.tasks.get(dateStr) ?? [])
     : state.tasks.filter((t) => t.due_date === dateStr);
@@ -29,7 +30,7 @@ export function tasksOnDay(dateStr) {
 }
 
 /** Holiday entries that overlap a given date (respects layer toggles). */
-export function holidaysOnDay(dateStr) {
+export function holidaysOnDay(dateStr: string): CalendarHoliday[] {
   if (!state.holidays?.length) return [];
   return state.holidays.filter((h) => {
     if (h.start_date > dateStr || h.end_date < dateStr) return false;
@@ -50,7 +51,7 @@ export function holidaysOnDay(dateStr) {
  *  Kalender erledigt aus. Der Kalender zeigt nur offene Aufgaben, also traegt
  *  der Chip das Zeichen, das die Aufgabenliste fuer "offen" fuehrt: den leeren
  *  Ring (`.check-ring`, D7). */
-const TASK_PRIORITY_KEYS = {
+const TASK_PRIORITY_KEYS: Partial<Record<CalendarTaskPriority, string>> = {
   urgent: 'tasks.priorityUrgent', high: 'tasks.priorityHigh',
   medium: 'tasks.priorityMedium', low: 'tasks.priorityLow',
 };
@@ -61,7 +62,7 @@ const TASK_PRIORITY_KEYS = {
  * Screenreader hoerte „Aufgabe: Steuererklaerung" und nie „dringend". „Ohne"
  * sagt nichts, wie der Punkt auch keinen zeigt.
  */
-export function taskChipAriaLabel(task) {
+export function taskChipAriaLabel(task: CalendarTask): string {
   const priority = TASK_PRIORITY_KEYS[task.priority];
   return [
     t('calendar.taskChipAriaLabel', { title: task.title }),
@@ -75,11 +76,11 @@ export function taskChipAriaLabel(task) {
  * zeigte `due_time` roh und damit auch im 12-Stunden-Format „14:30". Reine
  * Wanduhrzeit: formatTime faengt sie vor jeder Zonenrechnung ab.
  */
-function taskTimeLabel(task) {
+function taskTimeLabel(task: CalendarTask): string {
   return task.due_time ? formatTime(String(task.due_time).slice(0, 5)) : '';
 }
 
-export function renderTaskChip(task, { interactive = true, icon = true } = {}) {
+export function renderTaskChip(task: CalendarTask, { interactive = true, icon = true }: { interactive?: boolean; icon?: boolean } = {}): string {
   const priority = task.priority || 'none';
   const label    = esc(task.title);
   const time     = taskTimeLabel(task);
@@ -103,12 +104,22 @@ export function renderTaskChip(task, { interactive = true, icon = true } = {}) {
   </div>`;
 }
 
+/** What stands on one day: the rows the agenda and the phone month list show. */
+export interface DayGroup {
+  date: string;
+  events: CalendarEvent[];
+  tasks: CalendarTask[];
+  holidays: CalendarHoliday[];
+  schedule: CalendarScheduleEntry[];
+  waste: CalendarWasteOccurrence[];
+}
+
 /**
  * Was an einem Tag steht - Termine, Aufgaben und die drei Nebenebenen. EIN
  * Baustein fuer die Agenda und die Tagesliste des Telefon-Monats, damit beide
  * dieselbe Zeile zeigen (Critique 2026-09-24, P2).
  */
-export function dayGroup(date) {
+export function dayGroup(date: string): DayGroup {
   return {
     date,
     events:   eventsOnDay(date),
@@ -119,7 +130,7 @@ export function dayGroup(date) {
   };
 }
 
-export function dayGroupIsEmpty({ events, tasks, holidays, schedule, waste }) {
+export function dayGroupIsEmpty({ events, tasks, holidays, schedule, waste }: Omit<DayGroup, 'date'>): boolean {
   return !events.length && !tasks.length && !holidays.length && !schedule.length && !waste.length;
 }
 
@@ -135,12 +146,12 @@ export function dayGroupIsEmpty({ events, tasks, holidays, schedule, waste }) {
 /** Die gewaehlte Zeile der Agenda neben der Detailspalte (utils/master-detail.js). */
 export const AGENDA_SELECTED_ROW = '[data-md-id][aria-current="true"], [data-md-id] [aria-current="true"]';
 
-export function agendaMdId(ev, day) {
+export function agendaMdId(ev: CalendarEvent, day: string): string | null {
   if (ev?.housekeeping_visit_id) return null;
   return `${ev.id}.${day}`;
 }
 
-export function agendaMdIdAttr(ev, day) {
+export function agendaMdIdAttr(ev: CalendarEvent, day: string): string {
   const id = agendaMdId(ev, day);
   return id ? ` data-md-id="${esc(id)}"` : '';
 }
@@ -162,7 +173,7 @@ export function agendaMdIdAttr(ev, day) {
  * danebenliegen kann. Ein mehrtaegiges Vorkommen traegt auf jedem seiner
  * Stuecke denselben Beginn.
  */
-export function occurrenceAttr(ev) {
+export function occurrenceAttr(ev: CalendarEvent | null | undefined): string {
   return ` data-occurrence="${esc(ev?.start_datetime ?? '')}"`;
 }
 
@@ -171,8 +182,8 @@ export function occurrenceAttr(ev) {
  * gilt die id nur, wenn sie EINDEUTIG ist: lieber oeffnet ein Klick nichts,
  * als dass er ein anderes Vorkommen zum Bearbeiten oder Loeschen anbietet.
  */
-export function eventForChip(el, events = state.events) {
-  const id = parseInt(el?.dataset?.id, 10);
+export function eventForChip(el: HTMLElement | null | undefined, events: CalendarEvent[] = state.events): CalendarEvent | null {
+  const id = parseInt(el?.dataset?.id!, 10);
   const matches = events.filter((x) => x.id === id);
   const start = el?.dataset?.occurrence;
   if (start !== undefined) {

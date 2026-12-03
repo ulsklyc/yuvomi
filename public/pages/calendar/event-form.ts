@@ -21,6 +21,7 @@ import { nowFields } from '/shared/timezone.js';
 import { holdDocumentAttachStyle } from '/components/document-attach.js';
 import { pathAccess } from '/utils/module-access.js';
 import { state } from './state.ts';
+import type { CalendarEvent } from './state.ts';
 import { COLOR_INHERIT, EVENT_COLOR_NAMES, mayChangeEvent, pickerColors, readOnly } from './constants.ts';
 import { openIconPickerDialog } from './icon-picker.ts';
 import { attachmentPreviewHtml, eventIconElement, hasAttachment, localDate, localTime, pad, readDateInput, selectedAttachmentLabel, timeToMinutes } from './dates.ts';
@@ -30,6 +31,28 @@ import { applyDefaultSyncTarget, landsInLocalCalendar, loadSyncTargets, populate
 import { eventFormBaselines, readEventFormState, rememberEventFormField } from './series-scope.ts';
 import { saveEvent } from './event-save.ts';
 import { requestDeleteEvent } from './event-delete.ts';
+
+/** The event fields the form and the detail view read beyond CalendarEvent (state.ts does not list them). */
+export interface CalendarEventDetail extends CalendarEvent {
+  location?: string | null;
+  visibility?: 'all' | 'assignees' | 'private' | null;
+  tzid?: string | null;
+  countdown?: boolean | 0 | 1;
+  user_modified?: 0 | 1;
+  creator_name?: string | null;
+  assigned_name?: string | null;
+  attachment_size?: number | null;
+  attachment_locked?: boolean;
+}
+
+/** One reminder of an event as `/reminders/all` lists it; `remind_at` is naive UTC. */
+export interface CalendarReminder {
+  id?: number;
+  remind_at?: string | null;
+}
+
+// The global lucide object is set by the page shell; the code calls it only behind `window.lucide`.
+declare const lucide: { createIcons: (options: { el?: Element | null }) => void };
 
 // --------------------------------------------------------
 // Event-Modal (Erstellen / Bearbeiten)
@@ -41,11 +64,11 @@ import { requestDeleteEvent } from './event-delete.ts';
 // - „Nur ich" mit mindestens einer anderen Person als dem Ersteller: die Zugewiesenen sehen den Termin
 //   nicht. Die Kombination bleibt erlaubt und die
 //   Zuweisung stehen - Bestandsdaten und API-Clients fuehren sie.
-export function wireVisibilityWarning(panel, selectSel, msName, warnSel, privateWarnSel, creatorId = null) {
-  const select = panel.querySelector(selectSel);
-  const warn   = panel.querySelector(warnSel);
+export function wireVisibilityWarning(panel: HTMLElement, selectSel: string, msName: string, warnSel: string, privateWarnSel: string, creatorId: number | null = null) {
+  const select = panel.querySelector<HTMLSelectElement>(selectSel);
+  const warn   = panel.querySelector<HTMLElement>(warnSel);
   if (!select || !warn) return;
-  const privateWarn = privateWarnSel ? panel.querySelector(privateWarnSel) : null;
+  const privateWarn = privateWarnSel ? panel.querySelector<HTMLElement>(privateWarnSel) : null;
   const ms = panel.querySelector(`.user-ms[data-ms-name="${msName}"]`);
   const update = () => {
     const ids = getSelectedUserIds(panel, msName).map(Number);
@@ -67,7 +90,7 @@ export function wireVisibilityWarning(panel, selectSel, msName, warnSel, private
   update();
 }
 
-export function openEventModal({ mode, event = null, date = null, reminder = null, time = null }) {
+export function openEventModal({ mode, event = null, date = null, reminder = null, time = null }: { mode: 'create' | 'edit'; event?: CalendarEventDetail | null; date?: string | null; reminder?: CalendarReminder[] | null; time?: string | null }) {
   // DER LETZTE RIEGEL VOR DEM FORMULAR. Es gibt sieben Wege hierher - Kopfknopf,
   // FAB, Doppelklick oder langer Druck in eine leere Stunde der Wochen- und der
   // Tagesansicht (wireTimeGridCreate), zwei Leerzustands-CTAs und der
@@ -107,11 +130,11 @@ export function openEventModal({ mode, event = null, date = null, reminder = nul
  * bis zur ersten Aenderung der gespeicherte. Danach traegt der Knopf
  * "Entfernen" nichts mehr - in der Stufe `read` blieb er sonst allein stehen.
  */
-export function hasCurrentAttachment(attachmentState, event) {
+export function hasCurrentAttachment(attachmentState: { name?: string | null; changed?: boolean } | null | undefined, event: CalendarEventDetail | null | undefined) {
   return Boolean(attachmentState?.name) || (!attachmentState?.changed && hasAttachment(event));
 }
 
-export function wireEventForm(panel, { mode, event = null, reminder = null }) {
+export function wireEventForm(panel: HTMLElement, { mode, event = null, reminder = null }: { mode: 'create' | 'edit'; event?: CalendarEventDetail | null; reminder?: CalendarReminder[] | null }) {
   const isEdit = mode === 'edit';
   // Der Wiederholungsbaustein kennt absichtlich keine Feld-IDs des Kalenders.
   // Der Kalender liefert ihm das aktive Startdatum ausdrücklich: bei einem
@@ -122,7 +145,7 @@ export function wireEventForm(panel, { mode, event = null, reminder = null }) {
     expandsFromStart: true,
     getStartDate: () => readDateInput(
       panel,
-      panel.querySelector('#modal-allday')?.checked ? '#modal-allday-start' : '#modal-start-date',
+      panel.querySelector<HTMLInputElement>('#modal-allday')?.checked ? '#modal-allday-start' : '#modal-start-date',
     ),
   });
   bindUserMultiSelect(panel, 'cal_assigned');
@@ -147,9 +170,9 @@ export function wireEventForm(panel, { mode, event = null, reminder = null }) {
   wireColorPicker(panel);
 
   // Ganztägig-Toggle
-  const alldayCheck = panel.querySelector('#modal-allday');
-  const timeFields  = panel.querySelector('#time-fields');
-  const alldayFields = panel.querySelector('#allday-fields');
+  const alldayCheck = panel.querySelector<HTMLInputElement>('#modal-allday')!;
+  const timeFields  = panel.querySelector<HTMLElement>('#time-fields')!;
+  const alldayFields = panel.querySelector<HTMLElement>('#allday-fields')!;
   alldayCheck.addEventListener('change', () => {
     if (alldayCheck.checked) { timeFields.style.display = 'none'; alldayFields.style.display = ''; }
     else                      { timeFields.style.display = '';     alldayFields.style.display = 'none'; }
@@ -157,9 +180,9 @@ export function wireEventForm(panel, { mode, event = null, reminder = null }) {
   });
   if (isEdit && event?.all_day) { timeFields.style.display = 'none'; alldayFields.style.display = ''; }
 
-  const iconInput = panel.querySelector('#modal-icon');
-  const iconTrigger = panel.querySelector('#modal-icon-trigger');
-  const selectIcon = (icon) => {
+  const iconInput = panel.querySelector<HTMLInputElement>('#modal-icon');
+  const iconTrigger = panel.querySelector<HTMLElement>('#modal-icon-trigger');
+  const selectIcon = (icon: string) => {
     const nextIcon = eventIconName(icon);
     if (iconInput) iconInput.value = nextIcon;
     if (iconTrigger) {
@@ -171,7 +194,7 @@ export function wireEventForm(panel, { mode, event = null, reminder = null }) {
 
   iconTrigger?.addEventListener('click', () => {
     iconTrigger.setAttribute('aria-expanded', 'true');
-    openIconPickerDialog(iconInput?.value || 'calendar', (icon) => {
+    openIconPickerDialog(iconInput?.value || 'calendar', (icon: string) => {
       selectIcon(icon);
       iconTrigger?.setAttribute('aria-expanded', 'false');
       iconTrigger?.focus();
@@ -181,10 +204,10 @@ export function wireEventForm(panel, { mode, event = null, reminder = null }) {
     });
   });
 
-  const attachmentInput = panel.querySelector('#modal-attachment');
-  const selectedAttachment = panel.querySelector('#modal-selected-attachment');
-  const attachmentPreview = panel.querySelector('#modal-attachment-preview');
-  const removeAttachment = panel.querySelector('#modal-remove-attachment');
+  const attachmentInput = panel.querySelector<HTMLInputElement>('#modal-attachment');
+  const selectedAttachment = panel.querySelector<HTMLElement>('#modal-selected-attachment');
+  const attachmentPreview = panel.querySelector<HTMLElement>('#modal-attachment-preview');
+  const removeAttachment = panel.querySelector<HTMLButtonElement>('#modal-remove-attachment');
   const attachmentState = {
     name: event?.attachment_name || null,
     mime: event?.attachment_mime || null,
@@ -205,7 +228,7 @@ export function wireEventForm(panel, { mode, event = null, reminder = null }) {
 
   const syncAttachmentSelection = () => {
     if (!selectedAttachment) return;
-    const file = attachmentInput.files?.[0];
+    const file = attachmentInput!.files?.[0];
     if (file) {
       attachmentState.name = file.name;
       attachmentState.mime = file.type || 'application/octet-stream';
@@ -239,22 +262,22 @@ export function wireEventForm(panel, { mode, event = null, reminder = null }) {
     syncSelectedAttachment();
   });
 
-  const attachmentDropzone = panel.querySelector('#modal-attachment-dropzone');
+  const attachmentDropzone = panel.querySelector<HTMLElement>('#modal-attachment-dropzone');
   holdDocumentAttachStyle(attachmentDropzone);
   if (attachmentDropzone && attachmentInput) {
     ['dragenter', 'dragover'].forEach((eventName) => {
-      attachmentDropzone.addEventListener(eventName, (dropEvent) => {
+      attachmentDropzone.addEventListener(eventName, (dropEvent: Event) => {
         dropEvent.preventDefault();
         attachmentDropzone.classList.add('document-dropzone--active');
       });
     });
     ['dragleave', 'drop'].forEach((eventName) => {
-      attachmentDropzone.addEventListener(eventName, (dropEvent) => {
+      attachmentDropzone.addEventListener(eventName, (dropEvent: Event) => {
         dropEvent.preventDefault();
         attachmentDropzone.classList.remove('document-dropzone--active');
       });
     });
-    attachmentDropzone.addEventListener('drop', (dropEvent) => {
+    attachmentDropzone.addEventListener('drop', (dropEvent: DragEvent) => {
       const file = dropEvent.dataTransfer?.files?.[0];
       if (!file) return;
       const transfer = new DataTransfer();
@@ -277,20 +300,20 @@ export function wireEventForm(panel, { mode, event = null, reminder = null }) {
   wireLocalCalendarUploadHint(panel);
 
   // Load unified sync targets (Google + CalDAV)
-  const syncTargetSelect = panel.querySelector('#event-sync-target');
+  const syncTargetSelect = panel.querySelector<HTMLSelectElement>('#event-sync-target');
   if (syncTargetSelect) {
     // Outlook ist der einzige One-way-Push: Aenderungen in Outlook werden beim
     // naechsten Sync ueberschrieben. Der Hinweis gehoert an die Stelle der
     // Zielwahl, nicht nur in die Sync-Einstellungen. Erst nach loadSyncTargets
     // pruefen - die Vorauswahl eines bestehenden Outlook-Ziels setzt das select
     // asynchron.
-    const outlookHint = panel.querySelector('#event-sync-target-outlook-hint');
+    const outlookHint = panel.querySelector<HTMLElement>('#event-sync-target-outlook-hint');
     const syncOutlookHint = () => {
       if (outlookHint) outlookHint.hidden = !syncTargetSelect.value.startsWith('outlook:');
-      const localSelect = panel.querySelector('#event-local-calendar');
+      const localSelect = panel.querySelector<HTMLSelectElement>('#event-local-calendar');
       if (localSelect) {
         localSelect.disabled = /^(google|caldav):/.test(syncTargetSelect.value);
-        localSelect.closest('.form-group').hidden = localSelect.disabled;
+        localSelect.closest<HTMLElement>('.form-group')!.hidden = localSelect.disabled;
       }
       // Ohne Kalenderwahl haengt die iCloud-Zeile am Ziel (#1927).
       if (!localSelect) syncLocalCalendarUploadHint(panel);
@@ -302,13 +325,13 @@ export function wireEventForm(panel, { mode, event = null, reminder = null }) {
     // eigene Standard des Autors (#620). Ein bestehender Termin zieht nie von
     // selbst um: das Verschieben zwischen Kalendern ist ein Vorgang
     // (`outbound_move_to`, #593), keine Feldaenderung.
-    const mehrdeutigHint = panel.querySelector('#event-sync-target-assignee-hint');
+    const mehrdeutigHint = panel.querySelector<HTMLElement>('#event-sync-target-assignee-hint');
     // Mehrere Zugewiesene waehlen ebenfalls nichts, und der Termin geht an den
     // eigenen Standard. Das geschah still, obwohl der CHANGELOG zu #1060 sagt,
     // der Dialog sage es (#1332). Der Hinweis nennt, was stattdessen gilt.
-    const mehrerePersonenHint = panel.querySelector('#event-sync-target-several-hint');
+    const mehrerePersonenHint = panel.querySelector<HTMLElement>('#event-sync-target-several-hint');
     let zielVonHand = false;
-    let ziele = null;
+    let ziele: Awaited<ReturnType<typeof loadSyncTargets>> | null = null;
     const zielNachZuweisung = () => {
       if (mode !== 'create' || zielVonHand || !ziele) return;
       const { value, ambiguous, severalAssignees } = assigneeSyncTarget(ziele, getSelectedUserIds(panel, 'cal_assigned'));
@@ -323,7 +346,7 @@ export function wireEventForm(panel, { mode, event = null, reminder = null }) {
       }
       const angeboten = Boolean(value) && Array.from(syncTargetSelect.options).some((o) => o.value === value);
       if (angeboten) {
-        syncTargetSelect.value = value;
+        syncTargetSelect.value = value!;
       } else {
         syncTargetSelect.value = '';
         applyDefaultSyncTarget(syncTargetSelect);
@@ -365,9 +388,10 @@ export function wireEventForm(panel, { mode, event = null, reminder = null }) {
 
   // Enddatum dem Startdatum nachführen, damit das Verschieben des Starts
   // das Ende nicht davor zurücklässt (Dauer bleibt erhalten).
-  const wireDateFollow = (startSel, endSel) => {
-    const startEl = panel.querySelector(startSel);
-    const endEl   = panel.querySelector(endSel);
+  const wireDateFollow = (startSel: string, endSel: string) => {
+    // Das Feld ist ein <yuvomi-datepicker> mit `value`, kein <input>.
+    const startEl = panel.querySelector<HTMLElement & { value: string }>(startSel);
+    const endEl   = panel.querySelector<HTMLElement & { value: string }>(endSel);
     if (!startEl || !endEl) return;
     let prevStart = startEl.value;
     startEl.addEventListener('change', () => {
@@ -392,7 +416,7 @@ export function wireEventForm(panel, { mode, event = null, reminder = null }) {
   // der nächsten Start-Änderung angewendet. Nur für Zeit-Termine.
   wireDurationMemory(panel);
 
-  panel.querySelector('#modal-cancel').addEventListener('click', closeModal);
+  panel.querySelector('#modal-cancel')!.addEventListener('click', closeModal as EventListener);
 
   panel.querySelector('#modal-delete')?.addEventListener('click', async () => {
     closeModal({ force: true });
@@ -400,7 +424,7 @@ export function wireEventForm(panel, { mode, event = null, reminder = null }) {
     refocusAfterRender();
   });
 
-  panel.querySelector('#modal-save').addEventListener('click', () => saveEvent(panel, mode, event, reminder, attachmentState));
+  panel.querySelector('#modal-save')!.addEventListener('click', () => saveEvent(panel, mode, event, reminder, attachmentState));
   // Pflichtfelder melden sich beim Verlassen inline statt erst beim
   // Speichern als ortloser Toast (Critique P1).
   wireBlurValidation(panel);
@@ -418,14 +442,14 @@ export function wireEventForm(panel, { mode, event = null, reminder = null }) {
  * - Ende-Zeit ändern → gemerkte Dauer = Ende − Start (nur wenn positiv).
  * Wirkt nur auf die Zeit-Felder; „Ganztägig" bleibt unberührt.
  */
-function wireDurationMemory(panel) {
-  const startDateEl = panel.querySelector('#modal-start-date');
-  const startTimeEl = panel.querySelector('#modal-start-time');
-  const endDateEl   = panel.querySelector('#modal-end-date');
-  const endTimeEl   = panel.querySelector('#modal-end-time');
+function wireDurationMemory(panel: HTMLElement) {
+  const startDateEl = panel.querySelector<HTMLElement & { value: string }>('#modal-start-date');
+  const startTimeEl = panel.querySelector<HTMLElement & { value: string }>('#modal-start-time');
+  const endDateEl   = panel.querySelector<HTMLElement & { value: string }>('#modal-end-date');
+  const endTimeEl   = panel.querySelector<HTMLElement & { value: string }>('#modal-end-time');
   if (!startDateEl || !startTimeEl || !endDateEl || !endTimeEl) return;
 
-  const daysBetween = (fromKey, toKey) =>
+  const daysBetween = (fromKey: string, toKey: string) =>
     Math.round((new Date(toKey + 'T00:00:00') - new Date(fromKey + 'T00:00:00')) / 86400000);
 
   const readDuration = () => {
@@ -460,7 +484,7 @@ function wireDurationMemory(panel) {
 // Stunde: der starre 09:00-Default legte den Start nachmittags in die
 // Vergangenheit (Audit A1-18). Andere Tage behalten 09:00 als neutralen
 // Start; kippt die Rundung über Mitternacht, ebenfalls.
-function defaultNewEventTime(dateStr) {
+function defaultNewEventTime(dateStr: string) {
   if (dateStr !== state.today) return '09:00';
   // Auf die naechste halbe Stunde aufrunden - auf den Feldern der Haushaltszone
   // statt auf einem Date, damit der Vorschlag zu der Uhr passt, die daneben im
@@ -482,7 +506,7 @@ function defaultNewEventTime(dateStr) {
  *     Entfernen (das Loesen legt nichts im Dokumente-Modul an);
  *   - `none`: nichts - der Server nennt den Anhang dann gar nicht (#1358).
  */
-function eventAttachmentFieldHtml(event) {
+function eventAttachmentFieldHtml(event: CalendarEventDetail | null | undefined) {
   const access = pathAccess('/documents');
   if (access === 'none') return '';
   // Ein Anhang, dessen Dokument dieser Betrachter nicht sieht (#1358): der
@@ -503,7 +527,7 @@ function eventAttachmentFieldHtml(event) {
     <div class="form-group">
       <span class="form-label">${t('calendar.attachmentLabel')}</span>
       <div class="event-attachment-preview" id="modal-attachment-preview">
-        ${attachmentPreviewHtml(event)}
+        ${attachmentPreviewHtml(event!)}
       </div>
       <button class="btn btn--secondary" id="modal-remove-attachment" type="button">${t('calendar.attachmentRemove')}</button>
     </div>`;
@@ -533,7 +557,7 @@ function eventAttachmentFieldHtml(event) {
       </label>
       <p class="form-hint">${t('calendar.attachmentHint')}</p>
       <div class="event-attachment-preview" id="modal-attachment-preview" ${shown ? '' : 'hidden'}>
-        ${shown ? attachmentPreviewHtml(event) : ''}
+        ${shown ? attachmentPreviewHtml(event!) : ''}
       </div>
       <button class="btn btn--secondary" id="modal-remove-attachment" type="button"
               ${shown ? '' : 'hidden'}>${t('calendar.attachmentRemove')}</button>
@@ -564,7 +588,7 @@ export function eventAdvancedTopics({ visibilityOffered = true, attachment = tru
   }
 }
 
-export function buildEventModalContent({ mode, event, date, reminder = null, time = null }) {
+export function buildEventModalContent({ mode, event, date, reminder = null, time = null }: { mode: 'create' | 'edit'; event: CalendarEventDetail; date?: string | null; reminder?: CalendarReminder[] | null; time?: string | null }) {
   const isEdit = mode === 'edit';
   const today  = date || state.today;
 
@@ -746,7 +770,7 @@ export function buildEventModalContent({ mode, event, date, reminder = null, tim
       ? `<p class="form-hint" id="event-local-calendar-upload-hint" hidden>${t('calendar.localCalendarUploadsHint')}</p>` : ''}
 
     <div class="form-group">
-      ${renderUserMultiSelect(withChosenPeople(state.users, isEdit ? event.assigned_users : []), selectedUserIds, 'cal_assigned', 'calendar.assignedLabel')}
+      ${renderUserMultiSelect(withChosenPeople(state.users, isEdit ? event.assigned_users : []) as { id: number; display_name: string; avatar_color: string }[], selectedUserIds, 'cal_assigned', 'calendar.assignedLabel')}
     </div>
 
     ${renderRRuleFields('event', isEdit ? event.recurrence_rule : null, {

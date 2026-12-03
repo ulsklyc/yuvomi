@@ -8,6 +8,7 @@ import { esc } from '/utils/html.js';
 import { hourGutterLabel, timeGridDayHeadHtml, timeGridHoursHtml, timeGridHourLinesHtml, timeGridNowLineHtml } from '/utils/time-grid.js';
 import { getReadableTextColor } from '/utils/color.js';
 import { state } from '../state.ts';
+import type { CalendarEvent } from '../state.ts';
 import { DAY_NAMES_SHORT, MOBILE_MEDIA_QUERY } from '../constants.ts';
 import { addDays, dayHeadingText, mobileWeekDays, startOfWeekOf } from '../dates.ts';
 import { eventsOnDay, isAllDayLike } from '../filters-model.ts';
@@ -20,6 +21,9 @@ import { openEventDetail } from '../detail.ts';
 import { switchToDayView } from '../period-title.ts';
 import { handleGridKeydown, layoutScheduleBlocks, renderAllDayEvent, renderWeekBand, renderWeekEvent, scrollToHour, wireTimeGridCreate } from './time-grid.ts';
 
+// Bare `lucide` is the classic global the vendor script sets on window.
+declare const lucide: { createIcons(options?: { el?: Element | null }): void };
+
 // --------------------------------------------------------
 // Wochenansicht
 // --------------------------------------------------------
@@ -28,9 +32,9 @@ export function renderWeekView(container) {
   const isMobile = window.matchMedia(MOBILE_MEDIA_QUERY).matches;
   // Auf Mobile: 3-Tage-Fenster ab state.cursor statt vollem Mo-So
   const days = isMobile
-    ? mobileWeekDays(state.cursor)
+    ? mobileWeekDays(state.cursor!)
     : (() => {
-        const weekStart = startOfWeekOf(state.cursor);
+        const weekStart = startOfWeekOf(state.cursor!);
         return Array.from({ length: 7 }, (_, i) => addDays(weekStart, i));
       })();
   const colCount = days.length;
@@ -38,11 +42,11 @@ export function renderWeekView(container) {
   // Mehrtaegige Termine laufen als EIN Band ueber ihre Spalten (bandSegments),
   // die Zellen darunter tragen nur noch, was an einem Tag steht.
   const band = bandSegments(days);
-  const alldayEvs = days.map((d) =>
-    eventsOnDay(d).filter((ev) => isAllDayLike(ev) && !band.events.has(ev))
+  const alldayEvs: CalendarEvent[][] = days.map((d) =>
+    eventsOnDay(d).filter((ev: CalendarEvent) => isAllDayLike(ev) && !band.events.has(ev))
   );
-  const timedEvs = days.map((d) =>
-    eventsOnDay(d).filter((e) => !isAllDayLike(e))
+  const timedEvs: CalendarEvent[][] = days.map((d) =>
+    eventsOnDay(d).filter((e: CalendarEvent) => !isAllDayLike(e))
   );
   const layouts = timedEvs.map((events, i) => layoutOverlaps(events, days[i]));
   const schedule = days.map((d) => scheduleEntriesOnDay(d));
@@ -61,14 +65,14 @@ export function renderWeekView(container) {
   // Eintraege an einem Tag. Eingeklappt stehen sie deshalb als Eintrag in jeder
   // Zelle, die sie beruehren (`bandEvs`); erst aufgeklappt laufen sie wieder
   // als ein Band ueber ihre Spalten.
-  const bandEvs = days.map((d) => eventsOnDay(d).filter((ev) => isAllDayLike(ev) && band.events.has(ev)));
+  const bandEvs: CalendarEvent[][] = days.map((d) => eventsOnDay(d).filter((ev: CalendarEvent) => isAllDayLike(ev) && band.events.has(ev)));
   const alldayCounts = days.map((d, i) => holidaysOnDay(d).length + scheduleChips[i].length
     + waste[i].length + bandEvs[i].length + alldayEvs[i].length + tasksOnDay(d).length);
   const alldayFolds = isMobile && (alldayCounts.some((n) => n > 1) || band.laneCount > 1);
   const alldayOpen = alldayFolds && state.alldayExpanded;
   const bandsFolded = alldayFolds && !alldayOpen;
   const laneCount = bandsFolded ? 0 : band.laneCount;
-  const alldayMore = (n) => (alldayFolds && n > 1
+  const alldayMore = (n: number) => (alldayFolds && n > 1
     ? `<button type="button" class="allday-more" data-allday-toggle aria-expanded="${alldayOpen}"
          aria-label="${esc(t('calendar.moreEvents', { count: n - 1 }))}">+${n - 1}</button>`
     : '');
@@ -140,80 +144,80 @@ export function renderWeekView(container) {
   `);
 
   // Event-Delegation
-  container.querySelector('#week-header').addEventListener('click', (e) => {
-    const header = e.target.closest('.week-view__day-header[data-date]');
-    if (header) switchToDayView(header.dataset.date);
+  container.querySelector<HTMLElement>('#week-header')!.addEventListener('click', (e) => {
+    const header = (e.target as Element).closest<HTMLElement>('.week-view__day-header[data-date]');
+    if (header) switchToDayView(header.dataset.date!);
   });
 
-  const weekCols = container.querySelector('#week-cols');
+  const weekCols = container.querySelector<HTMLElement>('#week-cols')!;
   weekCols.addEventListener('click', (e) => {
     // Ein Klick auf das Schichtband (E5) oeffnet die Detailansicht; der Rest
     // der Spalte gehoert der leeren Zeit - und die legt per Doppelklick oder
     // langem Druck an (wireTimeGridCreate), nicht per Einzelklick.
-    const blockEl = e.target.closest('.schedule-time-block');
+    const blockEl = (e.target as Element).closest<HTMLElement>('.schedule-time-block');
     if (blockEl) {
       const entry = findScheduleEntryByKey(blockEl.dataset.scheduleKey);
       if (entry) openScheduleEntryDetailModal(entry);
       return;
     }
-    const evEl = e.target.closest('.week-event');
+    const evEl = (e.target as Element).closest<HTMLElement>('.week-event');
     if (evEl) {
       const ev = eventForChip(evEl);
       if (ev) openEventDetail(ev, evEl);
     }
   });
   wireTimeGridCreate(weekCols, {
-    scroller: container.querySelector('#week-scroll'),
+    scroller: container.querySelector<HTMLElement>('#week-scroll'),
     slotAt: (e) => {
-      if (e.target?.closest?.('.schedule-time-block, .week-event')) return null;
-      const col = e.target?.closest?.('[data-date]');
-      return col ? { date: col.dataset.date, time: clickedTime(e, col), col } : null;
+      if ((e.target as Element | null)?.closest?.('.schedule-time-block, .week-event')) return null;
+      const col = (e.target as Element | null)?.closest?.<HTMLElement>('[data-date]');
+      return col ? { date: col.dataset.date!, time: clickedTime(e, col), col } : null;
     },
   });
 
-  const alldayRow = container.querySelector('.allday-row');
+  const alldayRow = container.querySelector<HTMLElement>('.allday-row')!;
   alldayRow.addEventListener('click', (e) => {
-    const foldToggle = e.target.closest('[data-allday-toggle]');
+    const foldToggle = (e.target as Element).closest<HTMLElement>('[data-allday-toggle]');
     if (foldToggle) {
       state.alldayExpanded = !alldayRow.classList.contains('is-expanded');
       alldayRow.classList.toggle('is-expanded', state.alldayExpanded);
-      for (const btn of alldayRow.querySelectorAll('[data-allday-toggle]')) {
+      for (const btn of alldayRow.querySelectorAll<HTMLElement>('[data-allday-toggle]')) {
         btn.setAttribute('aria-expanded', String(state.alldayExpanded));
       }
       // Die „+n"-Knoepfe verschwinden beim Aufklappen: der Fokus bleibt bei
       // der Beschriftung, die die Zeile wieder zuklappt.
-      if (foldToggle.classList.contains('allday-more')) alldayRow.querySelector('.calendar-all-day-label--toggle')?.focus();
+      if (foldToggle.classList.contains('allday-more')) alldayRow.querySelector<HTMLElement>('.calendar-all-day-label--toggle')?.focus();
       return;
     }
-    const taskChip = e.target.closest('.cal-task-chip');
+    const taskChip = (e.target as Element).closest<HTMLElement>('.cal-task-chip');
     if (taskChip) {
       openTaskFromCalendar(taskChip.dataset.taskId);
       return;
     }
-    const wasteEl = e.target.closest('.waste-occurrence-chip');
+    const wasteEl = (e.target as Element).closest<HTMLElement>('.waste-occurrence-chip');
     if (wasteEl) {
       navigateToWasteOccurrence(wasteEl.dataset.deepLink);
       return;
     }
     // S-17: ein Schichtplan-Chip in Woche/Tag oeffnet jetzt dieselbe
     // Detailansicht, statt (wie bisher) nichts zu tun.
-    const scheduleEl = e.target.closest('.schedule-entry');
+    const scheduleEl = (e.target as Element).closest<HTMLElement>('.schedule-entry');
     if (scheduleEl) {
       const entry = findScheduleEntryByKey(scheduleEl.dataset.scheduleKey);
       if (entry) openScheduleEntryDetailModal(entry);
       return;
     }
-    const evEl = e.target.closest('.allday-event');
+    const evEl = (e.target as Element).closest<HTMLElement>('.allday-event');
     if (evEl) {
       const ev = eventForChip(evEl);
       if (ev) openEventDetail(ev, evEl);
     }
   });
 
-  container.querySelector('.week-view').addEventListener('keydown', handleGridKeydown);
+  container.querySelector<HTMLElement>('.week-view')!.addEventListener('keydown', handleGridKeydown);
 
   // Scrollen zu aktueller Zeit
-  scrollToHour(container.querySelector('#week-scroll'), container.querySelector('.week-view__body'));
+  scrollToHour(container.querySelector<HTMLElement>('#week-scroll')!, container.querySelector<HTMLElement>('.week-view__body')!);
   // Zwei Aufrufer (renderView, das Bild des Nachbarn beim Wisch): die Zeichen
   // entstehen hier, nicht bei jedem Aufrufer.
   if (window.lucide) lucide.createIcons({ el: container });

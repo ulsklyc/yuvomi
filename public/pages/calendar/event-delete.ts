@@ -12,9 +12,29 @@ import { refresh as refreshReminders } from '/reminders.js';
 import { errorSentence } from '/utils/friendly-error.js';
 import { scheduleCalendarDeleteWithUndo } from '/utils/calendar-delete.js';
 import { calHooks, calState, state } from './state.ts';
+import type { CalendarEvent } from './state.ts';
 import { mayChangeEvent } from './constants.ts';
 import { reloadCalendarRangeAfterDelete } from './data.ts';
 import { confirmLocalWholeSeriesDelete, deleteUnlessGone, hostedHere, notifyAwayChanged, occurrenceErrorMessage, recurringScopeChoice } from './series-scope.ts';
+import type { ApiErrorLike } from './series-scope.ts';
+
+/** An event as the delete paths read it: a series occurrence carries its recurrence id, a birthday its kind. */
+type DeletableEvent = CalendarEvent & { recurrence_id?: string | null; birthday_event_kind?: string };
+
+/** What a delete removes: the event, its series, and which occurrences (`scope`). */
+interface CalendarDeleteScope {
+  eventId: number;
+  seriesId: number | null | undefined;
+  scope: 'all' | 'following' | 'this';
+  occurrenceDate?: string;
+  recurrenceId?: string | null;
+}
+
+/** The sheet of an event opened over another page (`calState._away`), as this file calls it. */
+interface AwayHandle {
+  onChanged: (() => unknown) | null;
+  onRemoving: ((scope: CalendarDeleteScope, removed: boolean) => void) | null;
+}
 
 /**
  * Wer nach einem Loeschen neu zeichnet. Steht die Kalenderseite, ihre Ansicht
@@ -25,8 +45,8 @@ import { confirmLocalWholeSeriesDelete, deleteUnlessGone, hostedHere, notifyAway
  * neuen Zeilen kennen den Termin dann nicht mehr.
  * @param {object} deleteScope  dieselbe Angabe wie fuer den Kalenderzustand
  */
-function deleteViewHooks(deleteScope) {
-  const away = calState._away;
+function deleteViewHooks(deleteScope: CalendarDeleteScope) {
+  const away = calState._away as AwayHandle | null;
   if (hostedHere() || !away) {
     return {
       isViewActive: () => Boolean(calState._container?.isConnected),
@@ -40,7 +60,7 @@ function deleteViewHooks(deleteScope) {
   return {
     isViewActive: () => !hostedHere(),
     reloadEvents: notifyAwayChanged,
-    keepFocus: (renderNow) => renderNow(),
+    keepFocus: (renderNow: () => void) => renderNow(),
     refocusAfterUndo: () => {},
     render: () => {
       try { away.onRemoving?.(deleteScope, !removed); } catch { /* die Seite darunter ist weg */ }
@@ -49,11 +69,11 @@ function deleteViewHooks(deleteScope) {
   };
 }
 
-export async function deleteEvent(event) {
+export async function deleteEvent(event: DeletableEvent) {
   const target = event?.series_id
     ? calendarOccurrenceDeleteTarget(event, 'series')
     : { method: 'delete', path: `/calendar/${event.id}` };
-  const deleteScope = {
+  const deleteScope: CalendarDeleteScope = {
     eventId: event.id,
     seriesId: event?.series_id ?? event.id,
     scope: 'all',
@@ -63,7 +83,7 @@ export async function deleteEvent(event) {
     deleteScope,
     message: t('calendar.deletedToast'),
     schedule: scheduleUndoableDelete,
-    requestDelete: async ({ keepalive }) => {
+    requestDelete: async ({ keepalive }: { keepalive: boolean }) => {
       // Die Erinnerungen des Termins raeumt der Server mit ab (Migration v217,
       // AFTER-DELETE-Trigger auf `calendar_events`). Der zweite Aufruf, der hier
       // stand, konnte das nicht leisten: beim Zuklappen des Tabs ging er
@@ -74,8 +94,8 @@ export async function deleteEvent(event) {
       if (!keepalive) refreshReminders();
     },
     ...deleteViewHooks(deleteScope),
-    handleError: (err) => window.yuvomi?.showToast(
-      occurrenceErrorMessage(err) ?? errorSentence(err, 'calendar.deleteError'),
+    handleError: (err: unknown) => window.yuvomi?.showToast(
+      occurrenceErrorMessage(err as ApiErrorLike) ?? errorSentence(err, 'calendar.deleteError'),
       'danger',
     ),
   });
@@ -126,57 +146,57 @@ export async function deleteEvent(event) {
  * `birthday_name` ist der etablierte Marker; die Leseroute hängt ihn nur an
  * Termine, die zu einem Geburtstag gehören.
  */
-function confirmExternalSeriesDelete(event) {
+function confirmExternalSeriesDelete(event: DeletableEvent) {
   const title = event.title;
   if (event.birthday_name && event.birthday_event_kind === 'name_day') {
     return confirmModal(t('calendar.deleteNameDayEventTitle'), {
       detail:       t('calendar.deleteNameDayEventDetail', { title }),
       confirmLabel: t('calendar.deleteNameDayEventConfirm'),
       danger:       true,
-    });
+    } as Parameters<typeof confirmModal>[1]);
   }
   if (event.birthday_name) {
     return confirmModal(t('calendar.deleteBirthdayEventTitle'), {
       detail:       t('calendar.deleteBirthdayEventDetail', { title }),
       confirmLabel: t('calendar.deleteBirthdayEventConfirm'),
       danger:       true,
-    });
+    } as Parameters<typeof confirmModal>[1]);
   }
   if (event.subscription_id) {
     return confirmModal(t('calendar.deleteSubscribedSeriesTitle'), {
       detail:       t('calendar.deleteSubscribedSeriesDetail', { title }),
       confirmLabel: t('calendar.deleteSubscribedSeriesConfirm'),
       danger:       true,
-    });
+    } as Parameters<typeof confirmModal>[1]);
   }
   return confirmModal(t('calendar.deleteExternalSeriesTitle'), {
     detail:       t('calendar.deleteExternalSeriesDetail', { title }),
     confirmLabel: t('calendar.deleteExternalSeriesConfirm'),
     danger:       true,
-  });
+  } as Parameters<typeof confirmModal>[1]);
 }
 
-export async function requestDeleteEvent(event) {
+export async function requestDeleteEvent(event: DeletableEvent | null) {
   // Der Riegel vor jedem Loeschweg: die Fusszeile der Detailansicht ist der
   // sichtbare, die drei Serien-Varianten darunter (ganze Reihe, dieser und
   // folgende, einzelner Termin) haengen alle an dieser einen Weiche.
   if (!mayChangeEvent(event)) return;
   if (isExternalRecurringSeries(event)) {
-    if (await confirmExternalSeriesDelete(event)) await deleteEvent(event);
+    if (await confirmExternalSeriesDelete(event!)) await deleteEvent(event!);
     return;
   }
   if (!isLocalRecurringSeries(event)) {
-    await deleteEvent(event);
+    await deleteEvent(event!);
     return;
   }
   if (!canEditCalendarOccurrence(event)) {
-    if (await confirmLocalWholeSeriesDelete(event)) await deleteEvent(event);
+    if (await confirmLocalWholeSeriesDelete(event!)) await deleteEvent(event!);
     return;
   }
   const choice = await recurringScopeChoice({ action: 'delete', event });
-  if (choice === 'series') await deleteEvent(event);
-  else if (choice === 'following') await deleteThisAndFollowing(event);
-  else if (choice === 'this') await deleteSingleOccurrence(event);
+  if (choice === 'series') await deleteEvent(event!);
+  else if (choice === 'following') await deleteThisAndFollowing(event!);
+  else if (choice === 'this') await deleteSingleOccurrence(event!);
   // null → abgebrochen, nichts tun
 }
 
@@ -185,8 +205,8 @@ export async function requestDeleteEvent(event) {
  * RRULE per UNTIL auf den Vortag gekürzt wird. Ist das geöffnete Vorkommen bereits
  * das erste der Serie, verschwindet sie ganz. Optimistisch + Undo.
  */
-export async function deleteThisAndFollowing(event) {
-  const deleteScope = {
+export async function deleteThisAndFollowing(event: DeletableEvent) {
+  const deleteScope: CalendarDeleteScope = {
     eventId: event.id,
     seriesId: event.series_id,
     scope: 'following',
@@ -197,12 +217,12 @@ export async function deleteThisAndFollowing(event) {
     deleteScope,
     message: t('calendar.deletedToast'),
     schedule: scheduleUndoableDelete,
-    requestDelete: ({ keepalive }) => deleteUnlessGone(() => requestCalendarOccurrenceDelete({
+    requestDelete: ({ keepalive }: { keepalive: boolean }) => deleteUnlessGone(() => requestCalendarOccurrenceDelete({
       api, event, scope: 'following', keepalive,
     })),
     ...deleteViewHooks(deleteScope),
-    handleError: (err) => window.yuvomi?.showToast(
-      occurrenceErrorMessage(err) ?? errorSentence(err, 'calendar.deleteError'),
+    handleError: (err: unknown) => window.yuvomi?.showToast(
+      occurrenceErrorMessage(err as ApiErrorLike) ?? errorSentence(err, 'calendar.deleteError'),
       'danger',
     ),
   });
@@ -212,8 +232,8 @@ export async function deleteThisAndFollowing(event) {
  * Nimmt genau ein Vorkommen einer lokalen Serie aus (#489), mit optimistischer
  * Entfernung und Undo-Toast wie beim regulären Löschen.
  */
-export async function deleteSingleOccurrence(event) {
-  const deleteScope = {
+export async function deleteSingleOccurrence(event: DeletableEvent) {
+  const deleteScope: CalendarDeleteScope = {
     eventId: event.id,
     seriesId: event.series_id,
     scope: 'this',
@@ -224,12 +244,12 @@ export async function deleteSingleOccurrence(event) {
     deleteScope,
     message: t('calendar.deletedToast'),
     schedule: scheduleUndoableDelete,
-    requestDelete: ({ keepalive }) => deleteUnlessGone(() => requestCalendarOccurrenceDelete({
+    requestDelete: ({ keepalive }: { keepalive: boolean }) => deleteUnlessGone(() => requestCalendarOccurrenceDelete({
       api, event, scope: 'this', keepalive,
     })),
     ...deleteViewHooks(deleteScope),
-    handleError: (err) => window.yuvomi?.showToast(
-      occurrenceErrorMessage(err) ?? errorSentence(err, 'calendar.deleteError'),
+    handleError: (err: unknown) => window.yuvomi?.showToast(
+      occurrenceErrorMessage(err as ApiErrorLike) ?? errorSentence(err, 'calendar.deleteError'),
       'danger',
     ),
   });

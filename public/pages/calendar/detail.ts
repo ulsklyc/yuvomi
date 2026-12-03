@@ -29,8 +29,21 @@ import { REMINDER_OFFSETS, loadReminderForEvent, reminderOffsetFromEvent, remind
 import { hostedHere, resetIcsEvent } from './series-scope.ts';
 import { requestDeleteEvent } from './event-delete.ts';
 import { buildEventModalContent, openEventModal, wireEventForm } from './event-form.ts';
+import type { CalendarEventDetail, CalendarReminder } from './event-form.ts';
+import type { CalendarEvent, CalendarViewer } from './state.ts';
 
-export function renderAgendaEvent(ev, dayStr) {
+/** One action of the detail sheet as openDetailView takes it (components/detail-view.js). */
+type DetailAction = {
+  id: string;
+  label: string;
+  icon: string;
+  variant?: string;
+  align?: string;
+  more?: boolean;
+  onClick: (ctx: { close: (options?: { force?: boolean }) => unknown }) => unknown;
+};
+
+export function renderAgendaEvent(ev: CalendarEventDetail, dayStr?: string | null) {
   const day  = dayStr ?? localDate(ev.start_datetime);
   const kind = agendaSegmentKind(ev, day);
   const timeStr = (kind === 'all-day' || kind === 'middle') ? t('calendar.allDay') : eventTimeText(ev, day);
@@ -60,7 +73,7 @@ export function renderAgendaEvent(ev, dayStr) {
   `;
 }
 
-export function agendaEventAriaLabel(ev, timeStr, dayText = '') {
+export function agendaEventAriaLabel(ev: CalendarEventDetail, timeStr: string, dayText = '') {
   return [
     isProviderCancelled(ev) ? t('calendar.cancelled') : '',
     (ev.recurrence_rule || ev.is_recurring_instance) ? t('calendar.recurringEvent') : '',
@@ -88,14 +101,14 @@ export function agendaEventAriaLabel(ev, timeStr, dayText = '') {
 // zu erfahren, an welchem der sieben Tage. `dayStr` ist die Spalte, in der
 // der Block steht, gesprochen wie die Monatszelle ("Montag, 28.09.2026") -
 // HINTER der Uhrzeit, damit "Titel, Zeit" in jeder Ansicht gleich beginnt.
-export function eventBlockAttrs(ev, timeText, dayStr = null) {
+export function eventBlockAttrs(ev: CalendarEventDetail, timeText: string, dayStr: string | null = null) {
   const dayText = dayStr ? dayHeadingText(dayStr, { long: true }) : '';
   return ` role="button" tabindex="0" aria-label="${esc(agendaEventAriaLabel(ev, timeText, dayText))}"`;
 }
 
 // Sichtbarkeits-Indikator (#474): nur bei eingeschränkten Terminen ein dezentes
 // Icon mit Label - „Alle" bleibt icon-los.
-function eventVisibilityMeta(visibility) {
+function eventVisibilityMeta(visibility: CalendarEventDetail['visibility']) {
   if (!visibility || visibility === 'all') return '';
   const icon  = visibility === 'private' ? 'lock' : 'users';
   const label = visibility === 'private'
@@ -109,7 +122,7 @@ function eventVisibilityMeta(visibility) {
 // --------------------------------------------------------
 
 /** Anhang als Bildvorschau oder Download-Link - beides als DOM, nie als Markup. */
-export function attachmentNode(ev) {
+export function attachmentNode(ev: CalendarEventDetail) {
   // Ein Anhang, dessen Dokument dieser Betrachter nicht sieht (#1358): derselbe
   // ruhige Zustand wie im Bearbeiten-Dialog, ohne Name, Vorschau oder Link.
   if (ev?.attachment_locked === true) {
@@ -149,7 +162,7 @@ export function attachmentNode(ev) {
  * Kante, und er tat es als drittes Element einer Metazeile, die deswegen
  * umbrach. Hier ist er die einzige Stelle, an der der Kalendername ausdrücklich
  * steht. */
-function calendarChipNode(ev) {
+function calendarChipNode(ev: CalendarEventDetail) {
   const name = eventLocalCalendarDisplayName(ev);
   if (!name) return null;
   const chip = document.createElement('span');
@@ -160,7 +173,7 @@ function calendarChipNode(ev) {
 }
 
 /** Erinnerungen im Klartext („1 Tag vorher"), statt sie ganz zu verschweigen. */
-export function reminderSummary(ev, reminders) {
+export function reminderSummary(ev: CalendarEventDetail, reminders: CalendarReminder[] | null | undefined) {
   const list = Array.isArray(reminders) ? reminders : [];
   if (!list.length) return '';
   const labels = REMINDER_OFFSETS();
@@ -194,7 +207,7 @@ export function reminderSummary(ev, reminders) {
  * (#804), und das Ende eines Ganztags-Termins ist inklusiv. Der Trenner kommt
  * aus demselben Locale-Key wie der Zeitraum im Tageskopf.
  */
-export function eventWhenText(ev) {
+export function eventWhenText(ev: CalendarEventDetail) {
   const multiDay = isMultiDayEvent(ev);
   if (ev.all_day) {
     const startDate = localDate(ev.start_datetime);
@@ -229,7 +242,7 @@ export function eventWhenText(ev) {
  * sind Anfang und Ende gleich wichtig, und "Heute - 10.10.2026" mischte zwei
  * Schreibweisen. Dort bleibt die Fassung von `eventWhenText`.
  */
-export function eventWhenRelative(ev) {
+export function eventWhenRelative(ev: CalendarEventDetail) {
   if (isMultiDayEvent(ev)) return eventWhenText(ev);
   const day = dayHeadingLabel(localDate(ev.start_datetime));
   if (ev.all_day) return `${day} · ${t('calendar.allDay')}`;
@@ -245,7 +258,7 @@ export function eventWhenRelative(ev) {
  * (U+2060): hinter "-" darf eine Zeile sonst auch vor einem geschuetzten
  * Leerzeichen brechen (UAX #14, LB12a). Der Text bricht nicht in sich um.
  */
-export function unbreakable(text) {
+export function unbreakable(text: string) {
   return String(text).replace(/ /g, '\u00a0').replace(/-/g, '-\u2060');
 }
 
@@ -255,7 +268,7 @@ export function unbreakable(text) {
  * frei eingetragener Name ohne Konto (`assigned_name`) hat kein Bild und
  * bleibt deshalb eine Zeile (`renderEventDetail`).
  */
-export function eventDetailHead(ev) {
+export function eventDetailHead(ev: CalendarEventDetail) {
   return {
     dot: resolveEventBackground(ev),
     subtitle: eventWhenRelative(ev),
@@ -274,7 +287,7 @@ export function eventDetailHead(ev) {
  * Zeile gesucht wird. Gebaut wird lokal; nichts verlässt das Gerät, bevor
  * jemand die Aktion antippt (#1110).
  */
-export function eventMapUrl(location) {
+export function eventMapUrl(location: string | null | undefined) {
   const query = fmtLocation(location ?? '').trim();
   return query ? `https://www.openstreetmap.org/search?query=${encodeURIComponent(query)}` : '';
 }
@@ -290,7 +303,7 @@ export function eventMapUrl(location) {
  * Reihen (mobil 133px). Sie schreibt nichts und gehoert deshalb auch einem
  * Nur-lesen-Nutzer - kein `readOnly()` hier.
  */
-function mapRowAction(ev) {
+function mapRowAction(ev: CalendarEventDetail) {
   const mapUrl = eventMapUrl(ev.location);
   if (!mapUrl) return null;
   return {
@@ -308,14 +321,14 @@ function mapRowAction(ev) {
  * Bearbeitungsformular - wer wissen wollte, ob ein Termin wöchentlich
  * wiederkehrt, musste ihn zum Bearbeiten öffnen.
  */
-export function renderEventDetail(ev, reminders = []) {
+export function renderEventDetail(ev: CalendarEventDetail, reminders: CalendarReminder[] = []) {
   return [
     { icon: 'calendar', label: t('calendar.detailCalendar'), node: calendarChipNode(ev) },
     // WANN und WER stehen seit R18 im Kopf (eventDetailHead): die Zeit in
     // Worten, die Personen als Avatare. Eine Zeile bleibt nur fuer den frei
     // eingetragenen Namen ohne Konto - er hat kein Bild fuer den Kopf.
     // Zone und Start der Serie: ein UNTIL mit Uhrzeit endet an ihrem Ortstag (#1974).
-    recurrenceRow(ev.recurrence_rule, { seriesZone: ev.tzid, seriesStart: ev.start_datetime }),
+    recurrenceRow(ev.recurrence_rule as string | null, { seriesZone: ev.tzid, seriesStart: ev.start_datetime } as { fromCompletion?: boolean } & { seriesZone?: string | null; seriesStart: string }),
     { icon: 'map-pin', label: t('calendar.locationLabel'), value: ev.location ? fmtLocation(ev.location) : '', action: mapRowAction(ev) },
     ev.assigned_users?.length ? null : assignedRow([], t('calendar.assignedLabel'), ev.assigned_name || ''),
     {
@@ -323,7 +336,7 @@ export function renderEventDetail(ev, reminders = []) {
       label: reminders.length > 1 ? t('reminders.sectionTitlePlural') : t('reminders.sectionTitle'),
       value: reminderSummary(ev, reminders),
     },
-    visibilityRow(ev.visibility),
+    visibilityRow(ev.visibility as string),
     // Nur wenn markiert (#647): eine Zeile „Countdown: nein" an jedem Termin
     // wäre ein Feld, das die Leseansicht erklärt statt sie zu beantworten. Die
     // Detailansicht lässt leere Werte ohnehin weg.
@@ -377,23 +390,23 @@ export function renderEventDetail(ev, reminders = []) {
  *           onRemoving?: (scope: object, removing: boolean) => void,
  *           signal?: AbortSignal|null }} [options]
  */
-export async function openEventById(id, { date = null, anchor = null, user = null, onChanged = null, onRemoving = null, signal = null } = {}) {
+export async function openEventById(id: string | number, { date = null, anchor = null, user = null, onChanged = null, onRemoving = null, signal = null }: { date?: string | null; anchor?: HTMLElement | null; user?: CalendarViewer | null; onChanged?: (() => void | Promise<void>) | null; onRemoving?: ((scope: object, removing: boolean) => void) | null; signal?: AbortSignal | null } = {}) {
   // Steht die Kalenderseite, gehoert der Zustand ihr; sonst holt das Blatt
   // ihn selbst, und zwar sofort - parallel zum Termin.
   const away = hostedHere() ? null : {
     onChanged,
     onRemoving,
-    ready: Promise.all([loadAwayFormContext(user), lendPageStyle('/styles/calendar.css', signal)]).catch(() => {}),
+    ready: Promise.all([loadAwayFormContext(user), lendPageStyle('/styles/calendar.css', signal)]).catch(() => {}) as Promise<void>,
   };
   const res = await api.get(`/calendar/${encodeURIComponent(String(id))}`);
   if (!res?.data) throw new Error(t('calendar.loadError'));
-  const base = localizeBirthdayEvent(res.data);
+  const base = localizeBirthdayEvent(res.data) as CalendarEventDetail;
   const day = validDateParam(date) || localDate(base.start_datetime);
   let ev = base;
   if (base.recurrence_rule && day) {
     try {
       const range = await api.get(`/calendar?from=${day}&to=${day}`);
-      ev = findDeepLinkedOccurrence((range?.data ?? []).map(localizeBirthdayEvent), base, day);
+      ev = findDeepLinkedOccurrence((range?.data ?? []).map(localizeBirthdayEvent) as CalendarEvent[], base, day)!;
     } catch { /* der Serienstart bleibt die Antwort - besser als kein Blatt */ }
   }
   // Haushaltshilfe-Besuche haben ihr eigenes Modul (wie openEventDetail).
@@ -422,7 +435,7 @@ export async function openEventById(id, { date = null, anchor = null, user = nul
  * Scheitert das Laden, wirft der Aufruf - der Aufrufer nimmt den Weg ins Modul.
  * @param {{ user?: object|null, onChanged?: () => (void|Promise<void>), signal?: AbortSignal|null }} [options]
  */
-export async function openNewEvent({ user = null, onChanged = null, signal = null } = {}) {
+export async function openNewEvent({ user = null, onChanged = null, signal = null }: { user?: CalendarViewer | null; onChanged?: (() => void | Promise<void>) | null; signal?: AbortSignal | null } = {}) {
   if (readOnly() || signal?.aborted) return;
   await Promise.all([loadAwayFormContext(user), lendPageStyle('/styles/calendar.css', signal)]);
   // DIE SEITE DARUNTER IST GEGANGEN, waehrend geladen wurde (Review p11): das
@@ -438,7 +451,7 @@ export async function openNewEvent({ user = null, onChanged = null, signal = nul
  * Mitglieder (Zuweisung, Sichtbarkeit), eigene Kalender, die Praeferenzen und
  * der Speicherort fuer Anhaenge - dieselben vier Aufrufe wie render().
  */
-async function loadAwayFormContext(user) {
+async function loadAwayFormContext(user: CalendarViewer | null) {
   state.today = todayKey();
   if (user) {
     state.currentUserId = user.id ?? null;
@@ -459,7 +472,7 @@ async function loadAwayFormContext(user) {
  * `formReady`: das Formular wartet zusaetzlich darauf (Termin ueber einer
  * fremden Seite, openEventById).
  */
-export async function openEventDetail(ev, anchor = null, { pane = null, formReady: formReadyExtra = null } = {}) {
+export async function openEventDetail(ev: CalendarEventDetail, anchor: HTMLElement | null = null, { pane = null, formReady: formReadyExtra = null }: { pane?: HTMLElement | null; formReady?: Promise<void> | null } = {}) {
   // Haushaltshilfe-Besuche werden in ihrem eigenen Modul bearbeitet; der Umweg
   // über eine Detailansicht führte sonst ins Leere. (In der Detailspalte der
   // Agenda stehen sie gar nicht erst zur Wahl - agendaMdId().)
@@ -473,7 +486,7 @@ export async function openEventDetail(ev, anchor = null, { pane = null, formRead
   // einzige, dessen ganzer Zweck Leichtigkeit ist - blieb einen Roundtrip lang
   // stumm. Jetzt läuft der Aufruf neben dem Öffnen her und die Zeile kommt
   // nach. Die Sync-Ziele braucht nur das Formular, die lädt erst dessen mount().
-  let reminders = [];
+  let reminders: CalendarReminder[] = [];
   const remindersReady = loadReminderForEvent(reminderOwnerId(ev)).then((r) => { reminders = r; });
   // Das Formular braucht beides: die Erinnerungen und - ueber einer fremden
   // Seite - Mitglieder, Kalender und Praeferenzen (openEventById).
@@ -484,7 +497,7 @@ export async function openEventDetail(ev, anchor = null, { pane = null, formRead
   // schreibt - er gehoert deshalb auch einem Nur-lesen-Nutzer. Die Liste faengt
   // bei `calendar: read` leer an und nimmt unten nur noch ihn auf.
   const locked = !mayChangeEvent(ev);
-  const actions = locked ? [] : [{
+  const actions: DetailAction[] = locked ? [] : [{
     id: 'detail-delete',
     label: t('common.delete'),
     variant: 'danger-outline',
@@ -550,7 +563,7 @@ export async function openEventDetail(ev, anchor = null, { pane = null, formRead
       // ohne Erinnerungszeilen auf - und saveEvent löscht die Erinnerungen des
       // Termins, wenn es keine Zeile findet.
       ready: formReady,
-      mount: (panel, pane) => {
+      mount: (panel: HTMLElement, pane: HTMLElement) => {
         pane.insertAdjacentHTML('beforeend', buildEventModalContent({ mode: 'edit', event: ev, reminder: reminders }));
         wireEventForm(panel, { mode: 'edit', event: ev, reminder: reminders });
       },

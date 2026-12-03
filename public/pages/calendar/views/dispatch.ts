@@ -18,6 +18,9 @@ import { renderDayView } from './day.ts';
 import { scheduleNeighborPrefetch } from './period-swipe.ts';
 import { renderSidebar } from '../sidebar.ts';
 
+// Bare `lucide` is the classic global the vendor script sets on window (see the guards below).
+declare const lucide: { createIcons(options?: { el?: Element | null }): void };
+
 // --------------------------------------------------------
 // Ansicht-Dispatcher
 // --------------------------------------------------------
@@ -25,9 +28,9 @@ import { renderSidebar } from '../sidebar.ts';
 // Dezenter Offline-Hinweis oberhalb der Toolbar: zeigt den letzten Cache-Stand,
 // wenn der Kalender offline aus dem Service-Worker-Cache bedient wurde.
 function updateOfflineNotice() {
-  const page = calState._container?.querySelector('#calendar-page');
+  const page = calState._container?.querySelector<HTMLElement>('#calendar-page');
   if (!page) return;
-  const existing = page.querySelector('#cal-offline-notice');
+  const existing = page.querySelector<HTMLElement>('#cal-offline-notice');
 
   if (!state.offlineSince) {
     existing?.remove();
@@ -38,12 +41,12 @@ function updateOfflineNotice() {
   const label = t('offline.staleData', { time: stamp });
 
   if (existing) {
-    const span = existing.querySelector('.cal-offline-notice__text');
+    const span = existing.querySelector<HTMLElement>('.cal-offline-notice__text');
     if (span) span.textContent = label;
     return;
   }
 
-  const toolbar = page.querySelector('#cal-toolbar');
+  const toolbar = page.querySelector<HTMLElement>('#cal-toolbar');
   const html = `
     <div class="cal-offline-notice" id="cal-offline-notice" role="status">
       <i data-lucide="cloud-off" class="icon-sm" aria-hidden="true"></i>
@@ -67,12 +70,12 @@ function updateOfflineNotice() {
  * @param {string} to    die gewaehlte Ansicht
  * @returns {number} +1 nach rechts in der Leiste, -1 nach links, 0 gleich
  */
-export function viewSwapDirection(from, to) {
+export function viewSwapDirection(from: string, to: string): number {
   return Math.sign(VIEWS.indexOf(to) - VIEWS.indexOf(from));
 }
 
 export function renderView() {
-  const body = calState._container.querySelector('#cal-body');
+  const body = calState._container!.querySelector<HTMLElement>('#cal-body');
   if (!body) return;
   /* Das Lesemass der Seite folgt der ANSICHT, denn hier wechselt der Koerper
    * seine Natur: die Agenda ist eine Zeilenliste und will die Lesebahn, das
@@ -89,7 +92,7 @@ export function renderView() {
    * breitesten Koerpers; die Agenda-LISTE behaelt ihre Lesebahn. Der
    * Kanten-Guard kennt diese Bauart (test-frontend-audit: Lesemass-Toggle
    * am Koerper ohne Kopf-Toggle). */
-  const page = calState._container.querySelector('#calendar-page');
+  const page = calState._container!.querySelector<HTMLElement>('#calendar-page');
   page?.classList.toggle('is-reading-measure', state.view === 'agenda');
   // DIE AGENDA IST LISTE + DETAIL (R10 L5, A2): am Desktop liess sie rechts
   // 436px leer. Der Container der Schwelle (`module-surface`) steht nur in der
@@ -157,8 +160,8 @@ export function renderView() {
  * klappte dieses Ereignis - der Port steht nach `scrollToHour` schon auf
  * „jetzt" - den Titel beim Tipp auf „Woche" ein und die Tabs sprangen.
  */
-function syncHeadToScrollport(body) {
-  const port = body.querySelector('.page-scrollport');
+function syncHeadToScrollport(body: HTMLElement) {
+  const port = body.querySelector<HTMLElement>('.page-scrollport');
   if (!port || typeof Event !== 'function' || typeof requestAnimationFrame !== 'function') return;
   // Einen Frame spaeter: der Kopf wird im selben Durchlauf neu gebaut
   // (renderToolbar), und die Shell misst ihn per MutationObserver erst

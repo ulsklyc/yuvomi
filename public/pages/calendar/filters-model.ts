@@ -7,16 +7,37 @@ import { moduleAccess } from '/permissions.js';
 import { calState, state } from './state.ts';
 import { UNASSIGNED } from './constants.ts';
 import { addDays, localDate, localTime, timeToMinutes } from './dates.ts';
+import type { CalendarEvent, CalendarLocalCalendar, CalendarTask } from './state.ts';
+
+/** Who is on an item for the person filters: an event, a task or a shift entry. */
+interface PersonFilterItem {
+  birthday_name?: string;
+  assigned_users?: Array<{ id: number }>;
+}
+
+/** One source row of the filter sheet and of calendarSources(). */
+export interface CalendarSource {
+  key: string;
+  name: string;
+  color: string | null;
+}
+
+/** The day buckets of one render pass (see the comment below). */
+interface DayIndex {
+  active: boolean;
+  events: Map<string, CalendarEvent[]>;
+  tasks: Map<string, CalendarTask[]>;
+}
 
 // Per-Render-Pass Day-Buckets. Vermeidet, dass jede der 42 Monats-Zellen die
 // komplette state.events/state.tasks-Liste neu filtert und pro Event ein neues
 // Date parst (O(Zellen × Events) → O(Events + Zellen)).
 // _dayIndex.active signalisiert, dass die Maps für die aktuelle Render-Phase
 // gültig sind; ansonsten fallen die Helfer auf direktes Filtern zurück.
-export const _dayIndex = {
+export const _dayIndex: DayIndex = {
   active:  false,
-  events:  new Map(), // isoDate -> Event[]
-  tasks:   new Map(), // isoDate -> Task[]
+  events:  new Map<string, CalendarEvent[]>(), // isoDate -> Event[]
+  tasks:   new Map<string, CalendarTask[]>(), // isoDate -> Task[]
 };
 
 /**
@@ -25,7 +46,7 @@ export const _dayIndex = {
  * Tag ihres Bereichs (geklammert auf das geladene Fenster) einsortiert.
  */
 export function buildDayIndex() {
-  const evMap = new Map();
+  const evMap = new Map<string, CalendarEvent[]>();
   // Events in Originalreihenfolge durchlaufen, damit pro Tag die Reihenfolge
   // identisch zum bisherigen .filter()-Verhalten bleibt.
   const lo = state.rangeFrom || '';
@@ -45,7 +66,7 @@ export function buildDayIndex() {
     }
   }
 
-  const taskMap = new Map();
+  const taskMap = new Map<string, CalendarTask[]>();
   for (const t of state.tasks) {
     if (!t.due_date) continue;
     const bucket = taskMap.get(t.due_date);
@@ -62,7 +83,7 @@ export function buildDayIndex() {
  * True, wenn der „Mir zugewiesen"-Filter aus ist oder das Element der eigenen
  * User-ID zugewiesen ist. Wird auf Termine und Kalender-Aufgaben angewandt.
  */
-function belongsToMe(item) {
+function belongsToMe(item: PersonFilterItem) {
   if (!state.assignedToMe || state.currentUserId == null) return true;
   return (item.assigned_users ?? []).some((u) => u.id === state.currentUserId);
 }
@@ -83,7 +104,7 @@ function belongsToMe(item) {
  * der VOR #1064 gespeichert wurde, kennt den Eintrag nicht und behaelt damit
  * sein Verhalten: ein Termin ohne Person faellt heraus.
  */
-function matchesPeopleFilter(item) {
+function matchesPeopleFilter(item: PersonFilterItem) {
   if (state.people.size === 0) return true;
   const zugewiesen = item.assigned_users ?? [];
   if (zugewiesen.length === 0) return state.people.has(UNASSIGNED);
@@ -100,7 +121,7 @@ function matchesPeopleFilter(item) {
  * und den Personenfilter nie sehen, bleibt er stehen - ausblenden tut ihn
  * allein seine Ebene (isVisibleLayer), am selben Marker: birthday_name.
  */
-export function passesPersonFilters(item) {
+export function passesPersonFilters(item: PersonFilterItem) {
   if (item.birthday_name) return true;
   return belongsToMe(item) && matchesPeopleFilter(item);
 }
@@ -117,7 +138,7 @@ export function passesPersonFilters(item) {
  * traegt `calendar_ref_id` erst nach dem Hochladen - ohne das Ziel bliebe er
  * bis dahin stehen, bei scheiterndem Sync auf Dauer.
  */
-export function eventSourceKey(ev) {
+export function eventSourceKey(ev: CalendarEvent | null | undefined): string | null {
   if (ev?.subscription_id) return `sub:${ev.subscription_id}`;
   const ref = ev?.source_calendar_ref_id ?? ev?.calendar_ref_id;
   if (ref) return `cal:${ref}`;
@@ -126,7 +147,7 @@ export function eventSourceKey(ev) {
 }
 
 /** True, solange der lokale Kalender oder die externe Quelle des Termins nicht ausgeblendet ist. */
-export function passesSourceFilter(item) {
+export function passesSourceFilter(item: CalendarEvent): boolean {
   const key = eventSourceKey(item);
   return !key || !state.hiddenSources?.has(key);
 }
@@ -139,8 +160,8 @@ export function passesSourceFilter(item) {
  * Die lokale Kalenderquelle wird separat geladen, weil sie eigene Kalender
  * verwaltet und nicht an eine externe Synchronisationsquelle gebunden ist.
  */
-export function calendarSources() {
-  const quellen = new Map();
+export function calendarSources(): CalendarSource[] {
+  const quellen = new Map<string, CalendarSource>();
   for (const calendar of state.localCalendars ?? []) {
     quellen.set(`local:${calendar.id}`, {
       key: `local:${calendar.id}`,
@@ -223,7 +244,7 @@ export function activeFilterCount() {
  * `birthday_name` ist der Marker: die Leseroute haengt ihn nur an Termine, die
  * an einem Geburtstag haengen (siehe localizeBirthdayEvent).
  */
-export function isVisibleLayer(ev, showBirthdays = state.layerBirthdays) {
+export function isVisibleLayer(ev: CalendarEvent, showBirthdays: boolean | number = state.layerBirthdays) {
   return showBirthdays || !ev.birthday_name;
 }
 
@@ -232,7 +253,7 @@ function hasBirthdayEvents() {
   return state.events.some((e) => e.birthday_name);
 }
 
-export function eventsOnDay(dateStr) {
+export function eventsOnDay(dateStr: string): CalendarEvent[] {
   const list = _dayIndex.active
     ? (_dayIndex.events.get(dateStr) ?? [])
     : state.events.filter((e) => {
@@ -259,7 +280,7 @@ export function eventsOnDay(dateStr) {
  * T00:00 und meinen es INKLUSIV (eine Reise 07.-09.09. endet auf
  * '2026-09-09T00:00'). Die Regel gilt daher nur fuer Zeit-Events.
  */
-export function eventEndDate(ev) {
+export function eventEndDate(ev: CalendarEvent): string {
   const start = localDate(ev.start_datetime);
   if (!ev.end_datetime) return start;
   const end = localDate(ev.end_datetime);
@@ -269,7 +290,7 @@ export function eventEndDate(ev) {
 }
 
 /** True, wenn Start- und Enddatum auf verschiedene Kalendertage fallen. */
-export function isMultiDayEvent(ev) {
+export function isMultiDayEvent(ev: CalendarEvent | null | undefined): boolean {
   if (!ev || !ev.start_datetime || !ev.end_datetime) return false;
   return localDate(ev.start_datetime) !== eventEndDate(ev);
 }
@@ -286,8 +307,8 @@ export function isMultiDayEvent(ev) {
  * Datei: wireDurationMemory() hält ein eigenes, lokales daysBetween(), das
  * dieses hier beschattet.
  */
-export function daysBetween(aKey, bKey) {
-  const utcMidnight = (key) => {
+export function daysBetween(aKey: string, bKey: string): number {
+  const utcMidnight = (key: string): number => {
     const [y, m, d] = String(key).split('-').map(Number);
     return Date.UTC(y, m - 1, d);
   };
@@ -308,7 +329,7 @@ export function daysBetween(aKey, bKey) {
  * eventEndDate() und das Raster selbst: der UTC-Tag eines Zeitpunkts kippt je
  * nach Zone und Uhrzeit auf den Nachbartag.
  */
-function spansFullDayOrLonger(ev) {
+function spansFullDayOrLonger(ev: CalendarEvent | null | undefined): boolean {
   if (!ev?.start_datetime || !ev.end_datetime) return false;
   const dayMinutes = 24 * 60;
   const span = daysBetween(localDate(ev.start_datetime), localDate(ev.end_datetime)) * dayMinutes
@@ -333,7 +354,7 @@ function spansFullDayOrLonger(ev) {
  * Kalendertagen: die Agenda nennt für solche Termine schon heute „ab 22:00"
  * und „bis 01:30" statt zweimal denselben Zeitraum.
  */
-export function isAllDayLike(ev) {
+export function isAllDayLike(ev: CalendarEvent): boolean {
   return !!ev.all_day || !ev.start_datetime.includes('T')
     || (isMultiDayEvent(ev) && spansFullDayOrLonger(ev));
 }
@@ -344,7 +365,7 @@ export function isAllDayLike(ev) {
  * Mehrtägige Events liefern je nach Tag start/middle/end, damit die Uhrzeit den
  * durchgehenden Zeitraum widerspiegelt statt auf jedem Tag start-end (#225).
  */
-export function agendaSegmentKind(ev, dayStr) {
+export function agendaSegmentKind(ev: CalendarEvent, dayStr: string) {
   if (ev.all_day || !ev.start_datetime.includes('T')) return 'all-day';
   if (!isMultiDayEvent(ev)) return 'single';
   const startDay = localDate(ev.start_datetime);
@@ -392,7 +413,7 @@ export const UP_NEXT_DAYS = 21;
 // das Fenster: darunter steht sie sicher nicht.
 const SIDEBAR_MIN_MEDIA = '(min-width: 86.25rem)';
 
-export function sidebarShown(aside) {
+export function sidebarShown(aside: (Element & { hidden?: boolean }) | null | undefined): boolean {
   if (!aside || aside.hidden) return false;
   // ERST DAS FENSTER, DANN DIE BOX (R22-F, F1 Punkt 5). getComputedStyle
   // muss hier die Container-Abfrage aufloesen und erzwang mitten im Aufbau
@@ -401,11 +422,11 @@ export function sidebarShown(aside) {
   return getComputedStyle(aside).display !== 'none';
 }
 
-export function localCalendarDisplayName(calendar) {
+export function localCalendarDisplayName(calendar: CalendarLocalCalendar | null | undefined): string {
   return calendar?.name ?? '';
 }
 
-export function eventLocalCalendarDisplayName(ev) {
+export function eventLocalCalendarDisplayName(ev: CalendarEvent | null | undefined): string {
   if (ev?.local_calendar_id && state.localCalendars.length <= 1) return '';
   const localCalendar = state.localCalendars.find((calendar) => Number(calendar.id) === Number(ev?.local_calendar_id));
   return localCalendar

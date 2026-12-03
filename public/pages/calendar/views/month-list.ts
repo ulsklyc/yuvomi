@@ -16,6 +16,9 @@ import { openEventModal } from '../event-form.ts';
 import { switchToDayView } from '../period-title.ts';
 import { agendaDayHeadHtml, dayGroupHtml, handleDayRowActivation } from './agenda.ts';
 
+// Bare `lucide` is the classic global the vendor script sets on window.
+declare const lucide: { createIcons(options?: { el?: Element | null }): void };
+
 /** Die Tagesliste unter dem Raster: fester Kopf, darunter der Scrollport. */
 export function monthListHtml() {
   return `
@@ -54,11 +57,11 @@ export function monthListHtml() {
 // "17.10.2026 Samstag", die Agenda "Heute Samstag, 17. Oktober" - derselbe Tag
 // in zwei Schreibweisen. Liste, Agenda und Suchtreffer tragen jetzt denselben
 // Kopf aus agendaDayHeadHtml (utils/day-label.js dayHeading).
-export function renderMonthList(list = calState._container?.querySelector('#month-list'), { fresh = false } = {}) {
+export function renderMonthList(list = calState._container?.querySelector<HTMLElement>('#month-list'), { fresh = false }: { fresh?: boolean } = {}) {
   if (!list) return;
-  const date = state.cursor;
+  const date = state.cursor!;
 
-  const open = list.querySelector('#month-open-day');
+  const open = list.querySelector<HTMLElement>('#month-open-day')!;
   open.classList.toggle('month-list__open--today', date === state.today);
   open.setAttribute('aria-label', t('calendar.monthOpenDay', { date: dayHeading(date).full }));
   open.replaceChildren();
@@ -68,7 +71,7 @@ export function renderMonthList(list = calState._container?.querySelector('#mont
   `);
 
   const group = dayGroup(date);
-  const rows = list.querySelector('#month-list-rows');
+  const rows = list.querySelector<HTMLElement>('#month-list-rows')!;
   rows.replaceChildren();
   rows.insertAdjacentHTML('beforeend', dayGroupIsEmpty(group)
     ? emptyStateHTML({
@@ -87,15 +90,15 @@ export function renderMonthList(list = calState._container?.querySelector('#mont
   if (window.lucide) lucide.createIcons({ el: list });
 }
 
-export function syncMonthCollapse(view, list) {
+export function syncMonthCollapse(view: HTMLElement, list: HTMLElement) {
   view.classList.toggle('month-view--collapsed', calState._monthCollapsed);
   // Eingeklappt gehen die Pfeile wochenweise (periodStepOf) - ihr Name folgt.
   syncPeriodArrows();
   // DER KOPF FALTET MIT (Critique R21, D9): eingeklappt stand das Raster auf
   // einer Woche, der Kopf darueber blieb zweizeilig (117px). Dieselbe Geste
   // faltet jetzt beide; der Kopf gleitet wie beim Scrollen (utils/ux.js).
-  requestHeadCollapse(calState._container?.querySelector('#cal-toolbar'), calState._monthCollapsed);
-  const btn = list.querySelector('#month-collapse');
+  requestHeadCollapse(calState._container?.querySelector('#cal-toolbar') as Element | null, calState._monthCollapsed);
+  const btn = list.querySelector<HTMLElement>('#month-collapse');
   if (!btn) return;
   const label = t(calState._monthCollapsed ? 'calendar.monthShowMonth' : 'calendar.monthShowWeek');
   btn.setAttribute('aria-expanded', calState._monthCollapsed ? 'false' : 'true');
@@ -121,7 +124,7 @@ export function syncMonthCollapse(view, list) {
  * mitten in der Liste klappt erst der nächste Weg über den Anfang wieder ein,
  * sonst nähme der nächste Wisch die Entscheidung des Nutzers zurück.
  */
-export function monthCollapseStep({ collapsed, top, lastTop, room, hold }) {
+export function monthCollapseStep({ collapsed, top, lastTop, room, hold }: { collapsed: boolean; top: number; lastTop: number; room: number; hold: boolean }) {
   const THRESHOLD = 12;
   if (!collapsed) {
     if (hold) return top <= 0 ? 'release' : 'stay';
@@ -130,15 +133,15 @@ export function monthCollapseStep({ collapsed, top, lastTop, room, hold }) {
   return (top <= 0 && lastTop > 0) ? 'expand' : 'stay';
 }
 
-export function wireMonthList(view, list) {
-  const rows = list.querySelector('#month-list-rows');
-  const grid = view.querySelector('#month-grid');
+export function wireMonthList(view: HTMLElement, list: HTMLElement) {
+  const rows = list.querySelector<HTMLElement>('#month-list-rows')!;
+  const grid = view.querySelector<HTMLElement>('#month-grid')!;
   syncMonthCollapse(view, list);
   renderMonthList(list, { fresh: true });
 
   let lastTop = 0;
   let hold = false;
-  const setCollapsed = (value) => {
+  const setCollapsed = (value: boolean) => {
     calState._monthCollapsed = value;
     syncMonthCollapse(view, list);
     // Die Umstellung aendert die Listenhoehe und damit scrollTop - die eigene
@@ -167,7 +170,7 @@ export function wireMonthList(view, list) {
   // Herunterziehen am Listenanfang klappt auf. Die Pump-Falle oben gibt es
   // hier nicht: aufgeklappt wird nur vom Finger oder vom Listenanfang NACH
   // einer Bewegung, nie vom Klemmen.
-  let pullStart = null;
+  let pullStart: number | null = null;
   let pullAtTop = false;
   rows.addEventListener('touchstart', (e) => {
     pullStart = e.touches.length === 1 ? e.touches[0].clientY : null;
@@ -185,23 +188,23 @@ export function wireMonthList(view, list) {
     }
   }, { passive: true });
 
-  list.querySelector('#month-collapse').addEventListener('click', () => {
+  list.querySelector<HTMLElement>('#month-collapse')!.addEventListener('click', () => {
     const next = !calState._monthCollapsed;
     hold = !next && rows.scrollTop > 0;
     setCollapsed(next);
   });
 
-  list.querySelector('#month-titles-toggle').addEventListener('click', () => {
+  list.querySelector<HTMLElement>('#month-titles-toggle')!.addEventListener('click', () => {
     state.monthTitles = !state.monthTitles;
     try { localStorage.setItem(MONTH_TITLES_KEY, state.monthTitles ? 'true' : 'false'); } catch {}
-    calHooks.renderView();
-    calState._container?.querySelector('#month-titles-toggle')?.focus();
+    calHooks.renderView!();
+    calState._container?.querySelector<HTMLElement>('#month-titles-toggle')?.focus();
   });
 
-  list.querySelector('#month-open-day').addEventListener('click', () => switchToDayView(state.cursor));
+  list.querySelector<HTMLElement>('#month-open-day')!.addEventListener('click', () => switchToDayView(state.cursor!));
 
   rows.addEventListener('click', (e) => {
-    if (e.target.closest('#month-list-cta')) {
+    if ((e.target as Element).closest('#month-list-cta')) {
       openEventModal({ mode: 'create', date: state.cursor });
       return;
     }

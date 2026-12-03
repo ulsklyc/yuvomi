@@ -17,10 +17,18 @@ import { overlayHost } from '/utils/overlay-host.js';
 import { isPermAdmin, moduleAccess } from '/permissions.js';
 import { reloadAfterSave } from '/utils/reload-after-save.js';
 import { calHooks, state } from './state.ts';
+import type { CalendarLocalCalendar } from './state.ts';
 import { sameColor } from './constants.ts';
 import { loadLocalCalendars } from './data.ts';
+import type { ApiErrorLike } from './series-scope.ts';
 
-export function renderLocalCalendarRow(calendar) {
+/** The answer of the calendar sheet: the name and the colour the user chose. */
+interface LocalCalendarAnswer {
+  name: string;
+  color: string;
+}
+
+export function renderLocalCalendarRow(calendar: CalendarLocalCalendar) {
   const writable = moduleAccess('calendar') === 'write';
   const admin = isPermAdmin();
   const index = state.localCalendars.findIndex(item => item.id === calendar.id);
@@ -106,11 +114,11 @@ function renderLocalCalendarsContent() {
  * Verwaltung (askOverModal parkt sie) und loest mit `{ name, color }` oder
  * `null` (abgebrochen) auf.
  */
-function localCalendarSheet(calendar = null) {
+function localCalendarSheet(calendar: CalendarLocalCalendar | null = null) {
   const isEdit = Boolean(calendar);
-  return new Promise((resolve) => {
+  return new Promise<LocalCalendarAnswer | null>((resolve) => {
     let resolved = false;
-    const finish = (value) => {
+    const finish = (value: LocalCalendarAnswer | null) => {
       if (resolved) return;
       resolved = true;
       closeModal({ force: true });
@@ -137,26 +145,26 @@ function localCalendarSheet(calendar = null) {
           </div>
         </form>`,
       onClose: () => finish(null),
-      onSave(panel) {
+      onSave(panel: HTMLElement) {
         wireColorPicker(panel);
-        const form = panel.querySelector('#local-calendar-form');
-        const input = panel.querySelector('#local-calendar-name');
-        panel.querySelector('#local-calendar-cancel')?.addEventListener('click', () => finish(null));
+        const form = panel.querySelector<HTMLFormElement>('#local-calendar-form');
+        const input = panel.querySelector<HTMLInputElement>('#local-calendar-name');
+        panel.querySelector<HTMLButtonElement>('#local-calendar-cancel')?.addEventListener('click', () => finish(null));
         form?.addEventListener('submit', (e) => {
           e.preventDefault();
-          const name = input.value.trim();
+          const name = input!.value.trim();
           if (!name) {
             reportFieldError(input, t('common.required'));
             return;
           }
-          finish({ name, color: panel.querySelector('#local-calendar-color')?.value || USER_COLOR_DEFAULT });
+          finish({ name, color: panel.querySelector<HTMLInputElement>('#local-calendar-color')?.value || USER_COLOR_DEFAULT });
         });
       },
     });
   });
 }
 
-export async function copyText(value, toastKey) {
+export async function copyText(value: string, toastKey: string) {
   if (navigator.clipboard?.writeText) {
     try {
       await navigator.clipboard.writeText(value);
@@ -171,7 +179,7 @@ export async function copyText(value, toastKey) {
   input.style.opacity = '0';
   // Im offenen Dialog, sonst nimmt das Feld keinen Fokus (D7).
   overlayHost().appendChild(input);
-  const previousFocus = document.activeElement;
+  const previousFocus = document.activeElement as HTMLElement | null;
   let copied = false;
   try {
     input.focus();
@@ -188,15 +196,15 @@ export async function copyText(value, toastKey) {
   }
 }
 
-async function refreshLocalCalendarsPanel(panel) {
+async function refreshLocalCalendarsPanel(panel: HTMLElement) {
   await loadLocalCalendars();
-  const body = panel.querySelector('.modal-panel__body');
+  const body = panel.querySelector<HTMLElement>('.modal-panel__body');
   if (body) {
     body.replaceChildren();
     body.insertAdjacentHTML('beforeend', renderLocalCalendarsContent());
     window.lucide?.createIcons({ el: body });
   }
-  calHooks.renderView();
+  calHooks.renderView!();
 }
 
 // Lädt der Standardkalender zu iCloud hoch (alte Apple-Verbindung, vom Server
@@ -207,7 +215,7 @@ function defaultCalendarUploadsToIcloud() {
   return state.localCalendars.some((item) => item.is_default && item.uploads_to_icloud);
 }
 
-export async function moveLocalCalendar(id, direction) {
+export async function moveLocalCalendar(id: number, direction: number) {
   if (moduleAccess('calendar') !== 'write' || ![-1, 1].includes(direction)) return false;
   const order = state.localCalendars.map(item => Number(item.id));
   const index = order.indexOf(id);
@@ -224,7 +232,7 @@ export async function moveLocalCalendar(id, direction) {
  * liest nur diese Seite (das Mitglied sieht den Abo-Link nicht); alles andere
  * kommt aus CASE_MESSAGES oder ist der allgemeine Satz.
  */
-function localCalendarErrorSentence(err) {
+function localCalendarErrorSentence(err: ApiErrorLike) {
   if (err?.status === 403 && err?.data?.reason === 'calendar_feed_admin_only') {
     return t('calendar.errorDeleteFeedAdminOnly');
   }
@@ -236,7 +244,7 @@ function localCalendarErrorSentence(err) {
  * hat sich beim Umsortieren inzwischen geaendert: dann holt sie sich selbst
  * den aktuellen Stand, statt dem Nutzer dazu zu raten (#1909).
  */
-function localCalendarsStale(err) {
+function localCalendarsStale(err: ApiErrorLike) {
   return isGone(err) || (err?.status === 400 && err?.data?.reason === 'calendar_order_changed');
 }
 
@@ -254,24 +262,24 @@ export async function openLocalCalendarsModal() {
     initialFocus: 'none',
     dirtyGuard: false,
   });
-  const panel = document.querySelector('#shared-modal-overlay .modal-panel');
+  const panel = document.querySelector<HTMLElement>('#shared-modal-overlay .modal-panel');
   if (!panel) return;
   window.lucide?.createIcons({ el: panel });
   installPopoverMenus(panel);
 
   panel.addEventListener('click', async (e) => {
-    if (e.target.closest('.js-calendar-retry-load')) {
+    if ((e.target as Element).closest('.js-calendar-retry-load')) {
       await refreshLocalCalendarsPanel(panel);
       return;
     }
-    const link = e.target.closest('.cal-calendar-manager__link');
+    const link = (e.target as Element).closest('.cal-calendar-manager__link');
     if (link) {
       e.preventDefault();
       await closeModal();
       window.yuvomi?.navigate?.(link.getAttribute('href'));
       return;
     }
-    if (e.target.closest('.js-calendar-add')) {
+    if ((e.target as Element).closest('.js-calendar-add')) {
       const answer = await askOverModal(() => localCalendarSheet());
       if (!answer) return;
       try {
@@ -279,39 +287,39 @@ export async function openLocalCalendarsModal() {
         window.yuvomi?.showToast(t('calendar.localCalendarCreated'), 'success');
         await reloadAfterSave(() => refreshLocalCalendarsPanel(panel));
       } catch (err) {
-        window.yuvomi?.showToast(localCalendarErrorSentence(err), 'danger');
+        window.yuvomi?.showToast(localCalendarErrorSentence(err as ApiErrorLike), 'danger');
       }
       return;
     }
-    const row = e.target.closest('.cal-calendar-row');
+    const row = (e.target as Element).closest<HTMLElement>('.cal-calendar-row');
     if (!row) return;
     const id = Number(row.dataset.calendarId);
     const calendar = state.localCalendars.find((item) => Number(item.id) === id);
     if (!calendar) return;
     try {
-      if (e.target.closest('[data-action="calendar-move-up"], [data-action="calendar-move-down"]')) {
-        const direction = e.target.closest('[data-action="calendar-move-up"]') ? -1 : 1;
+      if ((e.target as Element).closest('[data-action="calendar-move-up"], [data-action="calendar-move-down"]')) {
+        const direction = (e.target as Element).closest('[data-action="calendar-move-up"]') ? -1 : 1;
         if (!await moveLocalCalendar(id, direction)) return;
         await refreshLocalCalendarsPanel(panel);
-        panel.querySelector(`.cal-calendar-row[data-calendar-id="${id}"] .popover-menu__trigger`)?.focus();
-      } else if (e.target.closest('.js-calendar-edit')) {
+        panel.querySelector<HTMLElement>(`.cal-calendar-row[data-calendar-id="${id}"] .popover-menu__trigger`)?.focus();
+      } else if ((e.target as Element).closest('.js-calendar-edit')) {
         const answer = await askOverModal(() => localCalendarSheet(calendar));
         if (!answer) return;
-        const changes = {};
+        const changes: { color?: string; name?: string } = {};
         if (!sameColor(answer.color, calendar.color)) changes.color = answer.color;
         if (answer.name !== calendar.name) changes.name = answer.name;
         if (!Object.keys(changes).length) return;
         await api.put(`/calendar/calendars/${id}`, changes);
         window.yuvomi?.showToast(t('calendar.localCalendarSaved'), 'success');
         await reloadAfterSave(() => refreshLocalCalendarsPanel(panel));
-        panel.querySelector(`.cal-calendar-row[data-calendar-id="${id}"] .js-calendar-edit`)?.focus();
-      } else if (e.target.closest('[data-action="calendar-enable-feed"]')) {
+        panel.querySelector<HTMLElement>(`.cal-calendar-row[data-calendar-id="${id}"] .js-calendar-edit`)?.focus();
+      } else if ((e.target as Element).closest('[data-action="calendar-enable-feed"]')) {
         await api.post(`/calendar/calendars/${id}/feed/regenerate`);
         await reloadAfterSave(() => refreshLocalCalendarsPanel(panel));
         refocusAfterRender();
-      } else if (e.target.closest('[data-action="calendar-copy-feed"]')) {
+      } else if ((e.target as Element).closest('[data-action="calendar-copy-feed"]')) {
         if (calendar.feed_url) await copyText(calendar.feed_url, 'calendar.localCalendarExportCopied');
-      } else if (e.target.closest('[data-action="calendar-disable-feed"]')) {
+      } else if ((e.target as Element).closest('[data-action="calendar-disable-feed"]')) {
         const ok = await confirmOverModal(t('settings.feedExportDisableConfirm'), {
           closeOnConfirm: false,
           danger: true,
@@ -324,7 +332,7 @@ export async function openLocalCalendarsModal() {
         });
         if (!ok) return;
         refocusAfterRender();
-      } else if (e.target.closest('[data-action="calendar-delete"]')) {
+      } else if ((e.target as Element).closest('[data-action="calendar-delete"]')) {
         const ok = await confirmOverModal(t('calendar.localCalendarDeleteConfirm', { name: calendar.name }), {
           closeOnConfirm: false,
           detail: defaultCalendarUploadsToIcloud()
@@ -346,8 +354,8 @@ export async function openLocalCalendarsModal() {
         refocusAfterRender();
       }
     } catch (err) {
-      window.yuvomi?.showToast(localCalendarErrorSentence(err), 'danger');
-      if (localCalendarsStale(err)) await reloadAfterSave(() => refreshLocalCalendarsPanel(panel));
+      window.yuvomi?.showToast(localCalendarErrorSentence(err as ApiErrorLike), 'danger');
+      if (localCalendarsStale(err as ApiErrorLike)) await reloadAfterSave(() => refreshLocalCalendarsPanel(panel));
     }
   });
 }

@@ -12,9 +12,25 @@ import { dateText } from '/utils/date-format.js';
 import { errorSentence, isAlreadyDeleted } from '/utils/friendly-error.js';
 import { reloadAfterSave } from '/utils/reload-after-save.js';
 import { calHooks, calState } from './state.ts';
+import type { CalendarEvent } from './state.ts';
 import { localDate } from './dates.ts';
 import { AGENDA_SELECTED_ROW } from './day-items.ts';
 import { reloadCalendarEventsOnly } from './data.ts';
+
+/** The part of an API error these helpers read: the HTTP status and the reason the server gives. */
+export interface ApiErrorLike {
+  status?: number;
+  data?: { reason?: string };
+}
+
+/** The attachment state of the event form: whether it changed, and whether it was removed. */
+export interface AttachmentState {
+  changed: boolean;
+  removed: boolean;
+}
+
+/** The answer to the scope question: this occurrence, this and the following ones, or the whole series. */
+export type RecurringScope = 'this' | 'following' | 'series';
 
 /** Steht die Kalenderseite gerade im Dokument? */
 export function hostedHere() {
@@ -48,25 +64,25 @@ export async function notifyAwayChanged() {
  * anderem Wert, er meldet sich ueber seinen eigenen Zustand
  * (`attachmentState.changed`).
  */
-export const eventFormBaselines = new WeakMap();
+export const eventFormBaselines = new WeakMap<HTMLElement, ReturnType<typeof readEventFormState>>();
 
-export function readEventFormState(panel) {
-  const fields = new Map();
-  for (const el of panel.querySelectorAll('input, select, textarea')) {
-    fields.set(el, el.type === 'checkbox' || el.type === 'radio' ? el.checked : el.value);
+export function readEventFormState(panel: HTMLElement) {
+  const fields = new Map<Element, string | boolean | null>();
+  for (const el of panel.querySelectorAll<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>('input, select, textarea')) {
+    fields.set(el, el.type === 'checkbox' || el.type === 'radio' ? (el as HTMLInputElement).checked : el.value);
   }
-  for (const el of panel.querySelectorAll('[aria-pressed], [aria-checked]')) {
+  for (const el of panel.querySelectorAll<HTMLElement>('[aria-pressed], [aria-checked]')) {
     fields.set(el, el.getAttribute('aria-pressed') ?? el.getAttribute('aria-checked'));
   }
   return fields;
 }
 
 /** Nimmt den jetzigen Wert eines Feldes in den Ausgangsstand auf. */
-export function rememberEventFormField(panel, el) {
-  eventFormBaselines.get(panel)?.set(el, readEventFormState(panel).get(el));
+export function rememberEventFormField(panel: HTMLElement, el: Element) {
+  eventFormBaselines.get(panel)?.set(el, readEventFormState(panel).get(el)!);
 }
 
-export function eventFormChanged(panel, attachmentState) {
+export function eventFormChanged(panel: HTMLElement, attachmentState: AttachmentState | null) {
   const baseline = eventFormBaselines.get(panel);
   // Ohne Ausgangsstand laesst sich nichts ausschliessen - also fragen.
   if (!baseline || attachmentState?.changed) return true;
@@ -79,7 +95,7 @@ export function eventFormChanged(panel, attachmentState) {
   return false;
 }
 
-export function confirmCalendarOverrideOrphans(count) {
+export function confirmCalendarOverrideOrphans(count: number) {
   return confirmOverModal(t('calendar.overrideOrphanConfirmTitle', { count }), {
     closeOnConfirm: false,
     detail: t('calendar.overrideOrphanConfirmDetail'),
@@ -87,7 +103,7 @@ export function confirmCalendarOverrideOrphans(count) {
   });
 }
 
-export function confirmLocalWholeSeriesEdit(event) {
+export function confirmLocalWholeSeriesEdit(event: CalendarEvent) {
   return confirmOverModal(t('calendar.editWholeSeriesOnlyTitle'), {
     closeOnConfirm: false,
     detail: t('calendar.editWholeSeriesOnlyDetail', { title: event.title }),
@@ -95,12 +111,12 @@ export function confirmLocalWholeSeriesEdit(event) {
   });
 }
 
-export function confirmLocalWholeSeriesDelete(event) {
+export function confirmLocalWholeSeriesDelete(event: CalendarEvent) {
   return confirmModal(t('calendar.deleteWholeSeriesOnlyTitle'), {
     detail: t('calendar.deleteWholeSeriesOnlyDetail', { title: event.title }),
     confirmLabel: t('calendar.deleteWholeSeriesOnlyConfirm'),
     danger: true,
-  });
+  } as Parameters<typeof confirmModal>[1]);
 }
 
 /**
@@ -109,7 +125,7 @@ export function confirmLocalWholeSeriesDelete(event) {
  * einer Einzelausnahme occurrenceErrorMessage; alles andere kommt aus
  * CASE_MESSAGES oder ist der allgemeine Satz.
  */
-export function calendarSaveErrorMessage(err) {
+export function calendarSaveErrorMessage(err: ApiErrorLike) {
   const reason = err?.data?.reason;
   if (reason === 'ATTACHMENT_CHANGE_REFUSED') return t('calendar.attachmentChangeRefused');
   if (reason === 'ATTACHMENT_UPLOAD_REFUSED') return t('calendar.attachmentUploadRefused');
@@ -123,7 +139,7 @@ export function calendarSaveErrorMessage(err) {
  * Serie gibt es nicht mehr, sein Schluessel kam nicht lesbar an, oder die
  * Folgeserie haette ab ihrem Start keinen Termin.
  */
-export function occurrenceErrorMessage(err) {
+export function occurrenceErrorMessage(err: ApiErrorLike) {
   const reason = err?.data?.reason;
   if (reason === 'invalid_recurrence_id') return t('calendar.occurrenceGoneError');
   if (reason === 'malformed_recurrence_id') return t('calendar.occurrenceMalformedError');
@@ -137,7 +153,7 @@ export function occurrenceErrorMessage(err) {
  * anderem im Haushalt, oder fuer diese Person nicht mehr sichtbar (#1909).
  * Ein Loeschen mit diesem Grund hat erreicht, was es wollte.
  */
-export function eventGone(err) {
+export function eventGone(err: ApiErrorLike) {
   return isAlreadyDeleted(err, 'calendar_event_not_found')
     || (err?.status === 404 && err?.data?.reason === 'calendar_series_not_found');
 }
@@ -161,7 +177,7 @@ export async function reloadEventsAfterGone() {
  * Reset aendert Termine, nicht den Zeitraum: reloadForView() laedt nur bei
  * geaendertem Bereich, die Ansicht holt ihre Termine deshalb selbst frisch.
  */
-export async function resetIcsEvent(ev, close) {
+export async function resetIcsEvent(ev: CalendarEvent, close: (opts?: { force?: boolean }) => Promise<unknown>) {
   try {
     const res = await api.post(`/calendar/${ev.id}/reset`, {});
     // Der Schreibvorgang ist durch - ohne force fragte der Dirty-Guard
@@ -170,11 +186,11 @@ export async function resetIcsEvent(ev, close) {
     await close({ force: true });
     if (hostedHere()) {
       await reloadAfterSave(() => reloadCalendarEventsOnly());
-      calHooks.renderView();
+      calHooks.renderView!();
       refocusAfterRender();
       // In der Detailspalte schliesst nichts, es gibt keinen Merker: der Fokus
       // stand im Menue der Spalte, das der Neuaufbau mitgenommen hat.
-      if (document.activeElement === document.body) calState._container.querySelector(AGENDA_SELECTED_ROW)?.focus();
+      if (document.activeElement === document.body) calState._container!.querySelector<HTMLElement>(AGENDA_SELECTED_ROW)?.focus();
     } else {
       await notifyAwayChanged();
     }
@@ -189,10 +205,10 @@ export async function resetIcsEvent(ev, close) {
     // Der Satz der App, nie der Text des Servers (#1909). Gibt es den
     // Termin nicht mehr, schliesst die Ansicht und der Kalender laedt nach.
     window.yuvomi?.showToast(errorSentence(err, 'calendar.saveError'), 'danger');
-    if (eventGone(err)) {
+    if (eventGone(err as ApiErrorLike)) {
       await close({ force: true });
       if (await reloadEventsAfterGone()) {
-        calHooks.renderView();
+        calHooks.renderView!();
         refocusAfterRender();
       }
     }
@@ -200,11 +216,11 @@ export async function resetIcsEvent(ev, close) {
 }
 
 /** Ein Loeschen, das schon jemand anderes erledigt hat, ist kein Fehler (#1909). */
-export async function deleteUnlessGone(request) {
+export async function deleteUnlessGone(request: () => Promise<unknown>) {
   try {
     await request();
   } catch (err) {
-    if (!eventGone(err)) throw err;
+    if (!eventGone(err as ApiErrorLike)) throw err;
   }
 }
 
@@ -222,7 +238,7 @@ export async function deleteUnlessGone(request) {
  * Serie mit so einer Regel liess sich nicht mehr bearbeiten. `localDate()`
  * ist dieselbe Umrechnung, mit der das Formular sein Startfeld fuellt.
  */
-export function seriesEndConflict(mode, event, ruleToSave, startDatetime) {
+export function seriesEndConflict(mode: 'create' | 'edit', event: CalendarEvent | null, ruleToSave: string | null, startDatetime: string) {
   const seriesTouched = mode !== 'edit'
     || ruleToSave !== (event?.recurrence_rule ?? null)
     || String(startDatetime).slice(0, 10) !== localDate(event?.start_datetime);
@@ -263,7 +279,7 @@ const RECURRING_SCOPES = [
  * Vorkommen als `recurrence_id`, und genau das tragen die Endpunkte der Wahl -
  * bei einer lokalen Serie (zonenlose Wanduhrzeit) sind beide derselbe Tag.
  */
-function renderRecurringScopeChoices(action, event, allowOccurrence = true) {
+function renderRecurringScopeChoices(action: 'save' | 'delete', event: CalendarEvent | null, allowOccurrence = true) {
   const tone = action === 'delete' ? 'btn--danger-outline' : 'btn--secondary';
   const choices = RECURRING_SCOPES.filter(([scope]) => allowOccurrence || scope !== 'this').map(([scope, key]) => `
         <button type="button" class="btn ${tone}" data-scope="${scope}">${esc(t(key))}</button>`).join('');
@@ -303,10 +319,10 @@ function renderRecurringScopeChoices(action, event, allowOccurrence = true) {
  *
  * Loest zu 'this' | 'following' | 'series' | null.
  */
-export function recurringScopeChoice({ action, event, allowOccurrence = true }) {
-  return new Promise((resolve) => {
+export function recurringScopeChoice({ action, event, allowOccurrence = true }: { action: 'save' | 'delete'; event: CalendarEvent | null; allowOccurrence?: boolean }): Promise<RecurringScope | null> {
+  return new Promise<RecurringScope | null>((resolve) => {
     let resolved = false;
-    const finish = (value) => {
+    const finish = (value: RecurringScope | null) => {
       if (resolved) return;
       resolved = true;
       closeModal({ force: true });
@@ -318,11 +334,11 @@ export function recurringScopeChoice({ action, event, allowOccurrence = true }) 
       size: 'sm',
       content: renderRecurringScopeChoices(action, event, allowOccurrence),
       onClose: () => finish(null),
-      onSave(panel) {
-        for (const button of panel.querySelectorAll('[data-scope]')) {
-          button.addEventListener('click', () => finish(button.dataset.scope));
+      onSave(panel: HTMLElement) {
+        for (const button of panel.querySelectorAll<HTMLButtonElement>('[data-scope]')) {
+          button.addEventListener('click', () => finish(button.dataset.scope as RecurringScope));
         }
-        panel.querySelector('#recurring-scope-cancel')?.addEventListener('click', () => finish(null));
+        panel.querySelector<HTMLButtonElement>('#recurring-scope-cancel')?.addEventListener('click', () => finish(null));
       },
     });
   });

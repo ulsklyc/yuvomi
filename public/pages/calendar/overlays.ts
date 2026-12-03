@@ -15,6 +15,16 @@ import { state } from './state.ts';
 import { WASTE_VISIBLE_TYPES_KEY } from './constants.ts';
 import { timeToMinutes } from './dates.ts';
 import { passesPersonFilters } from './filters-model.ts';
+import type { CalendarScheduleEntry, CalendarShiftType, CalendarUser, CalendarWasteOccurrence } from './state.ts';
+
+/** A column of an overlapping group: the lane (`colIndex`) of a block in its time column. */
+interface ColumnLayout {
+  colIndex: number;
+  totalCols: number;
+}
+
+/** A user row with the login name the owner label falls back to. */
+type CalendarOwner = CalendarUser & { username?: string | null };
 
 /**
  * Schichtplan-Eintraege tragen eine einzelne `user_id` statt `assigned_users` -
@@ -22,11 +32,11 @@ import { passesPersonFilters } from './filters-model.ts';
  * (Termine, Aufgaben) unveraendert wiederverwendet werden kann, statt eine
  * zweite Personen-Filter-Logik nur fuer den Schichtplan zu pflegen.
  */
-function scheduleAsAssignable(entry) {
+function scheduleAsAssignable(entry: CalendarScheduleEntry) {
   return { assigned_users: entry.user_id == null ? [] : [{ id: entry.user_id }] };
 }
 
-export function scheduleEntriesOnDay(date) {
+export function scheduleEntriesOnDay(date: string): CalendarScheduleEntry[] {
   return state.layerSchedule
     ? state.scheduleEntries.filter(
         (entry) => entry.date_key === date && entry.shift_type && passesPersonFilters(scheduleAsAssignable(entry))
@@ -39,14 +49,14 @@ export function scheduleEntriesOnDay(date) {
  * bei Feiertagen): Waste ist haushaltsweit, eine Abholung gehoert niemandem
  * einzeln. Allein die Ebene (layerWaste) entscheidet die Sichtbarkeit.
  */
-export function wasteOccurrencesOnDay(date) {
+export function wasteOccurrencesOnDay(date: string): CalendarWasteOccurrence[] {
   return state.layerWaste
     ? state.wasteOccurrences.filter((occ) => occ.date_key === date && passesWasteTypeFilter(occ))
     : [];
 }
 
 /** Leeres Set heisst ALLE - dieselbe Lesart wie state.people (#1063 Phase 10). */
-export function passesWasteTypeFilter(occ) {
+export function passesWasteTypeFilter(occ: CalendarWasteOccurrence): boolean {
   return state.wasteVisibleTypeIds.size === 0 || state.wasteVisibleTypeIds.has(occ.type_id);
 }
 
@@ -59,8 +69,8 @@ export function passesWasteTypeFilter(occ) {
  * sichtbar (leeres Set = alle), nur abwaehlbar wird er erst, sobald er einmal
  * ein Vorkommen im Fenster hat.
  */
-export function wasteTypeOptions() {
-  const seen = new Map();
+export function wasteTypeOptions(): Array<{ id: number; name: string | null; color: string | null }> {
+  const seen = new Map<number, { id: number; name: string | null; color: string | null }>();
   for (const occ of state.wasteOccurrences) {
     if (!seen.has(occ.type_id)) {
       seen.set(occ.type_id, { id: occ.type_id, name: occ.type_name, color: occ.type_color });
@@ -73,8 +83,8 @@ export function wasteTypeOptions() {
  * Typen sind zu diesem Zeitpunkt (Seitenaufbau) noch nicht geladen. Eine
  * inzwischen geloeschte Typ-Id im gespeicherten Set matcht schlicht kein
  * Vorkommen mehr und tut nichts. */
-export function restoreWasteTypeFilter() {
-  let stored;
+export function restoreWasteTypeFilter(): Set<number> {
+  let stored: unknown;
   try { stored = JSON.parse(localStorage.getItem(WASTE_VISIBLE_TYPES_KEY) ?? '[]'); } catch { stored = []; }
   if (!Array.isArray(stored)) return new Set();
   return new Set(stored.map(Number).filter((id) => Number.isInteger(id)));
@@ -87,15 +97,15 @@ export function persistWasteTypeFilter() {
   } catch {}
 }
 
-export function scheduleHasTimes(entry) { return Boolean(entry.shift_type?.start_time && entry.shift_type?.end_time); }
+export function scheduleHasTimes(entry: CalendarScheduleEntry): boolean { return Boolean(entry.shift_type?.start_time && entry.shift_type?.end_time); }
 
-export function scheduleOwnerName(entry) {
-  const owner = (state.userDirectory ?? state.users).find((user) => Number(user.id) === Number(entry.user_id));
+export function scheduleOwnerName(entry: CalendarScheduleEntry): string {
+  const owner = (state.userDirectory ?? state.users).find((user) => Number(user.id) === Number(entry.user_id)) as CalendarOwner | undefined;
   return owner?.display_name || owner?.username || "";
 }
 
-export function scheduleEntryLabel(entry) {
-  const shift = entry.shift_type.short_code || entry.shift_type.name;
+export function scheduleEntryLabel(entry: CalendarScheduleEntry): string {
+  const shift = entry.shift_type!.short_code || entry.shift_type!.name;
   const owner = scheduleOwnerName(entry);
   return owner ? shift + " · " + owner : shift;
 }
@@ -107,8 +117,8 @@ export function scheduleEntryLabel(entry) {
  * Jetzt „F · LJ" - wer, steht in den Initialen wie in jedem Avatar der App,
  * der volle Text im zugaenglichen Namen und im Detail beim Tipp.
  */
-function scheduleEntryShortLabel(entry) {
-  const shift = entry.shift_type.short_code || entry.shift_type.name;
+function scheduleEntryShortLabel(entry: CalendarScheduleEntry): string {
+  const shift = entry.shift_type!.short_code || entry.shift_type!.name;
   const owner = scheduleOwnerName(entry);
   return owner ? shift + " · " + initials(owner) : shift;
 }
@@ -118,20 +128,20 @@ function scheduleEntryShortLabel(entry) {
 // nachgebaut statt importiert: diese Datei haelt schon fuer jede andere
 // Schichtplan-Anzeigeformel (scheduleTimeLabel, scheduleEntryLabel, ...) eine
 // eigene, unabhaengige Kopie statt schedule.js komplett zu importieren.
-function scheduleOverlayMeta(entry) {
+function scheduleOverlayMeta(entry: CalendarScheduleEntry): string {
   const overlayFields = (entry.shift_type?.fields ?? []).filter((field) => field.show_in_overlay && entry.field_values?.[field.id]);
   return [entry.note, ...overlayFields.map((field) => `${field.name}: ${entry.field_values[field.id]}`)].filter(Boolean).join(" · ");
 }
 
-export function scheduleEntryTitle(entry) {
+export function scheduleEntryTitle(entry: CalendarScheduleEntry): string {
   const owner = scheduleOwnerName(entry);
-  const time = scheduleTimeLabel(entry.shift_type);
+  const time = scheduleTimeLabel(entry.shift_type!);
   const extra = entry.source === 'extra' ? " · " + t('schedule.extraBadgeLabel') : "";
   const overlay = scheduleOverlayMeta(entry);
-  return entry.shift_type.name + (owner ? " · " + owner : "") + (time ? " · " + time : "") + extra + (overlay ? " · " + overlay : "");
+  return entry.shift_type!.name + (owner ? " · " + owner : "") + (time ? " · " + time : "") + extra + (overlay ? " · " + overlay : "");
 }
 
-export function scheduleIsFullDayShift(entry) {
+export function scheduleIsFullDayShift(entry: CalendarScheduleEntry): boolean {
   const type = entry.shift_type;
   return Boolean(type?.start_time && type?.end_time && type.start_time === type.end_time);
 }
@@ -139,7 +149,7 @@ export function scheduleIsFullDayShift(entry) {
 // Die Schichtspanne im Zeitformat des Kalenders (timeSpanText): vorher stand
 // sie als rohe 24-Stunden-Zeichenkette mit Gedankenstrich da, auch fuer wen
 // 12 Stunden eingestellt hat. `suffix: false` im Raster, wie bei Terminen.
-export function scheduleTimeLabel(type, { suffix = true } = {}) {
+export function scheduleTimeLabel(type: CalendarShiftType, { suffix = true }: { suffix?: boolean } = {}): string {
   return shiftTimeText(type, { suffix });
 }
 
@@ -147,7 +157,7 @@ export function scheduleTimeLabel(type, { suffix = true } = {}) {
 // - dieselbe Kennzeichnung wie in schedule.js/dashboard.js, damit Bereitschaft
 // neben einer regulaeren Schicht auch in der Kalender-Ueberlagerung als
 // ZUSAETZLICH erkennbar bleibt.
-function scheduleEntryExtraBadge(entry) {
+function scheduleEntryExtraBadge(entry: CalendarScheduleEntry): string {
   return entry.source === 'extra' ? `<i data-lucide="layers" class="schedule-entry__extra-badge" aria-label="${esc(t('schedule.extraBadgeLabel'))}"></i>` : '';
 }
 
@@ -158,7 +168,7 @@ function scheduleEntryExtraBadge(entry) {
 // haelt fuer jede Schichtplan-Anzeigeformel eine eigene, unabhaengige Kopie
 // statt schedule.js komplett zu importieren) - reicht, um einen Klick auf
 // einen gerenderten Chip/Block wieder auf genau dieses Objekt zurueckzufuehren.
-function scheduleEntryMatchKey(entry) {
+function scheduleEntryMatchKey(entry: CalendarScheduleEntry): string {
   const sourceId = entry.source === 'pattern' ? (entry.pattern_day_id ?? `p${entry.pattern_id}`)
     : entry.source === 'override' ? entry.override_id : entry.extra_id;
   return [entry.date_key, entry.user_id, entry.source, sourceId].join(':');
@@ -174,8 +184,8 @@ function scheduleEntryMatchKey(entry) {
 // „F · LJ" vor der Uhrzeit; die Uhrzeit faellt weg, wo sie nicht ganz passt
 // (calendar.css, Umbruch in eine abgeschnittene zweite Zeile). Der volle
 // Text steht im zugaenglichen Namen. Die Agenda nennt die Person ausgeschrieben.
-export function renderScheduleChip(entry, className = 'allday-holiday', { showFullRange = false, clickable = false } = {}) {
-  const type = entry.shift_type;
+export function renderScheduleChip(entry: CalendarScheduleEntry, className = 'allday-holiday', { showFullRange = false, clickable = false }: { showFullRange?: boolean; clickable?: boolean } = {}): string {
+  const type = entry.shift_type!;
   const label = clickable ? scheduleEntryShortLabel(entry) : scheduleEntryLabel(entry);
   const start = type.start_time
     ? '<small class="schedule-entry__start">' + esc(showFullRange ? scheduleTimeLabel(type, { suffix: false }) : formatTime(type.start_time)) + '</small>'
@@ -203,9 +213,9 @@ const MONTH_SHIFT_MARKS = 3;
  * geladenen Zeitraums einmal: derselbe Strich, das Kuerzel, der Name. Nur
  * was die Personenwahl zeigt, nach Name sortiert; ohne Schicht keine Legende.
  */
-export function scheduleLegendHtml() {
+export function scheduleLegendHtml(): string {
   if (!state.layerSchedule) return '';
-  const types = new Map();
+  const types = new Map<string | number, CalendarShiftType>();
   for (const entry of state.scheduleEntries ?? []) {
     const type = entry.shift_type;
     if (!type || !passesPersonFilters(scheduleAsAssignable(entry))) continue;
@@ -222,11 +232,11 @@ export function scheduleLegendHtml() {
   return `<ul class="cal-shift-legend" aria-label="${esc(t('calendar.shiftLegend'))}">${items}</ul>`;
 }
 
-export function monthShiftMarksHtml(entries) {
+export function monthShiftMarksHtml(entries: CalendarScheduleEntry[]): string {
   if (!entries.length) return '';
   const shown = entries.slice(0, MONTH_SHIFT_MARKS);
   const rest = entries.length - shown.length;
-  return `<div class="month-day__shifts">${shown.map((entry) => `<span class="month-day__shift" style="--holi-color:${esc(entry.shift_type.color)}"></span>`).join('')}${rest > 0 ? `<span class="month-day__shifts-more">+${rest}</span>` : ''}</div>`;
+  return `<div class="month-day__shifts">${shown.map((entry) => `<span class="month-day__shift" style="--holi-color:${esc(entry.shift_type!.color)}"></span>`).join('')}${rest > 0 ? `<span class="month-day__shifts-more">+${rest}</span>` : ''}</div>`;
 }
 
 /**
@@ -239,14 +249,14 @@ export function monthShiftMarksHtml(entries) {
  * Musternamen-Nachschlag waere ein zusaetzlicher, hier nicht vorhandener
  * Server-Aufruf nur fuer diese eine Zeile.
  */
-function scheduleEntryOriginLabel(entry) {
+function scheduleEntryOriginLabel(entry: CalendarScheduleEntry): string {
   if (entry.source === 'pattern') return t('schedule.pattern');
   if (entry.source === 'override') return t('schedule.override');
   return t('schedule.extraBadgeLabel');
 }
 
-function renderScheduleEntryDetailContent(entry) {
-  const type = entry.shift_type;
+function renderScheduleEntryDetailContent(entry: CalendarScheduleEntry): string {
+  const type = entry.shift_type!;
   const label = esc(shiftTypeLabel(type));
   const time = esc(scheduleTimeLabel(type));
   const owner = scheduleOwnerName(entry);
@@ -264,11 +274,11 @@ function renderScheduleEntryDetailContent(entry) {
     + '</dl></div>';
 }
 
-export function findScheduleEntryByKey(key) {
+export function findScheduleEntryByKey(key: string): CalendarScheduleEntry | undefined {
   return state.scheduleEntries.find((entry) => scheduleEntryMatchKey(entry) === key);
 }
 
-export function openScheduleEntryDetailModal(entry) {
+export function openScheduleEntryDetailModal(entry: CalendarScheduleEntry): void {
   openSharedModal({ title: t('schedule.entryDetailTitle'), size: 'sm', content: renderScheduleEntryDetailContent(entry), dirtyGuard: false });
 }
 
@@ -282,7 +292,7 @@ export function openScheduleEntryDetailModal(entry) {
  * Dashboard-Kachel (renderWasteWidget, pages/dashboard.js), damit dieselbe
  * Herkunft ueberall gleich aussieht.
  */
-export function renderWasteChip(occurrence, { className = 'allday-holiday', icon = true, interactive = false } = {}) {
+export function renderWasteChip(occurrence: CalendarWasteOccurrence, { className = 'allday-holiday', icon = true, interactive = false }: { className?: string; icon?: boolean; interactive?: boolean } = {}): string {
   const color = occurrence.type_color || '';
   const movedOriginal = occurrence.moved
     ? occurrence.origins?.find((o) => o.kind === 'schedule' && o.original_date)?.original_date
@@ -311,7 +321,7 @@ export function renderWasteChip(occurrence, { className = 'allday-holiday', icon
 /** Ein Klick/Enter auf eine Waste-Bar fuehrt direkt in die Waste-Seite, nie in
  *  den Termin-Editor - derselbe Mechanismus wie ein
  *  Haushaltshilfe-Besuch aus openEventDetail() heraus. */
-export function navigateToWasteOccurrence(deepLink) {
+export function navigateToWasteOccurrence(deepLink: string): void {
   window.yuvomi.navigate(`/waste${deepLink}`);
 }
 
@@ -322,8 +332,8 @@ export function navigateToWasteOccurrence(deepLink) {
  * damit layoutScheduleBlocks() dieselbe Zeitspanne fuer die Ueberlappungs-Logik
  * kennt wie die Darstellung selbst.
  */
-export function scheduleBlockTimeRange(entry) {
-  const type = entry.shift_type;
+export function scheduleBlockTimeRange(entry: CalendarScheduleEntry): { start: number; end: number } {
+  const type = entry.shift_type!;
   const start = timeToMinutes(type.start_time);
   const end = timeToMinutes(type.end_time);
   const duration = Math.max((end > start ? end : 24 * 60) - start, 30);
@@ -347,8 +357,8 @@ export function scheduleBlockTimeRange(entry) {
  * Das Band ist selbst die Schaltflaeche (frueher `pointer-events: none` mit
  * klickbarem Text: der Vollblock nahm sonst der ganzen Spalte das Anlegen).
  */
-export function renderScheduleTimeBlock(entry, layout = null) {
-  const type = entry.shift_type;
+export function renderScheduleTimeBlock(entry: CalendarScheduleEntry, layout: ColumnLayout | null = null): string {
+  const type = entry.shift_type!;
   const { start, end } = scheduleBlockTimeRange(entry);
   const lane = layout?.colIndex ?? 0;
   return `<div class="schedule-time-block" style="top:${hourOffset(start)};height:calc(${hourOffset(end - start)} - 2px);--band-lane:${lane};--ev-color:${esc(type.color)}" title="${esc(scheduleEntryTitle(entry))}" role="button" tabindex="0" aria-label="${esc(scheduleEntryTitle(entry))}" data-action="view-schedule-entry" data-schedule-key="${esc(scheduleEntryMatchKey(entry))}"><span class="schedule-time-block__title" aria-hidden="true">${esc(scheduleEntryShortLabel(entry))}${scheduleEntryExtraBadge(entry)}</span></div>`;
@@ -359,7 +369,7 @@ export function renderScheduleTimeBlock(entry, layout = null) {
  * Schichten, die seine Zeit beruehren. Ein Termin ausserhalb jeder Schicht
  * behaelt die volle Spalte (E5: „Termine behalten die volle Spalte").
  */
-export function scheduleBandLanes(range, blocks, layout) {
+export function scheduleBandLanes(range: { start: number; end: number }, blocks: CalendarScheduleEntry[], layout: Map<CalendarScheduleEntry, ColumnLayout> | null): number {
   let lanes = 0;
   for (const entry of blocks) {
     const band = scheduleBlockTimeRange(entry);
@@ -369,7 +379,7 @@ export function scheduleBandLanes(range, blocks, layout) {
 }
 
 /** Die Zahl der Baender vor einem Termin als Inline-Variable (0 = keine). */
-export function bandInsetStyle(lanes) {
+export function bandInsetStyle(lanes: number): string {
   return lanes ? `--band-lanes:${lanes};` : '';
 }
 
@@ -379,7 +389,7 @@ export function bandInsetStyle(lanes) {
  * aus `--band-lanes`). `start`/`total`: die Aussenraender der Ansicht
  * (Woche 2/4px, Tag 4/14px).
  */
-export function bandedEventBox(layout, start, total) {
+export function bandedEventBox(layout: ColumnLayout | null, start: number, total: number): { left: string; width: string } {
   const cols = layout?.totalCols ?? 1;
   const idx = layout?.colIndex ?? 0;
   return {

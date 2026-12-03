@@ -7,6 +7,7 @@ import { t, formatDayMonth, formatMonthYear } from '/i18n.js';
 import { syncPeriodReset } from '/utils/period-stepper.js';
 import { dateText } from '/utils/date-format.js';
 import { calHooks, calState, state } from './state.ts';
+import type { CalendarView } from './state.ts';
 import { MOBILE_MEDIA_QUERY, MONTH_NAMES, VIEW_LABELS } from './constants.ts';
 import { addDays, dayHeadingText, getAgendaRange, isMonthSplit, mobileWeekDays, syncPeriodArrows, visibleDayRange } from './dates.ts';
 import { reloadForView } from './data.ts';
@@ -21,25 +22,25 @@ import { reloadForView } from './data.ts';
  * Ende der Zeitraum-Zeile, die dafuer den Reset auf den Wert legt
  * (calendar.css). Der Name bleibt "Ansicht: Woche".
  */
-export function viewMenuLabel(current = state.view) {
+export function viewMenuLabel(current: CalendarView = state.view): string {
   return `${t('calendar.viewSwitcher')}: ${VIEW_LABELS()[current] ?? ''}`;
 }
 
 /** Den Haken im Ansichtsmenue der aktuellen Ansicht nachziehen. */
-function syncViewMenu(root = calState._container) {
-  for (const item of root?.querySelectorAll?.('[data-cal-view]') ?? []) {
+function syncViewMenu(root: ParentNode | null | undefined = calState._container): void {
+  for (const item of root?.querySelectorAll?.<HTMLElement>('[data-cal-view]') ?? []) {
     const on = item.dataset.calView === state.view;
     item.setAttribute('aria-checked', String(on));
-    item.querySelector('.popover-menu__item-check')?.classList.toggle('popover-menu__item-check--hidden', !on);
+    item.querySelector<HTMLElement>('.popover-menu__item-check')?.classList.toggle('popover-menu__item-check--hidden', !on);
   }
   // Der Ausloeser zieht Wort und Namen nach; sein Zeichen bleibt stehen.
-  const trigger = root?.querySelector?.('#cal-views-menu');
+  const trigger = root?.querySelector?.<HTMLElement>('#cal-views-menu');
   if (!trigger || trigger.dataset.view === state.view) return;
   trigger.dataset.view = state.view;
   const label = viewMenuLabel(state.view);
   trigger.setAttribute('aria-label', label);
   trigger.setAttribute('title', label);
-  const word = trigger.querySelector('.cal-toolbar__view-menu-label');
+  const word = trigger.querySelector<HTMLElement>('.cal-toolbar__view-menu-label');
   if (word) word.textContent = VIEW_LABELS()[state.view] ?? '';
 }
 
@@ -79,17 +80,17 @@ export const ONE_ROW_MEDIA = '(min-width: 1024px)';
  */
 export function periodLabelFallbacks() {
   const year = state.today.slice(0, 4);
-  if (state.view === 'day') return [dayHeadingText(state.cursor, { year: true })];
+  if (state.view === 'day') return [dayHeadingText(state.cursor!, { year: true })];
   const span = state.view === 'agenda'
-    ? getAgendaRange(state.cursor)
+    ? getAgendaRange(state.cursor!)
     : state.view === 'week' && window.matchMedia(MOBILE_MEDIA_QUERY).matches
-      ? { from: mobileWeekDays(state.cursor)[0], to: mobileWeekDays(state.cursor)[2] }
+      ? { from: mobileWeekDays(state.cursor!)[0], to: mobileWeekDays(state.cursor!)[2] }
       : null;
   if (!span || span.from.slice(0, 4) !== year || span.to.slice(0, 4) !== year) return [];
   return [t('calendar.dayRangeLabel', { from: formatDayMonth(span.from), to: formatDayMonth(span.to) })];
 }
 
-export function fitPeriodLabel(lbl) {
+export function fitPeriodLabel(lbl: HTMLElement): void {
   // ERST FRAGEN, OB ES EINE KUERZERE FASSUNG GIBT, DANN MESSEN (R22-F, F1
   // Punkt 5). Die Messung erzwingt mitten im Aufbau ein Layout (4x CPU je
   // 5-6 ms, beim Seitenwechsel zweimal); Monat und Desktop-Woche haben gar
@@ -110,15 +111,15 @@ export function fitPeriodLabel(lbl) {
  * ein eigenes Wort ist (Monat, Kalenderwoche; im Koreanischen und Japanischen
  * samt Jahreszeichen). In einem Datum („21.10.2026") bleibt es Teil des Datums.
  */
-export function periodTitleParts(text, year) {
+export function periodTitleParts(text: string, year: string): { before: string; year: string; after: string } | null {
   const m = new RegExp(`(^|\\s)(${year}(?:[年년]|(?!\\d)))`).exec(text ?? '');
   if (!m) return null;
   const start = m.index + m[1].length;
   return { before: text.slice(0, start), year: m[2], after: text.slice(start + m[2].length) };
 }
 
-function setPeriodTitle(lbl, text) {
-  const parts = periodTitleParts(text, state.cursor.slice(0, 4));
+function setPeriodTitle(lbl: HTMLElement, text: string): void {
+  const parts = periodTitleParts(text, state.cursor!.slice(0, 4));
   if (!parts || typeof lbl.replaceChildren !== 'function') {
     lbl.textContent = text;
     return;
@@ -129,23 +130,23 @@ function setPeriodTitle(lbl, text) {
   lbl.replaceChildren(parts.before, year, parts.after);
 }
 
-function periodTitleCandidates(year) {
+function periodTitleCandidates(year: number): string[] | null {
   if (state.view === 'month') return Array.from({ length: 12 }, (_, i) => formatMonthYear(year, i + 1));
   if (state.view === 'week') return MONTH_NAMES().map((month) => t('calendar.weekNumberLabel', { week: 52, month, year }));
   if (state.view === 'day') {
-    return Array.from({ length: 7 }, (_, i) => dayHeadingText(addDays(state.cursor, i), { long: true, year: true }));
+    return Array.from({ length: 7 }, (_, i) => dayHeadingText(addDays(state.cursor!, i), { long: true, year: true }));
   }
   return null;
 }
 
-function syncPeriodTitleWidth(lbl) {
+function syncPeriodTitleWidth(lbl: HTMLElement): void {
   // Ohne Layout (Testumgebung, verborgen) gibt es nichts zu messen.
   if (!lbl.style) return;
   if (!window.matchMedia?.(ONE_ROW_MEDIA).matches || !lbl.isConnected) {
     lbl.style.removeProperty('--period-title-min');
     return;
   }
-  const year = Number(state.cursor.slice(0, 4));
+  const year = Number(state.cursor!.slice(0, 4));
   const key = `${state.view}|${document.documentElement.lang}|${year}`;
   if (calState.periodTitleMeasure.key !== key) {
     const texts = periodTitleCandidates(year);
@@ -168,10 +169,10 @@ function syncPeriodTitleWidth(lbl) {
   else lbl.style.removeProperty('--period-title-min');
 }
 
-export function updateLabel() {
-  const lbl = calState._container.querySelector('#cal-label');
+export function updateLabel(): void {
+  const lbl = calState._container!.querySelector<HTMLElement>('#cal-label');
   if (!lbl) return;
-  const d    = new Date(state.cursor + 'T00:00:00');
+  const d    = new Date(state.cursor! + 'T00:00:00');
   const year = d.getFullYear();
   const mon  = MONTH_NAMES()[d.getMonth()];
 
@@ -183,14 +184,14 @@ export function updateLabel() {
     // ein "KW 30"-Label würde dann einen Bereich behaupten, der nicht zu sehen
     // ist (Audit A1-19). Das Label nennt stattdessen den sichtbaren Bereich.
     setPeriodTitle(lbl, window.matchMedia(MOBILE_MEDIA_QUERY).matches
-      ? t('calendar.dayRangeLabel', { from: formatDayMonth(mobileWeekDays(state.cursor)[0]), to: dateText(mobileWeekDays(state.cursor)[2], { year: true }) })
-      : t('calendar.weekNumberLabel', { week: getWeekNumber(state.cursor), month: mon, year }));
+      ? t('calendar.dayRangeLabel', { from: formatDayMonth(mobileWeekDays(state.cursor!)[0]), to: dateText(mobileWeekDays(state.cursor!)[2], { year: true }) })
+      : t('calendar.weekNumberLabel', { week: getWeekNumber(state.cursor!), month: mon, year }));
   }
   // Mobil der kurze Wochentag: „Donnerstag, 24.09.2026" brauchte 186px und
   // lief damit ueber die feste Breite des Labels hinaus - der Weiter-Pfeil
   // stand in der Tagesansicht 30px weiter rechts als in den drei anderen
   // (Critique 2026-09-24). „Do, 24.09.2026" traegt dieselbe Auskunft.
-  if (state.view === 'day')    lbl.textContent = dayHeadingText(state.cursor, { long: !window.matchMedia(MOBILE_MEDIA_QUERY).matches, year: true });
+  if (state.view === 'day')    lbl.textContent = dayHeadingText(state.cursor!, { long: !window.matchMedia(MOBILE_MEDIA_QUERY).matches, year: true });
   // DIE AGENDA NENNT IHRE SPANNE, nicht nur ihren Anfang. „Ab 24.09.2026"
   // sagte nicht, wie weit die Liste reicht, und „Weiter" sprang dann still
   // auf „Ab 24.10.2026" (Critique 2026-09-24). Die Spanne ist die, die
@@ -225,13 +226,13 @@ export function updateLabel() {
  * inaktiver Tab, der auf dasselbe Panel zeigt, waere die Zusage, dass es
  * SEINEN Inhalt enthaelt - und die ist falsch.
  */
-function syncViewPanel() {
-  const body = calState._container?.querySelector('#cal-body');
+function syncViewPanel(): void {
+  const body = calState._container?.querySelector<HTMLElement>('#cal-body');
   if (!body) return;
   body.setAttribute('role', 'tabpanel');
   body.setAttribute('aria-labelledby', `cal-view-tab-${state.view}`);
 
-  for (const btn of calState._container.querySelectorAll('.cal-toolbar__view-btn')) {
+  for (const btn of calState._container!.querySelectorAll<HTMLElement>('.cal-toolbar__view-btn')) {
     if (btn.dataset.tabId === state.view) btn.setAttribute('aria-controls', 'cal-body');
     else btn.removeAttribute('aria-controls');
   }
@@ -277,11 +278,11 @@ function syncViewPanel() {
  * stand heute nicht mehr auf dem Schirm, lag aber in der Woche - der Reset
  * blieb inert, und es gab keinen Weg zurueck zu heute.
  */
-export function syncTodayButton(root = calState._container) {
+export function syncTodayButton(root: ParentNode | null | undefined = calState._container): void {
   const btn = root?.querySelector('#cal-today');
   if (!btn) return;
   // Dieselbe Telefonbreite, die renderWeekView das 3-Tage-Fenster zeichnen laesst.
-  const { from, to } = visibleDayRange(state.view, state.cursor, state.weekStart, { mobile: isMonthSplit() });
+  const { from, to } = visibleDayRange(state.view, state.cursor!, state.weekStart, { mobile: isMonthSplit() });
   // In der Tagesansicht und im geteilten Monat ist „heute" ein TAG, nicht der
   // Zeitraum: steht die Auswahl auf einem anderen Tag, führt der Reset zu heute
   // zurück und bleibt sichtbar.
@@ -292,15 +293,16 @@ export function syncTodayButton(root = calState._container) {
   syncPeriodReset(root, { reset: '#cal-today', isCurrent, prev: '#cal-prev', next: '#cal-next' });
 }
 
-function getWeekNumber(dateStr) {
+function getWeekNumber(dateStr: string): number {
   // ISO-8601: Woche 1 enthält den ersten Donnerstag des Jahres; Wochen beginnen
   // montags. Verhindert die Off-by-one-Abweichung des naiven Jan-1-Ansatzes an
   // Jahresgrenzen.
   const d = new Date(dateStr + 'T00:00:00');
-  const target = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()));
+  // The checker types a Date as an object: both dates carry a type-only cast on their declaration.
+  const target = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate())) as Date & number;
   const dayNr = (target.getUTCDay() + 6) % 7; // Mo=0 … So=6
   target.setUTCDate(target.getUTCDate() - dayNr + 3); // Donnerstag dieser Woche
-  const firstThursday = new Date(Date.UTC(target.getUTCFullYear(), 0, 4));
+  const firstThursday = new Date(Date.UTC(target.getUTCFullYear(), 0, 4)) as Date & number;
   const firstDayNr = (firstThursday.getUTCDay() + 6) % 7;
   firstThursday.setUTCDate(firstThursday.getUTCDate() - firstDayNr + 3);
   return 1 + Math.round((target - firstThursday) / (7 * 86400000));
@@ -320,11 +322,11 @@ function getWeekNumber(dateStr) {
  * genau das ist gemeint. Gespeichert wird die Ansicht nur dort, wo der Nutzer
  * sie WAEHLT: im `onChange` der Tablist.
  */
-export async function switchToDayView(date) {
+export async function switchToDayView(date: string): Promise<void> {
   state.cursor = date;
   state.view = 'day';
-  calState.viewTabs?.sync('day');
+  calState.viewTabs?.sync!('day');
   await reloadForView();
   updateLabel();
-  calHooks.renderView();
+  calHooks.renderView!();
 }

@@ -17,14 +17,17 @@ import { maxUploadBytes, maxUploadMb } from '/utils/upload-limit.js';
 import { isGone } from '/utils/friendly-error.js';
 import { reloadAfterSave } from '/utils/reload-after-save.js';
 import { calHooks, state } from './state.ts';
+import type { CalendarEvent } from './state.ts';
 import { colorToSave, mayChangeEvent, readOnly } from './constants.ts';
 import { readFileAsDataUrl } from './dates.ts';
 import { includesSeries, loadLocalCalendars, reloadCalendarEventsOnly } from './data.ts';
 import { eventEndFromForm, eventStartFromForm, eventTimesUntouched, keepsStoredInstant, occurrenceReminderOffsets, reminderList, reminderRowFromReminder, reminderRowsFromForm, reminderRowsUnchanged, reminderTimesFromRows } from './reminders.ts';
+import type { CalendarReminder, ReminderEvent } from './reminders.ts';
 import { populateLocalCalendarSelect, syncLocalCalendarUploadHint } from './sync-targets.ts';
 import { calendarSaveErrorMessage, confirmCalendarOverrideOrphans, confirmLocalWholeSeriesEdit, eventFormChanged, eventGone, hostedHere, notifyAwayChanged, recurringScopeChoice, reloadEventsAfterGone, seriesEndConflict } from './series-scope.ts';
+import type { ApiErrorLike, AttachmentState, RecurringScope } from './series-scope.ts';
 
-export async function saveEvent(overlay, mode, event, existingReminder = null, attachmentState = null) {
+export async function saveEvent(overlay: HTMLElement, mode: 'create' | 'edit', event: ReminderEvent | null, existingReminder: CalendarReminder | CalendarReminder[] | null = null, attachmentState: AttachmentState | null = null) {
   // Dasselbe wie in handleFormSubmit der Aufgabenseite: das Formular steht bei
   // `calendar: read` nicht offen, aber ein Dialog kann es gewesen sein, als die
   // Rechte wechselten.
@@ -36,27 +39,27 @@ export async function saveEvent(overlay, mode, event, existingReminder = null, a
   // Rueckfrage ueber dem Formular gibt denselben Dialog zurueck.
   const dialog = captureModalContext();
   const eventId = event?.id;
-  const saveBtn = overlay.querySelector('#modal-save');
-  const title   = overlay.querySelector('#modal-title').value.trim();
+  const saveBtn = overlay.querySelector<HTMLButtonElement>('#modal-save')!;
+  const title   = overlay.querySelector<HTMLInputElement>('#modal-title')!.value.trim();
 
   // Alle Feldfehler auf einmal, Fokus aufs erste im Bild (Critique R19). Bis
   // hierher brach die Pruefung beim ersten ab - ein fehlender Titel verdeckte
   // eine ungueltige Zeit bis zum naechsten Klick. Was aufeinander aufbaut
   // (Ende vor Beginn braucht gueltige Daten), wird erst gefragt, wenn die
   // Grundlage steht.
-  const fieldErrors = [];
+  const fieldErrors: Array<[Element | null | undefined, string]> = [];
   if (!title) {
     // Fehler am Ort des Geschehens statt als Toast unten links (Critique P1):
     // Meldung unterm Feld, Fehler-Rahmen, Fokus + Scroll aufs Feld.
     fieldErrors.push([overlay.querySelector('#modal-title'), t('calendar.titleRequired')]);
   }
 
-  const allday  = overlay.querySelector('#modal-allday').checked;
-  const color   = colorToSave(overlay.querySelector('.color-swatch--active')?.dataset.color, event);
-  const icon    = eventIconName(overlay.querySelector('#modal-icon')?.value);
-  const location    = overlay.querySelector('#modal-location').value.trim() || null;
+  const allday  = overlay.querySelector<HTMLInputElement>('#modal-allday')!.checked;
+  const color   = colorToSave(overlay.querySelector<HTMLElement>('.color-swatch--active')?.dataset.color, event);
+  const icon    = eventIconName(overlay.querySelector<HTMLInputElement>('#modal-icon')?.value);
+  const location    = overlay.querySelector<HTMLInputElement>('#modal-location')!.value.trim() || null;
   const assigned_to = getSelectedUserIds(overlay, 'cal_assigned');
-  const description = overlay.querySelector('#modal-description').value.trim() || null;
+  const description = overlay.querySelector<HTMLTextAreaElement>('#modal-description')!.value.trim() || null;
 
   let start_datetime, end_datetime;
   let timeInvalid = false;
@@ -65,9 +68,9 @@ export async function saveEvent(overlay, mode, event, existingReminder = null, a
     start_datetime = eventStartFromForm(overlay);
     end_datetime   = eventEndFromForm(overlay);
   } else {
-    const stRaw = overlay.querySelector('#modal-start-time').value;
+    const stRaw = overlay.querySelector<HTMLInputElement>('#modal-start-time')!.value;
     const st = parseTimeInput(stRaw);
-    const etRaw = overlay.querySelector('#modal-end-time').value;
+    const etRaw = overlay.querySelector<HTMLInputElement>('#modal-end-time')!.value;
     const et = parseTimeInput(etRaw);
     if (stRaw && !st) fieldErrors.push([overlay.querySelector('#modal-start-time'), t('calendar.invalidDate')]);
     if (etRaw && !et) fieldErrors.push([overlay.querySelector('#modal-end-time'), t('calendar.invalidDate')]);
@@ -81,7 +84,7 @@ export async function saveEvent(overlay, mode, event, existingReminder = null, a
   const visibleDateFields = allday
     ? ['#modal-allday-start', '#modal-allday-end']
     : ['#modal-start-date', '#modal-end-date'];
-  const invalidDateFields = visibleDateFields.filter((selector) => !isDateInputValid(overlay.querySelector(selector)?.value));
+  const invalidDateFields = visibleDateFields.filter((selector) => !isDateInputValid(overlay.querySelector<HTMLInputElement>(selector)?.value));
   for (const selector of invalidDateFields) fieldErrors.push([overlay.querySelector(selector), t('calendar.invalidDate')]);
   if (!start_datetime && !invalidDateFields.length) {
     fieldErrors.push([overlay.querySelector(visibleDateFields[0]), t('calendar.invalidDate')]);
@@ -94,7 +97,7 @@ export async function saveEvent(overlay, mode, event, existingReminder = null, a
     const endsOnEarlierDay = String(end_datetime).slice(0, 10) < String(start_datetime).slice(0, 10);
     const endField = (allday ? overlay.querySelector('#modal-allday-end') : null)
       ?? (endsOnEarlierDay ? overlay.querySelector('#modal-end-date') : null)
-      ?? (overlay.querySelector('#modal-end-time')?.value ? overlay.querySelector('#modal-end-time') : null)
+      ?? (overlay.querySelector<HTMLInputElement>('#modal-end-time')?.value ? overlay.querySelector('#modal-end-time') : null)
       ?? overlay.querySelector('#modal-end-date');
     fieldErrors.push([endField, t('calendar.endBeforeStart')]);
   }
@@ -113,7 +116,7 @@ export async function saveEvent(overlay, mode, event, existingReminder = null, a
   // Ein Anhang ueber der Grenze ist kein Fehlschlag des Speicherns, sondern
   // eine Eingabe, die nicht durchgeht: Satz und Abbruch VOR jeder Rueckfrage
   // und Anfrage. Im try geworfen, ueberschrieb ihn das allgemeine catch.
-  const attachmentFile = overlay.querySelector('#modal-attachment')?.files?.[0];
+  const attachmentFile = overlay.querySelector<HTMLInputElement>('#modal-attachment')?.files?.[0];
   if (attachmentFile && attachmentFile.size > maxUploadBytes()) {
     window.yuvomi?.showToast(t('calendar.attachmentTooLarge', { size: maxUploadMb() }), 'danger');
     return;
@@ -121,7 +124,7 @@ export async function saveEvent(overlay, mode, event, existingReminder = null, a
 
   if (mode === 'edit'
       && requiresWholeSeriesConfirmation(event)
-      && !await confirmLocalWholeSeriesEdit(event)) return;
+      && !await confirmLocalWholeSeriesEdit(event!)) return;
 
   // WOFUER DIE AENDERUNG GILT, FRAGT ERST DAS SPEICHERN (#1284). Bis dahin
   // stand „Gilt für" als Auswahl unter den Wiederholungsfeldern, vorbelegt mit
@@ -132,15 +135,15 @@ export async function saveEvent(overlay, mode, event, existingReminder = null, a
   // Keine Frage, wo es keine gibt: ohne Aenderung schliesst das Speichern nur.
   // Einzeltermine und Serien aus anderen Kalendern kommen hier nie an - sie
   // speichern wie bisher die ganze Reihe.
-  let occurrenceScope = 'series';
+  let occurrenceScope: RecurringScope = 'series';
   if (mode === 'edit' && isLocalRecurringSeries(event) && canEditCalendarOccurrence(event)) {
     if (!eventFormChanged(overlay, attachmentState)) {
       closeModal({ force: true, context: dialog });
       return;
     }
-    const localSelect = overlay.querySelector('#event-local-calendar');
+    const localSelect = overlay.querySelector<HTMLSelectElement>('#event-local-calendar');
     const calendarChanged = localSelect && !localSelect.disabled
-      && Number(localSelect.value) !== Number(event.local_calendar_id);
+      && Number(localSelect.value) !== Number(event!.local_calendar_id);
     const choice = await askOverModal(() => recurringScopeChoice({ action: 'save', event, allowOccurrence: !calendarChanged }));
     if (!choice) return;
     occurrenceScope = choice;
@@ -168,7 +171,7 @@ export async function saveEvent(overlay, mode, event, existingReminder = null, a
     }
 
     // Extract sync target (unified Google + CalDAV + Outlook picker)
-    const syncTargetValue = overlay.querySelector('#event-sync-target')?.value || '';
+    const syncTargetValue = overlay.querySelector<HTMLSelectElement>('#event-sync-target')?.value || '';
     let target_google_calendar_id = null;
     let target_caldav_account_id = null;
     let target_caldav_calendar_url = null;
@@ -191,14 +194,14 @@ export async function saveEvent(overlay, mode, event, existingReminder = null, a
       }
     }
 
-    const body = {
+    const body: Record<string, unknown> = {
       title, description, start_datetime, end_datetime,
       all_day: !!allday,
       location, color, icon, assigned_to,
       local_calendar_id: (target_google_calendar_id || target_caldav_account_id) ? undefined
-        : Number(overlay.querySelector('#event-local-calendar')?.value) || undefined,
-      visibility: overlay.querySelector('#modal-visibility')?.value || 'all',
-      countdown: !!overlay.querySelector('#modal-countdown')?.checked,
+        : Number(overlay.querySelector<HTMLSelectElement>('#event-local-calendar')?.value) || undefined,
+      visibility: overlay.querySelector<HTMLSelectElement>('#modal-visibility')?.value || 'all',
+      countdown: !!overlay.querySelector<HTMLInputElement>('#modal-countdown')?.checked,
       recurrence_rule: rrule.recurrence_rule,
       target_google_calendar_id,
       target_caldav_account_id,
@@ -229,11 +232,11 @@ export async function saveEvent(overlay, mode, event, existingReminder = null, a
     // Start, an dem die Erinnerungs-Offsets ausgerichtet werden. Für „ganze Serie"
     // wird das auf den (evtl. verschobenen) Master-Start umgestellt (#532).
     let reminderBaseStart = start_datetime;
-    let untouchedReminders = null;
+    let untouchedReminders: { anchorStart: string; storedAts: Array<string | null> } | null = null;
     // Serien-Scopes ändern die Expansion (Split/EXDATE): danach den sichtbaren
     // Bereich neu laden, damit der Server korrekt expandiert (#532).
     let reloadAfter = false;
-    let createdSeries = null;
+    let createdSeries: CalendarEvent | null = null;
 
     if (mode === 'create') {
       const res = await api.post('/calendar', body);
@@ -302,7 +305,7 @@ export async function saveEvent(overlay, mode, event, existingReminder = null, a
           const target = calendarOccurrenceMutationTarget(event, 'series');
           const master  = (await api.get(target.path)).data;
           const allDay  = !!body.all_day;
-          const newStart = shiftSeriesStart(master.start_datetime, event.start_datetime, start_datetime, allDay);
+          const newStart = shiftSeriesStart(master.start_datetime, event!.start_datetime, start_datetime, allDay);
           const newEnd   = shiftEndForStart(newStart, start_datetime, end_datetime, allDay);
           seriesBody = { ...body, start_datetime: newStart, end_datetime: newEnd };
           savePath = target.path;
@@ -323,9 +326,9 @@ export async function saveEvent(overlay, mode, event, existingReminder = null, a
           delete seriesBody.end_datetime;
           // Damit bleibt auch der Serienbeginn, wie er ist: eine unveraenderte
           // Erinnerung darf nicht auf das geoeffnete Vorkommen rutschen.
-          if (event.reminder_anchor_start) {
+          if (event!.reminder_anchor_start) {
             untouchedReminders = {
-              anchorStart: event.reminder_anchor_start,
+              anchorStart: event!.reminder_anchor_start,
               storedAts: reminderList(existingReminder).map((reminder) => naiveUtc(reminder.remind_at)),
             };
           }
@@ -372,7 +375,7 @@ export async function saveEvent(overlay, mode, event, existingReminder = null, a
       // die neue Serie nicht. Dann steht sie wie vor dem Neuladen als
       // Stammzeile an ihrem Beginn - lieber dort als gar nicht, bis die
       // naechste Navigation die Vorkommen holt.
-      if (createdSeries && !reload.fresh && !includesSeries(state.events, createdSeries.id)) {
+      if (createdSeries && !(reload as { fresh: boolean }).fresh && !includesSeries(state.events, createdSeries.id)) {
         state.events.push(createdSeries);
       }
     }
@@ -384,29 +387,29 @@ export async function saveEvent(overlay, mode, event, existingReminder = null, a
     state.events.sort((a, b) => String(a.start_datetime).localeCompare(String(b.start_datetime)));
 
     closeModal({ force: true, context: dialog });
-    if (hosted) calHooks.renderView();
+    if (hosted) calHooks.renderView!();
     else await notifyAwayChanged();
     window.yuvomi?.showToast(mode === 'create' ? t('calendar.createdToast') : t('calendar.savedToast'), 'success');
   } catch (err) {
     // Server-Validierungsmeldung bevorzugen, sonst lokalisierter Fallback; der
     // rohe err.message-Text (Netzwerk/JS) wird nie gezeigt. Das Modal bleibt offen
     // und der Button reaktiviert - die Eingaben des Nutzers bleiben erhalten.
-    window.yuvomi?.showToast(calendarSaveErrorMessage(err), 'danger');
+    window.yuvomi?.showToast(calendarSaveErrorMessage(err as ApiErrorLike), 'danger');
     saveBtn.disabled    = false;
     saveBtn.textContent = mode === 'edit' ? t('common.save') : t('common.add');
-    if (eventGone(err)) {
+    if (eventGone(err as ApiErrorLike)) {
       // Den Termin gibt es nicht mehr: nichts mehr zu speichern, der Dialog
       // schliesst, und der Kalender zeigt den aktuellen Stand (#1909).
       closeModal({ force: true, context: dialog });
       if (await reloadEventsAfterGone()) {
-        calHooks.renderView();
+        calHooks.renderView!();
         refocusAfterRender();
       }
-    } else if (isGone(err) && err.data.reason === 'calendar_selected_calendar_not_found') {
+    } else if (isGone(err) && (err as ApiErrorLike).data!.reason === 'calendar_selected_calendar_not_found') {
       // Der gewaehlte Kalender wurde inzwischen geloescht: der Dialog bleibt
       // mit allen Eingaben offen und bietet die aktuellen Kalender an.
       await loadLocalCalendars();
-      populateLocalCalendarSelect(overlay.querySelector('#event-local-calendar'), event);
+      populateLocalCalendarSelect(overlay.querySelector<HTMLSelectElement>('#event-local-calendar'), event);
       syncLocalCalendarUploadHint(overlay);
     }
   }

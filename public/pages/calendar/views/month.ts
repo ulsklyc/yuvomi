@@ -8,6 +8,7 @@ import { esc } from '/utils/html.js';
 import { weekdayOrder, isWeekendKey } from '/shared/date.js';
 import { getReadableTextColor } from '/utils/color.js';
 import { calHooks, calState, state } from '../state.ts';
+import type { CalendarEvent, CalendarHoliday, CalendarScheduleEntry, CalendarTask, CalendarWasteOccurrence } from '../state.ts';
 import { DAY_NAMES_LONG, DAY_NAMES_SHORT } from '../constants.ts';
 import { chipAssigneeTitleSuffix, eventSurfaceStyle } from '../colors.ts';
 import { addDays, dayHeadingText, eventGlyphsHtml, isMonthSplit, isProviderCancelled, monthDayTapAction, monthGridSpan } from '../dates.ts';
@@ -22,6 +23,7 @@ import { announceMonthDay, focusFirstDayEntry, focusMonthCell, monthGridKeyTarge
 import { closeCalendarSearch } from '../search.ts';
 import { MONTH_DAY_MAX_CHIPS, scheduleMonthFit } from './month-fit.ts';
 import { monthListHtml, renderMonthList, syncMonthCollapse, wireMonthList } from './month-list.ts';
+import type { GridBandSegment } from './time-grid.ts';
 
 // --------------------------------------------------------
 // Monatsansicht
@@ -46,9 +48,9 @@ import { monthListHtml, renderMonthList, syncMonthCollapse, wireMonthList } from
  * einen Tag öffnet ihn. Welche Fassung gilt, entscheidet die Breite beim
  * Zeichnen; ein Drehen über die Schwelle zeichnet neu (`_monthSplitQuery`).
  */
-export function renderMonthView(container) {
+export function renderMonthView(container: HTMLElement) {
   const split = isMonthSplit();
-  const { from, weeks } = monthGridSpan(state.cursor);
+  const { from, weeks } = monthGridSpan(state.cursor!);
   const month = new Date(state.cursor + 'T00:00:00').getMonth();
 
   const days = Array.from({ length: weeks * 7 }, (_, i) => {
@@ -94,17 +96,17 @@ export function renderMonthView(container) {
     ${split ? monthListHtml() : ''}
   `);
 
-  const grid = container.querySelector('#month-grid');
+  const grid = container.querySelector<HTMLElement>('#month-grid')!;
   grid.addEventListener('click', (e) => {
     // Ein Band liegt UEBER den Zellen (`.month-bands`), nicht in einer: es
     // oeffnet seinen Termin, wie ein Chip in der Zelle.
-    const bandEl = e.target.closest('.month-bands .cal-band');
+    const bandEl = (e.target as Element).closest<HTMLElement>('.month-bands .cal-band');
     if (bandEl) {
       const ev = eventForChip(bandEl);
       if (ev) openEventDetail(ev, bandEl);
       return;
     }
-    const dayEl = e.target.closest('.month-day');
+    const dayEl = (e.target as Element).closest<HTMLElement>('.month-day');
     if (!dayEl) return;
 
     // Mobil ist die ganze Zelle EIN Ziel, und das bleibt es auch mit
@@ -114,32 +116,32 @@ export function renderMonthView(container) {
     // monthDayTapAction(): am Telefon wählen, auf dem Desktop in den Tag.
     // Desktop behält die feinere Interaktion: Chip -> Ziel, Zelle -> Tag.
     if (!split) {
-      const taskChip = e.target.closest('.cal-task-chip');
+      const taskChip = (e.target as Element).closest<HTMLElement>('.cal-task-chip');
       if (taskChip) {
         e.stopPropagation();
         openTaskFromCalendar(taskChip.dataset.taskId);
         return;
       }
-      const evEl = e.target.closest('.month-day__event');
+      const evEl = (e.target as Element).closest<HTMLElement>('.month-day__event');
       if (evEl) {
         e.stopPropagation();
         const ev = eventForChip(evEl);
         if (ev) openEventDetail(ev, evEl);
         return;
       }
-      const wasteEl = e.target.closest('.waste-occurrence-chip');
+      const wasteEl = (e.target as Element).closest<HTMLElement>('.waste-occurrence-chip');
       if (wasteEl) {
         e.stopPropagation();
         navigateToWasteOccurrence(wasteEl.dataset.deepLink);
         return;
       }
     }
-    activateMonthDay(dayEl.dataset.date, { split });
+    activateMonthDay(dayEl.dataset.date!, { split });
   });
 
   wireMonthGridKeys(grid, { split });
 
-  if (split) wireMonthList(container.querySelector('.month-view'), container.querySelector('#month-list'));
+  if (split) wireMonthList(container.querySelector<HTMLElement>('.month-view')!, container.querySelector<HTMLElement>('#month-list')!);
 
   // Sichtbare Kapazität je Zelle aus der realen Höhe ableiten und bei Viewport-
   // Änderungen (Fenster-Resize, Sidebar-Toggle) neu rechnen (Audit P2). Der
@@ -149,8 +151,8 @@ export function renderMonthView(container) {
   calState._monthGridResizeObserver.observe(grid);
 }
 
-async function activateMonthDay(date, { split = false, fromKeyboard = false } = {}) {
-  const action = monthDayTapAction(date, state.cursor, { split });
+async function activateMonthDay(date: string, { split = false, fromKeyboard = false }: { split?: boolean; fromKeyboard?: boolean } = {}) {
+  const action = monthDayTapAction(date, state.cursor!, { split });
   if (action === 'open-day') {
     await switchToDayView(date);
     // Mit der Tastatur geht der Fokus mit in den Tag - auf seinen ersten
@@ -174,13 +176,13 @@ async function activateMonthDay(date, { split = false, fromKeyboard = false } = 
  * Im geteilten Monat ist der Cursor die Auswahl: der Tag, auf dem der Fokus
  * landet, ist zugleich der gewaehlte (DESIGN.md, Mobil-Monat).
  */
-async function jumpToMonthDay(date, { focus = false } = {}) {
+async function jumpToMonthDay(date: string, { focus = false }: { focus?: boolean } = {}) {
   if (calState.searchActive) closeCalendarSearch({ restoreView: false });
   state.cursor = date;
   calState._monthFocusDate = date;
   await reloadForView();
   updateLabel();
-  calHooks.renderView();
+  calHooks.renderView!();
   if (focus) focusMonthCell(date);
 }
 
@@ -189,13 +191,13 @@ async function jumpToMonthDay(date, { focus = false } = {}) {
  * Das Raster wird NICHT neu gezeichnet - die Zelle, auf der Finger oder Fokus
  * gerade liegt, bleibt dasselbe Element.
  */
-function selectMonthDay(date) {
+function selectMonthDay(date: string) {
   if (date === state.cursor) return;
   state.cursor = date;
   calState._monthFocusDate = date;
-  const view = calState._container?.querySelector('.month-view--split');
+  const view = calState._container?.querySelector<HTMLElement>('.month-view--split');
   if (!view) return;
-  const cells = [...view.querySelectorAll('.month-day')];
+  const cells = [...view.querySelectorAll<HTMLElement>('.month-day')];
   const selWeek = Math.floor(cells.findIndex((c) => c.dataset.date === date) / 7);
   cells.forEach((cell, i) => {
     const selected = cell.dataset.date === date;
@@ -218,12 +220,12 @@ function selectMonthDay(date) {
  * darunter (dort ebenso). Warum dieses Muster, steht in DESIGN.md
  * („Mobil-Monat", Tastatur).
  */
-function wireMonthGridKeys(grid, { split }) {
+function wireMonthGridKeys(grid: HTMLElement, { split }: { split: boolean }) {
   grid.addEventListener('keydown', async (e) => {
-    const dayEl = e.target.closest('.month-day');
+    const dayEl = (e.target as Element).closest<HTMLElement>('.month-day');
     if (!dayEl || e.target !== dayEl) return;
     if (e.altKey || e.ctrlKey || e.metaKey) return;
-    const date = dayEl.dataset.date;
+    const date = dayEl.dataset.date!;
 
     if (e.key === 'Enter' || e.key === ' ') {
       e.preventDefault();
@@ -239,11 +241,11 @@ function wireMonthGridKeys(grid, { split }) {
     // Eingeklappt steht nur die gewaehlte Woche - eine Zeile hoeher oder
     // tiefer liegt auf Hoehe null. Der Fokus darf nicht in eine unsichtbare
     // Zelle gehen: das Raster klappt dafuer auf.
-    const targetCell = grid.querySelector(`.month-day[data-date="${CSS.escape(target)}"]`);
+    const targetCell = grid.querySelector<HTMLElement>(`.month-day[data-date="${CSS.escape(target)}"]`);
     if (targetCell && calState._monthCollapsed && !targetCell.classList.contains('month-day--selweek')) {
       calState._monthCollapsed = false;
-      const view = grid.closest('.month-view');
-      const list = calState._container?.querySelector('#month-list');
+      const view = grid.closest<HTMLElement>('.month-view');
+      const list = calState._container?.querySelector<HTMLElement>('#month-list');
       if (view && list) syncMonthCollapse(view, list);
     }
 
@@ -277,7 +279,7 @@ function wireMonthGridKeys(grid, { split }) {
  * die beiden auseinander, und genau diese Doppelung hat der Kalender 2026-08
  * schon einmal bezahlt (siehe MOBILE_MEDIA_QUERY).
  */
-export function monthViewClasses(monthTitles, { split = false, collapsed = false } = {}) {
+export function monthViewClasses(monthTitles: boolean, { split = false, collapsed = false }: { split?: boolean; collapsed?: boolean } = {}) {
   return [
     'month-view',
     monthTitles ? 'month-view--titles'    : '',
@@ -286,7 +288,7 @@ export function monthViewClasses(monthTitles, { split = false, collapsed = false
   ].filter(Boolean).join(' ');
 }
 
-export function monthDayClasses(date, inMonth, todayKey = state.today, { selected = false, selWeek = false } = {}) {
+export function monthDayClasses(date: string, inMonth: boolean, todayKey: string = state.today, { selected = false, selWeek = false }: { selected?: boolean; selWeek?: boolean } = {}) {
   return [
     'month-day',
     !inMonth            ? 'month-day--outside'  : '',
@@ -315,8 +317,8 @@ export function monthDayClasses(date, inMonth, todayKey = state.today, { selecte
  * Band, und calendar.css toent genau diese Spalten wie die Chips der
  * Nachbarzelle zurueck - ueber die Flaeche, nie ueber den Text.
  */
-export function monthBandsHtml({ bands }, inMonth = []) {
-  const outside = (col) => inMonth[col] === false;
+export function monthBandsHtml({ bands }: { bands: GridBandSegment[] }, inMonth: boolean[] = []) {
+  const outside = (col: number) => inMonth[col] === false;
   return `<div class="month-bands" aria-hidden="true">${bands.map((band) => {
     const { ev, first, last, lane, continuesBefore, continuesAfter } = band;
     const title = [ev.title, bandSpokenWhen(ev), eventLocalCalendarDisplayName(ev)].filter(Boolean).map((part) => esc(part)).join(' · ')
@@ -335,16 +337,16 @@ export function monthBandsHtml({ bands }, inMonth = []) {
   }).join('')}</div>`;
 }
 
-export function renderMonthDay(date, inMonth, { selected = false, selWeek = false, split = false, focusable = false, band = null } = {}) {
-  const evs      = eventsOnDay(date);
+export function renderMonthDay(date: string, inMonth: boolean, { selected = false, selWeek = false, split = false, focusable = false, band = null }: { selected?: boolean; selWeek?: boolean; split?: boolean; focusable?: boolean; band?: { depth: number; events: Set<CalendarEvent> } | null } = {}) {
+  const evs: CalendarEvent[] = eventsOnDay(date);
   // Mehrtaegige Termine stehen als Band ueber der Zeile (monthBandsHtml), nicht
   // als Chip in jeder ihrer Zellen. Gezaehlt (data-total) und genannt
   // (aria-label) werden sie hier weiter - die Zelle traegt den Tab-Stopp.
   const chipEvs  = band ? evs.filter((ev) => !band.events.has(ev)) : evs;
-  const dayTasks = tasksOnDay(date);
-  const dayHols  = holidaysOnDay(date);
-  const daySchedule = scheduleEntriesOnDay(date);
-  const dayWaste = wasteOccurrencesOnDay(date);
+  const dayTasks: CalendarTask[] = tasksOnDay(date);
+  const dayHols: CalendarHoliday[] = holidaysOnDay(date);
+  const daySchedule: CalendarScheduleEntry[] = scheduleEntriesOnDay(date);
+  const dayWaste: CalendarWasteOccurrence[] = wasteOccurrencesOnDay(date);
   const isToday  = date === state.today;
   // `month-day--shifts` gibt den Strichen am Kopf ihren Bezugsrahmen. Eine
   // Klasse aus dem Renderer statt `:has()`: ohne `:has()` (Firefox 115 an der
@@ -435,8 +437,8 @@ export function renderMonthDay(date, inMonth, { selected = false, selWeek = fals
  */
 const MONTH_DAY_LABEL_TITLES = 3;
 
-export function monthDayAriaLabel(date, total, events = [], { tasks = [], others = [], isToday = false } = {}) {
-  const eventTitle = (event) => {
+export function monthDayAriaLabel(date: string, total: number, events: CalendarEvent[] = [], { tasks = [], others = [], isToday = false }: { tasks?: CalendarTask[]; others?: string[]; isToday?: boolean } = {}) {
+  const eventTitle = (event: CalendarEvent | null | undefined) => {
     if (!event?.title) return '';
     const series = (event.recurrence_rule || event.is_recurring_instance)
       ? `${t('calendar.recurringEvent')}: ${event.title}` : event.title;

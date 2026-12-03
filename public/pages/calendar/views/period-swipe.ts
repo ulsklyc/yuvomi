@@ -8,6 +8,7 @@ import { parkPeriodGhost } from '/utils/period-swipe.js';
 import { localizeBirthdayEvent } from '/utils/birthday-event.js';
 import { applyPendingCalendarDeleteOverlay } from '/utils/calendar-delete.js';
 import { calState, state } from '../state.ts';
+import type { CalendarEvent, CalendarHoliday, CalendarPageState, CalendarScheduleEntry, CalendarScheduleWarning, CalendarWasteOccurrence } from '../state.ts';
 import { PERIOD_SWIPE_VIEWS } from '../constants.ts';
 import { getRangeForView, isMonthSplit, neighborCursor } from '../dates.ts';
 import { _dayIndex, buildDayIndex, scheduleEnabled, wasteEnabled } from '../filters-model.ts';
@@ -17,6 +18,9 @@ import { fitMonthDayCells } from './month-fit.ts';
 import { renderMonthView } from './month.ts';
 import { renderWeekView } from './week.ts';
 import { renderDayView } from './day.ts';
+
+// Bare `lucide` is the classic global the vendor script sets on window.
+declare const lucide: { createIcons(options?: { el?: Element | null }): void };
 
 // --------------------------------------------------------
 // Blaettern per Wisch: der Nachbarzeitraum (Critique R21, D2)
@@ -39,7 +43,18 @@ export const CAL_SWIPE_AXIS = '.month-weekdays, .week-view__time-gutter, .calend
 const NEIGHBOR_TTL_MS = 60_000;
 
 /** Bereichsschluessel `${from}|${to}` -> { at, data } */
-export const _neighborData = new Map();
+export const _neighborData = new Map<string, { at: number; data: NeighborPeriod }>();
+
+/** The data of one period as the swipe needs it; the fields are the ones loadRange() sets. */
+interface NeighborPeriod {
+  from: string;
+  to: string;
+  events: CalendarEvent[];
+  holidays: CalendarHoliday[];
+  scheduleEntries: CalendarScheduleEntry[];
+  scheduleWarnings: CalendarScheduleWarning[];
+  wasteOccurrences: CalendarWasteOccurrence[];
+}
 
 function canPagePeriods() {
   return Boolean(calState._container?.isConnected) && !calState.searchActive && PERIOD_SWIPE_VIEWS.has(state.view)
@@ -47,7 +62,7 @@ function canPagePeriods() {
 }
 
 /** Die Daten eines Zeitraums, wie loadRange() sie fragt - ohne den Zustand anzufassen. */
-async function fetchPeriodData(from, to) {
+async function fetchPeriodData(from: string, to: string): Promise<NeighborPeriod> {
   const win = fetchWindow(from, to);
   const [evRes, holRes, scheduleRes, wasteRes] = await Promise.all([
     api.get(`/calendar?from=${win.from}&to=${win.to}`),
@@ -69,7 +84,7 @@ async function fetchPeriodData(from, to) {
   };
 }
 
-function freshNeighbor(key) {
+function freshNeighbor(key: string): NeighborPeriod | null {
   const hit = _neighborData.get(key);
   return hit && performance.now() - hit.at < NEIGHBOR_TTL_MS ? hit.data : null;
 }
@@ -89,16 +104,16 @@ export function scheduleNeighborPrefetch() {
  * vor; die Geste nimmt sie, solange Ansicht, Zeitraum und Darstellung noch
  * dieselben sind (ghostKey), sonst baut sie selbst.
  */
-const _ghostCache = new Map();
+const _ghostCache = new Map<number, { key: string; el: HTMLElement; parked: boolean }>();
 
-function ghostKey(dir) {
+function ghostKey(dir: number) {
   return [state.view, state.cursor, dir, calState._monthCollapsed, state.monthTitles, state.alldayExpanded, isMonthSplit()].join('|');
 }
 
 function prebuildGhosts() {
   const idle = typeof requestIdleCallback === 'function'
-    ? (cb) => requestIdleCallback(cb, { timeout: 600 })
-    : (cb) => setTimeout(cb, 50);
+    ? (cb: () => void) => requestIdleCallback(cb, { timeout: 600 })
+    : (cb: () => void) => setTimeout(cb, 50);
   for (const dir of [1, -1]) {
     idle(() => {
       if (!canPagePeriods()) return;
@@ -110,7 +125,7 @@ function prebuildGhosts() {
       // GEPARKT, NICHT NUR GEBAUT (R21 S8): Stil, Layout und das Vermessen der
       // Zellen fallen hier in den Leerlauf statt in den ersten Zugframe
       // (parkPeriodGhost, utils/period-swipe.js).
-      const surface = calState._container?.querySelector('#cal-body');
+      const surface = calState._container?.querySelector<HTMLElement>('#cal-body');
       const parked = surface ? parkPeriodGhost(surface, el, alignPeriodGhost) : false;
       _ghostCache.set(dir, { key, el, parked });
     });
@@ -118,7 +133,7 @@ function prebuildGhosts() {
 }
 
 /** Ein vorgebautes Bild verwerfen - ein geparktes geht dabei aus dem Traeger. */
-function dropCachedGhost(dir) {
+function dropCachedGhost(dir: number) {
   const hit = _ghostCache.get(dir);
   _ghostCache.delete(dir);
   if (hit?.parked) hit.el.remove();
@@ -163,12 +178,12 @@ export async function prefetchNeighbors() {
     }
   }
   // Nur die juengsten Zeitraeume behalten.
-  while (_neighborData.size > 6) _neighborData.delete(_neighborData.keys().next().value);
+  while (_neighborData.size > 6) _neighborData.delete(_neighborData.keys().next().value!);
   prebuildGhosts();
 }
 
 /** Der Nachbar fuer die Geste: das vorgebaute Bild, wenn es noch stimmt, sonst ein frisches. */
-export function periodGhost(dir) {
+export function periodGhost(dir: number) {
   const hit = _ghostCache.get(dir);
   _ghostCache.delete(dir);
   if (hit && hit.key === ghostKey(dir) && canPagePeriods()) return hit.el;
@@ -181,13 +196,13 @@ export function periodGhost(dir) {
  * mit SEINEN Daten - fuer die Dauer des Zeichnens stehen sie im Zustand, danach
  * gilt wieder der gezeigte Zeitraum. `null`, solange keine Daten bereitliegen.
  */
-export function buildPeriodGhost(dir, host = document.createElement('div')) {
+export function buildPeriodGhost(dir: number, host: HTMLElement = document.createElement('div')) {
   if (!canPagePeriods()) return null;
   const cursor = neighborCursor(dir);
   const { from, to } = getRangeForView(state.view, cursor);
   const data = freshNeighbor(`${from}|${to}`);
   if (!data) return null;
-  const keys = ['cursor', 'events', 'holidays', 'scheduleEntries', 'scheduleWarnings', 'wasteOccurrences', 'wasteLoadError', 'rangeFrom', 'rangeTo', 'loadError'];
+  const keys: Array<keyof CalendarPageState> = ['cursor', 'events', 'holidays', 'scheduleEntries', 'scheduleWarnings', 'wasteOccurrences', 'wasteLoadError', 'rangeFrom', 'rangeTo', 'loadError'];
   const saved = Object.fromEntries(keys.map((k) => [k, state[k]]));
   const liveObserver = calState._monthGridResizeObserver;
   try {
@@ -214,7 +229,7 @@ export function buildPeriodGhost(dir, host = document.createElement('div')) {
     }
   }
   // Das Panel ist das erste Kind; die Tagesliste des Telefon-Monats steht und gehoert nicht dazu.
-  const panel = host.firstElementChild;
+  const panel = host.firstElementChild as HTMLElement | null;
   if (!panel) return null;
   if (window.lucide) lucide.createIcons({ el: panel });
   panel.removeAttribute('id');
@@ -235,11 +250,11 @@ export function buildPeriodGhost(dir, host = document.createElement('div')) {
  * Weg die Spaltenbreite, und alignPeriodGhost schneidet dem Nachbarn Rand und
  * Achsenflaeche ab - die neue Spalte schliesst an die alte an.
  */
-export function periodSpan(live) {
+export function periodSpan(live: HTMLElement) {
   const width = live.getBoundingClientRect().width;
-  if (state.view === 'day') return live.querySelector('.day-view__col')?.getBoundingClientRect().width ?? width;
+  if (state.view === 'day') return live.querySelector<HTMLElement>('.day-view__col')?.getBoundingClientRect().width ?? width;
   if (state.view !== 'week') return width;
-  return width - (live.querySelector('.week-view__times')?.getBoundingClientRect().width ?? 0);
+  return width - (live.querySelector<HTMLElement>('.week-view__times')?.getBoundingClientRect().width ?? 0);
 }
 
 /**
@@ -247,9 +262,9 @@ export function periodSpan(live) {
  * Panel (eine andere Ganztags-Zeile verschiebt sein Raster), und am Desktop-
  * Monat vermessen die Zellen ihre Chips wie im lebenden Raster.
  */
-export function alignPeriodGhost(ghost, live) {
-  const lp = live.querySelector('.page-scrollport');
-  const gp = ghost.querySelector('.page-scrollport');
+export function alignPeriodGhost(ghost: HTMLElement & { _fittedWidth?: number }, live: HTMLElement) {
+  const lp = live.querySelector<HTMLElement>('.page-scrollport');
+  const gp = ghost.querySelector<HTMLElement>('.page-scrollport');
   if (lp && gp && state.view !== 'month') {
     gp.scrollTop = lp.scrollTop + (gp.getBoundingClientRect().top - lp.getBoundingClientRect().top);
   }
@@ -257,14 +272,14 @@ export function alignPeriodGhost(ghost, live) {
   // Achsenflaeche davor sind abgeschnitten, sonst laege seine leere Achse ueber
   // dem Ende der alten Spalte. Gemessen am Panel - der Nachbar hat dieselbe Form.
   if (state.view === 'day') {
-    const col = live.querySelector('.day-view__col');
+    const col = live.querySelector<HTMLElement>('.day-view__col');
     const inset = col ? Math.round(col.getBoundingClientRect().left - live.getBoundingClientRect().left) : 0;
     ghost.style.clipPath = inset > 0 ? `inset(0 0 0 ${inset}px)` : '';
   }
   // Im Leerlauf geparkt, sind die Zellen schon vermessen - fuer genau diese
   // Breite. Ein zweites Vermessen beim Aufdecken schriebe Klassen und Texte neu
   // und kostete den ersten Zugframe wieder ein Layout.
-  const grid = ghost.querySelector('.month-grid');
+  const grid = ghost.querySelector<HTMLElement>('.month-grid');
   if (!grid) return;
   const width = Math.round(grid.getBoundingClientRect().width);
   if (ghost._fittedWidth === width) return;
@@ -278,14 +293,14 @@ export function alignPeriodGhost(ghost, live) {
  * stellte das Raster sonst auf „jetzt" zurueck (scrollToHour), und das Bild
  * sprang nach dem Einrasten.
  */
-export async function stepFromSwipe(bodyEl, step) {
+export async function stepFromSwipe(bodyEl: HTMLElement, step: number) {
   // Der Nachbar unter dem Finger - nicht der fuer die Gegenrichtung, der noch geparkt steht.
-  const shown = bodyEl.querySelector('.period-swipe-ghost:not(.period-swipe-ghost--parked) .page-scrollport');
+  const shown = bodyEl.querySelector<HTMLElement>('.period-swipe-ghost:not(.period-swipe-ghost--parked) .page-scrollport');
   const keep = shown && state.view !== 'month'
     ? { top: shown.scrollTop, y: shown.getBoundingClientRect().top }
     : null;
   await navigate(step, { swap: false });
   if (!keep) return;
-  const port = bodyEl.querySelector('.page-scrollport');
+  const port = bodyEl.querySelector<HTMLElement>('.page-scrollport');
   if (port) port.scrollTop = keep.top + (port.getBoundingClientRect().top - keep.y);
 }

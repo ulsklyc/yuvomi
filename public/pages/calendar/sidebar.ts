@@ -13,6 +13,7 @@ import { dayHeading } from '/utils/day-label.js';
 import { emptyStateHTML } from '/utils/empty-state.js';
 import { loadErrorSentence } from '/utils/friendly-error.js';
 import { calHooks, calState, state } from './state.ts';
+import type { CalendarEvent } from './state.ts';
 import { eventSurfaceStyle } from './colors.ts';
 import { addDays, addMonths, getRangeForView, localDate, localTime, monthGridSpan } from './dates.ts';
 import { UP_NEXT_DAYS, eventEndDate, isVisibleLayer, passesPersonFilters, passesSourceFilter, sidebarShown } from './filters-model.ts';
@@ -73,9 +74,9 @@ export function miniMonthWanted() {
 }
 
 export function miniMonthHtml() {
-  const monthStart = calState._miniMonth ?? `${state.cursor.slice(0, 7)}-01`;
+  const monthStart = calState._miniMonth ?? `${state.cursor!.slice(0, 7)}-01`;
   const { from } = monthGridSpan(monthStart);
-  const range = getRangeForView(state.view, state.cursor);
+  const range = getRangeForView(state.view, state.cursor!);
   const d = new Date(`${monthStart}T00:00:00`);
   const title = formatMonthYear(d.getFullYear(), d.getMonth() + 1);
   const narrow = new Intl.DateTimeFormat(getLocale(), { weekday: 'narrow', timeZone: 'UTC' });
@@ -113,7 +114,7 @@ export function miniMonthHtml() {
 
 export function sidebarFiltersHtml() {
   const { meRow, peopleChips, sourceRows, manageRow } = calendarFilterParts();
-  const group = (title, html) => (html ? `
+  const group = (title: string, html: string) => (html ? `
     <section class="cal-sidebar__group">
       <h2 class="cal-sidebar__title">${esc(title)}</h2>
       ${html}
@@ -126,7 +127,7 @@ export function sidebarFiltersHtml() {
  * Die naechsten Termine ab jetzt, gefiltert wie die Ansicht (Ebenen, Quellen,
  * Personen). Laufende Termine von heute zaehlen mit, Vergangenes nicht.
  */
-export function upNextEvents(events, now = Date.now()) {
+export function upNextEvents(events: CalendarEvent[] | null | undefined, now: number = Date.now()) {
   const list = (events ?? []).filter((e) => (state.layerBirthdays || isVisibleLayer(e))
     && passesSourceFilter(e) && passesPersonFilters(e));
   const future = list.filter((e) => {
@@ -134,7 +135,7 @@ export function upNextEvents(events, now = Date.now()) {
     const end = Date.parse(e.end_datetime ?? e.start_datetime);
     return Number.isNaN(end) || end > now;
   });
-  const sortKey = (e) => `${localDate(e.start_datetime)} ${e.all_day ? '00:00' : localTime(e.start_datetime)}`;
+  const sortKey = (e: CalendarEvent) => `${localDate(e.start_datetime)} ${e.all_day ? '00:00' : localTime(e.start_datetime)}`;
   return future.sort((a, b) => (sortKey(a) < sortKey(b) ? -1 : sortKey(a) > sortKey(b) ? 1 : 0)).slice(0, UP_NEXT_COUNT);
 }
 
@@ -215,8 +216,8 @@ export function loadUpNext({ force = false } = {}) {
  * bekommt ihn nach dem Neuaufbau zurueck.
  */
 export function renderSidebar() {
-  const page = calState._container?.querySelector('#calendar-page');
-  const aside = calState._container?.querySelector('#cal-sidebar');
+  const page = calState._container?.querySelector<HTMLElement>('#calendar-page');
+  const aside = calState._container?.querySelector<HTMLElement>('#cal-sidebar');
   if (!page || !aside) return;
   const wanted = sidebarWanted();
   page.classList.toggle('has-cal-sidebar', wanted);
@@ -225,42 +226,42 @@ export function renderSidebar() {
   if (upNextWanted() && upNextNeedsLoad()) loadUpNext();
 
   const active = document.activeElement;
-  let refocus = null;
+  let refocus: string | null = null;
   if (active && aside.contains(active)) {
     for (const attr of ['data-mini-date', 'data-mini-step', 'data-filter-source', 'data-filter-mine', 'data-value', 'data-upnext-id', 'data-upnext-retry', 'data-filter-manage-calendars']) {
-      if (active.hasAttribute(attr)) { refocus = `[${attr}="${CSS.escape(active.getAttribute(attr))}"]`; break; }
+      if (active.hasAttribute(attr)) { refocus = `[${attr}="${CSS.escape(active.getAttribute(attr)!)}"]`; break; }
     }
   }
   aside.replaceChildren();
   aside.insertAdjacentHTML('beforeend', (miniMonthWanted() ? miniMonthHtml() : '') + sidebarFiltersHtml() + (upNextWanted() ? upNextHtml() : ''));
   window.lucide?.createIcons({ el: aside });
-  if (refocus) aside.querySelector(refocus)?.focus();
+  if (refocus) aside.querySelector<HTMLElement>(refocus)?.focus();
 }
 
 /** Spring in der gewaehlten Ansicht auf einen Tag (Mini-Monat). */
-async function jumpToDate(date) {
+async function jumpToDate(date: string) {
   if (calState.searchActive) closeCalendarSearch({ restoreView: false });
   calState._monthFocusDate = null;
-  const dir = date === state.cursor ? 0 : (date < state.cursor ? -1 : 1);
+  const dir = date === state.cursor ? 0 : (date < state.cursor! ? -1 : 1);
   state.cursor = date;
   calState._miniMonth = null;
   await reloadForView();
   updateLabel();
-  swapPeriod(calState._container?.querySelector('#cal-body'), dir, calHooks.renderView);
+  swapPeriod(calState._container?.querySelector<HTMLElement>('#cal-body'), dir, calHooks.renderView);
 }
 
 /** Einmal je Seitenaufbau: Ereignisse der Seitenleiste und ihr Erscheinen. */
-export function wireSidebar(signal) {
-  const aside = calState._container?.querySelector('#cal-sidebar');
-  const page = calState._container?.querySelector('#calendar-page');
+export function wireSidebar(signal?: AbortSignal) {
+  const aside = calState._container?.querySelector<HTMLElement>('#cal-sidebar');
+  const page = calState._container?.querySelector<HTMLElement>('#calendar-page');
   if (!aside || !page) return;
-  const afterFilter = () => { calHooks.renderToolbar(); calHooks.renderView(); };
+  const afterFilter = () => { calHooks.renderToolbar!(); calHooks.renderView!(); };
   aside.addEventListener('click', (e) => {
     const day = e.target.closest?.('[data-mini-date]');
     if (day) { jumpToDate(day.dataset.miniDate); return; }
     const step = e.target.closest?.('[data-mini-step]');
     if (step) {
-      const base = calState._miniMonth ?? `${state.cursor.slice(0, 7)}-01`;
+      const base = calState._miniMonth ?? `${state.cursor!.slice(0, 7)}-01`;
       calState._miniMonth = addMonths(base, Number(step.dataset.miniStep));
       renderSidebar();
       return;
@@ -280,7 +281,7 @@ export function wireSidebar(signal) {
   }, { signal });
   calState._sidebarObserver?.disconnect();
   if (typeof ResizeObserver === 'function') {
-    let shown = null;
+    let shown: boolean | null = null;
     calState._sidebarObserver = new ResizeObserver(() => {
       const now = sidebarShown(aside);
       if (now === shown) return;
@@ -289,7 +290,7 @@ export function wireSidebar(signal) {
       if (now) renderSidebar();
       // Der Zaehler am Filterknopf haengt daran, ob die Leiste steht
       // (activeFilterCount) - beim Wechsel der Breite neu, nicht beim Aufbau.
-      if (!first) calHooks.renderToolbar();
+      if (!first) calHooks.renderToolbar!();
     });
     calState._sidebarObserver.observe(page);
     signal?.addEventListener('abort', () => calState._sidebarObserver?.disconnect(), { once: true });

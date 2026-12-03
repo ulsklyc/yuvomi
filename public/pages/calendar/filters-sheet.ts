@@ -10,6 +10,7 @@ import { openFilterSheet, filtersAsPopover, personChipsHtml } from '/utils/filte
 import { toggleRowHtml } from '/settings/components.js';
 import { moduleAccess } from '/permissions.js';
 import { calHooks, calState, state } from './state.ts';
+import type { CalendarUser, CalendarViewer } from './state.ts';
 import { ASSIGNED_TO_ME_KEY, HIDDEN_SOURCES_KEY, HOLIDAY_PUBLIC_FALLBACK, HOLIDAY_SCHOOL_FALLBACK, LAYER_BIRTHDAYS_KEY, LAYER_HOLIDAYS_KEY, LAYER_SCHEDULE_KEY, LAYER_SCHOOL_KEY, LAYER_WASTE_KEY, PEOPLE_FILTER_KEY, SCHEDULE_DISPLAY_KEY, UNASSIGNED, WASTE_VISIBLE_TYPES_KEY } from './constants.ts';
 import { calendarSources, railCarriesFilters, scheduleEnabled, wasteEnabled } from './filters-model.ts';
 import { persistWasteTypeFilter, scheduleLegendHtml, wasteTypeOptions } from './overlays.ts';
@@ -87,6 +88,9 @@ export function availableLayers() {
   return rows;
 }
 
+/** One row of the layer sheet as availableLayers() builds it. */
+type LayerRow = ReturnType<typeof availableLayers>[number];
+
 /**
  * Die Personen des Filterblatts als CHIPS (D2, utils/filter-sheet.js): je
  * Person ein Chip mit ihrer Scheibe, dahinter „Nicht zugewiesen" (#1064).
@@ -96,7 +100,7 @@ export function availableLayers() {
  * an waren; das erste Abwaehlen waehlte die uebrigen aus. Ein Chip sagt das
  * Gegenteil und ist damit lesbarer: an ist, wonach gefiltert wird.
  */
-export function personFilterChipsHtml(people) {
+export function personFilterChipsHtml(people: CalendarUser[]) {
   // EINE PERSONENZEILE (personChipsHtml, utils/filter-sheet.js; Critique R24
   // G2-Quer-P2-1): Scheibe + Vorname, der geteilte Nachname nur im
   // zugaenglichen Namen (Re-Kritik 2026-10-17: in der Seitenleiste ab 1600px
@@ -118,7 +122,7 @@ export function personFilterChipsHtml(people) {
  * Funktion statt Inline-Map, weil dieselbe Regeneration nach dem Ein-/
  * Ausschalten der Waste-Ebene noch einmal gebraucht wird (siehe unten).
  */
-export function buildLayerRowsHtml(layers) {
+export function buildLayerRowsHtml(layers: LayerRow[]) {
   return layers.map((row) => {
     const rowHtml = toggleRowHtml({
       label: row.label,
@@ -157,7 +161,7 @@ export function buildLayerRowsHtml(layers) {
  * `state.hiddenSources`); was eine Seite umlegt, steht danach auch auf der
  * anderen so.
  */
-export function calendarFilterParts({ people = state.users ?? [], sources = calendarSources() } = {}) {
+export function calendarFilterParts({ people = state.users ?? [], sources = calendarSources() }: { people?: CalendarUser[]; sources?: ReturnType<typeof calendarSources> } = {}) {
   // PERSONEN ZUERST, „Mir zugewiesen" als erster Schalter darin - dieselbe
   // Stelle wie im Aufgabenblatt. Am Wandtablett nicht: „mir" waere das
   // Display-Konto, dem nie ein Termin zugewiesen ist.
@@ -200,7 +204,10 @@ export function calendarFilterParts({ people = state.users ?? [], sources = cale
   };
 }
 
-const LAYER_STATE = {
+/** The state field each toggleable layer writes (LAYER_STATE). */
+type LayerField = 'layerHolidays' | 'layerSchool' | 'layerSchedule' | 'layerWaste' | 'layerBirthdays';
+
+const LAYER_STATE: Record<string, [LayerField, string]> = {
   holidays:  ['layerHolidays',  LAYER_HOLIDAYS_KEY],
   school:    ['layerSchool',    LAYER_SCHOOL_KEY],
   schedule:  ['layerSchedule',  LAYER_SCHEDULE_KEY],
@@ -212,7 +219,7 @@ const LAYER_STATE = {
  * Ein umgelegter Schalter aus Filterblatt ODER Seitenleiste in den Zustand.
  * @returns {boolean} ob der Schalter einer der Filter war
  */
-export function applyCalendarFilterInput(input, panel, sources = calendarSources()) {
+export function applyCalendarFilterInput(input: EventTarget | null, panel?: ParentNode | null, sources = calendarSources()) {
   if (!(input instanceof HTMLInputElement)) return false;
   const layerKey = input.dataset.filterLayer;
   if (layerKey && LAYER_STATE[layerKey]) {
@@ -223,7 +230,7 @@ export function applyCalendarFilterInput(input, panel, sources = calendarSources
     // sie muss beim Ein-/Ausschalten der Ebene live erscheinen/verschwinden,
     // nicht erst beim naechsten Oeffnen des Blatts.
     if (layerKey === 'waste') {
-      const host = panel?.querySelector('#cal-filters-layers');
+      const host = panel?.querySelector<HTMLElement>('#cal-filters-layers');
       if (host) {
         host.replaceChildren();
         host.insertAdjacentHTML('beforeend', buildLayerRowsHtml(availableLayers()));
@@ -269,7 +276,7 @@ export function applyCalendarFilterInput(input, panel, sources = calendarSources
  * wegnimmt, und der Zaehler am Knopf loege.
  * @returns {boolean} ob der Klick ein Personen-Chip war
  */
-export function toggleCalendarPersonChip(chip, root, people = state.users ?? []) {
+export function toggleCalendarPersonChip(chip: HTMLElement | null | undefined, root: HTMLElement, people: CalendarUser[] = state.users ?? []) {
   if (!chip) return false;
   const raw = chip.dataset.value;
   const id = raw === UNASSIGNED ? UNASSIGNED : Number(raw);
@@ -277,7 +284,7 @@ export function toggleCalendarPersonChip(chip, root, people = state.users ?? [])
   else state.people.add(id);
   if (state.people.size === people.length + 1) state.people.clear();
   persistPeopleFilter();
-  root.querySelectorAll('[data-filter="person"]').forEach((el) => {
+  root.querySelectorAll<HTMLElement>('[data-filter="person"]').forEach((el) => {
     const v = el.dataset.value === UNASSIGNED ? UNASSIGNED : Number(el.dataset.value);
     const on = state.people.has(v);
     el.classList.toggle('filter-chip--active', on);
@@ -324,12 +331,12 @@ export function openCalendarFilters() {
   // Knopf neu - offen bleibt das Popover trotzdem, es sucht ihn per `anchor`.
   // renderView() zeichnet die Seitenleiste mit (dieselben Schalter).
   const afterChange = () => {
-    calHooks.renderToolbar();
+    calHooks.renderToolbar!();
     if (asPopover) calState._container?.querySelector('#cal-filters')?.setAttribute('aria-expanded', 'true');
-    calHooks.renderView();
+    calHooks.renderView!();
   };
 
-  const onChange = (input, panel) => {
+  const onChange = (input: EventTarget | null, panel: HTMLElement) => {
     if (applyCalendarFilterInput(input, panel, sources)) afterChange();
   };
 
@@ -360,8 +367,8 @@ export function openCalendarFilters() {
       if (!rail) localStorage.setItem(ASSIGNED_TO_ME_KEY, '0');
     } catch {}
     if (!rail) persistPeopleFilter();
-    calHooks.renderToolbar();
-    calHooks.renderView();
+    calHooks.renderToolbar!();
+    calHooks.renderView!();
   };
 
   // `dirtyGuard: false` setzt der Baustein: ein ANSICHTSBLATT, jeder Schalter
@@ -384,7 +391,7 @@ export function openCalendarFilters() {
   });
 
   panel.addEventListener('click', (e) => {
-    if (toggleCalendarPersonChip(e.target.closest?.('[data-filter="person"]'), panel, people)) afterChange();
+    if (toggleCalendarPersonChip(e.target.closest?.<HTMLElement>('[data-filter="person"]'), panel, people)) afterChange();
   });
 }
 
@@ -402,7 +409,7 @@ export function openCalendarFilters() {
  * Ist dieses Konto ein gekoppeltes Wandtablett? Dieselbe Frage wie
  * `actingAsDisplay()` der Aufgabenseite und `onDisplay` der Uebersicht.
  */
-function isDisplayUser(user) {
+function isDisplayUser(user: CalendarViewer | null | undefined) {
   return user?.access_scope === 'display';
 }
 
@@ -416,13 +423,13 @@ function isDisplayUser(user) {
  * wird deshalb HIER uebergangen statt geloescht: meldet sich am Geraet wieder
  * ein Mensch an, gilt seine Wahl weiter.
  */
-export function restoreAssignedToMe(user) {
+export function restoreAssignedToMe(user: CalendarViewer | null | undefined) {
   if (isDisplayUser(user)) return false;
   try { return localStorage.getItem(ASSIGNED_TO_ME_KEY) === '1'; } catch { return false; }
 }
 
-export function restorePeopleFilter(users) {
-  const known = new Set((users ?? []).map((u) => u.id));
+export function restorePeopleFilter(users: CalendarUser[] | null | undefined) {
+  const known = new Set<number | string>((users ?? []).map((u) => u.id));
   // „Nicht zugewiesen" gehoert zur Achse (#1064) - ohne diesen Eintrag fiele er
   // beim Laden als unbekannte ID weg.
   known.add(UNASSIGNED);
@@ -442,7 +449,7 @@ function persistPeopleFilter() {
 }
 
 /** Der Speicherschluessel je Nutzer; ohne angemeldeten Nutzer wird nichts gemerkt. */
-function hiddenSourcesKey(userId) {
+function hiddenSourcesKey(userId: number | null | undefined) {
   return userId == null ? null : `${HIDDEN_SOURCES_KEY}:${userId}`;
 }
 
@@ -455,7 +462,7 @@ function hiddenSourcesKey(userId) {
  * im Blatt stehen, bis jemand sie wieder einschaltet oder alle Filter aufhebt -
  * sichtbar und mit Rueckweg, statt still weiter zu filtern.
  */
-export function restoreHiddenSources(userId) {
+export function restoreHiddenSources(userId: number | null | undefined) {
   const quellen = new Map();
   const schluessel = hiddenSourcesKey(userId);
   if (!schluessel) return quellen;

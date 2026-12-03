@@ -12,7 +12,11 @@ import { renderPageSearch, wirePageSearch } from '/utils/page-search.js';
 import { emptyHintHTML } from '/utils/empty-state.js';
 import { overlayHost } from '/utils/overlay-host.js';
 
-function renderIconPickerResults(selectedIcon, query = '') {
+// The icon library is a classic script (lucide.min.js) that sets window.lucide; this names
+// the global for the checker. The declaration is erased, so the calls below stay as they were.
+declare const lucide: { createIcons(options?: { el?: Element | null }): void };
+
+function renderIconPickerResults(selectedIcon: string | null | undefined, query = ''): string {
   const q = query.trim().toLowerCase();
   if (q) {
     const filtered = EVENT_ICON_CATEGORIES()
@@ -35,7 +39,7 @@ function renderIconPickerResults(selectedIcon, query = '') {
     </div>`).join('');
 }
 
-function iconPickerOptionHtml(icon, selectedIcon) {
+function iconPickerOptionHtml(icon: { value: string; label: string }, selectedIcon: string | null | undefined): string {
   return `
     <button type="button"
             class="event-icon-picker__option ${selectedIcon === icon.value ? 'event-icon-picker__option--active' : ''}"
@@ -48,7 +52,7 @@ function iconPickerOptionHtml(icon, selectedIcon) {
     </button>`;
 }
 
-export function openIconPickerDialog(selectedIcon, onSelect, onClose = () => {}) {
+export function openIconPickerDialog(selectedIcon: string | null | undefined, onSelect: (icon: string) => void, onClose: () => void = () => {}): void {
   const overlay = document.createElement('div');
   overlay.className = 'modal-overlay event-icon-dialog';
   overlay.setAttribute('aria-modal', 'true');
@@ -70,14 +74,14 @@ export function openIconPickerDialog(selectedIcon, onSelect, onClose = () => {})
         label: t('calendar.iconSearchPlaceholder'),
         clearLabel: t('common.searchClear'),
         className: 'event-icon-picker__search',
-      })}
+      } as Parameters<typeof renderPageSearch>[0])}
       <div class="event-icon-dialog__results" id="event-icon-dialog-results" role="radiogroup" aria-label="${esc(t('calendar.iconLabel'))}">
         ${renderIconPickerResults(selectedIcon)}
       </div>
     </div>
   `);
 
-  let releaseBackground = () => {};
+  let releaseBackground: () => void = () => {};
   function close() {
     overlay.remove();
     releaseBackground();
@@ -87,7 +91,7 @@ export function openIconPickerDialog(selectedIcon, onSelect, onClose = () => {})
   // Die Zurueck-Geste schliesst zuerst diesen Picker, nicht das Formular
   // darunter (#871).
   attachOverlay(overlay, close);
-  function onKeydown(e) {
+  function onKeydown(e: KeyboardEvent): void {
     if (e.key === 'Escape') close();
   }
 
@@ -96,17 +100,17 @@ export function openIconPickerDialog(selectedIcon, onSelect, onClose = () => {})
   wirePageSearch(panel, {
     id: 'event-icon-dialog-search',
     delay: 0,
-    onQuery: (query) => {
-      const results = panel.querySelector('#event-icon-dialog-results');
+    onQuery: (query: string) => {
+      const results = panel.querySelector<HTMLElement>('#event-icon-dialog-results');
       results?.replaceChildren();
       results?.insertAdjacentHTML('beforeend', renderIconPickerResults(selectedIcon, query));
       if (window.lucide) lucide.createIcons({ el: results });
     },
   });
   panel.addEventListener('click', (e) => {
-    const btn = e.target.closest('.event-icon-picker__option');
+    const btn = (e.target as Element).closest<HTMLElement>('.event-icon-picker__option');
     if (!btn) return;
-    onSelect(btn.dataset.icon);
+    onSelect(btn.dataset.icon!);
     close();
   });
 
@@ -118,6 +122,6 @@ export function openIconPickerDialog(selectedIcon, onSelect, onClose = () => {})
   // (utils/background-inert.js); freigegeben, bevor onClose() den Fokus zurueckgibt.
   releaseBackground = inertOutside(overlay);
   document.addEventListener('keydown', onKeydown);
-  panel.querySelector('#event-icon-dialog-search')?.focus();
+  panel.querySelector<HTMLElement>('#event-icon-dialog-search')?.focus();
   if (window.lucide) lucide.createIcons({ el: panel });
 }

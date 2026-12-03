@@ -58,17 +58,17 @@ export const __test = {
   // #1797/#1462: der Zeitraum als Titel, die Ueberlappung als Status-Zeichen.
   periodTitleParts, scheduleStatusHtml, openScheduleWarnings,
   // R17 Schritt 8: der Fokus nach der Suche, wenn ihr Knopf gefaltet ist.
-  closeSearchForTest(container) { calState._container = container; calState.searchActive = true; closeCalendarSearch({ restoreView: false }); },
+  closeSearchForTest(container: HTMLElement) { calState._container = container; calState.searchActive = true; closeCalendarSearch({ restoreView: false }); },
   // #1504: der Wechsel ueber die Telefonschwelle, gemessen am echten Renderer.
   onPhoneQueryChange,
-  setContainerForTest(container) { calState._container = container; },
+  setContainerForTest(container: HTMLElement) { calState._container = container; },
   // R21 D2: der Nachbar als Bild - gezeichnet mit SEINEN Daten, der Zustand bleibt.
   buildPeriodGhost, neighborCursor, periodSpan, alignPeriodGhost, stepFromSwipe, CAL_SWIPE_AXIS,
-  setNeighborDataForTest(key, data) { _neighborData.set(key, { at: performance.now(), data }); },
+  setNeighborDataForTest(key: string, data) { _neighborData.set(key, { at: performance.now(), data }); },
   clearNeighborDataForTest() { _neighborData.clear(); },
   // R21 S8: beide Nachbarn in einem Abruf je Quelle.
   prefetchNeighbors,
-  neighborDataForTest(key) { return _neighborData.get(key)?.data ?? null; },
+  neighborDataForTest(key: string) { return _neighborData.get(key)?.data ?? null; },
   // test:initials: die Scheibe einer Person im Filterblatt.
   personFilterChipsHtml,
   viewSwapDirection, unbreakable,

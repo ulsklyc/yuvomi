@@ -17,13 +17,42 @@ import { formSwitchRowHtml } from '/settings/components.js';
 import { wallTimeToInstantMs } from '/shared/timezone.js';
 import { dateTimeText } from '/utils/date-format.js';
 import { state } from './state.ts';
+import type { CalendarEvent } from './state.ts';
 import { readDateInput } from './dates.ts';
+
+// lucide is the global from public/lucide.min.js; it has no module type of its own.
+declare const lucide: { createIcons(options?: { el?: Element }): void };
 
 // --------------------------------------------------------
 // Reminder-Helfer für Kalender-Events
 // --------------------------------------------------------
 
-export async function loadReminderForEvent(eventId) {
+/** A reminder as `/reminders/all` lists it; this part of the page reads the fire time only. */
+export interface CalendarReminder {
+  remind_at: string;
+}
+
+/** An event as the reminder helpers read it: the API adds these two fields to the event row. */
+export type ReminderEvent = CalendarEvent & {
+  reminder_owner_id?: number | null;
+  reminder_anchor_start?: string | null;
+};
+
+/**
+ * One row of the reminder section: what the form reads from its DOM (`reminderRowsFromForm`)
+ * or what a saved reminder becomes (`reminderRowFromReminder`).
+ */
+export interface ReminderRow {
+  offset?: string;
+  amount?: string | number;
+  unit?: string;
+  storedAt?: string | null;
+  when?: string;
+  kept?: boolean;
+  select?: HTMLSelectElement | null;
+}
+
+export async function loadReminderForEvent(eventId: number | string): Promise<CalendarReminder[]> {
   try {
     const data = await api.get(`/reminders/all?entity_type=event&entity_id=${eventId}`);
     return Array.isArray(data.data) ? data.data : [];
@@ -32,7 +61,7 @@ export async function loadReminderForEvent(eventId) {
   }
 }
 
-export function reminderOwnerId(event) {
+export function reminderOwnerId(event: ReminderEvent | null) {
   return Number(event?.reminder_owner_id ?? event?.id);
 }
 
@@ -71,7 +100,7 @@ const REMINDER_AFTER_START = 'after_start';
 const REMINDER_PRESET_MINUTES = [0, 15, 60, 1440, 2880, 10080, 20160];
 
 /** Der Zeitpunkt, an dem sich die Erinnerungen dieses Termins ausrichten. */
-function reminderAnchorStart(event) {
+function reminderAnchorStart(event: ReminderEvent | null) {
   return event?.reminder_anchor_start ?? event?.start_datetime;
 }
 
@@ -85,12 +114,12 @@ function reminderAnchorStart(event) {
  * daneben (#1522). Dieselbe Lesart wie `reminderAnchorInstantMs()` auf dem
  * Server, damit Dialog und Server denselben Anker haben.
  */
-function reminderStartMs(startDatetime) {
+function reminderStartMs(startDatetime: string) {
   return wallTimeToInstantMs(reminderStartValue(startDatetime)) ?? NaN;
 }
 
 /** Vorlauf in ganzen Minuten - positiv heisst „vor dem Beginn". */
-function reminderLeadMinutes(anchorMs, remindAt) {
+function reminderLeadMinutes(anchorMs: number, remindAt: string) {
   return Math.round((anchorMs - parseRemindAtAsUtc(remindAt).getTime()) / 60000);
 }
 
@@ -104,7 +133,7 @@ function reminderLeadMinutes(anchorMs, remindAt) {
  * Vorgabewert einer neuen Zeile, 1 Tag, statt auf der „1 Minute", die frueher
  * aus dem weggeklemmten negativen Wert entstand.
  */
-function reminderRowForLead(diffMin) {
+function reminderRowForLead(diffMin: number) {
   if (diffMin < 0) return { offset: REMINDER_AFTER_START, amount: 1, unit: 'days' };
   const preset = REMINDER_PRESET_MINUTES.find((o) => o === diffMin);
   let custom;
@@ -115,13 +144,13 @@ function reminderRowForLead(diffMin) {
   return { offset: preset !== undefined ? String(preset) : 'custom', ...custom };
 }
 
-export function reminderOffsetFromEvent(event, reminder) {
+export function reminderOffsetFromEvent(event: ReminderEvent | null, reminder: CalendarReminder | null | undefined): string {
   const anchor = reminderAnchorStart(event);
   if (!reminder || !anchor) return '';
   return reminderRowForLead(reminderLeadMinutes(reminderStartMs(anchor), reminder.remind_at)).offset;
 }
 
-function customReminderFromEvent(event, reminder) {
+function customReminderFromEvent(event: ReminderEvent | null, reminder: CalendarReminder | null | undefined) {
   const fallback = { amount: 1, unit: 'days' };
   const anchor = reminderAnchorStart(event);
   if (!reminder || !anchor) return fallback;
@@ -138,28 +167,28 @@ function customReminderFromEvent(event, reminder) {
  * Strings, bekommt hier aber ein Date und liess sie deshalb weg. Die
  * Leseansicht nannte so nur den Tag einer Erinnerung, nie die Uhrzeit.
  */
-export function reminderWhenText(reminder) {
+export function reminderWhenText(reminder: CalendarReminder | null | undefined) {
   if (!reminder?.remind_at) return '';
   const at = parseRemindAtAsUtc(reminder.remind_at);
   if (Number.isNaN(at.getTime())) return '';
   return dateTimeText(at);
 }
 
-function customReminderMinutes(amount, unit) {
-  const value = Math.max(parseInt(amount, 10) || 1, 1);
+function customReminderMinutes(amount: string | number | undefined, unit: string | undefined) {
+  const value = Math.max(parseInt(amount as string, 10) || 1, 1);
   if (unit === 'weeks') return value * 10080;
   if (unit === 'days') return value * 1440;
   if (unit === 'hours') return value * 60;
   return value;
 }
 
-function reminderStartValue(startDatetime) {
+function reminderStartValue(startDatetime: string) {
   return startDatetime?.includes('T') ? startDatetime : `${startDatetime}T09:00`;
 }
 
-export function canonicalReminderOffsets(rows, enabled = true) {
+export function canonicalReminderOffsets(rows: ReminderRow[], enabled = true): number[] {
   if (!enabled) return [];
-  const offsets = [];
+  const offsets: number[] = [];
   for (const row of rows) {
     if (row.offset == null || row.offset === '') continue;
     const offset = row.offset === 'custom'
@@ -173,7 +202,7 @@ export function canonicalReminderOffsets(rows, enabled = true) {
 }
 
 /** Die Erinnerungen, die der Dialog bekommt - eine, mehrere oder keine. */
-export function reminderList(reminders) {
+export function reminderList(reminders: CalendarReminder | CalendarReminder[] | null | undefined): CalendarReminder[] {
   return Array.isArray(reminders) ? reminders : (reminders ? [reminders] : []);
 }
 
@@ -184,9 +213,9 @@ export function reminderList(reminders) {
  * ist die einzige, deren Zeitpunkt sich aus der Zeile nicht zurueckrechnen
  * laesst. Alle anderen bleiben Vorlaeufe und wandern mit dem Beginn wie bisher.
  */
-export function reminderRowFromReminder(event, reminder) {
+export function reminderRowFromReminder(event: ReminderEvent | null, reminder: CalendarReminder): ReminderRow {
   const offset = reminderOffsetFromEvent(event, reminder) || '0';
-  const row = { offset, ...customReminderFromEvent(event, reminder) };
+  const row: ReminderRow = { offset, ...customReminderFromEvent(event, reminder) };
   if (offset === REMINDER_AFTER_START) {
     row.storedAt = reminder.remind_at;
     row.when = reminderWhenText(reminder);
@@ -201,26 +230,26 @@ export function reminderRowFromReminder(event, reminder) {
  * setzt der Renderer bei einer Zeile nach dem Beginn, und nur eine Hand nimmt
  * es wieder weg (siehe wireReminderRows).
  */
-export function reminderRowsFromForm(overlay) {
-  const enabled = overlay.querySelector('#modal-reminder-toggle')?.checked === true;
-  const rows = [...(overlay.querySelector('#modal-reminder-rows')
-    ?.querySelectorAll('[data-reminder-row]') ?? [])].map((row) => ({
-    offset: row.querySelector('.js-reminder-offset')?.value,
-    amount: row.querySelector('.js-reminder-custom-amount')?.value,
-    unit: row.querySelector('.js-reminder-custom-unit')?.value,
+export function reminderRowsFromForm(overlay: HTMLElement): { enabled: boolean; rows: ReminderRow[] } {
+  const enabled = overlay.querySelector<HTMLInputElement>('#modal-reminder-toggle')?.checked === true;
+  const rows = [...(overlay.querySelector<HTMLElement>('#modal-reminder-rows')
+    ?.querySelectorAll<HTMLElement>('[data-reminder-row]') ?? [])].map((row): ReminderRow => ({
+    offset: row.querySelector<HTMLSelectElement>('.js-reminder-offset')?.value,
+    amount: row.querySelector<HTMLInputElement>('.js-reminder-custom-amount')?.value,
+    unit: row.querySelector<HTMLSelectElement>('.js-reminder-custom-unit')?.value,
     storedAt: row.dataset?.reminderStoredAt || null,
     kept: row.dataset?.reminderKept !== undefined,
-    select: row.querySelector('.js-reminder-offset'),
+    select: row.querySelector<HTMLSelectElement>('.js-reminder-offset'),
   }));
   return { enabled, rows };
 }
 
 /** Reicht diese Zeile ihren gespeicherten Zeitpunkt durch, statt zu rechnen? */
-export function keepsStoredInstant(row) {
+export function keepsStoredInstant(row: ReminderRow): boolean {
   return row.kept === true && Boolean(row.storedAt);
 }
 
-function reminderTimesFromOffsets(offsets, anchorStart) {
+function reminderTimesFromOffsets(offsets: number[], anchorStart: string): string[] {
   const startMs = reminderStartMs(anchorStart);
   return offsets.map((offset) =>
     new Date(startMs - offset * 60000).toISOString().slice(0, 19));
@@ -245,13 +274,13 @@ function reminderTimesFromOffsets(offsets, anchorStart) {
  * niemand angefasst, und er bleibt. Vom Serienbeginn zu rechnen waere fuer eine
  * NEUE Zeile falsch: er kann Jahre zurueckliegen, und sie wuerde sofort faellig.
  */
-export function reminderTimesFromRows(rows, anchorStart, enabled = true, untouched = null) {
+export function reminderTimesFromRows(rows: ReminderRow[], anchorStart: string, enabled = true, untouched: { anchorStart: string; storedAts: Array<string | null> } | null = null): string[] {
   if (!enabled) return [];
-  const times = [];
+  const times: string[] = [];
   for (const row of rows) {
-    let at = null;
+    let at: string | null = null;
     if (keepsStoredInstant(row)) {
-      at = naiveUtc(row.storedAt);
+      at = naiveUtc(row.storedAt!);
     } else {
       const [offset] = canonicalReminderOffsets([row]);
       if (offset === undefined) continue;
@@ -279,7 +308,7 @@ export function reminderTimesFromRows(rows, anchorStart, enabled = true, untouch
  * sie den Vorlauf, der nun gilt, und der gegen den NEUEN Beginn des Vorkommens
  * gerechnet verschoebe den gespeicherten Zeitpunkt.
  */
-export function occurrenceReminderOffsets(rows, enabled = true) {
+export function occurrenceReminderOffsets(rows: ReminderRow[], enabled = true): number[] | null {
   if (!enabled) return [];
   if (rows.some(keepsStoredInstant)) return null;
   return canonicalReminderOffsets(rows, true);
@@ -292,7 +321,7 @@ export function occurrenceReminderOffsets(rows, enabled = true) {
  * Zeile nach dem Beginn zaehlt als unveraendert, solange sie ihren Zeitpunkt
  * noch durchreicht, jede andere, solange ihr Vorlauf derselbe ist.
  */
-export function reminderRowsUnchanged({ enabled, rows }, loadedRows) {
+export function reminderRowsUnchanged({ enabled, rows }: { enabled: boolean; rows: ReminderRow[] }, loadedRows: ReminderRow[]) {
   if (enabled !== loadedRows.length > 0) return false;
   if (!enabled) return true;
   if (rows.length !== loadedRows.length) return false;
@@ -308,22 +337,22 @@ export function reminderRowsUnchanged({ enabled, rows }, loadedRows) {
  * Der Beginn, den das Formular gerade traegt - dieselbe Zusammensetzung, mit
  * der saveEvent ihn speichert. Leer, solange er nicht vollstaendig ist.
  */
-export function eventStartFromForm(root) {
-  if (root.querySelector('#modal-allday')?.checked) {
+export function eventStartFromForm(root: HTMLElement) {
+  if (root.querySelector<HTMLInputElement>('#modal-allday')?.checked) {
     return readDateInput(root, '#modal-allday-start') || readDateInput(root, '#modal-start-date');
   }
   const sd = readDateInput(root, '#modal-start-date');
-  const st = parseTimeInput(root.querySelector('#modal-start-time')?.value || '');
+  const st = parseTimeInput(root.querySelector<HTMLInputElement>('#modal-start-time')?.value || '');
   return st ? `${sd}T${st}` : sd;
 }
 
 /** Das Ende, das das Formular gerade traegt - Gegenstueck zu eventStartFromForm. */
-export function eventEndFromForm(root) {
-  if (root.querySelector('#modal-allday')?.checked) {
+export function eventEndFromForm(root: HTMLElement) {
+  if (root.querySelector<HTMLInputElement>('#modal-allday')?.checked) {
     return readDateInput(root, '#modal-allday-end') || readDateInput(root, '#modal-end-date') || null;
   }
   const ed = readDateInput(root, '#modal-end-date');
-  const et = parseTimeInput(root.querySelector('#modal-end-time')?.value || '');
+  const et = parseTimeInput(root.querySelector<HTMLInputElement>('#modal-end-time')?.value || '');
   return ed ? (et ? `${ed}T${et}` : ed) : null;
 }
 
@@ -332,11 +361,11 @@ export function eventEndFromForm(root) {
  * (#1958). Gegen diesen Stand prueft das Speichern, ob jemand die Zeit
  * angefasst hat - siehe eventTimesUntouched().
  */
-export const eventTimeBaselines = new WeakMap();
+export const eventTimeBaselines = new WeakMap<HTMLElement, ReturnType<typeof eventTimesFromForm>>();
 
-export function eventTimesFromForm(root) {
+export function eventTimesFromForm(root: HTMLElement) {
   return {
-    allDay: !!root.querySelector('#modal-allday')?.checked,
+    allDay: !!root.querySelector<HTMLInputElement>('#modal-allday')?.checked,
     start: eventStartFromForm(root),
     end: eventEndFromForm(root),
   };
@@ -351,7 +380,7 @@ export function eventTimesFromForm(root) {
  * sieht. Ohne Ausgangsstand gilt die Zeit als angefasst - im Zweifel geht sie
  * mit, wie vor #1958.
  */
-export function eventTimesUntouched(root) {
+export function eventTimesUntouched(root: HTMLElement) {
   const before = eventTimeBaselines.get(root);
   if (!before) return false;
   const now = eventTimesFromForm(root);
@@ -376,7 +405,7 @@ export function eventTimesUntouched(root) {
  * @returns {{offset: string, amount: number, unit: string}|null} null, solange
  *          der Beginn nicht lesbar ist (halb getippt) oder etwas fehlt
  */
-export function afterStartResolution(storedAt, { anchorStart, openedAt, currentStart } = {}) {
+export function afterStartResolution(storedAt: string | null | undefined, { anchorStart, openedAt, currentStart }: { anchorStart?: string | null; openedAt?: string | null; currentStart?: string | null } = {}) {
   if (!storedAt || !anchorStart || !openedAt || !currentStart) return null;
   const anchorMs = reminderStartMs(anchorStart) + (reminderStartMs(currentStart) - reminderStartMs(openedAt));
   const remindMs = parseRemindAtAsUtc(storedAt).getTime();
@@ -393,7 +422,7 @@ export function afterStartResolution(storedAt, { anchorStart, openedAt, currentS
  * Zeitpunkt als Attribut. Der Eintrag bleibt im DOM, auch wenn jemand die
  * Zeile umstellt - die Wahl ist innerhalb des Dialogs umkehrbar.
  */
-function reminderRowHtml({ offset = '0', amount = 1, unit = 'days', storedAt = null, when = '' } = {}) {
+function reminderRowHtml({ offset = '0', amount = 1, unit = 'days', storedAt = null, when = '' }: { offset?: string; amount?: string | number; unit?: string; storedAt?: string | null; when?: string } = {}) {
   const isCustom = offset === 'custom';
   const afterStart = offset === REMINDER_AFTER_START && Boolean(storedAt);
   const keptAttrs = afterStart
@@ -431,7 +460,7 @@ function reminderRowHtml({ offset = '0', amount = 1, unit = 'days', storedAt = n
     </div>`;
 }
 
-export function renderCalendarReminderSection(reminders = [], event = null, defaultOffsets = []) {
+export function renderCalendarReminderSection(reminders: CalendarReminder | CalendarReminder[] | null | undefined = [], event: ReminderEvent | null = null, defaultOffsets: number[] = []): string {
   const list = reminderList(reminders);
   let rows = list.map((rem) => reminderRowFromReminder(event, rem));
   // Neue Termine ohne bestehende Erinnerung: Standard-Erinnerungen vorbelegen (#497).
@@ -482,12 +511,12 @@ export function renderCalendarReminderSection(reminders = [], event = null, defa
  * selbst einen Vorlauf gewaehlt hat, hat entschieden. Der Eintrag „Nach dem
  * Terminbeginn" ist nur waehlbar, solange er stimmt.
  */
-function syncReminderAfterStart(panel, { anchorStart = null, openedAt = '' } = {}) {
-  const rows = panel.querySelector('#modal-reminder-rows')?.querySelectorAll('[data-reminder-row]') ?? [];
+function syncReminderAfterStart(panel: HTMLElement, { anchorStart = null, openedAt = '' }: { anchorStart?: string | null; openedAt?: string } = {}) {
+  const rows = panel.querySelector<HTMLElement>('#modal-reminder-rows')?.querySelectorAll<HTMLElement>('[data-reminder-row]') ?? [];
   const currentStart = eventStartFromForm(panel);
   for (const row of rows) {
     const storedAt = row.dataset?.reminderStoredAt;
-    const select = row.querySelector('.js-reminder-offset');
+    const select = row.querySelector<HTMLSelectElement>('.js-reminder-offset');
     if (!storedAt || !select) continue;
     const next = afterStartResolution(storedAt, { anchorStart, openedAt, currentStart });
     if (next) {
@@ -497,9 +526,9 @@ function syncReminderAfterStart(panel, { anchorStart = null, openedAt = '' } = {
       // sie stillschweigend auf den ersten Eintrag.
       if (kept && [...select.options].some((o) => o.value === next.offset)) {
         select.value = next.offset;
-        const amount = row.querySelector('.js-reminder-custom-amount');
-        const unit   = row.querySelector('.js-reminder-custom-unit');
-        const custom = row.querySelector('.js-reminder-custom');
+        const amount = row.querySelector<HTMLInputElement>('.js-reminder-custom-amount');
+        const unit   = row.querySelector<HTMLSelectElement>('.js-reminder-custom-unit');
+        const custom = row.querySelector<HTMLElement>('.js-reminder-custom');
         if (amount) amount.value = String(next.amount);
         if (unit) unit.value = next.unit;
         // Ein programmatisch gesetzter Wert loest KEIN `change` aus, der
@@ -509,7 +538,7 @@ function syncReminderAfterStart(panel, { anchorStart = null, openedAt = '' } = {
       const option = [...select.options].find((o) => o.value === REMINDER_AFTER_START);
       if (option) { option.disabled = !applies; option.hidden = !applies; }
     }
-    const hint = row.querySelector('.js-reminder-after-start-hint');
+    const hint = row.querySelector<HTMLElement>('.js-reminder-after-start-hint');
     if (hint) hint.hidden = select.value !== REMINDER_AFTER_START;
   }
 }
@@ -522,11 +551,11 @@ function syncReminderAfterStart(panel, { anchorStart = null, openedAt = '' } = {
  * nimmt ihr das Durchreichen weg, und eine Verschiebung des Beginns bewertet
  * sie neu.
  */
-export function wireReminderRows(panel, { event = null } = {}) {
-  const toggle = panel.querySelector('#modal-reminder-toggle');
-  const fields = panel.querySelector('#modal-reminder-fields');
-  const rowsEl = panel.querySelector('#modal-reminder-rows');
-  const addBtn = panel.querySelector('#modal-reminder-add');
+export function wireReminderRows(panel: HTMLElement, { event = null }: { event?: ReminderEvent | null } = {}) {
+  const toggle = panel.querySelector<HTMLInputElement>('#modal-reminder-toggle');
+  const fields = panel.querySelector<HTMLElement>('#modal-reminder-fields');
+  const rowsEl = panel.querySelector<HTMLElement>('#modal-reminder-rows');
+  const addBtn = panel.querySelector<HTMLButtonElement>('#modal-reminder-add');
   if (!rowsEl) return;
 
   const rowCount = () => rowsEl.querySelectorAll('[data-reminder-row]').length;
@@ -548,10 +577,10 @@ export function wireReminderRows(panel, { event = null } = {}) {
 
   // Custom-Felder je Zeile ein-/ausblenden.
   rowsEl.addEventListener('change', (e) => {
-    const sel = e.target.closest('.js-reminder-offset');
+    const sel = (e.target as Element).closest<HTMLSelectElement>('.js-reminder-offset');
     if (!sel) return;
-    const row = sel.closest('[data-reminder-row]');
-    const custom = row?.querySelector('.js-reminder-custom');
+    const row = sel.closest<HTMLElement>('[data-reminder-row]');
+    const custom = row?.querySelector<HTMLElement>('.js-reminder-custom');
     if (custom) custom.hidden = sel.value !== 'custom';
     // WER DIE ZEILE SELBST UMSTELLT, ENTSCHEIDET. Ein Vorlauf rechnet ab jetzt
     // wie jede andere Zeile; wer zurueck auf „Nach dem Terminbeginn" geht,
@@ -566,9 +595,9 @@ export function wireReminderRows(panel, { event = null } = {}) {
   // Ein neuer Betrag oder eine neue Einheit ist ebenfalls eine Hand an der
   // Zeile - auch nach einer Neubewertung, die sie auf „Benutzerdefiniert"
   // gestellt hat. `input` mit, damit ein Tippen direkt vor „Speichern" zaehlt.
-  const releaseKept = (e) => {
-    const lead = e.target.closest('.js-reminder-custom-amount') ?? e.target.closest('.js-reminder-custom-unit');
-    const row = lead?.closest('[data-reminder-row]');
+  const releaseKept = (e: Event) => {
+    const lead = (e.target as Element).closest('.js-reminder-custom-amount') ?? (e.target as Element).closest('.js-reminder-custom-unit');
+    const row = lead?.closest<HTMLElement>('[data-reminder-row]');
     if (row?.dataset.reminderKept !== undefined) delete row.dataset.reminderKept;
   };
   rowsEl.addEventListener('change', releaseKept);
@@ -576,7 +605,7 @@ export function wireReminderRows(panel, { event = null } = {}) {
 
   // Zeile entfernen.
   rowsEl.addEventListener('click', (e) => {
-    const rm = e.target.closest('.js-reminder-remove');
+    const rm = (e.target as Element).closest('.js-reminder-remove');
     if (!rm) return;
     rm.closest('[data-reminder-row]')?.remove();
     syncAddState();
@@ -588,7 +617,7 @@ export function wireReminderRows(panel, { event = null } = {}) {
   });
 
   toggle?.addEventListener('change', () => {
-    const on = toggle.checked;
+    const on = toggle!.checked;
     if (fields) fields.style.display = on ? '' : 'none';
     if (on && rowCount() === 0) appendRow();
   });
@@ -598,11 +627,11 @@ export function wireReminderRows(panel, { event = null } = {}) {
   // (Kalenderblatt vs. Tastatur) hinterher; dazu der Ganztags-Schalter, der
   // das Feld wechselt, aus dem der Beginn gelesen wird.
   for (const sel of ['#modal-start-date', '#modal-start-time', '#modal-allday-start']) {
-    const field = panel.querySelector(sel);
+    const field = panel.querySelector<HTMLElement>(sel);
     field?.addEventListener('change', syncAfterStart);
     field?.addEventListener('input', syncAfterStart);
   }
-  panel.querySelector('#modal-allday')?.addEventListener('change', syncAfterStart);
+  panel.querySelector<HTMLInputElement>('#modal-allday')?.addEventListener('change', syncAfterStart);
 
   syncAddState();
 }

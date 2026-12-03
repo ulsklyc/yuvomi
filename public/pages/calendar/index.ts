@@ -58,6 +58,7 @@ import { renderSkeletonList } from '/utils/skeleton.js';
 import { findPageFab } from '/utils/fab.js';
 import { todayKey } from '/shared/timezone.js';
 import { calHooks, calState, state } from './state.ts';
+import type { CalendarEvent, CalendarViewer } from './state.ts';
 import { LAYER_BIRTHDAYS_KEY, LAYER_HOLIDAYS_KEY, LAYER_SCHEDULE_KEY, LAYER_SCHOOL_KEY, LAYER_WASTE_KEY, MONTH_TITLES_KEY, PERIOD_SWIPE_VIEWS, SCHEDULE_DISPLAY_KEY, readOnly } from './constants.ts';
 import { dayDeepLinkDate, deepLinkTargetDate, defaultCalendarView, findDeepLinkedOccurrence, getRangeForView, newEventDate, openDeepLink, validDateParam } from './dates.ts';
 import { restoreWasteTypeFilter } from './overlays.ts';
@@ -79,7 +80,7 @@ calHooks.renderToolbar = renderToolbar;
 // Entry Point
 // --------------------------------------------------------
 
-export async function render(container, { user, signal } = {}) {
+export async function render(container: HTMLElement, { user, signal }: { user?: CalendarViewer | null; signal?: AbortSignal } = {}): Promise<void> {
   calState._container = container;
   calState._renderedView = null;
   bindPageListeners();
@@ -154,14 +155,14 @@ export async function render(container, { user, signal } = {}) {
   state.currentUserId = user?.id ?? null;
   state.user          = user ?? null;
   state.assignedToMe  = restoreAssignedToMe(state.user);
-  const toolbarEl = container.querySelector('#cal-toolbar');
+  const toolbarEl = container.querySelector<HTMLElement>('#cal-toolbar')!;
   renderToolbar();
   toolbarEl.inert = true;
 
   // Lade-Skeleton sofort einblenden, damit der erste Frame nicht leer bleibt,
   // während Termine/Präferenzen laden (Sichtbarkeit des Systemstatus). Wird von
   // renderView() beim ersten Render ersetzt; aria-busy quittiert den Ladezustand.
-  const bodyEl = container.querySelector('#cal-body');
+  const bodyEl = container.querySelector<HTMLElement>('#cal-body')!;
   bodyEl.setAttribute('aria-busy', 'true');
   bodyEl.insertAdjacentHTML('beforeend', renderSkeletonList({ rows: 6, lines: 2 }));
 
@@ -169,7 +170,7 @@ export async function render(container, { user, signal } = {}) {
   const openLink  = openDeepLink(params);
   const openId    = openLink?.id ?? null;
   const dateParam = openLink ? openLink.date : validDateParam(params.get('date'));
-  let initialEvent = null;
+  let initialEvent: CalendarEvent | null = null;
   const dayLink = dayDeepLinkDate(params);
   if (dayLink) {
     state.cursor = dayLink;
@@ -179,7 +180,7 @@ export async function render(container, { user, signal } = {}) {
     try {
       const eventRes = await api.get(`/calendar/${openId}`);
       if (eventRes?.data) {
-        initialEvent = localizeBirthdayEvent(eventRes.data);
+        initialEvent = localizeBirthdayEvent(eventRes.data) as CalendarEvent;
         state.cursor = deepLinkTargetDate(initialEvent, dateParam);
       } else {
         console.warn('[Calendar] Deep-link event not found:', openId);
@@ -251,11 +252,11 @@ export async function render(container, { user, signal } = {}) {
     const occurrence = findDeepLinkedOccurrence(state.events, initialEvent, targetDate);
 
     const chip =
-      container.querySelector(`[data-date="${CSS.escape(targetDate)}"] [data-id="${CSS.escape(openId)}"]`)
+      container.querySelector<HTMLElement>(`[data-date="${CSS.escape(targetDate)}"] [data-id="${CSS.escape(openId!)}"]`)
       // Die Agenda-Zeile traegt Termin und Tag an EINEM Knoten; ohne diese
       // Form fand der Rueckfall die erste Zeile einer Serie, nicht den Tag.
-      ?? container.querySelector(`[data-id="${CSS.escape(openId)}"][data-date="${CSS.escape(targetDate)}"]`)
-      ?? container.querySelector(`[data-id="${CSS.escape(openId)}"]`);
+      ?? container.querySelector<HTMLElement>(`[data-id="${CSS.escape(openId!)}"][data-date="${CSS.escape(targetDate)}"]`)
+      ?? container.querySelector<HTMLElement>(`[data-id="${CSS.escape(openId!)}"]`);
 
     if (chip) {
       chip.scrollIntoView({ block: 'center', behavior: 'instant' });
@@ -276,7 +277,7 @@ export async function render(container, { user, signal } = {}) {
     }
     // Die Leseansicht schliesst - `?open=` geht mit ihr (R22, D2); in der
     // Agenda-Spalte ist die Adresse die Auswahl und bleibt.
-    releaseAddressOnClose('open', params.get('open'), { signal });
+    releaseAddressOnClose('open', params.get('open')!, { signal });
   }
 }
 

@@ -24,7 +24,7 @@ export const MONTH_DAY_MAX_CHIPS = 14;
  * das dreimal nicht da, und `parseInt('') > 0` ist NaN > 0, also genau der
  * stille Fall, der ohne diese Funktion niemand pruefen kann.
  */
-export function monthDayVisibleCap(raw) {
+export function monthDayVisibleCap(raw: string): number {
   const n = parseInt(raw, 10);
   return n > 0 ? n : Infinity;
 }
@@ -34,7 +34,31 @@ export function monthDayVisibleCap(raw) {
 // variiert mit dem Viewport), ist die Messung stabil: Chips zu verstecken ändert
 // die Zellhöhe nicht. Der letzte Platz bleibt immer für die "+N"-Zeile reserviert,
 // damit nie ein Chip mittig abschneidet (vorher: festes Budget=3 clippte still).
-export function fitMonthDayCells(grid) {
+// Measured per month row: its band bars, their lanes, and how many lanes stay shown.
+interface MonthRowFit {
+  bars: HTMLElement[];
+  lanes: number[];
+  shown: number;
+}
+
+// One month cell that carries chips. The measuring fields are filled in the passes below.
+interface MonthCellFit {
+  cell: HTMLElement;
+  chips: HTMLElement[];
+  moreRow: HTMLElement;
+  total: number;
+  row: MonthRowFit | null;
+  spacer: HTMLElement | null;
+  depth: number;
+  bandLanes: number[];
+  cellBottom: number;
+  reserved: number;
+  bottoms: number[];
+  laneTop: number;
+  laneStep: number;
+}
+
+export function fitMonthDayCells(grid: HTMLElement | null) {
   if (!grid) return;
 
   // DREI PHASEN STATT EINER SCHLEIFE MIT LESE-/SCHREIB-WECHSEL. Vorher lief je
@@ -51,33 +75,33 @@ export function fitMonthDayCells(grid) {
   // Was die weiteren sind, sagt die Tagesliste unter dem Raster; die Zelle
   // sagt nur, DASS es mehr gibt (ihr aria-label nennt die Anzahl ohnehin).
   const shortMore = Boolean(grid.closest('.month-view--split'));
-  const moreText = (count) => (shortMore ? `+${count}` : t('calendar.moreEvents', { count }));
+  const moreText = (count: number) => (shortMore ? `+${count}` : t('calendar.moreEvents', { count }));
 
   // BAENDER GELTEN FUER DIE GANZE ZEILE (Re-Kritik 2026-09-25). Ein Band
   // laeuft ueber mehrere Zellen, also entscheidet nicht eine Zelle, ob seine
   // Spur steht, sondern die Zeile: alle Zellen einer Woche sind gleich hoch,
   // und eine Spur, die in einer Zelle fuer das „+N" weichen muss, weicht in
   // allen. Die Zelle haelt ihre Spuren ueber `--lanes-shown` frei.
-  const rows = new Map();
-  for (const row of grid.querySelectorAll('.month-grid__row--bands')) {
+  const rows = new Map<HTMLElement, MonthRowFit>();
+  for (const row of grid.querySelectorAll<HTMLElement>('.month-grid__row--bands')) {
     row.style.removeProperty('--lanes-shown');
-    const bars = [...row.querySelectorAll('.month-bands .cal-band')];
+    const bars = [...row.querySelectorAll<HTMLElement>('.month-bands .cal-band')];
     bars.forEach((bar) => bar.classList.remove('is-clipped'));
-    rows.set(row, { bars, lanes: bars.map((bar) => Number(bar.dataset.lane)) });
+    rows.set(row, { bars, lanes: bars.map((bar) => Number(bar.dataset.lane)) } as MonthRowFit);
   }
 
-  const cells = [];
-  for (const cell of grid.querySelectorAll('.month-day')) {
-    const chips   = [...cell.querySelectorAll('.month-day__holiday, .month-day__event, .cal-task-chip')];
-    const moreRow = cell.querySelector('.month-day__more');
+  const cells: MonthCellFit[] = [];
+  for (const cell of grid.querySelectorAll<HTMLElement>('.month-day')) {
+    const chips   = [...cell.querySelectorAll<HTMLElement>('.month-day__holiday, .month-day__event, .cal-task-chip')];
+    const moreRow = cell.querySelector<HTMLElement>('.month-day__more');
     if (!moreRow) continue;
     const total = Number(cell.dataset.total) || chips.length;
-    const row = rows.get(cell.parentElement) ?? null;
-    const spacer = row ? cell.querySelector('.month-day__lanes') : null;
+    const row = rows.get(cell.parentElement!) ?? null;
+    const spacer = row ? cell.querySelector<HTMLElement>('.month-day__lanes') : null;
     const depth = spacer ? parseInt(spacer.style.getPropertyValue('--lanes'), 10) || 0 : 0;
     // Die Baender, die an DIESEM Tag stehen: Spalte der Zelle gegen die
     // Spalten jedes Bands.
-    const col = row ? [...cell.parentElement.children].indexOf(cell) : -1;
+    const col = row ? [...cell.parentElement!.children].indexOf(cell) : -1;
     const bandLanes = row
       ? row.bars.flatMap((bar, i) => (
         col >= Number(bar.dataset.first) && col <= Number(bar.dataset.last) ? [row.lanes[i]] : []))
@@ -87,7 +111,7 @@ export function fitMonthDayCells(grid) {
     chips.forEach((c) => c.classList.remove('is-clipped'));
     moreRow.hidden = !total;
     moreRow.textContent = total ? moreText(total) : '';
-    if (total) cells.push({ cell, chips, moreRow, total, row, spacer, depth, bandLanes });
+    if (total) cells.push({ cell, chips, moreRow, total, row, spacer, depth, bandLanes } as MonthCellFit);
   }
 
   // Der Deckel kommt aus dem Stylesheet, nicht aus einer zweiten Breitenabfrage
@@ -116,7 +140,7 @@ export function fitMonthDayCells(grid) {
   // sonst so viele, wie ueber dem „+N" Platz haben.
   for (const [row, info] of rows) {
     const inRow = cells.filter((item) => item.row === info);
-    const fits = (item) => item.total <= maxVisible
+    const fits = (item: MonthCellFit) => item.total <= maxVisible
       && (item.chips.length ? item.bottoms[item.bottoms.length - 1] <= item.cellBottom
         : !item.spacer || item.laneTop + item.depth * item.laneStep <= item.cellBottom);
     const laneCount = Math.max(0, ...info.lanes) + 1;
@@ -174,7 +198,7 @@ export function fitMonthDayCells(grid) {
 
 // Neurechnung per rAF drosseln: der ResizeObserver kann beim Fensterziehen
 // mehrfach pro Frame feuern; ein fit pro Frame reicht.
-export function scheduleMonthFit(grid) {
+export function scheduleMonthFit(grid: HTMLElement) {
   if (calState._monthFitRaf) return;
   calState._monthFitRaf = requestAnimationFrame(() => {
     calState._monthFitRaf = 0;

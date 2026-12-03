@@ -11,6 +11,7 @@ import { esc } from '/utils/html.js';
 import { dayHeading } from '/utils/day-label.js';
 import { emptyStateHTML } from '/utils/empty-state.js';
 import { calState, state } from '../state.ts';
+import type { CalendarHoliday, CalendarScheduleEntry, CalendarTask, CalendarWasteOccurrence, CalendarEvent } from '../state.ts';
 import { readOnly } from '../constants.ts';
 import { addDays, getAgendaRange, localDate, newEventDate } from '../dates.ts';
 import { navigateToWasteOccurrence, renderScheduleChip, renderWasteChip } from '../overlays.ts';
@@ -23,8 +24,18 @@ import { openEventDetail, renderAgendaEvent } from '../detail.ts';
 // Agenda-Ansicht
 // --------------------------------------------------------
 
+/** One day of the agenda as dayGroup() (day-items.ts) builds it. */
+interface AgendaDayGroup {
+  date: string;
+  events: CalendarEvent[];
+  tasks: CalendarTask[];
+  holidays: CalendarHoliday[];
+  schedule: CalendarScheduleEntry[];
+  waste: CalendarWasteOccurrence[];
+}
+
 /** Die Zeilen eines Tages ohne Kopf: Nebenebenen, Termine (Farbkante), Aufgaben (Checkbox). */
-export function dayGroupHtml({ date, events, tasks, holidays, schedule, waste }) {
+export function dayGroupHtml({ date, events, tasks, holidays, schedule, waste }: AgendaDayGroup) {
   return `
     ${holidays.length ? `<div class="agenda-holidays">${holidays.map((h) => `
       <div class="agenda-holiday" style="--holi-color:${esc(h.color)}">
@@ -42,20 +53,20 @@ export function dayGroupHtml({ date, events, tasks, holidays, schedule, waste })
  * Klick oder Enter/Space auf eine Tageszeile: Aufgabe, Abholung, Termin. Geteilt
  * von Agenda und Telefon-Monat - dieselbe Zeile oeffnet dasselbe Ziel.
  */
-export function handleDayRowActivation(e, { keyboard = false } = {}) {
-  const taskChip = e.target.closest('.cal-task-chip');
+export function handleDayRowActivation(e: Event, { keyboard = false }: { keyboard?: boolean } = {}) {
+  const taskChip = (e.target as Element).closest<HTMLElement>('.cal-task-chip');
   if (taskChip) {
     if (keyboard) e.preventDefault();
     openTaskFromCalendar(taskChip.dataset.taskId);
     return;
   }
-  const wasteEl = e.target.closest('.waste-occurrence-chip');
+  const wasteEl = (e.target as Element).closest<HTMLElement>('.waste-occurrence-chip');
   if (wasteEl) {
     if (keyboard) e.preventDefault();
     navigateToWasteOccurrence(wasteEl.dataset.deepLink);
     return;
   }
-  const evEl = e.target.closest('.agenda-event');
+  const evEl = (e.target as Element).closest<HTMLElement>('.agenda-event');
   if (!evEl) return;
   if (keyboard) e.preventDefault();
   // In der Agenda entscheidet der Baustein: ab der Schwelle waehlt die Zeile
@@ -66,7 +77,7 @@ export function handleDayRowActivation(e, { keyboard = false } = {}) {
 }
 
 /** Der Termin zu einer Auswahl-ID, bevorzugt das Vorkommen an diesem Tag. */
-export function eventForAgendaMdId(mdId) {
+export function eventForAgendaMdId(mdId: string | null | undefined): CalendarEvent | null {
   const m = /^(\d+)(?:\.(\d{4}-\d{2}-\d{2}))?$/.exec(String(mdId ?? ''));
   if (!m) return null;
   const id = Number(m[1]);
@@ -89,8 +100,8 @@ export function dropAgendaSelection() {
  * (render(): Vorkommen am Zieltag) - der Baustein beansprucht nur seine
  * eigene Form `<id>.<Tag>`.
  */
-function mountAgendaDetail(container) {
-  const root = container.querySelector('.calendar-agenda-split');
+function mountAgendaDetail(container: HTMLElement) {
+  const root = container.querySelector<HTMLElement>('.calendar-agenda-split');
   calState._agendaMd?.destroy();
   calState._agendaMd = null;
   if (!root) return;
@@ -124,7 +135,7 @@ function mountAgendaDetail(container) {
  * (utils/day-label.js): Arithmetik auf dem Key, kein Date aus dem Key.
  * Die beiden Spannen behalten ihre Klassen - vorn steht, was fuehrt.
  */
-export function agendaDayHeadHtml(dayKey) {
+export function agendaDayHeadHtml(dayKey: string) {
   const { relative, full } = dayHeading(dayKey);
   return relative
     ? `<span class="agenda-day__date">${esc(relative)}</span>
@@ -132,7 +143,7 @@ export function agendaDayHeadHtml(dayKey) {
     : `<span class="agenda-day__date">${esc(full)}</span>`;
 }
 
-function agendaDayHtml(group) {
+function agendaDayHtml(group: AgendaDayGroup) {
   return `
           <div class="agenda-day">
             <!-- Tageskopf als echte Ueberschrift (Critique 2026-08-10):
@@ -150,8 +161,8 @@ function agendaFillWanted() {
   return !new URLSearchParams(globalThis.location?.search ?? '').get('open');
 }
 
-export function renderAgendaView(container) {
-  const { from, to } = getAgendaRange(state.cursor);
+export function renderAgendaView(container: HTMLElement) {
+  const { from, to } = getAgendaRange(state.cursor!);
   const days = Array.from({ length: 31 }, (_, i) => addDays(from, i));
 
   /* HEUTE WIRD NICHT STILL UEBERSPRUNGEN.
@@ -185,7 +196,7 @@ export function renderAgendaView(container) {
     </div>
   `);
 
-  const agenda = container.querySelector('#agenda-view');
+  const agenda = container.querySelector<HTMLElement>('#agenda-view')!;
   // ERST DIE TAGE IM BILD, DER REST IN HAPPEN (R23 S11; utils/row-fill.js wie
   // Aufgaben und Einkauf). Der Wechsel in die Agenda hielt das alte Bild
   // 205 ms (1440, 4x CPU): 31 Tage Markup parsen und stylen, obwohl das Bild
@@ -204,10 +215,10 @@ export function renderAgendaView(container) {
     : fill.rows(groups, agendaDayHtml));
   fill.start({ onRows: drawRowIcons });
 
-  stagger(container.querySelectorAll('.agenda-event'), { host: container });
+  stagger(container.querySelectorAll<HTMLElement>('.agenda-event'), { host: container });
 
   agenda.addEventListener('click', (e) => {
-    if (e.target.closest('#agenda-empty-cta')) {
+    if ((e.target as Element).closest('#agenda-empty-cta')) {
       openEventModal({ mode: 'create', date: newEventDate() });
       return;
     }

@@ -8,6 +8,7 @@ import { packLanes } from '/utils/week-strip.js';
 import { clockText } from '/utils/date-format.js';
 import { localDate } from './dates.ts';
 import { daysBetween, eventEndDate, eventsOnDay, isAllDayLike, isMultiDayEvent } from './filters-model.ts';
+import type { CalendarEvent } from './state.ts';
 
 // --------------------------------------------------------
 // Mehrtaegige Termine als Baender (Re-Kritik 2026-09-25, P2)
@@ -27,7 +28,7 @@ import { daysBetween, eventEndDate, eventsOnDay, isAllDayLike, isMultiDayEvent }
  * UND ganztaegig oder mindestens 24 Stunden. Ein kurzer Nachttermin
  * (22:00-01:30) bleibt an beiden Tagen ein eigener Eintrag (#1313).
  */
-export function isBandEvent(ev) {
+export function isBandEvent(ev: CalendarEvent): boolean {
   return Boolean(ev?.start_datetime) && isMultiDayEvent(ev) && isAllDayLike(ev);
 }
 
@@ -36,7 +37,7 @@ export function isBandEvent(ev) {
  * (1-basiert), oder null fuer eintaegige Termine und Tage ausserhalb. Gezaehlt
  * werden die Tage, auf denen der Termin im Raster steht (eventEndDate(), #804).
  */
-export function multiDayPosition(ev, dayStr) {
+export function multiDayPosition(ev: CalendarEvent, dayStr: string): { day: number; count: number } | null {
   if (!isMultiDayEvent(ev)) return null;
   const start = localDate(ev.start_datetime);
   const count = daysBetween(start, eventEndDate(ev)) + 1;
@@ -45,7 +46,7 @@ export function multiDayPosition(ev, dayStr) {
 }
 
 /** „Tag 2 von 3", oder '' - Tagesliste, Agenda, Monatszelle und Tagesansicht. */
-export function multiDayPositionText(ev, dayStr) {
+export function multiDayPositionText(ev: CalendarEvent, dayStr: string): string {
   const pos = multiDayPosition(ev, dayStr);
   return pos ? t('calendar.multiDayPosition', { day: pos.day, total: pos.count }) : '';
 }
@@ -64,14 +65,14 @@ export function multiDayPositionText(ev, dayStr) {
  */
 const RANGE_DASH = /^(.*?)\s*[\u2012\u2013\u2014\u2015~\uff5e-]\s*(.*)$/s;
 
-export function spokenDateSpan(fromKey, toKey) {
-  const utc = (key) => {
+export function spokenDateSpan(fromKey: string, toKey: string): string {
+  const utc = (key: string): Date => {
     const [y, m, d] = String(key).split('-').map(Number);
     return new Date(Date.UTC(y, m - 1, d));
   };
-  const opts = { day: 'numeric', month: 'long', timeZone: 'UTC', calendar: 'gregory' };
+  const opts: Intl.DateTimeFormatOptions = { day: 'numeric', month: 'long', timeZone: 'UTC', calendar: 'gregory' };
   if (String(fromKey).slice(0, 4) !== String(toKey).slice(0, 4)) opts.year = 'numeric';
-  let fmt;
+  let fmt: Intl.DateTimeFormat;
   try { fmt = new Intl.DateTimeFormat(getLocale(), opts); }
   catch { fmt = new Intl.DateTimeFormat(undefined, opts); }
   const a = utc(fromKey);
@@ -83,7 +84,7 @@ export function spokenDateSpan(fromKey, toKey) {
       && parts.slice(i + 1).some((p) => p.source === 'endRange'));
     const split = sep === -1 ? null : RANGE_DASH.exec(parts[sep].value);
     if (split) {
-      const text = (list) => list.map((p) => p.value).join('');
+      const text = (list: Intl.DateTimeRangeFormatPart[]) => list.map((p) => p.value).join('');
       return t('calendar.dateSpanSpoken', {
         from: `${text(parts.slice(0, sep))}${split[1]}`.trim(),
         to: `${split[2]}${text(parts.slice(sep + 1))}`.trim(),
@@ -109,10 +110,10 @@ export function spokenDateSpan(fromKey, toKey) {
  * frei. `events` sind die Termin-OBJEKTE der Baender - die Zelle laesst sie aus
  * ihren Chips weg, zaehlt und nennt sie aber weiter.
  */
-export function bandSegments(days, eventsFor = eventsOnDay) {
+export function bandSegments(days: string[], eventsFor: (dateStr: string) => CalendarEvent[] = eventsOnDay) {
   const rowStart = days[0];
   const rowEnd = days[days.length - 1];
-  const events = new Set();
+  const events = new Set<CalendarEvent>();
   for (const day of days) {
     for (const ev of eventsFor(day)) if (isBandEvent(ev)) events.add(ev);
   }
@@ -141,7 +142,7 @@ export function bandSegments(days, eventsFor = eventsOnDay) {
  * Spanne („13. bis 15. Oktober"), bei einem Zeittermin Anfang und Ende, und
  * „Fortsetzung", wenn dieses Stueck nicht am Anfang des Termins steht.
  */
-export function bandSpokenWhen(ev, { continued = false } = {}) {
+export function bandSpokenWhen(ev: CalendarEvent, { continued = false }: { continued?: boolean } = {}): string {
   const timed = !ev.all_day && ev.start_datetime.includes('T');
   return [
     spokenDateSpan(localDate(ev.start_datetime), eventEndDate(ev)),
@@ -156,11 +157,11 @@ export function bandSpokenWhen(ev, { continued = false } = {}) {
  * der Tinte des Titels, gespiegelt in RTL (calendar.css) - die offene Kante
  * allein ist bei 3px Radius zu leise, das Zeichen allein waere es ohne sie.
  */
-export function bandContinuationHtml(side) {
+export function bandContinuationHtml(side: 'before' | 'after'): string {
   return `<i data-lucide="${side === 'before' ? 'chevron-left' : 'chevron-right'}" class="cal-band__cont cal-band__cont--${side}" aria-hidden="true"></i>`;
 }
 
-export function bandClasses(base, { continuesBefore, continuesAfter }) {
+export function bandClasses(base: string, { continuesBefore, continuesAfter }: { continuesBefore: boolean; continuesAfter: boolean }): string {
   return [base, 'cal-band', continuesBefore ? 'cal-band--before' : '', continuesAfter ? 'cal-band--after' : '']
     .filter(Boolean).join(' ');
 }

@@ -8,6 +8,7 @@ import { esc, fmtLocation } from '/utils/html.js';
 import { hourOffset, hourGutterLabel, timeGridHoursHtml, timeGridHourLinesHtml } from '/utils/time-grid.js';
 import { getReadableTextColor } from '/utils/color.js';
 import { calState, state } from '../state.ts';
+import type { CalendarEvent, CalendarScheduleEntry, CalendarWasteOccurrence } from '../state.ts';
 import { DAY_RAIL_DAYS, VIEW_LABELS } from '../constants.ts';
 import { chipAssigneeStack, chipAssigneeTitleSuffix, eventSurfaceStyle } from '../colors.ts';
 import { addDays, eventGlyphsHtml } from '../dates.ts';
@@ -24,17 +25,17 @@ import { dayEmptyHintText, handleGridKeydown, layoutScheduleBlocks, renderAllDay
 // Tagesansicht
 // --------------------------------------------------------
 
-export function renderDayView(container) {
+export function renderDayView(container: HTMLElement) {
   const dt      = new Date(state.cursor + 'T00:00:00');
-  const dayEvs  = eventsOnDay(state.cursor);
+  const dayEvs: CalendarEvent[] = eventsOnDay(state.cursor!);
   const allday  = dayEvs.filter(isAllDayLike);
   const timed   = dayEvs.filter((e) => !isAllDayLike(e));
-  const layout = layoutOverlaps(timed, state.cursor);
-  const schedule = scheduleEntriesOnDay(state.cursor);
+  const layout = layoutOverlaps(timed, state.cursor!);
+  const schedule: CalendarScheduleEntry[] = scheduleEntriesOnDay(state.cursor!);
   const scheduleChips = state.scheduleDisplay === 'compact' ? schedule : schedule.filter((entry) => !scheduleHasTimes(entry) || scheduleIsFullDayShift(entry));
   const scheduleBlocks = state.scheduleDisplay === 'blocks' ? schedule.filter((entry) => scheduleHasTimes(entry) && !scheduleIsFullDayShift(entry)) : [];
   const scheduleLayout = layoutScheduleBlocks(scheduleBlocks);
-  const dayWaste = wasteOccurrencesOnDay(state.cursor);
+  const dayWaste: CalendarWasteOccurrence[] = wasteOccurrencesOnDay(state.cursor!);
 
   container.replaceChildren();
   // Kein eigener Datums-Header mehr: die Toolbar zeigt exakt dasselbe Datum
@@ -42,19 +43,19 @@ export function renderDayView(container) {
   container.insertAdjacentHTML('beforeend', `
     <div class="day-layout">
     <div class="day-view">
-      ${(allday.length || scheduleChips.length || dayWaste.length || tasksOnDay(state.cursor).length || holidaysOnDay(state.cursor).length) ? `
+      ${(allday.length || scheduleChips.length || dayWaste.length || tasksOnDay(state.cursor!).length || holidaysOnDay(state.cursor!).length) ? `
       <div class="allday-row" style="display:grid;grid-template-columns:var(--cal-gutter-width) 1fr;">
         <div class="calendar-all-day-label">${t('calendar.allDayShort')}</div>
         <div class="allday-cell">
-          ${holidaysOnDay(state.cursor).map((h) => `
+          ${holidaysOnDay(state.cursor!).map((h) => `
             <div class="allday-holiday" style="--holi-color:${esc(h.color)};--holi-ink:${esc(getReadableTextColor(h.color))}" title="${esc(h.name)}">
               <span>${esc(h.name)}</span>
             </div>
           `).join('')}
           ${scheduleChips.map((entry) => renderScheduleChip(entry, 'allday-holiday', { showFullRange: true, clickable: true })).join('')}
           ${dayWaste.map((occ) => renderWasteChip(occ)).join('')}
-          ${allday.map((ev) => renderAllDayEvent(ev, state.cursor)).join('')}
-          ${tasksOnDay(state.cursor).map(renderTaskChip).join('')}
+          ${allday.map((ev) => renderAllDayEvent(ev, state.cursor!)).join('')}
+          ${tasksOnDay(state.cursor!).map(renderTaskChip).join('')}
         </div>
       </div>` : ''}
       <div class="day-view__scroll page-scrollport" data-scroll-port="calendar-day" id="day-scroll">
@@ -64,7 +65,7 @@ export function renderDayView(container) {
           <div class="day-view__col" data-date="${state.cursor}" id="day-col">${timeGridHourLinesHtml()}
             ${chronological([
               ...scheduleBlocks.map((entry) => ({ range: scheduleBlockTimeRange(entry), html: () => renderScheduleTimeBlock(entry, scheduleLayout.get(entry)) })),
-              ...timed.map((ev) => ({ range: timeRangeForEvent(ev, state.cursor), html: () => renderDayEvent(ev, layout.get(ev), state.cursor, scheduleBandLanes(timeRangeForEvent(ev, state.cursor), scheduleBlocks, scheduleLayout)) })),
+              ...timed.map((ev) => ({ range: timeRangeForEvent(ev, state.cursor!), html: () => renderDayEvent(ev, layout.get(ev), state.cursor!, scheduleBandLanes(timeRangeForEvent(ev, state.cursor!), scheduleBlocks, scheduleLayout)) })),
             ])}
             ${dayEvs.length === 0 && schedule.length === 0 ? `<div class="day-view__empty-hint" id="day-empty-hint" tabindex="-1" style="top:calc(${hourOffset(state.cursor === state.today ? nowMinutes() : 9 * 60)} + 16px)">${dayEmptyHintText()}</div>` : ''}
           </div>
@@ -80,74 +81,74 @@ export function renderDayView(container) {
   `);
 
   // Die Seitenspalte traegt Agenda-Zeilen: dieselbe Aktivierung wie dort.
-  const rail = container.querySelector('.day-rail');
+  const rail = container.querySelector<HTMLElement>('.day-rail');
   rail?.addEventListener('click', (e) => {
-    if (e.target.closest('.day-rail__more')) {
-      calState._container.querySelector('#cal-view-tab-agenda')?.click();
+    if ((e.target as Element).closest('.day-rail__more')) {
+      calState._container!.querySelector<HTMLElement>('#cal-view-tab-agenda')?.click();
       return;
     }
     handleDayRowActivation(e);
   });
   rail?.addEventListener('keydown', (e) => {
     if (e.key !== 'Enter' && e.key !== ' ') return;
-    if (e.target.closest('.day-rail__more')) return;
+    if ((e.target as Element).closest('.day-rail__more')) return;
     handleDayRowActivation(e, { keyboard: true });
   });
 
-  container.querySelector('.allday-row')?.addEventListener('click', (e) => {
-    const taskChip = e.target.closest('.cal-task-chip');
+  container.querySelector<HTMLElement>('.allday-row')?.addEventListener('click', (e) => {
+    const taskChip = (e.target as Element).closest<HTMLElement>('.cal-task-chip');
     if (taskChip) {
       openTaskFromCalendar(taskChip.dataset.taskId);
       return;
     }
-    const wasteEl = e.target.closest('.waste-occurrence-chip');
+    const wasteEl = (e.target as Element).closest<HTMLElement>('.waste-occurrence-chip');
     if (wasteEl) {
       navigateToWasteOccurrence(wasteEl.dataset.deepLink);
       return;
     }
     // S-17: ein Schichtplan-Chip oeffnet jetzt dieselbe Detailansicht, statt
     // (wie bisher) nichts zu tun.
-    const scheduleEl = e.target.closest('.schedule-entry');
+    const scheduleEl = (e.target as Element).closest<HTMLElement>('.schedule-entry');
     if (scheduleEl) {
       const entry = findScheduleEntryByKey(scheduleEl.dataset.scheduleKey);
       if (entry) openScheduleEntryDetailModal(entry);
       return;
     }
-    const evEl = e.target.closest('.allday-event');
+    const evEl = (e.target as Element).closest<HTMLElement>('.allday-event');
     if (evEl) {
       const ev = eventForChip(evEl);
       if (ev) openEventDetail(ev, evEl);
     }
   });
 
-  const dayCol = container.querySelector('#day-col');
+  const dayCol = container.querySelector<HTMLElement>('#day-col')!;
   dayCol.addEventListener('click', (e) => {
     // Ein Klick auf das Schichtband oeffnet die Detailansicht - siehe der
     // gleiche Kommentar in renderWeekView().
-    const blockEl = e.target.closest('.schedule-time-block');
+    const blockEl = (e.target as Element).closest<HTMLElement>('.schedule-time-block');
     if (blockEl) {
       const entry = findScheduleEntryByKey(blockEl.dataset.scheduleKey);
       if (entry) openScheduleEntryDetailModal(entry);
       return;
     }
-    const evEl = e.target.closest('.day-event');
+    const evEl = (e.target as Element).closest<HTMLElement>('.day-event');
     if (evEl) {
       const ev = eventForChip(evEl);
       if (ev) openEventDetail(ev, evEl);
     }
   });
-  const day = state.cursor;
+  const day = state.cursor!;
   wireTimeGridCreate(dayCol, {
-    scroller: container.querySelector('#day-scroll'),
+    scroller: container.querySelector<HTMLElement>('#day-scroll'),
     slotAt: (e) => {
-      if (e.target?.closest?.('.schedule-time-block, .day-event')) return null;
+      if ((e.target as Element | null)?.closest?.('.schedule-time-block, .day-event')) return null;
       return { date: day, time: clickedTime(e, dayCol), col: dayCol };
     },
   });
 
-  container.querySelector('.day-view').addEventListener('keydown', handleGridKeydown);
+  container.querySelector<HTMLElement>('.day-view')!.addEventListener('keydown', handleGridKeydown);
 
-  scrollToHour(container.querySelector('#day-scroll'), container.querySelector('.day-view__body'));
+  scrollToHour(container.querySelector<HTMLElement>('#day-scroll')!, container.querySelector<HTMLElement>('.day-view__body')!);
 }
 
 /**
@@ -161,7 +162,7 @@ export function renderDayView(container) {
  * mobil bleibt der Tag, wie er war.
  */
 function renderDayRail() {
-  const days = Array.from({ length: DAY_RAIL_DAYS }, (_, i) => addDays(state.cursor, i + 1));
+  const days = Array.from({ length: DAY_RAIL_DAYS }, (_, i) => addDays(state.cursor!, i + 1));
   const groups = days.map(dayGroup).filter((g) => !dayGroupIsEmpty(g));
   const label = VIEW_LABELS().agenda;
   return `
@@ -199,7 +200,7 @@ function renderDayRail() {
  * angeschnittene zweite Zeile ist schlechter als keine. Die Zugewiesenen
  * erscheinen erst ab einer Stunde.
  */
-export function renderDayEvent(ev, layout = null, dayStr = null, bandLanes = 0) {
+export function renderDayEvent(ev: CalendarEvent & { location?: string | null }, layout: { colIndex: number; totalCols: number } | null = null, dayStr: string | null = null, bandLanes = 0) {
   const { start, end } = timeRangeForEvent(ev, dayStr);
   const duration = Math.max(end - start, 30);
   const roomy = duration >= 60;

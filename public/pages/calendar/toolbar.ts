@@ -17,6 +17,7 @@ import { renderPageSearch, wirePageSearch } from '/utils/page-search.js';
 import { dateText } from '/utils/date-format.js';
 import { moduleAccess } from '/permissions.js';
 import { calState, state } from './state.ts';
+import type { CalendarScheduleWarning, CalendarView } from './state.ts';
 import { VIEWS, VIEW_LABELS } from './constants.ts';
 import { currentPeriodStep, periodArrowLabels, setSavedCalendarView } from './dates.ts';
 import { activeFilterCount, scheduleEnabled } from './filters-model.ts';
@@ -28,6 +29,9 @@ import { ONE_ROW_MEDIA, updateLabel, viewMenuLabel } from './period-title.ts';
 import { closeCalendarSearch, onCalendarSearchInput } from './search.ts';
 import { goToday, navigate } from './navigation.ts';
 import { renderView, viewSwapDirection } from './views/dispatch.ts';
+
+// The global lucide object is set by the page shell; the code calls it only behind `window.lucide`.
+declare const lucide: { createIcons: (options: { el?: Element | null }) => void };
 
 // --------------------------------------------------------
 // Toolbar
@@ -167,7 +171,7 @@ export function toolbarHtml({ filterCount = 0, statusHtml = '', searchValue = ''
           value: searchValue,
           clearLabel: t('common.searchClear'),
           className: 'cal-toolbar__search',
-        })}
+        } as Parameters<typeof renderPageSearch>[0])}
         ${/* DER GETEILTE FILTERKNOPF (R17 Z1, A1 P2-3): Zahl als Badge wie in
               jedem Modul (utils/filter-sheet.js), der Name nennt sie. */ ''}
         ${filterButtonHtml({
@@ -236,7 +240,7 @@ export function viewMenuHtml(current = state.view) {
 }
 
 /** Der volle Satz einer Ueberlappung (Name des Zeichens, Zeile im Blatt). */
-function overlapSentence(warning) {
+function overlapSentence(warning: CalendarScheduleWarning) {
   return t('schedule.overlapWarning', { date: dateText(warning.date_key), user: scheduleOwnerName(warning) });
 }
 
@@ -250,7 +254,7 @@ function overlapSentence(warning) {
  * vollen Satzes - der sichtbare Name steckt im zugaenglichen (WCAG 2.5.3).
  * Ohne Ueberlappung gibt es keinen Slot, also auch keine Breite.
  */
-export function scheduleStatusHtml(warnings = []) {
+export function scheduleStatusHtml(warnings: CalendarScheduleWarning[] = []) {
   if (!warnings.length) return '';
   const sentence = overlapSentence(warnings[0]);
   return `<div class="page-toolbar__status" role="status">
@@ -263,7 +267,7 @@ export function scheduleStatusHtml(warnings = []) {
 }
 
 /** Alle Ueberlappungen als Blatt (mobil) oder Popover am Zeichen (ab 768px). */
-export function openScheduleWarnings(anchor) {
+export function openScheduleWarnings(anchor: HTMLElement | undefined) {
   const warnings = state.scheduleWarnings ?? [];
   if (!warnings.length) return;
   openDetailView({
@@ -285,7 +289,7 @@ export function openScheduleWarnings(anchor) {
 const builtToolbars = new WeakMap();
 
 export function renderToolbar() {
-  const bar = calState._container.querySelector('#cal-toolbar');
+  const bar = calState._container!.querySelector<HTMLElement>('#cal-toolbar');
   if (!bar) return;
 
   // DIE EBENEN WOHNEN IM BLATT, NICHT IM KOPF (2026-08-28).
@@ -333,21 +337,21 @@ export function renderToolbar() {
 
   updateLabel();
 
-  bar.querySelector('#cal-prev').addEventListener('click', () => navigate(-1));
-  bar.querySelector('#cal-next').addEventListener('click', () => navigate(1));
+  bar.querySelector('#cal-prev')!.addEventListener('click', () => navigate(-1));
+  bar.querySelector('#cal-next')!.addEventListener('click', () => navigate(1));
   bar.querySelector('#cal-calendars')?.addEventListener('click', openLocalCalendarsModal);
-  bar.querySelector('#cal-today').addEventListener('click', goToday);
-  bar.querySelector('#cal-overlap')?.addEventListener('click', (e) => openScheduleWarnings(e.currentTarget));
+  bar.querySelector('#cal-today')!.addEventListener('click', goToday);
+  bar.querySelector<HTMLElement>('#cal-overlap')?.addEventListener('click', (e) => openScheduleWarnings(e.currentTarget as HTMLElement));
   wireCalendarSearch(bar, { focus: searchHadFocus });
   // Der Filter faltet seit R20 (6c) nicht mehr: der kompakte Kopf zeigt ihn.
-  bar.querySelector('#cal-filters').addEventListener('click', openCalendarFilters);
+  bar.querySelector('#cal-filters')!.addEventListener('click', openCalendarFilters);
   installPopoverMenus(bar);
   bar.querySelector('#cal-views-menu-panel')?.addEventListener('click', (e) => {
     const item = e.target.closest?.('[data-cal-view]');
     if (!item) return;
     // Die Mechanik schliesst das Menue selbst; der Fokus geht an den
     // Ausloeser zurueck, nicht in einen versteckten Eintrag.
-    bar.querySelector('#cal-views-menu')?.focus();
+    bar.querySelector<HTMLElement>('#cal-views-menu')?.focus();
     if (item.dataset.calView !== state.view) calState.viewTabs?.setActive(item.dataset.calView);
   });
 
@@ -360,11 +364,11 @@ export function renderToolbar() {
   // `renderToolbar()` laeuft bei jedem Filterwechsel erneut, also wuchs die
   // Zahl der Beobachter mit der Benutzung. Der Aufruf gehoert an den Ort, an
   // dem auch die Tablist verdrahtet wird - dort steht er jetzt, einmal.
-  wireScrollFade(bar.querySelector('.cal-toolbar__views'));
-  calState.viewTabs = wireTablist(bar.querySelector('.cal-toolbar__views'), {
+  wireScrollFade(bar.querySelector<HTMLElement>('.cal-toolbar__views')!);
+  calState.viewTabs = wireTablist(bar.querySelector<HTMLElement>('.cal-toolbar__views')!, {
     activeId: state.view,
     activeClass: 'is-active',
-    onChange: async (view) => {
+    onChange: async (view: CalendarView) => {
       if (calState.searchActive) closeCalendarSearch({ restoreView: false });
       const direction = viewSwapDirection(state.view, view);
       state.view = view;
@@ -375,18 +379,18 @@ export function renderToolbar() {
       // Frame Vorlauf, danach laeuft sie im Compositor weiter.
       await afterGlideStart();
       await reloadForView();
-      await swapRegion(calState._container.querySelector('#cal-body'), () => {
+      await swapRegion(calState._container!.querySelector<HTMLElement>('#cal-body'), () => {
         updateLabel();
         renderView();
       }, { direction });
     },
-  });
+  } as Parameters<typeof wireTablist>[1]);
   // Die Ansichtswahl gleitet wie jede Segment-Leiste (D8). Der Kopf wird bei
   // jedem Filterwechsel NEU gebaut - der Schluessel laesst die neue Kapsel
   // dort ansetzen, wo die alte stand, statt aufzuspringen.
-  attachSegmentIndicator(bar.querySelector('.cal-toolbar__views'), { key: 'calendar-views' });
+  attachSegmentIndicator(bar.querySelector<HTMLElement>('.cal-toolbar__views')!, { key: 'calendar-views' });
   watchToolbarFit(bar);
-  watchLabelFit(bar.querySelector('#cal-label'));
+  watchLabelFit(bar.querySelector<HTMLElement>('#cal-label'));
   builtToolbars.set(bar, html);
 }
 
@@ -406,7 +410,7 @@ const SEARCH_MIN_PX = 152;
  * verwalten" nur noch im Filterblatt, wo der Eintrag auf jeder Breite steht
  * (calendarFilterParts) und wo er unter 1024px schon allein wohnt. Passt
  * auch das nicht (uk, neben der Seitenleiste), bleiben es zwei Zeilen. */
-export function syncToolbarFit(bar) {
+export function syncToolbarFit(bar: HTMLElement) {
   if (!bar?.isConnected) return;
   const wide = window.matchMedia?.(ONE_ROW_MEDIA).matches;
   if (!wide) {
@@ -448,16 +452,16 @@ export function syncToolbarFit(bar) {
 }
 
 /** Breite der Zeichen-Form des Status (Zielgroesse am Zeiger, --target-md). */
-function statusIconWidth(bar) {
+function statusIconWidth(bar: HTMLElement) {
   return parseFloat(getComputedStyle(bar).getPropertyValue?.('--target-md')) || 40;
 }
 
 /** Breite der Such-Icon-Form (die Zielgroesse der Shell, --target-base). */
-function searchIconWidth(bar) {
+function searchIconWidth(bar: HTMLElement) {
   return parseFloat(getComputedStyle(bar).getPropertyValue?.('--target-base')) || 44;
 }
 
-function watchToolbarFit(bar) {
+function watchToolbarFit(bar: HTMLElement) {
   syncToolbarFit(bar);
   if (typeof ResizeObserver !== 'function') return;
   // EIN Beobachter je Kopf: renderToolbar() laeuft bei jedem Filterwechsel,
@@ -479,7 +483,7 @@ function watchToolbarFit(bar) {
   calState.toolbarFitObserver = { target: bar, observer };
 }
 
-function watchLabelFit(lbl) {
+function watchLabelFit(lbl: HTMLElement | null) {
   if (!lbl || typeof ResizeObserver !== 'function') return;
   if (calState.labelFitObserver?.target === lbl) return;
   calState.labelFitObserver?.observer.disconnect();
@@ -505,7 +509,7 @@ function watchLabelFit(lbl) {
  * oder Leermeldung die Ansicht; das leere Feld (Loeschen-Knopf, Esc oder
  * Zuruecktippen) gibt sie zurueck. Esc im leeren Feld laesst den Fokus los.
  */
-function wireCalendarSearch(bar, { focus = false } = {}) {
+function wireCalendarSearch(bar: HTMLElement, { focus = false }: { focus?: boolean } = {}) {
   const handle = wirePageSearch(bar, { id: 'cal-search-input', onQuery: onCalendarSearchInput, delay: 220 });
   const input = handle?.input;
   if (!input) return;

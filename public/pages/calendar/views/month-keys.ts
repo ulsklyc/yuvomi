@@ -13,9 +13,9 @@ import { dayGroup } from '../day-items.ts';
 // --------------------------------------------------------
 
 /** Welcher Tag im gezeichneten Raster den Tab-Stopp bekommt. */
-export function monthRovingDate(dates, firstInMonth = dates[0]) {
+export function monthRovingDate(dates: string[], firstInMonth: string = dates[0]): string {
   if (calState._monthFocusDate && dates.includes(calState._monthFocusDate)) return calState._monthFocusDate;
-  if (dates.includes(state.cursor)) return state.cursor;
+  if (dates.includes(state.cursor!)) return state.cursor!;
   return firstInMonth;
 }
 
@@ -33,7 +33,7 @@ export function monthRovingDate(dates, firstInMonth = dates[0]) {
  * Ob der Zieltag noch im gezeichneten Raster steht oder den Monat wechselt,
  * entscheidet der Aufrufer - die Rechnung ist fuer beide Faelle dieselbe.
  */
-export function monthGridKeyTarget(date, key, { weekStart = state.weekStart, rtl = false } = {}) {
+export function monthGridKeyTarget(date: string, key: string, { weekStart = state.weekStart, rtl = false }: { weekStart?: number; rtl?: boolean } = {}): string | null {
   switch (key) {
     case 'ArrowLeft':  return addDays(date, rtl ? 1 : -1);
     case 'ArrowRight': return addDays(date, rtl ? -1 : 1);
@@ -48,7 +48,7 @@ export function monthGridKeyTarget(date, key, { weekStart = state.weekStart, rtl
 }
 
 /** Monatsschritt mit geklemmter Tageszahl: der 31. wird zum Monatsletzten. */
-export function addMonthsClamped(dateStr, n) {
+export function addMonthsClamped(dateStr: string, n: number): string {
   const d = new Date(dateStr + 'T00:00:00');
   const day = d.getDate();
   d.setDate(1);
@@ -59,11 +59,11 @@ export function addMonthsClamped(dateStr, n) {
 }
 
 /** Den Tab-Stopp auf `date` legen und die Zelle fokussieren, falls sie steht. */
-export function focusMonthCell(date) {
-  const grid = calState._container?.querySelector('#month-grid');
-  const cell = grid?.querySelector(`.month-day[data-date="${CSS.escape(date)}"]`);
+export function focusMonthCell(date: string): boolean {
+  const grid = calState._container?.querySelector<HTMLElement>('#month-grid');
+  const cell = grid?.querySelector<HTMLElement>(`.month-day[data-date="${CSS.escape(date)}"]`);
   if (!cell) return false;
-  grid.querySelectorAll('.month-day[tabindex="0"]').forEach((c) => { if (c !== cell) c.tabIndex = -1; });
+  grid!.querySelectorAll<HTMLElement>('.month-day[tabindex="0"]').forEach((c) => { if (c !== cell) c.tabIndex = -1; });
   cell.tabIndex = 0;
   calState._monthFocusDate = date;
   cell.focus();
@@ -80,10 +80,10 @@ export function focusMonthCell(date) {
  * der letzte Rueckfall (ein Tag mit Schicht, aber ohne Knopf darin).
  */
 export function focusFirstDayEntry() {
-  const body = calState._container?.querySelector('#cal-body');
-  const first = body?.querySelector('.day-view [role="button"][tabindex="0"]')
-    ?? body?.querySelector('#day-empty-hint');
-  (first ?? calState._container?.querySelector('#cal-view-tab-day'))?.focus();
+  const body = calState._container?.querySelector<HTMLElement>('#cal-body');
+  const first = body?.querySelector<HTMLElement>('.day-view [role="button"][tabindex="0"]')
+    ?? body?.querySelector<HTMLElement>('#day-empty-hint');
+  (first ?? calState._container?.querySelector<HTMLElement>('#cal-view-tab-day'))?.focus();
 }
 
 /**
@@ -93,8 +93,8 @@ export function focusFirstDayEntry() {
  * Screenreader denselben Text ein zweites Mal ansagen (derselbe Tag, erneut
  * gewaehlt nach einem Monatswechsel).
  */
-export function announceMonthDay(date) {
-  const live = calState._container?.querySelector('#cal-live');
+export function announceMonthDay(date: string) {
+  const live = calState._container?.querySelector<HTMLElement>('#cal-live');
   if (!live || !isMonthSplit()) return;
   const group = dayGroup(date);
   const count = group.events.length + group.tasks.length + group.holidays.length
