@@ -78,6 +78,16 @@ export function validCategoryNames() {
 }
 
 /**
+ * Schaetzung fuer den Preis eines Artikels (#1003): der zuletzt gezahlte Preis
+ * eines gleichnamigen Artikels aus der Kaufhistorie.
+ */
+export const ESTIMATED_PRICE_SQL = `(
+  SELECT p.price_cents FROM shopping_purchases p
+  WHERE p.item_name = shopping_items.name COLLATE NOCASE
+  ORDER BY p.purchased_at DESC, p.id DESC LIMIT 1
+) AS estimated_price_cents`;
+
+/**
  * Artikel einer Liste in Anzeigereihenfolge: Kategorie in Gang-Reihenfolge,
  * abgehaktes ans Ende, davor die Handsortierung (#678), zuletzt die
  * Eingabereihenfolge als Gleichstand-Entscheider.
@@ -90,7 +100,7 @@ export function validCategoryNames() {
 export function loadListItems(listId: number, categories: any[]) {
   const categoryOrder = categories.map((c, i) => `WHEN '${c.name.replace(/'/g, "''")}' THEN ${i}`).join(' ');
   const items = db.get().prepare(`
-    SELECT * FROM shopping_items
+    SELECT *, ${ESTIMATED_PRICE_SQL} FROM shopping_items
     WHERE list_id = ?
     ORDER BY
       CASE category ${categoryOrder} ELSE ${categories.length} END,

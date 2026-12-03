@@ -32,6 +32,7 @@ import {
   validCategoryNames,
   loadListItems,
   ACCEPTS_NEW_ITEMS_SQL,
+  ESTIMATED_PRICE_SQL,
 } from './core.ts';
 
 // --------------------------------------------------------
@@ -293,7 +294,7 @@ export function registerItemRoutes(router: any) {
     });
 
     const updated = db.get()
-      .prepare('SELECT * FROM shopping_items WHERE id = ?')
+      .prepare(`SELECT *, ${ESTIMATED_PRICE_SQL} FROM shopping_items WHERE id = ?`)
       .get(itemId);
 
     // Abhaken oder Umbenennen eines gespiegelten Artikels zieht auf dem
@@ -552,7 +553,7 @@ export function registerListItemRoutes(router: any) {
   `).run(listId, vName.value, vQty.value, vCat.value || defaultCat, vNotes.value, vUrl.value));
 
     const item = db.get()
-      .prepare('SELECT * FROM shopping_items WHERE id = ?')
+      .prepare(`SELECT *, ${ESTIMATED_PRICE_SQL} FROM shopping_items WHERE id = ?`)
       .get(result.lastInsertRowid);
     res.status(201).json({ data: item, list_change });
     // Gehört die Liste zu einer gespiegelten CalDAV-Liste, wandert der neue
