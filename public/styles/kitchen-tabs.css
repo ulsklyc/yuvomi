@@ -3,6 +3,8 @@
  * Tab-Styles kommen aus sub-tabs.css; hier nur Kitchen-spezifische Overrides.
  */
 
+@layer legacy {
+
 /* Höhe auf --kitchen-tabs-height überschreiben (56px statt Standard 52px) */
 .kitchen-tabs-bar {
   --sub-tabs-height: var(--kitchen-tabs-height);
@@ -263,3 +265,4 @@
     height: calc(100% - var(--kitchen-tabs-height));
   }
 }
+} /* @layer legacy */

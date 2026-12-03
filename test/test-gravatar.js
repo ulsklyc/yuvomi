@@ -576,8 +576,8 @@ test('ohne Sitzung -> 401; ein Wandtablett -> 403 display_account am echten Rout
 
   addUser(306, 'kueche', { email: 'kueche@example.com' });
   db.prepare('INSERT INTO display_accounts (user_id, created_by) VALUES (?, ?)').run(306, 301);
-  const { code } = issuePairingCode(306, 301);
-  const paired = redeemPairingCode(code);
+  const { code } = issuePairingCode(db, 306, 301);
+  const paired = redeemPairingCode(db, code);
   assert.ok(paired?.token, 'das Tablett ist gekoppelt');
 
   // Der echte Router haengt am echten Transport. Damit ein Riegel, der je

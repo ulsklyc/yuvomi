@@ -10,6 +10,8 @@
  * Referenz: Apple HIG Sidebar-Pattern
  */
 
+@layer legacy {
+
 /* --------------------------------------------------------
  * App-Shell
  * -------------------------------------------------------- */
@@ -60,29 +62,13 @@
   background-repeat: no-repeat;
 }
 
-/* VOM HOME-BILDSCHIRM GESTARTET FUELLT DIE APP DEN BILDSCHIRM (#2417). Auf
- * iOS 27 meldet die installierte App mit viewport-fit=cover und
- * black-translucent ein 100dvh, dem genau der obere Inset fehlt (812 statt
- * 874 auf einem iPhone 17): Shell und Tab-Leiste endeten um die Hoehe der
- * Statusleiste ueber dem Rand. lvh ist ohne Adressleiste die volle
- * Fensterhoehe, und eine Adressleiste hat die installierte App nicht - der
- * Safari-Tab (display-mode: browser) behaelt seine Kette oben.
- * Steht HIER, hinter der Kette an .app-shell und hinter body in reset.css:
- * gleiche Spezifitaet, die spaetere Regel gewinnt. In pwa.css (laedt vor
- * layout.css) verloere sie. @supports, weil ein Browser ohne lvh die Zeile
- * sonst verwirft (test:old-browser-fallbacks). */
-@media (display-mode: standalone) {
-  @supports (height: 100lvh) {
-    body,
-    .app-shell {
-      height: 100lvh;
-    }
-
-    .app-loading {
-      min-height: 100lvh;
-    }
-  }
-}
+/* VOM HOME-BILDSCHIRM GESTARTET GILT DIESELBE KETTE WIE IM BROWSER (#2390).
+ * Mit status-bar-style "default" zeichnet iOS die Statusleiste als eigene,
+ * deckende Flaeche, und das Fenster der Seite beginnt darunter: 100dvh ist
+ * genau dieses Fenster. Die frueheren lvh-Regeln (#2417) galten fuer
+ * black-translucent, wo die Seite unter der Statusleiste lag; mit "default"
+ * machten sie die App um die Hoehe der Statusleiste zu hoch. Stil und Hoehe
+ * haelt test:old-browser-fallbacks zusammen. */
 
 /* Label-Farbe statt Akzent (R18): der Schriftzug steht direkt auf dem
  * Lichtfeld, und Violett auf violettem Licht faellt im Kern unter 3:1. Die
@@ -7502,6 +7488,14 @@ dialog.dialog-surface.dialog-surface--closing::backdrop {
   color: var(--color-text-primary);
 }
 
+/* The element a renderer (lit-html render()) owns inside a container that has
+ * other children as well (docs/frontend-templates.md, LIT-CONTAINER). It adds
+ * no box: the parent's flex or grid lays out the rendered nodes directly. A
+ * child combinator (`.modal-panel__body > x`) does not see through it. */
+.renderer-host {
+  display: contents;
+}
+
 /* DER INHALT EINES DIALOGS SPRICHT DEN TON SEINES MODULS (Critique 2026-10-05,
  * R16). Das Modal haengt an <body>, also AUSSERHALB der Modulwurzel, die
  * `--module-accent` setzt: was im Dialog `var(--module-accent,
@@ -12580,3 +12574,4 @@ p.field-hint--warn svg {
   display: grid;
   gap: var(--space-2);
 }
+} /* @layer legacy */

@@ -61,6 +61,7 @@ import { fileURLToPath } from 'node:url';
 import test from 'node:test';
 
 import { eachRule } from './css-rules.js';
+import { pageSourceFiles } from './page-files.js';
 
 const REPO = fileURLToPath(new URL('..', import.meta.url));
 const PUBLIC = join(REPO, 'public');
@@ -80,7 +81,7 @@ function walk(dir, out = []) {
 
 const ALL_FILES = walk(PUBLIC);
 const JS = ALL_FILES
-  .filter((f) => f.endsWith('.js') && !f.endsWith('.min.js'))
+  .filter((f) => /\.(js|ts)$/.test(f) && !f.endsWith('.min.js'))
   .map((f) => ({ file: relative(REPO, f).split(sep).join('/'), src: readFileSync(f, 'utf8') }));
 const CSS = ALL_FILES
   .filter((f) => f.endsWith('.css'))
@@ -2592,7 +2593,8 @@ test('N3: der Ziehplatz ist ein leerer Schlitz, das Ziehbild deckend, die Kurve 
   assert.match(ghost.body, /opacity:\s*1\b/);
   assert.ok(layout.some((r) => r.selector.trim() === '.sortable-ghost > *' && /visibility:\s*hidden/.test(r.body)), 'der Inhalt des Platzes ist unsichtbar');
   const sortable = readFileSync(join(PUBLIC, 'utils/sortable.js'), 'utf8');
-  assert.match(sortable, /onStart\(\) \{ liftDragImage\(\); \}/, 'die Inline-0.8 von SortableJS wird zurueckgenommen');
+  // onStart takes the event since Phase 3, P2 (rendererOwned records where the row was picked up).
+  assert.match(sortable, /onStart\([^)]*\) \{\s*liftDragImage\(\);/, 'die Inline-0.8 von SortableJS wird zurueckgenommen');
   assert.match(sortable, /clone\.style\.opacity = ''/);
   assert.match(sortable, /easing: easingToken\('--ease-out'/);
   assert.doesNotMatch(sortable, /--ease-glass'/);
@@ -2827,7 +2829,7 @@ test('R23 D14: ein Leerzustand neben dem FAB hat keine zweite Primaeraktion', ()
   assert.deepEqual(emptyStateCallsWithPrimary("emptyStateHTML({ variant: 'error', action: { label: 'y' } })"), []);
   const pagesDir = fileURLToPath(new URL('../public/pages/', import.meta.url));
   const offenders = [];
-  for (const file of readdirSync(pagesDir).filter((f) => f.endsWith('.js'))) {
+  for (const file of pageSourceFiles()) {
     const src = readFileSync(join(pagesDir, file), 'utf8');
     if (!/createPageFab|pageFabHtml|setPageFabAction|class="page-fab"/.test(src)) continue;
     for (const line of emptyStateCallsWithPrimary(src)) offenders.push(`${file}:${line}`);
@@ -2923,7 +2925,7 @@ test('R24 G0-Shell-P3-3: EIN Etikett (`.tag`) fuer Aufgaben-Tags, Einkaufs-Etike
     ['public/pages/tasks.js', /class="tag task-tag task-tag--filter"/],
     ['public/pages/shopping.js', /class="tag list-row__tag"/],
     ['public/pages/notes.js', /class="tag note-category-badge/],
-    ['public/pages/dashboard.js', /class="tag note-item__category"/],
+    ['public/pages/dashboard/tiles/notes.ts', /class="tag note-item__category"/],
     ['public/pages/health.js', /<span class="tag">/],
   ];
   for (const [file, re] of uses) assert.match(jsOf(file), re, file);

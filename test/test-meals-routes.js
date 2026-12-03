@@ -22,7 +22,7 @@ const dbmod = await import('../server/db.js');
 // ihn läuft (POST /shopping/items/undo-transfer). Beim Mahlzeit-Pfad gehört das
 // `on_shopping_list`-Flag zum Übertrag und muss mit zurück - das ist ohne beide
 // Router nicht prüfbar.
-const { default: shoppingRouter } = await import('../server/routes/shopping.js');
+const { default: shoppingRouter } = await import('../server/routes/shopping/index.ts');
 const { addDays, mealWeekday } = await import('../server/services/meal-recurrence.js');
 const db = dbmod.get();
 
@@ -588,7 +588,7 @@ test('POST / mit repeat_until: Template trägt end_date, Materialisierung hört 
 test('POST /: repeat_until vor dem Datum → 400', async () => {
   const r = await createMeal({ date: '2041-04-01', repeat_weekly: true, repeat_until: '2041-03-01' });
   assert.equal(r.status, 400);
-  assert.match(r.body.error, /Wiederholungs-Ende/);
+  assert.match(r.body.error, /repeat_until must not be before date/);
 });
 
 test('POST /: repeat_until ohne repeat_weekly bleibt folgenlos', async () => {

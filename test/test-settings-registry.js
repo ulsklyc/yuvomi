@@ -145,7 +145,7 @@ const displayId = db.prepare(`
   VALUES ('wall', 'Wall', ?, 'member') RETURNING id
 `).get(await hashPassword('wall-pass-123')).id;
 db.prepare('INSERT INTO display_accounts (user_id, created_by) VALUES (?, ?)').run(displayId, adminId);
-const paired = redeemPairingCode(issuePairingCode(displayId, adminId).code);
+const paired = redeemPairingCode(db, issuePairingCode(db, displayId, adminId).code);
 assert.ok(paired?.token, 'the display is paired');
 
 /** @type {Record<string, Record<string, string>>} */

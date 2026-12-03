@@ -309,12 +309,12 @@ test('OpenAPI beschreibt den Parameter', () => {
   const parameter = dashboardPaths()['/api/v1/dashboard'].get.parameters.find((item) => item.name === 'shopping_list');
   assert.ok(parameter);
   assert.equal(parameter.in, 'query');
-  // Seit #2810 (Gruppe 10, Entscheidung 9): Text ohne Muster und ohne Hoechstzahl,
-  // denn `abc`, `0` oder eine 51. Liste fallen laut Beschreibung weg, statt
-  // abgewiesen zu werden. Form und Grenze stehen in der Beschreibung.
-  assert.equal(parameter.schema.type, 'array');
-  assert.deepEqual(parameter.schema.items, { type: 'string' });
-  assert.equal(parameter.schema.maxItems, undefined);
+  // Das Schema dokumentiert Form und Grenze; geprueft wird `x-accepts`, Text
+  // ohne Muster und ohne Hoechstzahl, denn `abc`, `0` oder eine 51. Liste
+  // fallen laut Beschreibung weg, statt abgewiesen zu werden (#2810 Gruppe 10
+  // Entscheidung 9, #3035).
+  assert.deepEqual(parameter.schema, { type: 'array', items: { type: 'integer', minimum: 1 }, maxItems: 50 });
+  assert.deepEqual(parameter['x-accepts'], { type: 'array', items: { type: 'string' } });
   assert.match(parameter.description, /positive list IDs, deduplicated and capped at 50/);
   assert.match(parameter.description, /the value is not an ID, the request answers like one without the parameter/);
 });
@@ -408,7 +408,7 @@ test('die Auswahl filtert keine Zahl der Navigation: kein zweiter Abruf, und die
   assert.equal(picked.shoppingOpenCount, plain.shoppingOpenCount);
 });
 
-const { __test: dash } = await import('../public/pages/dashboard.js');
+const { __test: dash } = await import('../public/pages/dashboard/index.ts');
 
 /** Den Dialog oeffnen, ohne DOM: der Stub faengt Inhalt und Speichern-Handler. */
 async function openShoppingDialog(current, { lists, picked = [] }) {
@@ -538,15 +538,50 @@ test('Lader: der Dialog holt die Listen von /shopping, und ein Fehler loescht di
   assert.equal((await openWithRealLoader({ lists: [7] }, async () => ({ data: [{ id: 7, name: 'Drogerie' }] }))).opened, true);
   assert.equal((await openWithRealLoader({}, async () => ({ data: [] }))).opened, true);
 
-  // Der Aufrufer nimmt `null` als "nichts aendern" - sonst wuerde er `undefined` speichern.
-  const { readFileSync } = await import('node:fs');
-  const src = readFileSync(new URL('../public/pages/dashboard.js', import.meta.url), 'utf8');
-  // Seit DW-P2-1 (p4) ein Handler am Zuhoerer der Flaeche (`editOptions`); der
-  // alte Anker `container.querySelectorAll('[data-widget-options]')` gibt es
-  // nicht mehr, und dieser Guard las seither ins Leere (rot seit p4, DW p7).
-  const at = src.indexOf('const editOptions = async (btn) => {');
-  assert.ok(at > -1, 'editOptions nicht gefunden - die Signatur greift nicht mehr');
-  assert.match(src.slice(at, at + 1200), /const next = await openWidgetOptions\(id, current\);\n\s+if \(next === null\b[^\n]*\) return;/);
+});
+
+// Der Aufrufer des Dialogs im Anpassen-Modus, als Programm (test/overview-harness/):
+// installCustomize() verdrahtet die Leisten am EINEN Zuhoerer der Flaeche; der
+// Klick auf "Optionen" geht durch ihn wie im Browser, der Dialog ueber die
+// Modal-Attrappe des Loaders, die Listen ueber `__apiStub`. Gemessen wird, was
+// danach im Layout steht und ob die Kachel neu gezeichnet wird.
+const { answerOptionsModal, overviewSession, withStage } = await import('./overview-harness/index.js');
+
+/**
+ * @param {(path: string) => Promise<unknown>} get die Antwort der Netzschicht
+ * @param {number[]} [picked] was beim Speichern angehakt ist
+ */
+async function editShoppingOptions(get, picked = []) {
+  const modal = answerOptionsModal('shopping-list', picked);
+  try {
+    return await withStage({ globals: { __apiStub: { get } } }, async () => {
+      const { ses, shell } = await overviewSession({
+        steps: ['customize'], isCustomizing: true, syncGridHint() {},
+        widgetConfig: [{ id: 'shopping', visible: true, order: 0, size: '1x2', options: { lists: [7] } }],
+      });
+      let patched = 0;
+      ses.patchCustomize = () => { patched += 1; };
+      shell.insertAdjacentHTML('beforeend', '<div class="dashboard__grid" id="dashboard-widget-grid"></div>');
+      ses.wireDashboardEditMode();
+      assert.equal(shell.listeners.get('click')?.length, 1, 'die Flaeche hat ihren einen Zuhoerer');
+      shell.insertAdjacentHTML('beforeend', '<button type="button" data-widget-options="shopping"></button>');
+      shell.querySelector('[data-widget-options]')?.click();
+      for (let i = 0; i < 20; i += 1) await new Promise((resolve) => setTimeout(resolve, 5));
+      return { options: ses.widgetConfig[0].options, patched, opened: modal.opened };
+    });
+  } finally {
+    modal.restore();
+  }
+}
+
+test('Anpassen: scheitert der Katalog, bleibt die gespeicherte Auswahl im Layout stehen', async () => {
+  // `null` aus dem Dialog heisst "nichts aendern". Nahm der Aufrufer es als
+  // Optionen, waere die Auswahl der Kachel still fort.
+  const failed = await editShoppingOptions(async () => { throw new Error('offline'); });
+  assert.deepEqual([failed.opened, failed.options, failed.patched], [false, { lists: [7] }, 0]);
+  // Reichweite: mit Katalog und neuer Wahl landet sie im Layout, und die Kachel folgt.
+  const picked = await editShoppingOptions(async () => ({ data: [{ id: 7, name: 'Drogerie' }, { id: 9, name: 'Fest' }] }), [9]);
+  assert.deepEqual([picked.opened, picked.options, picked.patched], [true, { lists: [9] }, 1]);
 });
 
 test('Dialog: scheitert der Katalog, geht er nicht auf und die Auswahl bleibt', async () => {

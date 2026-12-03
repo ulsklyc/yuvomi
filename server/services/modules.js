@@ -1,12 +1,11 @@
 /**
  * Module: Third-party module registry
  * Purpose: Discover Yuvomi modules from /modules, validate manifests, and expose enabled client modules.
- * Dependencies: node:fs/promises, server/db.js
+ * Dependencies: node:fs/promises
  */
 
 import fs from 'node:fs/promises';
 import path from 'node:path';
-import * as db from '../db.js';
 import { createLogger } from '../logger.js';
 import { getSupportedLocales } from '../utils/i18n.js';
 import { normalizeCapabilities, buildExtensionCatalog, MODULE_ID_RE as ID_RE } from './module-capabilities.js';
@@ -61,13 +60,15 @@ export function moduleFolderPath(id) {
   return folder;
 }
 
-function cfgGet(key) {
-  const row = db.get().prepare('SELECT value FROM sync_config WHERE key = ?').get(key);
+/** @param {ReturnType<typeof import('../db.js').get>} db */
+function cfgGet(db, key) {
+  const row = db.prepare('SELECT value FROM sync_config WHERE key = ?').get(key);
   return row ? row.value : null;
 }
 
-function cfgSet(key, value) {
-  db.get().prepare(`
+/** @param {ReturnType<typeof import('../db.js').get>} db */
+function cfgSet(db, key, value) {
+  db.prepare(`
     INSERT INTO sync_config (key, value)
     VALUES (?, ?)
     ON CONFLICT(key) DO UPDATE SET value = excluded.value,
@@ -75,18 +76,20 @@ function cfgSet(key, value) {
   `).run(key, value);
 }
 
-function parseDisabledModules() {
+/** @param {ReturnType<typeof import('../db.js').get>} db */
+function parseDisabledModules(db) {
   try {
-    const parsed = JSON.parse(cfgGet(DISABLED_KEY) || '[]');
+    const parsed = JSON.parse(cfgGet(db, DISABLED_KEY) || '[]');
     return Array.isArray(parsed) ? parsed.filter((id) => typeof id === 'string') : [];
   } catch {
     return [];
   }
 }
 
-function setDisabledModules(ids) {
+/** @param {ReturnType<typeof import('../db.js').get>} db */
+function setDisabledModules(db, ids) {
   const unique = [...new Set((Array.isArray(ids) ? ids : []).filter((id) => typeof id === 'string' && ID_RE.test(id)))];
-  cfgSet(DISABLED_KEY, JSON.stringify(unique));
+  cfgSet(db, DISABLED_KEY, JSON.stringify(unique));
   return unique;
 }
 
@@ -449,9 +452,10 @@ export async function writeInstallApproval(basePath, approved) {
 // Der Name zum installedBy der Datei, fuer die Details der Admin-Liste. null
 // fuer ein geloeschtes Konto (die Seite sagt dann "ein frueheres Mitglied")
 // und fuer eine Datei ohne Id.
-function installedByName(userId) {
+/** @param {ReturnType<typeof import('../db.js').get>} db */
+function installedByName(db, userId) {
   if (!Number.isInteger(userId)) return null;
-  const row = db.get().prepare('SELECT display_name FROM users WHERE id = ?').get(userId);
+  const row = db.prepare('SELECT display_name FROM users WHERE id = ?').get(userId);
   return row?.display_name || null;
 }
 
@@ -497,7 +501,8 @@ export async function loadModuleDir(basePath, folderName) {
   return { manifest, capabilities, i18n };
 }
 
-async function readModule(folderName, disabledSet, { withInstaller = false } = {}) {
+/** @param {ReturnType<typeof import('../db.js').get>} db */
+async function readModule(db, folderName, disabledSet, { withInstaller = false } = {}) {
   const basePath = path.join(MODULES_DIR, folderName);
   let install = null;
   try {
@@ -520,7 +525,7 @@ async function readModule(folderName, disabledSet, { withInstaller = false } = {
       // Den Namen schlaegt nur die Admin-Liste nach: fuer jede Asset-Antwort
       // (resolveAssetPath) waere das eine Zeile aus `users` je Modul, und das
       // Mitglied bekommt `install` ohnehin nicht zu sehen.
-      install = { ...meta, installedByName: withInstaller ? installedByName(installedBy) : null };
+      install = { ...meta, installedByName: withInstaller ? installedByName(db, installedBy) : null };
     }
     const { manifest, capabilities, i18n } = await loadModuleDir(basePath, folderName);
     // Ein Modul mit Installationsdatei ist aus, bis die Datei die Freigabe
@@ -579,9 +584,10 @@ function refreshExtensionCatalog(modules) {
   setExtensionPermissionCatalog(_extensionCatalog);
 }
 
-async function listModules({ admin = false } = {}) {
+/** @param {ReturnType<typeof import('../db.js').get>} db */
+async function listModules(db, { admin = false } = {}) {
   await fs.mkdir(MODULES_DIR, { recursive: true });
-  const disabledSet = new Set(parseDisabledModules());
+  const disabledSet = new Set(parseDisabledModules(db));
   const entries = await fs.readdir(MODULES_DIR).catch((err) => {
     log.error('Could not read modules directory:', err);
     return [];
@@ -592,7 +598,7 @@ async function listModules({ admin = false } = {}) {
   // `.git` oder `.DS_Store` eines Betreibers gehoert ebenso wenig in die Liste.
   const modules = (await Promise.all(entries
     .filter((entry) => !entry.startsWith('.'))
-    .map((entry) => readModule(entry, disabledSet, { withInstaller: admin }))))
+    .map((entry) => readModule(db, entry, disabledSet, { withInstaller: admin }))))
     .filter(Boolean)
     .sort((a, b) => (a.menu?.order ?? 1000) - (b.menu?.order ?? 1000) || a.name.localeCompare(b.name));
 
@@ -605,7 +611,8 @@ async function listModules({ admin = false } = {}) {
     .map(({ install, ...rest }) => rest);
 }
 
-async function setModuleEnabled(id, enabled) {
+/** @param {ReturnType<typeof import('../db.js').get>} db */
+async function setModuleEnabled(db, id, enabled) {
   const folder = moduleFolderPath(id);
   if (!folder) {
     const err = new Error('Invalid module id.');
@@ -628,14 +635,15 @@ async function setModuleEnabled(id, enabled) {
     throw err;
   }
   try {
-    return await applyModuleEnabled(id, folder, enabled, { writeRecord: Boolean(release) });
+    return await applyModuleEnabled(db, id, folder, enabled, { writeRecord: Boolean(release) });
   } finally {
     release?.();
   }
 }
 
-async function applyModuleEnabled(id, folder, enabled, { writeRecord = true } = {}) {
-  const modules = await listModules({ admin: true });
+/** @param {ReturnType<typeof import('../db.js').get>} db */
+async function applyModuleEnabled(db, id, folder, enabled, { writeRecord = true } = {}) {
+  const modules = await listModules(db, { admin: true });
   const target = modules.find((module) => module.id === id);
   if (!target) {
     const err = new Error('Module not found.');
@@ -678,10 +686,10 @@ async function applyModuleEnabled(id, folder, enabled, { writeRecord = true } = 
       throw err;
     }
   }
-  const disabled = new Set(parseDisabledModules());
+  const disabled = new Set(parseDisabledModules(db));
   if (enabled) disabled.delete(id);
   else disabled.add(id);
-  setDisabledModules([...disabled]);
+  setDisabledModules(db, [...disabled]);
   if (!enabled && target.install?.approved) {
     if (!writeRecord) {
       log.warn(`Module ${id} is off, but its install record still says approved (an install or delete holds the lock, so it was left as it is).`);
@@ -693,7 +701,7 @@ async function applyModuleEnabled(id, folder, enabled, { writeRecord = true } = 
       }
     }
   }
-  return (await listModules({ admin: true })).find((module) => module.id === id);
+  return (await listModules(db, { admin: true })).find((module) => module.id === id);
 }
 
 /**
@@ -704,21 +712,25 @@ async function applyModuleEnabled(id, folder, enabled, { writeRecord = true } = 
  * seiner Installationsdatei - die liegt im Staging-Ordner, bevor er an seinen
  * Platz rueckt, es gibt also keinen Moment, in dem fremder Code schon
  * ausgeliefert wuerde.
+ *
+ * @param {ReturnType<typeof import('../db.js').get>} db
  */
-function setModuleDisabledFlag(id, disabled) {
+function setModuleDisabledFlag(db, id, disabled) {
   if (!ID_RE.test(String(id || ''))) return;
-  const set = new Set(parseDisabledModules());
+  const set = new Set(parseDisabledModules(db));
   if (disabled) set.add(id);
   else set.delete(id);
-  setDisabledModules([...set]);
+  setDisabledModules(db, [...set]);
 }
 
-function isModuleDisabled(id) {
-  return parseDisabledModules().includes(id);
+/** @param {ReturnType<typeof import('../db.js').get>} db */
+function isModuleDisabled(db, id) {
+  return parseDisabledModules(db).includes(id);
 }
 
-async function resolveAssetPath(id, relPath) {
-  const modules = await listModules({ admin: false });
+/** @param {ReturnType<typeof import('../db.js').get>} db */
+async function resolveAssetPath(db, id, relPath) {
+  const modules = await listModules(db, { admin: false });
   const module = modules.find((item) => item.id === id);
   if (!module) {
     const err = new Error('Module not found or disabled.');

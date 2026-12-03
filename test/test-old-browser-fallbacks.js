@@ -388,20 +388,26 @@ test('--viewport-height ist 100vh und wird erst in @supports zu 100dvh', () => {
 });
 
 /**
- * DIE INSTALLIERTE APP FUELLT DEN BILDSCHIRM (#2417). Auf iOS 27 meldet eine
- * vom Home-Bildschirm gestartete Web-App mit `viewport-fit=cover` und
- * `black-translucent` ein `100dvh`, dem genau der obere Inset fehlt (812 statt
- * 874 auf einem iPhone 17, gemessen im Simulator). Shell und Tab-Leiste
- * enden um so viel ueber dem Rand, darunter steht ein leerer Streifen.
- * `100lvh` ist ohne Adressleiste die volle Fensterhoehe; im Standalone gibt
- * es keine Leiste, die es kleiner machen muesste.
+ * DIE INSTALLIERTE APP FUELLT DAS FENSTER (#2417, #2390). Wie hoch das Fenster
+ * einer vom Home-Bildschirm gestarteten Web-App ist, haengt am Statusleisten-
+ * Stil in index.html:
  *
- * Der Guard prueft die Wirkung in der Kaskade, nicht nur den Text: die
- * lvh-Regel steht in `@media (display-mode: standalone)` und einem
- * `@supports`, das lvh abfragt, und sie kommt in der Ladereihenfolge von
- * index.html HINTER der letzten Regel, die dieselbe Eigenschaft sonst setzt.
- * Gleiche Spezifitaet, die spaetere gewinnt - eine lvh-Regel in pwa.css
- * (laedt vor layout.css) verloere gegen `.app-shell { height: 100dvh }`.
+ * - `black-translucent`: die Seite liegt UNTER der Statusleiste. iOS 27 meldet
+ *   dort ein `100dvh`, dem genau der obere Inset fehlt (812 statt 874 auf einem
+ *   iPhone 17, gemessen im Simulator); Shell und Tab-Leiste enden um so viel
+ *   ueber dem Rand. `100lvh` ist dann die volle Fensterhoehe.
+ * - `default`: iOS zeichnet die Statusleiste als eigene, deckende Flaeche in
+ *   der `theme-color`, und das Fenster der Seite beginnt DARUNTER. `100dvh` ist
+ *   genau dieses Fenster; `100lvh` meldet weiter die volle Bildschirmhoehe, die
+ *   App wird um die Hoehe der Statusleiste zu hoch und die Tab-Leiste rutscht
+ *   unter den Rand (gemessen im Simulator, iPhone 17 Pro, iOS 27, 01.12.2026).
+ *
+ * Der Guard liest deshalb den Stil und verlangt die dazu passende Hoehe: bei
+ * `black-translucent` die lvh-Weiche, die die Kaskade gewinnt (in
+ * `@media (display-mode: standalone)` hinter einem `@supports`, das lvh
+ * abfragt, und in der Ladereihenfolge HINTER der Grundregel - eine lvh-Regel
+ * in pwa.css verloere gegen `.app-shell { height: 100dvh }`), bei jedem
+ * anderen Stil KEINE lvh-Regel im Standalone.
  */
 const STANDALONE_FILL = [
   { selector: ':root', property: '--viewport-height', value: '100lvh' },
@@ -414,6 +420,13 @@ const inStandalone = (at) => at.some((preamble) => /^@media\b/i.test(preamble)
 const guardedByLvh = (at) => at.some((preamble) => /^@supports\b/i.test(preamble)
   && !/\bnot\b/i.test(preamble) && /\d+lvh\b/i.test(preamble));
 
+/** Der Wert von `apple-mobile-web-app-status-bar-style` in index.html, oder null. */
+function statusBarStyle() {
+  const html = withoutHtmlComments(read('public/index.html'));
+  const tag = html.match(/<meta\b[^>]*\bname=["']apple-mobile-web-app-status-bar-style["'][^>]*>/i)?.[0];
+  return tag?.match(/\bcontent=["']([^"']+)["']/i)?.[1]?.trim().toLowerCase() ?? null;
+}
+
 function indexStylesheets() {
   const html = withoutHtmlComments(read('public/index.html'));
   return [...html.matchAll(/<link\b[^>]*\brel=["']stylesheet["'][^>]*>/gi)]
@@ -422,7 +435,10 @@ function indexStylesheets() {
     .map((href) => `public/${href}`);
 }
 
-test('die installierte App rechnet ihre Hoehe in lvh, und die Regel gewinnt die Kaskade (#2417)', () => {
+test('die installierte App rechnet ihre Hoehe passend zur Statusleiste (#2417, #2390)', () => {
+  const style = statusBarStyle();
+  assert.ok(style, 'Reichweiten-Nachweis: index.html traegt kein apple-mobile-web-app-status-bar-style - liest der Meta-Leser noch?');
+  const translucent = style === 'black-translucent';
   const files = indexStylesheets();
   assert.ok(files.includes('public/styles/layout.css'),
     'Reichweiten-Nachweis: index.html laedt layout.css nicht - liest der Link-Leser noch?');
@@ -437,11 +453,17 @@ test('die installierte App rechnet ihre Hoehe in lvh, und die Regel gewinnt die 
       if (!carries(rule)) return;
       const standalone = inStandalone(rule.at);
       const lvh = declarations(rule.body).find((d) => d.property === property && norm(d.value) === value);
-      if (standalone && guardedByLvh(rule.at) && lvh) fill = index;
+      if (standalone && lvh) fill = index;
       else if (!standalone) base = index;
     });
-    if (base < 0) problems.push(`${selector} { ${property} }: keine Grundregel gelesen (Reichweiten-Nachweis)`);
-    else if (fill < 0) {
+    if (base < 0) {
+      problems.push(`${selector} { ${property} }: keine Grundregel gelesen (Reichweiten-Nachweis)`);
+    } else if (!translucent) {
+      if (fill >= 0) {
+        problems.push(`${selector} { ${property}: ${value} } in ${sequence[fill].file}: bei `
+          + `status-bar-style "${style}" beginnt das Fenster unter der Statusleiste, lvh ist um deren Hoehe zu gross`);
+      }
+    } else if (fill < 0 || !guardedByLvh(sequence[fill].at)) {
       problems.push(`${selector} { ${property}: ${value} } fehlt in @media (display-mode: standalone) `
         + '> @supports (height: 100lvh)');
     } else if (fill < base) {
@@ -450,8 +472,7 @@ test('die installierte App rechnet ihre Hoehe in lvh, und die Regel gewinnt die 
     }
   }
   assert.deepEqual(problems, [],
-    'Vom Home-Bildschirm gestartet ist 100dvh auf iOS 27 um den oberen Inset zu kurz, und die App endet '
-    + 'ueber dem Rand (#2417). Im Standalone traegt sie ihre Hoehe deshalb in lvh:\n' + problems.join('\n'));
+    `Statusleiste "${style}" und Fensterhoehe passen nicht zusammen (#2417, #2390):\n` + problems.join('\n'));
 });
 
 /* ──────────────────────────────────────────────────────────────────────────

@@ -81,6 +81,8 @@ export const PRIVATE_USER_COLUMNS = new Set([
   'idempotency_keys.user_id',
   'notification_channels.user_id',
   'family_document_access.user_id',
+  'paperless_view_folder_access.user_id',
+  'paperless_user_tokens.user_id',
   'invites.accepted_user_id',
   // Was das Konto zu der Art Zeile macht, die es ist.
   'housekeeping_workers.user_id',
@@ -327,6 +329,10 @@ function deactivate(database, userId) {
   closeFormerMoney(database, userId);
   database.prepare('DELETE FROM password_resets WHERE user_id = ?').run(userId);
   database.prepare('DELETE FROM idempotency_keys WHERE user_id = ?').run(userId);
+  // Personal DMS credentials belong to the departing user, unlike household
+  // dms_accounts. Drop them on deactivation too, not only via DELETE CASCADE.
+  database.prepare('DELETE FROM paperless_user_tokens WHERE user_id = ?').run(userId);
+  database.prepare('DELETE FROM paperless_view_folder_access WHERE user_id = ?').run(userId);
   // Wiederherstellungscodes sind Einmal-Geheimnisse auf Papier, die den zweiten
   // Faktor ERSETZEN. Sie enden; wer je zurueckkaeme, stellt neue aus.
   database.prepare('DELETE FROM user_recovery_codes WHERE user_id = ?').run(userId);
@@ -398,6 +404,12 @@ function hardDelete(database, userId) {
   database.prepare("DELETE FROM access_permissions WHERE subject_type = 'user' AND subject_id = ?").run(String(userId));
   endPairingCodes(database, userId, isoNow());
   endSessions(database, userId);
+  // Erinnerungen, die ANDERE von diesem Konto geerbt haben (Betreuung, D6).
+  // `assigned_from` steht auf ON DELETE SET NULL: ohne diese Zeile bliebe die
+  // geerbte Zeile als scheinbar selbst gesetzte liegen (assigned_from leer),
+  // zeigte auf einen mitgeloeschten Datensatz und stuende bis zum naechsten
+  // Voll-Sync ohne Titel in der Glocke der Betreuenden.
+  database.prepare('DELETE FROM reminders WHERE assigned_from = ?').run(userId);
   database.prepare('DELETE FROM users WHERE id = ?').run(userId);
 }
 

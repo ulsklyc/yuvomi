@@ -63,7 +63,8 @@ const typeIdParam = {
   schema: { type: 'integer' },
 };
 
-export function wastePaths() {
+/** `/api/v1/waste/types` to `/api/v1/waste/schedules/{id}/overrides/{originalDate}`. */
+function wasteTypeAndSchedulePaths() {
   return {
     '/api/v1/waste/types': {
       get: op({
@@ -178,6 +179,12 @@ export function wastePaths() {
         responses: noContentResponse('Override removed', { 404: apiError('No override exists for this schedule/date (`reason: "waste_override_not_found"`)') }),
       }),
     },
+  };
+}
+
+/** `/api/v1/waste/pickups` to `/api/v1/waste/import/commit`. */
+function wastePickupPaths() {
+  return {
     '/api/v1/waste/pickups': {
       get: op({
         summary: 'List manual one-off pickups',
@@ -224,8 +231,11 @@ export function wastePaths() {
         tag: 'Waste',
         description: 'Inclusive on both ends; the range must not exceed 731 days (matching Schedule\'s own ceiling). Combines every active schedule and one-off pickup, across every type (including archived ones, so history stays visible).',
         params: [
-          { name: 'from', in: 'query', required: true, description: 'YYYY-MM-DD; a day that does not exist is refused by the route.', schema: { type: 'string', pattern: DATE_PATTERN } },
-          { name: 'to', in: 'query', required: true, description: 'YYYY-MM-DD; a day that does not exist is refused by the route.', schema: { type: 'string', pattern: DATE_PATTERN } },
+          // `format: date` is the day the route takes; the check reads the
+          // pattern alone, and a day that does not exist keeps the route's
+          // own refusal (#3035).
+          { name: 'from', in: 'query', required: true, description: 'YYYY-MM-DD; a day that does not exist is refused by the route.', schema: { type: 'string', format: 'date' }, 'x-accepts': { type: 'string', pattern: DATE_PATTERN } },
+          { name: 'to', in: 'query', required: true, description: 'YYYY-MM-DD; a day that does not exist is refused by the route.', schema: { type: 'string', format: 'date' }, 'x-accepts': { type: 'string', pattern: DATE_PATTERN } },
         ],
         responses: schemaResponse('WasteOccurrenceListResponse'),
       }),
@@ -264,6 +274,12 @@ export function wastePaths() {
         }),
       }),
     },
+  };
+}
+
+/** `/api/v1/waste/sources` to `/api/v1/waste/sources/{id}/reimport/commit`. */
+function wasteSourcePaths() {
+  return {
     '/api/v1/waste/sources': {
       get: op({
         summary: 'List import sources',
@@ -367,6 +383,12 @@ export function wastePaths() {
         }),
       }),
     },
+  };
+}
+
+/** `/api/v1/waste/reminder-settings` to `/api/v1/waste/reminder-settings/{typeId}`. */
+function wasteReminderSettingPaths() {
+  return {
     '/api/v1/waste/reminder-settings': {
       get: op({
         summary: "List the calling user's own pickup reminder settings",
@@ -387,6 +409,12 @@ export function wastePaths() {
         responses: schemaResponse('WasteReminderSettingResponse', 'Setting saved', 200, { 404: apiError('Waste type not found (`reason: "waste_type_not_found"`)') }),
       }),
     },
+  };
+}
+
+/** `/api/v1/waste/sources/{id}/mapping-profile/export` to `/api/v1/waste/sources/{id}/mapping-profile/import/commit`. */
+function wasteMappingProfilePaths() {
+  return {
     '/api/v1/waste/sources/{id}/mapping-profile/export': {
       get: op({
         summary: 'Export one source\'s label -> type mappings as a portable profile',
@@ -425,6 +453,12 @@ export function wastePaths() {
         }),
       }),
     },
+  };
+}
+
+/** `/api/v1/waste/feed` to `/api/v1/waste/feed/types`. */
+function wasteFeedPaths() {
+  return {
     '/api/v1/waste/feed': {
       get: op({
         summary: "Get the calling user's own waste ICS feed status",
@@ -458,5 +492,16 @@ export function wastePaths() {
         responses: schemaResponse('WasteFeedStatusResponse', 'Selection saved', 200, { 404: apiError('Feed not enabled yet') }),
       }),
     },
+  };
+}
+
+export function wastePaths() {
+  return {
+    ...wasteTypeAndSchedulePaths(),
+    ...wastePickupPaths(),
+    ...wasteSourcePaths(),
+    ...wasteReminderSettingPaths(),
+    ...wasteMappingProfilePaths(),
+    ...wasteFeedPaths(),
   };
 }

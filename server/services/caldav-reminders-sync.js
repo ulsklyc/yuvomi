@@ -21,7 +21,7 @@ import { setItemTags, setTags } from '../utils/task-tags.js';
 import { syncTaskCompletion, recordCompletion, revokeCompletion } from './task-completions.js';
 import * as todoOutbound from './caldav-todo-outbound.js';
 import { isOwnUidOfRow } from '../utils/own-uid.js';
-import { createRefusalStop } from './calendar-outbound.js';
+import { createRefusalStop } from './calendar-outbound/policy.js';
 import { runSerialized } from '../utils/sync-lock.js';
 import { calendarDisplayName } from '../utils/calendar-meta.js';
 import { readAllDefaultAssignees, readDefaultAssignees, writeDefaultAssignees } from './default-assignees.js';
@@ -842,6 +842,36 @@ function reportWaitingDeletions(account) {
   else log.debug(line);
 }
 
+/**
+ * @typedef {any} ReminderAccountRow  Zeile aus caldav_accounts (getAllAccounts typt sie nicht)
+ * @typedef {any} ReminderSelection  Zeile aus caldav_reminder_selection
+ * @typedef {any} ServerList  Collection aus der Auflistung des Servers (tsdav)
+ * @typedef {any} ListObject  Kalenderobjekt aus dem Abruf (tsdav: url, etag, data)
+ * @typedef {any} ParsedTodo  Eintrag aus parseVTODO
+ */
+
+/**
+ * Was für alle Konten eines Laufs gilt; `tally` zählt mit, auch über ein
+ * Konto hinweg, dessen Durchlauf später scheitert.
+ * @typedef {object} ReminderRun
+ * @property {(account: ReminderAccountRow) => any} clientFactory
+ * @property {(id: number) => Promise<any>} clientFor
+ * @property {Map<number, any>} listAssignees
+ * @property {{items: number, pushed: number}} tally
+ */
+
+/**
+ * Was die Listen eines Kontos im Lauf zusammentragen.
+ * @typedef {object} ReminderAccountState
+ * @property {ReminderAccountRow} account
+ * @property {number} createdBy
+ * @property {{tasks: string[], shopping: string[]}} seenByModule
+ * @property {Set<string>} incompleteModules
+ * @property {{tasks: Map<string, any>, shopping: Map<string, any>}} objectsByModule
+ * @property {any} taskRelations  Map UID → lokale Aufgabe (#671)
+ * @property {any} completionTransitions  Map je Aufgabe (#1836)
+ */
+
 async function runSync({ createClient: makeClient } = {}) {
   const accounts = getAllAccounts();
   if (accounts.length === 0) {
@@ -856,12 +886,14 @@ async function runSync({ createClient: makeClient } = {}) {
     return other ? todoOutbound.createTodoClient(other, clientFactory) : null;
   };
 
-  let totalItems       = 0;
-  let totalPushed      = 0;
+  /** @type {ReminderRun} */
+  const run = {
+    clientFactory, clientFor,
+    // Standard-Personen je Liste (#1221), einmal je Lauf aufgeloest.
+    listAssignees: new Map(),
+    tally: { items: 0, pushed: 0 },
+  };
   let successfulAccounts = 0;
-
-  // Standard-Personen je Liste (#1221), einmal je Lauf aufgeloest.
-  const listAssignees = new Map();
 
   for (const account of accounts) {
     try {
@@ -879,389 +911,466 @@ async function runSync({ createClient: makeClient } = {}) {
         || todoOutbound.movesFromAccount(account.id) > 0;
       if (enabledLists.length === 0 && !waitsForSelection) continue;
 
-      // Gezielte Anfragen nur an den Server dieses Kontos (`createTodoClient`).
-      const client     = await todoOutbound.createTodoClient(account, clientFactory);
-      const serverCals  = await client.fetchCalendars();
-
-      if (enabledLists.length === 0) {
-        // Eine leere Auflistung sagt auch hier nichts.
-        if (serverCals.length > 0) {
-          todoOutbound.dropDeletionsOfMissingLists(account.id, serverCals.map((c) => c.url));
-          todoOutbound.returnMovesIntoMissingLists(account.id, serverCals.map((c) => c.url));
-        }
-        // Umzüge aus den Listen dieses Kontos (#1911): auch ohne eingeschaltete
-        // Liste fällt ein Umzug ohne Ziel, und ein wartender bekommt sein Ende.
-        todoOutbound.releaseStrandedShoppingMoves(account.id);
-        todoOutbound.endWaitingShoppingMoves(account.id, serverCals.map((c) => c.url));
-        reportWaitingDeletions(account);
-        continue;
-      }
-      // Der Server nennt KEINE Collection, obwohl Listen ausgewählt sind: das
-      // ist eine unvollständige Antwort (ein Multistatus, der nur die
-      // Home-Collection nennt oder jede Ressource mit 403 quittiert), kein
-      // leeres Konto. Derselbe Leer-Guard wie beim Prune (#508) - sonst gälte
-      // jede Liste als verschwunden und würde abgeschaltet.
-      if (serverCals.length === 0) {
-        log.warn(
-          `Account ${account.id}: the server listed no collections, but ${enabledLists.length} reminder ` +
-          `list(s) are selected. Skipping this run - assuming an incomplete answer rather than a deleted account.`
-        );
-        continue;
-      }
-      // Schreibrechte je Liste für die Zielauswahl der Formulare (#1840).
-      rememberListWritability(account.id, serverCals);
-      // Löschaufträge für Listen, die der Server nicht mehr nennt, haben ihr
-      // Ziel erreicht (#1884). Vor dem Lesen der Aufträge für den Abruf unten.
-      todoOutbound.dropDeletionsOfMissingLists(account.id, serverCals.map((c) => c.url));
-      // Ein Umzug in eine Liste, die der Server nicht mehr nennt, geht zurück (#1700).
-      todoOutbound.returnMovesIntoMissingLists(account.id, serverCals.map((c) => c.url));
-      // Ein Umzug aus einer Liste, die der Server nicht mehr nennt oder die zu
-      // lange abgeschaltet ist, bekommt sein Ende (#1911).
-      todoOutbound.endWaitingShoppingMoves(account.id, serverCals.map((c) => c.url));
-
-      const owner       = db.get().prepare('SELECT id FROM users ORDER BY id ASC LIMIT 1').get();
-      const createdBy   = owner ? owner.id : 1;
-
-      const seenByModule = { tasks: [], shopping: [] };
-      // #508: Module, bei denen mindestens eine Liste nicht abgerufen werden konnte,
-      // dürfen nicht geprunt werden. tasks/shopping_items tragen nur die Account-ID,
-      // nicht die Listen-URL — ein Prune träfe sonst auch die Einträge der Liste, die
-      // gerade nur wegen eines Server-Fehlers leer aussieht.
-      const incompleteModules = new Set();
-
-      // Ein Umzug, dessen Zielliste gar keinen Platz auf einem Server mehr hat
-      // (#1700), wird zum Löschen am Server - vor dem Lesen der Aufträge.
-      todoOutbound.releaseStrandedShoppingMoves(account.id);
-
-      // UID → Kalenderobjekt dieses Laufs. Ausgehende Löschungen brauchen dessen
-      // URL, Änderungen zusätzlich seinen Originalinhalt zum Patchen.
-      const objectsByModule = { tasks: new Map(), shopping: new Map() };
-      // UID → lokale Aufgabe dieses Laufs, für die Hierarchie-Auflösung nach
-      // allen Listen (#671). Nur Aufgaben: der Einkauf kennt keine Unterposten.
-      const taskRelations = new Map();
-      // Statuswechsel dieses Laufs je Aufgabe (#1836), erst nach der Hierarchie
-      // geschrieben (applySyncedCompletions).
-      const completionTransitions = new Map();
-
-      for (const sel of enabledLists) {
-        const module = sel.target_module === 'shopping' ? 'shopping' : 'tasks';
-        const serverCal = serverCals.find(c => c.url === sel.list_url);
-        if (!serverCal) {
-          log.warn(`Reminder list ${sel.list_url} not found on server, disabling.`);
-          db.get().prepare('UPDATE caldav_reminder_selection SET enabled = 0 WHERE id = ?').run(sel.id);
-          incompleteModules.add(module);
-          continue;
-        }
-
-        let objects;
-        try {
-          objects = await client.fetchCalendarObjects({ calendar: serverCal, filters: VTODO_FILTERS });
-        } catch (err) {
-          log.error(`Failed to fetch VTODOs from "${sel.list_name}":`, err.message);
-          incompleteModules.add(module);
-          continue;
-        }
-
-        // Ausstehende Rückrichtung (#617): eine lokal gelöschte Aufgabe darf
-        // der Inbound nicht wieder anlegen, eine lokal bearbeitete nicht mit
-        // dem alten Serverstand überschreiben. Gelesen NACH dem Abruf, je
-        // Liste (#2941): was während des Abrufs bearbeitet oder gelöscht
-        // wurde, zählt mit. Bis zum Schreiben unten liegt kein await mehr.
-        const pending = {
-          deleted: todoOutbound.pendingDeletionUids(account.id, module),
-          dirty:   todoOutbound.pendingUpdateUids(account.id, module),
-        };
-
-        for (const obj of objects) {
-          const todos = parseVTODO(obj.data || '');
-          for (const todo of todos) {
-            try {
-              // Für dieses Objekt steht die Notiz eines Uploads, der nie
-              // gebucht wurde (#1882) - gleich über welches Konto er lief.
-              // Dann ist es kein Eintrag wie jeder andere: wartet seine Zeile
-              // genau hier, wird es übernommen; sonst wird es weder
-              // importiert noch einer Zeile zugeordnet (gelöscht, anderes
-              // Ziel, woanders gespiegelt, oder sie wartet über ein anderes
-              // Konto), und es kommt auch nicht in den Index dieses Laufs -
-              // dieselbe UID kann rechtmässig in einer anderen Liste des
-              // Kontos liegen. Entfernt wird es von
-              // `releaseLeftoverTodoUploads`. Frisch gefragt: die Zeile kann
-              // gefallen sein, während dieser Lauf noch liest.
-              const unbooked = todoOutbound.isUnbookedOwnUpload(module, todo.uid, sel.list_url);
-              // Der eigene Upload, dessen Antwort verloren ging: in die noch
-              // lokale Zeile übernehmen statt eine zweite anzulegen; ihr
-              // lokaler Stand geht mit dem Outbound dieses Laufs hinauf. Nur
-              // für eine Zeile, die auf den Upload in GENAU diese Liste
-              // wartet - die UID kommt vom Server und weist nichts aus.
-              const adoptOwn = () => !!obj.url && todoOutbound.adoptOwnUpload(module, todo.uid, account.id, obj.url, {
-                listUrl: sel.list_url, targetListId: sel.target_list_id,
-              });
-              //
-              // Ein übersprungener Rest zählt NICHT als gesehen (#1905): er
-              // gehört zu keiner Zeile. Ist seine Zeile inzwischen in einer
-              // anderen Liste des Kontos Spiegel derselben UID und wurde sie
-              // dort auf dem Server gelöscht, hielte der Rest sie sonst fest -
-              // einen Lauf lang, und so lange der Server sein Entfernen
-              // ablehnt, bis zum Ende der Frist der Notiz.
-              // Die eine Ausnahme ist der Einkaufsartikel, der anderswo
-              // Spiegel derselben UID ist (#1700): fehlt seine Kopie dort,
-              // ist dieses Objekt das letzte, und die Zeile geht nach dem
-              // Prune zu ihm zurück (`confirmCarriedCopy`).
-              if (unbooked && !adoptOwn()) {
-                if (todoOutbound.leftoverHoldsCarriedItem(todo.uid, sel.list_url)) {
-                  seenByModule.shopping.push(todo.uid);
-                }
-                continue;
-              }
-
-              // Gesehen ist der Eintrag auch dann, wenn er weiter unten
-              // übersprungen wird (lokal gelöscht, lokal bearbeitet) - sonst
-              // würde der Prune ihn gleich wieder entfernen.
-              seenByModule[module].push(todo.uid);
-
-              if (obj.url) {
-                objectsByModule[module].set(todo.uid, {
-                  url: obj.url, etag: obj.etag, data: obj.data,
-                });
-              }
-              if (unbooked) {
-                totalItems++;
-                continue;
-              }
-
-              // Lokal gelöscht und noch nicht auf dem Server: nicht wieder
-              // anlegen, sonst kehrt der Eintrag bei jedem Sync zurück.
-              if (pending.deleted.has(todo.uid)) continue;
-              // Lokale Bearbeitung wartet auf ihren Push: der alte Serverstand
-              // darf sie nicht überschreiben.
-              if (pending.dirty.has(todo.uid)) continue;
-
-              if (adoptOwn()) {
-                totalItems++;
-                continue;
-              }
-
-              if (module === 'shopping') {
-                upsertShoppingItem(sel, todo, account.id, obj.url || null);
-              } else {
-                if (!listAssignees.has(sel.id)) listAssignees.set(sel.id, readDefaultAssignees(db.get(), 'reminderList', sel.id));
-                const taskId = upsertTask(todo, account.id, createdBy, obj.url || null, {
-                  completions: completionTransitions,
-                  defaultAssignees: listAssignees.get(sel.id),
-                });
-                // Die Aufgabe gehört einem anderen Konto (#1906): dessen
-                // Abruf verdrahtet IHRE Hierarchie. Als Elternteil eigener
-                // Kinder bleibt sie auffindbar (Review), geändert wird sie
-                // hier nicht (`foreign`).
-                if (taskId == null) {
-                  const owned = db.get().prepare(
-                    "SELECT id FROM tasks WHERE external_uid = ? AND external_source = 'caldav' ORDER BY id LIMIT 1"
-                  ).get(todo.uid);
-                  if (owned) taskRelations.set(todo.uid, { taskId: owned.id, parentUid: null, childUids: todo.childUids || [], foreign: true });
-                  totalItems++;
-                  continue;
-                }
-                taskRelations.set(todo.uid, {
-                  taskId,
-                  parentUid: todo.parentUid || null,
-                  childUids: todo.childUids || [],
-                });
-              }
-              totalItems++;
-            } catch (err) {
-              log.error(`Failed to upsert VTODO ${todo.uid}:`, err.message);
-            }
-          }
-        }
-      }
-
-      // Unteraufgaben verdrahten, sobald alle Listen des Kontos gelesen sind
-      // (#671) - vorher ist die UID des Elternteils womöglich noch keine ID.
-      // Hierarchie und Erledigungen in EINER Transaktion (#2078): stürbe der
-      // Lauf dazwischen, sähe der nächste den neuen Elternteil als
-      // unverändert, und der Eintrag bliebe für immer falsch. Jede Hälfte
-      // ist ein eigener Savepoint, ein Fehler in einer lässt die andere stehen.
-      withTx(db.get(), () => {
-        let reparented = new Set();
-        if (taskRelations.size > 0) {
-          try {
-            reparented = withTx(db.get(), () => applyTaskRelations(taskRelations));
-          } catch (err) {
-            log.error(`Failed to apply VTODO relations for account ${account.id}:`, err.message);
-          }
-        }
-        try {
-          applySyncedCompletions(db.get(), completionTransitions, reparented);
-        } catch (err) {
-          log.error(`Failed to record synced task completions for account ${account.id}:`, err.message);
-        }
-      });
-
-      // Prune locally-stored caldav items that vanished remotely.
-      // Module mit einer nicht abgerufenen Liste werden übersprungen (#508).
-      const hasTasks    = enabledLists.some(s => s.target_module === 'tasks');
-      const hasShopping = enabledLists.some(s => s.target_module === 'shopping');
-
-      if (hasTasks) {
-        if (incompleteModules.has('tasks')) {
-          log.warn(`Account ${account.id}: a reminder list could not be fetched, skipping task deletion.`);
-          markSeen(db.get(), 'tasks', account.id, seenByModule.tasks);
-        } else {
-          pruneRemoved(db.get(), 'tasks', account.id, seenByModule.tasks);
-        }
-      }
-
-      if (hasShopping) {
-        if (incompleteModules.has('shopping')) {
-          log.warn(`Account ${account.id}: a reminder list could not be fetched, skipping shopping deletion.`);
-          markSeen(db.get(), 'shopping_items', account.id, seenByModule.shopping);
-        } else {
-          // Ein wartender Umzug, dessen Objekt in einer nicht abgerufenen
-          // Liste liegt (#1700), ist nicht "auf dem Server gelöscht".
-          //
-          // NUR ZUSÄTZLICH zu dem, was der Server geliefert hat. Hat er nichts
-          // geliefert, bleibt die Liste leer und der Leer-Guard von
-          // `pruneRemoved` (#508) greift: eine einzige hier ergänzte UID
-          // machte sonst aus "nichts gesehen" ein "alles andere ist fort", und
-          // der Prune räumte jeden Einkaufsartikel des Kontos ab.
-          // Scheitert das Lesen der wartenden Umzüge, geht der Fehler hoch und
-          // dieser Lauf prunt gar nicht - es gibt hier keinen leeren Ersatzwert.
-          // Gelesen heisst: als Einkaufsliste gelesen. Eine inzwischen den
-          // Aufgaben zugeordnete Quelle liefert ihre UID nur an die Aufgaben
-          // (#1911), für den Einkauf bleibt sie ungelesen.
-          const shielded = seenByModule.shopping.length
-            ? todoOutbound.uidsOfMovesFromUnfetchedLists(
-              account.id,
-              enabledLists.filter((s) => s.target_module === 'shopping').map((s) => s.list_url),
-            )
-            : [];
-          // `shielded` hält, ohne als gesehen zu gelten (#1839).
-          pruneRemoved(db.get(), 'shopping_items', account.id, seenByModule.shopping, shielded);
-        }
-      }
-
-      // Rückrichtung (#617). Nach dem Inbound, weil der Weg zum Objekt für
-      // Bestandseinträge erst aus dessen Abruf bekannt wird; der Inbound
-      // überspringt dafür alles, was hier noch aussteht.
-      //
-      // `complete` heißt: jede Liste dieses Moduls wurde abgerufen. Nur dann ist
-      // ein Tombstone ohne auffindbares Objekt wirklich erledigt statt bloß
-      // unerreichbar - dieselbe Vorsicht wie beim Prune (#508).
-      // Ein Stoppsignal für jede schreibende Phase aller Module dieses Kontos
-      // (#1863, #2135): Löschen, Ändern, Aufräumen, Uploads und Mitnahmen.
-      const stop = createRefusalStop();
-      for (const module of ['tasks', 'shopping']) {
-        const complete = !incompleteModules.has(module);
-        try {
-          const removed = await todoOutbound.processPendingDeletions(
-            client, account.id, module, objectsByModule[module], complete, { stop }
-          );
-          const pushed = await todoOutbound.processPendingUpdates(
-            client, account.id, module, objectsByModule[module], { stop }
-          );
-          totalPushed += pushed;
-          if (removed) log.info(`${removed} pending VTODO deletion(s) applied on the server.`);
-          if (pushed)  log.info(`${pushed} local VTODO change(s) pushed to the server.`);
-        } catch (err) {
-          log.error(`Outbound VTODO changes failed for account ${account.id} (${module}):`, err.message);
-        }
-      }
-
-      reportWaitingDeletions(account);
-
-      // Die Reste nie bestätigter Uploads entfernen (#1882). Nach dem Abruf,
-      // der sie nicht importiert hat, und vor den Uploads: eine Zeile mit
-      // neuem Ziel in diesem Konto geht so nicht neben ihren Rest.
-      try {
-        const cleared = await todoOutbound.releaseLeftoverTodoUploads(client, account.id, { clientFor, stop });
-        if (cleared) log.info(`${cleared} leftover(s) of unconfirmed uploads removed from the server.`);
-      } catch (err) {
-        log.error(`Removing leftovers of unconfirmed uploads failed for account ${account.id}:`, err.message);
-      }
-
-      // Hier angelegte Aufgaben hochladen (#695). Bewusst als LETZTER Schritt:
-      // bis hierher ist der Prune gelaufen, und der sieht eine Aufgabe, die
-      // gerade erst zum Spiegel geworden ist, in diesem Lauf noch nicht auf dem
-      // Server - er würde sie also sofort wieder entfernen. Die Listen stammen
-      // aus dem Abruf oben, es kommt kein zweiter hinzu.
-      try {
-        const taskLists = new Map(
-          enabledLists
-            .filter((s) => s.target_module !== 'shopping')
-            .map((s) => [s.list_url, serverCals.find((c) => c.url === s.list_url)])
-            .filter(([, cal]) => cal)
-        );
-        const created = await todoOutbound.processPendingCreations(
-          client, account.id, 'tasks', taskLists, { stop }
-        );
-        totalPushed += created;
-        if (created) log.info(`${created} locally created task(s) uploaded to the server.`);
-      } catch (err) {
-        log.error(`Uploading local tasks failed for account ${account.id}:`, err.message);
-      }
-
-      // Dasselbe für den Einkauf (#831). Ein Artikel trägt kein eigenes Ziel -
-      // die Zuordnung Server-Liste ↔ Yuvomi-Liste ist die Zielangabe, also
-      // reicht sie hier hinein.
-      try {
-        const shoppingSelections = enabledLists.filter((s) => s.target_module === 'shopping');
-        const shoppingLists = new Map(
-          shoppingSelections
-            .map((s) => [s.list_url, serverCals.find((c) => c.url === s.list_url)])
-            .filter(([, cal]) => cal)
-        );
-        const created = await todoOutbound.processPendingShoppingCreations(
-          client,
-          account.id,
-          shoppingSelections.map((s) => ({ listUrl: s.list_url, targetListId: s.target_list_id })),
-          shoppingLists,
-          { stop }
-        );
-        totalPushed += created;
-        if (created) log.info(`${created} locally created shopping item(s) uploaded to the server.`);
-      } catch (err) {
-        log.error(`Uploading local shopping items failed for account ${account.id}:`, err.message);
-      }
-
-      // Umgezogene Einkaufsartikel nehmen ihr Objekt mit (#1700). Ebenfalls
-      // nach dem Prune: die Zeile zeigt danach auf ein Objekt, das dieser Lauf
-      // in der neuen Liste noch nicht gelesen hat.
-      try {
-        const targets = db.get().prepare(`
-          SELECT list_url, target_list_id FROM caldav_reminder_selection
-           WHERE account_id = ? AND enabled = 1 AND target_module = 'shopping' AND target_list_id IS NOT NULL
-        `).all(account.id);
-        const lists = new Map(
-          targets.map((s) => [s.list_url, serverCals.find((c) => c.url === s.list_url)]).filter(([, cal]) => cal)
-        );
-        const carried = await todoOutbound.processPendingShoppingMoves(
-          client,
-          account.id,
-          targets.map((s) => ({ listUrl: s.list_url, targetListId: s.target_list_id })),
-          lists,
-          { clientFor, stop }
-        );
-        totalPushed += carried;
-        if (carried) log.info(`${carried} moved shopping item(s) carried to their new list on the server.`);
-      } catch (err) {
-        log.error(`Carrying moved shopping items failed for account ${account.id}:`, err.message);
-      }
-
-      db.get().prepare('UPDATE caldav_accounts SET last_sync = ? WHERE id = ?')
-        .run(new Date().toISOString(), account.id);
-      successfulAccounts++;
+      if (await syncReminderAccount(account, enabledLists, run)) successfulAccounts++;
     } catch (err) {
       log.error(`Reminders sync failed for account ${account.id}:`, err.message);
     }
   }
 
-  log.info(`CalDAV reminders sync complete: ${successfulAccounts}/${accounts.length} accounts, ${totalItems} items.`);
+  log.info(`CalDAV reminders sync complete: ${successfulAccounts}/${accounts.length} accounts, ${run.tally.items} items.`);
   return {
     success: true,
     syncedAccounts: successfulAccounts,
-    syncedItems: totalItems,
-    pushedItems: totalPushed,
+    syncedItems: run.tally.items,
+    pushedItems: run.tally.pushed,
   };
+}
+
+/**
+ * Ein Konto in einem Lauf, dessen Auswahlzeilen schon gelesen sind: Auflistung,
+ * Abruf der eingeschalteten Listen, Hierarchie, Prune, Rückrichtung, Uploads
+ * und Mitnahmen. `false`, wenn der Lauf das Konto auslässt; es zählt dann
+ * nicht als synchronisiert.
+ *
+ * @param {ReminderAccountRow} account
+ * @param {any} enabledLists  Zeilen aus caldav_reminder_selection
+ * @param {ReminderRun} run
+ * @returns {Promise<boolean>}
+ */
+async function syncReminderAccount(account, enabledLists, run) {
+  const { clientFactory, clientFor } = run;
+  // Gezielte Anfragen nur an den Server dieses Kontos (`createTodoClient`).
+  const client     = await todoOutbound.createTodoClient(account, clientFactory);
+  const serverCals  = await client.fetchCalendars();
+
+  if (enabledLists.length === 0) {
+    settleAccountWithoutLists(account, serverCals);
+    return false;
+  }
+  // Der Server nennt KEINE Collection, obwohl Listen ausgewählt sind: das
+  // ist eine unvollständige Antwort (ein Multistatus, der nur die
+  // Home-Collection nennt oder jede Ressource mit 403 quittiert), kein
+  // leeres Konto. Derselbe Leer-Guard wie beim Prune (#508) - sonst gälte
+  // jede Liste als verschwunden und würde abgeschaltet.
+  if (serverCals.length === 0) {
+    log.warn(
+      `Account ${account.id}: the server listed no collections, but ${enabledLists.length} reminder ` +
+      `list(s) are selected. Skipping this run - assuming an incomplete answer rather than a deleted account.`
+    );
+    return false;
+  }
+  reconcileListedCollections(account, serverCals);
+
+  const owner       = db.get().prepare('SELECT id FROM users ORDER BY id ASC LIMIT 1').get();
+  const createdBy   = owner ? owner.id : 1;
+
+  // Ein Umzug, dessen Zielliste gar keinen Platz auf einem Server mehr hat
+  // (#1700), wird zum Löschen am Server - vor dem Lesen der Aufträge.
+  todoOutbound.releaseStrandedShoppingMoves(account.id);
+
+  /** @type {ReminderAccountState} */
+  const acc = {
+    account, createdBy,
+    seenByModule: { tasks: [], shopping: [] },
+    // #508: Module, bei denen mindestens eine Liste nicht abgerufen werden konnte,
+    // dürfen nicht geprunt werden. tasks/shopping_items tragen nur die Account-ID,
+    // nicht die Listen-URL - ein Prune träfe sonst auch die Einträge der Liste, die
+    // gerade nur wegen eines Server-Fehlers leer aussieht.
+    incompleteModules: new Set(),
+    // UID → Kalenderobjekt dieses Laufs. Ausgehende Löschungen brauchen dessen
+    // URL, Änderungen zusätzlich seinen Originalinhalt zum Patchen.
+    objectsByModule: { tasks: new Map(), shopping: new Map() },
+    // UID → lokale Aufgabe dieses Laufs, für die Hierarchie-Auflösung nach
+    // allen Listen (#671). Nur Aufgaben: der Einkauf kennt keine Unterposten.
+    taskRelations: new Map(),
+    // Statuswechsel dieses Laufs je Aufgabe (#1836), erst nach der Hierarchie
+    // geschrieben (applySyncedCompletions).
+    completionTransitions: new Map(),
+  };
+
+  for (const sel of enabledLists) {
+    const module = sel.target_module === 'shopping' ? 'shopping' : 'tasks';
+    const serverCal = serverCals.find(c => c.url === sel.list_url);
+    if (!serverCal) {
+      log.warn(`Reminder list ${sel.list_url} not found on server, disabling.`);
+      db.get().prepare('UPDATE caldav_reminder_selection SET enabled = 0 WHERE id = ?').run(sel.id);
+      acc.incompleteModules.add(module);
+      continue;
+    }
+
+    let objects;
+    try {
+      objects = await client.fetchCalendarObjects({ calendar: serverCal, filters: VTODO_FILTERS });
+    } catch (err) {
+      log.error(`Failed to fetch VTODOs from "${sel.list_name}":`, err.message);
+      acc.incompleteModules.add(module);
+      continue;
+    }
+
+    // Ausstehende Rückrichtung (#617): eine lokal gelöschte Aufgabe darf
+    // der Inbound nicht wieder anlegen, eine lokal bearbeitete nicht mit
+    // dem alten Serverstand überschreiben. Gelesen NACH dem Abruf, je
+    // Liste (#2941): was während des Abrufs bearbeitet oder gelöscht
+    // wurde, zählt mit. Bis zum Schreiben unten liegt kein await mehr.
+    const pending = {
+      deleted: todoOutbound.pendingDeletionUids(account.id, module),
+      dirty:   todoOutbound.pendingUpdateUids(account.id, module),
+    };
+
+    for (const obj of objects) {
+      const todos = parseVTODO(obj.data || '');
+      for (const todo of todos) applyInboundTodo(run, acc, sel, module, pending, obj, todo);
+    }
+  }
+
+  settleTaskHierarchy(acc);
+
+  pruneVanished(acc, enabledLists);
+
+  // Rückrichtung (#617). Nach dem Inbound, weil der Weg zum Objekt für
+  // Bestandseinträge erst aus dessen Abruf bekannt wird; der Inbound
+  // überspringt dafür alles, was hier noch aussteht.
+  //
+  // `complete` heißt: jede Liste dieses Moduls wurde abgerufen. Nur dann ist
+  // ein Tombstone ohne auffindbares Objekt wirklich erledigt statt bloß
+  // unerreichbar - dieselbe Vorsicht wie beim Prune (#508).
+  // Ein Stoppsignal für jede schreibende Phase aller Module dieses Kontos
+  // (#1863, #2135): Löschen, Ändern, Aufräumen, Uploads und Mitnahmen.
+  const stop = createRefusalStop();
+  for (const module of ['tasks', 'shopping']) {
+    const complete = !acc.incompleteModules.has(module);
+    try {
+      const removed = await todoOutbound.processPendingDeletions(
+        client, account.id, module, acc.objectsByModule[module], complete, { stop }
+      );
+      const pushed = await todoOutbound.processPendingUpdates(
+        client, account.id, module, acc.objectsByModule[module], { stop }
+      );
+      run.tally.pushed += pushed;
+      if (removed) log.info(`${removed} pending VTODO deletion(s) applied on the server.`);
+      if (pushed)  log.info(`${pushed} local VTODO change(s) pushed to the server.`);
+    } catch (err) {
+      log.error(`Outbound VTODO changes failed for account ${account.id} (${module}):`, err.message);
+    }
+  }
+
+  reportWaitingDeletions(account);
+
+  // Die Reste nie bestätigter Uploads entfernen (#1882). Nach dem Abruf,
+  // der sie nicht importiert hat, und vor den Uploads: eine Zeile mit
+  // neuem Ziel in diesem Konto geht so nicht neben ihren Rest.
+  try {
+    const cleared = await todoOutbound.releaseLeftoverTodoUploads(client, account.id, { clientFor, stop });
+    if (cleared) log.info(`${cleared} leftover(s) of unconfirmed uploads removed from the server.`);
+  } catch (err) {
+    log.error(`Removing leftovers of unconfirmed uploads failed for account ${account.id}:`, err.message);
+  }
+
+  // Hier angelegte Aufgaben hochladen (#695). Bewusst als LETZTER Schritt:
+  // bis hierher ist der Prune gelaufen, und der sieht eine Aufgabe, die
+  // gerade erst zum Spiegel geworden ist, in diesem Lauf noch nicht auf dem
+  // Server - er würde sie also sofort wieder entfernen. Die Listen stammen
+  // aus dem Abruf oben, es kommt kein zweiter hinzu.
+  try {
+    const taskLists = new Map(
+      enabledLists
+        .filter((s) => s.target_module !== 'shopping')
+        .map((s) => [s.list_url, serverCals.find((c) => c.url === s.list_url)])
+        .filter(([, cal]) => cal)
+    );
+    const created = await todoOutbound.processPendingCreations(
+      client, account.id, 'tasks', taskLists, { stop }
+    );
+    run.tally.pushed += created;
+    if (created) log.info(`${created} locally created task(s) uploaded to the server.`);
+  } catch (err) {
+    log.error(`Uploading local tasks failed for account ${account.id}:`, err.message);
+  }
+
+  // Dasselbe für den Einkauf (#831). Ein Artikel trägt kein eigenes Ziel -
+  // die Zuordnung Server-Liste ↔ Yuvomi-Liste ist die Zielangabe, also
+  // reicht sie hier hinein.
+  try {
+    const shoppingSelections = enabledLists.filter((s) => s.target_module === 'shopping');
+    const shoppingLists = new Map(
+      shoppingSelections
+        .map((s) => [s.list_url, serverCals.find((c) => c.url === s.list_url)])
+        .filter(([, cal]) => cal)
+    );
+    const created = await todoOutbound.processPendingShoppingCreations(
+      client,
+      account.id,
+      shoppingSelections.map((s) => ({ listUrl: s.list_url, targetListId: s.target_list_id })),
+      shoppingLists,
+      { stop }
+    );
+    run.tally.pushed += created;
+    if (created) log.info(`${created} locally created shopping item(s) uploaded to the server.`);
+  } catch (err) {
+    log.error(`Uploading local shopping items failed for account ${account.id}:`, err.message);
+  }
+
+  // Umgezogene Einkaufsartikel nehmen ihr Objekt mit (#1700). Ebenfalls
+  // nach dem Prune: die Zeile zeigt danach auf ein Objekt, das dieser Lauf
+  // in der neuen Liste noch nicht gelesen hat.
+  try {
+    const targets = db.get().prepare(`
+      SELECT list_url, target_list_id FROM caldav_reminder_selection
+       WHERE account_id = ? AND enabled = 1 AND target_module = 'shopping' AND target_list_id IS NOT NULL
+    `).all(account.id);
+    const lists = new Map(
+      targets.map((s) => [s.list_url, serverCals.find((c) => c.url === s.list_url)]).filter(([, cal]) => cal)
+    );
+    const carried = await todoOutbound.processPendingShoppingMoves(
+      client,
+      account.id,
+      targets.map((s) => ({ listUrl: s.list_url, targetListId: s.target_list_id })),
+      lists,
+      { clientFor, stop }
+    );
+    run.tally.pushed += carried;
+    if (carried) log.info(`${carried} moved shopping item(s) carried to their new list on the server.`);
+  } catch (err) {
+    log.error(`Carrying moved shopping items failed for account ${account.id}:`, err.message);
+  }
+
+  db.get().prepare('UPDATE caldav_accounts SET last_sync = ? WHERE id = ?')
+    .run(new Date().toISOString(), account.id);
+  return true;
+}
+
+/**
+ * Ein Konto ohne eingeschaltete Liste, an dem ein Auftrag wartet: nur die
+ * Auflistung zählt.
+ *
+ * @param {ReminderAccountRow} account
+ * @param {ServerList[]} serverCals
+ */
+function settleAccountWithoutLists(account, serverCals) {
+  // Eine leere Auflistung sagt auch hier nichts.
+  if (serverCals.length > 0) {
+    todoOutbound.dropDeletionsOfMissingLists(account.id, serverCals.map((c) => c.url));
+    todoOutbound.returnMovesIntoMissingLists(account.id, serverCals.map((c) => c.url));
+  }
+  // Umzüge aus den Listen dieses Kontos (#1911): auch ohne eingeschaltete
+  // Liste fällt ein Umzug ohne Ziel, und ein wartender bekommt sein Ende.
+  todoOutbound.releaseStrandedShoppingMoves(account.id);
+  todoOutbound.endWaitingShoppingMoves(account.id, serverCals.map((c) => c.url));
+  reportWaitingDeletions(account);
+}
+
+/**
+ * Was die Auflistung eines Kontos mit eingeschalteten Listen sofort klärt:
+ * Schreibrechte, und Aufträge für Listen, die der Server nicht mehr nennt.
+ *
+ * @param {ReminderAccountRow} account
+ * @param {ServerList[]} serverCals
+ */
+function reconcileListedCollections(account, serverCals) {
+  // Schreibrechte je Liste für die Zielauswahl der Formulare (#1840).
+  rememberListWritability(account.id, serverCals);
+  // Löschaufträge für Listen, die der Server nicht mehr nennt, haben ihr
+  // Ziel erreicht (#1884). Vor dem Lesen der Aufträge für den Abruf unten.
+  todoOutbound.dropDeletionsOfMissingLists(account.id, serverCals.map((c) => c.url));
+  // Ein Umzug in eine Liste, die der Server nicht mehr nennt, geht zurück (#1700).
+  todoOutbound.returnMovesIntoMissingLists(account.id, serverCals.map((c) => c.url));
+  // Ein Umzug aus einer Liste, die der Server nicht mehr nennt oder die zu
+  // lange abgeschaltet ist, bekommt sein Ende (#1911).
+  todoOutbound.endWaitingShoppingMoves(account.id, serverCals.map((c) => c.url));
+}
+
+/**
+ * Einen gelesenen Eintrag in den lokalen Stand übernehmen: übergehen,
+ * übernehmen, aktualisieren oder anlegen. Synchron, kein await zwischen
+ * Lesen und Schreiben.
+ *
+ * @param {ReminderRun} run
+ * @param {ReminderAccountState} acc
+ * @param {ReminderSelection} sel
+ * @param {'tasks'|'shopping'} module
+ * @param {{deleted: Set<string>, dirty: Set<string>}} pending
+ * @param {ListObject} obj
+ * @param {ParsedTodo} todo
+ */
+function applyInboundTodo(run, acc, sel, module, pending, obj, todo) {
+  const { listAssignees, tally } = run;
+  const { account, createdBy, seenByModule, objectsByModule, taskRelations, completionTransitions } = acc;
+  try {
+    // Für dieses Objekt steht die Notiz eines Uploads, der nie
+    // gebucht wurde (#1882) - gleich über welches Konto er lief.
+    // Dann ist es kein Eintrag wie jeder andere: wartet seine Zeile
+    // genau hier, wird es übernommen; sonst wird es weder
+    // importiert noch einer Zeile zugeordnet (gelöscht, anderes
+    // Ziel, woanders gespiegelt, oder sie wartet über ein anderes
+    // Konto), und es kommt auch nicht in den Index dieses Laufs -
+    // dieselbe UID kann rechtmässig in einer anderen Liste des
+    // Kontos liegen. Entfernt wird es von
+    // `releaseLeftoverTodoUploads`. Frisch gefragt: die Zeile kann
+    // gefallen sein, während dieser Lauf noch liest.
+    const unbooked = todoOutbound.isUnbookedOwnUpload(module, todo.uid, sel.list_url);
+    // Der eigene Upload, dessen Antwort verloren ging: in die noch
+    // lokale Zeile übernehmen statt eine zweite anzulegen; ihr
+    // lokaler Stand geht mit dem Outbound dieses Laufs hinauf. Nur
+    // für eine Zeile, die auf den Upload in GENAU diese Liste
+    // wartet - die UID kommt vom Server und weist nichts aus.
+    const adoptOwn = () => !!obj.url && todoOutbound.adoptOwnUpload(module, todo.uid, account.id, obj.url, {
+      listUrl: sel.list_url, targetListId: sel.target_list_id,
+    });
+    //
+    // Ein übersprungener Rest zählt NICHT als gesehen (#1905): er
+    // gehört zu keiner Zeile. Ist seine Zeile inzwischen in einer
+    // anderen Liste des Kontos Spiegel derselben UID und wurde sie
+    // dort auf dem Server gelöscht, hielte der Rest sie sonst fest -
+    // einen Lauf lang, und so lange der Server sein Entfernen
+    // ablehnt, bis zum Ende der Frist der Notiz.
+    // Die eine Ausnahme ist der Einkaufsartikel, der anderswo
+    // Spiegel derselben UID ist (#1700): fehlt seine Kopie dort,
+    // ist dieses Objekt das letzte, und die Zeile geht nach dem
+    // Prune zu ihm zurück (`confirmCarriedCopy`).
+    if (unbooked && !adoptOwn()) {
+      if (todoOutbound.leftoverHoldsCarriedItem(todo.uid, sel.list_url)) {
+        seenByModule.shopping.push(todo.uid);
+      }
+      return;
+    }
+
+    // Gesehen ist der Eintrag auch dann, wenn er weiter unten
+    // übersprungen wird (lokal gelöscht, lokal bearbeitet) - sonst
+    // würde der Prune ihn gleich wieder entfernen.
+    seenByModule[module].push(todo.uid);
+
+    if (obj.url) {
+      objectsByModule[module].set(todo.uid, {
+        url: obj.url, etag: obj.etag, data: obj.data,
+      });
+    }
+    if (unbooked) {
+      tally.items++;
+      return;
+    }
+
+    // Lokal gelöscht und noch nicht auf dem Server: nicht wieder
+    // anlegen, sonst kehrt der Eintrag bei jedem Sync zurück.
+    if (pending.deleted.has(todo.uid)) return;
+    // Lokale Bearbeitung wartet auf ihren Push: der alte Serverstand
+    // darf sie nicht überschreiben.
+    if (pending.dirty.has(todo.uid)) return;
+
+    if (adoptOwn()) {
+      tally.items++;
+      return;
+    }
+
+    if (module === 'shopping') {
+      upsertShoppingItem(sel, todo, account.id, obj.url || null);
+    } else {
+      if (!listAssignees.has(sel.id)) listAssignees.set(sel.id, readDefaultAssignees(db.get(), 'reminderList', sel.id));
+      const taskId = upsertTask(todo, account.id, createdBy, obj.url || null, {
+        completions: completionTransitions,
+        defaultAssignees: listAssignees.get(sel.id),
+      });
+      // Die Aufgabe gehört einem anderen Konto (#1906): dessen
+      // Abruf verdrahtet IHRE Hierarchie. Als Elternteil eigener
+      // Kinder bleibt sie auffindbar (Review), geändert wird sie
+      // hier nicht (`foreign`).
+      if (taskId == null) {
+        const owned = db.get().prepare(
+          "SELECT id FROM tasks WHERE external_uid = ? AND external_source = 'caldav' ORDER BY id LIMIT 1"
+        ).get(todo.uid);
+        if (owned) taskRelations.set(todo.uid, { taskId: owned.id, parentUid: null, childUids: todo.childUids || [], foreign: true });
+        tally.items++;
+        return;
+      }
+      taskRelations.set(todo.uid, {
+        taskId,
+        parentUid: todo.parentUid || null,
+        childUids: todo.childUids || [],
+      });
+    }
+    tally.items++;
+  } catch (err) {
+    log.error(`Failed to upsert VTODO ${todo.uid}:`, err.message);
+  }
+}
+
+/**
+ * Unteraufgaben und Erledigungen eines Kontos, nach allen seinen Listen.
+ *
+ * @param {ReminderAccountState} acc
+ */
+function settleTaskHierarchy({ account, taskRelations, completionTransitions }) {
+  // Unteraufgaben verdrahten, sobald alle Listen des Kontos gelesen sind
+  // (#671) - vorher ist die UID des Elternteils womöglich noch keine ID.
+  // Hierarchie und Erledigungen in EINER Transaktion (#2078): stürbe der
+  // Lauf dazwischen, sähe der nächste den neuen Elternteil als
+  // unverändert, und der Eintrag bliebe für immer falsch. Jede Hälfte
+  // ist ein eigener Savepoint, ein Fehler in einer lässt die andere stehen.
+  withTx(db.get(), () => {
+    let reparented = new Set();
+    if (taskRelations.size > 0) {
+      try {
+        reparented = withTx(db.get(), () => applyTaskRelations(taskRelations));
+      } catch (err) {
+        log.error(`Failed to apply VTODO relations for account ${account.id}:`, err.message);
+      }
+    }
+    try {
+      applySyncedCompletions(db.get(), completionTransitions, reparented);
+    } catch (err) {
+      log.error(`Failed to record synced task completions for account ${account.id}:`, err.message);
+    }
+  });
+}
+
+/**
+ * Prune eines Kontos: was der Server nicht mehr liefert, fällt lokal weg.
+ *
+ * @param {ReminderAccountState} acc
+ * @param {any} enabledLists  Zeilen aus caldav_reminder_selection
+ */
+function pruneVanished({ account, seenByModule, incompleteModules }, enabledLists) {
+  // Prune locally-stored caldav items that vanished remotely.
+  // Module mit einer nicht abgerufenen Liste werden übersprungen (#508).
+  const hasTasks    = enabledLists.some(s => s.target_module === 'tasks');
+  const hasShopping = enabledLists.some(s => s.target_module === 'shopping');
+
+  if (hasTasks) {
+    if (incompleteModules.has('tasks')) {
+      log.warn(`Account ${account.id}: a reminder list could not be fetched, skipping task deletion.`);
+      markSeen(db.get(), 'tasks', account.id, seenByModule.tasks);
+    } else {
+      pruneRemoved(db.get(), 'tasks', account.id, seenByModule.tasks);
+    }
+  }
+
+  if (hasShopping) {
+    if (incompleteModules.has('shopping')) {
+      log.warn(`Account ${account.id}: a reminder list could not be fetched, skipping shopping deletion.`);
+      markSeen(db.get(), 'shopping_items', account.id, seenByModule.shopping);
+    } else {
+      // Ein wartender Umzug, dessen Objekt in einer nicht abgerufenen
+      // Liste liegt (#1700), ist nicht "auf dem Server gelöscht".
+      //
+      // NUR ZUSÄTZLICH zu dem, was der Server geliefert hat. Hat er nichts
+      // geliefert, bleibt die Liste leer und der Leer-Guard von
+      // `pruneRemoved` (#508) greift: eine einzige hier ergänzte UID
+      // machte sonst aus "nichts gesehen" ein "alles andere ist fort", und
+      // der Prune räumte jeden Einkaufsartikel des Kontos ab.
+      // Scheitert das Lesen der wartenden Umzüge, geht der Fehler hoch und
+      // dieser Lauf prunt gar nicht - es gibt hier keinen leeren Ersatzwert.
+      // Gelesen heisst: als Einkaufsliste gelesen. Eine inzwischen den
+      // Aufgaben zugeordnete Quelle liefert ihre UID nur an die Aufgaben
+      // (#1911), für den Einkauf bleibt sie ungelesen.
+      const shielded = seenByModule.shopping.length
+        ? todoOutbound.uidsOfMovesFromUnfetchedLists(
+          account.id,
+          enabledLists.filter((s) => s.target_module === 'shopping').map((s) => s.list_url),
+        )
+        : [];
+      // `shielded` hält, ohne als gesehen zu gelten (#1839).
+      pruneRemoved(db.get(), 'shopping_items', account.id, seenByModule.shopping, shielded);
+    }
+  }
 }
 
 function getStatus() {

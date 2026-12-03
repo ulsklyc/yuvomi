@@ -22,7 +22,7 @@ import { reminderTargetPublicSql, visibleWhere } from '../authorize/index.ts';
 import { withoutGoneEvents } from './reminder-deleted-occurrence.js';
 import { syncAllPreventionReminders } from './prevention-reminders.js';
 import { syncAllFastingReminders } from './fasting-reminders.js';
-import { remindAtCompareKey, remindAtUtcSql } from '../utils/reminder-schedule.js';
+import { openTaskReminderSql, remindAtCompareKey, remindAtUtcSql } from '../utils/reminder-schedule.js';
 
 const log = createLogger('Notifications');
 const APP_NAME = 'Yuvomi';
@@ -95,7 +95,7 @@ function subscriptionBody(reminder) {
  * Deep-Link auf `budget.activeTab` gibt es nicht (geprueft). Das Modul ist die
  * genaueste Antwort, die das Ziel heute geben kann, und immer noch eine.
  */
-const REMINDER_ORIGINS = {
+export const REMINDER_ORIGINS = {
   task:                   { titleKey: 'nav.tasks',              url: '/tasks' },
   event:                  { titleKey: 'nav.calendar',           url: '/calendar' },
   subscription:           { titleKey: 'subscriptions.tabLabel', url: '/budget' },
@@ -426,11 +426,12 @@ function allKnownDeliveriesComplete(database, reminderId, expectedTargets) {
 
 export function createNotificationService({ providers = defaultProviders, channelStore } = {}) {
   /**
-   * @param {{ channel?: any, payload?: any, fetchImpl?: Function }} [opts] - `fetchImpl`
-   *   carries no default here: channel-delivery.js holds the only one.
+   * @param {{ db: import('../authorize/index.ts').Database, channel?: any, payload?: any, fetchImpl?: Function }} opts -
+   *   `db` is the connection of the calling request; `fetchImpl` carries no
+   *   default here: channel-delivery.js holds the only one.
    */
-  async function testChannel({ channel, payload, fetchImpl } = {}) {
-    return sendToChannel({ channel, payload, fetchImpl, providers });
+  async function testChannel({ db, channel, payload, fetchImpl }) {
+    return sendToChannel({ db, channel, payload, fetchImpl, providers });
   }
 
   return { providers, channelStore, testChannel };
@@ -451,8 +452,7 @@ export async function processDueNotifications({
   now = new Date(),
   fetchImpl,
 } = {}) {
-  const getDb = () => (database || dbModule.get());
-  const activeDb = getDb();
+  const activeDb = database || dbModule.get();
   const nowIso = iso(now);
   const store = channelStore || createNotificationChannelStore({ db: activeDb });
 
@@ -516,6 +516,29 @@ export async function processDueNotifications({
     syncAllPreventionReminders(activeDb, now);
   } catch (err) {
     log.error('Prevention reminder sync failed:', err?.message || err);
+  }
+
+  // EINE ERLEDIGTE ODER ABGELEGTE AUFGABE ERINNERT NICHT. Eine Erinnerung, die
+  // faellig wurde, waehrend die Aufgabe zu war, gilt als verpasst: sie wird hier
+  // verworfen (`dismissed`, wie vom Aufrufer per Hand), nicht nur uebersprungen.
+  // Eine uebersprungene Zeile behielte `pushed_at = NULL` und ginge beim
+  // Wiederoeffnen der Aufgabe sofort raus - und `/pending` zeigte sie als Toast.
+  // Eine Erinnerung, die noch nicht faellig ist, bleibt unberuehrt: wird die
+  // Aufgabe vor der Faelligkeit wieder geoeffnet, kommt sie zur Faelligkeit.
+  // `openTaskReminderSql()` (utils/reminder-schedule.js) haelt die Bedingung
+  // fuer die Lesewege und fuer die Abfrage unten.
+  try {
+    activeDb.prepare(`
+      UPDATE reminders SET dismissed = 1
+      WHERE dismissed = 0 AND pushed_at IS NULL AND entity_type = 'task'
+        AND ${remindAtUtcSql('remind_at')} <= ?
+        AND EXISTS (
+          SELECT 1 FROM tasks
+          WHERE id = reminders.entity_id AND (status = 'done' OR archived_at IS NOT NULL)
+        )
+    `).run(remindAtCompareKey(nowIso));
+  } catch (err) {
+    log.error('Done-task reminder sweep failed:', err instanceof Error ? err.message : err);
   }
 
   const dueStatement = activeDb.prepare(`
@@ -615,7 +638,11 @@ export async function processDueNotifications({
       -- Meldung mit Titel "Aufgaben" und LEEREM Text - entity_title ist bei
       -- einer verwaisten Zeile NULL, und reminderPayload() reicht ihn direkt
       -- als Body durch. routes/reminders.js#/pending traegt denselben Riegel.
-      AND (r.entity_type != 'task'  OR EXISTS (SELECT 1 FROM tasks           WHERE id = r.entity_id))
+      -- Eine Aufgabe muss es nicht nur geben, sie muss auch offen sein (#2721):
+      -- das Aufraeumen oben laeuft einmal je Lauf, diese Bedingung auch in der
+      -- Frage vor jedem Senden (dueNow), also auch fuer eine Aufgabe, die erst
+      -- waehrend des Versands abgehakt wird.
+      AND ${openTaskReminderSql('r')}
       AND (r.entity_type != 'event' OR EXISTS (SELECT 1 FROM calendar_events WHERE id = r.entity_id))
       -- Kein Titel an jemanden, der die Zeile nicht sieht - dieselbe Klausel
       -- wie in routes/reminders.js#/pending (authorize/rows/reminders.ts).
@@ -809,7 +836,7 @@ export async function processDueNotifications({
       counters.attempted += 1;
       try {
         if (target.send === 'webpush') {
-          const sent = await pushService.sendPushToUser(reminder.created_by, payload);
+          const sent = await pushService.sendPushToUser(activeDb, reminder.created_by, payload);
           if (sent > 0) {
             markSent(activeDb, delivery.id, nowIso);
             counters.sent += 1;
@@ -818,7 +845,7 @@ export async function processDueNotifications({
             counters.skipped += 1;
           }
         } else {
-          await sendToChannel({ channel: target.channel, payload, fetchImpl, providers });
+          await sendToChannel({ db: activeDb, channel: target.channel, payload, fetchImpl, providers });
           markSent(activeDb, delivery.id, nowIso);
           counters.sent += 1;
         }

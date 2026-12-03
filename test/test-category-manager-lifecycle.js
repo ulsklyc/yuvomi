@@ -4,6 +4,7 @@
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { pageSourceFiles } from './page-files.js';
 
 globalThis.HTMLElement = class HTMLElement extends EventTarget {};
 globalThis.CustomEvent = class CustomEvent extends Event {
@@ -614,11 +615,11 @@ test('without alreadyDeletedReason a failed delete stays a failure', async () =>
 });
 
 test('every page names the alreadyDeletedReason of its manager, once per manager', async () => {
-  const { readFileSync, readdirSync } = await import('node:fs');
+  const { readFileSync } = await import('node:fs');
   const { withoutCommentsKeepingLines } = await import('./source-text.js');
   const dir = new URL('../public/pages/', import.meta.url);
   const found = [];
-  for (const file of readdirSync(dir).filter((f) => f.endsWith('.js'))) {
+  for (const file of pageSourceFiles()) {
     const page = withoutCommentsKeepingLines(readFileSync(new URL(file, dir), 'utf8'));
     for (const m of page.matchAll(/alreadyDeletedReason:\s*'([^']+)'/g)) found.push(`${file}: ${m[1]}`);
   }
@@ -804,11 +805,11 @@ test('without numericKeys the order of the sub rows stays the key text', async (
 // The shopping categories joined in #2810 (group 8): their keys are row ids too,
 // and the route reads the order as numbers.
 test('numericKeys: only the managers keyed by row ids switch it on (pantry and inventory locations, shopping categories)', async () => {
-  const { readFileSync, readdirSync } = await import('node:fs');
+  const { readFileSync } = await import('node:fs');
   const { withoutCommentsKeepingLines } = await import('./source-text.js');
   const dir = new URL('../public/pages/', import.meta.url);
   const found = [];
-  for (const file of readdirSync(dir).filter((f) => f.endsWith('.js'))) {
+  for (const file of pageSourceFiles()) {
     const page = withoutCommentsKeepingLines(readFileSync(new URL(file, dir), 'utf8'));
     for (const m of page.matchAll(/basePath:\s*'([^']+)'[\s\S]*?\}\);/g)) {
       if (/numericKeys:\s*true/.test(m[0])) found.push(`${file}: ${m[1]}`);

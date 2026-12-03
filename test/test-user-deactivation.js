@@ -863,7 +863,7 @@ const mails = [];
 const resetRouter = express.Router();
 buildResetRoutes(resetRouter, {
   database: db,
-  emailService: { isConfigured: () => true, sendMail: async (mail) => { mails.push(mail); } },
+  emailService: { isConfigured: () => true, sendMail: async (_db, mail) => { mails.push(mail); } },
   resetService: passwordResetService,
   baseUrl: 'https://yuvomi.example',
   limiter: (_req, _res, next) => next(),
@@ -891,13 +891,13 @@ async function settle(expected) {
 test('Passwort-Reset: kein Link an einen Ehemaligen, und ein alter Link gilt nicht mehr', async () => {
   const u = await member('Reset', { email: 'reset-former@example.com' });
   const control = await member('Reset Kontrolle', { email: 'reset-control@example.com' });
-  const { token: oldToken } = passwordResetService.createToken(u.id);
+  const { token: oldToken } = passwordResetService.createToken(db, u.id);
   const hashBefore = row(u.id).password_hash;
 
   await deactivate(u);
   assert.equal(count('SELECT COUNT(*) AS n FROM password_resets WHERE user_id = ?', u.id), 0, 'offene Reset-Tokens sind geloescht');
-  assert.equal(memberEmail(u.id, { db }), null, 'an dieses Konto geht keine Mail mehr');
-  assert.equal(memberEmail(control.id, { db }), 'reset-control@example.com');
+  assert.equal(memberEmail(db, u.id), null, 'an dieses Konto geht keine Mail mehr');
+  assert.equal(memberEmail(db, control.id), 'reset-control@example.com');
 
   const before = await forgot(u.username);
   await forgot('reset-former@example.com');
@@ -913,7 +913,7 @@ test('Passwort-Reset: kein Link an einen Ehemaligen, und ein alter Link gilt nic
   assert.equal(redeemOld.status, 400);
 
   // Auch wenn nach dem Deaktivieren noch ein gueltiges Token entsteht.
-  const { token: lateToken } = passwordResetService.createToken(u.id);
+  const { token: lateToken } = passwordResetService.createToken(db, u.id);
   const redeemLate = await fetch(`${RESET}/reset-password`, {
     method: 'POST', headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ token: lateToken, password: 'ein-neues-passwort-123' }),
@@ -957,9 +957,9 @@ test('Push: Abos und eigene Kanaele sind weg, und auch ein wieder eingesetztes A
   // Auch wenn ein Abo danach noch dasteht: der eine Engpass fuer Web Push fragt selbst.
   db.prepare("INSERT INTO push_subscriptions (user_id, endpoint, p256dh, auth) VALUES (?, 'https://push.example/spaet', 'k', 'a')").run(u.id);
   const webpush = fakeWebpush();
-  const push = createPushService({ db, webpush });
-  assert.equal(await push.sendPushToUser(u.id, { title: 't' }), 0);
-  assert.equal(await push.sendPushToUser(control.id, { title: 't' }), 1, 'Kontrolle: ein aktives Konto bekommt den Push');
+  const push = createPushService({ webpush });
+  assert.equal(await push.sendPushToUser(db, u.id, { title: 't' }), 0);
+  assert.equal(await push.sendPushToUser(db, control.id, { title: 't' }), 1, 'Kontrolle: ein aktives Konto bekommt den Push');
   assert.deepEqual(webpush.calls, [`https://push.example/${control.username}`]);
 });
 
@@ -990,7 +990,7 @@ test('Erinnerungen: offene sind geloescht, und eine neu entstandene geht weder a
   await processDueNotifications({
     database: db,
     now: new Date('2020-01-03T00:00:00Z'),
-    pushService: { sendPushToUser: async (userId) => { pushed.push(userId); return 1; } },
+    pushService: { sendPushToUser: async (_db, userId) => { pushed.push(userId); return 1; } },
     providers: { ntfy: { send: async ({ payload }) => { channelled.push(payload); } } },
   });
   assert.deepEqual(pushed, [control.id], 'Push nur an das aktive Konto');
@@ -1027,6 +1027,33 @@ test('Betreuung: fuer die Daten eines Ehemaligen kommt kein NEUER Leser dazu, we
   assert.equal((await admin('PUT', `/health/caregivers/${former.id}`, { caregiver_ids: [carer.id] })).status, 200);
   assert.equal((await admin('PUT', `/health/caregivers/${former.id}`, { caregiver_ids: [] })).status, 200);
   assert.deepEqual(grants(), []);
+});
+
+test('Betreuung: wird die betreute Person geloescht, geht die geerbte Erinnerung mit, statt als scheinbar eigene liegen zu bleiben', async () => {
+  const kid = await member('Betreutes Kind');
+  const carer = await member('Betreuung mit Erinnerung');
+  const typeId = db.prepare(`
+    INSERT INTO health_prevention_types (name, kind, default_interval_months, icon) VALUES ('Impfung Waise', 'vaccination', 12, 'syringe')
+  `).run().lastInsertRowid;
+  const recordId = db.prepare(`
+    INSERT INTO health_prevention_records (user_id, type_id, given_on, visibility, created_by) VALUES (?, ?, '2025-07-01', 'private', ?)
+  `).run(kid.id, typeId, kid.id).lastInsertRowid;
+  const insert = db.prepare(`
+    INSERT INTO reminders (entity_type, entity_id, remind_at, created_by, assigned_from)
+    VALUES ('health_prevention_due', ?, '2026-06-01T09:00:00', ?, ?) RETURNING id
+  `);
+  insert.get(recordId, kid.id, null);
+  const inherited = insert.get(recordId, carer.id, kid.id).id;
+  // Eine eigene Zeile der Betreuung, die mit dem Kind nichts zu tun hat.
+  const own = insert.get(recordId + 100000, carer.id, null).id;
+
+  const r = await remove(kid);
+  assert.equal(r.body.outcome, 'deleted');
+  // ON DELETE SET NULL machte aus der geerbten Zeile sonst eine scheinbar
+  // selbst gesetzte (assigned_from leer), die auf einen geloeschten Datensatz zeigt.
+  assert.equal(db.prepare('SELECT 1 FROM reminders WHERE id = ?').get(inherited), undefined, 'die geerbte Zeile ist weg');
+  assert.ok(db.prepare('SELECT 1 FROM reminders WHERE id = ?').get(own), 'die eigene Zeile der Betreuung bleibt');
+  db.prepare('DELETE FROM reminders WHERE id = ?').run(own);
 });
 
 // --------------------------------------------------------------------------

@@ -88,9 +88,9 @@ function builtStart() {
   };
   const entry = manifest['index.html'];
   assert.ok(entry?.isEntry, 'index.html ist kein Eintrag im Manifest');
-  assert.ok(manifest['pages/dashboard.js'], 'die Startseite fehlt im Manifest');
+  assert.ok(manifest['pages/dashboard/index.ts'], 'die Startseite fehlt im Manifest');
   const shell = staticClosure('index.html').slice(1);
-  const dashboard = staticClosure('pages/dashboard.js').filter((f) => !shell.includes(f) && f !== `/${entry.file}`);
+  const dashboard = staticClosure('pages/dashboard/index.ts').filter((f) => !shell.includes(f) && f !== `/${entry.file}`);
   const preloads = [...builtHead.matchAll(/<link rel="modulepreload"([^>]*)>/g)]
     .map((m) => ({ href: m[1].match(/\bhref="([^"]+)"/)?.[1] ?? '', low: /fetchpriority="low"/.test(m[1]), index: m.index }));
   return { entry, builtHead, shell, dashboard, preloads };
@@ -117,8 +117,11 @@ test('pageModuleUrl nimmt aus der Liste nur gebaute Chunks, nie eine fremde Adre
   const start = router.indexOf('function pageModuleUrl(');
   assert.ok(start > 0, 'pageModuleUrl fehlt in router.js');
   const fn = router.slice(start, router.indexOf('\n}\n', start) + 2);
-  /** @param {Record<string, string>} table */
-  const make = (table) => new Function('document', `let _pageUrls = null;\n${fn}\nreturn pageModuleUrl;`)({
+  /**
+   * @param {Record<string, string>} table
+   * @param {boolean} [dev] true = `vite dev`, which serves the sources
+   */
+  const make = (table, dev = false) => new Function('document', `let _pageUrls = null;\nconst VITE_DEV_SERVER = ${dev};\n${fn}\nreturn pageModuleUrl;`)({
     getElementById: () => ({ textContent: JSON.stringify(table) }),
   });
   const pick = make({
@@ -134,6 +137,14 @@ test('pageModuleUrl nimmt aus der Liste nur gebaute Chunks, nie eine fremde Adre
     assert.equal(pick(page), page, `${page}: eine fremde Adresse landete im href`);
   }
   assert.equal(pick('/api/v1/modules/assets/x/index.js'), '/api/v1/modules/assets/x/index.js', 'Drittmodule laufen unveraendert durch');
+  // The test layout (build:browser-tests) has no list and keeps the source
+  // paths, compiled: a page folder's index.ts is index.js there. Only
+  // `vite dev` serves the .ts itself.
+  const layout = make({});
+  assert.equal(layout('/pages/dashboard/index.ts'), '/pages/dashboard/index.js', 'built app without a list warms the compiled entry, not the source');
+  assert.equal(layout('/pages/tasks.js'), '/pages/tasks.js');
+  assert.equal(layout('/pages/x/../index.ts'), '/pages/x/../index.ts', 'only a page folder entry is renamed');
+  assert.equal(make({}, true)('/pages/dashboard/index.ts'), '/pages/dashboard/index.ts', 'vite dev serves the source');
   // Die Muster muessen zu dem passen, was der Build schreibt.
   const built = Object.values(JSON.parse(readDist('index.html').match(/<script type="application\/json" id="yuvomi-page-urls">(.*?)<\/script>/)?.[1] ?? '{}'));
   assert.ok(built.length >= 25, `nur ${built.length} gebaute Seiten in der Liste`);

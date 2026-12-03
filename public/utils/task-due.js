@@ -9,7 +9,7 @@
  * (ohne Faelligkeit zaehlt er auf nichts, `wireCountdownGate`) geht mit.
  *
  * DIE ERINNERUNGEN RAEUMT DER SERVER (#2705): wird `due_date` leer, loescht
- * der Trigger aus Migration 286 alle Erinnerungen der Aufgabe, die eigenen und
+ * der Trigger aus Migration 288 alle Erinnerungen der Aufgabe, die eigenen und
  * die der anderen Mitglieder. „Rueckgaengig" kann nur die EIGENE zurueckholen -
  * die fremden hat dieser Nutzer nie gesehen (`server/routes/reminders.js`
  * filtert nach `created_by`), also kennt er sie nicht. Wie viele es waren, sagt

@@ -1,0 +1,3790 @@
+main#component-root
+  box-sizing: border-box
+  color: rgb(29, 27, 23)
+  font-family: yuvomi-golden-pin
+  line-height: 23.52px
+  color-scheme: light
+  div#calendar-page.app-page.app-page--columns.app-page--full.calendar-page.has-cal-sidebar
+    display: flex
+    box-sizing: border-box
+    overflow-x: hidden
+    overflow-y: hidden
+    flex-direction: column
+    flex-grow: 1
+    flex-basis: 0%
+    font-variant-numeric: tabular-nums
+    div#cal-toolbar.cal-toolbar.cal-toolbar--one-row.page-toolbar.page-toolbar--period.page-toolbar--period-as-title.page-toolbar--period-title.page-toolbar--wrap
+      display: flex
+      position: sticky
+      box-sizing: border-box
+      z-index: 10
+      min-width: auto
+      min-height: 69px
+      padding-top: 12px
+      padding-right: max(32px, 50% - 640px)
+      padding-bottom: 12px
+      padding-left: max(32px, 50% - 640px)
+      border-bottom-width: 1px
+      border-bottom-style: solid
+      border-bottom-color: rgb(228, 224, 215)
+      background-color: rgb(245, 243, 237)
+      flex-wrap: wrap
+      flex-shrink: 0
+      align-items: center
+      row-gap: 8px
+      column-gap: 8px
+      user-select: none
+      h1.page-toolbar__title
+        box-sizing: border-box
+        min-height: auto
+        margin-top: 0px
+        margin-right: -9px
+        margin-bottom: 0px
+        overflow-x: hidden
+        overflow-y: hidden
+        text-overflow: ellipsis
+        flex-shrink: 0
+        flex-basis: 1px
+        user-select: none
+        font-size: 22px
+        font-weight: 700
+        line-height: 26.62px
+        letter-spacing: -0.33px
+        white-space: nowrap
+      div.cal-toolbar__month.page-toolbar__center
+        display: flex
+        box-sizing: border-box
+        min-height: auto
+        flex-shrink: 0
+        align-items: center
+        row-gap: 8px
+        column-gap: 8px
+        user-select: none
+        div.cal-toolbar__stepper
+          display: contents
+          box-sizing: border-box
+          user-select: none
+          span.cal-toolbar__place
+            display: none
+            box-sizing: border-box
+            user-select: none
+          button#cal-prev.btn.btn--icon.period-stepper__prev
+            display: flex
+            min-width: 40px
+            min-height: 40px
+            padding-top: 8px
+            padding-right: 8px
+            padding-bottom: 8px
+            padding-left: 8px
+            border-top-width: 0px
+            border-right-width: 0px
+            border-bottom-width: 0px
+            border-left-width: 0px
+            border-top-style: none
+            border-right-style: none
+            border-bottom-style: none
+            border-left-style: none
+            border-top-left-radius: 9999px
+            border-top-right-radius: 9999px
+            border-bottom-right-radius: 9999px
+            border-bottom-left-radius: 9999px
+            background-color: rgba(0, 0, 0, 0)
+            justify-content: center
+            align-items: center
+            row-gap: 8px
+            column-gap: 8px
+            user-select: none
+            font-size: 14px
+            font-weight: 500
+            line-height: 20.58px
+            text-align: center
+            white-space: nowrap
+            cursor: pointer
+            i
+              display: block
+              box-sizing: border-box
+              min-width: auto
+              min-height: auto
+              pointer-events: none
+              user-select: none
+              font-style: italic
+          span#cal-label.cal-toolbar__label.page-toolbar__period-title.period-stepper__value
+            display: block
+            box-sizing: border-box
+            min-width: 238px
+            min-height: auto
+            overflow-x: hidden
+            overflow-y: hidden
+            text-overflow: ellipsis
+            flex-shrink: 0
+            order: 1
+            user-select: none
+            font-size: 22px
+            font-weight: 700
+            line-height: 26.62px
+            letter-spacing: -0.33px
+            white-space: nowrap
+          button#cal-next.btn.btn--icon.period-stepper__next
+            display: flex
+            min-width: 40px
+            min-height: 40px
+            padding-top: 8px
+            padding-right: 8px
+            padding-bottom: 8px
+            padding-left: 8px
+            border-top-width: 0px
+            border-right-width: 0px
+            border-bottom-width: 0px
+            border-left-width: 0px
+            border-top-style: none
+            border-right-style: none
+            border-bottom-style: none
+            border-left-style: none
+            border-top-left-radius: 9999px
+            border-top-right-radius: 9999px
+            border-bottom-right-radius: 9999px
+            border-bottom-left-radius: 9999px
+            background-color: rgba(0, 0, 0, 0)
+            justify-content: center
+            align-items: center
+            row-gap: 8px
+            column-gap: 8px
+            user-select: none
+            font-size: 14px
+            font-weight: 500
+            line-height: 20.58px
+            text-align: center
+            white-space: nowrap
+            cursor: pointer
+            i
+              display: block
+              box-sizing: border-box
+              min-width: auto
+              min-height: auto
+              pointer-events: none
+              user-select: none
+              font-style: italic
+          button#cal-today.btn.btn--secondary.cal-toolbar__today.is-current.period-stepper__reset
+            display: flex
+            min-width: auto
+            min-height: 40px
+            padding-top: 4px
+            padding-right: 12px
+            padding-bottom: 4px
+            padding-left: 12px
+            border-top-width: 1px
+            border-right-width: 1px
+            border-bottom-width: 1px
+            border-left-width: 1px
+            border-top-style: solid
+            border-right-style: solid
+            border-bottom-style: solid
+            border-left-style: solid
+            border-top-color: rgb(228, 224, 215)
+            border-right-color: rgb(228, 224, 215)
+            border-bottom-color: rgb(228, 224, 215)
+            border-left-color: rgb(228, 224, 215)
+            border-top-left-radius: 9999px
+            border-top-right-radius: 9999px
+            border-bottom-right-radius: 9999px
+            border-bottom-left-radius: 9999px
+            background-color: rgba(0, 0, 0, 0)
+            order: 2
+            justify-content: center
+            align-items: center
+            row-gap: 8px
+            column-gap: 8px
+            user-select: none
+            color: rgb(108, 58, 237)
+            font-size: 14px
+            font-weight: 500
+            line-height: 20.58px
+            text-align: center
+            white-space: nowrap
+            visibility: hidden
+            cursor: pointer
+        button#cal-views-menu.btn.btn--secondary.cal-toolbar__view-menu.popover-menu__trigger
+          display: none
+          min-height: 40px
+          padding-top: 8px
+          padding-right: 16px
+          padding-bottom: 8px
+          padding-left: 16px
+          border-top-width: 1px
+          border-right-width: 1px
+          border-bottom-width: 1px
+          border-left-width: 1px
+          border-top-style: solid
+          border-right-style: solid
+          border-bottom-style: solid
+          border-left-style: solid
+          border-top-color: rgb(228, 224, 215)
+          border-right-color: rgb(228, 224, 215)
+          border-bottom-color: rgb(228, 224, 215)
+          border-left-color: rgb(228, 224, 215)
+          border-top-left-radius: 9999px
+          border-top-right-radius: 9999px
+          border-bottom-right-radius: 9999px
+          border-bottom-left-radius: 9999px
+          background-color: rgba(0, 0, 0, 0)
+          justify-content: center
+          align-items: center
+          row-gap: 8px
+          column-gap: 8px
+          user-select: none
+          color: rgb(108, 58, 237)
+          font-size: 14px
+          font-weight: 500
+          line-height: 20.58px
+          text-align: center
+          white-space: nowrap
+          cursor: pointer
+          span.cal-toolbar__view-menu-words
+            box-sizing: border-box
+            user-select: none
+            span.cal-toolbar__view-menu-label
+              box-sizing: border-box
+              user-select: none
+            span.cal-toolbar__view-menu-sizer
+              box-sizing: border-box
+              user-select: none
+            span.cal-toolbar__view-menu-sizer
+              box-sizing: border-box
+              user-select: none
+            span.cal-toolbar__view-menu-sizer
+              box-sizing: border-box
+              user-select: none
+            span.cal-toolbar__view-menu-sizer
+              box-sizing: border-box
+              user-select: none
+          i.icon-sm
+            box-sizing: border-box
+            flex-shrink: 0
+            pointer-events: none
+            user-select: none
+            font-style: italic
+        div#cal-views-menu-panel.popover-menu
+          display: none
+          position: fixed
+          box-sizing: border-box
+          z-index: 50
+          min-width: 200px
+          padding-top: 4px
+          padding-right: 4px
+          padding-bottom: 4px
+          padding-left: 4px
+          border-top-width: 1px
+          border-right-width: 1px
+          border-bottom-width: 1px
+          border-left-width: 1px
+          border-top-style: solid
+          border-right-style: solid
+          border-bottom-style: solid
+          border-left-style: solid
+          border-top-color: rgb(228, 224, 215)
+          border-right-color: rgb(228, 224, 215)
+          border-bottom-color: rgb(228, 224, 215)
+          border-left-color: rgb(228, 224, 215)
+          border-top-left-radius: 18px
+          border-top-right-radius: 18px
+          border-bottom-right-radius: 18px
+          border-bottom-left-radius: 18px
+          background-color: rgb(255, 255, 255)
+          box-shadow: rgba(0, 0, 0, 0.08) 0px 2px 10px 0px, rgba(0, 0, 0, 0.04) 0px 1px 2px 0px
+          opacity: 0
+          overflow-x: auto
+          overflow-y: auto
+          flex-direction: column
+          align-items: stretch
+          row-gap: 2px
+          column-gap: 2px
+          pointer-events: none
+          user-select: none
+          color: rgb(0, 0, 0)
+          button.popover-menu__item
+            display: flex
+            min-height: 40px
+            padding-top: 8px
+            padding-right: 12px
+            padding-bottom: 8px
+            padding-left: 12px
+            border-top-width: 0px
+            border-right-width: 0px
+            border-bottom-width: 0px
+            border-left-width: 0px
+            border-top-style: none
+            border-right-style: none
+            border-bottom-style: none
+            border-left-style: none
+            border-top-left-radius: 14px
+            border-top-right-radius: 14px
+            border-bottom-right-radius: 14px
+            border-bottom-left-radius: 14px
+            background-color: rgba(0, 0, 0, 0)
+            align-items: center
+            row-gap: 8px
+            column-gap: 8px
+            user-select: none
+            color: rgb(29, 27, 23)
+            font-size: 14px
+            line-height: 20.58px
+            cursor: pointer
+            i.icon-md
+              display: block
+              box-sizing: border-box
+              flex-shrink: 0
+              user-select: none
+              color: rgb(99, 97, 91)
+              font-style: italic
+            span
+              display: block
+              box-sizing: border-box
+              user-select: none
+            i.icon-md.popover-menu__item-check.popover-menu__item-check--hidden.popover-menu__item-trail
+              display: block
+              box-sizing: border-box
+              margin-left: auto
+              flex-shrink: 0
+              user-select: none
+              color: rgb(99, 97, 91)
+              font-style: italic
+              visibility: hidden
+          button.popover-menu__item
+            display: flex
+            min-height: 40px
+            padding-top: 8px
+            padding-right: 12px
+            padding-bottom: 8px
+            padding-left: 12px
+            border-top-width: 0px
+            border-right-width: 0px
+            border-bottom-width: 0px
+            border-left-width: 0px
+            border-top-style: none
+            border-right-style: none
+            border-bottom-style: none
+            border-left-style: none
+            border-top-left-radius: 14px
+            border-top-right-radius: 14px
+            border-bottom-right-radius: 14px
+            border-bottom-left-radius: 14px
+            background-color: rgba(0, 0, 0, 0)
+            align-items: center
+            row-gap: 8px
+            column-gap: 8px
+            user-select: none
+            color: rgb(29, 27, 23)
+            font-size: 14px
+            line-height: 20.58px
+            cursor: pointer
+            i.icon-md
+              display: block
+              box-sizing: border-box
+              flex-shrink: 0
+              user-select: none
+              color: rgb(99, 97, 91)
+              font-style: italic
+            span
+              display: block
+              box-sizing: border-box
+              user-select: none
+            i.icon-md.popover-menu__item-check.popover-menu__item-check--hidden.popover-menu__item-trail
+              display: block
+              box-sizing: border-box
+              margin-left: auto
+              flex-shrink: 0
+              user-select: none
+              color: rgb(99, 97, 91)
+              font-style: italic
+              visibility: hidden
+          button.popover-menu__item
+            display: flex
+            min-height: 40px
+            padding-top: 8px
+            padding-right: 12px
+            padding-bottom: 8px
+            padding-left: 12px
+            border-top-width: 0px
+            border-right-width: 0px
+            border-bottom-width: 0px
+            border-left-width: 0px
+            border-top-style: none
+            border-right-style: none
+            border-bottom-style: none
+            border-left-style: none
+            border-top-left-radius: 14px
+            border-top-right-radius: 14px
+            border-bottom-right-radius: 14px
+            border-bottom-left-radius: 14px
+            background-color: rgba(0, 0, 0, 0)
+            align-items: center
+            row-gap: 8px
+            column-gap: 8px
+            user-select: none
+            color: rgb(29, 27, 23)
+            font-size: 14px
+            line-height: 20.58px
+            cursor: pointer
+            i.icon-md
+              display: block
+              box-sizing: border-box
+              flex-shrink: 0
+              user-select: none
+              color: rgb(99, 97, 91)
+              font-style: italic
+            span
+              display: block
+              box-sizing: border-box
+              user-select: none
+            i.icon-md.popover-menu__item-check.popover-menu__item-trail
+              display: block
+              box-sizing: border-box
+              margin-left: auto
+              flex-shrink: 0
+              user-select: none
+              color: rgb(99, 97, 91)
+              font-style: italic
+          button.popover-menu__item
+            display: flex
+            min-height: 40px
+            padding-top: 8px
+            padding-right: 12px
+            padding-bottom: 8px
+            padding-left: 12px
+            border-top-width: 0px
+            border-right-width: 0px
+            border-bottom-width: 0px
+            border-left-width: 0px
+            border-top-style: none
+            border-right-style: none
+            border-bottom-style: none
+            border-left-style: none
+            border-top-left-radius: 14px
+            border-top-right-radius: 14px
+            border-bottom-right-radius: 14px
+            border-bottom-left-radius: 14px
+            background-color: rgba(0, 0, 0, 0)
+            align-items: center
+            row-gap: 8px
+            column-gap: 8px
+            user-select: none
+            color: rgb(29, 27, 23)
+            font-size: 14px
+            line-height: 20.58px
+            cursor: pointer
+            i.icon-md
+              display: block
+              box-sizing: border-box
+              flex-shrink: 0
+              user-select: none
+              color: rgb(99, 97, 91)
+              font-style: italic
+            span
+              display: block
+              box-sizing: border-box
+              user-select: none
+            i.icon-md.popover-menu__item-check.popover-menu__item-check--hidden.popover-menu__item-trail
+              display: block
+              box-sizing: border-box
+              margin-left: auto
+              flex-shrink: 0
+              user-select: none
+              color: rgb(99, 97, 91)
+              font-style: italic
+              visibility: hidden
+      div.page-toolbar__actions
+        display: flex
+        box-sizing: border-box
+        min-height: auto
+        margin-left: auto
+        flex-shrink: 0
+        order: 1
+        align-items: center
+        row-gap: 8px
+        column-gap: 8px
+        user-select: none
+        button#cal-calendars.btn.btn--icon.btn--secondary.cal-toolbar__calendars-btn
+          display: flex
+          min-width: 40px
+          min-height: 40px
+          padding-top: 8px
+          padding-right: 8px
+          padding-bottom: 8px
+          padding-left: 8px
+          border-top-width: 1px
+          border-right-width: 1px
+          border-bottom-width: 1px
+          border-left-width: 1px
+          border-top-style: solid
+          border-right-style: solid
+          border-bottom-style: solid
+          border-left-style: solid
+          border-top-color: rgb(228, 224, 215)
+          border-right-color: rgb(228, 224, 215)
+          border-bottom-color: rgb(228, 224, 215)
+          border-left-color: rgb(228, 224, 215)
+          border-top-left-radius: 9999px
+          border-top-right-radius: 9999px
+          border-bottom-right-radius: 9999px
+          border-bottom-left-radius: 9999px
+          background-color: rgba(0, 0, 0, 0)
+          justify-content: center
+          align-items: center
+          row-gap: 8px
+          column-gap: 8px
+          user-select: none
+          color: rgb(108, 58, 237)
+          font-size: 14px
+          font-weight: 500
+          line-height: 20.58px
+          text-align: center
+          white-space: nowrap
+          cursor: pointer
+          i.icon-md
+            display: block
+            box-sizing: border-box
+            min-width: auto
+            min-height: auto
+            flex-shrink: 0
+            pointer-events: none
+            user-select: none
+            font-style: italic
+      div.cal-toolbar__bar.page-toolbar__bar
+        display: flex
+        box-sizing: border-box
+        min-width: min-content
+        min-height: auto
+        flex-grow: 1
+        flex-basis: 0px
+        align-items: center
+        row-gap: 8px
+        column-gap: 8px
+        user-select: none
+        div.cal-toolbar__views.has-seg-indicator.segmented.u-scroll-fade
+          display: flex
+          position: relative
+          box-sizing: border-box
+          isolation: isolate
+          min-height: auto
+          padding-top: 1px
+          padding-right: 1px
+          padding-bottom: 1px
+          padding-left: 1px
+          border-top-width: 1px
+          border-right-width: 1px
+          border-bottom-width: 1px
+          border-left-width: 1px
+          border-top-style: solid
+          border-right-style: solid
+          border-bottom-style: solid
+          border-left-style: solid
+          border-top-color: rgb(228, 224, 215)
+          border-right-color: rgb(228, 224, 215)
+          border-bottom-color: rgb(228, 224, 215)
+          border-left-color: rgb(228, 224, 215)
+          border-top-left-radius: 12px
+          border-top-right-radius: 12px
+          border-bottom-right-radius: 12px
+          border-bottom-left-radius: 12px
+          background-color: rgb(237, 234, 227)
+          overflow-x: auto
+          overflow-y: auto
+          flex-shrink: 0
+          row-gap: 4px
+          column-gap: 4px
+          user-select: none
+          span.seg-indicator
+            display: block
+            position: absolute
+            box-sizing: border-box
+            z-index: -1
+            border-top-left-radius: 10px
+            border-top-right-radius: 10px
+            border-bottom-right-radius: 10px
+            border-bottom-left-radius: 10px
+            background-color: rgb(255, 255, 255)
+            box-shadow: rgb(133, 127, 118) 0px 0px 0px 1px inset, rgba(0, 0, 0, 0.08) 0px 1px 2px 0px
+            pointer-events: none
+            user-select: none
+          button#cal-view-tab-month.cal-toolbar__view-btn.segmented__item
+            display: flex
+            min-width: auto
+            min-height: 36px
+            padding-top: 0px
+            padding-right: 12px
+            padding-bottom: 0px
+            padding-left: 12px
+            border-top-width: 0px
+            border-right-width: 0px
+            border-bottom-width: 0px
+            border-left-width: 0px
+            border-top-style: none
+            border-right-style: none
+            border-bottom-style: none
+            border-left-style: none
+            border-top-left-radius: 10px
+            border-top-right-radius: 10px
+            border-bottom-right-radius: 10px
+            border-bottom-left-radius: 10px
+            background-color: rgba(0, 0, 0, 0)
+            justify-content: center
+            align-items: center
+            row-gap: 4px
+            column-gap: 4px
+            user-select: none
+            color: rgb(99, 97, 91)
+            font-size: 14px
+            font-weight: 500
+            line-height: 20.58px
+            text-align: center
+            white-space: nowrap
+            cursor: pointer
+          button#cal-view-tab-week.cal-toolbar__view-btn.segmented__item
+            display: flex
+            min-width: auto
+            min-height: 36px
+            padding-top: 0px
+            padding-right: 12px
+            padding-bottom: 0px
+            padding-left: 12px
+            border-top-width: 0px
+            border-right-width: 0px
+            border-bottom-width: 0px
+            border-left-width: 0px
+            border-top-style: none
+            border-right-style: none
+            border-bottom-style: none
+            border-left-style: none
+            border-top-left-radius: 10px
+            border-top-right-radius: 10px
+            border-bottom-right-radius: 10px
+            border-bottom-left-radius: 10px
+            background-color: rgba(0, 0, 0, 0)
+            justify-content: center
+            align-items: center
+            row-gap: 4px
+            column-gap: 4px
+            user-select: none
+            color: rgb(99, 97, 91)
+            font-size: 14px
+            font-weight: 500
+            line-height: 20.58px
+            text-align: center
+            white-space: nowrap
+            cursor: pointer
+          button#cal-view-tab-day.cal-toolbar__view-btn.is-active.segmented__item
+            display: flex
+            min-width: auto
+            min-height: 36px
+            padding-top: 0px
+            padding-right: 12px
+            padding-bottom: 0px
+            padding-left: 12px
+            border-top-width: 0px
+            border-right-width: 0px
+            border-bottom-width: 0px
+            border-left-width: 0px
+            border-top-style: none
+            border-right-style: none
+            border-bottom-style: none
+            border-left-style: none
+            border-top-left-radius: 10px
+            border-top-right-radius: 10px
+            border-bottom-right-radius: 10px
+            border-bottom-left-radius: 10px
+            background-color: rgba(0, 0, 0, 0)
+            justify-content: center
+            align-items: center
+            row-gap: 4px
+            column-gap: 4px
+            user-select: none
+            color: color(srgb 0.0341177 0.311765 0.419608)
+            font-size: 14px
+            font-weight: 500
+            line-height: 20.58px
+            text-align: center
+            white-space: nowrap
+            cursor: pointer
+          button#cal-view-tab-agenda.cal-toolbar__view-btn.segmented__item
+            display: flex
+            min-width: auto
+            min-height: 36px
+            padding-top: 0px
+            padding-right: 12px
+            padding-bottom: 0px
+            padding-left: 12px
+            border-top-width: 0px
+            border-right-width: 0px
+            border-bottom-width: 0px
+            border-left-width: 0px
+            border-top-style: none
+            border-right-style: none
+            border-bottom-style: none
+            border-left-style: none
+            border-top-left-radius: 10px
+            border-top-right-radius: 10px
+            border-bottom-right-radius: 10px
+            border-bottom-left-radius: 10px
+            background-color: rgba(0, 0, 0, 0)
+            justify-content: center
+            align-items: center
+            row-gap: 4px
+            column-gap: 4px
+            user-select: none
+            color: rgb(99, 97, 91)
+            font-size: 14px
+            font-weight: 500
+            line-height: 20.58px
+            text-align: center
+            white-space: nowrap
+            cursor: pointer
+        div.cal-toolbar__tools.page-toolbar__tools
+          display: flex
+          box-sizing: border-box
+          min-height: auto
+          margin-left: auto
+          flex-grow: 1
+          justify-content: flex-end
+          align-items: center
+          row-gap: 8px
+          column-gap: 8px
+          user-select: none
+          label.cal-toolbar__search.page-search
+            display: grid
+            box-sizing: border-box
+            max-width: 320px
+            min-height: auto
+            flex-basis: 320px
+            row-gap: 4px
+            column-gap: 4px
+            user-select: none
+            cursor: default
+            span.page-search__label.sr-only
+              display: block
+              position: absolute
+              box-sizing: border-box
+              margin-top: -1px
+              margin-right: -1px
+              margin-bottom: -1px
+              margin-left: -1px
+              overflow-x: hidden
+              overflow-y: hidden
+              user-select: none
+              white-space: nowrap
+            span.page-search__control
+              display: block
+              position: relative
+              box-sizing: border-box
+              min-width: auto
+              min-height: auto
+              user-select: none
+              i.page-search__icon
+                display: block
+                position: absolute
+                box-sizing: border-box
+                pointer-events: none
+                user-select: none
+                color: rgb(99, 97, 91)
+                font-style: italic
+              input#cal-search-input.page-search__input
+                min-height: 40px
+                padding-top: 8px
+                padding-right: 32px
+                padding-bottom: 8px
+                padding-left: 36px
+                border-top-width: 1px
+                border-right-width: 1px
+                border-bottom-width: 1px
+                border-left-width: 1px
+                border-top-style: solid
+                border-right-style: solid
+                border-bottom-style: solid
+                border-left-style: solid
+                border-top-color: rgba(0, 0, 0, 0)
+                border-right-color: rgba(0, 0, 0, 0)
+                border-bottom-color: rgba(0, 0, 0, 0)
+                border-left-color: rgba(0, 0, 0, 0)
+                border-top-left-radius: 9999px
+                border-top-right-radius: 9999px
+                border-bottom-right-radius: 9999px
+                border-bottom-left-radius: 9999px
+                background-color: rgb(228, 224, 215)
+                user-select: none
+                appearance: none
+                cursor: text
+              button.page-search__clear
+                display: none
+                position: absolute
+                padding-top: 0px
+                padding-right: 0px
+                padding-bottom: 0px
+                padding-left: 0px
+                border-top-width: 0px
+                border-right-width: 0px
+                border-bottom-width: 0px
+                border-left-width: 0px
+                border-top-style: none
+                border-right-style: none
+                border-bottom-style: none
+                border-left-style: none
+                border-top-left-radius: 9999px
+                border-top-right-radius: 9999px
+                border-bottom-right-radius: 9999px
+                border-bottom-left-radius: 9999px
+                background-color: rgba(0, 0, 0, 0)
+                justify-content: center
+                align-items: center
+                user-select: none
+                color: rgb(99, 97, 91)
+                text-align: center
+                cursor: pointer
+                ::before content: ""
+                  display: block
+                  position: absolute
+                  padding-top: 0px
+                  padding-right: 0px
+                  padding-bottom: 0px
+                  padding-left: 0px
+                  border-top-width: 0px
+                  border-right-width: 0px
+                  border-bottom-width: 0px
+                  border-left-width: 0px
+                  border-top-style: none
+                  border-right-style: none
+                  border-bottom-style: none
+                  border-left-style: none
+                  background-color: rgba(0, 0, 0, 0)
+                  user-select: none
+                  appearance: none
+                i
+                  box-sizing: border-box
+                  pointer-events: none
+                  user-select: none
+                  font-style: italic
+          button#cal-filters.btn.btn--icon.btn--secondary.cal-toolbar__filter-btn.page-filter-btn
+            display: flex
+            position: relative
+            min-width: 40px
+            min-height: 40px
+            padding-top: 8px
+            padding-right: 8px
+            padding-bottom: 8px
+            padding-left: 8px
+            border-top-width: 1px
+            border-right-width: 1px
+            border-bottom-width: 1px
+            border-left-width: 1px
+            border-top-style: solid
+            border-right-style: solid
+            border-bottom-style: solid
+            border-left-style: solid
+            border-top-color: rgb(228, 224, 215)
+            border-right-color: rgb(228, 224, 215)
+            border-bottom-color: rgb(228, 224, 215)
+            border-left-color: rgb(228, 224, 215)
+            border-top-left-radius: 9999px
+            border-top-right-radius: 9999px
+            border-bottom-right-radius: 9999px
+            border-bottom-left-radius: 9999px
+            background-color: rgba(0, 0, 0, 0)
+            flex-shrink: 0
+            justify-content: center
+            align-items: center
+            row-gap: 8px
+            column-gap: 8px
+            user-select: none
+            color: rgb(108, 58, 237)
+            font-size: 14px
+            font-weight: 500
+            line-height: 20.58px
+            text-align: center
+            white-space: nowrap
+            cursor: pointer
+            i.icon-md
+              display: block
+              box-sizing: border-box
+              min-width: auto
+              min-height: auto
+              flex-shrink: 0
+              pointer-events: none
+              user-select: none
+              font-style: italic
+            span.page-filter-btn__count
+              display: none
+              position: absolute
+              box-sizing: border-box
+              min-width: 16px
+              padding-right: 2px
+              padding-left: 2px
+              border-top-left-radius: 9999px
+              border-top-right-radius: 9999px
+              border-bottom-right-radius: 9999px
+              border-bottom-left-radius: 9999px
+              background-color: rgb(0, 102, 143)
+              pointer-events: none
+              user-select: none
+              color: rgb(255, 255, 255)
+              font-size: 10px
+              font-weight: 700
+              line-height: 16px
+          span#cal-search-live.sr-only
+            display: block
+            position: absolute
+            box-sizing: border-box
+            margin-top: -1px
+            margin-right: -1px
+            margin-bottom: -1px
+            margin-left: -1px
+            overflow-x: hidden
+            overflow-y: hidden
+            user-select: none
+            white-space: nowrap
+    span#cal-live.sr-only
+      display: block
+      position: absolute
+      box-sizing: border-box
+      margin-top: -1px
+      margin-right: -1px
+      margin-bottom: -1px
+      margin-left: -1px
+      overflow-x: hidden
+      overflow-y: hidden
+      white-space: nowrap
+    div.cal-frame
+      display: flex
+      box-sizing: border-box
+      min-width: auto
+      flex-grow: 1
+      aside#cal-sidebar.cal-sidebar
+        display: none
+        box-sizing: border-box
+      div#cal-body
+        display: flex
+        position: relative
+        box-sizing: border-box
+        min-height: auto
+        padding-right: max(32px, 50% - 640px)
+        padding-bottom: 16px
+        padding-left: max(32px, 50% - 640px)
+        overflow-x: hidden
+        overflow-y: hidden
+        flex-direction: column
+        flex-grow: 1
+        flex-basis: 0%
+        div.day-layout
+          display: grid
+          box-sizing: border-box
+          min-width: auto
+          flex-direction: column
+          flex-grow: 1
+          flex-basis: 0%
+          column-gap: 24px
+          div.day-view
+            display: flex
+            box-sizing: border-box
+            min-width: auto
+            min-height: auto
+            border-top-left-radius: 16px
+            border-top-right-radius: 16px
+            border-bottom-right-radius: 16px
+            border-bottom-left-radius: 16px
+            background-color: rgb(255, 255, 255)
+            box-shadow: rgba(0, 0, 0, 0.04) 0px 1px 2px 0px, rgba(0, 0, 0, 0.04) 0px 2px 6px 0px
+            overflow-x: hidden
+            overflow-y: hidden
+            flex-direction: column
+            flex-grow: 1
+            flex-basis: 0%
+            div.allday-row
+              display: grid
+              box-sizing: border-box
+              min-width: auto
+              min-height: 28px
+              padding-top: 4px
+              padding-bottom: 4px
+              border-bottom-width: 1px
+              border-bottom-style: solid
+              border-bottom-color: rgb(237, 234, 227)
+              flex-shrink: 0
+              div.calendar-all-day-label
+                box-sizing: border-box
+                min-width: auto
+                min-height: auto
+                padding-top: 6px
+                padding-right: 8px
+                padding-bottom: 6px
+                padding-left: 4px
+                color: rgb(99, 97, 91)
+                font-size: 12px
+                line-height: 14.52px
+                text-align: end
+                overflow-wrap: anywhere
+              div.allday-cell
+                box-sizing: border-box
+                min-height: auto
+                padding-top: 2px
+                padding-right: 2px
+                padding-bottom: 2px
+                padding-left: 2px
+                border-left-width: 1px
+                border-left-style: solid
+                border-left-color: rgb(237, 234, 227)
+                overflow-x: hidden
+                overflow-y: hidden
+                div.allday-event
+                  display: flex
+                  box-sizing: border-box
+                  margin-bottom: 2px
+                  padding-top: 1px
+                  padding-right: 4px
+                  padding-bottom: 1px
+                  padding-left: 4px
+                  border-left-width: 3px
+                  border-left-style: solid
+                  border-left-color: rgb(225, 29, 72)
+                  border-top-left-radius: 4px
+                  border-top-right-radius: 4px
+                  border-bottom-right-radius: 4px
+                  border-bottom-left-radius: 4px
+                  background-color: color(srgb 0.981176 0.858196 0.885176)
+                  overflow-x: hidden
+                  overflow-y: hidden
+                  text-overflow: ellipsis
+                  align-items: center
+                  row-gap: 4px
+                  column-gap: 4px
+                  color: color(srgb 0.382745 0.108627 0.157451)
+                  font-size: 12px
+                  font-weight: 500
+                  line-height: 17.64px
+                  white-space: nowrap
+                  cursor: pointer
+                  i.event-icon.event-icon--compact
+                    display: block
+                    box-sizing: border-box
+                    min-width: auto
+                    min-height: auto
+                    flex-shrink: 0
+                    font-style: italic
+                  span.calendar-repeat-icon
+                    display: flex
+                    box-sizing: border-box
+                    min-height: auto
+                    margin-right: 2px
+                    overflow-x: hidden
+                    overflow-y: hidden
+                    text-overflow: ellipsis
+                    flex-shrink: 0
+                    align-items: center
+                    i.icon-sm
+                      display: block
+                      box-sizing: border-box
+                      min-width: auto
+                      min-height: auto
+                      flex-shrink: 0
+                      font-style: italic
+                  span.allday-event__line
+                    display: flex
+                    box-sizing: border-box
+                    min-height: auto
+                    overflow-x: hidden
+                    overflow-y: hidden
+                    text-overflow: ellipsis
+                    flex-wrap: wrap
+                    flex-grow: 1
+                    flex-basis: 0px
+                    align-items: center
+                    column-gap: 4px
+                    span.allday-event__label
+                      display: flex
+                      box-sizing: border-box
+                      min-height: auto
+                      overflow-x: hidden
+                      overflow-y: hidden
+                      text-overflow: ellipsis
+                      flex-wrap: wrap
+                      column-gap: 4px
+                      span
+                        display: block
+                        box-sizing: border-box
+                        min-height: auto
+                        overflow-x: hidden
+                        overflow-y: hidden
+                        text-overflow: ellipsis
+                div.cal-task-chip.cal-task-chip--urgent
+                  display: flex
+                  box-sizing: border-box
+                  min-height: 24px
+                  margin-bottom: 2px
+                  padding-top: 4px
+                  padding-right: 8px
+                  padding-bottom: 4px
+                  padding-left: 8px
+                  border-top-left-radius: 4px
+                  border-top-right-radius: 4px
+                  border-bottom-right-radius: 4px
+                  border-bottom-left-radius: 4px
+                  background-color: rgb(237, 234, 227)
+                  overflow-x: hidden
+                  overflow-y: hidden
+                  text-overflow: ellipsis
+                  align-items: center
+                  row-gap: 4px
+                  column-gap: 4px
+                  user-select: none
+                  font-size: 12px
+                  font-weight: 500
+                  line-height: 15.6px
+                  white-space: nowrap
+                  cursor: pointer
+                  i.icon-sm
+                    display: block
+                    box-sizing: border-box
+                    min-width: auto
+                    min-height: auto
+                    flex-shrink: 0
+                    user-select: none
+                    font-style: italic
+                  span.priority-dot.priority-dot--urgent
+                    display: block
+                    box-sizing: border-box
+                    min-width: auto
+                    min-height: auto
+                    border-top-left-radius: 9999px
+                    border-top-right-radius: 9999px
+                    border-bottom-right-radius: 9999px
+                    border-bottom-left-radius: 9999px
+                    background-color: rgb(153, 27, 27)
+                    overflow-x: hidden
+                    overflow-y: hidden
+                    text-overflow: ellipsis
+                    flex-shrink: 0
+                    user-select: none
+                  span
+                    display: block
+                    box-sizing: border-box
+                    min-width: auto
+                    min-height: auto
+                    overflow-x: hidden
+                    overflow-y: hidden
+                    text-overflow: ellipsis
+                    user-select: none
+                div.cal-task-chip.cal-task-chip--high
+                  display: flex
+                  box-sizing: border-box
+                  min-height: 24px
+                  margin-bottom: 2px
+                  padding-top: 4px
+                  padding-right: 8px
+                  padding-bottom: 4px
+                  padding-left: 8px
+                  border-top-left-radius: 4px
+                  border-top-right-radius: 4px
+                  border-bottom-right-radius: 4px
+                  border-bottom-left-radius: 4px
+                  background-color: rgb(237, 234, 227)
+                  overflow-x: hidden
+                  overflow-y: hidden
+                  text-overflow: ellipsis
+                  align-items: center
+                  row-gap: 4px
+                  column-gap: 4px
+                  user-select: none
+                  font-size: 12px
+                  font-weight: 500
+                  line-height: 15.6px
+                  white-space: nowrap
+                  cursor: pointer
+                  i.icon-sm
+                    display: block
+                    box-sizing: border-box
+                    min-width: auto
+                    min-height: auto
+                    flex-shrink: 0
+                    user-select: none
+                    font-style: italic
+                  span.priority-dot.priority-dot--high
+                    display: block
+                    box-sizing: border-box
+                    min-width: auto
+                    min-height: auto
+                    border-top-left-radius: 9999px
+                    border-top-right-radius: 9999px
+                    border-bottom-right-radius: 9999px
+                    border-bottom-left-radius: 9999px
+                    background-color: rgb(180, 64, 14)
+                    overflow-x: hidden
+                    overflow-y: hidden
+                    text-overflow: ellipsis
+                    flex-shrink: 0
+                    user-select: none
+                  span
+                    display: block
+                    box-sizing: border-box
+                    min-width: auto
+                    min-height: auto
+                    overflow-x: hidden
+                    overflow-y: hidden
+                    text-overflow: ellipsis
+                    user-select: none
+                div.cal-task-chip.cal-task-chip--high
+                  display: flex
+                  box-sizing: border-box
+                  min-height: 24px
+                  margin-bottom: 2px
+                  padding-top: 4px
+                  padding-right: 8px
+                  padding-bottom: 4px
+                  padding-left: 8px
+                  border-top-left-radius: 4px
+                  border-top-right-radius: 4px
+                  border-bottom-right-radius: 4px
+                  border-bottom-left-radius: 4px
+                  background-color: rgb(237, 234, 227)
+                  overflow-x: hidden
+                  overflow-y: hidden
+                  text-overflow: ellipsis
+                  align-items: center
+                  row-gap: 4px
+                  column-gap: 4px
+                  user-select: none
+                  font-size: 12px
+                  font-weight: 500
+                  line-height: 15.6px
+                  white-space: nowrap
+                  cursor: pointer
+                  i.icon-sm
+                    display: block
+                    box-sizing: border-box
+                    min-width: auto
+                    min-height: auto
+                    flex-shrink: 0
+                    user-select: none
+                    font-style: italic
+                  span.priority-dot.priority-dot--high
+                    display: block
+                    box-sizing: border-box
+                    min-width: auto
+                    min-height: auto
+                    border-top-left-radius: 9999px
+                    border-top-right-radius: 9999px
+                    border-bottom-right-radius: 9999px
+                    border-bottom-left-radius: 9999px
+                    background-color: rgb(180, 64, 14)
+                    overflow-x: hidden
+                    overflow-y: hidden
+                    text-overflow: ellipsis
+                    flex-shrink: 0
+                    user-select: none
+                  span
+                    display: block
+                    box-sizing: border-box
+                    min-width: auto
+                    min-height: auto
+                    overflow-x: hidden
+                    overflow-y: hidden
+                    text-overflow: ellipsis
+                    user-select: none
+                div.cal-task-chip.cal-task-chip--high
+                  display: flex
+                  box-sizing: border-box
+                  min-height: 24px
+                  margin-bottom: 2px
+                  padding-top: 4px
+                  padding-right: 8px
+                  padding-bottom: 4px
+                  padding-left: 8px
+                  border-top-left-radius: 4px
+                  border-top-right-radius: 4px
+                  border-bottom-right-radius: 4px
+                  border-bottom-left-radius: 4px
+                  background-color: rgb(237, 234, 227)
+                  overflow-x: hidden
+                  overflow-y: hidden
+                  text-overflow: ellipsis
+                  align-items: center
+                  row-gap: 4px
+                  column-gap: 4px
+                  user-select: none
+                  font-size: 12px
+                  font-weight: 500
+                  line-height: 15.6px
+                  white-space: nowrap
+                  cursor: pointer
+                  i.icon-sm
+                    display: block
+                    box-sizing: border-box
+                    min-width: auto
+                    min-height: auto
+                    flex-shrink: 0
+                    user-select: none
+                    font-style: italic
+                  span.priority-dot.priority-dot--high
+                    display: block
+                    box-sizing: border-box
+                    min-width: auto
+                    min-height: auto
+                    border-top-left-radius: 9999px
+                    border-top-right-radius: 9999px
+                    border-bottom-right-radius: 9999px
+                    border-bottom-left-radius: 9999px
+                    background-color: rgb(180, 64, 14)
+                    overflow-x: hidden
+                    overflow-y: hidden
+                    text-overflow: ellipsis
+                    flex-shrink: 0
+                    user-select: none
+                  span
+                    display: block
+                    box-sizing: border-box
+                    min-width: auto
+                    min-height: auto
+                    overflow-x: hidden
+                    overflow-y: hidden
+                    text-overflow: ellipsis
+                    user-select: none
+                div.cal-task-chip.cal-task-chip--high
+                  display: flex
+                  box-sizing: border-box
+                  min-height: 24px
+                  margin-bottom: 2px
+                  padding-top: 4px
+                  padding-right: 8px
+                  padding-bottom: 4px
+                  padding-left: 8px
+                  border-top-left-radius: 4px
+                  border-top-right-radius: 4px
+                  border-bottom-right-radius: 4px
+                  border-bottom-left-radius: 4px
+                  background-color: rgb(237, 234, 227)
+                  overflow-x: hidden
+                  overflow-y: hidden
+                  text-overflow: ellipsis
+                  align-items: center
+                  row-gap: 4px
+                  column-gap: 4px
+                  user-select: none
+                  font-size: 12px
+                  font-weight: 500
+                  line-height: 15.6px
+                  white-space: nowrap
+                  cursor: pointer
+                  i.icon-sm
+                    display: block
+                    box-sizing: border-box
+                    min-width: auto
+                    min-height: auto
+                    flex-shrink: 0
+                    user-select: none
+                    font-style: italic
+                  span.priority-dot.priority-dot--high
+                    display: block
+                    box-sizing: border-box
+                    min-width: auto
+                    min-height: auto
+                    border-top-left-radius: 9999px
+                    border-top-right-radius: 9999px
+                    border-bottom-right-radius: 9999px
+                    border-bottom-left-radius: 9999px
+                    background-color: rgb(180, 64, 14)
+                    overflow-x: hidden
+                    overflow-y: hidden
+                    text-overflow: ellipsis
+                    flex-shrink: 0
+                    user-select: none
+                  span
+                    display: block
+                    box-sizing: border-box
+                    min-width: auto
+                    min-height: auto
+                    overflow-x: hidden
+                    overflow-y: hidden
+                    text-overflow: ellipsis
+                    user-select: none
+                div.cal-task-chip.cal-task-chip--high
+                  display: flex
+                  box-sizing: border-box
+                  min-height: 24px
+                  margin-bottom: 2px
+                  padding-top: 4px
+                  padding-right: 8px
+                  padding-bottom: 4px
+                  padding-left: 8px
+                  border-top-left-radius: 4px
+                  border-top-right-radius: 4px
+                  border-bottom-right-radius: 4px
+                  border-bottom-left-radius: 4px
+                  background-color: rgb(237, 234, 227)
+                  overflow-x: hidden
+                  overflow-y: hidden
+                  text-overflow: ellipsis
+                  align-items: center
+                  row-gap: 4px
+                  column-gap: 4px
+                  user-select: none
+                  font-size: 12px
+                  font-weight: 500
+                  line-height: 15.6px
+                  white-space: nowrap
+                  cursor: pointer
+                  i.icon-sm
+                    display: block
+                    box-sizing: border-box
+                    min-width: auto
+                    min-height: auto
+                    flex-shrink: 0
+                    user-select: none
+                    font-style: italic
+                  span.priority-dot.priority-dot--high
+                    display: block
+                    box-sizing: border-box
+                    min-width: auto
+                    min-height: auto
+                    border-top-left-radius: 9999px
+                    border-top-right-radius: 9999px
+                    border-bottom-right-radius: 9999px
+                    border-bottom-left-radius: 9999px
+                    background-color: rgb(180, 64, 14)
+                    overflow-x: hidden
+                    overflow-y: hidden
+                    text-overflow: ellipsis
+                    flex-shrink: 0
+                    user-select: none
+                  span
+                    display: block
+                    box-sizing: border-box
+                    min-width: auto
+                    min-height: auto
+                    overflow-x: hidden
+                    overflow-y: hidden
+                    text-overflow: ellipsis
+                    user-select: none
+                div.cal-task-chip.cal-task-chip--high
+                  display: flex
+                  box-sizing: border-box
+                  min-height: 24px
+                  margin-bottom: 2px
+                  padding-top: 4px
+                  padding-right: 8px
+                  padding-bottom: 4px
+                  padding-left: 8px
+                  border-top-left-radius: 4px
+                  border-top-right-radius: 4px
+                  border-bottom-right-radius: 4px
+                  border-bottom-left-radius: 4px
+                  background-color: rgb(237, 234, 227)
+                  overflow-x: hidden
+                  overflow-y: hidden
+                  text-overflow: ellipsis
+                  align-items: center
+                  row-gap: 4px
+                  column-gap: 4px
+                  user-select: none
+                  font-size: 12px
+                  font-weight: 500
+                  line-height: 15.6px
+                  white-space: nowrap
+                  cursor: pointer
+                  i.icon-sm
+                    display: block
+                    box-sizing: border-box
+                    min-width: auto
+                    min-height: auto
+                    flex-shrink: 0
+                    user-select: none
+                    font-style: italic
+                  span.priority-dot.priority-dot--high
+                    display: block
+                    box-sizing: border-box
+                    min-width: auto
+                    min-height: auto
+                    border-top-left-radius: 9999px
+                    border-top-right-radius: 9999px
+                    border-bottom-right-radius: 9999px
+                    border-bottom-left-radius: 9999px
+                    background-color: rgb(180, 64, 14)
+                    overflow-x: hidden
+                    overflow-y: hidden
+                    text-overflow: ellipsis
+                    flex-shrink: 0
+                    user-select: none
+                  span
+                    display: block
+                    box-sizing: border-box
+                    min-width: auto
+                    min-height: auto
+                    overflow-x: hidden
+                    overflow-y: hidden
+                    text-overflow: ellipsis
+                    user-select: none
+                div.cal-task-chip.cal-task-chip--low
+                  display: flex
+                  box-sizing: border-box
+                  min-height: 24px
+                  margin-bottom: 2px
+                  padding-top: 4px
+                  padding-right: 8px
+                  padding-bottom: 4px
+                  padding-left: 8px
+                  border-top-left-radius: 4px
+                  border-top-right-radius: 4px
+                  border-bottom-right-radius: 4px
+                  border-bottom-left-radius: 4px
+                  background-color: rgb(237, 234, 227)
+                  overflow-x: hidden
+                  overflow-y: hidden
+                  text-overflow: ellipsis
+                  align-items: center
+                  row-gap: 4px
+                  column-gap: 4px
+                  user-select: none
+                  font-size: 12px
+                  font-weight: 500
+                  line-height: 15.6px
+                  white-space: nowrap
+                  cursor: pointer
+                  i.icon-sm
+                    display: block
+                    box-sizing: border-box
+                    min-width: auto
+                    min-height: auto
+                    flex-shrink: 0
+                    user-select: none
+                    font-style: italic
+                  span.priority-dot.priority-dot--low
+                    display: block
+                    box-sizing: border-box
+                    min-width: auto
+                    min-height: auto
+                    border-top-left-radius: 9999px
+                    border-top-right-radius: 9999px
+                    border-bottom-right-radius: 9999px
+                    border-bottom-left-radius: 9999px
+                    background-color: rgb(95, 94, 90)
+                    overflow-x: hidden
+                    overflow-y: hidden
+                    text-overflow: ellipsis
+                    flex-shrink: 0
+                    user-select: none
+                  span
+                    display: block
+                    box-sizing: border-box
+                    min-width: auto
+                    min-height: auto
+                    overflow-x: hidden
+                    overflow-y: hidden
+                    text-overflow: ellipsis
+                    user-select: none
+                div.cal-task-chip.cal-task-chip--low
+                  display: flex
+                  box-sizing: border-box
+                  min-height: 24px
+                  margin-bottom: 2px
+                  padding-top: 4px
+                  padding-right: 8px
+                  padding-bottom: 4px
+                  padding-left: 8px
+                  border-top-left-radius: 4px
+                  border-top-right-radius: 4px
+                  border-bottom-right-radius: 4px
+                  border-bottom-left-radius: 4px
+                  background-color: rgb(237, 234, 227)
+                  overflow-x: hidden
+                  overflow-y: hidden
+                  text-overflow: ellipsis
+                  align-items: center
+                  row-gap: 4px
+                  column-gap: 4px
+                  user-select: none
+                  font-size: 12px
+                  font-weight: 500
+                  line-height: 15.6px
+                  white-space: nowrap
+                  cursor: pointer
+                  i.icon-sm
+                    display: block
+                    box-sizing: border-box
+                    min-width: auto
+                    min-height: auto
+                    flex-shrink: 0
+                    user-select: none
+                    font-style: italic
+                  span.priority-dot.priority-dot--low
+                    display: block
+                    box-sizing: border-box
+                    min-width: auto
+                    min-height: auto
+                    border-top-left-radius: 9999px
+                    border-top-right-radius: 9999px
+                    border-bottom-right-radius: 9999px
+                    border-bottom-left-radius: 9999px
+                    background-color: rgb(95, 94, 90)
+                    overflow-x: hidden
+                    overflow-y: hidden
+                    text-overflow: ellipsis
+                    flex-shrink: 0
+                    user-select: none
+                  span
+                    display: block
+                    box-sizing: border-box
+                    min-width: auto
+                    min-height: auto
+                    overflow-x: hidden
+                    overflow-y: hidden
+                    text-overflow: ellipsis
+                    user-select: none
+                div.cal-task-chip.cal-task-chip--low
+                  display: flex
+                  box-sizing: border-box
+                  min-height: 24px
+                  margin-bottom: 2px
+                  padding-top: 4px
+                  padding-right: 8px
+                  padding-bottom: 4px
+                  padding-left: 8px
+                  border-top-left-radius: 4px
+                  border-top-right-radius: 4px
+                  border-bottom-right-radius: 4px
+                  border-bottom-left-radius: 4px
+                  background-color: rgb(237, 234, 227)
+                  overflow-x: hidden
+                  overflow-y: hidden
+                  text-overflow: ellipsis
+                  align-items: center
+                  row-gap: 4px
+                  column-gap: 4px
+                  user-select: none
+                  font-size: 12px
+                  font-weight: 500
+                  line-height: 15.6px
+                  white-space: nowrap
+                  cursor: pointer
+                  i.icon-sm
+                    display: block
+                    box-sizing: border-box
+                    min-width: auto
+                    min-height: auto
+                    flex-shrink: 0
+                    user-select: none
+                    font-style: italic
+                  span.priority-dot.priority-dot--low
+                    display: block
+                    box-sizing: border-box
+                    min-width: auto
+                    min-height: auto
+                    border-top-left-radius: 9999px
+                    border-top-right-radius: 9999px
+                    border-bottom-right-radius: 9999px
+                    border-bottom-left-radius: 9999px
+                    background-color: rgb(95, 94, 90)
+                    overflow-x: hidden
+                    overflow-y: hidden
+                    text-overflow: ellipsis
+                    flex-shrink: 0
+                    user-select: none
+                  span
+                    display: block
+                    box-sizing: border-box
+                    min-width: auto
+                    min-height: auto
+                    overflow-x: hidden
+                    overflow-y: hidden
+                    text-overflow: ellipsis
+                    user-select: none
+                div.cal-task-chip.cal-task-chip--low
+                  display: flex
+                  box-sizing: border-box
+                  min-height: 24px
+                  margin-bottom: 2px
+                  padding-top: 4px
+                  padding-right: 8px
+                  padding-bottom: 4px
+                  padding-left: 8px
+                  border-top-left-radius: 4px
+                  border-top-right-radius: 4px
+                  border-bottom-right-radius: 4px
+                  border-bottom-left-radius: 4px
+                  background-color: rgb(237, 234, 227)
+                  overflow-x: hidden
+                  overflow-y: hidden
+                  text-overflow: ellipsis
+                  align-items: center
+                  row-gap: 4px
+                  column-gap: 4px
+                  user-select: none
+                  font-size: 12px
+                  font-weight: 500
+                  line-height: 15.6px
+                  white-space: nowrap
+                  cursor: pointer
+                  i.icon-sm
+                    display: block
+                    box-sizing: border-box
+                    min-width: auto
+                    min-height: auto
+                    flex-shrink: 0
+                    user-select: none
+                    font-style: italic
+                  span.priority-dot.priority-dot--low
+                    display: block
+                    box-sizing: border-box
+                    min-width: auto
+                    min-height: auto
+                    border-top-left-radius: 9999px
+                    border-top-right-radius: 9999px
+                    border-bottom-right-radius: 9999px
+                    border-bottom-left-radius: 9999px
+                    background-color: rgb(95, 94, 90)
+                    overflow-x: hidden
+                    overflow-y: hidden
+                    text-overflow: ellipsis
+                    flex-shrink: 0
+                    user-select: none
+                  span
+                    display: block
+                    box-sizing: border-box
+                    min-width: auto
+                    min-height: auto
+                    overflow-x: hidden
+                    overflow-y: hidden
+                    text-overflow: ellipsis
+                    user-select: none
+                div.cal-task-chip.cal-task-chip--low
+                  display: flex
+                  box-sizing: border-box
+                  min-height: 24px
+                  margin-bottom: 2px
+                  padding-top: 4px
+                  padding-right: 8px
+                  padding-bottom: 4px
+                  padding-left: 8px
+                  border-top-left-radius: 4px
+                  border-top-right-radius: 4px
+                  border-bottom-right-radius: 4px
+                  border-bottom-left-radius: 4px
+                  background-color: rgb(237, 234, 227)
+                  overflow-x: hidden
+                  overflow-y: hidden
+                  text-overflow: ellipsis
+                  align-items: center
+                  row-gap: 4px
+                  column-gap: 4px
+                  user-select: none
+                  font-size: 12px
+                  font-weight: 500
+                  line-height: 15.6px
+                  white-space: nowrap
+                  cursor: pointer
+                  i.icon-sm
+                    display: block
+                    box-sizing: border-box
+                    min-width: auto
+                    min-height: auto
+                    flex-shrink: 0
+                    user-select: none
+                    font-style: italic
+                  span.priority-dot.priority-dot--low
+                    display: block
+                    box-sizing: border-box
+                    min-width: auto
+                    min-height: auto
+                    border-top-left-radius: 9999px
+                    border-top-right-radius: 9999px
+                    border-bottom-right-radius: 9999px
+                    border-bottom-left-radius: 9999px
+                    background-color: rgb(95, 94, 90)
+                    overflow-x: hidden
+                    overflow-y: hidden
+                    text-overflow: ellipsis
+                    flex-shrink: 0
+                    user-select: none
+                  span
+                    display: block
+                    box-sizing: border-box
+                    min-width: auto
+                    min-height: auto
+                    overflow-x: hidden
+                    overflow-y: hidden
+                    text-overflow: ellipsis
+                    user-select: none
+                div.cal-task-chip.cal-task-chip--low
+                  display: flex
+                  box-sizing: border-box
+                  min-height: 24px
+                  margin-bottom: 2px
+                  padding-top: 4px
+                  padding-right: 8px
+                  padding-bottom: 4px
+                  padding-left: 8px
+                  border-top-left-radius: 4px
+                  border-top-right-radius: 4px
+                  border-bottom-right-radius: 4px
+                  border-bottom-left-radius: 4px
+                  background-color: rgb(237, 234, 227)
+                  overflow-x: hidden
+                  overflow-y: hidden
+                  text-overflow: ellipsis
+                  align-items: center
+                  row-gap: 4px
+                  column-gap: 4px
+                  user-select: none
+                  font-size: 12px
+                  font-weight: 500
+                  line-height: 15.6px
+                  white-space: nowrap
+                  cursor: pointer
+                  i.icon-sm
+                    display: block
+                    box-sizing: border-box
+                    min-width: auto
+                    min-height: auto
+                    flex-shrink: 0
+                    user-select: none
+                    font-style: italic
+                  span.priority-dot.priority-dot--low
+                    display: block
+                    box-sizing: border-box
+                    min-width: auto
+                    min-height: auto
+                    border-top-left-radius: 9999px
+                    border-top-right-radius: 9999px
+                    border-bottom-right-radius: 9999px
+                    border-bottom-left-radius: 9999px
+                    background-color: rgb(95, 94, 90)
+                    overflow-x: hidden
+                    overflow-y: hidden
+                    text-overflow: ellipsis
+                    flex-shrink: 0
+                    user-select: none
+                  span
+                    display: block
+                    box-sizing: border-box
+                    min-width: auto
+                    min-height: auto
+                    overflow-x: hidden
+                    overflow-y: hidden
+                    text-overflow: ellipsis
+                    user-select: none
+                div.cal-task-chip.cal-task-chip--low
+                  display: flex
+                  box-sizing: border-box
+                  min-height: 24px
+                  margin-bottom: 2px
+                  padding-top: 4px
+                  padding-right: 8px
+                  padding-bottom: 4px
+                  padding-left: 8px
+                  border-top-left-radius: 4px
+                  border-top-right-radius: 4px
+                  border-bottom-right-radius: 4px
+                  border-bottom-left-radius: 4px
+                  background-color: rgb(237, 234, 227)
+                  overflow-x: hidden
+                  overflow-y: hidden
+                  text-overflow: ellipsis
+                  align-items: center
+                  row-gap: 4px
+                  column-gap: 4px
+                  user-select: none
+                  font-size: 12px
+                  font-weight: 500
+                  line-height: 15.6px
+                  white-space: nowrap
+                  cursor: pointer
+                  i.icon-sm
+                    display: block
+                    box-sizing: border-box
+                    min-width: auto
+                    min-height: auto
+                    flex-shrink: 0
+                    user-select: none
+                    font-style: italic
+                  span.priority-dot.priority-dot--low
+                    display: block
+                    box-sizing: border-box
+                    min-width: auto
+                    min-height: auto
+                    border-top-left-radius: 9999px
+                    border-top-right-radius: 9999px
+                    border-bottom-right-radius: 9999px
+                    border-bottom-left-radius: 9999px
+                    background-color: rgb(95, 94, 90)
+                    overflow-x: hidden
+                    overflow-y: hidden
+                    text-overflow: ellipsis
+                    flex-shrink: 0
+                    user-select: none
+                  span
+                    display: block
+                    box-sizing: border-box
+                    min-width: auto
+                    min-height: auto
+                    overflow-x: hidden
+                    overflow-y: hidden
+                    text-overflow: ellipsis
+                    user-select: none
+                div.cal-task-chip.cal-task-chip--low
+                  display: flex
+                  box-sizing: border-box
+                  min-height: 24px
+                  margin-bottom: 2px
+                  padding-top: 4px
+                  padding-right: 8px
+                  padding-bottom: 4px
+                  padding-left: 8px
+                  border-top-left-radius: 4px
+                  border-top-right-radius: 4px
+                  border-bottom-right-radius: 4px
+                  border-bottom-left-radius: 4px
+                  background-color: rgb(237, 234, 227)
+                  overflow-x: hidden
+                  overflow-y: hidden
+                  text-overflow: ellipsis
+                  align-items: center
+                  row-gap: 4px
+                  column-gap: 4px
+                  user-select: none
+                  font-size: 12px
+                  font-weight: 500
+                  line-height: 15.6px
+                  white-space: nowrap
+                  cursor: pointer
+                  i.icon-sm
+                    display: block
+                    box-sizing: border-box
+                    min-width: auto
+                    min-height: auto
+                    flex-shrink: 0
+                    user-select: none
+                    font-style: italic
+                  span.priority-dot.priority-dot--low
+                    display: block
+                    box-sizing: border-box
+                    min-width: auto
+                    min-height: auto
+                    border-top-left-radius: 9999px
+                    border-top-right-radius: 9999px
+                    border-bottom-right-radius: 9999px
+                    border-bottom-left-radius: 9999px
+                    background-color: rgb(95, 94, 90)
+                    overflow-x: hidden
+                    overflow-y: hidden
+                    text-overflow: ellipsis
+                    flex-shrink: 0
+                    user-select: none
+                  span
+                    display: block
+                    box-sizing: border-box
+                    min-width: auto
+                    min-height: auto
+                    overflow-x: hidden
+                    overflow-y: hidden
+                    text-overflow: ellipsis
+                    user-select: none
+                div.cal-task-chip.cal-task-chip--low
+                  display: flex
+                  box-sizing: border-box
+                  min-height: 24px
+                  margin-bottom: 2px
+                  padding-top: 4px
+                  padding-right: 8px
+                  padding-bottom: 4px
+                  padding-left: 8px
+                  border-top-left-radius: 4px
+                  border-top-right-radius: 4px
+                  border-bottom-right-radius: 4px
+                  border-bottom-left-radius: 4px
+                  background-color: rgb(237, 234, 227)
+                  overflow-x: hidden
+                  overflow-y: hidden
+                  text-overflow: ellipsis
+                  align-items: center
+                  row-gap: 4px
+                  column-gap: 4px
+                  user-select: none
+                  font-size: 12px
+                  font-weight: 500
+                  line-height: 15.6px
+                  white-space: nowrap
+                  cursor: pointer
+                  i.icon-sm
+                    display: block
+                    box-sizing: border-box
+                    min-width: auto
+                    min-height: auto
+                    flex-shrink: 0
+                    user-select: none
+                    font-style: italic
+                  span.priority-dot.priority-dot--low
+                    display: block
+                    box-sizing: border-box
+                    min-width: auto
+                    min-height: auto
+                    border-top-left-radius: 9999px
+                    border-top-right-radius: 9999px
+                    border-bottom-right-radius: 9999px
+                    border-bottom-left-radius: 9999px
+                    background-color: rgb(95, 94, 90)
+                    overflow-x: hidden
+                    overflow-y: hidden
+                    text-overflow: ellipsis
+                    flex-shrink: 0
+                    user-select: none
+                  span
+                    display: block
+                    box-sizing: border-box
+                    min-width: auto
+                    min-height: auto
+                    overflow-x: hidden
+                    overflow-y: hidden
+                    text-overflow: ellipsis
+                    user-select: none
+            div#day-scroll.day-view__scroll.page-scrollport
+              position: relative
+              box-sizing: border-box
+              min-width: auto
+              min-height: auto
+              overflow-x: auto
+              overflow-y: auto
+              flex-grow: 1
+              flex-basis: 0%
+              div.day-view__body
+                display: flex
+                position: relative
+                box-sizing: border-box
+                min-height: 960px
+                div.day-view__times
+                  box-sizing: border-box
+                  min-width: auto
+                  min-height: auto
+                  flex-shrink: 0
+                  div.week-view__time-slot
+                    display: flex
+                    box-sizing: border-box
+                    padding-top: 4px
+                    padding-right: 8px
+                    justify-content: flex-end
+                    align-items: flex-start
+                    span.week-view__time-label
+                      display: block
+                      box-sizing: border-box
+                      min-width: auto
+                      min-height: auto
+                      color: rgb(107, 103, 95)
+                      font-size: 12px
+                      line-height: 17.64px
+                      white-space: nowrap
+                  div.week-view__time-slot
+                    display: flex
+                    box-sizing: border-box
+                    padding-top: 4px
+                    padding-right: 8px
+                    justify-content: flex-end
+                    align-items: flex-start
+                    span.week-view__time-label
+                      display: block
+                      box-sizing: border-box
+                      min-width: auto
+                      min-height: auto
+                      color: rgb(107, 103, 95)
+                      font-size: 12px
+                      line-height: 17.64px
+                      white-space: nowrap
+                  div.week-view__time-slot
+                    display: flex
+                    box-sizing: border-box
+                    padding-top: 4px
+                    padding-right: 8px
+                    justify-content: flex-end
+                    align-items: flex-start
+                    span.week-view__time-label
+                      display: block
+                      box-sizing: border-box
+                      min-width: auto
+                      min-height: auto
+                      color: rgb(107, 103, 95)
+                      font-size: 12px
+                      line-height: 17.64px
+                      white-space: nowrap
+                  div.week-view__time-slot
+                    display: flex
+                    box-sizing: border-box
+                    padding-top: 4px
+                    padding-right: 8px
+                    justify-content: flex-end
+                    align-items: flex-start
+                    span.week-view__time-label
+                      display: block
+                      box-sizing: border-box
+                      min-width: auto
+                      min-height: auto
+                      color: rgb(107, 103, 95)
+                      font-size: 12px
+                      line-height: 17.64px
+                      white-space: nowrap
+                  div.week-view__time-slot
+                    display: flex
+                    box-sizing: border-box
+                    padding-top: 4px
+                    padding-right: 8px
+                    justify-content: flex-end
+                    align-items: flex-start
+                    span.week-view__time-label
+                      display: block
+                      box-sizing: border-box
+                      min-width: auto
+                      min-height: auto
+                      color: rgb(107, 103, 95)
+                      font-size: 12px
+                      line-height: 17.64px
+                      white-space: nowrap
+                  div.week-view__time-slot
+                    display: flex
+                    box-sizing: border-box
+                    padding-top: 4px
+                    padding-right: 8px
+                    justify-content: flex-end
+                    align-items: flex-start
+                    span.week-view__time-label
+                      display: block
+                      box-sizing: border-box
+                      min-width: auto
+                      min-height: auto
+                      color: rgb(107, 103, 95)
+                      font-size: 12px
+                      line-height: 17.64px
+                      white-space: nowrap
+                  div.week-view__time-slot
+                    display: flex
+                    box-sizing: border-box
+                    padding-top: 4px
+                    padding-right: 8px
+                    justify-content: flex-end
+                    align-items: flex-start
+                    span.week-view__time-label
+                      display: block
+                      box-sizing: border-box
+                      min-width: auto
+                      min-height: auto
+                      color: rgb(107, 103, 95)
+                      font-size: 12px
+                      line-height: 17.64px
+                      white-space: nowrap
+                  div.week-view__time-slot
+                    display: flex
+                    box-sizing: border-box
+                    padding-top: 4px
+                    padding-right: 8px
+                    justify-content: flex-end
+                    align-items: flex-start
+                    span.week-view__time-label
+                      display: block
+                      box-sizing: border-box
+                      min-width: auto
+                      min-height: auto
+                      color: rgb(107, 103, 95)
+                      font-size: 12px
+                      line-height: 17.64px
+                      white-space: nowrap
+                  div.week-view__time-slot
+                    display: flex
+                    box-sizing: border-box
+                    padding-top: 4px
+                    padding-right: 8px
+                    justify-content: flex-end
+                    align-items: flex-start
+                    span.week-view__time-label
+                      display: block
+                      box-sizing: border-box
+                      min-width: auto
+                      min-height: auto
+                      color: rgb(107, 103, 95)
+                      font-size: 12px
+                      line-height: 17.64px
+                      white-space: nowrap
+                  div.week-view__time-slot
+                    display: flex
+                    box-sizing: border-box
+                    padding-top: 4px
+                    padding-right: 8px
+                    justify-content: flex-end
+                    align-items: flex-start
+                    span.week-view__time-label
+                      display: block
+                      box-sizing: border-box
+                      min-width: auto
+                      min-height: auto
+                      color: rgb(107, 103, 95)
+                      font-size: 12px
+                      line-height: 17.64px
+                      white-space: nowrap
+                  div.week-view__time-slot
+                    display: flex
+                    box-sizing: border-box
+                    padding-top: 4px
+                    padding-right: 8px
+                    justify-content: flex-end
+                    align-items: flex-start
+                    span.week-view__time-label
+                      display: block
+                      box-sizing: border-box
+                      min-width: auto
+                      min-height: auto
+                      color: rgb(107, 103, 95)
+                      font-size: 12px
+                      line-height: 17.64px
+                      white-space: nowrap
+                  div.week-view__time-slot
+                    display: flex
+                    box-sizing: border-box
+                    padding-top: 4px
+                    padding-right: 8px
+                    justify-content: flex-end
+                    align-items: flex-start
+                    span.week-view__time-label
+                      display: block
+                      box-sizing: border-box
+                      min-width: auto
+                      min-height: auto
+                      color: rgb(107, 103, 95)
+                      font-size: 12px
+                      line-height: 17.64px
+                      white-space: nowrap
+                  div.week-view__time-slot
+                    display: flex
+                    box-sizing: border-box
+                    padding-top: 4px
+                    padding-right: 8px
+                    justify-content: flex-end
+                    align-items: flex-start
+                    span.week-view__time-label
+                      display: block
+                      box-sizing: border-box
+                      min-width: auto
+                      min-height: auto
+                      color: rgb(107, 103, 95)
+                      font-size: 12px
+                      line-height: 17.64px
+                      white-space: nowrap
+                  div.week-view__time-slot
+                    display: flex
+                    box-sizing: border-box
+                    padding-top: 4px
+                    padding-right: 8px
+                    justify-content: flex-end
+                    align-items: flex-start
+                    span.week-view__time-label
+                      display: block
+                      box-sizing: border-box
+                      min-width: auto
+                      min-height: auto
+                      color: rgb(107, 103, 95)
+                      font-size: 12px
+                      line-height: 17.64px
+                      white-space: nowrap
+                  div.week-view__time-slot
+                    display: flex
+                    box-sizing: border-box
+                    padding-top: 4px
+                    padding-right: 8px
+                    justify-content: flex-end
+                    align-items: flex-start
+                    span.week-view__time-label
+                      display: block
+                      box-sizing: border-box
+                      min-width: auto
+                      min-height: auto
+                      color: rgb(107, 103, 95)
+                      font-size: 12px
+                      line-height: 17.64px
+                      white-space: nowrap
+                  div.week-view__time-slot
+                    display: flex
+                    box-sizing: border-box
+                    padding-top: 4px
+                    padding-right: 8px
+                    justify-content: flex-end
+                    align-items: flex-start
+                    span.week-view__time-label
+                      display: block
+                      box-sizing: border-box
+                      min-width: auto
+                      min-height: auto
+                      color: rgb(107, 103, 95)
+                      font-size: 12px
+                      line-height: 17.64px
+                      white-space: nowrap
+                  div.week-view__time-slot
+                    display: flex
+                    box-sizing: border-box
+                    padding-top: 4px
+                    padding-right: 8px
+                    justify-content: flex-end
+                    align-items: flex-start
+                    span.week-view__time-label
+                      display: block
+                      box-sizing: border-box
+                      min-width: auto
+                      min-height: auto
+                      color: rgb(107, 103, 95)
+                      font-size: 12px
+                      line-height: 17.64px
+                      white-space: nowrap
+                  div.week-view__time-slot
+                    display: flex
+                    box-sizing: border-box
+                    padding-top: 4px
+                    padding-right: 8px
+                    justify-content: flex-end
+                    align-items: flex-start
+                    span.week-view__time-label
+                      display: block
+                      box-sizing: border-box
+                      min-width: auto
+                      min-height: auto
+                      color: rgb(107, 103, 95)
+                      font-size: 12px
+                      line-height: 17.64px
+                      white-space: nowrap
+                  div.week-view__time-slot
+                    display: flex
+                    box-sizing: border-box
+                    padding-top: 4px
+                    padding-right: 8px
+                    justify-content: flex-end
+                    align-items: flex-start
+                    span.week-view__time-label
+                      display: block
+                      box-sizing: border-box
+                      min-width: auto
+                      min-height: auto
+                      color: rgb(107, 103, 95)
+                      font-size: 12px
+                      line-height: 17.64px
+                      white-space: nowrap
+                  div.week-view__time-slot
+                    display: flex
+                    box-sizing: border-box
+                    padding-top: 4px
+                    padding-right: 8px
+                    justify-content: flex-end
+                    align-items: flex-start
+                    span.week-view__time-label
+                      display: block
+                      box-sizing: border-box
+                      min-width: auto
+                      min-height: auto
+                      color: rgb(107, 103, 95)
+                      font-size: 12px
+                      line-height: 17.64px
+                      white-space: nowrap
+                  div.week-view__time-slot
+                    display: flex
+                    box-sizing: border-box
+                    padding-top: 4px
+                    padding-right: 8px
+                    justify-content: flex-end
+                    align-items: flex-start
+                    span.week-view__time-label
+                      display: block
+                      box-sizing: border-box
+                      min-width: auto
+                      min-height: auto
+                      color: rgb(107, 103, 95)
+                      font-size: 12px
+                      line-height: 17.64px
+                      white-space: nowrap
+                  div.week-view__time-slot
+                    display: flex
+                    box-sizing: border-box
+                    padding-top: 4px
+                    padding-right: 8px
+                    justify-content: flex-end
+                    align-items: flex-start
+                    span.week-view__time-label
+                      display: block
+                      box-sizing: border-box
+                      min-width: auto
+                      min-height: auto
+                      color: rgb(107, 103, 95)
+                      font-size: 12px
+                      line-height: 17.64px
+                      white-space: nowrap
+                  div.week-view__time-slot
+                    display: flex
+                    box-sizing: border-box
+                    padding-top: 4px
+                    padding-right: 8px
+                    justify-content: flex-end
+                    align-items: flex-start
+                    span.week-view__time-label
+                      display: block
+                      box-sizing: border-box
+                      min-width: auto
+                      min-height: auto
+                      color: rgb(107, 103, 95)
+                      font-size: 12px
+                      line-height: 17.64px
+                      white-space: nowrap
+                  div.week-view__time-slot
+                    display: flex
+                    box-sizing: border-box
+                    padding-top: 4px
+                    padding-right: 8px
+                    justify-content: flex-end
+                    align-items: flex-start
+                    span.week-view__time-label
+                      display: block
+                      box-sizing: border-box
+                      min-width: auto
+                      min-height: auto
+                      color: rgb(107, 103, 95)
+                      font-size: 12px
+                      line-height: 17.64px
+                      white-space: nowrap
+                div#day-col.day-view__col
+                  position: relative
+                  box-sizing: border-box
+                  min-width: auto
+                  min-height: auto
+                  border-left-width: 1px
+                  border-left-style: solid
+                  border-left-color: rgb(237, 234, 227)
+                  flex-grow: 1
+                  flex-basis: 0%
+                  user-select: none
+                  div.week-view__hour-line
+                    position: absolute
+                    box-sizing: border-box
+                    background-color: rgb(237, 234, 227)
+                    pointer-events: none
+                    user-select: none
+                  div.week-view__hour-line
+                    position: absolute
+                    box-sizing: border-box
+                    background-color: rgb(237, 234, 227)
+                    pointer-events: none
+                    user-select: none
+                  div.week-view__hour-line
+                    position: absolute
+                    box-sizing: border-box
+                    background-color: rgb(237, 234, 227)
+                    pointer-events: none
+                    user-select: none
+                  div.week-view__hour-line
+                    position: absolute
+                    box-sizing: border-box
+                    background-color: rgb(237, 234, 227)
+                    pointer-events: none
+                    user-select: none
+                  div.week-view__hour-line
+                    position: absolute
+                    box-sizing: border-box
+                    background-color: rgb(237, 234, 227)
+                    pointer-events: none
+                    user-select: none
+                  div.week-view__hour-line
+                    position: absolute
+                    box-sizing: border-box
+                    background-color: rgb(237, 234, 227)
+                    pointer-events: none
+                    user-select: none
+                  div.week-view__hour-line
+                    position: absolute
+                    box-sizing: border-box
+                    background-color: rgb(237, 234, 227)
+                    pointer-events: none
+                    user-select: none
+                  div.week-view__hour-line
+                    position: absolute
+                    box-sizing: border-box
+                    background-color: rgb(237, 234, 227)
+                    pointer-events: none
+                    user-select: none
+                  div.week-view__hour-line
+                    position: absolute
+                    box-sizing: border-box
+                    background-color: rgb(237, 234, 227)
+                    pointer-events: none
+                    user-select: none
+                  div.week-view__hour-line
+                    position: absolute
+                    box-sizing: border-box
+                    background-color: rgb(237, 234, 227)
+                    pointer-events: none
+                    user-select: none
+                  div.week-view__hour-line
+                    position: absolute
+                    box-sizing: border-box
+                    background-color: rgb(237, 234, 227)
+                    pointer-events: none
+                    user-select: none
+                  div.week-view__hour-line
+                    position: absolute
+                    box-sizing: border-box
+                    background-color: rgb(237, 234, 227)
+                    pointer-events: none
+                    user-select: none
+                  div.week-view__hour-line
+                    position: absolute
+                    box-sizing: border-box
+                    background-color: rgb(237, 234, 227)
+                    pointer-events: none
+                    user-select: none
+                  div.week-view__hour-line
+                    position: absolute
+                    box-sizing: border-box
+                    background-color: rgb(237, 234, 227)
+                    pointer-events: none
+                    user-select: none
+                  div.week-view__hour-line
+                    position: absolute
+                    box-sizing: border-box
+                    background-color: rgb(237, 234, 227)
+                    pointer-events: none
+                    user-select: none
+                  div.week-view__hour-line
+                    position: absolute
+                    box-sizing: border-box
+                    background-color: rgb(237, 234, 227)
+                    pointer-events: none
+                    user-select: none
+                  div.week-view__hour-line
+                    position: absolute
+                    box-sizing: border-box
+                    background-color: rgb(237, 234, 227)
+                    pointer-events: none
+                    user-select: none
+                  div.week-view__hour-line
+                    position: absolute
+                    box-sizing: border-box
+                    background-color: rgb(237, 234, 227)
+                    pointer-events: none
+                    user-select: none
+                  div.week-view__hour-line
+                    position: absolute
+                    box-sizing: border-box
+                    background-color: rgb(237, 234, 227)
+                    pointer-events: none
+                    user-select: none
+                  div.week-view__hour-line
+                    position: absolute
+                    box-sizing: border-box
+                    background-color: rgb(237, 234, 227)
+                    pointer-events: none
+                    user-select: none
+                  div.week-view__hour-line
+                    position: absolute
+                    box-sizing: border-box
+                    background-color: rgb(237, 234, 227)
+                    pointer-events: none
+                    user-select: none
+                  div.week-view__hour-line
+                    position: absolute
+                    box-sizing: border-box
+                    background-color: rgb(237, 234, 227)
+                    pointer-events: none
+                    user-select: none
+                  div.week-view__hour-line
+                    position: absolute
+                    box-sizing: border-box
+                    background-color: rgb(237, 234, 227)
+                    pointer-events: none
+                    user-select: none
+                  div.week-view__hour-line
+                    position: absolute
+                    box-sizing: border-box
+                    background-color: rgb(237, 234, 227)
+                    pointer-events: none
+                    user-select: none
+                  div.schedule-time-block
+                    position: absolute
+                    box-sizing: border-box
+                    z-index: 1
+                    border-left-width: 3px
+                    border-left-style: solid
+                    border-left-color: rgb(14, 165, 233)
+                    border-top-left-radius: 4px
+                    border-top-right-radius: 4px
+                    border-bottom-right-radius: 4px
+                    border-bottom-left-radius: 4px
+                    background-color: color(srgb 0.848784 0.943529 0.986196)
+                    overflow-x: clip
+                    overflow-y: clip
+                    user-select: none
+                    color: color(srgb 0.0931373 0.295294 0.378431)
+                    cursor: pointer
+                    span.schedule-time-block__title
+                      display: flex
+                      position: sticky
+                      box-sizing: border-box
+                      max-height: 100%
+                      padding-top: 4px
+                      padding-bottom: 4px
+                      overflow-x: hidden
+                      overflow-y: hidden
+                      text-overflow: ellipsis
+                      align-items: center
+                      row-gap: 2px
+                      column-gap: 2px
+                      user-select: none
+                      font-size: 12px
+                      font-weight: 600
+                      line-height: 14.52px
+                      white-space: nowrap
+                div.day-view__now-line
+                  position: absolute
+                  box-sizing: border-box
+                  z-index: 0
+                  background-color: rgb(215, 0, 21)
+                  pointer-events: none
+                div.day-view__now-dot
+                  position: absolute
+                  box-sizing: border-box
+                  z-index: 3
+                  margin-top: -4px
+                  border-top-left-radius: 9999px
+                  border-top-right-radius: 9999px
+                  border-bottom-right-radius: 9999px
+                  border-bottom-left-radius: 9999px
+                  background-color: rgb(215, 0, 21)
+                  pointer-events: none
+          aside.day-rail
+            box-sizing: border-box
+            min-width: auto
+            padding-right: 4px
+            padding-left: 4px
+            overflow-x: auto
+            overflow-y: auto
+            h2.day-rail__title.u-section-title
+              box-sizing: border-box
+              margin-top: 0px
+              margin-bottom: 8px
+              font-size: 20px
+              font-weight: 600
+              line-height: 26px
+              button.day-rail__more.section-title-link
+                display: inline-flex
+                min-height: 44px
+                margin-top: -9px
+                margin-bottom: -9px
+                padding-top: 0px
+                padding-right: 0px
+                padding-bottom: 0px
+                padding-left: 0px
+                border-top-width: 0px
+                border-right-width: 0px
+                border-bottom-width: 0px
+                border-left-width: 0px
+                border-top-style: none
+                border-right-style: none
+                border-bottom-style: none
+                border-left-style: none
+                background-color: rgba(0, 0, 0, 0)
+                align-items: center
+                row-gap: 4px
+                column-gap: 4px
+                text-align: center
+                cursor: pointer
+                i
+                  display: block
+                  box-sizing: border-box
+                  min-width: auto
+                  min-height: auto
+                  pointer-events: none
+                  font-style: italic
+            div.agenda-day
+              box-sizing: border-box
+              margin-bottom: 16px
+              h3.agenda-day__header
+                display: flex
+                position: sticky
+                box-sizing: border-box
+                z-index: 10
+                max-width: 100%
+                margin-top: 0px
+                margin-bottom: 8px
+                padding-top: 8px
+                padding-bottom: 4px
+                border-bottom-width: 1px
+                border-bottom-style: solid
+                border-bottom-color: rgb(228, 224, 215)
+                background-color: rgb(245, 243, 237)
+                align-items: baseline
+                row-gap: 12px
+                column-gap: 12px
+                font-size: 15px
+                font-weight: 600
+                line-height: 18.15px
+                ::before content: ""
+                  position: absolute
+                  box-sizing: border-box
+                  margin-top: 0px
+                  margin-bottom: 0px
+                  background-color: rgb(245, 243, 237)
+                  pointer-events: none
+                span.agenda-day__date
+                  display: block
+                  box-sizing: border-box
+                  min-width: auto
+                  min-height: auto
+                span.agenda-day__weekday
+                  display: block
+                  box-sizing: border-box
+                  min-width: auto
+                  min-height: auto
+                  color: rgb(99, 97, 91)
+              div.row-carrier
+                box-sizing: border-box
+                max-width: 100%
+                border-top-left-radius: 16px
+                border-top-right-radius: 16px
+                border-bottom-right-radius: 16px
+                border-bottom-left-radius: 16px
+                background-color: rgb(255, 255, 255)
+                box-shadow: rgba(0, 0, 0, 0.04) 0px 1px 2px 0px, rgba(0, 0, 0, 0.04) 0px 2px 6px 0px
+                overflow-x: hidden
+                overflow-y: hidden
+                align-self: start
+                div.agenda-event.list-row
+                  display: flex
+                  position: relative
+                  box-sizing: border-box
+                  isolation: isolate
+                  min-height: 48px
+                  padding-top: 8px
+                  padding-right: 12px
+                  padding-bottom: 8px
+                  padding-left: 12px
+                  align-items: stretch
+                  row-gap: 8px
+                  column-gap: 8px
+                  cursor: pointer
+                  div.agenda-event__body
+                    box-sizing: border-box
+                    min-height: auto
+                    padding-left: 8px
+                    border-left-width: 3px
+                    border-left-style: solid
+                    border-left-color: rgb(225, 29, 72)
+                    flex-grow: 1
+                    flex-basis: 0%
+                    div.agenda-event__title
+                      display: flex
+                      box-sizing: border-box
+                      align-items: center
+                      row-gap: 4px
+                      column-gap: 4px
+                      font-weight: 500
+                      i.event-icon
+                        display: block
+                        box-sizing: border-box
+                        min-width: auto
+                        min-height: auto
+                        flex-shrink: 0
+                        font-style: italic
+                      span.calendar-repeat-icon
+                        display: flow-root
+                        box-sizing: border-box
+                        min-height: auto
+                        margin-right: 2px
+                        overflow-x: hidden
+                        overflow-y: hidden
+                        text-overflow: ellipsis
+                        flex-shrink: 0
+                        align-items: center
+                        i.icon-sm
+                          box-sizing: border-box
+                          flex-shrink: 0
+                          font-style: italic
+                      span
+                        display: flow-root
+                        box-sizing: border-box
+                        min-height: auto
+                        overflow-x: hidden
+                        overflow-y: hidden
+                        text-overflow: ellipsis
+                    div.agenda-event__meta
+                      display: flex
+                      box-sizing: border-box
+                      margin-top: 2px
+                      overflow-x: hidden
+                      overflow-y: hidden
+                      align-items: center
+                      row-gap: 8px
+                      column-gap: 8px
+                      color: rgb(99, 97, 91)
+                      font-size: 13px
+                      line-height: 19.11px
+                      span.calendar-meta-item.calendar-meta-item--time
+                        display: flex
+                        box-sizing: border-box
+                        min-height: auto
+                        flex-shrink: 0
+                        align-items: center
+                        row-gap: 4px
+                        column-gap: 4px
+                        i.calendar-meta-icon.icon-sm
+                          display: block
+                          box-sizing: border-box
+                          min-width: auto
+                          min-height: auto
+                          flex-shrink: 0
+                          color: rgb(107, 103, 95)
+                          font-style: italic
+                        span
+                          display: block
+                          box-sizing: border-box
+                          min-width: auto
+                          min-height: auto
+                div.agenda-event.list-row
+                  display: flex
+                  position: relative
+                  box-sizing: border-box
+                  isolation: isolate
+                  min-height: 48px
+                  padding-top: 8px
+                  padding-right: 12px
+                  padding-bottom: 8px
+                  padding-left: 12px
+                  border-top-width: 1px
+                  border-top-style: solid
+                  border-top-color: rgb(237, 234, 227)
+                  align-items: stretch
+                  row-gap: 8px
+                  column-gap: 8px
+                  cursor: pointer
+                  div.agenda-event__body
+                    box-sizing: border-box
+                    min-height: auto
+                    padding-left: 8px
+                    border-left-width: 3px
+                    border-left-style: solid
+                    border-left-color: rgb(225, 29, 72)
+                    flex-grow: 1
+                    flex-basis: 0%
+                    div.agenda-event__title
+                      display: flex
+                      box-sizing: border-box
+                      align-items: center
+                      row-gap: 4px
+                      column-gap: 4px
+                      font-weight: 500
+                      i.event-icon
+                        display: block
+                        box-sizing: border-box
+                        min-width: auto
+                        min-height: auto
+                        flex-shrink: 0
+                        font-style: italic
+                      span.calendar-repeat-icon
+                        display: flow-root
+                        box-sizing: border-box
+                        min-height: auto
+                        margin-right: 2px
+                        overflow-x: hidden
+                        overflow-y: hidden
+                        text-overflow: ellipsis
+                        flex-shrink: 0
+                        align-items: center
+                        i.icon-sm
+                          box-sizing: border-box
+                          flex-shrink: 0
+                          font-style: italic
+                      span
+                        display: flow-root
+                        box-sizing: border-box
+                        min-height: auto
+                        overflow-x: hidden
+                        overflow-y: hidden
+                        text-overflow: ellipsis
+                    div.agenda-event__meta
+                      display: flex
+                      box-sizing: border-box
+                      margin-top: 2px
+                      overflow-x: hidden
+                      overflow-y: hidden
+                      align-items: center
+                      row-gap: 8px
+                      column-gap: 8px
+                      color: rgb(99, 97, 91)
+                      font-size: 13px
+                      line-height: 19.11px
+                      span.calendar-meta-item.calendar-meta-item--time
+                        display: flex
+                        box-sizing: border-box
+                        min-height: auto
+                        flex-shrink: 0
+                        align-items: center
+                        row-gap: 4px
+                        column-gap: 4px
+                        i.calendar-meta-icon.icon-sm
+                          display: block
+                          box-sizing: border-box
+                          min-width: auto
+                          min-height: auto
+                          flex-shrink: 0
+                          color: rgb(107, 103, 95)
+                          font-style: italic
+                        span
+                          display: block
+                          box-sizing: border-box
+                          min-width: auto
+                          min-height: auto
+              div.agenda-tasks
+                display: flex
+                box-sizing: border-box
+                isolation: isolate
+                padding-top: 10px
+                padding-bottom: 10px
+                flex-wrap: wrap
+                row-gap: 8px
+                column-gap: 4px
+                div.cal-task-chip.cal-task-chip--low
+                  display: flex
+                  position: relative
+                  box-sizing: border-box
+                  min-height: 24px
+                  padding-top: 4px
+                  padding-right: 8px
+                  padding-bottom: 4px
+                  padding-left: 8px
+                  border-top-left-radius: 4px
+                  border-top-right-radius: 4px
+                  border-bottom-right-radius: 4px
+                  border-bottom-left-radius: 4px
+                  background-color: rgb(237, 234, 227)
+                  text-overflow: ellipsis
+                  align-items: center
+                  row-gap: 4px
+                  column-gap: 4px
+                  user-select: none
+                  font-size: 13px
+                  font-weight: 500
+                  line-height: 16.9px
+                  white-space: nowrap
+                  cursor: pointer
+                  ::before content: ""
+                    position: absolute
+                    box-sizing: border-box
+                    z-index: -1
+                    user-select: none
+                  i.icon-sm
+                    display: block
+                    box-sizing: border-box
+                    min-width: auto
+                    min-height: auto
+                    flex-shrink: 0
+                    user-select: none
+                    font-style: italic
+                  span.priority-dot.priority-dot--low
+                    display: block
+                    box-sizing: border-box
+                    min-width: auto
+                    min-height: auto
+                    border-top-left-radius: 9999px
+                    border-top-right-radius: 9999px
+                    border-bottom-right-radius: 9999px
+                    border-bottom-left-radius: 9999px
+                    background-color: rgb(95, 94, 90)
+                    overflow-x: hidden
+                    overflow-y: hidden
+                    text-overflow: ellipsis
+                    flex-shrink: 0
+                    user-select: none
+                  span
+                    display: block
+                    box-sizing: border-box
+                    min-width: auto
+                    min-height: auto
+                    overflow-x: hidden
+                    overflow-y: hidden
+                    text-overflow: ellipsis
+                    user-select: none
+            div.agenda-day
+              box-sizing: border-box
+              margin-bottom: 16px
+              content-visibility: auto
+              h3.agenda-day__header
+                display: flex
+                position: sticky
+                box-sizing: border-box
+                z-index: 10
+                max-width: 100%
+                margin-top: 0px
+                margin-bottom: 8px
+                padding-top: 8px
+                padding-bottom: 4px
+                border-bottom-width: 1px
+                border-bottom-style: solid
+                border-bottom-color: rgb(228, 224, 215)
+                background-color: rgb(245, 243, 237)
+                align-items: baseline
+                row-gap: 12px
+                column-gap: 12px
+                font-size: 15px
+                font-weight: 600
+                line-height: 18.15px
+                ::before content: ""
+                  position: absolute
+                  box-sizing: border-box
+                  margin-top: 0px
+                  margin-bottom: 0px
+                  background-color: rgb(245, 243, 237)
+                  pointer-events: none
+                span.agenda-day__date
+                  display: block
+                  box-sizing: border-box
+                  min-width: auto
+                  min-height: auto
+              div.row-carrier
+                box-sizing: border-box
+                max-width: 100%
+                border-top-left-radius: 16px
+                border-top-right-radius: 16px
+                border-bottom-right-radius: 16px
+                border-bottom-left-radius: 16px
+                background-color: rgb(255, 255, 255)
+                box-shadow: rgba(0, 0, 0, 0.04) 0px 1px 2px 0px, rgba(0, 0, 0, 0.04) 0px 2px 6px 0px
+                overflow-x: hidden
+                overflow-y: hidden
+                align-self: start
+                div.agenda-event.list-row
+                  display: flex
+                  position: relative
+                  box-sizing: border-box
+                  isolation: isolate
+                  min-height: 48px
+                  padding-top: 8px
+                  padding-right: 12px
+                  padding-bottom: 8px
+                  padding-left: 12px
+                  align-items: stretch
+                  row-gap: 8px
+                  column-gap: 8px
+                  cursor: pointer
+                  div.agenda-event__body
+                    box-sizing: border-box
+                    min-height: auto
+                    padding-left: 8px
+                    border-left-width: 3px
+                    border-left-style: solid
+                    border-left-color: rgb(5, 150, 105)
+                    flex-grow: 1
+                    flex-basis: 0%
+                    div.agenda-event__title
+                      display: flex
+                      box-sizing: border-box
+                      align-items: center
+                      row-gap: 4px
+                      column-gap: 4px
+                      font-weight: 500
+                      span
+                        display: flow-root
+                        box-sizing: border-box
+                        min-height: auto
+                        overflow-x: hidden
+                        overflow-y: hidden
+                        text-overflow: ellipsis
+                    div.agenda-event__meta
+                      display: flex
+                      box-sizing: border-box
+                      margin-top: 2px
+                      overflow-x: hidden
+                      overflow-y: hidden
+                      align-items: center
+                      row-gap: 8px
+                      column-gap: 8px
+                      color: rgb(99, 97, 91)
+                      font-size: 13px
+                      line-height: 19.11px
+                      span.calendar-meta-item.calendar-meta-item--time
+                        display: flex
+                        box-sizing: border-box
+                        min-height: auto
+                        flex-shrink: 0
+                        align-items: center
+                        row-gap: 4px
+                        column-gap: 4px
+                        i.calendar-meta-icon.icon-sm
+                          display: block
+                          box-sizing: border-box
+                          min-width: auto
+                          min-height: auto
+                          flex-shrink: 0
+                          color: rgb(107, 103, 95)
+                          font-style: italic
+                        span
+                          display: block
+                          box-sizing: border-box
+                          min-width: auto
+                          min-height: auto
+                      span.agenda-event__assigned
+                        display: flex
+                        box-sizing: border-box
+                        min-width: auto
+                        min-height: auto
+                        flex-shrink: 0
+                        align-items: center
+                        row-gap: 4px
+                        column-gap: 4px
+                        span.avatar-stack
+                          display: flex
+                          box-sizing: border-box
+                          min-width: auto
+                          min-height: auto
+                          align-items: center
+                          row-gap: 2px
+                          column-gap: 2px
+                          span.avatar-stack__item
+                            display: flex
+                            box-sizing: border-box
+                            min-width: auto
+                            min-height: auto
+                            border-top-width: 2px
+                            border-right-width: 2px
+                            border-bottom-width: 2px
+                            border-left-width: 2px
+                            border-top-style: solid
+                            border-right-style: solid
+                            border-bottom-style: solid
+                            border-left-style: solid
+                            border-top-color: rgb(255, 255, 255)
+                            border-right-color: rgb(255, 255, 255)
+                            border-bottom-color: rgb(255, 255, 255)
+                            border-left-color: rgb(255, 255, 255)
+                            border-top-left-radius: 9999px
+                            border-top-right-radius: 9999px
+                            border-bottom-right-radius: 9999px
+                            border-bottom-left-radius: 9999px
+                            background-color: rgb(5, 150, 105)
+                            overflow-x: hidden
+                            overflow-y: hidden
+                            flex-shrink: 0
+                            justify-content: center
+                            align-items: center
+                            color: rgb(0, 0, 0)
+                            font-size: 12px
+                            font-weight: 700
+                            line-height: 17.64px
+                div.agenda-event.list-row
+                  display: flex
+                  position: relative
+                  box-sizing: border-box
+                  isolation: isolate
+                  min-height: 48px
+                  padding-top: 8px
+                  padding-right: 12px
+                  padding-bottom: 8px
+                  padding-left: 12px
+                  border-top-width: 1px
+                  border-top-style: solid
+                  border-top-color: rgb(237, 234, 227)
+                  align-items: stretch
+                  row-gap: 8px
+                  column-gap: 8px
+                  cursor: pointer
+                  div.agenda-event__body
+                    box-sizing: border-box
+                    min-height: auto
+                    padding-left: 8px
+                    border-left-width: 3px
+                    border-left-style: solid
+                    border-left-color: rgb(142, 142, 147)
+                    flex-grow: 1
+                    flex-basis: 0%
+                    div.agenda-event__title
+                      display: flex
+                      box-sizing: border-box
+                      align-items: center
+                      row-gap: 4px
+                      column-gap: 4px
+                      font-weight: 500
+                      span
+                        display: flow-root
+                        box-sizing: border-box
+                        min-height: auto
+                        overflow-x: hidden
+                        overflow-y: hidden
+                        text-overflow: ellipsis
+                    div.agenda-event__meta
+                      display: flex
+                      box-sizing: border-box
+                      margin-top: 2px
+                      overflow-x: hidden
+                      overflow-y: hidden
+                      align-items: center
+                      row-gap: 8px
+                      column-gap: 8px
+                      color: rgb(99, 97, 91)
+                      font-size: 13px
+                      line-height: 19.11px
+                      span.calendar-meta-item.calendar-meta-item--time
+                        display: flex
+                        box-sizing: border-box
+                        min-height: auto
+                        flex-shrink: 0
+                        align-items: center
+                        row-gap: 4px
+                        column-gap: 4px
+                        i.calendar-meta-icon.icon-sm
+                          display: block
+                          box-sizing: border-box
+                          min-width: auto
+                          min-height: auto
+                          flex-shrink: 0
+                          color: rgb(107, 103, 95)
+                          font-style: italic
+                        span
+                          display: block
+                          box-sizing: border-box
+                          min-width: auto
+                          min-height: auto
+                      span.calendar-meta-item
+                        display: flex
+                        box-sizing: border-box
+                        min-height: auto
+                        align-items: center
+                        row-gap: 4px
+                        column-gap: 4px
+                        i.calendar-meta-icon.icon-sm
+                          display: block
+                          box-sizing: border-box
+                          min-width: auto
+                          min-height: auto
+                          flex-shrink: 0
+                          color: rgb(107, 103, 95)
+                          font-style: italic
+                        span
+                          display: block
+                          box-sizing: border-box
+                          min-width: auto
+                          min-height: auto
+                div.agenda-event.list-row
+                  display: flex
+                  position: relative
+                  box-sizing: border-box
+                  isolation: isolate
+                  min-height: 48px
+                  padding-top: 8px
+                  padding-right: 12px
+                  padding-bottom: 8px
+                  padding-left: 12px
+                  border-top-width: 1px
+                  border-top-style: solid
+                  border-top-color: rgb(237, 234, 227)
+                  align-items: stretch
+                  row-gap: 8px
+                  column-gap: 8px
+                  cursor: pointer
+                  div.agenda-event__body
+                    box-sizing: border-box
+                    min-height: auto
+                    padding-left: 8px
+                    border-left-width: 3px
+                    border-left-style: solid
+                    border-left-color: rgb(5, 150, 105)
+                    flex-grow: 1
+                    flex-basis: 0%
+                    div.agenda-event__title
+                      display: flex
+                      box-sizing: border-box
+                      align-items: center
+                      row-gap: 4px
+                      column-gap: 4px
+                      font-weight: 500
+                      span
+                        display: flow-root
+                        box-sizing: border-box
+                        min-height: auto
+                        overflow-x: hidden
+                        overflow-y: hidden
+                        text-overflow: ellipsis
+                    div.agenda-event__meta
+                      display: flex
+                      box-sizing: border-box
+                      margin-top: 2px
+                      overflow-x: hidden
+                      overflow-y: hidden
+                      align-items: center
+                      row-gap: 8px
+                      column-gap: 8px
+                      color: rgb(99, 97, 91)
+                      font-size: 13px
+                      line-height: 19.11px
+                      span.calendar-meta-item.calendar-meta-item--time
+                        display: flex
+                        box-sizing: border-box
+                        min-height: auto
+                        flex-shrink: 0
+                        align-items: center
+                        row-gap: 4px
+                        column-gap: 4px
+                        i.calendar-meta-icon.icon-sm
+                          display: block
+                          box-sizing: border-box
+                          min-width: auto
+                          min-height: auto
+                          flex-shrink: 0
+                          color: rgb(107, 103, 95)
+                          font-style: italic
+                        span
+                          display: block
+                          box-sizing: border-box
+                          min-width: auto
+                          min-height: auto
+                      span.calendar-meta-item
+                        display: flex
+                        box-sizing: border-box
+                        min-height: auto
+                        align-items: center
+                        row-gap: 4px
+                        column-gap: 4px
+                        i.calendar-meta-icon.icon-sm
+                          display: block
+                          box-sizing: border-box
+                          min-width: auto
+                          min-height: auto
+                          flex-shrink: 0
+                          color: rgb(107, 103, 95)
+                          font-style: italic
+                        span
+                          display: block
+                          box-sizing: border-box
+                          min-width: auto
+                          min-height: auto
+                      span.agenda-event__assigned
+                        display: flex
+                        box-sizing: border-box
+                        min-width: auto
+                        min-height: auto
+                        flex-shrink: 0
+                        align-items: center
+                        row-gap: 4px
+                        column-gap: 4px
+                        span.avatar-stack
+                          display: flex
+                          box-sizing: border-box
+                          min-width: auto
+                          min-height: auto
+                          align-items: center
+                          row-gap: 2px
+                          column-gap: 2px
+                          span.avatar-stack__item
+                            display: flex
+                            box-sizing: border-box
+                            min-width: auto
+                            min-height: auto
+                            border-top-width: 2px
+                            border-right-width: 2px
+                            border-bottom-width: 2px
+                            border-left-width: 2px
+                            border-top-style: solid
+                            border-right-style: solid
+                            border-bottom-style: solid
+                            border-left-style: solid
+                            border-top-color: rgb(255, 255, 255)
+                            border-right-color: rgb(255, 255, 255)
+                            border-bottom-color: rgb(255, 255, 255)
+                            border-left-color: rgb(255, 255, 255)
+                            border-top-left-radius: 9999px
+                            border-top-right-radius: 9999px
+                            border-bottom-right-radius: 9999px
+                            border-bottom-left-radius: 9999px
+                            background-color: rgb(5, 150, 105)
+                            overflow-x: hidden
+                            overflow-y: hidden
+                            flex-shrink: 0
+                            justify-content: center
+                            align-items: center
+                            color: rgb(0, 0, 0)
+                            font-size: 12px
+                            font-weight: 700
+                            line-height: 17.64px
+                div.agenda-event.list-row
+                  display: flex
+                  position: relative
+                  box-sizing: border-box
+                  isolation: isolate
+                  min-height: 48px
+                  padding-top: 8px
+                  padding-right: 12px
+                  padding-bottom: 8px
+                  padding-left: 12px
+                  border-top-width: 1px
+                  border-top-style: solid
+                  border-top-color: rgb(237, 234, 227)
+                  align-items: stretch
+                  row-gap: 8px
+                  column-gap: 8px
+                  cursor: pointer
+                  div.agenda-event__body
+                    box-sizing: border-box
+                    min-height: auto
+                    padding-left: 8px
+                    border-left-width: 3px
+                    border-left-style: solid
+                    border-left-color: rgb(217, 119, 6)
+                    flex-grow: 1
+                    flex-basis: 0%
+                    div.agenda-event__title
+                      display: flex
+                      box-sizing: border-box
+                      align-items: center
+                      row-gap: 4px
+                      column-gap: 4px
+                      font-weight: 500
+                      span
+                        display: flow-root
+                        box-sizing: border-box
+                        min-height: auto
+                        overflow-x: hidden
+                        overflow-y: hidden
+                        text-overflow: ellipsis
+                    div.agenda-event__meta
+                      display: flex
+                      box-sizing: border-box
+                      margin-top: 2px
+                      overflow-x: hidden
+                      overflow-y: hidden
+                      align-items: center
+                      row-gap: 8px
+                      column-gap: 8px
+                      color: rgb(99, 97, 91)
+                      font-size: 13px
+                      line-height: 19.11px
+                      span.calendar-meta-item.calendar-meta-item--time
+                        display: flex
+                        box-sizing: border-box
+                        min-height: auto
+                        flex-shrink: 0
+                        align-items: center
+                        row-gap: 4px
+                        column-gap: 4px
+                        i.calendar-meta-icon.icon-sm
+                          display: block
+                          box-sizing: border-box
+                          min-width: auto
+                          min-height: auto
+                          flex-shrink: 0
+                          color: rgb(107, 103, 95)
+                          font-style: italic
+                        span
+                          display: block
+                          box-sizing: border-box
+                          min-width: auto
+                          min-height: auto
+                      span.agenda-event__assigned
+                        display: flex
+                        box-sizing: border-box
+                        min-width: auto
+                        min-height: auto
+                        flex-shrink: 0
+                        align-items: center
+                        row-gap: 4px
+                        column-gap: 4px
+                        span.avatar-stack
+                          display: flex
+                          box-sizing: border-box
+                          min-width: auto
+                          min-height: auto
+                          align-items: center
+                          row-gap: 2px
+                          column-gap: 2px
+                          span.avatar-stack__item
+                            display: flex
+                            box-sizing: border-box
+                            min-width: auto
+                            min-height: auto
+                            border-top-width: 2px
+                            border-right-width: 2px
+                            border-bottom-width: 2px
+                            border-left-width: 2px
+                            border-top-style: solid
+                            border-right-style: solid
+                            border-bottom-style: solid
+                            border-left-style: solid
+                            border-top-color: rgb(255, 255, 255)
+                            border-right-color: rgb(255, 255, 255)
+                            border-bottom-color: rgb(255, 255, 255)
+                            border-left-color: rgb(255, 255, 255)
+                            border-top-left-radius: 9999px
+                            border-top-right-radius: 9999px
+                            border-bottom-right-radius: 9999px
+                            border-bottom-left-radius: 9999px
+                            background-color: rgb(217, 119, 6)
+                            overflow-x: hidden
+                            overflow-y: hidden
+                            flex-shrink: 0
+                            justify-content: center
+                            align-items: center
+                            color: rgb(0, 0, 0)
+                            font-size: 12px
+                            font-weight: 700
+                            line-height: 17.64px
+                div.agenda-event.list-row
+                  display: flex
+                  position: relative
+                  box-sizing: border-box
+                  isolation: isolate
+                  min-height: 48px
+                  padding-top: 8px
+                  padding-right: 12px
+                  padding-bottom: 8px
+                  padding-left: 12px
+                  border-top-width: 1px
+                  border-top-style: solid
+                  border-top-color: rgb(237, 234, 227)
+                  align-items: stretch
+                  row-gap: 8px
+                  column-gap: 8px
+                  cursor: pointer
+                  div.agenda-event__body
+                    box-sizing: border-box
+                    min-height: auto
+                    padding-left: 8px
+                    border-left-width: 3px
+                    border-left-style: solid
+                    border-left-color: rgb(124, 58, 237)
+                    flex-grow: 1
+                    flex-basis: 0%
+                    div.agenda-event__title
+                      display: flex
+                      box-sizing: border-box
+                      align-items: center
+                      row-gap: 4px
+                      column-gap: 4px
+                      font-weight: 500
+                      span
+                        display: flow-root
+                        box-sizing: border-box
+                        min-height: auto
+                        overflow-x: hidden
+                        overflow-y: hidden
+                        text-overflow: ellipsis
+                    div.agenda-event__meta
+                      display: flex
+                      box-sizing: border-box
+                      margin-top: 2px
+                      overflow-x: hidden
+                      overflow-y: hidden
+                      align-items: center
+                      row-gap: 8px
+                      column-gap: 8px
+                      color: rgb(99, 97, 91)
+                      font-size: 13px
+                      line-height: 19.11px
+                      span.calendar-meta-item.calendar-meta-item--time
+                        display: flex
+                        box-sizing: border-box
+                        min-height: auto
+                        flex-shrink: 0
+                        align-items: center
+                        row-gap: 4px
+                        column-gap: 4px
+                        i.calendar-meta-icon.icon-sm
+                          display: block
+                          box-sizing: border-box
+                          min-width: auto
+                          min-height: auto
+                          flex-shrink: 0
+                          color: rgb(107, 103, 95)
+                          font-style: italic
+                        span
+                          display: block
+                          box-sizing: border-box
+                          min-width: auto
+                          min-height: auto
+                      span.agenda-event__assigned
+                        display: flex
+                        box-sizing: border-box
+                        min-width: auto
+                        min-height: auto
+                        flex-shrink: 0
+                        align-items: center
+                        row-gap: 4px
+                        column-gap: 4px
+                        span.avatar-stack
+                          display: flex
+                          box-sizing: border-box
+                          min-width: auto
+                          min-height: auto
+                          align-items: center
+                          row-gap: 2px
+                          column-gap: 2px
+                          span.avatar-stack__item
+                            display: flex
+                            box-sizing: border-box
+                            min-width: auto
+                            min-height: auto
+                            border-top-width: 2px
+                            border-right-width: 2px
+                            border-bottom-width: 2px
+                            border-left-width: 2px
+                            border-top-style: solid
+                            border-right-style: solid
+                            border-bottom-style: solid
+                            border-left-style: solid
+                            border-top-left-radius: 9999px
+                            border-top-right-radius: 9999px
+                            border-bottom-right-radius: 9999px
+                            border-bottom-left-radius: 9999px
+                            background-color: rgb(124, 58, 237)
+                            overflow-x: hidden
+                            overflow-y: hidden
+                            flex-shrink: 0
+                            justify-content: center
+                            align-items: center
+                            color: rgb(255, 255, 255)
+                            font-size: 12px
+                            font-weight: 700
+                            line-height: 17.64px
+                div.agenda-event.list-row
+                  display: flex
+                  position: relative
+                  box-sizing: border-box
+                  isolation: isolate
+                  min-height: 48px
+                  padding-top: 8px
+                  padding-right: 12px
+                  padding-bottom: 8px
+                  padding-left: 12px
+                  border-top-width: 1px
+                  border-top-style: solid
+                  border-top-color: rgb(237, 234, 227)
+                  align-items: stretch
+                  row-gap: 8px
+                  column-gap: 8px
+                  cursor: pointer
+                  div.agenda-event__body
+                    box-sizing: border-box
+                    min-height: auto
+                    padding-left: 8px
+                    border-left-width: 3px
+                    border-left-style: solid
+                    border-left-color: rgb(99, 102, 241)
+                    flex-grow: 1
+                    flex-basis: 0%
+                    div.agenda-event__title
+                      display: flex
+                      box-sizing: border-box
+                      align-items: center
+                      row-gap: 4px
+                      column-gap: 4px
+                      font-weight: 500
+                      span
+                        display: flow-root
+                        box-sizing: border-box
+                        min-height: auto
+                        overflow-x: hidden
+                        overflow-y: hidden
+                        text-overflow: ellipsis
+                    div.agenda-event__meta
+                      display: flex
+                      box-sizing: border-box
+                      margin-top: 2px
+                      overflow-x: hidden
+                      overflow-y: hidden
+                      align-items: center
+                      row-gap: 8px
+                      column-gap: 8px
+                      color: rgb(99, 97, 91)
+                      font-size: 13px
+                      line-height: 19.11px
+                      span.calendar-meta-item.calendar-meta-item--time
+                        display: flex
+                        box-sizing: border-box
+                        min-height: auto
+                        flex-shrink: 0
+                        align-items: center
+                        row-gap: 4px
+                        column-gap: 4px
+                        i.calendar-meta-icon.icon-sm
+                          display: block
+                          box-sizing: border-box
+                          min-width: auto
+                          min-height: auto
+                          flex-shrink: 0
+                          color: rgb(107, 103, 95)
+                          font-style: italic
+                        span
+                          display: block
+                          box-sizing: border-box
+                          min-width: auto
+                          min-height: auto
+                      span.calendar-meta-item.calendar-meta-item--cal
+                        display: none
+                        box-sizing: border-box
+                        align-items: center
+                        row-gap: 4px
+                        column-gap: 4px
+                        i.calendar-meta-icon.icon-sm
+                          box-sizing: border-box
+                          flex-shrink: 0
+                          color: rgb(107, 103, 95)
+                          font-style: italic
+                        span
+                          box-sizing: border-box
+                          max-width: 192px
+                          overflow-x: hidden
+                          overflow-y: hidden
+                          text-overflow: ellipsis
+                          white-space: nowrap
+    button#fab-new-event.page-fab
+      display: flex
+      position: fixed
+      z-index: 99
+      padding-top: 0px
+      padding-right: 0px
+      padding-bottom: 0px
+      padding-left: 0px
+      border-top-width: 0px
+      border-right-width: 0px
+      border-bottom-width: 0px
+      border-left-width: 0px
+      border-top-style: none
+      border-right-style: none
+      border-bottom-style: none
+      border-left-style: none
+      border-top-left-radius: 9999px
+      border-top-right-radius: 9999px
+      border-bottom-right-radius: 9999px
+      border-bottom-left-radius: 9999px
+      background-color: color(srgb 0.423529 0.227451 0.929412 / 0.78)
+      box-shadow: rgba(0, 0, 0, 0.12) 0px 8px 28px 0px, rgba(0, 0, 0, 0.04) 0px 2px 6px 0px, rgba(255, 255, 255, 0.32) 0px 1px 0px 0px inset, rgba(0, 0, 0, 0.12) 0px -1px 0px 0px inset
+      backdrop-filter: blur(20px) saturate(2)
+      justify-content: center
+      align-items: center
+      color: rgb(255, 255, 255)
+      text-align: center
+      cursor: pointer
+      ::before content: ""
+        display: block
+        position: absolute
+        padding-top: 0px
+        padding-right: 0px
+        padding-bottom: 0px
+        padding-left: 0px
+        border-top-width: 0px
+        border-right-width: 0px
+        border-bottom-width: 0px
+        border-left-width: 0px
+        border-top-style: none
+        border-right-style: none
+        border-bottom-style: none
+        border-left-style: none
+        border-top-left-radius: 9999px
+        border-top-right-radius: 9999px
+        border-bottom-right-radius: 9999px
+        border-bottom-left-radius: 9999px
+        background-color: rgba(0, 0, 0, 0)
+        background-image: linear-gradient(rgba(255, 255, 255, 0.35), rgba(0, 0, 0, 0) 55%)
+        appearance: none
+      i.icon-xl
+        display: block
+        box-sizing: border-box
+        min-width: auto
+        min-height: auto
+        flex-shrink: 0
+        pointer-events: none
+        font-style: italic

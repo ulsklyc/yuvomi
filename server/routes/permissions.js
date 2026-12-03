@@ -65,9 +65,10 @@ router.use(requireAdmin);
  * Liefert Module, Widgets, Rollen und die Mitgliederliste für die Rechte-Matrix.
  */
 router.get('/catalog', validateRequest(), async (req, res) => {
-  await listModules({ admin: true });
+  const database = db.get();
+  await listModules(database, { admin: true });
   const catalog = permissionCatalog();
-  const members = db.get().prepare(`
+  const members = database.prepare(`
     SELECT id, display_name, username, avatar_color, avatar_data, role, family_role,
       ${accessScopeSql('users')} AS access_scope
     FROM users

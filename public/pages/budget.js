@@ -8,8 +8,8 @@
 import { api } from '/api.js';
 import { openTransferDialog, transferFieldsHtml, wireTransferForm } from '/components/budget-transfer-dialog.js';
 import { budgetToggleHtml, budgetIntervalFieldsHtml, wireBudgetIntervalFields } from '/components/budget-recurrence-fields.js';
-import { MAX_INTERVAL_COUNT } from '/utils/budget-recurrence.js';
-import { SAVINGS_CHART_CATEGORY, budgetChartCategory } from '/utils/budget-chart-category.js';
+import { MAX_INTERVAL_COUNT } from '/shared/budget-recurrence.js';
+import { SAVINGS_CHART_CATEGORY, budgetChartCategory } from '/shared/budget-chart-category.js';
 import { openModal as openSharedModal, closeModal, captureModalContext, confirmOverModal, advancedSection, wireBlurValidation, reportFieldError, reportFieldErrors, refocusAfterRender } from '/components/modal.js';
 import { renderDocumentAttachField, bindDocumentAttachField, attachmentLinksNode } from '/components/document-attach.js';
 import { openDetailView, closeDetailView, withPrimaryEdit } from '/components/detail-view.js';
@@ -33,7 +33,7 @@ import { renderStats } from '/pages/budget-stats.js';
 import { renderPlans, openAddPlan } from '/pages/budget-plans.js';
 import { toLocalDateKey, parseLocalDateKey, addLocalDays,
          monthPeriodKeys, defaultDateInPeriod,
-        todayKey} from '/utils/date.js';
+        todayKey} from '/shared/date.js';
 import { formatMoney, formatSignedAmount, sharePercent, roundToCurrency, currencySymbol, parseAmountInput, setFallbackCurrency } from '/utils/money.js';
 import { amountInputAttrs, setAmountCurrency, amountFieldError, amountFieldHtml, setAmountUnit } from '/utils/amount-field.js';
 import { budgetCategoryLabel } from '/utils/category-labels.js';

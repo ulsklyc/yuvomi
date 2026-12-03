@@ -22,6 +22,115 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   without a date, a date or time it cannot read) stands under that field, and the dialog moves
   there, instead of at the bottom below the fold; the other messages at the bottom scroll into view.
 
+### Fixed
+- **A newer iOS app keeps working against an older server.** The API description no longer
+  marks `familyStatuses` in the dashboard response as required; the server still sends it.
+  A field added to a response the app uses now always stays optional, so an app built against
+  a newer server version does not fail to read an older server's dashboard.
+
+## [2.98.0] - 2026-12-02
+
+### Added
+- **Family members can share their own availability** (#1591). Tap your row on the family
+  tile to set a status - available, busy, do not disturb or away - with an optional note and
+  an expiry (1 hour, 4 hours, until midnight, until tomorrow 8am, or 1 week). Everyone in the
+  household sees the status and note on your row instead of your next appointment or shift
+  while it is active; it clears itself once it expires, no manual reset needed. Only your own
+  status is editable from your own row. New endpoints: `GET/PUT/DELETE /api/v1/availability`.
+- **Live folders can use local tag-filter views.** Create further views from selected Paperless tags, matching all or any of them, without creating a saved view in Paperless. Administrators can also choose which metadata fields appear beside document titles in the Live-folder overview.
+- **Live-folder settings centrally control available tags and DMS authentication.** Administrators can choose allowed tags per Paperless connection and use either the shared connection token or personal tokens. Users save and remove their own write-only tokens in Documents settings. Personal mode never falls back to the shared token, and existing folder visibility still applies. Tags outside the allowed selection are preserved when editing Live-folder documents.
+- **Saved Paperless views can be opened as live document folders.** Connect a
+  view in Documents, keep it private or explicitly share its current and future
+  matches with selected members or the family. Source filters, ordering and pagination are read on
+  demand; preview and download recheck membership. Disconnecting only removes
+  the binding.
+- **Paperless document tags are visible and editable.** Administrators with Documents write access can assign existing tags on linked documents and saved-view members, with stale-edit detection and paginated tag selection. Family readers can view assigned tags.
+- **Live-folder credentials end when their user leaves.** Deactivation clears personal Paperless tokens and received folder grants. Deleting an otherwise empty account also clears its tokens and grants.
+- **Live-folder tags show names and IDs in settings and document dialogs.** The central catalogue also loads in all-tags mode. Assigned tag names are resolved across source pages with a targeted detail fallback for incomplete batch responses; unpaginated and nested tag catalogues are normalized. Missing Paperless tag-read permissions are explained in settings and tag dialogs.
+
+### Changed
+- **Extension stylesheets load into their own cascade layer.** A third-party module's CSS is imported with `layer(extensions)` and now overrides the app's normal rules regardless of specificity. An `!important` in extension CSS now loses to an `!important` of the app, because importance reverses the layer order; module authors who relied on `!important` to beat an app `!important` should use a more specific normal rule instead. The app's own stylesheets sit in one layer order declared in `tokens.css`; nothing visible changes (Phase 4, D1).
+- **After adding, editing or deleting a quick link, the focus stays on that tile in the manager.** Until now the manager came back with the focus on its close button (after a delete on its title), and keyboard and screen-reader users started again at the top of the dialog. Now the focus returns to the edited or added tile, after a delete to the tile that took its place (then the one before it, then "Add"), as the WAI-ARIA dialog pattern asks for a dialog that closes.
+- **The API documentation names the allowed values of 31 query parameters again** (#3035). Since the
+  request check moved into the schema (#2810), parameters the server reads leniently, such as the
+  dashboard filters, `lang`, `limit`/`offset` of split expenses or the `from`/`to` days of waste and
+  schedule, were documented as plain text or numbers. Clients generated from `/api/v1/openapi.json`
+  and the MCP bridge get their enums, bounds and `format: date` back. The server accepts exactly what
+  it accepted before; what it takes beyond the documented values now stands in `x-accepts` next to
+  the parameter.
+- **The availability routes check every request against the published API description.** This
+  is about your own API clients; the app sends nothing that is refused now. Under
+  `/api/v1/availability`, `PUT` with a `state` outside `available`/`busy`/`do_not_disturb`/`away`,
+  a `note` longer than 200 characters or not text, or an `expires_at` missing or not an
+  ISO-8601 UTC timestamp (`YYYY-MM-DDTHH:MM:SSZ`) still answers 400, now with `reason: validation`
+  and `fields` instead of its own sentence. `expires_at` being in the future and within 30 days is
+  still checked by the route itself and keeps its own sentence (`"expires_at must be in the
+  future."`, `"expires_at must be within 30 days from now."`), since that depends on when the
+  request is made, not on its shape.
+
+### Fixed
+- **Setting your availability status from the family tile keeps your note, and tells you when it fails.** Opening the dialog from your own row cleared the note field even when one was set, so saving silently erased it. "Until midnight" and "until tomorrow 8am" now target the household's time zone instead of the device's. A save or clear that is refused or fails now shows a message instead of looking like it worked.
+- **A quick-link save that finishes after you moved on no longer reopens the manager.** Saving a tile and then leaving the overview, opening another dialog or closing the form before the answer came opened the manager again on top of whatever you were doing. The overview still updates with the saved tile.
+- **Deleting a cared-for member also removes the prevention reminders their caregivers inherited.** The inherited reminder lost its link to that member and looked like the caregiver's own, pointing at a deleted record; until the next minute's sync it could show up in the caregiver's bell without a title. It now goes together with the account.
+- **Two API error messages are English like all others.** A weekly meal whose repeat end lies before its date was refused with a German sentence, and an invalid color on a calendar subscription named the field "Farbe". Both now answer in English (`repeat_until must not be before date.`, `color must be a valid HEX color (#RRGGBB).`); the lint rule GERMAN-TEXT that found them now has no exception left.
+- **Linking Home Assistant no longer brings back a session that was just signed out.** When "Sign out other devices", a password change or a deactivation ended the session while the link was starting, saving the link step wrote the ended session back. Home Assistant now runs the same check right before saving as the OIDC link, through one shared step for both.
+- **Completing a recurring task carries its reminder over to the next occurrence.** The next task got its title, due date, tags and subtasks, but no reminder, so "15 minutes before" had to be set again after every completion. The reminder keeps its distance to the due time in the household time zone, also across a daylight saving change. Thanks to @orshih6 for the fix (#2971).
+- **The wall on a paired display shows waste pickups, expiring pantry items and a housekeeper
+  who is in** (#2753). Since #1903 the dashboard delivers them to the
+  display, but its wall dropped the rows: a display inherits a locked widget from every module
+  it cannot open, and the wall still checked the widget right for these sources. On a display
+  the wall now lets them through, as it already did for the module right. A module switched
+  off for the household stays off, and the display's normal overview is unchanged. Thanks to @duntik for the fix.
+- **Backup rotation deletes old WebDAV backups on servers with a base path.** With a WebDAV
+  address that has a path of its own (Nextcloud, for example `.../remote.php/dav/files/<user>/`),
+  rotation resolved each old backup against the wrong address: the server answered 404, the
+  backup stayed, and the rotation still counted it as removed. Old backups are now deleted at
+  their real address, a backup name with a space works whether the server lists it with a path
+  or a full URL, and only a successful answer counts as rotated; a backup that is already gone
+  is logged as a warning. Thanks to @orshih6 for the fix (#2929).
+- **A task reminder without a lead time says so, at the lead time.** With the reminder switched on
+  and "None" chosen as lead time, saving the task said "Set a due date to enable task reminders.",
+  even when a date was set, and the line stood at the bottom of the dialog. The message now names
+  the missing lead time and stands under that field, which the dialog moves to. Thanks to @chris-david-scholz for the fix (#2705).
+- **Testing a notification channel whose host name resolves into your LAN says which switch
+  allows it** (#2837). A webhook, Gotify or ntfy channel with a public-looking name that your
+  DNS resolves to a private address (such as `192.168.x.x`) is saved, but its test was answered
+  with a 500 `"Internal server error."` and an "Unhandled error" in the log, and the settings
+  page said only that the channel could not be updated. The test now answers 400 with
+  `reason: notifications_private_network` and the sentence the save already gave for an IP
+  literal, which names `NOTIFICATION_ALLOW_PRIVATE_NETWORK=true`; the channel's `lastError`
+  says the same. The save carries the reason too, and the page shows both in your language.
+  Nothing changes about what is allowed: private targets still need the switch. Thanks to @duntik for the fix.
+- **Notifications show the Yuvomi mark in the Android status bar, not a white square.** Android
+  keeps only the shape of a notification's badge and paints it in one colour, and the badge was the
+  coloured app icon, so the status bar showed its tile as a plain white square. The badge is now
+  its own picture, `badge-96.png`: the three circles of the mark, white on transparent. The
+  notification itself keeps the coloured icon. Thanks to @chris-david-scholz for the fix (#2979).
+- **CalDAV: a calendar address that points at one calendar is honoured.** Point an account's
+  CalDAV address directly at a specific calendar collection - a public or shared calendar
+  outside your own folder, for example `.../dav/calendars/public/FamilyCalendar/` on
+  Grommunio or Nextcloud - and the account now lists, reads and writes that calendar.
+  Before, synchronization followed the sign-in discovery to the user's own root folder and
+  silently used that instead: the configured calendar never appeared in the selection, and
+  one that was selected was switched off as if it had vanished. Thanks to @CloudCorpRecords for the fix (#2529).
+- **A done or archived task no longer reminds.** Ticking a task off or archiving it did not stop
+  its reminders: the toast and the bell in the app (`GET /reminders/pending`) and the push
+  notification and channel delivery still sent them, while the notifications the apps schedule
+  ahead of time (`GET /reminders/upcoming`) already left such tasks out. All three now do. A
+  reminder that came due while the task was done or archived counts as missed: reopening the task
+  later does not send it. A reminder that is not due yet comes back when the task is reopened
+  before its time. Thanks to @chris-david-scholz for the fix (#2721).
+- **Two API routes check their gates before the request schema, like all others.** During a
+  restore, `GET /api/v1/subscriptions` with a query the schema refuses answered 400 instead of
+  503, and `DELETE /api/v1/auth/passkeys/:id` with a malformed id told a session without a fresh
+  identity proof 400 instead of 403 `passkey_reauth_required`. Both now refuse at the gate first
+  (#3028, #3025).
+- **The status bar no longer shows a blurred strip beside the Dynamic Island on iOS 26 (PWA).**
+  It now has a solid background instead of the translucent one iOS 26's Liquid Glass material
+  turned into a frosted smear around the pill, in the colour of the current light or dark theme.
+  The installed app now ends exactly at the bottom edge with this status bar, so the tab bar is
+  fully visible without scrolling. Thanks to @nomi25home for the fix. (#2390)
+
 ## [2.97.0] - 2026-11-30
 
 ### Added

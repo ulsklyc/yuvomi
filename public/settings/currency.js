@@ -1,5 +1,5 @@
 import { getLocale } from '/i18n.js';
-import { CURRENCY_CODES } from '/utils/currency-codes.js';
+import { CURRENCY_CODES } from '/shared/currency-codes.js';
 
 export async function persistCurrencySelection(select, previousCurrency, save) {
   select.disabled = true;

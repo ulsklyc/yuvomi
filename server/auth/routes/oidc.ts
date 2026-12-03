@@ -43,6 +43,38 @@ type Middleware = (req: any, res: any, next: (err?: unknown) => void) => void;
 type TargetRouter = any;
 
 /**
+ * Legt den Lauf in der Sitzung ab und speichert sie - der EINE Weg dorthin fuer
+ * beide Anbieter. Die Starts rechnen vorher im await (PKCE); eine zweite
+ * Fassung dieses Schritts haette die Pruefung unten schon einmal verloren
+ * (der Home-Assistant-Start, #3006).
+ *
+ * Ein angemeldeter Lauf (Verknuepfen) speichert die GANZE Sitzung zurueck,
+ * und `set()` ist ein INSERT OR REPLACE (#2626): wurde sie waehrend der
+ * awaits widerrufen ("Auf anderen Geraeten abmelden", Passwortwechsel,
+ * Deaktivieren), legte das Speichern die geloeschte Zeile neu an. Gefragt
+ * wird nach dem letzten await im selben synchronen Schritt wie das Ablegen;
+ * die Absage ist die 401 von requireAuth, und die Sitzung bleibt unberuehrt
+ * (kein Speichern).
+ */
+async function saveFlowState(req: any, flow: { linkUserId?: number } & Record<string, unknown>): Promise<void> {
+  if (flow.linkUserId) {
+    const sessionNow = db.get()
+      .prepare('SELECT 1 FROM sessions WHERE sid = ? AND expired_at > ?')
+      .get(req.sessionID, Date.now());
+    const refusedNow = sessionNow
+      ? gateRefusalNow(db.get(), req)
+      : (r: any) => sendNotAuthenticated(r);
+    if (refusedNow) throw new RefusedNowError(refusedNow);
+  }
+
+  req.session.oidc = flow;
+
+  await new Promise<void>((resolve, reject) =>
+    req.session.save((err: unknown) => (err ? reject(err) : resolve()))
+  );
+}
+
+/**
  * Legt state/nonce/PKCE in der Session ab und baut die Authorization-URL.
  * Geteilt von der Anmeldung und dem Verknüpfen (#832) - zwei Fassungen wären
  * zwei Gelegenheiten, einen der Schutzwerte zu vergessen.
@@ -62,27 +94,7 @@ async function beginOidcFlow(req: any, config: any, extra: { linkUserId?: number
   // wiederholen (RFC 6749, 4.1.3) und leitet ihn deshalb nicht neu her (#1768).
   const redirectUri = process.env.OIDC_REDIRECT_URI;
 
-  // Ein angemeldeter Lauf (Verknuepfen) speichert die GANZE Sitzung zurueck,
-  // und `set()` ist ein INSERT OR REPLACE (#2626): wurde sie waehrend der
-  // awaits widerrufen ("Auf anderen Geraeten abmelden", Passwortwechsel,
-  // Deaktivieren), legte das Speichern die geloeschte Zeile neu an. Gefragt
-  // wird im selben synchronen Schritt wie das Speichern; die Absage ist die
-  // 401 von requireAuth, und die Sitzung bleibt unberuehrt (kein Speichern).
-  if ((extra as { linkUserId?: number }).linkUserId) {
-    const sessionNow = db.get()
-      .prepare('SELECT 1 FROM sessions WHERE sid = ? AND expired_at > ?')
-      .get(req.sessionID, Date.now());
-    const refusedNow = sessionNow
-      ? gateRefusalNow(db.get(), req)
-      : (r: any) => sendNotAuthenticated(r);
-    if (refusedNow) throw new RefusedNowError(refusedNow);
-  }
-
-  req.session.oidc = { state, nonce, codeVerifier, redirectUri, ...extra };
-
-  await new Promise<void>((resolve, reject) =>
-    req.session.save((err: unknown) => (err ? reject(err) : resolve()))
-  );
+  await saveFlowState(req, { state, nonce, codeVerifier, redirectUri, ...extra });
 
   return oidcClient.buildAuthorizationUrl(config, {
     redirect_uri:          redirectUri as string,
@@ -107,11 +119,7 @@ async function beginHomeAssistantFlow(req: any, config: import('../../services/h
   const codeChallenge = await oidcClient.calculatePKCECodeChallenge(codeVerifier);
   const redirectUri   = config.redirectUri;
 
-  req.session.oidc = { state, codeVerifier, redirectUri, provider: 'homeassistant', ...extra };
-
-  await new Promise<void>((resolve, reject) =>
-    req.session.save((err: unknown) => (err ? reject(err) : resolve()))
-  );
+  await saveFlowState(req, { state, codeVerifier, redirectUri, provider: 'homeassistant', ...extra });
 
   return buildHomeAssistantAuthorizationUrl(config, { redirectUri, state, codeChallenge });
 }

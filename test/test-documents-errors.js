@@ -1,6 +1,6 @@
 /**
  * Tests: die Fehler der Dokumente (#1909)
- * Module: server/routes/documents.js, server/routes/dms.js (link, push),
+ * Module: server/routes/documents/, server/routes/dms.js (link, push),
  *         public/pages/documents.js, public/utils/document-folder-delete.js
  *
  * Der Server nennt den Fall (`reason`), die Seite sagt den Satz der App - nie
@@ -48,7 +48,7 @@ globalThis.window.matchMedia = globalThis.window.matchMedia
   ?? (() => ({ matches: false, addEventListener() {}, removeEventListener() {} }));
 
 const { MIGRATIONS, get, _setTestDatabase } = await import('../server/db.js');
-const { default: documentsRouter, _setStageUploadForTest } = await import('../server/routes/documents.js');
+const { default: documentsRouter, _setStageUploadForTest } = await import('../server/routes/documents/index.ts');
 const { defaultEmptyBody } = await import('../server/middleware/empty-body.js');
 const { createErrorHandler } = await import('../server/middleware/error-handler.js');
 const { stageDocumentUpload } = await import('../server/services/document-storage.js');
@@ -165,8 +165,8 @@ test('Server: der Zielordner verschwindet WAEHREND des Hochladens - 400 mit dem 
   const files = () => readdirSync(storageRoot, { recursive: true }).filter((name) => String(name).endsWith('.pdf'));
   process.env.DOCUMENT_STORAGE_LOCAL_ENABLED = 'true';
   const before = files().length;
-  _setStageUploadForTest(async (args) => {
-    const staged = await stageDocumentUpload(args);
+  _setStageUploadForTest(async (/** @type {unknown} */ _db, args) => {
+    const staged = await stageDocumentUpload(_db, args);
     db.prepare('DELETE FROM family_document_folders WHERE id = ?').run(target);
     return staged;
   });
@@ -198,8 +198,8 @@ test('Server: eine freigegebene Person faellt WAEHREND des Hochladens aus dem Ha
   const before = files().length;
   /** @type {any} */
   let answer;
-  _setStageUploadForTest(async (/** @type {any} */ args) => {
-    const staged = await stageDocumentUpload(args);
+  _setStageUploadForTest(async (/** @type {unknown} */ _db, /** @type {any} */ args) => {
+    const staged = await stageDocumentUpload(_db, args);
     assert.equal(removeUser(db, member).outcome, 'deactivated');
     return staged;
   });
@@ -236,8 +236,8 @@ test('Server: die Person, um die es geht, faellt WAEHREND des Hochladens aus dem
   const before = files().length;
   /** @type {any} */
   let answer;
-  _setStageUploadForTest(async (/** @type {any} */ args) => {
-    const staged = await stageDocumentUpload(args);
+  _setStageUploadForTest(async (/** @type {unknown} */ _db, /** @type {any} */ args) => {
+    const staged = await stageDocumentUpload(_db, args);
     assert.equal(removeUser(db, member).outcome, 'deactivated');
     return staged;
   });
@@ -266,8 +266,8 @@ test('Server: das Schreibrecht an Dokumenten faellt WAEHREND des Hochladens weg 
   const before = files().length;
   /** @type {any} */
   let answer;
-  _setStageUploadForTest(async (/** @type {any} */ args) => {
-    const staged = await stageDocumentUpload(args);
+  _setStageUploadForTest(async (/** @type {unknown} */ _db, /** @type {any} */ args) => {
+    const staged = await stageDocumentUpload(_db, args);
     db.prepare("UPDATE users SET role = 'member' WHERE id = ?").run(admin);
     db.prepare(`INSERT INTO access_permissions (subject_type, subject_id, resource_type, resource_key, access)
       VALUES ('user', ?, 'module', 'documents', 'read')`).run(String(admin));
@@ -293,8 +293,8 @@ test('Server: das eigene Konto wird WAEHREND des Hochladens deaktiviert - die 40
   const before = files().length;
   /** @type {any} */
   let answer;
-  _setStageUploadForTest(async (/** @type {any} */ args) => {
-    const staged = await stageDocumentUpload(args);
+  _setStageUploadForTest(async (/** @type {unknown} */ _db, /** @type {any} */ args) => {
+    const staged = await stageDocumentUpload(_db, args);
     db.prepare("UPDATE users SET deactivated_at = '2059-01-01T00:00:00Z' WHERE id = ?").run(admin);
     return staged;
   });

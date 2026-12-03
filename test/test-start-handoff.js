@@ -17,6 +17,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createStartHandoff } from '../public/utils/start-handoff.js';
 import { isPrecachedSource } from './dist-build.js';
+import { overviewBuildSource } from './page-files.js';
 
 const read = (rel) => readFileSync(new URL(rel, import.meta.url), 'utf8');
 
@@ -185,8 +186,8 @@ test('syncPreferencesOnce runs its three requests side by side and navigate wait
 });
 
 test('the dashboard takes the preferences of the start instead of asking again', () => {
-  const dashboard = read('../public/pages/dashboard.js');
-  assert.match(dashboard, /\(window\.yuvomi\?\.takeStartPreferences\?\.\(\) \?\? api\.get\('\/preferences'\)\)\.catch/);
+  const dashboard = overviewBuildSource();
+  assert.match(dashboard, /\(takeStartPreferences\(\) \?\? api\.get\('\/preferences'\)\)\.catch/);
   assert.match(read('../public/router.js'), /takeStartPreferences: \(\) => startHandoff\.takePreferences\(\),/);
 });
 

@@ -2,7 +2,7 @@
  * Module: the value lists of the task input (#2810, group 11a)
  * Purpose: ONE source for what a task request may carry, read by the sides
  *          that must not drift apart: the task routes
- *          (server/routes/tasks.js), the rotation service
+ *          (server/routes/tasks/), the rotation service
  *          (server/services/task-rotation.js), the MCP tools
  *          (server/mcp/tools.js), the settings values
  *          (server/settings/values.ts, the bound of `tasks_default_points`)

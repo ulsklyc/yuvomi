@@ -46,8 +46,8 @@ import { startWasteSourceScheduler } from './services/waste-source-scheduler.js'
 import { emailService } from './services/email.js';
 import { passwordLoginWarning, OIDC_PASSWORD_SENTINEL } from './services/oidc.js';
 import dashboardRouter from './routes/dashboard.js';
-import tasksRouter from './routes/tasks.js';
-import shoppingRouter from './routes/shopping.js';
+import tasksRouter from './routes/tasks/index.ts';
+import shoppingRouter from './routes/shopping/index.ts';
 import mealsRouter from './routes/meals.js';
 import recipesRouter from './routes/recipes.js';
 import pantryRouter from './routes/pantry.js';
@@ -61,18 +61,19 @@ import cardavRouter from './routes/cardav.js';
 import birthdaysRouter from './routes/birthdays.js';
 import budgetRouter from './routes/budget.js';
 import subscriptionsRouter from './routes/subscriptions.js';
-import documentsRouter from './routes/documents.js';
+import documentsRouter from './routes/documents/index.ts';
 import googleDriveStorageRouter from './routes/document-storage-google-drive.js';
 import { checkLocalStorageMount } from './services/document-storage.js';
 import dmsRouter from './routes/dms.js';
 import recipeProvidersRouter from './routes/recipe-providers.js';
-import splitExpensesRouter from './routes/split-expenses.js';
+import splitExpensesRouter from './routes/split-expenses/index.ts';
 import weatherRouter from './routes/weather.js';
 import preferencesRouter from './routes/preferences.js';
 import screensaverRouter from './routes/screensaver.js';
 import remindersRouter from './routes/reminders.js';
 import searchRouter from './routes/search.js';
 import familyRouter from './routes/family.js';
+import availabilityRouter from './routes/availability.js';
 import personAvatarsRouter from './routes/people.js';
 import { isPersonAvatarRead, inlineAvatarUrls } from './services/person-avatar.js';
 // ZWEI IMPORTZEILEN FUER EINE DATEI, ABSICHTLICH. `test:openapi-coverage`
@@ -90,7 +91,7 @@ import { splitGuestMayReach } from './split-guest-scope.js';
 import { actorFromRequest } from './authorize/index.ts';
 import { DISPLAY_PASSWORD_SENTINEL } from './services/display-accounts.js';
 import backupRouter from './routes/backup.js';
-import housekeepingRouter from './routes/housekeeping.js';
+import housekeepingRouter from './routes/housekeeping/index.ts';
 import wasteRouter from './routes/waste/index.js';
 import modulesRouter from './routes/modules.js';
 import { listModules } from './services/modules.js';
@@ -327,7 +328,7 @@ app.get('/sw.js', (_req, res) => {
 });
 
 // Die gebaute App (Phase 1a, Abschnitt D). public/ bleibt Quelle - und Code,
-// den der Server selbst importiert (public/utils/, public/locales/).
+// den der Server selbst importiert (public/shared/, public/locales/).
 // Unter `npm run dev` gibt es kein dist/ (oder ein altes): Vite liefert dann
 // das Frontend, und hier fragt jeder Abruf eine Datei, die es nicht gibt, ab -
 // beide Wege unten reichen ihn weiter, die Shell-Route antwortet mit dem Hinweis.
@@ -463,7 +464,7 @@ function buildVersionPayload(includeVersion = false) {
       .get(OIDC_PASSWORD_SENTINEL, DISPLAY_PASSWORD_SENTINEL);
     passwordResetEnabled = isPasswordLoginEnabled()
       && hasResettable
-      && emailService.isConfigured()
+      && emailService.isConfigured(db.get())
       && Boolean(String(process.env.BASE_URL || '').trim());
   } catch {
     passwordResetEnabled = false;
@@ -578,7 +579,7 @@ app.use('/api/v1', trackAdmittedWrite);
 // System-Metadaten: authentifiziert, aber bewusst vor Guest-/Token-Scope-Gates
 // wie /version behandelt. Keine Haushaltsdaten, nur upstream Release Notes.
 app.use('/api/v1/changelog', changelogRouter);
-app.use('/api/v1', (req, res, next) => {
+app.use('/api/v1', function splitGuestGate(req, res, next) {
   try {
     // Die Art des Akteurs entscheidet (server/authorize/, Phase 2 B1): `guest`
     // heisst Gast-Abfrage ja oder fehlgeschlagen, gleich was die Display-Seite
@@ -608,7 +609,7 @@ app.use('/api/v1', (req, res, next) => {
 // Display gibt es einen zweiten Träger, und die Methode zu prüfen hieße, ihn
 // hier durchzulassen. Für Sessions ändert sich nichts: sie tragen
 // `authScopes === null` und steigen in derselben Zeile aus wie vorher.
-app.use('/api/v1', (req, res, next) => {
+app.use('/api/v1', function tokenScopeGate(req, res, next) {
   if (req.authScopes == null) return next();
   // DAS PROFILBILD EINER PERSON IST KEIN MODUL (routes/people.js). Ein Display
   // bekommt seine Adresse in den Zeilen, die es lesen darf (Aufgaben, Termine,
@@ -643,7 +644,7 @@ app.use('/api/v1', (req, res, next) => {
 // gesperrt, jeder unbekannte Pfad (/auth, /preferences, /settings-Daten …) bleibt
 // erreichbar, damit die App bedienbar bleibt. Admins haben sessionModuleAccess
 // === null (Bypass), ebenso unbeschränkte Mitglieder (Fast-Path).
-app.use('/api/v1', (req, res, next) => {
+app.use('/api/v1', function moduleAccessGate(req, res, next) {
   // Die Regel selbst steht in server/authorize/modules.ts — dieselbe Funktion prüft den
   // MCP-Endpoint (#823), damit beide Oberflächen nicht auseinanderlaufen.
   //
@@ -710,7 +711,7 @@ app.use('/api/v1', idempotencyMiddleware);
 // HINTER der Idempotenz: so speichert sie die Antwort, die das Token bekam,
 // und eine Wiederholung gibt genau diese zurueck - davor setzte sie beim
 // Wiederholen das Bild von jetzt ein (Codex-Review zu #2056).
-app.use('/api/v1', (req, res, next) => {
+app.use('/api/v1', function inlineAvatarsForTokens(req, res, next) {
   if (req.authMethod !== 'api_token') return next();
   const json = res.json.bind(res);
   const lookup = (id) => db.get().prepare('SELECT avatar_data FROM users WHERE id = ?').get(id)?.avatar_data ?? null;
@@ -745,6 +746,7 @@ app.use('/api/v1/screensaver', screensaverRouter);
 app.use('/api/v1/reminders', remindersRouter);
 app.use('/api/v1/search', searchRouter);
 app.use('/api/v1/family', familyRouter);
+app.use('/api/v1/availability', availabilityRouter);
 app.use('/api/v1/people', personAvatarsRouter);
 // Die Personenliste fuer den Picker eines Tabletts (#1209) haengt VOR dem
 // Administrator-Router: der traegt `requireAdmin` auf dem ganzen Router, und ein
@@ -882,7 +884,7 @@ async function runSync() {
 // schon die erste Liste das Modul wieder kennt. Wirft nie.
 await recoverInterruptedInstalls();
 try {
-  await listModules({ admin: true });
+  await listModules(db.get(), { admin: true });
 } catch (err) {
   log.warn('Initial module registry scan failed:', err.message);
 }

@@ -789,8 +789,8 @@ test('eventWhenText: mehrtägiges Zeit-Event nennt Enddatum und Enduhrzeit', () 
 // EINTAEGIGE Termin; eine Spanne behaelt die Fassung von eventWhenText.
 // (`test()` dieser Datei wartet nicht - die Importe stehen deshalb davor.)
 const { dayHeading, dayHeadingLabel } = await import('/utils/day-label.js');
-const { todayKey: headToday } = await import('/utils/timezone.js');
-const { addLocalDays: headAddDays } = await import('/utils/date.js');
+const { todayKey: headToday } = await import('/shared/timezone.js');
+const { addLocalDays: headAddDays } = await import('/shared/date.js');
 test('eventWhenRelative: der eintägige Termin nennt den Tag in Worten, die Spanne bleibt absolut', () => {
   const { eventWhenRelative, eventDetailHead, agendaDayHeadHtml } = calendarHelpers;
   const addLocalDays = headAddDays;
@@ -2811,7 +2811,7 @@ test('Tagesansicht: die Seitenspalte gibt es erst ab der Split-Schwelle der Modu
 // Vorher nagelte das npm-Skript `TZ=Europe/Berlin` fuer die GANZE Suite fest.
 // Der Pin trug den einen Fall, der ihn braucht, deckte aber jede kuenftige
 // Zonenabhaengigkeit der uebrigen Tests dieser Datei mit zu.
-const { setDisplayTimeZone, displayTimeZone } = await import('/utils/timezone.js');
+const { setDisplayTimeZone, displayTimeZone } = await import('/shared/timezone.js');
 
 function withDisplayTimeZone(zone, fn) {
   const zuvor = displayTimeZone();

@@ -207,9 +207,8 @@ function updateAccount(accountId, { name, autoSyncCalendarId, ownerUserId } = {}
         throw new Error('Unknown owner user id.');
       }
       // Neu nur Haushaltsmitglieder (#1207); der gespeicherte Owner bleibt gueltig.
-      const strangers = newNonMembers([userId], {
+      const strangers = newNonMembers(conn, [userId], {
         stored: account.owner_user_id == null ? [] : [account.owner_user_id],
-        db: conn,
       });
       if (strangers.length) {
         const rejected = new Error(nonMemberMessage(strangers));
@@ -585,7 +584,7 @@ function rruleToGraphRecurrence(rrule, startDate, tz = outlookTimeZone()) {
 }
 
 // Yuvomi speichert inklusive Ganztags-Enden; Graph verlangt exklusiv
-// (Mitternacht-zu-Mitternacht) — +1 Tag (Muster google-calendar.js).
+// (Mitternacht-zu-Mitternacht) - +1 Tag (Muster google-calendar/fields.js).
 function allDayEndToExclusive(dateStr) {
   if (!dateStr) return null;
   const d = new Date(dateStr + 'T00:00:00Z');

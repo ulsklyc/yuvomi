@@ -58,7 +58,7 @@ import {
   currencyShortLabel,
   persistCurrencySelection,
 } from '../public/settings/currency.js';
-import { CURRENCY_CODES } from '../public/utils/currency-codes.js';
+import { CURRENCY_CODES } from '../public/shared/currency-codes.js';
 import {
   hasValidWeatherCoords,
   isConnectedWeatherControl,
@@ -656,8 +656,11 @@ test('verschobene Blatt-Pfade landen am neuen Ort statt beim Fallback', () => {
   assert.equal(currentSettingsPath('/settings/modules/documents'), '/settings/modules/documents');
   assert.equal(currentSettingsPath('/settings/unbekannt'), '/settings/unbekannt');
   assert.equal(movedSettingsUrl('/settings/documents/dms'), '/settings/modules/documents?section=documents-dms');
-  // Rollen-Gate greift auch ueber den alten Pfad.
-  assert.equal(findSettingsLeaf('/settings/documents/storage', member), null);
+  // The old Documents bookmark now reaches the personal-token section,
+  // while household storage and DMS administration remain hidden.
+  const leaf = findSettingsLeaf('/settings/documents/storage', member);
+  assert.equal(leaf?.id, 'module-documents');
+  assert.deepEqual(settingsSheetSections(leaf, member).map((entry) => entry.id), ['documents-live-folders']);
 });
 
 test('das aufgelöste Übersicht-Blatt landet beim Haushalts-Wetter', () => {
@@ -2126,12 +2129,12 @@ test('Budget persistence restores the previous currency on failure', async () =>
 // Die Waehrungsliste lebte in vier woertlichen Kopien (Einstellungen, Abos,
 // Preferences-Route, Geteilte Ausgaben); zwei Guards hielten sie per Regex
 // ueber den Quelltext deckungsgleich. Seit #841 gibt es sie einmal, in
-// public/utils/currency-codes.js. Der Guard prueft deshalb nicht mehr die
+// public/shared/currency-codes.js. Der Guard prueft deshalb nicht mehr die
 // Gleichheit von Kopien, sondern DASS ES KEINE ZWEITE LISTE GIBT - eine Regel
 // ueber alle Dateien statt einer Aufzaehlung der drei, die man damals kannte.
 test('the currency list exists exactly once in the repo', async () => {
   const ROOT = new URL('../', import.meta.url);
-  const SHARED = 'public/utils/currency-codes.js';
+  const SHARED = 'public/shared/currency-codes.js';
   const files = [];
   const walk = async (dir) => {
     for (const entry of await readdir(new URL(dir, ROOT), { withFileTypes: true })) {
@@ -2372,8 +2375,11 @@ test('der Sitzungs-Teardown vergisst jeden per-Nutzer-Zustand, den die Navigatio
   // und ruft die Funktion, die ihm der Router mitgibt (test:session-expiry misst ihn).
   assert.match(source, /createNavigate\(routerState, \{[^}]*\bforgetSessionState\b[^}]*\}\)/,
     'der Sitzungsablauf raeumt nicht auf');
-  assert.match(source, /clearSession: \(\) => \{\s*forgetSessionState\(\)/,
+  // Seit B2 (Phase 4) registriert der Router die benannte Funktion bei public/shell/navigation.ts.
+  assert.match(source, /function clearClientSession\(\) \{\s*forgetSessionState\(\)/,
     'der bewusste Logout raeumt nicht ueber dieselbe Funktion auf');
+  assert.match(source, /registerNavigation\(\{[\s\S]*?\bclearSession: clearClientSession,/,
+    'die Shell bekommt den Logout nicht ueber diese Funktion');
 });
 
 test('der Haushalts-Schalter nimmt sich zurueck, wenn das Speichern scheitert', async () => {
@@ -3094,7 +3100,7 @@ test('S2: der Controller leitet Alt-Adressen samt Abschnitt und Parametern um', 
   // Die Blaetter selbst verlinken intern auf die neuen Orte, nicht ueber die Umleitung.
   const pages = await readdir(new URL('../public/settings/pages/', import.meta.url));
   const stale = [];
-  for (const file of pages.filter((name) => name.endsWith('.js'))) {
+  for (const file of pages.filter((name) => /\.(js|ts)$/.test(name))) {
     const text = await readFile(new URL(`../public/settings/pages/${file}`, import.meta.url), 'utf8');
     for (const path of RENAMED_SETTINGS_SOURCE_PATHS) {
       if (text.includes(`'${path}'`) || text.includes(`"${path}"`)) stale.push(`${file}: ${path}`);
@@ -3274,7 +3280,7 @@ test('S1: ein Modul geht nur in Aktive Module an und aus - die Modulblaetter zei
     }
     return text;
   };
-  const pages = (await readdir(new URL('../public/settings/pages/', import.meta.url))).filter((name) => name.endsWith('.js'));
+  const pages = (await readdir(new URL('../public/settings/pages/', import.meta.url))).filter((name) => /\.(js|ts)$/.test(name));
   const writers = [];
   for (const file of pages) {
     const text = strip(await readFile(new URL(`../public/settings/pages/${file}`, import.meta.url), 'utf8'));
@@ -5078,15 +5084,17 @@ test('#1909: die Karte eines Rezeptdienstes sagt die Ursache des letzten Fehlsch
   }
 });
 
-// Dieselbe Regel fuer die Konten der Synchronisation, die Kalender-Abos und
-// die Schnellzugriffe der Uebersicht (#1997). Gefahren wird je Weg der echte
+// Dieselbe Regel fuer die Konten der Synchronisation und die Kalender-Abos
+// (#1997). Die Schnellzugriffe der Uebersicht stehen seit Phase 3, P2 in der
+// Browser-Suite (lit-html braucht ein echtes DOM): test:quick-links-browser,
+// "late answer: a save answering after ... took the form away ..." und
+// "late answer: a save finishing after a route change ...". Gefahren wird je Weg der echte
 // Submit- oder Klick-Handler an einem Attrappen-Panel, in dem jedes Element
 // jeden Aufruf schluckt; die schreibende Anfrage wechselt den Kontext.
-test('#1997: Synchronisation, Kalender-Abo und Schnellzugriff schliessen nur mit dem Kontext von VOR der Anfrage', async () => {
+test('#1997: Synchronisation und Kalender-Abo schliessen nur mit dem Kontext von VOR der Anfrage', async () => {
   const { __test: syncCalendar } = await import('../public/settings/pages/sync-calendar.js');
   const { __test: syncContacts } = await import('../public/settings/pages/sync-contacts.js');
   const { __test: icsSubs } = await import('../public/settings/pages/personal-calendar-subscriptions.js');
-  const { __test: quickLinks } = await import('../public/components/quick-links-manager.js');
   const vorher = { window: globalThis.window, document: globalThis.document };
   const toasts = [];
   globalThis.window = { ...(vorher.window ?? {}), yuvomi: { showToast: (text, kind) => toasts.push([text, kind]) } };
@@ -5115,7 +5123,8 @@ test('#1997: Synchronisation, Kalender-Abo und Schnellzugriff schliessen nur mit
     const handlers = {};
     const els = {};
     const el = (sel) => { els[sel] ??= element(handlers, sel, werte); return els[sel]; };
-    opts.onSave({ querySelector: el, querySelectorAll: () => [], addEventListener() {} });
+    // Wie openModal(): das Panel und das Signal des Dialogs (Phase 3, E4).
+    opts.onSave({ querySelector: el, querySelectorAll: () => [], addEventListener() {} }, { signal: new AbortController().signal });
     return () => {
       const fn = handlers[ziel];
       assert.equal(typeof fn, 'function', `${ziel} ist verdrahtet`);
@@ -5132,8 +5141,6 @@ test('#1997: Synchronisation, Kalender-Abo und Schnellzugriff schliessen nur mit
     '#cardav-name': { value: 'Nextcloud' }, '#cardav-url': { value: 'https://dav.example' },
     '#cardav-username': { value: 'ada' }, '#cardav-password': { value: 'test-passwort' },
   };
-  const LINK = { id: 9, name: 'Wiki', url: 'https://wiki.example', color: null, visibility: 'all' };
-  const QUICK = { '#quick-link-name': { value: 'Wiki' }, '#quick-link-url': { value: 'https://wiki.example' }, '#quick-link-visibility': { value: 'all' } };
   const ABO = { id: 4, name: 'Feiertage', color: '#123456', shared: 0, default_assignee_user_id: null };
   const WEGE = [
     ['CalDAV-Konto anlegen', () => dialog(() => { syncCalendar.bindCalDAVAddButton(container, { role: 'admin' }); klicks.click(); }, '#caldav-add-form:submit', {
@@ -5145,8 +5152,6 @@ test('#1997: Synchronisation, Kalender-Abo und Schnellzugriff schliessen nur mit
     ['Kalender-Abo aendern', () => dialog(() => icsSubs.openIcsEditModal(container, ABO, [ABO], { id: 1 }), '#ics-edit-form:submit', {
       '#ics-edit-name': { value: 'Feiertage' }, '#ics-edit-color': { value: '#123456' },
     })],
-    ['Schnellzugriff anlegen', () => dialog(() => quickLinks.openQuickLinkForm(null, async () => {}), '#quick-link-save:click', QUICK)],
-    ['Schnellzugriff aendern', () => dialog(() => quickLinks.openQuickLinkForm(LINK, async () => {}), '#quick-link-save:click', QUICK)],
   ];
   try {
     for (const [name, vorbereiten] of WEGE) {
@@ -5896,4 +5901,16 @@ test('R24: die Mobil-Plaetze stehen als Optionszeilen in einem Traeger', async (
   assert.match(src, /<div class="row-carrier settings-group settings-mobile-nav-slots">/, 'ein Traeger fuer alle drei');
   const css = await readFile(new URL('../public/styles/settings.css', import.meta.url), 'utf8');
   assert.ok(![...eachRule(css)].some((r) => r.selector.trim() === '.settings-mobile-nav-slot'), 'keine eigene Karte je Platz');
+});
+
+
+test('Live-folder settings follow DMS administration and expose personal credentials to members', async () => {
+  const leaf = findSettingsLeaf('/settings/modules/documents', admin);
+  assert.deepEqual(settingsSheetSections(leaf, admin).map((entry) => entry.id),
+    ['documents-storage', 'documents-dms', 'documents-live-folders']);
+  assert.deepEqual(settingsSheetSections(leaf, member).map((entry) => entry.id), ['documents-live-folders']);
+  const source = await readFile(new URL('../public/settings/pages/documents-live-folders.js', import.meta.url), 'utf8');
+  assert.match(source, /type="password"/);
+  assert.match(source, /has_personal_token/);
+  assert.doesNotMatch(source, /value="\$\{account\.api_token/);
 });

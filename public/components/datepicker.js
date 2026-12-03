@@ -30,7 +30,7 @@ import {
 } from '/i18n.js';
 import { esc } from '/utils/html.js';
 import { overlayHost } from '/utils/overlay-host.js';
-import { todayKey, weekdayOrder, weekStartIndex, startOfLocalWeekKey, parseLocalDateKey } from '/utils/date.js';
+import { todayKey, weekdayOrder, weekStartIndex, startOfLocalWeekKey, parseLocalDateKey } from '/shared/date.js';
 import { swapContent } from '/utils/content-swap.js';
 import { holdUntilStyled, warmStyle } from '/utils/component-style.js';
 

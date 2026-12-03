@@ -249,8 +249,7 @@ test('device credentials, scoped tokens and paired displays cannot reach any pas
   const display = user();
   database.prepare("UPDATE users SET password_hash = '$display$' WHERE id = ?").run(display.id);
   database.prepare('INSERT INTO display_accounts (user_id, created_by) VALUES (?, ?)').run(display.id, person.id);
-  const pairingOptions = {db:database,label:null};
-  const paired = redeemPairingCode(issuePairingCode(display.id, person.id, pairingOptions).code, pairingOptions);
+  const paired = redeemPairingCode(database, issuePairingCode(database, display.id, person.id).code, { label: null });
   assert.ok(paired);
   const deviceToken = 'yuvomi_passkey_device_boundary';
   const scopedToken = 'yuvomi_passkey_scoped_boundary';
@@ -524,8 +523,8 @@ test('the four credential-recovery paths revoke planted passkeys and pending enr
       let response;
       if (action === 'password-change') response = await route('/me/password', 'PATCH', {current_password:password, new_password:'Replacement-password-123!'});
       if (action === 'password-reset') {
-        const resetOptions={db:database,now:Date.now};
-        const { token } = createPasswordResetService(resetOptions).createToken(person.id);
+        const resetOptions={now:Date.now};
+        const { token } = createPasswordResetService(resetOptions).createToken(database, person.id);
         response = await route('/reset-password', 'POST', {token, password:'Replacement-password-123!'});
       }
       if (action === 'admin-password') response = await route(`/users/${person.id}`, 'PATCH', {password:'Replacement-password-123!'});
@@ -601,6 +600,21 @@ test('enabling TOTP retains passkeys and challenges both password and passkey si
     assert.equal((await first.route('/me')).data.user.id,person.id);
     assert.ok((await first.call('/__test/proof')).data.mfaVerifiedAt);
   } finally {await first.close();await other.close();}
+});
+
+test('removing a passkey asks for the fresh proof before it reads the request: a malformed id without it is 403, not 400', async () => {
+  const { hashPassword }=await import('../server/utils/password.js');
+  const person=user(); const password='Remove-gate-order-password!'; await enroll(person);
+  database.prepare('UPDATE users SET password_hash=? WHERE id=?').run(await hashPassword(password),person.id);
+  const {route,close}=await httpFixture();
+  try {
+    await route('/login','POST',{username:person.username,password});
+    // TOTP enabled after the password sign-in: the session's proof is no longer enough.
+    database.prepare("INSERT INTO user_totp(user_id,secret,confirmed_at) VALUES (?,'JBSWY3DPEHPK3PXP','2026-01-01')").run(person.id);
+    const refused=await route('/passkeys/not-a-number','DELETE',{});
+    assert.equal(refused.status,403);
+    assert.equal(refused.data.reason,'passkey_reauth_required','the gates of the sibling routes come first, the schema after them');
+  } finally {await close();}
 });
 
 test('new passkeys need a fresh trusted MFA proof when TOTP became enabled after password sign-in', async () => {

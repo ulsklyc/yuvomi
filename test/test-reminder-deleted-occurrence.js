@@ -101,7 +101,7 @@ async function deliver(database) {
   await processDueNotifications({
     database,
     channelStore: createNotificationChannelStore({ db: database }),
-    pushService: { sendPushToUser: async (userId, payload) => { push.push({ userId, ...payload }); return 1; } },
+    pushService: { sendPushToUser: async (_db, userId, payload) => { push.push({ userId, ...payload }); return 1; } },
     providers: {},
     now: new Date(NOW),
   });

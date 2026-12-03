@@ -965,7 +965,7 @@ test('the calendar manager cases carry a reason and an English error text (#1909
 // #2303: die Farbe eines importierten Kalenders
 // --------------------------------------------------------
 
-/** Die Anzeigefarbe wie im Frontend (utils/event-color.js), ohne Personen. */
+/** Die Anzeigefarbe wie im Frontend (shared/event-color.js), ohne Personen. */
 function shownColor(event) {
   return event.color || event.cal_color || event.local_calendar_color || null;
 }
@@ -1094,7 +1094,7 @@ test('der Schritt zurueck auf einen Kalender ueberdeckt die Farbe einer zugewies
     ics: importIcs('person-2303'), color: standard.color, localCalendarId: standard.id, assigneeIds: [ADMIN.id],
   });
   assert.equal((await call('DELETE', `/calendars/${second.id}`)).status, 204);
-  // Die Rangfolge (utils/event-color.js): eigene Farbe vor Person vor Kalender.
+  // Die Rangfolge (shared/event-color.js): eigene Farbe vor Person vor Kalender.
   // Eine zurueckgeschriebene Eigenfarbe nahme der Person ihren Platz.
   assert.equal(db.prepare("SELECT color FROM calendar_events WHERE external_calendar_id = 'person-2303'").get().color, null);
 });

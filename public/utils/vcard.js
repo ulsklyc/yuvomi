@@ -3,10 +3,10 @@
  * Zweck: Reine, DOM-freie Extraktion von Kontaktdaten aus vCard-3.0/4.0-Text.
  *        Unterstuetzt Dateien mit mehreren Kontakten (Multi-Card) und das
  *        Geburtsdatum (BDAY -> contacts.birthday, ISO YYYY-MM-DD).
- * Abhaengigkeiten: public/utils/contact-name.js (rein, DOM-frei).
+ * Abhaengigkeiten: public/shared/contact-name.js (rein, DOM-frei).
  */
 
-import { composeDisplayName, normalizeNameParts } from './contact-name.js';
+import { composeDisplayName, normalizeNameParts } from '../shared/contact-name.js';
 
 /**
  * Entpackt vCard-Escapes (`\,` `\;` `\\` `\n`/`\N`) in EINEM Durchlauf.

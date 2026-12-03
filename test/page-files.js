@@ -1,0 +1,106 @@
+/**
+ * The source files of the pages, for suites that read every page (phase 4, B4, decision E1).
+ *
+ * A page is `public/pages/<module>.js` or, once cut, the folder `public/pages/<module>/` with
+ * `index.ts` as its one entry and private parts next to it. A suite that lists the directory
+ * with `readdirSync()` and keeps the `.js` files sees the flat pages only; a folder page would
+ * drop out of its guard without an error. `pageSourceFiles()` lists both forms, recursively,
+ * and test:page-folders keeps every suite on it.
+ */
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+export const PAGES_DIR = fileURLToPath(new URL('../public/pages/', import.meta.url));
+
+/**
+ * Every `.js` and `.ts` file under the pages directory, as a path relative to it with `/`
+ * separators (`budget.js`, `notes/index.ts`, `notes/grid.ts`), sorted. The result works with
+ * `new URL(file, pagesDirUrl)`, `join(PAGES_DIR, file)` and `../public/pages/${file}` alike.
+ * @param {string} [dir]
+ * @returns {string[]}
+ */
+export function pageSourceFiles(dir = PAGES_DIR) {
+  return readdirSync(dir, { recursive: true, encoding: 'utf8' })
+    .map((file) => file.split('\\').join('/'))
+    .filter((file) => /\.(js|ts)$/.test(file))
+    .sort();
+}
+
+/**
+ * The entry of each page: `<module>.js` at the top or `<module>/index.ts`, sorted. These are the
+ * files the router loads (`import.meta.glob` in public/router.js).
+ * @param {string} [dir]
+ * @returns {string[]}
+ */
+export function pageEntries(dir = PAGES_DIR) {
+  return pageSourceFiles(dir).filter((file) => /^[^/]+\.js$/.test(file) || /^[^/]+\/index\.ts$/.test(file));
+}
+
+/**
+ * The modules that stand in both forms, `<module>.js` and `<module>/index.ts`: the router would
+ * load one of the two by the route table and the other would be dead code that its guards still
+ * read. Sorted module names, empty when every module has one form.
+ * @param {string} [dir]
+ * @returns {string[]}
+ */
+export function pagesInBothForms(dir = PAGES_DIR) {
+  const entries = pageEntries(dir);
+  const flat = new Set(entries.filter((file) => !file.includes('/')).map((file) => file.slice(0, -'.js'.length)));
+  return entries.filter((file) => file.includes('/')).map((file) => file.split('/')[0]).filter((name) => flat.has(name)).sort();
+}
+
+/**
+ * The source of one page as one text: `<module>.js`, or every file of the folder
+ * `<module>/` joined in sorted order. Suites that read the page as text keep reading the
+ * whole page after it is cut into a folder (phase 4, C, step 2 of a page).
+ * @param {string} module
+ * @param {string} [dir]
+ * @returns {string}
+ */
+export function pageSource(module, dir = PAGES_DIR) {
+  const flat = join(dir, `${module}.js`);
+  if (existsSync(flat)) return readFileSync(flat, 'utf8');
+  return pageSourceFiles(join(dir, module)).map((file) => readFileSync(join(dir, module, file), 'utf8')).join('\n');
+}
+
+/**
+ * TRANSITIONAL: the overview as the suites that read render() knew it. The overview's own suites
+ * no longer read it (phase 4 C3); it stays for the spelling blocks of the suites whose fate falls
+ * with another file (detail-view, frontend-audit, household-zone-hint, motion, start-handoff,
+ * wall-timer, see test/text-reader-inventory.json) and goes with the last of them. render() now builds through a session object `ses`
+ * and feature modules under `dashboard/session/`; this view drops the `ses.` prefix and puts the
+ * build files first in build order and writes the installed functions as declarations again, so a reader that looks for `data.schedule = undefined;` or
+ * slices between two functions of the build still finds the code it checks.
+ * @returns {string}
+ */
+export function overviewBuildSource() {
+  const dir = join(PAGES_DIR, 'dashboard');
+  const first = ['index.ts', 'session/start.ts', 'session/slices.ts', 'session/config.ts', 'session/grid.ts', 'session/customize.ts', 'session/draw.ts', 'session/refresh.ts'];
+  const rest = pageSourceFiles(dir).filter((file) => !first.includes(file));
+  return [...first, ...rest].map((file) => {
+    const text = readFileSync(join(dir, file), 'utf8');
+    // An installed function ends in `  };`, a function in render() ended in `  }`.
+    return file.startsWith('session/') ? text.replace(/^ {2}\};$/gm, '  }') : text;
+  }).join('\n').replace(/\bses\./g, '')
+    // `f = async function f(` was `async function f(` inside render().
+    .replace(/^(\s*)([\w$]+) = (async )?function \2\(/gm, '$1$3function $2(')
+    // `{ user: user }` was the shorthand `{ user }`.
+    .replace(/\b([\w$]+): \1(?=[,\s}])/g, '$1');
+}
+
+/**
+ * The part of the overview's render() that runs before its first await. render() calls phase1()
+ * synchronously before it awaits phase2(); this returns phase1() as it reads in overviewBuildSource().
+ * Throws when that order changes, so a reader never measures the wrong slice.
+ */
+export function overviewSyncPart() {
+  const src = overviewBuildSource();
+  const render = src.slice(src.indexOf('export async function render('));
+  const call = render.indexOf('phase1(ses)');
+  if (call < 0 || call > render.indexOf('await ')) throw new Error('render() no longer calls phase1() before its first await');
+  const start = src.indexOf('export function phase1(');
+  const part = src.slice(start, src.indexOf('export async function phase2(', start));
+  if (start < 0 || part.includes('await ')) throw new Error('phase1() is missing or awaits');
+  return part;
+}

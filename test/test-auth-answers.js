@@ -152,7 +152,7 @@ let loseAccept = false;
 let mailMode = 'off';
 const inviteRouter = express.Router();
 auth.buildInviteRoutes(inviteRouter, {
-  inviteService: { ...inviteService, markAccepted: (/** @type {string} */ token, /** @type {number} */ userId) => (loseAccept ? 0 : inviteService.markAccepted(token, userId)) },
+  inviteService: { ...inviteService, markAccepted: (/** @type {any} */ db, /** @type {string} */ token, /** @type {number} */ userId) => (loseAccept ? 0 : inviteService.markAccepted(db, token, userId)) },
   emailService: /** @type {any} */ ({
     isConfigured: () => mailMode !== 'off',
     sendMail: async () => { if (mailMode !== 'ok') throw new Error('no mail in this suite'); },
@@ -487,12 +487,12 @@ const STEPS = [
   ['forgot list', 'POST', '/forgot-password', { identifier: ['gmem'] }],
   ['forgot missing', 'POST', '/forgot-password', {}],
   () => {
-    kept.resetMem = passwordResetService.createToken(kept.mem).token;
-    kept.resetGone = passwordResetService.createToken(kept.gone).token;
-    kept.resetSso = passwordResetService.createToken(kept.sso).token;
+    kept.resetMem = passwordResetService.createToken(database(), kept.mem).token;
+    kept.resetGone = passwordResetService.createToken(database(), kept.gone).token;
+    kept.resetSso = passwordResetService.createToken(database(), kept.sso).token;
     // An expired one: issued two hours ago.
     mock.timers.setTime(Date.now() - 2 * 60 * 60 * 1000);
-    kept.resetOld = passwordResetService.createToken(kept.twofa).token;
+    kept.resetOld = passwordResetService.createToken(database(), kept.twofa).token;
     mock.timers.setTime(Date.now() + 2 * 60 * 60 * 1000);
   },
   ['check valid', 'POST', '/reset-password/check', () => ({ token: kept.resetMem })],
@@ -522,13 +522,13 @@ const STEPS = [
 
   // ══ Invitations: preview and accept ═══════════════════════════════════════
   () => {
-    kept.inviteFree = invites.createInvite({ displayName: 'Opa', familyRole: 'grandparent', createdBy: kept.admin }).token;
-    kept.inviteNamed = invites.createInvite({ username: 'gnamed', displayName: 'Named', createdBy: kept.admin }).token;
-    kept.inviteTaken = invites.createInvite({ username: 'gmem', displayName: 'Taken', createdBy: kept.admin }).token;
-    kept.inviteLost = invites.createInvite({ displayName: 'Lost', createdBy: kept.admin }).token;
-    kept.inviteBare = invites.createInvite({ createdBy: kept.admin }).token;
+    kept.inviteFree = invites.createInvite(database(), { displayName: 'Opa', familyRole: 'grandparent', createdBy: kept.admin }).token;
+    kept.inviteNamed = invites.createInvite(database(), { username: 'gnamed', displayName: 'Named', createdBy: kept.admin }).token;
+    kept.inviteTaken = invites.createInvite(database(), { username: 'gmem', displayName: 'Taken', createdBy: kept.admin }).token;
+    kept.inviteLost = invites.createInvite(database(), { displayName: 'Lost', createdBy: kept.admin }).token;
+    kept.inviteBare = invites.createInvite(database(), { createdBy: kept.admin }).token;
     mock.timers.setTime(Date.now() - 30 * 24 * 60 * 60 * 1000);
-    kept.inviteOld = invites.createInvite({ displayName: 'Old', createdBy: kept.admin }).token;
+    kept.inviteOld = invites.createInvite(database(), { displayName: 'Old', createdBy: kept.admin }).token;
     mock.timers.setTime(Date.now() + 30 * 24 * 60 * 60 * 1000);
   },
   ['preview', 'GET', () => `/invites/preview?token=${kept.inviteFree}`, NO_BODY],

@@ -23,7 +23,11 @@ import { sameCredentialOrigin } from './credential-origin.js';
  * reading the message. The fetch reads `globalThis.fetch` at call time, so a
  * test that replaces it still reaches every request.
  */
-async function discoverDAVAccount(params) {
+/**
+ * @param {any} params
+ * @param {{done?: boolean, rootUrl?: string, principalUrl?: string} | null} [trace]
+ */
+async function discoverDAVAccount(params, trace = null) {
   const { createDAVClient } = await import('tsdav');
   // The status of the LAST request only: an earlier probe's 404 (a
   // `/.well-known/` miss) must not dress up a later network error or a later
@@ -33,6 +37,7 @@ async function discoverDAVAccount(params) {
     try {
       const res = await globalThis.fetch(...args);
       refused = res?.status >= 400 ? res.status : undefined;
+      if (trace && !trace.done) noteDiscovery(trace, args[0], args[1], res);
       return res;
     } catch (err) {
       refused = undefined;
@@ -40,21 +45,243 @@ async function discoverDAVAccount(params) {
     }
   };
   try {
-    return await createDAVClient({ ...params, fetch: recording });
+    const client = await createDAVClient({ ...params, fetch: recording });
+    if (trace) trace.done = true;
+    return client;
   } catch (err) {
     if (refused && err instanceof Error && err.status === undefined) err.status = refused;
     throw err;
   }
 }
 
+/**
+ * Was die Discovery von createDAVClient befragt hat, aus ihrem eigenen
+ * Verkehr gelesen (#2529): tsdav 2.5 legt das entdeckte Konto nicht am
+ * Rueckgabe-Client ab, und es ein zweites Mal zu erfragen kostete jeden
+ * frischen Client - also jeden Lauf - fuenf Requests mehr.
+ *
+ * - `rootUrl`: nur das Ziel einer Umleitung von `/.well-known/`. Ohne
+ *   Umleitung nimmt tsdav die eingetragene Adresse selbst als Wurzel, und
+ *   das sagt nichts darueber, ob sie ein Kalender ist.
+ * - `principalUrl`: das Ziel des letzten gelungenen PROPFIND der Discovery;
+ *   tsdav fragt dort zuletzt nach dem `calendar-home-set`.
+ *
+ * @param {{rootUrl?: string, principalUrl?: string}} trace
+ * @param {any} input  erstes Argument von fetch (URL, Zeichenkette oder Request)
+ * @param {any} init   zweites Argument von fetch
+ * @param {any} res    Antwort
+ */
+function noteDiscovery(trace, input, init, res) {
+  const url = typeof input === 'string' ? input : (input?.url ?? String(input));
+  const status = res?.status ?? 0;
+  if (url.includes('/.well-known/')) {
+    const location = status >= 300 && status < 400 ? res.headers?.get?.('Location') : null;
+    if (location) trace.rootUrl = new URL(location, url).href;
+    return;
+  }
+  if (String(init?.method || '').toUpperCase() === 'PROPFIND' && status >= 200 && status < 300) {
+    trace.principalUrl = url;
+  }
+}
+
 export async function createCalDAVClient(account) {
+  const discovered = {};
   const client = await discoverDAVAccount({
     serverUrl:          account.caldav_url,
     credentials:        { username: account.username, password: account.password },
     authMethod:         'Basic',
     defaultAccountType: 'caldav',
+  }, discovered);
+  return withHttpRefusalsAsErrors(withCalendarObjectUrlFilter(
+    withConfiguredCalendar(withWritePrivileges(client), account, discovered)));
+}
+
+/**
+ * Pfadvergleich ohne Rücksicht auf den Schlusstrich, wie überall hier -
+ * und ohne Rücksicht auf die Schreibweise der Prozentkodierung: Server
+ * nennen denselben Namen einmal als `%C3%B6` und einmal als `ö`, und
+ * ein Leerzeichen steht mal als `%20` und mal wörtlich im Pfad.
+ *
+ * @param {string} a
+ * @param {string} b
+ */
+function sameDavPath(a, b) {
+  try {
+    const x = new URL(a);
+    const y = new URL(b);
+    return x.origin === y.origin
+      && davPathname(x) === davPathname(y);
+  } catch {
+    return a === b;
+  }
+}
+
+/** @param {URL} url */
+function davPathname(url) {
+  let path = url.pathname;
+  try { path = decodeURIComponent(path); } catch { /* unkodierbar: Wortlaut vergleichen */ }
+  return path.replace(/\/?$/, '/');
+}
+
+/**
+ * Die eingetragene Adresse selbst ist ein Kalender (#2529).
+ *
+ * tsdavs Auflistung folgt der Discovery: aktueller Principal, dessen
+ * `calendar-home-set`, und nur was DORT liegt, wird genannt. Zeigt die
+ * eingetragene `caldav_url` dagegen direkt auf eine Collection - einen
+ * öffentlichen oder geteilten Kalender etwa, der unter
+ * `.../calendars/public/<Name>/` liegt statt im Wurzelordner des
+ * angemeldeten Benutzers -, kommt sie in der Auflistung nie vor: das Konto
+ * las und schrieb still den Benutzerordner, und ein eingeschalteter
+ * Kalender unter der eingetragenen Adresse galt beim Abgleich als
+ * verschwunden und wurde abgeschaltet.
+ *
+ * Deshalb fragt die Auflistung die eingetragene Adresse zusätzlich
+ * selbst ab - zuerst flach (Depth: 0): ist die Adresse selbst ein
+ * Kalender, steht die Antwort in einer einzigen Antwort. Nur wenn sie
+ * ein bloßer Ordner ist, folgt die Tiefenabfrage über seine Kalender.
+ * Zeigt die Adresse auf etwas, das die Discovery ohnehin schon befragt
+ * hat (Server-Wurzel, Principal, Home-Ordner), entfällt die Abfrage.
+ * Eine leere Auflistung bleibt leer: sie ist eine unvollständige
+ * Antwort, keine Abwesenheit (#508), und die Zusatzabfrage darf daraus
+ * keinen Treffer machen. Eine Absage der Zusatzabfrage ändert nichts -
+ * die Auflistung der Discovery bleibt, wie sie ist.
+ *
+ * @param {any} client
+ * @param {{caldav_url: string, username: string, password: string}} account
+ * @param {{rootUrl?: string, principalUrl?: string}} [discovered]  was die
+ *   Discovery dieses Clients befragt hat (noteDiscovery)
+ */
+function withConfiguredCalendar(client, account, discovered = {}) {
+  if (typeof client?.fetchCalendars !== 'function') return client;
+  const configuredUrl = account?.caldav_url ? String(account.caldav_url) : '';
+  let configuredPath = '';
+  try { configuredPath = new URL(configuredUrl).pathname; } catch { /* keine URL, keine Zusatzabfrage */ }
+  if (!configuredPath || configuredPath === '/') return client;
+  const fetchCalendars = client.fetchCalendars.bind(client);
+  return Object.create(Object.getPrototypeOf(client), {
+    ...Object.getOwnPropertyDescriptors(client),
+    fetchCalendars: {
+      value: async (/** @type {any} */ params = {}) => {
+        const calendars = await fetchCalendars(params);
+        if (!Array.isArray(calendars)) return calendars;
+        // Eine leere Auflistung ist eine unvollständige Antwort, kein
+        // leeres Konto: der Gleichlauf überspringt den Lauf dann (#508).
+        // Die Zusatzabfrage darf daraus keinen Treffer machen, sonst
+        // gälte jeder andere eingeschaltete Kalender als verschwunden.
+        if (calendars.length === 0) return calendars;
+        if (calendars.some((cal) => cal?.url && sameDavPath(cal.url, configuredUrl))) return calendars;
+        // Zeigt die Adresse auf die Server-Wurzel, den Principal oder den
+        // Home-Ordner, hat die Discovery genau sie schon befragt: ein
+        // Zusatzkalender ist sie nicht, und jede weitere Abfrage wäre
+        // verschwendet.
+        // Den Home-Ordner nennt die Auflistung selbst: er ist der Ordner,
+        // in dem ihre Kalender liegen.
+        const listingAccount = params?.account;
+        const homes = calendars.map((cal) => parentCollection(cal?.url)).filter(Boolean);
+        if ([listingAccount?.rootUrl ?? discovered.rootUrl, listingAccount?.principalUrl ?? discovered.principalUrl,
+          listingAccount?.homeUrl, ...homes]
+          .some((url) => url && sameDavPath(url, configuredUrl))) return calendars;
+        // Zuerst flach fragen (Depth: 0, ohne die Objekte der Collection):
+        // ist die Adresse selbst ein Kalender, genügt diese eine Antwort.
+        // tsdav verlangt an JEDEM Eintrag einer Tiefenantwort einen
+        // resourcetype, und nicht jeder Server nennt einen an den
+        // Objekten in der Collection - die flache Antwort braucht keinen.
+        const direct = await configuredCalendarDirect(client, configuredUrl).catch(() => null);
+        if (direct) return [...calendars, direct];
+        // Kein Kalender: ein bloßer Ordner nennt seine Kalender erst in
+        // der Tiefenabfrage, als wäre er ein Home-Ordner.
+        const extra = [];
+        try {
+          const probed = await fetchCalendars({
+            ...params,
+            account: {
+              accountType: 'caldav',
+              serverUrl:   configuredUrl,
+              credentials: { username: account.username, password: account.password },
+              rootUrl:     new URL(configuredUrl).origin + '/',
+              homeUrl:     configuredUrl,
+            },
+          });
+          if (Array.isArray(probed)) {
+            extra.push(...probed.filter((cal) => cal?.url
+              && !calendars.some((known) => known?.url && sameDavPath(known.url, cal.url))));
+          }
+        } catch { /* eine Absage der Zusatzabfrage lässt die Auflistung, wie sie ist */ }
+        return extra.length ? [...calendars, ...extra] : calendars;
+      },
+      writable: true, enumerable: true, configurable: true,
+    },
   });
-  return withHttpRefusalsAsErrors(withCalendarObjectUrlFilter(withWritePrivileges(client)));
+}
+
+/**
+ * Der Ordner, in dem eine Collection liegt (`.../cal/personal/` -> `.../cal/`).
+ * @param {unknown} url
+ */
+function parentCollection(url) {
+  try { return new URL('..', String(url).replace(/\/?$/, '/')).href; } catch { return null; }
+}
+
+/**
+ * Textwert eines geparsten DAV-Props: Zeichenkette oder CDATA-Objekt.
+ * @param {any} value
+ */
+function davText(value) {
+  if (typeof value === 'string') return value;
+  if (typeof value?._cdata === 'string') return value._cdata;
+  return '';
+}
+
+/**
+ * Die eingetragene Adresse flach (Depth: 0) als Kalender lesen, in der Form,
+ * die `fetchCalendars` liefert. null, wenn sie keine Calendar-Collection ist
+ * oder der Server sie nicht nennt.
+ *
+ * @param {any} client  tsdav-Client (mit `propfind`)
+ * @param {string} configuredUrl
+ */
+async function configuredCalendarDirect(client, configuredUrl) {
+  if (typeof client?.propfind !== 'function') return null;
+  const responses = await client.propfind({
+    url: configuredUrl,
+    depth: '0',
+    props: {
+      'd:resourcetype': {},
+      'd:displayname': {},
+      'd:current-user-privilege-set': {},
+      'ca:calendar-color': {},
+      'cs:getctag': {},
+      'd:sync-token': {},
+      'c:calendar-description': {},
+      'c:calendar-timezone': {},
+      'c:supported-calendar-component-set': {},
+    },
+  });
+  const response = (responses || []).find((/** @type {any} */ r) => r?.href && sameDavPath(
+    new URL(r.href, new URL(configuredUrl).origin + '/').href, configuredUrl));
+  const props = response?.props;
+  if (!props || !Object.keys(props.resourcetype ?? {}).includes('calendar')) return null;
+  const comp = props.supportedCalendarComponentSet?.comp;
+  const components = [comp].flat().filter(Boolean)
+    .map((entry) => entry?._attributes?.name).filter(Boolean);
+  /** @type {Record<string, any>} */
+  const cal = {
+    description: davText(props.calendarDescription),
+    timezone:    davText(props.calendarTimezone),
+    url:         new URL(response.href, new URL(configuredUrl).origin + '/').href,
+    ctag:        davText(props.getctag),
+    calendarColor: props.calendarColor,
+    displayName: davText(props.displayname),
+    components,
+    resourcetype: Object.keys(props.resourcetype ?? {}),
+    syncToken:   davText(props.syncToken),
+    writable:    collectionWritable(props.currentUserPrivilegeSet),
+  };
+  if (typeof client.supportedReportSet === 'function') {
+    cal.reports = await client.supportedReportSet({ collection: cal }).catch(() => undefined);
+  }
+  return cal;
 }
 
 /**
@@ -169,7 +396,7 @@ export async function createCardDAVClient(account) {
 /**
  * Die Anfrage wurde nicht gestellt: ihre Adresse liegt nicht auf dem Server des
  * Kontos (siehe `withAccountOrigin`). `code` statt `status`, damit die
- * Einordnung in calendar-outbound.js sie nicht für eine HTTP-Antwort hält.
+ * Einordnung in calendar-outbound/policy.js sie nicht für eine HTTP-Antwort hält.
  */
 export class DavOriginError extends Error {
   constructor(operation, url) {
@@ -272,7 +499,7 @@ const NOT_A_LISTING_TEXT = {
 
 /**
  * Eine Absage des Servers, als Fehler. `status` ist das Feld, das
- * `classifyOutboundError` (calendar-outbound.js) liest; `code` bleibt bewusst
+ * `classifyOutboundError` (calendar-outbound/policy.js) liest; `code` bleibt bewusst
  * leer, denn das liest die Einordnung zuerst und dort stehen bei Netzfehlern
  * Zeichenketten wie `ECONNREFUSED`.
  */
@@ -330,7 +557,7 @@ const NETWORK_ERROR_NAMES = new Set(['AbortError', 'TimeoutError', 'FetchError']
  * `TypeError: fetch failed` und hängt den Systemfehler als `cause` an;
  * node-fetch trägt den Code am Fehler selbst - so auch der googleapis-Client
  * (gaxios), dessen Netzfehler etwa `code: 'ECONNREFUSED'` ohne `status` trägt
- * (`googleFailureAction`, calendar-outbound.js, #2136).
+ * (`googleFailureAction`, calendar-outbound/policy.js, #2136).
  */
 export function isNetworkFailure(err) {
   for (let current = err, depth = 0; current && depth < 4; current = current.cause, depth++) {
@@ -352,7 +579,7 @@ export function isCollectionRefusal(err) {
  * Sagt die Absage etwas über das Konto oder den Server als Ganzes statt über
  * den einen Eintrag (#1863)? Daran hängt, ob sie einen der fünf Versuche
  * eines wartenden Löschens oder Änderns verbraucht (`davFailureAction`,
- * calendar-outbound.js).
+ * calendar-outbound/policy.js).
  *
  * Bewusst eine Positivliste und nicht das Gegenstück zu `isCollectionRefusal`:
  * dort kostet ein verkannter Status nur einen Upload je Lauf, hier hiesse er
@@ -373,7 +600,7 @@ export function isAccountWideRefusal(err) {
  * ohne Aufgeben - im nächsten Lauf ist die Schranke wieder offen.
  *
  * `stop` ist das Stoppsignal des Durchgangs (`createRefusalStop`,
- * calendar-outbound.js, #2135): sperrt es das ganze Konto, gilt hier jede
+ * calendar-outbound/policy.js, #2135): sperrt es das ganze Konto, gilt hier jede
  * Collection als geschlossen, und eine kontoweite Absage eines Uploads (ohne
  * 403) löst es für alle übrigen Phasen aus.
  *

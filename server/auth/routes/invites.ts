@@ -62,8 +62,9 @@ export function createInviteRoutes({ requireAuth, passwordResetLimiter }: {
    * Die öffentlichen Routen tragen bewusst kein CSRF, genau wie /forgot-password
    * und /reset-password: der Einladungstoken ist das Geheimnis.
    *
-   * `database` und `inviteService` müssen auf derselben DB-Instanz sitzen - das
-   * Einlösen markiert die Einladung innerhalb der User-Transaktion.
+   * Der Einladungs-Service schreibt in die Verbindung, die ihm die Route je
+   * Aufruf übergibt - das Einlösen markiert die Einladung innerhalb der
+   * User-Transaktion.
    */
   function buildInviteRoutes(targetRouter: any, {
     database = null,
@@ -87,6 +88,7 @@ export function createInviteRoutes({ requireAuth, passwordResetLimiter }: {
     // with the full rights of the role (`invitePresetPermissions()` answers
     // null). test:validate-auth-admin binds both lists at the built document.
     targetRouter.post('/invites', requireAuth, requireAdmin, csrfMiddleware, validateRequest(), async (req: any, res: any) => {
+      const conn = getDb();
       const body = req.body || {};
       const username = String(body.username || '').trim();
       const displayName = String(body.display_name || '').trim();
@@ -117,7 +119,7 @@ export function createInviteRoutes({ requireAuth, passwordResetLimiter }: {
       if (sendEmail && !email) {
         return res.status(400).json({ error: 'An email address is required to send the invitation.', code: 400 });
       }
-      if (username && getDb().prepare('SELECT 1 FROM users WHERE username = ?').get(username)) {
+      if (username && conn.prepare('SELECT 1 FROM users WHERE username = ?').get(username)) {
         return res.status(409).json({ error: 'Username is already taken.', code: 409, reason: 'members_username_taken' });
       }
 
@@ -125,7 +127,7 @@ export function createInviteRoutes({ requireAuth, passwordResetLimiter }: {
       // was der Admin beim Einladen gesehen hat - auch wenn das Rollenprofil
       // sich bis zur Annahme aendert.
       const presetPermissions = invitePresetPermissions(preset);
-      const { token } = inviteService.createInvite({
+      const { token } = inviteService.createInvite(conn, {
         email: email || null,
         username: username || null,
         displayName: displayName || null,
@@ -135,7 +137,7 @@ export function createInviteRoutes({ requireAuth, passwordResetLimiter }: {
         createdBy: req.authUserId,
       } as any);
       // Die frisch angelegte Zeile ohne token_hash - gleiche Form wie GET /invites.
-      const invite = inviteService.verifyToken(token);
+      const invite = inviteService.verifyToken(conn, token);
 
       let emailSent = false;
       if (sendEmail) {
@@ -145,12 +147,12 @@ export function createInviteRoutes({ requireAuth, passwordResetLimiter }: {
         const origin = String(baseUrl || '').trim().replace(/\/$/, '');
         if (!origin) {
           log.warn('BASE_URL not configured; invite mail not sent.');
-        } else if (!emailService.isConfigured()) {
+        } else if (!emailService.isConfigured(conn)) {
           log.warn('Email not configured; invite mail not sent.');
         } else {
           const link = `${origin}/join?token=${token}`;
           try {
-            await emailService.sendMail({
+            await emailService.sendMail(conn, {
               to: email,
               subject: 'You have been invited to Yuvomi',
               text: `Open this link to set up your account (valid for 7 days): ${link}`,
@@ -174,20 +176,21 @@ export function createInviteRoutes({ requireAuth, passwordResetLimiter }: {
     });
 
     targetRouter.get('/invites', requireAuth, requireAdmin, validateRequest(), (_req: any, res: any) => {
-      res.json({ data: { invites: inviteService.listOpen() } });
+      res.json({ data: { invites: inviteService.listOpen(getDb()) } });
     });
 
     // `idParam()` lets only decimal digits through, each a finite number: the
     // id is a number here without a check of its own.
     targetRouter.delete('/invites/:id', requireAuth, requireAdmin, csrfMiddleware, validateRequest(), (req: any, res: any) => {
-      if (inviteService.revoke(Number(req.params.id)) === 0) {
+      if (inviteService.revoke(getDb(), Number(req.params.id)) === 0) {
         return res.status(404).json({ error: 'Invite not found.', code: 404 });
       }
       res.json({ data: { ok: true } });
     });
 
     targetRouter.get('/invites/preview', limiter, validateRequest(), (req: any, res: any) => {
-      const invite = inviteService.verifyToken(String(req.query.token || ''));
+      const conn = getDb();
+      const invite = inviteService.verifyToken(conn, String(req.query.token || ''));
       if (!invite) return res.json({ data: { valid: false } });
       // WER EINLAEDT, STEHT AUF DER SEITE (Critique R24, G6-Zugang-P3-1): die
       // Seite sagte nur "Du wurdest zu Yuvomi eingeladen" - ohne Haushalt, ohne
@@ -195,7 +198,7 @@ export function createInviteRoutes({ requireAuth, passwordResetLimiter }: {
       // Inhaber eines gueltigen Links dafuer braucht, und nichts darueber hinaus
       // (kein Benutzername, keine Rolle). Ein geloeschtes Konto nennt niemanden.
       const inviter = invite.created_by == null ? null
-        : getDb().prepare('SELECT display_name FROM users WHERE id = ?').get(invite.created_by);
+        : conn.prepare('SELECT display_name FROM users WHERE id = ?').get(invite.created_by);
       res.json({
         // `password_required` sagt der /join-Seite, ob sie ueberhaupt nach einem
         // Passwort fragen soll (#847). Ohne die Angabe zeigte sie zwei
@@ -206,13 +209,14 @@ export function createInviteRoutes({ requireAuth, passwordResetLimiter }: {
           display_name: invite.display_name,
           username: invite.username,
           invited_by: inviter?.display_name || null,
-          password_required: isPasswordLoginEnabled(getDb()),
+          password_required: isPasswordLoginEnabled(conn),
         },
       });
     });
 
     targetRouter.post('/invites/accept', limiter, validateRequest(), async (req: any, res: any) => {
       try {
+        const conn = getDb();
         const { token, password } = req.body || {};
         if (!token) {
           return res.status(400).json({ error: 'Token and password are required.', code: 400 });
@@ -220,7 +224,7 @@ export function createInviteRoutes({ requireAuth, passwordResetLimiter }: {
         // Der Token wird VOR dem Passwort geprueft, seit nicht mehr jede
         // Einladung eines verlangt: er ist ohnehin das Geheimnis, und erst er
         // sagt, welche E-Mail-Adresse dieser Einladung anhaengt.
-        const invite = inviteService.verifyToken(token);
+        const invite = inviteService.verifyToken(conn, token);
         if (!invite) {
           return res.status(400).json({ error: 'Invalid or expired token.', code: 400 });
         }
@@ -231,7 +235,7 @@ export function createInviteRoutes({ requireAuth, passwordResetLimiter }: {
         // weist ihn ab. Stattdessen entsteht ein Konto ohne Passwort - die
         // Adresse der Einladung ist genau der Weg, auf dem die erste
         // SSO-Anmeldung es findet.
-        const ssoOnly = !isPasswordLoginEnabled(getDb());
+        const ssoOnly = !isPasswordLoginEnabled(conn);
         if (ssoOnly) {
           // Dieselbe Pruefung wie beim Anlegen durch einen Admin, und aus
           // demselben Grund: eine vorhandene Adresse genuegt nicht, sie muss
@@ -275,10 +279,14 @@ export function createInviteRoutes({ requireAuth, passwordResetLimiter }: {
         const hash = ssoOnly ? OIDC_PASSWORD_SENTINEL : await hashPassword(password);
         const avatarColor = avatarColors[crypto.randomInt(avatarColors.length)];
 
+        // Read again after the await: this public route is not held by the
+        // restore gate (trackAdmittedWrite runs behind requireAuth), so the
+        // write binds to the connection as it is now, as before.
+        const written = getDb();
         const ACCEPT_LOST = Symbol('accept_lost');
         try {
-          withTx(getDb(), () => {
-            const created = getDb().prepare(`
+          withTx(written, () => {
+            const created = written.prepare(`
             INSERT INTO users (username, display_name, password_hash, avatar_color, role, family_role)
             VALUES (?, ?, ?, ?, ?, ?)
           `).run(username, displayName, hash, avatarColor, invite.role, invite.family_role);
@@ -300,16 +308,16 @@ export function createInviteRoutes({ requireAuth, passwordResetLimiter }: {
                 log.error('Invite permissions unreadable; falling back to the restricted preset.');
                 parsed = invitePresetPermissions('restricted');
               }
-              writeSubjectPermissions(getDb(), 'user', newUserId, parsed);
+              writeSubjectPermissions(written, 'user', newUserId, parsed);
             }
             // Kinder-Startrechte (R20) NACH der Vorlage: sie liest den Stand,
             // den Rollenprofil und Vorlage schon ergeben, und verschaerft nur.
             // Gilt auch bei der Vorlage 'role' - ein neues Kinderkonto startet
             // nie mit Budget, Fasten oder den Loehnen der Haushaltshilfe.
-            applyChildStartPermissions(getDb(), {
+            applyChildStartPermissions(written, {
               id: newUserId, role: invite.role, family_role: invite.family_role,
             });
-            syncFamilyMemberArtifacts(getDb(), newUserId, {
+            syncFamilyMemberArtifacts(written, newUserId, {
               displayName,
               // Die eingeladene Adresse wird zur Kontaktadresse: ohne sie fände der
               // neue Nutzer den Weg über /forgot-password nicht.
@@ -318,7 +326,7 @@ export function createInviteRoutes({ requireAuth, passwordResetLimiter }: {
             });
             // In derselben Transaktion: von zwei parallelen Einlösungen desselben
             // Tokens sieht nur eine changes === 1, die andere rollt zurück.
-            if (inviteService.markAccepted(token, newUserId) === 0) throw ACCEPT_LOST;
+            if (inviteService.markAccepted(written, token, newUserId) === 0) throw ACCEPT_LOST;
           });
         } catch (txErr) {
           if (txErr === ACCEPT_LOST) {

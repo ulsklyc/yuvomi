@@ -91,7 +91,7 @@ export function createResetRoutes({ passwordResetLimiter }: { passwordResetLimit
     // Seit #944 fragt auch der Versand der Einkaufsliste danach. Beide gehen
     // durch dieselbe Funktion, damit "wie erreiche ich dieses Mitglied" genau
     // eine Antwort behaelt.
-    const emailFor = (userId: number) => memberEmail(userId, { db: getDb() });
+    const emailFor = (database: ReturnType<typeof db.get>, userId: number) => memberEmail(database, userId);
 
     // Versand je Konto (userId -> { tail, waiting }): hoechstens einer laeuft
     // und einer wartet. Kein globaler Takt: verschiedene Konten laufen weiter
@@ -138,6 +138,7 @@ export function createResetRoutes({ passwordResetLimiter }: { passwordResetLimit
     }
 
     async function issueResetMail(userId: number) {
+      const database = getDb();
       // Anti-enumeration: die Antwort ist schon raus und fuer jeden Ausgang
       // gleich. Deshalb gehen auch die beiden Gruende aus #847 hier still durch -
       // ein eigener Statuscode fuer "dieses Konto hat kein Passwort" wuerde
@@ -147,22 +148,22 @@ export function createResetRoutes({ passwordResetLimiter }: { passwordResetLimit
       //
       // Und ein Ehemaliger bekommt keinen Link (#1381): ebenso still, aus
       // demselben Grund.
-      if (!(isPasswordLoginEnabled(getDb()) || isSplitExpenseGuest(userId, getDb()))
+      if (!(isPasswordLoginEnabled(database) || isSplitExpenseGuest(userId, database))
           || !hasResettablePassword(userId)
-          || !isActiveAccount(userId, { db: getDb() })
-          || !emailService.isConfigured()) {
+          || !isActiveAccount(database, userId)
+          || !emailService.isConfigured(database)) {
         return;
       }
-      const to = emailFor(userId);
+      const to = emailFor(database, userId);
       // Reset links MUST use an explicitly configured, trusted origin.
       // Never derive it from the request Host header (password-reset
       // poisoning: a forged Host would point the victim's token at an
       // attacker-controlled domain).
       const origin = String(baseUrl || '').trim().replace(/\/$/, '');
       if (to && origin) {
-        const { token } = resetService.createToken(userId);
+        const { token } = resetService.createToken(database, userId);
         const link = `${origin}/reset-password?token=${token}`;
-        await emailService.sendMail({
+        await emailService.sendMail(database, {
           to,
           subject: 'Reset your Yuvomi password',
           text: `Open this link to choose a new password (valid for 1 hour): ${link}`,
@@ -206,10 +207,10 @@ export function createResetRoutes({ passwordResetLimiter }: { passwordResetLimit
      * haelt es auch fuer eines, das danach noch auftaucht. Geteilt von Einloesen
      * und Vorabpruefung, damit beide dieselbe Antwort geben.
      */
-    function accountAcceptsReset(userId: number) {
-      return (isPasswordLoginEnabled(getDb()) || isSplitExpenseGuest(userId, getDb()))
+    function accountAcceptsReset(database: ReturnType<typeof db.get>, userId: number) {
+      return (isPasswordLoginEnabled(database) || isSplitExpenseGuest(userId, database))
         && hasResettablePassword(userId)
-        && isActiveAccount(userId, { db: getDb() });
+        && isActiveAccount(database, userId);
     }
 
     /**
@@ -230,26 +231,28 @@ export function createResetRoutes({ passwordResetLimiter }: { passwordResetLimit
      */
     targetRouter.post('/reset-password/check', limiter, validateRequest(), (req: any, res: any) => {
       const { token } = req.body || {};
-      const userId = typeof token === 'string' && token ? resetService.verifyToken(token) : null;
-      res.json({ data: { valid: !!userId && accountAcceptsReset(userId) } });
+      const database = getDb();
+      const userId = typeof token === 'string' && token ? resetService.verifyToken(database, token) : null;
+      res.json({ data: { valid: !!userId && accountAcceptsReset(database, userId) } });
     });
 
     targetRouter.post('/reset-password', limiter, validateRequest(), async (req: any, res: any) => {
       const { token, password } = req.body || {};
+      const database = getDb();
       if (!token || !password) {
         return res.status(400).json({ error: 'Token and password are required.', code: 400 });
       }
       if (normalizePassword(password).length < 8) {
         return res.status(400).json({ error: 'Password must be at least 8 characters long.', code: 400 });
       }
-      const userId = resetService.verifyToken(token);
+      const userId = resetService.verifyToken(database, token);
       if (!userId) {
         return res.status(400).json({ error: 'Invalid or expired token.', code: 400 });
       }
       // Bewusst dieselbe Meldung wie ein ungueltiger Token: der Unterschied
       // ginge sonst an jemanden, der das Konto nicht besitzt.
-      if (!accountAcceptsReset(userId)) {
-        resetService.consumeToken(token);
+      if (!accountAcceptsReset(database, userId)) {
+        resetService.consumeToken(database, token);
         return res.status(400).json({ error: 'Invalid or expired token.', code: 400 });
       }
       const hash = await hashPassword(password);
@@ -257,19 +260,22 @@ export function createResetRoutes({ passwordResetLimiter }: { passwordResetLimit
       // Admin kann dazwischen gelaufen sein (#2938). Erst hier, ohne await
       // dazwischen, gilt das Gepruefte: wer die Token-Zeile entfernt, setzt das
       // Passwort, jeder weitere bekommt die Antwort fuer einen ungueltigen Token.
-      const database = getDb();
-      const written = withTx(database, () => {
-        if (!resetService.redeemToken(token)) return false;
-        if (!accountAcceptsReset(userId)) return false;
-        passkeys.revokeAll(database, userId);
-        database.prepare('UPDATE users SET password_hash = ? WHERE id = ?').run(hash, userId);
+      // Read again after the await: this public route is not held by the
+      // restore gate (trackAdmittedWrite runs behind requireAuth), so the
+      // write binds to the connection as it is now, as before.
+      const current = getDb();
+      const written = withTx(current, () => {
+        if (!resetService.redeemToken(current, token)) return false;
+        if (!accountAcceptsReset(current, userId)) return false;
+        passkeys.revokeAll(current, userId);
+        current.prepare('UPDATE users SET password_hash = ? WHERE id = ?').run(hash, userId);
         return true;
       });
       if (!written) {
         return res.status(400).json({ error: 'Invalid or expired token.', code: 400 });
       }
       // Best-effort: invalidate existing sessions for this user.
-      try { invalidateUserSessions(userId, null as any, database); }
+      try { invalidateUserSessions(userId, null as any, current); }
       catch { /* sessions table may not exist in tests */ }
       res.json({ data: { ok: true } });
     });

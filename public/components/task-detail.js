@@ -38,16 +38,17 @@ import { recurrenceRow } from '/rrule-ui.js';
 import { scheduleUndoableDelete, acknowledgeCheck, isImeComposing, offerUndo } from '/utils/ux.js';
 import { rowActionEl } from '/utils/row-action.js';
 import { renderMarkdownLight } from '/utils/html.js';
-import { splitKeepingLineEndings } from '/utils/markdown-checklist.js';
+import { splitKeepingLineEndings } from '/shared/markdown-checklist.js';
 import { errorSentence, isAlreadyDeleted } from '/utils/friendly-error.js';
-import { splitMentions, applyMention } from '/utils/mentions.js';
+import { showToast } from '/utils/toast-show.js';
+import { splitMentions, applyMention } from '/shared/mentions.js';
 import { refresh as refreshReminders } from '/reminders.js';
 import { parseRemindAtAsUtc } from '/utils/reminder-offset.js';
 import { isNavModuleReadOnly, navModuleAccess } from '/permissions.js';
 import { clearTaskDue, ownRemindAts } from '/utils/task-due.js';
 import { pathAccess } from '/utils/module-access.js';
 import { installPopoverMenus, showPopoverMenuAt } from '/utils/popover-menu.js';
-import { zonedDateKey } from '/utils/timezone.js';
+import { zonedDateKey } from '/shared/timezone.js';
 import { historyDayLabel } from '/utils/day-label.js';
 import {
   FALLBACK_CATEGORY, PRIORITY_LABELS, STATUS_LABELS, statusLabel,
@@ -1034,7 +1035,7 @@ async function clearDueFromDetail(task, reminders, button, ctx, close = closeDet
       // zeigt den Stand OHNE Datum. `onStale` zeichnet sie frisch vom Server.
       ctx.onStale?.();
     },
-    onError: (/** @type {any} */ err) => window.yuvomi.showToast(errorSentence(err), 'danger'),
+    onError: (/** @type {any} */ err) => showToast(errorSentence(err), 'danger'),
   });
   await afterConfirmedWrite(ctx, close);
 }

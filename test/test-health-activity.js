@@ -202,7 +202,7 @@ test('R16: die Aktivitaetswoche blaettert lueckenlos', async () => {
 
 test('R16: ohne Anker und ohne "today" rechnet die Woche am Tag des Haushalts', async () => {
   const { mock } = await import('node:test');
-  const tz = await import('/utils/timezone.js');
+  const tz = await import('/shared/timezone.js');
   const prevTz = process.env.TZ;
   process.env.TZ = 'America/Los_Angeles';
   mock.timers.enable({ apis: ['Date'], now: new Date('2026-10-04T23:30:00Z') });
@@ -223,7 +223,7 @@ test('R16: ohne Anker und ohne "today" rechnet die Woche am Tag des Haushalts', 
  * fuenf Gitterlinien. */
 const { __test: health } = await import('../public/pages/health.js');
 const { calmDomain, CHART, chartScales } = await import('../public/utils/chart.js');
-const { todayKey, addLocalDays } = await import('../public/utils/date.js');
+const { todayKey, addLocalDays } = await import('../public/shared/date.js');
 const { readFileSync } = await import('node:fs');
 const { eachRule } = await import('./css-rules.js');
 

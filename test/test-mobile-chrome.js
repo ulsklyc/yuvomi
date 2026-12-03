@@ -21,6 +21,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import test from 'node:test';
 
 import { eachRule } from './css-rules.js';
+import { pageSourceFiles } from './page-files.js';
 
 const read = (rel) => readFileSync(new URL(rel, import.meta.url), 'utf8');
 const layoutCss = read('../public/styles/layout.css');
@@ -389,7 +390,7 @@ test('R17 Z1: die Variante steht nur im Markup der Module, die DESIGN.md nennt',
   const pub = new URL('../public/', import.meta.url);
   const carriers = [];
   for (const dir of ['pages', 'utils', 'components']) {
-    for (const f of readdirSync(new URL(`${dir}/`, pub)).filter((n) => n.endsWith('.js'))) {
+    for (const f of readdirSync(new URL(`${dir}/`, pub)).filter((n) => /\.(js|ts)$/.test(n))) {
       if (readFileSync(new URL(`${dir}/${f}`, pub), 'utf8').includes(PERIOD_TITLE)) carriers.push(`${dir}/${f}`);
     }
   }
@@ -418,7 +419,7 @@ test('R16: Werkzeuge in der Titelzeile - nur markiert, nur mobil, nie neben eine
   const pub = new URL('../public/', import.meta.url);
   const carriers = [];
   for (const dir of ['pages', 'utils', 'components', 'settings']) {
-    for (const f of readdirSync(new URL(`${dir}/`, pub)).filter((n) => n.endsWith('.js'))) {
+    for (const f of readdirSync(new URL(`${dir}/`, pub)).filter((n) => /\.(js|ts)$/.test(n))) {
       if (`${dir}/${f}` === 'utils/page-layout.js') continue;
       const src = readFileSync(new URL(`${dir}/${f}`, pub), 'utf8');
       if (!src.includes(TITLE_TOOLS) && !/\btitleTools:\s*true\b/.test(src)) continue;
@@ -1005,7 +1006,7 @@ test('R24: jeder mobile Kopf mit Bar-Zeile hat denselben Zeilenabstand wie der Z
 test('R24: das Werkzeugmenue eines Kopfs ist ueberall die Ellipse mit page-tools-btn', () => {
   const pages = new URL('../public/pages/', import.meta.url);
   const offenders = [];
-  for (const file of readdirSync(pages).filter((f) => f.endsWith('.js'))) {
+  for (const file of pageSourceFiles()) {
     const src = readFileSync(new URL(file, pages), 'utf8');
     for (const m of src.matchAll(/\bpopoverMenuHtml\(\{\s*id:\s*'([\w-]+-(?:page|tools)-menu)'/g)) {
       if (m[1] === 'dashboard-tools-menu') continue; // „Anpassen" der Uebersicht, kein Werkzeugmenue eines Modulkopfs

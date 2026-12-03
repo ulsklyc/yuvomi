@@ -144,7 +144,7 @@ test('the service worker registers and precaches the hashed chunks', async () =>
       }
     });
     assert.ok(cached.urls.length >= 150, `nur ${cached.urls.length} Eintraege im Shell-Cache`);
-    for (const source of ['/pages/dashboard.js', '/pages/calendar.js', '/pages/tasks.js']) {
+    for (const source of ['/pages/dashboard/index.ts', '/pages/calendar.js', '/pages/tasks.js']) {
       assert.ok(cached.urls.includes(table[source]), `${table[source]} (${source}) fehlt im Precache`);
     }
     assert.ok(cached.urls.some((/** @type {string} */ u) => /^\/assets\/index-[\w-]+\.js$/.test(u)), 'der gebaute Eintrag fehlt im Precache');

@@ -15,6 +15,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { eachRule } from './css-rules.js';
+import { pageSourceFiles, pageSource } from './page-files.js';
 
 const STYLES_DIR = new URL('../public/styles/', import.meta.url);
 
@@ -244,7 +245,7 @@ test('kein Markup greift die entfallene Eyebrow-Klasse wieder auf', () => {
     for (const entry of readdirSync(new URL(dir, import.meta.url), { withFileTypes: true })) {
       const path = `${dir}${entry.name}`;
       if (entry.isDirectory()) { walk(`${path}/`); continue; }
-      if (!entry.name.endsWith('.js')) continue;
+      if (!/\.(js|ts)$/.test(entry.name)) continue;
       if (/\bu-eyebrow\b/.test(readFileSync(new URL(path, import.meta.url), 'utf8'))) offenders.push(path);
     }
   };
@@ -282,7 +283,7 @@ test('die Kopf-Titelrolle ist nicht frei adressierbar (u-toolbar-title bleibt en
     for (const entry of readdirSync(new URL(dir, import.meta.url), { withFileTypes: true })) {
       const path = `${dir}${entry.name}`;
       if (entry.isDirectory()) { walk(`${path}/`); continue; }
-      if (!entry.name.endsWith('.js')) continue;
+      if (!/\.(js|ts)$/.test(entry.name)) continue;
       if (/\bu-toolbar-title\b/.test(readFileSync(new URL(path, import.meta.url), 'utf8'))) offenders.push(path);
     }
   };
@@ -442,8 +443,7 @@ test('kein sichtbarer Titel wiederholt den Namen eines Tabs seiner eigenen Leist
   // liegen die geteilten Leisten (health-tabs.js, kitchen-tabs.js); die Module
   // stehen nicht als Liste im Test.
   const readPublic = (path) => readFileSync(new URL(`../public${path}`, import.meta.url), 'utf8');
-  const pageFiles = readdirSync(new URL('../public/pages/', import.meta.url))
-    .filter((name) => name.endsWith('.js'));
+  const pageFiles = pageSourceFiles();
 
   const failures = [];
   let barsSeen = 0;
@@ -539,8 +539,7 @@ test('kein sichtbarer Titel wiederholt den Namen des gewählten Eintrags einer A
   // davon, welchen Wert er zur Laufzeit hat. Guard-Ebene Signatur: weder
   // Dateiname noch Helfername, weder `role` noch Elementtyp.
   const readPublic = (path) => readFileSync(new URL(`../public${path}`, import.meta.url), 'utf8');
-  const pageFiles = readdirSync(new URL('../public/pages/', import.meta.url))
-    .filter((name) => name.endsWith('.js'));
+  const pageFiles = pageSourceFiles();
 
   // Ein Titel-Slot ist, was die Shell als Titel setzt (.page-toolbar__title,
   // .panel-head__title) oder was als Überschrift ausgezeichnet ist. sr-only
@@ -1082,7 +1081,7 @@ test('R21: die Metazeile ist eine Rolle - Footnote 13, kein Modul setzt eine eig
   const PUBLIC = new URL('../', STYLES_DIR);
   const jsFiles = (dir) => readdirSync(new URL(dir, PUBLIC), { withFileTypes: true }).flatMap((e) => {
     if (e.isDirectory()) return e.name === 'vendor' ? [] : jsFiles(`${dir}${e.name}/`);
-    return e.name.endsWith('.js') ? [`${dir}${e.name}`] : [];
+    return /\.(js|ts)$/.test(e.name) ? [`${dir}${e.name}`] : [];
   });
   for (const file of jsFiles('')) {
     const src = readFileSync(new URL(file, PUBLIC), 'utf8');
@@ -1169,7 +1168,7 @@ test('R21 S5: die Uebersicht traegt 14 und 12 nur an Bedienelementen, Badges, Av
 // ein eigenes Gewicht). Eine neue Listen-Kachel, die ihre Zeile selbst baut,
 // faellt hier auf - und eine bestehende, die zurueckfaellt, ebenso.
 test('R21 S5 + DW-P1-4: die Zeilen der Listen-Kacheln stehen in den Rollen der geteilten Zeile', () => {
-  const src = readFileSync(new URL('../public/pages/dashboard.js', import.meta.url), 'utf8');
+  const src = pageSource('dashboard');
   const css = readFileSync(new URL('dashboard.css', STYLES_DIR), 'utf8');
   const ROLES = {
     'list-row': ['task-item', 'event-item', 'birthday-widget-item', 'countdown-item', 'pantry-widget-row', 'schedule-widget-row',

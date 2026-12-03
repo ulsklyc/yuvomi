@@ -43,7 +43,6 @@ process.env.DB_PATH = ':memory:';
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 
 const dbmod = await import('../server/db.js');
 const { createCalendarApp } = await import('./calendar-app.js');
@@ -344,6 +343,36 @@ test('GET /search — wiederkehrender Treffer wird auf kommende Instanz aufgelö
   assert.match(resolved, /-04-15T18:00/, 'bleibt im jährlichen 15.-April-Raster');
   assert.notEqual(resolved.slice(0, 4), '2015', 'nicht mehr der Serienstart, sondern eine kommende Instanz');
   assert.ok(parseInt(resolved.slice(0, 4), 10) > 2015, 'aufgelöstes Jahr liegt nach dem Serienstart');
+});
+
+// Die globale Suche und die Kalendersuche zeigen eine Serie an ihrem naechsten
+// Termin im SELBEN Fenster (#1607): eine zweite Fensterrechnung in der Route
+// liefe beim naechsten Umbau auseinander, und dieselbe Serie stuende wieder an
+// zwei Tagen. Zwei Serien an der Kante: die eine trifft den letzten Tag des
+// Fensters, die andere den Tag danach (dann bleibt der Serienstart stehen).
+test('GET /search und die globale Suche nehmen dasselbe Fenster (#1607)', async () => {
+  const { eventSearchWindow } = await import('../server/services/search-events.ts');
+  const { runSearch } = await import('../server/services/search.js');
+  const { shiftDateKey } = await import('../server/utils/timezone.js');
+  const { from, to } = eventSearchWindow(db);
+  const span = Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000);
+  const start = shiftDateKey(from, -1);
+  const drinnen = insertEvent({ title: 'Fensterkante Qzxfenster drinnen', start_datetime: start, all_day: 1,
+    recurrence_rule: `FREQ=DAILY;INTERVAL=${span + 1}` });
+  const draussen = insertEvent({ title: 'Fensterkante Qzxfenster draussen', start_datetime: start, all_day: 1,
+    recurrence_rule: `FREQ=DAILY;INTERVAL=${span + 2}` });
+  try {
+    const route = await call('GET', '/search?q=Qzxfenster', { actor: ADMIN });
+    const global = runSearch(db, 'Qzxfenster', ADMIN.id).events;
+    /** @param {any[]} rows @param {number | bigint} id */
+    const day = (rows, id) => rows.find((e) => e.id === Number(id))?.start_datetime.slice(0, 10);
+    assert.equal(day(route.body.data, drinnen), to, 'Kalendersuche: der letzte Tag des Fensters zaehlt mit');
+    assert.equal(day(route.body.data, draussen), start, 'Kalendersuche: ausserhalb bleibt der Serienstart');
+    assert.equal(day(global, drinnen), day(route.body.data, drinnen), 'beide Suchen zeigen die Serie am selben Tag');
+    assert.equal(day(global, draussen), day(route.body.data, draussen), 'beide Suchen lassen die Serie gleich stehen');
+  } finally {
+    db.prepare('DELETE FROM calendar_events WHERE id IN (?, ?)').run(drinnen, draussen);
+  }
 });
 
 test('range, upcoming, calendar search and detail share linked occurrence resolution', async () => {
@@ -1866,13 +1895,18 @@ test('source_calendar_ref_id - das Ziel vertritt die Quelle, bis der Sync sie se
   db.prepare('UPDATE calendar_events SET outbound_move_to = ? WHERE id = ?').run('ziel-1064@group.calendar.google.com', synchron);
   assert.equal((await call('GET', `/${synchron}`)).body.data.source_calendar_ref_id, google, 'ein vorgemerkter Umzug zaehlt vor calendar_ref_id');
   assert.equal((await call('GET', `/${synchron}`)).body.data.source_calendar_name, 'Arbeit 1064', 'mit Name des Umzugsziels');
-  // Die PUT-Antwort traegt den Umzug nur, wenn er VOR ihrem Lesen vorgemerkt ist.
-  // Den Ausgang selbst faehrt diese Suite nicht (netzfrei), deshalb die Reihenfolge am Quelltext.
-  const crud = readFileSync(new URL('../server/routes/calendar/crud.js', import.meta.url), 'utf8');
-  const put = crud.slice(crud.indexOf("router.put('/:id'"));
-  assert.ok(crud.includes("router.put('/:id'"), 'PUT-Handler gefunden');
-  assert.ok(put.indexOf('markEventOutbound(') !== -1 && put.indexOf('markEventOutbound(') < put.indexOf('const updated = db.get().prepare('),
-    'PUT merkt den Umzug vor, bevor es die Antwort liest');
+  // Die PUT-Antwort traegt den Umzug nur, wenn er VOR ihrem Lesen vorgemerkt ist:
+  // ein CalDAV-Termin (Konto 7, Ausgang zu dav.test geht ins Leere) wechselt per
+  // PUT den Zielkalender, und schon die Antwort nennt das neue Ziel als Quelle.
+  caldavTargetAccount7();
+  const altCal = db.prepare("INSERT INTO external_calendars (source, external_id, name) VALUES ('caldav', 'https://dav.test/cal/', 'Alt 1064') RETURNING id").get().id;
+  const umzug = insertEvent({ title: 'Quellziel Umzug', start_datetime: '2035-06-02T12:00', external_source: 'caldav', calendar_ref_id: altCal });
+  db.prepare(`UPDATE calendar_events SET external_calendar_id = 'https://dav.test/cal/', caldav_account_id = 7,
+    target_caldav_account_id = 7, target_caldav_calendar_url = 'https://dav.test/cal/' WHERE id = ?`).run(umzug);
+  const umzugsziel = /** @type {any} */ ({ body: { target_caldav_account_id: 7, target_caldav_calendar_url: 'https://dav.test/ziel-1064/' } });
+  const umgezogen = await call('PUT', `/${umzug}`, umzugsziel);
+  assert.equal(umgezogen.status, 200);
+  assert.equal(umgezogen.body.data.source_calendar_ref_id, caldav, 'PUT /:id - die Antwort folgt dem eben vorgemerkten Umzug');
 
   const eigen = insertEvent({ title: 'Quellziel eigen', start_datetime: '2035-06-02T10:00' });
   assert.equal((await call('GET', `/${eigen}`)).body.data.source_calendar_ref_id, null, 'ein eigener Termin hat keine Quelle');
@@ -1984,7 +2018,7 @@ test('PUT /:id — partielles Update lässt andere Felder unberührt', async () 
  * Tors dieser Haken in jedem Upload, mit der laufenden Nummer; `onGet` laeuft
  * bei jedem `files.get` mit der Datei-ID und darf werfen.
  * @param {string} fileId
- * @param {(held: { started: Promise<unknown>, release: () => void, deleted: string[], deleteStarted: Promise<unknown>, releaseDeletes: () => void }) => Promise<void>} probe
+ * @param {(held: { started: Promise<unknown>, release: () => void, deleted: string[], deleteStarted: Promise<unknown>, releaseDeletes: () => void, names: string[] }) => Promise<void>} probe
  * @param {{ holdDeletes?: boolean, eachUpload?: (n: number) => unknown, onGet?: (fileId: string) => unknown }} [options]
  */
 async function withHeldDriveUpload(fileId, probe, { holdDeletes = false, eachUpload, onGet } = {}) {
@@ -2018,6 +2052,8 @@ async function withHeldDriveUpload(fileId, probe, { holdDeletes = false, eachUpl
   let uploads = 0;
   /** @type {string[]} */
   const deleted = [];
+  /** @type {string[]} Der Dateiname jedes Uploads, wie Drive ihn bekommt. */
+  const names = [];
   try {
     process.env.DOCUMENT_STORAGE_LOCAL_ENABLED = 'false';
     process.env.GOOGLE_DRIVE_CLIENT_ID = 'held-drive-client';
@@ -2039,8 +2075,9 @@ async function withHeldDriveUpload(fileId, probe, { holdDeletes = false, eachUpl
             if (onGet) await onGet(id);
             return { data: { id, name: 'Documents', mimeType: 'application/vnd.google-apps.folder', trashed: false } };
           },
-          create: async () => {
+          create: async (/** @type {any} */ params) => {
             uploads += 1;
+            names.push(params?.requestBody?.name);
             const id = uploads === 1 ? fileId : `${fileId}-${uploads}`;
             uploadStarted();
             // Waehrend JEDES Uploads (#2956): der Test aendert den Stand, dann
@@ -2058,7 +2095,7 @@ async function withHeldDriveUpload(fileId, probe, { holdDeletes = false, eachUpl
         },
       }),
     });
-    await probe({ started, release, deleted, deleteStarted, releaseDeletes });
+    await probe({ started, release, deleted, deleteStarted, releaseDeletes, names });
   } finally {
     release();
     releaseDeletes();
@@ -2097,6 +2134,34 @@ test('PUT /:id - a change made during the attachment upload stays (#2940)', asyn
   assert.equal(row.location, 'Ort neu', 'der Ort der zweiten Anfrage bleibt');
   assert.equal(row.end_datetime, '2041-02-03T11:00', 'das Ende der zweiten Anfrage bleibt');
   assert.equal(row.countdown, 1, 'der Countdown der zweiten Anfrage bleibt');
+});
+
+// Die Vormerkung fuer den Anbieter vergleicht mit der Zeile beim Schreiben,
+// nicht mit der von vor dem Upload (#2940, #1064): eine Aenderung, die eine
+// zweite Anfrage waehrend des Uploads schrieb und die inzwischen hinausging,
+// darf die reine Anhang-Anfrage nicht ein zweites Mal vormerken.
+test('PUT /:id - the outbound mark compares with the row the upload save finds (#2940)', async () => {
+  const { id, cleanup } = seedMultilineLocationEvent('outbound-2940');
+  const dataUrl = `data:text/plain;base64,${Buffer.from('Anhang 2940').toString('base64')}`;
+  try {
+    await withHeldDriveUpload('drive-2940-outbound', async ({ started, release }) => {
+      const first = call('PUT', `/${id}`, /** @type {any} */ ({ body: { attachment_data: dataUrl, attachment_name: 'a.txt' } }));
+      await started;
+      const second = await call('PUT', `/${id}`, /** @type {any} */ ({ body: { description: 'neu waehrend des Uploads' } }));
+      assert.equal(second.status, 200);
+      // Die Aenderung der zweiten Anfrage ist beim Anbieter angekommen.
+      db.prepare('UPDATE calendar_events SET outbound_dirty = 0 WHERE id = ?').run(id);
+      release();
+      const replaced = await first;
+      assert.equal(replaced.status, 200, JSON.stringify(replaced.body));
+    });
+    const row = db.prepare('SELECT description, attachment_name, outbound_dirty FROM calendar_events WHERE id = ?').get(id);
+    assert.equal(row.attachment_name, 'a.txt');
+    assert.equal(row.description, 'neu waehrend des Uploads');
+    assert.equal(row.outbound_dirty, 0, 'der Anhang aendert kein gespiegeltes Feld, nichts ist vorzumerken');
+  } finally {
+    cleanup();
+  }
 });
 
 test('PUT /:id - an event deleted during the attachment upload answers 404 (#2940)', async () => {
@@ -2501,7 +2566,7 @@ test('PUT /:id - a source document deleted during the copy upload leaves the ove
 
 // DIE QUELLE WIRD WAEHREND DES LESENS GELOESCHT (#2956). Die Dokument-Route
 // sperrt das Dokument, loescht erst die Datei (await) und dann die Zeile
-// (routes/documents.js, DELETE /:id). Liest die Kopie die Quelle in diesem
+// (routes/documents/items.ts, DELETE /:id). Liest die Kopie die Quelle in diesem
 // Fenster, schlaegt das Lesen fehl, waehrend die Zeile noch steht. Dasselbe
 // Ergebnis wie eine vor dem Lesen geloeschte Quelle: keine Kopie, das
 // Speichern laeuft durch. Ein Lesefehler ohne Loeschung bleibt 502.
@@ -2670,6 +2735,56 @@ test('PUT /:seriesId/occurrences/:recurrenceId - a series made private during th
   assert.deepEqual(answer.body, SERIES_GONE);
   assert.equal(db.prepare("SELECT COUNT(*) AS n FROM calendar_events WHERE recurrence_parent_id = ? AND recurrence_id LIKE '2059-03-03%'").get(seriesId).n, 0,
     'keine Ausnahme-Zeile fuer den 3.');
+});
+
+// Der Dateiname, unter dem der Anhang eines Vorkommens in den Speicher geht,
+// ist der mitgeschickte - an der Einzel- wie an der Folge-Route.
+test('PUT .../occurrences - the attachment goes to storage under its sent name', async () => {
+  const seriesId = insertEvent({ title: 'OCC-UPLOAD-NAME', start_datetime: '2059-04-01T09:00', recurrence_rule: 'FREQ=DAILY' });
+  await withHeldDriveUpload('drive-occ-name', async ({ names }) => {
+    const only = await call('PUT', `/${seriesId}/occurrences/2059-04-02`, /** @type {any} */ ({ body: { ...uploadBody('Befund-Einzeln') } }));
+    assert.equal(only.status, 200, JSON.stringify(only.body));
+    const following = await call('PUT', `/${seriesId}/occurrences/2059-04-04/following`, /** @type {any} */ ({ body: { ...uploadBody('Befund-Folge') } }));
+    assert.equal(following.status, 201, JSON.stringify(following.body));
+    assert.equal(names.length, 2, JSON.stringify(names));
+    assert.ok(names[0].endsWith('-Befund-Einzeln.txt'), `Einzel-Route: ${names[0]}`);
+    assert.ok(names[1].endsWith('-Befund-Folge.txt'), `Folge-Route: ${names[1]}`);
+  }, { eachUpload: () => undefined });
+});
+
+// Jedes mitgeschickte Feld geht an die Folgeserie, auch die Farbe und ihr Leeren.
+test('PUT .../following - the successor series takes the sent color', async () => {
+  const seriesId = insertEvent({ title: 'FOLLOW-COLOR', start_datetime: '2059-06-01T09:00', recurrence_rule: 'FREQ=DAILY', color: '#111111' });
+  const res = await call('PUT', `/${seriesId}/occurrences/2059-06-04/following`, /** @type {any} */ ({ body: { color: '#22AA33' } }));
+  assert.equal(res.status, 201, JSON.stringify(res.body));
+  const successor = res.body.data.id;
+  assert.notEqual(successor, seriesId);
+  assert.equal(db.prepare('SELECT color FROM calendar_events WHERE id = ?').get(successor).color, '#22AA33', 'die Folgeserie traegt die neue Farbe');
+  assert.equal(db.prepare('SELECT color FROM calendar_events WHERE id = ?').get(seriesId).color, '#111111', 'die alte Serie behaelt ihre');
+  const cleared = await call('PUT', `/${successor}/occurrences/2059-06-06/following`, /** @type {any} */ ({ body: { color: null } }));
+  assert.equal(cleared.status, 201, JSON.stringify(cleared.body));
+  assert.equal(db.prepare('SELECT color FROM calendar_events WHERE id = ?').get(cleared.body.data.id).color, null, 'null leert die Farbe');
+});
+
+// Ein gesperrter Anhang (#1358) wird an beiden Vorkommens-Routen VOR dem
+// Hochladen abgelehnt: die Absage nach dem Upload faengt denselben Fall, aber
+// erst, nachdem die neue Datei schon im Speicher lag.
+test('PUT .../occurrences - a locked attachment is refused before anything is uploaded (#1358)', async () => {
+  const created = await call('POST', '/', /** @type {any} */ ({ actor: MARIA, body: {
+    title: 'OCC-LOCK-EARLY', start_datetime: '2059-05-01T09:00:00', recurrence_rule: 'FREQ=DAILY;COUNT=5',
+    ...uploadBody('lock-early-alt'),
+  } }));
+  assert.equal(created.status, 201, JSON.stringify(created.body));
+  const seriesId = created.body.data.id;
+  db.prepare("UPDATE family_documents SET visibility = 'private', created_by = ? WHERE id = ?")
+    .run(ADMIN.id, created.body.data.attachment_document_id);
+  await withHeldDriveUpload('drive-occ-lock-early', async ({ names }) => {
+    for (const route of [`/${seriesId}/occurrences/2059-05-02`, `/${seriesId}/occurrences/2059-05-03/following`]) {
+      const answer = await call('PUT', route, /** @type {any} */ ({ actor: MARIA, body: { ...uploadBody('lock-early-neu') } }));
+      assert.deepEqual([answer.status, answer.body?.reason], [403, 'ATTACHMENT_CHANGE_REFUSED'], `${route}: ${JSON.stringify(answer.body)}`);
+    }
+    assert.deepEqual(names, [], 'nichts hochgeladen');
+  }, { eachUpload: () => undefined });
 });
 
 test('PUT .../following - a series deleted during the upload answers 404 (#2956)', async () => {
@@ -4294,11 +4409,11 @@ test('first-slot target detachment clones inherited attachments for every standa
     ).get(id));
     assert.equal(new Set(storedDocuments.map((document) => document.storage_key)).size, 3);
     for (const document of storedDocuments) {
-      const content = await readDocumentContent(document);
+      const content = await readDocumentContent(db, document);
       assert.deepEqual(content.buffer, originalBytes);
     }
 
-    await deleteDocumentContent(storedDocuments[1]);
+    await deleteDocumentContent(db, storedDocuments[1]);
     db.prepare('DELETE FROM family_documents WHERE id = ?').run(storedDocuments[1].id);
     assert.equal(db.prepare('SELECT attachment_document_id FROM calendar_events WHERE id = ?')
       .get(familyEvent.id).attachment_document_id, null);
@@ -4307,7 +4422,7 @@ test('first-slot target detachment clones inherited attachments for every standa
     assert.equal(db.prepare('SELECT attachment_document_id FROM calendar_events WHERE id = ?')
       .get(restrictedEvent.id).attachment_document_id, restrictedEvent.attachment_document_id);
     for (const document of [storedDocuments[0], storedDocuments[2]]) {
-      const content = await readDocumentContent(document);
+      const content = await readDocumentContent(db, document);
       assert.deepEqual(content.buffer, originalBytes);
     }
   } finally {

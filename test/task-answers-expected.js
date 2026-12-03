@@ -3,7 +3,7 @@
  *            (#2810, group 11a, step b)
  * Purpose: status and whole body of every row of that suite's table, written
  *          against bdf485f4c, before the hand checks and the catch-500 blocks
- *          of server/routes/tasks.js were dropped. Literal values, no fixture
+ *          of server/routes/tasks/ were dropped. Literal values, no fixture
  *          file and no update mode; they stand in their own module only for
  *          the line limit of one file (max-lines 1500). Rows are keyed by the
  *          name the suite gives them.

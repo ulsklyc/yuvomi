@@ -105,6 +105,22 @@ export function remindAtUtcSql(column) {
 }
 
 /**
+ * Eine erledigte oder abgelegte Aufgabe erinnert nicht (#2721): weder im Toast
+ * und in der Glocke (`/pending`), noch in der lokal geplanten Benachrichtigung
+ * (`/upcoming`), noch in der Zustellung, auch nicht, wenn die Aufgabe erst
+ * waehrend eines laufenden Versands abgehakt wird. EINE Bedingung fuer alle
+ * Lesewege, damit sie nie auseinanderlaufen. Eine Zeile ohne Aufgabe faellt
+ * mit heraus - der Verweis ist weich (kein Fremdschluessel auf tasks).
+ *
+ * @param {string} alias  Tabellenalias der reminders-Zeile - nie Nutzereingabe
+ * @returns {string} SQL-Bedingung
+ */
+export function openTaskReminderSql(alias) {
+  return `(${alias}.entity_type != 'task' OR EXISTS (`
+    + `SELECT 1 FROM tasks WHERE id = ${alias}.entity_id AND status != 'done' AND archived_at IS NULL))`;
+}
+
+/**
  * Die Gegenseite von `remindAtUtcSql()`: ein Zeitpunkt im selben Schluessel.
  * @param {Date|string} instant  Date oder ISO-Zeitpunkt mit Zone
  * @returns {string} YYYY-MM-DDTHH:MM:SS.sss (UTC, ohne Suffix)

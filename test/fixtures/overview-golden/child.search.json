@@ -318,33 +318,45 @@
       ],
       "events": [
         {
+          "id": 71,
+          "title": "Birthday: goldkiwi birthday a",
+          "start_datetime": "2026-03-11",
+          "all_day": 1,
+          "birthday_name": "goldkiwi birthday a",
+          "birthday_date": "1950-03-11",
+          "birthday_event_kind": "birthday"
+        },
+        {
+          "id": 72,
+          "title": "Birthday: goldkiwi birthday b",
+          "start_datetime": "2026-03-20",
+          "all_day": 1,
+          "birthday_name": "goldkiwi birthday b",
+          "birthday_date": "1950-03-20",
+          "birthday_event_kind": "birthday"
+        },
+        {
+          "id": 73,
+          "title": "Birthday: goldkiwi birthday c",
+          "start_datetime": "2026-03-29",
+          "all_day": 1,
+          "birthday_name": "goldkiwi birthday c",
+          "birthday_date": "1950-03-29",
+          "birthday_event_kind": "birthday"
+        },
+        {
+          "id": 74,
+          "title": "Birthday: goldkiwi birthday d",
+          "start_datetime": "2026-04-07",
+          "all_day": 1,
+          "birthday_name": "goldkiwi birthday d",
+          "birthday_date": "1950-04-07",
+          "birthday_event_kind": "birthday"
+        },
+        {
           "id": 12,
           "title": "goldkiwi event a",
           "start_datetime": "2026-04-10",
-          "all_day": 1
-        },
-        {
-          "id": 13,
-          "title": "goldkiwi event b",
-          "start_datetime": "2026-04-11",
-          "all_day": 1
-        },
-        {
-          "id": 14,
-          "title": "goldkiwi event c",
-          "start_datetime": "2026-04-12",
-          "all_day": 1
-        },
-        {
-          "id": 15,
-          "title": "goldkiwi event d",
-          "start_datetime": "2026-04-13",
-          "all_day": 1
-        },
-        {
-          "id": 16,
-          "title": "goldkiwi event e",
-          "start_datetime": "2026-04-14",
           "all_day": 1
         }
       ],
