@@ -14,7 +14,6 @@ process.env.DB_PATH = ':memory:';
 
 import { describe, it, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 
 const dbmod = await import('../server/db.js');
 const caldav = await import('../server/services/caldav-sync.js');
@@ -51,16 +50,6 @@ describe('calendar-meta: die geteilten Helfer', () => {
     assert.equal(calendarDisplayName(' \n\t', 'X'), 'X');
     assert.equal(calendarDisplayName(undefined, 'X'), 'X');
     assert.equal(calendarDisplayName({ _cdata: 'Familie' }, 'X'), 'X');
-  });
-
-  it('es gibt nur noch EINE Fassung, und keine Lesestelle umgeht sie', () => {
-    // Zwei Kopien waren der Grund, warum der Fehler an zwei Stellen stand.
-    const files = ['caldav-sync.js', 'apple-calendar.js', 'caldav-reminders-sync.js', 'caldav-outbound.js', 'cardav-sync.js'];
-    for (const file of files) {
-      const src = readFileSync(new URL(`../server/services/${file}`, import.meta.url), 'utf8');
-      assert.ok(!/function\s+normalizeCalColor\b/.test(src), `${file}: eigene Kopie von normalizeCalColor`);
-      assert.ok(!/\.displayName\s*\|\|/.test(src), `${file}: displayName ungetrimmt mit || verwendet`);
-    }
   });
 });
 

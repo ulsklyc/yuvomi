@@ -736,7 +736,7 @@ test('jedes woertliche navigate()-Ziel in public/ ist eine Route', async () => {
       if (name === 'vendor' || name === 'locales') continue;
       const url = new URL(name, dir);
       if (statSync(url).isDirectory()) walk(new URL(`${name}/`, dir));
-      else if (name.endsWith('.js') && !name.endsWith('.min.js')) files.push(url);
+      else if (/\.(js|ts)$/.test(name) && !name.endsWith('.min.js')) files.push(url);
     }
   }(root));
 

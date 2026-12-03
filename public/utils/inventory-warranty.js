@@ -3,12 +3,12 @@
  * Zweck: warranty_end (Kaufdatum + Garantiemonate) rein clientseitig ableiten -
  *        analog public/utils/pantry-status.js. Kein Server-Roundtrip, keine
  *        neuen API-Felder.
- * Abhängigkeiten: public/utils/date.js
+ * Abhängigkeiten: public/shared/date.js
  */
 
 // `todayKey` heisst hier schon ein Parameter (bzw. eine lokale Bindung), der den
 // Bezugstag traegt - der Import kommt deshalb unter eigenem Namen herein.
-import { parseLocalDateKey, todayKey as householdToday } from '/utils/date.js';
+import { parseLocalDateKey, todayKey as householdToday } from '/shared/date.js';
 // dateStatus() und ihr Schwellenwert leben jetzt in einer neutralen Datei, weil
 // Dokumente (und spaeter Health) denselben Chip brauchen. Re-exportiert, damit
 // jeder bestehende Inventar-Import unveraendert bleibt - der alte Name

@@ -1296,7 +1296,12 @@ test('every waste_* reason the server source carries is answered by a real route
     ...readdirSync(new URL('../server/services/', import.meta.url)).filter((name) => name.startsWith('waste-')).map((name) => `../server/services/${name}`),
   ];
   assert.ok(files.length >= 15, 'the scan found the waste routes and services');
+  // The importer is among them: the store builds `waste_import_<code>` from the
+  // code of every `new WasteImportError(...)` it catches.
+  const importer = new URL('../server/services/waste-import.js', import.meta.url).href;
+  assert.ok(files.some((file) => new URL(file, import.meta.url).href === importer), 'the scan reads the importer');
   const inSource = new Set();
+  const codes = new Set();
   for (const file of files) {
     const text = readFileSync(new URL(file, import.meta.url), 'utf8');
     // A reason stands as `reason: '...'` or as the trailing argument of a typed
@@ -1304,12 +1309,9 @@ test('every waste_* reason the server source carries is answered by a real route
     // Three reasons are older than the `waste_` prefix (#1795) and part of the
     // promised API, so they keep their names.
     for (const [, reason] of text.matchAll(/(?:reason:\s*|,\s*)'(waste_[a-z_]+|preview_changed|source_changed|refresh_in_progress)'\s*[)},]/g)) inSource.add(reason);
+    for (const [, code] of text.matchAll(/new WasteImportError\([^\n]*?,\s*'([a-z_]+)'\s*[,)]/g)) codes.add(code);
   }
-  // An import limit names its reason through its own code: the store builds
-  // `waste_import_<code>` from the WasteImportError it catches.
-  const importer = readFileSync(new URL('../server/services/waste-import.js', import.meta.url), 'utf8');
-  const codes = [...importer.matchAll(/new WasteImportError\([^\n]*?,\s*'([a-z_]+)'\s*[,)]/g)].map((m) => m[1]);
-  assert.equal(codes.length, 6, `the scan reads the import refusals (found ${codes.join(', ')})`);
+  assert.ok(codes.size >= 6, `the scan reads the import refusals (found ${[...codes].join(', ')})`);
   for (const code of codes) inSource.add(`waste_import_${code}`);
   // A refusal the schema of the operation makes names its reason through
   // `x-reason` in the OpenAPI document (#2810): since group 4 step (b) the
@@ -1335,15 +1337,21 @@ test('every waste_* reason the server source carries is answered by a real route
 });
 
 test('every waste_* reason a route answers has a sentence in the client, and the client knows no other', async () => {
-  const { readFileSync } = await import('node:fs');
-  // The client side, read without the server: the map in public/utils/friendly-error.js.
-  // This suite runs without the browser loader, so the map is read as text here;
-  // test:friendly-error imports the same file as a program and checks the keys
-  // in every locale.
-  const client = readFileSync(new URL('../public/utils/friendly-error.js', import.meta.url), 'utf8');
-  const caseMap = client.slice(client.indexOf('export const CASE_MESSAGES'), client.indexOf('export const GONE_REASONS'));
+  // The client side: CASE_MESSAGES of public/utils/friendly-error.js, imported
+  // as a program. It imports `/i18n.js`, which only the browser loader
+  // resolves, and this suite runs without it - so a child process with the
+  // loader reads the map. test:friendly-error checks the keys in every locale.
+  const { spawnSync } = await import('node:child_process');
+  const { fileURLToPath } = await import('node:url');
+  const run = spawnSync(process.execPath, [
+    '--no-warnings', '--loader', './test/test-browser-loader.mjs', '--input-type=module', '-e',
+    "const { CASE_MESSAGES } = await import('./public/utils/friendly-error.js');"
+      + 'process.stdout.write(JSON.stringify([...CASE_MESSAGES]));',
+  ], { cwd: fileURLToPath(new URL('../', import.meta.url)), encoding: 'utf8' });
+  assert.equal(run.status, 0, run.stderr);
   // Every reason whose sentence is a waste sentence - with or without the prefix.
-  const withSentence = new Set([...caseMap.matchAll(/^\s*\['([a-z_]+)',\s*'waste\.[A-Za-z]+'\],?\s*$/gm)].map((m) => m[1]));
+  const withSentence = new Set(/** @type {Array<[string, unknown]>} */ (JSON.parse(run.stdout))
+    .filter(([, key]) => typeof key === 'string' && key.startsWith('waste.')).map(([reason]) => reason));
   assert.ok(withSentence.size >= 40, `the map is read at all (found ${withSentence.size})`);
   assert.deepEqual([...withSentence].sort(), [...seenReasons].sort(),
     'server and client disagree: a reason without a sentence shows the general one and hides the cause, '

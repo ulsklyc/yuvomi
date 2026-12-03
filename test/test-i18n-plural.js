@@ -9,6 +9,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
+import { pageSource } from './page-files.js';
 
 const LOCALE_DIR = new URL('../public/locales/', import.meta.url);
 const localeFile = (locale) => JSON.parse(readFileSync(new URL(`${locale}.json`, LOCALE_DIR), 'utf8'));
@@ -45,6 +46,14 @@ Object.defineProperty(global, 'navigator', {
 
 const { initI18n, setLocale, t } = await import('../public/i18n.js');
 await initI18n();
+
+test('Paperless tag editor interpolates the document name and selected count', async () => {
+  await setLocale('de');
+  assert.equal(t('documents.paperless.tags.title', { name: 'Hausakte' }), 'Tags: Hausakte');
+  assert.equal(t('documents.paperless.tags.selection', { count: 1 }), 'Ausgewählte Tags: 1');
+  await setLocale('en');
+  assert.equal(t('documents.paperless.tags.selection', { count: 2 }), 'Selected tags: 2');
+});
 
 test('Deutsch: Singular und Plural je nach count', async () => {
   await setLocale('de');
@@ -286,6 +295,7 @@ const PLURAL_EXCEPTIONS = {
   'schedule.overviewPeopleCount': 'PARENTHETICAL',
   // R23 S10: "Freie Tage: 9" - die Notiz der Schicht-Kennzahl.
   'schedule.freeDaysCount': 'PARENTHETICAL',
+  'documents.paperless.tags.selection': 'PARENTHETICAL', // Neutral count after the label.
 
   // --- numerusneutrale Abkuerzung ----------------------------------------
   'settings.calendarDurationMinutes': 'ABBREV',
@@ -447,8 +457,8 @@ const ONE_WITHOUT_COUNT = {
   'settings.healthPreventionIntervalMonths': { min: 1, where: 'public/settings/pages/modules-health.js typeIntervalLabel' },
   'settings.healthPreventionIntervalYears': { min: 1, where: 'public/settings/pages/modules-health.js typeIntervalLabel' },
   // health-cycle.js: source 'history' erst ab MIN_HISTORY_GAPS Luecken, count = Perioden >= 2.
-  'health.cycle.stats.source.history': { min: 2, where: 'public/utils/health-cycle.js source/count' },
-  'health.cycle.stats.source.historyOther': { min: 2, where: 'public/utils/health-cycle.js source/count' },
+  'health.cycle.stats.source.history': { min: 2, where: 'public/shared/health-cycle.js source/count' },
+  'health.cycle.stats.source.historyOther': { min: 2, where: 'public/shared/health-cycle.js source/count' },
   // server/db.js: cycle_length INTEGER NOT NULL CHECK (cycle_length BETWEEN 1 AND 366).
   'schedule.cycleDaysHint': { min: 1, max: 366, where: 'server/db.js shift_patterns.cycle_length CHECK' },
 };
@@ -673,7 +683,7 @@ test('Arabisch: die Tageszaehler waehlen Dual und many statt der few-Form', asyn
 // geteilte Helfer MIT der echten t() UND dass beide Aufrufer ihn nehmen - ein
 // Helfer, den niemand ruft, misst nichts.
 test('Vorrat: die Einheit flektiert mit der Menge, auch in Bruchzahlen', async () => {
-  const { pantryQuantityLabel, PANTRY_UNITS } = await import('../public/utils/pantry-units.js');
+  const { pantryQuantityLabel, PANTRY_UNITS } = await import('../public/shared/pantry-units.js');
   const fmt = (locale) => (n) => new Intl.NumberFormat(locale, { maximumFractionDigits: 2 }).format(n);
   await setLocale('de');
   assert.equal(pantryQuantityLabel(6, 'can', { t, formatNumber: fmt('de') }), '6 Dosen');
@@ -712,7 +722,7 @@ test('Vorrat und Uebersicht setzen die Menge ueber den flektierenden Helfer', ()
     return src.slice(at, src.indexOf('\n}\n', at));
   };
   const pantry = strip(readFileSync(new URL('../public/pages/pantry.js', import.meta.url), 'utf8'));
-  const dashboard = strip(readFileSync(new URL('../public/pages/dashboard.js', import.meta.url), 'utf8'));
+  const dashboard = strip(pageSource('dashboard'));
   for (const [src, fn, file] of [[pantry, 'quantityText', 'pantry.js'], [pantry, 'shortfallText', 'pantry.js'],
     [dashboard, 'pantryQuantityText', 'dashboard.js']]) {
     const own = body(src, fn);

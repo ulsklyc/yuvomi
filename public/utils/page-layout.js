@@ -25,7 +25,7 @@
  * bewusst roh: sie sind Markup, das der Aufrufer schon escaped hat.
  */
 
-import { esc } from './html-escape.js';
+import { esc } from '../shared/html-escape.js';
 
 const ATTR_NAME = /^[A-Za-z][A-Za-z0-9:_.-]*$/;
 

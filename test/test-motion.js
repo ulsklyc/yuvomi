@@ -37,6 +37,7 @@ import test from 'node:test';
 
 import { eachRule } from './css-rules.js';
 import { withoutCommentsKeepingLines } from './source-text.js';
+import { pageSource as pageText, overviewBuildSource } from './page-files.js';
 
 const stylesDir = new URL('../public/styles/', import.meta.url);
 const indexHtml = readFileSync(new URL('../public/index.html', import.meta.url), 'utf8');
@@ -361,7 +362,7 @@ function frontendScripts(dir = new URL('../public/', import.meta.url)) {
     if (entry.name === 'vendor' || entry.name === 'locales') continue;
     const url = new URL(entry.name + (entry.isDirectory() ? '/' : ''), dir);
     if (entry.isDirectory()) out.push(...frontendScripts(url));
-    else if (entry.name.endsWith('.js')) out.push(url);
+    else if (/\.(js|ts)$/.test(entry.name)) out.push(url);
   }
   return out;
 }
@@ -1635,7 +1636,7 @@ test('collapseRow: klappt die Zeile aus, mit der letzten Zeile die Gruppe - und 
  *     eine eigene Einzelloesung trug). Wer einen davon wieder direkt neu
  *     zeichnet, macht den Guard rot.
  */
-const pageSource = (name) => readFileSync(new URL(`../public/pages/${name}.js`, import.meta.url), 'utf8');
+const pageSource = (name) => pageText(name);
 
 test('Inhaltswechsel: Reiter, Zeitraeume und Bereiche tauschen ueber swapContent/swapPeriod', () => {
   const carriers = [
@@ -1840,7 +1841,7 @@ test('Kalender: das Filter-Popover ist das geteilte - Ein- und Ausgang aus layou
 });
 
 test('Erststart: die Karte steht, der Schritt wechselt ueber swapContent mit fester Hoehe', () => {
-  const dash = pageSource('dashboard');
+  const dash = overviewBuildSource();
   const fn = dash.slice(dash.indexOf('function showOnboarding('), dash.indexOf('function maybeHintCustomize('));
   assert.doesNotMatch(fn, /overlay\.replaceChildren\(\)/, 'die Karte wird nicht mehr je Schritt neu gebaut');
   // Seit R24 (G6-Rundgang-P3-1) ueber focusStep: Hauptknopf nach Tastatur, Titel nach Tipp.
@@ -2090,7 +2091,9 @@ test('R18: der Aufgaben-Dialog schliesst mit dem Speichern - die aufziehende Zei
   // Der Fehlerpfad der Dokument-Verknuepfung haelt das Formular weiter offen.
   assert.match(save, /resetSubmit\(t\('tasks\.documentsLinkFailed'\)\);\s*btnError\(submitBtn\);/);
   // btnSuccess bleibt als Baustein fuer Formulare, die OFFEN bleiben.
-  assert.match(publicSource('components/modal.js'), /export function btnSuccess\(/);
+  // Since phase 4, B3 it lives in form-feedback.ts; modal.js re-exports it.
+  assert.match(publicSource('components/form-feedback.ts'), /export function btnSuccess\(/);
+  assert.match(publicSource('components/modal.js'), /^export \{[^}]*\bbtnSuccess,[^}]*\} from '\/components\/form-feedback\.ts';/m);
 });
 
 // --------------------------------------------------------------------------
@@ -2251,7 +2254,7 @@ test('DW-P3-11: der Speed-Dial der Uebersicht schliesst schneller, als er aufgeh
 // growBars: "eine gebaute Bewegung, die nie zu sehen ist"). Ein Balken der
 // Uebersicht bewegt sich nur, wenn dashboard.js ihn ueber growBars waechst.
 test('DW-P3-10: kein Balken der Uebersicht traegt eine Transition, die nie laeuft', () => {
-  const page = publicSource('pages/dashboard.js');
+  const page = overviewBuildSource();
   const grows = /growBars\(/.test(page);
   const bars = ['.shopping-widget-list__bar', '.budget-widget__share-saved', '.budget-widget__goal-fill', '.rewards-goal__fill', '.health-widget__bar-fill', '.cycle-widget__ring-arc', '.nutrition-widget__fill'];
   const stray = [];
@@ -2677,7 +2680,10 @@ test('R18: die Vitalwert-Kurven zeichnen sich einmal ein (drawChartOnce), Raster
 
 test('R18: der Theme-Wechsel blendet ueber die Wurzel - nur der gewaehlte, nicht der Nachtwechsel der Wand', async () => {
   const router = publicSource('router.js');
-  const apply = router.slice(router.indexOf('applyTheme: (value) => {'), router.indexOf('applyTheme: (value) => {') + 2600);
+  // Seit B2 (Phase 4) ist der Wechsel die benannte Funktion, die der Router bei public/shell/theme.ts registriert.
+  assert.match(router, /registerTheme\(\{[\s\S]*?\bapplyTheme: applyChosenTheme,/, 'die Shell bekommt den gewaehlten Wechsel');
+  assert.ok(router.includes('function applyChosenTheme(value) {'), 'applyChosenTheme fehlt');
+  const apply = router.slice(router.indexOf('function applyChosenTheme(value) {'), router.indexOf('function applyChosenTheme(value) {') + 2600);
   assert.match(apply, /swapTheme\(\(\) => \{/, 'der sichtbare Wechsel laeuft im Callback');
   assert.doesNotMatch(publicSource('utils/wall-mode.js').replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, ''), /swapTheme|startViewTransition/, 'die Wand schaltet nachts ohne Blende');
 
@@ -2815,7 +2821,7 @@ test('jede @keyframes hat einen Nutzer - im Stylesheet oder im Skript', () => {
   const walk = (dir) => {
     for (const ent of readdirSync(dir, { withFileTypes: true })) {
       const url = new URL(ent.name + (ent.isDirectory() ? '/' : ''), dir);
-      if (ent.isDirectory()) { if (ent.name !== 'vendor') walk(url); } else if (/\.(?:js|html)$/.test(ent.name)) scripts.push(readFileSync(url, 'utf8'));
+      if (ent.isDirectory()) { if (ent.name !== 'vendor') walk(url); } else if (/\.(?:js|ts|html)$/.test(ent.name)) scripts.push(readFileSync(url, 'utf8'));
     }
   };
   walk(new URL('../public/', import.meta.url));
@@ -2929,7 +2935,7 @@ test('R19: das Skelett blendet nach --duration-sm ein und schimmert nur mit tran
 });
 
 test('R19: die Uebersicht blendet vom Skelett zum Inhalt ueber swapContent', () => {
-  const src = readFileSync(new URL('../public/pages/dashboard.js', import.meta.url), 'utf8');
+  const src = overviewBuildSource();
   assert.match(src, /const fromSkeleton = Boolean\(shell\.querySelector\('\.widget-skeleton'\)\)\s*&& !document\.documentElement\.classList\.contains\('page-swapping'\);/);
   // Seit R21 (D5) misst der Rueckruf nach dem Zeichnen noch das Heute-Blatt
   // (measurePhoneProgram) - im selben Rueckruf, also unter derselben Blende.
@@ -3382,7 +3388,7 @@ test('easingToken reicht eine linear()-Kurve unveraendert durch', async () => {
 // laeuft auf --ease-out. Gelesen wird der CODE, nicht die Kommentare, die
 // den Befund erzaehlen.
 test('DW-P2-2: dashboard.js liest keine Glasfeder - ausser dem Blatt-Eintritt', () => {
-  const src = readFileSync(new URL('../public/pages/dashboard.js', import.meta.url), 'utf8');
+  const src = overviewBuildSource();
   const code = withoutCommentsKeepingLines(src);
   const offenders = code.split('\n')
     .map((line, i) => ({ line, at: i + 1 }))

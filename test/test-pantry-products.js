@@ -36,7 +36,7 @@ import { tempDir } from './tmp-dir.js';
 
 const dbmod = await import('../server/db.js');
 const { default: pantryRouter } = await import('../server/routes/pantry.js');
-const { default: shoppingRouter } = await import('../server/routes/shopping.js');
+const { default: shoppingRouter } = await import('../server/routes/shopping/index.ts');
 const { default: kitchenRouter } = await import('../server/routes/kitchen.js');
 const { defaultEmptyBody } = await import('../server/middleware/empty-body.js');
 const { createErrorHandler } = await import('../server/middleware/error-handler.js');

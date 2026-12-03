@@ -11,7 +11,7 @@
  *          This file imports nothing: server/openapi.js must load without
  *          node_modules (the packaging contract), and the route files reach
  *          the database. The lists of the cycle tab live in
- *          public/utils/health-cycle.js (the page builds its choices from
+ *          public/shared/health-cycle.js (the page builds its choices from
  *          them; it is on the frozen list of public files the server may
  *          import), the nutrient keys and meal types stay exported from
  *          server/services/health-nutrition.js as well.

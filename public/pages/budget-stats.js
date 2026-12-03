@@ -11,7 +11,7 @@ import { growBars, drawChartOnce } from '/utils/ux.js';
 import { mountEmptyState, mountLoadError } from '/utils/empty-state.js';
 import { CHART, chartX, chartY, chartGridMarkup, chartXLabelsMarkup, calmDomain } from '/utils/chart.js';
 import { formatMoneyAxis, formatSignedAmount, sharePercent, roundToCurrency } from '/utils/money.js';
-import { addLocalDays, todayKey } from '/utils/date.js';
+import { addLocalDays, todayKey } from '/shared/date.js';
 import { trendMarkup } from '/utils/metric-card.js';
 
 // Zeitraum und Anker gehören dem Modul (budget.js) und kommen über ctx herein.

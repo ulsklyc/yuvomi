@@ -57,7 +57,7 @@ import { MAX_LAB_RESULTS } from '../server/openapi/array-limits.js';
 const dbmod = await import('../server/db.js');
 const { buildOpenApiSpec } = await import('../server/openapi.js');
 const fields = await import('../server/services/health-fields.js');
-const cycleLists = await import('../public/utils/health-cycle.js');
+const cycleLists = await import('../public/shared/health-cycle.js');
 const nutrition = await import('../public/utils/health-nutrition.js');
 const { validateBasalTemp } = await import('../server/routes/health/cycle.js');
 const { default: healthRouter } = await import('../server/routes/health.js');

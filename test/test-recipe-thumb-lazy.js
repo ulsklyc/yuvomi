@@ -21,6 +21,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { pageSource } from './page-files.js';
 
 // Ein Element, das jede Zuweisung an `src`, `loading` und `decoding` der Reihe
 // nach mitschreibt - genau die Reihenfolge, auf die es ankommt.
@@ -92,11 +93,11 @@ test('#2048 die Providerbild-Adresse traegt die Version, URL-kodiert', () => {
 });
 
 test('#2048 die echten Aufrufer reichen die Version durch', () => {
-  const read = (p) => readFileSync(new URL(`../public/${p}`, import.meta.url), 'utf8');
+  const read = (p) => (p === 'pages/dashboard/' ? pageSource('dashboard') : readFileSync(new URL(`../public/${p}`, import.meta.url), 'utf8'));
   const cases = [
     ['pages/recipes.js', /recipeThumbEl\(\{[^}]*imageVersion:\s*recipe\.provider_updated_at/],
     ['pages/meals.js', /recipeThumbHtml\(\{[^}]*imageVersion:\s*meal\.recipe_image_version/],
-    ['pages/dashboard.js', /recipeThumbHtml\(\{[^}]*imageVersion:\s*meal\.recipe_image_version/],
+    ['pages/dashboard/', /recipeThumbHtml\(\{[^}]*imageVersion:\s*meal\.recipe_image_version/],
   ];
   for (const [file, re] of cases) assert.match(read(file), re, `${file} reicht imageVersion nicht durch`);
 });
@@ -110,7 +111,7 @@ function jsFiles(dir) {
     const full = join(dir, name);
     if (name === 'vendor') continue;
     if (statSync(full).isDirectory()) out.push(...jsFiles(full));
-    else if (name.endsWith('.js')) out.push(full);
+    else if (/\.(js|ts)$/.test(name)) out.push(full);
   }
   return out;
 }

@@ -3,6 +3,8 @@
  * Height: --sub-tabs-height (default from tokens.css); override per context.
  */
 
+@layer legacy {
+
 .sub-tabs-bar {
   display: flex;
   align-items: center;
@@ -362,3 +364,4 @@
     outline-offset: var(--focus-ring-offset);
   }
 }
+} /* @layer legacy */

@@ -2,7 +2,7 @@
  * Modul: Schnellzugriffe (#469)
  * Zweck: REST-API für die Kachelreihe auf der Übersicht - Name, Adresse, Bild,
  *        und wer sie sieht.
- * Abhängigkeiten: express, server/db.js, public/utils/quick-link-url.js
+ * Abhängigkeiten: express, server/db.js, public/shared/quick-link-url.js
  *
  * KEIN MODUL, TROTZDEM EINE EIGENE ROUTE. Die Kacheln kommen mit der
  * Übersichts-Antwort mit (ein Request weniger beim Seitenaufbau), aber
@@ -14,7 +14,7 @@
  * DIE ADRESSE WIRD HIER GEPRÜFT UND NICHT NUR IM FORMULAR. Was in dieser
  * Tabelle steht, landet als `href` einer Kachel - eine Client-Prüfung ist
  * Bequemlichkeit, keine Grenze. Beide Seiten rufen dieselbe Funktion auf
- * (public/utils/quick-link-url.js); die Begründung dafür steht dort.
+ * (public/shared/quick-link-url.js); die Begründung dafür steht dort.
  */
 
 import express from 'express';
@@ -23,7 +23,7 @@ import { withTx } from '../db/tx.ts';
 import { validateRequest } from '../api/validate-request.ts';
 import { str, collectErrors, MAX_SHORT } from '../api/formats.ts';
 import { isAdminRequest } from '../middleware/require-admin.js';
-import { normalizeQuickLinkUrl } from '../../public/utils/quick-link-url.js';
+import { normalizeQuickLinkUrl } from '../../public/shared/quick-link-url.js';
 import { dataUrlContentMatches } from '../utils/file-signature.js';
 import { canEditQuickLink, rowVisible, visibleWhere } from '../authorize/index.ts';
 

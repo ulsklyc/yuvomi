@@ -284,168 +284,57 @@ test('Migration 167 laesst einen neuen Termin bei 0 anfangen', () => {
 // --------------------------------------------------------
 // Wer das Gatter bedient (#899)
 // --------------------------------------------------------
-
-/**
- * Quelltext ohne Kommentare. Ein Guard, der im Rohtext sucht, liest einen
- * Kommentar als Regel - und die Kommentare an genau diesen Stellen ERKLAEREN
- * den alten Zustand, nennen also `user_modified` mit voller Absicht.
- */
-function ohneKommentare(quelle) {
-  return quelle
-    .replace(/\/\*[\s\S]*?\*\//g, '')
-    .split('\n')
-    .filter((zeile) => !/^\s*(\/\/|--)/.test(zeile))
-    .join('\n');
-}
-
-const SYNC_DIENSTE = [
-  'server/services/caldav-sync.js',
-  'server/services/apple-calendar.js',
-  'server/services/google-calendar.js',
-];
-
-test('jedes Farb-Gatter des Inbound haengt an color_modified (#899)', async () => {
-  // Eine Regel statt einer Allowlist, aus demselben Grund wie beim Fallback
-  // darunter: die Stelle sieht in allen drei Diensten gleich aus. Gefunden wird
-  // der Ausdruck selbst, nicht seine Datei - der vierte Anbieter faellt damit
-  // automatisch unter die Regel.
-  const { readFile } = await import('node:fs/promises');
-  const GATTER_RE = /CASE\s+WHEN\s+(\w+)\s*=\s*0\s+THEN\s+\?\s+ELSE\s+color\s+END/g;
-
-  let gefunden = 0;
-  const falsch = [];
-  for (const datei of SYNC_DIENSTE) {
-    const quelle = ohneKommentare(await readFile(new URL(`../${datei}`, import.meta.url), 'utf8'));
-    for (const treffer of quelle.matchAll(GATTER_RE)) {
-      gefunden++;
-      if (treffer[1] !== 'color_modified') falsch.push(`${datei}: ${treffer[0]}`);
-    }
-  }
-
-  // VORBEDINGUNG: findet das Muster nichts, ist die Zusicherung darunter leer.
-  // Genau so waere sie gruen geblieben, als das Gatter noch falsch war.
-  assert.ok(gefunden >= 5, `nur ${gefunden} Farb-Gatter gefunden - stimmt das Muster noch?`);
-  assert.deepEqual(falsch, [],
-    'user_modified wird bei JEDER Bearbeitung gesetzt; ein Titel-Edit fror die Farbe damit ein (#899)');
-});
+// Das Farb-Gatter (CAL-COLOR-GATE), keine geerbte Farbe in der Eigenfarb-Spalte
+// (CAL-COLOR-OWN), cal_color aus beiden Toepfen (CAL-COLOR-READ) und das Flag
+// in jedem UPDATE, das einen Termin zum Spiegel macht (CAL-UPLOAD-FLAG), halten
+// Lint-Regeln (F16). Hier der geteilte Weg als Programm.
 
 test('der Upload merkt sich, dass die hinausgeschickte Farbe unsere ist (#899)', async () => {
   // Der dritte Befund aus #899: beide Abbildungen sind verlustbehaftet (CSS3-
   // Name bzw. eine von elf colorIds). Ohne das Flag holt der naechste
   // Inbound-Lauf den gerundeten Wert zurueck und ersetzt die gewaehlte Farbe.
-  //
-  // Die Regel haengt an der Stelle, an der ein LOKALER Termin zu einem
-  // gespiegelten wird - das ist genau der Moment, in dem die Farbe erstmals
-  // hinausgeht, und er ist in jedem Dienst als `external_source = '<anbieter>'`
-  // in einer UPDATE-SET-Liste erkennbar.
-  //
-  // Seit #1837 teilen sich CalDAV und Apple diese Stelle: beide rufen
-  // `markEventUploaded` in calendar-outbound.js, das die Quelle als Parameter
-  // bindet (`external_source = ?`). Gezaehlt werden deshalb ANBIETER, nicht
-  // UPDATEs: jeder der drei muss auf einem der beiden Wege ankommen, und jedes
-  // UPDATE, das einen Termin zum Spiegel macht, muss das Flag tragen - das
-  // geteilte genauso wie ein woertliches.
-  const { readFile } = await import('node:fs/promises');
-  const lies = async (datei) => ohneKommentare(await readFile(new URL(`../${datei}`, import.meta.url), 'utf8'));
-  const UPDATE_RE = /UPDATE calendar_events\s+SET([\s\S]*?)WHERE/g;
-  const HELFER_DATEI = 'server/services/calendar-outbound.js';
+  // CalDAV und Apple buchen den Upload ueber markEventUploaded (#1837), die
+  // Upload-Schleifen ueber bookEventUpload (#1862); Google schreibt sein eigenes
+  // UPDATE mit der Quelle als Literal, das CAL-UPLOAD-FLAG liest.
+  const db = (await import('../server/db.js')).get();
+  /** @type {any} */
+  const outbound = await import('../server/services/calendar-outbound.js');
+  db.prepare("INSERT INTO users (id, username, display_name, password_hash, role) VALUES (1, 'admin', 'Admin', 'x', 'admin')").run();
+  const account = Number(db.prepare(
+    "INSERT INTO caldav_accounts (name, caldav_url, username, password) VALUES ('Fake', 'https://dav.example/', 'u', 'p')",
+  ).run().lastInsertRowid);
+  const calendarUrl = 'https://dav.example/cal/';
+  const local = (/** @type {string} */ title, /** @type {string | null} */ color, /** @type {string | null} */ target = null) => Number(db.prepare(`
+    INSERT INTO calendar_events (title, start_datetime, end_datetime, color, external_source, created_by,
+      target_caldav_account_id, target_caldav_calendar_url)
+    VALUES (?, '2026-12-01T09:00', '2026-12-01T10:00', ?, 'local', 1, ?, ?)
+  `).run(title, color, target ? account : null, target).lastInsertRowid);
+  const row = (/** @type {number} */ id) => db.prepare('SELECT external_source, caldav_account_id, color_modified FROM calendar_events WHERE id = ?').get(id);
+  const upload = (/** @type {string} */ uid) => ({ uid, objectUrl: `${calendarUrl}${uid}.ics`, calRefId: null });
 
-  const ohneFlag = [];
-  const angekommen = new Set();
+  const apple = local('Apple mit Farbe', '#8156C0');
+  assert.equal(outbound.markEventUploaded(apple, { source: 'apple', ...upload('a1') }), true);
+  assert.deepEqual(row(apple), { external_source: 'apple', caldav_account_id: null, color_modified: 1 });
 
-  // Der geteilte Helfer: genau das UPDATE, das die Quelle gebunden setzt.
-  const helferQuelle = await lies(HELFER_DATEI);
-  const helferStart = helferQuelle.indexOf('export function markEventUploaded(');
-  assert.ok(helferStart >= 0, 'markEventUploaded fehlt in calendar-outbound.js - stimmt der Guard noch?');
-  const helferRumpf = helferQuelle.slice(helferStart, helferQuelle.indexOf('\nexport ', helferStart + 1));
-  const helferUpdates = [...helferRumpf.matchAll(UPDATE_RE)]
-    .filter((treffer) => /external_source\s*=\s*\?/.test(treffer[1]));
-  assert.equal(helferUpdates.length, 1,
-    'markEventUploaded setzt external_source nicht mehr in genau einem UPDATE - stimmt der Guard noch?');
-  const helferHatFlag = /color_modified/.test(helferUpdates[0][1]);
-  if (!helferHatFlag) ohneFlag.push(HELFER_DATEI);
+  const caldav = local('CalDAV mit Farbe', '#34A853');
+  assert.equal(outbound.markEventUploaded(caldav, { source: 'caldav', accountId: account, ...upload('c1') }), true);
+  assert.deepEqual(row(caldav), { external_source: 'caldav', caldav_account_id: account, color_modified: 1 });
 
-  for (const datei of SYNC_DIENSTE) {
-    const quelle = await lies(datei);
-    for (const treffer of quelle.matchAll(UPDATE_RE)) {
-      const setListe = treffer[1];
-      const woertlich = setListe.match(/external_source\s*=\s*'(caldav|apple|google)'/);
-      if (!woertlich) continue;
-      angekommen.add(woertlich[1]);
-      if (!/color_modified/.test(setListe)) ohneFlag.push(datei);
-    }
-    // Der Aufruf muss die Quelle woertlich nennen: nur so ist belegt, WELCHER
-    // Anbieter ueber den Helfer laeuft. Seit #1862 rufen die Upload-Schleifen
-    // `bookEventUpload`, das gegen den Stand nach dem await bucht und dafuer
-    // `markEventUploaded` ruft (unten geprueft) - beide Namen zaehlen.
-    for (const treffer of quelle.matchAll(/(?:markEventUploaded|bookEventUpload)\(\s*[^,]+,\s*\{[^}]*?source:\s*'(caldav|apple|google)'/g)) {
-      angekommen.add(treffer[1]);
-    }
-  }
+  // Ohne eigene Farbe geht keine hinaus: das Flag bleibt, wie es war.
+  const plain = local('Ohne Farbe', null);
+  assert.equal(outbound.markEventUploaded(plain, { source: 'apple', ...upload('a2') }), true);
+  assert.equal(row(plain).color_modified, 0);
 
-  // `bookEventUpload` zaehlt nur, solange es wirklich bei `markEventUploaded`
-  // ankommt und die Quelle durchreicht.
-  const buchStart = helferQuelle.indexOf('export function bookEventUpload(');
-  assert.ok(buchStart >= 0, 'bookEventUpload fehlt in calendar-outbound.js - stimmt der Guard noch?');
-  const buchRumpf = helferQuelle.slice(buchStart, helferQuelle.indexOf('\nexport ', buchStart + 1));
-  assert.match(buchRumpf, /markEventUploaded\(\s*sent\.id,\s*\{\s*source,/,
-    'bookEventUpload reicht die Quelle nicht mehr an markEventUploaded weiter');
-
-  assert.deepEqual([...angekommen].sort(), ['apple', 'caldav', 'google'],
-    'jeder der drei Anbieter braucht eine Upload-Stelle, die den Termin zum Spiegel macht');
-  assert.deepEqual(ohneFlag, [],
-    'der Upload muss color_modified setzen, sonst verliert der Termin seine exakte Farbe an die gemappte');
-});
-
-// --------------------------------------------------------
-// Die Importpfade
-// --------------------------------------------------------
-
-test('kein Importpfad schreibt die geerbte Kalenderfarbe in die Eigenfarb-Spalte', async () => {
-  // Eine Regel statt einer Allowlist: die Stelle sieht in allen vier Diensten
-  // gleich aus, und der fuenfte Provider wuerde sie nachbauen. Der Test liest
-  // deshalb die Dateien und verbietet das Muster, statt vier Faelle zu zaehlen.
-  const { readFile } = await import('node:fs/promises');
-  const DIENSTE = [
-    'server/services/caldav-sync.js',
-    'server/services/apple-calendar.js',
-    'server/services/google-calendar.js',
-    'server/services/ics-subscription.js',
-  ];
-  // `x.color || <irgendein Kalender-/Abo-Farbwert>` - genau die Form, die die
-  // geerbte Farbe zur Eigenfarbe macht.
-  const FALLBACK_RE = /\.color\s*\|\|\s*[A-Za-z_$][\w$.]*(?:[Cc]olor|COLOR)/g;
-
-  for (const datei of DIENSTE) {
-    const quelle = await readFile(new URL(`../${datei}`, import.meta.url), 'utf8');
-    const treffer = [...quelle.matchAll(FALLBACK_RE)].map((m) => m[0]);
-    // `importToLocal` ist die eine begruendete Ausnahme: `fallbackColor` ist
-    // dort die Farbe, die jemand fuer genau diesen Import gewaehlt hat - und
-    // `null`, sobald sie nur die Farbe des Zielkalenders wiederholt
-    // (`importedEventColor`, #2303), damit der Termin dem Kalender folgt.
-    const echte = treffer.filter((t) => !/fallbackColor/.test(t));
-    assert.deepEqual(echte, [],
-      `${datei}: die geerbte Farbe gehoert nicht in calendar_events.color (#891), gefunden: ${echte.join(', ')}`);
-  }
-});
-
-test('der Lesepfad speist cal_color aus beiden Toepfen', async () => {
-  // ICS-Abos haben keinen external_calendars-Eintrag - ihre geerbte Farbe steht
-  // in ics_subscriptions. Wer beim Umbau nur den einen Join sieht, nimmt den
-  // Abo-Terminen ihre Farbe ganz weg statt sie nur umzuhaengen.
-  const { readFile } = await import('node:fs/promises');
-  const LESEPFADE = [
-    'server/routes/calendar/read.js',
-    'server/routes/calendar/crud.js',
-    'server/services/calendar-event-reader.js',
-  ];
-  for (const datei of LESEPFADE) {
-    const quelle = await readFile(new URL(`../${datei}`, import.meta.url), 'utf8');
-    const anzahl = (quelle.match(/AS cal_color/g) || []).length;
-    assert.ok(anzahl > 0, `${datei}: liefert kein cal_color`);
-    assert.equal((quelle.match(/COALESCE\(ec\.color,\s*isub\.color\) AS cal_color/g) || []).length, anzahl,
-      `${datei}: jedes cal_color muss beide Quellen lesen, sonst verlieren Abo-Termine ihre Farbe`);
-    assert.ok(/LEFT JOIN ics_subscriptions isub ON isub\.id = e\.subscription_id/.test(quelle),
-      `${datei}: der Join auf ics_subscriptions fehlt`);
+  // bookEventUpload reicht die Quelle durch und kommt bei markEventUploaded an.
+  for (const [source, title] of [['apple', 'Gebucht Apple'], ['caldav', 'Gebucht CalDAV']]) {
+    const id = local(title, '#007AFF', source === 'caldav' ? calendarUrl : null);
+    const sent = db.prepare('SELECT * FROM calendar_events WHERE id = ?').get(id);
+    const booked = outbound.bookEventUpload(sent, {
+      source, ...upload(`b-${source}`), calendarUrl, accountId: source === 'caldav' ? account : null,
+    });
+    assert.equal(booked, 'mirrored', source);
+    assert.deepEqual(row(id), {
+      external_source: source, caldav_account_id: source === 'caldav' ? account : null, color_modified: 1,
+    }, source);
   }
 });

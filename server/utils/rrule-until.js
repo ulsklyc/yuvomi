@@ -9,7 +9,7 @@
  * `UNTIL=20351010` als Tag: das letzte Vorkommen ist das am 10. Oktober, in der
  * Zone, in der die Serie expandiert wird. So schreibt es das Formular
  * (`public/rrule-ui.js`), so schreibt es der Serienschnitt
- * (`calendar-occurrence-overrides.js`, der Vortag).
+ * (`calendar-occurrence-overrides/structure.js`, der Vortag).
  *
  * Die Empfaenger lesen es nicht so. RFC 5545 §3.3.10 verlangt, dass UNTIL den
  * Werttyp von DTSTART hat: an einem DTSTART mit Zone ein Zeitpunkt in UTC. Ein
@@ -20,7 +20,7 @@
  *
  * Also wird erst beim Hinausgehen umgerechnet, je Empfaenger in der Zone, in der
  * er die Vorkommen rechnet: bei Google die mitgesendete `timeZone`
- * (google-calendar.js), bei CalDAV, iCloud und dem ICS-Feed die TZID des
+ * (google-calendar/fields.js), bei CalDAV, iCloud und dem ICS-Feed die TZID des
  * DTSTART - oder UTC, wenn DTSTART selbst in UTC steht.
  */
 

@@ -18,7 +18,7 @@
  * und es ist der einzige Aufrufer, den sie hat.
  */
 
-import { normalizeDisplayDeviceSettings, parseDisplayDeviceSettings } from '../../public/utils/display-device-settings.js';
+import { normalizeDisplayDeviceSettings, parseDisplayDeviceSettings } from '../../public/shared/display-device-settings.js';
 import crypto from 'node:crypto';
 import express from 'express';
 import rateLimit from 'express-rate-limit';
@@ -122,7 +122,7 @@ pairingRouter.post('/pair', pairingLimiter, validateRequest(), (req, res, /** @t
   // Callback ein zweites Mal, dann mit Fehler.
   const redeem = () => {
     try {
-      const paired = redeemPairingCode(req.body?.code, {
+      const paired = redeemPairingCode(db.get(), req.body?.code, {
         label: typeof req.body?.label === 'string' ? req.body.label.slice(0, 120).trim() || null : null,
       });
       if (!paired) {
@@ -249,7 +249,8 @@ router.use(requireAdmin);
  * niemand sieht, ist keine Ausnahme, sondern ein Loch.
  */
 router.get('/', validateRequest(), (_req, res) => {
-  const rows = db.get().prepare(`
+  const database = db.get();
+  const rows = database.prepare(`
     SELECT u.id, u.display_name, u.avatar_color, da.created_at, da.show_screensaver, da.device_settings
       FROM users u
       JOIN display_accounts da ON da.user_id = u.id
@@ -259,7 +260,7 @@ router.get('/', validateRequest(), (_req, res) => {
     ...row,
     show_screensaver: row.show_screensaver === 1,
     device_settings: parseDisplayDeviceSettings(row.device_settings),
-    devices: listDisplayDevices(row.id),
+    devices: listDisplayDevices(database, row.id),
   }));
   // `area_modules` steht NEBEN der Liste, nicht in jedem Eintrag: es ist eine
   // Tatsache ueber Displays, nicht ueber dieses eine (#1808).
@@ -367,10 +368,11 @@ router.delete('/:id', validateRequest(), (req, res) => {
 router.post('/:id/pairing-code', validateRequest(), (req, res) => {
   const id = Number(req.params.id);
   if (!Number.isInteger(id)) return res.status(400).json({ error: 'Invalid id.', code: 400 });
-  const row = db.get().prepare('SELECT 1 FROM display_accounts WHERE user_id = ?').get(id);
+  const database = db.get();
+  const row = database.prepare('SELECT 1 FROM display_accounts WHERE user_id = ?').get(id);
   if (!row) return res.status(404).json({ error: 'Display not found.', code: 404, reason: 'displays_display_not_found' });
 
-  const { code, expiresAt } = issuePairingCode(id, req.authUserId || null);
+  const { code, expiresAt } = issuePairingCode(database, id, req.authUserId || null);
   return res.status(201).json({ data: { code, expires_at: expiresAt } });
 });
 
@@ -387,10 +389,11 @@ router.post('/:id/devices/:deviceId/revoke', validateRequest(), (req, res) => {
   }
   // Das Geraet muss zu DIESEM Display gehoeren: sonst waere der Pfad eine
   // Verzierung und die Geraete-ID allein die Autoritaet.
-  const device = db.get().prepare('SELECT id FROM display_devices WHERE id = ? AND user_id = ?').get(deviceId, id);
+  const database = db.get();
+  const device = database.prepare('SELECT id FROM display_devices WHERE id = ? AND user_id = ?').get(deviceId, id);
   if (!device) return res.status(404).json({ error: 'Device not found.', code: 404, reason: 'displays_device_not_found' });
 
-  revokeDisplayDevice(deviceId);
+  revokeDisplayDevice(database, deviceId);
   return res.json({ data: { id: deviceId, revoked: true } });
 });
 
@@ -408,10 +411,11 @@ router.post('/:id/devices/:deviceId/remove', validateRequest(), (req, res) => {
     return res.status(400).json({ error: 'Invalid id.', code: 400 });
   }
   // Wie beim Widerruf: das Geraet muss zu DIESEM Display gehoeren.
-  const device = db.get().prepare('SELECT id FROM display_devices WHERE id = ? AND user_id = ?').get(deviceId, id);
+  const database = db.get();
+  const device = database.prepare('SELECT id FROM display_devices WHERE id = ? AND user_id = ?').get(deviceId, id);
   if (!device) return res.status(404).json({ error: 'Device not found.', code: 404, reason: 'displays_device_not_found' });
 
-  if (!removeRevokedDisplayDevice(deviceId)) {
+  if (!removeRevokedDisplayDevice(database, deviceId)) {
     return res.status(409).json({
       error: 'A paired device cannot be removed. Revoke it first.',
       code: 409,

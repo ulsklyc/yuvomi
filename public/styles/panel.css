@@ -40,6 +40,8 @@
  * test-frontend-audit.js hält Nachbauten fern.
  */
 
+@layer legacy {
+
 /* --------------------------------------------------------
  * Kopfleiste des Panels.
  *
@@ -1341,3 +1343,4 @@ svg.chart {
     transition: none;
   }
 }
+} /* @layer legacy */

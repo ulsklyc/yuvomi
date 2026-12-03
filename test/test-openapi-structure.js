@@ -17,7 +17,7 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readdirSync, readFileSync } from 'node:fs';
+import { readdirSync } from 'node:fs';
 import { buildPaths } from '../server/openapi/paths/index.js';
 import { buildOpenApiSpec } from '../server/openapi.js';
 
@@ -99,7 +99,6 @@ test('meals apply-plan documents skip_occupied and the skipped answer (Discussio
   assert.match(post.description, /`skip_occupied` and `replace_existing` together are refused with 400/);
   assert.match(post.responses[400].description, /`skip_occupied` that is not a boolean/);
 });
-const indexSrc = readFileSync(new URL('index.js', pathsDir), 'utf8');
 const moduleFiles = readdirSync(pathsDir)
   // .ts too: a path module written in TypeScript (phase 2 onward) is a path module.
   .filter((f) => /\.(js|ts)$/.test(f) && f !== 'index.js')
@@ -126,10 +125,14 @@ test('es existiert eine plausible Zahl an Modul-Dateien', () => {
 });
 
 test('jede Modul-Datei ist importiert, gespreadet und liefert gueltige Pfade', async () => {
+  // Am Ergebnis von buildPaths(), nicht am Text von paths/index.js: jeder Pfad
+  // jedes Fragments steht dort, mit genau dem Objekt, das die Datei liefert.
+  const built = buildPaths();
   for (const file of moduleFiles) {
     const { fn, frag } = await fragmentOf(file);
-    assert.ok(indexSrc.includes(`from './${file}'`), `${file} wird in paths/index.js nicht importiert`);
-    assert.ok(indexSrc.includes(`...${fn}()`), `${fn}() wird in buildPaths() nicht gespreadet`);
+    for (const [key, item] of Object.entries(frag)) {
+      assert.deepEqual(built[key], item, `${fn}() aus ${file} kommt in buildPaths() nicht an (${key})`);
+    }
     const keys = Object.keys(frag);
     assert.ok(keys.length > 0, `${file} liefert ein leeres Pfad-Fragment`);
     for (const key of keys) {
@@ -602,13 +605,14 @@ test('#2062 events_calendar an GET /dashboard ist als Query-Parameter deklariert
   assert.ok(param, 'Query-Parameter events_calendar fehlt');
   assert.equal(param.in, 'query');
   assert.equal(param.required, false);
-  // Seit #2810 (Gruppe 10, Entscheidung 9) traegt das Schema die zugesagte
-  // Toleranz: Text ohne Muster und ohne Hoechstzahl, denn validateRequest()
-  // liest es, und ein fremder Schluessel faellt laut Beschreibung weg. Form
-  // und Grenze stehen in der Beschreibung.
+  // Das Schema dokumentiert Form und Grenze; die zugesagte Toleranz - Text
+  // ohne Muster und ohne Hoechstzahl, ein fremder Schluessel faellt laut
+  // Beschreibung weg - traegt `x-accepts`, das validateRequest() liest
+  // (#2810 Gruppe 10 Entscheidung 9, #3035).
   assert.equal(param.schema?.type, 'array');
-  assert.equal(param.schema.maxItems, undefined);
-  assert.deepEqual(param.schema.items, { type: 'string' });
+  assert.equal(param.schema.maxItems, 50);
+  assert.deepEqual(param.schema.items, { type: 'string', pattern: '^(local|cal|sub):[1-9][0-9]{0,14}$' });
+  assert.deepEqual(param['x-accepts'], { type: 'array', items: { type: 'string' } });
   assert.equal(param.explode, true);
   assert.match(param.description, /GET \/calendar\/calendars/, 'nennt den Katalog');
   assert.match(param.description, /`local:<id>`.*`cal:<id>`.*`sub:<id>`/, 'nennt die Form');

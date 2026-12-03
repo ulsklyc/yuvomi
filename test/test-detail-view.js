@@ -20,6 +20,7 @@ import assert from 'node:assert/strict';
 import { readFile, readdir } from 'node:fs/promises';
 import { readFileSync } from 'node:fs';
 import { isPrecachedSource } from './dist-build.js';
+import { pageSourceFiles, overviewBuildSource } from './page-files.js';
 
 const read = (path) => readFile(new URL(`../${path}`, import.meta.url), 'utf8');
 
@@ -37,10 +38,12 @@ const reLiteral = (s) => s.replace(/[.*+?^${}()|[\]\\-]/g, (ch) => `\\${ch}`);
 const detailJs   = () => read('public/components/detail-view.js');
 const detailCss  = () => read('public/styles/detail-view.css');
 const modalJs    = () => read('public/components/modal.js');
+// Since phase 4, B3 the focus helpers live here; modal.js re-exports them.
+const dialogFocusTs = () => read('public/components/dialog-focus.ts');
 const calendarJs = () => read('public/pages/calendar.js');
 const tasksJs    = () => read('public/pages/tasks.js');
 const taskDetailJs = () => read('public/components/task-detail.js');
-const dashboardJs  = () => read('public/pages/dashboard.js');
+const dashboardJs  = () => overviewBuildSource();
 const contactsJs = () => read('public/pages/contacts.js');
 const rruleJs    = () => read('public/rrule-ui.js');
 
@@ -265,7 +268,8 @@ test('modal.js exportiert die Bausteine des Pane-Wechsels', async () => {
   const src = await modalJs();
   assert.match(src, /export function refreshDirtySnapshot\(/);
   assert.match(src, /export function mountFooter\(/);
-  assert.match(src, /export function focusFirstField\(/);
+  assert.match(src, /^export \{[^}]*\bfocusFirstField,[^}]*\} from '\/components\/dialog-focus\.ts';/m, 'modal.js reicht focusFirstField weiter');
+  assert.match(await dialogFocusTs(), /export function focusFirstField\(/);
   assert.match(src, /export function updateHeaderAction\(/);
 });
 
@@ -280,7 +284,7 @@ test('initialFocus ist rückwärtskompatibel voreingestellt', async () => {
 });
 
 test('nach dem Wechsel entscheidet die Zeigerfähigkeit über den Fokus', async () => {
-  const src = await modalJs();
+  const src = await dialogFocusTs();
   const fn = src.slice(src.indexOf('export function focusFirstField'));
   assert.match(fn, /\(pointer: coarse\)/, 'auf Fingergeräten kein Feldfokus');
   assert.match(fn, /modal-panel__title/, 'stattdessen der Panel-Kopf');
@@ -514,7 +518,7 @@ test('die Leseansicht ist nicht an ihr Modul genagelt (#918)', async () => {
   // Und die zwei Ansichten, die vorher eine kleinere Fassung bauten oder
   // wegnavigierten, oeffnen jetzt genau diese.
   const dash = await dashboardJs();
-  assert.match(dash, /openTaskById\(taskId, \{ user, container, onChanged: refresh \}\)/,
+  assert.match(dash, /openTaskById\(taskId, \{ user, container, onChanged: refresh(?: as [^}]+)? \}\)/,
     'die Uebersicht oeffnet die geteilte Ansicht');
   assert.doesNotMatch(dash, /openTaskQuickAction/,
     'das Zwei-Knopf-Kaertchen ist ersetzt, nicht daneben stehen geblieben');
@@ -1298,10 +1302,9 @@ test('R19: Bearbeiten ist ueberall der eine Primaerknopf am Ende des Fusses', as
 // Aussage (Marken-, Kalenderfarbe), nie nur den Modulton - wie seit R18 bei
 // Geburtstagen und Terminen.
 test('R20: keine Leseansicht zieht einen Farbstreifen im blossen Modulton', async () => {
-  const { readdirSync } = await import('node:fs');
   const dir = new URL('../public/pages/', import.meta.url);
   const hits = [];
-  for (const file of readdirSync(dir).filter((f) => f.endsWith('.js'))) {
+  for (const file of pageSourceFiles()) {
     const src = readFileSync(new URL(file, dir), 'utf8');
     for (const m of src.matchAll(/accentColor:\s*'var\(--module-[a-z-]+\)'/g)) hits.push(`${file}: ${m[0]}`);
   }

@@ -16,7 +16,7 @@ import { t } from '/i18n.js';
 import { dateText, dateRangeText, dateWithDistanceText } from '/utils/date-format.js';
 import { esc, REQUIRED_MARK } from '/utils/html.js';
 import { formSwitchRowHtml } from '/settings/components.js';
-import { todayKey, addLocalDays, parseLocalDateKey, toLocalDateKey } from '/utils/date.js';
+import { todayKey, addLocalDays, parseLocalDateKey, toLocalDateKey } from '/shared/date.js';
 import { openModal, closeModal, captureModalContext, captureOpenContext, isModalContextCurrent, confirmModal, confirmOverModal, btnLoading, refocusAfterRender, reportFieldError, dialogInitialFocus } from '/components/modal.js';
 import { renderSkeletonList } from '/utils/skeleton.js';
 import { emptyStateHTML, mountLoadError } from '/utils/empty-state.js';

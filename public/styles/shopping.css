@@ -4,6 +4,8 @@
  * Abhängigkeiten: tokens.css, layout.css
  */
 
+@layer legacy {
+
 /* --------------------------------------------------------
  * Modul-Akzent
  * -------------------------------------------------------- */
@@ -1294,3 +1296,4 @@
   font-style: italic;
   color: var(--color-text-tertiary);
 }
+} /* @layer legacy */

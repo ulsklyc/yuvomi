@@ -435,7 +435,7 @@ test('R24 E10: Einnehmen ist der Abhak-Ring vor der Zeile, mit Namen, in beiden 
 // `formatTime` gibt sein Argument als Text zurueck; gelesen wird es ueber
 // `zonedTimeKey`, dieselbe Umrechnung wie im echten `formatTime`.
 
-const tzModule = await import('/utils/timezone.js');
+const tzModule = await import('/shared/timezone.js');
 
 function medLogTimes(logs) {
   healthHelpers.setViewStateForTest('meds', {

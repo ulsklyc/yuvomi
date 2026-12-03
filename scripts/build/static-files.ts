@@ -74,6 +74,7 @@ export const NOT_COPIED: readonly { path: string; why: string }[] = [
   { path: 'index.html', why: 'the HTML entry, written by Vite' },
   { path: 'sw.js', why: 'written to dist/ by the service-worker plugin with the precache list filled in' },
   { path: 'tsconfig.json', why: 'type checking of the sources, not part of the app' },
+  { path: 'utils/safe-url.ts', why: 'the gate for URL bindings of lit-html templates (Phase 3, E5); no template binds a URL yet, it is bundled with its first importer' },
 ];
 
 /** Is `rel` (relative to public/) matched by `entry`? */

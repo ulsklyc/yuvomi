@@ -7,7 +7,7 @@
 import {
   categoryNameKey,
   NOTE_CATEGORY_NAME_MAX_LENGTH,
-} from '../../public/utils/note-category-name.js';
+} from '../../public/shared/note-category-name.js';
 // The visibility rule itself lives in server/authorize/rows/notes.ts (phase 2, B3).
 import { categoryVisibleTo, visibleWhere } from '../authorize/index.ts';
 import { sqlInList } from '../utils/sql-in-list.ts';

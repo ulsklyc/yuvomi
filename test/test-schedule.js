@@ -9,6 +9,7 @@ import express from 'express';
 import { get } from '../server/db.js';
 import scheduleRouter, { isStillReferenced, validateFieldValues, fieldValuesFor } from '../server/routes/schedule.js';
 import { cyclePosition, resolveEntries } from '../server/services/schedule.js';
+import { pageSource } from './page-files.js';
 
 // Fuer die Verhaltenstests von overrideGroups()/rangeDifference() unten - laedt
 // public/pages/schedule.js als echtes Modul statt nur seinen Quelltext zu lesen.
@@ -230,7 +231,7 @@ test('fieldValuesFor() resolves an entry-id list larger than one chunk without t
     ids.push(overrideId);
   }
 
-  const values = fieldValuesFor('override', ids);
+  const values = fieldValuesFor(database, 'override', ids);
   assert.equal(values.size, COUNT, 'every one of the 600 rows must resolve, across both chunks (500 + 100)');
   assert.equal(values.get(ids[0])[field], 'Value 0', 'the first row (first chunk) resolves correctly');
   assert.equal(values.get(ids[499])[field], 'Value 499', 'the 500th row (last of the first chunk) resolves correctly');
@@ -1396,7 +1397,7 @@ test('R22 D6: ein Block steht an seiner Uhrzeit auf der vollen Achse, eine Nacht
 
 test('R22 D6: die Uebersicht baut Kopf, Achse und Jetzt-Linie aus dem geteilten Zeitraster', async () => {
   const { __test } = await import('../public/pages/schedule.js');
-  const { todayKey } = await import('../public/utils/date.js');
+  const { todayKey } = await import('../public/shared/date.js');
   __test.setOwnerContext({ users: [{ id: 7, display_name: 'Ada Lovelace' }, { id: 8, display_name: 'Bo Lovelace' }], people: [{ id: 7, display_name: 'Ada Lovelace' }, { id: 8, display_name: 'Bo Lovelace' }], patterns: [{ id: 1 }], me: 7 });
   const st = __test.scheduleState();
   const before = { types: st.types };
@@ -3738,8 +3739,8 @@ test('R22 D5: das Kuerzel doppelt den Namen nicht, und kein Ort schreibt das Eti
     Object.assign(st, before);
     __test.setOwnerContext({});
   }
-  for (const file of ['pages/schedule.js', 'pages/calendar.js', 'pages/dashboard.js', 'utils/today-sheet.js']) {
-    const src = readFileSync(new URL(`../public/${file}`, import.meta.url), 'utf8');
+  for (const file of ['pages/schedule.js', 'pages/calendar.js', 'pages/dashboard/', 'utils/today-sheet.js']) {
+    const src = file === 'pages/dashboard/' ? pageSource('dashboard') : readFileSync(new URL(`../public/${file}`, import.meta.url), 'utf8');
     assert.doesNotMatch(src, /short_code\}? ?(?:\+ ' · ' \+|· \$\{)/, `${file}: das Etikett kommt aus shiftTypeLabel()`);
   }
 });

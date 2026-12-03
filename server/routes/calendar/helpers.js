@@ -237,7 +237,7 @@ export function googleTarget(body) {
 /**
  * Termin-Anhaenge landen im Systemordner `calendarItems`. Die Aufloesung
  * kommt aus `services/document-folders.js` - sie stand hier in einer zweiten
- * Kopie neben der in `routes/documents.js`, und beide suchten ueber den
+ * Kopie neben der in `routes/documents/`, und beide suchten ueber den
  * uebersetzten Namen statt ueber den Schluessel (Migration v157).
  */
 export function ensureDocumentFolder(database, name, actorId) {
@@ -248,7 +248,7 @@ export function createAttachmentDocument(database, attachment, staged, body, act
   if (!attachment?.buffer || !staged) return null;
   // Called in the transaction of the write: the storage settings may have
   // changed while the attachment was uploaded (#2946).
-  assertStagedTargetCurrent(staged);
+  assertStagedTargetCurrent(database, staged);
   const originalName = String(body.attachment_name || 'Attachment').trim() || 'Attachment';
   const folderId = ensureDocumentFolder(database, body.document_folder_name || DEFAULT_ATTACHMENT_FOLDER, actorId);
   const result = database.prepare(`
@@ -294,7 +294,7 @@ export function cloneAttachmentDocument(database, source, staged) {
 
 function insertAttachmentClone(database, source, staged) {
   // As for a new attachment: the copy was uploaded before this write (#2946).
-  assertStagedTargetCurrent(staged);
+  assertStagedTargetCurrent(database, staged);
   return database.prepare(`
     INSERT INTO family_documents
       (name, description, category, status, visibility, folder_id, original_name,

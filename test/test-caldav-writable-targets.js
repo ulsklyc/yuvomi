@@ -34,7 +34,7 @@ const caldavSync    = await import('../server/services/caldav-sync.js');
 const remindersSync = await import('../server/services/caldav-reminders-sync.js');
 const appleCalendar = await import('../server/services/apple-calendar.js');
 const { createCalendarApp } = await import('./calendar-app.js');
-const { default: tasksRouter }    = await import('../server/routes/tasks.js');
+const { default: tasksRouter }    = await import('../server/routes/tasks/index.ts');
 
 const userId = Number(db.prepare(
   "INSERT INTO users (username, display_name, password_hash, role) VALUES ('admin','Admin','x','admin')"
@@ -243,6 +243,19 @@ test('Aufgaben: nur beschreibbare Listen sind Ziel, der Lauf laesst nur lesbare 
   const shared = lists.find((l) => l.listUrl === ro);
   assert.equal(shared.writable, false);
   assert.equal(shared.waitingUploads, 1);
+});
+
+test('Aufgaben: jeder Lauf frischt die Rechte der Listen auf (#1840)', async () => {
+  reset();
+  const fake = /** @type {any} */ (dav);
+  const list = fake.addCollection('todo', { name: 'Erinnerungen', components: ['VTODO'], privileges: RW });
+  await remindersSync.getReminderLists(accountId, { refresh: true });
+  db.prepare("UPDATE caldav_reminder_selection SET enabled = 1, target_module = 'tasks'").run();
+  assert.equal(listSelection(list).writable, 1);
+  fake.reset();
+  fake.addCollection('todo', { name: 'Erinnerungen', components: ['VTODO'], privileges: RO });
+  await remindersSync.sync();
+  assert.equal(listSelection(list).writable, 0, 'der Lauf hat die neuen Rechte der Liste nicht gemerkt');
 });
 
 test('Einkauf: eine nur lesbare Liste wird gelesen, neue Artikel warten lokal', async () => {

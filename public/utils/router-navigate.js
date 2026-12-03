@@ -41,7 +41,7 @@ export const NAVIGATE_DEPS = Object.freeze([
   // Browser
   'location', 'history', 'window', 'document',
   // Verlassen-Schutz und Overlay-History
-  'hasLeaveGuard', 'mayLeave', 'whenHistorySettled', 'consumeOverlayMarker',
+  'hasLeaveGuard', 'mayLeave', 'whenHistorySettled', 'consumeOverlayMarker', 'leaveModalRoute',
   // Sitzung
   'auth', 'syncPreferencesOnce', 'startSessionPolling', 'loadReminderStyles', 'initReminders', 'initPush',
   'armScreensaver', 'showSessionUnreachable', 'forgetSessionState', 'holdOfflineSession',
@@ -192,7 +192,9 @@ export function unlessAborted(promise, signal) {
 
 /**
  * @param {object} state - der geteilte Zustand, Felder wie in NAVIGATE_STATE
- * @param {object} deps - Abhaengigkeiten, Namen wie in NAVIGATE_DEPS
+ * @param {Record<string, any>} deps - Abhaengigkeiten, Namen wie in NAVIGATE_DEPS
+ *   (createNavigate prueft beim Aufruf, dass jede da ist; `object` liess tsc
+ *   jede einzelne als fehlende Eigenschaft melden)
  * @returns {(path: string, userOrPushState?: object|boolean, pushState?: boolean) => Promise<void>}
  */
 export function createNavigate(state, deps) {
@@ -204,7 +206,7 @@ export function createNavigate(state, deps) {
   const {
     ROUTES, allRoutes, unknownPathDetour, publicPathDetour, detourPaths, canAccessNavModule,
     location, history, window, document,
-    hasLeaveGuard, mayLeave, whenHistorySettled, consumeOverlayMarker,
+    hasLeaveGuard, mayLeave, whenHistorySettled, consumeOverlayMarker, leaveModalRoute,
     auth, syncPreferencesOnce, startSessionPolling, loadReminderStyles, initReminders, initPush,
     armScreensaver, showSessionUnreachable, forgetSessionState, holdOfflineSession,
     rememberScrollPosition, scrollPositionFor, renderPage, adoptPageFab, updateNav, topLevelSection,
@@ -582,6 +584,12 @@ export function createNavigate(state, deps) {
         if (consumeOverlayMarker() || replaceEntry || isCurrentAddress(address, location)) history.replaceState({ path }, '', address);
         else history.pushState({ path }, '', address);
       }
+      // DIE ALTE SEITE IST AB HIER VERLASSEN, auch wenn ihr Signal erst nach dem
+      // Laden des Zielmoduls faellt (renderPage): Oeffnungswuensche, Kontexte
+      // und ein noch offener Dialog enden jetzt (components/modal.js). Nach
+      // consumeOverlayMarker(), das den Dialog mit seinem History-Eintrag
+      // schliesst; auch fuer Zurueck und Soft-Navigation.
+      leaveModalRoute();
 
       // Soft-Navigation innerhalb desselben Moduls (z. B. Settings-Blatt → Blatt
       // oder Browser-Zurück innerhalb der Einstellungen): Das bereits gerenderte

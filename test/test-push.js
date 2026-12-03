@@ -38,7 +38,7 @@ function makeDb() {
     -- Schemas, damit eine Zeile ohne Angabe wie in Produktion fuer alle da ist.
     CREATE TABLE tasks (id INTEGER PRIMARY KEY AUTOINCREMENT, title TEXT NOT NULL,
       created_by INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-      visibility TEXT NOT NULL DEFAULT 'all');
+      visibility TEXT NOT NULL DEFAULT 'all', status TEXT NOT NULL DEFAULT 'open', archived_at TEXT);
     CREATE TABLE task_assignments (task_id INTEGER NOT NULL, user_id INTEGER NOT NULL);
     CREATE TABLE calendar_events (id INTEGER PRIMARY KEY AUTOINCREMENT, title TEXT NOT NULL,
       created_by INTEGER, visibility TEXT NOT NULL DEFAULT 'all',
@@ -198,8 +198,8 @@ const { createPushService } = await import('../server/services/push.js');
 test('generates and persists VAPID keys on first use', () => {
   const db = makeDb();
   const webpush = makeWebpushMock();
-  const svc = createPushService({ db, webpush });
-  const key = svc.getPublicKey();
+  const svc = createPushService({ webpush });
+  const key = svc.getPublicKey(db);
   assert.equal(key, 'PUB_GEN');
   assert.equal(db.prepare("SELECT value FROM sync_config WHERE key='push_vapid_public'").get().value, 'PUB_GEN');
   assert.equal(db.prepare("SELECT value FROM sync_config WHERE key='push_vapid_private'").get().value, 'PRIV_GEN');
@@ -209,8 +209,8 @@ test('reuses persisted VAPID keys (no regeneration)', () => {
   const db = makeDb();
   db.prepare("INSERT INTO sync_config (key,value) VALUES ('push_vapid_public','PUB_DB'),('push_vapid_private','PRIV_DB')").run();
   const webpush = makeWebpushMock();
-  const svc = createPushService({ db, webpush });
-  assert.equal(svc.getPublicKey(), 'PUB_DB');
+  const svc = createPushService({ webpush });
+  assert.equal(svc.getPublicKey(db), 'PUB_DB');
 });
 
 // --- VAPID-Subject --------------------------------------------------------
@@ -220,7 +220,7 @@ test('reuses persisted VAPID keys (no regeneration)', () => {
 function resolvedSubject(db, env = {}) {
   const webpush = makeWebpushMock();
   return withEnv({ VAPID_SUBJECT: undefined, BASE_URL: undefined, ...env }, () => {
-    createPushService({ db, webpush }).ensureVapid();
+    createPushService({ webpush }).ensureVapid(db);
     return webpush.subjects.at(-1);
   });
 }
@@ -284,8 +284,8 @@ test('sendPushToUser sends to all subs and reports count', async () => {
   const db = makeDb();
   const webpush = makeWebpushMock();
   db.prepare("INSERT INTO push_subscriptions (user_id,endpoint,p256dh,auth) VALUES (1,'https://push/ok1','p','a'),(1,'https://push/ok2','p','a')").run();
-  const svc = createPushService({ db, webpush });
-  const sent = await svc.sendPushToUser(1, { title: 'T', body: 'B' });
+  const svc = createPushService({ webpush });
+  const sent = await svc.sendPushToUser(db, 1, { title: 'T', body: 'B' });
   assert.equal(sent, 2);
   assert.equal(webpush.calls.length, 2);
 });
@@ -294,8 +294,8 @@ test('sendPushToUser deletes gone subs but keeps others', async () => {
   const db = makeDb();
   const webpush = makeWebpushMock();
   db.prepare("INSERT INTO push_subscriptions (user_id,endpoint,p256dh,auth) VALUES (1,'https://push/ok','p','a'),(1,'https://push/gone','p','a')").run();
-  const svc = createPushService({ db, webpush });
-  const sent = await svc.sendPushToUser(1, { title: 'T' });
+  const svc = createPushService({ webpush });
+  const sent = await svc.sendPushToUser(db, 1, { title: 'T' });
   assert.equal(sent, 1);
   const remaining = db.prepare('SELECT endpoint FROM push_subscriptions').all().map(r => r.endpoint);
   assert.deepEqual(remaining, ['https://push/ok']);
@@ -305,8 +305,8 @@ test('sendPushToUser keeps sub on transient (500) error', async () => {
   const db = makeDb();
   const webpush = makeWebpushMock();
   db.prepare("INSERT INTO push_subscriptions (user_id,endpoint,p256dh,auth) VALUES (1,'https://push/boom','p','a')").run();
-  const svc = createPushService({ db, webpush });
-  const sent = await svc.sendPushToUser(1, { title: 'T' });
+  const svc = createPushService({ webpush });
+  const sent = await svc.sendPushToUser(db, 1, { title: 'T' });
   assert.equal(sent, 0);
   assert.equal(db.prepare('SELECT COUNT(*) c FROM push_subscriptions').get().c, 1);
 });
@@ -319,8 +319,8 @@ test('sendPushToUser skips wall-paused sub, delivers to others of the same user 
     INSERT INTO push_subscriptions (user_id, endpoint, p256dh, auth, wall_paused_at)
     VALUES (1,'https://push/wall','p','a', datetime('now')),(1,'https://push/phone','p','a',NULL)
   `).run();
-  const svc = createPushService({ db, webpush });
-  const sent = await svc.sendPushToUser(1, { title: 'T' });
+  const svc = createPushService({ webpush });
+  const sent = await svc.sendPushToUser(db, 1, { title: 'T' });
   assert.equal(sent, 1, 'nur das nicht-pausierte Abo wird bedient');
   assert.equal(webpush.calls[0].endpoint, 'https://push/phone');
 });
@@ -332,8 +332,8 @@ test('sendPushToUser delivers after wall_paused_at expires (>12h ago) (#1904)', 
     INSERT INTO push_subscriptions (user_id, endpoint, p256dh, auth, wall_paused_at)
     VALUES (1,'https://push/wall','p','a', datetime('now', '-13 hours'))
   `).run();
-  const svc = createPushService({ db, webpush });
-  const sent = await svc.sendPushToUser(1, { title: 'T' });
+  const svc = createPushService({ webpush });
+  const sent = await svc.sendPushToUser(db, 1, { title: 'T' });
   assert.equal(sent, 1, 'abgelaufene Pause wird ignoriert');
 });
 
@@ -385,7 +385,7 @@ test('PUT /wall-mode aendert nur das eigene Abo - nicht das eines anderen Nutzer
  */
 async function startApp(db, webpush, userId = 1, { viaSession = false } = {}) {
   const { createPushService } = await import('../server/services/push.js');
-  const pushService = createPushService({ db, webpush });
+  const pushService = createPushService({ webpush });
   // The push router at its real prefix (#2810, test/preferences-app.js), built
   // through its factory with this suite's push service and database.
   const app = await createPreferencesApp({
@@ -517,7 +517,7 @@ test('scheduler pushes only due, undismissed, unpushed reminders and marks them'
   const db = makeDb();
   const webpush = makeWebpushMock();
   const { createPushService } = await import('../server/services/push.js');
-  const pushService = createPushService({ db, webpush });
+  const pushService = createPushService({ webpush });
   db.prepare("INSERT INTO tasks (id,title,created_by) VALUES (1,'Müll rausbringen',1)").run();
   db.prepare("INSERT INTO push_subscriptions (user_id,endpoint,p256dh,auth) VALUES (1,'https://push/ok','p','a')").run();
   // due + open  -> push
@@ -575,7 +575,7 @@ test('scheduler marks pushed_at even when user has no subscriptions', async () =
   const db = makeDb();
   const webpush = makeWebpushMock();
   const { createPushService } = await import('../server/services/push.js');
-  const pushService = createPushService({ db, webpush });
+  const pushService = createPushService({ webpush });
   db.prepare("INSERT INTO tasks (id,title,created_by) VALUES (1,'X',1)").run();
   db.prepare("INSERT INTO reminders (entity_type,entity_id,remind_at,created_by) VALUES ('task',1,?,1)").run(pastIso());
   await processDuePushes({ database: db, pushService });
@@ -922,8 +922,8 @@ test('sendPushToUser sendet nie an eine Bestandszeile mit internem Endpoint und 
   const db = makeDb();
   const webpush = makeWebpushMock();
   db.prepare("INSERT INTO push_subscriptions (user_id,endpoint,p256dh,auth) VALUES (1,'https://169.254.169.254/x','p','a'),(1,'https://push/ok','p','a')").run();
-  const svc = createPushService({ db, webpush });
-  const sent = await svc.sendPushToUser(1, { title: 't' });
+  const svc = createPushService({ webpush });
+  const sent = await svc.sendPushToUser(db, 1, { title: 't' });
   assert.equal(sent, 1);
   assert.deepEqual(webpush.calls.map((c) => c.endpoint), ['https://push/ok']);
   // Wie ein erloschenes Abo entfernt: zustellbar wird diese Zeile nie.
@@ -959,8 +959,8 @@ test('der Versand laeuft ueber einen Agent mit SSRF-Lookup und mit Timeout', asy
   db.prepare("INSERT INTO push_subscriptions (user_id,endpoint,p256dh,auth) VALUES (1,'https://push.example.com/x','p','a')").run();
   // DNS-Antwort ohne Netz: der Name zeigt ins LAN.
   const dnsLookup = (host, opts, cb) => cb(null, [{ address: '10.0.0.5', family: 4 }]);
-  const svc = createPushService({ db, webpush, dnsLookup });
-  await svc.sendPushToUser(1, { title: 't' });
+  const svc = createPushService({ webpush, dnsLookup });
+  await svc.sendPushToUser(db, 1, { title: 't' });
   assert.equal(seen.length, 1);
   const options = seen[0];
   assert.ok(options && options.agent instanceof https.Agent, 'web-push bekommt einen eigenen https.Agent');
@@ -980,8 +980,8 @@ test('ein Name, der ins eigene Netz aufloest, erreicht den Listener mit echtem w
     db.prepare('INSERT INTO push_subscriptions (user_id,endpoint,p256dh,auth) VALUES (1,?,?,?)')
       .run(`https://push.invalid:${probe.port}/x`, keys.p256dh, keys.auth);
     const dnsLookup = (host, opts, cb) => cb(null, [{ address: '127.0.0.1', family: 4 }]);
-    const svc = createPushService({ db, webpush: realWebpush, dnsLookup });
-    const sent = await svc.sendPushToUser(1, { title: 't' });
+    const svc = createPushService({ webpush: realWebpush, dnsLookup });
+    const sent = await svc.sendPushToUser(db, 1, { title: 't' });
     assert.equal(sent, 0);
     assert.equal(probe.connections, 0);
   } finally {
@@ -993,9 +993,9 @@ test('ein schweigendes Ziel haelt den Versand nicht auf (Frist)', { timeout: 5_0
   const db = makeDb();
   const webpush = { ...makeWebpushMock(), sendNotification: () => new Promise(() => {}) };
   db.prepare("INSERT INTO push_subscriptions (user_id,endpoint,p256dh,auth) VALUES (1,'https://push.example.com/hang','p','a')").run();
-  const svc = createPushService({ db, webpush, timeoutMs: 300 });
+  const svc = createPushService({ webpush, timeoutMs: 300 });
   const started = Date.now();
-  const sent = await svc.sendPushToUser(1, { title: 't' });
+  const sent = await svc.sendPushToUser(db, 1, { title: 't' });
   assert.equal(sent, 0);
   assert.ok(Date.now() - started < 3_000);
 });

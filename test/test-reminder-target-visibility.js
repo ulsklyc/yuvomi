@@ -149,7 +149,7 @@ async function deliver(database, now = NOW) {
   await processDueNotifications({
     database,
     channelStore: createNotificationChannelStore({ db: database }),
-    pushService: { sendPushToUser: async (userId, payload) => { push.push({ userId, ...payload }); return 1; } },
+    pushService: { sendPushToUser: async (_db, userId, payload) => { push.push({ userId, ...payload }); return 1; } },
     providers: {
       ntfy: { id: 'ntfy', send: async ({ channel: target, payload }) => { channel.push({ ...payload, scope: target.scope, channelUser: target.userId ?? null }); return { ok: true, status: 200 }; } },
     },

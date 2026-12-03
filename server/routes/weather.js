@@ -14,6 +14,7 @@ import { validateRequest } from '../api/validate-request.ts';
 import { utcDateKey } from '../utils/timezone.js';
 import { resolveWeatherSource } from '../services/weather-source.js';
 import { supportedLocaleFor } from '../utils/i18n.js';
+import { GEOCODE_MAX_CHARS, GEOCODE_MIN_CHARS } from '../services/weather-fields.js';
 
 const log = createLogger('Weather');
 
@@ -21,10 +22,8 @@ const log = createLogger('Weather');
 const CACHE_TTL_MS = 30 * 60 * 1000;
 const CACHE_MAX_ENTRIES = 50;
 
-// Ortssuche (GET /geocode): Grenzen des Suchworts und Zahl der Treffer. Ein
-// Zeichen liefert beim Anbieter nichts, also fragen wir ihn gar nicht erst.
-export const GEOCODE_MIN_CHARS = 2;
-export const GEOCODE_MAX_CHARS = 100;
+// Ortssuche (GET /geocode): Zahl der Treffer; die Grenzen des Suchworts
+// stehen in services/weather-fields.js, die Operation liest sie auch.
 const GEOCODE_COUNT = 8;
 
 // ----------------------------------------------------------------
@@ -143,10 +142,259 @@ export function owmLanguage(raw) {
 // sahen beide gleich aus, `{ data: null }`, und die Kachel verschwand bei einem
 // Anbieterfehler aus dem Raster UND aus der Anpassen-Ablage.
 // ----------------------------------------------------------------
-export const WEATHER_REASON = Object.freeze({
+const WEATHER_REASON = Object.freeze({
   NOT_CONFIGURED: 'not_configured',
   UPSTREAM_ERROR: 'upstream_error',
 });
+
+// ----------------------------------------------------------------
+// Benannte Schritte von GET / und GET /geocode. Alle synchron: jedes `await`
+// (Anbieterabruf, Lesen der Antwort) bleibt im Handler, damit Reihenfolge und
+// Zahl der Yield-Punkte dieselben bleiben. Die Antworten selbst (`res.json`)
+// schreibt ebenfalls nur der Handler.
+// ----------------------------------------------------------------
+
+/**
+ * Ein Tag in `today` oder `forecast`.
+ * @typedef {{ date: string, temp_min: number | null, temp_max: number | null, icon: string | undefined, desc: string | undefined }} WeatherDay
+ */
+
+/**
+ * Der Cache-Eintrag, wenn er noch gilt - sonst null.
+ *
+ * Die halbe Stunde ist die eine Grenze, der ORTSTAG die andere. Eine kurz
+ * vor Mitternacht abgelegte Antwort wuerde sonst noch eine halbe Stunde
+ * danach ausgeliefert - mit `today.date` auf gestern: der erste
+ * Vorhersagetag ist dann in Wahrheit heute, traegt aber nur seinen
+ * Wochentag, und im Hauptblock steht das Hoch/Tief von gestern. Deshalb
+ * liegt der Ortsoffset mit im Eintrag - nur damit laesst sich fragen, ob
+ * der Tag, den die Antwort meint, ueberhaupt noch laeuft.
+ *
+ * @param {Map<string, any>} cache
+ * @param {string} cacheKey
+ */
+function freshCachedWeather(cache, cacheKey) {
+  const cached = cache.get(cacheKey);
+  if (cached
+    && Date.now() - cached.ts < CACHE_TTL_MS
+    && cached.dayKey === utcDateKey(new Date(Date.now() + cached.offsetMs))) {
+    return cached;
+  }
+  return null;
+}
+
+/**
+ * Die Open-Meteo-Abfrage: aktuelles Wetter und sechs Tage, in Ortszeit.
+ * @param {string | null} lat
+ * @param {string | null} lon
+ * @param {string | null} units
+ */
+function openMeteoForecastUrl(lat, lon, units) {
+  const tempUnit  = units === 'imperial' ? 'fahrenheit' : 'celsius';
+  const windUnit  = units === 'imperial' ? 'mph' : 'kmh';
+  return [
+    'https://api.open-meteo.com/v1/forecast',
+    `?latitude=${encodeURIComponent(lat)}`,
+    `&longitude=${encodeURIComponent(lon)}`,
+    '&current=temperature_2m,apparent_temperature,relative_humidity_2m,is_day,weather_code,wind_speed_10m',
+    '&daily=weather_code,temperature_2m_max,temperature_2m_min',
+    '&timezone=auto',
+    '&forecast_days=6',
+    `&temperature_unit=${tempUnit}`,
+    `&wind_speed_unit=${windUnit}`,
+  ].join('');
+}
+
+/**
+ * Die Open-Meteo-Antwort als `data` der Route, samt dem Offset des Ortes
+ * fuer die Tagesgrenze des Caches.
+ *
+ * @param {any} om - die gelesene Antwort des Anbieters
+ * @param {string | null | undefined} city
+ * @param {string | null} units
+ */
+function openMeteoWeather(om, city, units) {
+  const cur = om.current;
+  const isDay = cur.is_day === 1;
+
+  // Open-Meteo wird mit `timezone=auto` abgefragt, `daily.time` traegt also
+  // die Kalendertage DES ORTES - der erste davon ist heute. Der Rueckfall
+  // greift nur, wenn `daily` ganz fehlt; dann sind `today` und `forecast`
+  // ohnehin leer.
+  const days = (om.daily?.time ?? []).map((date, i) => ({
+    date,
+    temp_min: Math.round(om.daily.temperature_2m_min[i]),
+    temp_max: Math.round(om.daily.temperature_2m_max[i]),
+    icon: wmoIcon(om.daily.weather_code[i], true),
+    desc: `wmo.${om.daily.weather_code[i]}`,
+  }));
+  const omToday = days[0]?.date ?? utcDateKey();
+  // Open-Meteo gibt den Offset des Ortes mit heraus - Folge von
+  // `timezone=auto`, die Antwort ist ohnehin in Ortszeit geschluesselt.
+  const locationOffsetMs = (Number(om.utc_offset_seconds) || 0) * 1000;
+
+  const data = {
+    provider: 'open-meteo',
+    // Ohne Ortsnamen kein Ersatz aus den Koordinaten: das waere die
+    // Wohnposition auf jeder Kachel (ulsklyc/yuvomi-home-assistant#4).
+    city: city || null,
+    units,
+    current: {
+      temp:       Math.round(cur.temperature_2m),
+      feels_like: Math.round(cur.apparent_temperature),
+      humidity:   cur.relative_humidity_2m,
+      icon:       wmoIcon(cur.weather_code, isDay),
+      desc:       `wmo.${cur.weather_code}`,
+      wind_speed: Math.round(cur.wind_speed_10m),
+    },
+    today: days.find((d) => d.date === omToday) ?? null,
+    forecast: days.filter((d) => d.date > omToday).slice(0, 5),
+  };
+  return { data, locationOffsetMs };
+}
+
+/**
+ * Die Drei-Stunden-Schritte der OWM-Vorhersage, zu ORTSTAGEN gebuendelt.
+ *
+ * Die Schritte tragen UTC-Zeitstempel (`dt_txt`), geschluesselt wird hier
+ * aber nach Ortstag (siehe den Aufrufer zu `owmOffsetMs`).
+ *
+ * @param {any[]} list - `list` der Vorhersage-Antwort
+ * @param {number} owmOffsetMs
+ * @returns {WeatherDay[]}
+ */
+function owmLocalDays(list, owmOffsetMs) {
+  const owmLocal = (dtTxt) => new Date(new Date(`${String(dtTxt).replace(' ', 'T')}Z`).getTime() + owmOffsetMs);
+  const dayMap = new Map();
+  for (const item of list) {
+    const local = owmLocal(item.dt_txt);
+    if (Number.isNaN(local.getTime())) continue;
+    const dateStr = utcDateKey(local);
+    if (!dayMap.has(dateStr)) dayMap.set(dateStr, { temps: [], items: [] });
+    const day = dayMap.get(dateStr);
+    day.temps.push(item.main.temp);
+    day.items.push({ item, hour: local.getUTCHours() });
+  }
+  // Erst alle Tage bauen, dann heute heraustrennen - nicht waehrend des
+  // Laufs deckeln: sonst haengt es an der Schluesselreihenfolge, ob der
+  // laufende Tag ueberhaupt noch gesehen wird.
+  const days = [];
+  for (const [dateStr, { temps, items }] of dayMap) {
+    // Der Schritt, der dem ORTSMITTAG am naechsten liegt. Ein fester
+    // Griff nach '12:00:00' waere der UTC-Mittag, und bei einem Offset
+    // wie +05:30 gaebe es ihn im Ortstag ueberhaupt nicht.
+    const noon = items.reduce((best, cur) =>
+      Math.abs(cur.hour - 12) < Math.abs(best.hour - 12) ? cur : best, items[0]).item;
+    days.push({
+      date:     dateStr,
+      temp_min: Math.round(Math.min(...temps)),
+      temp_max: Math.round(Math.max(...temps)),
+      icon:     noon.weather[0]?.icon,
+      desc:     noon.weather[0]?.description,
+    });
+  }
+  return days;
+}
+
+/**
+ * Die OWM-Antworten (aktuell und Vorhersage-Tage) als `data` der Route.
+ * Ohne lesbare Vorhersage sind `days` leer.
+ *
+ * @param {any} currentJson - die gelesene Antwort fuer das aktuelle Wetter
+ * @param {string | null} units
+ * @param {string} owmToday - der Ortstag als YYYY-MM-DD
+ * @param {WeatherDay[]} days
+ */
+function owmWeather(currentJson, units, owmToday, days) {
+  let todayDay = days.find((d) => d.date === owmToday) ?? null;
+  // `>` und nicht `!==`: die Liste kann mit einem bereits vergangenen
+  // Ortstag beginnen, und der gehoert nicht an die Spitze einer
+  // VORhersage.
+  const forecastDays = days.filter((d) => d.date > owmToday).slice(0, 5);
+
+  // DIESER PROVIDER KENNT KEINE TAGESSPANNE, also gibt er auch keine aus.
+  //
+  // Die Drei-Stunden-Liste beginnt beim naechsten Schritt, nicht bei
+  // Mitternacht: nachmittags fehlen dem heutigen Bucket die Morgenwerte,
+  // sein Maximum ist dann nicht das Tagesmaximum und kann sogar unter der
+  // Ist-Temperatur daneben liegen. `main.temp_min`/`temp_max` taugen als
+  // Ersatz ebenso wenig - das ist die momentane Streuung ueber das
+  // Stadtgebiet, fuer die meisten Orte identisch mit `temp`, also zwei
+  // gleiche Zahlen mit dem Anschein einer Auskunft.
+  //
+  // Open-Meteo liefert dagegen echte Tagesaggregate und behaelt sein
+  // Hoch/Tief. `date` steht auch hier: es ist die Bezugsgroesse, an der die
+  // Anzeige ihre Tage benennt, und die stimmt unabhaengig davon.
+  todayDay = {
+    date:     owmToday,
+    temp_min: null,
+    temp_max: null,
+    icon:     todayDay?.icon ?? currentJson.weather[0]?.icon,
+    desc:     todayDay?.desc ?? currentJson.weather[0]?.description,
+  };
+
+  return {
+    provider: 'openweathermap',
+    city: currentJson.name,
+    units,
+    current: {
+      temp:       Math.round(currentJson.main.temp),
+      feels_like: Math.round(currentJson.main.feels_like),
+      humidity:   currentJson.main.humidity,
+      icon:       currentJson.weather[0]?.icon,
+      desc:       currentJson.weather[0]?.description,
+      // metric/standard: m/s → km/h; imperial: already mph
+      wind_speed: units === 'imperial'
+        ? Math.round(currentJson.wind?.speed ?? 0)
+        : Math.round((currentJson.wind?.speed ?? 0) * 3.6),
+    },
+    today: todayDay,
+    forecast: forecastDays,
+  };
+}
+
+/**
+ * Legt die Antwort ab; ist der Cache voll, weichen die aeltesten Eintraege.
+ * @param {Map<string, any>} cache
+ * @param {string} cacheKey
+ * @param {any} data
+ * @param {number} locationOffsetMs
+ */
+function storeWeather(cache, cacheKey, data, locationOffsetMs) {
+  if (cache.size >= CACHE_MAX_ENTRIES) {
+    for (const k of cache.keys()) {
+      if (cache.size < CACHE_MAX_ENTRIES) break;
+      cache.delete(k);
+    }
+  }
+  cache.set(cacheKey, {
+    data,
+    ts: Date.now(),
+    offsetMs: locationOffsetMs,
+    dayKey: data.today?.date ?? utcDateKey(new Date(Date.now() + locationOffsetMs)),
+  });
+}
+
+/**
+ * Die Treffer der Ortssuche: nur Orte mit Namen und Koordinaten, Felder bereinigt.
+ * @param {any} body - die gelesene Antwort des Anbieters
+ */
+function geocodePlaces(body) {
+  return (Array.isArray(body?.results) ? body.results : [])
+    .filter((r) => Number.isFinite(r?.latitude) && Number.isFinite(r?.longitude) && typeof r?.name === 'string')
+    .map((r) => ({
+      name: r.name,
+      admin1: typeof r.admin1 === 'string' && r.admin1 ? r.admin1 : null,
+      // Der Kreis trennt gleichnamige Orte derselben Region ("Halle" zweimal
+      // in Flandern) - ohne ihn standen zwei identische Zeilen da.
+      admin2: typeof r.admin2 === 'string' && r.admin2 ? r.admin2 : null,
+      country: typeof r.country === 'string' && r.country ? r.country : null,
+      country_code: typeof r.country_code === 'string' && r.country_code ? r.country_code : null,
+      latitude: r.latitude,
+      longitude: r.longitude,
+      timezone: typeof r.timezone === 'string' && r.timezone ? r.timezone : null,
+    }));
+}
 
 // ----------------------------------------------------------------
 // Factory used by tests to inject a custom fetch function, cfgGet and logger.
@@ -240,20 +488,8 @@ export function buildRouter({ cfgGet: cfgGetFn = cfgGet, fetchFn = null, logger 
       const cacheKey = provider === 'open-meteo'
         ? `om:${lat}|${lon}|${units}`
         : `owm:${owmCity}|${units}|${owmLang}`;
-
-      // Die halbe Stunde ist die eine Grenze, der ORTSTAG die andere. Eine kurz
-      // vor Mitternacht abgelegte Antwort wuerde sonst noch eine halbe Stunde
-      // danach ausgeliefert - mit `today.date` auf gestern: der erste
-      // Vorhersagetag ist dann in Wahrheit heute, traegt aber nur seinen
-      // Wochentag, und im Hauptblock steht das Hoch/Tief von gestern. Deshalb
-      // liegt der Ortsoffset mit im Eintrag - nur damit laesst sich fragen, ob
-      // der Tag, den die Antwort meint, ueberhaupt noch laeuft.
-      const cached = cache.get(cacheKey);
-      if (cached
-        && Date.now() - cached.ts < CACHE_TTL_MS
-        && cached.dayKey === utcDateKey(new Date(Date.now() + cached.offsetMs))) {
-        return res.json({ data: cached.data });
-      }
+      const cached = freshCachedWeather(cache, cacheKey);
+      if (cached) return res.json({ data: cached.data });
 
       // ── 3. Fetch ─────────────────────────────────────────────
       let data;
@@ -262,62 +498,14 @@ export function buildRouter({ cfgGet: cfgGetFn = cfgGet, fetchFn = null, logger 
       let locationOffsetMs = 0;
 
       if (provider === 'open-meteo') {
-        const tempUnit  = units === 'imperial' ? 'fahrenheit' : 'celsius';
-        const windUnit  = units === 'imperial' ? 'mph' : 'kmh';
-        const url = [
-          'https://api.open-meteo.com/v1/forecast',
-          `?latitude=${encodeURIComponent(lat)}`,
-          `&longitude=${encodeURIComponent(lon)}`,
-          '&current=temperature_2m,apparent_temperature,relative_humidity_2m,is_day,weather_code,wind_speed_10m',
-          '&daily=weather_code,temperature_2m_max,temperature_2m_min',
-          '&timezone=auto',
-          '&forecast_days=6',
-          `&temperature_unit=${tempUnit}`,
-          `&wind_speed_unit=${windUnit}`,
-        ].join('');
-
+        const url = openMeteoForecastUrl(lat, lon, units);
         const omRes = await doFetch(url, { signal: AbortSignal.timeout(8000) });
         if (!omRes.ok) {
           logOnce(`open-meteo:http:${omRes.status}`, `Open-Meteo request failed: HTTP ${omRes.status}`);
           return res.json({ data: null, reason: WEATHER_REASON.UPSTREAM_ERROR });
         }
         const om = await omRes.json();
-        const cur = om.current;
-        const isDay = cur.is_day === 1;
-
-        // Open-Meteo wird mit `timezone=auto` abgefragt, `daily.time` traegt also
-        // die Kalendertage DES ORTES - der erste davon ist heute. Der Rueckfall
-        // greift nur, wenn `daily` ganz fehlt; dann sind `today` und `forecast`
-        // ohnehin leer.
-        const days = (om.daily?.time ?? []).map((date, i) => ({
-          date,
-          temp_min: Math.round(om.daily.temperature_2m_min[i]),
-          temp_max: Math.round(om.daily.temperature_2m_max[i]),
-          icon: wmoIcon(om.daily.weather_code[i], true),
-          desc: `wmo.${om.daily.weather_code[i]}`,
-        }));
-        const omToday = days[0]?.date ?? utcDateKey();
-        // Open-Meteo gibt den Offset des Ortes mit heraus - Folge von
-        // `timezone=auto`, die Antwort ist ohnehin in Ortszeit geschluesselt.
-        locationOffsetMs = (Number(om.utc_offset_seconds) || 0) * 1000;
-
-        data = {
-          provider: 'open-meteo',
-          // Ohne Ortsnamen kein Ersatz aus den Koordinaten: das waere die
-          // Wohnposition auf jeder Kachel (ulsklyc/yuvomi-home-assistant#4).
-          city: city || null,
-          units,
-          current: {
-            temp:       Math.round(cur.temperature_2m),
-            feels_like: Math.round(cur.apparent_temperature),
-            humidity:   cur.relative_humidity_2m,
-            icon:       wmoIcon(cur.weather_code, isDay),
-            desc:       `wmo.${cur.weather_code}`,
-            wind_speed: Math.round(cur.wind_speed_10m),
-          },
-          today: days.find((d) => d.date === omToday) ?? null,
-          forecast: days.filter((d) => d.date > omToday).slice(0, 5),
-        };
+        ({ data, locationOffsetMs } = openMeteoWeather(om, city, units));
       } else {
         // OWM legacy path
         const currentUrl = `https://api.openweathermap.org/data/2.5/weather?${cityParam(owmCity)}&appid=${owmKey}&units=${units}&lang=${owmLang}`;
@@ -341,104 +529,20 @@ export function buildRouter({ cfgGet: cfgGetFn = cfgGet, fetchFn = null, logger 
         // nirgends gab. `timezone` ist der Ortsoffset in Sekunden; fehlt er, ist
         // der Offset 0 und alles bleibt beim bisherigen UTC-Tag.
         const owmOffsetMs = (Number(currentJson.timezone) || 0) * 1000;
-        const owmLocal = (dtTxt) => new Date(new Date(`${String(dtTxt).replace(' ', 'T')}Z`).getTime() + owmOffsetMs);
         const owmToday = utcDateKey(new Date(Date.now() + owmOffsetMs));
         locationOffsetMs = owmOffsetMs;
-        let todayDay = null;
-        let forecastDays = [];
+        let days = [];
 
         if (forecastRes.ok) {
           const forecastJson = await forecastRes.json();
-          const list = forecastJson.list ?? [];
-          const dayMap = new Map();
-          for (const item of list) {
-            const local = owmLocal(item.dt_txt);
-            if (Number.isNaN(local.getTime())) continue;
-            const dateStr = utcDateKey(local);
-            if (!dayMap.has(dateStr)) dayMap.set(dateStr, { temps: [], items: [] });
-            const day = dayMap.get(dateStr);
-            day.temps.push(item.main.temp);
-            day.items.push({ item, hour: local.getUTCHours() });
-          }
-          // Erst alle Tage bauen, dann heute heraustrennen - nicht waehrend des
-          // Laufs deckeln: sonst haengt es an der Schluesselreihenfolge, ob der
-          // laufende Tag ueberhaupt noch gesehen wird.
-          const days = [];
-          for (const [dateStr, { temps, items }] of dayMap) {
-            // Der Schritt, der dem ORTSMITTAG am naechsten liegt. Ein fester
-            // Griff nach '12:00:00' waere der UTC-Mittag, und bei einem Offset
-            // wie +05:30 gaebe es ihn im Ortstag ueberhaupt nicht.
-            const noon = items.reduce((best, cur) =>
-              Math.abs(cur.hour - 12) < Math.abs(best.hour - 12) ? cur : best, items[0]).item;
-            days.push({
-              date:     dateStr,
-              temp_min: Math.round(Math.min(...temps)),
-              temp_max: Math.round(Math.max(...temps)),
-              icon:     noon.weather[0]?.icon,
-              desc:     noon.weather[0]?.description,
-            });
-          }
-          todayDay = days.find((d) => d.date === owmToday) ?? null;
-          // `>` und nicht `!==`: die Liste kann mit einem bereits vergangenen
-          // Ortstag beginnen, und der gehoert nicht an die Spitze einer
-          // VORhersage.
-          forecastDays = days.filter((d) => d.date > owmToday).slice(0, 5);
+          days = owmLocalDays(forecastJson.list ?? [], owmOffsetMs);
         }
 
-        // DIESER PROVIDER KENNT KEINE TAGESSPANNE, also gibt er auch keine aus.
-        //
-        // Die Drei-Stunden-Liste beginnt beim naechsten Schritt, nicht bei
-        // Mitternacht: nachmittags fehlen dem heutigen Bucket die Morgenwerte,
-        // sein Maximum ist dann nicht das Tagesmaximum und kann sogar unter der
-        // Ist-Temperatur daneben liegen. `main.temp_min`/`temp_max` taugen als
-        // Ersatz ebenso wenig - das ist die momentane Streuung ueber das
-        // Stadtgebiet, fuer die meisten Orte identisch mit `temp`, also zwei
-        // gleiche Zahlen mit dem Anschein einer Auskunft.
-        //
-        // Open-Meteo liefert dagegen echte Tagesaggregate und behaelt sein
-        // Hoch/Tief. `date` steht auch hier: es ist die Bezugsgroesse, an der die
-        // Anzeige ihre Tage benennt, und die stimmt unabhaengig davon.
-        todayDay = {
-          date:     owmToday,
-          temp_min: null,
-          temp_max: null,
-          icon:     todayDay?.icon ?? currentJson.weather[0]?.icon,
-          desc:     todayDay?.desc ?? currentJson.weather[0]?.description,
-        };
-
-        data = {
-          provider: 'openweathermap',
-          city: currentJson.name,
-          units,
-          current: {
-            temp:       Math.round(currentJson.main.temp),
-            feels_like: Math.round(currentJson.main.feels_like),
-            humidity:   currentJson.main.humidity,
-            icon:       currentJson.weather[0]?.icon,
-            desc:       currentJson.weather[0]?.description,
-            // metric/standard: m/s → km/h; imperial: already mph
-            wind_speed: units === 'imperial'
-              ? Math.round(currentJson.wind?.speed ?? 0)
-              : Math.round((currentJson.wind?.speed ?? 0) * 3.6),
-          },
-          today: todayDay,
-          forecast: forecastDays,
-        };
+        data = owmWeather(currentJson, units, owmToday, days);
       }
 
       // ── 4. Cache store ───────────────────────────────────────
-      if (cache.size >= CACHE_MAX_ENTRIES) {
-        for (const k of cache.keys()) {
-          if (cache.size < CACHE_MAX_ENTRIES) break;
-          cache.delete(k);
-        }
-      }
-      cache.set(cacheKey, {
-        data,
-        ts: Date.now(),
-        offsetMs: locationOffsetMs,
-        dayKey: data.today?.date ?? utcDateKey(new Date(Date.now() + locationOffsetMs)),
-      });
+      storeWeather(cache, cacheKey, data, locationOffsetMs);
       res.json({ data });
     } catch (err) {
       // Zeitueberschreitung, DNS, unlesbare Antwort. Der Code (`ENOTFOUND`,
@@ -500,20 +604,7 @@ export function buildRouter({ cfgGet: cfgGetFn = cfgGet, fetchFn = null, logger 
         return res.json({ data: null, reason: WEATHER_REASON.UPSTREAM_ERROR });
       }
       const body = await upstream.json();
-      const data = (Array.isArray(body?.results) ? body.results : [])
-        .filter((r) => Number.isFinite(r?.latitude) && Number.isFinite(r?.longitude) && typeof r?.name === 'string')
-        .map((r) => ({
-          name: r.name,
-          admin1: typeof r.admin1 === 'string' && r.admin1 ? r.admin1 : null,
-          // Der Kreis trennt gleichnamige Orte derselben Region ("Halle" zweimal
-          // in Flandern) - ohne ihn standen zwei identische Zeilen da.
-          admin2: typeof r.admin2 === 'string' && r.admin2 ? r.admin2 : null,
-          country: typeof r.country === 'string' && r.country ? r.country : null,
-          country_code: typeof r.country_code === 'string' && r.country_code ? r.country_code : null,
-          latitude: r.latitude,
-          longitude: r.longitude,
-          timezone: typeof r.timezone === 'string' && r.timezone ? r.timezone : null,
-        }));
+      const data = geocodePlaces(body);
       if (geocodeCache.size >= CACHE_MAX_ENTRIES) geocodeCache.delete(geocodeCache.keys().next().value);
       geocodeCache.set(cacheKey, { data, ts: Date.now() });
       res.json({ data });

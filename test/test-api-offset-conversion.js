@@ -36,7 +36,7 @@ const { storedToInstantMs, storedToInstantMsPrecise } = await import('../server/
 const { createCalendarApp } = await import('./calendar-app.js');
 const { default: remindersRouter } = await import('../server/routes/reminders.js');
 const { default: healthRouter } = await import('../server/routes/health.js');
-const { default: housekeepingRouter } = await import('../server/routes/housekeeping.js');
+const { default: housekeepingRouter } = await import('../server/routes/housekeeping/index.ts');
 const { callTool } = await import('../server/mcp/tools.js');
 const { processDueNotifications } = await import('../server/services/notifications.js');
 const {

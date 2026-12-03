@@ -307,7 +307,7 @@ test('D6: der Push-Text nennt die betreute Person nur auf der geerbten Zeile', a
 
   const bodies = {};
   const pushService = {
-    sendPushToUser: async (userId, payload) => { bodies[userId] = payload.body; return 1; },
+    sendPushToUser: async (/** @type {unknown} */ _db, userId, payload) => { bodies[userId] = payload.body; return 1; },
   };
   const store = createNotificationChannelStore({ db });
 
