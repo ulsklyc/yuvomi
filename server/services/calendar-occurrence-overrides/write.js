@@ -444,6 +444,7 @@ export function upsertOccurrenceOverride(database, {
 }
 
 /**
+ * @typedef {any} OverrideConnection  Verbindung (better-sqlite3, in Tests node:sqlite); Zeilen bleiben ungetypt wie in core.js
  * @typedef {any} EventRow  Zeile aus calendar_events bzw. aufgeloestes Vorkommen (core.js typt sie nicht)
  * @typedef {{ key: string, legacyKey: string, legacyExclusive: boolean }} SlotForms
  * @typedef {{
@@ -463,7 +464,7 @@ export function upsertOccurrenceOverride(database, {
  * der exakte Schluessel (#2034); ein Einzelvorkommen in alter Form wird beim
  * Speichern auf ihn umgeschrieben.
  *
- * @param {import('../../db/tx.ts').TxDatabase} database
+ * @param {OverrideConnection} database
  * @param {number} seriesId
  * @param {any} recurrenceId  Slot-Schluessel aus der Route
  * @param {number} actorId
@@ -485,7 +486,7 @@ function loadOverrideSlot(database, seriesId, recurrenceId, actorId, isAdmin) {
 /**
  * Loescht die EXDATE eines Slots, dessen Ersatz entfaellt.
  *
- * @param {import('../../db/tx.ts').TxDatabase} database
+ * @param {OverrideConnection} database
  * @param {OverrideSlot} slot
  */
 function dropSlotExceptions(database, { master, forms, existing }) {
@@ -523,7 +524,7 @@ function materializeScalarChanges(current, changes) {
  * Zuweisungen von Serie, bisherigem Ersatz und Anfrage. `differ` vergleicht
  * gegen die Serie: Menge und Hauptperson.
  *
- * @param {import('../../db/tx.ts').TxDatabase} database
+ * @param {OverrideConnection} database
  * @param {OverrideSlot} slot
  * @param {unknown[] | undefined} assignments
  * @returns {AssignmentState}
@@ -606,7 +607,7 @@ function overriddenFieldList(base, materialized, people, files, remindersMayDiff
 /**
  * Schreibt die Kindzeile des Slots (UPDATE des bisherigen Ersatzes oder INSERT) und liefert ihre id.
  *
- * @param {import('../../db/tx.ts').TxDatabase} database
+ * @param {OverrideConnection} database
  * @param {OverrideSlot} slot
  * @param {EventRow} materialized
  * @param {AssignmentState} people
@@ -691,7 +692,7 @@ function writeOverrideRow(database, { master, forms, existing }, materialized, p
  * ersetzen; geerbte auf die Zuweisungen beschneiden und an die Empfaenger
  * verteilen.
  *
- * @param {import('../../db/tx.ts').TxDatabase} database
+ * @param {OverrideConnection} database
  * @param {OverrideSlot} slot
  * @param {number} childId
  * @param {EventRow} materialized
@@ -742,7 +743,7 @@ function deriveOverrideReminders(database, { master, current }, childId, materia
  * `reminders` aus der Feldliste. Bleibt kein Feld, wird das Kind geloescht
  * (Rueckgabe leere Liste); sonst die verbleibende Liste.
  *
- * @param {import('../../db/tx.ts').TxDatabase} database
+ * @param {OverrideConnection} database
  * @param {OverrideSlot} slot
  * @param {number} childId
  * @param {EventRow} materialized
@@ -771,7 +772,7 @@ function dropInheritedReminderField(database, slot, childId, materialized, field
 /**
  * Setzt die EXDATE unter dem exakten Schluessel; eine alte, nur diesem Slot gehoerende faellt.
  *
- * @param {import('../../db/tx.ts').TxDatabase} database
+ * @param {OverrideConnection} database
  * @param {number} masterId
  * @param {SlotForms} forms
  */
