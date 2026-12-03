@@ -1393,7 +1393,7 @@ test('Der Sofortversuch laedt keinen Einkaufsartikel hoch, dessen Liste waehrend
   assert.strictEqual(reloadItem(item.id).external_source, 'local');
 });
 
-test('Ein Einkaufsartikel, dessen Liste waehrend des Uploads abgewaehlt wurde, bleibt lokal und das Objekt wird wieder entfernt', async () => {
+test('Ein Einkaufsartikel, dessen Liste waehrend des Uploads abgewaehlt wurde, bleibt lokal und das Objekt wird zum Loeschen vorgemerkt', async () => {
   // Die Buchung nach dem Upload fragt, ob der Artikel noch auf DIESE Liste
   // wartet (waitsForUploadHere). Ein Artikel erbt sein Ziel von der
   // Zuordnung seiner Liste - zaehlt dabei auch eine abgewaehlte

@@ -45,8 +45,9 @@
 //
 // Die Datei ist der Einstieg für Routen, Dienste und Tests und nennt dieselben
 // Exporte wie vor dem Schnitt (S4b), ohne das von hier ungenutzte
-// mirroredFieldsChanged (exportiert in queue.js). Der Code liegt unter caldav-todo-outbound/,
-// geschichtet von links nach rechts; ein Teil importiert nur Teile links von ihm:
+// mirroredFieldsChanged (exportiert in queue.js). Der Code liegt unter
+// caldav-todo-outbound/, geschichtet von links nach rechts; ein Teil
+// importiert nur Teile links von ihm:
 //
 //   ics.js     Feld-Abbildung Yuvomi -> VTODO, fremde Wiederholungsregeln
 //   core.js    die gespiegelten Module und der Client eines Kontos
