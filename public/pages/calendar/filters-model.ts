@@ -245,7 +245,7 @@ export function activeFilterCount() {
  * `birthday_name` ist der Marker: die Leseroute haengt ihn nur an Termine, die
  * an einem Geburtstag haengen (siehe localizeBirthdayEvent).
  */
-export function isVisibleLayer(ev: CalendarEvent, showBirthdays: boolean | number = state.layerBirthdays) {
+export function isVisibleLayer(ev: CalendarEvent, showBirthdays: boolean = state.layerBirthdays) {
   return showBirthdays || !ev.birthday_name;
 }
 
@@ -257,7 +257,8 @@ export function eventsOnDay(dateStr: string): CalendarEvent[] {
         const end   = eventEndDate(e);
         return start <= dateStr && end >= dateStr;
       });
-  const layered = state.layerBirthdays ? list : list.filter(isVisibleLayer);
+  // Not filter(isVisibleLayer): filter hands the index to showBirthdays (#3109).
+  const layered = state.layerBirthdays ? list : list.filter((ev) => isVisibleLayer(ev));
   // Quelle UND Person (#1064), wie Ebenen und Personen schon zusammenwirken.
   // Hier und nicht in passesPersonFilters: Aufgaben und Schichten haben keine Quelle.
   return layered.filter((e) => passesSourceFilter(e) && passesPersonFilters(e));
