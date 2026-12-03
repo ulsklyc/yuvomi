@@ -51,7 +51,7 @@
   "test-corpus-assets.js": {"class":"V","sBlocks":0,"targets":["server/migrations/","server/migrations/index.ts"],"fate":"stays:contract"},
   "test-dashboard-a11y-browser.js": {"class":"V","sBlocks":0,"targets":["public/components/modal.js"],"fate":"stays:coupling"},
   "test-dashboard-a11y.js": {"class":"V","sBlocks":0,"targets":["public/styles/dashboard.css","public/styles/fasting-controls.css","public/styles/tokens.css"],"fate":"stays:cascade"},
-  "test-dashboard-clarity.js": {"class":"M","sBlocks":4,"targets":["public/pages/","public/router.js","public/styles/dashboard.css","public/styles/fasting-controls.css","public/styles/layout.css","public/styles/panel.css","public/styles/tokens.css"],"fate":"falls-with:public/router.js"},
+  "test-dashboard-clarity.js": {"class":"M","sBlocks":4,"targets":["public/","public/pages/","public/router.js","public/styles/dashboard.css","public/styles/fasting-controls.css","public/styles/layout.css","public/styles/panel.css","public/styles/tokens.css"],"fate":"falls-with:public/router.js"},
   "test-dashboard-fasting.js": {"class":"V","sBlocks":0,"targets":["public/styles/dashboard.css","public/styles/fasting-controls.css","public/styles/tokens.css"],"fate":"stays:cascade"},
   "test-dashboard-pantry.js": {"class":"M","sBlocks":1,"targets":["public/settings/pages/admin-permissions.js","public/styles/dashboard.css","public/styles/fasting-controls.css","public/styles/tokens.css"],"fate":"falls-with:public/settings/pages/admin-permissions.js"},
   "test-dashboard-rewards.js": {"class":"M","sBlocks":10,"targets":["public/pages/dashboard/","public/pages/rewards.js","public/router.js","public/styles/dashboard.css","public/styles/rewards.css"],"fate":"falls-with:public/pages/rewards.js"},
