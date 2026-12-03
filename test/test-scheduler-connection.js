@@ -21,11 +21,15 @@ const DB_URL = new URL('../server/db.js', import.meta.url).href;
 const realDb = await import(DB_URL);
 
 let reads = 0;
+// A read that throws stands for a closed connection ("[DB] Not initialized",
+// before init or after the shutdown close).
+let failReads = false;
 mock.module(DB_URL, {
   namedExports: {
     ...realDb,
     get: () => {
       reads += 1;
+      if (failReads) throw new Error('[DB] Not initialized');
       return realDb.get();
     },
   },
@@ -36,6 +40,7 @@ const { runDueWasteSourceRefreshes } = await import('../server/services/waste-so
 const { scheduledSync } = await import('../server/services/recipe-provider-sync.js');
 const { runDueMedications } = await import('../server/services/medication-scheduler.js');
 const { runDuePushes } = await import('../server/services/push-scheduler.js');
+const { runDueAllowances } = await import('../server/services/reward-money-scheduler.js');
 
 const db = realDb.get();
 
@@ -120,3 +125,22 @@ test('the push tick reads the connection once', async () => {
   assert.equal(await readsDuring(async () => { result = await runDuePushes(); }), 1);
   assert.equal(typeof result.pushed, 'number', 'the tick ran to its count');
 });
+
+test('the pocket-money tick reads the connection once', async () => {
+  assert.equal(await readsDuring(() => runDueAllowances()), 1);
+});
+
+for (const [name, tick] of /** @type {const} */ ([
+  ['split-expense', () => runDueRecurringExpenses()],
+  ['pocket-money', () => runDueAllowances()],
+])) {
+  test(`the ${name} tick settles when the connection read fails`, async () => {
+    // Its timer has no catch of its own: the tick logs the failure and settles.
+    failReads = true;
+    try {
+      assert.equal(await tick(), null);
+    } finally {
+      failReads = false;
+    }
+  });
+}

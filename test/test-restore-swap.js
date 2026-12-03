@@ -1480,13 +1480,16 @@ test(
 // Zehnte Runde #1431
 // ---------------------------------------------------------------------------
 
-test('#1431 ICS, Feiertage, Rezepte, Abfall und Medikamente beginnen waehrend eines Restores nicht', async () => {
+test('#1431 ICS, Feiertage, Rezepte, Abfall, Medikamente, Erinnerungen, Ausgaben und Taschengeld beginnen waehrend eines Restores nicht', async () => {
   const state = await import('../server/utils/restore-state.js');
   const ics = await import('../server/services/ics-subscription.js');
   const holidays = await import('../server/services/holidays.js');
   const recipes = await import('../server/services/recipe-provider-sync.js');
   const waste = await import('../server/services/waste-source-scheduler.js');
   const medication = await import('../server/services/medication-scheduler.js');
+  const push = await import('../server/services/push-scheduler.js');
+  const split = await import('../server/services/split-expenses-scheduler.js');
+  const reward = await import('../server/services/reward-money-scheduler.js');
   const skipped = { success: false, skipped: 'restore_in_progress' };
   state.setRestoreRunning(true);
   try {
@@ -1496,6 +1499,9 @@ test('#1431 ICS, Feiertage, Rezepte, Abfall und Medikamente beginnen waehrend ei
     assert.deepEqual(await recipes.syncOne(1), skipped, 'ein Rezept-Konto');
     assert.deepEqual(await waste.runDueWasteSourceRefreshes(), skipped, 'Abfall-Quellen');
     assert.deepEqual(await medication.runDueMedications(), skipped, 'Medikamente');
+    assert.deepEqual(await push.runDuePushes(), skipped, 'Erinnerungen');
+    assert.deepEqual(await split.runDueRecurringExpenses(), skipped, 'wiederkehrende Ausgaben');
+    assert.deepEqual(await reward.runDueAllowances(), skipped, 'Taschengeld');
   } finally {
     state.setRestoreRunning(false);
   }

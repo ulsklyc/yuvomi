@@ -546,7 +546,7 @@ test('a scheduler tick while a run is still going does not start a second run (#
   /** @type {Array<{ resolve: (value: unknown) => void, reject: (err: Error) => void }>} */
   const pending = [];
   const job = () => new Promise((resolve, reject) => { pending.push({ resolve, reject }); });
-  // Den Abschluss eines Laufs (runExternalJob, catch, Riegel loesen) durchlaufen lassen.
+  // Den Abschluss eines Laufs (catch, Riegel loesen) durchlaufen lassen.
   const settle = async () => { for (let i = 0; i < 10; i += 1) await Promise.resolve(); };
   startScheduler({ job });
 
