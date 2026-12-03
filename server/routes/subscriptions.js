@@ -397,7 +397,7 @@ function writeLinkedBooking(row, budgetCur, amount) {
  *
  * `any` wie vor dem Umzug auf withTx: die beiden Zweige liefern verschiedene
  * Formen, und der Aufrufer prueft `row` bzw. `needs` (wie
- * runTransaction() in services/calendar-occurrence-overrides.js).
+ * runTransaction() in services/calendar-occurrence-overrides/core.js).
  * @returns {any}
  */
 const applyBooking = (id, fetched) => withTx(db.get(), () => {
