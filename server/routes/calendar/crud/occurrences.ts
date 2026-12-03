@@ -298,6 +298,131 @@ export function registerOccurrenceRoutes(router: any) {
   registerOccurrenceDeleteRoutes(router);
 }
 
+/**
+ * Die Serie hinter einer Vorkommens-Route: sichtbar, nicht fremd und fuer
+ * Ausnahmen geeignet. Ist eine Absage schon gesendet, `null`.
+ */
+function loadEligibleSeries(req: any, res: any, database: any, seriesId: number, actorId: any) {
+  const master = loadVisibleEvent(seriesId, req);
+  if (!master) {
+    sendCalendarOccurrenceError(res, new CalendarOccurrenceError(
+      'Calendar series not found.',
+      { status: 404, code: 'calendar_series_not_found' },
+    ));
+    return null;
+  }
+  if (refuseForeignEvent(req, res, master)) return null;
+  const eligibility = isEligibleLocalSeries(database, master, actorId);
+  if (!eligibility.eligible) {
+    const unauthorized = eligibility.reason === 'not_authorized';
+    sendCalendarOccurrenceError(res, new CalendarOccurrenceError(
+      unauthorized ? 'Not authorized.' : 'This calendar series cannot use occurrence overrides.',
+      { status: unauthorized ? 403 : 400, code: eligibility.reason },
+    ));
+    return null;
+  }
+  return master;
+}
+
+/** Icon und Erinnerungsabstaende; ist eine 400 schon gesendet, `null`. */
+function occurrenceIconAndOffsets(req: any, res: any) {
+  const vIcon = req.body.icon !== undefined ? eventIcon(req.body.icon) : undefined;
+  if (req.body.icon !== undefined && !vIcon) {
+    res.status(400).json({ error: 'icon: invalid calendar event icon.', code: 400 });
+    return null;
+  }
+  if (req.body.reminder_offsets !== undefined
+      && (!Array.isArray(req.body.reminder_offsets)
+        || req.body.reminder_offsets.length > MAX_REMINDER_OFFSETS
+        || new Set(req.body.reminder_offsets).size !== req.body.reminder_offsets.length
+        || req.body.reminder_offsets.some((value: any) =>
+          !Number.isInteger(value) || value < 0))) {
+    res.status(400).json({
+      error: 'reminder_offsets: at most five distinct lead times in whole minutes from 0.',
+      code: 400,
+    });
+    return null;
+  }
+  return { vIcon };
+}
+
+/**
+ * Was die Anfrage mit dem Anhang will, und ob sie es darf (widersprüchlich: 400,
+ * gesperrt: 403). Ist eine Absage schon gesendet, `null`.
+ */
+function occurrenceAttachmentRequest(req: any, res: any, database: any, master: any) {
+  const replacementRequested = typeof req.body.attachment_data === 'string'
+    && req.body.attachment_data.trim() !== '';
+  const removalRequested = req.body.remove_attachment === true
+    || (Object.hasOwn(req.body, 'attachment_data') && req.body.attachment_data === null);
+  if (replacementRequested && removalRequested) {
+    res.status(400).json({
+      error: 'attachment_data and remove_attachment contradict each other.',
+      code: 400,
+    });
+    return null;
+  }
+  if ((replacementRequested || removalRequested)
+      && storedAttachmentLocked(req, database, storedOccurrenceAttachmentDocument(database, master, req.params.recurrenceId))) {
+    res.status(403).json({ error: ATTACHMENT_CHANGE_REFUSAL, code: 403, reason: 'ATTACHMENT_CHANGE_REFUSED' });
+    return null;
+  }
+  return { replacementRequested, removalRequested };
+}
+
+/**
+ * Ein neuer Anhang geht vor dem Schreiben in den Speicher; aufgeraeumt wird im
+ * catch der Route. Nur mit Inhalt aufrufen: ohne Anhang gibt es kein `await`
+ * und damit keinen Yield-Punkt zwischen Pruefen und Schreiben.
+ */
+function stageOccurrenceAttachment(database: any, parsedAttachment: any, body: any) {
+  return stageDocumentUpload(database, {
+    buffer: parsedAttachment.buffer,
+    mime: parsedAttachment.mime,
+    category: 'other',
+    originalName: body.attachment_name || 'Attachment',
+  });
+}
+
+/** Die Ziele einer Folgeserie, nur wenn mitgeschickt. */
+function followingTargets(body: any) {
+  const caldavProvided = body.target_caldav_account_id !== undefined
+    || body.target_caldav_calendar_url !== undefined;
+  const googleProvided = body.target_google_calendar_id !== undefined;
+  const outlookProvided = body.target_outlook_account_id !== undefined
+    || body.target_outlook_calendar_id !== undefined;
+  const vCaldav: any = caldavProvided ? caldavTarget(body) : null;
+  const vGoogle: any = googleProvided ? googleTarget(body) : null;
+  const vOutlook: any = outlookProvided ? outlookTarget(body) : null;
+  return { caldavProvided, googleProvided, outlookProvided, vCaldav, vGoogle, vOutlook };
+}
+
+/** Die Aenderungen an der Folgeserie: jedes mitgeschickte Feld, die Ziele, das Icon. */
+function followingChanges(body: any, validated: any, targets: ReturnType<typeof followingTargets>, vIcon: any) {
+  const { caldavProvided, googleProvided, outlookProvided, vCaldav, vGoogle, vOutlook } = targets;
+  const changes: Record<string, any> = {};
+  for (const field of [
+    'title', 'description', 'start_datetime', 'end_datetime', 'all_day',
+    'location', 'color', 'visibility', 'countdown', 'recurrence_rule',
+    'local_calendar_id',
+  ]) {
+    if (Object.hasOwn(body, field)) {
+      changes[field] = validated[field];
+    }
+  }
+  if (caldavProvided) {
+    changes.target_caldav_account_id = vCaldav.value.accountId;
+    changes.target_caldav_calendar_url = vCaldav.value.calendarUrl;
+  }
+  if (googleProvided) changes.target_google_calendar_id = vGoogle.value;
+  if (outlookProvided) {
+    changes.target_outlook_account_id = vOutlook.value.accountId;
+    changes.target_outlook_calendar_id = vOutlook.value.calendarId;
+  }
+  if (vIcon !== undefined) changes.icon = vIcon;
+  return changes;
+}
+
 function registerOccurrenceUpdateRoute(router: any) {
   // --------------------------------------------------------
   // PUT /api/v1/calendar/:seriesId/occurrences/:recurrenceId
@@ -313,22 +438,8 @@ function registerOccurrenceUpdateRoute(router: any) {
       const seriesId = pathId(req, 'seriesId');
       const actorId = getUserId(req);
       const isAdmin = isAdminRequest(req);
-      const master = loadVisibleEvent(seriesId, req);
-      if (!master) {
-        return sendCalendarOccurrenceError(res, new CalendarOccurrenceError(
-          'Calendar series not found.',
-          { status: 404, code: 'calendar_series_not_found' },
-        ));
-      }
-      if (refuseForeignEvent(req, res, master)) return;
-      const eligibility = isEligibleLocalSeries(db.get(), master, actorId);
-      if (!eligibility.eligible) {
-        const unauthorized = eligibility.reason === 'not_authorized';
-        return sendCalendarOccurrenceError(res, new CalendarOccurrenceError(
-          unauthorized ? 'Not authorized.' : 'This calendar series cannot use occurrence overrides.',
-          { status: unauthorized ? 403 : 400, code: eligibility.reason },
-        ));
-      }
+      const master = loadEligibleSeries(req, res, db.get(), seriesId, actorId);
+      if (!master) return;
       // Beide Schluesselformen (#2034); trifft die alte zwei Vorkommen, 409.
       baseOccurrenceFor(master, req.params.recurrenceId, householdTimeZone(db.get()) as any, { ambiguous: 'reject' });
 
@@ -340,48 +451,19 @@ function registerOccurrenceUpdateRoute(router: any) {
       const errors = vAttachment.error ? [...mutation.errors, vAttachment.error] : mutation.errors;
       if (errors.length) return res.status(400).json({ error: errors.join(' '), code: 400 });
 
-      const vIcon = req.body.icon !== undefined ? eventIcon(req.body.icon) : undefined;
-      if (req.body.icon !== undefined && !vIcon) {
-        return res.status(400).json({ error: 'icon: invalid calendar event icon.', code: 400 });
-      }
-      if (req.body.reminder_offsets !== undefined
-          && (!Array.isArray(req.body.reminder_offsets)
-            || req.body.reminder_offsets.length > MAX_REMINDER_OFFSETS
-            || new Set(req.body.reminder_offsets).size !== req.body.reminder_offsets.length
-            || req.body.reminder_offsets.some((value: any) =>
-              !Number.isInteger(value) || value < 0))) {
-        return res.status(400).json({
-          error: 'reminder_offsets: at most five distinct lead times in whole minutes from 0.',
-          code: 400,
-        });
-      }
+      const shape = occurrenceIconAndOffsets(req, res);
+      if (!shape) return;
+      const { vIcon } = shape;
 
-      const attachmentDataProvided = Object.hasOwn(req.body, 'attachment_data');
-      const replacementRequested = typeof req.body.attachment_data === 'string'
-        && req.body.attachment_data.trim() !== '';
-      const removalRequested = req.body.remove_attachment === true
-        || (attachmentDataProvided && req.body.attachment_data === null);
-      if (replacementRequested && removalRequested) {
-        return res.status(400).json({
-          error: 'attachment_data and remove_attachment contradict each other.',
-          code: 400,
-        });
-      }
-      if ((replacementRequested || removalRequested)
-          && storedAttachmentLocked(req, db.get(), storedOccurrenceAttachmentDocument(db.get(), master, req.params.recurrenceId))) {
-        return res.status(403).json({ error: ATTACHMENT_CHANGE_REFUSAL, code: 403, reason: 'ATTACHMENT_CHANGE_REFUSED' });
-      }
+      const wanted = occurrenceAttachmentRequest(req, res, db.get(), master);
+      if (!wanted) return;
+      const { replacementRequested, removalRequested } = wanted;
       // Ein Befund ist oben schon eine 400 geworden.
       const parsedAttachment = replacementRequested
         ? (vAttachment.value as import('../helpers.js').Attachment)
         : null;
       if (parsedAttachment?.buffer) {
-        stagedUpload = await stageDocumentUpload(database, {
-          buffer: parsedAttachment.buffer,
-          mime: parsedAttachment.mime,
-          category: 'other',
-          originalName: req.body.attachment_name || 'Attachment',
-        });
+        stagedUpload = await stageOccurrenceAttachment(database, parsedAttachment, req.body);
       }
 
       const changes: Record<string, any> = {};
@@ -488,35 +570,15 @@ function registerFollowingUpdateRoute(router: any) {
       const seriesId = pathId(req, 'seriesId');
       const actorId = getUserId(req);
       const isAdmin = isAdminRequest(req);
-      const master = loadVisibleEvent(seriesId, req);
-      if (!master) {
-        return sendCalendarOccurrenceError(res, new CalendarOccurrenceError(
-          'Calendar series not found.',
-          { status: 404, code: 'calendar_series_not_found' },
-        ));
-      }
-      if (refuseForeignEvent(req, res, master)) return;
-      const eligibility = isEligibleLocalSeries(database, master, actorId);
-      if (!eligibility.eligible) {
-        const unauthorized = eligibility.reason === 'not_authorized';
-        return sendCalendarOccurrenceError(res, new CalendarOccurrenceError(
-          unauthorized ? 'Not authorized.' : 'This calendar series cannot use occurrence overrides.',
-          { status: unauthorized ? 403 : 400, code: eligibility.reason },
-        ));
-      }
+      const master = loadEligibleSeries(req, res, database, seriesId, actorId);
+      if (!master) return;
       const seriesZone = householdTimeZone(database);
       const selectedBase: any = baseOccurrenceFor(master, req.params.recurrenceId, seriesZone as any, { ambiguous: 'reject' });
 
       const mutation = validateOccurrenceMutationBody(database, req.body, { following: true, master });
       const { values: validated } = mutation;
-      const caldavProvided = req.body.target_caldav_account_id !== undefined
-        || req.body.target_caldav_calendar_url !== undefined;
-      const googleProvided = req.body.target_google_calendar_id !== undefined;
-      const outlookProvided = req.body.target_outlook_account_id !== undefined
-        || req.body.target_outlook_calendar_id !== undefined;
-      const vCaldav: any = caldavProvided ? caldavTarget(req.body) : null;
-      const vGoogle: any = googleProvided ? googleTarget(req.body) : null;
-      const vOutlook: any = outlookProvided ? outlookTarget(req.body) : null;
+      const targets = followingTargets(req.body);
+      const { caldavProvided, googleProvided, vCaldav, vGoogle, vOutlook } = targets;
       // Ein Anhang, den die Route nicht nehmen kann, ist eine 400 vor jedem
       // Hochladen und Schreiben (#2810); bis dahin warf parseAttachment (500).
       const vAttachment = parseAttachment(req.body.attachment_data);
@@ -533,21 +595,9 @@ function registerFollowingUpdateRoute(router: any) {
           ...(mutation.calendarGone ? { reason: 'calendar_selected_calendar_not_found' } : {}),
         });
       }
-      const vIcon = req.body.icon !== undefined ? eventIcon(req.body.icon) : undefined;
-      if (req.body.icon !== undefined && !vIcon) {
-        return res.status(400).json({ error: 'icon: invalid calendar event icon.', code: 400 });
-      }
-      if (req.body.reminder_offsets !== undefined
-          && (!Array.isArray(req.body.reminder_offsets)
-            || req.body.reminder_offsets.length > MAX_REMINDER_OFFSETS
-            || new Set(req.body.reminder_offsets).size !== req.body.reminder_offsets.length
-            || req.body.reminder_offsets.some((value: any) =>
-              !Number.isInteger(value) || value < 0))) {
-        return res.status(400).json({
-          error: 'reminder_offsets: at most five distinct lead times in whole minutes from 0.',
-          code: 400,
-        });
-      }
+      const shape = occurrenceIconAndOffsets(req, res);
+      if (!shape) return;
+      const { vIcon } = shape;
 
       assertSuccessorHasOccurrence({
         ...master,
@@ -557,20 +607,9 @@ function registerFollowingUpdateRoute(router: any) {
           : master.recurrence_rule,
       }, seriesZone);
 
-      const replacementRequested = typeof req.body.attachment_data === 'string'
-        && req.body.attachment_data.trim() !== '';
-      const removalRequested = req.body.remove_attachment === true
-        || (Object.hasOwn(req.body, 'attachment_data') && req.body.attachment_data === null);
-      if (replacementRequested && removalRequested) {
-        return res.status(400).json({
-          error: 'attachment_data and remove_attachment contradict each other.',
-          code: 400,
-        });
-      }
-      if ((replacementRequested || removalRequested)
-          && storedAttachmentLocked(req, database, storedOccurrenceAttachmentDocument(database, master, req.params.recurrenceId))) {
-        return res.status(403).json({ error: ATTACHMENT_CHANGE_REFUSAL, code: 403, reason: 'ATTACHMENT_CHANGE_REFUSED' });
-      }
+      const wanted = occurrenceAttachmentRequest(req, res, database, master);
+      if (!wanted) return;
+      const { replacementRequested, removalRequested } = wanted;
       // Ziel oder lokaler Kalender: hier gegen die geladene Zeile, je Lauf gegen die von jetzt (#2956).
       const syncTargetOf = (row: any) => (caldavProvided ? vCaldav.value.accountId : row.target_caldav_account_id)
         || (googleProvided ? vGoogle.value : row.target_google_calendar_id);
@@ -580,34 +619,10 @@ function registerFollowingUpdateRoute(router: any) {
         ? (vAttachment.value as import('../helpers.js').Attachment)
         : null;
       if (parsedAttachment?.buffer) {
-        stagedUpload = await stageDocumentUpload(database, {
-          buffer: parsedAttachment.buffer,
-          mime: parsedAttachment.mime,
-          category: 'other',
-          originalName: req.body.attachment_name || 'Attachment',
-        });
+        stagedUpload = await stageOccurrenceAttachment(database, parsedAttachment, req.body);
       }
 
-      const changes: Record<string, any> = {};
-      for (const field of [
-        'title', 'description', 'start_datetime', 'end_datetime', 'all_day',
-        'location', 'color', 'visibility', 'countdown', 'recurrence_rule',
-        'local_calendar_id',
-      ]) {
-        if (Object.hasOwn(req.body, field)) {
-          changes[field] = validated[field];
-        }
-      }
-      if (caldavProvided) {
-        changes.target_caldav_account_id = vCaldav.value.accountId;
-        changes.target_caldav_calendar_url = vCaldav.value.calendarUrl;
-      }
-      if (googleProvided) changes.target_google_calendar_id = vGoogle.value;
-      if (outlookProvided) {
-        changes.target_outlook_account_id = vOutlook.value.accountId;
-        changes.target_outlook_calendar_id = vOutlook.value.calendarId;
-      }
-      if (vIcon !== undefined) changes.icon = vIcon;
+      const changes = followingChanges(req.body, validated, targets, vIcon);
       const rights = attachmentRights(req);
       let seriesNow = /** @type {any} */ (master);
       const commonOptions = {
