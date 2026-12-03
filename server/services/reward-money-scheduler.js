@@ -17,25 +17,29 @@ const log = createLogger('RewardMoneyScheduler');
 
 /** @param {ReturnType<typeof import('../db.js').get>} database - die Verbindung des Laufs, einmal gelesen in runDbJob (S-E3) */
 function creditRun(database) {
-  try {
-    const result = creditDueAllowances(database, {
-      onError: (plan, err) => log.error(`Allowance plan ${plan.id} failed:`, err),
-    });
-    if (result.credited || result.paused || result.failed) {
-      log.info(`Pocket money: ${result.credited} credited, ${result.paused} paused, ${result.failed} failed.`);
-    }
-  } catch (err) {
-    log.error('Pocket money credit run failed:', err);
+  const result = creditDueAllowances(database, {
+    onError: (plan, err) => log.error(`Allowance plan ${plan.id} failed:`, err),
+  });
+  if (result.credited || result.paused || result.failed) {
+    log.info(`Pocket money: ${result.credited} credited, ${result.paused} paused, ${result.failed} failed.`);
   }
+  return result;
 }
 
-// Rein lokal und ohne await, aber waehrend eines Restores gesperrt: runDbJob
-// laesst den Lauf aus statt am Riegel zu scheitern, der naechste holt nach.
-function tick() {
-  return runDbJob(creditRun);
+/**
+ * Ein Takt. Rein lokal und ohne await, aber waehrend eines Restores gesperrt:
+ * runDbJob laesst den Lauf aus statt am Riegel zu scheitern, der naechste holt
+ * nach. Der Timer hat kein eigenes catch: ein Fehler, auch beim Lesen der
+ * Verbindung, wird hier geloggt, und der Takt liefert null.
+ */
+export function runDueAllowances() {
+  return runDbJob(creditRun).catch((err) => {
+    log.error('Pocket money credit run failed:', err);
+    return null;
+  });
 }
 
 export function startRewardMoneyScheduler() {
-  setTimeout(tick, 15_000).unref();
-  setInterval(tick, 60 * 60 * 1000).unref();
+  setTimeout(runDueAllowances, 15_000).unref();
+  setInterval(runDueAllowances, 60 * 60 * 1000).unref();
 }

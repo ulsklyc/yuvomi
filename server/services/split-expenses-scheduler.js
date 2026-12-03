@@ -235,15 +235,13 @@ function processDueRecurringExpenses(database, today, book = generateRecurringEx
  * Der Stundenlauf als Job: rein lokal und ohne await, aber waehrend eines
  * Restores gesperrt - der Lauf faellt aus statt am Riegel zu scheitern, der
  * naechste holt nach. Die Verbindung liest runDbJob einmal, nach dem Riegel.
+ * Der Timer hat kein eigenes catch: ein Fehler, auch beim Lesen der
+ * Verbindung, wird hier geloggt, und der Lauf liefert null.
  */
 function runDueRecurringExpenses() {
-  return runDbJob((database) => {
-    try {
-      return processDueRecurringExpenses(database);
-    } catch (err) {
-      log.error('Recurring split expense generation failed:', err);
-      return null;
-    }
+  return runDbJob((database) => processDueRecurringExpenses(database)).catch((err) => {
+    log.error('Recurring split expense generation failed:', err);
+    return null;
   });
 }
 
