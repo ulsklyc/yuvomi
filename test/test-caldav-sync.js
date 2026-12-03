@@ -6,7 +6,7 @@
 import { describe, it, before } from 'node:test';
 import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
-import { readFileSync } from 'node:fs';
+import { withTransaction } from './helpers/schema-db.js';
 import { toICSDatetime, sync, getCalendars, updateAccount, updateCalendarSelection, deleteAccount, countAccountEvents, addAccount } from '../server/services/caldav-sync.js';
 import { pruneDeletedEvents } from '../server/services/calendar-prune.js';
 import { _setTestDatabase, _resetTestDatabase } from '../server/db.js';
@@ -219,36 +219,9 @@ describe('CalDAV Multi-Account Sync', () => {
   });
 });
 
-describe('Auto-Sync-Scheduler-Verdrahtung (#508)', () => {
-  // #508: caldav-sync.js war nie im Scheduler verdrahtet — CalDAV-Kalender synchten
-  // ausschliesslich per Hand-Klick, obwohl das Log "Auto-sync active" meldete.
-  // Der Guard pinnt, dass jeder Sync-Service in runSync() tatsaechlich aufgerufen wird.
-  const SYNC_CALLS = [
-    'googleCalendar.sync()',
-    'appleCalendar.sync()',
-    'icsSubscription.sync()',
-    'caldavSync.sync()',
-    'caldavReminders.sync()',
-    'carddavSync.sync()',
-    'holidays.sync()',
-  ];
+// Auto-Sync-Verdrahtung (#508): runSync() in server/index.js ruft jeden Sync-Dienst - haelt
+// die Lint-Regel SYNC-WIRING (F16).
 
-  const source  = readFileSync(new URL('../server/index.js', import.meta.url), 'utf8');
-  const runSync = source.slice(
-    source.indexOf('async function runSync()'),
-    source.indexOf('// Server starten')
-  );
-
-  it('extracts the runSync body (guard stays meaningful if index.js is restructured)', () => {
-    assert.ok(runSync.length > 0, 'runSync() body not found in server/index.js');
-  });
-
-  for (const call of SYNC_CALLS) {
-    it(`calls ${call} in runSync()`, () => {
-      assert.ok(runSync.includes(call), `${call} is missing from runSync() — service will never auto-sync`);
-    });
-  }
-});
 
 describe('pruneDeletedEvents (#508)', () => {
   let db;
@@ -1433,11 +1406,7 @@ describe('CalDAV: die eingebrannte Kalenderfarbe loest sich (#1270)', () => {
     const d = buildDb();
     // `node:sqlite` kennt kein `.transaction()`; addAccount und deleteAccount
     // brauchen eines. Derselbe Shim wie im Block zum Aufraeumen (#732).
-    d.transaction = (fn2) => (...args) => {
-      d.exec('BEGIN');
-      try { const out = fn2(...args); d.exec('COMMIT'); return out; }
-      catch (err) { d.exec('ROLLBACK'); throw err; }
-    };
+    withTransaction(d);
     _setTestDatabase(d);
     try { await fn(d); } finally { _resetTestDatabase(); d.close(); }
   }
@@ -1698,7 +1667,7 @@ describe('CalDAV: die eingebrannte Kalenderfarbe loest sich (#1270)', () => {
     assert.strictEqual(healState(d, `caldav_legacy_color_heal_since_${accountId}`), 'never');
   }));
 
-  // Ein von retireLegacyInstances() (google-calendar.js) abgeloestes
+  // Ein von retireLegacyInstances() (google-calendar/sync.js) abgeloestes
   // Google-Vorkommen: lokal, user_modified = 1, color_modified = 1, altes
   // created_at, bewusst gewaehlte Farbe - hier gleich der Farbe von B, einem
   // ANDEREN Kalender des Kontos als seinem Ziel A. Nur die Farbe des eigenen
@@ -2473,12 +2442,7 @@ describe('CalDAV: die Kalenderauswahl überlebt das Aktualisieren (#732)', () =>
     `);
     // `node:sqlite` kennt kein `.transaction()`; updateAccount schreibt das
     // Konto in einer. Derselbe Shim wie im Block zum Aufraeumen (#732).
-    d.transaction = (fn) => (...args) => {
-      d.exec('BEGIN');
-      try { const out = fn(...args); d.exec('COMMIT'); return out; }
-      catch (err) { d.exec('ROLLBACK'); throw err; }
-    };
-    return d;
+    return withTransaction(d);
   }
 
   // Der Server meldet einen Kalender mehr als beim letzten Mal - so unterscheidet
@@ -2673,18 +2637,7 @@ describe('CalDAV: das Aufräumen beim Abwählen ist eine Wahl (#732)', () => {
     // better-sqlite3, das eine mitbringt. Der Shim bildet nur deren Semantik ab
     // (Rueckgabe einer aufrufbaren Funktion, Rollback bei Fehler) - ohne ihn
     // testet diese Suite den Transaktionspfad von deleteAccount gar nicht.
-    d.transaction = (fn) => (...args) => {
-      d.exec('BEGIN');
-      try {
-        const out = fn(...args);
-        d.exec('COMMIT');
-        return out;
-      } catch (err) {
-        d.exec('ROLLBACK');
-        throw err;
-      }
-    };
-    return d;
+    return withTransaction(d);
   }
 
   const titles = (d) => d.prepare('SELECT title FROM calendar_events ORDER BY title').all().map((r) => r.title);
@@ -2830,12 +2783,7 @@ describe('CalDAV: neue Kalender sind opt-in (#732)', () => {
       );
     `);
     // addAccount schreibt in einer Transaktion (#1270); `node:sqlite` hat keine.
-    d.transaction = (fn) => (...args) => {
-      d.exec('BEGIN');
-      try { const out = fn(...args); d.exec('COMMIT'); return out; }
-      catch (err) { d.exec('ROLLBACK'); throw err; }
-    };
-    return d;
+    return withTransaction(d);
   }
 
   const client = async () => ({

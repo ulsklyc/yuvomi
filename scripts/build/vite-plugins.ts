@@ -154,6 +154,16 @@ function jsonForHtml(value: unknown): string {
 }
 
 /**
+ * Whether a path below public/pages/ is the entry of a page: `<module>.js` or
+ * `<module>/index.ts` (phase 4, decision E1), the two forms the router globs. A
+ * part a folder page loads with `import()` is a chunk below pages/ too, but no
+ * route names it.
+ */
+export function isPageEntry(pathBelowPages: string): boolean {
+  return /^[^/]+\.js$/.test(pathBelowPages) || /^[^/]+\/index\.ts$/.test(pathBelowPages);
+}
+
+/**
  * Two additions to dist/index.html, both read from the finished bundle:
  *   - `#yuvomi-page-urls`: the table "source path of a page -> built file". The
  *     router uses it only for `modulepreload`; loading a page goes through
@@ -180,7 +190,8 @@ export function indexHtmlPlugin(publicDir: string, startPage: string): Plugin {
         for (const chunk of chunks) {
           if (!chunk.facadeModuleId) continue;
           const id = toPosix(chunk.facadeModuleId);
-          if (id.startsWith(pagesDir)) urls[`/pages/${id.slice(pagesDir.length)}`] = `/${chunk.fileName}`;
+          const page = id.startsWith(pagesDir) ? id.slice(pagesDir.length) : null;
+          if (page !== null && isPageEntry(page)) urls[`/pages/${page}`] = `/${chunk.fileName}`;
         }
         const sorted = Object.fromEntries(Object.entries(urls).sort(([a], [b]) => a.localeCompare(b)));
 

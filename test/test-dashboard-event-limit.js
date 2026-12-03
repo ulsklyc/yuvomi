@@ -33,8 +33,7 @@ import { randomUUID } from 'node:crypto';
 import http from 'node:http';
 import { register } from 'node:module';
 import Database from 'better-sqlite3-multiple-ciphers';
-import express from 'express';
-import { readFileSync } from 'node:fs';
+import { parseHtml, px, select, sheet } from './css-cascade.js';
 
 register('./test-browser-loader.mjs', import.meta.url);
 
@@ -43,11 +42,11 @@ process.env.SESSION_SECRET = 'dashboard-event-limit-test-secret';
 
 const { resolvePermissions, buildSessionModuleAccess } = await import('../server/authorize/index.ts');
 const { MIGRATIONS, get, _setTestDatabase } = await import('../server/db.js');
-const { default: dashboardRouter } = await import('../server/routes/dashboard.js');
+const { createCalendarApp } = await import('./calendar-app.js');
 const { default: preferencesRouter } = await import('../server/routes/preferences.js');
 const { dashboardPaths } = await import('../server/openapi/paths/dashboard.js');
 const widgets = await import('../public/utils/dashboard-widgets.js');
-const limits = await import('../public/utils/dashboard-event-limit.js');
+const limits = await import('../public/shared/dashboard-event-limit.js');
 
 function buildMigratedDatabase(migrations) {
   const database = new Database(':memory:');
@@ -82,18 +81,20 @@ const ADMIN = Number(addUser.run(`limit-admin-${randomUUID()}`, 'Anna', 'admin',
 const LEO = Number(addUser.run(`limit-leo-${randomUUID()}`, 'Leo', 'member', 'child').lastInsertRowid);
 
 let currentUser = ADMIN;
-const app = express();
-app.use(express.json());
-app.use((req, _res, next) => {
-  const user = db.prepare('SELECT id, role, family_role FROM users WHERE id = ?').get(currentUser);
-  req.authUserId = user.id;
-  req.authRole = user.role;
-  req.session = { userId: user.id, role: user.role };
-  req.sessionModuleAccess = buildSessionModuleAccess(resolvePermissions(db, user));
-  next();
+// createCalendarApp (test/calendar-app.js): echter Praefix, defaultEmptyBody und
+// der zentrale Fehlerhandler, wie validateRequest() sie braucht (#2810).
+const app = await createCalendarApp({
+  mount: ['dashboard'],
+  auth: (req, _res, next) => {
+    const user = db.prepare('SELECT id, role, family_role FROM users WHERE id = ?').get(currentUser);
+    req.authUserId = user.id;
+    req.authRole = user.role;
+    req.session = { userId: user.id, role: user.role };
+    req.sessionModuleAccess = buildSessionModuleAccess(resolvePermissions(db, user));
+    next();
+  },
+  before: [['/api/v1/preferences', preferencesRouter]],
 });
-app.use('/preferences', preferencesRouter);
-app.use('/', dashboardRouter);
 const server = http.createServer(app);
 await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
 const base = `http://127.0.0.1:${server.address().port}`;
@@ -151,19 +152,19 @@ const firstAhead = (n) => Array.from({ length: n }, (_, i) => `Kommt ${pad(i + 1
 
 test('ohne events_limit bleibt es bei fuenf Kommenden', withClock(THU_14_BERLIN, 'Europe/Berlin', async () => {
   seedFullCalendar();
-  assert.deepEqual(ahead((await getJson('/')).upcomingEvents), firstAhead(5));
+  assert.deepEqual(ahead((await getJson('/api/v1/dashboard/')).upcomingEvents), firstAhead(5));
 }));
 
 for (const step of [8, 12]) {
   test(`events_limit=${step} liefert ${step} Kommende`, withClock(THU_14_BERLIN, 'Europe/Berlin', async () => {
     seedFullCalendar();
-    assert.deepEqual(ahead((await getJson(`/?events_limit=${step}`)).upcomingEvents), firstAhead(step));
+    assert.deepEqual(ahead((await getJson(`/api/v1/dashboard/?events_limit=${step}`)).upcomingEvents), firstAhead(step));
   }));
 }
 
 test('events_limit=5 ist die Vorgabe und liefert dasselbe wie kein Parameter', withClock(THU_14_BERLIN, 'Europe/Berlin', async () => {
   seedFullCalendar();
-  assert.deepEqual(ahead((await getJson('/?events_limit=5')).upcomingEvents), firstAhead(5));
+  assert.deepEqual(ahead((await getJson('/api/v1/dashboard/?events_limit=5')).upcomingEvents), firstAhead(5));
 }));
 
 test('alles ausserhalb der Allowlist ist fuenf - kein Bereich, kein Runden', withClock(THU_14_BERLIN, 'Europe/Berlin', async () => {
@@ -175,13 +176,13 @@ test('alles ausserhalb der Allowlist ist fuenf - kein Bereich, kein Runden', wit
     'events_limit=8&events_limit=12', 'events_limit[]=12', 'events_limit[a]=12',
   ];
   for (const query of outside) {
-    assert.deepEqual(ahead((await getJson(`/?${query}`)).upcomingEvents), firstAhead(5), `?${query} darf nicht mehr als fuenf liefern`);
+    assert.deepEqual(ahead((await getJson(`/api/v1/dashboard/?${query}`)).upcomingEvents), firstAhead(5), `?${query} darf nicht mehr als fuenf liefern`);
   }
 }));
 
 test('beendete Termine von heute kommen obendrauf und verbrauchen die Stufe nicht (#1449)', withClock(THU_14_BERLIN, 'Europe/Berlin', async () => {
   seedFullCalendar();
-  const events = (await getJson('/?events_limit=12')).upcomingEvents;
+  const events = (await getJson('/api/v1/dashboard/?events_limit=12')).upcomingEvents;
   assert.deepEqual(titles(events).filter((title) => title.startsWith('Vorbei')), ['Vorbei 08', 'Vorbei 09', 'Vorbei 10']);
   assert.equal(ahead(events).length, 12, 'zwoelf Kommende NEBEN den drei beendeten');
 }));
@@ -189,13 +190,13 @@ test('beendete Termine von heute kommen obendrauf und verbrauchen die Stufe nich
 test('weniger Termine als die Stufe: die Antwort ist kuerzer, nicht aufgefuellt', withClock(THU_14_BERLIN, 'Europe/Berlin', async () => {
   clearEvents();
   for (let i = 1; i <= 6; i += 1) addEvent(`Kommt ${pad(i)}`, `2026-09-${24 + i}T10:00`, `2026-09-${24 + i}T11:00`);
-  assert.deepEqual(ahead((await getJson('/?events_limit=12')).upcomingEvents), firstAhead(6));
+  assert.deepEqual(ahead((await getJson('/api/v1/dashboard/?events_limit=12')).upcomingEvents), firstAhead(6));
 }));
 
 test('die Stufe gilt der Liste: weekEvents und familyEvents bleiben, wie sie sind', withClock(THU_14_BERLIN, 'Europe/Berlin', async () => {
   seedFullCalendar();
-  const plain = await getJson('/');
-  const twelve = await getJson('/?events_limit=12');
+  const plain = await getJson('/api/v1/dashboard/');
+  const twelve = await getJson('/api/v1/dashboard/?events_limit=12');
   assert.deepEqual(twelve.weekEvents, plain.weekEvents);
   assert.deepEqual(twelve.familyEvents, plain.familyEvents);
 }));
@@ -206,7 +207,7 @@ test('die Stufe vertraegt sich mit „nur meine" und greift NACH dem Filter', wi
   const rows = db.prepare("SELECT id, title FROM calendar_events WHERE title LIKE 'Kommt %' ORDER BY title").all();
   // Jeder zweite gehoert Anna: sieben eigene unter vierzehn.
   rows.forEach((row, index) => { if (index % 2 === 1) assign.run(row.id, ADMIN); });
-  const mine = ahead((await getJson('/?events_scope=mine&events_limit=8')).upcomingEvents);
+  const mine = ahead((await getJson('/api/v1/dashboard/?events_scope=mine&events_limit=8')).upcomingEvents);
   assert.deepEqual(mine, ['02', '04', '06', '08', '10', '12', '14'].map((n) => `Kommt ${n}`),
     'acht ist der Deckel NACH dem Filter - sonst blieben vier von acht');
 }));
@@ -216,16 +217,21 @@ test('die Stufe vertraegt sich mit „nur meine" und greift NACH dem Filter', wi
 // es nicht) - die Stufe haengt an keiner Tagesgrenze.
 test('Gegenlauf Honolulu: die Stufe zaehlt dort genauso', withClock('2026-09-25T02:00:00Z', 'Pacific/Honolulu', async () => {
   seedFullCalendar();
-  assert.equal(ahead((await getJson('/?events_limit=8')).upcomingEvents).length, 8);
-  assert.equal(ahead((await getJson('/')).upcomingEvents).length, 5);
+  assert.equal(ahead((await getJson('/api/v1/dashboard/?events_limit=8')).upcomingEvents).length, 8);
+  assert.equal(ahead((await getJson('/api/v1/dashboard/')).upcomingEvents).length, 5);
 }));
 
 test('OpenAPI nennt den Parameter mit genau den Stufen der Route', () => {
   const params = dashboardPaths()['/api/v1/dashboard'].get.parameters;
   const param = params.find((p) => p.name === 'events_limit' && p.in === 'query');
   assert.ok(param, 'events_limit fehlt in der OpenAPI-Beschreibung von GET /dashboard');
-  assert.deepEqual(param.schema.enum, [...limits.EVENT_LIMIT_STEPS]);
-  assert.equal(param.schema.default, limits.EVENT_LIMIT_DEFAULT);
+  // Das Schema nennt die Stufen aus derselben Liste, mit der die Route klemmt;
+  // die zugesagte Toleranz - Text, auch doppelt angegeben - traegt `x-accepts`,
+  // das validateRequest() liest (#2810 Gruppe 10 Entscheidung 9, #3035).
+  assert.deepEqual(param.schema, { type: 'integer', enum: [...limits.EVENT_LIMIT_STEPS], default: limits.EVENT_LIMIT_DEFAULT });
+  assert.deepEqual(param['x-accepts'], { anyOf: [{ type: 'string' }, { type: 'array', items: { type: 'string' } }] });
+  for (const step of limits.EVENT_LIMIT_STEPS) assert.match(param.description, new RegExp(`\`${step}\``));
+  assert.match(param.description, new RegExp(`means \`${limits.EVENT_LIMIT_DEFAULT}\``));
   assert.equal(param.required, false);
 });
 
@@ -233,9 +239,9 @@ test('OpenAPI nennt den Parameter mit genau den Stufen der Route', () => {
 // 2. Die Ablage: Form statt Bedeutung, je Person, mit Haushaltsvorgabe
 // --------------------------------------------------------------------------
 
-const readPrefs = async () => (await getJson('/preferences')).data;
+const readPrefs = async () => (await getJson('/api/v1/preferences')).data;
 async function writePrefs(body) {
-  const res = await fetch(`${base}/preferences`, {
+  const res = await fetch(`${base}/api/v1/preferences`, {
     method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
   });
   return res.status;
@@ -330,8 +336,8 @@ test('dashboardQuery: die Stufe reist nur, wenn sie von der Vorgabe abweicht', (
     '/dashboard?events_scope=mine&events_birthdays=hide&events_limit=12');
 });
 
-const tz = await import('/utils/timezone.js');
-const { __test: dash } = await import('../public/pages/dashboard.js');
+const tz = await import('/shared/timezone.js');
+const { __test: dash } = await import('../public/pages/dashboard/index.ts');
 const { setPermissions, clearPermissions } = await import('../public/permissions.js');
 
 function inBrowser(iso, zone, fn, { phone = false } = {}) {
@@ -437,7 +443,7 @@ test('Dialog: gespeichert wird nur die Abweichung, als Zahl', inBrowser(THU_14_B
 
 for (const [limit, expected] of [[undefined, 5], [5, 5], [8, 8], [12, 12], [7, 5], [500, 5], ['8', 8]]) {
   test(`Kachel: limit ${JSON.stringify(limit)} rendert ${expected} Kommende`, inBrowser(THU_14_BERLIN, 'Europe/Berlin', () => {
-    const html = dash.renderCalendarWidget({ upcomingEvents: tileEvents(14) }, '1x2', limit === undefined ? {} : { limit });
+    const html = dash.renderCalendarWidget({ upcomingEvents: tileEvents(14) }, '1x2', /** @type {Parameters<typeof dash.renderCalendarWidget>[2]} */ (/** @type {unknown} */ (limit === undefined ? {} : { limit })));
     assert.deepEqual(aheadRows(html), firstAhead(expected));
   }));
 }
@@ -595,9 +601,8 @@ test('Skelett: jede Kachel steht schon in ihrer gezeichneten Hoehe da (Review #2
   const spans = { calendar: 182, tasks: 66 };
   hintLayouts.rememberLayoutHint(cfg, '/dashboard?events_limit=12', (w) => spans[w.id] ?? null);
   assert.deepEqual(skeletonTiles(dash.renderDashboardSkeleton()), ['widget-size--1x2 style="--tile-rows: 182"', 'widget-size--1x1 style="--tile-rows: 66"']);
-  // Der Aufbau merkt sich, was er gezeichnet hat (drawnSpanOf in rememberGridHint).
-  const src = readFileSync(new URL('../public/pages/dashboard.js', import.meta.url), 'utf8');
-  assert.match(src, /rememberLayoutHint\(drawn, dashboardQuery\(cfg\), drawnSpanOf\)/);
+  // Dass der Aufbau sich merkt, was er gezeichnet hat, misst der Test
+  // "Skelett: der Aufbau merkt sich ..." am Ende der Datei.
 
   // Alte Eintraege (vor U1 b, auch die Array-Form und die Listenstufe aus #2087)
   // sagen weiter die Groessen voraus - die Hoehe kommt dann aus der Groesse.
@@ -612,12 +617,31 @@ test('Skelett: jede Kachel steht schon in ihrer gezeichneten Hoehe da (Review #2
   assert.deepEqual(skeletonTiles(dash.renderDashboardSkeleton()), ['widget-size--1x2'], 'Hoehen nur passend zu den Groessen');
 })));
 
-test('Raster: dashboard.css kennt keine Stufen-Spannen mehr - die Hoehe kommt aus --tile-rows (U1 b)', () => {
-  const css = readFileSync(new URL('../public/styles/dashboard.css', import.meta.url), 'utf8');
-  assert.doesNotMatch(css.replace(/\/\*[\s\S]*?\*\//g, ''), /\[data-list-rows=/, 'keine Regel liest mehr die Listenstufe');
-  assert.match(css, /grid-row-end:\s*span calc\(var\(--tile-rows, var\(--tile-size-rows\)\) \+ var\(--tile-gap-rows\)\)/,
-    'die Spanne jeder Kachel kommt aus ihren Daten');
-});
+/* Die Spanne einer gezeichneten Kalenderkachel im Raster, wie der Browser sie ab
+ * der Tablet-Breite bekommt (test/css-cascade.js): Markup aus renderDashboardLayout,
+ * die gewinnende `grid-row-end` am Rahmen, `var()` gegen Kachel und Raster
+ * aufgeloest. Die Hoehe kommt aus den Daten (`--tile-rows`, vom Renderer als Stil
+ * gesetzt). Dass keine Kachel mehr eine Listenstufe als Attribut traegt, haelt
+ * "Raster: die hohe Kalenderkachel ..." - eine Regel, die sie liest, traefe nichts. */
+test('Raster: die Spanne einer Kachel kommt aus ihren Daten (--tile-rows), ohne sie aus der Groesse (U1 b)', inBrowser(THU_14_BERLIN, 'Europe/Berlin', () => {
+  const css = sheet('dashboard.css');
+  /** @param {ReturnType<typeof tileEvents>} events */
+  const spanOf = (events, env = { viewport: 800 }) => {
+    const html = dash.renderDashboardLayout(tileAt('1x2', { limit: 12 }), { upcomingEvents: events, weekEvents: [] }, null, 'EUR');
+    const [wrapper] = select(parseHtml(html), '.dashboard__grid > .widget-wrapper');
+    assert.ok(wrapper, 'die Kachel steht im Raster');
+    const value = css.value(wrapper, 'grid-row-end', { env }) ?? '';
+    const span = /^span (.+)$/.exec(value);
+    assert.ok(span, `keine Spanne: ${value}`);
+    return { span: px(span[1]), rows: Number(/--tile-rows: (\d+)/.exec(wrapperOf(html))?.[1]) };
+  };
+  const many = spanOf(tileEvents(12));
+  const few = spanOf(tileEvents(2));
+  assert.ok(many.rows > few.rows, 'Vorbedingung: zwoelf Termine zeichnen hoeher');
+  assert.equal(many.span, many.rows + 4, 'die gezeichnete Hoehe plus die Fuge');
+  assert.equal(few.span, few.rows + 4, 'weniger Termine, kuerzere Spanne');
+  assert.equal(spanOf(tileEvents(12), { viewport: 1200 }).span, many.rows + 5, 'ab 1024 px eine Fugenzeile mehr');
+}));
 
 test('Kachel: weniger Termine als die Stufe - keine Luecke, kein Badge, Leerzustand bleibt', inBrowser(THU_14_BERLIN, 'Europe/Berlin', () => {
   const some = dash.renderCalendarWidget({ upcomingEvents: tileEvents(3) }, '1x2', { limit: 12 });
@@ -659,7 +683,7 @@ test('Heute-Blatt und Wand behalten ihren Deckel, auch mit zwoelf Terminen in de
 test('Wand: vier Zeilen, mit und ohne Telefon-Buehne dieselbe Flaeche (#2087)', async () => {
   const today = Array.from({ length: 12 }, (_, i) => ev(i + 1, `Heute ${pad(i + 8)}`, `2026-09-24T${pad(i + 8)}:00`, `2026-09-24T${pad(i + 8)}:30`));
   const tasks = Array.from({ length: 5 }, (_, i) => ({ id: 50 + i, title: `Aufgabe ${i}`, priority: 'high', status: 'open', due_date: '2026-09-24', assigned_users: [] }));
-  const data = { upcomingEvents: today, urgentTasks: tasks, openTaskCount: 12, users: [] };
+  const data = /** @type {import('../public/pages/dashboard/wall/program.ts').WallData} */ ({ upcomingEvents: today, urgentTasks: tasks, openTaskCount: 12, users: [] });
   let wide;
   let narrow;
   await inBrowser('2026-09-24T04:00:00Z', 'Europe/Berlin', () => {
@@ -716,14 +740,14 @@ test('die Zahlen der Navigation sind mit und ohne Stufe dieselben - und mit eine
       module: badges.moduleCountsFrom(data, { isAdmin: true, shoppingVisible: true }),
       nav: badges.navBadgeCountsFrom(data),
     });
-    const plain = counts(await getJson('/'));
+    const plain = counts(await getJson('/api/v1/dashboard/'));
     assert.equal(plain.module.tasks, 3, 'Vorbedingung: drei offene Aufgaben werden gezaehlt');
     assert.equal(plain.nav['/tasks'], 2, 'Vorbedingung: zwei davon ueberfaellig');
     for (const step of [8, 12]) {
-      assert.deepEqual(counts(await getJson(`/?events_limit=${step}`)), plain, `events_limit=${step} darf keine Zahl bewegen`);
+      assert.deepEqual(counts(await getJson(`/api/v1/dashboard/?events_limit=${step}`)), plain, `events_limit=${step} darf keine Zahl bewegen`);
     }
     // Die Messung sieht einen Filter, wenn es einer ist - sonst waere das Gleichheitszeichen oben nichts wert.
-    const filtered = counts(await getJson('/?tasks_category=household'));
+    const filtered = counts(await getJson('/api/v1/dashboard/?tasks_category=household'));
     assert.equal(filtered.module.tasks, 2);
     assert.equal(filtered.nav['/tasks'], 1);
   } finally {
@@ -731,43 +755,106 @@ test('die Zahlen der Navigation sind mit und ohne Stufe dieselben - und mit eine
   }
 }));
 
-// Beide Stellen sind Closures in `render()` und ohne Browser nicht aufrufbar
-// (dieselbe Lage wie in test-waste-dashboard.js). Der Text haelt deshalb den
-// AUFRUF fest; das Verhalten dahinter - die geteilte Funktion und die Zahlen -
-// messen die zwei Tests darueber, den Ablauf die Browser-Probe im PR.
-const pageSource = readFileSync(new URL('../public/pages/dashboard.js', import.meta.url), 'utf8');
-/** Der Rumpf einer Funktion bis zur schliessenden Klammer auf ihrer Einrueckung. */
-function functionBody(source, signature) {
-  const start = source.indexOf(signature);
-  assert.ok(start >= 0, `${signature} nicht gefunden`);
-  const indent = source.slice(source.lastIndexOf('\n', start) + 1, start);
-  const end = source.indexOf(`\n${indent}}\n`, start);
-  assert.ok(end > start, `Ende von ${signature} nicht gefunden`);
-  return source.slice(start, end);
+// Die Uebersicht als Programm und Speichern/Veroeffentlichen an einer Sitzung
+// (test/overview-harness/): gemessen wird, was die Seite dem Zahlenspeicher der
+// Navigation reicht, was sie sich fuer das naechste Skelett merkt und in welcher
+// Reihenfolge sie nach dem Speichern holt und zeichnet.
+const { installGlobals, overviewSession, renderOverview, stage } = await import('./overview-harness/index.js');
+const { WIDGET_IDS } = await import('../public/utils/dashboard-widgets.js');
+const ADMIN_USER = { id: 1, role: 'admin', display_name: 'Anna' };
+
+/**
+ * Die echte Uebersicht mit genau der Kalenderkachel (alle anderen ausgeblendet);
+ * geliefert wird, was sie `primeModuleCountsFrom` reicht, und was sie abrief.
+ * @param {{ hintQuery?: string | null, wall?: boolean, options?: { limit?: number }, events?: unknown[] }} [setup]
+ */
+async function drawOverview({ hintQuery = null, wall = false, options, events = [] } = {}) {
+  /** @type {unknown[]} */
+  const primed = [];
+  /** @type {[string, string][]} */
+  const local = [['yuvomi-onboarded', '1']];
+  if (hintQuery) local.push(['yuvomi-dash-layout-hint', JSON.stringify({ sizes: ['1x2'], query: hintQuery })]);
+  const page = await renderOverview({
+    user: ADMIN_USER, local, wall,
+    yuvomi: { primeModuleCountsFrom: (/** @type {unknown} */ _data, /** @type {unknown} */ opts) => primed.push(opts) },
+    prefs: { dashboard_widgets: WIDGET_IDS.map((id, order) => (id === 'calendar'
+      ? { id, visible: true, order, size: '1x2', ...(options ? { options } : {}) } : { id, visible: false, order, size: '1x1' })) },
+    dashboard: () => ({ users: [], upcomingEvents: events, weekEvents: [] }),
+  });
+  page.restore();
+  return { primed, requests: page.asked, local: page.localStore };
 }
 
-test('die Seite reicht dem Zahlenspeicher die Antwort nach der geteilten Regel, nicht nach „hat Parameter"', () => {
-  const call = /primeModuleCountsFrom\?\.\(dashRes, \{\s*filtered: ([^\n]+?),?\s*\}\)/.exec(pageSource);
-  assert.ok(call, 'der Aufruf von primeModuleCountsFrom ist nicht mehr zu finden');
-  // Gefragt wird nach dem Pfad, der WIRKLICH abgerufen wurde: seit #1817 haengt
-  // die Wand `audience=household` an (`overviewRequest`), und deren Zahlen sind
-  // die des Haushalts, nicht die der Person - sie duerfen nie in den Speicher
-  // der Navigations-Badges. Dass die Regel sie als gefiltert wertet, misst
-  // test:wall-tasks.
-  assert.equal(call[1], "dashboardQueryFiltersCounts(overviewRequest(layoutHintQuery('/dashboard')))");
+/**
+ * Speichern oder Veroeffentlichen (installConfig/installSlices) an einer Sitzung,
+ * die die Kachel von fuenf auf zwoelf Termine stellt: die Reihenfolge von
+ * Schreiben, Abruf und Neuzeichnen.
+ * @param {(count: number) => unknown[]} tileEvents die Termine, wie die Route sie liefert
+ * @param {(ses: any) => Promise<unknown>} action
+ */
+async function saveWithNewLimit(tileEvents, action) {
+  /** @type {string[]} */
+  const log = [];
+  const s = stage();
+  const restore = installGlobals({
+    __apiStub: {
+      put: async (/** @type {string} */ path) => { log.push(`PUT ${path}`); return { data: null }; },
+      get: async (/** @type {string} */ path) => { log.push(`GET ${path}`); return { upcomingEvents: tileEvents(12), weekEvents: [] }; },
+    },
+    __confirmModal: async () => true,
+  });
+  /** @param {{ limit?: number }} [options] */
+  const calendarTile = (options) => [{ id: 'calendar', visible: true, order: 0, size: '1x2', ...(options ? { options } : {}) }];
+  try {
+    const { ses } = await overviewSession({
+      steps: ['slices', 'config'], savedWidgetConfig: calendarTile(undefined), widgetConfig: calendarTile({ limit: 12 }),
+      glanceVisible: true, savedGlanceVisible: true, data: { upcomingEvents: tileEvents(5) }, overviewRequest: (/** @type {string} */ query) => query,
+      rebuildDashboard: () => log.push(`DRAW ${ses.data.upcomingEvents.length}`),
+    });
+    await action(ses);
+    return log;
+  } finally {
+    restore();
+    s.restore();
+  }
+}
+
+test('die Seite reicht dem Zahlenspeicher die Antwort nach der geteilten Regel, nicht nach „hat Parameter"', async () => {
+  // Gefragt wird nach dem Pfad, der WIRKLICH abgerufen wurde: die Stufe allein
+  // ist kein Filter, eine Kategorie schon, und die Wand haengt seit #1817
+  // `audience=household` an (`overviewRequest`) - deren Zahlen sind die des
+  // Haushalts und duerfen nie in den Speicher der Navigations-Badges.
+  for (const [label, run, filtered] of [
+    ['ohne Parameter', { hintQuery: '/dashboard' }, false],
+    ['nur die Stufe', { hintQuery: '/dashboard?events_limit=12' }, false],
+    ['ein echter Filter', { hintQuery: '/dashboard?tasks_category=household' }, true],
+    ['die Wand', { hintQuery: '/dashboard', wall: true }, true],
+  ]) {
+    const { primed, requests } = await drawOverview(/** @type {any} */ (run));
+    assert.deepEqual(primed, [{ filtered }], `${label}: abgerufen ${requests.filter((r) => r.startsWith('/dashboard'))}`);
+  }
 });
 
-test('„Als Vorgabe fuer alle" holt die Antwort neu, wenn sich die Abfrage geaendert hat', () => {
-  const body = functionBody(pageSource, 'async function publishHouseholdDefault()');
-  const before = body.indexOf('const previousQuery = dashboardQuery(savedWidgetConfig);');
-  const saved = body.indexOf('savedWidgetConfig = widgetConfig.map(');
-  const reload = body.indexOf('await reloadIfQueryChanged(previousQuery);');
-  const rebuild = body.indexOf('rebuildDashboard(widgetConfig);');
-  assert.ok(before >= 0, 'der Pfad VOR dem Speichern wird nicht festgehalten');
-  assert.ok(reload >= 0, 'nach dem Veroeffentlichen wird nicht neu geholt - die Kachel zeigte weiter die alte Zahl');
-  assert.ok(before < saved, 'der alte Pfad muss gelesen sein, bevor savedWidgetConfig ueberschrieben wird');
-  assert.ok(saved < reload && reload < rebuild, 'erst speichern, dann neu holen, dann zeichnen');
+test('Skelett: der Aufbau merkt sich die gezeichneten Hoehen fuer das naechste Skelett (Review #2117, U1 b)', inBrowser(THU_14_BERLIN, 'Europe/Berlin', async () => {
+  /** @param {ReturnType<typeof tileEvents>} events */
+  const drawnRows = (events) => Number(/style="--tile-rows: (\d+)"/.exec(wrapperOf(
+    dash.renderDashboardLayout(tileAt('1x2', { limit: 12 }), { upcomingEvents: events, weekEvents: [] }, null, 'EUR'),
+  ))?.[1]);
+  const many = tileEvents(12);
+  const few = tileEvents(2);
+  assert.ok(drawnRows(many) > drawnRows(few), 'Vorbedingung: zwoelf Termine sind hoeher als zwei');
+  /** Das naechste Skelett aus dem, was die Seite sich gemerkt hat (localStorage). @param {{ local: unknown }} drawn */
+  const skeleton = ({ local }) => { const restore = installGlobals({ localStorage: local }); try { return skeletonTiles(dash.renderDashboardSkeleton()); } finally { restore(); } };
+  assert.deepEqual(skeleton(await drawOverview({ options: { limit: 12 }, events: many })), [`widget-size--1x2 style="--tile-rows: ${drawnRows(many)}"`], 'das naechste Skelett hat die Hoehe von eben');
+  assert.deepEqual(skeleton(await drawOverview({ options: { limit: 12 }, events: few })), [`widget-size--1x2 style="--tile-rows: ${drawnRows(few)}"`], 'und folgt, wenn die Kachel kuerzer gezeichnet wird');
+}));
+
+test('„Als Vorgabe fuer alle" holt die Antwort neu, wenn sich die Abfrage geaendert hat', async () => {
+  // Ohne den Abruf zeigte die Kachel nach dem Veroeffentlichen weiter fuenf
+  // Termine, obwohl gerade zwoelf veroeffentlicht wurden (#1680).
+  assert.deepEqual(await saveWithNewLimit(tileEvents, (ses) => ses.publishHouseholdDefault()),
+    ['PUT /preferences', 'GET /dashboard?events_limit=12', 'DRAW 12'], 'erst speichern, dann neu holen, dann zeichnen');
   // Derselbe Ablauf wie beim Speichern - der Zwilling, an dem die Luecke auffiel.
-  const persist = functionBody(pageSource, 'async function persistWidgetConfig(nextConfig)');
-  assert.match(persist, /await reloadIfQueryChanged\(previousQuery\);\s*rebuildDashboard\(widgetConfig\);/);
+  assert.deepEqual(await saveWithNewLimit(tileEvents, (ses) => ses.persistWidgetConfig(ses.widgetConfig)),
+    ['PUT /preferences', 'GET /dashboard?events_limit=12', 'DRAW 12']);
 });

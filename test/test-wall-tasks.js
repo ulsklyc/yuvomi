@@ -46,7 +46,6 @@ import { randomUUID } from 'node:crypto';
 import http from 'node:http';
 import { register } from 'node:module';
 import Database from 'better-sqlite3-multiple-ciphers';
-import express from 'express';
 
 register('./test-browser-loader.mjs', import.meta.url);
 
@@ -55,9 +54,13 @@ process.env.SESSION_SECRET = 'wall-tasks-test-secret';
 
 const { resolvePermissions, buildSessionModuleAccess } = await import('../server/authorize/index.ts');
 const { MIGRATIONS, get, _setTestDatabase } = await import('../server/db.js');
-const { default: dashboardRouter } = await import('../server/routes/dashboard.js');
+const { createCalendarApp } = await import('./calendar-app.js');
 const { default: remindersRouter } = await import('../server/routes/reminders.js');
 const { DISPLAY_SCOPES } = await import('../server/services/display-accounts.js');
+
+/** @typedef {import('../public/pages/dashboard/wall/program.ts').WallData} WallData */
+/** @typedef {import('../public/pages/dashboard/wall/program.ts').WallModel} WallModel */
+/** @typedef {import('../public/pages/dashboard/state.ts').OverviewMember} OverviewMember */
 
 function buildMigratedDatabase(migrations) {
   const database = new Database(':memory:');
@@ -97,18 +100,21 @@ const CLEO = addUser('Cleo');
 let viewer = ANNA;
 /** Ein gekoppeltes Display: Methode, Scopes und Rechte wie `requireAuth` sie setzt. */
 let asDisplay = false;
-const app = express();
-app.use((req, _res, next) => {
-  const user = db.prepare('SELECT id, role, family_role FROM users WHERE id = ?').get(viewer);
-  req.authUserId = user.id;
-  req.authRole = user.role;
-  req.session = { userId: user.id, role: user.role };
-  if (asDisplay) { req.authMethod = 'display'; req.authScopes = [...DISPLAY_SCOPES]; }
-  req.sessionModuleAccess = buildSessionModuleAccess(resolvePermissions(db, user, { isDisplay: asDisplay }));
-  next();
+// createCalendarApp (test/calendar-app.js): echter Praefix, defaultEmptyBody und
+// der zentrale Fehlerhandler, wie validateRequest() sie braucht (#2810).
+const app = await createCalendarApp({
+  mount: ['dashboard'],
+  auth: (req, _res, next) => {
+    const user = db.prepare('SELECT id, role, family_role FROM users WHERE id = ?').get(viewer);
+    req.authUserId = user.id;
+    req.authRole = user.role;
+    req.session = { userId: user.id, role: user.role };
+    if (asDisplay) { req.authMethod = 'display'; req.authScopes = [...DISPLAY_SCOPES]; }
+    req.sessionModuleAccess = buildSessionModuleAccess(resolvePermissions(db, user, { isDisplay: asDisplay }));
+    next();
+  },
+  before: [['/api/v1/reminders', remindersRouter]],
 });
-app.use('/reminders', remindersRouter);
-app.use('/', dashboardRouter);
 const server = http.createServer(app);
 await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
 const base = `http://127.0.0.1:${server.address().port}`;
@@ -120,7 +126,7 @@ test.after(async () => {
 
 async function wallTasksFor(userId = ANNA) {
   viewer = userId;
-  const res = await fetch(`${base}/`);
+  const res = await fetch(`${base}/api/v1/dashboard/`);
   assert.equal(res.status, 200);
   const body = await res.json();
   assert.ok(Array.isArray(body.wallTasks), 'Reichweite: die Antwort traegt wallTasks');
@@ -228,9 +234,9 @@ test('Server: die Kategorie-Auswahl der Uebersicht gilt auch fuer die Wand', wit
   db.prepare("UPDATE tasks SET category = 'school' WHERE id = ?").run(school);
   db.prepare("UPDATE tasks SET category = 'household' WHERE id IN (?, ?)").run(home, doneHome);
   viewer = ANNA;
-  const all = Object.fromEntries((await (await fetch(`${base}/`)).json()).wallTasks.map((e) => [e.user_id, e]));
+  const all = Object.fromEntries((await (await fetch(`${base}/api/v1/dashboard/`)).json()).wallTasks.map((e) => [e.user_id, e]));
   assert.equal(all[BEN].open_count, 2, 'Vorbedingung: ohne Auswahl beide');
-  const filtered = Object.fromEntries((await (await fetch(`${base}/?tasks_category=school`)).json()).wallTasks.map((e) => [e.user_id, e]));
+  const filtered = Object.fromEntries((await (await fetch(`${base}/api/v1/dashboard/?tasks_category=school`)).json()).wallTasks.map((e) => [e.user_id, e]));
   assert.deepEqual(titles(filtered[BEN].open), ['Schule']);
   assert.equal(filtered[BEN].done_count, 0, 'auch das Erledigte folgt der Auswahl');
 }));
@@ -310,7 +316,7 @@ test('Server: der Tag einer Erledigung ist der des Haushalts, nicht der UTC-Tag'
 // 2. Plan
 // --------------------------------------------------------------------------
 
-const { __test: dash } = await import('../public/pages/dashboard.js');
+const { __test: dash } = await import('../public/pages/dashboard/index.ts');
 const { setPermissions, clearPermissions } = await import('../public/permissions.js');
 const { setHouseholdSize, clearHouseholdSize } = await import('../public/utils/household.js');
 
@@ -396,9 +402,9 @@ function onWall(fn) {
     const prevWindow = global.window;
     const prevDocument = global.document;
     const prevComputed = global.getComputedStyle;
-    global.window = { yuvomi: { isModuleDisabled: () => false }, innerHeight: 800 };
+    global.window = /** @type {Window & typeof globalThis} */ (/** @type {unknown} */ ({ yuvomi: { isModuleDisabled: () => false }, innerHeight: 800 }));
     global.document = { documentElement: { classList: { toggle() {}, add() {}, remove() {} } } };
-    global.getComputedStyle = (element) => ({ gridTemplateColumns: element?.__columns ?? '' });
+    global.getComputedStyle = (element) => /** @type {CSSStyleDeclaration} */ (/** @type {Partial<CSSStyleDeclaration>} */ ({ gridTemplateColumns: element?.__columns ?? '' }));
     setPermissions({ admin: true, modules: {}, widgets: {}, capabilities: {} });
     setHouseholdSize(4);
     try {
@@ -413,18 +419,18 @@ function onWall(fn) {
   };
 }
 
-const U = (id, name) => ({ id, display_name: name, avatar_color: '#7C3AED' });
+const U = (id, name) => /** @type {OverviewMember} */ ({ id, display_name: name, avatar_color: '#7C3AED' });
 const members = (html) => [...html.matchAll(/<li class="wall-who__member">([\s\S]*?)<\/li>\s*(?=<li class="wall-who__member">|<\/ul>(?:<p|\s*<\/section>))/g)].map((m) => m[1]);
-const NO_ROWS = { allRows: [] };
+const NO_ROWS = /** @type {WallModel} */ (/** @type {Partial<WallModel>} */ ({ allRows: [] }));
 
 test('Flaeche: Titel unter dem Gesicht, Haken darunter, die Zahl ist die der offenen', onWall(() => {
-  const data = {
+  const data = /** @type {WallData} */ ({
     users: [U(1, 'Anna Muster'), U(2, 'Ben Muster'), U(3, 'Cleo Muster')],
     wallTasks: [
       { user_id: 2, ...entry(['Klavier <b>ueben</b>', 'Zimmer'], ['Bett machen']) },
       { user_id: 3, ...entry([], ['Tisch decken']) },
     ],
-  };
+  });
   const html = dash.renderWallWho(data, NO_ROWS);
   assert.match(html, /wall-who__list--tasks/);
   assert.ok(!html.includes('Anna'), 'wer nichts hat und in keinem Programm steht, ist nicht dran');
@@ -440,17 +446,17 @@ test('Flaeche: Titel unter dem Gesicht, Haken darunter, die Zahl ist die der off
 }));
 
 test('Flaeche: die Zahl zaehlt offene Aufgaben und was das Programm sonst fuehrt - nie dessen Aufgabenzeilen', onWall(() => {
-  const data = {
+  const data = /** @type {WallData} */ ({
     users: [U(1, 'Anna'), U(2, 'Ben'), U(3, 'Cleo')],
     wallTasks: [{ user_id: 2, ...entry(['a', 'b', 'c'], []) }],
-  };
+  });
   const model = { allRows: [
     { kind: 'event', title: 'Elternabend', who: { id: 1 } },   // Annas Termin
     { kind: 'meal', title: 'Lasagne', who: { id: 2 } },        // Ben kocht
     { kind: 'task', title: 'a', who: { id: 2 } },              // dieselbe Aufgabe wie in wallTasks
     { kind: 'task', title: 'Geheim', who: { id: 3 } },         // Cleos Aufgabe ist "nur Zugewiesene"
   ] };
-  const html = dash.renderWallWho(data, model);
+  const html = dash.renderWallWho(data, /** @type {WallModel} */ (/** @type {Partial<WallModel>} */ (model)));
   const count = (block) => (/wall-who__count">\s*<span aria-hidden="true">(\d+)</.exec(block) ?? [])[1] ?? null;
   const by = Object.fromEntries(members(html).map((block) => [/wall-who__name">([^<]*)/.exec(block)[1], block]));
   assert.equal(count(by.Ben), '4', 'drei offene Aufgaben und das Kochen - die Programmzeile der Aufgabe zaehlt nicht doppelt');
@@ -473,21 +479,21 @@ test('Flaeche: die Zahl zaehlt offene Aufgaben und was das Programm sonst fuehrt
 }));
 
 test('Flaeche: ohne Titel bleibt die Reihe der Gesichter', onWall(() => {
-  const data = { users: [U(1, 'Anna'), U(2, 'Ben')], wallTasks: [] };
-  const html = dash.renderWallWho(data, { allRows: [{ kind: 'event', title: 'Elternabend', who: { id: 1 } }] }, dash.WALL_WHO_LADDER.at(-1));
+  const data = /** @type {WallData} */ ({ users: [U(1, 'Anna'), U(2, 'Ben')], wallTasks: [] });
+  const html = dash.renderWallWho(data, /** @type {WallModel} */ (/** @type {Partial<WallModel>} */ ({ allRows: [{ kind: 'event', title: 'Elternabend', who: { id: 1 } }] })), dash.WALL_WHO_LADDER.at(-1));
   assert.match(html, /Anna/);
   assert.ok(!html.includes('wall-who__list--tasks'), 'die unterste Stufe der Leiter zeigt nur Gesichter');
   assert.ok(!html.includes('Elternabend'));
 }));
 
 test('Flaeche: was nicht passt, ist eine Zahl - offene als „weitere", Haken als „erledigt"', onWall(() => {
-  const data = {
+  const data = /** @type {WallData} */ ({
     users: [U(1, 'Anna'), U(2, 'Ben')],
     wallTasks: [
       { user_id: 1, ...entry(['a', 'b', 'c', 'd'], []) },
       { user_id: 2, ...entry([], ['x', 'y', 'z']) },
     ],
-  };
+  });
   const html = dash.renderWallWho(data, NO_ROWS, { rows: 2, doneRows: 0 });
   const [anna, ben] = members(html);
   assert.match(anna, /wall-who__task--more">dashboard\.shoppingMore\{&quot;count&quot;:3\}/);
@@ -516,19 +522,19 @@ function fakeWall(initialHtml, base, { columns = '600px 400px', aside = '400px',
       return Math.max(floor, state.base + 40 * (state.html.match(/class="wall-who__task[ "]/g) ?? []).length);
     },
   };
-  return { root: { querySelector: () => wall }, html: () => state.html, state, wall };
+  return { root: /** @type {Element} */ (/** @type {unknown} */ ({ querySelector: () => wall })), html: () => state.html, state, wall };
 }
 const countTasks = (html, cls) => (html.match(new RegExp(`class="wall-who__task${cls}`, 'g')) ?? []).length;
 
 test('Flaeche: fitWallWho steigt hinab, bis die Wand passt - Haken zuerst', onWall(() => {
-  const data = {
+  const data = /** @type {WallData} */ ({
     users: [U(1, 'Anna'), U(2, 'Ben')],
     upcomingEvents: [], urgentTasks: [],
     wallTasks: [
       { user_id: 1, ...entry(['a1', 'a2', 'a3'], ['x1', 'x2']) },
       { user_id: 2, ...entry(['b1'], ['y1', 'y2', 'y3']) },
     ],
-  };
+  });
   // Eine Attrappe der Wand: 600px Sockel, 40px je Zeile unter den Gesichtern.
   const makeWall = (base, opts) => fakeWall(dash.renderWallWho(data, NO_ROWS), base, opts);
   const count = countTasks;
@@ -604,7 +610,7 @@ test('Flaeche: reicht das Tablett nicht, gibt das Programm Zeilen ab - zwei blei
       remove() {},
       get nextElementSibling() { return section(); },
     });
-    const wall = { querySelector: (sel) => (sel === '.wall__program' ? section() : null) };
+    const wall = /** @type {Element} */ ({ querySelector: (sel) => (sel === '.wall__program' ? section() : null) });
     const overflows = () => base + 100 * rowsIn(state.html) > 800;
     return { shed: dash.shedWallProgram(wall, data, overflows, { now }), state };
   };
@@ -647,14 +653,14 @@ function fakeWindow() {
   };
 }
 
-const FIT_DATA = {
+const FIT_DATA = /** @type {WallData} */ ({
   users: [U(1, 'Anna'), U(2, 'Ben')],
   upcomingEvents: [], urgentTasks: [],
   wallTasks: [
     { user_id: 1, ...entry(['a1', 'a2', 'a3'], ['x1', 'x2']) },
     { user_id: 2, ...entry(['b1'], ['y1', 'y2', 'y3']) },
   ],
-};
+});
 
 test('Verdrahtung: der Aufbau der Wand passt sie ein', onWall(() => {
   const controller = new AbortController();
@@ -672,9 +678,9 @@ test('Verdrahtung: der Aufbau der Wand passt sie ein', onWall(() => {
     },
     querySelector: (selector) => (selector === '.wall' ? wall?.wall ?? null : null),
   };
-  const container = { querySelector: () => null };
-  const fit = dash.createWallFit(win, controller.signal);
-  const step = dash.rebuildWall(container, shell, {
+  const container = /** @type {Element} */ (/** @type {unknown} */ ({ querySelector: () => null }));
+  const fit = dash.createWallFit(/** @type {Parameters<typeof dash.createWallFit>[0]} */ (/** @type {unknown} */ (win)), controller.signal);
+  const step = dash.rebuildWall(container, /** @type {HTMLElement} */ (/** @type {unknown} */ (shell)), {
     data: FIT_DATA, weather: null, failed: false, updatedAt: null, rerender() {}, signal: controller.signal, fit,
   });
   assert.ok(step > 0, 'die zu hohe Flaeche wurde beim Aufbau eingepasst');
@@ -686,7 +692,7 @@ test('Verdrahtung: ein Resize schrumpft die Wand UND laesst sie wieder wachsen',
   const controller = new AbortController();
   const win = fakeWindow();
   global.window = win;
-  const fit = dash.createWallFit(win, controller.signal);
+  const fit = dash.createWallFit(/** @type {Parameters<typeof dash.createWallFit>[0]} */ (/** @type {unknown} */ (win)), controller.signal);
   const wall = fakeWall(dash.renderWallWho(FIT_DATA, NO_ROWS), 300);
 
   assert.equal(fit.show(wall.root, FIT_DATA), 0, 'Vorbedingung: mit Platz steht alles da');
@@ -708,7 +714,7 @@ test('Verdrahtung: nach dem Verlassen der Seite haengt kein Hoerer mehr am Fenst
   const controller = new AbortController();
   const win = fakeWindow();
   global.window = win;
-  const fit = dash.createWallFit(win, controller.signal);
+  const fit = dash.createWallFit(/** @type {Parameters<typeof dash.createWallFit>[0]} */ (/** @type {unknown} */ (win)), controller.signal);
   const wall = fakeWall(dash.renderWallWho(FIT_DATA, NO_ROWS), 300);
   fit.show(wall.root, FIT_DATA);
   assert.equal(win.count('resize'), 1, 'Vorbedingung: ein Hoerer');
@@ -743,9 +749,14 @@ test('Nacht: die Aufgaben unter den Gesichtern senken sich mit, der Haken gibt s
     .map((rule) => (/\bcolor\s*:\s*([^;]+);/.exec(rule.body) || [])[1]?.trim());
   const missing = [...coloured].filter((cls) => nightColour(cls).length === 0);
   assert.deepEqual(missing, [], `Klassen der Aufgabenliste ohne Nachtstufe: ${missing.join(', ')}`);
-  assert.deepEqual(nightColour('.wall-who__task-check'), ['var(--color-text-tertiary)'], 'der Haken am Titel traegt nachts kein Gruen');
-  assert.deepEqual(nightColour('.wall-who__count--done'), ['var(--color-text-tertiary)'], 'der Haken am Gesicht auch nicht');
-  assert.deepEqual(nightColour('.wall-who__task'), ['var(--color-text-secondary)'], 'der offene Titel geht eine Stufe zurueck');
+  // Was die Stufen an der gezeichneten Aufgabenliste ergeben, bis zum Farbwert (test/wall-tasks-fixtures.js).
+  const { colour, resolve } = (await import('./wall-tasks-fixtures.js')).wallNightColours();
+  const green = new Set([resolve('var(--color-success)'), resolve('var(--module-tasks)')]);
+  for (const selector of ['.wall-who__task-check', '.wall-who__count--done']) {
+    assert.equal(colour(selector), resolve('var(--color-text-tertiary)'), `${selector}: nachts die leiseste Textstufe`);
+    assert.ok(!green.has(colour(selector)), `${selector} traegt nachts kein Gruen`);
+  }
+  assert.equal(colour('.wall-who__task:not(.wall-who__task--done)'), resolve('var(--color-text-secondary)'), 'der offene Titel geht eine Stufe zurueck');
 });
 
 // --------------------------------------------------------------------------
@@ -753,11 +764,12 @@ test('Nacht: die Aufgaben unter den Gesichtern senken sich mit, der Haken gibt s
 // --------------------------------------------------------------------------
 
 const { dashboardRequest, dashboardQueryFiltersCounts } = await import('../public/utils/dashboard-widgets.js');
-const tzClient = await import('/utils/timezone.js');
+const { overviewFetches, bellAndOverview } = await import('./wall-tasks-fixtures.js');
+const tzClient = await import('/shared/timezone.js');
 
 async function overview(userId, query = '') {
   viewer = userId;
-  const res = await fetch(`${base}/${query}`);
+  const res = await fetch(`${base}/api/v1/dashboard/${query}`);
   assert.equal(res.status, 200);
   return res.json();
 }
@@ -895,16 +907,12 @@ test('Geteilte Flaeche: die Wand fragt die Haushaltsfassung ab, die Uebersicht n
   assert.equal(dashboardQueryFiltersCounts(dashboardRequest('/dashboard', { wall: true })), true);
   assert.equal(dashboardQueryFiltersCounts(dashboardRequest('/dashboard?events_limit=8', { wall: true })), true);
   assert.equal(dashboardQueryFiltersCounts(dashboardRequest('/dashboard', { wall: false })), false);
-  // JEDER Abruf der Seite geht durch diese eine Stelle - auch der stille
-  // Refresh, sonst stuende nach einer Viertelstunde wieder die persoenliche
-  // Fassung an der Wand.
-  const { readFileSync } = await import('node:fs');
-  const page = readFileSync(new URL('../public/pages/dashboard.js', import.meta.url), 'utf8');
-  const calls = [...page.matchAll(/api\.get\(([^\n]*(?:dashboardQuery|layoutHintQuery)[^\n]*)/g)].map((m) => m[1]);
-  assert.ok(calls.length >= 4, `nur ${calls.length} Abrufe der Uebersicht gefunden - misst der Leser noch?`);
-  const bare = calls.filter((call) => !call.startsWith('overviewRequest('));
-  assert.deepEqual(bare, [], 'Abruf der Uebersicht an `overviewRequest` vorbei');
-  assert.match(page, /const overviewRequest = \(query\) => dashboardRequest\(query, \{ wall: wallMode \}\);/);
+  // JEDER Abruf traegt die Regel: erster, gefilterter, stiller Refresh nach der Rueckkehr
+  // in den Tab - sonst stuende nach einer Viertelstunde die persoenliche Fassung da.
+  const wall = (await overviewFetches({ wall: true })).filter((path) => path.startsWith('/dashboard'));
+  assert.deepEqual(wall, ['/dashboard?audience=household', ...Array(2).fill('/dashboard?tasks_category=school&audience=household')]);
+  const personal = (await overviewFetches({ wall: false })).filter((path) => path.startsWith('/dashboard'));
+  assert.deepEqual(personal, ['/dashboard', '/dashboard?tasks_category=school', '/dashboard?tasks_category=school'], 'die Uebersicht fragt persoenlich');
 });
 
 // --------------------------------------------------------------------------
@@ -922,7 +930,7 @@ const DISPLAY = addUser('Wandtablett');
 
 async function reminders(userId, query = '') {
   viewer = userId;
-  const res = await fetch(`${base}/reminders/pending${query}`);
+  const res = await fetch(`${base}/api/v1/reminders/pending${query}`);
   assert.equal(res.status, 200);
   return (await res.json()).data;
 }
@@ -1027,7 +1035,14 @@ test('Persoenliches: die Haushaltsfassung traegt es gar nicht - auch nicht fuer 
 
 test('Persoenliches: auch die Erinnerungen fallen bei doppeltem Parameter nicht auf die persoenliche Fassung zurueck', withClock(NOON_BERLIN, 'Europe/Berlin', async () => {
   seedPersonal();
-  assert.deepEqual(await reminders(BEN, '?audience=household&audience=household'), []);
+  // Since #2810 `audience` is one text value in the schema of the operation:
+  // given twice it is refused with a 400 - still nothing personal goes out.
+  viewer = BEN;
+  const twice = await fetch(`${base}/api/v1/reminders/pending?audience=household&audience=household`);
+  assert.equal(twice.status, 400);
+  const refusal = await twice.json();
+  assert.deepEqual(refusal.fields, [{ path: 'query/audience', rule: 'type' }]);
+  assert.equal(refusal.data, undefined);
   assert.equal((await overview(BEN, '?audience=household&audience=household')).health.dosesTotal, 0);
   // Ein anderes Wort bleibt, was es war.
   assert.equal((await reminders(BEN, '?audience=me')).length, 1);
@@ -1115,11 +1130,10 @@ test('Persoenliches: die Erinnerungen der Seite gehen durch dieselbe Stelle wie 
   assert.deepEqual(asked, ['/reminders/pending?audience=household', '/reminders/pending']);
   // Und die Seite reicht an BEIDEN Stellen ihre eine Regel herein - der stille
   // Refresh braechte sonst nach einer Viertelstunde die Erinnerungen zurueck.
-  const { readFileSync } = await import('node:fs');
-  const page = readFileSync(new URL('../public/pages/dashboard.js', import.meta.url), 'utf8');
-  const calls = [...page.matchAll(/(?<!function )loadPendingReminders\(([^)]*)\)/g)].map((m) => m[1]);
-  assert.ok(calls.length >= 2, `nur ${calls.length} Aufrufe gefunden - misst der Leser noch?`);
-  assert.deepEqual(calls.filter((args) => args !== 'overviewRequest'), [], 'Erinnerungen an `overviewRequest` vorbei geladen');
+  const atWall = (await overviewFetches({ wall: true })).filter((path) => path.startsWith('/reminders'));
+  assert.deepEqual(atWall, ['/reminders/pending?audience=household', '/reminders/pending?audience=household'], 'Aufbau und stiller Refresh');
+  const personal = (await overviewFetches({ wall: false })).filter((path) => path.startsWith('/reminders'));
+  assert.deepEqual(personal, ['/reminders/pending', '/reminders/pending']);
 });
 
 // EIN ABRUF FUER GLOCKE UND UEBERSICHT (Critique R19, Nachlese 1b). Beim Start
@@ -1150,20 +1164,15 @@ test('Erinnerungen: Glocke und Uebersicht teilen sich beim Start EINEN Abruf', a
   assert.equal(asked.length, 6, 'ein Fehler wird nicht weitergereicht');
   forgetPendingReminders();
 
-  // Die Verdrahtung: beide Stellen gehen durch den geteilten Abruf, die Glocke
-  // fragt nach einer eigenen Aenderung frisch und vergisst beim Wegklicken und
-  // beim Abmelden.
-  const { readFileSync } = await import('node:fs');
-  const page = readFileSync(new URL('../public/pages/dashboard.js', import.meta.url), 'utf8');
-  assert.match(page, /async function loadPendingReminders\(request = \(path\) => path, get = \(path\) => fetchPendingReminders\(path, \{ get: \(p\) => api\.get\(p\) \}\)\)/);
-  const bellSrc = readFileSync(new URL('../public/reminders.js', import.meta.url), 'utf8');
-  assert.match(bellSrc, /await fetchPendingReminders\(dashboardRequest\('\/reminders\/pending', \{ wall \}\), \{ get: \(path\) => api\.get\(path\), fresh \}\)/);
-  assert.doesNotMatch(bellSrc, /api\.get\(dashboardRequest\('\/reminders\/pending'/);
-  assert.match(bellSrc, /function refresh\(\) \{\s*poll\(\{ fresh: true \}\);/);
-  assert.match(bellSrc, /\/dismiss`, \{\}\);\s*forgetPendingReminders\(\);/);
-  assert.match(bellSrc, /function stop\(\) \{[\s\S]*?forgetPendingReminders\(\);[\s\S]*?\n\}/);
 });
 
+// Glocke (public/reminders.js) und Uebersicht teilen den Abruf; vergass die Glocke beim
+// Wegklicken oder Abmelden nicht, naehme die Uebersicht die alte Antwort samt Erinnerung.
+test('Erinnerungen: Uebersicht und Glocke teilen den Abruf, frisch nach eigener Aenderung, vergessen beim Wegklicken und Abmelden', async () => {
+  // Abrufe je Schritt: Start ein geteilter, Glocke nach eigener Aenderung frisch, nach dem
+  // Wegklicken und nach dem Abmelden fragt die Uebersicht neu, im Teilfenster nicht (Reichweite).
+  assert.deepEqual(await bellAndOverview(), { atStart: 1, afterRefresh: 2, dismissed: true, afterDismiss: 1, withinWindow: 0, afterLogout: 1 });
+});
 // Die Glocke der Shell pollt denselben Endpunkt jede Minute und macht aus einer
 // faelligen Erinnerung einen Toast (30 s) und eine Browser-Benachrichtigung -
 // ueber der Wand eines Mitglieds stuende damit doch wieder, was nur ihm gilt
@@ -1221,7 +1230,7 @@ test('Persoenliches: die Glocke der Shell fragt ueber einer Wand die Haushaltsfa
       globalThis.__apiStub = {
         get: (path) => {
           asked.push(path);
-          const answer = fetch(`${base}${path}`).then((res) => res.json());
+          const answer = fetch(`${base}/api/v1${path}`).then((res) => res.json());
           inflight.push(answer);
           return answer;
         },
@@ -1423,6 +1432,9 @@ const DELIBERATELY_EMPTY_ON_THE_WALL = Object.freeze({
   // Kalender: die Familienkarte, der Wochenstreifen und die Zahlen der Kachel.
   familyEvents: 'calendar', weekEvents: 'calendar',
   birthdayCount: 'calendar', birthdayTotal: 'calendar', birthdaySoonCount: 'calendar',
+  // Verfuegbarkeitsstatus (#1591): gehoert zur Familienkarte, keinem Modul -
+  // die Wand zeichnet die Familienkarte nicht, also auch nicht ihren Status.
+  familyStatuses: null,
   // Aufgaben: Kennzahlen der Kacheln und der Navigation.
   openTaskCount: 'tasks', overdueTaskCount: 'tasks', memberTodayTasks: 'tasks',
   // Einkauf: die Wand nennt nur die Zahl der offenen Artikel.
@@ -1662,4 +1674,72 @@ test('Wand-Display: gleiche Programm-Zeilen und gleicher Ueberlauf wie das Mitgl
     // Admin-Rechte wiederherstellen.
     setPermissions({ admin: true, modules: {}, widgets: {}, capabilities: {} });
   })();
+});
+
+test('Wand-Display: mit den echten Display-Rechten (Widgets erben `none`) bleiben Abfuhr, Vorrat und Haushaltshilfe stehen (#2753)', async () => {
+  /** @type {any} */ let memberWall;
+  /** @type {any} */ let displayWall;
+  await withClock(NOON_BERLIN, 'Europe/Berlin', async () => {
+    seedWallSources();
+    memberWall = await overview(ANNA, householdQuery());
+    displayWall = await asCoupledDisplay(() => overview(DISPLAY, '?audience=household'));
+  })();
+  // Die Rechte, die ein gekoppeltes Display wirklich bekommt - nicht `widgets: {}`.
+  const displayUser = db.prepare('SELECT id, role, family_role FROM users WHERE id = ?').get(DISPLAY);
+  const displayPerms = resolvePermissions(db, displayUser, { isDisplay: true });
+  const sheetKinds = ['waste', 'pantry', 'housekeeping'];
+  for (const kind of sheetKinds) {
+    assert.equal(displayPerms.widgets[kind], 'none', `Reichweite: das Display erbt widgets.${kind} = 'none'`);
+  }
+  await onWallAt(NOON_BERLIN, () => {
+    const now = new Date();
+    const kinds = (/** @type {any} */ data, opts = {}) => new Set(dash.buildTodayCockpitModel(data, [], {
+      cap: dash.WALL_ROW_CAP, now, groupOverdue: false, ...opts,
+    }).allRows.map((/** @type {{ kind: string }} */ row) => row.kind));
+    const prevDisabled = global.window.yuvomi.isModuleDisabled;
+    try {
+      // Die Wand des Displays traegt dieselben drei Quellen wie die des Mitglieds.
+      const member = kinds(memberWall);
+      for (const kind of sheetKinds) assert.ok(member.has(kind), `Reichweite: die Wand des Mitglieds zeigt ${kind}`);
+      setPermissions(displayPerms);
+      const wall = kinds(displayWall, { isDisplay: true });
+      for (const kind of sheetKinds) {
+        assert.ok(wall.has(kind), `die Wand des Displays zeigt ${kind} trotz widgets.${kind} = 'none' (#2753)`);
+      }
+      // Der Haushaltsschalter geht weiter vor.
+      global.window.yuvomi.isModuleDisabled = (m) => m === 'waste';
+      assert.ok(!kinds(displayWall, { isDisplay: true }).has('waste'), 'eine haushaltsweit abgeschaltete Abfuhr schweigt auch am Display');
+      global.window.yuvomi.isModuleDisabled = prevDisabled;
+      // Ohne Wand (Cockpit) bleibt das Widget-Recht ein Riegel - fuer das Display
+      // wie fuer ein Mitglied, dem nur die Widgets gesperrt sind.
+      const cockpit = kinds(displayWall, { isDisplay: false });
+      for (const kind of sheetKinds) assert.ok(!cockpit.has(kind), `das Cockpit des Displays zeigt ${kind} nicht`);
+      setPermissions({ admin: false, modules: {}, widgets: { waste: 'none', pantry: 'none', housekeeping: 'none' }, capabilities: {} });
+      const locked = kinds(memberWall);
+      for (const kind of sheetKinds) assert.ok(!locked.has(kind), `ein gesperrtes Widget ${kind} schweigt fuer ein Mitglied weiter`);
+    } finally {
+      global.window.yuvomi.isModuleDisabled = prevDisabled;
+      setPermissions({ admin: true, modules: {}, widgets: {}, capabilities: {} });
+    }
+  })();
+});
+
+test('Wand-Display: familyStatuses zeigt den Status, nie die Notiz (#1591)', async () => {
+  db.prepare(`
+    INSERT INTO user_availability (user_id, state, note, expires_at)
+    VALUES (?, 'busy', 'In a call with the bank', strftime('%Y-%m-%dT%H:%M:%SZ', 'now', '+1 hour'))
+    ON CONFLICT(user_id) DO UPDATE SET state = excluded.state, note = excluded.note, expires_at = excluded.expires_at
+  `).run(ANNA);
+
+  const memberWall = await overview(ANNA);
+  const annaMember = memberWall.familyStatuses.find((/** @type {{ user_id: number }} */ s) => s.user_id === ANNA);
+  assert.equal(annaMember?.note, 'In a call with the bank', 'Mitglied sieht die Notiz');
+
+  const displayWall = await asCoupledDisplay(() => overview(DISPLAY));
+  const annaDisplay = displayWall.familyStatuses.find((/** @type {{ user_id: number }} */ s) => s.user_id === ANNA);
+  assert.equal(annaDisplay?.state, 'busy', 'Wand zeigt den Zustand');
+  assert.equal(annaDisplay?.note, undefined, 'Wand zeigt die Notiz nicht (#1591)');
+  assert.ok(!JSON.stringify(displayWall).includes('In a call with the bank'), 'Freitext erreicht die Wand nirgendwo');
+
+  db.prepare('DELETE FROM user_availability WHERE user_id = ?').run(ANNA);
 });

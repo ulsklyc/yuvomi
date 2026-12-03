@@ -4,6 +4,8 @@
  * Abhängigkeiten: tokens.css, layout.css
  */
 
+@layer legacy {
+
 /* --------------------------------------------------------
  * Modul-Akzent
  * -------------------------------------------------------- */
@@ -1226,3 +1228,4 @@
  * umverteilt statt es aufzulösen, ist genau die Sorte Regel, die die nächste
  * Änderung teuer macht.
  * -------------------------------------------------------- */
+} /* @layer legacy */

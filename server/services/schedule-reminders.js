@@ -31,6 +31,7 @@ import { createLogger } from '../logger.js';
 import { householdDisabledModules } from './household-modules.js';
 import { scheduleData } from './schedule.js';
 import { activeAccountSql } from './account-state.js';
+import { sqlInList } from '../utils/sql-in-list.ts';
 
 const log = createLogger('ScheduleReminders');
 
@@ -171,7 +172,8 @@ function syncScheduleRemindersForUser(database, userId, now = new Date()) {
     const anchors = database.prepare('SELECT id FROM schedule_reminder_entries WHERE user_id = ?').all(userId);
     if (anchors.length) {
       const ids = anchors.map((a) => a.id);
-      database.prepare(`DELETE FROM reminders WHERE entity_type = 'schedule_entry' AND entity_id IN (${ids.map(() => '?').join(',')})`).run(...ids);
+      const idList = sqlInList(ids);
+      database.prepare(`DELETE FROM reminders WHERE entity_type = 'schedule_entry' AND entity_id IN (${idList.sql})`).run(idList.param);
     }
     database.prepare('DELETE FROM schedule_reminder_entries WHERE user_id = ?').run(userId);
   };
@@ -185,7 +187,7 @@ function syncScheduleRemindersForUser(database, userId, now = new Date()) {
   const tz = householdTimeZone(database);
   const today = todayKey(database, now);
   const to = shiftDateKey(today, REMINDER_WINDOW_DAYS);
-  const { entries } = scheduleData(today, to, userId);
+  const { entries } = scheduleData(database, today, to, userId);
 
   // Extras werden UNABHAENGIG vom haushaltweiten Vorlauf synchronisiert (siehe
   // syncExtraRemindersForUser oben) - immer, gleich ob der primaere Pfad unten

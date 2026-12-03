@@ -6,6 +6,20 @@
  * Dependencies: none
  */
 
+/** The real public/shell/<name>.ts with a stand-in registered that forwards to window.yuvomi. */
+/**
+ * @param {string} name
+ * @param {string} register
+ */
+function shellStub(name, register) {
+  const real = new URL(`../public/shell/${name}.ts`, import.meta.url).href;
+  return `
+    import { ${register} } from '${real}';
+    ${register}(new Proxy({}, { get: (_target, key) => (...args) => globalThis.window?.yuvomi?.[key]?.(...args) }));
+    export * from '${real}';
+  `;
+}
+
 const STUBS = {
   '/sw-register.js': `
     export function clearApiCache() {}
@@ -42,10 +56,15 @@ const STUBS = {
       rawPost: async (...a) => viaStub('rawPost', a, { data: null }),
     };
     export const auth = {
+      login: async (...a) => viaStub('login', a, { user: null }),
+      loginWithPasskey: async (...a) => viaStub('loginWithPasskey', a, { user: null }),
       me: async () => ({ user: null }),
       getUsers: async () => ({ data: [] }),
       logout: async () => ({ ok: true }),
       updateProfile: async () => ({ user: null }),
+      // Das Ende des Rundgangs der Uebersicht vermerkt ihn am Konto
+      // (test:first-steps faehrt den Rundgang bis zum Ende).
+      markOnboardingSeen: async (...a) => viaStub('markOnboardingSeen', a, { ok: true }),
     };
     export const email = {
       getConfig: async () => ({ data: null }),
@@ -277,6 +296,25 @@ const STUBS = {
     // von captureModalContext().
     let openIntent = 0;
     export const captureOpenContext = () => ({ openContext: captureModalContext(), intent: ++openIntent });
+    // Der Oeffnungswunsch mit Signal (Phase 3, E4), aus denselben Zutaten wie
+    // captureOpenContext oben: er faellt bei einem neueren Wunsch und wenn
+    // __modalContextId wechselt (ein anderer Dialog, eine andere Seite) - beim
+    // Lesen, wie das Original Route und Seitenwurzel. Wer einen Abbruch selbst
+    // ausloesen will, bekommt den Controller ueber globalThis.__modalWish.
+    export const beginModalOpen = () => {
+      const intent = ++openIntent;
+      const openContext = captureModalContext();
+      const controller = new AbortController();
+      globalThis.__modalWish?.(controller);
+      const stale = () => intent !== openIntent
+        || (globalThis.__modalContextId?.() !== undefined && globalThis.__modalContextId() !== openContext);
+      return {
+        get aborted() { if (!controller.signal.aborted && stale()) controller.abort(); return controller.signal.aborted; },
+        get reason() { return controller.signal.reason; },
+        addEventListener: (...args) => controller.signal.addEventListener(...args),
+        removeEventListener: (...args) => controller.signal.removeEventListener(...args),
+      };
+    };
     export const isModalContextCurrent = (context) => {
       if (context && typeof context === 'object' && 'openContext' in context) {
         if (context.intent !== openIntent) return false;
@@ -286,6 +324,8 @@ const STUBS = {
         ? true
         : globalThis.__modalContextId() === context;
     };
+    // Der Router reicht hier sein Seitensignal herein; ohne Router nichts zu tun.
+    export const bindModalsToPage = () => {};
     // Ob der festgehaltene Dialog noch offen ist (#1997). Ohne Sonde: ja - wer
     // die spaete Antwort messen will, setzt globalThis.__isOwnModalOpen.
     export const isOwnModalOpen = (context) => (
@@ -542,10 +582,25 @@ const STUBS = {
     export const onPwaInstallStateChanged = () => () => {};
     export const promptPwaInstall = async () => ({ outcome: 'unavailable' });
   `,
-  // /utils/timezone.js steht ebenfalls nicht hier - localStorage ist dort in
+  // DIE SHELL ALS IMPORT (Phase 4, B2): eine Seite ruft navigate,
+  // isModuleDisabled & Co. aus public/shell/*.ts statt aus window.yuvomi. Im
+  // Browser registriert der Router vor der ersten Seite; hier tut es der Stub:
+  // er laedt das ECHTE Modul und registriert einen Stellvertreter, der an das
+  // window.yuvomi der Suite weiterreicht - die Stubs der Suiten bleiben, wie
+  // sie sind, und ohne window.yuvomi bleibt jeder Aufruf still (undefined).
+  '/shell/navigation.ts': shellStub('navigation', 'registerNavigation'),
+  '/shell/modules.ts': shellStub('modules', 'registerModules'),
+  // showToast ist ein Modul (utils/toast-show.js), keine Shell-Funktion; die
+  // Suiten pruefen Rueckmeldungen aber am window.yuvomi.showToast-Stub. Der
+  // Rest des Moduls bleibt echt (test:toast-show laedt es relativ, ungestubbt).
+  '/utils/toast-show.js': `
+    export * from '${new URL('../public/utils/toast-show.js', import.meta.url).href}';
+    export const showToast = (...args) => globalThis.window?.yuvomi?.showToast?.(...args);
+  `,
+  // /shared/timezone.js steht ebenfalls nicht hier - localStorage ist dort in
   // try/catch gekapselt, in Node faellt der ReferenceError also auf 'keine Zone'
   // zurueck, und genau das ist das Verhalten ohne Einstellung.
-  // /utils/date.js steht bewusst NICHT hier: die Datei hat keine DOM- oder
+  // /shared/date.js steht bewusst NICHT hier: die Datei hat keine DOM- oder
   // i18n-Abhängigkeit und wird vom Pfad-Fallback unten direkt geladen. Der
   // Nachbau, der hier stand, war schon auseinandergelaufen (er kannte den
   // Default-Parameter von toLocalDateKey() nicht) - ein Stub für ein Modul,

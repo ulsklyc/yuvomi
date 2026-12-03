@@ -5,13 +5,27 @@
  * Ausführen: node test-calendar.js
  */
 
-import { DatabaseSync } from 'node:sqlite';
 import { readFileSync, readdirSync } from 'node:fs';
-import { MIGRATIONS_SQL } from '../server/db-schema-test.js';
+import { openSchemaDb } from './helpers/schema-db.js';
 import { eachRule } from './css-rules.js';
 import { installMiniDom } from './mini-dom.js';
 import { createHarness } from './plain-harness.js';
-const { __test: calendarHelpers } = await import('../public/pages/calendar.js');
+import { calendarSource } from './page-files.js';
+
+/** Typen der Kalender-Seite fuer die JSDoc-Casts in diesem Test. */
+/** @typedef {import('../public/pages/calendar/state.ts').CalendarEvent} CalendarEvent */
+/** @typedef {import('../public/pages/calendar/state.ts').CalendarTask} CalendarTask */
+/** @typedef {import('../public/pages/calendar/state.ts').CalendarUser} CalendarUser */
+/** @typedef {import('../public/pages/calendar/state.ts').CalendarScheduleEntry} CalendarScheduleEntry */
+/** @typedef {import('../public/pages/calendar/state.ts').CalendarShiftType} CalendarShiftType */
+/** @typedef {import('../public/pages/calendar/state.ts').CalendarScheduleWarning} CalendarScheduleWarning */
+/** @typedef {import('../public/pages/calendar/state.ts').CalendarView} CalendarView */
+/** @typedef {import('../public/pages/calendar/filters-model.ts').CalendarSource} CalendarSource */
+/** @typedef {import('../public/pages/calendar/event-form.ts').CalendarEventDetail} CalendarEventDetail */
+/** @typedef {import('../public/pages/calendar/reminders.ts').ReminderEvent} ReminderEvent */
+/** @typedef {NonNullable<import('../public/pages/calendar/state.ts').CalendarEvent['assigned_users']>[number]} CalendarPerson */
+/** @typedef {Parameters<typeof import('../public/pages/calendar/filters-model.ts').passesPersonFilters>[0]} PersonFilterItem */
+const { __test: calendarHelpers } = await import('../public/pages/calendar/index.ts');
 const periodSwipe = await import('../public/utils/period-swipe.js');
 
 // Ein synchroner Rumpf laeuft sofort, ein async-Rumpf wird abgewartet (#1783):
@@ -68,11 +82,11 @@ test('Zeitraum-Kopf: zurueck, Wert, vor - dahinter „Heute", per .is-current+in
     calendarHelpers.state.view = 'month';
     calendarHelpers.state.today = '2026-06-15';
     calendarHelpers.state.cursor = '2026-06-15';
-    calendarHelpers.syncTodayButton(root);
+    calendarHelpers.syncTodayButton(/** @type {ParentNode} */ (/** @type {unknown} */ (root)));
     assert(btn.classList.contains('is-current') === true, 'im angezeigten Monat muss der Reset .is-current tragen');
     assert(btn.inert === true, 'im angezeigten Monat muss der Reset inert sein');
     calendarHelpers.state.cursor = '2026-08-15';
-    calendarHelpers.syncTodayButton(root);
+    calendarHelpers.syncTodayButton(/** @type {ParentNode} */ (/** @type {unknown} */ (root)));
     assert(btn.classList.contains('is-current') === false, 'ausserhalb des angezeigten Monats darf der Reset nicht .is-current sein');
     assert(btn.inert === false, 'ausserhalb des angezeigten Monats darf der Reset nicht inert sein');
   } finally {
@@ -97,17 +111,17 @@ test('syncTodayButton() rettet den Fokus vor dem eigenen inert-Werden', () => {
   };
   const zuvorDocument = globalThis.document;
   try {
-    globalThis.document = { activeElement: btn };
+    globalThis.document = /** @type {Document} */ (/** @type {unknown} */ ({ activeElement: /** @type {Element} */ (/** @type {unknown} */ (btn ))}));
     calendarHelpers.state.view = 'month';
     calendarHelpers.state.today = '2026-06-15';
     calendarHelpers.state.cursor = '2026-08-15'; // erst NICHT aktuell
-    calendarHelpers.syncTodayButton(root);
+    calendarHelpers.syncTodayButton(/** @type {ParentNode} */ (/** @type {unknown} */ (root)));
     assert(btn.inert === false);
 
     let fokussiert = false;
     prevBtn.focus = () => { fokussiert = true; globalThis.document.activeElement = prevBtn; };
     calendarHelpers.state.cursor = '2026-06-15'; // jetzt wird der fokussierte Knopf aktuell
-    calendarHelpers.syncTodayButton(root);
+    calendarHelpers.syncTodayButton(/** @type {ParentNode} */ (/** @type {unknown} */ (root)));
     assert(fokussiert === true, 'der Fokus muss vor dem inert-Werden auf den Zurueck-Pfeil wandern');
     assert(btn.inert === true);
   } finally {
@@ -117,7 +131,7 @@ test('syncTodayButton() rettet den Fokus vor dem eigenen inert-Werden', () => {
 });
 
 test('Kalender-Speicherbestätigungen halten beide Editor-Save-Gates offen', () => {
-  const source = readFileSync(new URL('../public/pages/calendar.js', import.meta.url), 'utf8');
+  const source = calendarSource();
   for (const [name, nextName] of [
     ['confirmCalendarOverrideOrphans', 'confirmLocalWholeSeriesEdit'],
     ['confirmLocalWholeSeriesEdit', 'confirmLocalWholeSeriesDelete'],
@@ -139,9 +153,9 @@ test('Kalenderanhänge verwenden Dokument-Endpunkte und behalten Legacy-Data-URL
     attachment_download_url: '/api/v1/documents/42/download',
     attachment_data: null,
   };
-  assert(calendarHelpers.hasAttachment(linked) === true, 'Dokumentlink wird als Anhang erkannt');
+  assert(calendarHelpers.hasAttachment(/** @type {CalendarEvent} */ (/** @type {unknown} */ (linked))) === true, 'Dokumentlink wird als Anhang erkannt');
   assert(
-    JSON.stringify(calendarHelpers.attachmentUrls(linked)) === JSON.stringify({
+    JSON.stringify(calendarHelpers.attachmentUrls(/** @type {CalendarEvent} */ (/** @type {unknown} */ (linked)))) === JSON.stringify({
       preview: '/api/v1/documents/42/preview',
       download: '/api/v1/documents/42/download',
     }),
@@ -153,15 +167,15 @@ test('Kalenderanhänge verwenden Dokument-Endpunkte und behalten Legacy-Data-URL
     attachment_data: 'bGVnYWN5',
     attachment_mime: 'text/plain',
   };
-  assert(calendarHelpers.hasAttachment(legacy) === true, 'Legacy-Blob wird als Anhang erkannt');
+  assert(calendarHelpers.hasAttachment(/** @type {CalendarEvent} */ (/** @type {unknown} */ (legacy))) === true, 'Legacy-Blob wird als Anhang erkannt');
   assert(
-    JSON.stringify(calendarHelpers.attachmentUrls(legacy)) === JSON.stringify({
+    JSON.stringify(calendarHelpers.attachmentUrls(/** @type {CalendarEvent} */ (/** @type {unknown} */ (legacy)))) === JSON.stringify({
       preview: 'data:text/plain;base64,bGVnYWN5',
       download: 'data:text/plain;base64,bGVnYWN5',
     }),
     'Legacy-Blob bleibt als Data URL lesbar'
   );
-  assert(calendarHelpers.hasAttachment({}) === false, 'Leeres Event hat keinen Anhang');
+  assert(calendarHelpers.hasAttachment(/** @type {CalendarEvent} */ (/** @type {unknown} */ ({}))) === false, 'Leeres Event hat keinen Anhang');
 });
 
 test('Vererbte Serientermin-Erinnerungen verwenden den Server-Anker statt des verschobenen Datums', () => {
@@ -173,9 +187,9 @@ test('Vererbte Serientermin-Erinnerungen verwenden den Server-Anker statt des ve
   };
   const inheritedReminder = { remind_at: '2026-10-01T08:00:00' };
 
-  assert(calendarHelpers.reminderOwnerId(movedLinkedOccurrence) === 41,
+  assert(calendarHelpers.reminderOwnerId(/** @type {ReminderEvent} */ (/** @type {unknown} */ (movedLinkedOccurrence))) === 41,
     'die Leseroute muss Erinnerungen beim vom Server genannten Owner laden');
-  assert(calendarHelpers.reminderOffsetFromEvent(movedLinkedOccurrence, inheritedReminder) === '60',
+  assert(calendarHelpers.reminderOffsetFromEvent(/** @type {ReminderEvent} */ (/** @type {unknown} */ (movedLinkedOccurrence)), inheritedReminder) === '60',
     'der Offset muss eine Stunde bleiben und darf nicht vom verschobenen 2. November abgeleitet werden');
 });
 
@@ -188,8 +202,8 @@ test('Eigene Serientermin-Erinnerungen verwenden den vom Server gelieferten Chil
   };
   const ownedReminder = { remind_at: '2026-11-02T10:45:00' };
 
-  assert(calendarHelpers.reminderOwnerId(movedLinkedOccurrence) === 99);
-  assert(calendarHelpers.reminderOffsetFromEvent(movedLinkedOccurrence, ownedReminder) === '15');
+  assert(calendarHelpers.reminderOwnerId(/** @type {ReminderEvent} */ (/** @type {unknown} */ (movedLinkedOccurrence))) === 99);
+  assert(calendarHelpers.reminderOffsetFromEvent(/** @type {ReminderEvent} */ (/** @type {unknown} */ (movedLinkedOccurrence)), ownedReminder) === '15');
 });
 
 test('Serientermin-Speichern legt kanonische Reminder-Offsets in den atomaren Body', () => {
@@ -206,13 +220,7 @@ test('Serientermin-Speichern legt kanonische Reminder-Offsets in den atomaren Bo
     'ein ausgeschalteter Reminder muss als explizit leeres Offset-Set gesendet werden');
 });
 
-const db = new DatabaseSync(':memory:');
-db.exec('PRAGMA foreign_keys = ON;');
-db.exec(`CREATE TABLE IF NOT EXISTS schema_migrations (
-  version INTEGER PRIMARY KEY, description TEXT NOT NULL,
-  applied_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ', 'now'))
-);`);
-db.exec(MIGRATIONS_SQL[1]);
+const db = openSchemaDb();
 
 // Benutzer
 const u1 = db.prepare(`INSERT INTO users (username, display_name, password_hash, role)
@@ -287,20 +295,20 @@ test('Termin abrufen (mit assigned_name via JOIN)', () => {
     LEFT JOIN users u ON u.id = e.assigned_to
     WHERE e.id = ?
   `).get(ev4);
-  assert(ev.assigned_name === 'Maria', `assigned_name: ${ev.assigned_name}`);
-  assert(ev.assigned_color === '#34C759');
+  assert(/** @type {NonNullable<typeof ev>} */ (ev).assigned_name === 'Maria', `assigned_name: ${/** @type {NonNullable<typeof ev>} */ (ev).assigned_name}`);
+  assert(/** @type {NonNullable<typeof ev>} */ (ev).assigned_color === '#34C759');
 });
 
 test('Termin-Icon hat Default-Wert', () => {
   const ev = db.prepare('SELECT icon FROM calendar_events WHERE id = ?').get(ev1);
-  assert(ev.icon === 'calendar', `icon: ${ev.icon}`);
+  assert(/** @type {NonNullable<typeof ev>} */ (ev).icon === 'calendar', `icon: ${/** @type {NonNullable<typeof ev>} */ (ev).icon}`);
 });
 
 test('Termin aktualisieren (Titel + Farbe)', () => {
   db.prepare(`UPDATE calendar_events SET title = 'Zahnarzt Dr. Müller', color = '#007AFF' WHERE id = ?`).run(ev1);
   const ev = db.prepare('SELECT title, color FROM calendar_events WHERE id = ?').get(ev1);
-  assert(ev.title === 'Zahnarzt Dr. Müller');
-  assert(ev.color === '#007AFF');
+  assert(/** @type {NonNullable<typeof ev>} */ (ev).title === 'Zahnarzt Dr. Müller');
+  assert(/** @type {NonNullable<typeof ev>} */ (ev).color === '#007AFF');
 });
 
 test('external_source-Constraint (ungültiger Wert)', () => {
@@ -454,7 +462,7 @@ test('Monatsraster: vier bis sechs Wochenzeilen, und das Ladefenster endet mit d
     ['2026-09-24', 0, '2026-08-30', '2026-10-03'], // Sonntag-Start: 5 Zeilen
   ];
   for (const [cursor, weekStart, from, to] of cases) {
-    const r = getMonthRange(cursor, weekStart);
+    const r = getMonthRange(/** @type {string} */ (/** @type {unknown} */ (cursor)), /** @type {number | undefined} */ (/** @type {unknown} */ (weekStart)));
     assert(r.from === from && r.to === to,
       `${cursor} (Start ${weekStart}): erwartet ${from}..${to}, erhalten ${r.from}..${r.to}`);
   }
@@ -471,47 +479,47 @@ test('Monatsraster: vier bis sechs Wochenzeilen, und das Ladefenster endet mit d
 
 test('Deep-Link-Datum: gültiger date-Parameter gewinnt vor Serien-Masterdatum', () => {
   const master = { id: 7, start_datetime: '2026-01-05T09:00' };
-  assert(calendarHelpers.deepLinkTargetDate(master, '2026-06-29') === '2026-06-29',
+  assert(calendarHelpers.deepLinkTargetDate(/** @type {CalendarEvent} */ (/** @type {unknown} */ (master)), '2026-06-29') === '2026-06-29',
     'date-Parameter muss als Zielinstanz verwendet werden');
 });
 
 test('Deep-Link-Datum: ungültiger date-Parameter fällt auf Masterdatum zurück', () => {
   const master = { id: 7, start_datetime: '2026-01-05T09:00' };
   assert(calendarHelpers.validDateParam('not-a-date') === '', 'Ungültige Query wird verworfen');
-  assert(calendarHelpers.deepLinkTargetDate(master, 'not-a-date') === '2026-01-05',
+  assert(calendarHelpers.deepLinkTargetDate(/** @type {CalendarEvent} */ (/** @type {unknown} */ (master)), 'not-a-date') === '2026-01-05',
     'Ungültige Query darf den Kalenderbereich nicht beschädigen');
 });
 
 test('Deep-Link-Instanz: expandiertes Event mit gleichem Datum wird bevorzugt', () => {
   const master = { id: 7, title: 'Training', start_datetime: '2026-01-05T09:00' };
   const occurrence = { id: 7, title: 'Training', start_datetime: '2026-06-29T09:00', is_recurring_instance: 1 };
-  const resolved = calendarHelpers.findDeepLinkedOccurrence([master, occurrence], master, '2026-06-29');
+  const resolved = calendarHelpers.findDeepLinkedOccurrence([/** @type {CalendarEvent} */ (/** @type {unknown} */ (master)), /** @type {CalendarEvent} */ (/** @type {unknown} */ (occurrence))], /** @type {CalendarEvent} */ (/** @type {unknown} */ (master)), '2026-06-29');
   assert(resolved === occurrence, 'Popup/Edit-Flow muss die angeklickte Instanz erhalten');
 });
 
 test('Wiederholungsmarke ist nur bei Serien sichtbar und für Screenreader benannt', () => {
-  const master = calendarHelpers.calendarRepeatIconHtml({ recurrence_rule: 'FREQ=MONTHLY' });
-  const occurrence = calendarHelpers.calendarRepeatIconHtml({ is_recurring_instance: 1 });
+  const master = calendarHelpers.calendarRepeatIconHtml(/** @type {CalendarEvent} */ (/** @type {unknown} */ ({ recurrence_rule: 'FREQ=MONTHLY' })));
+  const occurrence = calendarHelpers.calendarRepeatIconHtml(/** @type {CalendarEvent} */ (/** @type {unknown} */ ({ is_recurring_instance: 1 })));
 
   for (const html of [master, occurrence]) {
     assert(html.includes('data-lucide="repeat"'), 'die sichtbare Wiederholungsmarke fehlt');
     assert(html.includes('role="img"'), 'die Markierung braucht eine eigene zugängliche Rolle');
     assert(html.includes('aria-label="calendar.recurringEvent"'), 'die Bedeutung darf nicht nur visuell sein');
   }
-  assert(calendarHelpers.calendarRepeatIconHtml({}) === '', 'ein Einzeltermin darf keine Serienmarke bekommen');
+  assert(calendarHelpers.calendarRepeatIconHtml(/** @type {CalendarEvent} */ (/** @type {unknown} */ ({}))) === '', 'ein Einzeltermin darf keine Serienmarke bekommen');
   assert(
-    calendarHelpers.agendaEventAriaLabel({ title: 'Training', recurrence_rule: 'FREQ=WEEKLY' }, '09:00')
+    calendarHelpers.agendaEventAriaLabel(/** @type {CalendarEventDetail} */ (/** @type {unknown} */ ({ title: 'Training', recurrence_rule: 'FREQ=WEEKLY' })), '09:00')
       .startsWith('calendar.recurringEvent, Training, 09:00'),
     'die Agenda überschreibt ihre Kindinhalte mit aria-label und muss die Serienbedeutung dort wiederholen'
   );
   assert(
-    calendarHelpers.agendaEventAriaLabel({ title: 'Training' }, '09:00').startsWith('Training, 09:00'),
+    calendarHelpers.agendaEventAriaLabel(/** @type {CalendarEventDetail} */ (/** @type {unknown} */ ({ title: 'Training' })), '09:00').startsWith('Training, 09:00'),
     'ein Einzeltermin darf im zugänglichen Namen nicht als Serie erscheinen'
   );
   assert(
     calendarHelpers.monthDayAriaLabel('2026-09-30', 2, [
-      { title: 'Training', recurrence_rule: 'FREQ=MONTHLY' },
-      { title: 'Arzt' },
+      /** @type {CalendarEvent} */ (/** @type {unknown} */ ({ title: 'Training', recurrence_rule: 'FREQ=MONTHLY' })),
+      /** @type {CalendarEvent} */ (/** @type {unknown} */ ({ title: 'Arzt' })),
     ]).includes('calendar.recurringEvent: Training'),
     'die Monatszelle überschreibt ihre Kinder mit aria-label und muss dort den Serientitel nennen'
   );
@@ -594,8 +602,8 @@ test('Glocke: in Agenda und Tagesansicht vor dem Titel, nicht in Monat, Woche un
   // bittet um die Glocke, die Woche nicht.
   const dayAllDay = calendarHelpers.renderAllDayEvent(glyphEvent({ has_reminder: true }), '2026-09-24', { reminder: true });
   assert(glyphsBeforeTitle(dayAllDay, 'Zahnarzt').bell, 'Ganztag in der Tagesansicht: die Glocke fehlt');
-  const src = readFileSync(new URL('../public/pages/calendar.js', import.meta.url), 'utf8');
-  assert(/allday\.map\(\(ev\) => renderAllDayEvent\(ev, state\.cursor, \{ reminder: true \}\)\)/.test(src),
+  const src = calendarSource();
+  assert(/allday\.map\(\(ev\) => renderAllDayEvent\(ev, state\.cursor!?, \{ reminder: true \}\)\)/.test(src),
     'die Tagesansicht muss ihre Ganztags-Balken mit Glocke zeichnen');
   assert(!/renderAllDayEvent\(ev, d, \{ reminder/.test(src), 'die Woche zeichnet ihre Ganztags-Balken ohne Glocke');
 });
@@ -643,7 +651,7 @@ test('Leseansicht: ein Vorkommen ohne Glocke nennt die Erinnerungen seiner Serie
 });
 
 test('Icon-Regel: kein Baustein ruft das Icon an eventGlyphsHtml() vorbei', () => {
-  const src = readFileSync(new URL('../public/pages/calendar.js', import.meta.url), 'utf8');
+  const src = calendarSource();
   const helper = src.slice(src.indexOf('function eventGlyphsHtml('), src.indexOf('function eventIconElement('));
   assert(/hasEventIcon\(ev\.icon\)/.test(helper) && /calendarRepeatIconHtml\(ev\)/.test(helper),
     'eventGlyphsHtml() muss hasEventIcon fragen und die Serienmarke setzen');
@@ -693,7 +701,7 @@ test('filterTasksForCalendar: Tasks ohne due_date werden gefiltert', () => {
     { id: 1, title: 'A', due_date: null,         status: 'open' },
     { id: 2, title: 'B', due_date: '2026-06-15', status: 'open' },
   ];
-  const result = ftc(tasks);
+  const result = ftc(/** @type {CalendarTask[]} */ (/** @type {unknown} */ (tasks)));
   assert(result.length === 1, 'Nur 1 Task erwartet');
   assert(result[0].id === 2, 'Task B muss enthalten sein');
 });
@@ -706,7 +714,7 @@ test('filterTasksForCalendar: done- und abgelegte Tasks werden gefiltert', () =>
     { id: 2, title: 'B', due_date: '2026-06-16', status: 'open', archived_at: null },
     { id: 3, title: 'C', due_date: '2026-06-17', status: 'open', archived_at: '2026-06-01T10:00:00Z' },
   ];
-  const result = ftc(tasks);
+  const result = ftc(/** @type {CalendarTask[]} */ (/** @type {unknown} */ (tasks)));
   assert(result.length === 1, 'Nur 1 Task erwartet');
   assert(result[0].id === 2, 'Nur offener Task erwartet');
 });
@@ -715,7 +723,7 @@ test('filterTasksForCalendar: in_progress-Tasks werden behalten', () => {
   const tasks = [
     { id: 1, title: 'A', due_date: '2026-06-15', status: 'in_progress' },
   ];
-  const result = ftc(tasks);
+  const result = ftc(/** @type {CalendarTask[]} */ (/** @type {unknown} */ (tasks)));
   assert(result.length === 1, 'in_progress-Task muss enthalten sein');
 });
 
@@ -729,50 +737,50 @@ test('filterTasksForCalendar: leeres Array gibt leeres Array zurück', () => {
 const { isMultiDayEvent, isAllDayLike, agendaSegmentKind } = calendarHelpers;
 
 test('isMultiDayEvent: gleicher Tag ist nicht mehrtägig', () => {
-  assert(isMultiDayEvent({ start_datetime: '2026-06-14T03:00', end_datetime: '2026-06-14T08:05' }) === false,
+  assert(isMultiDayEvent(/** @type {CalendarEvent} */ (/** @type {unknown} */ ({ start_datetime: '2026-06-14T03:00', end_datetime: '2026-06-14T08:05' }))) === false,
     'Start/Ende am selben Tag → false');
 });
 
 test('isMultiDayEvent: verschiedene Tage sind mehrtägig', () => {
-  assert(isMultiDayEvent({ start_datetime: '2026-06-14T03:00', end_datetime: '2026-06-19T08:05' }) === true,
+  assert(isMultiDayEvent(/** @type {CalendarEvent} */ (/** @type {unknown} */ ({ start_datetime: '2026-06-14T03:00', end_datetime: '2026-06-19T08:05' }))) === true,
     'Start 14., Ende 19. → true');
 });
 
 test('isMultiDayEvent: ohne Enddatum nicht mehrtägig', () => {
-  assert(isMultiDayEvent({ start_datetime: '2026-06-14T03:00', end_datetime: null }) === false,
+  assert(isMultiDayEvent(/** @type {CalendarEvent} */ (/** @type {unknown} */ ({ start_datetime: '2026-06-14T03:00', end_datetime: null }))) === false,
     'kein Enddatum → false');
 });
 
 test('isAllDayLike: mehrtägiges Zeit-Event gehört in die Ganztags-Zeile', () => {
-  assert(isAllDayLike({ start_datetime: '2026-06-14T03:00', end_datetime: '2026-06-19T08:05', all_day: 0 }) === true,
+  assert(isAllDayLike(/** @type {CalendarEvent} */ (/** @type {unknown} */ ({ start_datetime: '2026-06-14T03:00', end_datetime: '2026-06-19T08:05', all_day: 0 }))) === true,
     'Mehrtägiges Event → Ganztags-Zeile');
 });
 
 test('isAllDayLike: eintägiges Zeit-Event bleibt im Zeitraster', () => {
-  assert(isAllDayLike({ start_datetime: '2026-06-14T03:00', end_datetime: '2026-06-14T08:05', all_day: 0 }) === false,
+  assert(isAllDayLike(/** @type {CalendarEvent} */ (/** @type {unknown} */ ({ start_datetime: '2026-06-14T03:00', end_datetime: '2026-06-14T08:05', all_day: 0 }))) === false,
     'Eintägiges Zeit-Event → Zeitraster');
 });
 
 test('isAllDayLike: echtes Ganztags-Event gehört in die Ganztags-Zeile', () => {
-  assert(isAllDayLike({ start_datetime: '2026-06-14', end_datetime: '2026-06-14', all_day: 1 }) === true,
+  assert(isAllDayLike(/** @type {CalendarEvent} */ (/** @type {unknown} */ ({ start_datetime: '2026-06-14', end_datetime: '2026-06-14', all_day: 1 }))) === true,
     'all_day=1 → Ganztags-Zeile');
 });
 
 test('agendaSegmentKind: mehrtägiges Event liefert start/middle/end pro Tag', () => {
   const ev = { start_datetime: '2026-06-14T03:00', end_datetime: '2026-06-19T08:05', all_day: 0 };
-  assert(agendaSegmentKind(ev, '2026-06-14') === 'start',  'Starttag → start');
-  assert(agendaSegmentKind(ev, '2026-06-16') === 'middle', 'Zwischentag → middle');
-  assert(agendaSegmentKind(ev, '2026-06-19') === 'end',    'Endtag → end');
+  assert(agendaSegmentKind(/** @type {CalendarEvent} */ (/** @type {unknown} */ (ev)), '2026-06-14') === 'start',  'Starttag → start');
+  assert(agendaSegmentKind(/** @type {CalendarEvent} */ (/** @type {unknown} */ (ev)), '2026-06-16') === 'middle', 'Zwischentag → middle');
+  assert(agendaSegmentKind(/** @type {CalendarEvent} */ (/** @type {unknown} */ (ev)), '2026-06-19') === 'end',    'Endtag → end');
 });
 
 test('agendaSegmentKind: eintägiges Zeit-Event ist single', () => {
   const ev = { start_datetime: '2026-06-14T03:00', end_datetime: '2026-06-14T08:05', all_day: 0 };
-  assert(agendaSegmentKind(ev, '2026-06-14') === 'single', 'Eintägig → single');
+  assert(agendaSegmentKind(/** @type {CalendarEvent} */ (/** @type {unknown} */ (ev)), '2026-06-14') === 'single', 'Eintägig → single');
 });
 
 test('agendaSegmentKind: Ganztags-Event ist all-day', () => {
   const ev = { start_datetime: '2026-06-14', end_datetime: '2026-06-14', all_day: 1 };
-  assert(agendaSegmentKind(ev, '2026-06-14') === 'all-day', 'Ganztägig → all-day');
+  assert(agendaSegmentKind(/** @type {CalendarEvent} */ (/** @type {unknown} */ (ev)), '2026-06-14') === 'all-day', 'Ganztägig → all-day');
 });
 
 // --------------------------------------------------------
@@ -790,34 +798,34 @@ const { eventEndDate } = calendarHelpers;
 
 test('eventEndDate: Zeit-Event bis Mitternacht endet am Vortag', () => {
   const ev = { start_datetime: '2026-06-19T21:00', end_datetime: '2026-06-20T00:00', all_day: 0 };
-  assert(eventEndDate(ev) === '2026-06-19', 'Fr 21:00–24:00 endet am Freitag');
+  assert(eventEndDate(/** @type {CalendarEvent} */ (/** @type {unknown} */ (ev))) === '2026-06-19', 'Fr 21:00–24:00 endet am Freitag');
 });
 
 test('eventEndDate: Zeit-Event mit Restminute belegt den Folgetag', () => {
   const ev = { start_datetime: '2026-06-19T21:00', end_datetime: '2026-06-20T00:01', all_day: 0 };
-  assert(eventEndDate(ev) === '2026-06-20', 'Ende nach Mitternacht → Folgetag zählt');
+  assert(eventEndDate(/** @type {CalendarEvent} */ (/** @type {unknown} */ (ev))) === '2026-06-20', 'Ende nach Mitternacht → Folgetag zählt');
 });
 
 test('eventEndDate: mehrtägiges Zeit-Event bis Mitternacht verliert nur den Schlusstag', () => {
   const ev = { start_datetime: '2026-06-14T09:00', end_datetime: '2026-06-19T00:00', all_day: 0 };
-  assert(eventEndDate(ev) === '2026-06-18', 'Endet am 18., nicht am 19.');
+  assert(eventEndDate(/** @type {CalendarEvent} */ (/** @type {unknown} */ (ev))) === '2026-06-18', 'Endet am 18., nicht am 19.');
 });
 
 test('eventEndDate: Ganztags-Event behält seinen Schlusstag', () => {
   // Regressionsschutz: Ganztags-Events speichern das Ende als T00:00 und meinen
   // es inklusiv - eine Reise 07.–09.09. darf am 09. nicht verschwinden.
   const ev = { start_datetime: '2026-09-07T00:00', end_datetime: '2026-09-09T00:00', all_day: 1 };
-  assert(eventEndDate(ev) === '2026-09-09', 'Ganztags-Ende bleibt inklusiv');
+  assert(eventEndDate(/** @type {CalendarEvent} */ (/** @type {unknown} */ (ev))) === '2026-09-09', 'Ganztags-Ende bleibt inklusiv');
 });
 
 test('eventEndDate: datums-only Ende bleibt unangetastet', () => {
   const ev = { start_datetime: '2026-06-14', end_datetime: '2026-06-16', all_day: 1 };
-  assert(eventEndDate(ev) === '2026-06-16', 'Ohne Zeitanteil greift die Regel nicht');
+  assert(eventEndDate(/** @type {CalendarEvent} */ (/** @type {unknown} */ (ev))) === '2026-06-16', 'Ohne Zeitanteil greift die Regel nicht');
 });
 
 test('eventEndDate: ohne Enddatum gilt der Starttag', () => {
   const ev = { start_datetime: '2026-06-14T09:00', end_datetime: null, all_day: 0 };
-  assert(eventEndDate(ev) === '2026-06-14', 'Kein Ende → Starttag');
+  assert(eventEndDate(/** @type {CalendarEvent} */ (/** @type {unknown} */ (ev))) === '2026-06-14', 'Kein Ende → Starttag');
 });
 
 // --------------------------------------------------------
@@ -833,7 +841,7 @@ const { eventWhenText } = calendarHelpers;
 const whenRange = (text) => JSON.parse(text.slice(text.indexOf('{'), text.lastIndexOf('}') + 1));
 
 test('eventWhenText: eintägiges Zeit-Event nennt vom Ende nur die Uhrzeit', () => {
-  const text = eventWhenText({ start_datetime: '2026-09-10T14:00', end_datetime: '2026-09-10T15:30', all_day: 0 });
+  const text = eventWhenText(/** @type {CalendarEventDetail} */ (/** @type {unknown} */ ({ start_datetime: '2026-09-10T14:00', end_datetime: '2026-09-10T15:30', all_day: 0 })));
   // Das Datum EINMAL vorn, dann die Spanne im einen Zeitformat (timeSpanText).
   assert(text.startsWith('2026-09-10 calendar.dayRangeLabel'), `Datum, dann der Zeitraum über den Locale-Key: ${text}`);
   assert(whenRange(text).from === '2026-09-10T14:00', `Start ohne zweites Datum: ${text}`);
@@ -843,8 +851,8 @@ test('eventWhenText: eintägiges Zeit-Event nennt vom Ende nur die Uhrzeit', () 
 test('eventWhenText: das Uhrzeit-Suffix steht einmal, am Ende', () => {
   globalThis.__timeSuffix = 'Uhr';
   try {
-    const one = eventWhenText({ start_datetime: '2026-09-10T14:00', end_datetime: '2026-09-10T15:30', all_day: 0 });
-    const multi = eventWhenText({ start_datetime: '2026-09-10T14:00', end_datetime: '2026-09-12T11:00', all_day: 0 });
+    const one = eventWhenText(/** @type {CalendarEventDetail} */ (/** @type {unknown} */ ({ start_datetime: '2026-09-10T14:00', end_datetime: '2026-09-10T15:30', all_day: 0 })));
+    const multi = eventWhenText(/** @type {CalendarEventDetail} */ (/** @type {unknown} */ ({ start_datetime: '2026-09-10T14:00', end_datetime: '2026-09-12T11:00', all_day: 0 })));
     for (const text of [one, multi]) {
       assert(text.split('Uhr').length === 2 && text.endsWith(' Uhr'),
         `„10:00 Uhr - 11:30 Uhr" war die alte Form, erwartet genau ein Suffix am Ende: ${text}`);
@@ -855,7 +863,7 @@ test('eventWhenText: das Uhrzeit-Suffix steht einmal, am Ende', () => {
 });
 
 test('eventWhenText: mehrtägiges Zeit-Event nennt Enddatum und Enduhrzeit', () => {
-  const text = eventWhenText({ start_datetime: '2026-09-10T14:00', end_datetime: '2026-09-12T11:00', all_day: 0 });
+  const text = eventWhenText(/** @type {CalendarEventDetail} */ (/** @type {unknown} */ ({ start_datetime: '2026-09-10T14:00', end_datetime: '2026-09-12T11:00', all_day: 0 })));
   assert(whenRange(text).from === '2026-09-10 2026-09-10T14:00', `Start mit Datum: ${text}`);
   assert(whenRange(text).to === '2026-09-12 2026-09-12T11:00', `Enddatum steht vor der Uhrzeit: ${text}`);
 });
@@ -864,8 +872,8 @@ test('eventWhenText: mehrtägiges Zeit-Event nennt Enddatum und Enduhrzeit', () 
 // EINTAEGIGE Termin; eine Spanne behaelt die Fassung von eventWhenText.
 // (`test()` dieser Datei wartet nicht - die Importe stehen deshalb davor.)
 const { dayHeading, dayHeadingLabel } = await import('/utils/day-label.js');
-const { todayKey: headToday } = await import('/utils/timezone.js');
-const { addLocalDays: headAddDays } = await import('/utils/date.js');
+const { todayKey: headToday } = await import('/shared/timezone.js');
+const { addLocalDays: headAddDays } = await import('/shared/date.js');
 test('eventWhenRelative: der eintägige Termin nennt den Tag in Worten, die Spanne bleibt absolut', () => {
   const { eventWhenRelative, eventDetailHead, agendaDayHeadHtml } = calendarHelpers;
   const addLocalDays = headAddDays;
@@ -880,18 +888,18 @@ test('eventWhenRelative: der eintägige Termin nennt den Tag in Worten, die Span
 
   // Die Spanne steht seit R19 mit geschuetzten Leerzeichen und Wortverbinder
   // (unbreakable, Test unten) - verglichen wird der Text dahinter.
-  const timed = eventWhenRelative({ start_datetime: `${today}T20:00`, end_datetime: `${today}T22:00`, all_day: 0 })
+  const timed = eventWhenRelative(/** @type {CalendarEventDetail} */ (/** @type {unknown} */ ({ start_datetime: `${today}T20:00`, end_datetime: `${today}T22:00`, all_day: 0 })))
     .replace(/\u2060/g, '').replace(/\u00a0/g, ' ');
   assert(timed.startsWith('common.today, calendar.dayRangeLabel'), `"Heute, 20:00 - 22:00": ${timed}`);
   assert(whenRange(timed).from === `${today}T20:00` && whenRange(timed).to === `${today}T22:00`, timed);
   assert(!timed.startsWith(today), 'kein Tagesschluessel vorn - der Tag steht in Worten');
-  const allDay = eventWhenRelative({ start_datetime: tomorrow, end_datetime: tomorrow, all_day: 1 });
+  const allDay = eventWhenRelative(/** @type {CalendarEventDetail} */ (/** @type {unknown} */ ({ start_datetime: tomorrow, end_datetime: tomorrow, all_day: 1 })));
   assert(allDay === 'common.tomorrow · calendar.allDay', `ganztaegig: ${allDay}`);
   const span = { start_datetime: `${today}T14:00`, end_datetime: `${addLocalDays(today, 2)}T11:00`, all_day: 0 };
-  assert(eventWhenRelative(span) === eventWhenText(span), 'ueber mehrere Tage bleibt die absolute Spanne');
+  assert(eventWhenRelative(/** @type {CalendarEventDetail} */ (/** @type {unknown} */ (span))) === eventWhenText(/** @type {CalendarEventDetail} */ (/** @type {unknown} */ (span))), 'ueber mehrere Tage bleibt die absolute Spanne');
 
   // Der Kopf: Farbpunkt, Zeit, Personen - und "Wann" fuer Screenreader.
-  const head = eventDetailHead({ start_datetime: `${today}T20:00`, end_datetime: `${today}T22:00`, all_day: 0, color: '#00668F', assigned_users: [{ display_name: 'Emma' }] });
+  const head = eventDetailHead(/** @type {CalendarEventDetail} */ (/** @type {unknown} */ ({ start_datetime: `${today}T20:00`, end_datetime: `${today}T22:00`, all_day: 0, color: '#00668F', assigned_users: [/** @type {CalendarPerson} */ (/** @type {unknown} */ ({ display_name: 'Emma' }))] })));
   assert(head.subtitle.replace(/\u2060/g, '').replace(/\u00a0/g, ' ') === timed && head.subtitleLabel === 'calendar.detailWhen', JSON.stringify(head));
   assert(typeof head.dot === 'string' && head.dot.length > 0, 'der Punkt traegt die Kalenderfarbe');
   assert(head.people.length === 1 && head.peopleLabel === 'calendar.assignedLabel', 'Personen als Avatare');
@@ -906,7 +914,7 @@ test('eventWhenRelative: der eintägige Termin nennt den Tag in Worten, die Span
 });
 
 test('eventWhenText: Zeit-Event bis 00:00 des Folgetags bleibt eintägig', () => {
-  const text = eventWhenText({ start_datetime: '2026-09-10T21:00', end_datetime: '2026-09-11T00:00', all_day: 0 });
+  const text = eventWhenText(/** @type {CalendarEventDetail} */ (/** @type {unknown} */ ({ start_datetime: '2026-09-10T21:00', end_datetime: '2026-09-11T00:00', all_day: 0 })));
   assert(whenRange(text).to === '2026-09-11T00:00', `21:00-24:00 gehört dem Abend (#804): ${text}`);
 });
 
@@ -915,42 +923,42 @@ test('eventWhenText: mehrtägiges Zeit-Event bis 00:00 nennt den echten Endzeitp
   // die Zeile nennt aber, WANN er endet - am 3. um 00:00. Das Datum aus
   // eventEndDate() mit der rohen Uhrzeit hiesse "2. 00:00", einen Tag zu frueh.
   const ev = { start_datetime: '2026-01-01T14:00', end_datetime: '2026-01-03T00:00', all_day: 0 };
-  assert(eventEndDate(ev) === '2026-01-02', 'das Raster endet am 2. (#804)');
-  const text = eventWhenText(ev);
+  assert(eventEndDate(/** @type {CalendarEvent} */ (/** @type {unknown} */ (ev))) === '2026-01-02', 'das Raster endet am 2. (#804)');
+  const text = eventWhenText(/** @type {CalendarEventDetail} */ (/** @type {unknown} */ (ev)));
   assert(whenRange(text).to === '2026-01-03 2026-01-03T00:00', `Ende ist der 3. um 00:00: ${text}`);
 });
 
 test('eventWhenText: mehrtägiges Ganztags-Event nennt beide Tage', () => {
-  const text = eventWhenText({ start_datetime: '2026-09-10T00:00', end_datetime: '2026-09-12T00:00', all_day: 1 });
+  const text = eventWhenText(/** @type {CalendarEventDetail} */ (/** @type {unknown} */ ({ start_datetime: '2026-09-10T00:00', end_datetime: '2026-09-12T00:00', all_day: 1 })));
   assert(text === 'calendar.dayRangeLabel{"from":"2026-09-10","to":"2026-09-12"} · calendar.allDay',
     `Ende inklusiv, beide Tage genannt: ${text}`);
 });
 
 test('eventWhenText: eintägiges Ganztags-Event und Termin ohne Ende bleiben unverändert', () => {
-  const allDay = eventWhenText({ start_datetime: '2026-09-10T00:00', end_datetime: '2026-09-10T00:00', all_day: 1 });
+  const allDay = eventWhenText(/** @type {CalendarEventDetail} */ (/** @type {unknown} */ ({ start_datetime: '2026-09-10T00:00', end_datetime: '2026-09-10T00:00', all_day: 1 })));
   assert(allDay === '2026-09-10 · calendar.allDay', `Ein Tag, kein Zeitraum: ${allDay}`);
-  const open = eventWhenText({ start_datetime: '2026-09-10T14:00', end_datetime: null, all_day: 0 });
+  const open = eventWhenText(/** @type {CalendarEventDetail} */ (/** @type {unknown} */ ({ start_datetime: '2026-09-10T14:00', end_datetime: null, all_day: 0 })));
   assert(open === '2026-09-10 2026-09-10T14:00', `Ohne Ende nur der Start: ${open}`);
 });
 
 test('eventEndDate: Ende vor dem Start fällt auf den Starttag zurück', () => {
   const ev = { start_datetime: '2026-06-14T09:00', end_datetime: '2026-06-13T00:00', all_day: 0 };
-  assert(eventEndDate(ev) === '2026-06-14', 'Verdrehtes Ende erzeugt keinen Rückwärtsbereich');
+  assert(eventEndDate(/** @type {CalendarEvent} */ (/** @type {unknown} */ (ev))) === '2026-06-14', 'Verdrehtes Ende erzeugt keinen Rückwärtsbereich');
 });
 
 test('isMultiDayEvent: Zeit-Event bis Mitternacht ist nicht mehrtägig (#804)', () => {
   const ev = { start_datetime: '2026-06-19T21:00', end_datetime: '2026-06-20T00:00', all_day: 0 };
-  assert(isMultiDayEvent(ev) === false, 'Fr 21:00–24:00 ist ein Eintagestermin');
+  assert(isMultiDayEvent(/** @type {CalendarEvent} */ (/** @type {unknown} */ (ev))) === false, 'Fr 21:00–24:00 ist ein Eintagestermin');
 });
 
 test('isAllDayLike: Zeit-Event bis Mitternacht bleibt im Zeitraster (#804)', () => {
   const ev = { start_datetime: '2026-06-19T21:00', end_datetime: '2026-06-20T00:00', all_day: 0 };
-  assert(isAllDayLike(ev) === false, 'Darf nicht in die Ganztags-Zeile rutschen');
+  assert(isAllDayLike(/** @type {CalendarEvent} */ (/** @type {unknown} */ (ev))) === false, 'Darf nicht in die Ganztags-Zeile rutschen');
 });
 
 test('agendaSegmentKind: Zeit-Event bis Mitternacht ist single (#804)', () => {
   const ev = { start_datetime: '2026-06-19T21:00', end_datetime: '2026-06-20T00:00', all_day: 0 };
-  assert(agendaSegmentKind(ev, '2026-06-19') === 'single', 'Ein Segment am Freitag');
+  assert(agendaSegmentKind(/** @type {CalendarEvent} */ (/** @type {unknown} */ (ev)), '2026-06-19') === 'single', 'Ein Segment am Freitag');
 });
 
 const { clickedTime } = calendarHelpers;
@@ -969,44 +977,44 @@ function colAt(top, hourHeight = WEEK_HOUR) {
 }
 
 test('clickedTime: Klick auf Spaltenanfang ergibt 00:00', () => {
-  assert(clickedTime({ clientY: 0 }, colAt(0)) === '00:00', 'yOffset 0 → 00:00');
+  assert(clickedTime(/** @type {MouseEvent} */ (/** @type {unknown} */ ({ clientY: 0 })), /** @type {Element} */ (/** @type {unknown} */ (colAt(0)))) === '00:00', 'yOffset 0 → 00:00');
 });
 
 test('clickedTime: Klick wird auf 30 Minuten gerundet', () => {
   const y = (14.5 / 24) * (WEEK_HOUR * 24);
-  assert(clickedTime({ clientY: y }, colAt(0)) === '14:30', 'Klick bei 14:30 bleibt 14:30');
+  assert(clickedTime(/** @type {MouseEvent} */ (/** @type {unknown} */ ({ clientY: y })), /** @type {Element} */ (/** @type {unknown} */ (colAt(0)))) === '14:30', 'Klick bei 14:30 bleibt 14:30');
 });
 
 test('clickedTime: Minuten zwischen den Rastern runden zum nächsten 30-Minuten-Schritt', () => {
   const y = (WEEK_HOUR * 10) + (WEEK_HOUR * 20 / 60);
-  assert(clickedTime({ clientY: y }, colAt(0)) === '10:30', '10:20 rundet auf 10:30');
+  assert(clickedTime(/** @type {MouseEvent} */ (/** @type {unknown} */ ({ clientY: y })), /** @type {Element} */ (/** @type {unknown} */ (colAt(0)))) === '10:30', '10:20 rundet auf 10:30');
 });
 
 test('clickedTime: Klick oberhalb der Spalte wird auf 00:00 geklemmt', () => {
-  assert(clickedTime({ clientY: 5 }, colAt(50)) === '00:00', 'negativer yOffset → 00:00');
+  assert(clickedTime(/** @type {MouseEvent} */ (/** @type {unknown} */ ({ clientY: 5 })), /** @type {Element} */ (/** @type {unknown} */ (colAt(50)))) === '00:00', 'negativer yOffset → 00:00');
 });
 
 test('clickedTime: Klick am Tagesende wird auf 23:30 geklemmt', () => {
   const y = WEEK_HOUR * 25;
-  assert(clickedTime({ clientY: y }, colAt(0)) === '23:30', 'yOffset über 24h → 23:30');
+  assert(clickedTime(/** @type {MouseEvent} */ (/** @type {unknown} */ ({ clientY: y })), /** @type {Element} */ (/** @type {unknown} */ (colAt(0)))) === '23:30', 'yOffset über 24h → 23:30');
 });
 
 test('clickedTime: berücksichtigt die Scroll-Position der Spalte (rect.top)', () => {
   const y = 200 + (WEEK_HOUR * 2);
-  assert(clickedTime({ clientY: y }, colAt(200)) === '02:00', 'rect.top wird von clientY abgezogen');
+  assert(clickedTime(/** @type {MouseEvent} */ (/** @type {unknown} */ ({ clientY: y })), /** @type {Element} */ (/** @type {unknown} */ (colAt(200)))) === '02:00', 'rect.top wird von clientY abgezogen');
 });
 
 test('clickedTime: liest die Stundenhöhe der Spalte, nicht eine feste Zahl', () => {
   const y = DAY_HOUR * 14.5;
-  assert(clickedTime({ clientY: y }, colAt(0, DAY_HOUR)) === '14:30',
+  assert(clickedTime(/** @type {MouseEvent} */ (/** @type {unknown} */ ({ clientY: y })), /** @type {Element} */ (/** @type {unknown} */ (colAt(0, DAY_HOUR)))) === '14:30',
     'dichteres Tagesraster (40px/Stunde) trifft dieselbe Uhrzeit');
-  assert(clickedTime({ clientY: WEEK_HOUR * 14.5 }, colAt(0, WEEK_HOUR)) === '14:30',
+  assert(clickedTime(/** @type {MouseEvent} */ (/** @type {unknown} */ ({ clientY: WEEK_HOUR * 14.5 })), /** @type {Element} */ (/** @type {unknown} */ (colAt(0, WEEK_HOUR)))) === '14:30',
     'und die Wochenansicht (56px/Stunde) ebenso');
 });
 
 test('clickedTime: eine Spalte ohne messbare Höhe legt nichts Falsches an', () => {
   const noHeight = { getBoundingClientRect: () => ({ top: 0, height: 0 }) };
-  assert(clickedTime({ clientY: 400 }, noHeight) === '09:00',
+  assert(clickedTime(/** @type {MouseEvent} */ (/** @type {unknown} */ ({ clientY: 400 })), /** @type {Element} */ (/** @type {unknown} */ (noHeight))) === '09:00',
     'ohne Layout fällt der Klick auf eine ruhige Vormittagszeit zurück statt auf 00:00');
 });
 
@@ -1030,7 +1038,7 @@ const calendarCss = readFileSync(new URL('../public/styles/calendar.css', import
   + '\n' + readFileSync(new URL('../public/styles/time-grid.css', import.meta.url), 'utf8');
 
 test('Wochenraster: Kopf, Ganztagszeile und Stunden verwenden dieselbe Zeitspaltenbreite', () => {
-  const src = readFileSync(new URL('../public/pages/calendar.js', import.meta.url), 'utf8');
+  const src = calendarSource();
   const renderWeekView = src.slice(
     src.indexOf('function renderWeekView'),
     src.indexOf('function renderDayView'),
@@ -1064,7 +1072,7 @@ test('Ganztags-Beschriftung endet auf derselben Kante wie die Stundenzahlen', ()
   const slot = rules.find((rule) => rule.selector.trim() === '.week-view__time-slot');
 
   assert(label && slot, 'Beschriftung und Stundenschlitz müssen beide eine eigene Regel haben');
-  assert(/width:\s*var\(--cal-gutter-width\)/.test(label.body),
+  assert(/width:\s*var\(--cal-gutter-width\)/.test(/** @type {NonNullable<typeof label>} */ (label).body),
     'die Ganztags-Beschriftung muss die volle Zeitspalte füllen, nicht --space-12');
 
   // Der Innenabstand am Zeilenende: padding-inline-end, sonst der zweite Wert
@@ -1078,8 +1086,8 @@ test('Ganztags-Beschriftung endet auf derselben Kante wie die Stundenzahlen', ()
     const [start, endValue = start] = inline[1].trim().split(/\s+/);
     return endValue;
   };
-  const labelPad = inlineEnd(label.body);
-  const slotPad = inlineEnd(slot.body);
+  const labelPad = inlineEnd(/** @type {NonNullable<typeof label>} */ (label).body);
+  const slotPad = inlineEnd(/** @type {NonNullable<typeof slot>} */ (slot).body);
   assert(labelPad && slotPad,
     `Innenabstand am Zeilenende nicht gefunden: Beschriftung "${labelPad}", Stunde "${slotPad}"`);
   assert(labelPad === slotPad,
@@ -1109,7 +1117,7 @@ test('Tagesraster: die Now-Linie liegt UNTER den Terminen, der Punkt darüber', 
 test('Tagesraster: der Now-Punkt sitzt in der Stundenspalte, wo nie ein Termin steht', () => {
   const rule = [...eachRule(calendarCss)].find((r) => r.selector.trim() === '.day-view__now-dot');
   assert(rule, '.day-view__now-dot fehlt');
-  assert(/inset-inline-start|left/.test(rule.body) && /--cal-gutter-width/.test(rule.body),
+  assert(/inset-inline-start|left/.test(/** @type {NonNullable<typeof rule>} */ (rule).body) && /--cal-gutter-width/.test(/** @type {NonNullable<typeof rule>} */ (rule).body),
     'der Punkt muss seine Position aus --cal-gutter-width beziehen - sonst wandert er beim nächsten '
     + 'Spaltenmass in die Terminspalte, und die halbe Ebenenregel ist wieder hin');
 });
@@ -1117,7 +1125,7 @@ test('Tagesraster: der Now-Punkt sitzt in der Stundenspalte, wo nie ein Termin s
 test('Tagesraster: die Dichte kommt aus EINEM Token, nicht aus einer zweiten Zahl', () => {
   const dayView = [...eachRule(calendarCss)].find((r) => r.selector.trim() === '.day-view');
   assert(dayView, '.day-view fehlt');
-  assert(/--cal-hour-height:\s*var\(--cal-hour-height-day\)/.test(dayView.body),
+  assert(/--cal-hour-height:\s*var\(--cal-hour-height-day\)/.test(/** @type {NonNullable<typeof dayView>} */ (dayView).body),
     '.day-view muss --cal-hour-height auf die Tages-Sprosse umbiegen; sonst rechnet hourOffset() '
     + 'gegen die Wochenhöhe und Termine, Stundenlinien und Now-Linie laufen auseinander');
   // OHNE KOMMENTARE. Der Guard fand beim ersten Lauf seinen eigenen Anlass:
@@ -1125,7 +1133,7 @@ test('Tagesraster: die Dichte kommt aus EINEM Token, nicht aus einer zweiten Zah
   // warum es die Konstante nicht mehr gibt. Ein Guard, der Prosa liest, meldet
   // die Beschreibung eines Fehlers als den Fehler - dieselbe Falle, wegen der
   // eachRule() die Kommentare strippt.
-  const src = readFileSync(new URL('../public/pages/calendar.js', import.meta.url), 'utf8')
+  const src = calendarSource()
     .replace(/\/\*[\s\S]*?\*\//g, '')
     .replace(/^\s*\/\/.*$/gm, '');
   assert(!/\bHOUR_HEIGHT\s*=\s*\d/.test(src),
@@ -1193,7 +1201,7 @@ test('Wochenansicht am Telefon: der Vorschlag bleibt im 3-Tage-Fenster', () => {
     'steht heute im Fenster, gewinnt heute');
   assert(newEventDate('week', '2026-08-13', TODAY, 1, { mobile: true }) === TODAY,
     'auch als zweiter Tag des Fensters');
-  const src = readFileSync(new URL('../public/pages/calendar.js', import.meta.url), 'utf8');
+  const src = calendarSource();
   const body = src.slice(src.indexOf('function newEventDate()'), src.indexOf('function isMonthSplit()'));
   assert(/newEventDefaultDate\([^)]*\{ mobile: isMonthSplit\(\) \}\)/.test(body),
     'der Aufrufer reicht die Telefonbreite durch');
@@ -1212,7 +1220,7 @@ test('ohne Cursor bleibt es bei heute', () => {
 });
 
 test('jedes „+" ohne angeklickten Tag reicht ein Datum durch', () => {
-  const src = readFileSync(new URL('../public/pages/calendar.js', import.meta.url), 'utf8')
+  const src = calendarSource()
     .replace(/\/\*[\s\S]*?\*\//g, '')
     .replace(/^\s*\/\/.*$/gm, '');
   // Regel über ALLE create-Aufrufe, nicht über eine Liste bekannter Zeilen: sonst
@@ -1350,17 +1358,17 @@ test('Die Geburtstags-Ebene blendet genau die Geburtstage aus', () => {
   const geburtstag = { id: 1, title: 'Anna', birthday_name: 'Anna' };
   const termin     = { id: 2, title: 'Zahnarzt' };
 
-  assert(calendarHelpers.isVisibleLayer(geburtstag, false) === false, 'ausgeschaltet verschwindet der Geburtstag');
-  assert(calendarHelpers.isVisibleLayer(geburtstag, true)  === true,  'eingeschaltet ist er da');
-  assert(calendarHelpers.isVisibleLayer(termin, false) === true,
+  assert(calendarHelpers.isVisibleLayer(/** @type {CalendarEvent} */ (/** @type {unknown} */ (geburtstag)), false) === false, 'ausgeschaltet verschwindet der Geburtstag');
+  assert(calendarHelpers.isVisibleLayer(/** @type {CalendarEvent} */ (/** @type {unknown} */ (geburtstag)), true)  === true,  'eingeschaltet ist er da');
+  assert(calendarHelpers.isVisibleLayer(/** @type {CalendarEvent} */ (/** @type {unknown} */ (termin)), false) === true,
     'ein gewoehnlicher Termin darf von der Ebene nie betroffen sein - sonst raeumt der Schalter den Kalender leer');
-  assert(calendarHelpers.isVisibleLayer(termin, true) === true);
+  assert(calendarHelpers.isVisibleLayer(/** @type {CalendarEvent} */ (/** @type {unknown} */ (termin)), true) === true);
 });
 
 test('Der Marker ist birthday_name, nicht der Titel', () => {
   // Ein Termin, der zufaellig "Geburtstag" heisst, gehoert dem Nutzer und bleibt.
   const eigener = { id: 3, title: 'Geburtstagsfeier planen' };
-  assert(calendarHelpers.isVisibleLayer(eigener, false) === true);
+  assert(calendarHelpers.isVisibleLayer(/** @type {CalendarEvent} */ (/** @type {unknown} */ (eigener)), false) === true);
 });
 
 // --------------------------------------------------------
@@ -1471,7 +1479,7 @@ test('der Farbwaehler zeigt eine Farbe, die nicht aus seiner Palette stammt', ()
 test('der Farbwaehler nimmt nur an, was wie eine Farbe aussieht', () => {
   // Der Wert landet in einem style-Attribut. esc() verhindert das Ausbrechen,
   // nicht aber eine zweite CSS-Deklaration dahinter - und die Sync-Dienste
-  // schreiben direkt in die Tabelle, an COLOR_RE aus validate.js vorbei.
+  // schreiben direkt in die Tabelle, an COLOR_RE aus api/formats.ts vorbei.
   const { pickerColors, EVENT_COLORS } = calendarHelpers;
   for (const bad of ['red; background-image:url(x)', 'rgb(1,2,3)', '#FFF', '#12345', '#GGGGGG', '', 'javascript:x']) {
     assert(pickerColors({ color: bad }).length === EVENT_COLORS.length,
@@ -1554,10 +1562,10 @@ test('ein Extra-Eintrag traegt eine eigene Kennzeichnung im Kalender-Chip und in
   const primary = { user_id: 1, source: 'override', shift_type: type };
   const extra = { user_id: 1, source: 'extra', shift_type: type };
 
-  assert(!renderScheduleChip(primary).includes('schedule-entry__extra-badge'), 'ein primaerer Eintrag bekommt kein Extra-Abzeichen');
-  assert(renderScheduleChip(extra).includes('schedule-entry__extra-badge'), 'ein Extra bekommt sein Abzeichen im Chip');
-  assert(!scheduleEntryTitle(primary).includes('extraBadgeLabel'), 'der Titel eines primaeren Eintrags nennt das Extra-Etikett nicht');
-  assert(scheduleEntryTitle(extra).includes('extraBadgeLabel'), 'der Titel eines Extras nennt es beim Namen, auch ohne sichtbares Abzeichen (Tooltip fuer die enge Monatszelle)');
+  assert(!renderScheduleChip(/** @type {CalendarScheduleEntry} */ (/** @type {unknown} */ (primary))).includes('schedule-entry__extra-badge'), 'ein primaerer Eintrag bekommt kein Extra-Abzeichen');
+  assert(renderScheduleChip(/** @type {CalendarScheduleEntry} */ (/** @type {unknown} */ (extra))).includes('schedule-entry__extra-badge'), 'ein Extra bekommt sein Abzeichen im Chip');
+  assert(!scheduleEntryTitle(/** @type {CalendarScheduleEntry} */ (/** @type {unknown} */ (primary))).includes('extraBadgeLabel'), 'der Titel eines primaeren Eintrags nennt das Extra-Etikett nicht');
+  assert(scheduleEntryTitle(/** @type {CalendarScheduleEntry} */ (/** @type {unknown} */ (extra))).includes('extraBadgeLabel'), 'der Titel eines Extras nennt es beim Namen, auch ohne sichtbares Abzeichen (Tooltip fuer die enge Monatszelle)');
 });
 
 // --------------------------------------------------------
@@ -1666,7 +1674,7 @@ test('nextOccurrence: der Anker haelt den gemeinten Tag ueber kurze Monate hinwe
   // Ohne Anker schreibt die Klemmung sich fest - das ist der Rest, den der
   // Monatsfix in v2.60.0 stehen liess.
   const ohne = occurrences('2026-01-31', 'FREQ=MONTHLY', 6);
-  const mit  = occurrences('2026-01-31', 'FREQ=MONTHLY', 6, { anchor: '2026-01-31' });
+  const mit  = occurrences('2026-01-31', 'FREQ=MONTHLY', 6, /** @type {undefined} */ (/** @type {unknown} */ ({ anchor: '2026-01-31' })));
   // occurrences() liefert die Vorkommen NACH dem Start: [0] ist der Februar.
   assert(ohne[0] === '2026-02-28' && mit[0] === '2026-02-28',
     'der kurze Monat wird in beiden Faellen geklemmt, nicht uebersprungen');
@@ -1675,7 +1683,7 @@ test('nextOccurrence: der Anker haelt den gemeinten Tag ueber kurze Monate hinwe
 });
 
 test('nextOccurrence: eine jaehrliche Serie am 29. Februar kehrt im Schaltjahr zurueck (#978)', () => {
-  const mit = occurrences('2024-02-29', 'FREQ=YEARLY', 4, { anchor: '2024-02-29' });
+  const mit = occurrences('2024-02-29', 'FREQ=YEARLY', 4, /** @type {undefined} */ (/** @type {unknown} */ ({ anchor: '2024-02-29' })));
   assert(mit[0] === '2025-02-28', 'im Nicht-Schaltjahr geklemmt');
   assert(mit[3] === '2028-02-29', `2028 ist ein Schaltjahr, bekommen ${mit[3]}`);
 
@@ -1766,8 +1774,8 @@ test('seriesStartFor laesst alles andere in Ruhe', () => {
   // ueberspringt ihn (#549). Diese Entscheidung ist aelter und gilt weiter.
   assert(seriesStartFor('2026-05-09', 'FREQ=WEEKLY;BYDAY=MO') === '2026-05-09');
   assert(seriesStartFor('2026-01-15', 'FREQ=MONTHLY') === '2026-01-15', 'ohne die Angabe nichts');
-  assert(seriesStartFor('2026-01-15', null) === '2026-01-15', 'ohne Regel nichts');
-  assert(seriesStartFor(null, 'FREQ=MONTHLY;BYMONTHDAY=-1') === null, 'ohne Datum nichts');
+  assert(seriesStartFor('2026-01-15', /** @type {string} */ (/** @type {unknown} */ (null))) === '2026-01-15', 'ohne Regel nichts');
+  assert(seriesStartFor(/** @type {string} */ (/** @type {unknown} */ (null)), 'FREQ=MONTHLY;BYMONTHDAY=-1') === null, 'ohne Datum nichts');
   assert(seriesStartFor('kaputt', 'FREQ=MONTHLY;BYMONTHDAY=-1') === 'kaputt', 'unlesbar bleibt unlesbar');
 });
 
@@ -1845,20 +1853,20 @@ test('R22 D5: Woche/Tag nennen "F · LJ" vor der Uhrzeit, der Monat zeigt Strich
     state.users = [{ id: 1, display_name: 'Linda Johnson' }, { id: 2, display_name: 'Alex Johnson' }];
     state.userDirectory = state.users;
     const entry = { user_id: 1, date_key: '2026-10-21', source: 'pattern', pattern_day_id: 4, shift_type: type('F', '#0891b2') };
-    const chip = renderScheduleChip(entry, 'allday-holiday', { showFullRange: true, clickable: true });
+    const chip = renderScheduleChip(/** @type {CalendarScheduleEntry} */ (/** @type {unknown} */ (entry)), 'allday-holiday', { showFullRange: true, clickable: true });
     assert(/<span class="schedule-entry__label">F · LJ<\/span><small class="schedule-entry__start">/.test(chip), `Kuerzel und Initialen VOR der Uhrzeit: ${chip}`);
     assert(/aria-label="F-Schicht · Linda Johnson · /.test(chip), 'der volle Text ist der Name des Chips');
-    const agenda = renderScheduleChip(entry, 'agenda-holiday');
+    const agenda = renderScheduleChip(/** @type {CalendarScheduleEntry} */ (/** @type {unknown} */ (entry)), 'agenda-holiday');
     assert(agenda.includes('F · Linda Johnson'), 'die Agenda nennt die Person ausgeschrieben');
 
     state.layerSchedule = true;
     state.people = new Set();
     state.assignedToMe = false;
     state.scheduleEntries = [
-      entry,
-      { ...entry, user_id: 2, source: 'extra', extra_id: 1, shift_type: type('B', '#d97706') },
-      { ...entry, user_id: 2, pattern_day_id: 5, shift_type: type('N', '#3b82f6') },
-      { ...entry, source: 'extra', extra_id: 2, shift_type: type('B', '#d97706') },
+      /** @type {CalendarScheduleEntry} */ (/** @type {unknown} */ (entry)),
+      /** @type {CalendarScheduleEntry} */ (/** @type {unknown} */ ({ ...entry, user_id: 2, source: 'extra', extra_id: 1, shift_type: /** @type {CalendarShiftType} */ (/** @type {unknown} */ (type('B', '#d97706') ))})),
+      /** @type {CalendarScheduleEntry} */ (/** @type {unknown} */ ({ ...entry, user_id: 2, pattern_day_id: 5, shift_type: /** @type {CalendarShiftType} */ (/** @type {unknown} */ (type('N', '#3b82f6') ))})),
+      /** @type {CalendarScheduleEntry} */ (/** @type {unknown} */ ({ ...entry, source: 'extra', extra_id: 2, shift_type: /** @type {CalendarShiftType} */ (/** @type {unknown} */ (type('B', '#d97706') ))})),
     ];
     const cell = renderMonthDay('2026-10-21', true, { focusable: true });
     assert(!/month-day__holiday schedule-entry/.test(cell), 'keine Schicht als Zeile in der Monatszelle');
@@ -1891,7 +1899,7 @@ test('R22 S10: im schmalen Monatsbalken weicht die Serienmarke dem Titel, nicht 
   assert(box, 'der Monatsbalken ist ab 1024px ein Container namens month-chip');
   const hide = rules.find((r) => desk(r) && r.at.some((a) => /@container\s+month-chip\s*\(max-width:\s*9rem\)/.test(a)) && /display:\s*none/.test(r.body));
   assert(hide, 'unter 9rem gibt es eine Regel, die etwas ausblendet');
-  assert(/\.calendar-repeat-icon/.test(hide.selector) && !/event-icon/.test(hide.selector), `nur die Serienmarke weicht: ${hide.selector}`);
+  assert(/\.calendar-repeat-icon/.test(/** @type {NonNullable<typeof hide>} */ (hide).selector) && !/event-icon/.test(/** @type {NonNullable<typeof hide>} */ (hide).selector), `nur die Serienmarke weicht: ${/** @type {NonNullable<typeof hide>} */ (hide).selector}`);
 });
 
 // R22 (Critique a1 Klein, D20): eingeklappt nannte der Telefonkopf nur den
@@ -1899,7 +1907,7 @@ test('R22 S10: im schmalen Monatsbalken weicht die Serienmarke dem Titel, nicht 
 // ohne Ortsangabe"). Und der Stepper fiel beim Andocken von 48 auf 24px, die
 // Zeile sprang (Agenda-Scroll-CLS, handoff-2).
 test('R22 D20: der angedockte Telefonkopf nennt den Ort, der Stepper behaelt seine Hoehe', () => {
-  const src = readFileSync(new URL('../public/pages/calendar.js', import.meta.url), 'utf8');
+  const src = calendarSource();
   const bar = src.slice(src.indexOf('function toolbarHtml('), src.indexOf('function toolbarHtml(') + 2400);
   assert(/<div class="cal-toolbar__stepper"><span class="cal-toolbar__place" aria-hidden="true">\$\{esc\(t\('calendar\.title'\)\)\}<\/span>/.test(bar), 'der Ort steht im Stepper, fuer Hilfstechnik bleibt das <h1>');
   const phone = [...eachRule(calendarCss)].filter((r) => r.at.some((a) => /max-width:\s*639px/.test(a)));
@@ -1929,8 +1937,8 @@ test('scheduleEntriesOnDay() respektiert den Personenfilter und den "Mir zugewie
   try {
     state.layerSchedule = true;
     state.scheduleEntries = [
-      { date_key: '2026-09-10', shift_type: { name: 'Fruehschicht' }, user_id: 1 },
-      { date_key: '2026-09-10', shift_type: { name: 'Spaetschicht' }, user_id: 2 },
+      /** @type {CalendarScheduleEntry} */ (/** @type {unknown} */ ({ date_key: '2026-09-10', shift_type: /** @type {CalendarShiftType} */ (/** @type {unknown} */ ({ name: 'Fruehschicht' })), user_id: 1 })),
+      /** @type {CalendarScheduleEntry} */ (/** @type {unknown} */ ({ date_key: '2026-09-10', shift_type: /** @type {CalendarShiftType} */ (/** @type {unknown} */ ({ name: 'Spaetschicht' })), user_id: 2 })),
     ];
 
     state.people = new Set();
@@ -1958,6 +1966,32 @@ test('scheduleEntriesOnDay() respektiert den Personenfilter und den "Mir zugewie
   }
 });
 
+test('a hidden birthday layer hides every birthday of a day, not only the first (#3109)', () => {
+  // filter() hands the index to the second parameter of isVisibleLayer: the
+  // first birthday got 0 (hidden), every later one 1, 2, ... (shown).
+  const { eventsOnDay, state } = calendarHelpers;
+  const saved = { events: state.events, people: state.people, assignedToMe: state.assignedToMe, layerBirthdays: state.layerBirthdays };
+  const DAY = '2026-09-10';
+  /** @param {number} id @param {string} name */
+  const birthday = (id, name) => /** @type {CalendarEvent} */ (/** @type {unknown} */ ({ id, title: name, birthday_name: name, start_datetime: DAY, all_day: 1, assigned_users: [] }));
+  try {
+    state.people = new Set();
+    state.assignedToMe = false;
+    state.events = [
+      birthday(1, 'Anna'), birthday(2, 'Ben'), birthday(3, 'Cleo'),
+      /** @type {CalendarEvent} */ (/** @type {unknown} */ ({ id: 4, title: 'Elternabend', start_datetime: `${DAY}T19:00:00`, assigned_users: [] })),
+    ];
+    state.layerBirthdays = false;
+    const off = eventsOnDay(DAY).map((e) => e.id).join(',');
+    assert(off === '4', `with the layer off no birthday of the day stays, got ${off}`);
+    state.layerBirthdays = true;
+    const on = eventsOnDay(DAY).map((e) => e.id).join(',');
+    assert(on === '1,2,3,4', `with the layer on all three birthdays are there, got ${on}`);
+  } finally {
+    Object.assign(state, saved);
+  }
+});
+
 test('Geburtstage ueberleben den Personenfilter und "Mir zugewiesen" - sie sind eine Ebene, keine Zuweisung (#1054)', () => {
   const { eventsOnDay, passesPersonFilters, state } = calendarHelpers;
   const saved = {
@@ -1970,9 +2004,9 @@ test('Geburtstage ueberleben den Personenfilter und "Mir zugewiesen" - sie sind 
     state.layerBirthdays = true;
     state.events = [
       // So legt server/services/birthdays.js einen Geburtstag an: ohne Zuweisung.
-      { id: 1, title: 'Anna', birthday_name: 'Anna', start_datetime: DAY, all_day: 1, assigned_users: [] },
-      { id: 2, title: 'Zahnarzt', start_datetime: `${DAY}T09:00:00`, assigned_users: [{ id: 1 }] },
-      { id: 3, title: 'Elternabend', start_datetime: `${DAY}T19:00:00`, assigned_users: [] },
+      /** @type {CalendarEvent} */ (/** @type {unknown} */ ({ id: 1, title: 'Anna', birthday_name: 'Anna', start_datetime: DAY, all_day: 1, assigned_users: [] })),
+      /** @type {CalendarEvent} */ (/** @type {unknown} */ ({ id: 2, title: 'Zahnarzt', start_datetime: `${DAY}T09:00:00`, assigned_users: [/** @type {CalendarPerson} */ (/** @type {unknown} */ ({ id: 1 }))] })),
+      /** @type {CalendarEvent} */ (/** @type {unknown} */ ({ id: 3, title: 'Elternabend', start_datetime: `${DAY}T19:00:00`, assigned_users: [] })),
     ];
 
     state.people = new Set();
@@ -2004,7 +2038,7 @@ test('Geburtstage ueberleben den Personenfilter und "Mir zugewiesen" - sie sind 
     state.people = new Set([1]);
     assert(passesPersonFilters({ birthday_name: 'Anna', assigned_users: [] }) === true,
       'passesPersonFilters() nimmt den Ebenen-Eintrag von beiden Personen-Achsen aus');
-    assert(passesPersonFilters({ title: 'ohne Person', assigned_users: [] }) === false,
+    assert(passesPersonFilters(/** @type {PersonFilterItem} */ (/** @type {unknown} */ ({ title: 'ohne Person', assigned_users: [] }))) === false,
       'ein Termin ohne Zuweisung faellt unveraendert heraus');
   } finally {
     state.events = saved.events;
@@ -2064,12 +2098,12 @@ test('getRangeForView: Der echte Week-Aufrufer liest matchMedia und reicht mobil
   const hadWindow = Object.prototype.hasOwnProperty.call(globalThis, 'window');
   const previousWindow = globalThis.window;
   try {
-    globalThis.window = { matchMedia: () => ({ matches: true }) };
+    globalThis.window = { matchMedia: () => /** @type {MediaQueryList} */ (/** @type {unknown} */ (({ matches: true }))) };
     const mobile = calendarHelpers.getRangeForView('week', '2026-03-15');
     assert(mobile.from === '2026-03-09' && mobile.to === '2026-03-17',
       `Mobile-Aufrufer muss das erweiterte Fenster laden: ${mobile.from}..${mobile.to}`);
 
-    globalThis.window = { matchMedia: () => ({ matches: false }) };
+    globalThis.window = { matchMedia: () => /** @type {MediaQueryList} */ (/** @type {unknown} */ (({ matches: false }))) };
     const desktop = calendarHelpers.getRangeForView('week', '2026-03-15');
     assert(desktop.from === '2026-03-09' && desktop.to === '2026-03-15',
       `Desktop-Aufrufer darf sich nicht erweitern: ${desktop.from}..${desktop.to}`);
@@ -2156,8 +2190,8 @@ test('Der Klipp-Guard steht ueber jeder Fassungsregel, die display setzt', () =>
     && /(?:^|;)\s*display\s*:/.test(r.body));
   assert(variant.length > 0, 'keine Fassungsregel setzt display - dann prueft dieser Guard nichts');
   for (const rule of variant) {
-    assert(classes(clip.selector) > classes(rule.selector),
-      `.is-clipped traegt ${classes(clip.selector)} Klassen, ${rule.selector.trim()} `
+    assert(classes(/** @type {NonNullable<typeof clip>} */ (clip).selector) > classes(rule.selector),
+      `.is-clipped traegt ${classes(/** @type {NonNullable<typeof clip>} */ (clip).selector)} Klassen, ${rule.selector.trim()} `
       + `traegt ${classes(rule.selector)} - bei Gleichstand gewinnt die spaetere Regel, `
       + 'und das ist die Fassung');
   }
@@ -2182,7 +2216,7 @@ test('Monatszelle am Telefon: ein Tipp WAEHLT den Tag, statt in die Tagesansicht
 // „Optionstest muss den Aufrufer lesen"). Vorher rief der Zellen-Handler
 // switchToDayView() direkt - fuer jede Breite.
 test('Monatszelle: Klick und Enter laufen ueber monthDayTapAction, nicht direkt in den Tag', () => {
-  const src = readFileSync(new URL('../public/pages/calendar.js', import.meta.url), 'utf8');
+  const src = calendarSource();
   const render = src.slice(src.indexOf('function renderMonthView('), src.indexOf('async function activateMonthDay('));
   // Die Tastatur des Rasters wohnt seit dem ARIA-Grid (Schritt 3 der Critique
   // 2026-09-24) in wireMonthGridKeys - renderMonthView muss sie verdrahten.
@@ -2207,7 +2241,7 @@ test('Monatswechsel: gewaehlt ist heute, wenn der Monat heute enthaelt, sonst de
   assert(monthStepCursor('2026-01-31', 1, TODAY) === '2026-02-01',
     'vom 31. aus nicht per setMonth() in den Maerz rechnen');
   assert(monthStepCursor('2026-03-31', -1, TODAY) === '2026-02-01', 'rueckwaerts genauso');
-  const src = readFileSync(new URL('../public/pages/calendar.js', import.meta.url), 'utf8');
+  const src = calendarSource();
   const nav = src.slice(src.indexOf('async function navigate('), src.indexOf('async function goToday('));
   // Seit R21 (D2) rechnet EINE Stelle den Nachbarzeitraum fuer Pfeil, Kuerzel und Wisch.
   assert(/state\.cursor = neighborCursor\(dir\)/.test(nav), 'navigate() rechnet den Schritt nicht ueber neighborCursor()');
@@ -2228,7 +2262,7 @@ test('Schrittweite: eingeklappter Telefon-Monat geht eine Woche, sonst gilt die 
   assert(step('week', { mobile: true }).days === 3 && step('week', { mobile: false }).days === 7, 'Woche: 3 Tage mobil, 7 sonst');
   assert(step('day').days === 1 && step('agenda').days === 30, 'Tag 1, Agenda 30');
 
-  const src = readFileSync(new URL('../public/pages/calendar.js', import.meta.url), 'utf8');
+  const src = calendarSource();
   const nav = src.slice(src.indexOf('async function navigate('), src.indexOf('async function goToday('));
   assert(/currentPeriodStep\(\)/.test(nav), 'navigate() liest die Schrittweite nicht aus currentPeriodStep()');
   assert(!/dir \* 30|dir \* \(isMobile/.test(nav), 'navigate() rechnet eine eigene Schrittweite neben periodStepOf()');
@@ -2250,13 +2284,13 @@ test('Pfeilnamen folgen der Schrittweite, die Agenda nennt ihre Spanne', () => {
   assert(labels(step('day')).prev === 'calendar.prevDay', 'Tag');
   assert(labels(step('agenda')).next === 'calendar.nextDays{"count":30}', 'Agenda: dreissig Tage');
 
-  const src = readFileSync(new URL('../public/pages/calendar.js', import.meta.url), 'utf8');
+  const src = calendarSource();
   const nav = src.slice(src.indexOf('function periodNavHtml('), src.indexOf('const CAL_SHORTCUT_KEYS'));
   assert(!/calendar\.(back|forward)/.test(nav), 'die Pfeile tragen wieder das allgemeine Zurueck/Weiter');
   const upd = src.slice(src.indexOf('function updateLabel('), src.indexOf('function updateLabel(') + 2200);
   assert(/syncPeriodArrows\(\)/.test(upd), 'updateLabel() benennt die Pfeile nach einem Ansichtswechsel nicht um');
   assert(!/agendaFrom/.test(src), 'die Agenda nennt wieder nur ihren Anfang („Ab ...")');
-  assert(/view === 'agenda'\)[\s\S]{0,200}getAgendaRange\(state\.cursor\)[\s\S]{0,200}dayRangeLabel/.test(upd),
+  assert(/view === 'agenda'\)[\s\S]{0,200}getAgendaRange\(state\.cursor!\)[\s\S]{0,200}dayRangeLabel/.test(upd),
     'das Agenda-Label nennt nicht die Spanne, die getAgendaRange() laedt');
 });
 
@@ -2269,9 +2303,9 @@ test('Titelfassung am Telefon: die Wochen teilen sich 320px, keine Zeile unter 4
   const rule = [...eachRule(calendarCss)].find((r) => r.at.some((a) => /max-width:\s*639px/.test(a))
     && r.selector.trim() === '.month-view--split.month-view--titles .month-day');
   assert(rule, 'Zeilenregel der Titelfassung im geteilten Monat nicht gefunden');
-  const decl = /--month-row-h:\s*([^;]+);/.exec(rule.body)?.[1];
+  const decl = /--month-row-h:\s*([^;]+);/.exec(/** @type {NonNullable<typeof rule>} */ (rule).body)?.[1];
   assert(decl && /var\(--month-weeks/.test(decl), 'die Zeilenhoehe haengt nicht an der Wochenzahl');
-  const rowFor = (weeks) => Function(`return ${decl
+  const rowFor = (weeks) => Function(`return ${/** @type {NonNullable<typeof decl>} */ (decl)
     .replace(/var\(--month-weeks(?:,\s*\d+)?\)/g, String(weeks))
     .replace(/var\(--([\w-]+)\)/g, (_, n) => String(px(n)))
     .replace(/\bmin\(/g, 'Math.min(').replace(/\bcalc\(/g, '(')}`)();
@@ -2281,7 +2315,7 @@ test('Titelfassung am Telefon: die Wochen teilen sich 320px, keine Zeile unter 4
     assert(row >= 48, `${weeks} Wochen: ${row}px je Zeile - unter der Zielgroesse am Finger`);
   }
   assert(rowFor(4) === 80, 'vier Wochen behalten ihre drei Titelzeilen (80px)');
-  const fit = readFileSync(new URL('../public/pages/calendar.js', import.meta.url), 'utf8');
+  const fit = calendarSource();
   const body = fit.slice(fit.indexOf('function fitMonthDayCells('), fit.indexOf('function scheduleMonthFit('));
   assert(/closest\('\.month-view--split'\)/.test(body) && (body.match(/calendar\.moreEvents/g) ?? []).length === 1
     && /moreText\(total\)/.test(body) && /moreText\(hiddenCount\)/.test(body),
@@ -2296,7 +2330,7 @@ test('Agenda und Tagesliste: Aufgaben und Feiertage ruecken nicht ein', () => {
   for (const sel of ['.agenda-tasks', '.agenda-holidays']) {
     const rule = rules.find((r) => r.selector.trim() === sel);
     assert(rule, `${sel} fehlt`);
-    const pad = /(?:^|[;\s{])padding:\s*([^;]+);/.exec(rule.body)?.[1]?.trim().split(/\s+/);
+    const pad = /(?:^|[;\s{])padding:\s*([^;]+);/.exec(/** @type {NonNullable<typeof rule>} */ (rule).body)?.[1]?.trim().split(/\s+/);
     assert(pad && pad.length === 2 && pad[1] === '0', `${sel} rueckt mit ${pad?.[1]} ein - die Chips stehen nicht an der Kante von Datum und Karte`);
   }
 });
@@ -2310,7 +2344,7 @@ test('Filterblatt: „Filter zuruecksetzen" steht in der Fusszeile des Blatts', 
   const prevWindow = globalThis.window;
   globalThis.__openModal = (opts) => { opened = opts; };
   globalThis.document = { ...(prevDoc ?? {}), querySelector: () => null };
-  globalThis.window = { matchMedia: () => ({ matches: false }) };
+  globalThis.window = { matchMedia: () => /** @type {MediaQueryList} */ (/** @type {unknown} */ (({ matches: false }))) };
   try {
     calendarHelpers.openCalendarFilters();
   } finally {
@@ -2329,7 +2363,7 @@ test('Filterblatt: „Filter zuruecksetzen" steht in der Fusszeile des Blatts', 
 // Kalender hatten zwei Blaetter - Chips hier, Haken dort, „Mir zugewiesen" an
 // verschiedener Stelle, zwei Reset-Texte, ein eigenes Kalender-Popover.
 test('Filterblatt (D2): Kalender und Aufgaben fahren EINEN Baustein - Personen als Chips, Ebenen als Schalter, ein Reset-Text', () => {
-  const calSrc = readFileSync(new URL('../public/pages/calendar.js', import.meta.url), 'utf8');
+  const calSrc = calendarSource();
   const taskSrc = readFileSync(new URL('../public/pages/tasks.js', import.meta.url), 'utf8');
   const fn = calSrc.slice(calSrc.indexOf('function openCalendarFilters()'), calSrc.indexOf('\n}\n', calSrc.indexOf('function openCalendarFilters()')));
   assert(/openFilterSheet\(\{/.test(fn), 'der Kalender oeffnet das geteilte Blatt');
@@ -2368,7 +2402,7 @@ test('Filterblatt (D2): Kalender und Aufgaben fahren EINEN Baustein - Personen a
 // jeder Breite, und auch ohne einen einzigen Kalender (dann legt man dort den
 // ersten an).
 test('Kalender verwalten: unter 1024px erreichbar - das Filterblatt traegt den Eintrag, wenn der Kopf-Slot verschwindet', () => {
-  const calSrc = readFileSync(new URL('../public/pages/calendar.js', import.meta.url), 'utf8');
+  const calSrc = calendarSource();
   const hidesSlot = [...eachRule(calendarCss)].some((r) =>
     r.at.some((a) => /max-width:\s*1023px/.test(a))
     && /\.cal-toolbar\s*>\s*\.page-toolbar__actions/.test(r.selector)
@@ -2396,7 +2430,7 @@ test('Kalender verwalten: unter 1024px erreichbar - das Filterblatt traegt den E
 // rohes Farbfeld, kein Disketten-Knopf; „+ Kalender" klein und sekundaer,
 // unten der Weg zu Abos und Synchronisation.
 test('R24 E6: Kalender verwalten ist eine Zeilenliste mit Bearbeiten-Blatt', () => {
-  const calSrc = readFileSync(new URL('../public/pages/calendar.js', import.meta.url), 'utf8');
+  const calSrc = calendarSource();
   const fn = (name) => {
     const at = calSrc.indexOf(`function ${name}(`);
     return calSrc.slice(at, calSrc.indexOf('\n}\n', at));
@@ -2418,7 +2452,7 @@ test('R24 E6: Kalender verwalten ist eine Zeilenliste mit Bearbeiten-Blatt', () 
 });
 
 test('Filterblatt (D2): „Mir zugewiesen" steht in beiden Blaettern als erster Schalter der Personengruppe, die Personen sind Chips', () => {
-  const calSrc = readFileSync(new URL('../public/pages/calendar.js', import.meta.url), 'utf8');
+  const calSrc = calendarSource();
   const taskSrc = readFileSync(new URL('../public/pages/tasks.js', import.meta.url), 'utf8');
   // R19: die Teile kommen aus calendarFilterParts (eine Quelle fuer Blatt und Seitenleiste).
   assert(/heading: t\('calendar\.filtersPeople'\), html: meRow \+ peopleChips/.test(calSrc)
@@ -2427,7 +2461,7 @@ test('Filterblatt (D2): „Mir zugewiesen" steht in beiden Blaettern als erster 
   assert(/heading: t\('tasks\.filterGroupPerson'\),\s*html: mine \+ personChipsHtml\(\{\s*filter: 'assigned_to'/.test(taskSrc),
     'Aufgaben: Schalter, dann Personen-Chips in EINER Gruppe');
   assert(!/data-filter-person/.test(calSrc), 'keine Personen-Haken mehr im Kalender');
-  const html = calendarHelpers.personFilterChipsHtml([{ id: 1, display_name: 'Linda Johnson', avatar_color: '#C2185B' }]);
+  const html = calendarHelpers.personFilterChipsHtml([/** @type {CalendarUser} */ (/** @type {unknown} */ ({ id: 1, display_name: 'Linda Johnson', avatar_color: '#C2185B' }))]);
   assert(/class="filter-chip filter-chip--sm"[^>]*data-filter="person" data-value="1" aria-pressed="false"/.test(html), 'leeres Set heisst alle - kein Chip an');
   assert(/data-value="none"/.test(html), '„Nicht zugewiesen" ist ein Chip der Personenachse');
 });
@@ -2460,7 +2494,7 @@ test('Punktfassung: Aufgabe ist ein abgerundetes Quadrat, Termin rund, beide im 
     && !r.selector.includes(','));
   const own = task.find((r) => /border-radius/.test(r.body));
   assert(own, 'der Aufgabenpunkt hat keine eigene Form - er erbt den Kreis des Terminpunkts');
-  assert(!/radius-full/.test(own.body), 'der Aufgabenpunkt ist rund und damit vom Termin nicht zu unterscheiden');
+  assert(!/radius-full/.test(/** @type {NonNullable<typeof own>} */ (own).body), 'der Aufgabenpunkt ist rund und damit vom Termin nicht zu unterscheiden');
   for (const r of task) {
     assert(!/--color-surface-work/.test(r.body),
       `${r.selector.trim()}: ein Ring in der Flaechenfarbe ist im Dark unsichtbar`);
@@ -2480,7 +2514,7 @@ test('Der Titel-Schalter wohnt am Monat, nicht mehr im Filterblatt', () => {
   assert(/id="month-open-day"/.test(html), 'der Weg in die Tagesansicht fehlt im Listenkopf');
   assert(/class="[^"]*page-scrollport[^"]*" id="month-list-rows"/.test(html),
     'die Liste ist nicht der Scrollport - das Raster wuerde wieder scrollen');
-  const src = readFileSync(new URL('../public/pages/calendar.js', import.meta.url), 'utf8');
+  const src = calendarSource();
   assert(!/data-filter-month-titles/.test(src), 'das Filterblatt fuehrt den Titel-Schalter noch');
 });
 
@@ -2491,13 +2525,13 @@ test('Telefon-Monat: „+" legt fuer den gewaehlten Tag an, der Reset fuehrt zu 
   const zuvor = { view: state.view, cursor: state.cursor, today: state.today };
   try {
     Object.assign(state, { view: 'month', cursor: '2026-09-10', today: '2026-09-24' });
-    globalThis.window = { matchMedia: () => ({ matches: true }) };
+    globalThis.window = { matchMedia: () => /** @type {MediaQueryList} */ (/** @type {unknown} */ (({ matches: true }))) };
     assert(newEventDate() === '2026-09-10', `am Telefon muss der gewaehlte Tag kommen, war ${newEventDate()}`);
     const btn = fakeResetButton();
-    syncTodayButton({ querySelector: (sel) => (sel === '#cal-today' ? btn : null) });
+    syncTodayButton(/** @type {ParentNode} */ (/** @type {unknown} */ ({ querySelector: (sel) => (sel === '#cal-today' ? btn : null) })));
     assert(btn.classList.contains('is-current') === false,
       'ein anderer Tag ist gewaehlt - „Heute" muss erreichbar sein');
-    globalThis.window = { matchMedia: () => ({ matches: false }) };
+    globalThis.window = { matchMedia: () => /** @type {MediaQueryList} */ (/** @type {unknown} */ (({ matches: false }))) };
     assert(newEventDate() === '2026-09-24', 'auf dem Desktop gilt weiter die Zeitraumregel (#737)');
   } finally {
     Object.assign(state, zuvor);
@@ -2518,19 +2552,19 @@ test('Tagesansicht: der Reset ist nur am heutigen TAG aktuell, nicht in der Lade
   const root = { querySelector: (sel) => (sel === '#cal-today' ? btn : null), contains: () => false };
   try {
     Object.assign(state, { view: 'day', today: '2026-10-05', cursor: '2026-10-02' });
-    const { from, to } = getRangeForView('day', state.cursor);
+    const { from, to } = getRangeForView('day', /** @type {string} */ (/** @type {unknown} */ (state.cursor)));
     assert(state.today >= from && state.today <= to, 'Vorbedingung: heute liegt in der Ladespanne des Tages');
-    syncTodayButton(root);
+    syncTodayButton(/** @type {ParentNode} */ (/** @type {unknown} */ (root)));
     assert(btn.classList.contains('is-current') === false, 'drei Tage vor heute muss „Heute" erreichbar sein');
     assert(btn.inert === false, 'drei Tage vor heute darf der Reset nicht inert sein');
 
     state.cursor = '2026-10-05';
-    syncTodayButton(root);
+    syncTodayButton(/** @type {ParentNode} */ (/** @type {unknown} */ (root)));
     assert(btn.classList.contains('is-current') === true, 'am heutigen Tag traegt der Reset .is-current');
     assert(btn.inert === true, 'am heutigen Tag ist der Reset inert');
 
     state.cursor = '2026-10-06';
-    syncTodayButton(root);
+    syncTodayButton(/** @type {ParentNode} */ (/** @type {unknown} */ (root)));
     assert(btn.classList.contains('is-current') === false, 'einen Tag nach heute muss „Heute" erreichbar sein');
   } finally {
     Object.assign(state, zuvor);
@@ -2549,22 +2583,22 @@ test('Telefon-Woche: „Heute" bleibt erreichbar, sobald heute nicht unter den d
   const btn = fakeResetButton();
   const root = { querySelector: (sel) => (sel === '#cal-today' ? btn : null), contains: () => false };
   try {
-    globalThis.window = { matchMedia: () => ({ matches: true }) };
+    globalThis.window = { matchMedia: () => /** @type {MediaQueryList} */ (/** @type {unknown} */ (({ matches: true }))) };
     // Mittwoch heute, die Woche beginnt Montag; "Weiter" fuehrt auf Freitag.
     Object.assign(state, { view: 'week', weekStart: 1, today: '2026-10-21', cursor: '2026-10-23' });
-    const { from, to } = getRangeForView('week', state.cursor);
+    const { from, to } = getRangeForView('week', /** @type {string} */ (/** @type {unknown} */ (state.cursor)));
     assert(state.today >= from && state.today <= to, 'Vorbedingung: heute liegt in der Ladespanne der Woche');
-    syncTodayButton(root);
+    syncTodayButton(/** @type {ParentNode} */ (/** @type {unknown} */ (root)));
     assert(btn.classList.contains('is-current') === false, 'Fr-So sichtbar, heute (Mi) nicht - „Heute" muss erreichbar sein');
     assert(btn.inert === false, 'der Reset darf nicht inert sein');
 
     state.cursor = '2026-10-20';
-    syncTodayButton(root);
+    syncTodayButton(/** @type {ParentNode} */ (/** @type {unknown} */ (root)));
     assert(btn.classList.contains('is-current') === true, 'Di-Do sichtbar, heute darunter: der Reset ist aktuell');
 
-    globalThis.window = { matchMedia: () => ({ matches: false }) };
+    globalThis.window = { matchMedia: () => /** @type {MediaQueryList} */ (/** @type {unknown} */ (({ matches: false }))) };
     state.cursor = '2026-10-23';
-    syncTodayButton(root);
+    syncTodayButton(/** @type {ParentNode} */ (/** @type {unknown} */ (root)));
     assert(btn.classList.contains('is-current') === true, 'am Desktop zeigt die Woche alle sieben Tage - heute steht darin');
   } finally {
     Object.assign(state, zuvor);
@@ -2597,16 +2631,16 @@ function scheduleEntry({ start, end, name = 'Schicht', color = '#3B82F6' } = {})
 }
 
 test('scheduleBlockTimeRange: eine Nachtschicht laeuft bis Tagesende', () => {
-  const overnight = scheduleEntry({ start: '22:00', end: '06:00' });
-  const range = calendarHelpers.scheduleBlockTimeRange(overnight);
+  const overnight = scheduleEntry(/** @type {{ color?: string | undefined; name?: string | undefined; }} */ (/** @type {unknown} */ ({ start: '22:00', end: '06:00' })));
+  const range = calendarHelpers.scheduleBlockTimeRange(/** @type {CalendarScheduleEntry} */ (/** @type {unknown} */ (overnight)));
   assert(range.start === 22 * 60 && range.end === 24 * 60,
     `Nachtschicht muss am Tagesende enden, nicht rueckwaerts laufen: ${JSON.stringify(range)}`);
 });
 
 test('layoutScheduleBlocks: gleicher Start, unterschiedliches Ende bekommt zwei Spalten (#1043)', () => {
-  const basti = scheduleEntry({ start: '08:00', end: '12:00', name: 'Schultag Basti' });
-  const emma = scheduleEntry({ start: '08:00', end: '12:45', name: 'Schultag Emma' });
-  const layout = calendarHelpers.layoutScheduleBlocks([basti, emma]);
+  const basti = scheduleEntry(/** @type {{ color?: string | undefined; name?: string | undefined; }} */ (/** @type {unknown} */ ({ start: '08:00', end: '12:00', name: 'Schultag Basti' })));
+  const emma = scheduleEntry(/** @type {{ color?: string | undefined; name?: string | undefined; }} */ (/** @type {unknown} */ ({ start: '08:00', end: '12:45', name: 'Schultag Emma' })));
+  const layout = calendarHelpers.layoutScheduleBlocks([/** @type {CalendarScheduleEntry} */ (/** @type {unknown} */ (basti)), /** @type {CalendarScheduleEntry} */ (/** @type {unknown} */ (emma))]);
   const a = layout.get(basti);
   const b = layout.get(emma);
   assert(a && b, 'beide Eintraege muessen ein Layout bekommen');
@@ -2616,27 +2650,27 @@ test('layoutScheduleBlocks: gleicher Start, unterschiedliches Ende bekommt zwei 
 });
 
 test('layoutScheduleBlocks: ein Block, der endet, wo der naechste beginnt, teilt sich eine Spalte (halboffenes Intervall)', () => {
-  const first = scheduleEntry({ start: '08:00', end: '10:00' });
-  const second = scheduleEntry({ start: '10:00', end: '12:00' });
-  const layout = calendarHelpers.layoutScheduleBlocks([first, second]);
+  const first = scheduleEntry(/** @type {{ color?: string | undefined; name?: string | undefined; }} */ (/** @type {unknown} */ ({ start: '08:00', end: '10:00' })));
+  const second = scheduleEntry(/** @type {{ color?: string | undefined; name?: string | undefined; }} */ (/** @type {unknown} */ ({ start: '10:00', end: '12:00' })));
+  const layout = calendarHelpers.layoutScheduleBlocks([/** @type {CalendarScheduleEntry} */ (/** @type {unknown} */ (first)), /** @type {CalendarScheduleEntry} */ (/** @type {unknown} */ (second))]);
   assert(layout.get(first).totalCols === 1 && layout.get(second).totalCols === 1,
     'sich beruehrende, aber nicht ueberlappende Bloecke muessen die volle Breite behalten koennen');
 });
 
 test('layoutScheduleBlocks: teilweise ueberlappende Bloecke teilen sich eine Gruppe', () => {
-  const first = scheduleEntry({ start: '08:00', end: '10:00' });
-  const second = scheduleEntry({ start: '09:00', end: '11:00' });
-  const layout = calendarHelpers.layoutScheduleBlocks([first, second]);
+  const first = scheduleEntry(/** @type {{ color?: string | undefined; name?: string | undefined; }} */ (/** @type {unknown} */ ({ start: '08:00', end: '10:00' })));
+  const second = scheduleEntry(/** @type {{ color?: string | undefined; name?: string | undefined; }} */ (/** @type {unknown} */ ({ start: '09:00', end: '11:00' })));
+  const layout = calendarHelpers.layoutScheduleBlocks([/** @type {CalendarScheduleEntry} */ (/** @type {unknown} */ (first)), /** @type {CalendarScheduleEntry} */ (/** @type {unknown} */ (second))]);
   assert(layout.get(first).totalCols === 2 && layout.get(second).totalCols === 2,
     'schon eine Stunde Ueberschneidung reicht fuer eine gemeinsame Gruppe');
   assert(layout.get(first).colIndex !== layout.get(second).colIndex);
 });
 
 test('layoutScheduleBlocks: drei gleichzeitige Schichten bekommen stabile, kollisionsfreie Plaetze', () => {
-  const a = scheduleEntry({ start: '08:00', end: '12:00' });
-  const b = scheduleEntry({ start: '08:00', end: '11:00' });
-  const c = scheduleEntry({ start: '09:00', end: '13:00' });
-  const layout = calendarHelpers.layoutScheduleBlocks([a, b, c]);
+  const a = scheduleEntry(/** @type {{ color?: string | undefined; name?: string | undefined; }} */ (/** @type {unknown} */ ({ start: '08:00', end: '12:00' })));
+  const b = scheduleEntry(/** @type {{ color?: string | undefined; name?: string | undefined; }} */ (/** @type {unknown} */ ({ start: '08:00', end: '11:00' })));
+  const c = scheduleEntry(/** @type {{ color?: string | undefined; name?: string | undefined; }} */ (/** @type {unknown} */ ({ start: '09:00', end: '13:00' })));
+  const layout = calendarHelpers.layoutScheduleBlocks([/** @type {CalendarScheduleEntry} */ (/** @type {unknown} */ (a)), /** @type {CalendarScheduleEntry} */ (/** @type {unknown} */ (b)), /** @type {CalendarScheduleEntry} */ (/** @type {unknown} */ (c))]);
   const cols = [layout.get(a).colIndex, layout.get(b).colIndex, layout.get(c).colIndex];
   assert(layout.get(a).totalCols === 3 && layout.get(b).totalCols === 3 && layout.get(c).totalCols === 3,
     `drei sich ueberlappende Eintraege muessen sich drei Spalten teilen: ${layout.get(a).totalCols}`);
@@ -2644,10 +2678,10 @@ test('layoutScheduleBlocks: drei gleichzeitige Schichten bekommen stabile, kolli
 });
 
 test('layoutScheduleBlocks: gleicher Schichttyp und gleiche Zeit bleiben zwei eigene Instanzen (Muster + Extra-Schicht, #1043)', () => {
-  const pattern = scheduleEntry({ start: '08:00', end: '12:00' });
-  const extra = scheduleEntry({ start: '08:00', end: '12:00' });
+  const pattern = scheduleEntry(/** @type {{ color?: string | undefined; name?: string | undefined; }} */ (/** @type {unknown} */ ({ start: '08:00', end: '12:00' })));
+  const extra = scheduleEntry(/** @type {{ color?: string | undefined; name?: string | undefined; }} */ (/** @type {unknown} */ ({ start: '08:00', end: '12:00' })));
   extra.source = 'extra';
-  const layout = calendarHelpers.layoutScheduleBlocks([pattern, extra]);
+  const layout = calendarHelpers.layoutScheduleBlocks([/** @type {CalendarScheduleEntry} */ (/** @type {unknown} */ (pattern)), /** @type {CalendarScheduleEntry} */ (/** @type {unknown} */ (extra))]);
   assert(layout.get(pattern) && layout.get(extra), 'beide Objekte muessen unabhaengig voneinander auffindbar sein');
   assert(layout.get(pattern).colIndex !== layout.get(extra).colIndex,
     'inhaltsgleiche Eintraege (gleicher Typ, gleiche Zeit, verschiedene Quelle) duerfen sich trotzdem nicht ueberdecken');
@@ -2658,7 +2692,7 @@ test('layoutScheduleBlocks: gleicher Schichttyp und gleiche Zeit bleiben zwei ei
 // Breite kommen aus calendar.css (`--band-lane`, `--cal-shift-band`) - das
 // Markup traegt nur die Spur, nie eine Spaltenbreite.
 test('R24 E5: renderScheduleTimeBlock zeichnet ein Band in Spur 0, ohne Spaltenbreite', () => {
-  const html = calendarHelpers.renderScheduleTimeBlock(scheduleEntry({ start: '08:00', end: '12:00' }));
+  const html = calendarHelpers.renderScheduleTimeBlock(/** @type {CalendarScheduleEntry} */ (/** @type {unknown} */ (scheduleEntry(/** @type {{ color?: string | undefined; name?: string | undefined; }} */ (/** @type {unknown} */ ({ start: '08:00', end: '12:00' }))))));
   assert(/class="schedule-time-block"/.test(html), `eigene Form, nicht .week-event/.day-event: ${html}`);
   assert(html.includes('--band-lane:0;'), `ohne Layout Spur 0: ${html}`);
   assert(!/width:|left:/.test(html), `das Band traegt keine Spaltenbreite im Markup: ${html}`);
@@ -2666,21 +2700,21 @@ test('R24 E5: renderScheduleTimeBlock zeichnet ein Band in Spur 0, ohne Spaltenb
 });
 
 test('R24 E5: ueberlappende Schichten liegen als Baender in eigenen Spuren (#1043)', () => {
-  const basti = scheduleEntry({ start: '08:00', end: '12:00' });
-  const emma = scheduleEntry({ start: '08:00', end: '12:45' });
-  const layout = calendarHelpers.layoutScheduleBlocks([basti, emma]);
-  const laneA = calendarHelpers.renderScheduleTimeBlock(basti, layout.get(basti)).match(/--band-lane:(\d+)/)?.[1];
-  const laneB = calendarHelpers.renderScheduleTimeBlock(emma, layout.get(emma)).match(/--band-lane:(\d+)/)?.[1];
+  const basti = scheduleEntry(/** @type {{ color?: string | undefined; name?: string | undefined; }} */ (/** @type {unknown} */ ({ start: '08:00', end: '12:00' })));
+  const emma = scheduleEntry(/** @type {{ color?: string | undefined; name?: string | undefined; }} */ (/** @type {unknown} */ ({ start: '08:00', end: '12:45' })));
+  const layout = calendarHelpers.layoutScheduleBlocks([/** @type {CalendarScheduleEntry} */ (/** @type {unknown} */ (basti)), /** @type {CalendarScheduleEntry} */ (/** @type {unknown} */ (emma))]);
+  const laneA = calendarHelpers.renderScheduleTimeBlock(/** @type {CalendarScheduleEntry} */ (/** @type {unknown} */ (basti)), layout.get(basti)).match(/--band-lane:(\d+)/)?.[1];
+  const laneB = calendarHelpers.renderScheduleTimeBlock(/** @type {CalendarScheduleEntry} */ (/** @type {unknown} */ (emma)), layout.get(emma)).match(/--band-lane:(\d+)/)?.[1];
   assert(laneA !== undefined && laneB !== undefined && laneA !== laneB,
     `beide Baender brauchen eine eigene Spur, sonst verdeckt eines das andere: ${laneA} vs ${laneB}`);
 });
 
 test('R24 E5: ein Termin beginnt hinter den Baendern, die er beruehrt - sonst volle Spalte', () => {
-  const basti = scheduleEntry({ start: '08:00', end: '12:00' });
-  const emma = scheduleEntry({ start: '08:00', end: '12:45' });
+  const basti = scheduleEntry(/** @type {{ color?: string | undefined; name?: string | undefined; }} */ (/** @type {unknown} */ ({ start: '08:00', end: '12:00' })));
+  const emma = scheduleEntry(/** @type {{ color?: string | undefined; name?: string | undefined; }} */ (/** @type {unknown} */ ({ start: '08:00', end: '12:45' })));
   const blocks = [basti, emma];
-  const layout = calendarHelpers.layoutScheduleBlocks(blocks);
-  const lanes = (from, to) => calendarHelpers.scheduleBandLanes({ start: from * 60, end: to * 60 }, blocks, layout);
+  const layout = calendarHelpers.layoutScheduleBlocks(/** @type {CalendarScheduleEntry[]} */ (/** @type {unknown} */ (blocks)));
+  const lanes = (from, to) => calendarHelpers.scheduleBandLanes({ start: from * 60, end: to * 60 }, /** @type {CalendarScheduleEntry[]} */ (/** @type {unknown} */ (blocks)), layout);
   assert(lanes(9, 10) === 2, `mitten in beiden Schichten: zwei Baender frei, bekommen ${lanes(9, 10)}`);
   assert(lanes(12.5, 13) === 2, `nur noch Emmas Schicht (Spur 1): zwei Spuren frei, bekommen ${lanes(12.5, 13)}`);
   assert(lanes(13, 14) === 0, `nach den Schichten die volle Spalte, bekommen ${lanes(13, 14)}`);
@@ -2688,8 +2722,8 @@ test('R24 E5: ein Termin beginnt hinter den Baendern, die er beruehrt - sonst vo
   const rules = [...eachRule(calendarCss)];
   const band = rules.find((r) => r.at.length === 0 && r.selector.trim() === '.schedule-time-block');
   assert(band && /inline-size:\s*var\(--cal-shift-band\)/.test(band.body), 'das Band ist so breit wie --cal-shift-band');
-  assert(/inset-inline-start:[^;]*var\(--band-lane/.test(band.body), 'die Spur setzt das Band nebeneinander');
-  assert(!/pointer-events:\s*none/.test(band.body), 'das Band nimmt den Tipp selbst (kein Hintergrund mehr)');
+  assert(/inset-inline-start:[^;]*var\(--band-lane/.test(/** @type {NonNullable<typeof band>} */ (band).body), 'die Spur setzt das Band nebeneinander');
+  assert(!/pointer-events:\s*none/.test(/** @type {NonNullable<typeof band>} */ (band).body), 'das Band nimmt den Tipp selbst (kein Hintergrund mehr)');
   const inset = rules.find((r) => r.at.length === 0 && r.selector.split(',').map((x) => x.trim()).includes('.week-event')
     && /--band-inset:/.test(r.body));
   assert(inset && /var\(--band-lanes,\s*0\)/.test(inset.body) && inset.selector.includes('.day-event'),
@@ -2738,7 +2772,7 @@ function withOverlappingScheduleState(extra, fn) {
   const previousWindow = globalThis.window;
   const previousState = { ...calendarHelpers.state };
   try {
-    globalThis.window = { matchMedia: () => ({ matches: false }) };
+    globalThis.window = { matchMedia: () => /** @type {MediaQueryList} */ (/** @type {unknown} */ (({ matches: false }))) };
     Object.assign(calendarHelpers.state, {
       cursor: '2026-09-07',
       today: '2026-09-07',
@@ -2752,8 +2786,8 @@ function withOverlappingScheduleState(extra, fn) {
       holidays: [],
       users: [],
       scheduleEntries: [
-        scheduleEntry({ start: '08:00', end: '12:00', name: 'Schultag Basti' }),
-        scheduleEntry({ start: '08:00', end: '12:45', name: 'Schultag Emma' }),
+        scheduleEntry(/** @type {{ color?: string | undefined; name?: string | undefined; }} */ (/** @type {unknown} */ ({ start: '08:00', end: '12:00', name: 'Schultag Basti' }))),
+        scheduleEntry(/** @type {{ color?: string | undefined; name?: string | undefined; }} */ (/** @type {unknown} */ ({ start: '08:00', end: '12:45', name: 'Schultag Emma' }))),
       ].map((entry) => ({ ...entry, date_key: '2026-09-07' })),
       ...extra,
     });
@@ -2768,7 +2802,7 @@ function withOverlappingScheduleState(extra, fn) {
 test('renderWeekView: zwei ueberlappende Schichten am selben Tag bekommen unterschiedliche left-Werte (#1045)', () => {
   withOverlappingScheduleState({}, () => {
     const container = fakeContainer();
-    calendarHelpers.renderWeekView(container);
+    calendarHelpers.renderWeekView(/** @type {HTMLElement} */ (/** @type {unknown} */ (container)));
     const lefts = scheduleBlockLefts(container.html);
     assert(lefts.length === 2, `die Wochenansicht muss beide ueberlappenden Bloecke rendern: ${lefts.length}`);
     assert(lefts[0] !== lefts[1],
@@ -2781,7 +2815,7 @@ test('R24 E5: renderWeekView reicht die Baender an den Termin weiter, der sie be
   const ev = (id, from, to) => ({ id, title: `T${id}`, start_datetime: `2026-09-07T${from}:00`, end_datetime: `2026-09-07T${to}:00`, all_day: 0, assigned_users: [] });
   withOverlappingScheduleState({ events: [ev(901, '09:00', '10:00'), ev(902, '15:00', '16:00')] }, () => {
     const container = fakeContainer();
-    calendarHelpers.renderWeekView(container);
+    calendarHelpers.renderWeekView(/** @type {HTMLElement} */ (/** @type {unknown} */ (container)));
     const block = (id) => container.html.match(new RegExp(`class="week-event" data-id="${id}"[\\s\\S]*?style="([^"]*)"`))?.[1] ?? '';
     assert(/--band-lanes:2;/.test(block(901)), `09:00 liegt in beiden Schichten: ${block(901)}`);
     assert(/left:calc\(var\(--band-inset\)/.test(block(901)), `und beginnt hinter den Baendern: ${block(901)}`);
@@ -2793,7 +2827,7 @@ test('R24 E5: renderWeekView reicht die Baender an den Termin weiter, der sie be
 test('renderDayView: zwei ueberlappende Schichten am selben Tag bekommen unterschiedliche left-Werte (#1045)', () => {
   withOverlappingScheduleState({}, () => {
     const container = fakeContainer();
-    calendarHelpers.renderDayView(container);
+    calendarHelpers.renderDayView(/** @type {HTMLElement} */ (/** @type {unknown} */ (container)));
     const lefts = scheduleBlockLefts(container.html);
     assert(lefts.length === 2, `die Tagesansicht muss beide ueberlappenden Bloecke rendern: ${lefts.length}`);
     assert(lefts[0] !== lefts[1],
@@ -2815,12 +2849,12 @@ test('Tagesansicht: laedt die sieben Folgetage mit, die die Seitenspalte zeigt',
 });
 
 test('renderDayView: die Seitenspalte zeigt Folgetage mit Eintrag als Agenda-Zeilen, nie den Tag selbst', () => {
-  const schicht = (tag, name) => ({ ...scheduleEntry({ start: '08:00', end: '12:00', name }), date_key: tag });
+  const schicht = (tag, name) => ({ ...scheduleEntry(/** @type {{ color?: string | undefined; name?: string | undefined; }} */ (/** @type {unknown} */ ({ start: '08:00', end: '12:00', name }))), date_key: tag });
   withOverlappingScheduleState({
     scheduleEntries: [schicht('2026-09-07', 'Heute'), schicht('2026-09-09', 'Uebermorgen'), schicht('2026-09-15', 'Zu weit')],
   }, () => {
     const container = fakeContainer();
-    calendarHelpers.renderDayView(container);
+    calendarHelpers.renderDayView(/** @type {HTMLElement} */ (/** @type {unknown} */ (container)));
     const [grid, rail] = container.html.split('<aside class="day-rail"');
     assert(rail, 'die Tagesansicht traegt eine Seitenspalte (.day-rail)');
     assert(/<div class="day-layout">\s*<div class="day-view">/.test(grid), 'Raster und Spalte stehen in EINER Huelle (.day-layout)');
@@ -2832,7 +2866,7 @@ test('renderDayView: die Seitenspalte zeigt Folgetage mit Eintrag als Agenda-Zei
   });
   withOverlappingScheduleState({ scheduleEntries: [] }, () => {
     const container = fakeContainer();
-    calendarHelpers.renderDayView(container);
+    calendarHelpers.renderDayView(/** @type {HTMLElement} */ (/** @type {unknown} */ (container)));
     const rail = container.html.split('<aside class="day-rail"')[1] ?? '';
     assert(/agenda-day__empty/.test(rail), 'eine leere Spanne sagt, dass sie leer ist');
     assert(!/class="agenda-day"/.test(rail));
@@ -2849,7 +2883,7 @@ test('Tagesansicht: die Seitenspalte gibt es erst ab der Split-Schwelle der Modu
   const layout = rules.find((r) => r.selector.trim() === '.day-layout' && wide(r));
   assert(/grid-template-columns:\s*minmax\(0,\s*1fr\)\s*var\(--layout-rail-min\)/.test(layout?.body ?? ''),
     'Stundenraster flexibel, Spalte auf --layout-rail-min');
-  const src = readFileSync(new URL('../public/pages/calendar.js', import.meta.url), 'utf8');
+  const src = calendarSource();
   assert(/classList\.toggle\('app-page--columns', state\.view === 'day'\)/.test(src),
     'nur die Tagesansicht macht die Seitenwurzel zum Container der Spalte');
 });
@@ -2886,7 +2920,7 @@ test('Tagesansicht: die Seitenspalte gibt es erst ab der Split-Schwelle der Modu
 // Vorher nagelte das npm-Skript `TZ=Europe/Berlin` fuer die GANZE Suite fest.
 // Der Pin trug den einen Fall, der ihn braucht, deckte aber jede kuenftige
 // Zonenabhaengigkeit der uebrigen Tests dieser Datei mit zu.
-const { setDisplayTimeZone, displayTimeZone } = await import('/utils/timezone.js');
+const { setDisplayTimeZone, displayTimeZone } = await import('/shared/timezone.js');
 
 function withDisplayTimeZone(zone, fn) {
   const zuvor = displayTimeZone();
@@ -2897,21 +2931,21 @@ function withDisplayTimeZone(zone, fn) {
 const shortOvernight = { start_datetime: '2026-06-14T22:00', end_datetime: '2026-06-15T01:30', all_day: 0 };
 
 test('isAllDayLike: 22:00 bis 01:30 am Folgetag bleibt im Zeitraster (#1313)', () => {
-  assert(isAllDayLike(shortOvernight) === false,
+  assert(isAllDayLike(/** @type {CalendarEvent} */ (/** @type {unknown} */ (shortOvernight))) === false,
     'dreieinhalb Stunden ueber Mitternacht sind kein Ganztags-Balken ueber zwei Tage');
 });
 
 test('isAllDayLike: 14:00 bis 11:00 zwei Tage spaeter (45 h) bleibt in der Ganztags-Zeile (#1313)', () => {
   const ev = { start_datetime: '2026-06-14T14:00', end_datetime: '2026-06-16T11:00', all_day: 0 };
-  assert(isAllDayLike(ev) === true,
+  assert(isAllDayLike(/** @type {CalendarEvent} */ (/** @type {unknown} */ (ev))) === true,
     'ab 24 Stunden bleibt der durchgehende Balken - die Entscheidung aus dem Faden, festgenagelt');
 });
 
 test('isAllDayLike: die 24-Stunden-Grenze von unten und von oben (#1313)', () => {
   const knappDrunter = { start_datetime: '2026-06-14T23:30', end_datetime: '2026-06-15T23:29', all_day: 0 };
   const genau        = { start_datetime: '2026-06-14T23:30', end_datetime: '2026-06-15T23:30', all_day: 0 };
-  assert(isAllDayLike(knappDrunter) === false, '23 h 59 min gehoeren ins Zeitraster');
-  assert(isAllDayLike(genau) === true, 'exakt 24 h gehoeren in die Ganztags-Zeile');
+  assert(isAllDayLike(/** @type {CalendarEvent} */ (/** @type {unknown} */ (knappDrunter))) === false, '23 h 59 min gehoeren ins Zeitraster');
+  assert(isAllDayLike(/** @type {CalendarEvent} */ (/** @type {unknown} */ (genau))) === true, 'exakt 24 h gehoeren in die Ganztags-Zeile');
 });
 
 test('isAllDayLike: die Grenze ist WANDUHRZEIT, auch in der Nacht der Zeitumstellung (#1313)', () => {
@@ -2921,16 +2955,16 @@ test('isAllDayLike: die Grenze ist WANDUHRZEIT, auch in der Nacht der Zeitumstel
   // die Wanduhr, nicht die verstrichene Zeit.
   const nacht = { start_datetime: '2026-03-28T22:00', end_datetime: '2026-03-29T01:30', all_day: 0 };
   const rundeUm = { start_datetime: '2026-03-28T23:30', end_datetime: '2026-03-29T23:30', all_day: 0 };
-  assert(isAllDayLike(nacht) === false, 'dreieinhalb Stunden bleiben dreieinhalb Stunden');
-  assert(isAllDayLike(rundeUm) === true,
+  assert(isAllDayLike(/** @type {CalendarEvent} */ (/** @type {unknown} */ (nacht))) === false, 'dreieinhalb Stunden bleiben dreieinhalb Stunden');
+  assert(isAllDayLike(/** @type {CalendarEvent} */ (/** @type {unknown} */ (rundeUm))) === true,
     '23:30 bis 23:30 sind auf der Wanduhr 24 Stunden, auch wenn nur 23 vergangen sind');
 });
 
 test('isAllDayLike: 22:00 bis exakt 00:00 bleibt eintaegig (#804 regressiert nicht)', () => {
   const ev = { start_datetime: '2026-06-14T22:00', end_datetime: '2026-06-15T00:00', all_day: 0 };
-  assert(calendarHelpers.eventEndDate(ev) === '2026-06-14', 'eventEndDate() zieht das Ende einen Tag zurueck');
-  assert(isMultiDayEvent(ev) === false, 'damit ist der Termin eintaegig');
-  assert(isAllDayLike(ev) === false, 'und bleibt im Zeitraster');
+  assert(calendarHelpers.eventEndDate(/** @type {CalendarEvent} */ (/** @type {unknown} */ (ev))) === '2026-06-14', 'eventEndDate() zieht das Ende einen Tag zurueck');
+  assert(isMultiDayEvent(/** @type {CalendarEvent} */ (/** @type {unknown} */ (ev))) === false, 'damit ist der Termin eintaegig');
+  assert(isAllDayLike(/** @type {CalendarEvent} */ (/** @type {unknown} */ (ev))) === false, 'und bleibt im Zeitraster');
 });
 
 test('isAllDayLike: ein Nacht-Termin mit EINEM UTC-Tag und ZWEI Anzeigetagen (#1313)', () => {
@@ -2945,8 +2979,8 @@ test('isAllDayLike: ein Nacht-Termin mit EINEM UTC-Tag und ZWEI Anzeigetagen (#1
     const ev = { start_datetime: '2026-06-14T20:00:00Z', end_datetime: '2026-06-14T23:30:00Z', all_day: 0 };
     assert(new Date(ev.start_datetime).toISOString().slice(0, 10) === new Date(ev.end_datetime).toISOString().slice(0, 10),
       'Vorbedingung dieses Falls: beide Zeitpunkte liegen im selben UTC-Tag');
-    assert(isMultiDayEvent(ev) === true, 'in der Anzeigezone sind es zwei Kalendertage');
-    assert(isAllDayLike(ev) === false, 'und trotzdem nur dreieinhalb Stunden - also Zeitraster');
+    assert(isMultiDayEvent(/** @type {CalendarEvent} */ (/** @type {unknown} */ (ev))) === true, 'in der Anzeigezone sind es zwei Kalendertage');
+    assert(isAllDayLike(/** @type {CalendarEvent} */ (/** @type {unknown} */ (ev))) === false, 'und trotzdem nur dreieinhalb Stunden - also Zeitraster');
   });
 });
 
@@ -2962,28 +2996,28 @@ test('die Tagesgrenze folgt der ANZEIGEZONE und verschiebt sich mit ihr (PR #132
   const { eventEndDate } = calendarHelpers;
 
   withDisplayTimeZone('Europe/Berlin', () => {
-    assert(eventEndDate(ev) === '2026-06-15', `Berlin: Endtag der 15., erhalten ${eventEndDate(ev)}`);
-    assert(isMultiDayEvent(ev) === true, 'Berlin: zwei Kalendertage');
-    assert(isAllDayLike(ev) === false, 'Berlin: dreieinhalb Stunden gehoeren ins Zeitraster');
-    assert(agendaSegmentKind(ev, '2026-06-15') === 'end', 'Berlin: der 15. ist der Endtag');
+    assert(eventEndDate(/** @type {CalendarEvent} */ (/** @type {unknown} */ (ev))) === '2026-06-15', `Berlin: Endtag der 15., erhalten ${eventEndDate(/** @type {CalendarEvent} */ (/** @type {unknown} */ (ev)))}`);
+    assert(isMultiDayEvent(/** @type {CalendarEvent} */ (/** @type {unknown} */ (ev))) === true, 'Berlin: zwei Kalendertage');
+    assert(isAllDayLike(/** @type {CalendarEvent} */ (/** @type {unknown} */ (ev))) === false, 'Berlin: dreieinhalb Stunden gehoeren ins Zeitraster');
+    assert(agendaSegmentKind(/** @type {CalendarEvent} */ (/** @type {unknown} */ (ev)), '2026-06-15') === 'end', 'Berlin: der 15. ist der Endtag');
   });
 
   withDisplayTimeZone('UTC', () => {
-    assert(eventEndDate(ev) === '2026-06-14', `UTC: Endtag der 14., erhalten ${eventEndDate(ev)}`);
-    assert(isMultiDayEvent(ev) === false, 'UTC: EIN Kalendertag - die Tagesgrenze ist mitgewandert');
-    assert(agendaSegmentKind(ev, '2026-06-14') === 'single', 'UTC: ein gewoehnlicher Termin des 14.');
+    assert(eventEndDate(/** @type {CalendarEvent} */ (/** @type {unknown} */ (ev))) === '2026-06-14', `UTC: Endtag der 14., erhalten ${eventEndDate(/** @type {CalendarEvent} */ (/** @type {unknown} */ (ev)))}`);
+    assert(isMultiDayEvent(/** @type {CalendarEvent} */ (/** @type {unknown} */ (ev))) === false, 'UTC: EIN Kalendertag - die Tagesgrenze ist mitgewandert');
+    assert(agendaSegmentKind(/** @type {CalendarEvent} */ (/** @type {unknown} */ (ev)), '2026-06-14') === 'single', 'UTC: ein gewoehnlicher Termin des 14.');
   });
 
   withDisplayTimeZone('Pacific/Kiritimati', () => {
-    assert(eventEndDate(ev) === '2026-06-15', `Kiritimati: Endtag der 15., erhalten ${eventEndDate(ev)}`);
-    assert(isMultiDayEvent(ev) === false, 'Kiritimati: EIN Kalendertag, naemlich der 15.');
-    assert(agendaSegmentKind(ev, '2026-06-15') === 'single', 'Kiritimati: ein gewoehnlicher Termin des 15.');
+    assert(eventEndDate(/** @type {CalendarEvent} */ (/** @type {unknown} */ (ev))) === '2026-06-15', `Kiritimati: Endtag der 15., erhalten ${eventEndDate(/** @type {CalendarEvent} */ (/** @type {unknown} */ (ev)))}`);
+    assert(isMultiDayEvent(/** @type {CalendarEvent} */ (/** @type {unknown} */ (ev))) === false, 'Kiritimati: EIN Kalendertag, naemlich der 15.');
+    assert(agendaSegmentKind(/** @type {CalendarEvent} */ (/** @type {unknown} */ (ev)), '2026-06-15') === 'single', 'Kiritimati: ein gewoehnlicher Termin des 15.');
   });
 });
 
 test('agendaSegmentKind: der kurze Nacht-Termin gibt unveraendert start/end aus (#1313)', () => {
-  assert(agendaSegmentKind(shortOvernight, '2026-06-14') === 'start', 'Tag 1 bleibt start');
-  assert(agendaSegmentKind(shortOvernight, '2026-06-15') === 'end',   'Tag 2 bleibt end');
+  assert(agendaSegmentKind(/** @type {CalendarEvent} */ (/** @type {unknown} */ (shortOvernight)), '2026-06-14') === 'start', 'Tag 1 bleibt start');
+  assert(agendaSegmentKind(/** @type {CalendarEvent} */ (/** @type {unknown} */ (shortOvernight)), '2026-06-15') === 'end',   'Tag 2 bleibt end');
 });
 
 // --------------------------------------------------------
@@ -3014,7 +3048,7 @@ function withOvernightState(extra, fn) {
   const previousWindow = globalThis.window;
   const previousState = { ...calendarHelpers.state };
   try {
-    globalThis.window = { matchMedia: () => ({ matches: false }) };
+    globalThis.window = { matchMedia: () => /** @type {MediaQueryList} */ (/** @type {unknown} */ (({ matches: false }))) };
     Object.assign(calendarHelpers.state, {
       cursor: '2026-06-15',
       today: '2026-06-15',
@@ -3065,7 +3099,7 @@ const { hourOffset } = calendarHelpers;
 test('renderWeekView: der kurze Nacht-Termin steht als Zeitblock in BEIDEN Spalten und in keiner Ganztags-Zelle (#1313)', () => {
   withOvernightState({ events: [overnightEvent()] }, () => {
     const container = fakeContainer();
-    calendarHelpers.renderWeekView(container);
+    calendarHelpers.renderWeekView(/** @type {HTMLElement} */ (/** @type {unknown} */ (container)));
     const html = container.html;
 
     const alldayRow = html.slice(0, html.indexOf('week-view__scroll'));
@@ -3091,7 +3125,7 @@ test('renderWeekView: der kurze Nacht-Termin steht als Zeitblock in BEIDEN Spalt
 test('renderDayView: am Starttag laeuft der Nacht-Termin von 22:00 bis Mitternacht (#1313)', () => {
   withOvernightState({ cursor: '2026-06-14', events: [overnightEvent()] }, () => {
     const container = fakeContainer();
-    calendarHelpers.renderDayView(container);
+    calendarHelpers.renderDayView(/** @type {HTMLElement} */ (/** @type {unknown} */ (container)));
     const html = container.html;
     assert(!html.includes('class="allday-event"'), 'kein Ganztags-Chip mehr in der Tagesansicht');
     const bloecke = timedBlocks(html);
@@ -3106,15 +3140,15 @@ test('renderDayView: am Starttag laeuft der Nacht-Termin von 22:00 bis Mitternac
 test('renderDayView: am zweiten Tag endet der Nacht-Termin um 01:30 (#1313)', () => {
   withOvernightState({ cursor: '2026-06-15', events: [overnightEvent(), morningEvent()] }, () => {
     const container = fakeContainer();
-    calendarHelpers.renderDayView(container);
+    calendarHelpers.renderDayView(/** @type {HTMLElement} */ (/** @type {unknown} */ (container)));
     const bloecke = timedBlocks(container.html);
     assert(bloecke.length === 2, `beide Termine gehoeren ins Raster: ${JSON.stringify(bloecke)}`);
     const nacht = bloecke.find((b) => b.id === 4131);
     const morgen = bloecke.find((b) => b.id === 4132);
     assert(nacht && morgen, 'Nacht-Termin und Fruehstueck muessen beide gerendert sein');
-    assert(nacht.top === hourOffset(0), `der Nacht-Termin beginnt um Mitternacht: ${nacht.top}`);
-    assert(nacht.height === `calc(${hourOffset(90)} - 4px)`,
-      `er endet um 01:30, nicht irgendwo im Abend: ${nacht.height}`);
+    assert(/** @type {NonNullable<typeof nacht>} */ (nacht).top === hourOffset(0), `der Nacht-Termin beginnt um Mitternacht: ${/** @type {NonNullable<typeof nacht>} */ (nacht).top}`);
+    assert(/** @type {NonNullable<typeof nacht>} */ (nacht).height === `calc(${hourOffset(90)} - 4px)`,
+      `er endet um 01:30, nicht irgendwo im Abend: ${/** @type {NonNullable<typeof nacht>} */ (nacht).height}`);
   });
 });
 
@@ -3124,7 +3158,7 @@ test('renderDayView: am zweiten Tag endet der Nacht-Termin um 01:30 (#1313)', ()
 test('renderDayView: der Nacht-Block kostet den Vormittag keine Spalte (#1313)', () => {
   withOvernightState({ cursor: '2026-06-15', events: [overnightEvent(), morningEvent()] }, () => {
     const container = fakeContainer();
-    calendarHelpers.renderDayView(container);
+    calendarHelpers.renderDayView(/** @type {HTMLElement} */ (/** @type {unknown} */ (container)));
     const bloecke = timedBlocks(container.html);
     const nacht = bloecke.find((b) => b.id === 4131);
     const morgen = bloecke.find((b) => b.id === 4132);
@@ -3132,8 +3166,8 @@ test('renderDayView: der Nacht-Block kostet den Vormittag keine Spalte (#1313)',
     // Die Spaltenkosten sind das ganze Argument der Entscheidung: weil der
     // Block um Mitternacht endet, ueberlappt er den Vormittag nicht - beide
     // Termine behalten die volle Breite (totalCols === 1).
-    assert(nacht.width === 'calc(100% - 14px)' && morgen.width === 'calc(100% - 14px)',
-      `der Nacht-Block darf die Ueberlappungs-Gruppe des Vormittags nicht aufziehen: ${nacht.width} / ${morgen.width}`);
+    assert(/** @type {NonNullable<typeof nacht>} */ (nacht).width === 'calc(100% - 14px)' && /** @type {NonNullable<typeof morgen>} */ (morgen).width === 'calc(100% - 14px)',
+      `der Nacht-Block darf die Ueberlappungs-Gruppe des Vormittags nicht aufziehen: ${/** @type {NonNullable<typeof nacht>} */ (nacht).width} / ${/** @type {NonNullable<typeof morgen>} */ (morgen).width}`);
   });
 });
 
@@ -3164,7 +3198,7 @@ test('layoutOverlaps: zwei Vorkommen derselben Serie an einem Tag bekommen eigen
     start_datetime: '2026-06-15T01:00', end_datetime: '2026-06-15T02:00',
   };
 
-  const layout = calendarHelpers.layoutOverlaps([schwanz, anruf, kopf], '2026-06-15');
+  const layout = calendarHelpers.layoutOverlaps([/** @type {CalendarEvent} */ (/** @type {unknown} */ (schwanz)), /** @type {CalendarEvent} */ (/** @type {unknown} */ (anruf)), /** @type {CalendarEvent} */ (/** @type {unknown} */ (kopf))], '2026-06-15');
 
   assert(layout.size === 3,
     'drei sichtbare Bloecke brauchen drei Plaetze - mit der Serien-id als Schluessel '
@@ -3187,7 +3221,7 @@ test('layoutOverlaps: am Starttag reicht der Nacht-Termin bis Mitternacht und te
     id: 4133, title: 'Anruf', all_day: 0, assigned_users: [],
     start_datetime: '2026-06-14T23:00', end_datetime: '2026-06-14T23:30',
   };
-  const layout = calendarHelpers.layoutOverlaps([nacht, anruf], '2026-06-14');
+  const layout = calendarHelpers.layoutOverlaps([/** @type {CalendarEvent} */ (/** @type {unknown} */ (nacht)), /** @type {CalendarEvent} */ (/** @type {unknown} */ (anruf))], '2026-06-14');
   assert(layout.get(nacht)?.totalCols === 2 && layout.get(anruf)?.totalCols === 2,
     '22:00-24:00 und 23:00-23:30 ueberlappen sich: ohne Klammerung auf den Tag bleibt die Spanne des '
     + `Nacht-Termins 22:00-22:30 und die beiden wissen nichts voneinander: `
@@ -3251,13 +3285,13 @@ test('layoutOverlaps: der Rang ist die Position in state.users, nicht ID und nic
   const geladen = [ohne, adam, mika, zora];
 
   withLaneUsers(LANE_USERS, () => {
-    laneEqual(laneSpots(calendarHelpers.layoutOverlaps(geladen, '2026-06-15'), [zora, mika, adam, ohne]),
+    laneEqual(laneSpots(calendarHelpers.layoutOverlaps(/** @type {CalendarEvent[]} */ (/** @type {unknown} */ (geladen)), '2026-06-15'), [zora, mika, adam, ohne]),
       ['0/4', '1/4', '2/4', '3/4'],
       'Zora steht in der Mitgliederliste vorn und deshalb links - nach ID oder Name staende sie hinten');
   });
   // Dieselben Termine, die Liste umgedreht: die Positionen drehen sich mit.
   withLaneUsers([...LANE_USERS].reverse(), () => {
-    laneEqual(laneSpots(calendarHelpers.layoutOverlaps(geladen, '2026-06-15'), [zora, mika, adam, ohne]),
+    laneEqual(laneSpots(calendarHelpers.layoutOverlaps(/** @type {CalendarEvent[]} */ (/** @type {unknown} */ (geladen)), '2026-06-15'), [zora, mika, adam, ohne]),
       ['2/4', '1/4', '0/4', '3/4'],
       'der Rang wird aus state.users GELESEN: wer die Liste anders reiht, reiht die Spalten');
   });
@@ -3269,7 +3303,7 @@ test('layoutOverlaps: mehrere Zugewiesene zaehlen als die erste in der Mitgliede
   const beide = laneEvent(1, '2026-06-15', '09:00', '10:00', [10, 30], { assigned_to: 10 });
   const mika = laneEvent(2, '2026-06-15', '09:00', '10:00', [20]);
   withLaneUsers(LANE_USERS, () => {
-    laneEqual(laneSpots(calendarHelpers.layoutOverlaps([mika, beide], '2026-06-15'), [beide, mika]),
+    laneEqual(laneSpots(calendarHelpers.layoutOverlaps([/** @type {CalendarEvent} */ (/** @type {unknown} */ (mika)), /** @type {CalendarEvent} */ (/** @type {unknown} */ (beide))], '2026-06-15'), [beide, mika]),
       ['0/2', '1/2']);
   });
 });
@@ -3293,7 +3327,7 @@ test('renderDayView/renderWeekView: dieselben Personen stehen an zwei Tagen an d
 
   withOvernightState({ users: LANE_USERS, events, cursor: '2026-06-15' }, () => {
     const week = fakeContainer();
-    calendarHelpers.renderWeekView(week);
+    calendarHelpers.renderWeekView(/** @type {HTMLElement} */ (/** @type {unknown} */ (week)));
     const montag = blocks(weekColumnHtml(week.html, '2026-06-15'));
     const dienstag = blocks(weekColumnHtml(week.html, '2026-06-16'));
     laneEqual(montag, {
@@ -3304,14 +3338,14 @@ test('renderDayView/renderWeekView: dieselben Personen stehen an zwei Tagen an d
     }, 'Woche, Dienstag: Zora bleibt links, obwohl Mika zuerst beginnt');
 
     const day = fakeContainer();
-    calendarHelpers.renderDayView(day);
+    calendarHelpers.renderDayView(/** @type {HTMLElement} */ (/** @type {unknown} */ (day)));
     laneEqual(blocks(day.html), {
       12: third(0, 4, 14), 13: third(1, 4, 14), 11: third(2, 4, 14), 31: 'calc(0% + 4px) | calc(100% - 14px)',
     }, 'Tag, Montag: dieselben Spalten wie in der Woche');
   });
   withOvernightState({ users: LANE_USERS, events, cursor: '2026-06-16' }, () => {
     const day = fakeContainer();
-    calendarHelpers.renderDayView(day);
+    calendarHelpers.renderDayView(/** @type {HTMLElement} */ (/** @type {unknown} */ (day)));
     laneEqual(blocks(day.html), {
       23: third(0, 4, 14), 22: third(1, 4, 14), 21: third(2, 4, 14),
     }, 'Tag, Dienstag: dieselben Spalten wie in der Woche');
@@ -3322,11 +3356,11 @@ test('layoutScheduleBlocks: Schichtplan-Bloecke bleiben nach Zeit gepackt, die P
   // Die Kette aus dem Issue, je Block eine andere Person, in der Reihenfolge
   // GEGEN die Mitgliederliste: nach Person gepackt waere sie drei breit und
   // gespiegelt.
-  const a = { ...scheduleEntry({ start: '09:00', end: '10:00' }), user_id: 10 };
-  const b = { ...scheduleEntry({ start: '09:30', end: '11:00' }), user_id: 20 };
-  const c = { ...scheduleEntry({ start: '10:30', end: '12:00' }), user_id: 30 };
+  const a = { ...scheduleEntry(/** @type {{ color?: string | undefined; name?: string | undefined; }} */ (/** @type {unknown} */ ({ start: '09:00', end: '10:00' }))), user_id: 10 };
+  const b = { ...scheduleEntry(/** @type {{ color?: string | undefined; name?: string | undefined; }} */ (/** @type {unknown} */ ({ start: '09:30', end: '11:00' }))), user_id: 20 };
+  const c = { ...scheduleEntry(/** @type {{ color?: string | undefined; name?: string | undefined; }} */ (/** @type {unknown} */ ({ start: '10:30', end: '12:00' }))), user_id: 30 };
   withLaneUsers(LANE_USERS, () => {
-    laneEqual(laneSpots(calendarHelpers.layoutScheduleBlocks([c, b, a]), [a, b, c]),
+    laneEqual(laneSpots(calendarHelpers.layoutScheduleBlocks([/** @type {CalendarScheduleEntry} */ (/** @type {unknown} */ (c)), /** @type {CalendarScheduleEntry} */ (/** @type {unknown} */ (b)), /** @type {CalendarScheduleEntry} */ (/** @type {unknown} */ (a))]), [a, b, c]),
       ['0/2', '1/2', '0/2']);
   });
 });
@@ -3384,7 +3418,7 @@ test('renderWeekView: der Zeit-Text nennt in jeder Spalte den Anteil DIESES Tage
 
   withOvernightState({ events: [overnightEvent()] }, () => {
     const container = fakeContainer();
-    calendarHelpers.renderWeekView(container);
+    calendarHelpers.renderWeekView(/** @type {HTMLElement} */ (/** @type {unknown} */ (container)));
     const tagEins = weekEventTimeTexts(weekColumnHtml(container.html, '2026-06-14'));
     const tagZwei = weekEventTimeTexts(weekColumnHtml(container.html, '2026-06-15'));
     assert(tagEins.length === 1 && tagZwei.length === 1,
@@ -3404,7 +3438,7 @@ test('renderDayView: der Zeit-Text am zweiten Tag sagt "bis", ein eintaegiger Te
 
   withOvernightState({ cursor: '2026-06-15', events: [overnightEvent(), morningEvent()] }, () => {
     const container = fakeContainer();
-    calendarHelpers.renderDayView(container);
+    calendarHelpers.renderDayView(/** @type {HTMLElement} */ (/** @type {unknown} */ (container)));
     const nachtText  = dayEventTimeText(container.html, nacht.id);
     const morgenText = dayEventTimeText(container.html, morgen.id);
     assert(nachtText === bisTagZwei,
@@ -3429,7 +3463,7 @@ function fakeAgendaContainer() {
   const list = { ...fakeDomElement(), insertAdjacentHTML: (pos, chunk) => container.insertAdjacentHTML(pos, chunk), isConnected: false };
   return {
     ...container,
-    querySelector: (sel) => (sel === '.calendar-agenda-split' ? null : sel === '#agenda-view' ? list : container.querySelector(sel)),
+    querySelector: (sel) => (sel === '.calendar-agenda-split' ? null : sel === '#agenda-view' ? list : (/** @type {(sel: string) => unknown} */ (/** @type {unknown} */ (container.querySelector)))(sel)),
     querySelectorAll: () => [],
     get html() { return container.html; },
   };
@@ -3444,7 +3478,7 @@ function renderAgendaWithDom(agenda) {
 test('Zeitraster und Agenda sagen fuer denselben Tag denselben Zeit-Text (PR #1323, Befund 1)', () => {
   withOvernightState({ cursor: '2026-06-15', events: [overnightEvent()] }, () => {
     const raster = fakeContainer();
-    calendarHelpers.renderDayView(raster);
+    calendarHelpers.renderDayView(/** @type {HTMLElement} */ (/** @type {unknown} */ (raster)));
     const agenda = fakeAgendaContainer();
     renderAgendaWithDom(agenda);
 
@@ -3528,7 +3562,7 @@ function weekBand(events, id) {
   let html = '';
   withOvernightState({ events }, () => {
     const container = fakeContainer();
-    calendarHelpers.renderWeekView(container);
+    calendarHelpers.renderWeekView(/** @type {HTMLElement} */ (/** @type {unknown} */ (container)));
     html = container.html;
   });
   const row = html.slice(html.indexOf('class="allday-row'), html.indexOf('week-view__scroll'));
@@ -3569,7 +3603,7 @@ function dayChip(events, id, day) {
   let chip;
   withOvernightState({ cursor: day, events }, () => {
     const container = fakeContainer();
-    calendarHelpers.renderDayView(container);
+    calendarHelpers.renderDayView(/** @type {HTMLElement} */ (/** @type {unknown} */ (container)));
     chip = alldayChip(container.html, id);
   });
   return chip;
@@ -3577,7 +3611,7 @@ function dayChip(events, id, day) {
 
 test('renderWeekView: ein Termin ab 24 Stunden ist EIN Band - "ab" an seiner ersten, "bis" an seiner letzten Spalte (#1350, Re-Kritik 2026-09-25)', () => {
   const ev = longTimedEvent();
-  assert(isAllDayLike(ev) === true, 'Vorbedingung: 45 Stunden stehen in der Ganztags-Zeile');
+  assert(isAllDayLike(/** @type {CalendarEvent} */ (/** @type {unknown} */ (ev))) === true, 'Vorbedingung: 45 Stunden stehen in der Ganztags-Zeile');
   const chipAm = weekChips([longTimedEvent()], ev.id);
   assertBandTime(chipAm('2026-06-14'), abZeit(ev),  'Woche, Tag 1');
   assertBandTime(chipAm('2026-06-15'), '',          'Woche, Tag 2');
@@ -3613,7 +3647,7 @@ test('Ganztags-Chip: endet der Termin exakt um Mitternacht, steht das "bis" am V
   // 14:00 am 14. bis 00:00 am 17.: eventEndDate() zieht das Ende auf den 16.,
   // der 17. zeigt den Termin gar nicht.
   const ev = longTimedEvent({ id: 4304, end_datetime: '2026-06-17T00:00' });
-  assert(calendarHelpers.eventEndDate(ev) === '2026-06-16', 'Vorbedingung: der letzte Tag ist der 16.');
+  assert(calendarHelpers.eventEndDate(/** @type {CalendarEvent} */ (/** @type {unknown} */ (ev))) === '2026-06-16', 'Vorbedingung: der letzte Tag ist der 16.');
   const chipAm = weekChips([{ ...ev }], ev.id);
   assertBandTime(chipAm('2026-06-14'), abZeit(ev),  'Woche, Starttag');
   assertBandTime(chipAm('2026-06-15'), '',          'Woche, dazwischen');
@@ -3672,7 +3706,7 @@ test('Ganztags-Chip: der Kalendername im title ist escaped (#1350)', () => {
   let html = '';
   withOvernightState({ events: [ev] }, () => {
     const container = fakeContainer();
-    calendarHelpers.renderWeekView(container);
+    calendarHelpers.renderWeekView(/** @type {HTMLElement} */ (/** @type {unknown} */ (container)));
     html = container.html;
   });
   assert(html.includes('Familie &quot;Nord&quot; &amp; Co'), 'der Kalendername muss escaped im title stehen');
@@ -3699,7 +3733,7 @@ test('Ganztags-Chip: der Titel gewinnt - die Uhrzeit steht ganz da oder gar nich
   let html = '';
   withOvernightState({ cursor: '2026-06-14', events: [ev] }, () => {
     const container = fakeContainer();
-    calendarHelpers.renderDayView(container);
+    calendarHelpers.renderDayView(/** @type {HTMLElement} */ (/** @type {unknown} */ (container)));
     html = container.html;
   });
   const label = /<span class="allday-event__label"><span>[^<]*<\/span><small class="allday-event__time">[^<]*<\/small><\/span>/.exec(html);
@@ -3712,25 +3746,25 @@ test('Ganztags-Chip: der Titel gewinnt - die Uhrzeit steht ganz da oder gar nich
   const regeln = [...eachRule(calendarCss)];
   const zeile = regeln.find((rule) => rule.selector.trim() === '.allday-event__label');
   assert(zeile, 'es braucht eine Regel fuer .allday-event__label');
-  assert(/display:\s*flex/.test(zeile.body) && /flex-wrap:\s*wrap/.test(zeile.body),
-    `die Zeile muss umbrechen, damit eine Uhrzeit, die nicht passt, als Ganzes in Zeile zwei rutscht: ${zeile.body}`);
-  assert(/(?:^|[\s;])(?:max-)?height:\s*1lh/.test(zeile.body) && /overflow:\s*hidden/.test(zeile.body),
-    `die Zeile ist genau eine Zeilenhoehe hoch und schneidet den Rest ab - Zeile zwei bleibt unsichtbar: ${zeile.body}`);
+  assert(/display:\s*flex/.test(/** @type {NonNullable<typeof zeile>} */ (zeile).body) && /flex-wrap:\s*wrap/.test(/** @type {NonNullable<typeof zeile>} */ (zeile).body),
+    `die Zeile muss umbrechen, damit eine Uhrzeit, die nicht passt, als Ganzes in Zeile zwei rutscht: ${/** @type {NonNullable<typeof zeile>} */ (zeile).body}`);
+  assert(/(?:^|[\s;])(?:max-)?height:\s*1lh/.test(/** @type {NonNullable<typeof zeile>} */ (zeile).body) && /overflow:\s*hidden/.test(/** @type {NonNullable<typeof zeile>} */ (zeile).body),
+    `die Zeile ist genau eine Zeilenhoehe hoch und schneidet den Rest ab - Zeile zwei bleibt unsichtbar: ${/** @type {NonNullable<typeof zeile>} */ (zeile).body}`);
 
   const titel = regeln.find((rule) => /\.allday-event__label\s*>\s*span:has\(\s*\+\s*\.allday-event__time\s*\)/.test(rule.selector));
   assert(titel, 'es braucht eine Regel fuer den Titel VOR der Uhrzeit');
-  assert(/flex:\s*1\s+1\s+var\(--space-\w+\)/.test(titel.body) || /flex-basis:\s*var\(--space-\w+\)/.test(titel.body),
+  assert(/flex:\s*1\s+1\s+var\(--space-\w+\)/.test(/** @type {NonNullable<typeof titel>} */ (titel).body) || /flex-basis:\s*var\(--space-\w+\)/.test(/** @type {NonNullable<typeof titel>} */ (titel).body),
     `der Titel bricht mit einer Mindestbreite aus den Tokens um (Flex-Basis), nicht mit seiner vollen Laenge - `
-    + `sie entscheidet, wann die Uhrzeit wegfaellt: ${titel.body}`);
-  assert(/max-width:\s*max-content/.test(titel.body),
-    `ein kurzer Titel klemmt die Mindestbreite auf seine eigene Breite und blockiert keine Uhrzeit, die neben ihn passt: ${titel.body}`);
+    + `sie entscheidet, wann die Uhrzeit wegfaellt: ${/** @type {NonNullable<typeof titel>} */ (titel).body}`);
+  assert(/max-width:\s*max-content/.test(/** @type {NonNullable<typeof titel>} */ (titel).body),
+    `ein kurzer Titel klemmt die Mindestbreite auf seine eigene Breite und blockiert keine Uhrzeit, die neben ihn passt: ${/** @type {NonNullable<typeof titel>} */ (titel).body}`);
 
   const zeit = regeln.find((rule) => rule.selector.trim() === '.allday-event__time');
   assert(zeit, 'es braucht eine Regel fuer .allday-event__time');
-  assert(/flex:\s*none/.test(zeit.body) || /flex-shrink:\s*0/.test(zeit.body) || /flex:\s*0\s+0\s+auto/.test(zeit.body),
-    `die Uhrzeit darf nicht schrumpfen - ganz oder gar nicht: ${zeit.body}`);
-  assert(!/text-overflow/.test(zeit.body) && !/min-width:\s*0/.test(zeit.body),
-    `die Uhrzeit wird nie gekuerzt, auch nicht per Ellipse: ${zeit.body}`);
+  assert(/flex:\s*none/.test(/** @type {NonNullable<typeof zeit>} */ (zeit).body) || /flex-shrink:\s*0/.test(/** @type {NonNullable<typeof zeit>} */ (zeit).body) || /flex:\s*0\s+0\s+auto/.test(/** @type {NonNullable<typeof zeit>} */ (zeit).body),
+    `die Uhrzeit darf nicht schrumpfen - ganz oder gar nicht: ${/** @type {NonNullable<typeof zeit>} */ (zeit).body}`);
+  assert(!/text-overflow/.test(/** @type {NonNullable<typeof zeit>} */ (zeit).body) && !/min-width:\s*0/.test(/** @type {NonNullable<typeof zeit>} */ (zeit).body),
+    `die Uhrzeit wird nie gekuerzt, auch nicht per Ellipse: ${/** @type {NonNullable<typeof zeit>} */ (zeit).body}`);
 });
 
 test('eventMapUrl: eine Kartensuche nur, wo ein Ortstext uebrig bleibt (#1110)', () => {
@@ -3775,11 +3809,11 @@ function mitFilterzustand(felder, fn) {
 function mitSpeicher(eintraege, fn) {
   const vorher = globalThis.localStorage;
   const daten = new Map(Object.entries(eintraege));
-  globalThis.localStorage = {
+  globalThis.localStorage = /** @type {Storage} */ (/** @type {unknown} */ ({
     getItem: (k) => (daten.has(k) ? daten.get(k) : null),
     setItem: (k, v) => daten.set(k, String(v)),
     removeItem: (k) => daten.delete(k),
-  };
+  }));
   try { return fn(daten); } finally { globalThis.localStorage = vorher; }
 }
 
@@ -3815,14 +3849,14 @@ test('#1064: "Nicht zugewiesen" ist ein Eintrag der Personenachse', () => {
 
 test('#1064: eine ausgeblendete Quelle fehlt in jeder Ansicht, und Quelle UND Person wirken zusammen', () => {
   const { passesSourceFilter, eventSourceKey } = calendarHelpers;
-  assert(eventSourceKey(FILTER_TERMINE[1]) === 'cal:5', 'CalDAV/Google/Apple ueber calendar_ref_id');
-  assert(eventSourceKey(FILTER_TERMINE[2]) === 'sub:7', 'ICS-Abos ueber subscription_id');
-  assert(eventSourceKey(FILTER_TERMINE[0]) === null, 'ein eigener Termin hat keine Quelle');
+  assert(eventSourceKey(/** @type {CalendarEvent | null | undefined} */ (/** @type {unknown} */ (FILTER_TERMINE[1]))) === 'cal:5', 'CalDAV/Google/Apple ueber calendar_ref_id');
+  assert(eventSourceKey(/** @type {CalendarEvent | null | undefined} */ (/** @type {unknown} */ (FILTER_TERMINE[2]))) === 'sub:7', 'ICS-Abos ueber subscription_id');
+  assert(eventSourceKey(/** @type {CalendarEvent | null | undefined} */ (/** @type {unknown} */ (FILTER_TERMINE[0]))) === null, 'ein eigener Termin hat keine Quelle');
 
   const basis = { events: FILTER_TERMINE, users: NUTZER, assignedToMe: false, layerBirthdays: true };
   mitFilterzustand({ ...basis, people: new Set(), hiddenSources: new Map([['sub:7', { name: 'Abfallkalender', color: null }]]) }, () => {
     assert(tagesIds() === '1,2,4', `das Abo ist ausgeblendet, der Rest bleibt, war ${tagesIds()}`);
-    assert(passesSourceFilter(FILTER_TERMINE[0]) === true, 'ein eigener Termin laesst sich nicht wegschalten');
+    assert(passesSourceFilter(/** @type {CalendarEvent} */ (/** @type {unknown} */ (FILTER_TERMINE[0]))) === true, 'ein eigener Termin laesst sich nicht wegschalten');
   });
   mitFilterzustand({ ...basis, people: new Set([calendarHelpers.UNASSIGNED]), hiddenSources: new Map([['sub:7', { name: '', color: null }]]) }, () => {
     assert(tagesIds() === '4', `Quelle UND Person: vom Unzugewiesenen bleibt nur, was nicht aus dem Abo kommt, war ${tagesIds()}`);
@@ -3839,7 +3873,7 @@ test('#1064: ein Termin fuer einen ausgeblendeten Kalender fehlt schon vor dem H
     id: 5, title: 'Neu im Arbeitskalender', start_datetime: `${FILTER_TAG}T12:00:00`, assigned_users: [{ id: 1 }],
     calendar_ref_id: null, source_calendar_ref_id: 5, cal_name: null, cal_color: null,
   };
-  assert(eventSourceKey(unterwegs) === 'cal:5', 'die aufgeloeste Quelle zaehlt, auch ohne calendar_ref_id');
+  assert(eventSourceKey(/** @type {CalendarEvent} */ (/** @type {unknown} */ (unterwegs))) === 'cal:5', 'die aufgeloeste Quelle zaehlt, auch ohne calendar_ref_id');
   const termine = [unterwegs, ...FILTER_TERMINE];
   const basis = { events: termine, users: NUTZER, assignedToMe: false, people: new Set(), layerBirthdays: true };
   mitFilterzustand({ ...basis, hiddenSources: new Map([['cal:5', { name: 'Arbeit', color: '#3366cc' }]]) }, () => {
@@ -3847,12 +3881,12 @@ test('#1064: ein Termin fuer einen ausgeblendeten Kalender fehlt schon vor dem H
   });
   mitFilterzustand({ ...basis, hiddenSources: new Map() }, () => {
     const arbeit = calendarSources().find((q) => q.key === 'cal:5');
-    assert(arbeit.name === 'Arbeit' && arbeit.color === '#3366cc',
+    assert(/** @type {NonNullable<typeof arbeit>} */ (arbeit).name === 'Arbeit' && /** @type {NonNullable<typeof arbeit>} */ (arbeit).color === '#3366cc',
       `Name und Farbe kommen vom synchronisierten Termin derselben Quelle, auch wenn der neue zuerst steht, war ${JSON.stringify(arbeit)}`);
   });
   mitFilterzustand({ ...basis, events: [unterwegs], hiddenSources: new Map([['cal:5', { name: 'Arbeit', color: '#3366cc' }]]) }, () => {
     const arbeit = calendarSources().find((q) => q.key === 'cal:5');
-    assert(arbeit.name === 'Arbeit', `steht nur der neue im Zeitraum, nennt der Merker den Kalender, war ${JSON.stringify(arbeit)}`);
+    assert(/** @type {NonNullable<typeof arbeit>} */ (arbeit).name === 'Arbeit', `steht nur der neue im Zeitraum, nennt der Merker den Kalender, war ${JSON.stringify(arbeit)}`);
   });
   // Codex-Review zu PR #1124: ohne Merker und ohne synchronisierten Nachbarn
   // stand der Kalender als namenloses „Kalender" im Blatt. Der Server liefert
@@ -3860,7 +3894,7 @@ test('#1064: ein Termin fuer einen ausgeblendeten Kalender fehlt schon vor dem H
   const mitQuelle = { ...unterwegs, source_calendar_name: 'Arbeit', source_calendar_color: '#3366cc' };
   mitFilterzustand({ ...basis, events: [mitQuelle], hiddenSources: new Map() }, () => {
     const arbeit = calendarSources().find((q) => q.key === 'cal:5');
-    assert(arbeit.name === 'Arbeit' && arbeit.color === '#3366cc',
+    assert(/** @type {NonNullable<typeof arbeit>} */ (arbeit).name === 'Arbeit' && /** @type {NonNullable<typeof arbeit>} */ (arbeit).color === '#3366cc',
       `ein neuer Termin allein nennt seinen Kalender, war ${JSON.stringify(arbeit)}`);
   });
 });
@@ -3871,23 +3905,23 @@ test('#1064: das Blatt kennt jede Quelle aus den Terminen und jede ausgeblendete
     const quellen = calendarSources();
     assert(quellen.map((q) => q.key).join(',') === 'sub:7,cal:5,cal:9',
       `nach Namen sortiert, die ausgeblendete ohne Termin dabei, war ${quellen.map((q) => q.key)}`);
-    assert(quellen.find((q) => q.key === 'cal:5').color === '#3366cc', 'die Farbe kommt vom Termin');
-    assert(quellen.find((q) => q.key === 'cal:9').name === 'Urlaub', 'der Name der ausgeblendeten aus dem Merker');
+    assert(/** @type {CalendarSource} */ (/** @type {unknown} */ (quellen.find((q) => q.key === 'cal:5'))).color === '#3366cc', 'die Farbe kommt vom Termin');
+    assert(/** @type {CalendarSource} */ (/** @type {unknown} */ (quellen.find((q) => q.key === 'cal:9'))).name === 'Urlaub', 'der Name der ausgeblendeten aus dem Merker');
   });
 });
 
 test('#1064: beide Filter kommen gegen den Speicher geprueft zurueck', () => {
   const { restorePeopleFilter, restoreHiddenSources, UNASSIGNED } = calendarHelpers;
   mitSpeicher({ 'yuvomi:calendar:people': JSON.stringify([1, UNASSIGNED, 99]) }, () => {
-    const set = restorePeopleFilter(NUTZER);
+    const set = restorePeopleFilter(/** @type {CalendarUser[]} */ (/** @type {unknown} */ (NUTZER)));
     assert(set.has(1) && set.has(UNASSIGNED) && !set.has(99) && set.size === 2,
       'der Eintrag ueberlebt das Laden, eine unbekannte ID nicht');
   });
   mitSpeicher({ 'yuvomi:calendar:people': JSON.stringify([1, 2, UNASSIGNED]) }, () => {
-    assert(restorePeopleFilter(NUTZER).size === 0, 'alle Personen und der Eintrag heisst alle - also kein Filter');
+    assert(restorePeopleFilter(/** @type {CalendarUser[]} */ (/** @type {unknown} */ (NUTZER))).size === 0, 'alle Personen und der Eintrag heisst alle - also kein Filter');
   });
   mitSpeicher({ 'yuvomi:calendar:people': JSON.stringify([1]) }, () => {
-    const set = restorePeopleFilter(NUTZER);
+    const set = restorePeopleFilter(/** @type {CalendarUser[]} */ (/** @type {unknown} */ (NUTZER)));
     assert(set.size === 1 && !set.has(UNASSIGNED), 'ein alter Filter bekommt den Eintrag nicht untergeschoben');
   });
   mitSpeicher({
@@ -3932,7 +3966,7 @@ test('#1064: die ausgeblendeten Quellen gehoeren dem Nutzer, nicht dem Geraet', 
   });
   // Die Funktion kann stimmen und der Aufrufer trotzdem keine ID uebergeben -
   // dann kaeme nach jedem Laden ein leerer Filter heraus, und alles oben bliebe gruen.
-  const src = readFileSync(new URL('../public/pages/calendar.js', import.meta.url), 'utf8');
+  const src = calendarSource();
   assert(/state\.hiddenSources = restoreHiddenSources\(state\.user\?\.id\);/.test(src),
     'render() liest den Merker des angemeldeten Nutzers');
 });
@@ -3969,12 +4003,12 @@ test('#1064: eine ausgeblendete Quelle zaehlt am Filterknopf als ein Filter', ()
 // calendarRepeatIconHtml-Region-Pruefung oben).
 // --------------------------------------------------------
 test('scheduleEnabled() verlangt zusaetzlich moduleAccess(\'schedule\') !== \'none\', wie wasteEnabled() es fuer waste tut', () => {
-  const src = readFileSync(new URL('../public/pages/calendar.js', import.meta.url), 'utf8');
+  const src = calendarSource();
   // Gleich, ob allein oder mit anderen Namen aus demselben Modul importiert:
   // die Regel ist "moduleAccess kommt aus /permissions.js", nicht die Schreibweise der Zeile.
   assert(/import \{[^}]*\bmoduleAccess\b[^}]*\} from '\/permissions\.js';/.test(src), 'moduleAccess muss importiert sein');
   const fnBody = src.slice(src.indexOf('function scheduleEnabled()'), src.indexOf('function wasteEnabled()'));
-  assert(/isModuleDisabled\?\.\('schedule'\)/.test(fnBody), 'die bestehende Abschaltungs-Pruefung darf nicht verschwinden');
+  assert(/isModuleDisabled\('schedule'\)/.test(fnBody), 'die bestehende Abschaltungs-Pruefung darf nicht verschwinden');
   assert(/moduleAccess\('schedule'\) !== 'none'/.test(fnBody),
     'scheduleEnabled() muss wie wasteEnabled() auch die Leserechte pruefen, nicht nur die Abschaltung - '
     + 'sonst sieht ein Mitglied ohne Schedule-Recht weiter die Ebenen-Zeile und loest bei jedem Laden ein 403 aus');
@@ -3992,7 +4026,7 @@ test('scheduleEnabled() verlangt zusaetzlich moduleAccess(\'schedule\') !== \'no
  * aufdeckte, und sie steht an ERSTER Stelle der Werkzeuggruppe - vor dem
  * Filter, hinter dem Ansichts-Segment. Geprueft wird das GERENDERTE Markup. */
 test('Kalenderkopf (D1): Suchfeld und Filter stehen in der Werkzeuggruppe hinter dem Segment, die Suche zuerst', () => {
-  const html = calendarHelpers.toolbarHtml({ filterCount: 0, scheduleWarningHtml: '' });
+  const html = calendarHelpers.toolbarHtml(/** @type {{ filterCount?: number | undefined; searchValue?: string | undefined; statusHtml?: string | undefined; }} */ (/** @type {unknown} */ ({ filterCount: 0, scheduleWarningHtml: '' })));
   const at = (needle) => html.indexOf(needle);
   const actions = at('class="page-toolbar__actions"');
   const bar = at('class="page-toolbar__bar');
@@ -4039,32 +4073,32 @@ test('Kalenderkopf (Sonde 19): die eine Zeile gilt nur, wenn Titelzeile und Mind
   const prevWindow = globalThis.window;
   const prevGcs = globalThis.getComputedStyle;
   try {
-    globalThis.window = { matchMedia: () => ({ matches: true }) };
-    globalThis.getComputedStyle = () => ({ paddingInlineStart: '32', paddingInlineEnd: '32', columnGap: '8', display: 'flex' });
+    globalThis.window = { matchMedia: () => /** @type {MediaQueryList} */ (/** @type {unknown} */ (({ matches: true }))) };
+    globalThis.getComputedStyle = () => /** @type {CSSStyleDeclaration} */ (/** @type {unknown} */ (({ paddingInlineStart: '32', paddingInlineEnd: '32', columnGap: '8', display: 'flex' })));
     // Titelzeile 656 + Mindest-Bar (280 + 8 + 152 + 8 + 40 = 488) + 4 Luecken (32) = 1176.
     // Das Suchfeld-Minimum ist seit R19 152 statt 160px (SEARCH_MIN_PX).
     const wide = make(1176);
-    calendarHelpers.syncToolbarFit(wide);
+    calendarHelpers.syncToolbarFit(/** @type {HTMLElement} */ (/** @type {unknown} */ (wide)));
     assert(wide.classes.has('cal-toolbar--one-row'), 'passt genau: eine Zeile');
     assert(!wide.classes.has('cal-toolbar--compact'), 'die volle Zeile braucht keine kompakte Form');
     // R21 S7 (D9): ein Pixel zu wenig fuer das Suchfeld - die Zeile bleibt eine,
     // kompakt: die Suche in Icon-Form (44px statt 152).
     const narrow = make(1175);
-    calendarHelpers.syncToolbarFit(narrow);
+    calendarHelpers.syncToolbarFit(/** @type {HTMLElement} */ (/** @type {unknown} */ (narrow)));
     assert(narrow.classes.has('cal-toolbar--one-row') && narrow.classes.has('cal-toolbar--compact'),
       'ein Pixel zu wenig fuer das Suchfeld: eine kompakte Zeile statt zweier (1280: 113 -> 69px)');
     // Titelzeile 656 + kompakte Bar (280 + 8 + 44 + 8 + 40 = 380) + 32 = 1068.
     const compactFit = make(1068);
-    calendarHelpers.syncToolbarFit(compactFit);
+    calendarHelpers.syncToolbarFit(/** @type {HTMLElement} */ (/** @type {unknown} */ (compactFit)));
     assert(compactFit.classes.has('cal-toolbar--compact'), 'passt kompakt genau: eine Zeile');
     const tooNarrow = make(1067);
-    calendarHelpers.syncToolbarFit(tooNarrow);
+    calendarHelpers.syncToolbarFit(/** @type {HTMLElement} */ (/** @type {unknown} */ (tooNarrow)));
     assert(!tooNarrow.classes.has('cal-toolbar--one-row') && !tooNarrow.classes.has('cal-toolbar--compact'),
       'auch kompakt ein Pixel zu wenig: die Bar-Zeile steht als eigene Zeile');
-    globalThis.window = { matchMedia: () => ({ matches: false }) };
+    globalThis.window = { matchMedia: () => /** @type {MediaQueryList} */ (/** @type {unknown} */ (({ matches: false }))) };
     const phone = make(5000);
     phone.classes.add('cal-toolbar--one-row');
-    calendarHelpers.syncToolbarFit(phone);
+    calendarHelpers.syncToolbarFit(/** @type {HTMLElement} */ (/** @type {unknown} */ (phone)));
     assert(!phone.classes.has('cal-toolbar--one-row'), 'unter 1024px gibt es die eine Zeile nicht');
     assert(!phone.classes.has('cal-toolbar--compact'));
   } finally {
@@ -4118,14 +4152,14 @@ test('Kalenderkopf: eingeklappt klappt die Titelzeile ganz ein (Titel geclippt, 
   const title = rules.find((r) => r.selector.split(',').map((x) => x.trim())
     .includes('.page-toolbar--period.page-toolbar--capped.is-collapsed > .page-toolbar__title'));
   assert(title, 'keine geteilte Regel fuer den eingeklappten Titel eines Zeitraum-Kopfs');
-  assert(/position:\s*absolute/.test(title.body) && /clip-path:\s*inset\(50%\)/.test(title.body),
+  assert(/position:\s*absolute/.test(/** @type {NonNullable<typeof title>} */ (title).body) && /clip-path:\s*inset\(50%\)/.test(/** @type {NonNullable<typeof title>} */ (title).body),
     'der eingeklappte Titel muss aus dem Fluss (position: absolute) und geclippt sein - '
     + 'display: none nimmt der Seite ihre Ueberschrift');
-  assert(!/display:\s*none/.test(title.body), 'das <h1> darf nicht per display: none verschwinden');
+  assert(!/display:\s*none/.test(/** @type {NonNullable<typeof title>} */ (title).body), 'das <h1> darf nicht per display: none verschwinden');
   const seal = rules.find((r) => r.selector.trim()
     === '.page-toolbar--period.page-toolbar--capped.is-collapsed > .module-seal--head');
   assert(seal && /display:\s*none/.test(seal.body), 'das Absender-Siegel muss mit dem Titel einklappen');
-  const src = readFileSync(new URL('../public/pages/calendar.js', import.meta.url), 'utf8');
+  const src = calendarSource();
   assert(/<div class="page-toolbar[^"]*\bpage-toolbar--period\b[^"]*\bcal-toolbar\b[^"]*" id="cal-toolbar">/.test(src),
     'der Kalenderkopf muss `page-toolbar--period` tragen, sonst klappt sein Titel nicht ganz ein');
 });
@@ -4136,8 +4170,8 @@ test('Kalenderkopf: eingeklappt klappt die Titelzeile ganz ein (Titel geclippt, 
 test('Zeitraum-Label: Basis 0 statt Textbreite, damit die Pfeile nicht springen', () => {
   const label = [...eachRule(calendarCss)].find((r) => r.selector.trim() === '.cal-toolbar__label');
   assert(label, '.cal-toolbar__label fehlt');
-  assert(/flex:\s*1 1 0(?:px|%)?\s*(;|$)/.test(label.body),
-    `das Label muss flex: 1 1 0 tragen (feste Breite aus dem Rest der Zeile), hat: ${label.body.match(/flex:[^;]+/)?.[0]}`);
+  assert(/flex:\s*1 1 0(?:px|%)?\s*(;|$)/.test(/** @type {NonNullable<typeof label>} */ (label).body),
+    `das Label muss flex: 1 1 0 tragen (feste Breite aus dem Rest der Zeile), hat: ${/** @type {NonNullable<typeof label>} */ (label).body.match(/flex:[^;]+/)?.[0]}`);
 });
 
 /* DIE STUNDENLEISTE PASST IN 44px. „12:00 PM" braucht ~50px; im
@@ -4151,7 +4185,7 @@ test('Stundenleiste: volle Stunden, im 12-Stunden-Format ohne „:00"', () => {
   assert(calendarHelpers.compactHourLabel('08:00') === '08:00', '24-Stunden-Schreibweise bleibt unveraendert');
   assert(calendarHelpers.compactHourLabel('08.00') === '08.00', 'die Locale-Schreibweise (id) bleibt unveraendert');
   // Und die Stundenleiste benutzt sie - in Woche UND Tag.
-  const src = readFileSync(new URL('../public/pages/calendar.js', import.meta.url), 'utf8');
+  const src = calendarSource();
   // Die Achse baut das geteilte Zeitraster (utils/time-grid.js) aus genau dieser Beschriftung.
   const uses = src.match(/timeGridHoursHtml\(hourGutterLabel\)/g) ?? [];
   assert(uses.length === 2, `Woche und Tag muessen hourGutterLabel verwenden, gefunden: ${uses.length}`);
@@ -4185,8 +4219,8 @@ test('Zeitraum-Wisch: Schwelle, Richtungssperre, Systemrand und RTL', () => {
 test('Zeitraum-Wisch: ein zweiter Finger mitten im Wisch setzt den Inhalt zurueck', () => {
   const zuvor = { window: globalThis.window, document: globalThis.document };
   try {
-    globalThis.window = { matchMedia: () => ({ matches: false }), innerWidth: 375 };
-    globalThis.document = { getElementById: () => null, documentElement: { dir: '' } };
+    globalThis.window = { matchMedia: () => /** @type {MediaQueryList} */ (/** @type {unknown} */ (({ matches: false }))), innerWidth: 375 };
+    globalThis.document = /** @type {Document} */ (/** @type {unknown} */ ({ getElementById: () => null, documentElement: /** @type {HTMLElement} */ (/** @type {unknown} */ ({ dir: '' })) }));
     const handlers = {};
     const child = { style: {}, isConnected: true, classList: { add() {}, remove() {} } };
     const surface = {
@@ -4196,7 +4230,7 @@ test('Zeitraum-Wisch: ein zweiter Finger mitten im Wisch setzt den Inhalt zuruec
       closest: () => null,
     };
     let steps = 0;
-    periodSwipe.wirePeriodSwipe(surface, { enabled: () => true, onStep: () => { steps++; } });
+    periodSwipe.wirePeriodSwipe(/** @type {HTMLElement} */ (/** @type {unknown} */ (surface)), { enabled: () => true, onStep: () => { steps++; } });
     const target = { closest: () => null };
     const at = (x, y) => ({ clientX: x, clientY: y });
 
@@ -4224,8 +4258,8 @@ await test('Zeitraum-Wisch: waehrend ein Schritt laedt, beginnt keine zweite Ges
   const same = (a, b, msg) => assert(JSON.stringify(a) === JSON.stringify(b), `${msg} - ist ${JSON.stringify(a)}`);
   const zuvor = { window: globalThis.window, document: globalThis.document };
   try {
-    globalThis.window = { matchMedia: () => ({ matches: false }), innerWidth: 375 };
-    globalThis.document = { getElementById: () => null, documentElement: { dir: '' } };
+    globalThis.window = { matchMedia: () => /** @type {MediaQueryList} */ (/** @type {unknown} */ (({ matches: false }))), innerWidth: 375 };
+    globalThis.document = /** @type {Document} */ (/** @type {unknown} */ ({ getElementById: () => null, documentElement: /** @type {HTMLElement} */ (/** @type {unknown} */ ({ dir: '' })) }));
     const handlers = {};
     const child = { style: {}, isConnected: true, classList: { add() {}, remove() {} } };
     const surface = {
@@ -4236,7 +4270,7 @@ await test('Zeitraum-Wisch: waehrend ein Schritt laedt, beginnt keine zweite Ges
     };
     const steps = [];
     let release = null;
-    periodSwipe.wirePeriodSwipe(surface, {
+    periodSwipe.wirePeriodSwipe(/** @type {HTMLElement} */ (/** @type {unknown} */ (surface)), {
       enabled: () => true,
       onStep: (step) => { steps.push(step); return new Promise((resolve) => { release = resolve; }); },
     });
@@ -4274,7 +4308,7 @@ await test('Zeitraum-Wisch: waehrend ein Schritt laedt, beginnt keine zweite Ges
     const handlers2 = {};
     const surface2 = { ...surface, addEventListener: (type, fn) => { handlers2[type] = fn; } };
     let calls = 0;
-    periodSwipe.wirePeriodSwipe(surface2, {
+    periodSwipe.wirePeriodSwipe(/** @type {HTMLElement} */ (/** @type {unknown} */ (surface2)), {
       enabled: () => true,
       onStep: async () => { calls++; if (fail) throw new Error('offline'); },
     });
@@ -4321,7 +4355,7 @@ function withMonthState(extra, fn) {
 test('Monatsraster ist EIN ARIA-Grid mit EINEM Tab-Stopp: grid > row > gridcell, roving tabindex', () => {
   withMonthState({}, () => {
     const container = fakeContainer();
-    calendarHelpers.renderMonthView(container);
+    calendarHelpers.renderMonthView(/** @type {HTMLElement} */ (/** @type {unknown} */ (container)));
     const html = container.html;
     assert(/class="month-view[^"]*"[^>]*role="grid"/.test(html), 'die Monatsflaeche traegt kein role="grid"');
     assert(/role="grid" aria-labelledby="cal-label"/.test(html), 'das Grid muss nach dem Zeitraum-Label heissen');
@@ -4347,16 +4381,16 @@ test('Monatszelle: Auswahl im Telefon-Monat ist aria-selected, nicht aria-presse
     assert(/aria-selected="false"/.test(other) && /tabindex="-1"/.test(other), 'ein anderer Tag: nicht gewaehlt, kein Tab-Stopp');
     const desk = calendarHelpers.renderMonthDay('2026-09-24', true, { focusable: true });
     assert(!/aria-selected|aria-pressed/.test(desk), 'am Desktop oeffnet die Zelle den Tag - dort gibt es keine Auswahl');
-    const src = readFileSync(new URL('../public/pages/calendar.js', import.meta.url), 'utf8');
-    const sel = src.slice(src.indexOf('function selectMonthDay('), src.indexOf('let _monthFocusDate'));
+    const src = calendarSource();
+    const sel = src.slice(src.indexOf('function selectMonthDay('), src.indexOf('function wireMonthGridKeys('));
     assert(/aria-selected/.test(sel) && !/aria-pressed/.test(sel), 'selectMonthDay() muss aria-selected nachziehen');
   });
 });
 
 test('Monatszelle: der Name nennt Wochentag, heute, Anzahl und die ersten drei Titel', () => {
   const label = calendarHelpers.monthDayAriaLabel('2026-09-24', 5, [
-    { title: 'Zahnarzt' }, { title: 'Training', recurrence_rule: 'FREQ=WEEKLY' },
-  ], { tasks: [{ title: 'Steuer' }, { title: 'Muell' }], others: ['Feiertag'], isToday: true });
+    /** @type {CalendarEvent} */ (/** @type {unknown} */ ({ title: 'Zahnarzt' })), /** @type {CalendarEvent} */ (/** @type {unknown} */ ({ title: 'Training', recurrence_rule: 'FREQ=WEEKLY' })),
+  ], { tasks: [/** @type {CalendarTask} */ (/** @type {unknown} */ ({ title: 'Steuer' })), /** @type {CalendarTask} */ (/** @type {unknown} */ ({ title: 'Muell' }))], others: ['Feiertag'], isToday: true });
   assert(label.startsWith('calendar.dayLongThursday, '), `der Wochentag fehlt vorn: ${label}`);
   assert(label.includes(', calendar.today, '), `„heute" fehlt: ${label}`);
   // „5 Eintraege" mit drei Titeln nennt den Rest als Zahl (Re-Kritik
@@ -4414,13 +4448,15 @@ test('Woche und Tag: jeder Terminblock ist ein Knopf mit Namen wie die Agenda-Ze
 test('Woche: der Tageskopf ist ein Knopf in den Tag; Enter oeffnet Termin, Aufgabe und Tag', () => {
   withOvernightState({}, () => {
     const container = fakeContainer();
-    calendarHelpers.renderWeekView(container);
+    calendarHelpers.renderWeekView(/** @type {HTMLElement} */ (/** @type {unknown} */ (container)));
     const headers = [...container.html.matchAll(/class="week-view__day-header" data-date="[^"]+" role="button" tabindex="0"\s+aria-label="calendar\.monthOpenDay/g)];
     assert(headers.length === 7, `alle sieben Tageskoepfe muessen benannte Knoepfe sein, gefunden ${headers.length}`);
   });
-  const src = readFileSync(new URL('../public/pages/calendar.js', import.meta.url), 'utf8');
+  const src = calendarSource();
   for (const [name, from, to] of [['Woche', 'function renderWeekView(', 'function chronological('], ['Tag', 'function renderDayView(', 'function renderDayEvent(']]) {
-    const body = src.slice(src.indexOf(from), src.indexOf(to));
+    // renderWeekView stands alone in views/week.ts; chronological() moved to time-text.ts.
+    const text = name === 'Woche' ? calendarSource('views/week.ts') : src;
+    const body = text.slice(text.indexOf(from), text.indexOf(to));
     assert(/addEventListener\('keydown', handleGridKeydown\)/.test(body), `${name}: Enter/Leertaste ist nicht verdrahtet`);
   }
   const handler = src.slice(src.indexOf('function handleGridKeydown('), src.indexOf('function scrollToHour('));
@@ -4439,19 +4475,19 @@ test('Woche und Tag: Tab laeuft in Uhrzeit-Reihenfolge, Schichten und Termine ge
   const late = { ...morningEvent(), id: 4140, title: 'Spaet', start_datetime: '2026-06-15T18:00', end_datetime: '2026-06-15T19:00' };
   withOvernightState({ events: [late, morningEvent()] }, () => {
     const container = fakeContainer();
-    calendarHelpers.renderDayView(container);
+    calendarHelpers.renderDayView(/** @type {HTMLElement} */ (/** @type {unknown} */ (container)));
     const ids = timedBlocks(container.html).map((b) => b.id);
     assert(JSON.stringify(ids) === JSON.stringify([4132, 4140]), `der fruehe Termin muss zuerst im DOM stehen: ${ids.join(', ')}`);
   });
 });
 
 test('Aufgabe im Kalender: der Name nennt die Prioritaet und die Uhrzeit, nicht nur den Titel', () => {
-  const label = calendarHelpers.taskChipAriaLabel({ title: 'Steuer', priority: 'urgent', due_time: '14:30:00' });
+  const label = calendarHelpers.taskChipAriaLabel(/** @type {CalendarTask} */ (/** @type {unknown} */ ({ title: 'Steuer', priority: 'urgent', due_time: '14:30:00' })));
   assert(label.includes('tasks.priorityLabel: tasks.priorityUrgent'), `die Prioritaet fehlt im Namen: ${label}`);
   assert(/14:30/.test(label), `die Uhrzeit fehlt im Namen: ${label}`);
-  const none = calendarHelpers.taskChipAriaLabel({ title: 'Steuer', priority: 'none' });
+  const none = calendarHelpers.taskChipAriaLabel(/** @type {CalendarTask} */ (/** @type {unknown} */ ({ title: 'Steuer', priority: 'none' })));
   assert(!/priority/.test(none), `„ohne Prioritaet" sagt nichts, wie der Punkt: ${none}`);
-  const html = calendarHelpers.renderTaskChip({ id: 1, title: 'Steuer', priority: 'high' });
+  const html = calendarHelpers.renderTaskChip(/** @type {CalendarTask} */ (/** @type {unknown} */ ({ id: 1, title: 'Steuer', priority: 'high' })));
   assert(/aria-label="calendar\.taskChipAriaLabel\{[^"]*\}, tasks\.priorityLabel: tasks\.priorityHigh"/.test(html),
     `der gerenderte Chip traegt die Prioritaet nicht im aria-label: ${html.slice(0, 200)}`);
 });
@@ -4468,12 +4504,12 @@ test('Aufgabe im Kalender: die Uhrzeit am Chip folgt dem Zeitformat (#2018)', ()
   try {
     const task = { id: 1, title: 'Steuer', priority: 'high', due_time: '14:30:00' };
     for (const opts of [{}, { interactive: false, icon: false }]) {
-      const html = calendarHelpers.renderTaskChip(task, opts);
+      const html = calendarHelpers.renderTaskChip(/** @type {CalendarTask} */ (/** @type {unknown} */ (task)), opts);
       assert(!html.includes('14:30'), `der Chip zeigt die Rohzeit statt des Zeitformats: ${html}`);
       assert(/title="Steuer · 2:30 PM"/.test(html), `der Tooltip nennt die Zeit nicht im Zeitformat: ${html}`);
       assert(/<span>Steuer · 2:30 PM<\/span>/.test(html), `der Chiptext nennt die Zeit nicht im Zeitformat: ${html}`);
     }
-    assert(calendarHelpers.taskChipAriaLabel(task).endsWith(', 2:30 PM'), 'der gesprochene Name nennt dieselbe Zeit');
+    assert(calendarHelpers.taskChipAriaLabel(/** @type {CalendarTask} */ (/** @type {unknown} */ (task))).endsWith(', 2:30 PM'), 'der gesprochene Name nennt dieselbe Zeit');
   } finally {
     delete globalThis.__formatTime;
   }
@@ -4508,7 +4544,7 @@ test('Kuerzel: t, j/k und m/w/d/a gelten nur auf /calendar und gehen an die Seit
   assert(dispatch.indexOf("_pendingKey === 'g'") < dispatch.indexOf('shortcutApplies(s)'), 'der g-Akkord muss vor den Einzeltasten stehen');
   const help = router.slice(router.indexOf('function showHelpModal('));
   assert(/SHORTCUTS\.filter\(\(s\) => shortcutApplies\(s\)\)/.test(help), 'die Hilfe zeigt Kuerzel, die hier nichts tun');
-  const cal = readFileSync(new URL('../public/pages/calendar.js', import.meta.url), 'utf8');
+  const cal = calendarSource();
   assert(/addEventListener\?\.\('yuvomi:calendar-command', onCalendarCommand\)/.test(cal), 'die Seite hoert die Kuerzel nicht');
 });
 
@@ -4551,8 +4587,8 @@ test('Kuerzel: ein keydown ohne key (Autofill) wirft nicht und loest nichts aus'
  * neu - also muss selectMonthDay() den einen Tab-Stopp selbst mitnehmen, sonst
  * landet Tab von aussen auf dem alten Tag und die Pfeile starten dort. */
 test('Telefon-Monat: der Tipp auf einen Tag nimmt den Tab-Stopp mit', () => {
-  const src = readFileSync(new URL('../public/pages/calendar.js', import.meta.url), 'utf8');
-  const sel = src.slice(src.indexOf('function selectMonthDay('), src.indexOf('let _monthFocusDate'));
+  const src = calendarSource();
+  const sel = src.slice(src.indexOf('function selectMonthDay('), src.indexOf('function wireMonthGridKeys('));
   assert(/cell\.tabIndex\s*=\s*selected\s*\?\s*0\s*:\s*-1/.test(sel),
     'selectMonthDay() muss tabindex 0 auf den gewaehlten Tag und -1 auf alle anderen setzen');
   assert(!/\.focus\(/.test(sel), 'ein Tipp darf den Fokus nicht verschieben');
@@ -4565,9 +4601,9 @@ const importListeners = await (async () => {
   const zuvor = { window: globalThis.window, document: globalThis.document };
   const angehaengt = [];
   try {
-    globalThis.document = { addEventListener: (type) => angehaengt.push(`document:${type}`) };
-    globalThis.window = { matchMedia: () => ({ matches: false, addEventListener: (type) => angehaengt.push(`matchMedia:${type}`) }) };
-    await import(`../public/pages/calendar.js?import-probe=${Date.now()}`);
+    globalThis.document = /** @type {Document} */ (/** @type {unknown} */ ({ addEventListener: (type) => angehaengt.push(`document:${type}`) }));
+    globalThis.window = { matchMedia: () => /** @type {MediaQueryList} */ (/** @type {unknown} */ (({ matches: false, addEventListener: (type) => angehaengt.push(`matchMedia:${type}`) }))) };
+    await import(`../public/pages/calendar/index.ts?import-probe=${Date.now()}`);
   } finally {
     globalThis.window = zuvor.window;
     globalThis.document = zuvor.document;
@@ -4576,18 +4612,18 @@ const importListeners = await (async () => {
 })();
 test('Kalender-Seite: der Import haengt keine Listener an', () => {
   assert(importListeners.length === 0, `der Import haengt an: ${importListeners.join(', ')}`);
-  const src = readFileSync(new URL('../public/pages/calendar.js', import.meta.url), 'utf8');
+  const src = calendarSource();
   const page = src.slice(src.indexOf('export async function render('), src.indexOf('// Lade-Skeleton sofort'));
   assert(/bindPageListeners\(\)/.test(page), 'render() muss die Listener der Seite anhaengen');
 });
 
 test('Telefon-Monat: die Auswahl wird angesagt - aus einer Live-Region, die den Neuaufbau ueberlebt', () => {
-  const src = readFileSync(new URL('../public/pages/calendar.js', import.meta.url), 'utf8');
+  const src = calendarSource();
   const page = src.slice(src.indexOf('export async function render('), src.indexOf('// Lade-Skeleton sofort'));
   assert(/id="cal-live"[^>]*aria-live="polite"/.test(page), 'die Seite hat keine polite Live-Region');
   assert(page.indexOf('id="cal-live"') < page.indexOf('id="cal-body"') || !/id="cal-body"[\s\S]*id="cal-live"/.test(page),
     'die Live-Region muss AUSSERHALB von #cal-body stehen, sonst entsteht sie mit ihrem Inhalt');
-  const sel = src.slice(src.indexOf('function selectMonthDay('), src.indexOf('let _monthFocusDate'));
+  const sel = src.slice(src.indexOf('function selectMonthDay('), src.indexOf('function wireMonthGridKeys('));
   assert(/announceMonthDay\(date\)/.test(sel), 'die Auswahl eines Tages wird nicht angesagt');
   const view = src.slice(src.indexOf('function renderView('), src.indexOf('function syncHeadToScrollport('));
   assert(!/announceMonthDay/.test(view), 'renderView() darf nicht ansagen - sonst redet jeder Filterwechsel');
@@ -4604,8 +4640,8 @@ test('Aufgaben-Chip: Trefferflaeche in der Liste auf --target-base, im Ganztags-
   // Seit 2026-09-24 duerfen sich die Dehnungen zweier Aufgaben ueberlappen
   // (8px Zeilenabstand statt 20-24px) - aber nur UNTER den Chips: die sichtbare
   // Bar trifft immer sich selbst.
-  assert(/row-gap:\s*var\(--space-2\)/.test(list.body), 'der Zeilenabstand der Aufgaben ist wieder die doppelte Dehnung (48px-Takt)');
-  assert(/isolation:\s*isolate/.test(list.body) && /z-index:\s*-1/.test(before.body),
+  assert(/row-gap:\s*var\(--space-2\)/.test(/** @type {NonNullable<typeof list>} */ (list).body), 'der Zeilenabstand der Aufgaben ist wieder die doppelte Dehnung (48px-Takt)');
+  assert(/isolation:\s*isolate/.test(/** @type {NonNullable<typeof list>} */ (list).body) && /z-index:\s*-1/.test(/** @type {NonNullable<typeof before>} */ (before).body),
     'ueberlappende Dehnungen muessen unter den Chips liegen, sonst trifft ein Tipp auf die untere Bar die obere Aufgabe');
   const chip = rules.find((r) => r.selector.trim() === '.agenda-tasks .cal-task-chip');
   assert(chip && /overflow:\s*visible/.test(chip.body), 'der Chip schneidet sein eigenes ::before ab (overflow)');
@@ -4656,7 +4692,7 @@ test('Zeitformat: Raster, Liste, gesprochener Name und Schicht gehen durch dense
       assert(markup.includes(esc(`Zahnarzt, ${range} Uhr`)),
         `${view}: der gesprochene Name nennt die Zeit in der Listenfassung - ein Termin klingt ueberall gleich`);
     }
-    const shift = calendarHelpers.scheduleTimeLabel({ start_time: '22:00', end_time: '06:00' });
+    const shift = calendarHelpers.scheduleTimeLabel(/** @type {CalendarShiftType} */ (/** @type {unknown} */ ({ start_time: '22:00', end_time: '06:00' })));
     assert(shift === 'calendar.dayRangeLabel{"from":"22:00","to":"06:00"} Uhr +1',
       `die Schichtspanne geht durch formatTime() (12 Stunden!) und denselben Trenner: ${shift}`);
   } finally {
@@ -4665,8 +4701,8 @@ test('Zeitformat: Raster, Liste, gesprochener Name und Schicht gehen durch dense
 });
 
 test('calendar.js enthaelt keinen Gedankenstrich - weder im UI-Text noch im Kommentar', () => {
-  const src = readFileSync(new URL('../public/pages/calendar.js', import.meta.url), 'utf8');
-  const hits = src.split('\n').map((line, i) => [i + 1, line]).filter(([, line]) => /[\u2013\u2014]/.test(line));
+  const src = calendarSource();
+  const hits = src.split('\n').map((line, i) => [i + 1, line]).filter(([, line]) => /[\u2013\u2014]/.test(/** @type {string} */ (/** @type {unknown} */ (line))));
   assert(hits.length === 0,
     `Projektregel: "-" statt Em-/En-Dash (CLAUDE.md). Fundstellen: ${hits.map(([n]) => n).join(', ')}`);
   for (const file of readdirSync(new URL('../public/locales/', import.meta.url)).filter((n) => n.endsWith('.json'))) {
@@ -4694,7 +4730,7 @@ test('Blockgrammatik: eine Kante, ein Ink-Rezept, Titel oben, Glyphen in der Tin
   assert(!/(?:^|;)\s*border:/.test(body('.week-event') + body('.allday-event')),
     'Woche und Ganztag tragen wieder einen Rahmen, den Monat und Tag nicht haben');
   assert(!rules.some((r) => /day-event__spine/.test(r.selector)), 'das zweite Kanten-Element des Tags ist zurueck');
-  assert(!/day-event__spine/.test(readFileSync(new URL('../public/pages/calendar.js', import.meta.url), 'utf8')),
+  assert(!/day-event__spine/.test(calendarSource()),
     'renderDayEvent zeichnet wieder ein eigenes Spine-Element');
   assert(/align-items:\s*flex-start/.test(body('.day-event')), 'der Tagesblock zentriert seinen Titel wieder senkrecht');
   assert(!rules.some((r) => /event-icon/.test(r.selector) && /(?:^|;)\s*color:\s*var\(--ev-color\)/.test(r.body)),
@@ -4731,8 +4767,8 @@ test('Blockgrammatik: die Zugewiesenen stehen in der Zeitzeile, nie in der Titel
   const rule = [...eachRule(calendarCss)].find((r) => r.selector.trim() === '.week-event__time');
   assert(rule && /display:\s*flex/.test(rule.body) && /flex-wrap:\s*wrap/.test(rule.body),
     `die Zeitzeile muss umbrechen: ${rule?.body}`);
-  assert(/(?:^|[\s;])height:\s*1lh/.test(rule.body) && /overflow:\s*hidden/.test(rule.body),
-    `die Zeitzeile ist eine Zeilenhoehe hoch und schneidet Zeile zwei ab: ${rule.body}`);
+  assert(/(?:^|[\s;])height:\s*1lh/.test(/** @type {NonNullable<typeof rule>} */ (rule).body) && /overflow:\s*hidden/.test(/** @type {NonNullable<typeof rule>} */ (rule).body),
+    `die Zeitzeile ist eine Zeilenhoehe hoch und schneidet Zeile zwei ab: ${/** @type {NonNullable<typeof rule>} */ (rule).body}`);
 });
 
 test('Ganztags-Chip: die Zugewiesenen erscheinen nur neben dem GANZEN Label (Re-Kritik 2026-09-25)', () => {
@@ -4740,7 +4776,7 @@ test('Ganztags-Chip: die Zugewiesenen erscheinen nur neben dem GANZEN Label (Re-
   let html = '';
   withOvernightState({ cursor: '2026-06-14', events: [ev] }, () => {
     const container = fakeContainer();
-    calendarHelpers.renderDayView(container);
+    calendarHelpers.renderDayView(/** @type {HTMLElement} */ (/** @type {unknown} */ (container)));
     html = container.html;
   });
   assert(/<span class="allday-event__line"><span class="allday-event__label">[\s\S]*?<\/span><span class="cal-chip__assigned">/.test(html),
@@ -4753,12 +4789,12 @@ test('Ganztags-Chip: die Zugewiesenen erscheinen nur neben dem GANZEN Label (Re-
   // hypothetische Groesse null, der Stack passte immer daneben und naehme dem
   // Titel wieder den Platz.
   const label = regeln.find((r) => r.selector.trim() === '.allday-event__label');
-  assert(/flex:\s*0\s+1\s+auto/.test(label.body), `das Label bricht mit seiner vollen Breite um: ${label.body}`);
+  assert(/flex:\s*0\s+1\s+auto/.test(/** @type {NonNullable<typeof label>} */ (label).body), `das Label bricht mit seiner vollen Breite um: ${/** @type {NonNullable<typeof label>} */ (label).body}`);
 });
 
 test('Ganztags-Beschriftung bricht um, statt aus der 44px-Spalte zu ragen', () => {
   const label = [...eachRule(calendarCss)].find((r) => r.selector.trim() === '.calendar-all-day-label');
-  assert(/overflow-wrap:\s*anywhere/.test(label.body), 'ein Wort ohne Bruchstelle ragt wieder aus der Spalte');
+  assert(/overflow-wrap:\s*anywhere/.test(/** @type {NonNullable<typeof label>} */ (label).body), 'ein Wort ohne Bruchstelle ragt wieder aus der Spalte');
   const de = JSON.parse(readFileSync(new URL('../public/locales/de.json', import.meta.url), 'utf8')).calendar.allDayShort;
   assert(de.includes('\u00ad'), `„ganztg." war 42,5px breit in 44px - das deutsche Wort braucht eine Trennstelle: ${de}`);
 });
@@ -4817,7 +4853,7 @@ test('Termin-Dialog: die Felder stehen nach Haeufigkeit, Seltenes hinter „Weit
   // Die Wiederholung rendert der Loader als Stub (''), ihre Stelle steht im
   // Aufruf: zwischen der Personenwahl und der Erinnerung, ausserhalb des
   // Aufklappers.
-  const src = readFileSync(new URL('../public/pages/calendar.js', import.meta.url), 'utf8');
+  const src = calendarSource();
   const body = src.slice(src.indexOf('function buildEventModalContent('), src.indexOf('\nfunction confirmCalendarOverrideOrphans('));
   const ret = body.slice(body.indexOf('return `'));
   const [who, rrule, remind] = ["renderUserMultiSelect(", "renderRRuleFields('event'", 'renderCalendarReminderSection('].map((m) => ret.indexOf(m));
@@ -4893,7 +4929,7 @@ test('Termin-Dialog: die Sichtbarkeitswarnung klappt ihren Abschnitt auf', () =>
   const vorher = globalThis.__getSelectedUserIds;
   globalThis.__getSelectedUserIds = () => [1];
   try {
-    calendarHelpers.wireVisibilityWarning(panel, '#vis', 'cal_assigned', '#warn');
+    (/** @type {(...args: unknown[]) => void} */ (/** @type {unknown} */ (calendarHelpers.wireVisibilityWarning)))(panel, '#vis', 'cal_assigned', '#warn');
     assert(warn.hidden === true && !('open' in details.attrs), 'mit einer Person gibt es nichts zu warnen und nichts aufzuklappen');
     globalThis.__getSelectedUserIds = () => [];
     listeners.select();
@@ -4921,7 +4957,7 @@ test('Termin-Dialog: jede Klasse im Markup hat eine Regel in einem Blatt, das /c
   // Critique R19 nicht mehr in index.html steht. Es zaehlt nur, weil der
   // Dialog es selbst sicherstellt (test:startup-preload prueft das fuer alle
   // Dateien; hier die Bedingung, unter der das Blatt mitzaehlen darf).
-  assert(/\bholdDocumentAttachStyle\(attachmentDropzone\)/.test(read('../public/pages/calendar.js')),
+  assert(/\bholdDocumentAttachStyle\(attachmentDropzone\)/.test(calendarSource()),
     'der Termin-Dialog haelt seine Ablage nicht, bis document-attach.css geladen ist');
   const sheets = [...read('../public/index.html').matchAll(/<link rel="stylesheet" href="\/styles\/([\w-]+\.css)"/g)]
     .map((m) => m[1]).concat('calendar.css', 'reminders.css', 'document-attach.css');
@@ -4999,7 +5035,7 @@ test('Baender: Spurvergabe nach echtem Anfang und Laenge, ueberlappend in versch
   const { bands, laneCount, depth, events: bandSet } = segmentsFor(events, days);
   const lane = Object.fromEntries(bands.map((b) => [b.ev.id, b.lane]));
   assert(bands.length === 3, `drei Baender, der Eintagestermin ist keins: ${bands.map((b) => b.ev.id)}`);
-  assert(!bandSet.has(events[3]), 'ein eintaegiger Ganztag bleibt ein Chip in seiner Zelle');
+  assert(!bandSet.has(/** @type {CalendarEvent} */ (/** @type {unknown} */ (events[3]))), 'ein eintaegiger Ganztag bleibt ein Chip in seiner Zelle');
   assert(lane[1] === 0 && lane[2] === 1 && lane[3] === 0, `Spuren A0 B1 C0 erwartet: ${JSON.stringify(lane)}`);
   assert(laneCount === 2, `zwei Spuren: ${laneCount}`);
   assert(JSON.stringify(depth) === '[0,1,1,2,2,2,1]', `belegte Spuren je Tag: ${JSON.stringify(depth)}`);
@@ -5068,9 +5104,9 @@ test('Baender: im Nachbarmonat toent das Band zurueck wie der Chip der Zelle, ni
   assert(chip && /var\(--tint-wash\)/.test(chip.body), 'der Chip im Nachbarmonat toent ueber --tint-wash');
   assert(band && /--band-out:\s*color-mix\(in srgb, var\(--ev-color\) var\(--tint-wash\), var\(--color-surface-work\)\)/.test(band.body),
     'das Band im Nachbarmonat nimmt dieselbe Stufe');
-  assert(/background:\s*linear-gradient\(/.test(band.body) && /var\(--band-out-start\)/.test(band.body) && /var\(--band-out-end\)/.test(band.body),
+  assert(/background:\s*linear-gradient\(/.test(/** @type {NonNullable<typeof band>} */ (band).body) && /var\(--band-out-start\)/.test(/** @type {NonNullable<typeof band>} */ (band).body) && /var\(--band-out-end\)/.test(/** @type {NonNullable<typeof band>} */ (band).body),
     'der Verlauf setzt die Stopps an die Spaltengrenzen');
-  assert(!/opacity|filter/.test(band.body), 'nie ueber Opacity auf Text');
+  assert(!/opacity|filter/.test(/** @type {NonNullable<typeof band>} */ (band).body), 'nie ueber Opacity auf Text');
 });
 
 // --- Physische Seiten in CSS-Deklarationen -------------------------------
@@ -5415,10 +5451,10 @@ test('Baender in RTL: offene Kante, Chevron und Nachbarmonat-Toenung kippen mit 
     }
   }
   const band = rule('.month-bands > .cal-band');
-  assert(/margin-inline:\s*var\(--band-ms\)\s+var\(--band-me\)/.test(band.body),
-    `der Einzug des Bands laeuft ueber margin-inline mit --band-ms/--band-me: ${band.body}`);
+  assert(/margin-inline:\s*var\(--band-ms\)\s+var\(--band-me\)/.test(/** @type {NonNullable<typeof band>} */ (band).body),
+    `der Einzug des Bands laeuft ueber margin-inline mit --band-ms/--band-me: ${/** @type {NonNullable<typeof band>} */ (band).body}`);
   const after = rule('.cal-band--after');
-  assert(/border-start-end-radius:\s*0/.test(after.body) && /border-end-end-radius:\s*0/.test(after.body),
+  assert(/border-start-end-radius:\s*0/.test(/** @type {NonNullable<typeof after>} */ (after).body) && /border-end-end-radius:\s*0/.test(/** @type {NonNullable<typeof after>} */ (after).body),
     'das offene Ende verliert die Rundung am Zeilenende');
 
   // (2) Das Zeichen: vorn ein Chevron nach links, hinten nach rechts, beide
@@ -5430,7 +5466,7 @@ test('Baender in RTL: offene Kante, Chevron und Nachbarmonat-Toenung kippen mit 
     && /data-lucide="chevron-right" class="cal-band__cont cal-band__cont--after"/.test(html),
     `vorn chevron-left, hinten chevron-right: ${html}`);
   const mirror = rule('[dir="rtl"] .cal-band__cont');
-  assert(/transform:\s*scaleX\(-1\)/.test(mirror.body), 'in RTL zeigt das Zeichen zur anderen Seite');
+  assert(/transform:\s*scaleX\(-1\)/.test(/** @type {NonNullable<typeof mirror>} */ (mirror).body), 'in RTL zeigt das Zeichen zur anderen Seite');
   // Nur die RTL-Regel darf das Zeichen transformieren - ein spaeteres
   // `transform: none` wuerde die Spiegelung still aufheben.
   const transforms = withClass('.cal-band__cont').filter((r) => r !== mirror && /(?:^|[;\s])transform\s*:/.test(r.body));
@@ -5445,12 +5481,12 @@ test('Baender in RTL: offene Kante, Chevron und Nachbarmonat-Toenung kippen mit 
   // Spalten ab `first`); physisch ist nur die Richtung des Verlaufs, und die
   // kippt unter RTL mit, sonst laege die Grenze in der gespiegelten Spalte.
   const tint = rule('.month-bands > .cal-band--outside');
-  assert(/linear-gradient\(to var\(--band-to, right\),/.test(tint.body), `Richtung ueber --band-to: ${tint.body}`);
-  assert(/--band-a:[^;]*var\(--band-out-start\)[^;]*var\(--band-ms\)/.test(tint.body)
-    && /--band-b:[^;]*var\(--band-out-end\)[^;]*var\(--band-ms\)/.test(tint.body),
+  assert(/linear-gradient\(to var\(--band-to, right\),/.test(/** @type {NonNullable<typeof tint>} */ (tint).body), `Richtung ueber --band-to: ${/** @type {NonNullable<typeof tint>} */ (tint).body}`);
+  assert(/--band-a:[^;]*var\(--band-out-start\)[^;]*var\(--band-ms\)/.test(/** @type {NonNullable<typeof tint>} */ (tint).body)
+    && /--band-b:[^;]*var\(--band-out-end\)[^;]*var\(--band-ms\)/.test(/** @type {NonNullable<typeof tint>} */ (tint).body),
     'beide Stopps messen vom Anfang des Bands');
   const rtl = rule('[dir="rtl"] .month-bands > .cal-band--outside');
-  assert(/--band-to:\s*left/.test(rtl.body), 'in RTL laeuft der Verlauf von rechts nach links');
+  assert(/--band-to:\s*left/.test(/** @type {NonNullable<typeof rtl>} */ (rtl).body), 'in RTL laeuft der Verlauf von rechts nach links');
 });
 test('Kalender in RTL: keine Regel in calendar.css haengt an einer physischen Seite', () => {
   // Unter dir="rtl" steht die Zeitspalte rechts und Spalte 1 des Rasters
@@ -5543,10 +5579,10 @@ test('Monatszelle: der Fokusring liegt ueber der Band-Schicht, die Zelle nicht',
   assert(layer && Number.isFinite(zOf(layer.body)), 'die Band-Schicht hebt sich per z-index');
   assert(cell && !/z-index/.test(cell.body), `die Zelle bildet keinen eigenen Stapel: ${cell?.body}`);
   assert(cell && /position:\s*relative/.test(cell.body), 'die Zelle ist Bezug fuer den Ring');
-  assert(ring && zOf(ring.body) > zOf(layer.body), `der Ring steht ueber der Schicht: ${ring?.body}`);
-  assert(/outline:\s*var\(--focus-ring-width\) solid var\(--focus-ring-color\)/.test(ring.body)
-    && /outline-offset:\s*var\(--focus-ring-offset-inset\)/.test(ring.body), 'der Ring liest die Tokens, innen');
-  assert(/position:\s*absolute/.test(ring.body) && /inset:\s*0/.test(ring.body) && /pointer-events:\s*none/.test(ring.body),
+  assert(ring && zOf(ring.body) > zOf(/** @type {NonNullable<typeof layer>} */ (layer).body), `der Ring steht ueber der Schicht: ${ring?.body}`);
+  assert(/outline:\s*var\(--focus-ring-width\) solid var\(--focus-ring-color\)/.test(/** @type {NonNullable<typeof ring>} */ (ring).body)
+    && /outline-offset:\s*var\(--focus-ring-offset-inset\)/.test(/** @type {NonNullable<typeof ring>} */ (ring).body), 'der Ring liest die Tokens, innen');
+  assert(/position:\s*absolute/.test(/** @type {NonNullable<typeof ring>} */ (ring).body) && /inset:\s*0/.test(/** @type {NonNullable<typeof ring>} */ (ring).body) && /pointer-events:\s*none/.test(/** @type {NonNullable<typeof ring>} */ (ring).body),
     'der Ring deckt die Zelle und faengt keinen Klick');
 });
 
@@ -5568,23 +5604,23 @@ test('Baender: der gesprochene Name nennt Titel, Zeitraum und bei Fortsetzung �
   assert(b.includes('calendar.dateSpanSpoken') && b.includes('calendar.bandContinued'),
     `Folgewoche: Zeitraum und „Fortsetzung": ${b}`);
   // Die Tagesansicht zeigt dasselbe Stueck einzeln: Name mit Zeitraum und Tag.
-  const day = label(calendarHelpers.renderAllDayEvent(ev, '2026-10-31'));
+  const day = label(calendarHelpers.renderAllDayEvent(/** @type {CalendarEvent} */ (/** @type {unknown} */ (ev)), '2026-10-31'));
   assert(day.includes('calendar.dateSpanSpoken') && day.includes('calendar.bandContinued')
     && day.includes('calendar.multiDayPosition{"day":2,"total":4}'), `Tagesansicht, Tag 2: ${day}`);
 });
 
 test('Monatszelle und Liste: „Tag 2 von 3" und „und N weitere" (Re-Kritik 2026-09-25)', () => {
   const ev = bandEvent(9, '2026-10-13', '2026-10-15', { title: 'Städtereise' });
-  assert(JSON.stringify(calendarHelpers.multiDayPosition(ev, '2026-10-14')) === '{"day":2,"count":3}', 'Tag 2 von 3');
-  assert(calendarHelpers.multiDayPosition(ev, '2026-10-16') === null, 'ausserhalb: nichts');
-  assert(calendarHelpers.multiDayPosition(bandEvent(10, '2026-10-13', '2026-10-13'), '2026-10-13') === null, 'eintaegig: nichts');
+  assert(JSON.stringify(calendarHelpers.multiDayPosition(/** @type {CalendarEvent} */ (/** @type {unknown} */ (ev)), '2026-10-14')) === '{"day":2,"count":3}', 'Tag 2 von 3');
+  assert(calendarHelpers.multiDayPosition(/** @type {CalendarEvent} */ (/** @type {unknown} */ (ev)), '2026-10-16') === null, 'ausserhalb: nichts');
+  assert(calendarHelpers.multiDayPosition(/** @type {CalendarEvent} */ (/** @type {unknown} */ (bandEvent(10, '2026-10-13', '2026-10-13'))), '2026-10-13') === null, 'eintaegig: nichts');
   const cell = calendarHelpers.monthDayAriaLabel('2026-10-14', 4,
-    [ev, { title: 'A' }, { title: 'B' }, { title: 'C' }]);
+    [/** @type {CalendarEvent} */ (/** @type {unknown} */ (ev)), /** @type {CalendarEvent} */ (/** @type {unknown} */ ({ title: 'A' })), /** @type {CalendarEvent} */ (/** @type {unknown} */ ({ title: 'B' })), /** @type {CalendarEvent} */ (/** @type {unknown} */ ({ title: 'C' }))]);
   assert(cell.endsWith('Städtereise (calendar.multiDayPosition{"day":2,"total":3}), A, B calendar.monthDayMoreTitles{"count":1}'),
     `vier Eintraege, drei Titel, der Rest als Zahl: ${cell}`);
-  const all = calendarHelpers.monthDayAriaLabel('2026-10-14', 2, [{ title: 'A' }, { title: 'B' }]);
+  const all = calendarHelpers.monthDayAriaLabel('2026-10-14', 2, [/** @type {CalendarEvent} */ (/** @type {unknown} */ ({ title: 'A' })), /** @type {CalendarEvent} */ (/** @type {unknown} */ ({ title: 'B' }))]);
   assert(!all.includes('monthDayMoreTitles'), `alle genannt, kein Rest: ${all}`);
-  const row = calendarHelpers.renderAgendaEvent(ev, '2026-10-14');
+  const row = calendarHelpers.renderAgendaEvent(/** @type {CalendarEventDetail} */ (/** @type {unknown} */ (ev)), '2026-10-14');
   assert(/class="calendar-meta-item__day">calendar\.multiDayPosition\{&quot;day&quot;:2,&quot;total&quot;:3\}</.test(row),
     `die Listenzeile nennt den Tag sichtbar: ${row}`);
 });
@@ -5615,21 +5651,21 @@ test('Monatszelle: ein Band ist kein Chip in seinen Zellen, zaehlt aber mit', ()
 
 test('Agenda: jede Terminzeile ist je Tag eindeutig waehlbar, Haushaltshilfe-Besuche nicht', () => {
   const ev = { id: 9, title: 'Serie', start_datetime: '2026-10-14T10:00:00', end_datetime: '2026-10-14T11:00:00' };
-  assert(calendarHelpers.agendaMdId(ev, '2026-10-14') === '9.2026-10-14', 'Termin UND Tag - eine Serie steht an mehreren Tagen');
-  const row = calendarHelpers.renderAgendaEvent(ev, '2026-10-14');
+  assert(calendarHelpers.agendaMdId(/** @type {CalendarEvent} */ (/** @type {unknown} */ (ev)), '2026-10-14') === '9.2026-10-14', 'Termin UND Tag - eine Serie steht an mehreren Tagen');
+  const row = calendarHelpers.renderAgendaEvent(/** @type {CalendarEventDetail} */ (/** @type {unknown} */ (ev)), '2026-10-14');
   assert(/data-md-id="9\.2026-10-14"/.test(row), `die Zeile traegt ihre Auswahl-ID: ${row}`);
   const visit = { ...ev, housekeeping_visit_id: 3 };
-  assert(calendarHelpers.agendaMdId(visit, '2026-10-14') === null, 'ein Besuch oeffnet sein eigenes Modul');
-  assert(!/data-md-id/.test(calendarHelpers.renderAgendaEvent(visit, '2026-10-14')), 'und steht nicht zur (Vor-)Wahl');
+  assert(calendarHelpers.agendaMdId(/** @type {CalendarEvent} */ (/** @type {unknown} */ (visit)), '2026-10-14') === null, 'ein Besuch oeffnet sein eigenes Modul');
+  assert(!/data-md-id/.test(calendarHelpers.renderAgendaEvent(/** @type {CalendarEventDetail} */ (/** @type {unknown} */ (visit)), '2026-10-14')), 'und steht nicht zur (Vor-)Wahl');
 });
 
 test('Agenda: die Auswahl-ID findet das Vorkommen ihres Tages, sonst den Termin', () => {
   const previous = calendarHelpers.state.events;
   try {
     calendarHelpers.state.events = [
-      { id: 9, start_datetime: '2026-10-07T10:00:00' },
-      { id: 9, start_datetime: '2026-10-14T10:00:00' },
-      { id: 4, start_datetime: '2026-10-13T00:00:00' },
+      /** @type {CalendarEvent} */ (/** @type {unknown} */ ({ id: 9, start_datetime: '2026-10-07T10:00:00' })),
+      /** @type {CalendarEvent} */ (/** @type {unknown} */ ({ id: 9, start_datetime: '2026-10-14T10:00:00' })),
+      /** @type {CalendarEvent} */ (/** @type {unknown} */ ({ id: 4, start_datetime: '2026-10-13T00:00:00' })),
     ];
     assert(calendarHelpers.eventForAgendaMdId('9.2026-10-14') === calendarHelpers.state.events[1], 'das Vorkommen am Tag');
     assert(calendarHelpers.eventForAgendaMdId('4.2026-10-14') === calendarHelpers.state.events[2], 'mehrtaegig: Tag 2 zeigt den Termin');
@@ -5641,7 +5677,7 @@ test('Agenda: die Auswahl-ID findet das Vorkommen ihres Tages, sonst den Termin'
 });
 
 test('Agenda: Liste + Detail nur in der Agenda, mit Detailspalte aus dem Baustein', () => {
-  const src = readFileSync(new URL('../public/pages/calendar.js', import.meta.url), 'utf8');
+  const src = calendarSource();
   assert(/page\?\.classList\.toggle\('app-page--list-detail', state\.view === 'agenda'\)/.test(src),
     'der Container der Schwelle steht nur in der Agenda an der Seitenwurzel');
   const from = src.indexOf('function renderAgendaView');
@@ -5651,7 +5687,7 @@ test('Agenda: Liste + Detail nur in der Agenda, mit Detailspalte aus dem Baustei
   assert(/splitViewDetailHtml\(\{/.test(agenda), 'rechts die Spalte aus dem Baustein');
   assert(/mountAgendaDetail\(container\)/.test(agenda), 'und der Baustein haengt sich ein');
   // Die Zeile oeffnet ueber den Baustein: Spalte ab der Schwelle, darunter wie bisher.
-  const act = src.slice(src.indexOf('function handleDayRowActivation'), src.indexOf('function agendaMdId'));
+  const act = src.slice(src.indexOf('function handleDayRowActivation'), src.indexOf('function eventForAgendaMdId'));
   assert(/if \(_agendaMd && evEl\.dataset\.mdId\) \{ _agendaMd\.open\(evEl\.dataset\.mdId, evEl\); return; \}/.test(act),
     'der Klick geht durch den Baustein');
   // Ein Zahl-Link der globalen Suche bleibt beim Kalender (Vorkommen am Zieltag).
@@ -5674,7 +5710,7 @@ test('Agenda: ein geteilter Auswahl-Link <id>.<Tag> positioniert Cursor und Term
   eq('', null);
   // Der Aufbau liest die Adresse nur ueber diesen Leser: der Termin wird
   // geladen, der Cursor steht auf seinem Tag (deepLinkTargetDate).
-  const src = readFileSync(new URL('../public/pages/calendar.js', import.meta.url), 'utf8');
+  const src = calendarSource();
   const page = src.slice(src.indexOf('export async function render('), src.indexOf('// Toolbar\n', src.indexOf('export async function render(')));
   assert(/const openLink\s*=\s*openDeepLink\(params\)/.test(page), 'render() liest ?open= ueber openDeepLink');
   assert(!/\/\^\\d\+\$\/\.test\(openId\)/.test(page), 'kein Zahl-Riegel mehr vor dem Laden des Termins');
@@ -5701,7 +5737,7 @@ test('Rasterbloecke nennen im Namen den Tag ihrer Spalte, die Agenda nicht (A2 P
 test('Wochenblock-Titel trennen mit Strich statt mitten im Wort (A2 P2-1)', () => {
   const rule = [...eachRule(calendarCss)].find((r) => r.selector.trim() === '.week-event__title > span:last-child');
   assert(rule, 'die Titelregel des Wochenblocks fehlt');
-  assert(/(?:^|[\s;])hyphens:\s*auto/.test(rule.body), `ohne hyphens: auto bricht "Betriebsversam|mlung": ${rule.body}`);
+  assert(/(?:^|[\s;])hyphens:\s*auto/.test(/** @type {NonNullable<typeof rule>} */ (rule).body), `ohne hyphens: auto bricht "Betriebsversam|mlung": ${/** @type {NonNullable<typeof rule>} */ (rule).body}`);
 });
 
 // Re-Critique 2026-09-28 (A2 P3, R14 P11): der Wechsel Monat/Woche/Tag/Agenda
@@ -5715,10 +5751,10 @@ test('Ansichtswechsel ist raeumlich: Richtung nach der Leiste, Tausch per swapRe
   assert(dir('month', 'week') === 1, 'nach rechts in der Leiste kommt die Ansicht von rechts');
   assert(dir('agenda', 'month') === -1, 'nach links von links');
   assert(dir('day', 'day') === 0);
-  const src = readFileSync(new URL('../public/pages/calendar.js', import.meta.url), 'utf8');
-  const onChange = src.slice(src.indexOf("activeClass: 'is-active'"), src.indexOf("attachSegmentIndicator(bar.querySelector('.cal-toolbar__views')"));
+  const src = calendarSource();
+  const onChange = src.slice(src.indexOf("activeClass: 'is-active'"), src.indexOf("attachSegmentIndicator(bar.querySelector<HTMLElement>('.cal-toolbar__views')"));
   assert(/const direction = viewSwapDirection\(state\.view, view\);\s*state\.view = view;/.test(onChange), 'die Richtung kommt aus der Ansicht VOR dem Wechsel');
-  assert(/await swapRegion\(_container\.querySelector\('#cal-body'\), \(\) => \{\s*updateLabel\(\);\s*renderView\(\);\s*\}, \{ direction \}\);/.test(onChange),
+  assert(/await swapRegion\(_container!\.querySelector<HTMLElement>\('#cal-body'\), \(\) => \{\s*updateLabel\(\);\s*renderView\(\);\s*\}, \{ direction \}\);/.test(onChange),
     'der Neuaufbau laeuft im Wechsel, nicht davor');
   assert(!/cal-view-swap-in/.test(calendarCss), 'die alte Blende ist weg');
 });
@@ -5766,8 +5802,8 @@ test('Filter am Desktop: verankertes Popover ohne Abdunkeln statt Blatt (A2 P2-7
     querySelector: () => null,
     getElementById: () => null,
     createElement: fakeEl,
-    body: { appendChild: (el) => { appended.push(el); return el; } },
-    documentElement: { clientWidth: 1440, clientHeight: 900 },
+    body: /** @type {HTMLElement} */ (/** @type {unknown} */ ({ appendChild: (el) => { appended.push(el); return el; } })),
+    documentElement: /** @type {HTMLElement} */ (/** @type {unknown} */ ({ clientWidth: 1440, clientHeight: 900 })),
     activeElement: null,
   };
   try {
@@ -5813,7 +5849,7 @@ test('Zeitraum-Kopf (D1): Filter und Verwalten tragen die EINE Kopf-Icon-Haut, d
   }
   // "Kalender verwalten" ist ein Werkzeug, kein zweiter Heute-Knopf: Haut
   // der Kopf-Icons und ein eigenes Zeichen statt `calendar-days`.
-  const src = readFileSync(new URL('../public/pages/calendar.js', import.meta.url), 'utf8');
+  const src = calendarSource();
   const manage = src.match(/<button class="([^"]*)" id="cal-calendars"[\s\S]*?<\/button>/);
   assert(manage, 'Verwalten-Knopf gefunden');
   assert(/\bbtn--secondary\b/.test(manage[1]) && /\bbtn--icon\b/.test(manage[1]), 'Verwalten in der Kopf-Icon-Haut');
@@ -5833,7 +5869,7 @@ test('D1: der Ansichtswahl-Knopf nennt die aktive Ansicht in Worten, sein Zeiche
   const names = new Set();
   const glyphs = new Set();
   for (const view of ['month', 'week', 'day', 'agenda']) {
-    const html = calendarHelpers.viewMenuHtml(view);
+    const html = calendarHelpers.viewMenuHtml(/** @type {CalendarView | undefined} */ (/** @type {unknown} */ (view)));
     const btn = buttonTag(html, 'cal-views-menu');
     glyphs.add((btn.whole.match(/data-lucide="([^"]+)"/) ?? [])[1]);
     const word = btn.whole.match(/<span class="cal-toolbar__view-menu-label"[^>]*>([^<]*)<\/span>/);
@@ -5848,7 +5884,7 @@ test('D1: der Ansichtswahl-Knopf nennt die aktive Ansicht in Worten, sein Zeiche
   }
   assert(names.size === 4, 'vier Ansichten, vier Namen');
   assert(glyphs.size === 1 && glyphs.has('chevrons-up-down'), `EIN festes Zeichen fuer alle Ansichten, gefunden: ${[...glyphs].join(', ')}`);
-  const sync = readFileSync(new URL('../public/pages/calendar.js', import.meta.url), 'utf8').match(/function syncViewMenu\([\s\S]*?\n\}/)[0];
+  const sync = calendarSource().match(/function syncViewMenu\([\s\S]*?\n\}/)[0];
   assert(/trigger\.setAttribute\('aria-label', label\)/.test(sync) && /word\.textContent = /.test(sync),
     'syncViewMenu() setzt Name und Wort des Ausloesers');
   assert(!/replaceChildren\(glyph\)/.test(sync), 'das Zeichen wird nicht mehr getauscht');
@@ -5902,7 +5938,7 @@ function gridHarness(render) {
   const pending = [];
   const opened = [];
   const saved = { st: globalThis.setTimeout, ct: globalThis.clearTimeout, om: globalThis.__openModal, doc: globalThis.document };
-  globalThis.setTimeout = (fn, ms) => { const h = { fn, ms, done: false }; pending.push(h); return h; };
+  globalThis.setTimeout = /** @type {typeof setTimeout} */ (/** @type {unknown} */ ((fn, ms) => { const h = { fn, ms, done: false }; pending.push(h); return h; }));
   globalThis.clearTimeout = (h) => { if (h) h.done = true; };
   globalThis.__openModal = (opts) => { opened.push(opts); };
   // Eigener Knoten-Stub fuer den Druck-Platzhalter (kein Rest eines frueheren Tests).
@@ -5938,7 +5974,7 @@ function gridHarness(render) {
     const col = {
       dataset: { date }, children: [],
       getBoundingClientRect: () => ({ top: 0, height: 24 * HOUR_PX }),
-      append(node) { node.parentNode = this; this.children.push(node); },
+      append(node) { node.parentNode = this; this.children.push(/** @type {never} */ (/** @type {unknown} */ (node))); },
     };
     col.closest = (s) => (s.includes('data-date') ? col : null);
     cols.set(date, col);
@@ -6122,8 +6158,8 @@ test('Z2: der Druck-Platzhalter blendet nur, nimmt keine Zeiger an und steht unt
   const rules = [...eachRule(calendarCss)].filter((r) => /(^|,)\s*\.cal-press-ghost\s*($|,)/.test(r.selector.trim()));
   const base = rules.find((r) => r.at.length === 0);
   assert(base, '.cal-press-ghost hat eine Grundregel');
-  assert(/pointer-events\s*:\s*none/.test(base.body), 'er verdeckt weder die Druckstelle noch den Klick darunter');
-  const anim = base.body.match(/animation\s*:\s*([\w-]+)/)?.[1];
+  assert(/pointer-events\s*:\s*none/.test(/** @type {NonNullable<typeof base>} */ (base).body), 'er verdeckt weder die Druckstelle noch den Klick darunter');
+  const anim = /** @type {NonNullable<typeof base>} */ (base).body.match(/animation\s*:\s*([\w-]+)/)?.[1];
   assert(anim, 'er blendet ueber die Haltezeit ein');
   const kf = calendarCss.match(new RegExp(`@keyframes\\s+${anim}\\s*\\{([\\s\\S]*?)\\n\\}`))?.[1] ?? '';
   assert(kf && /opacity/.test(kf) && !/transform|translate|scale/.test(kf), `@keyframes ${anim}: nur Deckkraft, kein Versatz`);
@@ -6165,7 +6201,7 @@ function endsAtMidnight(startTime, extra = {}) {
 test('renderDayView: 23:00 bis 00:00 ist eine Stunde hoch, kein 30-Minuten-Strich (#1607)', () => {
   withOvernightState({ cursor: '2026-06-14', events: [endsAtMidnight('23:00')] }, () => {
     const container = fakeContainer();
-    calendarHelpers.renderDayView(container);
+    calendarHelpers.renderDayView(/** @type {HTMLElement} */ (/** @type {unknown} */ (container)));
     const bloecke = timedBlocks(container.html);
     assert(bloecke.length === 1 && bloecke[0].id === 4401, `ein Zeitblock erwartet: ${JSON.stringify(bloecke)}`);
     assert(bloecke[0].top === hourOffset(23 * 60), `Beginn 23:00: ${bloecke[0].top}`);
@@ -6177,7 +6213,7 @@ test('renderDayView: 23:00 bis 00:00 ist eine Stunde hoch, kein 30-Minuten-Stric
 test('renderDayView: 22:00 bis 00:00 ist zwei Stunden hoch (#1607)', () => {
   withOvernightState({ cursor: '2026-06-14', events: [endsAtMidnight('22:00')] }, () => {
     const container = fakeContainer();
-    calendarHelpers.renderDayView(container);
+    calendarHelpers.renderDayView(/** @type {HTMLElement} */ (/** @type {unknown} */ (container)));
     const bloecke = timedBlocks(container.html);
     assert(bloecke.length === 1, `ein Zeitblock erwartet: ${JSON.stringify(bloecke)}`);
     assert(bloecke[0].top === hourOffset(22 * 60), `Beginn 22:00: ${bloecke[0].top}`);
@@ -6188,7 +6224,7 @@ test('renderDayView: 22:00 bis 00:00 ist zwei Stunden hoch (#1607)', () => {
 test('renderWeekView: der Termin bis 00:00 steht nur am Abend, eine Stunde hoch (#1607)', () => {
   withOvernightState({ events: [endsAtMidnight('23:00')] }, () => {
     const container = fakeContainer();
-    calendarHelpers.renderWeekView(container);
+    calendarHelpers.renderWeekView(/** @type {HTMLElement} */ (/** @type {unknown} */ (container)));
     const html = container.html;
     const abend = timedBlocks(weekColumnHtml(html, '2026-06-14'));
     const folgetag = timedBlocks(weekColumnHtml(html, '2026-06-15'));
@@ -6207,7 +6243,7 @@ test('layoutOverlaps: 23:00 bis 00:00 teilt sich die Spalte mit 23:30 (#1607)', 
     id: 4402, title: 'Anruf', all_day: 0, assigned_users: [],
     start_datetime: '2026-06-14T23:30', end_datetime: '2026-06-14T23:45',
   };
-  const layout = calendarHelpers.layoutOverlaps([spaet, anruf], '2026-06-14');
+  const layout = calendarHelpers.layoutOverlaps([/** @type {CalendarEvent} */ (/** @type {unknown} */ (spaet)), /** @type {CalendarEvent} */ (/** @type {unknown} */ (anruf))], '2026-06-14');
   assert(layout.get(spaet)?.totalCols === 2 && layout.get(anruf)?.totalCols === 2,
     'als 23:00-23:30 gerechnet endete der Termin genau dort, wo der Anruf beginnt, und beide '
     + `lagen deckungsgleich uebereinander: ${JSON.stringify([layout.get(spaet), layout.get(anruf)])}`);
@@ -6222,7 +6258,7 @@ test('ein Instant, der in der Anzeigezone um 00:00 endet, reicht ebenfalls bis z
     withDisplayTimeZone(zone, () => {
       withOvernightState({ cursor: '2026-06-14', events: [instant] }, () => {
         const container = fakeContainer();
-        calendarHelpers.renderDayView(container);
+        calendarHelpers.renderDayView(/** @type {HTMLElement} */ (/** @type {unknown} */ (container)));
         const bloecke = timedBlocks(container.html);
         assert(bloecke.length === 1, `${zone}: ein Zeitblock erwartet: ${JSON.stringify(bloecke)}`);
         assert(bloecke[0].top === hourOffset(beginn), `${zone}: Beginn ${bloecke[0].top}`);
@@ -6239,21 +6275,21 @@ test('Mehrtaegige ab 24 Stunden bleiben in der Ganztags-Zeile, auch mit Ende um 
   const lang = longTimedEvent();
   const bisMitternacht = longTimedEvent({ id: 4403, start_datetime: '2026-06-14T10:00', end_datetime: '2026-06-16T00:00' });
   for (const ev of [lang, bisMitternacht]) {
-    assert(calendarHelpers.isAllDayLike(ev) === true, `${ev.id}: ab 24 Stunden Ganztags-Zeile`);
+    assert(calendarHelpers.isAllDayLike(/** @type {CalendarEvent} */ (/** @type {unknown} */ (ev))) === true, `${ev.id}: ab 24 Stunden Ganztags-Zeile`);
     withOvernightState({ events: [ev] }, () => {
       const container = fakeContainer();
-      calendarHelpers.renderWeekView(container);
+      calendarHelpers.renderWeekView(/** @type {HTMLElement} */ (/** @type {unknown} */ (container)));
       assert(timedBlocks(container.html).length === 0,
         `${ev.id}: kein Zeitblock im Raster: ${JSON.stringify(timedBlocks(container.html))}`);
       assert(container.html.includes(`data-id="${ev.id}"`), `${ev.id}: der Termin steht in der Ganztags-Zeile`);
     });
   }
-  assert(calendarHelpers.eventEndDate(bisMitternacht) === '2026-06-15', 'das Ende um 00:00 gehoert weiter dem Vortag (#804)');
-  assert(calendarHelpers.eventEndDate(lang) === '2026-06-16', 'der lange Termin endet unveraendert am 16.');
+  assert(calendarHelpers.eventEndDate(/** @type {CalendarEvent} */ (/** @type {unknown} */ (bisMitternacht))) === '2026-06-15', 'das Ende um 00:00 gehoert weiter dem Vortag (#804)');
+  assert(calendarHelpers.eventEndDate(/** @type {CalendarEvent} */ (/** @type {unknown} */ (lang))) === '2026-06-16', 'der lange Termin endet unveraendert am 16.');
   // Und der kurze Nacht-Termin aus #1313 bleibt, wie er war.
   const nacht = overnightEvent();
-  const kopf = calendarHelpers.layoutOverlaps([nacht], '2026-06-14');
-  const schwanz = calendarHelpers.layoutOverlaps([nacht], '2026-06-15');
+  const kopf = calendarHelpers.layoutOverlaps([/** @type {CalendarEvent} */ (/** @type {unknown} */ (nacht))], '2026-06-14');
+  const schwanz = calendarHelpers.layoutOverlaps([/** @type {CalendarEvent} */ (/** @type {unknown} */ (nacht))], '2026-06-15');
   assert(kopf.get(nacht)?.totalCols === 1 && schwanz.get(nacht)?.totalCols === 1, '22:00-01:30 unveraendert');
 });
 
@@ -6275,13 +6311,13 @@ test('seriesEndConflict: ein Titel-Edit an einer eingelesenen Serie wird nicht b
   // 20:00Z am 1. Oktober ist in Tokio der 2. Oktober, 05:00.
   const fremd = { id: 9, start_datetime: '2091-10-01T20:00:00Z', recurrence_rule: ENDET_VORHER_REGEL };
   withDisplayTimeZone('Asia/Tokyo', () => {
-    assert(calendarHelpers.seriesEndConflict('edit', fremd, ENDET_VORHER_REGEL, '2091-10-02T05:00') === false,
+    assert(calendarHelpers.seriesEndConflict('edit', /** @type {CalendarEvent} */ (/** @type {unknown} */ (fremd)), ENDET_VORHER_REGEL, '2091-10-02T05:00') === false,
       'Start und Regel sind unveraendert - der Tag des Formulars ist nur der Anzeigetag desselben Zeitpunkts');
-    assert(calendarHelpers.seriesEndConflict('edit', fremd, ENDET_VORHER_REGEL, '2091-10-03T05:00') === true,
+    assert(calendarHelpers.seriesEndConflict('edit', /** @type {CalendarEvent} */ (/** @type {unknown} */ (fremd)), ENDET_VORHER_REGEL, '2091-10-03T05:00') === true,
       'ein wirklich verschobener Start wird gefragt');
   });
   withDisplayTimeZone('UTC', () => {
-    assert(calendarHelpers.seriesEndConflict('edit', fremd, ENDET_VORHER_REGEL, '2091-10-01T20:00') === false,
+    assert(calendarHelpers.seriesEndConflict('edit', /** @type {CalendarEvent} */ (/** @type {unknown} */ (fremd)), ENDET_VORHER_REGEL, '2091-10-01T20:00') === false,
       'in UTC ist der Anzeigetag der 1. - auch dort unveraendert');
   });
 });
@@ -6290,9 +6326,9 @@ test('seriesEndConflict: neue Serie, geaenderte Regel und unveraenderte Bestands
   const lokal = { id: 10, start_datetime: '2091-10-02T09:00', recurrence_rule: 'FREQ=DAILY;UNTIL=20910930T235959Z' };
   assert(calendarHelpers.seriesEndConflict('create', null, 'FREQ=DAILY;UNTIL=20910930T235959Z', '2091-10-02T09:00') === true, 'neu: wird gefragt');
   assert(calendarHelpers.seriesEndConflict('create', null, 'FREQ=DAILY;UNTIL=20911002T235959Z', '2091-10-02T09:00') === false, 'Ende am Starttag ist gueltig');
-  assert(calendarHelpers.seriesEndConflict('edit', lokal, lokal.recurrence_rule, '2091-10-02T11:00') === false,
+  assert(calendarHelpers.seriesEndConflict('edit', /** @type {CalendarEvent} */ (/** @type {unknown} */ (lokal)), lokal.recurrence_rule, '2091-10-02T11:00') === false,
     'gleicher Tag, gleiche Regel: der Bestand bleibt bearbeitbar');
-  assert(calendarHelpers.seriesEndConflict('edit', lokal, 'FREQ=DAILY;UNTIL=20910929T235959Z', '2091-10-02T09:00') === true, 'geaenderte Regel: wird gefragt');
+  assert(calendarHelpers.seriesEndConflict('edit', /** @type {CalendarEvent} */ (/** @type {unknown} */ (lokal)), 'FREQ=DAILY;UNTIL=20910929T235959Z', '2091-10-02T09:00') === true, 'geaenderte Regel: wird gefragt');
 });
 
 // --------------------------------------------------------
@@ -6327,7 +6363,7 @@ test('am Display bietet das Filterblatt „Mir zugewiesen" nicht an (#1808)', ()
     const prevWindow = globalThis.window;
     globalThis.__openModal = (opts) => { opened = opts; };
     globalThis.document = { ...(prevDoc ?? {}), querySelector: () => null };
-    globalThis.window = { matchMedia: () => ({ matches: false }) };
+    globalThis.window = { matchMedia: () => /** @type {MediaQueryList} */ (/** @type {unknown} */ (({ matches: false }))) };
     try {
       mitFilterzustand({ users: NUTZER, user, currentUserId: user.id, assignedToMe: false, people: new Set(), hiddenSources: new Map() },
         () => calendarHelpers.openCalendarFilters());
@@ -6348,8 +6384,9 @@ test('am Display bietet das Filterblatt „Mir zugewiesen" nicht an (#1808)', ()
 // jede Zelle eingeklappt EINEN Eintrag plus „+n"; Zahl und Beschriftung
 // klappen die Zeile auf (gemessen: Band 105 -> 56px, Raster ab y=218).
 test('Woche mobil: Ganztaegiges als EINE Zeile plus „+n", aufklappbar (Critique 2026-10-16)', () => {
-  const src = readFileSync(new URL('../public/pages/calendar.js', import.meta.url), 'utf8');
-  const week = src.slice(src.indexOf('function renderWeekView(container)'), src.indexOf('function chronological(items)'));
+  // renderWeekView stands alone in views/week.ts; chronological() moved to time-text.ts.
+  const weekPart = calendarSource('views/week.ts');
+  const week = weekPart.slice(weekPart.indexOf('function renderWeekView(container: HTMLElement)'), weekPart.indexOf('function chronological(items)'));
   assert(/const alldayFolds = isMobile && \(alldayCounts\.some\(\(n\) => n > 1\) \|\| band\.laneCount > 1\);/.test(week),
     'nur mobil, und nur wenn eine Zelle mehr als einen Eintrag hat oder Baender mehr als eine Zeile brauchen');
   assert(/class="allday-more" data-allday-toggle aria-expanded="\$\{alldayOpen\}"\s+aria-label="\$\{esc\(t\('calendar\.moreEvents', \{ count: n - 1 \}\)\)\}">\+\$\{n - 1\}<\/button>/.test(week),
@@ -6392,7 +6429,7 @@ test('Seitenleiste: Kalender und Personen sind dieselben Bausteine und Zustaende
   } finally {
     Object.assign(st, vorher);
   }
-  const src = readFileSync(new URL('../public/pages/calendar.js', import.meta.url), 'utf8');
+  const src = calendarSource();
   const fnOf = (name) => { const at = src.indexOf(`function ${name}(`); return src.slice(at, src.indexOf('\n}\n', at)); };
   assert(/calendarFilterParts\(\{ people, sources \}\)/.test(fnOf('openCalendarFilters')), 'das Blatt baut aus calendarFilterParts');
   assert(/calendarFilterParts\(\)/.test(fnOf('sidebarFiltersHtml')), 'die Leiste baut aus calendarFilterParts');
@@ -6439,7 +6476,7 @@ await test('Re-Kritik: Personen-Chips ohne geteilten Nachnamen; heute ist im Min
   const hover = rules.find((r) => r.selector.trim() === '.cal-hover-slot');
   assert(/var\(--color-accent\)/.test(hover?.body ?? '') && !/--module-accent/.test(hover?.body ?? ''), 'das Band unter dem Zeiger im Akzent');
   assert(!rules.some((r) => r.selector.split(',').some((x) => /^\.(?:week|day)-view__col:hover$/.test(x.trim()))), 'keine Spalte toent sich als Ganzes');
-  const src = readFileSync(new URL('../public/pages/calendar.js', import.meta.url), 'utf8');
+  const src = calendarSource();
   const wire = src.slice(src.indexOf('function wireTimeGridCreate('), src.indexOf('function scrollToHour('));
   assert(/band\.className = 'cal-hover-slot'/.test(wire) && /matchMedia\('\(hover: hover\) and \(pointer: fine\)'\)/.test(wire), 'das Band entsteht nur mit echtem Zeiger');
   assert(/const slot = e \? slotAt\(e\) : null;[\s\S]*?const \[hour, minute\] = slot\.time\.split/.test(wire), 'das Band steht auf der Zeit, die ein Doppelklick anlegt');
@@ -6449,7 +6486,7 @@ test('Seitenleiste: der Mini-Monat zeigt sechs Wochen ab dem Wochenstart, markie
   const st = calendarHelpers.state;
   const vorher = { view: st.view, cursor: st.cursor, today: st.today, weekStart: st.weekStart };
   const prevWindow = globalThis.window;
-  globalThis.window = { ...(prevWindow ?? {}), matchMedia: () => ({ matches: false }) };
+  globalThis.window = { ...(prevWindow ?? {}), matchMedia: () => /** @type {MediaQueryList} */ (/** @type {unknown} */ (({ matches: false }))) };
   try {
     Object.assign(st, { view: 'week', cursor: '2026-10-28', today: '2026-10-16', weekStart: 1 });
     const html = calendarHelpers.miniMonthHtml();
@@ -6485,7 +6522,7 @@ test('Seitenleiste: „Als Naechstes" nennt die naechsten Termine ab jetzt, gefi
       ev(7, '2026-10-21T10:00:00Z', '2026-10-21T11:00:00Z'),
       ev(8, '2026-10-22T10:00:00Z', '2026-10-22T11:00:00Z'),
     ];
-    const ids = calendarHelpers.upNextEvents(list, now).map((e) => e.id);
+    const ids = calendarHelpers.upNextEvents(/** @type {CalendarEvent[]} */ (/** @type {unknown} */ (list)), now).map((e) => e.id);
     assert(JSON.stringify(ids) === JSON.stringify([4, 3, 2, 6, 7]), `Reihenfolge und Auswahl: ${JSON.stringify(ids)}`);
   } finally {
     Object.assign(st, vorher);
@@ -6556,9 +6593,9 @@ test('Seitenleiste: erst ab 86.25rem Kalenderflaeche, nur mit Leiste rueckt die 
     'in Agenda und Tag behaelt die Seite ihren Namen module-surface');
   // Seit #1797 ist der Desktop-Zeitraum der Titel selbst (Titelrolle 22px fett,
   // typography.css) - geprueft im Test "#1797" unten, hier nur die Kennung.
-  assert(/className: 'cal-toolbar__label page-toolbar__period-title'/.test(readFileSync(new URL('../public/pages/calendar.js', import.meta.url), 'utf8')),
+  assert(/className: 'cal-toolbar__label page-toolbar__period-title'/.test(calendarSource()),
     'der Desktop-Zeitraum traegt die Titelrolle, nicht mehr leiser als der Modulname');
-  const src = readFileSync(new URL('../public/pages/calendar.js', import.meta.url), 'utf8');
+  const src = calendarSource();
   // R20: nur die Suche steht ohne Leiste. Die Agenda behaelt sie - ohne „Als
   // Naechstes" (das IST die Agenda); vorher sprang der Inhalt beim
   // Ansichtswechsel von x 536 auf 220 (1920px, Re-Critique 2026-10-17).
@@ -6573,10 +6610,10 @@ test('Seitenleiste: erst ab 86.25rem Kalenderflaeche, nur mit Leiste rueckt die 
 test('R19 Agenda: ueber dem angedockten Tageskopf laeuft keine Karte durch', () => {
   const rules = [...eachRule(calendarCss)];
   const head = rules.find((r) => r.selector.trim() === '.agenda-day__header' && !r.at.length);
-  assert(/position:\s*sticky/.test(head?.body ?? '') && /background-color:\s*var\(--color-bg\)/.test(head.body), 'der Kopf klebt deckend');
+  assert(/position:\s*sticky/.test(head?.body ?? '') && /background-color:\s*var\(--color-bg\)/.test(/** @type {NonNullable<typeof head>} */ (head).body), 'der Kopf klebt deckend');
   const band = rules.find((r) => r.selector.trim() === '.agenda-day__header::before');
   assert(band, 'die Flaeche reicht nicht ueber den Kopf hinaus - im Polster des Ports (8px) lief die Karte durch');
-  assert(/bottom:\s*100%/.test(band.body) && /block-size:\s*var\(--space-2\)/.test(band.body) && /background-color:\s*inherit/.test(band.body),
+  assert(/bottom:\s*100%/.test(/** @type {NonNullable<typeof band>} */ (band).body) && /block-size:\s*var\(--space-2\)/.test(/** @type {NonNullable<typeof band>} */ (band).body) && /background-color:\s*inherit/.test(/** @type {NonNullable<typeof band>} */ (band).body),
     'das Band ist genau das Polster des Ports hoch, in der Farbe des Kopfs');
   const port = rules.find((r) => r.selector.trim() === '.agenda-view' && !r.at.length);
   assert(/padding:\s*var\(--space-2\)/.test(port?.body ?? ''), 'Vorbedingung: der Port polstert oben --space-2 - aendert sich das, zieht das Band mit');
@@ -6620,7 +6657,7 @@ test('R19 Popover und Tageskopf: Spanne bricht nicht, Ort nicht im Wort, ein Kop
   assert(!/ /.test(span), `kein normales Leerzeichen mehr: ${JSON.stringify(span)}`);
   assert(span.includes('-⁠'), 'hinter dem Bindestrich ein Wortverbinder (UAX 14 LB12a erlaubt sonst den Bruch)');
   assert(span.replace(/⁠/g, '').replace(/ /g, ' ') === '09:00 - 10:30 Uhr', 'der Text bleibt derselbe');
-  const src = readFileSync(new URL('../public/pages/calendar.js', import.meta.url), 'utf8');
+  const src = calendarSource();
   const rel = src.slice(src.indexOf('function eventWhenRelative('), src.indexOf('function unbreakable('));
   assert(/\$\{day\}, \$\{unbreakable\(timeSpanText\(/.test(rel), 'der Kopf der Leseansicht schuetzt die Spanne');
   const monthStart = src.indexOf('function renderMonthList(');
@@ -6643,7 +6680,7 @@ test('R19 Popover und Tageskopf: Spanne bricht nicht, Ort nicht im Wort, ein Kop
 // vom ersten Bild an. Vorher kam `has-cal-sidebar` erst mit renderSidebar()
 // nach der ersten Ansicht, und #cal-body rutschte von x 220 auf 536.
 test('R20: die Seitenleiste reserviert ihre Spalte schon im ersten Markup', () => {
-  const src = readFileSync(new URL('../public/pages/calendar.js', import.meta.url), 'utf8');
+  const src = calendarSource();
   assert(/class="calendar-page app-page app-page--full\$\{sidebarWanted\(\) \? ' has-cal-sidebar' : ''\}" id="calendar-page"/.test(src), 'die Seite traegt has-cal-sidebar schon im Markup');
   assert(/<aside class="cal-sidebar" id="cal-sidebar" aria-label="[^"]*"\$\{sidebarWanted\(\) \? '' : ' hidden'\}><\/aside>/.test(src), 'die leere Leiste ist nicht verborgen');
 });
@@ -6654,7 +6691,7 @@ test('R20: die Seitenleiste reserviert ihre Spalte schon im ersten Markup', () =
 // Der volle Kopf steht jetzt im synchronen Teil von render(), vor dem ersten
 // await; bis die Daten da sind, ist er inert.
 test('R21: der volle Kalenderkopf steht vor den Daten, bis dahin inert', () => {
-  const src = readFileSync(new URL('../public/pages/calendar.js', import.meta.url), 'utf8');
+  const src = calendarSource();
   const start = src.indexOf('export async function render(');
   const body = src.slice(start, src.indexOf('\n}\n', start));
   const firstAwait = body.indexOf('await ');
@@ -6674,7 +6711,7 @@ test('R21: der volle Kalenderkopf steht vor den Daten, bis dahin inert', () => {
 test('R21: der Ansichtsknopf ist so breit wie sein laengstes Wort - die Pfeile stehen in jeder Ansicht', () => {
   const words = new Set();
   for (const view of ['month', 'week', 'day', 'agenda']) {
-    const html = calendarHelpers.viewMenuHtml(view);
+    const html = calendarHelpers.viewMenuHtml(/** @type {CalendarView | undefined} */ (/** @type {unknown} */ (view)));
     const sizers = [...html.matchAll(/<span class="cal-toolbar__view-menu-sizer">([^<]*)<\/span>/g)].map((m) => m[1]);
     assert(sizers.length === 4, `${view}: alle vier Woerter reservieren ihre Breite, gefunden ${sizers.length}`);
     words.add(sizers.join('|'));
@@ -6756,13 +6793,13 @@ function pagerFixture({ reduced = false } = {}) {
   let clock = 1000;
   performance.now = () => clock;
   const zuvor = { window: globalThis.window, document: globalThis.document };
-  globalThis.window = { matchMedia: (q) => ({ matches: reduced && /reduce/.test(q) }), innerWidth: 390 };
-  globalThis.document = { getElementById: () => null, documentElement: { dir: '' } };
+  globalThis.window = { matchMedia: (q) => /** @type {MediaQueryList} */ (/** @type {unknown} */ (({ matches: reduced && /reduce/.test(q) }))), innerWidth: 390 };
+  globalThis.document = /** @type {Document} */ (/** @type {unknown} */ ({ getElementById: () => null, documentElement: /** @type {HTMLElement} */ (/** @type {unknown} */ ({ dir: '' })) }));
   const target = { closest: () => null };
   const at = (x) => ({ clientX: x, clientY: 300 });
   return {
     live, axisLive, made, surface,
-    wire: (opts) => periodSwipe.wirePeriodSwipe(surface, { enabled: () => true, neighbor, axis: '.axis', ...opts }),
+    wire: (opts) => periodSwipe.wirePeriodSwipe(/** @type {HTMLElement} */ (/** @type {unknown} */ (surface)), { enabled: () => true, neighbor, axis: '.axis', ...opts }),
     start: (x) => handlers.touchstart({ touches: [at(x)], target }),
     move: (x, ms = 16) => { clock += ms; handlers.touchmove({ touches: [at(x)], cancelable: true, preventDefault() {} }); },
     end: () => handlers.touchend({ touches: [] }),
@@ -6774,8 +6811,8 @@ await test('R21 D2: der Nachbar zieht 1:1 mit, die Achse steht, eingerastet baut
   const f = pagerFixture();
   try {
     const steps = [];
-    const fresh = { classList: { list: [], add(c) { this.list.push(c); }, remove() {} } };
-    f.wire({ onStep: (step) => { steps.push(step); f.live.isConnected = false; f.surface.firstElementChild = fresh; } });
+    const fresh = { classList: { list: [], add(c) { this.list.push(/** @type {never} */ (/** @type {unknown} */ (c))); }, remove() {} } };
+    f.wire({ onStep: (step) => { steps.push(step); f.live.isConnected = false; f.surface.firstElementChild = /** @type {typeof f.surface.firstElementChild} */ (/** @type {unknown} */ (fresh)); } });
     f.start(300);
     f.move(250);
     assert(f.made.length === 1 && f.made[0].step === 1, `Finger nach links holt den NAECHSTEN Zeitraum: ${f.made.map((g) => g.step)}`);
@@ -6814,7 +6851,7 @@ await test('R21 S8: ein geparkter Nachbar wird bei der Geste nur aufgedeckt, nic
     let appended = 0;
     f.surface.appendChild = (el) => { appended += 1; el.isConnected = true; el.parentNode = f.surface; };
     let parkedWith = null;
-    assert(periodSwipe.parkPeriodGhost(f.surface, ghost, (g, live) => { parkedWith = [g, live]; }) === true, 'geparkt');
+    assert(periodSwipe.parkPeriodGhost(/** @type {HTMLElement} */ (/** @type {unknown} */ (f.surface)), /** @type {HTMLElement} */ (/** @type {unknown} */ (ghost)), (g, live) => { parkedWith = [g, live]; }) === true, 'geparkt');
     assert(appended === 1 && ghost.parentNode === f.surface, 'der Nachbar steht schon vor der Geste im Traeger');
     assert(ghost.classList.contains('period-swipe-ghost--parked') && ghost.classList.contains('period-swipe-ghost--rest'), 'unsichtbar und ruhend');
     assert(ghost.inert === true && ghost.attrs['aria-hidden'] === 'true', 'ohne Eingaben, verborgen fuer Hilfsmittel');
@@ -6850,13 +6887,13 @@ await test('R21 D2: ein langsamer kurzer Wisch federt zurueck, Nachbar und Achse
 await test('R21 D2: unter reduzierter Bewegung kein Zug und kein Nachbar - der neue Zeitraum blendet nur ein', async () => {
   const f = pagerFixture({ reduced: true });
   try {
-    const fresh = { classList: { list: [], add(c) { this.list.push(c); }, remove() {} } };
-    f.wire({ onStep: () => { f.surface.firstElementChild = fresh; } });
+    const fresh = { classList: { list: [], add(c) { this.list.push(/** @type {never} */ (/** @type {unknown} */ (c))); }, remove() {} } };
+    f.wire({ onStep: () => { f.surface.firstElementChild = /** @type {typeof f.surface.firstElementChild} */ (/** @type {unknown} */ (fresh)); } });
     f.start(300);
     f.move(150);
     assert(!f.live.style.transform && f.made.length === 0, 'reduziert folgt nichts dem Finger');
     await f.end();
-    assert(fresh.classList.list.includes('period-swipe-in--fade'), `reduziert: Blende statt hartem Schnitt, gesetzt: ${fresh.classList.list}`);
+    assert(fresh.classList.list.includes(/** @type {never} */ (/** @type {unknown} */ ('period-swipe-in--fade'))), `reduziert: Blende statt hartem Schnitt, gesetzt: ${fresh.classList.list}`);
   } finally { f.restore(); }
 });
 
@@ -6869,8 +6906,8 @@ test('R21 D2: das Bild des Nachbarn traegt seine eigenen Termine, der gezeigte Z
   const zuvor = { ...calendarHelpers.state };
   try {
     Object.defineProperty(globalThis, 'navigator', { value: { maxTouchPoints: 5 }, configurable: true, writable: true });
-    globalThis.window.matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} });
-    calendarHelpers.setContainerForTest({ isConnected: true, querySelector: () => null });
+    globalThis.window.matchMedia = () => /** @type {MediaQueryList} */ (/** @type {unknown} */ (({ matches: false, addEventListener() {}, removeEventListener() {} })));
+    calendarHelpers.setContainerForTest(/** @type {HTMLElement} */ (/** @type {unknown} */ ({ isConnected: true, querySelector: () => null })));
     const live = { id: 1, title: 'Gezeigt', start_datetime: '2026-06-17T09:00', end_datetime: '2026-06-17T10:00', assigned_users: [] };
     const next = { id: 2, title: 'Naechste Woche', start_datetime: '2026-06-23T09:00', end_datetime: '2026-06-23T10:00', assigned_users: [] };
     Object.assign(calendarHelpers.state, {
@@ -6881,9 +6918,9 @@ test('R21 D2: das Bild des Nachbarn traegt seine eigenen Termine, der gezeigte Z
     const nextCursor = calendarHelpers.neighborCursor(1);
     assert(nextCursor === '2026-06-22', `eine Woche weiter: ${nextCursor}`);
     const { from, to } = calendarHelpers.getRangeForView('week', nextCursor);
-    calendarHelpers.setNeighborDataForTest(`${from}|${to}`, { from, to, events: [next], holidays: [], scheduleEntries: [], scheduleWarnings: [], wasteOccurrences: [] });
+    calendarHelpers.setNeighborDataForTest(`${from}|${to}`, { from, to, events: [/** @type {CalendarEvent} */ (/** @type {unknown} */ (next))], holidays: [], scheduleEntries: [], scheduleWarnings: [], wasteOccurrences: [] });
     const host = fakeContainer();
-    calendarHelpers.buildPeriodGhost(1, host);
+    calendarHelpers.buildPeriodGhost(1, /** @type {HTMLElement} */ (/** @type {unknown} */ (host)));
     const html = host.html;
     assert(html.includes('Naechste Woche') && !html.includes('Gezeigt'), 'das Bild zeigt den Nachbarn, nicht den gezeigten Zeitraum');
     assert(html.includes('data-date="2026-06-22"'), 'mit den Tagen des Nachbarn');
@@ -6893,7 +6930,7 @@ test('R21 D2: das Bild des Nachbarn traegt seine eigenen Termine, der gezeigte Z
     // Ohne vorgeladene Daten gibt es kein Bild - der Wisch faellt auf den alten Weg zurueck.
     calendarHelpers.clearNeighborDataForTest();
     const empty = fakeContainer();
-    assert(calendarHelpers.buildPeriodGhost(1, empty) === null && empty.html === '', 'ohne Daten kein Bild');
+    assert(calendarHelpers.buildPeriodGhost(1, /** @type {HTMLElement} */ (/** @type {unknown} */ (empty))) === null && empty.html === '', 'ohne Daten kein Bild');
   } finally {
     calendarHelpers.clearNeighborDataForTest();
     Object.assign(calendarHelpers.state, zuvor);
@@ -6915,7 +6952,7 @@ await test('R21 S8: beide Nachbarn kommen in einem Abruf je Quelle, jeder mit se
   const calls = [];
   try {
     Object.defineProperty(globalThis, 'navigator', { value: { maxTouchPoints: 5, onLine: true }, configurable: true, writable: true });
-    calendarHelpers.setContainerForTest({ isConnected: true, querySelector: () => null });
+    calendarHelpers.setContainerForTest(/** @type {HTMLElement} */ (/** @type {unknown} */ ({ isConnected: true, querySelector: () => null })));
     globalThis.__apiStub = { get: async (url) => { calls.push(url); return { data: url.startsWith('/calendar?') ? [{ id: 7, title: 'X', start_datetime: '2026-06-10T09:00', end_datetime: '2026-06-10T10:00', assigned_users: [] }] : [] }; } };
     Object.assign(calendarHelpers.state, {
       view: 'week', cursor: '2026-06-17', today: '2026-06-17', weekStart: 1, events: [], tasks: [], holidays: [],
@@ -6950,7 +6987,7 @@ await test('R21 S8: beide Nachbarn kommen in einem Abruf je Quelle, jeder mit se
 });
 
 test('R21 S8: der Kalender parkt die vorgebauten Nachbarn und vermisst die Zellen nur einmal', () => {
-  const src = readFileSync(new URL('../public/pages/calendar.js', import.meta.url), 'utf8');
+  const src = calendarSource();
   const pre = src.slice(src.indexOf('function prebuildGhosts()'), src.indexOf('async function prefetchNeighbors()'));
   assert(/parkPeriodGhost\(surface, el, alignPeriodGhost\)/.test(pre), 'die Bilder werden im Leerlauf nur gebaut, nicht geparkt - der erste Zugframe setzt sie ein');
   assert(/hit\?\.parked\) hit\.el\.remove\(\)/.test(pre), 'ein verworfenes geparktes Bild bliebe im Traeger stehen');
@@ -6961,7 +6998,7 @@ test('R21 S8: der Kalender parkt die vorgebauten Nachbarn und vermisst die Zelle
 });
 
 test('R21 D2: der Kalender verdrahtet den Nachbarn, die stehende Achse und den Weg eines Blatts', () => {
-  const src = readFileSync(new URL('../public/pages/calendar.js', import.meta.url), 'utf8');
+  const src = calendarSource();
   const wire = src.slice(src.indexOf('wirePeriodSwipe(bodyEl, {'), src.indexOf('});', src.indexOf('wirePeriodSwipe(bodyEl, {')));
   for (const part of ['neighbor: periodGhost', 'axis: CAL_SWIPE_AXIS', 'ghostMounted: alignPeriodGhost', 'span: periodSpan', 'onStep: (step) => stepFromSwipe(bodyEl, step)']) {
     assert(wire.includes(part), `der Wisch kennt ${part} nicht`);
@@ -6990,16 +7027,16 @@ test('R21 S9a: der Tag blaettert um seine Spalte, der Nachbar zeigt nur seine Sp
   const zuvor = calendarHelpers.state.view;
   try {
     calendarHelpers.state.view = 'day';
-    assert(calendarHelpers.periodSpan(live) === 314, `der Tag blaettert um ${calendarHelpers.periodSpan(live)}px statt um seine Spalte (314)`);
-    calendarHelpers.alignPeriodGhost(ghost, live);
+    assert(calendarHelpers.periodSpan(/** @type {HTMLElement} */ (/** @type {unknown} */ (live))) === 314, `der Tag blaettert um ${calendarHelpers.periodSpan(/** @type {HTMLElement} */ (/** @type {unknown} */ (live)))}px statt um seine Spalte (314)`);
+    calendarHelpers.alignPeriodGhost(/** @type {HTMLElement & { _fittedWidth?: number | undefined; }} */ (/** @type {unknown} */ (ghost)), /** @type {HTMLElement} */ (/** @type {unknown} */ (live)));
     assert(ghost.style.clipPath === 'inset(0 0 0 60px)', `Rand und Achse des Nachbarn stehen sichtbar: ${ghost.style.clipPath}`);
     calendarHelpers.state.view = 'week';
-    assert(calendarHelpers.periodSpan(live) === 346, 'die Woche blaettert weiter ohne ihre Achse');
+    assert(calendarHelpers.periodSpan(/** @type {HTMLElement} */ (/** @type {unknown} */ (live))) === 346, 'die Woche blaettert weiter ohne ihre Achse');
     const weekGhost = { style: {}, querySelector: () => null };
-    calendarHelpers.alignPeriodGhost(weekGhost, live);
+    calendarHelpers.alignPeriodGhost(/** @type {HTMLElement & { _fittedWidth?: number | undefined; }} */ (/** @type {unknown} */ (weekGhost)), /** @type {HTMLElement} */ (/** @type {unknown} */ (live)));
     assert(!weekGhost.style.clipPath, 'die Woche schneidet nichts ab');
     calendarHelpers.state.view = 'month';
-    assert(calendarHelpers.periodSpan(live) === 390, 'der Monat blaettert um seine ganze Breite');
+    assert(calendarHelpers.periodSpan(/** @type {HTMLElement} */ (/** @type {unknown} */ (live))) === 390, 'der Monat blaettert um seine ganze Breite');
   } finally {
     calendarHelpers.state.view = zuvor;
   }
@@ -7015,7 +7052,7 @@ test('R21 S7: das Zeitraum-Label nimmt die kuerzere Fassung, bevor es kappt', ()
   const prev = { view: s.view, cursor: s.cursor, today: s.today };
   const prevWindow = globalThis.window;
   try {
-    globalThis.window = { ...(prevWindow ?? {}), matchMedia: () => ({ matches: true }) };
+    globalThis.window = { ...(prevWindow ?? {}), matchMedia: () => /** @type {MediaQueryList} */ (/** @type {unknown} */ (({ matches: true }))) };
     s.today = '2026-10-21';
     s.cursor = '2026-10-21';
     s.view = 'week';
@@ -7023,7 +7060,7 @@ test('R21 S7: das Zeitraum-Label nimmt die kuerzere Fassung, bevor es kappt', ()
     assert(short, 'mobil im laufenden Jahr gibt es die Fassung ohne Jahr');
     // Ein Label, das 8px je Zeichen misst, in einer 120px-Box.
     const lbl = { clientWidth: 120, textContent: 'x'.repeat(19), get scrollWidth() { return this.textContent.length * 8; } };
-    calendarHelpers.fitPeriodLabel(lbl);
+    calendarHelpers.fitPeriodLabel(/** @type {HTMLElement} */ (/** @type {unknown} */ (lbl)));
     assert(lbl.textContent === short, `die kurze Fassung ersetzt die gekappte: ${lbl.textContent}`);
     // Ein anderes Jahr verliert es nicht - lieber die Ellipse als ein falsches Jahr.
     s.cursor = '2027-01-05';
@@ -7034,13 +7071,13 @@ test('R21 S7: das Zeitraum-Label nimmt die kuerzere Fassung, bevor es kappt', ()
     assert(calendarHelpers.periodLabelFallbacks().length === 1, 'der Tag hat eine kurze Fassung');
     // Was passt, bleibt, wie es ist.
     const fits = { clientWidth: 300, textContent: 'KW 43', scrollWidth: 60 };
-    calendarHelpers.fitPeriodLabel(fits);
+    calendarHelpers.fitPeriodLabel(/** @type {HTMLElement} */ (/** @type {unknown} */ (fits)));
     assert(fits.textContent === 'KW 43', 'ein Label, das passt, bleibt');
   } finally {
     Object.assign(s, prev);
     globalThis.window = prevWindow;
   }
-  const src = readFileSync(new URL('../public/pages/calendar.js', import.meta.url), 'utf8');
+  const src = calendarSource();
   const upd = src.slice(src.indexOf('function updateLabel('), src.indexOf('function updateLabel(') + 2600);
   assert(/fitPeriodLabel\(lbl\);\s*syncPeriodArrows\(\);/.test(upd), 'updateLabel() passt das Label nach jedem Setzen ein');
   assert(/to: formatDayMonth\(span\.to\)/.test(src), 'die kurze Spanne nennt das Ende ohne Jahr');
@@ -7061,22 +7098,22 @@ await test('R22-F: der Kalenderaufbau liest kein Layout, wo es nichts zu entsche
   let restoreDom = null;
   try {
     // Monat: keine kuerzere Fassung, also keine Messung.
-    globalThis.window = { ...(prevWindow ?? {}), matchMedia: () => ({ matches: false }) };
+    globalThis.window = { ...(prevWindow ?? {}), matchMedia: () => /** @type {MediaQueryList} */ (/** @type {unknown} */ (({ matches: false }))) };
     s.today = '2026-10-21';
     s.cursor = '2026-10-21';
     s.view = 'month';
     let reads = 0;
     const lbl = { textContent: 'Oktober 2026', get clientWidth() { reads += 1; return 100; }, get scrollWidth() { reads += 1; return 140; } };
-    calendarHelpers.fitPeriodLabel(lbl);
+    calendarHelpers.fitPeriodLabel(/** @type {HTMLElement} */ (/** @type {unknown} */ (lbl)));
     assert(reads === 0, `das Monatslabel misst nichts (${reads} Lesezugriffe)`);
 
     // Seitenleiste: unter 86.25rem Fensterbreite steht sie nie - kein getComputedStyle.
     let styleReads = 0;
     globalThis.getComputedStyle = () => { styleReads += 1; return { display: 'flex' }; };
-    assert(calendarHelpers.sidebarShown({ hidden: false }) === false, 'am Telefon keine Seitenleiste');
+    assert(calendarHelpers.sidebarShown(/** @type {HTMLElement} */ (/** @type {unknown} */ ({ hidden: false }))) === false, 'am Telefon keine Seitenleiste');
     assert(styleReads === 0, 'ohne die Container-Abfrage aufzuloesen');
-    globalThis.window = { ...(prevWindow ?? {}), matchMedia: () => ({ matches: true }) };
-    assert(calendarHelpers.sidebarShown({ hidden: false }) === true, 'breit entscheidet weiter die Box');
+    globalThis.window = { ...(prevWindow ?? {}), matchMedia: () => /** @type {MediaQueryList} */ (/** @type {unknown} */ (({ matches: true }))) };
+    assert(calendarHelpers.sidebarShown(/** @type {HTMLElement} */ (/** @type {unknown} */ ({ hidden: false }))) === true, 'breit entscheidet weiter die Box');
 
     // Die frisch gebaute Tagesliste steht oben - kein scrollTop-Setzen.
     restoreDom = installMiniDom();
@@ -7085,9 +7122,9 @@ await test('R22-F: der Kalenderaufbau liest kein Layout, wo es nichts zu entsche
     const open = node();
     const rows = { ...node(), set scrollTop(v) { scrollWrites += 1; }, get scrollTop() { return 0; } };
     const list = { querySelector: (sel) => (sel === '#month-open-day' ? open : sel === '#month-list-rows' ? rows : null) };
-    calendarHelpers.renderMonthList(list, { fresh: true });
+    calendarHelpers.renderMonthList(/** @type {HTMLElement} */ (/** @type {unknown} */ (list)), { fresh: true });
     assert(scrollWrites === 0, 'eine eben gebaute Liste wird nicht zurueckgesetzt');
-    calendarHelpers.renderMonthList(list);
+    calendarHelpers.renderMonthList(/** @type {HTMLElement} */ (/** @type {unknown} */ (list)));
     assert(scrollWrites === 1, 'ein anderer Tag in derselben Liste setzt zurueck');
   } finally {
     Object.assign(s, prev);
@@ -7095,7 +7132,7 @@ await test('R22-F: der Kalenderaufbau liest kein Layout, wo es nichts zu entsche
     globalThis.getComputedStyle = prevGcs;
     restoreDom?.();
   }
-  const src = readFileSync(new URL('../public/pages/calendar.js', import.meta.url), 'utf8');
+  const src = calendarSource();
   assert(/renderMonthList\(list, \{ fresh: true \}\);/.test(src), 'wireMonthList baut die Liste als frisch');
   const bar = src.slice(src.indexOf('function renderToolbar()'), src.indexOf('function renderToolbar()') + 4000);
   assert(/if \(builtToolbars\.get\(bar\) === html && bar\.querySelector\('#cal-label'\)\) \{\n    updateLabel\(\);\n    return;/.test(bar),
@@ -7114,7 +7151,7 @@ test('R21 S7: die kompakte Kopfzeile faltet Suche und Verwalten, die offene Such
   const views = rules.find((r) => /\.cal-toolbar__views$/.test(r.selector.trim()) && /display:\s*none/.test(r.body));
   assert(views && /:focus-within/.test(views.selector) && /:placeholder-shown/.test(views.selector),
     'mit Fokus und mit Begriff weicht die Ansichtswahl - die Zeile bricht nicht um');
-  const src = readFileSync(new URL('../public/pages/calendar.js', import.meta.url), 'utf8');
+  const src = calendarSource();
   assert(/data-filter-manage-calendars/.test(src), 'Verwalten steht im Filterblatt');
 });
 
@@ -7130,7 +7167,7 @@ await test('R22-F: die kompakte Kalendersuche wird auch ohne :has() zur Lupe', a
     && !r.at.some((a) => /hover/.test(a)));
   assert(icon && /width:\s*var\(--target-base\)/.test(icon.body) && /border-radius:\s*var\(--radius-full\)/.test(icon.body),
     'ohne :has() steht die Suche als Lupe in Zielgroesse');
-  assert(icon.at.some((a) => /min-width:\s*1024px/.test(a)), 'im selben Rahmen wie die Regel mit :has()');
+  assert(/** @type {NonNullable<typeof icon>} */ (icon).at.some((a) => /min-width:\s*1024px/.test(a)), 'im selben Rahmen wie die Regel mit :has()');
   const pointer = fallback.find((r) => /label\.page-search:not\(:focus-within\):not\(\.is-filled\)$/.test(r.selector.trim())
     && r.at.some((a) => /hover/.test(a)));
   assert(pointer && /width:\s*var\(--target-md\)/.test(pointer.body), 'am Zeiger misst sie wie ihre Zeile (D8)');
@@ -7138,9 +7175,9 @@ await test('R22-F: die kompakte Kalendersuche wird auch ohne :has() zur Lupe', a
 
   // Der Stand kommt aus dem Feld: Markup mit Wert und jede Eingabe.
   const { renderPageSearch, wirePageSearch } = await import('../public/utils/page-search.js');
-  assert(/class="page-search cal-toolbar__search is-filled"/.test(renderPageSearch({ id: 's', label: 'Suchen', value: 'Arzt', className: 'cal-toolbar__search' })),
+  assert(/class="page-search cal-toolbar__search is-filled"/.test(renderPageSearch(/** @type {{ className?: string | undefined; clearLabel?: string | undefined; value?: string | undefined; }} */ (/** @type {unknown} */ ({ id: 's', label: 'Suchen', value: 'Arzt', className: 'cal-toolbar__search' })))),
     'ein Begriff aus der Adresse steht schon im ersten Markup');
-  assert(!/is-filled/.test(renderPageSearch({ id: 's', label: 'Suchen', className: 'cal-toolbar__search' })), 'leer ohne Klasse');
+  assert(!/is-filled/.test(renderPageSearch(/** @type {{ className?: string | undefined; clearLabel?: string | undefined; value?: string | undefined; }} */ (/** @type {unknown} */ ({ id: 's', label: 'Suchen', className: 'cal-toolbar__search' })))), 'leer ohne Klasse');
   const classes = new Set();
   const root = { classList: { toggle: (c, on) => (on ? classes.add(c) : classes.delete(c)) } };
   const listeners = {};
@@ -7149,7 +7186,7 @@ await test('R22-F: die kompakte Kalendersuche wird auch ohne :has() zur Lupe', a
     closest: (sel) => (sel === '.page-search__control' ? null : sel === '.page-search' ? root : null),
     addEventListener: (type, fn) => { listeners[type] = fn; },
   };
-  const handle = wirePageSearch({ querySelector: () => input }, { id: 's', onQuery: () => {}, delay: 0 });
+  const handle = wirePageSearch(/** @type {ParentNode} */ (/** @type {unknown} */ ({ querySelector: () => input })), { id: 's', onQuery: () => {}, delay: 0 });
   input.value = 'Zahnarzt';
   listeners.input();
   assert(classes.has('is-filled'), 'eine Eingabe setzt den Stand');
@@ -7167,7 +7204,7 @@ test('R21 S7: im Monat steht kein Mini-Monat in der Seitenleiste', () => {
     s.view = 'week';
     assert(calendarHelpers.miniMonthWanted() === true, 'in Woche und Tag bleibt er die Uebersicht');
   } finally { s.view = prev; }
-  const src = readFileSync(new URL('../public/pages/calendar.js', import.meta.url), 'utf8');
+  const src = calendarSource();
   assert(/\(miniMonthWanted\(\) \? miniMonthHtml\(\) : ''\)/.test(src), 'renderSidebar fragt nach dem Mini-Monat');
 });
 
@@ -7193,7 +7230,7 @@ test('R21 S9b: Monatschip und Monatsband teilen ein Polster von mindestens 3px',
 // Seitenleiste fuehrte das Filterblatt Personen und Kalender ein zweites Mal,
 // und sein Zaehler zaehlte sie mit. Eine Achse, ein Ort je Breite.
 test('R23: steht die Seitenleiste, traegt das Filterblatt nur Ebenen und Anzeige', () => {
-  const src = readFileSync(new URL('../public/pages/calendar.js', import.meta.url), 'utf8');
+  const src = calendarSource();
   const fnOf = (name) => { const at = src.indexOf(`function ${name}(`); return src.slice(at, src.indexOf('\n}\n', at)); };
   assert(/return sidebarShown\(_container\?\.querySelector\('#cal-sidebar'\)\);/.test(fnOf('railCarriesFilters')), 'die Frage ist dieselbe wie die der Leiste');
   const sheet = fnOf('openCalendarFilters');
@@ -7205,7 +7242,7 @@ test('R23: steht die Seitenleiste, traegt das Filterblatt nur Ebenen und Anzeige
   for (const axis of ['state.assignedToMe', 'state.people.size > 0', 'state.hiddenSources?.size > 0']) {
     assert(count.includes(`if (!rail && ${axis})`), `der Zaehler zaehlt ${axis} nur ohne Leiste`);
   }
-  assert(/if \(!first\) renderToolbar\(\);/.test(fnOf('wireSidebar')), 'erscheint oder geht die Leiste, zaehlt der Knopf neu');
+  assert(/if \(!first\) renderToolbar!\(\);/.test(fnOf('wireSidebar')), 'erscheint oder geht die Leiste, zaehlt der Knopf neu');
 });
 
 // R23 (Critique G1 P3 "Maps eigene Zeile mobil"): mit 10rem stand "In Maps
@@ -7222,7 +7259,7 @@ test('R23: die Folgeaktion einer Detailzeile passt am Telefon neben ihren Wert',
 // dieselbe Schaetzhoehe wie `content-visibility`. Ein Neuzeichnen IN der
 // Agenda und ein Sprungziel (`?open=`) zeichnen ganz.
 test('R23: die Agenda zeichnet beim Wechsel erst die Tage im Bild, der Platzhalter misst wie content-visibility', () => {
-  const src = readFileSync(new URL('../public/pages/calendar.js', import.meta.url), 'utf8');
+  const src = calendarSource();
   const fnOf = (name) => { const at = src.indexOf(`function ${name}(`); return src.slice(at, src.indexOf('\n}\n', at)); };
   const view = fnOf('renderAgendaView');
   assert(/beginRowFill\(agenda, \{ progressive: agendaFillWanted\(\) \}\)/.test(view), 'die Agenda baut ueber beginRowFill');
@@ -7246,7 +7283,7 @@ test('R23: die Agenda zeichnet beim Wechsel erst die Tage im Bild, der Platzhalt
 test('R23: dayHeading baut seinen Formatierer einmal', () => {
   const Real = Intl.DateTimeFormat;
   let built = 0;
-  Intl.DateTimeFormat = function (...args) { built += 1; return new Real(...args); };
+  Intl.DateTimeFormat = /** @type {Intl.DateTimeFormatConstructor} */ (function (...args) { built += 1; return new Real(...args); });
   try {
     const today = headToday();
     for (let i = 2; i < 40; i++) dayHeading(headAddDays(today, i));
@@ -7272,7 +7309,7 @@ const desktopRules = (css) => [...eachRule(css)].filter((r) => r.at.some((a) => 
 const phoneTabletRules = (css) => [...eachRule(css)].filter((r) => r.at.some((a) => /max-width:\s*1023px/.test(a)));
 
 test('#1797: der Kalenderkopf traegt die Shell-Variante "Zeitraum als Titel", das <h1> nennt das Modul', () => {
-  const src = readFileSync(new URL('../public/pages/calendar.js', import.meta.url), 'utf8');
+  const src = calendarSource();
   const renderSrc = src.slice(src.indexOf('export async function render('), src.indexOf('export async function render(') + 4000);
   assert(/class="page-toolbar [^"]*\bpage-toolbar--period-as-title\b[^"]*" id="cal-toolbar"/.test(renderSrc), 'der Kopf ist als Variante markiert, nicht geraten');
   const html = calendarHelpers.toolbarHtml();
@@ -7280,13 +7317,13 @@ test('#1797: der Kalenderkopf traegt die Shell-Variante "Zeitraum als Titel", da
   assert(/class="period-stepper__value [^"]*\bpage-toolbar__period-title\b/.test(html), 'der Zeitraum traegt die Titelrolle der Variante');
   const hidden = desktopRules(layoutCssV).find((r) => /\.page-toolbar--period-as-title[^,{]*>\s*\.page-toolbar__title\s*$/.test(r.selector.trim()));
   assert(hidden, 'die Shell blendet das <h1> der Variante ab 1024px aus');
-  assert(/clip-path:\s*inset\(50%\)/.test(hidden.body) && /width:\s*1px/.test(hidden.body), `per Clip versteckt (${hidden.body})`);
+  assert(/clip-path:\s*inset\(50%\)/.test(/** @type {NonNullable<typeof hidden>} */ (hidden).body) && /width:\s*1px/.test(/** @type {NonNullable<typeof hidden>} */ (hidden).body), `per Clip versteckt (${/** @type {NonNullable<typeof hidden>} */ (hidden).body})`);
   // IM FLUSS, NICHT ABSOLUT (Sonde 19, uk 1280): ein absolut gesetztes <h1>
   // stand in einem zweizeiligen Kopf mittig zwischen den Zeilen und zaehlte als
   // eigene Zeile der Titelzeile. Als 1px-Flex-Element steht es IN Zeile 1.
-  assert(!/position:\s*absolute/.test(hidden.body), 'das versteckte <h1> bleibt ein Element der Titelzeile');
-  assert(/margin-inline-end:\s*calc\(-1 \* var\(--page-toolbar-gap\)/.test(hidden.body), 'und kostet die Zeile keine Luecke');
-  assert(!/display:\s*none|visibility:\s*hidden/.test(hidden.body), 'nie aus dem Baum: der Screenreader sagt weiter "Kalender"');
+  assert(!/position:\s*absolute/.test(/** @type {NonNullable<typeof hidden>} */ (hidden).body), 'das versteckte <h1> bleibt ein Element der Titelzeile');
+  assert(/margin-inline-end:\s*calc\(-1 \* var\(--page-toolbar-gap\)/.test(/** @type {NonNullable<typeof hidden>} */ (hidden).body), 'und kostet die Zeile keine Luecke');
+  assert(!/display:\s*none|visibility:\s*hidden/.test(/** @type {NonNullable<typeof hidden>} */ (hidden).body), 'nie aus dem Baum: der Screenreader sagt weiter "Kalender"');
   const order = (part) => {
     const rule = desktopRules(layoutCssV).find((r) => r.selector.includes('.page-toolbar--period-as-title') && r.selector.includes(part) && /order:/.test(r.body));
     return Number(/order:\s*(\d+)/.exec(rule?.body ?? '')?.[1] ?? NaN);
@@ -7319,7 +7356,7 @@ test('#1797: das Jahr eines Zeitraum-Titels ist ein eigenes Wort, und nur dann',
 test('#1462: die Ueberlappungswarnung steht im Status-Slot der Titelzeile, nicht im Aktions-Slot', () => {
   const { scheduleStatusHtml, toolbarHtml } = calendarHelpers;
   assert(scheduleStatusHtml([]) === '', 'ohne Ueberlappung kein Slot, also keine Breite');
-  const status = scheduleStatusHtml([{ date_key: '2026-10-21', user_id: 1 }]);
+  const status = scheduleStatusHtml([/** @type {CalendarScheduleWarning} */ (/** @type {unknown} */ ({ date_key: '2026-10-21', user_id: 1 }))]);
   const html = toolbarHtml({ statusHtml: status });
   const at = (needle) => html.indexOf(needle);
   const slot = at('class="page-toolbar__status"');
@@ -7368,20 +7405,20 @@ test('#1462: am Desktop wird der Status zum Zeichen, wenn die Zeile sonst nicht 
   const prevWindow = globalThis.window;
   const prevGcs = globalThis.getComputedStyle;
   try {
-    globalThis.window = { matchMedia: () => ({ matches: true }) };
-    globalThis.getComputedStyle = () => ({ paddingInlineStart: '32', paddingInlineEnd: '32', columnGap: '8', display: 'flex' });
+    globalThis.window = { matchMedia: () => /** @type {MediaQueryList} */ (/** @type {unknown} */ (({ matches: true }))) };
+    globalThis.getComputedStyle = () => /** @type {CSSStyleDeclaration} */ (/** @type {unknown} */ (({ paddingInlineStart: '32', paddingInlineEnd: '32', columnGap: '8', display: 'flex' })));
     // Titelzeile 856 + 5 Luecken = 896; kompakte Bar 280 + 8 + 8 + 40 + 44 = 380.
     const text = make(1276);
-    calendarHelpers.syncToolbarFit(text);
+    calendarHelpers.syncToolbarFit(/** @type {HTMLElement} */ (/** @type {unknown} */ (text)));
     assert(text.classes.has('cal-toolbar--compact') && !text.classes.has('page-toolbar--status-icon'), 'passt mit Text: der Text bleibt');
     // Ohne Text (Zeichen 40 statt 200): 736 + 380 = 1116.
     const icon = make(1200);
-    calendarHelpers.syncToolbarFit(icon);
+    calendarHelpers.syncToolbarFit(/** @type {HTMLElement} */ (/** @type {unknown} */ (icon)));
     assert(icon.classes.has('cal-toolbar--one-row') && icon.classes.has('page-toolbar--status-icon'), 'eine Zeile nur ohne Text: das Zeichen');
-    calendarHelpers.syncToolbarFit(icon);
+    calendarHelpers.syncToolbarFit(/** @type {HTMLElement} */ (/** @type {unknown} */ (icon)));
     assert(icon.classes.has('page-toolbar--status-icon'), 'die Entscheidung pendelt nicht');
     const tight = make(800);
-    calendarHelpers.syncToolbarFit(tight);
+    calendarHelpers.syncToolbarFit(/** @type {HTMLElement} */ (/** @type {unknown} */ (tight)));
     assert(!tight.classes.has('cal-toolbar--one-row') && tight.classes.has('page-toolbar--status-icon'), 'bricht sonst die Titelzeile, steht nur das Zeichen');
   } finally {
     globalThis.window = prevWindow;
@@ -7408,7 +7445,7 @@ await test('R24 G1 P1-1: Woche/Tag beginnen mit dem fruehesten Block, nicht fest
       querySelectorAll: (sel) => { assert(/\.week-event/.test(sel) && /\.day-event/.test(sel), `misst ${sel}`); return hours.map(block); },
     });
     const port = () => ({ scrollTop: 0, scrollHeight: 24 * HOUR + 60, clientHeight: 800 });
-    const run = (hours) => { const p = port(); calendarHelpers.scrollToHour(p, grid(hours)); return p.scrollTop / HOUR; };
+    const run = (hours) => { const p = port(); calendarHelpers.scrollToHour(/** @type {HTMLElement} */ (/** @type {unknown} */ (p)), /** @type {HTMLElement} */ (/** @type {unknown} */ (grid(hours)))); return p.scrollTop / HOUR; };
     assert(run([]) === 7, `ohne Block 07:00, bekommen ${run([])}`);
     assert(run([6, 10]) === 6, `Fruehschicht 06:00 -> 06:00, bekommen ${run([6, 10])}`);
     assert(run([5.5]) === 5, `Block 05:30 -> 05:00, bekommen ${run([5.5])}`);
@@ -7430,8 +7467,8 @@ await test('R24 G1 P1-1: Woche/Tag beginnen mit dem fruehesten Block, nicht fest
 test('R24 S13: der klebende Wochentitel deckt die Zeitzeile, die unter ihm durchlaeuft', () => {
   const rule = [...eachRule(calendarCss)].find((r) => !r.at.length && r.selector.trim() === '.week-event__title');
   assert(rule, 'Regel fehlt');
-  assert(/position:\s*sticky/.test(rule.body), 'der Titel klebt nicht');
-  assert(/background:\s*inherit/.test(rule.body), 'ohne Flaeche laeuft die Zeitzeile durch den Titel');
+  assert(/position:\s*sticky/.test(/** @type {NonNullable<typeof rule>} */ (rule).body), 'der Titel klebt nicht');
+  assert(/background:\s*inherit/.test(/** @type {NonNullable<typeof rule>} */ (rule).body), 'ohne Flaeche laeuft die Zeitzeile durch den Titel');
 });
 
 // --------------------------------------------------------

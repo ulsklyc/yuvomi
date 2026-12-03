@@ -30,7 +30,7 @@ process.env.OIDC_REDIRECT_URI = 'http://127.0.0.1/api/v1/auth/oidc/callback';
 
 import test, { mock } from 'node:test';
 import assert from 'node:assert/strict';
-import express from 'express';
+import { createAuthApp } from './auth-app.js';
 
 /** Was der Anbieter beim naechsten Callback liefert. */
 let idp = { claims: {}, userinfo: {} };
@@ -53,7 +53,7 @@ mock.module('openid-client', {
 
 const dbmod = await import('../server/db.js');
 const { router: authRouter, sessionMiddleware } = await import('../server/auth.js');
-const { default: housekeepingRouter } = await import('../server/routes/housekeeping.js');
+const { default: housekeepingRouter } = await import('../server/routes/housekeeping/index.ts');
 const { hashPassword } = await import('../server/utils/password.js');
 const { generateSecret, hashRecoveryCode } = await import('../server/utils/totp.js');
 const database = dbmod.get();
@@ -63,23 +63,29 @@ const ADMIN = Number(database.prepare(`
   VALUES ('staff-test-admin', 'Admin', 'x', 'admin')
 `).run().lastInsertRowid);
 
-const app = express();
-app.use(express.json());
-app.use('/as-admin/housekeeping', (req, _res, next) => {
-  req.authUserId = ADMIN;
-  req.authRole = 'admin';
-  req.session = { userId: ADMIN, role: 'admin' };
-  next();
-}, housekeepingRouter);
-app.use(sessionMiddleware);
-// Nur fuer die Abwehr in setupAuthSession: legt den Wartezustand des zweiten
-// Faktors direkt an, so wie ihn ein kuenftiger dritter Anmeldeweg anlegen
-// koennte, der die Personal-Regel vergisst.
-app.post('/__test/pending-two-factor/:userId', (req, res) => {
-  req.session.pendingTwoFactor = { userId: Number(req.params.userId), expiresAt: Date.now() + 60_000 };
-  req.session.save(() => res.json({ ok: true }));
+const app = await createAuthApp({
+  // The housekeeping stub stands in front of the session, as before: it sets
+  // a plain req.session the session middleware would try to save.
+  before: [
+    // The admin stub stands in front of the real prefix: validateRequest() finds
+    // its operation by the mount (#2810).
+    ['/api/v1/housekeeping', (req, _res, next) => {
+      req.authUserId = ADMIN;
+      req.authRole = 'admin';
+      req.session = { userId: ADMIN, role: 'admin' };
+      next();
+    }, housekeepingRouter],
+    [sessionMiddleware],
+    // Nur fuer die Abwehr in setupAuthSession: legt den Wartezustand des zweiten
+    // Faktors direkt an, so wie ihn ein kuenftiger dritter Anmeldeweg anlegen
+    // koennte, der die Personal-Regel vergisst.
+    ['/__test/pending-two-factor/:userId', (req, res) => {
+      req.session.pendingTwoFactor = { userId: Number(req.params.userId), expiresAt: Date.now() + 60_000 };
+      req.session.save(() => res.json({ ok: true }));
+    }],
+  ],
+  routers: [authRouter],
 });
-app.use('/api/v1/auth', authRouter);
 const server = app.listen(0, '127.0.0.1');
 const base = await new Promise((resolve) => server.on('listening', () => resolve(`http://127.0.0.1:${server.address().port}`)));
 test.after(() => server.close());
@@ -100,7 +106,7 @@ const userRow = (username) => database.prepare('SELECT * FROM users WHERE userna
 
 /** Legt ein Personal-Konto ueber die echte Route an, wie der Admin es tut. */
 async function createStaff(username, { email } = {}) {
-  const res = await fetch(`${base}/as-admin/housekeeping/worker`, {
+  const res = await fetch(`${base}/api/v1/housekeeping/worker`, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify({ display_name: `Hilfe ${username}`, username, daily_rate: 50, ...(email ? { email } : {}) }),
@@ -189,6 +195,25 @@ test('SSO: eine unbekannte Identitaet bekommt weiterhin ein Mitgliedskonto und e
   assert.equal(result.meStatus, 200);
   const user = database.prepare('SELECT * FROM users WHERE oidc_sub = ?').get('member-sub-new');
   assert.equal(sessionsOf(user.id), 1);
+});
+
+test('SSO bei abgeschalteter Selbstanlage: eigener Grund im Redirect, kein Konto, keine Sitzung', async () => {
+  // Die Anmeldeseite unterscheidet diesen Fall an seinem Grund (test-oidc.js:
+  // `oidc_signup_disabled` -> login.ssoNoAccount). Beim Anbieter hat alles
+  // funktioniert, hier fehlt das Konto - eine Sammelmeldung schickte die
+  // Person zu ihrem Passwort statt zu ihrem Admin.
+  const before = process.env.OIDC_ALLOW_SIGNUP;
+  process.env.OIDC_ALLOW_SIGNUP = 'false';
+  try {
+    const result = await ssoSignIn({ claims: { sub: 'member-sub-nosignup' }, userinfo: { preferred_username: 'kein-konto' } });
+    assert.equal(result.status, 302);
+    assert.equal(result.location, '/login?error=oidc_signup_disabled', 'der Callback nennt den Grund nicht');
+    assert.equal(result.meStatus, 401);
+    assert.equal(database.prepare('SELECT 1 FROM users WHERE oidc_sub = ?').get('member-sub-nosignup'), undefined);
+  } finally {
+    if (before === undefined) delete process.env.OIDC_ALLOW_SIGNUP;
+    else process.env.OIDC_ALLOW_SIGNUP = before;
+  }
 });
 
 test('SSO: ein vorbereitetes Mitglied mit Kontakt-E-Mail wird weiterhin verknuepft und angemeldet', async () => {

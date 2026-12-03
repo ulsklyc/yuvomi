@@ -24,8 +24,9 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, readdirSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { eachRule } from './css-rules.js';
+import { pageSourceFiles } from './page-files.js';
 import { CHART, AXIS_GAP, chartGridMarkup, fitChartGutter, watchChartGutters } from '../public/utils/chart.js';
 
 const read = (rel) => readFileSync(new URL(rel, import.meta.url), 'utf8');
@@ -356,7 +357,7 @@ test('chart.js beobachtet document.body, sobald es geladen ist', async () => {
 test('keine Seite ruft fitChartGutter selbst: der Weg ist einer', () => {
   // TEXTGUARD, und als solcher gemeint: ein zweiter Weg neben dem Beobachter
   // waere wieder ein Aufruf, den die naechste Seite vergessen kann.
-  for (const file of readdirSync(new URL('../public/pages/', import.meta.url)).filter((name) => name.endsWith('.js'))) {
+  for (const file of pageSourceFiles()) {
     assert.doesNotMatch(read(`../public/pages/${file}`), /\bfitChartGutter\b/, `${file} ruft fitChartGutter selbst`);
   }
 });

@@ -16,7 +16,7 @@
  * mitgesendeten `timeZone`, jedes Vorkommen bis einschliesslich des UNTIL-
  * Zeitpunkts (RFC 5545) - und mit der Expansion von Yuvomi verglichen. Die
  * Umrechnung Wanduhr -> Zeitpunkt hat der Test selbst (`Intl`, nicht
- * `utils/timezone.js`), damit Fix und Messung nicht durch denselben Leser gehen.
+ * `shared/timezone.js`), damit Fix und Messung nicht durch denselben Leser gehen.
  *
  * Die Haushaltszone ist hier ein Parameter je Fall; das Skript faehrt die Datei
  * zusaetzlich unter zwei Prozesszonen (UTC, Europe/Berlin), damit ein Lesen der

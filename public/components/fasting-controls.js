@@ -5,7 +5,7 @@ import { dateText } from '/utils/date-format.js';
 import { esc } from '/utils/html.js';
 import { openModal, closeModal, confirmModal, refocusAfterRender, captureModalContext, isModalContextCurrent, reportFieldErrors, constraintErrors } from '/components/modal.js';
 import { FASTING_PRESETS, normalizeGoalHours, fastingDisplayModel, fastingNotificationAvailability, fastingServerDate, fastingServerClock, formatFastingClock } from '/utils/health-fasting.js';
-import { wallTimeValue, wallTimeInstant, wallTimeCandidates } from '/utils/timezone.js';
+import { wallTimeValue, wallTimeInstant, wallTimeCandidates } from '/shared/timezone.js';
 import { moduleAccess } from '/permissions.js';
 import { updateFastingDial } from '/components/fasting-dial.js';
 import { fastingHelpHtml } from '/components/fasting-help.js';

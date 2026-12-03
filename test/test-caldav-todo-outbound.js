@@ -127,7 +127,11 @@ function reloadTask(id) {
   return db.prepare('SELECT * FROM tasks WHERE id = ?').get(id);
 }
 
-/** Attrappe: sammelt die Aufrufe und beantwortet sie nach Skript. */
+/**
+ * Attrappe: sammelt die Aufrufe und beantwortet sie nach Skript.
+ * @param {{ objects?: any[], onUpdate?: ((args: any) => any) | null,
+ *   onDelete?: ((args: any) => any) | null, onCreate?: ((args: any) => any) | null }} [opts]
+ */
 function fakeClient({ objects = [], onUpdate = null, onDelete = null, onCreate = null } = {}) {
   const calls = { updated: [], deleted: [], fetched: [], created: [] };
   return {
@@ -518,7 +522,7 @@ test('Eine entkoppelte Aufgabe lässt sich löschen, ohne am Fremdschlüssel zu 
   const task = insertTask({ accountId });
   deleteAccount(accountId);
 
-  // Der Löschpfad in routes/tasks.js liest die Zeile vor dem DELETE - nach der
+  // Der Löschpfad in routes/tasks/crud.ts liest die Zeile vor dem DELETE - nach der
   // Entkopplung ist sie lokal, also gibt es nichts vorzumerken.
   const doomed = reloadTask(task.id);
   assert.strictEqual(queueTodoDeletion('tasks', doomed), false);
@@ -797,6 +801,19 @@ test('Der Inbound überschreibt keine Bearbeitung, die noch auf ihren Push warte
   assert.ok(client.calls.updated[0].data.includes('SUMMARY:Hafermilch kaufen'));
 });
 
+test('Der Lauf zählt eine gepushte Bearbeitung in pushedItems', async () => {
+  const accountId = reset();
+  enableList(accountId, 'tasks');
+  const task = insertTask(/** @type {any} */ ({ accountId, title: 'Hafermilch kaufen' }));
+  db.prepare('UPDATE tasks SET outbound_dirty = 1 WHERE id = ?').run(task.id);
+
+  const client = fakeClient({ objects: [{ url: OBJ_URL, etag: 'e1', data: serverTodo() }] });
+  const result = await sync({ createClient: async () => client });
+
+  assert.strictEqual(client.calls.updated.length, 1, 'die Bearbeitung ging nicht hinaus - der Fall misst etwas anderes');
+  assert.strictEqual(result.pushedItems, 1, 'die gepushte Bearbeitung fehlt im Ergebnis des Laufs');
+});
+
 test('Der Inbound legt einen lokal gelöschten Eintrag nicht wieder an', async () => {
   const accountId = reset();
   enableList(accountId, 'tasks');
@@ -811,6 +828,68 @@ test('Der Inbound legt einen lokal gelöschten Eintrag nicht wieder an', async (
   assert.strictEqual(db.prepare('SELECT COUNT(*) AS n FROM tasks').get().n, 0, 'kein Wiedergänger');
   assert.strictEqual(client.calls.deleted.length, 1, 'stattdessen geht die Löschung raus');
   assert.strictEqual(pendingDeletions(accountId, 'tasks').length, 0);
+});
+
+/**
+ * Attrappe, deren Abruf der Test selbst freigibt (#2941): `started` löst sich,
+ * sobald der Lauf auf die Objekte wartet; bis `release()` kann der Test eine
+ * lokale Änderung dazwischen schieben, wie ein Request während des Abrufs.
+ */
+function gatedClient(/** @type {any} */ objects) {
+  const client = fakeClient({ objects });
+  /** @type {() => void} */
+  let markStarted = () => {};
+  /** @type {() => void} */
+  let release = () => {};
+  const started = new Promise((resolve) => { markStarted = () => resolve(undefined); });
+  const gate = new Promise((resolve) => { release = () => resolve(undefined); });
+  const fetch = client.fetchCalendarObjects;
+  client.fetchCalendarObjects = async (args) => {
+    markStarted();
+    await gate;
+    return fetch(args);
+  };
+  return { client, started, release };
+}
+
+// Typisiert für die beiden Fälle darunter; der Import liefert `sync` ohne Signatur.
+const syncWith = /** @type {(opts: { createClient: () => Promise<any> }) => Promise<any>} */ (sync);
+const seedTask = (/** @type {number} */ accountId) => insertTask(/** @type {any} */ ({ accountId }));
+
+test('Eine Bearbeitung während des Abrufs überschreibt der Inbound nicht (#2941)', async () => {
+  const accountId = reset();
+  enableList(accountId, 'tasks');
+  const task = seedTask(accountId);
+
+  const { client, started, release } = gatedClient([{ url: OBJ_URL, etag: 'e1', data: serverTodo() }]);
+  const running = syncWith({ createClient: async () => client });
+  await started;
+  // Der Lauf hat die wartenden Aufträge schon gelesen; jetzt bearbeitet jemand.
+  db.prepare("UPDATE tasks SET title = 'Hafermilch kaufen', outbound_dirty = 1 WHERE id = ?").run(task.id);
+  release();
+  await running;
+
+  assert.strictEqual(reloadTask(task.id).title, 'Hafermilch kaufen', 'der alte Serverstand darf nicht zurückschlagen');
+  const pushed = /** @type {Array<{ data: string }>} */ (client.calls.updated);
+  assert.ok(pushed.length === 1 && pushed[0].data.includes('SUMMARY:Hafermilch kaufen'),
+    'hinauf geht die Bearbeitung, nicht der überschriebene Stand');
+});
+
+test('Eine Löschung während des Abrufs legt der Inbound nicht wieder an (#2941)', async () => {
+  const accountId = reset();
+  enableList(accountId, 'tasks');
+  const task = seedTask(accountId);
+
+  const { client, started, release } = gatedClient([{ url: OBJ_URL, etag: 'e1', data: serverTodo() }]);
+  const running = syncWith({ createClient: async () => client });
+  await started;
+  queueTodoDeletion('tasks', task);
+  db.prepare('DELETE FROM tasks WHERE id = ?').run(task.id);
+  release();
+  await running;
+
+  assert.strictEqual(db.prepare('SELECT COUNT(*) AS n FROM tasks').get().n, 0, 'kein Wiedergänger');
+  assert.strictEqual(client.calls.deleted.length, 1, 'stattdessen geht die Löschung raus');
 });
 
 test('Der Inbound trägt die Objekt-URL nach, ohne sie je zu entwerten', async () => {
@@ -1111,6 +1190,26 @@ test('Der Sofortversuch laedt neue Aufgaben hoch', async () => {
   assert.strictEqual(reloadTask(task.id).external_source, 'caldav');
 });
 
+test('Der Sofortversuch laedt nicht in eine Liste, die waehrend des Listenabrufs abgewaehlt wurde (#2947)', async () => {
+  // Die Auswahl wird vor dem Abruf der Collections gelesen, einem await; dort
+  // wird die Liste abgewaehlt. Danach gilt, was vor dem Lauf gegolten haette.
+  const accountId = reset();
+  enableList(accountId);
+  const task = insertLocalTask(/** @type {any} */ ({ accountId }));
+  const client = fakeClient();
+  const listed = client.fetchCalendars;
+  client.fetchCalendars = async () => {
+    db.prepare('UPDATE caldav_reminder_selection SET enabled = 0 WHERE account_id = ?').run(accountId);
+    return listed();
+  };
+
+  const result = /** @type {any} */ (await flushOutbound({ createClient: async () => client }));
+
+  assert.strictEqual(result.created, 0);
+  assert.strictEqual(client.calls.created.length, 0, 'kein Upload in die abgewaehlte Liste');
+  assert.strictEqual(reloadTask(task.id).external_source, 'local');
+});
+
 test('Der Sync-Lauf laedt hoch, ohne dass der Prune die frische Aufgabe gleich wieder entfernt', async () => {
   // Die Reihenfolge ist der Punkt: der Prune raeumt lokale Spiegel weg, die der
   // Server nicht mehr fuehrt. Liefe der Upload VOR ihm, saehe er eine Aufgabe,
@@ -1172,7 +1271,7 @@ test('pendingShoppingCreations findet nur lokale Artikel der zugeordneten Liste'
   const accountId = reset();
   const listId    = insertShoppingList();
   const other     = insertShoppingList('Baumarkt');
-  enableList(accountId, 'shopping', listId);
+  enableList(accountId, 'shopping', /** @type {any} */ (listId));
 
   const local = insertLocalItem(listId);
   insertLocalItem(other, 'Schrauben');
@@ -1266,6 +1365,72 @@ test('Der Sofortversuch laedt neue Einkaufsartikel hoch', async () => {
 
   assert.strictEqual(result.created, 1);
   assert.strictEqual(reloadItem(item.id).external_source, 'caldav');
+});
+
+test('Der Sofortversuch laedt keinen Einkaufsartikel in eine Liste, die waehrend des Listenabrufs abgewaehlt wurde (#2947)', async () => {
+  const accountId = reset();
+  const listId    = insertShoppingList();
+  enableList(accountId, 'shopping', /** @type {any} */ (listId));
+  const item   = insertLocalItem(listId);
+  const client = fakeClient();
+  const listed = client.fetchCalendars;
+  client.fetchCalendars = async () => {
+    db.prepare('UPDATE caldav_reminder_selection SET enabled = 0 WHERE account_id = ?').run(accountId);
+    return listed();
+  };
+
+  const result = /** @type {any} */ (await flushOutbound({ createClient: async () => client }));
+
+  assert.strictEqual(result.created, 0);
+  assert.strictEqual(client.calls.created.length, 0, 'kein Upload in die abgewaehlte Liste');
+  assert.strictEqual(reloadItem(item.id).external_source, 'local');
+});
+
+test('Der Sofortversuch laedt keinen Einkaufsartikel hoch, dessen Liste waehrend des Listenabrufs eine andere Zuordnung bekam (#2947)', async () => {
+  const accountId = reset();
+  const listId    = insertShoppingList();
+  const other     = insertShoppingList('Baumarkt');
+  enableList(accountId, 'shopping', /** @type {any} */ (listId));
+  const item   = insertLocalItem(listId);
+  const client = fakeClient();
+  const listed = client.fetchCalendars;
+  client.fetchCalendars = async () => {
+    db.prepare('UPDATE caldav_reminder_selection SET target_list_id = ? WHERE account_id = ?').run(other, accountId);
+    return listed();
+  };
+
+  const result = /** @type {any} */ (await flushOutbound({ createClient: async () => client }));
+
+  assert.strictEqual(result.created, 0);
+  assert.strictEqual(client.calls.created.length, 0, 'die Server-Liste gehoert jetzt einer anderen Liste');
+  assert.strictEqual(reloadItem(item.id).external_source, 'local');
+});
+
+test('Ein Einkaufsartikel, dessen Liste waehrend des Uploads abgewaehlt wurde, bleibt lokal und das Objekt wird zum Loeschen vorgemerkt', async () => {
+  // Die Buchung nach dem Upload fragt, ob der Artikel noch auf DIESE Liste
+  // wartet (waitsForUploadHere). Ein Artikel erbt sein Ziel von der
+  // Zuordnung seiner Liste - zaehlt dabei auch eine abgewaehlte
+  // (shoppingSelectionsOf ohne `enabled`), wird er Spiegel einer Liste, die
+  // nicht mehr gespiegelt wird.
+  const accountId = reset();
+  const listId    = insertShoppingList();
+  enableList(accountId, 'shopping', /** @type {any} */ (listId));
+  const item   = insertLocalItem(listId);
+  const client = fakeClient({
+    onCreate: () => {
+      db.prepare('UPDATE caldav_reminder_selection SET enabled = 0 WHERE account_id = ?').run(accountId);
+      return {};
+    },
+  });
+
+  await flushOutbound({ createClient: async () => client });
+
+  assert.strictEqual(client.calls.created.length, 1, 'der Upload war schon unterwegs');
+  assert.strictEqual(reloadItem(item.id).external_source, 'local', 'kein Spiegel einer abgewaehlten Liste');
+  const queued = db.prepare(
+    "SELECT COUNT(*) AS n FROM caldav_todo_pending_deletions WHERE account_id = ? AND module = 'shopping'"
+  ).get(accountId).n;
+  assert.strictEqual(queued, 1, 'das gerade angelegte Objekt wird zum Loeschen vorgemerkt');
 });
 
 test('Eine Liste, die auf Aufgaben zeigt, nimmt keine Einkaufsartikel an', async () => {

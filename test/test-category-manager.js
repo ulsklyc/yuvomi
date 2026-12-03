@@ -95,7 +95,7 @@ test('Notiz-Kategorien nutzen eine gemeinsame scope-fähige Eingabe und Scope-Ic
 });
 test('Notiz-Kategorie-Picker und Manager verwenden den gemeinsamen Namensvertrag', () => {
   assert(
-    /import\s*\{\s*NOTE_CATEGORY_NAME_MAX_LENGTH\s*\}\s*from\s*'\/utils\/note-category-name\.js'/.test(notesPage),
+    /import\s*\{\s*NOTE_CATEGORY_NAME_MAX_LENGTH\s*\}\s*from\s*'\/shared\/note-category-name\.js'/.test(notesPage),
     'notes.js muss den gemeinsamen Namensvertrag importieren',
   );
   assert(

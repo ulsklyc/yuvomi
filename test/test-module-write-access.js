@@ -77,7 +77,7 @@ function withAccess(modules, fn, { admin = false } = {}) {
   return ergebnis;
 }
 
-/** Alle .js-Dateien unter public/ ausser vendor - relativ zu public/. */
+/** Alle .js- und .ts-Dateien unter public/ ausser vendor - relativ zu public/. */
 function publicSources(dir = PUBLIC_DIR, prefix = '') {
   const out = [];
   for (const entry of readdirSync(dir)) {
@@ -85,7 +85,7 @@ function publicSources(dir = PUBLIC_DIR, prefix = '') {
     const url = new URL(entry, dir);
     if (statSync(url).isDirectory()) {
       out.push(...publicSources(new URL(`${entry}/`, dir), `${prefix}${entry}/`));
-    } else if (entry.endsWith('.js')) {
+    } else if (/\.(js|ts)$/.test(entry)) {
       out.push({ rel: `${prefix}${entry}`, src: withoutCommentsKeepingLines(readFileSync(url, 'utf8')) });
     }
   }
@@ -236,8 +236,8 @@ test('Drift-Guard: die benannten Ausnahmen sind eine exakte Kopie von READ_LEVEL
   }));
   assert.deepEqual(plain(access.READ_LEVEL_WRITES), plain(serverScopes.READ_LEVEL_WRITES),
     'public/utils/module-access.js muss server/scopes.js folgen - dort geaendert, hier nachziehen');
-  assert.deepEqual(serverScopes.READ_LEVEL_WRITES.map((e) => e.id), ['schedule-preferences', 'recipe-to-shopping'],
-    'eine neue Ausnahme ist eine Entscheidung - diese Liste haelt fest, dass es genau diese zwei gibt');
+  assert.deepEqual(serverScopes.READ_LEVEL_WRITES.map((e) => e.id), ['paperless-personal-token', 'schedule-preferences', 'recipe-to-shopping'],
+    'eine neue Ausnahme ist eine Entscheidung - diese Liste haelt fest, welche Ausnahmen bewusst erlaubt sind');
 });
 
 test('Drift-Guard: die Tabelle ist eine exakte Kopie von SCOPE_MODULES', () => {
@@ -667,7 +667,7 @@ test('Kategorie-Verwalter: jeder basePath gehoert dem Modul der Seite, die ihn o
     if (rel === 'components/category-manager.js' || !src.includes('<yuvomi-category-manager>')) continue;
     const alle = [...src.matchAll(/\bbasePath:\s*/g)];
     assert.ok(alle.length > 0, `${rel} oeffnet den Verwalter ohne erkennbaren basePath`);
-    const seite = rel.replace(/^pages\//, '').replace(/\.js$/, '');
+    const seite = rel.replace(/^pages\//, '').replace(/\.(js|ts)$/, '');
     const eigenes = navZuModul.get(seite);
     assert.ok(rel.startsWith('pages/') && eigenes,
       `${rel} ist keine Modulseite - dort gibt es kein readOnly(), das den Ausloeser versteckt; hier muss entschieden werden`);
@@ -681,4 +681,15 @@ test('Kategorie-Verwalter: jeder basePath gehoert dem Modul der Seite, die ihn o
     }
   }
   assert.ok(gefunden.length >= 9, `nur ${gefunden.length} Verwalter gefunden: ${gefunden.join(', ')}`);
+});
+
+
+test('personal Paperless credentials require Documents read access; central policy still requires write', () => {
+  const personal = '/documents/dms/paperless/live-settings/1/token';
+  for (const verb of ['PUT', 'DELETE']) {
+    assert.deepEqual(serverScopes.sessionModuleAccessRequirement(personal, verb), { moduleKey: 'documents', access: 'read' });
+  }
+  for (const path of [personal + 'X', personal + '/other', '/documents/dms/paperless/live-settings/1']) {
+    assert.equal(serverScopes.sessionModuleAccessRequirement(path, 'PUT').access, 'write');
+  }
 });

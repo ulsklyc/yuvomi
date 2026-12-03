@@ -54,8 +54,9 @@ const { __test: feed } = await import('../server/services/ics-export.js');
 const { expandRecurringEvents } = await import('../server/services/calendar-events.js');
 // Ueber den Loader: calendar.js bekommt den rrule-ui-Stub, dessen Haken
 // (__renderRRuleFields, __recurrenceRow) hier die ECHTEN Funktionen bedienen.
-const { __test: calendarPage } = await import('../public/pages/calendar.js');
+const { __test: calendarPage } = await import('../public/pages/calendar/index.ts');
 const realRRule = await import('../public/rrule-ui.js');
+/** @typedef {import('../public/pages/calendar/event-form.ts').CalendarEventDetail} CalendarEventDetail */
 
 // ── Unabhaengige Uhr ────────────────────────────────────────────────────────
 
@@ -233,8 +234,8 @@ test('die Faelle aus dem Ticket: das Formular schreibt kein UTC-Tagesende mehr',
   const berlin = { title: 'B', all_day: 0, tzid: null, start_datetime: '2035-10-01T00:30', end_datetime: '2035-10-01T00:59', recurrence_rule: rule };
   assert.equal(lineOf(caldav.buildCalDAVICS(berlin, 'Europe/Berlin'), 'RRULE'), 'RRULE:FREQ=DAILY;UNTIL=20351010T215959Z');
   setHousehold('America/Los_Angeles');
-  const la = { ...berlin, start_datetime: '2035-10-01T23:30', end_datetime: '2035-10-01T23:45' };
-  assert.equal(lineOf(apple.buildICS(la, 'America/Los_Angeles'), 'RRULE'), 'RRULE:FREQ=DAILY;UNTIL=20351011T065959Z');
+  const la = /** @type {Parameters<typeof apple.buildICS>[0]} */ (/** @type {unknown} */ ({ ...berlin, start_datetime: '2035-10-01T23:30', end_datetime: '2035-10-01T23:45' }));
+  assert.equal(lineOf(apple.buildICS(la, /** @type {null | undefined} */ (/** @type {unknown} */ ('America/Los_Angeles'))), 'RRULE'), 'RRULE:FREQ=DAILY;UNTIL=20351011T065959Z');
 });
 
 test('eine eingelesene Regel ohne reines Datum geht Wort fuer Wort hinaus (#756)', () => {
@@ -381,11 +382,11 @@ test('Review 2: ein UTC-UNTIL an einem Zeitpunkt-Start ohne Zone liest das Formu
 });
 
 test('Review 3: der Kalender reicht Zone und Start der Serie an Formular und Detailzeile', () => {
-  const event = {
+  const event = /** @type {CalendarEventDetail} */ (/** @type {unknown} */ ({
     id: 7, title: 'LA', all_day: 0, tzid: 'America/Los_Angeles',
     start_datetime: '2035-10-02T06:30:00Z', end_datetime: '2035-10-02T06:45:00Z',
     recurrence_rule: 'FREQ=DAILY;UNTIL=20351011T065959Z', assigned_users: [],
-  };
+  }));
   let rowValue = null;
   globalThis.__renderRRuleFields = (...args) => realRRule.renderRRuleFields(...args);
   globalThis.__recurrenceRow = (...args) => {

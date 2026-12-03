@@ -9,6 +9,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import test from 'node:test';
 
 import { eachRule } from './css-rules.js';
+import { pageSourceFiles } from './page-files.js';
 import {
   rememberScrollPosition,
   scrollPositionFor,
@@ -262,7 +263,7 @@ test('every page scroll port names itself for the restore (R22, D2)', () => {
   // faellt beim Zurueck still auf 0 - der Befund aus sieben Modulen.
   const dir = new URL('../public/pages/', import.meta.url);
   const unnamed = [];
-  for (const file of readdirSync(dir).filter((f) => f.endsWith('.js'))) {
+  for (const file of pageSourceFiles()) {
     const src = readFileSync(new URL(file, dir), 'utf8');
     for (const m of src.matchAll(/<[a-z]+\b[^<>]*\bpage-scrollport\b[^<>]*>/g)) {
       if (!/data-scroll-port="[a-z-]+"/.test(m[0])) unnamed.push(`${file}: ${m[0].slice(0, 80)}`);
@@ -349,9 +350,10 @@ test('the modules with an inner scroll container are the documented nine', () =>
   const found = [];
 
   for (const file of readdirSync(styleDir).filter((f) => f.endsWith('.css'))) {
-    const css = readFileSync(new URL(file, styleDir), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
-    for (const [, selector, body] of css.matchAll(/([^{}]+)\{([^}]*)\}/g)) {
-      const sel = selector.split('\n').pop().trim();
+    // eachRule, not a `([^{}]+)\{([^}]*)\}` scan: that one swallows the first rule of every
+    // block, and since phase 4 (D1) every sheet is one `@layer legacy {}` block.
+    for (const { selector, body } of eachRule(readFileSync(new URL(file, styleDir), 'utf8'))) {
+      const sel = selector.trim();
       if (!/^\.[a-z-]+-page$/.test(sel)) continue;
       if (/height:\s*100%/.test(body) && /overflow:\s*hidden/.test(body)) found.push(sel);
     }

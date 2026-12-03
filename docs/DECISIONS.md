@@ -85,7 +85,7 @@ One rule, one place, so a future change cannot be forgotten in a copy:
   (`canWriteFor()`, `careAwareClause()`, `writableClause()`) lives in `server/authorize/care.ts`.
   Grants are per person, managed by admins, and every member can read their own.
 - **Invitations:** `INVITE_PRESETS` in `server/authorize/catalog.ts`, default `restricted`, and the
-  invite handler in `server/auth.js`, where a *missing* field means the narrow template so
+  invite handler in `server/auth/routes/invites.ts`, where a *missing* field means the narrow template so
   that an older client cannot invite with full access by accident.
 
 ### What would reopen it
@@ -277,7 +277,7 @@ in this schema points at `users.id`, and a second table would make every new fea
   valid, so an old record keeps its staff member or guest and still saves. Split expenses are
   the one place guests belong: the candidates are members plus the guests of that group, and
   adding a group member refuses staff only.
-- `server/routes/housekeeping.js` (`createWorkerUser`) - a worker is a `users` row with a
+- `server/routes/housekeeping/workers.ts` (`createWorkerUser`) - a worker is a `users` row with a
   random password, role `member`, family role `other`.
 - `server/services/oidc.js` - the `$oidc$` placeholder: "this account has no password" is a
   state of the column itself, which is the pattern "can sign in" follows.
@@ -396,7 +396,7 @@ tasks move into them, and Housekeeping keeps the helper side (#787). The first s
 
 ### Where the rule lives
 
-- **The model:** migration 165 in `server/db.js` - `schedule_patterns` with `anchor_date` and
+- **The model:** migration 165 (`server/migrations/0165.ts`) - `schedule_patterns` with `anchor_date` and
   `cycle_length`, `schedule_pattern_days` for the ordered cycle, `schedule_overrides` for a
   single day. Described under "Schedule" in [SPEC.md](SPEC.md).
 - **The arithmetic, once:** `cyclePosition()` and `resolveEntries()` in
@@ -407,7 +407,7 @@ tasks move into them, and Housekeeping keeps the helper side (#787). The first s
   switch off; it does not own the rows.
 - **The same move elsewhere:** cycle reminders (migration 177) anchor to
   `cycle_reminder_anchors` for a stable reminder id, but reuse `predictCycle()` from
-  `public/utils/health-cycle.js` rather than keeping a second copy of the prediction maths.
+  `public/shared/health-cycle.js` rather than keeping a second copy of the prediction maths.
 
 ### What counts as undoing it
 
@@ -453,7 +453,7 @@ answer is that Yuvomi may know what *you* said it is.
 
 Not in one function, because it is a rule about which columns get written at all. The visible
 consequences: `recipe_ingredients` keeps a quantity as free text and `pantry_items` keeps a number
-plus a unit, and the comment above `pantry_items.quantity` (`server/db.js`) says why - a stepper and
+plus a unit, and the comment above `pantry_items.quantity` (`server/migrations/0108.ts`) says why - a stepper and
 a minimum need a number. Bridging the two is a household statement, not a computation over a
 catalogue. Since migration 222 (#1335) that statement has a table of its own,
 `recipe_ingredient_pantry_matches`, and it is written on confirmation only:
@@ -529,7 +529,7 @@ dashboard progress, in `health_nutrition_targets` and `health_nutrition_entries`
 are still ahead, so what follows is partly a description of the schema and partly what the rule
 requires of the tickets that remain:
 
-- `recipe_ingredients.quantity` stays TEXT (`server/db.js`, migration 13), and no code path parses
+- `recipe_ingredients.quantity` stays TEXT (`server/migrations/0013.ts`), and no code path parses
   it into a number and a unit. `server/services/recipe-providers/mealie.js`
   (`flattenIngredient()`) deliberately flattens the provider's structured quantity, unit and food
   into that text, and the comment there says so.
@@ -605,7 +605,7 @@ What this shape does for chores:
 - **The fixed key is the identity the deletion record needs.** @Kyrodan's condition in #736 was
   that a shipped chore somebody deleted must not come back with the next update of its set, and
   recognising it needs something to match on. Today's eight suggestions have nothing: they are
-  entries in the source (`TASK_TEMPLATES` in `server/routes/housekeeping.js`), and applying one
+  entries in the source (`TASK_TEMPLATES` in `server/routes/housekeeping/workers.ts`), and applying one
   stores the translated name and nothing else. The translation key cannot be the identity either: a
   rename drops it, on purpose, because the new name belongs to whoever typed it. So a shipped
   chore gets a fixed key of its own, the way the task, contact and inventory categories keep a
@@ -636,9 +636,9 @@ which nothing would bound.
 
 ### Where the rule lives
 
-- The five tables in `server/db.js`: `task_categories` and `contact_categories` (migrations 83 and
+- The five tables in `server/migrations/`: `task_categories` and `contact_categories` (migrations 83 and
   84), `inventory_categories` (143), `subscription_categories` and `subscription_payment_methods`
-  (170). A rename clears `label_key` in `server/routes/tasks.js`, `server/routes/contacts.js`,
+  (170). A rename clears `label_key` in `server/routes/tasks/categories.ts`, `server/routes/contacts.js`,
   `server/routes/inventory/categories.js` and `server/routes/subscriptions.js`, and the pages read
   `label_key ? t(label_key) : name`, for instance `public/utils/task-fields.js`.
 - The fixed key beside the pair, where there is one: `key` in the three category tables,
@@ -717,7 +717,7 @@ forgot to ask about.
 - `mayWriteModule()` in `server/authorize/modules.ts`, both axes in one call. The transfer routes ask it
   before any lookup that could answer 404, so a refusal does not confirm that an id exists: the
   `to-shopping-list` routes in `server/routes/meals.js` and `server/routes/recipes.js` for
-  `shopping`, `import-meal-plan` and the undo of a meal transfer in `server/routes/shopping.js` for
+  `shopping`, `import-meal-plan` and the undo of a meal transfer in `server/routes/shopping/` for
   `meals`, `PUT /recipes/:id/ingredient-match` for `pantry`, because it hooks a row of the pantry
   into a recipe, the housekeeping supply request with #1353, and a calendar attachment upload for
   `documents` (#1358, `attachmentUploadRefused()` in `server/routes/calendar/helpers.js`): the
@@ -738,12 +738,12 @@ forgot to ask about.
   both axes and checks the effect after each refusal, not only the status.
   `npm run test:split-expenses-routes` holds the member candidates and adding a contact,
   `npm run test:inventory-item-entries` the budget bookings of an inventory item.
-- The follow-on entries of a visit in `server/routes/housekeeping.js`: `createVisitCalendarEvent()`
+- The follow-on entries of a visit in `server/routes/housekeeping/visits.ts`: `createVisitCalendarEvent()`
   and `createPaymentTask()` at check-in, the completed task at payment, `updateVisitLinks()` and
   `deleteVisitLinks()` on edit and delete. None of them asks for more than `housekeeping`.
 - The same shape, older than the question: a task's status change books its points and takes them
   back through `syncTaskRewards()` in `server/services/rewards.js`, called from
-  `server/routes/tasks.js`, and asks nothing of `rewards`.
+  `server/routes/tasks/`, and asks nothing of `rewards`.
 - On the page: rule 8 in the header of `public/utils/module-access.js`.
 
 ### What counts as undoing it
@@ -1214,9 +1214,16 @@ or a value of one of their enums is removed or given a new meaning only once the
 deliberate too: an installed app shows a new enum value as an unknown value, so the recorded list
 moves in the same PR as the value.
 
+A field added to one of these responses stays optional, even when the server always sends it.
+`client_api` does not move for an extension, so an app built against the newer spec still talks to
+older servers, and a new required field makes its decoder fail there (`familyStatuses` in v2.98.0,
+yuvomi-ios#59). Required is allowed only inside a field that is itself new and optional, because an
+older server leaves out the whole field. The recorded list therefore holds the optional fields too.
+
 ### Where the rule lives
 
-- `server/auth.js`: `POST /api/v1/auth/devices`, `DEVICE_AUTH_ROUTES`, and `requireAuth`, where a
+- `server/auth/routes/devices.ts` (`POST /api/v1/auth/devices`), `server/auth/tokens.ts`
+  (`DEVICE_AUTH_ROUTES`) and `server/auth/require-auth.ts` (`requireAuth`), where a
   device becomes a member whatever the person's role.
 - `apiTokenUsableSql()`: the one place that says when a credential still counts.
 - `invalidateUserSessions()`: the one way a session ends also ends the devices.

@@ -5,9 +5,9 @@
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { DatabaseSync } from 'node:sqlite';
-import { readFileSync } from 'node:fs';
+import { DatabaseSync, StatementSync } from 'node:sqlite';
 import express from 'express';
+import { createErrorHandler } from '../server/middleware/error-handler.js';
 import { MIGRATIONS } from '../server/db.js';
 
 function notificationMigration() {
@@ -65,7 +65,7 @@ function makeDb({ withNotificationTables = true } = {}) {
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       title TEXT NOT NULL,
       created_by INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-      visibility TEXT NOT NULL DEFAULT 'all'
+      visibility TEXT NOT NULL DEFAULT 'all', status TEXT NOT NULL DEFAULT 'open', archived_at TEXT
     );
     CREATE TABLE task_assignments (task_id INTEGER NOT NULL, user_id INTEGER NOT NULL);
     CREATE TABLE calendar_events (
@@ -505,16 +505,17 @@ test('die OpenAPI-Provider-Liste kennt jeden angebotenen Kanal (#692)', async ()
   // Als Regel formuliert, nicht als Liste - der naechste Provider faellt sonst
   // in dieselbe Luecke.
   const { NOTIFICATION_PROVIDERS } = await import('../server/services/notification-channels.js');
-  const source = readFileSync(new URL('../server/openapi/schemas.js', import.meta.url), 'utf8');
-  // Nur die beiden Notification-Schemata: `provider` gibt es auch im DMS-Schema,
-  // und das kennt paperless/papra, nicht gotify.
-  const enums = ['NotificationChannel', 'NotificationChannelInput'].map((name) => {
-    const at = source.indexOf(`        ${name}: {`);
-    assert.ok(at !== -1, `Schema ${name} muss es geben`);
-    const block = source.slice(at, at + 2000);
-    const m = /provider: \{ type: 'string', enum: \[([^\]]+)\] \}/.exec(block);
-    assert.ok(m, `${name} muss ein provider-Enum tragen`);
-    return m[1].split(',').map((s) => s.trim().replace(/'/g, ''));
+  const { buildOpenApiSpec } = await import('../server/openapi.js');
+  /** @type {Record<string, any>} */
+  const schemas = buildOpenApiSpec(null, '0.0.0').components.schemas;
+  // Only the notification schemas: the DMS schema has a `provider` too, with
+  // paperless/papra, not gotify. Since #2810 create and update each have an
+  // input schema of their own; read from the built document, not the source.
+  const enums = ['NotificationChannel', 'NotificationChannelInput', 'NotificationChannelUpdateInput'].map((name) => {
+    assert.ok(schemas[name], `Schema ${name} muss es geben`);
+    const values = schemas[name].properties?.provider?.enum;
+    assert.ok(Array.isArray(values), `${name} muss ein provider-Enum tragen`);
+    return values;
   });
   for (const values of enums) {
     for (const { id } of NOTIFICATION_PROVIDERS) {
@@ -648,7 +649,7 @@ test('ohne fetchImpl senden alle drei Provider ueber guardedFetch (die Voreinste
     // Auch der Testversand aus den Admin-Routen nimmt die Voreinstellung.
     const service = createNotificationService();
     await assert.rejects(
-      () => service.testChannel({ channel: { provider: 'webhook', config: { baseUrl: `${base}/hook` }, secrets: {} }, payload }),
+      () => service.testChannel({ db: makeDb(), channel: { provider: 'webhook', config: { baseUrl: `${base}/hook` }, secrets: {} }, payload }),
       /private IP/i,
     );
     assert.equal(hits.length, 0, 'kein Provider hat den lokalen Server erreicht');
@@ -762,6 +763,234 @@ test('notification processor fans out and deduplicates reminder deliveries', asy
   const second = await processDueNotifications({ database: db, channelStore: store, pushService, providers, now: new Date() });
   assert.equal(second.due, 0);
   assert.deepEqual(calls, { webpush: 1, gotify: 1, ntfy: 1 });
+});
+
+test('a second run while a delivery is still sending does not send it again (#2942)', async () => {
+  // Lauf A wartet auf den Push-Dienst; Lauf B startet in dieser Zeit (der
+  // naechste Scheduler-Tick oder ein zweiter Aufrufer), liest dieselbe noch
+  // offene Zustellung und darf sie nicht ein zweites Mal senden.
+  const { createNotificationChannelStore } = await import('../server/services/notification-channels.js');
+  const { processDueNotifications } = await import('../server/services/notifications.js');
+  const db = makeDb();
+  const store = createNotificationChannelStore({ db });
+  db.prepare("INSERT INTO tasks (id, title, created_by) VALUES (1, 'Müll rausbringen', 1)").run();
+  db.prepare("INSERT INTO push_subscriptions (user_id, endpoint, p256dh, auth) VALUES (1, 'https://push/ok', 'p', 'a')").run();
+  db.prepare("INSERT INTO reminders (id, entity_type, entity_id, remind_at, created_by) VALUES (1, 'task', 1, ?, 1)")
+    .run(pastIso());
+  /** @type {Array<(sent: number) => void>} */
+  const pending = [];
+  /** @type {any} */
+  const pushService = {
+    sendPushToUser: () => new Promise((resolve) => { pending.push(resolve); }),
+  };
+  /** @type {any} */
+  const providers = {};
+
+  const runA = processDueNotifications({ database: db, channelStore: store, pushService, providers, now: new Date() });
+  const runB = processDueNotifications({ database: db, channelStore: store, pushService, providers, now: new Date() });
+  const sendsWhileOpen = pending.length;
+  for (const resolve of pending) resolve(1);
+  const [a, b] = await Promise.all([runA, runB]);
+
+  assert.equal(sendsWhileOpen, 1, 'the second run must not send the delivery the first one is sending');
+  assert.equal(a.sent + b.sent, 1);
+  const rows = db.prepare('SELECT status, attempt_count FROM notification_deliveries WHERE reminder_id = 1').all();
+  assert.deepEqual(rows.map((row) => ({ ...row })), [{ status: 'sent', attempt_count: 1 }]);
+  assert.notEqual(db.prepare('SELECT pushed_at FROM reminders WHERE id = 1').get()?.pushed_at, null);
+});
+
+// WAS SICH WAEHREND DES SENDENS AENDERT, GILT (#2942). Der Push-Dienst haelt
+// den ersten Versand offen; in der Zeit aendert `whileSending` die Datenbank,
+// danach laeuft der Lauf weiter. Kein Timer: der Test loest das Promise selbst.
+/**
+ * @param {any} db @param {any} store @param {() => void} whileSending
+ * @param {{ providers?: any }} [opts]
+ */
+async function runWhileSending(db, store, whileSending, { providers = {} } = {}) {
+  const { processDueNotifications } = await import('../server/services/notifications.js');
+  /** @type {Array<(sent: number) => void>} */
+  const pending = [];
+  /** @type {number[]} */
+  const pushes = [];
+  /** @type {any} */
+  const pushService = {
+    sendPushToUser: (/** @type {unknown} */ _db, /** @type {number} */ userId) => {
+      pushes.push(userId);
+      if (pushes.length > 1) return Promise.resolve(1);
+      return new Promise((resolve) => { pending.push(resolve); });
+    },
+  };
+  const run = processDueNotifications({ database: db, channelStore: store, pushService, providers, now: new Date() });
+  assert.equal(pending.length, 1, 'the run waits on its first push');
+  whileSending();
+  pending[0](1);
+  await run;
+  return { pushes };
+}
+
+function channelCounter() {
+  /** @type {string[]} */
+  const heard = [];
+  /** @type {any} */
+  const providers = {
+    ntfy: { id: 'ntfy', send: async (/** @type {any} */ { channel }) => { heard.push(channel.name); return { ok: true, status: 200 }; } },
+  };
+  return { heard, providers };
+}
+
+// Vor pastIso(): legt die Reihenfolge zweier faelliger Zeilen fest.
+const earlierIso = () => new Date(Date.now() - 120_000).toISOString();
+/** @param {any} db @param {number} reminderId */
+const deliveryRows = (db, reminderId) => db.prepare(
+  'SELECT provider, status FROM notification_deliveries WHERE reminder_id = ? ORDER BY provider',
+).all(reminderId).map((/** @type {any} */ row) => ({ ...row }));
+/** @param {any} db @param {number} reminderId */
+const pushedAt = (db, reminderId) => db.prepare('SELECT pushed_at FROM reminders WHERE id = ?').get(reminderId)?.pushed_at ?? null;
+
+test('a reminder deleted while an earlier one is sending is not sent (#2942)', async (t) => {
+  const { createNotificationChannelStore } = await import('../server/services/notification-channels.js');
+  const db = makeDb();
+  const store = createNotificationChannelStore({ db });
+  db.prepare("INSERT INTO tasks (id, title, created_by) VALUES (1, 'Eins', 1), (2, 'Zwei', 2)").run();
+  db.prepare("INSERT INTO push_subscriptions (user_id, endpoint, p256dh, auth) VALUES (1, 'https://push/a', 'p', 'a'), (2, 'https://push/b', 'p', 'a')").run();
+  db.prepare("INSERT INTO reminders (id, entity_type, entity_id, remind_at, created_by) VALUES (1, 'task', 1, ?, 1), (2, 'task', 2, ?, 2)")
+    .run(earlierIso(), pastIso());
+
+  const reads = t.mock.method(StatementSync.prototype, 'all');
+  const { pushes } = await runWhileSending(db, store, () => {
+    db.prepare('DELETE FROM reminders WHERE id = 2').run();
+  });
+
+  // Once the target check observes the deletion, the run must stop reading
+  // this reminder. A second lookup would reopen the final completion check.
+  const deletedRowReads = reads.mock.calls.filter(({ this: stmt, arguments: args }) =>
+    stmt instanceof StatementSync && stmt.sourceSQL.includes('FROM reminders r') && args.at(-1) === 2);
+  assert.equal(deletedRowReads.length, 1, 'stop after observing the withdrawn reminder');
+  assert.deepEqual(pushes, [1], 'only the first reminder goes out');
+  assert.deepEqual(deliveryRows(db, 2), []);
+  assert.notEqual(pushedAt(db, 1), null);
+});
+
+test('a task ticked off while an earlier reminder is sending does not remind (#2721)', async () => {
+  // Das Aufraeumen erledigter Aufgaben laeuft einmal am Anfang des Laufs. Hakt
+  // jemand die Aufgabe ab, waehrend der Lauf noch auf den ersten Push wartet,
+  // muss die Frage vor dem Senden das sehen, sonst geht die Erinnerung doch raus.
+  const { createNotificationChannelStore } = await import('../server/services/notification-channels.js');
+  const db = makeDb();
+  const store = createNotificationChannelStore({ db });
+  db.prepare("INSERT INTO tasks (id, title, created_by) VALUES (1, 'Eins', 1), (2, 'Zwei', 2)").run();
+  db.prepare("INSERT INTO push_subscriptions (user_id, endpoint, p256dh, auth) VALUES (1, 'https://push/a', 'p', 'a'), (2, 'https://push/b', 'p', 'a')").run();
+  db.prepare("INSERT INTO reminders (id, entity_type, entity_id, remind_at, created_by) VALUES (1, 'task', 1, ?, 1), (2, 'task', 2, ?, 2)")
+    .run(earlierIso(), pastIso());
+
+  const { pushes } = await runWhileSending(db, store, () => {
+    db.prepare("UPDATE tasks SET status = 'done' WHERE id = 2").run();
+  });
+
+  assert.deepEqual(pushes, [1], 'the ticked-off task does not remind');
+  assert.equal(pushedAt(db, 2), null);
+  assert.notEqual(pushedAt(db, 1), null);
+});
+
+test('a reminder moved to later while an earlier one is sending keeps waiting (#2942)', async () => {
+  // Die zweite Zeile hat kein Ziel: ohne neue Frage vermerkte der Lauf sie als
+  // erledigt, und der neue Zeitpunkt meldete sich nie.
+  const { createNotificationChannelStore } = await import('../server/services/notification-channels.js');
+  const db = makeDb();
+  const store = createNotificationChannelStore({ db });
+  db.prepare("INSERT INTO tasks (id, title, created_by) VALUES (1, 'Eins', 1), (2, 'Zwei', 2)").run();
+  db.prepare("INSERT INTO push_subscriptions (user_id, endpoint, p256dh, auth) VALUES (1, 'https://push/a', 'p', 'a')").run();
+  db.prepare("INSERT INTO reminders (id, entity_type, entity_id, remind_at, created_by) VALUES (1, 'task', 1, ?, 1), (2, 'task', 2, ?, 2)")
+    .run(earlierIso(), pastIso());
+
+  await runWhileSending(db, store, () => {
+    db.prepare('UPDATE reminders SET remind_at = ? WHERE id = 2').run(futureIso());
+  });
+
+  assert.equal(pushedAt(db, 2), null);
+  assert.notEqual(pushedAt(db, 1), null);
+});
+
+test('a module revoked while a reminder is sending stops its remaining targets (#2942)', async () => {
+  const { createNotificationChannelStore } = await import('../server/services/notification-channels.js');
+  const db = makeDb();
+  const store = createNotificationChannelStore({ db });
+  const channel = store.createChannel({ provider: 'ntfy', name: 'Bob', enabled: true, config: { baseUrl: 'https://ntfy.test', topic: 'bob' }, secrets: {} });
+  db.prepare("UPDATE notification_channels SET scope = 'user', user_id = 2 WHERE id = ?").run(channel.id);
+  db.prepare("INSERT INTO tasks (id, title, created_by) VALUES (1, 'Eins', 2)").run();
+  db.prepare("INSERT INTO push_subscriptions (user_id, endpoint, p256dh, auth) VALUES (2, 'https://push/b', 'p', 'a')").run();
+  db.prepare("INSERT INTO reminders (id, entity_type, entity_id, remind_at, created_by) VALUES (1, 'task', 1, ?, 2)").run(pastIso());
+  const { heard, providers } = channelCounter();
+
+  await runWhileSending(db, store, () => {
+    db.prepare(`INSERT INTO access_permissions (subject_type, subject_id, resource_type, resource_key, access)
+      VALUES ('user', '2', 'module', 'tasks', 'none')`).run();
+  }, { providers });
+
+  assert.deepEqual(heard, [], 'the channel does not hear a reminder its module was revoked for');
+  assert.deepEqual(deliveryRows(db, 1), [{ provider: 'webpush', status: 'sent' }]);
+  assert.equal(pushedAt(db, 1), null, 'the row stays pending until the module is back');
+});
+
+test('a channel switched off between two targets of a reminder does not hear it (#2942)', async () => {
+  const { createNotificationChannelStore } = await import('../server/services/notification-channels.js');
+  const db = makeDb();
+  const store = createNotificationChannelStore({ db });
+  const channel = store.createChannel({ provider: 'ntfy', name: 'Familie', enabled: true, config: { baseUrl: 'https://ntfy.test', topic: 'family' }, secrets: {} });
+  db.prepare("INSERT INTO tasks (id, title, created_by) VALUES (1, 'Eins', 1)").run();
+  db.prepare("INSERT INTO push_subscriptions (user_id, endpoint, p256dh, auth) VALUES (1, 'https://push/a', 'p', 'a')").run();
+  db.prepare("INSERT INTO reminders (id, entity_type, entity_id, remind_at, created_by) VALUES (1, 'task', 1, ?, 1)").run(pastIso());
+  const { heard, providers } = channelCounter();
+
+  await runWhileSending(db, store, () => {
+    db.prepare('UPDATE notification_channels SET enabled = 0 WHERE id = ?').run(channel.id);
+  }, { providers });
+
+  assert.deepEqual(heard, []);
+  assert.deepEqual(deliveryRows(db, 1), [{ provider: 'webpush', status: 'sent' }]);
+  assert.notEqual(pushedAt(db, 1), null, 'a channel that is gone does not keep the row pending');
+});
+
+test('a personal channel turned into a household one does not hear a private reminder (#2942)', async () => {
+  const { createNotificationChannelStore } = await import('../server/services/notification-channels.js');
+  const db = makeDb();
+  const store = createNotificationChannelStore({ db });
+  const channel = store.createChannel({ provider: 'ntfy', name: 'Bob', enabled: true, config: { baseUrl: 'https://ntfy.test', topic: 'bob' }, secrets: {} });
+  db.prepare("UPDATE notification_channels SET scope = 'user', user_id = 2 WHERE id = ?").run(channel.id);
+  db.prepare("INSERT INTO tasks (id, title, created_by, visibility) VALUES (1, 'Privat', 2, 'private')").run();
+  db.prepare("INSERT INTO push_subscriptions (user_id, endpoint, p256dh, auth) VALUES (2, 'https://push/b', 'p', 'a')").run();
+  db.prepare("INSERT INTO reminders (id, entity_type, entity_id, remind_at, created_by) VALUES (1, 'task', 1, ?, 2)").run(pastIso());
+  const { heard, providers } = channelCounter();
+
+  await runWhileSending(db, store, () => {
+    db.prepare("UPDATE notification_channels SET scope = 'household', user_id = NULL WHERE id = ?").run(channel.id);
+  }, { providers });
+
+  assert.deepEqual(heard, []);
+  assert.deepEqual(deliveryRows(db, 1), [{ provider: 'webpush', status: 'sent' }]);
+});
+
+test('a household channel that heard the same event through a sibling row meanwhile stays quiet (#2942)', async () => {
+  const { createNotificationChannelStore } = await import('../server/services/notification-channels.js');
+  const db = makeDb();
+  const store = createNotificationChannelStore({ db });
+  const channel = store.createChannel({ provider: 'ntfy', name: 'Familie', enabled: true, config: { baseUrl: 'https://ntfy.test', topic: 'family' }, secrets: {} });
+  db.prepare("INSERT INTO calendar_events (id, title, created_by) VALUES (1, 'Elternabend', 1)").run();
+  db.prepare("INSERT INTO push_subscriptions (user_id, endpoint, p256dh, auth) VALUES (1, 'https://push/a', 'p', 'a')").run();
+  const remindAt = pastIso();
+  // Zeile 1 ist die von Alice; Zeile 2 die Geschwisterzeile von Bob, schon erledigt.
+  db.prepare("INSERT INTO reminders (id, entity_type, entity_id, remind_at, created_by) VALUES (1, 'event', 1, ?, 1)").run(remindAt);
+  db.prepare("INSERT INTO reminders (id, entity_type, entity_id, remind_at, created_by, pushed_at) VALUES (2, 'event', 1, ?, 2, ?)")
+    .run(remindAt, remindAt);
+  const { heard, providers } = channelCounter();
+
+  await runWhileSending(db, store, () => {
+    db.prepare(`INSERT INTO notification_deliveries (reminder_id, provider, channel_id, target_key, status, created_at, updated_at)
+      VALUES (2, 'ntfy', ?, ?, 'sent', ?, ?)`).run(channel.id, `channel:${channel.id}`, remindAt, remindAt);
+  }, { providers });
+
+  assert.deepEqual(heard, [], 'the household heard this event once already');
+  assert.deepEqual(deliveryRows(db, 1), [{ provider: 'webpush', status: 'sent' }]);
 });
 
 test('subscription reminders carry name, amount and renewal date as body (#581)', async () => {
@@ -916,6 +1145,33 @@ test('a failing fasting reconciliation skips fasting but still delivers other re
   assert.deepEqual(result, { due: 1, attempted: 1, sent: 1, failed: 0, skipped: 0 });
   assert.ok(database.prepare('SELECT pushed_at FROM reminders WHERE id = 1').get().pushed_at);
   assert.equal(database.prepare('SELECT pushed_at FROM reminders WHERE id = 2').get().pushed_at, null);
+});
+
+test('a partner period push names the cycle owner in the reminder body', async () => {
+  const { processDueNotifications } = await import('../server/services/notifications.js');
+  const { pushService } = await import('../server/services/push.js');
+  const db = makeDb();
+  db.prepare("UPDATE users SET display_name = 'Ada' WHERE id = 1").run();
+  db.prepare("INSERT INTO cycle_reminder_anchors (id, user_id, anchor_date, kind) VALUES (10, 1, '2026-06-22', 'partner_period')").run();
+  db.prepare("INSERT INTO reminders (entity_type, entity_id, remind_at, created_by) VALUES ('cycle_period', 10, ?, 2)").run(pastIso());
+  db.prepare("INSERT INTO push_subscriptions (user_id, endpoint, p256dh, auth) VALUES (2, 'https://push/b', 'p', 'a')").run();
+
+  /** @type {string[]} */
+  const bodies = [];
+  await processDueNotifications({
+    database: db,
+    pushService: {
+      ...pushService,
+      sendPushToUser: async (_database, recipient, payload) => {
+        assert.equal(recipient, 2);
+        assert.ok(typeof payload.body === 'string');
+        bodies.push(payload.body);
+        return 1;
+      },
+    },
+  });
+  assert.equal(bodies.length, 1);
+  assert.match(bodies[0], /Ada/);
 });
 
 test('subscription reminders degrade to the bare name when amount or date are missing (#581)', async () => {
@@ -1243,16 +1499,19 @@ test('admin notification routes manage channels and test sends', async () => {
     const app = express();
     app.use(express.json());
     app.use((req, _res, next) => { req.authUserId = 1; req.authRole = authRole; next(); });
-    app.use('/notifications', router);
+    // At its real prefix, with the central error handler: validateRequest() finds
+    // its operation by the mount and hands its 400 on (#2810).
+    app.use('/api/v1/notifications', router);
+    app.use(createErrorHandler({ warn: () => {}, error: () => {} }));
     return app;
   };
-  assert.equal((await call(makeApp('member'), 'GET', '/notifications/channels')).status, 403);
+  assert.equal((await call(makeApp('member'), 'GET', '/api/v1/notifications/channels')).status, 403);
 
-  const providers = await call(makeApp(), 'GET', '/notifications/providers');
+  const providers = await call(makeApp(), 'GET', '/api/v1/notifications/providers');
   assert.equal(providers.status, 200);
   assert.deepEqual(providers.json.data.map((p) => p.id), ['gotify', 'ntfy', 'webhook']);
 
-  const created = await call(makeApp(), 'POST', '/notifications/channels', {
+  const created = await call(makeApp(), 'POST', '/api/v1/notifications/channels', {
     provider: 'gotify',
     name: 'Gotify',
     enabled: true,
@@ -1263,7 +1522,7 @@ test('admin notification routes manage channels and test sends', async () => {
   assert.equal(created.json.data.secretSet, true);
   assert.equal(created.json.data.secrets, undefined);
 
-  const updated = await call(makeApp(), 'PUT', `/notifications/channels/${created.json.data.id}`, {
+  const updated = await call(makeApp(), 'PUT', `/api/v1/notifications/channels/${created.json.data.id}`, {
     name: 'Gotify renamed',
     config: { priority: 7 },
   });
@@ -1271,12 +1530,12 @@ test('admin notification routes manage channels and test sends', async () => {
   assert.equal(updated.json.data.config.priority, 7);
   assert.equal(JSON.parse(db.prepare('SELECT secret_json FROM notification_channels WHERE id = ?').get(created.json.data.id).secret_json).appToken, 'secret');
 
-  const testSend = await call(makeApp(), 'POST', `/notifications/channels/${created.json.data.id}/test`, {});
+  const testSend = await call(makeApp(), 'POST', `/api/v1/notifications/channels/${created.json.data.id}/test`, {});
   assert.equal(testSend.status, 200);
   assert.equal(sent.length, 1);
   assert.match(sent[0].body, /Yuvomi/);
 
-  const deleted = await call(makeApp(), 'DELETE', `/notifications/channels/${created.json.data.id}`);
+  const deleted = await call(makeApp(), 'DELETE', `/api/v1/notifications/channels/${created.json.data.id}`);
   assert.equal(deleted.status, 200);
   assert.equal(db.prepare('SELECT COUNT(*) c FROM notification_channels').get().c, 0);
 });
@@ -1296,7 +1555,10 @@ function channelRouteHarness(store, db, buildRouter) {
   const app = express();
   app.use(express.json());
   app.use((req, _res, next) => { req.authUserId = 1; req.authRole = 'admin'; next(); });
-  app.use('/notifications', router);
+  // At its real prefix, with the central error handler: validateRequest() finds
+  // its operation by the mount and hands its 400 on (#2810).
+  app.use('/api/v1/notifications', router);
+  app.use(createErrorHandler({ warn: () => {}, error: () => {} }));
   return app;
 }
 
@@ -1330,7 +1592,7 @@ for (const [label, owner] of [
     const store = createNotificationChannelStore({ db });
     const app = channelRouteHarness(store, db, buildRouter);
 
-    const created = await call(app, 'POST', '/notifications/channels', { ...NTFY_CHANNEL, ...owner });
+    const created = await call(app, 'POST', '/api/v1/notifications/channels', { ...NTFY_CHANNEL, ...owner });
 
     assert.equal(created.status, 201);
     assert.equal(created.json.data.scope, 'household');
@@ -1347,7 +1609,7 @@ for (const [label, owner] of [
     const app = channelRouteHarness(store, db, buildRouter);
     const channel = store.createChannel(NTFY_CHANNEL);
 
-    const updated = await call(app, 'PUT', `/notifications/channels/${channel.id}`, { name: 'Neu', ...owner });
+    const updated = await call(app, 'PUT', `/api/v1/notifications/channels/${channel.id}`, { name: 'Neu', ...owner });
 
     assert.equal(updated.status, 200);
     assert.equal(updated.json.data.name, 'Neu', 'Der Rest des Bodys wirkt weiter.');
@@ -1365,7 +1627,7 @@ test('PUT aendert keinen persoenlichen Kanal: sein Ziel bleibt, wo es ist', asyn
   const app = channelRouteHarness(store, db, buildRouter);
   const channel = store.createChannel({ ...NTFY_CHANNEL, name: 'bobs', scope: 'user', userId: 2 });
 
-  const refused = await call(app, 'PUT', `/notifications/channels/${channel.id}`, {
+  const refused = await call(app, 'PUT', `/api/v1/notifications/channels/${channel.id}`, {
     config: { baseUrl: 'https://anderes-ziel.test' },
     enabled: false,
   });
@@ -1381,7 +1643,7 @@ test('PUT aendert keinen persoenlichen Kanal: sein Ziel bleibt, wo es ist', asyn
   assert.deepEqual(await channelsHearingPrivateReminder(db, store), ['bobs']);
 
   // Und ein Admin wird so eine Zeile weiterhin los.
-  assert.equal((await call(app, 'DELETE', `/notifications/channels/${channel.id}`)).status, 200);
+  assert.equal((await call(app, 'DELETE', `/api/v1/notifications/channels/${channel.id}`)).status, 200);
 });
 
 /* ------------------------------------------------------------------ *
@@ -1398,7 +1660,7 @@ function fakeMailer({ configured = true } = {}) {
   return {
     sent,
     isConfigured: () => configured,
-    sendMail: async (message) => { sent.push(message); return { messageId: 'x' }; },
+    sendMail: async (/** @type {unknown} */ _db, message) => { sent.push(message); return { messageId: 'x' }; },
   };
 }
 
@@ -1475,6 +1737,7 @@ test('der Betreff einer Erinnerungsmail bleibt aus dem Log (#944)', async () => 
   // auf stdout des Containers liegt.
   const mailer = fakeMailer();
   await emailProvider.send({
+    db: makeDb(),
     channel: { config: { toAddress: 'oma@example.org' } },
     payload: { title: 'Gesundheit', body: 'Metformin 500mg' },
     emailService: mailer,
@@ -1503,7 +1766,7 @@ test('der Mail-Transport gibt vor dem Aufrufer auf (#944)', async () => {
     env: {},
     nodemailer: { createTransport: (o) => { opts = o; return { sendMail: async () => ({ messageId: 'x' }) }; } },
   });
-  await service.sendMail({ to: 'a@b.de', subject: 's', text: 't', html: '<p>t</p>' });
+  await service.sendMail(db, { to: 'a@b.de', subject: 's', text: 't', html: '<p>t</p>' });
 
   const { PROVIDER_TIMEOUT_MS } = await import('../server/services/channel-delivery.js');
   for (const key of ['connectionTimeout', 'greetingTimeout', 'socketTimeout']) {
@@ -1543,6 +1806,7 @@ test('eine Erinnerungsmail escapet die Nutzerdaten, die sie traegt (#944)', asyn
   const { emailProvider } = await import('../server/services/notification-providers/email.js');
   const mailer = fakeMailer();
   await emailProvider.send({
+    db: makeDb(),
     channel: { config: { toAddress: 'oma@example.org' } },
     // Ein Terminname ist Nutzereingabe. In einer HTML-Mail ist er genauso
     // gefaehrlich wie im DOM - manche Clients rendern grosszuegig.
@@ -1568,7 +1832,7 @@ test('der Betreff nennt Herkunft UND Sache - im Posteingang ist nur er sichtbar 
   const { emailProvider } = await import('../server/services/notification-providers/email.js');
   const mailer = fakeMailer();
   const send = (payload) => emailProvider.send({
-    channel: { config: { toAddress: 'oma@example.org' } }, payload, emailService: mailer, env: {},
+    db: makeDb(), channel: { config: { toAddress: 'oma@example.org' } }, payload, emailService: mailer, env: {},
   });
   await send({ title: 'Kalender', body: 'Zahnarzt' });
   assert.equal(mailer.sent.at(-1).subject, 'Kalender: Zahnarzt');
@@ -1583,7 +1847,7 @@ test('der Betreff nennt Herkunft UND Sache - im Posteingang ist nur er sichtbar 
 test('ohne BASE_URL traegt die Mail keinen Link statt eines kaputten (#944)', async () => {
   const { emailProvider } = await import('../server/services/notification-providers/email.js');
   const mailer = fakeMailer();
-  const base = { channel: { config: { toAddress: 'oma@example.org' } }, emailService: mailer };
+  const base = { db: makeDb(), channel: { config: { toAddress: 'oma@example.org' } }, emailService: mailer };
   const payload = { title: 'Kalender', body: 'Zahnarzt', url: '/calendar' };
 
   await emailProvider.send({ ...base, payload, env: { BASE_URL: 'https://haus.example/' } });
@@ -1600,14 +1864,15 @@ test('ohne BASE_URL traegt die Mail keinen Link statt eines kaputten (#944)', as
 test('ohne SMTP nennt der Mail-Kanal den Grund, statt still zu scheitern (#944)', async () => {
   const { emailProvider } = await import('../server/services/notification-providers/email.js');
   const mailer = fakeMailer({ configured: false });
+  const db = makeDb();
   await assert.rejects(
-    () => emailProvider.send({ channel: { config: { toAddress: 'a@b.de' } }, payload: { title: 'x', body: 'y' }, emailService: mailer }),
+    () => emailProvider.send({ db, channel: { config: { toAddress: 'a@b.de' } }, payload: { title: 'x', body: 'y' }, emailService: mailer }),
     /SMTP/i,
     'die Meldung muss sagen, was zu tun ist'
   );
   assert.equal(mailer.sent.length, 0);
-  assert.equal(emailProvider.isAvailable({ emailService: mailer }), false);
-  assert.equal(emailProvider.isAvailable({ emailService: fakeMailer() }), true);
+  assert.equal(emailProvider.isAvailable(db, { emailService: mailer }), false);
+  assert.equal(emailProvider.isAvailable(db, { emailService: fakeMailer() }), true);
 });
 
 test('die Kanalliste meldet einen Anbieter als nicht einsatzbereit, bevor ein Test scheitert (#944)', async () => {
@@ -1631,9 +1896,12 @@ test('die Kanalliste meldet einen Anbieter als nicht einsatzbereit, bevor ein Te
   const app = express();
   app.use(express.json());
   app.use((req, _res, next) => { req.authUserId = 1; req.authRole = 'admin'; next(); });
-  app.use('/notifications', router);
+  // At its real prefix, with the central error handler: validateRequest() finds
+  // its operation by the mount and hands its 400 on (#2810).
+  app.use('/api/v1/notifications', router);
+  app.use(createErrorHandler({ warn: () => {}, error: () => {} }));
 
-  const res = await call(app, 'GET', '/notifications/providers');
+  const res = await call(app, 'GET', '/api/v1/notifications/providers');
   assert.equal(res.status, 200);
   const byId = Object.fromEntries(res.json.data.map((p) => [p.id, p]));
   assert.equal(byId.email.ready, false, 'Mail ohne SMTP ist nicht einsatzbereit');
@@ -1678,6 +1946,7 @@ test('ein haengender SMTP-Server blockiert den Erinnerungslauf nicht (#944)', { 
   const controller = new AbortController();
   const hanging = { isConfigured: () => true, sendMail: () => new Promise(() => {}) };
   const pending = emailProvider.send({
+    db: makeDb(),
     channel: { config: { toAddress: 'a@b.de' } },
     payload: { title: 'x', body: 'y' },
     emailService: hanging,
@@ -1697,15 +1966,15 @@ test('Kanal anlegen: Pruefung bleibt 400 mit Satz, ein Datenbankfehler wird 500 
   const store = createNotificationChannelStore({ db });
   const app = channelRouteHarness(store, db, buildRouter);
 
-  const invalid = await call(app, 'POST', '/notifications/channels', { ...NTFY_CHANNEL, config: { baseUrl: 'https://ntfy.test', topic: '' } });
+  const invalid = await call(app, 'POST', '/api/v1/notifications/channels', { ...NTFY_CHANNEL, config: { baseUrl: 'https://ntfy.test', topic: '' } });
   assert.equal(invalid.status, 400);
   assert.equal(invalid.json.error, 'ntfy topic is required.');
 
   db.exec(`CREATE TRIGGER h_guard_channels AFTER INSERT ON notification_channels
     BEGIN INSERT INTO h_guard_missing_channels (x) VALUES (1); END`);
-  const broken = await call(app, 'POST', '/notifications/channels', NTFY_CHANNEL);
+  const broken = await call(app, 'POST', '/api/v1/notifications/channels', NTFY_CHANNEL);
   assert.equal(broken.status, 500, JSON.stringify(broken.json));
-  assert.equal(broken.json.error, 'Internal error.');
+  assert.equal(broken.json.error, 'Internal server error.');
   assert.doesNotMatch(JSON.stringify(broken.json), /h_guard_missing_channels|no such table/);
 });
 
@@ -1722,22 +1991,25 @@ test('Kanaltest: ein Netzfehler wird als Code gespeichert, ein eigener Satz blei
   const app = express();
   app.use(express.json());
   app.use((req, _res, next) => { req.authUserId = 1; req.authRole = 'admin'; next(); });
-  app.use('/notifications', router);
+  // At its real prefix, with the central error handler: validateRequest() finds
+  // its operation by the mount and hands its 400 on (#2810).
+  app.use('/api/v1/notifications', router);
+  app.use(createErrorHandler({ warn: () => {}, error: () => {} }));
   const channel = store.createChannel(NTFY_CHANNEL);
 
   thrown = new TypeError('fetch failed', { cause: Object.assign(new Error('connect ECONNREFUSED 10.0.0.9:8080'), { code: 'ECONNREFUSED' }) });
-  assert.equal((await call(app, 'POST', `/notifications/channels/${channel.id}/test`)).status, 500);
+  assert.equal((await call(app, 'POST', `/api/v1/notifications/channels/${channel.id}/test`)).status, 500);
   assert.equal(db.prepare('SELECT last_error FROM notification_channels WHERE id = ?').get(channel.id).last_error, 'ECONNREFUSED');
 
   const lastError = () => db.prepare('SELECT last_error FROM notification_channels WHERE id = ?').get(channel.id).last_error;
   const { NotificationProviderError } = await import('../server/services/notification-providers/provider-error.js');
   thrown = new NotificationProviderError('Webhook authentication failed.');
-  await call(app, 'POST', `/notifications/channels/${channel.id}/test`);
+  await call(app, 'POST', `/api/v1/notifications/channels/${channel.id}/test`);
   assert.equal(lastError(), 'Webhook authentication failed.');
 
   // nodemailer: its own code in `code`, the socket's in `originalCode`.
   thrown = Object.assign(new Error('connect ECONNREFUSED 10.0.0.9:587'), { code: 'ESOCKET', originalCode: 'ECONNREFUSED' });
-  await call(app, 'POST', `/notifications/channels/${channel.id}/test`);
+  await call(app, 'POST', `/api/v1/notifications/channels/${channel.id}/test`);
   assert.equal(lastError(), 'ECONNREFUSED');
 
   // A refused SMTP login carries the server's reply; anything without a class
@@ -1748,7 +2020,7 @@ test('Kanaltest: ein Netzfehler wird als Code gespeichert, ein eigener Satz blei
     new TypeError("Cannot read properties of undefined (reading 'host')"),
   ]) {
     thrown = other;
-    await call(app, 'POST', `/notifications/channels/${channel.id}/test`);
+    await call(app, 'POST', `/api/v1/notifications/channels/${channel.id}/test`);
     assert.equal(lastError(), 'The test notification could not be delivered.', other.message);
   }
 });
@@ -1770,7 +2042,7 @@ test('Kanaltest: die Anbieter werfen ihre eigenen Saetze als NotificationProvide
     await assert.rejects(provider.send({ channel, payload, fetchImpl: refused }), NotificationProviderError, provider.id);
   }
   await assert.rejects(
-    emailProvider.send({ channel: { config: { toAddress: 'a@b.test' } }, payload, emailService: { isConfigured: () => false } }),
+    emailProvider.send({ db: makeDb(), channel: { config: { toAddress: 'a@b.test' } }, payload, emailService: { isConfigured: () => false } }),
     NotificationProviderError,
   );
 });
@@ -1785,9 +2057,12 @@ test('Kanal anlegen: ein kaputter Rumpf ist kein 400 mit Engine-Text, sondern ei
   const store = createNotificationChannelStore({ db });
   const app = channelRouteHarness(store, db, buildRouter);
 
-  const broken = await call(app, 'POST', '/notifications/channels', { ...NTFY_CHANNEL, clearSecrets: 5 });
-  assert.equal(broken.status, 500, JSON.stringify(broken.json));
-  assert.equal(broken.json.error, 'Internal error.');
+  // Since #2810 the schema of the operation refuses this body before the
+  // store sees it: a 400 that names the field, still without the engine's text.
+  // The fixed 500 for an unmarked error stays held by the database cases.
+  const broken = await call(app, 'POST', '/api/v1/notifications/channels', { ...NTFY_CHANNEL, clearSecrets: 5 });
+  assert.equal(broken.status, 400, JSON.stringify(broken.json));
+  assert.deepEqual(broken.json.fields, [{ path: 'body/clearSecrets', rule: 'type' }]);
   assert.doesNotMatch(JSON.stringify(broken.json), /iterable|TypeError/);
   assert.equal(db.prepare('SELECT COUNT(*) c FROM notification_channels').get().c, 0);
 });
@@ -1801,18 +2076,162 @@ test('Kanal aendern: Pruefung bleibt 400 mit Satz, Datenbank und kaputter Rumpf 
   const app = channelRouteHarness(store, db, buildRouter);
   const channel = store.createChannel(NTFY_CHANNEL);
 
-  const invalid = await call(app, 'PUT', `/notifications/channels/${channel.id}`, { config: { topic: '' } });
+  const invalid = await call(app, 'PUT', `/api/v1/notifications/channels/${channel.id}`, { config: { topic: '' } });
   assert.equal(invalid.status, 400, JSON.stringify(invalid.json));
   assert.equal(invalid.json.error, 'ntfy topic is required.');
 
-  const malformed = await call(app, 'PUT', `/notifications/channels/${channel.id}`, { clearSecrets: 5 });
-  assert.equal(malformed.status, 500, JSON.stringify(malformed.json));
-  assert.equal(malformed.json.error, 'Internal error.');
+  // Since #2810 a malformed body is the schema's 400, before the store (see above).
+  const malformed = await call(app, 'PUT', `/api/v1/notifications/channels/${channel.id}`, { clearSecrets: 5 });
+  assert.equal(malformed.status, 400, JSON.stringify(malformed.json));
+  assert.deepEqual(malformed.json.fields, [{ path: 'body/clearSecrets', rule: 'type' }]);
 
   db.exec(`CREATE TRIGGER h_guard_channels_update AFTER UPDATE ON notification_channels
     BEGIN INSERT INTO h_guard_missing_update (x) VALUES (1); END`);
-  const failing = await call(app, 'PUT', `/notifications/channels/${channel.id}`, { name: 'Neu' });
+  const failing = await call(app, 'PUT', `/api/v1/notifications/channels/${channel.id}`, { name: 'Neu' });
   assert.equal(failing.status, 500, JSON.stringify(failing.json));
-  assert.equal(failing.json.error, 'Internal error.');
+  assert.equal(failing.json.error, 'Internal server error.');
   assert.doesNotMatch(JSON.stringify(failing.json), /h_guard_missing_update|no such table/);
+});
+
+// #2837: Ein Name, der ins private Netz aufloest (Apprise hinter einem Reverse
+// Proxy im LAN), kommt beim Speichern durch - ohne DNS laesst er sich dort
+// nicht entscheiden. Erst der Kanaltest stoesst auf die Absage des Lookups, und
+// die ging als BlockedAddressError an den zentralen Fehlerhandler: 500
+// "Internal server error.", im Log "Unhandled error", in der Seite der
+// allgemeine Satz. Der Schalter, mit dem ein Admin das LAN freigibt, stand
+// nirgends. Jetzt ist es die Absage, die das Speichern schon kennt: 400, ihr
+// Satz nennt den Schalter, ihr Grund laesst die Seite ihn uebersetzen.
+/**
+ * @param {Function} buildRouter
+ * @param {{ db: any, store: any, notificationService: any }} deps
+ */
+function notificationRouteApp(buildRouter, { db, store, notificationService }) {
+  const router = buildRouter({ database: db, channelStore: store, notificationService });
+  const app = express();
+  app.use(express.json());
+  app.use((/** @type {any} */ req, /** @type {any} */ _res, /** @type {() => void} */ next) => { req.authUserId = 1; req.authRole = 'admin'; next(); });
+  app.use('/api/v1/notifications', router);
+  app.use(createErrorHandler({ warn: () => {}, error: () => {} }));
+  return app;
+}
+
+test('Kanaltest: ein Name, der ins private Netz aufloest, ist eine klare 400 mit dem Schalter, kein 500 (#2837)', async () => {
+  const { createNotificationChannelStore, PRIVATE_NETWORK_MESSAGE } = await import('../server/services/notification-channels.js');
+  const { buildRouter } = await import('../server/routes/notifications.js');
+  const { createNotificationService } = await import('../server/services/notifications.js');
+  const { guardedFetch } = await import('../server/services/notification-providers/guarded-fetch.js');
+  const { createGuardedLookup } = await import('../server/utils/ssrf.js');
+  const db = makeDb();
+  const store = createNotificationChannelStore({ db });
+  // Der Fall des Berichts, ohne Netz: der Name ist oeffentlich geschrieben,
+  // das DNS des Hauses loest ihn nach 192.168.x.x auf. Der Lookup lehnt ab,
+  // bevor eine Verbindung entsteht.
+  /** @type {any} */
+  const lanDns = (/** @type {string} */ _hostname, /** @type {object} */ _options, /** @type {Function} */ callback) => callback(null, [{ address: '192.168.1.20', family: 4 }]);
+  const real = createNotificationService();
+  const notificationService = {
+    providers: real.providers,
+    testChannel: (/** @type {any} */ args) => real.testChannel({
+      ...args,
+      fetchImpl: (/** @type {string} */ url, /** @type {any} */ options) => guardedFetch(url, { ...options, lookup: createGuardedLookup({ lookup: lanDns }) }),
+    }),
+  };
+  const app = notificationRouteApp(buildRouter, { db, store, notificationService });
+  const before = process.env.NOTIFICATION_ALLOW_PRIVATE_NETWORK;
+  try {
+    delete process.env.NOTIFICATION_ALLOW_PRIVATE_NETWORK;
+    const channel = store.createChannel({ provider: 'webhook', name: 'Apprise', config: { baseUrl: 'https://apprise.home.example.com/notify/yuvomi' } });
+
+    const refused = await call(app, 'POST', `/api/v1/notifications/channels/${channel.id}/test`);
+    assert.equal(refused.status, 400, JSON.stringify(refused.json));
+    assert.deepEqual(refused.json, { error: PRIVATE_NETWORK_MESSAGE, code: 400, reason: 'notifications_private_network' });
+    assert.match(refused.json.error, /NOTIFICATION_ALLOW_PRIVATE_NETWORK=true/);
+    // Die Adresse selbst bleibt draussen, wie bei jeder Absage eines fremden Ziels.
+    assert.doesNotMatch(JSON.stringify(refused.json), /192\.168/);
+    // Am Kanal steht derselbe Satz: er sagt, was zu tun ist.
+    assert.equal(store.getChannel(channel.id).lastError, PRIVATE_NETWORK_MESSAGE);
+  } finally {
+    if (before === undefined) delete process.env.NOTIFICATION_ALLOW_PRIVATE_NETWORK;
+    else process.env.NOTIFICATION_ALLOW_PRIVATE_NETWORK = before;
+  }
+});
+
+// Derselbe Weg ohne Injektion: echte Provider, echte Voreinstellung
+// (guardedFetch), ein privates Ziel, das der Lookup erst beim Senden sieht. Ohne
+// den Schalter die Absage und nichts kommt an; mit ihm geht der Test durch.
+test('Kanaltest ueber den echten Versand: ohne Schalter die Absage, mit ihm kommt die Nachricht an (#2837)', async () => {
+  const { createNotificationChannelStore } = await import('../server/services/notification-channels.js');
+  const { buildRouter } = await import('../server/routes/notifications.js');
+  const { createNotificationService } = await import('../server/services/notifications.js');
+  const db = makeDb();
+  const store = createNotificationChannelStore({ db });
+  const app = notificationRouteApp(buildRouter, { db, store, notificationService: createNotificationService() });
+  /** @type {string[]} */
+  const hits = [];
+  /** @type {import('node:http').RequestListener} */
+  const record = (req, res) => {
+    req.resume();
+    req.on('end', () => {
+      hits.push(String(req.url));
+      res.writeHead(200, { 'content-type': 'application/json' });
+      res.end('{}');
+    });
+  };
+  const { base, close } = await startLocalServer(record);
+  const before = process.env.NOTIFICATION_ALLOW_PRIVATE_NETWORK;
+  try {
+    const channel = await withPrivateNetworkAllowed(() => store.createChannel({
+      provider: 'webhook', name: 'Apprise', config: { baseUrl: `${base}/notify/yuvomi` },
+    }));
+    delete process.env.NOTIFICATION_ALLOW_PRIVATE_NETWORK;
+    const refused = await call(app, 'POST', `/api/v1/notifications/channels/${channel.id}/test`);
+    assert.equal(refused.status, 400, JSON.stringify(refused.json));
+    assert.equal(refused.json.reason, 'notifications_private_network');
+    assert.deepEqual(hits, [], 'der lokale Server darf nichts empfangen haben');
+
+    const sent = await withPrivateNetworkAllowed(() => call(app, 'POST', `/api/v1/notifications/channels/${channel.id}/test`));
+    assert.equal(sent.status, 200, JSON.stringify(sent.json));
+    assert.deepEqual(hits, ['/notify/yuvomi']);
+    assert.equal(store.getChannel(channel.id).lastError, null);
+  } finally {
+    if (before === undefined) delete process.env.NOTIFICATION_ALLOW_PRIVATE_NETWORK;
+    else process.env.NOTIFICATION_ALLOW_PRIVATE_NETWORK = before;
+    await close();
+  }
+});
+
+// Die Absage beim Speichern nannte den Schalter schon, aber nur im englischen
+// Satz, und die Seite zeigt nie den Satz des Servers. Mit dem Grund sagt sie
+// ihn in der Sprache des Admins (#2837).
+test('Kanal speichern: ein privates Ziel traegt den Grund notifications_private_network (#2837)', async () => {
+  const { createNotificationChannelStore, PRIVATE_NETWORK_MESSAGE } = await import('../server/services/notification-channels.js');
+  const { buildRouter } = await import('../server/routes/notifications.js');
+  const db = makeDb();
+  const store = createNotificationChannelStore({ db });
+  const app = channelRouteHarness(store, db, buildRouter);
+  const lan = { provider: 'webhook', name: 'Apprise', enabled: true, config: { baseUrl: 'http://192.168.1.20:8000/notify/yuvomi' } };
+  const before = process.env.NOTIFICATION_ALLOW_PRIVATE_NETWORK;
+  try {
+    delete process.env.NOTIFICATION_ALLOW_PRIVATE_NETWORK;
+    const refused = await call(app, 'POST', '/api/v1/notifications/channels', lan);
+    assert.equal(refused.status, 400, JSON.stringify(refused.json));
+    assert.deepEqual(refused.json, { error: PRIVATE_NETWORK_MESSAGE, code: 400, reason: 'notifications_private_network' });
+
+    const ok = await call(app, 'POST', '/api/v1/notifications/channels', { ...lan, config: { baseUrl: 'https://hooks.example.test/in' } });
+    assert.equal(ok.status, 201);
+    const moved = await call(app, 'PUT', `/api/v1/notifications/channels/${ok.json.data.id}`, { config: { baseUrl: 'http://localhost:8000/in' } });
+    assert.equal(moved.status, 400, JSON.stringify(moved.json));
+    assert.equal(moved.json.reason, 'notifications_private_network');
+
+    // Eine andere Absage der Eingabe bleibt ohne Grund.
+    const badScheme = await call(app, 'POST', '/api/v1/notifications/channels', { ...lan, config: { baseUrl: 'ftp://hooks.example.test/in' } });
+    assert.equal(badScheme.status, 400);
+    assert.equal(badScheme.json.reason, undefined);
+
+    const allowed = await withPrivateNetworkAllowed(() => call(app, 'POST', '/api/v1/notifications/channels', lan));
+    assert.equal(allowed.status, 201, JSON.stringify(allowed.json));
+  } finally {
+    if (before === undefined) delete process.env.NOTIFICATION_ALLOW_PRIVATE_NETWORK;
+    else process.env.NOTIFICATION_ALLOW_PRIVATE_NETWORK = before;
+  }
 });

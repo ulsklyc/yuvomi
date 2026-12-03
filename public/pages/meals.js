@@ -18,13 +18,13 @@ import { DEFAULT_CATEGORY_NAME, categoryLabel } from '/utils/shopping-categories
 import { renderKitchenTabsBar, setKitchenTabsTrailing } from '/utils/kitchen-tabs.js';
 import { resolveShoppingTarget, announceTransfer, transferMessage, mountMissingShoppingList, mayTransferMealToShopping } from '/utils/kitchen-transfer.js';
 import { ingredientRowHTML } from '/utils/ingredient-row.js';
-import { addLocalDays, startOfLocalWeekKey, weekStartIndex, todayKey } from '/utils/date.js';
-import { normalizeRecipeMealTypes, recipeSupportsMealType, recipeAllowsMealType } from '/utils/recipe-meal-types.js';
+import { addLocalDays, startOfLocalWeekKey, weekStartIndex, todayKey } from '/shared/date.js';
+import { normalizeRecipeMealTypes, recipeSupportsMealType, recipeAllowsMealType } from '/shared/recipe-meal-types.js';
 import { mountEmptyState, mountLoadError, emptyStateEl } from '/utils/empty-state.js';
 import { mealPayloadFromRecipe } from '/utils/recipe-to-meal.js';
 import { findPageFab } from '/utils/fab.js';
 import { pageToolsMenuHtml, installPopoverMenus, syncPopoverMenuItem } from '/utils/popover-menu.js';
-import { zonedWeekday, nowFields } from '/utils/timezone.js';
+import { zonedWeekday, nowFields } from '/shared/timezone.js';
 import { mealTypeList, primeMealTypeNames, MEAL_TYPE_KEYS } from '/utils/meal-types.js';
 import { recipeThumbHtml, wireRecipeThumbs } from '/utils/recipe-thumb.js';
 import { scaleQuantityText } from '/utils/scale-quantity.js';
@@ -2740,7 +2740,10 @@ async function saveModal(overlay) {
   const title     = overlay.querySelector('#modal-title').value.trim();
   const notes     = overlay.querySelector('#modal-notes').value.trim() || null;
   const recipe_url = overlay.querySelector('#modal-recipe-url').value.trim() || null;
-  const recipe_id = overlay.querySelector('#modal-recipe-id')?.value || null;
+  // Die Rezept-ID geht als Zahl raus (#2810): das <select> liefert Text, und
+  // Ziffern-Text nimmt der Server nur noch als Altform an.
+  const recipeIdRaw = overlay.querySelector('#modal-recipe-id')?.value;
+  const recipe_id = recipeIdRaw ? Number(recipeIdRaw) : null;
   const cook_user_id = selectedCookId(overlay);
   const repeat_weekly = state.modal?.mode === 'create'
     ? Boolean(overlay.querySelector('#modal-repeat-weekly')?.checked)

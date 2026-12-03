@@ -21,7 +21,7 @@ export const MAX_ICS_BYTES = MAX_UPLOAD_BYTES;
 // full forward horizon, but it is still an explicit, measured cap
 // (invariant #8) - never an unbounded scan driven by the file's own RRULEs.
 export const IMPORT_WINDOW_PAST_DAYS = 366;
-export const IMPORT_WINDOW_FUTURE_DAYS = 731;
+const IMPORT_WINDOW_FUTURE_DAYS = 731;
 
 // Sized generously above any real municipal waste calendar (typically a
 // handful of types x roughly fifty pickups a year): large enough that a
@@ -78,7 +78,7 @@ export function computeDigest(icsText) {
  * different day, label, count or diagnostic - changes it for an uploaded file exactly as before;
  * two inputs with the same digest lead to the same pickups on the same days.
  */
-export function computeReviewDigest({ candidates, labels, diagnostics }) {
+function computeReviewDigest({ candidates, labels, diagnostics }) {
   const candidateLines = candidates
     .map((c) => `${c.normalized_label}|${c.date_key}`)
     .sort();

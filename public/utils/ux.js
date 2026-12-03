@@ -69,6 +69,9 @@ export function drawIconsInSightOrder(listEl, { rowSelector, rowsNow = 30, chunk
   if (rest.length) setTimeout(next, 0);
 }
 
+/** So viele Zeilen blenden beim ersten Aufbau ein - mehr passen auf keinen Bildschirm. */
+export const STAGGER_ROWS = 24;
+
 /**
  * Gestaffeltes Einblenden einer NodeList oder eines Arrays von Elementen -
  * EINMAL je Listentraeger (siehe `staggeredHosts`).
@@ -82,16 +85,13 @@ export function drawIconsInSightOrder(listEl, { rowSelector, rowsNow = 30, chunk
  * Ein Aufruf ohne Zeilen verbraucht den Merker nicht: das Skelett oder der
  * Leerzustand ist nicht der erste Aufbau der Liste.
  *
- * @param {NodeList|Element[]} elements
+ * @param {NodeListOf<Element>|Element[]} elements
  * @param {Object} [opts]
- * @param {Element} [opts.host]        - Traeger der Liste, der das Neuzeichnen ueberlebt
+ * @param {Element|null} [opts.host]   - Traeger der Liste, der das Neuzeichnen ueberlebt
  * @param {number} [opts.delay=30]     - ms zwischen jedem Element
  * @param {number} [opts.duration]     - ms pro Element, Standard `--duration-md`
  * @param {number} [opts.max=5]        - Maximale Anzahl gestaffelter Elemente
  */
-/** So viele Zeilen blenden beim ersten Aufbau ein - mehr passen auf keinen Bildschirm. */
-export const STAGGER_ROWS = 24;
-
 export function stagger(elements, { host = null, delay = 30, duration = durationToken('--duration-md', 200), max = 5 } = {}) {
   if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
   const els = Array.from(elements ?? []);

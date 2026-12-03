@@ -1,7 +1,7 @@
 /**
  * Modul: Mailadresse eines Haushaltsmitglieds
  * Zweck: Die eine Antwort auf "wen darf ich per Mail erreichen und wie" (#944).
- * Abhaengigkeiten: server/db.js
+ * Abhaengigkeiten: server/services/household-members.js (die Verbindung kommt vom Aufrufer)
  *
  * EIN MITGLIED HAT KEINE EIGENE ADRESSE. `users` traegt keine Mailspalte; die
  * Adresse haengt am verknuepften Kontakt (`contacts.family_user_id`). Wer das
@@ -32,7 +32,6 @@
  * die Mitgliedschaft in `memberEmail()` hineinzoege, naehme einem Gast den Weg
  * zurueck in sein eigenes Konto. Die beiden Fragen bleiben deshalb getrennt.
  */
-import * as dbModule from '../db.js';
 import { activeAccountSql, householdMemberSql, memberOrderSql, memberPositionSql } from './household-members.js';
 
 /**
@@ -69,11 +68,11 @@ function singleAddress(value) {
  * Wer beides braucht, fragt beides: erst `isHouseholdMember()`, dann diese
  * Funktion. Genau so macht es die Versandroute der Einkaufsliste.
  *
+ * @param {ReturnType<typeof import('../db.js').get>} db
  * @returns {string|null} Adresse, oder null wenn es keine eindeutige gibt.
  */
-export function memberEmail(userId, { db } = {}) {
-  const database = db || dbModule.get();
-  const row = database.prepare(`
+export function memberEmail(db, userId) {
+  const row = db.prepare(`
     SELECT email FROM contacts
     WHERE family_user_id = ? AND email IS NOT NULL AND email != ''
       -- An ein ehemaliges Konto geht keine Mail mehr (#1381): kein Reset-Link,
@@ -91,10 +90,12 @@ export function memberEmail(userId, { db } = {}) {
  * `isHouseholdMember()` (household-members.js), damit die Liste niemanden
  * zeigt, den die Einzelpruefung ablehnt, und niemanden verbirgt, den sie
  * akzeptiert.
+ *
+ * @param {ReturnType<typeof import('../db.js').get>} db
+ * @returns {Array<{ id: number, display_name: string|null, family_role: string|null, sort_order: number|null }>}
  */
-export function listHouseholdMembers({ db } = {}) {
-  const database = db || dbModule.get();
-  return database.prepare(`
+export function listHouseholdMembers(db) {
+  return db.prepare(`
     SELECT u.id, u.display_name, u.family_role, ${memberPositionSql('u')} AS sort_order
     FROM users u
     WHERE ${householdMemberSql('u')}
@@ -106,10 +107,12 @@ export function listHouseholdMembers({ db } = {}) {
  * Mitglieder, die per Mail erreichbar sind - fuer eine Empfaengerauswahl.
  * Dieselbe Bedingung wie `memberEmail()`, damit die Auswahl niemanden zeigt,
  * den die Route ablehnt, und niemanden verbirgt, den sie akzeptiert.
+ *
+ * @param {ReturnType<typeof import('../db.js').get>} db
+ * @returns {Array<{ id: number, display_name: string|null, email: string }>}
  */
-export function listEmailableMembers({ db } = {}) {
-  const database = db || dbModule.get();
-  return database.prepare(`
+export function listEmailableMembers(db) {
+  return db.prepare(`
     SELECT u.id, u.display_name, c.email
     FROM users u
     JOIN contacts c ON c.family_user_id = u.id

@@ -25,8 +25,6 @@ process.env.SESSION_SECRET = process.env.SESSION_SECRET || 'mcp-test-secret';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
-// @ts-expect-error express 5 ships no type declarations (TS7016); new code type-checks clean
-import express from 'express';
 
 // Nach den beiden env-Zeilen: server/db.js liest DB_PATH beim Laden.
 const dbmod = await import('../server/db.js');
@@ -36,8 +34,8 @@ const { callTool, TOOL_DEFINITIONS } = await import('../server/mcp/tools.js');
 const { buildSessionModuleAccess, resolvePermissions } = await import('../server/authorize/index.ts');
 const { csrfMiddleware } = await import('../server/middleware/csrf.js');
 const { default: idempotencyMiddleware } = await import('../server/middleware/idempotency.js');
-const { default: tasksRouter } = await import('../server/routes/tasks.js');
-const { default: shoppingRouter } = await import('../server/routes/shopping.js');
+const { createTasksApp } = await import('./tasks-app.js');
+const { default: shoppingRouter } = await import('../server/routes/shopping/index.ts');
 const { default: calendarRouter } = await import('../server/routes/calendar.js');
 
 const uid = db.prepare(
@@ -66,23 +64,28 @@ const SESSION_COOKIE = 'yuvomi.sid=mcp-test';
 // Token ziehen, und kein mitgeschickter Wert koennte je passen.
 /** @type {Map<string, any>} */
 const sessions = new Map();
-const app = express();
-app.use(express.json());
-app.use('/api/v1', (/** @type {any} */ req, /** @type {any} */ _res, /** @type {any} */ next) => {
-  const cookie = String(req.headers.cookie || '');
-  req.authUserId = Number(uid);
-  req.authRole = 'admin';
-  req.authMethod = cookie.includes('yuvomi.sid=') ? 'session' : 'api_token';
-  req.authScopes = null;
-  if (!sessions.has(cookie)) sessions.set(cookie, { userId: Number(uid), role: 'admin' });
-  req.session = sessions.get(cookie);
-  next();
+// The tasks at their real prefix through test/tasks-app.js (#2810); the
+// sign-in stand-in sits under /api/v1 like the gates of server/index.js.
+const app = await createTasksApp({
+  before: [
+    ['/api/v1', (/** @type {any} */ req, /** @type {any} */ _res, /** @type {any} */ next) => {
+      const cookie = String(req.headers.cookie || '');
+      req.authUserId = Number(uid);
+      req.authRole = 'admin';
+      req.authMethod = cookie.includes('yuvomi.sid=') ? 'session' : 'api_token';
+      req.authScopes = null;
+      if (!sessions.has(cookie)) sessions.set(cookie, { userId: Number(uid), role: 'admin' });
+      req.session = sessions.get(cookie);
+      next();
+    }],
+    ['/api/v1', csrfMiddleware],
+    ['/api/v1', idempotencyMiddleware],
+  ],
+  after: [
+    ['/api/v1/shopping', shoppingRouter],
+    ['/api/v1/calendar', calendarRouter],
+  ],
 });
-app.use('/api/v1', csrfMiddleware);
-app.use('/api/v1', idempotencyMiddleware);
-app.use('/api/v1/tasks', tasksRouter);
-app.use('/api/v1/shopping', shoppingRouter);
-app.use('/api/v1/calendar', calendarRouter);
 const server = http.createServer(app);
 await new Promise((resolve) => server.listen(0, '127.0.0.1', () => resolve(null)));
 const LOOPBACK = `http://127.0.0.1:${/** @type {any} */ (server.address()).port}`;
@@ -342,6 +345,18 @@ test('"" in einem Pflichtfeld bleibt "is required", kein 500', async () => {
   }
 });
 
+// Seit #2810 prueft das Schema den Rumpf zuerst: ein fehlendes `name` waere
+// dort eine 400 ohne Feldnamen in der Werkzeugantwort (die Meldung traegt nur
+// `error` und `reason`, nie `fields`). Das Werkzeug schickt `name` deshalb
+// immer mit, und das Modell liest den Satz der Route.
+test('add_shopping_item ohne name nennt das Feld, nicht nur die Schema-Absage', async () => {
+  for (const args of [{}, { quantity: '2' }, { name: null }]) {
+    const res = await toolCall('add_shopping_item', args);
+    assert.equal(res.result.isError, true, JSON.stringify(args));
+    assert.match(res.result.content[0].text, /name is required\./, JSON.stringify(args));
+  }
+});
+
 // Das alte `v.str` wandelte per `String(val)`; die Route verlangt Text. Eine
 // Zahl in einem Textfeld legte vorher an und bleibt deshalb erlaubt.
 test('tools/call create_task: eine Zahl als Titel wird Text', async () => {
@@ -369,13 +384,15 @@ test('tools/call create_event: Zahlen in Titel, Beschreibung und Ort werden Text
 test('tools/call create_task: eine Zahl als Kategorie bleibt abgewiesen', async () => {
   const res = await toolCall('create_task', { title: 'Zahl als Kategorie', category: 5 });
   assert.equal(res.result.isError, true);
-  assert.match(res.result.content[0].text, /category/);
+  // Since #2810 the route's schema refuses it before the handler, with its reason.
+  assert.match(res.result.content[0].text, /\[reason: validation\]/);
 });
 
 test('tools/call create_task: ungültige Priorität → isError', async () => {
   const res = await toolCall('create_task', { title: 'X', priority: 'sofort' });
   assert.equal(res.result.isError, true);
-  assert.match(res.result.content[0].text, /priority/i);
+  // Since #2810 the route's schema refuses it before the handler, with its reason.
+  assert.match(res.result.content[0].text, /\[reason: validation\]/);
 });
 
 // ── #2616: dasselbe Verhalten wie die App, weil es DIESELBE Route ist ────────
@@ -458,7 +475,7 @@ test('tools/call list_tasks: was erst spaeter beginnt, ist noch nicht dran', asy
 // Von +14 und -11 weicht immer mindestens eine Zone vom Prozesstag ab.
 test('tools/call list_tasks: Startdatum-Riegel rechnet "heute" in der Haushaltszone', async (t) => {
   const { todayKey } = await import('../server/utils/timezone.js');
-  const { toLocalDateKey } = await import('../public/utils/date.js');
+  const { toLocalDateKey } = await import('../public/shared/date.js');
   const setZone = db.prepare(`INSERT INTO sync_config (key, value) VALUES ('household_timezone', ?)
     ON CONFLICT(key) DO UPDATE SET value = excluded.value`);
   const zone = ['Pacific/Kiritimati', 'Pacific/Pago_Pago'].find((z) => {
@@ -1222,6 +1239,73 @@ test('call_api_operation: ein `reason` der Route hängt an Meldung und Fehler (#
   } finally {
     global.fetch = realFetch;
   }
+});
+
+test('call_api_operation: refused `fields` name path and rule, never a value (#2810)', async () => {
+  installFetchMock(() => jsonResponse({
+    error: 'The request does not match the schema.', code: 400, reason: 'validation',
+    fields: [
+      { path: 'body/title', rule: 'type', value: 'SECRET-VALUE', params: { type: 'string', got: 'SECRET-PARAM' } },
+      { path: 'body/priority', rule: 'enum', reason: 'tasks_priority_invalid' },
+    ],
+  }, { ok: false, status: 400 }));
+  try {
+    const res = await toolCallWithHeaders(
+      'call_api_operation',
+      { operation_key: 'post_tasks', payload: { title: 5 } },
+      { authorization: 'Bearer test-token' },
+    );
+    assert.equal(res.result.isError, true);
+    assert.equal(
+      res.result.content[0].text,
+      'The request does not match the schema. [reason: validation] [fields: type at body/title, enum at body/priority]',
+    );
+    assert.doesNotMatch(res.result.content[0].text, /SECRET/);
+  } finally {
+    global.fetch = realFetch;
+  }
+});
+
+test('call_api_operation: more than 10 refused `fields` are cut with "and N more" (#2810)', async () => {
+  const fields = Array.from({ length: 13 }, (_, i) => ({ path: `body/f${i}`, rule: 'type' }));
+  installFetchMock(() => jsonResponse(
+    { error: 'Invalid.', code: 400, reason: 'validation', fields }, { ok: false, status: 400 },
+  ));
+  try {
+    const res = await toolCallWithHeaders(
+      'call_api_operation',
+      { operation_key: 'post_tasks', payload: { title: 'x' } },
+      { authorization: 'Bearer test-token' },
+    );
+    const text = res.result.content[0].text;
+    assert.match(text, /type at body\/f9, and 3 more\]$/);
+    assert.doesNotMatch(text, /body\/f10/);
+  } finally {
+    global.fetch = realFetch;
+  }
+});
+
+test('call_api_operation: without `fields` the text stays as before (#2810)', async () => {
+  installFetchMock(() => jsonResponse(
+    { error: 'Invalid.', code: 400, reason: 'validation', fields: [] }, { ok: false, status: 400 },
+  ));
+  try {
+    const res = await toolCallWithHeaders(
+      'call_api_operation',
+      { operation_key: 'post_tasks', payload: { title: 'x' } },
+      { authorization: 'Bearer test-token' },
+    );
+    assert.equal(res.result.content[0].text, 'Invalid. [reason: validation]');
+  } finally {
+    global.fetch = realFetch;
+  }
+});
+
+test('tools/call create_task: the real route names the refused field (#2810)', async () => {
+  const res = await toolCall('create_task', { title: 'X', priority: 'sofort' });
+  assert.equal(res.result.isError, true);
+  assert.match(res.result.content[0].text, /\[fields: [a-z]+ at body\/priority\]/);
+  assert.doesNotMatch(res.result.content[0].text, /sofort/);
 });
 
 test('call_api_operation: kleine Binärantwort wird als base64 durchgereicht', async () => {

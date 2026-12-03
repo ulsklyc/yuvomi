@@ -47,6 +47,8 @@ import express from 'express';
 
 const dbmod = await import('../server/db.js');
 const { default: backupRouter } = await import('../server/routes/backup.js');
+const { defaultEmptyBody } = await import('../server/middleware/empty-body.js');
+const { createErrorHandler } = await import('../server/middleware/error-handler.js');
 const database = () => dbmod.get(); // frisch lesen: restore re-initialisiert das Singleton
 
 // ── Loopback-WebDAV-Stub (in-process, kein externes Netz) ───────────────────────
@@ -89,9 +91,12 @@ app.use((req, _res, next) => {
   next();
 });
 app.use(express.json());
-app.use('/', backupRouter);
+app.use(defaultEmptyBody);
+// Der echte Praefix: validateRequest() liest die Operation aus `req.baseUrl` (#2810).
+app.use('/api/v1/backup', backupRouter);
+app.use(createErrorHandler({ warn: () => {}, error: () => {} }));
 const server = app.listen(0, '127.0.0.1');
-const baseUrl = await new Promise((r) => server.on('listening', () => r(`http://127.0.0.1:${server.address().port}`)));
+const baseUrl = await new Promise((r) => server.on('listening', () => r(`http://127.0.0.1:${server.address().port}/api/v1/backup`)));
 
 const ADM = { id: 1, role: 'admin' };
 const MEM = { id: 2, role: 'member' };
@@ -221,6 +226,28 @@ test('POST /restore: kein gültiges SQLite → 400, Live-DB unangetastet', async
   assert.doesNotThrow(() => database().prepare('SELECT 1').get());
 });
 
+// #2692: ein Fehler ohne Restore-Grund (Dateisystem, SQLite) ist kein Fall der
+// Anfrage. Er ging bisher als 400 mit seinem Text hinaus - samt absolutem Pfad.
+// Jetzt antwortet der zentrale Fehlerhandler: 500, fester Satz, Text ins Log.
+test('POST /restore: ein Dateisystemfehler ohne Grund -> 500 mit festem Satz, kein Pfad im Body (#2692)', async () => {
+  const versionBefore = dbmod.currentVersion();
+  const missing = path.join(TMP_ROOT, 'gibt-es-nicht', 'tmp');
+  const saved = process.env.TMPDIR;
+  process.env.TMPDIR = missing;
+  let r;
+  try {
+    r = await call('POST', '/restore', { actor: ADM, raw: Buffer.from('egal') });
+  } finally {
+    if (saved === undefined) delete process.env.TMPDIR; else process.env.TMPDIR = saved;
+  }
+  assert.equal(r.status, 500, JSON.stringify(r.body));
+  assert.equal(r.body.reason, undefined, 'kein Restore-Grund erfunden');
+  const text = JSON.stringify(r.body);
+  assert.ok(!text.includes(missing), `der Pfad steht im Body: ${text}`);
+  assert.ok(!/ENOENT|mkdtemp/.test(text), `der Systemtext steht im Body: ${text}`);
+  assert.equal(dbmod.currentVersion(), versionBefore);
+});
+
 // ── WebDAV-Konfig: Validierung ──────────────────────────────────────────────────
 test('GET /webdav/config: unkonfiguriert → Passwort null, nicht configured', async () => {
   const r = await call('GET', '/webdav/config', { actor: ADM });
@@ -230,17 +257,20 @@ test('GET /webdav/config: unkonfiguriert → Passwort null, nicht configured', a
 });
 
 test('PUT /webdav/config: Validierungsfehler → 400', async () => {
+  // Typ und Grenzen prueft seit #2810 das Schema (`fields` statt Satz), das
+  // Muster der Adresse weiter die Route (`errorCode: url_invalid`).
   const cases = [
-    { body: { enabled: 'yes' }, rx: /enabled/ },
-    { body: { url: 123 }, rx: /url/ },
+    { body: { enabled: 'yes' }, field: 'body/enabled' },
+    { body: { url: 123 }, field: 'body/url' },
     { body: { url: 'ftp://example.com/dav' }, rx: /http/ },
-    { body: { keep: 0 }, rx: /keep/ },
-    { body: { keep: 'many' }, rx: /keep/ },
+    { body: { keep: 0 }, field: 'body/keep' },
+    { body: { keep: 'many' }, field: 'body/keep' },
   ];
   for (const c of cases) {
     const r = await call('PUT', '/webdav/config', { actor: ADM, body: c.body });
     assert.equal(r.status, 400, `Body ${JSON.stringify(c.body)} muss 400 liefern`);
-    assert.match(r.body.error, c.rx);
+    if (c.rx) assert.match(r.body.error, c.rx);
+    else assert.equal(r.body.fields?.[0]?.path, c.field, JSON.stringify(r.body));
   }
   const badUrl = await call('PUT', '/webdav/config', { actor: ADM, body: { url: 'ftp://x' } });
   assert.equal(badUrl.body.errorCode, 'url_invalid', 'die App sagt den Satz, nicht der Server (#1909)');
@@ -646,6 +676,8 @@ test('GET /database und POST /webdav/trigger: ein Backup ohne bestandene Integri
     const putsBefore = davSeen.filter((m) => m === 'PUT').length;
     const up = await call('POST', '/webdav/trigger', { actor: admin });
     assert.equal(up.status, 500, 'ein kaputtes Backup wird nicht hochgeladen');
+    assert.deepEqual(up.body, { error: 'The local backup could not be created.', code: 500, reason: 'backup_local_failed' },
+      'der lokale Schnappschuss scheitert mit seinem Grund, ohne Text der Pruefung');
     assert.equal(davSeen.filter((m) => m === 'PUT').length, putsBefore, 'kein PUT an WebDAV');
     assert.deepEqual(fs.readdirSync(BACKUP_DIR).sort(), localBefore, 'keine kaputte Datei im Backup-Ordner');
   } finally {

@@ -1,6 +1,7 @@
 import { formatDateKey, resolveHouseholdFormats, translate } from '../utils/i18n.js';
 import { householdTimeZone, localToUTC, todayKey } from '../utils/timezone.js';
-import { OUTBOUND_SOURCES, markInlineOutbound, queueEventDeletion } from './calendar-outbound.js';
+import { OUTBOUND_SOURCES } from './calendar-outbound/policy.js';
+import { markInlineOutbound, queueEventDeletion } from './calendar-outbound/queue.js';
 import { householdDisabledModules } from './household-modules.js';
 
 const BIRTHDAY_COLOR = '#E11D48';
@@ -462,7 +463,7 @@ function deleteBirthdayArtifacts(database, birthday) {
  * vorgemerkt. Ohne das bliebe genau der Kanal englisch, um den es hier geht:
  * `title` und `description` stehen in MIRRORED_FIELDS, aber der Sync holt sich
  * seine Arbeit ausschließlich über `outbound_dirty` (pendingUpdates in
- * server/services/calendar-outbound.js). Geburtstags-Termine landen dort, weil
+ * server/services/calendar-outbound/queue.js). Geburtstags-Termine landen dort, weil
  * der Apple-Sync jedes lokale Event ohne Kalenderzuordnung hochlädt und die
  * Zeile danach auf `external_source = 'apple'` stellt.
  *

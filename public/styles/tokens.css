@@ -35,6 +35,12 @@
  *   die öffentliche API bleibt stabil und muss nie doppelt geändert werden.
  */
 
+/* popover-polyfill first: @oddbird/popover-polyfill adopts its UA-like defaults in that layer
+   (browsers without native popovers); named first, every app layer beats them. */
+@layer popover-polyfill, tokens, reset, base, layout, components, legacy, pages, utilities, extensions;
+
+@layer legacy {
+
 :root {
   /* DAS FARBSCHEMA GEHT MIT DEN TOKENS (#2022). Was der Browser selbst malt -
    * die offene Liste einer Auswahl, Scrollbalken, Datums- und Zeitwaehler,
@@ -1729,7 +1735,7 @@
   /* Breite der Zeitspalte in Wochen-/Tagesansicht. Header-Gutter +
    * Body-Zeitspalte teilen diesen Wert, damit die Spalten fluchten. Die
    * Stundenleiste beschriftet volle Stunden („08:00", im 12-Stunden-Format
-   * „12 PM", siehe hourGutterLabel in pages/calendar.js); 64px sind die
+   * „12 PM", siehe hourGutterLabel in pages/calendar/); 64px sind die
    * Breite mit Luft, die schmale Stufe darunter ist das Mass fuer 375px. */
   --cal-gutter-width: 64px;
   /* Mobil (<640px) 44px (Critique 2026-09-24): 64px von 375 waren ein
@@ -2276,18 +2282,9 @@
   }
 }
 
-/* Vom Home-Bildschirm gestartet: lvh statt dvh (#2417). Auf iOS 27 fehlt
- * 100dvh dort genau der obere Inset, die App endet ueber dem Rand. Ohne
- * Adressleiste ist lvh die volle Fensterhoehe. Dieselbe Weiche fuer body,
- * Shell und Ladebild steht in layout.css hinter .app-loading. Guard:
- * test/test-old-browser-fallbacks.js. */
-@media (display-mode: standalone) {
-  @supports (height: 100lvh) {
-    :root {
-      --viewport-height: 100lvh;
-    }
-  }
-}
+/* Vom Home-Bildschirm gestartet bleibt es bei dvh (#2390): mit
+ * status-bar-style "default" beginnt das Fenster unter der Statusleiste, und
+ * 100dvh ist genau dieses Fenster (siehe layout.css hinter .app-loading). */
 
 /* ================================================================
  * Primaerknopf: die Abdunklung, wo der Browser color-mix() kennt (#2184)
@@ -3060,3 +3057,4 @@
     --color-text-tertiary:  var(--neutral-700);
   }
 }
+} /* @layer legacy */

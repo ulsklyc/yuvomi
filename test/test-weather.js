@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import express from 'express';
+import { createErrorHandler } from '../server/middleware/error-handler.js';
 
 const BASE_ENV_KEYS = ['OPENWEATHER_API_KEY', 'OPENWEATHER_CITY', 'OPENWEATHER_LANG', 'WEATHER_LAT', 'WEATHER_LON', 'WEATHER_CITY', 'WEATHER_UNITS'];
 
@@ -20,14 +21,17 @@ async function startApp({ env = {}, db = {}, fetchFn, userId, logger } = {}) {
   const app = express();
   app.use(express.json());
   app.use((req, _res, next) => { if (userId) req.authUserId = userId; next(); });
-  app.use('/', router);
+  // At its real prefix, with the central error handler: validateRequest() finds
+  // its operation by the mount and hands its 400 on (#2810).
+  app.use('/api/v1/weather', router);
+  app.use(createErrorHandler({ warn: () => {}, error: () => {} }));
 
   const server = await new Promise((resolve) => {
     const s = app.listen(0, '127.0.0.1', () => resolve(s));
   });
   const { port } = server.address();
   return {
-    baseUrl: `http://127.0.0.1:${port}`,
+    baseUrl: `http://127.0.0.1:${port}/api/v1/weather`,
     close: () => new Promise((r) => server.close(r)),
   };
 }
@@ -274,6 +278,51 @@ test('OWM: was OWM nicht kennt, geht nicht in die URL - OPENWEATHER_LANG, sonst 
   assert.deepEqual(await owmLangSent({ query: undefined, env: { OPENWEATHER_LANG: 'ua' } }), [['ua'], ['ua']]);
   // Vorher landete der Wert roh in der Query: ein `&` darin setzte eigene Parameter.
   assert.deepEqual(await owmLangSent({ query: 'de&units=imperial' }), [['en'], ['en']]);
+});
+
+// Die Einheit bestimmt, was Open-Meteo rechnet: die Zahlen der Antwort werden
+// nur gerundet, nie umgerechnet. Gemessen wird die URL, die hinausgeht.
+test('Open-Meteo: die Einheit geht als Temperatur- und Windeinheit hinaus', async () => {
+  for (const { units, temp, wind } of [
+    { units: 'metric', temp: 'celsius', wind: 'kmh' },
+    { units: 'imperial', temp: 'fahrenheit', wind: 'mph' },
+  ]) {
+    /** @type {URLSearchParams[]} */
+    const sent = [];
+    // Als Variable statt Literal: startApp() ist untypisiert, und ein Literal
+    // mit `fetchFn` zaehlte als Typfehler gegen die tsc-Baseline.
+    const options = {
+      db: { ...OM_DB, weather_units: units },
+      fetchFn: (/** @type {string} */ url) => { sent.push(new URL(url).searchParams); return OM_FETCH(url); },
+    };
+    const { baseUrl, close } = await startApp(options);
+    try {
+      const { body } = await getJson(baseUrl);
+      assert.equal(body.data.units, units);
+    } finally { await close(); }
+    assert.equal(sent.length, 1);
+    assert.equal(sent[0].get('temperature_unit'), temp, units);
+    assert.equal(sent[0].get('wind_speed_unit'), wind, units);
+  }
+});
+
+// OWM liefert den Wind metrisch in m/s, imperial schon in mph. Ausgegeben wird
+// km/h bzw. mph - umgerechnet wird also nur metrisch (4 m/s = 14,4 km/h).
+test('OWM: Wind metrisch von m/s in km/h, imperial unveraendert in mph', async () => {
+  for (const { units, wind } of [{ units: 'metric', wind: 14 }, { units: 'imperial', wind: 4 }]) {
+    const options = {
+      env: { OPENWEATHER_API_KEY: 'key123' },
+      db: { weather_provider: 'openweathermap', weather_units: units },
+      fetchFn: OWM_FETCH,
+    };
+    const { baseUrl, close } = await startApp(options);
+    try {
+      const { body } = await getJson(baseUrl);
+      assert.equal(body.data.provider, 'openweathermap');
+      assert.equal(body.data.units, units);
+      assert.equal(body.data.current.wind_speed, wind, units);
+    } finally { await close(); }
+  }
 });
 
 test('per-user override beats household coords', async () => {

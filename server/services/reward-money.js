@@ -32,9 +32,11 @@ import { addInterval, dateKey, liftToAnchorDay, nextRunNotBefore, parseDateKey }
 import { householdCurrency } from '../utils/household-currency.js';
 import { householdTimeZone, todayKey, utcToWall } from '../utils/timezone.js';
 import { personAvatarUrlSql } from './person-avatar.js';
+import { ALLOWANCE_FREQUENCIES, MONEY_KINDS } from './reward-fields.js';
+import { withTx } from '../db/tx.ts';
 
-export const MONEY_KINDS = Object.freeze(['withdrawal', 'deposit']);
-export const ALLOWANCE_FREQUENCIES = Object.freeze(['weekly', 'monthly']);
+// Die Listen stehen in reward-fields.js, die auch das OpenAPI-Dokument liest (#2810).
+export { ALLOWANCE_FREQUENCIES, MONEY_KINDS };
 
 /*
  * DIE OBERGRENZE EINES BETRAGS HAENGT NICHT AN EINER WAEHRUNG. Die erste
@@ -189,12 +191,12 @@ export function ensureMoneyAccount(d, userId, actorId = null) {
  * @returns {'closed'|'not_found'|'not_empty'}
  */
 export function closeMoneyAccount(d, userId) {
-  return d.transaction(() => {
+  return withTx(d, () => {
     if (!accountCurrency(d, userId)) return 'not_found';
     if (!isMoneyAccountEmpty(d, userId)) return 'not_empty';
     d.prepare('DELETE FROM reward_money_accounts WHERE user_id = ?').run(userId);
     return 'closed';
-  })();
+  });
 }
 
 /** Waehrung und Nachkommastellen, in denen DIESES Konto rechnet (gibt es noch keines: die des Haushalts, in der es eroeffnet wuerde). */
@@ -318,7 +320,7 @@ function planView(row) {
 /** Gibt es dieses Konto, und ist es deaktiviert? */
 export function isFormerMoneyAccount(d, userId) {
   if (!userId || !d.prepare('SELECT 1 AS yes FROM users WHERE id = ?').get(userId)) return false;
-  return !isActiveAccount(userId, { db: d });
+  return !isActiveAccount(d, userId);
 }
 
 /**
@@ -479,8 +481,10 @@ function stepAnchor(plan) {
  * Plan einer Person lesen und pruefen. Gibt `{ error }` oder die Werte zurueck.
  */
 export function readPlanInput(d, userId, body) {
+  // `frequency` (ALLOWANCE_FREQUENCIES), `anchor_day` (a whole number 1 to 31)
+  // and `paused` (boolean) are held by the schema of the only caller,
+  // PUT /rewards/money/plans/{userId} (#2810); the weekly bound of 7 stays here.
   const frequency = body?.frequency;
-  if (!ALLOWANCE_FREQUENCIES.includes(frequency)) return { error: 'frequency must be weekly or monthly.' };
   const anchorDay = Number(body?.anchor_day);
   const max = frequency === 'weekly' ? 7 : 31;
   if (!Number.isInteger(anchorDay) || anchorDay < 1 || anchorDay > max) {
@@ -495,7 +499,6 @@ export function readPlanInput(d, userId, body) {
     if (err?.name === 'SplitInputError') return { error: err.message, reason: err.reason };
     throw err;
   }
-  if (body?.paused !== undefined && typeof body.paused !== 'boolean') return { error: 'paused must be a boolean.' };
   // `undefined` heisst "nicht angefasst": der gespeicherte Zustand bleibt.
   return { frequency, anchorDay, amountMinor, currency, paused: body?.paused };
 }
@@ -525,9 +528,11 @@ export function readPlanInput(d, userId, body) {
  *
  * Faellt der erste Termin des neuen Plans auf heute, wird er in derselben
  * Transaktion gebucht - idempotent wie der Lauf.
+ * @returns {any} wie vor dem Umzug auf withTx: der Plan steht nach dem Schreiben
+ *   fest, planView() traegt aber den Null-Zweig des Lesens mit.
  */
 export function savePlan(d, userId, input, { actorId = null, today = todayKey(d) } = {}) {
-  return d.transaction(() => {
+  return withTx(d, () => {
     const before = d.prepare('SELECT * FROM reward_allowances WHERE user_id = ?').get(userId);
     if (before && before.paused_at == null && before.next_run_date <= today) creditPlan(d, before, today);
     const existing = d.prepare('SELECT * FROM reward_allowances WHERE user_id = ?').get(userId);
@@ -563,7 +568,7 @@ export function savePlan(d, userId, input, { actorId = null, today = todayKey(d)
     const saved = d.prepare('SELECT * FROM reward_allowances WHERE user_id = ?').get(userId);
     if (saved.paused_at == null && saved.next_run_date <= today) creditPlan(d, saved, today);
     return planView(d.prepare('SELECT * FROM reward_allowances WHERE user_id = ?').get(userId));
-  })();
+  });
 }
 
 // --------------------------------------------------------
@@ -601,7 +606,7 @@ const CREDIT_SQL = `
  * @returns {{ credited: number, paused: boolean }}
  */
 function creditPlan(d, plan, today) {
-  if (!isHouseholdMember(plan.user_id, { db: d })) {
+  if (!isHouseholdMember(d, plan.user_id)) {
     closeFormerMoney(d, plan.user_id, { today });
     return { credited: 0, paused: true };
   }
@@ -683,7 +688,7 @@ export function creditDueAllowances(d, { now = new Date(), today = todayKey(d, n
   `).all();
   for (const row of stranded) {
     try {
-      d.transaction(() => closeFormerMoney(d, row.user_id, { today }))();
+      withTx(/** @type {import('../db/tx.ts').TxDatabase} */ (d), () => closeFormerMoney(d, row.user_id, { today }));
     } catch (err) {
       result.failed += 1;
       onError?.({ id: null, user_id: row.user_id }, err);
@@ -691,7 +696,7 @@ export function creditDueAllowances(d, { now = new Date(), today = todayKey(d, n
   }
   for (const plan of due) {
     try {
-      const out = d.transaction(() => creditPlan(d, plan, today))();
+      const out = withTx(/** @type {import('../db/tx.ts').TxDatabase} */ (d), () => creditPlan(d, plan, today));
       result.credited += out.credited;
       if (out.paused) result.paused += 1;
       // Ein Plan in fremder Waehrung ist pausiert und wird gemeldet - einmal,

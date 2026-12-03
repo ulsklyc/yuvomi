@@ -45,7 +45,6 @@ process.env.DB_PATH = ':memory:';
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import express from 'express';
 import { startFakeDavServer } from './caldav-fake-server.js';
 
 const ZONE = process.env.TZ;
@@ -55,7 +54,7 @@ const db = dbmod.get();
 const google        = await import('../server/services/google-calendar.js');
 const caldavSync    = await import('../server/services/caldav-sync.js');
 const appleCalendar = await import('../server/services/apple-calendar.js');
-const { default: calendarRouter } = await import('../server/routes/calendar.js');
+const { createCalendarApp } = await import('./calendar-app.js');
 const { localToUTCPrecise, storedToInstantMsPrecise, utcToWall } = await import('../server/utils/timezone.js');
 const { waitForExternalJobs } = await import('../server/utils/restore-state.js');
 
@@ -70,17 +69,19 @@ test.after(() => dav.close());
 
 // ── Routen ──────────────────────────────────────────────────────────────────────
 
-const app = express();
-app.use((req, _res, next) => {
-  req.authUserId = 1;
-  req.authRole = 'admin';
-  req.session = { userId: 1, role: 'admin' };
-  next();
+// createCalendarApp (test/calendar-app.js): echter Praefix, defaultEmptyBody und
+// der zentrale Fehlerhandler, wie validateRequest() sie braucht (#2810).
+const app = await createCalendarApp({
+  mount: ['calendar'],
+  auth: (req, _res, next) => {
+    req.authUserId = 1;
+    req.authRole = 'admin';
+    req.session = { userId: 1, role: 'admin' };
+    next();
+  },
 });
-app.use(express.json());
-app.use('/', calendarRouter);
 const server = app.listen(0, '127.0.0.1');
-const baseUrl = await new Promise((r) => server.on('listening', () => r(`http://127.0.0.1:${server.address().port}`)));
+const baseUrl = await new Promise((r) => server.on('listening', () => r(`http://127.0.0.1:${server.address().port}/api/v1/calendar`)));
 test.after(() => { server.closeAllConnections?.(); server.close(); });
 
 async function callRoute(method, path, body) {
@@ -428,7 +429,7 @@ const CASES = [
   },
   {
     name: 'letzter Tag, ganztägig, Start am 15.',
-    entered: { start_datetime: '2035-01-15', end_datetime: '2035-01-15', all_day: 1, recurrence_rule: LAST_DAY },
+    entered: { start_datetime: '2035-01-15', end_datetime: '2035-01-15', all_day: true, recurrence_rule: LAST_DAY },
     sent: '2035-01-31', sentEnd: '2035-01-31', aligned: true,
   },
   {
@@ -526,7 +527,7 @@ for (const name of Object.keys(PROVIDERS)) {
       // der Zeile als Wanduhrzeit des Haushalts, dieselbe Regel.
       await editTitle(p, event.id, {
         title: 'Noch einmal', start_datetime: held, end_datetime: heldEnd,
-        all_day: c.entered.all_day ? 1 : 0, recurrence_rule: row(event.id).recurrence_rule,
+        all_day: c.entered.all_day === true, recurrence_rule: row(event.id).recurrence_rule,
       });
       assert.deepEqual(p.last(), p.first(), 'auch danach liegt beim Anbieter dasselbe');
     });
@@ -550,14 +551,14 @@ for (const name of Object.keys(PROVIDERS)) {
     // Wanduhrzeit des Haushalts, dieselbe Regel.
     await editTitle(p, imported.id, {
       title: 'Noch einmal', start_datetime: '2035-01-15T14:00', end_datetime: '2035-01-15T15:00',
-      all_day: 0, recurrence_rule: row(imported.id).recurrence_rule,
+      all_day: false, recurrence_rule: row(imported.id).recurrence_rule,
     });
     assert.deepEqual(atProvider(), before, 'derselbe Start in anderer Schreibweise ist keine Startänderung');
     assert.equal(row(imported.id).series_authored, 0, 'eine eingelesene Serie trägt keine Marke, auch nach der Bearbeitung');
   });
 
   test(`${name} [${ZONE}] Sekunden im eingelesenen Start: das Formular kann sie nicht halten, verfasst ist damit nichts`, async () => {
-    // Der Dialog schickt `YYYY-MM-DDTHH:MM` (public/pages/calendar.js,
+    // Der Dialog schickt `YYYY-MM-DDTHH:MM` (public/pages/calendar/,
     // `eventStartFromForm`). Ein eingelesener Start mit Sekunden kommt deshalb
     // bei JEDER Bearbeitung ohne sie zurück. Das ist keine Entscheidung des
     // Nutzers über den Start, und die Serie bleibt die des Anbieters.
@@ -634,7 +635,7 @@ for (const name of Object.keys(PROVIDERS)) {
     // siehe der Test darunter.)
     const p = provider(name);
     const event = await post({
-      title: 'Umzug', start_datetime: '2035-01-31', end_datetime: '2035-01-31', all_day: 1, ...p.target,
+      title: 'Umzug', start_datetime: '2035-01-31', end_datetime: '2035-01-31', all_day: true, ...p.target,
     });
     await p.sync();
     await p.sync();
@@ -657,7 +658,7 @@ for (const name of Object.keys(PROVIDERS)) {
     // Marke. Ausgerichtet werden muss an dieser Zeile nichts.
     const p = provider(name);
     const event = await post({
-      title: 'Miete', start_datetime: '2035-01-31', end_datetime: '2035-01-31', all_day: 1,
+      title: 'Miete', start_datetime: '2035-01-31', end_datetime: '2035-01-31', all_day: true,
       recurrence_rule: LAST_DAY, ...p.target,
     });
     await p.sync();
@@ -672,7 +673,7 @@ for (const name of Object.keys(PROVIDERS)) {
     assert.deepEqual(p.last(), p.first());
 
     // Wer den Start danach in Yuvomi verlegt, hat ihn wieder verfasst.
-    await editTitle(p, event.id, { start_datetime: '2035-02-10', end_datetime: '2035-02-10', all_day: 1 });
+    await editTitle(p, event.id, { start_datetime: '2035-02-10', end_datetime: '2035-02-10', all_day: true });
     assert.equal(row(event.id).series_authored, 1);
     assert.deepEqual(p.last(), { start: '2035-02-28', end: '2035-03-01' });
   });
@@ -825,38 +826,5 @@ test(`[${ZONE}] Migration 246 markiert lokale Zeilen und lässt gespiegelte unbe
   } finally { database.close(); }
 });
 
-// ── Jede Stelle, die einen Termin anlegt, sagt, wer ihn verfasst hat ─────────────
-//
-// Der Default der Spalte ist 0 ("unbekannt, wie eingelesen"). Eine neue
-// Anlegestelle in Yuvomi, die die Marke vergisst, legte Serien an, die nie
-// ausgerichtet hinausgehen - still, weil nichts scheitert. Deshalb muss jedes
-// INSERT entweder die Spalte nennen oder die Quelle eines Abrufs fest im Text
-// tragen. Die Wege selbst prüfen die Tests darüber; das hier hält nur die Liste.
-
-test('jedes INSERT in calendar_events nennt series_authored oder ist ein Abruf', async () => {
-  const { readFileSync, readdirSync } = await import('node:fs');
-  const root = new URL('../server/', import.meta.url);
-  const files = readdirSync(root, { recursive: true }).map(String)
-    // .ts too: phase 2 puts server code in TypeScript (server/authorize/, server/table-owners.ts).
-    .filter((name) => /\.(js|ts)$/.test(name) && !/^db(-schema-test)?\.js$/.test(name));
-  const sites = [];
-  for (const name of files) {
-    const source = readFileSync(new URL(name, root), 'utf8');
-    for (const match of source.matchAll(/INSERT(?: OR \w+)? INTO calendar_events\b[^`]*/g)) {
-      sites.push({ name, sql: match[0] });
-    }
-  }
-  // 10 seit #2616: das MCP-Werkzeug `create_event` legte einen Termin mit
-  // eigenem INSERT an (und nannte die Marke dort selbst); es geht jetzt per
-  // Loopback durch POST /api/v1/calendar, dessen INSERT hier mitgezaehlt wird.
-  // Eine Anlegestelle weniger, nicht eine ohne Marke.
-  assert.ok(sites.length >= 10, `nur ${sites.length} Anlegestellen gefunden - stimmt die Suche noch?`);
-
-  const inbound = sites.filter((s) => /'(google|caldav|apple|ics)'/.test(s.sql));
-  const authored = sites.filter((s) => /\bseries_authored\b/.test(s.sql));
-  assert.equal(inbound.length, 4, `Abrufe: ${inbound.map((s) => s.name).join(', ')}`);
-  assert.deepEqual(inbound.filter((s) => authored.includes(s)).map((s) => s.name), [],
-    'ein Abruf legt eine Serie an, die NICHT hier verfasst ist');
-  assert.deepEqual(sites.filter((s) => !inbound.includes(s) && !authored.includes(s)).map((s) => s.name), [],
-    'diese Stellen legen einen Termin an, ohne zu sagen, wer Start und Regel verfasst hat');
-});
+// Jede Stelle, die einen Termin anlegt, sagt, wer ihn verfasst hat: series_authored oder
+// die Quelle eines Abrufs fest im Text - Lint-Regel SERIES-AUTHORED (F16).

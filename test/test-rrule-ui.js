@@ -24,6 +24,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { getSupportedLocales } from '../public/i18n.js';
+import { pageSourceFiles, pageSource } from './page-files.js';
 
 const {
   parseRRule, buildRRule, describeRRule, renderRRuleFields, getRRuleValues,
@@ -281,11 +282,11 @@ test('ohne Ausgangsregel entsteht die Regel wie bisher aus den Feldern', () => {
 
 test('eine neu gebaute Regel besteht weiterhin den Server-Validator', async () => {
   // DER ECHTE AUSDRUCK, NICHT SEINE KOPIE. Hier stand bis #960 ein
-  // handabgeschriebenes Duplikat von `server/middleware/validate.js` - und als
+  // handabgeschriebenes Duplikat von `server/api/formats.ts` - und als
   // der Validator um BYMONTHDAY erweitert wurde, prüfte der Test weiter gegen
   // die alte Fassung, ohne rot zu werden. Ein Guard, der eine Kopie der Regel
   // hält, prüft ab dem ersten Auseinanderlaufen sich selbst.
-  const { RRULE_RE } = await import('../server/middleware/validate.js');
+  const { RRULE_RE } = await import('../server/api/formats.ts');
   const gebaut = [
     buildRRule({ freq: 'WEEKLY', interval: 2, byday: ['MO', 'TH'], until: '', count: 5 }),
     buildRRule({ freq: 'MONTHLY', interval: 1, byday: [], until: '', lastDay: true }),
@@ -366,7 +367,7 @@ test('der Server nimmt nur BYMONTHDAY=-1 an, nichts Weiteres (#960)', async () =
   // Fassung liess den vollen RFC-Bereich durch: `FREQ=WEEKLY;BYMONTHDAY=15`
   // liess sich speichern und lief danach woechentlich, ohne den angenommenen
   // Monatstag je anzuwenden - eine Regel, die etwas anderes tut, als sie sagt.
-  const { RRULE_RE } = await import('../server/middleware/validate.js');
+  const { RRULE_RE } = await import('../server/api/formats.ts');
   assert.ok(RRULE_RE.test('FREQ=MONTHLY;BYMONTHDAY=-1'), 'die eine unterstuetzte Form');
   assert.ok(RRULE_RE.test('FREQ=MONTHLY;INTERVAL=2;BYMONTHDAY=-1;COUNT=5'));
   for (const wert of ['15', '31', '-2', '-31', '0', '1,15']) {
@@ -628,11 +629,11 @@ test('jeder Aufrufer des Wiederholungsformulars beantwortet die Expansionsfrage 
   // aus (Kalender), steht dort true; schreibt es ein einzelnes Datum fort
   // (Aufgaben), false. Ein neues Modul kann die Frage damit nicht stillschweigend
   // ueberspringen und den falschen Hinweis erben - es muss sie beantworten.
-  const { readFileSync, readdirSync } = await import('node:fs');
+  const { readFileSync } = await import('node:fs');
   const dir = new URL('../public/pages/', import.meta.url);
 
   const aufrufe = [];
-  for (const datei of readdirSync(dir).filter((f) => f.endsWith('.js'))) {
+  for (const datei of pageSourceFiles()) {
     const quelle = readFileSync(new URL(datei, dir), 'utf8');
     for (const m of quelle.matchAll(/renderRRuleFields\s*\(/g)) {
       // Von der Klammer an so weit lesen, wie der Aufruf reicht - die Optionen
@@ -653,14 +654,14 @@ test('jeder Aufrufer des Wiederholungsformulars beantwortet die Expansionsfrage 
   }
 
   // Und die eine Antwort, die aus der Sache folgt: der Kalender expandiert.
-  const kal = aufrufe.find((a) => a.datei === 'calendar.js');
+  const kal = aufrufe.find((a) => a.datei === 'calendar/event-form.ts');
   assert.ok(kal, 'calendar.js bindet das Formular ein');
   assert.match(kal.text, /expandsFromStart\s*:\s*true/,
     'der Kalender expandiert die Serie ueber expandRecurringEvents und zeigt den ersten Monatsletzten');
   assert.match(kal.text, /\bstartDate\s*(?::|[,}])/,
     'das Startdatum muss als expliziter Wert aus dem Kalender kommen, nicht aus einem DOM-Selektor im Widget');
 
-  const kalenderQuelle = readFileSync(new URL('../public/pages/calendar.js', import.meta.url), 'utf8');
+  const kalenderQuelle = pageSource('calendar');
   const bindStart = kalenderQuelle.indexOf("bindRRuleEvents(panel, 'event', {");
   const bindEnd = kalenderQuelle.indexOf('});', bindStart);
   const bindCall = kalenderQuelle.slice(bindStart, bindEnd + 3);
@@ -814,8 +815,7 @@ test('ohne Startdatum wird kein Tag erfunden (#1607)', () => {
 });
 
 test('der Kalender meldet JEDE Startaenderung an die Wochentags-Vorauswahl (#1607)', async () => {
-  const { readFileSync } = await import('node:fs');
-  const quelle = readFileSync(new URL('../public/pages/calendar.js', import.meta.url), 'utf8');
+  const quelle = pageSource('calendar');
   for (const feld of ['#modal-start-date', '#modal-allday-start']) {
     // assert.ok statt assert.match: ein Fehlschlag druckte sonst die ganze Datei.
     assert.ok(quelle.includes(`'${feld}')?.addEventListener('change', recurrenceBinding.refreshStartDate)`),
@@ -859,7 +859,7 @@ test('seriesEndsBeforeStart erkennt ein Ende vor dem Starttag, nicht am Starttag
 
 test('das Formular des Kalenders meldet ein Serienende vor dem Start am Ende-Feld (#1607)', async () => {
   const { readFileSync, readdirSync } = await import('node:fs');
-  const quelle = readFileSync(new URL('../public/pages/calendar.js', import.meta.url), 'utf8');
+  const quelle = pageSource('calendar');
   const von = quelle.indexOf('async function saveEvent(');
   const save = quelle.slice(von, quelle.indexOf('\nasync function ', von + 10));
   const pruefung = save.indexOf('seriesEndConflict(');

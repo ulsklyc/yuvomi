@@ -20,7 +20,7 @@
  * DIE GLOCKE HEISST "DAS MELDET SICH BEI DIR" (#2687). Deshalb steht sie an
  * einer Serie nur an dem Vorkommen, zu dem die Erinnerung gehoert, und nicht
  * an jedem (ownEventReminderMarks unten), und an einer erledigten oder
- * abgelegten Aufgabe gar nicht (routes/tasks.js#attachReminderFlags).
+ * abgelegten Aufgabe gar nicht (routes/tasks/crud.ts#attachReminderFlags).
  */
 import { createLogger } from '../logger.js';
 import { expandRecurringEvents, occurrenceSlotOf, seriesReadingZone } from './calendar-events.js';

@@ -10,7 +10,6 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 
 import {
   SYNC_TARGET_LOCAL,
@@ -20,7 +19,8 @@ import {
   parseSyncTargetValue,
   buildSyncTargetOptions,
   assigneeSyncTarget,
-} from '../public/utils/sync-target.js';
+} from '../public/shared/sync-target.js';
+import { pageSource } from './page-files.js';
 
 const LABELS = { local: 'Lokal', google: 'Google', caldav: 'CalDAV', outlook: 'Outlook', unavailable: 'Nicht verfügbar' };
 
@@ -158,11 +158,11 @@ test('#1332: zwei Zugewiesene bekommen kein Ziel - und die Antwort sagt, dass di
 test('#1060: das Terminformular ruft die Regel auf - nur beim Anlegen, und die eigene Wahl gewinnt', () => {
   // Der Helfer oben kann stimmen und trotzdem nie laufen. Die Verdrahtung ist
   // DOM-Code; hier steht, woran sie haengt.
-  const src = readFileSync(new URL('../public/pages/calendar.js', import.meta.url), 'utf8');
+  const src = pageSource('calendar');
   const laden = src.slice(src.indexOf('async function loadSyncTargets'), src.indexOf('function applyDefaultSyncTarget'));
   assert.match(laden, /\n  return targets;\n\}/, 'loadSyncTargets gibt die Ziele samt Standard-Zuweisung zurueck');
 
-  const form = src.slice(src.indexOf("const syncTargetSelect = panel.querySelector('#event-sync-target');"));
+  const form = src.slice(src.indexOf("const syncTargetSelect = panel.querySelector<HTMLSelectElement>('#event-sync-target');"));
   assert.match(form, /if \(mode !== 'create' \|\| zielVonHand \|\| !ziele\) return;/,
     'ein bestehender Termin zieht nie von selbst um, und eine Wahl von Hand bleibt stehen');
   assert.match(form, /assigneeSyncTarget\(ziele, getSelectedUserIds\(panel, 'cal_assigned'\)\)/);

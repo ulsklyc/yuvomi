@@ -15,6 +15,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { getSupportedLocales } from '../public/i18n.js';
 import { readFileSync, readdirSync } from 'node:fs';
+import { pageSource } from './page-files.js';
 
 const { withoutBlockComments } = await import('./source-text.js');
 
@@ -576,7 +577,7 @@ test('orphan confirmation stops after three changing conflicts', async () => {
 // --------------------------------------------------------
 
 const calendarSrc = withoutBlockComments(
-  readFileSync(new URL('../public/pages/calendar.js', import.meta.url), 'utf-8'),
+  pageSource('calendar'),
 );
 
 function requestDeleteEventBody() {
@@ -618,7 +619,7 @@ test('a local series without occurrence authority confirms edit and delete as wh
   const restrictedBranch = deleteBody.slice(deleteBody.indexOf('!canEditCalendarOccurrence('));
   assert.match(
     restrictedBranch,
-    /if\s*\(\s*await\s+confirmLocalWholeSeriesDelete\(event\)\s*\)\s*await\s+deleteEvent\(event\)/,
+    /if\s*\(\s*await\s+confirmLocalWholeSeriesDelete\(event!\)\s*\)\s*await\s+deleteEvent\(event!\)/,
     'restricted local series deletion is not conditional on the whole-series confirmation',
   );
 
@@ -626,7 +627,7 @@ test('a local series without occurrence authority confirms edit and delete as wh
   const saveEnd = calendarSrc.indexOf('\n}', saveStart);
   const saveBody = calendarSrc.slice(saveStart, saveEnd);
   assert.match(saveBody, /requiresWholeSeriesConfirmation\(event\)/);
-  assert.match(saveBody, /await\s+confirmLocalWholeSeriesEdit\(event\)/);
+  assert.match(saveBody, /await\s+confirmLocalWholeSeriesEdit\(event!\)/);
 
   const renderStart = calendarSrc.indexOf('function buildEventModalContent(');
   const renderEnd = calendarSrc.indexOf('\n}', renderStart);
@@ -705,11 +706,11 @@ test('Gruende eines abgelehnten Vorkommens haben einen Satz in allen Locales (#2
   // Die Kalenderseite exportiert ihren Uebersetzer nicht: geprueft wird, dass
   // sie beide Gruende auf Schluessel abbildet, an allen vier Stellen fragt und
   // dass es die Schluessel in jeder Sprache gibt.
-  const page = readFileSync(new URL('../public/pages/calendar.js', import.meta.url), 'utf-8');
+  const page = pageSource('calendar');
   assert.match(page, /'invalid_recurrence_id'\) return t\('calendar\.occurrenceGoneError'\)/);
   assert.match(page, /'malformed_recurrence_id'\) return t\('calendar\.occurrenceMalformedError'\)/);
   // Seit #1909 fragt auch das Loeschen eines ganzen Termins: seine Serie kann weg sein.
-  assert.equal((page.match(/occurrenceErrorMessage\(err\) \?\?/g) ?? []).length, 4, 'Speichern und die drei Loeschwege');
+  assert.equal((page.match(/occurrenceErrorMessage\(err(?: as ApiErrorLike)?\) \?\?/g) ?? []).length, 4, 'Speichern und die drei Loeschwege');
   const dir = new URL('../public/locales/', import.meta.url);
   for (const file of readdirSync(dir).filter((name) => name.endsWith('.json'))) {
     const cal = JSON.parse(readFileSync(new URL(file, dir), 'utf-8')).calendar;
@@ -766,7 +767,7 @@ test('truncateRuleBefore behaelt "am letzten Tag des Monats" (#960)', async () =
 
   // Und das Ergebnis muss der Server annehmen, sonst scheitert das Speichern
   // des zurueckbleibenden Teils.
-  const { RRULE_RE } = await import('../server/middleware/validate.js');
+  const { RRULE_RE } = await import('../server/api/formats.ts');
   assert.ok(RRULE_RE.test(truncateRuleBefore('FREQ=MONTHLY;BYMONTHDAY=-1', '2026-05-31')));
 });
 

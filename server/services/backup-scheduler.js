@@ -9,6 +9,7 @@ import cron from 'node-cron';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import * as db from '../db.js';
+import { withTx } from '../db/tx.ts';
 import { createLogger } from '../logger.js';
 import * as webdav from './backup-webdav.js';
 import { remoteFailure } from '../utils/http.js';
@@ -47,17 +48,20 @@ let lastSuccess = null;
 
 let statusLoaded = false;
 
-/** Read the stored status once. With no connection (a restore) it is tried again next time. */
-function loadStoredStatus() {
+/**
+ * Read the stored status once. With no connection (a restore) it is tried again next time.
+ * @param {import('../authorize/index.ts').Database} db
+ */
+function loadStoredStatus(db) {
   if (statusLoaded) return;
   /** @type {{ attempt: string | null, success: string | null, failure: string | null }} */
   let stored;
   try {
-    const read = db.get().prepare('SELECT value FROM sync_config WHERE key = ?');
+    const read = db.prepare('SELECT value FROM sync_config WHERE key = ?');
     stored = {
-      attempt: read.get(BACKUP_STATUS_KEYS.attempt)?.value ?? null,
-      success: read.get(BACKUP_STATUS_KEYS.success)?.value ?? null,
-      failure: read.get(BACKUP_STATUS_KEYS.reason)?.value ?? null,
+      attempt: /** @type {{ value: string } | undefined} */ (read.get(BACKUP_STATUS_KEYS.attempt))?.value ?? null,
+      success: /** @type {{ value: string } | undefined} */ (read.get(BACKUP_STATUS_KEYS.success))?.value ?? null,
+      failure: /** @type {{ value: string } | undefined} */ (read.get(BACKUP_STATUS_KEYS.reason))?.value ?? null,
     };
   } catch {
     return;
@@ -80,27 +84,27 @@ function loadStoredStatus() {
 /**
  * Store the outcome of a run. A status that cannot be stored must not turn a
  * written backup into a failed one: it is logged, and memory still has it.
+ * @param {import('../authorize/index.ts').Database & import('../db/tx.ts').TxDatabase} db
  * @param {string} timestamp ISO timestamp of the run
  * @param {string | null} reason null for a success
  */
-function storeStatus(timestamp, reason) {
+function storeStatus(db, timestamp, reason) {
   try {
-    const database = db.get();
-    const upsert = database.prepare(`
+    const upsert = db.prepare(`
       INSERT INTO sync_config (key, value)
       VALUES (?, ?)
       ON CONFLICT(key) DO UPDATE SET value = excluded.value,
                                      updated_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now')
     `);
-    database.transaction(() => {
+    withTx(db, () => {
       upsert.run(BACKUP_STATUS_KEYS.attempt, timestamp);
       if (reason === null) {
         upsert.run(BACKUP_STATUS_KEYS.success, timestamp);
-        database.prepare('DELETE FROM sync_config WHERE key = ?').run(BACKUP_STATUS_KEYS.reason);
+        db.prepare('DELETE FROM sync_config WHERE key = ?').run(BACKUP_STATUS_KEYS.reason);
       } else {
         upsert.run(BACKUP_STATUS_KEYS.reason, reason);
       }
-    })();
+    });
   } catch (err) {
     log.warn('Could not store the backup status; it is kept in memory until the next restart:', err);
   }
@@ -232,8 +236,9 @@ export async function createLocalBackup() {
 
 /**
  * Perform automated backup
+ * @param {import('../authorize/index.ts').Database & import('../db/tx.ts').TxDatabase} db
  */
-async function performBackup() {
+async function performBackup(db) {
   try {
     log.info('Starting scheduled backup...');
 
@@ -249,12 +254,12 @@ async function performBackup() {
     lastError = null;
     lastSuccess = timestamp;
     statusLoaded = true;
-    storeStatus(timestamp, null);
+    storeStatus(db, timestamp, null);
 
     // ── WebDAV upload (optional, non-fatal) ──────────────────────────────────
-    if (webdav.isEnabled()) {
+    if (webdav.isEnabled(db)) {
       try {
-        await webdav.uploadBackup(filePath);
+        await webdav.uploadBackup(db, filePath);
         log.info(`WebDAV upload complete: ${fileName}`);
         lastBackup.webdav = { success: true, timestamp: new Date().toISOString() };
       } catch (webdavErr) {
@@ -273,11 +278,11 @@ async function performBackup() {
     const reason = backupFailureReason(err);
     const message = BACKUP_FAILURE_SENTENCES[reason];
     // The last success may still be in the database only.
-    loadStoredStatus();
+    loadStoredStatus(db);
     lastError = { timestamp, reason, message };
     lastBackup = { timestamp, success: false, error: message, reason };
     statusLoaded = true;
-    storeStatus(timestamp, reason);
+    storeStatus(db, timestamp, reason);
   }
 }
 
@@ -307,7 +312,7 @@ export function startScheduler() {
 
   // Laedt nach WebDAV hoch: waehrend eines Restores beginnt kein Lauf, ein
   // laufender wird abgewartet (Codex-Befund in #1431).
-  scheduledTask = cron.schedule(BACKUP_SCHEDULE, () => runExternalJob(performBackup), {
+  scheduledTask = cron.schedule(BACKUP_SCHEDULE, () => runExternalJob(() => performBackup(db.get())), {
     timezone: scheduleTimeZone(),
   });
 
@@ -327,9 +332,10 @@ export function stopScheduler() {
 
 /**
  * Get scheduler status
+ * @param {import('../authorize/index.ts').Database & import('../db/tx.ts').TxDatabase} db
  */
-export function getStatus() {
-  loadStoredStatus();
+export function getStatus(db) {
+  loadStoredStatus(db);
   return {
     enabled: BACKUP_ENABLED,
     schedule: BACKUP_SCHEDULE,
@@ -343,14 +349,15 @@ export function getStatus() {
     nextRun: scheduledTask?.getNextRun()?.toISOString() ?? null,
     // Whose wall clock `schedule` is, so a client can name the run in another zone.
     timezone: scheduleTimeZone(),
-    webdav: webdav.getStatus(),
+    webdav: webdav.getStatus(db),
   };
 }
 
 /**
  * Trigger an immediate backup (for manual/testing purposes)
+ * @param {import('../authorize/index.ts').Database & import('../db/tx.ts').TxDatabase} db
  */
-export async function triggerBackup() {
-  await performBackup();
+export async function triggerBackup(db) {
+  await performBackup(db);
   return lastBackup;
 }

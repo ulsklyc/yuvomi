@@ -1,7 +1,7 @@
 {
   "_meta": {
     "budget_mode": "personal (sync_config.budget_mode; in shared mode the budget visibility rule is off)",
-    "dashboard_reads": "once with events_limit=12, plus once per owner task category (household/school/repair) for urgentTasks and wallTasks; countdowns and events come from the first read",
+    "dashboard_reads": "once with events_limit=12, plus once per owner task category (household/school/repair) for urgentTasks and wallTasks; countdowns and events come from the first read; one more read with every seeded medication at stock_qty 0 (restored to NULL after it) for health.lowStockCount = the number of medications the health tile reads",
     "database": ":memory: on better-sqlite3-multiple-ciphers (DB_PATH override after freshTestDbPath)",
     "detail_documents_route": "GET /documents/:id/thumbnail - same visibility lookup as preview/download, answers 415 for a non-DMS document without reading content; 415 = visible, 404 = not visible, 403 = refused, anything else fails the suite",
     "detail_statuses": "per route exactly three answers: its success status (200; thumbnail 415) = visible, 404 = not visible, 403 = refused; refusals next to visible rows stay in the cell as { visible, refused: { row: status } }",
@@ -12,7 +12,7 @@
     "role_accounts": "token_read / token_write / token_unscoped act for the member account",
     "row_rules": "row_rules holds the JavaScript row checks outside server/authorize (phase 2, B8a). Its rows are seeded AFTER every read path and the module level were measured and BEFORE the medication run (seedRowRules in the seed file); they are not in seed_counts and no read-path cell sees them. Blocks quick_links, task_writes, series and series_outlook_target are keyed by role (all ten), then by cell; outlook_classification is keyed by series. One cell = one leaf under a role (or one series in outlook_classification). Every block sends from its own client address 10.10.<role>.<block>; setup requests from 10.10.250.x",
     "row_rules_cells": "write cells are { ok, not_found, refused?: { row: { status, reason } } } over every seeded row of the block, or the one { status, reason } when the gate refused every row the same way. ok = the route's success status (or, where noted, the input check behind the rights check), not_found = its 404 with the route's own reason (a route with two 404 reasons keeps them by row: not_found: { row: reason }), refused = any 403; any other answer fails the suite. The reads (list, overview, capabilities) accept 200 and the gate's 403; anything else is flagged, also in update mode",
-    "row_rules_coverage": "what the cells do NOT measure: exceptions_post reaches only loadVisibleEvent and refuseForeignEvent (calendar/crud.js ~1967); isEligibleLocalSeries there only supplies the reason for a series that is not locally owned, so the cell is no evidence for rowVisible(database, 'events', ...) on the series. canDetachOccurrence (buildRecurrenceCapabilityMap in services/calendar-occurrence-overrides.js) is measured only in the stricter direction: a row of a series without a linked child reaches a viewer only when the master itself is visible, which is the same rule as rowVisible on the series; a looser rule cannot show there. quick_links.overview_household is empty for every role that reads it: the wall allowlist (HOUSEHOLD_AUDIENCE_SHOWS, authorize/rows/household.ts) does not carry quicklinks, so householdAudienceAnswer() keeps the empty form",
+    "row_rules_coverage": "what the cells do NOT measure: exceptions_post reaches only loadVisibleEvent and refuseForeignEvent (calendar/crud/series.ts); isEligibleLocalSeries there only supplies the reason for a series that is not locally owned, so the cell is no evidence for rowVisible(database, 'events', ...) on the series. canDetachOccurrence (buildRecurrenceCapabilityMap in services/calendar-occurrence-overrides/read.js) is measured only in the stricter direction: a row of a series without a linked child reaches a viewer only when the master itself is visible, which is the same rule as rowVisible on the series; a looser rule cannot show there. quick_links.overview_household is empty for every role that reads it: the wall allowlist (HOUSEHOLD_AUDIENCE_SHOWS, authorize/rows/household.ts) does not carry quicklinks, so householdAudienceAnswer() keeps the empty form",
     "row_rules_display": "the display writes like the wall: display cookie plus the session cookie and CSRF token its first GET below /api/v1 (GET /quick-links) handed out (csrfMiddleware keeps the token in req.session)",
     "row_rules_outlook": "series_outlook_target = the capabilities cell again after seedOutlookTarget: one outlook_accounts row (auto_sync_calendar_id, owner_user_id = member) with one outlook_calendar_selection row (enabled 1, can_edit 1); MS_CLIENT_ID / MS_CLIENT_SECRET / MS_REDIRECT_URI are pinned empty, so the sync tick returns before any request. outlook_classification = classifyLocalSeries (exported production function) per series before and after the target: the calendar answer shows eligibility only through can_override_occurrence",
     "row_rules_quick_links": "quicklink.<owner>.<all|private> for admin/member/child, seeded directly. list = GET /quick-links as { visible, editable (can_edit) }; overview / overview_household = the quicklinks row of GET /dashboard (personal, audience=household) in the same shape; change = PUT /quick-links/:id with {} (every field keeps its value, only updated_at moves), ok 200; remove = DELETE /quick-links/:id, ok 204, the row goes back with the same id and values after each 204; detail is n/a",
@@ -312,7 +312,7 @@
         },
         "budget": {
           "budget.entryCount": 3,
-          "note": "the tile counts own entries only (inline owner_id in the budget block of GET /dashboard, server/routes/dashboard.js), no budgetVisibilityWhere"
+          "note": "the tile counts own entries only (inline owner_id in budgetOverviewSlice of GET /dashboard, server/services/budget-slices.ts), no budgetVisibilityWhere"
         },
         "documents": {
           "countdowns": [
@@ -347,7 +347,8 @@
         },
         "medications": {
           "health.hasMeds": true,
-          "note": "the tile reads own medications only (inline user_id in the health block of GET /dashboard, server/routes/dashboard.js), by design a viewer-only block (#1900)"
+          "health.lowStockCount": 2,
+          "note": "the tile reads own medications only (user_id bound to the viewer in healthOverviewSlice, server/services/health-slices.ts; health.lowStockCount counts them with every seeded medication at stock 0), by design a viewer-only block (#1900)"
         },
         "notes": {
           "pinnedNotes": [
@@ -359,7 +360,7 @@
         },
         "tasks": {
           "countdowns": [],
-          "note": "wallTasksByMember (server/routes/dashboard.js) reads householdVisibleWhere('t'), the visibility = all it spelled inline before; same rows",
+          "note": "wallTasksByMember (server/services/tasks-slices.ts) reads householdVisibleWhere('t'), the visibility = all it spelled inline before; same rows",
           "urgentTasks": [
             "task.admin.all",
             "task.admin.assignees",
@@ -397,14 +398,15 @@
           "weekEvents": []
         },
         "medications": {
-          "health.hasMeds": false
+          "health.hasMeds": false,
+          "health.lowStockCount": 0
         },
         "notes": {
           "pinnedNotes": []
         },
         "tasks": {
           "countdowns": [],
-          "note": "wallTasksByMember (server/routes/dashboard.js) reads householdVisibleWhere('t'), the visibility = all it spelled inline before; same rows",
+          "note": "wallTasksByMember (server/services/tasks-slices.ts) reads householdVisibleWhere('t'), the visibility = all it spelled inline before; same rows",
           "urgentTasks": [
             "task.admin.all",
             "task.child.all",
@@ -724,7 +726,7 @@
         },
         "budget": {
           "budget.entryCount": 0,
-          "note": "the tile counts own entries only (inline owner_id in the budget block of GET /dashboard, server/routes/dashboard.js), no budgetVisibilityWhere"
+          "note": "the tile counts own entries only (inline owner_id in budgetOverviewSlice of GET /dashboard, server/services/budget-slices.ts), no budgetVisibilityWhere"
         },
         "documents": {
           "countdowns": [
@@ -756,7 +758,8 @@
         },
         "medications": {
           "health.hasMeds": true,
-          "note": "the tile reads own medications only (inline user_id in the health block of GET /dashboard, server/routes/dashboard.js), by design a viewer-only block (#1900)"
+          "health.lowStockCount": 1,
+          "note": "the tile reads own medications only (user_id bound to the viewer in healthOverviewSlice, server/services/health-slices.ts; health.lowStockCount counts them with every seeded medication at stock 0), by design a viewer-only block (#1900)"
         },
         "notes": {
           "pinnedNotes": [
@@ -767,7 +770,7 @@
         },
         "tasks": {
           "countdowns": [],
-          "note": "wallTasksByMember (server/routes/dashboard.js) reads householdVisibleWhere('t'), the visibility = all it spelled inline before; same rows",
+          "note": "wallTasksByMember (server/services/tasks-slices.ts) reads householdVisibleWhere('t'), the visibility = all it spelled inline before; same rows",
           "urgentTasks": [
             "task.admin.all",
             "task.child.all",
@@ -803,14 +806,15 @@
           "weekEvents": []
         },
         "medications": {
-          "health.hasMeds": false
+          "health.hasMeds": false,
+          "health.lowStockCount": 0
         },
         "notes": {
           "pinnedNotes": []
         },
         "tasks": {
           "countdowns": [],
-          "note": "wallTasksByMember (server/routes/dashboard.js) reads householdVisibleWhere('t'), the visibility = all it spelled inline before; same rows",
+          "note": "wallTasksByMember (server/services/tasks-slices.ts) reads householdVisibleWhere('t'), the visibility = all it spelled inline before; same rows",
           "urgentTasks": [
             "task.admin.all",
             "task.child.all",
@@ -1151,7 +1155,7 @@
         },
         "budget": {
           "budget.entryCount": 0,
-          "note": "the tile counts own entries only (inline owner_id in the budget block of GET /dashboard, server/routes/dashboard.js), no budgetVisibilityWhere"
+          "note": "the tile counts own entries only (inline owner_id in budgetOverviewSlice of GET /dashboard, server/services/budget-slices.ts), no budgetVisibilityWhere"
         },
         "documents": {
           "countdowns": [
@@ -1191,7 +1195,8 @@
         },
         "medications": {
           "health.hasMeds": true,
-          "note": "the tile reads own medications only (inline user_id in the health block of GET /dashboard, server/routes/dashboard.js), by design a viewer-only block (#1900)"
+          "health.lowStockCount": 2,
+          "note": "the tile reads own medications only (user_id bound to the viewer in healthOverviewSlice, server/services/health-slices.ts; health.lowStockCount counts them with every seeded medication at stock 0), by design a viewer-only block (#1900)"
         },
         "notes": {
           "pinnedNotes": [
@@ -1205,7 +1210,7 @@
           "countdowns": [
             "task.member.assignees"
           ],
-          "note": "wallTasksByMember (server/routes/dashboard.js) reads householdVisibleWhere('t'), the visibility = all it spelled inline before; same rows",
+          "note": "wallTasksByMember (server/services/tasks-slices.ts) reads householdVisibleWhere('t'), the visibility = all it spelled inline before; same rows",
           "urgentTasks": [
             "task.admin.all",
             "task.child.all",
@@ -1243,14 +1248,15 @@
           "weekEvents": []
         },
         "medications": {
-          "health.hasMeds": false
+          "health.hasMeds": false,
+          "health.lowStockCount": 0
         },
         "notes": {
           "pinnedNotes": []
         },
         "tasks": {
           "countdowns": [],
-          "note": "wallTasksByMember (server/routes/dashboard.js) reads householdVisibleWhere('t'), the visibility = all it spelled inline before; same rows",
+          "note": "wallTasksByMember (server/services/tasks-slices.ts) reads householdVisibleWhere('t'), the visibility = all it spelled inline before; same rows",
           "urgentTasks": [
             "task.admin.all",
             "task.child.all",
@@ -1507,7 +1513,7 @@
         },
         "budget": {
           "budget.entryCount": 0,
-          "note": "the tile counts own entries only (inline owner_id in the budget block of GET /dashboard, server/routes/dashboard.js), no budgetVisibilityWhere"
+          "note": "the tile counts own entries only (inline owner_id in budgetOverviewSlice of GET /dashboard, server/services/budget-slices.ts), no budgetVisibilityWhere"
         },
         "documents": {
           "countdowns": []
@@ -1534,14 +1540,15 @@
         },
         "medications": {
           "health.hasMeds": false,
-          "note": "the tile reads own medications only (inline user_id in the health block of GET /dashboard, server/routes/dashboard.js), by design a viewer-only block (#1900)"
+          "health.lowStockCount": 0,
+          "note": "the tile reads own medications only (user_id bound to the viewer in healthOverviewSlice, server/services/health-slices.ts; health.lowStockCount counts them with every seeded medication at stock 0), by design a viewer-only block (#1900)"
         },
         "notes": {
           "pinnedNotes": []
         },
         "tasks": {
           "countdowns": [],
-          "note": "wallTasksByMember (server/routes/dashboard.js) reads householdVisibleWhere('t'), the visibility = all it spelled inline before; same rows",
+          "note": "wallTasksByMember (server/services/tasks-slices.ts) reads householdVisibleWhere('t'), the visibility = all it spelled inline before; same rows",
           "urgentTasks": [
             "task.admin.all",
             "task.child.all",
@@ -1576,14 +1583,15 @@
           "weekEvents": []
         },
         "medications": {
-          "health.hasMeds": false
+          "health.hasMeds": false,
+          "health.lowStockCount": 0
         },
         "notes": {
           "pinnedNotes": []
         },
         "tasks": {
           "countdowns": [],
-          "note": "wallTasksByMember (server/routes/dashboard.js) reads householdVisibleWhere('t'), the visibility = all it spelled inline before; same rows",
+          "note": "wallTasksByMember (server/services/tasks-slices.ts) reads householdVisibleWhere('t'), the visibility = all it spelled inline before; same rows",
           "urgentTasks": [
             "task.admin.all",
             "task.child.all",
@@ -1923,7 +1931,7 @@
         },
         "budget": {
           "budget.entryCount": 3,
-          "note": "the tile counts own entries only (inline owner_id in the budget block of GET /dashboard, server/routes/dashboard.js), no budgetVisibilityWhere"
+          "note": "the tile counts own entries only (inline owner_id in budgetOverviewSlice of GET /dashboard, server/services/budget-slices.ts), no budgetVisibilityWhere"
         },
         "documents": {
           "countdowns": [
@@ -1966,7 +1974,8 @@
         },
         "medications": {
           "health.hasMeds": true,
-          "note": "the tile reads own medications only (inline user_id in the health block of GET /dashboard, server/routes/dashboard.js), by design a viewer-only block (#1900)"
+          "health.lowStockCount": 2,
+          "note": "the tile reads own medications only (user_id bound to the viewer in healthOverviewSlice, server/services/health-slices.ts; health.lowStockCount counts them with every seeded medication at stock 0), by design a viewer-only block (#1900)"
         },
         "notes": {
           "pinnedNotes": [
@@ -1980,7 +1989,7 @@
           "countdowns": [
             "task.member.assignees"
           ],
-          "note": "wallTasksByMember (server/routes/dashboard.js) reads householdVisibleWhere('t'), the visibility = all it spelled inline before; same rows",
+          "note": "wallTasksByMember (server/services/tasks-slices.ts) reads householdVisibleWhere('t'), the visibility = all it spelled inline before; same rows",
           "urgentTasks": [
             "task.admin.all",
             "task.admin.assignees",
@@ -2018,14 +2027,15 @@
           "weekEvents": []
         },
         "medications": {
-          "health.hasMeds": false
+          "health.hasMeds": false,
+          "health.lowStockCount": 0
         },
         "notes": {
           "pinnedNotes": []
         },
         "tasks": {
           "countdowns": [],
-          "note": "wallTasksByMember (server/routes/dashboard.js) reads householdVisibleWhere('t'), the visibility = all it spelled inline before; same rows",
+          "note": "wallTasksByMember (server/services/tasks-slices.ts) reads householdVisibleWhere('t'), the visibility = all it spelled inline before; same rows",
           "urgentTasks": [
             "task.admin.all",
             "task.child.all",
@@ -2295,7 +2305,7 @@
         },
         "budget": {
           "budget.entryCount": 0,
-          "note": "the tile counts own entries only (inline owner_id in the budget block of GET /dashboard, server/routes/dashboard.js), no budgetVisibilityWhere"
+          "note": "the tile counts own entries only (inline owner_id in budgetOverviewSlice of GET /dashboard, server/services/budget-slices.ts), no budgetVisibilityWhere"
         },
         "documents": {
           "countdowns": []
@@ -2308,14 +2318,15 @@
         },
         "medications": {
           "health.hasMeds": false,
-          "note": "the tile reads own medications only (inline user_id in the health block of GET /dashboard, server/routes/dashboard.js), by design a viewer-only block (#1900)"
+          "health.lowStockCount": 0,
+          "note": "the tile reads own medications only (user_id bound to the viewer in healthOverviewSlice, server/services/health-slices.ts; health.lowStockCount counts them with every seeded medication at stock 0), by design a viewer-only block (#1900)"
         },
         "notes": {
           "pinnedNotes": []
         },
         "tasks": {
           "countdowns": [],
-          "note": "wallTasksByMember (server/routes/dashboard.js) reads householdVisibleWhere('t'), the visibility = all it spelled inline before; same rows",
+          "note": "wallTasksByMember (server/services/tasks-slices.ts) reads householdVisibleWhere('t'), the visibility = all it spelled inline before; same rows",
           "urgentTasks": [],
           "wallTasks": []
         }
@@ -2337,14 +2348,15 @@
           "weekEvents": []
         },
         "medications": {
-          "health.hasMeds": false
+          "health.hasMeds": false,
+          "health.lowStockCount": 0
         },
         "notes": {
           "pinnedNotes": []
         },
         "tasks": {
           "countdowns": [],
-          "note": "wallTasksByMember (server/routes/dashboard.js) reads householdVisibleWhere('t'), the visibility = all it spelled inline before; same rows",
+          "note": "wallTasksByMember (server/services/tasks-slices.ts) reads householdVisibleWhere('t'), the visibility = all it spelled inline before; same rows",
           "urgentTasks": [],
           "wallTasks": []
         }
@@ -2927,7 +2939,7 @@
         },
         "budget": {
           "budget.entryCount": 3,
-          "note": "the tile counts own entries only (inline owner_id in the budget block of GET /dashboard, server/routes/dashboard.js), no budgetVisibilityWhere"
+          "note": "the tile counts own entries only (inline owner_id in budgetOverviewSlice of GET /dashboard, server/services/budget-slices.ts), no budgetVisibilityWhere"
         },
         "documents": {
           "countdowns": [
@@ -2970,7 +2982,8 @@
         },
         "medications": {
           "health.hasMeds": true,
-          "note": "the tile reads own medications only (inline user_id in the health block of GET /dashboard, server/routes/dashboard.js), by design a viewer-only block (#1900)"
+          "health.lowStockCount": 2,
+          "note": "the tile reads own medications only (user_id bound to the viewer in healthOverviewSlice, server/services/health-slices.ts; health.lowStockCount counts them with every seeded medication at stock 0), by design a viewer-only block (#1900)"
         },
         "notes": {
           "pinnedNotes": [
@@ -2984,7 +2997,7 @@
           "countdowns": [
             "task.member.assignees"
           ],
-          "note": "wallTasksByMember (server/routes/dashboard.js) reads householdVisibleWhere('t'), the visibility = all it spelled inline before; same rows",
+          "note": "wallTasksByMember (server/services/tasks-slices.ts) reads householdVisibleWhere('t'), the visibility = all it spelled inline before; same rows",
           "urgentTasks": [
             "task.admin.all",
             "task.admin.assignees",
@@ -3022,14 +3035,15 @@
           "weekEvents": []
         },
         "medications": {
-          "health.hasMeds": false
+          "health.hasMeds": false,
+          "health.lowStockCount": 0
         },
         "notes": {
           "pinnedNotes": []
         },
         "tasks": {
           "countdowns": [],
-          "note": "wallTasksByMember (server/routes/dashboard.js) reads householdVisibleWhere('t'), the visibility = all it spelled inline before; same rows",
+          "note": "wallTasksByMember (server/services/tasks-slices.ts) reads householdVisibleWhere('t'), the visibility = all it spelled inline before; same rows",
           "urgentTasks": [
             "task.admin.all",
             "task.child.all",
@@ -3382,7 +3396,7 @@
         },
         "budget": {
           "budget.entryCount": 3,
-          "note": "the tile counts own entries only (inline owner_id in the budget block of GET /dashboard, server/routes/dashboard.js), no budgetVisibilityWhere"
+          "note": "the tile counts own entries only (inline owner_id in budgetOverviewSlice of GET /dashboard, server/services/budget-slices.ts), no budgetVisibilityWhere"
         },
         "documents": {
           "countdowns": [
@@ -3425,7 +3439,8 @@
         },
         "medications": {
           "health.hasMeds": true,
-          "note": "the tile reads own medications only (inline user_id in the health block of GET /dashboard, server/routes/dashboard.js), by design a viewer-only block (#1900)"
+          "health.lowStockCount": 2,
+          "note": "the tile reads own medications only (user_id bound to the viewer in healthOverviewSlice, server/services/health-slices.ts; health.lowStockCount counts them with every seeded medication at stock 0), by design a viewer-only block (#1900)"
         },
         "notes": {
           "pinnedNotes": [
@@ -3439,7 +3454,7 @@
           "countdowns": [
             "task.member.assignees"
           ],
-          "note": "wallTasksByMember (server/routes/dashboard.js) reads householdVisibleWhere('t'), the visibility = all it spelled inline before; same rows",
+          "note": "wallTasksByMember (server/services/tasks-slices.ts) reads householdVisibleWhere('t'), the visibility = all it spelled inline before; same rows",
           "urgentTasks": [
             "task.admin.all",
             "task.admin.assignees",
@@ -3477,14 +3492,15 @@
           "weekEvents": []
         },
         "medications": {
-          "health.hasMeds": false
+          "health.hasMeds": false,
+          "health.lowStockCount": 0
         },
         "notes": {
           "pinnedNotes": []
         },
         "tasks": {
           "countdowns": [],
-          "note": "wallTasksByMember (server/routes/dashboard.js) reads householdVisibleWhere('t'), the visibility = all it spelled inline before; same rows",
+          "note": "wallTasksByMember (server/services/tasks-slices.ts) reads householdVisibleWhere('t'), the visibility = all it spelled inline before; same rows",
           "urgentTasks": [
             "task.admin.all",
             "task.child.all",
@@ -3837,7 +3853,7 @@
         },
         "budget": {
           "budget.entryCount": 3,
-          "note": "the tile counts own entries only (inline owner_id in the budget block of GET /dashboard, server/routes/dashboard.js), no budgetVisibilityWhere"
+          "note": "the tile counts own entries only (inline owner_id in budgetOverviewSlice of GET /dashboard, server/services/budget-slices.ts), no budgetVisibilityWhere"
         },
         "documents": {
           "countdowns": [
@@ -3880,7 +3896,8 @@
         },
         "medications": {
           "health.hasMeds": true,
-          "note": "the tile reads own medications only (inline user_id in the health block of GET /dashboard, server/routes/dashboard.js), by design a viewer-only block (#1900)"
+          "health.lowStockCount": 2,
+          "note": "the tile reads own medications only (user_id bound to the viewer in healthOverviewSlice, server/services/health-slices.ts; health.lowStockCount counts them with every seeded medication at stock 0), by design a viewer-only block (#1900)"
         },
         "notes": {
           "pinnedNotes": [
@@ -3894,7 +3911,7 @@
           "countdowns": [
             "task.member.assignees"
           ],
-          "note": "wallTasksByMember (server/routes/dashboard.js) reads householdVisibleWhere('t'), the visibility = all it spelled inline before; same rows",
+          "note": "wallTasksByMember (server/services/tasks-slices.ts) reads householdVisibleWhere('t'), the visibility = all it spelled inline before; same rows",
           "urgentTasks": [
             "task.admin.all",
             "task.admin.assignees",
@@ -3932,14 +3949,15 @@
           "weekEvents": []
         },
         "medications": {
-          "health.hasMeds": false
+          "health.hasMeds": false,
+          "health.lowStockCount": 0
         },
         "notes": {
           "pinnedNotes": []
         },
         "tasks": {
           "countdowns": [],
-          "note": "wallTasksByMember (server/routes/dashboard.js) reads householdVisibleWhere('t'), the visibility = all it spelled inline before; same rows",
+          "note": "wallTasksByMember (server/services/tasks-slices.ts) reads householdVisibleWhere('t'), the visibility = all it spelled inline before; same rows",
           "urgentTasks": [
             "task.admin.all",
             "task.child.all",

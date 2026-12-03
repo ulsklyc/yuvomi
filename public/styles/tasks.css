@@ -4,6 +4,8 @@
  * Abhängigkeiten: tokens.css, layout.css
  */
 
+@layer legacy {
+
 /* --------------------------------------------------------
  * Modul-Akzent
  * -------------------------------------------------------- */
@@ -2628,3 +2630,4 @@ textarea.task-comment__input::placeholder {
   color: var(--color-text-tertiary);
   font-size: var(--text-sm);
 }
+} /* @layer legacy */

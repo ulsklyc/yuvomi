@@ -91,7 +91,7 @@ function mayHearAboutHealth(database, userId) {
  *
  * @param {Object} [opts]
  * @param {import('better-sqlite3-multiple-ciphers').Database} [opts.database]
- * @param {Object} [opts.pushService]  - { sendPushToUser }
+ * @param {Object} [opts.pushService]  - { sendPushToUser(db, userId, payload) }
  * @param {Object} [opts.channelStore] - { listEnabledChannelsForUser }
  * @param {Object} [opts.providers]    - { [provider]: { send } }
  * @param {Date}   [opts.now]
@@ -234,7 +234,7 @@ async function processDueMedicationsUntracked({
       };
 
       try {
-        const sent = await pushService.sendPushToUser(recipient.userId, payload);
+        const sent = await pushService.sendPushToUser(activeDb, recipient.userId, payload);
         if (sent > 0) counters.sent += 1;
       } catch (err) {
         counters.failed += 1;
@@ -257,7 +257,7 @@ async function processDueMedicationsUntracked({
       for (const channel of channels) {
         if (!providers[channel.provider]) continue;
         try {
-          await sendToChannel({ channel, payload, fetchImpl, providers });
+          await sendToChannel({ db: activeDb, channel, payload, fetchImpl, providers });
           counters.sent += 1;
         } catch (err) {
           counters.failed += 1;

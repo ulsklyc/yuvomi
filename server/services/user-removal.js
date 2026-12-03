@@ -51,6 +51,8 @@ import { dropDefaultAssignee } from './default-assignees.js';
 import { deleteBirthdayArtifacts } from './birthdays.js';
 import { closeFormerMoney } from './reward-money.js';
 import { endDevicePairingCodes } from './device-pairing.js';
+import { sqlInList } from '../utils/sql-in-list.ts';
+import { withTx } from '../db/tx.ts';
 
 /**
  * Spalten, die auf `users(id)` zeigen und trotzdem keine Spur in geteilten
@@ -72,10 +74,15 @@ export const PRIVATE_USER_COLUMNS = new Set([
   'push_subscriptions.user_id',
   'password_resets.user_id',
   'user_totp.user_id',
+  'user_passkeys.user_id',
+  'user_passkey_handles.user_id',
+  'passkey_challenges.user_id',
   'user_recovery_codes.user_id',
   'idempotency_keys.user_id',
   'notification_channels.user_id',
   'family_document_access.user_id',
+  'paperless_view_folder_access.user_id',
+  'paperless_user_tokens.user_id',
   'invites.accepted_user_id',
   // Was das Konto zu der Art Zeile macht, die es ist.
   'housekeeping_workers.user_id',
@@ -322,6 +329,10 @@ function deactivate(database, userId) {
   closeFormerMoney(database, userId);
   database.prepare('DELETE FROM password_resets WHERE user_id = ?').run(userId);
   database.prepare('DELETE FROM idempotency_keys WHERE user_id = ?').run(userId);
+  // Personal DMS credentials belong to the departing user, unlike household
+  // dms_accounts. Drop them on deactivation too, not only via DELETE CASCADE.
+  database.prepare('DELETE FROM paperless_user_tokens WHERE user_id = ?').run(userId);
+  database.prepare('DELETE FROM paperless_view_folder_access WHERE user_id = ?').run(userId);
   // Wiederherstellungscodes sind Einmal-Geheimnisse auf Papier, die den zweiten
   // Faktor ERSETZEN. Sie enden; wer je zurueckkaeme, stellt neue aus.
   database.prepare('DELETE FROM user_recovery_codes WHERE user_id = ?').run(userId);
@@ -375,8 +386,12 @@ function hardDelete(database, userId) {
   // sind, sonst blieben sie als verwaiste Zeilen unter fremder Bedeutung liegen.
   const patternIds = database.prepare('SELECT id FROM schedule_patterns WHERE user_id = ?').all(userId).map((row) => row.id);
   if (patternIds.length) {
-    const dayIds = database.prepare(`SELECT id FROM schedule_pattern_days WHERE pattern_id IN (${patternIds.map(() => '?').join(',')})`).all(...patternIds).map((row) => row.id);
-    if (dayIds.length) database.prepare(`DELETE FROM schedule_custom_field_values WHERE entry_type='pattern_day' AND entry_id IN (${dayIds.map(() => '?').join(',')})`).run(...dayIds);
+    const patternIdList = sqlInList(patternIds);
+    const dayIds = database.prepare(`SELECT id FROM schedule_pattern_days WHERE pattern_id IN (${patternIdList.sql})`).all(patternIdList.param).map((row) => row.id);
+    if (dayIds.length) {
+      const dayIdList = sqlInList(dayIds);
+      database.prepare(`DELETE FROM schedule_custom_field_values WHERE entry_type='pattern_day' AND entry_id IN (${dayIdList.sql})`).run(dayIdList.param);
+    }
   }
   database.prepare(`DELETE FROM schedule_custom_field_values WHERE entry_type='override' AND entry_id IN (SELECT id FROM schedule_overrides WHERE user_id=?)`).run(userId);
   database.prepare(`DELETE FROM schedule_custom_field_values WHERE entry_type='extra_shift' AND entry_id IN (SELECT id FROM schedule_extra_shifts WHERE user_id=?)`).run(userId);
@@ -389,6 +404,12 @@ function hardDelete(database, userId) {
   database.prepare("DELETE FROM access_permissions WHERE subject_type = 'user' AND subject_id = ?").run(String(userId));
   endPairingCodes(database, userId, isoNow());
   endSessions(database, userId);
+  // Erinnerungen, die ANDERE von diesem Konto geerbt haben (Betreuung, D6).
+  // `assigned_from` steht auf ON DELETE SET NULL: ohne diese Zeile bliebe die
+  // geerbte Zeile als scheinbar selbst gesetzte liegen (assigned_from leer),
+  // zeigte auf einen mitgeloeschten Datensatz und stuende bis zum naechsten
+  // Voll-Sync ohne Titel in der Glocke der Betreuenden.
+  database.prepare('DELETE FROM reminders WHERE assigned_from = ?').run(userId);
   database.prepare('DELETE FROM users WHERE id = ?').run(userId);
 }
 
@@ -411,7 +432,7 @@ function hardDelete(database, userId) {
  * @throws {RemovalRefused}
  */
 export function removeUser(database, userId, { refuse } = {}) {
-  return database.transaction(() => {
+  return withTx(database, () => {
     if (!database.prepare('SELECT 1 FROM users WHERE id = ?').get(userId)) {
       return { outcome: 'not_found', traces: [] };
     }
@@ -422,5 +443,5 @@ export function removeUser(database, userId, { refuse } = {}) {
     if (outcome === 'deactivated') deactivate(database, userId);
     else hardDelete(database, userId);
     return { outcome, traces };
-  })();
+  });
 }

@@ -122,10 +122,10 @@ export function syncPeriodReset(root, { reset, isCurrent, prev = '.period-steppe
  * reduzierte Bewegung, Abbruch durch den naechsten Schritt) stehen in
  * utils/content-swap.js.
  *
- * @param {Element|null} host   Traeger des Zeitraum-Inhalts (ueberlebt den Tausch)
+ * @param {Element|null|undefined} host   Traeger des Zeitraum-Inhalts (ueberlebt den Tausch)
  * @param {number} step         > 0 weiter, < 0 zurueck; beim Reset die Richtung
  *                              zum laufenden Zeitraum, 0 = nur Blende
- * @param {() => void} update   zeichnet den neuen Zeitraum (synchron)
+ * @param {(() => void)|null} update zeichnet den neuen Zeitraum (synchron)
  * @returns {Animation|null}
  */
 export function swapPeriod(host, step, update) {

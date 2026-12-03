@@ -76,7 +76,7 @@ test('describeDeepLinkError: 404 ist ein Endzustand - kein Retry', () => {
 });
 
 test('describeDeepLinkError: ein geloeschter Einsatz sagt den Satz der App, nie den Text des Servers (#1909)', () => {
-  // So antwortet GET /housekeeping/visits/:id (server/routes/housekeeping.js).
+  // So antwortet GET /housekeeping/visits/:id (server/routes/housekeeping/visits.ts).
   const err = apiError(404, 'Visit not found.');
   err.data = { error: 'Visit not found.', code: 404, reason: 'housekeeping_visit_not_found' };
   const { message, offerRetry } = describeDeepLinkError(err);
@@ -357,7 +357,7 @@ test('openVisitFromDeepLink: can_edit=false oeffnet den Berichtsmodal statt eine
 // Der Tag im Bearbeiten-Formular ist der des Haushalts (#1540): `check_in` ist
 // ein UTC-Instant, und `check_in.slice(0, 10)` war der UTC-Tag. Ein Besuch am
 // 1. Oktober um 00:30 in Berlin stand im Formular am 30. September.
-const tzModule = await import('/utils/timezone.js');
+const tzModule = await import('/shared/timezone.js');
 
 async function editFormDay(checkIn, zone) {
   openModalCalls.length = 0;

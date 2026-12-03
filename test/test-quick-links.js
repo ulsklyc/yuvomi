@@ -2,7 +2,7 @@
  * Test: Schnellzugriffe (#469)
  * Zweck: Die vier Zusicherungen, an denen dieses Feature hängt:
  *        1. eine Adresse wird normalisiert ODER abgelehnt, und `javascript:`
- *           gehört zur zweiten Gruppe (public/utils/quick-link-url.js),
+ *           gehört zur zweiten Gruppe (public/shared/quick-link-url.js),
  *        2. eine private Kachel ist für niemanden sonst da - auch nicht für
  *           einen Admin, und auch nicht auf der Leitung,
  *        3. ändern darf sie, wem sie gehört; eine geteilte zusätzlich der Admin,
@@ -20,7 +20,7 @@ import express from 'express';
 const dbmod = await import('../server/db.js');
 const { default: quickLinksRouter, listQuickLinksFor } = await import('../server/routes/quick-links.js');
 const { normalizeQuickLinkUrl, quickLinkHost, MAX_QUICK_LINK_URL_LENGTH } =
-  await import('../public/utils/quick-link-url.js');
+  await import('../public/shared/quick-link-url.js');
 const { MAX_ICON_DATA_LENGTH, MAX_QUICK_LINKS } = await import('../server/routes/quick-links.js');
 const db = dbmod.get();
 
@@ -37,9 +37,9 @@ app.use((req, _res, next) => {
   req.session = { userId: actor.id, role: actor.role };
   next();
 });
-app.use('/', quickLinksRouter);
+app.use('/api/v1/quick-links', quickLinksRouter);
 const server = app.listen(0, '127.0.0.1');
-const baseUrl = await new Promise((r) => server.on('listening', () => r(`http://127.0.0.1:${server.address().port}`)));
+const baseUrl = await new Promise((r) => server.on('listening', () => r(`http://127.0.0.1:${server.address().port}/api/v1/quick-links`)));
 test.after(() => server.close());
 
 const as = (id, role = 'member') => { actor = { id, role }; };

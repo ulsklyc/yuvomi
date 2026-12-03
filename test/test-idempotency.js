@@ -17,14 +17,13 @@ import { randomUUID } from 'node:crypto';
 import http from 'node:http';
 import test from 'node:test';
 import Database from 'better-sqlite3-multiple-ciphers';
-import express from 'express';
 
 process.env.DB_PATH = ':memory:';
 process.env.SESSION_SECRET = 'idempotency-test-secret';
 
 const { MIGRATIONS, get, _setTestDatabase } = await import('../server/db.js');
 const { default: idempotencyMiddleware, canonicalize, fingerprint } = await import('../server/middleware/idempotency.js');
-const { default: tasksRouter } = await import('../server/routes/tasks.js');
+const { createTasksApp } = await import('./tasks-app.js');
 const { defaultEmptyBody } = await import('../server/middleware/empty-body.js');
 
 const moduleDatabase = get();
@@ -65,26 +64,33 @@ const ALICE = seedUser('alice', 'admin');
 const BOB   = seedUser('bob', 'admin');
 
 let actor = { id: ALICE, role: 'admin' };
-const app = express();
-app.use(express.json());
-// Wie server/index.js: ohne Rumpf `{}` statt undefined (#2209).
-app.use(defaultEmptyBody);
-app.use((req, _res, next) => {
-  req.authUserId = actor.id;
-  req.authRole = actor.role;
-  req.session = { userId: actor.id, role: actor.role };
-  next();
+const app = await createTasksApp({
+  auth: (req, _res, next) => {
+    req.authUserId = actor.id;
+    req.authRole = actor.role;
+    req.session = { userId: actor.id, role: actor.role };
+    next();
+  },
+  before: [
+    // Genau die Reihenfolge aus server/index.js: die Middleware sieht den Pfad
+    // relativ zu ihrem eigenen Mount, der Router hängt eine Ebene tiefer.
+    ['/api/v1', idempotencyMiddleware],
+  ],
+  // Eine Route, die ohne res.json() endet: dann hält niemand eine Antwort
+  // fest, und der Platzhalter muss beim Ende der Antwort wieder weg.
+  after: [['/api/v1/raw-end', (/** @type {any} */ _req, /** @type {any} */ res) => { res.status(204).end(); }]],
 });
-// Genau die Reihenfolge aus server/index.js: die Middleware sieht den Pfad
-// relativ zu ihrem eigenen Mount, der Router hängt eine Ebene tiefer.
-app.use('/api/v1', idempotencyMiddleware);
-app.use('/api/v1/tasks', tasksRouter);
 const server = http.createServer(app);
 await new Promise((r) => server.listen(0, '127.0.0.1', r));
 const base = `http://127.0.0.1:${server.address().port}/api/v1`;
 
 test.after(() => { server.close(); db.close(); });
 
+/**
+ * @param {string} method
+ * @param {string} path
+ * @param {{ as?: { id: any, role: string }, body?: any, key?: string, headers?: Record<string, string> }} [options]
+ */
 async function call(method, path, { as, body, key, headers = {} } = {}) {
   if (as) actor = as;
   const hdrs = { ...headers };
@@ -303,6 +309,21 @@ test('ein abgebrochener Vorgang blockiert seinen Schlüssel nicht für immer', a
   const r = await call('POST', '/tasks/', { as: { id: ALICE, role: 'admin' }, body, key });
   assert.equal(r.status, 201);
   assert.equal(countTasks('Wiederaufnahme'), 1);
+
+  // Die Übernahme gehört dieser Anfrage: ihre Antwort wird festgehalten und
+  // spielt beim nächsten Versuch ab, statt ein zweites Mal anzulegen.
+  const again = await call('POST', '/tasks/', { as: { id: ALICE, role: 'admin' }, body, key });
+  assert.equal(again.replayed, 'true', 'die übernommene Anfrage muss ihre Antwort festhalten');
+  assert.equal(again.body.data.id, r.body.data.id);
+  assert.equal(countTasks('Wiederaufnahme'), 1);
+});
+
+test('eine Antwort ohne res.json() gibt ihren Platzhalter frei', async () => {
+  const key = randomUUID();
+  const r = await call('POST', '/raw-end', { as: { id: ALICE, role: 'admin' }, body: { x: 1 }, key });
+  assert.equal(r.status, 204);
+  assert.equal(db.prepare('SELECT COUNT(*) AS n FROM idempotency_keys WHERE key = ?').get(key).n, 0,
+    'ohne festgehaltene Antwort darf kein Platzhalter den Schlüssel sperren');
 });
 
 test('ein abgelaufener Schlüssel ist wieder frei', async () => {
@@ -334,17 +355,54 @@ test('das Aufräumen fasst nur Abgelaufenes an', async () => {
     'Frisches bleibt');
 });
 
-test('die Middleware liegt hinter Auth, Scopes und CSRF', async () => {
-  // Ein abgewiesener Aufruf darf keinen Schlüssel verbrauchen - sonst könnte
-  // ein 403 den Schlüssel des rechtmäßigen Aufrufers belegen.
-  const { readFileSync } = await import('node:fs');
-  const src = readFileSync(new URL('../server/index.js', import.meta.url), 'utf8');
-  const csrf = src.indexOf("app.use('/api/v1', csrfMiddleware)");
-  const idem = src.indexOf("app.use('/api/v1', idempotencyMiddleware)");
-  const firstRouter = src.indexOf("app.use('/api/v1/dashboard'");
-  assert.ok(csrf > 0 && idem > 0 && firstRouter > 0, 'alle drei Stellen müssen existieren');
-  assert.ok(idem > csrf, 'die Idempotenz gehört hinter den CSRF-Schutz');
-  assert.ok(idem < firstRouter, 'und vor jeden Router, den sie abdecken soll');
+test('die Middleware liegt hinter Auth und CSRF und vor den Routern (am echten Server)', async () => {
+  // Ein abgewiesener Aufruf darf keinen Schluessel verbrauchen und keine gespeicherte
+  // Antwort abspielen - sonst spielte ein Aufruf ohne CSRF-Token oder ohne Sitzung die
+  // Antwort des rechtmaessigen Aufrufers ab. Gefahren wird server/index.js als Prozess
+  // (die Reihenfolge der app.use-Zeilen ist das, was hier gilt), nicht sein Text.
+  const { startServerProcess } = await import('./helpers/server-process.js');
+  const server = await startServerProcess();
+  /** @param {string} path @param {{ body?: object, headers?: Record<string, string> }} [options] */
+  const call = (path, { body, headers = {} } = {}) => fetch(`${server.baseUrl}${path}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...headers },
+    body: JSON.stringify(body ?? {}),
+  });
+  const setup = await call('/api/v1/auth/setup', { body: { username: 'admin', display_name: 'Admin', password: 'adminpass123' } });
+  assert.equal(setup.status, 201, await setup.text());
+  const login = await call('/api/v1/auth/login', { body: { username: 'admin', password: 'adminpass123' } });
+  assert.equal(login.status, 200);
+  const cookie = (login.headers.getSetCookie?.() ?? [login.headers.get('set-cookie') ?? ''])
+    .map((c) => c.split(';')[0]).join('; ');
+  const me = await fetch(`${server.baseUrl}/api/v1/auth/me`, { headers: { Cookie: cookie } });
+  const { csrfToken } = await me.json();
+  const signedIn = { Cookie: cookie, 'X-CSRF-Token': csrfToken };
+
+  // Vor jedem Router, den sie abdecken soll: je ein POST zweimal mit demselben Schluessel.
+  for (const [path, body] of /** @type {[string, object][]} */ ([
+    ['/api/v1/tasks', { title: 'Idempotenz-Reihenfolge' }],
+    ['/api/v1/notes', { title: 'Idempotenz-Reihenfolge', content: 'x' }],
+    ['/api/v1/shopping/categories', { name: 'Idempotenz-Reihenfolge' }],
+  ])) {
+    const key = randomUUID();
+    const first = await call(path, { body, headers: { ...signedIn, 'Idempotency-Key': key } });
+    assert.ok(first.status >= 200 && first.status < 300, `${path}: ${first.status} ${await first.text()}`);
+    const again = await call(path, { body, headers: { ...signedIn, 'Idempotency-Key': key } });
+    assert.equal(again.headers.get('idempotent-replayed'), 'true', `${path}: die Wiederholung spielt nicht ab - die Middleware liegt hinter dem Router`);
+  }
+
+  // Hinter CSRF und Auth: derselbe Schluessel ohne Token oder ohne Sitzung spielt nichts ab.
+  const key = randomUUID();
+  const body = { title: 'Nur mit Token' };
+  const created = await call('/api/v1/tasks', { body, headers: { ...signedIn, 'Idempotency-Key': key } });
+  assert.equal(created.status, 201);
+  const noToken = await call('/api/v1/tasks', { body, headers: { Cookie: cookie, 'Idempotency-Key': key } });
+  assert.equal(noToken.status, 403, 'ohne CSRF-Token: die Absage, nicht die gespeicherte Antwort');
+  assert.equal(noToken.headers.get('idempotent-replayed'), null);
+  const noSession = await call('/api/v1/tasks', { body, headers: { 'Idempotency-Key': key } });
+  assert.equal(noSession.status, 401, 'ohne Sitzung: die Absage, nicht die gespeicherte Antwort');
+  assert.equal(noSession.headers.get('idempotent-replayed'), null);
+  await server.stop();
 });
 
 // --------------------------------------------------------

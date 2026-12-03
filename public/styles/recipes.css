@@ -3,6 +3,8 @@
  * Zweck: Styles fuer gespeicherte Rezepte und Aktionskarten
  */
 
+@layer legacy {
+
 .recipes-page {
   /* Geteilter Küchen-Akzent, siehe --module-kitchen in tokens.css. */
   --module-accent: var(--module-kitchen);
@@ -679,3 +681,4 @@ button.recipe-detail__ingredient-match:hover {
   gap: var(--space-4);
   padding: 0;
 }
+} /* @layer legacy */

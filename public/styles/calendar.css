@@ -5,6 +5,8 @@
  */
 @import url('/styles/time-grid.css');
 
+@layer legacy {
+
 /* --------------------------------------------------------
  * Modul-Akzent
  * -------------------------------------------------------- */
@@ -1674,7 +1676,7 @@
  * Der Träger führt zugleich die dichtere Stundensprosse: alles darin -
  * Zeitspalte, Stundenlinien, Termine, Now-Linie - liest dieselbe
  * --cal-hour-height, deshalb genügt EIN überschriebener Wert und kein zweiter
- * Variablenname (siehe hourOffset() in public/pages/calendar.js). */
+ * Variablenname (siehe hourOffset() in public/pages/calendar/). */
 .day-view {
   --cal-hour-height: var(--cal-hour-height-day);
   flex: 1;
@@ -4136,4 +4138,4 @@
   min-width: 0;
   text-align: end;
 }
-
+} /* @layer legacy */

@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { setEventAssignments } from '../routes/calendar/helpers.js';
+import { setEventAssignments } from './event-assignments.ts';
 import { visibleWhere } from '../authorize/index.ts';
 
 // Die Standard-Zuweisung eines Kalenders laeuft ohne Person dahinter - ueber
@@ -13,6 +13,7 @@ const FOLLOW_ASSIGNMENT = Object.freeze({ grantAssigneesOnly: true });
 import { sqlIsOwnEventUidOfRow } from '../utils/own-uid.js';
 import { remindAtCompareKey, remindAtUtcSql } from '../utils/reminder-schedule.js';
 import { readDefaultAssignees, readAllDefaultAssignees } from './default-assignees.js';
+import { withTx } from '../db/tx.ts';
 
 // --------------------------------------------------------
 // Standard-Zuweisung für synchronisierte Termine (#459, #1897).
@@ -276,7 +277,7 @@ const UNASSIGNED_MAPPED_EVENTS = `
 //     gesehen; hier fehlt dieser Beleg, und "genau die Person von A" kann auch
 //     eine Hand sein, die einen Termin in B bewusst dieser Person gegeben hat.
 //     Jede Bearbeitung in Yuvomi - auch die Zuweisung - setzt `user_modified`
-//     an einem externen Termin (routes/calendar/crud.js, PUT), und der Inbound
+//     an einem externen Termin (routes/calendar/crud/events.ts, PUT), und der Inbound
 //     setzt es nie zurueck. Ein so bearbeiteter Termin bleibt stehen; die
 //     sichere Richtung.
 //
@@ -328,7 +329,7 @@ const MOVED_DEFAULT_EVENTS = `
  * eingeschraenkter Anhang bekommt nur die neue Person dazu, #1358); geerbte
  * Erinnerungen, deren Zeit vorbei ist, gelten als verworfen.
  *
- * @param {object} d better-sqlite3 Datenbank-Handle
+ * @param {import('../authorize/index.ts').Database} d better-sqlite3 Datenbank-Handle
  * @param {number} eventId
  * @param {number} toUserId
  * @param {string} nowKey remindAtCompareKey(jetzt)
@@ -622,7 +623,7 @@ export function backfillCandidatesToken(candidates) {
  * kuenftige kommen wie gewohnt. Ein Termin, dessen Anleger nur vergangene
  * Erinnerungen hat, nimmt den teuren Weg gar nicht erst.
  *
- * @param {object} d better-sqlite3 Datenbank-Handle
+ * @param {import('../authorize/index.ts').Database & import('../db/tx.ts').TxDatabase} d better-sqlite3 Datenbank-Handle
  * @param {{ eventId: number, userIds: number[], fromUserIds?: number[] }[]} [candidates]
  *   bestätigte Liste; Standard: die aktuelle des Nachtragens. Ein Eintrag mit
  *   `fromUserIds` ist ein einzeln abgehakter umgezogener Termin (#1307): er wird
@@ -670,7 +671,7 @@ export async function applyDefaultAssigneesToExisting(
   let assigned = 0;
   for (let start = 0; start < candidates.length; start += batchSize) {
     const batch = candidates.slice(start, start + batchSize);
-    assigned += d.transaction(() => {
+    assigned += withTx(d, () => {
       let written = 0;
       for (const { eventId, userIds, fromUserIds } of batch) {
         if (fromUserIds != null) {
@@ -697,7 +698,7 @@ export async function applyDefaultAssigneesToExisting(
         written += 1;
       }
       return written;
-    })();
+    });
     if (start + batchSize < candidates.length) await new Promise((resolve) => setImmediate(resolve));
   }
   return assigned;
@@ -739,7 +740,7 @@ export async function applyDefaultAssigneesToExisting(
 // HANDGESETZTEN unterscheiden, wenn beide dieselbe Person nennen. Genau das ist
 // der eigene Termin, den jemand Anna zuweist und in Annas eigenen Kalender
 // pusht: der Push stempelt `calendar_ref_id` darauf (caldav-outbound.js,
-// caldav-sync.js, apple-calendar.js, google-calendar.js), und beim naechsten
+// caldav-sync.js, apple-calendar.js, google-calendar/outbound.js), und beim naechsten
 // Umzug sah der Helfer "Zuweisung == Standard-Person von A" und stellte die
 // Handarbeit auf die Person von B um. Gefragt wird deshalb dasselbe wie beim
 // Nachtragen (#1154), aus DERSELBEN Quelle: NOT_PUSHED_OUTBOUND.
@@ -767,7 +768,7 @@ export async function applyDefaultAssigneesToExisting(
  * genau die unangetastete Standard-Person des alten Kalenders ist oder der
  * Termin hinausgepusht wurde (NOT_PUSHED_OUTBOUND).
  *
- * @param {object} d better-sqlite3 Datenbank-Handle
+ * @param {import('../authorize/index.ts').Database} d better-sqlite3 Datenbank-Handle
  * @param {number} eventId ID des umgezogenen Termins
  * @param {object} move
  * @param {number|null} move.fromCalRefId external_calendars.id VOR dem Umzug

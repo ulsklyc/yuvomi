@@ -1,5 +1,5 @@
 /**
- * Modul: public/utils/digits.js - Ziffern fremder Systeme nach ASCII
+ * Modul: public/shared/digits.js - Ziffern fremder Systeme nach ASCII
  * Zweck: Die Umschrift selbst, ihre Vollstaendigkeit und ihre Positionstreue.
  * Ausfuehren: node --test test/test-server-digits.js
  *
@@ -12,7 +12,7 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { toAsciiDigits, digitMapSize } from '../public/utils/digits.js';
+import { toAsciiDigits, digitMapSize } from '../public/shared/digits.js';
 
 test('toAsciiDigits: ASCII bleibt, wie es ist', () => {
   assert.equal(toAsciiDigits('250 g'), '250 g');
@@ -120,7 +120,7 @@ test('toAsciiDigits: ohne Intl.supportedValuesOf faellt die Faehigkeit aus, nich
     // AWAIT vor dem finally: ohne das stellt der Wiederherstell-Zweig die API
     // zurueck, bevor das Modul ueberhaupt geladen ist - der Test lief dann gegen
     // die vorhandene API und war gruen, obwohl er nichts geprueft hatte.
-    modul = await import('../public/utils/digits.js?ohne-intl=1');
+    modul = await import('../public/shared/digits.js?ohne-intl=1');
     assert.equal(modul.digitMapSize(), 0, 'ohne die API bleibt die Zuordnung leer');
     // Und die Umschrift laesst den Text unangetastet, statt zu werfen.
     assert.equal(modul.toAsciiDigits('۲۵۰ g'), '۲۵۰ g');

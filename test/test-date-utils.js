@@ -1,5 +1,5 @@
 /**
- * Tests: Local-date helpers (public/utils/date.js)
+ * Tests: Local-date helpers (public/shared/date.js)
  * Fokus: shiftEndDateKey (Enddatum folgt dem Start, Dauer erhalten) und
  *        isEndBeforeStart (Ende-vor-Start-Guard).
  * Läuft rein im Node-Kontext — date.js hat keine DOM-/i18n-Abhängigkeiten.
@@ -9,9 +9,10 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
 import { readFileSync } from 'node:fs';
+import { pageSource } from './page-files.js';
 
 const { shiftEndDateKey, isEndBeforeStart, weekStartIndex, weekdayOrder,
-        monthPeriodKeys, defaultDateInPeriod, isWeekendKey } = await import('../public/utils/date.js');
+        monthPeriodKeys, defaultDateInPeriod, isWeekendKey } = await import('../public/shared/date.js');
 
 // --- weekStartIndex: Präferenz → getDay()-Index ---
 
@@ -197,7 +198,7 @@ test('kein Modul schreibt die Zeitraum-Entscheidung selbst noch einmal', () => {
   const offenders = [];
   for (const name of files) {
     let src;
-    try { src = readFileSync(new URL(name, pages), 'utf8'); } catch { continue; }
+    try { src = name === 'calendar.js' ? pageSource('calendar') : readFileSync(new URL(name, pages), 'utf8'); } catch { continue; }
     src = src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
     // Die beiden Schreibweisen, in denen die Regel bisher von Hand stand:
     // der Monatsvergleich (Budget) und der Zeitraum-Vergleich (Kalender).
@@ -208,7 +209,7 @@ test('kein Modul schreibt die Zeitraum-Entscheidung selbst noch einmal', () => {
   }
   assert.deepEqual(offenders, [],
     'diese Stellen entscheiden selbst, ob heute im sichtbaren Zeitraum liegt - '
-    + 'defaultDateInPeriod() aus utils/date.js nehmen');
+    + 'defaultDateInPeriod() aus shared/date.js nehmen');
 });
 
 test('die Module, die ein Zeitraum-Standarddatum brauchen, importieren es auch', () => {
@@ -217,8 +218,8 @@ test('die Module, die ein Zeitraum-Standarddatum brauchen, importieren es auch',
   // Ohne sie wäre die Regel auch dann grün, wenn beide die Vorbelegung stillschweigend
   // ganz verlören.
   for (const name of ['budget.js', 'calendar.js']) {
-    const src = readFileSync(new URL(`../public/pages/${name}`, import.meta.url), 'utf8');
+    const src = name === 'calendar.js' ? pageSource('calendar') : readFileSync(new URL(`../public/pages/${name}`, import.meta.url), 'utf8');
     assert.ok(/defaultDateInPeriod/.test(src), `${name} ruft defaultDateInPeriod() nicht mehr`);
-    assert.ok(/from '\/utils\/date\.js'/.test(src), `${name} importiert nicht aus utils/date.js`);
+    assert.ok(/from '\/shared\/date\.js'/.test(src), `${name} importiert nicht aus shared/date.js`);
   }
 });

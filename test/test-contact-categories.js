@@ -5,12 +5,11 @@
  * Ausführen: node test/test-contact-categories.js
  */
 
-import { DatabaseSync } from 'node:sqlite';
 import os from 'node:os';
 import path from 'node:path';
 import fs from 'node:fs';
-import express from 'express';
-import { MIGRATIONS_SQL } from '../server/db-schema-test.js';
+import { createContactsMealsApp } from './contacts-meals-app.js';
+import { migrateTo, openSchemaDb } from './helpers/schema-db.js';
 
 let passed = 0, failed = 0;
 function test(name, fn) {
@@ -26,20 +25,15 @@ function assert(cond, msg) { if (!cond) throw new Error(msg || 'Assertion fehlge
 console.log('\n[Contact-Categories-Test] Migration + CRUD-Routen\n');
 
 // --------------------------------------------------------
-// 1) Migration-Transform (raw MIGRATIONS_SQL[1] + [84])
+// 1) Migration-Transform: echte Migrationen bis 83, Altzeilen, dann 84
 // --------------------------------------------------------
 {
-  const db = new DatabaseSync(':memory:');
-  db.exec('PRAGMA foreign_keys = ON;');
-  db.exec(`CREATE TABLE IF NOT EXISTS schema_migrations (
-    version INTEGER PRIMARY KEY, description TEXT NOT NULL,
-    applied_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ', 'now')));`);
-  db.exec(MIGRATIONS_SQL[1]);
+  const db = openSchemaDb({ upTo: 83 });
   // Legacy-Kontakte VOR der Migration: deutsche Namen + ein freier Custom-Wert.
   db.prepare("INSERT INTO contacts (name, category) VALUES ('Dr. Meier', 'Arzt')").run();
   db.prepare("INSERT INTO contacts (name, category) VALUES ('Amt', 'Behörde')").run();
   db.prepare("INSERT INTO contacts (name, category) VALUES ('Nachbar', 'Nachbarschaft')").run();
-  db.exec(MIGRATIONS_SQL[84]);
+  migrateTo(db, 84);
 
   test('Seed: 7 Bestands-Keys mit label_key + Icon, name NULL', () => {
     const rows = db.prepare('SELECT key, name, label_key, icon FROM contact_categories WHERE label_key IS NOT NULL ORDER BY sort_order').all();
@@ -65,14 +59,13 @@ import { freshTestDbPath } from './tmp-db.js';
 freshTestDbPath('contactcat');
 process.env.SESSION_SECRET = 'contact-categories-test-secret-32bytes';
 const db = await import('../server/db.js');
-const { default: contactsRouter } = await import('../server/routes/contacts.js');
 db.init();
 const database = db.get();
 
 // --------------------------------------------------------
 // 1b) Heilung der Migration v195 (#1140) - bewusst gegen die ECHTEN
-//     MIGRATIONS aus db.js gefahren, nicht gegen den Spiegel: die
-//     Spiegel-Schreibpfade (server/auth.js, server/routes/split-expenses.js)
+//     MIGRATIONS aus db.js gefahren: die
+//     Schreibpfade (server/auth.js, server/routes/split-expenses/)
 //     schrieben bis v195 das rohe 'Sonstiges' statt des Keys 'misc', und ohne
 //     diese Probe haelt kein Test das UPDATE der Migration selbst fest.
 // --------------------------------------------------------
@@ -85,15 +78,13 @@ const database = db.get();
 
   // Vor-v195-Stand: Schema + Kategorien-Seed (v84), dann Zeilen, wie die
   // fehlerhaften Schreibpfade sie NACH v84 weiter hinterlassen haben.
-  const mig = new DatabaseSync(':memory:');
-  mig.exec(MIGRATIONS_SQL[1]);
-  mig.exec(MIGRATIONS_SQL[84]);
+  const mig = openSchemaDb({ upTo: 194 });
   mig.prepare("INSERT INTO contacts (name, category) VALUES ('Mitglied', 'Sonstiges')").run();
   mig.prepare("INSERT INTO contacts (name, category) VALUES ('Gast', 'Sonstiges')").run();
   mig.prepare("INSERT INTO contacts (name, category) VALUES ('Dr. Meier', 'doctor')").run();
 
   test('v195 heilt Sonstiges-Kontakte auf misc, andere Kategorien bleiben', () => {
-    mig.exec(V195.up);
+    migrateTo(mig, 195);
     const byName = Object.fromEntries(
       mig.prepare('SELECT name, category FROM contacts').all().map((r) => [r.name, r.category]));
     assert(byName['Mitglied'] === 'misc', `Mitglied: erwartet misc, war ${byName['Mitglied']}`);
@@ -103,13 +94,15 @@ const database = db.get();
   mig.close();
 }
 
-const app = express();
-app.use(express.json());
-app.use((req, _res, next) => { req.authUserId = 1; req.authRole = 'admin'; req.session = { userId: 1 }; next(); });
-app.use('/contacts', contactsRouter);
+// Am echten Praefix samt Fehlerhandler (#2810): validateRequest() findet die
+// Operation ueber `req.baseUrl`.
+const app = await createContactsMealsApp({
+  mount: ['contacts'],
+  auth: (req, _res, next) => { req.authUserId = 1; req.authRole = 'admin'; req.session = { userId: 1 }; next(); },
+});
 const server = app.listen(0, '127.0.0.1');
 await new Promise((r) => server.once('listening', r));
-const base = `http://127.0.0.1:${server.address().port}/contacts`;
+const base = `http://127.0.0.1:${server.address().port}/api/v1/contacts`;
 const jget = async (u) => { const r = await fetch(u); return { status: r.status, body: await r.json().catch(() => null) }; };
 const jsend = async (u, method, body) => {
   const r = await fetch(u, { method, headers: { 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined });

@@ -16,7 +16,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { formatMoney, formatSignedAmount, formatMoneyAxis, currencySymbol, setFallbackCurrency } from '../public/utils/money.js';
-import { toDecimalString, toAmountDecimalString, amountInputToCents, centsToAmountInput, amountToInput, breaksOffAtSeparator, toStoredNumber, amountInputProblem, amountExample, currencyFractionDigits, parseAmountInput, smallestUnitLabel } from '../public/utils/money.js';
+import { toDecimalString, toAmountDecimalString, amountInputToCents, centsToAmountInput, amountToInput, breaksOffAtSeparator, toStoredNumber, amountInputProblem, amountExample, amountPlaceholder, currencyFractionDigits, parseAmountInput, smallestUnitLabel } from '../public/utils/money.js';
 import { parseQuantity } from '../server/services/shopping-import.js';
 
 /**
@@ -71,7 +71,7 @@ test('toDecimalString: Ziffern und Trenner kommen aus der eingestellten Region',
   // Ziffern eines ANDEREN Systems werden ebenfalls gelesen - seit v2.66 stehen
   // gespeicherte Mengen in den Ziffern IHRER Region, und wer die Region wechselt,
   // muss seine eigenen Altdaten weiter lesen koennen. Die Zuordnung dafuer kommt
-  // aus utils/digits.js, derselben Datei, die der Server benutzt.
+  // aus shared/digits.js, derselben Datei, die der Server benutzt.
   um('fa', '١٢٫٥٠', '12.50');
   um('de', '١٢٫٥٠', '12.50');
   um('en-US', '۴٫۵', '4.5');
@@ -264,7 +264,7 @@ test('toStoredNumber: Ziffern UND Trenner der Region, von beiden Seiten lesbar',
   // Der geschriebene Wert wird gespeichert und spaeter von zwei Stellen wieder
   // gelesen: hier und von `parseQuantity` auf dem Server. Bis v2.65 stand er
   // deshalb in ASCII-Ziffern - der Server konnte nichts anderes. Seit der Server
-  // dieselbe Umschrift benutzt (utils/digits.js), gibt es den Grund nicht mehr,
+  // dieselbe Umschrift benutzt (shared/digits.js), gibt es den Grund nicht mehr,
   // und eine skalierte Zutat mischt unter fa nicht laenger zwei Schriften.
   //
   // Gemessen wird gegen den ECHTEN parseQuantity, nicht gegen einen Nachbau
@@ -354,6 +354,34 @@ test('amountInputProblem: der Grund, warum ein Betrag nicht speicherbar ist (#16
   // umstellt, hat das Raster gewechselt (wie bei amountIsSavable).
   assert.equal(grund('en-US', '12.50', 'JPY', { original: '12.50', originalCurrency: 'JPY' }), null);
   assert.equal(grund('en-US', '12.50', 'JPY', { original: '12.50', originalCurrency: 'EUR' }), 'precision');
+
+  // `digits`: die Stellen, die der Server fuehrt, ersetzen die der Waehrung
+  // (exakte Anteile einer Umrechnung nach HUF, #2810). Ohne Option bleibt HUF
+  // beim CLDR (0 Stellen).
+  assert.equal(grund('de', '1790,74', 'HUF'), 'precision');
+  assert.equal(grund('de', '1790,74', 'HUF', { digits: 2 }), null);
+  assert.equal(grund('de', '1790,745', 'HUF', { digits: 2 }), 'precision');
+  assert.equal(grund('de', '12,50', 'EUR', { digits: 0 }), 'precision');
+  assert.equal(grund('de', '1790,74', 'HUF', { digits: null }), 'precision');
+});
+
+test('amountPlaceholder: `digits` ersetzt die Stellen der Waehrung', () => {
+  withFormatLocale('de', () => {
+    assert.equal(amountPlaceholder('HUF'), '0');
+    assert.equal(amountPlaceholder('HUF', { digits: 2 }), '0,00');
+    assert.equal(amountPlaceholder('EUR', { digits: null }), '0,00');
+  });
+});
+
+test('formatMoney: `digits` ersetzt die Stellen der Waehrung, ohne Option bleibt der CLDR', () => {
+  withFormatLocale('de', () => {
+    const plain = (/** @type {string} */ text) => text.replace(/\s/g, ' ');
+    assert.equal(plain(formatMoney(3581.47, 'HUF')), '3.581 HUF');
+    assert.equal(plain(formatMoney(3581.47, 'HUF', { digits: 2 })), '3.581,47 HUF');
+    assert.equal(plain(formatMoney(3581.47, 'HUF', { digits: null })), '3.581 HUF');
+    assert.equal(plain(formatMoney(12.5, 'EUR')), '12,50 €');
+    assert.equal(plain(formatMoney(12.5, 'EUR', { digits: 2 })), '12,50 €');
+  });
 });
 
 test('jeder Speicherweg der Aufteilung verlangt einen Betrag', async () => {
@@ -372,7 +400,7 @@ test('amountInputProblem ist nie nachsichtiger als der Server', async () => {
   // beide auseinandergehen, muss das Frontend das STRENGERE sein - sonst kaeme
   // die englische Serverantwort zurueck, die diese Pruefung ersetzen soll.
   const { parseMoneyToMinor } = await import('../server/services/split-expenses.js');
-  const { CURRENCY_CODES } = await import('../public/utils/currency-codes.js');
+  const { CURRENCY_CODES } = await import('../public/shared/currency-codes.js');
   assert.ok(CURRENCY_CODES.length > 20);
   for (const code of CURRENCY_CODES) {
     const stellen = currencyFractionDigits(code);

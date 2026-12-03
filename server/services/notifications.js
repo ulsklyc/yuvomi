@@ -22,7 +22,7 @@ import { reminderTargetPublicSql, visibleWhere } from '../authorize/index.ts';
 import { withoutGoneEvents } from './reminder-deleted-occurrence.js';
 import { syncAllPreventionReminders } from './prevention-reminders.js';
 import { syncAllFastingReminders } from './fasting-reminders.js';
-import { remindAtCompareKey, remindAtUtcSql } from '../utils/reminder-schedule.js';
+import { openTaskReminderSql, remindAtCompareKey, remindAtUtcSql } from '../utils/reminder-schedule.js';
 
 const log = createLogger('Notifications');
 const APP_NAME = 'Yuvomi';
@@ -95,7 +95,7 @@ function subscriptionBody(reminder) {
  * Deep-Link auf `budget.activeTab` gibt es nicht (geprueft). Das Modul ist die
  * genaueste Antwort, die das Ziel heute geben kann, und immer noch eine.
  */
-const REMINDER_ORIGINS = {
+export const REMINDER_ORIGINS = {
   task:                   { titleKey: 'nav.tasks',              url: '/tasks' },
   event:                  { titleKey: 'nav.calendar',           url: '/calendar' },
   subscription:           { titleKey: 'subscriptions.tabLabel', url: '/budget' },
@@ -325,6 +325,33 @@ function upsertPendingDelivery(database, { reminderId, provider, channelId = nul
   `).get(reminderId, provider, targetKey);
 }
 
+// ZUSTELLUNGEN, DIE GERADE GESENDET WERDEN (#2942). Ein Lauf liest eine offene
+// Zustellung, wartet auf den Push-Dienst oder den Kanal und vermerkt sie erst
+// danach. Ein zweiter Lauf in dieser Zeit (der naechste Scheduler-Tick oder ein
+// anderer Aufrufer) laese sie noch offen und sendete sie ein zweites Mal. Wer
+// sendet, haelt die Zustellung hier fest - vor dem ersten `await` genommen, erst
+// nach dem Vermerk geloest; ein Prozess (sync-lock.js), deshalb genuegt der
+// Speicher. Je Datenbank, damit ein Tausch beim Restore nichts verwechselt.
+/** @type {WeakMap<object, Set<number>>} */
+const sendingDeliveries = new WeakMap();
+
+/** @param {object} database @param {number} deliveryId */
+function claimDelivery(database, deliveryId) {
+  let claimed = sendingDeliveries.get(database);
+  if (!claimed) {
+    claimed = new Set();
+    sendingDeliveries.set(database, claimed);
+  }
+  if (claimed.has(deliveryId)) return false;
+  claimed.add(deliveryId);
+  return true;
+}
+
+/** @param {object} database @param {number} deliveryId */
+function releaseDelivery(database, deliveryId) {
+  sendingDeliveries.get(database)?.delete(deliveryId);
+}
+
 function shouldAttempt(delivery, nowIso) {
   if (!delivery) return true;
   if (delivery.status === 'sent' || delivery.status === 'skipped') return false;
@@ -399,36 +426,19 @@ function allKnownDeliveriesComplete(database, reminderId, expectedTargets) {
 
 export function createNotificationService({ providers = defaultProviders, channelStore } = {}) {
   /**
-   * @param {{ channel?: any, payload?: any, fetchImpl?: Function }} [opts] - `fetchImpl`
-   *   carries no default here: channel-delivery.js holds the only one.
+   * @param {{ db: import('../authorize/index.ts').Database, channel?: any, payload?: any, fetchImpl?: Function }} opts -
+   *   `db` is the connection of the calling request; `fetchImpl` carries no
+   *   default here: channel-delivery.js holds the only one.
    */
-  async function testChannel({ channel, payload, fetchImpl } = {}) {
-    return sendToChannel({ channel, payload, fetchImpl, providers });
+  async function testChannel({ db, channel, payload, fetchImpl }) {
+    return sendToChannel({ db, channel, payload, fetchImpl, providers });
   }
 
   return { providers, channelStore, testChannel };
 }
 
-/**
- * @param {{
- *   database?: any, pushService?: typeof defaultPushService, channelStore?: any,
- *   providers?: typeof defaultProviders, now?: Date, fetchImpl?: Function,
- * }} [opts] - `fetchImpl` is for tests; without it the delivery takes the SSRF-guarded
- *   fetch that channel-delivery.js sets as the default for every sender.
- */
-export async function processDueNotifications({
-  database,
-  pushService = defaultPushService,
-  channelStore,
-  providers = defaultProviders,
-  now = new Date(),
-  fetchImpl,
-} = {}) {
-  const getDb = () => (database || dbModule.get());
-  const activeDb = getDb();
-  const nowIso = iso(now);
-  const store = channelStore || createNotificationChannelStore({ db: activeDb });
-
+/** @param {any} activeDb @param {Date} now */
+function syncBirthdayAndFastingReminders(activeDb, now) {
   // Ohne Ehemalige (#1381): ihre Erinnerungen legt kein Abgleich neu an.
   const users = activeDb.prepare(`SELECT id FROM users WHERE ${activeAccountSql('users')}`).all();
   for (const user of users) {
@@ -449,49 +459,12 @@ export async function processDueNotifications({
     fastingSyncFailed = true;
     log.error('Fasting reminder sync failed:', err?.message || err);
   }
+  return fastingSyncFailed;
+}
 
-  // DER BESTAND ZIEHT HIER NACH, nicht erst beim naechsten Anfassen. Der
-  // Router legt die Erinnerung eines Artikels beim Speichern an - aber ein
-  // Vorrat, der schon vor diesem Feature im Regal stand, ist nie gespeichert
-  // worden und haette nie gemeldet. Gleiche Bauart und gleiche Stelle wie der
-  // Geburtstags-Sync darueber: idempotent, ohne Zustand, bei jedem Lauf erneut.
-  // Haushaltsweit statt je Nutzer - der Vorrat gehoert dem Haushalt.
-  try {
-    syncAllPantryExpiryReminders(activeDb, now);
-  } catch (err) {
-    log.error('Pantry expiry sync failed:', err?.message || err);
-  }
-
-  // Gleiche Stelle, gleiche Bauart: ein rollierendes Fenster je Nutzer statt
-  // haushaltweit, weil der Zyklus (anders als der Vorrat) persoenlich ist.
-  try {
-    syncAllCycleReminders(activeDb, now);
-  } catch (err) {
-    log.error('Cycle reminder sync failed:', err?.message || err);
-  }
-  // haushaltweit, weil der Schichtplan (anders als der Vorrat) persoenlich ist.
-  try {
-    syncAllScheduleReminders(activeDb, now);
-  } catch (err) {
-    log.error('Schedule reminder sync failed:', err?.message || err);
-  }
-  // Gleiche Stelle, gleiche Bauart: je Nutzer, weil eine Waste-Erinnerung eine
-  // persoenliche Typ-Auswahl ist (waste_reminder_settings), nicht haushaltweit
-  // wie der Vorrat.
-  try {
-    syncAllWasteReminders(activeDb, now);
-  } catch (err) {
-    log.error('Waste reminder sync failed:', err?.message || err);
-  }
-  // Same spot, same shape: household-wide is wrong here too - the anchor is a
-  // per-subject record, and the D6 caregiver fan-out is per-subject as well.
-  try {
-    syncAllPreventionReminders(activeDb, now);
-  } catch (err) {
-    log.error('Prevention reminder sync failed:', err?.message || err);
-  }
-
-  const dueRows = activeDb.prepare(`
+/** @param {any} activeDb @param {string} nowIso @param {boolean} fastingSyncFailed */
+function prepareDueReminderReader(activeDb, nowIso, fastingSyncFailed) {
+  const dueStatement = activeDb.prepare(`
     SELECT r.id, r.created_by, r.entity_type, r.entity_id, r.remind_at, r.assigned_from,
       -- Sieht JEDER das Ziel dieser Zeile? Davon haengt ab, ob sie in einen
       -- Kanal des ganzen Haushalts darf (siehe die Kanalwahl in der Schleife).
@@ -588,7 +561,11 @@ export async function processDueNotifications({
       -- Meldung mit Titel "Aufgaben" und LEEREM Text - entity_title ist bei
       -- einer verwaisten Zeile NULL, und reminderPayload() reicht ihn direkt
       -- als Body durch. routes/reminders.js#/pending traegt denselben Riegel.
-      AND (r.entity_type != 'task'  OR EXISTS (SELECT 1 FROM tasks           WHERE id = r.entity_id))
+      -- Eine Aufgabe muss es nicht nur geben, sie muss auch offen sein (#2721):
+      -- das Aufraeumen oben laeuft einmal je Lauf, diese Bedingung auch in der
+      -- Frage vor jedem Senden (dueNow), also auch fuer eine Aufgabe, die erst
+      -- waehrend des Versands abgehakt wird.
+      AND ${openTaskReminderSql('r')}
       AND (r.entity_type != 'event' OR EXISTS (SELECT 1 FROM calendar_events WHERE id = r.entity_id))
       -- Kein Titel an jemanden, der die Zeile nicht sieht - dieselbe Klausel
       -- wie in routes/reminders.js#/pending (authorize/rows/reminders.ts).
@@ -602,8 +579,11 @@ export async function processDueNotifications({
       -- eine oeffentliche Zeile kaeme sonst auch der Haushaltskanal in Frage.
       -- Der Filter steht in der Abfrage und damit vor Push UND Kanaelen.
       AND EXISTS (SELECT 1 FROM users recipient WHERE recipient.id = r.created_by AND ${activeAccountSql('recipient')})
+      -- Alle faelligen Zeilen, oder nur die eine, die die Schleife vor dem
+      -- Senden noch einmal fragt (#2942, siehe dueNow()).
+      AND (? IS NULL OR r.id = ?)
     ORDER BY r.remind_at ASC
-  `).all(remindAtCompareKey(nowIso));
+  `);
 
   // EIN ABGESCHALTETES MODUL MELDET SICH NICHT (#1279). Die Syncs oben raeumen
   // nur die Quellen ab, die sie selbst herstellen; eine Aufgabe, ein Termin, ein
@@ -623,55 +603,62 @@ export async function processDueNotifications({
   // UND EIN GELOESCHTES ERSTES VORKOMMEN MELDET SICH NICHT (#2470): dieselbe
   // Pruefung wie in `/pending` und `/upcoming`, ebenfalls synchron an dieser
   // Stelle (services/reminder-deleted-occurrence.js).
-  const due = withoutGoneEvents(activeDb, withoutModulesDeniedToRecipient(
+  //
+  // UND ALLES DAS GILT NOCH IM AUGENBLICK DES SENDENS (#2942). Die Schleife
+  // unten wartet je Ziel auf den Push-Dienst oder den Kanal; Erinnerung N geht
+  // erst nach den Wartezeiten aller vorigen raus. Wird sie in der Zeit geloescht,
+  // erledigt, verschoben, ihr Modul abgeschaltet oder entzogen oder ihr erstes
+  // Vorkommen geloescht, darf sie nicht mehr raus. Deshalb fragt die Schleife
+  // vor jedem Ziel und vor dem Vermerk `pushed_at` dieselbe Funktion fuer genau
+  // diese Zeile noch einmal - synchron, ohne `await` bis zum Festhalten der
+  // Zustellung. Eine Funktion fuer beide Fragen, damit sie nie auseinanderlaufen.
+  /** @param {number | null} [onlyId] */
+  const dueNow = (onlyId = null) => withoutGoneEvents(activeDb, withoutModulesDeniedToRecipient(
     activeDb,
-    withoutSwitchedOffModules(activeDb, dueRows),
+    withoutSwitchedOffModules(activeDb, dueStatement.all(remindAtCompareKey(nowIso), onlyId, onlyId)),
   )).filter((row) => !fastingSyncFailed
     || (row.entity_type !== 'fasting_goal' && row.entity_type !== 'fasting_next_start'));
+  return dueNow;
+}
 
-  const counters = { due: due.length, attempted: 0, sent: 0, failed: 0, skipped: 0 };
-  const markPushed = activeDb.prepare('UPDATE reminders SET pushed_at = ? WHERE id = ?');
-  // Einmal je Lauf, nicht je Meldung: die Datensprache und das Datumsformat
-  // gehoeren dem Haushalt (cycleBody() braucht beide fuer die
-  // Partner-Erinnerung, siehe dort).
-  const { locale, dateFormat } = resolveHouseholdFormats(activeDb);
-
-  // Nur fuer eine tatsaechliche Partner-Erinnerung geholt - siehe
-  // Kommentar an cycle_anchor_kind oben. Ein eigener kleiner Query statt Teil
-  // der Sammelabfrage, damit die (in Produktion immer vorhandene)
-  // users.display_name-Spalte nicht in JEDEM Lauf mitgeprepared werden muss.
-  function cycleOwnerName(reminder) {
-    if (reminder.entity_type !== 'cycle_period' || reminder.cycle_anchor_kind !== 'partner_period') return null;
-    try {
-      return activeDb.prepare(`
+// Nur fuer eine tatsaechliche Partner-Erinnerung geholt - siehe
+// Kommentar an cycle_anchor_kind oben. Ein eigener kleiner Query statt Teil
+// der Sammelabfrage, damit die (in Produktion immer vorhandene)
+// users.display_name-Spalte nicht in JEDEM Lauf mitgeprepared werden muss.
+/** @param {any} activeDb @param {any} reminder */
+function cycleOwnerName(activeDb, reminder) {
+  if (reminder.entity_type !== 'cycle_period' || reminder.cycle_anchor_kind !== 'partner_period') return null;
+  try {
+    return activeDb.prepare(`
         SELECT u.display_name AS name FROM cycle_reminder_anchors a
         JOIN users u ON u.id = a.user_id WHERE a.id = ?
       `).get(reminder.entity_id)?.name || null;
-    } catch {
-      return null;
-    }
+  } catch {
+    return null;
   }
+}
 
-  // EINE ERINNERUNG, EINE MELDUNG IM HAUSHALTSKANAL (#1705). Ein Dokument erinnert
-  // die Ablegende und die Person, um die es geht, ein Termin jede zugewiesene
-  // Person, eine Abholung jede Person mit eingeschalteter Erinnerung an den Typ,
-  // mit je einer Zeile; alle Zeilen sehen denselben Haushaltskanal, und
-  // der hoerte dieselbe Sache mehrfach. Ein anderer `remind_at` ist eine eigene
-  // Auskunft und meldet sich weiter.
-  // Gefragt wird nach den Zustellungen und nicht nur innerhalb dieses Laufs:
-  // eine Zeile kann spaeter dran sein, etwa nach der Rueckgabe eines Modulrechts.
-  // Es zaehlt nur eine angekommene Meldung: ein Fehlschlag darf nicht reichen,
-  // sonst schalten sich zwei Zeilen in der Wiederholung gegenseitig stumm.
-  // Eine Abholung hat je Person einen eigenen Anker (waste_reminder_entries),
-  // dieselbe Sache ist dort also Typ + Tag, nicht die entity_id.
-  function householdChannelHeardReminder(reminder, channel) {
-    if (!PER_PERSON_ROW_TYPES.has(reminder.entity_type)) return false;
-    const isWaste = reminder.entity_type === 'waste_pickup';
-    const sameTarget = isWaste
-      ? 'sibling.entity_id IN (SELECT id FROM waste_reminder_entries WHERE type_id = ? AND date_key = ?)'
-      : 'sibling.entity_id = ?';
-    const targetParams = isWaste ? [reminder.waste_type_id, reminder.waste_date_key] : [reminder.entity_id];
-    return Boolean(activeDb.prepare(`
+// EINE ERINNERUNG, EINE MELDUNG IM HAUSHALTSKANAL (#1705). Ein Dokument erinnert
+// die Ablegende und die Person, um die es geht, ein Termin jede zugewiesene
+// Person, eine Abholung jede Person mit eingeschalteter Erinnerung an den Typ,
+// mit je einer Zeile; alle Zeilen sehen denselben Haushaltskanal, und
+// der hoerte dieselbe Sache mehrfach. Ein anderer `remind_at` ist eine eigene
+// Auskunft und meldet sich weiter.
+// Gefragt wird nach den Zustellungen und nicht nur innerhalb dieses Laufs:
+// eine Zeile kann spaeter dran sein, etwa nach der Rueckgabe eines Modulrechts.
+// Es zaehlt nur eine angekommene Meldung: ein Fehlschlag darf nicht reichen,
+// sonst schalten sich zwei Zeilen in der Wiederholung gegenseitig stumm.
+// Eine Abholung hat je Person einen eigenen Anker (waste_reminder_entries),
+// dieselbe Sache ist dort also Typ + Tag, nicht die entity_id.
+/** @param {any} activeDb @param {any} reminder @param {any} channel */
+function householdChannelHeardReminder(activeDb, reminder, channel) {
+  if (!PER_PERSON_ROW_TYPES.has(reminder.entity_type)) return false;
+  const isWaste = reminder.entity_type === 'waste_pickup';
+  const sameTarget = isWaste
+    ? 'sibling.entity_id IN (SELECT id FROM waste_reminder_entries WHERE type_id = ? AND date_key = ?)'
+    : 'sibling.entity_id = ?';
+  const targetParams = isWaste ? [reminder.waste_type_id, reminder.waste_date_key] : [reminder.entity_id];
+  return Boolean(activeDb.prepare(`
       SELECT 1 FROM notification_deliveries nd
       JOIN reminders sibling ON sibling.id = nd.reminder_id
       WHERE nd.target_key = ?
@@ -682,50 +669,187 @@ export async function processDueNotifications({
         AND sibling.id != ?
       LIMIT 1
     `).get(`channel:${channel.id}`, reminder.entity_type, ...targetParams, reminder.remind_at, reminder.id));
+}
+
+/** @typedef {{ listEnabledChannelsForUser(userId: number): any[] }} ReminderChannelStore */
+
+// Die Kanaele, die eine Zeile hoeren duerfen - beim Planen der Ziele und noch
+// einmal vor jedem Kanal-Ziel (#2942), mit derselben Regel.
+/** @param {any} activeDb @param {ReminderChannelStore} store @param {any} reminder */
+function channelsHearing(activeDb, store, reminder) {
+  return store.listEnabledChannelsForUser(reminder.created_by)
+    // Allowlist: fuer eine nicht oeffentliche Zeile zaehlt nur ein Kanal, der
+    // ausdruecklich der Person gehoert - ein Kanal ohne oder mit unbekanntem
+    // `scope` gilt als Haushaltskanal.
+    .filter((channel) => reminder.target_public || channel.scope === 'user')
+    .filter((channel) => channel.scope === 'user' || !householdChannelHeardReminder(activeDb, reminder, channel));
+}
+
+/** @param {any} activeDb @param {any} reminder @param {string} locale @param {string} dateFormat */
+function prepareReminderPayload(activeDb, reminder, locale, dateFormat) {
+  reminder.cycle_owner_name = cycleOwnerName(activeDb, reminder);
+  if (reminder.entity_type === 'shopping_move_returned') {
+    reminder.move_notice = moveNoticeFields(activeDb, reminder.entity_id);
+    if (reminder.move_notice) reminder.entity_title = reminder.move_notice.item_name;
+  }
+  return reminderPayload(reminder, locale, dateFormat);
+}
+
+/** @param {any} activeDb @param {ReminderChannelStore} store @param {any} reminder */
+function planReminderTargets(activeDb, store, reminder) {
+  // EIN KANAL DES HAUSHALTS IST EIN LESER WIE JEDER ANDERE. Er bekam jede
+  // faellige Erinnerung jedes Mitglieds mit Titel - auch die an eine private
+  // Aufgabe, an einen Termin nur fuer die Zugewiesenen, an ein privates Abo.
+  // Anlegen kann so einen Kanal nur ein Admin (routes/notifications.js), und
+  // genau vor dem verbirgt `private` die Zeile ebenfalls: die Sichtbarkeit
+  // kennt keinen Admin-Bypass (#474). In den Haushaltskanal geht deshalb nur,
+  // was jeder sehen darf; alles andere bleibt bei Web Push und den Kanaelen,
+  // die der Person selbst gehoeren (`scope = 'user'`).
+  //
+  // WER WEDER PUSH NOCH EINEN EIGENEN KANAL HAT, bekommt fuer so eine Zeile
+  // keine Meldung nach draussen - der Toast in der App (`/pending`) zeigt
+  // sie weiter. Die Zeile gilt dann als erledigt (kein Ziel, nichts offen),
+  // sonst liefe sie in jedem Durchgang wieder an.
+  const channels = channelsHearing(activeDb, store, reminder);
+  const pushCount = activeDb.prepare('SELECT COUNT(*) AS c FROM push_subscriptions WHERE user_id = ?').get(reminder.created_by).c;
+  const targets = [];
+  if (pushCount > 0) {
+    targets.push({ provider: 'webpush', channelId: null, targetKey: `user:${reminder.created_by}`, send: 'webpush' });
+  }
+  for (const channel of channels) {
+    targets.push({
+      provider: channel.provider,
+      channelId: channel.id,
+      targetKey: `channel:${channel.id}`,
+      channel,
+      send: 'provider',
+    });
+  }
+  return targets;
+}
+
+/**
+ * @param {{
+ *   database?: any, pushService?: typeof defaultPushService, channelStore?: any,
+ *   providers?: typeof defaultProviders, now?: Date, fetchImpl?: Function,
+ * }} [opts] - `fetchImpl` is for tests; without it the delivery takes the SSRF-guarded
+ *   fetch that channel-delivery.js sets as the default for every sender.
+ */
+export async function processDueNotifications({
+  database,
+  pushService = defaultPushService,
+  channelStore,
+  providers = defaultProviders,
+  now = new Date(),
+  fetchImpl,
+} = {}) {
+  const activeDb = database || dbModule.get();
+  const nowIso = iso(now);
+  const store = channelStore || createNotificationChannelStore({ db: activeDb });
+
+  const fastingSyncFailed = syncBirthdayAndFastingReminders(activeDb, now);
+
+  // DER BESTAND ZIEHT HIER NACH, nicht erst beim naechsten Anfassen. Der
+  // Router legt die Erinnerung eines Artikels beim Speichern an - aber ein
+  // Vorrat, der schon vor diesem Feature im Regal stand, ist nie gespeichert
+  // worden und haette nie gemeldet. Gleiche Bauart und gleiche Stelle wie der
+  // Geburtstags-Sync darueber: idempotent, ohne Zustand, bei jedem Lauf erneut.
+  // Haushaltsweit statt je Nutzer - der Vorrat gehoert dem Haushalt.
+  try {
+    syncAllPantryExpiryReminders(activeDb, now);
+  } catch (err) {
+    log.error('Pantry expiry sync failed:', err?.message || err);
   }
 
-  for (const reminder of due) {
-    reminder.cycle_owner_name = cycleOwnerName(reminder);
-    if (reminder.entity_type === 'shopping_move_returned') {
-      reminder.move_notice = moveNoticeFields(activeDb, reminder.entity_id);
-      if (reminder.move_notice) reminder.entity_title = reminder.move_notice.item_name;
-    }
-    const payload = reminderPayload(reminder, locale, dateFormat);
-    // EIN KANAL DES HAUSHALTS IST EIN LESER WIE JEDER ANDERE. Er bekam jede
-    // faellige Erinnerung jedes Mitglieds mit Titel - auch die an eine private
-    // Aufgabe, an einen Termin nur fuer die Zugewiesenen, an ein privates Abo.
-    // Anlegen kann so einen Kanal nur ein Admin (routes/notifications.js), und
-    // genau vor dem verbirgt `private` die Zeile ebenfalls: die Sichtbarkeit
-    // kennt keinen Admin-Bypass (#474). In den Haushaltskanal geht deshalb nur,
-    // was jeder sehen darf; alles andere bleibt bei Web Push und den Kanaelen,
-    // die der Person selbst gehoeren (`scope = 'user'`).
-    //
-    // WER WEDER PUSH NOCH EINEN EIGENEN KANAL HAT, bekommt fuer so eine Zeile
-    // keine Meldung nach draussen - der Toast in der App (`/pending`) zeigt
-    // sie weiter. Die Zeile gilt dann als erledigt (kein Ziel, nichts offen),
-    // sonst liefe sie in jedem Durchgang wieder an.
-    const channels = store.listEnabledChannelsForUser(reminder.created_by)
-      // Allowlist: fuer eine nicht oeffentliche Zeile zaehlt nur ein Kanal, der
-      // ausdruecklich der Person gehoert - ein Kanal ohne oder mit unbekanntem
-      // `scope` gilt als Haushaltskanal.
-      .filter((channel) => reminder.target_public || channel.scope === 'user')
-      .filter((channel) => channel.scope === 'user' || !householdChannelHeardReminder(reminder, channel));
-    const pushCount = activeDb.prepare('SELECT COUNT(*) AS c FROM push_subscriptions WHERE user_id = ?').get(reminder.created_by).c;
-    const targets = [];
-    if (pushCount > 0) {
-      targets.push({ provider: 'webpush', channelId: null, targetKey: `user:${reminder.created_by}`, send: 'webpush' });
-    }
-    for (const channel of channels) {
-      targets.push({
-        provider: channel.provider,
-        channelId: channel.id,
-        targetKey: `channel:${channel.id}`,
-        channel,
-        send: 'provider',
-      });
-    }
+  // Gleiche Stelle, gleiche Bauart: ein rollierendes Fenster je Nutzer statt
+  // haushaltweit, weil der Zyklus (anders als der Vorrat) persoenlich ist.
+  try {
+    syncAllCycleReminders(activeDb, now);
+  } catch (err) {
+    log.error('Cycle reminder sync failed:', err?.message || err);
+  }
+  // haushaltweit, weil der Schichtplan (anders als der Vorrat) persoenlich ist.
+  try {
+    syncAllScheduleReminders(activeDb, now);
+  } catch (err) {
+    log.error('Schedule reminder sync failed:', err?.message || err);
+  }
+  // Gleiche Stelle, gleiche Bauart: je Nutzer, weil eine Waste-Erinnerung eine
+  // persoenliche Typ-Auswahl ist (waste_reminder_settings), nicht haushaltweit
+  // wie der Vorrat.
+  try {
+    syncAllWasteReminders(activeDb, now);
+  } catch (err) {
+    log.error('Waste reminder sync failed:', err?.message || err);
+  }
+  // Same spot, same shape: household-wide is wrong here too - the anchor is a
+  // per-subject record, and the D6 caregiver fan-out is per-subject as well.
+  try {
+    syncAllPreventionReminders(activeDb, now);
+  } catch (err) {
+    log.error('Prevention reminder sync failed:', err?.message || err);
+  }
 
+  // EINE ERLEDIGTE ODER ABGELEGTE AUFGABE ERINNERT NICHT. Eine Erinnerung, die
+  // faellig wurde, waehrend die Aufgabe zu war, gilt als verpasst: sie wird hier
+  // verworfen (`dismissed`, wie vom Aufrufer per Hand), nicht nur uebersprungen.
+  // Eine uebersprungene Zeile behielte `pushed_at = NULL` und ginge beim
+  // Wiederoeffnen der Aufgabe sofort raus - und `/pending` zeigte sie als Toast.
+  // Eine Erinnerung, die noch nicht faellig ist, bleibt unberuehrt: wird die
+  // Aufgabe vor der Faelligkeit wieder geoeffnet, kommt sie zur Faelligkeit.
+  // `openTaskReminderSql()` (utils/reminder-schedule.js) haelt die Bedingung
+  // fuer die Lesewege und fuer die Abfrage unten.
+  try {
+    activeDb.prepare(`
+      UPDATE reminders SET dismissed = 1
+      WHERE dismissed = 0 AND pushed_at IS NULL AND entity_type = 'task'
+        AND ${remindAtUtcSql('remind_at')} <= ?
+        AND EXISTS (
+          SELECT 1 FROM tasks
+          WHERE id = reminders.entity_id AND (status = 'done' OR archived_at IS NOT NULL)
+        )
+    `).run(remindAtCompareKey(nowIso));
+  } catch (err) {
+    log.error('Done-task reminder sweep failed:', err instanceof Error ? err.message : err);
+  }
+
+  const dueNow = prepareDueReminderReader(activeDb, nowIso, fastingSyncFailed);
+  const due = dueNow();
+
+  const counters = { due: due.length, attempted: 0, sent: 0, failed: 0, skipped: 0 };
+  const markPushed = activeDb.prepare('UPDATE reminders SET pushed_at = ? WHERE id = ?');
+  // Einmal je Lauf, nicht je Meldung: die Datensprache und das Datumsformat
+  // gehoeren dem Haushalt (cycleBody() braucht beide fuer die
+  // Partner-Erinnerung, siehe dort).
+  const { locale, dateFormat } = resolveHouseholdFormats(activeDb);
+
+  for (const reminder of due) {
+    const payload = prepareReminderPayload(activeDb, reminder, locale, dateFormat);
+    const targets = planReminderTargets(activeDb, store, reminder);
+
+    // Ziele, die beim Senden nicht mehr zaehlen (#2942): der Vermerk `pushed_at`
+    // wartet nicht auf sie.
+    const droppedTargets = new Set();
+    let stillDue = true;
     for (const target of targets) {
+      // Vor jedem Ziel noch einmal, ohne `await` bis zum Festhalten der
+      // Zustellung (#2942): ist die Zeile nicht mehr faellig, geht nichts mehr
+      // raus und es entsteht keine Zustellzeile.
+      const current = dueNow(reminder.id)[0];
+      if (!current) {
+        stillDue = false;
+        break;
+      }
+      if (target.send === 'provider') {
+        // Der Kanal ebenso: noch eingeschaltet, Scope- und Gehoert-Regel
+        // gelten noch - gegen die Zeile, wie sie jetzt ist.
+        const channel = channelsHearing(activeDb, store, current).find((/** @type {any} */ candidate) => candidate.id === target.channelId);
+        if (!channel) {
+          droppedTargets.add(target);
+          continue;
+        }
+        target.channel = channel;
+      }
       const delivery = upsertPendingDelivery(activeDb, {
         reminderId: reminder.id,
         provider: target.provider,
@@ -734,11 +858,12 @@ export async function processDueNotifications({
         nowIso,
       });
       if (!shouldAttempt(delivery, nowIso)) continue;
+      if (!claimDelivery(activeDb, delivery.id)) continue;
 
       counters.attempted += 1;
       try {
         if (target.send === 'webpush') {
-          const sent = await pushService.sendPushToUser(reminder.created_by, payload);
+          const sent = await pushService.sendPushToUser(activeDb, reminder.created_by, payload);
           if (sent > 0) {
             markSent(activeDb, delivery.id, nowIso);
             counters.sent += 1;
@@ -747,7 +872,7 @@ export async function processDueNotifications({
             counters.skipped += 1;
           }
         } else {
-          await sendToChannel({ channel: target.channel, payload, fetchImpl, providers });
+          await sendToChannel({ db: activeDb, channel: target.channel, payload, fetchImpl, providers });
           markSent(activeDb, delivery.id, nowIso);
           counters.sent += 1;
         }
@@ -756,10 +881,15 @@ export async function processDueNotifications({
         if (status === 'skipped') counters.skipped += 1;
         else counters.failed += 1;
         log.error(`Notification delivery failed for reminder ${reminder.id}:`, safeError(err));
+      } finally {
+        releaseDelivery(activeDb, delivery.id);
       }
     }
 
-    if (allKnownDeliveriesComplete(activeDb, reminder.id, targets)) {
+    // Auch der Vermerk nur an einer Zeile, die noch faellig ist (#2942): eine
+    // inzwischen verschobene oder abgeschaltete Zeile bleibt ausstehend.
+    if (stillDue && dueNow(reminder.id).length > 0
+      && allKnownDeliveriesComplete(activeDb, reminder.id, targets.filter((target) => !droppedTargets.has(target)))) {
       markPushed.run(nowIso, reminder.id);
     }
   }

@@ -20,6 +20,1326 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   tasks and events carry the same information as `has_reminder`.
 
 ### Fixed
+- **A hidden birthday layer hides every birthday of a day.** With the birthday layer switched
+  off, a day with two or more birthdays still showed all of them except the first in the month,
+  week and day views. Now none of them shows until the layer is switched on again.
+- **Switching off a reminder list no longer empties it in Yuvomi.** With a second list
+  of the same account still syncing into Tasks or Shopping, the next sync deleted every task or
+  item of a list that was switched off or had disappeared from the server. A sync now removes
+  only entries of the lists it has just read; a list that is switched off keeps its entries,
+  as it already did when it was the only list.
+- **A newer iOS app keeps working against an older server.** The API description no longer
+  marks `familyStatuses` in the dashboard response as required; the server still sends it.
+  A field added to a response the app uses now always stays optional, so an app built against
+  a newer server version does not fail to read an older server's dashboard.
+
+## [2.98.0] - 2026-12-02
+
+### Added
+- **Family members can share their own availability** (#1591). Tap your row on the family
+  tile to set a status - available, busy, do not disturb or away - with an optional note and
+  an expiry (1 hour, 4 hours, until midnight, until tomorrow 8am, or 1 week). Everyone in the
+  household sees the status and note on your row instead of your next appointment or shift
+  while it is active; it clears itself once it expires, no manual reset needed. Only your own
+  status is editable from your own row. New endpoints: `GET/PUT/DELETE /api/v1/availability`.
+- **Live folders can use local tag-filter views.** Create further views from selected Paperless tags, matching all or any of them, without creating a saved view in Paperless. Administrators can also choose which metadata fields appear beside document titles in the Live-folder overview.
+- **Live-folder settings centrally control available tags and DMS authentication.** Administrators can choose allowed tags per Paperless connection and use either the shared connection token or personal tokens. Users save and remove their own write-only tokens in Documents settings. Personal mode never falls back to the shared token, and existing folder visibility still applies. Tags outside the allowed selection are preserved when editing Live-folder documents.
+- **Saved Paperless views can be opened as live document folders.** Connect a
+  view in Documents, keep it private or explicitly share its current and future
+  matches with selected members or the family. Source filters, ordering and pagination are read on
+  demand; preview and download recheck membership. Disconnecting only removes
+  the binding.
+- **Paperless document tags are visible and editable.** Administrators with Documents write access can assign existing tags on linked documents and saved-view members, with stale-edit detection and paginated tag selection. Family readers can view assigned tags.
+- **Live-folder credentials end when their user leaves.** Deactivation clears personal Paperless tokens and received folder grants. Deleting an otherwise empty account also clears its tokens and grants.
+- **Live-folder tags show names and IDs in settings and document dialogs.** The central catalogue also loads in all-tags mode. Assigned tag names are resolved across source pages with a targeted detail fallback for incomplete batch responses; unpaginated and nested tag catalogues are normalized. Missing Paperless tag-read permissions are explained in settings and tag dialogs.
+
+### Changed
+- **Extension stylesheets load into their own cascade layer.** A third-party module's CSS is imported with `layer(extensions)` and now overrides the app's normal rules regardless of specificity. An `!important` in extension CSS now loses to an `!important` of the app, because importance reverses the layer order; module authors who relied on `!important` to beat an app `!important` should use a more specific normal rule instead. The app's own stylesheets sit in one layer order declared in `tokens.css`; nothing visible changes (Phase 4, D1).
+- **After adding, editing or deleting a quick link, the focus stays on that tile in the manager.** Until now the manager came back with the focus on its close button (after a delete on its title), and keyboard and screen-reader users started again at the top of the dialog. Now the focus returns to the edited or added tile, after a delete to the tile that took its place (then the one before it, then "Add"), as the WAI-ARIA dialog pattern asks for a dialog that closes.
+- **The API documentation names the allowed values of 31 query parameters again** (#3035). Since the
+  request check moved into the schema (#2810), parameters the server reads leniently, such as the
+  dashboard filters, `lang`, `limit`/`offset` of split expenses or the `from`/`to` days of waste and
+  schedule, were documented as plain text or numbers. Clients generated from `/api/v1/openapi.json`
+  and the MCP bridge get their enums, bounds and `format: date` back. The server accepts exactly what
+  it accepted before; what it takes beyond the documented values now stands in `x-accepts` next to
+  the parameter.
+- **The availability routes check every request against the published API description.** This
+  is about your own API clients; the app sends nothing that is refused now. Under
+  `/api/v1/availability`, `PUT` with a `state` outside `available`/`busy`/`do_not_disturb`/`away`,
+  a `note` longer than 200 characters or not text, or an `expires_at` missing or not an
+  ISO-8601 UTC timestamp (`YYYY-MM-DDTHH:MM:SSZ`) still answers 400, now with `reason: validation`
+  and `fields` instead of its own sentence. `expires_at` being in the future and within 30 days is
+  still checked by the route itself and keeps its own sentence (`"expires_at must be in the
+  future."`, `"expires_at must be within 30 days from now."`), since that depends on when the
+  request is made, not on its shape.
+
+### Fixed
+- **Setting your availability status from the family tile keeps your note, and tells you when it fails.** Opening the dialog from your own row cleared the note field even when one was set, so saving silently erased it. "Until midnight" and "until tomorrow 8am" now target the household's time zone instead of the device's. A save or clear that is refused or fails now shows a message instead of looking like it worked.
+- **A quick-link save that finishes after you moved on no longer reopens the manager.** Saving a tile and then leaving the overview, opening another dialog or closing the form before the answer came opened the manager again on top of whatever you were doing. The overview still updates with the saved tile.
+- **Deleting a cared-for member also removes the prevention reminders their caregivers inherited.** The inherited reminder lost its link to that member and looked like the caregiver's own, pointing at a deleted record; until the next minute's sync it could show up in the caregiver's bell without a title. It now goes together with the account.
+- **Two API error messages are English like all others.** A weekly meal whose repeat end lies before its date was refused with a German sentence, and an invalid color on a calendar subscription named the field "Farbe". Both now answer in English (`repeat_until must not be before date.`, `color must be a valid HEX color (#RRGGBB).`); the lint rule GERMAN-TEXT that found them now has no exception left.
+- **Linking Home Assistant no longer brings back a session that was just signed out.** When "Sign out other devices", a password change or a deactivation ended the session while the link was starting, saving the link step wrote the ended session back. Home Assistant now runs the same check right before saving as the OIDC link, through one shared step for both.
+- **Completing a recurring task carries its reminder over to the next occurrence.** The next task got its title, due date, tags and subtasks, but no reminder, so "15 minutes before" had to be set again after every completion. The reminder keeps its distance to the due time in the household time zone, also across a daylight saving change. Thanks to @orshih6 for the fix (#2971).
+- **The wall on a paired display shows waste pickups, expiring pantry items and a housekeeper
+  who is in** (#2753). Since #1903 the dashboard delivers them to the
+  display, but its wall dropped the rows: a display inherits a locked widget from every module
+  it cannot open, and the wall still checked the widget right for these sources. On a display
+  the wall now lets them through, as it already did for the module right. A module switched
+  off for the household stays off, and the display's normal overview is unchanged. Thanks to @duntik for the fix.
+- **Backup rotation deletes old WebDAV backups on servers with a base path.** With a WebDAV
+  address that has a path of its own (Nextcloud, for example `.../remote.php/dav/files/<user>/`),
+  rotation resolved each old backup against the wrong address: the server answered 404, the
+  backup stayed, and the rotation still counted it as removed. Old backups are now deleted at
+  their real address, a backup name with a space works whether the server lists it with a path
+  or a full URL, and only a successful answer counts as rotated; a backup that is already gone
+  is logged as a warning. Thanks to @orshih6 for the fix (#2929).
+- **A task reminder without a lead time says so, at the lead time.** With the reminder switched on
+  and "None" chosen as lead time, saving the task said "Set a due date to enable task reminders.",
+  even when a date was set, and the line stood at the bottom of the dialog. The message now names
+  the missing lead time and stands under that field, which the dialog moves to. Thanks to @chris-david-scholz for the fix (#2705).
+- **Testing a notification channel whose host name resolves into your LAN says which switch
+  allows it** (#2837). A webhook, Gotify or ntfy channel with a public-looking name that your
+  DNS resolves to a private address (such as `192.168.x.x`) is saved, but its test was answered
+  with a 500 `"Internal server error."` and an "Unhandled error" in the log, and the settings
+  page said only that the channel could not be updated. The test now answers 400 with
+  `reason: notifications_private_network` and the sentence the save already gave for an IP
+  literal, which names `NOTIFICATION_ALLOW_PRIVATE_NETWORK=true`; the channel's `lastError`
+  says the same. The save carries the reason too, and the page shows both in your language.
+  Nothing changes about what is allowed: private targets still need the switch. Thanks to @duntik for the fix.
+- **Notifications show the Yuvomi mark in the Android status bar, not a white square.** Android
+  keeps only the shape of a notification's badge and paints it in one colour, and the badge was the
+  coloured app icon, so the status bar showed its tile as a plain white square. The badge is now
+  its own picture, `badge-96.png`: the three circles of the mark, white on transparent. The
+  notification itself keeps the coloured icon. Thanks to @chris-david-scholz for the fix (#2979).
+- **CalDAV: a calendar address that points at one calendar is honoured.** Point an account's
+  CalDAV address directly at a specific calendar collection - a public or shared calendar
+  outside your own folder, for example `.../dav/calendars/public/FamilyCalendar/` on
+  Grommunio or Nextcloud - and the account now lists, reads and writes that calendar.
+  Before, synchronization followed the sign-in discovery to the user's own root folder and
+  silently used that instead: the configured calendar never appeared in the selection, and
+  one that was selected was switched off as if it had vanished. Thanks to @CloudCorpRecords for the fix (#2529).
+- **A done or archived task no longer reminds.** Ticking a task off or archiving it did not stop
+  its reminders: the toast and the bell in the app (`GET /reminders/pending`) and the push
+  notification and channel delivery still sent them, while the notifications the apps schedule
+  ahead of time (`GET /reminders/upcoming`) already left such tasks out. All three now do. A
+  reminder that came due while the task was done or archived counts as missed: reopening the task
+  later does not send it. A reminder that is not due yet comes back when the task is reopened
+  before its time. Thanks to @chris-david-scholz for the fix (#2721).
+- **Two API routes check their gates before the request schema, like all others.** During a
+  restore, `GET /api/v1/subscriptions` with a query the schema refuses answered 400 instead of
+  503, and `DELETE /api/v1/auth/passkeys/:id` with a malformed id told a session without a fresh
+  identity proof 400 instead of 403 `passkey_reauth_required`. Both now refuse at the gate first
+  (#3028, #3025).
+- **The status bar no longer shows a blurred strip beside the Dynamic Island on iOS 26 (PWA).**
+  It now has a solid background instead of the translucent one iOS 26's Liquid Glass material
+  turned into a frosted smear around the pill, in the colour of the current light or dark theme.
+  The installed app now ends exactly at the bottom edge with this status bar, so the tab bar is
+  fully visible without scrolling. Thanks to @nomi25home for the fix. (#2390)
+
+## [2.97.0] - 2026-11-30
+
+### Added
+- **Sign in with Home Assistant.** Home Assistant speaks OAuth but not OpenID Connect, so it could
+  not be used as an SSO provider. With `HOMEASSISTANT_URL` set, the sign-in button reads "Sign in
+  with Home Assistant", and everything that applies to SSO applies here too: linking under
+  Settings > Account, `OIDC_ALLOW_SIGNUP`, SSO-only accounts and `AUTH_ALLOW_PASSWORD_LOGIN`.
+  Yuvomi only asks Home Assistant who signed in and revokes the token right away. A configured
+  OIDC provider still takes precedence. Home Assistant sends no email address, so an administrator
+  can bind a member to a Home Assistant user ID in the member dialog, also for an account without a
+  password. New accounts take the Home Assistant display name as username and always start as
+  members: a Home Assistant administrator is not automatically a household administrator. The web
+  installer asks for both addresses under single sign-on. `GET /api/v1/auth/oidc/config` also
+  reports `provider` (`oidc`, `homeassistant` or `null`); nothing was removed from the API.
+- **Household members can sign in with passkeys without an external identity provider.** Add a
+  passkey in account settings and sign in with your device. Accounts with two-factor
+  authentication enabled still ask for a code, including when confirming passkey changes.
+  Changing your password removes your passkeys. Removing a passkey signs out other devices.
+
+### Fixed
+- **Uploading a document larger than 1 MB behind Nginx works with the example configuration, and a rejected upload says that it was too large.** `nginx.conf.example` set no `client_max_body_size`, so Nginx accepted only 1 MB and rejected larger documents before they reached Yuvomi, with nothing in the Yuvomi log. The example now allows 140 MB, enough for the highest `MAX_UPLOAD_MB`, and the installation guide explains the limit. A request rejected as too large, by Yuvomi or by a proxy in front of it, now shows its own message instead of "Unknown error". Thanks to @SourceControlDown for the report (#2973).
+- **A database restore that fails on the server no longer answers with the raw error text.** An error of the file system or of SQLite went out as 400 with its own text, including absolute paths. It is now a 500 with the fixed sentence of the error handler, and the text goes to the log; refusals with a reason (wrong key, damaged or foreign backup, restore busy) keep their sentence and status (#2692).
+- **Switching tasks from List to Kanban in Firefox no longer leaves the details column open.** The board kept the empty details column on the right and squeezed its columns into the rest until the page was reloaded. Firefox does not re-evaluate the width rule of the list and details layout when the page leaves it; a rule tied to the view now closes the column in every browser. Thanks @Kyrodan for the report (#2874).
+- **Editing a contact shows the birthday of its linked Birthdays entry.** A contact without a date of its own, such as a member's contact from setup, showed the date of its Birthdays entry in the detail view but an empty field when edited. The form now shows that date with a link to Birthdays, where it is changed, and saving no longer touches it. Thanks @speci-man for the report (#2773).
+- **A Mealie mirror keeps an ingredient's note, the name of a linked recipe and the headings of the steps.** An ingredient that points to another Mealie recipe showed only its amount ("500 Gramm") and now carries that recipe's name; a note such as "red, small" follows the name in brackets, in the recipe and on the shopping list; in the notes, a step's section stands on its own line and its heading before the text. Mirrored recipes are fetched again once at the next sync. Thanks @unroasted-byte and @darkr3sq-maker for the reports (#2822, #2823, #2875).
+- **Deleting many selected contacts and importing a large vCard file no longer run into the request limit.** Both sent one request per contact, so around 300 contacts the server answered "Too many requests", the rest failed, and other pages failed with it for a minute. Deleting now sends the selection in batches of up to 500 and importing in batches of up to 200 (`DELETE /api/v1/contacts`, `POST /api/v1/contacts/import`); an entry the import refuses is reported as before and can be retried. Thanks @arosler and @thenebu for the reports (#2981, #2906).
+- **An administrator who loses the role or is deactivated while a member's new password is hashed no longer changes that member.** Editing a member checked the right when the request arrived and wrote after the hash; it now asks again at the write and answers like a request sent after the change (403, or 401 for a deactivated account). The same check now stops a sign-in from opening a session when the password changes while it is verified, and stops the SSO link from writing back a session that was signed out meanwhile. Thanks @nikitabhagat2307-prog for the report and the first fix (#2639).
+- **SSO no longer creates the first account.** Before setup, an SSO sign-in that would create an
+  account goes to the setup page instead. Before, an SSO member could become the first account,
+  which locked setup and left the household without an administrator.
+
+## [2.96.0] - 2026-11-26
+
+### Foundation
+- **Each migration is its own file, and a new installation starts from a schema baseline.** The
+  284 database migrations lived in one `server/db.js` of almost 14,000 lines. Each is now its
+  own file under `server/migrations/`, and a test holds every one of them byte for byte to what
+  existing installations have already applied. A new database is created from one generated
+  baseline instead of replaying all migrations; a test checks on both SQLite drivers that the
+  baseline plus any later migration gives the same schema and the same rows as replaying them
+  from the first. `server/db.js` is down to about 1,200 lines; the migration runner, backup,
+  restore and the baseline live under `server/db/`.
+- **Every database transaction runs through one function.** Transactions were opened in about
+  25 places, each in its own way. They now all go through `withTx` in `server/db/tx.ts`, which
+  only accepts synchronous work, and a lint rule refuses a transaction opened any other way.
+  Where the server waits for something before it saves (a file upload, a feed, a connection
+  test, a password hash), it now reads again what it checked, and the rights of whoever sent
+  the request, in the same step as the write; the corrections this brought to light are listed
+  under "Fixed".
+- **One migration, so the way back is the backup.** Unlike the earlier foundation releases,
+  this one brings a migration (284, search index, see "Fixed"). Once 2.96.0 has opened a
+  database, 2.95.0 refuses to start on it, as described in the installation guide ("Going
+  back"): going back means the previous image with the backup taken before the update. Before
+  the tag, a database from 2.95.0 was updated by this build, a backup taken on 2.95.0 before the
+  update was restored on 2.95.0 afterwards, and this build started on a new database created
+  from the baseline and again on it after a restart.
+
+### Changed
+- **A new installation creates its database in one step.** The first start used to run every
+  migration since the first release one after another (284 of them, each with its own line in the
+  log); it now applies one schema baseline with the same result and logs
+  `Schema baseline applied: migrations 1 to 284`. Existing installations are not touched: they
+  keep running only the migrations they have not seen yet. If the baseline cannot be used, the
+  start falls back to the migrations and says so in the log.
+
+### Fixed
+- **A save that collides with a change made at the same moment now says so.** When a series or
+  a CalDAV account is changed elsewhere while it is being saved, the app now shows "changed
+  elsewhere, please save again" instead of a general error.
+- **Changes made while the app waits for a server or an upload are no longer lost or
+  overruled.** Several actions check something, wait for a server or a file upload, and only then
+  save; a change made in that moment was not seen. A document shared with someone, or about
+  someone, who leaves the household during the upload is now refused like before the upload, and
+  nothing is stored. A calendar import from a link no longer assigns people who left the household
+  while the feed was loading, and if the chosen calendar is deleted meanwhile, the import says so
+  (`400`, reason `calendar_selected_calendar_not_found`) instead of claiming the feed could not be
+  fetched. Refreshing the calendars, reminder lists or address books of an account that is
+  deleted meanwhile now answers "not found" instead of an error, and an account moved to another
+  server meanwhile keeps nothing from the old one. Changing the server or user of a CalDAV
+  account checks again against the account as it is after the connection test, so a password
+  saved for another server in the meantime is never sent to the old one; if the account changes
+  during each of three connection tests, the change stops with a conflict (`409`, reason
+  `caldav_account_changed`), nothing is saved, and it can be sent again. A task or shopping item
+  is no longer uploaded to a reminder list that was switched off while the list was fetched.
+  Rights now count at the moment of saving, not only when the request arrived: an administrator
+  demoted while a new member's or housekeeper's password is being prepared gets "admin access
+  required" and no account is created, and whoever loses write access to documents while an
+  event attachment uploads gets the refusal for attachments, with no attachment, copy or change
+  to the document's sharing left behind. The same holds for the right to change other people's
+  events, for read or write access to a module (calendar, documents) and for the administrator
+  role behind the CalDAV and CardDAV settings: whoever loses one of them while an attachment, a
+  document, a calendar feed or a connection test is on its way gets the same refusal as before
+  it, and nothing is saved. An account that is deactivated during that wait gets "not signed in"
+  (`401`), the answer it would get when it next opened the app, and the app signs out.
+- **Saving a series with an attachment no longer fails when the series changes at the same
+  moment.** When a change to a recurring event left single changed dates on their own, each of
+  them first got its own copy of the attachment, and only then was the series saved. If the
+  series was changed in the meantime - its repetition removed, or one changed date replaced by
+  another - the save could be refused with a wrong message or end in an error. Now the save
+  follows the series as it is after the copies, and a changed date that needs a copy gets one.
+  If the series keeps changing while the copies are made, the save stops after three tries with a
+  conflict (`409`, reason `calendar_series_changed`) instead of an error: nothing is saved, the
+  copies are removed, and the change can be sent again. This also applies to changing "this and
+  following" dates of a series. If the attached document is deleted while the copies are made,
+  the changed dates are saved without a copy of it. Changing a single date or "this and
+  following" dates with an attachment now checks the series again after the upload: if it was
+  deleted or made private in the meantime, the answer is the same "not found" as before the
+  upload and nothing is saved. A new event with an attachment likewise checks again that the
+  chosen people and the chosen CalDAV calendar are still available. A save that is refused after an attachment upload now also says why with what was checked,
+  not with what happened while the upload was being removed.
+- **Changing the document storage no longer cuts off documents stored at the same moment.** The
+  WebDAV settings and the Google Drive connection check that existing documents stay reachable,
+  but they checked before testing the new connection over the network and saved afterwards. A
+  first document stored during that test ended up behind a WebDAV connection or a Google account
+  that could not reach it, and two WebDAV changes saved at the same time could combine into a
+  connection that was never tested. Now the check is repeated on the documents and settings as
+  they are when saving; if they changed in the meantime, the change is refused and can be made
+  again. The same holds the other way round: a document or calendar attachment uploaded while the
+  storage settings are changed is no longer saved behind the old connection; the upload is
+  refused with a note to send it again, and the file is removed from where it was put.
+- **Outlook and CardDAV syncs of one account no longer get in each other's way.** When the
+  regular sync and "Sync now" (or, for Outlook, connecting the account) ran at the same time, an
+  event could be created twice in Outlook, and the extra copy stayed there for good; a CardDAV
+  sync could delete a contact the other sync had just imported, which then came back later as a
+  new contact without what was attached to it. Now only one sync runs at a time; a second one
+  waits for it and then runs once. An event made private, deleted, given another calendar or
+  left out of the automatic sync while an Outlook sync is running is no longer sent by that
+  sync, and an address book switched off during a CardDAV sync is no longer imported. An
+  Outlook account removed while its sync is creating an event no longer leaves that new copy
+  behind in Outlook: the sync deletes it again and does not report the account as synced.
+- **A reminder is no longer sent twice when a push or a channel answers slowly.** Reminders go
+  out once a minute; when sending them took longer than that (a slow push service or an ntfy,
+  Gotify, webhook or e-mail channel that answers late), the next run started anyway and sent the
+  reminders the first one had not finished yet a second time. Now a new run starts only once the
+  previous one is done, and a reminder that is being sent is never sent again in the meantime.
+  A reminder also goes out only if it is still due when its turn comes: one deleted, dismissed or
+  moved to a later time, or whose module was switched off or taken away while earlier reminders
+  were being sent, no longer goes out, and a channel switched off, deleted or made a household
+  channel in that time no longer hears it.
+- **A recipe provider sync no longer deletes a recipe another sync just imported.** When the
+  hourly sync and "Sync now" ran for the same Mealie or Tandoor account at the same time, one of
+  them could delete a recipe the other had just imported, so the meal plan lost its link to it,
+  or both tried to add the same recipe and the sync ended with an error, skipping the remaining
+  accounts. Now only one sync runs per account at a time; a second one waits for it and then
+  runs once, with the account's address and token as they are when it starts. An account that
+  is deleted meanwhile is skipped and the other accounts are still synced ("Sync now" answers
+  that the account was not found); an account switched off meanwhile is left out of the sync of
+  all accounts.
+- **A calendar chosen for an event while its changes are being sent is kept.** When several
+  events waited to go out to Google Calendar or a CalDAV server, a calendar picked for one of
+  them while an earlier one was still being sent could be dropped, and the event stayed where it
+  was while the app showed the new calendar. An event could also still be moved to the
+  calendar picked before, even after it had been set back. Now the event goes to the calendar
+  that is chosen when its turn comes, and a later choice is never cleared with an earlier one.
+- **A sync no longer undoes a change made while it runs.** A task or shopping item edited
+  while the CalDAV reminders sync was fetching from the server got the server's old state back,
+  and that old state was then sent to the server; one deleted in that moment came back. The same
+  held for a calendar event deleted during an iCloud or CalDAV sync, and for a CalDAV calendar
+  that was deselected with its events during a sync: its events were read in once more. A sync
+  now asks for each entry whether a local change is waiting at the moment it writes it.
+- **Replacing a calendar attachment no longer undoes a change made in the meantime.** While a
+  new attachment was still uploading (WebDAV or a cloud storage can take seconds), a second save
+  of the same event could change its description, location or end, and the attachment save then
+  wrote the old values back. It now keeps what the event holds when it saves, the occurrences
+  of a series stay in the calendar the series is in, and a new start that the series changed in
+  the meantime no longer allows is refused as before. Every check of the save now runs again
+  against the event as it is when it is saved: an event deleted or made private during the upload
+  answers "not found", one that got a sync target refuses a local calendar, and in every refused
+  case the uploaded file is removed again.
+- **Changing your password twice at the same time keeps one of the two.** Two password
+  changes for the same account that overlapped could both succeed, each signing out the other,
+  and the one that finished last counted. Now the second one gets the same answer as a wrong
+  current password and nobody is signed out by it.
+- **A password reset link works exactly once.** Two requests with the same link that
+  arrived at almost the same time could both set a password, and the one that finished last
+  counted. Now only the first one sets the password; the second gets the same answer as an
+  expired link. An account that is deactivated while the new password is being saved no longer
+  gets it.
+- **Large shopping lists, calendars and task lists change quickly again.** Every change to a
+  searchable entry read the whole search index, so renaming or clearing 4000 shopping items took
+  seconds and a CalDAV sync of a large calendar slowed down with every event; each entry is now
+  found in the index directly (migration 284, the index is rebuilt once on update).
+
+## [2.95.0] - 2026-11-24
+
+### Changed
+- **Every list in a request body has a maximum number of entries.** This is about your own API
+  clients; the app stays below every limit, and the shopping list now clears more than 1000
+  checked items in several requests. A list longer than its limit (for example more than 1000
+  ids in `DELETE /shopping/{listId}/items/checked`, more than 100 assignees, more than 200
+  ingredients) was accepted and worked through entry by entry; it is now a 400 with
+  `reason: validation` and `fields` naming the list and the rule `maxItems`. Each list carries
+  its limit as `maxItems` in the API description; the limits and their reasons are listed under
+  "Limits of lists in a request" in the API section of `docs/SPEC.md`. Because the undo of a
+  transfer to the shopping list sends back everything the transfer added in one request, a
+  transfer of more than 1000 ingredients (a meal-plan import over a long period, a meal or
+  recipe with that many ingredients) is now refused before anything is written, with
+  `reason: kitchen_transfer_too_large`; the import dialog says so in its preview.
+- **A calendar event with an assignee who has no account, or with an unreadable attachment, is
+  refused with 400.** This is about your own API clients; the app sends neither. `POST /calendar`
+  and `PUT /calendar/{id}` with an `assigned_to` id that belongs to no account answered 500 and
+  now answer 400 `An assigned person no longer exists.`, the sentence the occurrence routes
+  already use; `attachment_data` that is no base64 data URL (`xyz`, `data:image/png;base64,???`)
+  answered 500 and now answers 400 `attachment_data must be a base64 data URL.`. Nothing is
+  written in either case.
+- **Every calendar attachment the server cannot take is refused with 400.** This is about your
+  own API clients; the event form checks type and size before it sends. `POST /calendar`,
+  `PUT /calendar/{id}`, `PUT /calendar/{seriesId}/occurrences/{recurrenceId}` and its
+  `/following` answered 500 for an `attachment_data` with a type off the list, without bytes,
+  above the upload limit or with bytes that do not match the type, the two occurrence routes
+  also for text that is no base64 data URL. They now answer 400 with one sentence per case
+  (`attachment_data: this file type is not allowed.`, `attachment_data: the file is empty.`,
+  `attachment_data: the file may be at most 5 MB.`, `attachment_data: the content does not
+  match the declared file type.`, `attachment_data must be a base64 data URL.`), and nothing is
+  written or uploaded.
+- **An empty push `endpoint` is refused by the API description.** This is about your own API
+  clients; the app always sends the endpoint of the browser's subscription. `POST
+  /push/subscribe` and `POST /push/unsubscribe` with `endpoint: ""` still answer 400, now with
+  `reason: validation` and `fields` (`body/endpoint`, `minLength`) instead of their own sentence;
+  `PUT /push/wall-mode` with `endpoint: ""` answered 204 and changed nothing, and is now the same
+  400.
+- **The calendar subscription feeds and the API description download are checked like every
+  other route.** This is about your own scripts; the app sends nothing that is refused now.
+  `?download=` at `/openapi.json` and `/api/v1/openapi.json` takes only `1`: `download=0`,
+  `download=true`, an empty `download=` and the parameter given twice (`download=1&download=1`,
+  `download=1&download=0`) answered the document inline and are now a 400 with
+  `reason: validation`; without the parameter the document is still answered inline, and an
+  account that is not an administrator still gets its 401 or 403 first. The six subscription
+  feeds (`/feed/calendar`, `/birthdays`, `/inventory-deadlines`, `/cycle`, `/schedule`,
+  `/waste`) keep their addresses, their tokens and their answers; only an internal error is now
+  answered as JSON (`{"error":"Internal server error.","code":500}`) instead of the text
+  `Internal error`, and it is logged without the token.
+- **The calendar and the overview check every request against the published API description.**
+  This is about your own API clients; the app sends nothing that is refused now (from this
+  release on the subscription settings send `shared` as `true`/`false`, they sent `1`/`0`).
+  Under `/api/v1/calendar` (events, occurrences, local calendars, the personal feed, holidays,
+  sync targets, ICS subscriptions and the import; the Google, Apple, CalDAV and Outlook routes
+  follow) input that used to be quietly accepted, replaced or answered with a 500 is now refused
+  with a 400:
+  - a path id that is not plain digits: `1abc`, `1.0` and `1e0` reached event or subscription 1,
+    `0x1` and `1.0` local calendar 1 - also to delete it;
+  - a switch that is not `true`/`false`: `all_day` as `1`, `"false"` or `{}` made an all-day
+    event, `countdown` as `1` or text, `shared` of a subscription as `1`, `"x"` or `null` (stored
+    as 1 or 0);
+  - an id that is not a whole number: `local_calendar_id: "1"` or `true`, `assigned_to: "2"`,
+    and assignees `[1.5]` or `[-1]` (a 500) or `[0]`, `[{}]` (dropped silently); a subscription's
+    default assignees or the people of an import as text;
+  - an unknown `visibility` (silently `all`), an `icon` that is not text (`5` became `calendar`),
+    `color: ""` (no colour), `end_datetime: ""`, a start or end `2026-02-30` as a plain date, a
+    `target_*` or attachment field of the wrong type (`attachment_data: 5` was ignored);
+  - a local calendar `color: null` (became the default blue), `sort_order` as text, `null` or
+    `true`, and `PUT /calendar/calendars/{id}` with `{}` (did nothing);
+  - `POST /calendar/import` with both `ics` and `url` (the file won);
+  - query garbage: `/calendar/upcoming?limit=` `abc`, `0`, `-1`, `1.5` or given twice (5, or -1
+    unchecked; a limit above 20 is still cut to 20), `assigned_to=abc` and a `from`/`to` that is
+    no calendar day on `GET /calendar` (an empty list), `from`/`to` of `/calendar/holidays`
+    (month 13 answered an empty list; a missing day was a 400 already), `q` of the search given
+    twice.
+
+  A PUT or PATCH without a body is a 400 (it answered 200 and changed nothing). The check runs
+  before the event, series or subscription is looked up, so a bad request is a 400, not a 404 or
+  the 403 of a child without the right to change others' events; a valid one meets those as
+  before. Two refusals stay in front of it: without write access to the calendar, managing local
+  calendars answers 403 also with a malformed request, and so does an attachment without write
+  access to documents. Lengths, the calendar run of a date-time, the recurrence rule and every
+  refusal with a `reason` the app shows stay with the routes (`calendar_name_invalid`,
+  `calendar_subscription_name_invalid`, `calendar_ics_url_invalid`, `malformed_recurrence_id`,
+  `invalid_recurrence_id` and the others); a body of the wrong type now answers
+  `reason: validation` with the field. `GET /dashboard` keeps its lenient query: every value its
+  description tolerates still answers 200.
+- **The Google, Apple, CalDAV and Outlook settings routes check every request against the
+  published API description, and an unknown account answers 404.** This is about your own API
+  clients; the settings pages send nothing that is refused now. Under
+  `/api/v1/calendar/google`, `/apple`, `/caldav`, `/outlook` and `/external-calendars` input
+  that used to be quietly accepted or answered with a 500 is now refused with a 400:
+  - a switch that is not `true`/`false`: `enabled: "false"` or `{}` switched a CalDAV calendar
+    or reminder list ON, `0` or `null` off (the Google and Outlook switches and `readonly` were
+    refused already, now with `reason: validation`);
+  - a path id that is not plain digits: `PUT /caldav/accounts/1abc` changed account 1,
+    `DELETE /caldav/accounts/1abc` and `DELETE /outlook/accounts/1.0` deleted it;
+  - a value of the wrong type: `name: 5` was stored as the name of a CalDAV account,
+    `targetModule: "x"` of a reminder list and `calendarUrl: 5` answered 500, `ownerUserId` of
+    an Outlook account as text or `""` (use `null` to clear it), people as text or `0`, an
+    `expected_token` that is not 64 hex digits, a `source` other than `google`, `apple` or
+    `caldav`;
+  - `deleteEvents` and `refresh` in the query other than `true` or `false` (only `true` counted,
+    anything else meant false);
+  - `PUT /caldav/accounts/{id}` and `PUT /outlook/accounts/{id}` without a body.
+
+  A CalDAV or Outlook account in the path that does not exist now answers 404 with
+  `reason: caldav_account_not_found` or `outlook_account_not_found`. It answered 500
+  (`"Failed to delete CalDAV account."` and the like) or, for CalDAV, 502 with
+  `remote_failed` and `"The CalDAV server refused the request or could not be reached."` -
+  although no server was asked. Admin rights are checked first (a member gets 403 also with a
+  malformed request), then the request, then the account (a malformed request to an unknown
+  account is a 400). The OAuth callbacks take whatever query Google or Microsoft send and still
+  lead back to the settings. The refusals with a `reason` the app shows (`apple_url_invalid`,
+  `password_required`, the default assignees) and the checks of length and blank values stay
+  with the routes; a body of the wrong type now answers `reason: validation` with the field.
+- **The tasks check every request against the published API description.** This is about
+  your own API clients; the app sends nothing that is refused now. The description itself is
+  corrected where it refused what the app sends: the switches `is_recurring`,
+  `recurrence_from_completion`, `countdown` and `locked` take `true`/`false` and `1`/`0`,
+  `points` takes any number and is still cut to 0-10000, `priority` and `category` take `""`
+  (not given), and the filters `status`, `priority`, `assigned_to` and `category` of
+  `GET /tasks` may be repeated (`?status=open&status=done`), as the app sends them; an unknown
+  status or priority there is still a filter without a hit. Under `/api/v1/tasks` input that used
+  to be quietly accepted or replaced is now refused with a 400:
+  - a path id that is not plain digits: `DELETE /tasks/1.0`, `1e0` or ` 1` deleted task 1, and
+    the same reached it on every other task route, the comment id included;
+  - a switch that is neither `true`/`false` nor `1`/`0`: `"false"`, `5` or `{}` counted as on,
+    `null` on an update as off;
+  - `points` as text, `true` or `""` (read as 5, 1 or 0), an unknown `visibility` (silently
+    `all` or the stored one), `""` as `start_date`, `due_date`, `due_time` (stored as no date)
+    or as `status` of a new task (became `open`);
+  - an id that is not a whole number of at least 1: `assigned_to` as `"2"`, `true`, `"abc"`,
+    `[0]` or twice the same person, `done_by_user_id: true` (named user 1), `ids` of the bulk
+    actions and `rotation_pool` as text, `parent_task_id: "1"` or `-1` (a 404);
+  - a text field that is not text: `comment: 5` and a category `name: 5` were stored as "5", a
+    tag `name: 5` or `["x"]` became a tag, a tag `[5]` in `tags`;
+  - `PATCH /tasks/categories/reorder` without a list of keys (answered 200 and did nothing),
+    `PATCH /tasks/{id}/archive` with `archived: 0` or `null`, `POST /tasks/points/rebase` with
+    `to: null`, `""` or `true` (set every task on the old default to 0 points);
+  - query garbage: `limit` of `/tasks/completions` outside 1-200 or `/tasks/{id}/completions`
+    outside 1-100 (cut silently), `user_id=abc`, `before_id=x`, `assigned_to=abc` (ignored), a
+    query value given twice where it is not repeatable;
+  - a PUT or POST without a body (`PUT /tasks/{id}` answered 200 and changed nothing; only
+    `PATCH /tasks/{id}/archive` still archives without one).
+
+  These answered 500 and are now a 400: `parent_task_id: 0` or `true`, `sync_target: 5`,
+  `status: null` or `""` on `PUT /tasks/{id}`, `/tasks/completions?limit=1.5` and
+  `order: [5, {}]` on the category order. An assignee id without an account (`assigned_to: [999]`)
+  also answered 500; it is now the 400 of a non-member ("Only household members can be chosen
+  here - user 999 is not a household member."). The check runs before the task, the comment, the
+  category or the tag is looked up, so a bad request is a 400, not a 404 or the 403 of a locked
+  task or of someone else's comment; a valid one meets those as before. Two refusals stay in
+  front of it: the default-points preview and rebase answer a member 403 `admin_required`, and
+  the hand order answers 403 `reorder_not_allowed` without the right to change it, also with a
+  malformed request. Leaving out `document_ids` on `PUT /tasks/{id}/documents` still removes
+  every visible link, as the description now says. The refusals with a `reason` and the checks of
+  length, blank values, categories and the recurrence rule stay with the routes; a body of the
+  wrong type now answers `reason: validation` with the field.
+- **The preferences and the push routes check every request against the published API
+  description.** This is about your own API clients; the app sends nothing that is refused now.
+  The description itself is corrected where it refused what it promised: `lang` of
+  `/preferences/holidays/subdivisions/{countryCode}` takes any text again, an unsupported code
+  answers in English. Under `/api/v1/preferences` and `/api/v1/push` input that used to be
+  quietly accepted or replaced is now refused with a 400:
+  - `PUT /preferences` without a body or with a list instead of an object (answered 200 and
+    changed nothing);
+  - a push subscription whose `keys.p256dh` or `keys.auth` is not text or empty (`p256dh: 5` was
+    stored), or whose `endpoint` is longer than 2048 characters;
+  - `POST /push/unsubscribe` with an `endpoint` that is not text (`5` answered 204 and did
+    nothing), `POST /push/test` with a `title`, `body` or `endpoint` that is not text (sent the
+    default text instead);
+  - `lang` of the holiday regions given twice (answered in English).
+
+  `POST /push/unsubscribe` with an object as `endpoint` answered 500 and is now a 400.
+  Malformed input that was refused already (a push subscription without keys, `endpoint: 5`, a
+  wall pause without a boolean `active`, a country code `de` or a region code `x` on the holiday
+  lists) is still a 400, now with `reason: validation` and the field instead of the route's own
+  sentence. The settings registry keeps checking `PUT /preferences` field by field: the
+  description checks only that the body is an object, so a member sending an admin field still
+  gets 403 `admin_required`, also for an invalid value, every field keeps its own 400 sentence,
+  and unknown keys are still ignored. The check that a push endpoint is a public https address
+  stays with the route. `POST /push/test` still takes no body.
+- **Sign-in, setup, the session and your own account check every request against the published
+  API description.** This is about your own API clients; the app, the iOS app and the YunoHost
+  package send nothing that is refused now. The description itself is corrected where it
+  refused the app: the password change (`PATCH /auth/me/password`) is documented with the
+  `current_password` and `new_password` the settings page sends (it said `currentPassword`),
+  the profile with the phone, email and birthday fields the page sends, and accepting an
+  invitation no longer requires a password where password sign-in is turned off. Under
+  `/api/v1/auth` (sign-in, setup, password reset, invitation preview and accept, second factor,
+  signed-in devices and pairing, profile, own password, Gravatar, the changelog mark) input that
+  used to be quietly accepted or read as something else is now refused with a 400:
+  - a sign-in whose `username` or `password` is a list, a number or an object (a list with one
+    known username signed in);
+  - a password that is not text or longer than 1024 characters at setup, reset, accepting an
+    invitation and changing your own password (a number was stored as the password; a password
+    over 1024 characters could be set but never typed at the sign-in);
+  - a username longer than 64 characters at the sign-in;
+  - a reset or invitation token or a second-factor code that is not text (a number was checked
+    as text);
+  - `GET /auth/invites/preview` without `token` or with it twice (answered `valid: false`),
+    `POST /auth/forgot-password` and `/auth/reset-password/check` with an `identifier` or
+    `token` that is not text (answered 200);
+  - a profile `display_name`, `phone` or `email` that is not text (`5` was stored as `"5"`), an
+    `avatar_color` that is empty, `null` or not `#RRGGBB` (fell back to blue), an empty
+    `avatar_data`, a `birth_date` that is empty or no calendar date, a `birth_year_unknown` that
+    is not `true` or `false`;
+  - a changelog mark whose `latest` is not text (`5` was stored as `"5"`);
+  - a signed-in device id with decimals such as `1.0` in the path.
+
+  A token that is not text at `POST /auth/reset-password` and `/auth/invites/accept`, and a
+  sign-in or setup whose username is a list or an object, answered 500 and are now a 400.
+  Malformed input that was refused already (a sign-in over 64 or 1024 characters, a
+  second-factor code over 64 characters, a device field or a pairing `server` that is not text,
+  a request without a body) is still a 400, now with `reason: validation` and the field instead
+  of the route's own sentence. The answer depends on the shape of the request only, never on whether an account exists; a 400
+  counts against the sign-in, reset, second-factor and pairing rate limits like any other failed
+  attempt. Two things still come before the shape of the body: once an account exists,
+  `POST /auth/setup` answers 403 (404 in production) whatever is sent, and an API token gets 403
+  at `POST /auth/devices`, `/auth/devices/pair` and `/auth/logout-others` whatever is sent. A
+  missing second-factor code, or one that is not text, is now a 400 before the route says that
+  no sign-in is waiting or that two-factor authentication is off; the shape is public, the 400
+  says nothing about the account. The checks of length after trimming, the username format,
+  the shortest password (counted after Unicode normalization), the time zone, the language, the
+  pairing code and every second factor stay with the routes, with their own sentences and
+  reasons. Unknown fields are still ignored everywhere, at the setup above all.
+- **Account administration checks every request against the published API description.** This
+  is about your own API clients; the settings pages send nothing that is refused now. With this,
+  every route under `/api/v1/auth` does. The description itself is corrected where it fell
+  short of the app: an invitation documents the `permission_preset` the invitation dialog sends,
+  an invitation and a member change may be sent without a body (they answered 201 and 200 that
+  way, the description required one), and `PUT /auth/2fa/require` documents its body. Under
+  `/api/v1/auth` (invitations, the household two-factor requirement and overview, signing a
+  member out of every device, API tokens, member accounts) input that used to be quietly
+  accepted or read as something else is now refused with a 400:
+  - a switch that is not `true`/`false`: `system_admin: "true"` made an administrator at
+    `POST /auth/users` and `POST /auth/invites`, `system_admin` as `null`, `1` or `"x"` at
+    `PATCH /auth/users/{id}` demoted an administrator to member, `sso_only`, `send_email` and
+    `birth_year_unknown` as `1`, `"true"` or `null`; `PUT /auth/2fa/require` with
+    `required: "1"` turned the requirement on, `"true"`, `1`, `null` or `[true]` turned it off;
+  - a text field that is not text: a `display_name`, `name` of an API token, `phone` or `email`
+    of `5` was stored as `"5"`, an object as `"[object Object]"`, a `username` or password as a
+    list or a number was taken as text;
+  - a password longer than 1024 characters at `POST /auth/users` and `PATCH /auth/users/{id}`
+    (it could be set but never typed at the sign-in);
+  - `subject_user_id` of an API token as text, `true` or a list (`"2"` and `[2]` picked account
+    2, `true` account 1), or below 1;
+  - `expires_at` of an API token as a plain date such as `2999-01-01` (the description has
+    always said date and time, as the settings page sends it);
+  - a member's `avatar_color` that is empty, `null` or not `#RRGGBB` (fell back to blue, and
+    `null` answered 500 when creating a member), an empty `avatar_data`, a `birth_date` that is
+    empty or no calendar date, an unknown `permission_preset` or `family_role` (refused already,
+    now with `reason: validation`);
+  - a path id that is not plain digits: `DELETE /auth/users/5abc` deleted account 5,
+    `PATCH /auth/users/1.5` changed account 1, `DELETE /auth/invites/1.0` revoked invitation 1,
+    `DELETE /auth/api-tokens/1.0` revoked token 1; `DELETE /auth/users/abc` answered 404.
+
+  The check runs after the administrator check: anyone else still gets 401 or 403 whatever is
+  sent, and an API token still gets 403 `browser_session_required` at
+  `POST /auth/users/{id}/devices/sign-out` whatever the id. It runs before the account,
+  invitation or token is looked up, so a malformed request is a 400, not the 404 of an unknown
+  member or the 409 of a taken username; a valid one meets those as before. Leaving out
+  `required` at `PUT /auth/2fa/require` still switches the requirement off, as the description now
+  says. The shortest password (counted after Unicode normalization), the username format, the
+  length of names after trimming, the email checks for accounts without a password, the expiry in
+  the future and the known scopes stay with the routes, with their own sentences and reasons.
+  Unknown fields are still ignored.
+- **The budget and the subscriptions answer an unexpected failure with the same sentence as the
+  rest of the API.** Every route under `/api/v1/budget` said `"Internal error"` on such a 500,
+  and the subscription routes a sentence of their own (`"Subscriptions could not be loaded."`,
+  `"Subscription could not be created."` and the like); they now answer
+  `{ "error": "Internal server error.", "code": 500 }`. The status stays 500, and the app shows
+  its own message for it as before. Every other answer is unchanged.
+- **The calendar and the overview answer an unexpected failure with the same sentence as the
+  rest of the API.** The event routes under `/api/v1/calendar` said `"Internal error."` on such a
+  500 (for example with an assignee id that is no user, or an attachment that is no valid file),
+  `GET /calendar/sync-targets` said `"Failed to list sync targets."` and `GET /dashboard`
+  `"Dashboard could not be loaded."`; they now answer
+  `{ "error": "Internal server error.", "code": 500 }`, as the other calendar routes already did.
+  The status stays 500, and the app shows its own message for it as before. Every other answer
+  is unchanged.
+- **The Google, Apple, CalDAV and Outlook settings routes answer an unexpected failure with the
+  same sentence as the rest of the API.** On a server-side failure they said a sentence of their
+  own (`"Failed to update calendar selection."`, `"Failed to update reminder selection."`,
+  `"Failed to update Outlook account."`, `"Failed to fetch calendars."`, `"CalDAV sync failed."`,
+  `"Connecting the Apple calendar failed."`, `"The read-only mode could not be saved."` and the
+  like); they now answer `{ "error": "Internal server error.", "code": 500 }`. Today this is
+  reachable with a CalDAV calendar or reminder list, or an Outlook calendar, that the account does
+  not have, and with an Outlook account change the account refuses (an empty name, an owner who is
+  no user, nothing to change); the settings page shows its own message there as before. The
+  status stays 500. Where a server-side failure hit connecting a CalDAV or Apple account, an Apple
+  sync or refreshing the CalDAV calendars or reminder lists, the page framed the server's sentence
+  ("Connection failed: Failed to fetch calendars."); it now shows its general error message, as
+  for every other 500. A refusal of the foreign server keeps its class ("Connection failed: HTTP
+  401"). Every other answer is unchanged.
+- **The tasks answer an unexpected failure with the same sentence as the rest of the API.**
+  `GET /tasks/sync-targets` said `"Failed to list sync targets."` on a server-side failure; it
+  now answers `{ "error": "Internal server error.", "code": 500 }`, as every other task route
+  already did. The status stays 500. The task dialog still falls back to "local only" and the
+  task settings show their own message there, as before. Every other answer is unchanged.
+- **Push notifications answer an unexpected failure with the same sentence as the rest of the
+  API.** The routes under `/api/v1/push` (public key, subscribe, unsubscribe, wall pause, test
+  push) said `"Internal error."` on a server-side failure; they now answer
+  `{ "error": "Internal server error.", "code": 500 }`. The status stays 500. The notification
+  settings still show their own message when switching push on or off or sending a test push
+  fails, as before. Every other answer of the push and preferences routes is unchanged.
+- **Signing out and starting the SSO sign-in answer an unexpected failure with the same sentence
+  as the rest of the API.** `POST /auth/logout` said `"Logout failed."` when the session could not
+  be ended, `GET /auth/oidc/start` and `POST /auth/oidc/link/start` said
+  `"OIDC initialization failed."` when the identity provider could not be reached or the start
+  failed otherwise; they now answer `{ "error": "Internal server error.", "code": 500 }`. The
+  status stays 500, and the server log still names the provider's error at the SSO start. The app
+  signs out locally and goes to the sign-in page as before, and the account settings show their
+  own message when linking SSO fails; the SSO button of the sign-in page opens the start address
+  directly, so a browser shows the new sentence there. Every other answer of the sign-in, session
+  and own-account routes is unchanged.
+- **Setting the default assignees of a synced calendar takes the people.** This is about your
+  own API clients; the app sends them already. `PATCH /calendar/external-calendars` without
+  `default_assignee_user_ids` and without `default_assignee_user_id` emptied the calendar's default
+  assignees, so every event the sync brought in afterwards arrived unassigned. One of the two is
+  required now (a 400 with `reason: "validation"`, before the 404 of an unknown calendar);
+  `default_assignee_user_ids: []` or `default_assignee_user_id: null` still clears the set.
+- **Setting the documents of a task takes the list.** This is about your own API clients; the app
+  sends it already. `PUT /tasks/{id}/documents` without `document_ids` removed every document
+  link of the task the caller could see, with a 200 and no message. `document_ids` is required
+  now (a 400 with `reason: "validation"`, before the 404 of an unknown task and the 403 of a
+  locked one); `document_ids: []` still removes the links.
+- **Signing out a device by a negative id answers 404.** This is about your own API clients; the
+  app signs out only devices from its list. `DELETE /auth/devices/-1` and `/auth/devices/-0`
+  answered 400 `"Invalid device ID."`; like `0` and an id that is no device of yours they now
+  answer 404 `"Device not found."`. A path id that is not plain digits stays a 400.
+- **Setting the household two-factor requirement takes the switch.** This is about your own API
+  clients; the settings page always sends it. `PUT /auth/2fa/require` requires `required`: a
+  request without it used to switch the household's two-factor requirement off, now it is a 400
+  with `reason: "validation"` and nothing changes. The check still runs after the administrator
+  and CSRF checks.
+- **The MCP tool `call_api_operation` names the refused fields.** When the API refuses a request
+  for its content, the tool's error now ends with the path and rule of each refused field, for
+  example `[fields: type at body/title]` - at most ten, then "and N more". Values are never
+  named. Errors without such fields read as before.
+
+### Removed
+- **`role: "admin"` no longer makes an administrator at `POST /auth/users`.** This is about your
+  own API clients; the settings page sends `system_admin`. Next to `system_admin: true` an
+  undocumented `role: "admin"` created an administrator too. `role` is now an unknown field like
+  any other and is ignored: without `system_admin: true` the new account is a member.
+
+### Fixed
+- **Very long id lists no longer fail with an internal error.** A list of more than 32 765 ids
+  in one request, such as `DELETE /shopping/{listId}/items/checked` with `{ ids }`, answered 500
+  because SQLite takes at most 32 766 values per statement; the server now hands every such list
+  to the database as one value. A synced address book entry with that many phone numbers,
+  e-mail addresses or postal addresses is stored as well. Lists in a request body now have a
+  much lower limit of their own (see "Every list in a request body has a maximum number of
+  entries" above), so such a request is answered 400.
+- **Tasks: `updated_at` moves again when a task is actually changed.** Every database from
+  migration v4 on had silently lost the trigger that keeps `tasks.updated_at` current: the table
+  rebuilds (v4, v25, v114) dropped the table together with its triggers, and the last rebuild
+  re-created the search triggers but missed this one. Editing a task kept `updated_at` frozen at
+  the creation time, while calendar events advanced correctly. A new migration restores the
+  trigger; existing values stay as they are, only further updates advance the timestamp.
+- **A member whose stored colour is not `#RRGGBB` can change their profile again.** A colour
+  stored before the colour rule (an older installation, an import, a hand edit of the database)
+  such as `red` turned every change of the profile (`PATCH /auth/me/profile`) and every change an
+  administrator made to that member (`PATCH /auth/users/{id}`), the name included, into a 400
+  `"avatar_color must be a valid HEX color (#RRGGBB)."`, whatever the request said. Only a colour
+  that is sent is checked now, and it still has to be `#RRGGBB`; the stored one stays until it is
+  replaced.
+- **Refreshing the calendars of an Outlook account answers an expired sign-in with 409
+  `outlook_reauth_required` and a refusal of Microsoft with 502 and its class, instead of a 500.**
+
+### Security
+- **Passwords are hashed with Argon2id, and a password over 72 bytes counts in full.** New and
+  changed passwords are stored as Argon2id (RFC 9106) with the parameters of the OWASP Password
+  Storage Cheat Sheet: 19 MiB of memory (m=19456 KiB), 2 passes, parallelism 1, a 16-byte salt
+  and a 32-byte hash. It comes with Node itself (`node:crypto`), no new dependency. bcrypt read
+  only the first 72 bytes of a password: two passwords that differed only after that (after 18
+  emoji, or 72 Latin letters) were the same password. Existing bcrypt hashes stay valid and are
+  replaced by an Argon2id hash on the next successful sign-in; nobody has to reset a password.
+  A failed sign-in takes as long for an unknown account as for one with an old or a new hash, so
+  the response time does not tell which accounts exist.
+  **After this version you cannot go back to an older one without every account that has signed
+  in, been created or set a password since having to reset its password**: older versions do not
+  know Argon2id and refuse those sign-ins.
+- **A request with broken JSON no longer writes part of its body into the server log.** The
+  log line of such a 400 quoted the parser's message, and that message quotes a slice of the
+  body: at `POST /auth/login` that could be part of the password. The log now names only the
+  kind of error. The response is unchanged.
+
+## [2.94.0] - 2026-11-22
+
+### Changed
+- **The budget and the subscriptions check every request against the published API
+  description.** This is about your own API clients; the app sends nothing that is refused now.
+  Under `/api/v1/budget` (accounts, categories, entries, series, loans, plans, statistics,
+  transfers) and `/api/v1/budget/subscriptions`, input that used to be quietly accepted,
+  replaced or answered with a 500 is now refused with a 400:
+  - a path id that is not plain digits: `1abc`, `1.0` and `1e0` reached account, entry or loan 1,
+    `0x1` and `1.0` reached transfer or subscription 1 - also to delete it, and `POST
+    /subscriptions/0x1/renew` booked a payment;
+  - a month outside 01 to 12: `GET /budget?month=2026-13` with a running series wrote an entry
+    dated `2026-13-05`, a loan stored `start_month: "2026-13"`, and the summary, the plan and
+    the export answered for month 13; a day that is not `YYYY-MM-DD` (`anchor=2026-13-45` of the
+    statistics answered 500);
+  - a number, list, object or truth value in a text field: an account, category, entry,
+    transfer, loan or subscription category named `{}` was stored as `"[object Object]"`, a
+    number as text; on editing an entry, a series, a loan or a subscription a number answered
+    500;
+  - `null`, an empty string, text, a truth value or a list as an amount: `null` and `""` set an
+    entry, a series, an account's starting balance or the subscription budget to 0, `true`
+    counted as 1, `[5]` as 5, `"0x10"` as 16; `credit_limit: ""` is now `null` to clear it;
+  - an unknown `interest_mode` of a new loan became a loan without interest, an unknown
+    `visibility` of an entry, transfer, loan or subscription the default; an unknown loan
+    `direction` or account `type` (`""` was stored as the type), category `type`,
+    `recurrence_interval` (`null` answered 500), `billing_cycle` (missing or `""` answered
+    500) or `end_type`;
+  - switches that are not `true`/`false` (`0`/`1` on entries): `is_recurring: "false"` started
+    a series, `archived: "false"` archived an account;
+  - ids in a body that are not whole numbers: `account_id: ""` or `"1"`, a subscription's
+    `category_id: true` (a 500), `responsible_user_ids` and `attachment_document_ids` with
+    non-numbers (dropped silently), the order lists (`order: [{}]` of the categories answered
+    500, missing or empty changed nothing; the subscription order took any list);
+  - a `query` of the logo search that is not text (`5` was looked up as the website `5`);
+  - a query value outside its type, or given twice: `scope=x`, `account_id=abc`, `loan_id=abc`,
+    a month of the export or plan that is not `YYYY-MM` (the current month), `range=day`,
+    `include_archived=yes`, a subscription `status`, `enabled`, `category_id` or
+    `payment_method_id` outside its values (no filter, or an empty list).
+
+  The check runs before the row is looked up, so a bad request is a 400, not a 404 or 403 (the
+  write rule of the personal budget mode); a valid one meets those as before. Lengths, ranges,
+  the calendar day and every refusal with a `reason` the budget page shows stay with the routes;
+  a body of the wrong type now answers `reason: validation` with the field (for example
+  `entry_date_invalid` for `date: "nope"`, `loan_direction_invalid` for an unknown direction).
+  The loan preview answers an unknown `interest_mode` with 400 instead of `{ ok: false }`. A
+  PUT without a body is a 400; `PATCH /budget/{id}/confirm` still takes none. An unexpected
+  error of a subscription route now answers `Internal server error.` like every other route
+  (it was `Internal error.`).
+- **The shopping list, documents, the document storage settings and the DMS connection check
+  every request against the published API description.** This is about your own API clients;
+  the app sends nothing that is refused now (from this release on it sends the folder of a
+  document, the DMS account and the order of the shopping categories as numbers). Under
+  `/api/v1/shopping` and `/api/v1/documents` (with `storage/google-drive` and `dms`), input that
+  used to be quietly accepted, replaced or answered with a 500 is now refused with a 400:
+  - a path id that is not plain digits: `0x1`, `1.0` and `1e0` reached document 1, and on the
+    shopping list `1.0` reached list or item 1;
+  - a number, list, object or truth value in a text field: a shopping list, shop, category,
+    folder or document named `{}` was stored as `"[object Object]"`, a number as text;
+  - an unknown `visibility` of a new or linked document became `family`, visible to the whole
+    household; an unknown `category` became `other`, and on editing a document an unknown
+    `visibility`, `category` or `status` was ignored;
+  - an unknown DMS `provider` became `paperless`; a `dms_document_id` that is neither text nor a
+    number was stored as its text (`true`, `"[object Object]"`);
+  - an unknown `folder_key` of an upload was dropped; an unknown `selected_upload_backend`, an
+    `enabled` of the WebDAV settings that is not `true` or `false`;
+  - a number field sent as a truth value, text or list: `expiry_reminder_days: true` was stored
+    as 1, `price_cents: true`, `[]` and `"0x10"` as 1, 0 and 16; ids in a body that are not
+    whole numbers or digit text (`folder_id`, `parent_id`, `subject_user_id`, `account_id`,
+    `document_id`; `parent_id: true` and `"0x1"` were read as folder 1);
+  - `archived: "false"` and `0` archived a document; `preview: "true"` of the meal-plan import
+    ran the real import; `is_checked` other than `true`, `false`, `0` or `1`;
+  - `order` of the shopping categories that is not a list of ids (`[{}]` and `[true]` answered
+    500, `[1.5]` and `["x"]` changed nothing), `items` of the pantry import that is not a list
+    of entries (taken as empty), `ids` of the kitchen undo that are not whole numbers (dropped);
+  - a query value outside its type, or given twice: a doubled `q` of the shopping suggestions
+    answered 500; `status`, `category`, `folder_id` and `expiring` of the document list and an
+    empty `documents` of a folder deletion fell back silently to no filter or `unfile`;
+    `limit` of the price history outside 1 to 50 was clamped.
+
+  The check runs before the row is looked up, so a bad request is a 400, not a 404, 403 or 409;
+  a valid one meets those as before. The admin check of the storage settings, Google Drive and
+  every DMS route, and the meal-plan and pantry rights of the two kitchen imports come first:
+  403 stays 403, also for a bad request. Lengths stay with the routes. Sharing a document with
+  an id that has no account answers the 400 of a non-member instead of 500. A DMS account stored
+  with a built-in property name as its provider no longer reaches a broken adapter.
+- **Contacts, contact sync and the meal plan check every request against the published API
+  description.** This is about your own API clients; the app sends nothing that is refused now
+  (from this release on the meal dialog sends the chosen recipe as a number). Under
+  `/api/v1/contacts`, `/api/v1/contacts/cardav` and `/api/v1/meals`, input that used to be
+  quietly accepted, replaced or answered with a 500 is now refused with a 400:
+  - a path id that is not plain digits: `0x10` and `abc` found nothing (404), `1e2` reached row 1;
+  - a number, list, object or truth value in a text field: a contact named `{}` was stored as
+    `"[object Object]"`, a number as text; on editing a contact or a meal, and on the
+    ingredients of a meal, a number answered 500;
+  - `recipe_id` and `cook_user_id` that are neither whole numbers nor digit text (`"0x10"` was
+    read as recipe 16, `true` as 1 or a 500), a `listId` of a transfer that is not a whole
+    number, a meal type that is empty or `null`, a series end that is not a day;
+  - `ingredients` and `assignments` that are not lists of objects (500);
+  - an unknown `scope` on `PUT` and `DELETE /meals/{id}`: on `DELETE` it deleted the meal;
+  - `week` of the meal plan that is not a day: `abc` and an empty value fell back to the current
+    week, `2026-13-45` answered 500, `2026-02-30` rolled over into March;
+  - `order` of the contact categories that is not a list of text (taken as empty, or 500 for an
+    object entry), a category edit with neither `name` nor `color`;
+  - CardDAV: account fields that are not text (a password that was not text counted as empty),
+    `enabled` of an address book that is not `true` or `false`; the refusal carries
+    `reason: "validation"` and no `errorCode`, and the contact sync page says its sentence for
+    it;
+  - queries given twice (a doubled `q` of the meal suggestions answered 500).
+
+  The check runs before the row is looked up, so a bad request is a 400, not a 404, 403 or 409;
+  a valid one meets those as before. The admin check of contact sync and the shopping write
+  right of the two transfers to the shopping list come first: 403 stays 403, also for a bad
+  request. Lengths stay with the routes, with their `reason` and `params.limit`. Deleting a
+  contact sync account that does not exist answers 404 (`account_not_found`) instead of 500. A
+  week start stored as a built-in property name (`constructor`) no longer breaks the meal plan.
+- **The shops and the price history of the shopping list answer an unexpected failure with the
+  same sentence as the rest of the API.** `GET`, `POST`, `PUT` and `DELETE` under
+  `/api/v1/shopping/stores` and `GET /api/v1/shopping/price-history` said `"Internal error"` on
+  a server-side failure; they now say `"Internal server error."` like every other module. Status
+  500 and `code` are unchanged, and so is every answer that names a known cause.
+- **Health answers an unexpected failure with the same sentence as the rest of the API.**
+  Vitals, medications and the dose log, lab reports, activities, the CSV exports, the cycle
+  tab, caregivers, preventive care and nutrition under `/api/v1/health` said
+  `"Internal error."` on a server-side failure; they now say `"Internal server error."` like
+  every other module. Status 500 and `code` are unchanged. Every answer that names a known
+  cause stays as it was: the fasting refusals with their `reason` (and the `current` record of
+  a conflict), an undo of a dose that is not recorded (`health_dose_pending`), the reasons of
+  the cycle import, the vital limits and units, and the refusals of care. The cycle feed,
+  fasting and the visibility defaults answered this way already.
+- **Health checks every request against the published API description.** This is about your
+  own API clients; the app sends nothing that is refused now (from this release on it sends the
+  type of a preventive-care record as a number). Under `/api/v1/health`, input that used to be
+  quietly accepted, replaced or answered later is now refused with a 400:
+  - a path id that is not plain digits: `7abc`, `1e2`, `1.5` and `" 5"` reached row 7, 1, 1 and
+    5, and on fasting records `0x10` reached record 16;
+  - a number sent as text, a truth value or a list in a number field: `"0x10"`, `" "`, `[]` and
+    `true` were stored as 16, 0, 0 and 1 (vital values, stock and doses, lab values, activity
+    numbers, nutrients, cycle settings);
+  - an unknown value where the module has a list: visibility, dose status, lab flag, cycle flow
+    and the day log choices, basal temperature unit, contraception, preventive-care kind, meal
+    type, the areas of the visibility defaults; `active` and `prn` of a new medication or
+    schedule that are not `true`/`false`/`1`/`0` became the default;
+  - a number, list or object in a text field (stored as text, `{}` as `"[object Object]"`), ids
+    in a body that are neither whole numbers nor digit text (`user_id`, `schedule_id`,
+    `type_id`, `notify_partner_user_id`), `symptoms` that is neither a list nor text (it cleared
+    the day's symptoms) and `results` of a lab report that is not a list (dropped);
+  - `caregiver_ids` with an entry that is not an id: `["abc"]` WITHDREW ALL CARE for the person;
+  - `PATCH /health/fasting/{id}` with `visibility: null`, which made a shared fast private;
+    fasting `goal_minutes`, `rating` and `expected_revision` sent as text;
+  - queries: `user_id` that is not plain digits or `0` (read as "everybody visible"), `active`
+    other than `1`, `0`, `true`, `false`, export dates that are not a day (ignored), an unknown
+    `meal_type`, and any parameter given twice;
+  - a missing body on the routes that read one; `{}` sent on purpose still passes where the
+    route took it before. `POST /health/logs/{id}/skip` reads no body.
+
+  The check runs before the row is looked up, so a bad request is a 400, not a 404 or 409; a
+  valid one meets those as before. The fasting capability and the admin check of caregivers and
+  preventive-care types come first: 403 stays 403, also for a bad request. Rules the
+  description cannot carry stay with the routes: vital limits and units, the order of start and
+  end, the CSV import rows, revisions and overlaps of fasts. A basal temperature unit named like
+  a built-in property (`constructor`) no longer passes the range check.
+- **Editing a shared expense takes the whole expense.** This is about your own API clients; the
+  app sends every field now. `PUT /split-expenses/expenses/{id}` without `description`,
+  `currency`, `converted_amount`, `converted_currency`, `exchange_snapshot`, `split_method` or
+  `expense_date` cleared the stored note and exchange snapshot, read the amount in the converted
+  currency, set the converted amount and currency back to the amount and currency, split the
+  amount equally and moved the expense to today. All seven are required now besides `title` and
+  `amount`; `null` still clears the note and the snapshot and stands for the amount, and
+  `expense_date: ""` is still today. `payer_id`, `participants`, `category`, `budget_category`
+  and `attachment_document_ids` stay optional and keep the stored value when left out. The edit
+  dialog no longer drops the stored conversion and exchange snapshot of an expense whose amount
+  and currency it leaves unchanged, and the exact shares of such a converted expense are entered
+  and checked in the converted currency, as the server adds them up.
+- **Saving the cycle settings takes all of them.** This is about your own API clients; the app
+  sends every field already. `PUT /health/cycle/settings` without one of its fields reset it to
+  its default: the cycle and period lengths, the due date, contraception, the period reminder
+  and the partner notification were cleared, the luteal phase went back to 14 days, fertility
+  tracking and the PMS window were switched on, pregnancy and perimenopause mode and the daily
+  log nudge were switched off and the default visibility became `private` (`{}` reset them all).
+  All 14 fields are required now; `null` still clears a value where the field takes it, and
+  `luteal_length: null` is still 14.
+- **Saving a cycle day again takes the whole day.** This is about your own API clients; the app
+  sends the whole day already. `POST /health/cycle/logs` on a day that has a log without `flow`,
+  `note`, `visibility`, `symptoms`, `basal_temp`, `basal_temp_unit`, `cervix_mucus`, `lh_test`,
+  `pregnancy_test` or `intimacy` cleared the stored value, emptied the symptoms and made the day
+  `private`. These ten are required now besides `log_date`; `null` and `""` still mean "not
+  given". `feelings` and `mood` stay optional and keep the stored feelings when both are left
+  out.
+- **Setting a nutrition target takes all eight nutrients.** This is about your own API clients;
+  the app sends all eight already. `PUT /health/nutrition/targets` without a nutrient unset it,
+  and `{}` deleted the whole target. All eight are required now; `null` unsets one, and eight
+  `null` still delete the target. `user_id` stays optional and means the caller when left out.
+- **Recording a dose takes its status.** This is about your own API clients; the app sends it
+  already. `POST /health/medications/{id}/logs` without `status` stored `pending`, and repeating
+  a planned dose that was taken (same `schedule_id` and `scheduled_at`) reset it to `pending`
+  and dropped its time. `status` is required now; `null` still means `pending`. `taken_at`,
+  `dose_qty`, `note` and `stock_deduct` stay optional: left out, a repeat keeps the stored time,
+  dose and note and deducts nothing.
+- **Renaming a contact takes all five name parts.** This is about your own API clients.
+  `PUT /contacts/{id}` with some of `firstName`, `lastName`, `middleName`, `namePrefix` and
+  `nameSuffix` cleared the ones left out, so a middle name, title or suffix from a vCard or
+  CardDAV was lost. Sent together they are required together now: one without the others is a
+  400 naming a missing part; `null` still clears a part, and leaving out all five keeps them.
+- **Editing a document takes its access list.** This is about your own API clients; the app
+  sends it already. `PUT /documents/{id}` without `allowed_member_ids` emptied the list, so a
+  `restricted` document silently lost every member it was shared with. `allowed_member_ids` is
+  required now (`[]` shares it with nobody); for `family` and `private` it is ignored as before.
+  Every other field stays optional and keeps the stored value when left out.
+- **An exchange snapshot is an object or `null`.** This is about your own API clients: on
+  `POST /split-expenses/groups/{id}/expenses` and `PUT /split-expenses/expenses/{id}`,
+  `exchange_snapshot` sent as `false`, `0`, `""` or any other value that is not an object is now
+  refused with a 400, where `false`, `0` and `""` were stored as no snapshot and other values as
+  sent.
+- **Backup answers an unexpected failure with the same sentence as the rest of the API.**
+  `GET /api/v1/backup/database` said `"Database backup failed."`, `POST /api/v1/backup/trigger`
+  `"Backup trigger failed."` and `PUT /api/v1/backup/webdav/config` `"Failed to save WebDAV
+  config."` on a server-side failure; they now say `"Internal server error."` like every other
+  module. Status 500 and `code` are unchanged. Every answer that names a known cause stays as it
+  was: a download whose backup failed its integrity check (`backup_verify_failed`), a local
+  failure of the WebDAV upload (`backup_local_failed`), the 502 of the WebDAV server, the
+  `errorCode` of the WebDAV settings and the reasons of a restore. Shared expenses answered
+  this way already.
+- **Shared expenses, backup and the system diagnostics check every request against the
+  published API description.** This is about your own API clients; the app sends nothing that
+  is refused now (from this release on it sends the payer and payee as numbers). Under
+  `/api/v1/split-expenses`, `/api/v1/backup`, `/api/v1/system` and `/api/v1/changelog`, input
+  that used to be quietly accepted, replaced or answered later is now refused with a 400:
+  - a path id that is not plain digits: `0x10`, `1e1` and `" 5"` read group, expense or
+    recurring expense 16, 10 and 5, and `7abc` or `1.5` were a 404;
+  - an unknown value where the module has a list: group `type`, `default_currency`,
+    `default_split_method`, an expense or settlement `currency` and `converted_currency`,
+    `split_method`, `category`, a recurring `frequency`, a member `role`, a guest
+    `family_role`, and the filters `status` (groups) and `category` (expenses). They were
+    replaced with a default (`general`, `equal`, the group currency, `guest`, `other`) or
+    ignored;
+  - a number, truth value, list or object in a text field (a guest `password: {}` was stored as
+    `"[object Object]"`), an amount sent as a number, and ids in a body that are neither whole
+    numbers nor digit text (`payer_id`, `payee_id`, `participants`, `splits[].user_id`,
+    `user_id`, `contact_id`, `proof_document_id`, `attachment_document_ids`);
+  - `attachment_document_ids` that is not a list on `PUT /split-expenses/expenses/{id}`:
+    `null`, a single id or text REMOVED EVERY RECEIPT of the expense. Leave the field out to
+    keep them, send `[]` to remove them;
+  - `PUT /backup/webdav/config` with a `username`, `password` or `remotePath` that is not text
+    (`username: 5` was a 500) or a `keep` that is not a whole number (`7.5` was stored as 7);
+  - queries: `limit`, `offset` and `before_id` that are not plain digits, `recurring` other than
+    `1`, and any parameter given twice. `limit` above 100 and a negative `offset` are still
+    capped, as described;
+  - a missing body on the routes that read one; `{}` sent on purpose still passes where the
+    route took it before (`PATCH /split-expenses/groups/{id}`).
+
+  What stays allowed is in the description now too: `null` or `""` for "no value" where the
+  routes read it so, digit text for ids (the legacy form), unknown fields, no body at the pause
+  toggle. Rules the description cannot carry stay with the routes and their sentences: an empty
+  name after trimming, amounts and their decimal places, the sums of a split, membership,
+  budget categories (`unknown_budget_category`), the WebDAV address pattern and password rule
+  (`errorCode`). `missed` keeps its reason `invalid_missed`. The check runs before the group,
+  expense or recurring expense is looked up, so a bad request is a 400, not a 404, 403 or 409;
+  a valid one meets those as before. The admin check of backup and diagnostics and the refusal
+  of a shared-expense guest creating a group come first: 403 stays 403, also for a bad request.
+  Text lengths count the value as sent.
+- **Replacing a moved or skipped waste pickup or a day of the shift schedule takes the whole
+  entry.** This is about your own API clients; the app sends every field already. A `PUT`
+  replaces what is stored, so a field left out no longer stands for a value:
+  - `PUT /waste/schedules/{id}/overrides/{originalDate}` without `replacement_date` and `note`:
+    an empty body skipped the pickup, and a missing note wiped the stored one. Both are required
+    now; `replacement_date: null` skips the pickup;
+  - `PUT /schedule/overrides/{dateKey}` without `shift_type_id`, `note` and `field_values`: a
+    missing shift type made the day free, a missing note wiped the stored one, and missing field
+    values kept the stored ones while everything else was replaced. All three are required now;
+    `shift_type_id: null` is the free day, and `field_values: {}` clears the values. `user_id`
+    stays optional and defaults to you.
+- **Waste collection and the shift schedule answer an unexpected failure with the same sentence
+  as the rest of the API.** The routes under `/api/v1/waste` (types, schedules and their
+  overrides, one-off pickups, occurrences, import sources, file import, reminder settings) said
+  `"Internal error"` on a server-side failure, `DELETE /api/v1/schedule/shift-types/{id}` said
+  `"Internal error."` and `GET /api/v1/schedule/entries` said `"Schedule entries could not be
+  resolved."`; they now say `"Internal server error."` like every other module. Status 500 and
+  `code` are unchanged. Every answer that names a known cause stays as it was: a refused input,
+  a missing record or a conflict of waste collection, the 502 of a subscribed address without
+  calendar entries, and the 409 of a shift type still in use. The waste feed, the schedule feed
+  and the own schedule settings answered this way already.
+
+### Fixed
+- **Saving a contact in the app keeps its middle name, title and suffix.** A contact imported
+  from a vCard or synced over CardDAV lost them the first time its form was saved, because the
+  form sent only the first and last name; it now sends the stored ones along.
+- **A shared expense converted into a currency with other decimal places reports the converted
+  amount correctly.** `converted_amount` in the expense answers was written with the decimal
+  places of `currency` instead of `converted_currency`: 1500 JPY converted from USD read
+  `"15.00"`, and sending it back was refused. `converted_amount_minor` was always right.
+- **Exact shares of an expense converted into COP, HUF, IDR or IRR can be saved again.** The
+  converted amount keeps two decimal places (for example 3581.47 HUF), but the share fields
+  allowed none for these currencies, so the shares could never add up to it. They now accept
+  the decimal places the converted amount is stored with.
+- **The running total under exact shares of such an expense shows the stored decimal places.**
+  It showed 3,581 HUF while the shares had to add up to 3,581.47 HUF; it now shows 3,581.47 HUF.
+- **A shared expense saved without an exchange rate answers `exchange_snapshot: null`.** Creating
+  or replacing an expense without a rate stored the text `"null"`, and the expense answers
+  returned `"exchange_snapshot": "null"` for it. New and replaced expenses now store no value and
+  answer `null`; expenses saved before keep `"null"` until they are saved again.
+
+## [2.93.0] - 2026-11-18
+
+### Changed
+- **The inventory checks every request against the published API description.** This is about
+  your own API clients; the app sends nothing that is refused now (it sends location ids as
+  numbers from this release on, also in the order of locations and child locations). Under
+  `/api/v1/inventory`, input that used to be quietly accepted, reinterpreted or answered later
+  is now refused with a 400:
+  - everywhere: a path id that is not plain digits, such as `12abc`, `5.0`, `1e2` or `0x10`
+    (`DELETE /inventory/items/12abc` deleted item 12), a number, truth value, list or object in
+    a text field (it was stored as text), and a number written as text, a truth value or a
+    list in a number field (`"12.5"`, `true` and `[5]` were read as numbers);
+  - items: a `condition`, `status` or `odometer_unit` outside its list, and `false` or `0` for
+    them (they meant the default; null, `""` or leaving it out still do), a day that is not
+    `YYYY-MM-DD` or is a list, a location id that is neither a whole number nor digit text,
+    `warranty_months` outside 0 to 600, an odometer reading that is not a whole number - also
+    for a category without one, where it was dropped silently - and a price that is not a
+    number, also from an account without the price right (it was ignored);
+  - `tracked_dates` and `attachment_document_ids` that are not a list: on a replace, null,
+    text or an object REMOVED all tracked dates with their reminders, or all document links.
+    Leaving the field out still leaves them as they are, and `[]` still clears them. Tracked
+    date rows that are not objects, without label or day, or with numbers outside their range;
+  - linking a booking: `entry_id` as text or left out, a `role` outside its list,
+    `amount_share` as text or below zero; completing a tracked date and the service log: a day
+    that is not `YYYY-MM-DD`, an odometer reading as text or below zero;
+  - the list: `status` outside its list, `location_id` that is not plain digits, and a filter
+    given twice (they were ignored or read as the first);
+  - the order of locations, child locations and categories with entries that are not ids or
+    keys (`[{}]` and `[true]` were a 500, other entries were skipped or stored), and an order
+    of child locations without `order` (it was a silent no-op; `[]` still is).
+
+  What stays allowed is in the description now too: null or `""` for "no value" where the
+  routes read it so, digit text for a location id (older app versions send it), a currency in
+  any case, unknown fields. A `PUT` replaces the whole item, as before: left-out fields are
+  cleared or take their default, only the name is required, and `tracked_dates` and
+  `attachment_document_ids` stay untouched when left out. Rules the description cannot carry
+  stay with the routes and their sentences: an empty name after trimming, a day that does not
+  exist, a category or location that does not exist (`inventory_selected_location_not_found`
+  as before, for a number and for digit text), the photo content, the odometer that must not
+  fall below the current reading. The check runs before the entry is looked up, so a bad
+  request for a missing entry is a 400, not a 404 or 409, and an account that may change only
+  its own items gets 400 for a bad request on someone else's item and, as before, 403
+  `not_owner` for a valid one. Text lengths count the value as sent.
+- **Housekeeping and rewards check every request against the published API description.**
+  This is about your own API clients; the app sends nothing that is refused now (it sends the
+  housekeeper id as a number from this release on). Under `/api/v1/housekeeping` and
+  `/api/v1/rewards`, input that used to be quietly accepted, reinterpreted or answered later
+  is now refused with a 400:
+  - everywhere: a path id that is not plain digits, such as `12abc`, `1.9`, `0x10` or ` 1`
+    (they were read as numbers), a number, truth value, list or object in a text field (it was
+    stored as text), and a number written as text, a truth value or a list in a number field
+    (`"60"`, `true` and `[5]` were read as numbers) - for amounts also from an account without
+    the amounts right, where they were ignored;
+  - `PUT /rewards/participants/{userId}` without `enabled`, or with anything but `true` or
+    `false` (`"true"`, `1`, `null`): it SWITCHED THE PARTICIPATION OFF. `enabled` is required
+    now. `PATCH /rewards/catalog/{id}` with `is_active` that is not `true` or `false`: it
+    switched the reward off;
+  - lists: `payment_schedule` and `rate_type` of a housekeeper, `action` of a redemption
+    decision (missing or unknown, it was 400 only after the request was looked up), `kind` of a
+    request, `frequency` of a pocket money plan and `direction` of a money entry outside their
+    values; `birth_year_unknown` as `0`, `1` or null;
+  - ids in a body (housekeeper, receipt, person, reward) that are neither whole numbers nor
+    digit text, and `null` for a person or reward in rewards; whole numbers outside the
+    route's own bounds (a reward's cost and quantity, a bonus, a plan's anchor day, a task
+    frequency below 1);
+  - queries: `?month=` outside 01 to 12 or before the year 1001 (`2026-13` was a 500),
+    `worker_id`, `user_id`, `limit` and `timezone_offset_minutes` that are not plain digits
+    (`?user_id=abc` listed everybody), `local_date` that is not `YYYY-MM-DD`, `status`, `kind`
+    and `all` outside their values, and any filter given twice.
+
+  What stays allowed is in the description now too: null or `""` for "no value" where the
+  routes read it so, digit text for ids (the legacy form), unknown fields, a body on the routes
+  that read none. Rules the description cannot carry stay with the routes and their sentences:
+  an empty name after trimming, the username rule (`housekeeping_username_invalid`), a day that
+  does not exist, amounts below zero, the money amount and currency of an account. Texts the
+  rewards routes cut (`icon`, `note`, `reason`) are still cut, not refused. The check runs
+  before the entry is looked up, so a bad request is a 400, not a 404, 403 or 409; a valid one
+  meets those as before. The admin check of `POST /housekeeping/worker` and of the rewards
+  admin routes, and the shopping right of `POST /housekeeping/supply-requests`, come first:
+  403 stays 403, also for a bad request. Text lengths count the value as sent.
+- **Waste collection and the shift schedule check every request against the published API
+  description.** This is about your own API clients; the app sends nothing that is refused
+  now. Under `/api/v1/waste` and `/api/v1/schedule`, input that used to be quietly accepted,
+  reinterpreted or answered later is now refused with a 400:
+  - everywhere: a path id that is not plain digits, such as `12abc`, `1.5` or `1e3` (they were
+    read as 12, 1 and 1), a number, truth value, list or object in a text field, and a number
+    written as text, a truth value or a list in a number field (`"7"` for a cycle length, `""`
+    or `false` for `reminderOffsetMinutes`, which meant 0 minutes);
+  - `PUT /waste/reminder-settings/{typeId}` without `enabled`, `offset_days` and
+    `delivery_time`: a body without `enabled` SWITCHED THE REMINDER OFF, and a missing lead
+    time or time was reset to 1 day and 08:00. All three are required now;
+  - switches that are not `true` or `false` (`active`, `archived`, `ignored`, `enabled`,
+    `is_active`, `overtimeEnabled`): `active: "false"` kept a waste schedule running;
+  - garbage that was a 500: `type_id: true` or `{}` for a waste schedule or pickup, a `note`
+    that is not text on a moved or skipped pickup, `mappings: [null]` on an import commit, and
+    `color: ""` for a waste type;
+  - lists: a `recurrence_kind` or weekday code outside its values, weekdays as comma text
+    (`"MO,TH"`; send a list), a mapping profile `version`
+    other than 1, `include_archived` and `include_inactive` other than `1`, `true`, `0` or
+    `false`;
+  - ids in a body that are neither whole numbers nor digit text (`user_id`, `shift_type_id`,
+    `custom_field_id`, the type of a schedule or pickup); bounds the routes have on every
+    value (cycle length 1-366, at most 500 cycle days, reminder minutes 0-1440, weekly hours
+    1-168, waste reminder lead time 0-14 days);
+  - queries: `type_id`, `user_id`, `from` and `to` that are not plain digits or `YYYY-MM-DD`
+    (`?type_id=abc` listed every schedule, `?user_id=3abc` read 3), and any filter given twice;
+  - missing fields that were answered later: `profile_digest` of a mapping profile commit and
+    `expected_version` of a re-import commit (a 409 before), and a day in the path of a waste
+    override that is not `YYYY-MM-DD` (a 404 before).
+
+  What stays allowed is in the description now too: null or `""` for "no value" where the
+  routes read it so, digit text for ids (the legacy form), weekdays as a list or one code,
+  unknown fields, an empty body where every field is optional (skipping a pickup
+  date), a URL source without `ics`. Rules the description cannot carry stay with the routes
+  and their reasons: an empty name after trimming, a day that does not exist, the anchor day of
+  a schedule, the interval bound per kind, a type, shift type or member that does not exist,
+  the refresh interval of a URL source (with its bounds as `params`). The check runs before the
+  entry is looked up, so a bad request is a 400, not a 404, 403 or 409; a valid one meets those
+  as before. A member who names someone else in `user_id` of a pattern, override, extra shift
+  or their range variants gets 403 first, also for a bad request, now with the plain sentence
+  `Forbidden.`. Text lengths count the value as sent.
+- **A path id beyond the safe integer range is refused with a 400.** This is about your own
+  API clients; the app never sends such an id. On the routes that check requests against the
+  API description (notes, birthdays, quick links, reminders, notification channels,
+  permissions, displays, profile pictures, recipes, recipe providers, pantry, inventory,
+  housekeeping, rewards, waste collection, shift schedule), a
+  path id above 9007199254740991 is now a 400 with the rule `maximum`, and a run of digits too
+  long to be a number at all (hundreds of digits) a 400 with the rule `type`. Before, such an id
+  answered 404 or 400 depending on the route. 9007199254740991 itself, `0` and a negative id
+  are answered by the route as before. The API description gives every numeric path id this
+  upper bound.
+
+## [2.92.0] - 2026-11-18
+
+### Changed
+- **Notes, birthdays and quick links check every request against the published API description.**
+  This is about your own API clients; the app sends nothing that changes. Under
+  `/api/v1/notes`, `/api/v1/birthdays` and `/api/v1/quick-links`, input that used to be
+  quietly accepted or reinterpreted is now refused with a 400:
+  - a path id that is not plain digits, such as `12abc` (it was read as 12);
+  - `pinned` as `"false"`, `5` or `"x"`, and `pinned: null` on a note update;
+  - a number in a text field, such as `"title": 5` (it was stored as text);
+  - an id written as text in `category_ids` and `contact_id`, and anything but whole numbers
+    in `contact_ids` (birthday import) and `ids` (quick link order). Note category reordering
+    still takes digit strings, because the app sends them;
+  - a list instead of an object as the body;
+  - a quick link `visibility` other than `all`, `private` or null (it became `all` or was
+    ignored);
+  - an empty `name` when updating a birthday or a quick link.
+
+  Such a refusal reads `{ "error": "The request does not match the documented schema.",
+  "code": 400, "reason": "validation", "fields": [{ "path": "body/title", "rule": "type" }] }`.
+  `fields` names the place and the JSON Schema rule, never the value you sent. Input that was
+  already refused before can now get this form instead of the old sentence. The check runs
+  before the entry is looked up, so a bad request for a missing or locked entry is now a 400,
+  not a 404 or 403, and a missing body where one is required is a 400. Text lengths count the
+  value as sent, before surrounding spaces are trimmed. Unknown fields are still ignored, and
+  what stays allowed is in the description too: null or `""` for "no value", the note
+  visibilities `family` and `shared`, `year_unknown: null`, a pin toggle without a body, and
+  reminder fields as text or number.
+- **Birthdays answer an unexpected failure with the same sentence as the rest of the API.** The
+  seven routes under `/api/v1/birthdays` (list, upcoming, create, import candidates, import,
+  update, delete) said `"Internal error."` on a server-side failure; they now say
+  `"Internal server error."` like every other module. Status 500 and `code` are unchanged.
+- **Reminders, notification channels, modules, permissions, e-mail and weather check every
+  request against the published API description.** This is about your own API clients; the app
+  sends nothing that is refused now (a task reminder now goes out with its id as a number).
+  Under these six prefixes, input that used to be quietly accepted or reinterpreted is now
+  refused with a 400:
+  - everywhere: a path id that is not plain digits, such as `12abc`, `5.0`, `1e2` or `0x10`
+    (it was read as another number or looked up as 12), and a query value given twice where
+    one is expected (`audience`, `admin`, `city`, `lang`, `entity_id`);
+  - `/api/v1/reminders`: `entity_id` as `1abc` or `1.9` (it was read as 1), an unknown
+    `entity_type`, `remind_at` as a list, and a time the route never read - a lowercase `t`
+    or `z`, a space instead of `T`, an offset of hours only (`+02`). A body that is not an
+    object or a `remind_ats` that is not a list is refused before the entry is looked up;
+  - `/api/v1/notifications`: a provider that is not exactly `gotify`, `ntfy`, `webhook` or
+    `email` (`" NTFY "` was accepted), a number as `name`, `enabled` as `"false"` (it switched
+    the channel ON), `config` or `secrets` as null, and `clearSecrets` that is not a list of
+    names (a number was a 500). A `provider` sent with an update must be a known one, too;
+  - `/api/v1/modules`: `overwrite` as `true` or `yes` on a ZIP install (`true` replaced, `yes`
+    was ignored), `overwrite: "1"` on a GitHub install, a `path` over 500 characters as sent,
+    `ref` or `path` that is not text, and an asset address without a file path (it was a 404);
+  - `/api/v1/permissions`: no body, a list as the body and `capabilities: null` (all three
+    answered 200 and REMOVED the stored rights), a map that is not an object, an access level
+    other than `none`, `read`, `write` (modules) or `none`, `allow` (widgets, capabilities),
+    and a member id such as `12abc` or `1.5`;
+  - `/api/v1/email`: a missing body on `PUT /config` (it was a 200 that saved nothing), `port`
+    as text, a truth value, a list or `""` (`"587"` was stored as text), a number or truth
+    value as `host`, `user`, `fromName`, `fromAddress` or `pass`, `clearPassword: "true"`, a
+    `secure` that is not one of its three values, and `to: null` or a number on `POST /test`;
+  - `/api/v1/weather`: a place name given twice, and an icon code other than 2 to 4 letters or
+    digits.
+
+  What stays allowed is in the description now too: `entity_id` as digit text on
+  `POST /reminders`, every time form the reminder routes read (a date alone, no seconds, a
+  fraction, `Z`, `+02:00` or `+0200`), up to five reminders counted after conversion, a
+  partial channel update, null to clear an e-mail field, any `lang` on the weather routes
+  (`de-AT`, an unknown code falls back), `admin` and `audience` as any text. A refusal's
+  `reason` can now be the route's own documented reason instead of `validation`, and an entry
+  in `fields` can carry it as `reason`: `bad_url` (GitHub URL missing, not text or too long),
+  `email_port_invalid`, `email_from_invalid` (a sender that is neither text nor null) and
+  `name_too_short` (a place name that is missing, empty or given twice) keep the reason they
+  had. The check runs after the admin, session and rate-limit checks, so a member still gets
+  403, and before the entry is looked up, so a bad request for a missing channel, member or
+  reminder target is now a 400, not a 404.
+- **Family, profile pictures, search, kitchen, screensaver and wall displays check every request
+  against the published API description.** This is about your own API clients; the app sends
+  nothing that is refused now. Under these prefixes, input that used to be quietly accepted,
+  reinterpreted or answered later is now refused with a 400:
+  - everywhere: a path id that is not plain digits, such as `12abc`, `5.0`, `1e2` or `0x10`
+    (`5.0` and `1e2` were read as 5 and 100), and a query value given twice where one is
+    expected (`q` on `/api/v1/search` searched for `a,b`, `today` on `/api/v1/kitchen/summary`);
+  - `/api/v1/family/members/reorder`: the order is checked before the members are looked up.
+    It keeps its reasons `invalid_order` and `duplicate_member`, now with `fields`. A member who
+    is not an administrator gets 403 for any body, as before;
+  - `/api/v1/people/{id}/avatar`: a missing `v`, one that is not 32 lowercase hex characters,
+    or one given twice (it was a 404). A well-formed key that does not match is still a 404;
+  - `/api/v1/kitchen/summary`: `today` that is neither `YYYY-MM-DD` nor empty (it fell back
+    to the household day). An empty or missing `today` still means the household day;
+  - `/api/v1/screensaver`: no body or a list on `PUT /config` (it was a 200 that saved
+    nothing), `url` or `albumId` that is not text (they were read through `String()`, so a
+    list with one URL was stored), a `url` over 2048 or an `apiKey` over 1000 characters as
+    sent, an `apiKey` that is not text (it was ignored), `clearApiKey: "true"`, and a photo id
+    that is not a UUID - also when Immich is not set up (that was a 404). `url`, `albumId` and
+    the key length keep `immich_url_invalid`, `immich_album_id_invalid` and
+    `immich_api_key_invalid`, and a refused body stores no field at all;
+  - `/api/v1/displays`: a `display_name` that is a number, a truth value, a list (they were
+    stored as text) or empty, or longer than 128 characters as sent; `show_screensaver` as
+    text; on `POST /displays/pair` a missing `code`, a `code` or `label` that is not text and a
+    `label` over 120 characters (it was cut). A refused pairing counts against the rate limit
+    like any attempt and leaves a signed-in session in place.
+
+  What stays allowed is in the description now too: `q` of any length, an empty `today`, a
+  day of the right shape that does not exist (compared as text, as before), `""` to clear the
+  Immich URL and album, a photo id in either letter case, `label: null` or `""`. Rules the
+  description cannot carry stay with the routes and their sentences: a member order that is
+  incomplete or names someone outside the household, the Immich URL scheme and album UUID
+  after trimming, a display name of spaces only, equal night hours. The check runs after the
+  admin check and the pairing rate limit, so a member still gets 403.
+- **Recipes, recipe providers and the pantry check every request against the published API
+  description.** This is about your own API clients; the app sends nothing that is refused now
+  (it sends storage location ids as numbers from this release on). Under `/api/v1/recipes`,
+  `/api/v1/recipe-providers` and `/api/v1/pantry`, input that used to be quietly accepted,
+  reinterpreted or answered later is now refused with a 400:
+  - everywhere: a path id that is not plain digits, such as `12abc`, `5.0`, `1e2` or `0x10`
+    (`DELETE /recipes/42abc` deleted recipe 42, and `0x1e` or `31.0` deleted provider account
+    30 or 31), a query value given twice, a number, truth value, list or object in a text
+    field (it was stored as text), and a number written as text (`"5"`, `true` and `[5]` were
+    read as numbers);
+  - `/api/v1/recipes`: `ingredients` that is null, not a list, or holds entries that are not
+    objects (null emptied the list, odd entries were skipped), `servings` outside 1 to 99 or as
+    text or `""`, `meal_types` that is neither a list of texts, a text nor null, `listId` and
+    `ingredientIds` of the transfer to a shopping list as text, and `pantryItemId: ""` on an
+    ingredient match (it cleared the match; `null` or leaving it out still does);
+  - `/api/v1/recipe-providers` (admin only): a `provider` other than `mealie` or `tandoor`
+    (an unknown one was stored as `mealie`; left out it still is), `enabled` that is not a
+    real truth value (`"false"` switched an account ON, `null` and `0` OFF), and a `PATCH`
+    without a body. A base or external address that does not start with `http://` or
+    `https://` keeps its reason `recipe_providers_url_invalid` or
+    `recipe_providers_external_url_invalid`, now with `fields`;
+  - `/api/v1/pantry`: a `unit` outside the unit list (it became `pcs`, and on `PATCH` it
+    overwrote the stored unit), a quantity or minimum as text or below zero, `min_quantity: ""`
+    (use null to clear), `expires_on` that is not `YYYY-MM-DD`, empty or null, a storage
+    location id that is neither a whole number nor digit text, a `PATCH` without a body,
+    `items` or `changes` that is not a list (null or text took over or undid nothing), an
+    `order` of storage locations with entries that are not ids (`[{}]` and `[true]` were a
+    500, other entries were skipped), and undo entries that are not the shape the take-over
+    answered with.
+
+  What stays allowed is in the description now too: null or `""` for "no value" where the
+  routes read it so, `meal_types` as comma text, unknown recipe meal types (dropped), an
+  address in upper case or with leading spaces, `""` for no external address, digit text for a
+  storage location id (older app versions send it), null to keep a pantry item's unit or
+  category on a change, `{}` on a partial update and on the provider test and sync. A `PUT`
+  replaces the whole recipe or pantry item, as before: left-out fields are cleared, and only
+  the name is required. Rules the description cannot carry stay with the routes and their
+  sentences: an empty name after trimming, a day that does not exist, a category or storage
+  location that does not exist, the image content, a provider address in a private network.
+  The admin check of the providers and the second module right of the recipe transfer, the
+  ingredient match and the shopping-list take-over run first, so a caller without them still
+  gets 403 for any body; the check then runs before the entry is looked up, so a bad request
+  for a missing entry is a 400, not a 404 or 409. Text lengths count the value as sent.
+- **Reminders, notification channels, modules and e-mail answer an unexpected failure with the
+  same sentence as the rest of the API.** Their routes said `"Internal error."` (reminders,
+  notification channels including a failed channel test, e-mail) or `"Module install failed."`,
+  `"Module delete failed."`, `"Module install info failed."`, `"Module list failed."`,
+  `"Module update failed."` and `"Module asset failed."` (modules) on a server-side failure;
+  they now say `"Internal server error."` like every other module. Status 500 and `code` are
+  unchanged, a failed channel test still stores its error on the channel, and every answer
+  that names a known cause (a refused input, `busy`, `not_writable`, an install refusal with
+  its `reason`) stays as it was. Permissions and weather answered this way already.
+- **Recipes answer an unexpected failure with the same sentence as the rest of the API.** The
+  recipe routes (list, create, update, delete, own image, transfer to the shopping list,
+  ingredient match) said `"Internal error"` on a server-side failure; they now say
+  `"Internal server error."` like every other module. Status 500 and `code` are unchanged. The
+  image proxy of imported recipes keeps its own answers (`404`, `502`). Recipe providers and the
+  pantry answered this way already.
+
+### Fixed
+- **The calendar search no longer loses upcoming events behind old ones.** With more than 100
+  matching events it kept the oldest, so an old series or a year of past events pushed the
+  upcoming ones out of the result. It now keeps upcoming events and series first, then past
+  events from the newest - like the global search. The order of the result is unchanged.
+- **Search and the overview show rows that tie in the same order on every load.** Lists that
+  sort by date or title had no unique last sort key, so entries with the same date or the same
+  title could swap places between two loads, and the global search could drop exactly the newest
+  of several past events with the same start when it cut its candidates. Ties now follow the
+  direction of the list: newest first breaks them with the newer entry, all others with the
+  older; two recipes with the same title stand in the order they were created.
+- **Confirming which pantry row a recipe ingredient means names the ingredient in English.**
+  `PUT /api/v1/recipes/{id}/ingredient-match` with an empty, blank or too long `name` answered
+  `"Zutat is required."`, `"Zutat must not be empty."` or `"Zutat may be at most 200 characters
+  long."` - a German word in an English message. It now says `"Ingredient ..."`. Status and
+  `code` are unchanged.
+- **Taking checked shopping items into the pantry no longer fails with a server error when a
+  storage location was deleted meanwhile.** If one of the chosen locations no longer exists -
+  for example removed in another session while the dialog was open - the take-over now answers
+  400 `Location not found.` like adding a pantry item does, and nothing is taken over. Before,
+  the whole take-over ended as a 500.
+- **The API description marks every value that may be null in the OpenAPI 3.1 way.** 36 places - the
+  fasting and nutrition bodies, the household setup, the waste calendar feed - said so with the
+  OpenAPI 3.0 keyword `nullable`, which a 3.1 client generator ignores, so a generated client treated
+  them as never null. They now carry `null` in their type. Four sample values moved from `example` to
+  `examples`, and two "one of these fields" rules are spelled so that a strict JSON Schema validator
+  accepts them. The API itself did not change.
+
+## [2.91.1] - 2026-11-17
+
+### Fixed
 - **The "session cannot be checked" screen is readable on the light field.** When the server
   did not answer the sign-in check at startup (offline, a server error, too many requests), the
   title, the sentence and "Technical details" stood directly on the violet light field behind

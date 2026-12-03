@@ -130,6 +130,7 @@ export const SETTINGS_SECTIONS = freezeEntries([
       { key: 'settings.contactDetailsLegend', also: ['settings.memberPhoneLabel', 'settings.memberEmailLabel', 'settings.memberBirthDateLabel'] },
       { key: 'settings.changePassword', synonyms: 'settingsSynonyms.password' },
       { key: 'settings.twoFactorTitle', terms: ['2FA', 'TOTP'] },
+      { key: 'passkeys.title', terms: ['WebAuthn', 'FIDO'] },
       'settings.otherSessionsTitle',
       { key: 'settings.oidcLinkTitle', terms: ['SSO', 'OIDC'] },
     ],
@@ -636,6 +637,16 @@ export const SETTINGS_SECTIONS = freezeEntries([
     loader: () => import('/settings/pages/documents-dms.js'),
   },
   {
+    id: 'documents-live-folders',
+    sheetId: 'module-documents',
+    scope: 'household',
+    labelKey: 'settings.liveFolders.title',
+    descriptionKey: 'settings.liveFolders.description',
+    options: ['settings.liveFolders.tags', 'settings.liveFolders.tokenMode', 'settings.liveFolders.displayFields'],
+    adminOnly: false,
+    loader: () => import('/settings/pages/documents-live-folders.js'),
+  },
+  {
     id: 'options-housekeeping',
     sheetId: 'module-housekeeping',
     scope: 'household',
@@ -887,7 +898,7 @@ function sectionVisible(section, user) {
 }
 
 /** Die Abschnitte eines Blatts in Anzeigereihenfolge: erst "Fuer mich", dann der Haushalt. */
-export function settingsSheetSections(sheet, user = null, { all = false } = {}) {
+export function settingsSheetSections(sheet, user = /** @type {{role?: string} | null} */ (null), { all = false } = {}) {
   const sections = allSettingsSections().filter((section) => section.sheetId === sheet?.id
     && (all || sectionVisible(section, user)));
   return SETTINGS_SCOPES.flatMap((scope) => sections.filter((section) => section.scope === scope));

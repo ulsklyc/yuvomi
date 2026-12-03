@@ -1,12 +1,10 @@
-<!-- version: 2.91.0 -->
-This update makes the backup card tell one time. On a server that runs in another time zone than your household, the card in Settings > Household > Backup and restore said "Daily at 02:00" above "Next backup 03:00" for the same run. The schedule now reads in your household's time zone, like the next backup below it.
+<!-- version: 2.98.0 -->
+Family members can now share their own availability. Tap your row on the family tile to set yourself as available, busy, do not disturb or away, with an optional note and an expiry; everyone in the household sees it on your row until it runs out.
 
-Four household settings are now for administrators only: the currency, the app name, the housekeeping payment tasks and the default length of new events. In the app, members never saw these controls; they could only be changed through the API. On the Appearance page members now see the household currency as a read-only row.
+Live folders in Documents grow up: saved Paperless views open as live document folders you can keep private or share, local tag-filter views work without creating a view in Paperless, and tags on linked documents can be seen and edited. Administrators choose the allowed tags per connection and whether members use the shared token or their own.
 
-A wall display now reads only the tasks and events the whole household sees, on every page and in every list, count and countdown. In the app a display could not be assigned to a task or an event, so nothing changes on a wall you have set up.
+Several fixes: completing a recurring task carries its reminder over to the next occurrence, and a done or archived task no longer reminds. Backup rotation deletes old WebDAV backups on servers with a base path, a CalDAV address that points at one calendar is honoured, and notifications show the Yuvomi mark in the Android status bar instead of a white square. The wall on a paired display shows waste pickups, expiring pantry items and the housekeeper again.
 
-If you use the API with your own scripts: every "administrators only" refusal now has the same answer, `403` with `reason: "admin_required"`. Scripts that compared the error text should read the `reason` instead.
+This update changes the database once on start. No action is needed from you.
 
-This update does not change the database. No action is needed from you.
-
-Full release notes are available at https://github.com/ulsklyc/yuvomi/releases/tag/v2.91.0
+Full release notes are available at https://github.com/ulsklyc/yuvomi/releases/tag/v2.98.0

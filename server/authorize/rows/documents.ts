@@ -9,6 +9,7 @@
  */
 
 import type { Database } from '../catalog.ts';
+import { sqlInList } from '../../utils/sql-in-list.ts';
 
 /** The audience of an event as eventAudienceChanged() compares it. */
 type EventAudience = { visibility?: string | null; userIds?: readonly unknown[] | null };
@@ -57,12 +58,21 @@ export function documentVisibleSql(alias: string = 'd', param: string = 'userId'
  * builds.
  */
 export function documentVisibleWhere(alias: string, viewer: string): string {
+  return delegatedDocumentWhere(alias, viewer, 'family_document_access', 'document_id');
+}
+
+/** Saved views delegate the same audience as a linked document. */
+export function paperlessFolderVisibleWhere(alias: string, viewer: string): string {
+  return delegatedDocumentWhere(alias, viewer, 'paperless_view_folder_access', 'folder_id');
+}
+
+function delegatedDocumentWhere(alias: string, viewer: string, table: string, key: string): string {
   return `(
     ${alias}.created_by = ${viewer}
     OR ${alias}.visibility = 'family'
     OR EXISTS (
-      SELECT 1 FROM family_document_access a
-      WHERE a.document_id = ${alias}.id AND a.user_id = ${viewer}
+      SELECT 1 FROM ${table} a
+      WHERE a.${key} = ${alias}.id AND a.user_id = ${viewer}
     )
   )`;
 }
@@ -98,11 +108,11 @@ export function filterVisibleIds(
     .filter((id) => Number.isInteger(id) && id > 0))];
   if (!wanted.length) return [];
 
-  const placeholders = wanted.map(() => '?').join(', ');
+  const idList = sqlInList(wanted, 'ids');
   const rows = new Set((database.prepare(`
     SELECT d.id FROM ${table} d
-    WHERE d.id IN (${placeholders}) AND ${visible}
-  `).all(...wanted, { userId }) as { id: number }[]).map((row) => row.id));
+    WHERE d.id IN (${idList.sql}) AND ${visible}
+  `).all({ ids: idList.param, userId }) as { id: number }[]).map((row) => row.id));
 
   return wanted.filter((id) => rows.has(id));
 }
@@ -112,7 +122,7 @@ export function filterVisibleIds(
  * archivieren oder loeschen darf, wer es angelegt hat, oder ein Admin.
  * Sichtbarkeit allein reicht nie - ein Familien-Dokument sehen alle.
  *
- * Bis #989 stand die Regel fuenfmal in routes/documents.js: dreimal woertlich
+ * Bis #989 stand die Regel fuenfmal in routes/documents/: dreimal woertlich
  * an den Einzelrouten, zweimal fuer einen ganzen Ordnerzweig umgestellt. Eine
  * kuenftige Rolle, die Dokumente pflegen darf, aendert diese eine Stelle.
  * @param {{created_by: number}} document
@@ -293,4 +303,22 @@ export function documentClonePredicate(
 
 function documentSeenBy(database: Database, documentId: number, userId: number): boolean {
   return filterVisibleDocumentIds(database, [documentId], userId).length > 0;
+}
+
+/** A folder audience, already validated by the route. */
+type FolderAudience = { visibility: string; allowed_member_ids: number[]; created_by?: number | null };
+
+/** Null means a restricted audience is missing its required selection. */
+export function paperlessFolderMembers(visibility: string, memberIds: readonly number[]): number[] | null {
+  if (visibility !== 'restricted') return [];
+  if (!memberIds.length) return null;
+  return [...new Set(memberIds)].sort((a, b) => a - b);
+}
+
+/** Consent is required only when an update makes the delegation wider. */
+export function paperlessFolderAudienceWidens(after: FolderAudience, before: FolderAudience): boolean {
+  return before.visibility !== 'family' && (
+    after.visibility === 'family' || (after.visibility === 'restricted'
+      && after.allowed_member_ids.some((id) => id !== before.created_by && !before.allowed_member_ids.includes(id)))
+  );
 }

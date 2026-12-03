@@ -13,7 +13,7 @@
  *        werden kann - eine Antwort nach einem Gruppenwechsel, ein zweiter Klick
  *        waehrend die erste Seite unterwegs ist.
  *
- *        Das Datum laeuft durch das echte `zonedDateKey` (public/utils/timezone.js
+ *        Das Datum laeuft durch das echte `zonedDateKey` (public/shared/timezone.js
  *        stubt der Loader nicht); `formatDate` ist gestubt und reicht den Key
  *        durch, der Test sieht also genau den Tag, den die Seite waehlt.
  * Ausfuehren: npm run test:split-activity-ui
@@ -29,7 +29,7 @@ const { installMiniDom } = await import('./mini-dom.js');
 const miniDomAbraeumen = installMiniDom();
 
 const { setPermissions, clearPermissions } = await import('../public/permissions.js');
-const { setDisplayTimeZone, _resetDisplayTimeZoneCache } = await import('../public/utils/timezone.js');
+const { setDisplayTimeZone, _resetDisplayTimeZoneCache } = await import('../public/shared/timezone.js');
 const { __test: split } = await import('../public/pages/split-expenses.js');
 
 test.after(() => miniDomAbraeumen());

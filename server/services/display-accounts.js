@@ -31,9 +31,10 @@
  * in der Antwort, die ihn erzeugt hat.
  */
 
-import { parseDisplayDeviceSettings } from '../../public/utils/display-device-settings.js';
+import { parseDisplayDeviceSettings } from '../../public/shared/display-device-settings.js';
 import crypto from 'node:crypto';
 import * as dbModule from '../db.js';
+import { withTx } from '../db/tx.ts';
 
 // Die reinen Listen liegen in server/display-scopes.js - OHNE Abhaengigkeiten,
 // damit server/authorize/catalog.ts sie lesen kann, ohne ueber diese Datei
@@ -263,9 +264,8 @@ export function displayTokenFromRequest(req) {
 }
 
 /** Ist diese users-Zeile ein Display? */
-export function isDisplayAccount(userId, { db } = {}) {
-  const database = db || dbModule.get();
-  return Boolean(database.prepare('SELECT 1 FROM display_accounts WHERE user_id = ?').get(userId));
+export function isDisplayAccount(db, userId) {
+  return Boolean(db.prepare('SELECT 1 FROM display_accounts WHERE user_id = ?').get(userId));
 }
 
 /**
@@ -276,22 +276,22 @@ export function isDisplayAccount(userId, { db } = {}) {
  * der Welt - ein Administrator, der auf „neuen Code" tippt, weil der alte
  * verlorenging, erwartet genau das Gegenteil.
  *
+ * @param {ReturnType<typeof import('../db.js').get>} db
  * @returns {{ code: string, expiresAt: string }} der Klartext, genau einmal
  */
-export function issuePairingCode(userId, createdBy, { db } = {}) {
-  const database = db || dbModule.get();
+export function issuePairingCode(db, userId, createdBy) {
   const code = generatePairingCode();
   const expiresAt = new Date(Date.now() + PAIRING_CODE_TTL_MS).toISOString().replace(/\.\d{3}Z$/, 'Z');
-  database.transaction(() => {
-    database.prepare(`
+  withTx(db, () => {
+    db.prepare(`
       UPDATE display_pairing_codes SET used_at = ?
        WHERE user_id = ? AND used_at IS NULL
     `).run(nowIso(), userId);
-    database.prepare(`
+    db.prepare(`
       INSERT INTO display_pairing_codes (user_id, code_hash, expires_at, created_by)
       VALUES (?, ?, ?, ?)
     `).run(userId, hash(code), expiresAt, createdBy || null);
-  })();
+  });
   return { code, expiresAt };
 }
 
@@ -311,27 +311,29 @@ export function issuePairingCode(userId, createdBy, { db } = {}) {
  * Transaktion wandern. Was die Einmaligkeit BELEGT, ist der Test, der denselben
  * Code zweimal einloest.
  *
+ * @param {ReturnType<typeof import('../db.js').get>} db
+ * @param {string} rawCode
+ * @param {{ label?: string|null }} [options]
  * @returns {{ token: string, deviceId: number, userId: number }|null} null, wenn
  *          der Code unbekannt, abgelaufen oder schon benutzt ist - EIN Ergebnis
  *          fuer alle drei, damit die Antwort nicht verraet, welcher Fall vorlag.
  */
-export function redeemPairingCode(rawCode, { label = null, db } = {}) {
-  const database = db || dbModule.get();
+export function redeemPairingCode(db, rawCode, { label = null } = {}) {
   const code = normalizePairingCode(rawCode);
   if (code.length !== CODE_LENGTH) return null;
 
   const token = DEVICE_TOKEN_PREFIX + crypto.randomBytes(32).toString('base64url');
   let result = null;
 
-  database.transaction(() => {
+  withTx(db, () => {
     const now = nowIso();
-    const row = database.prepare(`
+    const row = db.prepare(`
       SELECT id, user_id FROM display_pairing_codes
        WHERE code_hash = ? AND used_at IS NULL AND expires_at > ?
     `).get(hash(code), now);
     if (!row) return;
 
-    const spent = database.prepare(
+    const spent = db.prepare(
       'UPDATE display_pairing_codes SET used_at = ? WHERE id = ? AND used_at IS NULL',
     ).run(now, row.id);
     if (spent.changes !== 1) return;
@@ -340,15 +342,15 @@ export function redeemPairingCode(rawCode, { label = null, db } = {}) {
     // Credential, statt ein zweites danebenzustellen: sonst bliebe das Tablett,
     // das jemand gerade ersetzt hat, still gueltig - und „zuletzt gesehen"
     // zeigte zwei Zeilen fuer ein Geraet, von dem nur eines an der Wand haengt.
-    database.prepare(
+    db.prepare(
       'UPDATE display_devices SET revoked_at = ? WHERE user_id = ? AND revoked_at IS NULL',
     ).run(now, row.user_id);
 
-    const ins = database.prepare(
+    const ins = db.prepare(
       'INSERT INTO display_devices (user_id, token_hash, label) VALUES (?, ?, ?)',
     ).run(row.user_id, hash(token), label || null);
     result = { token, deviceId: Number(ins.lastInsertRowid), userId: row.user_id };
-  })();
+  });
 
   return result;
 }
@@ -362,12 +364,13 @@ export function redeemPairingCode(rawCode, { label = null, db } = {}) {
  * Monaten vergeben hat. Die Schreiblast ist eine UPDATE-Zeile auf einem
  * eindeutigen Index, dieselbe, die `api_tokens.last_used_at` schon traegt.
  *
+ * @param {ReturnType<typeof import('../db.js').get>} db
+ * @param {string} token
  * @returns {{ userId: number, deviceId: number }|null}
  */
-export function authenticateDisplayDevice(token, { db } = {}) {
+export function authenticateDisplayDevice(db, token) {
   if (!token || typeof token !== 'string') return null;
-  const database = db || dbModule.get();
-  const row = database.prepare(`
+  const row = db.prepare(`
     SELECT d.id, d.user_id, d.cookie_refreshed_at, da.show_screensaver, da.device_settings
       FROM display_devices d
       JOIN display_accounts da ON da.user_id = d.user_id
@@ -399,7 +402,7 @@ export function authenticateDisplayDevice(token, { db } = {}) {
   const deviceSettings = parseDisplayDeviceSettings(row.device_settings);
   if (dbModule.isRestoreRunning()) return { userId: row.user_id, deviceId: row.id, refreshCookie: false, showScreensaver, deviceSettings };
   const refreshCookie = cookieRefreshDue(row.cookie_refreshed_at, seen);
-  database.prepare('UPDATE display_devices SET last_seen_at = ? WHERE id = ?').run(seen, row.id);
+  db.prepare('UPDATE display_devices SET last_seen_at = ? WHERE id = ?').run(seen, row.id);
   return { userId: row.user_id, deviceId: row.id, refreshCookie, showScreensaver, deviceSettings };
 }
 
@@ -409,10 +412,12 @@ export function authenticateDisplayDevice(token, { db } = {}) {
  * Getrennt vom Feststellen, damit die Frist nur verbraucht wird, wenn wirklich
  * ein `Set-Cookie` hinausgeht - siehe die Begruendung in
  * `authenticateDisplayDevice()`.
+ *
+ * @param {ReturnType<typeof import('../db.js').get>} db
+ * @param {number} deviceId
  */
-export function markDisplayCookieRefreshed(deviceId, { db } = {}) {
-  const database = db || dbModule.get();
-  database.prepare('UPDATE display_devices SET cookie_refreshed_at = ? WHERE id = ?')
+export function markDisplayCookieRefreshed(db, deviceId) {
+  db.prepare('UPDATE display_devices SET cookie_refreshed_at = ? WHERE id = ?')
     .run(nowIso(), deviceId);
 }
 
@@ -420,10 +425,12 @@ export function markDisplayCookieRefreshed(deviceId, { db } = {}) {
  * Ein Geraet widerrufen. Setzt `revoked_at`, es loescht nichts - dieselbe Regel
  * wie beim API-Token, damit ein Widerruf nachweisbar bleibt. Idempotent ueber
  * `COALESCE`: zweimal widerrufen verschiebt den Zeitpunkt nicht.
+ *
+ * @param {ReturnType<typeof import('../db.js').get>} db
+ * @param {number} deviceId
  */
-export function revokeDisplayDevice(deviceId, { db } = {}) {
-  const database = db || dbModule.get();
-  return database.prepare(
+export function revokeDisplayDevice(db, deviceId) {
+  return db.prepare(
     'UPDATE display_devices SET revoked_at = COALESCE(revoked_at, ?) WHERE id = ?',
   ).run(nowIso(), deviceId).changes > 0;
 }
@@ -437,19 +444,24 @@ export function revokeDisplayDevice(deviceId, { db } = {}) {
  * widerrufen ist: ein gekoppeltes Geraet verliert seinen Zugang ueber den
  * Widerruf, der den Zeitpunkt hinterlaesst, nicht ueber eine Luecke. Pruefen
  * und Loeschen sind eine Anweisung.
+ * @param {ReturnType<typeof import('../db.js').get>} db
+ * @param {number} deviceId
  * @returns {boolean} ob eine Zeile ging
  */
-export function removeRevokedDisplayDevice(deviceId, { db } = {}) {
-  const database = db || dbModule.get();
-  return database.prepare(
+export function removeRevokedDisplayDevice(db, deviceId) {
+  return db.prepare(
     'DELETE FROM display_devices WHERE id = ? AND revoked_at IS NOT NULL',
   ).run(deviceId).changes > 0;
 }
 
-/** Die Geraete eines Displays, neueste zuerst - ohne jedes Geheimnis. */
-export function listDisplayDevices(userId, { db } = {}) {
-  const database = db || dbModule.get();
-  return database.prepare(`
+/**
+ * Die Geraete eines Displays, neueste zuerst - ohne jedes Geheimnis.
+ * @param {ReturnType<typeof import('../db.js').get>} db
+ * @param {number} userId
+ * @returns {Array<{ id: number, label: string|null, last_seen_at: string|null, revoked_at: string|null, created_at: string }>}
+ */
+export function listDisplayDevices(db, userId) {
+  return db.prepare(`
     SELECT id, label, last_seen_at, revoked_at, created_at
       FROM display_devices WHERE user_id = ?
      ORDER BY id DESC

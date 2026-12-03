@@ -5,15 +5,14 @@
  * Ausführen: node test-meals.js
  */
 
-import { DatabaseSync } from 'node:sqlite';
 import { readFileSync } from 'node:fs';
-import { MIGRATIONS_SQL } from '../server/db-schema-test.js';
+import { openSchemaDb } from './helpers/schema-db.js';
 import { datesForTemplateInRange, mealWeekday } from '../server/services/meal-recurrence.js';
 import { __test as mealsUi } from '../public/pages/meals.js';
 import { toDecimalString } from '../public/utils/money.js';
-import { todayKey } from '../public/utils/date.js';
+import { todayKey } from '../public/shared/date.js';
 import { t } from '../public/i18n.js';
-import { setDisplayTimeZone, _resetDisplayTimeZoneCache } from '../public/utils/timezone.js';
+import { setDisplayTimeZone, _resetDisplayTimeZoneCache } from '../public/shared/timezone.js';
 import { parseQuantity } from '../server/services/shopping-import.js';
 import { eachRule } from './css-rules.js';
 // Dieselben Module, die meals.js ueber den Loader sieht (browser-absolute Pfade):
@@ -32,16 +31,7 @@ function test(name, fn) {
 }
 function assert(cond, msg) { if (!cond) throw new Error(msg || 'Assertion fehlgeschlagen'); }
 
-const db = new DatabaseSync(':memory:');
-db.exec('PRAGMA foreign_keys = ON;');
-db.exec(`CREATE TABLE IF NOT EXISTS schema_migrations (
-  version INTEGER PRIMARY KEY, description TEXT NOT NULL,
-  applied_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ', 'now'))
-);`);
-db.exec(MIGRATIONS_SQL[1]);
-db.exec(MIGRATIONS_SQL[13]);
-db.exec(MIGRATIONS_SQL[64]);
-db.exec(MIGRATIONS_SQL[73]);
+const db = openSchemaDb();
 
 // Test-Benutzer
 const u1 = db.prepare(`INSERT INTO users (username, display_name, password_hash, role)
@@ -521,9 +511,9 @@ test('Randomize-Helfer vermeidet gleiche Rezepte in benachbarten Mahlzeiten dess
 test('Meals-Route bietet einen atomaren apply-plan Endpunkt für Replace-Flows', () => {
   const source = readFileSync(new URL('../server/routes/meals.js', import.meta.url), 'utf8');
   assert(/router\.post\('\/apply-plan'/.test(source), 'apply-plan Route muss existieren');
-  assert(/db\.transaction\(\(\) => \{[\s\S]*replaceExisting/.test(source), 'apply-plan muss als DB-Transaktion laufen');
+  assert(/withTx\(db\.get\(\), \(\) => \{[\s\S]*replaceExisting/.test(source), 'apply-plan muss als DB-Transaktion laufen');
   assert(/deleteMealOccurrence/.test(source), 'apply-plan soll bestehende Mahlzeiten serverseitig mit Wiederholungs-Semantik ersetzen');
-  assert(!/const created = db\.transaction\([\s\S]*\}\)\(\);/.test(source), 'apply-plan darf das Ergebnis des DB-Transaction-Helfers nicht erneut aufrufen');
+  assert(!/const created = withTx\([\s\S]*\}\)\(\);/.test(source), 'apply-plan darf das Ergebnis des DB-Transaction-Helfers nicht erneut aufrufen');
 });
 
 // --------------------------------------------------------
@@ -760,7 +750,7 @@ test('Skalieren: oestliche Ziffern kommen ueberhaupt an', () => {
   scaled('fa', '۲۵۰ g', 2, '۵۰۰ g');
   scaled('ar-EG', '١٫٥ kg', 2, '٣ kg');
   // Auch ein ANDERES System als das der Region wird gelesen - seit die Umschrift
-  // aus utils/digits.js dahintersteht, dieselbe, die der Server benutzt. Vorher
+  // aus shared/digits.js dahintersteht, dieselbe, die der Server benutzt. Vorher
   // blieb so eine Zeile liegen; jetzt wird sie gerechnet und in den Ziffern der
   // eingestellten Region ausgegeben. Das traegt auch den Regionswechsel: eine
   // unter ar-EG gespeicherte Menge bleibt unter fa lesbar.

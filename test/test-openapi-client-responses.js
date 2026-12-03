@@ -5,8 +5,9 @@
  *        stimmt. Ein erzeugtes Modell, das am ersten echten Datensatz scheitert,
  *        ist schlimmer als keines. Diese Suite faehrt jede Lese- und Schreib-
  *        Operation des Vertrags gegen einen echten Server und haelt die Antwort
- *        gegen die Spec, in Typ, Format, Muster und `oneOf`-Zweig. Felder, die das
- *        Schema nicht nennt, sind rot. Bodies und Fehlerantworten prueft sie nicht.
+ *        gegen die Spec, mit derselben Ajv-Instanz wie die Anfragen
+ *        (test/openapi-response-validator.js). Felder, die das Schema nicht
+ *        nennt, sind rot. Bodies und Fehlerantworten prueft sie nicht.
  *
  * Ausfuehren: npm run test:openapi-client-responses
  */
@@ -15,9 +16,9 @@ import assert from 'node:assert/strict';
 
 import { startTestServer, cookieHeader } from './server-ready.js';
 import { CLIENT_OPERATIONS } from './openapi-client-operations.js';
-import { schemaProblems } from './openapi-schema-check.js';
+import { responseValidator } from './openapi-response-validator.js';
 import { buildOpenApiSpec } from '../server/openapi.js';
-import { toLocalDateKey } from '../public/utils/date.js';
+import { toLocalDateKey } from '../public/shared/date.js';
 
 const { baseUrl: BASE } = await startTestServer({
   name: 'openapi-client-responses',
@@ -27,6 +28,7 @@ const { baseUrl: BASE } = await startTestServer({
 const API = `${BASE}/api/v1`;
 const json = { 'Content-Type': 'application/json' };
 const spec = buildOpenApiSpec({ protocol: 'http', get: () => 'localhost' }, '0.0.0');
+const schemaProblems = responseValidator(spec);
 
 await fetch(`${API}/auth/setup`, {
   method: 'POST', headers: json, body: JSON.stringify({ username: 'admin', display_name: 'Admin', password: 'adminpass123' }),
@@ -66,7 +68,7 @@ async function call(method, template, { params = {}, query = '', body, headers =
     : response;
   const schema = resolved.content?.['application/json']?.schema;
   assert.ok(schema, `${label}: ${res.status} ohne Schema`);
-  assert.deepEqual(schemaProblems(spec, schema, data, '$', { ignore }), [], label);
+  assert.deepEqual(schemaProblems(schema, data, { ignore }), [], label);
   return data;
 }
 
@@ -303,9 +305,10 @@ async function call(method, template, { params = {}, query = '', body, headers =
       await seed('POST', '/tasks', { title: 'Schon fertig', due_date: today, assigned_to: [adminId], status: 'done' });
       await seed('POST', '/calendar', {
         title: 'Elternabend', start_datetime: `${await householdDay(1)}T17:00:00Z`, end_datetime: `${await householdDay(1)}T18:00:00Z`,
-        assigned_to: [adminId], countdown: 1,
+        assigned_to: [adminId], countdown: true,
       });
-      await seed('POST', '/calendar', { title: 'Klassenfahrt', start_datetime: today, all_day: 1, assigned_to: [child.id] });
+      // The switches of an event are booleans (#2810): 1 is a 400 since then.
+      await seed('POST', '/calendar', { title: 'Klassenfahrt', start_datetime: today, all_day: true, assigned_to: [child.id] });
 
       const { data: list } = await seed('POST', '/shopping', { name: 'Wocheneinkauf' });
       const { data: emptyList } = await seed('POST', '/shopping', { name: 'Noch leer' });
@@ -347,7 +350,7 @@ async function call(method, template, { params = {}, query = '', body, headers =
       await seed('POST', '/rewards/bonus', { user_id: child.id, delta: 20, reason: 'Geholfen' });
 
       const { data: shift } = await seed('POST', '/schedule/shift-types', { name: 'Frueh', short_code: 'F', start_time: '06:00', end_time: '14:00', icon: 'sun' });
-      await seed('PUT', `/schedule/overrides/${today}`, { shift_type_id: shift.id });
+      await seed('PUT', `/schedule/overrides/${today}`, { shift_type_id: shift.id, note: null, field_values: {} });
       const { data: wasteType } = await seed('POST', '/waste/types', { name: 'Papier', color: '#3366CC', icon: 'recycle' });
       await seed('POST', '/waste/pickups', { type_id: wasteType.id, date: today });
 
@@ -358,7 +361,10 @@ async function call(method, template, { params = {}, query = '', body, headers =
         split_method: 'equal', expense_date: today,
       });
 
-      await seed('PUT', '/health/nutrition/targets', { energy_kcal: 2000 });
+      // The whole target (#2810): all eight nutrients, the rest `null`.
+      await seed('PUT', '/health/nutrition/targets', {
+        energy_kcal: 2000, fat_g: null, saturated_fat_g: null, carbs_g: null, sugar_g: null, protein_g: null, salt_g: null, fiber_g: null,
+      });
       await seed('POST', '/health/nutrition/entries', {
         title: 'Fruehstueck', consumed_at: `${today}T08:00`, meal_type: 'breakfast', energy_kcal: 400, visibility: 'private',
       });
