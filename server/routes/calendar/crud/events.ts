@@ -873,7 +873,7 @@ function attachmentColumnsAfterEdit(input: EventUpdateInput, attachment: any, st
  * Sichtbarkeit davor, gegen die setEventAssignments() prueft, ob sich das
  * Publikum des Anhangs aendert (#1443).
  * Und jedes Feld, das diese Anfrage nicht mitschickt (#2940): es gilt, wie es
- * JETZT in der Zeile steht. `event` wurde vor dem Upload geladen; ein PUT, das
+ * JETZT in der Zeile steht. Der Termin wurde vor dem Upload geladen; ein PUT, das
  * in der Zwischenzeit Beschreibung oder Ort aenderte, ginge sonst still
  * verloren. Ist der Termin inzwischen geloescht, antwortet die Route 404 und
  * schreibt nichts nach.
