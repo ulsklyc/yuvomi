@@ -1,7 +1,7 @@
 /**
  * Modul: Kalender (Calendar)
  * Zweck: Monats-/Wochen-/Tages-/Agenda-Ansicht mit vollem Termin-CRUD
- * Abhängigkeiten: /api.js, /router.js (window.yuvomi)
+ * Abhängigkeiten: /api.js, /shell/navigation.ts + /shell/modules.ts, /utils/toast-show.js
  *
  * The entry of the calendar page (phase 4, C5). The parts next to this file form layers,
  * listed from the bottom up; a part imports only parts listed before it:

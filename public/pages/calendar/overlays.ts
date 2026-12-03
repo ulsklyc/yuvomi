@@ -16,6 +16,7 @@ import { WASTE_VISIBLE_TYPES_KEY } from './constants.ts';
 import { timeToMinutes } from './dates.ts';
 import { passesPersonFilters } from './filters-model.ts';
 import type { CalendarScheduleEntry, CalendarShiftType, CalendarUser, CalendarWasteOccurrence } from './state.ts';
+import { navigate } from '/shell/navigation.ts';
 
 /** A column of an overlapping group: the lane (`colIndex`) of a block in its time column. */
 interface ColumnLayout {
@@ -322,7 +323,7 @@ export function renderWasteChip(occurrence: CalendarWasteOccurrence, { className
  *  den Termin-Editor - derselbe Mechanismus wie ein
  *  Haushaltshilfe-Besuch aus openEventDetail() heraus. */
 export function navigateToWasteOccurrence(deepLink: string): void {
-  window.yuvomi.navigate(`/waste${deepLink}`);
+  navigate(`/waste${deepLink}`);
 }
 
 /**

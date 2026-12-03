@@ -16,6 +16,7 @@ import type { CalendarEvent } from './state.ts';
 import { localDate } from './dates.ts';
 import { AGENDA_SELECTED_ROW } from './day-items.ts';
 import { reloadCalendarEventsOnly } from './data.ts';
+import { showToast } from '/utils/toast-show.js';
 
 /** The part of an API error these helpers read: the HTTP status and the reason the server gives. */
 export interface ApiErrorLike {
@@ -197,14 +198,14 @@ export async function resetIcsEvent(ev: CalendarEvent, close: (opts?: { force?: 
     // D#2330: ohne gespeicherten Feed-Stand (Altbestand) stellt der Reset
     // erst beim nächsten Abgleich den Originaltext her. Das sagt der Hinweis.
     const pending = res?.data?.restored === false;
-    window.yuvomi?.showToast(
+    showToast(
       t(pending ? 'calendar.ics.resetPendingToast' : 'calendar.ics.resetToast'),
       'success',
     );
   } catch (err) {
     // Der Satz der App, nie der Text des Servers (#1909). Gibt es den
     // Termin nicht mehr, schliesst die Ansicht und der Kalender laedt nach.
-    window.yuvomi?.showToast(errorSentence(err, 'calendar.saveError'), 'danger');
+    showToast(errorSentence(err, 'calendar.saveError'), 'danger');
     if (eventGone(err as ApiErrorLike)) {
       await close({ force: true });
       if (await reloadEventsAfterGone()) {

@@ -26,7 +26,6 @@ import { dayEmptyHintText, handleGridKeydown, layoutScheduleBlocks, renderAllDay
 // --------------------------------------------------------
 
 export function renderDayView(container: HTMLElement) {
-  const dt      = new Date(state.cursor + 'T00:00:00');
   const dayEvs: CalendarEvent[] = eventsOnDay(state.cursor!);
   const allday  = dayEvs.filter(isAllDayLike);
   const timed   = dayEvs.filter((e) => !isAllDayLike(e));

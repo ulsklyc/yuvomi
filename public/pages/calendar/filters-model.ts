@@ -8,6 +8,7 @@ import { calState, state } from './state.ts';
 import { UNASSIGNED } from './constants.ts';
 import { addDays, localDate, localTime, timeToMinutes } from './dates.ts';
 import type { CalendarEvent, CalendarLocalCalendar, CalendarTask } from './state.ts';
+import { isModuleDisabled } from '/shell/modules.ts';
 
 /** Who is on an item for the person filters: an event, a task or a shift entry. */
 interface PersonFilterItem {
@@ -248,11 +249,6 @@ export function isVisibleLayer(ev: CalendarEvent, showBirthdays: boolean | numbe
   return showBirthdays || !ev.birthday_name;
 }
 
-/** True, wenn im geladenen Bereich ueberhaupt Geburtstage liegen. */
-function hasBirthdayEvents() {
-  return state.events.some((e) => e.birthday_name);
-}
-
 export function eventsOnDay(dateStr: string): CalendarEvent[] {
   const list = _dayIndex.active
     ? (_dayIndex.events.get(dateStr) ?? [])
@@ -390,7 +386,7 @@ export function agendaSegmentKind(ev: CalendarEvent, dayStr: string) {
  * GET /schedule/entries aus (Konsolenrauschen, live verifiziert).
  */
 export function scheduleEnabled() {
-  return !window.yuvomi?.isModuleDisabled?.('schedule') && moduleAccess('schedule') !== 'none';
+  return !isModuleDisabled('schedule') && moduleAccess('schedule') !== 'none';
 }
 
 /**
@@ -401,7 +397,7 @@ export function scheduleEnabled() {
  * wie ueberall in permissions.js dokumentiert.
  */
 export function wasteEnabled() {
-  return !window.yuvomi?.isModuleDisabled?.('waste') && moduleAccess('waste') !== 'none';
+  return !isModuleDisabled('waste') && moduleAccess('waste') !== 'none';
 }
 
 /** Wie weit „Als Naechstes" vorausschaut (Tage). */

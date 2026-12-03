@@ -4,7 +4,7 @@
  */
 
 import { api } from '/api.js';
-import { openModal as openSharedModal, closeModal, confirmOverModal, askOverModal, promptModal, reportFieldError, refocusAfterRender, captureOpenContext, isModalContextCurrent, dialogInitialFocus } from '/components/modal.js';
+import { openModal as openSharedModal, closeModal, confirmOverModal, askOverModal, promptModal, reportFieldError, refocusAfterRender, beginModalOpen, dialogInitialFocus } from '/components/modal.js';
 import { t } from '/i18n.js';
 import { esc, REQUIRED_MARK } from '/utils/html.js';
 import { USER_COLOR_DEFAULT } from '/utils/color.js';
@@ -21,6 +21,8 @@ import type { CalendarLocalCalendar } from './state.ts';
 import { sameColor } from './constants.ts';
 import { loadLocalCalendars } from './data.ts';
 import type { ApiErrorLike } from './series-scope.ts';
+import { navigate } from '/shell/navigation.ts';
+import { showToast } from '/utils/toast-show.js';
 
 /** The answer of the calendar sheet: the name and the colour the user chose. */
 interface LocalCalendarAnswer {
@@ -168,7 +170,7 @@ export async function copyText(value: string, toastKey: string) {
   if (navigator.clipboard?.writeText) {
     try {
       await navigator.clipboard.writeText(value);
-      window.yuvomi?.showToast(t(toastKey), 'success');
+      showToast(t(toastKey), 'success');
       return;
     } catch { /* Try selection-based copying below. */ }
   }
@@ -190,7 +192,7 @@ export async function copyText(value: string, toastKey: string) {
     previousFocus?.focus();
   }
   if (copied) {
-    window.yuvomi?.showToast(t(toastKey), 'success');
+    showToast(t(toastKey), 'success');
   } else {
     await askOverModal(() => promptModal(t('calendar.localCalendarCopyExport'), value));
   }
@@ -252,9 +254,9 @@ export async function openLocalCalendarsModal() {
   if (moduleAccess('calendar') !== 'write') return;
   // Laden die Kalender erst, nachdem der Nutzer einen anderen Dialog geoeffnet
   // oder die Seite verlassen hat, geht die Verwaltung nicht mehr auf (#1997).
-  const context = captureOpenContext();
+  const wish = beginModalOpen();
   await loadLocalCalendars();
-  if (!isModalContextCurrent(context)) return;
+  if (wish.aborted) return;
   openSharedModal({
     title: t('calendar.manageCalendars'),
     content: renderLocalCalendarsContent(),
@@ -276,7 +278,7 @@ export async function openLocalCalendarsModal() {
     if (link) {
       e.preventDefault();
       await closeModal();
-      window.yuvomi?.navigate?.(link.getAttribute('href'));
+      navigate(link.getAttribute('href')!);
       return;
     }
     if ((e.target as Element).closest('.js-calendar-add')) {
@@ -284,10 +286,10 @@ export async function openLocalCalendarsModal() {
       if (!answer) return;
       try {
         await api.post('/calendar/calendars', answer);
-        window.yuvomi?.showToast(t('calendar.localCalendarCreated'), 'success');
+        showToast(t('calendar.localCalendarCreated'), 'success');
         await reloadAfterSave(() => refreshLocalCalendarsPanel(panel));
       } catch (err) {
-        window.yuvomi?.showToast(localCalendarErrorSentence(err as ApiErrorLike), 'danger');
+        showToast(localCalendarErrorSentence(err as ApiErrorLike), 'danger');
       }
       return;
     }
@@ -310,7 +312,7 @@ export async function openLocalCalendarsModal() {
         if (answer.name !== calendar.name) changes.name = answer.name;
         if (!Object.keys(changes).length) return;
         await api.put(`/calendar/calendars/${id}`, changes);
-        window.yuvomi?.showToast(t('calendar.localCalendarSaved'), 'success');
+        showToast(t('calendar.localCalendarSaved'), 'success');
         await reloadAfterSave(() => refreshLocalCalendarsPanel(panel));
         panel.querySelector<HTMLElement>(`.cal-calendar-row[data-calendar-id="${id}"] .js-calendar-edit`)?.focus();
       } else if ((e.target as Element).closest('[data-action="calendar-enable-feed"]')) {
@@ -349,12 +351,12 @@ export async function openLocalCalendarsModal() {
           // der Nutzer wollte - kein Fehler (#1909).
           if (!isAlreadyDeleted(err, 'calendar_calendar_not_found')) throw err;
         }
-        window.yuvomi?.showToast(t('calendar.localCalendarDeleted'), 'success');
+        showToast(t('calendar.localCalendarDeleted'), 'success');
         await reloadAfterSave(() => refreshLocalCalendarsPanel(panel));
         refocusAfterRender();
       }
     } catch (err) {
-      window.yuvomi?.showToast(localCalendarErrorSentence(err as ApiErrorLike), 'danger');
+      showToast(localCalendarErrorSentence(err as ApiErrorLike), 'danger');
       if (localCalendarsStale(err as ApiErrorLike)) await reloadAfterSave(() => refreshLocalCalendarsPanel(panel));
     }
   });

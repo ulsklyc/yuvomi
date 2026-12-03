@@ -5,7 +5,7 @@
 
 import { api } from '/api.js';
 import { recurrenceRow } from '/rrule-ui.js';
-import { refocusAfterRender, captureOpenContext, isModalContextCurrent } from '/components/modal.js';
+import { refocusAfterRender, beginModalOpen } from '/components/modal.js';
 import { openDetailView, visibilityRow, assignedRow } from '/components/detail-view.js';
 import { t, formatTime } from '/i18n.js';
 import { esc, fmtLocation } from '/utils/html.js';
@@ -32,6 +32,7 @@ import { buildEventModalContent, openEventModal, wireEventForm } from './event-f
 import type { CalendarEventDetail } from './event-form.ts';
 import type { CalendarReminder } from './reminders.ts';
 import type { CalendarEvent, CalendarViewer } from './state.ts';
+import { navigate } from '/shell/navigation.ts';
 
 /** One action of the detail sheet as openDetailView takes it (components/detail-view.js). */
 type DetailAction = {
@@ -412,7 +413,7 @@ export async function openEventById(id: string | number, { date = null, anchor =
   }
   // Haushaltshilfe-Besuche haben ihr eigenes Modul (wie openEventDetail).
   if (ev.housekeeping_visit_id) {
-    window.yuvomi.navigate(`/housekeeping?editVisit=${ev.housekeeping_visit_id}`);
+    navigate(`/housekeeping?editVisit=${ev.housekeeping_visit_id}`);
     return;
   }
   calState._away = away;
@@ -478,7 +479,7 @@ export async function openEventDetail(ev: CalendarEventDetail, anchor: HTMLEleme
   // über eine Detailansicht führte sonst ins Leere. (In der Detailspalte der
   // Agenda stehen sie gar nicht erst zur Wahl - agendaMdId().)
   if (ev?.housekeeping_visit_id) {
-    window.yuvomi.navigate(`/housekeeping?editVisit=${ev.housekeeping_visit_id}`);
+    navigate(`/housekeeping?editVisit=${ev.housekeeping_visit_id}`);
     return;
   }
 
@@ -572,9 +573,9 @@ export async function openEventDetail(ev: CalendarEventDetail, anchor: HTMLEleme
       standalone: async () => {
         // Wer waehrend des Wartens einen anderen Dialog oeffnet oder die
         // Seite verlaesst, bekommt das Formular nicht darueber gelegt (#1997).
-        const context = captureOpenContext();
+        const wish = beginModalOpen();
         await formReady;
-        if (!isModalContextCurrent(context)) return;
+        if (wish.aborted) return;
         openEventModal({ mode: 'edit', event: ev, reminder: reminders });
       },
     },

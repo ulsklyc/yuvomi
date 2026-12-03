@@ -14,6 +14,7 @@ import type { CalendarEvent, CalendarHoliday, CalendarPreferences, CalendarSched
 import { addDays, getRangeForView } from './dates.ts';
 import { UP_NEXT_DAYS, scheduleEnabled, wasteEnabled } from './filters-model.ts';
 import { filterTasksForCalendar } from './day-items.ts';
+import { showToast } from '/utils/toast-show.js';
 
 // --------------------------------------------------------
 // API
@@ -201,7 +202,7 @@ export async function openTaskFromCalendar(taskId: number | string) {
     });
   } catch (err) {
     console.error('[Calendar] Aufgabe konnte nicht geöffnet werden:', err);
-    window.yuvomi?.showToast(errorSentence(err, 'tasks.loadError'), 'danger');
+    showToast(errorSentence(err, 'tasks.loadError'), 'danger');
   }
 }
 

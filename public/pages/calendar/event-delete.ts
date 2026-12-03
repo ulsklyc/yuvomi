@@ -17,6 +17,7 @@ import { mayChangeEvent } from './constants.ts';
 import { reloadCalendarRangeAfterDelete } from './data.ts';
 import { confirmLocalWholeSeriesDelete, deleteUnlessGone, hostedHere, notifyAwayChanged, occurrenceErrorMessage, recurringScopeChoice } from './series-scope.ts';
 import type { ApiErrorLike } from './series-scope.ts';
+import { showToast } from '/utils/toast-show.js';
 
 /** An event as the delete paths read it: a series occurrence carries its recurrence id, a birthday its kind. */
 type DeletableEvent = CalendarEvent & { recurrence_id?: string | null; birthday_event_kind?: string };
@@ -94,7 +95,7 @@ export async function deleteEvent(event: DeletableEvent) {
       if (!keepalive) refreshReminders();
     },
     ...deleteViewHooks(deleteScope),
-    handleError: (err: unknown) => window.yuvomi?.showToast(
+    handleError: (err: unknown) => showToast(
       occurrenceErrorMessage(err as ApiErrorLike) ?? errorSentence(err, 'calendar.deleteError'),
       'danger',
     ),
@@ -221,7 +222,7 @@ export async function deleteThisAndFollowing(event: DeletableEvent) {
       api, event, scope: 'following', keepalive,
     })),
     ...deleteViewHooks(deleteScope),
-    handleError: (err: unknown) => window.yuvomi?.showToast(
+    handleError: (err: unknown) => showToast(
       occurrenceErrorMessage(err as ApiErrorLike) ?? errorSentence(err, 'calendar.deleteError'),
       'danger',
     ),
@@ -248,7 +249,7 @@ export async function deleteSingleOccurrence(event: DeletableEvent) {
       api, event, scope: 'this', keepalive,
     })),
     ...deleteViewHooks(deleteScope),
-    handleError: (err: unknown) => window.yuvomi?.showToast(
+    handleError: (err: unknown) => showToast(
       occurrenceErrorMessage(err as ApiErrorLike) ?? errorSentence(err, 'calendar.deleteError'),
       'danger',
     ),

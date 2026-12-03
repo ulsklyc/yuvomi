@@ -18,7 +18,7 @@ export type CalendarView = 'month' | 'week' | 'day' | 'agenda';
 export type CalendarTaskPriority = 'urgent' | 'high' | 'medium' | 'low' | 'none';
 
 /** A person on an event or a task, as `assigned_users` carries them (AssignedPerson). */
-export interface CalendarPerson {
+interface CalendarPerson {
   id: number;
   display_name: string;
   color: string;
@@ -116,7 +116,7 @@ export interface CalendarHoliday {
 }
 
 /** A custom field of a shift type; shown in the overlay when `show_in_overlay` is set. */
-export interface CalendarShiftField {
+interface CalendarShiftField {
   id: number;
   name: string;
   show_in_overlay?: boolean | 0 | 1;
@@ -161,7 +161,7 @@ export interface CalendarScheduleWarning {
 }
 
 /** Where a waste pickup comes from (WasteOccurrenceOrigin). */
-export interface CalendarWasteOrigin {
+interface CalendarWasteOrigin {
   kind: 'schedule' | 'one_off' | 'import';
   schedule_id?: number;
   one_off_id?: number;

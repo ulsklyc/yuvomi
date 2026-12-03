@@ -32,6 +32,7 @@ import { applyDefaultSyncTarget, landsInLocalCalendar, loadSyncTargets, populate
 import { eventFormBaselines, readEventFormState, rememberEventFormField } from './series-scope.ts';
 import { saveEvent } from './event-save.ts';
 import { requestDeleteEvent } from './event-delete.ts';
+import { navigate } from '/shell/navigation.ts';
 
 /** The event fields the form and the detail view read beyond CalendarEvent (state.ts does not list them). */
 export interface CalendarEventDetail extends CalendarEvent {
@@ -93,7 +94,7 @@ export function openEventModal({ mode, event = null, date = null, reminder = nul
   if (readOnly()) return;
   if (mode === 'edit' && event && !mayChangeEvent(event)) return;
   if (mode === 'edit' && event?.housekeeping_visit_id) {
-    window.yuvomi.navigate(`/housekeeping?editVisit=${event.housekeeping_visit_id}`);
+    navigate(`/housekeeping?editVisit=${event.housekeeping_visit_id}`);
     return;
   }
   const isEdit = mode === 'edit';
@@ -128,76 +129,11 @@ export function hasCurrentAttachment(attachmentState: { name?: string | null; ch
   return Boolean(attachmentState?.name) || (!attachmentState?.changed && hasAttachment(event));
 }
 
-export function wireEventForm(panel: HTMLElement, { mode, event = null, reminder = null }: { mode: 'create' | 'edit'; event?: CalendarEventDetail | null; reminder?: CalendarReminder[] | null }) {
-  const isEdit = mode === 'edit';
-  // Der Wiederholungsbaustein kennt absichtlich keine Feld-IDs des Kalenders.
-  // Der Kalender liefert ihm das aktive Startdatum ausdrücklich: bei einem
-  // Zeit-Termin aus dem Zeitbereich, bei „ganztägig" aus dessen eigenem Feld.
-  // So bleibt die Monatsletzten-Vorschau korrekt, ohne dass ein geteilter
-  // Baustein in fremdem DOM nach einem geratenen Selektor sucht (#975).
-  const recurrenceBinding = bindRRuleEvents(panel, 'event', {
-    expandsFromStart: true,
-    getStartDate: () => readDateInput(
-      panel,
-      panel.querySelector<HTMLInputElement>('#modal-allday')?.checked ? '#modal-allday-start' : '#modal-start-date',
-    ),
-  });
-  bindUserMultiSelect(panel, 'cal_assigned');
-  wireVisibilityWarning(panel, '#modal-visibility', 'cal_assigned', '#modal-visibility-warning', '#modal-visibility-private-warning',
-    event?.created_by ?? state.currentUserId);
-
-  // Der Farbwaehler war bis v2.35.0 ausgegraut, sobald jemand zugewiesen war,
-  // mit dem Hinweis, die Farbe der Person schlage sie ohnehin. Seit #815 steht
-  // die Terminfarbe in resolveEventColor VORN, womit der Hinweis unwahr wurde -
-  // die Sperre nahm dem Nutzer eine Wahl ab, um ein Versprechen zu halten, das
-  // der Code nicht mehr gab (#856). Sie ist deshalb weg und bleibt weg.
-  //
-  // Seit #891 ist die Aussage von damals wieder erreichbar, nur als WAHL statt
-  // als Sperre: der Erben-Swatch traegt sie, und wer stattdessen eine Farbe
-  // waehlt, behaelt sie. Wer der Termin ist, sagt weiterhin der Avatar-Stack.
-
-  // Leerstring = der Erben-Swatch (der Wert im Markup, colorPickerHtml). Ein
-  // neuer Termin startet dort, und ein bestehender ohne eigene Farbe steht dort
-  // ebenfalls - beides ist seit #891 ein ausdrueckbarer Zustand und nicht mehr
-  // der Palettenerste als Notloesung.
-  // Farbwahl: Auswahl, ARIA, Pfeiltasten und "Eigene" bringt der Baustein mit.
-  wireColorPicker(panel);
-
-  // Ganztägig-Toggle
-  const alldayCheck = panel.querySelector<HTMLInputElement>('#modal-allday')!;
-  const timeFields  = panel.querySelector<HTMLElement>('#time-fields')!;
-  const alldayFields = panel.querySelector<HTMLElement>('#allday-fields')!;
-  alldayCheck.addEventListener('change', () => {
-    if (alldayCheck.checked) { timeFields.style.display = 'none'; alldayFields.style.display = ''; }
-    else                      { timeFields.style.display = '';     alldayFields.style.display = 'none'; }
-    recurrenceBinding.refreshStartDate();
-  });
-  if (isEdit && event?.all_day) { timeFields.style.display = 'none'; alldayFields.style.display = ''; }
-
-  const iconInput = panel.querySelector<HTMLInputElement>('#modal-icon');
-  const iconTrigger = panel.querySelector<HTMLElement>('#modal-icon-trigger');
-  const selectIcon = (icon: string) => {
-    const nextIcon = eventIconName(icon);
-    if (iconInput) iconInput.value = nextIcon;
-    if (iconTrigger) {
-      iconTrigger.dataset.icon = nextIcon;
-      iconTrigger.replaceChildren(eventIconElement(nextIcon, 'event-icon-picker__trigger-icon'));
-    }
-    if (window.lucide) lucide.createIcons({ el: iconTrigger });
-  };
-
-  iconTrigger?.addEventListener('click', () => {
-    iconTrigger.setAttribute('aria-expanded', 'true');
-    openIconPickerDialog(iconInput?.value || 'calendar', (icon: string) => {
-      selectIcon(icon);
-      iconTrigger?.setAttribute('aria-expanded', 'false');
-      iconTrigger?.focus();
-    }, () => {
-      iconTrigger?.setAttribute('aria-expanded', 'false');
-      iconTrigger?.focus();
-    });
-  });
-
+/**
+ * The attachment field of the form: pick, drop or remove a file. Returns the
+ * state the save reads (what is attached now, and whether that changed).
+ */
+function wireEventAttachment(panel: HTMLElement, event: CalendarEventDetail | null) {
   const attachmentInput = panel.querySelector<HTMLInputElement>('#modal-attachment');
   const selectedAttachment = panel.querySelector<HTMLElement>('#modal-selected-attachment');
   const attachmentPreview = panel.querySelector<HTMLElement>('#modal-attachment-preview');
@@ -282,6 +218,80 @@ export function wireEventForm(panel: HTMLElement, { mode, event = null, reminder
   }
 
   syncSelectedAttachment();
+  return attachmentState;
+}
+
+export function wireEventForm(panel: HTMLElement, { mode, event = null, reminder = null }: { mode: 'create' | 'edit'; event?: CalendarEventDetail | null; reminder?: CalendarReminder[] | null }) {
+  const isEdit = mode === 'edit';
+  // Der Wiederholungsbaustein kennt absichtlich keine Feld-IDs des Kalenders.
+  // Der Kalender liefert ihm das aktive Startdatum ausdrücklich: bei einem
+  // Zeit-Termin aus dem Zeitbereich, bei „ganztägig" aus dessen eigenem Feld.
+  // So bleibt die Monatsletzten-Vorschau korrekt, ohne dass ein geteilter
+  // Baustein in fremdem DOM nach einem geratenen Selektor sucht (#975).
+  const recurrenceBinding = bindRRuleEvents(panel, 'event', {
+    expandsFromStart: true,
+    getStartDate: () => readDateInput(
+      panel,
+      panel.querySelector<HTMLInputElement>('#modal-allday')?.checked ? '#modal-allday-start' : '#modal-start-date',
+    ),
+  });
+  bindUserMultiSelect(panel, 'cal_assigned');
+  wireVisibilityWarning(panel, '#modal-visibility', 'cal_assigned', '#modal-visibility-warning', '#modal-visibility-private-warning',
+    event?.created_by ?? state.currentUserId);
+
+  // Der Farbwaehler war bis v2.35.0 ausgegraut, sobald jemand zugewiesen war,
+  // mit dem Hinweis, die Farbe der Person schlage sie ohnehin. Seit #815 steht
+  // die Terminfarbe in resolveEventColor VORN, womit der Hinweis unwahr wurde -
+  // die Sperre nahm dem Nutzer eine Wahl ab, um ein Versprechen zu halten, das
+  // der Code nicht mehr gab (#856). Sie ist deshalb weg und bleibt weg.
+  //
+  // Seit #891 ist die Aussage von damals wieder erreichbar, nur als WAHL statt
+  // als Sperre: der Erben-Swatch traegt sie, und wer stattdessen eine Farbe
+  // waehlt, behaelt sie. Wer der Termin ist, sagt weiterhin der Avatar-Stack.
+
+  // Leerstring = der Erben-Swatch (der Wert im Markup, colorPickerHtml). Ein
+  // neuer Termin startet dort, und ein bestehender ohne eigene Farbe steht dort
+  // ebenfalls - beides ist seit #891 ein ausdrueckbarer Zustand und nicht mehr
+  // der Palettenerste als Notloesung.
+  // Farbwahl: Auswahl, ARIA, Pfeiltasten und "Eigene" bringt der Baustein mit.
+  wireColorPicker(panel);
+
+  // Ganztägig-Toggle
+  const alldayCheck = panel.querySelector<HTMLInputElement>('#modal-allday')!;
+  const timeFields  = panel.querySelector<HTMLElement>('#time-fields')!;
+  const alldayFields = panel.querySelector<HTMLElement>('#allday-fields')!;
+  alldayCheck.addEventListener('change', () => {
+    if (alldayCheck.checked) { timeFields.style.display = 'none'; alldayFields.style.display = ''; }
+    else                      { timeFields.style.display = '';     alldayFields.style.display = 'none'; }
+    recurrenceBinding.refreshStartDate();
+  });
+  if (isEdit && event?.all_day) { timeFields.style.display = 'none'; alldayFields.style.display = ''; }
+
+  const iconInput = panel.querySelector<HTMLInputElement>('#modal-icon');
+  const iconTrigger = panel.querySelector<HTMLElement>('#modal-icon-trigger');
+  const selectIcon = (icon: string) => {
+    const nextIcon = eventIconName(icon);
+    if (iconInput) iconInput.value = nextIcon;
+    if (iconTrigger) {
+      iconTrigger.dataset.icon = nextIcon;
+      iconTrigger.replaceChildren(eventIconElement(nextIcon, 'event-icon-picker__trigger-icon'));
+    }
+    if (window.lucide) lucide.createIcons({ el: iconTrigger });
+  };
+
+  iconTrigger?.addEventListener('click', () => {
+    iconTrigger.setAttribute('aria-expanded', 'true');
+    openIconPickerDialog(iconInput?.value || 'calendar', (icon: string) => {
+      selectIcon(icon);
+      iconTrigger?.setAttribute('aria-expanded', 'false');
+      iconTrigger?.focus();
+    }, () => {
+      iconTrigger?.setAttribute('aria-expanded', 'false');
+      iconTrigger?.focus();
+    });
+  });
+
+  const attachmentState = wireEventAttachment(panel, event);
 
   // Erinnerungen: Toggle blendet die Zeilenliste ein/aus; „Hinzufügen" und
   // „Entfernen" verwalten mehrere Erinnerungen je Termin (#436). Der Termin

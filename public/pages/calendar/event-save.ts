@@ -26,6 +26,129 @@ import type { CalendarReminder, ReminderEvent } from './reminders.ts';
 import { populateLocalCalendarSelect, syncLocalCalendarUploadHint } from './sync-targets.ts';
 import { calendarSaveErrorMessage, confirmCalendarOverrideOrphans, confirmLocalWholeSeriesEdit, eventFormChanged, eventGone, hostedHere, notifyAwayChanged, recurringScopeChoice, reloadEventsAfterGone, seriesEndConflict } from './series-scope.ts';
 import type { ApiErrorLike, AttachmentState, RecurringScope } from './series-scope.ts';
+import { showToast } from '/utils/toast-show.js';
+
+/** The save button back to its label, for another try. */
+function releaseSaveButton(saveBtn: HTMLButtonElement, mode: 'create' | 'edit') {
+  saveBtn.disabled    = false;
+  saveBtn.textContent = mode === 'edit' ? t('common.save') : t('common.add');
+}
+
+/**
+ * The reminders of an edit that left the times alone: they keep the series
+ * start they hang on (#1958), or null when the event has no such anchor.
+ */
+function untouchedReminderAnchor(event: ReminderEvent, existingReminder: CalendarReminder | CalendarReminder[] | null) {
+  if (!event.reminder_anchor_start) return null;
+  return {
+    anchorStart: event.reminder_anchor_start,
+    storedAts: reminderList(existingReminder).map((reminder) => naiveUtc(reminder.remind_at)),
+  };
+}
+
+/** Reloads the shown range after a write that changes how a series expands (#532). */
+async function reloadAfterSeriesWrite(createdSeries: CalendarEvent | null) {
+  const reload = await reloadAfterSave(() => reloadCalendarEventsOnly());
+  // Scheitert das Neuladen oder kommt es aus dem Cache, kennt der Zustand
+  // die neue Serie nicht. Dann steht sie wie vor dem Neuladen als
+  // Stammzeile an ihrem Beginn - lieber dort als gar nicht, bis die
+  // naechste Navigation die Vorkommen holt.
+  if (createdSeries && !(reload as { fresh: boolean }).fresh && !includesSeries(state.events, createdSeries.id)) {
+    state.events.push(createdSeries);
+  }
+}
+
+/** The attachment the form picked, as the request carries it. */
+async function readAttachmentPayload(file: File) {
+  return {
+    name: file.name,
+    mime: file.type || 'application/octet-stream',
+    size: file.size,
+    data: await readFileAsDataUrl(file),
+  };
+}
+
+/**
+ * The value of the sync target picker (`google:<id>`, `caldav:<account>|<url>`,
+ * `outlook:<account>|<id>`, or empty for local only) as the five request fields.
+ */
+function syncTargetFields(syncTargetValue: string) {
+  let target_google_calendar_id: string | null = null;
+  let target_caldav_account_id: number | null = null;
+  let target_caldav_calendar_url: string | null = null;
+  let target_outlook_account_id: number | null = null;
+  let target_outlook_calendar_id: string | null = null;
+
+  if (syncTargetValue.startsWith('google:')) {
+    target_google_calendar_id = syncTargetValue.slice('google:'.length);
+  } else if (syncTargetValue.startsWith('caldav:')) {
+    const [accountId, calendarUrl] = syncTargetValue.slice('caldav:'.length).split('|');
+    if (accountId && calendarUrl) {
+      target_caldav_account_id = parseInt(accountId, 10);
+      target_caldav_calendar_url = calendarUrl;
+    }
+  } else if (syncTargetValue.startsWith('outlook:')) {
+    const [accountId, calendarId] = syncTargetValue.slice('outlook:'.length).split('|');
+    if (accountId && calendarId) {
+      target_outlook_account_id = parseInt(accountId, 10);
+      target_outlook_calendar_id = calendarId;
+    }
+  }
+  return { target_google_calendar_id, target_caldav_account_id, target_caldav_calendar_url, target_outlook_account_id, target_outlook_calendar_id };
+}
+
+/** The attachment fields of the request: a new file, its removal, or none. */
+function attachmentFields(title: string, attachmentPayload: Awaited<ReturnType<typeof readAttachmentPayload>> | null, attachmentState: AttachmentState | null): Record<string, unknown> {
+  if (attachmentPayload) {
+    return {
+      attachment_name: attachmentPayload.name,
+      attachment_mime: attachmentPayload.mime,
+      attachment_size: attachmentPayload.size,
+      attachment_data: attachmentPayload.data,
+      document_folder_name: t('documents.calendarItemsFolder'),
+      document_name: t('calendar.attachmentDocumentName', { title, name: attachmentPayload.name }),
+      document_description: t('calendar.attachmentDocumentDescription', { title }),
+    };
+  }
+  if (attachmentState?.changed && attachmentState.removed) return { remove_attachment: true };
+  return {};
+}
+
+/** Replaces the event's reminders with these times; none deletes them. */
+async function writeEventReminders(savedEventId: number | string, remindAts: string[]) {
+  if (remindAts.length) {
+    await api.put(`/reminders?entity_type=event&entity_id=${savedEventId}`, { remind_ats: remindAts });
+  } else {
+    await api.delete(`/reminders?entity_type=event&entity_id=${savedEventId}`).catch(() => {});
+  }
+}
+
+/**
+ * A save that failed: the message, the button back, and for a vanished event
+ * or calendar the state the calendar shows now.
+ */
+async function handleSaveError(err: ApiErrorLike, { overlay, mode, event, saveBtn, dialog }: { overlay: HTMLElement; mode: 'create' | 'edit'; event: ReminderEvent | null; saveBtn: HTMLButtonElement; dialog: ReturnType<typeof captureModalContext> }) {
+  // Server-Validierungsmeldung bevorzugen, sonst lokalisierter Fallback; der
+  // rohe err.message-Text (Netzwerk/JS) wird nie gezeigt. Das Modal bleibt offen
+  // und der Button reaktiviert - die Eingaben des Nutzers bleiben erhalten.
+  showToast(calendarSaveErrorMessage(err), 'danger');
+  releaseSaveButton(saveBtn, mode);
+  if (eventGone(err)) {
+    // Den Termin gibt es nicht mehr: nichts mehr zu speichern, der Dialog
+    // schliesst, und der Kalender zeigt den aktuellen Stand (#1909).
+    closeModal({ force: true, context: dialog });
+    if (await reloadEventsAfterGone()) {
+      calHooks.renderView!();
+      refocusAfterRender();
+    }
+  } else if (isGone(err) && err.data!.reason === 'calendar_selected_calendar_not_found') {
+    // Der gewaehlte Kalender wurde inzwischen geloescht: der Dialog bleibt
+    // mit allen Eingaben offen und bietet die aktuellen Kalender an.
+    await loadLocalCalendars();
+    populateLocalCalendarSelect(overlay.querySelector<HTMLSelectElement>('#event-local-calendar'), event);
+    syncLocalCalendarUploadHint(overlay);
+  }
+}
 
 export async function saveEvent(overlay: HTMLElement, mode: 'create' | 'edit', event: ReminderEvent | null, existingReminder: CalendarReminder | CalendarReminder[] | null = null, attachmentState: AttachmentState | null = null) {
   // Dasselbe wie in handleFormSubmit der Aufgabenseite: das Formular steht bei
@@ -118,7 +241,7 @@ export async function saveEvent(overlay: HTMLElement, mode: 'create' | 'edit', e
   // und Anfrage. Im try geworfen, ueberschrieb ihn das allgemeine catch.
   const attachmentFile = overlay.querySelector<HTMLInputElement>('#modal-attachment')?.files?.[0];
   if (attachmentFile && attachmentFile.size > maxUploadBytes()) {
-    window.yuvomi?.showToast(t('calendar.attachmentTooLarge', { size: maxUploadMb() }), 'danger');
+    showToast(t('calendar.attachmentTooLarge', { size: maxUploadMb() }), 'danger');
     return;
   }
 
@@ -156,72 +279,25 @@ export async function saveEvent(overlay: HTMLElement, mode: 'create' | 'edit', e
     const rrule = getRRuleValues(overlay, 'event');
     if (!rrule.valid_until) {
       reportFieldError(overlay.querySelector('#event-rrule-until'), t('calendar.invalidDate'));
-      saveBtn.disabled    = false;
-      saveBtn.textContent = mode === 'edit' ? t('common.save') : t('common.add');
+      releaseSaveButton(saveBtn, mode);
       return;
     }
-    let attachmentPayload = null;
-    if (attachmentFile) {
-      attachmentPayload = {
-        name: attachmentFile.name,
-        mime: attachmentFile.type || 'application/octet-stream',
-        size: attachmentFile.size,
-        data: await readFileAsDataUrl(attachmentFile),
-      };
-    }
-
+    const attachmentPayload = attachmentFile ? await readAttachmentPayload(attachmentFile) : null;
     // Extract sync target (unified Google + CalDAV + Outlook picker)
-    const syncTargetValue = overlay.querySelector<HTMLSelectElement>('#event-sync-target')?.value || '';
-    let target_google_calendar_id = null;
-    let target_caldav_account_id = null;
-    let target_caldav_calendar_url = null;
-    let target_outlook_account_id = null;
-    let target_outlook_calendar_id = null;
-
-    if (syncTargetValue.startsWith('google:')) {
-      target_google_calendar_id = syncTargetValue.slice('google:'.length);
-    } else if (syncTargetValue.startsWith('caldav:')) {
-      const [accountId, calendarUrl] = syncTargetValue.slice('caldav:'.length).split('|');
-      if (accountId && calendarUrl) {
-        target_caldav_account_id = parseInt(accountId, 10);
-        target_caldav_calendar_url = calendarUrl;
-      }
-    } else if (syncTargetValue.startsWith('outlook:')) {
-      const [accountId, calendarId] = syncTargetValue.slice('outlook:'.length).split('|');
-      if (accountId && calendarId) {
-        target_outlook_account_id = parseInt(accountId, 10);
-        target_outlook_calendar_id = calendarId;
-      }
-    }
+    const targets = syncTargetFields(overlay.querySelector<HTMLSelectElement>('#event-sync-target')?.value || '');
 
     const body: Record<string, unknown> = {
       title, description, start_datetime, end_datetime,
       all_day: !!allday,
       location, color, icon, assigned_to,
-      local_calendar_id: (target_google_calendar_id || target_caldav_account_id) ? undefined
+      local_calendar_id: (targets.target_google_calendar_id || targets.target_caldav_account_id) ? undefined
         : Number(overlay.querySelector<HTMLSelectElement>('#event-local-calendar')?.value) || undefined,
       visibility: overlay.querySelector<HTMLSelectElement>('#modal-visibility')?.value || 'all',
       countdown: !!overlay.querySelector<HTMLInputElement>('#modal-countdown')?.checked,
       recurrence_rule: rrule.recurrence_rule,
-      target_google_calendar_id,
-      target_caldav_account_id,
-      target_caldav_calendar_url,
-      target_outlook_account_id,
-      target_outlook_calendar_id,
+      ...targets,
+      ...attachmentFields(title, attachmentPayload, attachmentState),
     };
-    if (attachmentPayload) {
-      Object.assign(body, {
-        attachment_name: attachmentPayload.name,
-        attachment_mime: attachmentPayload.mime,
-        attachment_size: attachmentPayload.size,
-        attachment_data: attachmentPayload.data,
-        document_folder_name: t('documents.calendarItemsFolder'),
-        document_name: t('calendar.attachmentDocumentName', { title, name: attachmentPayload.name }),
-        document_description: t('calendar.attachmentDocumentDescription', { title }),
-      });
-    } else if (attachmentState?.changed && attachmentState.removed) {
-      body.remove_attachment = true;
-    }
 
     // Die Zeilen, nicht schon die Vorlaeufe: eine Zeile nach dem Beginn hat
     // keinen Vorlauf, sondern einen gespeicherten Zeitpunkt (#1260). Was
@@ -278,8 +354,7 @@ export async function saveEvent(overlay: HTMLElement, mode: 'create' | 'edit', e
               .map((rem) => reminderRowFromReminder(event, rem)))) {
           const blocked = reminderForm.rows.find(keepsStoredInstant);
           reportFieldError(blocked?.select, t('reminders.afterStartNeedsLeadTime'));
-          saveBtn.disabled = false;
-          saveBtn.textContent = t('common.save');
+          releaseSaveButton(saveBtn, mode);
           return;
         }
         const res = await requestCalendarOccurrenceMutation({
@@ -291,8 +366,7 @@ export async function saveEvent(overlay: HTMLElement, mode: 'create' | 'edit', e
           confirmCount: confirmCalendarOverrideOrphans,
         });
         if (!res) {
-          saveBtn.disabled = false;
-          saveBtn.textContent = t('common.save');
+          releaseSaveButton(saveBtn, mode);
           return;
         }
         savedEventId = res.data?.id;
@@ -326,12 +400,7 @@ export async function saveEvent(overlay: HTMLElement, mode: 'create' | 'edit', e
           delete seriesBody.end_datetime;
           // Damit bleibt auch der Serienbeginn, wie er ist: eine unveraenderte
           // Erinnerung darf nicht auf das geoeffnete Vorkommen rutschen.
-          if (event!.reminder_anchor_start) {
-            untouchedReminders = {
-              anchorStart: event!.reminder_anchor_start,
-              storedAts: reminderList(existingReminder).map((reminder) => naiveUtc(reminder.remind_at)),
-            };
-          }
+          untouchedReminders = untouchedReminderAnchor(event!, existingReminder);
         }
         const res = localRecurring
           ? await requestCalendarOccurrenceMutation({
@@ -343,8 +412,7 @@ export async function saveEvent(overlay: HTMLElement, mode: 'create' | 'edit', e
             })
           : await api.put(savePath, seriesBody);
         if (!res) {
-          saveBtn.disabled = false;
-          saveBtn.textContent = t('common.save');
+          releaseSaveButton(saveBtn, mode);
           return;
         }
         savedEventId = res.data?.id;
@@ -357,28 +425,14 @@ export async function saveEvent(overlay: HTMLElement, mode: 'create' | 'edit', e
     // Occurrence- und Split-Endpunkte schreiben die Offsets in derselben
     // Transaktion wie Ersatzzeile, EXDATE und Reparenting.
     if (savedEventId && !remindersHandledAtomically) {
-      const remindAts = reminderTimesFromRows(reminderForm.rows, reminderBaseStart, reminderForm.enabled, untouchedReminders);
-      if (remindAts.length) {
-        await api.put(`/reminders?entity_type=event&entity_id=${savedEventId}`, { remind_ats: remindAts });
-      } else {
-        await api.delete(`/reminders?entity_type=event&entity_id=${savedEventId}`).catch(() => {});
-      }
+      await writeEventReminders(savedEventId, reminderTimesFromRows(reminderForm.rows, reminderBaseStart, reminderForm.enabled, untouchedReminders));
     }
     if (savedEventId) refreshReminders();
 
     // Ueber einer fremden Seite (openEventById) gibt es keine Ansicht, die
     // neu zu laden waere: die Seite darunter frischt sich selbst auf.
     const hosted = hostedHere();
-    if (reloadAfter && hosted) {
-      const reload = await reloadAfterSave(() => reloadCalendarEventsOnly());
-      // Scheitert das Neuladen oder kommt es aus dem Cache, kennt der Zustand
-      // die neue Serie nicht. Dann steht sie wie vor dem Neuladen als
-      // Stammzeile an ihrem Beginn - lieber dort als gar nicht, bis die
-      // naechste Navigation die Vorkommen holt.
-      if (createdSeries && !(reload as { fresh: boolean }).fresh && !includesSeries(state.events, createdSeries.id)) {
-        state.events.push(createdSeries);
-      }
-    }
+    if (reloadAfter && hosted) await reloadAfterSeriesWrite(createdSeries);
 
     // Angehaengt oder an alter Stelle ersetzt steht der Termin sonst am Ende
     // seines Tages: die Tageslisten folgen der Reihenfolge von state.events,
@@ -389,28 +443,8 @@ export async function saveEvent(overlay: HTMLElement, mode: 'create' | 'edit', e
     closeModal({ force: true, context: dialog });
     if (hosted) calHooks.renderView!();
     else await notifyAwayChanged();
-    window.yuvomi?.showToast(mode === 'create' ? t('calendar.createdToast') : t('calendar.savedToast'), 'success');
+    showToast(mode === 'create' ? t('calendar.createdToast') : t('calendar.savedToast'), 'success');
   } catch (err) {
-    // Server-Validierungsmeldung bevorzugen, sonst lokalisierter Fallback; der
-    // rohe err.message-Text (Netzwerk/JS) wird nie gezeigt. Das Modal bleibt offen
-    // und der Button reaktiviert - die Eingaben des Nutzers bleiben erhalten.
-    window.yuvomi?.showToast(calendarSaveErrorMessage(err as ApiErrorLike), 'danger');
-    saveBtn.disabled    = false;
-    saveBtn.textContent = mode === 'edit' ? t('common.save') : t('common.add');
-    if (eventGone(err as ApiErrorLike)) {
-      // Den Termin gibt es nicht mehr: nichts mehr zu speichern, der Dialog
-      // schliesst, und der Kalender zeigt den aktuellen Stand (#1909).
-      closeModal({ force: true, context: dialog });
-      if (await reloadEventsAfterGone()) {
-        calHooks.renderView!();
-        refocusAfterRender();
-      }
-    } else if (isGone(err) && (err as ApiErrorLike).data!.reason === 'calendar_selected_calendar_not_found') {
-      // Der gewaehlte Kalender wurde inzwischen geloescht: der Dialog bleibt
-      // mit allen Eingaben offen und bietet die aktuellen Kalender an.
-      await loadLocalCalendars();
-      populateLocalCalendarSelect(overlay.querySelector<HTMLSelectElement>('#event-local-calendar'), event);
-      syncLocalCalendarUploadHint(overlay);
-    }
+    await handleSaveError(err as ApiErrorLike, { overlay, mode, event, saveBtn, dialog });
   }
 }
