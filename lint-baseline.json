@@ -266,8 +266,6 @@
  "server/routes/calendar/caldav.js\toxlint/no-restricted-syntax/ERROR-TEXT": 4,
  "server/routes/calendar/caldav.js\toxlint/no-unused-vars": 2,
  "server/routes/calendar/crud/core.ts\toxlint/no-restricted-syntax/ERROR-TEXT": 1,
- "server/routes/calendar/crud/events.ts\toxlint/max-lines-per-function": 2,
- "server/routes/calendar/crud/occurrences.ts\toxlint/max-lines-per-function": 1,
  "server/routes/calendar/google.js\toxlint/no-unused-vars": 4,
  "server/routes/calendar/helpers.js\tknip/exports": 6,
  "server/routes/calendar/helpers.js\toxlint/no-unused-vars": 8,

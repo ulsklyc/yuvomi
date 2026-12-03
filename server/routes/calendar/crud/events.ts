@@ -462,397 +462,447 @@ function registerEventCreateRoute(router: any) {
   });
 }
 
-function registerEventUpdateRoute(router: any) {
-  // --------------------------------------------------------
-  // PUT /api/v1/calendar/:id
-  // Termin vollständig aktualisieren.
-  // Body: alle Felder optional außer title + start_datetime
-  // Response: { data: Event }
-  // --------------------------------------------------------
-  router.put('/:id', refuseUploadWithoutDocumentsWrite, validateRequest(), async (req: any, res: any) => {
-    let stagedUpload: any;
-    const stagedClones: any[] = [];
-    const database = db.get();
-    try {
-      // Das Dokumente-Schreibrecht fragt `refuseUploadWithoutDocumentsWrite` vor
-      // der Suche: die Absage verraet nicht, ob es den Termin gibt.
-      const id    = pathId(req);
-      const rights = attachmentRights(req);
-      const {
-        title, description,
-        all_day, color: colorVal, recurrence_rule,
-      } = req.body;
-      const attachmentDataProvided = Object.hasOwn(req.body, 'attachment_data');
-      const replacementRequested = typeof req.body.attachment_data === 'string'
-        && req.body.attachment_data.trim() !== '';
-      const removalRequested = req.body.remove_attachment === true
-        || (attachmentDataProvided && req.body.attachment_data === null);
-      const vAttachment = parseAttachment(req.body.attachment_data);
+/**
+ * Die Eingabe eines PUT /:id, einmal je Anfrage gelesen. Alles, was an der
+ * Zeile haengt, prueft `evaluateEventUpdate()` - vor dem Upload gegen den
+ * geladenen Termin, danach gegen die Zeile, die das Schreiben vorfindet.
+ */
+type EventUpdateInput = {
+  req: any;
+  database: any;
+  id: number;
+  rights: any;
+  title: any;
+  description: any;
+  all_day: any;
+  colorVal: any;
+  recurrence_rule: any;
+  replacementRequested: boolean;
+  removalRequested: boolean;
+  vAttachment: any;
+};
 
-      // EINE PRUEFUNG, ZWEI STAENDE (#2940). Jede Pruefung und jeder Wert, der an
-      // der Zeile haengt, steht in `evaluate(row)`: einmal gegen den geladenen
-      // Termin fuer die schnelle Absage vor dem Upload, einmal im synchronen Teil
-      // des Schreibens gegen die Zeile, die es vorfindet - waehrend des Uploads
-      // (await) kann eine zweite Anfrage sie geaendert oder geloescht haben. Eine
-      // Absage ist eine Antwortfunktion: davor wird sie gesendet, danach als
-      // `RefusedAfterUploadError` geworfen, der catch raeumt den Upload weg und
-      // sendet dieselbe Antwort.
-      const refuse = (respond: (r: any) => any) => ({ refuse: respond });
-      const evaluate = (row: any) => {
-        if (!row) return refuse((r) => sendEventGone(r));
-        // Modul-Gate und Bearbeitungsrecht, wie sie JETZT stehen (#2947): beim
-        // zweiten Lauf nach dem Upload sonst noch der Stand vom Eingang.
-        const gate = gateRefusalNow(database, req);
-        if (gate) return refuse(gate);
-        if (!mayEditEventNow(req, row)) {
-          return refuse((r) => sendNotOwner(r));
-        }
-        // Ein verknuepftes Vorkommen hat seinen eigenen Weg; die Absage (404, 403
-        // oder 400) liest die Serie hier, nicht erst beim Senden: nach dem Upload
-        // liegt davor noch das Aufraeumen (await, #2956).
-        if (row.recurrence_parent_id != null) {
-          const answer = linkedOccurrenceRefusal(row, req);
-          return refuse((r) => sendCalendarOccurrenceError(r, answer));
-        }
+function eventUpdateInput(req: any, database: any): EventUpdateInput {
+  // Das Dokumente-Schreibrecht fragt `refuseUploadWithoutDocumentsWrite` vor
+  // der Suche: die Absage verraet nicht, ob es den Termin gibt.
+  const id    = pathId(req);
+  const rights = attachmentRights(req);
+  const {
+    title, description,
+    all_day, color: colorVal, recurrence_rule,
+  } = req.body;
+  const attachmentDataProvided = Object.hasOwn(req.body, 'attachment_data');
+  const replacementRequested = typeof req.body.attachment_data === 'string'
+    && req.body.attachment_data.trim() !== '';
+  const removalRequested = req.body.remove_attachment === true
+    || (attachmentDataProvided && req.body.attachment_data === null);
+  const vAttachment = parseAttachment(req.body.attachment_data);
+  return {
+    req, database, id, rights, title, description, all_day, colorVal, recurrence_rule,
+    replacementRequested, removalRequested, vAttachment,
+  };
+}
 
-        const checks: any[] = [];
-        // GESPEICHERT WIRD DER GEPRUEFTE WERT, NICHT DER ROHE (#1364). Bis hierher
-        // pruefte PUT mit `datetime()` und schrieb dann `req.body.start_datetime`:
-        // dieselbe Eingabe landete per POST gekuerzt und per PUT roh in der Zeile,
-        // und eine Serie mit rohem `Z`-Start wiederholte ihren UTC-Suffix und
-        // rutschte ueber die Zeitumstellung um eine Stunde. Ganztaegig ist, was der
-        // Body sagt, sonst was schon gespeichert ist.
-        //
-        // DER START IST PFLICHT, AUCH HIER. Mitgeschickt als '' oder `null` ist er
-        // ein 400 mit derselben Meldung wie bei POST: '' landete bis v2.68.0 roh in
-        // der Zeile, und mit dem geprueften Wert haette es den Start still stehen
-        // lassen - eine Anfrage, die leeren will, bekaeme 200, und nichts geschaehe.
-        // Das Ende ist optional und darf geleert werden (ein Termin ohne Ende ist
-        // gueltig, das Formular schickt dann `null`).
-        const zoneOpts = {
-          to: 'wall' as const,
-          zone: householdTimeZone(db.get()),
-          allDay: req.body.all_day !== undefined ? !!req.body.all_day : !!row.all_day,
-        };
-        const vStart = req.body.start_datetime !== undefined
-          ? datetime(req.body.start_datetime, 'start_datetime', true, zoneOpts) : null;
-        const vEnd = req.body.end_datetime !== undefined
-          ? datetime(req.body.end_datetime, 'end_datetime', false, zoneOpts) : null;
-        // Ein mitgeschickter Titel muss Text sein und darf nicht leer sein: eine Zahl
-        // lief in `.trim()` auf einen 500, '' wurde gespeichert, und `null` blieb
-        // still ohne Wirkung. Fehlt er, bleibt der alte (Kuerzen einer Serie).
-        // Die Form von Beschreibung und Ort prueft das Schema davor (#2810); die
-        // des Titels bleibt, weil das Update unten `title.trim()` auf dem Rohwert
-        // ruft (Senke, nicht Route).
-        checks.push(textShape(req.body.title, 'title'));
-        if (req.body.title          !== undefined) checks.push(str(req.body.title, 'title', { max: MAX_TITLE, required: typeof req.body.title === 'string' }));
-        if (req.body.description    !== undefined) checks.push(str(req.body.description, 'description', { max: MAX_TEXT, required: false }));
-        if (vStart) checks.push(vStart);
-        if (vEnd)   checks.push(vEnd);
-        if (req.body.color          !== undefined) checks.push(color(req.body.color, 'color'));
-        if (req.body.location       !== undefined) checks.push(str(req.body.location, 'location', { max: MAX_TITLE, required: false }));
-        // Der unveränderte Bestandswert kommt ohne Prüfung durch: Die Regel steht
-        // bereits so in der Datenbank, und der Validator kennt nur das Vokabular der
-        // eigenen Oberfläche (FREQ/INTERVAL/BYDAY/UNTIL/COUNT, ohne „RRULE:"-Präfix).
-        // Eine aus CalDAV eingelesene Serie trägt regelmäßig mehr als das - Präfix,
-        // WKST, BYMONTHDAY. Ohne diese Ausnahme scheiterte jede Änderung an einem
-        // anderen Feld (Zuweisung, Titel) an der Wiederholung, die der Nutzer gar
-        // nicht angefasst hat (#756). Geändert wird weiterhin nur, was der Validator
-        // zulässt.
-        if (req.body.recurrence_rule !== undefined
-            && req.body.recurrence_rule !== row.recurrence_rule) {
-          checks.push(rrule(req.body.recurrence_rule, 'recurrence_rule'));
-        }
-        // CalDAV-Ziel nur prüfen, wenn der Client es mitschickt; sonst bestehenden Wert behalten.
-        const caldavProvided = req.body.target_caldav_account_id !== undefined
-          || req.body.target_caldav_calendar_url !== undefined;
-        const vCaldav: any = caldavProvided ? caldavTarget(req.body) : null;
-        if (vCaldav) checks.push(vCaldav);
-        // Ein NEUES Ziel muss angeboten sein; das unveränderte kommt durch (#1860).
-        if (vCaldav && !vCaldav.error) checks.push(caldavTargetOffered(db.get(), vCaldav.value, row));
-        // Google-Ziel nur prüfen, wenn der Client es mitschickt; sonst bestehenden Wert behalten.
-        const googleProvided = req.body.target_google_calendar_id !== undefined;
-        const vGoogle = googleProvided ? googleTarget(req.body) : null;
-        if (vGoogle) checks.push(vGoogle);
-        // Outlook-Ziel nur prüfen, wenn der Client es mitschickt; sonst bestehenden Wert behalten.
-        const outlookProvided = req.body.target_outlook_account_id !== undefined
-          || req.body.target_outlook_calendar_id !== undefined;
-        const vOutlook: any = outlookProvided ? outlookTarget(req.body) : null;
-        if (vOutlook) checks.push(vOutlook);
-        const localCalendarProvided = req.body.local_calendar_id !== undefined;
-        if (localCalendarProvided && resolveLocalCalendarId(db.get(), row.id) === null) {
-          return refuse((r) => r.status(400).json({ error: 'Local calendars can only hold local events.', code: 400 }));
-        }
-        const vLocalCalendar = localCalendarProvided
-          ? validateCalendarId(db.get(), req.body.local_calendar_id, { required: true })
-          : null;
-        if (vLocalCalendar) checks.push(vLocalCalendar);
-        // Eine Person ohne Konto und ein unlesbarer Anhang endeten als 500 (#2810).
-        if (req.body.assigned_to !== undefined) checks.push(validateOccurrenceAssignments(db.get(), req.body.assigned_to));
-        checks.push(vAttachment);
-        if (collectErrors(checks).length) return refuse((r) => sendValidationErrors(r, checks));
-        const vIcon = req.body.icon !== undefined ? eventIcon(req.body.icon) : row.icon;
-        if (!vIcon) return refuse((r) => r.status(400).json({ error: 'icon: invalid calendar event icon.', code: 400 }));
-        // `undefined` = nicht mitgeschickt. Ein Start ist danach nie leer (siehe
-        // oben), ein Ende mit '' oder `null` kommt als null an und leert es.
-        const start_datetime = vStart ? vStart.value : undefined;
-        const end_datetime   = vEnd ? vEnd.value : undefined;
+// EINE PRUEFUNG, ZWEI STAENDE (#2940). Jede Pruefung und jeder Wert, der an
+// der Zeile haengt, steht in `evaluateEventUpdate(input, row)`: einmal gegen den
+// geladenen Termin fuer die schnelle Absage vor dem Upload, einmal im synchronen
+// Teil des Schreibens gegen die Zeile, die es vorfindet - waehrend des Uploads
+// (await) kann eine zweite Anfrage sie geaendert oder geloescht haben. Eine
+// Absage ist eine Antwortfunktion: davor wird sie gesendet, danach als
+// `RefusedAfterUploadError` geworfen, der catch raeumt den Upload weg und
+// sendet dieselbe Antwort.
+const refuse = (respond: (r: any) => any) => ({ refuse: respond });
 
-        // AUCH BEIM BEARBEITEN DARF KEINE LEERE SERIE ENTSTEHEN (#960) - aber nur
-        // dann abweisen, wenn DIESE Anfrage sie leer macht.
-        //
-        // NICHT DIE ANWESENHEIT DER FELDER PRUEFEN, SONDERN IHRE WERTE. Beide
-        // Formulare schicken bei jedem Speichern das ganze Objekt mit
-        // (`public/pages/calendar.js`, `public/pages/tasks.js`); "hat der Aufrufer
-        // das Feld geschickt?" ist deshalb immer wahr und taugt nicht als Frage.
-        // Wer nur den Titel aendert, wuerde sonst an einer eingelesenen Serie
-        // scheitern, die schon vorher kein Vorkommen hatte - ein Datensatz, den
-        // niemand mehr bearbeiten koennte.
-        //
-        // Ein leerer Start kommt hier nicht mehr an, er ist oben schon ein 400
-        // (#1364); fehlt das Feld, gilt der gespeicherte. Der Tagesvergleich
-        // reicht, weil `hasAnyOccurrence` ohnehin nur den Tag liest.
-        // DIESELBE FORMEL WIE DAS UPDATE UNTEN, sonst prueft der Guard einen
-        // Zustand, den es nie geben wird. `recurrence_rule` steht NICHT unter
-        // COALESCE: `null` loescht die Regel, statt sie stehen zu lassen. Wer die
-        // Wiederholung abschaltet und dabei das Startdatum aendert, wurde sonst
-        // gegen die ALTE Regel geprueft und mit 400 abgewiesen - fuer eine Serie,
-        // die es nach dem Speichern gar nicht mehr gibt.
-        // SERIENGRENZEN gegen eine Zeile (#2940): hier gegen den geladenen
-        // Termin, in applyUpdate noch einmal gegen die Zeile, die das Schreiben
-        // vorfindet - waehrend des Uploads kann eine zweite Anfrage Regel oder
-        // Start geaendert haben.
-        const seriesCheck = (row: any) => {
-          const regelDanach = recurrence_rule !== undefined
-            ? (recurrence_rule || null)
-            : row.recurrence_rule;
-          const startDanach = start_datetime !== undefined && start_datetime !== null
-            ? start_datetime
-            : row.start_datetime;
-          const serieBeruehrt = regelDanach !== row.recurrence_rule
-            || String(startDanach ?? '').slice(0, 10) !== String(row.start_datetime ?? '').slice(0, 10);
-          // DER GUARD MUSS DENSELBEN KALENDERTAG MEINEN WIE DIE EXPANSION. Ein
-          // eingelesener Termin kann eine eigene Zone tragen: 31. Januar 20:00 in New
-          // York steht als 1. Februar 01:00 UTC in der Zeile. Fuer "am letzten Tag des
-          // Monats" zaehlt der Ortstag, also der 31. - ohne den Hinweis sah der Guard
-          // den Ersten, hielt die Serie fuer leer und wies eine gueltige Bearbeitung
-          // mit 400 ab. `expandRecurringEvents` nimmt die Pruefung im selben Fall
-          // zurueck (`zonenUnsicher`); nur `tzid` kann diesen Zustand erzeugen, die
-          // Route selbst nimmt das Feld nicht entgegen.
-          // Zonenlose Ziffern sind Wanduhr des Haushalts, nie der Prozesszone (#1993).
-          const wandUhr = row.tzid ? storedToWall(String(startDanach ?? ''), row.tzid, zoneOpts.zone) : null;
-          const zonenUnsicher = storedDayDiffersFromSeriesDay(String(startDanach ?? ''), row.tzid, zoneOpts.zone);
-          if (serieBeruehrt
-            && !hasAnyOccurrence(startDanach, regelDanach, { utcDiffersFromLocal: zonenUnsicher })) {
-            return { regelDanach, startDanach, refusal: 'no_occurrence' };
-          }
-          // EIN ENDE VOR DEM START (#1607): nur wenn DIESE Anfrage Regel oder
-          // Starttag aendert. Eine eingelesene Serie, die schon so in der Zeile
-          // steht, bleibt bearbeitbar.
-          //
-          // "STARTTAG GEAENDERT" WIRD IN EINER DARSTELLUNG VERGLICHEN, anders als
-          // `serieBeruehrt` oben. Das Formular schickt die Wanduhrzeit des Haushalts;
-          // ein synchronisierter Termin liegt als Instant in der Zeile, und dessen
-          // UTC-Tag kann der Nachbartag sein. Am rohen Text verglichen waere ein
-          // reiner Titel-Edit dort eine Startaenderung. Fuer die Pruefung darueber
-          // ist das unschaedlich (sie wird dadurch nur OEFTER gefragt und nimmt sich
-          // im Zweifel selbst zurueck), hier wuerde es eine Bearbeitung abweisen.
-          const gespeicherterStart = String(row.start_datetime ?? '');
-          const gespeicherterTag = hasExplicitZone(gespeicherterStart)
-            ? (utcToWall(gespeicherterStart, zoneOpts.zone)?.date ?? gespeicherterStart.slice(0, 10))
-            : gespeicherterStart.slice(0, 10);
-          const startTag = String(startDanach ?? '').slice(0, 10);
-          const regelGeaendert = regelDanach !== row.recurrence_rule;
-          const startTagGeaendert = start_datetime !== undefined && start_datetime !== null
-            && startTag !== gespeicherterTag;
-          // WO DER STARTTAG VON DER LESART ABHAENGT, WIRD NICHT GERATEN - ABER AUCH
-          // NICHT WEGGESEHEN. Ein Termin mit eigener Zone hat zwei Kandidaten (der
-          // UTC-Tag der Zeile und der Ortstag); ohne aufloesbare Zone liegt der Ortstag
-          // hoechstens einen Tag daneben. Abgewiesen wird dort nur ein Ende, das vor
-          // JEDEM Kandidaten liegt, und nur bei geaenderter REGEL: die ist in jeder
-          // Darstellung dieselbe Zeichenkette.
-          const startKandidaten = zonenUnsicher
-            ? [startTag, wandUhr?.date ?? shiftDateKey(startTag, -1)]
-            : [startTag];
-          const endeGefragt = zonenUnsicher ? regelGeaendert : (regelGeaendert || startTagGeaendert);
-          if (endeGefragt && startKandidaten.every((tag) => endsBeforeStart(tag, regelDanach))) {
-            return { regelDanach, startDanach, refusal: 'ends_before_start' };
-          }
-          return { regelDanach, startDanach, refusal: null };
-        };
-        const { regelDanach, startDanach, refusal: seriesRefusal } = seriesCheck(row);
-        if (seriesRefusal) return refuse((r) => sendSeriesRefusal(r, seriesRefusal));
+/** Zeile weg, Modul-Gate, Bearbeitungsrecht, verknuepftes Vorkommen. */
+function eventEditRefusal(database: any, req: any, row: any) {
+  if (!row) return refuse((r) => sendEventGone(r));
+  // Modul-Gate und Bearbeitungsrecht, wie sie JETZT stehen (#2947): beim
+  // zweiten Lauf nach dem Upload sonst noch der Stand vom Eingang.
+  const gate = gateRefusalNow(database, req);
+  if (gate) return refuse(gate);
+  if (!mayEditEventNow(req, row)) {
+    return refuse((r) => sendNotOwner(r));
+  }
+  // Ein verknuepftes Vorkommen hat seinen eigenen Weg; die Absage (404, 403
+  // oder 400) liest die Serie hier, nicht erst beim Senden: nach dem Upload
+  // liegt davor noch das Aufraeumen (await, #2956).
+  if (row.recurrence_parent_id != null) {
+    const answer = linkedOccurrenceRefusal(row, req);
+    return refuse((r) => sendCalendarOccurrenceError(r, answer));
+  }
+  return null;
+}
 
-        if (replacementRequested && removalRequested) {
-          return refuse((r) => r.status(400).json({
-            error: 'attachment_data and remove_attachment contradict each other.',
-            code: 400,
-          }));
-        }
-        if ((replacementRequested || removalRequested)
-            && attachmentLockedNow(req, db.get(), row.attachment_document_id)) {
-          return refuse((r) => r.status(403).json({ error: ATTACHMENT_CHANGE_REFUSAL, code: 403, reason: 'ATTACHMENT_CHANGE_REFUSED' }));
-        }
+/**
+ * Die Feldpruefungen gegen die Zeile. Liefert die geprueften Werte oder eine
+ * Absage (lokaler Kalender an einem nicht lokalen Termin, Sammelfehler,
+ * ungueltiges Icon).
+ */
+function eventUpdateFields(req: any, row: any, vAttachment: any) {
+  const checks: any[] = [];
+  // GESPEICHERT WIRD DER GEPRUEFTE WERT, NICHT DER ROHE (#1364). Bis hierher
+  // pruefte PUT mit `datetime()` und schrieb dann `req.body.start_datetime`:
+  // dieselbe Eingabe landete per POST gekuerzt und per PUT roh in der Zeile,
+  // und eine Serie mit rohem `Z`-Start wiederholte ihren UTC-Suffix und
+  // rutschte ueber die Zeitumstellung um eine Stunde. Ganztaegig ist, was der
+  // Body sagt, sonst was schon gespeichert ist.
+  //
+  // DER START IST PFLICHT, AUCH HIER. Mitgeschickt als '' oder `null` ist er
+  // ein 400 mit derselben Meldung wie bei POST: '' landete bis v2.68.0 roh in
+  // der Zeile, und mit dem geprueften Wert haette es den Start still stehen
+  // lassen - eine Anfrage, die leeren will, bekaeme 200, und nichts geschaehe.
+  // Das Ende ist optional und darf geleert werden (ein Termin ohne Ende ist
+  // gueltig, das Formular schickt dann `null`).
+  const zoneOpts = {
+    to: 'wall' as const,
+    zone: householdTimeZone(db.get()),
+    allDay: req.body.all_day !== undefined ? !!req.body.all_day : !!row.all_day,
+  };
+  const vStart = req.body.start_datetime !== undefined
+    ? datetime(req.body.start_datetime, 'start_datetime', true, zoneOpts) : null;
+  const vEnd = req.body.end_datetime !== undefined
+    ? datetime(req.body.end_datetime, 'end_datetime', false, zoneOpts) : null;
+  // Ein mitgeschickter Titel muss Text sein und darf nicht leer sein: eine Zahl
+  // lief in `.trim()` auf einen 500, '' wurde gespeichert, und `null` blieb
+  // still ohne Wirkung. Fehlt er, bleibt der alte (Kuerzen einer Serie).
+  // Die Form von Beschreibung und Ort prueft das Schema davor (#2810); die
+  // des Titels bleibt, weil das Update unten `title.trim()` auf dem Rohwert
+  // ruft (Senke, nicht Route).
+  checks.push(textShape(req.body.title, 'title'));
+  if (req.body.title          !== undefined) checks.push(str(req.body.title, 'title', { max: MAX_TITLE, required: typeof req.body.title === 'string' }));
+  if (req.body.description    !== undefined) checks.push(str(req.body.description, 'description', { max: MAX_TEXT, required: false }));
+  if (vStart) checks.push(vStart);
+  if (vEnd)   checks.push(vEnd);
+  if (req.body.color          !== undefined) checks.push(color(req.body.color, 'color'));
+  if (req.body.location       !== undefined) checks.push(str(req.body.location, 'location', { max: MAX_TITLE, required: false }));
+  // Der unveränderte Bestandswert kommt ohne Prüfung durch: Die Regel steht
+  // bereits so in der Datenbank, und der Validator kennt nur das Vokabular der
+  // eigenen Oberfläche (FREQ/INTERVAL/BYDAY/UNTIL/COUNT, ohne „RRULE:"-Präfix).
+  // Eine aus CalDAV eingelesene Serie trägt regelmäßig mehr als das - Präfix,
+  // WKST, BYMONTHDAY. Ohne diese Ausnahme scheiterte jede Änderung an einem
+  // anderen Feld (Zuweisung, Titel) an der Wiederholung, die der Nutzer gar
+  // nicht angefasst hat (#756). Geändert wird weiterhin nur, was der Validator
+  // zulässt.
+  if (req.body.recurrence_rule !== undefined
+      && req.body.recurrence_rule !== row.recurrence_rule) {
+    checks.push(rrule(req.body.recurrence_rule, 'recurrence_rule'));
+  }
+  // CalDAV-Ziel nur prüfen, wenn der Client es mitschickt; sonst bestehenden Wert behalten.
+  const caldavProvided = req.body.target_caldav_account_id !== undefined
+    || req.body.target_caldav_calendar_url !== undefined;
+  const vCaldav: any = caldavProvided ? caldavTarget(req.body) : null;
+  if (vCaldav) checks.push(vCaldav);
+  // Ein NEUES Ziel muss angeboten sein; das unveränderte kommt durch (#1860).
+  if (vCaldav && !vCaldav.error) checks.push(caldavTargetOffered(db.get(), vCaldav.value, row));
+  // Google-Ziel nur prüfen, wenn der Client es mitschickt; sonst bestehenden Wert behalten.
+  const googleProvided = req.body.target_google_calendar_id !== undefined;
+  const vGoogle = googleProvided ? googleTarget(req.body) : null;
+  if (vGoogle) checks.push(vGoogle);
+  // Outlook-Ziel nur prüfen, wenn der Client es mitschickt; sonst bestehenden Wert behalten.
+  const outlookProvided = req.body.target_outlook_account_id !== undefined
+    || req.body.target_outlook_calendar_id !== undefined;
+  const vOutlook: any = outlookProvided ? outlookTarget(req.body) : null;
+  if (vOutlook) checks.push(vOutlook);
+  const localCalendarProvided = req.body.local_calendar_id !== undefined;
+  if (localCalendarProvided && resolveLocalCalendarId(db.get(), row.id) === null) {
+    return refuse((r) => r.status(400).json({ error: 'Local calendars can only hold local events.', code: 400 }));
+  }
+  const vLocalCalendar = localCalendarProvided
+    ? validateCalendarId(db.get(), req.body.local_calendar_id, { required: true })
+    : null;
+  if (vLocalCalendar) checks.push(vLocalCalendar);
+  // Eine Person ohne Konto und ein unlesbarer Anhang endeten als 500 (#2810).
+  if (req.body.assigned_to !== undefined) checks.push(validateOccurrenceAssignments(db.get(), req.body.assigned_to));
+  checks.push(vAttachment);
+  if (collectErrors(checks).length) return refuse((r) => sendValidationErrors(r, checks));
+  const vIcon = req.body.icon !== undefined ? eventIcon(req.body.icon) : row.icon;
+  if (!vIcon) return refuse((r) => r.status(400).json({ error: 'icon: invalid calendar event icon.', code: 400 }));
+  // `undefined` = nicht mitgeschickt. Ein Start ist danach nie leer (siehe
+  // oben), ein Ende mit '' oder `null` kommt als null an und leert es.
+  const start_datetime = vStart ? vStart.value : undefined;
+  const end_datetime   = vEnd ? vEnd.value : undefined;
+  return {
+    zoneOpts, vIcon, start_datetime, end_datetime,
+    vCaldav, vGoogle, vOutlook, vLocalCalendar,
+    caldavProvided, googleProvided, outlookProvided, localCalendarProvided,
+  };
+}
 
-        // WER START ODER REGEL IN YUVOMI AENDERT, HAT SIE VERFASST (#1935) - auch
-        // an einer eingelesenen Serie. Die Marke entscheidet, ob der ausgehende
-        // Weg den Start auf die eigene Regel ausrichtet (services/outbound-dtstart.js).
-        // Verglichen wird der BEGINN, nicht der Text: das Formular schickt die
-        // Wanduhrzeit des Haushalts, ein eingelesener Termin liegt als Zeitpunkt in
-        // der Zeile. Am Text gemessen setzte jede Titelaenderung die Marke, und die
-        // eingelesene Serie ginge danach mit einem anderen DTSTART zurueck (#756).
-        const seriesAuthoredHere = startOrRuleChanged(row, {
-          start_datetime: startDanach,
-          all_day: all_day !== undefined ? all_day : row.all_day,
-          recurrence_rule: regelDanach,
-        }, zoneOpts.zone);
+// AUCH BEIM BEARBEITEN DARF KEINE LEERE SERIE ENTSTEHEN (#960) - aber nur
+// dann abweisen, wenn DIESE Anfrage sie leer macht.
+//
+// NICHT DIE ANWESENHEIT DER FELDER PRUEFEN, SONDERN IHRE WERTE. Beide
+// Formulare schicken bei jedem Speichern das ganze Objekt mit
+// (`public/pages/calendar.js`, `public/pages/tasks.js`); "hat der Aufrufer
+// das Feld geschickt?" ist deshalb immer wahr und taugt nicht als Frage.
+// Wer nur den Titel aendert, wuerde sonst an einer eingelesenen Serie
+// scheitern, die schon vorher kein Vorkommen hatte - ein Datensatz, den
+// niemand mehr bearbeiten koennte.
+//
+// Ein leerer Start kommt hier nicht mehr an, er ist oben schon ein 400
+// (#1364); fehlt das Feld, gilt der gespeicherte. Der Tagesvergleich
+// reicht, weil `hasAnyOccurrence` ohnehin nur den Tag liest.
+// DIESELBE FORMEL WIE DAS UPDATE UNTEN, sonst prueft der Guard einen
+// Zustand, den es nie geben wird. `recurrence_rule` steht NICHT unter
+// COALESCE: `null` loescht die Regel, statt sie stehen zu lassen. Wer die
+// Wiederholung abschaltet und dabei das Startdatum aendert, wurde sonst
+// gegen die ALTE Regel geprueft und mit 400 abgewiesen - fuer eine Serie,
+// die es nach dem Speichern gar nicht mehr gibt.
+// SERIENGRENZEN gegen eine Zeile (#2940): vor dem Upload gegen den geladenen
+// Termin, in applyEventUpdate noch einmal gegen die Zeile, die das Schreiben
+// vorfindet - waehrend des Uploads kann eine zweite Anfrage Regel oder
+// Start geaendert haben.
+function seriesBoundsCheck(row: any, recurrence_rule: any, start_datetime: any, zone: any) {
+  const regelDanach = recurrence_rule !== undefined
+    ? (recurrence_rule || null)
+    : row.recurrence_rule;
+  const startDanach = start_datetime !== undefined && start_datetime !== null
+    ? start_datetime
+    : row.start_datetime;
+  const serieBeruehrt = regelDanach !== row.recurrence_rule
+    || String(startDanach ?? '').slice(0, 10) !== String(row.start_datetime ?? '').slice(0, 10);
+  // DER GUARD MUSS DENSELBEN KALENDERTAG MEINEN WIE DIE EXPANSION. Ein
+  // eingelesener Termin kann eine eigene Zone tragen: 31. Januar 20:00 in New
+  // York steht als 1. Februar 01:00 UTC in der Zeile. Fuer "am letzten Tag des
+  // Monats" zaehlt der Ortstag, also der 31. - ohne den Hinweis sah der Guard
+  // den Ersten, hielt die Serie fuer leer und wies eine gueltige Bearbeitung
+  // mit 400 ab. `expandRecurringEvents` nimmt die Pruefung im selben Fall
+  // zurueck (`zonenUnsicher`); nur `tzid` kann diesen Zustand erzeugen, die
+  // Route selbst nimmt das Feld nicht entgegen.
+  // Zonenlose Ziffern sind Wanduhr des Haushalts, nie der Prozesszone (#1993).
+  const wandUhr = row.tzid ? storedToWall(String(startDanach ?? ''), row.tzid, zone) : null;
+  const zonenUnsicher = storedDayDiffersFromSeriesDay(String(startDanach ?? ''), row.tzid, zone);
+  if (serieBeruehrt
+    && !hasAnyOccurrence(startDanach, regelDanach, { utcDiffersFromLocal: zonenUnsicher })) {
+    return { regelDanach, startDanach, refusal: 'no_occurrence' };
+  }
+  // EIN ENDE VOR DEM START (#1607): nur wenn DIESE Anfrage Regel oder
+  // Starttag aendert. Eine eingelesene Serie, die schon so in der Zeile
+  // steht, bleibt bearbeitbar.
+  //
+  // "STARTTAG GEAENDERT" WIRD IN EINER DARSTELLUNG VERGLICHEN, anders als
+  // `serieBeruehrt` oben. Das Formular schickt die Wanduhrzeit des Haushalts;
+  // ein synchronisierter Termin liegt als Instant in der Zeile, und dessen
+  // UTC-Tag kann der Nachbartag sein. Am rohen Text verglichen waere ein
+  // reiner Titel-Edit dort eine Startaenderung. Fuer die Pruefung darueber
+  // ist das unschaedlich (sie wird dadurch nur OEFTER gefragt und nimmt sich
+  // im Zweifel selbst zurueck), hier wuerde es eine Bearbeitung abweisen.
+  const gespeicherterStart = String(row.start_datetime ?? '');
+  const gespeicherterTag = hasExplicitZone(gespeicherterStart)
+    ? (utcToWall(gespeicherterStart, zone)?.date ?? gespeicherterStart.slice(0, 10))
+    : gespeicherterStart.slice(0, 10);
+  const startTag = String(startDanach ?? '').slice(0, 10);
+  const regelGeaendert = regelDanach !== row.recurrence_rule;
+  const startTagGeaendert = start_datetime !== undefined && start_datetime !== null
+    && startTag !== gespeicherterTag;
+  // WO DER STARTTAG VON DER LESART ABHAENGT, WIRD NICHT GERATEN - ABER AUCH
+  // NICHT WEGGESEHEN. Ein Termin mit eigener Zone hat zwei Kandidaten (der
+  // UTC-Tag der Zeile und der Ortstag); ohne aufloesbare Zone liegt der Ortstag
+  // hoechstens einen Tag daneben. Abgewiesen wird dort nur ein Ende, das vor
+  // JEDEM Kandidaten liegt, und nur bei geaenderter REGEL: die ist in jeder
+  // Darstellung dieselbe Zeichenkette.
+  const startKandidaten = zonenUnsicher
+    ? [startTag, wandUhr?.date ?? shiftDateKey(startTag, -1)]
+    : [startTag];
+  const endeGefragt = zonenUnsicher ? regelGeaendert : (regelGeaendert || startTagGeaendert);
+  if (endeGefragt && startKandidaten.every((tag) => endsBeforeStart(tag, regelDanach))) {
+    return { regelDanach, startDanach, refusal: 'ends_before_start' };
+  }
+  return { regelDanach, startDanach, refusal: null };
+}
 
-        // NICHT MITGESCHICKT HEISST: WIE DIE ZEILE (#2940).
-        const targetsOf = () => {
-          const caldavAccountId = vCaldav ? vCaldav.value.accountId : row.target_caldav_account_id;
-          const googleTargetId = vGoogle ? vGoogle.value : row.target_google_calendar_id;
-          return {
-            caldavAccountId,
-            caldavCalendarUrl: vCaldav ? vCaldav.value.calendarUrl : row.target_caldav_calendar_url,
-            googleTargetId,
-            outlookAccountId: vOutlook ? vOutlook.value.accountId : row.target_outlook_account_id,
-            outlookCalendarId: vOutlook ? vOutlook.value.calendarId : row.target_outlook_calendar_id,
-            localCalendarId: (caldavAccountId || googleTargetId) ? null
-              : vLocalCalendar ? vLocalCalendar.value : row.local_calendar_id,
-          };
-        };
-        const targets = targetsOf();
-        if (localCalendarProvided && (targets.caldavAccountId || targets.googleTargetId)) {
-          return refuse((r) => r.status(400).json({ error: 'Choose either a sync target or a local calendar.', code: 400 }));
-        }
+/** NICHT MITGESCHICKT HEISST: WIE DIE ZEILE (#2940). */
+function eventUpdateTargets(row: any, { vCaldav, vGoogle, vOutlook, vLocalCalendar }: any) {
+  const caldavAccountId = vCaldav ? vCaldav.value.accountId : row.target_caldav_account_id;
+  const googleTargetId = vGoogle ? vGoogle.value : row.target_google_calendar_id;
+  return {
+    caldavAccountId,
+    caldavCalendarUrl: vCaldav ? vCaldav.value.calendarUrl : row.target_caldav_calendar_url,
+    googleTargetId,
+    outlookAccountId: vOutlook ? vOutlook.value.accountId : row.target_outlook_account_id,
+    outlookCalendarId: vOutlook ? vOutlook.value.calendarId : row.target_outlook_calendar_id,
+    localCalendarId: (caldavAccountId || googleTargetId) ? null
+      : vLocalCalendar ? vLocalCalendar.value : row.local_calendar_id,
+  };
+}
 
-        return {
-          row, vIcon, start_datetime, end_datetime, regelDanach, startDanach,
-          seriesAuthoredHere, targets, caldavProvided, googleProvided, outlookProvided,
-          localCalendarProvided, locationNow: locationAfterEdit(req.body.location, row.location),
-        };
-      };
-      const checked = evaluate(loadVisibleEvent(id, req));
-      if ('refuse' in checked) return checked.refuse(res);
-      const event = checked.row;
+/** Die ganze Pruefung gegen eine Zeile: die Werte fuer das Schreiben oder eine Absage. */
+function evaluateEventUpdate(input: EventUpdateInput, row: any): any {
+  const { req, database, recurrence_rule, all_day, replacementRequested, removalRequested } = input;
+  const refusal = eventEditRefusal(database, req, row);
+  if (refusal) return refusal;
+  const fields: any = eventUpdateFields(req, row, input.vAttachment);
+  if ('refuse' in fields) return fields;
+  const { zoneOpts, vIcon, start_datetime, end_datetime } = fields;
+  const { regelDanach, startDanach, refusal: seriesRefusal } = seriesBoundsCheck(
+    row, recurrence_rule, start_datetime, zoneOpts.zone,
+  );
+  if (seriesRefusal) return refuse((r) => sendSeriesRefusal(r, seriesRefusal));
 
-      // JEDE ABWEISUNG GEHOERT VOR DAS STAGING. Ab hier laedt
-      // `stageDocumentUpload` den Anhang in den Speicher (lokaler Ordner, WebDAV
-      // oder Cloud); aufgeraeumt wird er nur im catch-Block ganz unten. Ein
-      // fruehes `return` dazwischen laesst die hochgeladene Datei als Waise
-      // liegen - sichtbar wird das nie, weil der Aufrufer seine 400 bekommt.
-      // Der Serien-Guard oben stand genau deshalb schon einmal falsch herum.
-      // Ein Befund ist oben schon eine 400 geworden.
-      const attachment: any = replacementRequested
-        ? vAttachment.value
-        : null;
-      if (attachment?.buffer) {
-        stagedUpload = await stageDocumentUpload(database, {
-          buffer: attachment.buffer,
-          mime: attachment.mime,
-          category: 'other',
-          originalName: req.body.attachment_name || 'Attachment',
-        });
-      }
+  if (replacementRequested && removalRequested) {
+    return refuse((r) => r.status(400).json({
+      error: 'attachment_data and remove_attachment contradict each other.',
+      code: 400,
+    }));
+  }
+  if ((replacementRequested || removalRequested)
+      && attachmentLockedNow(req, db.get(), row.attachment_document_id)) {
+    return refuse((r) => r.status(403).json({ error: ATTACHMENT_CHANGE_REFUSAL, code: 403, reason: 'ATTACHMENT_CHANGE_REFUSED' }));
+  }
 
-      // `color` ueberhaupt mitgeschickt? Nur dann wird die Spalte angefasst - der
-      // Wert selbst darf dann auch null sein und heisst "keine eigene Farbe" (#891).
-      const colorTouched = Object.hasOwn(req.body, 'color');
+  // WER START ODER REGEL IN YUVOMI AENDERT, HAT SIE VERFASST (#1935) - auch
+  // an einer eingelesenen Serie. Die Marke entscheidet, ob der ausgehende
+  // Weg den Start auf die eigene Regel ausrichtet (services/outbound-dtstart.js).
+  // Verglichen wird der BEGINN, nicht der Text: das Formular schickt die
+  // Wanduhrzeit des Haushalts, ein eingelesener Termin liegt als Zeitpunkt in
+  // der Zeile. Am Text gemessen setzte jede Titelaenderung die Marke, und die
+  // eingelesene Serie ginge danach mit einem anderen DTSTART zurueck (#756).
+  const seriesAuthoredHere = startOrRuleChanged(row, {
+    start_datetime: startDanach,
+    all_day: all_day !== undefined ? all_day : row.all_day,
+    recurrence_rule: regelDanach,
+  }, zoneOpts.zone);
 
-      const assignedTouched = req.body.assigned_to !== undefined;
-      // Nicht mitgeschickt: die Zuweisungen liest applyUpdate aus der Zeile, die
-      // es vorfindet (#2940).
-      const userIds = assignedTouched ? parseAssignedTo(req.body.assigned_to) : undefined;
+  const targets = eventUpdateTargets(row, fields);
+  if (fields.localCalendarProvided && (targets.caldavAccountId || targets.googleTargetId)) {
+    return refuse((r) => r.status(400).json({ error: 'Choose either a sync target or a local calendar.', code: 400 }));
+  }
 
-      // `assigned_to` ist die PRIMAERE Zuweisung, nicht bloss die erste Zeile: das
-      // Formular schickt seine Reihenfolge mit, und `userIds[0]` traegt sie. Beim
-      // Nachladen oben gibt es diese Reihenfolge aber nicht - die Abfrage hat kein
-      // `ORDER BY`, ihre Reihenfolge ist die der `event_assignments`-Zeilen. Ein
-      // PUT, das `assigned_to` gar nicht mitschickt (der Serien-Split etwa sendet
-      // nur `recurrence_rule`), wuerde die primaere Zuweisung sonst auf gut Glueck
-      // neu bestimmen und dabei still auf ein anderes Mitglied umlegen.
-      //
-      // Seit #891 ist das sichtbar: `resolveEventColor()` nimmt die Farbe der in
-      // `assigned_to` genannten Person, ein Termin ohne eigene Farbe wechselt also
-      // die Farbe, ohne dass jemand die Zuweisung angefasst hat. Dieselbe Regel wie
-      // bei `color`: nicht mitgeschickt heisst nicht angefasst.
-      const firstUidOf = (row: any, ids: number[]) => (assignedTouched
-        ? (ids[0] ?? null)
-        : (ids.includes(row.assigned_to) ? row.assigned_to : (ids[0] ?? null)));
+  return {
+    row, vIcon, start_datetime, end_datetime, regelDanach, startDanach,
+    seriesAuthoredHere, targets,
+    caldavProvided: fields.caldavProvided,
+    googleProvided: fields.googleProvided,
+    outlookProvided: fields.outlookProvided,
+    localCalendarProvided: fields.localCalendarProvided,
+    locationNow: locationAfterEdit(req.body.location, row.location),
+  };
+}
 
-      // Die Farbe führt ihren eigenen Zustand (#899). `user_modified` bedeutet
-      // "an diesem Termin wurde etwas bearbeitet" und wird oben bei JEDEM Feld
-      // gesetzt; der Inbound der Anbieter las es trotzdem als "die Farbe wird ab
-      // jetzt lokal geführt". Eine Titeländerung fror damit die Farbspalte
-      // dauerhaft ein - eine Umfärbung auf dem Server kam nie mehr an.
-      //
-      // Gesetzt wird deshalb nur bei einer ECHTEN Umfärbung: `color` mitgeschickt
-      // UND ein anderer Wert als bisher. Ein Formular, das die unveränderte Farbe
-      // brav mitschickt, ist keine. Einmal gesetzt bleibt das Flag stehen, auch
-      // wenn die Farbe später wieder geleert wird - genau dieser Zustand
-      // (`color IS NULL AND color_modified = 1`) ist das ausdrückliche Leeren, das
-      // der Ausgang spiegeln darf.
-      //
-      // Verglichen wird ohne Rücksicht auf die Schreibweise: `#ff6347` und
-      // `#FF6347` sind dieselbe Farbe, und die beiden treffen wirklich
-      // aufeinander - der Sync legt seinen Hex in Großbuchstaben ab
-      // (`utils/ical-color.js`). Der Farbwähler im Client vergleicht aus
-      // demselben Grund über `sameColor()`.
-      const asColorKey = (c: any) => (c == null ? null : String(c).toLowerCase());
-      const colorChangedFrom = (row: any) => colorTouched && asColorKey(colorVal) !== asColorKey(row.color);
+/**
+ * Zuweisung und Farbe: was die Anfrage anfasst. Die Entscheidung gegen eine
+ * Zeile (`firstUidOf`, `colorChangedFrom`) faellt erst beim Schreiben.
+ */
+function eventUpdatePlan(req: any, colorVal: any) {
+  // `color` ueberhaupt mitgeschickt? Nur dann wird die Spalte angefasst - der
+  // Wert selbst darf dann auch null sein und heisst "keine eigene Farbe" (#891).
+  const colorTouched = Object.hasOwn(req.body, 'color');
 
-      let rowBeforeWrite: any = null;
-      const applyUpdate = () => {
-        // Der Anhang gegen den Stand, den dieses Schreiben vorfindet (#1358) -
-        // und die Sichtbarkeit davor, gegen die setEventAssignments() prueft, ob
-        // sich das Publikum des Anhangs aendert (#1443).
-        // Und jedes Feld, das diese Anfrage nicht mitschickt (#2940): es gilt,
-        // wie es JETZT in der Zeile steht. `event` wurde vor dem Upload geladen;
-        // ein PUT, das in der Zwischenzeit Beschreibung oder Ort aenderte, ginge
-        // sonst still verloren. Ist der Termin inzwischen geloescht, antwortet
-        // die Route 404 und schreibt nichts nach.
-        // Dieselbe Pruefung wie vor dem Upload, gegen die Zeile von jetzt.
-        const fresh = evaluate(loadVisibleEvent(id, req));
-        if ('refuse' in fresh) throw new RefusedAfterUploadError(fresh.refuse);
-        const stored = fresh.row;
-        rowBeforeWrite = stored;
-        const storedAssignees = storedEventAssignees(db.get(), id);
-        // Neu nur Haushaltsmitglieder (#1207), gegen den Stand, den dieses Schreiben vorfindet.
-        if (assignedTouched) assertNoNewNonMembers(db.get(), userIds, storedAssignees);
-        const assignees = assignedTouched ? userIds : storedAssignees;
-        const firstUid = firstUidOf(stored, assignees);
-        const colorChanged = colorChangedFrom(stored);
-        const { targets, locationNow } = fresh;
-        const documentId = replacementRequested
-          ? rights.createAttachmentDocument(
-              db.get(),
-              attachment,
-              stagedUpload,
-              req.body,
-              stored.created_by
-            )
-          : removalRequested
-            ? null
-            : stored.attachment_document_id;
-        const attachmentName = replacementRequested
-          ? (req.body.attachment_name || 'Attachment')
-          : removalRequested
-            ? null
-            : stored.attachment_name;
-        const attachmentMime = replacementRequested
-          ? attachment.mime
-          : removalRequested
-            ? null
-            : stored.attachment_mime;
-        const attachmentSize = replacementRequested
-          ? attachment.size
-          : removalRequested
-            ? null
-            : stored.attachment_size;
-        const attachmentData = replacementRequested || removalRequested
-          ? null
-          : stored.attachment_data;
-        db.get().prepare(`
+  const assignedTouched = req.body.assigned_to !== undefined;
+  // Nicht mitgeschickt: die Zuweisungen liest applyEventUpdate aus der Zeile,
+  // die es vorfindet (#2940).
+  const userIds = assignedTouched ? parseAssignedTo(req.body.assigned_to) : undefined;
+
+  // `assigned_to` ist die PRIMAERE Zuweisung, nicht bloss die erste Zeile: das
+  // Formular schickt seine Reihenfolge mit, und `userIds[0]` traegt sie. Beim
+  // Nachladen oben gibt es diese Reihenfolge aber nicht - die Abfrage hat kein
+  // `ORDER BY`, ihre Reihenfolge ist die der `event_assignments`-Zeilen. Ein
+  // PUT, das `assigned_to` gar nicht mitschickt (der Serien-Split etwa sendet
+  // nur `recurrence_rule`), wuerde die primaere Zuweisung sonst auf gut Glueck
+  // neu bestimmen und dabei still auf ein anderes Mitglied umlegen.
+  //
+  // Seit #891 ist das sichtbar: `resolveEventColor()` nimmt die Farbe der in
+  // `assigned_to` genannten Person, ein Termin ohne eigene Farbe wechselt also
+  // die Farbe, ohne dass jemand die Zuweisung angefasst hat. Dieselbe Regel wie
+  // bei `color`: nicht mitgeschickt heisst nicht angefasst.
+  const firstUidOf = (row: any, ids: number[]) => (assignedTouched
+    ? (ids[0] ?? null)
+    : (ids.includes(row.assigned_to) ? row.assigned_to : (ids[0] ?? null)));
+
+  // Die Farbe führt ihren eigenen Zustand (#899). `user_modified` bedeutet
+  // "an diesem Termin wurde etwas bearbeitet" und wird oben bei JEDEM Feld
+  // gesetzt; der Inbound der Anbieter las es trotzdem als "die Farbe wird ab
+  // jetzt lokal geführt". Eine Titeländerung fror damit die Farbspalte
+  // dauerhaft ein - eine Umfärbung auf dem Server kam nie mehr an.
+  //
+  // Gesetzt wird deshalb nur bei einer ECHTEN Umfärbung: `color` mitgeschickt
+  // UND ein anderer Wert als bisher. Ein Formular, das die unveränderte Farbe
+  // brav mitschickt, ist keine. Einmal gesetzt bleibt das Flag stehen, auch
+  // wenn die Farbe später wieder geleert wird - genau dieser Zustand
+  // (`color IS NULL AND color_modified = 1`) ist das ausdrückliche Leeren, das
+  // der Ausgang spiegeln darf.
+  //
+  // Verglichen wird ohne Rücksicht auf die Schreibweise: `#ff6347` und
+  // `#FF6347` sind dieselbe Farbe, und die beiden treffen wirklich
+  // aufeinander - der Sync legt seinen Hex in Großbuchstaben ab
+  // (`utils/ical-color.js`). Der Farbwähler im Client vergleicht aus
+  // demselben Grund über `sameColor()`.
+  const asColorKey = (c: any) => (c == null ? null : String(c).toLowerCase());
+  const colorChangedFrom = (row: any) => colorTouched && asColorKey(colorVal) !== asColorKey(row.color);
+  return { colorTouched, assignedTouched, userIds, firstUidOf, colorChangedFrom };
+}
+
+/** Die Anhangsspalten nach dem Schreiben: neu, entfernt oder wie gespeichert. */
+function attachmentColumnsAfterEdit(input: EventUpdateInput, attachment: any, stagedUpload: any, stored: any) {
+  const { req, rights, replacementRequested, removalRequested } = input;
+  const documentId = replacementRequested
+    ? rights.createAttachmentDocument(
+        db.get(),
+        attachment,
+        stagedUpload,
+        req.body,
+        stored.created_by
+      )
+    : removalRequested
+      ? null
+      : stored.attachment_document_id;
+  const attachmentName = replacementRequested
+    ? (req.body.attachment_name || 'Attachment')
+    : removalRequested
+      ? null
+      : stored.attachment_name;
+  const attachmentMime = replacementRequested
+    ? attachment.mime
+    : removalRequested
+      ? null
+      : stored.attachment_mime;
+  const attachmentSize = replacementRequested
+    ? attachment.size
+    : removalRequested
+      ? null
+      : stored.attachment_size;
+  const attachmentData = replacementRequested || removalRequested
+    ? null
+    : stored.attachment_data;
+  return { documentId, attachmentName, attachmentMime, attachmentSize, attachmentData };
+}
+
+/**
+ * Das einfache Schreiben (und der Master-Teil des Serienwegs). Der Anhang
+ * gegen den Stand, den dieses Schreiben vorfindet (#1358) - und die
+ * Sichtbarkeit davor, gegen die setEventAssignments() prueft, ob sich das
+ * Publikum des Anhangs aendert (#1443).
+ * Und jedes Feld, das diese Anfrage nicht mitschickt (#2940): es gilt, wie es
+ * JETZT in der Zeile steht. Der Termin wurde vor dem Upload geladen; ein PUT, das
+ * in der Zwischenzeit Beschreibung oder Ort aenderte, ginge sonst still
+ * verloren. Ist der Termin inzwischen geloescht, antwortet die Route 404 und
+ * schreibt nichts nach.
+ */
+function applyEventUpdate(
+  input: EventUpdateInput,
+  plan: ReturnType<typeof eventUpdatePlan>,
+  attachment: any,
+  stagedUpload: any,
+  onStored: (stored: any) => void,
+) {
+  const { req, id, rights, title, description, all_day, colorVal, recurrence_rule, replacementRequested } = input;
+  const { colorTouched, assignedTouched, userIds, firstUidOf, colorChangedFrom } = plan;
+  // Dieselbe Pruefung wie vor dem Upload, gegen die Zeile von jetzt.
+  const fresh = evaluateEventUpdate(input, loadVisibleEvent(id, req));
+  if ('refuse' in fresh) throw new RefusedAfterUploadError(fresh.refuse);
+  const stored = fresh.row;
+  onStored(stored);
+  const storedAssignees = storedEventAssignees(db.get(), id);
+  // Neu nur Haushaltsmitglieder (#1207), gegen den Stand, den dieses Schreiben vorfindet.
+  if (assignedTouched) assertNoNewNonMembers(db.get(), userIds, storedAssignees);
+  const assignees = assignedTouched ? userIds : storedAssignees;
+  const firstUid = firstUidOf(stored, assignees);
+  const colorChanged = colorChangedFrom(stored);
+  const { targets, locationNow } = fresh;
+  const {
+    documentId, attachmentName, attachmentMime, attachmentSize, attachmentData,
+  } = attachmentColumnsAfterEdit(input, attachment, stagedUpload, stored);
+  db.get().prepare(`
         UPDATE calendar_events
         SET title           = COALESCE(?, title),
             description     = ?,
@@ -897,161 +947,120 @@ function registerEventUpdateRoute(router: any) {
             series_authored = CASE WHEN ? THEN 1 ELSE series_authored END
         WHERE id = ?
       `).run(
-          title?.trim()  ?? null,
-          description !== undefined ? (description || null) : stored.description,
-          fresh.start_datetime ?? null,
-          fresh.end_datetime !== undefined ? (fresh.end_datetime || null) : stored.end_datetime,
-          all_day !== undefined ? (all_day ? 1 : 0) : null,
-          locationNow !== undefined ? (locationNow || null) : stored.location,
-          colorTouched ? 1 : 0, colorVal ?? null,
-          req.body.icon !== undefined ? fresh.vIcon : null,
-          firstUid,
-          recurrence_rule !== undefined ? (recurrence_rule || null) : stored.recurrence_rule,
-          attachmentName,
-          attachmentMime,
-          attachmentSize,
-          attachmentData,
-          documentId,
-          targets.caldavAccountId,
-          targets.caldavCalendarUrl,
-          targets.googleTargetId,
-          targets.outlookAccountId,
-          targets.outlookCalendarId,
-          targets.localCalendarId,
-          req.body.visibility !== undefined
-            ? normalizeVisibility(req.body.visibility, stored.visibility)
-            : stored.visibility,
-          req.body.countdown !== undefined ? (req.body.countdown ? 1 : 0) : stored.countdown,
-          stored.external_source !== 'local' ? 1 : stored.user_modified,
-          colorChanged ? 1 : stored.color_modified,
-          fresh.seriesAuthoredHere ? 1 : 0,
-          id
-        );
-        // Eine lokale Farbwahl macht einen gespiegelten Termin dauerhaft zu
-        // keiner Altlast der Farb-Heilung mehr (#1270), auch wenn er spaeter
-        // wieder die alte Farbe bekommt oder die Wahl den Server nie erreicht.
-        if (colorChanged && stored.external_source === 'caldav') recordLocalColorChoice(db.get(), [id]);
-        setEventAssignments(db.get(), id, assignees, {
-          mayWidenAttachment: rights.mayWidenAttachment,
-          previous: { visibility: stored.visibility },
-          attachmentSet: replacementRequested,
-        });
-        return stored;
-      };
+    title?.trim()  ?? null,
+    description !== undefined ? (description || null) : stored.description,
+    fresh.start_datetime ?? null,
+    fresh.end_datetime !== undefined ? (fresh.end_datetime || null) : stored.end_datetime,
+    all_day !== undefined ? (all_day ? 1 : 0) : null,
+    locationNow !== undefined ? (locationNow || null) : stored.location,
+    colorTouched ? 1 : 0, colorVal ?? null,
+    req.body.icon !== undefined ? fresh.vIcon : null,
+    firstUid,
+    recurrence_rule !== undefined ? (recurrence_rule || null) : stored.recurrence_rule,
+    attachmentName,
+    attachmentMime,
+    attachmentSize,
+    attachmentData,
+    documentId,
+    targets.caldavAccountId,
+    targets.caldavCalendarUrl,
+    targets.googleTargetId,
+    targets.outlookAccountId,
+    targets.outlookCalendarId,
+    targets.localCalendarId,
+    req.body.visibility !== undefined
+      ? normalizeVisibility(req.body.visibility, stored.visibility)
+      : stored.visibility,
+    req.body.countdown !== undefined ? (req.body.countdown ? 1 : 0) : stored.countdown,
+    stored.external_source !== 'local' ? 1 : stored.user_modified,
+    colorChanged ? 1 : stored.color_modified,
+    fresh.seriesAuthoredHere ? 1 : 0,
+    id
+  );
+  // Eine lokale Farbwahl macht einen gespiegelten Termin dauerhaft zu
+  // keiner Altlast der Farb-Heilung mehr (#1270), auch wenn er spaeter
+  // wieder die alte Farbe bekommt oder die Wahl den Server nie erreicht.
+  if (colorChanged && stored.external_source === 'caldav') recordLocalColorChoice(db.get(), [id]);
+  setEventAssignments(db.get(), id, assignees, {
+    mayWidenAttachment: rights.mayWidenAttachment,
+    previous: { visibility: stored.visibility },
+    attachmentSet: replacementRequested,
+  });
+  return stored;
+}
 
-      // Der Weg (Serie mit Ausnahmen oder einfaches Update) nach der Zeile von
-      // jetzt, nicht der von vor dem Upload - und nicht der von vor den Kopien:
-      // braucht eine Ausnahme eine eigene Kopie des Anhangs, speichert
-      // runWithAttachmentClonePlan nach deren Upload (await) ein zweites Mal,
-      // und dieses Speichern waehlt den Weg wieder selbst (#2956).
-      const usesSeriesPath = (current: any) => {
-        const linkedOverrideCount = db.get().prepare(`
+/**
+ * Der Weg (Serie mit Ausnahmen oder einfaches Update) nach der Zeile von
+ * jetzt, nicht der von vor dem Upload - und nicht der von vor den Kopien:
+ * braucht eine Ausnahme eine eigene Kopie des Anhangs, speichert
+ * runWithAttachmentClonePlan nach deren Upload (await) ein zweites Mal,
+ * und dieses Speichern waehlt den Weg wieder selbst (#2956).
+ */
+function usesSeriesPath(req: any, id: number, current: any) {
+  const linkedOverrideCount = db.get().prepare(`
         SELECT COUNT(*) AS count FROM calendar_events WHERE recurrence_parent_id = ?
       `).get(id).count;
-        const occurrenceBoundaryTouched = Boolean(current.recurrence_rule) && [
-          'start_datetime',
-          'recurrence_rule',
-          'target_google_calendar_id',
-          'target_caldav_account_id',
-          'target_caldav_calendar_url',
-          'target_outlook_account_id',
-          'target_outlook_calendar_id',
-        ].some((field) => Object.hasOwn(req.body, field));
-        const canUseOccurrenceTransaction = occurrenceBoundaryTouched
-          && isEligibleLocalSeries(
-            db.get(),
-            current,
-            getUserId(req),
-          ).eligible;
-        return linkedOverrideCount > 0
-          || Boolean(current.recurrence_rule && Object.hasOwn(req.body, 'confirmed_orphan_count'))
-          || canUseOccurrenceTransaction;
-      };
-      // WAS AN DIE AUSNAHMEN GEHT, KOMMT AUS DER ZEILE BEIM SCHREIBEN (#2940),
-      // wie beim Master in applyUpdate: Kalender, Ort und Sichtbarkeit haengen
-      // an ihr, und waehrend des Uploads kann eine zweite Anfrage die Serie in
-      // einen anderen Kalender gelegt haben. Geprueft und gelesen wird im
-      // Aufruf unten, nach dem letzten await und vor der Transaktion, ohne
-      // await dazwischen.
-      const seriesChangesFor = (v: any) => {
-        const { targets, locationNow, row, start_datetime, end_datetime, vIcon } = v;
-        const { caldavProvided, googleProvided, outlookProvided, localCalendarProvided } = v;
-        const seriesChanges: Record<string, any> = {};
-        if (title !== undefined) seriesChanges.title = title?.trim() || null;
-        if (description !== undefined) seriesChanges.description = description || null;
-        if (start_datetime !== undefined) seriesChanges.start_datetime = start_datetime;
-        if (end_datetime !== undefined) seriesChanges.end_datetime = end_datetime || null;
-        if (all_day !== undefined) seriesChanges.all_day = all_day ? 1 : 0;
-        if (locationNow !== undefined) seriesChanges.location = locationNow || null;
-        if (colorTouched) seriesChanges.color = colorVal ?? null;
-        if (req.body.icon !== undefined) seriesChanges.icon = vIcon;
-        if (recurrence_rule !== undefined) seriesChanges.recurrence_rule = recurrence_rule || null;
-        if (caldavProvided) {
-          seriesChanges.target_caldav_account_id = targets.caldavAccountId;
-          seriesChanges.target_caldav_calendar_url = targets.caldavCalendarUrl;
-        }
-        if (googleProvided) seriesChanges.target_google_calendar_id = targets.googleTargetId;
-        if (outlookProvided) {
-          seriesChanges.target_outlook_account_id = targets.outlookAccountId;
-          seriesChanges.target_outlook_calendar_id = targets.outlookCalendarId;
-        }
-        if (localCalendarProvided || caldavProvided || googleProvided) seriesChanges.local_calendar_id = targets.localCalendarId;
-        if (req.body.visibility !== undefined) {
-          seriesChanges.visibility = normalizeVisibility(req.body.visibility, row.visibility);
-        }
-        if (req.body.countdown !== undefined) seriesChanges.countdown = req.body.countdown ? 1 : 0;
-        return seriesChanges;
-      };
-      // Der einfache Weg braucht keine Kopie und laeuft im ersten Aufruf, ohne
-      // await davor; der Serienweg kann einen zweiten Aufruf nach den Kopien
-      // brauchen. Beide fragen Pruefung und Weg gegen die Zeile von jetzt.
-      await runWithAttachmentClonePlan(
-        db.get(),
-        stagedClones,
-        (cloneOptions: any) => {
-          const now = evaluate(loadVisibleEvent(id, req));
-          if ('refuse' in now) throw new RefusedAfterUploadError(now.refuse);
-          if (!usesSeriesPath(now.row)) {
-            withTx(db.get(), () => {
-              const before = applyUpdate();
-              // Ausnahmen tragen den Originalstart (#2034, Format A): aendert sich
-              // die Uhr der Serie, wandern sie in derselben Transaktion mit.
-              if (before.recurrence_rule) {
-                const after = db.get().prepare('SELECT * FROM calendar_events WHERE id = ?').get(id);
-                rekeySeriesAfterUpdate(db.get(), before, after, householdTimeZone(db.get()));
-              }
-            });
-            return undefined;
-          }
-          return updateSeriesWithOverrides(db.get(), {
-            mayWidenAttachment: rights.mayWidenAttachment,
-            seriesId: id,
-            actorId: getUserId(req),
-            isAdmin: isAdminRequest(req),
-            changes: seriesChangesFor(now),
-            assignments: assignedTouched ? userIds : undefined,
-            confirmedOrphanCount: req.body.confirmed_orphan_count,
-            applyUpdate,
-            authorizeActor: false,
-            ...cloneOptions,
-          });
-        },
-        { mayClone: rights.mayCloneAttachment } as any,
-      );
-      stagedUpload = null;
+  const occurrenceBoundaryTouched = Boolean(current.recurrence_rule) && [
+    'start_datetime',
+    'recurrence_rule',
+    'target_google_calendar_id',
+    'target_caldav_account_id',
+    'target_caldav_calendar_url',
+    'target_outlook_account_id',
+    'target_outlook_calendar_id',
+  ].some((field) => Object.hasOwn(req.body, field));
+  const canUseOccurrenceTransaction = occurrenceBoundaryTouched
+    && isEligibleLocalSeries(
+      db.get(),
+      current,
+      getUserId(req),
+    ).eligible;
+  return linkedOverrideCount > 0
+    || Boolean(current.recurrence_rule && Object.hasOwn(req.body, 'confirmed_orphan_count'))
+    || canUseOccurrenceTransaction;
+}
 
-      // Änderung an einem synchronisierten Termin beim Provider nachziehen (#593):
-      // geänderte Felder als Patch, ein gewechselter Zielkalender als Umzug.
-      // Wie beim Löschen: vormerken, antworten, danach best effort ausführen.
-      // Vorgemerkt wird VOR dem Lesen der Antwort: deren Quelle folgt einem
-      // anstehenden Umzug, und ohne ihn filterte die Seite den Termin bis zum
-      // nächsten Laden weiter als Teil des alten Kalenders (#1064).
-      const pending = markEventOutbound(
-        rowBeforeWrite ?? event,
-        db.get().prepare('SELECT * FROM calendar_events WHERE id = ?').get(id),
-      );
+/**
+ * WAS AN DIE AUSNAHMEN GEHT, KOMMT AUS DER ZEILE BEIM SCHREIBEN (#2940),
+ * wie beim Master in applyEventUpdate: Kalender, Ort und Sichtbarkeit haengen
+ * an ihr, und waehrend des Uploads kann eine zweite Anfrage die Serie in
+ * einen anderen Kalender gelegt haben. Geprueft und gelesen wird im Aufruf,
+ * nach dem letzten await und vor der Transaktion, ohne await dazwischen.
+ */
+function seriesChangesFor(input: EventUpdateInput, colorTouched: boolean, v: any) {
+  const { req, title, description, all_day, colorVal, recurrence_rule } = input;
+  const { targets, locationNow, row, start_datetime, end_datetime, vIcon } = v;
+  const { caldavProvided, googleProvided, outlookProvided, localCalendarProvided } = v;
+  const seriesChanges: Record<string, any> = {};
+  if (title !== undefined) seriesChanges.title = title?.trim() || null;
+  if (description !== undefined) seriesChanges.description = description || null;
+  if (start_datetime !== undefined) seriesChanges.start_datetime = start_datetime;
+  if (end_datetime !== undefined) seriesChanges.end_datetime = end_datetime || null;
+  if (all_day !== undefined) seriesChanges.all_day = all_day ? 1 : 0;
+  if (locationNow !== undefined) seriesChanges.location = locationNow || null;
+  if (colorTouched) seriesChanges.color = colorVal ?? null;
+  if (req.body.icon !== undefined) seriesChanges.icon = vIcon;
+  if (recurrence_rule !== undefined) seriesChanges.recurrence_rule = recurrence_rule || null;
+  if (caldavProvided) {
+    seriesChanges.target_caldav_account_id = targets.caldavAccountId;
+    seriesChanges.target_caldav_calendar_url = targets.caldavCalendarUrl;
+  }
+  if (googleProvided) seriesChanges.target_google_calendar_id = targets.googleTargetId;
+  if (outlookProvided) {
+    seriesChanges.target_outlook_account_id = targets.outlookAccountId;
+    seriesChanges.target_outlook_calendar_id = targets.outlookCalendarId;
+  }
+  if (localCalendarProvided || caldavProvided || googleProvided) seriesChanges.local_calendar_id = targets.localCalendarId;
+  if (req.body.visibility !== undefined) {
+    seriesChanges.visibility = normalizeVisibility(req.body.visibility, row.visibility);
+  }
+  if (req.body.countdown !== undefined) seriesChanges.countdown = req.body.countdown ? 1 : 0;
+  return seriesChanges;
+}
 
-      const updated = db.get().prepare(`
+/** Die Antwortzeile: dasselbe Event-Objekt wie im Lesepfad. */
+function loadUpdatedEvent(id: number) {
+  return db.get().prepare(`
       SELECT e.*,
              u_assigned.display_name AS assigned_name,
              u_assigned.avatar_color AS assigned_color,
@@ -1078,6 +1087,101 @@ function registerEventUpdateRoute(router: any) {
       LEFT JOIN ics_subscriptions isub ON isub.id = e.subscription_id
       WHERE e.id = ?
     `).get(id);
+}
+
+function registerEventUpdateRoute(router: any) {
+  // --------------------------------------------------------
+  // PUT /api/v1/calendar/:id
+  // Termin vollständig aktualisieren.
+  // Body: alle Felder optional außer title + start_datetime
+  // Response: { data: Event }
+  // --------------------------------------------------------
+  router.put('/:id', refuseUploadWithoutDocumentsWrite, validateRequest(), async (req: any, res: any) => {
+    let stagedUpload: any;
+    const stagedClones: any[] = [];
+    const database = db.get();
+    try {
+      const input = eventUpdateInput(req, database);
+      const { id, rights, replacementRequested } = input;
+      const checked = evaluateEventUpdate(input, loadVisibleEvent(id, req));
+      if ('refuse' in checked) return checked.refuse(res);
+      const event = checked.row;
+
+      // JEDE ABWEISUNG GEHOERT VOR DAS STAGING. Ab hier laedt
+      // `stageDocumentUpload` den Anhang in den Speicher (lokaler Ordner, WebDAV
+      // oder Cloud); aufgeraeumt wird er nur im catch-Block ganz unten. Ein
+      // fruehes `return` dazwischen laesst die hochgeladene Datei als Waise
+      // liegen - sichtbar wird das nie, weil der Aufrufer seine 400 bekommt.
+      // Der Serien-Guard oben stand genau deshalb schon einmal falsch herum.
+      // Ein Befund ist oben schon eine 400 geworden.
+      const attachment: any = replacementRequested
+        ? input.vAttachment.value
+        : null;
+      if (attachment?.buffer) {
+        stagedUpload = await stageDocumentUpload(database, {
+          buffer: attachment.buffer,
+          mime: attachment.mime,
+          category: 'other',
+          originalName: req.body.attachment_name || 'Attachment',
+        });
+      }
+
+      const plan = eventUpdatePlan(req, input.colorVal);
+      let rowBeforeWrite: any = null;
+      const applyUpdate = () => applyEventUpdate(input, plan, attachment, stagedUpload, (stored: any) => {
+        rowBeforeWrite = stored;
+      });
+
+      // Der einfache Weg braucht keine Kopie und laeuft im ersten Aufruf, ohne
+      // await davor; der Serienweg kann einen zweiten Aufruf nach den Kopien
+      // brauchen. Beide fragen Pruefung und Weg gegen die Zeile von jetzt.
+      await runWithAttachmentClonePlan(
+        db.get(),
+        stagedClones,
+        (cloneOptions: any) => {
+          const now = evaluateEventUpdate(input, loadVisibleEvent(id, req));
+          if ('refuse' in now) throw new RefusedAfterUploadError(now.refuse);
+          if (!usesSeriesPath(req, id, now.row)) {
+            withTx(db.get(), () => {
+              const before = applyUpdate();
+              // Ausnahmen tragen den Originalstart (#2034, Format A): aendert sich
+              // die Uhr der Serie, wandern sie in derselben Transaktion mit.
+              if (before.recurrence_rule) {
+                const after = db.get().prepare('SELECT * FROM calendar_events WHERE id = ?').get(id);
+                rekeySeriesAfterUpdate(db.get(), before, after, householdTimeZone(db.get()));
+              }
+            });
+            return undefined;
+          }
+          return updateSeriesWithOverrides(db.get(), {
+            mayWidenAttachment: rights.mayWidenAttachment,
+            seriesId: id,
+            actorId: getUserId(req),
+            isAdmin: isAdminRequest(req),
+            changes: seriesChangesFor(input, plan.colorTouched, now),
+            assignments: plan.assignedTouched ? plan.userIds : undefined,
+            confirmedOrphanCount: req.body.confirmed_orphan_count,
+            applyUpdate,
+            authorizeActor: false,
+            ...cloneOptions,
+          });
+        },
+        { mayClone: rights.mayCloneAttachment } as any,
+      );
+      stagedUpload = null;
+
+      // Änderung an einem synchronisierten Termin beim Provider nachziehen (#593):
+      // geänderte Felder als Patch, ein gewechselter Zielkalender als Umzug.
+      // Wie beim Löschen: vormerken, antworten, danach best effort ausführen.
+      // Vorgemerkt wird VOR dem Lesen der Antwort: deren Quelle folgt einem
+      // anstehenden Umzug, und ohne ihn filterte die Seite den Termin bis zum
+      // nächsten Laden weiter als Teil des alten Kalenders (#1064).
+      const pending = markEventOutbound(
+        rowBeforeWrite ?? event,
+        db.get().prepare('SELECT * FROM calendar_events WHERE id = ?').get(id),
+      );
+
+      const updated = loadUpdatedEvent(id);
 
       res.json({ data: serializeEvent(updated, {
         viewer: documentViewer(req),
