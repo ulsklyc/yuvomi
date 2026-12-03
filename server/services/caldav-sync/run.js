@@ -94,8 +94,79 @@ async function runSync({ createClient } = {}) {
   let totalChangedEvents = 0;
   let successfulAccounts = 0;
 
-  // Hot-Path-Statements einmal vorbereiten statt pro Event neu (#519): das spart bei
-  // großen Kalendern spürbar Zeit und verkürzt damit das synchrone Verarbeitungsfenster.
+  const inbound = prepareInbound();
+
+  for (const account of accounts) {
+    try {
+      const counts = await syncAccount(account, makeClient, inbound);
+      if (!counts) continue;
+
+      totalSyncedEvents  += counts.eventCount;
+      totalChangedEvents += counts.changedCount;
+      successfulAccounts++;
+
+      log.debug(
+        `Account ${account.id} sync complete: ${counts.eventCount} events seen, ` +
+        `${counts.changedCount} changed` +
+        `${counts.deletedCount > 0 ? ` (${counts.deletedCount} deleted)` : ''}.`
+      );
+    } catch (err) {
+      log.error(`Sync failed for account ${account.id}:`, err.message);
+      // Continue with next account (don't abort entire sync)
+    }
+  }
+
+  // Die Zusammenfassung gehört nur ins Standard-Log, wenn der Lauf den lokalen
+  // Stand tatsächlich verändert hat. Ein Tick, der einen unveränderten Kalender
+  // bloß erneut abruft, bleibt damit ebenso still wie einer ohne aktivierte
+  // Kalender; Fehler melden sich ohnehin einzeln über log.error.
+  const summary = `CalDAV sync complete: ${successfulAccounts}/${accounts.length} accounts, `
+    + `${totalSyncedEvents} events seen, ${totalChangedEvents} changed.`;
+  if (totalChangedEvents > 0) log.info(summary);
+  else log.debug(summary);
+
+  return { success: true, syncedAccounts: successfulAccounts, syncedEvents: totalSyncedEvents };
+}
+
+/**
+ * @typedef {any} SyncAccountRow  Zeile aus caldav_accounts (getAllAccounts typt sie nicht)
+ * @typedef {any} ServerCalendar  Kalender aus der Auflistung des Servers (tsdav)
+ * @typedef {any} CalendarObject  Kalenderobjekt aus dem Abruf (tsdav: url, etag, data)
+ * @typedef {any} InboundEvent  Termin aus parseICS/normalizeRecurrenceOverrides
+ * @typedef {ReturnType<typeof prepareInbound>} InboundStatements
+ */
+
+/**
+ * Was die Termine eines Kontos im Lauf zusammentragen.
+ * @typedef {object} AccountState
+ * @property {SyncAccountRow} account
+ * @property {any} heal  legacyHealState(), null ohne Heilung
+ * @property {Set<string>} coloredUids
+ * @property {Set<number>} changedIds
+ * @property {number} eventCount
+ * @property {number} changedCount
+ * @property {Set<string>} accountUids
+ * @property {ObjectIndex} objectIndex
+ * @property {ReturnType<typeof outbound.pendingDeletionGuard>} awaitsDeletion
+ */
+
+/**
+ * Was ein Kalender beiträgt; Index und Heilung gelten erst, wenn er ganz gelesen ist.
+ * @typedef {object} CalendarState
+ * @property {any} selCal  Zeile aus caldav_calendar_selection
+ * @property {number} calRefId
+ * @property {number[]} calDefaultAssignees
+ * @property {Set<string>} calendarUids
+ * @property {Array<() => void>} indexHere
+ * @property {Map<number, {uid: string, color: string}>} healHere
+ */
+
+/**
+ * Hot-Path-Statements einmal vorbereiten statt pro Event neu (#519): das spart bei
+ * großen Kalendern spürbar Zeit und verkürzt damit das synchrone Verarbeitungsfenster.
+ * Gilt für alle Konten eines Laufs.
+ */
+function prepareInbound() {
   const conn = db.get();
   const selEventsWithUid = conn.prepare(`
     SELECT id, outbound_dirty, calendar_ref_id, start_datetime, end_datetime, all_day, color, color_modified,
@@ -271,515 +342,576 @@ async function runSync({ createClient } = {}) {
   const ownerRow = conn.prepare('SELECT id FROM users ORDER BY id ASC LIMIT 1').get();
   const createdBy = ownerRow ? ownerRow.id : 1;
 
-  for (const account of accounts) {
-    try {
-      log.debug(`Syncing CalDAV account ${account.id} ("${account.name}")...`);
+  return {
+    conn, rowForUid, updEvent, legacyCutoff, healBurntInColor, insEvent, updProviderStatus,
+    selSeriesRow, createdBy,
+  };
+}
 
-      // Create tsdav client (oder injizierte Test-Factory). Gezielte Anfragen
-      // stellt er nur an den Server dieses Kontos.
-      const client = withAccountOrigin(await makeClient(account), accountUrls(account));
+/**
+ * Ein Konto in einem Lauf: Auflistung, Abruf der eingeschalteten Kalender,
+ * Farb-Heilung, Löschphase, ausgehende Aufträge und Uploads. `null`, wenn der
+ * Lauf das Konto auslässt; es zählt dann nicht als synchronisiert.
+ *
+ * @param {SyncAccountRow} account
+ * @param {(account: SyncAccountRow) => any} makeClient
+ * @param {InboundStatements} inbound
+ * @returns {Promise<{eventCount: number, changedCount: number, deletedCount: number}|null>}
+ */
+async function syncAccount(account, makeClient, inbound) {
+  const { conn } = inbound;
+  log.debug(`Syncing CalDAV account ${account.id} ("${account.name}")...`);
 
-      // Get enabled calendars for this account
-      const enabledCalendars = db.get().prepare(`
-        SELECT calendar_url, calendar_name, calendar_color
-        FROM caldav_calendar_selection
-        WHERE account_id = ? AND enabled = 1
-      `).all(account.id);
+  // Create tsdav client (oder injizierte Test-Factory). Gezielte Anfragen
+  // stellt er nur an den Server dieses Kontos.
+  const client = withAccountOrigin(await makeClient(account), accountUrls(account));
 
-      // Ohne eingeschalteten Kalender gibt es nichts abzurufen. Wartet aber
-      // ein Löschauftrag auf einen abgewählten (#1884), fragt der Lauf
-      // trotzdem die Auflistung ab: nur sie sagt, ob es den Kalender noch
-      // gibt, und ohne sie wartete der Auftrag in einem Konto ohne Auswahl
-      // für immer.
-      const hasPlacedDeletions = outbound.pendingDeletions('caldav', { accountId: account.id })
-        .some((row) => row.calendar_external_id);
-      if (enabledCalendars.length === 0 && !hasPlacedDeletions) {
-        log.debug(`Account ${account.id}: no enabled calendars, skipping.`);
-        continue;
-      }
+  // Get enabled calendars for this account
+  const enabledCalendars = db.get().prepare(`
+    SELECT calendar_url, calendar_name, calendar_color
+    FROM caldav_calendar_selection
+    WHERE account_id = ? AND enabled = 1
+  `).all(account.id);
 
-      // Fetch all calendars from server
-      const serverCalendars = await client.fetchCalendars();
-
-      // Ohne Auswahl ging es nur um die wartenden Aufträge. Eine leere
-      // Auflistung sagt auch hier nichts.
-      if (enabledCalendars.length === 0) {
-        if (serverCalendars.length > 0) {
-          outbound.dropDeletionsOfMissingCalendars('caldav', {
-            accountId: account.id, listedUrls: serverCalendars.map((sc) => sc.url),
-          });
-        }
-        reportWaitingDeletions(account);
-        continue;
-      }
-
-      // Der Server nennt KEINEN Kalender, obwohl welche ausgewählt sind: das
-      // ist eine unvollständige Antwort (ein Multistatus, der nur die
-      // Home-Collection nennt oder jede Ressource mit 403 quittiert), kein
-      // leeres Konto. Derselbe Leer-Guard wie beim Prune (#508) - sonst gälte
-      // jeder Kalender als verschwunden und würde abgeschaltet.
-      if (serverCalendars.length === 0) {
-        log.warn(
-          `Account ${account.id}: the server listed no calendars, but ${enabledCalendars.length} are selected. ` +
-          `Skipping this run - assuming an incomplete answer rather than a deleted account.`
-        );
-        continue;
-      }
-
-      // Schreibrechte je Kalender für die Zielauswahl der Formulare (#1840).
-      rememberCalendarWritability(account.id, serverCalendars);
-
-      // Löschaufträge für Kalender, die der Server nicht mehr nennt, haben ihr
-      // Ziel erreicht (#1884). Dieselbe Auflistung schaltet unten einen
-      // eingeschalteten Kalender ab, der in ihr fehlt.
-      outbound.dropDeletionsOfMissingCalendars('caldav', {
-        accountId: account.id, listedUrls: serverCalendars.map((sc) => sc.url),
-      });
-
-      // Heilung eingebrannter Kalenderfarben (#1270), siehe oben. Nach dem
-      // Abruf der Kalender, weil deren Faehigkeiten die Farbmenge begrenzen.
-      const heal = legacyHealState(conn, account.id, { serverCalendars, cutoff: legacyCutoff });
-      // Kandidaten erst sammeln, geheilt wird nach allen Kalendern: UIDs, die
-      // in IRGENDEINER Kopie dieses Laufs eine COLOR-Zeile tragen, bleiben.
-      const healCandidates = new Map();
-      const coloredUids = new Set();
-      const changedIds = new Set();
-
-      // Inbound sync: CalDAV → Yuvomi
-      let accountEventCount = 0;
-      let accountChangedCount = 0;
-      let processedObjects = 0; // Zähler für den Event-Loop-Yield (#519)
-
-      // Für die Löschphase: pro erfolgreich abgerufenem Kalender die gesehenen UIDs.
-      // Kalender, deren Fetch fehlschlägt, landen hier nicht und werden nie geprunt.
-      const fetchedCalendars = [];
-      const accountUids = new Set();
-      // UID → das Kalenderobjekt, in dem sie steht (#593). Ausgehende Löschungen
-      // brauchen dessen URL, Änderungen zusätzlich seinen Originalinhalt.
-      const objectIndex   = new ObjectIndex();
-      const calendarsByUrl = new Map();
-      const ownCalendarUrls = new Set();
-      // Wurde jeder eingeschaltete Kalender gelesen? Nur dann belegt ein
-      // fehlendes Objekt, dass es auf dem Server fort ist.
-      let fetchedEveryCalendar = true;
-      // Offene Löschungen DIESES Kontos, einmal je Konto statt je Termin. Die
-      // Löschung in einem Konto verdeckt nicht den Termin, den ein anderes
-      // unter derselben UID führt. Und je OBJEKT, nicht je UID (#1861): nach
-      // einem Umzug, dessen Quelle ihr Objekt nicht hergibt, liegt dieselbe
-      // UID in zwei Kalendern, und gemeint ist nur das Objekt in der Quelle.
-      // Neu gelesen nach jedem await der Schleife (#2941): eine Löschung
-      // während des Abrufs zählt mit, bis zum Schreiben liegt kein await.
-      const readDeletionGuard = () => outbound.pendingDeletionGuard('caldav', { accountId: account.id });
-      let awaitsDeletion = readDeletionGuard();
-      // Ist der Kalender noch eingeschaltet (#2941)? Die Auswahl oben ist vor
-      // dem Abruf gelesen; wer ihn währenddessen abwählt (womöglich samt
-      // seiner Termine), bekommt sie nicht durch diesen Lauf zurück.
-      const isStillSelected = conn.prepare(`
-        SELECT 1 FROM caldav_calendar_selection WHERE account_id = ? AND calendar_url = ? AND enabled = 1
-      `);
-
-      for (const selCal of enabledCalendars) {
-        // Find matching calendar from server
-        const serverCal = serverCalendars.find(sc => sc.url === selCal.calendar_url);
-
-        if (!serverCal) {
-          log.warn(`Calendar ${selCal.calendar_url} not found on server, disabling.`);
-          db.get().prepare(`
-            UPDATE caldav_calendar_selection SET enabled = 0
-            WHERE account_id = ? AND calendar_url = ?
-          `).run(account.id, selCal.calendar_url);
-          continue;
-        }
-
-        // Konten, die vor dem Komponentenfilter angelegt wurden, tragen die
-        // Aufgabenlisten weiter als aktivierte Kalender: das Filtern beim Anlegen
-        // erreicht sie nicht mehr, und bis jemand von Hand aktualisiert bleibt eine
-        // Aufgabenliste ein Ziel für Termine (#617). Der Lauf hat die Komponenten
-        // ohnehin schon geladen, also wird die Auswahl hier nachgezogen. Vor dem
-        // Vermerken in `fetchedCalendars`, damit der Prune die bereits gespiegelten
-        // Termine dieses Kalenders in Ruhe lässt.
-        if (!supportsComponent(serverCal, 'VEVENT')) {
-          log.warn(`Calendar ${selCal.calendar_name} does not accept events, disabling.`);
-          db.get().prepare(`
-            UPDATE caldav_calendar_selection SET enabled = 0
-            WHERE account_id = ? AND calendar_url = ?
-          `).run(account.id, selCal.calendar_url);
-          continue;
-        }
-
-        // Als Umzugsziel zählt der Kalender, sobald die AUFLISTUNG ihn nennt -
-        // vor dem Objektabruf. Ein Umzug schreibt in das Ziel, er liest es
-        // nicht; scheitert nur dessen Abruf, gälte es sonst als verschwunden
-        // und der wartende Umzug würde verworfen.
-        calendarsByUrl.set(selCal.calendar_url, serverCal);
-
-        // Fetch calendar objects
-        let calObjects;
-        try {
-          calObjects = await client.fetchCalendarObjects({ calendar: serverCal });
-        } catch (err) {
-          log.error(`Failed to fetch calendar objects from ${selCal.calendar_name}:`, err.message);
-          fetchedEveryCalendar = false;
-          continue;
-        }
-        // Während des Abrufs abgewählt: wie ein nicht gelesener Kalender.
-        if (!isStillSelected.get(account.id, selCal.calendar_url)) {
-          log.info(`Calendar ${selCal.calendar_name} was deselected during the sync, skipping it.`);
-          fetchedEveryCalendar = false;
-          continue;
-        }
-        awaitsDeletion = readDeletionGuard();
-        ownCalendarUrls.add(selCal.calendar_url);
-
-        // Upsert external calendar metadata
-        const calRefId = upsertExternalCalendar('caldav', selCal.calendar_url, selCal.calendar_name, selCal.calendar_color);
-        // Standard-Personen dieses Kalenders (#459, #1897) einmal auflösen, nicht pro Event.
-        const calDefaultAssignees = calendarDefaultAssignees(db.get(), calRefId);
-
-        // Parse and upsert events
-        const calendarUids = new Set();
-        fetchedCalendars.push({ calRefId, calendarName: selCal.calendar_name, calendarUids });
-        // Was dieser Kalender dem Index der Objekte und der Farb-Heilung
-        // beiträgt, gilt erst, wenn er ganz gelesen ist (#2941): wird er in
-        // einer Atempause abgewählt, zählt er wie ein nicht gelesener.
-        const indexHere = [];
-        const healHere = new Map();
-        let deselectedInPause = false;
-
-        for (const obj of calObjects) {
-          // RECURRENCE-ID-Overrides zusammenführen, sonst überschreibt ein
-          // geändertes Einzel-Vorkommen die Serie derselben UID (#549).
-          // Was der Parser verwirft, wird benannt: ein still fehlender Termin
-          // sah bisher aus wie einer, den der Server nie geliefert hat (#883).
-          const parsed = normalizeRecurrenceOverrides(parseICS(obj.data || '', {
-            onSkip: ({ uid, reason }) =>
-              log.warn(`Skipped VEVENT (${reason}) uid=${uid ?? '(none)'} at ${obj.url ?? '(unknown URL)'}`),
-          }));
-          if (!parsed.length && !String(obj.data || '').includes('BEGIN:VEVENT')) {
-            log.warn(`Calendar object without any VEVENT at ${obj.url ?? '(unknown URL)'}`);
-          }
-
-          for (const ev of parsed) {
-            try {
-              // Für den Leer-Guard des Prune zählt jedes gelieferte Objekt.
-              // Ob die UID auch als "der Server führt diesen Termin noch"
-              // zählt (`accountUids`), entscheidet sich weiter unten: der
-              // Rest eines nie gebuchten Uploads tut es nicht (#1905).
-              calendarUids.add(ev.uid);
-              // Objekt merken: ausgehende Löschungen brauchen die URL, Änderungen
-              // zusätzlich den Originalinhalt zum Patchen (#593).
-              if (obj.url) {
-                const entry = { url: obj.url, etag: obj.etag, data: obj.data, calendarUrl: selCal.calendar_url };
-                indexHere.push(() => objectIndex.set(ev.uid, entry));
-              }
-              // NUR die Eigenfarbe des Termins (RFC 7986 COLOR). Die Kalenderfarbe
-              // gehoert NICHT hierher: sie ist geerbt, gilt fuer jeden Termin des
-              // Kalenders und sagt ueber diesen einen nichts aus. Sie hier
-              // einzusetzen hat sie ununterscheidbar von einer ausdruecklichen
-              // Angabe gemacht und damit die Farbe der zugewiesenen Person
-              // dauerhaft verdraengt (#891). Die Anzeige holt sie weiterhin - als
-              // cal_color ueber calendar_ref_id, wo sie als geerbt erkennbar ist.
-              const evColor = ev.color ?? null;
-
-              // Vom Nutzer gelöscht und noch nicht auf dem Server: nicht wieder
-              // anlegen, sonst kehrt der Termin bei jedem Sync zurück (#593).
-              // Ein Auftrag aus einem abgelehnten Umzug verdeckt nur das Objekt
-              // in dem Stand, für den er vorgemerkt wurde (#1883).
-              if (awaitsDeletion(ev.uid, selCal.calendar_url, obj.url ?? null, obj.etag ?? null)) {
-                accountUids.add(ev.uid);
-                continue;
-              }
-
-              // Der eigene Upload, dessen Antwort verloren ging. Übernommen
-              // wird er nur für einen Termin, der auf den Upload in GENAU
-              // diesen Kalender dieses Kontos wartet - die UID kommt vom
-              // Server und weist nichts aus.
-              const adoptOwn = () => !!obj.url && outbound.adoptOwnEventUpload({
-                source: 'caldav', uid: ev.uid, objectUrl: obj.url, calRefId,
-                calendarUrl: selCal.calendar_url, accountId: account.id,
-                isWaitingHere: (eventId) => localUploadsOf(account.id).some(
-                  (e) => e.id === eventId && e.target_caldav_calendar_url === selCal.calendar_url
-                ),
-              });
-
-              // Für dieses Objekt steht die Notiz eines Uploads, der nie
-              // gebucht wurde (#1882) - gleich über welches Konto er lief.
-              // Dann ist es kein Eintrag wie jeder andere: wartet sein Termin
-              // hier, wird es übernommen; sonst wird es weder importiert noch
-              // einer Zeile zugeordnet (gelöscht, anderes Ziel, woanders
-              // gespiegelt, oder er wartet über ein anderes Konto). Entfernt
-              // wird es nach dem Abruf (`releaseLeftoverUploads`). Frisch
-              // gefragt: der Termin kann gefallen sein, während dieser Lauf
-              // noch liest.
-              //
-              // Ein übersprungener Rest zählt NICHT als gesehen (#1905): er
-              // gehört zu keiner Zeile. Ist seine Zeile inzwischen in einem
-              // anderen Kalender des Kontos Spiegel derselben UID und wurde
-              // sie dort auf dem Server gelöscht, hielte der Rest sie sonst
-              // fest - einen Lauf lang, und so lange der Server sein
-              // Entfernen ablehnt, bis zum Ende der Frist der Notiz. Liegt
-              // das Objekt am neuen Platz noch, nennt dessen Abruf die UID.
-              if (outbound.isUnbookedOwnUpload({ source: 'caldav', uid: ev.uid, calendarUrl: selCal.calendar_url })
-                  && !adoptOwn()) continue;
-              accountUids.add(ev.uid);
-
-              let existing = rowForUid(ev.uid, obj.url ?? null, account.id);
-              // Die Zeile gehört einem anderen Konto, oder sie hat keines und
-              // ist nicht zu übernehmen: nicht anfassen, keine zweite anlegen.
-              if (existing === false) continue;
-
-              // Der eigene Upload, dessen Antwort verloren ging: die Zeile ist
-              // noch lokal, das Objekt liegt schon hier. In die bestehende
-              // Zeile übernehmen statt eine zweite anzulegen; sie ist danach
-              // als geändert vorgemerkt, der Zweig darunter lässt sie stehen
-              // und der Outbound dieses Laufs trägt den lokalen Stand hinauf.
-              if (!existing && adoptOwn()) {
-                existing = rowForUid(ev.uid, obj.url ?? null, account.id);
-                if (existing === false) continue;
-              }
-
-              // Eine lokale Bearbeitung, die noch auf ihren Push wartet, darf der
-              // Inbound nicht mit dem alten Serverstand überschreiben (#593).
-              if (existing?.outbound_dirty) {
-                accountEventCount++;
-                continue;
-              }
-
-              let eventId;
-              // Ob dieser Termin den lokalen Stand wirklich verändert hat. Nur
-              // das zählt als Änderung, nicht das bloße Wiedersehen.
-              let changed = false;
-              if (existing) {
-                // Update: color nur überschreiben, solange der Nutzer nicht lokal
-                // umgefärbt hat (color_modified = 0); Titel/Zeit bleiben remote-geführt.
-                // Dieselben Werte binden die SET-Liste und den Vergleich in der
-                // WHERE-Klausel, weshalb sie zweimal übergeben werden.
-                //
-                // DIE MARKE `series_authored` (#1935) faellt, wenn hier ein
-                // anderer Start oder eine andere Regel in die Zeile kommt, als
-                // dort stand - auch der ausgerichtete Start, den Yuvomi selbst
-                // hinaufgegeben hat (services/outbound-dtstart.js).
-                //
-                // AUSSER BEIM ECHO DES EIGENEN PUSHS (#1956,
-                // services/outbound-echo.js): dann bleiben Start, Ende,
-                // ganztaegig, Regel und Zone wie eingegeben, die Marke bleibt,
-                // und die Erinnerungen wandern nicht (derselbe Start).
-                const echo = isEcho(existing, icsReading(ev));
-                const when = echo
-                  ? {
-                    dtstart: existing.start_datetime, dtend: existing.end_datetime, allDay: !!existing.all_day,
-                    rrule: existing.recurrence_rule, tzid: existing.tzid,
-                  }
-                  : ev;
-                const values = [
-                  ev.summary, ev.description, when.dtstart, when.dtend,
-                  when.allDay ? 1 : 0, ev.location, when.rrule, when.tzid ?? null, evColor, calRefId,
-                  obj.url ?? null,
-                  echo
-                    ? existing.series_authored
-                    : authoredAfterInbound(existing, { start_datetime: ev.dtstart, recurrence_rule: ev.rrule }),
-                ];
-                // `hasColor`, nicht `evColor`: auch eine COLOR-Zeile mit einem
-                // unlesbaren Wert (etwa #RRGGBBAA) sagt, dass der Server ueber
-                // DIESEN Termin spricht.
-                if (ev.hasColor) coloredUids.add(ev.uid);
-                else if (heal !== null
-                  && existing.color_modified === 1 && existing.color != null
-                  && heal.colors.has(String(existing.color).toLowerCase())
-                  && heal.snapshot.get(existing.id) === String(existing.color).toLowerCase()) {
-                  healHere.set(existing.id, { uid: ev.uid, color: existing.color });
-                }
-                changed = updEvent.run(...values, existing.id, ...values).changes > 0;
-                eventId = existing.id;
-                // Auf dem Server verschoben (#1377): die Erinnerungen ziehen mit.
-                if (changed) followInboundStartChange(conn, eventId, existing.start_datetime, when.dtstart);
-                const providerStatus = providerStatusOf(ev);
-                if (updProviderStatus.run(providerStatus, existing.id, providerStatus).changes > 0) changed = true;
-                // Von einem Kalender in einen anderen verschoben (#1270): die
-                // unangetastete Standard-Zuweisung zieht mit um.
-                reassignDefaultOnCalendarMove(db.get(), eventId, {
-                  fromCalRefId: existing.calendar_ref_id,
-                  toCalRefId: calRefId,
-                  toDefaultUserIds: calDefaultAssignees,
-                });
-              } else {
-                // Insert
-                const inserted = insEvent.run(
-                  ev.summary, ev.description, ev.dtstart, ev.dtend,
-                  ev.allDay ? 1 : 0, ev.location, evColor, ev.uid, ev.rrule, ev.tzid ?? null, calRefId, createdBy,
-                  obj.url ?? null, account.id, providerStatusOf(ev)
-                );
-                eventId = Number(inserted.lastInsertRowid);
-                changed = true;
-                // Standard-Zuweisung dieses Kalenders (#459) auf den neuen
-                // Termin; eine Ausnahme einer Serie erbt deren Zuweisung (#2202).
-                const seriesId = ev.seriesUid ? selSeriesRow.get(ev.seriesUid, account.id)?.id ?? null : null;
-                assignNewOverride(db.get(), eventId, seriesId, calDefaultAssignees);
-              }
-
-              // EXDATE + ersetzte Override-Termine als Instanz-Ausnahmen ablegen,
-              // damit die Expansion diese Vorkommen überspringt (#489/#549).
-              // INSERT OR IGNORE meldet changes = 0, wenn die Ausnahme schon
-              // steht, sodass auch hier nur echter Zuwachs als Änderung zählt.
-              // Schluessel in Format A, die alte Zeile desselben Rohwerts heilt
-              // (#2000, #2034 Schritt 5).
-              if (ev.rrule && Array.isArray(ev.exdates)) {
-                if (storeImportedExceptions(conn, eventId, ev) > 0) changed = true;
-              }
-
-              accountEventCount++;
-              if (changed) { accountChangedCount++; changedIds.add(eventId); }
-            } catch (err) {
-              log.error(`Failed to upsert event UID ${ev.uid}:`, err.message);
-            }
-          }
-
-          // Auch ein Objekt, aus dem sich kein Termin lesen liess, liegt an
-          // seiner Adresse: eine wartende Löschung findet es darüber.
-          if (obj.url) {
-            const entry = { url: obj.url, etag: obj.etag, data: obj.data, calendarUrl: selCal.calendar_url };
-            indexHere.push(() => objectIndex.noteObject(entry));
-          }
-
-          // Nach je YIELD_EVERY Objekten dem Event-Loop Luft geben, damit ein großer
-          // Kalender die App während des Syncs nicht einfriert (#519).
-          if (++processedObjects % YIELD_EVERY === 0) {
-            await new Promise((resolve) => setImmediate(resolve));
-            awaitsDeletion = readDeletionGuard();
-            // In der Atempause abgewählt (#2941): der Rest wird nicht mehr
-            // gelesen. Was davor geschrieben wurde, hat die Abwahl schon
-            // vorgefunden (und mit "Termine löschen" mitgenommen).
-            if (!isStillSelected.get(account.id, selCal.calendar_url)) {
-              log.info(`Calendar ${selCal.calendar_name} was deselected during the sync, skipping it.`);
-              deselectedInPause = true;
-              break;
-            }
-          }
-        }
-
-        // Halb gelesen zählt wie nicht gelesen: kein Prune mit der halben
-        // UID-Liste, kein Aufräumen und kein Löschen in diesem Kalender, kein
-        // Objekt aus ihm für die ausgehenden Änderungen, keine Heilung.
-        if (deselectedInPause) {
-          fetchedCalendars.pop();
-          ownCalendarUrls.delete(selCal.calendar_url);
-          fetchedEveryCalendar = false;
-          continue;
-        }
-        for (const add of indexHere) add();
-        for (const [eventId, candidate] of healHere) healCandidates.set(eventId, candidate);
-      }
-
-      // Farb-Heilung (#1270): erst jetzt, nachdem jede Kopie jeder UID gesehen
-      // wurde. Eine reine Heilung zaehlt als Aenderung, aber nur einmal je Termin.
-      // Zwischen dem Sammeln und hier liegen die awaits der uebrigen Kalender:
-      // waehlt in der Zeit jemand eine Farbe, steht der Termin auf
-      // outbound_dirty und traegt eine andere Farbe. Das UPDATE prueft beides
-      // neu, sonst naehme es die gerade gewaehlte Farbe mit. Ein anstehender
-      // Umzug (outbound_move_to) schuetzt ebenso: ein reiner Umzug setzt kein
-      // outbound_dirty, und danach zeigt target_caldav_calendar_url schon auf
-      // den neuen Kalender.
-      const healedIds = [];
-      for (const [eventId, { uid, color }] of healCandidates) {
-        if (coloredUids.has(uid)) continue;
-        if (healBurntInColor.run(eventId, color, legacyCutoff, legacyCutoff).changes > 0) {
-          healedIds.push(eventId);
-          if (!changedIds.has(eventId)) accountChangedCount++;
-        }
-      }
-      // Geheilt faellt die Zeile aus dem Schnappschuss: eine spaetere Wahl
-      // derselben Farbe ist dann eine Wahl, keine Altlast. Gelesen wird der
-      // gespeicherte Stand, nicht der dieses Laufs - eine Umfaerbung ueber die
-      // Route waehrend des Laufs hat ihn womoeglich schon verkleinert.
-      forgetLegacyColorSnapshot(conn, healedIds);
-
-      // Löschphase: erst nach allen Kalendern, damit `accountUids` vollständig ist
-      // und ein zwischen Kalendern verschobener Termin nicht fälschlich verschwindet.
-      let deletedCount = 0;
-      for (const { calRefId, calendarName, calendarUids } of fetchedCalendars) {
-        try {
-          const removed = pruneDeletedEvents(db.get(), {
-            calRefId, calendarUids, accountUids, source: 'caldav', calendarName,
-            accountId: account.id,
-          });
-          if (removed > 0) {
-            log.info(`Calendar "${calendarName}": removed ${removed} event(s) deleted on the server.`);
-            deletedCount += removed;
-          }
-        } catch (err) {
-          log.error(`Failed to prune deleted events for calendar "${calendarName}":`, err.message);
-        }
-      }
-
-      // Ein Stoppsignal für jede schreibende Phase dieses Kontos (#1863,
-      // #2135): Aufräumen, Löschen, Ändern und Uploads. Nach der ersten
-      // kontoweiten Absage geht in diesem Lauf nichts mehr an das Konto.
-      const stop = outbound.createRefusalStop();
-
-      // Ausgehende Löschungen und Änderungen (#593). Nach dem Inbound, weil der
-      // Weg zum Objekt für Bestandstermine erst aus dessen Abruf bekannt wird;
-      // der Inbound überspringt dafür alles, was hier noch aussteht.
-      try {
-        // Gemeldet wird, was der Server gelöscht hat - nicht, was ohne Anfrage fiel.
-        const deletions = { sent: 0 };
-        // Die Reste nie bestätigter Uploads entfernen (#1882), in den
-        // Kalendern, die dieser Lauf abgerufen hat.
-        await outbound.releaseLeftoverUploads(client, {
-          source: 'caldav', accountId: account.id, calendarUrls: ownCalendarUrls, stop,
-        });
-        await processPendingDeletions(client, 'caldav', objectIndex, ownCalendarUrls, {
-          accountId: account.id, complete: fetchedEveryCalendar, outcome: deletions,
-          isSelected: selectionOf(account.id), stop,
-        });
-        if (deletions.sent) log.info(`${deletions.sent} pending deletion(s) applied on the server.`);
-        reportWaitingDeletions(account);
-        const pushed = await processPendingUpdates(client, 'caldav', objectIndex, calendarsByUrl, {
-          accountId: account.id, fullRun: true, stop,
-        });
-        if (pushed) log.info(`${pushed} local change(s) pushed to the server.`);
-      } catch (err) {
-        log.error(`Outbound changes failed for account ${account.id}:`, err.message);
-      }
-
-      // Outbound sync: Yuvomi → CalDAV (events with target_caldav_account_id)
-      const uploaded = await uploadWaitingEvents(client, account, serverCalendars, { stop });
-      accountEventCount   += uploaded;
-      accountChangedCount += uploaded;
-
-      // Update last_sync for account
-      db.get().prepare(`
-        UPDATE caldav_accounts SET last_sync = ? WHERE id = ?
-      `).run(new Date().toISOString(), account.id);
-
-      // Serverseitige Löschungen sind ebenfalls echte Änderungen am lokalen Stand.
-      accountChangedCount += deletedCount;
-
-      totalSyncedEvents  += accountEventCount;
-      totalChangedEvents += accountChangedCount;
-      successfulAccounts++;
-
-      log.debug(
-        `Account ${account.id} sync complete: ${accountEventCount} events seen, ` +
-        `${accountChangedCount} changed` +
-        `${deletedCount > 0 ? ` (${deletedCount} deleted)` : ''}.`
-      );
-
-    } catch (err) {
-      log.error(`Sync failed for account ${account.id}:`, err.message);
-      // Continue with next account (don't abort entire sync)
-    }
+  // Ohne eingeschalteten Kalender gibt es nichts abzurufen. Wartet aber
+  // ein Löschauftrag auf einen abgewählten (#1884), fragt der Lauf
+  // trotzdem die Auflistung ab: nur sie sagt, ob es den Kalender noch
+  // gibt, und ohne sie wartete der Auftrag in einem Konto ohne Auswahl
+  // für immer.
+  const hasPlacedDeletions = outbound.pendingDeletions('caldav', { accountId: account.id })
+    .some((row) => row.calendar_external_id);
+  if (enabledCalendars.length === 0 && !hasPlacedDeletions) {
+    log.debug(`Account ${account.id}: no enabled calendars, skipping.`);
+    return null;
   }
 
-  // Die Zusammenfassung gehört nur ins Standard-Log, wenn der Lauf den lokalen
-  // Stand tatsächlich verändert hat. Ein Tick, der einen unveränderten Kalender
-  // bloß erneut abruft, bleibt damit ebenso still wie einer ohne aktivierte
-  // Kalender; Fehler melden sich ohnehin einzeln über log.error.
-  const summary = `CalDAV sync complete: ${successfulAccounts}/${accounts.length} accounts, `
-    + `${totalSyncedEvents} events seen, ${totalChangedEvents} changed.`;
-  if (totalChangedEvents > 0) log.info(summary);
-  else log.debug(summary);
+  // Fetch all calendars from server
+  const serverCalendars = await client.fetchCalendars();
 
-  return { success: true, syncedAccounts: successfulAccounts, syncedEvents: totalSyncedEvents };
+  // Ohne Auswahl ging es nur um die wartenden Aufträge. Eine leere
+  // Auflistung sagt auch hier nichts.
+  if (enabledCalendars.length === 0) {
+    settleDeletionsWithoutSelection(account, serverCalendars);
+    return null;
+  }
+
+  // Der Server nennt KEINEN Kalender, obwohl welche ausgewählt sind: das
+  // ist eine unvollständige Antwort (ein Multistatus, der nur die
+  // Home-Collection nennt oder jede Ressource mit 403 quittiert), kein
+  // leeres Konto. Derselbe Leer-Guard wie beim Prune (#508) - sonst gälte
+  // jeder Kalender als verschwunden und würde abgeschaltet.
+  if (serverCalendars.length === 0) {
+    log.warn(
+      `Account ${account.id}: the server listed no calendars, but ${enabledCalendars.length} are selected. ` +
+      `Skipping this run - assuming an incomplete answer rather than a deleted account.`
+    );
+    return null;
+  }
+
+  // Schreibrechte je Kalender für die Zielauswahl der Formulare (#1840).
+  rememberCalendarWritability(account.id, serverCalendars);
+
+  // Löschaufträge für Kalender, die der Server nicht mehr nennt, haben ihr
+  // Ziel erreicht (#1884). Dieselbe Auflistung schaltet unten einen
+  // eingeschalteten Kalender ab, der in ihr fehlt.
+  outbound.dropDeletionsOfMissingCalendars('caldav', {
+    accountId: account.id, listedUrls: serverCalendars.map((sc) => sc.url),
+  });
+
+  // Heilung eingebrannter Kalenderfarben (#1270), siehe oben. Nach dem
+  // Abruf der Kalender, weil deren Faehigkeiten die Farbmenge begrenzen.
+  const heal = legacyHealState(conn, account.id, { serverCalendars, cutoff: inbound.legacyCutoff });
+  // Kandidaten erst sammeln, geheilt wird nach allen Kalendern: UIDs, die
+  // in IRGENDEINER Kopie dieses Laufs eine COLOR-Zeile tragen, bleiben.
+  const healCandidates = new Map();
+  // Offene Löschungen DIESES Kontos, einmal je Konto statt je Termin. Die
+  // Löschung in einem Konto verdeckt nicht den Termin, den ein anderes
+  // unter derselben UID führt. Und je OBJEKT, nicht je UID (#1861): nach
+  // einem Umzug, dessen Quelle ihr Objekt nicht hergibt, liegt dieselbe
+  // UID in zwei Kalendern, und gemeint ist nur das Objekt in der Quelle.
+  // Neu gelesen nach jedem await der Schleife (#2941): eine Löschung
+  // während des Abrufs zählt mit, bis zum Schreiben liegt kein await.
+  const readDeletionGuard = () => outbound.pendingDeletionGuard('caldav', { accountId: account.id });
+  // Was die Termine dieses Kontos im Lauf zusammentragen (applyInboundEvent).
+  /** @type {AccountState} */
+  const acc = {
+    account, heal,
+    coloredUids: new Set(),
+    changedIds: new Set(),
+
+    eventCount: 0,
+    changedCount: 0,
+
+    accountUids: new Set(),
+    // UID → das Kalenderobjekt, in dem sie steht (#593). Ausgehende Löschungen
+    // brauchen dessen URL, Änderungen zusätzlich seinen Originalinhalt.
+    objectIndex: new ObjectIndex(),
+    awaitsDeletion: readDeletionGuard(),
+  };
+  let processedObjects = 0; // Zähler für den Event-Loop-Yield (#519)
+
+  // Für die Löschphase: pro erfolgreich abgerufenem Kalender die gesehenen UIDs.
+  // Kalender, deren Fetch fehlschlägt, landen hier nicht und werden nie geprunt.
+  const fetchedCalendars = [];
+  const calendarsByUrl = new Map();
+  const ownCalendarUrls = new Set();
+  // Wurde jeder eingeschaltete Kalender gelesen? Nur dann belegt ein
+  // fehlendes Objekt, dass es auf dem Server fort ist.
+  let fetchedEveryCalendar = true;
+  // Ist der Kalender noch eingeschaltet (#2941)? Die Auswahl oben ist vor
+  // dem Abruf gelesen; wer ihn währenddessen abwählt (womöglich samt
+  // seiner Termine), bekommt sie nicht durch diesen Lauf zurück.
+  const isStillSelected = conn.prepare(`
+    SELECT 1 FROM caldav_calendar_selection WHERE account_id = ? AND calendar_url = ? AND enabled = 1
+  `);
+
+  // Inbound sync: CalDAV → Yuvomi
+  for (const selCal of enabledCalendars) {
+    // Find matching calendar from server
+    const serverCal = serverCalendars.find(sc => sc.url === selCal.calendar_url);
+
+    if (!serverCal) {
+      log.warn(`Calendar ${selCal.calendar_url} not found on server, disabling.`);
+      disableSelection(account.id, selCal.calendar_url);
+      continue;
+    }
+
+    // Konten, die vor dem Komponentenfilter angelegt wurden, tragen die
+    // Aufgabenlisten weiter als aktivierte Kalender: das Filtern beim Anlegen
+    // erreicht sie nicht mehr, und bis jemand von Hand aktualisiert bleibt eine
+    // Aufgabenliste ein Ziel für Termine (#617). Der Lauf hat die Komponenten
+    // ohnehin schon geladen, also wird die Auswahl hier nachgezogen. Vor dem
+    // Vermerken in `fetchedCalendars`, damit der Prune die bereits gespiegelten
+    // Termine dieses Kalenders in Ruhe lässt.
+    if (!supportsComponent(serverCal, 'VEVENT')) {
+      log.warn(`Calendar ${selCal.calendar_name} does not accept events, disabling.`);
+      disableSelection(account.id, selCal.calendar_url);
+      continue;
+    }
+
+    // Als Umzugsziel zählt der Kalender, sobald die AUFLISTUNG ihn nennt -
+    // vor dem Objektabruf. Ein Umzug schreibt in das Ziel, er liest es
+    // nicht; scheitert nur dessen Abruf, gälte es sonst als verschwunden
+    // und der wartende Umzug würde verworfen.
+    calendarsByUrl.set(selCal.calendar_url, serverCal);
+
+    // Fetch calendar objects
+    let calObjects;
+    try {
+      calObjects = await client.fetchCalendarObjects({ calendar: serverCal });
+    } catch (err) {
+      log.error(`Failed to fetch calendar objects from ${selCal.calendar_name}:`, err.message);
+      fetchedEveryCalendar = false;
+      continue;
+    }
+    // Während des Abrufs abgewählt: wie ein nicht gelesener Kalender.
+    if (!isStillSelected.get(account.id, selCal.calendar_url)) {
+      log.info(`Calendar ${selCal.calendar_name} was deselected during the sync, skipping it.`);
+      fetchedEveryCalendar = false;
+      continue;
+    }
+    acc.awaitsDeletion = readDeletionGuard();
+    ownCalendarUrls.add(selCal.calendar_url);
+
+    // Upsert external calendar metadata
+    const calRefId = upsertExternalCalendar('caldav', selCal.calendar_url, selCal.calendar_name, selCal.calendar_color);
+    // Standard-Personen dieses Kalenders (#459, #1897) einmal auflösen, nicht pro Event.
+    const calDefaultAssignees = calendarDefaultAssignees(db.get(), calRefId);
+
+    // Parse and upsert events
+    const calendarUids = new Set();
+    fetchedCalendars.push({ calRefId, calendarName: selCal.calendar_name, calendarUids });
+    // Was dieser Kalender dem Index der Objekte und der Farb-Heilung
+    // beiträgt, gilt erst, wenn er ganz gelesen ist (#2941): wird er in
+    // einer Atempause abgewählt, zählt er wie ein nicht gelesener.
+    /** @type {CalendarState} */
+    const cal = {
+      selCal, calRefId, calDefaultAssignees, calendarUids,
+      indexHere: [],
+      healHere: new Map(),
+    };
+    let deselectedInPause = false;
+
+    for (const obj of calObjects) {
+      for (const ev of parseCalendarObject(obj)) applyInboundEvent(inbound, acc, cal, obj, ev);
+
+      // Auch ein Objekt, aus dem sich kein Termin lesen liess, liegt an
+      // seiner Adresse: eine wartende Löschung findet es darüber.
+      if (obj.url) {
+        const entry = { url: obj.url, etag: obj.etag, data: obj.data, calendarUrl: selCal.calendar_url };
+        cal.indexHere.push(() => acc.objectIndex.noteObject(entry));
+      }
+
+      // Nach je YIELD_EVERY Objekten dem Event-Loop Luft geben, damit ein großer
+      // Kalender die App während des Syncs nicht einfriert (#519).
+      if (++processedObjects % YIELD_EVERY === 0) {
+        await new Promise((resolve) => setImmediate(resolve));
+        acc.awaitsDeletion = readDeletionGuard();
+        // In der Atempause abgewählt (#2941): der Rest wird nicht mehr
+        // gelesen. Was davor geschrieben wurde, hat die Abwahl schon
+        // vorgefunden (und mit "Termine löschen" mitgenommen).
+        if (!isStillSelected.get(account.id, selCal.calendar_url)) {
+          log.info(`Calendar ${selCal.calendar_name} was deselected during the sync, skipping it.`);
+          deselectedInPause = true;
+          break;
+        }
+      }
+    }
+
+    // Halb gelesen zählt wie nicht gelesen: kein Prune mit der halben
+    // UID-Liste, kein Aufräumen und kein Löschen in diesem Kalender, kein
+    // Objekt aus ihm für die ausgehenden Änderungen, keine Heilung.
+    if (deselectedInPause) {
+      fetchedCalendars.pop();
+      ownCalendarUrls.delete(selCal.calendar_url);
+      fetchedEveryCalendar = false;
+      continue;
+    }
+    for (const add of cal.indexHere) add();
+    for (const [eventId, candidate] of cal.healHere) healCandidates.set(eventId, candidate);
+  }
+
+  // Farb-Heilung (#1270): erst jetzt, nachdem jede Kopie jeder UID gesehen
+  // wurde. Eine reine Heilung zaehlt als Aenderung, aber nur einmal je Termin.
+  // Zwischen dem Sammeln und hier liegen die awaits der uebrigen Kalender:
+  // waehlt in der Zeit jemand eine Farbe, steht der Termin auf
+  // outbound_dirty und traegt eine andere Farbe. Das UPDATE prueft beides
+  // neu, sonst naehme es die gerade gewaehlte Farbe mit. Ein anstehender
+  // Umzug (outbound_move_to) schuetzt ebenso: ein reiner Umzug setzt kein
+  // outbound_dirty, und danach zeigt target_caldav_calendar_url schon auf
+  // den neuen Kalender.
+  healBurntInColors(inbound, acc, healCandidates);
+
+  // Löschphase: erst nach allen Kalendern, damit `accountUids` vollständig ist
+  // und ein zwischen Kalendern verschobener Termin nicht fälschlich verschwindet.
+  const deletedCount = pruneFetchedCalendars(account, fetchedCalendars, acc.accountUids);
+
+  // Ein Stoppsignal für jede schreibende Phase dieses Kontos (#1863,
+  // #2135): Aufräumen, Löschen, Ändern und Uploads. Nach der ersten
+  // kontoweiten Absage geht in diesem Lauf nichts mehr an das Konto.
+  const stop = outbound.createRefusalStop();
+
+  // Ausgehende Löschungen und Änderungen (#593). Nach dem Inbound, weil der
+  // Weg zum Objekt für Bestandstermine erst aus dessen Abruf bekannt wird;
+  // der Inbound überspringt dafür alles, was hier noch aussteht.
+  try {
+    // Gemeldet wird, was der Server gelöscht hat - nicht, was ohne Anfrage fiel.
+    const deletions = { sent: 0 };
+    // Die Reste nie bestätigter Uploads entfernen (#1882), in den
+    // Kalendern, die dieser Lauf abgerufen hat.
+    await outbound.releaseLeftoverUploads(client, {
+      source: 'caldav', accountId: account.id, calendarUrls: ownCalendarUrls, stop,
+    });
+    await processPendingDeletions(client, 'caldav', acc.objectIndex, ownCalendarUrls, {
+      accountId: account.id, complete: fetchedEveryCalendar, outcome: deletions,
+      isSelected: selectionOf(account.id), stop,
+    });
+    if (deletions.sent) log.info(`${deletions.sent} pending deletion(s) applied on the server.`);
+    reportWaitingDeletions(account);
+    const pushed = await processPendingUpdates(client, 'caldav', acc.objectIndex, calendarsByUrl, {
+      accountId: account.id, fullRun: true, stop,
+    });
+    if (pushed) log.info(`${pushed} local change(s) pushed to the server.`);
+  } catch (err) {
+    log.error(`Outbound changes failed for account ${account.id}:`, err.message);
+  }
+
+  // Outbound sync: Yuvomi → CalDAV (events with target_caldav_account_id)
+  const uploaded = await uploadWaitingEvents(client, account, serverCalendars, { stop });
+  acc.eventCount   += uploaded;
+  acc.changedCount += uploaded;
+
+  // Update last_sync for account
+  db.get().prepare(`
+    UPDATE caldav_accounts SET last_sync = ? WHERE id = ?
+  `).run(new Date().toISOString(), account.id);
+
+  // Serverseitige Löschungen sind ebenfalls echte Änderungen am lokalen Stand.
+  acc.changedCount += deletedCount;
+
+  return { eventCount: acc.eventCount, changedCount: acc.changedCount, deletedCount };
+}
+
+/**
+ * Ein Konto ohne eingeschalteten Kalender, an dem ein Löschauftrag wartet:
+ * nur die Auflistung zählt. Eine leere Auflistung sagt auch hier nichts.
+ *
+ * @param {SyncAccountRow} account
+ * @param {ServerCalendar[]} serverCalendars
+ */
+function settleDeletionsWithoutSelection(account, serverCalendars) {
+  if (serverCalendars.length > 0) {
+    outbound.dropDeletionsOfMissingCalendars('caldav', {
+      accountId: account.id, listedUrls: serverCalendars.map((sc) => sc.url),
+    });
+  }
+  reportWaitingDeletions(account);
+}
+
+/**
+ * Einen Kalender der Auswahl abschalten (fehlt auf dem Server, nimmt keine Termine).
+ * @param {number} accountId
+ * @param {string} calendarUrl
+ */
+function disableSelection(accountId, calendarUrl) {
+  db.get().prepare(`
+    UPDATE caldav_calendar_selection SET enabled = 0
+    WHERE account_id = ? AND calendar_url = ?
+  `).run(accountId, calendarUrl);
+}
+
+/**
+ * Die Termine eines Kalenderobjekts, Overrides zusammengeführt.
+ * @param {CalendarObject} obj
+ * @returns {InboundEvent[]}
+ */
+function parseCalendarObject(obj) {
+  // RECURRENCE-ID-Overrides zusammenführen, sonst überschreibt ein
+  // geändertes Einzel-Vorkommen die Serie derselben UID (#549).
+  // Was der Parser verwirft, wird benannt: ein still fehlender Termin
+  // sah bisher aus wie einer, den der Server nie geliefert hat (#883).
+  const parsed = normalizeRecurrenceOverrides(parseICS(obj.data || '', {
+    onSkip: ({ uid, reason }) =>
+      log.warn(`Skipped VEVENT (${reason}) uid=${uid ?? '(none)'} at ${obj.url ?? '(unknown URL)'}`),
+  }));
+  if (!parsed.length && !String(obj.data || '').includes('BEGIN:VEVENT')) {
+    log.warn(`Calendar object without any VEVENT at ${obj.url ?? '(unknown URL)'}`);
+  }
+  return parsed;
+}
+
+/**
+ * Einen gelesenen Termin in den lokalen Stand übernehmen: übergehen, übernehmen,
+ * aktualisieren oder anlegen. Synchron, kein await zwischen Lesen und Schreiben.
+ * @param {InboundStatements} inbound
+ * @param {AccountState} acc
+ * @param {CalendarState} cal
+ * @param {CalendarObject} obj
+ * @param {InboundEvent} ev
+ */
+function applyInboundEvent(inbound, acc, cal, obj, ev) {
+  const { conn, rowForUid, updEvent, insEvent, updProviderStatus, selSeriesRow, createdBy } = inbound;
+  const { account, heal } = acc;
+  const { selCal, calRefId } = cal;
+  try {
+    // Für den Leer-Guard des Prune zählt jedes gelieferte Objekt.
+    // Ob die UID auch als "der Server führt diesen Termin noch"
+    // zählt (`accountUids`), entscheidet sich weiter unten: der
+    // Rest eines nie gebuchten Uploads tut es nicht (#1905).
+    cal.calendarUids.add(ev.uid);
+    // Objekt merken: ausgehende Löschungen brauchen die URL, Änderungen
+    // zusätzlich den Originalinhalt zum Patchen (#593).
+    if (obj.url) {
+      const entry = { url: obj.url, etag: obj.etag, data: obj.data, calendarUrl: selCal.calendar_url };
+      cal.indexHere.push(() => acc.objectIndex.set(ev.uid, entry));
+    }
+    // NUR die Eigenfarbe des Termins (RFC 7986 COLOR). Die Kalenderfarbe
+    // gehoert NICHT hierher: sie ist geerbt, gilt fuer jeden Termin des
+    // Kalenders und sagt ueber diesen einen nichts aus. Sie hier
+    // einzusetzen hat sie ununterscheidbar von einer ausdruecklichen
+    // Angabe gemacht und damit die Farbe der zugewiesenen Person
+    // dauerhaft verdraengt (#891). Die Anzeige holt sie weiterhin - als
+    // cal_color ueber calendar_ref_id, wo sie als geerbt erkennbar ist.
+    const evColor = ev.color ?? null;
+
+    // Vom Nutzer gelöscht und noch nicht auf dem Server: nicht wieder
+    // anlegen, sonst kehrt der Termin bei jedem Sync zurück (#593).
+    // Ein Auftrag aus einem abgelehnten Umzug verdeckt nur das Objekt
+    // in dem Stand, für den er vorgemerkt wurde (#1883).
+    if (acc.awaitsDeletion(ev.uid, selCal.calendar_url, obj.url ?? null, obj.etag ?? null)) {
+      acc.accountUids.add(ev.uid);
+      return;
+    }
+
+    // Der eigene Upload, dessen Antwort verloren ging. Übernommen
+    // wird er nur für einen Termin, der auf den Upload in GENAU
+    // diesen Kalender dieses Kontos wartet - die UID kommt vom
+    // Server und weist nichts aus.
+    const adoptOwn = () => !!obj.url && outbound.adoptOwnEventUpload({
+      source: 'caldav', uid: ev.uid, objectUrl: obj.url, calRefId,
+      calendarUrl: selCal.calendar_url, accountId: account.id,
+      isWaitingHere: (eventId) => localUploadsOf(account.id).some(
+        (e) => e.id === eventId && e.target_caldav_calendar_url === selCal.calendar_url
+      ),
+    });
+
+    // Für dieses Objekt steht die Notiz eines Uploads, der nie
+    // gebucht wurde (#1882) - gleich über welches Konto er lief.
+    // Dann ist es kein Eintrag wie jeder andere: wartet sein Termin
+    // hier, wird es übernommen; sonst wird es weder importiert noch
+    // einer Zeile zugeordnet (gelöscht, anderes Ziel, woanders
+    // gespiegelt, oder er wartet über ein anderes Konto). Entfernt
+    // wird es nach dem Abruf (`releaseLeftoverUploads`). Frisch
+    // gefragt: der Termin kann gefallen sein, während dieser Lauf
+    // noch liest.
+    //
+    // Ein übersprungener Rest zählt NICHT als gesehen (#1905): er
+    // gehört zu keiner Zeile. Ist seine Zeile inzwischen in einem
+    // anderen Kalender des Kontos Spiegel derselben UID und wurde
+    // sie dort auf dem Server gelöscht, hielte der Rest sie sonst
+    // fest - einen Lauf lang, und so lange der Server sein
+    // Entfernen ablehnt, bis zum Ende der Frist der Notiz. Liegt
+    // das Objekt am neuen Platz noch, nennt dessen Abruf die UID.
+    if (outbound.isUnbookedOwnUpload({ source: 'caldav', uid: ev.uid, calendarUrl: selCal.calendar_url })
+        && !adoptOwn()) return;
+    acc.accountUids.add(ev.uid);
+
+    let existing = rowForUid(ev.uid, obj.url ?? null, account.id);
+    // Die Zeile gehört einem anderen Konto, oder sie hat keines und
+    // ist nicht zu übernehmen: nicht anfassen, keine zweite anlegen.
+    if (existing === false) return;
+
+    // Der eigene Upload, dessen Antwort verloren ging: die Zeile ist
+    // noch lokal, das Objekt liegt schon hier. In die bestehende
+    // Zeile übernehmen statt eine zweite anzulegen; sie ist danach
+    // als geändert vorgemerkt, der Zweig darunter lässt sie stehen
+    // und der Outbound dieses Laufs trägt den lokalen Stand hinauf.
+    if (!existing && adoptOwn()) {
+      existing = rowForUid(ev.uid, obj.url ?? null, account.id);
+      if (existing === false) return;
+    }
+
+    // Eine lokale Bearbeitung, die noch auf ihren Push wartet, darf der
+    // Inbound nicht mit dem alten Serverstand überschreiben (#593).
+    if (existing?.outbound_dirty) {
+      acc.eventCount++;
+      return;
+    }
+
+    let eventId;
+    // Ob dieser Termin den lokalen Stand wirklich verändert hat. Nur
+    // das zählt als Änderung, nicht das bloße Wiedersehen.
+    let changed = false;
+    if (existing) {
+      // Update: color nur überschreiben, solange der Nutzer nicht lokal
+      // umgefärbt hat (color_modified = 0); Titel/Zeit bleiben remote-geführt.
+      // Dieselben Werte binden die SET-Liste und den Vergleich in der
+      // WHERE-Klausel, weshalb sie zweimal übergeben werden.
+      //
+      // DIE MARKE `series_authored` (#1935) faellt, wenn hier ein
+      // anderer Start oder eine andere Regel in die Zeile kommt, als
+      // dort stand - auch der ausgerichtete Start, den Yuvomi selbst
+      // hinaufgegeben hat (services/outbound-dtstart.js).
+      //
+      // AUSSER BEIM ECHO DES EIGENEN PUSHS (#1956,
+      // services/outbound-echo.js): dann bleiben Start, Ende,
+      // ganztaegig, Regel und Zone wie eingegeben, die Marke bleibt,
+      // und die Erinnerungen wandern nicht (derselbe Start).
+      const echo = isEcho(existing, icsReading(ev));
+      const when = echo
+        ? {
+          dtstart: existing.start_datetime, dtend: existing.end_datetime, allDay: !!existing.all_day,
+          rrule: existing.recurrence_rule, tzid: existing.tzid,
+        }
+        : ev;
+      const values = [
+        ev.summary, ev.description, when.dtstart, when.dtend,
+        when.allDay ? 1 : 0, ev.location, when.rrule, when.tzid ?? null, evColor, calRefId,
+        obj.url ?? null,
+        echo
+          ? existing.series_authored
+          : authoredAfterInbound(existing, { start_datetime: ev.dtstart, recurrence_rule: ev.rrule }),
+      ];
+      // `hasColor`, nicht `evColor`: auch eine COLOR-Zeile mit einem
+      // unlesbaren Wert (etwa #RRGGBBAA) sagt, dass der Server ueber
+      // DIESEN Termin spricht.
+      if (ev.hasColor) acc.coloredUids.add(ev.uid);
+      else if (heal !== null
+        && existing.color_modified === 1 && existing.color != null
+        && heal.colors.has(String(existing.color).toLowerCase())
+        && heal.snapshot.get(existing.id) === String(existing.color).toLowerCase()) {
+        cal.healHere.set(existing.id, { uid: ev.uid, color: existing.color });
+      }
+      changed = updEvent.run(...values, existing.id, ...values).changes > 0;
+      eventId = existing.id;
+      // Auf dem Server verschoben (#1377): die Erinnerungen ziehen mit.
+      if (changed) followInboundStartChange(conn, eventId, existing.start_datetime, when.dtstart);
+      const providerStatus = providerStatusOf(ev);
+      if (updProviderStatus.run(providerStatus, existing.id, providerStatus).changes > 0) changed = true;
+      // Von einem Kalender in einen anderen verschoben (#1270): die
+      // unangetastete Standard-Zuweisung zieht mit um.
+      reassignDefaultOnCalendarMove(db.get(), eventId, {
+        fromCalRefId: existing.calendar_ref_id,
+        toCalRefId: calRefId,
+        toDefaultUserIds: cal.calDefaultAssignees,
+      });
+    } else {
+      // Insert
+      const inserted = insEvent.run(
+        ev.summary, ev.description, ev.dtstart, ev.dtend,
+        ev.allDay ? 1 : 0, ev.location, evColor, ev.uid, ev.rrule, ev.tzid ?? null, calRefId, createdBy,
+        obj.url ?? null, account.id, providerStatusOf(ev)
+      );
+      eventId = Number(inserted.lastInsertRowid);
+      changed = true;
+      // Standard-Zuweisung dieses Kalenders (#459) auf den neuen
+      // Termin; eine Ausnahme einer Serie erbt deren Zuweisung (#2202).
+      const seriesId = ev.seriesUid ? selSeriesRow.get(ev.seriesUid, account.id)?.id ?? null : null;
+      assignNewOverride(db.get(), eventId, seriesId, cal.calDefaultAssignees);
+    }
+
+    // EXDATE + ersetzte Override-Termine als Instanz-Ausnahmen ablegen,
+    // damit die Expansion diese Vorkommen überspringt (#489/#549).
+    // INSERT OR IGNORE meldet changes = 0, wenn die Ausnahme schon
+    // steht, sodass auch hier nur echter Zuwachs als Änderung zählt.
+    // Schluessel in Format A, die alte Zeile desselben Rohwerts heilt
+    // (#2000, #2034 Schritt 5).
+    if (ev.rrule && Array.isArray(ev.exdates)) {
+      if (storeImportedExceptions(conn, eventId, ev) > 0) changed = true;
+    }
+
+    acc.eventCount++;
+    if (changed) { acc.changedCount++; acc.changedIds.add(eventId); }
+  } catch (err) {
+    log.error(`Failed to upsert event UID ${ev.uid}:`, err.message);
+  }
+}
+
+/**
+ * Farb-Heilung (#1270) eines Kontos, nach allen Kalendern des Laufs.
+ * @param {InboundStatements} inbound
+ * @param {AccountState} acc
+ * @param {Map<number, {uid: string, color: string}>} healCandidates
+ */
+function healBurntInColors({ conn, healBurntInColor, legacyCutoff }, acc, healCandidates) {
+  const healedIds = [];
+  for (const [eventId, { uid, color }] of healCandidates) {
+    if (acc.coloredUids.has(uid)) continue;
+    if (healBurntInColor.run(eventId, color, legacyCutoff, legacyCutoff).changes > 0) {
+      healedIds.push(eventId);
+      if (!acc.changedIds.has(eventId)) acc.changedCount++;
+    }
+  }
+  // Geheilt faellt die Zeile aus dem Schnappschuss: eine spaetere Wahl
+  // derselben Farbe ist dann eine Wahl, keine Altlast. Gelesen wird der
+  // gespeicherte Stand, nicht der dieses Laufs - eine Umfaerbung ueber die
+  // Route waehrend des Laufs hat ihn womoeglich schon verkleinert.
+  forgetLegacyColorSnapshot(conn, healedIds);
+}
+
+/**
+ * Löschphase eines Kontos; liefert die Zahl der entfernten Termine.
+ * @param {SyncAccountRow} account
+ * @param {Array<{calRefId: number, calendarName: string, calendarUids: Set<string>}>} fetchedCalendars
+ * @param {Set<string>} accountUids
+ */
+function pruneFetchedCalendars(account, fetchedCalendars, accountUids) {
+  let deletedCount = 0;
+  for (const { calRefId, calendarName, calendarUids } of fetchedCalendars) {
+    try {
+      const removed = pruneDeletedEvents(db.get(), {
+        calRefId, calendarUids, accountUids, source: 'caldav', calendarName,
+        accountId: account.id,
+      });
+      if (removed > 0) {
+        log.info(`Calendar "${calendarName}": removed ${removed} event(s) deleted on the server.`);
+        deletedCount += removed;
+      }
+    } catch (err) {
+      log.error(`Failed to prune deleted events for calendar "${calendarName}":`, err.message);
+    }
+  }
+  return deletedCount;
 }
 
 /**
