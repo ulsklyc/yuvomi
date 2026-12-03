@@ -73,6 +73,20 @@ function attrsHtml(attrs) {
     .join('');
 }
 
+/**
+ * @param {object} opts
+ * @param {string} opts.label
+ * @param {boolean} [opts.checked]
+ * @param {boolean} [opts.disabled]
+ * @param {string} [opts.className]
+ * @param {string | null} [opts.icon]
+ * @param {boolean} [opts.labelVisible]
+ * @param {string | null} [opts.swatchColor]
+ * @param {string} [opts.swatchLabel]
+ * @param {'checkbox' | 'switch'} [opts.control]
+ * @param {Record<string, string | number | boolean | null | undefined>} [opts.attrs]
+ * @returns {string}
+ */
 export function toggleRowHtml({
   label,
   checked = false,
@@ -267,6 +281,10 @@ export function settingSwitchRowHtml({ description = '', descriptionId = null, e
  * darunter und per `aria-describedby` verknuepft. Das Gegenstueck zu
  * `settingSwitchRowHtml` fuer die Blaetter - dort traegt die Gruppe
  * (`.settings-group`) ihre eigenen Masse, im Dialog der Formular-Traeger.
+ */
+/**
+ * @param {{ hint?: string, hintId?: string | null } & Parameters<typeof toggleRowHtml>[0]} opts
+ * @returns {string}
  */
 export function formSwitchRowHtml({ hint = '', hintId = null, ...toggle }) {
   const attrs = { ...(toggle.attrs ?? {}) };

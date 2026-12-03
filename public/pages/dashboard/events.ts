@@ -15,7 +15,7 @@ import type { OverviewData, OverviewEvent } from './state.ts';
  * `new Date()` dieselben Ziffern zurueckgibt.
  *
  * `zonedDateKey` ist dieselbe Antwort, die der Kalender gibt (`localDate` in
- * pages/calendar.js): Wanduhrzeit wird gelesen, ein Zeitpunkt in die
+ * pages/calendar/): Wanduhrzeit wird gelesen, ein Zeitpunkt in die
  * Anzeigezone umgerechnet, ohne gesetzte Zone bleibt es beim Browser. */
 export function eventOccurrenceDateKey(event: OverviewEvent | null | undefined) {
   const value = String(event?.start_datetime || '');

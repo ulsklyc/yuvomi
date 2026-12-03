@@ -834,12 +834,14 @@ function syntaxHits(source) {
 }
 
 // Jedes Skript der App: Module, klassische Skripte und der Service Worker.
+// TypeScript modules count too: type stripping keeps their syntax as written, so a folder
+// page (pages/calendar/, pages/dashboard/) reaches the browser with the same constructs.
 // Vendor-Code ist fremd und steht fuer sich (PDF.js braucht mehr, das steht in
 // docs/installation.md); lucide.min.js ebenso.
 function appScripts() {
   return readdirSync(PUBLIC, { recursive: true })
     .map((entry) => String(entry).split('\\').join('/'))
-    .filter((entry) => /\.m?js$/.test(entry) && !entry.startsWith('vendor/') && entry !== 'lucide.min.js')
+    .filter((entry) => /\.(m?js|ts)$/.test(entry) && !entry.endsWith('.d.ts') && !entry.startsWith('vendor/') && entry !== 'lucide.min.js')
     .sort()
     .map((entry) => `public/${entry}`);
 }
@@ -870,7 +872,7 @@ test('jeder Eintrag der Syntax-Verbotsliste ist neuer als die dokumentierte Mind
 test('kein Modul der App traegt Syntax, die neuer ist als die Mindestversion (#1369)', () => {
   const files = appScripts();
   // Reichweiten-Nachweis: Start, Seiten, Einstellungen und der Service Worker.
-  for (const must of ['public/router.js', 'public/pages/calendar.js', 'public/settings/shell.js', 'public/sw.js']) {
+  for (const must of ['public/router.js', 'public/pages/tasks.js', 'public/pages/calendar/index.ts', 'public/pages/dashboard/index.ts', 'public/settings/shell.js', 'public/sw.js']) {
     assert.ok(files.includes(must), `Reichweiten-Nachweis: ${must} fehlt in der Dateiliste`);
   }
   assert.ok(files.length >= 150, `Reichweiten-Nachweis: nur ${files.length} Skripte gefunden`);

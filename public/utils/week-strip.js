@@ -16,7 +16,7 @@
  * in pages/dashboard.js bis zu diesem Streifen hatte.
  *
  * DIE REGELN FUER „WELCHE TAGE BELEGT EIN TERMIN" SIND DIE DES KALENDERS
- * (pages/calendar.js: eventEndDate, isAllDayLike, spansFullDayOrLonger), hier
+ * (pages/calendar/filters-model.ts: eventEndDate, isAllDayLike, spansFullDayOrLonger), hier
  * nachgebaut statt importiert, weil jene Datei eine ganze Seite ist. Wer dort
  * eine Regel aendert, prueft sie hier:
  *   - ganztaegig speichert sein Ende INKLUSIV (Reise 07.-09.09. endet

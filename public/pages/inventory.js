@@ -1773,7 +1773,7 @@ function updateTrackedDateRowCountdown(row) {
 }
 
 /** Verdrahtet Hinzufuegen/Entfernen der Fristen-Zeilen, gleiches Muster wie
- *  public/pages/calendar.js#wireReminderRows (Mehrfach-Erinnerungen). */
+ *  public/pages/calendar/reminders.ts#wireReminderRows (Mehrfach-Erinnerungen). */
 function wireTrackedDateRows(panel) {
   const rowsEl = panel.querySelector('#inv-tracked-dates-rows');
   const addBtn = panel.querySelector('#inv-tracked-dates-add');

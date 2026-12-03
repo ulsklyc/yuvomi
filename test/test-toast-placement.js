@@ -307,7 +307,7 @@ const DIALOG_REGISTRY = {
   'public/pages/budget.js': [{ bars: ['budget-inline-modal__header', 'budget-inline-modal__footer'] }],
   // Das eigene Filter-Popover des Kalenders ist seit D2 (Critique 2026-10-16)
   // weg: der Kalender oeffnet das geteilte Filterblatt (utils/filter-sheet.js).
-  'public/pages/calendar.js': [{ panel: ['modal-panel__header'] }],
+  'public/pages/calendar/icon-picker.ts': [{ panel: ['modal-panel__header'] }],
   'public/pages/dashboard/onboarding.ts': [{ bars: ['onboarding-actions'] }],
   'public/pages/documents.js': [{ bars: ['dms-preview__header', 'dms-preview__actions'] }],
   'public/pages/inventory.js': [{ bars: ['inventory-booking-picker__header', 'inventory-booking-picker__nav', 'inventory-booking-picker__role-footer'] }],

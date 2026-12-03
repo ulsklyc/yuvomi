@@ -546,7 +546,7 @@ const FRONTEND_CALLS = [
   ['tasks.js load', 'GET', '/api/v1/reminders', '/', { query: { entity_type: 'task', entity_id: '12' } }],
   ['tasks.js save', 'POST', '/api/v1/reminders', '/', { body: { entity_type: 'task', entity_id: 12, remind_at: '2099-01-01T08:00:00' } }],
   ['tasks.js remove', 'DELETE', '/api/v1/reminders', '/', { query: { entity_type: 'task', entity_id: '12' } }],
-  // public/pages/calendar.js: load, save the set (naive UTC, at most five), remove
+  // public/pages/calendar/: load, save the set (naive UTC, at most five), remove
   ['calendar.js load', 'GET', '/api/v1/reminders', '/all', { query: { entity_type: 'event', entity_id: '7' } }],
   ['calendar.js save', 'PUT', '/api/v1/reminders', '/', { query: { entity_type: 'event', entity_id: '7' }, body: { remind_ats: ['2099-01-01T07:45:00', '2099-01-01T07:00:00'] } }],
   ['calendar.js remove', 'DELETE', '/api/v1/reminders', '/', { query: { entity_type: 'event', entity_id: '7' } }],

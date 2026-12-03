@@ -287,7 +287,7 @@ test('Eine leere oder unbekannte Auswahl leert die Uebersicht nicht', async () =
 
 // --------------------------------------------------------------------------
 // Termine: „nur meine" heisst zugewiesen an mich - dieselbe Auslegung wie im
-// Kalendermodul (`belongsToMe` in public/pages/calendar.js).
+// Kalendermodul (`belongsToMe` in public/pages/calendar/filters-model.ts).
 // --------------------------------------------------------------------------
 const BOB = db.prepare(`
   INSERT INTO users (username, display_name, password_hash, avatar_color, role)

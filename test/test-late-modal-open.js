@@ -42,7 +42,7 @@ globalThis.window.matchMedia = globalThis.window.matchMedia
 
 const { openTransferDialog } = await import('../public/components/budget-transfer-dialog.js');
 const { __test: birthdays } = await import('../public/pages/birthdays.js');
-const { __test: calendar } = await import('../public/pages/calendar.js');
+const { __test: calendar } = await import('../public/pages/calendar/index.ts');
 const { __test: contacts } = await import('../public/pages/contacts.js');
 const { __test: inventory } = await import('../public/pages/inventory.js');
 const { __test: pantry } = await import('../public/pages/pantry.js');

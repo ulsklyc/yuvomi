@@ -17,6 +17,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { register } from 'node:module';
+import { existsSync } from 'node:fs';
+import { pageSource } from './page-files.js';
 import { elementOf, parseHtml, px, select, sheet, token } from './css-cascade.js';
 import { asAdmin, walkTour, withStage } from './overview-harness/index.js';
 import { drawnOverview, layoutAcrossRebuild, overviewCarrierMarkup, refreshSlices, visitOverview } from './dashboard-clarity-fixtures.js';
@@ -2009,6 +2011,14 @@ async function withNewTargets(fn) {
   }
 }
 
+/**
+ * The page of a top-level route: `pages/<modul>.js`, or the folder page's `pages/<modul>/index.ts`.
+ * @param {string} route
+ */
+function pageFile(route) {
+  return existsSync(new URL(`../public/pages${route}/index.ts`, import.meta.url)) ? `/pages${route}/index.ts` : `/pages${route}.js`;
+}
+
 test('DW-P1-1: jedes "+ Neu"-Ziel nennt eine Id, die seine Zielseite traegt', async () => {
   const { readFileSync } = await import('node:fs');
   const targets = __test.FAB_NEW_BTN;
@@ -2024,10 +2034,11 @@ test('DW-P1-1: jedes "+ Neu"-Ziel nennt eine Id, die seine Zielseite traegt', as
   // es eins hat (NEW_SHEETS, naechster Fall).
   for (const [route, id] of Object.entries(targets)) {
     assert.match(id, /^[a-z][\w-]*$/, `${route}: "${id}" ist eine Id fuer findPageFab(), kein Selektor`);
-    const page = `/pages${route}.js`;
+    // A folder page (pages/calendar/) is opened through its index.ts and read as a whole.
+    const page = pageFile(route);
     const sheet = __test.NEW_SHEETS[route];
     if (sheet) assert.ok(String(sheet).includes(`'${page}'`), `${route}: das Blatt laedt eine andere Seite als ${page}`);
-    const src = readFileSync(new URL(`../public${page}`, import.meta.url), 'utf8');
+    const src = page.endsWith('/index.ts') ? pageSource(route.slice(1)) : readFileSync(new URL(`../public${page}`, import.meta.url), 'utf8');
     assert.ok(src.includes(`id="${id}"`), `${route}: ${page} traegt keinen Knopf mit id="${id}" - "+ Neu" oeffnet dort nichts`);
   }
 });
@@ -2039,7 +2050,7 @@ test('Router (falls mit router.js): jedes "+ Neu"-Ziel oeffnet die Seite pages/<
   const router = readFileSync(new URL('../public/router.js', import.meta.url), 'utf8');
   for (const route of Object.keys(__test.FAB_NEW_BTN)) {
     const page = new RegExp(`\\{ path: '${route}',\\s*page: '([^']+)'`).exec(router)?.[1];
-    assert.equal(page, `/pages${route}.js`, `${route}: die Routentabelle legt das Ziel auf ${page}`);
+    assert.equal(page, pageFile(route), `${route}: die Routentabelle legt das Ziel auf ${page}`);
   }
 });
 

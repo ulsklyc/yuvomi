@@ -24,7 +24,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { getSupportedLocales } from '../public/i18n.js';
-import { pageSourceFiles } from './page-files.js';
+import { pageSourceFiles, pageSource } from './page-files.js';
 
 const {
   parseRRule, buildRRule, describeRRule, renderRRuleFields, getRRuleValues,
@@ -654,14 +654,14 @@ test('jeder Aufrufer des Wiederholungsformulars beantwortet die Expansionsfrage 
   }
 
   // Und die eine Antwort, die aus der Sache folgt: der Kalender expandiert.
-  const kal = aufrufe.find((a) => a.datei === 'calendar.js');
+  const kal = aufrufe.find((a) => a.datei === 'calendar/event-form.ts');
   assert.ok(kal, 'calendar.js bindet das Formular ein');
   assert.match(kal.text, /expandsFromStart\s*:\s*true/,
     'der Kalender expandiert die Serie ueber expandRecurringEvents und zeigt den ersten Monatsletzten');
   assert.match(kal.text, /\bstartDate\s*(?::|[,}])/,
     'das Startdatum muss als expliziter Wert aus dem Kalender kommen, nicht aus einem DOM-Selektor im Widget');
 
-  const kalenderQuelle = readFileSync(new URL('../public/pages/calendar.js', import.meta.url), 'utf8');
+  const kalenderQuelle = pageSource('calendar');
   const bindStart = kalenderQuelle.indexOf("bindRRuleEvents(panel, 'event', {");
   const bindEnd = kalenderQuelle.indexOf('});', bindStart);
   const bindCall = kalenderQuelle.slice(bindStart, bindEnd + 3);
@@ -815,8 +815,7 @@ test('ohne Startdatum wird kein Tag erfunden (#1607)', () => {
 });
 
 test('der Kalender meldet JEDE Startaenderung an die Wochentags-Vorauswahl (#1607)', async () => {
-  const { readFileSync } = await import('node:fs');
-  const quelle = readFileSync(new URL('../public/pages/calendar.js', import.meta.url), 'utf8');
+  const quelle = pageSource('calendar');
   for (const feld of ['#modal-start-date', '#modal-allday-start']) {
     // assert.ok statt assert.match: ein Fehlschlag druckte sonst die ganze Datei.
     assert.ok(quelle.includes(`'${feld}')?.addEventListener('change', recurrenceBinding.refreshStartDate)`),
@@ -860,7 +859,7 @@ test('seriesEndsBeforeStart erkennt ein Ende vor dem Starttag, nicht am Starttag
 
 test('das Formular des Kalenders meldet ein Serienende vor dem Start am Ende-Feld (#1607)', async () => {
   const { readFileSync, readdirSync } = await import('node:fs');
-  const quelle = readFileSync(new URL('../public/pages/calendar.js', import.meta.url), 'utf8');
+  const quelle = pageSource('calendar');
   const von = quelle.indexOf('async function saveEvent(');
   const save = quelle.slice(von, quelle.indexOf('\nasync function ', von + 10));
   const pruefung = save.indexOf('seriesEndConflict(');

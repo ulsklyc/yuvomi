@@ -10,7 +10,7 @@
  *          order of server/index.js (express.json, defaultEmptyBody, the
  *          dashboard, the calendar, the central error handler;
  *          test/calendar-app.js):
- *            - THE OWN CALLERS: the requests public/pages/calendar.js,
+ *            - THE OWN CALLERS: the requests public/pages/calendar/,
  *              settings/pages/personal-calendar-subscriptions.js and
  *              personal-feeds.js send pass - booleans for the switches,
  *              numbers for ids, `null` where the event form clears a field;
@@ -162,7 +162,7 @@ function assertRefused(res, path, label) {
   assert.ok(res.body.fields.some((/** @type {any} */ f) => f.path === path), `${label}: ${JSON.stringify(res.body.fields)}`);
 }
 
-// The body the event form sends (public/pages/calendar.js, saveEvent).
+// The body the event form sends (public/pages/calendar/event-save.ts, saveEvent).
 const UI_EVENT = {
   title: 'Zahnarzt', description: null, start_datetime: '2035-05-01T09:00', end_datetime: '2035-05-01T10:00',
   all_day: false, location: null, color: null, icon: 'calendar', assigned_to: [MEM],

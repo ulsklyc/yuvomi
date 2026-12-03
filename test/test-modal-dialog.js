@@ -30,6 +30,7 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { pageSource } from './page-files.js';
 
 function makeNode(name, { tag = 'DIV' } = {}) {
   const listeners = [];
@@ -557,7 +558,7 @@ test('die FAB-Blaetter der Module oeffnen gestuft', async () => {
     ['health', 'openPeriodModal', /staged:\s*!isEdit/],
   ];
   for (const [file, fn, expected] of callers) {
-    const src = readFileSync(new URL(`../public/pages/${file}.js`, import.meta.url), 'utf8');
+    const src = file === 'calendar' ? pageSource('calendar') : readFileSync(new URL(`../public/pages/${file}.js`, import.meta.url), 'utf8');
     const start = src.search(new RegExp(`(?:^|\\n)(?:export )?(?:async )?function ${fn}\\(`));
     assert.ok(start >= 0, `${file}.js: ${fn} fehlt`);
     const next = src.slice(start + 1).search(/\n(?:export )?(?:async )?function /);

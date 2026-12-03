@@ -114,7 +114,7 @@ app.use((req, _res, next) => {
   req.authRole = actor.role;
   // cookieSession: a session sent along with an API token - requireAuth then
   // takes authUserId/authRole from the token, req.session stays the session.
-  req.session = actor.cookieSession ?? { userId: actor.id, role: actor.role };
+  req.session = /** @type {{ cookieSession?: { userId: number; role: string } }} */ (actor).cookieSession ?? { userId: actor.id, role: actor.role };
   next();
 });
 app.use(express.json());
@@ -127,7 +127,7 @@ const server = app.listen(0, '127.0.0.1');
 const baseUrl = await new Promise((resolveServer) => server.on('listening', () => resolveServer(`http://127.0.0.1:${server.address().port}/api/v1/schedule`)));
 test.after(() => server.close());
 
-async function call(method, path, { as = ALICE, body } = {}) {
+async function call(method, path, { as = ALICE, body } = /** @type {{ as?: typeof ALICE, body?: unknown }} */ ({})) {
   actor = as;
   const headers = body === undefined ? {} : { 'Content-Type': 'application/json' };
   const response = await fetch(`${baseUrl}${path}`, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) });
@@ -1124,7 +1124,7 @@ test('#1775: ein entferntes eigenes Feld kehrt in die Auswahl des Schichtart-Dia
     };
     const rows = [];
     const container = {
-      inserted: [],
+      inserted: /** @type {string[]} */ ([]),
       get children() { return rows.length ? rows : this.inserted.filter((html) => html.includes('u-meta')); },
       get lastElementChild() { return rows.at(-1) ?? null; },
       querySelector: () => null,
@@ -1434,7 +1434,7 @@ test('R22 D6: die Uebersicht baut Kopf, Achse und Jetzt-Linie aus dem geteilten 
   }
   const src = readFileSync(new URL('../public/pages/schedule.js', import.meta.url), 'utf8');
   assert.match(src, /import \{[^}]*timeGridDayHeadHtml[^}]*\} from '\/utils\/time-grid\.js'/, 'der Kopf kommt aus dem Zeitraster');
-  const calendar = readFileSync(new URL('../public/pages/calendar.js', import.meta.url), 'utf8');
+  const calendar = pageSource('calendar');
   assert.match(calendar, /import \{[^}]*timeGridDayHeadHtml[^}]*\} from '\/utils\/time-grid\.js'/, 'derselbe Kopf im Kalender');
   for (const sheet of ['calendar.css', 'schedule.css']) {
     const css = readFileSync(new URL(`../public/styles/${sheet}`, import.meta.url), 'utf8');
@@ -1453,7 +1453,7 @@ test('R22 D6: das Raster steht beim Oeffnen auf der laufenden Stunde, der Morgen
   const align = src.slice(src.indexOf('function alignOverviewToNow()'), src.indexOf('function openOverviewPeople()'));
   // R24 S7b: DERSELBE Weg wie die Kalender-Woche, im eigenen Port.
   assert.match(align, /scrollGridToNow\(port, grid, \{ hour: nowFields\(\)\.hour,/, 'geteilter Weg, gerechnet mit der Uhr des Haushalts');
-  const calendar = readFileSync(new URL('../public/pages/calendar.js', import.meta.url), 'utf8');
+  const calendar = pageSource('calendar');
   assert.match(calendar, /scrollGridToNow\(scroll, body, \{ hour: nowFields\(\)\.hour \}\)/, 'der Kalender geht denselben Weg');
   assert.doesNotMatch(calendar, /function earliestBlockHour\(/, 'keine zweite Morgenregel im Kalender');
   // R22-Sichtpruefung, im Browser gemessen (390x844): heute lag rechts
@@ -1748,7 +1748,7 @@ test('the Patterns tab folds patterns, overrides, and extras into one tab and on
 // another icon into the button instead of replacing the old one.
 function makeFakeIconButton() {
   const button = {
-    children: [],
+    children: /** @type {{ tag: string; attrs: Record<string, string> }[]} */ ([]),
     querySelectorAll(selector) {
       const wantsI = selector.includes('i[data-lucide]');
       const wantsSvg = selector.includes('svg.lucide');
@@ -1770,7 +1770,7 @@ test('setShiftIconButtonIcon replaces the previous icon even after lucide has co
   const originalWindow = globalThis.window;
   globalThis.window = {
     lucide: {
-      createIcons({ el }) {
+      createIcons(/** @type {{ el: { children: { tag: string; attrs: Record<string, string> }[] } }} */ { el }) {
         el.children = el.children.map((node) => ((node.tag === 'i' && 'data-lucide' in node.attrs)
           ? { tag: 'svg', attrs: { class: `lucide lucide-${node.attrs['data-lucide']}` } }
           : node));
@@ -1911,7 +1911,7 @@ test('the Statistics tab offers a print action that leaves nav/tabs/filters off 
 // R23 D14: Zeitbloecke sind die Vorgabe, die kompakten Chips eine bewusste Wahl;
 // die Striche im Monat haben eine Legende im Filterblatt.
 test('calendar defaults to Schedule time blocks, keeps compact strips as a choice, and keeps 24-hour shifts in their start-day strip', () => {
-  const calendarPage = readFileSync(new URL('../public/pages/calendar.js', import.meta.url), 'utf8');
+  const calendarPage = pageSource('calendar');
   assert.match(calendarPage, /scheduleDisplay: 'blocks'/);
   assert.match(calendarPage, /state\.scheduleDisplay = localStorage\.getItem\(SCHEDULE_DISPLAY_KEY\) === 'compact' \? 'compact' : 'blocks';/, 'nur wer Chips gewaehlt hat, behaelt sie');
   assert.match(calendarPage, /t\('schedule\.fullBlocksHint'\)\}<\/p>` \+ scheduleLegendHtml\(\)/, 'die Legende steht im Filterblatt beim Anzeigeschalter');
@@ -1919,7 +1919,7 @@ test('calendar defaults to Schedule time blocks, keeps compact strips as a choic
   assert.match(legend, /class="month-day__shift"/, 'derselbe Strich wie am Tageskopf');
   assert.match(legend, /passesPersonFilters\(scheduleAsAssignable\(entry\)\)/, 'nur was die Personenwahl zeigt');
   assert.match(calendarPage, /schedule-entry__start/);
-  assert.match(calendarPage, /function scheduleIsFullDayShift\(entry\)/);
+  assert.match(calendarPage, /function scheduleIsFullDayShift\(entry: CalendarScheduleEntry\): boolean/);
   assert.match(calendarPage, /scheduleHasTimes\(entry\) && !scheduleIsFullDayShift\(entry\)/);
   assert.match(calendarPage, /!scheduleHasTimes\(entry\) \|\| scheduleIsFullDayShift\(entry\)/);
 });
@@ -3440,7 +3440,7 @@ test('R19: ein Ladefehler (429) bleibt in der Seite - Ladefehler mit Wiederholen
   globalThis.__apiStub = {
     get: async () => {
       calls += 1;
-      const err = new Error('Too many requests');
+      const err = /** @type {Error & { status?: number }} */ (new Error('Too many requests'));
       err.status = 429;
       throw err;
     },
@@ -3605,7 +3605,7 @@ test('#1997: Erfolg nach Dialogwechsel - jeder Speichern-Weg schliesst nur mit d
     querySelectorAll: () => [], addEventListener() {},
   });
   const field = (name, value) => rangeFieldStub(name, value);
-  const form = (kind, fields, extra = {}) => rangeFormStub(fields, {
+  const form = (kind, fields, extra = /** @type {{ dataset?: Record<string, string> }} */ ({})) => rangeFormStub(fields, {
     dataset: { form: kind, ...(extra.dataset ?? {}) },
     elements: { reminder_enabled: { checked: false }, is_active: { checked: true } },
   });
@@ -3739,8 +3739,8 @@ test('R22 D5: das Kuerzel doppelt den Namen nicht, und kein Ort schreibt das Eti
     Object.assign(st, before);
     __test.setOwnerContext({});
   }
-  for (const file of ['pages/schedule.js', 'pages/calendar.js', 'pages/dashboard/', 'utils/today-sheet.js']) {
-    const src = file === 'pages/dashboard/' ? pageSource('dashboard') : readFileSync(new URL(`../public/${file}`, import.meta.url), 'utf8');
+  for (const file of ['pages/schedule.js', 'pages/calendar/', 'pages/dashboard/', 'utils/today-sheet.js']) {
+    const src = file === 'pages/dashboard/' ? pageSource('dashboard') : file === 'pages/calendar/' ? pageSource('calendar') : readFileSync(new URL(`../public/${file}`, import.meta.url), 'utf8');
     assert.doesNotMatch(src, /short_code\}? ?(?:\+ ' · ' \+|· \$\{)/, `${file}: das Etikett kommt aus shiftTypeLabel()`);
   }
 });
@@ -3824,7 +3824,7 @@ test('R24 S12: Extra ohne Schichttyp meldet sich beim Absenden am Hinweis, statt
   assert.match(src, /if \(reportFieldErrors\(constraintErrors\(form\)\)\) return;\s*if \(reportMissingShiftTypes\(form\)\) return;/,
     'saveCreatedSchedule fragt vor dem Senden');
   const typesBefore = __test.scheduleState().types;
-  const attrs = {};
+  const attrs = /** @type {Record<string, string>} */ ({});
   const classes = new Set();
   let focused = false;
   const hint = {

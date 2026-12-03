@@ -52,6 +52,19 @@ function walkJsFiles(dir) {
   });
 }
 
+/**
+ * The `.js` files of one directory; under pages/ also each folder page by its former file name
+ * (`calendar.js`), which read() reads as the whole page. A guard that lists the directory flat
+ * lost a page the moment it was cut into a folder (phase 4, C).
+ * @param {string} dir
+ * @param {URL} basis
+ */
+function flatJsWithFolderPages(dir, basis) {
+  const names = readdirSync(basis).filter((f) => f.endsWith('.js'));
+  if (!/\/public\/pages\/?$/.test(dir)) return names;
+  return [...names, ...pageEntries().filter((e) => e.includes('/')).map((e) => `${e.split('/')[0]}.js`)];
+}
+
 function walkFrontendFiles(dir) {
   const entries = readdirSync(new URL(dir, import.meta.url), { withFileTypes: true });
   return entries.flatMap((entry) => {
@@ -288,7 +301,6 @@ const LATE_MODAL_BESTAND = {
     'pages/birthdays.js': 0,
     'pages/budget-plans.js': 0,
     'pages/budget.js': 0,
-    'pages/calendar.js': 0,
     'pages/contacts.js': 0,
     'pages/health.js': 0,
     'pages/housekeeping.js': 0,
@@ -312,7 +324,6 @@ const LATE_MODAL_BESTAND = {
     'components/budget-transfer-dialog.js': 0,
     'components/quick-links-manager.ts': 0,
     'pages/birthdays.js': 0,
-    'pages/calendar.js': 0,
     'pages/contacts.js': 0,
     'pages/inventory.js': 0,
     'pages/pantry.js': 0,
@@ -411,6 +422,15 @@ test('der Spaet-Dialog-Scanner erkennt das Muster, das er zaehlt', () => {
   assert.deepEqual(zaehle('async function s() { if (x) { await api.get(1); } openModal({}); }'), ['open/await/offen']);
   assert.deepEqual(zaehle(`async function s() { const d = captureModalContext(); const r = await api.get(1);
     if (!isModalContextCurrent(d)) return; openModal({ content: r }); }`), ['open/await/geschuetzt']);
+  // The open wish of the dialog handle (beginModalOpen(), Phase 3 E4) guards the same way: its
+  // signal falls with a newer wish, any dialog that opens meanwhile and the page. Only a name
+  // bound to beginModalOpen() counts; another signal (the page, a request) sees the page, not the dialog.
+  assert.deepEqual(zaehle(`async function s() { const wish = beginModalOpen(); await load();
+    if (wish.aborted) return; openModal({}); }`), ['open/await/geschuetzt']);
+  assert.deepEqual(zaehle(`async function s(signal) { const wish = beginModalOpen(); await load();
+    if (signal.aborted) return; openModal({}); }`), ['open/await/offen']);
+  assert.deepEqual(zaehle(`async function s() { const wish = beginModalOpen(); if (wish.aborted) return;
+    await load(); openModal({}); }`), ['open/await/offen']);
   assert.deepEqual(zaehle('async function s() { await api.get(1); openModal({ onSave() { const context = 1; } }); }'), ['open/await/offen'],
     'ein `context` in den Optionen des Oeffnens ist kein Schutz');
   // Ein await, das nie zum Aufruf fuehrt: der Block davor endet mit return.
@@ -559,8 +579,16 @@ test('kein __test-Export listet denselben Namen zweimal', () => {
   for (const file of walkJsFiles('../public/')) {
     const block = read(file).match(/export const __test = \{([\s\S]*?)\n\};/);
     if (!block) continue;
-    const ohneKommentar = withoutCommentsKeepingLines(block[1]);
-    const namen = [...ohneKommentar.matchAll(/(?:^|,)\s*([A-Za-z_$][\w$]*)\s*(?=[,:}\n])/g)].map((m) => m[1]);
+    const ohneKommentar = withoutCommentsKeepingLines(block[1], { blankLiterals: true });
+    // Nur die oberste Ebene des Objekts: Parameter (auch typisierte, `data: T`) und
+    // Objekte in Methodenkoerpern sind keine Schluessel von __test.
+    let tiefe = 0;
+    const oben = [...ohneKommentar].map((c) => {
+      if ('({['.includes(c)) { tiefe += 1; return tiefe === 1 ? c : ' '; }
+      if (')}]'.includes(c)) { tiefe -= 1; return tiefe === 0 ? c : ' '; }
+      return tiefe === 0 || c === '\n' ? c : ' ';
+    }).join('');
+    const namen = [...oben.matchAll(/(?:^|,)\s*([A-Za-z_$][\w$]*)\s*(?=[,:}\n(])/g)].map((m) => m[1]);
     const zaehler = new Map();
     for (const name of namen) zaehler.set(name, (zaehler.get(name) ?? 0) + 1);
     for (const [name, anzahl] of zaehler) {
@@ -2759,7 +2787,8 @@ test('wer an der Frische haengt UND offline gecacht wird, liest ueber getWithSou
   assert.ok(whitelist, 'API_CACHE_WHITELIST in sw.js nicht gefunden - der Guard liest ins Leere');
   const cached = [...whitelist.matchAll(/'([^']+)'/g)].map((m) => m[1]);
 
-  const seiten = pageSourceFiles();
+  // A folder page (pages/calendar/) counts as one page under its former name, read as a whole.
+  const seiten = [...new Set(pageSourceFiles().map((f) => (f.includes('/') ? `${f.split('/')[0]}.js` : f)))];
 
   const verletzt = [];
   const ungeprueft = [];
@@ -3803,7 +3832,7 @@ test('Fokusringe lesen die Tokens aus tokens.css §7b', () => {
 test('kein Ladefehler wird nur in einen Toast gelegt', () => {
   const offenders = [];
   for (const file of walkFrontendFiles('../public/')) {
-    if (!file.endsWith('.js') || file.startsWith('../public/vendor/')) continue;
+    if (!/\.(js|ts)$/.test(file) || file.startsWith('../public/vendor/')) continue;
     const src = withoutBlockComments(read(file));
     for (const [name, body] of topLevelFunctions(src)) {
       const block = body.slice(body.search(/\bcatch\s*[({]/));
@@ -4569,7 +4598,14 @@ test('wer seinen eigenen Scrollport mitbringt, markiert ihn', () => {
     + `gefunden: ${eigenerPort.join(', ')}`);
 
   // 2. Und jede von ihnen vergibt die Rolle in der Datei, die sie rendert.
-  const seiten = walkJsFiles('../public/pages/').map((f) => ({ f, src: read(f) }));
+  // A folder page (pages/<module>/) renders its root in one part and its scrollports in
+  // others: it counts as one page, read as a whole (pageSource).
+  const seiten = [...new Map(walkJsFiles('../public/pages/').map((f) => {
+    const folder = /^\.\.\/public\/pages\/([\w-]+)\//.exec(f);
+    return folder
+      ? [folder[1], { f: `../public/pages/${folder[1]}/`, src: pageSource(folder[1]) }]
+      : [f, { f, src: read(f) }];
+  })).values()];
   for (const root of new Set(eigenerPort)) {
     const traeger = seiten.filter(({ src }) => src.includes(root));
     assert.ok(traeger.length > 0, `kein public/pages/*.js rendert ${root}`);
@@ -14518,7 +14554,9 @@ test('ob ein Seitentitel ueber einer Leiste steht, entscheidet der module:-Wert 
     const file = importedFrom.get(symbol);
     if (!page || !file) continue;
     let source;
-    try { source = read(`../public${file}`); } catch { continue; }
+    // A folder page (`/pages/x/index.ts`) is read as a whole, under its former name.
+    const folder = /^\/pages\/([\w-]+)\/index\.ts$/.exec(file);
+    try { source = read(folder ? `../public/pages/${folder[1]}.js` : `../public${file}`); } catch { continue; }
     const declaration = source.slice(source.indexOf(`export const ${symbol}`));
     const body = declaration.slice(0, declaration.indexOf('\n]'));
     const paths = [...body.matchAll(/path:\s*'([^']+)'/g)].map((p) => p[1]);
@@ -19787,7 +19825,7 @@ function rendererIn(lines) {
       // der alles fuer einen Renderer haelt, sagt nichts mehr aus.
       if (/\breturn\s+`/.test(text)) continue;
       if (RENDER_DIREKT.test(text)
-        || [...namen].some((r) => new RegExp(`\\b${r}\\s*\\(`).test(text))) {
+        || [...namen].some((r) => new RegExp(`\\b${r}!?\\s*\\(`).test(text))) {
         namen.add(name);
         gewachsen = true;
       }
@@ -19835,11 +19873,12 @@ const AWAIT_RUECKRUF = /\bawait\s+(\w+\.)*(on[A-Z]\w*|opts\.\w+)\s*\??\.?\(/;
 function istNeuaufbau(zeile, wrapper) {
   if (RENDER_DIREKT.test(zeile)) return true;
   if (AWAIT_RUECKRUF.test(zeile)) return true;
-  for (const w of wrapper) if (new RegExp(`\\b${w}\\s*\\(`).test(zeile)) return true;
+  for (const w of wrapper) if (new RegExp(`\\b${w}!?\\s*\\(`).test(zeile)) return true;
   return false;
 }
 
-const RENDER_DIREKT = /\b(render[A-Z]\w*|update[A-Z]\w*List)\s*\(/;
+// `!?`: a typed page calls a hook it installs later as `calHooks.renderView!()`.
+const RENDER_DIREKT = /\b(render[A-Z]\w*|update[A-Z]\w*List)!?\s*\(/;
 
 /**
  * Die Zeilen vom Anker bis zum Ende seines Blocks.
@@ -19985,7 +20024,7 @@ test('jede Seite, die nach einem await neu rendert, zieht den Fokus nach', () =>
   const fehlend = [];
   for (const dir of dirs) {
     const basis = new URL(`${dir}/`, import.meta.url);
-    for (const datei of readdirSync(basis).filter((f) => f.endsWith('.js'))) {
+    for (const datei of flatJsWithFolderPages(dir, basis)) {
       // Neutralisieren, sonst zaehlt ein auskommentierter Aufruf als vorhanden.
       const lines = withoutCommentsKeepingLines(read(`${dir}/${datei}`)).split('\n');
       fehlend.push(...fokusLuecken(datei, lines));
@@ -20151,7 +20190,7 @@ test('ein Handler, der bei offenem Dialog asynchron rendert, zieht den Fokus nac
   const fehlend = [];
   for (const dir of ['../public/pages', '../public/components', '../public/settings/pages']) {
     const basis = new URL(`${dir}/`, import.meta.url);
-    for (const datei of readdirSync(basis).filter((f) => f.endsWith('.js'))) {
+    for (const datei of flatJsWithFolderPages(dir, basis)) {
       const lines = withoutCommentsKeepingLines(read(`${dir}/${datei}`)).split('\n');
       const wrapper = rendererIn(lines);
       const starts = [];
@@ -20218,7 +20257,7 @@ test('refocusAfterRender steht nach dem LETZTEN Neuaufbau im Block', () => {
   const zuFrueh = [];
   for (const dir of ['../public/pages', '../public/components', '../public/settings/pages']) {
     const basis = new URL(`${dir}/`, import.meta.url);
-    for (const datei of readdirSync(basis).filter((f) => f.endsWith('.js'))) {
+    for (const datei of flatJsWithFolderPages(dir, basis)) {
       const lines = withoutCommentsKeepingLines(read(`${dir}/${datei}`)).split('\n');
       const wrapper = rendererIn(lines);
       lines.forEach((zeile, i) => {
@@ -20263,7 +20302,7 @@ test('jede exportierte close-Fassade steht in SCHLIESS_FASSADEN', () => {
   const fehlend = [];
   for (const dir of ['../public/components', '../public/utils']) {
     const basis = new URL(`${dir}/`, import.meta.url);
-    for (const datei of readdirSync(basis).filter((f) => f.endsWith('.js'))) {
+    for (const datei of flatJsWithFolderPages(dir, basis)) {
       const lines = withoutCommentsKeepingLines(read(`${dir}/${datei}`)).split('\n');
       const grenzen = [];
       lines.forEach((l, i) => { if (/^(?:export )?(?:async )?function [A-Za-z_]/.test(l)) grenzen.push(i); });
@@ -20304,7 +20343,7 @@ test('kein refocusAfterRender ohne ein Schliessen, auf das es sich beziehen kann
   const tot = [];
   for (const dir of ['../public/pages', '../public/components', '../public/settings/pages']) {
     const basis = new URL(`${dir}/`, import.meta.url);
-    for (const datei of readdirSync(basis).filter((f) => f.endsWith('.js'))) {
+    for (const datei of flatJsWithFolderPages(dir, basis)) {
       const lines = withoutCommentsKeepingLines(read(`${dir}/${datei}`)).split('\n');
       const schliesst = schliessNamen(lines);
       const grenzen = [];
@@ -20569,7 +20608,7 @@ test('wer refocusAfterRender importiert, ruft es auch', () => {
   const tot = [];
   for (const dir of ['../public/pages', '../public/components', '../public/settings/pages']) {
     const basis = new URL(`${dir}/`, import.meta.url);
-    for (const datei of readdirSync(basis).filter((f) => f.endsWith('.js'))) {
+    for (const datei of flatJsWithFolderPages(dir, basis)) {
       const src = withoutCommentsKeepingLines(read(`${dir}/${datei}`));
       const importiert = /import\s*\{[^}]*\brefocusAfterRender\b[^}]*\}\s*from\s*'\/components\/modal\.js'/.test(src);
       if (!importiert) continue;
@@ -21677,7 +21716,7 @@ test('R17 E6: die Zwei-Felder-Zeile steht einmal in layout.css, kein Modulblatt 
 // Liste darf nur schrumpfen.
 const ALIAS_PENDING = new Set([
   '../public/pages/tasks.js', '../public/pages/documents.js',
-  '../public/pages/rewards.js', '../public/pages/calendar.js', '../public/pages/setup.js',
+  '../public/pages/rewards.js', '../public/pages/calendar/event-form.ts', '../public/pages/setup.js',
   '../public/pages/join.js', '../public/pages/login.js', '../public/pages/reset-password.js',
   '../public/pages/forgot-password.js', '../public/components/user-multi-select.js',
   '../public/components/tag-manager.js',
@@ -23041,7 +23080,7 @@ test('R20: ein leerer Tag gibt den Fokus an seinen Hinweis, nicht an den Reiter'
   const cal = read('../public/pages/calendar.js');
   assert.match(cal, /class="day-view__empty-hint" id="day-empty-hint" tabindex="-1"/, 'der Hinweis kann den Fokus nehmen');
   const fn = cal.slice(cal.indexOf('function focusFirstDayEntry('), cal.indexOf('function focusFirstDayEntry(') + 400);
-  assert.match(fn, /\?\? body\?\.querySelector\('#day-empty-hint'\)/, 'ohne Eintrag der Hinweis');
+  assert.match(fn, /\?\? body\?\.querySelector<HTMLElement>\('#day-empty-hint'\)/, 'ohne Eintrag der Hinweis');
   assert.ok(fn.indexOf('#day-empty-hint') < fn.indexOf('#cal-view-tab-day'), 'der Reiter ist nur noch der letzte Rueckfall');
 });
 
