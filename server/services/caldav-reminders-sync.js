@@ -14,7 +14,7 @@ const log = createLogger('CalDAV-Reminders');
 import * as db from '../db.js';
 import { withTx } from '../db/tx.ts';
 import { parseVTODO } from './ics-parser.js';
-import { createCalDAVClient, supportsComponent, writableColumn, writableFromColumn, collectionUrlOf } from '../utils/caldav-client.js';
+import { createCalDAVClient, supportsComponent, writableColumn, writableFromColumn, collectionUrlOf, sameDavPath } from '../utils/caldav-client.js';
 import { createdHere } from './calendar-prune.js';
 import { householdTimeZone, utcToWall } from '../utils/timezone.js';
 import { setItemTags, setTags } from '../utils/task-tags.js';
@@ -686,24 +686,6 @@ function upsertShoppingItem(sel, todo, accountId, objectUrl = null) {
 const PRUNABLE_TABLES = new Set(['tasks', 'shopping_items']);
 
 /**
- * Entfernt lokal die gespiegelten VTODO-Einträge, die der Server nicht mehr liefert.
- *
- * Leer-Guard (#508): eine leere UID-Liste bedeutet **nicht** "alles löschen". Ein
- * leeres Ergebnis ist weit häufiger ein stiller Server- oder Auth-Fehler als eine
- * tatsächlich geleerte Liste, und der Preis für die falsche Annahme wäre der
- * Totalverlust aller gespiegelten Aufgaben des Accounts — samt Unteraufgaben,
- * Zuweisungen und Dokument-Verknüpfungen, die per CASCADE mitgehen. Der Preis für
- * den Guard: eine wirklich geleerte Liste behält ihre lokalen Einträge, bis sie von
- * Hand entfernt werden.
- *
- * Der Aufrufer muss zusätzlich sicherstellen, dass **jede** Liste dieses Moduls
- * erfolgreich abgerufen wurde: `tasks`/`shopping_items` tragen nur die Account-ID,
- * nicht die Listen-URL, also lässt sich ein Prune nicht auf eine einzelne Liste
- * eingrenzen.
- *
- * @returns {number} Anzahl gelöschter Einträge.
- */
-/**
  * Markiert die Zeilen dieses Kontos, deren UID ein Abruf geliefert hat, als
  * gesehen (#1839). Unabhängig vom Prune: auch ein Lauf, der wegen einer nicht
  * abgerufenen Liste nicht prunt, hat die übrigen gesehen.
@@ -723,10 +705,33 @@ export function markSeen(database, table, accountId, seenUids) {
 }
 
 /**
+ * Entfernt lokal die gespiegelten VTODO-Einträge, die der Server nicht mehr liefert.
+ *
+ * Leer-Guard (#508): eine leere UID-Liste bedeutet **nicht** "alles löschen". Ein
+ * leeres Ergebnis ist weit häufiger ein stiller Server- oder Auth-Fehler als eine
+ * tatsächlich geleerte Liste, und der Preis für die falsche Annahme wäre der
+ * Totalverlust aller gespiegelten Aufgaben des Accounts - samt Unteraufgaben,
+ * Zuweisungen und Dokument-Verknüpfungen, die per CASCADE mitgehen. Der Preis für
+ * den Guard: eine wirklich geleerte Liste behält ihre lokalen Einträge, bis sie von
+ * Hand entfernt werden.
+ *
+ * `tasks`/`shopping_items` tragen die Account-ID und die Objektadresse, nicht die
+ * Listen-URL. Mit `listUrls` grenzt der Prune über die Objektadresse auf die
+ * gelesenen Listen ein; jede davon muss dann erfolgreich abgerufen sein, sonst
+ * fehlen ihre UIDs und ihre Einträge fielen.
+ *
  * @param {string[]} [keepUids]  UIDs, die nicht fallen, ohne gesehen zu sein
  *        (ein wartender Umzug aus einer nicht abgerufenen Liste, #1700)
+ * @param {string[] | null} [listUrls]  die Listen, die dieser Lauf gelesen hat.
+ *        Gesetzt, fällt oder geht zurück auf lokal (#1839) nur eine Zeile, deren
+ *        Objekt in einer davon liegt: eine abgewählte oder verschwundene Liste
+ *        heisst "nicht mehr abgleichen", nicht "lokal leeren", auch wenn eine
+ *        andere Liste des Moduls eingeschaltet bleibt. Eine Zeile ohne
+ *        Objektadresse lässt sich keiner Liste zuordnen und bleibt im Prune wie
+ *        bisher. Ohne `listUrls` prunt die Funktion je Konto.
+ * @returns {number} Anzahl gelöschter Einträge.
  */
-export function pruneRemoved(database, table, accountId, seenUids, keepUids = []) {
+export function pruneRemoved(database, table, accountId, seenUids, keepUids = [], listUrls = null) {
   if (!PRUNABLE_TABLES.has(table)) {
     throw new Error(`pruneRemoved: refusing to prune unknown table "${table}".`);
   }
@@ -752,9 +757,17 @@ export function pruneRemoved(database, table, accountId, seenUids, keepUids = []
   markSeen(database, table, accountId, seenUids);
   const seen = new Set(uids);
   const rows = database.prepare(
-    `SELECT id, external_uid, seen_on_server FROM ${table}
+    `SELECT id, external_uid, seen_on_server${listUrls ? ', external_object_url' : ''} FROM ${table}
      WHERE external_source = 'caldav' AND external_account_id = ?`
   ).all(accountId);
+  // Auflistung und Abruf schreiben dieselbe Collection verschieden: mit oder
+  // ohne Schlussstrich, `%40` oder `@` - verglichen wird der dekodierte Pfad.
+  /** @param {string | null} objectUrl */
+  const inReadList = (objectUrl) => {
+    if (!listUrls || !objectUrl) return true;
+    const list = collectionUrlOf(objectUrl);
+    return list !== null && listUrls.some((url) => sameDavPath(url, list));
+  };
 
   // NUR WAS GESEHEN WURDE, FÄLLT (#1839), wie beim Termin (`pruneDeletedEvents`):
   // eine nie gesehene, hier angelegte Zeile geht zurück auf lokal und erneut
@@ -765,6 +778,7 @@ export function pruneRemoved(database, table, accountId, seenUids, keepUids = []
   let restored = 0;
   for (const row of rows) {
     if (seen.has(row.external_uid)) continue;
+    if (!inReadList(row.external_object_url)) continue;
     if (row.seen_on_server) {
       removed += Number(del.run(row.id).changes);
     } else if (createdHere(database, row.external_uid, kind, row.id)) {
@@ -973,9 +987,10 @@ async function syncReminderAccount(account, enabledLists, run) {
     account, createdBy,
     seenByModule: { tasks: [], shopping: [] },
     // #508: Module, bei denen mindestens eine Liste nicht abgerufen werden konnte,
-    // dürfen nicht geprunt werden. tasks/shopping_items tragen nur die Account-ID,
-    // nicht die Listen-URL - ein Prune träfe sonst auch die Einträge der Liste, die
-    // gerade nur wegen eines Server-Fehlers leer aussieht.
+    // dürfen nicht geprunt werden. Der Prune grenzt über die Objektadresse auf die
+    // eingeschalteten Listen ein, und eine nicht abgerufene steht darunter - er
+    // träfe sonst die Einträge der Liste, die gerade nur wegen eines
+    // Server-Fehlers leer aussieht.
     incompleteModules: new Set(),
     // UID → Kalenderobjekt dieses Laufs. Ausgehende Löschungen brauchen dessen
     // URL, Änderungen zusätzlich seinen Originalinhalt zum Patchen.
@@ -1323,6 +1338,18 @@ function settleTaskHierarchy({ account, taskRelations, completionTransitions }) 
 }
 
 /**
+ * Die Listen eines Moduls, die dieser Lauf gelesen hat: ein Modul, das hier
+ * prunt, hat jede eingeschaltete Liste abgerufen (sonst `incompleteModules`).
+ *
+ * @param {Array<{ target_module: string, list_url: string }>} enabledLists
+ * @param {'tasks' | 'shopping'} module
+ * @returns {string[]}
+ */
+function listUrlsOf(enabledLists, module) {
+  return enabledLists.filter((s) => s.target_module === module).map((s) => s.list_url);
+}
+
+/**
  * Prune eines Kontos: was der Server nicht mehr liefert, fällt lokal weg.
  *
  * @param {ReminderAccountState} acc
@@ -1339,7 +1366,7 @@ function pruneVanished({ account, seenByModule, incompleteModules }, enabledList
       log.warn(`Account ${account.id}: a reminder list could not be fetched, skipping task deletion.`);
       markSeen(db.get(), 'tasks', account.id, seenByModule.tasks);
     } else {
-      pruneRemoved(db.get(), 'tasks', account.id, seenByModule.tasks);
+      pruneRemoved(db.get(), 'tasks', account.id, seenByModule.tasks, [], listUrlsOf(enabledLists, 'tasks'));
     }
   }
 
@@ -1368,7 +1395,7 @@ function pruneVanished({ account, seenByModule, incompleteModules }, enabledList
         )
         : [];
       // `shielded` hält, ohne als gesehen zu gelten (#1839).
-      pruneRemoved(db.get(), 'shopping_items', account.id, seenByModule.shopping, shielded);
+      pruneRemoved(db.get(), 'shopping_items', account.id, seenByModule.shopping, shielded, listUrlsOf(enabledLists, 'shopping'));
     }
   }
 }

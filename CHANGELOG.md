@@ -8,6 +8,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Fixed
+- **Switching off a reminder list no longer empties it in Yuvomi.** With a second list
+  of the same account still syncing into Tasks or Shopping, the next sync deleted every task or
+  item of a list that was switched off or had disappeared from the server. A sync now removes
+  only entries of the lists it has just read; a list that is switched off keeps its entries,
+  as it already did when it was the only list.
 - **A newer iOS app keeps working against an older server.** The API description no longer
   marks `familyStatuses` in the dashboard response as required; the server still sends it.
   A field added to a response the app uses now always stays optional, so an app built against
