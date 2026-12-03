@@ -149,6 +149,12 @@ for (const [name, tick] of /** @type {const} */ ([
   });
 }
 
+/**
+ * YYYYMMDD of a moment in UTC, as an ICS DTSTART with a Z suffix wants it.
+ * @param {Date} d
+ */
+const utcDay = (d) => `${d.getUTCFullYear()}${String(d.getUTCMonth() + 1).padStart(2, '0')}${String(d.getUTCDate()).padStart(2, '0')}`;
+
 test('the ICS sync reads the connection once while it stores a feed', async (t) => {
   // A run that fetches a feed and writes its events: list, upsert, default
   // people and the subscription row all go through the connection it read.
@@ -158,7 +164,7 @@ test('the ICS sync reads the connection once while it stores a feed', async (t) 
     res.writeHead(200, { 'Content-Type': 'text/calendar' });
     res.end([
       'BEGIN:VCALENDAR', 'VERSION:2.0', 'BEGIN:VEVENT', 'UID:sched-ics-1@test',
-      `DTSTART:${new Date(Date.now() + 30 * 86_400_000).toISOString().slice(0, 10).replaceAll('-', '')}T090000Z`, 'SUMMARY:Feed', 'END:VEVENT', 'END:VCALENDAR', '',
+      `DTSTART:${utcDay(new Date(Date.now() + 30 * 86_400_000))}T090000Z`, 'SUMMARY:Feed', 'END:VEVENT', 'END:VCALENDAR', '',
     ].join('\r\n'));
   });
   await new Promise((resolve) => { feed.listen(0, '127.0.0.1', () => resolve(undefined)); });
