@@ -323,7 +323,7 @@ function requiredBreakingOlderServers(recorded, current) {
       if (required.has(field)) continue;
       const parent = parentField(field);
       if (optional.has(field)) breaks.push(`${operation}: ${field} war optional und wird Pflicht`);
-      else if (/^response \d+$/.test(parent) || required.has(parent) || optional.has(parent)) {
+      else if (/^response [1-5](?:\d\d|XX)$/.test(parent) || required.has(parent) || optional.has(parent)) {
         breaks.push(`${operation}: ${field} ist neu und Pflicht`);
       }
     }
@@ -373,6 +373,7 @@ test('die Pflichtfeld-Pruefung trennt bekannte von neuen Feldern', () => {
     'response 200.oneOf[0].c', // neu an der Wurzel eines Zweigs
     'response 200.o', // war optional
     'response 200.fresh[].k', // in einem neuen optionalen Feld: erlaubt
+    'response 2XX.w', // neu an der Wurzel einer Bereichsantwort
   );
   grown['GET /x'].optional = ['response 200.m', 'response 200.fresh'];
   grown['GET /neu'] = { required: ['response 200.z'], optional: [], enums: [] };
@@ -382,6 +383,7 @@ test('die Pflichtfeld-Pruefung trennt bekannte von neuen Feldern', () => {
     'GET /x: response 200.m.*.v ist neu und Pflicht',
     'GET /x: response 200.oneOf[0].c ist neu und Pflicht',
     'GET /x: response 200.o war optional und wird Pflicht',
+    'GET /x: response 2XX.w ist neu und Pflicht',
   ]);
   assert.deepEqual(requiredBreakingOlderServers(recorded, recorded), []);
 });
