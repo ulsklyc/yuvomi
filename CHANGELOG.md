@@ -8,6 +8,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Fixed
+- **A hidden birthday layer hides every birthday of a day.** With the birthday layer switched
+  off, a day with two or more birthdays still showed all of them except the first in the month,
+  week and day views. Now none of them shows until the layer is switched on again.
 - **Switching off a reminder list no longer empties it in Yuvomi.** With a second list
   of the same account still syncing into Tasks or Shopping, the next sync deleted every task or
   item of a list that was switched off or had disappeared from the server. A sync now removes

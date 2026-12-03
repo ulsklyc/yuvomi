@@ -5,7 +5,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { globalHiddenRule } from './css-rules.js';
 
 const birthdays = await import('../public/pages/birthdays.js');
-const { __test: calendar } = await import('../public/pages/calendar.js');
+const { __test: calendar } = await import('../public/pages/calendar/index.ts');
 const { localizeBirthdayEvent } = await import('../public/utils/birthday-event.js');
 
 test('person detail preselects the stored name-day month and day', () => {

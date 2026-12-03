@@ -1264,10 +1264,10 @@ export function scanActionHook(src, imported = []) {
   return found;
 }
 
-/** Die Quellen der Module, die `src` per absolutem (`/utils/x.js`) oder relativem Pfad importiert. */
+/** Die Quellen der Module, die `src` per absolutem (`/utils/x.js`) oder relativem Pfad (auch `./x.ts`) importiert. */
 function importedSources(src, file, byFile) {
   const out = [];
-  for (const m of src.matchAll(/\bfrom\s+['"]([^'"]+\.js)['"]/g)) {
+  for (const m of src.matchAll(/\bfrom\s+['"]([^'"]+\.(?:js|ts))['"]/g)) {
     const spec = m[1];
     let target;
     if (spec.startsWith('/')) target = `public${spec}`;

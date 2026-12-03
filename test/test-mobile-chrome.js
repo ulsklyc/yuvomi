@@ -21,7 +21,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import test from 'node:test';
 
 import { eachRule } from './css-rules.js';
-import { pageSourceFiles } from './page-files.js';
+import { pageSourceFiles, pageSource } from './page-files.js';
 
 const read = (rel) => readFileSync(new URL(rel, import.meta.url), 'utf8');
 const layoutCss = read('../public/styles/layout.css');
@@ -303,7 +303,7 @@ test('R14: der Desktop-Kopf hat EINE Steuerhoehe', () => {
 // wo DESIGN.md sie nennt. Regel statt Schreibweise: gesucht wird jede Regel,
 // die eine Bar- oder Werkzeugzeile eines Kopfs aufloest, egal wie sie heisst.
 const PERIOD_TITLE = 'page-toolbar--period-title';
-const PERIOD_TITLE_MODULES = ['pages/calendar.js'];
+const PERIOD_TITLE_MODULES = ['pages/calendar/index.ts'];
 
 test('R17 Z1: nur der markierte Zeitraum-Kopf loest seine Bar-Zeile in die Titelzeile auf', () => {
   const dissolving = [];
@@ -365,7 +365,7 @@ test('R17: der Kalenderkopf ist eingeklappt EINE Zeile, und was weicht, kommt im
   const reset = collapsed.find((r) => /\.cal-toolbar__today\[data-collapse-fold\]/.test(r.selector));
   assert.equal(reset && decl(reset.body, 'inset-inline'), '0', '"Heute" deckt eingeklappt das ganze Label - ein Tipp darauf springt zurueck');
 
-  const calendarJs = read('../public/pages/calendar.js');
+  const calendarJs = pageSource('calendar');
   assert.match(calendarJs, /id="cal-views-menu"[^>]*data-collapse-fold-menu/, 'das Ansichtsmenue nimmt die gefalteten Werkzeuge auf');
   // D1: die Suche ist ein Feld, kein Knopf - ein Stellvertreter im Menue koennte es nicht
   // oeffnen. Sie faltet deshalb nicht, sie bleibt als Lupe stehen.
@@ -390,7 +390,9 @@ test('R17 Z1: die Variante steht nur im Markup der Module, die DESIGN.md nennt',
   const pub = new URL('../public/', import.meta.url);
   const carriers = [];
   for (const dir of ['pages', 'utils', 'components']) {
-    for (const f of readdirSync(new URL(`${dir}/`, pub)).filter((n) => /\.(js|ts)$/.test(n))) {
+    // pages/ also holds folder pages (pages/calendar/index.ts and its parts).
+    const names = dir === 'pages' ? pageSourceFiles() : readdirSync(new URL(`${dir}/`, pub)).filter((n) => /\.(js|ts)$/.test(n));
+    for (const f of names) {
       if (readFileSync(new URL(`${dir}/${f}`, pub), 'utf8').includes(PERIOD_TITLE)) carriers.push(`${dir}/${f}`);
     }
   }
@@ -419,7 +421,9 @@ test('R16: Werkzeuge in der Titelzeile - nur markiert, nur mobil, nie neben eine
   const pub = new URL('../public/', import.meta.url);
   const carriers = [];
   for (const dir of ['pages', 'utils', 'components', 'settings']) {
-    for (const f of readdirSync(new URL(`${dir}/`, pub)).filter((n) => /\.(js|ts)$/.test(n))) {
+    // pages/ also holds folder pages (pages/calendar/index.ts and its parts).
+    const names = dir === 'pages' ? pageSourceFiles() : readdirSync(new URL(`${dir}/`, pub)).filter((n) => /\.(js|ts)$/.test(n));
+    for (const f of names) {
       if (`${dir}/${f}` === 'utils/page-layout.js') continue;
       const src = readFileSync(new URL(`${dir}/${f}`, pub), 'utf8');
       if (!src.includes(TITLE_TOOLS) && !/\btitleTools:\s*true\b/.test(src)) continue;

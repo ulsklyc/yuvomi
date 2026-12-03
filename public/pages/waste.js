@@ -8,7 +8,7 @@
  *          .../overrides), /pickups, /occurrences, /import/preview and
  *          /import/commit, /sources, /reminder-settings. The Dashboard widget
  *          lives in utils/dashboard-widgets.js, the Calendar layer in
- *          pages/calendar.js.
+ *          pages/calendar/.
  */
 
 import { api } from '/api.js';

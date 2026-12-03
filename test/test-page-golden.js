@@ -93,7 +93,7 @@ export const PAGES = {
     },
   },
   calendar: {
-    module: '/pages/calendar.js',
+    module: '/pages/calendar/index.js',
     style: '/styles/calendar.css',
     states: {
       'admin': { role: 'admin' },

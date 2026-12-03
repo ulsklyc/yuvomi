@@ -397,7 +397,7 @@ export const CASE_MESSAGES = new Map([
   // Kalender-Verwaltung (#1909). Der Kalender, der weg ist, steht auch in
   // GONE_REASONS: die Verwaltung laedt dann nach, ein Loeschen mit diesem Grund
   // ist ein Erfolg. Eine geaenderte Liste beim Umsortieren laedt ebenso nach
-  // (pages/calendar.js). Die Grenze des Namens traegt ihre Zahl (CASE_PARAMS).
+  // (pages/calendar/). Die Grenze des Namens traegt ihre Zahl (CASE_PARAMS).
   ['calendar_calendar_not_found', 'calendar.errorCalendarGone'],
   ['calendar_name_invalid', 'calendar.errorCalendarNameInvalid'],
   ['calendar_order_changed', 'calendar.errorCalendarOrderChanged'],
@@ -406,7 +406,7 @@ export const CASE_MESSAGES = new Map([
   // Grund ist ein Erfolg. Der im Termin-Dialog GEWAEHLTE Kalender fehlt: der
   // Dialog bleibt offen und bietet die aktuellen an. Die Gruende einer
   // Einzelausnahme ohne Praefix (invalid_recurrence_id ...) liest die Seite
-  // selbst (occurrenceErrorMessage in pages/calendar.js).
+  // selbst (occurrenceErrorMessage in pages/calendar/series-scope.ts).
   ['calendar_event_not_found', 'calendar.errorEventGone'],
   ['calendar_selected_calendar_not_found', 'calendar.errorSelectedCalendarGone'],
   // Eine Wiederholung ohne ein einziges Vorkommen ab dem Start (#960) und ein

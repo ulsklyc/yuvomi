@@ -21,15 +21,16 @@
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { pageSource } from './page-files.js';
+/** @typedef {import('../public/pages/calendar/state.ts').CalendarEvent} CalendarEvent */
 
 globalThis.window = globalThis.window ?? {};
-globalThis.window.matchMedia = () => ({ matches: false });
-globalThis.window.yuvomi = { showToast: () => {} };
+globalThis.window.matchMedia = () => /** @type {MediaQueryList} */ (/** @type {unknown} */ ({ matches: false }));
+globalThis.window.yuvomi = /** @type {YuvomiApi} */ (/** @type {unknown} */ ({ showToast: () => {} }));
 // Der Monat misst seine Zellen; ohne Layout gibt es nichts zu messen.
 globalThis.ResizeObserver = globalThis.ResizeObserver ?? class { observe() {} disconnect() {} };
 
-const { __test: calendar } = await import('../public/pages/calendar.js');
+const { __test: calendar } = await import('../public/pages/calendar/index.ts');
 const { scopeQuestion, settles } = await import('./calendar-scope-question.js');
 const { dayHeadingLabel } = await import('../public/utils/day-label.js');
 
@@ -294,17 +295,17 @@ test('Woche: Bearbeiten - geht inzwischen ein anderer Dialog auf, bleibt das For
 });
 
 test('ein Chip ohne passendes Vorkommen oeffnet NICHTS statt eines anderen Vorkommens', () => {
-  const events = DAYS.map((d) => occurrence(d));
-  assert.equal(calendar.eventForChip({ dataset: { id: String(SERIES_ID), occurrence: '2026-07-01T09:00' } }, events), null);
-  assert.equal(calendar.eventForChip({ dataset: { id: String(SERIES_ID) } }, events), null,
+  const events = /** @type {CalendarEvent[]} */ (/** @type {unknown} */ (DAYS.map((d) => occurrence(d))));
+  assert.equal(calendar.eventForChip(/** @type {HTMLElement} */ (/** @type {unknown} */ ({ dataset: { id: String(SERIES_ID), occurrence: '2026-07-01T09:00' } })), events), null);
+  assert.equal(calendar.eventForChip(/** @type {HTMLElement} */ (/** @type {unknown} */ ({ dataset: { id: String(SERIES_ID) } })), events), null,
     'ohne das Attribut ist die id einer Serie nicht eindeutig');
-  const single = { id: 5, title: 'Einzeln', start_datetime: '2026-06-17T09:00' };
-  assert.equal(calendar.eventForChip({ dataset: { id: '5' } }, [single]), single,
+  const single = /** @type {CalendarEvent} */ (/** @type {unknown} */ ({ id: 5, title: 'Einzeln', start_datetime: '2026-06-17T09:00' }));
+  assert.equal(calendar.eventForChip(/** @type {HTMLElement} */ (/** @type {unknown} */ ({ dataset: { id: '5' } })), [single]), single,
     'ein Einzeltermin ist ueber seine id eindeutig');
 });
 
 test('keine Ansicht loest einen Chip mehr nur ueber seine id auf', () => {
-  const src = readFileSync(new URL('../public/pages/calendar.js', import.meta.url), 'utf8');
+  const src = pageSource('calendar');
   const hits = src.match(/events\.find\(\(\w+\) => \w+\.id === parseInt\(\w+\.dataset\.id/g) ?? [];
   assert.deepEqual(hits, [], 'ein Chip nennt sein Vorkommen ueber eventForChip()');
 });
@@ -321,7 +322,7 @@ test('Woche mobil: mehrtaegige Ganztagstermine falten mit in die eine Zeile', as
   });
   const events = [multi(501, '2026-06-16', '2026-06-18'), multi(502, '2026-06-16', '2026-06-18'), multi(503, '2026-06-16', '2026-06-18')];
   const prevMatch = globalThis.window.matchMedia;
-  globalThis.window.matchMedia = () => ({ matches: true });
+  globalThis.window.matchMedia = () => /** @type {MediaQueryList} */ (/** @type {unknown} */ ({ matches: true }));
   try {
     for (const expanded of [false, true]) {
       await withState({ view: 'week', events, alldayExpanded: expanded }, () => {

@@ -28,10 +28,11 @@ import assert from 'node:assert/strict';
 
 const toasts = [];
 globalThis.window = globalThis.window ?? {};
-globalThis.window.yuvomi = { showToast: (message, type) => toasts.push({ message, type }) };
+globalThis.window.yuvomi = /** @type {YuvomiApi} */ (/** @type {Partial<YuvomiApi>} */ ({ showToast: (message, type) => toasts.push({ message, type }) }));
 
-const { __test: calendar } = await import('../public/pages/calendar.js');
+const { __test: calendar } = await import('../public/pages/calendar/index.ts');
 const { scopeQuestion, settles } = await import('./calendar-scope-question.js');
+/** @typedef {import('../public/pages/calendar/event-form.ts').CalendarEventDetail} CalendarEventDetail */
 
 // --------------------------------------------------------------------------
 // Ein Formular-Doppel
@@ -156,7 +157,7 @@ globalThis.__getSelectedUserIds = (root, name) => root
 // Ein Termin einer lokalen Serie, wie die Leseroute ihn liefert: Serie 41,
 // woechentlich ab 18.09., geoeffnet ist das Vorkommen am 02.10. Ohne Person -
 // genau der Ausgangsstand aus #1284.
-const OCCURRENCE = {
+const OCCURRENCE = /** @type {CalendarEventDetail} */ (/** @type {unknown} */ ({
   id: 99,
   title: 'Training',
   series_id: 41,
@@ -173,7 +174,7 @@ const OCCURRENCE = {
   assigned_users: [],
   reminder_owner_id: 41,
   reminder_anchor_start: '2026-09-18T09:00',
-};
+}));
 const MASTER = {
   ...OCCURRENCE, id: 41, recurrence_id: null, is_recurring_instance: 0, is_series_start: 1,
   start_datetime: '2026-09-18T09:00', end_datetime: '2026-09-18T10:00',
@@ -260,7 +261,7 @@ function openForm(event, { syncTargets = null, attachment = false } = {}) {
   globalThis.__apiStub = syncTargets
     ? { get: async (path) => (path === '/calendar/sync-targets' ? { data: syncTargets } : { data: [] }) }
     : undefined;
-  calendar.wireEventForm(panel, { mode: 'edit', event: { ...event, attachment_name: attachment ? 'plan.pdf' : null }, reminder: [] });
+  calendar.wireEventForm(/** @type {HTMLElement} */ (/** @type {unknown} */ (panel)), { mode: 'edit', event: { ...event, attachment_name: attachment ? 'plan.pdf' : null }, reminder: [] });
   delete globalThis.__apiStub;
   return panel;
 }
@@ -498,7 +499,7 @@ test('ohne Ausgangsstand wird gefragt, nicht still geschlossen', async () => {
   for (const child of [...panel.children]) unwired.append(child);
   const question = scopeQuestion('cancel');
   try {
-    await settles(calendar.saveEvent(unwired, 'edit', OCCURRENCE, [], null), 'Speichern');
+    await settles(calendar.saveEvent(/** @type {HTMLElement} */ (/** @type {unknown} */ (unwired)), 'edit', OCCURRENCE, [], null), 'Speichern');
   } finally {
     question.uninstall();
   }
@@ -572,7 +573,7 @@ test('lokale Serie mit Sync-Ziel: dieselbe Frage, „Nur diesen" nimmt den alten
 // --------------------------------------------------------------------------
 
 test('das Bearbeiten-Formular traegt kein „Gilt für" mehr - zwei Wege zu derselben Frage waeren einer zu viel', () => {
-  const markup = calendar.buildEventModalContent({ mode: 'edit', event: OCCURRENCE, reminder: [] });
+  const markup = calendar.buildEventModalContent({ mode: 'edit', event: /** @type {CalendarEventDetail} */ (/** @type {unknown} */ (OCCURRENCE)), reminder: [] });
   assert.doesNotMatch(markup, /-scope"/, 'keine Scope-Auswahl im Formular');
   assert.doesNotMatch(markup, /calendar\.recurringScope/, 'und keine ihrer Optionen');
 });

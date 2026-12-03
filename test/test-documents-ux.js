@@ -2155,7 +2155,7 @@ test('R20: der Leerzustand nimmt im Raster die ganze Breite, und der Titel haelt
 test('jede Ablage sagt auf Touch "tippen" statt "ablegen" - zwei Fassungen, eine Medienabfrage (Critique R21)', () => {
   const sites = [
     ['../public/pages/documents.js', 'documents.dropzoneTitle'],
-    ['../public/pages/calendar.js', 'documents.dropzoneTitle'],
+    ['../public/pages/calendar/event-form.ts', 'documents.dropzoneTitle'],
     ['../public/settings/pages/admin-backup.js', 'settings.backupDropzoneTitle'],
     ['../public/settings/pages/modules-install.js', 'settings.installModuleDropzoneTitle'],
   ];

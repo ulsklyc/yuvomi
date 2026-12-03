@@ -20,7 +20,7 @@ import assert from 'node:assert/strict';
 import { readFile, readdir } from 'node:fs/promises';
 import { readFileSync } from 'node:fs';
 import { isPrecachedSource } from './dist-build.js';
-import { pageSourceFiles, overviewBuildSource } from './page-files.js';
+import { pageSourceFiles, overviewBuildSource, pageSource } from './page-files.js';
 
 const read = (path) => readFile(new URL(`../${path}`, import.meta.url), 'utf8');
 
@@ -40,7 +40,7 @@ const detailCss  = () => read('public/styles/detail-view.css');
 const modalJs    = () => read('public/components/modal.js');
 // Since phase 4, B3 the focus helpers live here; modal.js re-exports them.
 const dialogFocusTs = () => read('public/components/dialog-focus.ts');
-const calendarJs = () => read('public/pages/calendar.js');
+const calendarJs = async () => pageSource('calendar');
 const tasksJs    = () => read('public/pages/tasks.js');
 const taskDetailJs = () => read('public/components/task-detail.js');
 const dashboardJs  = () => overviewBuildSource();
@@ -314,7 +314,7 @@ test('jeder Weg zu einem Termin führt in die Detailansicht', async () => {
   const src = await calendarJs();
   // Seit R10 (L5) mit der Detailspalte der Agenda als drittem Ort - derselbe Einstieg.
   // Seit R22-F auch ueber der Uebersicht (openEventById ruft denselben Einstieg).
-  assert.match(src, /async function openEventDetail\(ev, anchor = null, \{ pane = null, formReady: formReadyExtra = null \} = \{\}\)/, 'ein einziger Einstieg');
+  assert.match(src, /async function openEventDetail\(ev: CalendarEventDetail, anchor: HTMLElement \| null = null, \{ pane = null, formReady: formReadyExtra = null \}: \{[^}]*\} = \{\}\)/, 'ein einziger Einstieg');
   assert.match(src, /await openEventDetail\(ev, anchor, \{ formReady: away\?\.ready \}\);/, 'auch der Termin ueber der Uebersicht');
   assert.match(src, /import \{ openDetailView.*\} from '\/components\/detail-view\.js'/);
 
@@ -360,9 +360,9 @@ test('ein neuer Termin startet weiterhin direkt im Formular', async () => {
 
 test('die Termin-Verdrahtung ist zweigeteilt', async () => {
   const src = await calendarJs();
-  assert.match(src, /function wireEventForm\(panel, \{ mode, event = null, reminder = null \}\)/);
+  assert.match(src, /function wireEventForm\(panel: HTMLElement, \{ mode, event = null, reminder = null \}: \{[^}]*\}\)/);
   assert.match(src, /onSave\(panel\) \{ wireEventForm\(panel/, 'openEventModal nutzt dieselbe Verdrahtung');
-  assert.match(src, /mount: \(panel, pane\) =>/, 'die Detailansicht mountet das Formular später');
+  assert.match(src, /mount: \(panel: HTMLElement, pane: HTMLElement\) =>/, 'die Detailansicht mountet das Formular später');
 
   // Die Sync-Ziele braucht nur das Formular: ein Roundtrip je Nachschauen wäre
   // verschenkt.
@@ -534,7 +534,7 @@ test('die Leseansicht ist nicht an ihr Modul genagelt (#918)', async () => {
   assert.match(cal, /user: state\.user,/, 'der Kalender reicht den Betrachter durch');
   assert.doesNotMatch(cal, /navigate\(`\/tasks\?open=/,
     'ein Aufgaben-Chip wirft den Nutzer nicht mehr aus dem Kalender');
-  assert.match(cal, /openTaskFromCalendar\(taskChip\.dataset\.taskId\)/,
+  assert.match(cal, /openTaskFromCalendar\(taskChip\.dataset\.taskId!\)/,
     'er oeffnet die Aufgabe an Ort und Stelle');
 });
 
@@ -1275,7 +1275,7 @@ test('R19: Bearbeiten ist ueberall der eine Primaerknopf am Ende des Fusses', as
   assert.match(src, /if \(action\.dock\) dockNextModal\(btn\.closest\('\.split-view__detail'\)\)/, 'das Formular legt sich weiter in die Spalte');
   assert.doesNotMatch(src, /opts\.edit\??\.primary/, 'keine Option mehr, die Bearbeiten zuruecknimmt');
   for (const page of ['inventory', 'contacts', 'calendar']) {
-    const js = readFileSync(new URL(`../public/pages/${page}.js`, import.meta.url), 'utf8');
+    const js = page === 'calendar' ? pageSource('calendar') : readFileSync(new URL(`../public/pages/${page}.js`, import.meta.url), 'utf8');
     assert.doesNotMatch(js, /^\s*primary: true,$/m, `${page}: tote Option edit.primary`);
   }
   // Die Aufgabe auf dem Telefon: mit Bearbeiten am Ende bleibt der Fuss EINE

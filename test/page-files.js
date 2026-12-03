@@ -104,3 +104,41 @@ export function overviewSyncPart() {
   if (start < 0 || part.includes('await ')) throw new Error('phase1() is missing or awaits');
   return part;
 }
+
+/**
+ * The parts of the calendar page in the order their code stood in calendar.js before the cut
+ * (phase 4 C5): a reader that slices between two neighbouring functions still finds them in
+ * this order. A part that is missing here throws in calendarSource().
+ */
+export const CALENDAR_PART_ORDER = [
+  'constants.ts', 'icon-picker.ts', 'colors.ts', 'state.ts', 'dates.ts', 'filters-model.ts', 'time-text.ts', 'bands.ts',
+  'day-items.ts', 'data.ts', 'index.ts', 'toolbar.ts', 'period-title.ts', 'navigation.ts', 'views/dispatch.ts',
+  'views/month-fit.ts', 'views/period-swipe.ts', 'views/month.ts', 'views/month-keys.ts', 'views/month-list.ts',
+  'page-listeners.ts', 'overlays.ts', 'views/week.ts', 'views/time-grid.ts', 'views/day.ts', 'sidebar.ts',
+  'views/agenda.ts', 'filters-sheet.ts', 'local-calendars.ts', 'search.ts', 'test-hooks.ts', 'detail.ts',
+  'reminders.ts', 'sync-targets.ts', 'event-form.ts', 'series-scope.ts', 'event-save.ts', 'event-delete.ts',
+];
+
+/**
+ * TRANSITIONAL: the calendar page as the suites that read it as one file knew it. Since the cut
+ * (phase 4 C5) the module variables that the parts reassign are fields of `calState`, and two
+ * calls against the layers run through `calHooks` (calendar/state.ts); this view drops both
+ * prefixes and the `export` the cut added, and joins the parts in CALENDAR_PART_ORDER, so a reader that looks for
+ * `_monthCollapsed = true` or slices between two neighbouring functions still finds the code it
+ * checks. With `part` (`views/week.ts`) it reads that one file the same way. It goes with the
+ * last text reader of the calendar (C, step 3).
+ * @param {string} [part]
+ * @returns {string}
+ */
+export function calendarSource(part) {
+  const dir = join(PAGES_DIR, 'calendar');
+  const files = pageSourceFiles(dir);
+  const missing = files.filter((file) => !CALENDAR_PART_ORDER.includes(file));
+  if (missing.length) throw new Error(`calendarSource: parts without a place in CALENDAR_PART_ORDER: ${missing.join(', ')}`);
+  const names = part ? [part] : CALENDAR_PART_ORDER;
+  return names.map((file) => readFileSync(join(dir, file), 'utf8')).join('\n')
+    .replace(/\bcal(?:State|Hooks)\./g, '')
+    // `export` that the cut put in front of a definition another part imports; the four
+    // exports of calendar.js (render, openEventById, openNewEvent, __test) keep theirs.
+    .replace(/^export (?=(?:async )?function (?!render\(|openEventById\(|openNewEvent\()|const (?!__test\b)|let )/gm, '');
+}

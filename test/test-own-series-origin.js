@@ -558,7 +558,7 @@ for (const name of Object.keys(PROVIDERS)) {
   });
 
   test(`${name} [${ZONE}] Sekunden im eingelesenen Start: das Formular kann sie nicht halten, verfasst ist damit nichts`, async () => {
-    // Der Dialog schickt `YYYY-MM-DDTHH:MM` (public/pages/calendar.js,
+    // Der Dialog schickt `YYYY-MM-DDTHH:MM` (public/pages/calendar/,
     // `eventStartFromForm`). Ein eingelesener Start mit Sekunden kommt deshalb
     // bei JEDER Bearbeitung ohne sie zurück. Das ist keine Entscheidung des
     // Nutzers über den Start, und die Serie bleibt die des Anbieters.
