@@ -26,6 +26,12 @@ export function createCalendarLoadCoordinator() {
     invalidate() {
       generation += 1;
     },
+    /**
+     * @template T
+     * @param {() => Promise<T>} request
+     * @param {{ apply: (result: T) => unknown, applyError?: ((err: Error) => unknown) | null, isCurrent?: () => boolean }} options
+     * @returns {Promise<boolean>}
+     */
     async run(request, { apply, applyError = null, isCurrent = () => true }) {
       const current = ++generation;
       let result;

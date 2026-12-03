@@ -10,21 +10,28 @@ import { CUSTOM_EVENT_ICON_PATHS, eventIconName, hasEventIcon, eventIconHtml } f
 import { zonedDateKey, zonedTimeKey } from '/shared/timezone.js';
 import { dateText } from '/utils/date-format.js';
 import { calState, state } from './state.ts';
+import type { CalendarEvent, CalendarView } from './state.ts';
 import { ATTACHMENT_IMAGE_MIME, CALENDAR_VIEW_STORAGE_KEY, DATE_KEY_RE, DAY_NAMES_LONG, DAY_NAMES_SHORT, DAY_RAIL_DAYS, LEGACY_CALENDAR_VIEW_STORAGE_KEY, MOBILE_MEDIA_QUERY, VIEWS } from './constants.ts';
+
+/** One step of the period navigation: the unit it moves by and its length in days (0 for a month). */
+export interface PeriodStep {
+  unit: 'month' | 'week' | 'day' | 'days';
+  days: number;
+}
 
 // --------------------------------------------------------
 // Datumshelfer
 // --------------------------------------------------------
 
-export function pad(n) { return String(n).padStart(2, '0'); }
+export function pad(n: number): string { return String(n).padStart(2, '0'); }
 
-export function isoDate(d) { return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; }
+export function isoDate(d: Date): string { return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; }
 
-export function normalizeCalendarView(view, fallback = 'month') {
-  return VIEWS.includes(view) ? view : fallback;
+export function normalizeCalendarView(view: string | null, fallback: CalendarView = 'month'): CalendarView {
+  return VIEWS.includes(view as string) ? view as CalendarView : fallback;
 }
 
-export function defaultCalendarViewFromState({ savedView = null, isMobile = false } = {}) {
+export function defaultCalendarViewFromState({ savedView = null, isMobile = false }: { savedView?: string | null; isMobile?: boolean } = {}): CalendarView {
   return normalizeCalendarView(savedView, isMobile ? 'agenda' : 'month');
 }
 
@@ -39,14 +46,14 @@ export function defaultCalendarView() {
   }
 }
 
-export function setSavedCalendarView(view) {
+export function setSavedCalendarView(view: CalendarView): void {
   if (!VIEWS.includes(view)) return;
   try {
     localStorage.setItem(CALENDAR_VIEW_STORAGE_KEY, view);
   } catch {}
 }
 
-export function getRangeForView(view, cursor) {
+export function getRangeForView(view: CalendarView, cursor: string): { from: string; to: string } {
   if (view === 'month') return getMonthRange(cursor);
   if (view === 'week') {
     const mobile = window.matchMedia?.(MOBILE_MEDIA_QUERY).matches ?? false;
@@ -64,14 +71,14 @@ export function getRangeForView(view, cursor) {
 // synchronisierter Termin sprang damit auf einem Gerät in einer anderen Zone auf
 // den Nachbartag, während ein von Hand angelegter (zonenlose Wanduhrzeit)
 // stehenblieb - zwei Termine derselben Uhrzeit an zwei Tagen.
-export function localDate(str) {
+export function localDate(str: string | null | undefined): string {
   if (!str || str.length <= 10) return (str || '').slice(0, 10);
   return zonedDateKey(str);
 }
 
 // Geprueft wird derselbe Wert, der zurueckgeht: nur so erkennt CodeQL den
 // verankerten Test als Bereinigung des URL-Parameters (js/xss, #2142).
-export function validDateParam(value) {
+export function validDateParam(value: string | null | undefined): string {
   const text = String(value || '');
   return DATE_KEY_RE.test(text) ? text : '';
 }
@@ -98,22 +105,22 @@ export function validDateParam(value) {
  * die Auswahl fiel weg. Der Tag der Auswahl gewinnt vor `&date=` - er ist
  * Teil derselben Adresse, die die Spalte geschrieben hat.
  */
-export function openDeepLink(params) {
+export function openDeepLink(params: URLSearchParams): { id: string; date: string } | null {
   const m = /^(\d+)(?:\.(\d{4}-\d{2}-\d{2}))?$/.exec(String(params.get('open') ?? ''));
   if (!m) return null;
   return { id: m[1], date: validDateParam(m[2]) || validDateParam(params.get('date')) };
 }
 
-export function dayDeepLinkDate(params) {
+export function dayDeepLinkDate(params: URLSearchParams): string {
   if (params.get('open')) return '';
   return validDateParam(params.get('date'));
 }
 
-export function deepLinkTargetDate(initialEvent, dateParam) {
+export function deepLinkTargetDate(initialEvent: CalendarEvent | null | undefined, dateParam: string | null | undefined): string {
   return validDateParam(dateParam) || localDate(initialEvent?.start_datetime);
 }
 
-export function findDeepLinkedOccurrence(events, initialEvent, targetDate) {
+export function findDeepLinkedOccurrence(events: CalendarEvent[], initialEvent: CalendarEvent | null | undefined, targetDate: string): CalendarEvent | null {
   if (!initialEvent) return null;
   return events.find(
     (ev) => ev.id === initialEvent.id && localDate(ev.start_datetime) === targetDate
@@ -121,18 +128,18 @@ export function findDeepLinkedOccurrence(events, initialEvent, targetDate) {
 }
 
 // Die Uhrzeit eines gespeicherten Termin-Zeitpunkts in der Anzeigezone (#829).
-export function localTime(str) {
+export function localTime(str: string | null | undefined): string {
   if (!str || str.length <= 10) return '00:00';
   return zonedTimeKey(str);
 }
 
-export function addMonths(dateStr, n) {
+export function addMonths(dateStr: string, n: number): string {
   const d = new Date(dateStr + 'T00:00:00');
   d.setMonth(d.getMonth() + n);
   return isoDate(d);
 }
 
-export function addDays(dateStr, n) {
+export function addDays(dateStr: string, n: number): string {
   const d = new Date(dateStr + 'T00:00:00');
   d.setDate(d.getDate() + n);
   return isoDate(d);
@@ -140,7 +147,7 @@ export function addDays(dateStr, n) {
 
 // Erster Tag der Woche, die `dateStr` enthält, gemäß haushaltweitem Wochenstart
 // (state.weekStart als getDay()-Index). Standard Montag - wie zuvor getMondayOf.
-export function startOfWeekOf(dateStr, weekStart = state.weekStart) {
+export function startOfWeekOf(dateStr: string, weekStart = state.weekStart): string {
   const d = new Date(dateStr + 'T00:00:00');
   const diff = (d.getDay() - weekStart + 7) % 7;
   d.setDate(d.getDate() - diff);
@@ -153,7 +160,7 @@ export function startOfWeekOf(dateStr, weekStart = state.weekStart) {
 // der Kalender direkt dateText. Die Periodenkoepfe (Tag, Woche, Agenda)
 // tragen das Jahr immer, wie "Oktober 2026" im Monat: beim Blaettern ist
 // es die Orientierung (benannte Ausnahme, DESIGN.md).
-export function dayHeadingText(dateStr, { long = false, year = false } = {}) {
+export function dayHeadingText(dateStr: string, { long = false, year = false }: { long?: boolean; year?: boolean } = {}): string {
   const d = new Date(dateStr + 'T00:00:00');
   const wd = long ? DAY_NAMES_LONG()[d.getDay()] : DAY_NAMES_SHORT()[d.getDay()];
   return `${wd}, ${dateText(dateStr, { year })}`;
@@ -162,7 +169,7 @@ export function dayHeadingText(dateStr, { long = false, year = false } = {}) {
 // hourGutterLabel()/compactHourLabel(): die Beschriftung der Stundenachse
 // steht im geteilten Zeitraster (utils/time-grid.js).
 
-export function formatDateTime(datetimeStr) {
+export function formatDateTime(datetimeStr: string | null | undefined): string {
   if (!datetimeStr) return '';
   const date    = localDate(datetimeStr);
   const hasTime = datetimeStr.length > 10;
@@ -170,11 +177,11 @@ export function formatDateTime(datetimeStr) {
   return time ? `${dateText(date)} ${time} ${timeSuffix()}`.trimEnd() : dateText(date);
 }
 
-export function calendarMetaIconHtml(icon) {
+export function calendarMetaIconHtml(icon: string): string {
   return `<i data-lucide="${icon}" class="calendar-meta-icon icon-sm" aria-hidden="true"></i>`;
 }
 
-export function calendarRepeatIconHtml(event) {
+export function calendarRepeatIconHtml(event: CalendarEvent | null | undefined): string {
   if (!event?.recurrence_rule && !event?.is_recurring_instance) return '';
   return `<span class="calendar-repeat-icon" role="img" aria-label="${esc(t('calendar.recurringEvent'))}"><i data-lucide="repeat" class="icon-sm" aria-hidden="true"></i></span>`;
 }
@@ -188,7 +195,7 @@ export function calendarRepeatIconHtml(event) {
  * `compact` (12px) im Raster, 16px in der Listenzeile neben dem groesseren
  * Titel.
  */
-export function eventGlyphsHtml(ev, { compact = true } = {}) {
+export function eventGlyphsHtml(ev: CalendarEvent, { compact = true }: { compact?: boolean } = {}): string {
   const icon = hasEventIcon(ev.icon)
     ? eventIconHtml(ev.icon, compact ? 'event-icon event-icon--compact' : 'event-icon')
     : '';
@@ -196,7 +203,7 @@ export function eventGlyphsHtml(ev, { compact = true } = {}) {
 }
 
 /** Vom Anbieter abgesagt (#2499), per STATUS:CANCELLED aus ICS-Abo, CalDAV oder iCloud. */
-export function isProviderCancelled(ev) {
+export function isProviderCancelled(ev: CalendarEvent | null | undefined): boolean {
   return ev?.provider_status === 'CANCELLED';
 }
 
@@ -210,16 +217,16 @@ export function isProviderCancelled(ev) {
  * der Listenzeile das Wort: dort ist Platz, und ein Wort braucht keine
  * Legende.
  */
-function calendarCancelledMarkHtml(ev, { compact = true } = {}) {
+function calendarCancelledMarkHtml(ev: CalendarEvent, { compact = true }: { compact?: boolean } = {}): string {
   if (!isProviderCancelled(ev)) return '';
   const label = esc(t('calendar.cancelled'));
   if (!compact) return `<span class="calendar-cancelled-mark calendar-cancelled-mark--word">${label}</span>`;
   return `<span class="calendar-cancelled-mark" role="img" aria-label="${label}" title="${label}"><i data-lucide="calendar-x" class="icon-sm" aria-hidden="true"></i></span>`;
 }
 
-export function eventIconElement(icon, className = 'event-icon') {
+export function eventIconElement(icon: string | null | undefined, className = 'event-icon'): Element {
   const name = eventIconName(icon);
-  const customPaths = CUSTOM_EVENT_ICON_PATHS[name];
+  const customPaths = CUSTOM_EVENT_ICON_PATHS[name as keyof typeof CUSTOM_EVENT_ICON_PATHS];
   if (customPaths) {
     const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
     svg.setAttribute('class', `${className} event-icon--custom`);
@@ -246,11 +253,11 @@ export function eventIconElement(icon, className = 'event-icon') {
   return el;
 }
 
-export function isImageAttachment(mime) {
+export function isImageAttachment(mime: string | null | undefined): boolean {
   return ATTACHMENT_IMAGE_MIME.has(String(mime || '').toLowerCase());
 }
 
-export function readFileAsDataUrl(file) {
+export function readFileAsDataUrl(file: Blob): Promise<string> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = () => resolve(String(reader.result || ''));
@@ -259,18 +266,18 @@ export function readFileAsDataUrl(file) {
   });
 }
 
-function attachmentDataUrl(data, mime) {
+function attachmentDataUrl(data: string | null | undefined, mime: string | null | undefined): string {
   const raw = String(data || '');
   if (!raw) return '';
   if (raw.startsWith('data:')) return raw;
   return mime ? `data:${mime};base64,${raw}` : raw;
 }
 
-export function hasAttachment(event) {
+export function hasAttachment(event: CalendarEvent | null | undefined): boolean {
   return Boolean(event?.attachment_document_id || event?.attachment_data);
 }
 
-export function attachmentUrls(event) {
+export function attachmentUrls(event: CalendarEvent | null | undefined): { preview: string; download: string } {
   const legacyUrl = attachmentDataUrl(event?.attachment_data, event?.attachment_mime);
   return {
     preview: event?.attachment_preview_url || legacyUrl,
@@ -278,14 +285,14 @@ export function attachmentUrls(event) {
   };
 }
 
-export function truncateDescription(description, maxLength = 500) {
+export function truncateDescription(description: string | null | undefined, maxLength = 500): string {
   const text = String(description || '').trim();
   if (!text) return '';
   if (text.length <= maxLength) return text;
   return `${text.slice(0, maxLength)} (...)`;
 }
 
-export function attachmentPreviewHtml(event) {
+export function attachmentPreviewHtml(event: CalendarEvent): string {
   if (!hasAttachment(event)) return '';
   const name = esc(event.attachment_name || t('calendar.attachmentFallback'));
   const urls = attachmentUrls(event);
@@ -294,12 +301,12 @@ export function attachmentPreviewHtml(event) {
     : `<a href="${esc(urls.download)}" download="${name}">${name}</a>`;
 }
 
-export function selectedAttachmentLabel(name) {
+export function selectedAttachmentLabel(name: string | null | undefined): string {
   return t('documents.selectedFileLabel', { name: name || t('calendar.attachmentFallback') });
 }
 
-export function readDateInput(root, selector) {
-  return parseDateInput(root.querySelector(selector)?.value || '');
+export function readDateInput(root: ParentNode, selector: string) {
+  return parseDateInput(root.querySelector<HTMLInputElement>(selector)?.value || '');
 }
 
 /**
@@ -313,7 +320,7 @@ export function readDateInput(root, selector) {
  * zoege nur eine nach, fehlten der letzten Zeile ihre Termine oder das
  * Fenster luede eine Woche, die niemand sieht.
  */
-export function monthGridSpan(dateStr, weekStart = state.weekStart) {
+export function monthGridSpan(dateStr: string, weekStart = state.weekStart): { from: string; to: string; weeks: number } {
   const d     = new Date(dateStr + 'T00:00:00');
   const year  = d.getFullYear();
   const month = d.getMonth();
@@ -327,7 +334,7 @@ export function monthGridSpan(dateStr, weekStart = state.weekStart) {
   return { from, to: addDays(from, weeks * 7 - 1), weeks };
 }
 
-export function getMonthRange(dateStr, weekStart = state.weekStart) {
+export function getMonthRange(dateStr: string, weekStart = state.weekStart): { from: string; to: string } {
   const { from, to } = monthGridSpan(dateStr, weekStart);
   return { from, to };
 }
@@ -342,7 +349,7 @@ export function getMonthRange(dateStr, weekStart = state.weekStart) {
  * über setMonth() still in den übernächsten Monat gerechnet. Gerechnet wird
  * deshalb vom Monatsersten aus, nie vom Cursor-Tag.
  */
-export function monthStepCursor(cursor, dir, today = state.today) {
+export function monthStepCursor(cursor: string, dir: number, today = state.today): string {
   const { from, to } = monthPeriodKeys(addMonths(`${String(cursor).slice(0, 7)}-01`, dir));
   return defaultDateInPeriod(from, to, today);
 }
@@ -364,7 +371,7 @@ export function monthStepCursor(cursor, dir, today = state.today) {
  * @returns {{ unit: 'month'|'week'|'day'|'days', days: number }} `days` ist
  *   die Schrittweite in Tagen (0 beim Monat - der rechnet monthStepCursor).
  */
-export function periodStepOf(view, { mobile = false, monthCollapsed = false } = {}) {
+export function periodStepOf(view: CalendarView, { mobile = false, monthCollapsed = false }: { mobile?: boolean; monthCollapsed?: boolean } = {}): PeriodStep {
   if (view === 'month')  return monthCollapsed && mobile ? { unit: 'week', days: 7 } : { unit: 'month', days: 0 };
   if (view === 'week')   return mobile ? { unit: 'days', days: 3 } : { unit: 'week', days: 7 };
   if (view === 'agenda') return { unit: 'days', days: 30 };
@@ -372,13 +379,13 @@ export function periodStepOf(view, { mobile = false, monthCollapsed = false } = 
 }
 
 /** Die Schrittweite der aktuellen Ansicht (periodStepOf mit dem Zustand der Seite). */
-export function currentPeriodStep() {
+export function currentPeriodStep(): PeriodStep {
   const mobile = typeof window !== 'undefined' && (window.matchMedia?.(MOBILE_MEDIA_QUERY).matches ?? false);
   return periodStepOf(state.view, { mobile, monthCollapsed: calState._monthCollapsed });
 }
 
 /** Die Namen der Pfeilknoepfe: was der Knopf tut, nicht nur die Richtung. */
-export function periodArrowLabels({ unit, days }) {
+export function periodArrowLabels({ unit, days }: PeriodStep): { prev: string; next: string } {
   if (unit === 'month') return { prev: t('calendar.prevMonth'), next: t('calendar.nextMonth') };
   if (unit === 'week')  return { prev: t('calendar.prevWeek'), next: t('calendar.nextWeek') };
   if (unit === 'day')   return { prev: t('calendar.prevDay'), next: t('calendar.nextDay') };
@@ -389,7 +396,7 @@ export function periodArrowLabels({ unit, days }) {
 export function syncPeriodArrows() {
   const labels = periodArrowLabels(currentPeriodStep());
   for (const [id, label] of [['#cal-prev', labels.prev], ['#cal-next', labels.next]]) {
-    const btn = calState._container?.querySelector(id);
+    const btn = calState._container?.querySelector<HTMLElement>(id);
     if (!btn) continue;
     btn.setAttribute('aria-label', label);
     btn.title = label;
@@ -402,7 +409,7 @@ export function syncPeriodArrows() {
  * die Tagesansicht führt ihr Kopf. Ein Tag aus dem Nachbarmonat blättert
  * dorthin und wählt ihn. Auf dem Desktop bleibt der Drill-in in den Tag.
  */
-export function monthDayTapAction(date, cursor, { split = false } = {}) {
+export function monthDayTapAction(date: string, cursor: string, { split = false }: { split?: boolean } = {}): 'open-day' | 'change-month' | 'select' {
   if (!split) return 'open-day';
   if (String(date).slice(0, 7) !== String(cursor).slice(0, 7)) return 'change-month';
   return 'select';
@@ -416,7 +423,7 @@ export function monthDayTapAction(date, cursor, { split = false } = {}) {
  * gewaehlten Tag - "Heute" steht damit links, und die Pfeile gehen in
  * 3-Tage-Schritten weiter. EINE Stelle fuer Raster, Label und Ladefenster.
  */
-export function mobileWeekDays(cursor) {
+export function mobileWeekDays(cursor: string): string[] {
   return [cursor, addDays(cursor, 1), addDays(cursor, 2)];
 }
 
@@ -431,7 +438,7 @@ export function mobileWeekDays(cursor) {
  * Ladefensters, sondern dieselbe Klammerung, die buildDayIndex() für jedes
  * mehrtägige Event ohnehin anwendet.
  */
-export function getWeekRange(dateStr, { weekStart = state.weekStart, mobile = false } = {}) {
+export function getWeekRange(dateStr: string, { weekStart = state.weekStart, mobile = false }: { weekStart?: number; mobile?: boolean } = {}): { from: string; to: string } {
   const start = startOfWeekOf(dateStr, weekStart);
   const desktopFrom = start;
   const desktopTo   = addDays(start, 6);
@@ -445,7 +452,7 @@ export function getWeekRange(dateStr, { weekStart = state.weekStart, mobile = fa
   };
 }
 
-export function getAgendaRange(dateStr) {
+export function getAgendaRange(dateStr: string): { from: string; to: string } {
   return { from: dateStr, to: addDays(dateStr, 30) };
 }
 
@@ -454,7 +461,7 @@ export function getAgendaRange(dateStr) {
  * Termin, nicht als Ladespanne. Deshalb nicht getRangeForView(): dessen
  * Monatsspanne ist das Wochenraster und begänne im Vormonat.
  */
-export function visibleDayRange(view, cursor, weekStart = 1, { mobile = false } = {}) {
+export function visibleDayRange(view: CalendarView, cursor: string, weekStart = 1, { mobile = false }: { mobile?: boolean } = {}): { from: string; to: string } {
   if (view === 'month')  return monthPeriodKeys(cursor);
   if (view === 'week' && mobile) {
     // Am Telefon zeigt die Woche nur die drei Tage ab dem Cursor
@@ -476,37 +483,37 @@ export function visibleDayRange(view, cursor, weekStart = 1, { mobile = false } 
  * hat: Toolbar-„+", FAB, Leerzustand der Agenda (#737). Die Entscheidung selbst
  * trifft defaultDateInPeriod() - sie gilt hausweit und nicht nur hier.
  */
-export function newEventDefaultDate(view, cursor, today, weekStart = 1, { mobile = false } = {}) {
+export function newEventDefaultDate(view: CalendarView, cursor: string | null | undefined, today: string, weekStart = 1, { mobile = false }: { mobile?: boolean } = {}): string {
   if (!cursor) return today;
   const { from, to } = visibleDayRange(view, cursor, weekStart, { mobile });
   return defaultDateInPeriod(from, to, today);
 }
 
 /** newEventDefaultDate() für den aktuellen State - der Normalfall an den Aufrufstellen. */
-export function newEventDate() {
+export function newEventDate(): string {
   // Am Telefon WÄHLT der Monat einen Tag, und die Liste darunter zeigt ihn:
   // „+" legt dann für diesen Tag an, nicht für den Monatsersten. Auf dem
   // Desktop ist der Cursor im Monat unsichtbar, dort gilt die Zeitraumregel.
-  if (state.view === 'month' && isMonthSplit()) return state.cursor;
+  if (state.view === 'month' && isMonthSplit()) return state.cursor!;
   // Dieselbe Telefonbreite entscheidet ueber das 3-Tage-Fenster der Woche
   // (renderWeekView): der Vorschlag bleibt in dem, was zu sehen ist.
   return newEventDefaultDate(state.view, state.cursor, state.today, state.weekStart, { mobile: isMonthSplit() });
 }
 
 /** Der geteilte Monat (Raster oben, Tagesliste unten) - die Telefonbreite. */
-export function isMonthSplit() {
+export function isMonthSplit(): boolean {
   return typeof window !== 'undefined' && (window.matchMedia?.(MOBILE_MEDIA_QUERY).matches ?? false);
 }
 
 /** Der Cursor einen Schritt weiter - EINE Regel fuer Pfeil, Kuerzel und Wisch. */
-export function neighborCursor(dir) {
+export function neighborCursor(dir: number): string {
   const step = currentPeriodStep();
   return step.unit === 'month'
-    ? monthStepCursor(state.cursor, dir)
-    : addDays(state.cursor, dir * step.days);
+    ? monthStepCursor(state.cursor!, dir)
+    : addDays(state.cursor!, dir * step.days);
 }
 
-export function timeToMinutes(timeStr) {
+export function timeToMinutes(timeStr: string | null | undefined): number {
   if (!timeStr) return 0;
   const [h, m] = timeStr.split(':').map(Number);
   return h * 60 + (m || 0);

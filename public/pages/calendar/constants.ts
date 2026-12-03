@@ -7,6 +7,7 @@
 import { t } from '/i18n.js';
 import { canChangeRecord, isNavModuleReadOnly } from '/permissions.js';
 import { state } from './state.ts';
+import type { CalendarEvent } from './state.ts';
 
 // --------------------------------------------------------
 // Konstanten
@@ -72,7 +73,7 @@ export const EVENT_COLOR_NAMES = () => ({
  * hier in Grossbuchstaben, ein CalDAV-Server schickt `#34c759` genauso gern -
  * derselbe Farbwert, und ein `===` haelt die beiden fuer verschieden.
  */
-export const sameColor = (a, b) =>
+export const sameColor = (a: string | null | undefined, b: string | null | undefined): boolean =>
   typeof a === 'string' && typeof b === 'string' && a.toLowerCase() === b.toLowerCase();
 
 /**
@@ -96,7 +97,7 @@ export const sameColor = (a, b) =>
 // eine zweite CSS-Deklaration dahinter.
 const HEX_COLOR_RE = /^#[0-9A-Fa-f]{6}$/;
 
-export function pickerColors(event) {
+export function pickerColors(event: Pick<CalendarEvent, 'color'> | null | undefined): string[] {
   const own = event?.color;
   if (!own || !HEX_COLOR_RE.test(own)) return EVENT_COLORS;
   if (EVENT_COLORS.some((c) => sameColor(c, own))) return EVENT_COLORS;
@@ -130,7 +131,7 @@ export const COLOR_INHERIT = '';
  *    von einer bewussten Wahl war, hat er die Personenfarbe verdraengt, ohne dass
  *    sie je jemand abgewaehlt haette.
  */
-export function colorToSave(activeSwatchColor, event) {
+export function colorToSave(activeSwatchColor: string | null | undefined, event: Pick<CalendarEvent, 'color'> | null | undefined): string | null {
   if (activeSwatchColor === COLOR_INHERIT) return null;
   if (activeSwatchColor) return activeSwatchColor;
   return event?.color ?? null;
@@ -259,7 +260,7 @@ export function readOnly() {
  * Gehoert mir dieser Termin (R23, D5)? Angelegt oder zugewiesen - dieselbe
  * Regel wie `ownsEvent()` in server/routes/calendar/crud/core.ts.
  */
-function ownsEvent(ev) {
+function ownsEvent(ev: CalendarEvent | null | undefined): boolean {
   const me = state.currentUserId;
   if (me == null || !ev) return false;
   if (Number(ev.created_by) === Number(me) || Number(ev.assigned_to) === Number(me)) return true;
@@ -271,12 +272,12 @@ function ownsEvent(ev) {
  * zugewiesene - ein fremder oeffnet als Leseansicht, ohne Bearbeiten und
  * Loeschen, mit dem Satz, wer ihn angelegt hat.
  */
-export function mayChangeEvent(ev) {
+export function mayChangeEvent(ev: CalendarEvent | null | undefined): boolean {
   if (readOnly() || !ev) return false;
   return canChangeRecord('calendar', ownsEvent(ev));
 }
 
 /** Gemessene Stundenhoehe einer 24-Stunden-Spalte (Klick- und Scroll-Mathematik). */
-export function measuredHourHeight(colEl) {
+export function measuredHourHeight(colEl: Element | null | undefined): number {
   return (colEl?.getBoundingClientRect?.().height || 0) / 24;
 }

@@ -7,6 +7,7 @@ import { t } from '/i18n.js';
 import { esc } from '/utils/html.js';
 import { resolveEventColor } from '/shared/event-color.js';
 import { renderAvatarStack } from '/components/user-multi-select.js';
+import type { CalendarEvent } from './state.ts';
 
 // --------------------------------------------------------
 // Farbberechnung: die spezifischste Angabe gewinnt
@@ -24,7 +25,7 @@ import { renderAvatarStack } from '/components/user-multi-select.js';
  * diagonal geteilte Füllung - die wirkte wie ein Render-Artefakt und blieb bei der
  * zweiten Farbe ungeprüft im Kontrast.
  */
-export function resolveEventBackground(ev) {
+export function resolveEventBackground(ev: CalendarEvent) {
   return resolveEventColor(ev);
 }
 
@@ -34,7 +35,7 @@ export function resolveEventBackground(ev) {
  * color-mix ab (theme-korrekt in Light & Dark, WCAG-AA für die gesamte Palette).
  * Ersetzt die frühere vollgesättigte Füllung + getContrastColor-Textfarbe.
  */
-export function eventSurfaceStyle(ev) {
+export function eventSurfaceStyle(ev: CalendarEvent) {
   return `--ev-color:${esc(resolveEventColor(ev))};`;
 }
 
@@ -44,7 +45,7 @@ export function eventSurfaceStyle(ev) {
  * Assignee; der Stack liefert die Identität (Foto/Initialen), die Farbe allein
  * nicht kommunizieren kann. Leerstring, wenn niemand zugewiesen ist.
  */
-export function chipAssigneeStack(ev, { size, maxVisible }) {
+export function chipAssigneeStack(ev: CalendarEvent, { size, maxVisible }: { size: number; maxVisible: number }) {
   const users = ev.assigned_users ?? [];
   if (!users.length) return '';
   return `<span class="cal-chip__assigned">${renderAvatarStack(users, { size, maxVisible })}</span>`;
@@ -56,13 +57,13 @@ export function chipAssigneeStack(ev, { size, maxVisible }) {
  * aria-label-Attribute - damit Screenreader sie im Gitter mitbekommen.
  * Leerstring, wenn niemand zugewiesen ist.
  */
-export function chipAssigneeLabel(ev) {
+export function chipAssigneeLabel(ev: CalendarEvent) {
   const names = (ev.assigned_users ?? []).map((u) => u.display_name).filter(Boolean);
   return names.length ? `${t('calendar.assignedLabel')}: ${names.join(', ')}` : '';
 }
 
 /** Escapte ` · Zugewiesen an: …`-Ergänzung zum Anhängen an ein title-Attribut. */
-export function chipAssigneeTitleSuffix(ev) {
+export function chipAssigneeTitleSuffix(ev: CalendarEvent) {
   const label = chipAssigneeLabel(ev);
   return label ? ` · ${esc(label)}` : '';
 }

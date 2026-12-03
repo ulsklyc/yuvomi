@@ -10,6 +10,7 @@ import { localizeBirthdayEvent } from '/utils/birthday-event.js';
 import { errorSentence } from '/utils/friendly-error.js';
 import { applyPendingCalendarDeleteOverlay } from '/utils/calendar-delete.js';
 import { calHooks, calState, calendarLoads, state, wasteLoads } from './state.ts';
+import type { CalendarEvent, CalendarHoliday, CalendarPreferences, CalendarScheduleEntry, CalendarScheduleWarning, CalendarTask, CalendarWasteOccurrence } from './state.ts';
 import { addDays, getRangeForView } from './dates.ts';
 import { UP_NEXT_DAYS, scheduleEnabled, wasteEnabled } from './filters-model.ts';
 import { filterTasksForCalendar } from './day-items.ts';
@@ -17,6 +18,15 @@ import { filterTasksForCalendar } from './day-items.ts';
 // --------------------------------------------------------
 // API
 // --------------------------------------------------------
+
+/** The answers loadRange() collects in one generation; each API answer is an envelope with `data`. */
+interface LoadRangeAnswers {
+  evRes: { data?: CalendarEvent[] | null };
+  taskRes: { data?: CalendarTask[] | null };
+  holRes: { data?: CalendarHoliday[] | null };
+  scheduleRes: { data?: { entries?: CalendarScheduleEntry[]; warnings?: CalendarScheduleWarning[] } | null };
+  offlineSince: Date | null;
+}
 
 /**
  * Ladefenster mit einem Tag Rand an beiden Seiten.
@@ -33,7 +43,7 @@ import { filterTasksForCalendar } from './day-items.ts';
  * buildDayIndex() lokal - dort klammert state.rangeFrom/rangeTo auf das
  * Anzeigefenster, weshalb die Randtage nichts Fremdes einblenden.
  */
-export function fetchWindow(from, to) {
+export function fetchWindow(from: string, to: string) {
   return { from: addLocalDays(from, -1), to: addLocalDays(to, 1) };
 }
 
@@ -50,7 +60,7 @@ export function fetchWindow(from, to) {
  * nur die Modul-Abschaltung, nicht die Leserechte prueft - Waste verlangt
  * ausdruecklich beides, "eingeschaltet UND lesbar".
  */
-async function loadWasteRange(from, to) {
+async function loadWasteRange(from: string, to: string) {
   if (!wasteEnabled()) {
     state.wasteOccurrences = [];
     state.wasteLoadError = null;
@@ -62,17 +72,17 @@ async function loadWasteRange(from, to) {
     () => api.get(`/waste/occurrences?from=${win.from}&to=${win.to}`),
     {
       isCurrent: () => {
-        const selected = getRangeForView(state.view, state.cursor);
+        const selected = getRangeForView(state.view, state.cursor!);
         return state.view === selection.view
           && state.cursor === selection.cursor
           && selected.from === selection.from
           && selected.to === selection.to;
       },
-      apply: (res) => {
+      apply: (res: { data?: CalendarWasteOccurrence[] | null }) => {
         state.wasteOccurrences = res.data ?? [];
         state.wasteLoadError = null;
       },
-      applyError: (err) => {
+      applyError: (err: Error) => {
         console.error('[Calendar] loadWasteRange Fehler:', err);
         state.wasteOccurrences = [];
         state.wasteLoadError = err;
@@ -81,7 +91,7 @@ async function loadWasteRange(from, to) {
   );
 }
 
-export async function loadRange(from, to) {
+export async function loadRange(from: string, to: string) {
   const win     = fetchWindow(from, to);
   const calPath = `/calendar?from=${win.from}&to=${win.to}`;
   const selection = { view: state.view, cursor: state.cursor, from, to };
@@ -105,15 +115,15 @@ export async function loadRange(from, to) {
     },
     {
       isCurrent: () => {
-        const selected = getRangeForView(state.view, state.cursor);
+        const selected = getRangeForView(state.view, state.cursor!);
         return state.view === selection.view
           && state.cursor === selection.cursor
           && selected.from === selection.from
           && selected.to === selection.to;
       },
-      apply: ({ evRes, taskRes, holRes, scheduleRes, offlineSince }) => {
+      apply: ({ evRes, taskRes, holRes, scheduleRes, offlineSince }: LoadRangeAnswers) => {
         state.loadError = null;
-        state.events = (evRes.data ?? []).map(localizeBirthdayEvent);
+        state.events = (evRes.data ?? []).map(localizeBirthdayEvent) as CalendarEvent[];
         applyPendingCalendarDeleteOverlay(state, { freshEvents: true });
         state.tasks = filterTasksForCalendar(taskRes.data ?? []);
         state.holidays = holRes.data ?? [];
@@ -126,7 +136,7 @@ export async function loadRange(from, to) {
         // Loeschen, Heute), gilt auch fuer „Als Naechstes" in der Seitenleiste.
         if (from <= addDays(state.today, UP_NEXT_DAYS) && to >= state.today) calState._upNext.day = null;
       },
-      applyError: (err) => {
+      applyError: (err: Error) => {
         console.error('[Calendar] loadRange Fehler:', err);
         // Der Toast allein liess ein leeres Monatsgitter stehen - nicht zu
         // unterscheiden von einem Monat ohne Termine - und in der Agenda den
@@ -156,7 +166,7 @@ export async function loadLocalCalendars() {
   } catch (err) {
     console.warn('[Calendar] Local calendars fetch failed:', err);
     state.localCalendars = [];
-    state.localCalendarsError = err;
+    state.localCalendarsError = err as Error;
   }
 }
 
@@ -178,7 +188,7 @@ export async function loadLocalCalendars() {
  * gezeichnet: Abhaken, Ablegen und Löschen ändern, WELCHE Aufgaben auf einem
  * Tag stehen, nicht nur wie sie aussehen.
  */
-export async function openTaskFromCalendar(taskId) {
+export async function openTaskFromCalendar(taskId: number) {
   try {
     const { openTaskById } = await import('/pages/tasks.js');
     await openTaskById(taskId, {
@@ -186,7 +196,7 @@ export async function openTaskFromCalendar(taskId) {
       container: calState._container,
       onChanged: async () => {
         await loadRange(state.rangeFrom, state.rangeTo);
-        calHooks.renderView();
+        calHooks.renderView!();
       },
     });
   } catch (err) {
@@ -196,7 +206,7 @@ export async function openTaskFromCalendar(taskId) {
 }
 
 /** Steht die Serie mit dieser Stamm-ID im Zustand, als Stammzeile oder Vorkommen? */
-export function includesSeries(events, seriesId) {
+export function includesSeries(events: CalendarEvent[], seriesId: string | number | null | undefined): boolean {
   const id = Number(seriesId);
   return events.some((ev) => Number(ev.series_id ?? ev.id) === id || Number(ev.id) === id);
 }
@@ -219,7 +229,7 @@ export async function reloadCalendarEventsOnly() {
   let fresh = false;
   let applied = false;
   try {
-    const { from, to } = getRangeForView(state.view, state.cursor);
+    const { from, to } = getRangeForView(state.view, state.cursor!);
     const selection = { view: state.view, cursor: state.cursor, from, to };
     const win = fetchWindow(from, to);
     applied = await calendarLoads.run(
@@ -233,14 +243,14 @@ export async function reloadCalendarEventsOnly() {
       },
       {
         isCurrent: () => {
-          const selected = getRangeForView(state.view, state.cursor);
+          const selected = getRangeForView(state.view, state.cursor!);
           return state.view === selection.view
             && state.cursor === selection.cursor
             && selected.from === selection.from
             && selected.to === selection.to;
         },
-        apply: (res) => {
-          state.events = (res.data ?? []).map(localizeBirthdayEvent);
+        apply: (res: { data?: CalendarEvent[] | null }) => {
+          state.events = (res.data ?? []).map(localizeBirthdayEvent) as CalendarEvent[];
           applyPendingCalendarDeleteOverlay(state, { freshEvents: true });
         },
       },
@@ -262,7 +272,7 @@ export async function reloadCalendarEventsOnly() {
  * partial-state race this path exists to close.
  */
 export async function reloadCalendarRangeAfterDelete() {
-  const { from, to } = getRangeForView(state.view, state.cursor);
+  const { from, to } = getRangeForView(state.view, state.cursor!);
   await loadRange(from, to);
 }
 
@@ -271,7 +281,7 @@ export async function reloadCalendarRangeAfterDelete() {
  * Service-Worker-API-Cache. Findet den Cache versionsunabhängig per Prefix.
  * @returns {Promise<Date|null>}
  */
-async function getCachedAt(path) {
+async function getCachedAt(path: string): Promise<Date | null> {
   if (typeof caches === 'undefined') return null;
   try {
     const names    = await caches.keys();
@@ -307,7 +317,7 @@ export async function loadUsers() {
  * Die Kalenderseite holt sie beim Aufbau; ein Termin, der UEBER einer anderen
  * Seite bearbeitet wird (openEventById), holt sie selbst (loadAwayFormContext).
  */
-export function applyEventFormPreferences(prefs = {}, documentOptions = {}) {
+export function applyEventFormPreferences(prefs: CalendarPreferences = {}, documentOptions: { active_upload_backend?: string | null } = {}) {
   state.holidayPrefs  = prefs ?? {};
   state.weekStart     = weekStartIndex(prefs?.week_start);
   // Der frische Wert auch fuer den Datepicker, der ihn aus i18n.js liest (#2533).
@@ -324,7 +334,7 @@ export function applyEventFormPreferences(prefs = {}, documentOptions = {}) {
 }
 
 export async function reloadForView() {
-  const { from, to } = getRangeForView(state.view, state.cursor);
+  const { from, to } = getRangeForView(state.view, state.cursor!);
   // A navigation is a newer selection even when its range is already cached.
   // This invalidates an in-flight response for the range just left.
   calendarLoads.invalidate();
