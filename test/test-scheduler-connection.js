@@ -13,9 +13,12 @@
  */
 process.env.SESSION_SECRET = process.env.SESSION_SECRET || 'test-secret';
 process.env.DB_PATH = ':memory:';
+// The ICS feed below is served on 127.0.0.1.
+process.env.ICS_SUBSCRIPTION_ALLOW_PRIVATE_NETWORK = 'true';
 
 import { test, mock } from 'node:test';
 import assert from 'node:assert/strict';
+import http from 'node:http';
 
 const DB_URL = new URL('../server/db.js', import.meta.url).href;
 const realDb = await import(DB_URL);
@@ -41,6 +44,7 @@ const { scheduledSync } = await import('../server/services/recipe-provider-sync.
 const { runDueMedications } = await import('../server/services/medication-scheduler.js');
 const { runDuePushes } = await import('../server/services/push-scheduler.js');
 const { runDueAllowances } = await import('../server/services/reward-money-scheduler.js');
+const icsSubscription = await import('../server/services/ics-subscription.js');
 
 const db = realDb.get();
 
@@ -144,3 +148,29 @@ for (const [name, tick] of /** @type {const} */ ([
     }
   });
 }
+
+test('the ICS sync reads the connection once while it stores a feed', async (t) => {
+  // A run that fetches a feed and writes its events: list, upsert, default
+  // people and the subscription row all go through the connection it read.
+  // The event lies 30 days ahead: the sync only stores events inside its
+  // rolling window (six months back, twelve ahead).
+  const feed = http.createServer((_req, res) => {
+    res.writeHead(200, { 'Content-Type': 'text/calendar' });
+    res.end([
+      'BEGIN:VCALENDAR', 'VERSION:2.0', 'BEGIN:VEVENT', 'UID:sched-ics-1@test',
+      `DTSTART:${new Date(Date.now() + 30 * 86_400_000).toISOString().slice(0, 10).replaceAll('-', '')}T090000Z`, 'SUMMARY:Feed', 'END:VEVENT', 'END:VCALENDAR', '',
+    ].join('\r\n'));
+  });
+  await new Promise((resolve) => { feed.listen(0, '127.0.0.1', () => resolve(undefined)); });
+  t.after(() => feed.close());
+  const user = db.prepare(`
+    INSERT INTO users (username, display_name, password_hash, role) VALUES ('ics', 'Ics', 'x', 'member')
+  `).run().lastInsertRowid;
+  const port = /** @type {import('node:net').AddressInfo} */ (feed.address()).port;
+  db.prepare(`
+    INSERT INTO ics_subscriptions (name, url, color, shared, created_by) VALUES ('Feed', ?, '#112233', 1, ?)
+  `).run(`http://127.0.0.1:${port}/feed.ics`, user);
+  assert.equal(await readsDuring(() => icsSubscription.sync()), 1);
+  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM calendar_events WHERE external_calendar_id = 'sched-ics-1@test'").get().n, 1,
+    'the run stored the feed');
+});

@@ -286,7 +286,7 @@ test('ICS-Import ganztaegig: eine Datums-Absage bleibt ihr Tag', async () => {
     'DTSTART;VALUE=DATE:20350320', 'DTEND;VALUE=DATE:20350321', 'RRULE:FREQ=DAILY',
     'EXDATE;VALUE=DATE:20350326', 'END:VEVENT',
   );
-  await importToLocal(1, { ics });
+  await importToLocal(db, 1, { ics });
   const series = seriesRow();
   assert.deepEqual(exceptionsOf(series.id), ['2035-03-26']);
 });
@@ -311,7 +311,7 @@ const BERLIN_WEEKLY = {
 for (const [name, c] of Object.entries({ 'Berlin woechentlich 01:30': BERLIN_WEEKLY, ...CASES })) {
   test(`ICS-Import, ${name}: die Serie behaelt ihre Zone, die Absage trifft ihr Vorkommen`, async () => {
     setHousehold(c.zone);
-    await importToLocal(1, { ics: c.ics() });
+    await importToLocal(db, 1, { ics: c.ics() });
     const series = seriesRow();
     assert.deepEqual(shownDays(c.zone, c.window), c.expected, 'Kalender');
     assert.equal(series.tzid, c.zone, 'tzid des DTSTART bleibt an der Serie');
@@ -325,7 +325,7 @@ for (const [name, c] of Object.entries({ 'Berlin woechentlich 01:30': BERLIN_WEE
 
 test('ICS-Import, Berlin woechentlich: eine Haushaltszone ausserhalb der Serie aendert nichts', async () => {
   setHousehold('America/Chicago');
-  await importToLocal(1, { ics: BERLIN_WEEKLY.ics() });
+  await importToLocal(db, 1, { ics: BERLIN_WEEKLY.ics() });
   assert.deepEqual(shownDays(BERLIN_WEEKLY.zone, BERLIN_WEEKLY.window), BERLIN_WEEKLY.expected);
 });
 
@@ -335,7 +335,7 @@ test('ICS-Import mit fremdem Zonennamen: die Serie bleibt ohne Zone', async () =
     start: 'TZID=W. Europe Standard Time:20351007T013000', end: 'TZID=W. Europe Standard Time:20351007T023000',
     rule: 'FREQ=WEEKLY',
   }));
-  await importToLocal(1, { ics });
+  await importToLocal(db, 1, { ics });
   assert.equal(seriesRow().tzid, null);
 });
 
@@ -345,7 +345,7 @@ test('ICS-Import ohne TZID: die Serie bleibt ohne Zone', async () => {
     start: 'VALUE=DATE-TIME:20351007T120000Z', end: 'VALUE=DATE-TIME:20351007T130000Z',
     rule: 'FREQ=WEEKLY',
   }));
-  await importToLocal(1, { ics });
+  await importToLocal(db, 1, { ics });
   assert.equal(seriesRow().tzid, null);
 });
 
