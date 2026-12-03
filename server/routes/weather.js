@@ -142,7 +142,7 @@ export function owmLanguage(raw) {
 // sahen beide gleich aus, `{ data: null }`, und die Kachel verschwand bei einem
 // Anbieterfehler aus dem Raster UND aus der Anpassen-Ablage.
 // ----------------------------------------------------------------
-export const WEATHER_REASON = Object.freeze({
+const WEATHER_REASON = Object.freeze({
   NOT_CONFIGURED: 'not_configured',
   UPSTREAM_ERROR: 'upstream_error',
 });
