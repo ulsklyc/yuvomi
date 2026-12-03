@@ -1495,7 +1495,7 @@ test('#1431 ICS, Feiertage, Rezepte, Abfall und Medikamente beginnen waehrend ei
     assert.deepEqual(await recipes.sync(), skipped, 'Rezept-Anbieter');
     assert.deepEqual(await recipes.syncOne(1), skipped, 'ein Rezept-Konto');
     assert.deepEqual(await waste.runDueWasteSourceRefreshes(), skipped, 'Abfall-Quellen');
-    assert.deepEqual(await medication.processDueMedications(), skipped, 'Medikamente');
+    assert.deepEqual(await medication.runDueMedications(), skipped, 'Medikamente');
   } finally {
     state.setRestoreRunning(false);
   }

@@ -987,8 +987,7 @@ test('Erinnerungen: offene sind geloescht, und eine neu entstandene geht weder a
   db.prepare("INSERT INTO notification_channels (provider, name, enabled, scope) VALUES ('ntfy', 'Haushalt', 1, 'household')").run();
   const pushed = [];
   const channelled = [];
-  await processDueNotifications({
-    database: db,
+  await processDueNotifications(db, {
     now: new Date('2020-01-03T00:00:00Z'),
     pushService: { sendPushToUser: async (_db, userId) => { pushed.push(userId); return 1; } },
     providers: { ntfy: { send: async ({ payload }) => { channelled.push(payload); } } },

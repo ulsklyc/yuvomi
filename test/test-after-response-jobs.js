@@ -42,6 +42,7 @@ function probe(src, extra = '') {
       export async function sendPush() {}
       export async function tick() {}
       export function wrapped() { return runExternalJob(() => sendPush()); }
+      export function wrappedDb() { return runDbJob((db) => sendPush(db)); }
       ${extra}
     `, { blankLiterals: true })],
   ]);
@@ -77,6 +78,9 @@ test('Selbstprobe: verbraucht, gewickelt, tot oder im Text zaehlt nicht', () => 
     ['runExternalJob im Pfeilrumpf', 'defer(() => runExternalJob(() => sendPush()).catch(log));'],
     ['nachgewiesene Huelle', 'res.json({}); wrapped().catch(log);'],
     ['Timer mit gewickeltem Tick', 'setInterval(() => runExternalJob(tick).catch(log), 1000);'],
+    ['runDbJob als Kopf', 'res.json({}); runDbJob((db) => sendPush(db)).catch(log);'],
+    ['nachgewiesene Huelle ueber runDbJob', 'res.json({}); wrappedDb().catch(log);'],
+    ['Timer mit Tick in runDbJob', 'setInterval(() => runDbJob(tick).catch(log), 1000);'],
     ['Definition', 'async function sendPush() {}\nclass A { async tick() { return 1; } }'],
     ['Kommentar', '// sendPush().catch(log);\n/* tick(); */'],
     ['String', "log.info('sendPush().catch(log)');"],
@@ -108,7 +112,7 @@ test('Selbstprobe: eine gleichnamige Definition ohne Huelle hebt die Huelle auf'
 // wenn nach dem ersten `await` (hinter dessen Operand) ein Schreiber folgt, ein
 // Rueckruf an `.on`/`.once`/`.then`/`.catch`/`.finally` oder an einen Timer
 // schreibt (der `tokens`-Listener) oder sie eine spaet schreibende Funktion ruft.
-// Was in `runExternalJob(...)`/`runSerialized(...)` steht, zaehlt nicht.
+// Was in `runExternalJob(...)`/`runSerialized(...)`/`runDbJob(...)` steht, zaehlt nicht.
 
 const PROBE_DIENST = `
   import * as db from '../db.js';
@@ -124,6 +128,7 @@ const PROBE_DIENST = `
   export async function writeFirst() { cfgSet('seen', 1); return fetchItems(); }
   export async function awaitWriter() { await cfgSet('x', 1); return 1; }
   export function asJob() { return runExternalJob(() => refreshList()); }
+  export function asDbJob() { return runDbJob((conn) => refreshList(conn)); }
 `;
 
 function probeRoutes(route, dienst = PROBE_DIENST) {
@@ -160,6 +165,7 @@ test('#1551 Selbstprobe: Lesen, Schreiben vor dem Warten, Jobs und Riegel zaehle
     ['schreibt vor dem ersten await', "router.get('/b', async (req, res) => { res.json(await dienst.writeFirst()); });"],
     ['await auf einen synchronen Schreiber', "router.get('/c', async (req, res) => { res.json(await dienst.awaitWriter()); });"],
     ['als Job', "router.get('/d', async (req, res) => { res.json(await dienst.asJob()); });"],
+    ['als Job mit Verbindung', "router.get('/d2', async (req, res) => { res.json(await dienst.asDbJob()); });"],
     ['im Kommentar', "router.get('/e', async (req, res) => {\n  // await dienst.refreshList();\n  res.json(await dienst.readOnly());\n});"],
     ['im String', "router.get('/f', async (req, res) => { log.info('await dienst.refreshList()'); res.json(await dienst.readOnly()); });"],
   ];

@@ -497,8 +497,8 @@ test('der Push-Lauf haelt remind_at als Zeitpunkt, nicht als Text', async () => 
   `);
   const due = insert.run(eventId, '2026-09-22T18:00:00+02:00', ADMIN).lastInsertRowid;        // 16:00Z
   const early = insert.run(eventId, '2026-09-22T13:00:00-04:00', ADMIN).lastInsertRowid;      // 17:00Z
-  await processDueNotifications({
-    database: db, now, pushService: { sendPushToUser: async () => 0 }, providers: {},
+  await processDueNotifications(db, {
+    now, pushService: { sendPushToUser: async () => 0 }, providers: {},
   });
   const pushed = (id) => db.prepare('SELECT pushed_at FROM reminders WHERE id = ?').get(id).pushed_at;
   assert.ok(pushed(due), 'faellig seit 30 Minuten: zugestellt');

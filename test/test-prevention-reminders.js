@@ -313,8 +313,8 @@ test('D6: der Push-Text nennt die betreute Person nur auf der geerbten Zeile', a
 
   // Faellig ab 2026-02-01T09:00 (31. Jan + 1 Monat -> 28. Feb? nein: given_on
   // 2026-01-01 + 1 Monat = 2026-02-01, Vorlauf 0). "now" liegt danach.
-  await processDueNotifications({
-    database: db, channelStore: store, pushService, providers: {},
+  await processDueNotifications(db, {
+    channelStore: store, pushService, providers: {},
     now: new Date('2026-02-02T10:00:00Z'),
   });
 

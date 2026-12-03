@@ -527,13 +527,13 @@ test('scheduler pushes only due, undismissed, unpushed reminders and marks them'
   // dismissed -> skip
   db.prepare("INSERT INTO reminders (entity_type,entity_id,remind_at,dismissed,created_by) VALUES ('task',1,?,1,1)").run(pastIso());
 
-  const r1 = await processDuePushes({ database: db, pushService });
+  const r1 = await processDuePushes(db, { pushService });
   assert.equal(r1.pushed, 1);
   assert.equal(webpush.calls.length, 1);
   assert.match(webpush.calls[0].payload, /Müll rausbringen/);
 
   // second run: nothing new (pushed_at set)
-  const r2 = await processDuePushes({ database: db, pushService });
+  const r2 = await processDuePushes(db, { pushService });
   assert.equal(r2.pushed, 0);
   assert.equal(webpush.calls.length, 1);
 });
@@ -578,7 +578,7 @@ test('scheduler marks pushed_at even when user has no subscriptions', async () =
   const pushService = createPushService({ webpush });
   db.prepare("INSERT INTO tasks (id,title,created_by) VALUES (1,'X',1)").run();
   db.prepare("INSERT INTO reminders (entity_type,entity_id,remind_at,created_by) VALUES ('task',1,?,1)").run(pastIso());
-  await processDuePushes({ database: db, pushService });
+  await processDuePushes(db, { pushService });
   assert.equal(db.prepare('SELECT pushed_at FROM reminders').get().pushed_at !== null, true);
 });
 

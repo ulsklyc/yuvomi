@@ -188,8 +188,7 @@ async function apiIds(path) {
 
 async function deliver() {
   const push = [];
-  await processDueNotifications({
-    database: db,
+  await processDueNotifications(db, {
     channelStore: createNotificationChannelStore({ db }),
     pushService: { sendPushToUser: async (_db, userId, payload) => { push.push({ userId, ...payload }); return 1; } },
     providers: {},
