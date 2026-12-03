@@ -675,7 +675,7 @@
 ["schemas ShoppingCategoriesResponse","88b84e691c1d93c33f2a150c1a39a87c315e77bab367c2b83f89d29b3dbaddc0"],
 ["schemas ShoppingSuggestion","1b1306bb38a2820898517eb2029460e4de97835ea7f0d5a61df1e3ed4731ef6a"],
 ["schemas ShoppingSuggestionsResponse","a8ef195b616c7eb9730d103ae6d542ae6405979a67fa38f06edd8f360dcad261"],
-["schemas ShoppingItem","cf5c50c6b8b2ba82bf61976d5c759df1e46998b775f04ad74a43530efcbe8eba"],
+["schemas ShoppingItem","c98f2a82ca9b84177282b81e32b239a29cd052289c567fb3ba2c6dc347e04325"],
 ["schemas ShoppingListItem","6f16abbcbf0cebe602c01d07c9681810372bc9500f2024d6c9bef2936ca2fec6"],
 ["schemas ShoppingItemsResponse","7df3c283dcf79dabe23b85d70ee22a49eb34536c2f3d27af16a0e4d11c7acd7b"],
 ["schemas ShoppingItemCreateInput","e80ebb5ab0828ce766144e7b0840e26b892271923b97801f2071bf842f747df6"],
