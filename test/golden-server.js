@@ -6,7 +6,8 @@
  *          answers. Both need the same household and the same clock, so
  *          neither may own them: this module starts the server in this
  *          process with a fake `Date`, seeds the visibility matrix plus the
- *          overview extras, settles SQLite's own clock stamps and hands back
+ *          overview extras and the page extras (test/page-golden-seed.js),
+ *          settles SQLite's own clock stamps and hands back
  *          the handles a suite reads with.
  *
  * DETERMINISM (moved here unchanged from test/test-overview-golden.js):
@@ -35,6 +36,7 @@ import assert from 'node:assert/strict';
 import { startTestServer } from './server-ready.js';
 import { seedMatrix } from './visibility-matrix-seed.js';
 import { seedOverviewExtras } from './overview-golden-seed.js';
+import { seedPageExtras } from './page-golden-seed.js';
 
 /** The one instant the golden masters live in: a Wednesday, 10:30 in Berlin. */
 export const FROZEN_NOW = Date.parse('2026-03-11T09:30:00.000Z');
@@ -188,6 +190,9 @@ export async function startGoldenServer({ name, env = {} }) {
     },
   });
 
+  // Rows only a page reads (no reader of the overview or the search touches them).
+  seedPageExtras({ db, ids: seed.ids, shift: shiftDateKey, dates: { today } });
+
   // The birthday sync writes as it reads: the first read of reminders (or the
   // notification scheduler) gives each birthday its yearly calendar event. A
   // running household did that long ago; left to the first reader, an event
@@ -199,6 +204,13 @@ export async function startGoldenServer({ name, env = {} }) {
   for (const { id } of db.prepare(`SELECT id FROM users WHERE ${activeAccountSql('users')} ORDER BY id`).all()) {
     syncAllBirthdayReminders(db, id, new Date(FROZEN_NOW));
   }
+  // The scheduler's first tick (services/push-scheduler.js, 10 s after the
+  // start) syncs the cycle and prevention reminders of the page extras too:
+  // left to it, a reminder appeared in the middle of a run. Same loop, once.
+  const { syncAllCycleReminders } = await import('../server/services/cycle-reminders.js');
+  const { syncAllPreventionReminders } = await import('../server/services/prevention-reminders.js');
+  syncAllCycleReminders(db, new Date(FROZEN_NOW));
+  syncAllPreventionReminders(db, new Date(FROZEN_NOW));
 
   for (const { id } of db.prepare('SELECT id FROM users ORDER BY id').all()) {
     db.prepare('UPDATE users SET avatar_color = ? WHERE id = ?').run(PALETTE[id % PALETTE.length], id);
