@@ -208,6 +208,67 @@ test('deleting a non-default calendar reassigns events to the default calendar',
   assert.equal((await call('GET', `/${event.id}`)).body.data.local_calendar_id, defaultCalendar.id);
 });
 
+test('deleting a non-default calendar with an explicit target moves events there (#2570)', async () => {
+  const temp = await createCalendar('Temporary', '#8844AA');
+  const target = await createCalendar('Target', '#114477');
+  const event = await createEvent('Move me on purpose', temp.id);
+  const del = await call('DELETE', `/calendars/${temp.id}`, { body: { mode: 'move', target_calendar_id: target.id } });
+  assert.equal(del.status, 204);
+
+  const row = db.prepare('SELECT local_calendar_id FROM calendar_events WHERE id = ?').get(event.id);
+  assert.equal(row.local_calendar_id, target.id);
+  assert.equal(resolveLocalCalendarId(db, event.id), target.id);
+});
+
+test('deleting a non-default calendar refuses a target the same as the calendar itself (#2570)', async () => {
+  const temp = await createCalendar('Self target', '#8844AA');
+  const del = await call('DELETE', `/calendars/${temp.id}`, { body: { mode: 'move', target_calendar_id: temp.id } });
+  assert.equal(del.status, 400);
+  assert.equal(del.body.reason, 'calendar_move_target_same');
+  assert.ok(await call('GET', '/calendars').then((r) => r.body.data.some((/** @type {{ id: number }} */ c) => c.id === temp.id)), 'calendar is not deleted');
+});
+
+test('deleting a non-default calendar refuses a target that does not exist (#2570)', async () => {
+  const temp = await createCalendar('Bad target', '#8844AA');
+  const del = await call('DELETE', `/calendars/${temp.id}`, { body: { mode: 'move', target_calendar_id: 999999 } });
+  assert.equal(del.status, 400);
+  assert.equal(del.body.reason, 'calendar_selected_calendar_not_found');
+});
+
+test('deleting a non-default calendar with mode "delete" removes its events, their reminders, and itself (#2570)', async () => {
+  const temp = await createCalendar('To be emptied', '#8844AA');
+  const kept = await createCalendar('Untouched', '#223344');
+  const doomed = await createEvent('Goes away', temp.id);
+  const spared = await createEvent('Stays put', kept.id);
+  db.prepare(`
+    INSERT INTO reminders (entity_type, entity_id, remind_at, created_by)
+    VALUES ('event', ?, '2035-05-01T08:00:00Z', 1)
+  `).run(doomed.id);
+
+  const del = await call('DELETE', `/calendars/${temp.id}`, { body: { mode: 'delete' } });
+  assert.equal(del.status, 204);
+
+  assert.equal(db.prepare('SELECT id FROM calendar_events WHERE id = ?').get(doomed.id), undefined, 'event is gone');
+  assert.equal(
+    db.prepare("SELECT id FROM reminders WHERE entity_type = 'event' AND entity_id = ?").get(doomed.id),
+    undefined,
+    'its reminder is gone too',
+  );
+  assert.ok(db.prepare('SELECT id FROM calendar_events WHERE id = ?').get(spared.id), 'event in another calendar is untouched');
+  assert.equal(
+    (await call('GET', '/calendars')).body.data.some((/** @type {{ id: number }} */ c) => c.id === temp.id),
+    false,
+    'the emptied calendar itself is gone',
+  );
+});
+
+test('deleting an empty calendar with mode "delete" just removes the calendar (#2570)', async () => {
+  const empty = await createCalendar('Nothing in here', '#8844AA');
+  const del = await call('DELETE', `/calendars/${empty.id}`, { body: { mode: 'delete' } });
+  assert.equal(del.status, 204);
+  assert.equal((await call('GET', '/calendars')).body.data.some((/** @type {{ id: number }} */ c) => c.id === empty.id), false);
+});
+
 const MEMBER = { id: Number(db.prepare("INSERT INTO users (username, display_name, password_hash, role) VALUES ('member','Member','x','member')").run().lastInsertRowid), role: 'member' };
 
 test('member write access manages calendars; feeds and linked deletion require admin', async () => {
@@ -234,6 +295,51 @@ test('member write access manages calendars; feeds and linked deletion require a
     actor = MEMBER;
     assert.equal((await call('DELETE', `/calendars/${calendar.id}`)).status, 204);
   } finally { actor = ADMIN; }
+});
+
+test('mode "delete" only removes events the caller may delete one by one; the rest move to the default calendar (#2570, P1)', async () => {
+  const shared = await createCalendar('Shared with a private event', '#8844AA');
+  const foreignPrivate = await createEvent('Admin private', shared.id);
+  db.prepare("UPDATE calendar_events SET visibility = 'private' WHERE id = ?").run(foreignPrivate.id);
+  db.prepare(`
+    INSERT INTO reminders (entity_type, entity_id, remind_at, created_by)
+    VALUES ('event', ?, '2035-05-01T08:00:00Z', ?)
+  `).run(foreignPrivate.id, ADMIN.id);
+  actor = MEMBER;
+  try {
+    const own = await createEvent('Member own', shared.id);
+    const del = await call('DELETE', `/calendars/${shared.id}`, { body: { mode: 'delete' } });
+    assert.equal(del.status, 204);
+    assert.equal(db.prepare('SELECT id FROM calendar_events WHERE id = ?').get(own.id), undefined, 'the member\'s own event is gone');
+  } finally { actor = ADMIN; }
+  const survivor = db.prepare('SELECT id, local_calendar_id FROM calendar_events WHERE id = ?').get(foreignPrivate.id);
+  assert.ok(survivor, 'another member\'s private event survives a bulk delete by someone who cannot see it');
+  assert.equal(survivor.local_calendar_id, null, 'it moves to the default calendar like the move mode');
+  assert.ok(
+    db.prepare("SELECT id FROM reminders WHERE entity_type = 'event' AND entity_id = ?").get(foreignPrivate.id),
+    'its reminder survives with it',
+  );
+});
+
+test('mode "delete" judges an occurrence override by its series, like the single-event delete (#2570, P1)', async () => {
+  const shared = await createCalendar('Foreign series', '#8844AA');
+  const master = await createEvent('Admin series', shared.id);
+  db.prepare("UPDATE calendar_events SET recurrence_rule = 'FREQ=WEEKLY', visibility = 'private' WHERE id = ?").run(master.id);
+  const override = Number(db.prepare(`
+    INSERT INTO calendar_events (title, start_datetime, end_datetime, created_by, assigned_to, external_source,
+      visibility, recurrence_parent_id, recurrence_id, local_calendar_id)
+    VALUES ('Member occurrence', '2035-05-08T09:00', '2035-05-08T10:00', ?, ?, 'local', 'all', ?, '2035-05-08T09:00', ?)
+  `).run(ADMIN.id, MEMBER.id, master.id, shared.id).lastInsertRowid);
+  actor = MEMBER;
+  try {
+    const del = await call('DELETE', `/calendars/${shared.id}`, { body: { mode: 'delete' } });
+    assert.equal(del.status, 204);
+  } finally { actor = ADMIN; }
+  assert.ok(db.prepare('SELECT id FROM calendar_events WHERE id = ?').get(master.id), 'the foreign series survives');
+  assert.ok(
+    db.prepare('SELECT id FROM calendar_events WHERE id = ?').get(override),
+    'its override survives with it, even though the member is assigned to that occurrence',
+  );
 });
 
 test('calendar counts respect the viewer; household feeds have no private audience', async () => {
