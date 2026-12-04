@@ -24,6 +24,7 @@ import { queueEventDeletion, flushOutbound } from '../../services/calendar-outbo
 import { createLogger } from '../../logger.js';
 import { sqlInList } from '../../utils/sql-in-list.ts';
 import { feedUrl, getUserId } from './helpers.js';
+import { loadVisibleEvent, mayEditEventNow } from './crud/core.ts';
 
 const router = express.Router();
 const log = createLogger('Calendar');
@@ -242,16 +243,29 @@ router.delete('/calendars/:id', requireCalendarWrite, validateRequest(), (req, r
     SELECT * FROM calendar_events e WHERE ${localCalendarIdSql('e')} = ?
   `).all(id);
 
+  // Die Massenloeschung folgt derselben Regel wie die Einzelloeschung
+  // (crud/series.ts: loadVisibleEvent + refuseForeignEvent), keine zweite
+  // Fassung: geloescht wird nur, was die Person einzeln loeschen duerfte.
+  // Alles andere - ein fremder privater Termin, den sie nicht einmal sieht,
+  // oder ein fremder Termin ohne `calendar_edit_others` - wandert wie beim
+  // Verschieben in den Standardkalender, statt ungefragt mit unterzugehen.
+  const deletable = deleteEvents
+    ? events.filter((event) => loadVisibleEvent(event.id, req) && mayEditEventNow(req, event))
+    : [];
+  const kept = deleteEvents ? events.filter((event) => !deletable.includes(event)) : events;
+
   let queued = false;
   withTx(database, () => {
-    if (deleteEvents) {
-      if (events.length) {
-        for (const event of events) queued = queueEventDeletion(event, database) || queued;
-        const idList = sqlInList(events.map((e) => e.id));
-        database.prepare(`DELETE FROM reminders WHERE entity_type = 'event' AND entity_id IN (${idList.sql})`).run(idList.param);
-        database.prepare(`DELETE FROM calendar_events WHERE id IN (${idList.sql})`).run(idList.param);
-      }
-    } else if (events.length) {
+    if (deletable.length) {
+      for (const event of deletable) queued = queueEventDeletion(database, event) || queued;
+      const idList = sqlInList(deletable.map((e) => e.id));
+      database.prepare(`DELETE FROM reminders WHERE entity_type = 'event' AND entity_id IN (${idList.sql})`).run(idList.param);
+      database.prepare(`DELETE FROM calendar_events WHERE id IN (${idList.sql})`).run(idList.param);
+    }
+    if (deleteEvents && kept.length) {
+      const idList = sqlInList(kept.map((e) => e.id));
+      database.prepare(`UPDATE calendar_events SET local_calendar_id = NULL WHERE id IN (${idList.sql})`).run(idList.param);
+    } else if (!deleteEvents && events.length) {
       // NULL statt der Kennung des Standardkalenders: dieselbe Zeile, die
       // der Lesepfad ohnehin als Standard aufloest (localCalendarIdSql),
       // und bestehende Aufrufer ohne target_calendar_id sehen die exakt

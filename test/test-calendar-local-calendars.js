@@ -225,7 +225,7 @@ test('deleting a non-default calendar refuses a target the same as the calendar 
   const del = await call('DELETE', `/calendars/${temp.id}`, { body: { mode: 'move', target_calendar_id: temp.id } });
   assert.equal(del.status, 400);
   assert.equal(del.body.reason, 'calendar_move_target_same');
-  assert.ok(await call('GET', '/calendars').then((r) => r.body.data.some((c) => c.id === temp.id)), 'calendar is not deleted');
+  assert.ok(await call('GET', '/calendars').then((r) => r.body.data.some((/** @type {{ id: number }} */ c) => c.id === temp.id)), 'calendar is not deleted');
 });
 
 test('deleting a non-default calendar refuses a target that does not exist (#2570)', async () => {
@@ -256,7 +256,7 @@ test('deleting a non-default calendar with mode "delete" removes its events, the
   );
   assert.ok(db.prepare('SELECT id FROM calendar_events WHERE id = ?').get(spared.id), 'event in another calendar is untouched');
   assert.equal(
-    (await call('GET', '/calendars')).body.data.some((c) => c.id === temp.id),
+    (await call('GET', '/calendars')).body.data.some((/** @type {{ id: number }} */ c) => c.id === temp.id),
     false,
     'the emptied calendar itself is gone',
   );
@@ -266,7 +266,7 @@ test('deleting an empty calendar with mode "delete" just removes the calendar (#
   const empty = await createCalendar('Nothing in here', '#8844AA');
   const del = await call('DELETE', `/calendars/${empty.id}`, { body: { mode: 'delete' } });
   assert.equal(del.status, 204);
-  assert.equal((await call('GET', '/calendars')).body.data.some((c) => c.id === empty.id), false);
+  assert.equal((await call('GET', '/calendars')).body.data.some((/** @type {{ id: number }} */ c) => c.id === empty.id), false);
 });
 
 const MEMBER = { id: Number(db.prepare("INSERT INTO users (username, display_name, password_hash, role) VALUES ('member','Member','x','member')").run().lastInsertRowid), role: 'member' };
@@ -295,6 +295,30 @@ test('member write access manages calendars; feeds and linked deletion require a
     actor = MEMBER;
     assert.equal((await call('DELETE', `/calendars/${calendar.id}`)).status, 204);
   } finally { actor = ADMIN; }
+});
+
+test('mode "delete" only removes events the caller may delete one by one; the rest move to the default calendar (#2570, P1)', async () => {
+  const shared = await createCalendar('Shared with a private event', '#8844AA');
+  const foreignPrivate = await createEvent('Admin private', shared.id);
+  db.prepare("UPDATE calendar_events SET visibility = 'private' WHERE id = ?").run(foreignPrivate.id);
+  db.prepare(`
+    INSERT INTO reminders (entity_type, entity_id, remind_at, created_by)
+    VALUES ('event', ?, '2035-05-01T08:00:00Z', ?)
+  `).run(foreignPrivate.id, ADMIN.id);
+  actor = MEMBER;
+  try {
+    const own = await createEvent('Member own', shared.id);
+    const del = await call('DELETE', `/calendars/${shared.id}`, { body: { mode: 'delete' } });
+    assert.equal(del.status, 204);
+    assert.equal(db.prepare('SELECT id FROM calendar_events WHERE id = ?').get(own.id), undefined, 'the member\'s own event is gone');
+  } finally { actor = ADMIN; }
+  const survivor = db.prepare('SELECT id, local_calendar_id FROM calendar_events WHERE id = ?').get(foreignPrivate.id);
+  assert.ok(survivor, 'another member\'s private event survives a bulk delete by someone who cannot see it');
+  assert.equal(survivor.local_calendar_id, null, 'it moves to the default calendar like the move mode');
+  assert.ok(
+    db.prepare("SELECT id FROM reminders WHERE entity_type = 'event' AND entity_id = ?").get(foreignPrivate.id),
+    'its reminder survives with it',
+  );
 });
 
 test('calendar counts respect the viewer; household feeds have no private audience', async () => {
