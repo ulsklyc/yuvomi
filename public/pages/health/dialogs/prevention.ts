@@ -1,0 +1,295 @@
+/**
+ * The prevention dialog.
+ * Part of the health page; the entry and the order of the parts: health/index.ts.
+ */
+
+import { api } from '/api.js';
+import { t } from '/i18n.js';
+import { esc, REQUIRED_MARK } from '/utils/html.js';
+import { scheduleUndoableDelete } from '/utils/ux.js';
+import { todayKey } from '/shared/date.js';
+import { openModal, closeModal, captureModalContext, reportFieldErrors, constraintErrors, advancedSection, refocusAfterRender, dialogInitialFocus } from '/components/modal.js';
+import { errorSentence, isGone } from '/utils/friendly-error.js';
+import { intervalMonthsToInput, intervalInputToMonths } from '/utils/health-prevention.js';
+import { reloadAfterSave } from '/utils/reload-after-save.js';
+import { healthHooks } from '../state.ts';
+import { defaultVisibility, ownerField, readOnly } from '../access.ts';
+import { loadPreventionTypes, prevention } from '../views/prevention-model.ts';
+import { commitPendingDelete, markPendingDelete, pendingDeletes } from '../undo-delete.ts';
+import { reportError, restoreOrReload } from '../reload.ts';
+
+// --------------------------------------------------------
+// Erfassungs-Modal (Anlegen/Bearbeiten inkl. Löschen)
+// --------------------------------------------------------
+
+/**
+ * SPEICHERN SCHEITERT NUR AN DER GEWAEHLTEN ART (#1909): jemand hat sie in den
+ * Einstellungen geloescht, waehrend der Dialog offen war. Der Dialog bleibt,
+ * die Eingaben bleiben; die Seite holt den frischen Stand, die Auswahl steht
+ * danach auf "keine Art" (nie still auf einer anderen), das Namensfeld ist
+ * wieder da, und der Fokus steht auf der Auswahl. Dasselbe Muster wie in der
+ * Abfuhr (`waste_selected_type_not_found`).
+ *
+ * @returns {Promise<boolean>} true: behandelt, der Aufrufer meldet nichts mehr
+ */
+async function keepDialogForMissingType(err, select, syncName) {
+  if (!select || !isGone(err) || err.data.reason !== 'health_prevention_selected_type_not_found') return false;
+  window.yuvomi?.showToast(errorSentence(err), 'danger');
+  // Die Arten zuerst: reloadPrevention() holt nur Eintraege und Faelligkeiten,
+  // und die Auswahl boete sonst die geloeschte Art weiter an. Scheitert das
+  // Nachladen, faellt wenigstens die gewaehlte Art heraus - der Server hat
+  // gerade gesagt, dass es sie nicht mehr gibt (Codex an #1971).
+  const chosen = Number(select.value);
+  try {
+    await loadPreventionTypes();
+  } catch (loadErr) {
+    console.error('[Health] prevention types reload error:', loadErr);
+    prevention.types = prevention.types.filter((type) => type.id !== chosen);
+  }
+  await healthHooks.reloadPrevention();
+  select.replaceChildren();
+  select.insertAdjacentHTML('beforeend', preventionTypeSelectMarkup(null));
+  select.value = '';
+  syncName?.();
+  select.focus();
+  return true;
+}
+
+function preventionTypeSelectMarkup(current) {
+  const options = prevention.types.map((type) =>
+    `<option value="${esc(type.id)}"${type.id === current ? ' selected' : ''}>${esc(type.name)}</option>`).join('');
+  return `
+    <option value="">${esc(t('health.prevention.field.noType'))}</option>
+    ${options}`;
+}
+
+/** Monate/Jahre-Optionen fuer das Intervall-Override - dieselben Beschriftungen
+ *  wie der Wiederholungs-Editor (rrule.unitMonths/unitYears), kein zweites
+ *  Vokabular fuer denselben Begriff. */
+function preventionIntervalUnitOptions(selectedUnit) {
+  return [
+    ['months', t('rrule.unitMonths')],
+    ['years', t('rrule.unitYears')],
+  ].map(([value, label]) => `<option value="${value}" ${selectedUnit === value ? 'selected' : ''}>${esc(label)}</option>`).join('');
+}
+
+export function openPreventionModal(row) {
+  if (readOnly()) return;  // #1265, dritte Linie: auch ein Aufruf ohne Knopf endet hier
+  const isEdit = Boolean(row && row.id);
+  const val = (v) => (v == null ? '' : String(v));
+  const advancedOpen = isEdit && (row.interval_months != null || row.next_due_on || row.reminder_offset_days != null);
+  const interval = intervalMonthsToInput(row?.interval_months ?? null);
+
+  const advancedFieldsHtml = `
+    <div class="modal-grid modal-grid--2">
+      <div class="form-field">
+        <label class="form-label" for="prevention-interval">${esc(t('health.prevention.field.intervalMonths'))}</label>
+        <div class="health-prevention-interval-row">
+          <input class="form-input health-prevention-interval-row__value" id="prevention-interval" type="number" inputmode="numeric" min="1" step="1" value="${esc(val(interval.value))}">
+          <select class="form-input health-prevention-interval-row__unit" id="prevention-interval-unit" aria-label="${esc(t('common.unit'))}">${preventionIntervalUnitOptions(interval.unit)}</select>
+        </div>
+      </div>
+      <div class="form-field">
+        <label class="form-label" for="prevention-next-due">${esc(t('health.prevention.field.nextDueOn'))}</label>
+        <yuvomi-datepicker id="prevention-next-due" type="date" value="${esc(val(row?.next_due_on))}"></yuvomi-datepicker>
+      </div>
+    </div>
+    <div class="form-field">
+      <label class="form-label" for="prevention-offset">${esc(t('health.prevention.field.reminderOffsetDays'))}</label>
+      <input class="form-input" id="prevention-offset" type="number" inputmode="numeric" min="0" max="365" step="1"
+             value="${esc(val(row?.reminder_offset_days))}" placeholder="30">
+    </div>`;
+
+  openModal({
+    staged: !isEdit, // Buehne zuerst, Felder nach dem ersten Bild (modal.js, R21 a6)
+    title: isEdit ? t('health.prevention.edit') : t('health.prevention.add'),
+    // Anlegen: erstes Pflichtfeld; Bearbeiten: am Finger der Titel (R24 D4, G5 P2-4).
+    initialFocus: dialogInitialFocus(isEdit),
+    size: 'md',
+    content: `
+      <form id="prevention-form" class="form-stack" novalidate>
+        <div class="modal-grid modal-grid--2">
+          <div class="form-field">
+            <label class="form-label" for="prevention-type">${esc(t('health.prevention.field.type'))}</label>
+            <select class="form-input" id="prevention-type">${preventionTypeSelectMarkup(row?.type_id ?? null)}</select>
+          </div>
+          ${/* OHNE ART IST DER NAME PFLICHT - UND SAGT ES (R24, Critique G5 P2-4):
+               das Feld trug keinen Stern, war aber das einzige, das den Eintrag
+               benennt. `required` folgt der Sichtbarkeit (syncName, gleich beim Oeffnen). */ ''}
+          <div class="form-field" id="prevention-name-field" ${row?.type_id ? 'hidden' : ''}>
+            <label class="form-label" for="prevention-name">${esc(t('health.prevention.field.name'))}${REQUIRED_MARK}</label>
+            <input class="form-input" id="prevention-name" type="text" maxlength="200" required value="${esc(val(row?.name))}">
+          </div>
+        </div>
+        <div class="modal-grid modal-grid--2">
+          <div class="form-field">
+            <label class="form-label" for="prevention-given-on">${esc(t('health.prevention.field.givenOn'))}</label>
+            <yuvomi-datepicker id="prevention-given-on" type="date" value="${esc(row?.given_on || todayKey())}"></yuvomi-datepicker>
+          </div>
+          <div class="form-field">
+            <label class="form-label" for="prevention-dose">${esc(t('health.prevention.field.doseNumber'))}</label>
+            <input class="form-input" id="prevention-dose" type="number" inputmode="numeric" min="1" step="1" value="${esc(val(row?.dose_number))}">
+          </div>
+        </div>
+        <div class="modal-grid modal-grid--2">
+          <div class="form-field">
+            <label class="form-label" for="prevention-provider">${esc(t('health.prevention.field.provider'))}</label>
+            <input class="form-input" id="prevention-provider" type="text" maxlength="100" value="${esc(val(row?.provider))}">
+          </div>
+          <div class="form-field">
+            <label class="form-label" for="prevention-batch">${esc(t('health.prevention.field.batch'))}</label>
+            <input class="form-input" id="prevention-batch" type="text" maxlength="100" value="${esc(val(row?.batch))}">
+          </div>
+        </div>
+        <div class="form-field">
+          <label class="form-label" for="prevention-note">${esc(t('health.prevention.field.note'))}</label>
+          <textarea class="form-input" id="prevention-note" rows="2" maxlength="5000">${esc(val(row?.note))}</textarea>
+        </div>
+        <div class="form-field">
+          <label class="form-label" for="prevention-visibility">${esc(t('health.prevention.field.visibility'))}</label>
+          <select class="form-input" id="prevention-visibility">
+            <option value="private" ${(row?.visibility || defaultVisibility('prevention')) === 'family' ? '' : 'selected'}>${esc(t('health.prevention.visibility.private'))}</option>
+            <option value="family" ${(row?.visibility || defaultVisibility('prevention')) === 'family' ? 'selected' : ''}>${esc(t('health.prevention.visibility.family'))}</option>
+          </select>
+        </div>
+        ${advancedSection(advancedFieldsHtml, {
+          open: advancedOpen,
+          hint: [t('health.prevention.field.intervalMonths'), t('health.prevention.field.nextDueOn'), t('health.prevention.field.reminderOffsetDays')].join(', '),
+        })}
+        <div class="modal-panel__footer modal-panel__footer--plain">
+          ${isEdit ? `<button type="button" class="btn btn--danger-outline" data-action="prevention-delete"><i data-lucide="trash-2" class="icon-md" aria-hidden="true"></i>${esc(t('common.delete'))}</button>` : ''}
+          <button type="button" class="btn btn--secondary" data-action="cancel">${esc(t('common.cancel'))}</button>
+          <button type="submit" class="btn btn--primary">${esc(isEdit ? t('common.save') : t('common.add'))}</button>
+        </div>
+      </form>`,
+    onSave(panel) {
+      const typeSelect = panel.querySelector('#prevention-type');
+      const nameField = panel.querySelector('#prevention-name-field');
+      const nameInput = panel.querySelector('#prevention-name');
+      const syncName = () => { nameField.hidden = !!typeSelect.value; nameInput.required = !typeSelect.value; };
+      syncName();
+      typeSelect.addEventListener('change', syncName);
+
+      panel.querySelector('[data-action="cancel"]')?.addEventListener('click', () => closeModal({ force: true }));
+      panel.querySelector('[data-action="prevention-delete"]')?.addEventListener('click', () => deletePreventionRecord(row));
+
+      panel.querySelector('#prevention-form').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const submitBtn = panel.querySelector('[type="submit"]');
+        // KEINE BROWSER-BLASEN (Critique R21, a5): das Formular traegt
+        // `novalidate`, die Regeln des Markups (required, min, step, Zahl)
+        // melden sich am Feld - in der Stimme der App (constraintErrors).
+        // Dazu, was das Markup nicht weiss: ohne Art ist der Name Pflicht, und
+        // das Intervall hat seine Grenze in MONATEN (50 Jahre = 600 Monate).
+        const intervalInput = panel.querySelector('#prevention-interval');
+        const intervalUnit = panel.querySelector('#prevention-interval-unit')?.value || 'months';
+        const intervalMonths = intervalInput?.value.trim() ? intervalInputToMonths(intervalInput.value.trim(), intervalUnit) : undefined;
+        if (reportFieldErrors([
+          ...constraintErrors(e.currentTarget),
+          !panel.querySelector('#prevention-type')?.value && !panel.querySelector('#prevention-name')?.value.trim()
+            && [panel.querySelector('#prevention-name'), t('common.required')],
+          !panel.querySelector('#prevention-given-on')?.value
+            && [panel.querySelector('#prevention-given-on'), t('common.required')],
+          typeof intervalMonths === 'number' && intervalMonths > 600
+            && [intervalInput, t('common.fieldMax', { max: intervalUnit === 'years' ? 50 : 600 })],
+        ])) return;
+        const body = collectPreventionBody(panel);
+        if (!body) {
+          window.yuvomi?.showToast(t('health.prevention.invalid'), 'danger');
+          return;
+        }
+        const modalContext = captureModalContext();
+        submitBtn.disabled = true;
+        try {
+          if (isEdit) {
+            await api.patch(`/health/prevention/records/${row.id}`, body);
+          } else {
+            await api.post('/health/prevention/records', { ...body, ...ownerField(prevention.personId, prevention.meId) });
+          }
+          closeModal({ force: true, context: modalContext });
+          window.yuvomi?.showToast(t('health.prevention.saved'), 'success');
+          await reloadAfterSave(() => healthHooks.reloadPrevention());
+          refocusAfterRender();
+        } catch (err) {
+          console.error('[Health] prevention save error:', err);
+          submitBtn.disabled = false;
+          if (await keepDialogForMissingType(err, typeSelect, syncName)) return;
+          reportError(err, 'health.prevention.saveError', healthHooks.reloadPrevention);
+        }
+      });
+    },
+  });
+}
+
+function collectPreventionBody(panel) {
+  const typeId = panel.querySelector('#prevention-type')?.value;
+  const name = panel.querySelector('#prevention-name')?.value.trim();
+  if (!typeId && !name) return null;
+  const givenOn = panel.querySelector('#prevention-given-on')?.value;
+  if (!givenOn) return null;
+
+  const numField = (sel) => {
+    const raw = panel.querySelector(sel)?.value.trim();
+    if (raw === '' || raw == null) return undefined;
+    const n = Number(raw);
+    return Number.isFinite(n) ? n : NaN;
+  };
+  const dose = numField('#prevention-dose');
+  const offset = numField('#prevention-offset');
+  const intervalRaw = panel.querySelector('#prevention-interval')?.value.trim();
+  const intervalUnit = panel.querySelector('#prevention-interval-unit')?.value || 'months';
+  // undefined (nicht mitgeschickt) wie bei den anderen numField()-Werten,
+  // wenn das Feld leer ist - sonst wuerde ein leer gelassenes Intervall bei
+  // JEDEM Speichern eine bestehende Override loeschen, nicht nur beim
+  // bewussten Zuruecksetzen.
+  const interval = intervalRaw === '' ? undefined : intervalInputToMonths(intervalRaw, intervalUnit);
+  if ([dose, interval, offset].some((n) => Number.isNaN(n))) return null;
+  if (typeof interval === 'number' && (interval < 1 || interval > 600)) return null;
+
+  const strField = (sel) => panel.querySelector(sel)?.value.trim() || undefined;
+  const body = {
+    // Die Id als Zahl (#2810): der Wert des Selects ist Text, das Dokument
+    // nimmt Ziffern-Text nur noch als Altform an.
+    type_id: typeId ? Number(typeId) : null,
+    given_on: givenOn,
+    visibility: panel.querySelector('#prevention-visibility')?.value || 'private',
+  };
+  if (!typeId) body.name = name;
+  if (dose !== undefined) body.dose_number = dose;
+  if (interval !== undefined) body.interval_months = interval;
+  if (offset !== undefined) body.reminder_offset_days = offset;
+  // Der Input existiert nur, wenn die "Erweitert"-Sektion offen ist (siehe
+  // advancedOpen oben) - und die oeffnet sich ueberhaupt nur, wenn next_due_on
+  // (oder Intervall/Vorlauf) schon einen Wert traegt. Ist sie offen, ist das
+  // Feld also in Reichweite dieser Bearbeitung: ein geleertes Feld muss den
+  // Wert loeschen (`null`), nicht `undefined` senden und ihn dadurch fuer
+  // immer stehen lassen - anders als bei den anderen numField()-Werten oben,
+  // die absichtlich "nicht beruehrt" bedeuten, wenn das Formular sie nie
+  // gezeigt hat.
+  const nextDueInput = panel.querySelector('#prevention-next-due');
+  if (nextDueInput) body.next_due_on = nextDueInput.value || null;
+  const provider = strField('#prevention-provider');
+  if (provider) body.provider = provider;
+  const batch = strField('#prevention-batch');
+  if (batch) body.batch = batch;
+  const note = strField('#prevention-note');
+  if (note) body.note = note;
+  return body;
+}
+
+async function deletePreventionRecord(row) {
+  if (!row?.id) return;
+  closeModal({ force: true });
+  const idx = prevention.records.findIndex((r) => r.id === row.id);
+  if (idx === -1) return;
+  const [removed] = prevention.records.splice(idx, 1);
+  markPendingDelete('prevention', row.id);
+  healthHooks.renderPreventionShell();
+  scheduleUndoableDelete({
+    commit: ({ keepalive } = {}) => commitPendingDelete('prevention', row.id,
+      () => api.delete(`/health/prevention/records/${row.id}`, { keepalive })),
+    restore: (err) => restoreOrReload(err, 'health.prevention.saveError', healthHooks.reloadPrevention,
+      () => { pendingDeletes.prevention.delete(row.id); prevention.records.splice(idx, 0, removed); healthHooks.renderPreventionShell(); }),
+    message: t('health.prevention.deleted'),
+  });
+}

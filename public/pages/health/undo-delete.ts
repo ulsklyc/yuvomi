@@ -1,0 +1,97 @@
+/**
+ * Deleting a row with undo, and the deletes still pending.
+ * Part of the health page; the entry and the order of the parts: health/index.ts.
+ */
+
+import { api } from '/api.js';
+import { scheduleUndoableDelete } from '/utils/ux.js';
+import { errorSentence, isGone } from '/utils/friendly-error.js';
+import { loadCareGrants } from './access.ts';
+
+/**
+ * ZEILEN IN DER RUECKNAHMEFRIST (Codex an #1971): lokal schon entfernt, am
+ * Server noch da, bis ihr Loeschen nach fuenf Sekunden laeuft. Laedt ein
+ * Bereich in dieser Zeit nach (ein anderes Loeschen kam mit "gibt es nicht
+ * mehr" zurueck, ein Speichern, der Bilanz-Abruf der Naehrwerte), kaemen sie
+ * sonst zurueck - und blieben stehen, weil ihr eigenes Loeschen nicht nachlaedt.
+ *
+ * Je Bereich: Id -> Ladenummer, ab der die Zeile nicht mehr zu filtern ist.
+ * Solange das Loeschen aussteht, Infinity. Ist es gelungen, die Nummer des
+ * letzten BEGONNENEN Ladens: eine Antwort, die vorher losging, kann die Zeile
+ * noch tragen und bleibt gefiltert; erst ein Laden, das danach beginnt, ist
+ * massgeblich und raeumt den Eintrag ab (eine spaeter vergebene gleiche Id
+ * bliebe sonst unsichtbar). Scheitert das Loeschen oder wird es
+ * zurueckgenommen, geht der Eintrag sofort.
+ */
+export const pendingDeletes = { vitals: new Map(), prevention: new Map(), nutrition: new Map() };
+const loadCounter = { vitals: 0, prevention: 0, nutrition: 0 };
+
+/** Nummer eines Ladens, das JETZT beginnt (vor dem Abruf zu ziehen). */
+export function beginLoad(area) {
+  loadCounter[area] += 1;
+  return loadCounter[area];
+}
+
+export function withoutPendingDeletes(area, rows, load) {
+  const pending = pendingDeletes[area];
+  if (!pending.size) return rows;
+  const kept = rows.filter((row) => !pending.has(row.id));
+  for (const [id, until] of pending) {
+    if (load > until) pending.delete(id);
+  }
+  return kept;
+}
+
+export async function commitPendingDelete(area, id, run) {
+  try {
+    await run();
+  } catch (err) {
+    pendingDeletes[area].delete(id);
+    throw err;
+  }
+  pendingDeletes[area].set(id, loadCounter[area]);
+}
+
+export function markPendingDelete(area, id) {
+  pendingDeletes[area].set(id, Infinity);
+}
+
+/**
+ * EIN LOESCHDIALEKT IM MODUL (Critique R23, G5-3/D6). Messung, Vorsorge und
+ * Naehrwerte gingen mit Rueckgaengig, Einnahme-Eintrag, Aktivitaet, Periode und
+ * Tageseintrag mit Rueckfrage - ohne dass einer davon mehr mitnahm als sich
+ * selbst. Jetzt fragen nur noch die Behaelter (Medikament mit Protokoll,
+ * Laborbefund mit Werten); die Zeilen gehen sofort aus dem Bild und am Server
+ * erst mit dem Ende der Toast-Frist.
+ *
+ * Die Bereiche hier laden nach dem Loeschen frisch vom Server; was in der Frist
+ * steht, filtern ihre Lader heraus (`visibleRows`).
+ */
+const hiddenRows = { activity: new Set(), cyclePeriods: new Set(), cycleLogs: new Set(), medLogs: new Set() };
+
+export function visibleRows(area, rows) {
+  const hidden = hiddenRows[area];
+  return hidden.size ? (rows ?? []).filter((row) => !hidden.has(row.id)) : (rows ?? []);
+}
+
+export function deleteRowWithUndo({ area, id, path, message, reload, errorKey }) {
+  hiddenRows[area].add(id);
+  reload();
+  scheduleUndoableDelete({
+    // Eine 404 ist hier NIE ein Erfolg (Codex an #1971): sie heisst "geloescht"
+    // ODER "Betreuung entzogen, die Zeile steht noch". Dann der Satz und der
+    // frische Stand vom Server - restore laedt ohnehin.
+    commit: async ({ keepalive } = {}) => {
+      await api.delete(path, { keepalive });
+      await reload();
+      hiddenRows[area].delete(id);
+    },
+    restore: async (err) => {
+      hiddenRows[area].delete(id);
+      if (err) window.yuvomi?.showToast(errorSentence(err, errorKey), 'danger');
+      if (err && isGone(err)) await loadCareGrants();
+      await reload();
+    },
+    message,
+  });
+}

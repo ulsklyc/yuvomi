@@ -1,0 +1,314 @@
+/**
+ * The medication area: loading, the shell and the person switch.
+ * Part of the health page; the entry and the order of the parts: health/index.ts.
+ */
+
+import { api } from '/api.js';
+import { t } from '/i18n.js';
+import { esc } from '/utils/html.js';
+import { addLocalDays, todayKey } from '/shared/date.js';
+import { installPopoverMenus } from '/utils/popover-menu.js';
+import { personSwitcherMarkup } from '/utils/health-person-switcher.js';
+import { refillState } from '/utils/health-meds.js';
+import { emptyHintHTML } from '/utils/empty-state.js';
+import { healthState, healthHooks } from '../state.ts';
+import { areaEmptyHtml, areaLoadingMarkup, mountAreaLoadError } from '../common.ts';
+import { fmtNum } from '../format.ts';
+import { canEditFor, readOnly } from '../access.ts';
+import { meds } from './meds-model.ts';
+import { overview } from './overview-model.ts';
+import { readOnlyBannerMarkup, wirePersonSwitcher, wireTablistKeys } from '../ui-parts.ts';
+import { visibleRows } from '../undo-delete.ts';
+import { openMedLogModal } from '../dialogs/med-log.ts';
+import { openMedModal } from '../dialogs/med.ts';
+import { refreshHealthFab } from '../fab.ts';
+import { adoptSessionPerson, loadHealthMembers } from './vitals.ts';
+import { adherenceMarkup, doseAttempts, doseInFlight, dueTodayMarkup, ensurePrnTicker, handleDose, handlePrnDose, medLogHistoryMarkup, prnListMarkup, prnMeds } from './meds-doses.ts';
+
+export function maybeMountMeds(activeRoute) {
+  if (activeRoute !== '/health/meds') return;
+  const root = healthState._container?.querySelector('[data-meds-root]');
+  if (!root) return;
+  adoptSessionPerson(meds);
+  if (meds.root === root && meds.loaded) return;
+  meds.root = root;
+  mountMeds();
+}
+
+async function mountMeds() {
+  meds.root.replaceChildren();
+  meds.root.insertAdjacentHTML('beforeend',
+    areaLoadingMarkup('meds', 'list'));
+
+  try {
+    await loadHealthMembers(meds, healthState.healthUser);
+    await loadMeds();
+    meds.error = false;
+  } catch (err) {
+    console.error('[Health] meds mount error:', err);
+    meds.error = err;
+  }
+  meds.loaded = true;
+  renderMedsShell();
+}
+
+async function loadMeds() {
+  const startedAt = Date.now();
+  const query = meds.personId ? `?user_id=${encodeURIComponent(meds.personId)}` : '';
+  const res = await api.get(medsWithPlansPath(query, meds.adherenceDays));
+  const plans = splitMedPlans(res.data, meds.adherenceDays);
+  meds.list = plans.list;
+  meds.schedulesByMed = plans.schedulesByMed;
+  meds.logsByMed = Object.fromEntries(Object.entries(plans.logsByMed)
+    .map(([id, rows]) => [id, visibleRows('medLogs', rows)]));
+  // Der Stand ist da: offene Dosis-Versuche fuer diese Medikamente sind geklaert (#2069).
+  doseAttempts.confirmedBy(startedAt, meds.list.map((m) => m.id));
+}
+
+/**
+ * Wie weit zurueck die Dosis-Eintraege eines Medikaments gelesen werden muessen.
+ *
+ * Grundlage ist das Adhaerenz-Fenster. Ein Bedarfsmedikament braucht mehr, wenn
+ * sein Mindestabstand darueber hinausreicht (erlaubt sind bis zu 28 Tage): der
+ * Countdown rechnet aus der LETZTEN Einnahme, und was ausserhalb des Fensters
+ * liegt, kommt gar nicht erst an. Der Meds-Tab schriebe dann „Noch nicht
+ * genommen", waehrend die Uebersicht mit ihrem groesseren Fenster gleichzeitig
+ * den richtigen Zeitpunkt zeigt - und die Zeile, die vor einer zu fruehen Dosis
+ * warnen soll, waere die eine, die schweigt.
+ */
+function medLogWindowDays(med, baseDays) {
+  const hours = Number(med?.min_interval_hours);
+  if (!med?.prn || !Number.isFinite(hours) || hours <= 0) return baseDays;
+  return Math.max(baseDays, Math.ceil(hours / 24) + 1);
+}
+
+/** Das weiteste Fenster, das medLogWindowDays je verlangen kann (Server: 28 Tage Abstand). */
+const MED_LOG_WINDOW_MAX_DAYS = 28 + 1;
+
+/**
+ * EINE ANFRAGE FUER ALLE MEDIKAMENTE (R23 S11, N+1). Die Liste bringt Plaene
+ * und Dosis-Eintraege mit (`include=schedules,logs`); vorher kamen je
+ * Medikament zwei Anfragen dazu, der Einstieg in die Gesundheit schickte 27.
+ * Gelesen wird das weiteste moegliche Fenster, `splitMedPlans` schneidet jedem
+ * Medikament dann sein eigenes zu - dieselbe Grenze wie vorher je Anfrage.
+ * @param {string} query  `?user_id=…` oder leer
+ * @param {number} baseDays
+ */
+export function medsWithPlansPath(query, baseDays) {
+  const today = todayKey();
+  const from = addLocalDays(today, -(Math.max(baseDays, MED_LOG_WINDOW_MAX_DAYS) - 1));
+  return `/health/medications${query}${query ? '&' : '?'}include=schedules,logs&logs_from=${from}T00:00&logs_to=${today}T23:59`;
+}
+
+/** Zeitpunkt eines Dosis-Eintrags wie im Server (LOG_WHEN), auf Minuten. */
+function medLogWhen(row) {
+  return String(row?.scheduled_at ?? row?.taken_at ?? row?.created_at ?? '').slice(0, 16);
+}
+
+/**
+ * Teilt die Antwort von medsWithPlansPath in Liste, Plaene und Eintraege je
+ * Medikament; die Eintraege auf das Fenster des Medikaments zugeschnitten.
+ * @returns {{ list: object[], schedulesByMed: Record<number, object[]>, logsByMed: Record<number, object[]> }}
+ */
+export function splitMedPlans(rows, baseDays) {
+  const today = todayKey();
+  const list = [];
+  const schedulesByMed = {};
+  const logsByMed = {};
+  for (const { schedules, logs, ...med } of rows || []) {
+    const from = `${addLocalDays(today, -(medLogWindowDays(med, baseDays) - 1))}T00:00`;
+    list.push(med);
+    schedulesByMed[med.id] = schedules || [];
+    logsByMed[med.id] = (logs || []).filter((row) => medLogWhen(row) >= from);
+  }
+  return { list, schedulesByMed, logsByMed };
+}
+
+export function renderMedsShell() {
+  if (!meds.root?.isConnected) return;
+  meds.root.replaceChildren();
+
+  if (meds.error) {
+    mountAreaLoadError(meds, 'meds', mountMeds);
+    return;
+  }
+
+  // OHNE MEDIKAMENT IST DER BEREICH LEER (R22, D12): kein "Heute ist nichts
+  // faellig", keine Einnahmetreue ohne Dosen und kein "Noch keine
+  // Medikamente." unter "Alle Medikamente" - der Leerzustand des Bereichs.
+  if (!meds.list.length) {
+    const canAdd = canEditFor(meds.personId, meds.meId) && !readOnly();
+    meds.root.insertAdjacentHTML('beforeend', `
+      ${personSwitcherMarkup(meds.members, meds.personId, meds.meId,
+        { menuId: 'health-person-menu-meds', label: t('health.meds.personsLabel') })}
+      ${readOnlyBannerMarkup(meds.members, meds.personId, canEditFor(meds.personId, meds.meId), meds.meId)}
+      ${areaEmptyHtml('/health/meds', { action: canAdd ? { id: 'meds-add-first', label: t('health.meds.add') } : null })}`);
+    if (window.lucide) window.lucide.createIcons({ el: meds.root });
+    wireMeds();
+    meds.root.querySelector('[data-action="meds-add-first"]')?.addEventListener('click', () => openMedModal(null));
+    refreshHealthFab();
+    return;
+  }
+
+  meds.root.insertAdjacentHTML('beforeend', `
+    ${personSwitcherMarkup(meds.members, meds.personId, meds.meId,
+      { menuId: 'health-person-menu-meds', label: t('health.meds.personsLabel') })}
+    ${readOnlyBannerMarkup(meds.members, meds.personId, canEditFor(meds.personId, meds.meId), meds.meId)}
+    <div class="health-meds__toolbar">
+      <h3 class="health-meds__section-title u-section-title">${esc(t('health.meds.dueToday.title'))}</h3>
+    </div>
+    <div class="health-meds__due">${dueTodayMarkup()}</div>
+    ${prnMeds('meds').length ? `
+    <h3 class="health-meds__section-title u-section-title">${esc(t('health.meds.prn.title'))}</h3>
+    <div class="health-meds__prn">${prnListMarkup('meds')}</div>` : ''}
+    <div class="health-meds__adherence-wrap">${adherenceMarkup()}${medLogHistoryMarkup()}</div>
+    <!-- „Alle Medikamente", nicht „Medikamente": der Abschnitt stand unter dem
+         gleichnamigen Tab und trug denselben Namen wie das Panel, benannte sich
+         also gegen „Heute faellig" gar nicht. Gefunden vom Guard, der die
+         Titelwiederholung seit Runde 5 fuer Leiste UND Abschnitt prueft. -->
+    <h3 class="health-meds__section-title u-section-title">${esc(t('health.meds.allTitle'))}</h3>
+    <div class="health-meds__list" id="health-meds-list">${medListMarkup()}</div>
+  `);
+  if (window.lucide) window.lucide.createIcons({ el: meds.root });
+  wireMeds();
+  refreshHealthFab();
+}
+
+/**
+ * BEIDE Ansichten auffrischen, die Medikamentendaten zeigen.
+ *
+ * Uebersicht und Medikamente sind gleichzeitig gemountet, und die weiche
+ * Tab-Navigation baut ein bereits geladenes Panel nicht neu auf. Nur den
+ * angefassten neu zu laden hiesse: der andere rechnet mit dem Stand von vorhin.
+ * Das faellt ueberall an, wo sich etwas an Medikamenten, Plaenen oder Dosen
+ * aendert - eine gebuchte Dosis verschiebt drueben den Countdown, ein
+ * abgeschalteter Bedarfshaken laesst drueben einen Knopf stehen, den es nicht
+ * mehr geben duerfte, und der bucht dann eine Dosis, vor der niemand mehr warnt.
+ * Geladen wird nur, was auch gemountet ist; wer die Uebersicht nie geoeffnet
+ * hat, zahlt nichts dafuer.
+ */
+export async function reloadMedViews() {
+  const jobs = [];
+  if (meds.root?.isConnected && meds.loaded) jobs.push(reloadMeds());
+  if (overview.root?.isConnected && overview.loaded) jobs.push(healthHooks.reloadOverview());
+  await Promise.all(jobs);
+}
+
+/** Sperrt frisch gezeichnete Knoepfe, deren Buchung noch laeuft. */
+function respectDoseLock(root) {
+  // Ein Neuaufbau waehrend einer laufenden Buchung darf keinen Knopf wieder
+  // scharf machen - er entsteht ja frisch und wuesste sonst nichts davon.
+  root.querySelectorAll('[data-med-id]').forEach((btn) => {
+    if (typeof btn.disabled !== 'boolean') return;
+    if (doseInFlight.has(Number(btn.dataset.medId))) btn.disabled = true;
+  });
+}
+
+/** Bindet die Bedarfsknoepfe eines Wurzelelements. */
+export function wirePrn(root) {
+  respectDoseLock(root);
+  root.querySelectorAll('[data-prn-take]').forEach((btn) => {
+    btn.addEventListener('click', () => handlePrnDose(btn));
+  });
+  if (root.querySelector('[data-prn-countdown]')) ensurePrnTicker();
+}
+
+export function medListMarkup() {
+  if (!meds.list.length) {
+    return emptyHintHTML(t('health.meds.noMeds'));
+  }
+  return meds.list.map(medCardMarkup).join('');
+}
+
+export function medCardMarkup(med) {
+  const rf = refillState(med);
+  const subtitle = [med.dosage_text, med.form].filter(Boolean).join(' · ');
+  const own = canEditFor(meds.personId, meds.meId);
+
+  const badges = [];
+  if (!med.active) badges.push(`<span class="tag health-med-badge--muted">${esc(t('health.meds.badge.inactive'))}</span>`);
+  if (med.prn) badges.push(`<span class="tag">${esc(t('health.meds.badge.prn'))}</span>`);
+
+  let stockHtml = '';
+  if (rf.level !== 'none') {
+    const unit = med.stock_unit ? ` ${esc(med.stock_unit)}` : '';
+    const warn = rf.below;
+    const warnLabel = rf.level === 'out' ? t('health.meds.stock.out') : t('health.meds.stock.low');
+    stockHtml = `
+      <div class="health-med-card__stock${warn ? ' is-warn' : ''}">
+        <i data-lucide="package" aria-hidden="true"></i>
+        <span>${esc(t('health.meds.stock.label'))}: ${esc(fmtNum(rf.stock))}${unit}</span>
+        ${warn ? `<span class="health-med-card__refill"><i data-lucide="alert-triangle" aria-hidden="true"></i>${esc(warnLabel)}</span>` : ''}
+      </div>`;
+  }
+
+  const tag = own ? 'button' : 'div';
+  const attrs = own ? `type="button" data-med-edit="${esc(med.id)}"` : '';
+  return `
+    <${tag} class="health-med-card${med.active ? '' : ' is-inactive'}" ${attrs}>
+      <div class="health-med-card__head">
+        <span class="health-med-card__name">${esc(med.name)}</span>
+        <span class="health-med-card__badges">${badges.join('')}</span>
+      </div>
+      ${subtitle ? `<div class="health-med-card__sub">${esc(subtitle)}</div>` : ''}
+      ${stockHtml}
+    </${tag}>`;
+}
+
+function wireMeds() {
+  wireTablistKeys(meds.root);
+  installPopoverMenus(meds.root);
+  wirePersonSwitcher(meds, switchMedsPerson);
+
+  // Der Riegel vor der ersten schreibenden Verdrahtung (#1265): Tastatur,
+  // Menues und Personenwechsel darueber lesen, alles darunter bucht oder
+  // oeffnet einen Dialog.
+  // VOR dem Riegel, und das ist kein Versehen: wirePrn() haengt nicht nur den
+  // Bedarfsknopf an, es startet ueber ensurePrnTicker() auch das Intervall, das
+  // den Countdown nachfuehrt und die Zeile auf "bereit" umschaltet. Der
+  // Countdown selbst wird fuer JEDEN gerendert (prnRowMarkup gated nur den
+  // Knopf ueber `own`) - hinter dem Riegel bekaeme ein Nur-lesen-Mitglied
+  // einen eingefrorenen Zaehler statt einer Auskunft. Der Aufruf ist gefahrlos:
+  // ohne Knopf findet `[data-prn-take]` nichts zu verdrahten.
+  wirePrn(meds.root);
+
+  if (readOnly()) return;
+
+  meds.root.querySelectorAll('[data-med-edit]').forEach((card) =>
+    card.addEventListener('click', () => {
+      const id = Number(card.dataset.medEdit);
+      const med = meds.list.find((m) => m.id === id);
+      if (med) openMedModal(med);
+    }));
+
+  // Eine Zeile im Einnahmeprotokoll korrigieren (#701).
+  meds.root.querySelectorAll('[data-medlog-edit]').forEach((row) =>
+    row.addEventListener('click', () => openMedLogModal(Number(row.dataset.medlogEdit))));
+
+  meds.root.querySelectorAll('[data-dose-take]').forEach((btn) =>
+    btn.addEventListener('click', () => handleDose(btn, 'take')));
+  meds.root.querySelectorAll('[data-dose-skip]').forEach((btn) =>
+    btn.addEventListener('click', () => handleDose(btn, 'skip')));
+}
+
+async function switchMedsPerson() {
+  try {
+    await loadMeds();
+    meds.error = false;
+  } catch (err) {
+    console.error('[Health] meds load error:', err);
+    meds.error = err;
+  }
+  renderMedsShell();
+}
+
+export async function reloadMeds() {
+  try {
+    await loadMeds();
+    meds.error = false;
+  } catch (err) {
+    console.error('[Health] meds reload error:', err);
+    meds.error = err;
+  }
+  renderMedsShell();
+}

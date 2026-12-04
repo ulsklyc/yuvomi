@@ -1,0 +1,160 @@
+/**
+ * Markup and wiring several areas share: person switcher, banners, choice groups, tables, tab keys.
+ * Part of the health page; the entry and the order of the parts: health/index.ts.
+ */
+
+import { t } from '/i18n.js';
+import { esc } from '/utils/html.js';
+import { wireWhoSees } from '/utils/health-person-switcher.js';
+import { symptomIntensityLabelKey } from '/shared/health-cycle.js';
+import { writeHealthPerson } from '/utils/health-person.js';
+
+// Der Personen-Umschalter (`personSwitcherMarkup`) wohnt seit Runde 7 in
+// utils/health-person-switcher.js: das Fasten (pages/health-fasting.js) nutzt
+// dieselbe Pille statt eines nativen Vollbreit-Selects (Kanon, D6).
+
+/**
+ * Verdrahtet den Personen-Umschalter - und gibt den Fokus zurueck.
+ *
+ * DER RUECKWEG IST DER HALBE FIX. Die Auswahl laedt neu und rendert die ganze
+ * Ansicht samt Umschalter neu; der Browser gibt den Fokus beim Schliessen des
+ * Popovers zwar an den Trigger zurueck, aber den gibt es dann nicht mehr - der
+ * neue ist ein anderer Knoten mit derselben Rolle, und der Fokus faellt auf
+ * <body>. Wer per Tastatur die Person wechselt, faengt sonst jedes Mal von
+ * vorn an zu tabben, und die Pfeiltasten im Menue waeren eine Bedienung, die
+ * beim ersten Gebrauch endet.
+ *
+ * EINMAL FUER ALLE SECHS ANSICHTEN: dieselben sieben Zeilen standen sechsmal
+ * da, einmal je Ansicht - genau die Bauart, an der dieser PR sein
+ * Nachzuegler-Muster gemessen hat.
+ */
+export function wirePersonSwitcher(view, onSwitch) {
+  wireWhoSees(view.root);
+  const menuId = view.root.querySelector('.health-person-switcher__trigger')?.getAttribute('popovertarget');
+  view.root.querySelectorAll('.health-person-switcher [data-person-id]').forEach((item) =>
+    item.addEventListener('click', async () => {
+      const id = Number(item.dataset.personId);
+      if (id === view.personId) return;
+      view.personId = id;
+      // Die Wahl gilt fuer das ganze Modul (R23, D4).
+      writeHealthPerson(view.meId, id);
+      await onSwitch();
+      // Die neue Pille steht womoeglich schon im Kopf (health-hoist.js):
+      // ueber ihr Menue finden, nicht nur im Panel.
+      (view.root.querySelector('.health-person-switcher__trigger')
+        ?? (menuId ? document.querySelector(`[popovertarget="${menuId}"]`) : null))?.focus();
+    }));
+}
+
+// Hinweis auf den Zustand einer fremden Ansicht. Zwei Fälle, ein Baustein:
+// ohne Schreibrecht der bisherige Nur-Lesen-Hinweis (das bloße Fehlen der
+// Bearbeiten-Buttons ist leicht zu übersehen), mit Betreuung (#584) stattdessen
+// die Ansage, für wen gerade eingetragen wird. Letzteres ist kein Schmuck: die
+// Ansicht sieht sonst aus wie die eigene, und ein Fieberwert landet lautlos beim
+// falschen Kind. Gibt '' für die eigene Ansicht zurück.
+export function readOnlyBannerMarkup(members, personId, canEdit, meId) {
+  if (personId == null || personId === meId) return '';
+  const m = (members || []).find((x) => x.id === personId);
+  const name = m ? m.display_name : '';
+  if (canEdit) {
+    return `
+      <div class="health-readonly-banner health-readonly-banner--care" role="status">
+        <i data-lucide="pencil-line" aria-hidden="true"></i>
+        <span>${esc(t('health.careBanner', { name }))}</span>
+      </div>`;
+  }
+  return `
+    <div class="health-readonly-banner" role="status">
+      <i data-lucide="eye" aria-hidden="true"></i>
+      <span>${esc(t('health.readOnlyBanner', { name }))}</span>
+    </div>`;
+}
+
+// Medizinischer Disclaimer (kein Diagnose-Anspruch). Übersicht-Fuß + Erfassungs-
+// Modals, die Werte interpretieren. `modal` unterdrückt den oberen Abstand.
+export function disclaimerMarkup(modal = false) {
+  return `<p class="health-disclaimer${modal ? ' health-disclaimer--modal' : ''}">${esc(t('health.disclaimer'))}</p>`;
+}
+
+// Einfachauswahl über eine .health-choices-Reihe: ein Klick wählt, ein zweiter
+// auf dieselbe Stufe wählt wieder ab. `optional: false` lässt die getroffene
+// Wahl stehen - für Skalen, bei denen „nichts" keine Aussage ist.
+// Delegiert am Container, damit ein neu aufgebauter Inhalt (Metrikwechsel im
+// Erfassungs-Dialog) nicht jedes Mal neu verdrahtet werden muss.
+export function wireChoiceGroup(root, group, { optional = true } = {}) {
+  const host = root.querySelector(`[data-group="${group}"]`);
+  if (!host) return;
+  host.addEventListener('click', (e) => {
+    const btn = e.target.closest('.health-choice');
+    if (!btn || !host.contains(btn)) return;
+    const on = btn.getAttribute('aria-pressed') === 'true';
+    host.querySelectorAll('.health-choice').forEach((b) => b.setAttribute('aria-pressed', 'false'));
+    btn.setAttribute('aria-pressed', on && optional ? 'false' : 'true');
+    // Eine getroffene Wahl beantwortet eine zuvor gemeldete Pflichtfeld-Meldung.
+    // reportFieldError() räumt selbst nur bei input/change auf - Ereignisse, die
+    // eine Buttonreihe nie feuert, sodass die Meldung sonst rot stehen bliebe.
+    const field = host.closest('.form-field');
+    if (field?.classList.contains('form-field--error')) {
+      field.classList.remove('form-field--error');
+      host.querySelectorAll('.health-choice[aria-invalid]').forEach((b) => b.setAttribute('aria-invalid', 'false'));
+    }
+  });
+}
+
+// Screenreader-Alternative zu den nativen SVG-Charts: eine visuell versteckte
+// Tabelle mit denselben Datenpunkten. Der Chart selbst bleibt role="img" mit
+// Kurz-Label; die Tabelle liefert die eigentlichen Werte. `rows` = [[c1,c2], …].
+export function chartTableMarkup(caption, headers, rows) {
+  const head = headers.map((h) => `<th scope="col">${esc(h)}</th>`).join('');
+  const body = rows.map((cells) =>
+    `<tr>${cells.map((c, i) => (i === 0
+      ? `<th scope="row">${esc(c)}</th>`
+      : `<td>${esc(c)}</td>`)).join('')}</tr>`).join('');
+  return `
+    <table class="sr-only">
+      <caption>${esc(caption)}</caption>
+      <thead><tr>${head}</tr></thead>
+      <tbody>${body}</tbody>
+    </table>`;
+}
+
+// Tastatur-Navigation für die handgebauten role="tablist"-Chip-Reihen
+// (Personen-Umschalter, Zeitraum-Wahl). Muster wie die geteilte Sub-Tab-Leiste,
+// aber mit *manueller* Aktivierung: Pfeiltasten/Home/End bewegen nur den Fokus
+// (roving tabindex), aktiviert wird per Enter/Space über den nativen Button —
+// so löst nicht jeder Tastendruck einen Personen-Reload aus. Der Haupt-Tab-Balken
+// (.health-tabs-bar) liegt außerhalb der Panels und bringt eigene Tastatur mit.
+export function wireTablistKeys(root) {
+  // Die Personen-Chipzeile (Fade-Affordanz + scrollIntoView) ist hier raus:
+  // der Umschalter ist seit 2026-08-31 ein popover-menu-Knopf, keine
+  // scrollende Tabliste mehr - siehe personSwitcherMarkup.
+  root.querySelectorAll('[role="tablist"]:not(.health-tabs-bar)').forEach((list) => {
+    const tabs = () => [...list.querySelectorAll('[role="tab"]')];
+    tabs().forEach((el) => { el.tabIndex = el.getAttribute('aria-selected') === 'true' ? 0 : -1; });
+    list.addEventListener('keydown', (e) => {
+      const KEYS = ['ArrowRight', 'ArrowDown', 'ArrowLeft', 'ArrowUp', 'Home', 'End'];
+      if (!KEYS.includes(e.key)) return;
+      const els = tabs();
+      if (!els.length) return;
+      const focused = els.indexOf(document.activeElement);
+      const active = Math.max(0, els.findIndex((el) => el.getAttribute('aria-selected') === 'true'));
+      const from = focused >= 0 ? focused : active;
+      let next = from;
+      if (e.key === 'ArrowRight' || e.key === 'ArrowDown') next = (from + 1) % els.length;
+      else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') next = (from - 1 + els.length) % els.length;
+      else if (e.key === 'Home') next = 0;
+      else if (e.key === 'End') next = els.length - 1;
+      e.preventDefault();
+      els.forEach((el, i) => { el.tabIndex = i === next ? 0 : -1; });
+      els[next].focus();
+    });
+  });
+}
+
+/** Drei feste Punkte, von links bis `level` gefuellt (0 = keiner). */
+export function symptomIntensityDotsHTML(level) {
+  if (!level) return '';
+  const dots = [1, 2, 3].map((n) => `<span class="health-choice__dot${n <= level ? ' health-choice__dot--filled' : ''}"></span>`).join('');
+  const labelKey = symptomIntensityLabelKey(level);
+  return `<span class="health-choice__dots" role="img" aria-label="${esc(labelKey ? t(labelKey) : '')}">${dots}</span>`;
+}

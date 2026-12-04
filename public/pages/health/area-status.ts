@@ -1,0 +1,195 @@
+/**
+ * The status line of every row in the area list.
+ * Part of the health page; the entry and the order of the parts: health/index.ts.
+ */
+
+import { api } from '/api.js';
+import { t } from '/i18n.js';
+import { dateText } from '/utils/date-format.js';
+import { todayKey } from '/shared/date.js';
+import { vitalMetric } from '/utils/health-vitals.js';
+import { summarizeReport } from '/utils/health-labs.js';
+import { activityType } from '/utils/health-activity.js';
+import { PHASE, predictCycle } from '/shared/health-cycle.js';
+import { HEALTH_AREAS, HEALTH_OVERVIEW_ID } from '/utils/health-tabs.js';
+import { formatFastingDuration } from '/utils/health-fasting.js';
+import { healthPersonIsOther } from '/utils/health-person.js';
+import { healthState } from './state.ts';
+import { fmtNum, vitalUnitText, vitalValueText } from './format.ts';
+import { CYCLE_PHASE_LABEL_KEYS } from './views/cycle-model.ts';
+import { overview } from './views/overview-model.ts';
+import { isAvailableArea } from './detail-chrome.ts';
+
+// --------------------------------------------------------
+// Letzter Wert / Status je Bereich (eigene Daten)
+// --------------------------------------------------------
+//
+// Was die Zeile unter dem Namen sagt. Bewusst die EIGENEN Daten des
+// angemeldeten Kontos: die Liste ist Navigation, kein Personen-Umschalter - wer
+// eine andere Person ansieht, tut das im Bereich (Personen-Pille).
+// Jeder Bereich für sich und still: fällt eine Abfrage aus, bleibt die Zeile
+// ohne Status und die Navigation voll bedienbar. Ein Programmfehler (kein
+// HTTP-Status) wird trotzdem gemeldet, statt im catch zu verschwinden.
+
+/** Letzte Messung ueber alle Arten: Name, Wert, Einheit. */
+function vitalsStatusText(rows) {
+  const latest = (rows || []).reduce((best, row) => (!best || String(row.measured_at) > String(best.measured_at) ? row : best), null);
+  const metric = latest ? vitalMetric(latest.type) : null;
+  if (!metric) return '';
+  const unit = vitalUnitText(metric, latest);
+  return `${t(metric.labelKey)} ${vitalValueText(metric, latest)}${unit ? ` ${unit}` : ''}`;
+}
+
+/** Die aktiven Medikamente beim Namen - was man sucht, wenn man hineingeht. */
+function medsStatusText(list) {
+  return (list || []).filter((m) => m.active).map((m) => m.name).filter(Boolean).join(', ');
+}
+
+/** Zyklustag und Phase - dieselbe Vorhersage wie Ring und Uebersicht. */
+function cycleStatusText(periods, settings, logs) {
+  const prediction = predictCycle(periods || [], settings || {}, todayKey(), logs || []);
+  if (prediction.isPregnant) return t('health.cycle.pregnancy.title');
+  if (!prediction.hasData) return '';
+  const phase = t(CYCLE_PHASE_LABEL_KEYS[prediction.phase] || CYCLE_PHASE_LABEL_KEYS[PHASE.FOLLICULAR]);
+  return t('health.cycle.bubble.line1', { day: prediction.cycleDay, phase });
+}
+
+const AREA_STATUS = {
+  async vitals() {
+    return vitalsStatusText((await api.get('/health/vitals')).data);
+  },
+  async cycle() {
+    const [periods, logs] = await Promise.all([
+      api.get('/health/cycle/periods'),
+      api.get('/health/cycle/logs'),
+    ]);
+    let settings = {};
+    try { settings = (await api.get('/health/cycle/settings')).data || {}; } catch { settings = {}; }
+    return cycleStatusText(periods.data, settings, logs.data);
+  },
+  async fasting() {
+    const state = (await api.get('/health/fasting/state')).data;
+    const start = Date.parse(state?.active?.start_at ?? '');
+    if (!Number.isFinite(start)) return '';
+    return `${t('health.fasting.elapsed')}: ${formatFastingDuration((Date.now() - start) / 60000)}`;
+  },
+  async meds() {
+    return medsStatusText((await api.get('/health/medications')).data);
+  },
+  async prevention() {
+    const due = ((await api.get('/health/prevention/due')).data || []).slice().sort((a, b) => a.days_left - b.days_left);
+    const item = due[0];
+    if (!item) return '';
+    const when = item.days_left < 0
+      ? t('health.prevention.overdueDays', { count: Math.abs(item.days_left) })
+      : item.days_left === 0
+        ? t('health.prevention.dueToday')
+        : t('health.prevention.dueInDays', { count: item.days_left });
+    return `${item.type_name} · ${when}`;
+  },
+  async labs() {
+    const reports = (await api.get('/health/labs')).data || [];
+    const latest = reports.reduce((best, r) => (!best || String(r.report_date) > String(best.report_date) ? r : best), null);
+    if (!latest) return '';
+    const sum = summarizeReport(latest);
+    const date = dateText(latest.report_date);
+    return sum.hasAbnormal ? `${date} · ${t('health.labs.abnormalBadge', { count: sum.abnormal })}` : date;
+  },
+  async activity() {
+    const rows = (await api.get('/health/activities')).data || [];
+    const latest = rows.reduce((best, r) => (!best || String(r.performed_at) > String(best.performed_at) ? r : best), null);
+    if (!latest) return '';
+    const preset = activityType(latest.type);
+    return `${preset ? t(preset.labelKey) : latest.type} · ${dateText(latest.performed_at)}`;
+  },
+  async nutrition() {
+    const summary = (await api.get('/health/nutrition/summary')).data;
+    const kcal = Number(summary?.totals?.energy_kcal ?? 0);
+    if (!(kcal > 0)) return '';
+    return `${t('health.nutrition.todayTitle')}: ${fmtNum(kcal, { maximumFractionDigits: 0 })} ${t('health.nutrition.unit.kcal')}`;
+  },
+};
+
+// DIE UEBERSICHT HAT DIESE DATEN SCHON. Werte, Medikamente und Zyklus laedt sie
+// fuer die eigene Person ohnehin - die Zeilen lesen sie von dort, statt sie
+// ein zweites Mal zu holen. Gemessen: ohne das kostete ein Aufruf der
+// Gesundheit 24 statt 14 API-Anfragen, und eine Folge harter Neuladungen lief
+// ins Anfragelimit des Servers (300/min).
+const OVERVIEW_DERIVED = new Set(['vitals', 'meds', 'cycle']);
+/** So lange haelt die Liste hoechstens ihre Marke: ein haengender Abruf
+ * verbirgt die Navigation nicht. */
+const STATUS_WAIT_MS = 800;
+
+function revealAreaStatuses() {
+  clearTimeout(healthState._statusRevealTimer);
+  healthState._statusRevealPending = false;
+  healthState._statusReveal = null;
+  healthState._container?.querySelector('.health-areas')?.removeAttribute('data-health-status-pending');
+}
+
+export function maybeRevealAreaStatuses() {
+  if (!healthState._statusReveal || healthState._statusReveal.loading) return;
+  if (healthState._statusReveal.overview && !overview.loaded && !overview.error) return;
+  revealAreaStatuses();
+}
+
+function setAreaStatus(id, text) {
+  const el = healthState._container?.querySelector(`[data-health-area-status="${CSS.escape(id)}"]`);
+  if (el && el.textContent !== text) el.textContent = text;
+}
+
+export async function refreshAreaStatus(id) {
+  const load = AREA_STATUS[id];
+  if (!load || !isAvailableArea(id)) return;
+  if (healthPersonIsOther(healthState.healthUser?.id)) { setAreaStatus(id, ''); return; }
+  const gen = healthState._statusGen;
+  let text = '';
+  try {
+    text = await load();
+  } catch (err) {
+    if (!Number.isInteger(err?.status)) console.error(`[Health] area status ${id}:`, err);
+    return;
+  }
+  if (gen !== healthState._statusGen) return;
+  setAreaStatus(id, text);
+}
+
+/** Werte, Medikamente, Zyklus aus der geladenen Uebersicht (eigene Person). */
+export function applyOverviewStatuses() {
+  if (!healthState._statusesRequested || !overview.loaded || overview.error || overview.personId !== overview.meId) return false;
+  setAreaStatus('vitals', vitalsStatusText(overview.vitals));
+  setAreaStatus('meds', medsStatusText(overview.meds));
+  if (healthState.cycleEnabled) setAreaStatus('cycle', cycleStatusText(overview.cyclePeriods, overview.cycleSettings, overview.cycleLogs));
+  return true;
+}
+
+export function refreshAllAreaStatuses() {
+  healthState._statusGen += 1;
+  healthState._statusesRequested = true;
+  // FREMDE PERSON, KEIN EIGENER STATUS (R23, D4): die Zeilen der Bereichsliste
+  // lesen die eigenen Daten. Steht eine andere Person in der Gesundheit,
+  // sagten sie "Blutdruck 120/80" ueber die falsche - sie bleiben dann leer.
+  if (healthPersonIsOther(healthState.healthUser?.id)) {
+    for (const area of HEALTH_AREAS({ cycleEnabled: healthState.cycleEnabled, fastingEnabled: healthState.fastingEnabled })) setAreaStatus(area.id, '');
+    revealAreaStatuses();
+    return;
+  }
+  // Steht die Uebersicht (oder laedt sie gerade fuer die eigene Person),
+  // liefert sie ihre drei Zeilen selbst (renderOverviewShell).
+  const overviewProvides = applyOverviewStatuses()
+    || (healthState._activeArea === HEALTH_OVERVIEW_ID && !overview.loaded);
+  const loads = [];
+  for (const area of HEALTH_AREAS({ cycleEnabled: healthState.cycleEnabled, fastingEnabled: healthState.fastingEnabled })) {
+    if (overviewProvides && OVERVIEW_DERIVED.has(area.id)) continue;
+    loads.push(refreshAreaStatus(area.id));
+  }
+  if (!healthState._statusRevealPending || healthState._statusReveal) return;
+  const round = { loading: true, overview: overviewProvides };
+  healthState._statusReveal = round;
+  healthState._statusRevealTimer = setTimeout(revealAreaStatuses, STATUS_WAIT_MS);
+  Promise.allSettled(loads).then(() => {
+    if (healthState._statusReveal !== round) return;
+    round.loading = false;
+    maybeRevealAreaStatuses();
+  });
+}

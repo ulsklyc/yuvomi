@@ -1,0 +1,475 @@
+/**
+ * The labs area: reports, results and trends.
+ * Part of the health page; the entry and the order of the parts: health/index.ts.
+ */
+
+import { api } from '/api.js';
+import { t } from '/i18n.js';
+import { dateText } from '/utils/date-format.js';
+import { esc } from '/utils/html.js';
+import { CHART, chartScales, niceDomain, chartTimePositions, chartTimeLabelsMarkup } from '/utils/chart.js';
+import { installPopoverMenus } from '/utils/popover-menu.js';
+import { personSwitcherMarkup } from '/utils/health-person-switcher.js';
+import { summarizeReport, analyteNames, analyteTrend, defaultTrendAnalyte, LAB_FLAGS } from '/utils/health-labs.js';
+import { emptyHintHTML } from '/utils/empty-state.js';
+import { healthState } from '../state.ts';
+import { areaEmptyHtml, areaLoadingMarkup, mountAreaLoadError } from '../common.ts';
+import { fmtNum } from '../format.ts';
+import { chartGridFor, chartXLabels } from '../charts.ts';
+import { canEditFor, readOnly } from '../access.ts';
+import { LAB_FLAG_LABEL_KEYS, flagIndicatorMarkup, labs } from './labs-model.ts';
+import { chartTableMarkup, readOnlyBannerMarkup, wirePersonSwitcher, wireTablistKeys } from '../ui-parts.ts';
+import { openLabModal } from '../dialogs/lab.ts';
+import { refreshHealthFab } from '../fab.ts';
+import { drawHealthCharts } from './vitals-cards.ts';
+import { adoptSessionPerson, loadHealthMembers } from './vitals.ts';
+
+export function maybeMountLabs(activeRoute) {
+  if (activeRoute !== '/health/labs') return;
+  const root = healthState._container?.querySelector('[data-labs-root]');
+  if (!root) return;
+  adoptSessionPerson(labs);
+  if (labs.root === root && labs.loaded) return;
+  labs.root = root;
+  mountLabs();
+}
+
+async function mountLabs() {
+  labs.root.replaceChildren();
+  labs.root.insertAdjacentHTML('beforeend',
+    areaLoadingMarkup('labs', 'list'));
+
+  try {
+    await loadHealthMembers(labs, healthState.healthUser);
+    await loadLabs();
+    labs.error = false;
+  } catch (err) {
+    console.error('[Health] labs mount error:', err);
+    labs.error = err;
+  }
+  labs.loaded = true;
+  renderLabsShell();
+}
+
+async function loadLabs() {
+  const query = labs.personId ? `?user_id=${encodeURIComponent(labs.personId)}` : '';
+  const res = await api.get(`/health/labs${query}`);
+  labs.reports = res.data || [];
+  // Auswahl/Trend-Analyt an die neue Liste angleichen.
+  if (!labs.reports.some((r) => r.id === labs.selectedReportId)) {
+    labs.selectedReportId = labs.reports[0]?.id ?? null;
+  }
+  const names = analyteNames(labs.reports);
+  if (!names.includes(labs.trendAnalyte)) labs.trendAnalyte = defaultTrendAnalyte(labs.reports);
+}
+
+function selectedReport() {
+  return labs.reports.find((r) => r.id === labs.selectedReportId) || null;
+}
+
+async function switchLabsPerson() {
+  labs.selectedReportId = null;
+  labs.trendAnalyte = null;
+  try {
+    await loadLabs();
+    labs.error = false;
+  } catch (err) {
+    console.error('[Health] labs load error:', err);
+    labs.error = err;
+  }
+  renderLabsShell();
+}
+
+export async function reloadLabs() {
+  try {
+    await loadLabs();
+    labs.error = false;
+  } catch (err) {
+    console.error('[Health] labs reload error:', err);
+    labs.error = err;
+  }
+  renderLabsShell();
+}
+
+export function renderLabsShell() {
+  if (!labs.root?.isConnected) return;
+  labs.root.replaceChildren();
+
+  if (labs.error) {
+    mountAreaLoadError(labs, 'labs', mountLabs);
+    return;
+  }
+
+  // OHNE BEFUND IST DER BEREICH LEER (R22, D12): "Noch keine Befunde." und
+  // darunter "Waehle einen Befund" - eine Auswahl ohne etwas zu waehlen.
+  if (!labs.reports.length) {
+    const canAdd = canEditFor(labs.personId, labs.meId) && !readOnly();
+    labs.root.insertAdjacentHTML('beforeend', `
+      ${personSwitcherMarkup(labs.members, labs.personId, labs.meId,
+        { menuId: 'health-person-menu-labs', label: t('health.labs.personsLabel') })}
+      ${readOnlyBannerMarkup(labs.members, labs.personId, canEditFor(labs.personId, labs.meId), labs.meId)}
+      ${areaEmptyHtml('/health/labs', { action: canAdd ? { id: 'labs-add-first', label: t('health.labs.add') } : null })}`);
+    if (window.lucide) window.lucide.createIcons({ el: labs.root });
+    wireLabs();
+    labs.root.querySelector('[data-action="labs-add-first"]')?.addEventListener('click', () => openLabModal(null));
+    refreshHealthFab();
+    return;
+  }
+
+  labs.root.insertAdjacentHTML('beforeend', `
+    ${personSwitcherMarkup(labs.members, labs.personId, labs.meId,
+      { menuId: 'health-person-menu-labs', label: t('health.labs.personsLabel') })}
+    ${readOnlyBannerMarkup(labs.members, labs.personId, canEditFor(labs.personId, labs.meId), labs.meId)}
+    <div class="health-labs__toolbar">
+      <h3 class="health-labs__section-title u-section-title">${esc(t('health.labs.reportsTitle'))}</h3>
+    </div>
+    <div class="health-labs__list" id="health-labs-list">${labReportListMarkup()}</div>
+    <div class="health-labs__detail" id="health-labs-detail">${labDetailMarkup()}</div>
+  `);
+  if (window.lucide) window.lucide.createIcons({ el: labs.root });
+  wireLabs();
+  refreshHealthFab();
+}
+
+function labReportListMarkup() {
+  if (!labs.reports.length) {
+    return emptyHintHTML(t('health.labs.noReports'));
+  }
+  return labs.reports.map(labReportCardMarkup).join('');
+}
+
+function labReportCardMarkup(report) {
+  const sum = summarizeReport(report);
+  const active = report.id === labs.selectedReportId;
+  const dateLabel = dateText(report.report_date);
+  const countLabel = t('health.labs.analyteCount', { count: sum.total });
+  const abnormalBadge = sum.hasAbnormal
+    ? `<span class="health-lab-badge health-lab-badge--warn">
+         <i data-lucide="alert-triangle" aria-hidden="true"></i>${esc(t('health.labs.abnormalBadge', { count: sum.abnormal }))}
+       </span>`
+    : '';
+
+  return `
+    <button type="button" class="health-lab-card${active ? ' is-active' : ''}" data-report-id="${esc(report.id)}"
+      aria-pressed="${active}">
+      <span class="health-lab-card__head">
+        <span class="health-lab-card__date">${esc(dateLabel)}</span>
+        ${abnormalBadge}
+      </span>
+      ${report.lab_name ? `<span class="health-lab-card__name">${esc(report.lab_name)}</span>` : ''}
+      <span class="health-lab-card__count">${esc(countLabel)}</span>
+    </button>`;
+}
+
+export function labDetailMarkup() {
+  const report = selectedReport();
+  if (!report) {
+    return emptyHintHTML(t('health.labs.selectHint'));
+  }
+
+  const own = canEditFor(labs.personId, labs.meId);
+  const results = Array.isArray(report.results) ? report.results : [];
+  const dateLabel = dateText(report.report_date);
+
+  const table = results.length
+    ? `
+      <div class="health-lab-table-wrap">
+        <table class="health-lab-table">
+          <thead>
+            <tr>
+              <th scope="col">${esc(t('health.labs.col.analyte'))}</th>
+              <th scope="col">${esc(t('health.labs.col.value'))}</th>
+              <th scope="col">${esc(t('health.labs.col.reference'))}</th>
+            </tr>
+          </thead>
+          <tbody>${results.map(resultRowMarkup).join('')}</tbody>
+        </table>
+      </div>
+      ${resultListMarkup(results)}`
+    : emptyHintHTML(t('health.labs.noAnalytes'));
+
+  return `
+    <div class="health-lab-detail">
+      <div class="health-lab-detail__head">
+        <div class="health-lab-detail__title">
+          <span class="health-lab-detail__date">${esc(dateLabel)}</span>
+          ${report.lab_name ? `<span class="health-lab-detail__lab">${esc(report.lab_name)}</span>` : ''}
+        </div>
+        ${/* Die Abschnittsaktion ist EINE btn--secondary btn--sm (D5, #2042),
+             kein Geisterknopf in der Karte (R24, Critique G5 P3-5). */ ''}
+        ${own ? `
+          <button type="button" class="btn btn--secondary btn--sm" data-action="lab-edit" data-report-id="${esc(report.id)}">${esc(t('health.labs.edit'))}</button>` : ''}
+      </div>
+      ${report.note ? `<div class="health-lab-detail__note">${esc(report.note)}</div>` : ''}
+      ${table}
+      ${labTrendMarkup()}
+    </div>`;
+}
+
+/* DER ANALYT IST DER WEG ZU SEINEM VERLAUF (R24, Critique G5 P3-5). Der
+ * Verlauf waehlte seinen Analyten ueber ein natives <select> unter der
+ * Tabelle, und die Spalte „Bewertung" stand leer bis auf eine Zeile. Jetzt
+ * waehlt der Tipp auf den Namen den Verlauf darunter (aria-pressed), und die
+ * Bewertung steht als Zeichen an ihrem Wert - Pfeil und Wort, wie mobil. */
+function labTrendButtonMarkup(r) {
+  const selected = r.analyte === currentTrendAnalyte();
+  return `<button type="button" class="health-lab-analyte" data-lab-trend="${esc(r.analyte)}" aria-pressed="${selected}"
+    aria-controls="health-lab-trend" aria-label="${esc(t('health.labs.trend.showFor', { name: r.analyte }))}">${esc(r.analyte)}</button>`;
+}
+
+function resultRowMarkup(r) {
+  const unit = r.unit ? ` ${esc(r.unit)}` : '';
+  const refText = referenceLabel(r.ref_low, r.ref_high);
+  const flag = flagIndicatorMarkup(r.flag);
+  return `
+    <tr>
+      <th scope="row" class="health-lab-table__analyte">${labTrendButtonMarkup(r)}</th>
+      <td class="health-lab-table__value">${esc(fmtNum(r.value_num))}${unit}${flag ? ` ${flag}` : ''}</td>
+      <td class="health-lab-table__ref">${esc(refText)}</td>
+    </tr>`;
+}
+
+/* LABORWERTE MOBIL ALS ZEILEN (Critique 2026-10-16). Unter 640px war der
+ * Befund eine Tabelle, die seitlich scrollte: Analyt, Wert und Referenz
+ * passten, die Bewertung („Niedrig") lag rechts ausserhalb des Bilds - genau
+ * die Angabe, fuer die man den Befund oeffnet. Mobil steht jeder Analyt jetzt
+ * als Zeile: links der Name, rechts der Wert, darunter Referenz und
+ * Bewertung als Text mit Pfeil. Auffaellige Werte (niedrig/hoch) stehen
+ * vorn, sonst bleibt die Reihenfolge des Befunds. Die Tabelle bleibt ab
+ * 640px; beide Fassungen stehen im Markup, CSS zeigt je Breite eine
+ * (`display: none` nimmt die andere auch aus dem Accessibility-Baum). */
+function resultListMarkup(results) {
+  const abnormal = (r) => r.flag === 'low' || r.flag === 'high';
+  const ordered = [...results.filter(abnormal), ...results.filter((r) => !abnormal(r))];
+  return `
+    <ul class="health-lab-rows">${ordered.map((r) => {
+    const unit = r.unit ? ` ${esc(r.unit)}` : '';
+    const refText = referenceLabel(r.ref_low, r.ref_high);
+    const ref = refText === '-' ? '' : `<span class="health-lab-rows__ref">${esc(t('health.labs.col.reference'))} ${esc(refText)}</span>`;
+    const flag = r.flag && LAB_FLAGS.includes(r.flag) ? flagIndicatorMarkup(r.flag) : '';
+    return `
+      <li class="health-lab-rows__row${abnormal(r) ? ` health-lab-rows__row--${esc(r.flag)}` : ''}">
+        <span class="health-lab-rows__analyte">${labTrendButtonMarkup(r)}</span>
+        <span class="health-lab-rows__value">${esc(fmtNum(r.value_num))}${unit}</span>
+        ${ref || flag ? `<span class="health-lab-rows__meta">${ref}${flag}</span>` : ''}
+      </li>`;
+  }).join('')}
+    </ul>`;
+}
+
+function referenceLabel(refLow, refHigh) {
+  const low = refLow == null ? null : fmtNum(refLow);
+  const high = refHigh == null ? null : fmtNum(refHigh);
+  if (low !== null && high !== null) return `${low} - ${high}`;
+  if (low !== null) return `≥ ${low}`;
+  if (high !== null) return `≤ ${high}`;
+  return '-';
+}
+
+// --------------------------------------------------------
+// Trend eines wiederkehrenden Analyten (native SVG-Kurve)
+// --------------------------------------------------------
+
+/** Der Analyt, dessen Verlauf gerade steht: gewaehlt, sonst der Vorschlag. */
+function currentTrendAnalyte() {
+  const names = analyteNames(labs.reports);
+  return names.includes(labs.trendAnalyte) ? labs.trendAnalyte : defaultTrendAnalyte(labs.reports);
+}
+
+function labTrendMarkup() {
+  const names = analyteNames(labs.reports);
+  if (names.length === 0) return '';
+  const selected = currentTrendAnalyte();
+  const points = analyteTrend(labs.reports, selected);
+
+  const body = points.length >= 2
+    ? labTrendChart(points, selected)
+    : emptyHintHTML(t('health.labs.trend.tooFew'));
+
+  return `
+    <div class="health-lab-trend" id="health-lab-trend">
+      <div class="health-lab-trend__head">
+        <span class="health-lab-trend__title">${esc(t('health.labs.trend.title'))} · ${esc(selected)}</span>
+      </div>
+      ${body}
+    </div>`;
+}
+
+export function labTrendChart(points, analyteName) {
+  const { W, H } = CHART;
+  const { left, right, top: pTop, bottom: pBottom } = chartScales();
+  const n = points.length;
+
+  // Referenzbereich (Normalband). Erster nicht-leerer Wert je Grenze — in der
+  // Praxis über Befunde konstant. Fließt in die Skala ein, damit das Band sichtbar ist.
+  const refLow = points.find((p) => p.refLow != null)?.refLow ?? null;
+  const refHigh = points.find((p) => p.refHigh != null)?.refHigh ?? null;
+
+  const domain = points.map((p) => p.value);
+  if (refLow != null) domain.push(refLow);
+  if (refHigh != null) domain.push(refHigh);
+  // Runde Achsenwerte (C4) - die Luft der frueheren 10-%-Polsterung kommt
+  // aus dem runden Schritt.
+  const { min, max, steps } = niceDomain(Math.min(...domain), Math.max(...domain));
+
+  /* BEFUNDE LIEGEN NACH IHREM DATUM, NICHT NACH IHRER NUMMER (C4). Ein Befund
+   * vom Januar, einer vom Februar und einer vom Dezember standen in gleichen
+   * Abstaenden - der Februar in der Mitte, und die Steigung zum Dezember sah
+   * aus wie die zum Februar. Liegen alle am selben Tag, bleibt der Index
+   * (chartTimePositions). */
+  const from = points[0].date;
+  const to = points[n - 1].date;
+  const timed = from !== to;
+  const xs = chartTimePositions(points.map((p) => p.date));
+  const x = (i) => xs[i];
+  const y = (v) => pBottom - ((v - min) / (max - min)) * (pBottom - pTop);
+
+  // Referenzband: gefülltes Rechteck zwischen ref_low und ref_high, sonst eine
+  // einzelne gestrichelte Grenzlinie.
+  let band = '';
+  if (refLow != null && refHigh != null) {
+    const yHigh = y(refHigh);
+    const yLow = y(refLow);
+    const top = Math.min(yHigh, yLow);
+    const h = Math.abs(yLow - yHigh);
+    band = `
+      <rect class="health-chart__band" x="${left}" y="${top.toFixed(1)}" width="${(right - left).toFixed(1)}" height="${h.toFixed(1)}" />
+      <line class="health-chart__band-line" x1="${left}" y1="${yHigh.toFixed(1)}" x2="${right}" y2="${yHigh.toFixed(1)}" />
+      <line class="health-chart__band-line" x1="${left}" y1="${yLow.toFixed(1)}" x2="${right}" y2="${yLow.toFixed(1)}" />`;
+  } else if (refLow != null || refHigh != null) {
+    const yr = y(refLow != null ? refLow : refHigh);
+    band = `<line class="health-chart__band-line" x1="${left}" y1="${yr.toFixed(1)}" x2="${right}" y2="${yr.toFixed(1)}" />`;
+  }
+
+  const unit = points.find((p) => p.unit)?.unit || '';
+  const ariaLabel = unit ? `${analyteName} (${unit})` : analyteName;
+
+  const linePts = points.map((p, i) => `${x(i).toFixed(1)},${y(p.value).toFixed(1)}`).join(' ');
+  const dots = points.map((p, i) => {
+    const color = FLAG_DOT_COLORS[p.flag] || 'var(--module-health)';
+    const val = unit ? `${fmtNum(p.value)} ${unit}` : fmtNum(p.value);
+    return `<circle cx="${x(i).toFixed(1)}" cy="${y(p.value).toFixed(1)}" r="3.5" fill="${color}"><title>${esc(`${dateText(p.date)}: ${val}`)}</title></circle>`;
+  }).join('');
+
+  // Screenreader-Tabelle: Datum, Wert, Referenz, Einordnung — dieselben Daten wie
+  // die Punkt-Farben, aber vorlesbar.
+  const refText = (lo, hi) => {
+    if (lo != null && hi != null) return `${fmtNum(lo)}-${fmtNum(hi)}`;
+    if (lo != null) return `≥ ${fmtNum(lo)}`;
+    if (hi != null) return `≤ ${fmtNum(hi)}`;
+    return '-';
+  };
+  const tableRows = points.map((p) => [
+    dateText(p.date),
+    unit ? `${fmtNum(p.value)} ${unit}` : fmtNum(p.value),
+    refText(p.refLow, p.refHigh),
+    p.flag ? t(LAB_FLAG_LABEL_KEYS[p.flag]) : '-',
+  ]);
+  const table = chartTableMarkup(
+    ariaLabel,
+    [t('health.labs.field.reportDate'), t('health.labs.col.value'), t('health.labs.col.reference'), t('health.labs.col.flag')],
+    tableRows,
+  );
+
+  const grid = chartGridFor(min, max, undefined, undefined, steps);
+  const xLabels = timed
+    ? chartTimeLabelsMarkup(from, to, dateText)
+    : chartXLabels(points.map((p) => p.date));
+
+  return `
+    <svg class="chart health-chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(ariaLabel)}">
+      ${grid}
+      ${band}
+      <g class="health-chart__lines">
+        <polyline fill="none" stroke="var(--module-health)" stroke-width="2"
+          stroke-linejoin="round" stroke-linecap="round" points="${linePts}" />
+        ${dots}
+      </g>
+      ${xLabels}
+    </svg>
+    ${table}
+    ${unit ? `<div class="health-lab-trend__unit">${esc(t('health.labs.trend.unit', { unit }))}</div>` : ''}`;
+}
+
+// Punkt-Farben je Flag — nur Tokens, farbcodiert wie die Tabelle.
+const FLAG_DOT_COLORS = {
+  low: 'var(--color-info)',
+  normal: 'var(--color-success)',
+  high: 'var(--color-danger)',
+};
+
+function wireLabs() {
+  drawHealthCharts(labs.root, 'health-labs');
+  wireTablistKeys(labs.root);
+  installPopoverMenus(labs.root);
+  wirePersonSwitcher(labs, switchLabsPerson);
+
+
+  labs.root.querySelectorAll('.health-lab-card').forEach((card) =>
+    card.addEventListener('click', () => {
+      const id = Number(card.dataset.reportId);
+      if (id === labs.selectedReportId) return;
+      labs.selectedReportId = id;
+      renderLabsShell();
+      // DER FOKUS BLEIBT AUF DEM BEFUND (Re-Critique 2026-10-17, Persona Sam):
+      // der Neuaufbau tauschte die Liste aus, und der Fokus fiel auf BODY -
+      // der naechste Tab begann wieder oben auf der Seite. Die gewaehlte Karte
+      // steht im neuen Baum unter derselben ID.
+      labs.root.querySelector(`.health-lab-card[data-report-id="${id}"]`)?.focus({ preventScroll: true });
+    }));
+
+  // Kein `return` als Riegel: die Analyt-Auswahl darunter LIEST nur, und eine
+  // Seite, die dem Nur-lesen-Mitglied den Trend-Umschalter nimmt, hat die Regel
+  // falsch herum angewandt (#1265). Deshalb steht hier der eine schreibende
+  // Zweig in einer Bedingung.
+  if (!readOnly()) {
+    labs.root.querySelector('[data-action="lab-edit"]')?.addEventListener('click', (e) => {
+      const id = Number(e.currentTarget.dataset.reportId);
+      const report = labs.reports.find((r) => r.id === id);
+      if (report) openLabModal(report);
+    });
+  }
+
+  // Lesend (auch ohne Schreibrecht): der Tipp auf den Analyten waehlt den
+  // Verlauf. Der Fokus bleibt an demselben Namen (der Neuaufbau ersetzt ihn).
+  labs.root.querySelectorAll('[data-lab-trend]').forEach((btn) => btn.addEventListener('click', () => {
+    const name = btn.dataset.labTrend;
+    const inList = Boolean(btn.closest('.health-lab-rows'));
+    labs.trendAnalyte = name;
+    const host = labs.root.querySelector('#health-labs-detail');
+    if (!host) return;
+    host.replaceChildren();
+    host.insertAdjacentHTML('beforeend', labDetailMarkup());
+    if (window.lucide) window.lucide.createIcons({ el: host });
+    wireLabsDetail();
+    const scope = host.querySelector(inList ? '.health-lab-rows' : '.health-lab-table');
+    [...(scope?.querySelectorAll('[data-lab-trend]') ?? [])].find((b) => b.dataset.labTrend === name)?.focus();
+  }));
+}
+
+// Verdrahtet nur die Detail-internen Steuerelemente neu (nach Trend-Wechsel).
+function wireLabsDetail() {
+  drawHealthCharts(labs.root, 'health-labs');
+  if (!readOnly()) {
+    labs.root.querySelector('[data-action="lab-edit"]')?.addEventListener('click', (e) => {
+      const id = Number(e.currentTarget.dataset.reportId);
+      const report = labs.reports.find((r) => r.id === id);
+      if (report) openLabModal(report);
+    });
+  }
+  // Lesend (auch ohne Schreibrecht): der Tipp auf den Analyten waehlt den
+  // Verlauf. Der Fokus bleibt an demselben Namen (der Neuaufbau ersetzt ihn).
+  labs.root.querySelectorAll('[data-lab-trend]').forEach((btn) => btn.addEventListener('click', () => {
+    const name = btn.dataset.labTrend;
+    const inList = Boolean(btn.closest('.health-lab-rows'));
+    labs.trendAnalyte = name;
+    const host = labs.root.querySelector('#health-labs-detail');
+    if (!host) return;
+    host.replaceChildren();
+    host.insertAdjacentHTML('beforeend', labDetailMarkup());
+    if (window.lucide) window.lucide.createIcons({ el: host });
+    wireLabsDetail();
+    const scope = host.querySelector(inList ? '.health-lab-rows' : '.health-lab-table');
+    [...(scope?.querySelectorAll('[data-lab-trend]') ?? [])].find((b) => b.dataset.labTrend === name)?.focus();
+  }));
+}

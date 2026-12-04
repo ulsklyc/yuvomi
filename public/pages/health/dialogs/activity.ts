@@ -1,0 +1,208 @@
+/**
+ * The activity dialog.
+ * Part of the health page; the entry and the order of the parts: health/index.ts.
+ */
+
+import { api } from '/api.js';
+import { t } from '/i18n.js';
+import { esc, REQUIRED_MARK } from '/utils/html.js';
+import { zonedDateKey } from '/shared/timezone.js';
+import { nowDateTimeValue } from '/shared/timezone.js';
+import { openModal, closeModal, captureModalContext, reportFieldErrors, constraintErrors, refocusAfterRender, dialogInitialFocus } from '/components/modal.js';
+import { formRowsHtml, formRowHtml, formCompositeHtml } from '/utils/form-row.js';
+import { ACTIVITY_TYPES } from '/utils/health-activity.js';
+import { reloadAfterSave } from '/utils/reload-after-save.js';
+import { healthHooks } from '../state.ts';
+import { defaultVisibility, ownerField, readOnly } from '../access.ts';
+import { activity, activityTypeSelectMarkup, intensityOptionsHtml } from '../views/activity-model.ts';
+import { deleteRowWithUndo } from '../undo-delete.ts';
+import { reportError } from '../reload.ts';
+
+export function openActivityModal(row, opts = {}) {
+  if (readOnly()) return;  // #1265, dritte Linie: auch ein Aufruf ohne Knopf endet hier
+  const isEdit = Boolean(row && row.id);
+  const val = (v) => (v == null ? '' : String(v));
+  const isPreset = row && ACTIVITY_TYPES.some((a) => a.value === row.type);
+  const customValue = isEdit && !isPreset ? val(row.type) : '';
+  const dateValue = isEdit && row.performed_at
+    ? String(row.performed_at).slice(0, 16)
+    : nowDateTimeValue(new Date());
+
+  openModal({
+    staged: !isEdit, // Buehne zuerst, Felder nach dem ersten Bild (modal.js, R21 a6)
+    title: isEdit ? t('health.activity.edit') : t('health.activity.add'),
+    // Anlegen: erstes Pflichtfeld; Bearbeiten: am Finger der Titel (R24 D4, G5 P2-4).
+    initialFocus: dialogInitialFocus(isEdit, '#activity-type'),
+    size: 'md',
+    content: `
+      <form id="activity-form" class="form-stack" novalidate>
+        ${/* GRUPPIERTE ZEILEN wie die Messung (Re-Kritik 2026-10-17): Art,
+             Zeitpunkt, Kennzahlen und Sichtbarkeit standen in drei Rastern
+             gestapelt unter ihren Etiketten - der zweite Dialekt im selben
+             Bereich. ids, Reihenfolge und Verhalten sind die alten; die
+             eigene Art bleibt eine verborgene Zeile, bis "Eigene" gewaehlt
+             ist. Die Notiz bleibt ein freies Feld. */ ''}
+        ${formRowsHtml([
+          formRowHtml({
+            label: t('health.activity.field.type'),
+            labelFor: 'activity-type', labelExtra: REQUIRED_MARK,
+            field: true,
+            control: `<select class="form-input" id="activity-type" required>${activityTypeSelectMarkup(isEdit ? row.type : null)}</select>`,
+          }),
+          formRowHtml({
+            label: t('health.activity.field.customType'),
+            labelFor: 'activity-custom',
+            field: true,
+            attrs: { id: 'activity-custom-field', hidden: !customValue },
+            control: `<input class="form-input" id="activity-custom" type="text" maxlength="50" value="${esc(customValue)}">`,
+          }),
+          formRowHtml({
+            label: t('health.activity.field.performedAt'),
+            labelFor: 'activity-performed-at',
+            wide: true,
+            field: true,
+            control: `<yuvomi-datepicker id="activity-performed-at" type="datetime" value="${esc(dateValue)}"></yuvomi-datepicker>`,
+          }),
+        ])}
+        ${formRowsHtml([
+          ['activity-duration', 'health.activity.field.duration', row?.duration_min, { inputmode: 'numeric', step: '1' }],
+          ['activity-distance', 'health.activity.field.distance', row?.distance_km, { inputmode: 'decimal', step: 'any' }],
+          ['activity-calories', 'health.activity.field.calories', row?.calories, { inputmode: 'numeric', step: '1' }],
+        ].map(([id, key, value, attrs]) => formRowHtml({
+          label: t(key),
+          labelFor: id,
+          field: true,
+          control: formCompositeHtml({
+            parts: [{ id, value: val(value) || null, attrs: { type: 'number', min: '0', ...attrs } }],
+          }),
+        })))}
+        ${formRowsHtml([
+          formRowHtml({
+            label: t('health.activity.field.intensity'),
+            labelFor: 'activity-intensity',
+            control: `<select class="form-input" id="activity-intensity">${intensityOptionsHtml(row?.intensity)}</select>`,
+          }),
+          formRowHtml({
+            label: t('health.activity.field.visibility'),
+            labelFor: 'activity-visibility',
+            control: `<select class="form-input" id="activity-visibility">
+              <option value="private" ${(row?.visibility || defaultVisibility('activities')) === 'family' ? '' : 'selected'}>${esc(t('health.activity.visibility.private'))}</option>
+              <option value="family" ${(row?.visibility || defaultVisibility('activities')) === 'family' ? 'selected' : ''}>${esc(t('health.activity.visibility.family'))}</option>
+            </select>`,
+          }),
+        ])}
+        <div class="form-field">
+          <label class="form-label" for="activity-note">${esc(t('health.activity.field.note'))}</label>
+          <textarea class="form-input" id="activity-note" rows="2" maxlength="2000">${esc(val(row?.note))}</textarea>
+        </div>
+        <div class="modal-panel__footer modal-panel__footer--plain">
+          ${isEdit ? `<button type="button" class="btn btn--danger-outline" data-action="activity-delete"><i data-lucide="trash-2" class="icon-md" aria-hidden="true"></i>${esc(t('common.delete'))}</button>` : ''}
+          <button type="button" class="btn btn--secondary" data-action="cancel">${esc(t('common.cancel'))}</button>
+          <button type="submit" class="btn btn--primary">${esc(isEdit ? t('common.save') : t('common.add'))}</button>
+        </div>
+      </form>`,
+    onSave(panel) {
+      const typeSelect = panel.querySelector('#activity-type');
+      const customField = panel.querySelector('#activity-custom-field');
+      const customInput = panel.querySelector('#activity-custom');
+
+      const syncCustom = () => {
+        const show = typeSelect.value === '__custom__';
+        customField.hidden = !show;
+        if (show) customInput.focus();
+      };
+      typeSelect.addEventListener('change', syncCustom);
+
+      panel.querySelector('[data-action="cancel"]')?.addEventListener('click', () => closeModal({ force: true }));
+      panel.querySelector('[data-action="activity-delete"]')?.addEventListener('click', () => deleteActivity(row));
+
+      panel.querySelector('#activity-form').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const submitBtn = panel.querySelector('[type="submit"]');
+        // KEINE BROWSER-BLASEN (Critique R21, a5): das Formular traegt
+        // `novalidate`, die Regeln des Markups (required, min, step, Zahl)
+        // melden sich am Feld - in der Stimme der App (constraintErrors).
+        // Dazu, was das Markup nicht weiss: Zeitpunkt und die eigene Art.
+        const customType = panel.querySelector('#activity-custom');
+        if (reportFieldErrors([
+          ...constraintErrors(e.currentTarget),
+          !panel.querySelector('#activity-performed-at')?.value
+            && [panel.querySelector('#activity-performed-at'), t('common.required')],
+          panel.querySelector('#activity-type')?.value === '__custom__' && !customType?.value.trim()
+            && [customType, t('common.required')],
+        ])) return;
+        const body = collectActivityBody(panel);
+        if (!body) {
+          window.yuvomi?.showToast(t('health.activity.invalid'), 'danger');
+          return;
+        }
+        const modalContext = captureModalContext();
+        submitBtn.disabled = true;
+        try {
+          if (isEdit) {
+            await api.patch(`/health/activities/${row.id}`, body);
+          } else {
+            await api.post('/health/activities', { ...body, ...ownerField(activity.personId, activity.meId) });
+            activity.anchor = zonedDateKey(body.performed_at);
+          }
+          closeModal({ force: true, context: modalContext });
+          window.yuvomi?.showToast(t('health.activity.saved'), 'success');
+          await reloadAfterSave(() => healthHooks.reloadActivity());
+          await opts.onSaved?.();
+          refocusAfterRender();
+        } catch (err) {
+          console.error('[Health] activity save error:', err);
+          submitBtn.disabled = false;
+          reportError(err, 'health.activity.saveError', healthHooks.reloadActivity);
+        }
+      });
+    },
+  });
+}
+
+function collectActivityBody(panel) {
+  const typeSelect = panel.querySelector('#activity-type');
+  const performedAt = panel.querySelector('#activity-performed-at')?.value;
+  if (!performedAt) return null;
+
+  let type = typeSelect?.value;
+  if (type === '__custom__') {
+    type = panel.querySelector('#activity-custom')?.value.trim();
+  }
+  if (!type) return null;
+
+  const numField = (sel) => {
+    const raw = panel.querySelector(sel)?.value.trim();
+    if (raw === '' || raw == null) return undefined;
+    const n = Number(raw);
+    return Number.isFinite(n) ? n : NaN;
+  };
+  const duration = numField('#activity-duration');
+  const distance = numField('#activity-distance');
+  const calories = numField('#activity-calories');
+  if ([duration, distance, calories].some((n) => Number.isNaN(n))) return null;
+
+  const strField = (sel) => panel.querySelector(sel)?.value.trim() || undefined;
+  const body = {
+    type,
+    performed_at: performedAt,
+    visibility: panel.querySelector('#activity-visibility')?.value || 'private',
+  };
+  if (duration !== undefined) body.duration_min = duration;
+  if (distance !== undefined) body.distance_km = distance;
+  if (calories !== undefined) body.calories = calories;
+  const intensity = strField('#activity-intensity');
+  if (intensity) body.intensity = intensity;
+  const note = strField('#activity-note');
+  if (note) body.note = note;
+  return body;
+}
+
+export function deleteActivity(row) {
+  if (!row?.id) return;
+  closeModal({ force: true, context: captureModalContext() });
+  deleteRowWithUndo({
+    area: 'activity', id: row.id, path: `/health/activities/${row.id}`,
+    message: t('health.activity.deleted'), reload: healthHooks.reloadActivity, errorKey: 'health.activity.deleteError',
+  });
+}
