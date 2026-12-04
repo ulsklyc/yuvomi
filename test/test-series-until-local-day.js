@@ -274,7 +274,7 @@ test('Rueckweg: das Tagesende eines Anbieters zeigt im Formular den Ortstag der 
   // CalDAV-Server zurueck: das Ende des Ortstags als Zeitpunkt in UTC.
   const series = { tzid: 'America/Los_Angeles', start: '2035-10-02T06:30:00Z' };
   const rule = 'FREQ=DAILY;UNTIL=20351011T065959Z';
-  const opts = { allowCount: true, seriesZone: series.tzid, seriesStart: series.start };
+  const opts = { allowCount: true, expandsFromStart: true, seriesZone: series.tzid, seriesStart: series.start };
   assert.equal(parseRRule(rule, opts).until, '2035-10-10');
   const html = renderRRuleFields('event', rule, opts);
   assert.match(html, /id="event-rrule-until"\s+value="2035-10-10"/, 'das Formular zeigt den 10.10.');
@@ -388,7 +388,7 @@ test('Review 3: der Kalender reicht Zone und Start der Serie an Formular und Det
     recurrence_rule: 'FREQ=DAILY;UNTIL=20351011T065959Z', assigned_users: [],
   }));
   let rowValue = null;
-  globalThis.__renderRRuleFields = (...args) => realRRule.renderRRuleFields(...args);
+  globalThis.__renderRRuleFields = /** @type {(...args: Parameters<typeof realRRule.renderRRuleFields>) => string} */ ((...args) => realRRule.renderRRuleFields(...args));
   globalThis.__recurrenceRow = (...args) => {
     rowValue = realRRule.parseRRule(args[0], args[1] ?? {}).until;
     return realRRule.recurrenceRow(...args);
