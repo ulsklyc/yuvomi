@@ -55,6 +55,8 @@ export interface CalendarEvent {
   recurrence_rule?: string | null;
   is_recurring_instance?: 0 | 1;
   is_series_start?: 0 | 1;
+  /** The bell in the lists (#2687): a reminder of the caller will notify at this entry. Absent where the answer does not know the caller. */
+  has_reminder?: boolean;
   series_id?: number | null;
   assigned_to?: number | null;
   assigned_users?: CalendarPerson[];

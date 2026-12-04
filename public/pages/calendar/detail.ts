@@ -60,9 +60,9 @@ export function renderAgendaEvent(ev: CalendarEventDetail, dayStr?: string | nul
   // die Seitenwurzel aus, statt auf der Zeile zu bleiben (#1083).
   return `
     <div class="list-row agenda-event" data-id="${ev.id}" data-date="${esc(day)}"${agendaMdIdAttr(ev, day)}${occurrenceAttr(ev)} role="button" tabindex="0"
-         style="${eventSurfaceStyle(ev)}" aria-label="${esc(agendaEventAriaLabel(ev, [timeStr, position].filter(Boolean).join(', ')))}">
+         style="${eventSurfaceStyle(ev)}" aria-label="${esc(agendaEventAriaLabel(ev, [timeStr, position].filter(Boolean).join(', '), '', { reminder: true }))}">
       <div class="agenda-event__body">
-        <div class="agenda-event__title">${eventGlyphsHtml(ev, { compact: false })}<span>${esc(ev.title)}</span></div>
+        <div class="agenda-event__title">${eventGlyphsHtml(ev, { compact: false, reminder: true })}<span>${esc(ev.title)}</span></div>
         <div class="agenda-event__meta">
           <span class="calendar-meta-item calendar-meta-item--time">${calendarMetaIconHtml('clock')}<span>${esc(timeStr)}</span>${position ? `<span class="calendar-meta-item__day">${esc(position)}</span>` : ''}</span>
           ${ev.location ? `<span class="calendar-meta-item calendar-meta-item--place">${calendarMetaIconHtml('map-pin')}<span>${esc(fmtLocation(ev.location))}</span></span>` : ''}
@@ -75,10 +75,13 @@ export function renderAgendaEvent(ev: CalendarEventDetail, dayStr?: string | nul
   `;
 }
 
-export function agendaEventAriaLabel(ev: CalendarEventDetail, timeStr: string, dayText = '') {
+// `reminder`: die Glocke steht sichtbar in dieser Zeile, also nennt der Name
+// sie auch - das aria-label ueberschreibt die Kinder, wie bei der Serie.
+export function agendaEventAriaLabel(ev: CalendarEventDetail, timeStr: string, dayText = '', { reminder = false }: { reminder?: boolean } = {}) {
   return [
     isProviderCancelled(ev) ? t('calendar.cancelled') : '',
     (ev.recurrence_rule || ev.is_recurring_instance) ? t('calendar.recurringEvent') : '',
+    reminder && ev.has_reminder === true ? t('reminders.sectionTitle') : '',
     ev.title,
     timeStr,
     dayText,
@@ -103,9 +106,9 @@ export function agendaEventAriaLabel(ev: CalendarEventDetail, timeStr: string, d
 // zu erfahren, an welchem der sieben Tage. `dayStr` ist die Spalte, in der
 // der Block steht, gesprochen wie die Monatszelle ("Montag, 28.09.2026") -
 // HINTER der Uhrzeit, damit "Titel, Zeit" in jeder Ansicht gleich beginnt.
-export function eventBlockAttrs(ev: CalendarEventDetail, timeText: string, dayStr: string | null = null) {
+export function eventBlockAttrs(ev: CalendarEventDetail, timeText: string, dayStr: string | null = null, { reminder = false }: { reminder?: boolean } = {}) {
   const dayText = dayStr ? dayHeadingText(dayStr, { long: true }) : '';
-  return ` role="button" tabindex="0" aria-label="${esc(agendaEventAriaLabel(ev, timeText, dayText))}"`;
+  return ` role="button" tabindex="0" aria-label="${esc(agendaEventAriaLabel(ev, timeText, dayText, { reminder }))}"`;
 }
 
 // Sichtbarkeits-Indikator (#474): nur bei eingeschränkten Terminen ein dezentes
@@ -585,5 +588,26 @@ export async function openEventDetail(ev: CalendarEventDetail, anchor: HTMLEleme
   // Termin ohne Erinnerung bewegt sich also gar nicht. `update` verwirft sich
   // selbst, wenn der Nutzer inzwischen etwas anderes geöffnet hat.
   await remindersReady;
-  if (reminders.length) view.update(renderEventDetail(ev, reminders));
+  const shown = remindersShownInDetail(ev, reminders);
+  if (shown.length) view.update(renderEventDetail(ev, shown));
+}
+
+/**
+ * Die Erinnerungen, die die Leseansicht an DIESEM Termin nennt (#2687).
+ *
+ * An einer Serie haengen sie am Master, und jedes Vorkommen laedt dieselben
+ * Zeilen. Genannt werden sie nur an dem Vorkommen, an dem sie sich melden: ein
+ * „1 Tag vorher" an einem Vorkommen, das still bleibt, verspricht etwas, das
+ * niemand haelt. Die Antwort ist die der Glocke in der Liste (`has_reminder`,
+ * vom Server), damit Liste und Leseansicht nicht zwei Regeln haben. Das
+ * Formular bekommt weiter alle Zeilen - es bearbeitet die Erinnerungen der
+ * Serie. Ein einzelner Termin und eine Antwort ohne das Feld nennen, was
+ * geladen wurde.
+ */
+export function remindersShownInDetail(
+  ev: { has_reminder?: boolean; recurrence_rule?: string | null; is_recurring_instance?: unknown; is_occurrence_override?: unknown } | null | undefined,
+  reminders: CalendarReminder[],
+): CalendarReminder[] {
+  const ofSeries = Boolean(ev?.recurrence_rule || ev?.is_recurring_instance || ev?.is_occurrence_override);
+  return ofSeries && ev?.has_reminder === false ? [] : reminders;
 }

@@ -8,6 +8,7 @@ import { NOTE_CATEGORY_NAME_MAX_LENGTH } from '../../../public/shared/note-categ
 import { FAMILY_ROLES } from '../../services/auth-fields.js';
 import {
   calendarOccurrenceProperties, calendarProviderTargetProperties, utcStamp, flag, SYNC_BOOKKEEPING, taskVisibility, avatarField,
+  HAS_REMINDER_FIELD,
 } from './helpers.ts';
 
 export const sharedSchemas = {
@@ -220,6 +221,10 @@ export const sharedSchemas = {
       attachment_data: {
         type: ['string', 'null'],
         description: 'Legacy attachment data URL. Null for attachments linked through attachment_document_id.',
+      },
+      has_reminder: {
+        ...HAS_REMINDER_FIELD,
+        description: `${HAS_REMINDER_FIELD.description} Asked at \`reminder_owner_id\`. A reminder on a series is one row that notifies once, so it is true only at the occurrence the reminder belongs to: the first one that starts at or after it. Present in the answers that know the caller.`,
       },
       ...calendarOccurrenceProperties,
     },

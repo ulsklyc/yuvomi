@@ -20,6 +20,12 @@ import {
 /** A hex colour, or null / "" for "no colour" (the handlers read both as unset). */
 export const optionalHexColor = { type: ['string', 'null'], pattern: '^(#[0-9A-Fa-f]{6})?$' };
 
+/** `has_reminder` of a task or calendar entry: the bell in the lists (#2687). */
+export const HAS_REMINDER_FIELD = {
+  type: 'boolean',
+  description: 'True when a reminder of the caller will notify for this entry: one that is not dismissed, from the rows `GET /reminders` and `GET /reminders/all` return for it. Reminders belong to one person, so two members can get different values for the same entry.',
+};
+
 export const calendarOccurrenceProperties = {
   series_id: { type: 'integer', minimum: 1 },
   recurrence_id: {

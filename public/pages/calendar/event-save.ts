@@ -123,6 +123,23 @@ async function writeEventReminders(savedEventId: number | string, remindAts: str
 }
 
 /**
+ * Writes the reminders and keeps the bell of the lists (`has_reminder`) true to
+ * them. The bell came with the event from the server, the reminders are only
+ * written now. A single event knows what was just saved. At which occurrence of
+ * a series the bell stands, the server decides: true when the calendar must
+ * reload for that, which it must as soon as reminders are or were involved.
+ */
+async function saveEventReminders(savedEventId: number | string, remindAts: string[], existingReminder: CalendarReminder | CalendarReminder[] | null): Promise<boolean> {
+  await writeEventReminders(savedEventId, remindAts);
+  const inState = state.events.filter((e) => e.id === savedEventId);
+  if (inState.length === 1 && !inState[0].recurrence_rule && !inState[0].is_recurring_instance) {
+    inState[0].has_reminder = remindAts.length > 0;
+    return false;
+  }
+  return remindAts.length > 0 || reminderList(existingReminder).length > 0;
+}
+
+/**
  * A save that failed: the message, the button back, and for a vanished event
  * or calendar the state the calendar shows now.
  */
@@ -424,7 +441,7 @@ export async function saveEvent(overlay: HTMLElement, mode: 'create' | 'edit', e
     // Occurrence- und Split-Endpunkte schreiben die Offsets in derselben
     // Transaktion wie Ersatzzeile, EXDATE und Reparenting.
     if (savedEventId && !remindersHandledAtomically) {
-      await writeEventReminders(savedEventId, reminderTimesFromRows(reminderForm.rows, reminderBaseStart, reminderForm.enabled, untouchedReminders));
+      if (await saveEventReminders(savedEventId, reminderTimesFromRows(reminderForm.rows, reminderBaseStart, reminderForm.enabled, untouchedReminders), existingReminder)) reloadAfter = true;
     }
     if (savedEventId) refreshReminders();
 
