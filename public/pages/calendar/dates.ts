@@ -187,6 +187,22 @@ export function calendarRepeatIconHtml(event: CalendarEvent | null | undefined):
 }
 
 /**
+ * DIE GLOCKE: an diesem Termin meldet sich eine Erinnerung des Betrachters
+ * (`has_reminder`, services/reminder-flags.js auf dem Server). Bis hierher
+ * stand die Erinnerung nur unten im Formular und in der Leseansicht; aus der
+ * Liste heraus war nicht zu sehen, ob ein Termin sich meldet. An einer Serie
+ * steht sie nur an dem Vorkommen, zu dem die Erinnerung gehoert (#2687) - das
+ * entscheidet der Server, hier wird nur gezeichnet.
+ *
+ * Der Name ist das Wort der Leseansicht (`reminders.sectionTitle`), wie die
+ * Serienmarke das Wort der Serie traegt - kein neuer Schluessel.
+ */
+export function calendarReminderIconHtml(event: { has_reminder?: boolean } | null | undefined): string {
+  if (event?.has_reminder !== true) return '';
+  return `<span class="calendar-reminder-icon" role="img" aria-label="${esc(t('reminders.sectionTitle'))}"><i data-lucide="bell" class="icon-sm" aria-hidden="true"></i></span>`;
+}
+
+/**
  * Die Glyphen vor einem Termintitel, in JEDER Ansicht dieselben: das Icon nur,
  * wenn jemand eines gewaehlt hat (hasEventIcon()), die Serienmarke immer bei
  * einer Serie. Beide in der Tinte des Titels (calendar.css), nicht im Vollton
@@ -194,12 +210,20 @@ export function calendarRepeatIconHtml(event: CalendarEvent | null | undefined):
  * Kontrast zu (User-Farben-Regel), und die Farbe steht schon in der Kante.
  * `compact` (12px) im Raster, 16px in der Listenzeile neben dem groesseren
  * Titel.
+ *
+ * DIE GLOCKE IST DIE AUSNAHME VON "IN JEDER ANSICHT DIESELBEN" und steht nur,
+ * wo der Aufrufer `reminder` setzt: in den Listenzeilen (Agenda, Tagesliste
+ * unter dem Monat, Suche) und in der Tagesansicht, wo der Block die volle
+ * Breite hat. Im Monats- und Wochenraster nicht: dort kostet jede Marke den
+ * Titel Zeichen (siehe die Serienmarke, die im schmalen Monat schon weicht),
+ * und eine Erinnerung ist eine Auskunft fuer die eine Person, nicht ein
+ * Merkmal des Termins wie Serie und Icon.
  */
-export function eventGlyphsHtml(ev: CalendarEvent, { compact = true }: { compact?: boolean } = {}): string {
+export function eventGlyphsHtml(ev: CalendarEvent, { compact = true, reminder = false }: { compact?: boolean; reminder?: boolean } = {}): string {
   const icon = hasEventIcon(ev.icon)
     ? eventIconHtml(ev.icon, compact ? 'event-icon event-icon--compact' : 'event-icon')
     : '';
-  return `${calendarCancelledMarkHtml(ev, { compact })}${icon}${calendarRepeatIconHtml(ev)}`;
+  return `${calendarCancelledMarkHtml(ev, { compact })}${icon}${calendarRepeatIconHtml(ev)}${reminder ? calendarReminderIconHtml(ev) : ''}`;
 }
 
 /** Vom Anbieter abgesagt (#2499), per STATUS:CANCELLED aus ICS-Abo, CalDAV oder iCloud. */

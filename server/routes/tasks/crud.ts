@@ -34,6 +34,7 @@ import * as v from '../../api/formats.ts';
 import { validateRequest } from '../../api/validate-request.ts';
 import { ARCHIVE_STATUS, MAX_ROTATION_POOL } from '../../services/task-fields.js';
 import { personAvatarUrlSql } from '../../services/person-avatar.js';
+import { ownReminderIds } from '../../services/reminder-flags.js';
 import {
   pushToCalDAV,
   pathId,
@@ -162,6 +163,27 @@ function attachDocumentCounts(tasks: any[], viewer: any) {
   `).all({ me: viewer.userId });
   const map = new Map(counts.map((r: any) => [r.id, r.n]));
   for (const task of tasks) task.document_count = map.get(task.id) ?? 0;
+  return tasks;
+}
+
+/**
+ * Die Glocke in der Liste: `has_reminder`, wenn sich an der Aufgabe eine eigene,
+ * nicht verworfene Erinnerung des Betrachters meldet (services/reminder-flags.js).
+ * Eine Abfrage für die ganze Liste, aus demselben Grund wie attachDocumentCounts.
+ *
+ * NICHT AN ERLEDIGTEN UND ABGELEGTEN AUFGABEN (#2687): sie sollen nicht mehr
+ * erinnern, also verspricht die Liste es auch nicht. Die Zeile bleibt stehen,
+ * und Wiederöffnen bringt die Glocke zurück - dieselbe Bedingung wie
+ * OPEN_TASK_REMINDER_SQL in routes/reminders.js.
+ * @param userId Wer liest (`taskReader(req).userId`); der Wandmodus hat niemanden.
+ */
+function attachReminderFlags(tasks: any[], userId: unknown) {
+  if (!tasks.length) return tasks;
+  const viewer = typeof userId === 'number' ? userId : null;
+  const ids = ownReminderIds(db.get(), 'task', tasks.map((t: any) => t.id), viewer);
+  for (const task of tasks) {
+    task.has_reminder = task.status !== 'done' && task.archived_at == null && ids.has(Number(task.id));
+  }
   return tasks;
 }
 
@@ -530,7 +552,7 @@ export function registerTaskReadRoutes(router: any) {
   `;
 
     const rows = db.get().prepare(sql).all(...params, { me: reader.userId }).map((task: any) => ({ ...task, subtasks: JSON.parse(task.subtasks || '[]') })).map(addAssignedUsers);
-    res.json({ data: attachRotation(attachTags(attachDocumentCounts(rows, documentViewer(req)))) });
+    res.json({ data: attachReminderFlags(attachRotation(attachTags(attachDocumentCounts(rows, documentViewer(req)))), reader.userId) });
   });
 
   // --------------------------------------------------------

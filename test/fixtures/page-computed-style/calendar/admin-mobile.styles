@@ -2614,6 +2614,20 @@ main#component-root
                       row-gap: 4px
                       column-gap: 4px
                       font-weight: 500
+                      span.calendar-reminder-icon
+                        display: flow-root
+                        box-sizing: border-box
+                        min-height: auto
+                        margin-right: 2px
+                        overflow-x: hidden
+                        overflow-y: hidden
+                        text-overflow: ellipsis
+                        flex-shrink: 0
+                        align-items: center
+                        i.icon-sm
+                          box-sizing: border-box
+                          flex-shrink: 0
+                          font-style: italic
                       span
                         display: flow-root
                         box-sizing: border-box
@@ -2735,6 +2749,20 @@ main#component-root
                       row-gap: 4px
                       column-gap: 4px
                       font-weight: 500
+                      span.calendar-reminder-icon
+                        display: flow-root
+                        box-sizing: border-box
+                        min-height: auto
+                        margin-right: 2px
+                        overflow-x: hidden
+                        overflow-y: hidden
+                        text-overflow: ellipsis
+                        flex-shrink: 0
+                        align-items: center
+                        i.icon-sm
+                          box-sizing: border-box
+                          flex-shrink: 0
+                          font-style: italic
                       span
                         display: flow-root
                         box-sizing: border-box
@@ -2828,6 +2856,20 @@ main#component-root
                       row-gap: 4px
                       column-gap: 4px
                       font-weight: 500
+                      span.calendar-reminder-icon
+                        display: flow-root
+                        box-sizing: border-box
+                        min-height: auto
+                        margin-right: 2px
+                        overflow-x: hidden
+                        overflow-y: hidden
+                        text-overflow: ellipsis
+                        flex-shrink: 0
+                        align-items: center
+                        i.icon-sm
+                          box-sizing: border-box
+                          flex-shrink: 0
+                          font-style: italic
                       span
                         display: flow-root
                         box-sizing: border-box
@@ -2969,6 +3011,20 @@ main#component-root
                       row-gap: 4px
                       column-gap: 4px
                       font-weight: 500
+                      span.calendar-reminder-icon
+                        display: flow-root
+                        box-sizing: border-box
+                        min-height: auto
+                        margin-right: 2px
+                        overflow-x: hidden
+                        overflow-y: hidden
+                        text-overflow: ellipsis
+                        flex-shrink: 0
+                        align-items: center
+                        i.icon-sm
+                          box-sizing: border-box
+                          flex-shrink: 0
+                          font-style: italic
                       span
                         display: flow-root
                         box-sizing: border-box
@@ -3090,6 +3146,20 @@ main#component-root
                       row-gap: 4px
                       column-gap: 4px
                       font-weight: 500
+                      span.calendar-reminder-icon
+                        display: flow-root
+                        box-sizing: border-box
+                        min-height: auto
+                        margin-right: 2px
+                        overflow-x: hidden
+                        overflow-y: hidden
+                        text-overflow: ellipsis
+                        flex-shrink: 0
+                        align-items: center
+                        i.icon-sm
+                          box-sizing: border-box
+                          flex-shrink: 0
+                          font-style: italic
                       span
                         display: flow-root
                         box-sizing: border-box
@@ -3207,6 +3277,20 @@ main#component-root
                       row-gap: 4px
                       column-gap: 4px
                       font-weight: 500
+                      span.calendar-reminder-icon
+                        display: flow-root
+                        box-sizing: border-box
+                        min-height: auto
+                        margin-right: 2px
+                        overflow-x: hidden
+                        overflow-y: hidden
+                        text-overflow: ellipsis
+                        flex-shrink: 0
+                        align-items: center
+                        i.icon-sm
+                          box-sizing: border-box
+                          flex-shrink: 0
+                          font-style: italic
                       span
                         display: flow-root
                         box-sizing: border-box

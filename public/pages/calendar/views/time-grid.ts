@@ -322,8 +322,12 @@ function allDayChipTimeHtml(timeText: string) {
  * Ein Ganztags-Balken in Woche und Tag - EIN Baustein fuer beide Ansichten
  * (vorher zwei zeichengleiche Kopien). Sichtbar steht die Rasterfassung der
  * Uhrzeit, Tooltip und gesprochener Name tragen die Listenfassung.
+ *
+ * `reminder` setzt nur die Tagesansicht: dort hat der Balken die volle Breite
+ * wie die Zeitbloecke darunter, und die Glocke steht an beiden gleich. Die
+ * Woche laesst sie weg (eventGlyphsHtml).
  */
-export function renderAllDayEvent(ev: CalendarEvent, dayStr: string) {
+export function renderAllDayEvent(ev: CalendarEvent, dayStr: string, { reminder = false }: { reminder?: boolean } = {}) {
   const timeText = allDayChipTimeText(ev, dayStr);
   // Ein mehrtaegiger Termin ist in der Tagesansicht ein STUECK seines Bands:
   // offene Kante zu den Nachbartagen, im Namen Spanne, „Tag 2 von 3" und
@@ -341,8 +345,8 @@ export function renderAllDayEvent(ev: CalendarEvent, dayStr: string) {
   // title-Attribut und im gesprochenen Namen bleibt.
   return `
     <div class="${segment ? bandClasses('allday-event', segment) : 'allday-event'}" data-id="${ev.id}"
-         style="${eventSurfaceStyle(ev)}"${eventBlockAttrs(ev, spoken || t('calendar.allDay'), dayStr)}${occurrenceAttr(ev)}
-         title="${allDayChipTitle(ev, allDayChipTimeText(ev, dayStr, { suffix: true }))}">${segment?.continuesBefore ? bandContinuationHtml('before') : ''}${eventGlyphsHtml(ev)}<span class="allday-event__line"><span class="allday-event__label"><span>${esc(ev.title)}</span>${allDayChipTimeHtml(timeText)}</span>${chipAssigneeStack(ev, { size: 14, maxVisible: 2 })}</span>${segment?.continuesAfter ? bandContinuationHtml('after') : ''}</div>`;
+         style="${eventSurfaceStyle(ev)}"${eventBlockAttrs(ev, spoken || t('calendar.allDay'), dayStr, { reminder })}${occurrenceAttr(ev)}
+         title="${allDayChipTitle(ev, allDayChipTimeText(ev, dayStr, { suffix: true }))}">${segment?.continuesBefore ? bandContinuationHtml('before') : ''}${eventGlyphsHtml(ev, { reminder })}<span class="allday-event__line"><span class="allday-event__label"><span>${esc(ev.title)}</span>${allDayChipTimeHtml(timeText)}</span>${chipAssigneeStack(ev, { size: 14, maxVisible: 2 })}</span>${segment?.continuesAfter ? bandContinuationHtml('after') : ''}</div>`;
 }
 
 /**

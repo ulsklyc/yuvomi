@@ -9,7 +9,7 @@ import { eventIconName, hasEventIcon, eventIconHtml } from '/utils/event-icon.js
 import { timeSpanText } from '/utils/date-format.js';
 import { calState, state } from './state.ts';
 import { EVENT_COLORS, UNASSIGNED, colorToSave, pickerColors, readOnly, sameColor } from './constants.ts';
-import { attachmentUrls, calendarRepeatIconHtml, dayDeepLinkDate, deepLinkTargetDate, defaultCalendarViewFromState, eventGlyphsHtml, findDeepLinkedOccurrence, getMonthRange, getRangeForView, getWeekRange, hasAttachment, monthDayTapAction, monthGridSpan, monthStepCursor, neighborCursor, newEventDate, newEventDefaultDate, normalizeCalendarView, openDeepLink, periodArrowLabels, periodStepOf, validDateParam } from './dates.ts';
+import { attachmentUrls, calendarReminderIconHtml, calendarRepeatIconHtml, dayDeepLinkDate, deepLinkTargetDate, defaultCalendarViewFromState, eventGlyphsHtml, findDeepLinkedOccurrence, getMonthRange, getRangeForView, getWeekRange, hasAttachment, monthDayTapAction, monthGridSpan, monthStepCursor, neighborCursor, newEventDate, newEventDefaultDate, normalizeCalendarView, openDeepLink, periodArrowLabels, periodStepOf, validDateParam } from './dates.ts';
 import { activeFilterCount, agendaSegmentKind, calendarSources, eventEndDate, eventLocalCalendarDisplayName, eventSourceKey, eventsOnDay, isAllDayLike, isMultiDayEvent, isVisibleLayer, localCalendarDisplayName, passesPersonFilters, passesSourceFilter, sidebarShown, wasteEnabled } from './filters-model.ts';
 import { chronological, clickedTime, eventTimeText, layoutOverlaps } from './time-text.ts';
 import { bandSegments, bandSpokenWhen, isBandEvent, multiDayPosition, multiDayPositionText, spokenDateSpan } from './bands.ts';
@@ -24,7 +24,7 @@ import { calendarSaveErrorMessage, deleteUnlessGone, eventGone, occurrenceErrorM
 import { saveEvent } from './event-save.ts';
 import { deleteEvent, deleteSingleOccurrence, deleteThisAndFollowing, requestDeleteEvent } from './event-delete.ts';
 import { buildEventModalContent, eventAdvancedTopics, hasCurrentAttachment, openEventModal, wireEventForm, wireVisibilityWarning } from './event-form.ts';
-import { agendaEventAriaLabel, attachmentNode, eventBlockAttrs, eventDetailHead, eventMapUrl, eventWhenRelative, eventWhenText, reminderSummary, renderAgendaEvent, renderEventDetail, unbreakable } from './detail.ts';
+import { agendaEventAriaLabel, attachmentNode, eventBlockAttrs, eventDetailHead, eventMapUrl, eventWhenRelative, eventWhenText, reminderSummary, remindersShownInDetail, renderAgendaEvent, renderEventDetail, unbreakable } from './detail.ts';
 import { fitPeriodLabel, periodLabelFallbacks, periodTitleParts, syncTodayButton } from './period-title.ts';
 import { addMonthsClamped, monthGridKeyTarget, monthRovingDate } from './views/month-keys.ts';
 import { agendaDayHeadHtml, eventForAgendaMdId, renderAgendaView } from './views/agenda.ts';
@@ -131,6 +131,7 @@ export const __test = {
   agendaDayHeadHtml,
   agendaEventAriaLabel,
   calendarRepeatIconHtml,
+  calendarReminderIconHtml,
   monthDayAriaLabel,
   clickedTime,
   seriesEndConflict,
@@ -158,7 +159,7 @@ export const __test = {
   // Leseansicht, die denselben Zeitpunkt nennen muss. Gemessen wird am
   // AUFRUFER - die Verdrahtung ueber `wireEventForm`, das Ergebnis an dem, was
   // `saveEvent` wirklich sendet -, nicht an den Helfern dazwischen.
-  renderCalendarReminderSection, afterStartResolution, reminderSummary,
+  renderCalendarReminderSection, afterStartResolution, reminderSummary, remindersShownInDetail,
   wireEventForm, saveEvent,
   // Die Frage nach der Reichweite eines Serientermins (#1284) - dieselbe fuer
   // Speichern und Loeschen, gemessen an beiden Aufrufern.
