@@ -1931,7 +1931,9 @@ test('#1742: PUT /:id/series refuses a moved start_date past the stored end_date
 test('#1742: POST /budget refuses end_date before start date', async () => {
   const r = await call('POST', '/', { body: { title: 'x', amount: -5, category: 'food', date: '2099-07-01', is_recurring: true, recurrence_interval: 'monthly', end_date: '2099-06-30' } });
   assert.equal(r.status, 400, 'refused');
-  assert.equal(r.body.reason, 'entry_end_date_invalid');
+  // Same reason as the two PUT routes (Review-Befund): end-before-start is one
+  // condition across create and edit, not a plain end_date-format problem.
+  assert.equal(r.body.reason, 'series_end_before_start');
 });
 
 // WARUM GET / UND GET /?q UND NICHT NUR PUT/POST: der Dialog oeffnet eine

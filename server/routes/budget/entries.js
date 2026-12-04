@@ -487,7 +487,7 @@ router.post('/', validateRequest(), (req, res) => {
     ];
     if (errors.length) return refuse(res, errors);
     if (vEndDate.value && vDate.value && vEndDate.value < vDate.value) {
-      return refuse(res, [refusal('entry_end_date_invalid', 'The end date cannot be before the start date.')]);
+      return refuse(res, [refusal('series_end_before_start', "The end date can't be before the start date.")]);
     }
     const subcategory = validateSubcategory(vCat.value, req.body.subcategory);
     if (subcategory === null) {
