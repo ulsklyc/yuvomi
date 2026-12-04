@@ -264,7 +264,7 @@ test(`TZ=${process.env.TZ}: Google bekommt weiter die Haushaltsziffern, die Tage
   // Text ist nicht der Ortstag der Serie, also richtet der Google-Weg nicht
   // aus. Wer die Ziffern in der Prozesszone Los Angeles liest, sieht keinen
   // Unterschied und schiebt den Start auf den 30.11.
-  const body = googleApi.localEventToGoogle({
+  const body = googleApi.localEventToGoogle(db, {
     id: 9, title: 'G', all_day: 0, tzid: LA, series_authored: 1,
     start_datetime: '2035-11-01T05:30', end_datetime: '2035-11-01T06:00',
     recurrence_rule: 'RRULE:FREQ=MONTHLY;BYMONTHDAY=-1;COUNT=3',

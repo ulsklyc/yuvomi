@@ -178,7 +178,7 @@ test('Migration 105 ergänzt outbound_move_to als NULL-Spalte', () => {
 
 test('merkt ein gespiegeltes Event mit der Kalender-ID aus calendar_ref_id vor', () => {
   reset();
-  const calRefId = __test.upsertExternalCalendar('google', 'fam@group.calendar.google.com', 'Familie', '#34A853');
+  const calRefId = __test.upsertExternalCalendar(db, 'google', 'fam@group.calendar.google.com', 'Familie', '#34A853');
   const event = insertGoogleEvent({ calRefId, googleId: 'gev-ref' });
 
   assert.equal(__test.queueEventDeletion(event), true);
@@ -230,12 +230,12 @@ test('ohne verbundenes Google-Konto entsteht kein Tombstone', () => {
 
 test('im Nur-Lesen-Modus entsteht kein Tombstone', () => {
   reset();
-  __test.setReadonly(true);
+  __test.setReadonly(db, true);
   const event = insertGoogleEvent({ googleId: 'gev-ro', target: 'primary' });
 
   assert.equal(__test.queueEventDeletion(event), false);
   assert.equal(tombstones().length, 0);
-  __test.setReadonly(false);
+  __test.setReadonly(db, false);
 });
 
 test('doppeltes Vormerken bleibt bei einem Tombstone (UNIQUE)', () => {
@@ -377,9 +377,9 @@ test('ohne Verbindung oder im Nur-Lesen-Modus wird nicht markiert', () => {
   assert.equal(__test.markEventOutbound(before, reload(before.id)), false);
 
   connect();
-  __test.setReadonly(true);
+  __test.setReadonly(db, true);
   assert.equal(__test.markEventOutbound(before, reload(before.id)), false);
-  __test.setReadonly(false);
+  __test.setReadonly(db, false);
 });
 
 test('erneutes Markieren setzt den Fehlversuchszähler zurück', () => {
@@ -408,7 +408,7 @@ test('pusht die lokale Änderung als events.patch in den richtigen Kalender', as
   const event = seedDirty({ title: 'Zahnarzt' });
 
   const calendar = fakeCalendar({ calendars: writableCalendars() });
-  assert.equal(await __test.processPendingUpdates(calendar, {}), 1);
+  assert.equal(await __test.processPendingUpdates(db, calendar, {}), 1);
 
   assert.equal(calendar.patches.length, 1);
   const [patch] = calendar.patches;
@@ -425,7 +425,7 @@ test('ohne Änderungen wird weder gepatcht noch nach Metadaten gefragt', async (
   insertGoogleEvent({ googleId: 'gev-clean', target: 'primary' });
 
   const calendar = fakeCalendar({ calendars: writableCalendars() });
-  assert.equal(await __test.processPendingUpdates(calendar, {}), 0);
+  assert.equal(await __test.processPendingUpdates(db, calendar, {}), 0);
   assert.equal(calendar.patches.length, 0);
   assert.equal(calendar.metaCalls.length, 0);
 });
@@ -436,7 +436,7 @@ test('holt die Kalender-Metadaten je Lauf nur einmal', async () => {
   seedDirty({ title: 'B' }, 'gev-m2');
 
   const calendar = fakeCalendar({ calendars: writableCalendars() });
-  assert.equal(await __test.processPendingUpdates(calendar, {}), 2);
+  assert.equal(await __test.processPendingUpdates(db, calendar, {}), 2);
   assert.deepEqual(calendar.metaCalls, ['primary']);
 });
 
@@ -445,7 +445,7 @@ test('überspringt Kalender ohne Schreibrecht, ohne den Marker liegen zu lassen'
   const event = seedDirty({ title: 'Nur lesbar' }, 'gev-reader');
 
   const calendar = fakeCalendar({ calendars: writableCalendars(['primary'], { accessRole: 'reader' }) });
-  assert.equal(await __test.processPendingUpdates(calendar, {}), 0);
+  assert.equal(await __test.processPendingUpdates(db, calendar, {}), 0);
 
   assert.equal(calendar.patches.length, 0);
   assert.equal(reload(event.id).outbound_dirty, 0, 'ein unschreibbares Ziel darf nicht ewig nachlaufen');
@@ -456,7 +456,7 @@ test('unzugängliche Kalender-Metadaten gelten als nicht schreibbar', async () =
   const event = seedDirty({ title: 'Weg' }, 'gev-nometa');
 
   const calendar = fakeCalendar({ calendars: {} }); // calendarList.get wirft 404
-  assert.equal(await __test.processPendingUpdates(calendar, {}), 0);
+  assert.equal(await __test.processPendingUpdates(db, calendar, {}), 0);
   assert.equal(calendar.patches.length, 0);
   assert.equal(reload(event.id).outbound_dirty, 0);
 });
@@ -470,7 +470,7 @@ for (const status of [404, 410]) {
       calendars: writableCalendars(),
       onPatch: () => { throw apiError(status); },
     });
-    assert.equal(await __test.processPendingUpdates(calendar, {}), 0);
+    assert.equal(await __test.processPendingUpdates(db, calendar, {}), 0);
     assert.equal(reload(event.id).outbound_dirty, 0);
   });
 }
@@ -483,7 +483,7 @@ test('ein echter Fehler zählt hoch und lässt den Marker stehen', async () => {
     calendars: writableCalendars(),
     onPatch: () => { throw entryError(); },
   });
-  assert.equal(await __test.processPendingUpdates(calendar, {}), 0);
+  assert.equal(await __test.processPendingUpdates(db, calendar, {}), 0);
 
   const row = reload(event.id);
   assert.equal(row.outbound_dirty, 1, 'der nächste Sync muss es erneut versuchen');
@@ -502,7 +502,7 @@ test('pusht den Stand zum Zeitpunkt des Aufrufs, nicht den der Auswahl', async (
     return originalGet(params);
   };
 
-  await __test.processPendingUpdates(calendar, {});
+  await __test.processPendingUpdates(db, calendar, {});
 
   assert.equal(calendar.patches[0].requestBody.summary, 'Ganz neu');
 });
@@ -516,7 +516,7 @@ test('gibt einen Push nach MAX_OUTBOUND_ATTEMPTS auf', async () => {
     onPatch: () => { throw entryError(); },
   });
   for (let i = 0; i < __test.MAX_OUTBOUND_ATTEMPTS; i++) {
-    await __test.processPendingUpdates(calendar, {});
+    await __test.processPendingUpdates(db, calendar, {});
   }
 
   assert.equal(calendar.patches.length, __test.MAX_OUTBOUND_ATTEMPTS);
@@ -527,7 +527,7 @@ test('gibt einen Push nach MAX_OUTBOUND_ATTEMPTS auf', async () => {
 
 /** Gespiegeltes Event in Kalender `from`, dessen Ziel per PUT auf `to` wechselt. */
 function seedMove(from = 'primary', to = 'fam@g', googleId = 'gev-move') {
-  const fromRef = __test.upsertExternalCalendar('google', from, from, '#34A853');
+  const fromRef = __test.upsertExternalCalendar(db, 'google', from, from, '#34A853');
   const before  = insertGoogleEvent({ calRefId: fromRef, googleId, target: from });
   db.prepare('UPDATE calendar_events SET target_google_calendar_id = ? WHERE id = ?').run(to, before.id);
   __test.markEventOutbound(before, reload(before.id));
@@ -549,7 +549,7 @@ test('verschiebt das Event bei Google und zieht die lokale Zuordnung nach', asyn
   const { before } = seedMove();
 
   const calendar = fakeCalendar({ calendars: writableCalendars(['primary', 'fam@g']) });
-  assert.equal(await __test.processPendingUpdates(calendar, {}), 1);
+  assert.equal(await __test.processPendingUpdates(db, calendar, {}), 1);
 
   assert.deepEqual(calendar.moves, [{
     calendarId: 'primary', eventId: 'gev-move', destination: 'fam@g',
@@ -560,7 +560,7 @@ test('verschiebt das Event bei Google und zieht die lokale Zuordnung nach', asyn
   assert.equal(row.outbound_move_to, null);
   // Die lokale Zuordnung muss dem Umzug folgen, sonst ginge ein späteres Löschen
   // an den alten Kalender und der Termin bliebe in Google stehen.
-  assert.equal(__test.currentGoogleCalendarId(row), 'fam@g');
+  assert.equal(__test.currentGoogleCalendarId(db, row), 'fam@g');
 });
 
 test('übernimmt eine vom Umzug zurückgegebene neue Event-ID', async () => {
@@ -571,7 +571,7 @@ test('übernimmt eine vom Umzug zurückgegebene neue Event-ID', async () => {
     calendars: writableCalendars(['primary', 'fam@g']),
     onMove: () => ({ data: { id: 'gev-move-neu' } }),
   });
-  await __test.processPendingUpdates(calendar, {});
+  await __test.processPendingUpdates(db, calendar, {});
 
   assert.equal(reload(before.id).external_calendar_id, 'gev-move-neu');
 });
@@ -583,7 +583,7 @@ test('verschiebt zuerst und patcht danach im Zielkalender', async () => {
   __test.markEventOutbound(before, reload(before.id));
 
   const calendar = fakeCalendar({ calendars: writableCalendars(['primary', 'fam@g']) });
-  assert.equal(await __test.processPendingUpdates(calendar, {}), 1);
+  assert.equal(await __test.processPendingUpdates(db, calendar, {}), 1);
 
   assert.equal(calendar.moves.length, 1);
   assert.equal(calendar.patches.length, 1);
@@ -602,12 +602,12 @@ test('lässt den Termin liegen, wenn der Zielkalender nicht schreibbar ist', asy
       ...writableCalendars(['fam@g'], { accessRole: 'reader' }),
     },
   });
-  await __test.processPendingUpdates(calendar, {});
+  await __test.processPendingUpdates(db, calendar, {});
 
   assert.equal(calendar.moves.length, 0);
   const row = reload(before.id);
   assert.equal(row.outbound_move_to, null, 'die Vormerkung darf nicht ewig nachlaufen');
-  assert.equal(__test.currentGoogleCalendarId(row), 'primary', 'der Termin bleibt, wo er ist');
+  assert.equal(__test.currentGoogleCalendarId(db, row), 'primary', 'der Termin bleibt, wo er ist');
 });
 
 test('patcht nicht im alten Kalender, wenn der Umzug scheitert', async () => {
@@ -620,7 +620,7 @@ test('patcht nicht im alten Kalender, wenn der Umzug scheitert', async () => {
     calendars: writableCalendars(['primary', 'fam@g']),
     onMove: () => { throw entryError(); },
   });
-  assert.equal(await __test.processPendingUpdates(calendar, {}), 0);
+  assert.equal(await __test.processPendingUpdates(db, calendar, {}), 0);
 
   assert.equal(calendar.patches.length, 0, 'sonst stünde die Änderung im falschen Kalender');
   const row = reload(before.id);
@@ -637,7 +637,7 @@ test('gibt einen von Google abgelehnten Umzug sofort auf (400)', async () => {
     onMove: () => { throw apiError(400); },
   });
   // Ein 400 (z. B. Serieninstanz verschieben) wiederholt sich garantiert.
-  assert.equal(await __test.processPendingUpdates(calendar, {}), 0);
+  assert.equal(await __test.processPendingUpdates(db, calendar, {}), 0);
 
   assert.equal(calendar.moves.length, 1, 'kein zweiter Versuch');
   assert.equal(reload(before.id).outbound_move_to, null);
@@ -653,7 +653,7 @@ test('ein aufgegebener Umzug nimmt die Feldänderung nicht mit', async () => {
     calendars: writableCalendars(['primary', 'fam@g']),
     onMove: () => { throw apiError(400); },
   });
-  await __test.processPendingUpdates(calendar, {});
+  await __test.processPendingUpdates(db, calendar, {});
 
   const row = reload(before.id);
   assert.equal(row.outbound_move_to, null, 'der Umzug ist aufgegeben');
@@ -661,7 +661,7 @@ test('ein aufgegebener Umzug nimmt die Feldänderung nicht mit', async () => {
 
   // Der nächste Lauf schickt sie in den bisherigen Kalender.
   const next = fakeCalendar({ calendars: writableCalendars(['primary', 'fam@g']) });
-  assert.equal(await __test.processPendingUpdates(next, {}), 1);
+  assert.equal(await __test.processPendingUpdates(db, next, {}), 1);
   assert.equal(next.moves.length, 0);
   assert.equal(next.patches[0].calendarId, 'primary');
   assert.equal(next.patches[0].requestBody.summary, 'Trotzdem umbenannt');
@@ -671,7 +671,7 @@ test('Bestandsdaten: ein von Anfang an abweichendes Ziel löst keinen Umzug aus'
   reset();
   // Altbestand: target_google_calendar_id zeigt woanders hin als calendar_ref_id,
   // weil das Feld für gespiegelte Termine bisher folgenlos gesetzt werden konnte.
-  const fromRef = __test.upsertExternalCalendar('google', 'primary', 'Primär', '#4285F4');
+  const fromRef = __test.upsertExternalCalendar(db, 'google', 'primary', 'Primär', '#4285F4');
   const before  = insertGoogleEvent({ calRefId: fromRef, googleId: 'gev-legacy', target: 'fam@g' });
 
   // Eine Bearbeitung, die das Ziel NICHT anfasst, darf keinen Umzug erzeugen.
@@ -685,7 +685,7 @@ test('Bestandsdaten: ein von Anfang an abweichendes Ziel löst keinen Umzug aus'
 
 test('ein Zielwechsel auf den Kalender, in dem der Termin liegt, ist kein Umzug', () => {
   reset();
-  const fromRef = __test.upsertExternalCalendar('google', 'primary', 'Primär', '#4285F4');
+  const fromRef = __test.upsertExternalCalendar(db, 'google', 'primary', 'Primär', '#4285F4');
   const before  = insertGoogleEvent({ calRefId: fromRef, googleId: 'gev-same', target: null });
   db.prepare("UPDATE calendar_events SET target_google_calendar_id = 'primary' WHERE id = ?").run(before.id);
 
@@ -705,7 +705,7 @@ test('nach einem gescheiterten Umzug nimmt die Rückkehr zum aktuellen Kalender 
   reset();
   const { before } = seedMove();
   const calendars = writableCalendars(['primary', 'fam@g']);
-  await __test.processPendingUpdates(
+  await __test.processPendingUpdates(db, 
     fakeCalendar({ calendars, onMove: () => { throw apiError(503); } }), {},
   );
   assert.equal(reload(before.id).outbound_move_to, 'fam@g', 'Vorbedingung: der Umzug steht weiter an');
@@ -716,7 +716,7 @@ test('nach einem gescheiterten Umzug nimmt die Rückkehr zum aktuellen Kalender 
   assert.equal(reload(before.id).outbound_move_to, null);
 
   const calendar = fakeCalendar({ calendars });
-  assert.equal(await __test.processPendingUpdates(calendar, {}), 0);
+  assert.equal(await __test.processPendingUpdates(db, calendar, {}), 0);
   assert.equal(calendar.moves.length, 0, 'der Termin bleibt in dem Kalender, der gewählt ist');
 });
 
@@ -773,9 +773,9 @@ test('auch im Nur-Lesen-Modus wird ein wartender Umzug zurückgenommen', () => {
   const current = reload(before.id);
   db.prepare("UPDATE calendar_events SET target_google_calendar_id = 'primary' WHERE id = ?").run(before.id);
 
-  __test.setReadonly(true);
+  __test.setReadonly(db, true);
   assert.equal(__test.markEventOutbound(current, reload(before.id)), false, 'kein Sofortversuch, es geht nichts hinaus');
-  __test.setReadonly(false);
+  __test.setReadonly(db, false);
 
   assert.equal(reload(before.id).outbound_move_to, null);
 });
@@ -783,13 +783,13 @@ test('auch im Nur-Lesen-Modus wird ein wartender Umzug zurückgenommen', () => {
 test('im Nur-Lesen-Modus entsteht dagegen kein neuer Umzug', () => {
   // Die Gegenprobe: der Guard fällt nur für das Zurücknehmen, nicht fürs Vormerken.
   reset();
-  const fromRef = __test.upsertExternalCalendar('google', 'primary', 'Primär', '#4285F4');
+  const fromRef = __test.upsertExternalCalendar(db, 'google', 'primary', 'Primär', '#4285F4');
   const before  = insertGoogleEvent({ calRefId: fromRef, googleId: 'gev-ro-move', target: 'primary' });
   db.prepare("UPDATE calendar_events SET target_google_calendar_id = 'fam@g' WHERE id = ?").run(before.id);
 
-  __test.setReadonly(true);
+  __test.setReadonly(db, true);
   assert.equal(__test.markEventOutbound(before, reload(before.id)), false);
-  __test.setReadonly(false);
+  __test.setReadonly(db, false);
 
   assert.equal(reload(before.id).outbound_move_to, null);
 });
@@ -806,13 +806,13 @@ function inboundItem(id, summary = 'Termin aus Google') {
 
 test('Inbound legt ein Event mit offenem Tombstone nicht wieder an', () => {
   reset();
-  const calRefId = __test.upsertExternalCalendar('google', 'primary', 'Primär', '#4285F4');
+  const calRefId = __test.upsertExternalCalendar(db, 'google', 'primary', 'Primär', '#4285F4');
   const event = insertGoogleEvent({ calRefId, googleId: 'gev-zombie' });
   __test.queueEventDeletion(event);
   db.prepare('DELETE FROM calendar_events WHERE id = ?').run(event.id);
 
   // Full-Resync-Situation: Google liefert das Event noch als aktiv.
-  __test.upsertGoogleEvents([inboundItem('gev-zombie')], calRefId);
+  __test.upsertGoogleEvents(db, [inboundItem('gev-zombie')], calRefId);
 
   const rows = db.prepare("SELECT id FROM calendar_events WHERE external_calendar_id = 'gev-zombie'").all();
   assert.equal(rows.length, 0, 'gelöschter Termin darf nicht zurückkehren');
@@ -820,12 +820,12 @@ test('Inbound legt ein Event mit offenem Tombstone nicht wieder an', () => {
 
 test('Inbound überschreibt eine noch nicht gepushte lokale Änderung nicht', () => {
   reset();
-  const calRefId = __test.upsertExternalCalendar('google', 'primary', 'Primär', '#4285F4');
+  const calRefId = __test.upsertExternalCalendar(db, 'google', 'primary', 'Primär', '#4285F4');
   const before = insertGoogleEvent({ calRefId, googleId: 'gev-conflict' });
   db.prepare("UPDATE calendar_events SET title = 'Lokal geändert' WHERE id = ?").run(before.id);
   __test.markEventOutbound(before, reload(before.id));
 
-  __test.upsertGoogleEvents([inboundItem('gev-conflict', 'Alter Google-Titel')], calRefId);
+  __test.upsertGoogleEvents(db, [inboundItem('gev-conflict', 'Alter Google-Titel')], calRefId);
 
   assert.equal(reload(before.id).title, 'Lokal geändert');
   assert.equal(reload(before.id).outbound_dirty, 1, 'der Push steht weiter aus');
@@ -833,44 +833,44 @@ test('Inbound überschreibt eine noch nicht gepushte lokale Änderung nicht', ()
 
 test('Inbound aktualisiert ein Event ohne offene Änderung normal', () => {
   reset();
-  const calRefId = __test.upsertExternalCalendar('google', 'primary', 'Primär', '#4285F4');
+  const calRefId = __test.upsertExternalCalendar(db, 'google', 'primary', 'Primär', '#4285F4');
   const event = insertGoogleEvent({ calRefId, googleId: 'gev-normal' });
 
-  __test.upsertGoogleEvents([inboundItem('gev-normal', 'Neuer Google-Titel')], calRefId);
+  __test.upsertGoogleEvents(db, [inboundItem('gev-normal', 'Neuer Google-Titel')], calRefId);
 
   assert.equal(reload(event.id).title, 'Neuer Google-Titel');
 });
 
 test('ein cancelled aus dem Quellkalender löscht kein Event, das inzwischen woanders liegt', () => {
   reset();
-  const aRef = __test.upsertExternalCalendar('google', 'kalender-a', 'A', '#34A853');
-  const bRef = __test.upsertExternalCalendar('google', 'kalender-b', 'B', '#4285F4');
+  const aRef = __test.upsertExternalCalendar(db, 'google', 'kalender-a', 'A', '#34A853');
+  const bRef = __test.upsertExternalCalendar(db, 'google', 'kalender-b', 'B', '#4285F4');
   // In Google von A nach B verschoben: B führt das Event bereits, A meldet es
   // im selben Lauf als cancelled - mit derselben Event-ID.
   const event = insertGoogleEvent({ calRefId: bRef, googleId: 'gev-moved' });
 
-  __test.upsertGoogleEvents([{ id: 'gev-moved', status: 'cancelled' }], aRef);
+  __test.upsertGoogleEvents(db, [{ id: 'gev-moved', status: 'cancelled' }], aRef);
 
   assert.ok(reload(event.id), 'der Termin darf nicht durch das cancelled aus A verschwinden');
 });
 
 test('ein cancelled aus dem eigenen Kalender löscht weiterhin', () => {
   reset();
-  const aRef = __test.upsertExternalCalendar('google', 'kalender-a', 'A', '#34A853');
+  const aRef = __test.upsertExternalCalendar(db, 'google', 'kalender-a', 'A', '#34A853');
   const event = insertGoogleEvent({ calRefId: aRef, googleId: 'gev-gone' });
 
-  __test.upsertGoogleEvents([{ id: 'gev-gone', status: 'cancelled' }], aRef);
+  __test.upsertGoogleEvents(db, [{ id: 'gev-gone', status: 'cancelled' }], aRef);
 
   assert.equal(reload(event.id), undefined);
 });
 
 test('Altzeilen ohne calendar_ref_id werden von einem cancelled weiterhin gelöscht', () => {
   reset();
-  const aRef = __test.upsertExternalCalendar('google', 'kalender-a', 'A', '#34A853');
+  const aRef = __test.upsertExternalCalendar(db, 'google', 'kalender-a', 'A', '#34A853');
   // Bestandsdaten aus der Zeit vor external_calendars: kein calendar_ref_id.
   const event = insertGoogleEvent({ googleId: 'gev-legacy-cancel' });
 
-  __test.upsertGoogleEvents([{ id: 'gev-legacy-cancel', status: 'cancelled' }], aRef);
+  __test.upsertGoogleEvents(db, [{ id: 'gev-legacy-cancel', status: 'cancelled' }], aRef);
 
   assert.equal(reload(event.id), undefined, 'sonst kämen echte Löschungen bei Altdaten nie an');
 });
@@ -917,9 +917,9 @@ function googleRows() {
 
 test('eine Serie kommt als ein Termin mit Wiederholungsregel an, nicht als viele', () => {
   reset();
-  const calRefId = __test.upsertExternalCalendar('google', 'primary', 'Primär', '#4285F4');
+  const calRefId = __test.upsertExternalCalendar(db, 'google', 'primary', 'Primär', '#4285F4');
 
-  __test.upsertGoogleEvents([seriesMaster('yoga')], calRefId);
+  __test.upsertGoogleEvents(db, [seriesMaster('yoga')], calRefId);
 
   const rows = googleRows();
   assert.equal(rows.length, 1);
@@ -928,11 +928,11 @@ test('eine Serie kommt als ein Termin mit Wiederholungsregel an, nicht als viele
 
 test('die Wiederholungsregel wird gezielt gegriffen, auch wenn ein EXDATE davor steht', () => {
   reset();
-  const calRefId = __test.upsertExternalCalendar('google', 'primary', 'Primär', '#4285F4');
+  const calRefId = __test.upsertExternalCalendar(db, 'google', 'primary', 'Primär', '#4285F4');
 
   // Googles recurrence-Liste führt neben der Regel auch EXDATE/RDATE; ihre
   // Reihenfolge ist nicht zugesichert.
-  __test.upsertGoogleEvents([seriesMaster('yoga', {
+  __test.upsertGoogleEvents(db, [seriesMaster('yoga', {
     recurrence: ['EXDATE;TZID=Europe/Berlin:20350310T190000', 'RRULE:FREQ=WEEKLY'],
   })], calRefId);
 
@@ -943,9 +943,9 @@ test('die Wiederholungsregel wird gezielt gegriffen, auch wenn ein EXDATE davor 
 
 test('ein verschobenes Vorkommen wird eigener Termin, sein alter Slot fällt weg', () => {
   reset();
-  const calRefId = __test.upsertExternalCalendar('google', 'primary', 'Primär', '#4285F4');
+  const calRefId = __test.upsertExternalCalendar(db, 'google', 'primary', 'Primär', '#4285F4');
 
-  __test.upsertGoogleEvents([
+  __test.upsertGoogleEvents(db, [
     seriesMaster('yoga'),
     occurrence('yoga', '20350310T180000Z', {
       summary: 'Yoga (später)',
@@ -966,9 +966,9 @@ test('ein verschobenes Vorkommen wird eigener Termin, sein alter Slot fällt weg
 
 test('ein abgesagtes Vorkommen nimmt sein Datum aus der Serie, ohne sie zu löschen', () => {
   reset();
-  const calRefId = __test.upsertExternalCalendar('google', 'primary', 'Primär', '#4285F4');
+  const calRefId = __test.upsertExternalCalendar(db, 'google', 'primary', 'Primär', '#4285F4');
 
-  __test.upsertGoogleEvents([
+  __test.upsertGoogleEvents(db, [
     seriesMaster('yoga'),
     occurrence('yoga', '20350317T180000Z', { status: 'cancelled' }),
   ], calRefId);
@@ -980,10 +980,10 @@ test('ein abgesagtes Vorkommen nimmt sein Datum aus der Serie, ohne sie zu lösc
 
 test('die Reihenfolge in Googles Antwort spielt keine Rolle', () => {
   reset();
-  const calRefId = __test.upsertExternalCalendar('google', 'primary', 'Primär', '#4285F4');
+  const calRefId = __test.upsertExternalCalendar(db, 'google', 'primary', 'Primär', '#4285F4');
 
   // Abweichung VOR dem Master - ohne Sortierung fände sie ihren Master nicht.
-  __test.upsertGoogleEvents([
+  __test.upsertGoogleEvents(db, [
     occurrence('yoga', '20350317T180000Z', { status: 'cancelled' }),
     seriesMaster('yoga'),
   ], calRefId);
@@ -994,9 +994,9 @@ test('die Reihenfolge in Googles Antwort spielt keine Rolle', () => {
 
 test('ein Einzeltermin bleibt ein Einzeltermin', () => {
   reset();
-  const calRefId = __test.upsertExternalCalendar('google', 'primary', 'Primär', '#4285F4');
+  const calRefId = __test.upsertExternalCalendar(db, 'google', 'primary', 'Primär', '#4285F4');
 
-  __test.upsertGoogleEvents([inboundItem('solo', 'Zahnarzt')], calRefId);
+  __test.upsertGoogleEvents(db, [inboundItem('solo', 'Zahnarzt')], calRefId);
 
   const [row] = googleRows();
   assert.equal(row.recurrence_rule, null);
@@ -1021,12 +1021,12 @@ function seedLegacyOccurrences(masterId, calRefId, stamps) {
 
 test('beim ersten vollen Abgleich gehen die alten Einzelvorkommen in ihrer Serie auf', () => {
   reset();
-  const calRefId = __test.upsertExternalCalendar('google', 'primary', 'Primär', '#4285F4');
+  const calRefId = __test.upsertExternalCalendar(db, 'google', 'primary', 'Primär', '#4285F4');
   seedLegacyOccurrences('yoga', calRefId, [
     { stamp: '20350303T180000Z' }, { stamp: '20350310T180000Z' }, { stamp: '20350317T180000Z' },
   ]);
 
-  __test.upsertGoogleEvents([seriesMaster('yoga')], calRefId, '#4285F4', {}, { fullResync: true });
+  __test.upsertGoogleEvents(db, [seriesMaster('yoga')], calRefId, '#4285F4', {}, { fullResync: true });
 
   const rows = googleRows();
   assert.equal(rows.length, 1, 'nur noch die Serie selbst');
@@ -1035,13 +1035,13 @@ test('beim ersten vollen Abgleich gehen die alten Einzelvorkommen in ihrer Serie
 
 test('ein angefasstes Vorkommen überlebt als eigener Termin statt gelöscht zu werden', () => {
   reset();
-  const calRefId = __test.upsertExternalCalendar('google', 'primary', 'Primär', '#4285F4');
+  const calRefId = __test.upsertExternalCalendar(db, 'google', 'primary', 'Primär', '#4285F4');
   const [, assignedId] = seedLegacyOccurrences('yoga', calRefId, [
     { stamp: '20350303T180000Z' }, { stamp: '20350310T180000Z' },
   ]);
   db.prepare('INSERT INTO event_assignments (event_id, user_id) VALUES (?, 1)').run(assignedId);
 
-  __test.upsertGoogleEvents([seriesMaster('yoga')], calRefId, '#4285F4', {}, { fullResync: true });
+  __test.upsertGoogleEvents(db, [seriesMaster('yoga')], calRefId, '#4285F4', {}, { fullResync: true });
 
   const kept = reload(assignedId);
   assert.ok(kept, 'eine Zuweisung ist Nutzerarbeit');
@@ -1056,33 +1056,33 @@ test('ein angefasstes Vorkommen überlebt als eigener Termin statt gelöscht zu 
 
 test('ein umgefärbtes Vorkommen überlebt genauso', () => {
   reset();
-  const calRefId = __test.upsertExternalCalendar('google', 'primary', 'Primär', '#4285F4');
+  const calRefId = __test.upsertExternalCalendar(db, 'google', 'primary', 'Primär', '#4285F4');
   const [, recolouredId] = seedLegacyOccurrences('yoga', calRefId, [
     { stamp: '20350303T180000Z' }, { stamp: '20350310T180000Z', userModified: 1 },
   ]);
 
-  __test.upsertGoogleEvents([seriesMaster('yoga')], calRefId, '#4285F4', {}, { fullResync: true });
+  __test.upsertGoogleEvents(db, [seriesMaster('yoga')], calRefId, '#4285F4', {}, { fullResync: true });
 
   assert.equal(reload(recolouredId)?.external_source, 'local');
 });
 
 test('ohne vollen Abgleich wird kein Altbestand angefasst', () => {
   reset();
-  const calRefId = __test.upsertExternalCalendar('google', 'primary', 'Primär', '#4285F4');
+  const calRefId = __test.upsertExternalCalendar(db, 'google', 'primary', 'Primär', '#4285F4');
   const ids = seedLegacyOccurrences('yoga', calRefId, [{ stamp: '20350303T180000Z' }]);
 
   // Delta-Lauf: er enthält nur den geänderten Master, nicht die Abweichungen der
   // Serie. Würde hier aufgeräumt, verschwänden echte Ausnahmen aus früheren Läufen.
-  __test.upsertGoogleEvents([seriesMaster('yoga')], calRefId);
+  __test.upsertGoogleEvents(db, [seriesMaster('yoga')], calRefId);
 
   assert.ok(reload(ids[0]), 'ein Delta erlaubt keine Unterscheidung von Altbestand und Ausnahme');
 });
 
 test('eine echte Ausnahme wird beim vollen Abgleich nicht für Altbestand gehalten', () => {
   reset();
-  const calRefId = __test.upsertExternalCalendar('google', 'primary', 'Primär', '#4285F4');
+  const calRefId = __test.upsertExternalCalendar(db, 'google', 'primary', 'Primär', '#4285F4');
 
-  __test.upsertGoogleEvents([
+  __test.upsertGoogleEvents(db, [
     seriesMaster('yoga'),
     occurrence('yoga', '20350310T180000Z', {
       summary: 'Yoga (später)',
@@ -1103,7 +1103,7 @@ test('disconnect() verwirft offene Tombstones', () => {
   __test.queueEventDeletion(insertGoogleEvent({ googleId: 'gev-bye', target: 'primary' }));
   assert.equal(tombstones().length, 1);
 
-  disconnect();
+  disconnect(db);
 
   assert.equal(tombstones().length, 0);
 });
@@ -1135,7 +1135,7 @@ function callRoute(method, path, body) {
 
 test('DELETE /:id merkt ein gespiegeltes Event für Google vor', async () => {
   reset();
-  const calRefId = __test.upsertExternalCalendar('google', 'fam@g', 'Familie', '#34A853');
+  const calRefId = __test.upsertExternalCalendar(db, 'google', 'fam@g', 'Familie', '#34A853');
   const event = insertGoogleEvent({ calRefId, googleId: 'gev-route' });
 
   const res = await callRoute('DELETE', `/${event.id}`);
@@ -1169,7 +1169,7 @@ test('DELETE /:id auf unbekannte ID bleibt 404 ohne Tombstone', async () => {
 
 test('PUT /:id markiert ein gespiegeltes Event für den Push', async () => {
   reset();
-  const calRefId = __test.upsertExternalCalendar('google', 'fam@g', 'Familie', '#34A853');
+  const calRefId = __test.upsertExternalCalendar(db, 'google', 'fam@g', 'Familie', '#34A853');
   const event = insertGoogleEvent({ calRefId, googleId: 'gev-put' });
 
   const res = await callRoute('PUT', `/${event.id}`, { title: 'Verschoben' });
@@ -1182,7 +1182,7 @@ test('PUT /:id markiert ein gespiegeltes Event für den Push', async () => {
 
 test('PUT /:id markiert nicht, wenn sich kein gespiegeltes Feld ändert', async () => {
   reset();
-  const calRefId = __test.upsertExternalCalendar('google', 'fam@g', 'Familie', '#34A853');
+  const calRefId = __test.upsertExternalCalendar(db, 'google', 'fam@g', 'Familie', '#34A853');
   const event = insertGoogleEvent({ calRefId, googleId: 'gev-put-noop' });
 
   const res = await callRoute('PUT', `/${event.id}`, { visibility: 'private' });
@@ -1195,7 +1195,7 @@ test('PUT /:id markiert nicht, wenn sich kein gespiegeltes Feld ändert', async 
 
 test('PUT /:id merkt einen gewechselten Zielkalender als Umzug vor', async () => {
   reset();
-  const calRefId = __test.upsertExternalCalendar('google', 'primary', 'Primär', '#4285F4');
+  const calRefId = __test.upsertExternalCalendar(db, 'google', 'primary', 'Primär', '#4285F4');
   const event = insertGoogleEvent({ calRefId, googleId: 'gev-put-move', target: 'primary' });
 
   const res = await callRoute('PUT', `/${event.id}`, { target_google_calendar_id: 'fam@g' });
@@ -1210,7 +1210,7 @@ test('PUT /:id nimmt einen wartenden Umzug zurück, wenn wieder der eigene Kalen
   // Der ganze Weg über die Route: nur wenn sie das gewählte Ziel mitschreibt und
   // den Stand davor übergibt, kann die Rücknahme überhaupt erkannt werden.
   reset();
-  const calRefId = __test.upsertExternalCalendar('google', 'primary', 'Primär', '#4285F4');
+  const calRefId = __test.upsertExternalCalendar(db, 'google', 'primary', 'Primär', '#4285F4');
   const event = insertGoogleEvent({ calRefId, googleId: 'gev-put-undo', target: 'primary' });
 
   await callRoute('PUT', `/${event.id}`, { target_google_calendar_id: 'fam@g' });
@@ -1247,7 +1247,7 @@ test('PUT /:id markiert einen rein lokalen Termin nicht', async () => {
 
 /** Gespiegeltes Event mit Kalenderzuordnung - ohne sie erkennt die Route keinen Umzug. */
 function seedMirrored(googleId, from = 'primary') {
-  const calRefId = __test.upsertExternalCalendar('google', from, from, '#4285F4');
+  const calRefId = __test.upsertExternalCalendar(db, 'google', from, from, '#4285F4');
   return insertGoogleEvent({ calRefId, googleId, target: from });
 }
 
@@ -1265,18 +1265,18 @@ test('eine Bearbeitung während des Patches bleibt für den nächsten Push vorge
     calendars: writableCalendars(),
     onPatch: () => put(event.id, { title: 'Zweite' }),
   });
-  await __test.processPendingUpdates(calendar, {});
+  await __test.processPendingUpdates(db, calendar, {});
 
   assert.equal(calendar.patches[0].requestBody.summary, 'Erste');
   const row = reload(event.id);
   assert.equal(row.outbound_dirty, 1, 'die zweite Bearbeitung hat Google noch nicht erreicht');
 
   // Genau davor schützt der Marker: Google liefert noch den gepatchten Stand.
-  __test.upsertGoogleEvents([inboundItem('gev-edit-in-patch', 'Erste')], row.calendar_ref_id);
+  __test.upsertGoogleEvents(db, [inboundItem('gev-edit-in-patch', 'Erste')], row.calendar_ref_id);
   assert.equal(reload(event.id).title, 'Zweite');
 
   const next = fakeCalendar({ calendars: writableCalendars() });
-  assert.equal(await __test.processPendingUpdates(next, {}), 1);
+  assert.equal(await __test.processPendingUpdates(db, next, {}), 1);
   assert.equal(next.patches[0].requestBody.summary, 'Zweite');
   assert.equal(reload(event.id).outbound_dirty, 0);
 });
@@ -1293,14 +1293,14 @@ test('eine Bearbeitung während des Umzugs geht im selben Lauf in den Zielkalend
       return { data: { id: params.eventId } };
     },
   });
-  await __test.processPendingUpdates(calendar, {});
+  await __test.processPendingUpdates(db, calendar, {});
 
   assert.equal(calendar.moves.length, 1);
   assert.equal(calendar.patches.length, 1, 'die Auswahl kannte die Umbenennung noch nicht');
   assert.equal(calendar.patches[0].calendarId, 'fam@g');
   assert.equal(calendar.patches[0].requestBody.summary, 'Unterwegs umbenannt');
   const row = reload(event.id);
-  assert.equal(__test.currentGoogleCalendarId(row), 'fam@g');
+  assert.equal(__test.currentGoogleCalendarId(db, row), 'fam@g');
   assert.equal(row.outbound_dirty, 0);
   assert.equal(row.outbound_move_to, null);
 });
@@ -1314,7 +1314,7 @@ test('ein Umzug, der während des Patches vorgemerkt wird, bleibt stehen', async
     calendars: writableCalendars(['primary', 'fam@g']),
     onPatch: () => put(event.id, { target_google_calendar_id: 'fam@g' }),
   });
-  await __test.processPendingUpdates(calendar, {});
+  await __test.processPendingUpdates(db, calendar, {});
 
   assert.equal(calendar.moves.length, 0);
   let row = reload(event.id);
@@ -1322,10 +1322,10 @@ test('ein Umzug, der während des Patches vorgemerkt wird, bleibt stehen', async
   assert.equal(row.outbound_dirty, 0, 'die Umbenennung ist mit dem Patch draussen');
 
   const next = fakeCalendar({ calendars: writableCalendars(['primary', 'fam@g']) });
-  assert.equal(await __test.processPendingUpdates(next, {}), 1);
+  assert.equal(await __test.processPendingUpdates(db, next, {}), 1);
   assert.deepEqual(next.moves, [{ calendarId: 'primary', eventId: 'gev-move-in-patch', destination: 'fam@g' }]);
   row = reload(event.id);
-  assert.equal(__test.currentGoogleCalendarId(row), 'fam@g');
+  assert.equal(__test.currentGoogleCalendarId(db, row), 'fam@g');
   assert.equal(row.outbound_move_to, null);
 });
 
@@ -1341,18 +1341,18 @@ test('ein weiterer Umzug während des Umzugs bleibt vorgemerkt', async () => {
       return { data: { id: params.eventId } };
     },
   });
-  await __test.processPendingUpdates(calendar, {});
+  await __test.processPendingUpdates(db, calendar, {});
 
   assert.equal(calendar.moves.length, 1);
   let row = reload(event.id);
-  assert.equal(__test.currentGoogleCalendarId(row), 'fam@g');
+  assert.equal(__test.currentGoogleCalendarId(db, row), 'fam@g');
   assert.equal(row.outbound_move_to, 'work@g', 'der zweite Umzug hat Google noch nicht erreicht');
 
   const next = fakeCalendar({ calendars: writableCalendars(['primary', 'fam@g', 'work@g']) });
-  assert.equal(await __test.processPendingUpdates(next, {}), 1);
+  assert.equal(await __test.processPendingUpdates(db, next, {}), 1);
   assert.deepEqual(next.moves, [{ calendarId: 'fam@g', eventId: 'gev-move-in-move', destination: 'work@g' }]);
   row = reload(event.id);
-  assert.equal(__test.currentGoogleCalendarId(row), 'work@g');
+  assert.equal(__test.currentGoogleCalendarId(db, row), 'work@g');
   assert.equal(row.outbound_move_to, null);
 });
 
@@ -1371,17 +1371,17 @@ test('ein Rückweg in die Quelle während des Umzugs wird als neuer Umzug vorgem
       return { data: { id: params.eventId } };
     },
   });
-  await __test.processPendingUpdates(calendar, {});
+  await __test.processPendingUpdates(db, calendar, {});
 
   let row = reload(event.id);
-  assert.equal(__test.currentGoogleCalendarId(row), 'fam@g', 'Vorbedingung: der Umzug ins Ziel ist ausgeführt');
+  assert.equal(__test.currentGoogleCalendarId(db, row), 'fam@g', 'Vorbedingung: der Umzug ins Ziel ist ausgeführt');
   assert.equal(row.outbound_move_to, 'primary', 'der Rückweg läuft im nächsten Durchgang');
 
   const next = fakeCalendar({ calendars: writableCalendars(['primary', 'fam@g']) });
-  assert.equal(await __test.processPendingUpdates(next, {}), 1);
+  assert.equal(await __test.processPendingUpdates(db, next, {}), 1);
   assert.deepEqual(next.moves, [{ calendarId: 'fam@g', eventId: 'gev-move-back', destination: 'primary' }]);
   row = reload(event.id);
-  assert.equal(__test.currentGoogleCalendarId(row), 'primary');
+  assert.equal(__test.currentGoogleCalendarId(db, row), 'primary');
   assert.equal(row.outbound_move_to, null);
 });
 
@@ -1400,10 +1400,10 @@ test('ein Zielwechsel während des Umzugs zurück auf das Umzugsziel merkt nicht
       return { data: { id: params.eventId } };
     },
   });
-  await __test.processPendingUpdates(calendar, {});
+  await __test.processPendingUpdates(db, calendar, {});
 
   const row = reload(event.id);
-  assert.equal(__test.currentGoogleCalendarId(row), 'fam@g');
+  assert.equal(__test.currentGoogleCalendarId(db, row), 'fam@g');
   assert.equal(row.outbound_move_to, null);
 });
 
@@ -1420,13 +1420,13 @@ test('ein nach dem Umzug scheiternder Patch gibt nach MAX_OUTBOUND_ATTEMPTS auf'
     calendars: writableCalendars(['primary', 'fam@g']),
     onPatch: () => { throw entryError(); },
   });
-  await __test.processPendingUpdates(calendar, {});
+  await __test.processPendingUpdates(db, calendar, {});
   let row = reload(before.id);
   assert.equal(row.outbound_move_to, null, 'der Umzug selbst ist erledigt');
   assert.equal(row.outbound_attempts, 1);
 
   for (let i = 1; i < __test.MAX_OUTBOUND_ATTEMPTS; i++) {
-    await __test.processPendingUpdates(calendar, {});
+    await __test.processPendingUpdates(db, calendar, {});
   }
   assert.equal(calendar.moves.length, 1);
   assert.equal(calendar.patches.length, __test.MAX_OUTBOUND_ATTEMPTS);
@@ -1450,12 +1450,12 @@ test('ein Zwischenziel während des Umzugs verfällt, wenn der Patch wieder aufs
     },
     onPatch: () => put(event.id, { target_google_calendar_id: 'fam@g' }),
   });
-  await __test.processPendingUpdates(calendar, {});
+  await __test.processPendingUpdates(db, calendar, {});
 
   assert.equal(calendar.moves.length, 1);
   assert.equal(calendar.patches.length, 1);
   const row = reload(event.id);
-  assert.equal(__test.currentGoogleCalendarId(row), 'fam@g');
+  assert.equal(__test.currentGoogleCalendarId(db, row), 'fam@g');
   assert.equal(row.outbound_move_to, null, 'gewählt ist der Kalender, in dem der Termin liegt');
 });
 
@@ -1475,7 +1475,7 @@ test('eine Bearbeitung während des Umzugs bekommt beim scheiternden Patch ihre 
     },
     onPatch: () => { throw entryError(); },
   });
-  await __test.processPendingUpdates(calendar, {});
+  await __test.processPendingUpdates(db, calendar, {});
 
   assert.equal(calendar.patches.length, 1);
   const row = reload(event.id);
@@ -1497,12 +1497,12 @@ test('ein während des Patches gewählter und wieder verworfener Umzug verfällt
       await put(event.id, { target_google_calendar_id: 'primary' });
     },
   });
-  await __test.processPendingUpdates(calendar, {});
+  await __test.processPendingUpdates(db, calendar, {});
 
   assert.equal(calendar.moves.length, 0);
   assert.equal(calendar.patches.length, 1);
   const row = reload(event.id);
-  assert.equal(__test.currentGoogleCalendarId(row), 'primary');
+  assert.equal(__test.currentGoogleCalendarId(db, row), 'primary');
   assert.equal(row.outbound_move_to, null, 'gewählt ist der Kalender, in dem der Termin liegt');
   assert.equal(row.outbound_dirty, 0);
 });
@@ -1538,7 +1538,7 @@ for (const [label, makeError] of [['503', () => apiError(503)], ['ohne HTTP-Stat
     const event = seedDirty({ title: 'Offline bearbeitet' }, `gev-meta-${label}`);
 
     const calendar = failMeta(fakeCalendar({ calendars: writableCalendars() }), ['primary'], makeError);
-    assert.equal(await __test.processPendingUpdates(calendar, {}), 0);
+    assert.equal(await __test.processPendingUpdates(db, calendar, {}), 0);
 
     assert.equal(calendar.patches.length, 0);
     const row = reload(event.id);
@@ -1546,7 +1546,7 @@ for (const [label, makeError] of [['503', () => apiError(503)], ['ohne HTTP-Stat
     assert.equal(row.outbound_attempts, 0, 'eine Absage für das ganze Konto kostet keinen Versuch (#2136)');
 
     const next = fakeCalendar({ calendars: writableCalendars() });
-    assert.equal(await __test.processPendingUpdates(next, {}), 1);
+    assert.equal(await __test.processPendingUpdates(db, next, {}), 1);
     assert.equal(next.patches[0].requestBody.summary, 'Offline bearbeitet');
     assert.equal(reload(event.id).outbound_dirty, 0);
   });
@@ -1559,11 +1559,11 @@ test('ein dauerhaft scheiternder Metadaten-Abruf gibt nach MAX_OUTBOUND_ATTEMPTS
   // Ein 403 ohne Grund hängt am Kalender und zählt; 5xx und Netz warten (#2136).
   const calendar = failMeta(fakeCalendar({ calendars: writableCalendars() }), ['primary'], () => apiError(403));
   for (let i = 0; i < __test.MAX_OUTBOUND_ATTEMPTS - 1; i++) {
-    await __test.processPendingUpdates(calendar, {});
+    await __test.processPendingUpdates(db, calendar, {});
   }
   assert.equal(reload(event.id).outbound_dirty, 1, 'Vorbedingung: bis zum letzten Versuch bleibt sie stehen');
 
-  await __test.processPendingUpdates(calendar, {});
+  await __test.processPendingUpdates(db, calendar, {});
   assert.equal(calendar.patches.length, 0);
   assert.equal(reload(event.id).outbound_dirty, 0);
 });
@@ -1577,7 +1577,7 @@ test('ein gescheiterter Abruf des Zielkalenders lässt den Umzug vorgemerkt und 
   const calendar = failMeta(
     fakeCalendar({ calendars: writableCalendars(['primary', 'fam@g']) }), ['fam@g'], () => apiError(503),
   );
-  assert.equal(await __test.processPendingUpdates(calendar, {}), 0);
+  assert.equal(await __test.processPendingUpdates(db, calendar, {}), 0);
 
   assert.equal(calendar.moves.length, 0);
   assert.equal(calendar.patches.length, 0, 'sonst stünde die Änderung im falschen Kalender');
@@ -1585,7 +1585,7 @@ test('ein gescheiterter Abruf des Zielkalenders lässt den Umzug vorgemerkt und 
   assert.equal(row.outbound_move_to, 'fam@g', 'der nächste Lauf versucht den Umzug erneut');
   assert.equal(row.outbound_dirty, 1);
   assert.equal(row.outbound_attempts, 0, 'ein 503 kostet keinen Versuch (#2136)');
-  assert.equal(__test.currentGoogleCalendarId(row), 'primary');
+  assert.equal(__test.currentGoogleCalendarId(db, row), 'primary');
 });
 
 test('ein während des Zielabrufs gewähltes Ziel fällt nicht mit dem unschreibbaren', async () => {
@@ -1606,11 +1606,11 @@ test('ein während des Zielabrufs gewähltes Ziel fällt nicht mit dem unschreib
     if (params.calendarId === 'fam@g') await put(event.id, { target_google_calendar_id: 'work@g' });
     return originalGet(params);
   };
-  await __test.processPendingUpdates(calendar, {});
+  await __test.processPendingUpdates(db, calendar, {});
 
   assert.equal(calendar.moves.length, 0);
   const row = reload(event.id);
-  assert.equal(__test.currentGoogleCalendarId(row), 'primary');
+  assert.equal(__test.currentGoogleCalendarId(db, row), 'primary');
   assert.equal(row.outbound_move_to, 'work@g', 'der zuletzt gewählte Kalender steht weiter an');
 });
 
@@ -1628,11 +1628,11 @@ test('#2944: ein während des Quellabrufs gewähltes Ziel fällt nicht mit dem e
     if (params.calendarId === 'primary') await put(event.id, { target_google_calendar_id: 'work@g' });
     return originalGet(params);
   };
-  await __test.processPendingUpdates(/** @type {any} */ (calendar), {});
+  await __test.processPendingUpdates(db, /** @type {any} */ (calendar), {});
 
   assert.equal(calendar.moves.length, 0, 'Vorbedingung: der Lauf entschied über die alte Vormerkung');
   const row = reload(event.id);
-  assert.equal(__test.currentGoogleCalendarId(row), 'primary');
+  assert.equal(__test.currentGoogleCalendarId(db, row), 'primary');
   assert.equal(row.outbound_move_to, 'work@g', 'der zuletzt gewählte Kalender steht weiter an');
 });
 
@@ -1659,11 +1659,11 @@ test('#2944: ein während des Zielabrufs zurückgenommener Umzug läuft nicht lo
 
   const calendar = duringMeta(fakeCalendar({ calendars: writableCalendars(['primary', 'fam@g']) }),
     'fam@g', () => put(event.id, { target_google_calendar_id: 'primary' }));
-  await __test.processPendingUpdates(/** @type {any} */ (calendar), {});
+  await __test.processPendingUpdates(db, /** @type {any} */ (calendar), {});
 
   assert.equal(calendar.moves.length, 0, 'der Termin bleibt in dem Kalender, der jetzt gewählt ist');
   const row = reload(event.id);
-  assert.equal(__test.currentGoogleCalendarId(row), 'primary');
+  assert.equal(__test.currentGoogleCalendarId(db, row), 'primary');
   assert.equal(row.outbound_move_to, null);
 });
 
@@ -1674,18 +1674,18 @@ test('#2944: ein während des Quellabrufs gewähltes neues Ziel ersetzt den Umzu
 
   const calendar = duringMeta(fakeCalendar({ calendars: writableCalendars(['primary', 'fam@g', 'work@g']) }),
     'primary', () => put(event.id, { target_google_calendar_id: 'work@g' }));
-  await __test.processPendingUpdates(/** @type {any} */ (calendar), {});
+  await __test.processPendingUpdates(db, /** @type {any} */ (calendar), {});
 
   assert.equal(calendar.moves.length, 0, 'nicht in den Kalender, der vorher gewählt war');
   let row = reload(event.id);
-  assert.equal(__test.currentGoogleCalendarId(row), 'primary');
+  assert.equal(__test.currentGoogleCalendarId(db, row), 'primary');
   assert.equal(row.outbound_move_to, 'work@g', 'der nächste Lauf entscheidet über das neue Ziel');
 
   const next = fakeCalendar({ calendars: writableCalendars(['primary', 'fam@g', 'work@g']) });
-  assert.equal(await __test.processPendingUpdates(/** @type {any} */ (next), {}), 1);
+  assert.equal(await __test.processPendingUpdates(db, /** @type {any} */ (next), {}), 1);
   assert.deepEqual(next.moves.map((m) => m.destination), ['work@g']);
   row = reload(event.id);
-  assert.equal(__test.currentGoogleCalendarId(row), 'work@g');
+  assert.equal(__test.currentGoogleCalendarId(db, row), 'work@g');
   assert.equal(row.outbound_move_to, null);
 });
 
@@ -1703,17 +1703,17 @@ test('ein während des scheiternden Umzugs gewähltes Ziel fällt nicht mit ihm'
       throw apiError(400);
     },
   });
-  await __test.processPendingUpdates(calendar, {});
+  await __test.processPendingUpdates(db, calendar, {});
 
   let row = reload(event.id);
-  assert.equal(__test.currentGoogleCalendarId(row), 'primary');
+  assert.equal(__test.currentGoogleCalendarId(db, row), 'primary');
   assert.equal(row.outbound_move_to, 'work@g', 'der zuletzt gewählte Kalender steht weiter an');
 
   const next = fakeCalendar({ calendars: writableCalendars(['primary', 'fam@g', 'work@g']) });
-  assert.equal(await __test.processPendingUpdates(next, {}), 1);
+  assert.equal(await __test.processPendingUpdates(db, next, {}), 1);
   assert.deepEqual(next.moves, [{ calendarId: 'primary', eventId: 'gev-move-fail-retarget', destination: 'work@g' }]);
   row = reload(event.id);
-  assert.equal(__test.currentGoogleCalendarId(row), 'work@g');
+  assert.equal(__test.currentGoogleCalendarId(db, row), 'work@g');
   assert.equal(row.outbound_move_to, null);
 });
 
@@ -1734,7 +1734,7 @@ test('eine Bearbeitung während des scheiternden Umzugs gibt ihm seine Versuche 
       throw entryError();
     },
   });
-  await __test.processPendingUpdates(calendar, {});
+  await __test.processPendingUpdates(db, calendar, {});
 
   assert.equal(calendar.patches.length, 0);
   const row = reload(event.id);
@@ -1887,7 +1887,7 @@ test('#1875: der Patch nennt die gesetzte Haushaltszone, nicht die des Kalenders
     seedDirty({ start_datetime: '2035-07-10T14:00', end_datetime: '2035-07-10T15:00' }, 'gev-zone-patch');
 
     const calendar = fakeCalendar({ calendars: writableCalendars(['primary'], { timeZone: 'UTC' }) });
-    assert.equal(await __test.processPendingUpdates(calendar, {}), 1);
+    assert.equal(await __test.processPendingUpdates(db, calendar, {}), 1);
 
     const { start, end } = calendar.patches[0].requestBody;
     assert.equal(start.dateTime, '2035-07-10T14:00:00', 'die Wanduhrzeit geht unverändert hinaus');
@@ -1899,7 +1899,7 @@ test('#1875: der Patch nennt die gesetzte Haushaltszone, nicht die des Kalenders
 test('#1875: ein neu angelegter Termin geht über sync() in der gesetzten Haushaltszone hinaus', async () => {
   reset();
   await withHouseholdZone('Europe/Amsterdam', async () => {
-    __test.setCalendarEnabled('family', true, { name: 'Family' });
+    __test.setCalendarEnabled(db, 'family', true, { name: 'Family' });
     const id = insertLocalEventFor('family');
 
     const calendar = fakeSyncCalendar('UTC');
@@ -1920,11 +1920,11 @@ test('#1875: ohne gesetzte Haushaltszone bleibt es bei der Zone des Kalenders (#
 
   seedDirty({ start_datetime: '2035-07-10T14:00', end_datetime: '2035-07-10T15:00' }, 'gev-zone-unset');
   const patching = fakeCalendar({ calendars: writableCalendars(['primary'], { timeZone: 'Australia/Adelaide' }) });
-  assert.equal(await __test.processPendingUpdates(patching, {}), 1);
+  assert.equal(await __test.processPendingUpdates(db, patching, {}), 1);
   assert.equal(patching.patches[0].requestBody.start.timeZone, 'Australia/Adelaide');
 
   reset();
-  __test.setCalendarEnabled('family', true, { name: 'Family' });
+  __test.setCalendarEnabled(db, 'family', true, { name: 'Family' });
   insertLocalEventFor('family');
   const inserting = fakeSyncCalendar('Australia/Adelaide');
   await sync({ createCalendar: () => inserting });
@@ -1938,7 +1938,7 @@ test('#1875: meldet Google keine Kalenderzone, gilt die Haushaltszone', async ()
   await withHouseholdZone('Europe/Amsterdam', async () => {
     seedDirty({ start_datetime: '2035-07-10T14:00', end_datetime: '2035-07-10T15:00' }, 'gev-zone-nocal');
     const calendar = fakeCalendar({ calendars: writableCalendars(['primary'], { timeZone: undefined }) });
-    assert.equal(await __test.processPendingUpdates(calendar, {}), 1);
+    assert.equal(await __test.processPendingUpdates(db, calendar, {}), 1);
     assert.equal(calendar.patches[0].requestBody.start.timeZone, 'Europe/Amsterdam');
   });
 });
@@ -2009,7 +2009,7 @@ const EDIT_1932 = { title: 'Neuer Titel', start_datetime: '2035-07-11T16:00', en
 async function uploadWithEditInFlight() {
   reset();
   setHouseholdZone(null);
-  __test.setCalendarEnabled('family', true, { name: 'Family' });
+  __test.setCalendarEnabled(db, 'family', true, { name: 'Family' });
   const edited    = await createTargeted('Alter Titel');
   const untouched = await createTargeted('Unberührt');
   const calendar  = fakeGoogleHolding();
@@ -2095,7 +2095,7 @@ test('#1932: liefert der Inbound den angelegten Eintrag zurück, bevor der Patch
 test('#1932: ohne Bearbeitung während des Uploads wird sauber gebucht und nichts gepatcht', async () => {
   reset();
   setHouseholdZone(null);
-  __test.setCalendarEnabled('family', true, { name: 'Family' });
+  __test.setCalendarEnabled(db, 'family', true, { name: 'Family' });
   const event    = await createTargeted('Ohne Bearbeitung');
   const calendar = fakeGoogleHolding();
 
@@ -2115,7 +2115,7 @@ test('#1932: ohne Bearbeitung während des Uploads wird sauber gebucht und nicht
 test('#1932: eine Bearbeitung ausserhalb der gespiegelten Felder merkt nichts vor', async () => {
   reset();
   setHouseholdZone(null);
-  __test.setCalendarEnabled('family', true, { name: 'Family' });
+  __test.setCalendarEnabled(db, 'family', true, { name: 'Family' });
   const event    = await createTargeted('Nur intern geändert');
   const calendar = fakeGoogleHolding();
 
@@ -2147,7 +2147,7 @@ function realClient(answer) {
   Object.assign(process.env, OAUTH_ENV);
   try {
     db.prepare("INSERT OR REPLACE INTO sync_config (key, value) VALUES ('google_token_expiry', '1')").run();
-    const client = __test.loadAuthorizedClient();
+    const client = __test.loadAuthorizedClient(db);
     client.tokenRequests = 0;
     client.transporter.request = async (opts) => { client.tokenRequests++; return answer(opts); };
     return client;
@@ -2165,7 +2165,7 @@ function cfg(key) {
 
 test('#2019: invalid_grant meldet "neu verbinden", verbraucht keine Vormerkung und pausiert den Sync', async () => {
   reset();
-  __test.setCalendarEnabled('primary', true, { name: 'Primary' });
+  __test.setCalendarEnabled(db, 'primary', true, { name: 'Primary' });
   queueDeletion({ source: 'google', calendarExternalId: 'primary', eventExternalId: 'gev-2019' });
   assert.equal(tombstones().length, 1);
 
@@ -2180,7 +2180,7 @@ test('#2019: invalid_grant meldet "neu verbinden", verbraucht keine Vormerkung u
 
   await assert.rejects(sync({ createCalendar }), (err) => err.reauthRequired === true);
 
-  const status = getStatus();
+  const status = getStatus(db);
   assert.equal(status.connected, true, 'die Tokens stehen noch');
   assert.equal(status.needsReauth, true, 'die Karte sagt "neu verbinden" statt verbunden');
   assert.match(status.lastError, /Reconnect required/);
@@ -2196,7 +2196,7 @@ test('#2019: invalid_grant meldet "neu verbinden", verbraucht keine Vormerkung u
   assert.equal(client.tokenRequests, requestsBefore);
   assert.equal(tombstones().length, 2);
 
-  disconnect();
+  disconnect(db);
   assert.equal(cfg('google_needs_reauth'), null, 'Trennen nimmt den Zustand mit');
 });
 
@@ -2250,7 +2250,7 @@ test('#2019: steht "neu verbinden", fragt die Kalenderliste Google nicht mehr', 
   reset();
   db.prepare("INSERT OR REPLACE INTO sync_config (key, value) VALUES ('google_needs_reauth', '1')").run();
   await withRefresh(() => { throw invalidGrant(); }, async (calls) => {
-    assert.deepEqual(await listCalendars(), [], 'keine Ziele, bis neu verbunden ist');
+    assert.deepEqual(await listCalendars(db), [], 'keine Ziele, bis neu verbunden ist');
     assert.equal(calls.n, 0, 'kein Refresh-Versuch bei Google');
   });
 });
@@ -2263,15 +2263,15 @@ test('#2019: die Ablehnung eines inzwischen ersetzten Tokens hält die Verbindun
     db.prepare("UPDATE sync_config SET value = 'r-replaced' WHERE key = 'google_refresh_token'").run();
     throw invalidGrant();
   }, async (calls) => {
-    await assert.rejects(listCalendars());
+    await assert.rejects(listCalendars(db));
     assert.equal(calls.n, 1);
   });
   assert.equal(cfg('google_needs_reauth'), null, 'das gültige neue Token bleibt in Betrieb');
-  assert.equal(getStatus().needsReauth, false);
+  assert.equal(getStatus(db).needsReauth, false);
 
   // Gegenstück: dasselbe mit dem noch gespeicherten Token hält an.
   await withRefresh(() => { throw invalidGrant(); }, async () => {
-    await assert.rejects(listCalendars(), (err) => err.reauthRequired === true);
+    await assert.rejects(listCalendars(db), (err) => err.reauthRequired === true);
   });
   assert.equal(cfg('google_needs_reauth'), '1');
 });
@@ -2280,7 +2280,7 @@ test('#2019: die Ablehnung eines inzwischen ersetzten Tokens hält die Verbindun
 test('#2019: rotiert ein Lauf r1 -> r2 und lehnt Google dann r2 ab, steht "neu verbinden"', async () => {
   reset();
   // Ein aktivierter Kalender, damit der Lauf nach der Vorabprobe noch Google fragt.
-  __test.setCalendarEnabled('primary', true, { name: 'Primary' });
+  __test.setCalendarEnabled(db, 'primary', true, { name: 'Primary' });
   const sent = [];
   const client = realClient((opts) => {
     sent.push(new URLSearchParams(opts.data).get('refresh_token'));
@@ -2315,8 +2315,8 @@ test('#2019: zwei gleichzeitige Kalenderlisten teilen sich EINEN Refresh', async
   let open;
   const gate = new Promise((r) => { open = r; });
   await withRefresh(async () => { await gate; throw invalidGrant(); }, async (calls) => {
-    const first  = listCalendars();
-    const second = listCalendars();
+    const first  = listCalendars(db);
+    const second = listCalendars(db);
     await new Promise((r) => setImmediate(r));
     open();
     await assert.rejects(first);
@@ -2331,7 +2331,7 @@ test('#2019: ein gelungener Refresh der aktuellen Generation nimmt "neu verbinde
   const client = realClient(() => ({ data: { access_token: 'a-ok', expires_in: 3600 } }));
   await client.getAccessToken();
   assert.equal(cfg('google_needs_reauth'), null);
-  assert.equal(getStatus().needsReauth, false);
+  assert.equal(getStatus(db).needsReauth, false);
 });
 
 test('#2019: GET /google/calendars meldet ein abgelehntes Token mit eigenem Grund', async () => {
@@ -2390,7 +2390,7 @@ test('#2019: jede Google-Route ist eingeordnet, und jede, die Google anspricht, 
     assert.equal(res.status, 409, `${route}: Status`);
     assert.equal((await res.json()).reason, 'google_reauth_required', `${route}: Grund`);
   }
-  assert.deepEqual(__test.listSelection().filter((r) => r.enabled), [],
+  assert.deepEqual(__test.listSelection(db).filter((r) => r.enabled), [],
     'PATCH ändert bei abgelehntem Token die Auswahl nicht');
 });
 
@@ -2412,7 +2412,7 @@ async function parallelRefresh(tokens) {
   }, async (calls) => {
     const clients = tokens.map((token) => {
       db.prepare("INSERT OR REPLACE INTO sync_config (key, value) VALUES ('google_refresh_token', ?)").run(token);
-      return __test.loadAuthorizedClient();
+      return __test.loadAuthorizedClient(db);
     });
     const pending = clients.map((c) => c.getAccessToken());
     await new Promise((r) => setImmediate(r));
@@ -2467,9 +2467,9 @@ test('#2019: invalid_grant aus einer einzelnen Löschung verwirft den Tombstone 
 test('#2019: ein spätes tokens-Ereignis nach dem Trennen verbindet nicht wieder', () => {
   reset();
   const client = realClient(() => { throw new Error('unused'); });
-  disconnect();
+  disconnect(db);
   client.emit('tokens', { access_token: 'late', refresh_token: 'r-late', expiry_date: 42 });
-  assert.equal(getStatus().connected, false, 'getrennt bleibt getrennt');
+  assert.equal(getStatus(db).connected, false, 'getrennt bleibt getrennt');
   assert.equal(cfg('google_refresh_token'), null);
 });
 
@@ -2485,8 +2485,8 @@ test('#2019: ein spätes tokens-Ereignis überschreibt die Tokens eines neuen Ve
 
 test('#2019: Neu verbinden mit einem anderen Konto nimmt die Kalender des alten aus der Auswahl', async () => {
   reset();
-  __test.setCalendarEnabled('old-account-cal', true, { name: 'Alt' });
-  __test.setCalendarEnabled('shared-cal', true, { name: 'Geteilt' });
+  __test.setCalendarEnabled(db, 'old-account-cal', true, { name: 'Alt' });
+  __test.setCalendarEnabled(db, 'shared-cal', true, { name: 'Geteilt' });
   db.prepare("INSERT OR REPLACE INTO sync_config (key, value) VALUES ('google_needs_reauth', '1')").run();
 
   const proto = google.auth.OAuth2.prototype;
@@ -2500,7 +2500,7 @@ test('#2019: Neu verbinden mit einem anderen Konto nimmt die Kalender des alten 
   Object.assign(process.env, OAUTH_ENV);
   try {
     const { handleCallback } = await import('../server/services/google-calendar.js');
-    await handleCallback('code-2019');
+    await handleCallback(db, 'code-2019');
   } finally {
     proto.getToken = getToken;
     proto.request = request;
@@ -2509,7 +2509,7 @@ test('#2019: Neu verbinden mit einem anderen Konto nimmt die Kalender des alten 
     }
   }
 
-  assert.deepEqual(__test.listSelection().map((r) => r.calendar_id).sort(), ['shared-cal'],
+  assert.deepEqual(__test.listSelection(db).map((r) => r.calendar_id).sort(), ['shared-cal'],
     'der Kalender des alten Kontos fällt, der weiter angebotene bleibt');
   assert.equal(cfg('google_refresh_token'), 'r-other');
   assert.equal(cfg('google_needs_reauth'), null);
@@ -2545,12 +2545,12 @@ function gatedInboundCalendar(gate, items) {
 
 for (const [label, swap] of [
   ['neu verbunden', () => replaceRefreshToken('r-new')],
-  ['getrennt', () => disconnect()],
+  ['getrennt', () => disconnect(db)],
 ]) {
   test(`#2035: ein Sync, während dessen ${label} wird, importiert nichts und bucht nichts`, async () => {
     reset();
     db.prepare('DELETE FROM google_calendar_selection').run();
-    __test.setCalendarEnabled('primary', true, { name: 'Primary' });
+    __test.setCalendarEnabled(db, 'primary', true, { name: 'Primary' });
     const gate = deferred();
     const calendar = gatedInboundCalendar(gate, [inboundItem('gev-old-account', 'Termin des alten Kontos')]);
 
@@ -2562,7 +2562,7 @@ for (const [label, swap] of [
     await running;
 
     assert.equal(googleRows().length, 0, 'kein Termin aus der abgelösten Verbindung');
-    assert.equal(__test.getSyncToken('primary') ?? null, null, 'kein syncToken der alten Verbindung');
+    assert.equal(__test.getSyncToken(db, 'primary') ?? null, null, 'kein syncToken der alten Verbindung');
     assert.equal(cfg('google_last_sync'), null, 'der abgebrochene Lauf zählt nicht als Sync');
     assert.equal(cfg('google_last_error'), null, 'und meldet der neuen Verbindung keinen Fehler');
   });
@@ -2608,8 +2608,8 @@ test('#2035: ein Sofortversuch hört nach einem Neuverbinden genauso auf', async
 test('#2035: wird während des Auswahl-Abgleichs erneut verbunden, bleibt die Auswahl', async () => {
   reset();
   db.prepare('DELETE FROM google_calendar_selection').run();
-  __test.setCalendarEnabled('cal-a', true, { name: 'A' });
-  __test.setCalendarEnabled('cal-b', true, { name: 'B' });
+  __test.setCalendarEnabled(db, 'cal-a', true, { name: 'A' });
+  __test.setCalendarEnabled(db, 'cal-b', true, { name: 'B' });
 
   const proto = google.auth.OAuth2.prototype;
   const { getToken, request } = proto;
@@ -2625,7 +2625,7 @@ test('#2035: wird während des Auswahl-Abgleichs erneut verbunden, bleibt die Au
   Object.assign(process.env, OAUTH_ENV);
   try {
     const { handleCallback } = await import('../server/services/google-calendar.js');
-    const callback = handleCallback('code-2035');
+    const callback = handleCallback(db, 'code-2035');
     await settle();
     assert.equal(listed, true, 'der Abgleich wartet auf die Kalenderliste');
     replaceRefreshToken('r-third');
@@ -2639,7 +2639,7 @@ test('#2035: wird während des Auswahl-Abgleichs erneut verbunden, bleibt die Au
     }
   }
 
-  assert.deepEqual(__test.listSelection().map((r) => r.calendar_id).sort(), ['cal-a', 'cal-b'],
+  assert.deepEqual(__test.listSelection(db).map((r) => r.calendar_id).sort(), ['cal-a', 'cal-b'],
     'die Liste eines abgelösten Kontos räumt die Auswahl des aktuellen nicht ab');
 });
 
@@ -2685,7 +2685,7 @@ for (const [label, makeError] of ACCOUNT_WIDE) {
     reset();
     const event = seedDirty({ title: 'Wartet' }, `gev-wait-chg-${label}`);
     const calendar = fakeCalendar({ calendars: writableCalendars(), onPatch: () => { throw makeError(); } });
-    for (let i = 0; i < PASSES; i++) await __test.processPendingUpdates(calendar, {});
+    for (let i = 0; i < PASSES; i++) await __test.processPendingUpdates(db, calendar, {});
 
     assert.equal(calendar.patches.length, PASSES);
     const row = reload(event.id);
@@ -2699,7 +2699,7 @@ for (const [label, makeError] of ACCOUNT_WIDE) {
     const calendar = fakeCalendar({
       calendars: writableCalendars(['primary', 'fam@g']), onMove: () => { throw makeError(); },
     });
-    for (let i = 0; i < PASSES; i++) await __test.processPendingUpdates(calendar, {});
+    for (let i = 0; i < PASSES; i++) await __test.processPendingUpdates(db, calendar, {});
 
     assert.equal(calendar.moves.length, PASSES);
     const row = reload(before.id);
@@ -2711,7 +2711,7 @@ for (const [label, makeError] of ACCOUNT_WIDE) {
     reset();
     const event = seedDirty({ title: 'Wartet auf Metadaten' }, `gev-wait-meta-${label}`);
     const calendar = failMeta(fakeCalendar({ calendars: writableCalendars() }), ['primary'], makeError);
-    for (let i = 0; i < PASSES; i++) await __test.processPendingUpdates(calendar, {});
+    for (let i = 0; i < PASSES; i++) await __test.processPendingUpdates(db, calendar, {});
 
     assert.equal(calendar.patches.length, 0);
     const row = reload(event.id);
@@ -2734,14 +2734,14 @@ for (const [label, makeError] of PER_ENTRY) {
     });
     for (let i = 0; i < __test.MAX_OUTBOUND_ATTEMPTS - 1; i++) {
       await __test.processPendingDeletions(calendar);
-      await __test.processPendingUpdates(calendar, {});
+      await __test.processPendingUpdates(db, calendar, {});
     }
     assert.equal(tombstones().length, 1, 'Vorbedingung: bis zum letzten Versuch bleibt die Löschung');
     assert.equal(reload(changed.id).outbound_dirty, 1);
     assert.equal(reload(moved.id).outbound_move_to, 'fam@g');
 
     await __test.processPendingDeletions(calendar);
-    await __test.processPendingUpdates(calendar, {});
+    await __test.processPendingUpdates(db, calendar, {});
     assert.equal(tombstones().length, 0, 'der fünfte Versuch beendet die Löschung');
     assert.equal(reload(changed.id).outbound_dirty, 0, 'und die Änderung');
     assert.equal(reload(moved.id).outbound_move_to, null, 'und den Umzug');
@@ -2766,7 +2766,7 @@ test('#2136: nach einem 429 geht keine zweite Änderung des Durchgangs hinaus', 
   const calendar = fakeCalendar({
     calendars: writableCalendars(), onPatch: () => { throw apiError(429, 'rateLimitExceeded'); },
   });
-  await __test.processPendingUpdates(calendar, {});
+  await __test.processPendingUpdates(db, calendar, {});
 
   assert.equal(calendar.patches.length, 1, 'die zweite wartende Änderung im selben Kalender fragt nicht mehr');
   for (const event of [first, second]) {
@@ -2783,7 +2783,7 @@ test('#2136: nach einem 503 beim Umzug geht kein zweiter Umzug des Durchgangs hi
   const calendar = fakeCalendar({
     calendars: writableCalendars(['primary', 'fam@g']), onMove: () => { throw apiError(503); },
   });
-  await __test.processPendingUpdates(calendar, {});
+  await __test.processPendingUpdates(db, calendar, {});
 
   assert.equal(calendar.moves.length, 1);
   assert.equal(calendar.patches.length, 0);
@@ -2799,7 +2799,7 @@ test('#2136: ein Ratenlimit beim Metadaten-Abruf hält auch die Termine anderer 
     fakeCalendar({ calendars: writableCalendars(['primary', 'fam@g']) }), ['primary'],
     () => apiError(403, 'userRateLimitExceeded'),
   );
-  await __test.processPendingUpdates(calendar, {});
+  await __test.processPendingUpdates(db, calendar, {});
 
   assert.deepEqual(calendar.metaCalls, ['primary'], 'fam@g wird in diesem Durchgang nicht mehr gefragt');
   assert.equal(calendar.patches.length, 0);
@@ -2818,7 +2818,7 @@ test('#2136: ein Umzug, dessen Ziel während der Absage wechselt, hält den Durc
       throw apiError(429, 'rateLimitExceeded');
     },
   });
-  await __test.processPendingUpdates(calendar, {});
+  await __test.processPendingUpdates(db, calendar, {});
 
   assert.equal(calendar.moves.length, 1);
   assert.equal(calendar.patches.length, 0, 'die wartende Änderung danach fragt nicht mehr');
@@ -2860,7 +2860,7 @@ test('#2136: der Sync-Lauf teilt den Stopp zwischen Löschen und Ändern', async
 
 test('#2565: ein neuer Termin mit Google-Ziel geht mit dem Sofortversuch hinauf, nicht erst mit dem Lauf', async () => {
   reset();
-  __test.setCalendarEnabled('family', true, { name: 'Family' });
+  __test.setCalendarEnabled(db, 'family', true, { name: 'Family' });
   const id = insertLocalEventFor('family');
 
   const calendar = fakeSyncCalendar('Europe/Berlin');
@@ -2878,15 +2878,79 @@ test('#2565: ein neuer Termin mit Google-Ziel geht mit dem Sofortversuch hinauf,
 
 test('#2565: im Nur-Lesen-Modus legt auch der Sofortversuch keinen Termin an', async () => {
   reset();
-  __test.setCalendarEnabled('family', true, { name: 'Family' });
+  __test.setCalendarEnabled(db, 'family', true, { name: 'Family' });
   const id = insertLocalEventFor('family');
-  __test.setReadonly(true);
+  __test.setReadonly(db, true);
   try {
     const calendar = fakeSyncCalendar('Europe/Berlin');
     await flushOutbound({ createCalendar: () => calendar });
     assert.equal(calendar.inserts.length, 0, 'im Nur-Lesen-Modus ging ein Termin hinaus');
     assert.equal(reload(id).external_source, 'local');
   } finally {
-    __test.setReadonly(false);
+    __test.setReadonly(db, false);
   }
+});
+
+// ── Verbindung je Lauf (Strang 4S, S-E3) ────────────────────────────────────────
+// Ein Restore tauscht die Datenbank hinter db.get(). Der naechste Lauf muss die
+// neue lesen; ein Dienst, der die erste Verbindung behielte, schriebe in die
+// geschlossene alte (oder hier: in die Datenbank der uebrigen Tests).
+/** @type {Array<[string, (createCalendar: any) => Promise<unknown>]>} */
+const swapRuns = [
+  ['sync()', (createCalendar) => sync({ createCalendar })],
+  ['flushOutbound()', (createCalendar) => flushOutbound({ createCalendar })],
+];
+for (const [name, run] of swapRuns) {
+  test(`4S: ${name} nach dem Wechsel der Datenbank lädt hoch und bucht in die neue`, async () => {
+    // Dieselbe Treiberklasse wie die laufende Verbindung, ohne zweiten Import.
+    const Database = /** @type {any} */ (db).constructor;
+    const swapped = new Database(':memory:');
+    swapped.pragma('foreign_keys = ON');
+    dbmod.migrate(swapped);
+    try {
+      swapped.prepare("INSERT INTO users (username, display_name, password_hash, role) VALUES ('swap','Swap','x','admin')").run();
+      swapped.prepare("INSERT INTO sync_config (key, value) VALUES ('google_access_token','a'), ('google_refresh_token','r')").run();
+      const event = swapped.prepare(`
+        INSERT INTO calendar_events
+          (title, start_datetime, end_datetime, all_day, external_source, target_google_calendar_id, created_by)
+        VALUES ('Nach dem Restore', '2035-07-10T14:00', '2035-07-10T15:00', 0, 'local', 'swap-cal', 1)
+      `).run().lastInsertRowid;
+      dbmod._setTestDatabase(swapped);
+      __test.setCalendarEnabled(swapped, 'swap-cal', true, { name: 'Neu' });
+
+      const calendar = fakeSyncCalendar('Europe/Berlin');
+      /** @type {unknown[]} */
+      const handed = [];
+      await run((/** @type {unknown} */ conn) => { handed.push(conn); return calendar; });
+      assert.ok(handed.length > 0 && handed.every((conn) => conn === swapped), 'der Client entsteht aus der Verbindung des Laufs');
+      assert.equal(calendar.inserts.length, 1, 'der Termin der neuen Datenbank ging hinaus');
+      assert.equal(calendar.inserts[0].calendarId, 'swap-cal');
+      const row = swapped.prepare('SELECT external_source, external_calendar_id FROM calendar_events WHERE id = ?').get(event);
+      assert.equal(row.external_source, 'google', 'der Upload ist in der neuen Datenbank gebucht');
+      assert.equal(row.external_calendar_id, 'created-1');
+    } finally {
+      dbmod._resetTestDatabase();
+      swapped.close();
+    }
+  });
+}
+
+test('4S: ein abgelaufener syncToken (410) wird verworfen, der naechste Lauf gleicht voll ab', async () => {
+  reset();
+  __test.setCalendarEnabled(db, 'family', true, { name: 'Family' });
+  db.prepare("UPDATE google_calendar_selection SET sync_token = 'stale' WHERE calendar_id = 'family'").run();
+  const calendar = fakeSyncCalendar('Europe/Berlin');
+  /** @type {any[]} */
+  const lists = [];
+  calendar.events.list = /** @type {any} */ (async (/** @type {any} */ params) => {
+    lists.push(params);
+    if (params.syncToken) throw apiError(410);
+    return { data: { items: [], nextSyncToken: 'fresh' } };
+  });
+  const token = () => db.prepare("SELECT sync_token FROM google_calendar_selection WHERE calendar_id = 'family'").get().sync_token;
+  await sync({ createCalendar: /** @type {any} */ (() => calendar) });
+  assert.equal(token(), null, 'der abgelehnte Token ist verworfen');
+  await sync({ createCalendar: /** @type {any} */ (() => calendar) });
+  assert.deepEqual(lists.map((p) => p.syncToken ?? null), ['stale', null], 'danach ein voller Abgleich ohne Token');
+  assert.equal(token(), 'fresh');
 });
