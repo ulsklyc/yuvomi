@@ -317,3 +317,31 @@ test('a queued serialized run skips a restore that began while it waited, withou
     restoreState.setRestoreRunning(false);
   }
 });
+
+test('each holidays sync reads the connection once while refreshing the cache', async (t) => {
+  const holidays = await import('../server/services/holidays.js');
+  const set = db.prepare(`
+    INSERT INTO sync_config (key, value) VALUES (?, ?)
+    ON CONFLICT(key) DO UPDATE SET value = excluded.value
+  `);
+  set.run('holiday_country', 'DE');
+  set.run('holiday_show_public', '1');
+  set.run('holiday_show_school', '0');
+  let name = 'First name';
+  holidays.__setFetchImpl((/** @type {string} */ url) => {
+    const day = new URL(url).searchParams.get('validFrom');
+    return Promise.resolve({
+      ok: true,
+      json: async () => [{ startDate: day, endDate: day, name }],
+    });
+  });
+  t.after(() => holidays.__setFetchImpl(null));
+
+  const count = db.prepare("SELECT COUNT(*) AS n FROM holiday_cache WHERE country = 'DE' AND name = ?");
+  assert.equal(await readsDuring(() => holidays.sync(true)), 1);
+  assert.ok(count.get(name).n > 0, 'the first run populated the cache');
+
+  name = 'Refreshed name';
+  assert.equal(await readsDuring(() => holidays.sync(true)), 1);
+  assert.ok(count.get(name).n > 0, 'the next run refreshed the cache');
+});
