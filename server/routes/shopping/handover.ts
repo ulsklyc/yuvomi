@@ -87,7 +87,7 @@ function requirePantryRead(req: any, res: any, next: () => void) {
 // statt auf die Zahl anzuwachsen, die eine Testdatei gerade braucht.
 export const __test = { sendListLimiter };
 
-export function __setWebhookTimeoutForTests(ms: number | null | undefined) {
+export function __setWebhookTimeoutForTests(ms?: number | null) {
   webhookTimeoutMs = ms ?? DEFAULT_WEBHOOK_TIMEOUT_MS;
 }
 
