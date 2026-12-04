@@ -222,6 +222,10 @@ function canShowConcreteMonthEnd(rule, firstDate) {
   return !until || until >= firstDate;
 }
 
+/**
+ * @param {string|null|undefined} startDate
+ * @param {{ expandsFromStart?: boolean, rule?: string|null }} [opts]
+ */
 export function monthEndHintText(startDate, { expandsFromStart = false, rule = null } = {}) {
   if (!expandsFromStart) return t('rrule.lastDayOfMonthHintNext');
 
@@ -264,7 +268,29 @@ export function monthEndHintText(startDate, { expandsFromStart = false, rule = n
   });
 }
 
-export function renderRRuleFields(prefix, existingRule, opts = {}) {
+/**
+ * @typedef {object} RRuleFieldOptions
+ * @property {boolean} expandsFromStart Pflicht, nie weggelassen (#960): rechnet
+ *   das Modul die Regel vom Startdatum aus (Kalender, true) oder schreibt es ein
+ *   einzelnes Datum fort (Aufgaben, false)? Davon haengt der Hinweis zum
+ *   Monatsletzten ab, und ein neues Modul soll die Frage beantworten, statt den
+ *   falschen Hinweis still zu erben. Der Typ haelt das: ein Aufrufer ohne
+ *   Antwort ist ein Fehler in `npm run typecheck`.
+ * @property {boolean} [allowCount] "endet nach N Malen" anbieten
+ * @property {boolean} [allowFromCompletion] "ab Erledigung" anbieten
+ * @property {boolean} [fromCompletion] "ab Erledigung" ist gewaehlt
+ * @property {string|null} [startDate] Tagesschluessel des Starts, vom Aufrufer
+ *   geliefert; das Widget kennt keine Feld-IDs des Moduls
+ * @property {string|null} [seriesZone] Zone der Serie (#1974)
+ * @property {string|null} [seriesStart] Start der Serie (#1974)
+ */
+
+/**
+ * @param {string} prefix ID-Prefix
+ * @param {string|null|undefined} existingRule
+ * @param {RRuleFieldOptions} opts
+ */
+export function renderRRuleFields(prefix, existingRule, opts) {
   const allowCount = !!opts.allowCount;
   // NICHT AN `allowCount` GEHAENGT, obwohl beide heute denselben Wert haben.
   // Sie beantworten verschiedene Fragen: `allowCount` fragt, ob "endet nach N
