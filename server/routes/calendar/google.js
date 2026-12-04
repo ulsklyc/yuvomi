@@ -98,7 +98,7 @@ router.get('/google/callback', refuseWhileRestoring, validateRequest(), async (r
     }
     delete req.session.googleOAuthState;
 
-    await googleCalendar.handleCallback(code);
+    await googleCalendar.handleCallback(db.get(), code);
     await googleCalendar.sync();
 
     res.redirect('/settings?sync_ok=google');
@@ -115,8 +115,9 @@ router.get('/google/callback', refuseWhileRestoring, validateRequest(), async (r
  */
 router.post('/google/sync', requireAdmin, validateRequest(), async (req, res) => {
   try {
+    const conn = db.get();
     await googleCalendar.sync();
-    const { lastSync } = googleCalendar.getStatus();
+    const { lastSync } = googleCalendar.getStatus(conn);
     res.json({ ok: true, lastSync });
   } catch (err) {
     sendGoogleError(res, err);
@@ -128,7 +129,7 @@ router.post('/google/sync', requireAdmin, validateRequest(), async (req, res) =>
  * Response: { configured, connected, lastSync, missingEnv, redirectUri, ... }
  */
 router.get('/google/status', validateRequest(), (req, res) => {
-  const status = googleCalendar.getStatus();
+  const status = googleCalendar.getStatus(db.get());
   // DER FEHLERTEXT DES LETZTEN LAUFS IST VERWALTUNGSDATEN. Er kommt vom
   // Gegenueber und traegt regelmaessig dessen Adresse oder eine Kontokennung
   // in sich - `calendar:read` reicht bis hierher, weil der Pfad-Guard am
@@ -149,10 +150,11 @@ router.get('/google/status', validateRequest(), (req, res) => {
  */
 router.get('/google/calendars', requireAdmin, refuseWhileRestoring, validateRequest(), async (req, res) => {
   try {
-    const data = await googleCalendar.listCalendars();
+    const conn = db.get();
+    const data = await googleCalendar.listCalendars(conn);
     // Bei abgelehntem Token liefert der Dienst keine Ziele, ohne Google zu
     // fragen (#2019) - hier ist das kein leerer Kalender, sondern "neu verbinden".
-    if (googleCalendar.getStatus().needsReauth) return sendGoogleError(res, { reauthRequired: true });
+    if (googleCalendar.getStatus(conn).needsReauth) return sendGoogleError(res, { reauthRequired: true });
     res.json({ data });
   } catch (err) {
     sendGoogleError(res, err);
@@ -175,10 +177,11 @@ router.patch('/google/calendars', requireAdmin, validateRequest(), async (req, r
   try {
     // Abgelehntes Token (#2019): nichts an der Auswahl ändern, was der Sync
     // danach doch nicht abholen kann - die Karte stellt auf "neu verbinden" um.
-    if (googleCalendar.getStatus().needsReauth) return sendGoogleError(res, { reauthRequired: true });
-    googleCalendar.setCalendarEnabled(calendarId, enabled);
+    const conn = db.get();
+    if (googleCalendar.getStatus(conn).needsReauth) return sendGoogleError(res, { reauthRequired: true });
+    googleCalendar.setCalendarEnabled(conn, calendarId, enabled);
     await googleCalendar.sync();
-    const { lastSync } = googleCalendar.getStatus();
+    const { lastSync } = googleCalendar.getStatus(conn);
     res.json({ ok: true, lastSync });
   } catch (err) {
     sendGoogleError(res, err);
@@ -442,7 +445,7 @@ router.post('/external-calendars/default-assignee-backfill', requireAdmin, valid
  * Response: { ok: true, removed: number }
  */
 router.delete('/google/disconnect', requireAdmin, validateRequest(), (req, res) => {
-  const { removed } = googleCalendar.disconnect({
+  const { removed } = googleCalendar.disconnect(db.get(), {
     deleteEvents: req.query.deleteEvents === 'true',
   });
   res.json({ ok: true, removed });
@@ -458,7 +461,7 @@ router.delete('/google/disconnect', requireAdmin, validateRequest(), (req, res) 
  * Response: { data: { removed: number } }
  */
 router.delete('/google/mirrored-events', requireAdmin, validateRequest(), (req, res) => {
-  res.json({ data: { removed: googleCalendar.clearMirroredEvents() } });
+  res.json({ data: { removed: googleCalendar.clearMirroredEvents(db.get()) } });
 });
 
 /**
@@ -469,7 +472,7 @@ router.delete('/google/mirrored-events', requireAdmin, validateRequest(), (req, 
  */
 router.put('/google/readonly', requireAdmin, validateRequest(), (req, res) => {
   const { readonly } = req.body;
-  googleCalendar.setReadonly(readonly);
+  googleCalendar.setReadonly(db.get(), readonly);
   res.json({ data: { readonly } });
 });
 

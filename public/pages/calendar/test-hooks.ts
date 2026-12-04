@@ -19,7 +19,7 @@ import { fetchWindow } from './data.ts';
 import { afterStartResolution, canonicalReminderOffsets, reminderOffsetFromEvent, reminderOwnerId, renderCalendarReminderSection } from './reminders.ts';
 import { localCalendarUploadsToIcloud, syncLocalCalendarUploadHint } from './sync-targets.ts';
 import { copyText, moveLocalCalendar, openLocalCalendarsModal, renderLocalCalendarRow } from './local-calendars.ts';
-import { availableLayers, buildLayerRowsHtml, calendarFilterParts, openCalendarFilters, persistHiddenSources, personFilterChipsHtml, restoreAssignedToMe, restoreHiddenSources, restorePeopleFilter } from './filters-sheet.ts';
+import { availableLayers, buildLayerRowsHtml, calendarFilterParts, openCalendarFilters, persistHiddenSources, personFilterChipsHtml, restoreAssignedToMe, restoreHiddenSources, restoreLayers, restorePeopleFilter } from './filters-sheet.ts';
 import { calendarSaveErrorMessage, deleteUnlessGone, eventGone, occurrenceErrorMessage, resetIcsEvent, seriesEndConflict } from './series-scope.ts';
 import { saveEvent } from './event-save.ts';
 import { deleteEvent, deleteSingleOccurrence, deleteThisAndFollowing, requestDeleteEvent } from './event-delete.ts';
@@ -223,4 +223,5 @@ export const __test = {
   fitMonthDayCells,
   renderAgendaEvent,
   scheduleTimeLabel,
+  restoreLayers,
 };

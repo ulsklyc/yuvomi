@@ -13,28 +13,43 @@
  */
 process.env.SESSION_SECRET = process.env.SESSION_SECRET || 'test-secret';
 process.env.DB_PATH = ':memory:';
+// The ICS feed below is served on 127.0.0.1.
+process.env.ICS_SUBSCRIPTION_ALLOW_PRIVATE_NETWORK = 'true';
 
 import { test, mock } from 'node:test';
 import assert from 'node:assert/strict';
+import http from 'node:http';
 
 const DB_URL = new URL('../server/db.js', import.meta.url).href;
 const realDb = await import(DB_URL);
 
 let reads = 0;
+// A read that throws stands for a closed connection ("[DB] Not initialized",
+// before init or after the shutdown close).
+let failReads = false;
 mock.module(DB_URL, {
   namedExports: {
     ...realDb,
     get: () => {
       reads += 1;
+      if (failReads) throw new Error('[DB] Not initialized');
       return realDb.get();
     },
   },
 });
 
-const { processDueRecurringExpenses } = await import('../server/services/split-expenses-scheduler.js');
+const { runDueRecurringExpenses } = await import('../server/services/split-expenses-scheduler.js');
 const { runDueWasteSourceRefreshes } = await import('../server/services/waste-source-scheduler.js');
 const { scheduledSync } = await import('../server/services/recipe-provider-sync.js');
-const { processDueMedications } = await import('../server/services/medication-scheduler.js');
+const { runDueMedications } = await import('../server/services/medication-scheduler.js');
+const { runDuePushes } = await import('../server/services/push-scheduler.js');
+const { runDueAllowances } = await import('../server/services/reward-money-scheduler.js');
+const icsSubscription = await import('../server/services/ics-subscription.js');
+const outlookCalendar = await import('../server/services/outlook-calendar.js');
+const googleCalendar = await import('../server/services/google-calendar.js');
+const calendarOutbound = await import('../server/services/calendar-outbound.js');
+const { runSerializedDb } = await import('../server/utils/sync-lock.js');
+const restoreState = await import('../server/utils/restore-state.js');
 
 const db = realDb.get();
 
@@ -63,14 +78,14 @@ function seedDueRecurringExpense() {
 }
 
 test('the split-expense tick reads the connection once, with nothing due', async () => {
-  assert.equal(await readsDuring(() => processDueRecurringExpenses()), 1);
+  assert.equal(await readsDuring(() => runDueRecurringExpenses()), 1);
 });
 
 test('the split-expense tick reads the connection once while it books', async () => {
   seedDueRecurringExpense();
   /** @type {any} */
   let result;
-  assert.equal(await readsDuring(() => { result = processDueRecurringExpenses(); }), 1);
+  assert.equal(await readsDuring(async () => { result = await runDueRecurringExpenses(); }), 1);
   assert.ok(result.generated + result.paused + result.failed >= 1, 'the seeded series was due');
 });
 
@@ -86,7 +101,7 @@ test('the scheduled recipe-provider sync reads the connection once', async () =>
 });
 
 test('the medication tick reads the connection once', async () => {
-  assert.equal(await readsDuring(() => processDueMedications()), 1);
+  assert.equal(await readsDuring(() => runDueMedications()), 1);
 });
 
 test('the medication tick reads the connection once while it notifies', async () => {
@@ -107,8 +122,198 @@ test('the medication tick reads the connection once while it notifies', async ()
   /** @type {any} */
   let result;
   const count = await readsDuring(async () => {
-    result = await processDueMedications({ now: new Date(2026, 5, 15, 9, 0, 0) });
+    result = await runDueMedications({ now: new Date(2026, 5, 15, 9, 0, 0) });
   });
   assert.equal(result.due, 1, 'the seeded dose was due');
   assert.equal(count, 1);
+});
+
+test('the push tick reads the connection once', async () => {
+  /** @type {any} */
+  let result;
+  assert.equal(await readsDuring(async () => { result = await runDuePushes(); }), 1);
+  assert.equal(typeof result.pushed, 'number', 'the tick ran to its count');
+});
+
+test('the pocket-money tick reads the connection once', async () => {
+  assert.equal(await readsDuring(() => runDueAllowances()), 1);
+});
+
+for (const [name, tick] of /** @type {const} */ ([
+  ['split-expense', () => runDueRecurringExpenses()],
+  ['pocket-money', () => runDueAllowances()],
+])) {
+  test(`the ${name} tick settles when the connection read fails`, async () => {
+    // Its timer has no catch of its own: the tick logs the failure and settles.
+    failReads = true;
+    try {
+      assert.equal(await tick(), null);
+    } finally {
+      failReads = false;
+    }
+  });
+}
+
+/**
+ * YYYYMMDD of a moment in UTC, as an ICS DTSTART with a Z suffix wants it.
+ * @param {Date} d
+ */
+const utcDay = (d) => `${d.getUTCFullYear()}${String(d.getUTCMonth() + 1).padStart(2, '0')}${String(d.getUTCDate()).padStart(2, '0')}`;
+
+test('the ICS sync reads the connection once while it stores a feed', async (t) => {
+  // A run that fetches a feed and writes its events: list, upsert, default
+  // people and the subscription row all go through the connection it read.
+  // The event lies 30 days ahead: the sync only stores events inside its
+  // rolling window (six months back, twelve ahead).
+  const feed = http.createServer((_req, res) => {
+    res.writeHead(200, { 'Content-Type': 'text/calendar' });
+    res.end([
+      'BEGIN:VCALENDAR', 'VERSION:2.0', 'BEGIN:VEVENT', 'UID:sched-ics-1@test',
+      `DTSTART:${utcDay(new Date(Date.now() + 30 * 86_400_000))}T090000Z`, 'SUMMARY:Feed', 'END:VEVENT', 'END:VCALENDAR', '',
+    ].join('\r\n'));
+  });
+  await new Promise((resolve) => { feed.listen(0, '127.0.0.1', () => resolve(undefined)); });
+  t.after(() => feed.close());
+  const user = db.prepare(`
+    INSERT INTO users (username, display_name, password_hash, role) VALUES ('ics', 'Ics', 'x', 'member')
+  `).run().lastInsertRowid;
+  const port = /** @type {import('node:net').AddressInfo} */ (feed.address()).port;
+  db.prepare(`
+    INSERT INTO ics_subscriptions (name, url, color, shared, created_by) VALUES ('Feed', ?, '#112233', 1, ?)
+  `).run(`http://127.0.0.1:${port}/feed.ics`, user);
+  assert.equal(await readsDuring(() => icsSubscription.sync()), 1);
+  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM calendar_events WHERE external_calendar_id = 'sched-ics-1@test'").get().n, 1,
+    'the run stored the feed');
+});
+
+test('the Outlook sync reads the connection once', async (t) => {
+  // Configured, with one account that waits for a reconnect: the run lists the
+  // accounts, prepares its statements and skips the account - all on the one
+  // connection it was handed.
+  const env = { MS_CLIENT_ID: 'id', MS_CLIENT_SECRET: 'secret', MS_REDIRECT_URI: 'https://x.test/cb' };
+  const saved = Object.fromEntries(Object.keys(env).map((k) => [k, process.env[k]]));
+  Object.assign(process.env, env);
+  t.after(() => {
+    for (const [k, v] of Object.entries(saved)) {
+      if (v === undefined) delete process.env[k]; else process.env[k] = v;
+    }
+  });
+  const id = db.prepare(`
+    INSERT INTO outlook_accounts (name, ms_user_id, access_token, refresh_token, needs_reauth) VALUES ('Sched', 'ms-sched', 'a', 'r', 1)
+  `).run().lastInsertRowid;
+  t.after(() => { db.prepare('DELETE FROM outlook_accounts WHERE id = ?').run(id); });
+  assert.equal(await readsDuring(() => outlookCalendar.sync()), 1);
+});
+
+test('the Google sync reads the connection once', async (t) => {
+  // Connected, with one enabled calendar and one local event to upload: the run
+  // reads the selection, the sync token and the household zone, books the
+  // upload and records the outcome - all on the one connection it was handed.
+  db.prepare("INSERT OR REPLACE INTO sync_config (key, value) VALUES ('google_access_token', 'a'), ('google_refresh_token', 'r')").run();
+  googleCalendar.__test.setCalendarEnabled(db, 'sched-cal', true, { name: 'Sched' });
+  const user = db.prepare(`
+    INSERT INTO users (username, display_name, password_hash, role) VALUES ('google', 'Google', 'x', 'member')
+  `).run().lastInsertRowid;
+  const event = db.prepare(`
+    INSERT INTO calendar_events (title, start_datetime, end_datetime, all_day, external_source, target_google_calendar_id, created_by)
+    VALUES ('Sched', '2035-07-10T14:00', '2035-07-10T15:00', 0, 'local', 'sched-cal', ?)
+  `).run(user).lastInsertRowid;
+  t.after(() => {
+    db.prepare('DELETE FROM calendar_events WHERE id = ?').run(event);
+    db.prepare("DELETE FROM sync_config WHERE key LIKE 'google_%'").run();
+    db.prepare("DELETE FROM external_calendars WHERE source = 'google'").run();
+    db.prepare('DELETE FROM users WHERE id = ?').run(user);
+  });
+  /** @type {unknown[]} */
+  const inserts = [];
+  const calendar = {
+    calendarList: {
+      get: async (/** @type {{ calendarId: string }} */ { calendarId }) => ({ data: { accessRole: 'owner', timeZone: 'Europe/Berlin', summary: calendarId } }),
+    },
+    colors: { get: async () => ({ data: { event: {} } }) },
+    events: {
+      list: async () => ({ data: { items: [], nextSyncToken: 'token-1' } }),
+      insert: async (/** @type {unknown} */ params) => { inserts.push(params); return { data: { id: 'sched-created' } }; },
+      patch: async () => ({}),
+      delete: async () => ({}),
+    },
+  };
+  assert.equal(await readsDuring(() => googleCalendar.sync({ createCalendar: () => /** @type {any} */ (calendar) })), 1);
+  assert.equal(inserts.length, 1, 'the run uploaded the local event');
+});
+
+test('the immediate outbound attempt reads the connection once, with nothing queued', async () => {
+  // It asks every provider for queued deletions, changes and waiting uploads
+  // before it loads one; all of that on the connection it read at its start.
+  assert.deepEqual(await calendarOutbound.flushOutbound(), { deleted: 0, updated: 0 });
+  assert.equal(await readsDuring(() => calendarOutbound.flushOutbound()), 1);
+});
+
+test('the immediate outbound attempt asks the current connection, never a held one', async () => {
+  // A restore closes the old connection and puts a new one behind db.get(). Each
+  // attempt has to ask the connection that is current when it starts: the first
+  // one the first, the next one the new one, never a handle held from before.
+  const Database = /** @type {any} */ (db).constructor;
+  const first = new Database(':memory:');
+  const second = new Database(':memory:');
+  realDb.migrate(first);
+  realDb.migrate(second);
+  /** @param {any} handle */
+  const countPrepares = (handle) => {
+    const counter = { n: 0 };
+    const prepare = handle.prepare.bind(handle);
+    handle.prepare = (/** @type {string} */ sql) => { counter.n++; return prepare(sql); };
+    return counter;
+  };
+  const onFirst = countPrepares(first);
+  const onSecond = countPrepares(second);
+  try {
+    realDb._setTestDatabase(first);
+    assert.deepEqual(await calendarOutbound.flushOutbound(), { deleted: 0, updated: 0 });
+    assert.ok(onFirst.n > 0, 'the first attempt asked the first connection');
+    realDb._setTestDatabase(second);
+    first.close();
+    const before = onFirst.n;
+    assert.deepEqual(await calendarOutbound.flushOutbound(), { deleted: 0, updated: 0 });
+    assert.ok(onSecond.n > 0, 'the next attempt asked the new connection');
+    assert.equal(onFirst.n, before, 'the closed connection was not asked again');
+  } finally {
+    realDb._resetTestDatabase();
+    if (first.open) first.close();
+    second.close();
+  }
+});
+
+test('a queued serialized run reads the connection when it starts, not when it queues', async () => {
+  /** @type {() => void} */
+  let release = () => {};
+  const gate = new Promise((resolve) => { release = () => resolve(undefined); });
+  reads = 0;
+  const first = runSerializedDb('test-queue', 'sync', () => gate);
+  const second = runSerializedDb('test-queue', 'flush', (/** @type {unknown} */ conn) => conn);
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(reads, 1, 'only the running pass has read');
+  release();
+  await first;
+  assert.equal(await second, realDb.get(), 'the queued pass gets the connection');
+  assert.equal(reads, 2, 'it read once, at its start');
+});
+
+test('a queued serialized run skips a restore that began while it waited, without reading', async () => {
+  /** @type {() => void} */
+  let release = () => {};
+  const gate = new Promise((resolve) => { release = () => resolve(undefined); });
+  reads = 0;
+  const first = runSerializedDb('test-restore', 'sync', () => gate);
+  const second = runSerializedDb('test-restore', 'flush', () => 'ran');
+  await new Promise((resolve) => setImmediate(resolve));
+  restoreState.setRestoreRunning(true);
+  try {
+    release();
+    await first;
+    assert.notEqual(await second, 'ran', 'the queued pass did not run');
+    assert.equal(reads, 1, 'and did not read the connection');
+  } finally {
+    restoreState.setRestoreRunning(false);
+  }
 });

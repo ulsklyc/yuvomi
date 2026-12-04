@@ -106,7 +106,7 @@ const buchungen = (id) => db.prepare('SELECT expense_date FROM expenses WHERE re
 // Termin als Datum, und stellt weiter.
 function laufe(id, anzahl, bis) {
   for (let i = 0; i < anzahl; i += 1) {
-    assert.deepEqual(processDueRecurringExpenses(bis), { generated: 1, paused: 0, failed: 0 }, `Lauf ${i + 1}`);
+    assert.deepEqual(processDueRecurringExpenses(db, bis), { generated: 1, paused: 0, failed: 0 }, `Lauf ${i + 1}`);
   }
   db.prepare("UPDATE recurring_expenses SET paused_at = '2020-01-01T00:00:00Z' WHERE id = ?").run(id);
   return buchungen(id);
@@ -211,9 +211,9 @@ test('Lauf: ein Termin wie 2026-02-31 wird gebucht und rueckt weiter, statt stue
   const gid = await gruppe('Lauf-kaputtes-Datum');
   const angelegt = await serie(gid, { next_run_date: '2026-01-31' });
   db.prepare("UPDATE recurring_expenses SET next_run_date = '2026-02-31' WHERE id = ?").run(angelegt.id);
-  assert.deepEqual(processDueRecurringExpenses('2026-03-05'), { generated: 1, paused: 0, failed: 0 });
+  assert.deepEqual(processDueRecurringExpenses(db, '2026-03-05'), { generated: 1, paused: 0, failed: 0 });
   assert.equal(stand(angelegt.id).next_run_date, '2026-04-30', 'vom 03.03. aus einen Monat weiter, auf den Anker gehoben');
-  assert.deepEqual(processDueRecurringExpenses('2026-03-05'), { generated: 0, paused: 0, failed: 0 });
+  assert.deepEqual(processDueRecurringExpenses(db, '2026-03-05'), { generated: 0, paused: 0, failed: 0 });
   // Dasselbe durch das Fortsetzen: gezaehlt, nicht stehen geblieben.
   assert.deepEqual(nextRunNotBefore('2026-02-31', 'monthly', '2026-05-15', 31), { date: '2026-05-31', skipped: 2 });
   assert.deepEqual(nextRunNotBefore('2026-02-31', 'weekly', '2026-03-05'), { date: '2026-03-10', skipped: 1 });

@@ -8,8 +8,10 @@
  *            server/, whose result is neither awaited, returned nor assigned; also an async
  *            callback handed to a timer or an event. It must carry `runExternalJob(` at its head or
  *            call a function the scanner proves to be a wrapper (its body starts with
- *            `return runExternalJob(` or `return runSerialized(`, and every definition of that
- *            name is one).
+ *            `return runExternalJob(`, `return runSerialized(`, `return runSerializedDb(` or
+ *            `return runDbJob(`, and every definition of that name is one). `runDbJob()`
+ *            (server/utils/db-job.ts) is `runExternalJob()` that reads the connection after the
+ *            restore check; `runSerializedDb()` (server/utils/sync-lock.js) queues such a job.
  *          - GET-LATE-WRITE and GET-AWAIT (#1551): GET does not count as a writing request, so a
  *            GET route whose handler writes after an await (directly, in a listener such as the
  *            Google `tokens` event, or through a function that does) carries
@@ -153,7 +155,7 @@ function collectDefinitions(/** @type {Map<string, string>} */ sources) {
     if (!defs.has(name)) defs.set(name, []);
     defs.get(name).push({ file, wrapper });
   };
-  const huelle = (/** @type {string} */ body) => /^\s*return\s+(?:runExternalJob|runSerialized)\s*\(/.test(body);
+  const huelle = (/** @type {string} */ body) => /^\s*return\s+(?:runExternalJob|runSerializedDb|runSerialized|runDbJob)\s*\(/.test(body);
   for (const [file, code] of sources) {
     for (const m of code.matchAll(/(?<![\w$.])(async\s+)?function\s*\*?\s*([A-Za-z_$][\w$]*)\s*\(/g)) {
       const name = m[2];
@@ -167,7 +169,7 @@ function collectDefinitions(/** @type {Map<string, string>} */ sources) {
       const name = m[1];
       if (m[2]) asyncNames.add(name);
       const rest = code.slice(m.index + m[0].length);
-      add(name, file, /^(?:runExternalJob|runSerialized)\s*\(/.test(rest) || (rest.startsWith('{') && huelle(rest.slice(1))));
+      add(name, file, /^(?:runExternalJob|runSerializedDb|runSerialized|runDbJob)\s*\(/.test(rest) || (rest.startsWith('{') && huelle(rest.slice(1))));
     }
     for (const m of code.matchAll(/(?<![\w$.])async\s+(?!function\b)(#?[A-Za-z_$][\w$]*)\s*\(/g)) {
       const name = m[1].replace(/^#/, '');
@@ -189,7 +191,7 @@ export function floatingPromises(/** @type {Map<string, string>} */ sources) {
   const { asyncNames, defs } = collectDefinitions(sources);
   const isHuelle = (/** @type {string} */ callee) => {
     const last = callee.split('.').pop();
-    if (last === 'runExternalJob') return true;
+    if (last === 'runExternalJob' || last === 'runDbJob') return true;
     const list = defs.get(last);
     return !!list && list.length > 0 && list.every((/** @type {any} */ d) => d.wrapper);
   };
@@ -257,10 +259,10 @@ function ausdrucksEnde(/** @type {string} */ code, /** @type {number} */ i) {
   return i;
 }
 
-/** Die Argumente von `runExternalJob(...)`/`runSerialized(...)` leeren: der Restore sieht diese Arbeit. */
+/** Die Argumente von `runExternalJob(...)`/`runSerialized(...)`/`runSerializedDb(...)`/`runDbJob(...)` leeren: der Restore sieht diese Arbeit. */
 function ohneJobs(/** @type {string} */ text) {
   let out = text;
-  for (const m of text.matchAll(/(?<![\w$.])(?:runExternalJob|runSerialized)\s*\(/g)) {
+  for (const m of text.matchAll(/(?<![\w$.])(?:runExternalJob|runSerializedDb|runSerialized|runDbJob)\s*\(/g)) {
     const open = m.index + m[0].length - 1;
     const end = closerOf(text, open);
     out = out.slice(0, open + 1) + ' '.repeat(Math.max(0, end - open - 2)) + out.slice(end - 1);

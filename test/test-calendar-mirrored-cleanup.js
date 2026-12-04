@@ -87,7 +87,7 @@ describe('Google: Trennen räumt nur auf Ansage auf (#820)', () => {
     seedEvent('google', 'G1');
     seedEvent('google', 'G2');
     seedEvent('local', 'L1');
-    assert.equal(googleCalendar.getStatus().mirroredEvents, 2);
+    assert.equal(googleCalendar.getStatus(db).mirroredEvents, 2);
   });
 
   it('nennt die Zahl auch im GETRENNTEN Zustand', () => {
@@ -95,7 +95,7 @@ describe('Google: Trennen räumt nur auf Ansage auf (#820)', () => {
     // Käme die Zahl nur bei bestehender Verbindung, könnte die UI den Aufräum-Weg
     // genau dann nicht anbieten, wenn er gebraucht wird.
     seedEvent('google', 'G1');
-    const status = googleCalendar.getStatus();
+    const status = googleCalendar.getStatus(db);
     assert.equal(status.connected, false);
     assert.equal(status.mirroredEvents, 1);
   });
@@ -105,9 +105,9 @@ describe('Google: Trennen räumt nur auf Ansage auf (#820)', () => {
     seedEvent('google', 'G1');
     seedEvent('local', 'L1');
 
-    const { removed } = googleCalendar.disconnect();
+    const { removed } = googleCalendar.disconnect(db);
     assert.equal(removed, 0);
-    assert.equal(googleCalendar.getStatus().connected, false);
+    assert.equal(googleCalendar.getStatus(db).connected, false);
     assert.deepEqual(titles(), ['G1', 'L1']);
   });
 
@@ -117,9 +117,9 @@ describe('Google: Trennen räumt nur auf Ansage auf (#820)', () => {
     seedEvent('google', 'G2');
     seedEvent('local', 'L1');
 
-    const { removed } = googleCalendar.disconnect({ deleteEvents: true });
+    const { removed } = googleCalendar.disconnect(db, { deleteEvents: true });
     assert.equal(removed, 2);
-    assert.equal(googleCalendar.getStatus().connected, false);
+    assert.equal(googleCalendar.getStatus(db).connected, false);
     // Der lokale Termin bleibt: er war nie eine Kopie von irgendwo.
     assert.deepEqual(titles(), ['L1']);
   });
@@ -130,7 +130,7 @@ describe('Google: Trennen räumt nur auf Ansage auf (#820)', () => {
     seedEvent('google', 'G1');
     seedEvent('apple', 'A1');
 
-    assert.equal(googleCalendar.clearMirroredEvents(), 1);
+    assert.equal(googleCalendar.clearMirroredEvents(db), 1);
     assert.deepEqual(titles(), ['A1']);
   });
 });

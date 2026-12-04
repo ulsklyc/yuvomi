@@ -146,8 +146,7 @@ const remindersOf = (database, userId) =>
 async function deliver(database, now = NOW) {
   const push = [];
   const channel = [];
-  await processDueNotifications({
-    database,
+  await processDueNotifications(database, {
     channelStore: createNotificationChannelStore({ db: database }),
     pushService: { sendPushToUser: async (_db, userId, payload) => { push.push({ userId, ...payload }); return 1; } },
     providers: {

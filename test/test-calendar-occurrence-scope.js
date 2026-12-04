@@ -26,6 +26,31 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
+/**
+ * Die Stubs, die test/test-browser-loader.mjs ueber globalThis liest - mit den
+ * Signaturen der echten Funktionen, die sie ersetzen.
+ * @typedef {(path: string, body?: unknown) => Promise<unknown>} ApiCall
+ * @typedef {Parameters<typeof import('../public/utils/ux.js').scheduleUndoableDelete>[0]} UndoOptions
+ * @typedef {Required<Pick<UndoOptions, 'commit' | 'restore'>>} ScheduledDelete  was der Kalender dem Undo-Planer uebergibt
+ * @typedef {{ recurrence_rule: string | null, valid_until: unknown }} RRuleValues
+ * @typedef {object} LoaderStubs
+ * @property {{ get?: ApiCall, post?: ApiCall, put?: ApiCall, patch?: ApiCall, delete?: ApiCall }} [__apiStub]
+ * @property {(ask: () => Promise<unknown>) => Promise<unknown>} [__askOverModal]
+ * @property {(...args: Parameters<typeof import('../public/rrule-ui.js').bindRRuleEvents>) => unknown} [__bindRRuleEvents]
+ * @property {(...args: Parameters<typeof import('../public/rrule-ui.js').renderRRuleFields>) => string} [__renderRRuleFields]
+ * @property {(options?: unknown) => unknown} [__closeModal]
+ * @property {(message: string, options?: Parameters<typeof import('../public/components/modal.js').confirmModal>[1]) => Promise<boolean>} [__confirmModal]
+ * @property {(message: string, options?: unknown) => Promise<boolean>} [__confirmOverModal]
+ * @property {(root: FakeEl, name: string) => number[]} [__getSelectedUserIds]
+ * @property {(...args: Parameters<typeof import('../public/components/form-feedback.ts').reportFieldError>) => unknown} [__reportFieldError]
+ * @property {() => void} [__refocusAfterRender]
+ * @property {() => void} [__renderKeepingFocus]
+ * @property {RRuleValues} [__rruleValues]
+ * @property {(options: ScheduledDelete) => void} [__undoStub]
+ */
+const stubs = /** @type {LoaderStubs} */ (/** @type {unknown} */ (globalThis));
+
+/** @type {Array<{ message: string, type?: string }>} */
 const toasts = [];
 globalThis.window = globalThis.window ?? {};
 globalThis.window.yuvomi = /** @type {YuvomiApi} */ (/** @type {Partial<YuvomiApi>} */ ({ showToast: (message, type) => toasts.push({ message, type }) }));
@@ -98,9 +123,10 @@ class FakeEl {
     return null;
   }
 
-  querySelectorAll(selector) {
+  querySelectorAll(/** @type {string} */ selector) {
+    /** @type {FakeEl[]} */
     const found = [];
-    const walk = (node) => {
+    const walk = (/** @type {FakeEl} */ node) => {
       for (const child of node.children) {
         if (child.matches(selector)) found.push(child);
         walk(child);
@@ -144,7 +170,7 @@ globalThis.document = globalThis.document ?? { createElement: (tag) => new FakeE
 // Die Personenauswahl liest im Original die angehakten Kaestchen ihres Widgets
 // (components/user-multi-select.js); der Loader stubt die Komponente, also
 // liest der Test sie hier genauso.
-globalThis.__getSelectedUserIds = (root, name) => root
+stubs.__getSelectedUserIds = (root, name) => root
   .querySelectorAll(`[data-ms-input="${name}"]`)
   .filter((box) => box.checked)
   .map((box) => Number(box.value))
@@ -224,6 +250,8 @@ function openForm(event, { syncTargets = null, attachment = false } = {}) {
   add('input', 'modal-icon', { type: 'hidden', value: 'calendar' });
   add('select', 'modal-visibility', { value: 'all' });
   add('input', 'modal-countdown', { type: 'checkbox' });
+  // Das Ende-Feld der Wiederholung: hier meldet das Speichern ein Serienende vor dem Start.
+  add('input', 'event-rrule-until', { value: '' });
 
   // Farbwahl: der Erben-Swatch und eine eigene Farbe, als role="radio" mit
   // aria-checked wie im Dialog - seit R24 E6 im geteilten Farbwaehler
@@ -258,11 +286,11 @@ function openForm(event, { syncTargets = null, attachment = false } = {}) {
   add('button', 'modal-cancel');
   add('button', 'modal-save');
 
-  globalThis.__apiStub = syncTargets
+  stubs.__apiStub = syncTargets
     ? { get: async (path) => (path === '/calendar/sync-targets' ? { data: syncTargets } : { data: [] }) }
     : undefined;
   calendar.wireEventForm(/** @type {HTMLElement} */ (/** @type {unknown} */ (panel)), { mode: 'edit', event: { ...event, attachment_name: attachment ? 'plan.pdf' : null }, reminder: [] });
-  delete globalThis.__apiStub;
+  delete stubs.__apiStub;
   return panel;
 }
 
@@ -289,10 +317,16 @@ function userTypes(el, value) {
  * dieser Suite nicht - das endet in einem Fehler-Toast. Er ist ein Artefakt der
  * Umgebung; gemessen werden die Anfragen, und die liegen alle davor.
  */
-async function clickSave(panel, event, { answer, whileOpen = null } = {}) {
+/**
+ * @typedef {ReturnType<typeof scopeQuestion>['dialogs']} ScopeDialogs
+ * @param {FakeEl} panel
+ * @param {{ recurrence_rule?: string | null }} event
+ * @param {{ answer?: string, whileOpen?: ((seen: { calls: unknown[], log: unknown[][], dialogs: ScopeDialogs }) => unknown) | null, rrule?: RRuleValues | null }} [opts]
+ */
+async function clickSave(panel, event, { answer, whileOpen = null, rrule = null } = {}) {
   const calls = [];
   const log = [];
-  globalThis.__apiStub = {
+  stubs.__apiStub = {
     get: async (path) => {
       calls.push({ method: 'get', path });
       if (path === `/calendar/${MASTER.id}`) return { data: MASTER };
@@ -307,15 +341,15 @@ async function clickSave(panel, event, { answer, whileOpen = null } = {}) {
     patch: async (path, body) => { calls.push({ method: 'patch', path, body }); return { data: null }; },
     delete: async (path) => { calls.push({ method: 'delete', path }); return { data: null }; },
   };
-  globalThis.__rruleValues = { recurrence_rule: event.recurrence_rule ?? null, valid_until: true };
-  globalThis.__closeModal = (options) => log.push(['close', options ?? {}]);
-  globalThis.__askOverModal = async (ask) => {
+  stubs.__rruleValues = rrule ?? { recurrence_rule: event.recurrence_rule ?? null, valid_until: true };
+  stubs.__closeModal = (options) => log.push(['close', options ?? {}]);
+  stubs.__askOverModal = async (ask) => {
     log.push(['ask']);
     const choice = await ask();
     log.push(['answer', choice]);
     return choice;
   };
-  globalThis.__confirmOverModal = async (title) => { log.push(['confirm', title]); return true; };
+  stubs.__confirmOverModal = async (title) => { log.push(['confirm', title]); return true; };
   const question = scopeQuestion(answer);
   try {
     const running = Promise.all(panel.querySelector('#modal-save').dispatch('click'));
@@ -589,12 +623,12 @@ test('Loeschen eines Serientermins: derselbe Dialog, dieselben Knoepfe, nur Tite
 
   const question = scopeQuestion('cancel');
   const calls = [];
-  globalThis.__apiStub = { delete: async (path) => { calls.push(path); return { data: null }; } };
+  stubs.__apiStub = { delete: async (path) => { calls.push(path); return { data: null }; } };
   try {
     await settles(calendar.requestDeleteEvent(OCCURRENCE), 'Loeschen');
   } finally {
     question.uninstall();
-    delete globalThis.__apiStub;
+    delete stubs.__apiStub;
   }
   const deleted = question.dialogs[0];
   assert.ok(deleted, 'das Loeschen fragt');
@@ -645,12 +679,12 @@ function occurrenceLine(dialog) {
 async function clickDelete(event, { answer = 'cancel' } = {}) {
   const question = scopeQuestion(answer);
   const calls = [];
-  globalThis.__apiStub = { delete: async (path) => { calls.push(path); return { data: null }; } };
+  stubs.__apiStub = { delete: async (path) => { calls.push(path); return { data: null }; } };
   try {
     await settles(calendar.requestDeleteEvent(event), 'Loeschen');
   } finally {
     question.uninstall();
-    delete globalThis.__apiStub;
+    delete stubs.__apiStub;
   }
   return { dialog: question.dialogs[0], calls };
 }
@@ -735,4 +769,372 @@ test('a single-occurrence edit omits unchanged calendar membership', async () =>
   userChecks(personBox(panel, 2));
   const { writes } = await clickSave(panel, event, { answer: 'this' });
   assert.equal(Object.hasOwn(writes.find(call => call.method === 'put').body, 'local_calendar_id'), false);
+});
+
+// --------------------------------------------------------------------------
+// LOESCHEN EINER SERIE, DIE YUVOMI NICHT ZERLEGEN KANN (#880)
+//
+// Eine fremde Serie (Google, CalDAV, Apple, ein ICS-Abo, ein Geburtstag) und
+// eine lokale Serie ohne Recht auf Einzeltermine kennen nur „ganz oder gar
+// nicht". Gemessen wird am Aufrufer `requestDeleteEvent`: welche Rueckfrage
+// aufgeht, mit welchem Text, und ob danach geloescht wird - geloescht ist,
+// was beim Undo-Planer ankommt (`scheduleUndoableDelete`).
+// --------------------------------------------------------------------------
+
+// Die Seite ist da, aber leer: die Ansicht zeichnet nichts (`#cal-body` fehlt),
+// der Loeschweg laeuft trotzdem durch bis zum Undo-Planer.
+const EMPTY_PAGE = /** @type {HTMLElement} */ (/** @type {unknown} */ ({ isConnected: true, querySelector: () => null, querySelectorAll: () => [] }));
+calendar.setContainerForTest(EMPTY_PAGE);
+
+/**
+ * Loescht ueber den echten Einstieg und beantwortet jede Rueckfrage mit
+ * `confirm`. Liefert die Rueckfragen, die geplanten Loeschungen und die
+ * Reichweitendialoge, die dabei aufgingen.
+ * @param {Parameters<typeof calendar.requestDeleteEvent>[0]} event
+ * @param {{ confirm: boolean }} answer
+ */
+async function requestDelete(event, { confirm }) {
+  /** @type {Array<{ title: string } & Record<string, unknown>>} */
+  const confirms = [];
+  /** @type {ScheduledDelete[]} */
+  const deletes = [];
+  stubs.__confirmModal = async (title, options) => { confirms.push({ title, ...options }); return confirm; };
+  stubs.__undoStub = (options) => { deletes.push(options); };
+  const question = scopeQuestion('cancel');
+  try {
+    await settles(calendar.requestDeleteEvent(event), 'Loeschen');
+  } finally {
+    question.uninstall();
+    delete stubs.__confirmModal;
+    delete stubs.__undoStub;
+  }
+  // Das Undo-Fenster schliesst jeder Fall selbst: eine offene Loeschung haelt
+  // die Schreibreihe ihrer Serie, und die naechste Loeschung derselben Serie
+  // wartete sonst auf sie.
+  for (const scheduled of deletes) scheduled.restore();
+  return { confirms, deletes, dialogs: question.dialogs };
+}
+
+// Jede fremde Serie und der Text, der auf sie zutrifft: nur Google, CalDAV
+// und Apple loeschen bis zur Quelle durch; ein Geburtstag oder Namenstag
+// entsteht neu, ein ICS-Abo liefert den Termin beim naechsten Abruf wieder.
+const FOREIGN_SERIES = /** @type {Array<[string, CalendarEventDetail]>} */ (/** @type {unknown} */ ([
+  ['ExternalSeries', EXTERNAL],
+  ['BirthdayEvent', { ...EXTERNAL, external_source: null, calendar_ref_id: null, birthday_name: 'Oma', birthday_event_kind: 'birthday' }],
+  ['NameDayEvent', { ...EXTERNAL, external_source: null, calendar_ref_id: null, birthday_name: 'Oma', birthday_event_kind: 'name_day' }],
+  ['SubscribedSeries', { ...EXTERNAL, external_source: 'ics', calendar_ref_id: null, subscription_id: 7 }],
+]));
+
+test('fremde Serie: erst die Rueckfrage, geloescht wird nur auf ein Ja (#880)', async () => {
+  for (const [kind, event] of FOREIGN_SERIES) {
+    const no = await requestDelete(event, { confirm: false });
+    assert.equal(no.confirms.length, 1, `${kind}: genau eine Rueckfrage`);
+    assert.equal(no.dialogs.length, 0, `${kind}: keine Reichweitenfrage, die Serie ist nicht teilbar`);
+    assert.deepEqual(no.deletes, [], `${kind}: ein Nein loescht nichts`);
+
+    const yes = await requestDelete(event, { confirm: true });
+    assert.equal(yes.deletes.length, 1, `${kind}: ein Ja loescht`);
+  }
+});
+
+test('fremde Serie: jeder Fall hat seinen eigenen Text, und jede Rueckfrage ist zerstoerend', async () => {
+  for (const [kind, event] of FOREIGN_SERIES) {
+    const [prompt] = (await requestDelete(event, { confirm: false })).confirms;
+    assert.equal(prompt.title, `calendar.delete${kind}Title`);
+    assert.equal(prompt.detail, `calendar.delete${kind}Detail${JSON.stringify({ title: event.title })}`,
+      `${kind}: der Text nennt den Termin`);
+    assert.equal(prompt.confirmLabel, `calendar.delete${kind}Confirm`);
+    assert.equal(prompt.danger, true, `${kind}: als zerstoerend ausgewiesen`);
+  }
+});
+
+test('lokale Serie ohne Recht auf Einzeltermine: Loeschen bestaetigt die ganze Serie', async () => {
+  const no = await requestDelete(RESTRICTED, { confirm: false });
+  assert.deepEqual(no.confirms.map((c) => [c.title, c.danger]), [['calendar.deleteWholeSeriesOnlyTitle', true]]);
+  assert.equal(no.dialogs.length, 0, 'keine Reichweitenfrage, die es nicht gibt');
+  assert.deepEqual(no.deletes, [], 'ein Nein loescht nichts');
+
+  const yes = await requestDelete(RESTRICTED, { confirm: true });
+  assert.equal(yes.deletes.length, 1, 'ein Ja loescht die ganze Serie');
+});
+
+test('lokale Serie ohne Recht auf Einzeltermine: das Formular sagt es vorher', () => {
+  const content = (event) => calendar.buildEventModalContent({ mode: 'edit', event: /** @type {CalendarEventDetail} */ (/** @type {unknown} */ (event)), reminder: [] });
+  assert.match(content(RESTRICTED), /calendar\.wholeSeriesOnlyNotice/);
+  assert.doesNotMatch(content(OCCURRENCE), /calendar\.wholeSeriesOnlyNotice/, 'mit dem Recht gibt es nichts zu sagen');
+});
+
+test('ein abgelehntes Vorkommen hat seinen Satz - beim Speichern und auf allen drei Loeschwegen (#2034, #1909)', async () => {
+  const toastsBefore = toasts.length;
+  const gone = { status: 422, data: { reason: 'invalid_recurrence_id' } };
+  const malformed = { status: 400, data: { reason: 'malformed_recurrence_id' } };
+  assert.equal(calendar.calendarSaveErrorMessage(gone), 'calendar.occurrenceGoneError');
+  assert.equal(calendar.calendarSaveErrorMessage(malformed), 'calendar.occurrenceMalformedError');
+  for (const answer of ['series', 'following', 'this']) {
+    const question = scopeQuestion(answer);
+    /** @type {ScheduledDelete[]} */
+    const deletes = [];
+    stubs.__undoStub = (options) => { deletes.push(options); };
+    try {
+      await settles(calendar.requestDeleteEvent(OCCURRENCE), 'Loeschen');
+    } finally {
+      question.uninstall();
+      delete stubs.__undoStub;
+    }
+    assert.equal(deletes.length, 1, `${answer}: geplant`);
+    await deletes[0].restore(/** @type {Error} */ (/** @type {unknown} */ (gone)));
+  }
+  assert.deepEqual(toasts.slice(toastsBefore).map((t) => [t.message, t.type]),
+    Array(3).fill(['calendar.occurrenceGoneError', 'danger']), 'jeder Loeschweg nennt den Grund');
+});
+
+test('„Diesen und folgende" loescht ueber den Serien-Endpunkt, ohne die Regel im Browser zu kuerzen', async () => {
+  const question = scopeQuestion('following');
+  /** @type {ScheduledDelete[]} */
+  const deletes = [];
+  /** @type {Array<[string, string]>} */
+  const calls = [];
+  stubs.__undoStub = (options) => { deletes.push(options); };
+  stubs.__apiStub = {
+    delete: async (path) => { calls.push(['delete', path]); return { data: null }; },
+    put: async (path) => { calls.push(['put', path]); return { data: null }; },
+    patch: async (path) => { calls.push(['patch', path]); return { data: null }; },
+    post: async (path) => { calls.push(['post', path]); return { data: null }; },
+    get: async () => ({ data: [] }),
+  };
+  try {
+    await settles(calendar.requestDeleteEvent(OCCURRENCE), 'Loeschen');
+    await settles(deletes[0].commit({ keepalive: true }), 'Abschicken');
+  } finally {
+    question.uninstall();
+    delete stubs.__undoStub;
+    delete stubs.__apiStub;
+  }
+  assert.deepEqual(calls, [['delete', '/calendar/41/occurrences/2026-10-02/following']]);
+});
+
+// --------------------------------------------------------------------------
+// DIE WIEDERHOLUNG IM TERMINFORMULAR (#960, #1607)
+//
+// Das geteilte Widget (rrule-ui.js) kennt keine Feld-IDs des Kalenders. Was
+// es ueber den Start wissen muss, liefert ihm das Formular: beim Zeichnen als
+// Wert, danach als Funktion, und bei jeder Startaenderung den Anstoss.
+// Gemessen an dem, was das Formular dem Widget uebergibt.
+// --------------------------------------------------------------------------
+
+/** Faengt die Bindung des Widgets ab: ihre Optionen und jeden Anstoss. */
+/** @param {Parameters<typeof openForm>[0]} event */
+function captureRecurrenceBinding(event) {
+  /** @type {{ opts: NonNullable<Parameters<typeof import('../public/rrule-ui.js').bindRRuleEvents>[2]>, refreshes: number }} */
+  const bound = { opts: {}, refreshes: 0 };
+  stubs.__bindRRuleEvents = (root, prefix, opts) => {
+    assert.equal(prefix, 'event');
+    bound.opts = opts ?? {};
+    return { refreshMonthdayHint: () => {}, refreshStartDate: () => { bound.refreshes += 1; } };
+  };
+  try {
+    return { panel: openForm(event), bound };
+  } finally {
+    delete stubs.__bindRRuleEvents;
+  }
+}
+
+test('das Formular sagt dem Widget, dass der Kalender vom Start aus expandiert, und nennt den Starttag (#960)', () => {
+  /** @type {Array<{ prefix: string, rule: unknown, opts: import('../public/rrule-ui.js').RRuleFieldOptions }>} */
+  const calls = [];
+  stubs.__renderRRuleFields = (prefix, rule, opts) => { calls.push({ prefix, rule, opts }); return ''; };
+  try {
+    calendar.buildEventModalContent({ mode: 'edit', event: /** @type {CalendarEventDetail} */ (/** @type {unknown} */ (OCCURRENCE)), reminder: [] });
+  } finally {
+    delete stubs.__renderRRuleFields;
+  }
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].opts.expandsFromStart, true, 'der Kalender rechnet die Serie vom Startdatum aus');
+  assert.equal(calls[0].opts.startDate, OCCURRENCE.start_datetime.slice(0, 10), 'der Starttag kommt als Wert, nicht aus einem Feld im Widget');
+
+  const { bound } = captureRecurrenceBinding(OCCURRENCE);
+  assert.equal(bound.opts.expandsFromStart, true, 'die Bindung beantwortet dieselbe Frage');
+});
+
+test('nach dem Zeichnen liefert das Formular den Start aus dem Feld, das gerade gilt (#960)', () => {
+  const { panel, bound } = captureRecurrenceBinding(OCCURRENCE);
+  panel.querySelector('#modal-start-date').value = '2026-10-05';
+  panel.querySelector('#modal-allday-start').value = '2026-10-07';
+  assert.equal(bound.opts.getStartDate?.(), '2026-10-05', 'mit Uhrzeit gilt das Startfeld');
+  panel.querySelector('#modal-allday').checked = true;
+  assert.equal(bound.opts.getStartDate?.(), '2026-10-07', 'ganztaegig gilt das Ganztags-Startfeld');
+});
+
+test('jede Startaenderung zieht die Wochentags-Vorauswahl nach (#1607)', () => {
+  const { panel, bound } = captureRecurrenceBinding(OCCURRENCE);
+  for (const [field, after] of [['#modal-start-date', 1], ['#modal-allday-start', 2], ['#modal-allday', 3]]) {
+    panel.querySelector(field).dispatch('change');
+    assert.equal(bound.refreshes, after, `${field} aendert den Start, ohne dass die Vorauswahl nachzieht`);
+  }
+});
+
+test('ein Serienende vor dem Start haelt das Speichern auf und steht am Ende-Feld (#1607)', async () => {
+  const panel = openForm(OCCURRENCE);
+  /** @type {Array<[string | undefined, string]>} */
+  const reported = [];
+  stubs.__reportFieldError = (field, message) => reported.push([field?.id, message]);
+  try {
+    const { writes } = await clickSave(panel, OCCURRENCE, {
+      answer: 'series',
+      rrule: { recurrence_rule: 'FREQ=WEEKLY;UNTIL=20260930T235959Z', valid_until: true },
+    });
+    assert.deepEqual(writes, [], 'nichts geht an den Server');
+  } finally {
+    delete stubs.__reportFieldError;
+  }
+  assert.deepEqual(reported, [['event-rrule-until', 'calendar.recurrenceEndBeforeStart']]);
+});
+
+
+// --------------------------------------------------------------------------
+// LOESCHEN UND NEULADEN AUF DER KALENDERSEITE (#1083, Wettlauf der Ladungen)
+//
+// Gemessen am echten Loeschweg und am echten loadRange(): wer den Fokus
+// zurueckbringt, wenn Commit oder Undo die Ansicht spaet neu zeichnen, und
+// welche Antwort die Seite stehen laesst, wenn sich Ladungen ueberholen.
+// --------------------------------------------------------------------------
+
+const { loadRange, reloadForView } = await import('../public/pages/calendar/data.ts');
+
+/**
+ * Der Bereich der Wochenansicht um `cursor`, mit Seite, Netz und Server-Doppel.
+ * @param {string} cursor
+ * @param {() => Promise<void>} fn
+ */
+async function onWeekPage(cursor, fn) {
+  const before = { ...calendar.state };
+  const savedNav = Object.getOwnPropertyDescriptor(globalThis, 'navigator');
+  Object.defineProperty(globalThis, 'navigator', { value: { onLine: true }, configurable: true });
+  Object.assign(calendar.state, { view: 'week', cursor, rangeFrom: null, rangeTo: null, events: [] });
+  try {
+    return await fn();
+  } finally {
+    delete stubs.__apiStub;
+    if (savedNav) Object.defineProperty(globalThis, 'navigator', savedNav);
+    else delete /** @type {{ navigator?: unknown }} */ (/** @type {unknown} */ (globalThis)).navigator;
+    Object.assign(calendar.state, before);
+  }
+}
+
+/** Ein Server, der `/calendar?from=...` erst auf `release(from)` beantwortet. */
+function heldCalendar() {
+  const held = new Map();
+  return {
+    get: async (path) => {
+      const from = /^\/calendar\?from=([\d-]+)/.exec(String(path))?.[1];
+      if (!from) return { data: [] };
+      return new Promise((resolve) => held.set(from, resolve));
+    },
+    release(prefix, events) {
+      const key = [...held.keys()].find((k) => k.startsWith(prefix));
+      assert.ok(key, `keine offene Ladung ab ${prefix}`);
+      held.get(key)({ data: events });
+      held.delete(key);
+    },
+    pending: () => held.size,
+  };
+}
+
+const settle = () => new Promise((resolve) => setImmediate(resolve));
+
+test('jeder Loeschweg bringt den Fokus nach dem spaeten Neuzeichnen zurueck (#1083)', async () => {
+  /** @type {string[]} */
+  const keepFocus = [];
+  /** @type {string[]} */
+  const refocus = [];
+  stubs.__renderKeepingFocus = () => keepFocus.push('render');
+  stubs.__refocusAfterRender = () => refocus.push('undo');
+  try {
+    for (const answer of ['series', 'following', 'this']) {
+      await onWeekPage('2026-10-02', async () => {
+        stubs.__apiStub = { delete: async () => ({ data: null }), get: async () => ({ data: [] }) };
+        const question = scopeQuestion(answer);
+        /** @type {ScheduledDelete[]} */
+        const deletes = [];
+        stubs.__undoStub = (options) => { deletes.push(options); };
+        try {
+          await settles(calendar.requestDeleteEvent(OCCURRENCE), 'Loeschen');
+          await settles(calendar.requestDeleteEvent(OCCURRENCE), 'Loeschen');
+        } finally {
+          question.uninstall();
+          delete stubs.__undoStub;
+        }
+        assert.equal(deletes.length, 2, `${answer}: zwei Loeschungen geplant`);
+        keepFocus.length = 0; refocus.length = 0;
+        deletes[0].restore();
+        assert.deepEqual([keepFocus, refocus], [['render'], ['undo']], `${answer}: Undo zeichnet mit Fokus neu und setzt ihn auf die Zeile`);
+        keepFocus.length = 0; refocus.length = 0;
+        await settles(deletes[1].commit({ keepalive: false }), 'Abschicken');
+        assert.deepEqual([keepFocus, refocus], [['render'], []], `${answer}: der Commit zeichnet mit Fokus neu`);
+      });
+    }
+  } finally {
+    delete stubs.__renderKeepingFocus;
+    delete stubs.__refocusAfterRender;
+  }
+});
+
+test('loadRange: eine ueberholte Antwort ersetzt die neuere nicht', async () => {
+  await onWeekPage('2026-10-02', async () => {
+    const server = heldCalendar();
+    stubs.__apiStub = { get: server.get };
+    const week1 = calendar.getRangeForView('week', '2026-10-02');
+    const old = loadRange(week1.from, week1.to);
+    calendar.state.cursor = '2026-10-09';
+    const week2 = calendar.getRangeForView('week', '2026-10-09');
+    const fresh = loadRange(week2.from, week2.to);
+    await settle();
+    server.release(week2.from.slice(0, 7), [{ id: 2, title: 'Neu', start_datetime: '2026-10-09T09:00' }]);
+    await fresh;
+    assert.equal(calendar.state.rangeFrom, week2.from, 'der geladene Bereich ist vermerkt');
+    server.release('2026-09', [{ id: 1, title: 'Alt', start_datetime: '2026-10-02T09:00' }]);
+    await old;
+    assert.deepEqual(calendar.state.events.map((e) => e.title), ['Neu'], 'die spaete Antwort fuer die verlassene Woche bleibt liegen');
+    assert.equal(calendar.state.rangeFrom, week2.from);
+  });
+});
+
+test('loadRange: ein Termin mit offenem Undo bleibt nach dem Neuladen weg', async () => {
+  await onWeekPage('2026-10-02', async () => {
+    const single = /** @type {CalendarEventDetail} */ (/** @type {unknown} */ ({ ...SINGLE, id: 77, title: 'Einzeln' }));
+    calendar.state.events = [single];
+    /** @type {ScheduledDelete[]} */
+    const deletes = [];
+    stubs.__undoStub = (options) => { deletes.push(options); };
+    try {
+      await settles(calendar.requestDeleteEvent(single), 'Loeschen');
+    } finally {
+      delete stubs.__undoStub;
+    }
+    assert.equal(deletes.length, 1);
+    stubs.__apiStub = { get: async (path) => (String(path).startsWith('/calendar?') ? { data: [single, { ...single, id: 78, title: 'Bleibt' }] } : { data: [] }) };
+    const { from, to } = calendar.getRangeForView('week', '2026-10-02');
+    await loadRange(from, to);
+    assert.deepEqual(calendar.state.events.map((e) => e.title), ['Bleibt'], 'der Server kennt ihn noch, das Undo-Fenster ist aber offen');
+    deletes[0].restore();
+  });
+});
+
+test('reloadForView: der Wechsel zurueck in den geladenen Bereich verwirft die Ladung fuer den verlassenen', async () => {
+  await onWeekPage('2026-10-02', async () => {
+    const week1 = calendar.getRangeForView('week', '2026-10-02');
+    Object.assign(calendar.state, { rangeFrom: week1.from, rangeTo: week1.to, events: [{ ...OCCURRENCE, title: 'Woche 1' }] });
+    const server = heldCalendar();
+    stubs.__apiStub = { get: server.get };
+    calendar.state.cursor = '2026-10-09';
+    const leaving = reloadForView();
+    await settle();
+    calendar.state.cursor = '2026-10-02';
+    await reloadForView();
+    assert.equal(server.pending(), 1, 'der geladene Bereich laedt nicht neu');
+    server.release(calendar.getRangeForView('week', '2026-10-09').from.slice(0, 7), [{ id: 2, title: 'Woche 2', start_datetime: '2026-10-09T09:00' }]);
+    await leaving;
+    assert.deepEqual(calendar.state.events.map((e) => e.title), ['Woche 1']);
+    assert.equal(calendar.state.rangeFrom, week1.from);
+  });
 });

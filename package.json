@@ -545,7 +545,7 @@
     "test:budget-month-zone": "node --test test/test-budget-month-zone.js",
     "test:display-timezone": "node --test test/test-display-timezone.js test/test-household-zone-hint.js",
     "test:calendar-mirrored-cleanup": "node --test test/test-calendar-mirrored-cleanup.js",
-    "test:sync-lock": "node --test test/test-sync-lock.js",
+    "test:sync-lock": "node scripts/with-env.mjs DB_PATH=:memory: node --test test/test-sync-lock.js",
     "test:sync-outcome": "node --test test/test-sync-outcome.js",
     "test:search-index-duplicates": "node --test test/test-search-index-duplicates.js",
     "test:search-index-rowid": "node --test test/test-search-index-rowid.js",

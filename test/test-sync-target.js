@@ -20,7 +20,6 @@ import {
   buildSyncTargetOptions,
   assigneeSyncTarget,
 } from '../public/shared/sync-target.js';
-import { pageSource } from './page-files.js';
 
 const LABELS = { local: 'Lokal', google: 'Google', caldav: 'CalDAV', outlook: 'Outlook', unavailable: 'Nicht verfügbar' };
 
@@ -153,38 +152,6 @@ test('#1332: zwei Zugewiesene bekommen kein Ziel - und die Antwort sagt, dass di
     'ein Haushalt ohne Sync-Ziele bekommt an zwei Personen keinen Hinweis');
   assert.deepEqual(assigneeSyncTarget(ZIELE, [2, 0]), KEIN_ZIEL,
     'eine 0 ist niemand - Number(null) ist 0 und traefe sonst den Kalender OHNE Standard-Zuweisung');
-});
-
-test('#1060: das Terminformular ruft die Regel auf - nur beim Anlegen, und die eigene Wahl gewinnt', () => {
-  // Der Helfer oben kann stimmen und trotzdem nie laufen. Die Verdrahtung ist
-  // DOM-Code; hier steht, woran sie haengt.
-  const src = pageSource('calendar');
-  const laden = src.slice(src.indexOf('async function loadSyncTargets'), src.indexOf('function applyDefaultSyncTarget'));
-  assert.match(laden, /\n  return targets;\n\}/, 'loadSyncTargets gibt die Ziele samt Standard-Zuweisung zurueck');
-
-  const form = src.slice(src.indexOf("const syncTargetSelect = panel.querySelector<HTMLSelectElement>('#event-sync-target');"));
-  assert.match(form, /if \(mode !== 'create' \|\| zielVonHand \|\| !ziele\) return;/,
-    'ein bestehender Termin zieht nie von selbst um, und eine Wahl von Hand bleibt stehen');
-  assert.match(form, /assigneeSyncTarget\(ziele, getSelectedUserIds\(panel, 'cal_assigned'\)\)/);
-  assert.match(form, /syncTargetSelect\.value = '';\s*applyDefaultSyncTarget\(syncTargetSelect\);/,
-    'ohne Treffer gilt wieder der eigene Standard des Autors (#620)');
-  assert.match(form, /addEventListener\('change', \(\) => \{\s*\/\/[^\n]*\n\s*zielVonHand = true;/,
-    'jede Aenderung von Hand beendet die Automatik');
-  assert.match(form, /\.user-ms\[data-ms-name="cal_assigned"\]'\)\s*\?\.addEventListener\('change'/,
-    'eine geaenderte Zuweisung rechnet das Ziel neu');
-  assert.match(src, /id="event-sync-target-assignee-hint" hidden>\$\{t\('calendar\.syncTargetAssigneeAmbiguous'\)\}/,
-    'bei zwei Kalendern fuer dieselbe Person sagt das Formular, warum nichts gewaehlt ist');
-  // Das Verhalten dazu misst test:calendar-sync-target-hint am Formular selbst;
-  // hier steht nur, woran der Hinweis fuer mehrere Personen haengt (#1332).
-  assert.match(src, /id="event-sync-target-several-hint" hidden><\/small>/,
-    'bei mehreren Zugewiesenen hat das Formular einen eigenen Hinweis');
-  assert.match(form, /zielVonHand = true;\s*if \(mehrdeutigHint\) mehrdeutigHint\.hidden = true;\s*if \(mehrerePersonenHint\) mehrerePersonenHint\.hidden = true;/,
-    'eine Wahl von Hand nimmt beide Hinweise zurueck');
-  // Der Hinweis steht mit der Zielwahl unter „Weitere Einstellungen", und das
-  // ist beim Anlegen zu - ohne Aufklappen sagte das Formular es niemandem
-  // (Review zu #1125).
-  assert.match(form, /if \(ambiguous\) mehrdeutigHint\.closest\('details'\)\?\.setAttribute\('open', ''\);/,
-    'ein mehrdeutiges Ziel klappt die Einstellungen auf, in denen der Hinweis steht');
 });
 
 test('#1060: nennen zwei Kalender dieselbe Person, wird nicht geraten', () => {

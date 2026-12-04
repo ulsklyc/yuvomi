@@ -21,7 +21,6 @@
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { pageSource } from './page-files.js';
 /** @typedef {import('../public/pages/calendar/state.ts').CalendarEvent} CalendarEvent */
 
 globalThis.window = globalThis.window ?? {};
@@ -33,19 +32,25 @@ globalThis.ResizeObserver = globalThis.ResizeObserver ?? class { observe() {} di
 const { __test: calendar } = await import('../public/pages/calendar/index.ts');
 const { scopeQuestion, settles } = await import('./calendar-scope-question.js');
 const { dayHeadingLabel } = await import('../public/utils/day-label.js');
+const { installMiniDom } = await import('./mini-dom.js');
 
 const SERIES_ID = 77;
 // Der 14. ist der Randtag: das Ladefenster reicht einen Tag vor die sichtbare
 // Woche (fetchWindow), und genau dort landete jeder Klick.
 const DAYS = ['14', '15', '16', '17', '18', '19', '20', '21', '22'].map((d) => `2026-06-${d}`);
 
-function occurrence(day, { allDay = false } = {}) {
+/**
+ * @param {string} day
+ * @param {{ allDay?: boolean, span?: number }} [opts]  span: Tage eines Ganztagstermins
+ */
+function occurrence(day, { allDay = false, span = 1 } = {}) {
+  const end = allDay && span > 1 ? `2026-06-${String(Number(day.slice(8)) + span - 1).padStart(2, '0')}` : day;
   return {
     id: SERIES_ID,
     series_id: SERIES_ID,
     title: 'Training',
     start_datetime: allDay ? day : `${day}T09:00`,
-    end_datetime: allDay ? day : `${day}T10:00`,
+    end_datetime: allDay ? end : `${day}T10:00`,
     all_day: allDay ? 1 : 0,
     recurrence_rule: 'FREQ=DAILY',
     recurrence_id: day,
@@ -100,14 +105,18 @@ function mount(render) {
         querySelectorAll: () => [],
         children: [],
         append() {},
+        // Die Agenda schreibt ihre Tage in ihre Liste, nicht in den Container.
+        insertAdjacentHTML(/** @type {string} */ _position, /** @type {string} */ markup) { html += markup; },
       });
     }
     return nodes.get(sel);
   };
   const container = {
     replaceChildren() {},
-    insertAdjacentHTML(_position, markup) { html += markup; },
-    querySelector: node,
+    insertAdjacentHTML(/** @type {string} */ _position, /** @type {string} */ markup) { html += markup; },
+    // Ohne Spalte bleibt die Agenda schmal: eine Zeile oeffnet ihren Termin
+    // (eventForChip), statt die Auswahl der Detailspalte zu setzen.
+    querySelector: (/** @type {string} */ sel) => (sel === '.calendar-agenda-split' ? null : node(sel)),
     querySelectorAll: () => [],
   };
   render(container);
@@ -130,6 +139,7 @@ function chipsOf(html, className) {
   for (const m of html.matchAll(tag)) {
     const attrs = Object.fromEntries([...m[2].matchAll(ATTR)].map(([, k, v]) => [k, v]));
     if (attrs['data-id'] !== String(SERIES_ID)) continue;
+    /** @type {Record<string, string>} */
     const dataset = {};
     for (const [name, value] of Object.entries(attrs)) {
       if (name.startsWith('data-')) dataset[name.slice(5).replace(/-(\w)/g, (_, c) => c.toUpperCase())] = value;
@@ -146,7 +156,14 @@ function chipsOf(html, className) {
     el.matches = (selector) => has(selector);
     const before = html.slice(0, m.index);
     let column;
-    if (className === 'allday-event') {
+    if (className === 'agenda-event') {
+      // Die Agendazeile traegt ihren Tag selbst.
+      column = dataset.date ?? null;
+    } else if (dataset.occurrence && classes.includes('cal-band')) {
+      // Ein Band liegt ueber seiner Zeile, nicht in einer Zelle; es nennt
+      // sein Vorkommen selbst (occurrenceAttr), und genau das muss aufgehen.
+      column = dataset.occurrence.slice(0, 10);
+    } else if (className === 'allday-event' && html.includes('class="week-view__col"')) {
       // Die Zellen der Ganztagszeile tragen keinen Tag, nur ihre Reihenfolge:
       // die n-te Zelle gehoert zur n-ten Tagesspalte des Rasters darunter.
       const cell = (before.match(/class="allday-cell"/g) ?? []).length - 1;
@@ -169,6 +186,9 @@ function shownDay(options) {
   const when = options.head?.subtitle;
   assert.ok(when, 'die Detailansicht nennt im Kopf nicht, wann der Termin ist');
   assert.equal(options.head.subtitleLabel, 'calendar.detailWhen', 'Screenreader hoeren weiter "Wann"');
+  // Ein mehrtaegiger Termin nennt seine Spanne; sein Tag ist deren Anfang.
+  const from = /calendar\.dayRangeLabel\{"from":"(\d{4}-\d{2}-\d{2})"/.exec(String(when))?.[1];
+  if (from) return from;
   const hits = DAYS.filter((day) => String(when).startsWith(dayHeadingLabel(day)));
   assert.equal(hits.length, 1, `"${when}" nennt genau einen Tag der Reihe (${hits.join(', ')})`);
   return hits[0];
@@ -193,13 +213,20 @@ const VIEWS = [
   { name: 'Woche, Ganztagszeile', view: 'week', render: 'renderWeekView', chip: 'allday-event', sel: '.allday-row', type: 'click', allDay: true },
   { name: 'Tag, Zeitblock', view: 'day', render: 'renderDayView', chip: 'day-event', sel: '#day-col', type: 'click' },
   { name: 'Monat, Chip', view: 'month', render: 'renderMonthView', chip: 'month-day__event', sel: '#month-grid', type: 'click', cell: '.month-day' },
+  { name: 'Monat, Band', view: 'month', render: 'renderMonthView', chip: 'cal-band', sel: '#month-grid', type: 'click', allDay: true, span: 2 },
+  // Die Tagesansicht zeigt nur den Tag im Zustand; ihre Ganztagszeile nennt ihn nicht.
+  { name: 'Tag, Ganztagszeile', view: 'day', render: 'renderDayView', chip: 'allday-event', sel: '.allday-row', type: 'click', allDay: true, day: '2026-06-17' },
+  { name: 'Agenda, Zeile', view: 'agenda', render: 'renderAgendaView', chip: 'agenda-event', sel: '#agenda-view', type: 'click', dom: true },
 ];
 
 for (const spec of VIEWS) {
   test(`${spec.name}: jeder Chip oeffnet das Vorkommen SEINES Tages`, async () => {
-    await withState({ view: spec.view, events: DAYS.map((d) => occurrence(d, { allDay: spec.allDay })) }, () => {
-      const view = mount((c) => calendar[spec.render](c));
+    await withState({ view: spec.view, events: DAYS.map((d) => occurrence(d, { allDay: spec.allDay, span: spec.span })) }, () => {
+      const restore = spec.dom ? installMiniDom() : () => {};
+      let view;
+      try { view = mount((c) => calendar[spec.render](c)); } finally { restore(); }
       const chips = chipsOf(view.html(), spec.chip);
+      for (const chip of chips) chip.column ??= spec.day ?? null;
       assert.ok(chips.length >= 1, `die Ansicht zeigt keinen Chip der Serie (${spec.chip})`);
       if (spec.view !== 'day') {
         assert.ok(chips.length >= 3, `die Ansicht zeigt nur ${chips.length} Chip(s) - zu wenig, um Vorkommen zu unterscheiden`);
@@ -217,7 +244,9 @@ for (const spec of VIEWS) {
         assert.equal(shownDay(opened), chip.column, `der Chip am ${chip.column} oeffnete ein anderes Vorkommen`);
         seen.push(shownDay(opened));
       }
-      assert.equal(new Set(seen).size, chips.length, 'jedes Vorkommen genau einmal');
+      // Ein Band ueber den Wochenwechsel steht als zwei Stuecke da; beide
+      // nennen dasselbe Vorkommen.
+      assert.equal(new Set(seen).size, new Set(chips.map((c) => c.column)).size, 'jedes Vorkommen genau einmal');
       delete globalThis.__apiStub;
     });
   });
@@ -302,12 +331,6 @@ test('ein Chip ohne passendes Vorkommen oeffnet NICHTS statt eines anderen Vorko
   const single = /** @type {CalendarEvent} */ (/** @type {unknown} */ ({ id: 5, title: 'Einzeln', start_datetime: '2026-06-17T09:00' }));
   assert.equal(calendar.eventForChip(/** @type {HTMLElement} */ (/** @type {unknown} */ ({ dataset: { id: '5' } })), [single]), single,
     'ein Einzeltermin ist ueber seine id eindeutig');
-});
-
-test('keine Ansicht loest einen Chip mehr nur ueber seine id auf', () => {
-  const src = pageSource('calendar');
-  const hits = src.match(/events\.find\(\(\w+\) => \w+\.id === parseInt\(\w+\.dataset\.id/g) ?? [];
-  assert.deepEqual(hits, [], 'ein Chip nennt sein Vorkommen ueber eventForChip()');
 });
 
 // Re-Critique 2026-10-16 (Codex auf #2040): mobil wanderten mehrtaegige

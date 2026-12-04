@@ -268,8 +268,7 @@ test('processDueNotifications schickt keine leere Meldung an eine verwaiste Zeil
   const providers = {
     ntfy: { id: 'ntfy', send: async ({ payload }) => { payloads.push(payload); return { ok: true, status: 200 }; } },
   };
-  const counters = await processDueNotifications({
-    database: fresh,
+  const counters = await processDueNotifications(fresh, {
     channelStore: store,
     pushService: { sendPushToUser: async () => 0 },
     providers,

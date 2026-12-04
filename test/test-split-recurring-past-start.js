@@ -102,7 +102,7 @@ const buchungen = (id) => db.prepare('SELECT expense_date FROM expenses WHERE re
 // Der Lauf, bis er fuer diese Serie nichts mehr bucht (hoechstens `max` Mal).
 function aufholen(max = 20) {
   for (let i = 0; i < max; i += 1) {
-    if (processDueRecurringExpenses(HEUTE).generated === 0) return;
+    if (processDueRecurringExpenses(db, HEUTE).generated === 0) return;
   }
   assert.fail('der Lauf holt nicht auf');
 }
