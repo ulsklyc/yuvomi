@@ -820,7 +820,7 @@ async function withGoogleUpload(run) {
   };
   db.prepare("DELETE FROM calendar_events WHERE external_source = 'local' AND target_google_calendar_id IS NOT NULL").run();
   db.prepare("DELETE FROM calendar_pending_deletions WHERE source = 'google'").run();
-  google.__test.setCalendarEnabled(TARGET, true, { name: 'Family' });
+  google.__test.setCalendarEnabled(db, TARGET, true, { name: 'Family' });
   try {
     await run({
       TARGET, inserts, removals,
@@ -844,7 +844,7 @@ async function withGoogleUpload(run) {
       `).all().map(row => ({ ...row })),
     });
   } finally {
-    google.__test.setCalendarEnabled(TARGET, false);
+    google.__test.setCalendarEnabled(db, TARGET, false);
   }
 }
 
