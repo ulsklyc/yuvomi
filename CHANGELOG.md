@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- **Deleting a calendar asks whether its events go with it or move** (#2570). The confirmation
+  now names the number of events and offers a choice: delete them too, or move them to another
+  calendar (the default calendar preselected). With no events, it stays the plain confirmation
+  it was before. Moving never pushes a synced event anywhere - a local calendar move isn't a
+  change to what the event looks like at Google, CalDAV or iCloud - and only deleting the events,
+  or moving them to a calendar other than the default, stops the "also uploads to iCloud" note
+  from applying. Existing API callers that send no body keep today's behavior unchanged.
+
 ### Fixed
 - **A hidden birthday layer hides every birthday of a day.** With the birthday layer switched
   off, a day with two or more birthdays still showed all of them except the first in the month,
@@ -24,13 +33,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [2.98.0] - 2026-12-02
 
 ### Added
-- **Deleting a calendar asks whether its events go with it or move** (#2570). The confirmation
-  now names the number of events and offers a choice: delete them too, or move them to another
-  calendar (the default calendar preselected). With no events, it stays the plain confirmation
-  it was before. Moving never pushes a synced event anywhere - a local calendar move isn't a
-  change to what the event looks like at Google, CalDAV or iCloud - and only deleting the events,
-  or moving them to a calendar other than the default, stops the "also uploads to iCloud" note
-  from applying. Existing API callers that send no body keep today's behavior unchanged.
 - **Family members can share their own availability** (#1591). Tap your row on the family
   tile to set a status - available, busy, do not disturb or away - with an optional note and
   an expiry (1 hour, 4 hours, until midnight, until tomorrow 8am, or 1 week). Everyone in the
