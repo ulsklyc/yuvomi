@@ -321,6 +321,27 @@ test('mode "delete" only removes events the caller may delete one by one; the re
   );
 });
 
+test('mode "delete" judges an occurrence override by its series, like the single-event delete (#2570, P1)', async () => {
+  const shared = await createCalendar('Foreign series', '#8844AA');
+  const master = await createEvent('Admin series', shared.id);
+  db.prepare("UPDATE calendar_events SET recurrence_rule = 'FREQ=WEEKLY', visibility = 'private' WHERE id = ?").run(master.id);
+  const override = Number(db.prepare(`
+    INSERT INTO calendar_events (title, start_datetime, end_datetime, created_by, assigned_to, external_source,
+      visibility, recurrence_parent_id, recurrence_id, local_calendar_id)
+    VALUES ('Member occurrence', '2035-05-08T09:00', '2035-05-08T10:00', ?, ?, 'local', 'all', ?, '2035-05-08T09:00', ?)
+  `).run(ADMIN.id, MEMBER.id, master.id, shared.id).lastInsertRowid);
+  actor = MEMBER;
+  try {
+    const del = await call('DELETE', `/calendars/${shared.id}`, { body: { mode: 'delete' } });
+    assert.equal(del.status, 204);
+  } finally { actor = ADMIN; }
+  assert.ok(db.prepare('SELECT id FROM calendar_events WHERE id = ?').get(master.id), 'the foreign series survives');
+  assert.ok(
+    db.prepare('SELECT id FROM calendar_events WHERE id = ?').get(override),
+    'its override survives with it, even though the member is assigned to that occurrence',
+  );
+});
+
 test('calendar counts respect the viewer; household feeds have no private audience', async () => {
   const calendar = await createCalendar('Visibility', '#112233');
   for (const visibility of ['all', 'private', 'assignees']) {

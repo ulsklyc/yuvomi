@@ -82,7 +82,7 @@ export const calendarSchemas = {
   LocalCalendarDeleteInput: {
     type: 'object',
     properties: {
-      mode: { type: 'string', enum: ['move', 'delete'], description: 'Omit or `move` to reassign the calendar\'s events; `delete` removes them with the calendar.' },
+      mode: { type: 'string', enum: ['move', 'delete'], description: 'Omit or `move` to reassign the calendar\'s events; `delete` removes the ones the caller could delete one by one and moves the rest to the default calendar.' },
       target_calendar_id: { type: 'integer', description: '`move` only. Omit for the default calendar.' },
     },
   },

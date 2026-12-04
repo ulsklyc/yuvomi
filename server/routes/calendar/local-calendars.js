@@ -238,7 +238,7 @@ router.delete('/calendars/:id', requireCalendarWrite, validateRequest(), (req, r
   // (loadCalendars/event_count): kein Sync-Ziel, kein Geburtstag, keine
   // Haushaltshilfe - sonst zaehlte und zoege diese Route etwas, das gar
   // nicht diesem Kalender gehoert.
-  /** @type {{ id: number }[]} */
+  /** @type {{ id: number, recurrence_parent_id: number | null }[]} */
   const events = database.prepare(`
     SELECT * FROM calendar_events e WHERE ${localCalendarIdSql('e')} = ?
   `).all(id);
@@ -249,10 +249,21 @@ router.delete('/calendars/:id', requireCalendarWrite, validateRequest(), (req, r
   // Alles andere - ein fremder privater Termin, den sie nicht einmal sieht,
   // oder ein fremder Termin ohne `calendar_edit_others` - wandert wie beim
   // Verschieben in den Standardkalender, statt ungefragt mit unterzugehen.
-  const deletable = deleteEvents
-    ? events.filter((event) => loadVisibleEvent(event.id, req) && mayEditEventNow(req, event))
-    : [];
-  const kept = deleteEvents ? events.filter((event) => !deletable.includes(event)) : events;
+  // Eine Einzelausnahme (`recurrence_parent_id`) loescht die Einzelroute nie
+  // selbst (rejectLinkedOccurrenceResource), sie wird an ihrer Serie gemessen:
+  // hier folgt sie der Entscheidung ueber den Master, sonst risse eine einem
+  // Mitglied zugewiesene Ausnahme einer fremden Serie ein Loch in die Serie.
+  /** @type {Set<number>} */
+  const deletableMasters = new Set();
+  if (deleteEvents) {
+    for (const event of events) {
+      if (event.recurrence_parent_id != null) continue;
+      if (loadVisibleEvent(event.id, req) && mayEditEventNow(req, event)) deletableMasters.add(event.id);
+    }
+  }
+  const isDeletable = (/** @type {any} */ event) => deletableMasters.has(event.recurrence_parent_id ?? event.id);
+  const deletable = deleteEvents ? events.filter(isDeletable) : [];
+  const kept = deleteEvents ? events.filter((event) => !isDeletable(event)) : events;
 
   let queued = false;
   withTx(database, () => {

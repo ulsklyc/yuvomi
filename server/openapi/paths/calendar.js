@@ -380,7 +380,7 @@ function calendarLocalCalendarPaths() {
       delete: op({
         summary: 'Delete local calendar, moving or deleting its events',
         tag: 'Calendar',
-        description: 'Requires calendar write access. An active feed link also requires admin access: otherwise 403 with `reason: calendar_feed_admin_only`. An unknown calendar returns 404 with `reason: calendar_calendar_not_found`. With no body, or `mode: "move"`, the calendar\'s events move to `target_calendar_id` (the default calendar when omitted); `mode: "delete"` removes them with the calendar. `target_calendar_id` equal to the calendar being deleted, or naming a calendar that does not exist, returns 400 with `reason: calendar_move_target_same` or `calendar_selected_calendar_not_found`.',
+        description: 'Requires calendar write access. An active feed link also requires admin access: otherwise 403 with `reason: calendar_feed_admin_only`. An unknown calendar returns 404 with `reason: calendar_calendar_not_found`. With no body, or `mode: "move"`, the calendar\'s events move to `target_calendar_id` (the default calendar when omitted); `mode: "delete"` removes the events the caller could delete one by one (visible to them, and their own unless they hold `calendar_edit_others`; an occurrence override follows its series); every other event moves to the default calendar. `target_calendar_id` equal to the calendar being deleted, or naming a calendar that does not exist, returns 400 with `reason: calendar_move_target_same` or `calendar_selected_calendar_not_found`.',
         params: [idParam()],
         stateChanging: true,
         responses: {
