@@ -1,7 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { getPermissions, setPermissions } from '../public/permissions.js';
-import { pageSource } from './page-files.js';
 /** @typedef {import('../public/pages/calendar/state.ts').CalendarEvent} CalendarEvent */
 /** @typedef {import('../public/pages/calendar/state.ts').CalendarLocalCalendar} CalendarLocalCalendar */
 /** @typedef {import('../public/pages/calendar/event-form.ts').CalendarEventDetail} CalendarEventDetail */
@@ -227,6 +226,19 @@ function apiError(status, body) {
   return Object.assign(new Error(body.error), { name: 'ApiError', status, data: body });
 }
 
+/**
+ * @typedef {object} ManagerHandles
+ * @property {(action: string) => unknown} click
+ * @property {() => unknown} submit
+ * @property {Array<[string, string]>} toasts
+ * @property {unknown[][]} gets
+ * @property {Array<() => Promise<unknown>>} asks  was jede Frage ueber der Verwaltung oeffnen wuerde
+ */
+
+/**
+ * @param {Record<string, unknown>} api
+ * @param {(handles: ManagerHandles) => Promise<void>} run
+ */
 async function withManager(api, run) {
   const previous = { document: globalThis.document, window: globalThis.window, apiStub: globalThis.__apiStub,
     confirmOverModal: globalThis.__confirmOverModal, askOverModal: globalThis.__askOverModal, calendars: calendar.localCalendarState.localCalendars };
@@ -246,8 +258,11 @@ async function withManager(api, run) {
   globalThis.__confirmOverModal = async () => true;
   // Seit R24 (E6) fragen Anlegen und Bearbeiten im Blatt ueber der Verwaltung
   // (askOverModal); hier antwortet das Blatt mit einem gueltigen Namen.
+  /** @type {{ name: string, color: string } | null} */
   let sheetAnswer = null;
-  globalThis.__askOverModal = async () => sheetAnswer;
+  /** @type {Array<() => Promise<unknown>>} */
+  const asks = [];
+  globalThis.__askOverModal = async (/** @type {() => Promise<unknown>} */ ask) => { asks.push(ask); return sheetAnswer; };
   calendar.setContainerForTest({ querySelector: () => null, querySelectorAll: () => [] });
   try {
     setPermissions({ admin: false, modules: { calendar: 'write' } });
@@ -266,7 +281,7 @@ async function withManager(api, run) {
       sheetAnswer = { name: 'Work', color: '#112233' };
       return handlers.click({ target: { closest: (selector) => (selector === '.js-calendar-add' ? {} : null) } });
     };
-    await run({ click, submit, toasts, gets });
+    await run({ click, submit, toasts, gets, asks });
   } finally {
     calendar.localCalendarState.localCalendars = previous.calendars;
     setPermissions(permissions);
@@ -283,10 +298,10 @@ async function withManager(api, run) {
 const GONE = apiError(404, { error: 'Kalender nicht gefunden', code: 404, reason: 'calendar_calendar_not_found' });
 
 test('a calendar that is gone says the app sentence and reloads the manager (#1909)', async () => {
-  for (const [action, api] of [
-    ['save', /** @type {Error} */ (/** @type {unknown} */ ({ put: async () => { throw GONE; } }))],
+  for (const [action, api] of /** @type {Array<[string, Record<string, unknown>]>} */ ([
+    ['save', { put: async () => { throw GONE; } }],
     ['calendar-enable-feed', { post: async () => { throw GONE; } }],
-  ]) {
+  ])) {
     await withManager(api, async ({ click, toasts, gets }) => {
       await click(action);
       assert.deepEqual(toasts, [['calendar.errorCalendarGone', 'danger']], action);
@@ -336,11 +351,30 @@ test('the manager names an invalid name, a changed order and an export only an a
 
 test('renaming a calendar has the same length limit as creating one (#1909)', async () => {
   // Seit R24 (E6) benennt EIN Blatt beim Anlegen und Bearbeiten - mit einem Feld.
-  const src = pageSource('calendar');
-  const sheet = src.slice(src.indexOf('function localCalendarSheet('), src.indexOf('\n}\n', src.indexOf('function localCalendarSheet(')));
-  assert.match(sheet, /<input class="form-input" id="local-calendar-name" maxlength="80" required/);
-  assert.match(src, /askOverModal\(\(\) => localCalendarSheet\(\)\)/, 'Anlegen nimmt dasselbe Blatt');
-  assert.match(src, /askOverModal\(\(\) => localCalendarSheet\(calendar\)\)/, 'Umbenennen ebenso');
+  // Gemessen wird das Blatt, das der Klick wirklich ueber der Verwaltung oeffnet.
+  await withManager({ post: async () => ({ data: {} }), put: async () => ({ data: {} }) }, async ({ click, submit, asks }) => {
+    await submit();
+    await click('save');
+    assert.equal(asks.length, 2, 'Anlegen und Umbenennen fragen je ueber der Verwaltung');
+    /** @typedef {{ content?: string }} SheetOptions */
+    /** @type {SheetOptions[]} */
+    const sheets = [];
+    const host = /** @type {{ __openModal?: (options: SheetOptions) => void }} */ (/** @type {unknown} */ (globalThis));
+    const previousOpen = host.__openModal;
+    host.__openModal = (options) => { sheets.push(options); };
+    try {
+      for (const ask of asks) void ask();
+    } finally {
+      if (previousOpen === undefined) delete host.__openModal; else host.__openModal = previousOpen;
+    }
+    const nameField = (/** @type {SheetOptions | undefined} */ options) => {
+      const tag = /<input\b[^>]*\bid="local-calendar-name"[^>]*>/.exec(String(options?.content ?? ''))?.[0] ?? '';
+      return { maxlength: /\bmaxlength="(\d+)"/.exec(tag)?.[1], required: /\brequired\b/.test(tag), value: /\bvalue="([^"]*)"/.exec(tag)?.[1] };
+    };
+    const [created, renamed] = sheets.map(nameField);
+    assert.deepEqual(created, { maxlength: '80', required: true, value: '' }, 'Anlegen: leeres Pflichtfeld mit der Grenze');
+    assert.deepEqual(renamed, { maxlength: '80', required: true, value: 'School' }, 'Umbenennen: dasselbe Feld mit dem alten Namen');
+  });
 });
 
 // #1909, Termine: Speichern, Zuruecksetzen und Loeschen sagen den Satz der App,

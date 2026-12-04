@@ -27,13 +27,17 @@ const permissions = await import('../public/permissions.js');
 let passed = 0;
 let failed = 0;
 
+/** @param {string} name @param {() => void} fn */
 function test(name, fn) {
   try { fn(); console.log(`  ✓ ${name}`); passed++; }
-  catch (err) { console.error(`  ✗ ${name}: ${err.message}`); failed++; }
+  catch (err) { console.error(`  ✗ ${name}: ${/** @type {Error} */ (err).message}`); failed++; }
 }
+/** @param {unknown} cond @param {string} [msg] */
 function assert(cond, msg) { if (!cond) throw new Error(msg || 'Assertion fehlgeschlagen'); }
 /** Asynchrone Faelle laufen am Ende der Suite nacheinander, vor dem Ergebnis. */
+/** @type {Array<[string, () => Promise<void>]>} */
 const asyncTests = [];
+/** @param {string} name @param {() => Promise<void>} fn */
 function asyncTest(name, fn) { asyncTests.push([name, fn]); }
 
 
@@ -258,14 +262,18 @@ test('availableLayers(): enthaelt die waste-Zeile nur, wenn wasteEnabled() true 
 // (restoreLayers) und loadRange() mit einem api-Stub.
 // -------------------------------------------------------------------------
 
-/** Ein Speicher wie localStorage, nur fuer diese Suite. */
+/**
+ * Ein Speicher wie localStorage, nur fuer diese Suite.
+ * @param {Record<string, string>} [initial]
+ */
 function memoryStorage(initial = {}) {
+  /** @type {Map<string, string>} */
   const map = new Map(Object.entries(initial));
   return {
     map,
-    getItem: (k) => (map.has(k) ? map.get(k) : null),
-    setItem: (k, v) => { map.set(k, String(v)); },
-    removeItem: (k) => { map.delete(k); },
+    getItem: (/** @type {string} */ k) => map.get(k) ?? null,
+    setItem: (/** @type {string} */ k, /** @type {unknown} */ v) => { map.set(k, String(v)); },
+    removeItem: (/** @type {string} */ k) => { map.delete(k); },
   };
 }
 
@@ -275,30 +283,42 @@ const WASTE_KEY = 'yuvomi:calendar:layer:waste';
  * Oeffnet das echte Filterblatt in einem Doppel und gibt zurueck, was ein
  * Mensch daran tun kann: einen Ebenen-Schalter umlegen, Zuruecksetzen klicken.
  */
+/**
+ * @typedef {object} FilterSheetHandles
+ * @property {(layer: string, checked: boolean) => void} toggleLayer
+ * @property {() => void} clickReset
+ */
+/**
+ * @param {ReturnType<typeof memoryStorage>} storage
+ * @param {(sheet: FilterSheetHandles) => void} fn
+ */
 function withFilterSheet(storage, fn) {
+  /** @typedef {(event?: { target: unknown }) => void} SheetListener */
+  /** @type {Record<string, SheetListener[]>} */
   const listeners = { change: [], click: [], reset: [] };
-  const reset = { addEventListener: (type, f) => { if (type === 'click') listeners.reset.push(f); } };
+  const reset = { addEventListener: (/** @type {string} */ type, /** @type {SheetListener} */ f) => { if (type === 'click') listeners.reset.push(f); } };
   const panel = {
-    addEventListener: (type, f) => { listeners[type]?.push(f); },
-    querySelector: (sel) => (sel === '[data-filter-sheet-reset]' ? reset : null),
+    addEventListener: (/** @type {string} */ type, /** @type {SheetListener} */ f) => { listeners[type]?.push(f); },
+    querySelector: (/** @type {string} */ sel) => (sel === '[data-filter-sheet-reset]' ? reset : null),
     querySelectorAll: () => [],
   };
+  const host = /** @type {{ __openModal?: () => void }} */ (/** @type {unknown} */ (globalThis));
   const saved = {
     doc: globalThis.document, ls: globalThis.localStorage, input: globalThis.HTMLInputElement,
-    open: globalThis.__openModal, win: globalThis.window, hadWin: 'window' in globalThis,
+    open: host.__openModal, win: globalThis.window, hadWin: 'window' in globalThis,
     element: globalThis.HTMLElement, hadElement: 'HTMLElement' in globalThis,
   };
   // Das geteilte Blatt reicht nur Elemente an onChange weiter
   // (`e.target instanceof HTMLElement`), die Seite nur Checkboxen
   // (`instanceof HTMLInputElement`); ohne `popover` im Prototyp bleibt es Sheet.
   class FakeElement {}
-  class FakeInput extends FakeElement { constructor(props) { super(); Object.assign(this, props); } }
-  globalThis.HTMLElement = /** @type {any} */ (FakeElement);
-  globalThis.HTMLInputElement = /** @type {any} */ (FakeInput);
+  class FakeInput extends FakeElement { constructor(/** @type {object} */ props) { super(); Object.assign(this, props); } }
+  globalThis.HTMLElement = /** @type {typeof HTMLElement} */ (/** @type {unknown} */ (FakeElement));
+  globalThis.HTMLInputElement = /** @type {typeof HTMLInputElement} */ (/** @type {unknown} */ (FakeInput));
   globalThis.localStorage = /** @type {Storage} */ (/** @type {unknown} */ (storage));
-  globalThis.document = /** @type {Document} */ (/** @type {unknown} */ ({ querySelector: (sel) => (sel.includes('.modal-panel') ? panel : null) }));
-  globalThis.window = /** @type {any} */ ({ matchMedia: () => ({ matches: false }) });
-  globalThis.__openModal = () => {};
+  globalThis.document = /** @type {Document} */ (/** @type {unknown} */ ({ querySelector: (/** @type {string} */ sel) => (sel.includes('.modal-panel') ? panel : null) }));
+  globalThis.window = /** @type {Window & typeof globalThis} */ (/** @type {unknown} */ ({ matchMedia: () => ({ matches: false }) }));
+  host.__openModal = () => {};
   const page = /** @type {HTMLElement} */ (/** @type {unknown} */ ({ isConnected: true, querySelector: () => null, querySelectorAll: () => [] }));
   calendarHelpers.setContainerForTest(page);
   try {
@@ -315,9 +335,10 @@ function withFilterSheet(storage, fn) {
     globalThis.document = saved.doc;
     globalThis.localStorage = saved.ls;
     globalThis.HTMLInputElement = saved.input;
-    if (saved.hadElement) globalThis.HTMLElement = saved.element; else delete globalThis.HTMLElement;
-    globalThis.__openModal = saved.open;
-    if (saved.hadWin) globalThis.window = saved.win; else delete globalThis.window;
+    const loose = /** @type {{ HTMLElement?: unknown, window?: unknown }} */ (/** @type {unknown} */ (globalThis));
+    if (saved.hadElement) globalThis.HTMLElement = saved.element; else delete loose.HTMLElement;
+    host.__openModal = saved.open;
+    if (saved.hadWin) globalThis.window = saved.win; else delete loose.window;
   }
 }
 
@@ -327,7 +348,7 @@ test('die Waste-Ebene startet AUS: Erststand und Wiederherstellung sind Opt-in, 
   const saved = globalThis.localStorage;
   const before = { ...calendarHelpers.state };
   try {
-    for (const [stored, expected] of [[null, false], ['false', false], ['true', true], ['1', false]]) {
+    for (const [stored, expected] of /** @type {Array<[string | null, boolean]>} */ ([[null, false], ['false', false], ['true', true], ['1', false]])) {
       globalThis.localStorage = /** @type {Storage} */ (/** @type {unknown} */ (memoryStorage(stored === null ? {} : { [WASTE_KEY]: stored })));
       calendarHelpers.restoreLayers();
       assert(calendarHelpers.state.layerWaste === expected,
@@ -375,25 +396,30 @@ const { loadRange } = await import('../public/pages/calendar/data.ts');
 /**
  * loadRange() fuer die Woche um 2026-09-10 gegen einen api-Stub. `answer`
  * beantwortet jeden Pfad; geworfen wird, was es wirft.
+ * @param {(path: string) => unknown} answer
+ * @param {{ moduleOff?: boolean }} [opts]
  */
 async function loadWeek(answer, { moduleOff = false } = {}) {
   const before = { ...calendarHelpers.state };
+  /** @type {string[]} */
   const requests = [];
   const savedNav = Object.getOwnPropertyDescriptor(globalThis, 'navigator');
   Object.defineProperty(globalThis, 'navigator', { value: { onLine: true }, configurable: true });
-  const savedYuvomi = globalThis.window?.yuvomi;
-  globalThis.window = globalThis.window ?? /** @type {any} */ ({});
-  globalThis.window.yuvomi = /** @type {any} */ ({ ...(savedYuvomi ?? {}), isModuleDisabled: (m) => moduleOff && m === 'waste' });
+  const host = /** @type {{ __apiStub?: unknown, navigator?: unknown, window?: { yuvomi?: unknown } }} */ (/** @type {unknown} */ (globalThis));
+  host.window = host.window ?? {};
+  const win = host.window;
+  const savedYuvomi = win.yuvomi;
+  win.yuvomi = { ...(savedYuvomi ?? {}), isModuleDisabled: (/** @type {string} */ m) => moduleOff && m === 'waste' };
   Object.assign(calendarHelpers.state, { view: 'week', cursor: '2026-09-10', wasteOccurrences: [], wasteLoadError: null, loadError: null });
   const { from, to } = calendarHelpers.getRangeForView('week', '2026-09-10');
-  globalThis.__apiStub = { get: async (path) => { requests.push(String(path)); return answer(String(path)); } };
+  host.__apiStub = { get: async (/** @type {string} */ path) => { requests.push(String(path)); return answer(String(path)); } };
   try {
     await loadRange(from, to);
     return { requests, state: { ...calendarHelpers.state } };
   } finally {
-    delete globalThis.__apiStub;
-    if (savedNav) Object.defineProperty(globalThis, 'navigator', savedNav); else delete globalThis.navigator;
-    if (savedYuvomi === undefined) delete globalThis.window.yuvomi; else globalThis.window.yuvomi = savedYuvomi;
+    delete host.__apiStub;
+    if (savedNav) Object.defineProperty(globalThis, 'navigator', savedNav); else delete host.navigator;
+    if (savedYuvomi === undefined) delete win.yuvomi; else win.yuvomi = savedYuvomi;
     Object.assign(calendarHelpers.state, before);
   }
 }
@@ -677,7 +703,7 @@ test('buildLayerRowsHtml(): die Waste-Zeile traegt eine eingerueckte Typ-Unterli
 // -------------------------------------------------------------------------
 for (const [name, fn] of asyncTests) {
   try { await fn(); console.log(`  ✓ ${name}`); passed++; }
-  catch (err) { console.error(`  ✗ ${name}: ${err.message}`); failed++; }
+  catch (err) { console.error(`  ✗ ${name}: ${/** @type {Error} */ (err).message}`); failed++; }
 }
 
 console.log(`\n[Waste-Calendar-Test] Ergebnis: ${passed} bestanden, ${failed} fehlgeschlagen\n`);

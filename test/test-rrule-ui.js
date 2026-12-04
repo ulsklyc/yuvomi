@@ -618,17 +618,46 @@ test('die konkrete Vorschau wird erst mit der Monatsletzten-Wahl sichtbar und vo
   assert.equal(checkbox.getAttribute('aria-describedby'), null);
 });
 
-test('das geteilte Widget kennt keine Feld-IDs eines Moduls (#960)', async () => {
+test('das geteilte Widget kennt keine Feld-IDs eines Moduls (#960)', () => {
   // Jeder Aufrufer beantwortet die Expansionsfrage im Typ (RRuleFieldOptions,
   // `expandsFromStart` ist Pflicht - `npm run typecheck` haelt das); was der
   // Kalender dem Widget uebergibt, misst test:calendar-occurrence-scope am
-  // echten Formular. Hier bleibt die Gegenseite: das Widget raet nichts.
-  const { readFileSync } = await import('node:fs');
-  assert.doesNotMatch(
-    readFileSync(new URL('../public/rrule-ui.js', import.meta.url), 'utf8'),
-    /modal-(?:allday-)?start-date|modal-allday-start/,
-    'das geteilte Widget darf keine privaten Feld-IDs des Kalenders erraten'
-  );
+  // echten Formular. Hier bleibt die Gegenseite, zur Laufzeit gemessen: das
+  // Widget fragt beim Binden und Auffrischen keine Feld-ID eines Moduls ab,
+  // weder im eigenen Root noch im Dokument - das Startdatum kommt nur aus
+  // `getStartDate`.
+  const root = eventRoot(renderRRuleFields('event', 'FREQ=MONTHLY;BYMONTHDAY=-1', {
+    expandsFromStart: true, startDate: '2026-09-15',
+  }));
+  /** @type {string[]} */
+  const asked = [];
+  const recording = (/** @type {(sel: string) => unknown} */ lookup) => (/** @type {string} */ sel) => {
+    asked.push(sel);
+    return lookup(sel);
+  };
+  const decoy = { value: '2026-02-10', addEventListener() {} };
+  const host = /** @type {{ document?: unknown }} */ (/** @type {unknown} */ (globalThis));
+  const hadDocument = 'document' in host;
+  const before = host.document;
+  host.document = {
+    querySelector: recording((sel) => (/modal-/.test(sel) ? decoy : null)),
+    getElementById: recording((id) => (/modal-/.test(id) ? decoy : null)),
+    querySelectorAll: () => [],
+  };
+  try {
+    const watched = /** @type {HTMLElement} */ (/** @type {unknown} */ (
+      { ...root, querySelector: recording(root.querySelector) }));
+    bindRRuleEvents(watched, 'event', { expandsFromStart: true, getStartDate: () => '2026-09-15' });
+    for (const id of ['#event-rrule-freq', '#event-rrule-last-day', '#event-rrule-end']) {
+      root.get(id)?.fire('change');
+    }
+  } finally {
+    if (hadDocument) host.document = before;
+    else delete host.document;
+  }
+  assert.ok(asked.length > 0, 'die Messung hat keine Abfrage gesehen');
+  assert.deepEqual(asked.filter((sel) => /modal-/.test(sel)), [],
+    'das geteilte Widget darf keine privaten Feld-IDs des Kalenders erraten');
 });
 
 // --------------------------------------------------------
