@@ -354,6 +354,25 @@ test('#1332: nennen zwei Kalender dieselbe Person, bleibt es beim eigenen Wortla
   assert.equal(hint(panel, SEVERAL).hidden, true, 'keine zweite Erklaerung daneben');
 });
 
+test('#1125: ein mehrdeutiges Ziel klappt die Einstellungen auf, und eine Wahl von Hand nimmt den Hinweis zurueck', async () => {
+  const doppelt = {
+    ...TARGETS,
+    caldav: [...TARGETS.caldav, {
+      accountId: 5, accountName: 'Mailbox', calendarUrl: 'https://dav.example.org/cal/emma/',
+      calendarName: 'Emma Sport', defaultAssigneeUserId: 3,
+    }],
+  };
+  const panel = await openForm({ targets: doppelt });
+  await userAssigns(panel, 3);
+  assert.equal(hint(panel, AMBIGUOUS).hidden, false);
+  assert.equal(advancedOpen(panel), true, 'der Hinweis steht in den Einstellungen - zu hiesse ungesagt');
+
+  const select = panel.querySelector('#event-sync-target');
+  select.value = LEO;
+  select.dispatch('change');
+  assert.equal(hint(panel, AMBIGUOUS).hidden, true, 'die eigene Wahl erklaert sich selbst');
+});
+
 // --------------------------------------------------------------------------
 // Ablauf
 // --------------------------------------------------------------------------

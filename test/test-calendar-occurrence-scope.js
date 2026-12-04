@@ -736,3 +736,138 @@ test('a single-occurrence edit omits unchanged calendar membership', async () =>
   const { writes } = await clickSave(panel, event, { answer: 'this' });
   assert.equal(Object.hasOwn(writes.find(call => call.method === 'put').body, 'local_calendar_id'), false);
 });
+
+// --------------------------------------------------------------------------
+// LOESCHEN EINER SERIE, DIE YUVOMI NICHT ZERLEGEN KANN (#880)
+//
+// Eine fremde Serie (Google, CalDAV, Apple, ein ICS-Abo, ein Geburtstag) und
+// eine lokale Serie ohne Recht auf Einzeltermine kennen nur „ganz oder gar
+// nicht". Gemessen wird am Aufrufer `requestDeleteEvent`: welche Rueckfrage
+// aufgeht, mit welchem Text, und ob danach geloescht wird - geloescht ist,
+// was beim Undo-Planer ankommt (`scheduleUndoableDelete`).
+// --------------------------------------------------------------------------
+
+/**
+ * Loescht ueber den echten Einstieg und beantwortet jede Rueckfrage mit
+ * `confirm`. Liefert die Rueckfragen, die geplanten Loeschungen und die
+ * Reichweitendialoge, die dabei aufgingen.
+ */
+// Die Seite ist da, aber leer: die Ansicht zeichnet nichts (`#cal-body` fehlt),
+// der Loeschweg laeuft trotzdem durch bis zum Undo-Planer.
+const EMPTY_PAGE = /** @type {HTMLElement} */ (/** @type {unknown} */ ({ isConnected: true, querySelector: () => null, querySelectorAll: () => [] }));
+calendar.setContainerForTest(EMPTY_PAGE);
+
+async function requestDelete(event, { confirm }) {
+  const confirms = [];
+  const deletes = [];
+  globalThis.__confirmModal = async (title, options) => { confirms.push({ title, ...options }); return confirm; };
+  globalThis.__undoStub = (options) => { deletes.push(options); };
+  const question = scopeQuestion('cancel');
+  try {
+    await settles(calendar.requestDeleteEvent(event), 'Loeschen');
+  } finally {
+    question.uninstall();
+    delete globalThis.__confirmModal;
+    delete globalThis.__undoStub;
+  }
+  // Das Undo-Fenster schliesst jeder Fall selbst: eine offene Loeschung haelt
+  // die Schreibreihe ihrer Serie, und die naechste Loeschung derselben Serie
+  // wartete sonst auf sie.
+  for (const scheduled of deletes) scheduled.restore();
+  return { confirms, deletes, dialogs: question.dialogs };
+}
+
+// Jede fremde Serie und der Text, der auf sie zutrifft: nur Google, CalDAV
+// und Apple loeschen bis zur Quelle durch; ein Geburtstag oder Namenstag
+// entsteht neu, ein ICS-Abo liefert den Termin beim naechsten Abruf wieder.
+const FOREIGN_SERIES = [
+  ['ExternalSeries', EXTERNAL],
+  ['BirthdayEvent', { ...EXTERNAL, external_source: null, calendar_ref_id: null, birthday_name: 'Oma', birthday_event_kind: 'birthday' }],
+  ['NameDayEvent', { ...EXTERNAL, external_source: null, calendar_ref_id: null, birthday_name: 'Oma', birthday_event_kind: 'name_day' }],
+  ['SubscribedSeries', { ...EXTERNAL, external_source: 'ics', calendar_ref_id: null, subscription_id: 7 }],
+];
+
+test('fremde Serie: erst die Rueckfrage, geloescht wird nur auf ein Ja (#880)', async () => {
+  for (const [kind, event] of FOREIGN_SERIES) {
+    const no = await requestDelete(event, { confirm: false });
+    assert.equal(no.confirms.length, 1, `${kind}: genau eine Rueckfrage`);
+    assert.equal(no.dialogs.length, 0, `${kind}: keine Reichweitenfrage, die Serie ist nicht teilbar`);
+    assert.deepEqual(no.deletes, [], `${kind}: ein Nein loescht nichts`);
+
+    const yes = await requestDelete(event, { confirm: true });
+    assert.equal(yes.deletes.length, 1, `${kind}: ein Ja loescht`);
+  }
+});
+
+test('fremde Serie: jeder Fall hat seinen eigenen Text, und jede Rueckfrage ist zerstoerend', async () => {
+  for (const [kind, event] of FOREIGN_SERIES) {
+    const [prompt] = (await requestDelete(event, { confirm: false })).confirms;
+    assert.equal(prompt.title, `calendar.delete${kind}Title`);
+    assert.equal(prompt.detail, `calendar.delete${kind}Detail${JSON.stringify({ title: event.title })}`,
+      `${kind}: der Text nennt den Termin`);
+    assert.equal(prompt.confirmLabel, `calendar.delete${kind}Confirm`);
+    assert.equal(prompt.danger, true, `${kind}: als zerstoerend ausgewiesen`);
+  }
+});
+
+test('lokale Serie ohne Recht auf Einzeltermine: Loeschen bestaetigt die ganze Serie', async () => {
+  const no = await requestDelete(RESTRICTED, { confirm: false });
+  assert.deepEqual(no.confirms.map((c) => [c.title, c.danger]), [['calendar.deleteWholeSeriesOnlyTitle', true]]);
+  assert.equal(no.dialogs.length, 0, 'keine Reichweitenfrage, die es nicht gibt');
+  assert.deepEqual(no.deletes, [], 'ein Nein loescht nichts');
+
+  const yes = await requestDelete(RESTRICTED, { confirm: true });
+  assert.equal(yes.deletes.length, 1, 'ein Ja loescht die ganze Serie');
+});
+
+test('lokale Serie ohne Recht auf Einzeltermine: das Formular sagt es vorher', () => {
+  const content = (event) => calendar.buildEventModalContent({ mode: 'edit', event: /** @type {CalendarEventDetail} */ (/** @type {unknown} */ (event)), reminder: [] });
+  assert.match(content(RESTRICTED), /calendar\.wholeSeriesOnlyNotice/);
+  assert.doesNotMatch(content(OCCURRENCE), /calendar\.wholeSeriesOnlyNotice/, 'mit dem Recht gibt es nichts zu sagen');
+});
+
+test('ein abgelehntes Vorkommen hat seinen Satz - beim Speichern und auf allen drei Loeschwegen (#2034, #1909)', async () => {
+  const toastsBefore = toasts.length;
+  const gone = { status: 422, data: { reason: 'invalid_recurrence_id' } };
+  const malformed = { status: 400, data: { reason: 'malformed_recurrence_id' } };
+  assert.equal(calendar.calendarSaveErrorMessage(gone), 'calendar.occurrenceGoneError');
+  assert.equal(calendar.calendarSaveErrorMessage(malformed), 'calendar.occurrenceMalformedError');
+  for (const answer of ['series', 'following', 'this']) {
+    const question = scopeQuestion(answer);
+    const deletes = [];
+    globalThis.__undoStub = (options) => { deletes.push(options); };
+    try {
+      await settles(calendar.requestDeleteEvent(OCCURRENCE), 'Loeschen');
+    } finally {
+      question.uninstall();
+      delete globalThis.__undoStub;
+    }
+    assert.equal(deletes.length, 1, `${answer}: geplant`);
+    await deletes[0].restore(gone);
+  }
+  assert.deepEqual(toasts.slice(toastsBefore).map((t) => [t.message, t.type]),
+    Array(3).fill(['calendar.occurrenceGoneError', 'danger']), 'jeder Loeschweg nennt den Grund');
+});
+
+test('„Diesen und folgende" loescht ueber den Serien-Endpunkt, ohne die Regel im Browser zu kuerzen', async () => {
+  const question = scopeQuestion('following');
+  const deletes = [];
+  const calls = [];
+  globalThis.__undoStub = (options) => { deletes.push(options); };
+  globalThis.__apiStub = {
+    delete: async (path) => { calls.push(['delete', path]); return { data: null }; },
+    put: async (path) => { calls.push(['put', path]); return { data: null }; },
+    patch: async (path) => { calls.push(['patch', path]); return { data: null }; },
+    post: async (path) => { calls.push(['post', path]); return { data: null }; },
+    get: async () => ({ data: [] }),
+  };
+  try {
+    await settles(calendar.requestDeleteEvent(OCCURRENCE), 'Loeschen');
+    await settles(deletes[0].commit({ keepalive: true }), 'Abschicken');
+  } finally {
+    question.uninstall();
+    delete globalThis.__undoStub;
+    delete globalThis.__apiStub;
+  }
+  assert.deepEqual(calls, [['delete', '/calendar/41/occurrences/2026-10-02/following']]);
+});

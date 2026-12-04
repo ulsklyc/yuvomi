@@ -414,6 +414,20 @@ function isDisplayUser(user: CalendarViewer | null | undefined) {
 }
 
 /**
+ * Stellt die Ebenen-Schalter aus dem Speicher des Geraets wieder her. Alle
+ * Ebenen sind Opt-out, die Muellabfuhr ist Opt-in (siehe state.layerWaste).
+ */
+export function restoreLayers() {
+  state.layerHolidays = localStorage.getItem(LAYER_HOLIDAYS_KEY) !== 'false';
+  state.layerSchool   = localStorage.getItem(LAYER_SCHOOL_KEY)   !== 'false';
+  state.layerBirthdays = localStorage.getItem(LAYER_BIRTHDAYS_KEY) !== 'false';
+  state.layerSchedule = localStorage.getItem(LAYER_SCHEDULE_KEY) !== 'false';
+  // Opt-in statt Opt-out (siehe state.layerWaste): AN nur, wenn der Haushalt
+  // die Ebene selbst schon einmal eingeschaltet hat.
+  state.layerWaste     = localStorage.getItem(LAYER_WASTE_KEY)     === 'true';
+}
+
+/**
  * „Mir zugewiesen" aus dem Geraetespeicher lesen (#1808).
  *
  * EIN DISPLAY HAT KEIN „MIR": dem Display-Konto weist nie jemand einen Termin

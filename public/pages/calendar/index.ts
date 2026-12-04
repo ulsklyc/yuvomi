@@ -59,11 +59,11 @@ import { findPageFab } from '/utils/fab.js';
 import { todayKey } from '/shared/timezone.js';
 import { calHooks, calState, state } from './state.ts';
 import type { CalendarEvent, CalendarViewer } from './state.ts';
-import { LAYER_BIRTHDAYS_KEY, LAYER_HOLIDAYS_KEY, LAYER_SCHEDULE_KEY, LAYER_SCHOOL_KEY, LAYER_WASTE_KEY, MONTH_TITLES_KEY, PERIOD_SWIPE_VIEWS, SCHEDULE_DISPLAY_KEY, readOnly } from './constants.ts';
+import { MONTH_TITLES_KEY, PERIOD_SWIPE_VIEWS, SCHEDULE_DISPLAY_KEY, readOnly } from './constants.ts';
 import { dayDeepLinkDate, deepLinkTargetDate, defaultCalendarView, findDeepLinkedOccurrence, getRangeForView, newEventDate, openDeepLink, validDateParam } from './dates.ts';
 import { restoreWasteTypeFilter } from './overlays.ts';
 import { applyEventFormPreferences, loadLocalCalendars, loadRange, loadUsers } from './data.ts';
-import { restoreAssignedToMe, restoreHiddenSources, restorePeopleFilter } from './filters-sheet.ts';
+import { restoreAssignedToMe, restoreHiddenSources, restoreLayers, restorePeopleFilter } from './filters-sheet.ts';
 import { openEventModal } from './event-form.ts';
 import { openEventDetail } from './detail.ts';
 import { CAL_SWIPE_AXIS, _neighborData, alignPeriodGhost, periodGhost, periodSpan, stepFromSwipe } from './views/period-swipe.ts';
@@ -200,13 +200,7 @@ export async function render(container: HTMLElement, { user, signal }: { user?: 
   ]);
   toolbarEl.inert = false;
   applyEventFormPreferences(prefsRes.data, documentOptionsRes.data);
-  state.layerHolidays = localStorage.getItem(LAYER_HOLIDAYS_KEY) !== 'false';
-  state.layerSchool   = localStorage.getItem(LAYER_SCHOOL_KEY)   !== 'false';
-  state.layerBirthdays = localStorage.getItem(LAYER_BIRTHDAYS_KEY) !== 'false';
-  state.layerSchedule = localStorage.getItem(LAYER_SCHEDULE_KEY) !== 'false';
-  // Opt-in statt Opt-out (siehe state.layerWaste): AN nur, wenn der Haushalt
-  // die Ebene selbst schon einmal eingeschaltet hat.
-  state.layerWaste     = localStorage.getItem(LAYER_WASTE_KEY)     === 'true';
+  restoreLayers();
   state.wasteVisibleTypeIds = restoreWasteTypeFilter();
   // Gegen 'compact' geprueft (R23 D14): wer nie umgeschaltet hat, sieht Bloecke;
   // wer die Chips bewusst gewaehlt hat, behaelt sie.
