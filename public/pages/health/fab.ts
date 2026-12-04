@@ -172,8 +172,8 @@ function syncCaptureMenu(items) {
 function onCaptureMenuClick(event) {
   const action = event.target.closest?.('[data-action]')?.dataset.action;
   if (!action || readOnly()) return;
-  if (action === 'ov-add-vital') openVitalModal({ onSaved: () => healthHooks.reloadOverview() });
-  else if (action === 'ov-add-activity') openActivityModal(null, { onSaved: () => healthHooks.reloadOverview() });
+  if (action === 'ov-add-vital') openVitalModal({ onSaved: () => healthHooks.reloadOverview!() });
+  else if (action === 'ov-add-activity') openActivityModal(null, { onSaved: () => healthHooks.reloadOverview!() });
   else if (action === 'ov-go-meds') window.yuvomi?.navigate('/health/meds');
   else if (action === 'ov-go-cycle') window.yuvomi?.navigate('/health/cycle');
 }

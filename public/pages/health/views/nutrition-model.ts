@@ -4,6 +4,7 @@
  */
 
 import { defaultVisibility } from '../access.ts';
+import type { NutritionState } from '../types.ts';
 
 // ========================================================
 // NÄHRWERTE-TAB
@@ -13,7 +14,7 @@ import { defaultVisibility } from '../access.ts';
 // docs/DECISIONS.md Abschnitt 8): `summary` kommt fertig vom Server, weil das
 // Dashboard dieselbe Zahl braucht - eine zweite Rechnung hier waere eine
 // zweite Wahrheit, und die Kachel wuerde dem Tab widersprechen.
-export const nutrition = {
+export const nutrition: NutritionState = {
   meId: null,
   personId: null,
   members: [],

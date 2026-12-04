@@ -4,10 +4,11 @@
  */
 
 import { todayKey } from '/shared/date.js';
+import type { VitalsState } from './types.ts';
 
 // Vitalwerte-View-Zustand. Eine einzige Messungs-Liste (alle Typen) je Person;
 // Karten und Chart werden clientseitig daraus abgeleitet.
-export const vitals = {
+export const vitals: VitalsState = {
   meId: null,
   personId: null,
   members: [],

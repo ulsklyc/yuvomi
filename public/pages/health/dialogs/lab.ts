@@ -104,7 +104,7 @@ export function openLabModal(report) {
           }
           closeModal({ force: true, context: modalContext });
           window.yuvomi?.showToast(t('health.labs.saved'), 'success');
-          await reloadAfterSave(() => healthHooks.reloadLabs());
+          await reloadAfterSave(() => healthHooks.reloadLabs!());
           refocusAfterRender();
         } catch (err) {
           console.error('[Health] lab save error:', err);
@@ -136,7 +136,7 @@ export async function deleteLabReport(report) {
     await api.delete(`/health/labs/${report.id}`);
     window.yuvomi?.showToast(t('health.labs.deleted'), 'success');
     if (labs.selectedReportId === report.id) labs.selectedReportId = null;
-    await healthHooks.reloadLabs();
+    await healthHooks.reloadLabs!();
     refocusAfterRender();
   } catch (err) {
     console.error('[Health] lab delete error:', err);
@@ -341,5 +341,5 @@ function wireResultEditor(panel, report, editing = null) {
 function syncLabsAfterResultChange() {
   const names = analyteNames(labs.reports);
   if (!names.includes(labs.trendAnalyte)) labs.trendAnalyte = defaultTrendAnalyte(labs.reports);
-  healthHooks.renderLabsShell();
+  healthHooks.renderLabsShell!();
 }

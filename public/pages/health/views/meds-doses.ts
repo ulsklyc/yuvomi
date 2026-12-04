@@ -287,8 +287,8 @@ export function ensurePrnTicker() {
     // Warte-Zustand stehen, obwohl die Dosis erlaubt ist. Beide Tabs sind
     // gleichzeitig im DOM (nur eines sichtbar) - deshalb kein `else if`, sonst
     // bliebe das jeweils andere auf dem alten Stand stehen.
-    if (meds.root?.isConnected) healthHooks.renderMedsShell();
-    if (overview.root?.isConnected) healthHooks.renderOverviewShell();
+    if (meds.root?.isConnected) healthHooks.renderMedsShell!();
+    if (overview.root?.isConnected) healthHooks.renderOverviewShell!();
   }, 60_000);
 }
 
@@ -389,7 +389,7 @@ export async function handlePrnDose(btn) {
   // Ein blosses `delete` haette den Eintrag geraeumt und den Knopf gesperrt
   // gelassen: bei einem Medikament ohne Mindestabstand bis zum naechsten
   // Seitenaufbau.
-  await healthHooks.reloadMedViews();
+  await healthHooks.reloadMedViews!();
   setDoseBusy(medId, false);
   // Nur nach der Rueckfrage: ohne sie wurde auf diesem Weg kein Dialog
   // geschlossen, und das Nachfassen griffe auf den Merker eines frueheren zurueck
@@ -581,7 +581,7 @@ export function acknowledgeDose(booked, name, action) {
     message: sentence,
     undo: async () => {
       await api.post(`/health/logs/${log.id}/undo`, credit > 0 ? { stock_credit: credit } : {});
-      await reloadAfterSave(() => healthHooks.reloadMedViews());
+      await reloadAfterSave(() => healthHooks.reloadMedViews!());
     },
     onError: (err) => reportError(err, 'health.meds.doseError', healthHooks.reloadMedViews, { fromDialog: false }),
   });
@@ -607,7 +607,7 @@ export async function handleDose(btn, action) {
     acknowledgeDose(booked, medNameOf(medId), action);
     // Beide Tabs, nicht nur dieser: ein Medikament kann Plan UND Bedarf haben,
     // und dann verschiebt auch die geplante Dosis den Countdown drueben.
-    await reloadAfterSave(() => healthHooks.reloadMedViews());
+    await reloadAfterSave(() => healthHooks.reloadMedViews!());
     setDoseBusy(medId, false);
   } catch (err) {
     console.error('[Health] dose error:', err);

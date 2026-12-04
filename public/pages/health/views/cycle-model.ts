@@ -5,6 +5,7 @@
 
 import { todayKey } from '/shared/date.js';
 import { PHASE } from '/shared/health-cycle.js';
+import type { CycleState } from '../types.ts';
 
 // ========================================================
 // ZYKLUS-TAB (Menstruation)
@@ -16,7 +17,7 @@ import { PHASE } from '/shared/health-cycle.js';
 // Fenster) sind rein clientseitig (health-cycle.js). Zyklusdaten sind sensibel →
 // Default-Sichtbarkeit privat; Fremd-Person-Ansicht ist read-only.
 
-export const cycle = {
+export const cycle: CycleState = {
   meId: null,
   personId: null,
   members: [],

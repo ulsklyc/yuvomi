@@ -132,7 +132,7 @@ export function openPeriodModal(period) {
           else { await api.post('/health/cycle/periods', body); cycle.anchor = start; }
           closeModal({ force: true, context: modalContext });
           window.yuvomi?.showToast(t('health.cycle.saved'), 'success');
-          await reloadAfterSave(() => healthHooks.reloadCycle());
+          await reloadAfterSave(() => healthHooks.reloadCycle!());
           refocusAfterRender();
         } catch (err) {
           console.error('[Health] cycle period save error:', err);

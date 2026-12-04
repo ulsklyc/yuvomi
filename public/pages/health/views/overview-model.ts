@@ -4,6 +4,7 @@
  */
 
 import { medicationCountsToday, currentSchedules, scheduledLogs } from '/utils/health-meds.js';
+import type { OverviewState } from '../types.ts';
 
 // ========================================================
 // ÜBERSICHT-TAB
@@ -13,7 +14,7 @@ import { medicationCountsToday, currentSchedules, scheduledLogs } from '/utils/h
 // (Vitalwerte + Medikamente/Einnahmepläne/Logs) und leitet daraus rein
 // clientseitig „Heute fällig", Adherence/Streak, letzte Vitalwerte und die
 // nächsten Erinnerungen ab (bestehende Pure-Functions, keine neue API-Logik).
-export const overview = {
+export const overview: OverviewState = {
   meId: null,
   personId: null,
   members: [],

@@ -78,7 +78,7 @@ export function openCycleImportModal() {
             t('health.cycle.import.resultToast', { imported: data.imported, skipped: data.skipped }),
             'success',
           );
-          await reloadAfterSave(() => healthHooks.reloadCycle());
+          await reloadAfterSave(() => healthHooks.reloadCycle!());
           refocusAfterRender();
         } catch (err) {
           submitBtn.disabled = false;

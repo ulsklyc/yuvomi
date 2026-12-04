@@ -147,7 +147,7 @@ export function openActivityModal(row, opts = {}) {
           }
           closeModal({ force: true, context: modalContext });
           window.yuvomi?.showToast(t('health.activity.saved'), 'success');
-          await reloadAfterSave(() => healthHooks.reloadActivity());
+          await reloadAfterSave(() => healthHooks.reloadActivity!());
           await opts.onSaved?.();
           refocusAfterRender();
         } catch (err) {

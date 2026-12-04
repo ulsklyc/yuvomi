@@ -190,7 +190,7 @@ export function renderMedsShell() {
 export async function reloadMedViews() {
   const jobs = [];
   if (meds.root?.isConnected && meds.loaded) jobs.push(reloadMeds());
-  if (overview.root?.isConnected && overview.loaded) jobs.push(healthHooks.reloadOverview());
+  if (overview.root?.isConnected && overview.loaded) jobs.push(healthHooks.reloadOverview!());
   await Promise.all(jobs);
 }
 

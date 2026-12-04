@@ -175,12 +175,12 @@ function renderVitalSheet(host) {
     btn.addEventListener('click', () => {
       if (vitals.range === btn.dataset.sheetRange) return;
       vitals.range = btn.dataset.sheetRange;
-      healthHooks.renderVitalsShell();
+      healthHooks.renderVitalsShell!();
     }));
   host.querySelectorAll('[data-sheet-step]').forEach((btn) =>
     btn.addEventListener('click', () => {
       stepAnchor(Number(btn.dataset.sheetStep));
-      healthHooks.renderVitalsShell();
+      healthHooks.renderVitalsShell!();
     }));
   if (again) host.querySelector(again)?.focus();
 

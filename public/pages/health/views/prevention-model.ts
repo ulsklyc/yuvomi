@@ -4,6 +4,7 @@
  */
 
 import { api } from '/api.js';
+import type { PreventionState } from '../types.ts';
 
 // ========================================================
 // VORSORGE & IMPFUNGEN-TAB
@@ -14,7 +15,7 @@ import { api } from '/api.js';
 // haushaltsweite Register (nicht personengebunden), `due` die abgeleitete
 // Liste aus GET /prevention/due (dieselbe Rechnung wie der Erinnerungs-Sync,
 // server/services/prevention-due.js - hier nur gelesen, nie zweimal gerechnet).
-export const prevention = {
+export const prevention: PreventionState = {
   meId: null,
   personId: null,
   members: [],

@@ -4,6 +4,7 @@
  */
 
 import { medicationCountsToday, currentSchedules, scheduledLogs } from '/utils/health-meds.js';
+import type { MedsState } from '../types.ts';
 
 // ========================================================
 // MEDIKAMENTE-TAB
@@ -23,7 +24,7 @@ import { medicationCountsToday, currentSchedules, scheduledLogs } from '/utils/h
  */
 export const ADHERENCE_WINDOW_DAYS = 7;
 
-export const meds = {
+export const meds: MedsState = {
   meId: null,
   personId: null,
   members: [],

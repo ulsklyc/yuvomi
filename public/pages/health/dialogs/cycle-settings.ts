@@ -217,7 +217,7 @@ export function openCycleSettingsModal() {
           const count = (data?.periods || 0) + (data?.logs || 0);
           showBulk(false);
           window.yuvomi?.showToast(t('health.cycle.settings.applyToAllDone', { count }), 'success');
-          await reloadAfterSave(() => healthHooks.reloadCycle());
+          await reloadAfterSave(() => healthHooks.reloadCycle!());
         } catch (err) {
           console.error('[Health] cycle bulk visibility error:', err);
           reportError(err, 'health.cycle.saveError', healthHooks.reloadCycle);
@@ -264,7 +264,7 @@ export function openCycleSettingsModal() {
           cycle.settings = (await api.put('/health/cycle/settings', body)).data || body;
           closeModal({ force: true, context: modalContext });
           window.yuvomi?.showToast(t('health.cycle.settings.saved'), 'success');
-          healthHooks.renderCycleShell();
+          healthHooks.renderCycleShell!();
         } catch (err) {
           console.error('[Health] cycle settings save error:', err);
           submitBtn.disabled = false;

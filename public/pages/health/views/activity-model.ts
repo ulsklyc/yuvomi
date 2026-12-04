@@ -7,6 +7,7 @@ import { t } from '/i18n.js';
 import { esc } from '/utils/html.js';
 import { todayKey } from '/shared/date.js';
 import { ACTIVITY_TYPES } from '/utils/health-activity.js';
+import type { ActivityState } from '../types.ts';
 
 // ========================================================
 // AKTIVITÄT-TAB
@@ -15,7 +16,7 @@ import { ACTIVITY_TYPES } from '/utils/health-activity.js';
 // Aktivität-View-Zustand. Je Person eine Trainingseinheiten-Liste; die
 // Wochenübersicht (Summen + Balken-Chart) und das Log werden clientseitig aus
 // weekSummary/activityTotals über den gewählten Wochen-Anker abgeleitet.
-export const activity = {
+export const activity: ActivityState = {
   meId: null,
   personId: null,
   members: [],

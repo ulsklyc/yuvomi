@@ -150,10 +150,10 @@ export function watchPhoneQuery() {
   healthState._phoneQuery.addEventListener?.('change', () => {
     if (vitals.root?.isConnected && vitals.loaded && !vitals.error) renderCards();
     // Die Uebersicht ordnet ihre Karten je Breite anders (overviewGridMarkup).
-    if (overview.root?.isConnected && overview.loaded && !overview.error) healthHooks.renderOverviewShell();
+    if (overview.root?.isConnected && overview.loaded && !overview.error) healthHooks.renderOverviewShell!();
     // Das Aktivitaets-Diagramm rechnet je Breite auf einer anderen Flaeche
     // (activityChartGeometry) - sonst bliebe nach dem Drehen die alte stehen.
-    if (activity.root?.isConnected && activity.loaded && !activity.error) healthHooks.renderActivityShell();
+    if (activity.root?.isConnected && activity.loaded && !activity.error) healthHooks.renderActivityShell!();
     syncHoists();
   });
 }

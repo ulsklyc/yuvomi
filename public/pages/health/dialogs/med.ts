@@ -177,7 +177,7 @@ export function openMedModal(med) {
           else await api.post('/health/medications', { ...body, schedules: draft, ...ownerField(meds.personId, meds.meId) });
           closeModal({ force: true, context: modalContext });
           window.yuvomi?.showToast(t('health.meds.saved'), 'success');
-          await reloadAfterSave(() => healthHooks.reloadMedViews());
+          await reloadAfterSave(() => healthHooks.reloadMedViews!());
           refocusAfterRender();
         } catch (err) {
           console.error('[Health] med save error:', err);
@@ -227,7 +227,7 @@ export async function deleteMed(med) {
   try {
     await api.delete(`/health/medications/${med.id}`);
     window.yuvomi?.showToast(t('health.meds.deleted'), 'success');
-    await healthHooks.reloadMedViews();
+    await healthHooks.reloadMedViews!();
     refocusAfterRender();
   } catch (err) {
     console.error('[Health] med delete error:', err);

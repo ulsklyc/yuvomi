@@ -105,7 +105,7 @@ export function openMedLogModal(logId) {
           await api.patch(`/health/logs/${entry.id}`, body);
           closeModal({ force: true, context: modalContext });
           window.yuvomi?.showToast(t('health.meds.log.saved'), 'success');
-          await reloadAfterSave(() => healthHooks.reloadMedViews());
+          await reloadAfterSave(() => healthHooks.reloadMedViews!());
           refocusAfterRender();
         } catch (err) {
           console.error('[Health] med log save error:', err);

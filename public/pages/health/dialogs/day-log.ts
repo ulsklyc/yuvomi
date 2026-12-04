@@ -298,7 +298,7 @@ export function openDayLogModal(dateKey) {
           await api.post('/health/cycle/logs', body);
           closeModal({ force: true, context: modalContext });
           window.yuvomi?.showToast(t('health.cycle.saved'), 'success');
-          await reloadAfterSave(() => healthHooks.reloadCycle());
+          await reloadAfterSave(() => healthHooks.reloadCycle!());
           refocusAfterRender();
         } catch (err) {
           console.error('[Health] cycle log save error:', err);

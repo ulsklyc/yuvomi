@@ -46,7 +46,7 @@ async function keepDialogForMissingType(err, select, syncName) {
     console.error('[Health] prevention types reload error:', loadErr);
     prevention.types = prevention.types.filter((type) => type.id !== chosen);
   }
-  await healthHooks.reloadPrevention();
+  await healthHooks.reloadPrevention!();
   select.replaceChildren();
   select.insertAdjacentHTML('beforeend', preventionTypeSelectMarkup(null));
   select.value = '';
@@ -208,7 +208,7 @@ export function openPreventionModal(row) {
           }
           closeModal({ force: true, context: modalContext });
           window.yuvomi?.showToast(t('health.prevention.saved'), 'success');
-          await reloadAfterSave(() => healthHooks.reloadPrevention());
+          await reloadAfterSave(() => healthHooks.reloadPrevention!());
           refocusAfterRender();
         } catch (err) {
           console.error('[Health] prevention save error:', err);
@@ -284,12 +284,12 @@ async function deletePreventionRecord(row) {
   if (idx === -1) return;
   const [removed] = prevention.records.splice(idx, 1);
   markPendingDelete('prevention', row.id);
-  healthHooks.renderPreventionShell();
+  healthHooks.renderPreventionShell!();
   scheduleUndoableDelete({
     commit: ({ keepalive } = {}) => commitPendingDelete('prevention', row.id,
       () => api.delete(`/health/prevention/records/${row.id}`, { keepalive })),
     restore: (err) => restoreOrReload(err, 'health.prevention.saveError', healthHooks.reloadPrevention,
-      () => { pendingDeletes.prevention.delete(row.id); prevention.records.splice(idx, 0, removed); healthHooks.renderPreventionShell(); }),
+      () => { pendingDeletes.prevention.delete(row.id); prevention.records.splice(idx, 0, removed); healthHooks.renderPreventionShell!(); }),
     message: t('health.prevention.deleted'),
   });
 }

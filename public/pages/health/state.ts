@@ -4,7 +4,9 @@
  * Part of the health page; the entry and the order of the parts: health/index.ts.
  */
 
-export const healthState = {
+import type { HealthHooks, HealthPageState } from './types.ts';
+
+export const healthState: HealthPageState = {
   _container: null,
 
   // Sichtbarkeit des Zyklus-Tabs. Zwei Schalter greifen ineinander: der Haushalt
@@ -148,7 +150,7 @@ export const healthState = {
 };
 
 /** Functions of a higher part that a lower part calls; index.ts installs them. */
-export const healthHooks = {
+export const healthHooks: HealthHooks = {
   reloadVitals: null,
   reloadVitalsAfterSave: null,
   deleteVitalWithUndo: null,

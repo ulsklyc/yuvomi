@@ -107,7 +107,7 @@ export function openNutritionTargetModal() {
           await api.put('/health/nutrition/targets', { ...values, ...ownerField(nutrition.personId, nutrition.meId) });
           closeModal({ force: true, context: modalContext });
           window.yuvomi?.showToast(t('health.nutrition.targetSaved'), 'success');
-          await reloadAfterSave(() => healthHooks.reloadNutrition());
+          await reloadAfterSave(() => healthHooks.reloadNutrition!());
           refocusAfterRender();
         } catch (err) {
           console.error('[Health] nutrition target save error:', err);
@@ -223,7 +223,7 @@ export function openNutritionModal(row) {
           }
           closeModal({ force: true, context: modalContext });
           window.yuvomi?.showToast(t('health.nutrition.saved'), 'success');
-          await reloadAfterSave(() => healthHooks.reloadNutrition());
+          await reloadAfterSave(() => healthHooks.reloadNutrition!());
           refocusAfterRender();
         } catch (err) {
           console.error('[Health] nutrition save error:', err);
@@ -262,7 +262,7 @@ async function deleteNutritionEntry(row) {
   if (idx === -1) return;
   const [removed] = nutrition.entries.splice(idx, 1);
   markPendingDelete('nutrition', row.id);
-  healthHooks.renderNutritionShell();
+  healthHooks.renderNutritionShell!();
   scheduleUndoableDelete({
     // DIE BILANZ OBEN KOMMT VOM SERVER und weiss von einer nur lokal
     // entfernten Zeile nichts. Erst nach dem wirklich gefahrenen Loeschen
@@ -272,10 +272,10 @@ async function deleteNutritionEntry(row) {
     // mehr neu zu zeichnen.
     commit: async ({ keepalive } = {}) => {
       await commitPendingDelete('nutrition', row.id, () => api.delete(`/health/nutrition/entries/${row.id}`, { keepalive }));
-      if (!keepalive) await healthHooks.reloadNutrition();
+      if (!keepalive) await healthHooks.reloadNutrition!();
     },
     restore: (err) => restoreOrReload(err, 'health.nutrition.saveError', healthHooks.reloadNutrition,
-      () => { pendingDeletes.nutrition.delete(row.id); nutrition.entries.splice(idx, 0, removed); healthHooks.renderNutritionShell(); }),
+      () => { pendingDeletes.nutrition.delete(row.id); nutrition.entries.splice(idx, 0, removed); healthHooks.renderNutritionShell!(); }),
     message: t('health.nutrition.deleted'),
   });
 }

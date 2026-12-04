@@ -6,6 +6,7 @@
 import { t } from '/i18n.js';
 import { esc } from '/utils/html.js';
 import { LAB_FLAGS } from '/utils/health-labs.js';
+import type { LabsState } from '../types.ts';
 
 // ========================================================
 // LABORWERTE-TAB
@@ -14,7 +15,7 @@ import { LAB_FLAGS } from '/utils/health-labs.js';
 // Laborwerte-View-Zustand. Je Person die Befund-Liste (jeweils inkl. results[]);
 // Kennzahlen (Analyten-Anzahl/Auffälligkeiten) und der Analyt-Trend werden
 // clientseitig aus summarizeReport/analyteTrend abgeleitet.
-export const labs = {
+export const labs: LabsState = {
   meId: null,
   personId: null,
   members: [],
