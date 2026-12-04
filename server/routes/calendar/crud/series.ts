@@ -173,7 +173,7 @@ export function registerSeriesRoutes(router: any) {
     if (!event) return sendEventGone(res);
     if (refuseForeignEvent(req, res, event)) return;
     if (rejectLinkedOccurrenceResource(res, event, req)) return;
-    const queued = queueEventDeletion(event);
+    const queued = queueEventDeletion(db.get(), event);
 
     // Die Erinnerungen abzuraeumen ist seit Migration v217 Sache eines
     // AFTER-DELETE-Triggers auf `calendar_events` - dieser Block hier ist

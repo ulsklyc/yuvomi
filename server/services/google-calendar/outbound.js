@@ -47,9 +47,12 @@ export function googleCalendarIdForEvent(conn, event) {
   return currentGoogleCalendarId(conn, event) || event.target_google_calendar_id || null;
 }
 
-/** Anzahl offener Google-Tombstones. */
-export function pendingDeletionCount() {
-  return outbound.pendingDeletionCount('google');
+/**
+ * Anzahl offener Google-Tombstones.
+ * @param {Connection} conn
+ */
+export function pendingDeletionCount(conn) {
+  return outbound.pendingDeletionCount(conn, 'google');
 }
 
 /**
@@ -63,13 +66,14 @@ function googleRefusal(stop) {
 
 /**
  * Arbeitet die vorgemerkten Löschungen bei Google ab.
+ * @param {Connection} conn
  * @param {import('googleapis').calendar_v3.Calendar} calendar
  * @param {{stop?: object}} [scope] Stoppsignal des Durchgangs
  *   (`createRefusalStop`, #2136); Löschen und Ändern teilen sich eines.
  * @returns {Promise<number>} erledigte Tombstones
  */
-export async function processPendingDeletions(calendar, { stop = outbound.createRefusalStop() } = {}) {
-  const rows = outbound.pendingDeletions('google');
+export async function processPendingDeletions(conn, calendar, { stop = outbound.createRefusalStop() } = {}) {
+  const rows = outbound.pendingDeletions(conn, 'google');
   if (rows.length === 0) return 0;
 
   let done = 0;
@@ -82,14 +86,14 @@ export async function processPendingDeletions(calendar, { stop = outbound.create
         calendarId: row.calendar_external_id,
         eventId:    row.event_external_id,
       });
-      outbound.dropDeletion(row.id);
+      outbound.dropDeletion(conn, row.id);
       done++;
     } catch (err) {
       passOnRefusal(err);
       // 404/410 zählen als erledigt (bei Google bereits weg), eine kontoweite
       // Absage wartet, alles andere wandert in den Retry bis zum gemeinsamen
       // Versuchslimit.
-      if (outbound.handleDeletionError(err, row, 'Google', googleRefusal(stop))
+      if (outbound.handleDeletionError(conn, err, row, 'Google', googleRefusal(stop))
           && outbound.classifyOutboundError(err) === 'settled') {
         done++;
       }
@@ -110,8 +114,9 @@ function pendingUploadCount(conn) {
   `).get().c;
 }
 
-export function pendingUpdateCount() {
-  return outbound.pendingUpdateCount('google');
+/** @param {Connection} conn */
+export function pendingUpdateCount(conn) {
+  return outbound.pendingUpdateCount(conn, 'google');
 }
 
 /**
@@ -124,11 +129,11 @@ export function pendingUpdateCount() {
  * @returns {Promise<number>} erfolgreich gepushte Events
  */
 export async function processPendingUpdates(conn, calendar, colorMap = {}, metaCache = new Map(), { stop = outbound.createRefusalStop() } = {}) {
-  const events = outbound.pendingUpdates('google');
+  const events = outbound.pendingUpdates(conn, 'google');
   if (events.length === 0) return 0;
 
-  const clear     = outbound.clearOutbound;
-  const clearMove = outbound.clearOutboundMove;
+  const clear     = (/** @type {number} */ id) => outbound.clearOutbound(conn, id);
+  const clearMove = (/** @type {number} */ id, /** @type {string|undefined} */ handled = undefined) => outbound.clearOutboundMove(conn, id, handled);
   // Nach dem Umzug zeigt die Zeile auf den Zielkalender. Ohne das ginge ein
   // späteres Löschen an den alten Kalender und liefe dort ins Leere, während der
   // Termin in Google stehen bliebe. Die Vormerkung dieses Umzugs fällt gleich mit,
@@ -144,7 +149,7 @@ export async function processPendingUpdates(conn, calendar, colorMap = {}, metaC
   `);
 
   const handleError = (err, event, what, giveUp) =>
-    outbound.handleUpdateError(err, event, what, 'Google', giveUp, googleRefusal(stop));
+    outbound.handleUpdateError(conn, err, event, what, 'Google', giveUp, googleRefusal(stop));
 
   // Ein gescheiterter Metadaten-Abruf ist kein Kalender ohne Schreibrecht:
   // calendarList.get scheitert auch an Netz, Token-Refresh oder Ratenlimit. Eine
@@ -157,7 +162,7 @@ export async function processPendingUpdates(conn, calendar, colorMap = {}, metaC
   const waitsForMeta = (now, calendarId) => {
     const err = metaFailure(metaCache, calendarId);
     if (!err || outbound.googleFailureAction(err, now.outbound_attempts) !== 'retry') return false;
-    outbound.failOutbound(now.id);
+    outbound.failOutbound(conn, now.id);
     log.warn(`Calendar metadata for ${calendarId} is unavailable, outbound work for event ${now.id} stays queued (attempt ${now.outbound_attempts + 1}):`, err.message);
     return true;
   };
@@ -192,7 +197,7 @@ export async function processPendingUpdates(conn, calendar, colorMap = {}, metaC
     const meta = await loadCalendarMeta(conn, calendar, calendarId, metaCache);
     if (!meta && refusedForAccount(calendarId, event.id)) continue;
     if (!isWritableRole(meta?.role ?? null)) {
-      const now = outbound.reloadEvent(event.id);
+      const now = outbound.reloadEvent(conn, event.id);
       if (!now) continue; // parallel gelöscht - der Tombstone-Pfad übernimmt
       if (!meta && waitsForMeta(now, calendarId)) continue;
       log.warn(`Calendar ${calendarId} has no writable role (role=${meta?.role ?? null}), skipping outbound work for event ${event.id}.`);
@@ -210,7 +215,7 @@ export async function processPendingUpdates(conn, calendar, colorMap = {}, metaC
       const destMeta = await loadCalendarMeta(conn, calendar, moveTo, metaCache);
       if (!destMeta && refusedForAccount(moveTo, event.id)) continue;
       if (!isWritableRole(destMeta?.role ?? null)) {
-        const now = outbound.reloadEvent(event.id);
+        const now = outbound.reloadEvent(conn, event.id);
         if (!now) continue; // parallel gelöscht - der Tombstone-Pfad übernimmt
         // Während des Abrufs anders gewählt: das Urteil über dieses Ziel betrifft
         // den neuen Umzug nicht, über ihn entscheidet der nächste Lauf.
@@ -226,7 +231,7 @@ export async function processPendingUpdates(conn, calendar, colorMap = {}, metaC
         // `moveTo` stammt aus der Auswahl; seitdem lagen die Metadaten-Abrufe von
         // Quelle und Ziel. Nennt der Termin jetzt ein anderes Ziel oder keins mehr,
         // geht in diesem Lauf nichts hinaus, der nächste entscheidet (#2944).
-        const now = outbound.reloadEvent(event.id);
+        const now = outbound.reloadEvent(conn, event.id);
         if (!now || now.outbound_move_to !== moveTo) continue;
         try {
           const moved = await calendar.events.move({
@@ -248,7 +253,7 @@ export async function processPendingUpdates(conn, calendar, colorMap = {}, metaC
           // Geurteilt wird am nachgeladenen Stand: eine Bearbeitung während des
           // Aufrufs hat den Zähler zurückgesetzt, und ein inzwischen anders
           // gewähltes Ziel ist ein neuer Umzug, der mit diesem nicht fallen darf.
-          const now = outbound.reloadEvent(event.id);
+          const now = outbound.reloadEvent(conn, event.id);
           if (now?.outbound_move_to === moveTo) handleError(err, now, 'move', clearMove);
           // Ohne Urteil über den Termin hält eine kontoweite Absage den
           // Durchgang trotzdem an (#2136).
@@ -269,14 +274,14 @@ export async function processPendingUpdates(conn, calendar, colorMap = {}, metaC
     // der ältere Stand raus. Auch ob überhaupt gepatcht wird, entscheidet dieser
     // Stand: eine Bearbeitung während des Umzugs geht so noch im Zielkalender
     // hinaus, statt auf den nächsten Lauf zu warten.
-    const fresh = outbound.reloadEvent(event.id);
+    const fresh = outbound.reloadEvent(conn, event.id);
     if (!fresh) continue; // parallel gelöscht - der Tombstone-Pfad übernimmt
 
     // Das Ziel, auf dem der Umzug beruhte, steht in der Auswahl: `fresh` kommt erst
     // nach events.move und kennt einen Zielwechsel währenddessen schon.
     if (!fresh.outbound_dirty) {
       if (movedTo) {
-        outbound.settleOutbound(fresh, movedTo, event);
+        outbound.settleOutbound(conn, fresh, movedTo, event);
         done++;
       }
       continue;
@@ -287,7 +292,7 @@ export async function processPendingUpdates(conn, calendar, colorMap = {}, metaC
       await calendar.events.patch({ calendarId, eventId, requestBody: gEvent });
       // Während des Patches Eingetroffenes bleibt vorgemerkt. Der Schnappschuss
       // (#1956) geht im selben Schreibvorgang.
-      outbound.settleOutbound(fresh, movedTo, event, { snapshot });
+      outbound.settleOutbound(conn, fresh, movedTo, event, { snapshot });
       done++;
     } catch (err) {
       passOnRefusal(err);
@@ -314,8 +319,8 @@ async function runFlushOutbound(conn, createCalendar) {
   const idle = { deleted: 0, updated: 0 };
   if (!isConnected(conn) || isReadonly(conn) || needsReauth(conn)) return idle;
 
-  const hasDeletions = pendingDeletionCount() > 0;
-  const hasUpdates   = pendingUpdateCount() > 0;
+  const hasDeletions = pendingDeletionCount(conn) > 0;
+  const hasUpdates   = pendingUpdateCount(conn) > 0;
   const hasUploads   = pendingUploadCount(conn) > 0;
   if (!hasDeletions && !hasUpdates && !hasUploads) return idle;
 
@@ -336,7 +341,7 @@ async function runFlushWith(conn, createCalendar, hasDeletions, hasUpdates, hasU
   // Ein Stoppsignal für Löschen und Ändern (#2136).
   const stop = outbound.createRefusalStop();
   const metaCache = new Map();
-  const deleted = hasDeletions ? await processPendingDeletions(calendar, { stop }) : 0;
+  const deleted = hasDeletions ? await processPendingDeletions(conn, calendar, { stop }) : 0;
   const colorMap = (hasUpdates || hasUploads) && !stop.blocks() ? await fetchEventColorMap(calendar) : {};
   const updated = hasUpdates && !stop.blocks()
     ? await processPendingUpdates(conn, calendar, colorMap, metaCache, { stop })
@@ -404,7 +409,7 @@ export async function uploadLocalEvents(conn, calendar, calendarIds, eventColorM
       // hinaus, und der nächste Inbound überschriebe sie mit dem alten Stand.
       // Verglichen wird wie bei CalDAV und Apple (`bookEventUpload`) über die
       // gespiegelten Felder; zwischen Nachlesen und Schreiben liegt kein await.
-      const now    = outbound.reloadEvent(event.id);
+      const now    = outbound.reloadEvent(conn, event.id);
       const edited = now && outbound.mirroredFieldsChanged(event, now) ? 1 : 0;
       const booked = conn.prepare(`
         UPDATE calendar_events
@@ -416,7 +421,7 @@ export async function uploadLocalEvents(conn, calendar, calendarIds, eventColorM
         WHERE id = ? AND external_source = 'local' AND target_google_calendar_id = ?
       `).run(created.data.id, calRefId, edited, edited, snapshot, event.id, targetId).changes > 0;
       if (!booked) {
-        outbound.queueDeletion({ source: 'google', calendarExternalId: targetId, eventExternalId: created.data.id });
+        outbound.queueDeletion(conn, { source: 'google', calendarExternalId: targetId, eventExternalId: created.data.id });
         log.info(`Event ${event.id} stopped waiting for its upload to ${targetId} while it was in flight, queued the deletion of the created entry.`);
       }
     } catch (err) {

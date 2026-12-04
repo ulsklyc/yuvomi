@@ -313,23 +313,23 @@ test('der Upload merkt sich, dass die hinausgeschickte Farbe unsere ist (#899)',
   const upload = (/** @type {string} */ uid) => ({ uid, objectUrl: `${calendarUrl}${uid}.ics`, calRefId: null });
 
   const apple = local('Apple mit Farbe', '#8156C0');
-  assert.equal(outbound.markEventUploaded(apple, { source: 'apple', ...upload('a1') }), true);
+  assert.equal(outbound.markEventUploaded(db, apple, { source: 'apple', ...upload('a1') }), true);
   assert.deepEqual(row(apple), { external_source: 'apple', caldav_account_id: null, color_modified: 1 });
 
   const caldav = local('CalDAV mit Farbe', '#34A853');
-  assert.equal(outbound.markEventUploaded(caldav, { source: 'caldav', accountId: account, ...upload('c1') }), true);
+  assert.equal(outbound.markEventUploaded(db, caldav, { source: 'caldav', accountId: account, ...upload('c1') }), true);
   assert.deepEqual(row(caldav), { external_source: 'caldav', caldav_account_id: account, color_modified: 1 });
 
   // Ohne eigene Farbe geht keine hinaus: das Flag bleibt, wie es war.
   const plain = local('Ohne Farbe', null);
-  assert.equal(outbound.markEventUploaded(plain, { source: 'apple', ...upload('a2') }), true);
+  assert.equal(outbound.markEventUploaded(db, plain, { source: 'apple', ...upload('a2') }), true);
   assert.equal(row(plain).color_modified, 0);
 
   // bookEventUpload reicht die Quelle durch und kommt bei markEventUploaded an.
   for (const [source, title] of [['apple', 'Gebucht Apple'], ['caldav', 'Gebucht CalDAV']]) {
     const id = local(title, '#007AFF', source === 'caldav' ? calendarUrl : null);
     const sent = db.prepare('SELECT * FROM calendar_events WHERE id = ?').get(id);
-    const booked = outbound.bookEventUpload(sent, {
+    const booked = outbound.bookEventUpload(db, sent, {
       source, ...upload(`b-${source}`), calendarUrl, accountId: source === 'caldav' ? account : null,
     });
     assert.equal(booked, 'mirrored', source);

@@ -134,8 +134,8 @@ for (const c of CASES) {
     assert.equal(`DTSTART${fields.DTSTART.params}:${fields.DTSTART.value}`, DTSTART);
     assert.equal(`DTEND${fields.DTEND.params}:${fields.DTEND.value}`, DTEND);
     for (const [label, ics] of [
-      ['CalDAV-Neuanlage', caldav.buildCalDAVICS(rowFor(c), c.household)],
-      ['iCloud-Neuanlage', apple.buildICS(rowFor(c), c.household)],
+      ['CalDAV-Neuanlage', caldav.buildCalDAVICS(db, rowFor(c), c.household)],
+      ['iCloud-Neuanlage', apple.buildICS(db, rowFor(c), c.household)],
     ]) {
       assert.deepEqual(timeLines(ics), [DTSTART, DTEND], label);
       assert.match(String(ics), new RegExp(`TZID:${LA}`), `${label}: VTIMEZONE fehlt`);
@@ -206,7 +206,7 @@ test(`TZ=${process.env.TZ}: PUT aus dem Formular schreibt Haushaltsziffern neben
   // Nur der Titel hat sich geaendert: keine Marke (#1935) ...
   assert.equal(Number(row.series_authored), 0);
   // ... und ohne Ausrichtung kein Sende-Schnappschuss (#1956).
-  assert.equal(icsSnapshot(row, caldav.buildCalDAVICS(row, BERLIN), 'uid-1993', BERLIN), null);
+  assert.equal(icsSnapshot(row, caldav.buildCalDAVICS(db, row, BERLIN), 'uid-1993', BERLIN), null);
 
   const list = await (await fetch(`${baseUrl}/?from=2035-09-25&to=2035-10-20`)).json();
   const starts = list.data.filter((e) => Number(e.id) === id).map((e) => e.start_datetime);
@@ -302,8 +302,8 @@ test(`TZ=${process.env.TZ}: ein eingelesener EINZELtermin mit tzid geht in deren
   const { DTSTART, DTEND } = icsFieldsForEvent(single, BERLIN).fields;
   assert.deepEqual(DTSTART, { value: '20351001T233000', params: `;TZID=${LA}` });
   assert.deepEqual(DTEND, { value: '20351001T234500', params: `;TZID=${LA}` });
-  assert.deepEqual(timeLines(caldav.buildCalDAVICS(single, BERLIN)), [`DTSTART;TZID=${LA}:20351001T233000`, `DTEND;TZID=${LA}:20351001T234500`]);
-  assert.deepEqual(timeLines(apple.buildICS(single, BERLIN)), [`DTSTART;TZID=${LA}:20351001T233000`, `DTEND;TZID=${LA}:20351001T234500`]);
+  assert.deepEqual(timeLines(caldav.buildCalDAVICS(db, single, BERLIN)), [`DTSTART;TZID=${LA}:20351001T233000`, `DTEND;TZID=${LA}:20351001T234500`]);
+  assert.deepEqual(timeLines(apple.buildICS(db, single, BERLIN)), [`DTSTART;TZID=${LA}:20351001T233000`, `DTEND;TZID=${LA}:20351001T234500`]);
 });
 
 test(`TZ=${process.env.TZ}: eine EXDATE des Anbieters trifft das Vorkommen, das sie meint`, () => {

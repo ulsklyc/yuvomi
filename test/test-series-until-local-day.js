@@ -161,8 +161,8 @@ function providerDays(event, zone) {
   const out = {};
   out.google = googleDays(google.localEventToGoogle(db, event, {}, zone));
   const viaIcs = (ics) => icsDays(lineOf(ics, 'DTSTART'), lineOf(ics, 'RRULE'));
-  out.caldavCreate = viaIcs(caldav.buildCalDAVICS(event, zone));
-  out.icloudCreate = viaIcs(apple.buildICS(event, zone));
+  out.caldavCreate = viaIcs(caldav.buildCalDAVICS(db, event, zone));
+  out.icloudCreate = viaIcs(apple.buildICS(db, event, zone));
   const fields = icsFieldsForEvent(event, zone).fields;
   out.caldavUpdate = icsDays(`DTSTART${fields.DTSTART.params}:${fields.DTSTART.value}`, fields.RRULE);
   out.feed = viaIcs(feed.buildVEvent(event, '20350101T000000Z', false, zone).join('\r\n'));
@@ -232,10 +232,10 @@ test('die Faelle aus dem Ticket: das Formular schreibt kein UTC-Tagesende mehr',
   assert.equal(rule, 'FREQ=DAILY;UNTIL=20351010');
   setHousehold('Europe/Berlin');
   const berlin = { title: 'B', all_day: 0, tzid: null, start_datetime: '2035-10-01T00:30', end_datetime: '2035-10-01T00:59', recurrence_rule: rule };
-  assert.equal(lineOf(caldav.buildCalDAVICS(berlin, 'Europe/Berlin'), 'RRULE'), 'RRULE:FREQ=DAILY;UNTIL=20351010T215959Z');
+  assert.equal(lineOf(caldav.buildCalDAVICS(db, berlin, 'Europe/Berlin'), 'RRULE'), 'RRULE:FREQ=DAILY;UNTIL=20351010T215959Z');
   setHousehold('America/Los_Angeles');
-  const la = /** @type {Parameters<typeof apple.buildICS>[0]} */ (/** @type {unknown} */ ({ ...berlin, start_datetime: '2035-10-01T23:30', end_datetime: '2035-10-01T23:45' }));
-  assert.equal(lineOf(apple.buildICS(la, /** @type {null | undefined} */ (/** @type {unknown} */ ('America/Los_Angeles'))), 'RRULE'), 'RRULE:FREQ=DAILY;UNTIL=20351011T065959Z');
+  const la = /** @type {Parameters<typeof apple.buildICS>[1]} */ (/** @type {unknown} */ ({ ...berlin, start_datetime: '2035-10-01T23:30', end_datetime: '2035-10-01T23:45' }));
+  assert.equal(lineOf(apple.buildICS(db, la, /** @type {null | undefined} */ (/** @type {unknown} */ ('America/Los_Angeles'))), 'RRULE'), 'RRULE:FREQ=DAILY;UNTIL=20351011T065959Z');
 });
 
 test('eine eingelesene Regel ohne reines Datum geht Wort fuer Wort hinaus (#756)', () => {
@@ -244,7 +244,7 @@ test('eine eingelesene Regel ohne reines Datum geht Wort fuer Wort hinaus (#756)
     const event = { title: 'X', all_day: 0, tzid: 'Europe/Berlin', start_datetime: '2035-10-01T08:00:00Z', end_datetime: '2035-10-01T09:00:00Z', recurrence_rule: rule };
     assert.equal(icsFieldsForEvent(event, 'Europe/Berlin').fields.RRULE, rule);
     const bare = rule.replace(/^RRULE:/, '');
-    assert.equal(lineOf(caldav.buildCalDAVICS(event, 'Europe/Berlin'), 'RRULE'), `RRULE:${bare}`);
+    assert.equal(lineOf(caldav.buildCalDAVICS(db, event, 'Europe/Berlin'), 'RRULE'), `RRULE:${bare}`);
   }
 });
 

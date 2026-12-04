@@ -1177,6 +1177,7 @@ function registerEventUpdateRoute(router: any) {
       // anstehenden Umzug, und ohne ihn filterte die Seite den Termin bis zum
       // nächsten Laden weiter als Teil des alten Kalenders (#1064).
       const pending = markEventOutbound(
+        db.get(),
         rowBeforeWrite ?? event,
         db.get().prepare('SELECT * FROM calendar_events WHERE id = ?').get(id),
       );

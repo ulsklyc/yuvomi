@@ -78,7 +78,7 @@ async function runSync(conn, createCalendar) {
   if (!isReadonly(conn)) {
     // Ein Stoppsignal für Löschen und Ändern (#2136).
     const stop = outbound.createRefusalStop();
-    const removed = await processPendingDeletions(calendar, { stop });
+    const removed = await processPendingDeletions(conn, calendar, { stop });
     if (removed) log.info(`${removed} pending deletion(s) applied at Google.`);
     const pushed = await processPendingUpdates(conn, calendar, eventColorMap, metaCache, { stop });
     if (pushed) log.info(`${pushed} local change(s) pushed to Google.`);
