@@ -5,9 +5,8 @@
 // --------------------------------------------------------
 
 import { createLogger } from '../../logger.js';
-import * as db from '../../db.js';
 import * as outbound from '../calendar-outbound/index.js';
-import { runSerialized } from '../../utils/sync-lock.js';
+import { runSerializedDb } from '../../utils/sync-lock.js';
 import { outboundTimeZone, buildGoogleRequest } from './fields.js';
 import {
   isReadonly, isWritableRole, isConnected, needsReauth, passOnRefusal,
@@ -15,6 +14,8 @@ import {
   ensureAccessToken, loadCalendarMeta, metaFailure, enabledCalendarIds, authorizedCalendar,
   fetchEventColorMap,
 } from './client.js';
+
+/** @typedef {ReturnType<typeof import('../../db.js').get>} Connection */
 
 const log = createLogger('Google');
 
@@ -27,10 +28,11 @@ const log = createLogger('Google');
 /**
  * Kalender, in dem das Event bei Google tatsächlich liegt - aufgelöst über
  * calendar_ref_id, das Inbound wie Outbound-Push setzen. null, wenn unbekannt.
+ * @param {Connection} conn
  */
-export function currentGoogleCalendarId(event) {
+export function currentGoogleCalendarId(conn, event) {
   if (!event.calendar_ref_id) return null;
-  const row = db.get().prepare(
+  const row = conn.prepare(
     `SELECT external_id FROM external_calendars WHERE id = ? AND source = 'google'`
   ).get(event.calendar_ref_id);
   return row?.external_id || null;
@@ -39,9 +41,10 @@ export function currentGoogleCalendarId(event) {
 /**
  * Google-Kalender-ID für ausgehende Operationen: der tatsächliche Kalender,
  * ersatzweise das gewählte Outbound-Ziel (Altzeilen ohne calendar_ref_id).
+ * @param {Connection} conn
  */
-export function googleCalendarIdForEvent(event) {
-  return currentGoogleCalendarId(event) || event.target_google_calendar_id || null;
+export function googleCalendarIdForEvent(conn, event) {
+  return currentGoogleCalendarId(conn, event) || event.target_google_calendar_id || null;
 }
 
 /** Anzahl offener Google-Tombstones. */
@@ -96,9 +99,12 @@ export async function processPendingDeletions(calendar, { stop = outbound.create
 }
 
 /** Anzahl der Events, die auf einen Push oder Umzug zu Google warten. */
-/** Lokale Termine mit Google-Ziel, die auf ihren Upload warten (#2565). */
-function pendingUploadCount() {
-  return db.get().prepare(`
+/**
+ * Lokale Termine mit Google-Ziel, die auf ihren Upload warten (#2565).
+ * @param {Connection} conn
+ */
+function pendingUploadCount(conn) {
+  return conn.prepare(`
     SELECT COUNT(*) AS c FROM calendar_events
     WHERE external_source = 'local' AND target_google_calendar_id IS NOT NULL
   `).get().c;
@@ -110,13 +116,14 @@ export function pendingUpdateCount() {
 
 /**
  * Schiebt lokal bearbeitete, bereits gespiegelte Events zu Google.
+ * @param {Connection} conn
  * @param {import('googleapis').calendar_v3.Calendar} calendar
  * @param {Record<string,string>} colorMap
  * @param {Map} metaCache
  * @param {{stop?: object}} [scope] Stoppsignal des Durchgangs (#2136)
  * @returns {Promise<number>} erfolgreich gepushte Events
  */
-export async function processPendingUpdates(calendar, colorMap = {}, metaCache = new Map(), { stop = outbound.createRefusalStop() } = {}) {
+export async function processPendingUpdates(conn, calendar, colorMap = {}, metaCache = new Map(), { stop = outbound.createRefusalStop() } = {}) {
   const events = outbound.pendingUpdates('google');
   if (events.length === 0) return 0;
 
@@ -129,7 +136,7 @@ export async function processPendingUpdates(calendar, colorMap = {}, metaCache =
   // settleOutbound). Bliebe die erledigte bis nach dem Patch liegen, räumte sie
   // bei einem scheiternden Patch erst der nächste Lauf per clearOutboundMove ab -
   // und der setzt dabei den Fehlversuchszähler des Patches zurück.
-  const applyMove = db.get().prepare(`
+  const applyMove = conn.prepare(`
     UPDATE calendar_events
     SET calendar_ref_id = ?, external_calendar_id = ?,
         outbound_move_to = CASE WHEN outbound_move_to = ? THEN NULL ELSE outbound_move_to END
@@ -174,7 +181,7 @@ export async function processPendingUpdates(calendar, colorMap = {}, metaCache =
     // weiter unten beendet ihren Termin mit `continue`, deshalb genügt die
     // Probe hier vor der ersten Anfrage des nächsten.
     if (stop.blocks()) continue;
-    let calendarId = googleCalendarIdForEvent(event);
+    let calendarId = googleCalendarIdForEvent(conn, event);
     let eventId    = event.external_calendar_id;
     if (!calendarId) {
       log.warn(`No Google calendar known for event ${event.id}, outbound work skipped.`);
@@ -182,7 +189,7 @@ export async function processPendingUpdates(calendar, colorMap = {}, metaCache =
       continue;
     }
 
-    const meta = await loadCalendarMeta(calendar, calendarId, metaCache);
+    const meta = await loadCalendarMeta(conn, calendar, calendarId, metaCache);
     if (!meta && refusedForAccount(calendarId, event.id)) continue;
     if (!isWritableRole(meta?.role ?? null)) {
       const now = outbound.reloadEvent(event.id);
@@ -200,7 +207,7 @@ export async function processPendingUpdates(calendar, colorMap = {}, metaCache =
     // ── Umzug in einen anderen Kalender (events.move) ────────────────────────
     const moveTo = event.outbound_move_to;
     if (moveTo && moveTo !== calendarId) {
-      const destMeta = await loadCalendarMeta(calendar, moveTo, metaCache);
+      const destMeta = await loadCalendarMeta(conn, calendar, moveTo, metaCache);
       if (!destMeta && refusedForAccount(moveTo, event.id)) continue;
       if (!isWritableRole(destMeta?.role ?? null)) {
         const now = outbound.reloadEvent(event.id);
@@ -276,7 +283,7 @@ export async function processPendingUpdates(calendar, colorMap = {}, metaCache =
     }
 
     try {
-      const { body: gEvent, snapshot } = buildGoogleRequest(fresh, colorMap, outboundTimeZone(activeMeta?.timeZone));
+      const { body: gEvent, snapshot } = buildGoogleRequest(conn, fresh, colorMap, outboundTimeZone(conn, activeMeta?.timeZone));
       await calendar.events.patch({ calendarId, eventId, requestBody: gEvent });
       // Während des Patches Eingetroffenes bleibt vorgemerkt. Der Schnappschuss
       // (#1956) geht im selben Schreibvorgang.
@@ -299,21 +306,22 @@ export async function processPendingUpdates(calendar, colorMap = {}, metaCache =
  * @returns {Promise<{deleted:number,updated:number}>}
  */
 export async function flushOutbound({ createCalendar = authorizedCalendar } = {}) {
-  return runSerialized('google', 'flush', () => runFlushOutbound(createCalendar));
+  return runSerializedDb('google', 'flush', (conn) => runFlushOutbound(conn, createCalendar));
 }
 
-async function runFlushOutbound(createCalendar) {
+/** @param {Connection} conn */
+async function runFlushOutbound(conn, createCalendar) {
   const idle = { deleted: 0, updated: 0 };
-  if (!isConnected() || isReadonly() || needsReauth()) return idle;
+  if (!isConnected(conn) || isReadonly(conn) || needsReauth(conn)) return idle;
 
   const hasDeletions = pendingDeletionCount() > 0;
   const hasUpdates   = pendingUpdateCount() > 0;
-  const hasUploads   = pendingUploadCount() > 0;
+  const hasUploads   = pendingUploadCount(conn) > 0;
   if (!hasDeletions && !hasUpdates && !hasUploads) return idle;
 
   try {
-    return await withReauthGuard((track) =>
-      runFlushWith(() => track(createCalendar()), hasDeletions, hasUpdates, hasUploads));
+    return await withReauthGuard(conn, (track) =>
+      runFlushWith(conn, () => track(createCalendar(conn)), hasDeletions, hasUpdates, hasUploads));
   } catch (err) {
     if (!(err instanceof GoogleConnectionReplacedError)) throw err;
     logSuperseded('Outbound pass');
@@ -321,8 +329,9 @@ async function runFlushOutbound(createCalendar) {
   }
 }
 
-async function runFlushWith(createCalendar, hasDeletions, hasUpdates, hasUploads = false) {
-  const { calendar } = bindToConnection(createCalendar());
+/** @param {Connection} conn */
+async function runFlushWith(conn, createCalendar, hasDeletions, hasUpdates, hasUploads = false) {
+  const { calendar } = bindToConnection(conn, createCalendar());
   await ensureAccessToken(calendar);
   // Ein Stoppsignal für Löschen und Ändern (#2136).
   const stop = outbound.createRefusalStop();
@@ -330,12 +339,12 @@ async function runFlushWith(createCalendar, hasDeletions, hasUpdates, hasUploads
   const deleted = hasDeletions ? await processPendingDeletions(calendar, { stop }) : 0;
   const colorMap = (hasUpdates || hasUploads) && !stop.blocks() ? await fetchEventColorMap(calendar) : {};
   const updated = hasUpdates && !stop.blocks()
-    ? await processPendingUpdates(calendar, colorMap, metaCache, { stop })
+    ? await processPendingUpdates(conn, calendar, colorMap, metaCache, { stop })
     : 0;
   // Neu angelegte Termine (#2565), mit derselben Schleife wie im Lauf. Nach
   // einer kontoweiten Absage geht auch hier nichts mehr hinaus.
   if (hasUploads && !stop.blocks()) {
-    await uploadLocalEvents(calendar, enabledCalendarIds(), colorMap, metaCache);
+    await uploadLocalEvents(conn, calendar, enabledCalendarIds(conn), colorMap, metaCache);
   }
   return { deleted, updated };
 }
@@ -346,10 +355,11 @@ async function runFlushWith(createCalendar, hasDeletions, hasUpdates, hasUploads
  * neu angelegter Termin kam erst mit dem nächsten Intervall an, obwohl die Doku
  * den Versuch beim Speichern zusagt. Der Aufrufer prüft vorher den
  * Nur-Lesen-Modus.
+ * @param {Connection} conn
  * @returns {Promise<object[]>} die Kandidaten, die die Schleife vorfand
  */
-export async function uploadLocalEvents(calendar, calendarIds, eventColorMap, metaCache) {
-  const localEvents = db.get().prepare(`
+export async function uploadLocalEvents(conn, calendar, calendarIds, eventColorMap, metaCache) {
+  const localEvents = conn.prepare(`
     SELECT * FROM calendar_events
     WHERE external_source = 'local' AND target_google_calendar_id IS NOT NULL
   `).all();
@@ -362,14 +372,14 @@ export async function uploadLocalEvents(calendar, calendarIds, eventColorMap, me
       continue;
     }
     // Metadaten-Abruf fehlgeschlagen (meta === null) zählt als nicht schreibbar.
-    const meta = await loadCalendarMeta(calendar, targetId, metaCache);
+    const meta = await loadCalendarMeta(conn, calendar, targetId, metaCache);
     const role = meta?.role ?? null;
     if (!isWritableRole(role)) {
       log.warn(`Target calendar ${targetId} has no writable role (role=${role}), skipping event ${event.id}.`);
       continue;
     }
     try {
-      const { body: gEvent, snapshot } = buildGoogleRequest(event, eventColorMap, outboundTimeZone(meta?.timeZone));
+      const { body: gEvent, snapshot } = buildGoogleRequest(conn, event, eventColorMap, outboundTimeZone(conn, meta?.timeZone));
       const created = await calendar.events.insert({ calendarId: targetId, requestBody: gEvent });
       // refId aus den Metadaten: trägt Name und Farbe des Kalenders statt der
       // rohen ID als Notnamen.
@@ -396,7 +406,7 @@ export async function uploadLocalEvents(calendar, calendarIds, eventColorMap, me
       // gespiegelten Felder; zwischen Nachlesen und Schreiben liegt kein await.
       const now    = outbound.reloadEvent(event.id);
       const edited = now && outbound.mirroredFieldsChanged(event, now) ? 1 : 0;
-      const booked = db.get().prepare(`
+      const booked = conn.prepare(`
         UPDATE calendar_events
         SET external_calendar_id = ?, external_source = 'google', local_calendar_id = NULL, calendar_ref_id = ?,
             color_modified = CASE WHEN color IS NOT NULL THEN 1 ELSE color_modified END,

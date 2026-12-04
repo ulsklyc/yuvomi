@@ -5,7 +5,6 @@
 // --------------------------------------------------------
 
 import { createLogger } from '../../logger.js';
-import * as db from '../../db.js';
 import { withTx } from '../../db/tx.ts';
 import * as outbound from '../calendar-outbound/index.js';
 import { authoredAfterInbound } from '../outbound-dtstart.js';
@@ -14,7 +13,7 @@ import {
   assignNewOverride, calendarDefaultAssignees, reassignDefaultOnCalendarMove,
 } from '../sync-assignment.js';
 import { withSyncOutcome } from '../sync-outcome.js';
-import { runSerialized } from '../../utils/sync-lock.js';
+import { runSerializedDb } from '../../utils/sync-lock.js';
 import { followInboundStartChange } from '../calendar-occurrence-overrides.js';
 import { recurrenceRuleOf, exdatesOf, originalStartDate, inboundFields } from './fields.js';
 import {
@@ -24,6 +23,8 @@ import {
   authorizedCalendar, fetchEventColorMap,
 } from './client.js';
 import { processPendingDeletions, processPendingUpdates, uploadLocalEvents } from './outbound.js';
+
+/** @typedef {ReturnType<typeof import('../../db.js').get>} Connection */
 
 const log = createLogger('Google');
 
@@ -43,10 +44,10 @@ export async function sync({ createCalendar = authorizedCalendar } = {}) {
   // "neu verbinden". Der Scheduler ruft gar nicht erst (#2019). Geprüft wird
   // in der Sperre: ein Lauf, der davor wartete, kann die Ablehnung gerade
   // festgehalten haben.
-  return runSerialized('google', 'sync', async () => {
-    if (needsReauth()) throw new GoogleReauthRequiredError();
+  return runSerializedDb('google', 'sync', async (conn) => {
+    if (needsReauth(conn)) throw new GoogleReauthRequiredError();
     try {
-      return await withSyncOutcome(db.get(), 'google', () => withReauthGuard((track) => runSync(() => track(createCalendar()))));
+      return await withSyncOutcome(conn, 'google', () => withReauthGuard(conn, (track) => runSync(conn, () => track(createCalendar(conn)))));
     } catch (err) {
       // Abgelöst (#2035): kein Fehler der neuen Verbindung, ihr nächster Lauf holt nach.
       if (!(err instanceof GoogleConnectionReplacedError)) throw err;
@@ -56,14 +57,15 @@ export async function sync({ createCalendar = authorizedCalendar } = {}) {
   });
 }
 
-async function runSync(createCalendar) {
-  const { calendar, assertCurrent } = bindToConnection(createCalendar());
+/** @param {Connection} conn */
+async function runSync(conn, createCalendar) {
+  const { calendar, assertCurrent } = bindToConnection(conn, createCalendar());
   await ensureAccessToken(calendar);
 
   // Event-Farbpalette (colorId → Hex) einmalig für den ganzen Sync laden.
   const eventColorMap = await fetchEventColorMap(calendar);
 
-  const calendarIds = enabledCalendarIds();
+  const calendarIds = enabledCalendarIds(conn);
   // Kalender-Metadaten (Rolle, Zeitzone, Name, Farbe), memoisiert über alle Phasen.
   const metaCache = new Map();
 
@@ -73,12 +75,12 @@ async function runSync(createCalendar) {
   // wieder auftaucht und eine lokale Bearbeitung Google erreicht, bevor der
   // Inbound den alten Google-Stand über sie schreiben könnte.
   // --------------------------------------------------------
-  if (!isReadonly()) {
+  if (!isReadonly(conn)) {
     // Ein Stoppsignal für Löschen und Ändern (#2136).
     const stop = outbound.createRefusalStop();
     const removed = await processPendingDeletions(calendar, { stop });
     if (removed) log.info(`${removed} pending deletion(s) applied at Google.`);
-    const pushed = await processPendingUpdates(calendar, eventColorMap, metaCache, { stop });
+    const pushed = await processPendingUpdates(conn, calendar, eventColorMap, metaCache, { stop });
     if (pushed) log.info(`${pushed} local change(s) pushed to Google.`);
   }
 
@@ -86,11 +88,11 @@ async function runSync(createCalendar) {
   // Inbound: jeder aktivierte Kalender mit eigenem syncToken
   // --------------------------------------------------------
   for (const calendarId of calendarIds) {
-    const meta     = await loadCalendarMeta(calendar, calendarId, metaCache);
+    const meta     = await loadCalendarMeta(conn, calendar, calendarId, metaCache);
     const calRefId = meta?.refId ?? null;
     const calColor = meta?.color ?? GOOGLE_COLOR;
 
-    let syncToken    = getSyncToken(calendarId);
+    let syncToken    = getSyncToken(conn, calendarId);
     let pageToken    = undefined;
     let newSyncToken = null;
 
@@ -117,29 +119,29 @@ async function runSync(createCalendar) {
       } catch (err) {
         if (err.code === 410) {
           log.warn(`syncToken invalid (${calendarId}) - full resync.`);
-          recordSyncToken(calendarId, null);
+          recordSyncToken(conn, calendarId, null);
           syncToken = null;
           continue;
         }
         throw err;
       }
 
-      upsertGoogleEvents(response.data.items || [], calRefId, calColor, eventColorMap,
+      upsertGoogleEvents(conn, response.data.items || [], calRefId, calColor, eventColorMap,
         { fullResync: !syncToken, calTimeZone: meta?.timeZone ?? null });
       pageToken    = response.data.nextPageToken;
       newSyncToken = response.data.nextSyncToken || newSyncToken;
     } while (pageToken);
 
-    if (newSyncToken) recordSyncToken(calendarId, newSyncToken);
+    if (newSyncToken) recordSyncToken(conn, calendarId, newSyncToken);
   }
 
   // --------------------------------------------------------
   // Outbound: nur lokale Events mit explizitem Google-Ziel
   // --------------------------------------------------------
-  if (isReadonly()) {
+  if (isReadonly(conn)) {
     log.debug('Read-only mode – outbound sync skipped.');
   } else {
-    const localEvents = await uploadLocalEvents(calendar, calendarIds, eventColorMap, metaCache);
+    const localEvents = await uploadLocalEvents(conn, calendar, calendarIds, eventColorMap, metaCache);
     // Ohne Kandidaten hat der Outbound nichts getan - das gehört nicht in jeden
     // Scheduler-Tick des Standard-Logs.
     const outboundSummary = `Sync completed - ${localEvents.length} candidate local → Google.`;
@@ -148,10 +150,11 @@ async function runSync(createCalendar) {
   }
 
   assertCurrent();
-  cfgSet('google_last_sync', new Date().toISOString());
+  cfgSet(conn, 'google_last_sync', new Date().toISOString());
 }
 
-export function upsertGoogleEvents(items, calRefId = null, calColor = GOOGLE_COLOR, colorMap = {}, { fullResync = false, calTimeZone = null } = {}) {
+/** @param {Connection} conn */
+export function upsertGoogleEvents(conn, items, calRefId = null, calColor = GOOGLE_COLOR, colorMap = {}, { fullResync = false, calTimeZone = null } = {}) {
   // Auf den meldenden Kalender eingegrenzt: wird ein Event in Google von Kalender
   // A nach B verschoben, meldet A es als 'cancelled', während B es als aktiv
   // liefert - bei beiden dieselbe Event-ID. Ein ID-only-DELETE löscht dann je
@@ -160,29 +163,29 @@ export function upsertGoogleEvents(items, calRefId = null, calColor = GOOGLE_COL
   // Ohne bekannten calRefId (Metadaten nicht abrufbar) und für Altzeilen ohne
   // calendar_ref_id bleibt es beim ID-only-Verhalten - sonst kämen echte
   // Löschungen dort nicht mehr an.
-  const del = db.get().prepare(`
+  const del = conn.prepare(`
     DELETE FROM calendar_events
     WHERE external_calendar_id = ? AND external_source = 'google'
       AND (? IS NULL OR calendar_ref_id IS NULL OR calendar_ref_id = ?)
   `);
 
   // Standard-Personen dieses Kalenders (#459, #1897) - einmal auflösen.
-  const defaultAssignees = calendarDefaultAssignees(db.get(), calRefId);
+  const defaultAssignees = calendarDefaultAssignees(conn, calRefId);
 
   // Ein Event mit offenem Tombstone ist lokal bereits gelöscht und wartet nur
   // noch auf die Löschung bei Google. Solange darf der Inbound es nicht wieder
   // anlegen - sonst kehrt es bei jedem Full-Resync zurück (#593).
-  const pendingDeletion = db.get().prepare(
+  const pendingDeletion = conn.prepare(
     `SELECT 1 FROM calendar_pending_deletions WHERE source = 'google' AND event_external_id = ?`
   );
 
-  const dropRow = db.get().prepare('DELETE FROM calendar_events WHERE id = ?');
+  const dropRow = conn.prepare('DELETE FROM calendar_events WHERE id = ?');
   // Ausgenommene Vorkommen einer Serie (#489). Additiv: eine vom Nutzer lokal
   // gesetzte Ausnahme wird dabei nicht entfernt.
-  const insException = db.get().prepare(
+  const insException = conn.prepare(
     'INSERT OR IGNORE INTO calendar_event_exceptions (event_id, exception_date) VALUES (?, ?)'
   );
-  const findLocal = db.get().prepare(
+  const findLocal = conn.prepare(
     `SELECT id, start_datetime FROM calendar_events WHERE external_calendar_id = ? AND external_source = 'google'`
   );
 
@@ -192,11 +195,11 @@ export function upsertGoogleEvents(items, calRefId = null, calColor = GOOGLE_COL
   // durch, importiert aber nichts. CalDAV und Apple hatten denselben Fehler,
   // Google wurde damals nicht nachgezogen. Einmal auflösen statt je Event - die
   // Zeile ist über den ganzen Lauf konstant.
-  const ownerRow  = db.get().prepare('SELECT id FROM users ORDER BY id ASC LIMIT 1').get();
+  const ownerRow  = conn.prepare('SELECT id FROM users ORDER BY id ASC LIMIT 1').get();
   const createdBy = ownerRow ? ownerRow.id : null;
   if (createdBy === null) log.warn('No user in database - new events are not imported.');
 
-  const insertOrUpdate = (item) => withTx(db.get(), () => {
+  const insertOrUpdate = (item) => withTx(conn, () => {
     // Löschung aus diesem Kalender - eine Zeile, die inzwischen zu einem anderen
     // Kalender gehört, ist davon nicht gemeint.
     if (item.status === 'cancelled') {
@@ -244,7 +247,7 @@ export function upsertGoogleEvents(items, calRefId = null, calColor = GOOGLE_COL
     // eigene Farbe folgerichtig keine colorId zurück.
     const evColor = (item.colorId && colorMap[item.colorId]) || null;
 
-    const existing = db.get().prepare(`
+    const existing = conn.prepare(`
       SELECT id, outbound_dirty, calendar_ref_id, start_datetime, end_datetime, all_day, recurrence_rule, tzid,
              series_authored, outbound_snapshot
       FROM calendar_events WHERE external_calendar_id = ? AND external_source = ?
@@ -294,7 +297,7 @@ export function upsertGoogleEvents(items, calRefId = null, calColor = GOOGLE_COL
       const values = [
         title, description, startDt, endDt, allDay ? 1 : 0, location, rrule, tzid, evColor, calRefId, authored,
       ];
-      db.get().prepare(`
+      conn.prepare(`
         UPDATE calendar_events
         SET title = ?, description = ?, start_datetime = ?, end_datetime = ?,
             all_day = ?, location = ?, recurrence_rule = ?, tzid = ?,
@@ -315,10 +318,10 @@ export function upsertGoogleEvents(items, calRefId = null, calColor = GOOGLE_COL
               )
       `).run(...values, existing.id, ...values);
       // In Google verschoben (#1377): die Erinnerungen ziehen mit.
-      followInboundStartChange(db.get(), existing.id, existing.start_datetime, startDt);
+      followInboundStartChange(conn, existing.id, existing.start_datetime, startDt);
       // Von einem Kalender in einen anderen verschoben (#1270): die unangetastete
       // Standard-Zuweisung zieht mit um.
-      reassignDefaultOnCalendarMove(db.get(), existing.id, {
+      reassignDefaultOnCalendarMove(conn, existing.id, {
         fromCalRefId: existing.calendar_ref_id,
         toCalRefId: calRefId,
         toDefaultUserIds: defaultAssignees,
@@ -328,7 +331,7 @@ export function upsertGoogleEvents(items, calRefId = null, calColor = GOOGLE_COL
       // darüber - Aktualisierung und Löschung - kommen ohne ihn aus und laufen
       // weiter; gewarnt wurde einmal beim Auflösen, nicht je Event.
       if (createdBy === null) return;
-      const inserted = db.get().prepare(`
+      const inserted = conn.prepare(`
         INSERT INTO calendar_events
           (title, description, start_datetime, end_datetime, all_day,
            location, color, external_calendar_id, external_source, recurrence_rule, tzid, calendar_ref_id, created_by)
@@ -337,7 +340,7 @@ export function upsertGoogleEvents(items, calRefId = null, calColor = GOOGLE_COL
       // Ein geaendertes Einzelvorkommen erbt die Zuweisung seiner Serie (#2202),
       // sonst gilt die Standard-Person des Kalenders.
       const series = item.recurringEventId ? findLocal.get(item.recurringEventId) : null;
-      assignNewOverride(db.get(), Number(inserted.lastInsertRowid), series?.id ?? null, defaultAssignees);
+      assignNewOverride(conn, Number(inserted.lastInsertRowid), series?.id ?? null, defaultAssignees);
     }
 
     // EXDATEs, die Google an der Serie selbst führt, als Ausnahmen ablegen.
@@ -372,7 +375,7 @@ export function upsertGoogleEvents(items, calRefId = null, calColor = GOOGLE_COL
     for (const item of ordered) {
       if (item.recurringEventId || !recurrenceRuleOf(item)) continue;
       try {
-        retireLegacyInstances(item.id, seen);
+        retireLegacyInstances(conn, item.id, seen);
       } catch (err) {
         log.error(`Could not retire legacy instances of ${item.id}:`, err.message);
       }
@@ -388,14 +391,15 @@ export function upsertGoogleEvents(items, calRefId = null, calColor = GOOGLE_COL
  * eigener Farbe oder Zuweisung werden dagegen zu eigenständigen lokalen
  * Terminen und ihr Datum aus der Serie ausgenommen: so bleibt die Arbeit des
  * Nutzers erhalten, ohne dass der Termin doppelt erscheint.
+ * @param {Connection} conn
  */
-function retireLegacyInstances(masterExternalId, seen) {
-  const master = db.get().prepare(
+function retireLegacyInstances(conn, masterExternalId, seen) {
+  const master = conn.prepare(
     `SELECT id FROM calendar_events WHERE external_calendar_id = ? AND external_source = 'google'`
   ).get(masterExternalId);
   if (!master) return;
 
-  const legacy = db.get().prepare(`
+  const legacy = conn.prepare(`
     SELECT e.id, e.external_calendar_id, e.start_datetime, e.user_modified,
            (SELECT COUNT(*) FROM event_assignments ea WHERE ea.event_id = e.id) AS assignments
     FROM calendar_events e
@@ -404,13 +408,13 @@ function retireLegacyInstances(masterExternalId, seen) {
       AND e.id <> ?
   `).all(`${masterExternalId.replace(/([%_\\])/g, '\\$1')}\\_%`, master.id);
 
-  const drop     = db.get().prepare('DELETE FROM calendar_events WHERE id = ?');
-  const detach   = db.get().prepare(`
+  const drop     = conn.prepare('DELETE FROM calendar_events WHERE id = ?');
+  const detach   = conn.prepare(`
     UPDATE calendar_events
     SET external_source = 'local', external_calendar_id = NULL, recurrence_rule = NULL
     WHERE id = ?
   `);
-  const insException = db.get().prepare(
+  const insException = conn.prepare(
     'INSERT OR IGNORE INTO calendar_event_exceptions (event_id, exception_date) VALUES (?, ?)'
   );
 

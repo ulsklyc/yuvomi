@@ -46,11 +46,12 @@ function soleAssignee(ids) {
  * `defaultAssigneeUserId` traegt fuer Aufrufer der Altform die Person nur, wenn
  * es genau eine ist: ein aelterer Client liest es als "der Kalender genau dieser
  * Person", und ein gemeinsamer Kalender ist das fuer keine von beiden.
+ * @param {ReturnType<typeof db.get>} conn
  * @returns {Promise<Array<{id: string, summary: string, defaultAssigneeUserIds: number[], defaultAssigneeUserId: number|null}>>}
  */
-async function listGoogleTargets() {
-  if (!googleCalendar.getStatus().connected) return [];
-  const calendars = await googleCalendar.listCalendars();
+async function listGoogleTargets(conn) {
+  if (!googleCalendar.getStatus(conn).connected) return [];
+  const calendars = await googleCalendar.listCalendars(conn);
   return calendars
     .filter((cal) => cal.enabled && cal.writable)
     .map((cal) => ({
@@ -138,8 +139,9 @@ router.get('/sync-targets', refuseWhileRestoring, validateRequest(), async (req,
   if (!mayWriteModule(req, 'calendar')) {
     return res.status(403).json({ error: 'Write access to the calendar is required.', code: 403, reason: 'cross_module_access' });
   }
+  const conn = db.get();
   const [google, caldav] = await Promise.all([
-    listGoogleTargets().catch((err) => {
+    listGoogleTargets(conn).catch((err) => {
       log.warn('Sync targets: Google list failed:', err);
       return [];
     }),
@@ -150,7 +152,7 @@ router.get('/sync-targets', refuseWhileRestoring, validateRequest(), async (req,
   ]);
   let outlook = [];
   try {
-    outlook = listOutlookTargets(db.get());
+    outlook = listOutlookTargets(conn);
   } catch (err) {
     log.warn('Sync targets: Outlook list failed:', err);
   }
