@@ -1016,7 +1016,7 @@ test('adoptOwnEventUpload: nur lokal, nur wenn der Aufrufer das Warten bestätig
   };
   const before = snapshot('calendar_events', id);
   const refused = (why, change) => {
-    assert.equal(outbound.adoptOwnEventUpload({ ...good, ...change }), false, why);
+    assert.equal(outbound.adoptOwnEventUpload(db, { ...good, ...change }), false, why);
     assert.deepEqual(snapshot('calendar_events', id), before, `${why} - und der Termin wurde trotzdem angefasst`);
   };
 
@@ -1034,12 +1034,12 @@ test('adoptOwnEventUpload: nur lokal, nur wenn der Aufrufer das Warten bestätig
   // bekommt die Zeile nicht.
   db.prepare("UPDATE calendar_events SET external_source = 'caldav', external_calendar_id = 'theirs@test' WHERE id = ?").run(id);
   const mirrored = snapshot('calendar_events', id);
-  assert.equal(outbound.adoptOwnEventUpload(good), false, 'ein gespiegelter Termin wurde übernommen');
+  assert.equal(outbound.adoptOwnEventUpload(db, good), false, 'ein gespiegelter Termin wurde übernommen');
   assert.deepEqual(snapshot('calendar_events', id), mirrored);
 
   db.prepare("UPDATE calendar_events SET external_source = 'local', external_calendar_id = NULL WHERE id = ?").run(id);
   asked.length = 0;
-  assert.equal(outbound.adoptOwnEventUpload(good), true, 'der wartende Termin wurde nicht übernommen');
+  assert.equal(outbound.adoptOwnEventUpload(db, good), true, 'der wartende Termin wurde nicht übernommen');
   assert.deepEqual(asked, [id], 'gefragt wurde nicht nach der Zeile aus der UID');
   const now = snapshot('calendar_events', id);
   assert.equal(now.external_source, 'caldav');
@@ -1105,7 +1105,7 @@ test('Umzug: ohne Kalenderliste wartet er - auch wenn der Aufrufer keine mitgibt
 
   // Der Sofortversuch, dem beim Auswählen der Arbeit noch kein Umzug vorlag
   // (needsCalendars = false) - er ist während eines await dazugekommen.
-  const pending = outbound.pendingUpdates('caldav').map((e) => ({ ...e, __calendarUrl: url }));
+  const pending = outbound.pendingUpdates(db, 'caldav').map((e) => ({ ...e, __calendarUrl: url }));
   await caldavOutbound.flushAccount(client, 'caldav', { deletions: [], updates: pending, needsCalendars: false });
   assert.equal(moveTo(), dest, 'ein dazwischen vorgemerkter Umzug wurde verworfen');
   assert.equal(dav.seen('PUT').length, 0);
@@ -1706,16 +1706,16 @@ for (const via of ['Buchung', 'Übernahme']) {
     const objectUrl = `${url}${uid}.ics`;
 
     // Wie nach dem Zielwechsel während des Uploads über das erste Konto.
-    assert.equal(outbound.queueDeletion({
+    assert.equal(outbound.queueDeletion(db, {
       source: 'caldav', calendarExternalId: url, eventExternalId: uid, objectUrl, accountId,
     }), true);
     setEventTarget(id, second, noSlash);
     const what = { source: 'caldav', uid, objectUrl, calRefId: way.refId, calendarUrl: noSlash, accountId: second };
     if (via === 'Buchung') {
       const sent = db.prepare('SELECT * FROM calendar_events WHERE id = ?').get(id);
-      assert.equal(outbound.bookEventUpload(sent, { ...what, adopted: true }), 'mirrored');
+      assert.equal(outbound.bookEventUpload(db, sent, { ...what, adopted: true }), 'mirrored');
     } else {
-      assert.equal(outbound.adoptOwnEventUpload({ ...what, isWaitingHere: () => true }), true);
+      assert.equal(outbound.adoptOwnEventUpload(db, { ...what, isWaitingHere: () => true }), true);
     }
     assert.equal(db.prepare('SELECT caldav_account_id FROM calendar_events WHERE id = ?').get(id).caldav_account_id, second);
     assert.deepEqual(eventTombstones(), [], 'der Auftrag des ersten Kontos wartet weiter auf das übernommene Objekt');
@@ -1782,7 +1782,7 @@ const moduleOf = (way) => (way.kind === 'item' ? 'shopping' : 'tasks');
 function deleteLikeTheRoute(way, id) {
   const victim = db.prepare(`SELECT * FROM ${way.table} WHERE id = ?`).get(id);
   const queued = way.kind === 'event'
-    ? outbound.queueEventDeletion(victim)
+    ? outbound.queueEventDeletion(db, victim)
     : todoOutbound.queueTodoDeletion(moduleOf(way), victim);
   db.prepare(`DELETE FROM ${way.table} WHERE id = ?`).run(id);
   return queued;
@@ -2540,7 +2540,7 @@ test('adoptOwnEventUpload: die Übernahme bucht - die Notiz des Uploads fällt m
     VALUES ('caldav', ?, 'event', ?, ?, ?, ?)
   `).run(accountId, id, url, uid, `${url}${uid}.ics`);
 
-  assert.equal(outbound.adoptOwnEventUpload({
+  assert.equal(outbound.adoptOwnEventUpload(db, {
     source: 'caldav', uid, objectUrl: `${url}${uid}.ics`, calendarUrl: url, calRefId: way.refId,
     accountId, isWaitingHere: () => true,
   }), true, 'der Fall ist nicht nachgestellt: nicht übernommen');
@@ -2717,11 +2717,11 @@ test('Übernahme ohne Notiztabelle: gebucht wird trotzdem, ohne Fehler', async (
   const uid = ownUid('event', id, db);
   db.exec('ALTER TABLE caldav_upload_attempts RENAME TO caldav_upload_attempts_away');
   try {
-    assert.equal(outbound.adoptOwnEventUpload({
+    assert.equal(outbound.adoptOwnEventUpload(db, {
       source: 'caldav', uid, objectUrl: `${url}${uid}.ics`, calendarUrl: url, calRefId: way.refId,
       accountId, isWaitingHere: () => true,
     }), true);
-    assert.equal(await outbound.releaseLeftoverUploads(null, { source: 'caldav', accountId }), 0);
+    assert.equal(await outbound.releaseLeftoverUploads(db, null, { source: 'caldav', accountId }), 0);
     assert.equal(await todoOutbound.releaseLeftoverTodoUploads(null, accountId), 0);
   } finally {
     db.exec('ALTER TABLE caldav_upload_attempts_away RENAME TO caldav_upload_attempts');

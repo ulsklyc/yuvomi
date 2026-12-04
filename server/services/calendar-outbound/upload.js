@@ -5,7 +5,6 @@
 // --------------------------------------------------------
 
 import { createLogger } from '../../logger.js';
-import * as db from '../../db.js';
 import { ownUid, ownUploadRowId, parseOwnUid, findObjectWithUid } from '../../utils/own-uid.js';
 import { collectionUrlOf } from '../../utils/caldav-client.js';
 import {
@@ -24,9 +23,10 @@ const log = createLogger('CalendarOutbound');
  * UID, unter der diese Installation einen hier angelegten Termin hochlädt.
  * Schon gespiegelte Termine behalten `oikos-<id>@oikos.local`; das Muster und
  * seine Begründung stehen in `server/utils/own-uid.js`.
+ * @param {import('./queue.js').Connection} conn
  */
-export function eventUidFor(eventId) {
-  return ownUid('event', eventId, db.get());
+export function eventUidFor(conn, eventId) {
+  return ownUid('event', eventId, conn);
 }
 
 /**
@@ -89,9 +89,10 @@ export async function uploadNewEvent(client, calendar, uid, ics, { source, event
  * `moveTo`: der Kalender, in den der Termin von hier aus weiterziehen soll
  * (#1881, siehe `bookEventUpload`). Im selben Schreibvorgang vorgemerkt.
  *
+ * @param {import('./queue.js').Connection} conn
  * @returns {boolean} true, wenn die Zeile umgeschrieben wurde
  */
-export function markEventUploaded(eventId, { source, uid, objectUrl, calRefId, adopted = false, onlyIfLocal = false, accountId = null, moveTo = null, snapshot }) {
+export function markEventUploaded(conn, eventId, { source, uid, objectUrl, calRefId, adopted = false, onlyIfLocal = false, accountId = null, moveTo = null, snapshot }) {
   // Ein CalDAV-Upload macht die Zeile zum Termin DIESES Kontos (#1860). Die
   // Spalte steht nur im CalDAV-Statement: Apple kennt kein Konto und lässt sie
   // unberührt.
@@ -100,7 +101,7 @@ export function markEventUploaded(eventId, { source, uid, objectUrl, calRefId, a
     log.error(`markEventUploaded('caldav') was called without an account for event ${eventId}. This is a bug in the caller; the row stays local.`);
     return false;
   }
-  return db.get().prepare(`
+  return conn.prepare(`
     UPDATE calendar_events
     SET external_source = ?, external_calendar_id = ?, local_calendar_id = NULL,
         external_object_url = ?, calendar_ref_id = ?,${forCaldav ? '\n        caldav_account_id = ?,' : ''}
@@ -174,6 +175,7 @@ export function markEventUploaded(eventId, { source, uid, objectUrl, calRefId, a
  * Objekt wurde nichts entschieden, das tut `releaseLeftoverUploads` am Stand
  * der Zeile.
  *
+ * @param {import('./queue.js').Connection} conn
  * @param {object} sent  die Zeile, aus der die Anfrage gebaut wurde
  * @param {object} what  wie `markEventUploaded`, dazu `calendarUrl`
  * @param {(row: object) => boolean} [what.wantsUploadHere]  wartet die Zeile
@@ -183,11 +185,11 @@ export function markEventUploaded(eventId, { source, uid, objectUrl, calRefId, a
  *   dessen Antwort nie ankam). Ohne sie entscheidet allein das Ziel.
  * @returns {'mirrored'|'deleted'|'released'|'unchanged'}
  */
-export function bookEventUpload(sent, { source, uid, objectUrl, calRefId, calendarUrl, adopted = false, accountId = null, wantsUploadHere = null, snapshot }) {
+export function bookEventUpload(conn, sent, { source, uid, objectUrl, calRefId, calendarUrl, adopted = false, accountId = null, wantsUploadHere = null, snapshot }) {
   const booked = () => settleUploadAttempt({ source, accountId, kind: 'event', rowId: sent.id, collectionUrl: calendarUrl });
-  const now = reloadEvent(sent.id);
+  const now = reloadEvent(conn, sent.id);
   if (!now) {
-    queueDeletion({ source, calendarExternalId: calendarUrl, eventExternalId: uid, objectUrl, accountId });
+    queueDeletion(conn, { source, calendarExternalId: calendarUrl, eventExternalId: uid, objectUrl, accountId });
     booked();
     log.info(`Event ${sent.id} was deleted while its upload was in flight, queued the deletion of ${uid}.`);
     return 'deleted';
@@ -196,7 +198,7 @@ export function bookEventUpload(sent, { source, uid, objectUrl, calRefId, calend
 
   const wanted = uploadTargetNow(now, { source, calendarUrl, accountId, wantsUploadHere });
   if (wanted.released) {
-    queueDeletion({ source, calendarExternalId: calendarUrl, eventExternalId: uid, objectUrl, accountId });
+    queueDeletion(conn, { source, calendarExternalId: calendarUrl, eventExternalId: uid, objectUrl, accountId });
     booked();
     log.info(`Event ${sent.id} stopped waiting for this upload while it was in flight (its target or its calendar was changed), queued the deletion of ${uid} in ${calendarUrl}.`);
     return 'released';
@@ -208,12 +210,12 @@ export function bookEventUpload(sent, { source, uid, objectUrl, calRefId, calend
   // Der Sende-Schnappschuss (#1956) nur, wenn das Objekt oben unseres ist:
   // nach einer Uebernahme (412 auf den eigenen Namen) liegt dort ein frueherer
   // Upload, und der naechste Push schreibt ihn ohnehin neu.
-  const mirrored = markEventUploaded(sent.id, {
+  const mirrored = markEventUploaded(conn, sent.id, {
     source, uid, objectUrl, calRefId, adopted: adopted || edited, onlyIfLocal: true, accountId,
     moveTo: wanted.moveTo, snapshot: adopted ? null : (snapshot ?? null),
   });
   if (!mirrored) return 'unchanged';
-  keepOwnUpload({ source, calendarUrl, uid });
+  keepOwnUpload(conn, { source, calendarUrl, uid });
   booked();
   if (wanted.moveTo) {
     log.info(`The target of event ${sent.id} was changed while its upload was in flight, queued its move to ${wanted.moveTo}.`);
@@ -231,16 +233,17 @@ export function bookEventUpload(sent, { source, uid, objectUrl, calRefId, calend
  * Kontos, das denselben Kalender führt: wechselt das Ziel während des Uploads
  * von Konto A auf Konto B mit demselben Kalender, übernimmt B das Objekt, und
  * der Auftrag von A löschte es ihm sonst im nächsten Lauf weg.
+ * @param {import('./queue.js').Connection} conn
  */
-function keepOwnUpload({ source, calendarUrl, uid }) {
+function keepOwnUpload(conn, { source, calendarUrl, uid }) {
   if (!source || !calendarUrl || !uid) return;
   // Der Kalender entscheidet, nicht seine Schreibweise: zwei Konten können ihn
   // mit und ohne Schlussstrich führen (wie `keepOwnUpload` der Aufgaben).
-  const waiting = db.get().prepare(
+  const waiting = conn.prepare(
     'SELECT id, calendar_external_id FROM calendar_pending_deletions WHERE source = ? AND event_external_id = ?'
   ).all(source, uid);
   for (const row of waiting) {
-    if (row.calendar_external_id && sameCalendarUrl(row.calendar_external_id, calendarUrl)) dropDeletion(row.id);
+    if (row.calendar_external_id && sameCalendarUrl(row.calendar_external_id, calendarUrl)) dropDeletion(conn, row.id);
   }
 }
 
@@ -288,6 +291,7 @@ function uploadTargetNow(now, { source, calendarUrl, accountId, wantsUploadHere 
  * Der Serverinhalt überschreibt beim Übernehmen nichts: Felder, Sichtbarkeit
  * und Zuweisung bleiben die lokalen.
  *
+ * @param {import('./queue.js').Connection} conn
  * @param {object}   p
  * @param {string}   p.source          'caldav' | 'apple'
  * @param {string}   p.uid             UID aus dem Serverobjekt
@@ -298,21 +302,21 @@ function uploadTargetNow(now, { source, calendarUrl, accountId, wantsUploadHere 
  * @param {(eventId: number) => boolean} p.isWaitingHere
  * @returns {boolean} true, wenn eine Zeile übernommen wurde
  */
-export function adoptOwnEventUpload({ source, uid, objectUrl, calendarUrl, calRefId, isWaitingHere, accountId = null }) {
-  const eventId = ownUploadRowId(uid, 'event', db.get());
+export function adoptOwnEventUpload(conn, { source, uid, objectUrl, calendarUrl, calRefId, isWaitingHere, accountId = null }) {
+  const eventId = ownUploadRowId(uid, 'event', conn);
   if (!eventId || !objectUrl || !calendarUrl || typeof isWaitingHere !== 'function') return false;
   // Exakt die UID, die wir für diesen Termin erzeugen würden.
-  if (uid !== eventUidFor(eventId)) return false;
+  if (uid !== eventUidFor(conn, eventId)) return false;
   // Das Objekt liegt in dem Kalender, der gerade abgerufen wird - nicht an
   // einer Adresse, die der Server frei gewählt hat.
   if (!sameCalendarUrl(collectionUrlOf(objectUrl), calendarUrl)) return false;
   if (!isWaitingHere(eventId)) return false;
 
-  const adopted = markEventUploaded(eventId, {
+  const adopted = markEventUploaded(conn, eventId, {
     source, uid, objectUrl, calRefId, adopted: true, onlyIfLocal: true, accountId,
   });
   if (adopted) {
-    keepOwnUpload({ source, calendarUrl, uid });
+    keepOwnUpload(conn, { source, calendarUrl, uid });
     // Übernommen ist gebucht: die Notiz des Uploads fällt (#1882).
     settleUploadAttempt({ source, accountId, kind: 'event', rowId: eventId, collectionUrl: calendarUrl });
     log.info(`Adopted the earlier upload of event ${eventId} (${uid}).`);
@@ -352,16 +356,17 @@ function wantsCaldavUploadAt(row, attempt) {
  *              nichts mehr, und der Abruf darf es nicht als Termin lesen.
  *
  * Synchron, aus dem Stand von jetzt.
+ * @param {import('./queue.js').Connection} conn
  */
-function uploadAttemptState(attempt, wantsUploadHere) {
-  const row = reloadEvent(attempt.row_id);
+function uploadAttemptState(conn, attempt, wantsUploadHere) {
+  const row = reloadEvent(conn, attempt.row_id);
   if (!row) return 'leftover';
   if (row.external_source === 'local') {
     const waiting = wantsUploadHere ? wantsUploadHere(row, attempt.collection_url) : wantsCaldavUploadAt(row, attempt);
     return waiting ? 'waiting' : 'leftover';
   }
   if (row.external_calendar_id === attempt.uid
-      && sameCalendarUrl(calendarExternalId(row), attempt.collection_url)) {
+      && sameCalendarUrl(calendarExternalId(conn, row), attempt.collection_url)) {
     return 'mirrored';
   }
   return 'leftover';
@@ -386,13 +391,14 @@ function uploadAttemptState(attempt, wantsUploadHere) {
  * Frisch je Objekt gefragt, nicht einmal je Lauf: die Zeile kann fallen,
  * während der Lauf noch den Server liest.
  *
+ * @param {import('./queue.js').Connection} conn
  * @param {object} p
  * @param {string} p.source
  * @param {string} p.uid          UID aus dem Serverobjekt
  * @param {string} p.calendarUrl  Kalender, der gerade abgerufen wird
  * @returns {boolean}
  */
-export function isUnbookedOwnUpload({ source, uid, calendarUrl }) {
+export function isUnbookedOwnUpload(conn, { source, uid, calendarUrl }) {
   // Billig zuerst: das Muster der UID, ohne Datenbank. Fast jedes Objekt
   // eines Kalenders scheidet hier aus.
   const parsed = parseOwnUid(uid);
@@ -406,7 +412,7 @@ export function isUnbookedOwnUpload({ source, uid, calendarUrl }) {
   }
   // `waiting` und `leftover` zählen beide: was mit einer wartenden Zeile
   // geschieht, entscheidet die Übernahme, nicht der Import.
-  return attempts.some((attempt) => uploadAttemptState(attempt, () => true) !== 'mirrored');
+  return attempts.some((attempt) => uploadAttemptState(conn, attempt, () => true) !== 'mirrored');
 }
 
 /**
@@ -419,6 +425,7 @@ export function isUnbookedOwnUpload({ source, uid, calendarUrl }) {
  * aus einer Route: die Regel hängt so an keiner Löschroute - gleich auf
  * welchem Weg die Zeile fiel, der nächste Lauf findet die Notiz.
  *
+ * @param {import('./queue.js').Connection} conn
  * @param {object} client
  * @param {object} p
  * @param {string} p.source
@@ -429,10 +436,10 @@ export function isUnbookedOwnUpload({ source, uid, calendarUrl }) {
  * @param {object} [p.stop]  Stoppsignal des Durchgangs (#2135)
  * @returns {Promise<number>} entfernte Objekte
  */
-export function releaseLeftoverUploads(client, { source, accountId = null, wantsUploadHere = null, calendarUrls = null, stop = null }) {
+export function releaseLeftoverUploads(conn, client, { source, accountId = null, wantsUploadHere = null, calendarUrls = null, stop = null }) {
   return removeLeftoverUploads(client, {
     source, accountId, kinds: ['event'], stop,
-    stateOf: (attempt) => uploadAttemptState(attempt, wantsUploadHere),
+    stateOf: (attempt) => uploadAttemptState(conn, attempt, wantsUploadHere),
     inScope: calendarUrls
       ? (url) => [...calendarUrls].some((known) => sameCalendarUrl(known, url))
       : null,

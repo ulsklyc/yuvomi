@@ -131,7 +131,7 @@ async function mirroredEvent({ withAddress = true } = {}) {
 
 /** Wie die Löschroute: erst vormerken, dann die Zeile entfernen. */
 function deleteInYuvomi(row) {
-  assert.equal(outbound.queueEventDeletion(row), true, 'die Löschung wurde nicht vorgemerkt');
+  assert.equal(outbound.queueEventDeletion(db, row), true, 'die Löschung wurde nicht vorgemerkt');
   db.prepare('DELETE FROM calendar_events WHERE id = ?').run(row.id);
 }
 
@@ -261,7 +261,7 @@ test('Bedingter Auftrag (ETag) im abgewählten Kalender: wartet, und läuft dana
   const a = calendar('a');
   calendar('b');
   const rest = dav.putObject(a, 'rest.ics', ics('VEVENT', 'moved@test', 'Rest eines Umzugs'));
-  outbound.queueDeletion({
+  outbound.queueDeletion(db, {
     source: 'caldav', calendarExternalId: a, eventExternalId: 'moved@test',
     objectUrl: rest.url, accountId, etag: rest.etag,
   });
@@ -286,7 +286,7 @@ test('Bedingter Auftrag, das Objekt wurde während der Abwahl geändert: beim Wi
   const a = calendar('a');
   calendar('b');
   const rest = dav.putObject(a, 'rest.ics', ics('VEVENT', 'moved@test', 'Rest eines Umzugs'));
-  outbound.queueDeletion({
+  outbound.queueDeletion(db, {
     source: 'caldav', calendarExternalId: a, eventExternalId: 'moved@test',
     objectUrl: rest.url, accountId, etag: rest.etag,
   });
@@ -356,7 +356,7 @@ test('Die Auflistung nennt den Kalender ohne Schlussstrich: der Auftrag gilt nic
   const { a, row } = await mirroredEvent({ withAddress: false });
   select(a, false);
   deleteInYuvomi(row);
-  assert.equal(outbound.dropDeletionsOfMissingCalendars('caldav', {
+  assert.equal(outbound.dropDeletionsOfMissingCalendars(db, 'caldav', {
     accountId, listedUrls: [a.replace(/\/$/, '')],
   }), 0);
   assert.equal(eventOrders().length, 1);
@@ -454,7 +454,7 @@ test('iCloud: ein Auftrag für einen Kalender, den die Auflistung nicht mehr nen
   const gone = dav.addCollection('old', { name: 'Alt' });
   appleCalendar.saveCredentials(dav.url, 'u', 'p');
   try {
-    outbound.queueDeletion({ source: 'apple', calendarExternalId: gone, eventExternalId: 'apple-gone@test' });
+    outbound.queueDeletion(db, { source: 'apple', calendarExternalId: gone, eventExternalId: 'apple-gone@test' });
     // Aufgelistet, aber nicht lesbar: so bleibt ein Auftrag in iCloud liegen.
     dav.refuse({ method: 'REPORT', path: new URL(gone).pathname, status: 500 });
     await capture('warn', () => appleCalendar.sync());
@@ -477,7 +477,7 @@ test('iCloud: der Abruf eines aufgelisteten Kalenders scheitert - sein Auftrag b
   const shaky = dav.addCollection('shaky', { name: 'Wackelig' });
   appleCalendar.saveCredentials(dav.url, 'u', 'p');
   try {
-    outbound.queueDeletion({ source: 'apple', calendarExternalId: shaky, eventExternalId: 'apple-wait@test' });
+    outbound.queueDeletion(db, { source: 'apple', calendarExternalId: shaky, eventExternalId: 'apple-wait@test' });
     dav.refuse({ method: 'REPORT', path: new URL(shaky).pathname, status: 500 });
     await capture('warn', () => appleCalendar.sync());
     assert.equal(eventOrders().length, 1);

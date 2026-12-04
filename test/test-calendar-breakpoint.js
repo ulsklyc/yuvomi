@@ -18,7 +18,6 @@
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { pageSource } from './page-files.js';
 
 let phone = false;
 globalThis.window = globalThis.window ?? {};
@@ -180,14 +179,17 @@ test('das Kuerzel f trifft das Suchfeld, das der Kalender rendert', async () => 
   // `#cal-search-input`), gibt es den Knopf `#cal-search` nicht mehr. Der
   // Router klickte ihn per `?.click()` weiter an: `f` wechselte in den
   // Kalender und tat dann still nichts.
+  // Der Router ist in Node nicht ladbar (er zieht die ganze Shell), also wird
+  // seine f-Aktion gelesen; die Kalenderseite dagegen ZEICHNET ihren Kopf, und
+  // gemessen wird, ob darin steht, was die Aktion sucht.
   const { readFileSync } = await import('node:fs');
   const router = readFileSync(new URL('../public/router.js', import.meta.url), 'utf8');
-  const cal = pageSource('calendar');
   const action = router.match(/key: 'f',[\s\S]*?\} \},/)?.[0] ?? '';
   const ids = [...action.matchAll(/querySelector\('#([\w-]+)'\)/g)].map((m) => m[1]);
   assert.ok(ids.length > 0, 'die f-Aktion sucht ein Element per ID');
+  const head = calendar.toolbarHtml();
   for (const id of ids) {
-    assert.match(cal, new RegExp(`id: '${id}'|id="${id}"`), `#${id} rendert der Kalender nicht`);
+    assert.ok(head.includes(`id="${id}"`), `#${id} rendert der Kalender nicht`);
   }
   assert.match(action, /\.focus\(\)/, 'das Feld bekommt den Fokus - mobil klappt die Lupe per :focus-within auf');
 });
