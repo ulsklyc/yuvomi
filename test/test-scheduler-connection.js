@@ -205,40 +205,6 @@ test('the Outlook sync reads the connection once', async (t) => {
   assert.equal(await readsDuring(() => outlookCalendar.sync()), 1);
 });
 
-test('a queued serialized run reads the connection when it starts, not when it queues', async () => {
-  /** @type {() => void} */
-  let release = () => {};
-  const gate = new Promise((resolve) => { release = () => resolve(undefined); });
-  reads = 0;
-  const first = runSerializedDb('test-queue', 'sync', () => gate);
-  const second = runSerializedDb('test-queue', 'flush', (/** @type {unknown} */ conn) => conn);
-  await new Promise((resolve) => setImmediate(resolve));
-  assert.equal(reads, 1, 'only the running pass has read');
-  release();
-  await first;
-  assert.equal(await second, realDb.get(), 'the queued pass gets the connection');
-  assert.equal(reads, 2, 'it read once, at its start');
-});
-
-test('a queued serialized run skips a restore that began while it waited, without reading', async () => {
-  /** @type {() => void} */
-  let release = () => {};
-  const gate = new Promise((resolve) => { release = () => resolve(undefined); });
-  reads = 0;
-  const first = runSerializedDb('test-restore', 'sync', () => gate);
-  const second = runSerializedDb('test-restore', 'flush', () => 'ran');
-  await new Promise((resolve) => setImmediate(resolve));
-  restoreState.setRestoreRunning(true);
-  try {
-    release();
-    await first;
-    assert.notEqual(await second, 'ran', 'the queued pass did not run');
-    assert.equal(reads, 1, 'and did not read the connection');
-  } finally {
-    restoreState.setRestoreRunning(false);
-  }
-});
-
 test('the Google sync reads the connection once', async (t) => {
   // Connected, with one enabled calendar and one local event to upload: the run
   // reads the selection, the sync token and the household zone, books the
@@ -315,5 +281,39 @@ test('the immediate outbound attempt asks the current connection, never a held o
     realDb._resetTestDatabase();
     if (first.open) first.close();
     second.close();
+  }
+});
+
+test('a queued serialized run reads the connection when it starts, not when it queues', async () => {
+  /** @type {() => void} */
+  let release = () => {};
+  const gate = new Promise((resolve) => { release = () => resolve(undefined); });
+  reads = 0;
+  const first = runSerializedDb('test-queue', 'sync', () => gate);
+  const second = runSerializedDb('test-queue', 'flush', (/** @type {unknown} */ conn) => conn);
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(reads, 1, 'only the running pass has read');
+  release();
+  await first;
+  assert.equal(await second, realDb.get(), 'the queued pass gets the connection');
+  assert.equal(reads, 2, 'it read once, at its start');
+});
+
+test('a queued serialized run skips a restore that began while it waited, without reading', async () => {
+  /** @type {() => void} */
+  let release = () => {};
+  const gate = new Promise((resolve) => { release = () => resolve(undefined); });
+  reads = 0;
+  const first = runSerializedDb('test-restore', 'sync', () => gate);
+  const second = runSerializedDb('test-restore', 'flush', () => 'ran');
+  await new Promise((resolve) => setImmediate(resolve));
+  restoreState.setRestoreRunning(true);
+  try {
+    release();
+    await first;
+    assert.notEqual(await second, 'ran', 'the queued pass did not run');
+    assert.equal(reads, 1, 'and did not read the connection');
+  } finally {
+    restoreState.setRestoreRunning(false);
   }
 });
