@@ -32,6 +32,8 @@ import {
 } from './uploads.js';
 import { getAllAccounts } from './accounts.js';
 
+/** @typedef {ReturnType<typeof import('../../db.js').get>} Connection */
+
 const log = createLogger('CalDAV');
 
 /**
@@ -74,8 +76,9 @@ async function runSync({ createClient } = {}) {
   // still liegen bleiben: ein Löschauftrag ohne Konto fällt, eine wartende
   // Bearbeitung ohne Konto zählt einen Versuch und wird am Ende aufgegeben.
   // Vor der Kontoschleife und auch ohne Konten: einmal je Lauf.
-  outbound.dropDeletionsWithoutAccount();
-  outbound.ageUpdatesWithoutAccount();
+  const conn = db.get();
+  outbound.dropDeletionsWithoutAccount(conn);
+  outbound.ageUpdatesWithoutAccount(conn);
 
   const accounts = getAllAccounts();
 
@@ -367,7 +370,7 @@ async function syncAccount(account, makeClient, inbound) {
   const client = withAccountOrigin(await makeClient(account), accountUrls(account));
 
   // Get enabled calendars for this account
-  const enabledCalendars = db.get().prepare(`
+  const enabledCalendars = conn.prepare(`
     SELECT calendar_url, calendar_name, calendar_color
     FROM caldav_calendar_selection
     WHERE account_id = ? AND enabled = 1
@@ -378,7 +381,7 @@ async function syncAccount(account, makeClient, inbound) {
   // trotzdem die Auflistung ab: nur sie sagt, ob es den Kalender noch
   // gibt, und ohne sie wartete der Auftrag in einem Konto ohne Auswahl
   // für immer.
-  const hasPlacedDeletions = outbound.pendingDeletions('caldav', { accountId: account.id })
+  const hasPlacedDeletions = outbound.pendingDeletions(conn, 'caldav', { accountId: account.id })
     .some((row) => row.calendar_external_id);
   if (enabledCalendars.length === 0 && !hasPlacedDeletions) {
     log.debug(`Account ${account.id}: no enabled calendars, skipping.`);
@@ -391,7 +394,7 @@ async function syncAccount(account, makeClient, inbound) {
   // Ohne Auswahl ging es nur um die wartenden Aufträge. Eine leere
   // Auflistung sagt auch hier nichts.
   if (enabledCalendars.length === 0) {
-    settleDeletionsWithoutSelection(account, serverCalendars);
+    settleDeletionsWithoutSelection(conn, account, serverCalendars);
     return null;
   }
 
@@ -414,7 +417,7 @@ async function syncAccount(account, makeClient, inbound) {
   // Löschaufträge für Kalender, die der Server nicht mehr nennt, haben ihr
   // Ziel erreicht (#1884). Dieselbe Auflistung schaltet unten einen
   // eingeschalteten Kalender ab, der in ihr fehlt.
-  outbound.dropDeletionsOfMissingCalendars('caldav', {
+  outbound.dropDeletionsOfMissingCalendars(conn, 'caldav', {
     accountId: account.id, listedUrls: serverCalendars.map((sc) => sc.url),
   });
 
@@ -431,7 +434,7 @@ async function syncAccount(account, makeClient, inbound) {
   // UID in zwei Kalendern, und gemeint ist nur das Objekt in der Quelle.
   // Neu gelesen nach jedem await der Schleife (#2941): eine Löschung
   // während des Abrufs zählt mit, bis zum Schreiben liegt kein await.
-  const readDeletionGuard = () => outbound.pendingDeletionGuard('caldav', { accountId: account.id });
+  const readDeletionGuard = () => outbound.pendingDeletionGuard(conn, 'caldav', { accountId: account.id });
   // Was die Termine dieses Kontos im Lauf zusammentragen (applyInboundEvent).
   /** @type {AccountState} */
   const acc = {
@@ -516,7 +519,7 @@ async function syncAccount(account, makeClient, inbound) {
     // Upsert external calendar metadata
     const calRefId = upsertExternalCalendar('caldav', selCal.calendar_url, selCal.calendar_name, selCal.calendar_color);
     // Standard-Personen dieses Kalenders (#459, #1897) einmal auflösen, nicht pro Event.
-    const calDefaultAssignees = calendarDefaultAssignees(db.get(), calRefId);
+    const calDefaultAssignees = calendarDefaultAssignees(conn, calRefId);
 
     // Parse and upsert events
     const calendarUids = new Set();
@@ -599,7 +602,7 @@ async function syncAccount(account, makeClient, inbound) {
     const deletions = { sent: 0 };
     // Die Reste nie bestätigter Uploads entfernen (#1882), in den
     // Kalendern, die dieser Lauf abgerufen hat.
-    await outbound.releaseLeftoverUploads(client, {
+    await outbound.releaseLeftoverUploads(conn, client, {
       source: 'caldav', accountId: account.id, calendarUrls: ownCalendarUrls, stop,
     });
     await processPendingDeletions(client, 'caldav', acc.objectIndex, ownCalendarUrls, {
@@ -607,7 +610,7 @@ async function syncAccount(account, makeClient, inbound) {
       isSelected: selectionOf(account.id), stop,
     });
     if (deletions.sent) log.info(`${deletions.sent} pending deletion(s) applied on the server.`);
-    reportWaitingDeletions(account);
+    reportWaitingDeletions(conn, account);
     const pushed = await processPendingUpdates(client, 'caldav', acc.objectIndex, calendarsByUrl, {
       accountId: account.id, fullRun: true, stop,
     });
@@ -622,7 +625,7 @@ async function syncAccount(account, makeClient, inbound) {
   acc.changedCount += uploaded;
 
   // Update last_sync for account
-  db.get().prepare(`
+  conn.prepare(`
     UPDATE caldav_accounts SET last_sync = ? WHERE id = ?
   `).run(new Date().toISOString(), account.id);
 
@@ -636,16 +639,17 @@ async function syncAccount(account, makeClient, inbound) {
  * Ein Konto ohne eingeschalteten Kalender, an dem ein Löschauftrag wartet:
  * nur die Auflistung zählt. Eine leere Auflistung sagt auch hier nichts.
  *
+ * @param {Connection} conn
  * @param {SyncAccountRow} account
  * @param {ServerCalendar[]} serverCalendars
  */
-function settleDeletionsWithoutSelection(account, serverCalendars) {
+function settleDeletionsWithoutSelection(conn, account, serverCalendars) {
   if (serverCalendars.length > 0) {
-    outbound.dropDeletionsOfMissingCalendars('caldav', {
+    outbound.dropDeletionsOfMissingCalendars(conn, 'caldav', {
       accountId: account.id, listedUrls: serverCalendars.map((sc) => sc.url),
     });
   }
-  reportWaitingDeletions(account);
+  reportWaitingDeletions(conn, account);
 }
 
 /**
@@ -727,7 +731,7 @@ function applyInboundEvent(inbound, acc, cal, obj, ev) {
     // wird er nur für einen Termin, der auf den Upload in GENAU
     // diesen Kalender dieses Kontos wartet - die UID kommt vom
     // Server und weist nichts aus.
-    const adoptOwn = () => !!obj.url && outbound.adoptOwnEventUpload({
+    const adoptOwn = () => !!obj.url && outbound.adoptOwnEventUpload(conn, {
       source: 'caldav', uid: ev.uid, objectUrl: obj.url, calRefId,
       calendarUrl: selCal.calendar_url, accountId: account.id,
       isWaitingHere: (eventId) => localUploadsOf(account.id).some(
@@ -752,7 +756,7 @@ function applyInboundEvent(inbound, acc, cal, obj, ev) {
     // fest - einen Lauf lang, und so lange der Server sein
     // Entfernen ablehnt, bis zum Ende der Frist der Notiz. Liegt
     // das Objekt am neuen Platz noch, nennt dessen Abruf die UID.
-    if (outbound.isUnbookedOwnUpload({ source: 'caldav', uid: ev.uid, calendarUrl: selCal.calendar_url })
+    if (outbound.isUnbookedOwnUpload(conn, { source: 'caldav', uid: ev.uid, calendarUrl: selCal.calendar_url })
         && !adoptOwn()) return;
     acc.accountUids.add(ev.uid);
 
@@ -931,7 +935,9 @@ export async function flushOutbound(opts = {}) {
 }
 
 async function runFlushOutbound({ createClient } = {}) {
-  const calendarForRef = db.get().prepare(
+  // Einmal je Durchgang (Strang 4S): der Lauf ist ein Job, der Restore wartet ihn ab.
+  const conn = db.get();
+  const calendarForRef = conn.prepare(
     `SELECT external_id FROM external_calendars WHERE id = ? AND source = 'caldav'`
   );
 
@@ -949,11 +955,11 @@ async function runFlushOutbound({ createClient } = {}) {
     // abgewählten, und jede Absage dort zählte gegen den Auftrag.
     const isSelected = selectionOf(account.id);
     // Ohne URL hilft nur der volle Abruf des Syncs.
-    const deletions = outbound.pendingDeletions('caldav', { accountId: account.id })
+    const deletions = outbound.pendingDeletions(conn, 'caldav', { accountId: account.id })
       .filter((row) => row.object_url && (!row.calendar_external_id || isSelected(row.calendar_external_id)));
     const updates = [];
     let needsCalendars = false;
-    for (const event of outbound.pendingUpdates('caldav', { accountId: account.id })) {
+    for (const event of outbound.pendingUpdates(conn, 'caldav', { accountId: account.id })) {
       const calendarUrl = (event.calendar_ref_id ? calendarForRef.get(event.calendar_ref_id)?.external_id : null)
         || event.target_caldav_calendar_url || null;
       if (!calendarUrl || !event.external_object_url || !calendarUrls.has(calendarUrl)) continue;

@@ -183,15 +183,12 @@ function updateVisitLinks(database: ReturnType<typeof db.get>, session: any, wor
         && String(before.color ?? '').toLowerCase() !== String(after.color ?? '').toLowerCase()) {
       recordLocalColorChoice(database, [session.calendar_event_id]);
     }
-    // Marker inline statt über markEventOutbound, aus zwei Gründen:
-    //
-    //   - markEventOutbound lehnt einen schreibgeschützten Provider ab
-    //     (`google_readonly`). Der Marker ist aber nicht nur ein Push-Auftrag,
-    //     sondern auch der Schutz davor, dass der Inbound die lokale Änderung
-    //     überschreibt - `if (existing?.outbound_dirty) continue`. Ohne ihn
-    //     verlöre ein verschobener Besuch sein Datum an den alten Serverstand,
-    //     sobald jemand den Nur-Lesen-Modus einschaltet.
-    //   - Es schreibt über db.get() und umginge die hier übergebene Connection.
+    // Marker inline statt über markEventOutbound: markEventOutbound lehnt
+    // einen schreibgeschützten Provider ab (`google_readonly`). Der Marker ist
+    // aber nicht nur ein Push-Auftrag, sondern auch der Schutz davor, dass der
+    // Inbound die lokale Änderung überschreibt - `if (existing?.outbound_dirty)
+    // continue`. Ohne ihn verlöre ein verschobener Besuch sein Datum an den
+    // alten Serverstand, sobald jemand den Nur-Lesen-Modus einschaltet.
     //
     // Der Feldvergleich bleibt derselbe: mirroredFieldsChanged prüft genau die
     // Felder, die zum Provider gespiegelt werden.
@@ -229,7 +226,7 @@ function deleteVisitLinks(database: ReturnType<typeof db.get>, session: any) {
     // den Termin in iCloud/Google/Nextcloud stehen, und der nächste Inbound-Lauf
     // spielte ihn womöglich wieder ein.
     const event = database.prepare('SELECT * FROM calendar_events WHERE id = ?').get(session.calendar_event_id);
-    if (event) queueEventDeletion(event, database);
+    if (event) queueEventDeletion(database, event);
     database.prepare('DELETE FROM calendar_events WHERE id = ?').run(session.calendar_event_id);
   }
   if (session.payment_task_id) database.prepare('DELETE FROM tasks WHERE id = ?').run(session.payment_task_id);
