@@ -72,6 +72,12 @@ export const remindersSchemas = {
         items: reminderTime,
         description: 'The complete new set; an empty list removes every reminder of the entity. At most 5 different instants after conversion to UTC, repeated entries count once.',
       },
+      already_sent: {
+        type: 'array',
+        maxItems: MAX_REMINDER_INSTANTS,
+        items: reminderTime,
+        description: 'Optional. Instants from `remind_ats` that had already gone off: the rows written for them are marked as delivered, so a restored past reminder does not notify a second time. Instants that are not in `remind_ats` are ignored; it only ever silences the caller\'s own rows.',
+      },
     },
   },
   ReminderMoveNotice: {
