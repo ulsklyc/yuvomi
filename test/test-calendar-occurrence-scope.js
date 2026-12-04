@@ -224,6 +224,8 @@ function openForm(event, { syncTargets = null, attachment = false } = {}) {
   add('input', 'modal-icon', { type: 'hidden', value: 'calendar' });
   add('select', 'modal-visibility', { value: 'all' });
   add('input', 'modal-countdown', { type: 'checkbox' });
+  // Das Ende-Feld der Wiederholung: hier meldet das Speichern ein Serienende vor dem Start.
+  add('input', 'event-rrule-until');
 
   // Farbwahl: der Erben-Swatch und eine eigene Farbe, als role="radio" mit
   // aria-checked wie im Dialog - seit R24 E6 im geteilten Farbwaehler
@@ -289,7 +291,7 @@ function userTypes(el, value) {
  * dieser Suite nicht - das endet in einem Fehler-Toast. Er ist ein Artefakt der
  * Umgebung; gemessen werden die Anfragen, und die liegen alle davor.
  */
-async function clickSave(panel, event, { answer, whileOpen = null } = {}) {
+async function clickSave(panel, event, { answer, whileOpen = null, rrule = null } = {}) {
   const calls = [];
   const log = [];
   globalThis.__apiStub = {
@@ -307,7 +309,7 @@ async function clickSave(panel, event, { answer, whileOpen = null } = {}) {
     patch: async (path, body) => { calls.push({ method: 'patch', path, body }); return { data: null }; },
     delete: async (path) => { calls.push({ method: 'delete', path }); return { data: null }; },
   };
-  globalThis.__rruleValues = { recurrence_rule: event.recurrence_rule ?? null, valid_until: true };
+  globalThis.__rruleValues = rrule ?? { recurrence_rule: event.recurrence_rule ?? null, valid_until: true };
   globalThis.__closeModal = (options) => log.push(['close', options ?? {}]);
   globalThis.__askOverModal = async (ask) => {
     log.push(['ask']);
@@ -871,3 +873,77 @@ test('„Diesen und folgende" loescht ueber den Serien-Endpunkt, ohne die Regel 
   }
   assert.deepEqual(calls, [['delete', '/calendar/41/occurrences/2026-10-02/following']]);
 });
+
+// --------------------------------------------------------------------------
+// DIE WIEDERHOLUNG IM TERMINFORMULAR (#960, #1607)
+//
+// Das geteilte Widget (rrule-ui.js) kennt keine Feld-IDs des Kalenders. Was
+// es ueber den Start wissen muss, liefert ihm das Formular: beim Zeichnen als
+// Wert, danach als Funktion, und bei jeder Startaenderung den Anstoss.
+// Gemessen an dem, was das Formular dem Widget uebergibt.
+// --------------------------------------------------------------------------
+
+/** Faengt die Bindung des Widgets ab: ihre Optionen und jeden Anstoss. */
+function captureRecurrenceBinding(event) {
+  const bound = { opts: null, refreshes: 0 };
+  globalThis.__bindRRuleEvents = (root, prefix, opts) => {
+    assert.equal(prefix, 'event');
+    bound.opts = opts;
+    return { refreshMonthdayHint: () => {}, refreshStartDate: () => { bound.refreshes += 1; } };
+  };
+  try {
+    return { panel: openForm(event), bound };
+  } finally {
+    delete globalThis.__bindRRuleEvents;
+  }
+}
+
+test('das Formular sagt dem Widget, dass der Kalender vom Start aus expandiert, und nennt den Starttag (#960)', () => {
+  const calls = [];
+  globalThis.__renderRRuleFields = (prefix, rule, opts) => { calls.push({ prefix, rule, opts }); return ''; };
+  try {
+    calendar.buildEventModalContent({ mode: 'edit', event: /** @type {CalendarEventDetail} */ (/** @type {unknown} */ (OCCURRENCE)), reminder: [] });
+  } finally {
+    delete globalThis.__renderRRuleFields;
+  }
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].opts.expandsFromStart, true, 'der Kalender rechnet die Serie vom Startdatum aus');
+  assert.equal(calls[0].opts.startDate, OCCURRENCE.start_datetime.slice(0, 10), 'der Starttag kommt als Wert, nicht aus einem Feld im Widget');
+
+  const { bound } = captureRecurrenceBinding(OCCURRENCE);
+  assert.equal(bound.opts.expandsFromStart, true, 'die Bindung beantwortet dieselbe Frage');
+});
+
+test('nach dem Zeichnen liefert das Formular den Start aus dem Feld, das gerade gilt (#960)', () => {
+  const { panel, bound } = captureRecurrenceBinding(OCCURRENCE);
+  panel.querySelector('#modal-start-date').value = '2026-10-05';
+  panel.querySelector('#modal-allday-start').value = '2026-10-07';
+  assert.equal(bound.opts.getStartDate(), '2026-10-05', 'mit Uhrzeit gilt das Startfeld');
+  panel.querySelector('#modal-allday').checked = true;
+  assert.equal(bound.opts.getStartDate(), '2026-10-07', 'ganztaegig gilt das Ganztags-Startfeld');
+});
+
+test('jede Startaenderung zieht die Wochentags-Vorauswahl nach (#1607)', () => {
+  const { panel, bound } = captureRecurrenceBinding(OCCURRENCE);
+  for (const [field, after] of [['#modal-start-date', 1], ['#modal-allday-start', 2], ['#modal-allday', 3]]) {
+    panel.querySelector(field).dispatch('change');
+    assert.equal(bound.refreshes, after, `${field} aendert den Start, ohne dass die Vorauswahl nachzieht`);
+  }
+});
+
+test('ein Serienende vor dem Start haelt das Speichern auf und steht am Ende-Feld (#1607)', async () => {
+  const panel = openForm(OCCURRENCE);
+  const reported = [];
+  globalThis.__reportFieldError = (field, message) => reported.push([field?.id, message]);
+  try {
+    const { writes } = await clickSave(panel, OCCURRENCE, {
+      answer: 'series',
+      rrule: { recurrence_rule: 'FREQ=WEEKLY;UNTIL=20260930T235959Z', valid_until: true },
+    });
+    assert.deepEqual(writes, [], 'nichts geht an den Server');
+  } finally {
+    delete globalThis.__reportFieldError;
+  }
+  assert.deepEqual(reported, [['event-rrule-until', 'calendar.recurrenceEndBeforeStart']]);
+});
+

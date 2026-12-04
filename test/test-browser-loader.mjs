@@ -187,7 +187,10 @@ const STUBS = {
     // refreshStartDate } zurueckgibt: der Kalender-Dialog haengt es an sein
     // Startdatum, und ein leerer Rueckgabewert liess jede Suite sterben, die
     // wireEventForm FAEHRT.
-    export const bindRRuleEvents = () => ({ refreshMonthdayHint: () => {}, refreshStartDate: () => {} });
+    // Wer pruefen will, WAS ein Dialog dem Widget mitgibt und wann er es
+    // nachziehen laesst, setzt globalThis.__bindRRuleEvents und liefert dieselbe Form.
+    export const bindRRuleEvents = (...args) => globalThis.__bindRRuleEvents?.(...args)
+      ?? ({ refreshMonthdayHint: () => {}, refreshStartDate: () => {} });
     // Das leere Objekt ist fuer jede Suite richtig, die nur das MARKUP prueft -
     // aber es hat kein 'valid_until', und jeder Formular-Handler, der die
     // Wiederholung mitliest, bricht damit sofort mit "invalidDate" ab. Suiten,
