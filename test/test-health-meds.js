@@ -7,6 +7,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
+import { healthSource } from './page-files.js';
 
 const {
   WEEKDAY_COUNT,
@@ -27,7 +28,7 @@ const {
   randomIdempotencyKey,
 } = await import('../public/utils/health-meds.js');
 
-const { __test: healthHelpers } = await import('../public/pages/health.js');
+const { __test: healthHelpers } = await import('../public/pages/health/index.ts');
 
 // --------------------------------------------------------
 // Wochentags-Masken
@@ -338,9 +339,9 @@ test('scheduledLogs: eine Bedarfsdosis zaehlt nicht als eingehaltener Plan', () 
 // --------------------------------------------------------
 
 test('Einnahmeprotokoll: Korrektur folgt dem gemeinsamen Betreuungsrecht', () => {
-  const source = readFileSync(new URL('../public/pages/health.js', import.meta.url), 'utf8');
+  const source = healthSource();
   const start = source.indexOf('function medLogHistoryMarkup()');
-  const end = source.indexOf('/** Ein Log-Eintrag', start);
+  const end = source.indexOf('\n}\n', start) + 2;
   assert.ok(start >= 0 && end > start, 'medLogHistoryMarkup muss auffindbar sein');
 
   const historyMarkup = source.slice(start, end);

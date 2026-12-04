@@ -143,3 +143,33 @@ export function calendarSource(part) {
     // exports of calendar.js (render, openEventById, openNewEvent, __test) keep theirs.
     .replace(/^export (?=(?:async )?function (?!render\(|openEventById\(|openNewEvent\()|const (?!__test\b)|let )/gm, '');
 }
+
+/**
+ * TRANSITIONAL: the health page as the suites that read it as text knew it, before it was cut
+ * into public/pages/health/ (phase 4 C, health PR 2). The parts in the order of the old file
+ * (the line numbers of the cut map), the module lets read through `healthState.` and the calls up
+ * to an area through `healthHooks.` written bare again, and the `export ` the cut put before a
+ * shared name dropped. Goes with the health text readers (health PR 3).
+ * @returns {string}
+ */
+export function healthSource() {
+  const dir = join(PAGES_DIR, 'health');
+  return HEALTH_PART_ORDER.map((file) => readFileSync(join(dir, file), 'utf8'))
+    .join('\n')
+    .replace(/\bhealth(State|Hooks)\.(?=[A-Za-z_$])/g, '')
+    .replace(/^export (?!async function (render|update)\b|const __test\b)/gm, '');
+}
+
+/** The parts of the health page in the order their code stood in health.js; every part once. */
+const HEALTH_PART_ORDER = [
+  'state.ts', 'common.ts', 'access.ts', 'vitals-state.ts', 'charts.ts', 'panels.ts', 'fab.ts', 'detail-chrome.ts',
+  'areas-nav.ts', 'area-status.ts', 'index.ts', 'views/vitals.ts', 'ui-parts.ts', 'views/vitals-cards.ts',
+  'undo-delete.ts', 'views/vital-sheet.ts', 'views/vital-chart.ts', 'dialogs/vital.ts', 'reload.ts', 'format.ts',
+  'views/meds-model.ts', 'views/meds.ts', 'views/meds-doses.ts', 'dialogs/med-log.ts', 'dialogs/med.ts',
+  'views/labs-model.ts', 'views/labs.ts', 'dialogs/lab.ts', 'views/activity-model.ts', 'views/activity.ts',
+  'dialogs/activity.ts', 'views/prevention-model.ts', 'views/prevention.ts', 'dialogs/prevention.ts',
+  'views/nutrition-model.ts', 'views/nutrition.ts', 'dialogs/nutrition.ts', 'views/overview-model.ts',
+  'views/overview.ts', 'views/overview-tiles.ts', 'views/cycle-model.ts', 'views/fasting-mount.ts', 'views/cycle.ts',
+  'views/cycle-bubble.ts', 'views/cycle-calendar.ts', 'views/cycle-trends.ts', 'views/cycle-history.ts',
+  'dialogs/period.ts', 'dialogs/cycle-import.ts', 'dialogs/day-log.ts', 'dialogs/cycle-settings.ts', 'test-hooks.ts',
+];

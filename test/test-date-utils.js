@@ -198,7 +198,7 @@ test('kein Modul schreibt die Zeitraum-Entscheidung selbst noch einmal', () => {
   const offenders = [];
   for (const name of files) {
     let src;
-    try { src = name === 'calendar.js' ? pageSource('calendar') : readFileSync(new URL(name, pages), 'utf8'); } catch { continue; }
+    try { src = name === 'calendar.js' || name === 'health.js' ? pageSource(name.slice(0, -3)) : readFileSync(new URL(name, pages), 'utf8'); } catch { continue; }
     src = src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
     // Die beiden Schreibweisen, in denen die Regel bisher von Hand stand:
     // der Monatsvergleich (Budget) und der Zeitraum-Vergleich (Kalender).
@@ -218,7 +218,7 @@ test('die Module, die ein Zeitraum-Standarddatum brauchen, importieren es auch',
   // Ohne sie wäre die Regel auch dann grün, wenn beide die Vorbelegung stillschweigend
   // ganz verlören.
   for (const name of ['budget.js', 'calendar.js']) {
-    const src = name === 'calendar.js' ? pageSource('calendar') : readFileSync(new URL(`../public/pages/${name}`, import.meta.url), 'utf8');
+    const src = name === 'calendar.js' || name === 'health.js' ? pageSource(name.slice(0, -3)) : readFileSync(new URL(`../public/pages/${name}`, import.meta.url), 'utf8');
     assert.ok(/defaultDateInPeriod/.test(src), `${name} ruft defaultDateInPeriod() nicht mehr`);
     assert.ok(/from '\/shared\/date\.js'/.test(src), `${name} importiert nicht aus shared/date.js`);
   }

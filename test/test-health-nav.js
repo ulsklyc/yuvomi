@@ -19,6 +19,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
+import { healthSource } from './page-files.js';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const read = (rel) => readFileSync(join(ROOT, rel), 'utf8');
@@ -135,7 +136,7 @@ test('health.js leitet die alte Adresse um, BEVOR die Seite die Auswahl liest', 
   // Der Baustein liest die Auswahl beim Einhaengen aus der Adresse
   // (healthAddress.read). Stuende die Umleitung danach, zeigte die Seite fuer
   // `/health?tab=meds` die Uebersicht und schriebe erst dann die neue Adresse.
-  const src = read('public/pages/health.js');
+  const src = healthSource();
   const redirect = src.search(/const legacy = legacyHealthTabPath\(location\);\s*if \(legacy\) history\.replaceState\(/);
   const mount = src.search(/mountMasterDetail\(\{[\s\S]{0,200}address: healthAddress/);
   assert.ok(redirect > 0, 'render() muss legacyHealthTabPath per replaceState einloesen');
@@ -146,7 +147,7 @@ test('auch die Soft-Navigation (update) loest eine alte ?tab=-Adresse ein, bevor
   // Ein Zurueck auf einen Verlaufseintrag `/health?tab=labs`, waehrend die
   // Seite steht, laeuft ueber update() statt render() - gemessen 2026-09-27:
   // Adresse blieb `/health?tab=labs`, gezeigt wurde die Uebersicht.
-  const src = read('public/pages/health.js');
+  const src = healthSource();
   const start = src.indexOf('export async function update(');
   assert.ok(start > 0, 'update() fehlt');
   const body = src.slice(start, src.indexOf('\n}\n', start));
@@ -196,7 +197,7 @@ test('getLastHealthRoute: ignoriert ungültige gespeicherte Route', () => {
 // --------------------------------------------------------
 test('router.js registriert alle Health-Routen auf das Health-Seitenmodul', () => {
   const src = read('public/router.js');
-  assert.match(src, /HEALTH_ROUTES\.map\(\(path\) => \(\{[\s\S]*page: '\/pages\/health\.js'[\s\S]*module: 'health'/);
+  assert.match(src, /HEALTH_ROUTES\.map\(\(path\) => \(\{[\s\S]*page: '\/pages\/health\/index\.ts'[\s\S]*module: 'health'/);
   assert.match(src, /ROUTES\.push\(\.\.\.HEALTH_PAGE_ROUTES\)/);
 });
 
@@ -290,7 +291,7 @@ test('i18n: nav.health, shortcuts.goHealth und health.* in allen Locales', () =>
 // spaetere, unbeabsichtigte Aenderung den jeweiligen Fix wieder einreisst,
 // ohne dass eine gruene Suite das meldet.
 
-const HEALTH_JS = read('public/pages/health.js');
+const HEALTH_JS = healthSource();
 
 /** Text einer Top-Level-Funktion (`function name(...) { ... }\n`), ausgehend vom Namen. */
 function functionSource(name) {
@@ -718,7 +719,7 @@ test('R22 D12: ein Leerzustand je Ebene - der leere Bereich mit Aktion, die leer
     const at = fab.indexOf(`case '/health/${route}':`);
     assert.ok(fab.slice(at, fab.indexOf('break;', at)).includes(`${opener}(null)`), `${route}: der FAB legt weiter an`);
   }
-  const fasting = readFileSync(new URL('../public/pages/health-fasting.js', import.meta.url), 'utf8');
+  const fasting = readFileSync(new URL('../public/pages/health/views/fasting.ts', import.meta.url), 'utf8');
   assert.match(fasting, /action: writable \? \{ label: t\('health\.fasting\.backfill'\), icon: 'plus', tone: 'secondary', attrs: \{ 'data-fasting-backfill': '' \} \} : undefined/,
     'Fasten: der Nachtrag ist die Aktion des Leerzustands');
   // R23 D14: Nachtragen und Einstellungen im "..." des Rings, nicht als Knoepfe.
@@ -942,7 +943,7 @@ test('R24 S13: die Bereichsliste erscheint mit ihren Status, nicht davor - nie d
   assert.match(HEALTH_JS, /<nav class="health-areas" aria-label="\$\{esc\(t\('nav\.health'\)\)\}"\$\{_statusRevealPending \? ' data-health-status-pending' : ''\}>/,
     'schon im ERSTEN Markup, nicht erst nach einem Abgleich');
   assert.match(HEALTH_JS, /const STATUS_WAIT_MS = \d+;/);
-  const all = HEALTH_JS.slice(HEALTH_JS.indexOf('function refreshAllAreaStatuses('), HEALTH_JS.indexOf('function wireAreasNav('));
+  const all = HEALTH_JS.slice(HEALTH_JS.indexOf('function refreshAllAreaStatuses('), HEALTH_JS.indexOf('\n}\n', HEALTH_JS.indexOf('function refreshAllAreaStatuses(')) + 2);
   assert.match(all, /Promise\.allSettled\(loads\)/, 'die erste Runde wartet auf ALLE Abrufe, nicht auf den ersten');
   assert.match(all, /setTimeout\(revealAreaStatuses, STATUS_WAIT_MS\)/, 'ohne Frist verbirgt ein haengender Abruf die Navigation');
   // Codex an #2364 (P2): die Frist gilt, bis die Liste WIRKLICH erscheint. Endeten
@@ -1123,7 +1124,7 @@ test('R24 G5 P2-4/P3-6: Pflichtfeld zuerst, Seltenes gefaltet und benannt, ein L
 // Wahl 16:8 gespeichert, Fokus bleibt auf „16:8"; ohne Verlauf nur der Leerzustand.
 // Escape schliesst das „..." (gemessen, erledigt vorab 71b012bc8).
 test('R24 G5 P2-5: das Fastenziel steht vor dem Start, Nachtragen an EINER Stelle', () => {
-  const page = read('public/pages/health-fasting.js');
+  const page = read('public/pages/health/views/fasting.ts');
   const controls = read('public/components/fasting-controls.js');
   assert.match(page, /\$\{writable && !active \? `<div class="fasting-hero__goal" data-fasting-goal-host>\$\{fastingGoalHtml\(state\.settings \|\| \{\}, \{ compact: true \}\)\}/,
     'ohne laufendes Fasten traegt die Karte die Ziel-Leiste');

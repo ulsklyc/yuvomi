@@ -37,7 +37,7 @@ import test from 'node:test';
 
 import { eachRule } from './css-rules.js';
 import { withoutCommentsKeepingLines } from './source-text.js';
-import { pageSource as pageText, overviewBuildSource, calendarSource } from './page-files.js';
+import { pageSource as pageText, overviewBuildSource, calendarSource, healthSource } from './page-files.js';
 
 const stylesDir = new URL('../public/styles/', import.meta.url);
 const indexHtml = readFileSync(new URL('../public/index.html', import.meta.url), 'utf8');
@@ -2120,8 +2120,8 @@ const DRILL_DOWN_HOSTS = [
   // (D1) - gestartet wird er weiter vor dem Laden.
   ['settings/shell.js', /await swapRegion\(content, \(\) => \{\s*markLeaf\(\);\s*if \(toolbar\) renderToolbar\(toolbar, content, \{ activeLeaf, domain: leafDomain \}\);\s*loading = renderLeafContent\(content, activeLeaf, leafDomain, user, query\);\s*return loading;\s*\}, \{ direction: drill, fade: toolbar \}\);\s*await loading;/, 'Einstellungen: das Blatt gleitet mit seinem Geruest herein - vor dem Laden gestartet, nicht danach'],
   ['settings/shell.js', /if \(drill\) \{\s*await swapRegion\(content, \(\) => \{\s*markLeaf\(\);\s*paintOverview\(\);\s*\}, \{ direction: drill, fade: toolbar \}\);/, 'Einstellungen: zurueck zur Uebersicht'],
-  ['pages/health.js', /const drill = !narrow \? 0 : id === HEALTH_OVERVIEW_ID \? -1 : previous === HEALTH_OVERVIEW_ID \? 1 : 0;\s*if \(previous && previous !== id\) markAreaEntering\(route, drill\);/, 'Gesundheit: Uebersicht <-> Bereich, nur schmal'],
-  ['pages/health.js', /if \(panel\) swapContent\(panel, null, \{ direction \}\);/, 'Gesundheit: ueber den geteilten Helfer'],
+  ['pages/health/areas-nav.ts', /const drill = !narrow \? 0 : id === HEALTH_OVERVIEW_ID \? -1 : previous === HEALTH_OVERVIEW_ID \? 1 : 0;\s*if \(previous && previous !== id\) markAreaEntering\(route, drill\);/, 'Gesundheit: Uebersicht <-> Bereich, nur schmal'],
+  ['pages/health/areas-nav.ts', /if \(panel\) swapContent\(panel, null, \{ direction \}\);/, 'Gesundheit: ueber den geteilten Helfer'],
 ];
 
 test('R18: Drill-down gleitet mit Richtung - hinein +1, zurueck -1, ueber swapContent', () => {
@@ -2671,7 +2671,7 @@ test('R18: der Leerzustand bleibt in der 300-ms-Regel - keine Verzoegerung am Kn
 });
 
 test('R18: die Vitalwert-Kurven zeichnen sich einmal ein (drawChartOnce), Raster und Achse stehen', () => {
-  const health = pageSource('health');
+  const health = healthSource();
   assert.match(health, /import \{[^}]*\bdrawChartOnce\b[^}]*\} from '\/utils\/ux\.js';/);
   const chart = health.slice(health.indexOf('function chartMarkup(metric, series'), health.indexOf('// Erfassungs-Modal'));
   assert.match(chart, /\$\{grid\}\s*<g class="health-chart__lines">\s*\$\{area\}\s*\$\{seriesSvg\}\s*<\/g>\s*\$\{xLabels\}/, 'Flaeche und Kurven in EINER Gruppe - an ihr haengt der Beschnitt');
@@ -2856,7 +2856,7 @@ test('Mehr-Blatt und Suche: der Hub federt, die Blende der Einfahrt nicht (Criti
 });
 
 test('Diagramme der Gesundheit zeichnen sich einmal ein: Mini-Trends, Aktivitaet, Laborwerte, Zyklus-Trends (Critique 2026-10-16, A5)', () => {
-  const health = pageSource('health');
+  const health = healthSource();
   // Der Helfer: Linien an `.health-chart__lines`, Balken an `.chart__bar`, Merker = Diagrammname.
   const helper = health.slice(health.indexOf('function drawHealthCharts('), health.indexOf('function sparklineMarkup('));
   assert.match(helper, /drawChartOnce\(`\$\{prefix\}:\$\{svg\.getAttribute\('aria-label'\)/);

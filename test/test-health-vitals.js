@@ -8,6 +8,7 @@
  */
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { healthSource } from './page-files.js';
 
 const {
   computeVitalSeries,
@@ -301,7 +302,7 @@ const { setPermissions, clearPermissions } = await import('../public/permissions
 const { readFileSync } = await import('node:fs');
 const { eachRule } = await import('./css-rules.js');
 const { CHART, chartScales } = await import('../public/utils/chart.js');
-const { __test: health } = await import('../public/pages/health.js');
+const { __test: health } = await import('../public/pages/health/index.ts');
 
 const HEALTH_CSS = readFileSync(new URL('../public/styles/health.css', import.meta.url), 'utf8');
 
@@ -420,7 +421,7 @@ test('M3: Bearbeiten aus dem Blatt fuehrt im selben Zug zurueck ins Blatt - auss
     assert.equal(geoeffnet.at(-1).onClose, zurueck, 'der Dialog reicht den Rueckweg an openModal weiter');
   });
   // Die Verdrahtung: Bearbeiten und Erfassen aus dem Blatt nehmen den Rueckweg mit.
-  const src = readFileSync(new URL('../public/pages/health.js', import.meta.url), 'utf8');
+  const src = healthSource();
   assert.match(src, /openVitalModal\(\{ row, onClose: \(\) => backToVitalSheet\(metric\.type\) \}\)/);
   assert.match(src, /openVitalModal\(\{ onClose: \(\) => backToVitalSheet\(metric\.type\) \}\)/);
 
@@ -702,7 +703,7 @@ test('R16: die Folge am Montag, 05.10. - vorige Woche, gleitend, laufende Woche,
 });
 
 test('R16: die Seite blaettert ueber die Bausteine, nicht ueber eigene Kalenderrechnung', () => {
-  const src = readFileSync(new URL('../public/pages/health.js', import.meta.url), 'utf8');
+  const src = healthSource();
   assert.match(src, /function stepAnchor\(dir\) \{\s*vitals\.anchor = stepVitalAnchor\(vitals\.range, vitals\.anchor, dir\);\s*\}/);
   assert.match(src, /function stepActivityWeek\(dir\) \{\s*activity\.anchor = stepActivityAnchor\(activity\.anchor, dir\);\s*\}/);
 });
@@ -775,7 +776,7 @@ test('R18: die Kennzahlkarte hat vier feste Zeilen - Kopf, Wert, Trendlinie, Met
   assert.match(body('.metric-rows > .metric-card', sub), /grid-template-rows:\s*subgrid/);
   assert.doesNotMatch(body('.metric-rows > .metric-card', plain), /subgrid/, 'ohne Subgrid bleibt der Rueckfall mit festen Zeilen');
   // Beide Vitalraster tragen die Anatomie und melden sich als Reihe (Kompaktstufe des Werts).
-  const src = readFileSync(new URL('../public/pages/health.js', import.meta.url), 'utf8');
+  const src = healthSource();
   assert.match(src, /<div class="health-vitals__cards metric-rows" id="health-vitals-cards">/);
   assert.match(src, /<div class="health-overview__vitals-grid metric-rows">/);
   const healthRules = [...eachRule(HEALTH_CSS)];
@@ -848,7 +849,7 @@ test('Messwert-Dialog, Vital-Kachel, Naehrwerte-Leerzustand (Critique 2026-10-16
   const de = JSON.parse(readFileSync(new URL('../public/locales/de.json', import.meta.url), 'utf8'));
   assert.equal(de.health.vitals.metric.spo2, 'Sauerstoff­sättigung', 'Trennstelle an der Wortfuge, nicht in der Silbe');
 
-  const health = readFileSync(new URL('../public/pages/health.js', import.meta.url), 'utf8');
+  const health = healthSource();
   const today = health.slice(health.indexOf('function nutritionTodaySectionMarkup(own)'), health.indexOf('function nutritionProgressRowMarkup('));
   assert.doesNotMatch(today, /emptyHintHTML\(t\('health\.nutrition\.targetNone'\)\)/, 'kein zentrierter Leerhinweis mehr');
   assert.match(today, /<div class="health-nutrition-today__none">/);
@@ -968,7 +969,6 @@ test('#2375: Formular und Server halten eine umgerechnete Einheit an denselben R
 });
 
 test('#2375: der Dialog haelt eine Altzeile nur an, wenn sich die Messung aendert', async () => {
-  const { readFileSync } = await import('node:fs');
   const { vitalMeasureChanged } = await import('../public/utils/health-vitals.js');
   const row = { value_num: 9000000, value_num2: null, value_num3: null, unit: 'g' };
   const notiz = { value_num: 9000000, value_num2: null, value_num3: null, note: 'Bestand' };
@@ -976,7 +976,7 @@ test('#2375: der Dialog haelt eine Altzeile nur an, wenn sich die Messung aender
   assert.equal(vitalMeasureChanged(row, { ...notiz, value_num: 8000000 }), true);
   assert.equal(vitalMeasureChanged(row, { ...notiz, value_num3: 60 }), true);
   assert.equal(vitalMeasureChanged(row, { ...notiz, unit: 'kg' }), true);
-  const page = readFileSync(new URL('../public/pages/health.js', import.meta.url), 'utf8');
+  const page = healthSource();
   assert.match(page, /const judged = !isEdit \|\| vitalMeasureChanged\(row, patch\);\s+if \(judged && reportFieldErrors\(vitalPlausibility\(body\)/);
 });
 
@@ -1016,7 +1016,7 @@ test('die harten Grenzen von Formular und Server sind dieselben, und weich liegt
 });
 
 test('der Vitalwerte-Dialog haelt Unmoegliches an und zeigt Ungewoehnliches als Hinweis', () => {
-  const src = readFileSync(new URL('../public/pages/health.js', import.meta.url), 'utf8');
+  const src = healthSource();
   assert.match(src, /if \(judged && reportFieldErrors\(vitalPlausibility\(body\)\.hard\.map\(/, 'Speichern prueft die harten Grenzen nicht');
   assert.match(src, /<p class="form-hint form-hint--warning" id="vital-plausibility" role="status" hidden><\/p>/);
   // Seit der R19-Nachlese beim Abschluss des Feldes (change), siehe unten.
@@ -1028,7 +1028,7 @@ test('der Vitalwerte-Dialog haelt Unmoegliches an und zeigt Ungewoehnliches als 
 // Blutdruck 80/120): vorher Hinweis + Feldfehler, nachher nur der Feldfehler;
 // ein ungewoehnlicher Wert (250/80) zeigt den Hinweis weiter.
 test('Re-Kritik: steht ein harter Fehler am Feld, schweigt der Plausibilitaets-Hinweis dazu', () => {
-  const src = readFileSync(new URL('../public/pages/health.js', import.meta.url), 'utf8');
+  const src = healthSource();
   const update = src.slice(src.indexOf('const updatePlausibility = () => {'), src.indexOf('const clearPlausibilityWhenResolved'));
   assert.match(src, /const fieldCarriesError = \(\) => Boolean\(fieldsHost\.querySelector\('\[aria-invalid="true"\]'\)\);/,
     'der Hinweis fragt, ob ein Wertefeld seinen Fehler selbst traegt');
@@ -1042,7 +1042,7 @@ test('Re-Kritik: steht ein harter Fehler am Feld, schweigt der Plausibilitaets-H
 // stand beim Tippen von "37,5 °C" schon nach der "3" als "nicht moeglich" da.
 // Gezeigt wird erst beim Abschluss des Feldes, beim Tippen nur weggenommen.
 test('der Plausibilitaets-Hinweis erscheint nach dem Eingeben, nicht waehrend', () => {
-  const src = readFileSync(new URL('../public/pages/health.js', import.meta.url), 'utf8');
+  const src = healthSource();
   assert.match(src, /fieldsHost\.addEventListener\('input', clearPlausibilityWhenResolved\)/,
     'auf input wird der Hinweis gezeigt - mitten im Tippen');
   assert.match(src, /fieldsHost\.addEventListener\('change', updatePlausibility\)/);
@@ -1139,7 +1139,7 @@ test('R21 D6: der Satz oben nennt die Veraenderung seit der letzten Messung - oh
   await inUebersicht(() => {
     assert.equal(health.overviewBriefMarkup(), '', 'ohne Messung kein Satz');
   }, []);
-  const src = readFileSync(new URL('../public/pages/health.js', import.meta.url), 'utf8');
+  const src = healthSource();
   assert.match(src, /\$\{overviewBriefMarkup\(\)\}\s*\$\{overviewGridMarkup\(\)\}/, 'der Satz steht ueber den Karten');
   const { hoistPlan } = await import('../public/utils/health-hoist.js');
   assert.ok(hoistPlan({ split: false, overview: true, phone: true }).some((p) => p.part === 'brief'),
@@ -1147,7 +1147,7 @@ test('R21 D6: der Satz oben nennt die Veraenderung seit der letzten Messung - oh
 });
 
 test('R21 D6: die Vitalwerte-Seite zeigt keine leere Kachel mehr - auf keiner Breite', () => {
-  const src = readFileSync(new URL('../public/pages/health.js', import.meta.url), 'utf8');
+  const src = healthSource();
   const fn = src.slice(src.indexOf('function renderCards() {'), src.indexOf('function vitalsEmptyRowMarkup() {'));
   assert.match(fn, /all\.filter\(\(entry\) => entry\.series\.latest\)/, 'nur gemessene Messarten werden zur Kachel');
   assert.match(fn, /vitalsEmptyRowMarkup\(\)/, 'ohne jede Messung die ruhige Zeile');

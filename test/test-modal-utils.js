@@ -9,6 +9,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { eachRule } from './css-rules.js';
+import { healthSource } from './page-files.js';
 
 // /i18n.js wird durch test-browser-loader.mjs gemockt (--loader Flag)
 const {
@@ -1683,7 +1684,7 @@ test('Erstfokus per Selektor: die genannte Pflicht-Auswahl, sonst die Regel (R24
       lage.aufraeumen();
     }
   }
-  const health = readFileSync(new URL('../public/pages/health.js', import.meta.url), 'utf8');
+  const health = healthSource();
   assert.match(health, /initialFocus: dialogInitialFocus\(isEdit, '#activity-type'\)/, 'die Aktivitaet nennt ihre Art');
 });
 

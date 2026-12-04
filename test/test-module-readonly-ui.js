@@ -58,7 +58,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { eachRule } from './css-rules.js';
-import { pageSource } from './page-files.js';
+import { pageSource, healthSource } from './page-files.js';
 
 // Die Seiten ziehen Web Components mit, die zur Ladezeit von HTMLElement
 // ableiten. Node kennt das Global nicht; ein leerer Platzhalter reicht, weil
@@ -88,7 +88,7 @@ const { __test: notes } = await import('../public/pages/notes.js');
 const { __test: contacts } = await import('../public/pages/contacts.js');
 const { __test: birthdays } = await import('../public/pages/birthdays.js');
 // #1265 P2: Gesundheit (acht Tabs).
-const { __test: health } = await import('../public/pages/health.js');
+const { __test: health } = await import('../public/pages/health/index.ts');
 
 /** Ein Modul auf 'read' stellen und danach wieder aufräumen. */
 function withAccess(modules, fn) {
@@ -3268,7 +3268,7 @@ function mitView(name, patch, fn) {
   try { return fn(); } finally { health.setViewStateForTest(name, zurueck || {}); }
 }
 
-const HEALTH_SRC = readFileSync(new URL('../public/pages/health.js', import.meta.url), 'utf8');
+const HEALTH_SRC = healthSource();
 // Kommentarfrei messen: sonst haelt ausgerechnet die Begruendung den Test gruen
 // (dieselbe Regel wie bei CAL_CODE oben).
 const HEALTH_CODE = HEALTH_SRC.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
@@ -4018,7 +4018,7 @@ test('readOnlyLatch(): Erfassungsphase, Positivliste, und das Fasten-Panel bleib
   const fn = healthFn('readOnlyLatch');
   assert.match(fn, /if \(!readOnly\(\)\) return;/);
   assert.match(fn, /data-fasting-root/,
-    'pages/health-fasting.js fragt selbst und zeigt bei read eine vollstaendige Leseansicht');
+    'pages/health/views/fasting.ts fragt selbst und zeigt bei read eine vollstaendige Leseansicht');
   assert.match(fn, /READ_SAFE_ACTIONS\.has/);
   assert.match(fn, /closest\(WRITE_HOOKS\)/);
   // Erfassungsphase: ein Riegel in der Blasenphase kaeme nach dem Listener am
@@ -4108,7 +4108,7 @@ test('der Fasten-Tab fragte schon immer selbst - und tut es weiter', () => {
   // Schreibweg geht zusaetzlich durch requireFastingWrite(). Deshalb nimmt ihn
   // readOnlyLatch() aus - und deshalb steht hier die Zusicherung, dass die
   // Grundlage dafuer noch da ist.
-  const seite = readFileSync(new URL('../public/pages/health-fasting.js', import.meta.url), 'utf8');
+  const seite = readFileSync(new URL('../public/pages/health/views/fasting.ts', import.meta.url), 'utf8');
   assert.match(seite, /const writable = [^\n]*moduleAccess\('health'\) === 'write'/);
   const controls = readFileSync(new URL('../public/components/fasting-controls.js', import.meta.url), 'utf8');
   assert.match(controls, /moduleAccess\('health'\) !== 'write'\) throw new Error\('FASTING_READ_ONLY'\)/);

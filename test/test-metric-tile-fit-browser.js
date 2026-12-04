@@ -30,6 +30,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import puppeteer from 'puppeteer';
 import { launchBrowser } from '../scripts/lib/chrome-executable.js';
 import { tempDir } from './tmp-dir.js';
+import { healthSource } from './page-files.js';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const SHEETS = ['tokens', 'reset', 'layout', 'typography', 'panel', 'health'];
@@ -157,7 +158,7 @@ function assertOneLine(rows, where) {
 }
 
 test('die Sonde misst das Markup, das health.js schreibt', () => {
-  const source = readFileSync(join(ROOT, 'public/pages/health.js'), 'utf8');
+  const source = healthSource();
   // Beide Kachelbauer setzen Wert und Einheit als Geschwister in `.metric-card__body`.
   const pair = source.split('<span class="metric-card__value">${esc(card.value)}</span>${unit ? ` <span class="metric-card__unit">${unit}</span>` : \'\'}').length - 1;
   assert.equal(pair, 2, 'cardMarkup() und overviewVitalCardMarkup() setzen Wert und Einheit nicht mehr so, wie die Sonde sie nachbaut');
@@ -321,7 +322,7 @@ test('der Container ist die Wertzeile, nicht die Kachel', async () => {
  * `.cycle-hero__side` shrink-to-fit: gemessen 8px Seite, Raster "0px 0px",
  * Kacheln 26px, die Texte liefen buchstabenweise senkrecht. */
 test('die Sonde misst das Zyklus-Markup, das health.js schreibt', () => {
-  const source = readFileSync(join(ROOT, 'public/pages/health.js'), 'utf8');
+  const source = healthSource();
   assert.match(source, /<div class="cycle-hero">\s*\$\{cycleRingMarkup\(prediction\)\}/, 'der Zykluskopf beginnt nicht mehr mit dem Ring');
   assert.match(source, /<div class="cycle-hero__side">\s*\$\{cycleStatsMarkup\(prediction\)\}\s*<\/div>/, 'die Kennzahlen stehen nicht mehr in .cycle-hero__side');
   assert.ok(source.includes('return `<div class="cycle-stats">${tiles.join(\'\')}</div>`;'), 'die Kennzahlreihe heisst anders');

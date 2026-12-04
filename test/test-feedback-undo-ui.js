@@ -12,6 +12,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
+import { healthSource } from './page-files.js';
 
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
 
@@ -86,7 +87,7 @@ test('Haushaltshilfe: Erledigen und Ein-/Auschecken quittieren im Tipp, der Besu
 });
 
 test('Gesundheit: eine Dosis quittiert mit Namen und schreibt beim Rueckgaengig den Abzug gut', () => {
-  const src = read('public/pages/health.js');
+  const src = healthSource();
   const ack = body(src, 'function acknowledgeDose(');
   assert.match(ack, /\/health\/logs\/\$\{log\.id\}\/undo/);
   assert.match(ack, /stock_deducted/);

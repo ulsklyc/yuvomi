@@ -22,9 +22,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
-import { readFileSync } from 'node:fs';
 import { createHealthApp } from './health-app.js';
 import Database from 'better-sqlite3-multiple-ciphers';
+import { healthSource } from './page-files.js';
 
 process.env.DB_PATH = ':memory:';
 
@@ -34,7 +34,7 @@ const toasts = [];
 globalThis.window.yuvomi = { ...globalThis.window.yuvomi, showToast: (text, kind) => { toasts.push([text, kind]); } };
 
 const { MIGRATIONS, _setTestDatabase } = await import('../server/db.js');
-const { __test: page } = await import('../public/pages/health.js');
+const { __test: page } = await import('../public/pages/health/index.ts');
 const { __test: settings } = await import('../public/settings/pages/modules-health.js');
 const { CASE_MESSAGES, GONE_REASONS } = await import('../public/utils/friendly-error.js');
 
@@ -676,7 +676,7 @@ test('Einstellungen: Erfolg nach Dialogwechsel - Vorsorgeart anlegen, aendern, l
 // ---------------------------------------------------------------------------
 
 test('Seite: jedes Gesundheitsformular traegt novalidate und fragt die Regeln seines Markups (Critique R21)', () => {
-  const src = readFileSync(new URL('../public/pages/health.js', import.meta.url), 'utf8');
+  const src = healthSource();
   const forms = [...src.matchAll(/<form id="([\w-]+)"([^>]*)>/g)];
   assert.ok(forms.length >= 12, `Reichweite: ${forms.length} Formulare gefunden`);
   const ohne = forms.filter(([, , attrs]) => !/\bnovalidate\b/.test(attrs)).map(([, id]) => id);

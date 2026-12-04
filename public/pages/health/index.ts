@@ -1,9 +1,13 @@
 /**
- * Entry of the health page: render() and update(). The parts are ordered from the
- * bottom up (a part imports only parts before it in health-config order): state, shared
- * helpers, area models, dialogs, areas, the overview, the navigation, this entry.
- * A lower part that has to reload or draw a higher area calls it through `healthHooks`.
- * Part of the health page; the entry and the order of the parts: health/index.ts.
+ * Entry of the health page: render() and update(), the only module the router loads.
+ * The parts beside it are layered from the bottom up, and a part imports only parts of a
+ * lower layer: state.ts (module state, `healthState`, and `healthHooks`), the shared
+ * helpers (common, access, format, charts, panels, ui-parts), the area models
+ * (views/*-model.ts), the dialogs (dialogs/), the areas (views/), the overview, the
+ * navigation (areas-nav, area-status, detail-chrome, fab), and this entry. A lower part
+ * that has to reload or draw a higher area calls it through `healthHooks`, which this
+ * entry installs, so no runtime import runs upwards. Fasting (views/fasting.ts) loads on
+ * demand from views/fasting-mount.ts.
  */
 
 import { t } from '/i18n.js';

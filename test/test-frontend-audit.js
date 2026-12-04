@@ -19,7 +19,7 @@ import {
 } from './dialog-grammar.js';
 import { lateModalCalls } from './late-modal-close.js';
 import { reloadsAfterWrite } from './reload-after-write.js';
-import { pageEntries, pageSourceFiles, pageSource, overviewBuildSource } from './page-files.js';
+import { pageEntries, pageSourceFiles, pageSource, overviewBuildSource, healthSource } from './page-files.js';
 
 // A page cut into a folder (`public/pages/<module>/`, phase 4 C) still answers to its old
 // name: `read('../public/pages/<module>.js')` returns the whole folder as one text.
@@ -302,7 +302,6 @@ const LATE_MODAL_BESTAND = {
     'pages/budget-plans.js': 0,
     'pages/budget.js': 0,
     'pages/contacts.js': 0,
-    'pages/health.js': 0,
     'pages/housekeeping.js': 0,
     'pages/inventory.js': 0,
     'pages/meals.js': 0,
@@ -476,7 +475,7 @@ test('der Spaet-Dialog-Scanner erkennt das Muster, das er zaehlt', () => {
 // Eine Ausnahme braucht hier einen Eintrag `'datei:Aufruf': 'Grund'`, und der
 // Grund muss sagen, warum das Nachladen dort nie im catch des Speicherns landet.
 const RELOAD_AFTER_WRITE_ERLAUBT = {
-  'pages/health.js:reloadVitalsAfterSave':
+  'pages/health/dialogs/vital.ts:healthHooks.reloadVitalsAfterSave':
     'faengt den Fehler von loadVitals() selbst und zeichnet den Ladefehler in die Vitalwerte-Flaeche; es wirft nie',
 };
 
@@ -503,7 +502,7 @@ test('eine Dosis bucht ihren Bestandsabzug in derselben Anfrage, nicht als zweit
   // Zwei Anfragen fuer eine Aktion: scheiterte das PATCH stock_qty, stand die
   // Dosis gebucht und der Bestand nicht gezaehlt. Der Server bucht beides in
   // einer Transaktion (routes/health/medications.js, stock_deduct).
-  const src = withoutCommentsKeepingLines(read('../public/pages/health.js'));
+  const src = withoutCommentsKeepingLines(healthSource());
   assert.doesNotMatch(src, /api\.patch\([^)]*\{\s*stock_qty\s*:\s*next/, 'kein selbst gerechneter Rest per PATCH nach einer Dosis');
   // Bedarfsdosis und der gemeinsame Weg der geplanten Dosis schicken den Abzug mit.
   assert.equal((src.match(/stock_deduct\s*:\s*dose/g) ?? []).length, 2, 'Bedarfsdosis + sendScheduledDose schicken stock_deduct');
@@ -514,7 +513,7 @@ test('jede Dosis-Buchung traegt einen Idempotency-Key, den ein Wiederholversuch 
   // verlorene Antwort mit erneutem Tipp nicht nur einen doppelten Log, sondern
   // einen doppelten Abzug. Der Schluessel laesst die Idempotenz-Middleware die
   // erste Antwort wiedergeben (Regeln: utils/health-meds.js createDoseAttempts).
-  const src = withoutCommentsKeepingLines(read('../public/pages/health.js'));
+  const src = withoutCommentsKeepingLines(healthSource());
   const fn = (name) => {
     const at = src.search(new RegExp(`(?:async )?function ${name}\\(`));
     assert.ok(at >= 0, `${name}() fehlt`);
@@ -1632,7 +1631,7 @@ test('jede Sub-Tab-Leiste erklärt ihre Semantik, und zwar die, die ihre Routen 
   const health = read('../public/utils/health-tabs.js');
   assert.doesNotMatch(health, /renderSubTabs|semantics:/,
     'Gesundheit hat seit R10 keine Leiste - die Uebersicht ist die Navigation');
-  const healthPage = read('../public/pages/health.js');
+  const healthPage = healthSource();
   assert.match(healthPage, /data-health-panel="\$\{esc\(panel\.route\)\}"/,
     'health.js rendert jeden Bereich als eigenes Panel');
   assert.match(healthPage, /mountMasterDetail\(\{[\s\S]{0,200}address: healthAddress/,
@@ -19269,7 +19268,7 @@ test('Gesundheit: die letzten Vitalwerte ueberspannen die Spalten der Uebersicht
   // 308 (2 x 150 + Abstand). Neun Kacheln untereinander, 930px hoch, daneben
   // 640px leer. Als Band ueber alle Spalten traegt sie vier bis fuenf Kacheln
   // je Zeile.
-  const health = read('../public/pages/health.js');
+  const health = healthSource();
   // Seit R16 ist ihr Titel zugleich der Weg zu allen Werten (fuenfter Parameter).
   // R24 (G5 P2-7): am Telefon heisst sie „Zuletzt gemessen" - Teilname und Weg bleiben.
   assert.match(health, /overviewCard\('activity', phone \? 'health\.overview\.vitals\.recentTitle' : 'health\.overview\.vitals\.title',\s*overviewVitalsMarkup\(\), 'vitals', \{ action: 'ov-go-vitals' \}\)/,
@@ -23104,7 +23103,7 @@ test('R20: die Einstellungsleiste beginnt mit einer Sprungmarke ins Blatt', () =
 // `summary` mit `display: flex` - ohne Dreieck, ohne Chevron, 40px hoch, und
 // las sich wie eine Ueberschrift.
 test('R20: der Aufklapper des Einnahmeprotokolls zeigt, dass er aufgeht, und hat volle Zielhoehe', () => {
-  const health = read('../public/pages/health.js');
+  const health = healthSource();
   assert.match(health, /<details class="health-medlog">\s*<summary>[\s\S]*?data-lucide="chevron-down" class="health-medlog__chevron"/, 'der Chevron steht im summary');
   const css = [...eachRule(read('../public/styles/health.css'))].filter((r) => !r.at.length);
   const rule = (sel) => css.find((r) => r.selector.trim() === sel)?.body ?? '';
@@ -23139,7 +23138,7 @@ test('R20: sichtbare Etiketten stehen im Namen, und es gibt genau einen Hauptber
   assert.match(cell, /<div class="month-day__visual" aria-hidden="true">/);
   assert.match(read('../public/styles/calendar.css'), /\.month-day__visual \{\s*display: contents;/, 'die Geometrie bleibt');
 
-  assert.match(read('../public/pages/health.js'), /const parts = \[String\(Number\(String\(c\.dateKey\)\.slice\(8, 10\)\)\), dateText\(c\.dateKey\)\];/, 'Zyklustag: die Ziffer zuerst');
+  assert.match(healthSource(), /const parts = \[String\(Number\(String\(c\.dateKey\)\.slice\(8, 10\)\)\), dateText\(c\.dateKey\)\];/, 'Zyklustag: die Ziffer zuerst');
   assert.match(read('../public/utils/sub-tabs.js'), /btn\.append\(document\.createTextNode\(' '\), badge\);/, '„Einkauf 23" statt „Einkauf23"');
   const budget = read('../public/pages/budget.js');
   assert.match(budget, /<button class="budget-account__main" type="button" data-drill="\$\{a\.id\}">/, 'Kontozeile ohne aria-label');
@@ -23341,8 +23340,8 @@ test('DW-P2-11: die ruhige Zeile haelt die Aktion am Ende, und die Uebersicht ha
   assert.doesNotMatch(dash, /\.widget__empty-cta|\.widget__retry/, 'die eigenen Leerzustands-Knoepfe sind weg');
   const page = overviewBuildSource();
   assert.doesNotMatch(page, /class="widget__empty"/, 'jede leere Kachel geht ueber widgetEmptyHtml/cardEmptyRowHtml');
-  assert.match(read('../public/pages/health.js'), /import \{[^}]*cardEmptyRowHtml[^}]*\} from '\/utils\/empty-state\.js';/, 'die Gesundheit nimmt dieselbe Zeile');
-  assert.doesNotMatch(read('../public/pages/health.js'), /function cardEmptyRowHtml\(/, 'keine zweite Fassung in health.js');
+  assert.match(healthSource(), /import \{[^}]*cardEmptyRowHtml[^}]*\} from '\/utils\/empty-state\.js';/, 'die Gesundheit nimmt dieselbe Zeile');
+  assert.doesNotMatch(healthSource(), /function cardEmptyRowHtml\(/, 'keine zweite Fassung in health.js');
 });
 
 test('Dashboard: der Kachelname steht im Markup immer in esc()', () => {

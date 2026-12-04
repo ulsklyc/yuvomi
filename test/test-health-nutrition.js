@@ -620,7 +620,7 @@ test('die Zeilen des Tabs werden wirklich gerendert und lassen einen nicht angeg
   // hier Textguards gegen den Quelltext. Diese beiden Renderer sind rein genug,
   // um sie wirklich aufzurufen - ein Tippfehler in einem Schluessel oder eine
   // vertauschte Einheit faellt damit auf, statt bis in die Oberflaeche zu gehen.
-  const { __test: health } = await import('../public/pages/health.js');
+  const { __test: health } = await import('../public/pages/health/index.ts');
 
   const zeile = health.nutritionRowMarkup({
     id: 7, title: 'Linsensuppe <b>', consumed_at: '2026-06-01T12:30', meal_type: 'lunch',
