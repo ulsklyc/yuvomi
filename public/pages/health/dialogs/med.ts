@@ -13,6 +13,7 @@ import { toggleRowHtml } from '/settings/components.js';
 import { daysMaskToIndices, indicesToDaysMask, WEEKDAY_COUNT } from '/utils/health-meds.js';
 import { reloadAfterSave } from '/utils/reload-after-save.js';
 import { healthHooks } from '../state.ts';
+import type { MedicationRow } from '../types.ts';
 import { fmtNum } from '../format.ts';
 import { defaultVisibility, ownerField, readOnly } from '../access.ts';
 import { WEEKDAY_KEYS, WEEKDAY_LABEL_KEYS, meds } from '../views/meds-model.ts';
@@ -22,10 +23,17 @@ import { reportError } from '../reload.ts';
 // Medikament-Modal (Anlegen/Bearbeiten inkl. Einnahmeplan)
 // --------------------------------------------------------
 
-export function openMedModal(med) {
+/** Die Zeile, wie die Liste sie liefert - `min_interval_hours` fehlt in types.ts. */
+type MedDialogRow = MedicationRow & { min_interval_hours?: number | null };
+/** Ein Einnahmeplan im Editor: aus dem Entwurf (Id als Text) oder vom Server. */
+type SchedRow = { id: string | number; time_of_day: string; days_mask: number | null; dose_qty?: number | null };
+/** Ein noch nicht gespeichertes Zeitfenster (das Speichern legt es mit an). */
+type ScheduleDraft = { time_of_day: string; days_mask: number | null; dose_qty?: number };
+
+export function openMedModal(med: MedDialogRow | null) {
   if (readOnly()) return;  // #1265, dritte Linie: auch ein Aufruf ohne Knopf endet hier
   const isEdit = Boolean(med && med.id);
-  const val = (v) => (v == null ? '' : String(v));
+  const val = (v: unknown) => (v == null ? '' : String(v));
   // EIN SCHRITT STATT ZWEIEN (R20, Re-Critique 2026-10-17 a5 P2-8): ein neues
   // Medikament bekam seinen Einnahmeplan erst nach dem Speichern ("Speichere
   // das Medikament, dann ..."), also Dialog zu, Zeile suchen, Dialog wieder
@@ -152,13 +160,13 @@ export function openMedModal(med) {
       panel.querySelector('[data-action="cancel"]')?.addEventListener('click', () => closeModal({ force: true }));
       panel.querySelector('[data-action="med-delete"]')?.addEventListener('click', () => deleteMed(med));
 
-      panel.querySelector('#med-form').addEventListener('submit', async (e) => {
+      panel.querySelector('#med-form').addEventListener('submit', async (e: Event) => {
         e.preventDefault();
         const submitBtn = panel.querySelector('[type="submit"]');
         // KEINE BROWSER-BLASEN (Critique R21, a5): das Formular traegt
         // `novalidate`, die Regeln des Markups (required, min, step, Zahl)
         // melden sich am Feld - in der Stimme der App (constraintErrors).
-        if (reportFieldErrors(constraintErrors(e.currentTarget))) return;
+        if (reportFieldErrors(constraintErrors(e.currentTarget as HTMLFormElement))) return;
         const body = collectMedBody(panel);
         if (!body) {
           reportFieldError(panel.querySelector('#med-name'), t('health.meds.nameRequired'));
@@ -167,7 +175,7 @@ export function openMedModal(med) {
         const modalContext = captureModalContext();
         submitBtn.disabled = true;
         try {
-          if (isEdit) await api.patch(`/health/medications/${med.id}`, body);
+          if (isEdit) await api.patch(`/health/medications/${med!.id}`, body);
           // Medikament und Entwurfsplan in EINEM Request (#2054): der Server
           // schreibt beides in einer Transaktion. Scheitert er, steht nichts
           // - der Dialog bleibt mit allen Eingaben offen, Speichern versucht
@@ -189,16 +197,16 @@ export function openMedModal(med) {
   });
 }
 
-function collectMedBody(panel) {
-  const name = panel.querySelector('#med-name')?.value.trim();
+function collectMedBody(panel: HTMLElement) {
+  const name = panel.querySelector<HTMLInputElement>('#med-name')?.value.trim();
   if (!name) return null;
 
-  const num = (sel) => {
-    const raw = panel.querySelector(sel)?.value;
+  const num = (sel: string) => {
+    const raw = panel.querySelector<HTMLInputElement>(sel)?.value;
     return raw !== '' && raw != null ? Number(raw) : null;
   };
-  const str = (sel) => panel.querySelector(sel)?.value?.trim() || undefined;
-  const isPrn = Boolean(panel.querySelector('#med-prn')?.checked);
+  const str = (sel: string) => panel.querySelector<HTMLInputElement | HTMLTextAreaElement>(sel)?.value?.trim() || undefined;
+  const isPrn = Boolean(panel.querySelector<HTMLInputElement>('#med-prn')?.checked);
 
   return {
     name,
@@ -208,8 +216,8 @@ function collectMedBody(panel) {
     stock_unit: str('#med-stock-unit'),
     refill_threshold: num('#med-refill'),
     note: str('#med-note'),
-    visibility: panel.querySelector('#med-visibility')?.value || 'private',
-    active: panel.querySelector('#med-active')?.checked ? 1 : 0,
+    visibility: panel.querySelector<HTMLSelectElement>('#med-visibility')?.value || 'private',
+    active: panel.querySelector<HTMLInputElement>('#med-active')?.checked ? 1 : 0,
     prn: isPrn ? 1 : 0,
     // Faellt der Haken, raeumen die beiden Felder mit ab - sie stehen dann zwar
     // noch ausgefuellt hinter `display: none`, beschreiben aber nichts mehr.
@@ -220,7 +228,7 @@ function collectMedBody(panel) {
   };
 }
 
-export async function deleteMed(med) {
+export async function deleteMed(med: MedicationRow | null) {
   if (!med?.id) return;
   if (!(await confirmOverModal(t('health.meds.deleteConfirm'),
     { danger: true, confirmLabel: t('common.delete'), detail: t('health.meds.deleteConfirmDetail') }))) return;
@@ -238,7 +246,7 @@ export async function deleteMed(med) {
 // Zeichnet den Einnahmeplan-Editor im Modal (Liste + Hinzufügen-Formular) und
 // verdrahtet ihn. Für ein noch nicht gespeichertes Medikament arbeitet er auf
 // dem Entwurf (`draft`), den das Speichern des Medikaments anlegt (R20).
-function renderSchedEditor(panel, med, draft = null) {
+function renderSchedEditor(panel: HTMLElement, med: MedicationRow | null, draft: ScheduleDraft[] | null = null) {
   const host = panel.querySelector('#med-sched-editor');
   if (!host) return;
   host.replaceChildren();
@@ -247,7 +255,7 @@ function renderSchedEditor(panel, med, draft = null) {
   // Ein Entwurf hat noch keine id; die Zeile braucht eine zum Loeschen.
   const schedules = isDraft
     ? (draft || []).map((s, i) => ({ ...s, id: `draft-${i}` }))
-    : (meds.schedulesByMed[med.id] || []);
+    : (meds.schedulesByMed[med!.id] || []);
   const list = schedules.length
     ? `<ul class="health-sched-list">${schedules.map(schedRowMarkup).join('')}</ul>`
     : `<div class="health-sched-empty">${esc(t('health.meds.schedule.none'))}</div>`;
@@ -280,7 +288,7 @@ function renderSchedEditor(panel, med, draft = null) {
   wireSchedEditor(panel, med, draft);
 }
 
-function schedRowMarkup(s) {
+function schedRowMarkup(s: SchedRow) {
   const indices = daysMaskToIndices(s.days_mask);
   const daysLabel = (s.days_mask == null || indices.length === WEEKDAY_COUNT)
     ? t('health.meds.schedule.daily')
@@ -294,8 +302,8 @@ function schedRowMarkup(s) {
     </li>`;
 }
 
-function wireSchedEditor(panel, med, draft = null) {
-  const host = panel.querySelector('#med-sched-editor');
+function wireSchedEditor(panel: HTMLElement, med: MedicationRow | null, draft: ScheduleDraft[] | null = null) {
+  const host = panel.querySelector('#med-sched-editor')!;
   const isDraft = !med?.id;
 
   host.querySelectorAll('.health-weekday').forEach((btn) =>
@@ -304,29 +312,29 @@ function wireSchedEditor(panel, med, draft = null) {
       btn.setAttribute('aria-pressed', String(on));
     }));
 
-  host.querySelector('[data-action="sched-add"]')?.addEventListener('click', async (e) => {
-    const addBtn = e.currentTarget;
-    const time = host.querySelector('#sched-time')?.value;
+  host.querySelector('[data-action="sched-add"]')?.addEventListener('click', async (e: Event) => {
+    const addBtn = e.currentTarget as HTMLButtonElement;
+    const time = host.querySelector<HTMLInputElement>('#sched-time')?.value;
     if (!time) {
       reportFieldError(host.querySelector('#sched-time'), t('health.meds.schedule.timeRequired'));
       return;
     }
-    const doseRaw = host.querySelector('#sched-dose')?.value;
-    const indices = [...host.querySelectorAll('.health-weekday.is-active')].map((b) => Number(b.dataset.day));
+    const doseRaw = host.querySelector<HTMLInputElement>('#sched-dose')?.value;
+    const indices = [...host.querySelectorAll<HTMLElement>('.health-weekday.is-active')].map((b) => Number(b.dataset.day));
 
-    const body = { time_of_day: time, days_mask: indicesToDaysMask(indices) };
+    const body: ScheduleDraft = { time_of_day: time, days_mask: indicesToDaysMask(indices) };
     if (doseRaw !== '' && doseRaw != null) body.dose_qty = Number(doseRaw);
 
     if (isDraft) {
-      draft.push(body);
+      draft!.push(body);
       renderSchedEditor(panel, med, draft);
       return;
     }
     addBtn.disabled = true;
     try {
-      const res = await api.post(`/health/medications/${med.id}/schedules`, body);
+      const res = await api.post(`/health/medications/${med!.id}/schedules`, body);
       const created = res.data;
-      meds.schedulesByMed[med.id] = [...(meds.schedulesByMed[med.id] || []), created];
+      meds.schedulesByMed[med!.id] = [...(meds.schedulesByMed[med!.id] || []), created];
       renderSchedEditor(panel, med);
     } catch (err) {
       console.error('[Health] schedule add error:', err);
@@ -335,13 +343,13 @@ function wireSchedEditor(panel, med, draft = null) {
     }
   });
 
-  host.querySelectorAll('[data-sched-del]').forEach((btn) =>
+  host.querySelectorAll<HTMLButtonElement>('[data-sched-del]').forEach((btn) =>
     btn.addEventListener('click', async () => {
       if (isDraft) {
         // Ein Entwurf liegt nur hier: das Anlegen schreibt Medikament und Plan
         // zusammen oder gar nicht (#2054), am Server steht davon nichts.
         const index = Number(String(btn.dataset.schedDel).replace('draft-', ''));
-        draft.splice(index, 1);
+        draft!.splice(index, 1);
         renderSchedEditor(panel, med, draft);
         return;
       }
@@ -349,7 +357,7 @@ function wireSchedEditor(panel, med, draft = null) {
       btn.disabled = true;
       try {
         await api.delete(`/health/schedules/${id}`);
-        meds.schedulesByMed[med.id] = (meds.schedulesByMed[med.id] || []).filter((s) => s.id !== id);
+        meds.schedulesByMed[med!.id] = (meds.schedulesByMed[med!.id] || []).filter((s) => s.id !== id);
         renderSchedEditor(panel, med);
       } catch (err) {
         console.error('[Health] schedule delete error:', err);

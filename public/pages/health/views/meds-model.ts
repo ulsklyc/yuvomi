@@ -4,7 +4,7 @@
  */
 
 import { medicationCountsToday, currentSchedules, scheduledLogs } from '/utils/health-meds.js';
-import type { MedsState } from '../types.ts';
+import type { MedsState, MedicationLogRow } from '../types.ts';
 
 // ========================================================
 // MEDIKAMENTE-TAB
@@ -65,10 +65,10 @@ export function allSchedules() {
  * ausgelassene Dosis eines anderen Medikaments. Das Einnahmeprotokoll
  * (`medLogHistoryMarkup`) zeigt sie weiter.
  */
-export function allLogsInRange(from, to) {
-  const out = [];
+export function allLogsInRange(from: string, to: string) {
+  const out: MedicationLogRow[] = [];
   for (const m of meds.list.filter(medicationCountsToday)) {
-    for (const l of scheduledLogs(meds.logsByMed[m.id])) {
+    for (const l of scheduledLogs(meds.logsByMed[m.id]) as MedicationLogRow[]) {
       const key = String(l.scheduled_at || l.taken_at || l.created_at || '').slice(0, 10);
       if (key >= from && key <= to) out.push(l);
     }
@@ -76,14 +76,14 @@ export function allLogsInRange(from, to) {
   return out;
 }
 
-export function findLogForDose(dose) {
-  return (meds.logsByMed[dose.medicationId] || []).find(
+export function findLogForDose(dose: { medicationId: number | null; scheduleId: number | null; scheduledAt: string }) {
+  return (meds.logsByMed[dose.medicationId!] || []).find(
     (l) => l.schedule_id === dose.scheduleId && l.scheduled_at === dose.scheduledAt
   ) || null;
 }
 
 /** Ein Log-Eintrag aus dem geladenen Bestand, samt Medikamentenname. */
-export function findMedLog(logId) {
+export function findMedLog(logId: number) {
   for (const m of meds.list) {
     const hit = (meds.logsByMed[m.id] || []).find((l) => l.id === logId);
     if (hit) return { ...hit, medName: m.name };

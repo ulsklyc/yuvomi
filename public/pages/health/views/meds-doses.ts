@@ -16,6 +16,7 @@ import { computeDueDoses, computeAdherence, medicationCountsToday, prnDoseState,
 import { cardEmptyRowHtml } from '/utils/empty-state.js';
 import { reloadAfterSave } from '/utils/reload-after-save.js';
 import { healthState, healthHooks } from '../state.ts';
+import type { MedicationRow, MedicationLogRow } from '../types.ts';
 import { fmtNum } from '../format.ts';
 import { canEditFor, readOnly } from '../access.ts';
 import { allLogsInRange, allSchedules, findLogForDose, meds } from './meds-model.ts';
@@ -53,7 +54,17 @@ export function dueTodayMarkup() {
 const DOSE_HOOKS = { take: 'data-dose-take', skip: 'data-dose-skip' };
 export const OVERVIEW_DOSE_HOOKS = { take: 'data-ov-dose-take', skip: 'data-ov-dose-skip' };
 
-export function doseActionsMarkup(dose, log, name, own, hooks = DOSE_HOOKS) {
+/** Eine faellige Dosis, wie computeDueDoses() sie liefert. */
+interface DueDose {
+  scheduleId: number | null;
+  medicationId: number | null;
+  date: string;
+  time: string;
+  scheduledAt: string;
+  dose_qty: number | null;
+}
+
+export function doseActionsMarkup(dose: DueDose, log: MedicationLogRow | null | undefined, name: string, own: boolean, hooks = DOSE_HOOKS) {
   const status = log?.status;
   // Eingenommen sagt der volle Ring vorn (doseCheckMarkup), kein Wort am Ende.
   if (status === 'taken') return '';
@@ -97,7 +108,7 @@ export function doseActionsMarkup(dose, log, name, own, hooks = DOSE_HOOKS) {
  * (acknowledgeDose). Eingenommen ist der Ring voll; ohne Recht oder nach dem
  * Ueberspringen steht er als Zeichen (`--static`), nicht als Knopf.
  */
-export function doseCheckMarkup(dose, log, name, own, hooks = DOSE_HOOKS) {
+export function doseCheckMarkup(dose: DueDose, log: MedicationLogRow | null | undefined, name: string, own: boolean, hooks = DOSE_HOOKS) {
   const status = log?.status;
   const tick = '<i data-lucide="check" class="check-ring__check" aria-hidden="true"></i>';
   if (status === 'taken') {
@@ -111,11 +122,11 @@ export function doseCheckMarkup(dose, log, name, own, hooks = DOSE_HOOKS) {
 }
 
 /** Der Ring quittiert den Tipp sofort; scheitert die Buchung, wird er wieder leer. */
-export function markDoseCheck(btn, on) {
+export function markDoseCheck(btn: HTMLElement | null, on: boolean) {
   if (btn?.classList?.contains('check-ring')) btn.classList.toggle('check-ring--done', on);
 }
 
-export function dueRowMarkup(dose, med, log) {
+export function dueRowMarkup(dose: DueDose, med: MedicationRow | null | undefined, log: MedicationLogRow | null | undefined) {
   const name = med ? med.name : '';
   const own = canEditFor(meds.personId, meds.meId);
   const doseText = dose.dose_qty != null ? ` · ${t('health.meds.doseQty', { count: fmtNum(dose.dose_qty) })}` : '';
@@ -144,19 +155,19 @@ export function dueRowMarkup(dose, med, log) {
 // --------------------------------------------------------
 
 /** Der Datenzugang eines Tabs, damit ein Renderer beiden dient. */
-function prnScope(scope) {
+function prnScope(scope: string) {
   return scope === 'overview'
     ? { list: overview.meds, logs: overview.logsByMed, own: canEditFor(overview.personId, overview.meId), reload: healthHooks.reloadOverview }
     : { list: meds.list,     logs: meds.logsByMed,     own: canEditFor(meds.personId, meds.meId),         reload: healthHooks.reloadMeds };
 }
 
 /** Die aktiven Bedarfsmedikamente eines Tabs. */
-export function prnMeds(scope) {
+export function prnMeds(scope: string) {
   return prnScope(scope).list.filter((m) => m.prn && medicationCountsToday(m));
 }
 
 /** Zeitpunkt lesbar: die Uhrzeit allein nur, wenn sie noch heute liegt. */
-function prnWhenLabel(at) {
+function prnWhenLabel(at: Date) {
   // `at` ist ein Zeitpunkt: sein Kalendertag kommt aus der Anzeigezone, nicht aus
   // den Browser-Gettern - sonst vergleicht die Zeile zwei verschiedene Uhren.
   const sameDay = zonedDateKey(at) === todayKey();
@@ -164,7 +175,7 @@ function prnWhenLabel(at) {
 }
 
 /** Restdauer als „5 Std. 20 Min." bzw. „20 Min.". */
-function prnRemainingLabel(ms) {
+function prnRemainingLabel(ms: number) {
   const { hours, minutes } = splitRemaining(ms);
   return hours > 0
     ? t('health.meds.prn.remainingHm', { hours, minutes })
@@ -182,7 +193,7 @@ function prnRemainingLabel(ms) {
  *
  * @returns {{ lead:string, detail:string, full:string }}
  */
-function prnStatusParts(state) {
+function prnStatusParts(state: ReturnType<typeof prnDoseState>) {
   if (!state.allowed && state.nextAllowedAt) {
     const lead = t('health.meds.prn.nextAt', { time: prnWhenLabel(state.nextAllowedAt) });
     const detail = prnRemainingLabel(state.remainingMs);
@@ -198,7 +209,7 @@ function prnStatusParts(state) {
 }
 
 /** Die Statuszeile als Markup - eine Quelle fuer Erstaufbau und Minutentakt. */
-function prnStatusMarkup(state) {
+function prnStatusMarkup(state: ReturnType<typeof prnDoseState>) {
   const parts = prnStatusParts(state);
   // Der Countdown wird aus `data-prn-next` neu geschrieben, nicht aus einem
   // laufenden Zaehler - deshalb ueberlebt er Reload und Geraetewechsel.
@@ -209,7 +220,7 @@ function prnStatusMarkup(state) {
   // abgelaufen" gemeldet und damit im Minutenrhythmus beide Tabs neu gebaut -
   // ein offenes Einnahmeprotokoll klappt dabei zu, Scrollstand und Fokus gehen
   // verloren.
-  const countdown = state.allowed ? '' : state.nextAllowedAt.toISOString();
+  const countdown = state.allowed ? '' : state.nextAllowedAt!.toISOString();
   return `
     <span class="health-prn__status" data-prn-countdown title="${esc(parts.full)}"
           data-prn-next="${esc(countdown)}">
@@ -218,7 +229,7 @@ function prnStatusMarkup(state) {
     </span>`;
 }
 
-export function prnRowMarkup(med, scope, own) {
+export function prnRowMarkup(med: MedicationRow, scope: string, own: boolean) {
   const s = prnScope(scope);
   const state = prnDoseState(med, s.logs[med.id] || []);
   const doseText = med.prn_dose_qty != null
@@ -245,7 +256,7 @@ export function prnRowMarkup(med, scope, own) {
 }
 
 /** Die Liste selbst - ohne Ueberschrift, die setzt der jeweilige Tab. */
-export function prnListMarkup(scope) {
+export function prnListMarkup(scope: string) {
   const list = prnMeds(scope);
   if (!list.length) return '';
   const own = prnScope(scope).own;
@@ -262,15 +273,15 @@ export function prnListMarkup(scope) {
 function refreshPrnCountdowns() {
   const now = Date.now();
   let expired = false;
-  for (const el of document.querySelectorAll('[data-prn-countdown]')) {
-    const next = parseLogInstant(el.dataset.prnNext);
+  for (const el of document.querySelectorAll<HTMLElement>('[data-prn-countdown]')) {
+    const next = parseLogInstant(el.dataset.prnNext as string);
     if (!next) continue;
     const remaining = next.getTime() - now;
     if (remaining <= 0) { expired = true; continue; }
     const lead = t('health.meds.prn.nextAt', { time: prnWhenLabel(next) });
     const detail = prnRemainingLabel(remaining);
     el.title = `${lead} · ${detail}`;
-    el.querySelector('.health-prn__lead').textContent = lead;
+    el.querySelector('.health-prn__lead')!.textContent = lead;
     const detailEl = el.querySelector('.health-prn__detail');
     if (detailEl) detailEl.textContent = detail;
   }
@@ -307,14 +318,14 @@ function stopPrnTicker() {
 export const doseInFlight = new Set();
 
 /** JEDEN Buchungsknopf eines Medikaments sperren oder freigeben. */
-export function setDoseBusy(medId, busy) {
+export function setDoseBusy(medId: number, busy: boolean) {
   if (busy) doseInFlight.add(medId); else doseInFlight.delete(medId);
   for (const el of doseButtonsFor(medId)) el.disabled = busy;
 }
 
 /** Alle Knoepfe, die fuer dieses Medikament eine Dosis buchen - geplant wie bei Bedarf. */
-function doseButtonsFor(medId) {
-  return document.querySelectorAll(
+function doseButtonsFor(medId: number) {
+  return document.querySelectorAll<HTMLButtonElement>(
     `[data-prn-take][data-med-id="${medId}"],`
     + `[data-dose-take][data-med-id="${medId}"], [data-dose-skip][data-med-id="${medId}"],`
     + `[data-ov-dose-take][data-med-id="${medId}"], [data-ov-dose-skip][data-med-id="${medId}"]`,
@@ -322,10 +333,10 @@ function doseButtonsFor(medId) {
 }
 
 /** Eine Bedarfsdosis buchen. */
-export async function handlePrnDose(btn) {
+export async function handlePrnDose(btn: HTMLButtonElement) {
   if (readOnly()) return;  // #1265, dritte Linie: auch ein Aufruf ohne Knopf endet hier
   const scope = btn.dataset.prnScope;
-  const s = prnScope(scope);
+  const s = prnScope(scope!);
   const medId = Number(btn.dataset.medId);
   const med = s.list.find((m) => m.id === medId);
   if (!med) return;
@@ -340,7 +351,7 @@ export async function handlePrnDose(btn) {
   if (fruehGefragt) {
     const ok = await confirmModal(t('health.meds.prn.earlyConfirm'), {
       detail: t('health.meds.prn.earlyDetail', {
-        time: prnWhenLabel(state.nextAllowedAt),
+        time: prnWhenLabel(state.nextAllowedAt!),
         remaining: prnRemainingLabel(state.remainingMs),
       }),
       confirmLabel: t('health.meds.prn.earlyConfirmAction'),
@@ -351,7 +362,7 @@ export async function handlePrnDose(btn) {
   setDoseBusy(medId, true);
   markDoseCheck(btn, true);
   const dose = med.prn_dose_qty != null ? Number(med.prn_dose_qty) : null;
-  let booked = null;
+  let booked: { data?: MedicationLogRow; stock_deducted?: number } | null = null;
   try {
     // Eine Bedarfsdosis hat kein Vorkommen, an dem der Server eine Wiederholung
     // erkennen koennte - nur ihr Schluessel (postDose) haelt einen zweiten Tipp
@@ -515,14 +526,14 @@ export const doseAttempts = createDoseAttempts();
  * Rumpf: kam der erste an, gibt der Server dessen Antwort zurueck, statt eine
  * zweite Dosis zu buchen und den Bestand ein zweites Mal abzuziehen.
  */
-async function postDose(actionKey, path, buildBody, medId) {
+async function postDose(actionKey: string, path: string, buildBody: () => object, medId: number) {
   const { key, body } = doseAttempts.attempt(actionKey, buildBody, medId);
   try {
     const res = await api.post(path, body, { headers: { 'Idempotency-Key': key } });
     doseAttempts.settle(actionKey);
     return res;
   } catch (err) {
-    doseAttempts.settle(actionKey, err);
+    doseAttempts.settle(actionKey, err as Parameters<typeof doseAttempts.settle>[1]);
     throw err;
   }
 }
@@ -535,13 +546,13 @@ async function postDose(actionKey, path, buildBody, medId) {
  * in einer Transaktion. Vorher folgte ein zweites PATCH stock_qty, und
  * scheiterte es, stand die Dosis gebucht und der Bestand nicht gezaehlt.
  */
-export function sendScheduledDose({ medId, logId, scheduleId, scheduledAt, dose, action }) {
+export function sendScheduledDose({ medId, logId, scheduleId, scheduledAt, dose, action }: { medId: number; logId: number | null; scheduleId: number | null; scheduledAt: string | null; dose: number | null; action: string }) {
   const deduct = action === 'take' && dose != null && Number.isFinite(dose) ? { stock_deduct: dose } : {};
   if (logId) {
     return postDose(`log:${logId}:${action}`, `/health/logs/${logId}/${action}`, () => deduct, medId);
   }
   return postDose(`dose:${medId}:${scheduleId ?? ''}:${scheduledAt ?? ''}:${action}`, `/health/medications/${medId}/logs`, () => {
-    const body = { status: action === 'take' ? 'taken' : 'skipped' };
+    const body: { status: string; scheduled_at?: string; schedule_id?: number; dose_qty?: number; taken_at?: string } = { status: action === 'take' ? 'taken' : 'skipped' };
     if (scheduledAt) body.scheduled_at = scheduledAt;
     if (scheduleId) body.schedule_id = scheduleId;
     if (dose != null && Number.isFinite(dose)) body.dose_qty = dose;
@@ -555,7 +566,7 @@ export function sendScheduledDose({ medId, logId, scheduleId, scheduledAt, dose,
 }
 
 /** Der Name eines Medikaments aus Medikamente-Tab oder Uebersicht. */
-export function medNameOf(medId) {
+export function medNameOf(medId: number) {
   return (meds.list ?? []).find((m) => m.id === medId)?.name
     ?? (overview.meds ?? []).find((m) => m.id === medId)?.name
     ?? '';
@@ -567,7 +578,7 @@ export function medNameOf(medId) {
  * UND Bestand zurueck (POST /logs/:id/undo): gutgeschrieben wird, was die
  * Buchung laut Antwort wirklich abzog (`stock_deducted`), nicht die Dosis.
  */
-export function acknowledgeDose(booked, name, action) {
+export function acknowledgeDose(booked: { data?: MedicationLogRow; stock_deducted?: number } | null, name: string, action: string) {
   const log = booked?.data;
   const sentence = name
     ? t(action === 'skip' ? 'health.meds.doseSkippedNamed' : 'health.meds.doseTakenNamed', { name })
@@ -576,7 +587,7 @@ export function acknowledgeDose(booked, name, action) {
     window.yuvomi?.showToast(sentence, 'success');
     return;
   }
-  const credit = Number(booked.stock_deducted) || 0;
+  const credit = Number(booked!.stock_deducted) || 0;
   offerUndo({
     message: sentence,
     undo: async () => {
@@ -587,7 +598,7 @@ export function acknowledgeDose(booked, name, action) {
   });
 }
 
-export async function handleDose(btn, action) {
+export async function handleDose(btn: HTMLButtonElement, action: string) {
   if (readOnly()) return;  // #1265, dritte Linie: auch ein Aufruf ohne Knopf endet hier
   const medId = Number(btn.dataset.medId);
   // Dieselbe Sperre wie bei der Bedarfsdosis: bei einem Medikament mit Plan UND

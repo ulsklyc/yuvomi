@@ -25,7 +25,7 @@ import { reportError } from '../reload.ts';
  * ihn sonst beim nächsten Lauf wieder anlegt - das Löschen sähe aus wie ein
  * Erfolg und wäre eine Rückkehr auf Raten. Der Server weist es entsprechend ab.
  */
-export function openMedLogModal(logId) {
+export function openMedLogModal(logId: number) {
   if (readOnly()) return;  // #1265, dritte Linie: auch ein Aufruf ohne Knopf endet hier
   const entry = findMedLog(logId);
   if (!entry) return;
@@ -85,15 +85,15 @@ export function openMedLogModal(logId) {
       panel.querySelector('[data-action="cancel"]')?.addEventListener('click', () => closeModal({ force: true }));
       panel.querySelector('[data-action="medlog-delete"]')?.addEventListener('click', () => deleteMedLog(entry));
 
-      panel.querySelector('#medlog-form').addEventListener('submit', async (e) => {
+      panel.querySelector('#medlog-form').addEventListener('submit', async (e: Event) => {
         e.preventDefault();
         const submitBtn = panel.querySelector('[type="submit"]');
         // KEINE BROWSER-BLASEN (Critique R21, a5): das Formular traegt
         // `novalidate`, die Regeln des Markups (required, min, step, Zahl)
         // melden sich am Feld - in der Stimme der App (constraintErrors).
-        if (reportFieldErrors(constraintErrors(e.currentTarget))) return;
+        if (reportFieldErrors(constraintErrors(e.currentTarget as HTMLFormElement))) return;
         const status = statusField.value;
-        const body = { status };
+        const body: { status: string; taken_at?: string } = { status };
         if (status === 'taken') {
           const date = panel.querySelector('#medlog-date')?.value || dateValue;
           const time = panel.querySelector('#medlog-time')?.value || '00:00';
@@ -117,7 +117,7 @@ export function openMedLogModal(logId) {
   });
 }
 
-export function deleteMedLog(entry) {
+export function deleteMedLog(entry: { id: number } | null) {
   if (!entry?.id) return;
   closeModal({ force: true, context: captureModalContext() });
   deleteRowWithUndo({

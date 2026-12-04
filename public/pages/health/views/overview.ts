@@ -27,9 +27,9 @@ import { doseAttempts, prnListMarkup, prnMeds } from './meds-doses.ts';
 import { medsWithPlansPath, splitMedPlans, wirePrn } from './meds.ts';
 import { handleOverviewDose, overviewAdherenceMarkup, overviewBriefMarkup, overviewCard, overviewCycleTileMarkup, overviewDueMarkup, overviewUpcomingMarkup, overviewVitalsMarkup } from './overview-tiles.ts';
 
-export function maybeMountOverview(activeRoute) {
+export function maybeMountOverview(activeRoute: string) {
   if (activeRoute !== '/health') return;
-  const root = healthState._container?.querySelector('[data-overview-root]');
+  const root = healthState._container?.querySelector<HTMLElement>('[data-overview-root]');
   if (!root) return;
   adoptSessionPerson(overview);
   if (overview.root === root && overview.loaded) return;
@@ -38,8 +38,8 @@ export function maybeMountOverview(activeRoute) {
 }
 
 async function mountOverview() {
-  overview.root.replaceChildren();
-  overview.root.insertAdjacentHTML('beforeend',
+  overview.root!.replaceChildren();
+  overview.root!.insertAdjacentHTML('beforeend',
     areaLoadingMarkup('overview', 'list'));
 
   try {
@@ -212,7 +212,7 @@ export function overviewGridMarkup({ phone = isPhone() } = {}) {
   }
 
   // Titel und Markup zusammen: die Zeile nennt, was hinter ihr liegt.
-  const rest = [adherence, cycleTile, reminders].filter(Boolean);
+  const rest = [adherence, cycleTile, reminders].filter(Boolean) as Array<{ title: string; html: string }>;
 
   /* TELEFON: WAS HEUTE ANSTEHT ZUERST, DER REST HINTER EINER ZEILE (R16, R24).
    * Die Wurzel des Moduls IST dort die Uebersicht - „Heute faellig" und
@@ -246,7 +246,7 @@ export function overviewGridMarkup({ phone = isPhone() } = {}) {
 
 function wireOverview() {
   wireTablistKeys(overview.root);
-  installPopoverMenus(overview.root);
+  installPopoverMenus(overview.root!);
   wirePersonSwitcher(overview, switchOverviewPerson);
 
   // Kein `return` als Riegel: dieser Tab mischt lesende und schreibende
@@ -255,29 +255,29 @@ function wireOverview() {
   // (#1265).
   // Ausserhalb der Bedingung, aus demselben Grund wie in wireMeds(): der
   // Bedarfs-Countdown ist Auskunft und braucht seinen Ticker auch ohne Recht.
-  wirePrn(overview.root);
+  wirePrn(overview.root!);
 
   if (!readOnly()) {
-    overview.root.querySelectorAll('[data-ov-dose-take]').forEach((btn) =>
+    overview.root!.querySelectorAll<HTMLButtonElement>('[data-ov-dose-take]').forEach((btn) =>
       btn.addEventListener('click', () => handleOverviewDose(btn, 'take')));
-    overview.root.querySelectorAll('[data-ov-dose-skip]').forEach((btn) =>
+    overview.root!.querySelectorAll<HTMLButtonElement>('[data-ov-dose-skip]').forEach((btn) =>
       btn.addEventListener('click', () => handleOverviewDose(btn, 'skip')));
   }
 
-  overview.root.querySelectorAll('[data-vital-nav]').forEach((card) =>
+  overview.root!.querySelectorAll<HTMLElement>('[data-vital-nav]').forEach((card) =>
     card.addEventListener('click', () => {
-      vitals.selectedType = card.dataset.vitalNav;
+      vitals.selectedType = card.dataset.vitalNav!;
       window.yuvomi?.navigate('/health/vitals');
     }));
 
-  overview.root.querySelector('[data-action="ov-go-cycle"]')
+  overview.root!.querySelector('[data-action="ov-go-cycle"]')
     ?.addEventListener('click', () => window.yuvomi?.navigate('/health/cycle'));
-  overview.root.querySelector('[data-action="ov-go-vitals"]')
+  overview.root!.querySelector('[data-action="ov-go-vitals"]')
     ?.addEventListener('click', () => window.yuvomi?.navigate('/health/vitals'));
 
   // Telefon: "Alle Werte anzeigen" - derselbe Schalter wie "Weitere Messwerte".
-  const moreToggle = overview.root.querySelector('.health-overview__more-toggle');
-  const more = overview.root.querySelector('#health-overview-more');
+  const moreToggle = overview.root!.querySelector('.health-overview__more-toggle');
+  const more = overview.root!.querySelector<HTMLElement>('#health-overview-more');
   moreToggle?.addEventListener('click', () => {
     overview.moreExpanded = !overview.moreExpanded;
     moreToggle.setAttribute('aria-expanded', String(overview.moreExpanded));

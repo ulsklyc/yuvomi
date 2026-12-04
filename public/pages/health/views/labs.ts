@@ -12,6 +12,7 @@ import { installPopoverMenus } from '/utils/popover-menu.js';
 import { personSwitcherMarkup } from '/utils/health-person-switcher.js';
 import { summarizeReport, analyteNames, analyteTrend, defaultTrendAnalyte, LAB_FLAGS } from '/utils/health-labs.js';
 import { emptyHintHTML } from '/utils/empty-state.js';
+import type { LabReportRow, LabResultRow } from '../types.ts';
 import { healthState } from '../state.ts';
 import { areaEmptyHtml, areaLoadingMarkup, mountAreaLoadError } from '../common.ts';
 import { fmtNum } from '../format.ts';
@@ -24,9 +25,9 @@ import { refreshHealthFab } from '../fab.ts';
 import { drawHealthCharts } from './vitals-cards.ts';
 import { adoptSessionPerson, loadHealthMembers } from './vitals.ts';
 
-export function maybeMountLabs(activeRoute) {
+export function maybeMountLabs(activeRoute: string) {
   if (activeRoute !== '/health/labs') return;
-  const root = healthState._container?.querySelector('[data-labs-root]');
+  const root = healthState._container?.querySelector<HTMLElement>('[data-labs-root]');
   if (!root) return;
   adoptSessionPerson(labs);
   if (labs.root === root && labs.loaded) return;
@@ -35,8 +36,8 @@ export function maybeMountLabs(activeRoute) {
 }
 
 async function mountLabs() {
-  labs.root.replaceChildren();
-  labs.root.insertAdjacentHTML('beforeend',
+  labs.root!.replaceChildren();
+  labs.root!.insertAdjacentHTML('beforeend',
     areaLoadingMarkup('labs', 'list'));
 
   try {
@@ -60,7 +61,7 @@ async function loadLabs() {
     labs.selectedReportId = labs.reports[0]?.id ?? null;
   }
   const names = analyteNames(labs.reports);
-  if (!names.includes(labs.trendAnalyte)) labs.trendAnalyte = defaultTrendAnalyte(labs.reports);
+  if (!names.includes(labs.trendAnalyte!)) labs.trendAnalyte = defaultTrendAnalyte(labs.reports);
 }
 
 function selectedReport() {
@@ -138,7 +139,7 @@ function labReportListMarkup() {
   return labs.reports.map(labReportCardMarkup).join('');
 }
 
-function labReportCardMarkup(report) {
+function labReportCardMarkup(report: LabReportRow) {
   const sum = summarizeReport(report);
   const active = report.id === labs.selectedReportId;
   const dateLabel = dateText(report.report_date);
@@ -211,13 +212,13 @@ export function labDetailMarkup() {
  * Tabelle, und die Spalte „Bewertung" stand leer bis auf eine Zeile. Jetzt
  * waehlt der Tipp auf den Namen den Verlauf darunter (aria-pressed), und die
  * Bewertung steht als Zeichen an ihrem Wert - Pfeil und Wort, wie mobil. */
-function labTrendButtonMarkup(r) {
+function labTrendButtonMarkup(r: { analyte: string }) {
   const selected = r.analyte === currentTrendAnalyte();
   return `<button type="button" class="health-lab-analyte" data-lab-trend="${esc(r.analyte)}" aria-pressed="${selected}"
     aria-controls="health-lab-trend" aria-label="${esc(t('health.labs.trend.showFor', { name: r.analyte }))}">${esc(r.analyte)}</button>`;
 }
 
-function resultRowMarkup(r) {
+function resultRowMarkup(r: LabResultRow) {
   const unit = r.unit ? ` ${esc(r.unit)}` : '';
   const refText = referenceLabel(r.ref_low, r.ref_high);
   const flag = flagIndicatorMarkup(r.flag);
@@ -238,8 +239,8 @@ function resultRowMarkup(r) {
  * vorn, sonst bleibt die Reihenfolge des Befunds. Die Tabelle bleibt ab
  * 640px; beide Fassungen stehen im Markup, CSS zeigt je Breite eine
  * (`display: none` nimmt die andere auch aus dem Accessibility-Baum). */
-function resultListMarkup(results) {
-  const abnormal = (r) => r.flag === 'low' || r.flag === 'high';
+function resultListMarkup(results: LabResultRow[]) {
+  const abnormal = (r: LabResultRow) => r.flag === 'low' || r.flag === 'high';
   const ordered = [...results.filter(abnormal), ...results.filter((r) => !abnormal(r))];
   return `
     <ul class="health-lab-rows">${ordered.map((r) => {
@@ -257,7 +258,7 @@ function resultListMarkup(results) {
     </ul>`;
 }
 
-function referenceLabel(refLow, refHigh) {
+function referenceLabel(refLow: number | null, refHigh: number | null) {
   const low = refLow == null ? null : fmtNum(refLow);
   const high = refHigh == null ? null : fmtNum(refHigh);
   if (low !== null && high !== null) return `${low} - ${high}`;
@@ -273,17 +274,17 @@ function referenceLabel(refLow, refHigh) {
 /** Der Analyt, dessen Verlauf gerade steht: gewaehlt, sonst der Vorschlag. */
 function currentTrendAnalyte() {
   const names = analyteNames(labs.reports);
-  return names.includes(labs.trendAnalyte) ? labs.trendAnalyte : defaultTrendAnalyte(labs.reports);
+  return names.includes(labs.trendAnalyte!) ? labs.trendAnalyte : defaultTrendAnalyte(labs.reports);
 }
 
 function labTrendMarkup() {
   const names = analyteNames(labs.reports);
   if (names.length === 0) return '';
   const selected = currentTrendAnalyte();
-  const points = analyteTrend(labs.reports, selected);
+  const points = analyteTrend(labs.reports, selected!);
 
   const body = points.length >= 2
-    ? labTrendChart(points, selected)
+    ? labTrendChart(points, selected!)
     : emptyHintHTML(t('health.labs.trend.tooFew'));
 
   return `
@@ -295,7 +296,7 @@ function labTrendMarkup() {
     </div>`;
 }
 
-export function labTrendChart(points, analyteName) {
+export function labTrendChart(points: ReturnType<typeof analyteTrend>, analyteName: string) {
   const { W, H } = CHART;
   const { left, right, top: pTop, bottom: pBottom } = chartScales();
   const n = points.length;
@@ -321,8 +322,8 @@ export function labTrendChart(points, analyteName) {
   const to = points[n - 1].date;
   const timed = from !== to;
   const xs = chartTimePositions(points.map((p) => p.date));
-  const x = (i) => xs[i];
-  const y = (v) => pBottom - ((v - min) / (max - min)) * (pBottom - pTop);
+  const x = (i: number) => xs[i];
+  const y = (v: number) => pBottom - ((v - min) / (max - min)) * (pBottom - pTop);
 
   // Referenzband: gefülltes Rechteck zwischen ref_low und ref_high, sonst eine
   // einzelne gestrichelte Grenzlinie.
@@ -337,7 +338,7 @@ export function labTrendChart(points, analyteName) {
       <line class="health-chart__band-line" x1="${left}" y1="${yHigh.toFixed(1)}" x2="${right}" y2="${yHigh.toFixed(1)}" />
       <line class="health-chart__band-line" x1="${left}" y1="${yLow.toFixed(1)}" x2="${right}" y2="${yLow.toFixed(1)}" />`;
   } else if (refLow != null || refHigh != null) {
-    const yr = y(refLow != null ? refLow : refHigh);
+    const yr = y(refLow != null ? refLow : refHigh!);
     band = `<line class="health-chart__band-line" x1="${left}" y1="${yr.toFixed(1)}" x2="${right}" y2="${yr.toFixed(1)}" />`;
   }
 
@@ -346,14 +347,14 @@ export function labTrendChart(points, analyteName) {
 
   const linePts = points.map((p, i) => `${x(i).toFixed(1)},${y(p.value).toFixed(1)}`).join(' ');
   const dots = points.map((p, i) => {
-    const color = FLAG_DOT_COLORS[p.flag] || 'var(--module-health)';
+    const color = FLAG_DOT_COLORS[p.flag as string] || 'var(--module-health)';
     const val = unit ? `${fmtNum(p.value)} ${unit}` : fmtNum(p.value);
     return `<circle cx="${x(i).toFixed(1)}" cy="${y(p.value).toFixed(1)}" r="3.5" fill="${color}"><title>${esc(`${dateText(p.date)}: ${val}`)}</title></circle>`;
   }).join('');
 
   // Screenreader-Tabelle: Datum, Wert, Referenz, Einordnung — dieselben Daten wie
   // die Punkt-Farben, aber vorlesbar.
-  const refText = (lo, hi) => {
+  const refText = (lo: number | null, hi: number | null) => {
     if (lo != null && hi != null) return `${fmtNum(lo)}-${fmtNum(hi)}`;
     if (lo != null) return `≥ ${fmtNum(lo)}`;
     if (hi != null) return `≤ ${fmtNum(hi)}`;
@@ -392,7 +393,7 @@ export function labTrendChart(points, analyteName) {
 }
 
 // Punkt-Farben je Flag — nur Tokens, farbcodiert wie die Tabelle.
-const FLAG_DOT_COLORS = {
+const FLAG_DOT_COLORS: Record<string, string> = {
   low: 'var(--color-info)',
   normal: 'var(--color-success)',
   high: 'var(--color-danger)',
@@ -401,11 +402,11 @@ const FLAG_DOT_COLORS = {
 function wireLabs() {
   drawHealthCharts(labs.root, 'health-labs');
   wireTablistKeys(labs.root);
-  installPopoverMenus(labs.root);
+  installPopoverMenus(labs.root!);
   wirePersonSwitcher(labs, switchLabsPerson);
 
 
-  labs.root.querySelectorAll('.health-lab-card').forEach((card) =>
+  labs.root!.querySelectorAll<HTMLElement>('.health-lab-card').forEach((card) =>
     card.addEventListener('click', () => {
       const id = Number(card.dataset.reportId);
       if (id === labs.selectedReportId) return;
@@ -415,7 +416,7 @@ function wireLabs() {
       // der Neuaufbau tauschte die Liste aus, und der Fokus fiel auf BODY -
       // der naechste Tab begann wieder oben auf der Seite. Die gewaehlte Karte
       // steht im neuen Baum unter derselben ID.
-      labs.root.querySelector(`.health-lab-card[data-report-id="${id}"]`)?.focus({ preventScroll: true });
+      labs.root!.querySelector<HTMLElement>(`.health-lab-card[data-report-id="${id}"]`)?.focus({ preventScroll: true });
     }));
 
   // Kein `return` als Riegel: die Analyt-Auswahl darunter LIEST nur, und eine
@@ -423,8 +424,8 @@ function wireLabs() {
   // falsch herum angewandt (#1265). Deshalb steht hier der eine schreibende
   // Zweig in einer Bedingung.
   if (!readOnly()) {
-    labs.root.querySelector('[data-action="lab-edit"]')?.addEventListener('click', (e) => {
-      const id = Number(e.currentTarget.dataset.reportId);
+    labs.root!.querySelector('[data-action="lab-edit"]')?.addEventListener('click', (e: Event) => {
+      const id = Number((e.currentTarget as HTMLElement).dataset.reportId);
       const report = labs.reports.find((r) => r.id === id);
       if (report) openLabModal(report);
     });
@@ -432,18 +433,18 @@ function wireLabs() {
 
   // Lesend (auch ohne Schreibrecht): der Tipp auf den Analyten waehlt den
   // Verlauf. Der Fokus bleibt an demselben Namen (der Neuaufbau ersetzt ihn).
-  labs.root.querySelectorAll('[data-lab-trend]').forEach((btn) => btn.addEventListener('click', () => {
+  labs.root!.querySelectorAll<HTMLElement>('[data-lab-trend]').forEach((btn) => btn.addEventListener('click', () => {
     const name = btn.dataset.labTrend;
     const inList = Boolean(btn.closest('.health-lab-rows'));
-    labs.trendAnalyte = name;
-    const host = labs.root.querySelector('#health-labs-detail');
+    labs.trendAnalyte = name!;
+    const host = labs.root!.querySelector('#health-labs-detail');
     if (!host) return;
     host.replaceChildren();
     host.insertAdjacentHTML('beforeend', labDetailMarkup());
     if (window.lucide) window.lucide.createIcons({ el: host });
     wireLabsDetail();
     const scope = host.querySelector(inList ? '.health-lab-rows' : '.health-lab-table');
-    [...(scope?.querySelectorAll('[data-lab-trend]') ?? [])].find((b) => b.dataset.labTrend === name)?.focus();
+    [...(scope?.querySelectorAll<HTMLElement>('[data-lab-trend]') ?? [])].find((b) => b.dataset.labTrend === name)?.focus();
   }));
 }
 
@@ -451,25 +452,25 @@ function wireLabs() {
 function wireLabsDetail() {
   drawHealthCharts(labs.root, 'health-labs');
   if (!readOnly()) {
-    labs.root.querySelector('[data-action="lab-edit"]')?.addEventListener('click', (e) => {
-      const id = Number(e.currentTarget.dataset.reportId);
+    labs.root!.querySelector('[data-action="lab-edit"]')?.addEventListener('click', (e: Event) => {
+      const id = Number((e.currentTarget as HTMLElement).dataset.reportId);
       const report = labs.reports.find((r) => r.id === id);
       if (report) openLabModal(report);
     });
   }
   // Lesend (auch ohne Schreibrecht): der Tipp auf den Analyten waehlt den
   // Verlauf. Der Fokus bleibt an demselben Namen (der Neuaufbau ersetzt ihn).
-  labs.root.querySelectorAll('[data-lab-trend]').forEach((btn) => btn.addEventListener('click', () => {
+  labs.root!.querySelectorAll<HTMLElement>('[data-lab-trend]').forEach((btn) => btn.addEventListener('click', () => {
     const name = btn.dataset.labTrend;
     const inList = Boolean(btn.closest('.health-lab-rows'));
-    labs.trendAnalyte = name;
-    const host = labs.root.querySelector('#health-labs-detail');
+    labs.trendAnalyte = name!;
+    const host = labs.root!.querySelector('#health-labs-detail');
     if (!host) return;
     host.replaceChildren();
     host.insertAdjacentHTML('beforeend', labDetailMarkup());
     if (window.lucide) window.lucide.createIcons({ el: host });
     wireLabsDetail();
     const scope = host.querySelector(inList ? '.health-lab-rows' : '.health-lab-table');
-    [...(scope?.querySelectorAll('[data-lab-trend]') ?? [])].find((b) => b.dataset.labTrend === name)?.focus();
+    [...(scope?.querySelectorAll<HTMLElement>('[data-lab-trend]') ?? [])].find((b) => b.dataset.labTrend === name)?.focus();
   }));
 }

@@ -4,7 +4,7 @@
  */
 
 import { medicationCountsToday, currentSchedules, scheduledLogs } from '/utils/health-meds.js';
-import type { OverviewState } from '../types.ts';
+import type { OverviewState, MedicationLogRow } from '../types.ts';
 
 // ========================================================
 // ÜBERSICHT-TAB
@@ -68,13 +68,13 @@ export function overviewAllLogs() {
  * `overviewAllSchedules()`, damit Zaehler und Nenner dieselben Medikamente
  * meinen.
  */
-export function overviewScheduledLogs() {
+export function overviewScheduledLogs(): MedicationLogRow[] {
   return scheduledLogs(overview.meds.filter(medicationCountsToday)
-    .flatMap((m) => overview.logsByMed[m.id] || []));
+    .flatMap((m) => overview.logsByMed[m.id] || [])) as MedicationLogRow[];
 }
 
-export function overviewFindLog(dose) {
-  return (overview.logsByMed[dose.medicationId] || []).find(
+export function overviewFindLog(dose: { medicationId: number | null; scheduleId: number | null; scheduledAt: string }) {
+  return (overview.logsByMed[dose.medicationId!] || []).find(
     (l) => l.schedule_id === dose.scheduleId && l.scheduled_at === dose.scheduledAt,
   ) || null;
 }

@@ -12,6 +12,7 @@ import { personSwitcherMarkup } from '/utils/health-person-switcher.js';
 import { refillState } from '/utils/health-meds.js';
 import { emptyHintHTML } from '/utils/empty-state.js';
 import { healthState, healthHooks } from '../state.ts';
+import type { MedicationRow, MedicationScheduleRow, MedicationLogRow } from '../types.ts';
 import { areaEmptyHtml, areaLoadingMarkup, mountAreaLoadError } from '../common.ts';
 import { fmtNum } from '../format.ts';
 import { canEditFor, readOnly } from '../access.ts';
@@ -25,9 +26,9 @@ import { refreshHealthFab } from '../fab.ts';
 import { adoptSessionPerson, loadHealthMembers } from './vitals.ts';
 import { adherenceMarkup, doseAttempts, doseInFlight, dueTodayMarkup, ensurePrnTicker, handleDose, handlePrnDose, medLogHistoryMarkup, prnListMarkup, prnMeds } from './meds-doses.ts';
 
-export function maybeMountMeds(activeRoute) {
+export function maybeMountMeds(activeRoute: string) {
   if (activeRoute !== '/health/meds') return;
-  const root = healthState._container?.querySelector('[data-meds-root]');
+  const root = healthState._container?.querySelector<HTMLElement>('[data-meds-root]');
   if (!root) return;
   adoptSessionPerson(meds);
   if (meds.root === root && meds.loaded) return;
@@ -36,8 +37,8 @@ export function maybeMountMeds(activeRoute) {
 }
 
 async function mountMeds() {
-  meds.root.replaceChildren();
-  meds.root.insertAdjacentHTML('beforeend',
+  meds.root!.replaceChildren();
+  meds.root!.insertAdjacentHTML('beforeend',
     areaLoadingMarkup('meds', 'list'));
 
   try {
@@ -76,7 +77,7 @@ async function loadMeds() {
  * den richtigen Zeitpunkt zeigt - und die Zeile, die vor einer zu fruehen Dosis
  * warnen soll, waere die eine, die schweigt.
  */
-function medLogWindowDays(med, baseDays) {
+function medLogWindowDays(med: { prn?: 0 | 1; min_interval_hours?: number | null } | null, baseDays: number) {
   const hours = Number(med?.min_interval_hours);
   if (!med?.prn || !Number.isFinite(hours) || hours <= 0) return baseDays;
   return Math.max(baseDays, Math.ceil(hours / 24) + 1);
@@ -94,14 +95,14 @@ const MED_LOG_WINDOW_MAX_DAYS = 28 + 1;
  * @param {string} query  `?user_id=…` oder leer
  * @param {number} baseDays
  */
-export function medsWithPlansPath(query, baseDays) {
+export function medsWithPlansPath(query: string, baseDays: number) {
   const today = todayKey();
   const from = addLocalDays(today, -(Math.max(baseDays, MED_LOG_WINDOW_MAX_DAYS) - 1));
   return `/health/medications${query}${query ? '&' : '?'}include=schedules,logs&logs_from=${from}T00:00&logs_to=${today}T23:59`;
 }
 
 /** Zeitpunkt eines Dosis-Eintrags wie im Server (LOG_WHEN), auf Minuten. */
-function medLogWhen(row) {
+function medLogWhen(row: MedicationLogRow | null) {
   return String(row?.scheduled_at ?? row?.taken_at ?? row?.created_at ?? '').slice(0, 16);
 }
 
@@ -110,11 +111,11 @@ function medLogWhen(row) {
  * Medikament; die Eintraege auf das Fenster des Medikaments zugeschnitten.
  * @returns {{ list: object[], schedulesByMed: Record<number, object[]>, logsByMed: Record<number, object[]> }}
  */
-export function splitMedPlans(rows, baseDays) {
+export function splitMedPlans(rows: Array<MedicationRow & { schedules?: MedicationScheduleRow[]; logs?: MedicationLogRow[] }> | null, baseDays: number) {
   const today = todayKey();
-  const list = [];
-  const schedulesByMed = {};
-  const logsByMed = {};
+  const list: MedicationRow[] = [];
+  const schedulesByMed: Record<number, MedicationScheduleRow[]> = {};
+  const logsByMed: Record<number, MedicationLogRow[]> = {};
   for (const { schedules, logs, ...med } of rows || []) {
     const from = `${addLocalDays(today, -(medLogWindowDays(med, baseDays) - 1))}T00:00`;
     list.push(med);
@@ -195,19 +196,19 @@ export async function reloadMedViews() {
 }
 
 /** Sperrt frisch gezeichnete Knoepfe, deren Buchung noch laeuft. */
-function respectDoseLock(root) {
+function respectDoseLock(root: HTMLElement) {
   // Ein Neuaufbau waehrend einer laufenden Buchung darf keinen Knopf wieder
   // scharf machen - er entsteht ja frisch und wuesste sonst nichts davon.
-  root.querySelectorAll('[data-med-id]').forEach((btn) => {
+  root.querySelectorAll<HTMLButtonElement>('[data-med-id]').forEach((btn) => {
     if (typeof btn.disabled !== 'boolean') return;
     if (doseInFlight.has(Number(btn.dataset.medId))) btn.disabled = true;
   });
 }
 
 /** Bindet die Bedarfsknoepfe eines Wurzelelements. */
-export function wirePrn(root) {
+export function wirePrn(root: HTMLElement) {
   respectDoseLock(root);
-  root.querySelectorAll('[data-prn-take]').forEach((btn) => {
+  root.querySelectorAll<HTMLButtonElement>('[data-prn-take]').forEach((btn) => {
     btn.addEventListener('click', () => handlePrnDose(btn));
   });
   if (root.querySelector('[data-prn-countdown]')) ensurePrnTicker();
@@ -220,7 +221,7 @@ export function medListMarkup() {
   return meds.list.map(medCardMarkup).join('');
 }
 
-export function medCardMarkup(med) {
+export function medCardMarkup(med: MedicationRow) {
   const rf = refillState(med);
   const subtitle = [med.dosage_text, med.form].filter(Boolean).join(' · ');
   const own = canEditFor(meds.personId, meds.meId);
@@ -257,7 +258,7 @@ export function medCardMarkup(med) {
 
 function wireMeds() {
   wireTablistKeys(meds.root);
-  installPopoverMenus(meds.root);
+  installPopoverMenus(meds.root!);
   wirePersonSwitcher(meds, switchMedsPerson);
 
   // Der Riegel vor der ersten schreibenden Verdrahtung (#1265): Tastatur,
@@ -270,11 +271,11 @@ function wireMeds() {
   // Knopf ueber `own`) - hinter dem Riegel bekaeme ein Nur-lesen-Mitglied
   // einen eingefrorenen Zaehler statt einer Auskunft. Der Aufruf ist gefahrlos:
   // ohne Knopf findet `[data-prn-take]` nichts zu verdrahten.
-  wirePrn(meds.root);
+  wirePrn(meds.root!);
 
   if (readOnly()) return;
 
-  meds.root.querySelectorAll('[data-med-edit]').forEach((card) =>
+  meds.root!.querySelectorAll<HTMLElement>('[data-med-edit]').forEach((card) =>
     card.addEventListener('click', () => {
       const id = Number(card.dataset.medEdit);
       const med = meds.list.find((m) => m.id === id);
@@ -282,12 +283,12 @@ function wireMeds() {
     }));
 
   // Eine Zeile im Einnahmeprotokoll korrigieren (#701).
-  meds.root.querySelectorAll('[data-medlog-edit]').forEach((row) =>
+  meds.root!.querySelectorAll<HTMLElement>('[data-medlog-edit]').forEach((row) =>
     row.addEventListener('click', () => openMedLogModal(Number(row.dataset.medlogEdit))));
 
-  meds.root.querySelectorAll('[data-dose-take]').forEach((btn) =>
+  meds.root!.querySelectorAll<HTMLButtonElement>('[data-dose-take]').forEach((btn) =>
     btn.addEventListener('click', () => handleDose(btn, 'take')));
-  meds.root.querySelectorAll('[data-dose-skip]').forEach((btn) =>
+  meds.root!.querySelectorAll<HTMLButtonElement>('[data-dose-skip]').forEach((btn) =>
     btn.addEventListener('click', () => handleDose(btn, 'skip')));
 }
 

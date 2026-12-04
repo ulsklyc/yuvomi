@@ -29,7 +29,7 @@ export const labs: LabsState = {
 
 // Flag-Label-Keys als vollständige Konstanten (kein Konkatenieren in t() — der
 // Frontend-Audit extrahiert String-Literale direkt aus Übersetzungsaufrufen).
-export const LAB_FLAG_LABEL_KEYS = {
+export const LAB_FLAG_LABEL_KEYS: Record<string, string> = {
   low: 'health.labs.flag.low',
   normal: 'health.labs.flag.normal',
   high: 'health.labs.flag.high',
@@ -39,7 +39,7 @@ export const LAB_FLAG_LABEL_KEYS = {
  * ein "-" - bei einem Befund mit acht Werten und einem auffaelligen sieben
  * Striche untereinander, die lauter waren als die eine Zeile, um die es geht.
  * Die Bewertung ist die des Labors; wo sie fehlt, sagt die App nichts dazu. */
-export function flagIndicatorMarkup(flag) {
+export function flagIndicatorMarkup(flag: string | null) {
   if (!flag || !LAB_FLAGS.includes(flag)) return '';
   const icon = flag === 'low' ? 'arrow-down' : (flag === 'high' ? 'arrow-up' : 'check');
   return `

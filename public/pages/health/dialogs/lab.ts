@@ -14,6 +14,7 @@ import { reloadAfterSave } from '/utils/reload-after-save.js';
 import { healthHooks } from '../state.ts';
 import { fmtNum } from '../format.ts';
 import { defaultVisibility, ownerField, readOnly } from '../access.ts';
+import type { LabReportRow, LabResultRow } from '../types.ts';
 import { flagIndicatorMarkup, labs } from '../views/labs-model.ts';
 import { disclaimerMarkup } from '../ui-parts.ts';
 import { reportError } from '../reload.ts';
@@ -22,12 +23,12 @@ import { reportError } from '../reload.ts';
 // Befund-Modal (Kopf-Felder + Analyt-Editor)
 // --------------------------------------------------------
 
-export function openLabModal(report) {
+export function openLabModal(report: LabReportRow | null) {
   if (readOnly()) return;  // #1265, dritte Linie: auch ein Aufruf ohne Knopf endet hier
   const isEdit = Boolean(report && report.id);
-  const val = (v) => (v == null ? '' : String(v));
+  const val = (v: unknown) => (v == null ? '' : String(v));
   const dateValue = isEdit
-    ? String(report.report_date).slice(0, 10)
+    ? String(report!.report_date).slice(0, 10)
     : todayKey();
 
   openModal({
@@ -79,13 +80,13 @@ export function openLabModal(report) {
       panel.querySelector('[data-action="cancel"]')?.addEventListener('click', () => closeModal({ force: true }));
       panel.querySelector('[data-action="lab-delete"]')?.addEventListener('click', () => deleteLabReport(report));
 
-      panel.querySelector('#lab-form').addEventListener('submit', async (e) => {
+      panel.querySelector('#lab-form').addEventListener('submit', async (e: Event) => {
         e.preventDefault();
         const submitBtn = panel.querySelector('[type="submit"]');
         // KEINE BROWSER-BLASEN (Critique R21, a5): das Formular traegt
         // `novalidate`, die Regeln des Markups (required, min, step, Zahl)
         // melden sich am Feld - in der Stimme der App (constraintErrors).
-        if (reportFieldErrors(constraintErrors(e.currentTarget))) return;
+        if (reportFieldErrors(constraintErrors(e.currentTarget as HTMLFormElement))) return;
         const body = collectLabHead(panel);
         if (!body) {
           reportFieldError(panel.querySelector('#lab-date'), t('health.labs.dateRequired'));
@@ -95,7 +96,7 @@ export function openLabModal(report) {
         submitBtn.disabled = true;
         try {
           if (isEdit) {
-            await api.patch(`/health/labs/${report.id}`, body);
+            await api.patch(`/health/labs/${report!.id}`, body);
           } else {
             const created = await api.post('/health/labs', { ...body, ...ownerField(labs.personId, labs.meId) });
             // Neu angelegten Befund direkt selektieren, damit das Detail nicht
@@ -116,19 +117,19 @@ export function openLabModal(report) {
   });
 }
 
-function collectLabHead(panel) {
-  const reportDate = panel.querySelector('#lab-date')?.value;
+function collectLabHead(panel: HTMLElement) {
+  const reportDate = panel.querySelector<HTMLInputElement>('#lab-date')?.value;
   if (!reportDate) return null;
-  const str = (sel) => panel.querySelector(sel)?.value.trim() || undefined;
+  const str = (sel: string) => panel.querySelector<HTMLInputElement | HTMLTextAreaElement>(sel)?.value.trim() || undefined;
   return {
     report_date: reportDate,
     lab_name: str('#lab-name'),
     note: str('#lab-note'),
-    visibility: panel.querySelector('#lab-visibility')?.value || 'private',
+    visibility: panel.querySelector<HTMLSelectElement>('#lab-visibility')?.value || 'private',
   };
 }
 
-export async function deleteLabReport(report) {
+export async function deleteLabReport(report: LabReportRow | null) {
   if (!report?.id) return;
   if (!(await confirmOverModal(t('health.labs.deleteConfirm'),
     { danger: true, confirmLabel: t('common.delete'), detail: t('health.labs.deleteConfirmDetail') }))) return;
@@ -147,7 +148,7 @@ export async function deleteLabReport(report) {
 // Zeichnet den Analyt-Editor im Modal (Liste + Hinzufügen-Formular mit Flag-
 // Vorschau) und verdrahtet ihn. Für einen noch nicht gespeicherten Befund nur
 // ein Hinweis (Analyten über die nested-Endpunkte, wie beim Einnahmeplan).
-export function renderResultEditor(panel, report, { editId = null } = {}) {
+export function renderResultEditor(panel: HTMLElement, report: LabReportRow | null, { editId = null }: { editId?: number | null } = {}) {
   const host = panel.querySelector('#lab-results-editor');
   if (!host) return;
   host.replaceChildren();
@@ -176,8 +177,8 @@ export function renderResultEditor(panel, report, { editId = null } = {}) {
  * eines Analyten zum Korrigieren (R8 H9). Bis R8 liess sich ein Laborwert nur
  * loeschen; ein Tippfehler im Wert kostete die ganze Zeile samt Referenz.
  */
-export function resultFormMarkup(editing = null) {
-  const val = (v) => (editing && v !== null && v !== undefined ? ` value="${esc(String(v))}"` : '');
+export function resultFormMarkup(editing: LabResultRow | null = null) {
+  const val = (v: unknown) => (editing && v !== null && v !== undefined ? ` value="${esc(String(v))}"` : '');
   const actions = editing
     ? `<div class="health-results-add__actions">
         <button type="button" class="btn btn--secondary btn--sm" data-action="res-edit-cancel">${esc(t('common.cancel'))}</button>
@@ -219,7 +220,7 @@ export function resultFormMarkup(editing = null) {
     </div>`;
 }
 
-export function resultEditRowMarkup(r, { editing = false } = {}) {
+export function resultEditRowMarkup(r: LabResultRow, { editing = false }: { editing?: boolean } = {}) {
   const unit = r.unit ? ` ${esc(r.unit)}` : '';
   // DIE ZEILE OEFFNET (R23 S11b): Analyt, Wert und Markierung sind der Knopf,
   // der den Wert ins Formular darueber holt - vorher ein Stift neben dem
@@ -231,21 +232,21 @@ export function resultEditRowMarkup(r, { editing = false } = {}) {
         <span class="health-results-row__value">${esc(fmtNum(r.value_num))}${unit}</span>
         <span class="health-results-row__flag">${flagIndicatorMarkup(r.flag)}</span>
       </button>
-      ${rowActionHtml({ icon: 'trash-2', tone: 'danger', label: t('common.deleteNamed', { name: r.analyte }), attrs: { 'data-result-del': r.id } })}
+      ${rowActionHtml({ icon: 'trash-2', tone: 'danger', label: t('common.deleteNamed', { name: r.analyte }), attrs: { 'data-result-del': r.id! } })}
     </li>`;
 }
 
-function wireResultEditor(panel, report, editing = null) {
-  const host = panel.querySelector('#lab-results-editor');
+function wireResultEditor(panel: HTMLElement, report: LabReportRow, editing: LabResultRow | null = null) {
+  const host = panel.querySelector('#lab-results-editor')!;
 
   const preview = host.querySelector('#res-flag-preview');
-  const valueEl = host.querySelector('#res-value');
-  const lowEl = host.querySelector('#res-ref-low');
-  const highEl = host.querySelector('#res-ref-high');
+  const valueEl = host.querySelector<HTMLInputElement>('#res-value');
+  const lowEl = host.querySelector<HTMLInputElement>('#res-ref-low');
+  const highEl = host.querySelector<HTMLInputElement>('#res-ref-high');
 
   const updatePreview = () => {
     if (!preview) return;
-    const flag = deriveFlag(valueEl?.value, lowEl?.value, highEl?.value);
+    const flag = deriveFlag((valueEl?.value)!, (lowEl?.value)!, (highEl?.value)!);
     preview.replaceChildren();
     if (flag) {
       preview.insertAdjacentHTML('beforeend',
@@ -257,18 +258,18 @@ function wireResultEditor(panel, report, editing = null) {
 
   updatePreview();
 
-  host.querySelectorAll('[data-result-edit]').forEach((btn) =>
+  host.querySelectorAll<HTMLElement>('[data-result-edit]').forEach((btn) =>
     btn.addEventListener('click', () => {
       renderResultEditor(panel, report, { editId: Number(btn.dataset.resultEdit) });
-      panel.querySelector('#res-analyte')?.focus();
+      panel.querySelector<HTMLElement>('#res-analyte')?.focus();
     }));
   host.querySelector('[data-action="res-edit-cancel"]')?.addEventListener('click', () => {
     renderResultEditor(panel, report);
   });
 
-  host.querySelector('[data-action="res-add"], [data-action="res-save"]')?.addEventListener('click', async (e) => {
-    const addBtn = e.currentTarget;
-    const analyte = host.querySelector('#res-analyte')?.value.trim();
+  host.querySelector('[data-action="res-add"], [data-action="res-save"]')?.addEventListener('click', async (e: Event) => {
+    const addBtn = e.currentTarget as HTMLButtonElement;
+    const analyte = host.querySelector<HTMLInputElement>('#res-analyte')?.value.trim();
     const valueRaw = valueEl?.value;
     if (!analyte) {
       reportFieldError(host.querySelector('#res-analyte'), t('health.labs.results.analyteRequired'));
@@ -290,8 +291,8 @@ function wireResultEditor(panel, report, editing = null) {
       return;
     }
 
-    const body = { analyte, value_num: empty ? null : Number(valueRaw) };
-    const unit = host.querySelector('#res-unit')?.value.trim();
+    const body: { analyte: string; value_num: number | null; unit?: string; ref_low?: number; ref_high?: number } = { analyte, value_num: empty ? null : Number(valueRaw) };
+    const unit = host.querySelector<HTMLInputElement>('#res-unit')?.value.trim();
     if (unit) body.unit = unit;
     if (lowEl?.value !== '' && lowEl?.value != null) body.ref_low = Number(lowEl.value);
     if (highEl?.value !== '' && highEl?.value != null) body.ref_high = Number(highEl.value);
@@ -317,7 +318,7 @@ function wireResultEditor(panel, report, editing = null) {
     }
   });
 
-  host.querySelectorAll('[data-result-del]').forEach((btn) =>
+  host.querySelectorAll<HTMLButtonElement>('[data-result-del]').forEach((btn) =>
     btn.addEventListener('click', async () => {
       const id = Number(btn.dataset.resultDel);
       btn.disabled = true;
@@ -340,6 +341,6 @@ function wireResultEditor(panel, report, editing = null) {
 // und Detail-Tabelle synchron.
 function syncLabsAfterResultChange() {
   const names = analyteNames(labs.reports);
-  if (!names.includes(labs.trendAnalyte)) labs.trendAnalyte = defaultTrendAnalyte(labs.reports);
+  if (!names.includes(labs.trendAnalyte!)) labs.trendAnalyte = defaultTrendAnalyte(labs.reports);
   healthHooks.renderLabsShell!();
 }

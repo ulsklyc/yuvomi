@@ -17,6 +17,7 @@ import { predictCycle } from '/shared/health-cycle.js';
 import { cardEmptyRowHtml } from '/utils/empty-state.js';
 import { reloadAfterSave } from '/utils/reload-after-save.js';
 import { healthState } from '../state.ts';
+import type { MedicationRow, MedicationLogRow } from '../types.ts';
 import { fmtDelta, fmtNum, fmtVitalDelta, vitalCardValue, vitalUnitText } from '../format.ts';
 import { canEditFor, readOnly } from '../access.ts';
 import { ADHERENCE_WINDOW_DAYS } from './meds-model.ts';
@@ -36,7 +37,7 @@ import { cycleCountdownText, cyclePregnancyWeekText } from './cycle-bubble.ts';
  *        den Bereich hinter der Karte (`.section-title-link`, layout.css) -
  *        kein zweiter "Alle anzeigen"-Knopf, kein neuer Text.
  */
-export function overviewCard(icon, titleKey, body, part = '', { action = '' } = {}) {
+export function overviewCard(icon: string, titleKey: string, body: string, part = '', { action = '' }: { action?: string } = {}) {
   const title = action
     ? `<button type="button" class="section-title-link" data-action="${esc(action)}">${esc(t(titleKey))}<i data-lucide="chevron-right" aria-hidden="true"></i></button>`
     : esc(t(titleKey));
@@ -95,10 +96,21 @@ export function openHealthExport() {
 // wenn die gezeigte Person (eigene oder Familienperson) keine auswertbare
 // Perioden-Historie hat - die API filtert dabei schon nach Sichtbarkeit
 // (visibilityClause), hier ist keine zweite Pruefung noetig.
-function overviewCyclePrediction() {
+
+/** Die Felder der Vorhersage, die die Kachel liest (predictCycle() liefert `Object`). */
+interface CyclePrediction {
+  hasData: boolean;
+  isPregnant: boolean;
+  pregnancy?: { hasDue?: boolean } | null;
+  perimenopause?: boolean;
+  nextStart: string;
+  nextStartRange?: { min: string; max: string } | null;
+}
+
+function overviewCyclePrediction(): CyclePrediction | null {
   if (!healthState.cycleEnabled) return null;
   const settings = (overview.personId === overview.meId && overview.cycleSettings) ? overview.cycleSettings : {};
-  return predictCycle(overview.cyclePeriods, settings, todayKey(), overview.cycleLogs);
+  return predictCycle(overview.cyclePeriods, settings, todayKey(), overview.cycleLogs) as CyclePrediction;
 }
 
 export function overviewCycleTileMarkup() {
@@ -112,7 +124,7 @@ export function overviewCycleTileMarkup() {
     // Schwangerschaft: SSW-Zeile statt Vorhersage (cyclePregnancyWeekText(),
     // dieselbe Funktion wie cycleBubbleMarkup() - nicht zweimal ausrechnen).
     // Ohne Entbindungstermin bleibt nur der Titel selbst, exakt wie dort.
-    const p = prediction.pregnancy || {};
+    const p: { hasDue?: boolean } = prediction.pregnancy || {};
     titleKey = 'health.cycle.pregnancy.title';
     value = p.hasDue ? cyclePregnancyWeekText(p) : t('health.cycle.pregnancy.title');
   } else {
@@ -147,6 +159,9 @@ export function overviewCycleTileMarkup() {
 
 // --- Heute fällig (identische Logik wie dueTodayMarkup im Meds-Tab) ---
 
+/** Eine faellige Dosis, wie computeDueDoses() sie liefert. */
+type DueDose = { scheduleId: number | null; medicationId: number | null; date: string; time: string; scheduledAt: string; dose_qty: number | null };
+
 export function overviewDueMarkup() {
   const today = todayKey();
   const due = computeDueDoses(overviewAllSchedules(), { from: today, to: today });
@@ -162,7 +177,7 @@ export function overviewDueMarkup() {
   return `<ul class="health-meds__due-list">${rows}</ul>`;
 }
 
-export function overviewDueRowMarkup(dose, med, log, own) {
+export function overviewDueRowMarkup(dose: DueDose, med: MedicationRow | null | undefined, log: MedicationLogRow | null | undefined, own: boolean) {
   const name = med ? med.name : '';
   const doseText = dose.dose_qty != null ? ` · ${t('health.meds.doseQty', { count: fmtNum(dose.dose_qty) })}` : '';
   // Dieselbe rechte Seite wie im Medikamente-Tab, aus DEMSELBEN Renderer:
@@ -177,7 +192,7 @@ export function overviewDueRowMarkup(dose, med, log, own) {
     </li>`;
 }
 
-export async function handleOverviewDose(btn, action) {
+export async function handleOverviewDose(btn: HTMLButtonElement, action: string) {
   if (readOnly()) return;  // #1265, dritte Linie: auch ein Aufruf ohne Knopf endet hier
   const medId = Number(btn.dataset.medId);
   if (doseInFlight.has(medId)) return;
@@ -278,7 +293,7 @@ export function overviewVitalsMarkup() {
   if (!entries.length) return overviewVitalsEmptyMarkup();
   const core = new Set(entries
     .slice()
-    .sort((a, b) => (String(a.series.latest.measured_at) < String(b.series.latest.measured_at) ? 1 : -1))
+    .sort((a, b) => (String((a.series.latest as { measured_at: string }).measured_at) < String((b.series.latest as { measured_at: string }).measured_at) ? 1 : -1))
     .slice(0, OVERVIEW_PHONE_VITALS)
     .map((entry) => entry.metric.type));
   const cards = entries
@@ -311,7 +326,7 @@ export function overviewBriefMarkup() {
     .filter((metric) => metric.format !== 'scale')
     .map((metric) => ({ metric, series: computeVitalSeries(overview.vitals, { type: metric.type, range: 'month', anchor: today }) }))
     .filter(({ series }) => series.latest)
-    .sort((a, b) => (String(a.series.latest.measured_at) < String(b.series.latest.measured_at) ? 1 : -1));
+    .sort((a, b) => (String((a.series.latest as { measured_at: string }).measured_at) < String((b.series.latest as { measured_at: string }).measured_at) ? 1 : -1));
   if (!measured.length) return '';
   const changed = measured.filter(({ series }) => series.deltas.value_num !== null).slice(0, 3);
   const text = changed.length
@@ -323,12 +338,20 @@ export function overviewBriefMarkup() {
   return `<p class="health-brief" role="status">${esc(text)}</p>`;
 }
 
+/** Eine Vitalkennzahl, wie VITAL_METRICS sie fuehrt. */
+interface VitalMetric {
+  type: string;
+  icon: string;
+  labelKey: string;
+  format?: string;
+}
+
 /** Eine Veraenderung als Satzteil: "Gewicht -0,2 kg", "Blutdruck -4/-2 mmHg", "Schlaf unveraendert". */
-function briefChangeText(metric, series) {
+function briefChangeText(metric: VitalMetric, series: ReturnType<typeof computeVitalSeries>) {
   const label = t(metric.labelKey);
   const d = series.deltas;
   const unit = vitalUnitText(metric, series.latest);
-  const withUnit = (value) => (unit ? `${value} ${unit}` : value);
+  const withUnit = (value: string) => (unit ? `${value} ${unit}` : value);
   if (metric.format === 'pair') {
     if (!d.value_num && !d.value_num2) return t('health.overview.brief.same', { metric: label });
     return t('health.overview.brief.item', { metric: label, value: withUnit(`${fmtDelta(d.value_num ?? 0)}/${fmtDelta(d.value_num2 ?? 0)}`) });
@@ -339,7 +362,7 @@ function briefChangeText(metric, series) {
 }
 
 /** "A, B und C" in der Grammatik der App-Sprache. */
-function briefList(items) {
+function briefList(items: string[]) {
   try {
     return new Intl.ListFormat(getLocale(), { style: 'long', type: 'conjunction' }).format(items);
   } catch {
@@ -347,7 +370,7 @@ function briefList(items) {
   }
 }
 
-export function overviewVitalCardMarkup(metric, series, { extra = false } = {}) {
+export function overviewVitalCardMarkup(metric: VitalMetric, series: ReturnType<typeof computeVitalSeries>, { extra = false }: { extra?: boolean } = {}) {
   const latest = series.latest;
   const label = t(metric.labelKey);
 
@@ -360,7 +383,7 @@ export function overviewVitalCardMarkup(metric, series, { extra = false } = {}) 
     metaHtml = `
       <span class="metric-card__meta">
         ${deltaMarkup(series.deltas.value_num, metric)}
-        <span>${esc(dateText(latest.measured_at))}</span>
+        <span>${esc(dateText((latest as { measured_at: string }).measured_at))}</span>
       </span>`;
   } else {
     valueHtml = '<span class="metric-card__value metric-card__value--empty">-</span>';
@@ -392,7 +415,7 @@ export function overviewUpcomingMarkup() {
   // wurden Zeitfenster als verstrichen gefuehrt, die es noch gar nicht waren
   // (#829, Nachlese #851).
   const now = nowFields();
-  const p2 = (n) => String(n).padStart(2, '0');
+  const p2 = (n: number) => String(n).padStart(2, '0');
   const today = `${now.year}-${p2(now.month)}-${p2(now.day)}`;
   const nowTime = `${p2(now.hour)}:${p2(now.minute)}`;
   const up = upcomingDoses(overviewAllSchedules(), overviewAllLogs(), { today, nowTime, limit: 5 });
@@ -413,7 +436,7 @@ export function overviewUpcomingMarkup() {
 
 // --- CSV-Export je Bereich (Server-Route, Muster wie Budget-Stats-Export) ---
 
-function overviewExportHref(area) {
+function overviewExportHref(area: string) {
   const { from, to } = overview.exportRange;
   const params = new URLSearchParams();
   if (overview.personId) params.set('user_id', String(overview.personId));
