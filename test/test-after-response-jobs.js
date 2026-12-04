@@ -43,6 +43,7 @@ function probe(src, extra = '') {
       export async function tick() {}
       export function wrapped() { return runExternalJob(() => sendPush()); }
       export function wrappedDb() { return runDbJob((db) => sendPush(db)); }
+      export function wrappedSerialDb() { return runSerializedDb('k', 'sync', (db) => sendPush(db)); }
       ${extra}
     `, { blankLiterals: true })],
   ]);
@@ -81,6 +82,8 @@ test('Selbstprobe: verbraucht, gewickelt, tot oder im Text zaehlt nicht', () => 
     ['runDbJob als Kopf', 'res.json({}); runDbJob((db) => sendPush(db)).catch(log);'],
     ['nachgewiesene Huelle ueber runDbJob', 'res.json({}); wrappedDb().catch(log);'],
     ['Timer mit Tick in runDbJob', 'setInterval(() => runDbJob(tick).catch(log), 1000);'],
+    ['nachgewiesene Huelle ueber runSerializedDb', 'res.json({}); wrappedSerialDb().catch(log);'],
+    ['Pfeilhuelle ueber runSerializedDb', 'const viaPfeil = () => runSerializedDb(\'k\', \'sync\', tick); viaPfeil().catch(log);'],
     ['Definition', 'async function sendPush() {}\nclass A { async tick() { return 1; } }'],
     ['Kommentar', '// sendPush().catch(log);\n/* tick(); */'],
     ['String', "log.info('sendPush().catch(log)');"],

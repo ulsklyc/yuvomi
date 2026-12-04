@@ -37,9 +37,10 @@
 // --------------------------------------------------------
 
 import { createLogger } from '../logger.js';
-import * as db from '../db.js';
-import { runExternalJob } from '../utils/restore-state.js';
+import { runDbJob } from '../utils/db-job.ts';
 import { pendingDeletionCount, pendingUpdateCount } from './calendar-outbound/queue.js';
+
+/** @typedef {ReturnType<typeof import('../db.js').get>} Connection */
 
 export * from './calendar-outbound/index.js';
 
@@ -52,15 +53,16 @@ const log = createLogger('CalendarOutbound');
  * hier entscheidet sich nur, ob er geladen und gefragt wird. Für Apple ist
  * das jeder lokale Termin ohne Provider-Kalender: die Einzelkonto-Verbindung
  * lädt alle hoch, sofern sie Zugangsdaten hat.
+ * @param {Connection} conn
  */
-function hasWaitingUploads(source) {
+function hasWaitingUploads(conn, source) {
   const where = {
     caldav: 'target_caldav_account_id IS NOT NULL',
     google: 'target_google_calendar_id IS NOT NULL',
     apple:  'external_calendar_id IS NULL',
   }[source];
   if (!where) return false;
-  return !!db.get().prepare(
+  return !!conn.prepare(
     `SELECT 1 FROM calendar_events WHERE external_source = 'local' AND ${where} LIMIT 1`
   ).get();
 }
@@ -81,13 +83,15 @@ function hasWaitingUploads(source) {
  * mitten in einem Restore bei geschlossener Verbindung. Waehrend eines Restores
  * beginnt er deshalb nicht, und ein laufender wird abgewartet. Die Vormerkung
  * bleibt dabei stehen; der naechste Sync-Lauf holt sie nach, falls es sie im
- * eingespielten Stand gibt.
+ * eingespielten Stand gibt. Die Verbindung liest er einmal am Start
+ * (runDbJob) und haelt sie ueber alle Anbieter; der Restore wartet ihn ab.
  */
 export function flushOutbound() {
-  return runExternalJob(() => flushOutboundUntracked());
+  return runDbJob((conn) => flushOutboundUntracked(conn));
 }
 
-async function flushOutboundUntracked() {
+/** @param {Connection} conn */
+async function flushOutboundUntracked(conn) {
   const total = { deleted: 0, updated: 0 };
 
   const providers = [
@@ -97,8 +101,8 @@ async function flushOutboundUntracked() {
   ];
 
   for (const { source, load } of providers) {
-    if (pendingDeletionCount(source) === 0 && pendingUpdateCount(source) === 0
-      && !hasWaitingUploads(source)) continue;
+    if (pendingDeletionCount(conn, source) === 0 && pendingUpdateCount(conn, source) === 0
+      && !hasWaitingUploads(conn, source)) continue;
     try {
       const mod = await load();
       const res = await mod.flushOutbound();

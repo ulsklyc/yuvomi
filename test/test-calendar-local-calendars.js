@@ -375,7 +375,7 @@ test('successful Apple and CalDAV uploads clear local-calendar membership', asyn
   ).run().lastInsertRowid;
   for (const source of ['apple', 'caldav']) {
     const event = await createEvent(`Upload to ${source}`, calendar.id);
-    assert.equal(markEventUploaded(event.id, {
+    assert.equal(markEventUploaded(db, event.id, {
       source, uid: `upload-${source}`, objectUrl: `https://calendar.test/${source}/event.ics`, calRefId: null,
       accountId: source === 'caldav' ? accountId : null,
     }), true);
@@ -581,8 +581,8 @@ async function withAppleConnection(run) {
     appleCalendar.saveCredentials('https://caldav.icloud.test/', 'placeholder-user', 'placeholder-pass');
     await run({
       CAL_URL, server, uploads, removals,
-      fileOf: (id) => `${eventUidFor(id)}.ics`,
-      uidOf: (id) => eventUidFor(id),
+      fileOf: (id) => `${eventUidFor(db, id)}.ics`,
+      uidOf: (id) => eventUidFor(db, id),
       sync: async (duringUpload = null) => {
         inFlight = duringUpload;
         try { await appleCalendar.sync({ makeClient }); } finally { inFlight = null; }
@@ -766,7 +766,7 @@ test('the booking of a CalDAV upload asks its target only, and a local calendar 
     return db.prepare('SELECT * FROM calendar_events WHERE id = ?').get(id);
   };
   const what = (row) => ({
-    source: 'caldav', uid: outbound.eventUidFor(row.id), objectUrl: `${CAL}${outbound.eventUidFor(row.id)}.ics`,
+    source: 'caldav', uid: outbound.eventUidFor(db, row.id), objectUrl: `${CAL}${outbound.eventUidFor(db, row.id)}.ics`,
     calRefId: null, calendarUrl: CAL, accountId,
   });
   const rowOf = (id) => db.prepare('SELECT external_source, local_calendar_id, target_caldav_account_id FROM calendar_events WHERE id = ?').get(id);
@@ -775,7 +775,7 @@ test('the booking of a CalDAV upload asks its target only, and a local calendar 
   const kept = targeted('Keeps its CalDAV target');
   assert.equal((await call('PUT', `/${kept.id}`, { body: { local_calendar_id: local.id } })).status, 400);
   assert.throws(() => db.prepare('UPDATE calendar_events SET local_calendar_id = ? WHERE id = ?').run(local.id, kept.id), /mutually exclusive/);
-  assert.equal(outbound.bookEventUpload(kept, what(kept)), 'mirrored');
+  assert.equal(outbound.bookEventUpload(db, kept, what(kept)), 'mirrored');
   assert.equal(rowOf(kept.id).external_source, 'caldav');
 
   // The only way into a local calendar drops the target first - and that alone releases the upload.
@@ -784,11 +784,11 @@ test('the booking of a CalDAV upload asks its target only, and a local calendar 
     body: { target_caldav_account_id: null, target_caldav_calendar_url: null },
   })).status, 200);
   assert.equal((await call('PUT', `/${moved.id}`, { body: { local_calendar_id: local.id } })).status, 200);
-  assert.equal(outbound.bookEventUpload(moved, what(moved)), 'released');
+  assert.equal(outbound.bookEventUpload(db, moved, what(moved)), 'released');
   assert.deepEqual({ ...rowOf(moved.id) }, { external_source: 'local', local_calendar_id: local.id, target_caldav_account_id: null });
   assert.equal(db.prepare(
     "SELECT COUNT(*) AS n FROM calendar_pending_deletions WHERE source = 'caldav' AND event_external_id = ?"
-  ).get(outbound.eventUidFor(moved.id)).n, 1);
+  ).get(outbound.eventUidFor(db, moved.id)).n, 1);
 });
 
 // The Google upload has the same gap between listing and booking (#1926). A targeted event cannot
@@ -820,7 +820,7 @@ async function withGoogleUpload(run) {
   };
   db.prepare("DELETE FROM calendar_events WHERE external_source = 'local' AND target_google_calendar_id IS NOT NULL").run();
   db.prepare("DELETE FROM calendar_pending_deletions WHERE source = 'google'").run();
-  google.__test.setCalendarEnabled(TARGET, true, { name: 'Family' });
+  google.__test.setCalendarEnabled(db, TARGET, true, { name: 'Family' });
   try {
     await run({
       TARGET, inserts, removals,
@@ -844,7 +844,7 @@ async function withGoogleUpload(run) {
       `).all().map(row => ({ ...row })),
     });
   } finally {
-    google.__test.setCalendarEnabled(TARGET, false);
+    google.__test.setCalendarEnabled(db, TARGET, false);
   }
 }
 

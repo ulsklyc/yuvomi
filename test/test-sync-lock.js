@@ -14,7 +14,9 @@
  *        freigibt.
  *
  *        Netz-frei und ohne Datenbank: die Durchgänge sind steuerbare Promises.
- * Ausführen: node --test test/test-sync-lock.js
+ *        sync-lock.js lädt über db-job.ts server/db.js (für runSerializedDb),
+ *        öffnet aber keine Verbindung; DB_PATH=:memory: hält das Repo sauber.
+ * Ausführen: DB_PATH=:memory: node --test test/test-sync-lock.js
  */
 
 import test from 'node:test';
