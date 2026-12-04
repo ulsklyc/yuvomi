@@ -2615,6 +2615,49 @@ test('anchorSeriesBody: ein geaendertes Datum geht als start_date mit, nie als d
   assert.ok(!('start_date' in budgetUi.occurrenceSeriesBody({ ...dialogBody, date: '2026-09-09' }, occurrence)));
 });
 
+test('#1742: der Dialog zeigt das gespeicherte Enddatum vorbelegt, und changedSeriesBody laesst es unveraendert aus dem Body', () => {
+  // Review-Befund: der API-Test prueft, dass eine Zeile mit series_end_date
+  // ausgeliefert wird - nicht, dass der Dialog sie damit vorbelegt und ein
+  // unveraendertes Enddatum beim Speichern aussen vor laesst (wie Titel,
+  // Betrag und jedes andere Feld in changedSeriesBody).
+  const vorherModal = globalThis.__openModal;
+  let letzte = null;
+  const dialog = (entry) => {
+    const vorherState = { ...budgetUi.state };
+    globalThis.__openModal = (o) => { letzte = o; };
+    Object.assign(budgetUi.state, { month: '2099-12', accounts: [], members: [], budgetMode: 'shared', meta: budgetUi.state.meta ?? {} });
+    try { budgetUi.openBudgetModal({ mode: 'edit', entry }); } finally { Object.assign(budgetUi.state, vorherState); }
+    return letzte.content;
+  };
+  const anchor = {
+    id: 1, recurrence_parent_id: null, is_recurring: 1, title: 'Mitgliedschaft', amount: -30,
+    category: 'subscriptions', subcategory: '', account_id: null, visibility: 'shared',
+    responsible_users: [], date: '2099-02-01', series_end_date: '2099-12-01',
+  };
+  try {
+    const content = dialog(anchor);
+    assert.match(content, /<yuvomi-datepicker type="date" id="bm-end-date" value="2099-12-01">/,
+      'das gespeicherte Enddatum steht im Feld, nicht leer');
+  } finally {
+    if (vorherModal === undefined) delete globalThis.__openModal; else globalThis.__openModal = vorherModal;
+  }
+
+  // changedSeriesBody() (ueber occurrenceSeriesBody) liest `entry.series_end_date`
+  // als Vergleichswert - ein unveraendertes Enddatum geht nicht mit, wie jedes
+  // andere Feld, das im Formular dem Bestand gleicht.
+  const occurrence = { ...anchor, id: 4, recurrence_parent_id: 1, is_recurring: 0 };
+  const dialogBody = {
+    title: 'Mitgliedschaft', amount: -30, category: 'subscriptions', subcategory: '', date: '2099-03-01',
+    is_recurring: 0, recurrence_interval: 'monthly', recurrence_interval_count: 1,
+    recurrence_virtual: 0, recurrence_confirm: 0, account_id: null, responsible_user_ids: [],
+    end_date: '2099-12-01',
+  };
+  assert.deepEqual(budgetUi.occurrenceSeriesBody(dialogBody, occurrence), {},
+    'ein unveraendertes end_date geht nicht mit');
+  const changed = budgetUi.occurrenceSeriesBody({ ...dialogBody, end_date: '2099-06-01' }, occurrence);
+  assert.deepEqual(changed, { end_date: '2099-06-01' }, 'ein geaendertes end_date geht mit');
+});
+
 test('Bearbeiten eines Vorkommens zeigt den Wiederholungs-Schalter nicht (#1546)', () => {
   // Das Vorkommen traegt den Rhythmus seiner Serie nicht - ein Schalter "nicht
   // wiederkehrend" waere dort eine falsche Aussage, und nichts, was er sendet,
