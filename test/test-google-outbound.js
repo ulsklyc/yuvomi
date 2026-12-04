@@ -181,7 +181,7 @@ test('merkt ein gespiegeltes Event mit der Kalender-ID aus calendar_ref_id vor',
   const calRefId = __test.upsertExternalCalendar(db, 'google', 'fam@group.calendar.google.com', 'Familie', '#34A853');
   const event = insertGoogleEvent({ calRefId, googleId: 'gev-ref' });
 
-  assert.equal(__test.queueEventDeletion(event), true);
+  assert.equal(__test.queueEventDeletion(db, event), true);
 
   const rows = tombstones();
   assert.equal(rows.length, 1);
@@ -195,7 +195,7 @@ test('fällt ohne calendar_ref_id auf target_google_calendar_id zurück', () => 
   reset();
   const event = insertGoogleEvent({ googleId: 'gev-target', target: 'primary' });
 
-  assert.equal(__test.queueEventDeletion(event), true);
+  assert.equal(__test.queueEventDeletion(db, event), true);
   assert.equal(tombstones()[0].calendar_external_id, 'primary');
 });
 
@@ -203,7 +203,7 @@ test('ohne bekannte Kalender-ID entsteht kein Tombstone', () => {
   reset();
   const event = insertGoogleEvent({ googleId: 'gev-orphan' });
 
-  assert.equal(__test.queueEventDeletion(event), false);
+  assert.equal(__test.queueEventDeletion(db, event), false);
   assert.equal(tombstones().length, 0);
 });
 
@@ -215,7 +215,7 @@ test('rein lokale Termine lösen keine Google-Löschung aus', () => {
   `).run();
   const event = reload(r.lastInsertRowid);
 
-  assert.equal(__test.queueEventDeletion(event), false);
+  assert.equal(__test.queueEventDeletion(db, event), false);
   assert.equal(tombstones().length, 0);
 });
 
@@ -224,7 +224,7 @@ test('ohne verbundenes Google-Konto entsteht kein Tombstone', () => {
   db.prepare("DELETE FROM sync_config WHERE key = 'google_refresh_token'").run();
   const event = insertGoogleEvent({ googleId: 'gev-off', target: 'primary' });
 
-  assert.equal(__test.queueEventDeletion(event), false);
+  assert.equal(__test.queueEventDeletion(db, event), false);
   assert.equal(tombstones().length, 0);
 });
 
@@ -233,7 +233,7 @@ test('im Nur-Lesen-Modus entsteht kein Tombstone', () => {
   __test.setReadonly(db, true);
   const event = insertGoogleEvent({ googleId: 'gev-ro', target: 'primary' });
 
-  assert.equal(__test.queueEventDeletion(event), false);
+  assert.equal(__test.queueEventDeletion(db, event), false);
   assert.equal(tombstones().length, 0);
   __test.setReadonly(db, false);
 });
@@ -242,21 +242,21 @@ test('doppeltes Vormerken bleibt bei einem Tombstone (UNIQUE)', () => {
   reset();
   const event = insertGoogleEvent({ googleId: 'gev-dup', target: 'primary' });
 
-  __test.queueEventDeletion(event);
-  __test.queueEventDeletion(event);
+  __test.queueEventDeletion(db, event);
+  __test.queueEventDeletion(db, event);
 
   assert.equal(tombstones().length, 1);
-  assert.equal(__test.pendingDeletionCount(), 1);
+  assert.equal(__test.pendingDeletionCount(db), 1);
 });
 
 // ── processPendingDeletions ─────────────────────────────────────────────────────
 
 test('löscht bei Google und entfernt den Tombstone', async () => {
   reset();
-  __test.queueEventDeletion(insertGoogleEvent({ googleId: 'gev-ok', target: 'primary' }));
+  __test.queueEventDeletion(db, insertGoogleEvent({ googleId: 'gev-ok', target: 'primary' }));
 
   const calendar = fakeCalendar();
-  assert.equal(await __test.processPendingDeletions(calendar), 1);
+  assert.equal(await __test.processPendingDeletions(db, calendar), 1);
 
   assert.deepEqual(calendar.deletes, [{ calendarId: 'primary', eventId: 'gev-ok' }]);
   assert.equal(tombstones().length, 0);
@@ -265,20 +265,20 @@ test('löscht bei Google und entfernt den Tombstone', async () => {
 for (const status of [404, 410]) {
   test(`Löschung: ${status} (bei Google bereits weg) zählt als Erfolg`, async () => {
     reset();
-    __test.queueEventDeletion(insertGoogleEvent({ googleId: `gev-${status}`, target: 'primary' }));
+    __test.queueEventDeletion(db, insertGoogleEvent({ googleId: `gev-${status}`, target: 'primary' }));
 
     const calendar = fakeCalendar({ onDelete: () => { throw apiError(status); } });
-    assert.equal(await __test.processPendingDeletions(calendar), 1);
+    assert.equal(await __test.processPendingDeletions(db, calendar), 1);
     assert.equal(tombstones().length, 0);
   });
 }
 
 test('zählt einen echten Fehler hoch und lässt den Tombstone liegen', async () => {
   reset();
-  __test.queueEventDeletion(insertGoogleEvent({ googleId: 'gev-500', target: 'primary' }));
+  __test.queueEventDeletion(db, insertGoogleEvent({ googleId: 'gev-500', target: 'primary' }));
 
   const calendar = fakeCalendar({ onDelete: () => { throw entryError(); } });
-  assert.equal(await __test.processPendingDeletions(calendar), 0);
+  assert.equal(await __test.processPendingDeletions(db, calendar), 0);
 
   const rows = tombstones();
   assert.equal(rows.length, 1, 'Tombstone muss für den nächsten Sync liegen bleiben');
@@ -288,11 +288,11 @@ test('zählt einen echten Fehler hoch und lässt den Tombstone liegen', async ()
 
 test('gibt eine Löschung nach MAX_OUTBOUND_ATTEMPTS auf', async () => {
   reset();
-  __test.queueEventDeletion(insertGoogleEvent({ googleId: 'gev-hopeless', target: 'primary' }));
+  __test.queueEventDeletion(db, insertGoogleEvent({ googleId: 'gev-hopeless', target: 'primary' }));
 
   const calendar = fakeCalendar({ onDelete: () => { throw apiError(403); } });
   for (let i = 0; i < __test.MAX_OUTBOUND_ATTEMPTS; i++) {
-    await __test.processPendingDeletions(calendar);
+    await __test.processPendingDeletions(db, calendar);
   }
 
   assert.equal(calendar.deletes.length, __test.MAX_OUTBOUND_ATTEMPTS);
@@ -301,11 +301,11 @@ test('gibt eine Löschung nach MAX_OUTBOUND_ATTEMPTS auf', async () => {
 
 test('arbeitet mehrere Tombstones über verschiedene Kalender ab', async () => {
   reset();
-  __test.queueEventDeletion(insertGoogleEvent({ googleId: 'a1', target: 'primary' }));
-  __test.queueEventDeletion(insertGoogleEvent({ googleId: 'b1', target: 'fam@g' }));
+  __test.queueEventDeletion(db, insertGoogleEvent({ googleId: 'a1', target: 'primary' }));
+  __test.queueEventDeletion(db, insertGoogleEvent({ googleId: 'b1', target: 'fam@g' }));
 
   const calendar = fakeCalendar();
-  assert.equal(await __test.processPendingDeletions(calendar), 2);
+  assert.equal(await __test.processPendingDeletions(db, calendar), 2);
   assert.deepEqual(calendar.deletes.map((c) => c.calendarId), ['primary', 'fam@g']);
   assert.equal(tombstones().length, 0);
 });
@@ -313,7 +313,7 @@ test('arbeitet mehrere Tombstones über verschiedene Kalender ab', async () => {
 test('ohne Tombstones wird der Google-Client gar nicht erst angefasst', async () => {
   reset();
   const calendar = fakeCalendar();
-  assert.equal(await __test.processPendingDeletions(calendar), 0);
+  assert.equal(await __test.processPendingDeletions(db, calendar), 0);
   assert.equal(calendar.deletes.length, 0);
 });
 
@@ -324,9 +324,9 @@ test('markiert ein gespiegeltes Event, wenn ein gespiegeltes Feld sich ändert',
   const before = insertGoogleEvent({ googleId: 'gev-edit', target: 'primary' });
   db.prepare("UPDATE calendar_events SET title = 'Neuer Titel' WHERE id = ?").run(before.id);
 
-  assert.equal(__test.markEventOutbound(before, reload(before.id)), true);
+  assert.equal(__test.markEventOutbound(db, before, reload(before.id)), true);
   assert.equal(reload(before.id).outbound_dirty, 1);
-  assert.equal(__test.pendingUpdateCount(), 1);
+  assert.equal(__test.pendingUpdateCount(db), 1);
 });
 
 test('jedes gespiegelte Feld löst für sich einen Push aus', () => {
@@ -343,7 +343,7 @@ test('jedes gespiegelte Feld löst für sich einen Push aus', () => {
     const before = insertGoogleEvent({ googleId: `gev-${field}`, target: 'primary' });
     db.prepare(`UPDATE calendar_events SET ${field} = ? WHERE id = ?`).run(value, before.id);
 
-    assert.equal(__test.markEventOutbound(before, reload(before.id)), true, `${field} muss einen Push auslösen`);
+    assert.equal(__test.markEventOutbound(db, before, reload(before.id)), true, `${field} muss einen Push auslösen`);
   }
 });
 
@@ -352,7 +352,7 @@ test('rein lokale Felder (Sichtbarkeit, Icon) lösen keinen Push aus', () => {
   const before = insertGoogleEvent({ googleId: 'gev-internal', target: 'primary' });
   db.prepare("UPDATE calendar_events SET visibility = 'private', icon = 'cake' WHERE id = ?").run(before.id);
 
-  assert.equal(__test.markEventOutbound(before, reload(before.id)), false);
+  assert.equal(__test.markEventOutbound(db, before, reload(before.id)), false);
   assert.equal(reload(before.id).outbound_dirty, 0);
 });
 
@@ -365,7 +365,7 @@ test('ein rein lokaler Termin wird nie für Google markiert', () => {
   const before = reload(r.lastInsertRowid);
   db.prepare("UPDATE calendar_events SET title = 'Anders' WHERE id = ?").run(before.id);
 
-  assert.equal(__test.markEventOutbound(before, reload(before.id)), false);
+  assert.equal(__test.markEventOutbound(db, before, reload(before.id)), false);
 });
 
 test('ohne Verbindung oder im Nur-Lesen-Modus wird nicht markiert', () => {
@@ -374,11 +374,11 @@ test('ohne Verbindung oder im Nur-Lesen-Modus wird nicht markiert', () => {
   db.prepare("UPDATE calendar_events SET title = 'Anders' WHERE id = ?").run(before.id);
 
   db.prepare("DELETE FROM sync_config WHERE key = 'google_refresh_token'").run();
-  assert.equal(__test.markEventOutbound(before, reload(before.id)), false);
+  assert.equal(__test.markEventOutbound(db, before, reload(before.id)), false);
 
   connect();
   __test.setReadonly(db, true);
-  assert.equal(__test.markEventOutbound(before, reload(before.id)), false);
+  assert.equal(__test.markEventOutbound(db, before, reload(before.id)), false);
   __test.setReadonly(db, false);
 });
 
@@ -388,7 +388,7 @@ test('erneutes Markieren setzt den Fehlversuchszähler zurück', () => {
   db.prepare('UPDATE calendar_events SET outbound_attempts = 3 WHERE id = ?').run(before.id);
   db.prepare("UPDATE calendar_events SET title = 'Anders' WHERE id = ?").run(before.id);
 
-  __test.markEventOutbound(before, reload(before.id));
+  __test.markEventOutbound(db, before, reload(before.id));
   assert.equal(reload(before.id).outbound_attempts, 0);
 });
 
@@ -399,7 +399,7 @@ function seedDirty(fields = {}, googleId = 'gev-push') {
   const before = insertGoogleEvent({ googleId, target: 'primary' });
   const sets = Object.keys(fields).map((f) => `${f} = @${f}`).join(', ');
   if (sets) db.prepare(`UPDATE calendar_events SET ${sets} WHERE id = @id`).run({ ...fields, id: before.id });
-  __test.markEventOutbound(before, reload(before.id));
+  __test.markEventOutbound(db, before, reload(before.id));
   return reload(before.id);
 }
 
@@ -530,7 +530,7 @@ function seedMove(from = 'primary', to = 'fam@g', googleId = 'gev-move') {
   const fromRef = __test.upsertExternalCalendar(db, 'google', from, from, '#34A853');
   const before  = insertGoogleEvent({ calRefId: fromRef, googleId, target: from });
   db.prepare('UPDATE calendar_events SET target_google_calendar_id = ? WHERE id = ?').run(to, before.id);
-  __test.markEventOutbound(before, reload(before.id));
+  __test.markEventOutbound(db, before, reload(before.id));
   return { before, fromRef };
 }
 
@@ -541,7 +541,7 @@ test('merkt einen gewechselten Zielkalender als Umzug vor', () => {
   const row = reload(before.id);
   assert.equal(row.outbound_move_to, 'fam@g');
   assert.equal(row.outbound_dirty, 0, 'ein reiner Zielwechsel ändert kein gespiegeltes Feld');
-  assert.equal(__test.pendingUpdateCount(), 1);
+  assert.equal(__test.pendingUpdateCount(db), 1);
 });
 
 test('verschiebt das Event bei Google und zieht die lokale Zuordnung nach', async () => {
@@ -580,7 +580,7 @@ test('verschiebt zuerst und patcht danach im Zielkalender', async () => {
   reset();
   const { before } = seedMove('primary', 'fam@g', 'gev-move-edit');
   db.prepare("UPDATE calendar_events SET title = 'Umgezogen und umbenannt' WHERE id = ?").run(before.id);
-  __test.markEventOutbound(before, reload(before.id));
+  __test.markEventOutbound(db, before, reload(before.id));
 
   const calendar = fakeCalendar({ calendars: writableCalendars(['primary', 'fam@g']) });
   assert.equal(await __test.processPendingUpdates(db, calendar, {}), 1);
@@ -614,7 +614,7 @@ test('patcht nicht im alten Kalender, wenn der Umzug scheitert', async () => {
   reset();
   const { before } = seedMove('primary', 'fam@g', 'gev-move-fail');
   db.prepare("UPDATE calendar_events SET title = 'Neu' WHERE id = ?").run(before.id);
-  __test.markEventOutbound(before, reload(before.id));
+  __test.markEventOutbound(db, before, reload(before.id));
 
   const calendar = fakeCalendar({
     calendars: writableCalendars(['primary', 'fam@g']),
@@ -647,7 +647,7 @@ test('ein aufgegebener Umzug nimmt die Feldänderung nicht mit', async () => {
   reset();
   const { before } = seedMove('primary', 'fam@g', 'gev-move-keep');
   db.prepare("UPDATE calendar_events SET title = 'Trotzdem umbenannt' WHERE id = ?").run(before.id);
-  __test.markEventOutbound(before, reload(before.id));
+  __test.markEventOutbound(db, before, reload(before.id));
 
   const calendar = fakeCalendar({
     calendars: writableCalendars(['primary', 'fam@g']),
@@ -676,7 +676,7 @@ test('Bestandsdaten: ein von Anfang an abweichendes Ziel löst keinen Umzug aus'
 
   // Eine Bearbeitung, die das Ziel NICHT anfasst, darf keinen Umzug erzeugen.
   db.prepare("UPDATE calendar_events SET title = 'Nur umbenannt' WHERE id = ?").run(before.id);
-  assert.equal(__test.markEventOutbound(before, reload(before.id)), true);
+  assert.equal(__test.markEventOutbound(db, before, reload(before.id)), true);
 
   const row = reload(before.id);
   assert.equal(row.outbound_move_to, null, 'Altdaten dürfen nicht als Umzugswunsch gelesen werden');
@@ -689,7 +689,7 @@ test('ein Zielwechsel auf den Kalender, in dem der Termin liegt, ist kein Umzug'
   const before  = insertGoogleEvent({ calRefId: fromRef, googleId: 'gev-same', target: null });
   db.prepare("UPDATE calendar_events SET target_google_calendar_id = 'primary' WHERE id = ?").run(before.id);
 
-  assert.equal(__test.markEventOutbound(before, reload(before.id)), false);
+  assert.equal(__test.markEventOutbound(db, before, reload(before.id)), false);
   assert.equal(reload(before.id).outbound_move_to, null);
 });
 
@@ -712,7 +712,7 @@ test('nach einem gescheiterten Umzug nimmt die Rückkehr zum aktuellen Kalender 
 
   const current = reload(before.id);
   db.prepare("UPDATE calendar_events SET target_google_calendar_id = 'primary' WHERE id = ?").run(before.id);
-  assert.equal(__test.markEventOutbound(current, reload(before.id)), false, 'es bleibt nichts auszuführen');
+  assert.equal(__test.markEventOutbound(db, current, reload(before.id)), false, 'es bleibt nichts auszuführen');
   assert.equal(reload(before.id).outbound_move_to, null);
 
   const calendar = fakeCalendar({ calendars });
@@ -726,7 +726,7 @@ test('ein drittes Ziel ersetzt den wartenden Umzug', () => {
   const current = reload(before.id);
   db.prepare("UPDATE calendar_events SET target_google_calendar_id = 'work@g' WHERE id = ?").run(before.id);
 
-  assert.equal(__test.markEventOutbound(current, reload(before.id)), true);
+  assert.equal(__test.markEventOutbound(db, current, reload(before.id)), true);
   assert.equal(reload(before.id).outbound_move_to, 'work@g', 'der letzte Wunsch gilt');
 });
 
@@ -739,7 +739,7 @@ test('eine Feldänderung ohne Zielwechsel lässt den wartenden Umzug stehen', ()
   const current = reload(before.id);
   db.prepare("UPDATE calendar_events SET title = 'Anders' WHERE id = ?").run(before.id);
 
-  assert.equal(__test.markEventOutbound(current, reload(before.id)), true);
+  assert.equal(__test.markEventOutbound(db, current, reload(before.id)), true);
   const row = reload(before.id);
   assert.equal(row.outbound_move_to, 'fam@g');
   assert.equal(row.outbound_dirty, 1);
@@ -753,13 +753,13 @@ test('ein noch offener Push macht die Rücknahme zum Sofortversuch wert', () => 
   const { before } = seedMove();
   const renamed = reload(before.id);
   db.prepare("UPDATE calendar_events SET title = 'Anders' WHERE id = ?").run(before.id);
-  __test.markEventOutbound(renamed, reload(before.id));
+  __test.markEventOutbound(db, renamed, reload(before.id));
   assert.equal(reload(before.id).outbound_dirty, 1, 'Vorbedingung: ein Push steht an');
 
   const current = reload(before.id);
   db.prepare("UPDATE calendar_events SET target_google_calendar_id = 'primary' WHERE id = ?").run(before.id);
 
-  assert.equal(__test.markEventOutbound(current, reload(before.id)), true);
+  assert.equal(__test.markEventOutbound(db, current, reload(before.id)), true);
   const row = reload(before.id);
   assert.equal(row.outbound_move_to, null);
   assert.equal(row.outbound_dirty, 1, 'der Push bleibt, nur der Umzug fällt');
@@ -774,7 +774,7 @@ test('auch im Nur-Lesen-Modus wird ein wartender Umzug zurückgenommen', () => {
   db.prepare("UPDATE calendar_events SET target_google_calendar_id = 'primary' WHERE id = ?").run(before.id);
 
   __test.setReadonly(db, true);
-  assert.equal(__test.markEventOutbound(current, reload(before.id)), false, 'kein Sofortversuch, es geht nichts hinaus');
+  assert.equal(__test.markEventOutbound(db, current, reload(before.id)), false, 'kein Sofortversuch, es geht nichts hinaus');
   __test.setReadonly(db, false);
 
   assert.equal(reload(before.id).outbound_move_to, null);
@@ -788,7 +788,7 @@ test('im Nur-Lesen-Modus entsteht dagegen kein neuer Umzug', () => {
   db.prepare("UPDATE calendar_events SET target_google_calendar_id = 'fam@g' WHERE id = ?").run(before.id);
 
   __test.setReadonly(db, true);
-  assert.equal(__test.markEventOutbound(before, reload(before.id)), false);
+  assert.equal(__test.markEventOutbound(db, before, reload(before.id)), false);
   __test.setReadonly(db, false);
 
   assert.equal(reload(before.id).outbound_move_to, null);
@@ -808,7 +808,7 @@ test('Inbound legt ein Event mit offenem Tombstone nicht wieder an', () => {
   reset();
   const calRefId = __test.upsertExternalCalendar(db, 'google', 'primary', 'Primär', '#4285F4');
   const event = insertGoogleEvent({ calRefId, googleId: 'gev-zombie' });
-  __test.queueEventDeletion(event);
+  __test.queueEventDeletion(db, event);
   db.prepare('DELETE FROM calendar_events WHERE id = ?').run(event.id);
 
   // Full-Resync-Situation: Google liefert das Event noch als aktiv.
@@ -823,7 +823,7 @@ test('Inbound überschreibt eine noch nicht gepushte lokale Änderung nicht', ()
   const calRefId = __test.upsertExternalCalendar(db, 'google', 'primary', 'Primär', '#4285F4');
   const before = insertGoogleEvent({ calRefId, googleId: 'gev-conflict' });
   db.prepare("UPDATE calendar_events SET title = 'Lokal geändert' WHERE id = ?").run(before.id);
-  __test.markEventOutbound(before, reload(before.id));
+  __test.markEventOutbound(db, before, reload(before.id));
 
   __test.upsertGoogleEvents(db, [inboundItem('gev-conflict', 'Alter Google-Titel')], calRefId);
 
@@ -1100,7 +1100,7 @@ test('eine echte Ausnahme wird beim vollen Abgleich nicht für Altbestand gehalt
 
 test('disconnect() verwirft offene Tombstones', () => {
   reset();
-  __test.queueEventDeletion(insertGoogleEvent({ googleId: 'gev-bye', target: 'primary' }));
+  __test.queueEventDeletion(db, insertGoogleEvent({ googleId: 'gev-bye', target: 'primary' }));
   assert.equal(tombstones().length, 1);
 
   disconnect(db);
@@ -1222,7 +1222,7 @@ test('PUT /:id nimmt einen wartenden Umzug zurück, wenn wieder der eigene Kalen
   const row = reload(event.id);
   assert.equal(row.outbound_move_to, null);
   assert.equal(row.target_google_calendar_id, 'primary');
-  assert.equal(__test.pendingUpdateCount(), 0, 'der Sync findet keine Arbeit mehr');
+  assert.equal(__test.pendingUpdateCount(db), 0, 'der Sync findet keine Arbeit mehr');
 });
 
 test('PUT /:id markiert einen rein lokalen Termin nicht', async () => {
@@ -1414,7 +1414,7 @@ test('ein nach dem Umzug scheiternder Patch gibt nach MAX_OUTBOUND_ATTEMPTS auf'
   reset();
   const { before } = seedMove('primary', 'fam@g', 'gev-move-patch-dead');
   db.prepare("UPDATE calendar_events SET title = 'Umgezogen, Patch scheitert' WHERE id = ?").run(before.id);
-  __test.markEventOutbound(before, reload(before.id));
+  __test.markEventOutbound(db, before, reload(before.id));
 
   const calendar = fakeCalendar({
     calendars: writableCalendars(['primary', 'fam@g']),
@@ -1572,7 +1572,7 @@ test('ein gescheiterter Abruf des Zielkalenders lässt den Umzug vorgemerkt und 
   reset();
   const { before } = seedMove('primary', 'fam@g', 'gev-dest-meta');
   db.prepare("UPDATE calendar_events SET title = 'Umzug mit Umbenennung' WHERE id = ?").run(before.id);
-  __test.markEventOutbound(before, reload(before.id));
+  __test.markEventOutbound(db, before, reload(before.id));
 
   const calendar = failMeta(
     fakeCalendar({ calendars: writableCalendars(['primary', 'fam@g']) }), ['fam@g'], () => apiError(503),
@@ -1771,7 +1771,7 @@ function syncCalendar(options) {
 test('ein Google-Sofortversuch wartet auf einen laufenden Sync-Lauf', async () => {
   reset();
   db.prepare('DELETE FROM google_calendar_selection').run();
-  __test.queueEventDeletion(insertGoogleEvent({ googleId: 'gev-lock-sync', target: 'primary' }));
+  __test.queueEventDeletion(db, insertGoogleEvent({ googleId: 'gev-lock-sync', target: 'primary' }));
 
   const gate = deferred();
   const running = syncCalendar({ onDelete: () => gate.promise });
@@ -1798,7 +1798,7 @@ test('ein Google-Sofortversuch wartet auf einen laufenden Sync-Lauf', async () =
 
 test('ein zweiter Google-Sofortversuch arbeitet den Tombstone des ersten nicht mit ab', async () => {
   reset();
-  __test.queueEventDeletion(insertGoogleEvent({ googleId: 'gev-lock-flush', target: 'primary' }));
+  __test.queueEventDeletion(db, insertGoogleEvent({ googleId: 'gev-lock-flush', target: 'primary' }));
 
   const gate = deferred();
   const first = fakeCalendar({ onDelete: () => gate.promise });
@@ -2166,7 +2166,7 @@ function cfg(key) {
 test('#2019: invalid_grant meldet "neu verbinden", verbraucht keine Vormerkung und pausiert den Sync', async () => {
   reset();
   __test.setCalendarEnabled(db, 'primary', true, { name: 'Primary' });
-  queueDeletion({ source: 'google', calendarExternalId: 'primary', eventExternalId: 'gev-2019' });
+  queueDeletion(db, { source: 'google', calendarExternalId: 'primary', eventExternalId: 'gev-2019' });
   assert.equal(tombstones().length, 1);
 
   const client = realClient(() => {
@@ -2189,7 +2189,7 @@ test('#2019: invalid_grant meldet "neu verbinden", verbraucht keine Vormerkung u
 
   // Weitere Läufe greifen nicht mehr zu: kein Client, keine Anfrage an Google.
   const requestsBefore = client.tokenRequests;
-  queueDeletion({ source: 'google', calendarExternalId: 'primary', eventExternalId: 'gev-2019-b' });
+  queueDeletion(db, { source: 'google', calendarExternalId: 'primary', eventExternalId: 'gev-2019-b' });
   await assert.rejects(sync({ createCalendar }), (err) => err.reauthRequired === true);
   assert.deepEqual(await flushOutbound({ createCalendar }), { deleted: 0, updated: 0 });
   assert.equal(built, 1, 'nach der Ablehnung baut weder Sync noch Sofortversuch einen Client');
@@ -2455,7 +2455,7 @@ test('#2019: invalid_grant aus einem einzelnen Patch verwirft die Änderung nich
 
 test('#2019: invalid_grant aus einer einzelnen Löschung verwirft den Tombstone nicht', async () => {
   reset();
-  queueDeletion({ source: 'google', calendarExternalId: 'primary', eventExternalId: 'gev-2019-del' });
+  queueDeletion(db, { source: 'google', calendarExternalId: 'primary', eventExternalId: 'gev-2019-del' });
   const calendar = fakeCalendar({ onDelete: () => { throw invalidGrant(); } });
 
   await assert.rejects(flushOutbound({ createCalendar: () => calendar }), (err) => err.reauthRequired === true);
@@ -2571,8 +2571,8 @@ for (const [label, swap] of [
 test('#2035: nach einem Neuverbinden schickt ein laufender Sync keine weiteren Vormerkungen an das alte Konto', async () => {
   reset();
   db.prepare('DELETE FROM google_calendar_selection').run();
-  queueDeletion({ source: 'google', calendarExternalId: 'primary', eventExternalId: 'gev-2035-a' });
-  queueDeletion({ source: 'google', calendarExternalId: 'primary', eventExternalId: 'gev-2035-b' });
+  queueDeletion(db, { source: 'google', calendarExternalId: 'primary', eventExternalId: 'gev-2035-a' });
+  queueDeletion(db, { source: 'google', calendarExternalId: 'primary', eventExternalId: 'gev-2035-b' });
   const gate = deferred();
   const calendar = syncCalendar({ onDelete: () => gate.promise });
 
@@ -2589,8 +2589,8 @@ test('#2035: nach einem Neuverbinden schickt ein laufender Sync keine weiteren V
 
 test('#2035: ein Sofortversuch hört nach einem Neuverbinden genauso auf', async () => {
   reset();
-  queueDeletion({ source: 'google', calendarExternalId: 'primary', eventExternalId: 'gev-2035-c' });
-  queueDeletion({ source: 'google', calendarExternalId: 'primary', eventExternalId: 'gev-2035-d' });
+  queueDeletion(db, { source: 'google', calendarExternalId: 'primary', eventExternalId: 'gev-2035-c' });
+  queueDeletion(db, { source: 'google', calendarExternalId: 'primary', eventExternalId: 'gev-2035-d' });
   const gate = deferred();
   const calendar = syncCalendar({ onDelete: () => gate.promise });
 
@@ -2671,9 +2671,9 @@ const PASSES = __test.MAX_OUTBOUND_ATTEMPTS + 1;
 for (const [label, makeError] of ACCOUNT_WIDE) {
   test(`#2136: ${label} verwirft nach ${PASSES} Durchgängen keine Löschung`, async () => {
     reset();
-    __test.queueEventDeletion(insertGoogleEvent({ googleId: `gev-wait-del-${label}`, target: 'primary' }));
+    __test.queueEventDeletion(db, insertGoogleEvent({ googleId: `gev-wait-del-${label}`, target: 'primary' }));
     const calendar = fakeCalendar({ onDelete: () => { throw makeError(); } });
-    for (let i = 0; i < PASSES; i++) await __test.processPendingDeletions(calendar);
+    for (let i = 0; i < PASSES; i++) await __test.processPendingDeletions(db, calendar);
 
     assert.equal(calendar.deletes.length, PASSES, 'jeder Durchgang fragt einmal');
     const rows = tombstones();
@@ -2723,7 +2723,7 @@ for (const [label, makeError] of ACCOUNT_WIDE) {
 for (const [label, makeError] of PER_ENTRY) {
   test(`#2136: ${label} beendet Löschung, Änderung und Umzug nach dem fünften Versuch`, async () => {
     reset();
-    __test.queueEventDeletion(insertGoogleEvent({ googleId: `gev-entry-del-${label}`, target: 'primary' }));
+    __test.queueEventDeletion(db, insertGoogleEvent({ googleId: `gev-entry-del-${label}`, target: 'primary' }));
     const changed = seedDirty({ title: 'Fremder Organisator' }, `gev-entry-chg-${label}`);
     const { before: moved } = seedMove('primary', 'fam@g', `gev-entry-move-${label}`);
     const calendar = fakeCalendar({
@@ -2733,14 +2733,14 @@ for (const [label, makeError] of PER_ENTRY) {
       onMove:   () => { throw makeError(); },
     });
     for (let i = 0; i < __test.MAX_OUTBOUND_ATTEMPTS - 1; i++) {
-      await __test.processPendingDeletions(calendar);
+      await __test.processPendingDeletions(db, calendar);
       await __test.processPendingUpdates(db, calendar, {});
     }
     assert.equal(tombstones().length, 1, 'Vorbedingung: bis zum letzten Versuch bleibt die Löschung');
     assert.equal(reload(changed.id).outbound_dirty, 1);
     assert.equal(reload(moved.id).outbound_move_to, 'fam@g');
 
-    await __test.processPendingDeletions(calendar);
+    await __test.processPendingDeletions(db, calendar);
     await __test.processPendingUpdates(db, calendar, {});
     assert.equal(tombstones().length, 0, 'der fünfte Versuch beendet die Löschung');
     assert.equal(reload(changed.id).outbound_dirty, 0, 'und die Änderung');
@@ -2750,10 +2750,10 @@ for (const [label, makeError] of PER_ENTRY) {
 
 test('#2136: nach einem 429 geht keine zweite Löschung des Durchgangs hinaus', async () => {
   reset();
-  __test.queueEventDeletion(insertGoogleEvent({ googleId: 'gev-stop-del-1', target: 'primary' }));
-  __test.queueEventDeletion(insertGoogleEvent({ googleId: 'gev-stop-del-2', target: 'primary' }));
+  __test.queueEventDeletion(db, insertGoogleEvent({ googleId: 'gev-stop-del-1', target: 'primary' }));
+  __test.queueEventDeletion(db, insertGoogleEvent({ googleId: 'gev-stop-del-2', target: 'primary' }));
   const calendar = fakeCalendar({ onDelete: () => { throw apiError(429, 'rateLimitExceeded'); } });
-  await __test.processPendingDeletions(calendar);
+  await __test.processPendingDeletions(db, calendar);
 
   assert.equal(calendar.deletes.length, 1, 'die zweite wartende Löschung fragt nicht mehr');
   assert.deepEqual(tombstones().map((r) => r.attempts), [0, 0]);
@@ -2794,7 +2794,7 @@ test('#2136: ein Ratenlimit beim Metadaten-Abruf hält auch die Termine anderer 
   seedDirty({ title: 'In primary' }, 'gev-stop-meta-1');
   const other = insertGoogleEvent({ googleId: 'gev-stop-meta-2', target: 'fam@g' });
   db.prepare("UPDATE calendar_events SET title = 'In fam' WHERE id = ?").run(other.id);
-  __test.markEventOutbound(other, reload(other.id));
+  __test.markEventOutbound(db, other, reload(other.id));
   const calendar = failMeta(
     fakeCalendar({ calendars: writableCalendars(['primary', 'fam@g']) }), ['primary'],
     () => apiError(403, 'userRateLimitExceeded'),
@@ -2827,7 +2827,7 @@ test('#2136: ein Umzug, dessen Ziel während der Absage wechselt, hält den Durc
 
 test('#2136: der Sofortversuch teilt den Stopp zwischen Löschen und Ändern', async () => {
   reset();
-  __test.queueEventDeletion(insertGoogleEvent({ googleId: 'gev-stop-flush-del', target: 'primary' }));
+  __test.queueEventDeletion(db, insertGoogleEvent({ googleId: 'gev-stop-flush-del', target: 'primary' }));
   const changed = seedDirty({ title: 'Wartet nach der Löschung' }, 'gev-stop-flush-chg');
   const calendar = syncCalendar({
     calendars: writableCalendars(), onDelete: () => { throw apiError(429, 'rateLimitExceeded'); },
@@ -2844,7 +2844,7 @@ test('#2136: der Sofortversuch teilt den Stopp zwischen Löschen und Ändern', a
 test('#2136: der Sync-Lauf teilt den Stopp zwischen Löschen und Ändern', async () => {
   reset();
   db.prepare('DELETE FROM google_calendar_selection').run();
-  __test.queueEventDeletion(insertGoogleEvent({ googleId: 'gev-stop-sync-del', target: 'primary' }));
+  __test.queueEventDeletion(db, insertGoogleEvent({ googleId: 'gev-stop-sync-del', target: 'primary' }));
   seedDirty({ title: 'Wartet im Sync' }, 'gev-stop-sync-chg');
   const calendar = syncCalendar({
     calendars: writableCalendars(), onDelete: () => { throw apiError(503); },

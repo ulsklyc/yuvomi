@@ -46,6 +46,8 @@ const { runDuePushes } = await import('../server/services/push-scheduler.js');
 const { runDueAllowances } = await import('../server/services/reward-money-scheduler.js');
 const icsSubscription = await import('../server/services/ics-subscription.js');
 const outlookCalendar = await import('../server/services/outlook-calendar.js');
+const googleCalendar = await import('../server/services/google-calendar.js');
+const calendarOutbound = await import('../server/services/calendar-outbound.js');
 const { runSerializedDb } = await import('../server/utils/sync-lock.js');
 const restoreState = await import('../server/utils/restore-state.js');
 
@@ -234,5 +236,84 @@ test('a queued serialized run skips a restore that began while it waited, withou
     assert.equal(reads, 1, 'and did not read the connection');
   } finally {
     restoreState.setRestoreRunning(false);
+  }
+});
+
+test('the Google sync reads the connection once', async (t) => {
+  // Connected, with one enabled calendar and one local event to upload: the run
+  // reads the selection, the sync token and the household zone, books the
+  // upload and records the outcome - all on the one connection it was handed.
+  db.prepare("INSERT OR REPLACE INTO sync_config (key, value) VALUES ('google_access_token', 'a'), ('google_refresh_token', 'r')").run();
+  googleCalendar.__test.setCalendarEnabled(db, 'sched-cal', true, { name: 'Sched' });
+  const user = db.prepare(`
+    INSERT INTO users (username, display_name, password_hash, role) VALUES ('google', 'Google', 'x', 'member')
+  `).run().lastInsertRowid;
+  const event = db.prepare(`
+    INSERT INTO calendar_events (title, start_datetime, end_datetime, all_day, external_source, target_google_calendar_id, created_by)
+    VALUES ('Sched', '2035-07-10T14:00', '2035-07-10T15:00', 0, 'local', 'sched-cal', ?)
+  `).run(user).lastInsertRowid;
+  t.after(() => {
+    db.prepare('DELETE FROM calendar_events WHERE id = ?').run(event);
+    db.prepare("DELETE FROM sync_config WHERE key LIKE 'google_%'").run();
+    db.prepare("DELETE FROM external_calendars WHERE source = 'google'").run();
+    db.prepare('DELETE FROM users WHERE id = ?').run(user);
+  });
+  /** @type {unknown[]} */
+  const inserts = [];
+  const calendar = {
+    calendarList: {
+      get: async (/** @type {{ calendarId: string }} */ { calendarId }) => ({ data: { accessRole: 'owner', timeZone: 'Europe/Berlin', summary: calendarId } }),
+    },
+    colors: { get: async () => ({ data: { event: {} } }) },
+    events: {
+      list: async () => ({ data: { items: [], nextSyncToken: 'token-1' } }),
+      insert: async (/** @type {unknown} */ params) => { inserts.push(params); return { data: { id: 'sched-created' } }; },
+      patch: async () => ({}),
+      delete: async () => ({}),
+    },
+  };
+  assert.equal(await readsDuring(() => googleCalendar.sync({ createCalendar: () => /** @type {any} */ (calendar) })), 1);
+  assert.equal(inserts.length, 1, 'the run uploaded the local event');
+});
+
+test('the immediate outbound attempt reads the connection once, with nothing queued', async () => {
+  // It asks every provider for queued deletions, changes and waiting uploads
+  // before it loads one; all of that on the connection it read at its start.
+  assert.deepEqual(await calendarOutbound.flushOutbound(), { deleted: 0, updated: 0 });
+  assert.equal(await readsDuring(() => calendarOutbound.flushOutbound()), 1);
+});
+
+test('the immediate outbound attempt asks the current connection, never a held one', async () => {
+  // A restore closes the old connection and puts a new one behind db.get(). Each
+  // attempt has to ask the connection that is current when it starts: the first
+  // one the first, the next one the new one, never a handle held from before.
+  const Database = /** @type {any} */ (db).constructor;
+  const first = new Database(':memory:');
+  const second = new Database(':memory:');
+  realDb.migrate(first);
+  realDb.migrate(second);
+  /** @param {any} handle */
+  const countPrepares = (handle) => {
+    const counter = { n: 0 };
+    const prepare = handle.prepare.bind(handle);
+    handle.prepare = (/** @type {string} */ sql) => { counter.n++; return prepare(sql); };
+    return counter;
+  };
+  const onFirst = countPrepares(first);
+  const onSecond = countPrepares(second);
+  try {
+    realDb._setTestDatabase(first);
+    assert.deepEqual(await calendarOutbound.flushOutbound(), { deleted: 0, updated: 0 });
+    assert.ok(onFirst.n > 0, 'the first attempt asked the first connection');
+    realDb._setTestDatabase(second);
+    first.close();
+    const before = onFirst.n;
+    assert.deepEqual(await calendarOutbound.flushOutbound(), { deleted: 0, updated: 0 });
+    assert.ok(onSecond.n > 0, 'the next attempt asked the new connection');
+    assert.equal(onFirst.n, before, 'the closed connection was not asked again');
+  } finally {
+    realDb._resetTestDatabase();
+    if (first.open) first.close();
+    second.close();
   }
 });

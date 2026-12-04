@@ -131,8 +131,8 @@ function outbound(event, zone) {
     const rule = lineOf(ics, 'RRULE');
     return { rule, days: () => icsDays(lineOf(ics, 'DTSTART'), rule) };
   };
-  out.caldavCreate = viaIcs(caldavSync.__test.buildCalDAVICS(event, zone));
-  out.icloudCreate = viaIcs(apple.__test.buildICS(event, zone));
+  out.caldavCreate = viaIcs(caldavSync.__test.buildCalDAVICS(db, event, zone));
+  out.icloudCreate = viaIcs(apple.__test.buildICS(db, event, zone));
   const fields = icsFieldsForEvent(event, zone).fields;
   out.caldavUpdate = {
     rule: fields.RRULE,
