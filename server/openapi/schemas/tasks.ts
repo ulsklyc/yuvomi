@@ -111,7 +111,7 @@ export const tasksSchemas = {
   TaskListItem: {
     type: 'object',
     description: 'A top-level task in `GET /tasks`. Subtasks the caller may not see count nowhere.',
-    required: [...taskRequired, 'subtask_total', 'subtask_done', 'subtasks', 'document_count', 'has_reminder'],
+    required: [...taskRequired, 'subtask_total', 'subtask_done', 'subtasks', 'document_count'],
     properties: {
       ...taskProperties,
       subtask_total: { type: 'integer', minimum: 0 },
