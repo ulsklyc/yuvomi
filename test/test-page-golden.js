@@ -122,6 +122,36 @@ export const PAGES = {
       'admin-calendars': { role: 'admin', actions: ['#cal-calendars'] },
     },
   },
+  health: {
+    module: '/pages/health.js',
+    style: '/styles/health.css',
+    states: {
+      'admin': { role: 'admin' },
+      'admin-mobile': { role: 'admin', device: 'mobile' },
+      'member': { role: 'member' },
+      'child': { role: 'child' },
+      'caregiver': { role: 'caregiver' },
+      'member-none': {
+        role: 'member_none',
+        console: [/^\[Health\] overview mount error: ApiError: Du hast keinen Zugriff auf dieses Modul\.$/],
+      },
+      'admin-error': {
+        role: 'admin',
+        stubs: [['GET', '/api/v1/health/vitals', { error: 'Internal server error.', code: 500 }, 500]],
+        console: [/^\[Health\] overview mount error: ApiError: Internal server error\.$/],
+      },
+      // The areas without a dialog state of their own (the overview is the default).
+      'admin-fasting': { role: 'admin', actions: ['[data-md-id="fasting"]'] },
+      'admin-prevention': { role: 'admin', actions: ['[data-md-id="prevention"]'] },
+      'admin-activity': { role: 'admin', actions: ['[data-md-id="activity"]'] },
+      'admin-nutrition': { role: 'admin', actions: ['[data-md-id="nutrition"]'] },
+      // The page's own dialogs (plan E3), each over its area: the area is drawn with it.
+      'admin-vital-new': { role: 'admin', actions: ['[data-md-id="vitals"]', '#health-fab'] },
+      'admin-med-plan': { role: 'admin', actions: ['[data-md-id="meds"]', '[data-med-edit="1"]'] },
+      'admin-lab-new': { role: 'admin', actions: ['[data-md-id="labs"]', '#health-fab'] },
+      'admin-cycle-log': { role: 'admin', actions: ['[data-md-id="cycle"]', '#health-fab'] },
+    },
+  },
 };
 
 const golden = await startGoldenServer({ name: 'page-golden', env: { YUVOMI_BUILD_LAYOUT: 'modules' } });
