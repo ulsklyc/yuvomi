@@ -13,24 +13,25 @@ import { computeVitalSeries, stepVitalAnchor, VITAL_METRICS, vitalMetric } from 
 import { emptyHintHTML } from '/utils/empty-state.js';
 import { periodStepperHtml } from '/utils/period-stepper.js';
 import { healthHooks } from '../state.ts';
-import { vitalUnitText, vitalValueText } from '../format.ts';
-import { RANGE_LABELS, VITAL_RANGES, VITAL_SHEET_CHART } from '../charts.ts';
+import { vitalUnitText, vitalValueText, type VitalMetric } from '../format.ts';
+import { RANGE_LABELS, VITAL_RANGES, VITAL_SHEET_CHART, type VitalRange, type VitalSeries } from '../charts.ts';
 import { canEditFor, readOnly } from '../access.ts';
 import { wireTablistKeys } from '../ui-parts.ts';
 import { vitals } from '../vitals-state.ts';
 import { chartMarkup, readingTime } from './vital-chart.ts';
 import { openVitalModal } from '../dialogs/vital.ts';
+import type { VitalRow } from '../types.ts';
 
 // Kompakte Historie der gewählten Metrik: jüngste Messungen mit Bearbeiten-
 // Weg (nur eigene Ansicht) - macht Tippfehler ohne Umweg korrigierbar.
-export function recentMeasurementsMarkup(metric) {
+export function recentMeasurementsMarkup(metric: VitalMetric) {
   const rows = vitals.rows
     .filter((r) => r.type === metric.type)
     .sort((a, b) => String(b.measured_at).localeCompare(String(a.measured_at)))
     .slice(0, 8);
   if (!rows.length) return '';
   const own = canEditFor(vitals.personId, vitals.meId);
-  const valueText = (r) => vitalValueText(metric, r);
+  const valueText = (r: VitalRow) => vitalValueText(metric, r);
   return `
     <div class="health-recent">
       <div class="health-recent__title">${esc(t('health.vitals.recentMeasurements'))}</div>
@@ -75,7 +76,7 @@ export function recentMeasurementsMarkup(metric) {
  * in voller Breite und mindestens 200px hoch, darunter die Messliste mit dem
  * Bearbeiten-Weg aus R8. Bearbeiten und Erfassen fuehren zurueck ins Blatt.
  * Am Desktop bleibt es bei Kachel + Detail darunter. */
-export function openVitalSheet(type) {
+export function openVitalSheet(type: string) {
   const metric = vitalMetric(type) || VITAL_METRICS[0];
   vitals.selectedType = metric.type;
   vitals.sheetType = metric.type;
@@ -111,7 +112,7 @@ export function openVitalSheet(type) {
  * schliessende Dialog noch im DOM: netto bleibt ein Overlay offen, die History
  * bleibt unberuehrt. Hat inzwischen ein ANDERER Dialog uebernommen (ein offenes
  * Overlay ohne Ausgangsklasse), bleibt es bei ihm. */
-export function backToVitalSheet(type) {
+export function backToVitalSheet(type: string) {
   queueMicrotask(() => {
     if (!vitals.root?.isConnected) return;
     if (document.querySelector('.modal-overlay:not(.modal-overlay--closing)')) return;
@@ -125,10 +126,10 @@ export function refreshVitalSheet() {
   if (host?.isConnected) renderVitalSheet(host);
 }
 
-export function vitalSheetMarkup(metric) {
+export function vitalSheetMarkup(metric: VitalMetric) {
   const series = computeVitalSeries(vitals.rows, {
-    type: metric.type, range: vitals.range, anchor: vitals.anchor,
-  });
+    type: metric.type, range: vitals.range as VitalRange, anchor: vitals.anchor,
+  }) as unknown as VitalSeries;
   // Eine Metrik ohne jeden Wert (aus „Weitere Messwerte") hat keinen
   // Zeitraum, durch den man blaettern koennte - das Blatt sagt nur das, und
   // „Erfassen" im Kopf ist der Weg zum ersten Wert.
@@ -154,40 +155,40 @@ export function vitalSheetMarkup(metric) {
     ${recentMeasurementsMarkup(metric)}`;
 }
 
-function renderVitalSheet(host) {
+function renderVitalSheet(host: Element | null) {
   if (!host) return;
   const metric = vitalMetric(vitals.sheetType) || VITAL_METRICS[0];
   // Der Fokus lag auf einem Knopf, den der Neuaufbau ersetzt - er kommt an
   // denselben Knopf zurueck statt auf <body>.
-  const active = typeof document !== 'undefined' ? document.activeElement : null;
+  const active = typeof document !== 'undefined' ? document.activeElement as HTMLElement | null : null;
   const again = host.contains?.(active)
-    ? (active.dataset?.sheetRange ? `[data-sheet-range="${active.dataset.sheetRange}"]`
-      : active.dataset?.sheetStep ? `[data-sheet-step="${active.dataset.sheetStep}"]` : null)
+    ? (active!.dataset?.sheetRange ? `[data-sheet-range="${active!.dataset.sheetRange}"]`
+      : active!.dataset?.sheetStep ? `[data-sheet-step="${active!.dataset.sheetStep}"]` : null)
     : null;
   host.replaceChildren();
   host.insertAdjacentHTML('beforeend', vitalSheetMarkup(metric));
   if (window.lucide) window.lucide.createIcons({ el: host });
   drawChartOnce(`health-vital-sheet-${metric.type}`, { lines: host.querySelector('.health-chart__lines') });
   wireTablistKeys(host);
-  attachSegmentIndicator(host.querySelector('.health-vital-sheet__ranges'), { key: 'health-vital-sheet-range' });
+  attachSegmentIndicator(host.querySelector<HTMLElement>('.health-vital-sheet__ranges')!, { key: 'health-vital-sheet-range' });
 
-  host.querySelectorAll('[data-sheet-range]').forEach((btn) =>
+  host.querySelectorAll<HTMLElement>('[data-sheet-range]').forEach((btn) =>
     btn.addEventListener('click', () => {
       if (vitals.range === btn.dataset.sheetRange) return;
-      vitals.range = btn.dataset.sheetRange;
+      vitals.range = btn.dataset.sheetRange as string;
       healthHooks.renderVitalsShell!();
     }));
-  host.querySelectorAll('[data-sheet-step]').forEach((btn) =>
+  host.querySelectorAll<HTMLElement>('[data-sheet-step]').forEach((btn) =>
     btn.addEventListener('click', () => {
       stepAnchor(Number(btn.dataset.sheetStep));
       healthHooks.renderVitalsShell!();
     }));
-  if (again) host.querySelector(again)?.focus();
+  if (again) host.querySelector<HTMLElement>(again)?.focus();
 
   // Derselbe Riegel wie im Detail darunter (#1265): Zeitraum und Stepper
   // lesen, das Bearbeiten nicht.
   if (readOnly()) return;
-  host.querySelectorAll('[data-vital-edit]').forEach((btn) =>
+  host.querySelectorAll<HTMLElement>('[data-vital-edit]').forEach((btn) =>
     btn.addEventListener('click', () => {
       const id = Number(btn.dataset.vitalEdit);
       const row = vitals.rows.find((r) => r.id === id);
@@ -196,11 +197,11 @@ function renderVitalSheet(host) {
 }
 
 /** Der Zeitraum ueber dem Diagramm; ein Tag mit Wochentag (#1699). */
-export function vitalPeriodText(series) {
+export function vitalPeriodText(series: VitalSeries) {
   if (series.gran === 'hour') return dateText(series.from, { weekday: true });
   return dateRangeText(series.from, series.to);
 }
 
-export function stepAnchor(dir) {
-  vitals.anchor = stepVitalAnchor(vitals.range, vitals.anchor, dir);
+export function stepAnchor(dir: number) {
+  vitals.anchor = stepVitalAnchor(vitals.range as VitalRange, vitals.anchor, dir);
 }

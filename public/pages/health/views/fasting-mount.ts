@@ -9,9 +9,9 @@ import { healthState } from '../state.ts';
 import { vitals } from '../vitals-state.ts';
 import { refreshHealthFab } from '../fab.ts';
 
-export function maybeMountFasting(activeRoute) {
+export function maybeMountFasting(activeRoute: string) {
   if (activeRoute !== '/health/fasting' || !healthState.fastingEnabled) return;
-  const root = healthState._container?.querySelector('[data-fasting-root]');
+  const root = healthState._container?.querySelector<HTMLElement>('[data-fasting-root]');
   if (!root) return;
   root.dataset.fastingMounted = 'true';
   import('/pages/health/views/fasting.ts').then(({ mountFasting }) => mountFasting(root, {

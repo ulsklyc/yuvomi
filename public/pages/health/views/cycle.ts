@@ -15,6 +15,8 @@ import { reloadAfterSave } from '/utils/reload-after-save.js';
 import { healthState } from '../state.ts';
 import { mountAreaLoadError } from '../common.ts';
 import { cycle, cycleOpenPeriod, cycleSettings, isOwnCycleView } from './cycle-model.ts';
+import type { CyclePrediction } from './cycle-model.ts';
+import type { CycleSettingsRow } from '../types.ts';
 import { cycleCanEdit, readOnly } from '../access.ts';
 import { readOnlyBannerMarkup, wirePersonSwitcher, wireTablistKeys } from '../ui-parts.ts';
 import { visibleRows } from '../undo-delete.ts';
@@ -31,9 +33,9 @@ import { cycleCalendarMarkup } from './cycle-calendar.ts';
 import { cycleBubbleMarkup, cyclePregnancyMarkup, cycleRingLegendMarkup, cycleRingMarkup, cycleStatsMarkup } from './cycle-bubble.ts';
 import { cycleFooterMarkup, cycleHistoryMarkup } from './cycle-history.ts';
 
-export function maybeMountCycle(activeRoute) {
+export function maybeMountCycle(activeRoute: string) {
   if (activeRoute !== '/health/cycle') return;
-  const root = healthState._container?.querySelector('[data-cycle-root]');
+  const root = healthState._container?.querySelector<HTMLElement>('[data-cycle-root]');
   if (!root) return;
   adoptSessionPerson(cycle);
   if (cycle.root === root && cycle.loaded) return;
@@ -56,8 +58,8 @@ function cycleSkeletonMarkup() {
 }
 
 async function mountCycle() {
-  cycle.root.replaceChildren();
-  cycle.root.insertAdjacentHTML('beforeend', `<div class="health-cycle__loading" role="status">
+  cycle.root!.replaceChildren();
+  cycle.root!.insertAdjacentHTML('beforeend', `<div class="health-cycle__loading" role="status">
     <span class="sr-only">${esc(t('common.loading'))}</span>
     ${cycleSkeletonMarkup()}
   </div>`);
@@ -108,7 +110,7 @@ async function loadCycle() {
   // Ansicht; für fremde Personen greifen die aus deren Historie abgeleiteten Werte.
   if (isOwnCycleView()) {
     try { cycle.settings = (await api.get('/health/cycle/settings')).data || {}; }
-    catch { cycle.settings = {}; }
+    catch { cycle.settings = {} as CycleSettingsRow; }
   } else {
     cycle.settings = null;
   }
@@ -128,7 +130,7 @@ export async function reloadCycle() {
   renderCycleShell();
 }
 
-function stepCycleMonth(dir) {
+function stepCycleMonth(dir: number) {
   const d = parseLocalDateKey(`${cycle.anchor.slice(0, 7)}-01`);
   d.setMonth(d.getMonth() + dir);
   cycle.anchor = toLocalDateKey(d);
@@ -151,7 +153,7 @@ export function renderCycleShell() {
   const darf = cycleCanEdit();
   // dayLogs mitgeben: Phase 3, ein bestätigter Temperaturanstieg im laufenden
   // Zyklus ersetzt das kalendarische Eisprungdatum (siehe predictCycle()-Doku).
-  const prediction = predictCycle(cycle.periods, cycleSettings(), todayKey(), cycle.logs);
+  const prediction = predictCycle(cycle.periods, cycleSettings(), todayKey(), cycle.logs) as CyclePrediction;
 
   // EINMAL pro Render berechnet (vorher zweimal - einmal
   // in der Bubble, einmal im Kalender, macht zusammen ~21 redundante volle
@@ -251,7 +253,7 @@ export function renderCycleShell() {
  * Mindestmass haben (health.css, @container cycle-pair), stehen sie
  * nebeneinander; darunter bleibt es beim Stapel. Ohne Trends (zu wenige
  * Zyklen) gibt es kein Paar - eine leere Spalte waere Platz ohne Aussage. */
-export function cyclePairMarkup(calendarHtml, trendsHtml) {
+export function cyclePairMarkup(calendarHtml: string, trendsHtml: string) {
   if (!trendsHtml) return calendarHtml;
   return `
     <div class="cycle-pair">
@@ -334,10 +336,10 @@ export async function cycleEndPeriodToday() {
 function wireCycle() {
   drawHealthCharts(cycle.root, 'health-cycle');
   wireTablistKeys(cycle.root);
-  installPopoverMenus(cycle.root);
+  installPopoverMenus(cycle.root!);
   wirePersonSwitcher(cycle, switchCyclePerson);
 
-  cycle.root.querySelectorAll('[data-cycle-month]').forEach((btn) =>
+  cycle.root!.querySelectorAll<HTMLElement>('[data-cycle-month]').forEach((btn) =>
     btn.addEventListener('click', () => { stepCycleMonth(Number(btn.dataset.cycleMonth)); renderCycleShell(); }));
 
   // Symptom-Wahrscheinlichkeits-Chip (Phase 4e): erneutes Antippen des schon
@@ -345,9 +347,9 @@ function wireCycle() {
   // aktiver Filter, kein Extra-"Zuruecksetzen"-Knopf noetig. Reine Anzeige,
   // deshalb steht er VOR dem Riegel: auch ein Nur-lesen-Mitglied darf sein
   // Muster ein- und ausblenden.
-  cycle.root.querySelectorAll('[data-likelihood-symptom]').forEach((btn) =>
+  cycle.root!.querySelectorAll<HTMLElement>('[data-likelihood-symptom]').forEach((btn) =>
     btn.addEventListener('click', () => {
-      const key = btn.dataset.likelihoodSymptom;
+      const key = btn.dataset.likelihoodSymptom!;
       cycle.likelihoodSymptom = cycle.likelihoodSymptom === key ? null : key;
       renderCycleShell();
     }));
@@ -359,35 +361,35 @@ function wireCycle() {
   // einem aelteren Render faende zusaetzlich readOnlyLatch().
   if (readOnly()) return;
 
-  cycle.root.querySelectorAll('[data-cycle-day]').forEach((btn) =>
-    btn.addEventListener('click', () => openDayLogModal(btn.dataset.cycleDay)));
+  cycle.root!.querySelectorAll<HTMLElement>('[data-cycle-day]').forEach((btn) =>
+    btn.addEventListener('click', () => openDayLogModal(btn.dataset.cycleDay!)));
 
-  cycle.root.querySelectorAll('[data-cycle-edit]').forEach((btn) =>
+  cycle.root!.querySelectorAll<HTMLElement>('[data-cycle-edit]').forEach((btn) =>
     btn.addEventListener('click', () => {
       const p = cycle.periods.find((x) => x.id === Number(btn.dataset.cycleEdit));
       if (p) openPeriodModal(p);
     }));
 
-  cycle.root.querySelectorAll('[data-action="cycle-add-period"]').forEach((btn) =>
+  cycle.root!.querySelectorAll('[data-action="cycle-add-period"]').forEach((btn) =>
     btn.addEventListener('click', () => openPeriodModal(null)));
-  cycle.root.querySelector('[data-action="cycle-start-period"]')?.addEventListener('click', () => cycleStartPeriodToday());
-  cycle.root.querySelector('[data-action="cycle-end-period"]')?.addEventListener('click', () => cycleEndPeriodToday());
-  cycle.root.querySelector('[data-action="cycle-settings"]')?.addEventListener('click', () => openCycleSettingsModal());
-  cycle.root.querySelector('[data-action="cycle-import"]')?.addEventListener('click', () => openCycleImportModal());
-  cycle.root.querySelector('[data-cycle-feed-link]')?.addEventListener('click', (event) => {
+  cycle.root!.querySelector('[data-action="cycle-start-period"]')?.addEventListener('click', () => cycleStartPeriodToday());
+  cycle.root!.querySelector('[data-action="cycle-end-period"]')?.addEventListener('click', () => cycleEndPeriodToday());
+  cycle.root!.querySelector('[data-action="cycle-settings"]')?.addEventListener('click', () => openCycleSettingsModal());
+  cycle.root!.querySelector('[data-action="cycle-import"]')?.addEventListener('click', () => openCycleImportModal());
+  cycle.root!.querySelector<HTMLElement>('[data-cycle-feed-link]')?.addEventListener('click', (event) => {
     if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button > 0) return;
     event.preventDefault();
-    window.yuvomi?.navigate(event.currentTarget.getAttribute('href'));
+    window.yuvomi?.navigate((event.currentTarget as HTMLElement).getAttribute('href'));
   });
 
   // C-1: "Heute"-Einblendung - eigene data-action-Namen (siehe cycleBubbleMarkup()),
   // ruft aber dieselben Funktionen wie die bestehende Aktionsleiste auf, keine
   // zweite Speicher-/Navigationslogik.
-  cycle.root.querySelector('[data-action="cycle-bubble-start-period"]')?.addEventListener('click', () => cycleStartPeriodToday());
+  cycle.root!.querySelector('[data-action="cycle-bubble-start-period"]')?.addEventListener('click', () => cycleStartPeriodToday());
   // Dieselbe Funktion wie der "Periode beenden"-Knopf
   // der Aktionsleiste, nur unter einem eigenen data-action-Namen (derselbe
   // Grund wie bei cycle-bubble-start-period oben - kein geteilter Listener).
-  cycle.root.querySelector('[data-action="cycle-bubble-end-period"]')?.addEventListener('click', () => cycleEndPeriodToday());
-  cycle.root.querySelector('[data-action="cycle-bubble-log-today"]')?.addEventListener('click', () => openDayLogModal(todayKey()));
+  cycle.root!.querySelector('[data-action="cycle-bubble-end-period"]')?.addEventListener('click', () => cycleEndPeriodToday());
+  cycle.root!.querySelector('[data-action="cycle-bubble-log-today"]')?.addEventListener('click', () => openDayLogModal(todayKey()));
 
 }

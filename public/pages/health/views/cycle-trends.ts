@@ -13,7 +13,48 @@ import { SYMPTOM_TYPES, symptomType, moodType, PHASE, cycleStats, MIN_HISTORY_GA
 import { fmtNum } from '../format.ts';
 import { CYCLE_TREND_CHART, chartRatioAttr } from '../charts.ts';
 import { cycle, cycleSettings } from './cycle-model.ts';
+import type { CycleSettingsValues } from './cycle-model.ts';
 import { chartTableMarkup, symptomIntensityDotsHTML } from '../ui-parts.ts';
+import type { CycleDayLogRow, CyclePeriodRow } from '../types.ts';
+
+/** Ein Punkt der einfachen Liniendiagramme: Datum und Wert. */
+interface TrendPoint {
+  date: string;
+  value: number;
+}
+
+/** Ein Balken des Blutungslast-Trends: Datum plus periodFlowLoad(). */
+interface FlowLoadPoint {
+  date: string;
+  load: number;
+  loggedDays: number;
+}
+
+/** Eine Zeile aus symptomFrequencyByPhase()/feelingFrequencyByPhase(): Zaehler je Phase. */
+interface PhaseFrequencyRow {
+  key: string;
+  menstruation: number;
+  luteal: number;
+  other: number;
+  total: number;
+  avgIntensity?: number | null;
+}
+
+/** Die drei Eimer, in die symptomFrequencyByPhase() zaehlt. */
+type PhaseKey = 'menstruation' | 'luteal' | 'other';
+
+/** Die Optionen von simpleLineChartMarkup() - jedes Feld, das ein Aufrufer setzt. */
+interface LineChartOptions {
+  points: TrendPoint[];
+  titleText: string;
+  formatPointTooltip: (point: TrendPoint) => string;
+  formatTableValue: (value: number) => string;
+  tableHeader: string;
+  formatTick?: (value: number, wholeTicks: boolean) => string;
+  dateScaled?: boolean;
+  yDomain?: [number, number] | null;
+  geo?: typeof CHART;
+}
 
 // --------------------------------------------------------
 // Trends (Phase 4) — rein additiv über bereits vorhandenen Daten, deshalb
@@ -26,7 +67,7 @@ import { chartTableMarkup, symptomIntensityDotsHTML } from '../ui-parts.ts';
 // Farben: --cycle-period ist schon etabliert; Luteal bekommt den Modul-Akzent
 // statt eines neuen, unvalidierten Tons; "other" bleibt neutral/gedämpft, wie
 // eine Sammelkategorie es sein sollte.
-const SYMPTOM_PHASE_COLOR = {
+const SYMPTOM_PHASE_COLOR: Record<string, string> = {
   [PHASE.MENSTRUATION]: 'var(--cycle-period)',
   [PHASE.LUTEAL]: 'var(--module-health)',
   other: 'var(--color-text-secondary)',
@@ -36,7 +77,7 @@ const SYMPTOM_PHASE_COLOR = {
 // verschlucken, die detectTemperatureShift() tatsaechlich auswertet.
 const BBT_DECIMALS = { minimumFractionDigits: 2, maximumFractionDigits: 2 };
 
-const SYMPTOM_PHASE_LABEL_KEYS = {
+const SYMPTOM_PHASE_LABEL_KEYS: Record<string, string> = {
   [PHASE.MENSTRUATION]: 'health.cycle.phase.menstruation',
   [PHASE.LUTEAL]: 'health.cycle.phase.luteal',
   other: 'health.cycle.trends.phaseOther',
@@ -56,7 +97,7 @@ const DATE_SCALE_GAP_BREAK_DAYS = 5;
  * @param {Array<{date: string}>} points
  * @param {(index: number) => number} xFor
  */
-function dateScaledXLabelsMarkup(points, xFor, geo = CHART) {
+function dateScaledXLabelsMarkup(points: Array<{ date: string }>, xFor: (index: number) => number, geo: typeof CHART = CHART) {
   const n = points.length;
   const y = geo.H - 7;
   const picks = n <= 4
@@ -90,7 +131,7 @@ function dateScaledXLabelsMarkup(points, xFor, geo = CHART) {
  * ECHTEN Grenzen, keine geglättete Spanne, die die Randwerte in die Polsterung
  * schiebt).
  */
-function simpleLineChartMarkup({ points, titleText, formatPointTooltip, formatTableValue, tableHeader, formatTick, dateScaled = false, yDomain = null, geo = CYCLE_TREND_CHART }) {
+function simpleLineChartMarkup({ points, titleText, formatPointTooltip, formatTableValue, tableHeader, formatTick, dateScaled = false, yDomain = null, geo = CYCLE_TREND_CHART as unknown as typeof CHART }: LineChartOptions) {
   if (points.length < 2) return '';
   const { W, H } = geo;
   const { top, bottom, left, right } = chartScales(geo);
@@ -110,9 +151,9 @@ function simpleLineChartMarkup({ points, titleText, formatPointTooltip, formatTa
   const span = dateScaled ? Math.max(1, daysBetween(firstDate, lastDate)) : null;
 
   const x = dateScaled
-    ? (i) => left + (daysBetween(firstDate, points[i].date) / span) * (right - left)
-    : (i) => chartX(i, points.length, geo);
-  const y = (v) => chartY(v, min, max, geo);
+    ? (i: number) => left + (daysBetween(firstDate, points[i].date) / span!) * (right - left)
+    : (i: number) => chartX(i, points.length, geo);
+  const y = (v: number) => chartY(v, min, max, geo);
 
   // A-7: Segmente an Lücken > DATE_SCALE_GAP_BREAK_DAYS brechen (nur im
   // datumsskalierten Modus - im index-Modus ist jeder Abstand "1", nie eine
@@ -179,15 +220,15 @@ function simpleLineChartMarkup({ points, titleText, formatPointTooltip, formatTa
  * Linie nicht (siehe dataviz-Anti-Pattern "truncated bar baseline").
  * Dieselbe geteilte Geometrie (chart.js), nur <rect> statt <polyline>+<circle>.
  */
-function cycleLengthTrendChartMarkup(trend) {
-  const geo = CYCLE_TREND_CHART;
+function cycleLengthTrendChartMarkup(trend: Array<{ date: string; days: number }>) {
+  const geo = CYCLE_TREND_CHART as unknown as typeof CHART;
   const { W, H } = geo;
   const { left, right, bottom } = chartScales(geo);
   const n = trend.length;
 
   // Nullbasiert und rund (C4): 0/10/20/30/40 statt Viertel von max*1,08.
   const { min, max, steps } = niceDomain(0, Math.max(...trend.map((e) => e.days), TYPICAL_CYCLE_RANGE.max));
-  const y = (v) => chartY(v, min, max, geo);
+  const y = (v: number) => chartY(v, min, max, geo);
 
   // Referenzband für den allgemein üblichen Bereich - dieselbe Klasse/Optik
   // wie das Laborwert-Normband (analyteTrendChartMarkup), keine neue Farbe.
@@ -210,8 +251,8 @@ function cycleLengthTrendChartMarkup(trend) {
   // Plotgrenzen hin, nicht nur zwischen den Balken.
   const bandWidth = (right - left) / n;
   const barW = Math.max(6, Math.min(28, bandWidth * 0.5));
-  const xFor = (i) => left + bandWidth * (i + 0.5);
-  const typicalLabel = (typical) => t(typical ? 'health.cycle.trends.typical' : 'health.cycle.trends.atypical');
+  const xFor = (i: number) => left + bandWidth * (i + 0.5);
+  const typicalLabel = (typical: boolean) => t(typical ? 'health.cycle.trends.typical' : 'health.cycle.trends.atypical');
 
   const bars = trend.map((e, i) => {
     const cx = xFor(i);
@@ -272,7 +313,7 @@ function cycleLengthTrendChartMarkup(trend) {
     </div>`;
 }
 
-function bbtTrendChartMarkup(series) {
+function bbtTrendChartMarkup(series: ReturnType<typeof bbtSeries>) {
   return simpleLineChartMarkup({
     points: series.map((e) => ({ date: e.date, value: e.celsius })),
     titleText: t('health.cycle.bbt.label'),
@@ -309,7 +350,7 @@ function bbtTrendChartMarkup(series) {
  * Wörter sind, entscheidet die Sprache ("Mäßig" 36px, "Umiarkowane" 78px):
  * den Platz dafür misst `watchChartGutters()` (utils/chart.js, #1722).
  */
-function symptomIntensityTrendChartMarkup(trend, symptomLabel) {
+function symptomIntensityTrendChartMarkup(trend: ReturnType<typeof symptomIntensityTrend>, symptomLabel: string) {
   return simpleLineChartMarkup({
     points: trend.map((e) => ({ date: e.date, value: e.intensity })),
     titleText: symptomLabel,
@@ -335,7 +376,7 @@ function symptomIntensityTrendChartMarkup(trend, symptomLabel) {
  * kein Treffer) bleibt die "kam nicht wieder vor"-Aussage der einzige Fall
  * ohne echtes Muster.
  */
-function symptomCyclePatternSentence(pattern, symptomLabel) {
+function symptomCyclePatternSentence(pattern: ReturnType<typeof symptomCyclePattern>, symptomLabel: string) {
   if (pattern.totalCount < 2) return '';
   const phaseLabel = pattern.mostCommonPhase ? t(SYMPTOM_PHASE_LABEL_KEYS[pattern.mostCommonPhase]) : null;
   return pattern.typicalDaysBeforePeriod != null
@@ -352,7 +393,7 @@ function symptomCyclePatternSentence(pattern, symptomLabel) {
  * Umrandung bleibt auch fuer Farbfehlsichtige von der Fuellfarbe unterscheidbar,
  * ausserdem traegt title="" denselben Zyklustag als Text.
  */
-function symptomCyclePatternMarkup(pattern, symptomLabel) {
+function symptomCyclePatternMarkup(pattern: ReturnType<typeof symptomCyclePattern>, symptomLabel: string) {
   if (pattern.totalCount < 2) return '';
   const sentence = symptomCyclePatternSentence(pattern, symptomLabel);
 
@@ -376,15 +417,15 @@ function symptomCyclePatternMarkup(pattern, symptomLabel) {
     </div>`;
 }
 
-function symptomFrequencyChartMarkup(freq, dayLogs, periods, settings) {
+function symptomFrequencyChartMarkup(freq: PhaseFrequencyRow[], dayLogs: CycleDayLogRow[], periods: CyclePeriodRow[], settings: CycleSettingsValues) {
   const top = freq.slice(0, 8);
   const legend = Object.keys(SYMPTOM_PHASE_COLOR).map((key) => `
     <span class="cycle-legend__item"><span class="cycle-legend__swatch" style="background:${SYMPTOM_PHASE_COLOR[key]}"></span>${esc(t(SYMPTOM_PHASE_LABEL_KEYS[key]))}</span>`).join('');
 
   const rows = top.map((row) => {
-    const label = symptomType(row.key)?.labelKey ? t(symptomType(row.key).labelKey) : row.key;
+    const label = symptomType(row.key)?.labelKey ? t(symptomType(row.key)!.labelKey) : row.key;
     const segs = Object.keys(SYMPTOM_PHASE_COLOR)
-      .map((key) => ({ key, count: row[key] || 0 }))
+      .map((key) => ({ key, count: row[key as PhaseKey] || 0 }))
       .filter((s) => s.count > 0)
       .map((s) => `<span class="cycle-symptom-row__seg" style="--seg-share:${s.count};background:${SYMPTOM_PHASE_COLOR[s.key]}" title="${esc(`${t(SYMPTOM_PHASE_LABEL_KEYS[s.key])}: ${fmtNum(s.count)}`)}"></span>`)
       .join('');
@@ -433,7 +474,7 @@ function symptomFrequencyChartMarkup(freq, dayLogs, periods, settings) {
  * als bei Symptomen): weder ein Schweregrad-Verlauf (Gefühle sind ungraduiert)
  * noch ein Zyklustag-Muster ist hier v1-Scope.
  */
-function feelingFrequencyChartMarkup(freq) {
+function feelingFrequencyChartMarkup(freq: PhaseFrequencyRow[]) {
   const top = freq.slice(0, 6);
   const legend = Object.keys(SYMPTOM_PHASE_COLOR).map((key) => `
     <span class="cycle-legend__item"><span class="cycle-legend__swatch" style="background:${SYMPTOM_PHASE_COLOR[key]}"></span>${esc(t(SYMPTOM_PHASE_LABEL_KEYS[key]))}</span>`).join('');
@@ -443,7 +484,7 @@ function feelingFrequencyChartMarkup(freq) {
     const label = preset ? t(preset.labelKey) : row.key;
     const icon = preset ? `<i data-lucide="${esc(preset.icon)}" class="icon-sm cycle-symptom-row__icon" aria-hidden="true"></i>` : '';
     const segs = Object.keys(SYMPTOM_PHASE_COLOR)
-      .map((key) => ({ key, count: row[key] || 0 }))
+      .map((key) => ({ key, count: row[key as PhaseKey] || 0 }))
       .filter((s) => s.count > 0)
       .map((s) => `<span class="cycle-symptom-row__seg" style="--seg-share:${s.count};background:${SYMPTOM_PHASE_COLOR[s.key]}" title="${esc(`${t(SYMPTOM_PHASE_LABEL_KEYS[s.key])}: ${fmtNum(s.count)}`)}"></span>`)
       .join('');
@@ -474,18 +515,18 @@ function feelingFrequencyChartMarkup(freq) {
  * erfundene Referenz wäre unbegründet. `trend` kommt aus periodFlowLoad()
  * (health-cycle.js), nur für Perioden mit mindestens einem Flow-Log.
  */
-function flowLoadTrendChartMarkup(trend) {
-  const geo = CYCLE_TREND_CHART;
+function flowLoadTrendChartMarkup(trend: FlowLoadPoint[]) {
+  const geo = CYCLE_TREND_CHART as unknown as typeof CHART;
   const { W, H } = geo;
   const { left, right, bottom } = chartScales(geo);
   const n = trend.length;
 
   const { min, max, steps } = niceDomain(0, Math.max(...trend.map((e) => e.load)));
-  const y = (v) => chartY(v, min, max, geo);
+  const y = (v: number) => chartY(v, min, max, geo);
 
   const bandWidth = (right - left) / n;
   const barW = Math.max(6, Math.min(28, bandWidth * 0.5));
-  const xFor = (i) => left + bandWidth * (i + 0.5);
+  const xFor = (i: number) => left + bandWidth * (i + 0.5);
 
   const bars = trend.map((e, i) => {
     const cx = xFor(i);
@@ -537,7 +578,7 @@ function flowLoadTrendChartMarkup(trend) {
  * im Footer der Seite (cycleFooterMarkup(), außerhalb dieses Bereichs) - kein
  * zweiter hier nötig, nur der zusätzliche eine Satz.
  */
-function heavyBleedingHintMarkup(signal) {
+function heavyBleedingHintMarkup(signal: false | 'heavy' | 'long') {
   if (!signal) return '';
   const key = signal === 'heavy' ? 'health.cycle.trends.heavyBleedingHintHeavy' : 'health.cycle.trends.heavyBleedingHintLong';
   return `<p class="health-disclaimer">${esc(t(key))}</p>`;
@@ -550,7 +591,7 @@ function heavyBleedingHintMarkup(signal) {
  * `avgIntensity` können `null` sein (noch keine abgeschlossenen Zyklen bzw.
  * keine gradierte Auswahl) - dann steht ein "-" statt einer erfundenen Zahl.
  */
-function painSummaryTileMarkup(summary) {
+function painSummaryTileMarkup(summary: ReturnType<typeof painSummary>) {
   if (!summary) return '';
   const avgDaysText = summary.avgPainDaysPerCycle != null ? fmtNum(summary.avgPainDaysPerCycle) : '-';
   const intensityText = summary.avgIntensity != null ? fmtNum(summary.avgIntensity, { minimumFractionDigits: 1, maximumFractionDigits: 1 }) : '-';
@@ -608,7 +649,7 @@ export function symptomLikelihoodMarkup() {
 
   const selectedType = selected ? symptomType(selected) : null;
   const sentence = selectedType
-    ? symptomCyclePatternSentence(symptomCyclePattern(cycle.logs, cycle.periods, settings, selected), t(selectedType.labelKey))
+    ? symptomCyclePatternSentence(symptomCyclePattern(cycle.logs, cycle.periods, settings, selected!), t(selectedType.labelKey))
     : '';
 
   return `
@@ -637,7 +678,7 @@ export function cycleTrendsMarkup() {
       const load = periodFlowLoad(p, cycle.logs, avgPeriod);
       return load ? { date: p.start_date, ...load } : null;
     })
-    .filter(Boolean);
+    .filter(Boolean) as FlowLoadPoint[];
 
   const heavySignal = heavyBleedingSignal(cycle.periods, cycle.logs);
   const pain = painSummary(cycle.logs, cycle.periods, settings, todayKey());

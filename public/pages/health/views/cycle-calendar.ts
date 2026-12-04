@@ -9,13 +9,14 @@ import { esc } from '/utils/html.js';
 import { parseLocalDateKey } from '/shared/date.js';
 import { FLOW_LEVELS, flowLevel, symptomType, PHASE, buildCycleCalendar, normalizeSymptomEntries, predictSymptomLikelihood } from '/shared/health-cycle.js';
 import { CYCLE_WEEKDAY_LABEL_KEYS, cycle, cycleSettings } from './cycle-model.ts';
+import type { CycleCalendarCell, CyclePmsWindow } from './cycle-model.ts';
 import { symptomLikelihoodMarkup } from './cycle-trends.ts';
 
 // --------------------------------------------------------
 // Monatskalender
 // --------------------------------------------------------
 
-function cycleMonthLabel(anchorKey) {
+function cycleMonthLabel(anchorKey: string) {
   const d = parseLocalDateKey(`${anchorKey.slice(0, 7)}-01`);
   try {
     return new Intl.DateTimeFormat(getLocale(), { month: 'long', year: 'numeric' }).format(d);
@@ -45,7 +46,7 @@ function cycleMonthLabel(anchorKey) {
  * @param {object} marks   Zusatzmarker dieser Zelle: `symptom` ('tracked' |
  *                         'predicted' | null), `pms`, `intimacy`
  */
-export function cycleDayLabel(c, { symptom = null, pms = false, intimacy = false } = {}) {
+export function cycleDayLabel(c: CycleCalendarCell, { symptom = null, pms = false, intimacy = false }: { symptom?: string | null; pms?: boolean; intimacy?: boolean } = {}) {
   // DIE SICHTBARE ZIFFER ZUERST (R20, WCAG 2.5.3 Label in Name): die Zelle
   // zeigt „1", ihr Name begann mit „01.10.2026" - wer per Sprache „1"
   // ansagt, traf nichts. Danach das volle Datum, wie bisher.
@@ -81,7 +82,7 @@ export function cycleDayLabel(c, { symptom = null, pms = false, intimacy = false
  *                          er nicht mehr (#1265). Dieselbe Form, die eine
  *                          fremde Ansicht schon immer bekommt.
  */
-export function cycleCalendarMarkup(own, pms, canEdit = own) {
+export function cycleCalendarMarkup(own: boolean, pms: CyclePmsWindow | null, canEdit = own) {
   const cal = buildCycleCalendar(cycle.anchor, {
     periods: cycle.periods, logs: cycle.logs, settings: cycleSettings(), weekStartsOn: 1,
   });
@@ -97,7 +98,7 @@ export function cycleCalendarMarkup(own, pms, canEdit = own) {
     const settings = cycleSettings();
     trackedDates = new Set(
       (cycle.logs || [])
-        .filter((l) => normalizeSymptomEntries(l.symptoms).some((e) => e.key === cycle.likelihoodSymptom))
+        .filter((l) => normalizeSymptomEntries(l.symptoms as Array<{ key: string; intensity?: number }>).some((e) => e.key === cycle.likelihoodSymptom))
         .map((l) => String(l.log_date).slice(0, 10)),
     );
     predictedDates = new Set(predictSymptomLikelihood(cycle.logs, cycle.periods, settings, cycle.likelihoodSymptom).likelyDates);
@@ -127,7 +128,7 @@ export function cycleCalendarMarkup(own, pms, canEdit = own) {
   // luteal_length der beobachtenden Person gar nicht zustehen - dieselbe
   // Konsens-Gate wie beim Intimitäts-Marker oben (own-gated), nur schon eine
   // Ebene frueher (Berechnung statt nur Anzeige).
-  const inPmsWindow = pms ? (dateKey) => dateKey >= pms.start && dateKey <= pms.end : () => false;
+  const inPmsWindow: (dateKey: string) => boolean = pms ? (dateKey) => dateKey >= pms.start && dateKey <= pms.end : () => false;
 
   const weekdays = CYCLE_WEEKDAY_LABEL_KEYS
     .map((k) => `<span class="cycle-cal__wd">${esc(t(k))}</span>`).join('');
@@ -140,7 +141,7 @@ export function cycleCalendarMarkup(own, pms, canEdit = own) {
   // "Vorhergesagt"-Zeile, einer ohne Blutung keine Skala der Staerken.
   const seen = new Set();
 
-  const cells = cal.weeks.flat().map((c) => {
+  const cells = (cal.weeks.flat() as CycleCalendarCell[]).map((c) => {
     if (c.inMonth) {
       if (c.isToday) seen.add('today');
       if (c.hasLog) seen.add('logged');
@@ -230,11 +231,11 @@ export function cycleCalendarMarkup(own, pms, canEdit = own) {
     </section>`;
 }
 
-function cycleLegendMarkup({ hasConfirmedOvulation = false, showPms = false, own = false, seen = null } = {}) {
+function cycleLegendMarkup({ hasConfirmedOvulation = false, showPms = false, own = false, seen = null }: { hasConfirmedOvulation?: boolean; showPms?: boolean; own?: boolean; seen?: Set<unknown> | null } = {}) {
   // `seen` (cycleCalendarMarkup): was der gerenderte Monat zeigt. Ohne die
   // Menge (alte Aufrufer, Tests) steht die volle Legende.
-  const shows = (what) => !seen || seen.has(what);
-  const items = [
+  const shows = (what: string | undefined) => !seen || seen.has(what);
+  const items: Array<{ cls: string; key: string; what?: string }> = [
     // A-9/B-1: der einfache Log-Punkt (kein Flow-Wert) bekommt endlich einen
     // eigenen Legenden-Eintrag - er stand bisher unerklärt im Kalender.
     { cls: 'cycle-legend__swatch--dot', key: 'health.cycle.legend.logged', what: 'logged' },

@@ -9,8 +9,8 @@ import { esc } from '/utils/html.js';
 import { CHART, chartScales, chartXLabelsMarkup, niceDomain } from '/utils/chart.js';
 import { widenToSpan } from '/utils/health-vitals.js';
 import { emptyHintHTML } from '/utils/empty-state.js';
-import { fmtChannelValue, vitalValueText } from '../format.ts';
-import { CHANNEL_COLORS, chartGridFor, vitalPointLabel } from '../charts.ts';
+import { fmtChannelValue, vitalValueText, type VitalAxis, type VitalMetric } from '../format.ts';
+import { CHANNEL_COLORS, chartGridFor, vitalPointLabel, type ChannelKey, type ChartGeo, type VitalSeries, type VitalSeriesMark } from '../charts.ts';
 import { chartTableMarkup } from '../ui-parts.ts';
 
 /**
@@ -20,14 +20,14 @@ import { chartTableMarkup } from '../ui-parts.ts';
  * Der Puls stand auf der mmHg-Achse und teilte sich deren Skala - eine Zahl
  * ohne gemeinsamen Massstab.
  */
-export function chartMarkup(metric, series, geo = CHART) {
-  const axes = metric.axes ?? [{ channels: metric.channels.map((_, idx) => idx) }];
+export function chartMarkup(metric: VitalMetric, series: VitalSeries, geo: ChartGeo = CHART) {
+  const axes: VitalAxis[] = metric.axes ?? [{ channels: metric.channels.map((_, idx) => idx) }];
   const charts = axes.map((axis, i) => axisChartMarkup(metric, series, geo, axis, { primary: i === 0 }));
   return charts.join('');
 }
 
 /** Die Einheit, die an der Achse steht (R21, D6): Dauer in Stunden, Stufe ohne. */
-function axisUnitText(metric, series, axis) {
+function axisUnitText(metric: VitalMetric, series: VitalSeries, axis: VitalAxis) {
   if (axis.unit) return axis.unit;
   if (metric?.format === 'duration') return t('health.duration.unitH');
   if (metric?.format === 'scale') return '';
@@ -35,20 +35,20 @@ function axisUnitText(metric, series, axis) {
 }
 
 /** Uhrzeit einer Messung (Wanduhr aus `measured_at`, ohne Zone). */
-export function readingTime(reading) {
+export function readingTime(reading: { measured_at?: string | null } | null) {
   const hhmm = /T(\d{2}:\d{2})/.exec(String(reading?.measured_at ?? ''))?.[1];
   return hhmm ? formatTime(hhmm) : '';
 }
 
 /** Wie eine einzelne Messung im Diagramm heisst: am Tag die Uhrzeit, sonst Tag und Uhrzeit. */
-function readingLabel(series, reading) {
+function readingLabel(series: VitalSeries, reading: VitalSeriesMark) {
   const time = readingTime(reading);
   if (series.gran === 'hour') return time;
   return time ? `${dateText(reading.date)} ${time}` : dateText(reading.date);
 }
 
 /** Der Wert eines Buckets: das Mittel, bei mehreren verschiedenen Werten mit seiner Spanne. */
-function bucketValueText(metric, point, key) {
+function bucketValueText(metric: VitalMetric, point: VitalSeriesMark, key: ChannelKey) {
   const lo = point.min?.[key];
   const hi = point.max?.[key];
   const mean = fmtChannelValue(metric, point[key]);
@@ -56,7 +56,7 @@ function bucketValueText(metric, point, key) {
   return t('health.vitals.bandValue', { mean, low: fmtChannelValue(metric, lo), high: fmtChannelValue(metric, hi) });
 }
 
-function axisChartMarkup(metric, series, geo, axis, { primary = true } = {}) {
+function axisChartMarkup(metric: VitalMetric, series: VitalSeries, geo: ChartGeo, axis: VitalAxis, { primary = true } = {}) {
   const pts = series.points;
   const readingsAll = series.readings ?? [];
   // DIE TAGESANSICHT (#1699): eine Stundenachse, jede Messung an ihrer Uhrzeit.
@@ -69,14 +69,14 @@ function axisChartMarkup(metric, series, geo, axis, { primary = true } = {}) {
 
   // Aktive Kanäle: die dieser Achse, die im Zeitraum mindestens einen Wert tragen.
   const channels = axis.channels
-    .map((idx) => ({ key: metric.channels[idx], idx }))
+    .map((idx) => ({ key: metric.channels[idx] as ChannelKey, idx }))
     .filter(({ key }) => pts.some((p) => p[key] !== null));
   // Eine zweite Achse ohne Werte (Blutdruck ohne Puls) entfaellt still; nur
   // die erste sagt, dass es nichts zu zeichnen gibt.
   if (!channels.length) {
     return primary ? emptyHintHTML(t('health.vitals.noData'), { className: 'health-chart-empty' }) : '';
   }
-  const hasValue = (r) => channels.some(({ key }) => r[key] !== null && r[key] !== undefined);
+  const hasValue = (r: VitalSeriesMark) => channels.some(({ key }) => r[key] !== null && r[key] !== undefined);
 
   // Was gezeichnet wird: Messungen (Tag, Blutdruck-Balken) oder Buckets.
   const marks = hourly || (bars && series.gran !== 'month')
@@ -100,8 +100,8 @@ function axisChartMarkup(metric, series, geo, axis, { primary = true } = {}) {
   const allValues = channels.flatMap(({ key }) => (marks[0]?.bucket
     ? marks.flatMap((p) => [p[key], p.min?.[key], p.max?.[key]])
     : marks.map((r) => r[key]))).filter((v) => v !== null && v !== undefined);
-  let min;
-  let max;
+  let min: number;
+  let max: number;
   let steps = 4;
   if (metric.domain) {
     // Feste Skala: keine Polsterung, die Grenzen sind die Aussage.
@@ -119,7 +119,7 @@ function axisChartMarkup(metric, series, geo, axis, { primary = true } = {}) {
   // Die Hoehe kommt aus den Plotgrenzen, die `chartScales(geo)` WIRKLICH
   // liefert: Gitter, Achse und Kurve teilen damit immer dieselbe Flaeche.
   const { W } = geo;
-  const { left, right, top, bottom } = chartScales(geo);
+  const { left, right, top, bottom } = chartScales(geo as typeof CHART);
   const H = bottom + geo.PAD_B;
   /* DIE X-ACHSE IST DER ZEITRAUM, NICHT DIE DATENSPANNE (Re-Critique
    * 2026-09-27, C4). Hier wurde die Achse auf den ersten und letzten Bucket mit
@@ -128,12 +128,12 @@ function axisChartMarkup(metric, series, geo, axis, { primary = true } = {}) {
    * einen Monat, den sie nicht zeigte. Die Buckets sind luekenlos (jeder Tag,
    * jeder Monat), ihr Index IST die Zeit; also spannt die Achse alle. Am Tag
    * ist die Achse 00:00 bis 24:00. */
-  const xBucket = (i) => left + (pts.length <= 1 ? 0 : (i * (right - left)) / (pts.length - 1));
+  const xBucket = (i: number) => left + (pts.length <= 1 ? 0 : (i * (right - left)) / (pts.length - 1));
   const xOf = hourly
-    ? (r) => left + (Math.min(1440, Math.max(0, r.minutes)) / 1440) * (right - left)
-    : (r) => xBucket(r.index);
-  const y = (v) => bottom - ((v - min) / (max - min)) * (bottom - top);
-  const labelOf = (m) => (m.bucket ? vitalPointLabel(series, m) : readingLabel(series, m));
+    ? (r: VitalSeriesMark) => left + (Math.min(1440, Math.max(0, r.minutes!)) / 1440) * (right - left)
+    : (r: VitalSeriesMark) => xBucket(r.index);
+  const y = (v: number) => bottom - ((v - min) / (max - min)) * (bottom - top);
+  const labelOf = (m: VitalSeriesMark) => (m.bucket ? vitalPointLabel(series, m) : readingLabel(series, m));
 
   let area = '';
   let seriesSvg = '';
@@ -151,7 +151,7 @@ function axisChartMarkup(metric, series, geo, axis, { primary = true } = {}) {
      * Reihenfolge der Uhrzeit - nicht uebereinander, wo die zweite die erste
      * verdeckte. Der Abstand bleibt innerhalb des Tages. */
     const color = CHANNEL_COLORS[0];
-    const [sysKey, diaKey] = [metric.channels[0], metric.channels[1]];
+    const [sysKey, diaKey] = [metric.channels[0] as ChannelKey, metric.channels[1] as ChannelKey];
     const step = pts.length > 1 ? (right - left) / (pts.length - 1) : right - left;
     const perBucket = new Map();
     for (const m of marks) perBucket.set(m.index, (perBucket.get(m.index) ?? 0) + 1);
@@ -175,7 +175,7 @@ function axisChartMarkup(metric, series, geo, axis, { primary = true } = {}) {
       const x1 = px.toFixed(1);
       if (sys === null || dia === null) {
         // Ein Wert ohne Paar faellt auf einen Punkt zurueck.
-        return `<circle class="health-chart__bp-point" cx="${x1}" cy="${y(sys ?? dia).toFixed(1)}" r="3.5" fill="${color}"><title>${esc(title)}</title></circle>`;
+        return `<circle class="health-chart__bp-point" cx="${x1}" cy="${y((sys ?? dia)!).toFixed(1)}" r="3.5" fill="${color}"><title>${esc(title)}</title></circle>`;
       }
       // Stehen mehrere Balken an einem Tag, werden sie schmaler statt sich zu beruehren.
       const width = n > 1 ? Math.max(2, Math.min(6, gap / 2)) : 6;
@@ -192,7 +192,7 @@ function axisChartMarkup(metric, series, geo, axis, { primary = true } = {}) {
       const key = channels[0].key;
       const vp = marks.filter((m) => m[key] !== null);
       if (vp.length >= 2) {
-        const spine = vp.map((m) => `${xOf(m).toFixed(1)},${y(m[key]).toFixed(1)}`).join(' ');
+        const spine = vp.map((m) => `${xOf(m).toFixed(1)},${y(m[key]!).toFixed(1)}`).join(' ');
         const x0 = xOf(vp[0]).toFixed(1);
         const x1 = xOf(vp[vp.length - 1]).toFixed(1);
         area = `<polygon class="health-chart__area" points="${x0},${bottom.toFixed(1)} ${spine} ${x1},${bottom.toFixed(1)}" />`;
@@ -208,9 +208,9 @@ function axisChartMarkup(metric, series, geo, axis, { primary = true } = {}) {
       // eine einzelne Kurve. Allein auf seiner Achse traegt er den Modulton.
       const color = CHANNEL_COLORS[pos % CHANNEL_COLORS.length];
       const chName = metric.channelLabelKeys?.[idx] ? t(metric.channelLabelKeys[idx]) : t(metric.labelKey);
-      const linePts = [];
-      const dots = [];
-      const bands = [];
+      const linePts: string[] = [];
+      const dots: string[] = [];
+      const bands: string[] = [];
       marks.forEach((m) => {
         if (m[key] === null || m[key] === undefined) return;
         const px = xOf(m).toFixed(1);
@@ -222,8 +222,8 @@ function axisChartMarkup(metric, series, geo, axis, { primary = true } = {}) {
          * wie vorher. */
         const lo = m.bucket ? m.min?.[key] : null;
         const hi = m.bucket ? m.max?.[key] : null;
-        if (lo !== null && lo !== undefined && hi > lo) {
-          bands.push(`<line class="health-chart__range" x1="${px}" x2="${px}" y1="${y(hi).toFixed(1)}" y2="${y(lo).toFixed(1)}" stroke="${color}" />`);
+        if (lo !== null && lo !== undefined && hi! > lo) {
+          bands.push(`<line class="health-chart__range" x1="${px}" x2="${px}" y1="${y(hi!).toFixed(1)}" y2="${y(lo).toFixed(1)}" stroke="${color}" />`);
         }
         const valueText = m.bucket ? bucketValueText(metric, m, key) : fmtChannelValue(metric, m[key]);
         dots.push(`<circle cx="${px}" cy="${py}" r="3.5" fill="${color}"><title>${esc(`${chName} · ${labelOf(m)}: ${valueText}`)}</title></circle>`);
@@ -243,7 +243,7 @@ function axisChartMarkup(metric, series, geo, axis, { primary = true } = {}) {
 
   // Screenreader-Datentabelle: dieselben Marken wie im Bild - je Messung oder
   // je Bucket mit Wert, ein Bucket mit seiner Spanne.
-  const chLabel = (idx) => (metric.channelLabelKeys?.[idx] ? t(metric.channelLabelKeys[idx]) : t(metric.labelKey));
+  const chLabel = (idx: number) => (metric.channelLabelKeys?.[idx] ? t(metric.channelLabelKeys[idx]) : t(metric.labelKey));
   const tableHeaders = [t('health.vitals.field.measuredAt'), ...channels.map(({ idx }) => chLabel(idx))];
   const tableRows = marks.map((m) => [labelOf(m), ...channels.map(({ key }) => (m.bucket ? bucketValueText(metric, m, key) : fmtChannelValue(metric, m[key])))]);
   const caption = primary ? t(metric.labelKey) : channels.map(({ idx }) => chLabel(idx)).join(', ');
@@ -251,8 +251,8 @@ function axisChartMarkup(metric, series, geo, axis, { primary = true } = {}) {
   // Die Marken benennen den Zeitraum (Anfang, Mitte, Ende) an ihrer Stelle;
   // am Tag sind es Mitternacht, Mittag, Mitternacht.
   const xLabels = hourly
-    ? chartXLabelsMarkup([formatTime('00:00'), formatTime('12:00'), formatTime('00:00')], geo)
-    : chartXLabelsMarkup(pts.map((p) => vitalPointLabel(series, p)), geo);
+    ? chartXLabelsMarkup([formatTime('00:00'), formatTime('12:00'), formatTime('00:00')], geo as typeof CHART)
+    : chartXLabelsMarkup(pts.map((p) => vitalPointLabel(series, p)), geo as typeof CHART);
   // `.chart` haelt das 3:1 der geteilten Geometrie (panel.css); eine hoehere
   // Flaeche nennt ihr eigenes Verhaeltnis.
   const ratio = H === CHART.H ? '' : ` style="aspect-ratio: ${W} / ${H}"`;

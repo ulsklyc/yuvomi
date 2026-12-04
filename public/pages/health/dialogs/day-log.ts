@@ -17,6 +17,7 @@ import { symptomIntensityDotsHTML, wireChoiceGroup } from '../ui-parts.ts';
 import { deleteRowWithUndo } from '../undo-delete.ts';
 import { reportError } from '../reload.ts';
 import { cycleVisibilityFor } from './period.ts';
+import type { CycleDayLogRow } from '../types.ts';
 
 // --------------------------------------------------------
 // Tages-Log-Modal (Flow, Symptome, Gefuehle, Basaltemperatur, Zervixschleim,
@@ -38,11 +39,11 @@ const TEST_RESULT_CHOICES = TEST_RESULT_VALUES.map((v) => ({ value: v, labelKey:
  * Gefuehle sind (seit Migration 211) eine Mehrfachauswahl, keine
  * Einfachauswahl wie Blutungsstaerke oder die Testergebnisse.
  */
-function wireMultiChoiceGroup(root, group) {
+function wireMultiChoiceGroup(root: HTMLElement, group: string) {
   const host = root.querySelector(`[data-group="${group}"]`);
   if (!host) return;
   host.addEventListener('click', (e) => {
-    const btn = e.target.closest('.health-choice');
+    const btn = (e.target as HTMLElement).closest('.health-choice');
     if (!btn || !host.contains(btn)) return;
     btn.setAttribute('aria-pressed', String(btn.getAttribute('aria-pressed') !== 'true'));
   });
@@ -53,7 +54,7 @@ function wireMultiChoiceGroup(root, group) {
  * Muster wie die Blutungsstaerke-Reihe, hier fuer Mucus/Tests/Intimitaet
  * einmal gebaut statt dreimal kopiert.
  */
-function singleChoiceButtons(types, noneLabelKey, currentValue, dataAttr) {
+function singleChoiceButtons(types: ReadonlyArray<{ value: string; labelKey: string }>, noneLabelKey: string, currentValue: string | null | undefined, dataAttr: string) {
   return [{ value: '', labelKey: noneLabelKey }, ...types]
     .map((o) => `<button type="button" class="health-choice" data-${dataAttr}="${esc(o.value)}" aria-pressed="${o.value === (currentValue || '')}">${esc(t(o.labelKey))}</button>`)
     .join('');
@@ -61,15 +62,15 @@ function singleChoiceButtons(types, noneLabelKey, currentValue, dataAttr) {
 
 /** Beschriftung je Einheit der Basaltemperatur (BASAL_TEMP_UNITS, health-cycle.js). */
 /** @type {Readonly<Record<string, string>>} */
-const BBT_UNIT_LABEL_KEYS = Object.freeze({ c: 'health.cycle.bbt.celsius', f: 'health.cycle.bbt.fahrenheit' });
+const BBT_UNIT_LABEL_KEYS: Readonly<Record<string, string>> = Object.freeze({ c: 'health.cycle.bbt.celsius', f: 'health.cycle.bbt.fahrenheit' });
 
-export function openDayLogModal(dateKey) {
+export function openDayLogModal(dateKey: string) {
   if (readOnly()) return;  // #1265, dritte Linie: auch ein Aufruf ohne Knopf endet hier
   const key = String(dateKey).slice(0, 10);
   const existing = cycle.logs.find((l) => String(l.log_date).slice(0, 10) === key) || null;
   // Intensitaet je Symptom-Wert (0 = nicht ausgewaehlt, sonst 1-3) - die
   // einzige Quelle, die der Chip fuer seinen Zustand braucht.
-  const activeIntensity = new Map(normalizeSymptomEntries(existing?.symptoms).map((e) => [e.key, e.intensity ?? 1]));
+  const activeIntensity = new Map(normalizeSymptomEntries(existing?.symptoms as Array<{ key: string; intensity?: number }>).map((e) => [e.key, e.intensity ?? 1]));
   const currentFlow = existing?.flow || '';
 
   const flowButtons = [{ value: '', labelKey: 'health.cycle.flow.none' }, ...FLOW_LEVELS.map((f) => ({ value: f.value, labelKey: f.labelKey }))]
@@ -230,7 +231,7 @@ export function openDayLogModal(dateKey) {
       wireChoiceGroup(panel, 'pregnancy-test');
       wireChoiceGroup(panel, 'intimacy');
       wireMultiChoiceGroup(panel, 'feelings');
-      panel.querySelectorAll('[data-symptom]').forEach((btn) => btn.addEventListener('click', () => {
+      panel.querySelectorAll('[data-symptom]').forEach((btn: HTMLElement) => btn.addEventListener('click', () => {
         const next = (Number(btn.dataset.intensity) + 1) % 4;
         btn.dataset.intensity = String(next);
         btn.setAttribute('aria-pressed', String(next > 0));
@@ -261,13 +262,13 @@ export function openDayLogModal(dateKey) {
         if (await closeModal()) window.yuvomi?.navigate('/health/vitals');
       });
 
-      panel.querySelector('#cycle-log-form').addEventListener('submit', async (e) => {
+      panel.querySelector('#cycle-log-form').addEventListener('submit', async (e: SubmitEvent) => {
         e.preventDefault();
         const submitBtn = panel.querySelector('[type="submit"]');
         // KEINE BROWSER-BLASEN (Critique R21, a5): das Formular traegt
         // `novalidate`, die Regeln des Markups (required, min, step, Zahl)
         // melden sich am Feld - in der Stimme der App (constraintErrors).
-        if (reportFieldErrors(constraintErrors(e.currentTarget))) return;
+        if (reportFieldErrors(constraintErrors(e.currentTarget as HTMLFormElement))) return;
         const flowBtn = panel.querySelector('[data-group="flow"] .health-choice[aria-pressed="true"]');
         const symptoms = [...panel.querySelectorAll('[data-symptom][aria-pressed="true"]')]
           .map((b) => ({ key: b.dataset.symptom, intensity: Number(b.dataset.intensity) || null }));
@@ -310,7 +311,7 @@ export function openDayLogModal(dateKey) {
   });
 }
 
-export function deleteDayLog(log) {
+export function deleteDayLog(log: CycleDayLogRow | null | undefined) {
   if (!log?.id) return;
   closeModal({ force: true, context: captureModalContext() });
   deleteRowWithUndo({

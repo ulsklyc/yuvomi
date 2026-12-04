@@ -11,6 +11,16 @@ import { weekdayIndex } from '/utils/health-meds.js';
 import { SYMPTOM_TYPES, symptomType, PHASE, cycleRing, MIN_HISTORY_GAPS, isTypicalCycleLength, predictSymptomLikelihood, peakPainDay, daysBetween } from '/shared/health-cycle.js';
 import { fmtNum } from '../format.ts';
 import { CYCLE_PHASE_COLOR, CYCLE_PHASE_LABEL_KEYS, CYCLE_WEEKDAY_LABEL_KEYS, cycle, cycleOpenPeriod, cycleSettings, isOwnCycleView } from './cycle-model.ts';
+import type { CyclePmsWindow, CyclePrediction, CyclePregnancyValues, CycleStatsValues } from './cycle-model.ts';
+
+/** Der Ring aus cycleRing() - cycleRing()s JSDoc lässt `ovulationConfirmed` weg (health-cycle.js). */
+interface CycleRingShape {
+  total: number;
+  segments: Array<{ phase: string; start: number; end: number }>;
+  ovulationFrac: number | null;
+  currentFrac: number;
+  ovulationConfirmed: boolean;
+}
 
 // --------------------------------------------------------
 // "Heute"-Einblendung (C-1): EIN kompaktes Banner statt einer Kartenexplosion -
@@ -29,7 +39,7 @@ import { CYCLE_PHASE_COLOR, CYCLE_PHASE_LABEL_KEYS, CYCLE_WEEKDAY_LABEL_KEYS, cy
 /** SSW-Zeile einer Schwangerschaft - von cyclePregnancyMarkup() UND der
  * "Heute"-Einblendung geteilt, damit die Wochen/Tage-Berechnung nur an einer
  * Stelle steht, nicht dupliziert. */
-export function cyclePregnancyWeekText(p) {
+export function cyclePregnancyWeekText(p: CyclePregnancyValues) {
   return t('health.cycle.pregnancy.week', { weeks: p.gestWeeks, days: p.gestDays });
 }
 
@@ -37,7 +47,7 @@ export function cyclePregnancyWeekText(p) {
 // Bubble zeigt (Default 'sparkles', der bisherige einzige Wert) - der
 // Schwangerschafts-Zweig unten baut sein "baby"-Icon damit ueber DIESELBE
 // Huelle statt einer eigenen, fast identischen Wrapper-Kopie.
-function cycleBubbleShell(line1Text, line2Html, icon = 'sparkles') {
+function cycleBubbleShell(line1Text: string, line2Html: string, icon = 'sparkles') {
   // Ohne Zeile 1 (neben dem Ring, siehe cycleBubbleMarkup) ist Zeile 2 die
   // ganze Aussage - kein leerer Absatz davor.
   return `
@@ -64,14 +74,14 @@ function cycleBubbleShell(line1Text, line2Html, icon = 'sparkles') {
  * truege Trefferflaeche und Hover weiter und verspraeche eine Buchung, die
  * nicht stattfindet (dieselbe Begruendung wie am Statushaken, #1209).
  */
-export function cycleBubbleMarkup(prediction, pms, canEdit = true, { withRing = false } = {}) {
+export function cycleBubbleMarkup(prediction: CyclePrediction, pms: CyclePmsWindow | null, canEdit = true, { withRing = false } = {}) {
   const today = todayKey();
 
   // Schwangerschaft: Zeile 1 ist die SSW-Zeile (cyclePregnancyWeekText(), s.o.)
   // - keine Zeile 2, da waehrend der Schwangerschaft alle Zyklus-Vorhersagen
   // ohnehin pausiert sind (siehe predictCycle()).
   if (prediction.isPregnant) {
-    const p = prediction.pregnancy || {};
+    const p = (prediction.pregnancy || {}) as CyclePregnancyValues;
     const line1 = p.hasDue ? cyclePregnancyWeekText(p) : t('health.cycle.pregnancy.title');
     return cycleBubbleShell(line1, '', 'baby');
   }
@@ -132,7 +142,7 @@ export function cycleBubbleMarkup(prediction, pms, canEdit = true, { withRing = 
   // Tages-Log (derselbe data-action, keine zweite Logging-Route).
   const peakPain = peakPainDay(cycle.logs, cycle.periods, settings);
   if (peakPain && peakPain.cycleDay === prediction.cycleDay) {
-    const symptomLabel = t(symptomType(peakPain.symptomKey).labelKey);
+    const symptomLabel = t(symptomType(peakPain.symptomKey)!.labelKey);
     const text = t('health.cycle.bubble.peakPainDay', { symptom: symptomLabel });
     if (!canEdit) return cycleBubbleShell(line1, `<p class="cycle-bubble__line2">${esc(text)}</p>`);
     return cycleBubbleShell(line1, `
@@ -186,7 +196,7 @@ export function cycleBubbleMarkup(prediction, pms, canEdit = true, { withRing = 
   // hinweg das fruehste `nextLikelyDate` innerhalb der naechsten 7 Tage.
   const upcoming = likelihoods
     .filter((l) => l.result.nextLikelyDate && daysBetween(today, l.result.nextLikelyDate) >= 0 && daysBetween(today, l.result.nextLikelyDate) <= 7)
-    .sort((a, b) => (a.result.nextLikelyDate < b.result.nextLikelyDate ? -1 : 1))[0];
+    .sort((a, b) => (a.result.nextLikelyDate! < b.result.nextLikelyDate! ? -1 : 1))[0];
   if (upcoming) {
     const weekday = t(CYCLE_WEEKDAY_LABEL_KEYS[weekdayIndex(upcoming.result.nextLikelyDate)]);
     const symptom = t(upcoming.symptom.labelKey);
@@ -196,7 +206,7 @@ export function cycleBubbleMarkup(prediction, pms, canEdit = true, { withRing = 
   // Prioritaet 6: fruchtbares Fenster (nur wenn ueberhaupt verfolgt - die
   // Verhuetungs-Einstellung (contraception) schaltet trackFertility unter
   // hormoneller Verhuetung bereits ab).
-  if (!withRing && prediction.trackFertility && prediction.fertileStart && today >= prediction.fertileStart && today <= prediction.fertileEnd) {
+  if (!withRing && prediction.trackFertility && prediction.fertileStart && today >= prediction.fertileStart && today <= prediction.fertileEnd!) {
     const key = prediction.ovulationConfirmed ? 'health.cycle.bubble.fertileConfirmed' : 'health.cycle.bubble.fertile';
     return cycleBubbleShell(line1, `<p class="cycle-bubble__line2">${esc(t(key, { date: dateText(prediction.fertileEnd) }))}</p>`);
   }
@@ -212,8 +222,8 @@ export function cycleBubbleMarkup(prediction, pms, canEdit = true, { withRing = 
 // --------------------------------------------------------
 
 /** @param {boolean} canEdit Der Einstellungsknopf ist der einzige Schreibweg hier (#1265). */
-export function cyclePregnancyMarkup(prediction, canEdit) {
-  const p = prediction.pregnancy || {};
+export function cyclePregnancyMarkup(prediction: CyclePrediction, canEdit: boolean) {
+  const p = (prediction.pregnancy || {}) as CyclePregnancyValues;
   const pct = Math.round((p.progress || 0) * 100);
 
   let detail;
@@ -252,13 +262,13 @@ export function cyclePregnancyMarkup(prediction, canEdit) {
 // Hero: Zyklus-Ring (SVG-Donut mit Phasen-Bögen + Markern)
 // --------------------------------------------------------
 
-function cyclePolar(cx, cy, r, frac) {
+function cyclePolar(cx: number, cy: number, r: number, frac: number) {
   const a = (frac * 360 - 90) * (Math.PI / 180);
   return [cx + r * Math.cos(a), cy + r * Math.sin(a)];
 }
 
-export function cycleRingMarkup(prediction) {
-  const ring = cycleRing(prediction);
+export function cycleRingMarkup(prediction: CyclePrediction) {
+  const ring = cycleRing(prediction) as CycleRingShape;
   const CX = 110, CY = 110, R = 86, SW = 20;
   const C = 2 * Math.PI * R;
 
@@ -325,7 +335,7 @@ export function cycleRingMarkup(prediction) {
  * schon als Text; diese Legende erklaert die uebrigen Bogenfarben, die sonst
  * nur ueber die Farbe selbst zu unterscheiden waeren.
  */
-export function cycleRingLegendMarkup(prediction) {
+export function cycleRingLegendMarkup(prediction: CyclePrediction) {
   const items = [{ cls: 'is-menstruation', key: 'health.cycle.legend.period' }];
   if (prediction.trackFertility) {
     items.push(
@@ -337,7 +347,7 @@ export function cycleRingLegendMarkup(prediction) {
     <span class="cycle-legend__item"><span class="cycle-legend__swatch ${i.cls}"></span>${esc(t(i.key))}</span>`).join('')}</div>`;
 }
 
-export function cycleCountdownText(prediction) {
+export function cycleCountdownText(prediction: CyclePrediction) {
   const d = prediction.daysUntilNext;
   if (d === 0) return t('health.cycle.status.today');
   if (d < 0) return t('health.cycle.status.overdue', { count: Math.abs(d) });
@@ -348,7 +358,7 @@ export function cycleCountdownText(prediction) {
 // Vorhersage-Statistik (Karten)
 // --------------------------------------------------------
 
-function cycleStatCardMarkup({ icon, labelKey, value, sub }) {
+function cycleStatCardMarkup({ icon, labelKey, value, sub }: { icon: string; labelKey: string; value: string; sub?: string }) {
   return `
     <div class="metric-card cycle-stat">
       <span class="metric-card__label cycle-stat__head"><i data-lucide="${esc(icon)}" aria-hidden="true"></i>${esc(t(labelKey))}</span>
@@ -357,7 +367,7 @@ function cycleStatCardMarkup({ icon, labelKey, value, sub }) {
     </div>`;
 }
 
-export function cycleStatsMarkup(prediction) {
+export function cycleStatsMarkup(prediction: CyclePrediction) {
   const stats = prediction.stats;
   const tiles = [];
 
@@ -459,7 +469,7 @@ export function cycleStatsMarkup(prediction) {
 // Erklärt, worauf Ø Zyklus/Periode gerade beruhen — sonst nicht von der UI
 // unterscheidbar, ob ein Wert aus echter Historie stammt oder (zufällig
 // identisch mit dem Default) nur die Kaltstart-Annahme ist.
-function cycleStatsSourceText(stats) {
+function cycleStatsSourceText(stats: CycleStatsValues) {
   if (stats.source === 'settings') return '';
   if (stats.source === 'history') {
     // A-5: "Basierend auf DEINEN letzten N Perioden" ist in der Fremdansicht

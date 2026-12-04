@@ -7,7 +7,8 @@ import { formatMonthYear } from '/i18n.js';
 import { dateText } from '/utils/date-format.js';
 import { CHART, chartGridMarkup, chartXLabelsMarkup } from '/utils/chart.js';
 import { splitDuration } from '/utils/health-vitals.js';
-import { fmtNum } from './format.ts';
+import { fmtNum, type VitalMetric } from './format.ts';
+import type { VitalRow } from './types.ts';
 
 /* MOBIL OEFFNET EINE KACHEL IHR DETAILBLATT (Re-Critique 2026-09-27, M3 /
  * A6 P1-2). Dieselbe Grenze wie das Zwei-Spalten-Raster der Kacheln
@@ -17,6 +18,52 @@ import { fmtNum } from './format.ts';
 export const PHONE_QUERY = '(max-width: 639px)';
 export const isPhone = () => typeof window !== 'undefined' && typeof window.matchMedia === 'function'
   && window.matchMedia(PHONE_QUERY).matches;
+
+/** Die Flaeche eines Diagramms: die geteilte Geometrie (`CHART`) oder eine
+ *  Variante mit denselben Raendern und eigener Hoehe (`VITAL_SHEET_CHART`). */
+export interface ChartGeo {
+  W: number;
+  H: number;
+  PAD_L: number;
+  PAD_R: number;
+  PAD_T: number;
+  PAD_B: number;
+}
+
+/** Ein Zeitraum der Vitalwerte; `RANGE_LABELS` fuehrt sie. */
+export type VitalRange = keyof typeof RANGE_LABELS;
+
+/** Die drei Zahlenkanaele einer Messung (health_vitals.value_num...). */
+export type ChannelKey = 'value_num' | 'value_num2' | 'value_num3';
+export type ChannelValues = Record<ChannelKey, number | null>;
+
+/** Ein Punkt (Bucket) oder eine Messung der Serie: was das Diagramm zeichnet. */
+export interface VitalSeriesMark extends ChannelValues {
+  date: string;
+  index: number;
+  minutes?: number;
+  measured_at?: string | null;
+  bucket?: boolean;
+  min?: ChannelValues;
+  max?: ChannelValues;
+}
+
+/** Die Serie einer Messart, wie `computeVitalSeries` (utils/health-vitals.js) sie liefert. */
+export interface VitalSeries {
+  type: string;
+  range: string;
+  from: string;
+  to: string;
+  gran: string;
+  channels: string[];
+  unit: string | null;
+  points: VitalSeriesMark[];
+  readings: VitalSeriesMark[];
+  hasData: boolean;
+  latest: VitalRow | null;
+  previous: VitalRow | null;
+  deltas: ChannelValues;
+}
 
 /* Das Diagramm im Blatt steht in voller Breite und MINDESTENS 200px hoch -
  * mit dem 3:1 der geteilten Geometrie waeren es bei 390px Breite ~110px (auf
@@ -32,7 +79,7 @@ export const VITAL_SHEET_CHART = Object.freeze({ ...CHART, H: 440 });
 export const CYCLE_TREND_CHART = Object.freeze({ ...CHART, H: 260 });
 /** `.chart` haelt das 3:1 der geteilten Geometrie (panel.css); eine andere
  *  Flaeche nennt ihr eigenes Verhaeltnis am SVG. */
-export const chartRatioAttr = ({ W, H }) => (H === CHART.H ? '' : ` style="aspect-ratio: ${W} / ${H}"`);
+export const chartRatioAttr = ({ W, H }: ChartGeo) => (H === CHART.H ? '' : ` style="aspect-ratio: ${W} / ${H}"`);
 
 export const RANGE_LABELS = {
   day: 'health.vitals.range.day',
@@ -41,7 +88,7 @@ export const RANGE_LABELS = {
   year: 'health.vitals.range.year',
 };
 // Der Tag steht vorn (#1699): vom Einzelnen zum Ueberblick, wie in Apple Health.
-export const VITAL_RANGES = Object.keys(RANGE_LABELS);
+export const VITAL_RANGES = Object.keys(RANGE_LABELS) as VitalRange[];
 
 // Kanal-Farben (Trend-Chart). Nur Tokens — keine Wertung, rein zur Unterscheidung.
 export const CHANNEL_COLORS = ['var(--module-health)', 'var(--color-info)', 'var(--color-warning)'];
@@ -52,13 +99,13 @@ export const CHANNEL_COLORS = ['var(--module-health)', 'var(--color-info)', 'var
 // eigen und je falscher beantwortet (Achse ausserhalb des SVG, verzerrende
 // Skalierung). Was hier bleibt, ist das VOKABULAR: wie ein Achsenwert dieses
 // Moduls aussieht, weiss nur dieses Modul.
-export const chartGridFor = (min, max, metric, geo, steps, unit = '') => chartGridMarkup(min, max, (val, wholeTicks) => axisTickText(metric, val, wholeTicks), geo, steps, { unit });
+export const chartGridFor = (min: number, max: number, metric: VitalMetric, geo: ChartGeo, steps: number, unit = '') => chartGridMarkup(min, max, (val, wholeTicks) => axisTickText(metric, val, wholeTicks), geo as typeof CHART, steps, { unit });
 
 // Achsen-Tick. Eine Dauer darf hier nicht dezimal stehen: „8,4" neben einer
 // Verlaufszeile mit „8 Std. 24 Min." wäre dieselbe Größe in zwei Zahlensystemen.
 // Kompakt (8:24) statt ausgeschrieben, weil eine Y-Achse keinen Platz für Wörter
 // hat - die Zahl bleibt dabei dieselbe.
-function axisTickText(metric, value, wholeTicks) {
+function axisTickText(metric: VitalMetric, value: number, wholeTicks: boolean) {
   if (metric?.format === 'duration') {
     const parts = splitDuration(value);
     if (!parts) return '-';
@@ -72,14 +119,14 @@ function axisTickText(metric, value, wholeTicks) {
 
 // Die Auswahl der drei Marken und ihre Ausrichtung stehen in `utils/chart.js`;
 // hier steht nur, dass die Beschriftung dieses Moduls ein DATUM ist.
-export const chartXLabels = (dates, geo) => chartXLabelsMarkup(dates.map((d) => dateText(d)), geo);
+export const chartXLabels = (dates: string[], geo: ChartGeo) => chartXLabelsMarkup(dates.map((d) => dateText(d)), geo as typeof CHART);
 /**
  * Wie ein Punkt der Vitalwerte-Serie heisst: ein Tag als Datum, ein Monat als
  * Monat. Die Jahresansicht fuehrt zwoelf MONATS-Buckets, deren `date` der
  * Monatserste ist - als Achsenmarke und im Tooltip stand deshalb "01.06.2026"
  * unter einem Mittelwert ueber den ganzen Juni (Critique 2026-10-05, R16).
  */
-export function vitalPointLabel(series, point) {
+export function vitalPointLabel(series: VitalSeries, point: VitalSeriesMark) {
   if (series.gran !== 'month') return dateText(point.date);
   const [year, month] = String(point.date).split('-');
   return formatMonthYear(Number(year), Number(month), { month: 'short' }) || dateText(point.date);

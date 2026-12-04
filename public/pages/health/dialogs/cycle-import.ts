@@ -12,6 +12,12 @@ import { healthHooks } from '../state.ts';
 import { readOnly } from '../access.ts';
 import { reportError } from '../reload.ts';
 
+/** Der Fehlerkoerper, den api.js im catch wirft (Envelope aus status/data). */
+interface ApiErrorLike {
+  status?: number;
+  data?: { errors?: string[] };
+}
+
 // --------------------------------------------------------
 // Perioden-Historie-Import (CSV) - server/routes/health/cycle.js
 // (POST /cycle/import) liefert bereits alles: Alles-oder-nichts-Import mit
@@ -55,7 +61,7 @@ export function openCycleImportModal() {
         pasteInput.value = await file.text();
       });
 
-      panel.querySelector('#cycle-import-form').addEventListener('submit', async (e) => {
+      panel.querySelector('#cycle-import-form').addEventListener('submit', async (e: SubmitEvent) => {
         e.preventDefault();
         const submitBtn = panel.querySelector('[type="submit"]');
         const csv = pasteInput.value.trim();
@@ -65,7 +71,7 @@ export function openCycleImportModal() {
         // Am Feld statt als Toast (Critique R21): das leere Einfuegefeld traegt
         // die Meldung, der Fokus geht dorthin.
         if (reportFieldErrors([
-          ...constraintErrors(e.currentTarget),
+          ...constraintErrors(e.currentTarget as HTMLFormElement),
           !csv && [pasteInput, t('health.cycle.import.emptyError')],
         ])) return;
 
@@ -82,7 +88,7 @@ export function openCycleImportModal() {
           refocusAfterRender();
         } catch (err) {
           submitBtn.disabled = false;
-          const rowErrors = err?.status === 400 ? err?.data?.errors : null;
+          const rowErrors = (err as ApiErrorLike)?.status === 400 ? (err as ApiErrorLike)?.data?.errors : null;
           if (Array.isArray(rowErrors) && rowErrors.length) {
             // Server-Meldungen sind technische Zeilenfehler (Zeile/Spaltenwert),
             // keine uebersetzten UI-Strings - dieselbe Konvention wie ueberall

@@ -16,8 +16,9 @@ import { withChosenPeople } from '/utils/people-picker.js';
 import { periodStepperHtml } from '/utils/period-stepper.js';
 import { pickHealthPerson, readHealthPerson } from '/utils/health-person.js';
 import { healthState } from '../state.ts';
+import type { AreaState, HealthMember, HealthUser } from '../types.ts';
 import { areaLoadingMarkup, mountAreaLoadError } from '../common.ts';
-import { RANGE_LABELS, VITAL_RANGES } from '../charts.ts';
+import { RANGE_LABELS, VITAL_RANGES, type VitalRange, type VitalSeries } from '../charts.ts';
 import { canEditFor } from '../access.ts';
 import { readOnlyBannerMarkup, wirePersonSwitcher, wireTablistKeys } from '../ui-parts.ts';
 import { vitals } from '../vitals-state.ts';
@@ -32,9 +33,9 @@ import { renderCards, renderDetail } from './vitals-cards.ts';
 // ========================================================
 
 // Mountet den Vitalwerte-Tab beim ersten Aktivieren (oder nach Full-Render).
-export function maybeMountVitals(activeRoute) {
+export function maybeMountVitals(activeRoute: string) {
   if (activeRoute !== '/health/vitals') return;
-  const root = healthState._container?.querySelector('[data-vitals-root]');
+  const root = healthState._container?.querySelector<HTMLElement>('[data-vitals-root]');
   if (!root) return;
   adoptSessionPerson(vitals);
   if (vitals.root === root && vitals.loaded) return;
@@ -49,10 +50,10 @@ export function maybeMountVitals(activeRoute) {
  * Ansicht trotzdem unter ihm (personId = meId), und der Personen-Umschalter
  * muss dann genau diese Person nennen - nicht das erste Mitglied der Liste.
  */
-export async function loadHealthMembers(view, user) {
+export async function loadHealthMembers(view: AreaState, user: HealthUser | null) {
   if (!view.members.length) {
     const res = await api.get('/family/members');
-    view.members = withChosenPeople(res.data || [], user?.id ? [user] : []);
+    view.members = withChosenPeople(res.data || [], user?.id ? [user] : []) as HealthMember[];
   }
   // EINE PERSON FUER DAS GANZE MODUL (R23, D4): jeder Bereich startet bei der
   // Person, die zuletzt irgendwo in der Gesundheit gewaehlt wurde - nicht bei
@@ -65,15 +66,15 @@ export async function loadHealthMembers(view, user) {
  * (anderswo umgeschaltet, auch im Fasten): beim naechsten Oeffnen neu laden,
  * statt die alte Person zu zeigen. Wird von jedem maybeMount*() gefragt.
  */
-export function adoptSessionPerson(view) {
+export function adoptSessionPerson(view: AreaState) {
   if (!view.loaded || !view.members.length) return;
   const want = pickHealthPerson({ members: view.members, meId: view.meId, stored: readHealthPerson(view.meId) });
   if (want != null && want !== view.personId) view.loaded = false;
 }
 
 async function mountVitals() {
-  vitals.root.replaceChildren();
-  vitals.root.insertAdjacentHTML('beforeend',
+  vitals.root!.replaceChildren();
+  vitals.root!.insertAdjacentHTML('beforeend',
     areaLoadingMarkup('vitals', 'chart'));
 
   try {
@@ -97,7 +98,7 @@ async function loadVitals() {
 
 /** Der eine Zeitraum-Stepper der Vitalwerte (R24 G5 P2-6): blaettert Kacheln und Diagramm. */
 function vitalStepperMarkup() {
-  const series = computeVitalSeries(vitals.rows, { type: vitals.selectedType || VITAL_METRICS[0].type, range: vitals.range, anchor: vitals.anchor });
+  const series = computeVitalSeries(vitals.rows, { type: vitals.selectedType || VITAL_METRICS[0].type, range: vitals.range as VitalRange, anchor: vitals.anchor }) as unknown as VitalSeries;
   // Markup und Reihenfolge aus dem EINEN Baustein (utils/period-stepper.js).
   return `
       <div class="health-vitals__stepper">${periodStepperHtml({
@@ -141,7 +142,7 @@ export function renderVitalsShell() {
   // Die Zeitraum-Leiste entsteht mit jeder Auswahl neu (renderVitalsShell):
   // der Schluessel laesst die gleitende Kapsel von der alten Stelle kommen
   // (Kanon, Runde 7 D8).
-  attachSegmentIndicator(vitals.root.querySelector('.health-vitals__ranges'), { key: 'health-vitals-range' });
+  attachSegmentIndicator(vitals.root.querySelector<HTMLElement>('.health-vitals__ranges')!, { key: 'health-vitals-range' });
   wireVitals();
   refreshHealthFab();
   renderCards();
@@ -152,22 +153,22 @@ export function renderVitalsShell() {
 }
 
 function wireVitals() {
-  wireTablistKeys(vitals.root);
-  installPopoverMenus(vitals.root);
+  wireTablistKeys(vitals.root!);
+  installPopoverMenus(vitals.root!);
   wirePersonSwitcher(vitals, switchPerson);
 
-  vitals.root.querySelectorAll('.health-vitals__toolbar .health-vitals__range').forEach((btn) =>
+  vitals.root!.querySelectorAll<HTMLElement>('.health-vitals__toolbar .health-vitals__range').forEach((btn) =>
     btn.addEventListener('click', () => {
-      vitals.range = btn.dataset.range;
+      vitals.range = btn.dataset.range as string;
       renderVitalsShell();
     }));
   // Der Neuaufbau ersetzt den Knopf: der Fokus kommt an denselben Pfeil zurueck.
-  vitals.root.querySelectorAll('.health-vitals__toolbar [data-step]').forEach((btn) =>
+  vitals.root!.querySelectorAll<HTMLElement>('.health-vitals__toolbar [data-step]').forEach((btn) =>
     btn.addEventListener('click', () => {
       const dir = btn.dataset.step;
       stepAnchor(Number(dir));
       renderVitalsShell();
-      vitals.root.querySelector(`.health-vitals__toolbar [data-step="${dir}"]`)?.focus();
+      vitals.root!.querySelector<HTMLElement>(`.health-vitals__toolbar [data-step="${dir}"]`)?.focus();
     }));
 
 }
@@ -185,14 +186,14 @@ async function switchPerson() {
 }
 
 /** Loeschen einer Messung mit Undo-Toast statt Confirm (Hausmuster). */
-export function deleteVitalWithUndo(id) {
+export function deleteVitalWithUndo(id: number) {
   const idx = vitals.rows.findIndex((r) => r.id === id);
   if (idx === -1) return;
   const [row] = vitals.rows.splice(idx, 1);
   markPendingDelete('vitals', id);
   renderVitalsShell();
   scheduleUndoableDelete({
-    commit: ({ keepalive } = {}) => commitPendingDelete('vitals', id, () => api.delete(`/health/vitals/${id}`, { keepalive })),
+    commit: ({ keepalive }: { keepalive?: boolean } = {}) => commitPendingDelete('vitals', id, () => api.delete(`/health/vitals/${id}`, { keepalive })),
     restore: (err) => restoreOrReload(err, 'health.vitals.saveError', reloadVitals,
       () => { pendingDeletes.vitals.delete(id); vitals.rows.splice(idx, 0, row); renderVitalsShell(); }),
     message: t('health.vitals.measurementDeleted'),
@@ -211,7 +212,7 @@ export async function reloadVitals() {
   renderVitalsShell();
 }
 
-export async function reloadVitalsAfterSave(savedType) {
+export async function reloadVitalsAfterSave(savedType: string) {
   vitals.selectedType = savedType;
   vitals.anchor = todayKey();
   try {

@@ -15,6 +15,46 @@ import { defaultVisibility, ownerField, readOnly, vitalScopeKey } from '../acces
 import { disclaimerMarkup, wireChoiceGroup } from '../ui-parts.ts';
 import { vitals } from '../vitals-state.ts';
 import { reportError } from '../reload.ts';
+import type { VitalRow } from '../types.ts';
+import type { VitalMetric } from '../format.ts';
+
+/** Was der Dialog von aussen bekommt: der Bestand und die Rueckwege. */
+interface OpenVitalOptions {
+  row?: VitalRow | null;
+  onClose?: () => unknown;
+  onSaved?: (() => void | Promise<void>) | null;
+}
+
+/** Der abzusendende Datensatz einer Messung. */
+interface VitalBody {
+  type: string;
+  measured_at: string;
+  visibility: string;
+  note: string | undefined;
+  value_num: number | null;
+  value_num2: number | null;
+  value_num3: number | null;
+  unit: string | null | undefined;
+}
+
+/** Die Zahlen, die `vitalPlausibility` (utils/health-vitals.js) liest. */
+type VitalPlausibilityValues = {
+  type: string;
+  unit: string | null | undefined;
+  value_num: number | null;
+  value_num2: number | null;
+  value_num3: number | null;
+};
+
+/** Ein Teilfeld von `formCompositeHtml` (utils/form-row.js). Der Puls steht
+ *  ohne `label` darin - den Namen traegt das Zeilenetikett (`labelFor`). */
+type CompositePulsePart = {
+  id: string;
+  label: string;
+  suffix: string;
+  value: string | number | null;
+  attrs: Record<string, string | number | boolean | null>;
+};
 
 // --------------------------------------------------------
 // Erfassungs-Modal
@@ -26,12 +66,12 @@ import { reportError } from '../reload.ts';
 // Ein Blutdruck ist nie ein Beispiel; das leere Feld sagt, dass er fehlt.
 const PULSE_UNIT = '/min';
 
-export function valueFieldsMarkup(type, row = null) {
-  const metric = vitalMetric(type) || VITAL_METRICS[0];
+export function valueFieldsMarkup(type: string, row: VitalRow | null = null) {
+  const metric: VitalMetric = vitalMetric(type) || VITAL_METRICS[0];
   // Bearbeiten (R8 H9): der Bestand steht im Markup, nicht erst nach einem
   // zweiten Durchgang im DOM - so zeigt schon der erste Frame die Messung.
-  const has = (v) => v !== null && v !== undefined && v !== '';
-  const valueAttr = (v) => (row && has(v) ? ` value="${esc(String(v))}"` : '');
+  const has = (v: unknown) => v !== null && v !== undefined && v !== '';
+  const valueAttr = (v: unknown) => (row && has(v) ? ` value="${esc(String(v))}"` : '');
 
   // Schlaf wird in Stunden und Minuten erfasst, nicht als Dezimalzahl - „7,5"
   // ist eine Rechnung, die der Erfassende sonst im Kopf machen müsste.
@@ -96,10 +136,10 @@ export function valueFieldsMarkup(type, row = null) {
         labelledBy: 'vital-pair-label',
         unit: metric.units[0],
         parts: [
-          { id: 'vital-sys', label: t('health.vitals.field.systolic'), value: has(row?.value_num) ? row.value_num : null,
+          { id: 'vital-sys', label: t('health.vitals.field.systolic'), value: has(row?.value_num) ? row!.value_num : null,
             attrs: { type: 'number', inputmode: 'numeric', step: '1', min: '0', required: true } },
           { separator: '/' },
-          { id: 'vital-dia', label: t('health.vitals.field.diastolic'), value: has(row?.value_num2) ? row.value_num2 : null,
+          { id: 'vital-dia', label: t('health.vitals.field.diastolic'), value: has(row?.value_num2) ? row!.value_num2 : null,
             attrs: { type: 'number', inputmode: 'numeric', step: '1', min: '0', required: true } },
         ],
       }),
@@ -110,8 +150,8 @@ export function valueFieldsMarkup(type, row = null) {
       control: formCompositeHtml({
         parts: [
           { id: 'vital-pulse', suffix: PULSE_UNIT,
-            value: has(row?.value_num3) ? row.value_num3 : null,
-            attrs: { type: 'number', inputmode: 'numeric', step: '1', min: '0' } },
+            value: has(row?.value_num3) ? row!.value_num3 : null,
+            attrs: { type: 'number', inputmode: 'numeric', step: '1', min: '0' } } as unknown as CompositePulsePart,
         ],
       }),
     });
@@ -154,17 +194,17 @@ export function valueFieldsMarkup(type, row = null) {
  * steht nach dem Kanon links im Dialogfuss und geht ueber denselben
  * Rueckgaengig-Weg wie vorher der Papierkorb in der Zeile.
  */
-export function openVitalModal(opts = {}) {
+export function openVitalModal(opts: OpenVitalOptions = {}) {
   if (readOnly()) return;  // #1265, dritte Linie: auch ein Aufruf ohne Knopf endet hier
   const row = opts.row && opts.row.id ? opts.row : null;
   const isEdit = Boolean(row);
   const now = new Date();
-  const currentType = isEdit ? row.type : vitals.selectedType;
+  const currentType = isEdit ? row!.type : vitals.selectedType;
   const typeOptions = VITAL_METRICS.map((m) =>
     `<option value="${esc(m.type)}"${m.type === currentType ? ' selected' : ''}>${esc(t(m.labelKey))}</option>`).join('');
-  const visibilityValue = isEdit ? (row.visibility || 'private') : defaultVisibility(vitalScopeKey(currentType));
-  const measuredValue = isEdit && row.measured_at
-    ? String(row.measured_at).slice(0, 16)
+  const visibilityValue = isEdit ? (row!.visibility || 'private') : defaultVisibility(vitalScopeKey(currentType));
+  const measuredValue = isEdit && row!.measured_at
+    ? String(row!.measured_at).slice(0, 16)
     : nowDateTimeValue(now);
 
   openModal({
@@ -214,7 +254,7 @@ export function openVitalModal(opts = {}) {
         <p class="form-hint form-hint--warning" id="vital-plausibility" role="status" hidden></p>
         <div class="form-field">
           <label class="form-label" for="vital-note">${esc(t('health.vitals.field.note'))}</label>
-          <textarea class="form-input" id="vital-note" rows="2" maxlength="2000">${esc(isEdit && row.note ? row.note : '')}</textarea>
+          <textarea class="form-input" id="vital-note" rows="2" maxlength="2000">${esc(isEdit && row!.note ? row!.note : '')}</textarea>
         </div>
         ${disclaimerMarkup(true)}
         <div class="modal-panel__footer modal-panel__footer--plain">
@@ -223,10 +263,10 @@ export function openVitalModal(opts = {}) {
           <button type="submit" class="btn btn--primary">${esc(isEdit ? t('common.save') : t('common.add'))}</button>
         </div>
       </form>`,
-    onSave(panel) {
-      const form = panel.querySelector('#vital-form');
-      const typeSelect = panel.querySelector('#vital-type');
-      const fieldsHost = panel.querySelector('#vital-value-fields');
+    onSave(panel: HTMLElement) {
+      const form = panel.querySelector<HTMLFormElement>('#vital-form')!;
+      const typeSelect = panel.querySelector<HTMLSelectElement>('#vital-type')!;
+      const fieldsHost = panel.querySelector<HTMLElement>('#vital-value-fields')!;
 
       // Die Stimmungs-Skala bringt Icons mit; nach jedem Feldwechsel neu zeichnen.
       // Die Stimmungs-Skala ist eine Einfachauswahl, die stehen bleiben muss:
@@ -242,7 +282,7 @@ export function openVitalModal(opts = {}) {
       // das Feld deshalb mit - aber NUR, solange niemand es selbst angefasst
       // hat. Eine bewusst getroffene Wahl darf ein Typwechsel nicht
       // zurueckdrehen; sie waere sonst weg, ohne dass es jemand sieht.
-      const visibilitySelect = panel.querySelector('#vital-visibility');
+      const visibilitySelect = panel.querySelector<HTMLSelectElement>('#vital-visibility');
       // Beim Bearbeiten ist die Sichtbarkeit Bestand, keine Voreinstellung.
       let visibilityTouched = isEdit;
       visibilitySelect?.addEventListener('change', () => { visibilityTouched = true; });
@@ -256,8 +296,8 @@ export function openVitalModal(opts = {}) {
       // Status-Region sagte jeden Zwischenstand an. Gezeigt wird beim
       // Abschluss des Feldes (`change`: Verlassen oder Enter); beim Tippen
       // geht der Hinweis nur weg, sobald der Wert stimmt.
-      const plausibilityHint = panel.querySelector('#vital-plausibility');
-      const typeNow = () => (isEdit ? row.type : typeSelect.value);
+      const plausibilityHint = panel.querySelector<HTMLElement>('#vital-plausibility');
+      const typeNow = () => (isEdit ? row!.type : typeSelect.value);
       // EINE MELDUNG, NICHT ZWEI (Re-Kritik 2026-10-17): nach dem Speichern
       // stand der harte Fehler rot am Feld UND derselbe Satz in Bernstein
       // unter dem Puls. Solange ein Feld seinen Fehler selbst traegt
@@ -265,7 +305,7 @@ export function openVitalModal(opts = {}) {
       // Ungewoehnliches sagt er weiter.
       const fieldCarriesError = () => Boolean(fieldsHost.querySelector('[aria-invalid="true"]'));
       const updatePlausibility = () => {
-        const values = readVitalValues(panel, typeNow());
+        const values = readVitalValues(panel, typeNow()) as VitalPlausibilityValues;
         const text = vitalPlausibility(values).hard.length && fieldCarriesError() ? null : vitalPlausibilityText(values);
         if (!plausibilityHint) return;
         plausibilityHint.textContent = text ?? '';
@@ -299,23 +339,23 @@ export function openVitalModal(opts = {}) {
        * undefined, und collectVitalBody() setzt fuer Paare fest mmHg - der
        * Vergleich griff nie. Umstellen kann die Einheit nur eine Auswahl; ohne
        * sie geht beim Bearbeiten nie eine Einheit mit. */
-      const unitEditable = isEdit && vitalUnitEditable(vitalMetric(row.type));
-      const unitBefore = unitEditable ? panel.querySelector('#vital-unit')?.value : undefined;
+      const unitEditable = isEdit && vitalUnitEditable(vitalMetric(row!.type));
+      const unitBefore = unitEditable ? panel.querySelector<HTMLInputElement>('#vital-unit')?.value : undefined;
 
       panel.querySelector('[data-action="cancel"]')?.addEventListener('click', () => closeModal({ force: true }));
       panel.querySelector('[data-action="vital-delete"]')?.addEventListener('click', () => {
         closeModal({ force: true });
-        healthHooks.deleteVitalWithUndo!(row.id);
+        healthHooks.deleteVitalWithUndo!(row!.id);
       });
 
-      form.addEventListener('submit', async (e) => {
+      form.addEventListener('submit', async (e: SubmitEvent) => {
         e.preventDefault();
-        const submitBtn = panel.querySelector('[type="submit"]');
+        const submitBtn = panel.querySelector<HTMLButtonElement>('[type="submit"]')!;
         // KEINE BROWSER-BLASEN (Critique R21, a5): das Formular traegt
         // `novalidate`, die Regeln des Markups (required, min, step, Zahl)
         // melden sich am Feld - in der Stimme der App (constraintErrors).
         if (reportFieldErrors(constraintErrors(form))) return;
-        const body = collectVitalBody(panel, isEdit ? row.type : typeSelect.value);
+        const body = collectVitalBody(panel, isEdit ? row!.type : typeSelect.value);
         if (!body) {
           submitBtn.disabled = false;
           // Fehler am Wertefeld statt als ortloser Toast (geteiltes Muster,
@@ -350,7 +390,7 @@ export function openVitalModal(opts = {}) {
             // PATCH liest nur genannte Felder. Ein geleertes Puls- oder
             // Notizfeld muss deshalb als null mitgehen, sonst bliebe der
             // alte Wert stehen, obwohl der Dialog ihn nicht mehr zeigt.
-            await api.patch(`/health/vitals/${row.id}`, patch);
+            await api.patch(`/health/vitals/${row!.id}`, patch);
           } else {
             await api.post('/health/vitals', { ...body, ...ownerField(vitals.personId, vitals.meId) });
           }
@@ -375,14 +415,14 @@ export function openVitalModal(opts = {}) {
  * (`unitEditable`) und sie sich gegen `unitBefore` geaendert hat - sonst
  * bleibt sie weg, und PATCH laesst sie stehen, wie sie gespeichert ist.
  */
-export function vitalPatchBody(body, { unitEditable = false, unitBefore } = {}) {
+export function vitalPatchBody(body: VitalBody, { unitEditable = false, unitBefore }: { unitEditable?: boolean; unitBefore?: string | null } = {}) {
   const out = {
     ...body,
     value_num2: body.value_num2 ?? null,
     value_num3: body.value_num3 ?? null,
     note: body.note ?? null,
   };
-  if (!unitEditable || (out.unit ?? '') === (unitBefore ?? '')) delete out.unit;
+  if (!unitEditable || (out.unit ?? '') === (unitBefore ?? '')) delete (out as { unit?: string | null }).unit;
   return out;
 }
 
@@ -391,13 +431,13 @@ export function vitalPatchBody(body, { unitEditable = false, unitBefore } = {}) 
  * mit mehr als einer Einheit traegt eine Auswahl; Dauer, Skala und Paar haben
  * kein sichtbares Einheitenfeld.
  */
-function vitalUnitEditable(metric) {
-  if (!metric || ['duration', 'scale', 'pair'].includes(metric.format)) return false;
+function vitalUnitEditable(metric: VitalMetric | null) {
+  if (!metric || ['duration', 'scale', 'pair'].includes(metric.format as string)) return false;
   return (metric.units?.length ?? 0) > 1;
 }
 
 /** Kanal der Plausibilitaet -> Eingabefeld im Vitalwerte-Dialog. */
-const VITAL_CHANNEL_INPUT = Object.freeze({
+const VITAL_CHANNEL_INPUT: Record<string, string> = Object.freeze({
   value: '#vital-value', sys: '#vital-sys', dia: '#vital-dia', pulse: '#vital-pulse',
 });
 
@@ -405,8 +445,8 @@ const VITAL_CHANNEL_INPUT = Object.freeze({
  * Die Zahlen, die gerade im Dialog stehen - auch halb ausgefuellt, fuer den
  * Hinweis beim Tippen. Leere oder unlesbare Felder sind null.
  */
-function readVitalValues(panel, type) {
-  const num = (selector) => {
+function readVitalValues(panel: HTMLElement, type: string) {
+  const num = (selector: string) => {
     const n = numOrNull(panel.querySelector(selector));
     return Number.isFinite(n) ? n : null;
   };
@@ -414,33 +454,33 @@ function readVitalValues(panel, type) {
   if (metric?.format === 'pair') {
     return { type, unit: 'mmHg', value_num: num('#vital-sys'), value_num2: num('#vital-dia'), value_num3: num('#vital-pulse') };
   }
-  return { type, unit: panel.querySelector('#vital-unit')?.value, value_num: num('#vital-value') };
+  return { type, unit: panel.querySelector<HTMLInputElement>('#vital-unit')?.value, value_num: num('#vital-value') };
 }
 
 /**
  * Der eine Satz unter den Wertefeldern, oder null: zuerst Unmoegliches (das
  * dann auch das Speichern anhaelt), sonst Ungewoehnliches (das nur nachfragt).
  */
-function vitalPlausibilityText(values) {
-  const { hard, soft } = vitalPlausibility(values);
+function vitalPlausibilityText(values: unknown) {
+  const { hard, soft } = vitalPlausibility(values as VitalPlausibilityValues);
   if (hard.length) return t(hard[0].issue === 'bpOrder' ? 'health.errorVitalBpOrder' : 'health.errorVitalImpossible');
   if (soft.length) return t(soft[0].issue === 'high' ? 'health.vitals.unusualHigh' : 'health.vitals.unusualLow');
   return null;
 }
 
-function numOrNull(input) {
-  if (!input || input.value.trim() === '') return null;
-  const n = Number(input.value);
+function numOrNull(input: Element | null) {
+  if (!input || (input as HTMLInputElement).value.trim() === '') return null;
+  const n = Number((input as HTMLInputElement).value);
   return Number.isFinite(n) ? n : NaN;
 }
 
-function collectVitalBody(panel, type) {
-  const measuredAt = panel.querySelector('#vital-measured-at')?.value;
-  const visibility = panel.querySelector('#vital-visibility')?.value || 'private';
-  const note = panel.querySelector('#vital-note')?.value.trim() || undefined;
+function collectVitalBody(panel: HTMLElement, type: string) {
+  const measuredAt = panel.querySelector<HTMLInputElement>('#vital-measured-at')?.value;
+  const visibility = panel.querySelector<HTMLSelectElement>('#vital-visibility')?.value || 'private';
+  const note = panel.querySelector<HTMLTextAreaElement>('#vital-note')?.value.trim() || undefined;
   if (!measuredAt) return null;
 
-  const body = { type, measured_at: measuredAt, visibility, note };
+  const body = { type, measured_at: measuredAt, visibility, note } as VitalBody;
   const metric = vitalMetric(type);
 
   if (metric?.format === 'duration') {
@@ -451,12 +491,12 @@ function collectVitalBody(panel, type) {
     // Null Stunden null Minuten ist keine Nacht, sondern ein leeres Formular.
     if (total === null || total <= 0 || total > 24) return null;
     body.value_num = total;
-    body.unit = panel.querySelector('#vital-unit')?.value || undefined;
+    body.unit = panel.querySelector<HTMLInputElement>('#vital-unit')?.value || undefined;
     return body;
   }
 
   if (metric?.format === 'scale') {
-    const chosen = panel.querySelector('[data-group="mood"] .health-choice[aria-pressed="true"]');
+    const chosen = panel.querySelector<HTMLElement>('[data-group="mood"] .health-choice[aria-pressed="true"]');
     if (!chosen) return null;
     const step = moodStep(chosen.dataset.mood);
     if (!step) return null;
@@ -478,7 +518,7 @@ function collectVitalBody(panel, type) {
     const value = numOrNull(panel.querySelector('#vital-value'));
     if (value === null || Number.isNaN(value)) return null;
     body.value_num = value;
-    body.unit = panel.querySelector('#vital-unit')?.value || undefined;
+    body.unit = panel.querySelector<HTMLInputElement>('#vital-unit')?.value || undefined;
   }
   return body;
 }

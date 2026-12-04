@@ -14,11 +14,12 @@ import { cycle } from '../views/cycle-model.ts';
 import { readOnly } from '../access.ts';
 import { deleteRowWithUndo } from '../undo-delete.ts';
 import { reportError } from '../reload.ts';
+import type { CyclePeriodRow } from '../types.ts';
 
 // Sichtbarkeit für ein Zyklus-Event vorauswählen: bestehender Wert gewinnt,
 // sonst greift die persönliche Default-Preference aus den Cycle-Settings,
 // sonst 'private'. Pro Event bleibt die Auswahl im Modal überschreibbar.
-export function cycleVisibilityFor(row) {
+export function cycleVisibilityFor(row: { visibility?: string | null } | null | undefined) {
   return row?.visibility || cycle.settings?.default_visibility || 'private';
 }
 
@@ -32,7 +33,7 @@ export function cycleVisibilityFor(row) {
 // Bereiche [start,end] ueberschneiden sich, wenn jeweils der Beginn des einen
 // nicht nach dem Ende des anderen liegt; eine laufende Periode (kein end_date)
 // zaehlt dabei als bis auf Weiteres offen.
-function periodOverlapsExisting(start, end, periods, excludeId) {
+function periodOverlapsExisting(start: string, end: string | null | undefined, periods: CyclePeriodRow[], excludeId?: number | null) {
   const aEnd = end || '9999-12-31';
   return periods.some((p) => {
     if (excludeId && p.id === excludeId) return false;
@@ -42,11 +43,11 @@ function periodOverlapsExisting(start, end, periods, excludeId) {
   });
 }
 
-export function openPeriodModal(period) {
+export function openPeriodModal(period: CyclePeriodRow | null) {
   if (readOnly()) return;  // #1265, dritte Linie: auch ein Aufruf ohne Knopf endet hier
   const isEdit = Boolean(period && period.id);
-  const startVal = isEdit ? String(period.start_date).slice(0, 10) : todayKey();
-  const endVal = isEdit && period.end_date ? String(period.end_date).slice(0, 10) : '';
+  const startVal = isEdit ? String(period!.start_date).slice(0, 10) : todayKey();
+  const endVal = isEdit && period!.end_date ? String(period!.end_date).slice(0, 10) : '';
 
   openModal({
     staged: !isEdit, // Buehne zuerst, Felder nach dem ersten Bild (modal.js, R21 a6)
@@ -105,7 +106,7 @@ export function openPeriodModal(period) {
 
       panel.querySelector('[data-action="cancel"]')?.addEventListener('click', () => closeModal({ force: true }));
       panel.querySelector('[data-action="cycle-delete-period"]')?.addEventListener('click', () => deletePeriod(period));
-      panel.querySelector('#cycle-period-form').addEventListener('submit', async (e) => {
+      panel.querySelector('#cycle-period-form').addEventListener('submit', async (e: SubmitEvent) => {
         e.preventDefault();
         const submitBtn = panel.querySelector('[type="submit"]');
         const start = panel.querySelector('#cycle-start').value;
@@ -115,7 +116,7 @@ export function openPeriodModal(period) {
         // melden sich am Feld - in der Stimme der App (constraintErrors).
         // Der Fehler steht am Feld, das ihn traegt, statt als ortloser Toast.
         if (reportFieldErrors([
-          ...constraintErrors(e.currentTarget),
+          ...constraintErrors(e.currentTarget as HTMLFormElement),
           !start && [panel.querySelector('#cycle-start'), t('common.required')],
           start && end && end < start && [panel.querySelector('#cycle-end'), t('health.cycle.endBeforeStart')],
         ])) return;
@@ -128,7 +129,7 @@ export function openPeriodModal(period) {
         const modalContext = captureModalContext();
         submitBtn.disabled = true;
         try {
-          if (isEdit) await api.patch(`/health/cycle/periods/${period.id}`, body);
+          if (isEdit) await api.patch(`/health/cycle/periods/${period!.id}`, body);
           else { await api.post('/health/cycle/periods', body); cycle.anchor = start; }
           closeModal({ force: true, context: modalContext });
           window.yuvomi?.showToast(t('health.cycle.saved'), 'success');
@@ -144,7 +145,7 @@ export function openPeriodModal(period) {
   });
 }
 
-export function deletePeriod(period) {
+export function deletePeriod(period: CyclePeriodRow | null | undefined) {
   if (!period?.id) return;
   closeModal({ force: true, context: captureModalContext() });
   deleteRowWithUndo({

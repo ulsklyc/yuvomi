@@ -23,16 +23,21 @@ import { loadCareGrants } from './access.ts';
  * bliebe sonst unsichtbar). Scheitert das Loeschen oder wird es
  * zurueckgenommen, geht der Eintrag sofort.
  */
-export const pendingDeletes = { vitals: new Map(), prevention: new Map(), nutrition: new Map() };
-const loadCounter = { vitals: 0, prevention: 0, nutrition: 0 };
+/** Bereiche mit Ruecknahmefrist und ihre laufende Ladenummer. */
+type PendingArea = 'vitals' | 'prevention' | 'nutrition';
+/** Bereiche, deren Zeilen im Dialog geloescht werden (Rueckfrage statt Undo). */
+type HiddenArea = 'activity' | 'cyclePeriods' | 'cycleLogs' | 'medLogs';
+
+export const pendingDeletes: Record<PendingArea, Map<number, number>> = { vitals: new Map(), prevention: new Map(), nutrition: new Map() };
+const loadCounter: Record<PendingArea, number> = { vitals: 0, prevention: 0, nutrition: 0 };
 
 /** Nummer eines Ladens, das JETZT beginnt (vor dem Abruf zu ziehen). */
-export function beginLoad(area) {
+export function beginLoad(area: PendingArea) {
   loadCounter[area] += 1;
   return loadCounter[area];
 }
 
-export function withoutPendingDeletes(area, rows, load) {
+export function withoutPendingDeletes<T extends { id: number }>(area: PendingArea, rows: T[], load: number) {
   const pending = pendingDeletes[area];
   if (!pending.size) return rows;
   const kept = rows.filter((row) => !pending.has(row.id));
@@ -42,7 +47,7 @@ export function withoutPendingDeletes(area, rows, load) {
   return kept;
 }
 
-export async function commitPendingDelete(area, id, run) {
+export async function commitPendingDelete(area: PendingArea, id: number, run: () => Promise<unknown>) {
   try {
     await run();
   } catch (err) {
@@ -52,7 +57,7 @@ export async function commitPendingDelete(area, id, run) {
   pendingDeletes[area].set(id, loadCounter[area]);
 }
 
-export function markPendingDelete(area, id) {
+export function markPendingDelete(area: PendingArea, id: number) {
   pendingDeletes[area].set(id, Infinity);
 }
 
@@ -67,21 +72,28 @@ export function markPendingDelete(area, id) {
  * Die Bereiche hier laden nach dem Loeschen frisch vom Server; was in der Frist
  * steht, filtern ihre Lader heraus (`visibleRows`).
  */
-const hiddenRows = { activity: new Set(), cyclePeriods: new Set(), cycleLogs: new Set(), medLogs: new Set() };
+const hiddenRows: Record<HiddenArea, Set<number>> = { activity: new Set(), cyclePeriods: new Set(), cycleLogs: new Set(), medLogs: new Set() };
 
-export function visibleRows(area, rows) {
+export function visibleRows<T extends { id: number }>(area: HiddenArea, rows: T[] | null | undefined) {
   const hidden = hiddenRows[area];
   return hidden.size ? (rows ?? []).filter((row) => !hidden.has(row.id)) : (rows ?? []);
 }
 
-export function deleteRowWithUndo({ area, id, path, message, reload, errorKey }) {
+export function deleteRowWithUndo({ area, id, path, message, reload, errorKey }: {
+  area: HiddenArea;
+  id: number;
+  path: string;
+  message: string;
+  reload: () => void | Promise<void>;
+  errorKey: string;
+}) {
   hiddenRows[area].add(id);
   reload();
   scheduleUndoableDelete({
     // Eine 404 ist hier NIE ein Erfolg (Codex an #1971): sie heisst "geloescht"
     // ODER "Betreuung entzogen, die Zeile steht noch". Dann der Satz und der
     // frische Stand vom Server - restore laedt ohnehin.
-    commit: async ({ keepalive } = {}) => {
+    commit: async ({ keepalive }: { keepalive?: boolean } = {}) => {
       await api.delete(path, { keepalive });
       await reload();
       hiddenRows[area].delete(id);

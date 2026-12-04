@@ -15,6 +15,7 @@ import { reloadAfterSave } from '/utils/reload-after-save.js';
 import { healthHooks } from '../state.ts';
 import { fmtNum } from '../format.ts';
 import { cycle } from '../views/cycle-model.ts';
+import type { CycleSettingsValues } from '../views/cycle-model.ts';
 import { readOnly } from '../access.ts';
 import { reportError } from '../reload.ts';
 
@@ -40,7 +41,15 @@ const PARTNER_REMIND_DAYS = Object.freeze([0, 1, 2, 3, 5, 7]);
  * Feld mit "Tage" dahinter - dieselbe Bauart wie der Messwert mit Einheit
  * (formCompositeHtml), die Einheit beschreibt das Feld (`aria-describedby`).
  */
-function daysField({ id, label, min, max, value = '', placeholder = null, describedBy = null }) {
+function daysField({ id, label, min, max, value = '', placeholder = null, describedBy = null }: {
+  id: string;
+  label: string;
+  min: number;
+  max: number;
+  value?: string;
+  placeholder?: string | null;
+  describedBy?: string | null;
+}) {
   return formRowHtml({
     label, labelFor: id, field: true,
     control: formCompositeHtml({
@@ -49,24 +58,24 @@ function daysField({ id, label, min, max, value = '', placeholder = null, descri
         attrs: { type: 'number', inputmode: 'numeric', min, max, step: 1, 'aria-describedby': describedBy },
       }],
       unit: t('health.cycle.settings.daysUnit'),
-    }),
+    } as unknown as Parameters<typeof formCompositeHtml>[0]),
   });
 }
 
 /** An/Aus im Zyklus-Dialog: die Schalterzeile der Dialoge (formSwitchRowHtml), Hinweis darunter. */
-function cycleSwitchRow({ id, label, checked = false, hint = '' }) {
+function cycleSwitchRow({ id, label, checked = false, hint = '' }: { id: string; label: string; checked?: boolean; hint?: string }) {
   return formSwitchRowHtml({ label, checked, hint, hintId: hint ? `${id}-hint` : null, attrs: { id } });
 }
 
 export function openCycleSettingsModal() {
   if (readOnly()) return;  // #1265, dritte Linie: auch ein Aufruf ohne Knopf endet hier
-  const s = cycle.settings || {};
+  const s: CycleSettingsValues = cycle.settings || {};
   // Vom Server vorgefiltert (GET /cycle/settings), nicht mehr aus cycle.members
   // gebaut: derselbe Praedikat wie der Erinnerungs-Sync selbst
   // (isEligibleCyclePartner(), server/services/cycle-reminders.js) - eine
   // eigene Filterung hier waere eine zweite, potenziell abweichende Kopie.
   const eligiblePartners = s.eligible_partners || [];
-  const val = (v) => (v == null ? '' : String(v));
+  const val = (v: unknown) => (v == null ? '' : String(v));
   const stats = cycleStats(cycle.periods, s);
   // Plausibilitäts-Fenster für den Entbindungstermin: knapp in der Vergangenheit
   // (gerade entbunden/überfällig) bis ~40 Wochen voraus (frisch schwanger). Hält
@@ -198,7 +207,7 @@ export function openCycleSettingsModal() {
       const visSelect   = panel.querySelector('#cs-default-visibility');
       const selectedVisibility = () => visSelect.value || 'private';
       const visLabel = () => t(`health.cycle.visibility.${selectedVisibility()}`);
-      const showBulk = (confirming) => { bulkConfirm.hidden = !confirming; bulkBtn.hidden = confirming; };
+      const showBulk = (confirming: boolean) => { bulkConfirm.hidden = !confirming; bulkBtn.hidden = confirming; };
       // Button-Label nennt den Zielwert und folgt dem Dropdown - so ist vor dem
       // Klick klar, worauf „alle" gesetzt werden.
       const syncBulkLabel = () => { bulkBtn.textContent = t('health.cycle.settings.applyToAllValue', { visibility: visLabel() }); };
@@ -226,14 +235,14 @@ export function openCycleSettingsModal() {
         }
       });
 
-      panel.querySelector('#cycle-settings-form').addEventListener('submit', async (e) => {
+      panel.querySelector('#cycle-settings-form').addEventListener('submit', async (e: SubmitEvent) => {
         e.preventDefault();
         const submitBtn = panel.querySelector('[type="submit"]');
         // KEINE BROWSER-BLASEN (Critique R21, a5): das Formular traegt
         // `novalidate`, die Regeln des Markups (required, min, step, Zahl)
         // melden sich am Feld - in der Stimme der App (constraintErrors).
-        if (reportFieldErrors(constraintErrors(e.currentTarget))) return;
-        const numOr = (sel) => { const raw = panel.querySelector(sel).value.trim(); return raw === '' ? null : Number(raw); };
+        if (reportFieldErrors(constraintErrors(e.currentTarget as HTMLFormElement))) return;
+        const numOr = (sel: string) => { const raw = panel.querySelector(sel).value.trim(); return raw === '' ? null : Number(raw); };
         const pregnant = pregToggle.checked;
         const due = (panel.querySelector('#cs-due').value || '').trim();
         const partnerId = numOr('#cs-notify-partner');

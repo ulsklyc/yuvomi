@@ -13,8 +13,8 @@ import { computeVitalSeries, VITAL_METRICS, vitalMetric } from '/utils/health-vi
 import { emptyHintHTML } from '/utils/empty-state.js';
 import { healthState, healthHooks } from '../state.ts';
 import { areaEmptyHtml } from '../common.ts';
-import { fmtVitalDelta, vitalCardValue } from '../format.ts';
-import { PHONE_QUERY, isPhone } from '../charts.ts';
+import { fmtVitalDelta, vitalCardValue, type VitalMetric } from '../format.ts';
+import { PHONE_QUERY, isPhone, type ChannelKey, type VitalRange, type VitalSeries, type VitalSeriesMark } from '../charts.ts';
 import { canEditFor, readOnly } from '../access.ts';
 import { overview } from './overview-model.ts';
 import { activity } from './activity-model.ts';
@@ -37,25 +37,25 @@ import { openVitalSheet, recentMeasurementsMarkup } from './vital-sheet.ts';
  * ruhige Zeile mit der Erfassen-Aktion, und Zeitraum und Diagramm entfallen
  * (`.health-vitals--empty`, health.css). */
 /** Zeitraum der Kacheln: der gewaehlte, am Tag die Woche (eine Linie braucht mehr als einen Bucket). */
-const cardRange = () => (vitals.range === 'day' ? 'week' : vitals.range);
+const cardRange = (): VitalRange => (vitals.range === 'day' ? 'week' : vitals.range) as VitalRange;
 
 export function renderCards() {
-  const host = vitals.root.querySelector('#health-vitals-cards');
+  const host = vitals.root!.querySelector('#health-vitals-cards');
   if (!host) return;
   watchPhoneQuery();
   const phone = isPhone();
-  const empty = [];
-  const measured = [];
+  const empty: VitalMetric[] = [];
+  const measured: VitalMetric[] = [];
   const all = VITAL_METRICS.map((metric) => ({
     metric,
     // Die Trendlinie der Kachel braucht einen Verlauf; am Tag zeigt sie die Woche.
-    series: computeVitalSeries(vitals.rows, { type: metric.type, range: cardRange(), anchor: vitals.anchor }),
+    series: computeVitalSeries(vitals.rows, { type: metric.type, range: cardRange(), anchor: vitals.anchor }) as unknown as VitalSeries,
   }));
   for (const entry of all) (entry.series.latest ? measured : empty).push(entry.metric);
   // Die gewaehlte Messart ist eine gemessene - sonst zeigte das Diagramm
   // daneben "Keine Messwerte" fuer eine Kachel, die es nicht gibt.
   if (measured.length && !measured.some((m) => m.type === vitals.selectedType)) vitals.selectedType = measured[0].type;
-  vitals.root.classList.toggle('health-vitals--empty', !measured.length);
+  vitals.root!.classList.toggle('health-vitals--empty', !measured.length);
   const cards = measured.length
     ? all.filter((entry) => entry.series.latest).map(({ metric, series }) => cardMarkup(metric, series, { phone })).join('')
     : vitalsEmptyRowMarkup();
@@ -66,16 +66,16 @@ export function renderCards() {
   // Die Mini-Trendlinien zeichnen sich wie das Detail-Diagramm EINMAL je
   // Messgroesse und Sitzung ein (Critique 2026-10-16, A5: sie standen ohne
   // jede Einblendung da). Ohne Achse beschneidet der Helfer das ganze Bild.
-  host.querySelectorAll('.metric-card__spark').forEach((spark) =>
-    drawChartOnce(`health-spark-${spark.closest('[data-type]')?.dataset.type ?? ''}`, { lines: spark }));
+  host.querySelectorAll<HTMLElement>('.metric-card__spark').forEach((spark) =>
+    drawChartOnce(`health-spark-${spark.closest<HTMLElement>('[data-type]')?.dataset.type ?? ''}`, { lines: spark }));
 
-  host.querySelectorAll('.metric-card--select').forEach((card) =>
+  host.querySelectorAll<HTMLElement>('.metric-card--select').forEach((card) =>
     card.addEventListener('click', () => {
       // Mobil liegt das Diagramm nicht mehr 800px unter der Kachel, sondern
       // im Blatt, das sie oeffnet.
-      if (isPhone()) { openVitalSheet(card.dataset.type); return; }
-      vitals.selectedType = card.dataset.type;
-      host.querySelectorAll('.metric-card--select').forEach((c) => {
+      if (isPhone()) { openVitalSheet(card.dataset.type as string); return; }
+      vitals.selectedType = card.dataset.type as string;
+      host.querySelectorAll<HTMLElement>('.metric-card--select').forEach((c) => {
         const on = c.dataset.type === vitals.selectedType;
         c.classList.toggle('is-active', on);
         // aria-pressed muss den Toggle mitgehen - vorher blieb der beim
@@ -93,7 +93,7 @@ export function renderCards() {
 function vitalsEmptyRowMarkup() {
   const canAdd = canEditFor(vitals.personId, vitals.meId) && !readOnly();
   return areaEmptyHtml('/health/vitals', {
-    action: canAdd ? { id: 'vitals-add-first', label: t('health.vitals.add') } : null,
+    action: (canAdd ? { id: 'vitals-add-first', label: t('health.vitals.add') } : null) as unknown as null,
     className: 'health-vitals__empty',
   });
 }
@@ -104,25 +104,25 @@ function vitalsEmptyRowMarkup() {
  * Aufklapper „Weitere Messwerte", dessen Zeilen das Blatt der Metrik oeffnen -
  * dort wird der erste Wert erfasst. Ab 640px gibt es die Zeile nicht, die
  * Kacheln bleiben, wie sie waren. */
-function renderMoreMetrics(empty) {
-  const host = vitals.root?.querySelector('#health-vitals-more');
+function renderMoreMetrics(empty: VitalMetric[]) {
+  const host = vitals.root?.querySelector<HTMLElement>('#health-vitals-more');
   if (!host) return;
   host.replaceChildren();
   if (!empty.length) return;
   host.insertAdjacentHTML('beforeend', moreMetricsMarkup(empty));
   if (window.lucide) window.lucide.createIcons({ el: host });
   const toggle = host.querySelector('.health-vitals__more-toggle');
-  const items = host.querySelector('#health-vitals-more-items');
+  const items = host.querySelector<HTMLElement>('#health-vitals-more-items');
   toggle?.addEventListener('click', () => {
     vitals.moreExpanded = !vitals.moreExpanded;
     toggle.setAttribute('aria-expanded', String(vitals.moreExpanded));
-    items.hidden = !vitals.moreExpanded;
+    items!.hidden = !vitals.moreExpanded;
   });
-  host.querySelectorAll('[data-sheet-type]').forEach((btn) =>
-    btn.addEventListener('click', () => openVitalSheet(btn.dataset.sheetType)));
+  host.querySelectorAll<HTMLElement>('[data-sheet-type]').forEach((btn) =>
+    btn.addEventListener('click', () => openVitalSheet(btn.dataset.sheetType as string)));
 }
 
-export function moreMetricsMarkup(empty) {
+export function moreMetricsMarkup(empty: VitalMetric[]) {
   const names = empty.map((m) => t(m.labelKey)).join(', ');
   return `
     <div class="row-divided health-vitals__more-list">
@@ -158,7 +158,7 @@ export function watchPhoneQuery() {
   });
 }
 
-export function cardMarkup(metric, series, { phone = false } = {}) {
+export function cardMarkup(metric: VitalMetric, series: VitalSeries, { phone = false } = {}) {
   const active = metric.type === vitals.selectedType;
   const latest = series.latest;
   const label = t(metric.labelKey);
@@ -207,7 +207,7 @@ export function cardMarkup(metric, series, { phone = false } = {}) {
  * @param {ParentNode|null} root
  * @param {string} prefix  Bereich, Teil des Merkers
  */
-export function drawHealthCharts(root, prefix) {
+export function drawHealthCharts(root: ParentNode | null, prefix: string) {
   root?.querySelectorAll?.('svg.health-chart').forEach((svg) => {
     drawChartOnce(`${prefix}:${svg.getAttribute('aria-label') ?? ''}`, {
       lines: svg.querySelector('.health-chart__lines'),
@@ -219,7 +219,7 @@ export function drawHealthCharts(root, prefix) {
 // Mini-Trendlinie für die Metrik-Karte: gibt der Karte Sub-Domänen-Charakter, ohne
 // den vollen Chart zu wiederholen. Rein dekorativ (aria-hidden) — die exakten Werte
 // liefern Karte, Detail-Chart und Screenreader-Tabelle. Nur bei ≥2 Datenpunkten.
-export function sparklineMarkup(points, key, metric) {
+export function sparklineMarkup(points: VitalSeriesMark[], key: ChannelKey, metric: VitalMetric) {
   const withVal = points
     .map((p, i) => ({ v: p[key], i }))
     .filter((o) => o.v !== null && o.v !== undefined);
@@ -227,7 +227,7 @@ export function sparklineMarkup(points, key, metric) {
   const W = 100;
   const H = 26;
   const PAD = 3;
-  const vals = withVal.map((o) => o.v);
+  const vals = withVal.map((o) => o.v!);
   let min = Math.min(...vals);
   let max = Math.max(...vals);
   // Feste Skala auch hier: sonst zeigte die Mini-Linie einer Karte einen
@@ -235,11 +235,11 @@ export function sparklineMarkup(points, key, metric) {
   if (metric?.domain) ({ min, max } = metric.domain);
   if (min === max) { min -= 1; max += 1; }
   const n = withVal.length;
-  const x = (idx) => PAD + (idx * (W - 2 * PAD)) / (n - 1);
-  const y = (v) => H - PAD - ((v - min) / (max - min)) * (H - 2 * PAD);
-  const pts = withVal.map((o, idx) => `${x(idx).toFixed(1)},${y(o.v).toFixed(1)}`).join(' ');
+  const x = (idx: number) => PAD + (idx * (W - 2 * PAD)) / (n - 1);
+  const y = (v: number) => H - PAD - ((v - min) / (max - min)) * (H - 2 * PAD);
+  const pts = withVal.map((o, idx) => `${x(idx).toFixed(1)},${y(o.v!).toFixed(1)}`).join(' ');
   const lastX = x(n - 1).toFixed(1);
-  const lastY = y(withVal[n - 1].v).toFixed(1);
+  const lastY = y(withVal[n - 1].v!).toFixed(1);
   // Farbe steht in panel.css am geteilten Bauteil, nicht hier (R18: Modulton
   // mit Flaechenverlauf, Begruendung dort). Die Flaeche schliesst die Linie
   // unten; ihr Verlauf braucht eine Kennung je Metrik, weil mehrere Trendlinien
@@ -259,7 +259,7 @@ export function sparklineMarkup(points, key, metric) {
     </svg>`;
 }
 
-export function deltaMarkup(delta, metric) {
+export function deltaMarkup(delta: number | null | undefined, metric: VitalMetric) {
   if (delta === null || delta === undefined) return '<span class="metric-card__trend"></span>';
   // betterWhen bleibt null: „hoch" ist je nach Metrik gut ODER schlecht
   // (Gewichtsabnahme, SpO₂, Glukose-Kontrolle) - die Farbe bleibt neutral,
@@ -281,7 +281,7 @@ export function deltaMarkup(delta, metric) {
  * `chartRatioAttr` traegt das neue Verhaeltnis ans SVG. Schmaler als die
  * Grundbreite skaliert es wie bisher.
  */
-function vitalDetailGeometry(host) {
+function vitalDetailGeometry(host: HTMLElement | null) {
   const pad = 2 * 16; // .health-chart-section polstert mit --space-4 je Seite
   const width = Math.round((host?.getBoundingClientRect?.().width ?? 0) - pad);
   if (!(width > CHART.W)) return CHART;
@@ -293,7 +293,7 @@ function vitalDetailGeometry(host) {
  * Beobachter je Wirt zeichnet das Diagramm neu, sobald seine Geometrie nicht
  * mehr passt; die Einzeichnung laeuft dabei nicht noch einmal (drawChartOnce). */
 const _vitalDetailObservers = new WeakMap();
-function watchVitalDetailWidth(host, drawnH) {
+function watchVitalDetailWidth(host: HTMLElement, drawnH: number) {
   host.dataset.chartH = String(drawnH);
   if (typeof ResizeObserver !== 'function' || _vitalDetailObservers.has(host)) return;
   const observer = new ResizeObserver(() => {
@@ -305,15 +305,15 @@ function watchVitalDetailWidth(host, drawnH) {
 }
 
 export function renderDetail() {
-  const host = vitals.root.querySelector('#health-vitals-detail');
+  const host = vitals.root!.querySelector<HTMLElement>('#health-vitals-detail');
   if (!host) return;
   // Ohne jede Messung gibt es nichts zu zeichnen (R21, D6): die ruhige Zeile
   // ueber dem Diagramm sagt es, ein leeres Diagramm darunter nicht noch einmal.
-  if (vitals.root.classList.contains('health-vitals--empty')) { host.replaceChildren(); return; }
+  if (vitals.root!.classList.contains('health-vitals--empty')) { host.replaceChildren(); return; }
   const metric = vitalMetric(vitals.selectedType) || VITAL_METRICS[0];
   const series = computeVitalSeries(vitals.rows, {
-    type: metric.type, range: vitals.range, anchor: vitals.anchor,
-  });
+    type: metric.type, range: vitals.range as VitalRange, anchor: vitals.anchor,
+  }) as unknown as VitalSeries;
 
   const geo = vitalDetailGeometry(host);
   watchVitalDetailWidth(host, geo.H);
@@ -344,7 +344,7 @@ export function renderDetail() {
   // im Bearbeiten-Dialog - wie Vorsorge, Aktivitaet und Naehrwerte. Bis R8
   // trug sie nur einen Papierkorb, und korrigieren hiess loeschen und neu
   // erfassen. Loeschen steht jetzt links im Dialogfuss.
-  host.querySelectorAll('[data-vital-edit]').forEach((btn) =>
+  host.querySelectorAll<HTMLElement>('[data-vital-edit]').forEach((btn) =>
     btn.addEventListener('click', () => {
       const id = Number(btn.dataset.vitalEdit);
       const row = vitals.rows.find((r) => r.id === id);

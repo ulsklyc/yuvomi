@@ -10,6 +10,7 @@ import { todayKey } from '/shared/date.js';
 import { flowLevel, cycleStats, periodFlowSummary } from '/shared/health-cycle.js';
 import { fmtNum } from '../format.ts';
 import { cycle, cycleSettings } from './cycle-model.ts';
+import type { CyclePrediction } from './cycle-model.ts';
 import { disclaimerMarkup } from '../ui-parts.ts';
 
 // --------------------------------------------------------
@@ -17,7 +18,7 @@ import { disclaimerMarkup } from '../ui-parts.ts';
 // --------------------------------------------------------
 
 /** @param {boolean} canEdit Die Zeile bleibt ganz, nur ihr Bearbeiten-Knopf haengt daran (#1265). */
-export function cycleHistoryMarkup(canEdit) {
+export function cycleHistoryMarkup(canEdit: boolean) {
   const asc = [...cycle.periods].sort((a, b) => (a.start_date < b.start_date ? -1 : 1));
   const nextStartById = new Map();
   for (let i = 0; i < asc.length - 1; i += 1) nextStartById.set(asc[i].id, asc[i + 1].start_date);
@@ -104,7 +105,7 @@ function cycleDiscoveryMarkup() {
     </div>`;
 }
 
-export function cycleFooterMarkup(canEdit, prediction = null) {
+export function cycleFooterMarkup(canEdit: boolean, prediction: CyclePrediction | null = null) {
   const q = cycle.personId ? `?user_id=${encodeURIComponent(cycle.personId)}` : '';
   const fertilityNote = prediction?.trackFertility && prediction.hasData && !prediction.isPregnant
     ? `<p class="health-disclaimer">${esc(t(prediction.ovulationConfirmed ? 'health.cycle.fertilityDisclaimerConfirmed' : 'health.cycle.fertilityDisclaimer'))}</p>`
