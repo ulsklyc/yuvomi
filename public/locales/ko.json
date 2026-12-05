@@ -7100,5 +7100,16 @@
         "confirmWithPasskey": "패스키로 확인",
         "passwordChangeWarning": "비밀번호를 변경하면 모든 패스키가 삭제됩니다. 변경 후 다시 등록하세요.",
         "removed": "패스키가 삭제되었습니다."
+    },
+    "signInChanges": {
+        "title": "로그인 변경 내역",
+        "empty": "최근 로그인 방법 변경 내역이 없습니다.",
+        "unavailable": "로그인 변경 내역을 불러올 수 없습니다.",
+        "unknownDevice": "알 수 없는 기기",
+        "two_factor_enabled": "2단계 인증이 사용 설정되었습니다.",
+        "two_factor_disabled": "2단계 인증이 사용 중지되었습니다.",
+        "passkey_added": "패스키를 추가했습니다.",
+        "passkey_removed": "패스키가 삭제되었습니다.",
+        "password_changed": "비밀번호가 성공적으로 변경되었습니다."
     }
 }

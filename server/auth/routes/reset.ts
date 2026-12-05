@@ -23,6 +23,7 @@ import { hashPassword, normalizePassword } from '../../utils/password.js';
 import { accountIdsByEmail } from '../../utils/email-match.js';
 import { validateRequest } from '../../api/validate-request.ts';
 import * as passkeys from '../../services/passkeys.js';
+import { recordSignInChange, sendSignInChangePush } from '../../services/sign-in-changes.js';
 import { invalidateUserSessions, isPasswordLoginEnabled, isSplitExpenseGuest } from '../users-shared.ts';
 
 const log = createLogger('Auth');
@@ -45,6 +46,7 @@ export function createResetRoutes({ passwordResetLimiter }: { passwordResetLimit
     baseUrl = process.env.BASE_URL || '',
     limiter = passwordResetLimiter,
     defer = (fn: () => void) => setImmediate(fn),
+    sendSignInChange = sendSignInChangePush,
   }: {
     database?: any,
     emailService?: any,
@@ -52,6 +54,7 @@ export function createResetRoutes({ passwordResetLimiter }: { passwordResetLimit
     baseUrl?: string,
     limiter?: Middleware,
     defer?: (fn: () => void) => void,
+    sendSignInChange?: typeof sendSignInChangePush,
   } = {}) {
     const getDb = () => (database || db.get());
 
@@ -269,6 +272,7 @@ export function createResetRoutes({ passwordResetLimiter }: { passwordResetLimit
         if (!accountAcceptsReset(current, userId)) return false;
         passkeys.revokeAll(current, userId);
         current.prepare('UPDATE users SET password_hash = ? WHERE id = ?').run(hash, userId);
+        recordSignInChange(current, userId, 'password_changed', req.get('User-Agent'));
         return true;
       });
       if (!written) {
@@ -278,6 +282,7 @@ export function createResetRoutes({ passwordResetLimiter }: { passwordResetLimit
       try { invalidateUserSessions(userId, null as any, current); }
       catch { /* sessions table may not exist in tests */ }
       res.json({ data: { ok: true } });
+      sendSignInChange(current, userId, 'password_changed', req.get('X-Push-Subscription-Fingerprint'));
     });
   }
 

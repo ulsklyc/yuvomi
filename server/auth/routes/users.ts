@@ -25,6 +25,7 @@ import { applyChildStartPermissions } from '../../authorize/index.ts';
 import { isAdminRequest, requireAdmin } from '../../middleware/require-admin.js';
 import { gateRefusalNow } from '../../middleware/gate-now.js';
 import { validateRequest } from '../../api/validate-request.ts';
+import { recordSignInChange, sendSignInChangePush } from '../../services/sign-in-changes.js';
 import { DISPLAY_NAME_MAX } from '../../services/auth-fields.js';
 import {
   adminUserRow, assertAdminWouldRemain, assertSsoAdminWouldRemain, assertSsoOnlyAllowed, avatarColors,
@@ -439,6 +440,7 @@ export function buildUserUpdateRoute(targetRouter: TargetRouter, { requireAuth }
       const newPasswordHash = (ssoOnly === true && !alreadySsoOnly)
         ? OIDC_PASSWORD_SENTINEL
         : hashedNewPassword;
+      const passwordChanged = !!newPasswordHash && !isSsoOnlyAccount(newPasswordHash);
 
       // The last-admin checks run inside the same transaction as the write
       // (#2612). A better-sqlite3 transaction is synchronous and cannot hold an
@@ -471,6 +473,7 @@ export function buildUserUpdateRoute(targetRouter: TargetRouter, { requireAuth }
           database.prepare('UPDATE users SET password_hash = ? WHERE id = ?').run(newPasswordHash, userId);
           invalidateUserSessions(userId, req.sessionID, database, true);
         }
+        if (passwordChanged) recordSignInChange(database, userId, 'password_changed', req.get('User-Agent'));
         if (haLinkChange !== undefined) {
           db.get().prepare('UPDATE users SET oidc_sub = ?, oidc_provider = ? WHERE id = ?')
             .run(haLinkChange, haLinkChange ? homeAssistantProviderKey() : null, userId);
@@ -512,6 +515,10 @@ export function buildUserUpdateRoute(targetRouter: TargetRouter, { requireAuth }
 
       const updated = adminUserRow(userId);
       res.json({ user: publicUser(updated) });
+      if (passwordChanged) {
+        const fingerprint = userId === req.authUserId ? req.get('X-Push-Subscription-Fingerprint') : undefined;
+        sendSignInChangePush(database, userId, 'password_changed', fingerprint);
+      }
     } catch (err: any) {
       if (err.message && err.message.includes('UNIQUE constraint')) {
         return res.status(409).json({ error: 'Username is already taken.', code: 409, reason: 'members_username_taken' });

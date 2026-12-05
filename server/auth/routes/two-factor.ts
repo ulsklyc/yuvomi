@@ -10,11 +10,13 @@
  */
 
 import * as db from '../../db.js';
+import { withTx } from '../../db/tx.ts';
 import { csrfMiddleware } from '../../middleware/csrf.js';
 import { createLogger } from '../../logger.js';
 import { memberOrderSql } from '../../services/household-members.js';
 import { requireAdmin } from '../../middleware/require-admin.js';
 import * as twoFactor from '../../services/two-factor.js';
+import { recordSignInChange, sendSignInChangePush } from '../../services/sign-in-changes.js';
 import { validateRequest } from '../../api/validate-request.ts';
 import { CODE_MAX } from '../../services/auth-fields.js';
 import { canSignIn, invalidateUserSessions } from '../users-shared.ts';
@@ -144,15 +146,19 @@ export function buildTwoFactorRoutes(targetRouter: TargetRouter, { requireAuth, 
       const code = String(req.body?.code || '');
       if (code.length > CODE_MAX) return res.status(400).json({ error: 'Input is too long.', code: 400 });
 
-      const { recovery_codes: codes } = twoFactor.confirmSetup(db.get(), req.authUserId, code);
-
-      // Alle anderen Sitzungen dieses Kontos beenden: wer den zweiten Faktor
-      // einschaltet, will nicht, dass eine alte Anmeldung ohne ihn weiterläuft.
-      invalidateUserSessions(req.authUserId, req.sessionID);
+      const database = db.get();
+      const { recovery_codes: codes } = withTx(database, () => {
+        const setup = twoFactor.confirmSetup(database, req.authUserId, code);
+        // Starting two-factor authentication ends sessions on other devices.
+        invalidateUserSessions(req.authUserId, req.sessionID, database);
+        recordSignInChange(database, req.authUserId, 'two_factor_enabled', req.get('User-Agent'));
+        return setup;
+      });
       // Confirming the new TOTP code refreshes only the second-factor proof.
       req.session.mfaVerifiedAt = Date.now();
 
       res.json({ data: { recovery_codes: codes } });
+      sendSignInChangePush(database, req.authUserId, 'two_factor_enabled', req.get('X-Push-Subscription-Fingerprint'));
     } catch (err: any) {
       if (err.code === 'invalid_code') {
         return res.status(400).json({ error: 'Invalid code.', code: 400, reason: 'invalid_code' });
@@ -191,14 +197,20 @@ export function buildTwoFactorRoutes(targetRouter: TargetRouter, { requireAuth, 
     const code = String(req.body?.code || '');
     if (code.length > CODE_MAX) return res.status(400).json({ error: 'Input is too long.', code: 400 });
 
-    const result = twoFactor.verifySecondFactor(db.get(), req.authUserId, code);
-    if (!result.valid) {
+    const database = db.get();
+    const disabled = withTx(database, () => {
+      if (!twoFactor.verifySecondFactor(database, req.authUserId, code).valid) return false;
+      twoFactor.disable(database, req.authUserId);
+      recordSignInChange(database, req.authUserId, 'two_factor_disabled', req.get('User-Agent'));
+      return true;
+    });
+    if (!disabled) {
       log.warn('2FA disable rejected', { ip: req.ip, userId: req.authUserId });
       return res.status(400).json({ error: 'Invalid code.', code: 400, reason: 'invalid_code' });
     }
 
-    twoFactor.disable(db.get(), req.authUserId);
-    res.json({ data: twoFactor.getStatus(db.get(), req.authUserId) });
+    res.json({ data: twoFactor.getStatus(database, req.authUserId) });
+    sendSignInChangePush(database, req.authUserId, 'two_factor_disabled', req.get('X-Push-Subscription-Fingerprint'));
   });
 
   /**

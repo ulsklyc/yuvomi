@@ -28,12 +28,13 @@ import { clientPermissions, userForRequest } from '../../authorize/index.ts';
 import { isAdminRequest } from '../../middleware/require-admin.js';
 import { EMAIL_IN_USE_MESSAGE, emailsTakenByOtherAccounts, storedAccountEmails } from '../../services/contact-identity.js';
 import { validateRequest } from '../../api/validate-request.ts';
+import { listSignInChanges, recordSignInChange, sendSignInChangePush } from '../../services/sign-in-changes.js';
 import { DISPLAY_NAME_MAX, LATEST_MAX } from '../../services/auth-fields.js';
 import {
   CURRENT_ONBOARDING_VERSION, householdSize, initialsRoster, invalidateUserSessions, normalizeAvatarData,
   othersCanRead, publicUser, syncFamilyMemberArtifacts, USER_PUBLIC_COLUMNS, validateMemberProfileFields,
 } from '../users-shared.ts';
-import { sessionExpiresAtFor } from '../require-auth.ts';
+import { requireBrowserSession, sessionExpiresAtFor } from '../require-auth.ts';
 
 const log = createLogger('Auth');
 
@@ -174,6 +175,10 @@ export function buildMeRoutes(targetRouter: TargetRouter, { requireAuth }: { req
       // Sitzungsabzug legt der Worker fuer ein Display trotzdem nicht an.
       sessionExpiresAt: sessionExpiresAtFor(req),
     });
+  });
+
+  targetRouter.get('/me/sign-in-changes', requireAuth, requireBrowserSession('signInChanges'), validateRequest(), (req: any, res: any) => {
+    res.set('Cache-Control', 'no-store').json({ data: listSignInChanges(db.get(), req.authUserId) });
   });
 
   /**
@@ -463,10 +468,12 @@ export function buildPasswordRoute(targetRouter: TargetRouter, { requireAuth }: 
         .run(hash, req.authUserId, user.password_hash);
       if (changes === 0) return false;
       invalidateUserSessions(req.authUserId, req.sessionID, database, true);
+      recordSignInChange(database, req.authUserId, 'password_changed', req.get('User-Agent'));
       return true;
     });
     if (!written) return wrongPassword();
 
     res.json({ ok: true });
+    sendSignInChangePush(database, req.authUserId, 'password_changed', req.get('X-Push-Subscription-Fingerprint'));
   });
 }

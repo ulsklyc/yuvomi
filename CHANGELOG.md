@@ -27,6 +27,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   from applying. Deleting takes only the events you could delete one by one; another member's
   private event, or one you may not edit, moves to the default calendar instead. Existing API
   callers that send no body keep today's behavior unchanged.
+- **See recent changes to your sign-in methods.** Account settings list passkey changes,
+  password changes and two-factor changes. Other browsers with push enabled get a notice.
 
 ### Fixed
 - **A hidden birthday layer hides every birthday of a day.** With the birthday layer switched
