@@ -2637,6 +2637,78 @@ test('scheduleBlockTimeRange: eine Nachtschicht laeuft bis Tagesende', () => {
     `Nachtschicht muss am Tagesende enden, nicht rueckwaerts laufen: ${JSON.stringify(range)}`);
 });
 
+// #3137: dieselbe Klammerung wie timeRangeForEvent() seit #1323 - nur dass die
+// Schicht kein start/end_datetime traegt, sondern den Tag aus date_key und
+// die Zeiten aus dem Schichttyp liest.
+test('scheduleBlockTimeRange: am Folgetag beginnt die Nachtschicht um Mitternacht und endet mit der Endzeit (#3137)', () => {
+  const overnight = scheduleEntry(/** @type {{ color?: string | undefined; name?: string | undefined; }} */ (/** @type {unknown} */ ({ start: '20:00', end: '04:00' })));
+  const folgetag = calendarHelpers.scheduleBlockTimeRange(/** @type {CalendarScheduleEntry} */ (/** @type {unknown} */ (overnight)), '2026-09-07');
+  assert(folgetag.start === 0 && folgetag.end === 4 * 60,
+    `der Folgetag traegt 00:00-04:00, nicht den Abend: ${JSON.stringify(folgetag)}`);
+  const starttag = calendarHelpers.scheduleBlockTimeRange(/** @type {CalendarScheduleEntry} */ (/** @type {unknown} */ (overnight)), '2026-09-06');
+  assert(starttag.start === 20 * 60 && starttag.end === 24 * 60,
+    `der Starttag laeuft weiter bis Mitternacht: ${JSON.stringify(starttag)}`);
+  const ohneTag = calendarHelpers.scheduleBlockTimeRange(/** @type {CalendarScheduleEntry} */ (/** @type {unknown} */ (overnight)));
+  assert(ohneTag.start === 20 * 60 && ohneTag.end === 24 * 60,
+    'ohne Tag bleibt es bei der alten Rechnung');
+});
+
+test('scheduleCrossesMidnight: nur Ende-vor-Start mit Rest nach Mitternacht kreuzt (#3137)', () => {
+  const { scheduleCrossesMidnight } = calendarHelpers;
+  const nacht = scheduleEntry(/** @type {{ color?: string | undefined; name?: string | undefined; }} */ (/** @type {unknown} */ ({ start: '20:00', end: '04:00' })));
+  const tag = scheduleEntry(/** @type {{ color?: string | undefined; name?: string | undefined; }} */ (/** @type {unknown} */ ({ start: '08:00', end: '12:00' })));
+  const bisMitternacht = scheduleEntry(/** @type {{ color?: string | undefined; name?: string | undefined; }} */ (/** @type {unknown} */ ({ start: '20:00', end: '00:00' })));
+  const ganztag = scheduleEntry(/** @type {{ color?: string | undefined; name?: string | undefined; }} */ (/** @type {unknown} */ ({ start: '08:00', end: '08:00' })));
+  assert(scheduleCrossesMidnight(/** @type {CalendarScheduleEntry} */ (/** @type {unknown} */ (nacht))) === true,
+    '20:00-04:00 kreuzt Mitternacht');
+  assert(scheduleCrossesMidnight(/** @type {CalendarScheduleEntry} */ (/** @type {unknown} */ (tag))) === false,
+    'eine Tagschicht kreuzt nicht');
+  assert(scheduleCrossesMidnight(/** @type {CalendarScheduleEntry} */ (/** @type {unknown} */ (bisMitternacht))) === false,
+    'ein Ende auf exakt 00:00 bleibt eintaegig (#804) - sonst stuende ein 30-Minuten-Strich am Folgetag');
+  assert(scheduleCrossesMidnight(/** @type {CalendarScheduleEntry} */ (/** @type {unknown} */ (ganztag))) === false,
+    'eine Ganztagsschicht (Start == Ende) kreuzt nicht');
+});
+
+test('scheduleBlocksOnDay: nur der Schwanz einer Nachtschicht steht am Folgetag (#3137)', () => {
+  const { scheduleBlocksOnDay, state } = calendarHelpers;
+  const savedEntries = state.scheduleEntries;
+  const savedLayer = state.layerSchedule;
+  const savedPeople = state.people;
+  const savedAssignedToMe = state.assignedToMe;
+  try {
+    state.layerSchedule = true;
+    state.people = new Set();
+    state.assignedToMe = false;
+    const nacht = scheduleEntry(/** @type {{ color?: string | undefined; name?: string | undefined; }} */ (/** @type {unknown} */ ({ start: '20:00', end: '04:00' })));
+    const tag = scheduleEntry(/** @type {{ color?: string | undefined; name?: string | undefined; }} */ (/** @type {unknown} */ ({ start: '08:00', end: '12:00' })));
+    const bisMitternacht = scheduleEntry(/** @type {{ color?: string | undefined; name?: string | undefined; }} */ (/** @type {unknown} */ ({ start: '20:00', end: '00:00' })));
+    state.scheduleEntries = [
+      /** @type {CalendarScheduleEntry} */ (/** @type {unknown} */ (nacht)),
+      /** @type {CalendarScheduleEntry} */ (/** @type {unknown} */ (tag)),
+      /** @type {CalendarScheduleEntry} */ (/** @type {unknown} */ (bisMitternacht)),
+    ];
+    const folgetag = scheduleBlocksOnDay('2026-09-07');
+    assert(folgetag.length === 1 && folgetag[0] === state.scheduleEntries[0],
+      `am Folgetag steht nur der Schwanz der Nachtschicht: ${folgetag.length} Eintraege`);
+    const starttag = scheduleBlocksOnDay('2026-09-06');
+    assert(starttag.length === 3, `am Starttag stehen alle drei Schichten: ${starttag.length}`);
+  } finally {
+    state.scheduleEntries = savedEntries;
+    state.layerSchedule = savedLayer;
+    state.people = savedPeople;
+    state.assignedToMe = savedAssignedToMe;
+  }
+});
+
+test('scheduleBandLanes: der Schwanz einer Nachtschicht schiebt einen Termin um 02:00 am Folgetag hinter das Band (#3137)', () => {
+  const nacht = scheduleEntry(/** @type {{ color?: string | undefined; name?: string | undefined; }} */ (/** @type {unknown} */ ({ start: '20:00', end: '04:00' })));
+  const layout = calendarHelpers.layoutScheduleBlocks([/** @type {CalendarScheduleEntry} */ (/** @type {unknown} */ (nacht))], '2026-09-07');
+  const lanes = calendarHelpers.scheduleBandLanes({ start: 2 * 60, end: 3 * 60 }, [/** @type {CalendarScheduleEntry} */ (/** @type {unknown} */ (nacht))], layout, '2026-09-07');
+  assert(lanes === 1,
+    'ein Termin 02:00-03:00 beruehrt den Schwanz (00:00-04:00) und muss eine Spur freilassen - ohne den Tag '
+    + `stuende das Band bei 20:00-24:00 und der Termin behaelt die volle Spalte: ${lanes}`);
+});
+
 test('layoutScheduleBlocks: gleicher Start, unterschiedliches Ende bekommt zwei Spalten (#1043)', () => {
   const basti = scheduleEntry(/** @type {{ color?: string | undefined; name?: string | undefined; }} */ (/** @type {unknown} */ ({ start: '08:00', end: '12:00', name: 'Schultag Basti' })));
   const emma = scheduleEntry(/** @type {{ color?: string | undefined; name?: string | undefined; }} */ (/** @type {unknown} */ ({ start: '08:00', end: '12:45', name: 'Schultag Emma' })));
@@ -3168,6 +3240,77 @@ test('renderDayView: der Nacht-Block kostet den Vormittag keine Spalte (#1313)',
     // Termine behalten die volle Breite (totalCols === 1).
     assert(/** @type {NonNullable<typeof nacht>} */ (nacht).width === 'calc(100% - 14px)' && /** @type {NonNullable<typeof morgen>} */ (morgen).width === 'calc(100% - 14px)',
       `der Nacht-Block darf die Ueberlappungs-Gruppe des Vormittags nicht aufziehen: ${/** @type {NonNullable<typeof nacht>} */ (nacht).width} / ${/** @type {NonNullable<typeof morgen>} */ (morgen).width}`);
+  });
+});
+
+// --------------------------------------------------------
+// #3137: dasselbe fuer Schichten - eine Nachtschicht 20:00-04:00 stand nur
+// am Starttag im Raster (bis Mitternacht gekappt), am Folgetag gar nicht.
+// Die Schicht kennt das Kreuzen laengst (shiftTimeText "+1"), nur die
+// Zeichnung stoppte. Der Fix spiegelt #1323: scheduleBlocksOnDay() traegt
+// den Schwanz in den Folgetag, scheduleBlockTimeRange() klammert ihn dort
+// an 00:00 bis Endzeit.
+// --------------------------------------------------------
+
+function overnightShiftEntry() {
+  return {
+    user_id: null,
+    date_key: '2026-06-14',
+    source: 'pattern',
+    shift_type_id: 1,
+    shift_type: { id: 1, name: 'Nachtschicht', short_code: 'N', start_time: '20:00', end_time: '04:00', color: '#3B82F6' },
+  };
+}
+
+const SCHEDULE_BLOCK_RE = /class="schedule-time-block"[^>]*style="top:([^;]+);height:([^;]+);/g;
+
+function scheduleBlocks(html) {
+  return [...html.matchAll(SCHEDULE_BLOCK_RE)].map((m) => ({ top: m[1], height: m[2] }));
+}
+
+test('renderWeekView: die Nachtschicht steht als Zeitblock in BEIDEN Spalten, an der Tagesgrenze geklammert (#3137)', () => {
+  withOvernightState({ layerSchedule: true, scheduleDisplay: 'blocks', scheduleEntries: [overnightShiftEntry()] }, () => {
+    const container = fakeContainer();
+    calendarHelpers.renderWeekView(/** @type {HTMLElement} */ (/** @type {unknown} */ (container)));
+    const html = container.html;
+
+    const tagEins = scheduleBlocks(weekColumnHtml(html, '2026-06-14'));
+    const tagZwei = scheduleBlocks(weekColumnHtml(html, '2026-06-15'));
+    assert(tagEins.length === 1,
+      `der 14. muss genau einen Schichtblock zeigen: ${JSON.stringify(tagEins)}`);
+    assert(tagZwei.length === 1,
+      `der 15. muss genau einen Schichtblock zeigen - vorher stand hier nichts: ${JSON.stringify(tagZwei)}`);
+
+    assert(tagEins[0].top === hourOffset(20 * 60), `Tag 1 beginnt um 20:00: ${tagEins[0].top}`);
+    assert(tagEins[0].height === `calc(${hourOffset(4 * 60)} - 2px)`,
+      `Tag 1 laeuft vier Stunden bis Mitternacht: ${tagEins[0].height}`);
+    assert(tagZwei[0].top === hourOffset(0), `Tag 2 beginnt um Mitternacht: ${tagZwei[0].top}`);
+    assert(tagZwei[0].height === `calc(${hourOffset(4 * 60)} - 2px)`,
+      `Tag 2 laeuft vier Stunden bis 04:00: ${tagZwei[0].height}`);
+  });
+});
+
+test('renderDayView: am Folgetag steht die Nachtschicht von 00:00 bis 04:00 im Raster (#3137)', () => {
+  withOvernightState({ cursor: '2026-06-15', layerSchedule: true, scheduleDisplay: 'blocks', scheduleEntries: [overnightShiftEntry()] }, () => {
+    const container = fakeContainer();
+    calendarHelpers.renderDayView(/** @type {HTMLElement} */ (/** @type {unknown} */ (container)));
+    const bloecke = scheduleBlocks(container.html);
+    assert(bloecke.length === 1, `die Tagesansicht muss den Schwanz als Zeitblock zeigen: ${JSON.stringify(bloecke)}`);
+    assert(bloecke[0].top === hourOffset(0), `Beginn um Mitternacht: ${bloecke[0].top}`);
+    assert(bloecke[0].height === `calc(${hourOffset(4 * 60)} - 2px)`,
+      `Ende um 04:00, also vier Stunden hoch: ${bloecke[0].height}`);
+  });
+});
+
+test('renderDayView: am Starttag laeuft die Nachtschicht von 20:00 bis Mitternacht (#3137)', () => {
+  withOvernightState({ cursor: '2026-06-14', layerSchedule: true, scheduleDisplay: 'blocks', scheduleEntries: [overnightShiftEntry()] }, () => {
+    const container = fakeContainer();
+    calendarHelpers.renderDayView(/** @type {HTMLElement} */ (/** @type {unknown} */ (container)));
+    const bloecke = scheduleBlocks(container.html);
+    assert(bloecke.length === 1, `die Tagesansicht muss die Schicht als Zeitblock zeigen: ${JSON.stringify(bloecke)}`);
+    assert(bloecke[0].top === hourOffset(20 * 60), `Beginn 20:00: ${bloecke[0].top}`);
+    assert(bloecke[0].height === `calc(${hourOffset(4 * 60)} - 2px)`,
+      `Ende an der Tagesgrenze, also vier Stunden hoch: ${bloecke[0].height}`);
   });
 });
 

@@ -13,7 +13,7 @@ import { attachmentUrls, calendarReminderIconHtml, calendarRepeatIconHtml, dayDe
 import { activeFilterCount, agendaSegmentKind, calendarSources, eventEndDate, eventLocalCalendarDisplayName, eventSourceKey, eventsOnDay, isAllDayLike, isMultiDayEvent, isVisibleLayer, localCalendarDisplayName, passesPersonFilters, passesSourceFilter, sidebarShown, wasteEnabled } from './filters-model.ts';
 import { chronological, clickedTime, eventTimeText, layoutOverlaps } from './time-text.ts';
 import { bandSegments, bandSpokenWhen, isBandEvent, multiDayPosition, multiDayPositionText, spokenDateSpan } from './bands.ts';
-import { passesWasteTypeFilter, renderScheduleChip, renderScheduleTimeBlock, renderWasteChip, restoreWasteTypeFilter, scheduleBandLanes, scheduleBlockTimeRange, scheduleEntriesOnDay, scheduleEntryTitle, scheduleTimeLabel, wasteOccurrencesOnDay, wasteTypeOptions } from './overlays.ts';
+import { passesWasteTypeFilter, renderScheduleChip, renderScheduleTimeBlock, renderWasteChip, restoreWasteTypeFilter, scheduleBandLanes, scheduleBlockTimeRange, scheduleBlocksOnDay, scheduleCrossesMidnight, scheduleEntriesOnDay, scheduleEntryTitle, scheduleTimeLabel, wasteOccurrencesOnDay, wasteTypeOptions } from './overlays.ts';
 import { AGENDA_SELECTED_ROW, agendaMdId, eventForChip, filterTasksForCalendar, occurrenceAttr, renderTaskChip, taskChipAriaLabel, tasksOnDay } from './day-items.ts';
 import { fetchWindow } from './data.ts';
 import { afterStartResolution, canonicalReminderOffsets, reminderOffsetFromEvent, reminderOwnerId, renderCalendarReminderSection } from './reminders.ts';
@@ -168,6 +168,8 @@ export const __test = {
   renderScheduleChip,
   scheduleEntryTitle,
   scheduleEntriesOnDay,
+  scheduleBlocksOnDay,
+  scheduleCrossesMidnight,
   state,
   layoutOverlaps,
   layoutScheduleBlocks,

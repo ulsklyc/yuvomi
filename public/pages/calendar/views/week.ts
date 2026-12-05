@@ -14,7 +14,7 @@ import { addDays, dayHeadingText, mobileWeekDays, startOfWeekOf } from '../dates
 import { eventsOnDay, isAllDayLike } from '../filters-model.ts';
 import { chronological, clickedTime, layoutOverlaps, nowMinutes, timeRangeForEvent } from '../time-text.ts';
 import { bandSegments } from '../bands.ts';
-import { findScheduleEntryByKey, navigateToWasteOccurrence, openScheduleEntryDetailModal, renderScheduleChip, renderScheduleTimeBlock, renderWasteChip, scheduleBandLanes, scheduleBlockTimeRange, scheduleEntriesOnDay, scheduleHasTimes, scheduleIsFullDayShift, wasteOccurrencesOnDay } from '../overlays.ts';
+import { findScheduleEntryByKey, navigateToWasteOccurrence, openScheduleEntryDetailModal, renderScheduleChip, renderScheduleTimeBlock, renderWasteChip, scheduleBandLanes, scheduleBlockTimeRange, scheduleBlocksOnDay, scheduleEntriesOnDay, scheduleHasTimes, scheduleIsFullDayShift, wasteOccurrencesOnDay } from '../overlays.ts';
 import { eventForChip, holidaysOnDay, renderTaskChip, tasksOnDay } from '../day-items.ts';
 import { openTaskFromCalendar } from '../data.ts';
 import { openEventDetail } from '../detail.ts';
@@ -48,8 +48,10 @@ export function renderWeekView(container: HTMLElement) {
   const layouts = timedEvs.map((events, i) => layoutOverlaps(events, days[i]));
   const schedule = days.map((d) => scheduleEntriesOnDay(d));
   const scheduleChips = schedule.map((items) => state.scheduleDisplay === 'compact' ? items : items.filter((entry) => !scheduleHasTimes(entry) || scheduleIsFullDayShift(entry)));
-  const scheduleBlocks = schedule.map((items) => state.scheduleDisplay === 'blocks' ? items.filter((entry) => scheduleHasTimes(entry) && !scheduleIsFullDayShift(entry)) : []);
-  const scheduleLayouts = scheduleBlocks.map((items) => layoutScheduleBlocks(items));
+  // Die Bloecke fragen scheduleBlocksOnDay(): eine Nachtschicht vom Vortag
+  // steht am Folgetag als 00:00-bis-Endzeit-Block im Raster (#3137).
+  const scheduleBlocks = days.map((d) => state.scheduleDisplay === 'blocks' ? scheduleBlocksOnDay(d).filter((entry) => scheduleHasTimes(entry) && !scheduleIsFullDayShift(entry)) : []);
+  const scheduleLayouts = scheduleBlocks.map((items, i) => layoutScheduleBlocks(items, days[i]));
   const waste = days.map((d) => wasteOccurrencesOnDay(d));
   // EINE ZEILE GANZTAEGIGES, DER REST HINTER „+n" (Critique 2026-10-16, P2
   // mobil). Das Band stand bei vier Eintraegen an einem Tag 104px hoch und
@@ -128,8 +130,8 @@ export function renderWeekView(container: HTMLElement) {
             ${days.map((d, i) => `
               <div class="week-view__col" data-date="${d}">${timeGridHourLinesHtml()}
                 ${chronological([
-                  ...scheduleBlocks[i].map((entry) => ({ range: scheduleBlockTimeRange(entry), html: () => renderScheduleTimeBlock(entry, scheduleLayouts[i].get(entry)) })),
-                  ...timedEvs[i].map((ev) => ({ range: timeRangeForEvent(ev, d), html: () => renderWeekEvent(ev, layouts[i].get(ev), d, scheduleBandLanes(timeRangeForEvent(ev, d), scheduleBlocks[i], scheduleLayouts[i])) })),
+                  ...scheduleBlocks[i].map((entry) => ({ range: scheduleBlockTimeRange(entry, d), html: () => renderScheduleTimeBlock(entry, scheduleLayouts[i].get(entry), d) })),
+                  ...timedEvs[i].map((ev) => ({ range: timeRangeForEvent(ev, d), html: () => renderWeekEvent(ev, layouts[i].get(ev), d, scheduleBandLanes(timeRangeForEvent(ev, d), scheduleBlocks[i], scheduleLayouts[i], d)) })),
                 ])}
                 ${d === state.today ? timeGridNowLineHtml(nowMinutes(), { id: 'now-line' }) : ''}
               </div>
