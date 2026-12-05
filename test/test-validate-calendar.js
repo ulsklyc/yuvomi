@@ -10,7 +10,7 @@
  *          order of server/index.js (express.json, defaultEmptyBody, the
  *          dashboard, the calendar, the central error handler;
  *          test/calendar-app.js):
- *            - THE OWN CALLERS: the requests public/pages/calendar.js,
+ *            - THE OWN CALLERS: the requests public/pages/calendar/,
  *              settings/pages/personal-calendar-subscriptions.js and
  *              personal-feeds.js send pass - booleans for the switches,
  *              numbers for ids, `null` where the event form clears a field;
@@ -162,7 +162,7 @@ function assertRefused(res, path, label) {
   assert.ok(res.body.fields.some((/** @type {any} */ f) => f.path === path), `${label}: ${JSON.stringify(res.body.fields)}`);
 }
 
-// The body the event form sends (public/pages/calendar.js, saveEvent).
+// The body the event form sends (public/pages/calendar/event-save.ts, saveEvent).
 const UI_EVENT = {
   title: 'Zahnarzt', description: null, start_datetime: '2035-05-01T09:00', end_datetime: '2035-05-01T10:00',
   all_day: false, location: null, color: null, icon: 'calendar', assigned_to: [MEM],
@@ -552,7 +552,8 @@ test('the value lists of the schemas are the constants the handlers read', () =>
   }
   assert.equal(VALID_SOURCES, fields.VALID_SOURCES, 'the route reads the one list');
   const source = spec.paths['/api/v1/calendar'].get.parameters.find((/** @type {any} */ p) => p.name === 'source');
-  assert.equal(source.schema.enum, undefined, 'another source is ignored, not refused');
+  assert.deepEqual(source.schema.enum, fields.VALID_SOURCES, 'the documented sources are the list the route reads');
+  assert.deepEqual(source['x-accepts'], { type: 'string' }, 'another source is ignored, not refused (#3035)');
   for (const value of fields.VALID_SOURCES) assert.match(source.description, new RegExp(`\`${value}\``));
   assert.deepEqual(validateCalendarName('x'.repeat(fields.CALENDAR_NAME_MAX + 1)).params, { limit: fields.CALENDAR_NAME_MAX });
   assert.equal(validateCalendarName('x'.repeat(fields.CALENDAR_NAME_MAX)).error, null);

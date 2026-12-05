@@ -37,6 +37,9 @@ interface Window {
   __LOCALES__?: string[];
 }
 
+/** Definition: public/lucide.min.js (classic script, sets the global `lucide`); the folder pages call it bare. */
+declare var lucide: { createIcons(options?: { el?: Element | null }): void };
+
 /** Definition: public/night-hours.js (klassisches Skript, legt das Objekt auf globalThis). */
 declare var yuvomiNightHours: {
   KEY: string;
@@ -57,6 +60,11 @@ declare var yuvomiNightHours: {
  * Code nutzt, statt `vite/client` mit allen Asset-Modulen.
  */
 interface ImportMeta {
-  glob(pattern: string): Record<string, () => Promise<any>>;
+  glob(pattern: string | string[]): Record<string, () => Promise<any>>;
   readonly env?: { readonly DEV: boolean };
+}
+
+/** Definition: public/router.js SHORTCUTS dispatches it on `document`; the calendar page listens. */
+interface DocumentEventMap {
+  'yuvomi:calendar-command': CustomEvent<{ command?: string; view?: string }>;
 }

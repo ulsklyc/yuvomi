@@ -79,7 +79,7 @@ export function holdDocumentAttachStyle(el) {
 
 
 
-// Spiegelt die Upload-Allowlist des Servers (server/routes/documents.js).
+// Spiegelt die Upload-Allowlist des Servers (server/routes/documents/items.ts).
 // Der Server bleibt die Instanz, die ablehnt - das accept-Attribut erspart dem
 // Nutzer nur den Umweg über eine Fehlermeldung.
 const ACCEPT = [

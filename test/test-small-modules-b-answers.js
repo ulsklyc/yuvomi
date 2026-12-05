@@ -223,7 +223,7 @@ const DEVICE_SETTINGS = { night_from: 22, night_until: 6, idle_seconds: 300, sho
 const HUGE = '9'.repeat(400);
 
 /** A pairing code for display `id`, in the grouping a person types. */
-const codeFor = (/** @type {number} */ id) => issuePairingCode(id, ADMIN).code.replace(/^(.{5})/, '$1-');
+const codeFor = (/** @type {number} */ id) => issuePairingCode(db, id, ADMIN).code.replace(/^(.{5})/, '$1-');
 
 /**
  * One request of the table: [name, method, path, body, opts?]. Setup rows are

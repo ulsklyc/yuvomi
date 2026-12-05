@@ -1,0 +1,4181 @@
+main#component-root
+  box-sizing: border-box
+  color: rgb(29, 27, 23)
+  font-family: yuvomi-golden-pin
+  line-height: 23.52px
+  color-scheme: light
+  div.app-page.app-page--dashboard.app-page--list-detail.health-page
+    display: flex
+    box-sizing: border-box
+    overflow-x: hidden
+    overflow-y: hidden
+    flex-direction: column
+    flex-grow: 1
+    flex-basis: 0%
+    header.health-toolbar.page-toolbar.page-toolbar--title-tools
+      display: flex
+      position: sticky
+      box-sizing: border-box
+      z-index: 10
+      min-width: auto
+      min-height: 69px
+      padding-top: 12px
+      padding-right: max(32px, 50% - 640px)
+      padding-bottom: 12px
+      padding-left: max(32px, 50% - 640px)
+      border-bottom-width: 1px
+      border-bottom-style: solid
+      border-bottom-color: rgb(228, 224, 215)
+      background-color: rgb(245, 243, 237)
+      flex-shrink: 0
+      align-items: center
+      row-gap: 8px
+      column-gap: 8px
+      user-select: none
+      a.health-toolbar__back
+        display: none
+        box-sizing: border-box
+        min-width: 44px
+        min-height: 44px
+        margin-left: -8px
+        padding-right: 8px
+        padding-left: 8px
+        flex-shrink: 0
+        justify-content: center
+        align-items: center
+        row-gap: 4px
+        column-gap: 4px
+        user-select: none
+        color: rgb(108, 58, 237)
+        font-weight: 500
+        cursor: pointer
+        i.health-toolbar__back-icon
+          box-sizing: border-box
+          flex-shrink: 0
+          user-select: none
+          font-style: italic
+        span
+          display: block
+          position: absolute
+          box-sizing: border-box
+          overflow-x: hidden
+          overflow-y: hidden
+          user-select: none
+          white-space: nowrap
+      h1.page-toolbar__title
+        box-sizing: border-box
+        min-height: auto
+        margin-top: 0px
+        margin-bottom: 0px
+        overflow-x: hidden
+        overflow-y: hidden
+        text-overflow: ellipsis
+        user-select: none
+        font-size: 22px
+        font-weight: 700
+        line-height: 26.62px
+        letter-spacing: -0.33px
+      div.health-toolbar__person
+        display: flex
+        box-sizing: border-box
+        min-height: auto
+        margin-left: auto
+        flex-shrink: 0
+        user-select: none
+        div.health-person-switcher
+          display: flex
+          box-sizing: border-box
+          min-width: auto
+          min-height: auto
+          user-select: none
+          button.health-person-switcher__trigger.popover-menu__trigger
+            display: flex
+            min-width: auto
+            max-width: 100%
+            min-height: 40px
+            padding-top: 0px
+            padding-right: 12px
+            padding-bottom: 0px
+            padding-left: 12px
+            border-top-width: 1px
+            border-right-width: 1px
+            border-bottom-width: 1px
+            border-left-width: 1px
+            border-top-style: solid
+            border-right-style: solid
+            border-bottom-style: solid
+            border-left-style: solid
+            border-top-color: rgba(0, 0, 0, 0)
+            border-right-color: rgba(0, 0, 0, 0)
+            border-bottom-color: rgba(0, 0, 0, 0)
+            border-left-color: rgba(0, 0, 0, 0)
+            border-top-left-radius: 9999px
+            border-top-right-radius: 9999px
+            border-bottom-right-radius: 9999px
+            border-bottom-left-radius: 9999px
+            background-color: rgb(237, 234, 227)
+            align-items: center
+            row-gap: 8px
+            column-gap: 8px
+            user-select: none
+            font-size: 14px
+            font-weight: 500
+            line-height: 20.58px
+            text-align: center
+            cursor: pointer
+            span.health-person-chip__dot
+              display: block
+              box-sizing: border-box
+              min-width: auto
+              min-height: auto
+              border-top-left-radius: 9999px
+              border-top-right-radius: 9999px
+              border-bottom-right-radius: 9999px
+              border-bottom-left-radius: 9999px
+              background-color: rgb(219, 39, 119)
+              flex-shrink: 0
+              user-select: none
+              color: rgb(255, 255, 255)
+              span.health-person-chip__initials
+                display: none
+                box-sizing: border-box
+                user-select: none
+                font-size: 12px
+                font-weight: 700
+                line-height: 12px
+            span.health-person-switcher__name
+              display: block
+              box-sizing: border-box
+              min-width: auto
+              min-height: auto
+              overflow-x: hidden
+              overflow-y: hidden
+              text-overflow: ellipsis
+              user-select: none
+              white-space: nowrap
+            i.health-person-switcher__chevron.icon-sm
+              display: block
+              box-sizing: border-box
+              min-width: auto
+              min-height: auto
+              flex-shrink: 0
+              pointer-events: none
+              user-select: none
+              color: rgb(107, 103, 95)
+              font-style: italic
+          div#health-person-menu-fasting.popover-menu
+            display: none
+            position: fixed
+            box-sizing: border-box
+            z-index: 50
+            min-width: 200px
+            padding-top: 4px
+            padding-right: 4px
+            padding-bottom: 4px
+            padding-left: 4px
+            border-top-width: 1px
+            border-right-width: 1px
+            border-bottom-width: 1px
+            border-left-width: 1px
+            border-top-style: solid
+            border-right-style: solid
+            border-bottom-style: solid
+            border-left-style: solid
+            border-top-color: rgb(228, 224, 215)
+            border-right-color: rgb(228, 224, 215)
+            border-bottom-color: rgb(228, 224, 215)
+            border-left-color: rgb(228, 224, 215)
+            border-top-left-radius: 18px
+            border-top-right-radius: 18px
+            border-bottom-right-radius: 18px
+            border-bottom-left-radius: 18px
+            background-color: rgb(255, 255, 255)
+            box-shadow: rgba(0, 0, 0, 0.08) 0px 2px 10px 0px, rgba(0, 0, 0, 0.04) 0px 1px 2px 0px
+            opacity: 0
+            overflow-x: auto
+            overflow-y: auto
+            flex-direction: column
+            align-items: stretch
+            row-gap: 2px
+            column-gap: 2px
+            pointer-events: none
+            user-select: none
+            color: rgb(0, 0, 0)
+            button.popover-menu__item
+              display: flex
+              min-height: 40px
+              padding-top: 8px
+              padding-right: 12px
+              padding-bottom: 8px
+              padding-left: 12px
+              border-top-width: 0px
+              border-right-width: 0px
+              border-bottom-width: 0px
+              border-left-width: 0px
+              border-top-style: none
+              border-right-style: none
+              border-bottom-style: none
+              border-left-style: none
+              border-top-left-radius: 14px
+              border-top-right-radius: 14px
+              border-bottom-right-radius: 14px
+              border-bottom-left-radius: 14px
+              background-color: rgba(0, 0, 0, 0)
+              align-items: center
+              row-gap: 8px
+              column-gap: 8px
+              user-select: none
+              color: rgb(29, 27, 23)
+              font-size: 14px
+              line-height: 20.58px
+              cursor: pointer
+              i.icon-md.popover-menu__item-check
+                display: block
+                box-sizing: border-box
+                flex-shrink: 0
+                user-select: none
+                color: rgb(99, 97, 91)
+                font-style: italic
+              span.health-person-chip__dot
+                display: block
+                box-sizing: border-box
+                border-top-left-radius: 9999px
+                border-top-right-radius: 9999px
+                border-bottom-right-radius: 9999px
+                border-bottom-left-radius: 9999px
+                background-color: rgb(219, 39, 119)
+                flex-shrink: 0
+                user-select: none
+              span
+                display: block
+                box-sizing: border-box
+                user-select: none
+            button.popover-menu__item
+              display: flex
+              min-height: 40px
+              padding-top: 8px
+              padding-right: 12px
+              padding-bottom: 8px
+              padding-left: 12px
+              border-top-width: 0px
+              border-right-width: 0px
+              border-bottom-width: 0px
+              border-left-width: 0px
+              border-top-style: none
+              border-right-style: none
+              border-bottom-style: none
+              border-left-style: none
+              border-top-left-radius: 14px
+              border-top-right-radius: 14px
+              border-bottom-right-radius: 14px
+              border-bottom-left-radius: 14px
+              background-color: rgba(0, 0, 0, 0)
+              align-items: center
+              row-gap: 8px
+              column-gap: 8px
+              user-select: none
+              color: rgb(29, 27, 23)
+              font-size: 14px
+              line-height: 20.58px
+              cursor: pointer
+              i.icon-md.popover-menu__item-check.popover-menu__item-check--hidden
+                display: block
+                box-sizing: border-box
+                flex-shrink: 0
+                user-select: none
+                color: rgb(99, 97, 91)
+                font-style: italic
+                visibility: hidden
+              span.health-person-chip__dot
+                display: block
+                box-sizing: border-box
+                border-top-left-radius: 9999px
+                border-top-right-radius: 9999px
+                border-bottom-right-radius: 9999px
+                border-bottom-left-radius: 9999px
+                background-color: rgb(124, 58, 237)
+                flex-shrink: 0
+                user-select: none
+              span
+                display: block
+                box-sizing: border-box
+                user-select: none
+            button.popover-menu__item
+              display: flex
+              min-height: 40px
+              padding-top: 8px
+              padding-right: 12px
+              padding-bottom: 8px
+              padding-left: 12px
+              border-top-width: 0px
+              border-right-width: 0px
+              border-bottom-width: 0px
+              border-left-width: 0px
+              border-top-style: none
+              border-right-style: none
+              border-bottom-style: none
+              border-left-style: none
+              border-top-left-radius: 14px
+              border-top-right-radius: 14px
+              border-bottom-right-radius: 14px
+              border-bottom-left-radius: 14px
+              background-color: rgba(0, 0, 0, 0)
+              align-items: center
+              row-gap: 8px
+              column-gap: 8px
+              user-select: none
+              color: rgb(29, 27, 23)
+              font-size: 14px
+              line-height: 20.58px
+              cursor: pointer
+              i.icon-md.popover-menu__item-check.popover-menu__item-check--hidden
+                display: block
+                box-sizing: border-box
+                flex-shrink: 0
+                user-select: none
+                color: rgb(99, 97, 91)
+                font-style: italic
+                visibility: hidden
+              span.health-person-chip__dot
+                display: block
+                box-sizing: border-box
+                border-top-left-radius: 9999px
+                border-top-right-radius: 9999px
+                border-bottom-right-radius: 9999px
+                border-bottom-left-radius: 9999px
+                background-color: rgb(217, 119, 6)
+                flex-shrink: 0
+                user-select: none
+              span
+                display: block
+                box-sizing: border-box
+                user-select: none
+            button.popover-menu__item
+              display: flex
+              min-height: 40px
+              padding-top: 8px
+              padding-right: 12px
+              padding-bottom: 8px
+              padding-left: 12px
+              border-top-width: 0px
+              border-right-width: 0px
+              border-bottom-width: 0px
+              border-left-width: 0px
+              border-top-style: none
+              border-right-style: none
+              border-bottom-style: none
+              border-left-style: none
+              border-top-left-radius: 14px
+              border-top-right-radius: 14px
+              border-bottom-right-radius: 14px
+              border-bottom-left-radius: 14px
+              background-color: rgba(0, 0, 0, 0)
+              align-items: center
+              row-gap: 8px
+              column-gap: 8px
+              user-select: none
+              color: rgb(29, 27, 23)
+              font-size: 14px
+              line-height: 20.58px
+              cursor: pointer
+              i.icon-md.popover-menu__item-check.popover-menu__item-check--hidden
+                display: block
+                box-sizing: border-box
+                flex-shrink: 0
+                user-select: none
+                color: rgb(99, 97, 91)
+                font-style: italic
+                visibility: hidden
+              span.health-person-chip__dot
+                display: block
+                box-sizing: border-box
+                border-top-left-radius: 9999px
+                border-top-right-radius: 9999px
+                border-bottom-right-radius: 9999px
+                border-bottom-left-radius: 9999px
+                background-color: rgb(5, 150, 105)
+                flex-shrink: 0
+                user-select: none
+              span
+                display: block
+                box-sizing: border-box
+                user-select: none
+            button.popover-menu__item
+              display: flex
+              min-height: 40px
+              padding-top: 8px
+              padding-right: 12px
+              padding-bottom: 8px
+              padding-left: 12px
+              border-top-width: 0px
+              border-right-width: 0px
+              border-bottom-width: 0px
+              border-left-width: 0px
+              border-top-style: none
+              border-right-style: none
+              border-bottom-style: none
+              border-left-style: none
+              border-top-left-radius: 14px
+              border-top-right-radius: 14px
+              border-bottom-right-radius: 14px
+              border-bottom-left-radius: 14px
+              background-color: rgba(0, 0, 0, 0)
+              align-items: center
+              row-gap: 8px
+              column-gap: 8px
+              user-select: none
+              color: rgb(29, 27, 23)
+              font-size: 14px
+              line-height: 20.58px
+              cursor: pointer
+              i.icon-md.popover-menu__item-check.popover-menu__item-check--hidden
+                display: block
+                box-sizing: border-box
+                flex-shrink: 0
+                user-select: none
+                color: rgb(99, 97, 91)
+                font-style: italic
+                visibility: hidden
+              span.health-person-chip__dot
+                display: block
+                box-sizing: border-box
+                border-top-left-radius: 9999px
+                border-top-right-radius: 9999px
+                border-bottom-right-radius: 9999px
+                border-bottom-left-radius: 9999px
+                background-color: rgb(8, 145, 178)
+                flex-shrink: 0
+                user-select: none
+              span
+                display: block
+                box-sizing: border-box
+                user-select: none
+            button.popover-menu__item
+              display: flex
+              min-height: 40px
+              padding-top: 8px
+              padding-right: 12px
+              padding-bottom: 8px
+              padding-left: 12px
+              border-top-width: 0px
+              border-right-width: 0px
+              border-bottom-width: 0px
+              border-left-width: 0px
+              border-top-style: none
+              border-right-style: none
+              border-bottom-style: none
+              border-left-style: none
+              border-top-left-radius: 14px
+              border-top-right-radius: 14px
+              border-bottom-right-radius: 14px
+              border-bottom-left-radius: 14px
+              background-color: rgba(0, 0, 0, 0)
+              align-items: center
+              row-gap: 8px
+              column-gap: 8px
+              user-select: none
+              color: rgb(29, 27, 23)
+              font-size: 14px
+              line-height: 20.58px
+              cursor: pointer
+              i.icon-md.popover-menu__item-check.popover-menu__item-check--hidden
+                display: block
+                box-sizing: border-box
+                flex-shrink: 0
+                user-select: none
+                color: rgb(99, 97, 91)
+                font-style: italic
+                visibility: hidden
+              span.health-person-chip__dot
+                display: block
+                box-sizing: border-box
+                border-top-left-radius: 9999px
+                border-top-right-radius: 9999px
+                border-bottom-right-radius: 9999px
+                border-bottom-left-radius: 9999px
+                background-color: rgb(220, 38, 38)
+                flex-shrink: 0
+                user-select: none
+              span
+                display: block
+                box-sizing: border-box
+                user-select: none
+            div.popover-menu__separator
+              box-sizing: border-box
+              margin-top: 4px
+              margin-right: 8px
+              margin-bottom: 4px
+              margin-left: 8px
+              background-color: rgb(228, 224, 215)
+              user-select: none
+            a.health-person-switcher__who.popover-menu__item
+              display: flex
+              box-sizing: border-box
+              min-height: 40px
+              padding-top: 8px
+              padding-right: 12px
+              padding-bottom: 8px
+              padding-left: 12px
+              border-top-left-radius: 14px
+              border-top-right-radius: 14px
+              border-bottom-right-radius: 14px
+              border-bottom-left-radius: 14px
+              align-items: center
+              row-gap: 8px
+              column-gap: 8px
+              user-select: none
+              color: rgb(29, 27, 23)
+              font-size: 14px
+              line-height: 20.58px
+              cursor: pointer
+              i.icon-md
+                display: block
+                box-sizing: border-box
+                flex-shrink: 0
+                user-select: none
+                color: rgb(99, 97, 91)
+                font-style: italic
+              span
+                display: block
+                box-sizing: border-box
+                user-select: none
+      div.page-toolbar__actions
+        display: flex
+        box-sizing: border-box
+        min-width: auto
+        min-height: 44px
+        flex-shrink: 0
+        justify-content: flex-start
+        align-items: center
+        row-gap: 8px
+        column-gap: 8px
+        user-select: none
+        span#health-tools.health-toolbar__tools
+          display: flex
+          box-sizing: border-box
+          min-width: auto
+          min-height: auto
+          margin-right: auto
+          align-items: center
+          user-select: none
+          button.btn.btn--icon.btn--secondary.page-tools-btn.page-tools-btn--direct
+            display: flex
+            min-width: 40px
+            min-height: 40px
+            padding-top: 8px
+            padding-right: 8px
+            padding-bottom: 8px
+            padding-left: 8px
+            border-top-width: 1px
+            border-right-width: 1px
+            border-bottom-width: 1px
+            border-left-width: 1px
+            border-top-style: solid
+            border-right-style: solid
+            border-bottom-style: solid
+            border-left-style: solid
+            border-top-color: rgb(228, 224, 215)
+            border-right-color: rgb(228, 224, 215)
+            border-bottom-color: rgb(228, 224, 215)
+            border-left-color: rgb(228, 224, 215)
+            border-top-left-radius: 9999px
+            border-top-right-radius: 9999px
+            border-bottom-right-radius: 9999px
+            border-bottom-left-radius: 9999px
+            background-color: rgba(0, 0, 0, 0)
+            justify-content: center
+            align-items: center
+            row-gap: 8px
+            column-gap: 8px
+            user-select: none
+            color: rgb(108, 58, 237)
+            font-size: 14px
+            font-weight: 500
+            line-height: 20.58px
+            text-align: center
+            white-space: nowrap
+            cursor: pointer
+            i.icon-md
+              display: block
+              box-sizing: border-box
+              min-width: auto
+              min-height: auto
+              flex-shrink: 0
+              pointer-events: none
+              user-select: none
+              font-style: italic
+    div.health-split.split-view
+      display: grid
+      box-sizing: border-box
+      max-width: 1344px
+      margin-right: auto
+      margin-left: auto
+      flex-direction: column
+      flex-grow: 1
+      column-gap: 24px
+      div.health-browse.page-scrollport.split-view__list
+        display: flex
+        position: relative
+        box-sizing: border-box
+        padding-top: 16px
+        overflow-x: auto
+        overflow-y: auto
+        flex-direction: column
+        flex-grow: 1
+        row-gap: 16px
+        column-gap: 16px
+        section.health-priority-region
+          display: none
+          box-sizing: border-box
+          h2#health-priority-title.sr-only
+            position: absolute
+            box-sizing: border-box
+            margin-top: -1px
+            margin-right: -1px
+            margin-bottom: -1px
+            margin-left: -1px
+            overflow-x: hidden
+            overflow-y: hidden
+            font-size: 24px
+            font-weight: 600
+            line-height: 29.04px
+            white-space: nowrap
+          div.health-priority
+            display: flex
+            box-sizing: border-box
+            padding-right: max(32px, 50% - 640px)
+            padding-left: max(32px, 50% - 640px)
+            flex-direction: column
+            row-gap: 12px
+            column-gap: 12px
+          div.health-priority-skeleton
+            display: none
+            box-sizing: border-box
+            padding-right: max(32px, 50% - 640px)
+            padding-left: max(32px, 50% - 640px)
+            flex-direction: column
+            row-gap: 12px
+            column-gap: 12px
+            div.health-priority-skeleton__card.health-priority-skeleton__card--due.skeleton-card
+              display: flex
+              box-sizing: border-box
+              min-height: 232px
+              padding-top: 16px
+              padding-right: 16px
+              padding-bottom: 16px
+              padding-left: 16px
+              border-top-left-radius: 16px
+              border-top-right-radius: 16px
+              border-bottom-right-radius: 16px
+              border-bottom-left-radius: 16px
+              background-color: rgb(255, 255, 255)
+              box-shadow: rgba(0, 0, 0, 0.04) 0px 1px 2px 0px, rgba(0, 0, 0, 0.04) 0px 2px 6px 0px
+              flex-direction: column
+              row-gap: 12px
+              column-gap: 12px
+              div.skeleton.skeleton-line.skeleton-line--title
+                position: relative
+                box-sizing: border-box
+                border-top-left-radius: 4px
+                border-top-right-radius: 4px
+                border-bottom-right-radius: 4px
+                border-bottom-left-radius: 4px
+                background-color: rgb(237, 234, 227)
+                overflow-x: hidden
+                overflow-y: hidden
+                ::after content: ""
+                  display: none
+                  position: absolute
+                  box-sizing: border-box
+                  background-image: linear-gradient(105deg, rgba(0, 0, 0, 0) 30%, color(srgb 1 1 1 / 0.970196) 50%, rgba(0, 0, 0, 0) 70%)
+              div.skeleton.skeleton-line.skeleton-line--medium
+                position: relative
+                box-sizing: border-box
+                border-top-left-radius: 4px
+                border-top-right-radius: 4px
+                border-bottom-right-radius: 4px
+                border-bottom-left-radius: 4px
+                background-color: rgb(237, 234, 227)
+                overflow-x: hidden
+                overflow-y: hidden
+                ::after content: ""
+                  display: none
+                  position: absolute
+                  box-sizing: border-box
+                  background-image: linear-gradient(105deg, rgba(0, 0, 0, 0) 30%, color(srgb 1 1 1 / 0.970196) 50%, rgba(0, 0, 0, 0) 70%)
+              div.skeleton.skeleton-line.skeleton-line--full
+                position: relative
+                box-sizing: border-box
+                border-top-left-radius: 4px
+                border-top-right-radius: 4px
+                border-bottom-right-radius: 4px
+                border-bottom-left-radius: 4px
+                background-color: rgb(237, 234, 227)
+                overflow-x: hidden
+                overflow-y: hidden
+                ::after content: ""
+                  display: none
+                  position: absolute
+                  box-sizing: border-box
+                  background-image: linear-gradient(105deg, rgba(0, 0, 0, 0) 30%, color(srgb 1 1 1 / 0.970196) 50%, rgba(0, 0, 0, 0) 70%)
+        nav.health-areas
+          display: flex
+          box-sizing: border-box
+          min-width: auto
+          min-height: auto
+          padding-right: max(32px, 50% - 640px)
+          padding-left: max(32px, 50% - 640px)
+          flex-direction: column
+          row-gap: 8px
+          column-gap: 8px
+          user-select: none
+          ul.health-areas__group.health-areas__overview.row-divided
+            box-sizing: border-box
+            min-width: auto
+            min-height: auto
+            margin-top: 0px
+            margin-bottom: 0px
+            padding-left: 0px
+            border-top-left-radius: 16px
+            border-top-right-radius: 16px
+            border-bottom-right-radius: 16px
+            border-bottom-left-radius: 16px
+            background-color: rgb(255, 255, 255)
+            box-shadow: rgba(0, 0, 0, 0.04) 0px 1px 2px 0px, rgba(0, 0, 0, 0.04) 0px 2px 6px 0px
+            overflow-x: hidden
+            overflow-y: hidden
+            user-select: none
+            list-style-type: none
+            li
+              box-sizing: border-box
+              user-select: none
+              a.health-area-row.list-row
+                display: flex
+                position: relative
+                box-sizing: border-box
+                isolation: isolate
+                min-height: 48px
+                padding-top: 8px
+                padding-right: 12px
+                padding-bottom: 8px
+                padding-left: 12px
+                align-items: center
+                row-gap: 12px
+                column-gap: 12px
+                user-select: none
+                cursor: pointer
+                span.health-area-row__icon
+                  display: grid
+                  box-sizing: border-box
+                  min-width: auto
+                  min-height: auto
+                  flex-shrink: 0
+                  align-items: center
+                  justify-items: center
+                  user-select: none
+                  color: rgb(158, 30, 136)
+                  i
+                    display: block
+                    box-sizing: border-box
+                    min-width: auto
+                    min-height: auto
+                    user-select: none
+                    font-style: italic
+                span.health-area-row__main.list-row__main
+                  display: flex
+                  box-sizing: border-box
+                  min-height: 44.6256px
+                  flex-direction: column
+                  flex-grow: 1
+                  justify-content: center
+                  align-content: center
+                  row-gap: 2px
+                  column-gap: 2px
+                  user-select: none
+                  span.health-area-row__name.list-row__name
+                    display: flow-root
+                    box-sizing: border-box
+                    min-height: auto
+                    overflow-x: hidden
+                    overflow-y: hidden
+                    flex-shrink: 0
+                    user-select: none
+                    font-weight: 500
+                    overflow-wrap: anywhere
+                    hyphens: auto
+                  span.health-area-row__status.list-row__meta
+                    display: none
+                    box-sizing: border-box
+                    overflow-x: hidden
+                    overflow-y: hidden
+                    text-overflow: ellipsis
+                    user-select: none
+                    color: rgb(99, 97, 91)
+                    font-size: 13px
+                    line-height: 19.11px
+                    white-space: nowrap
+                    overflow-wrap: break-word
+                i.health-area-row__chevron
+                  display: none
+                  box-sizing: border-box
+                  flex-shrink: 0
+                  user-select: none
+                  color: rgb(107, 103, 95)
+                  font-style: italic
+          h2#health-areas-title.health-areas__title.u-section-title
+            box-sizing: border-box
+            min-width: auto
+            min-height: auto
+            margin-top: 8px
+            margin-bottom: 0px
+            user-select: none
+            font-size: 20px
+            font-weight: 600
+            line-height: 26px
+          ul.health-areas__group.health-areas__list.row-divided
+            box-sizing: border-box
+            min-width: auto
+            min-height: auto
+            margin-top: 0px
+            margin-bottom: 0px
+            padding-left: 0px
+            border-top-left-radius: 16px
+            border-top-right-radius: 16px
+            border-bottom-right-radius: 16px
+            border-bottom-left-radius: 16px
+            background-color: rgb(255, 255, 255)
+            box-shadow: rgba(0, 0, 0, 0.04) 0px 1px 2px 0px, rgba(0, 0, 0, 0.04) 0px 2px 6px 0px
+            overflow-x: hidden
+            overflow-y: hidden
+            user-select: none
+            list-style-type: none
+            li
+              box-sizing: border-box
+              user-select: none
+              a.health-area-row.list-row
+                display: flex
+                position: relative
+                box-sizing: border-box
+                isolation: isolate
+                min-height: 48px
+                padding-top: 8px
+                padding-right: 12px
+                padding-bottom: 8px
+                padding-left: 12px
+                align-items: center
+                row-gap: 12px
+                column-gap: 12px
+                user-select: none
+                cursor: pointer
+                span.health-area-row__icon
+                  display: grid
+                  box-sizing: border-box
+                  min-width: auto
+                  min-height: auto
+                  flex-shrink: 0
+                  align-items: center
+                  justify-items: center
+                  user-select: none
+                  color: rgb(158, 30, 136)
+                  i
+                    display: block
+                    box-sizing: border-box
+                    min-width: auto
+                    min-height: auto
+                    user-select: none
+                    font-style: italic
+                span.health-area-row__main.list-row__main
+                  display: flex
+                  box-sizing: border-box
+                  min-height: 44.6256px
+                  flex-direction: column
+                  flex-grow: 1
+                  justify-content: center
+                  align-content: center
+                  row-gap: 2px
+                  column-gap: 2px
+                  user-select: none
+                  span.health-area-row__name.list-row__name
+                    display: flow-root
+                    box-sizing: border-box
+                    min-height: auto
+                    overflow-x: hidden
+                    overflow-y: hidden
+                    flex-shrink: 0
+                    user-select: none
+                    font-weight: 500
+                    overflow-wrap: anywhere
+                    hyphens: auto
+                  span.health-area-row__status.list-row__meta
+                    display: block
+                    box-sizing: border-box
+                    min-height: auto
+                    overflow-x: hidden
+                    overflow-y: hidden
+                    text-overflow: ellipsis
+                    user-select: none
+                    color: rgb(99, 97, 91)
+                    font-size: 13px
+                    line-height: 19.11px
+                    white-space: nowrap
+                    overflow-wrap: break-word
+                i.health-area-row__chevron
+                  display: none
+                  box-sizing: border-box
+                  flex-shrink: 0
+                  user-select: none
+                  color: rgb(107, 103, 95)
+                  font-style: italic
+            li
+              box-sizing: border-box
+              border-top-width: 1px
+              border-top-style: solid
+              border-top-color: rgb(237, 234, 227)
+              user-select: none
+              a.health-area-row.list-row
+                display: flex
+                position: relative
+                box-sizing: border-box
+                isolation: isolate
+                min-height: 48px
+                padding-top: 8px
+                padding-right: 12px
+                padding-bottom: 8px
+                padding-left: 12px
+                align-items: center
+                row-gap: 12px
+                column-gap: 12px
+                user-select: none
+                cursor: pointer
+                span.health-area-row__icon
+                  display: grid
+                  box-sizing: border-box
+                  min-width: auto
+                  min-height: auto
+                  flex-shrink: 0
+                  align-items: center
+                  justify-items: center
+                  user-select: none
+                  color: rgb(158, 30, 136)
+                  i
+                    display: block
+                    box-sizing: border-box
+                    min-width: auto
+                    min-height: auto
+                    user-select: none
+                    font-style: italic
+                span.health-area-row__main.list-row__main
+                  display: flex
+                  box-sizing: border-box
+                  min-height: 44.6256px
+                  flex-direction: column
+                  flex-grow: 1
+                  justify-content: center
+                  align-content: center
+                  row-gap: 2px
+                  column-gap: 2px
+                  user-select: none
+                  span.health-area-row__name.list-row__name
+                    display: flow-root
+                    box-sizing: border-box
+                    min-height: auto
+                    overflow-x: hidden
+                    overflow-y: hidden
+                    flex-shrink: 0
+                    user-select: none
+                    font-weight: 500
+                    overflow-wrap: anywhere
+                    hyphens: auto
+                  span.health-area-row__status.list-row__meta
+                    display: block
+                    box-sizing: border-box
+                    min-height: auto
+                    overflow-x: hidden
+                    overflow-y: hidden
+                    text-overflow: ellipsis
+                    user-select: none
+                    color: rgb(99, 97, 91)
+                    font-size: 13px
+                    line-height: 19.11px
+                    white-space: nowrap
+                    overflow-wrap: break-word
+                i.health-area-row__chevron
+                  display: none
+                  box-sizing: border-box
+                  flex-shrink: 0
+                  user-select: none
+                  color: rgb(107, 103, 95)
+                  font-style: italic
+            li
+              box-sizing: border-box
+              border-top-width: 1px
+              border-top-style: solid
+              border-top-color: rgb(237, 234, 227)
+              user-select: none
+              a.health-area-row.is-selected.list-row
+                display: flex
+                position: relative
+                box-sizing: border-box
+                isolation: isolate
+                min-height: 48px
+                padding-top: 8px
+                padding-right: 12px
+                padding-bottom: 8px
+                padding-left: 12px
+                background-color: color(srgb 0.954353 0.894118 0.944)
+                align-items: center
+                row-gap: 12px
+                column-gap: 12px
+                user-select: none
+                cursor: pointer
+                span.health-area-row__icon
+                  display: grid
+                  box-sizing: border-box
+                  min-width: auto
+                  min-height: auto
+                  flex-shrink: 0
+                  align-items: center
+                  justify-items: center
+                  user-select: none
+                  color: rgb(158, 30, 136)
+                  i
+                    display: block
+                    box-sizing: border-box
+                    min-width: auto
+                    min-height: auto
+                    user-select: none
+                    font-style: italic
+                span.health-area-row__main.list-row__main
+                  display: flex
+                  box-sizing: border-box
+                  min-height: 44.6256px
+                  flex-direction: column
+                  flex-grow: 1
+                  justify-content: center
+                  align-content: center
+                  row-gap: 2px
+                  column-gap: 2px
+                  user-select: none
+                  span.health-area-row__name.list-row__name
+                    display: flow-root
+                    box-sizing: border-box
+                    min-height: auto
+                    overflow-x: hidden
+                    overflow-y: hidden
+                    flex-shrink: 0
+                    user-select: none
+                    font-weight: 500
+                    overflow-wrap: anywhere
+                    hyphens: auto
+                  span.health-area-row__status.list-row__meta
+                    display: block
+                    box-sizing: border-box
+                    min-height: auto
+                    overflow-x: hidden
+                    overflow-y: hidden
+                    text-overflow: ellipsis
+                    user-select: none
+                    color: rgb(99, 97, 91)
+                    font-size: 13px
+                    line-height: 19.11px
+                    white-space: nowrap
+                    overflow-wrap: break-word
+                i.health-area-row__chevron
+                  display: none
+                  box-sizing: border-box
+                  flex-shrink: 0
+                  user-select: none
+                  color: rgb(107, 103, 95)
+                  font-style: italic
+            li
+              box-sizing: border-box
+              border-top-width: 1px
+              border-top-style: solid
+              border-top-color: rgb(237, 234, 227)
+              user-select: none
+              a.health-area-row.list-row
+                display: flex
+                position: relative
+                box-sizing: border-box
+                isolation: isolate
+                min-height: 48px
+                padding-top: 8px
+                padding-right: 12px
+                padding-bottom: 8px
+                padding-left: 12px
+                align-items: center
+                row-gap: 12px
+                column-gap: 12px
+                user-select: none
+                cursor: pointer
+                span.health-area-row__icon
+                  display: grid
+                  box-sizing: border-box
+                  min-width: auto
+                  min-height: auto
+                  flex-shrink: 0
+                  align-items: center
+                  justify-items: center
+                  user-select: none
+                  color: rgb(158, 30, 136)
+                  i
+                    display: block
+                    box-sizing: border-box
+                    min-width: auto
+                    min-height: auto
+                    user-select: none
+                    font-style: italic
+                span.health-area-row__main.list-row__main
+                  display: flex
+                  box-sizing: border-box
+                  min-height: 44.6256px
+                  flex-direction: column
+                  flex-grow: 1
+                  justify-content: center
+                  align-content: center
+                  row-gap: 2px
+                  column-gap: 2px
+                  user-select: none
+                  span.health-area-row__name.list-row__name
+                    display: flow-root
+                    box-sizing: border-box
+                    min-height: auto
+                    overflow-x: hidden
+                    overflow-y: hidden
+                    flex-shrink: 0
+                    user-select: none
+                    font-weight: 500
+                    overflow-wrap: anywhere
+                    hyphens: auto
+                  span.health-area-row__status.list-row__meta
+                    display: block
+                    box-sizing: border-box
+                    min-height: auto
+                    overflow-x: hidden
+                    overflow-y: hidden
+                    text-overflow: ellipsis
+                    user-select: none
+                    color: rgb(99, 97, 91)
+                    font-size: 13px
+                    line-height: 19.11px
+                    white-space: nowrap
+                    overflow-wrap: break-word
+                i.health-area-row__chevron
+                  display: none
+                  box-sizing: border-box
+                  flex-shrink: 0
+                  user-select: none
+                  color: rgb(107, 103, 95)
+                  font-style: italic
+            li
+              box-sizing: border-box
+              border-top-width: 1px
+              border-top-style: solid
+              border-top-color: rgb(237, 234, 227)
+              user-select: none
+              a.health-area-row.list-row
+                display: flex
+                position: relative
+                box-sizing: border-box
+                isolation: isolate
+                min-height: 48px
+                padding-top: 8px
+                padding-right: 12px
+                padding-bottom: 8px
+                padding-left: 12px
+                align-items: center
+                row-gap: 12px
+                column-gap: 12px
+                user-select: none
+                cursor: pointer
+                span.health-area-row__icon
+                  display: grid
+                  box-sizing: border-box
+                  min-width: auto
+                  min-height: auto
+                  flex-shrink: 0
+                  align-items: center
+                  justify-items: center
+                  user-select: none
+                  color: rgb(158, 30, 136)
+                  i
+                    display: block
+                    box-sizing: border-box
+                    min-width: auto
+                    min-height: auto
+                    user-select: none
+                    font-style: italic
+                span.health-area-row__main.list-row__main
+                  display: flex
+                  box-sizing: border-box
+                  min-height: 44.6256px
+                  flex-direction: column
+                  flex-grow: 1
+                  justify-content: center
+                  align-content: center
+                  row-gap: 2px
+                  column-gap: 2px
+                  user-select: none
+                  span.health-area-row__name.list-row__name
+                    display: flow-root
+                    box-sizing: border-box
+                    min-height: auto
+                    overflow-x: hidden
+                    overflow-y: hidden
+                    flex-shrink: 0
+                    user-select: none
+                    font-weight: 500
+                    overflow-wrap: anywhere
+                    hyphens: auto
+                  span.health-area-row__status.list-row__meta
+                    display: block
+                    box-sizing: border-box
+                    min-height: auto
+                    overflow-x: hidden
+                    overflow-y: hidden
+                    text-overflow: ellipsis
+                    user-select: none
+                    color: rgb(99, 97, 91)
+                    font-size: 13px
+                    line-height: 19.11px
+                    white-space: nowrap
+                    overflow-wrap: break-word
+                i.health-area-row__chevron
+                  display: none
+                  box-sizing: border-box
+                  flex-shrink: 0
+                  user-select: none
+                  color: rgb(107, 103, 95)
+                  font-style: italic
+            li
+              box-sizing: border-box
+              border-top-width: 1px
+              border-top-style: solid
+              border-top-color: rgb(237, 234, 227)
+              user-select: none
+              a.health-area-row.list-row
+                display: flex
+                position: relative
+                box-sizing: border-box
+                isolation: isolate
+                min-height: 48px
+                padding-top: 8px
+                padding-right: 12px
+                padding-bottom: 8px
+                padding-left: 12px
+                align-items: center
+                row-gap: 12px
+                column-gap: 12px
+                user-select: none
+                cursor: pointer
+                span.health-area-row__icon
+                  display: grid
+                  box-sizing: border-box
+                  min-width: auto
+                  min-height: auto
+                  flex-shrink: 0
+                  align-items: center
+                  justify-items: center
+                  user-select: none
+                  color: rgb(158, 30, 136)
+                  i
+                    display: block
+                    box-sizing: border-box
+                    min-width: auto
+                    min-height: auto
+                    user-select: none
+                    font-style: italic
+                span.health-area-row__main.list-row__main
+                  display: flex
+                  box-sizing: border-box
+                  min-height: 44.6256px
+                  flex-direction: column
+                  flex-grow: 1
+                  justify-content: center
+                  align-content: center
+                  row-gap: 2px
+                  column-gap: 2px
+                  user-select: none
+                  span.health-area-row__name.list-row__name
+                    display: flow-root
+                    box-sizing: border-box
+                    min-height: auto
+                    overflow-x: hidden
+                    overflow-y: hidden
+                    flex-shrink: 0
+                    user-select: none
+                    font-weight: 500
+                    overflow-wrap: anywhere
+                    hyphens: auto
+                  span.health-area-row__status.list-row__meta
+                    display: block
+                    box-sizing: border-box
+                    min-height: auto
+                    overflow-x: hidden
+                    overflow-y: hidden
+                    text-overflow: ellipsis
+                    user-select: none
+                    color: rgb(99, 97, 91)
+                    font-size: 13px
+                    line-height: 19.11px
+                    white-space: nowrap
+                    overflow-wrap: break-word
+                i.health-area-row__chevron
+                  display: none
+                  box-sizing: border-box
+                  flex-shrink: 0
+                  user-select: none
+                  color: rgb(107, 103, 95)
+                  font-style: italic
+            li
+              box-sizing: border-box
+              border-top-width: 1px
+              border-top-style: solid
+              border-top-color: rgb(237, 234, 227)
+              user-select: none
+              a.health-area-row.list-row
+                display: flex
+                position: relative
+                box-sizing: border-box
+                isolation: isolate
+                min-height: 48px
+                padding-top: 8px
+                padding-right: 12px
+                padding-bottom: 8px
+                padding-left: 12px
+                align-items: center
+                row-gap: 12px
+                column-gap: 12px
+                user-select: none
+                cursor: pointer
+                span.health-area-row__icon
+                  display: grid
+                  box-sizing: border-box
+                  min-width: auto
+                  min-height: auto
+                  flex-shrink: 0
+                  align-items: center
+                  justify-items: center
+                  user-select: none
+                  color: rgb(158, 30, 136)
+                  i
+                    display: block
+                    box-sizing: border-box
+                    min-width: auto
+                    min-height: auto
+                    user-select: none
+                    font-style: italic
+                span.health-area-row__main.list-row__main
+                  display: flex
+                  box-sizing: border-box
+                  min-height: 44.6256px
+                  flex-direction: column
+                  flex-grow: 1
+                  justify-content: center
+                  align-content: center
+                  row-gap: 2px
+                  column-gap: 2px
+                  user-select: none
+                  span.health-area-row__name.list-row__name
+                    display: flow-root
+                    box-sizing: border-box
+                    min-height: auto
+                    overflow-x: hidden
+                    overflow-y: hidden
+                    flex-shrink: 0
+                    user-select: none
+                    font-weight: 500
+                    overflow-wrap: anywhere
+                    hyphens: auto
+                  span.health-area-row__status.list-row__meta
+                    display: block
+                    box-sizing: border-box
+                    min-height: auto
+                    overflow-x: hidden
+                    overflow-y: hidden
+                    text-overflow: ellipsis
+                    user-select: none
+                    color: rgb(99, 97, 91)
+                    font-size: 13px
+                    line-height: 19.11px
+                    white-space: nowrap
+                    overflow-wrap: break-word
+                i.health-area-row__chevron
+                  display: none
+                  box-sizing: border-box
+                  flex-shrink: 0
+                  user-select: none
+                  color: rgb(107, 103, 95)
+                  font-style: italic
+            li
+              box-sizing: border-box
+              border-top-width: 1px
+              border-top-style: solid
+              border-top-color: rgb(237, 234, 227)
+              user-select: none
+              a.health-area-row.list-row
+                display: flex
+                position: relative
+                box-sizing: border-box
+                isolation: isolate
+                min-height: 48px
+                padding-top: 8px
+                padding-right: 12px
+                padding-bottom: 8px
+                padding-left: 12px
+                align-items: center
+                row-gap: 12px
+                column-gap: 12px
+                user-select: none
+                cursor: pointer
+                span.health-area-row__icon
+                  display: grid
+                  box-sizing: border-box
+                  min-width: auto
+                  min-height: auto
+                  flex-shrink: 0
+                  align-items: center
+                  justify-items: center
+                  user-select: none
+                  color: rgb(158, 30, 136)
+                  i
+                    display: block
+                    box-sizing: border-box
+                    min-width: auto
+                    min-height: auto
+                    user-select: none
+                    font-style: italic
+                span.health-area-row__main.list-row__main
+                  display: flex
+                  box-sizing: border-box
+                  min-height: 44.6256px
+                  flex-direction: column
+                  flex-grow: 1
+                  justify-content: center
+                  align-content: center
+                  row-gap: 2px
+                  column-gap: 2px
+                  user-select: none
+                  span.health-area-row__name.list-row__name
+                    display: flow-root
+                    box-sizing: border-box
+                    min-height: auto
+                    overflow-x: hidden
+                    overflow-y: hidden
+                    flex-shrink: 0
+                    user-select: none
+                    font-weight: 500
+                    overflow-wrap: anywhere
+                    hyphens: auto
+                  span.health-area-row__status.list-row__meta
+                    display: block
+                    box-sizing: border-box
+                    min-height: auto
+                    overflow-x: hidden
+                    overflow-y: hidden
+                    text-overflow: ellipsis
+                    user-select: none
+                    color: rgb(99, 97, 91)
+                    font-size: 13px
+                    line-height: 19.11px
+                    white-space: nowrap
+                    overflow-wrap: break-word
+                i.health-area-row__chevron
+                  display: none
+                  box-sizing: border-box
+                  flex-shrink: 0
+                  user-select: none
+                  color: rgb(107, 103, 95)
+                  font-style: italic
+        div.health-stage
+          display: none
+          box-sizing: border-box
+      section#health-detail.split-view__detail
+        display: flex
+        box-sizing: border-box
+        min-width: auto
+        max-height: calc(100% - 16px)
+        margin-right: max(32px, 50% - 640px)
+        margin-bottom: 16px
+        overflow-x: auto
+        overflow-y: auto
+        flex-direction: column
+        align-self: start
+        div.split-view__empty
+          display: none
+          box-sizing: border-box
+          padding-top: 32px
+          padding-right: 24px
+          padding-bottom: 32px
+          padding-left: 24px
+          flex-grow: 1
+          justify-content: center
+          align-items: center
+          div.empty-state.split-view__empty-state
+            display: flex
+            box-sizing: border-box
+            padding-top: 48px
+            padding-right: 24px
+            padding-bottom: 48px
+            padding-left: 24px
+            flex-direction: column
+            flex-shrink: 0
+            justify-content: center
+            align-items: center
+            row-gap: 12px
+            column-gap: 12px
+            text-align: center
+            i.empty-state__icon
+              display: block
+              box-sizing: border-box
+              padding-top: 16px
+              padding-right: 16px
+              padding-bottom: 16px
+              padding-left: 16px
+              border-top-left-radius: 9999px
+              border-top-right-radius: 9999px
+              border-bottom-right-radius: 9999px
+              border-bottom-left-radius: 9999px
+              background-color: color(srgb 0.619608 0.117647 0.533333 / 0.16)
+              color: color(srgb 0.715686 0.452941 0.635294)
+              font-style: italic
+            h2.empty-state__title
+              box-sizing: border-box
+              margin-top: 0px
+              margin-bottom: 0px
+              font-weight: 600
+              line-height: 19.36px
+        div.split-view__detail-body
+          display: flex
+          box-sizing: border-box
+          min-width: auto
+          flex-direction: column
+          flex-shrink: 0
+          header.health-detail-head.split-view__detail-head
+            display: flex
+            box-sizing: border-box
+            z-index: 1
+            min-width: auto
+            margin-top: 16px
+            align-items: center
+            row-gap: 12px
+            column-gap: 12px
+            span.health-area-row__icon.health-detail-head__seal
+              display: grid
+              box-sizing: border-box
+              min-width: auto
+              min-height: auto
+              flex-shrink: 0
+              align-items: center
+              justify-items: center
+              color: rgb(158, 30, 136)
+              i
+                display: block
+                box-sizing: border-box
+                min-width: auto
+                min-height: auto
+                font-style: italic
+            p.health-detail-head__title.split-view__detail-title
+              box-sizing: border-box
+              min-height: auto
+              margin-top: 0px
+              margin-bottom: 0px
+              flex-grow: 1
+              font-size: 22px
+              font-weight: 600
+              line-height: 26.62px
+              letter-spacing: -0.33px
+              overflow-wrap: anywhere
+          div.health-panels
+            display: flex
+            box-sizing: border-box
+            isolation: isolate
+            min-height: auto
+            padding-top: 16px
+            padding-bottom: 24px
+            flex-direction: column
+            section.health-panel
+              display: none
+              box-sizing: border-box
+              flex-direction: column
+              row-gap: 16px
+              column-gap: 16px
+              h2#health-panel-title-overview.health-panel__title.sr-only
+                position: absolute
+                box-sizing: border-box
+                margin-top: -1px
+                margin-right: -1px
+                margin-bottom: -1px
+                margin-left: -1px
+                overflow-x: hidden
+                overflow-y: hidden
+                font-size: 24px
+                font-weight: 600
+                line-height: 29.04px
+                white-space: nowrap
+              div.health-overview
+                display: flex
+                box-sizing: border-box
+                flex-direction: column
+                row-gap: 16px
+                column-gap: 16px
+                div.health-person-switcher
+                  display: flex
+                  box-sizing: border-box
+                  button.health-person-switcher__trigger.popover-menu__trigger
+                    display: flex
+                    min-height: 44px
+                    padding-top: 8px
+                    padding-right: 12px
+                    padding-bottom: 8px
+                    padding-left: 12px
+                    border-top-width: 1px
+                    border-right-width: 1px
+                    border-bottom-width: 1px
+                    border-left-width: 1px
+                    border-top-style: solid
+                    border-right-style: solid
+                    border-bottom-style: solid
+                    border-left-style: solid
+                    border-top-color: rgb(228, 224, 215)
+                    border-right-color: rgb(228, 224, 215)
+                    border-bottom-color: rgb(228, 224, 215)
+                    border-left-color: rgb(228, 224, 215)
+                    border-top-left-radius: 9999px
+                    border-top-right-radius: 9999px
+                    border-bottom-right-radius: 9999px
+                    border-bottom-left-radius: 9999px
+                    background-color: rgb(255, 255, 255)
+                    align-items: center
+                    row-gap: 8px
+                    column-gap: 8px
+                    font-size: 14px
+                    font-weight: 500
+                    line-height: 20.58px
+                    text-align: center
+                    cursor: pointer
+                    span.health-person-chip__dot
+                      display: block
+                      box-sizing: border-box
+                      border-top-left-radius: 9999px
+                      border-top-right-radius: 9999px
+                      border-bottom-right-radius: 9999px
+                      border-bottom-left-radius: 9999px
+                      background-color: rgb(219, 39, 119)
+                      flex-shrink: 0
+                      color: rgb(255, 255, 255)
+                      span.health-person-chip__initials
+                        display: none
+                        box-sizing: border-box
+                        font-size: 12px
+                        font-weight: 700
+                        line-height: 12px
+                    span.health-person-switcher__name
+                      display: block
+                      box-sizing: border-box
+                    i.health-person-switcher__chevron.icon-sm
+                      display: block
+                      box-sizing: border-box
+                      flex-shrink: 0
+                      pointer-events: none
+                      color: rgb(107, 103, 95)
+                      font-style: italic
+                  div#health-person-menu-overview.popover-menu
+                    display: none
+                    position: fixed
+                    box-sizing: border-box
+                    z-index: 50
+                    min-width: 200px
+                    padding-top: 4px
+                    padding-right: 4px
+                    padding-bottom: 4px
+                    padding-left: 4px
+                    border-top-width: 1px
+                    border-right-width: 1px
+                    border-bottom-width: 1px
+                    border-left-width: 1px
+                    border-top-style: solid
+                    border-right-style: solid
+                    border-bottom-style: solid
+                    border-left-style: solid
+                    border-top-color: rgb(228, 224, 215)
+                    border-right-color: rgb(228, 224, 215)
+                    border-bottom-color: rgb(228, 224, 215)
+                    border-left-color: rgb(228, 224, 215)
+                    border-top-left-radius: 18px
+                    border-top-right-radius: 18px
+                    border-bottom-right-radius: 18px
+                    border-bottom-left-radius: 18px
+                    background-color: rgb(255, 255, 255)
+                    box-shadow: rgba(0, 0, 0, 0.08) 0px 2px 10px 0px, rgba(0, 0, 0, 0.04) 0px 1px 2px 0px
+                    opacity: 0
+                    overflow-x: auto
+                    overflow-y: auto
+                    flex-direction: column
+                    align-items: stretch
+                    row-gap: 2px
+                    column-gap: 2px
+                    pointer-events: none
+                    color: rgb(0, 0, 0)
+                    button.popover-menu__item
+                      display: flex
+                      min-height: 40px
+                      padding-top: 8px
+                      padding-right: 12px
+                      padding-bottom: 8px
+                      padding-left: 12px
+                      border-top-width: 0px
+                      border-right-width: 0px
+                      border-bottom-width: 0px
+                      border-left-width: 0px
+                      border-top-style: none
+                      border-right-style: none
+                      border-bottom-style: none
+                      border-left-style: none
+                      border-top-left-radius: 14px
+                      border-top-right-radius: 14px
+                      border-bottom-right-radius: 14px
+                      border-bottom-left-radius: 14px
+                      background-color: rgba(0, 0, 0, 0)
+                      align-items: center
+                      row-gap: 8px
+                      column-gap: 8px
+                      color: rgb(29, 27, 23)
+                      font-size: 14px
+                      line-height: 20.58px
+                      cursor: pointer
+                      i.icon-md.popover-menu__item-check
+                        display: block
+                        box-sizing: border-box
+                        flex-shrink: 0
+                        color: rgb(99, 97, 91)
+                        font-style: italic
+                      span.health-person-chip__dot
+                        display: block
+                        box-sizing: border-box
+                        border-top-left-radius: 9999px
+                        border-top-right-radius: 9999px
+                        border-bottom-right-radius: 9999px
+                        border-bottom-left-radius: 9999px
+                        background-color: rgb(219, 39, 119)
+                        flex-shrink: 0
+                      span
+                        display: block
+                        box-sizing: border-box
+                    button.popover-menu__item
+                      display: flex
+                      min-height: 40px
+                      padding-top: 8px
+                      padding-right: 12px
+                      padding-bottom: 8px
+                      padding-left: 12px
+                      border-top-width: 0px
+                      border-right-width: 0px
+                      border-bottom-width: 0px
+                      border-left-width: 0px
+                      border-top-style: none
+                      border-right-style: none
+                      border-bottom-style: none
+                      border-left-style: none
+                      border-top-left-radius: 14px
+                      border-top-right-radius: 14px
+                      border-bottom-right-radius: 14px
+                      border-bottom-left-radius: 14px
+                      background-color: rgba(0, 0, 0, 0)
+                      align-items: center
+                      row-gap: 8px
+                      column-gap: 8px
+                      color: rgb(29, 27, 23)
+                      font-size: 14px
+                      line-height: 20.58px
+                      cursor: pointer
+                      i.icon-md.popover-menu__item-check.popover-menu__item-check--hidden
+                        display: block
+                        box-sizing: border-box
+                        flex-shrink: 0
+                        color: rgb(99, 97, 91)
+                        font-style: italic
+                        visibility: hidden
+                      span.health-person-chip__dot
+                        display: block
+                        box-sizing: border-box
+                        border-top-left-radius: 9999px
+                        border-top-right-radius: 9999px
+                        border-bottom-right-radius: 9999px
+                        border-bottom-left-radius: 9999px
+                        background-color: rgb(124, 58, 237)
+                        flex-shrink: 0
+                      span
+                        display: block
+                        box-sizing: border-box
+                    button.popover-menu__item
+                      display: flex
+                      min-height: 40px
+                      padding-top: 8px
+                      padding-right: 12px
+                      padding-bottom: 8px
+                      padding-left: 12px
+                      border-top-width: 0px
+                      border-right-width: 0px
+                      border-bottom-width: 0px
+                      border-left-width: 0px
+                      border-top-style: none
+                      border-right-style: none
+                      border-bottom-style: none
+                      border-left-style: none
+                      border-top-left-radius: 14px
+                      border-top-right-radius: 14px
+                      border-bottom-right-radius: 14px
+                      border-bottom-left-radius: 14px
+                      background-color: rgba(0, 0, 0, 0)
+                      align-items: center
+                      row-gap: 8px
+                      column-gap: 8px
+                      color: rgb(29, 27, 23)
+                      font-size: 14px
+                      line-height: 20.58px
+                      cursor: pointer
+                      i.icon-md.popover-menu__item-check.popover-menu__item-check--hidden
+                        display: block
+                        box-sizing: border-box
+                        flex-shrink: 0
+                        color: rgb(99, 97, 91)
+                        font-style: italic
+                        visibility: hidden
+                      span.health-person-chip__dot
+                        display: block
+                        box-sizing: border-box
+                        border-top-left-radius: 9999px
+                        border-top-right-radius: 9999px
+                        border-bottom-right-radius: 9999px
+                        border-bottom-left-radius: 9999px
+                        background-color: rgb(217, 119, 6)
+                        flex-shrink: 0
+                      span
+                        display: block
+                        box-sizing: border-box
+                    button.popover-menu__item
+                      display: flex
+                      min-height: 40px
+                      padding-top: 8px
+                      padding-right: 12px
+                      padding-bottom: 8px
+                      padding-left: 12px
+                      border-top-width: 0px
+                      border-right-width: 0px
+                      border-bottom-width: 0px
+                      border-left-width: 0px
+                      border-top-style: none
+                      border-right-style: none
+                      border-bottom-style: none
+                      border-left-style: none
+                      border-top-left-radius: 14px
+                      border-top-right-radius: 14px
+                      border-bottom-right-radius: 14px
+                      border-bottom-left-radius: 14px
+                      background-color: rgba(0, 0, 0, 0)
+                      align-items: center
+                      row-gap: 8px
+                      column-gap: 8px
+                      color: rgb(29, 27, 23)
+                      font-size: 14px
+                      line-height: 20.58px
+                      cursor: pointer
+                      i.icon-md.popover-menu__item-check.popover-menu__item-check--hidden
+                        display: block
+                        box-sizing: border-box
+                        flex-shrink: 0
+                        color: rgb(99, 97, 91)
+                        font-style: italic
+                        visibility: hidden
+                      span.health-person-chip__dot
+                        display: block
+                        box-sizing: border-box
+                        border-top-left-radius: 9999px
+                        border-top-right-radius: 9999px
+                        border-bottom-right-radius: 9999px
+                        border-bottom-left-radius: 9999px
+                        background-color: rgb(5, 150, 105)
+                        flex-shrink: 0
+                      span
+                        display: block
+                        box-sizing: border-box
+                    button.popover-menu__item
+                      display: flex
+                      min-height: 40px
+                      padding-top: 8px
+                      padding-right: 12px
+                      padding-bottom: 8px
+                      padding-left: 12px
+                      border-top-width: 0px
+                      border-right-width: 0px
+                      border-bottom-width: 0px
+                      border-left-width: 0px
+                      border-top-style: none
+                      border-right-style: none
+                      border-bottom-style: none
+                      border-left-style: none
+                      border-top-left-radius: 14px
+                      border-top-right-radius: 14px
+                      border-bottom-right-radius: 14px
+                      border-bottom-left-radius: 14px
+                      background-color: rgba(0, 0, 0, 0)
+                      align-items: center
+                      row-gap: 8px
+                      column-gap: 8px
+                      color: rgb(29, 27, 23)
+                      font-size: 14px
+                      line-height: 20.58px
+                      cursor: pointer
+                      i.icon-md.popover-menu__item-check.popover-menu__item-check--hidden
+                        display: block
+                        box-sizing: border-box
+                        flex-shrink: 0
+                        color: rgb(99, 97, 91)
+                        font-style: italic
+                        visibility: hidden
+                      span.health-person-chip__dot
+                        display: block
+                        box-sizing: border-box
+                        border-top-left-radius: 9999px
+                        border-top-right-radius: 9999px
+                        border-bottom-right-radius: 9999px
+                        border-bottom-left-radius: 9999px
+                        background-color: rgb(8, 145, 178)
+                        flex-shrink: 0
+                      span
+                        display: block
+                        box-sizing: border-box
+                    button.popover-menu__item
+                      display: flex
+                      min-height: 40px
+                      padding-top: 8px
+                      padding-right: 12px
+                      padding-bottom: 8px
+                      padding-left: 12px
+                      border-top-width: 0px
+                      border-right-width: 0px
+                      border-bottom-width: 0px
+                      border-left-width: 0px
+                      border-top-style: none
+                      border-right-style: none
+                      border-bottom-style: none
+                      border-left-style: none
+                      border-top-left-radius: 14px
+                      border-top-right-radius: 14px
+                      border-bottom-right-radius: 14px
+                      border-bottom-left-radius: 14px
+                      background-color: rgba(0, 0, 0, 0)
+                      align-items: center
+                      row-gap: 8px
+                      column-gap: 8px
+                      color: rgb(29, 27, 23)
+                      font-size: 14px
+                      line-height: 20.58px
+                      cursor: pointer
+                      i.icon-md.popover-menu__item-check.popover-menu__item-check--hidden
+                        display: block
+                        box-sizing: border-box
+                        flex-shrink: 0
+                        color: rgb(99, 97, 91)
+                        font-style: italic
+                        visibility: hidden
+                      span.health-person-chip__dot
+                        display: block
+                        box-sizing: border-box
+                        border-top-left-radius: 9999px
+                        border-top-right-radius: 9999px
+                        border-bottom-right-radius: 9999px
+                        border-bottom-left-radius: 9999px
+                        background-color: rgb(220, 38, 38)
+                        flex-shrink: 0
+                      span
+                        display: block
+                        box-sizing: border-box
+                    div.popover-menu__separator
+                      box-sizing: border-box
+                      margin-top: 4px
+                      margin-right: 8px
+                      margin-bottom: 4px
+                      margin-left: 8px
+                      background-color: rgb(228, 224, 215)
+                    a.health-person-switcher__who.popover-menu__item
+                      display: flex
+                      box-sizing: border-box
+                      min-height: 40px
+                      padding-top: 8px
+                      padding-right: 12px
+                      padding-bottom: 8px
+                      padding-left: 12px
+                      border-top-left-radius: 14px
+                      border-top-right-radius: 14px
+                      border-bottom-right-radius: 14px
+                      border-bottom-left-radius: 14px
+                      align-items: center
+                      row-gap: 8px
+                      column-gap: 8px
+                      color: rgb(29, 27, 23)
+                      font-size: 14px
+                      line-height: 20.58px
+                      cursor: pointer
+                      i.icon-md
+                        display: block
+                        box-sizing: border-box
+                        flex-shrink: 0
+                        color: rgb(99, 97, 91)
+                        font-style: italic
+                      span
+                        display: block
+                        box-sizing: border-box
+                p.health-brief
+                  box-sizing: border-box
+                  max-width: 614.548px
+                  margin-top: 0px
+                  font-size: 17px
+                  line-height: 24.99px
+                div.health-overview__grid
+                  box-sizing: border-box
+                  column-gap: 16px
+                  section.health-overview__card.health-overview__card--due
+                    display: flex
+                    box-sizing: border-box
+                    margin-bottom: 16px
+                    padding-top: 16px
+                    padding-right: 16px
+                    padding-bottom: 16px
+                    padding-left: 16px
+                    border-top-width: 1px
+                    border-right-width: 1px
+                    border-bottom-width: 1px
+                    border-left-width: 1px
+                    border-top-style: solid
+                    border-right-style: solid
+                    border-bottom-style: solid
+                    border-left-style: solid
+                    border-top-color: rgba(0, 0, 0, 0)
+                    border-right-color: rgba(0, 0, 0, 0)
+                    border-bottom-color: rgba(0, 0, 0, 0)
+                    border-left-color: rgba(0, 0, 0, 0)
+                    border-top-left-radius: 16px
+                    border-top-right-radius: 16px
+                    border-bottom-right-radius: 16px
+                    border-bottom-left-radius: 16px
+                    background-color: rgb(255, 255, 255)
+                    box-shadow: rgba(0, 0, 0, 0.04) 0px 1px 2px 0px, rgba(0, 0, 0, 0.04) 0px 2px 6px 0px
+                    flex-direction: column
+                    row-gap: 12px
+                    column-gap: 12px
+                    header.health-overview__card-head
+                      display: flex
+                      box-sizing: border-box
+                      align-items: center
+                      row-gap: 8px
+                      column-gap: 8px
+                      i.health-overview__card-icon
+                        display: block
+                        box-sizing: border-box
+                        flex-shrink: 0
+                        color: rgb(99, 97, 91)
+                        font-style: italic
+                      h3.health-overview__card-title.u-section-title
+                        box-sizing: border-box
+                        margin-top: 0px
+                        margin-bottom: 0px
+                        font-size: 20px
+                        font-weight: 600
+                        line-height: 26px
+                    div.health-overview__card-body
+                      display: flex
+                      box-sizing: border-box
+                      flex-direction: column
+                      row-gap: 12px
+                      column-gap: 12px
+                      ul.health-meds__due-list
+                        display: flex
+                        box-sizing: border-box
+                        margin-top: 0px
+                        margin-bottom: 0px
+                        padding-left: 0px
+                        flex-direction: column
+                        row-gap: 0px
+                        column-gap: 0px
+                        list-style-type: none
+                        li.health-dose.health-dose--check.list-row
+                          display: flex
+                          position: relative
+                          box-sizing: border-box
+                          isolation: isolate
+                          min-height: 48px
+                          padding-top: 8px
+                          padding-right: 16px
+                          padding-bottom: 8px
+                          padding-left: 16px
+                          align-items: center
+                          row-gap: 12px
+                          column-gap: 12px
+                          span.check-ring.check-ring--done.check-ring--static.health-dose__check
+                            display: flex
+                            position: relative
+                            box-sizing: border-box
+                            margin-right: -12px
+                            margin-left: -12px
+                            border-top-left-radius: 9999px
+                            border-top-right-radius: 9999px
+                            border-bottom-right-radius: 9999px
+                            border-bottom-left-radius: 9999px
+                            flex-shrink: 0
+                            justify-content: center
+                            align-items: center
+                            cursor: default
+                            ::after content: ""
+                              display: block
+                              box-sizing: border-box
+                              border-top-width: 2px
+                              border-right-width: 2px
+                              border-bottom-width: 2px
+                              border-left-width: 2px
+                              border-top-style: solid
+                              border-right-style: solid
+                              border-bottom-style: solid
+                              border-left-style: solid
+                              border-top-color: rgb(30, 123, 53)
+                              border-right-color: rgb(30, 123, 53)
+                              border-bottom-color: rgb(30, 123, 53)
+                              border-left-color: rgb(30, 123, 53)
+                              border-top-left-radius: 9999px
+                              border-top-right-radius: 9999px
+                              border-bottom-right-radius: 9999px
+                              border-bottom-left-radius: 9999px
+                              background-color: rgb(30, 123, 53)
+                            i.check-ring__check
+                              display: block
+                              position: absolute
+                              box-sizing: border-box
+                              z-index: 1
+                              color: rgb(255, 255, 255)
+                              font-style: italic
+                          span.health-dose__time
+                            display: block
+                            box-sizing: border-box
+                            flex-shrink: 0
+                            font-weight: 600
+                            font-variant-numeric: tabular-nums
+                          span.health-dose__name.list-row__name
+                            display: flow-root
+                            box-sizing: border-box
+                            min-width: 128px
+                            overflow-x: hidden
+                            overflow-y: hidden
+                            flex-grow: 1
+                            font-weight: 500
+                            overflow-wrap: anywhere
+                            hyphens: auto
+                        li.health-dose.health-dose--check.list-row
+                          display: flex
+                          position: relative
+                          box-sizing: border-box
+                          isolation: isolate
+                          min-height: 48px
+                          padding-top: 8px
+                          padding-right: 16px
+                          padding-bottom: 8px
+                          padding-left: 16px
+                          border-top-width: 1px
+                          border-top-style: solid
+                          border-top-color: rgb(237, 234, 227)
+                          align-items: center
+                          row-gap: 12px
+                          column-gap: 12px
+                          span.check-ring.check-ring--done.check-ring--static.health-dose__check
+                            display: flex
+                            position: relative
+                            box-sizing: border-box
+                            margin-right: -12px
+                            margin-left: -12px
+                            border-top-left-radius: 9999px
+                            border-top-right-radius: 9999px
+                            border-bottom-right-radius: 9999px
+                            border-bottom-left-radius: 9999px
+                            flex-shrink: 0
+                            justify-content: center
+                            align-items: center
+                            cursor: default
+                            ::after content: ""
+                              display: block
+                              box-sizing: border-box
+                              border-top-width: 2px
+                              border-right-width: 2px
+                              border-bottom-width: 2px
+                              border-left-width: 2px
+                              border-top-style: solid
+                              border-right-style: solid
+                              border-bottom-style: solid
+                              border-left-style: solid
+                              border-top-color: rgb(30, 123, 53)
+                              border-right-color: rgb(30, 123, 53)
+                              border-bottom-color: rgb(30, 123, 53)
+                              border-left-color: rgb(30, 123, 53)
+                              border-top-left-radius: 9999px
+                              border-top-right-radius: 9999px
+                              border-bottom-right-radius: 9999px
+                              border-bottom-left-radius: 9999px
+                              background-color: rgb(30, 123, 53)
+                            i.check-ring__check
+                              display: block
+                              position: absolute
+                              box-sizing: border-box
+                              z-index: 1
+                              color: rgb(255, 255, 255)
+                              font-style: italic
+                          span.health-dose__time
+                            display: block
+                            box-sizing: border-box
+                            flex-shrink: 0
+                            font-weight: 600
+                            font-variant-numeric: tabular-nums
+                          span.health-dose__name.list-row__name
+                            display: flow-root
+                            box-sizing: border-box
+                            min-width: 128px
+                            overflow-x: hidden
+                            overflow-y: hidden
+                            flex-grow: 1
+                            font-weight: 500
+                            overflow-wrap: anywhere
+                            hyphens: auto
+                        li.health-dose.health-dose--check.list-row
+                          display: flex
+                          position: relative
+                          box-sizing: border-box
+                          isolation: isolate
+                          min-height: 48px
+                          padding-top: 8px
+                          padding-right: 16px
+                          padding-bottom: 8px
+                          padding-left: 16px
+                          border-top-width: 1px
+                          border-top-style: solid
+                          border-top-color: rgb(237, 234, 227)
+                          align-items: center
+                          row-gap: 12px
+                          column-gap: 12px
+                          button.check-ring.health-dose__check
+                            display: flex
+                            position: relative
+                            z-index: 1
+                            margin-right: -12px
+                            margin-left: -12px
+                            padding-top: 0px
+                            padding-right: 0px
+                            padding-bottom: 0px
+                            padding-left: 0px
+                            border-top-width: 0px
+                            border-right-width: 0px
+                            border-bottom-width: 0px
+                            border-left-width: 0px
+                            border-top-style: none
+                            border-right-style: none
+                            border-bottom-style: none
+                            border-left-style: none
+                            border-top-left-radius: 9999px
+                            border-top-right-radius: 9999px
+                            border-bottom-right-radius: 9999px
+                            border-bottom-left-radius: 9999px
+                            background-color: rgba(0, 0, 0, 0)
+                            flex-shrink: 0
+                            justify-content: center
+                            align-items: center
+                            text-align: center
+                            cursor: pointer
+                            ::after content: ""
+                              display: block
+                              padding-top: 0px
+                              padding-right: 0px
+                              padding-bottom: 0px
+                              padding-left: 0px
+                              border-top-style: solid
+                              border-right-style: solid
+                              border-bottom-style: solid
+                              border-left-style: solid
+                              border-top-color: rgb(107, 103, 95)
+                              border-right-color: rgb(107, 103, 95)
+                              border-bottom-color: rgb(107, 103, 95)
+                              border-left-color: rgb(107, 103, 95)
+                              border-top-left-radius: 9999px
+                              border-top-right-radius: 9999px
+                              border-bottom-right-radius: 9999px
+                              border-bottom-left-radius: 9999px
+                              background-color: rgba(0, 0, 0, 0)
+                              appearance: none
+                            i.check-ring__check
+                              display: none
+                              position: absolute
+                              box-sizing: border-box
+                              z-index: 1
+                              pointer-events: none
+                              color: rgb(255, 255, 255)
+                              font-style: italic
+                          span.health-dose__time
+                            display: block
+                            box-sizing: border-box
+                            flex-shrink: 0
+                            font-weight: 600
+                            font-variant-numeric: tabular-nums
+                          span.health-dose__name.list-row__name
+                            display: flow-root
+                            box-sizing: border-box
+                            min-width: 128px
+                            overflow-x: hidden
+                            overflow-y: hidden
+                            flex-grow: 1
+                            font-weight: 500
+                            overflow-wrap: anywhere
+                            hyphens: auto
+                          div.health-dose__actions
+                            display: flex
+                            box-sizing: border-box
+                            margin-left: auto
+                            flex-shrink: 0
+                            row-gap: 8px
+                            column-gap: 8px
+                            button.popover-menu__trigger.row-action.row-action--more.row-action--slim
+                              display: flex
+                              position: relative
+                              z-index: 1
+                              min-height: 40px
+                              padding-top: 0px
+                              padding-right: 8px
+                              padding-bottom: 0px
+                              padding-left: 8px
+                              border-top-width: 0px
+                              border-right-width: 0px
+                              border-bottom-width: 0px
+                              border-left-width: 0px
+                              border-top-style: none
+                              border-right-style: none
+                              border-bottom-style: none
+                              border-left-style: none
+                              border-top-left-radius: 9999px
+                              border-top-right-radius: 9999px
+                              border-bottom-right-radius: 9999px
+                              border-bottom-left-radius: 9999px
+                              background-color: rgba(0, 0, 0, 0)
+                              flex-shrink: 0
+                              justify-content: center
+                              align-items: center
+                              align-self: stretch
+                              color: rgb(107, 103, 95)
+                              text-align: center
+                              cursor: pointer
+                              i.icon-md
+                                display: block
+                                box-sizing: border-box
+                                flex-shrink: 0
+                                pointer-events: none
+                                font-style: italic
+                            div#ov-dose-menu-1-2026-03-11T2000.popover-menu
+                              display: none
+                              position: fixed
+                              box-sizing: border-box
+                              z-index: 50
+                              min-width: 200px
+                              padding-top: 4px
+                              padding-right: 4px
+                              padding-bottom: 4px
+                              padding-left: 4px
+                              border-top-width: 1px
+                              border-right-width: 1px
+                              border-bottom-width: 1px
+                              border-left-width: 1px
+                              border-top-style: solid
+                              border-right-style: solid
+                              border-bottom-style: solid
+                              border-left-style: solid
+                              border-top-color: rgb(228, 224, 215)
+                              border-right-color: rgb(228, 224, 215)
+                              border-bottom-color: rgb(228, 224, 215)
+                              border-left-color: rgb(228, 224, 215)
+                              border-top-left-radius: 18px
+                              border-top-right-radius: 18px
+                              border-bottom-right-radius: 18px
+                              border-bottom-left-radius: 18px
+                              background-color: rgb(255, 255, 255)
+                              box-shadow: rgba(0, 0, 0, 0.08) 0px 2px 10px 0px, rgba(0, 0, 0, 0.04) 0px 1px 2px 0px
+                              opacity: 0
+                              overflow-x: auto
+                              overflow-y: auto
+                              flex-direction: column
+                              align-items: stretch
+                              row-gap: 2px
+                              column-gap: 2px
+                              pointer-events: none
+                              color: rgb(0, 0, 0)
+                              button.popover-menu__item
+                                display: flex
+                                position: relative
+                                z-index: 1
+                                min-height: 40px
+                                padding-top: 8px
+                                padding-right: 12px
+                                padding-bottom: 8px
+                                padding-left: 12px
+                                border-top-width: 0px
+                                border-right-width: 0px
+                                border-bottom-width: 0px
+                                border-left-width: 0px
+                                border-top-style: none
+                                border-right-style: none
+                                border-bottom-style: none
+                                border-left-style: none
+                                border-top-left-radius: 14px
+                                border-top-right-radius: 14px
+                                border-bottom-right-radius: 14px
+                                border-bottom-left-radius: 14px
+                                background-color: rgba(0, 0, 0, 0)
+                                align-items: center
+                                row-gap: 8px
+                                column-gap: 8px
+                                color: rgb(29, 27, 23)
+                                font-size: 14px
+                                line-height: 20.58px
+                                cursor: pointer
+                                i.icon-md
+                                  display: block
+                                  box-sizing: border-box
+                                  flex-shrink: 0
+                                  color: rgb(99, 97, 91)
+                                  font-style: italic
+                                span
+                                  display: block
+                                  box-sizing: border-box
+                  section.health-overview__card
+                    display: flex
+                    box-sizing: border-box
+                    padding-top: 16px
+                    padding-right: 16px
+                    padding-bottom: 16px
+                    padding-left: 16px
+                    border-top-width: 1px
+                    border-right-width: 1px
+                    border-bottom-width: 1px
+                    border-left-width: 1px
+                    border-top-style: solid
+                    border-right-style: solid
+                    border-bottom-style: solid
+                    border-left-style: solid
+                    border-top-color: rgba(0, 0, 0, 0)
+                    border-right-color: rgba(0, 0, 0, 0)
+                    border-bottom-color: rgba(0, 0, 0, 0)
+                    border-left-color: rgba(0, 0, 0, 0)
+                    border-top-left-radius: 16px
+                    border-top-right-radius: 16px
+                    border-bottom-right-radius: 16px
+                    border-bottom-left-radius: 16px
+                    background-color: rgb(255, 255, 255)
+                    box-shadow: rgba(0, 0, 0, 0.04) 0px 1px 2px 0px, rgba(0, 0, 0, 0.04) 0px 2px 6px 0px
+                    flex-direction: column
+                    row-gap: 12px
+                    column-gap: 12px
+                    header.health-overview__card-head
+                      display: flex
+                      box-sizing: border-box
+                      align-items: center
+                      row-gap: 8px
+                      column-gap: 8px
+                      i.health-overview__card-icon
+                        display: block
+                        box-sizing: border-box
+                        flex-shrink: 0
+                        color: rgb(99, 97, 91)
+                        font-style: italic
+                      h3.health-overview__card-title.u-section-title
+                        box-sizing: border-box
+                        margin-top: 0px
+                        margin-bottom: 0px
+                        font-size: 20px
+                        font-weight: 600
+                        line-height: 26px
+                    div.health-overview__card-body
+                      display: flex
+                      box-sizing: border-box
+                      flex-direction: column
+                      row-gap: 12px
+                      column-gap: 12px
+                      div.health-overview__adherence
+                        display: grid
+                        box-sizing: border-box
+                        row-gap: 12px
+                        column-gap: 12px
+                        div.health-overview__stat
+                          display: flex
+                          box-sizing: border-box
+                          flex-direction: column
+                          row-gap: 4px
+                          column-gap: 4px
+                          span.health-overview__stat-value
+                            display: flex
+                            box-sizing: border-box
+                            align-items: center
+                            row-gap: 4px
+                            column-gap: 4px
+                            font-size: 22px
+                            font-weight: 600
+                            line-height: 24.2px
+                          span.health-overview__stat-label
+                            display: block
+                            box-sizing: border-box
+                            color: rgb(99, 97, 91)
+                            font-size: 13px
+                            line-height: 19.11px
+                          div.metric-card__progress
+                            position: relative
+                            box-sizing: border-box
+                            z-index: 1
+                            margin-top: 4px
+                            border-top-left-radius: 9999px
+                            border-top-right-radius: 9999px
+                            border-bottom-right-radius: 9999px
+                            border-bottom-left-radius: 9999px
+                            background-color: rgb(237, 234, 227)
+                            overflow-x: hidden
+                            overflow-y: hidden
+                            span
+                              display: block
+                              box-sizing: border-box
+                              background-color: rgb(108, 58, 237)
+                  section.health-overview__card.health-overview__card--vitals
+                    display: flex
+                    box-sizing: border-box
+                    margin-top: 16px
+                    margin-bottom: 16px
+                    padding-top: 16px
+                    padding-right: 16px
+                    padding-bottom: 16px
+                    padding-left: 16px
+                    border-top-width: 1px
+                    border-right-width: 1px
+                    border-bottom-width: 1px
+                    border-left-width: 1px
+                    border-top-style: solid
+                    border-right-style: solid
+                    border-bottom-style: solid
+                    border-left-style: solid
+                    border-top-color: rgba(0, 0, 0, 0)
+                    border-right-color: rgba(0, 0, 0, 0)
+                    border-bottom-color: rgba(0, 0, 0, 0)
+                    border-left-color: rgba(0, 0, 0, 0)
+                    border-top-left-radius: 16px
+                    border-top-right-radius: 16px
+                    border-bottom-right-radius: 16px
+                    border-bottom-left-radius: 16px
+                    background-color: rgb(255, 255, 255)
+                    box-shadow: rgba(0, 0, 0, 0.04) 0px 1px 2px 0px, rgba(0, 0, 0, 0.04) 0px 2px 6px 0px
+                    flex-direction: column
+                    row-gap: 12px
+                    column-gap: 12px
+                    header.health-overview__card-head
+                      display: flex
+                      box-sizing: border-box
+                      align-items: center
+                      row-gap: 8px
+                      column-gap: 8px
+                      i.health-overview__card-icon
+                        display: block
+                        box-sizing: border-box
+                        flex-shrink: 0
+                        color: rgb(99, 97, 91)
+                        font-style: italic
+                      h3.health-overview__card-title.u-section-title
+                        box-sizing: border-box
+                        margin-top: 0px
+                        margin-bottom: 0px
+                        font-size: 20px
+                        font-weight: 600
+                        line-height: 26px
+                        button.section-title-link
+                          display: inline-flex
+                          min-height: 44px
+                          margin-top: -9px
+                          margin-bottom: -9px
+                          padding-top: 0px
+                          padding-right: 0px
+                          padding-bottom: 0px
+                          padding-left: 0px
+                          border-top-width: 0px
+                          border-right-width: 0px
+                          border-bottom-width: 0px
+                          border-left-width: 0px
+                          border-top-style: none
+                          border-right-style: none
+                          border-bottom-style: none
+                          border-left-style: none
+                          background-color: rgba(0, 0, 0, 0)
+                          align-items: center
+                          row-gap: 4px
+                          column-gap: 4px
+                          text-align: center
+                          cursor: pointer
+                          i
+                            display: block
+                            box-sizing: border-box
+                            pointer-events: none
+                            font-style: italic
+                    div.health-overview__card-body
+                      display: flex
+                      box-sizing: border-box
+                      flex-direction: column
+                      row-gap: 12px
+                      column-gap: 12px
+                      div.health-overview__vitals-grid.metric-rows
+                        display: grid
+                        box-sizing: border-box
+                        row-gap: 8px
+                        column-gap: 8px
+                        button.metric-card.metric-card--inset.metric-card--select
+                          display: grid
+                          position: relative
+                          padding-top: 12px
+                          padding-right: 12px
+                          padding-bottom: 12px
+                          padding-left: 12px
+                          border-top-width: 1px
+                          border-right-width: 1px
+                          border-bottom-width: 1px
+                          border-left-width: 1px
+                          border-top-style: solid
+                          border-right-style: solid
+                          border-bottom-style: solid
+                          border-left-style: solid
+                          border-top-color: rgba(0, 0, 0, 0)
+                          border-right-color: rgba(0, 0, 0, 0)
+                          border-bottom-color: rgba(0, 0, 0, 0)
+                          border-left-color: rgba(0, 0, 0, 0)
+                          border-top-left-radius: 16px
+                          border-top-right-radius: 16px
+                          border-bottom-right-radius: 16px
+                          border-bottom-left-radius: 16px
+                          background-color: rgb(237, 234, 227)
+                          flex-direction: column
+                          align-content: start
+                          row-gap: 2px
+                          column-gap: 2px
+                          grid-row-start: span 4
+                          cursor: pointer
+                          span.metric-card__head
+                            display: flex
+                            box-sizing: border-box
+                            align-items: center
+                            row-gap: 8px
+                            column-gap: 8px
+                            grid-row-start: 1
+                            color: rgb(99, 97, 91)
+                            i.metric-card__icon
+                              display: block
+                              box-sizing: border-box
+                              flex-shrink: 0
+                              pointer-events: none
+                              font-style: italic
+                            span.metric-card__label
+                              display: block
+                              position: relative
+                              box-sizing: border-box
+                              z-index: 1
+                              flex-grow: 1
+                              font-size: 12px
+                              font-weight: 500
+                              line-height: 14.52px
+                              overflow-wrap: break-word
+                              hyphens: auto
+                          span.metric-card__body
+                            display: flex
+                            box-sizing: border-box
+                            flex-wrap: wrap
+                            align-items: baseline
+                            row-gap: 4px
+                            column-gap: 4px
+                            grid-row-start: 2
+                            span.metric-card__value
+                              display: block
+                              position: relative
+                              box-sizing: border-box
+                              z-index: 1
+                              font-size: 28px
+                              font-weight: 600
+                              font-variant-numeric: tabular-nums
+                              line-height: 33.88px
+                              letter-spacing: -0.42px
+                              white-space: nowrap
+                            span.metric-card__unit
+                              display: block
+                              box-sizing: border-box
+                              color: rgb(99, 97, 91)
+                              font-size: 14px
+                              font-variant-numeric: tabular-nums
+                              line-height: 20.58px
+                          svg.metric-card__spark
+                            display: block
+                            box-sizing: border-box
+                            max-width: 100%
+                            overflow-x: visible
+                            overflow-y: visible
+                            align-self: center
+                            grid-row-start: 3
+                            pointer-events: none
+                            color: rgb(158, 30, 136)
+                            fill: none
+                            defs
+                              box-sizing: border-box
+                              linearGradient#metric-spark-bp
+                                box-sizing: border-box
+                                stop.metric-card__spark-from
+                                  box-sizing: border-box
+                                stop.metric-card__spark-to
+                                  box-sizing: border-box
+                            polygon.metric-card__spark-area
+                              box-sizing: border-box
+                              fill: url("#metric-spark-bp")
+                            polyline
+                              box-sizing: border-box
+                              stroke: rgb(158, 30, 136)
+                              stroke-width: 1.5px
+                            line.metric-card__spark-ring
+                              box-sizing: border-box
+                              stroke: rgb(237, 234, 227)
+                              stroke-width: 9px
+                            line.metric-card__spark-end
+                              box-sizing: border-box
+                              stroke: rgb(29, 27, 23)
+                              stroke-width: 6px
+                          span.metric-card__meta
+                            display: flex
+                            box-sizing: border-box
+                            justify-content: space-between
+                            align-items: center
+                            row-gap: 8px
+                            column-gap: 8px
+                            grid-row-start: 4
+                            color: rgb(99, 97, 91)
+                            font-size: 13px
+                            font-variant-numeric: tabular-nums
+                            line-height: 19.11px
+                            span.metric-card__trend.metric-card__trend--neutral
+                              display: flex
+                              position: relative
+                              box-sizing: border-box
+                              z-index: 1
+                              align-items: center
+                              row-gap: 4px
+                              column-gap: 4px
+                              i.icon-sm
+                                display: block
+                                box-sizing: border-box
+                                flex-shrink: 0
+                                pointer-events: none
+                                font-style: italic
+                            span
+                              display: block
+                              box-sizing: border-box
+                        button.health-overview__vital--extra.metric-card.metric-card--inset.metric-card--select
+                          display: grid
+                          position: relative
+                          padding-top: 12px
+                          padding-right: 12px
+                          padding-bottom: 12px
+                          padding-left: 12px
+                          border-top-width: 1px
+                          border-right-width: 1px
+                          border-bottom-width: 1px
+                          border-left-width: 1px
+                          border-top-style: solid
+                          border-right-style: solid
+                          border-bottom-style: solid
+                          border-left-style: solid
+                          border-top-color: rgba(0, 0, 0, 0)
+                          border-right-color: rgba(0, 0, 0, 0)
+                          border-bottom-color: rgba(0, 0, 0, 0)
+                          border-left-color: rgba(0, 0, 0, 0)
+                          border-top-left-radius: 16px
+                          border-top-right-radius: 16px
+                          border-bottom-right-radius: 16px
+                          border-bottom-left-radius: 16px
+                          background-color: rgb(237, 234, 227)
+                          flex-direction: column
+                          align-content: start
+                          row-gap: 2px
+                          column-gap: 2px
+                          grid-row-start: span 4
+                          cursor: pointer
+                          span.metric-card__head
+                            display: flex
+                            box-sizing: border-box
+                            align-items: center
+                            row-gap: 8px
+                            column-gap: 8px
+                            grid-row-start: 1
+                            color: rgb(99, 97, 91)
+                            i.metric-card__icon
+                              display: block
+                              box-sizing: border-box
+                              flex-shrink: 0
+                              pointer-events: none
+                              font-style: italic
+                            span.metric-card__label
+                              display: block
+                              position: relative
+                              box-sizing: border-box
+                              z-index: 1
+                              flex-grow: 1
+                              font-size: 12px
+                              font-weight: 500
+                              line-height: 14.52px
+                              overflow-wrap: break-word
+                              hyphens: auto
+                          span.metric-card__body
+                            display: flex
+                            box-sizing: border-box
+                            flex-wrap: wrap
+                            align-items: baseline
+                            row-gap: 4px
+                            column-gap: 4px
+                            grid-row-start: 2
+                            span.metric-card__value
+                              display: block
+                              position: relative
+                              box-sizing: border-box
+                              z-index: 1
+                              font-size: 28px
+                              font-weight: 600
+                              font-variant-numeric: tabular-nums
+                              line-height: 33.88px
+                              letter-spacing: -0.42px
+                              white-space: nowrap
+                            span.metric-card__unit
+                              display: block
+                              box-sizing: border-box
+                              color: rgb(99, 97, 91)
+                              font-size: 14px
+                              font-variant-numeric: tabular-nums
+                              line-height: 20.58px
+                          span.metric-card__meta
+                            display: flex
+                            box-sizing: border-box
+                            justify-content: space-between
+                            align-items: center
+                            row-gap: 8px
+                            column-gap: 8px
+                            grid-row-start: 4
+                            color: rgb(99, 97, 91)
+                            font-size: 13px
+                            font-variant-numeric: tabular-nums
+                            line-height: 19.11px
+                            span.metric-card__trend
+                              display: flex
+                              position: relative
+                              box-sizing: border-box
+                              z-index: 1
+                              align-items: center
+                              row-gap: 4px
+                              column-gap: 4px
+                            span
+                              display: block
+                              box-sizing: border-box
+                        button.metric-card.metric-card--inset.metric-card--select
+                          display: grid
+                          position: relative
+                          padding-top: 12px
+                          padding-right: 12px
+                          padding-bottom: 12px
+                          padding-left: 12px
+                          border-top-width: 1px
+                          border-right-width: 1px
+                          border-bottom-width: 1px
+                          border-left-width: 1px
+                          border-top-style: solid
+                          border-right-style: solid
+                          border-bottom-style: solid
+                          border-left-style: solid
+                          border-top-color: rgba(0, 0, 0, 0)
+                          border-right-color: rgba(0, 0, 0, 0)
+                          border-bottom-color: rgba(0, 0, 0, 0)
+                          border-left-color: rgba(0, 0, 0, 0)
+                          border-top-left-radius: 16px
+                          border-top-right-radius: 16px
+                          border-bottom-right-radius: 16px
+                          border-bottom-left-radius: 16px
+                          background-color: rgb(237, 234, 227)
+                          flex-direction: column
+                          align-content: start
+                          row-gap: 2px
+                          column-gap: 2px
+                          grid-row-start: span 4
+                          cursor: pointer
+                          span.metric-card__head
+                            display: flex
+                            box-sizing: border-box
+                            align-items: center
+                            row-gap: 8px
+                            column-gap: 8px
+                            grid-row-start: 1
+                            color: rgb(99, 97, 91)
+                            i.metric-card__icon
+                              display: block
+                              box-sizing: border-box
+                              flex-shrink: 0
+                              pointer-events: none
+                              font-style: italic
+                            span.metric-card__label
+                              display: block
+                              position: relative
+                              box-sizing: border-box
+                              z-index: 1
+                              flex-grow: 1
+                              font-size: 12px
+                              font-weight: 500
+                              line-height: 14.52px
+                              overflow-wrap: break-word
+                              hyphens: auto
+                          span.metric-card__body
+                            display: flex
+                            box-sizing: border-box
+                            flex-wrap: wrap
+                            align-items: baseline
+                            row-gap: 4px
+                            column-gap: 4px
+                            grid-row-start: 2
+                            span.metric-card__value
+                              display: block
+                              position: relative
+                              box-sizing: border-box
+                              z-index: 1
+                              font-size: 28px
+                              font-weight: 600
+                              font-variant-numeric: tabular-nums
+                              line-height: 33.88px
+                              letter-spacing: -0.42px
+                              white-space: nowrap
+                            span.metric-card__unit
+                              display: block
+                              box-sizing: border-box
+                              color: rgb(99, 97, 91)
+                              font-size: 14px
+                              font-variant-numeric: tabular-nums
+                              line-height: 20.58px
+                          svg.metric-card__spark
+                            display: block
+                            box-sizing: border-box
+                            max-width: 100%
+                            overflow-x: visible
+                            overflow-y: visible
+                            align-self: center
+                            grid-row-start: 3
+                            pointer-events: none
+                            color: rgb(158, 30, 136)
+                            fill: none
+                            defs
+                              box-sizing: border-box
+                              linearGradient#metric-spark-weight
+                                box-sizing: border-box
+                                stop.metric-card__spark-from
+                                  box-sizing: border-box
+                                stop.metric-card__spark-to
+                                  box-sizing: border-box
+                            polygon.metric-card__spark-area
+                              box-sizing: border-box
+                              fill: url("#metric-spark-weight")
+                            polyline
+                              box-sizing: border-box
+                              stroke: rgb(158, 30, 136)
+                              stroke-width: 1.5px
+                            line.metric-card__spark-ring
+                              box-sizing: border-box
+                              stroke: rgb(237, 234, 227)
+                              stroke-width: 9px
+                            line.metric-card__spark-end
+                              box-sizing: border-box
+                              stroke: rgb(29, 27, 23)
+                              stroke-width: 6px
+                          span.metric-card__meta
+                            display: flex
+                            box-sizing: border-box
+                            justify-content: space-between
+                            align-items: center
+                            row-gap: 8px
+                            column-gap: 8px
+                            grid-row-start: 4
+                            color: rgb(99, 97, 91)
+                            font-size: 13px
+                            font-variant-numeric: tabular-nums
+                            line-height: 19.11px
+                            span.metric-card__trend.metric-card__trend--neutral
+                              display: flex
+                              position: relative
+                              box-sizing: border-box
+                              z-index: 1
+                              align-items: center
+                              row-gap: 4px
+                              column-gap: 4px
+                              i.icon-sm
+                                display: block
+                                box-sizing: border-box
+                                flex-shrink: 0
+                                pointer-events: none
+                                font-style: italic
+                            span
+                              display: block
+                              box-sizing: border-box
+                  button.health-overview__card.health-overview__card--link
+                    display: flex
+                    margin-bottom: 16px
+                    padding-top: 16px
+                    padding-right: 16px
+                    padding-bottom: 16px
+                    padding-left: 16px
+                    border-top-width: 1px
+                    border-right-width: 1px
+                    border-bottom-width: 1px
+                    border-left-width: 1px
+                    border-top-style: solid
+                    border-right-style: solid
+                    border-bottom-style: solid
+                    border-left-style: solid
+                    border-top-color: rgba(0, 0, 0, 0)
+                    border-right-color: rgba(0, 0, 0, 0)
+                    border-bottom-color: rgba(0, 0, 0, 0)
+                    border-left-color: rgba(0, 0, 0, 0)
+                    border-top-left-radius: 16px
+                    border-top-right-radius: 16px
+                    border-bottom-right-radius: 16px
+                    border-bottom-left-radius: 16px
+                    background-color: rgb(255, 255, 255)
+                    box-shadow: rgba(0, 0, 0, 0.04) 0px 1px 2px 0px, rgba(0, 0, 0, 0.04) 0px 2px 6px 0px
+                    flex-direction: column
+                    row-gap: 12px
+                    column-gap: 12px
+                    appearance: none
+                    text-align: left
+                    cursor: pointer
+                    span.health-overview__card-head
+                      display: flex
+                      box-sizing: border-box
+                      align-items: center
+                      row-gap: 8px
+                      column-gap: 8px
+                      i.health-overview__card-icon
+                        display: block
+                        box-sizing: border-box
+                        flex-shrink: 0
+                        pointer-events: none
+                        color: rgb(99, 97, 91)
+                        font-style: italic
+                      span.health-overview__card-title.u-section-title
+                        display: block
+                        box-sizing: border-box
+                        font-size: 20px
+                        font-weight: 600
+                        line-height: 26px
+                    span.health-overview__card-body
+                      display: flex
+                      box-sizing: border-box
+                      flex-direction: column
+                      row-gap: 12px
+                      column-gap: 12px
+                      span.health-overview__cycle-value
+                        display: block
+                        box-sizing: border-box
+                        font-size: 18px
+                        font-weight: 600
+                        line-height: 26.46px
+                      span.health-overview__cycle-sub
+                        display: block
+                        box-sizing: border-box
+                        color: rgb(99, 97, 91)
+                        font-size: 14px
+                        line-height: 20.58px
+                  section.health-overview__card
+                    display: flex
+                    box-sizing: border-box
+                    margin-bottom: 16px
+                    padding-top: 16px
+                    padding-right: 16px
+                    padding-bottom: 16px
+                    padding-left: 16px
+                    border-top-width: 1px
+                    border-right-width: 1px
+                    border-bottom-width: 1px
+                    border-left-width: 1px
+                    border-top-style: solid
+                    border-right-style: solid
+                    border-bottom-style: solid
+                    border-left-style: solid
+                    border-top-color: rgba(0, 0, 0, 0)
+                    border-right-color: rgba(0, 0, 0, 0)
+                    border-bottom-color: rgba(0, 0, 0, 0)
+                    border-left-color: rgba(0, 0, 0, 0)
+                    border-top-left-radius: 16px
+                    border-top-right-radius: 16px
+                    border-bottom-right-radius: 16px
+                    border-bottom-left-radius: 16px
+                    background-color: rgb(255, 255, 255)
+                    box-shadow: rgba(0, 0, 0, 0.04) 0px 1px 2px 0px, rgba(0, 0, 0, 0.04) 0px 2px 6px 0px
+                    flex-direction: column
+                    row-gap: 12px
+                    column-gap: 12px
+                    header.health-overview__card-head
+                      display: flex
+                      box-sizing: border-box
+                      align-items: center
+                      row-gap: 8px
+                      column-gap: 8px
+                      i.health-overview__card-icon
+                        display: block
+                        box-sizing: border-box
+                        flex-shrink: 0
+                        color: rgb(99, 97, 91)
+                        font-style: italic
+                      h3.health-overview__card-title.u-section-title
+                        box-sizing: border-box
+                        margin-top: 0px
+                        margin-bottom: 0px
+                        font-size: 20px
+                        font-weight: 600
+                        line-height: 26px
+                    div.health-overview__card-body
+                      display: flex
+                      box-sizing: border-box
+                      flex-direction: column
+                      row-gap: 12px
+                      column-gap: 12px
+                      ul.health-overview__reminders-list
+                        display: flex
+                        box-sizing: border-box
+                        margin-top: 0px
+                        margin-bottom: 0px
+                        padding-left: 0px
+                        flex-direction: column
+                        row-gap: 0px
+                        column-gap: 0px
+                        list-style-type: none
+                        li.health-overview-reminder.list-row
+                          display: flex
+                          position: relative
+                          box-sizing: border-box
+                          isolation: isolate
+                          min-height: 48px
+                          padding-top: 8px
+                          padding-bottom: 8px
+                          align-items: center
+                          row-gap: 12px
+                          column-gap: 12px
+                          span.health-dose__time
+                            display: block
+                            box-sizing: border-box
+                            flex-shrink: 0
+                            font-weight: 600
+                            font-variant-numeric: tabular-nums
+                          span.health-dose__name.list-row__name
+                            display: flow-root
+                            box-sizing: border-box
+                            min-width: 128px
+                            overflow-x: hidden
+                            overflow-y: hidden
+                            flex-grow: 1
+                            font-weight: 500
+                            overflow-wrap: anywhere
+                            hyphens: auto
+                p.health-disclaimer
+                  box-sizing: border-box
+                  max-width: 433.799px
+                  margin-top: 0px
+                  margin-bottom: 0px
+                  padding-top: 8px
+                  color: rgb(99, 97, 91)
+                  font-size: 12px
+                  line-height: 18px
+            section.health-panel
+              display: none
+              box-sizing: border-box
+              flex-direction: column
+              row-gap: 16px
+              column-gap: 16px
+              h2#health-panel-title-vitals.health-panel__title.sr-only
+                position: absolute
+                box-sizing: border-box
+                margin-top: -1px
+                margin-right: -1px
+                margin-bottom: -1px
+                margin-left: -1px
+                overflow-x: hidden
+                overflow-y: hidden
+                font-size: 24px
+                font-weight: 600
+                line-height: 29.04px
+                white-space: nowrap
+              div.health-vitals
+                display: flex
+                box-sizing: border-box
+                flex-direction: column
+                row-gap: 16px
+                column-gap: 16px
+            section.health-panel
+              display: none
+              box-sizing: border-box
+              flex-direction: column
+              row-gap: 16px
+              column-gap: 16px
+              h2#health-panel-title-cycle.health-panel__title.sr-only
+                position: absolute
+                box-sizing: border-box
+                margin-top: -1px
+                margin-right: -1px
+                margin-bottom: -1px
+                margin-left: -1px
+                overflow-x: hidden
+                overflow-y: hidden
+                font-size: 24px
+                font-weight: 600
+                line-height: 29.04px
+                white-space: nowrap
+              div.health-cycle
+                box-sizing: border-box
+            section.health-panel
+              display: flex
+              box-sizing: border-box
+              min-height: auto
+              flex-direction: column
+              row-gap: 16px
+              column-gap: 16px
+              h2#health-panel-title-fasting.health-panel__title.sr-only
+                position: absolute
+                box-sizing: border-box
+                margin-top: -1px
+                margin-right: -1px
+                margin-bottom: -1px
+                margin-left: -1px
+                overflow-x: hidden
+                overflow-y: hidden
+                font-size: 24px
+                font-weight: 600
+                line-height: 29.04px
+                white-space: nowrap
+              div.health-fasting
+                box-sizing: border-box
+                min-width: auto
+                min-height: auto
+                div.fasting-container
+                  box-sizing: border-box
+                  div
+                    box-sizing: border-box
+                    margin-bottom: 16px
+                  p
+                    display: none
+                    box-sizing: border-box
+                    margin-top: 0px
+                    margin-bottom: 0px
+                  div.fasting-panel
+                    display: grid
+                    box-sizing: border-box
+                    row-gap: 24px
+                    column-gap: 24px
+                    section.fasting-hero.metric-card
+                      display: flex
+                      position: relative
+                      box-sizing: border-box
+                      min-height: auto
+                      padding-top: 20px
+                      padding-right: 20px
+                      padding-bottom: 20px
+                      padding-left: 20px
+                      border-top-width: 1px
+                      border-right-width: 1px
+                      border-bottom-width: 1px
+                      border-left-width: 1px
+                      border-top-style: solid
+                      border-right-style: solid
+                      border-bottom-style: solid
+                      border-left-style: solid
+                      border-top-color: rgba(0, 0, 0, 0)
+                      border-right-color: rgba(0, 0, 0, 0)
+                      border-bottom-color: rgba(0, 0, 0, 0)
+                      border-left-color: rgba(0, 0, 0, 0)
+                      border-top-left-radius: 16px
+                      border-top-right-radius: 16px
+                      border-bottom-right-radius: 16px
+                      border-bottom-left-radius: 16px
+                      background-color: rgb(255, 255, 255)
+                      box-shadow: rgba(0, 0, 0, 0.04) 0px 1px 2px 0px, rgba(0, 0, 0, 0.04) 0px 2px 6px 0px
+                      flex-direction: column
+                      align-items: center
+                      row-gap: 2px
+                      column-gap: 2px
+                      text-align: center
+                      h3.u-section-title
+                        box-sizing: border-box
+                        min-width: auto
+                        min-height: auto
+                        margin-top: 0px
+                        margin-bottom: 0px
+                        font-size: 20px
+                        font-weight: 600
+                        line-height: 26px
+                      div.fasting-clock-switch
+                        display: flex
+                        box-sizing: border-box
+                        min-width: auto
+                        min-height: auto
+                        padding-top: 4px
+                        padding-right: 4px
+                        padding-bottom: 4px
+                        padding-left: 4px
+                        border-top-left-radius: 10px
+                        border-top-right-radius: 10px
+                        border-bottom-right-radius: 10px
+                        border-bottom-left-radius: 10px
+                        background-color: rgb(237, 234, 227)
+                        flex-wrap: wrap
+                        row-gap: 4px
+                        column-gap: 4px
+                        button.btn.btn--ghost.btn--sm
+                          display: flex
+                          min-width: auto
+                          min-height: 40px
+                          padding-top: 4px
+                          padding-right: 12px
+                          padding-bottom: 4px
+                          padding-left: 12px
+                          border-top-width: 0px
+                          border-right-width: 0px
+                          border-bottom-width: 0px
+                          border-left-width: 0px
+                          border-top-style: none
+                          border-right-style: none
+                          border-bottom-style: none
+                          border-left-style: none
+                          border-top-left-radius: 9999px
+                          border-top-right-radius: 9999px
+                          border-bottom-right-radius: 9999px
+                          border-bottom-left-radius: 9999px
+                          background-color: rgba(0, 0, 0, 0)
+                          flex-grow: 1
+                          flex-basis: 0%
+                          justify-content: center
+                          align-items: center
+                          row-gap: 4px
+                          column-gap: 4px
+                          color: rgb(99, 97, 91)
+                          font-size: 14px
+                          font-weight: 500
+                          line-height: 20.58px
+                          white-space: nowrap
+                          cursor: pointer
+                        button.btn.btn--ghost.btn--sm
+                          display: flex
+                          min-width: auto
+                          min-height: 40px
+                          padding-top: 4px
+                          padding-right: 12px
+                          padding-bottom: 4px
+                          padding-left: 12px
+                          border-top-width: 0px
+                          border-right-width: 0px
+                          border-bottom-width: 0px
+                          border-left-width: 0px
+                          border-top-style: none
+                          border-right-style: none
+                          border-bottom-style: none
+                          border-left-style: none
+                          border-top-left-radius: 9999px
+                          border-top-right-radius: 9999px
+                          border-bottom-right-radius: 9999px
+                          border-bottom-left-radius: 9999px
+                          background-color: rgb(255, 255, 255)
+                          box-shadow: rgb(133, 127, 118) 0px 0px 0px 1px inset, rgba(0, 0, 0, 0.08) 0px 1px 2px 0px
+                          flex-grow: 1
+                          flex-basis: 0%
+                          justify-content: center
+                          align-items: center
+                          row-gap: 4px
+                          column-gap: 4px
+                          color: color(srgb 0.467843 0.114118 0.400392)
+                          font-size: 14px
+                          font-weight: 500
+                          line-height: 20.58px
+                          white-space: nowrap
+                          cursor: pointer
+                      div.fasting-dial.fasting-dial--segmented
+                        display: grid
+                        position: relative
+                        box-sizing: border-box
+                        min-width: auto
+                        min-height: auto
+                        margin-top: 16px
+                        margin-right: auto
+                        margin-bottom: 16px
+                        margin-left: auto
+                        border-top-left-radius: 9999px
+                        border-top-right-radius: 9999px
+                        border-bottom-right-radius: 9999px
+                        border-bottom-left-radius: 9999px
+                        align-items: center
+                        justify-items: center
+                        aspect-ratio: 1 / 1
+                        ::after content: ""
+                          display: none
+                          position: absolute
+                          box-sizing: border-box
+                          border-top-left-radius: 9999px
+                          border-top-right-radius: 9999px
+                          border-bottom-right-radius: 9999px
+                          border-bottom-left-radius: 9999px
+                          background-color: rgb(255, 255, 255)
+                        div
+                          position: absolute
+                          box-sizing: border-box
+                          svg.fasting-dial__svg
+                            display: block
+                            box-sizing: border-box
+                            max-width: 100%
+                            overflow-x: visible
+                            overflow-y: visible
+                            g
+                              box-sizing: border-box
+                              circle.fasting-dial__track
+                                box-sizing: border-box
+                                fill: none
+                                stroke: color(srgb 0.892235 0.821647 0.847373)
+                                stroke-width: 10px
+                              circle.fasting-dial__trace
+                                box-sizing: border-box
+                                fill: none
+                                stroke: rgb(158, 30, 136)
+                                stroke-width: 10px
+                              circle.fasting-dial__goal
+                                box-sizing: border-box
+                                fill: none
+                                stroke: rgb(29, 27, 23)
+                                stroke-width: 14px
+                            g.fasting-dial__landmarks
+                              box-sizing: border-box
+                              font-size: 6px
+                              line-height: 8.82px
+                              fill: rgb(99, 97, 91)
+                              text
+                                box-sizing: border-box
+                                white-space: nowrap
+                              text
+                                box-sizing: border-box
+                                white-space: nowrap
+                              text
+                                box-sizing: border-box
+                                white-space: nowrap
+                              text
+                                box-sizing: border-box
+                                white-space: nowrap
+                        div.fasting-dial__content
+                          position: relative
+                          box-sizing: border-box
+                          z-index: 1
+                          min-width: auto
+                          max-width: 100%
+                          min-height: auto
+                          padding-top: 12px
+                          padding-right: 12px
+                          padding-bottom: 12px
+                          padding-left: 12px
+                          div.fasting-hero__timer
+                            box-sizing: border-box
+                            font-size: 28px
+                            font-weight: 600
+                            font-variant-numeric: tabular-nums
+                            line-height: 33.88px
+                            overflow-wrap: anywhere
+                          span.fasting-dial__days
+                            display: block
+                            box-sizing: border-box
+                            margin-top: 8px
+                            color: rgb(99, 97, 91)
+                      p.sr-only
+                        position: absolute
+                        box-sizing: border-box
+                        margin-top: -1px
+                        margin-right: -1px
+                        margin-bottom: -1px
+                        margin-left: -1px
+                        overflow-x: hidden
+                        overflow-y: hidden
+                        white-space: nowrap
+                      p.fasting-hero__remaining
+                        box-sizing: border-box
+                        min-width: auto
+                        min-height: auto
+                        margin-top: 0px
+                        margin-bottom: 0px
+                        font-weight: 600
+                      p.fasting-hero__meta
+                        box-sizing: border-box
+                        min-width: auto
+                        min-height: auto
+                        margin-top: 8px
+                        color: rgb(99, 97, 91)
+                        font-size: 13px
+                        line-height: 19.11px
+                      p.fasting-hero__meta
+                        box-sizing: border-box
+                        min-width: auto
+                        min-height: auto
+                        margin-top: 8px
+                        color: rgb(99, 97, 91)
+                        font-size: 13px
+                        line-height: 19.11px
+                      div.fasting-hero__actions
+                        display: flex
+                        box-sizing: border-box
+                        min-width: auto
+                        min-height: auto
+                        flex-wrap: wrap
+                        justify-content: center
+                        row-gap: 8px
+                        column-gap: 8px
+                        button.btn.btn--primary
+                          display: flex
+                          min-width: auto
+                          min-height: 40px
+                          padding-top: 8px
+                          padding-right: 16px
+                          padding-bottom: 8px
+                          padding-left: 16px
+                          border-top-width: 0px
+                          border-right-width: 0px
+                          border-bottom-width: 0px
+                          border-left-width: 0px
+                          border-top-style: none
+                          border-right-style: none
+                          border-bottom-style: none
+                          border-left-style: none
+                          border-top-left-radius: 9999px
+                          border-top-right-radius: 9999px
+                          border-bottom-right-radius: 9999px
+                          border-bottom-left-radius: 9999px
+                          background-color: color(srgb 0.379294 0.206275 0.823059)
+                          box-shadow: rgba(0, 0, 0, 0.04) 0px 1px 2px 0px, rgba(0, 0, 0, 0.04) 0px 2px 6px 0px, rgba(255, 255, 255, 0.22) 0px 1px 0px 0px inset
+                          justify-content: center
+                          align-items: center
+                          row-gap: 8px
+                          column-gap: 8px
+                          color: rgb(255, 255, 255)
+                          font-size: 14px
+                          font-weight: 500
+                          line-height: 20.58px
+                          white-space: nowrap
+                          cursor: pointer
+                        button.btn.btn--secondary
+                          display: flex
+                          min-width: auto
+                          min-height: 40px
+                          padding-top: 8px
+                          padding-right: 16px
+                          padding-bottom: 8px
+                          padding-left: 16px
+                          border-top-width: 1px
+                          border-right-width: 1px
+                          border-bottom-width: 1px
+                          border-left-width: 1px
+                          border-top-style: solid
+                          border-right-style: solid
+                          border-bottom-style: solid
+                          border-left-style: solid
+                          border-top-color: rgb(228, 224, 215)
+                          border-right-color: rgb(228, 224, 215)
+                          border-bottom-color: rgb(228, 224, 215)
+                          border-left-color: rgb(228, 224, 215)
+                          border-top-left-radius: 9999px
+                          border-top-right-radius: 9999px
+                          border-bottom-right-radius: 9999px
+                          border-bottom-left-radius: 9999px
+                          background-color: rgba(0, 0, 0, 0)
+                          justify-content: center
+                          align-items: center
+                          row-gap: 8px
+                          column-gap: 8px
+                          color: rgb(108, 58, 237)
+                          font-size: 14px
+                          font-weight: 500
+                          line-height: 20.58px
+                          white-space: nowrap
+                          cursor: pointer
+                        button.btn.btn--icon.btn--secondary.popover-menu__trigger
+                          display: flex
+                          min-width: 44px
+                          min-height: 44px
+                          padding-top: 8px
+                          padding-right: 8px
+                          padding-bottom: 8px
+                          padding-left: 8px
+                          border-top-width: 1px
+                          border-right-width: 1px
+                          border-bottom-width: 1px
+                          border-left-width: 1px
+                          border-top-style: solid
+                          border-right-style: solid
+                          border-bottom-style: solid
+                          border-left-style: solid
+                          border-top-color: rgb(228, 224, 215)
+                          border-right-color: rgb(228, 224, 215)
+                          border-bottom-color: rgb(228, 224, 215)
+                          border-left-color: rgb(228, 224, 215)
+                          border-top-left-radius: 9999px
+                          border-top-right-radius: 9999px
+                          border-bottom-right-radius: 9999px
+                          border-bottom-left-radius: 9999px
+                          background-color: rgba(0, 0, 0, 0)
+                          justify-content: center
+                          align-items: center
+                          row-gap: 8px
+                          column-gap: 8px
+                          color: rgb(108, 58, 237)
+                          font-size: 14px
+                          font-weight: 500
+                          line-height: 20.58px
+                          white-space: nowrap
+                          cursor: pointer
+                          i.icon-md
+                            display: block
+                            box-sizing: border-box
+                            min-width: auto
+                            min-height: auto
+                            flex-shrink: 0
+                            pointer-events: none
+                            font-style: italic
+                        div#fasting-more-menu.popover-menu
+                          display: none
+                          position: fixed
+                          box-sizing: border-box
+                          z-index: 50
+                          min-width: 200px
+                          padding-top: 4px
+                          padding-right: 4px
+                          padding-bottom: 4px
+                          padding-left: 4px
+                          border-top-width: 1px
+                          border-right-width: 1px
+                          border-bottom-width: 1px
+                          border-left-width: 1px
+                          border-top-style: solid
+                          border-right-style: solid
+                          border-bottom-style: solid
+                          border-left-style: solid
+                          border-top-color: rgb(228, 224, 215)
+                          border-right-color: rgb(228, 224, 215)
+                          border-bottom-color: rgb(228, 224, 215)
+                          border-left-color: rgb(228, 224, 215)
+                          border-top-left-radius: 18px
+                          border-top-right-radius: 18px
+                          border-bottom-right-radius: 18px
+                          border-bottom-left-radius: 18px
+                          background-color: rgb(255, 255, 255)
+                          box-shadow: rgba(0, 0, 0, 0.08) 0px 2px 10px 0px, rgba(0, 0, 0, 0.04) 0px 1px 2px 0px
+                          opacity: 0
+                          overflow-x: auto
+                          overflow-y: auto
+                          flex-direction: column
+                          align-items: stretch
+                          row-gap: 2px
+                          column-gap: 2px
+                          pointer-events: none
+                          color: rgb(0, 0, 0)
+                          button.popover-menu__item
+                            display: flex
+                            min-height: 40px
+                            padding-top: 8px
+                            padding-right: 12px
+                            padding-bottom: 8px
+                            padding-left: 12px
+                            border-top-width: 0px
+                            border-right-width: 0px
+                            border-bottom-width: 0px
+                            border-left-width: 0px
+                            border-top-style: none
+                            border-right-style: none
+                            border-bottom-style: none
+                            border-left-style: none
+                            border-top-left-radius: 14px
+                            border-top-right-radius: 14px
+                            border-bottom-right-radius: 14px
+                            border-bottom-left-radius: 14px
+                            background-color: rgba(0, 0, 0, 0)
+                            align-items: center
+                            row-gap: 8px
+                            column-gap: 8px
+                            color: rgb(29, 27, 23)
+                            font-size: 14px
+                            line-height: 20.58px
+                            text-align: start
+                            cursor: pointer
+                            i.icon-md
+                              display: block
+                              box-sizing: border-box
+                              flex-shrink: 0
+                              color: rgb(99, 97, 91)
+                              font-style: italic
+                            span
+                              display: block
+                              box-sizing: border-box
+                      p.form-hint
+                        display: none
+                        box-sizing: border-box
+                        margin-top: 0px
+                        margin-bottom: 0px
+                        color: rgb(184, 0, 18)
+                        font-size: 14px
+                        line-height: 20.58px
+                    section#history
+                      box-sizing: border-box
+                      min-width: auto
+                      min-height: auto
+                      div.empty-state
+                        display: flex
+                        box-sizing: border-box
+                        padding-top: 48px
+                        padding-right: 24px
+                        padding-bottom: 48px
+                        padding-left: 24px
+                        flex-direction: column
+                        flex-shrink: 0
+                        justify-content: center
+                        align-items: center
+                        row-gap: 12px
+                        column-gap: 12px
+                        text-align: center
+                        i.empty-state__icon
+                          display: block
+                          box-sizing: border-box
+                          min-width: auto
+                          min-height: auto
+                          padding-top: 16px
+                          padding-right: 16px
+                          padding-bottom: 16px
+                          padding-left: 16px
+                          border-top-left-radius: 9999px
+                          border-top-right-radius: 9999px
+                          border-bottom-right-radius: 9999px
+                          border-bottom-left-radius: 9999px
+                          background-color: color(srgb 0.619608 0.117647 0.533333 / 0.16)
+                          color: color(srgb 0.715686 0.452941 0.635294)
+                          font-style: italic
+                        h2.empty-state__title
+                          box-sizing: border-box
+                          min-width: auto
+                          min-height: auto
+                          margin-top: 0px
+                          margin-bottom: 0px
+                          font-weight: 600
+                          line-height: 19.36px
+                        p.empty-state__description
+                          box-sizing: border-box
+                          min-width: auto
+                          max-width: 280px
+                          min-height: auto
+                          margin-top: 0px
+                          margin-bottom: 0px
+                          color: rgb(99, 97, 91)
+                          font-size: 15px
+                          line-height: 22.05px
+                        button.btn.btn--secondary.empty-state__cta
+                          display: flex
+                          min-width: auto
+                          min-height: 40px
+                          margin-top: 8px
+                          padding-top: 8px
+                          padding-right: 16px
+                          padding-bottom: 8px
+                          padding-left: 16px
+                          border-top-width: 1px
+                          border-right-width: 1px
+                          border-bottom-width: 1px
+                          border-left-width: 1px
+                          border-top-style: solid
+                          border-right-style: solid
+                          border-bottom-style: solid
+                          border-left-style: solid
+                          border-top-color: rgb(228, 224, 215)
+                          border-right-color: rgb(228, 224, 215)
+                          border-bottom-color: rgb(228, 224, 215)
+                          border-left-color: rgb(228, 224, 215)
+                          border-top-left-radius: 9999px
+                          border-top-right-radius: 9999px
+                          border-bottom-right-radius: 9999px
+                          border-bottom-left-radius: 9999px
+                          background-color: rgba(0, 0, 0, 0)
+                          justify-content: center
+                          align-items: center
+                          row-gap: 8px
+                          column-gap: 8px
+                          color: rgb(108, 58, 237)
+                          font-size: 14px
+                          font-weight: 500
+                          line-height: 20.58px
+                          white-space: nowrap
+                          cursor: pointer
+                          i.icon-md
+                            display: block
+                            box-sizing: border-box
+                            min-width: auto
+                            min-height: auto
+                            flex-shrink: 0
+                            pointer-events: none
+                            font-style: italic
+            section.health-panel
+              display: none
+              box-sizing: border-box
+              flex-direction: column
+              row-gap: 16px
+              column-gap: 16px
+              h2#health-panel-title-meds.health-panel__title.sr-only
+                position: absolute
+                box-sizing: border-box
+                margin-top: -1px
+                margin-right: -1px
+                margin-bottom: -1px
+                margin-left: -1px
+                overflow-x: hidden
+                overflow-y: hidden
+                font-size: 24px
+                font-weight: 600
+                line-height: 29.04px
+                white-space: nowrap
+              div.health-meds
+                display: flex
+                box-sizing: border-box
+                flex-direction: column
+                row-gap: 16px
+                column-gap: 16px
+            section.health-panel
+              display: none
+              box-sizing: border-box
+              flex-direction: column
+              row-gap: 16px
+              column-gap: 16px
+              h2#health-panel-title-prevention.health-panel__title.sr-only
+                position: absolute
+                box-sizing: border-box
+                margin-top: -1px
+                margin-right: -1px
+                margin-bottom: -1px
+                margin-left: -1px
+                overflow-x: hidden
+                overflow-y: hidden
+                font-size: 24px
+                font-weight: 600
+                line-height: 29.04px
+                white-space: nowrap
+              div.health-prevention
+                box-sizing: border-box
+            section.health-panel
+              display: none
+              box-sizing: border-box
+              flex-direction: column
+              row-gap: 16px
+              column-gap: 16px
+              h2#health-panel-title-labs.health-panel__title.sr-only
+                position: absolute
+                box-sizing: border-box
+                margin-top: -1px
+                margin-right: -1px
+                margin-bottom: -1px
+                margin-left: -1px
+                overflow-x: hidden
+                overflow-y: hidden
+                font-size: 24px
+                font-weight: 600
+                line-height: 29.04px
+                white-space: nowrap
+              div.health-labs
+                display: flex
+                box-sizing: border-box
+                flex-direction: column
+                row-gap: 16px
+                column-gap: 16px
+            section.health-panel
+              display: none
+              box-sizing: border-box
+              flex-direction: column
+              row-gap: 16px
+              column-gap: 16px
+              h2#health-panel-title-activity.health-panel__title.sr-only
+                position: absolute
+                box-sizing: border-box
+                margin-top: -1px
+                margin-right: -1px
+                margin-bottom: -1px
+                margin-left: -1px
+                overflow-x: hidden
+                overflow-y: hidden
+                font-size: 24px
+                font-weight: 600
+                line-height: 29.04px
+                white-space: nowrap
+              div.health-activity
+                display: flex
+                box-sizing: border-box
+                flex-direction: column
+                row-gap: 16px
+                column-gap: 16px
+            section.health-panel
+              display: none
+              box-sizing: border-box
+              flex-direction: column
+              row-gap: 16px
+              column-gap: 16px
+              h2#health-panel-title-nutrition.health-panel__title.sr-only
+                position: absolute
+                box-sizing: border-box
+                margin-top: -1px
+                margin-right: -1px
+                margin-bottom: -1px
+                margin-left: -1px
+                overflow-x: hidden
+                overflow-y: hidden
+                font-size: 24px
+                font-weight: 600
+                line-height: 29.04px
+                white-space: nowrap
+              div.health-nutrition
+                display: flex
+                box-sizing: border-box
+                flex-direction: column
+                row-gap: 16px
+                column-gap: 16px
+    button#health-fab.page-fab
+      display: none
+      position: fixed
+      z-index: 99
+      padding-top: 0px
+      padding-right: 0px
+      padding-bottom: 0px
+      padding-left: 0px
+      border-top-width: 0px
+      border-right-width: 0px
+      border-bottom-width: 0px
+      border-left-width: 0px
+      border-top-style: none
+      border-right-style: none
+      border-bottom-style: none
+      border-left-style: none
+      border-top-left-radius: 9999px
+      border-top-right-radius: 9999px
+      border-bottom-right-radius: 9999px
+      border-bottom-left-radius: 9999px
+      background-color: color(srgb 0.423529 0.227451 0.929412 / 0.78)
+      box-shadow: rgba(0, 0, 0, 0.12) 0px 8px 28px 0px, rgba(0, 0, 0, 0.04) 0px 2px 6px 0px, rgba(255, 255, 255, 0.32) 0px 1px 0px 0px inset, rgba(0, 0, 0, 0.12) 0px -1px 0px 0px inset
+      backdrop-filter: blur(20px) saturate(2)
+      justify-content: center
+      align-items: center
+      color: rgb(255, 255, 255)
+      text-align: center
+      cursor: pointer
+      ::before content: ""
+        display: block
+        position: absolute
+        padding-top: 0px
+        padding-right: 0px
+        padding-bottom: 0px
+        padding-left: 0px
+        border-top-width: 0px
+        border-right-width: 0px
+        border-bottom-width: 0px
+        border-left-width: 0px
+        border-top-style: none
+        border-right-style: none
+        border-bottom-style: none
+        border-left-style: none
+        border-top-left-radius: 9999px
+        border-top-right-radius: 9999px
+        border-bottom-right-radius: 9999px
+        border-bottom-left-radius: 9999px
+        background-color: rgba(0, 0, 0, 0)
+        background-image: linear-gradient(rgba(255, 255, 255, 0.35), rgba(0, 0, 0, 0) 55%)
+        appearance: none
+      i
+        box-sizing: border-box
+        pointer-events: none
+        font-style: italic
+    div#health-capture-menu.health-capture-menu.popover-menu
+      display: none
+      position: fixed
+      box-sizing: border-box
+      z-index: 50
+      min-width: 200px
+      padding-top: 4px
+      padding-right: 4px
+      padding-bottom: 4px
+      padding-left: 4px
+      border-top-width: 1px
+      border-right-width: 1px
+      border-bottom-width: 1px
+      border-left-width: 1px
+      border-top-style: solid
+      border-right-style: solid
+      border-bottom-style: solid
+      border-left-style: solid
+      border-top-color: rgb(228, 224, 215)
+      border-right-color: rgb(228, 224, 215)
+      border-bottom-color: rgb(228, 224, 215)
+      border-left-color: rgb(228, 224, 215)
+      border-top-left-radius: 18px
+      border-top-right-radius: 18px
+      border-bottom-right-radius: 18px
+      border-bottom-left-radius: 18px
+      background-color: rgb(255, 255, 255)
+      box-shadow: rgba(0, 0, 0, 0.08) 0px 2px 10px 0px, rgba(0, 0, 0, 0.04) 0px 1px 2px 0px
+      opacity: 0
+      overflow-x: auto
+      overflow-y: auto
+      flex-direction: column
+      align-items: stretch
+      row-gap: 2px
+      column-gap: 2px
+      pointer-events: none
+      color: rgb(0, 0, 0)
+      button.popover-menu__item
+        display: flex
+        min-height: 40px
+        padding-top: 8px
+        padding-right: 12px
+        padding-bottom: 8px
+        padding-left: 12px
+        border-top-width: 0px
+        border-right-width: 0px
+        border-bottom-width: 0px
+        border-left-width: 0px
+        border-top-style: none
+        border-right-style: none
+        border-bottom-style: none
+        border-left-style: none
+        border-top-left-radius: 14px
+        border-top-right-radius: 14px
+        border-bottom-right-radius: 14px
+        border-bottom-left-radius: 14px
+        background-color: rgba(0, 0, 0, 0)
+        align-items: center
+        row-gap: 8px
+        column-gap: 8px
+        color: rgb(29, 27, 23)
+        font-size: 14px
+        line-height: 20.58px
+        cursor: pointer
+        i.icon-md
+          display: block
+          box-sizing: border-box
+          flex-shrink: 0
+          color: rgb(99, 97, 91)
+          font-style: italic
+        span
+          display: block
+          box-sizing: border-box
+      button.popover-menu__item
+        display: flex
+        min-height: 40px
+        padding-top: 8px
+        padding-right: 12px
+        padding-bottom: 8px
+        padding-left: 12px
+        border-top-width: 0px
+        border-right-width: 0px
+        border-bottom-width: 0px
+        border-left-width: 0px
+        border-top-style: none
+        border-right-style: none
+        border-bottom-style: none
+        border-left-style: none
+        border-top-left-radius: 14px
+        border-top-right-radius: 14px
+        border-bottom-right-radius: 14px
+        border-bottom-left-radius: 14px
+        background-color: rgba(0, 0, 0, 0)
+        align-items: center
+        row-gap: 8px
+        column-gap: 8px
+        color: rgb(29, 27, 23)
+        font-size: 14px
+        line-height: 20.58px
+        cursor: pointer
+        i.icon-md
+          display: block
+          box-sizing: border-box
+          flex-shrink: 0
+          color: rgb(99, 97, 91)
+          font-style: italic
+        span
+          display: block
+          box-sizing: border-box
+      button.popover-menu__item
+        display: flex
+        min-height: 40px
+        padding-top: 8px
+        padding-right: 12px
+        padding-bottom: 8px
+        padding-left: 12px
+        border-top-width: 0px
+        border-right-width: 0px
+        border-bottom-width: 0px
+        border-left-width: 0px
+        border-top-style: none
+        border-right-style: none
+        border-bottom-style: none
+        border-left-style: none
+        border-top-left-radius: 14px
+        border-top-right-radius: 14px
+        border-bottom-right-radius: 14px
+        border-bottom-left-radius: 14px
+        background-color: rgba(0, 0, 0, 0)
+        align-items: center
+        row-gap: 8px
+        column-gap: 8px
+        color: rgb(29, 27, 23)
+        font-size: 14px
+        line-height: 20.58px
+        cursor: pointer
+        i.icon-md
+          display: block
+          box-sizing: border-box
+          flex-shrink: 0
+          color: rgb(99, 97, 91)
+          font-style: italic
+        span
+          display: block
+          box-sizing: border-box
+      button.popover-menu__item
+        display: flex
+        min-height: 40px
+        padding-top: 8px
+        padding-right: 12px
+        padding-bottom: 8px
+        padding-left: 12px
+        border-top-width: 0px
+        border-right-width: 0px
+        border-bottom-width: 0px
+        border-left-width: 0px
+        border-top-style: none
+        border-right-style: none
+        border-bottom-style: none
+        border-left-style: none
+        border-top-left-radius: 14px
+        border-top-right-radius: 14px
+        border-bottom-right-radius: 14px
+        border-bottom-left-radius: 14px
+        background-color: rgba(0, 0, 0, 0)
+        align-items: center
+        row-gap: 8px
+        column-gap: 8px
+        color: rgb(29, 27, 23)
+        font-size: 14px
+        line-height: 20.58px
+        cursor: pointer
+        i.icon-md
+          display: block
+          box-sizing: border-box
+          flex-shrink: 0
+          color: rgb(99, 97, 91)
+          font-style: italic
+        span
+          display: block
+          box-sizing: border-box

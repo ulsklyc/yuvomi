@@ -1112,7 +1112,7 @@ test('R24 P3-2: leere Abfallarten stehen in EINER Karte mit EINER Handlung', () 
 
 test('R24 P3-2: die Abholung von heute traegt "Heute rausstellen" als Etikett', async () => {
   // Derselbe Tagesschluessel wie im Code (Haushaltszone), nie toISOString().
-  const { todayKey } = await import('../public/utils/date.js');
+  const { todayKey } = await import('../public/shared/date.js');
   const heute = __test.occurrenceRowHtml({ key: 'k', type_id: 1, type_name: 'Restmuell', date_key: todayKey(), origins: [] });
   assert.match(heute, /<span class="tag waste-today-tag">waste\.putOutToday<\/span>/);
   const morgen = __test.occurrenceRowHtml({ key: 'k2', type_id: 1, type_name: 'Restmuell', date_key: '2099-01-01', origins: [] });

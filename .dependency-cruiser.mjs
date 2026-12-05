@@ -14,15 +14,17 @@ import { existsSync } from 'node:fs';
 
 const BROWSER_PATHS = 'public/tsconfig.json';
 
-// Every file under public/ the server imports today (decision E16), measured with this
-// tool on 12 Nov 2026: 25 modules under public/utils/, none under public/locales/ (the
-// server reads the locale files through fs, which is no import). Frozen on purpose until
-// the move to shared/ at the start of phase 4: a new target is a design decision, not a
-// list edit. `.[jt]s` so that the rename to TypeScript in phase 2 is no new target.
-// Each one is pure (no DOM, no Node) and shared because two copies would drift apart;
-// the reason is noted where it was recorded. test/test-layer-boundary.js reads this
-// named export, so the list exists once.
-export const SERVER_PUBLIC_IMPORT_NAMES = [
+// What the server may import from public/ (decision E16, moved by decision E9 in phase 4, B1):
+// the modules under public/shared/, and nothing else. The rule reads the folder; this list
+// names each module once with the reason it is shared (two copies would drift apart), and
+// test/test-layer-boundary.js holds the folder and the list to the same names, so a new shared
+// module is a design decision with its reason, not a file dropped into a folder. Each module is
+// pure: no window or document (lint SHARED-DOM; timezone.js reads localStorage inside a try,
+// the server has none and falls back), no package and no import outside the folder
+// (shared-is-self-contained), so server/openapi.js stays loadable from server/ + public/
+// without node_modules (iOS spec update, .claude/rules/deploy-targets.md).
+export const SHARED_DIR = 'public/shared/';
+export const SHARED_MODULES = [
   // The Savings chart bucket must identify the same stored category/subcategory in API and UI.
   'budget-chart-category',
   // One recurrence maximum for the API validation and both budget dialogs; a constant only.
@@ -39,6 +41,9 @@ export const SERVER_PUBLIC_IMPORT_NAMES = [
   // parameter with the same allowlist the tile cuts with and the dialog builds its radios
   // from; with two lists the server delivered the next step and the browser still showed five.
   'dashboard-event-limit',
+  // Phase 4, B1: local calendar keys (addLocalDays, startOfLocalWeekKey, todayKey). Moved with
+  // health-cycle, which counts its days with them; the server reaches it only through that.
+  'date',
   // #1074: digits of other scripts to ASCII. The client scales a quantity text with it, the
   // server sums the same text into the shopping list; two copies would split on every
   // household that writes its own digits. Derived from Intl.
@@ -57,8 +62,7 @@ export const SERVER_PUBLIC_IMPORT_NAMES = [
   'folder-tree',
   // Cycle prediction (Health): next period, ovulation, fertile window. The cycle tab draws the
   // ring and calendar with it, services/cycle-reminders.js times the reminder; two copies
-  // would name a different day than the ring. Its import of public/utils/date.js is an edge
-  // inside public/, which no rule here restricts.
+  // would name a different day than the ring.
   'health-cycle',
   // #944: HTML escaping for user text in the HTML part of a reminder mail, the same rule as
   // in the DOM. Kept narrow on purpose: utils/html.js re-exports esc() but carries the note
@@ -99,21 +103,23 @@ export const SERVER_PUBLIC_IMPORT_NAMES = [
   // #620: the format of the sync target id. The server validates exactly what the event modal
   // and the settings build.
   'sync-target',
+  // #829: the display zone (todayKey, zonedFields). date.js reads "today" through it, so it moved
+  // with health-cycle; it reads localStorage inside a try, and the server, which has none, falls
+  // back to the browser zone of the process - the cycle maths only take day keys from it.
+  'timezone',
   // #2375: which unit a measurement type carries and what converts. The chart calculates with
   // it, the route accepts exactly that and checks the hard limits on the converted value.
   'vital-units',
 ];
 
-const SERVER_PUBLIC_IMPORTS = SERVER_PUBLIC_IMPORT_NAMES.map((name) => `^public/utils/${name}\\.[jt]s$`);
-
 export default {
   forbidden: [
     {
       name: 'no-circular',
-      comment: 'A cycle makes load order matter and blocks every later cut of a module.',
+      comment: 'A cycle makes load order matter and blocks every later cut of a module. A cycle made only of type-only imports is gone after type stripping and is allowed.',
       severity: 'error',
       from: {},
-      to: { circular: true },
+      to: { circular: true, viaOnly: { dependencyTypesNot: ['type-only'] } },
     },
     {
       name: 'lower-layers-not-to-routes',
@@ -135,7 +141,7 @@ export default {
     // - server/services/medication-scheduler.js: recipients with Health denied are
     //   skipped (#2602), and only channels the recipient owns get a dose - never a
     //   household channel (#2598). Held by test:medication-scheduler.
-    // - server/routes/tasks.js: the @-mention push asks for each mentioned member
+    // - server/routes/tasks/comments.ts: the @-mention push asks for each mentioned member
     //   whether they can see the task and whether Tasks is denied to them
     //   (resolvePermissions, own spelling; moves to authorize() in phase 2).
     //   Held by test:tasks-routes.
@@ -159,7 +165,7 @@ export default {
       severity: 'error',
       from: {
         pathNot: [
-          '^server/routes/tasks\\.[jt]s$',
+          '^server/routes/tasks/comments\\.[jt]s$',
           '^server/routes/push\\.[jt]s$',
           '^server/services/medication-scheduler\\.[jt]s$',
           '^server/services/notifications\\.[jt]s$',
@@ -230,10 +236,33 @@ export default {
     },
     {
       name: 'server-not-to-public-except-shared',
-      comment: 'The server imports from public/ only the frozen list SERVER_PUBLIC_IMPORTS, until phase 4 moves them to shared/.',
+      comment: 'The server imports from public/ only what lies under public/shared/ (decisions E16, E9).',
       severity: 'error',
       from: { path: '^server/' },
-      to: { path: '^public/', pathNot: SERVER_PUBLIC_IMPORTS },
+      to: { path: '^public/', pathNot: '^public/shared/' },
+    },
+    {
+      name: 'shared-is-self-contained',
+      comment: 'public/shared/ runs in the browser and on the server: it imports only its own neighbours, no package and no '
+        + 'other browser code (phase 4, B1). server/openapi.js must load from server/ + public/ without node_modules.',
+      severity: 'error',
+      from: { path: '^public/shared/' },
+      to: { pathNot: '^public/shared/' },
+    },
+    {
+      name: 'page-private',
+      comment: 'A page folder public/pages/<module>/ is reached from outside only through its index.ts (phase 4, decision E1): '
+        + 'the rest of the folder is private, so cutting a page into parts adds no second public surface.',
+      severity: 'error',
+      from: { pathNot: '^public/pages/[^/]+/' },
+      to: { path: '^public/pages/[^/]+/', pathNot: '^public/pages/[^/]+/index\\.ts$' },
+    },
+    {
+      name: 'page-private-across',
+      comment: 'One page folder reaches another only through its index.ts, like any other caller (phase 4, decision E1).',
+      severity: 'error',
+      from: { path: '^public/pages/([^/]+)/' },
+      to: { path: '^public/pages/[^/]+/', pathNot: ['^public/pages/$1/', '^public/pages/[^/]+/index\\.ts$'] },
     },
     {
       name: 'public-not-to-server',

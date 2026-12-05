@@ -3,9 +3,8 @@
  * Purpose: Generate due recurring shared expenses idempotently.
  */
 
-import { isRestoreRunning } from '../utils/restore-state.js';
+import { runDbJob } from '../utils/db-job.ts';
 import { createLogger } from '../logger.js';
-import * as db from '../db.js';
 import { withTx } from '../db/tx.ts';
 import { buildSplits, insertExpenseLedger, membershipRefusal, SplitInputError } from './split-expenses.js';
 import { todayKey } from '../utils/timezone.js';
@@ -185,8 +184,13 @@ function rememberFailure(database, recurring) {
 //
 // `book` ist die Naht fuer den Test der Fehlerrichtung, sonst immer
 // generateRecurringExpense.
-function processDueRecurringExpenses(today = todayKey(db.get()), book = generateRecurringExpense) {
-  const database = db.get();
+/**
+ * @param {ReturnType<typeof import('../db.js').get>} database - die Verbindung des Laufs (S-E3): auch der Tag kommt aus ihr
+ * @param {string} [today] - der Tag des Laufs, sonst heute in der Haushaltszone
+ * @param {typeof generateRecurringExpense} [book]
+ */
+function processDueRecurringExpenses(database, today, book = generateRecurringExpense) {
+  const day = today ?? todayKey(database);
   const due = database.prepare(`
     SELECT r.*
     FROM recurring_expenses r
@@ -194,7 +198,7 @@ function processDueRecurringExpenses(today = todayKey(db.get()), book = generate
     WHERE r.paused_at IS NULL AND r.next_run_date <= ? AND g.status = 'active'
     ORDER BY r.next_run_date ASC, r.id ASC
     LIMIT 100
-  `).all(today);
+  `).all(day);
   const result = { generated: 0, paused: 0, failed: 0 };
   for (const recurring of due) {
     try {
@@ -227,17 +231,22 @@ function processDueRecurringExpenses(today = todayKey(db.get()), book = generate
   return result;
 }
 
-function startScheduler() {
-  setInterval(() => {
-    // Rein lokal und ohne await, aber waehrend eines Restores gesperrt: den
-    // Lauf auslassen statt am Riegel zu scheitern, der naechste holt nach.
-    if (isRestoreRunning()) return;
-    try {
-      processDueRecurringExpenses();
-    } catch (err) {
-      log.error('Recurring split expense generation failed:', err);
-    }
-  }, 60 * 60 * 1000).unref();
+/**
+ * Der Stundenlauf als Job: rein lokal und ohne await, aber waehrend eines
+ * Restores gesperrt - der Lauf faellt aus statt am Riegel zu scheitern, der
+ * naechste holt nach. Die Verbindung liest runDbJob einmal, nach dem Riegel.
+ * Der Timer hat kein eigenes catch: ein Fehler, auch beim Lesen der
+ * Verbindung, wird hier geloggt, und der Lauf liefert null.
+ */
+function runDueRecurringExpenses() {
+  return runDbJob((database) => processDueRecurringExpenses(database)).catch((err) => {
+    log.error('Recurring split expense generation failed:', err);
+    return null;
+  });
 }
 
-export { generateRecurringExpense, nextRunNotBefore, processDueRecurringExpenses, startScheduler, unbookableReason };
+function startScheduler() {
+  setInterval(runDueRecurringExpenses, 60 * 60 * 1000).unref();
+}
+
+export { generateRecurringExpense, nextRunNotBefore, processDueRecurringExpenses, runDueRecurringExpenses, startScheduler, unbookableReason };

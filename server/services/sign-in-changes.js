@@ -16,8 +16,9 @@ const platforms = [
   [/Linux/i, 'Linux'],
 ];
 
-/** @typedef {ReturnType<typeof import('../db.js').get>} Database */
+/** @typedef {import('../authorize/index.ts').Database} Database */
 /** @typedef {'passkey_added'|'passkey_removed'|'password_changed'|'two_factor_enabled'|'two_factor_disabled'} ChangeKind */
+/** @typedef {{kind: ChangeKind, device: string|null, changed_at: string}} SignInChange */
 
 /**
  * Store only a broad device label inferred from the request. Call inside the
@@ -40,12 +41,12 @@ export function recordSignInChange(database, userId, kind, userAgent) {
 /**
  * @param {Database} database
  * @param {number} userId
- * @returns {{kind: ChangeKind, device: string|null, changed_at: string}[]}
+ * @returns {SignInChange[]}
  */
 export function listSignInChanges(database, userId) {
-  return database.prepare(`
+  return /** @type {SignInChange[]} */ (database.prepare(`
     SELECT kind, device, changed_at FROM sign_in_changes WHERE user_id = ? ORDER BY id DESC LIMIT ?
-  `).all(userId, HISTORY_LIMIT);
+  `).all(userId, HISTORY_LIMIT));
 }
 
 /**
@@ -60,7 +61,7 @@ export function sendSignInChangePush(database, userId, kind, originFingerprint) 
   void runExternalJob(async () => {
     const locale = resolveHouseholdLocale(database);
     const excludeFingerprint = /^[a-f0-9]{64}$/.test(originFingerprint ?? '') ? originFingerprint : undefined;
-    await pushService.sendPushToUser(userId, {
+    await pushService.sendPushToUser(database, userId, {
       title: translate(locale, 'signInChanges.title'),
       body: translate(locale, `signInChanges.${kind}`),
       url: '/settings/personal/account',

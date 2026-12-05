@@ -51,7 +51,7 @@ function icsFetchCase(err) {
 // --------------------------------------------------------
 
 router.get('/subscriptions', validateRequest(), (req, res) => {
-  const subs = icsSubscription.getAll(getUserId(req));
+  const subs = icsSubscription.getAll(db.get(), getUserId(req));
   // DIE QUELL-URL IST EIN ZUGANGSDATUM, KEIN ANZEIGEFELD. Private
   // Kalenderfeeds tragen ihr Geheimnis regelmaessig IM Pfad; wer die URL
   // liest, hat den Kalender dauerhaft - auch nachdem sein eigener Zugang
@@ -69,6 +69,7 @@ router.get('/subscriptions', validateRequest(), (req, res) => {
 
 router.post('/subscriptions', validateRequest(), async (req, res) => {
   try {
+    const database = db.get();
     const { name, url, color: colorVal, shared } = req.body;
     if (!name || typeof name !== 'string' || name.trim().length === 0 || name.length > ICS_SUBSCRIPTION_NAME_MAX)
       return res.status(400).json({ error: 'name is required and may be at most 100 characters long.', code: 400, ...NAME_INVALID });
@@ -96,10 +97,10 @@ router.post('/subscriptions', validateRequest(), async (req, res) => {
     // Mehrere Personen (#1897): `default_assignee_user_ids`, oder die Altform
     // `default_assignee_user_id` mit einer. Zugewiesen werden nur
     // Haushaltsmitglieder (#1207); ein neues Abo hat noch keinen Stand.
-    const assignees = validateAssigneeIds(db.get(), req.body);
+    const assignees = validateAssigneeIds(database, req.body);
     if (assignees.error) return res.status(400).json({ error: assignees.error, code: 400, reason: assignees.reason });
 
-    const { sub, syncError } = await icsSubscription.create(getUserId(req), {
+    const { sub, syncError } = await icsSubscription.create(database, getUserId(req), {
       name: name.trim(), url, color: colorVal, shared: shared ? 1 : 0,
       default_assignee_user_ids: assignees.present ? assignees.ids : [],
     });
@@ -125,6 +126,7 @@ router.post('/subscriptions', validateRequest(), async (req, res) => {
 
 router.patch('/subscriptions/:id', validateRequest(), (req, res) => {
   try {
+    const database = db.get();
     const subId   = pathId(req);
     const isAdmin = isAdminRequest(req);
     const fields  = {};
@@ -140,13 +142,13 @@ router.patch('/subscriptions/:id', validateRequest(), (req, res) => {
     }
     if (req.body.shared !== undefined) fields.shared = req.body.shared;
     // Neu nur Haushaltsmitglieder (#1207); wer schon am Abo steht, bleibt gueltig.
-    const assignees = validateAssigneeIds(db.get(), req.body, {
-      stored: readDefaultAssignees(db.get(), 'subscription', subId),
+    const assignees = validateAssigneeIds(database, req.body, {
+      stored: readDefaultAssignees(database, 'subscription', subId),
     });
     if (assignees.error) return res.status(400).json({ error: assignees.error, code: 400, reason: assignees.reason });
     if (assignees.present) fields.default_assignee_user_ids = assignees.ids;
 
-    const updated = icsSubscription.update(getUserId(req), subId, fields, isAdmin);
+    const updated = icsSubscription.update(database, getUserId(req), subId, fields, isAdmin);
     if (!updated) return res.status(404).json({ error: 'Subscription not found.', code: 404, reason: 'calendar_subscription_not_found' });
     res.json({ data: updated });
   } catch (err) {
@@ -161,7 +163,7 @@ router.delete('/subscriptions/:id', validateRequest(), (req, res) => {
   try {
     const subId   = pathId(req);
     const isAdmin = isAdminRequest(req);
-    const ok      = icsSubscription.remove(getUserId(req), subId, isAdmin);
+    const ok      = icsSubscription.remove(db.get(), getUserId(req), subId, isAdmin);
     if (!ok) return res.status(404).json({ error: 'Subscription not found.', code: 404, reason: 'calendar_subscription_not_found' });
     res.status(204).end();
   } catch (err) {
@@ -176,14 +178,15 @@ router.post('/subscriptions/:id/sync', validateRequest(), async (req, res) => {
   try {
     const subId   = pathId(req);
     const isAdmin = isAdminRequest(req);
-    const sub     = db.get().prepare('SELECT * FROM ics_subscriptions WHERE id = ?').get(subId);
+    const database = db.get();
+    const sub     = database.prepare('SELECT * FROM ics_subscriptions WHERE id = ?').get(subId);
     if (!sub) return res.status(404).json({ error: 'Subscription not found.', code: 404, reason: 'calendar_subscription_not_found' });
     if (!isAdmin && sub.created_by !== getUserId(req))
       return res.status(403).json({ error: 'You cannot modify this subscription.', code: 403 });
     // Ein Feed, der nicht ausliefert, ist kein Erfolg (#2566): der Knopf sagt
     // den Fall, statt "synchronisiert" zu melden.
     await icsSubscription.sync(subId, { rethrowFetch: true });
-    res.json({ data: icsSubscription.getOne(subId) });
+    res.json({ data: icsSubscription.getOne(database, subId) });
   } catch (err) {
     const fetchCase = icsFetchCase(err);
     if (fetchCase) return res.status(400).json({ error: err.message, code: 400, ...fetchCase });
@@ -195,6 +198,7 @@ router.post('/subscriptions/:id/sync', validateRequest(), async (req, res) => {
 // echte, bearbeitbare lokale Termine (Discussion #437, Kalender-Migration).
 router.post('/import', validateRequest(), async (req, res) => {
   try {
+    const database = db.get();
     const userId = getUserId(req);
     if (!userId) return res.status(401).json({ error: 'Not authenticated.', code: 401 });
 
@@ -206,11 +210,11 @@ router.post('/import', validateRequest(), async (req, res) => {
 
     let vColorValue = null;
     if (req.body.color) {
-      const vColor = color(req.body.color, 'Farbe');
+      const vColor = color(req.body.color, 'color');
       if (vColor.error) return res.status(400).json({ error: vColor.error, code: 400 });
       vColorValue = vColor.value;
     }
-    const vLocalCalendar = validateCalendarId(db.get(), req.body.local_calendar_id);
+    const vLocalCalendar = validateCalendarId(database, req.body.local_calendar_id);
     if (vLocalCalendar.error) {
       // Der gewaehlte Kalender ist inzwischen geloescht (#1909): wie beim Termin.
       return res.status(400).json({
@@ -220,15 +224,15 @@ router.post('/import', validateRequest(), async (req, res) => {
     }
     // Personen fuer diesen Lauf (#1940): `assignee_user_ids`, oder eine in
     // `assignee_user_id`. Nur Haushaltsmitglieder; gespeichert wird nichts.
-    const assignees = validateAssigneeIds(db.get(), req.body, {
+    const assignees = validateAssigneeIds(database, req.body, {
       listField: 'assignee_user_ids', singleField: 'assignee_user_id',
     });
     if (assignees.error) return res.status(400).json({ error: assignees.error, code: 400, reason: assignees.reason });
 
-    const result = await icsSubscription.importToLocal(userId, {
+    const result = await icsSubscription.importToLocal(database, userId, {
       ics, url, color: vColorValue, localCalendarId: vLocalCalendar.value,
       assigneeIds: assignees.present ? assignees.ids : [],
-      assertStillAllowed: () => assertGatesNow(db.get(), req),
+      assertStillAllowed: () => assertGatesNow(database, req),
     });
     res.status(201).json({ data: result });
   } catch (err) {

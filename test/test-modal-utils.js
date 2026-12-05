@@ -590,6 +590,14 @@ test('btnError: entfernt btn--shaking zuerst um Animation-Restart zu erzwingen',
  * jemand die Regel spaeter im selben Stylesheet auf hidden zuruecksetzt. */
 const layoutCss = readFileSync(new URL('../public/styles/layout.css', import.meta.url), 'utf8');
 
+// The focus restore moved to components/dialog-focus.ts (phase 4, B3); _doClose()
+// stays in modal.js. The readers below look at both.
+function modalAndFocusSource() {
+  return ['modal.js', 'dialog-focus.ts']
+    .map((name) => readFileSync(new URL(`../public/components/${name}`, import.meta.url), 'utf8'))
+    .join('\n');
+}
+
 function overflowValuesOf(css, selector) {
   const out = [];
   for (const rule of eachRule(css)) {
@@ -833,7 +841,7 @@ test('document.body bekommt keinen Merkzettel, obwohl es focus() hat', () => {
  * Nachfassen wird nicht gerufen, beide Funktionen bleiben vollstaendig stehen.
  * Gemessen 2 von 30 rot - genau diese beiden Sonden. */
 test('_doClose fokussiert das Ergebnis des Rueckfalls, nicht den gemerkten Zeiger', () => {
-  const src = readFileSync(new URL('../public/components/modal.js', import.meta.url), 'utf8');
+  const src = modalAndFocusSource();
   const doClose = src.match(/function _doClose\([\s\S]*?\n\}/)?.[0] ?? '';
   assert.ok(doClose, '_doClose nicht gefunden');
   assert.match(doClose, /focusRestoreTarget\(merkzettel\)/,
@@ -844,12 +852,15 @@ test('_doClose fokussiert das Ergebnis des Rueckfalls, nicht den gemerkten Zeige
 });
 
 test('_doClose fasst nach, und das Nachfassen behaelt seine Wachen', () => {
-  const src = readFileSync(new URL('../public/components/modal.js', import.meta.url), 'utf8');
+  const src = modalAndFocusSource();
   const doClose = src.match(/function _doClose\([\s\S]*?\n\}/)?.[0] ?? '';
-  assert.match(doClose, /_refocusIfDropped\(merkzettel, gesetzt\)/,
+  assert.match(doClose, /holdRestore\(merkzettel, gesetzt\)/,
     '_doClose muss nachfassen - und zwar auf dem TATSAECHLICH gesetzten Ziel');
-  assert.match(doClose, /_fokussiereMitRueckfall\(restoreTarget\)/,
+  assert.match(doClose, /focusWithFallback\(restoreTarget\)/,
     'nimmt der Ersatz den Fokus nicht an, muss _doClose auf die Wurzel ausweichen');
+  const halten = src.match(/export function holdRestore\([\s\S]*?\n\}/)?.[0] ?? '';
+  assert.match(halten, /_refocusIfDropped\(memo, ziel\)/,
+    'holdRestore() (dialog-focus.ts) ist das Nachfassen von _doClose');
 
   // Die Wachen sitzen in `_tryRefocus`, das sich beide Wege teilen: das
   // automatische Nachfassen und der oeffentliche `refocusAfterRender()`. Eine
@@ -861,7 +872,7 @@ test('_doClose fasst nach, und das Nachfassen behaelt seine Wachen', () => {
     + '`display: none` haengt weiter im Dokument und haelt trotzdem keinen Fokus');
   assert.match(wachen, /document\.activeElement === document\.body/,
     'hat die Seite selbst etwas fokussiert, ist ihre Wahl die bessere');
-  assert.match(wachen, /if \(activeOverlay\) return;/,
+  assert.match(wachen, /if \(_dialogOpen\(\)\) return;/,
     'sonst risse das Nachfassen den Fokus aus einem Modal, das in derselben Geste aufgegangen ist');
   assert.doesNotMatch(wachen, /ersatz === ziel\) return|\|\| ersatz === ziel/,
     'ein Abbruch bei "derselbe Ersatz" verfehlt den Fall, der hierher fuehrt: das Ziel haelt den '
@@ -956,7 +967,7 @@ test('mehrdeutige Treffer werden abgelehnt statt geraten', () => {
  * bliebe der Fokus auf `body`, und die Wache `ziel.isConnected` haette jeden
  * weiteren Versuch abgewiesen. */
 test('_fokussiere meldet, ob der Fokus wirklich angekommen ist', () => {
-  const src = readFileSync(new URL('../public/components/modal.js', import.meta.url), 'utf8');
+  const src = modalAndFocusSource();
   const fok = src.match(/function _fokussiere\([\s\S]*?\n\}/)?.[0] ?? '';
   assert.ok(fok, '_fokussiere nicht gefunden');
   assert.match(fok, /return document\.activeElement === el;/,
@@ -972,7 +983,7 @@ test('_fokussiere meldet, ob der Fokus wirklich angekommen ist', () => {
  * die Ausnahme fuer den eigenen Rueckfall haetten `isConnected` und
  * `activeElement` danach jeden weiteren Versuch abgewiesen. */
 test('ein Fokus auf der Seitenwurzel darf spaeter vom echten Ziel abgeloest werden', () => {
-  const src = readFileSync(new URL('../public/components/modal.js', import.meta.url), 'utf8');
+  const src = modalAndFocusSource();
   const wachen = src.match(/function _tryRefocus\([\s\S]*?\n\}/)?.[0] ?? '';
   assert.match(wachen, /const istRueckfall = ziel\.id === PAGE_ROOT_ID;/,
     'der eigene Rueckfall muss als solcher erkannt werden');
@@ -987,7 +998,7 @@ test('ein Fokus auf der Seitenwurzel darf spaeter vom echten Ziel abgeloest werd
  * eine Wache auf `isConnected` allein haette hier abgebrochen (Review zu #1070).
  */
 test('ein verbundenes, aber unbedienbares Ziel beendet den Lauf nicht', () => {
-  const src = readFileSync(new URL('../public/components/modal.js', import.meta.url), 'utf8');
+  const src = modalAndFocusSource();
   const wachen = src.match(/function _tryRefocus\([\s\S]*?\n\}/)?.[0] ?? '';
   assert.doesNotMatch(wachen, /if \(ziel\.isConnected\)\s*return;/,
     'die Anwesenheit allein darf den Lauf nicht beenden - sie sagt nichts darueber, '
@@ -1044,7 +1055,7 @@ test('der zweite Anlauf raet nicht - Mehrdeutigkeit bleibt Mehrdeutigkeit', () =
  * dafuer `forgetRestore()`.
  */
 test('refocusAfterRender behaelt seinen Merker fuer weitere Neuaufbauten', () => {
-  const src = readFileSync(new URL('../public/components/modal.js', import.meta.url), 'utf8');
+  const src = modalAndFocusSource();
   const fn = src.match(/export function refocusAfterRender\([\s\S]*?\n\}/)?.[0] ?? '';
   assert.ok(fn, 'refocusAfterRender nicht gefunden');
   assert.doesNotMatch(fn, /_lastRestore = null/,
@@ -1158,6 +1169,22 @@ test('renderKeepingFocus traegt den Fokus ueber einen Neuaufbau ohne Schliessen 
       assert.equal(renderKeepingFocus(() => {}), null, 'war vorher nichts fokussiert, wird nichts erfunden');
       assert.equal(global.document.activeElement, global.document.body);
     });
+
+    // Steht ein Dialog offen, gehoert ihm der Fokus: der Neuaufbau darunter holt
+    // ihn nicht heraus. Seit Phase 4, B3 fragt dialog-focus.ts das ueber die
+    // Abfrage, die modal.js beim Laden registriert (registerDialogOpenProbe).
+    const unterDialog = zeile('15');
+    /** @type {any} */ (global.document).activeElement = unterDialog;
+    modalTest.adoptOverlayForTest({ querySelector: () => null, querySelectorAll: () => [] });
+    try {
+      withDom({ byTag: { DIV: [neu] }, byId: { 'main-content': wurzel } }, () => {
+        assert.equal(renderKeepingFocus(tauscheAus(unterDialog)), null,
+          'ein offener Dialog behaelt den Fokus, der Neuaufbau darunter greift nicht hinein');
+        assert.equal(global.document.activeElement, global.document.body);
+      });
+    } finally {
+      modalTest.releaseOverlayForTest();
+    }
   } finally {
     global.document.activeElement = vorher.active;
     global.document.body = vorher.body;
@@ -1229,7 +1256,7 @@ test('der Anlauf ohne Klasse besteht weiter auf Eindeutigkeit', () => {
  * frisch wieder aufgebauten Knopf.
  */
 test('_tryRefocus schreibt das tatsaechlich gesetzte Ziel in den Merker zurueck', () => {
-  const src = readFileSync(new URL('../public/components/modal.js', import.meta.url), 'utf8');
+  const src = modalAndFocusSource();
   const fn = src.match(/function _tryRefocus\([\s\S]*?\n\}/)?.[0] ?? '';
   assert.ok(fn, '_tryRefocus nicht gefunden');
   assert.match(fn, /const gesetzt = _fokussiereMitRueckfall\(ersatz\)/,
@@ -1872,7 +1899,7 @@ test('M8: data-delete-name und ein vorhandenes aria-label gewinnen; off und die 
 });
 
 test('M8: mountFooter dekoriert die gehobene Fusszeile', () => {
-  const src = readFileSync(new URL('../public/components/modal.js', import.meta.url), 'utf8');
+  const src = modalAndFocusSource();
   const fn = src.slice(src.indexOf('export function mountFooter'), src.indexOf('export const FOOTER_DELETE_SELECTOR'));
   assert.match(fn, /panel\.appendChild\(bodyFooter\);\s*decorateFooterDelete\(bodyFooter\);/,
     'ohne den Aufruf bleibt jede Regel unten wirkungslos - der Fuss traegt nie die Klassen');
@@ -1998,7 +2025,7 @@ test('A2 P1-2: in jedem Dialogfuss steht Loeschen am Anfang, Abbrechen und Prima
       if (name === 'vendor' || name === 'locales') continue;
       const path = join(dir, name);
       if (statSync(path).isDirectory()) walk(path);
-      else if (name.endsWith('.js')) files.push(path);
+      else if (/\.(js|ts)$/.test(name)) files.push(path);
     }
   };
   walk(join(root, 'public'));
@@ -2319,7 +2346,7 @@ test('constraintErrors: required, Zahl, min, max, step - am Feld, in der Stimme 
   const other = constraintField({ validity: { typeMismatch: true } });
   const fine = constraintField();
   const form = { elements: [missing, bad, low, high, whole, step, other, fine] };
-  const found = constraintErrors(form);
+  const found = /** @type {Array<[any, string]>} */ (constraintErrors(form));
   assert.deepEqual(found.map(([el]) => form.elements.indexOf(el)), [0, 1, 2, 3, 4, 5, 6], 'jedes ungueltige Feld, das gueltige nicht');
   assert.deepEqual(found.map(([, msg]) => msg), [
     'common.required',
@@ -2340,7 +2367,7 @@ test('constraintErrors: Ungezeichnetes zaehlt nicht, Zugeklapptes klappt auf, da
   const folded = constraintField({ validity: { rangeUnderflow: true }, min: '1', rendered: false, folded: details });
   const inner = constraintField({ validity: { rangeUnderflow: true }, min: '2026-01-01', inDatepicker: true });
   const disabled = constraintField({ validity: { valueMissing: true }, willValidate: false });
-  const found = constraintErrors({ elements: [hidden, folded, inner, disabled] });
+  const found = /** @type {Array<[unknown, string]>} */ (constraintErrors({ elements: [hidden, folded, inner, disabled] }));
   assert.deepEqual(found.map(([el]) => el), [folded], 'nur das Feld hinter dem Aufklapper');
   assert.equal(details.open, true, 'der Aufklapper geht auf, damit die Meldung zu sehen ist');
 
@@ -2557,7 +2584,7 @@ test('Weitere Angaben: nach dem Tipp rollt der Dialog das Neue ueber den Fuss, d
 // Koerper rollte 54px, und der Umschalter Lesen/Bearbeiten lag 38 von 48px
 // unter dem Blattkopf (gemessen 390x844, im Browser nachgeprueft: 38 -> 0).
 test('R21 S7: ein Feld, das schon oben im Blatt steht, rollt den Koerper nicht', () => {
-  const src = readFileSync(new URL('../public/components/modal.js', import.meta.url), 'utf8');
+  const src = modalAndFocusSource();
   const fn = src.slice(src.indexOf('function onInputFocus('), src.indexOf("container.addEventListener('focusin', onInputFocus);"));
   assert.match(fn, /e\.target\.closest\('\.modal-panel__body'\)/, 'gemessen wird am Scrollport des Blatts');
   assert.match(fn, /if \(top >= box\.top && top < box\.top \+ box\.height \/ 2\) return;/, 'oben im Bild bleibt alles stehen');
@@ -2599,7 +2626,7 @@ test('firstEntryField: Pflichtfeld zum Tippen vor Tippfeld vor Auswahl/Schalter/
 });
 
 test('firstEntryField traegt jeden Erstfokus des Dialogs (Oeffnen, Einfahrt, Bearbeiten)', () => {
-  const src = readFileSync(fileURLToPath(new URL('../public/components/modal.js', import.meta.url)), 'utf8');
+  const src = modalAndFocusSource();
   // Oeffnen und Einfahrt fragen seit R23 (D13) beide resolveInitialFocus, das
   // firstEntryField einmal ruft; dazu der Wechsel ins Formular (focusFirstField).
   assert.equal((src.match(/firstEntryField\((?:container|panel)\)/g) ?? []).length, 2);
@@ -2636,4 +2663,20 @@ test('Erstfokus: ohne Feld nimmt per Zeiger der Titel den Fokus, per Tastatur da
   }
   const css = readFileSync(fileURLToPath(new URL('../public/styles/layout.css', import.meta.url)), 'utf8');
   assert.match(css, /\.modal-panel__title\[tabindex="-1"\]:focus \{\s*outline: none;/, 'kein Ring um den Titel');
+});
+
+// Phase 4, B3 (decision E2): modal.js keeps the dialog lifecycle; focus moved to
+// components/dialog-focus.ts, field errors and button states to
+// components/form-feedback.ts. modal.js re-exports their names until the last page
+// imports them from their new home. Both numbers only sink: a new name belongs in its
+// home module, and a page that moved lets the re-export go.
+test('modal.js: 27 own exports and at most 18 re-exported names, each from its new home (ratchet)', () => {
+  const src = readFileSync(fileURLToPath(new URL('../public/components/modal.js', import.meta.url)), 'utf8');
+  const own = src.match(/^export (?:async function|function|const|let|class) \w+/gm) ?? [];
+  assert.ok(own.length <= 27, `modal.js defines ${own.length} exports, the ratchet stands at 27 - put a new name in its home module`);
+  const blocks = [...src.matchAll(/^export \{([^}]*)\} from '([^']+)';/gm)];
+  const homes = blocks.map(([, , from]) => from).sort();
+  assert.deepEqual(homes, ['/components/dialog-focus.ts', '/components/form-feedback.ts']);
+  const names = blocks.flatMap(([, list]) => list.split(',').map((n) => n.trim()).filter(Boolean));
+  assert.ok(names.length <= 18, `modal.js re-exports ${names.length} names, the ratchet stands at 18`);
 });

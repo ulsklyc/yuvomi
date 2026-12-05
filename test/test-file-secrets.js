@@ -197,8 +197,18 @@ function importSpecifiers(relPath) {
   return [...source.matchAll(/^import\s(?:[^'";]*?\sfrom\s)?['"]([^'"]+)['"]/gm)].map((m) => m[1]);
 }
 
-test('der Handschlag ist der erste Import in server/index.js', () => {
-  assert.equal(importSpecifiers('../server/index.js')[0], './utils/load-file-secrets.js');
+test('der Start von server/index.js liest ein Secret aus der Datei, bevor ein Modul es braucht', async () => {
+  // Am Programm statt am Text: der Server als Prozess, SESSION_SECRET nur als Datei, und
+  // die Datei traegt den Platzhalter aus .env.example. Laedt der Handschlag vor server/auth.js,
+  // sieht die Pruefung dort den Platzhalter und verweigert den Start mit genau diesem Grund;
+  // laedt er danach, sieht sie gar kein Secret (gegengeprueft: "SESSION_SECRET must be set").
+  const { startServerProcess } = await import('./helpers/server-process.js');
+  const file = secretFile('session-placeholder', 'REPLACE_WITH_a_long_random_string\n');
+  chmodSync(file, 0o600);
+  await assert.rejects(
+    startServerProcess({ env: { SESSION_SECRET: '', SESSION_SECRET_FILE: file } }),
+    /SESSION_SECRET is still the placeholder/,
+  );
 });
 
 test('setup.js lädt den Handschlag vor server/db.js', () => {

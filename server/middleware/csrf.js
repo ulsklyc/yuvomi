@@ -25,6 +25,34 @@ function generateToken() {
 }
 
 /**
+ * Ob der mitgeschickte Token zum Token der Sitzung passt: beide 64 Zeichen, der
+ * mitgeschickte nur Hex, verglichen per timingSafeEqual (ein fehlender oder
+ * kaputter Sitzungs-Token wirft dort und ergibt false). Ohne Express, damit ein zweiter Eingang (der
+ * direkte MCP-Weg, Strang 4S S3b) dieselbe Prüfung ruft statt sie nachzubauen.
+ * @param {string} headerToken  der Wert des X-CSRF-Token-Kopfs ('' wenn keiner kam)
+ * @param {string} sessionToken der Token der Sitzung
+ * @returns {boolean}
+ */
+function csrfTokenValid(headerToken, sessionToken) {
+  const expectedLen = TOKEN_LENGTH * 2; // 64 Hex-Zeichen
+  try {
+    return (
+      headerToken.length === expectedLen &&
+      sessionToken.length === expectedLen &&
+      // Nur valides Hex vergleichen (iOS kann Cookies korrumpieren)
+      /^[0-9a-f]+$/i.test(headerToken) &&
+      crypto.timingSafeEqual(
+        Buffer.from(headerToken,  'hex'),
+        Buffer.from(sessionToken, 'hex')
+      )
+    );
+  } catch {
+    // Buffer-Fehler bei korruptem Token: ungültig
+    return false;
+  }
+}
+
+/**
  * CSRF-Middleware für authentifizierte API-Routen.
  * Muss NACH requireAuth eingebunden werden.
  */
@@ -54,24 +82,7 @@ function csrfMiddleware(req, res, next) {
   }
 
   // CSRF-Token aus Header prüfen
-  const headerToken   = req.headers['x-csrf-token'] ?? '';
-  const sessionToken  = req.session.csrfToken;
-  const expectedLen   = TOKEN_LENGTH * 2; // 64 Hex-Zeichen
-
-  let tokenValid = false;
-  try {
-    tokenValid =
-      headerToken.length === expectedLen &&
-      sessionToken.length === expectedLen &&
-      // Nur valides Hex vergleichen (iOS kann Cookies korrumpieren)
-      /^[0-9a-f]+$/i.test(headerToken) &&
-      crypto.timingSafeEqual(
-        Buffer.from(headerToken,  'hex'),
-        Buffer.from(sessionToken, 'hex')
-      );
-  } catch {
-    // Buffer-Fehler bei korruptem Token - tokenValid bleibt false
-  }
+  const tokenValid = csrfTokenValid(req.headers['x-csrf-token'] ?? '', req.session.csrfToken);
 
   if (!tokenValid) {
     return res.status(403).json({ error: 'Invalid CSRF token.', code: 403, reason: 'csrf_invalid' });

@@ -144,10 +144,9 @@ async function deliver(database, now = NOW) {
   const channel = new Set();
   const bodies = new Map();
   const pushBodies = new Map();
-  await processDueNotifications({
-    database,
+  await processDueNotifications(database, {
     channelStore: createNotificationChannelStore({ db: database }),
-    pushService: { sendPushToUser: async (_userId, payload) => { push.add(payload.tag); pushBodies.set(payload.tag, payload.body); return 1; } },
+    pushService: { sendPushToUser: async (_db, _userId, payload) => { push.add(payload.tag); pushBodies.set(payload.tag, payload.body); return 1; } },
     providers: {
       ntfy: { id: 'ntfy', send: async ({ payload }) => { channel.add(payload.tag); bodies.set(payload.tag, payload.body); return { ok: true, status: 200 }; } },
     },

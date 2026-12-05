@@ -22,16 +22,17 @@
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { pageSource } from './page-files.js';
 
 globalThis.HTMLElement = globalThis.HTMLElement ?? class {};
 globalThis.customElements = globalThis.customElements ?? { define() {}, get() {} };
 const store = new Map();
-globalThis.localStorage = {
+globalThis.localStorage = /** @type {Storage} */ ({
   getItem: (k) => (store.has(k) ? store.get(k) : null),
   setItem: (k, v) => { store.set(k, String(v)); },
   removeItem: (k) => { store.delete(k); },
   clear: () => store.clear(),
-};
+});
 globalThis.document = globalThis.document ?? {
   documentElement: { classList: { toggle() {}, add() {}, remove() {}, contains() { return false; } } },
 };
@@ -374,9 +375,9 @@ test('schedule: members and existing plan owners stay on offer', () => {
 // aendert, und Anzeigen, die Namen gespeicherter Verweise aufloesen
 // --------------------------------------------------------------------------
 
-const { __test: calendar } = await import('../public/pages/calendar.js');
+const { __test: calendar } = await import('../public/pages/calendar/index.ts');
 const { __test: documents } = await import('../public/pages/documents.js');
-const { __test: dashboard } = await import('../public/pages/dashboard.js');
+const { __test: dashboard } = await import('../public/pages/dashboard/index.ts');
 
 test('calendar: editing an event keeps its stored visibility in the form when at most one member is listed', () => {
   // state.users (aus /family/members) ist hier leer - wie in jedem Haushalt,
@@ -508,7 +509,7 @@ test('privacy: with one member, the protective fields stay while another account
   // den Kalender lesen kann: ein neuer Eintrag ohne Sichtbarkeitsfeld bliebe
   // bei "alle" und waere fuer das Personal lesbar.
   setHouseholdSize(1);
-  const event = { id: 8, title: 'Arzt', start_datetime: '2030-05-01T10:00', end_datetime: '2030-05-01T11:00', visibility: 'all', assigned_users: [] };
+  const event = /** @type {import('../public/pages/calendar/event-form.ts').CalendarEventDetail} */ (/** @type {unknown} */ ({ id: 8, title: 'Arzt', start_datetime: '2030-05-01T10:00', end_datetime: '2030-05-01T11:00', visibility: 'all', assigned_users: [] }));
   const render = () => ({
     task: tasks.renderModalContent({ task: null, users: [ANNA] }),
     document: documents.documentVisibilityFieldHtml(null),
@@ -746,7 +747,7 @@ test('R24: Aufgaben-Verlauf, Filterblatt, Belohnungen und Kalender bauen ihre Pe
   assert.match(tasksSrc, /personChipsHtml\(\{\s*filter: 'assigned_to'/, 'Filterblatt');
   assert.doesNotMatch(tasksSrc, /group-toggle history-people|history-people__mark|data-history-user/, 'kein Umschalter-Dialekt mehr im Verlauf');
   assert.match(read('pages/rewards.js'), /personChipsHtml\(\{\s*filter: 'ledger-member'/, 'Belohnungen');
-  assert.match(read('pages/calendar.js'), /personChipsHtml\(\{\s*filter: 'person'/, 'Kalender');
+  assert.match(pageSource('calendar'), /personChipsHtml\(\{\s*filter: 'person'/, 'Kalender');
   // S10 (G4-Notizen-P3-2): der Verfasserfilter der Notizen war die vierte
   // Form - Namen-Chips ohne Scheibe, von Hand gebaut.
   const notesSrc = read('pages/notes.js');

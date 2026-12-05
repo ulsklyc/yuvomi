@@ -330,7 +330,7 @@ test('keine ausgeschriebene Lebensdauer neben der Konstante', () => {
       if (!/\bmaxAge\b/.test(code)) return;
       // Anonymous passkey ceremonies deliberately use their challenge lifetime.
       // test:passkeys checks short anonymous sessions and normal sessions after proof.
-      const anonymousPasskeyTTL = datei === 'server/auth.js' && code.includes('passkeys.CHALLENGE_TTL_MS');
+      const anonymousPasskeyTTL = datei === 'server/auth/routes/passkeys.ts' && code.includes('passkeys.CHALLENGE_TTL_MS');
       if (/\bmaxAge\s*[:=?]/.test(code) && !code.includes('SESSION_MAX_AGE_MS') && !anonymousPasskeyTTL) {
         abweichungen.push(`${datei}:${i + 1}: ${zeile.trim()}`);
       }

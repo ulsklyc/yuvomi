@@ -1,12 +1,10 @@
-<!-- version: 2.96.0 -->
-This update is mostly about reliability when two things happen at the same moment. Several actions check something, wait for a server or a file upload, and only then save; a change made in that moment could be lost, overruled or saved twice. That is fixed across the app: a sync no longer undoes an edit made while it runs, a reminder is no longer sent twice when a push service answers slowly, Outlook, CardDAV and recipe provider syncs of one account no longer get in each other's way, and a calendar attachment upload no longer writes back an older version of the event. A password reset link now works exactly once, and rights count at the moment of saving, not only when the request arrived.
+<!-- version: 2.98.0 -->
+Family members can now share their own availability. Tap your row on the family tile to set yourself as available, busy, do not disturb or away, with an optional note and an expiry; everyone in the household sees it on your row until it runs out.
 
-When a recurring event or a CalDAV account is changed elsewhere while you save it, the app now says "changed elsewhere, please save again" instead of showing a general error.
+Live folders in Documents grow up: saved Paperless views open as live document folders you can keep private or share, local tag-filter views work without creating a view in Paperless, and tags on linked documents can be seen and edited. Administrators choose the allowed tags per connection and whether members use the shared token or their own.
 
-Large shopping lists, calendars and task lists change quickly again; renaming or clearing thousands of items no longer takes seconds.
+Several fixes: completing a recurring task carries its reminder over to the next occurrence, and a done or archived task no longer reminds. Backup rotation deletes old WebDAV backups on servers with a base path, a CalDAV address that points at one calendar is honoured, and notifications show the Yuvomi mark in the Android status bar instead of a white square. The wall on a paired display shows waste pickups, expiring pantry items and the housekeeper again.
 
-Under the hood, the database code was reorganised: every migration is now its own file, and a new installation starts from a schema baseline instead of replaying all migrations. Existing installations are not affected by this part.
+This update changes the database once on start. No action is needed from you.
 
-This update changes the database once on start and rebuilds the search index. No action is needed from you.
-
-Full release notes are available at https://github.com/ulsklyc/yuvomi/releases/tag/v2.96.0
+Full release notes are available at https://github.com/ulsklyc/yuvomi/releases/tag/v2.98.0

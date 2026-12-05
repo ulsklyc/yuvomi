@@ -80,7 +80,7 @@ router.put('/caregivers/:subjectId', requireAdmin, validateRequest(), (req, res)
     // nimmt ihm seine Betreuungen; ohne diese Zeile liesse sich die naechste
     // gleich wieder eintragen, fuer ein Konto, das nie mehr hereinkommt.
     const stored = new Set(caregiversOf(db.get(), subjectId));
-    const former = ids.filter((id) => !stored.has(id) && !isActiveAccount(id, { db: db.get() }));
+    const former = ids.filter((id) => !stored.has(id) && !isActiveAccount(db.get(), id));
     if (former.length) {
       return res.status(400).json({
         error: `A deactivated account cannot be a caregiver - user ${former.join(', ')}.`,
@@ -95,7 +95,7 @@ router.put('/caregivers/:subjectId', requireAdmin, validateRequest(), (req, res)
     // ein neuer Leser fuer Daten, deren Eigentuemer nicht mehr widersprechen
     // kann. Was mit diesen Daten geschieht, ist offen (#1381).
     const added = ids.filter((id) => !stored.has(id));
-    if (added.length && !isActiveAccount(subjectId, { db: db.get() })) {
+    if (added.length && !isActiveAccount(db.get(), subjectId)) {
       return res.status(400).json({
         error: 'A deactivated account cannot get new caregivers.',
         code: 400,

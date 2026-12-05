@@ -7,6 +7,8 @@
 @import url('/styles/split-expenses.css');
 @import url('/styles/subscriptions.css');
 
+@layer legacy {
+
 /* --------------------------------------------------------
  * Modul-Akzent
  * -------------------------------------------------------- */
@@ -3530,3 +3532,4 @@ button.budget-entry__title {
 .budget-entry__amount--transfer { color: var(--color-text-primary); }
 .budget-entry__indicator--transfer { background-color: var(--color-text-secondary); }
 .budget-entry--upcoming .budget-entry__indicator--transfer { color: var(--color-text-secondary); }
+} /* @layer legacy */

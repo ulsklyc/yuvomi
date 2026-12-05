@@ -3,7 +3,8 @@ import { readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
 import { resolveDbPath } from '../server/utils/db-path.js';
-import { ENV_SCHEMA } from '../tools/installer/env-schema.js';
+import { __test as uploadLimits } from '../server/utils/upload-limit.js';
+import { ENV_SCHEMA, RERUN_PREFILL_KEYS } from '../tools/installer/env-schema.js';
 
 const ORIGINAL_KEYS = [
   'SESSION_SECRET', 'DB_ENCRYPTION_KEY', 'WEATHER_LAT',
@@ -98,12 +99,17 @@ const PASSWORD_LOGIN_KEYS = ['AUTH_ALLOW_PASSWORD_LOGIN'];
 // App-Variable, die im Container dasselbe bedeutet wie auf dem Host.
 const MODULE_WEB_INSTALL_KEYS = ['MODULES_ALLOW_WEB_INSTALL'];
 
+// Anmeldung mit Home Assistant (#2428): die Alternative zu den vier OIDC-Werten.
+// Stand bis 29.11.2026 als bewusste Ausnahme in INTENTIONALLY_NOT_IN_INSTALLER;
+// seitdem fragt der Web-Installer beide Werte in der SSO-Karte ab.
+const HOMEASSISTANT_KEYS = ['HOMEASSISTANT_URL', 'HOMEASSISTANT_INTERNAL_URL'];
+
 const TOTAL_KEYS = ORIGINAL_KEYS.length + GOOGLE_DRIVE_KEYS.length + OUTLOOK_KEYS.length + 2 + P5_KEYS.length
   + DOCUMENT_STORAGE_KEYS.length + DOCUMENT_STORAGE_LOCAL_KEYS.length
   + SUBSCRIPTION_KEYS.length + EMAIL_KEYS.length + WEBDAV_BACKUP_KEYS.length
   + WIZARD_EXTRA_KEYS.length + COMPLETENESS_KEYS.length + UPLOAD_KEYS.length
   + OIDC_SIGNUP_KEYS.length + PASSWORD_LOGIN_KEYS.length
-  + MODULE_WEB_INSTALL_KEYS.length; // + TZ + OIKOS_HTTP_PORT
+  + MODULE_WEB_INSTALL_KEYS.length + HOMEASSISTANT_KEYS.length; // + TZ + OIKOS_HTTP_PORT
 
 // ── Regel-Guard: .env.example ⇄ ENV_SCHEMA ⇄ gesendetes env-Objekt ───────────
 //
@@ -119,13 +125,6 @@ const TOTAL_KEYS = ORIGINAL_KEYS.length + GOOGLE_DRIVE_KEYS.length + OUTLOOK_KEY
 
 const INTENTIONALLY_NOT_IN_INSTALLER = {
   PASSKEYS_ENABLED: 'Optional runtime policy for an existing HTTPS installation; no additional installer step is needed to enable passkeys. Administrators can disable them in .env.',
-  HOMEASSISTANT_URL:
-    'Anmeldung mit Home Assistant ist eine Alternative zu den vier OIDC-Werten, die der Wizard '
-    + 'abfragt. Wer Yuvomi neben Home Assistant betreibt, setzt die Zeile in der Regel spaeter, '
-    + 'wenn beide laufen; im Wizard waere sie eine zweite SSO-Frage, die die erste verwirrt.',
-  HOMEASSISTANT_INTERNAL_URL:
-    'Nur noetig, wenn der Server Home Assistant unter einer anderen Adresse erreicht als der '
-    + 'Browser (gemeinsames Docker-Netz). Haengt an HOMEASSISTANT_URL, siehe dort.',
   // Setzt jeder Container-Descriptor selbst; im Installer wäre der Wert eine
   // zweite Wahrheit, die der Descriptor überschreibt.
   NODE_ENV: 'Vom Image gesetzt (production).',
@@ -461,10 +460,8 @@ test('das Upload-Limit prueft dieselben Grenzen wie der Server und meldet am Fel
   // (server/utils/upload-limit.js). Nimmt der Wizard mehr an, steht in der .env
   // ein Wert, den die App nie benutzt - geprueft wird deshalb gegen die
   // Konstanten dort, nicht gegen eine abgeschriebene Zahl.
-  const server = readFileSync(new URL('../server/utils/upload-limit.js', import.meta.url), 'utf8');
-  const min = Number(server.match(/const MIN_MB\s*=\s*(\d+);/)?.[1]);
-  const max = Number(server.match(/const MAX_MB\s*=\s*(\d+);/)?.[1]);
-  const def = server.match(/const DEFAULT_MB\s*=\s*(\d+);/)?.[1];
+  const { MIN_MB: min, MAX_MB: max } = uploadLimits;
+  const def = String(uploadLimits.DEFAULT_MB);
   assert.ok(min && max && def, 'Grenzen in upload-limit.js nicht gefunden');
   assert.equal(ENV_SCHEMA.find(e => e.key === 'MAX_UPLOAD_MB').default, def, 'Schema-Default weicht vom Server ab');
 
@@ -517,6 +514,26 @@ test('ENV_SCHEMA enthält alle Original-Keys, TZ, OIKOS_HTTP_PORT, P5, Subscript
   for (const k of [...EMAIL_KEYS, ...WEBDAV_BACKUP_KEYS, ...WIZARD_EXTRA_KEYS]) {
     assert.ok(keys.includes(k), `Wizard-Ausbau-Key fehlt: ${k}`);
   }
+});
+
+test('die Home-Assistant-Werte stehen optional am Ende der oidc-Gruppe und werden vorbelegt', () => {
+  const keys = ENV_SCHEMA.map(e => e.key);
+  for (const key of HOMEASSISTANT_KEYS) {
+    const e = ENV_SCHEMA.find(x => x.key === key);
+    assert.ok(e, `${key} fehlt im ENV_SCHEMA`);
+    assert.equal(e.type, 'user', `${key}: type`);
+    assert.equal(e.group, 'oidc', `${key}: group`);
+    assert.equal(e.required, false, `${key}: required`);
+    assert.equal(e.writeToEnv, true, `${key}: writeToEnv`);
+    assert.ok(!e.secret, `${key} ist eine Adresse, kein Secret`);
+    assert.ok(RERUN_PREFILL_KEYS.includes(key), `${key} fehlt in RERUN_PREFILL_KEYS - ein Rerun verlöre den Wert`);
+  }
+  // Direkt nach den OIDC-Eintraegen, als Ende der oidc-Gruppe - dieselbe
+  // Reihenfolge wie in .env.example.
+  const oidc = ENV_SCHEMA.filter(e => e.group === 'oidc').map(e => e.key);
+  assert.deepEqual(oidc.slice(-2), HOMEASSISTANT_KEYS);
+  const first = keys.indexOf(oidc[0]);
+  assert.deepEqual(keys.slice(first, first + oidc.length), oidc, 'die oidc-Gruppe steht nicht am Stueck');
 });
 
 test('E-Mail/SMTP-Keys sind optional, das Passwort ist ein Secret', () => {
@@ -1069,36 +1086,30 @@ function serviceFiles(dir = '../server/services/') {
   return out;
 }
 
-/** Die env-Namen, an denen eine UI-Sperre hängt - aus den Services abgeleitet. */
+/**
+ * Die env-Namen, an denen eine UI-Sperre hängt: jeder Service, der `envControlled`
+ * zusagt, exportiert sie als UI_LOCKING_ENV_KEYS (importiert, nicht aus dem Text
+ * geschnitten). Welche Services das sind, sagt das Muster ueber alle Service-Dateien.
+ */
+const LOCKING_SERVICES = serviceFiles()
+  .filter((/** @type {string} */ file) => /envControlled/.test(readFileSync(new URL(file, import.meta.url), 'utf8')));
+const LOCKING_MODULES = await Promise.all(LOCKING_SERVICES.map(async (/** @type {string} */ file) => [file, await import(file)]));
+
 function uiLockingEnvKeys() {
-  const SHAPES = [
-    /env:\s*'([A-Z][A-Z0-9_]{2,})'/g,                                    // CONFIG_KEYS (email.js)
-    /^const ENV_[A-Z0-9_]*\s*=\s*process\.env\.([A-Z][A-Z0-9_]{2,})/gm,  // const ENV_URL (backup-webdav.js)
-    /:\s*'([A-Z][A-Z0-9_]{2,})'/g,                                       // ENV_FIELDS (document-storage.js)
-  ];
   const keys = new Set();
-  let services = 0;
-
-  for (const file of serviceFiles()) {
-    const src = readFileSync(new URL(file, import.meta.url), 'utf8');
-    if (!/envControlled/.test(src)) continue;
-    services += 1;
-    const own = new Set();
-    for (const shape of SHAPES) for (const m of src.matchAll(shape)) own.add(m[1]);
-    // Ein Service, der die Sperre zusagt und keinen Schluessel hergibt, hat eine
-    // vierte Schreibweise - dann fehlt hier eine, und der Guard sagt es, statt
-    // still weniger zu pruefen.
-    assert.ok(own.size > 0,
-      `${file.replace(/^\.\.\//, '')} sagt eine UI-Sperre zu (envControlled), aber keine der drei `
-      + 'bekannten Schreibweisen liefert einen env-Namen. Die Ableitung gehoert erweitert.');
-    for (const key of own) keys.add(key);
+  for (const [file, mod] of LOCKING_MODULES) {
+    // Ein Service, der die Sperre zusagt und seine Schluessel nicht nennt, faellt
+    // hier auf, statt still weniger zu pruefen.
+    assert.ok(Array.isArray(mod.UI_LOCKING_ENV_KEYS) && mod.UI_LOCKING_ENV_KEYS.length > 0,
+      `${file.replace(/^\.\.\//, '')} sagt eine UI-Sperre zu (envControlled), exportiert aber keine `
+      + 'UI_LOCKING_ENV_KEYS.');
+    for (const key of mod.UI_LOCKING_ENV_KEYS) keys.add(key);
   }
-
-  assert.ok(services >= 3,
-    `Nur ${services} Services mit envControlled gefunden (gemessen: email, backup-webdav, `
-    + 'document-storage). Die Ableitung greift nicht mehr.');
+  assert.ok(LOCKING_MODULES.length >= 3,
+    `Nur ${LOCKING_MODULES.length} Services mit envControlled gefunden (gemessen: email, backup-webdav, `
+    + 'document-storage).');
   assert.ok(keys.size >= 15,
-    `Nur ${keys.size} sperrende Schluessel abgeleitet (gemessen: 18).`);
+    `Nur ${keys.size} sperrende Schluessel (gemessen: 18).`);
   return [...keys];
 }
 

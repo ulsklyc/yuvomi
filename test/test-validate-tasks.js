@@ -1,7 +1,7 @@
 /**
  * Test: request validation in the tasks routes (#2810, phase 2 section E,
  *       group 11a)
- * Purpose: server/routes/tasks.js checks every request against the schema of
+ * Purpose: server/routes/tasks/ checks every request against the schema of
  *          its operation in the OpenAPI document (`validateRequest()` in every
  *          route, 32) before the handler runs. Held here against the real
  *          router at its real prefix (test/tasks-app.js):

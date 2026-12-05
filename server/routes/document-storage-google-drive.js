@@ -1,6 +1,7 @@
 import express from 'express';
 import { refuseWhileRestoring } from '../middleware/restore-gate.js';
 import { requireAdmin } from '../auth.js';
+import { get as getDb } from '../db.js';
 import { createLogger } from '../logger.js';
 import * as googleDriveStorage from '../services/google-drive-storage.js';
 import { remoteFailure } from '../utils/http.js';
@@ -63,7 +64,8 @@ router.get('/callback', requireAdmin, refuseWhileRestoring, validateRequest(), a
   delete req.session.googleDriveOAuthState;
 
   try {
-    await googleDriveStorage.handleCallback(code);
+    const database = getDb();
+    await googleDriveStorage.handleCallback(database, code);
     return res.redirect(`${SETTINGS_URL}&drive_ok=1`);
   } catch (callbackError) {
     log.error('GET /callback error:', callbackError);
@@ -73,7 +75,8 @@ router.get('/callback', requireAdmin, refuseWhileRestoring, validateRequest(), a
 
 router.post('/test', requireAdmin, validateRequest(), async (_req, res) => {
   try {
-    const data = await googleDriveStorage.testConnection();
+    const database = getDb();
+    const data = await googleDriveStorage.testConnection(database);
     res.json({ data });
   } catch (error) {
     log.error('POST /test error:', error);
@@ -83,8 +86,9 @@ router.post('/test', requireAdmin, validateRequest(), async (_req, res) => {
 
 router.delete('/disconnect', requireAdmin, validateRequest(), (req, res) => {
   try {
-    googleDriveStorage.disconnect();
-    res.json({ data: googleDriveStorage.getStatus() });
+    const database = getDb();
+    googleDriveStorage.disconnect(database);
+    res.json({ data: googleDriveStorage.getStatus(database) });
   } catch (error) {
     log.error('DELETE /disconnect error:', error);
     sendStorageError(res, error);

@@ -1,6 +1,6 @@
 /**
  * Test: request validation in the housekeeping and rewards modules (#2810, phase 2 section E, group 3)
- * Purpose: server/routes/housekeeping.js (24 routes) and server/routes/rewards.js
+ * Purpose: server/routes/housekeeping/ (24 routes) and server/routes/rewards.js
  *          (19 routes) check every request against the schema of its operation
  *          in the OpenAPI document (`validateRequest()` in every route) before
  *          the handler runs. Held here against the real routers at their real
@@ -42,7 +42,7 @@ import assert from 'node:assert/strict';
 import express from 'express';
 
 const dbmod = await import('../server/db.js');
-const { default: housekeepingRouter } = await import('../server/routes/housekeeping.js');
+const { default: housekeepingRouter } = await import('../server/routes/housekeeping/index.ts');
 const { default: rewardsRouter } = await import('../server/routes/rewards.js');
 const { defaultEmptyBody } = await import('../server/middleware/empty-body.js');
 const { createErrorHandler } = await import('../server/middleware/error-handler.js');

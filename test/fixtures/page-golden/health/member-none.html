@@ -1,0 +1,340 @@
+# GET /api/v1/auth/me 200
+# GET /api/v1/family/members 200
+# GET /api/v1/health/activities 403
+# GET /api/v1/health/caregivers/me 403
+# GET /api/v1/health/cycle/logs?user_id=5 403
+# GET /api/v1/health/cycle/periods?user_id=5 403
+# GET /api/v1/health/cycle/settings 403
+# GET /api/v1/health/fasting/state 403
+# GET /api/v1/health/labs 403
+# GET /api/v1/health/medications?user_id=5&include=schedules,logs&logs_from=2026-02-10T00:00&logs_to=2026-03-11T23:59 403
+# GET /api/v1/health/nutrition/summary 403
+# GET /api/v1/health/prevention/due 403
+# GET /api/v1/health/visibility-defaults 403
+# GET /api/v1/health/vitals?user_id=5 403
+# GET /api/v1/preferences 200
+<main id="component-root">
+  <div class="app-page app-page--dashboard app-page--list-detail health-page" data-composition="dashboard">
+    <header class="health-toolbar page-toolbar page-toolbar--title-tools">
+      <a class="health-toolbar__back" hidden href="/health">
+        <i aria-hidden="true" class="health-toolbar__back-icon" data-lucide="chevron-left">
+        </i>
+        <span>
+          Gesundheit
+        </span>
+      </a>
+      <h1 class="page-toolbar__title">
+        Gesundheit
+      </h1>
+      <div class="health-toolbar__person" data-health-person-slot data-popover-menus="true">
+      </div>
+      <div class="page-toolbar__actions">
+        <span class="health-toolbar__tools" id="health-tools">
+          <button aria-label="Export (CSV)" class="btn btn--icon btn--secondary page-tools-btn page-tools-btn--direct" data-action="health-export" title="Export (CSV)" type="button">
+            <i aria-hidden="true" class="icon-md" data-lucide="download">
+            </i>
+          </button>
+        </span>
+      </div>
+    </header>
+    <div class="health-split split-view">
+      <div class="health-browse page-scrollport split-view__list" data-scroll-port="health">
+        <section aria-labelledby="health-priority-title" class="health-priority-region">
+          <h2 class="sr-only" id="health-priority-title">
+            Heute
+          </h2>
+          <div class="health-priority" data-health-priority data-popover-menus="true">
+          </div>
+          <div aria-hidden="true" class="health-priority-skeleton" data-health-priority-skeleton>
+            <div class="health-priority-skeleton__card health-priority-skeleton__card--due skeleton-card">
+              <div class="skeleton skeleton-line skeleton-line--title">
+              </div>
+              <div class="skeleton skeleton-line skeleton-line--medium">
+              </div>
+              <div class="skeleton skeleton-line skeleton-line--full">
+              </div>
+            </div>
+          </div>
+        </section>
+        <nav aria-label="Gesundheit" class="health-areas">
+          <ul class="health-areas__group health-areas__overview row-divided" role="list">
+            <li>
+              <a aria-current="true" class="health-area-row is-selected list-row" data-md-id="overview" href="/health">
+                <span aria-hidden="true" class="health-area-row__icon">
+                  <i data-lucide="heart-pulse">
+                  </i>
+                </span>
+                <span class="health-area-row__main list-row__main">
+                  <span class="health-area-row__name list-row__name">
+                    Übersicht
+                  </span>
+                  <span class="health-area-row__status list-row__meta" data-health-area-status="overview">
+                  </span>
+                </span>
+                <i aria-hidden="true" class="health-area-row__chevron" data-lucide="chevron-right">
+                </i>
+              </a>
+            </li>
+          </ul>
+          <h2 class="health-areas__title u-section-title" id="health-areas-title">
+            Alle Bereiche
+          </h2>
+          <ul aria-labelledby="health-areas-title" class="health-areas__group health-areas__list row-divided" role="list">
+            <li>
+              <a class="health-area-row list-row" data-md-id="vitals" href="/health/vitals">
+                <span aria-hidden="true" class="health-area-row__icon">
+                  <i data-lucide="activity">
+                  </i>
+                </span>
+                <span class="health-area-row__main list-row__main">
+                  <span class="health-area-row__name list-row__name">
+                    Vitalwerte
+                  </span>
+                  <span class="health-area-row__status list-row__meta" data-health-area-status="vitals">
+                  </span>
+                </span>
+                <i aria-hidden="true" class="health-area-row__chevron" data-lucide="chevron-right">
+                </i>
+              </a>
+            </li>
+            <li>
+              <a class="health-area-row list-row" data-md-id="cycle" href="/health/cycle">
+                <span aria-hidden="true" class="health-area-row__icon">
+                  <i data-lucide="droplet">
+                  </i>
+                </span>
+                <span class="health-area-row__main list-row__main">
+                  <span class="health-area-row__name list-row__name">
+                    Zyklus
+                  </span>
+                  <span class="health-area-row__status list-row__meta" data-health-area-status="cycle">
+                  </span>
+                </span>
+                <i aria-hidden="true" class="health-area-row__chevron" data-lucide="chevron-right">
+                </i>
+              </a>
+            </li>
+            <li>
+              <a class="health-area-row list-row" data-md-id="fasting" href="/health/fasting">
+                <span aria-hidden="true" class="health-area-row__icon">
+                  <i data-lucide="timer">
+                  </i>
+                </span>
+                <span class="health-area-row__main list-row__main">
+                  <span class="health-area-row__name list-row__name">
+                    Fasten
+                  </span>
+                  <span class="health-area-row__status list-row__meta" data-health-area-status="fasting">
+                  </span>
+                </span>
+                <i aria-hidden="true" class="health-area-row__chevron" data-lucide="chevron-right">
+                </i>
+              </a>
+            </li>
+            <li>
+              <a class="health-area-row list-row" data-md-id="meds" href="/health/meds">
+                <span aria-hidden="true" class="health-area-row__icon">
+                  <i data-lucide="pill">
+                  </i>
+                </span>
+                <span class="health-area-row__main list-row__main">
+                  <span class="health-area-row__name list-row__name">
+                    Medikamente
+                  </span>
+                  <span class="health-area-row__status list-row__meta" data-health-area-status="meds">
+                  </span>
+                </span>
+                <i aria-hidden="true" class="health-area-row__chevron" data-lucide="chevron-right">
+                </i>
+              </a>
+            </li>
+            <li>
+              <a class="health-area-row list-row" data-md-id="prevention" href="/health/prevention">
+                <span aria-hidden="true" class="health-area-row__icon">
+                  <i data-lucide="syringe">
+                  </i>
+                </span>
+                <span class="health-area-row__main list-row__main">
+                  <span class="health-area-row__name list-row__name">
+                    Vorsorge
+                  </span>
+                  <span class="health-area-row__status list-row__meta" data-health-area-status="prevention">
+                  </span>
+                </span>
+                <i aria-hidden="true" class="health-area-row__chevron" data-lucide="chevron-right">
+                </i>
+              </a>
+            </li>
+            <li>
+              <a class="health-area-row list-row" data-md-id="labs" href="/health/labs">
+                <span aria-hidden="true" class="health-area-row__icon">
+                  <i data-lucide="flask-conical">
+                  </i>
+                </span>
+                <span class="health-area-row__main list-row__main">
+                  <span class="health-area-row__name list-row__name">
+                    Laborwerte
+                  </span>
+                  <span class="health-area-row__status list-row__meta" data-health-area-status="labs">
+                  </span>
+                </span>
+                <i aria-hidden="true" class="health-area-row__chevron" data-lucide="chevron-right">
+                </i>
+              </a>
+            </li>
+            <li>
+              <a class="health-area-row list-row" data-md-id="activity" href="/health/activity">
+                <span aria-hidden="true" class="health-area-row__icon">
+                  <i data-lucide="dumbbell">
+                  </i>
+                </span>
+                <span class="health-area-row__main list-row__main">
+                  <span class="health-area-row__name list-row__name">
+                    Aktivität
+                  </span>
+                  <span class="health-area-row__status list-row__meta" data-health-area-status="activity">
+                  </span>
+                </span>
+                <i aria-hidden="true" class="health-area-row__chevron" data-lucide="chevron-right">
+                </i>
+              </a>
+            </li>
+            <li>
+              <a class="health-area-row list-row" data-md-id="nutrition" href="/health/nutrition">
+                <span aria-hidden="true" class="health-area-row__icon">
+                  <i data-lucide="salad">
+                  </i>
+                </span>
+                <span class="health-area-row__main list-row__main">
+                  <span class="health-area-row__name list-row__name">
+                    Nährwerte
+                  </span>
+                  <span class="health-area-row__status list-row__meta" data-health-area-status="nutrition">
+                  </span>
+                </span>
+                <i aria-hidden="true" class="health-area-row__chevron" data-lucide="chevron-right">
+                </i>
+              </a>
+            </li>
+          </ul>
+        </nav>
+        <div class="health-stage" data-health-stage>
+        </div>
+      </div>
+      <section aria-label="Gesundheit" class="split-view__detail" id="health-detail" tabindex="-1">
+        <div class="split-view__empty" data-md-empty hidden>
+          <div class="empty-state split-view__empty-state">
+            <i aria-hidden="true" class="empty-state__icon" data-lucide="heart-pulse">
+            </i>
+            <h2 class="empty-state__title">
+              Wähle einen Bereich
+            </h2>
+          </div>
+        </div>
+        <div class="split-view__detail-body" data-md-body>
+          <header class="health-detail-head split-view__detail-head" hidden>
+            <span aria-hidden="true" class="health-area-row__icon health-detail-head__seal" data-health-detail-seal data-icon="heart-pulse">
+              <i data-lucide="heart-pulse">
+              </i>
+            </span>
+            <p aria-hidden="true" class="health-detail-head__title split-view__detail-title" data-health-detail-title>
+              Übersicht
+            </p>
+          </header>
+          <div class="health-panels">
+            <section aria-labelledby="health-panel-title-overview" class="health-panel" data-health-panel="/health">
+              <h2 class="health-panel__title sr-only" id="health-panel-title-overview">
+                Übersicht
+              </h2>
+              <div class="health-overview" data-overview-root>
+                <div class="empty-state" role="alert">
+                  <i aria-hidden="true" class="empty-state__icon" data-lucide="triangle-alert">
+                  </i>
+                  <h2 class="empty-state__title">
+                    Übersicht konnte nicht geladen werden
+                  </h2>
+                  <p class="empty-state__description">
+                    Du hast keinen Zugriff auf dieses Modul.
+                  </p>
+                  <details class="empty-state__details">
+                    <summary>
+                      Technische Details
+                    </summary>
+                    <pre>
+                      HTTP 403
+                    </pre>
+                  </details>
+                  <button class="btn btn--primary empty-state__cta" type="button">
+                    <i aria-hidden="true" class="icon-md" data-lucide="refresh-cw">
+                    </i>
+                    Erneut versuchen
+                  </button>
+                </div>
+              </div>
+            </section>
+            <section aria-labelledby="health-panel-title-vitals" class="health-panel" data-health-panel="/health/vitals" hidden>
+              <h2 class="health-panel__title sr-only" id="health-panel-title-vitals">
+                Vitalwerte
+              </h2>
+              <div class="health-vitals" data-vitals-root>
+              </div>
+            </section>
+            <section aria-labelledby="health-panel-title-cycle" class="health-panel" data-health-panel="/health/cycle" hidden>
+              <h2 class="health-panel__title sr-only" id="health-panel-title-cycle">
+                Zyklus
+              </h2>
+              <div class="health-cycle" data-cycle-root>
+              </div>
+            </section>
+            <section aria-labelledby="health-panel-title-fasting" class="health-panel" data-health-panel="/health/fasting" hidden>
+              <h2 class="health-panel__title sr-only" id="health-panel-title-fasting">
+                Fasten
+              </h2>
+              <div class="health-fasting" data-fasting-root>
+              </div>
+            </section>
+            <section aria-labelledby="health-panel-title-meds" class="health-panel" data-health-panel="/health/meds" hidden>
+              <h2 class="health-panel__title sr-only" id="health-panel-title-meds">
+                Medikamente
+              </h2>
+              <div class="health-meds" data-meds-root>
+              </div>
+            </section>
+            <section aria-labelledby="health-panel-title-prevention" class="health-panel" data-health-panel="/health/prevention" hidden>
+              <h2 class="health-panel__title sr-only" id="health-panel-title-prevention">
+                Vorsorge &amp; Impfungen
+              </h2>
+              <div class="health-prevention" data-prevention-root>
+              </div>
+            </section>
+            <section aria-labelledby="health-panel-title-labs" class="health-panel" data-health-panel="/health/labs" hidden>
+              <h2 class="health-panel__title sr-only" id="health-panel-title-labs">
+                Laborwerte
+              </h2>
+              <div class="health-labs" data-labs-root>
+              </div>
+            </section>
+            <section aria-labelledby="health-panel-title-activity" class="health-panel" data-health-panel="/health/activity" hidden>
+              <h2 class="health-panel__title sr-only" id="health-panel-title-activity">
+                Aktivität
+              </h2>
+              <div class="health-activity" data-activity-root>
+              </div>
+            </section>
+            <section aria-labelledby="health-panel-title-nutrition" class="health-panel" data-health-panel="/health/nutrition" hidden>
+              <h2 class="health-panel__title sr-only" id="health-panel-title-nutrition">
+                Nährwerte
+              </h2>
+              <div class="health-nutrition" data-nutrition-root>
+              </div>
+            </section>
+          </div>
+        </div>
+      </section>
+    </div>
+    <button aria-label="Schnell erfassen" class="page-fab" data-dock-label="Erfassen" hidden id="health-fab" style="display: none;" type="button">
+      <i aria-hidden="true" data-lucide="plus">
+      </i>
+    </button>
+  </div>
+</main>

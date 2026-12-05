@@ -10,7 +10,7 @@ import { withTx } from '../db/tx.ts';
 import { validateRequest } from '../api/validate-request.ts';
 import { str, collectErrors, MAX_TEXT, MAX_TITLE } from '../api/formats.ts';
 import { isAdminRequest } from '../middleware/require-admin.js';
-import { toggleChecklistLine } from '../../public/utils/markdown-checklist.js';
+import { toggleChecklistLine } from '../../public/shared/markdown-checklist.js';
 import {
   mayChangeRecord,
   resolvePermissions,
@@ -33,7 +33,7 @@ import {
   mayChangeNoteVisibility,
   noteLockedFor,
   noteVisibilityValue,
-} from '../../public/utils/note-access.js';
+} from '../../public/shared/note-access.js';
 
 const router  = express.Router();
 
@@ -57,7 +57,7 @@ function canManageHousehold(req) {
 //
 // GESPERRTE NOTIZ (#1602): davor steht die Sperre, und sie gilt GANZ - auch die
 // beiden offenen Gesten oben (`interaction`) sind dann zu. Was sie freigibt,
-// steht in `noteLockedFor()` (public/utils/note-access.js): Ersteller:in und
+// steht in `noteLockedFor()` (public/shared/note-access.js): Ersteller:in und
 // Admins.
 function refuseForeignNote(req, res, note, { interaction = false } = {}) {
   if (noteLockedFor(note, viewerOf(req))) {

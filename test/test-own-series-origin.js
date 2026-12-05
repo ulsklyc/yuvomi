@@ -244,7 +244,7 @@ const PROVIDERS = {
     setup() {
       db.prepare("INSERT OR REPLACE INTO sync_config (key, value) VALUES ('google_access_token','a')").run();
       db.prepare("INSERT OR REPLACE INTO sync_config (key, value) VALUES ('google_refresh_token','r')").run();
-      google.__test.setCalendarEnabled('family', true, { name: 'Family' });
+      google.__test.setCalendarEnabled(db, 'family', true, { name: 'Family' });
       this.calendar = fakeGoogle();
       this.target = { target_google_calendar_id: 'family' };
     },
@@ -558,7 +558,7 @@ for (const name of Object.keys(PROVIDERS)) {
   });
 
   test(`${name} [${ZONE}] Sekunden im eingelesenen Start: das Formular kann sie nicht halten, verfasst ist damit nichts`, async () => {
-    // Der Dialog schickt `YYYY-MM-DDTHH:MM` (public/pages/calendar.js,
+    // Der Dialog schickt `YYYY-MM-DDTHH:MM` (public/pages/calendar/,
     // `eventStartFromForm`). Ein eingelesener Start mit Sekunden kommt deshalb
     // bei JEDER Bearbeitung ohne sie zurück. Das ist keine Entscheidung des
     // Nutzers über den Start, und die Serie bleibt die des Anbieters.
@@ -826,38 +826,5 @@ test(`[${ZONE}] Migration 246 markiert lokale Zeilen und lässt gespiegelte unbe
   } finally { database.close(); }
 });
 
-// ── Jede Stelle, die einen Termin anlegt, sagt, wer ihn verfasst hat ─────────────
-//
-// Der Default der Spalte ist 0 ("unbekannt, wie eingelesen"). Eine neue
-// Anlegestelle in Yuvomi, die die Marke vergisst, legte Serien an, die nie
-// ausgerichtet hinausgehen - still, weil nichts scheitert. Deshalb muss jedes
-// INSERT entweder die Spalte nennen oder die Quelle eines Abrufs fest im Text
-// tragen. Die Wege selbst prüfen die Tests darüber; das hier hält nur die Liste.
-
-test('jedes INSERT in calendar_events nennt series_authored oder ist ein Abruf', async () => {
-  const { readFileSync, readdirSync } = await import('node:fs');
-  const root = new URL('../server/', import.meta.url);
-  const files = readdirSync(root, { recursive: true }).map(String)
-    // .ts too: phase 2 puts server code in TypeScript (server/authorize/, server/table-owners.ts).
-    .filter((name) => /\.(js|ts)$/.test(name) && !/^db\.js$/.test(name));
-  const sites = [];
-  for (const name of files) {
-    const source = readFileSync(new URL(name, root), 'utf8');
-    for (const match of source.matchAll(/INSERT(?: OR \w+)? INTO calendar_events\b[^`]*/g)) {
-      sites.push({ name, sql: match[0] });
-    }
-  }
-  // 10 seit #2616: das MCP-Werkzeug `create_event` legte einen Termin mit
-  // eigenem INSERT an (und nannte die Marke dort selbst); es geht jetzt per
-  // Loopback durch POST /api/v1/calendar, dessen INSERT hier mitgezaehlt wird.
-  // Eine Anlegestelle weniger, nicht eine ohne Marke.
-  assert.ok(sites.length >= 10, `nur ${sites.length} Anlegestellen gefunden - stimmt die Suche noch?`);
-
-  const inbound = sites.filter((s) => /'(google|caldav|apple|ics)'/.test(s.sql));
-  const authored = sites.filter((s) => /\bseries_authored\b/.test(s.sql));
-  assert.equal(inbound.length, 4, `Abrufe: ${inbound.map((s) => s.name).join(', ')}`);
-  assert.deepEqual(inbound.filter((s) => authored.includes(s)).map((s) => s.name), [],
-    'ein Abruf legt eine Serie an, die NICHT hier verfasst ist');
-  assert.deepEqual(sites.filter((s) => !inbound.includes(s) && !authored.includes(s)).map((s) => s.name), [],
-    'diese Stellen legen einen Termin an, ohne zu sagen, wer Start und Regel verfasst hat');
-});
+// Jede Stelle, die einen Termin anlegt, sagt, wer ihn verfasst hat: series_authored oder
+// die Quelle eines Abrufs fest im Text - Lint-Regel SERIES-AUTHORED (F16).

@@ -16,7 +16,7 @@ A release is a tag `vX.Y.Z` on this repository. Everything downstream hangs on t
   trigger that fires before the release is public). It packs the tag into
   `yuvomi-X.Y.Z-dist.tar.gz`: the `git archive` tree of the tag plus the built web app `dist/` (with `dist/THIRD-PARTY-NOTICES.txt`), under the one top-level folder
   `yuvomi-X.Y.Z/`. The source stays in the tarball because the server imports shared code from
-  `public/utils/` and reads `public/locales/`. Before packing, the build runs twice more in fresh
+  `public/shared/` and reads `public/locales/`. Before packing, the build runs twice more in fresh
   directories and the results are compared, and the pack itself is reproducible (sorted entries,
   owner 0, the tagged commit's mtime, `gzip -n`). The job then writes `SHA256SUMS`, attests both
   with a build provenance attestation, uploads them and only then publishes the release. YunoHost
@@ -49,8 +49,8 @@ visible to every household on the next start.
 ## Two tracks, and the check that decides
 
 Releases run on two tracks, described in [CONTRIBUTING.md](../CONTRIBUTING.md#release-cadence):
-anything under `public/pages`, `public/styles`, `public/utils`, `public/components` or
-`public/settings` ships on Wednesdays and Sundays only; everything else ships any day, at most once
+anything under `public/pages`, `public/styles`, `public/utils`, `public/shared`, `public/shell`,
+`public/components` or `public/settings` ships on Wednesdays and Sundays only; everything else ships any day, at most once
 per calendar day. `npm run check:release-cadence` decides, and it runs **before the tag**, because it compares
 `git describe --tags` with `HEAD` and an already-set tag makes that diff empty. It judges the whole
 release, not the last commit: a server-only fix on a `main` that also carries interface work since

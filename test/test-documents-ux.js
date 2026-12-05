@@ -370,7 +370,7 @@ test('der Speicherort steht als Satz fuer Admins - ohne Link aus dem halb ausgef
   assert.match(page, /\$\{state\.isAdmin \? `<p class="document-storage-target">[\s\S]*?documents\.activeUploadTarget[\s\S]*?<\/p>` : ''\}/);
   assert.doesNotMatch(page, /document-storage-target__link|documents\.storageSettingsLink/);
   assert.equal((page.match(/class="document-storage-target"/g) ?? []).length, 1, 'kein zweiter Weg zur Auskunft');
-  const routes = read('../server/routes/documents.js');
+  const routes = read('../server/routes/documents/items.ts');
   assert.match(routes, /is_admin: isAdminRequest\(req\)/);
 });
 
@@ -590,7 +590,7 @@ import { allowedPluralVariant } from './i18n-plural-keys.js';
 test('die Teilbarkeit eines Typs wohnt in web-share.js und ist eine Teilmenge der Upload-Typen', () => {
   // Die Web Share API kennt keine Office-Formate. Wer die Liste im Viewer ein
   // zweites Mal ausschriebe, haette beim naechsten Upload-Typ zwei Wahrheiten.
-  const server = read('../server/routes/documents.js');
+  const server = read('../server/routes/documents/items.ts');
   const allowed = server.slice(server.indexOf('const ALLOWED_MIME'), server.indexOf(']);', server.indexOf('const ALLOWED_MIME')));
   for (const mime of SHAREABLE_MIME) {
     assert.ok(allowed.includes(`'${mime}'`), `${mime} ist teilbar, aber kein Upload-Typ - die Liste ist keine Teilmenge mehr`);
@@ -778,7 +778,7 @@ test('die Filterzeile traegt keine Werkzeuge mehr - Sortierung und Auswahl stehe
 
 test('Aktiv/Archiviert ist ein Segment, und "Alle Kategorien" zeigt die Auswahl wie jede Chipreihe der App', () => {
   const row = filterRowMarkup();
-  assert.match(row, /class="segmented documents-status" id="documents-status" role="radiogroup"/);
+  assert.match(row, /class="documents-local-only segmented documents-status" id="documents-status" role="radiogroup"/);
   assert.match(row, /class="segmented__item\$\{on \? ' is-active' : ''\}"[\s\S]{0,120}role="radio"/);
   assert.doesNotMatch(row, /data-status="[^"]*"[^>]*filter-chip|filter-chip[^>]*data-status=/, 'der Status ist kein Chip mehr');
   assert.match(page, /wireTablist\(_container\.querySelector\('#documents-status'\), \{[\s\S]{0,200}mode: 'select'/);
@@ -833,7 +833,7 @@ test('der Upload hat EINEN Weg zur Dateiwahl, einen Nebenweg zum Ordner und EINE
 // Critique 2026-09-25, Entscheidung 3 - Ablauf mobil
 // --------------------------------------------------------
 
-const expiry = await import('../public/utils/document-expiry.js').catch(() => null);
+const expiry = await import('../public/shared/document-expiry.js').catch(() => null);
 
 test('der Ablauf-Chip steht als ERSTES Meta-Element', () => {
   // Er stand zuletzt, und die Zeilen-Meta ist einzeilig mit overflow: hidden:
@@ -883,7 +883,7 @@ test('das Zeilen-Icon bleibt quadratisch', () => {
 });
 
 test('Zeile und Viewer lesen den Ablauf aus EINER Regel (als Programm)', () => {
-  assert.ok(expiry, 'public/utils/document-expiry.js fehlt');
+  assert.ok(expiry, 'public/shared/document-expiry.js fehlt');
   const status = (state, days) => ({ state, days, endDateKey: '2026-09-30' });
   // Zeile: nur wenn es Aufmerksamkeit braucht.
   assert.equal(expiry.expiryChipSpec(null), null);
@@ -1267,7 +1267,7 @@ test('der Ansichtsumschalter ist das Kanon-Segment (D1) und so hoch wie Suche un
   // Variante; die Kopfhoehe rechnet panel.css fuer jedes Kopf-Segment (Naht +
   // Rand von --target-base bzw. --target-md abgezogen), nicht dieses Modul.
   const page = readFileSync(new URL('../public/pages/documents.js', import.meta.url), 'utf8');
-  assert.match(page, /<div class="segmented segmented--icons documents-view-toggle" role="group"/, 'das Segment der Shell');
+  assert.match(page, /<div class="documents-local-only segmented segmented--icons documents-view-toggle" role="group"/, 'das Segment der Shell');
   assert.match(page, /class="segmented__item documents-view-toggle__btn\$\{state\.view === 'grid' \? ' is-active' : ''\}"/, 'Eintraege der Shell, aktiv per is-active');
   const own = [...eachRule(css)].filter((rule) => /\.documents-view-toggle(?:__btn(?:--active)?)?$/.test(rule.selector.trim())
     && /(?:^|[;{\s])(?:background|box-shadow|border-radius|padding|width|height)\s*:/.test(rule.body));
@@ -1534,7 +1534,7 @@ test('Fristen: der Ablauf-Chip steht VOR den Kategorien, abgesetzt, und heisst n
   const categories = track.indexOf('id="documents-category"');
   assert.ok(deadlines > 0 && categories > 0, 'beide Gruppen stehen in der Spur');
   assert.ok(deadlines < categories, 'Fristen vor den Kategorien');
-  assert.match(track, /<div class="documents-filter-chips documents-filter-chips--deadlines" id="documents-expiring-filter" role="group" aria-label="\$\{t\('documents\.expiringFilterGroupLabel'\)\}"><\/div>/);
+  assert.match(track, /<div class="documents-local-only documents-filter-chips documents-filter-chips--deadlines" id="documents-expiring-filter" role="group" aria-label="\$\{t\('documents\.expiringFilterGroupLabel'\)\}"><\/div>/);
   // Abgesetzt mit derselben Haarlinie wie Segment und Spur - kein neuer Ton -
   // und nur, wenn der Chip steht (die leere Gruppe ist display: none).
   const sep = topRules(css).find((rule) => rule.selector === '.documents-filter-chips--deadlines:not(:empty)');
@@ -2043,7 +2043,7 @@ test('Dokumente mobil: der Ordner-Umschalter ist der erste Chip der Filterzeile 
 // die Chips weichen dort, der Chip nennt die gewaehlte Kategorie.
 test('R21 S9b: am Telefon stehen die Kategorien in der Auswahl des Ordner-Chips', () => {
   const aside = page.slice(page.indexOf('<aside class="documents-folder-browser"'), page.indexOf('</aside>'));
-  assert.match(aside, /<ul class="documents-folder-browser__list documents-category-browser row-carrier" id="documents-category-browser" aria-labelledby="documents-category-browser-title"><\/ul>/,
+  assert.match(aside, /<ul class="documents-local-only documents-folder-browser__list documents-category-browser row-carrier" id="documents-category-browser" aria-labelledby="documents-category-browser-title"><\/ul>/,
     'die Kategorie-Gruppe steht in der Auswahl, unter den Ordnern');
   assert.ok(aside.indexOf('id="documents-folder-browser"') < aside.indexOf('id="documents-category-browser"'), 'Ordner zuerst, dann Kategorien');
   assert.match(page, /aria-controls="documents-folder-browser documents-category-browser"/, 'der Chip klappt beide Gruppen auf');
@@ -2155,7 +2155,7 @@ test('R20: der Leerzustand nimmt im Raster die ganze Breite, und der Titel haelt
 test('jede Ablage sagt auf Touch "tippen" statt "ablegen" - zwei Fassungen, eine Medienabfrage (Critique R21)', () => {
   const sites = [
     ['../public/pages/documents.js', 'documents.dropzoneTitle'],
-    ['../public/pages/calendar.js', 'documents.dropzoneTitle'],
+    ['../public/pages/calendar/event-form.ts', 'documents.dropzoneTitle'],
     ['../public/settings/pages/admin-backup.js', 'settings.backupDropzoneTitle'],
     ['../public/settings/pages/modules-install.js', 'settings.installModuleDropzoneTitle'],
   ];
@@ -2260,8 +2260,10 @@ test('R24 S10-F4: schmal ein Mehr-Menue statt einer zweiten Knopfzeile, breit bl
   for (const action of ['viewer-open-tab', 'viewer-edit', 'viewer-share', 'viewer-download']) {
     assert.match(viewer, new RegExp(`action: '${action}'`), `${action} steht im Menue`);
   }
-  assert.match(viewer, /'viewer-download': '\[data-viewer-download\]'/, 'der Eintrag loest den Knopf der Leiste aus');
-  assert.match(viewer, /target\.click\(\);/, 'synchron im Tipp (Teilen, Herunterladen)');
+  assert.match(viewer, /bindViewerMenu\(panel\)/, 'der Betrachter bindet das Menue');
+  const menu = fnBody('bindViewerMenu', 'openDocumentViewer');
+  assert.match(menu, /'viewer-download': '\[data-viewer-download\]'/, 'der Eintrag loest den Knopf der Leiste aus');
+  assert.match(menu, /target\.click\(\);/, 'synchron im Tipp (Teilen, Herunterladen)');
   const css = readFileSync(new URL('../public/styles/documents.css', import.meta.url), 'utf8');
   const rules = [...eachRule(css)];
   const narrow = (r) => r.at.some((a) => /max-width:\s*639px/.test(a));

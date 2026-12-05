@@ -19,35 +19,41 @@
  * Ausführen: node --loader ./test/test-browser-loader.mjs test/test-waste-calendar.js
  */
 
-import { readFileSync } from 'node:fs';
 import { installMiniDom } from './mini-dom.js';
-const { __test: calendarHelpers } = await import('../public/pages/calendar.js');
+const { __test: calendarHelpers } = await import('../public/pages/calendar/index.ts');
 const permissions = await import('../public/permissions.js');
+/** @typedef {import('../public/pages/calendar/state.ts').CalendarWasteOccurrence} CalendarWasteOccurrence */
 
 let passed = 0;
 let failed = 0;
 
+/** @param {string} name @param {() => void} fn */
 function test(name, fn) {
   try { fn(); console.log(`  ✓ ${name}`); passed++; }
-  catch (err) { console.error(`  ✗ ${name}: ${err.message}`); failed++; }
+  catch (err) { console.error(`  ✗ ${name}: ${/** @type {Error} */ (err).message}`); failed++; }
 }
+/** @param {unknown} cond @param {string} [msg] */
 function assert(cond, msg) { if (!cond) throw new Error(msg || 'Assertion fehlgeschlagen'); }
+/** Asynchrone Faelle laufen am Ende der Suite nacheinander, vor dem Ergebnis. */
+/** @type {Array<[string, () => Promise<void>]>} */
+const asyncTests = [];
+/** @param {string} name @param {() => Promise<void>} fn */
+function asyncTest(name, fn) { asyncTests.push([name, fn]); }
 
-const src = () => readFileSync(new URL('../public/pages/calendar.js', import.meta.url), 'utf8');
 
 // -------------------------------------------------------------------------
 // Fixtures
 // -------------------------------------------------------------------------
 
 function occurrence(overrides = {}) {
-  return {
+  return /** @type {CalendarWasteOccurrence} */ (/** @type {unknown} */ ({
     key: '1:2026-09-10', date_key: '2026-09-10', type_id: 1,
     type_name: 'Bioabfall', type_icon: 'trash-2', type_color: '#4CAF50',
     type_sort_order: 0, moved: false, coalesced: false,
     origins: [{ kind: 'schedule', schedule_id: 1, original_date: null, moved: false }],
     deep_link: '?type=1&date=2026-09-10',
     ...overrides,
-  };
+  }));
 }
 
 /** Ein Klick-Ziel, das nur den angegebenen Selektor(en) "ist" - alles andere
@@ -250,57 +256,213 @@ test('availableLayers(): enthaelt die waste-Zeile nur, wenn wasteEnabled() true 
 });
 
 // -------------------------------------------------------------------------
-// Verdrahtung, die sich nicht ohne echtes Modal-DOM aufrufen laesst
-// (Filter-Blatt LAYER_STATE + Reset, loadRange()s eigenstaendiger Waste-Fetch) -
-// wie test-waste-dashboard.js's Quelltext-Verdrahtungspruefungen.
+// Der Schalter der Waste-Ebene und ihr eigener Abruf, am echten Aufrufer:
+// das Filterblatt (openCalendarFilters ueber utils/filter-sheet.js, ein
+// Umlegen und der Reset-Knopf), die Wiederherstellung beim Seitenstart
+// (restoreLayers) und loadRange() mit einem api-Stub.
 // -------------------------------------------------------------------------
 
-test('die Waste-Ebene startet AUS (Erststand UND localStorage-Wiederherstellung), anders als holidays/school/schedule/birthdays', () => {
-  const text = src();
-  const stateLiteralStart = text.indexOf('layerWaste:');
-  assert(/layerWaste:\s*false,/.test(text.slice(stateLiteralStart, stateLiteralStart + 30)),
+/**
+ * Ein Speicher wie localStorage, nur fuer diese Suite.
+ * @param {Record<string, string>} [initial]
+ */
+function memoryStorage(initial = {}) {
+  /** @type {Map<string, string>} */
+  const map = new Map(Object.entries(initial));
+  return {
+    map,
+    getItem: (/** @type {string} */ k) => map.get(k) ?? null,
+    setItem: (/** @type {string} */ k, /** @type {unknown} */ v) => { map.set(k, String(v)); },
+    removeItem: (/** @type {string} */ k) => { map.delete(k); },
+  };
+}
+
+const WASTE_KEY = 'yuvomi:calendar:layer:waste';
+
+/**
+ * Oeffnet das echte Filterblatt in einem Doppel und gibt zurueck, was ein
+ * Mensch daran tun kann: einen Ebenen-Schalter umlegen, Zuruecksetzen klicken.
+ */
+/**
+ * @typedef {object} FilterSheetHandles
+ * @property {(layer: string, checked: boolean) => void} toggleLayer
+ * @property {() => void} clickReset
+ */
+/**
+ * @param {ReturnType<typeof memoryStorage>} storage
+ * @param {(sheet: FilterSheetHandles) => void} fn
+ */
+function withFilterSheet(storage, fn) {
+  /** @typedef {(event?: { target: unknown }) => void} SheetListener */
+  /** @type {Record<string, SheetListener[]>} */
+  const listeners = { change: [], click: [], reset: [] };
+  const reset = { addEventListener: (/** @type {string} */ type, /** @type {SheetListener} */ f) => { if (type === 'click') listeners.reset.push(f); } };
+  const panel = {
+    addEventListener: (/** @type {string} */ type, /** @type {SheetListener} */ f) => { listeners[type]?.push(f); },
+    querySelector: (/** @type {string} */ sel) => (sel === '[data-filter-sheet-reset]' ? reset : null),
+    querySelectorAll: () => [],
+  };
+  const host = /** @type {{ __openModal?: () => void }} */ (/** @type {unknown} */ (globalThis));
+  const saved = {
+    doc: globalThis.document, ls: globalThis.localStorage, input: globalThis.HTMLInputElement,
+    open: host.__openModal, win: globalThis.window, hadWin: 'window' in globalThis,
+    element: globalThis.HTMLElement, hadElement: 'HTMLElement' in globalThis,
+  };
+  // Das geteilte Blatt reicht nur Elemente an onChange weiter
+  // (`e.target instanceof HTMLElement`), die Seite nur Checkboxen
+  // (`instanceof HTMLInputElement`); ohne `popover` im Prototyp bleibt es Sheet.
+  class FakeElement {}
+  class FakeInput extends FakeElement { constructor(/** @type {object} */ props) { super(); Object.assign(this, props); } }
+  globalThis.HTMLElement = /** @type {typeof HTMLElement} */ (/** @type {unknown} */ (FakeElement));
+  globalThis.HTMLInputElement = /** @type {typeof HTMLInputElement} */ (/** @type {unknown} */ (FakeInput));
+  globalThis.localStorage = /** @type {Storage} */ (/** @type {unknown} */ (storage));
+  globalThis.document = /** @type {Document} */ (/** @type {unknown} */ ({ querySelector: (/** @type {string} */ sel) => (sel.includes('.modal-panel') ? panel : null) }));
+  globalThis.window = /** @type {Window & typeof globalThis} */ (/** @type {unknown} */ ({ matchMedia: () => ({ matches: false }) }));
+  host.__openModal = () => {};
+  const page = /** @type {HTMLElement} */ (/** @type {unknown} */ ({ isConnected: true, querySelector: () => null, querySelectorAll: () => [] }));
+  calendarHelpers.setContainerForTest(page);
+  try {
+    calendarHelpers.openCalendarFilters();
+    fn({
+      toggleLayer(layer, checked) {
+        const input = new FakeInput({ dataset: { filterLayer: layer }, checked });
+        for (const f of listeners.change) f({ target: input });
+      },
+      clickReset() { for (const f of listeners.reset) f(); },
+    });
+  } finally {
+    calendarHelpers.setContainerForTest(/** @type {HTMLElement} */ (/** @type {unknown} */ (null)));
+    globalThis.document = saved.doc;
+    globalThis.localStorage = saved.ls;
+    globalThis.HTMLInputElement = saved.input;
+    const loose = /** @type {{ HTMLElement?: unknown, window?: unknown }} */ (/** @type {unknown} */ (globalThis));
+    if (saved.hadElement) globalThis.HTMLElement = saved.element; else delete loose.HTMLElement;
+    host.__openModal = saved.open;
+    if (saved.hadWin) globalThis.window = saved.win; else delete loose.window;
+  }
+}
+
+test('die Waste-Ebene startet AUS: Erststand und Wiederherstellung sind Opt-in, anders als holidays/school/schedule/birthdays', () => {
+  assert(calendarHelpers.state.layerWaste === false,
     'der Erststand von state.layerWaste muss false sein, wie DEFAULT_HIDDEN_WIDGETS es fuer das Dashboard-Widget bereits vorgibt');
-  const restoreIdx = text.indexOf('localStorage.getItem(LAYER_WASTE_KEY)');
-  const restoreLine = text.slice(restoreIdx, restoreIdx + 80);
-  assert(/localStorage\.getItem\(LAYER_WASTE_KEY\)\s*===\s*'true'/.test(restoreLine),
-    "die Wiederherstellung muss Opt-in sein (=== 'true'), nicht Opt-out (!== 'false') wie holidays/school/schedule/birthdays");
+  const saved = globalThis.localStorage;
+  const before = { ...calendarHelpers.state };
+  try {
+    for (const [stored, expected] of /** @type {Array<[string | null, boolean]>} */ ([[null, false], ['false', false], ['true', true], ['1', false]])) {
+      globalThis.localStorage = /** @type {Storage} */ (/** @type {unknown} */ (memoryStorage(stored === null ? {} : { [WASTE_KEY]: stored })));
+      calendarHelpers.restoreLayers();
+      assert(calendarHelpers.state.layerWaste === expected,
+        `gespeichert ${stored}: die Ebene muss ${expected ? 'an' : 'aus'} sein - nur ein ausdrueckliches 'true' schaltet sie ein`);
+      assert(calendarHelpers.state.layerHolidays === true, 'die Feiertage bleiben Opt-out: ohne eigenen Eintrag an');
+    }
+  } finally {
+    globalThis.localStorage = saved;
+    Object.assign(calendarHelpers.state, before);
+  }
 });
 
-test('openCalendarFilters(): LAYER_STATE kennt waste, wie holidays/school/schedule/birthdays', () => {
-  const text = src();
-  const block = text.slice(text.indexOf('const LAYER_STATE ='), text.indexOf('const LAYER_STATE =') + 400);
-  assert(
-    /waste:\s*\['layerWaste',\s*LAYER_WASTE_KEY\]/.test(block),
-    'LAYER_STATE muss waste auf state.layerWaste/LAYER_WASTE_KEY abbilden, sonst aendert die Checkbox im Blatt nichts',
-  );
+test('Filterblatt: der Waste-Schalter schreibt state.layerWaste und den eigenen Schluessel, wie holidays/school/schedule/birthdays', () => {
+  const before = { ...calendarHelpers.state };
+  const storage = memoryStorage();
+  try {
+    withFilterSheet(storage, (sheet) => {
+      sheet.toggleLayer('waste', true);
+      assert(calendarHelpers.state.layerWaste === true, 'die Checkbox im Blatt aendert state.layerWaste');
+      assert(storage.map.get(WASTE_KEY) === 'true', 'und merkt es sich auf dem Geraet');
+      sheet.toggleLayer('waste', false);
+      assert(calendarHelpers.state.layerWaste === false && storage.map.get(WASTE_KEY) === 'false', 'und wieder aus');
+    });
+  } finally {
+    Object.assign(calendarHelpers.state, before);
+  }
 });
 
-test('openCalendarFilters(): der Reset-Knopf setzt layerWaste auf SEINE EIGENE Vorgabe (aus) zurueck, nicht auf "an" wie die uebrigen Ebenen', () => {
-  const text = src();
-  const start = text.indexOf('const onReset = () => {', text.indexOf('function openCalendarFilters()'));
-  const block = text.slice(start, start + 900);
-  assert(/state\.layerWaste = false;/.test(block),
-    'Reset heisst "auf die Vorgabe zurueck" - die Waste-Ebenen-Vorgabe ist ausdruecklich AUS, anders als holidays/school/schedule/birthdays');
-  assert(/localStorage\.setItem\(LAYER_WASTE_KEY, 'false'\);/.test(block), 'Reset muss den Waste-Schluessel im localStorage auf false zuruecksetzen');
+test('Filterblatt: Zuruecksetzen stellt die Waste-Ebene auf IHRE Vorgabe (aus), die uebrigen Ebenen auf an', () => {
+  const before = { ...calendarHelpers.state, wasteVisibleTypeIds: new Set(calendarHelpers.state.wasteVisibleTypeIds) };
+  const storage = memoryStorage({ [WASTE_KEY]: 'true' });
+  Object.assign(calendarHelpers.state, { layerWaste: true, layerHolidays: false, wasteVisibleTypeIds: new Set([2]) });
+  try {
+    withFilterSheet(storage, (sheet) => sheet.clickReset());
+    assert(calendarHelpers.state.layerWaste === false, 'Reset heisst "auf die Vorgabe zurueck" - die Waste-Vorgabe ist AUS');
+    assert(storage.map.get(WASTE_KEY) === 'false', 'Reset muss den Waste-Schluessel im localStorage auf false setzen');
+    assert(calendarHelpers.state.layerHolidays === true, 'die Feiertage sind wieder an - der Reset lief wirklich');
+  } finally {
+    Object.assign(calendarHelpers.state, before);
+  }
 });
 
-test('loadRange(): der Waste-Fetch laeuft eigenstaendig (eigener Fehlerzustand statt eines mit events/tasks/holidays/schedule geteilten)', () => {
-  const text = src();
-  const fnStart = text.indexOf('async function loadRange(from, to)');
-  const fnBody = text.slice(fnStart, text.indexOf('\nasync function openTaskFromCalendar'));
-  assert(/const wastePromise = loadWasteRange\(from, to\);/.test(fnBody),
-    'loadRange() muss loadWasteRange() parallel zum Haupt-Koordinator anstossen');
-  assert(/await wastePromise;/.test(fnBody),
-    'loadRange() muss auf den Waste-Fetch warten, sonst sehen Aufrufer wie render()/reloadForView() eine unvollstaendige Waste-Ebene');
+const { loadRange } = await import('../public/pages/calendar/data.ts');
+
+/**
+ * loadRange() fuer die Woche um 2026-09-10 gegen einen api-Stub. `answer`
+ * beantwortet jeden Pfad; geworfen wird, was es wirft.
+ * @param {(path: string) => unknown} answer
+ * @param {{ moduleOff?: boolean }} [opts]
+ */
+async function loadWeek(answer, { moduleOff = false } = {}) {
+  const before = { ...calendarHelpers.state };
+  /** @type {string[]} */
+  const requests = [];
+  const savedNav = Object.getOwnPropertyDescriptor(globalThis, 'navigator');
+  Object.defineProperty(globalThis, 'navigator', { value: { onLine: true }, configurable: true });
+  const host = /** @type {{ __apiStub?: unknown, navigator?: unknown, window?: { yuvomi?: unknown } }} */ (/** @type {unknown} */ (globalThis));
+  host.window = host.window ?? {};
+  const win = host.window;
+  const savedYuvomi = win.yuvomi;
+  win.yuvomi = { ...(savedYuvomi ?? {}), isModuleDisabled: (/** @type {string} */ m) => moduleOff && m === 'waste' };
+  Object.assign(calendarHelpers.state, { view: 'week', cursor: '2026-09-10', wasteOccurrences: [], wasteLoadError: null, loadError: null });
+  const { from, to } = calendarHelpers.getRangeForView('week', '2026-09-10');
+  host.__apiStub = { get: async (/** @type {string} */ path) => { requests.push(String(path)); return answer(String(path)); } };
+  try {
+    await loadRange(from, to);
+    return { requests, state: { ...calendarHelpers.state } };
+  } finally {
+    delete host.__apiStub;
+    if (savedNav) Object.defineProperty(globalThis, 'navigator', savedNav); else delete host.navigator;
+    if (savedYuvomi === undefined) delete win.yuvomi; else win.yuvomi = savedYuvomi;
+    Object.assign(calendarHelpers.state, before);
+  }
+}
+
+const FOUND = [occurrence()];
+
+asyncTest('loadRange(): die Waste-Ebene ist geladen, wenn loadRange() zurueckkehrt', async () => {
+  // Die Waste-Antwort kommt als LETZTE, nach allen anderen Quellen: geladen
+  // ist sie nur, wenn loadRange() auf sie wartet.
+  const { state } = await loadWeek(async (path) => {
+    if (!path.startsWith('/waste/')) return { data: [] };
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    return { data: FOUND };
+  });
+  assert(state.wasteOccurrences.length === 1, 'render()/reloadForView() saehen sonst eine unvollstaendige Waste-Ebene');
 });
 
-test('loadWasteRange(): loest keinen Request aus, wenn wasteEnabled() false ist, und setzt statt eines Fehlers eine leere Liste', () => {
-  const text = src();
-  const fnStart = text.indexOf('async function loadWasteRange(from, to)');
-  const fnBody = text.slice(fnStart, fnStart + 1000);
-  assert(/if \(!wasteEnabled\(\)\) \{/.test(fnBody), 'ein abgeschaltetes/ungelesenes Modul darf keinen Request ausloesen');
-  assert(/state\.wasteLoadError = err;/.test(fnBody),
-    'ein echter Ladefehler muss state.wasteLoadError setzen - unabhaengig von state.loadError (#1063 Phase 5: "distinguish Waste load failure from no Waste pickups")');
+asyncTest('loadRange(): ein Waste-Fehler bleibt bei Waste - die Termine laden, state.loadError bleibt leer', async () => {
+  const boom = new Error('waste down');
+  const { state } = await loadWeek((path) => {
+    if (path.startsWith('/waste/')) throw boom;
+    if (path.startsWith('/calendar?')) return { data: [{ id: 1, title: 'Arzt', start_datetime: '2026-09-10T09:00' }] };
+    return { data: [] };
+  });
+  assert(state.wasteLoadError === boom, 'ein echter Ladefehler setzt state.wasteLoadError (#1063 Phase 5)');
+  assert(state.loadError === null, 'unabhaengig von state.loadError - kein geteilter Fehlerzustand');
+  assert(state.events.length === 1, 'die Termine kommen trotzdem');
+});
+
+asyncTest('loadRange(): ein Termin-Fehler reisst die Waste-Ebene nicht mit', async () => {
+  const { state } = await loadWeek((path) => {
+    if (path.startsWith('/waste/')) return { data: FOUND };
+    if (path.startsWith('/calendar?')) throw new Error('calendar down');
+    return { data: [] };
+  });
+  assert(state.loadError, 'der Terminfehler ist da');
+  assert(state.wasteOccurrences.length === 1 && state.wasteLoadError === null, 'die Abholtermine stehen trotzdem');
+});
+
+asyncTest('loadWasteRange(): ein abgeschaltetes Modul fragt nicht und ist leer statt fehlerhaft', async () => {
+  const { requests, state } = await loadWeek(() => ({ data: FOUND }), { moduleOff: true });
+  assert(!requests.some((p) => p.startsWith('/waste/')), 'ein abgeschaltetes Modul darf keinen Request ausloesen');
+  assert(state.wasteOccurrences.length === 0 && state.wasteLoadError === null, 'eine leere Liste, kein Fehler');
 });
 
 // -------------------------------------------------------------------------
@@ -361,7 +523,7 @@ test('renderWasteChip(): interactive:false (Monat/Woche/Tag) traegt kein role/ta
 test('renderMonthView: eine Waste-Abholung erscheint als Balken in der Tageszelle', () => {
   withWasteViewState({ wasteOccurrences: [occurrence()] }, {}, () => {
     const container = listenerContainer();
-    calendarHelpers.renderMonthView(container);
+    calendarHelpers.renderMonthView(/** @type {HTMLElement} */ (/** @type {unknown} */ (container)));
     assert(container.html.includes('waste-occurrence-chip'), 'die Zelle des 10.9. muss den Waste-Chip zeigen');
     assert(container.html.includes('data-deep-link="?type=1&amp;date=2026-09-10"'));
   });
@@ -370,7 +532,7 @@ test('renderMonthView: eine Waste-Abholung erscheint als Balken in der Tageszell
 test('renderMonthView: Klick (Desktop) auf den Waste-Chip navigiert direkt und fuehrt NICHT in switchToDayView', () => {
   withWasteViewState({ wasteOccurrences: [occurrence()] }, {}, (navigated) => {
     const container = listenerContainer();
-    calendarHelpers.renderMonthView(container);
+    calendarHelpers.renderMonthView(/** @type {HTMLElement} */ (/** @type {unknown} */ (container)));
     // Der Klick muss AUCH die '.month-day'-Zelle treffen (closest() faellt sonst
     // schon an der ersten Zeile des Handlers ("if (!dayEl) return;") heraus, wie
     // bei einem echten DOM-Element, dessen Chip innerhalb der Zelle liegt).
@@ -386,7 +548,7 @@ test('renderMonthView: Klick (Desktop) auf den Waste-Chip navigiert direkt und f
 test('renderWeekView: die Ganztagszeile zeigt den Waste-Chip fuer den richtigen Tag, und ein Klick darauf navigiert', () => {
   withWasteViewState({ wasteOccurrences: [occurrence()] }, {}, (navigated) => {
     const container = listenerContainer();
-    calendarHelpers.renderWeekView(container);
+    calendarHelpers.renderWeekView(/** @type {HTMLElement} */ (/** @type {unknown} */ (container)));
     assert(container.html.includes('waste-occurrence-chip'), 'die Woche vom 10.9. muss den Chip zeigen');
 
     const target = fakeClickTarget(['.waste-occurrence-chip'], { deepLink: '?type=1&date=2026-09-10' });
@@ -399,7 +561,7 @@ test('renderWeekView: die Ganztagszeile zeigt den Waste-Chip fuer den richtigen 
 test('renderDayView: die Ganztagszeile zeigt den Waste-Chip, und ein Klick darauf navigiert statt den Termin-Editor zu oeffnen', () => {
   withWasteViewState({ wasteOccurrences: [occurrence()] }, {}, (navigated) => {
     const container = listenerContainer();
-    calendarHelpers.renderDayView(container);
+    calendarHelpers.renderDayView(/** @type {HTMLElement} */ (/** @type {unknown} */ (container)));
     assert(container.html.includes('waste-occurrence-chip'));
 
     const target = fakeClickTarget(['.waste-occurrence-chip'], { deepLink: '?type=1&date=2026-09-10' });
@@ -539,5 +701,10 @@ test('buildLayerRowsHtml(): die Waste-Zeile traegt eine eingerueckte Typ-Unterli
 // -------------------------------------------------------------------------
 // Ergebnis
 // -------------------------------------------------------------------------
+for (const [name, fn] of asyncTests) {
+  try { await fn(); console.log(`  ✓ ${name}`); passed++; }
+  catch (err) { console.error(`  ✗ ${name}: ${/** @type {Error} */ (err).message}`); failed++; }
+}
+
 console.log(`\n[Waste-Calendar-Test] Ergebnis: ${passed} bestanden, ${failed} fehlgeschlagen\n`);
 if (failed > 0) process.exit(1);

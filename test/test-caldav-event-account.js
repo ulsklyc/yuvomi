@@ -273,7 +273,7 @@ for (const owner of ['a', 'b']) {
     const accounts = twoAccounts();
     const other = owner === 'a' ? 'b' : 'a';
     const id = mirror(accounts[owner]);
-    assert.equal(outbound.queueEventDeletion(row(id)), true);
+    assert.equal(outbound.queueEventDeletion(db, row(id)), true);
     db.prepare('DELETE FROM calendar_events WHERE id = ?').run(id);
 
     await caldavSync.flushOutbound();
@@ -691,18 +691,18 @@ test('Zeile ohne Konto: Bearbeiten merkt nichts vor, Löschen legt keinen Lösch
   const before = row(id);
   db.prepare("UPDATE calendar_events SET title = 'Neu' WHERE id = ?").run(id);
 
-  assert.equal(outbound.markEventOutbound(before, row(id)), false, 'eine Zeile ohne Konto meldet ausgehende Arbeit');
+  assert.equal(outbound.markEventOutbound(db, before, row(id)), false, 'eine Zeile ohne Konto meldet ausgehende Arbeit');
   assert.equal(row(id).outbound_dirty, 0);
 
-  assert.equal(outbound.queueEventDeletion(row(id)), false);
+  assert.equal(outbound.queueEventDeletion(db, row(id)), false);
   assert.equal(tombstoneCount(), 0, 'für eine Zeile ohne Konto entstand ein Löschauftrag');
 
   // Gegenprobe: mit Konto geschieht beides.
   const owned = mirror(accounts.b, { uid: 'owned@test', title: 'Alt' });
   const ownedBefore = row(owned);
   db.prepare("UPDATE calendar_events SET title = 'Neu' WHERE id = ?").run(owned);
-  assert.equal(outbound.markEventOutbound(ownedBefore, row(owned)), true);
-  assert.equal(outbound.queueEventDeletion(row(owned)), true);
+  assert.equal(outbound.markEventOutbound(db, ownedBefore, row(owned)), true);
+  assert.equal(outbound.queueEventDeletion(db, row(owned)), true);
   assert.deepEqual(db.prepare('SELECT caldav_account_id FROM calendar_pending_deletions').all(),
     [{ caldav_account_id: accounts.b.accountId }]);
 });
@@ -928,13 +928,13 @@ test('retitleBirthdayEvents merkt einen gespiegelten Geburtstag mit Konto vor, e
 test('ein zweiter Löschauftrag für dieselbe UID im selben Kalender lässt Konto und Adresse des ersten unangetastet', () => {
   const accounts = twoAccounts();
   // Erster Auftrag: Konto A mit seiner Adresse.
-  assert.equal(outbound.queueDeletion({
+  assert.equal(outbound.queueDeletion(db, {
     source: 'caldav', calendarExternalId: accounts.a.url, eventExternalId: UID,
     objectUrl: `${accounts.a.url}shared.ics`, accountId: accounts.a.accountId,
   }), true);
   // Zweiter Auftrag, gleicher Kalender, gleiche UID, aber Konto B und eine
   // andere Adresse: er darf die Adresse des ersten nicht mit Konto B paaren.
-  outbound.queueDeletion({
+  outbound.queueDeletion(db, {
     source: 'caldav', calendarExternalId: accounts.a.url, eventExternalId: UID,
     objectUrl: `${accounts.b.url}elsewhere.ics`, accountId: accounts.b.accountId,
   });
@@ -946,8 +946,8 @@ test('ein zweiter Löschauftrag für dieselbe UID im selben Kalender lässt Kont
 
   // Ein Auftrag OHNE Adresse füllt die fehlende Adresse eines Auftrags ohne sie.
   db.prepare('DELETE FROM calendar_pending_deletions').run();
-  outbound.queueDeletion({ source: 'caldav', calendarExternalId: accounts.a.url, eventExternalId: UID, accountId: accounts.a.accountId });
-  outbound.queueDeletion({
+  outbound.queueDeletion(db, { source: 'caldav', calendarExternalId: accounts.a.url, eventExternalId: UID, accountId: accounts.a.accountId });
+  outbound.queueDeletion(db, {
     source: 'caldav', calendarExternalId: accounts.a.url, eventExternalId: UID,
     objectUrl: `${accounts.a.url}shared.ics`, accountId: accounts.a.accountId,
   });
@@ -1124,7 +1124,7 @@ test('ein neuer Termin mit CalDAV-Ziel geht beim Speichern hinauf, nicht erst mi
   assert.deepEqual(writesAt(b.dav).map(describe), [], 'das andere Konto hat geschrieben');
   assert.equal(row(id).external_source, 'caldav', 'der Upload wurde nicht gebucht');
   assert.equal(row(id).caldav_account_id, a.accountId);
-  assert.equal(row(id).external_object_url, `${a.url}${outbound.eventUidFor(id)}.ics`);
+  assert.equal(row(id).external_object_url, `${a.url}${outbound.eventUidFor(db, id)}.ics`);
 
   // Der nächste Lauf lädt ihn nicht ein zweites Mal hoch.
   await caldavSync.sync();

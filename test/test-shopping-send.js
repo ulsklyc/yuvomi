@@ -36,7 +36,7 @@ mock.module(new URL('../server/services/shopping-mail.js', import.meta.url).href
 });
 
 const dbmod = await import('../server/db.js');
-const { __test: shoppingInternals } = await import('../server/routes/shopping.js');
+const { __test: shoppingInternals } = await import('../server/routes/shopping/index.ts');
 const db = dbmod.get();
 
 const SENDER = db.prepare(
@@ -83,7 +83,7 @@ function resetMailer({ configured = true } = {}) {
   mailer = {
     sent: [],
     isConfigured: () => configured,
-    sendMail: async (message) => { mailer.sent.push(message); return { messageId: 'x' }; },
+    sendMail: async (/** @type {unknown} */ _db, message) => { mailer.sent.push(message); return { messageId: 'x' }; },
   };
   app.locals.emailService = mailer;
   return mailer;
@@ -324,13 +324,13 @@ test('ein Fehler beim Rendern der Mail ist ein fester 500, keine Mail (#2622)', 
 
 test('die Empfaengerliste kennt nur erreichbare Mitglieder (#944)', async () => {
   const { listEmailableMembers, memberEmail } = await import('../server/services/member-email.js');
-  const members = listEmailableMembers({ db });
+  const members = listEmailableMembers(db);
   const ids = members.map((m) => m.id);
   assert.ok(ids.includes(OMA), 'Oma hat eine Adresse');
   assert.ok(ids.includes(SENDER), 'der Absender auch - sich selbst schicken ist erlaubt');
   assert.equal(ids.includes(OHNE_MAIL), false, 'ein Name, den man anklicken kann und der dann scheitert, ist eine Zusage die nicht haelt');
-  assert.equal(memberEmail(OMA, { db }), 'oma@example.org');
-  assert.equal(memberEmail(OHNE_MAIL, { db }), null);
+  assert.equal(memberEmail(db, OMA), 'oma@example.org');
+  assert.equal(memberEmail(db, OHNE_MAIL), null);
 });
 
 test('die Versandschranke greift, bevor ein Postfach zugeschuettet wird (#944)', async () => {
@@ -403,14 +403,14 @@ test('eine Adressliste im Kontakt macht niemanden erreichbar (#944)', async () =
   // Der Kontakt MUSS hier stehen. Ohne ihn liefert memberEmail() ohnehin null,
   // und der Test waere gruen, ohne je eine Adressliste geprueft zu haben.
   db.prepare("INSERT INTO contacts (name, first_name, email, family_user_id) VALUES ('Multi','Multi','x@example.org',?)").run(MULTI);
-  assert.equal(memberEmail(MULTI, { db }), 'x@example.org', 'Ausgangslage: erreichbar');
+  assert.equal(memberEmail(db, MULTI), 'x@example.org', 'Ausgangslage: erreichbar');
 
   // `contacts.email` ist Freitext und kommt teils aus CardDAV. nodemailer liest
   // `to` als LISTE - der Haushaltsinhalt ginge an ein zweites, fremdes Postfach.
   for (const wert of ['a@example.org,fremd@example.com', 'a@example.org; b@example.org', 'a@example.org fremd@x.de']) {
     db.prepare('UPDATE contacts SET email = ? WHERE family_user_id = ?').run(wert, MULTI);
-    assert.equal(memberEmail(MULTI, { db }), null, `${wert} darf keine Adresse ergeben`);
-    assert.equal(listEmailableMembers({ db }).some((m) => m.id === MULTI), false,
+    assert.equal(memberEmail(db, MULTI), null, `${wert} darf keine Adresse ergeben`);
+    assert.equal(listEmailableMembers(db).some((m) => m.id === MULTI), false,
       `${wert} darf niemanden in die Auswahl bringen`);
 
     resetMailer();
@@ -424,7 +424,7 @@ test('eine Adressliste im Kontakt macht niemanden erreichbar (#944)', async () =
 
   // Eine gewoehnliche Adresse bleibt selbstverstaendlich erreichbar.
   db.prepare('UPDATE contacts SET email = ? WHERE family_user_id = ?').run('einzeln@example.org', MULTI);
-  assert.equal(memberEmail(MULTI, { db }), 'einzeln@example.org');
+  assert.equal(memberEmail(db, MULTI), 'einzeln@example.org');
   db.prepare('DELETE FROM users WHERE id = ?').run(MULTI);
 });
 

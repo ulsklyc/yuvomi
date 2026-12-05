@@ -17,7 +17,7 @@
  *
  * WAS HIER BEWUSST NICHT AUFGEZEICHNET WIRD: Teilaufgaben. Eine Unteraufgabe
  * ist ein Checklistenpunkt derselben Anweisung (siehe lockingTask in
- * routes/tasks.js) - "Zelt einpacken" neben "Bad geputzt" im selben Verlauf
+ * routes/tasks/core.ts) - "Zelt einpacken" neben "Bad geputzt" im selben Verlauf
  * würde die Frage aus #791 schlechter beantworten, nicht besser. Das Ereignis
  * der Serie ist das Abhaken der Hauptaufgabe.
  */
@@ -31,7 +31,7 @@ import { personAvatarUrlSql } from './person-avatar.js';
  *
  * Eine wiederkehrende Aufgabe legt beim Abhaken eine Folgeinstanz an, die per
  * `recurrence_origin_id` auf ihren direkten Vorgänger zeigt (spawnRecurrenceFollowup
- * in routes/tasks.js). Die Kette wird also von hinten nach vorn gelesen. Sie
+ * in routes/tasks/recurrence.ts). Die Kette wird also von hinten nach vorn gelesen. Sie
  * kann brechen: `recurrence_origin_id` ist ON DELETE SET NULL, ein gelöschtes
  * Zwischenglied macht seinen Nachfolger zum Anfang einer neuen Serie. Das ist
  * hingenommen und der Grund, warum das Ergebnis beim Schreiben festgehalten
@@ -135,9 +135,9 @@ export function revokeCompletion(d, taskId) {
  * DER EINE WEG FÜR JEDEN SCHREIBER VON `status` (#1836). Jede Stelle, die eine
  * Aufgabe auf 'done' setzt oder von dort wegholt, ruft das hier mit dem alten
  * und dem neuen Status auf - im selben Zug wie das UPDATE. Heute sind das:
- *   - routes/tasks.js: POST, PUT /:id und PATCH /:id/status (neben
+ *   - routes/tasks/: POST, PUT /:id und PATCH /:id/status (neben
  *     syncTaskRewards, das nur dort steht);
- *   - routes/housekeeping.js: /pay und /unpay für die Zahlungsaufgabe. Wer die
+ *   - routes/housekeeping/visits.ts: /pay und /unpay für die Zahlungsaufgabe. Wer die
  *     Zahlung markiert, steht als abhakende Person im Eintrag;
  *   - services/caldav-reminders-sync.js: der eingehende Sync, wenn eine
  *     gespiegelte Aufgabe in Apple Erinnerungen o. ä. abgehakt oder wieder
@@ -226,7 +226,7 @@ const SELECT_SQL = `
  * Sammelaktion tut genau das.
  *
  * Kein Datumsbereich: die Gruppierung nach Kalendertagen gehört in die
- * Anzeigezone (public/utils/timezone.js), und ein Server, der hier einen
+ * Anzeigezone (public/shared/timezone.js), und ein Server, der hier einen
  * `from`-Tag entgegennähme, müsste eine zweite Uhr dafür führen.
  *
  * @param {object} d

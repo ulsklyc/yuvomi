@@ -125,14 +125,14 @@ function setHousehold(zone) {
 /** Was jeder ausgehende Weg aus derselben Zeile macht: Name -> { rule, days }. */
 function outbound(event, zone) {
   const out = {};
-  const body = google.__test.localEventToGoogle(event, {}, zone);
+  const body = google.__test.localEventToGoogle(db, event, {}, zone);
   out.google = { rule: body.recurrence[0], days: () => googleDays(body) };
   const viaIcs = (ics) => {
     const rule = lineOf(ics, 'RRULE');
     return { rule, days: () => icsDays(lineOf(ics, 'DTSTART'), rule) };
   };
-  out.caldavCreate = viaIcs(caldavSync.__test.buildCalDAVICS(event, zone));
-  out.icloudCreate = viaIcs(apple.__test.buildICS(event, zone));
+  out.caldavCreate = viaIcs(caldavSync.__test.buildCalDAVICS(db, event, zone));
+  out.icloudCreate = viaIcs(apple.__test.buildICS(db, event, zone));
   const fields = icsFieldsForEvent(event, zone).fields;
   out.caldavUpdate = {
     rule: fields.RRULE,
@@ -260,7 +260,7 @@ test(`[${ZONE}] Gegenprobe: eine Ganztagsserie bleibt beim Datum`, () => {
     start_datetime: '2035-10-01', end_datetime: '2035-10-01', recurrence_rule: LEGACY,
   };
   assert.equal(untilOf(icsFieldsForEvent(event, 'America/Chicago').fields.RRULE), '20351010');
-  assert.equal(untilOf(google.__test.localEventToGoogle(event, {}, 'America/Chicago').recurrence[0]), '20351010');
+  assert.equal(untilOf(google.__test.localEventToGoogle(db, event, {}, 'America/Chicago').recurrence[0]), '20351010');
 });
 
 // ── 3. Der Rueckweg: das Echo der umgeschriebenen Regel ─────────────────────
@@ -351,7 +351,7 @@ const PROVIDERS = {
     setup() {
       db.prepare("INSERT OR REPLACE INTO sync_config (key, value) VALUES ('google_access_token','a')").run();
       db.prepare("INSERT OR REPLACE INTO sync_config (key, value) VALUES ('google_refresh_token','r')").run();
-      google.__test.setCalendarEnabled('family', true, { name: 'Family' });
+      google.__test.setCalendarEnabled(db, 'family', true, { name: 'Family' });
       this.calendar = fakeGoogle();
       this.target = { target_google_calendar_id: 'family' };
     },

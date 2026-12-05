@@ -4,7 +4,6 @@
  * Abhaengigkeiten: server/db.js, utils/ssrf.js, notification-providers/guarded-fetch.js
  */
 import { isIP } from 'node:net';
-import * as dbModule from '../db.js';
 import { isBlockedAddress, isBlockedHostname, normalizeHostname } from '../utils/ssrf.js';
 import { ENV_ALLOW_PRIVATE_NETWORK, isPrivateNetworkAllowed } from './notification-providers/guarded-fetch.js';
 import {
@@ -45,12 +44,25 @@ function toJson(value) {
  * is not marked and goes out as a fixed 500.
  */
 export class ChannelInputError extends Error {
-  constructor(message) {
+  /**
+   * @param {string} message
+   * @param {string} [reason] - the case the page translates, where it has one (#2837)
+   */
+  constructor(message, reason) {
     super(message);
     this.name = 'ChannelInputError';
     this.code = 'notification_channel_invalid';
+    if (reason) this.reason = reason;
   }
 }
+
+/**
+ * The refusal of a channel URL in a private or local network. Saving says it
+ * for what is decided without DNS; a channel test says it for a name that only
+ * the lookup finds there (#2837). It names the switch: the answer to the admin
+ * is the one place an admin learns it.
+ */
+export const PRIVATE_NETWORK_MESSAGE = `Notification channel URL must not point to a private or local network address (set ${ENV_ALLOW_PRIVATE_NETWORK}=true to allow it).`;
 
 // `keepPath`: Gotify und ntfy bekommen eine BASIS, an die der Provider seinen
 // eigenen Pfad haengt - da ist ein abschliessender Slash Rauschen und wird
@@ -76,7 +88,7 @@ function normalizeBaseUrl(value, { keepPath = false } = {}) {
   // guardedFetch beim Senden, je Verbindung (GHSA-f4w5-ggcc-7m5c).
   const host = normalizeHostname(url.hostname);
   if (!isPrivateNetworkAllowed() && (isBlockedHostname(host) || (isIP(host) && isBlockedAddress(host)))) {
-    throw new ChannelInputError(`Notification channel URL must not point to a private or local network address (set ${ENV_ALLOW_PRIVATE_NETWORK}=true to allow it).`);
+    throw new ChannelInputError(PRIVATE_NETWORK_MESSAGE, 'notifications_private_network');
   }
   if (keepPath) return url.toString();
   url.pathname = url.pathname.replace(/\/+$/, '');
@@ -324,22 +336,28 @@ function checkedInput(input, existing = null) {
   return normalized;
 }
 
-export function createNotificationChannelStore({ db } = {}) {
-  const getDb = () => (db || dbModule.get());
+/**
+ * The store of one unit of work (request, scheduler tick): it uses the
+ * connection its caller read at the entry of that unit and lives no longer
+ * than it (strand 4S, S-E3). Never build one at module level.
+ * @param {{ db: import('../authorize/index.ts').Database }} options
+ */
+export function createNotificationChannelStore({ db }) {
+  if (!db) throw new TypeError('createNotificationChannelStore needs the connection of its unit of work');
 
   function getInternalChannel(id) {
-    const row = getDb().prepare('SELECT * FROM notification_channels WHERE id = ?').get(id);
+    const row = db.prepare('SELECT * FROM notification_channels WHERE id = ?').get(id);
     return dbRowToChannel(row, { includeSecrets: true });
   }
 
   function listChannels() {
-    return getDb().prepare('SELECT * FROM notification_channels ORDER BY provider, name, id')
+    return db.prepare('SELECT * FROM notification_channels ORDER BY provider, name, id')
       .all()
       .map((row) => publicChannel(dbRowToChannel(row)));
   }
 
   function getChannel(id, options = {}) {
-    const row = getDb().prepare('SELECT * FROM notification_channels WHERE id = ?').get(id);
+    const row = db.prepare('SELECT * FROM notification_channels WHERE id = ?').get(id);
     const channel = dbRowToChannel(row, options);
     return options.includeSecrets ? channel : publicChannel(channel);
   }
@@ -347,7 +365,7 @@ export function createNotificationChannelStore({ db } = {}) {
   function createChannel(input) {
     const normalized = checkedInput(input);
     const now = new Date().toISOString();
-    const result = getDb().prepare(`
+    const result = db.prepare(`
       INSERT INTO notification_channels
         (provider, name, enabled, scope, user_id, config_json, secret_json, created_at, updated_at)
       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
@@ -370,7 +388,7 @@ export function createNotificationChannelStore({ db } = {}) {
     if (!existing) return null;
     const normalized = checkedInput(input, existing);
     const now = new Date().toISOString();
-    getDb().prepare(`
+    db.prepare(`
       UPDATE notification_channels
       SET name = ?, enabled = ?, scope = ?, user_id = ?, config_json = ?, secret_json = ?, updated_at = ?
       WHERE id = ?
@@ -388,12 +406,12 @@ export function createNotificationChannelStore({ db } = {}) {
   }
 
   function deleteChannel(id) {
-    const result = getDb().prepare('DELETE FROM notification_channels WHERE id = ?').run(id);
+    const result = db.prepare('DELETE FROM notification_channels WHERE id = ?').run(id);
     return result.changes > 0;
   }
 
   function markChannelTestResult(id, { ok, error = null, at = new Date().toISOString() } = {}) {
-    getDb().prepare(`
+    db.prepare(`
       UPDATE notification_channels
       SET last_test_at = ?,
           last_success_at = CASE WHEN ? = 1 THEN ? ELSE last_success_at END,
@@ -405,7 +423,7 @@ export function createNotificationChannelStore({ db } = {}) {
   }
 
   function listEnabledChannelsForUser(userId) {
-    return getDb().prepare(`
+    return db.prepare(`
       SELECT * FROM notification_channels
       WHERE enabled = 1
         AND (scope = 'household' OR user_id = ?)

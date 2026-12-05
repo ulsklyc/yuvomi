@@ -9,13 +9,13 @@
  * resolves it.
  *
  * Dependencies: services/task-scope.js, services/notes-slices.ts, authorize/index.ts,
- * public/utils/dashboard-event-limit.js (shared with the tile). Erasable TS syntax only.
+ * public/shared/dashboard-event-limit.js (shared with the tile). Erasable TS syntax only.
  */
 
 import { normalizeCategoryFilter } from './task-scope.js';
 import { normalizeNoteCategoryFilter } from './notes-slices.ts';
 import { asksHouseholdAudience } from '../authorize/index.ts';
-import { clampEventLimit } from '../../public/utils/dashboard-event-limit.js';
+import { clampEventLimit } from '../../public/shared/dashboard-event-limit.js';
 
 /** The query of the request (`req.query`): Express hands strings, arrays or nested objects. */
 export type OverviewQuery = Record<string, unknown> | null | undefined;

@@ -165,6 +165,10 @@ export const TABLE_OWNERS: Readonly<Record<string, Owner>> = Object.freeze({
   pantry_items: 'pantry',
   pantry_locations: 'pantry',
   pantry_products: 'pantry',
+  paperless_live_settings: 'documents',
+  paperless_user_tokens: 'documents',
+  paperless_view_folder_access: 'documents',
+  paperless_view_folders: 'documents',
   passkey_challenges: 'auth',
   password_resets: 'auth',
   push_subscriptions: 'delivery',
@@ -223,6 +227,7 @@ export const TABLE_OWNERS: Readonly<Record<string, Owner>> = Object.freeze({
   task_rotation_pool: 'tasks',
   task_tags: 'tasks',
   tasks: 'tasks',
+  user_availability: 'core', // a member's own status, not gated by a module permission
   user_passkey_handles: 'auth',
   user_passkeys: 'auth',
   user_recovery_codes: 'auth', // second-factor recovery codes, not users

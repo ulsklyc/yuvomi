@@ -36,7 +36,7 @@ const { storedToInstantMs, storedToInstantMsPrecise } = await import('../server/
 const { createCalendarApp } = await import('./calendar-app.js');
 const { default: remindersRouter } = await import('../server/routes/reminders.js');
 const { default: healthRouter } = await import('../server/routes/health.js');
-const { default: housekeepingRouter } = await import('../server/routes/housekeeping.js');
+const { default: housekeepingRouter } = await import('../server/routes/housekeeping/index.ts');
 const { callTool } = await import('../server/mcp/tools.js');
 const { processDueNotifications } = await import('../server/services/notifications.js');
 const {
@@ -497,8 +497,8 @@ test('der Push-Lauf haelt remind_at als Zeitpunkt, nicht als Text', async () => 
   `);
   const due = insert.run(eventId, '2026-09-22T18:00:00+02:00', ADMIN).lastInsertRowid;        // 16:00Z
   const early = insert.run(eventId, '2026-09-22T13:00:00-04:00', ADMIN).lastInsertRowid;      // 17:00Z
-  await processDueNotifications({
-    database: db, now, pushService: { sendPushToUser: async () => 0 }, providers: {},
+  await processDueNotifications(db, {
+    now, pushService: { sendPushToUser: async () => 0 }, providers: {},
   });
   const pushed = (id) => db.prepare('SELECT pushed_at FROM reminders WHERE id = ?').get(id).pushed_at;
   assert.ok(pushed(due), 'faellig seit 30 Minuten: zugestellt');

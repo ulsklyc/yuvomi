@@ -31,6 +31,10 @@ process.env.DB_PATH = ':memory:';
 // Removed at process exit (test/tmp-dir.js).
 process.env.MODULES_DIR = tempDir('yuvomi-path-id-bound-');
 for (const key of ['IMMICH_URL', 'IMMICH_API_KEY', 'IMMICH_SCREENSAVER_ALBUM_ID']) delete process.env[key];
+// The passkey routes check their gates (fresh sign-in, origin) before the schema,
+// like a browser session that just signed in on this address would pass them.
+process.env.BASE_URL = 'https://path-id-bound.test';
+const ORIGIN = 'https://path-id-bound.test';
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -61,6 +65,9 @@ const ADMIN = Number(db.prepare(`
  * @type {Array<{ file: string, mount: string, exports?: string[] }>}
  */
 const MOUNTS = [
+  { file: 'paperless-folders.js', mount: '/api/v1/documents/dms/paperless' },
+  { file: 'paperless-live-settings.js', mount: '/api/v1/documents/dms/paperless' },
+  { file: 'paperless-tags.js', mount: '/api/v1/documents/dms/paperless' },
   { file: 'notes.js', mount: '/api/v1/notes' },
   { file: 'birthdays.js', mount: '/api/v1/birthdays' },
   { file: 'quick-links.js', mount: '/api/v1/quick-links' },
@@ -84,7 +91,7 @@ const MOUNTS = [
   { file: 'inventory/items.js', mount: '/api/v1/inventory/items' },
   { file: 'inventory/entries.js', mount: '/api/v1/inventory/entries' },
   { file: 'inventory/deadlines-feed.js', mount: '/api/v1/inventory/deadlines-feed' },
-  { file: 'housekeeping.js', mount: '/api/v1/housekeeping' },
+  { file: 'housekeeping/index.ts', mount: '/api/v1/housekeeping' },
   { file: 'rewards.js', mount: '/api/v1/rewards' },
   { file: 'waste/types.js', mount: '/api/v1/waste/types' },
   { file: 'waste/schedules.js', mount: '/api/v1/waste/schedules' },
@@ -99,7 +106,7 @@ const MOUNTS = [
   { file: 'schedule-preferences.js', mount: '/api/v1/schedule/preferences' },
   { file: 'schedule-extras.js', mount: '/api/v1/schedule/extras' },
   { file: 'schedule.js', mount: '/api/v1/schedule' },
-  { file: 'split-expenses.js', mount: '/api/v1/split-expenses' },
+  { file: 'split-expenses/index.ts', mount: '/api/v1/split-expenses' },
   { file: 'backup.js', mount: '/api/v1/backup' },
   { file: 'system.js', mount: '/api/v1/system' },
   { file: 'changelog.js', mount: '/api/v1/changelog' },
@@ -113,10 +120,10 @@ const MOUNTS = [
   { file: 'contacts.js', mount: '/api/v1/contacts' },
   // In der Reihenfolge von server/index.js: Google Drive und DMS vor den
   // Dokumenten (sonst faenge `/:id/thumbnail` den DMS-Pfad `/dms/thumbnail`).
-  { file: 'shopping.js', mount: '/api/v1/shopping' },
+  { file: 'shopping/index.ts', mount: '/api/v1/shopping' },
   { file: 'document-storage-google-drive.js', mount: '/api/v1/documents/storage/google-drive' },
   { file: 'dms.js', mount: '/api/v1/documents/dms' },
-  { file: 'documents.js', mount: '/api/v1/documents' },
+  { file: 'documents/index.ts', mount: '/api/v1/documents' },
   // In der Reihenfolge von server/index.js: die Abos VOR dem Budget (sonst
   // faenge `/:id` der Buchungen `/subscriptions/...`), die sieben Budget-
   // Router in der Reihenfolge von server/routes/budget.js.
@@ -131,9 +138,9 @@ const MOUNTS = [
   { file: 'dashboard.js', mount: '/api/v1/dashboard' },
   // Die Aufgaben (Gruppe 11a) stehen in server/index.js gleich hinter der
   // Uebersicht; die festen Pfade vor `/:id`.
-  { file: 'tasks.js', mount: '/api/v1/tasks' },
+  { file: 'tasks/index.ts', mount: '/api/v1/tasks' },
   ...['read', 'google', 'apple', 'subscriptions', 'feed', 'local-calendars', 'sync-targets', 'crud', 'caldav', 'outlook']
-    .map((name) => ({ file: `calendar/${name}.js`, mount: '/api/v1/calendar' })),
+    .map((name) => ({ file: name === 'crud' ? 'calendar/crud/index.ts' : `calendar/${name}.js`, mount: '/api/v1/calendar' })),
   // Gruppe 11b: Einstellungen und Push, eigene Praefixe ohne Ueberschneidung.
   { file: 'preferences.js', mount: '/api/v1/preferences' },
   { file: 'push.js', mount: '/api/v1/push' },
@@ -177,7 +184,7 @@ app.use((/** @type {any} */ req, /** @type {any} */ _res, /** @type {() => void}
   req.authMethod = 'session';
   // POST /auth/users/:id/devices/sign-out asks for a browser session in front of its check.
   req.sessionID = 'path-id-bound';
-  req.session = { userId: ADMIN, role: 'admin', csrfToken: CSRF, destroy: (/** @type {(err?: unknown) => void} */ done) => done() };
+  req.session = { userId: ADMIN, role: 'admin', csrfToken: CSRF, authenticatedAt: Date.now(), destroy: (/** @type {(err?: unknown) => void} */ done) => done() };
   next();
 });
 
@@ -260,7 +267,7 @@ function urlOf({ pattern, mount }, name, value) {
  * @param {string} url
  */
 async function call(method, url) {
-  const res = await fetch(url, { method: method.toUpperCase(), headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': CSRF }, body: method === 'get' || method === 'head' ? undefined : '{}' });
+  const res = await fetch(url, { method: method.toUpperCase(), headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': CSRF, Origin: ORIGIN }, body: method === 'get' || method === 'head' ? undefined : '{}' });
   const text = await res.text();
   let body = null;
   try { body = JSON.parse(text); } catch { /* not JSON */ }

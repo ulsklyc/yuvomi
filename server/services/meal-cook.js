@@ -11,7 +11,6 @@
  * haengt weiter allein am `meals`-Recht. Es ist dieselbe Art Verweis wie der
  * Zustaendige einer Aufgabe (docs/DECISIONS.md, Eintrag 4).
  */
-import * as dbModule from '../db.js';
 import { newNonMembers, nonMemberMessage } from './household-members.js';
 
 /**
@@ -87,14 +86,17 @@ export function cookField(raw) {
  * selbst geschickt hat - nie Name, Art oder Bild.
  *
  * Liest nur, synchron; der Aufrufer schreibt ohne `await` dazwischen.
+ * @param {import('../authorize/index.ts').Database} db - die Verbindung der Arbeitseinheit
+ * @param {number | null} cookId
+ * @param {Array<number | string | null | undefined>} [stored]
+ * @returns {string | null}
  */
-export function cookRefusal(cookId, stored = [], { db: database } = {}) {
+export function cookRefusal(db, cookId, stored = []) {
   if (cookId === null) return null;
   const kept = stored.filter((id) => id !== null && id !== undefined).map(Number);
   if (kept.includes(cookId)) return null;
-  const conn = database || dbModule.get();
-  if (!conn.prepare('SELECT 1 FROM users WHERE id = ?').get(cookId)) return nonMemberMessage([cookId]);
-  const strangers = newNonMembers([cookId], { stored: kept, db: conn });
+  if (!db.prepare('SELECT 1 FROM users WHERE id = ?').get(cookId)) return nonMemberMessage([cookId]);
+  const strangers = newNonMembers(db, [cookId], { stored: kept });
   return strangers.length ? nonMemberMessage(strangers) : null;
 }
 
@@ -112,9 +114,12 @@ export function cookRefusal(cookId, stored = [], { db: database } = {}) {
  * wird das Konto wieder Mitglied, kocht es die naechste neue Woche wieder.
  *
  * Liest nur, synchron.
+ * @param {import('../authorize/index.ts').Database} db - die Verbindung der Arbeitseinheit
+ * @param {number | string | null | undefined} templateCookId
+ * @returns {number | null}
  */
-export function cookForNewOccurrence(templateCookId, { db: database } = {}) {
+export function cookForNewOccurrence(db, templateCookId) {
   if (templateCookId === null || templateCookId === undefined) return null;
   const id = Number(templateCookId);
-  return cookRefusal(id, [], { db: database }) === null ? id : null;
+  return cookRefusal(db, id, []) === null ? id : null;
 }

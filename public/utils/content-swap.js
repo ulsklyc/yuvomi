@@ -55,7 +55,7 @@ function isRtl(host) {
 /**
  * Tauscht den Inhalt eines Traegers und blendet den neuen ein.
  *
- * @param {Element|null} host           der Traeger, dessen Inhalt wechselt
+ * @param {Element|null|undefined} host der Traeger, dessen Inhalt wechselt
  * @param {(() => void)|null} update    tauscht den Inhalt (synchron)
  * @param {object} [opts]
  * @param {number} [opts.direction=0]   > 0 weiter, < 0 zurueck, 0 nur Blende

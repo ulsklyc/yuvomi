@@ -1,6 +1,6 @@
 /**
  * Test: request validation in split expenses, backup and the core routes (#2810, phase 2 section E, group 5)
- * Purpose: server/routes/split-expenses.js (28 routes), server/routes/backup.js
+ * Purpose: server/routes/split-expenses/ (28 routes), server/routes/backup.js
  *          (10), server/routes/system.js (1) and server/routes/changelog.js (1)
  *          check every request against the schema of its operation in the
  *          OpenAPI document (`validateRequest()` in every route) before the
@@ -36,7 +36,7 @@
  *              stays 403, also for a broken body;
  *            - ONE SOURCE: every list of the schema is the constant the handler
  *              reads (server/services/split-expense-fields.js,
- *              public/utils/currency-codes.js), and GET /meta hands out the
+ *              public/shared/currency-codes.js), and GET /meta hands out the
  *              same lists.
  *          The household zone is pinned; no answer asserted here carries a
  *          date of the clock.
@@ -53,7 +53,7 @@ import { readFileSync } from 'node:fs';
 import express from 'express';
 
 const dbmod = await import('../server/db.js');
-const { default: splitRouter } = await import('../server/routes/split-expenses.js');
+const { default: splitRouter } = await import('../server/routes/split-expenses/index.ts');
 const { default: backupRouter } = await import('../server/routes/backup.js');
 const { default: systemRouter } = await import('../server/routes/system.js');
 const { default: changelogRouter, buildRouter: buildChangelogRouter } = await import('../server/routes/changelog.js');
@@ -61,7 +61,7 @@ const { defaultEmptyBody } = await import('../server/middleware/empty-body.js');
 const { createErrorHandler } = await import('../server/middleware/error-handler.js');
 const { buildOpenApiSpec } = await import('../server/openapi.js');
 const fields = await import('../server/services/split-expense-fields.js');
-const { CURRENCY_CODES } = await import('../public/utils/currency-codes.js');
+const { CURRENCY_CODES } = await import('../public/shared/currency-codes.js');
 const { keptConversion, exactShareBasis, conversionKept } = await import('../public/utils/split-conversion.js');
 const db = dbmod.get();
 
@@ -375,7 +375,7 @@ test('only guard: the types and bounds the handlers no longer check are the docu
   // Query: the list filters and cursors as text of at most 64, before_id from 1.
   assert.equal(queryOf(`${S}/groups`, 'status').type, 'string');
   assert.equal(queryOf(`${S}/groups/{id}/expenses`, 'category').type, 'string');
-  assert.deepEqual(queryOf(`${S}/groups/{id}/expenses`, 'budget_category'), { type: 'string' });
+  assert.deepEqual(queryOf(`${S}/groups/{id}/expenses`, 'budget_category'), { type: 'string', maxLength: 200 });
   for (const name of ['before_date', 'before_at']) assert.deepEqual(queryOf(`${S}/groups/{id}/expenses`, name), { type: 'string', maxLength: 64 }, name);
   assert.deepEqual(queryOf(`${S}/groups/{id}/activity`, 'before_at'), { type: 'string', maxLength: 64 });
   for (const path of [`${S}/groups/{id}/expenses`, `${S}/groups/{id}/activity`]) {

@@ -4,7 +4,7 @@
  *          document operations without coupling the rules to modal DOM code.
  */
 
-import { folderPath, MAX_FOLDER_DEPTH } from './folder-tree.js';
+import { folderPath, MAX_FOLDER_DEPTH } from '../shared/folder-tree.js';
 
 const pad2 = (value) => String(value).padStart(2, '0');
 

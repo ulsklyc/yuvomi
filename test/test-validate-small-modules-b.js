@@ -449,7 +449,7 @@ test('pair: no code, a code or label that is not text, a label over 120 characte
 test('pair: kept - a label of 120 characters, null or empty, a wrong code is the handler\'s 400', async () => {
   const id = await newDisplay();
   for (const label of ['x'.repeat(120), null, '']) {
-    const { code } = issuePairingCode(id, ADMIN);
+    const { code } = issuePairingCode(db, id, ADMIN);
     const res = await call('POST', '/displays/pair', { json: { code: code.replace(/^(.{5})/, '$1-'), label } });
     assertPassed(res, 201);
   }
@@ -539,7 +539,7 @@ test('the own frontend: an empty member list stays refused with invalid_order, a
 // ── The schema's lists and patterns against their one source ────────────────
 
 const { buildOpenApiSpec } = await import('../server/openapi.js');
-const { DISPLAY_IDLE_STEPS } = await import('../public/utils/display-device-settings.js');
+const { DISPLAY_IDLE_STEPS } = await import('../public/shared/display-device-settings.js');
 const { SCREENSAVER_PHOTO_ID } = await import('../server/display-scopes.js');
 const { DATE_PATTERN } = await import('../server/utils/datetime-pattern.js');
 const SPEC = buildOpenApiSpec();

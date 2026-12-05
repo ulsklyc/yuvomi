@@ -1,6 +1,7 @@
 import { formatDateKey, resolveHouseholdFormats, translate } from '../utils/i18n.js';
 import { householdTimeZone, localToUTC, todayKey } from '../utils/timezone.js';
-import { OUTBOUND_SOURCES, markInlineOutbound, queueEventDeletion } from './calendar-outbound.js';
+import { OUTBOUND_SOURCES } from './calendar-outbound/policy.js';
+import { markInlineOutbound, queueEventDeletion } from './calendar-outbound/queue.js';
 import { householdDisabledModules } from './household-modules.js';
 
 const BIRTHDAY_COLOR = '#E11D48';
@@ -220,12 +221,12 @@ function nameDayEventDescription(name, locale) {
  *
  * Die Connection wird durchgereicht: `syncBirthdayArtifacts` läuft auch mit einer
  * eigenen (processDueNotifications gibt seine weiter, test-dashboard.js nutzt
- * das). Über `db.get()` geschrieben landete die Vormerkung sonst in einer anderen
- * Datenbank als der Termin, auf den sie sich bezieht.
+ * das). Die Vormerkung geht über dieselbe Connection wie der Termin, auf den sie
+ * sich bezieht.
  */
 function deleteCalendarEvent(database, eventId) {
   const event = database.prepare('SELECT * FROM calendar_events WHERE id = ?').get(eventId);
-  if (event) queueEventDeletion(event, database);
+  if (event) queueEventDeletion(database, event);
   database.prepare('DELETE FROM calendar_events WHERE id = ?').run(eventId);
 }
 
@@ -462,12 +463,11 @@ function deleteBirthdayArtifacts(database, birthday) {
  * vorgemerkt. Ohne das bliebe genau der Kanal englisch, um den es hier geht:
  * `title` und `description` stehen in MIRRORED_FIELDS, aber der Sync holt sich
  * seine Arbeit ausschließlich über `outbound_dirty` (pendingUpdates in
- * server/services/calendar-outbound.js). Geburtstags-Termine landen dort, weil
+ * server/services/calendar-outbound/queue.js). Geburtstags-Termine landen dort, weil
  * der Apple-Sync jedes lokale Event ohne Kalenderzuordnung hochlädt und die
  * Zeile danach auf `external_source = 'apple'` stellt.
  *
- * Der Marker wird bewusst inline gesetzt statt über markOutbound(): das schreibt
- * über db.get() und würde die übergebene Connection umgehen.
+ * Der Marker geht über markInlineOutbound mit der übergebenen Connection.
  *
  * @param {object} database
  * @returns {number} Zahl der tatsächlich geänderten Termine

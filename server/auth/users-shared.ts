@@ -376,6 +376,13 @@ export function normalizeAvatarData(value: unknown) {
   return value;
 }
 
+/** Die Absage von `assertAdminWouldRemain`, als Konstante fuer die Routen, die sie senden. */
+export const LAST_ADMIN_REFUSAL = 'At least one system admin must remain.';
+
+/** Die Absage von `assertSsoAdminWouldRemain`, als Konstante fuer die Routen, die sie senden. */
+export const LAST_SSO_ADMIN_REFUSAL = 'This is the last administrator linked to SSO. Removing that link would switch password '
+  + 'login back on for the whole household. Link another administrator first.';
+
 export function assertAdminWouldRemain(targetUserId: number, nextRole: string) {
   if (nextRole === 'admin') return null;
   const current = db.get().prepare('SELECT role FROM users WHERE id = ?').get(targetUserId);
@@ -400,7 +407,7 @@ export function assertAdminWouldRemain(targetUserId: number, nextRole: string) {
     SELECT COUNT(*) AS count FROM users u
      WHERE u.role = ? AND u.id != ? AND ${householdMemberSql('u')}
   `).get('admin', targetUserId);
-  return row.count > 0 ? null : 'At least one system admin must remain.';
+  return row.count > 0 ? null : LAST_ADMIN_REFUSAL;
 }
 
 /**
@@ -439,8 +446,7 @@ export function assertSsoAdminWouldRemain(targetUserId: number, nextRole: string
   `).get(targetUserId);
   if (other) return null;
 
-  return 'This is the last administrator linked to SSO. Removing that link would switch password '
-    + 'login back on for the whole household. Link another administrator first.';
+  return LAST_SSO_ADMIN_REFUSAL;
 }
 
 // Keeps the stored sessions in step with `users.role`. No permission decision
@@ -524,12 +530,12 @@ export function canSignIn(database: ReturnType<typeof db.get>, userId: number) {
   // GHSA-4jcg-7jvj-p4v9 ausgemacht hat: Personal war beim Passwort-Login
   // gesperrt und beim OIDC-Rueckweg nicht. Diese eine Zeile schliesst beide
   // Wege und die Konten-Verknuepfung per E-Mail zugleich.
-  if (isDisplayAccount(userId, { db: database })) return false;
+  if (isDisplayAccount(database, userId)) return false;
   // Ein Ehemaliger (#1381). Dieselbe Stelle aus demselben Grund: Passwort,
   // SSO-Rueckweg, E-Mail-Verknuepfung und zweiter Faktor fragen alle hier. Die
   // Zeile samt `oidc_sub` bleibt, damit der SSO-Rueckweg dieses Konto FINDET
   // und abweist, statt derselben Person ein Ersatzkonto anzulegen.
-  if (!isActiveAccount(userId, { db: database })) return false;
+  if (!isActiveAccount(database, userId)) return false;
   return true;
 }
 
@@ -683,8 +689,9 @@ export function homeAssistantProviderKey() {
 // Die beiden Absagen von `assertSsoOnlyAllowed`, die ein Admin im Formular
 // erreicht (#1909): das Formular kennt weder die Adressen der anderen
 // Mitglieder noch prueft es, ob eine Adresse eingetragen ist.
-const SSO_ONLY_NEEDS_EMAIL = 'An account without a password needs an email address, so the first SSO sign-in can link it.';
-const SSO_ONLY_EMAIL_AMBIGUOUS = 'This email address already belongs to another member, so SSO could not tell the accounts apart.';
+export const SSO_ONLY_NEEDS_OIDC = 'An account without a password requires OIDC to be configured.';
+export const SSO_ONLY_NEEDS_EMAIL = 'An account without a password needs an email address, so the first SSO sign-in can link it.';
+export const SSO_ONLY_EMAIL_AMBIGUOUS = 'This email address already belongs to another member, so SSO could not tell the accounts apart.';
 
 /**
  * Die Absage von `assertSsoOnlyAllowed` als 400, mit dem Grund der beiden
@@ -721,7 +728,7 @@ export function refuseSsoOnly(res: any, message: string) {
 export function assertSsoOnlyAllowed(ssoOnly: boolean, password: string | undefined, { linked = false, email = null, excludeUserId = null }: { linked?: boolean; email?: string | null; excludeUserId?: number | null } = {}) {
   if (!ssoOnly) return null;
   if (!isOidcEnabled()) {
-    return 'An account without a password requires OIDC to be configured.';
+    return SSO_ONLY_NEEDS_OIDC;
   }
   if (password) {
     return 'An account without a password cannot be given a password at the same time.';

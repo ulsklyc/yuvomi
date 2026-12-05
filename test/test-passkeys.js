@@ -249,8 +249,7 @@ test('device credentials, scoped tokens and paired displays cannot reach any pas
   const display = user();
   database.prepare("UPDATE users SET password_hash = '$display$' WHERE id = ?").run(display.id);
   database.prepare('INSERT INTO display_accounts (user_id, created_by) VALUES (?, ?)').run(display.id, person.id);
-  const pairingOptions = {db:database,label:null};
-  const paired = redeemPairingCode(issuePairingCode(display.id, person.id, pairingOptions).code, pairingOptions);
+  const paired = redeemPairingCode(database, issuePairingCode(database, display.id, person.id).code, { label: null });
   assert.ok(paired);
   const deviceToken = 'yuvomi_passkey_device_boundary';
   const scopedToken = 'yuvomi_passkey_scoped_boundary';
@@ -524,8 +523,8 @@ test('the four credential-recovery paths revoke planted passkeys and pending enr
       let response;
       if (action === 'password-change') response = await route('/me/password', 'PATCH', {current_password:password, new_password:'Replacement-password-123!'});
       if (action === 'password-reset') {
-        const resetOptions={db:database,now:Date.now};
-        const { token } = createPasswordResetService(resetOptions).createToken(person.id);
+        const resetOptions={now:Date.now};
+        const { token } = createPasswordResetService(resetOptions).createToken(database, person.id);
         response = await route('/reset-password', 'POST', {token, password:'Replacement-password-123!'});
       }
       if (action === 'admin-password') response = await route(`/users/${person.id}`, 'PATCH', {password:'Replacement-password-123!'});
@@ -606,6 +605,21 @@ test('enabling TOTP retains passkeys and challenges both password and passkey si
     assert.equal((await first.route('/me')).data.user.id,person.id);
     assert.ok((await first.call('/__test/proof')).data.mfaVerifiedAt);
   } finally {await first.close();await other.close();}
+});
+
+test('removing a passkey asks for the fresh proof before it reads the request: a malformed id without it is 403, not 400', async () => {
+  const { hashPassword }=await import('../server/utils/password.js');
+  const person=user(); const password='Remove-gate-order-password!'; await enroll(person);
+  database.prepare('UPDATE users SET password_hash=? WHERE id=?').run(await hashPassword(password),person.id);
+  const {route,close}=await httpFixture();
+  try {
+    await route('/login','POST',{username:person.username,password});
+    // TOTP enabled after the password sign-in: the session's proof is no longer enough.
+    database.prepare("INSERT INTO user_totp(user_id,secret,confirmed_at) VALUES (?,'JBSWY3DPEHPK3PXP','2026-01-01')").run(person.id);
+    const refused=await route('/passkeys/not-a-number','DELETE',{});
+    assert.equal(refused.status,403);
+    assert.equal(refused.data.reason,'passkey_reauth_required','the gates of the sibling routes come first, the schema after them');
+  } finally {await close();}
 });
 
 test('new passkeys need a fresh trusted MFA proof when TOTP became enabled after password sign-in', async () => {
@@ -766,6 +780,60 @@ test('passkey POST routes reject malformed input through their request schemas',
     }
   } finally { await close(); }
 });
+
+// Every passkey route that checks the request Origin, with a schema-valid body.
+// The foreign Origin must stop at `passkeyOrigin`; the same request with the
+// configured Origin must get past it (another status or another reason).
+/** @type {{method:string, routePath:string, signedIn:boolean, body:(ctx:{passkeyId:number}) => object, path?:(ctx:{passkeyId:number}) => string, passed:{status:number, reason?:string}}[]} */
+const originCheckedRoutes = [
+  { method: 'POST', routePath: '/passkeys/login/options', signedIn: false, body: () => ({}), passed: { status: 200 } },
+  { method: 'POST', routePath: '/passkeys/login/verify', signedIn: false, body: () => ({ credential: { id: 'key', response: {} } }), passed: { status: 400, reason: 'passkey_failed' } },
+  { method: 'POST', routePath: '/passkeys/reauth/options', signedIn: true, body: () => ({}), passed: { status: 200 } },
+  { method: 'POST', routePath: '/passkeys/reauth/verify', signedIn: true, body: () => ({ method: 'password', password: 'wrong' }), passed: { status: 400, reason: 'passkey_failed' } },
+  { method: 'POST', routePath: '/passkeys/register/options', signedIn: true, body: () => ({}), passed: { status: 200 } },
+  { method: 'POST', routePath: '/passkeys/register/verify', signedIn: true, body: () => ({ credential: { id: 'key', response: {} }, name: 'Key' }), passed: { status: 400, reason: 'passkey_failed' } },
+  { method: 'DELETE', routePath: '/passkeys/:id', signedIn: true, path: ({ passkeyId }) => `/passkeys/${passkeyId}`, body: () => ({}), passed: { status: 200 } },
+];
+// Read-only routes that deliberately run without the Origin check.
+const originFreeRoutes = ['GET /passkeys/config', 'GET /passkeys'];
+
+test('the origin route table covers exactly the passkey routes with passkeyOrigin', async () => {
+  const { router } = await import('../server/auth.js');
+  const withOrigin = /** @type {string[]} */ ([]); const withoutOrigin = /** @type {string[]} */ ([]);
+  for (const layer of /** @type {any[]} */ (router.stack)) {
+    if (!layer.route?.path.startsWith('/passkeys')) continue;
+    const names = layer.route.stack.map((/** @type {any} */ l) => l.handle.name);
+    for (const method of Object.keys(layer.route.methods)) {
+      (names.includes('passkeyOrigin') ? withOrigin : withoutOrigin).push(`${method.toUpperCase()} ${layer.route.path}`);
+    }
+  }
+  assert.deepEqual(withOrigin.sort(), originCheckedRoutes.map(r => `${r.method} ${r.routePath}`).sort());
+  assert.deepEqual(withoutOrigin.sort(), [...originFreeRoutes].sort());
+});
+
+for (const entry of originCheckedRoutes) {
+  test(`${entry.method} ${entry.routePath} refuses a foreign Origin before its handler`, async () => {
+    const { hashPassword } = await import('../server/utils/password.js');
+    const person = user(); const password = 'Origin-test-password-123!';
+    database.prepare('UPDATE users SET password_hash = ? WHERE id = ?').run(await hashPassword(password), person.id);
+    await enroll(person);
+    const passkeyId = passkeys.list(database, person.id)[0].id;
+    const { route, close } = await httpFixture();
+    try {
+      if (entry.signedIn) assert.equal((await route('/login', 'POST', { username: person.username, password })).status, 200);
+      const path = entry.path ? entry.path({ passkeyId }) : entry.routePath;
+      const challenges = database.prepare('SELECT count(*) AS n FROM passkey_challenges').get().n;
+      const refused = await route(path, entry.method, entry.body({ passkeyId }), { Origin: 'https://evil.example.test' });
+      assert.equal(refused.status, 403, JSON.stringify(refused.data));
+      assert.equal(refused.data.reason, 'passkey_failed');
+      assert.equal(database.prepare('SELECT count(*) AS n FROM passkey_challenges').get().n, challenges, 'no challenge issued');
+      assert.equal(passkeys.list(database, person.id).length, 1, 'no passkey removed');
+      const passed = await route(path, entry.method, entry.body({ passkeyId }));
+      assert.equal(passed.status, entry.passed.status, JSON.stringify(passed.data));
+      assert.equal(passed.data.reason, entry.passed.reason);
+    } finally { await close(); }
+  });
+}
 
 test('TOTP activation preserves stale sign-in proof until reauthentication', async () => {
   const { hashPassword } = await import('../server/utils/password.js');
@@ -936,7 +1004,8 @@ test('history and push reflect only committed changes for the affected account',
     assert.equal(refused.data.reason, 'browser_session_required');
 
     assert.equal(push.mock.callCount(), 4);
-    for (const { arguments: [userId, payload, options] } of push.mock.calls) {
+    for (const { arguments: [pushDatabase, userId, payload, options] } of push.mock.calls) {
+      assert.equal(pushDatabase, database);
       assert.equal(userId, person.id);
       assert.equal(payload.url, '/settings/personal/account');
       assert.deepEqual(Object.keys(payload).sort(), ['body', 'tag', 'title', 'url']);

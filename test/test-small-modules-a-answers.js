@@ -81,7 +81,7 @@ const MEMBER = user('tom', 'member', 'dad');
 
 const emailState = { failConfig: false, failSend: false };
 const emailService = {
-  getPublicConfig: () => {
+  getPublicConfig: (/** @type {unknown} */ _db) => {
     if (emailState.failConfig) throw new Error('config store is gone');
     /** @type {Record<string, string>} */
     const stored = {};
@@ -91,7 +91,7 @@ const emailService = {
     return stored;
   },
   isEnvControlled: (/** @type {string} */ field) => field === 'fromName',
-  sendTest: async (/** @type {string} */ to) => {
+  sendTest: async (/** @type {unknown} */ _db, /** @type {string} */ to) => {
     if (emailState.failSend) throw new Error('smtp exploded');
     return { ok: true, to };
   },

@@ -1,7 +1,7 @@
 /**
  * Test: the answers of the shopping list, documents, Google Drive storage and
  *       the DMS stay byte-equal (#2810, phase 2 section E, group 8, step b)
- * Purpose: server/routes/shopping.js (28 routes), documents.js (17),
+ * Purpose: server/routes/shopping/ (28 routes), documents.js (17),
  *          document-storage-google-drive.js (4) and dms.js (8) dropped the
  *          hand checks the schema of their operation already covers
  *          (`validateRequest()` runs before every handler since #2867) and
@@ -73,9 +73,9 @@ const dbmod = await import('../server/db.js');
 const { MAX_TITLE, MAX_TEXT, MAX_SHORT } = await import('../server/api/formats.ts');
 const driveStorage = await import('../server/services/google-drive-storage.js');
 const { _setAdapterFactory } = await import('../server/routes/dms.js');
-const { _setDmsAdapterFactory, _setStageUploadForTest } = await import('../server/routes/documents.js');
+const { _setDmsAdapterFactory, _setStageUploadForTest } = await import('../server/routes/documents/index.ts');
 const { StorageError, stageDocumentUpload } = await import('../server/services/document-storage.js');
-const { __test: shoppingInternals } = await import('../server/routes/shopping.js');
+const { __test: shoppingInternals } = await import('../server/routes/shopping/index.ts');
 const deletionLock = await import('../server/services/document-deletion-lock.js');
 const database = () => dbmod.get();
 
@@ -161,7 +161,7 @@ const app = await createShoppingDocumentsApp({
 const mail = { configured: true, sent: /** @type {unknown[]} */ ([]) };
 app.locals.emailService = {
   isConfigured: () => mail.configured,
-  sendMail: async (/** @type {{ to: string, subject: string }} */ message) => { mail.sent.push({ to: message.to, subject: message.subject }); },
+  sendMail: async (/** @type {unknown} */ _db, /** @type {{ to: string, subject: string }} */ message) => { mail.sent.push({ to: message.to, subject: message.subject }); },
 };
 
 /** The send route allows 10 requests a minute; the table sends more. */
@@ -1267,7 +1267,7 @@ test('the handled cases keep their own answer and never reach the central handle
     deletionLock.unlockDocumentDeletes([doc]);
   }
   // The store refuses the upload (StorageError): its 502, not a 500.
-  _setStageUploadForTest(async () => { throw new StorageError('DOCUMENT_STORAGE_UPLOAD_FAILED', 'down'); });
+  _setStageUploadForTest(async (/** @type {unknown} */ _db) => { throw new StorageError('DOCUMENT_STORAGE_UPLOAD_FAILED', 'down'); });
   try {
     assert.deepEqual(await call('POST', '/documents', DOC({ name: 'Kein Speicher' })), {
       status: 502, body: { error: 'Document storage upload failed.', code: 502, storage_code: 'DOCUMENT_STORAGE_UPLOAD_FAILED', reason: 'documents_storage_failed' },
@@ -1277,9 +1277,9 @@ test('the handled cases keep their own answer and never reach the central handle
   }
   // The chosen folder goes while the file is staged: the folder's 400.
   const folder = await created('/documents/folders', { name: 'Verschwindet' });
-  _setStageUploadForTest(async (/** @type {any} */ upload) => {
+  _setStageUploadForTest(async (/** @type {unknown} */ _db, /** @type {any} */ upload) => {
     database().prepare('DELETE FROM family_document_folders WHERE id = ?').run(folder);
-    return stageDocumentUpload(upload);
+    return stageDocumentUpload(_db, upload);
   });
   try {
     assert.deepEqual(await call('POST', '/documents', DOC({ name: 'Ohne Ordner', folder_id: folder })), EXPECTED['doc create folder gone']);
@@ -1377,28 +1377,28 @@ function sink() {
 
 test('sink: the category and item reorder keep their list check', async () => {
   for (const order of ['x', { length: 1e9 }, 5]) {
-    assert.deepEqual(await callBare('shopping.js', 'patch', '/categories/reorder', { body: { order } }),
+    assert.deepEqual(await callBare('shopping/index.ts', 'patch', '/categories/reorder', { body: { order } }),
       { status: 400, body: sentence('order must be a non-empty array of ids.') }, `categories ${JSON.stringify(order)}`);
-    assert.deepEqual(await callBare('shopping.js', 'patch', '/:listId/items/reorder', { body: { category: 'Sonstiges', order }, params: { listId: sink().list } }),
+    assert.deepEqual(await callBare('shopping/index.ts', 'patch', '/:listId/items/reorder', { body: { category: 'Sonstiges', order }, params: { listId: sink().list } }),
       { status: 400, body: sentence('order must be a non-empty array of ids.') }, `items ${JSON.stringify(order)}`);
   }
 });
 
 test('sink: undo-transfer, the ticked clean-up and the pantry import keep their list checks', async () => {
   for (const raw of ['x', { length: 1e9 }]) {
-    assert.deepEqual((await callBare('shopping.js', 'post', '/items/undo-transfer', { body: { ids: raw, ingredient_ids: raw } })).body, { data: { removed: 0 } }, `undo ${JSON.stringify(raw)}`);
-    assert.deepEqual((await callBare('shopping.js', 'delete', '/:listId/items/checked', { body: { ids: raw }, params: { listId: sink().list } })).body,
+    assert.deepEqual((await callBare('shopping/index.ts', 'post', '/items/undo-transfer', { body: { ids: raw, ingredient_ids: raw } })).body, { data: { removed: 0 } }, `undo ${JSON.stringify(raw)}`);
+    assert.deepEqual((await callBare('shopping/index.ts', 'delete', '/:listId/items/checked', { body: { ids: raw }, params: { listId: sink().list } })).body,
       sentence('ids must be a non-empty array of item ids.'), `checked ${JSON.stringify(raw)}`);
-    assert.deepEqual((await callBare('shopping.js', 'post', '/:listId/import-pantry', { body: { items: raw }, params: { listId: sink().list } })).body,
+    assert.deepEqual((await callBare('shopping/index.ts', 'post', '/:listId/import-pantry', { body: { items: raw }, params: { listId: sink().list } })).body,
       { data: { added: 0, skipped: 0, added_ids: [] } }, `pantry ${JSON.stringify(raw)}`);
   }
-  assert.deepEqual((await callBare('shopping.js', 'delete', '/:listId/items/checked', { body: { ids: [{}] }, params: { listId: sink().list } })).body,
+  assert.deepEqual((await callBare('shopping/index.ts', 'delete', '/:listId/items/checked', { body: { ids: [{}] }, params: { listId: sink().list } })).body,
     sentence('ids may only contain item ids.'));
 });
 
 test('sink: an item keeps the checks in front of name.trim() and of the price, shop and list it binds', async () => {
   const item = sink().item;
-  const patch = (/** @type {unknown} */ body) => callBare('shopping.js', 'patch', '/items/:itemId', { body, params: { itemId: item } });
+  const patch = (/** @type {unknown} */ body) => callBare('shopping/index.ts', 'patch', '/items/:itemId', { body, params: { itemId: item } });
   assert.deepEqual((await patch({ name: 5 })).body, sentence('name must be text.'));
   assert.deepEqual((await patch({ price_cents: 'x' })).body, sentence('price_cents must be a whole number of cents from 0 to 100000000.'));
   assert.deepEqual((await patch({ store_id: true })).body, sentence('store_id must be a store id.'));
@@ -1407,14 +1407,14 @@ test('sink: an item keeps the checks in front of name.trim() and of the price, s
 
 test('sink: send keeps its recipient check', async () => {
   for (const userId of ['x', { length: 1 }, -1]) {
-    assert.deepEqual((await callBare('shopping.js', 'post', '/:listId/send', { body: { userId }, params: { listId: sink().list } })).body,
+    assert.deepEqual((await callBare('shopping/index.ts', 'post', '/:listId/send', { body: { userId }, params: { listId: sink().list } })).body,
       sentence('A recipient userId is required.'), `userId ${JSON.stringify(userId)}`);
   }
 });
 
 test('sink: a document keeps its access list check and the reminder days in front of the date computation', async () => {
   const doc = await created('/documents', DOC({ name: 'Senke', expires_at: '2027-03-01' }));
-  const put = (/** @type {unknown} */ body) => callBare('documents.js', 'put', '/:id', { body, params: { id: String(doc) } });
+  const put = (/** @type {unknown} */ body) => callBare('documents/index.ts', 'put', '/:id', { body, params: { id: String(doc) } });
   const access = await put({ visibility: 'restricted', allowed_member_ids: { length: 1e9 } });
   assert.equal(access.status, 200);
   assert.deepEqual(/** @type {any} */ (access.body).data.allowed_member_ids, []);

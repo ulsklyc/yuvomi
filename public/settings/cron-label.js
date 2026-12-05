@@ -15,7 +15,7 @@
  */
 
 import { t, formatTime, getLocale } from '/i18n.js';
-import { isValidTimeZone, wallTimeCandidates, zonedFields, zonedWeekday } from '/utils/timezone.js';
+import { isValidTimeZone, wallTimeCandidates, zonedFields, zonedWeekday } from '/shared/timezone.js';
 
 const NUMBER = /^\d+$/;
 const STEP = /^\*\/(\d+)$/;

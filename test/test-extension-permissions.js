@@ -81,7 +81,7 @@ test.after(() => {
 });
 
 test('listModules exposes extension capabilities and catalog merge', async () => {
-  const mods = await svc.listModules({ admin: false });
+  const mods = await svc.listModules(db, { admin: false });
   assert.equal(mods.length, 1);
   assert.equal(mods[0].capabilities.permissionModuleKey, 'ext:demo-ext');
   assert.equal(mods[0].capabilities.widgets[0].id, 'demo-ext:summary');
@@ -105,7 +105,7 @@ test('resolvePermissions includes extension keys and widget inherit', async () =
 });
 
 test('normalizePermissionInput accepts extension widget id', async () => {
-  await svc.listModules({ admin: true });
+  await svc.listModules(db, { admin: true });
   const rows = normalizePermissionInput({
     modules: { 'ext:demo-ext': 'read' },
     widgets: { 'demo-ext:summary': 'none' },
@@ -176,7 +176,7 @@ test('stored ext permission rows are dropped while the catalog is empty (deny-li
   const emptyMap = buildSessionModuleAccess(emptyResolved);
   assert.equal(moduleAccessVerdict(emptyMap, 'ext:demo-ext', 'write'), 'allow');
 
-  await svc.listModules({ admin: true });
+  await svc.listModules(db, { admin: true });
   const loaded = resolvePermissions(db, user);
   assert.equal(loaded.modules['ext:demo-ext'], 'none');
   const loadedMap = buildSessionModuleAccess(loaded);
@@ -198,7 +198,7 @@ test('listModules is awaited before app.listen so the catalog is populated at ac
 });
 
 test('a colliding api.prefix never reaches PREFIX_TO_MODULE', async () => {
-  const mods = await svc.listModules({ admin: true });
+  const mods = await svc.listModules(db, { admin: true });
   const colliding = mods.find((m) => m.id === 'taskextras');
   assert.ok(colliding, 'taskextras is listed for admin');
   assert.equal(colliding.status, 'error');

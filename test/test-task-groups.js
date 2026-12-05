@@ -176,7 +176,7 @@ test('die Faelligkeits-Rechnung vergleicht Kalendertage, keine Zeitpunkte', () =
  * Browser-Zone. Die fertige Schreibweise laesst sich hier nicht pruefen - i18n
  * ist im Node-Kontext nicht die echte Implementierung. */
 
-const tzModule = await import('/utils/timezone.js');
+const tzModule = await import('/shared/timezone.js');
 
 test('die Faelligkeits-Beschriftung folgt der Anzeigezone, nicht dem Browser', () => {
   const p2 = (n) => String(n).padStart(2, '0');

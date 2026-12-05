@@ -48,7 +48,9 @@ test('calendar expansion stays independent from occurrence reader orchestration'
     new URL('../server/services/calendar-events.js', import.meta.url),
     'utf8',
   );
-  assert.doesNotMatch(source, /calendar-occurrence-overrides\.js/);
+  // Auch kein Teil unter calendar-occurrence-overrides/ (S6): core.js importiert
+  // calendar-events.js, ein Rueckimport waere ein Zyklus.
+  assert.doesNotMatch(source, /calendar-occurrence-overrides(\.js|\/)/);
 });
 
 test('calendar expansion, resolution and reader orchestration import concurrently', async () => {
@@ -1120,7 +1122,9 @@ test('bulk serialization query count follows distinct masters instead of expande
 
   const oneMasterQueries = countFor(hundred);
   const twoMasterQueries = countFor(twoHundred);
-  assert.ok(oneMasterQueries <= 10, `one master used ${oneMasterQueries} statements`);
+  // 11 since the bell in the lists: `has_reminder` asks one statement per list
+  // (services/reminder-flags.js), not one per master or occurrence.
+  assert.ok(oneMasterQueries <= 11, `one master used ${oneMasterQueries} statements`);
   assert.ok(twoMasterQueries <= oneMasterQueries + 3,
     `a second master grew statements from ${oneMasterQueries} to ${twoMasterQueries}`);
 });
@@ -1504,6 +1508,11 @@ test('restoring owned fields to series defaults removes child reminder rows', ()
     SELECT COUNT(*) AS count FROM reminders
     WHERE entity_type = 'event' AND entity_id = ?
   `).get(childId).count, 0);
+  // Faellt der Ersatz erst ueber die Erinnerungen auf die Serie zurueck, geht
+  // seine EXDATE mit - sonst bliebe der Slot ohne Vorkommen.
+  assert.equal(/** @type {{ count: number }} */ (database.prepare(
+    'SELECT COUNT(*) AS count FROM calendar_event_exceptions WHERE event_id = ?'
+  ).get(seriesId)).count, 0);
 });
 
 test('occurrence reminder ownership keeps inherited assignment projection and fanout', () => {
@@ -3285,11 +3294,13 @@ test('following edit refreshes future inherited projections and shifts owned rem
   const successorId = Number(result.series.id);
 
   assert.deepEqual({ ...database.prepare(`
-    SELECT recurrence_parent_id, description, start_datetime, assigned_to,
+    SELECT recurrence_parent_id, recurrence_id, description, start_datetime, assigned_to,
            attachment_document_id, overridden_fields
     FROM calendar_events WHERE id = ?
   `).get(future.id) }, {
     recurrence_parent_id: successorId,
+    // Der Ersatz haengt unter dem Schluessel der Folgeserie (10:00), nicht mehr unter 09:00.
+    recurrence_id: '2026-10-03T10:00:00',
     description: 'Future owned note',
     start_datetime: '2026-10-03T10:00:00',
     assigned_to: 2,
@@ -3670,7 +3681,7 @@ test('occurrence assignment changes own only the effective reminder recipients',
     `).run(seriesId, seriesId);
     // 06:00 UTC ist 08:00 in Europe/Berlin und damit die Stunde vor dem Beginn -
     // so schreibt der Dialog die Erinnerung des ganzen Termins (naiv-UTC,
-    // public/pages/calendar.js#reminderTimesFromOffsets). Stuende hier die
+    // public/pages/calendar/reminders.ts#reminderTimesFromOffsets). Stuende hier die
     // Wanduhrzeit, traefe die geerbte Zeile den neu gerechneten Vorlauf nicht
     // mehr und verloere ihr `dismissed` (#1291).
     database.prepare(`

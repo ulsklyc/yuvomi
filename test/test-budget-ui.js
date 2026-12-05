@@ -12,6 +12,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { withoutHtmlComments, withoutCommentsKeepingLines } from './source-text.js';
 import { eachRule } from './css-rules.js';
 import { installMiniDom } from './mini-dom.js';
+import { pageSourceFiles, pageSource } from './page-files.js';
 
 const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8').replace(/\r/g, '');
 
@@ -55,7 +56,7 @@ global.document = {
 };
 global.localStorage = { getItem: () => null, setItem() {}, removeItem() {} };
 const { __test: budgetUi } = await import('../public/pages/budget.js');
-const { todayKey } = await import('../public/utils/date.js');
+const { todayKey } = await import('../public/shared/date.js');
 
 // --------------------------------------------------------
 // Monatsnavigation und Neu-Aktion je Untertab
@@ -411,12 +412,12 @@ test('neue Einträge landen im angezeigten Monat, nicht im heutigen', () => {
   // GEPRÜFT WIRD DIE HERKUNFT, NICHT DIE SCHREIBWEISE. Die Vorgängerfassung
   // verlangte die Zeile buchstabengetreu
   // (`state.month === todayMonth ? today : ...`) und schlug deshalb an, als die
-  // Regel unverändert nach utils/date.js zog - ein Guard, der ein Refactoring
+  // Regel unverändert nach shared/date.js zog - ein Guard, der ein Refactoring
   // ohne Verhaltensänderung als Verstoß meldet, hat die falsche Ebene.
   // Verlangt wird jetzt: der Standardwert stammt aus der hausweiten Regel,
   // angewandt auf den angezeigten Monat.
   assert.match(budget, /defaultDateInPeriod/,
-    'das Standarddatum kommt nicht mehr aus defaultDateInPeriod() (utils/date.js)');
+    'das Standarddatum kommt nicht mehr aus defaultDateInPeriod() (shared/date.js)');
   // Seit #1775 rechnet newEntryDefaultDate(): der Zeitraum des Aufrufers (die
   // Statistik), sonst der angezeigte Monat - als Programm weiter unten geprueft.
   assert.match(budget, /period\?\.from \? period : monthPeriodKeys\(month\)/,
@@ -715,9 +716,7 @@ test('die Datenreihen-Tokens existieren in beiden Themes', () => {
 test('keine Datenreihe deckt sich mit dem Modulton einer Seite, die Diagramme zeigt', () => {
   // 1. Welche Seiten beziehen die Palette überhaupt? Aus dem Quelltext, nicht
   //    aus einer Liste hier - eine Liste wäre wieder die Allowlist von oben.
-  const pagesDir = new URL('../public/pages/', import.meta.url);
-  const users = readdirSync(pagesDir)
-    .filter((f) => f.endsWith('.js'))
+  const users = pageSourceFiles()
     // Seit der Critique 2026-10-16 steht die Budget-Palette in
     // utils/budget-category-colors.js: wer sie importiert, bezieht sie.
     .filter((f) => {
@@ -981,7 +980,7 @@ const transferDialog = read('../public/components/budget-transfer-dialog.js');
 const MONEY_INPUT_PAGES = [...BUDGET_PAGES, ['housekeeping.js', housekeeping], ['inventory.js', inventory],
   ['budget-transfer-dialog.js', transferDialog]];
 
-/** Alle `.js`-Dateien unter public/, ohne vendor - die ganze App, keine Liste. */
+/** Alle .js- und .ts-Dateien unter public/, ohne vendor - die ganze App, keine Liste. */
 function publicSources() {
   const out = [];
   const walk = (dir) => {
@@ -989,7 +988,7 @@ function publicSources() {
       if (entry.name === 'vendor') continue;
       const rel = `${dir}${entry.name}`;
       if (entry.isDirectory()) walk(`${rel}/`);
-      else if (entry.name.endsWith('.js')) out.push([rel.replace('../public/', ''), read(rel)]);
+      else if (/\.(js|ts)$/.test(entry.name)) out.push([rel.replace('../public/', ''), read(rel)]);
     }
   };
   walk('../public/');
@@ -1209,7 +1208,7 @@ test('keine Seite schreibt einen Dezimaltrenner von Hand um', () => {
   //    deutsche Oberflaeche "4.5");
   //  - KEIN `numberingSystem`-Zwang mehr: bis v2.65 stand hier `latn`, weil der
   //    Server nur ASCII lesen konnte und eine Menge in persischen Ziffern aus der
-  //    Summierung fiel. Seit er dieselbe Umschrift benutzt (utils/digits.js), ist
+  //    Summierung fiel. Seit er dieselbe Umschrift benutzt (shared/digits.js), ist
   //    der Grund entfallen - und eine skalierte Zeile mischt nicht mehr zwei
   //    Schriften. Gemessen wird das in test-money-utils.js gegen den ECHTEN
   //    parseQuantity statt gegen einen Nachbau seiner Regex;
@@ -1244,7 +1243,7 @@ test('keine Seite schreibt einen Dezimaltrenner von Hand um', () => {
   // Und die Regel gilt fuer JEDE Seite, nicht fuer die drei, die bisher aufgefallen
   // sind: weder `replace(',', '.')` noch `replace(/,/g, '.')`. Genau das Auslassen
   // einer bekannten Fundstelle hat die Mengenzeile des Einkaufs offengehalten.
-  const seiten = readdirSync(new URL('../public/pages/', import.meta.url)).filter((f) => f.endsWith('.js'));
+  const seiten = pageSourceFiles();
   assert.ok(seiten.length > 10, `zu wenige Seiten gefunden (${seiten.length})`);
   for (const datei of seiten) {
     assert.doesNotMatch(
@@ -1394,10 +1393,11 @@ test('Arbeitsflächen des Moduls sind opak, Glass bleibt den Overlays', () => {
   // Arbeitsfläche. Neue Arbeitsflächen fallen damit automatisch durch.
   const OVERLAY_ROLES = /modal|dialog|popover|overlay|picker-panel|form__section|tooltip|menu/;
   for (const [file, css] of AUDITED_STYLESHEETS) {
-    // Regelblöcke grob zerlegen: Selektorliste bis '{', Body bis '}'.
-    for (const rule of css.matchAll(/([^{}]+)\{([^}]*)\}/g)) {
-      const selector = rule[1].split('*/').pop().trim();
-      if (!/--glass-bg-card|--glass-shadow/.test(rule[2])) continue;
+    // eachRule: a `([^{}]+)\{([^}]*)\}` scan swallows the first rule of every block, and
+    // since phase 4 (D1) every sheet is one `@layer legacy {}` block.
+    for (const rule of eachRule(css)) {
+      const selector = rule.selector.trim();
+      if (!/--glass-bg-card|--glass-shadow/.test(rule.body)) continue;
       assert.match(
         selector,
         OVERLAY_ROLES,
@@ -1425,15 +1425,14 @@ test('kein Kontrast im Modul hängt an der Datenlage', () => {
 
   const varsIn = (decls) => [...decls.matchAll(/var\(\s*(--[a-z0-9-]+)/gi)].map((m) => m[1]);
   for (const [file, css] of AUDITED_STYLESHEETS) {
-    for (const rule of css.matchAll(/([^{}]+)\{([^}]*)\}/g)) {
-      const body = rule[2];
+    for (const { selector, body } of eachRule(css)) {
       const fg = [...body.matchAll(/(?:^|;)\s*color\s*:([^;]*)/g)].map((m) => m[1]).join(' ');
       const bg = [...body.matchAll(/(?:^|;)\s*background(?:-color)?\s*:([^;]*)/g)].map((m) => m[1]).join(' ');
       if (!fg.trim() || !bg.trim()) continue;
       const shared = varsIn(fg).filter((v) => DATA_COLORS.has(v) && varsIn(bg).includes(v));
       assert.equal(
         shared.length, 0,
-        `${file}: "${rule[1].split('*/').pop().trim()}" zieht ${shared.join(', ')} `
+        `${file}: "${selector.trim()}" zieht ${shared.join(', ')} `
         + 'für Schrift UND Fläche - der Kontrast hängt damit an den Nutzerdaten',
       );
     }
@@ -5104,8 +5103,8 @@ test('#2440/#2443: steht der Titel neben dem Stepper nicht ganz, hat der Zeitrau
   // Nur das Budget traegt den Stepper auf dem Telefon NEBEN dem Titel: der
   // Schichtplan fuehrt `--period-inline` erst ab 768px, darunter steht seine
   // Zeile schon fuer sich. Wer das Muster uebernimmt, muss hier vorbei.
-  const carriers = readdirSync(new URL('../public/pages/', import.meta.url)).filter((f) => f.endsWith('.js')
-    && /<(?:div|header) class="[^"]*\bpage-toolbar--period-inline\b/.test(read(`../public/pages/${f}`)));
+  const carriers = pageSourceFiles().filter((f) =>
+    /<(?:div|header) class="[^"]*\bpage-toolbar--period-inline\b/.test(read(`../public/pages/${f}`)));
   assert.deepEqual(carriers.sort(), ['budget.js', 'schedule.js'], 'ein neuer Traeger braucht seine eigene Antwort');
   const schedule = [...eachRule(read('../public/styles/schedule.css'))].find((r) => r.at.some((a) => /max-width:\s*767px/.test(a))
     && r.selector.trim().endsWith('> .page-toolbar__center.schedule-nav'));
@@ -5291,7 +5290,7 @@ test('R16: der Zeitraum-Stepper ist ein Baustein - Reihenfolge, Namen, Reset-Reg
 test('R16: Kalender, Essensplan, Budget, Haushaltshilfe und Schichtplan bauen ihren Stepper nicht selbst', () => {
   const seiten = { calendar: 4, meals: 4, budget: 4, housekeeping: 4, schedule: 4 };
   for (const name of Object.keys(seiten)) {
-    const src = withoutHtmlComments(withoutComments(read(`../public/pages/${name}.js`)));
+    const src = withoutHtmlComments(withoutComments(name === 'calendar' ? pageSource('calendar') : read(`../public/pages/${name}.js`)));
     assert.match(src, /import \{ periodStepperHtml(?:, syncPeriodReset)?(?:, swapPeriod)?(?:, periodArrowKeys, wirePeriodArrowKeys)? \} from '\/utils\/period-stepper\.js';/, `${name}.js nimmt den Baustein`);
     assert.match(src, /periodStepperHtml\(\{\s*prev: \{[^}]*label:[\s\S]*?value: \{[\s\S]*?next: \{[^}]*label:[\s\S]*?reset: \{/, `${name}.js: prev, value, next, reset`);
     assert.doesNotMatch(src, /classList\.toggle\('is-current'/, `${name}.js fuehrt keine eigene Fassung der Reset-Regel`);
@@ -5323,7 +5322,7 @@ test('R16: ein Kontoname bricht auf zwei Zeilen um, statt gekappt zu werden', ()
 // Faelligkeitstag am Darlehen (#1631)
 // --------------------------------------------------------
 
-const { setDisplayTimeZone } = await import('../public/utils/timezone.js');
+const { setDisplayTimeZone } = await import('../public/shared/timezone.js');
 
 /** Uhr und Haushaltszone der SEITE fuer die Dauer von `fn` stellen. */
 async function seiteAm(iso, zone, fn) {
@@ -7073,7 +7072,7 @@ test('der Buchungsdialog meldet ueber reportFieldErrors(entryFormErrors(...)) un
   // Dieselbe Regel in den anderen Dialogen mit unabhaengigen Feldern.
   for (const [file, marker] of [
     ['budget.js', "const balanceEl = panel.querySelector('#am-balance')"],
-    ['calendar.js', 'if (reportFieldErrors(fieldErrors)) return;'],
+    ['calendar/event-save.ts', 'if (reportFieldErrors(fieldErrors)) return;'],
     ['meals.js', 'if (reportFieldErrors(['],
     ['subscriptions.js', 'if (reportFieldErrors(fieldErrors)) return;'],
   ]) {
@@ -7896,8 +7895,8 @@ test('R23: ein Satzbaustein fuer Geldfehler, auch mit den Stellen des Servers', 
 // Bis 30 Tage genau, darueber die grobe Stufe wie jeder Abstand der App.
 test('R23: die Abo-Faelligkeit nennt ueber einen Monat Wochen, Monate oder Jahre', async () => {
   const { __test: abos } = await import('../public/pages/subscriptions.js');
-  const { todayKey } = await import('/utils/date.js');
-  const { addLocalDays } = await import('/utils/date.js');
+  const { todayKey } = await import('/shared/date.js');
+  const { addLocalDays } = await import('/shared/date.js');
   const { daysFromTodayText } = await import('/utils/date-format.js');
   const due = (days) => abos.dueLabel({ next_payment_date: addLocalDays(todayKey(), days) });
   assert.match(due(6), /subscriptions\.dueInDays/, 'bis 30 Tage genau');

@@ -25,7 +25,7 @@ import { readSyncOutcome, withSyncOutcome } from './sync-outcome.js';
 import { runSerialized } from '../utils/sync-lock.js';
 import { unfoldLines, parseICS, formatICSDate, tzLocalToUTC, applyDuration, normalizeRecurrenceOverrides, providerStatusOf } from './ics-parser.js';
 import { decodeHtmlEntities } from '../utils/html-entities.js';
-import * as outbound from './calendar-outbound.js';
+import * as outbound from './calendar-outbound/index.js';
 import { dropUploadAttemptsOf } from './caldav-upload-attempts.js';
 import { processPendingDeletions, processPendingUpdates, flushAccount } from './caldav-outbound.js';
 import { rruleLine } from './recurrence.js';
@@ -39,6 +39,8 @@ import { authoredAfterInbound, outboundEvent, outboundRecurrenceRule } from './o
 import { icsReading, icsSnapshot, isEcho } from './outbound-echo.js';
 import { followInboundStartChange } from './calendar-occurrence-overrides.js';
 import { storeImportedExceptions } from './imported-occurrence-key.js';
+
+/** @typedef {ReturnType<typeof import('../db.js').get>} Connection */
 
 const APPLE_COLOR = '#FC3C44';
 
@@ -226,15 +228,16 @@ async function testConnection() {
 
 /**
  * Erstellt einen minimalen ICS-String für ein lokales Event.
+ * @param {Connection} conn
  * @param {{ id, title, description, start_datetime, end_datetime, all_day, location, recurrence_rule }} event
  * @returns {string}
  */
-function buildICS(event, householdZone = null) {
+function buildICS(conn, event, householdZone = null) {
   // Gebaut wird nur für einen Termin, der noch NICHT oben liegt; seine UID
   // trägt die Kennung dieser Installation (own-uid.js). Bereits gespiegelte
   // Termine behalten `oikos-…@oikos.local` auf dem Server und in
   // external_calendar_id - umbenannt wird nichts, das gäbe Duplikate.
-  const uid   = outbound.eventUidFor(event.id);
+  const uid   = outbound.eventUidFor(conn, event.id);
   const now   = new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
   // Zeiten samt Zone zentral (#938). Vorher schnitt dieser Pfad die Trennzeichen
   // aus dem gespeicherten Wert und schickte die Ziffern ohne Zonenangabe los -
@@ -324,17 +327,19 @@ async function flushOutbound(opts = {}) {
 }
 
 async function runFlushOutbound({ makeClient } = {}) {
+  // Einmal je Durchgang (Strang 4S): der Lauf ist ein Job, der Restore wartet ihn ab.
+  const conn = db.get();
   const idle = { deleted: 0, updated: 0 };
-  const deletions = outbound.pendingDeletions('apple').filter((r) => r.object_url);
-  const updates   = outbound.pendingUpdates('apple').filter((e) => e.external_object_url);
+  const deletions = outbound.pendingDeletions(conn, 'apple').filter((r) => r.object_url);
+  const updates   = outbound.pendingUpdates(conn, 'apple').filter((e) => e.external_object_url);
   // Neu angelegte Termine (#2565): gefragt nur mit Zugangsdaten, genau wie
   // der Lauf (uploadsLocalEvents).
   const creds = getCredentials();
-  const waitingUploads = !!creds && collectLocalOutboundEvents(db.get()).length > 0;
+  const waitingUploads = !!creds && collectLocalOutboundEvents(conn).length > 0;
   if (!deletions.length && !updates.length && !waitingUploads) return idle;
   if (!creds) return idle;
 
-  const calendarForRef = db.get().prepare(
+  const calendarForRef = conn.prepare(
     `SELECT external_id FROM external_calendars WHERE id = ? AND source = 'apple'`
   );
   const withCalendar = updates
@@ -372,14 +377,16 @@ async function runFlushOutbound({ makeClient } = {}) {
  * @returns {Promise<object[]>} die Kandidaten, die die Schleife vorfand
  */
 async function uploadLocalEvents(client, defaultCal, { stop = null, stillWantsUpload = stillWaitsForUpload } = {}) {
-  const localEvents = collectLocalOutboundEvents(db.get());
+  // Einmal je Durchgang (Strang 4S): der Lauf ist ein Job, der Restore wartet ihn ab.
+  const conn = db.get();
+  const localEvents = collectLocalOutboundEvents(conn);
   if (!defaultCal && localEvents.length) {
     log.warn(`No calendar in this iCloud account accepts new events; `
       + `${localEvents.length} local event(s) stay local.`);
   }
 
   // Einmal je Lauf: die Zone, an der naive Zeiten haengen (#938).
-  const householdZone = householdTimeZone(db.get());
+  const householdZone = householdTimeZone(conn);
 
   // Lehnt der Kalender ab (nur lesbar, Konto voll), träfe jeder weitere Termin
   // dieses Laufs dieselbe Absage: nach der ersten ist Schluss, und es gibt EINE
@@ -391,11 +398,11 @@ async function uploadLocalEvents(client, defaultCal, { stop = null, stillWantsUp
     // Upload davor war ein await. Wer inzwischen bearbeitet wurde, geht mit
     // dem Stand von jetzt hinauf; wer gelöscht wurde oder nicht mehr wartet,
     // gar nicht.
-    const [event] = collectLocalOutboundEvents(db.get(), listed.id);
+    const [event] = collectLocalOutboundEvents(conn, listed.id);
     if (!event) continue;
     try {
-      const icsData = buildICS(event, householdZone);
-      const uid     = outbound.eventUidFor(event.id);
+      const icsData = buildICS(conn, event, householdZone);
+      const uid     = outbound.eventUidFor(conn, event.id);
 
       // Ein 412 auf den eigenen Namen ist der eigene frühere Upload und wird
       // übernommen (uploadNewEvent).
@@ -411,7 +418,7 @@ async function uploadLocalEvents(client, defaultCal, { stop = null, stillWantsUp
       // nur, wenn die Auswahl oben den Termin dann noch nennt (#1926): wer
       // während des Uploads in einen anderen lokalen Kalender verschoben
       // wurde, bleibt lokal, und sein Objekt wird wieder entfernt.
-      outbound.bookEventUpload(event, {
+      outbound.bookEventUpload(conn, event, {
         source: 'apple', uid, objectUrl, calRefId, adopted, calendarUrl: defaultCal.url,
         wantsUploadHere: stillWantsUpload, snapshot: icsSnapshot(event, icsData, uid, householdZone),
       });
@@ -441,6 +448,8 @@ async function sync({ makeClient } = {}) {
 // einsetzbaren Client gibt es keinen Weg, den Inbound als Programm zu fahren -
 // tsdav spricht dann HTTP mit iCloud.
 async function runSync({ makeClient } = {}) {
+  // Einmal je Durchgang (Strang 4S): der Lauf ist ein Job, der Restore wartet ihn ab.
+  const conn = db.get();
   const creds = uploadsLocalEvents() ? getCredentials() : null;
   if (!creds) {
     // `code`: the route answers this own case with its sentence (Phase 0 H).
@@ -456,7 +465,7 @@ async function runSync({ makeClient } = {}) {
   }
 
   // created_by: ersten existierenden User verwenden (nicht hardcoded ID 1)
-  const owner = db.get().prepare('SELECT id FROM users ORDER BY id ASC LIMIT 1').get();
+  const owner = conn.prepare('SELECT id FROM users ORDER BY id ASC LIMIT 1').get();
   if (!owner) {
     log.warn('No user in database - sync skipped.');
     return;
@@ -503,14 +512,14 @@ async function runSync({ makeClient } = {}) {
     // Ausstehende Rückrichtung (#617): was der Nutzer während des Abrufs
     // gelöscht hat, zählt mit. Gelesen NACH dem Abruf, je Kalender (#2941);
     // bis zum Schreiben unten liegt kein await mehr.
-    const pendingDeletionUids = outbound.pendingDeletionUids('apple');
+    const pendingDeletionUids = outbound.pendingDeletionUids(conn, 'apple');
 
     // Kalender-Metadaten in external_calendars upserten
     const calColor = normalizeCalColor(cal.calendarColor) || APPLE_COLOR;
     const calName  = calendarDisplayName(cal.displayName, 'Apple Calendar');
     const calRefId = upsertExternalCalendar('apple', cal.url, calName, calColor);
     // Standard-Personen dieses Kalenders (#459, #1897) einmal auflösen, nicht pro Event.
-    const calDefaultAssignees = calendarDefaultAssignees(db.get(), calRefId);
+    const calDefaultAssignees = calendarDefaultAssignees(conn, calRefId);
 
     // --------------------------------------------------------
     // Inbound: iCloud → lokal
@@ -539,10 +548,10 @@ async function runSync({ makeClient } = {}) {
           // nur ein Termin, den der Upload unten in GENAU diesen Kalender
           // schicken würde (`defaultCal`) - die UID kommt vom Server und weist
           // nichts aus.
-          const adoptOwn = () => !!obj.url && outbound.adoptOwnEventUpload({
+          const adoptOwn = () => !!obj.url && outbound.adoptOwnEventUpload(conn, {
             source: 'apple', uid: ev.uid, objectUrl: obj.url, calRefId, calendarUrl: cal.url,
             isWaitingHere: (eventId) => cal.url === defaultCal?.url
-              && collectLocalOutboundEvents(db.get()).some((e) => e.id === eventId),
+              && collectLocalOutboundEvents(conn).some((e) => e.id === eventId),
           });
 
           // Für dieses Objekt steht die Notiz eines nie gebuchten Uploads
@@ -556,7 +565,7 @@ async function runSync({ makeClient } = {}) {
           // keiner Zeile und zählt nicht als gesehen. Sonst hielte er die
           // Zeile fest, die inzwischen woanders Spiegel derselben UID ist und
           // dort auf dem Server gelöscht wurde - so lange, wie er liegt.
-          if (outbound.isUnbookedOwnUpload({ source: 'apple', uid: ev.uid, calendarUrl: cal.url })
+          if (outbound.isUnbookedOwnUpload(conn, { source: 'apple', uid: ev.uid, calendarUrl: cal.url })
               && !adoptOwn()) continue;
           accountUids.add(ev.uid);
 
@@ -577,7 +586,7 @@ async function runSync({ makeClient } = {}) {
           // anlegen, sonst kehrt der Termin bei jedem Sync zurück (#593).
           if (pendingDeletionUids.has(ev.uid)) continue;
 
-          const selExisting = db.get().prepare(
+          const selExisting = conn.prepare(
             `SELECT id, outbound_dirty, calendar_ref_id, start_datetime, end_datetime, all_day, recurrence_rule, tzid,
                     series_authored, outbound_snapshot
              FROM calendar_events WHERE external_calendar_id = ? AND external_source = 'apple'`
@@ -613,7 +622,7 @@ async function runSync({ makeClient } = {}) {
                 rrule: existing.recurrence_rule, tzid: existing.tzid,
               }
               : ev;
-            db.get().prepare(`
+            conn.prepare(`
               UPDATE calendar_events
               SET title = ?, description = ?, start_datetime = ?, end_datetime = ?,
                   all_day = ?, location = ?, recurrence_rule = ?, tzid = ?,
@@ -639,16 +648,16 @@ async function runSync({ makeClient } = {}) {
             );
             eventId = existing.id;
             // In iCloud verschoben (#1377): die Erinnerungen ziehen mit.
-            followInboundStartChange(db.get(), eventId, existing.start_datetime, when.dtstart);
+            followInboundStartChange(conn, eventId, existing.start_datetime, when.dtstart);
             // Von einem Kalender in einen anderen verschoben (#1270): die
             // unangetastete Standard-Zuweisung zieht mit um.
-            reassignDefaultOnCalendarMove(db.get(), eventId, {
+            reassignDefaultOnCalendarMove(conn, eventId, {
               fromCalRefId: existing.calendar_ref_id,
               toCalRefId: calRefId,
               toDefaultUserIds: calDefaultAssignees,
             });
           } else {
-            const inserted = db.get().prepare(`
+            const inserted = conn.prepare(`
               INSERT INTO calendar_events
                 (title, description, start_datetime, end_datetime, all_day,
                  location, color, external_calendar_id, external_source, recurrence_rule, tzid, calendar_ref_id, created_by,
@@ -663,12 +672,12 @@ async function runSync({ makeClient } = {}) {
             // Standard-Zuweisung dieses Kalenders (#459) auf den neuen Termin;
             // eine Ausnahme einer Serie erbt deren Zuweisung (#2202).
             const seriesId = ev.seriesUid
-              ? db.get().prepare(`
+              ? conn.prepare(`
                   SELECT id FROM calendar_events
                   WHERE external_calendar_id = ? AND external_source = 'apple' ORDER BY id LIMIT 1
                 `).get(ev.seriesUid)?.id ?? null
               : null;
-            assignNewOverride(db.get(), eventId, seriesId, calDefaultAssignees);
+            assignNewOverride(conn, eventId, seriesId, calDefaultAssignees);
           }
 
           // EXDATE + ersetzte Override-Termine als Instanz-Ausnahmen ablegen,
@@ -676,7 +685,7 @@ async function runSync({ makeClient } = {}) {
           // Schluessel in Format A, die alte Zeile desselben Rohwerts heilt
           // (#2000, #2034 Schritt 5).
           if (ev.rrule && Array.isArray(ev.exdates) && ev.exdates.length) {
-            storeImportedExceptions(db.get(), eventId, ev);
+            storeImportedExceptions(conn, eventId, ev);
           }
         } catch (err) {
           log.error(`Upsert error for UID ${ev.uid}:`, err.message);
@@ -693,7 +702,7 @@ async function runSync({ makeClient } = {}) {
   let deletedCount = 0;
   for (const { calRefId, calendarName, calendarUids } of fetchedCalendars) {
     try {
-      const removed = pruneDeletedEvents(db.get(), {
+      const removed = pruneDeletedEvents(conn, {
         calRefId, calendarUids, accountUids, source: 'apple', calendarName,
       });
       if (removed > 0) {
@@ -716,14 +725,14 @@ async function runSync({ makeClient } = {}) {
   const stop = outbound.createRefusalStop();
   try {
     // Die Reste nie bestätigter Uploads entfernen (#1882).
-    await outbound.releaseLeftoverUploads(client, {
+    await outbound.releaseLeftoverUploads(conn, client, {
       source: 'apple', wantsUploadHere: stillWantsUpload, calendarUrls: ownCalendarUrls, stop,
     });
     // iCloud kennt keine Auswahl, also keinen abgewählten Kalender. Was es
     // gibt, ist der Kalender, den die Auflistung nicht mehr nennt: sein
     // Auftrag hat sein Ziel erreicht (#1884). Die Auflistung ist oben als
     // nicht leer befunden.
-    outbound.dropDeletionsOfMissingCalendars('apple', { listedUrls: calendars.map((cal) => cal.url) });
+    outbound.dropDeletionsOfMissingCalendars(conn, 'apple', { listedUrls: calendars.map((cal) => cal.url) });
     const removed = await processPendingDeletions(client, 'apple', objectIndex, ownCalendarUrls, { stop });
     if (removed) log.info(`${removed} pending deletion(s) applied in iCloud.`);
     const pushed = await processPendingUpdates(client, 'apple', objectIndex, calendarsByUrl, { stop });

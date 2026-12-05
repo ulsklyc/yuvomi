@@ -16,10 +16,10 @@ import { esc, REQUIRED_MARK } from '/utils/html.js';
 import { isImeComposing, offerUndo, scheduleUndoableDelete } from '/utils/ux.js';
 import { renderSkeletonList } from '/utils/skeleton.js';
 import { emptyStateHTML, searchEmptyHTML, mountLoadError } from '/utils/empty-state.js';
-import { todayKey } from '/utils/date.js';
+import { todayKey } from '/shared/date.js';
 import { dateText, percentText, daysFromTodayText } from '/utils/date-format.js';
 import { COUNTDOWN_EXACT_DAYS } from '/utils/countdown.js';
-import { CURRENCY_CODES } from '/utils/currency-codes.js';
+import { CURRENCY_CODES } from '/shared/currency-codes.js';
 import { wireSwipeRows, maybeShowSwipeHint } from '/utils/swipe-row.js';
 import { redrawList, collapseRow } from '/utils/list-motion.js';
 import { formatMoney, parseAmountInput } from '/utils/money.js';
@@ -654,15 +654,19 @@ function openFilterSheet() {
   openModal({ title: t('subscriptions.filters'), content, size: 'sm', initialFocus: 'first-field', dirtyGuard: false });
   const panel = document.querySelector('#shared-modal-overlay .modal-panel');
   if (!panel) return;
-  const FIELDS = {
-    'subscriptions-category-filter': 'categoryId',
-    'subscriptions-method-filter': 'paymentMethodId',
-    'subscriptions-status-filter': 'status',
-  };
+  // Jedes Feld schreibt genau seine Eigenschaft. Ein Schreiben ueber einen
+  // berechneten Schluessel (`state[field] = value`) faerbt fuer die
+  // Datenflussanalyse JEDE Eigenschaft von state ein, auch die Abo-Liste, die
+  // im Bearbeiten-Dialog landet (CodeQL js/xss-through-dom, #3052).
+  const SETTERS = new Map([
+    ['subscriptions-category-filter', (value) => { state.categoryId = value; }],
+    ['subscriptions-method-filter', (value) => { state.paymentMethodId = value; }],
+    ['subscriptions-status-filter', (value) => { state.status = value; }],
+  ]);
   panel.addEventListener('change', async (event) => {
-    const field = FIELDS[event.target.id];
-    if (!field) return;
-    state[field] = event.target.value;
+    const set = SETTERS.get(event.target.id);
+    if (!set) return;
+    set(event.target.value);
     await reload();
   });
   panel.querySelector('#subscriptions-sheet-reset')?.addEventListener('click', resetFilters);
@@ -2698,6 +2702,8 @@ export const __test = {
   openSubscriptionReadView,
   // #1909: die Fehlerwege der Seite (test:subscriptions-errors).
   reload, renewSubscription, deleteSubscription, openSettingsModal, openMetadataModal, openLogoPickerModal,
+  // #3052: das Filterblatt schreibt genau seine drei Felder.
+  openFilterSheet,
   // #2152: die Zeilen des Verwalten-Dialogs (test:manager-endzone).
   metadataRows, persistMetaOrder,
   dueLabel,

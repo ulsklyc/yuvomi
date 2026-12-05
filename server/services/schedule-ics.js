@@ -111,7 +111,7 @@ function buildScheduleFeed(conn, userId, now = new Date()) {
   const today = todayKey(conn);
   const from = shiftDateKey(today, -FEED_PAST_DAYS);
   const to = shiftDateKey(today, FEED_FUTURE_DAYS);
-  const { entries } = scheduleData(from, to, userId);
+  const { entries } = scheduleData(conn, from, to, userId);
   const timedEntries = entries.filter((entry) => entry.shift_type && entry.shift_type.start_time && entry.shift_type.end_time);
 
   // Gleiche Verankerung wie der Kalender-Feed (#818, ics-export.js): naive

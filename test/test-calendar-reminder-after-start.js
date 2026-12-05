@@ -41,11 +41,12 @@ process.env.TZ = 'Europe/Berlin';
 
 const toasts = [];
 globalThis.window = globalThis.window ?? {};
-globalThis.window.yuvomi = { showToast: (message, type) => toasts.push({ message, type }) };
+globalThis.window.yuvomi = /** @type {YuvomiApi} */ (/** @type {Partial<YuvomiApi>} */ ({ showToast: (message, type) => toasts.push({ message, type }) }));
 
-const { __test: calendar } = await import('../public/pages/calendar.js');
+const { __test: calendar } = await import('../public/pages/calendar/index.ts');
 const recurrenceScope = await import('../public/utils/recurrence-scope.js');
 const { scopeQuestion, settles } = await import('./calendar-scope-question.js');
+/** @typedef {import('../public/pages/calendar/event-form.ts').CalendarEventDetail} CalendarEventDetail */
 
 // Der Messfall aus dem Issue: Beginn 18.09. 09:00 Ortszeit (07:00 UTC), die
 // Erinnerung sieben Tage spaeter, 25.09. 06:00 UTC = 08:00 Ortszeit.
@@ -284,7 +285,7 @@ function openDialog({
   for (const row of rowsFromMarkup(section)) rowsEl.append(row);
   fields.append(new FakeEl('button', { id: 'modal-reminder-add' }));
 
-  calendar.wireEventForm(panel, { mode: 'edit', event, reminder: reminders });
+  calendar.wireEventForm(/** @type {HTMLElement} */ (/** @type {unknown} */ (panel)), { mode: 'edit', event, reminder: reminders });
   return panel;
 }
 
@@ -397,10 +398,10 @@ test('die Leseansicht nennt denselben Zeitpunkt wie der Warnton - mit Uhrzeit', 
   // `formatDateTime` erkannte die Uhrzeit an der Laenge eines Strings, bekam
   // aber ein Date: die Leseansicht nannte nur den Tag. Jetzt laufen beide
   // Ansichten ueber denselben Helfer.
-  const summary = calendar.reminderSummary(EVENT, [AFTER]);
+  const summary = calendar.reminderSummary(/** @type {CalendarEventDetail} */ (/** @type {unknown} */ (EVENT)), [AFTER]);
   assert.ok(summary.includes(String(new Date('2026-09-25T06:00:00Z'))),
     `die Leseansicht nennt die Uhrzeit der Erinnerung: ${summary}`);
-  assert.equal(calendar.reminderSummary(EVENT, [DAY_BEFORE]), 'reminders.offset1day',
+  assert.equal(calendar.reminderSummary(/** @type {CalendarEventDetail} */ (/** @type {unknown} */ (EVENT)), [DAY_BEFORE]), 'reminders.offset1day',
     'ein Preset bleibt ein Label');
 });
 
@@ -862,7 +863,7 @@ test('die Vorkommens-Anfrage laesst reminder_offsets bei null weg, bei [] nicht'
 // Umrechnung in der Haushaltszone dort genau das bisherige Ergebnis liefert.
 // --------------------------------------------------------------------------
 
-const { setDisplayTimeZone } = await import('../public/utils/timezone.js');
+const { setDisplayTimeZone } = await import('../public/shared/timezone.js');
 
 async function inHouseholdZone(zone, fn) {
   setDisplayTimeZone(zone);

@@ -4,7 +4,7 @@
  *          meal card, meal-plan import (week and date range) and pantry. Plus the
  *          meal-plan source those paths share: which ingredients a range of meals
  *          has, including meals planned from a recipe.
- * Dependencies: public/utils/ingredient-match-key.js (isomorphic),
+ * Dependencies: public/shared/ingredient-match-key.js (isomorphic),
  *               server/services/shopping-import.js (aggregation)
  *
  * WHY ONE FUNCTION. Until R23 there were three rules at four handovers: the recipe
@@ -32,7 +32,7 @@
  * wrap them in their transaction (no await anywhere near this).
  */
 
-import { ingredientMatchKey } from '../../public/utils/ingredient-match-key.js';
+import { ingredientMatchKey } from '../../public/shared/ingredient-match-key.js';
 import { aggregateMealIngredients } from './shopping-import.js';
 import { MAX_SHOPPING_ITEMS } from '../openapi/array-limits.js';
 
