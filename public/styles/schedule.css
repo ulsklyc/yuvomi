@@ -258,26 +258,26 @@
   font-size: var(--text-2xs);
 }
 
-  /* #3130: auf schmalen Bildschirmen ist die Zeile eine einzeilige Flex-Zeile,
-   * deren feste Breiten (Toggle + 3 Icon-Buttons + Griff) die Dialogbreite
-  * uebersteigen und Feldname/Toggle/Label uebereinander schieben. Der Name
-  * bekommt eine eigene Zeile, das Toggle-Label darf umbrechen. */
+/* #3130: auf schmalen Bildschirmen ist die Zeile eine einzeilige Flex-Zeile,
+ * deren feste Breiten (Toggle + 3 Icon-Buttons + Griff) die Dialogbreite
+ * uebersteigen und Feldname/Toggle/Label uebereinander schieben. Der Name
+ * bekommt eine eigene Zeile, das Toggle-Label darf umbrechen. */
 @media (max-width: 639px) {
-    .schedule-type-field-row {
-        flex-wrap: wrap;
-    }
+  .schedule-type-field-row {
+    flex-wrap: wrap;
+  }
 
   .schedule-type-field-row__name {
     flex: 1 1 100%;
   }
 
-    .schedule-type-field-row__overlay {
-        flex: 1 1 auto;
-      min-width: 0;
-    }
+  .schedule-type-field-row__overlay {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
 }
 
-  .schedule-type-field-add {
+.schedule-type-field-add {
   display: flex;
   gap: var(--space-1);
   align-items: center;
