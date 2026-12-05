@@ -133,7 +133,12 @@ function listTasks(db, actorId, args) {
       params.status = args.status;
     }
   } else {
-    sql += ' AND t.archived_at IS NULL';
+    // Ohne `status` heisst die Beschreibung "offen" (#3082): erledigte Aufgaben
+    // werden nicht automatisch abgelegt, in einem Haushalt mit vielen erledigten
+    // Aufgaben fuellten sie sonst das LIMIT, bevor eine offene mit spaeterem
+    // Faelligkeitsdatum ueberhaupt gelesen wird. `status: 'done'` listet sie
+    // weiterhin.
+    sql += " AND t.status <> 'done' AND t.archived_at IS NULL";
   }
   // Tag-Filter, gleiche Semantik wie GET /api/v1/tasks: mehrere Tags engen
   // UND-verknüpft ein, die Schreibweise zählt nicht.

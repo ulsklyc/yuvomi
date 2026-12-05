@@ -436,11 +436,17 @@ test('tools/call create_task: eigene Kategorie erlaubt, gelöschter Standard-Key
 
 // ── list_tasks ───────────────────────────────────────────────────────────────
 
-test('tools/call list_tasks: enthält den neu angelegten Task', async () => {
+test('tools/call list_tasks: enthält den neu angelegten Task, auch hinter 100 erledigten (#3082)', async (t) => {
+  const insert = db.prepare(`INSERT INTO tasks (title, created_by, status, visibility, due_date) VALUES (?, ?, 'done', 'all', '2020-01-01')`);
+  for (let i = 0; i < 101; i += 1) insert.run(`Erledigt ${i}`, uid);
+  t.after(() => db.prepare(`DELETE FROM tasks WHERE title LIKE 'Erledigt %'`).run());
   const res = await toolCall('list_tasks', {});
   assert.equal(res.result.isError, false);
   const tasks = parseContent(res);
-  assert.ok(tasks.some((t) => t.title === 'Müll rausbringen'), 'neuer Task muss gelistet sein');
+  assert.ok(tasks.some((x) => x.title === 'Müll rausbringen'), 'neuer Task muss gelistet sein, auch hinter 100 erledigten mit frueherem Datum');
+  assert.ok(!tasks.some((x) => x.title.startsWith('Erledigt ')), 'erledigte Aufgaben erscheinen ohne status-Filter nicht');
+  const done = parseContent(await toolCall('list_tasks', { status: 'done' }));
+  assert.ok(done.some((x) => x.title === 'Erledigt 0'), 'status: "done" listet sie weiterhin');
 });
 
 // Dieselbe Auswahl wie UI und REST-API (#825). Ohne diese Zusicherung faellt
