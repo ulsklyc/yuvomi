@@ -14,7 +14,7 @@ import { chipAssigneeStack, chipAssigneeTitleSuffix, eventSurfaceStyle } from '.
 import { addDays, eventGlyphsHtml } from '../dates.ts';
 import { eventsOnDay, isAllDayLike } from '../filters-model.ts';
 import { chronological, clickedTime, eventTimeText, gridTimeText, layoutOverlaps, nowMinutes, timeRangeForEvent } from '../time-text.ts';
-import { bandInsetStyle, bandedEventBox, findScheduleEntryByKey, navigateToWasteOccurrence, openScheduleEntryDetailModal, renderScheduleChip, renderScheduleTimeBlock, renderWasteChip, scheduleBandLanes, scheduleBlockTimeRange, scheduleEntriesOnDay, scheduleHasTimes, scheduleIsFullDayShift, wasteOccurrencesOnDay } from '../overlays.ts';
+import { bandInsetStyle, bandedEventBox, findScheduleEntryByKey, navigateToWasteOccurrence, openScheduleEntryDetailModal, renderScheduleChip, renderScheduleTimeBlock, renderWasteChip, scheduleBandLanes, scheduleBlockTimeRange, scheduleBlocksOnDay, scheduleEntriesOnDay, scheduleHasTimes, scheduleIsFullDayShift, wasteOccurrencesOnDay } from '../overlays.ts';
 import { dayGroup, dayGroupIsEmpty, eventForChip, holidaysOnDay, occurrenceAttr, renderTaskChip, tasksOnDay } from '../day-items.ts';
 import { openTaskFromCalendar } from '../data.ts';
 import { eventBlockAttrs, openEventDetail } from '../detail.ts';
@@ -32,8 +32,10 @@ export function renderDayView(container: HTMLElement) {
   const layout = layoutOverlaps(timed, state.cursor!);
   const schedule: CalendarScheduleEntry[] = scheduleEntriesOnDay(state.cursor!);
   const scheduleChips = state.scheduleDisplay === 'compact' ? schedule : schedule.filter((entry) => !scheduleHasTimes(entry) || scheduleIsFullDayShift(entry));
-  const scheduleBlocks = state.scheduleDisplay === 'blocks' ? schedule.filter((entry) => scheduleHasTimes(entry) && !scheduleIsFullDayShift(entry)) : [];
-  const scheduleLayout = layoutScheduleBlocks(scheduleBlocks);
+  // Die Bloecke fragen scheduleBlocksOnDay(): eine Nachtschicht vom Vortag
+  // steht am Folgetag als 00:00-bis-Endzeit-Block im Raster (#3137).
+  const scheduleBlocks = state.scheduleDisplay === 'blocks' ? scheduleBlocksOnDay(state.cursor!).filter((entry) => scheduleHasTimes(entry) && !scheduleIsFullDayShift(entry)) : [];
+  const scheduleLayout = layoutScheduleBlocks(scheduleBlocks, state.cursor!);
   const dayWaste: CalendarWasteOccurrence[] = wasteOccurrencesOnDay(state.cursor!);
 
   container.replaceChildren();
@@ -63,8 +65,8 @@ export function renderDayView(container: HTMLElement) {
           </div>
           <div class="day-view__col" data-date="${state.cursor}" id="day-col">${timeGridHourLinesHtml()}
             ${chronological([
-              ...scheduleBlocks.map((entry) => ({ range: scheduleBlockTimeRange(entry), html: () => renderScheduleTimeBlock(entry, scheduleLayout.get(entry)) })),
-              ...timed.map((ev) => ({ range: timeRangeForEvent(ev, state.cursor!), html: () => renderDayEvent(ev, layout.get(ev), state.cursor!, scheduleBandLanes(timeRangeForEvent(ev, state.cursor!), scheduleBlocks, scheduleLayout)) })),
+              ...scheduleBlocks.map((entry) => ({ range: scheduleBlockTimeRange(entry, state.cursor!), html: () => renderScheduleTimeBlock(entry, scheduleLayout.get(entry), state.cursor!) })),
+              ...timed.map((ev) => ({ range: timeRangeForEvent(ev, state.cursor!), html: () => renderDayEvent(ev, layout.get(ev), state.cursor!, scheduleBandLanes(timeRangeForEvent(ev, state.cursor!), scheduleBlocks, scheduleLayout, state.cursor!)) })),
             ])}
             ${dayEvs.length === 0 && schedule.length === 0 ? `<div class="day-view__empty-hint" id="day-empty-hint" tabindex="-1" style="top:calc(${hourOffset(state.cursor === state.today ? nowMinutes() : 9 * 60)} + 16px)">${dayEmptyHintText()}</div>` : ''}
           </div>
