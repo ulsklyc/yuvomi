@@ -266,7 +266,7 @@
     .schedule-type-field-row {
         flex-wrap: wrap;
     }
-    
+
   .schedule-type-field-row__name {
     flex: 1 1 100%;
   }
@@ -274,7 +274,7 @@
     .schedule-type-field-row__overlay {
         flex: 1 1 auto;
       min-width: 0;
-    }  
+    }
 }
 
   .schedule-type-field-add {
