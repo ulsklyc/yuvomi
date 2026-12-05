@@ -325,6 +325,23 @@ test('expandRRULE: TZID-Serie hält Ortszeit über die DST-Grenze (kein Winter-D
   assert(summer.length === 1 && hm(summer[0].dtstart) === '07:25', `Sommer 07:25: ${summer[0] && hm(summer[0].dtstart)}`);
 });
 
+// #3083: Ein Windows-Zonenname (Outlook/Exchange) ist keine IANA-Zone, der
+// Vorkommen-Start bleibt deshalb zonenlose Wanduhrzeit. Das Ende rechnete
+// `new Date(occStart) + duration` - ohne Zone liest das die Prozesszone statt
+// die Ziffern fortzuschreiben, und `toISOString()` haengt immer ein `Z` an.
+// Start und Ende muessen in derselben Form bleiben, unabhaengig von der
+// Prozesszone.
+test('expandRRULE: Windows-TZID ohne IANA-Aufloesung haelt Start UND Ende als Wanduhrzeit (#3083)', () => {
+  const tz = 'W. Europe Standard Time';
+  const ics = `BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nUID:daily@x\r\nSUMMARY:Daily\r\n`
+    + `DTSTART;TZID=${tz}:20261116T081500\r\nDTEND;TZID=${tz}:20261116T083000\r\n`
+    + `RRULE:FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR\r\nEND:VEVENT\r\nEND:VCALENDAR`;
+  const [ev] = parseICS(ics);
+  const [occ] = expandRRULE(ev, '2026-12-02', '2026-12-02');
+  assert(occ.dtstart === '2026-12-02T08:15:00', `dtstart: ${occ.dtstart}`);
+  assert(occ.dtend === '2026-12-02T08:30:00', `dtend sollte dieselbe Form haben, kein Z: ${occ.dtend}`);
+});
+
 // #1269: Beim Schnitt "dieser und alle folgenden" endet die alte Serie EINE
 // SEKUNDE VOR ihrem Start am Schnitttag (Open-Xchange), nicht am Vortag. Nur
 // den Datumsteil zu lesen laesst den Schnitttag eingeschlossen - und die neue
