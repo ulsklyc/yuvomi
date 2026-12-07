@@ -12,7 +12,7 @@ import { renderWallProgram, renderWallWho } from './program.ts';
 import type { WallData, WallFit } from './program.ts';
 import { weatherDayLabel, weatherDescText, weatherIconHtml, weatherMotionAttr, weatherTodayRange, weatherToneAttr, weatherUnitSymbol } from '../weather.ts';
 import type { WeatherData } from '../weather.ts';
-import { setHtml } from '../widgets.ts';
+import { draw } from '../markup.ts';
 
 /* DIE WAND HAELT DEN EINEN HISTORY-MARKER (#1559). Zurueck beendete sie nicht:
  * es gab keinen Eintrag und keinen `popstate`-Handler, in der installierten App
@@ -77,7 +77,7 @@ export function rebuildWall(container: Element, shell: HTMLElement, { data, weat
   // auf <body> fallen zu lassen - dasselbe Paar wie in rebuildDashboard.
   const doc = globalThis.document;
   const { key: keepFocus } = captureRebuildFocus(shell, doc?.activeElement, doc?.body);
-  setHtml(shell, renderWallSurface(data, weather, { failed, updatedAt, screensaverEnabled, isDisplay }));
+  draw(shell, renderWallSurface(data, weather, { failed, updatedAt, screensaverEnabled, isDisplay }));
   if (globalThis.window?.lucide) globalThis.window.lucide.createIcons({ el: shell });
   wireWallSurface(container, rerender, signal);
   restoreFocusAfterRebuild(container, [keepFocus, takeWallFocusIntent('enter') ? '#wall-surface' : null]);

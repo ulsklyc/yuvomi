@@ -1,3 +1,4 @@
+import { html, nothing } from 'lit-html';
 import { t } from '/i18n.js';
 import { esc } from '/utils/html.js';
 import { getExtensionWidgetMeta, isExtensionWidget, buildDefaultWidgetConfig } from '/utils/extension-widgets.js';
@@ -8,7 +9,9 @@ import { renderHiddenWidgetsTray, renderWidgetCustomizeControls } from './custom
 import { widgetSizeClass } from './customize/options-data.ts';
 import { onDesktopStage } from './fab.ts';
 import { MEAL_ORDER, greeting, mastheadDateLabel } from './format.ts';
-import { drawnSpanRows, emptySpanAttrs, onPhoneStage, tileSpanOf, tileSpanWrapperAttrs } from './tile-grid.ts';
+import { drawnSpanRows, emptySpanAttrs, onPhoneStage, tileSpanOf } from './tile-grid.ts';
+import { asChild, draw, foreign, isEmptyMarkup } from './markup.ts';
+import type { Markup } from './markup.ts';
 import { skeletonWidget, widgetEmptyHtml, widgetHeader } from './tile-parts.ts';
 import { renderBudgetWidget } from './tiles/budget.ts';
 import { renderCalendarWidget } from './tiles/calendar.ts';
@@ -86,7 +89,7 @@ export interface DashboardData extends OverviewData {
 }
 
 /** Ein Renderer je Kachel-Id: Koerper der Kachel bei dieser Groesse und diesen Optionen. */
-type TileRenderers = Record<string, (size: string, options?: WidgetOptions) => string>;
+type TileRenderers = Record<string, (size: string, options?: WidgetOptions) => Markup>;
 
 /** Der Kopf-Zustand des Skeletts: Blatt sichtbar oder nicht, und seine Hoehe in px. */
 interface SkeletonHead {
@@ -143,11 +146,11 @@ export function dashboardTileListed(w: WidgetConfig, renderers: TileRenderers) {
 }
 
 /** Der Koerper einer Kachel; leer heisst: keine Kachel (der Renderer hat nichts). */
-export function renderWidgetBody(w: WidgetConfig, renderers: TileRenderers) {
+export function renderWidgetBody(w: WidgetConfig, renderers: TileRenderers): Markup {
   try {
     if (isExtensionWidget(w.id)) {
-      return `<div class="widget extension-widget-mount" data-extension-widget-mount="1">
-            ${widgetEmptyHtml(t('common.loading'))}
+      return html`<div class="widget extension-widget-mount" data-extension-widget-mount="1">
+            ${foreign(widgetEmptyHtml(t('common.loading')))}
           </div>`;
     }
     return renderers[w.id](w.size, w.options);
@@ -160,36 +163,38 @@ export function renderWidgetBody(w: WidgetConfig, renderers: TileRenderers) {
 /** Der Rahmen um den Koerper: Groesse, Id, im Anpassen-Modus die Leiste.
  *  Kein `draggable="true"` (DW-P2-3): gezogen wird ueber SortableJS am Griff,
  *  und das DOM-Attribut schaltete natives Ziehen ein, das ihm die Geste nimmt. */
-export function renderWidgetWrapper(w: WidgetConfig, html: string, { editing = false, index = 0, total = 1, phoneCustomize = false }: { editing?: boolean; index?: number; total?: number; phoneCustomize?: boolean } = {}) {
-  return `<div class="widget-wrapper ${widgetSizeClass(w.size)} ${editing ? 'widget-wrapper--editing' : ''}"
-                   data-widget-id="${esc(w.id)}"${tileSpanWrapperAttrs(html)}>
-        ${editing ? renderWidgetCustomizeControls(w, index, total, { phoneCustomize }) : ''}
-        ${html}
+export function renderWidgetWrapper(w: WidgetConfig, body: Markup, { editing = false, index = 0, total = 1, phoneCustomize = false }: { editing?: boolean; index?: number; total?: number; phoneCustomize?: boolean } = {}) {
+  // Die Spanne des Koerpers hebt der Rahmen an sich (tile-grid.ts, U1 b).
+  const span = tileSpanOf(body);
+  return html`<div class="widget-wrapper ${widgetSizeClass(w.size)} ${editing ? 'widget-wrapper--editing' : ''}"
+                   data-widget-id="${w.id}" data-span-rows=${span ? span.rows : nothing} data-span-sizes=${span ? span.sizes : nothing} data-fill-steps=${span?.steps ? span.steps : nothing} style=${span ? `--tile-rows: ${span.rows}` : nothing}>
+        ${editing ? asChild(renderWidgetCustomizeControls(w, index, total, { phoneCustomize })) : nothing}
+        ${asChild(body)}
       </div>`;
 }
 
-export function renderDashboardLayout(cfg: WidgetConfig[], data: DashboardData, weather: WeatherData | null, currency: string, { editing = false, visibleMealTypes = MEAL_ORDER, glanceHidden = false, familyManage = null, drawn = null, bodies = null, phoneCustomize = false }: { editing?: boolean; visibleMealTypes?: readonly string[]; glanceHidden?: boolean; familyManage?: string | null; drawn?: WidgetConfig[] | null; bodies?: Map<string, string> | null; phoneCustomize?: boolean } = {}) {
+export function renderDashboardLayout(cfg: WidgetConfig[], data: DashboardData, weather: WeatherData | null, currency: string, { editing = false, visibleMealTypes = MEAL_ORDER, glanceHidden = false, familyManage = null, drawn = null, bodies = null, phoneCustomize = false }: { editing?: boolean; visibleMealTypes?: readonly string[]; glanceHidden?: boolean; familyManage?: string | null; drawn?: WidgetConfig[] | null; bodies?: Map<string, Markup> | null; phoneCustomize?: boolean } = {}) {
   const widgetById = dashboardTileRenderers(cfg, data, weather, currency, { visibleMealTypes, glanceHidden, familyManage });
 
   const tiles = cfg
     .filter((w) => dashboardTileListed(w, widgetById))
     .map((w, index, arr) => {
-      const html = renderWidgetBody(w, widgetById);
-      if (!html) return '';
+      const body = renderWidgetBody(w, widgetById);
+      if (isEmptyMarkup(body)) return nothing;
       // Was wirklich im Raster steht - die Vorhersage des Skeletts (rememberGridHint),
       // samt der Hoehe aus den Daten (U1 b).
       drawn?.push(w);
-      drawnSpanRows.set(w.id, tileSpanOf(html)?.rows ?? 0);
+      drawnSpanRows.set(w.id, tileSpanOf(body)?.rows ?? 0);
       // Und was die naechste Geste nicht neu zeichnen muss (patchCustomize).
-      bodies?.set(w.id, html);
-      return renderWidgetWrapper(w, html, { editing, index, total: arr.length, phoneCustomize });
-    })
-    .join('');
+      bodies?.set(w.id, body);
+      return renderWidgetWrapper(w, body, { editing, index, total: arr.length, phoneCustomize });
+    });
 
   // Alle Widgets ausgeblendet: kein toter Screen, sondern ein Hinweis zurück
   // in die Anpassung (das Cockpit oben bleibt als Orientierung erhalten).
-  const gridInner = tiles
-    || emptyHintHTML(t('dashboard.allWidgetsHidden'), { icon: 'layout-dashboard' });
+  const gridInner = tiles.some((tile) => tile !== nothing)
+    ? tiles
+    : foreign(emptyHintHTML(t('dashboard.allWidgetsHidden'), { icon: 'layout-dashboard' }));
   // Dicht gepackt in jedem Zustand (dashboard.css, `.dashboard__grid`): die
   // Reihenfolge ist die Rangfolge, kein Schalter mehr fuer umsortierte Layouts.
   /* DAS RASTER HAT SEINE EIGENE UEBERSCHRIFT (Critique 2026-09-23). Ohne sie
@@ -199,10 +204,10 @@ export function renderDashboardLayout(cfg: WidgetConfig[], data: DashboardData, 
    * waere sie ein drittes Etikett ueber Kacheln, die ihre eigenen Koepfe tragen;
    * gebraucht wird sie nur als Gliederungsebene. Das Wort ist dasselbe, das die
    * Anpassen-Leiste benutzt („Widgets anpassen", „Ausgeblendete Widgets"). */
-  const heading = `<h2 class="sr-only" id="dashboard-widgets-title">${esc(t('dashboard.widgetsHeading'))}</h2>`;
+  const heading = html`<h2 class="sr-only" id="dashboard-widgets-title">${t('dashboard.widgetsHeading')}</h2>`;
   // Fuer welche Buehne die Kacheln gezeichnet sind (createPhoneProgramFit):
   // am Telefon ohne Spannen und mit kurzen Listen, breit mit beidem.
-  const grid = `<div class="dashboard__grid ${editing ? 'dashboard__grid--editing' : ''}" id="dashboard-widget-grid"
+  const grid = html`<div class="dashboard__grid ${editing ? 'dashboard__grid--editing' : ''}" id="dashboard-widget-grid"
                     data-tile-stage="${onPhoneStage() ? 'phone' : 'wide'}"
                     role="region" aria-labelledby="dashboard-widgets-title">${gridInner}</div>`;
   // Im Bearbeiten-Modus steht die Wieder-Einblenden-Leiste UEBER dem Raster
@@ -210,7 +215,7 @@ export function renderDashboardLayout(cfg: WidgetConfig[], data: DashboardData, 
   // Chips unter 3924px Raster, und wer eine Kachel zurueckholen wollte, musste
   // an allen anderen vorbei. Sie bleibt der Ausweg aus der Sackgasse
   // „ausgeblendet", nur jetzt am Anfang des Wegs.
-  return `${heading}${editing ? `${renderHiddenWidgetsTray(cfg, glanceHidden)}${grid}` : grid}`;
+  return html`${heading}${editing ? html`${asChild(renderHiddenWidgetsTray(cfg, glanceHidden))}${grid}` : grid}`;
 }
 
 /* DAS SKELETT VERSPRICHT DAS LAYOUT, DAS GLEICH KOMMT (Critique R1, A10).
@@ -235,9 +240,8 @@ export function renderDashboardSkeleton(user: DashboardUser | null = null, { hea
   const defaults = buildDefaultWidgetConfig().filter((w) => w.visible && isWidgetModuleEnabled(w.id));
   const hint = layoutHintTiles(defaults.map((w) => w.size));
   const tiles = hint.sizes
-    .map((size, i) => `<div class="widget-wrapper ${widgetSizeClass(size)}"${hint.spans[i] ? ` style="--tile-rows: ${hint.spans[i]}"` : ''}>${skeletonWidget(3)}</div>`)
-    .join('');
-  return `
+    .map((size, i) => html`<div class="widget-wrapper ${widgetSizeClass(size)}" style=${hint.spans[i] ? `--tile-rows: ${hint.spans[i]}` : nothing}>${foreign(skeletonWidget(3))}</div>`);
+  return html`
     ${renderMastheadSkeleton(user, head)}
     <div class="dashboard__grid">${tiles}</div>
   `;
@@ -258,8 +262,8 @@ export function renderDashboardSkeleton(user: DashboardUser | null = null, { hea
  * weiss `headHint` je Fenstergroesse; mit dem Wert steht das Raster dort, wo
  * es gleich steht. Ohne Wert gilt die Form allein. */
 function renderMastheadSkeleton(user: DashboardUser | null, head: SkeletonHead | null) {
-  // Platzhaltertext, schon maskiert: der Gruss kommt aus greeting() (maskiert den Namen).
-  const bar = (html: string) => `<span class="skeleton skeleton-text">${html}</span>`;
+  // Platzhaltertext; der Gruss kommt aus greeting() als Markup (maskiert den Namen).
+  const bar = (text: unknown) => html`<span class="skeleton skeleton-text">${text}</span>`;
   const sheet = head ? head.sheet : true;
   // Am Telefon so viele Zeilen, wie das Blatt hoechstens zeigt: das Band
   // endet an der gemerkten Hoehe bzw. am Falz (dashboard.css), und was
@@ -267,36 +271,35 @@ function renderMastheadSkeleton(user: DashboardUser | null, head: SkeletonHead |
   // es den ersten Schirm. Breit: Kopf, Zeitleiste und die naechsten Zeilen,
   // gemessen im Seed etwa fuenf Zeilenhoehen.
   const rows = onPhoneStage() ? PROGRAM_ROW_CAP + 2 : 5;
-  const row = `
+  const row = () => html`
         <div class="today-cockpit-card today-cockpit-card--skeleton">
           <span class="module-seal today-cockpit-card__icon skeleton"></span>
           <span class="today-cockpit-card__body">
-            <strong class="today-cockpit-card__value">${bar(esc(t('dashboard.todayTitle')))}</strong>
-            <span class="today-cockpit-card__sub">${bar(esc(t('common.loading')))}</span>
+            <strong class="today-cockpit-card__value">${bar(t('dashboard.todayTitle'))}</strong>
+            <span class="today-cockpit-card__sub">${bar(t('common.loading'))}</span>
           </span>
         </div>`;
-  const sheetHtml = sheet ? `
+  const sheetHtml = sheet ? html`
       <div class="today-cockpit today-cockpit--skeleton">
         <div class="today-cockpit__grid">
           <div class="today-cockpit__header">
             <span class="module-seal today-cockpit__seal skeleton"></span>
-            <div class="today-cockpit__heading"><h2>${bar(esc(t('dashboard.todayTitle')))}</h2></div>
+            <div class="today-cockpit__heading"><h2>${bar(t('dashboard.todayTitle'))}</h2></div>
           </div>
-          <div class="today-cockpit__rows">${row.repeat(Math.max(1, rows))}</div>
+          <div class="today-cockpit__rows">${Array.from({ length: Math.max(1, rows) }, row)}</div>
         </div>
-      </div>` : '';
-  const size = head ? ` style="--skeleton-head-size: ${head.px}px"` : '';
-  return `
-    <section class="dashboard-masthead dashboard-masthead--skeleton${sheet ? '' : ' dashboard-masthead--slim'}" aria-hidden="true"${size}>
+      </div>` : nothing;
+  return html`
+    <section class="dashboard-masthead dashboard-masthead--skeleton${sheet ? '' : ' dashboard-masthead--slim'}" aria-hidden="true" style=${head ? `--skeleton-head-size: ${head.px}px` : nothing}>
       <div class="dashboard-overview">
         <div class="dashboard-overview__header">
-          <span class="dashboard-overview__date">${bar(esc(mastheadDateLabel()))}</span>
-          <div class="dashboard-overview__title">${bar(greeting(user?.display_name ?? ''))}</div>
+          <span class="dashboard-overview__date">${bar(mastheadDateLabel())}</span>
+          <div class="dashboard-overview__title">${bar(foreign(greeting(user?.display_name ?? '')))}</div>
           <div class="dashboard-overview__tools">
             <span class="skeleton dashboard-skeleton-tool"></span>
             <span class="skeleton dashboard-skeleton-tool"></span>
             <span class="skeleton dashboard-skeleton-tool dashboard-skeleton-tool--wide"></span>
-            ${onDesktopStage() ? '<span class="skeleton dashboard-skeleton-tool dashboard-skeleton-tool--pill"></span>' : ''}
+            ${onDesktopStage() ? html`<span class="skeleton dashboard-skeleton-tool dashboard-skeleton-tool--pill"></span>` : nothing}
           </div>
         </div>
       </div>${sheetHtml}
@@ -313,7 +316,7 @@ export function renderDashboardError(status: number | null = null) {
     : (typeof status === 'number' && status >= 500)
       ? 'dashboard.loadErrorServer'
       : 'dashboard.loadError';
-  return `
+  return html`
     <div class="dashboard-error" role="alert">
       <i data-lucide="cloud-off" class="dashboard-error__icon" aria-hidden="true"></i>
       <p class="dashboard-error__text">${t(messageKey)}</p>
@@ -375,8 +378,7 @@ export async function mountExtensionWidgets(shell: Element, cfg: WidgetConfig[],
       if (window.lucide) window.lucide.createIcons({ el: mount });
     } catch (err) {
       console.error(`[dashboard] Extension widget "${id}" konnte nicht gerendert werden`, err);
-      mount.replaceChildren();
-      mount.insertAdjacentHTML('afterbegin', renderWidgetError(id));
+      draw(mount, renderWidgetError(id));
       if (window.lucide) window.lucide.createIcons({ el: mount });
     }
   }));

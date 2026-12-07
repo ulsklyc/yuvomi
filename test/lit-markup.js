@@ -1,0 +1,59 @@
+/**
+ * Modul: Test-Infrastruktur - was ein lit-html-Template zeichnet, als Markup.
+ * Zweck: Renderer der Seiten geben seit Phase 4 (Schritt 2c) ein Template
+ *        statt eines Strings zurueck. `markupOf(value)` zeichnet es mit dem
+ *        echten lit-html in einen test/fake-dom.js-Baum und gibt das Markup
+ *        zurueck, das der Browser an dieser Stelle zeigt - ohne die Marken von
+ *        lit-html (Kommentare), so wie der Golden Master es liest. Ein String
+ *        (ein Renderer, der noch nicht umgestellt ist) kommt unveraendert
+ *        zurueck, `nothing`/null/undefined als ''.
+ * GRENZEN: Leerraum zwischen Tags faellt weg (fake-dom), Text in Elementen
+ *        behaelt seinen. Ein Template wird bei jedem Aufruf frisch gezeichnet.
+ *        lit-html muss vorher ueber test/test-browser-loader.mjs geladen sein
+ *        (jede Seite, die ein Template liefert, hat das getan).
+ * Ausfuehren: keine eigene Suite - Helfer der Seiten-Suiten.
+ */
+import { litDocument } from './lit-document.mjs';
+
+const RENDER = Symbol.for('yuvomi.test.litRender');
+
+/**
+ * @param {unknown} value ein Template, ein Markup-String, `nothing`, null
+ * @returns {string}
+ */
+export function markupOf(value) {
+  if (typeof value === 'string') return value;
+  if (value == null || typeof value === 'symbol') return '';
+  const render = /** @type {any} */ (globalThis)[RENDER];
+  if (typeof render !== 'function') throw new Error('lit-markup: lit-html ist nicht ueber test/test-browser-loader.mjs geladen');
+  // Direktiven (repeat) und foreign() lesen `document` zur Laufzeit: waehrend
+  // des Zeichnens gilt das von lit-html (eine Suite mit test/mini-dom.js als
+  // `document` bekaeme sonst Knoten eines anderen Baums).
+  const own = Object.getOwnPropertyDescriptor(globalThis, 'document');
+  Object.defineProperty(globalThis, 'document', { value: litDocument, configurable: true, writable: true });
+  try {
+    const frag = litDocument.createDocumentFragment();
+    render(value, frag, { creationScope: litDocument });
+    return frag.innerHTML.replace(/<!--[\s\S]*?-->/g, '');
+  } finally {
+    if (own) Object.defineProperty(globalThis, 'document', own);
+    else delete (/** @type {any} */ (globalThis)).document;
+  }
+}
+
+/** Das Dokument von lit-html: fuer Attrappen, die ein `ownerDocument` brauchen, in das gezeichnet wird. */
+export { litDocument };
+
+/**
+ * Das Markup von Knoten, die eine Seite einer Attrappe reicht (`replaceChildren(frag)`,
+ * `prepend(frag)`): ein Fragment zaehlt mit seinen Kindern, Marken von lit-html fallen weg.
+ * @param {unknown[]} nodes
+ * @returns {string}
+ */
+export function nodesMarkup(nodes) {
+  return nodes.map((node) => {
+    const n = /** @type {any} */ (node);
+    if (typeof n === 'string') return n;
+    return n?.isFragment ? n.innerHTML : (n?.outerHTML ?? n?.textContent ?? '');
+  }).join('').replace(/<!--[\s\S]*?-->/g, '');
+}

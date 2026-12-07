@@ -21,6 +21,7 @@
 import { FakeElement, element } from '../fake-dom.js';
 import { installGlobals, settle, stage } from './stage.js';
 import { overviewSession } from './session.js';
+import { markupOf } from '../lit-markup.js';
 
 /** @typedef {import('./session.js').OverviewPage} OverviewPage */
 /** @typedef {import('../../public/pages/dashboard/session/types.ts').SessionUser} SessionUser */
@@ -260,9 +261,9 @@ export const gestureStyle = (grid) => (/** @type {unknown} */ el) => (el === gri
  */
 export async function gestureSession(drawn, fields, log) {
   const { __test } = await import('../../public/pages/dashboard/index.ts');
-  const bodies = new Map(drawn.map((w) => [w.id, __test.renderWidgetBody(w, __test.dashboardTileRenderers(drawn, {}, null, 'EUR'))]));
+  const bodies = /** @type {Map<string, import('../../public/pages/dashboard/markup.ts').Markup>} */ (new Map(drawn.map((w) => [w.id, __test.renderWidgetBody(w, __test.dashboardTileRenderers(drawn, {}, null, 'EUR'))])));
   const run = await overviewSession({ steps: ['grid', 'customize'], isCustomizing: true, glanceVisible: true, drawnTiles: drawn, drawnBodies: bodies, ...fields });
-  const grid = liveGrid(run.shell, drawn.map((w) => __test.renderWidgetWrapper(w, bodies.get(w.id) ?? '', { editing: true, phoneCustomize: fields.desktopWidgetConfig != null })), log);
+  const grid = liveGrid(run.shell, drawn.map((w) => markupOf(__test.renderWidgetWrapper(w, bodies.get(w.id) ?? '', { editing: true, phoneCustomize: fields.desktopWidgetConfig != null }))), log);
   run.ses.rebuildDashboard = () => log.push('rebuild');
   run.ses.applyGridHintAfterPaint = () => {};
   const wire = run.ses.wireFreshTiles;

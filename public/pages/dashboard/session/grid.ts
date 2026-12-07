@@ -2,7 +2,8 @@
 import type { OverviewSession } from './types.ts';
 import { applyRowFill, gridColumnCount, gridHoleSuggestion, rememberGridHint, renderGridHint, updateWidgetConfig, watchHeadSize, watchTileSizes } from '../tile-grid.ts';
 import { fitMetricLeads } from '/utils/metric-card.js';
-import { elementsFromHtml, playGridShift, restoreFocusAfterRebuild } from '../rebuild.ts';
+import { playGridShift, restoreFocusAfterRebuild } from '../rebuild.ts';
+import { draw, elementsOf } from '../markup.ts';
 
 export function installGrid(ses: OverviewSession): void {
 
@@ -62,7 +63,7 @@ export function installGrid(ses: OverviewSession): void {
     const apply = shown?.querySelector<HTMLElement>('[data-grid-hint-apply]');
     if (apply) {
       // Ein anderer Vorschlag wechselt nur seine Worte im selben Knoten.
-      const [next] = elementsFromHtml(renderGridHint(suggestion));
+      const [next] = elementsOf(renderGridHint(suggestion));
       const text = shown!.querySelector('.dashboard-grid-hint__text');
       if (text) text.textContent = next.querySelector('.dashboard-grid-hint__text')?.textContent ?? '';
       apply.dataset.widgetId = suggestion.id;
@@ -71,7 +72,7 @@ export function installGrid(ses: OverviewSession): void {
     }
     // VOR dem Raster, nicht dahinter: das Loch steht oft oben, und ein Hinweis
     // unter zwanzig Kacheln waere einer, den man erst nach dem Scrollen findet.
-    grid.insertAdjacentHTML('beforebegin', renderGridHint(suggestion));
+    draw(grid, renderGridHint(suggestion), 'beforebegin');
     ses.container.querySelector('.dashboard-grid-hint [data-grid-hint-apply]')?.addEventListener('click', (event) => {
       // Der Vorschlag steht am Knopf: er wechselt mit den Gesten (oben).
       const { widgetId: id, size } = (event.currentTarget as HTMLElement & { dataset: { widgetId: string; size: string } }).dataset;

@@ -1,7 +1,7 @@
 /** The customize mode of the overview: patching the controls and wiring the edit mode. */
 import type { OverviewSession, WireNoteCategoryOverflow } from './types.ts';
 import type { WidgetConfig } from '../widgets.ts';
-import { announceDashboard, arrangeChildren, captureTileRects, elementsFromHtml, focusTarget, measureTileFlip, nearestScrollDelta, startTileFlip, syncCustomizeControls, tileBodyChanged, tileDrawKey, visibilityKey } from '../rebuild.ts';
+import { announceDashboard, arrangeChildren, captureTileRects, focusTarget, measureTileFlip, nearestScrollDelta, startTileFlip, syncCustomizeControls, tileBodyChanged, tileDrawKey, visibilityKey } from '../rebuild.ts';
 import { applyRowFill, gridColumnCount, reorderWidgetConfig, seenGridColumns, setTileSpan, updateWidgetConfig } from '../tile-grid.ts';
 import { attachSizeIndicators, mergePhoneDisplayCfg, renderHiddenWidgetsTray } from '../customize/controls.ts';
 import { renderTodayCockpit } from '../today/cockpit.ts';
@@ -22,6 +22,7 @@ import { wireWeatherRefresh } from '../weather.ts';
 import { installPopoverMenus } from '/utils/popover-menu.js';
 import { WIDGET_SIZE_OPTIONS, WIDGET_SIZE_PRESETS } from '/utils/dashboard-widgets.js';
 import { openWidgetOptions } from '../dialogs/widget-options.ts';
+import { draw, elementsOf, isEmptyMarkup, sameMarkup } from '../markup.ts';
 
 /** What the drop and move handlers read of a tile and its neighbours: an optional `dataset`, and the siblings. */
 interface DatasetNode {
@@ -108,31 +109,31 @@ function installTilePatch(ses: OverviewSession): void {
       // Die Kennzahlreihe liest die Sichtbarkeit der anderen (renderMetricTiles).
       const redraw = !old || tileDrawKey(previous.get(w.id)) !== tileDrawKey(w) || (w.id === 'metrics' && visibilityChanged);
       const body = redraw ? renderWidgetBody(w, renderers) : ses.drawnBodies.get(w.id);
-      if (!body) continue;
+      if (isEmptyMarkup(body)) continue;
       listed.push(w);
       if (!old) {
-        const [el] = elementsFromHtml(renderWidgetWrapper(w, body, { editing: true, phoneCustomize }));
+        const [el] = elementsOf(renderWidgetWrapper(w, body!, { editing: true, phoneCustomize }));
         nodes.push(el);
         fresh.push(el);
       } else {
         if (redraw) {
           old.classList.remove(...[...old.classList].filter((name) => name.startsWith('widget-size--')));
           old.classList.add(widgetSizeClass(w.size));
-          if (tileBodyChanged(w, body, ses.drawnBodies.get(w.id))) {
+          if (tileBodyChanged(w, body!, ses.drawnBodies.get(w.id))) {
             // Der Koerper bringt seine Hoehe mit (U1 b): andere Groesse, andere Zeilenzahl.
-            setTileSpan(old, body);
+            setTileSpan(old, body!);
             for (const child of [...old.children]) if (!child.matches('[data-widget-controls]')) child.remove();
-            old.append(...elementsFromHtml(body));
+            old.append(...elementsOf(body!));
             fresh.push(old);
           }
         }
         nodes.push(old);
       }
-      ses.drawnBodies.set(w.id, body);
+      ses.drawnBodies.set(w.id, body!);
     }
     ses.drawnTiles = listed;
     arrangeChildren(grid, nodes);
-    if (!nodes.length) grid.insertAdjacentHTML('afterbegin', emptyHintHTML(t('dashboard.allWidgetsHidden'), { icon: 'layout-dashboard' }));
+    if (!nodes.length) draw(grid, emptyHintHTML(t('dashboard.allWidgetsHidden'), { icon: 'layout-dashboard' }), 'afterbegin');
     nodes.forEach((el, index) => {
       const menu = syncCustomizeControls(el, listed[index], index, nodes.length);
       if (menu) fresh.push(menu);
@@ -141,17 +142,17 @@ function installTilePatch(ses: OverviewSession): void {
     // Die Ablage: genau der Chip, der kommt oder geht.
     const trayHtml = renderHiddenWidgetsTray(cfg, !ses.glanceVisible);
     const tray = shell.querySelector('.widget-restore');
-    if (!trayHtml) {
+    if (isEmptyMarkup(trayHtml)) {
       tray?.remove();
     } else if (!tray) {
-      const [el] = elementsFromHtml(trayHtml);
+      const [el] = elementsOf(trayHtml);
       grid.before(el);
       fresh.push(el);
     } else {
       const chipKey = (el: Element) => (el.matches('[data-glance-show]') ? '' : el.querySelector<HTMLElement>(':scope > [data-widget-show]')?.dataset.widgetShow);
       const list = tray.querySelector('.widget-restore__chips')!;
       const have = new Map([...list.children].map((el) => [chipKey(el), el]));
-      const [next] = elementsFromHtml(trayHtml);
+      const [next] = elementsOf(trayHtml);
       arrangeChildren(list, [...next.querySelector('.widget-restore__chips')!.children].map((el) => {
         const kept = have.get(chipKey(el));
         if (kept) return kept;
@@ -165,7 +166,7 @@ function installTilePatch(ses: OverviewSession): void {
     // zaehlt im Anpassen-Modus nicht - dort ist das Blatt auf seinen Kopf
     // zusammengeklappt. Das Speichern baut ohnehin neu und misst.
     let sheet = null;
-    if (cockpitHtml !== ses.drawnCockpit) {
+    if (!sameMarkup(cockpitHtml, ses.drawnCockpit)) {
       ses.drawnCockpit = cockpitHtml;
       replaceProgramSheet(shell, cockpitHtml);
       sheet = shell.querySelector<HTMLElement>('.today-cockpit');

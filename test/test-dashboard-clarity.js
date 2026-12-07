@@ -22,6 +22,7 @@ import { pageSource } from './page-files.js';
 import { elementOf, parseHtml, px, select, sheet, token } from './css-cascade.js';
 import { asAdmin, walkTour, withStage } from './overview-harness/index.js';
 import { drawnOverview, layoutAcrossRebuild, overviewCarrierMarkup, refreshSlices, visitOverview } from './dashboard-clarity-fixtures.js';
+import { markupOf } from './lit-markup.js';
 
 register('./test-browser-loader.mjs', import.meta.url);
 
@@ -146,9 +147,9 @@ test('Aufgaben: die Kachel folgt ihrer Groesse wie jede Liste (#2087)', () => {
 test('Aufgaben: das Raster reicht der Kachel ihre Groesse durch (#2087)', async () => {
   const { setPermissions, clearPermissions } = await import('../public/permissions.js');
   const tasks = Array.from({ length: 5 }, (_, i) => ({ id: i + 1, title: `Aufgabe ${i}`, priority: 'none', status: 'open' }));
-  const layout = (size) => __test.renderDashboardLayout(
+  const layout = (size) => markupOf(__test.renderDashboardLayout(
     [{ id: 'tasks', visible: true, order: 0, size }], { urgentTasks: /** @type {Task[]} */ (tasks), openTaskCount: 12 }, null, 'EUR',
-  );
+  ));
   const prev = globalThis.window;
   globalThis.window = /** @type {Window & typeof globalThis} */ (/** @type {unknown} */ ({ yuvomi: /** @type {YuvomiApi} */ (/** @type {Partial<YuvomiApi>} */ ({ isModuleDisabled: () => false })), matchMedia: () => /** @type {MediaQueryList} */ ({ matches: false }) }));
   setPermissions({ admin: true, modules: {}, widgets: {}, capabilities: {} });
@@ -688,7 +689,7 @@ test('der Aufrufer reicht die Gesamtzahlen aus der Antwort an die Kacheln durch'
     const notes = ['A', 'B', 'C', 'D', 'E'].map((x, i) => ({ id: i + 1, title: `Notiz ${x}`, content: x, pinned: 1 }));
     const tasks = Array.from({ length: 5 }, (_, i) => ({ id: i + 1, title: `Aufgabe ${i}`, priority: 'none', status: 'open' }));
     const birthdays = Array.from({ length: 5 }, (_, i) => ({ name: `P${i}`, days_until: 10 + i, next_date: '2026-10-10', kind: 'birthday' }));
-    const html = __test.renderDashboardLayout(
+    const html = markupOf(__test.renderDashboardLayout(
       [
         { id: 'notes', visible: true, size: '1x1' },
         { id: 'tasks', visible: true, size: '1x2' },
@@ -702,10 +703,10 @@ test('der Aufrufer reicht die Gesamtzahlen aus der Antwort an die Kacheln durch'
       },
       null,
       'EUR',
-    );
-    assert.match(html, /dashboard\.notesMore\{&quot;count&quot;:6\}/, 'notesTotal kommt an');
-    assert.match(html, /dashboard\.tasksMore\{&quot;count&quot;:7\}/, 'openTaskCount kommt an');
-    assert.match(html, /dashboard\.birthdaysMore\{&quot;count&quot;:5\}/, 'birthdayTotal kommt an');
+    ));
+    assert.match(html, /dashboard\.notesMore\{"count":6\}/, 'notesTotal kommt an');
+    assert.match(html, /dashboard\.tasksMore\{"count":7\}/, 'openTaskCount kommt an');
+    assert.match(html, /dashboard\.birthdaysMore\{"count":5\}/, 'birthdayTotal kommt an');
   } finally {
     global.window = prevWindow;
   }
@@ -1108,7 +1109,7 @@ test('Anpassen-Modus: das Raster traegt eine Kante, keine Toenung ueber allen Ka
   // eine Liste ohne Kante (R14), dazwischen die Kante als Rahmen, ab 768px
   // (U1 b / DW-P2-9) als outline OHNE Polster - ein Polster machte die
   // Spalten im Anpassen-Modus schmaler als danach.
-  const html = await withSheet(() => __test.renderDashboardLayout([{ id: 'notes', visible: true, order: 0, size: '1x1' }], /** @type {any} */ ({}), null, 'EUR', { editing: true }));
+  const html = await withSheet(() => markupOf(__test.renderDashboardLayout([{ id: 'notes', visible: true, order: 0, size: '1x1' }], /** @type {any} */ ({}), null, 'EUR', { editing: true })));
   const grid = elementOf(html, '.dashboard__grid--editing');
   const at = (/** @type {number} */ viewport, /** @type {string} */ prop) => sheet('dashboard.css').value(grid, prop, { env: { viewport } });
   assert.equal(at(700, 'border-style'), 'dashed', 'mittelbreit: die Kante ist gestrichelt');
@@ -1444,7 +1445,7 @@ test('#1607 + R21: der Monatssaldo steht nur im Budget-Widget, und dessen Kopf n
   }
   // Der Kopf des Budget-Widgets, so wie das Raster es zeichnet (leer und gefuellt).
   for (const budget of [{ entryCount: 0 }, { income: 100, expenses: 40, balance: 60, entryCount: 2 }]) {
-    const html = await withSheet(() => __test.renderDashboardLayout([{ id: 'budget', visible: true, order: 0, size: '1x1' }], /** @type {any} */ ({ budget }), null, 'EUR'));
+    const html = await withSheet(() => markupOf(__test.renderDashboardLayout([{ id: 'budget', visible: true, order: 0, size: '1x1' }], /** @type {any} */ ({ budget }), null, 'EUR')));
     assert.deepEqual(rowRoutesOf(html, 'widget__link'), ['/budget?tab=budget'], `der Widget-Kopf fuehrt in den Monatsreiter (${budget.entryCount} Eintraege)`);
   }
 });
@@ -1636,7 +1637,7 @@ test('Anpassen am Telefon: eine Kapsel fuer Hoch/Runter, keine Ringe je Knopf (R
   // An der Leiste, die der Anpassen-Modus zeichnet, am Telefon (390px,
   // Finger) gegen den Desktop (1280px, Zeiger): erst dort, wo die Liste
   // steht, fallen die Ringe und die Kapsel entsteht.
-  const html = await withSheet(() => __test.renderDashboardLayout([{ id: 'notes', visible: true, order: 0, size: '1x1' }], /** @type {any} */ ({}), null, 'EUR', { editing: true }));
+  const html = await withSheet(() => markupOf(__test.renderDashboardLayout([{ id: 'notes', visible: true, order: 0, size: '1x1' }], /** @type {any} */ ({}), null, 'EUR', { editing: true })));
   const phone = { viewport: 390, media: { pointer: 'coarse' } };
   const desktop = { viewport: 1280, media: { pointer: 'fine' } };
   const at = (/** @type {string} */ selector, /** @type {string} */ prop, /** @type {CssEnv} */ env) => sheet('dashboard.css').value(elementOf(html, selector), prop, { env });

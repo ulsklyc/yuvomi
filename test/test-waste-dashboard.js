@@ -18,6 +18,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { register } from 'node:module';
+import { markupOf } from './lit-markup.js';
 
 register('./test-browser-loader.mjs', import.meta.url);
 
@@ -141,7 +142,7 @@ test('ensureWasteSlice() ist idempotent und respektiert die Modul-Abschaltung, w
 test('WIDGETS_WITH_OPTIONS traegt waste ein, wie calendar/tasks', async () => {
   await wasteSession({}, () => {
     /** @param {string} id */
-    const layout = (id) => __test.renderDashboardLayout([{ id, visible: true, order: 0, size: '1x2' }], { waste: { items: [], needsRefresh: false } }, null, 'EUR', { editing: true });
+    const layout = (id) => markupOf(__test.renderDashboardLayout([{ id, visible: true, order: 0, size: '1x2' }], { waste: { items: [], needsRefresh: false } }, null, 'EUR', { editing: true }));
     assert.match(layout('waste'), /data-widget-options="waste"/, 'ohne den Eintrag zeigt die Waste-Kachel nie den Optionen-Knopf');
     assert.doesNotMatch(layout('clock'), /data-widget-options=/, 'Reichweite: eine Kachel ohne Optionen traegt ihn nicht');
   });
