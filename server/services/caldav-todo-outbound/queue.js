@@ -561,7 +561,7 @@ export function adoptOwnUpload(conn, module, uid, accountId, objectUrl, { listUr
   if (adopted) {
     keepOwnUpload(conn, module, uid, objectUrl);
     // Übernommen ist gebucht: die Notiz des Uploads fällt (#1882).
-    settleUploadAttempt({ source: 'caldav', accountId, kind: uidKind(module), rowId, collectionUrl: listUrl });
+    settleUploadAttempt(conn, { source: 'caldav', accountId, kind: uidKind(module), rowId, collectionUrl: listUrl });
     log.info(`Adopted the earlier upload of ${def.table} row ${rowId} (${uid}).`);
   }
   return adopted;
@@ -930,7 +930,7 @@ export async function uploadNewTodo(conn, client, collection, module, row, accou
   // Platz liegen kann. Sie fällt mit der Buchung unten. Synchron, unmittelbar
   // vor der Anfrage.
   const place = { source: 'caldav', accountId, kind: uidKind(module), rowId: row.id, collectionUrl: collection.url };
-  noteUploadAttempt({ ...place, uid, objectUrl });
+  noteUploadAttempt(conn, { ...place, uid, objectUrl });
   // Der Name ist vergeben (412) und das Objekt trägt unsere UID: ein früherer
   // PUT kam an, seine Antwort nicht. Übernehmen und den lokalen Stand als
   // Änderung vormerken, statt zu raten, was dort liegt.
@@ -1013,7 +1013,7 @@ export function waitsForUploadHere(conn, module, now, accountId, collectionUrl) 
  */
 function bookTodoUpload(conn, module, sent, { uid, objectUrl, accountId, collectionUrl, adopted = false }) {
   const def = moduleDef(module);
-  const booked = () => settleUploadAttempt({
+  const booked = () => settleUploadAttempt(conn, {
     source: 'caldav', accountId, kind: uidKind(module), rowId: sent.id, collectionUrl,
   });
   const queueRemoval = () => {

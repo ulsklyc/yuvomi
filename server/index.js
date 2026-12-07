@@ -846,7 +846,7 @@ async function runSync(conn) {
     googleCalendar.sync().catch((e) => logSync.error('Google error:', e.message));
   }
 
-  const { configured: appleConfigured } = appleCalendar.getStatus();
+  const { configured: appleConfigured } = appleCalendar.getStatus(conn);
   if (appleConfigured) {
     appleCalendar.sync().catch((e) => logSync.error('Apple error:', e.message));
   }

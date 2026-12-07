@@ -98,7 +98,7 @@ function reset() {
   ]) db.prepare(`DELETE FROM ${table}`).run();
   db.prepare("DELETE FROM sync_config WHERE key LIKE 'google_%'").run();
   setHousehold(ZONE);
-  appleCalendar.clearCredentials();
+  appleCalendar.clearCredentials(db);
   dav.reset();
 }
 
@@ -378,7 +378,7 @@ const PROVIDERS = {
   iCloud: {
     setup() {
       this.url = dav.addCollection('icloud', { name: 'iCloud', components: ['VEVENT'] });
-      appleCalendar.saveCredentials(dav.url, 'u', 'p');
+      appleCalendar.saveCredentials(db, dav.url, 'u', 'p');
       this.target = {};
       this.firstSent = null;
       this.puts = () => dav.requests.filter((r) => r.method === 'PUT').length;

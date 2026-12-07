@@ -33,10 +33,13 @@ let caldavSyncReads = 0;
 // group 9 its run hands its connection to the VTODO outbound queue too.
 let remindersSyncReads = 0;
 // The same for the VTODO outbound under server/services/caldav-todo-outbound/
-// (group 9): its passes call the upload notes (caldav-upload-attempts.js),
-// which still read their own connection. Only the route wrappers in queue.js
-// read it, one call each.
+// (group 9). Only the route wrappers in queue.js read it, one call each.
 let todoOutboundReads = 0;
+// The same for the event outbound to a CalDAV server (caldav-outbound.js), the
+// upload notes (caldav-upload-attempts.js), the iCloud connection
+// (apple-calendar.js) and the calendar rows they share (external-calendars.js),
+// group 10: none of them reads a connection of its own.
+let group10Reads = 0;
 // A read that throws stands for a closed connection ("[DB] Not initialized",
 // before init or after the shutdown close).
 let failReads = false;
@@ -50,6 +53,7 @@ mock.module(DB_URL, {
       if (/server\/services\/caldav-sync\//.test(caller)) caldavSyncReads += 1;
       if (/server\/services\/caldav-reminders-sync\.js/.test(caller)) remindersSyncReads += 1;
       if (/server\/services\/caldav-todo-outbound(\/|\.js)/.test(caller)) todoOutboundReads += 1;
+      if (/server\/services\/(caldav-outbound|caldav-upload-attempts|apple-calendar|external-calendars)\.js/.test(caller)) group10Reads += 1;
       if (failReads) throw new Error('[DB] Not initialized');
       return realDb.get();
     },
@@ -69,6 +73,7 @@ const calendarOutbound = await import('../server/services/calendar-outbound.js')
 const caldavSync = await import('../server/services/caldav-sync.js');
 const caldavReminders = await import('../server/services/caldav-reminders-sync.js');
 const todoOutbound = await import('../server/services/caldav-todo-outbound.js');
+const appleCalendar = await import('../server/services/apple-calendar.js');
 const { runSerializedDb } = await import('../server/utils/sync-lock.js');
 const restoreState = await import('../server/utils/restore-state.js');
 
@@ -310,19 +315,23 @@ test('a CalDAV sync reads the connection only at its start, never from caldav-sy
   // and books it: everything under caldav-sync/ on the connection it was handed.
   const { createClient, uploads } = seedCaldavAccount(t);
   caldavSyncReads = 0;
+  group10Reads = 0;
   const result = await caldavSync.sync({ createClient });
   assert.equal(result.syncedAccounts, 1, 'the account was synced');
   assert.equal(uploads.length, 1, 'the run uploaded the local event');
   assert.equal(db.prepare("SELECT COUNT(*) AS n FROM calendar_events WHERE title = 'Remote'").get().n, 1, 'and imported the remote one');
   assert.equal(caldavSyncReads, 0);
+  assert.equal(group10Reads, 0, 'the outbound and the upload notes read no connection of their own');
 });
 
 test('the CalDAV immediate attempt reads the connection only at its start, never from caldav-sync/', async (t) => {
   const { createClient, uploads } = seedCaldavAccount(t);
   caldavSyncReads = 0;
+  group10Reads = 0;
   await caldavSync.flushOutbound({ createClient });
   assert.equal(uploads.length, 1, 'the attempt uploaded the local event');
   assert.equal(caldavSyncReads, 0);
+  assert.equal(group10Reads, 0, 'the outbound and the upload notes read no connection of their own');
 });
 
 test('the CalDAV sync and immediate attempt ask the current connection, never a held one', async () => {
@@ -413,6 +422,258 @@ function seedReminderAccount(t) {
   };
   return { account, createClient: async () => client };
 }
+
+const APPLE_KEYS = "('apple_caldav_url', 'apple_username', 'apple_app_password')";
+
+/**
+ * The iCloud connection with one calendar, one object on the server and one
+ * local event waiting for its upload there; and one queued change of an
+ * event that already lives there, so the outbound (caldav-outbound.js) runs.
+ * @param {import('node:test').TestContext} t
+ * @param {any} [conn]
+ */
+function seedApple(t, conn = db) {
+  const url = 'https://sched.icloud.test/cal/';
+  appleCalendar.saveCredentials(conn, 'https://sched.icloud.test/', 'u', 'p');
+  const user = conn.prepare(`
+    INSERT INTO users (username, display_name, password_hash, role) VALUES ('apple', 'Apple', 'x', 'member')
+  `).run().lastInsertRowid;
+  const local = conn.prepare(`
+    INSERT INTO calendar_events (title, start_datetime, end_datetime, all_day, external_source, created_by)
+    VALUES ('Apple local', '2035-07-10T14:00', '2035-07-10T15:00', 0, 'local', ?)
+  `).run(user).lastInsertRowid;
+  const calRef = conn.prepare(`
+    INSERT INTO external_calendars (source, external_id, name, color) VALUES ('apple', ?, 'Sched', '#FC3C44') RETURNING id
+  `).get(url).id;
+  const changed = conn.prepare(`
+    INSERT INTO calendar_events (title, start_datetime, end_datetime, all_day, external_source,
+      external_calendar_id, external_object_url, calendar_ref_id, outbound_dirty, created_by)
+    VALUES ('Apple changed', '2035-07-11T14:00', '2035-07-11T15:00', 0, 'apple', 'sched-changed', ?, ?, 1, ?)
+  `).run(`${url}changed.ics`, calRef, user).lastInsertRowid;
+  t.after(() => {
+    if (!conn.open) return;
+    conn.prepare('DELETE FROM calendar_events WHERE id IN (?, ?) OR external_source = ?').run(local, changed, 'apple');
+    conn.prepare("DELETE FROM external_calendars WHERE source = 'apple'").run();
+    conn.prepare(`DELETE FROM sync_config WHERE key IN ${APPLE_KEYS} OR key LIKE 'apple_last_%'`).run();
+    conn.prepare('DELETE FROM caldav_upload_attempts').run();
+    conn.prepare('DELETE FROM users WHERE id = ?').run(user);
+  });
+  /** @type {unknown[]} */
+  const uploads = [];
+  /** @type {unknown[]} */
+  const updates = [];
+  const calendar = { url, displayName: 'Sched', components: ['VEVENT'] };
+  const object = (/** @type {string} */ uid, /** @type {string} */ title) => ({
+    url: `${url}${uid === 'sched-changed' ? 'changed' : uid}.ics`, etag: '"1"',
+    data: `BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nUID:${uid}\r\nDTSTART:20350711T100000Z\r\nDTEND:20350711T110000Z\r\nSUMMARY:${title}\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n`,
+  });
+  const client = {
+    fetchCalendars: async () => [calendar],
+    fetchCalendarObjects: async () => [object('apple-remote', 'Apple remote'), object('sched-changed', 'Apple changed')],
+    calendarMultiget: async () => [object('sched-changed', 'Apple changed')],
+    createCalendarObject: async (/** @type {unknown} */ params) => { uploads.push(params); return { ok: true, status: 201 }; },
+    updateCalendarObject: async (/** @type {unknown} */ params) => { updates.push(params); return { ok: true, status: 204, headers: new Headers() }; },
+    deleteCalendarObject: async () => ({ ok: true, status: 204 }),
+  };
+  return { makeClient: async () => client, uploads, updates };
+}
+
+test('an iCloud sync reads the connection once, and nothing of group 10 reads its own', async (t) => {
+  // The run imports the remote event, sends the queued change through
+  // caldav-outbound.js, uploads the local event with its upload note and books
+  // it, and records the outcome: all on the connection it read at its start.
+  const { makeClient, uploads, updates } = seedApple(t);
+  group10Reads = 0;
+  assert.equal(await readsDuring(() => appleCalendar.sync({ makeClient })), 1);
+  assert.equal(group10Reads, 0);
+  assert.equal(uploads.length, 1, 'the run uploaded the local event');
+  assert.equal(updates.length, 1, 'and sent the queued change');
+  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM calendar_events WHERE title = 'Apple remote'").get().n, 1, 'and imported the remote one');
+});
+
+test('the iCloud immediate attempt reads the connection once, and nothing of group 10 reads its own', async (t) => {
+  const { makeClient, uploads, updates } = seedApple(t);
+  group10Reads = 0;
+  assert.equal(await readsDuring(() => appleCalendar.flushOutbound({ makeClient })), 1);
+  assert.equal(group10Reads, 0);
+  assert.equal(uploads.length, 1, 'the attempt uploaded the local event');
+  assert.equal(updates.length, 1, 'and sent the queued change');
+});
+
+test('the iCloud sync and immediate attempt ask the current connection, never a held one', async (t) => {
+  const Database = /** @type {any} */ (db).constructor;
+  const first = new Database(':memory:');
+  const second = new Database(':memory:');
+  realDb.migrate(first);
+  realDb.migrate(second);
+  /** @param {any} handle */
+  const countPrepares = (handle) => {
+    const counter = { n: 0 };
+    const prepare = handle.prepare.bind(handle);
+    handle.prepare = (/** @type {string} */ sql) => { counter.n++; return prepare(sql); };
+    return counter;
+  };
+  try {
+    const onFirst = countPrepares(first);
+    const { makeClient: firstClient } = seedApple(t, first);
+    realDb._setTestDatabase(first);
+    await appleCalendar.sync({ makeClient: firstClient });
+    await appleCalendar.flushOutbound({ makeClient: firstClient });
+    assert.ok(onFirst.n > 0, 'the first passes asked the first connection');
+    const { makeClient, uploads } = seedApple(t, second);
+    const onSecond = countPrepares(second);
+    realDb._setTestDatabase(second);
+    first.close();
+    const before = onFirst.n;
+    await appleCalendar.flushOutbound({ makeClient });
+    assert.equal(uploads.length, 1, 'the next immediate attempt uploaded from the new connection');
+    const afterFlush = onSecond.n;
+    assert.ok(afterFlush > 0, 'the next immediate attempt asked the new connection');
+    await appleCalendar.sync({ makeClient });
+    assert.ok(onSecond.n > afterFlush, 'the next sync asked the new connection');
+    assert.equal(second.prepare("SELECT COUNT(*) AS n FROM calendar_events WHERE title = 'Apple remote'").get().n, 1,
+      'and stored the remote event there');
+    assert.equal(onFirst.n, before, 'the closed connection was not asked again');
+  } finally {
+    realDb._resetTestDatabase();
+    if (first.open) first.close();
+    second.close();
+  }
+});
+
+test('the iCloud entries of the routes ask the connection they are handed, never a held one', async () => {
+  // The routes and the scheduler hand their connection to the status, the
+  // credentials, the clean-up and the question whether local events go up.
+  // Each entry is called with a SECOND connection: what it reads and writes
+  // has to be there, and the module-wide one stays untouched.
+  const Database = /** @type {any} */ (db).constructor;
+  const other = new Database(':memory:');
+  realDb.migrate(other);
+  try {
+    db.prepare(`DELETE FROM sync_config WHERE key IN ${APPLE_KEYS}`).run();
+    group10Reads = 0;
+    appleCalendar.saveCredentials(other, 'https://other.icloud.test/', 'u', 'p');
+    assert.equal(other.prepare("SELECT value FROM sync_config WHERE key = 'apple_caldav_url'").get()?.value,
+      'https://other.icloud.test/', 'the credentials went to the connection handed in');
+    assert.equal(db.prepare("SELECT COUNT(*) AS n FROM sync_config WHERE key IN " + APPLE_KEYS).get().n, 0,
+      'and not to the module-wide one');
+    assert.equal(appleCalendar.uploadsLocalEvents(other), true);
+    assert.equal(appleCalendar.uploadsLocalEvents(db), false);
+    assert.equal(appleCalendar.getStatus(other).connected, true);
+    assert.equal(appleCalendar.getStatus(db).connected, false);
+    // No credentials on the connection handed in: the test stops before the
+    // network, even though the module-wide connection would have them.
+    appleCalendar.saveCredentials(db, 'https://held.icloud.test/', 'u', 'p');
+    const empty = new Database(':memory:');
+    realDb.migrate(empty);
+    try {
+      await assert.rejects(appleCalendar.testConnection(empty), /No credentials/);
+    } finally {
+      empty.close();
+    }
+    db.prepare(`DELETE FROM sync_config WHERE key IN ${APPLE_KEYS}`).run();
+
+    const user = other.prepare(`
+      INSERT INTO users (username, display_name, password_hash, role) VALUES ('apple-other', 'Other', 'x', 'member')
+    `).run().lastInsertRowid;
+    other.prepare(`
+      INSERT INTO calendar_events (title, start_datetime, end_datetime, all_day, external_source, external_calendar_id, created_by)
+      VALUES ('Mirrored', '2035-07-10T14:00', '2035-07-10T15:00', 0, 'apple', 'mirrored-1', ?), ('Mirrored 2', '2035-07-11T14:00', '2035-07-11T15:00', 0, 'apple', 'mirrored-2', ?)
+    `).run(user, user);
+    other.prepare(`
+      INSERT INTO caldav_upload_attempts (source, account_id, kind, row_id, collection_url, uid, object_url)
+      VALUES ('apple', NULL, 'event', 1, 'https://other.icloud.test/cal/', 'note-1', 'https://other.icloud.test/cal/note-1.ics')
+    `).run();
+    assert.equal(appleCalendar.getStatus(other).mirroredEvents, 2);
+    assert.equal(appleCalendar.clearMirroredEvents(other), 1 + 1, 'the clean-up removed the mirrored events there');
+    other.prepare(`
+      INSERT INTO calendar_events (title, start_datetime, end_datetime, all_day, external_source, external_calendar_id, created_by)
+      VALUES ('Mirrored 3', '2035-07-12T14:00', '2035-07-12T15:00', 0, 'apple', 'mirrored-3', ?)
+    `).run(user);
+    assert.deepEqual(appleCalendar.clearCredentials(other, { deleteEvents: true }), { removed: 1 });
+    assert.equal(other.prepare("SELECT COUNT(*) AS n FROM sync_config WHERE key LIKE 'apple_%'").get().n, 0,
+      'disconnecting cleared the credentials there');
+    assert.equal(other.prepare('SELECT COUNT(*) AS n FROM caldav_upload_attempts').get().n, 0,
+      'and the upload notes of the connection');
+    assert.equal(group10Reads, 0);
+  } finally {
+    db.prepare(`DELETE FROM sync_config WHERE key IN ${APPLE_KEYS}`).run();
+    other.close();
+  }
+});
+
+test('the outbound moves and the upload notes read no connection of their own', async (t) => {
+  // The rarer passes of group 10, each under the counter: a move books its
+  // target (applyMove), a move whose event the user deleted meanwhile asks for
+  // the route's tombstone (deletedByUser), and the upload notes are looked up,
+  // checked and their leftover removed (uploadAttemptsAt, hasUploadAttempt,
+  // attemptById). All on the connection they were handed.
+  const caldavOutbound = await import('../server/services/caldav-outbound.js');
+  const notes = await import('../server/services/caldav-upload-attempts.js');
+  const from = 'https://sched-move.icloud.test/a/';
+  const to = 'https://sched-move.icloud.test/b/';
+  const user = db.prepare(`
+    INSERT INTO users (username, display_name, password_hash, role) VALUES ('mover', 'Mover', 'x', 'member')
+  `).run().lastInsertRowid;
+  const calRef = db.prepare(`
+    INSERT INTO external_calendars (source, external_id, name, color) VALUES ('apple', ?, 'A', '#FC3C44') RETURNING id
+  `).get(from).id;
+  /** @param {string} uid */
+  const seedMove = (uid) => Number(db.prepare(`
+    INSERT INTO calendar_events (title, start_datetime, end_datetime, all_day, external_source,
+      external_calendar_id, external_object_url, calendar_ref_id, outbound_move_to, created_by)
+    VALUES ('Mover', '2035-07-12T14:00', '2035-07-12T15:00', 0, 'apple', ?, ?, ?, ?, ?)
+  `).run(uid, `${from}${uid}.ics`, calRef, to, user).lastInsertRowid);
+  const moved = seedMove('sched-move');
+  const gone = seedMove('sched-gone');
+  t.after(() => {
+    db.prepare("DELETE FROM calendar_events WHERE external_source = 'apple' OR created_by = ?").run(user);
+    db.prepare("DELETE FROM calendar_pending_deletions WHERE source = 'apple'").run();
+    db.prepare("DELETE FROM external_calendars WHERE source = 'apple'").run();
+    db.prepare('DELETE FROM caldav_upload_attempts').run();
+    db.prepare('DELETE FROM users WHERE id = ?').run(user);
+  });
+  /** @param {string} uid */
+  const object = (uid) => `BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nUID:${uid}\r\nDTSTART:20350712T120000Z\r\nDTEND:20350712T130000Z\r\nSUMMARY:Mover\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n`;
+  const index = new Map(['sched-move', 'sched-gone'].map((uid) => [uid, {
+    url: `${from}${uid}.ics`, etag: '"1"', data: object(uid), calendarUrl: from,
+  }]));
+  const client = {
+    createCalendarObject: async (/** @type {any} */ { filename }) => {
+      // The user deletes the second event while its copy is on the way.
+      if (String(filename).includes('sched-gone')) {
+        // The tombstone of the delete route, for the object in the source.
+        db.prepare(`
+          INSERT INTO calendar_pending_deletions (source, calendar_external_id, event_external_id, object_url)
+          VALUES ('apple', ?, 'sched-gone', ?)
+        `).run(from, `${from}sched-gone.ics`);
+        db.prepare('DELETE FROM calendar_events WHERE id = ?').run(gone);
+      }
+      return { ok: true, status: 201 };
+    },
+    updateCalendarObject: async () => ({ ok: true, status: 204, headers: new Headers() }),
+    deleteCalendarObject: async () => ({ ok: true, status: 204 }),
+  };
+  group10Reads = 0;
+  await caldavOutbound.processPendingUpdates(db, client, 'apple', index, new Map([[to, { url: to, displayName: 'B' }]]));
+  assert.equal(group10Reads, 0, 'the moves read no connection of their own');
+  assert.equal(db.prepare('SELECT external_object_url AS u FROM calendar_events WHERE id = ?').get(moved).u,
+    `${to}sched-move.ics`, 'the move was booked at its target');
+  assert.ok(db.prepare("SELECT 1 FROM calendar_pending_deletions WHERE source = 'apple' AND calendar_external_id = ?").get(to),
+    'the copy of the deleted event is queued for removal');
+
+  const attempt = { source: 'apple', kind: 'event', rowId: 999_999, collectionUrl: to, uid: 'sched-note', objectUrl: `${to}sched-note.ics` };
+  notes.noteUploadAttempt(db, attempt);
+  group10Reads = 0;
+  assert.equal(notes.uploadAttemptsAt(db, { source: 'apple', kind: 'event', uid: 'sched-note', collectionUrl: to }).length, 1);
+  assert.equal(notes.hasUploadAttempt(db, { source: 'apple', kind: 'event', rowId: 999_999, collectionUrl: to }), true);
+  const removed = await notes.removeLeftoverUploads(db, {
+    fetchCalendarObjects: async () => [{ url: attempt.objectUrl, etag: '"1"', data: object('sched-note') }],
+    deleteCalendarObject: async () => ({ ok: true, status: 204 }),
+  }, { source: 'apple', kinds: ['event'], stateOf: () => 'leftover', label: 'sched' });
+  assert.equal(removed, 1, 'the leftover was removed');
+  assert.equal(group10Reads, 0, 'the upload notes read no connection of their own');
+});
 
 test('a CalDAV reminders sync reads the connection only at its start, never from caldav-reminders-sync.js', async (t) => {
   // The run lists the accounts, imports a parent and a child task and a

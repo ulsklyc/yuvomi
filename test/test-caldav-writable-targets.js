@@ -72,7 +72,7 @@ function reset() {
     'caldav_calendar_selection', 'caldav_todo_pending_deletions', 'tasks', 'shopping_items',
     'shopping_lists', 'caldav_reminder_selection', 'caldav_accounts',
   ]) db.prepare(`DELETE FROM ${table}`).run();
-  appleCalendar.clearCredentials();
+  appleCalendar.clearCredentials(db);
   dav.reset();
   accountId = Number(db.prepare(`
     INSERT INTO caldav_accounts (name, caldav_url, username, password) VALUES ('Fake', ?, 'u', 'p')
@@ -280,7 +280,7 @@ test('iCloud: lokale Termine gehen in den ersten beschreibbaren Terminkalender',
   dav.addCollection('a-shared', { name: 'Geteilt', privileges: RO });
   dav.addCollection('b-reminders', { name: 'Erinnerungen', components: ['VTODO'], privileges: RW });
   const home = dav.addCollection('c-home', { name: 'Zuhause', privileges: RW });
-  appleCalendar.saveCredentials(dav.url, 'u', 'p');
+  appleCalendar.saveCredentials(db, dav.url, 'u', 'p');
   const id = Number(db.prepare(`
     INSERT INTO calendar_events (title, start_datetime, end_datetime, all_day, created_by, external_source)
     VALUES ('Lokal', '2035-03-10T09:00', '2035-03-10T10:00', 0, ?, 'local')
@@ -299,7 +299,7 @@ test('iCloud: lokale Termine gehen in den ersten beschreibbaren Terminkalender',
 test('iCloud: ohne beschreibbaren Terminkalender bleibt der Termin lokal', async () => {
   reset();
   dav.addCollection('a-shared', { name: 'Geteilt', privileges: RO });
-  appleCalendar.saveCredentials(dav.url, 'u', 'p');
+  appleCalendar.saveCredentials(db, dav.url, 'u', 'p');
   const id = Number(db.prepare(`
     INSERT INTO calendar_events (title, start_datetime, end_datetime, all_day, created_by, external_source)
     VALUES ('Lokal', '2035-03-10T09:00', '2035-03-10T10:00', 0, ?, 'local')
