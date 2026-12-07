@@ -1189,6 +1189,7 @@ async function toggleDescriptionCheck(task, box) {
  *   onClose?: () => void,
  *   onStale?: () => void,
  *   composeSubtask?: boolean,
+ *   showCreator?: boolean,
  * }} options
  *
  * `pane` ist der Koerper der Detailspalte (Liste + Detail). Dort schliesst die

@@ -4573,7 +4573,9 @@ function filterSheetGroups() {
     f.category.forEach((v) => parts.push(catLabel(v)));
     parts.push(...f.tags);
     if (f.creator) {
-      const u = state.users.find((user) => user.id === f.creator);
+      const u = /** @type {{id: number, display_name: string}|undefined} */ (
+        state.users.find((/** @type {{id: number, display_name: string}} */ user) => user.id === f.creator)
+      );
       if (u) parts.push(u.display_name);
     }
     return parts.length ? { set: f, label: parts.join(' · ') } : null;
