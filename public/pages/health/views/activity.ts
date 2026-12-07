@@ -15,6 +15,7 @@ import { activityType, weekSummary, activityTotals, stepActivityAnchor } from '/
 import { emptyHintHTML, cardEmptyRowHtml } from '/utils/empty-state.js';
 import { periodStepperHtml } from '/utils/period-stepper.js';
 import { healthState } from '../state.ts';
+import type { ActivityRow } from '../types.ts';
 import { areaEmptyHtml, areaLoadingMarkup, mountAreaLoadError } from '../common.ts';
 import { fmtNum } from '../format.ts';
 import { isPhone } from '../charts.ts';
@@ -33,9 +34,9 @@ import { adoptSessionPerson, loadHealthMembers } from './vitals.ts';
 const ACTIVITY_WEEKDAY_KEYS = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
 const ACTIVITY_WEEKDAY_LABEL_KEYS = ACTIVITY_WEEKDAY_KEYS.map((k) => `health.activity.weekday.${k}`);
 
-export function maybeMountActivity(activeRoute) {
+export function maybeMountActivity(activeRoute: string) {
   if (activeRoute !== '/health/activity') return;
-  const root = healthState._container?.querySelector('[data-activity-root]');
+  const root = healthState._container?.querySelector<HTMLElement>('[data-activity-root]');
   if (!root) return;
   adoptSessionPerson(activity);
   if (activity.root === root && activity.loaded) return;
@@ -44,8 +45,8 @@ export function maybeMountActivity(activeRoute) {
 }
 
 async function mountActivity() {
-  activity.root.replaceChildren();
-  activity.root.insertAdjacentHTML('beforeend',
+  activity.root!.replaceChildren();
+  activity.root!.insertAdjacentHTML('beforeend',
     areaLoadingMarkup('activity', 'chart'));
 
   try {
@@ -89,12 +90,12 @@ export async function reloadActivity() {
   renderActivityShell();
 }
 
-function stepActivityWeek(dir) {
+function stepActivityWeek(dir: number) {
   activity.anchor = stepActivityAnchor(activity.anchor, dir);
 }
 
 // Einheiten der gewählten Woche, absteigend chronologisch (neueste zuerst).
-function activityWeekRows(range) {
+function activityWeekRows(range: { from: string; to: string }) {
   return activity.rows
     .filter((r) => {
       const dk = String(r.performed_at).slice(0, 10);
@@ -125,7 +126,7 @@ export function renderActivityShell() {
       ${personSwitcherMarkup(activity.members, activity.personId, activity.meId,
         { menuId: 'health-person-menu-activity', label: t('health.activity.personsLabel') })}
       ${readOnlyBannerMarkup(activity.members, activity.personId, canEditFor(activity.personId, activity.meId), activity.meId)}
-      ${areaEmptyHtml('/health/activity', { action: canAdd ? { id: 'activity-add', label: t('health.activity.add') } : null })}`);
+      ${areaEmptyHtml('/health/activity', { action: (canAdd ? { id: 'activity-add', label: t('health.activity.add') } : null) as unknown as null })}`);
     if (window.lucide) window.lucide.createIcons({ el: activity.root });
     wireActivity();
     refreshHealthFab();
@@ -164,7 +165,7 @@ export function renderActivityShell() {
   refreshHealthFab();
 }
 
-function activityStatsMarkup(totals) {
+function activityStatsMarkup(totals: ReturnType<typeof activityTotals>) {
   const cards = [
     { icon: 'list', labelKey: 'health.activity.totals.count', value: fmtNum(totals.count) },
     { icon: 'clock', labelKey: 'health.activity.totals.duration', value: t('health.activity.unit.min', { value: fmtNum(totals.durationMin) }) },
@@ -182,7 +183,7 @@ function activityStatsMarkup(totals) {
 }
 
 // Nativer SVG-Balken-Chart: Gesamt-Dauer (Min) je Wochentag Mo–So.
-export function activityChartMarkup(summary) {
+export function activityChartMarkup(summary: ReturnType<typeof weekSummary>) {
   const buckets = summary.buckets;
   const peak = Math.max(...buckets.map((b) => b.durationMin), 0);
   if (peak <= 0) {
@@ -198,7 +199,7 @@ export function activityChartMarkup(summary) {
   // bei rund 170px, die Wochentage frei unter der Grundlinie.
   const geo = activityChartGeometry();
   const { W, H } = geo;
-  const { left, right, top, bottom } = chartScales(geo);
+  const { left, right, top, bottom } = chartScales(geo as typeof CHART);
   const n = buckets.length;
   const chartH = bottom - top;
   const slot = (right - left) / n;
@@ -236,7 +237,7 @@ export function activityChartMarkup(summary) {
   // Kacheln und Balken.
   const grid = chartGridMarkup(0, max, (val, whole) => (Math.abs(val - max) < 1e-9
     ? t('health.activity.unit.min', { value: fmtNum(whole ? Math.round(val) : val) })
-    : fmtNum(whole ? Math.round(val) : val)), geo, steps);
+    : fmtNum(whole ? Math.round(val) : val)), geo as typeof CHART, steps);
 
   const tableRows = buckets.map((b, i) => [
     t(ACTIVITY_WEEKDAY_LABEL_KEYS[b.weekday ?? i]),
@@ -273,13 +274,13 @@ function activityChartGeometry() {
  * flacher Bogen statt einer Kappe, die ueber den Wert hinausragte). Ein
  * `<rect rx>` rundete auch die Fuesse - der Balken schwebte ueber der Achse.
  */
-export function activityBarPath(x, y, width, bottom) {
+export function activityBarPath(x: number, y: number, width: number, bottom: number) {
   const r = Math.min(width / 2, bottom - y);
-  const f = (v) => v.toFixed(1);
+  const f = (v: number) => v.toFixed(1);
   return `M${f(x)},${f(bottom)} V${f(y + r)} A${f(width / 2)},${f(r)} 0 0 1 ${f(x + width)},${f(y + r)} V${f(bottom)} Z`;
 }
 
-function activityLogMarkup(rows) {
+function activityLogMarkup(rows: ActivityRow[]) {
   if (!rows.length) {
     return emptyHintHTML(t('health.activity.noEntries'));
   }
@@ -289,7 +290,7 @@ function activityLogMarkup(rows) {
     <ul class="health-activity-list">${rows.map((r) => activityRowMarkup(r, own)).join('')}</ul>`;
 }
 
-export function activityRowMarkup(row, own) {
+export function activityRowMarkup(row: ActivityRow, own: boolean) {
   const preset = activityType(row.type);
   const icon = preset ? preset.icon : 'activity';
   const typeLabel = preset ? t(preset.labelKey) : row.type;
@@ -334,10 +335,10 @@ export function activityRowMarkup(row, own) {
 
 function wireActivity() {
   wireTablistKeys(activity.root);
-  installPopoverMenus(activity.root);
+  installPopoverMenus(activity.root!);
   wirePersonSwitcher(activity, switchActivityPerson);
 
-  activity.root.querySelectorAll('[data-step]').forEach((btn) =>
+  activity.root!.querySelectorAll<HTMLElement>('[data-step]').forEach((btn) =>
     btn.addEventListener('click', () => {
       stepActivityWeek(Number(btn.dataset.step));
       renderActivityShell();
@@ -346,9 +347,9 @@ function wireActivity() {
   // Der Riegel vor der einen schreibenden Verdrahtung dieses Tabs (#1265).
   if (readOnly()) return;
 
-  activity.root.querySelectorAll('[data-action="activity-add"]').forEach((btn) =>
+  activity.root!.querySelectorAll('[data-action="activity-add"]').forEach((btn) =>
     btn.addEventListener('click', () => openActivityModal(null)));
-  activity.root.querySelectorAll('[data-activity-edit]').forEach((btn) =>
+  activity.root!.querySelectorAll<HTMLElement>('[data-activity-edit]').forEach((btn) =>
     btn.addEventListener('click', () => {
       const id = Number(btn.dataset.activityEdit);
       const row = activity.rows.find((r) => r.id === id);

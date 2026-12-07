@@ -11,6 +11,16 @@ import { installPopoverMenus } from '/utils/popover-menu.js';
 import { personSwitcherMarkup } from '/utils/health-person-switcher.js';
 import { NUTRIENTS, nutrientProgress } from '/utils/health-nutrition.js';
 import { healthState } from '../state.ts';
+import type { NutritionEntryRow } from '../types.ts';
+
+/** Eine Eintragszeile, wie die Zeilenliste ihre Naehrwert-Spalten liest (NUTRIENTS keyed). */
+type NutritionEntryFields = NutritionEntryRow & Record<string, unknown>;
+
+/** Die Tagesbilanz, wie /health/nutrition/summary sie liefert (totals + target je Naehrstoff). */
+type NutritionSummary = {
+  totals?: Record<string, number | null>;
+  target?: Record<string, number | null> | null;
+};
 import { areaEmptyHtml, areaLoadingMarkup, mountAreaLoadError } from '../common.ts';
 import { fmtNum } from '../format.ts';
 import { canEditFor, readOnly } from '../access.ts';
@@ -21,9 +31,9 @@ import { openNutritionModal, openNutritionTargetModal } from '../dialogs/nutriti
 import { refreshHealthFab } from '../fab.ts';
 import { adoptSessionPerson, loadHealthMembers } from './vitals.ts';
 
-export function maybeMountNutrition(activeRoute) {
+export function maybeMountNutrition(activeRoute: string) {
   if (activeRoute !== '/health/nutrition') return;
-  const root = healthState._container?.querySelector('[data-nutrition-root]');
+  const root = healthState._container?.querySelector<HTMLElement>('[data-nutrition-root]');
   if (!root) return;
   adoptSessionPerson(nutrition);
   if (nutrition.root === root && nutrition.loaded) return;
@@ -32,8 +42,8 @@ export function maybeMountNutrition(activeRoute) {
 }
 
 async function mountNutrition() {
-  nutrition.root.replaceChildren();
-  nutrition.root.insertAdjacentHTML('beforeend',
+  nutrition.root!.replaceChildren();
+  nutrition.root!.insertAdjacentHTML('beforeend',
     areaLoadingMarkup('nutrition', 'chart'));
 
   try {
@@ -110,10 +120,10 @@ export function renderNutritionShell() {
     ${entries.length || nutrition.summary?.target ? nutritionTodaySectionMarkup(own) : ''}
     ${entries.length
       ? `<h3 class="health-nutrition__entries-title u-section-title">${esc(t('health.nutrition.entriesTitle'))}</h3>
-      <ul class="health-nutrition-row-list">${entries.map((row) => nutritionRowMarkup(row, own)).join('')}</ul>`
+      <ul class="health-nutrition-row-list">${entries.map((row) => nutritionRowMarkup(row as NutritionEntryFields, own)).join('')}</ul>`
       // DER LEERZUSTAND DER BEREICHE (R22, D12) mit der Anlege-Aktion.
       : areaEmptyHtml('/health/nutrition', {
-        action: own && !readOnly() ? { id: 'nutrition-add-first', label: t('health.nutrition.add') } : null,
+        action: (own && !readOnly() ? { id: 'nutrition-add-first', label: t('health.nutrition.add') } : null) as unknown as null,
       })}
   `);
   if (window.lucide) window.lucide.createIcons({ el: nutrition.root });
@@ -123,8 +133,8 @@ export function renderNutritionShell() {
 }
 
 /** "Heute" - die Summen gegen das Ziel. Der Kern dieses Tabs. */
-function nutritionTodaySectionMarkup(own) {
-  const summary = nutrition.summary;
+function nutritionTodaySectionMarkup(own: boolean) {
+  const summary = nutrition.summary as NutritionSummary | null;
   if (!summary) return '';
   const target = summary.target;
 
@@ -156,7 +166,7 @@ function nutritionTodaySectionMarkup(own) {
     </section>`;
 }
 
-export function nutritionProgressRowMarkup(nutrient, summary) {
+export function nutritionProgressRowMarkup(nutrient: (typeof NUTRIENTS)[number], summary: NutritionSummary) {
   const value = Number(summary.totals?.[nutrient.key] ?? 0);
   const goal = summary.target?.[nutrient.key] ?? null;
   const progress = nutrientProgress(value, goal);
@@ -184,7 +194,7 @@ export function nutritionProgressRowMarkup(nutrient, summary) {
     </li>`;
 }
 
-export function nutritionRowMarkup(row, own) {
+export function nutritionRowMarkup(row: NutritionEntryFields, own: boolean) {
   const meta = [];
   if (row.meal_type) meta.push(t(`health.nutrition.meal.${row.meal_type}`));
   for (const n of NUTRIENTS) {
@@ -223,7 +233,7 @@ export function nutritionRowMarkup(row, own) {
  * beim Formatieren je nach Reisetaetigkeit einen anderen Tag als den, an dem
  * jemand gegessen hat.
  */
-function nutritionWhenText(consumedAt) {
+function nutritionWhenText(consumedAt: string) {
   const raw = String(consumedAt || '');
   const day = raw.slice(0, 10);
   const time = raw.slice(11, 16);
@@ -231,18 +241,18 @@ function nutritionWhenText(consumedAt) {
 }
 
 function wireNutrition() {
-  installPopoverMenus(nutrition.root);
+  installPopoverMenus(nutrition.root!);
   wirePersonSwitcher(nutrition, switchNutritionPerson);
 
   // Der Riegel vor den schreibenden Verdrahtungen dieses Tabs (#1265).
   if (readOnly()) return;
 
-  nutrition.root.querySelector('[data-nutrition-target]')?.addEventListener('click', () => openNutritionTargetModal());
+  nutrition.root!.querySelector('[data-nutrition-target]')?.addEventListener('click', () => openNutritionTargetModal());
 
-  nutrition.root.querySelectorAll('[data-nutrition-edit]').forEach((btn) =>
+  nutrition.root!.querySelectorAll<HTMLElement>('[data-nutrition-edit]').forEach((btn) =>
     btn.addEventListener('click', () => {
       const id = Number(btn.dataset.nutritionEdit);
       const row = nutrition.entries.find((r) => r.id === id);
-      if (row) openNutritionModal(row);
+      if (row) openNutritionModal(row as NutritionEntryFields);
     }));
 }

@@ -36,12 +36,12 @@ export const activity: ActivityState = {
  * verliert ihn nicht, die Liste zeigt ihn wie geschrieben. */
 const INTENSITY_LEVELS = ['low', 'moderate', 'high'];
 
-export function intensityLabel(value) {
+export function intensityLabel(value: string | null) {
   const key = String(value ?? '').trim().toLowerCase();
   return INTENSITY_LEVELS.includes(key) ? t(`health.activity.intensity.${key}`) : String(value ?? '');
 }
 
-export function intensityOptionsHtml(current) {
+export function intensityOptionsHtml(current: string | null | undefined) {
   const raw = String(current ?? '').trim();
   const known = INTENSITY_LEVELS.includes(raw.toLowerCase()) ? raw.toLowerCase() : '';
   const legacy = raw && !known ? `<option value="${esc(raw)}" selected>${esc(raw)}</option>` : '';
@@ -54,7 +54,7 @@ export function intensityOptionsHtml(current) {
 // Erfassungs-Modal (Anlegen/Bearbeiten inkl. Löschen)
 // --------------------------------------------------------
 
-export function activityTypeSelectMarkup(current) {
+export function activityTypeSelectMarkup(current: string | null) {
   // Preset-Wert oder „custom" (Freitext); ein unbekannter gespeicherter type
   // (z. B. früher als Freitext angelegt) wählt automatisch die Freitext-Option.
   const isPreset = ACTIVITY_TYPES.some((a) => a.value === current);

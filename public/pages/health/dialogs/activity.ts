@@ -17,15 +17,36 @@ import { defaultVisibility, ownerField, readOnly } from '../access.ts';
 import { activity, activityTypeSelectMarkup, intensityOptionsHtml } from '../views/activity-model.ts';
 import { deleteRowWithUndo } from '../undo-delete.ts';
 import { reportError } from '../reload.ts';
+import type { ActivityRow } from '../types.ts';
 
-export function openActivityModal(row, opts = {}) {
+/** Was der Dialog von aussen bekommt: der Rueckweg nach dem Speichern. */
+interface OpenActivityOptions {
+  onSaved?: (() => void | Promise<void>) | null;
+}
+
+/** Der abzusendende Datensatz eines Trainings. */
+interface ActivityBody {
+  type: string;
+  performed_at: string;
+  visibility: string;
+  duration_min?: number;
+  distance_km?: number;
+  calories?: number;
+  intensity?: string;
+  note?: string;
+}
+
+/** Eine Zahlenfeld-Zeile des Dialogs: [id, i18n-Key, Bestand, Attribute]. */
+type ActivityNumField = [string, string, number | null | undefined, Record<string, string>];
+
+export function openActivityModal(row: ActivityRow | null, opts: OpenActivityOptions = {}) {
   if (readOnly()) return;  // #1265, dritte Linie: auch ein Aufruf ohne Knopf endet hier
   const isEdit = Boolean(row && row.id);
-  const val = (v) => (v == null ? '' : String(v));
+  const val = (v: unknown) => (v == null ? '' : String(v));
   const isPreset = row && ACTIVITY_TYPES.some((a) => a.value === row.type);
-  const customValue = isEdit && !isPreset ? val(row.type) : '';
-  const dateValue = isEdit && row.performed_at
-    ? String(row.performed_at).slice(0, 16)
+  const customValue = isEdit && !isPreset ? val(row!.type) : '';
+  const dateValue = isEdit && row!.performed_at
+    ? String(row!.performed_at).slice(0, 16)
     : nowDateTimeValue(new Date());
 
   openModal({
@@ -47,7 +68,7 @@ export function openActivityModal(row, opts = {}) {
             label: t('health.activity.field.type'),
             labelFor: 'activity-type', labelExtra: REQUIRED_MARK,
             field: true,
-            control: `<select class="form-input" id="activity-type" required>${activityTypeSelectMarkup(isEdit ? row.type : null)}</select>`,
+            control: `<select class="form-input" id="activity-type" required>${activityTypeSelectMarkup(isEdit ? row!.type : null)}</select>`,
           }),
           formRowHtml({
             label: t('health.activity.field.customType'),
@@ -64,11 +85,11 @@ export function openActivityModal(row, opts = {}) {
             control: `<yuvomi-datepicker id="activity-performed-at" type="datetime" value="${esc(dateValue)}"></yuvomi-datepicker>`,
           }),
         ])}
-        ${formRowsHtml([
+        ${formRowsHtml(([
           ['activity-duration', 'health.activity.field.duration', row?.duration_min, { inputmode: 'numeric', step: '1' }],
           ['activity-distance', 'health.activity.field.distance', row?.distance_km, { inputmode: 'decimal', step: 'any' }],
           ['activity-calories', 'health.activity.field.calories', row?.calories, { inputmode: 'numeric', step: '1' }],
-        ].map(([id, key, value, attrs]) => formRowHtml({
+        ] as ActivityNumField[]).map(([id, key, value, attrs]) => formRowHtml({
           label: t(key),
           labelFor: id,
           field: true,
@@ -101,10 +122,10 @@ export function openActivityModal(row, opts = {}) {
           <button type="submit" class="btn btn--primary">${esc(isEdit ? t('common.save') : t('common.add'))}</button>
         </div>
       </form>`,
-    onSave(panel) {
-      const typeSelect = panel.querySelector('#activity-type');
-      const customField = panel.querySelector('#activity-custom-field');
-      const customInput = panel.querySelector('#activity-custom');
+    onSave(panel: HTMLElement) {
+      const typeSelect = panel.querySelector<HTMLSelectElement>('#activity-type')!;
+      const customField = panel.querySelector<HTMLElement>('#activity-custom-field')!;
+      const customInput = panel.querySelector<HTMLElement>('#activity-custom')!;
 
       const syncCustom = () => {
         const show = typeSelect.value === '__custom__';
@@ -116,19 +137,19 @@ export function openActivityModal(row, opts = {}) {
       panel.querySelector('[data-action="cancel"]')?.addEventListener('click', () => closeModal({ force: true }));
       panel.querySelector('[data-action="activity-delete"]')?.addEventListener('click', () => deleteActivity(row));
 
-      panel.querySelector('#activity-form').addEventListener('submit', async (e) => {
+      panel.querySelector<HTMLFormElement>('#activity-form')!.addEventListener('submit', async (e: SubmitEvent) => {
         e.preventDefault();
-        const submitBtn = panel.querySelector('[type="submit"]');
+        const submitBtn = panel.querySelector<HTMLButtonElement>('[type="submit"]')!;
         // KEINE BROWSER-BLASEN (Critique R21, a5): das Formular traegt
         // `novalidate`, die Regeln des Markups (required, min, step, Zahl)
         // melden sich am Feld - in der Stimme der App (constraintErrors).
         // Dazu, was das Markup nicht weiss: Zeitpunkt und die eigene Art.
-        const customType = panel.querySelector('#activity-custom');
+        const customType = panel.querySelector<HTMLInputElement>('#activity-custom');
         if (reportFieldErrors([
-          ...constraintErrors(e.currentTarget),
-          !panel.querySelector('#activity-performed-at')?.value
+          ...constraintErrors(e.currentTarget as HTMLFormElement),
+          !panel.querySelector<HTMLInputElement>('#activity-performed-at')?.value
             && [panel.querySelector('#activity-performed-at'), t('common.required')],
-          panel.querySelector('#activity-type')?.value === '__custom__' && !customType?.value.trim()
+          panel.querySelector<HTMLSelectElement>('#activity-type')?.value === '__custom__' && !customType?.value.trim()
             && [customType, t('common.required')],
         ])) return;
         const body = collectActivityBody(panel);
@@ -140,7 +161,7 @@ export function openActivityModal(row, opts = {}) {
         submitBtn.disabled = true;
         try {
           if (isEdit) {
-            await api.patch(`/health/activities/${row.id}`, body);
+            await api.patch(`/health/activities/${row!.id}`, body);
           } else {
             await api.post('/health/activities', { ...body, ...ownerField(activity.personId, activity.meId) });
             activity.anchor = zonedDateKey(body.performed_at);
@@ -160,19 +181,19 @@ export function openActivityModal(row, opts = {}) {
   });
 }
 
-function collectActivityBody(panel) {
-  const typeSelect = panel.querySelector('#activity-type');
-  const performedAt = panel.querySelector('#activity-performed-at')?.value;
+function collectActivityBody(panel: HTMLElement) {
+  const typeSelect = panel.querySelector<HTMLSelectElement>('#activity-type');
+  const performedAt = panel.querySelector<HTMLInputElement>('#activity-performed-at')?.value;
   if (!performedAt) return null;
 
   let type = typeSelect?.value;
   if (type === '__custom__') {
-    type = panel.querySelector('#activity-custom')?.value.trim();
+    type = panel.querySelector<HTMLInputElement>('#activity-custom')?.value.trim();
   }
   if (!type) return null;
 
-  const numField = (sel) => {
-    const raw = panel.querySelector(sel)?.value.trim();
+  const numField = (sel: string) => {
+    const raw = panel.querySelector<HTMLInputElement>(sel)?.value.trim();
     if (raw === '' || raw == null) return undefined;
     const n = Number(raw);
     return Number.isFinite(n) ? n : NaN;
@@ -182,11 +203,11 @@ function collectActivityBody(panel) {
   const calories = numField('#activity-calories');
   if ([duration, distance, calories].some((n) => Number.isNaN(n))) return null;
 
-  const strField = (sel) => panel.querySelector(sel)?.value.trim() || undefined;
-  const body = {
+  const strField = (sel: string) => panel.querySelector<HTMLInputElement>(sel)?.value.trim() || undefined;
+  const body: ActivityBody = {
     type,
     performed_at: performedAt,
-    visibility: panel.querySelector('#activity-visibility')?.value || 'private',
+    visibility: panel.querySelector<HTMLSelectElement>('#activity-visibility')?.value || 'private',
   };
   if (duration !== undefined) body.duration_min = duration;
   if (distance !== undefined) body.distance_km = distance;
@@ -198,11 +219,11 @@ function collectActivityBody(panel) {
   return body;
 }
 
-export function deleteActivity(row) {
+export function deleteActivity(row: ActivityRow | null) {
   if (!row?.id) return;
   closeModal({ force: true, context: captureModalContext() });
   deleteRowWithUndo({
     area: 'activity', id: row.id, path: `/health/activities/${row.id}`,
-    message: t('health.activity.deleted'), reload: healthHooks.reloadActivity, errorKey: 'health.activity.deleteError',
+    message: t('health.activity.deleted'), reload: healthHooks.reloadActivity!, errorKey: 'health.activity.deleteError',
   });
 }

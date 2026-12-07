@@ -11,6 +11,15 @@ import { DATE_STATUS_ALERT_DAYS } from '/utils/date-status.js';
 import { installPopoverMenus } from '/utils/popover-menu.js';
 import { personSwitcherMarkup } from '/utils/health-person-switcher.js';
 import { healthState } from '../state.ts';
+import type { PreventionRecordRow } from '../types.ts';
+
+/** Eine Zeile der Faellig-Liste (GET /health/prevention/due, server/services/prevention-due.js). */
+type PreventionDueRow = PreventionRecordRow & {
+  type_name: string;
+  icon: string;
+  due_on: string;
+  days_left: number;
+};
 import { areaEmptyHtml, areaLoadingMarkup, mountAreaLoadError } from '../common.ts';
 import { canEditFor, readOnly } from '../access.ts';
 import { loadPreventionTypes, prevention } from './prevention-model.ts';
@@ -20,9 +29,9 @@ import { openPreventionModal } from '../dialogs/prevention.ts';
 import { refreshHealthFab } from '../fab.ts';
 import { adoptSessionPerson, loadHealthMembers } from './vitals.ts';
 
-export function maybeMountPrevention(activeRoute) {
+export function maybeMountPrevention(activeRoute: string) {
   if (activeRoute !== '/health/prevention') return;
-  const root = healthState._container?.querySelector('[data-prevention-root]');
+  const root = healthState._container?.querySelector<HTMLElement>('[data-prevention-root]');
   if (!root) return;
   adoptSessionPerson(prevention);
   if (prevention.root === root && prevention.loaded) return;
@@ -31,8 +40,8 @@ export function maybeMountPrevention(activeRoute) {
 }
 
 async function mountPrevention() {
-  prevention.root.replaceChildren();
-  prevention.root.insertAdjacentHTML('beforeend',
+  prevention.root!.replaceChildren();
+  prevention.root!.insertAdjacentHTML('beforeend',
     areaLoadingMarkup('prevention', 'list'));
 
   try {
@@ -83,12 +92,12 @@ export async function reloadPrevention() {
 
 /** Anzeigename eines Datensatzes: der aktuelle Typname (lebt mit einer
  *  Umbenennung mit) oder, wenn der Typ geloescht wurde, die name-Momentaufnahme. */
-function preventionRecordLabel(record) {
+function preventionRecordLabel(record: PreventionRecordRow) {
   const type = prevention.types.find((t2) => t2.id === record.type_id);
   return type?.name || record.name || '';
 }
 
-function preventionTypeIcon(record) {
+function preventionTypeIcon(record: PreventionRecordRow) {
   const type = prevention.types.find((t2) => t2.id === record.type_id);
   return type?.icon || 'syringe';
 }
@@ -123,7 +132,7 @@ export function renderPreventionShell() {
       // Inhalt. Bis R22 ohne Aktion (D5, 2026-10-16), als einziger Bereich
       // neben Naehrwerten mit Glyphe; jetzt sprechen alle leeren Bereiche so.
       : areaEmptyHtml('/health/prevention', {
-        action: own && !readOnly() ? { id: 'prevention-add-first', label: t('health.prevention.add') } : null,
+        action: (own && !readOnly() ? { id: 'prevention-add-first', label: t('health.prevention.add') } : null) as unknown as null,
       })}
   `);
   if (window.lucide) window.lucide.createIcons({ el: prevention.root });
@@ -134,14 +143,14 @@ export function renderPreventionShell() {
 
 /** "Faellig/ueberfaellig"-Abschnitt - nur, wenn es etwas zu zeigen gibt. */
 function preventionDueSectionMarkup() {
-  const items = [...prevention.due].sort((a, b) => a.days_left - b.days_left);
+  const items = ([...prevention.due] as PreventionDueRow[]).sort((a, b) => a.days_left - b.days_left);
   if (!items.length) return '';
   return `
     <h3 class="health-prevention__due-title u-section-title">${esc(t('health.prevention.dueTitle'))}</h3>
     <ul class="health-prevention-due-list">${items.map(preventionDueRowMarkup).join('')}</ul>`;
 }
 
-function preventionDueRowMarkup(item) {
+function preventionDueRowMarkup(item: PreventionDueRow) {
   const overdue = item.days_left < 0;
   const soon = !overdue && item.days_left <= DATE_STATUS_ALERT_DAYS;
   const tone = overdue ? 'overdue' : soon ? 'soon' : 'ok';
@@ -161,7 +170,7 @@ function preventionDueRowMarkup(item) {
     </li>`;
 }
 
-function preventionGroupMarkup(rows, own) {
+function preventionGroupMarkup(rows: PreventionRecordRow[], own: boolean) {
   const sorted = [...rows].sort((a, b) => String(b.given_on).localeCompare(String(a.given_on)));
   const label = preventionRecordLabel(sorted[0]);
   const icon = preventionTypeIcon(sorted[0]);
@@ -175,7 +184,7 @@ function preventionGroupMarkup(rows, own) {
     </div>`;
 }
 
-export function preventionRowMarkup(row, own) {
+export function preventionRowMarkup(row: PreventionRecordRow, own: boolean) {
   const meta = [];
   if (row.dose_number != null) meta.push(t('health.prevention.field.doseShort', { value: row.dose_number }));
   if (row.provider) meta.push(row.provider);
@@ -208,13 +217,13 @@ export function preventionRowMarkup(row, own) {
 }
 
 function wirePrevention() {
-  installPopoverMenus(prevention.root);
+  installPopoverMenus(prevention.root!);
   wirePersonSwitcher(prevention, switchPreventionPerson);
 
   // Der Riegel vor der einen schreibenden Verdrahtung dieses Tabs (#1265).
   if (readOnly()) return;
 
-  prevention.root.querySelectorAll('[data-prevention-edit]').forEach((btn) =>
+  prevention.root!.querySelectorAll<HTMLElement>('[data-prevention-edit]').forEach((btn) =>
     btn.addEventListener('click', () => {
       const id = Number(btn.dataset.preventionEdit);
       const row = prevention.records.find((r) => r.id === id);
