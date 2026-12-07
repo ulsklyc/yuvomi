@@ -18,6 +18,7 @@ import assert from 'node:assert/strict';
 import { register } from 'node:module';
 import { answerConfirms, awayPage, element, hideTile, pressControl, renderOverview, tapRow, toggleFixture, walkTour, withOverview, withStage } from './overview-harness/index.js';
 import { accessibleText, h3Of, familyWidgetOf, overdueDay, fiveOverdue, ensureWindow } from './dashboard-a11y-fixtures.js';
+import { markupOf } from './lit-markup.js';
 import { DESKTOP, PHONE, at, elementOf, sheet } from './css-cascade.js'; const css = sheet('dashboard.css');
 
 register('./test-browser-loader.mjs', import.meta.url);
@@ -102,7 +103,7 @@ test('jedes Widget-Siegel nennt einen Modulton, den tokens.css kennt (R18)', asy
       let html = '';
       // Eine Kachel, deren Ausschnitt in der Antwort fehlt, wirft - dafuer
       // steht die Fehlerkachel darunter.
-      try { html = renderers[id]?.('1x1') ?? ''; } catch { html = ''; }
+      try { html = markupOf(renderers[id]?.('1x1') ?? ''); } catch { html = ''; }
       const drawn = slugsOf(html);
       if (drawn.length) sealed.push(id);
       for (const slug of [...drawn, ...slugsOf(__test.renderWidgetError(id))]) {
@@ -124,7 +125,7 @@ test('jedes Widget-Siegel nennt einen Modulton, den tokens.css kennt (R18)', asy
 });
 
 test('das Raster hat eine eigene h2 - die Widgets haengen nicht unter „Heute wichtig"', () => {
-  const html = renderDashboardLayout([{ id: 'clock', visible: true, size: '1x1' }], {}, null, 'EUR');
+  const html = markupOf(renderDashboardLayout([{ id: 'clock', visible: true, size: '1x1' }], {}, null, 'EUR'));
   const gridAt = html.indexOf('dashboard__grid');
   assert.ok(gridAt > 0, 'Reichweite: das Raster wurde gerendert');
   const before = html.slice(0, gridAt);
@@ -142,10 +143,10 @@ test('die Bearbeiten-Leiste jeder Kachel nennt die Kachel', () => {
   // dieselben Groessenknoepfe - die Leiste steht VOR der Ueberschrift der
   // Kachel, also fehlte beim Betreten jeder Hinweis, WELCHE man gerade anfasst.
   ensureWindow();
-  const html = renderDashboardLayout([
+  const html = markupOf(renderDashboardLayout([
     { id: 'clock', visible: true, size: '1x1' },
     { id: 'weather', visible: true, size: '2x1' },
-  ], {}, null, 'EUR', { editing: true });
+  ], {}, null, 'EUR', { editing: true }));
   const bars = [...html.matchAll(/<div class="widget-edit-controls"([^>]*)>/g)].map((m) => m[1]);
   assert.equal(bars.length, 1, 'Reichweite: eine Leiste je gerenderter Kachel (Wetter ohne Daten faellt weg)');
   for (const attrs of bars) {
@@ -185,16 +186,16 @@ test('„Verwalten" am Familie-Widget fuehrt an das Familienblatt - und nur, wer
     const cfg = [{ id: 'family', visible: true, size: '1x2' }];
     // Die Wurzel stellt das zuletzt besuchte Blatt her (pages/settings.js):
     // ein Link dorthin landet irgendwo. Ohne Ziel gibt es keinen Link.
-    const bare = familyWidgetOf(renderDashboardLayout(cfg, { users: /** @type {OverviewMember[]} */ (/** @type {Partial<OverviewMember>[]} */ (users)) }, null, 'EUR'));
+    const bare = familyWidgetOf(markupOf(renderDashboardLayout(cfg, { users: /** @type {OverviewMember[]} */ (/** @type {Partial<OverviewMember>[]} */ (users)) }, null, 'EUR')));
     assert.doesNotMatch(bare, /href="\/settings"/, 'nie die Einstellungs-Wurzel');
 
-    const admin = familyWidgetOf(renderDashboardLayout(cfg, { users: /** @type {OverviewMember[]} */ (/** @type {Partial<OverviewMember>[]} */ (users)) }, null, 'EUR',
-      { familyManage: familyManageHref({ role: 'admin' }) }));
+    const admin = familyWidgetOf(markupOf(renderDashboardLayout(cfg, { users: /** @type {OverviewMember[]} */ (/** @type {Partial<OverviewMember>[]} */ (users)) }, null, 'EUR',
+      { familyManage: familyManageHref({ role: 'admin' }) })));
     assert.match(admin, /<a href="\/settings\/admin\/family"[^>]*class="widget__link"/, 'Admin: fest ans Familienblatt');
 
     assert.equal(familyManageHref({ role: 'member' }), null, 'Mitglied darf das Blatt nicht oeffnen');
-    const member = familyWidgetOf(renderDashboardLayout(cfg, { users: /** @type {OverviewMember[]} */ (/** @type {Partial<OverviewMember>[]} */ (users)) }, null, 'EUR',
-      { familyManage: familyManageHref({ role: 'member' }) }));
+    const member = familyWidgetOf(markupOf(renderDashboardLayout(cfg, { users: /** @type {OverviewMember[]} */ (/** @type {Partial<OverviewMember>[]} */ (users)) }, null, 'EUR',
+      { familyManage: familyManageHref({ role: 'member' }) })));
     assert.doesNotMatch(member, /widget__link/, 'Mitglied: kein Link, der auf das eigene Konto umleitet');
 
   }
@@ -489,7 +490,7 @@ test('R9 M7: einspaltig bietet die Kachel EIN Groessen-Menue mit nur den wirksam
   });
 
   ensureWindow();
-  const layout = renderDashboardLayout([{ id: 'tasks', visible: true, size: '2x1' }], {}, null, 'EUR', { editing: true });
+  const layout = markupOf(renderDashboardLayout([{ id: 'tasks', visible: true, size: '2x1' }], {}, null, 'EUR', { editing: true }));
   const oneCol = at(DESKTOP, { width: 767 });
   assert.equal(css.value(elementOf(layout, '.widget-edit-controls__size'), 'display', { env: oneCol }), 'none', 'einspaltig keine vier Knoepfe');
   assert.equal(css.value(elementOf(layout, '.widget-edit-controls__size-menu'), 'display', { env: oneCol }), 'inline-flex', 'einspaltig das Menue');
@@ -837,7 +838,7 @@ test('R14 P2: Anpassen mobil ist eine kompakte Liste - Name, Griff, Auge - und d
     { id: 'clock', visible: false, size: '1x1' },
   ];
   ensureWindow();
-  const html = renderDashboardLayout(cfg, {}, null, 'EUR', { editing: true });
+  const html = markupOf(renderDashboardLayout(cfg, {}, null, 'EUR', { editing: true }));
   assert.match(html, /class="widget-edit-controls__caption"[^>]*>[^<]*\S/, 'jede Leiste traegt den Namen ihrer Kachel');
   const tray = html.indexOf('class="widget-restore"');
   const grid = html.indexOf('id="dashboard-widget-grid"');
@@ -860,8 +861,8 @@ test('R14 P2: Telefon-Anpassen blendet Groesse und Optionen aus - sie werden dor
     { id: 'budget', visible: true, size: '1x1' },
   ];
   ensureWindow();
-  const desktop = renderDashboardLayout(cfg, {}, null, 'EUR', { editing: true, phoneCustomize: false });
-  const phone   = renderDashboardLayout(cfg, {}, null, 'EUR', { editing: true, phoneCustomize: true });
+  const desktop = markupOf(renderDashboardLayout(cfg, {}, null, 'EUR', { editing: true, phoneCustomize: false }));
+  const phone   = markupOf(renderDashboardLayout(cfg, {}, null, 'EUR', { editing: true, phoneCustomize: true }));
 
   assert.match(desktop, /widget-edit-controls__size/, 'Desktop: Groessen-Auswahl ist da');
   assert.doesNotMatch(phone, /widget-edit-controls__size/, 'Telefon: Groessen-Auswahl fehlt');
@@ -936,7 +937,7 @@ test('Dashboard: ein Wort fuer den Kopf-Link, Onboarding-Karte als schwebende Ta
   const cfg = [{ id: 'family', visible: true, size: '1x2' }, { id: 'notes', visible: true, size: '1x1' }];
   const renderers = __test.dashboardTileRenderers(cfg, /** @type {DashboardData} */ (/** @type {unknown} */ ({ users: [{ id: 1, display_name: 'Alex', role: 'admin' }] })), null, 'EUR', { familyManage: __test.familyManageHref({ role: 'admin' }) });
   const linkWord = (html) => /class="widget__link"[^>]*>\s*([^<]*?)\s*</.exec(html)?.[1];
-  const family = renderers.family('1x2');
+  const family = markupOf(renderers.family('1x2'));
   assert.ok(linkWord(renderers.notes('1x1')), 'Reichweite: die Notizen tragen ihr Link-Wort');
   assert.equal(linkWord(family), linkWord(renderers.notes('1x1')), 'die Familie nimmt das gemeinsame Link-Wort');
   assert.doesNotMatch(family, /dashboard\.manage\b/, 'kein eigenes „Verwalten"');
@@ -1139,11 +1140,11 @@ test('R22-F: ein Termin wird ueber der Uebersicht bearbeitet und geloescht, die 
 // geteilter Knopf, dessen Pfeil ein Menue mit Wort oeffnet.
 test('R22 D16: die Optionen einer ausgeblendeten Kachel stehen am Chip, in einem Menue mit Wort', async () => {
   ensureWindow();
-  const html = renderDashboardLayout([
+  const html = markupOf(renderDashboardLayout([
     { id: 'notes', visible: true, size: '1x1' },
     { id: 'tasks', visible: false, size: '1x1' },
     { id: 'clock', visible: false, size: '1x1' },
-  ], {}, null, 'EUR', { editing: true });
+  ], {}, null, 'EUR', { editing: true }));
   const tray = html.slice(html.indexOf('class="widget-restore"'), html.indexOf('id="dashboard-widget-grid"'));
   assert.ok(tray.length > 0, 'Reichweite: die Ablage steht da');
   assert.doesNotMatch(tray, /widget-restore-chip__options/, 'kein freier Regler-Kreis mehr');

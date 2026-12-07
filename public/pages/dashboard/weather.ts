@@ -5,6 +5,7 @@ import { nearestPreset } from '/utils/dashboard-widgets.js';
 import { showToast } from '/utils/toast-show.js';
 import { TILE_PARTS, emptySpanAttrs, tileSpanAttrs } from './tile-grid.ts';
 import { widgetEmptyHtml, widgetHeader } from './tile-parts.ts';
+import { draw } from './markup.ts';
 
 /** Temperature units the provider answers in. */
 export type WeatherUnits = 'metric' | 'imperial' | 'standard';
@@ -419,7 +420,7 @@ export function wireWeatherRefresh(container: ParentNode, onUpdated: ((weather: 
         const wrapper = wWidget.closest('.widget-wrapper');
         if (wrapper) {
           wrapper.querySelector('.widget')?.remove();
-          wrapper.insertAdjacentHTML('beforeend', renderWeatherWidget(res.data));
+          draw(wrapper, renderWeatherWidget(res.data), 'beforeend');
         }
         const newWidget = container.querySelector('#weather-widget');
         if (newWidget && window.lucide) window.lucide.createIcons({ el: newWidget });

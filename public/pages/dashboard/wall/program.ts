@@ -11,6 +11,7 @@ import { buildTodayCockpitModel, wallTimelineOptions } from '../today/cockpit-mo
 import { programRowGlyph, rowPeopleIds } from '../today/program.ts';
 import type { TodayRow } from '../today/program.ts';
 import type { OverviewData } from '../state.ts';
+import { draw } from '../markup.ts';
 
 /** A program row as the wall reads it: the same row the cockpit model produces (TodayRow). */
 export type WallRow = TodayRow;
@@ -386,7 +387,7 @@ export function fitWallWho(root: ParentNode | null | undefined, data: WallData |
   const place = (step: number) => {
     const section = wall.querySelector('.wall__who');
     if (!section) return false;
-    section.insertAdjacentHTML('afterend', renderWallWho(data, model, WALL_WHO_LADDER[step]));
+    draw(section, renderWallWho(data, model, WALL_WHO_LADDER[step]), 'afterend');
     section.remove();
     if (globalThis.window?.lucide) globalThis.window.lucide.createIcons({ el: wall.querySelector('.wall__who') });
     return true;
@@ -463,7 +464,7 @@ export function shedWallProgram(wall: Element, data: WallData | null | undefined
   while (rows > 2 && overflows()) {
     rows -= 1;
     const model = buildTodayCockpitModel(data, [], { cap: rows, now, groupOverdue: false, isDisplay, ...wallTimelineOptions(data, now) });
-    section!.insertAdjacentHTML('afterend', renderWallProgram(model));
+    draw(section!, renderWallProgram(model), 'afterend');
     const next: Element | null = section!.nextElementSibling;
     section!.remove();
     section = next;

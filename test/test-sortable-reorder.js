@@ -10,6 +10,7 @@ import assert from 'node:assert/strict';
 import { getSupportedLocales } from '../public/i18n.js';
 import { readFileSync, existsSync } from 'node:fs';
 import { pageSource } from './page-files.js';
+import { markupOf } from './lit-markup.js';
 
 const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8');
 
@@ -433,7 +434,7 @@ test('Uebersicht: die Kacheln ziehen ueber den Wrapper, am Griff, nicht ueber na
   const { register } = await import('node:module');
   register('./test-browser-loader.mjs', import.meta.url);
   const { __test } = await import('../public/pages/dashboard/index.ts');
-  const html = __test.renderWidgetWrapper({ id: 'notes', size: '1x1', visible: true }, '<div class="widget"></div>', { editing: true, index: 0, total: 2 });
+  const html = markupOf(__test.renderWidgetWrapper({ id: 'notes', size: '1x1', visible: true }, '<div class="widget"></div>', { editing: true, index: 0, total: 2 }));
   assert.doesNotMatch(html, /\bdraggable\b/, 'das DOM-Attribut schaltet natives Ziehen ein und nimmt SortableJS die Geste');
   const handles = html.match(/<button[^>]*data-widget-drag-handle[^>]*>/g) ?? [];
   assert.equal(handles.length, 1, 'genau ein Griff je Kachel');

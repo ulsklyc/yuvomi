@@ -630,6 +630,20 @@ export async function resolve(specifier, context, nextResolve) {
       url: `data:text/javascript,${encodeURIComponent(STUBS[specifier])}`,
     };
   }
+  // lit-html liest `document` beim Laden (test/lit-document.mjs): jedes
+  // lit-html-Modul laedt zwischen setup und restore, damit es ein Dokument sieht.
+  if ((specifier === 'lit-html' || specifier.startsWith('lit-html/')) && !context.parentURL?.startsWith('data:')) {
+    const real = await nextResolve(specifier, context);
+    const doc = new URL('./lit-document.mjs', import.meta.url).href;
+    const wrapper = [
+      `import ${JSON.stringify(`${doc}?step=setup`)};`,
+      `export * from ${JSON.stringify(real.url)};`,
+      `import ${JSON.stringify(`${doc}?step=restore`)};`,
+      // test/lit-markup.js zeichnet mit genau diesem render() (ohne eigenen Import vor dem Loader).
+      ...(specifier === 'lit-html' ? [`import { render as litRender } from ${JSON.stringify(real.url)};`, `globalThis[Symbol.for('yuvomi.test.litRender')] = litRender;`] : []),
+    ].join('\n');
+    return { shortCircuit: true, url: `data:text/javascript,${encodeURIComponent(wrapper)}` };
+  }
   // Browser-absolute paths (/foo.js, /utils/bar.js) → public/foo.js, public/utils/bar.js
   // Loader liegt in test/, daher eine Ebene hoch ins Projekt-Root.
   if (specifier.startsWith('/') && !specifier.startsWith('//')) {

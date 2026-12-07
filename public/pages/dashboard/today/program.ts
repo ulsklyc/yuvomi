@@ -13,6 +13,8 @@ import { overviewState } from '../state.ts';
 import type { MealType, OverviewData, OverviewEvent, OverviewMeal, OverviewMember, OverviewTask } from '../state.ts';
 import { onPhoneStage } from '../tile-grid.ts';
 import { mealCookPerson } from '../tiles/meals.ts';
+import { draw } from '../markup.ts';
+import type { Markup } from '../markup.ts';
 
 /**
  * One row of the today sheet: an event, a task, a meal, a shift, the shopping line, the
@@ -562,8 +564,9 @@ export function createPendingIcons(root: Element | null | undefined) {
 }
 
 /** Tauscht das Heute-Blatt gegen eine neu gezeichnete Fassung (gleicher Platz). */
-export function replaceProgramSheet(shell: HTMLElement, html: string) {
-  shell.querySelector('.today-cockpit')?.insertAdjacentHTML('afterend', html);
+export function replaceProgramSheet(shell: HTMLElement, sheet: Markup) {
+  const old = shell.querySelector('.today-cockpit');
+  if (old) draw(old, sheet, 'afterend');
   shell.querySelector('.today-cockpit')?.remove();
 }
 

@@ -32,6 +32,7 @@ import { randomUUID } from 'node:crypto';
 import http from 'node:http';
 import { register } from 'node:module';
 import Database from 'better-sqlite3-multiple-ciphers';
+import { markupOf } from './lit-markup.js';
 
 register('./test-browser-loader.mjs', import.meta.url);
 
@@ -454,7 +455,7 @@ test('die Einkaufs-Kachel hat Optionen', async () => {
   globalThis.window = { yuvomi: { isModuleDisabled: () => false }, matchMedia: () => ({ matches: false }) };
   setPermissions({ admin: true, modules: {}, widgets: {}, capabilities: {} });
   try {
-    const layout = (id) => dash.renderDashboardLayout([{ id, visible: true, order: 0, size: '1x2' }], { shoppingLists: [] }, null, 'EUR', { editing: true });
+    const layout = (id) => markupOf(dash.renderDashboardLayout([{ id, visible: true, order: 0, size: '1x2' }], { shoppingLists: [] }, null, 'EUR', { editing: true }));
     assert.match(layout('shopping'), /data-widget-options="shopping"/);
     // Reichweite der Probe: eine Kachel OHNE Optionen traegt den Knopf nicht.
     assert.doesNotMatch(layout('birthdays'), /data-widget-options=/);

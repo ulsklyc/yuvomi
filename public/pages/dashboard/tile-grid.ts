@@ -6,6 +6,7 @@ import { rememberLayoutHint, rememberHeadHint } from '/utils/dashboard-layout-hi
 import { widgetSizeClass } from './customize/options-data.ts';
 import { widgetLabel } from './widgets.ts';
 import type { WidgetConfig } from './widgets.ts';
+import type { Markup } from './markup.ts';
 
 export function onPhoneStage() {
   try {
@@ -154,20 +155,15 @@ export function tileSpanAttrs(model: (size: string, k?: number) => unknown, size
     + (steps.length ? ` data-fill-steps="${steps.join(',')}"` : '');
 }
 
-/** Die Spanne aus dem Markup eines Renderers (erstes `data-span-rows`). */
-export function tileSpanOf(html: string | null | undefined) {
-  const rows = /\sdata-span-rows="(\d+)"/.exec(String(html ?? ''))?.[1];
-  const sizes = /\sdata-span-sizes="([0-9x:,]*)"/.exec(String(html ?? ''))?.[1];
-  const steps = /\sdata-fill-steps="([0-9,]*)"/.exec(String(html ?? ''))?.[1];
+/** Die Spanne aus dem Markup eines Renderers (erstes `data-span-rows`).
+ *  Nur ein Markup-String traegt sie; ein Template ohne Spanne (die Huelle einer
+ *  Erweiterung) hat keine. */
+export function tileSpanOf(html: Markup | null | undefined) {
+  if (typeof html !== 'string') return null;
+  const rows = /\sdata-span-rows="(\d+)"/.exec(html)?.[1];
+  const sizes = /\sdata-span-sizes="([0-9x:,]*)"/.exec(html)?.[1];
+  const steps = /\sdata-fill-steps="([0-9,]*)"/.exec(html)?.[1];
   return rows ? { rows: Number(rows), sizes: sizes ?? '', steps: steps ?? '' } : null;
-}
-
-/** Die Attribute des Rahmens: Spanne und, als Wert fuer dashboard.css, `--tile-rows`. */
-export function tileSpanWrapperAttrs(html: string) {
-  const span = tileSpanOf(html);
-  return span
-    ? ` data-span-rows="${span.rows}" data-span-sizes="${esc(span.sizes)}"${span.steps ? ` data-fill-steps="${esc(span.steps)}"` : ''} style="--tile-rows: ${span.rows}"`
-    : '';
 }
 
 /* DIE ZUSATZZEILEN (U14): wie viele Zeilen eine Liste ueber ihre Groesse hinaus
@@ -202,7 +198,7 @@ export function drawnSpanOf(w: { id?: string } | null | undefined) {
 }
 
 /** Ein neu gezeichneter Koerper bringt seine Spanne an den vorhandenen Rahmen (Geste, U1 b). */
-export function setTileSpan(el: HTMLElement, html: string) {
+export function setTileSpan(el: HTMLElement, html: Markup) {
   const span = tileSpanOf(html);
   if (el.dataset?.widgetId) drawnSpanRows.set(el.dataset.widgetId, span?.rows ?? 0);
   // Der neue Koerper zeigt noch keine Zusatzzeile (U14); applyRowFill setzt sie.

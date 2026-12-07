@@ -34,6 +34,7 @@ import http from 'node:http';
 import { register } from 'node:module';
 import Database from 'better-sqlite3-multiple-ciphers';
 import { parseHtml, px, select, sheet } from './css-cascade.js';
+import { markupOf } from './lit-markup.js';
 
 register('./test-browser-loader.mjs', import.meta.url);
 
@@ -552,7 +553,7 @@ const spurenOf = (html) => Number(/data-span-rows="(\d+)"/.exec(html)?.[1]);
 
 test('Raster: die hohe Kalenderkachel ist so hoch wie ihre Termine, die Groesse bleibt (#2087, U1 b)', inBrowser(THU_14_BERLIN, 'Europe/Berlin', () => {
   const data = { upcomingEvents: tileEvents(14), weekEvents: [] };
-  const wrap = (size, options) => wrapperOf(dash.renderDashboardLayout(tileAt(size, options), data, null, 'EUR'));
+  const wrap = (size, options) => wrapperOf(markupOf(dash.renderDashboardLayout(tileAt(size, options), data, null, 'EUR')));
   const fuenf = spurenOf(wrap('1x2'));
   const acht = spurenOf(wrap('1x2', { limit: 8 }));
   const zwoelf = spurenOf(wrap('2x2', { limit: 12 }));
@@ -566,7 +567,7 @@ test('Raster: die hohe Kalenderkachel ist so hoch wie ihre Termine, die Groesse 
   }
   assert.doesNotMatch(wrap('1x2', { limit: 8 }), /data-list-rows/, 'die eigene Stufe-Spanne ist mit U1 b gegangen');
   // Weniger Termine als die Stufe: die Kachel ist kuerzer, nicht leerer.
-  const wenige = spurenOf(wrapperOf(dash.renderDashboardLayout(tileAt('1x2', { limit: 12 }), { upcomingEvents: tileEvents(2), weekEvents: [] }, null, 'EUR')));
+  const wenige = spurenOf(wrapperOf(markupOf(dash.renderDashboardLayout(tileAt('1x2', { limit: 12 }), { upcomingEvents: tileEvents(2), weekEvents: [] }, null, 'EUR'))));
   assert.ok(wenige < fuenf, `zwei Termine bei Stufe 12 sind zwei Zeilen hoch (${wenige} < ${fuenf})`);
 }));
 
@@ -600,21 +601,21 @@ test('Skelett: jede Kachel steht schon in ihrer gezeichneten Hoehe da (Review #2
   ];
   const spans = { calendar: 182, tasks: 66 };
   hintLayouts.rememberLayoutHint(cfg, '/dashboard?events_limit=12', (w) => spans[w.id] ?? null);
-  assert.deepEqual(skeletonTiles(dash.renderDashboardSkeleton()), ['widget-size--1x2 style="--tile-rows: 182"', 'widget-size--1x1 style="--tile-rows: 66"']);
+  assert.deepEqual(skeletonTiles(markupOf(dash.renderDashboardSkeleton())), ['widget-size--1x2 style="--tile-rows: 182"', 'widget-size--1x1 style="--tile-rows: 66"']);
   // Dass der Aufbau sich merkt, was er gezeichnet hat, misst der Test
   // "Skelett: der Aufbau merkt sich ..." am Ende der Datei.
 
   // Alte Eintraege (vor U1 b, auch die Array-Form und die Listenstufe aus #2087)
   // sagen weiter die Groessen voraus - die Hoehe kommt dann aus der Groesse.
   store.set('yuvomi-dash-layout-hint', JSON.stringify({ sizes: ['1x2', '2x1'], query: '/dashboard', listRows: [12, 0] }));
-  assert.deepEqual(skeletonTiles(dash.renderDashboardSkeleton()), ['widget-size--1x2', 'widget-size--2x1']);
+  assert.deepEqual(skeletonTiles(markupOf(dash.renderDashboardSkeleton())), ['widget-size--1x2', 'widget-size--2x1']);
   store.set('yuvomi-dash-layout-hint', JSON.stringify(['2x2']));
-  assert.deepEqual(skeletonTiles(dash.renderDashboardSkeleton()), ['widget-size--2x2']);
+  assert.deepEqual(skeletonTiles(markupOf(dash.renderDashboardSkeleton())), ['widget-size--2x2']);
   // Der Eintrag ist von der Seite aus beschreibbar: nur eine ganze Zahl in Grenzen wird zum Stil.
   store.set('yuvomi-dash-layout-hint', JSON.stringify({ sizes: ['1x2', '1x2', '1x2', '1x2'], spans: ['"><b>', 7.5, 5000, 40] }));
-  assert.deepEqual(skeletonTiles(dash.renderDashboardSkeleton()), ['widget-size--1x2', 'widget-size--1x2', 'widget-size--1x2', 'widget-size--1x2 style="--tile-rows: 40"']);
+  assert.deepEqual(skeletonTiles(markupOf(dash.renderDashboardSkeleton())), ['widget-size--1x2', 'widget-size--1x2', 'widget-size--1x2', 'widget-size--1x2 style="--tile-rows: 40"']);
   store.set('yuvomi-dash-layout-hint', JSON.stringify({ sizes: ['1x2'], spans: [12, 8] }));
-  assert.deepEqual(skeletonTiles(dash.renderDashboardSkeleton()), ['widget-size--1x2'], 'Hoehen nur passend zu den Groessen');
+  assert.deepEqual(skeletonTiles(markupOf(dash.renderDashboardSkeleton())), ['widget-size--1x2'], 'Hoehen nur passend zu den Groessen');
 })));
 
 /* Die Spanne einer gezeichneten Kalenderkachel im Raster, wie der Browser sie ab
@@ -627,7 +628,7 @@ test('Raster: die Spanne einer Kachel kommt aus ihren Daten (--tile-rows), ohne 
   const css = sheet('dashboard.css');
   /** @param {ReturnType<typeof tileEvents>} events */
   const spanOf = (events, env = { viewport: 800 }) => {
-    const html = dash.renderDashboardLayout(tileAt('1x2', { limit: 12 }), { upcomingEvents: events, weekEvents: [] }, null, 'EUR');
+    const html = markupOf(dash.renderDashboardLayout(tileAt('1x2', { limit: 12 }), { upcomingEvents: events, weekEvents: [] }, null, 'EUR'));
     const [wrapper] = select(parseHtml(html), '.dashboard__grid > .widget-wrapper');
     assert.ok(wrapper, 'die Kachel steht im Raster');
     const value = css.value(wrapper, 'grid-row-end', { env }) ?? '';
@@ -659,7 +660,7 @@ test('Kachel: zurueck auf fuenf schneidet sofort, auch wenn die alte Antwort zwo
 
 test('Raster: die Option der Kachel kommt beim Renderer an', inBrowser(THU_14_BERLIN, 'Europe/Berlin', () => {
   const data = { upcomingEvents: tileEvents(14), weekEvents: [] };
-  const layout = (options) => dash.renderDashboardLayout(calendarTile(options), data, null, 'EUR');
+  const layout = (options) => markupOf(dash.renderDashboardLayout(calendarTile(options), data, null, 'EUR'));
   assert.deepEqual(aheadRows(layout({ limit: 8 })), firstAhead(8));
   assert.deepEqual(aheadRows(layout({ limit: 12 })), firstAhead(12));
   assert.deepEqual(aheadRows(layout(undefined)), firstAhead(5));
@@ -838,13 +839,13 @@ test('die Seite reicht dem Zahlenspeicher die Antwort nach der geteilten Regel, 
 test('Skelett: der Aufbau merkt sich die gezeichneten Hoehen fuer das naechste Skelett (Review #2117, U1 b)', inBrowser(THU_14_BERLIN, 'Europe/Berlin', async () => {
   /** @param {ReturnType<typeof tileEvents>} events */
   const drawnRows = (events) => Number(/style="--tile-rows: (\d+)"/.exec(wrapperOf(
-    dash.renderDashboardLayout(tileAt('1x2', { limit: 12 }), { upcomingEvents: events, weekEvents: [] }, null, 'EUR'),
+    markupOf(dash.renderDashboardLayout(tileAt('1x2', { limit: 12 }), { upcomingEvents: events, weekEvents: [] }, null, 'EUR')),
   ))?.[1]);
   const many = tileEvents(12);
   const few = tileEvents(2);
   assert.ok(drawnRows(many) > drawnRows(few), 'Vorbedingung: zwoelf Termine sind hoeher als zwei');
   /** Das naechste Skelett aus dem, was die Seite sich gemerkt hat (localStorage). @param {{ local: unknown }} drawn */
-  const skeleton = ({ local }) => { const restore = installGlobals({ localStorage: local }); try { return skeletonTiles(dash.renderDashboardSkeleton()); } finally { restore(); } };
+  const skeleton = ({ local }) => { const restore = installGlobals({ localStorage: local }); try { return skeletonTiles(markupOf(dash.renderDashboardSkeleton())); } finally { restore(); } };
   assert.deepEqual(skeleton(await drawOverview({ options: { limit: 12 }, events: many })), [`widget-size--1x2 style="--tile-rows: ${drawnRows(many)}"`], 'das naechste Skelett hat die Hoehe von eben');
   assert.deepEqual(skeleton(await drawOverview({ options: { limit: 12 }, events: few })), [`widget-size--1x2 style="--tile-rows: ${drawnRows(few)}"`], 'und folgt, wenn die Kachel kuerzer gezeichnet wird');
 }));

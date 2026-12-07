@@ -16,6 +16,7 @@ import { addLocalDays, toLocalDateKey } from '../public/shared/date.js';
 import { eachRule } from './css-rules.js';
 import { elementOf, px, select, sheet, token } from './css-cascade.js';
 import { element, gestureSession, gestureStyle, overviewMarkup, overviewSession, withGlobals, withStage } from './overview-harness/index.js';
+import { litDocument, markupOf, nodesMarkup } from './lit-markup.js';
 const DASH = sheet('dashboard.css'); // die Kaskade der Uebersicht; die breite Buehne der Sitzungsfaelle (drei Spalten im Raster):
 const OVERVIEW_STAGE = { width: 1440, computed: () => ({ display: 'flex', gridTemplateColumns: '300px 300px 300px' }) };
 
@@ -931,14 +932,14 @@ test('Freigaben: die Zahl steht an genau einer Stelle - Widget > Heute-Blatt > K
   await withSheetEnv({ perms: { admin: true } }, (__test) => {
     const sheet = __test.buildTodayCockpitModel(data, metricsOnly, { now: todayAt(9) });
     nodeAssert.ok(sheetKinds(sheet).includes('approval'), 'ohne Belohnungen-Widget traegt das Blatt die Freigabe');
-    const withSheet = __test.renderDashboardLayout(metricsOnly, data, null, 'EUR', { glanceHidden: false });
+    const withSheet = markupOf(__test.renderDashboardLayout(metricsOnly, data, null, 'EUR', { glanceHidden: false }));
     nodeAssert.ok(!pendingTile(withSheet), 'neben dem Blatt nennt die Kennzahlkachel die Freigaben nicht noch einmal');
-    const withoutSheet = __test.renderDashboardLayout(metricsOnly, data, null, 'EUR', { glanceHidden: true });
+    const withoutSheet = markupOf(__test.renderDashboardLayout(metricsOnly, data, null, 'EUR', { glanceHidden: true }));
     nodeAssert.ok(pendingTile(withoutSheet), 'ist das Blatt ausgeblendet, traegt die Kachel die Zahl');
     const withWidget = [...metricsOnly, { id: 'rewards', visible: true, size: '1x2' }];
     const sheetBesideWidget = __test.buildTodayCockpitModel(data, withWidget, { now: todayAt(9) });
     nodeAssert.ok(!sheetKinds(sheetBesideWidget).includes('approval'), 'neben dem Widget schweigt das Blatt');
-    const layout = __test.renderDashboardLayout(withWidget, data, null, 'EUR', { glanceHidden: false });
+    const layout = markupOf(__test.renderDashboardLayout(withWidget, data, null, 'EUR', { glanceHidden: false }));
     nodeAssert.ok(!pendingTile(layout.replace(/<div class="widget widget--rewards[^]*$/, '')),
       'neben dem Widget schweigt die Kachel');
   });
@@ -959,12 +960,12 @@ test('Dosen: die Zahl offener Dosen steht nicht in Blatt UND Kennzahlkachel', as
   await withSheetEnv({ perms: { admin: true } }, (__test) => {
     nodeAssert.ok(sheetKinds(__test.buildTodayCockpitModel(data, metricsOnly, { now: todayAt(7) })).includes('dose'),
       'Vorbedingung: das Blatt nennt die Dosen');
-    nodeAssert.ok(!healthTile(__test.renderDashboardLayout(metricsOnly, data, null, 'EUR', { glanceHidden: false })),
+    nodeAssert.ok(!healthTile(markupOf(__test.renderDashboardLayout(metricsOnly, data, null, 'EUR', { glanceHidden: false }))),
       'neben dem Blatt keine zweite Dosen-Zahl');
-    nodeAssert.ok(healthTile(__test.renderDashboardLayout(metricsOnly, data, null, 'EUR', { glanceHidden: true })),
+    nodeAssert.ok(healthTile(markupOf(__test.renderDashboardLayout(metricsOnly, data, null, 'EUR', { glanceHidden: true }))),
       'ohne Blatt traegt die Kachel sie');
     const refill = { ...data, health: { ...data.health, lowStockCount: 1 } };
-    nodeAssert.match(__test.renderDashboardLayout(metricsOnly, refill, null, 'EUR', { glanceHidden: false }), /healthRefill/,
+    nodeAssert.match(markupOf(__test.renderDashboardLayout(metricsOnly, refill, null, 'EUR', { glanceHidden: false })), /healthRefill/,
       'eine Nachbestellung sagt das Blatt nicht - die Kachel bleibt');
   });
 });
@@ -2732,7 +2733,7 @@ test('Wand-Modus: Uhrzeit, Datum und Fuss sind Sperrzonen der Toast-Lage, die Ka
     }
     // Ausserhalb der Wand steht die Uhr als Kachel im Raster; dort laege eine
     // Sperrzone mitten im Inhalt und bewegte jede Meldung der Uebersicht.
-    const tile = __test.renderDashboardLayout([{ id: 'clock', visible: true, size: '1x1' }], {}, null, 'EUR');
+    const tile = markupOf(__test.renderDashboardLayout([{ id: 'clock', visible: true, size: '1x1' }], {}, null, 'EUR'));
     nodeAssert.match(tile, /id="clock-widget-time"/, 'Reichweite: die Uhr steht als Kachel im Raster');
     nodeAssert.ok(!tile.includes(attr), 'die Kachel-Uhr traegt keine Sperrzone');
   });
@@ -3757,7 +3758,7 @@ test('U1 b: TILE_GEOMETRY sind die Masse aus dashboard.css und tokens.css', asyn
   // Eine echte Listenkachel im Raster: Rahmen, Karte, Zeilenkoerper, Zeilen.
   const tasks = Array.from({ length: 3 }, (_, i) => ({ id: i + 1, title: `T${i}`, priority: 'none', status: 'open', assigned_users: [] }));
   const w = /** @type {WidgetConfig} */ ({ id: 'tasks', visible: true, order: 0, size: '1x2' });
-  const wrapperHtml = __test.renderWidgetWrapper(w, __test.renderUrgentTasks(/** @type {Task[]} */ (tasks), 3, '1x2'), {});
+  const wrapperHtml = markupOf(__test.renderWidgetWrapper(w, __test.renderUrgentTasks(/** @type {Task[]} */ (tasks), 3, '1x2'), {}));
   const tree = overviewMarkup(wrapperHtml);
   const grid = elementOf(tree, '.dashboard__grid');
   const wrapper = elementOf(tree, '.widget-wrapper');
@@ -4017,7 +4018,7 @@ test('U14: die Zusatzzeilen fragen nie zurueck - kein Layout-Lesen, keine eigene
   // Zeile `data-fill-on` traegt; "+N weitere" geht mit `data-fill-gone`.
   const dash = await import('../public/pages/dashboard/index.ts');
   const birthdays = Array.from({ length: 8 }, (_, i) => ({ id: i + 1, name: `B${i}`, days_until: i + 1, next_birthday: '2027-01-01' }));
-  const tileHtml = __test.renderWidgetWrapper(/** @type {WidgetConfig} */ ({ id: 'birthdays', visible: true, order: 0, size: '1x1' }), dash.renderUpcomingBirthdays(birthdays, '1x1', 8), {});
+  const tileHtml = markupOf(__test.renderWidgetWrapper(/** @type {WidgetConfig} */ ({ id: 'birthdays', visible: true, order: 0, size: '1x1' }), dash.renderUpcomingBirthdays(birthdays, '1x1', 8), {}));
   nodeAssert.match(tileHtml, /data-fill-row/, 'Reichweite: die Kachel traegt Zusatzzeilen');
   const tree = overviewMarkup(tileHtml.replace('data-fill-row', 'data-fill-row data-fill-on'));
   const [shown, hidden] = select(tree, '[data-fill-row]');
@@ -4034,12 +4035,12 @@ test('U14: die Zusatzzeilen fragen nie zurueck - kein Layout-Lesen, keine eigene
 test('U1 b: jede Kachel meldet ihre Hoehe - fuer jede Groesse, damit der Hinweis Groessen probieren kann', async () => {
   const { __test } = await import('../public/pages/dashboard/index.ts');
   const cfg = widgets.WIDGET_IDS.map((id, i) => ({ id, visible: true, order: i, size: widgets.defaultWidgetSize(id) }));
-  const html = __test.renderDashboardLayout(cfg, {
+  const html = markupOf(__test.renderDashboardLayout(cfg, {
     urgentTasks: [], upcomingEvents: [], todayMeals: [], shoppingLists: [], pantryExpiring: { items: [] }, birthdays: [],
     countdowns: [{ id: 1, title: 'x', date: '2027-01-01', days_until: 30, source: 'task' }], budget: {}, rewards: {}, health: {},
     fasting: { active: null }, nutrition: { target: null }, housekeeping: {}, schedule: { entries: [], hasTypes: false },
     waste: { items: [] }, users: /** @type {OverviewMember[]} */ ([{ id: 1, display_name: 'A' }, { id: 2, display_name: 'B' }]), pinnedNotes: [], quicklinks: [],
-  }, null, 'EUR');
+  }, null, 'EUR'));
   const wrappers = [...html.matchAll(/<div class="widget-wrapper [^"]*"\s+data-widget-id="([^"]+)"([^>]*)>/g)];
   nodeAssert.ok(wrappers.length > 10, `Vorbedingung: Kacheln gezeichnet (${wrappers.length})`);
   for (const [, id, attrs] of wrappers) {
@@ -4068,7 +4069,7 @@ test('U1 b: data-span-sizes sagt je Groesse dieselbe Hoehe, die die Kachel dort 
   const cfg = ids.map((id, i) => ({ id, visible: true, order: i, size: '1x1' }));
   const spuren = (html) => Number(/data-span-rows="(\d+)"/.exec(html)?.[1]);
   for (const id of ids) {
-    const render = (size) => __test.dashboardTileRenderers(cfg, data, null, 'EUR')[id](size, {});
+    const render = (size) => markupOf(__test.dashboardTileRenderers(cfg, data, null, 'EUR')[id](size, {}));
     const angesagt = Object.fromEntries((/data-span-sizes="([^"]*)"/.exec(render('1x1'))?.[1] ?? '').split(',').map((e) => e.split(':')).map(([k, v]) => [k, Number(v)]));
     for (const size of ['1x1', '2x1', '1x2', '2x2']) {
       nodeAssert.equal(angesagt[size], spuren(render(size)), `${id}: ${size} angesagt = gemeldet`);
@@ -4170,6 +4171,8 @@ test('R21 D5: auf dem Telefon zeigt das Blatt so viele Zeilen, wie in den ersten
     shell.querySelector = (/** @type {string} */ sel) => (sel.startsWith('.today-cockpit') && sheet ? section : null);
     const insert = shell.insertAdjacentHTML;
     shell.insertAdjacentHTML = (/** @type {string} */ where, /** @type {string} */ markup) => { insert(where, markup); sheet = markup; };
+    const replace = shell.replaceChildren;
+    shell.replaceChildren = (/** @type {any[]} */ ...nodes) => { const drawn = nodesMarkup(nodes); replace.apply(shell, nodes); if (nodes.length) sheet = drawn; };
     const wireRowFill = ses.wireRowFill;
     ses.wireRowFill = () => { log.push('fill'); wireRowFill(); };
     ses.wireDashboardEditMode = () => {};
@@ -4568,7 +4571,7 @@ test('Kennzahlreihe bezieht ihre Hoehe aus ihrem Inhalt, nicht von aussen', asyn
   const { __test } = await import('../public/pages/dashboard/index.ts');
   global.window ??= { yuvomi: null };
   const metricsHtml = __test.renderMetricTiles({ birthdays: [{ days_until: 3, name: 'Anna', kind: 'birthday' }], pinnedNotes: [{ id: 1, pinned: 1 }], pinnedNotesCount: 1 }, 'EUR', new Set(), new Set(), '2x1');
-  const tree = overviewMarkup(__test.renderWidgetWrapper(/** @type {WidgetConfig} */ ({ id: 'metrics', visible: true, order: 0, size: '2x1' }), metricsHtml, {}));
+  const tree = overviewMarkup(markupOf(__test.renderWidgetWrapper(/** @type {WidgetConfig} */ ({ id: 'metrics', visible: true, order: 0, size: '2x1' }), metricsHtml, {})));
   const row = elementOf(tree, '.widget-wrapper > .metric-tiles');
   const cell = /** @type {import('./css-cascade.js').CssNode} */ (row.parentElement);
   const holdsRow = new Map([[cell, new Set(['has'])]]);
@@ -4612,8 +4615,8 @@ test('DW-P2-7: die Kennzahlreihe ist aus dem Material der Widgets und ein metric
   const metricsHtml = __test.renderMetricTiles({ birthdays: [{ days_until: 3, name: 'Anna', kind: 'birthday' }], pinnedNotes: [{ id: 1, pinned: 1 }], pinnedNotesCount: 1 }, 'EUR', new Set(), new Set(), '2x1');
   const tasksHtml = __test.renderUrgentTasks(/** @type {Task[]} */ ([{ id: 1, title: 'T', priority: 'none', status: 'open', assigned_users: [] }]), 1, '1x1');
   const tree = overviewMarkup([
-    __test.renderWidgetWrapper(/** @type {WidgetConfig} */ ({ id: 'metrics', visible: true, order: 0, size: '2x1' }), metricsHtml, {}),
-    __test.renderWidgetWrapper(/** @type {WidgetConfig} */ ({ id: 'tasks', visible: true, order: 1, size: '1x1' }), tasksHtml, {}),
+    markupOf(__test.renderWidgetWrapper(/** @type {WidgetConfig} */ ({ id: 'metrics', visible: true, order: 0, size: '2x1' }), metricsHtml, {})),
+    markupOf(__test.renderWidgetWrapper(/** @type {WidgetConfig} */ ({ id: 'tasks', visible: true, order: 1, size: '1x1' }), tasksHtml, {})),
   ].join(''));
   const grid = elementOf(tree, '.dashboard__grid');
   const row = elementOf(tree, '.metric-tiles');
@@ -5192,7 +5195,8 @@ test('Wand-Modus: render() reicht screensaver_enabled bis zum Knopf, der Klick r
   let shellHtml = '';
   let buttons = new Map();
   const shell = Object.assign(makeNode(), {
-    replaceChildren() { shellHtml = ''; buttons = new Map(); },
+    ownerDocument: litDocument,
+    replaceChildren(/** @type {any[]} */ ...nodes) { shellHtml = nodesMarkup(nodes); buttons = new Map(); },
     insertAdjacentHTML(_position, html) { shellHtml += html; },
   });
   const wall = Object.assign(makeNode(), {
@@ -5204,7 +5208,8 @@ test('Wand-Modus: render() reicht screensaver_enabled bis zum Knopf, der Klick r
     },
   });
   const container = Object.assign(makeNode(), {
-    replaceChildren() { shellHtml = ''; buttons = new Map(); },
+    ownerDocument: litDocument,
+    replaceChildren(/** @type {any[]} */ ...nodes) { shellHtml = nodesMarkup(nodes); buttons = new Map(); },
     insertAdjacentHTML(_position, html) { shellHtml += html; },
     querySelector(selector) {
       if (selector === '#dashboard-shell') return shell;
@@ -5390,7 +5395,11 @@ test('DW-P1-2 + DW-P3-13: onChanged eines Blatts gleicht still ab - kein render(
     return rows.get(id);
   });
   Object.assign(shell, {
-    replaceChildren() { shellHtml = ''; rows = new Map(); },
+    ownerDocument: litDocument,
+    replaceChildren(/** @type {any[]} */ ...nodes) {
+      shellHtml = nodesMarkup(nodes); rows = new Map();
+      if (nodes.length) log.push(['shell', /widget-skeleton/.test(shellHtml) ? 'skeleton' : 'content']);
+    },
     insertAdjacentHTML(_position, html) {
       shellHtml += html;
       log.push(['shell', /widget-skeleton/.test(html) ? 'skeleton' : 'content']);
@@ -5398,7 +5407,8 @@ test('DW-P1-2 + DW-P3-13: onChanged eines Blatts gleicht still ab - kein render(
     querySelectorAll: (selector) => (/data-task-id/.test(selector) ? taskRows() : []),
   });
   const container = Object.assign(makeNode(), {
-    replaceChildren() { log.push(['container']); shellHtml = ''; rows = new Map(); },
+    ownerDocument: litDocument,
+    replaceChildren(/** @type {any[]} */ ...nodes) { log.push(['container']); shellHtml = nodesMarkup(nodes); rows = new Map(); },
     insertAdjacentHTML(_position, html) { shellHtml += html; },
     querySelector: (selector) => (selector === '#dashboard-shell' ? shell : null),
     querySelectorAll: (selector) => (/task-item\[data-task-id\]/.test(selector) ? taskRows() : []),
@@ -5408,7 +5418,7 @@ test('DW-P1-2 + DW-P3-13: onChanged eines Blatts gleicht still ab - kein render(
   const inertDoc = () => {
     let html = '';
     return {
-      body: { insertAdjacentHTML(_position, markup) { html += markup; } },
+      body: { ownerDocument: litDocument, insertAdjacentHTML(_position, markup) { html += markup; }, prepend(/** @type {any[]} */ ...nodes) { html += nodesMarkup(nodes); } },
       querySelector: (selector) => {
         const id = /\[data-task-id="(\d+)"\]/.exec(selector)?.[1];
         return id && html.includes(`data-task-id="${id}"`) ? {} : null;
@@ -5588,12 +5598,17 @@ test('U2: "+ Neu" oeffnet das Anlegen-Blatt ueber der Uebersicht - kein navigate
     return rows.get(id);
   });
   Object.assign(shell, {
-    replaceChildren() { shellHtml = ''; rows = new Map(); },
+    ownerDocument: litDocument,
+    replaceChildren(/** @type {any[]} */ ...nodes) {
+      shellHtml = nodesMarkup(nodes); rows = new Map();
+      if (nodes.length) log.push(['shell', /widget-skeleton/.test(shellHtml) ? 'skeleton' : 'content']);
+    },
     insertAdjacentHTML(_position, html) { shellHtml += html; log.push(['shell', /widget-skeleton/.test(html) ? 'skeleton' : 'content']); },
     querySelectorAll: (selector) => (/data-task-id/.test(selector) ? taskRows() : []),
   });
   const container = Object.assign(makeNode(), {
-    replaceChildren() { log.push(['container']); shellHtml = ''; rows = new Map(); },
+    ownerDocument: litDocument,
+    replaceChildren(/** @type {any[]} */ ...nodes) { log.push(['container']); shellHtml = nodesMarkup(nodes); rows = new Map(); },
     insertAdjacentHTML(_position, html) { shellHtml += html; },
     querySelector: (selector) => (selector === '#dashboard-shell' ? shell : null),
     querySelectorAll: (selector) => (/task-item\[data-task-id\]/.test(selector) ? taskRows() : []),
@@ -5601,7 +5616,7 @@ test('U2: "+ Neu" oeffnet das Anlegen-Blatt ueber der Uebersicht - kein navigate
   const inertDoc = () => {
     let html = '';
     return {
-      body: { insertAdjacentHTML(_position, markup) { html += markup; } },
+      body: { ownerDocument: litDocument, insertAdjacentHTML(_position, markup) { html += markup; }, prepend(/** @type {any[]} */ ...nodes) { html += nodesMarkup(nodes); } },
       querySelector: (selector) => {
         const id = /\[data-task-id="(\d+)"\]/.exec(selector)?.[1];
         return id && html.includes(`data-task-id="${id}"`) ? {} : null;
@@ -5818,19 +5833,19 @@ test('DW-P2-5: das Skelett traegt Kopf und Heute-Blatt, seine Kacheln sind die g
 
     // 1. Die Form: Kopfband mit Datum, Gruss und Werkzeugen, darunter das
     //    Blatt mit Kopf und Zeilen - in den Klassen des echten Kopfs.
-    const skeleton = __test.renderDashboardSkeleton(user);
+    const skeleton = markupOf(__test.renderDashboardSkeleton(user));
     for (const cls of ['dashboard-masthead dashboard-masthead--skeleton', 'dashboard-overview__header', 'dashboard-overview__date',
       'dashboard-overview__title', 'dashboard-overview__tools', 'today-cockpit today-cockpit--skeleton', 'today-cockpit__header', 'today-cockpit-card--skeleton']) {
       nodeAssert.ok(skeleton.includes(cls), `das Skelett traegt ${cls}`);
     }
-    nodeAssert.match(skeleton, /dashboard-masthead--skeleton[^>]*aria-hidden="true"/, 'die Platzhalter sprechen nicht');
+    nodeAssert.match(/<section[^>]*dashboard-masthead--skeleton[^>]*>/.exec(skeleton)?.[0] ?? '', /\saria-hidden="true"/, 'die Platzhalter sprechen nicht');
     nodeAssert.ok(skeleton.indexOf('dashboard-masthead--skeleton') < skeleton.indexOf('class="dashboard__grid"'), 'Kopf vor dem Raster');
 
     // 2. Die gemerkte Hoehe des Bands steht am Band; ohne Blatt kein Blatt.
     hint.rememberHeadHint('390x844', 692.4, true);
     nodeAssert.deepEqual(hint.headHint('390x844'), { px: 692, sheet: true });
-    nodeAssert.match(__test.renderDashboardSkeleton(user, { head: hint.headHint('390x844') }), /--skeleton-head-size: 692px/);
-    const slim = __test.renderDashboardSkeleton(user, { head: { px: 120, sheet: false } });
+    nodeAssert.match(markupOf(__test.renderDashboardSkeleton(user, { head: hint.headHint('390x844') })), /--skeleton-head-size: 692px/);
+    const slim = markupOf(__test.renderDashboardSkeleton(user, { head: { px: 120, sheet: false } }));
     nodeAssert.ok(!slim.includes('today-cockpit'), 'ein Band ohne Blatt zeichnet keins');
     nodeAssert.ok(slim.includes('dashboard-masthead--slim'));
     store.set('yuvomi-dash-head-hint', JSON.stringify({ '390x844': { px: '"><b>', sheet: true } }));
@@ -5849,12 +5864,12 @@ test('DW-P2-5: das Skelett traegt Kopf und Heute-Blatt, seine Kacheln sind die g
       { id: 'tasks', visible: false, order: 5, size: '1x1' },
     ];
     const drawn = [];
-    const grid = __test.renderDashboardLayout(cfg, { users: /** @type {OverviewMember[]} */ ([{ id: 1 }, { id: 2 }]), upcomingEvents: [], urgentTasks: [] }, null, 'EUR', { drawn });
+    const grid = markupOf(__test.renderDashboardLayout(cfg, { users: /** @type {OverviewMember[]} */ ([{ id: 1 }, { id: 2 }]), upcomingEvents: [], urgentTasks: [] }, null, 'EUR', { drawn }));
     __test.rememberGridHint(drawn, cfg);
     const wrappers = (html) => [...html.matchAll(/<div class="widget-wrapper (widget-size--[0-9x]+)[^"]*"[^>]*?(data-list-rows="\d+")?[\s>]/g)].map((m) => `${m[1]} ${m[2] ?? ''}`.trim());
     const drawnTiles = wrappers(grid);
     nodeAssert.ok(drawnTiles.length >= 2 && drawnTiles.length < 5, `Vorbedingung: das Raster laesst Kacheln aus (${drawnTiles.join(', ')})`);
-    nodeAssert.deepEqual(wrappers(__test.renderDashboardSkeleton(user)), drawnTiles, 'Skelett = gezeichnetes Raster');
+    nodeAssert.deepEqual(wrappers(markupOf(__test.renderDashboardSkeleton(user))), drawnTiles, 'Skelett = gezeichnetes Raster');
   } finally {
     for (const name of names) {
       if (saved[name]) Object.defineProperty(globalThis, name, saved[name]);
@@ -6333,7 +6348,7 @@ test('Review p11 (B6): das Raster nennt seine Buehne, und ein Wechsel baut neu -
   nodeAssert.deepEqual(run('phone'), [true], 'am Telefon gezeichnet, jetzt breit: neu bauen');
   nodeAssert.deepEqual(run('wide'), [false], 'dieselbe Buehne: nur nachmessen');
   // Das Raster traegt die Buehne, fuer die es gezeichnet ist.
-  const html = __test.renderDashboardLayout([{ id: 'clock', visible: true, order: 0, size: '1x1' }], {}, null, 'EUR');
+  const html = markupOf(__test.renderDashboardLayout([{ id: 'clock', visible: true, order: 0, size: '1x1' }], {}, null, 'EUR'));
   nodeAssert.match(html, /id="dashboard-widget-grid"[^>]*data-tile-stage="wide"/);
 });
 
@@ -6462,8 +6477,8 @@ test('Review p11 (B7): patchCustomize leitet phoneCustomize ab und baut cfg aus 
     { id: 'tasks', visible: true, order: 0, size: '2x2' },
     { id: 'calendar', visible: true, order: 1, size: '1x1' },
   ];
-  const desktopHtml = __test.renderDashboardLayout(cfg, {}, null, 'EUR', { editing: true, phoneCustomize: false });
-  const phoneHtml   = __test.renderDashboardLayout(cfg, {}, null, 'EUR', { editing: true, phoneCustomize: true });
+  const desktopHtml = markupOf(__test.renderDashboardLayout(cfg, {}, null, 'EUR', { editing: true, phoneCustomize: false }));
+  const phoneHtml   = markupOf(__test.renderDashboardLayout(cfg, {}, null, 'EUR', { editing: true, phoneCustomize: true }));
 
   nodeAssert.match(desktopHtml, /widget-edit-controls__size/,
     'Desktop-Anpassen: Groessen-Selektor muss sichtbar sein');
@@ -6548,6 +6563,40 @@ test('die Route nimmt Tag und Monat der Haushaltszone, nicht den UTC-Tag', async
     if (zoneBefore) setZone(zoneBefore.value);
     else routeDb.prepare("DELETE FROM sync_config WHERE key = 'household_timezone'").run();
   }
+});
+
+test('2c: draw() setzt eine Vorlage an jede der fuenf Stellen, wie insertAdjacentHTML den String', async () => {
+  const { draw } = await import('../public/pages/dashboard/markup.ts');
+  const { html } = await import('lit-html');
+  const cases = /** @type {const} */ ([
+    ['replace', '<i></i><b>neu</b>'],
+    ['beforebegin', '<b>neu</b><p><i></i></p>'],
+    ['afterbegin', '<p><b>neu</b><i></i></p>'],
+    ['beforeend', '<p><i></i><b>neu</b></p>'],
+    ['afterend', '<p><i></i></p><b>neu</b>'],
+  ]);
+  for (const [position, expected] of cases) {
+    const holder = litDocument.createElement('div');
+    holder.insertAdjacentHTML('afterbegin', '<p><i></i></p>');
+    const target = /** @type {Element} */ (/** @type {unknown} */ (holder.firstElementChild));
+    draw(target, html`<b>${'neu'}</b>`, position);
+    const drawn = position === 'replace' ? nodesMarkup([...target.childNodes]) : nodesMarkup([...holder.childNodes]);
+    nodeAssert.equal(drawn, position === 'replace' ? '<b>neu</b>' : expected, `draw(…, '${position}')`);
+  }
+});
+
+test('2c: sameMarkup() vergleicht wie vorher die Strings - gleiche Stelle, gleiche Werte', async () => {
+  const { foreign, sameMarkup } = await import('../public/pages/dashboard/markup.ts');
+  const { html } = await import('lit-html');
+  const tile = (/** @type {unknown} */ v) => html`<b>${v}</b>`;
+  const other = (/** @type {unknown} */ v) => html`<i>${v}</i>`;
+  nodeAssert.ok(sameMarkup(tile('a'), tile('a')), 'dieselbe Vorlage, dieselben Werte');
+  nodeAssert.ok(!sameMarkup(tile('a'), tile('b')), 'andere Werte zeichnen anders');
+  nodeAssert.ok(!sameMarkup(tile('a'), other('a')), 'andere Vorlage zeichnet anders');
+  nodeAssert.ok(sameMarkup([tile('a'), tile(foreign('<s></s>'))], [tile('a'), tile(foreign('<s></s>'))]), 'Listen und fremdes Markup elementweise');
+  nodeAssert.ok(!sameMarkup(tile(foreign('<s></s>')), tile(foreign('<u></u>'))), 'anderes fremdes Markup');
+  nodeAssert.ok(!sameMarkup([tile('a')], [tile('a'), tile('a')]), 'andere Laenge');
+  nodeAssert.ok(sameMarkup('<p></p>', '<p></p>') && !sameMarkup('<p></p>', tile('p')), 'Strings wie bisher');
 });
 
 await Promise.all(pendingTests);
