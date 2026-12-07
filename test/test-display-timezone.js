@@ -661,8 +661,10 @@ test('nowDateTimeValue: "jetzt" fuer ein datetime-local-Feld in der Anzeigezone'
 });
 
 test('Health-Formulare belegen "jetzt" ueber nowDateTimeValue vor, nicht ueber die Browser-Uhr', () => {
-  const health = SOURCES.find((s) => s.rel === path.join('pages', 'health.js'));
-  assert.ok(health, 'pages/health.js gefunden');
+  // The page is a folder since phase 4 (pages/health/); fasting stays its own view, as before.
+  const parts = SOURCES.filter((s) => s.rel.startsWith(path.join('pages', 'health') + path.sep) && s.rel !== path.join('pages', 'health', 'views', 'fasting.ts'));
+  assert.ok(parts.length > 40, 'pages/health/ gefunden');
+  const health = { code: parts.map((s) => s.code).join('\n') };
   assert.doesNotMatch(health.code, /\.getHours\(\)/,
     'pages/health.js liest die Stunde aus der Browser-Uhr');
   const calls = health.code.match(/\bnowDateTimeValue\(/g) || [];

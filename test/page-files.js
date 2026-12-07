@@ -8,6 +8,7 @@
  * and test:page-folders keeps every suite on it.
  */
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { stripTypeScriptTypes } from 'node:module';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -143,3 +144,69 @@ export function calendarSource(part) {
     // exports of calendar.js (render, openEventById, openNewEvent, __test) keep theirs.
     .replace(/^export (?=(?:async )?function (?!render\(|openEventById\(|openNewEvent\()|const (?!__test\b)|let )/gm, '');
 }
+
+/**
+ * TRANSITIONAL: the health page as the suites that read it as text knew it, before it was cut
+ * into public/pages/health/ (phase 4 C, health PR 2). The parts in the order of the old file
+ * (the line numbers of the cut map), the module lets read through `healthState.` and the calls up
+ * to an area through `healthHooks.` written bare again, and the `export ` the cut put before a
+ * shared name dropped. The types go as Node strips them (the code that runs), and the blanks
+ * the stripping leaves inside a line close up again, so `(el as HTMLElement).focus()` reads
+ * `el.focus()` and `f(id: number)` reads `f(id)` as in health.js. Goes with the health text
+ * readers (health PR 3).
+ * @returns {string}
+ */
+export function healthSource() {
+  const dir = join(PAGES_DIR, 'health');
+  return HEALTH_PART_ORDER.map((file) => typesClosedUp(readFileSync(join(dir, file), 'utf8')))
+    .join('\n')
+    .replace(/\bhealth(State|Hooks)\.(?=[A-Za-z_$])/g, '')
+    .replace(/^export (?!async function (render|update)\b|const __test\b)/gm, '');
+}
+
+/**
+ * TRANSITIONAL (goes with healthSource): the code as Node runs it, with the room the types
+ * took closed up. Node strips a type to blanks of the same length; here each blanked stretch
+ * goes with the blanks around it on its line, one blank stays where two words or a `=`, `{`, `}`
+ * meet, and a cast left alone in its parentheses (`(el as T).focus()`) drops them. Strings and
+ * comments keep every blank: only stretches the stripping blanked close up.
+ * @param {string} src
+ * @returns {string}
+ */
+function typesClosedUp(src) {
+  // A non-null assertion (`x!.y`, `f!()`) blanks to one character between two tokens.
+  // `(a?.b)!` was `a?.b` before the typing.
+  const ts = src.replace(/(?<![\w$)\]])\(([\w$.?]+)\)!(?=[,);.[(])/g, '$1').replace(/(?<=[\w$)\]])!(?=[.([])/g, '');
+  const js = stripTypeScriptTypes(ts);
+  const GAP = '\u0000';
+  let out = '';
+  for (let i = 0; i < js.length; ) {
+    if (!(js[i] === ' ' && ts[i] !== ' ' && ts[i] !== '\n')) { out += js[i]; i += 1; continue; }
+    let end = i;
+    while (end < js.length && (js[end] === ' ' || js[end] === '\t')) end += 1;
+    while (out.endsWith(' ') || out.endsWith('\t')) out = out.slice(0, -1);
+    const left = out.at(-1) ?? '';
+    const right = js[end] ?? '';
+    const word = /[\w$]/;
+    const blank = left !== '\n' && left !== '' && (/[={}]/.test(right) || (word.test(left) && word.test(right)));
+    out += blank ? ' ' : GAP;
+    i = end;
+  }
+  return out
+    .replace(new RegExp(`(?<![\\w$)\\]])\\(([\\w$.?]+)${GAP}\\)(?=[.[?(,);])`, 'g'), '$1')
+    .replaceAll(GAP, '');
+}
+
+/** The parts of the health page in the order their code stood in health.js; every part once. */
+const HEALTH_PART_ORDER = [
+  'state.ts', 'types.ts', 'common.ts', 'access.ts', 'vitals-state.ts', 'charts.ts', 'panels.ts', 'fab.ts', 'detail-chrome.ts',
+  'areas-nav.ts', 'area-status.ts', 'index.ts', 'views/vitals.ts', 'ui-parts.ts', 'views/vitals-cards.ts',
+  'undo-delete.ts', 'views/vital-sheet.ts', 'views/vital-chart.ts', 'dialogs/vital.ts', 'reload.ts', 'format.ts',
+  'views/meds-model.ts', 'views/meds.ts', 'views/meds-doses.ts', 'dialogs/med-log.ts', 'dialogs/med.ts',
+  'views/labs-model.ts', 'views/labs.ts', 'dialogs/lab.ts', 'views/activity-model.ts', 'views/activity.ts',
+  'dialogs/activity.ts', 'views/prevention-model.ts', 'views/prevention.ts', 'dialogs/prevention.ts',
+  'views/nutrition-model.ts', 'views/nutrition.ts', 'dialogs/nutrition.ts', 'views/overview-model.ts',
+  'views/overview.ts', 'views/overview-tiles.ts', 'views/cycle-model.ts', 'views/fasting-mount.ts', 'views/cycle.ts',
+  'views/cycle-bubble.ts', 'views/cycle-calendar.ts', 'views/cycle-trends.ts', 'views/cycle-history.ts',
+  'dialogs/period.ts', 'dialogs/cycle-import.ts', 'dialogs/day-log.ts', 'dialogs/cycle-settings.ts', 'test-hooks.ts',
+];

@@ -7,6 +7,7 @@
  */
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { healthSource } from './page-files.js';
 
 const {
   ACTIVITY_TYPES,
@@ -221,7 +222,7 @@ test('R16: ohne Anker und ohne "today" rechnet die Woche am Tag des Haushalts', 
  * Diagramm 324x96, die Wochentage 3px IN den Balkenfuessen und neben der "0"
  * der Werteachse; Balken rundum gerundet (`rect rx`), alle sieben gleich laut,
  * fuenf Gitterlinien. */
-const { __test: health } = await import('../public/pages/health.js');
+const { __test: health } = await import('../public/pages/health/index.ts');
 const { calmDomain, CHART, chartScales } = await import('../public/utils/chart.js');
 const { todayKey, addLocalDays } = await import('../public/shared/date.js');
 const { readFileSync } = await import('node:fs');
@@ -332,7 +333,7 @@ test('R18 Aktivitaet: der getoente Balken haelt 3:1 gegen die Karte, hell und du
 // bleibt als eigene Option erhalten und wird wie geschrieben gezeigt.
 test('Aktivitaet: Intensitaet ist eine uebersetzte Auswahl, kein Freitext (Critique 2026-10-16)', async () => {
   const { readFileSync } = await import('node:fs');
-  const src = readFileSync(new URL('../public/pages/health.js', import.meta.url), 'utf8');
+  const src = healthSource();
   assert.doesNotMatch(src, /id="activity-intensity" type="text"/, 'kein Freitextfeld mehr');
   // Seit der Re-Kritik 2026-10-17 eine Zeile im Dialog-Traeger: die randlose
   // Auswahl der Formularzeile liest `.form-input` (layout.css).

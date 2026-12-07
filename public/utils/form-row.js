@@ -150,7 +150,7 @@ export function formRowHtml({
  * @param {object} options
  * @param {string} [options.labelledBy]  id des Zeilenetiketts - macht aus dem Paar eine benannte Gruppe
  * @param {Array<
- *   { id: string, label: string, value?: string|number|null, placeholder?: string|number|null,
+ *   { id: string, label?: string, value?: string|number|null, placeholder?: string|number|null,
  *     suffix?: string, suffixIsLabel?: boolean, attrs?: Record<string, string|number|boolean|null> }
  *   | { separator: string }
  * >} options.parts

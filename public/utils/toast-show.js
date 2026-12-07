@@ -53,7 +53,8 @@ const TOAST_ICONS = {
 
 /**
  * @param {string} message
- * @param {'default'|'success'|'danger'|'warning'} [type='default']
+ * @param {'default'|'success'|'danger'|'warning'|'info'} [type='default']  'info' is a neutral
+ *   notice: like 'default', but without an icon
  * @param {number} [duration=3000]  Frist in ms
  * @param {null | (() => void) | { label: string, onClick: () => void }} [onUndo]
  * @param {{ onExpire?: () => void, scope?: number, handle?: object }} [opts]

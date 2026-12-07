@@ -307,7 +307,7 @@ test('the fasting ring is a real stroke with round ends whose trace moves by tra
 
 const { fastingPreferencesHtml } = await import('../public/components/fasting-controls.js');
 const { readFileSync } = await import('node:fs');
-const fastingPage = readFileSync(new URL('../public/pages/health-fasting.js', import.meta.url), 'utf8');
+const fastingPage = readFileSync(new URL('../public/pages/health/views/fasting.ts', import.meta.url), 'utf8');
 
 test('fasting reminders are switches (role=switch on the shared .toggle track), not bare checkboxes', () => {
   const html = fastingPreferencesHtml({ default_goal_minutes: 16 * 60, remind_goal: true, remind_next_start: false });

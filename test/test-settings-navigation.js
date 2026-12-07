@@ -78,6 +78,7 @@ import {
 import {
   parseGraceDaysInput,
 } from '../public/settings/pages/modules-countdowns.js';
+import { healthSource } from './page-files.js';
 
 const member = { role: 'member' };
 const admin = { role: 'admin' };
@@ -4363,7 +4364,7 @@ test('R19: umgestellte Blaetter sprechen den Zeilen-Dialekt', async () => {
   // Re-Kritik 2026-10-17: in der Gesundheit sprach nur der Messwert-Dialog
   // Zeilen; Aktivitaet und Naehrwerte stapelten Felder in Rastern, die
   // Medikamente trugen native Haken fuer zwei Einstellungen.
-  const health = await readFile(new URL('../public/pages/health.js', import.meta.url), 'utf8');
+  const health = healthSource();
   const fnBody = (src, name) => {
     const at = src.indexOf(`function ${name}(`);
     assert.ok(at > 0, `Vorbedingung: ${name} existiert`);

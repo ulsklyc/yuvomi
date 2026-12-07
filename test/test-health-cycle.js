@@ -9,6 +9,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { readFileSync, readdirSync } from 'node:fs';
+import { healthSource } from './page-files.js';
 
 const {
   FLOW_LEVELS, FLOW_VALUES, flowLevel,
@@ -123,10 +124,12 @@ test('CONTRACEPTION_TYPES: HORMONAL_CONTRACEPTION_VALUES ist eine Teilmenge von 
 // am Schema des gebauten OpenAPI-Dokuments (#2810) - dieselben *_VALUES, keine
 // Abschrift. Seit #2810 Gruppe 6 (c) prueft die Route sie nicht mehr selbst.
 test('Fix 6 Guard: health.js definiert die Listen nicht selbst, das Schema der Zyklus-Routen nimmt genau die *_VALUES aus health-cycle.js', async () => {
-  const healthJs = readFileSync(new URL('../public/pages/health.js', import.meta.url), 'utf8');
+  const healthJs = healthSource();
 
-  assert.match(healthJs, /CERVIX_MUCUS_TYPES,\s*TEST_RESULT_VALUES,\s*INTIMACY_TYPES,\s*CONTRACEPTION_TYPES,/,
-    'health.js muss die Typen aus health-cycle.js importieren');
+  for (const name of ['CERVIX_MUCUS_TYPES', 'TEST_RESULT_VALUES', 'INTIMACY_TYPES', 'CONTRACEPTION_TYPES']) {
+    assert.match(healthJs, new RegExp(`import \\{[^}]*\\b${name}\\b[^}]*\\} from '/shared/health-cycle\\.js';`),
+      `health.js muss ${name} aus health-cycle.js importieren`);
+  }
   assert.ok(!/const CERVIX_MUCUS_TYPES = Object\.freeze/.test(healthJs), 'health.js darf CERVIX_MUCUS_TYPES nicht mehr selbst definieren');
   assert.ok(!/const INTIMACY_TYPES = Object\.freeze/.test(healthJs), 'health.js darf INTIMACY_TYPES nicht mehr selbst definieren');
   assert.ok(!/const CONTRACEPTION_TYPES = Object\.freeze/.test(healthJs), 'health.js darf CONTRACEPTION_TYPES nicht mehr selbst definieren');
@@ -1849,7 +1852,7 @@ test('peakPainDay: null, wenn Schmerz-Symptome nie gradiert wurden', () => {
 // Test selbst und raeumt sie ab.
 const { installMiniDom } = await import('./mini-dom.js');
 const { setPermissions, clearPermissions } = await import('../public/permissions.js');
-const { __test: healthPage } = await import('../public/pages/health.js');
+const { __test: healthPage } = await import('../public/pages/health/index.ts');
 
 function imZyklus(fn) {
   const abraeumen = installMiniDom();
@@ -1872,14 +1875,14 @@ const FRUCHTBAR = Object.freeze({
 test('G2: neben dem Ring sagt die Blase nichts, was der Ring schon sagt', () => {
   imZyklus(() => {
     // Ohne Ring (Schwangerschaft, Aufrufer ohne Ring): Zeile 1 und das Fenster wie bisher.
-    const allein = healthPage.cycleBubbleMarkup(FRUCHTBAR, null, true);
+    const allein = healthPage.cycleBubbleMarkup(/** @type {import('../public/pages/health/views/cycle-model.ts').CyclePrediction} */ (/** @type {unknown} */ (FRUCHTBAR)), null, true);
     assert.match(allein, /cycle-bubble__line1/);
     assert.match(allein, /health\.cycle\.bubble\.fertile\b/);
     // Mit Ring: Zyklustag/Phase stehen im Ring, das Fenster in der Kachel - keine Blase.
-    assert.equal(healthPage.cycleBubbleMarkup(FRUCHTBAR, null, true, { withRing: true }), '');
+    assert.equal(healthPage.cycleBubbleMarkup(/** @type {import('../public/pages/health/views/cycle-model.ts').CyclePrediction} */ (/** @type {unknown} */ (FRUCHTBAR)), null, true, { withRing: true }), '');
     // Hat sie etwas Eigenes zu sagen, sagt sie NUR das.
     const faellig = { ...FRUCHTBAR, phase: 'luteal', daysUntilNext: 0 };
-    const mitRing = healthPage.cycleBubbleMarkup(faellig, null, true, { withRing: true });
+    const mitRing = healthPage.cycleBubbleMarkup(/** @type {import('../public/pages/health/views/cycle-model.ts').CyclePrediction} */ (/** @type {unknown} */ (faellig)), null, true, { withRing: true });
     assert.match(mitRing, /health\.cycle\.bubble\.periodToday/);
     assert.match(mitRing, /data-action="cycle-bubble-start-period"/);
     assert.doesNotMatch(mitRing, /cycle-bubble__line1/);
@@ -1889,22 +1892,22 @@ test('G2: neben dem Ring sagt die Blase nichts, was der Ring schon sagt', () => 
 test('G2: der Fuss traegt genau EINEN Hinweis - den zur Fruchtbarkeit, wenn sie gezeigt wird', () => {
   imZyklus(() => {
     const count = (html) => (html.match(/class="health-disclaimer/g) || []).length;
-    const mitFenster = healthPage.cycleFooterMarkup(true, FRUCHTBAR);
+    const mitFenster = healthPage.cycleFooterMarkup(true, /** @type {import('../public/pages/health/views/cycle-model.ts').CyclePrediction} */ (/** @type {unknown} */ (FRUCHTBAR)));
     assert.equal(count(mitFenster), 1);
     assert.match(mitFenster, /health\.cycle\.fertilityDisclaimer/);
     assert.doesNotMatch(mitFenster, />health\.disclaimer</);
-    const bestaetigt = healthPage.cycleFooterMarkup(true, { ...FRUCHTBAR, ovulationConfirmed: true });
+    const bestaetigt = healthPage.cycleFooterMarkup(true, /** @type {import('../public/pages/health/views/cycle-model.ts').CyclePrediction} */ (/** @type {unknown} */ ({ ...FRUCHTBAR, ovulationConfirmed: true })));
     assert.match(bestaetigt, /health\.cycle\.fertilityDisclaimerConfirmed/);
     // Ohne Fruchtbarkeit (Verhuetung, Schwangerschaft, keine Daten): der allgemeine.
     for (const ohne of [{ ...FRUCHTBAR, trackFertility: false }, { ...FRUCHTBAR, isPregnant: true }, null]) {
-      const fuss = healthPage.cycleFooterMarkup(true, ohne);
+      const fuss = healthPage.cycleFooterMarkup(true, /** @type {import('../public/pages/health/views/cycle-model.ts').CyclePrediction} */ (/** @type {unknown} */ (ohne)));
       assert.equal(count(fuss), 1);
       assert.match(fuss, />health\.disclaimer</);
     }
   });
   // Und die Statistik daneben traegt ihn nicht mehr: der Normalzweig der
   // Ansicht nennt den Fruchtbarkeits-Hinweis nur noch ueber den Fuss.
-  const src = readFileSync(new URL('../public/pages/health.js', import.meta.url), 'utf8');
+  const src = healthSource();
   const shell = src.slice(src.indexOf('function renderCycleShell('), src.indexOf('function cyclePregnancyWeekText('));
   assert.doesNotMatch(shell, /fertilityDisclaimer/);
   assert.match(shell, /cycleFooterMarkup\(darf, prediction\)/);
@@ -1942,13 +1945,13 @@ test('health.css: keine farbige Seitenkante als Zeichen an einem Traeger', async
 // --------------------------------------------------------
 test('Zyklus: Kalender und Trends stehen als Paar, das seine eigene Breite fragt', async () => {
   const { eachRule } = await import('./css-rules.js');
-  const { __test: healthUi } = await import('../public/pages/health.js');
+  const { __test: healthUi } = await import('../public/pages/health/index.ts');
   const paar = healthUi.cyclePairMarkup('<section class="cycle-cal"></section>', '<section class="cycle-trends"></section>');
   assert.match(paar, /class="cycle-pair"[\s\S]*class="cycle-pair__cols"><section class="cycle-cal"><\/section><section class="cycle-trends">/);
   assert.equal(healthUi.cyclePairMarkup('<section class="cycle-cal"></section>', ''), '<section class="cycle-cal"></section>',
     'ohne Trends kein Paar - eine leere Spalte waere Platz ohne Aussage');
 
-  const src = readFileSync(new URL('../public/pages/health.js', import.meta.url), 'utf8');
+  const src = healthSource();
   const shell = src.slice(src.indexOf('function renderCycleShell()'), src.indexOf('function cyclePairMarkup('));
   assert.equal((shell.match(/cyclePairMarkup\(cycleCalendarMarkup\(own, pms, darf\)/g) ?? []).length, 2,
     'beide Zweige (Normal und Schwangerschaft) setzen das Paar');
@@ -2076,7 +2079,7 @@ test('R17: jede Zelle des Zyklus-Kalenders nennt im Label, was sie zeigt - als K
 // Eisprung) und die Zusatzmarker: am Label-Baustein selbst, mit festen Zellen.
 test('R17: cycleDayLabel() nennt heute, Vorhersage, Eisprung, Symptom-Overlay und PMS mit den Texten der Legende', () => {
   const zelle = (over = {}) => ({ dateKey: '2026-07-10', isToday: false, phase: null, predicted: false, confirmed: false, flow: null, hasLog: false, ...over });
-  const label = (over, marks) => healthPage.cycleDayLabel(zelle(over), marks);
+  const label = (over, marks) => healthPage.cycleDayLabel(/** @type {import('../public/pages/health/views/cycle-model.ts').CycleCalendarCell} */ (/** @type {unknown} */ (zelle(over))), marks);
   // R20: die sichtbare Ziffer („10") fuehrt, damit der Name das Etikett enthaelt.
   assert.equal(label({}), '10, 2026-07-10');
   assert.equal(label({ isToday: true }), '10, 2026-07-10, health.cycle.legend.today');
@@ -2169,7 +2172,7 @@ test('R17 E10: "Weitere Angaben" startet offen, sobald dort ein Wert steht - und
 // Die Heute-Karte lag mobil bei y 667 (161px hoch) unter der Navigation (ab
 // y 768). Unter 640px steht sie im Markup zwischen Ring und Kennzahlen.
 test('R17: die Heute-Karte steht schmal vor den Kennzahlen, breit bleibt sie unter der Legende', () => {
-  const src = readFileSync(new URL('../public/pages/health.js', import.meta.url), 'utf8');
+  const src = healthSource();
   const shell = src.match(/function renderCycleShell\(\)[\s\S]*?\n\}\n/)?.[0] ?? '';
   // Seit R21 S7 steht schmal die Legende zwischen Ring und Heute-Karte (sie
   // erklaert den Ring), breit bleibt sie unter dem Kopfbereich.
@@ -2194,7 +2197,7 @@ test('Zyklus: "Periode nachtragen" steht am Verlauf und im Leerzustand, die Heut
   assert.equal(de.add, 'Periode nachtragen');
   assert.equal(de.period.add, de.add, 'Knopf und Dialogtitel sagen dasselbe');
   assert.notEqual(de.add, de.today.startPeriod, 'und etwas anderes als die Heute-Aktion');
-  const src = readFileSync(new URL('../public/pages/health.js', import.meta.url), 'utf8');
+  const src = healthSource();
   // R22 D12: kein „+ Periode" im Kopf - es stand neben "Periode gestartet".
   // Seit R24 (E9) traegt der FAB den Tag („+ Tag"), nie das Nachtragen.
   const fab = src.slice(src.indexOf("case '/health/cycle':"), src.indexOf("case '/health/meds':"));
@@ -2217,7 +2220,7 @@ test('Zyklus: "Periode nachtragen" steht am Verlauf und im Leerzustand, die Heut
  * Messwert), der Hinweis direkt unter Zyklus- und Periodenlaenge, An/Aus als
  * Schalterzeilen (formSwitchRowHtml) wie im Mitglieder-Dialog. */
 test('R21: der Zyklus-Dialog traegt Schalter, die Einheit Tage und den Hinweis an seinen Feldern', async () => {
-  const src = readFileSync(new URL('../public/pages/health.js', import.meta.url), 'utf8');
+  const src = healthSource();
   const fn = src.slice(src.indexOf('function openCycleSettingsModal('), src.indexOf("    onSave(panel) {", src.indexOf('function openCycleSettingsModal(')));
   assert.doesNotMatch(fn, /class="cycle-toggle"/, 'keine nativen Haken-Zeilen mehr');
   for (const id of ['cs-fertility', 'cs-perimenopause', 'cs-show-pms', 'cs-remind-log', 'cs-pregnancy']) {
@@ -2237,7 +2240,7 @@ test('R21: der Zyklus-Dialog traegt Schalter, die Einheit Tage und den Hinweis a
  * aufgeloestes Blatt (Kalender > Feed-Abos); der Zyklus-Feed steht seit R14 im
  * Gesundheitsblatt. Jetzt ein Link mit eigenem Text dorthin. */
 test('R21: der Zyklus-Tipp ist ein Link in den Zyklus-Feed, kein HTML aus dem Locale', () => {
-  const src = readFileSync(new URL('../public/pages/health.js', import.meta.url), 'utf8');
+  const src = healthSource();
   assert.doesNotMatch(src, /t\('health\.cycle\.discoveryHint'\)/, 'kein Locale-HTML mehr');
   assert.match(src, /<a class="cycle-discovery-hint__link" href="\/settings\/modules\/health\?section=feed-cycle" data-cycle-feed-link>/);
   const de = JSON.parse(readFileSync(new URL('../public/locales/de.json', import.meta.url), 'utf8'));
@@ -2259,7 +2262,7 @@ test('R21 D7: das Menue der Personenwahl fuehrt zur Frage "Wer sieht das?"', asy
 });
 
 test('R21 D7: /health/cycle?open=settings oeffnet die Zyklus-Einstellungen', () => {
-  const src = readFileSync(new URL('../public/pages/health.js', import.meta.url), 'utf8');
+  const src = healthSource();
   const mount = src.slice(src.indexOf('async function mountCycle('), src.indexOf('async function loadCycle('));
   assert.match(mount, /openCycleSettingsFromQuery\(\)/);
   assert.match(src, /function openCycleSettingsFromQuery\(\{ loc = window\.location \} = \{\}\) \{/);
@@ -2270,7 +2273,7 @@ test('R21 D7: /health/cycle?open=settings oeffnet die Zyklus-Einstellungen', () 
 // der Kennzahlkarte, und der Kopf des Bereichs war ein weisser eckiger Balken.
 test('R21 S7: Legende am Ring, Luft fuer die Tagesmarke, ein Traeger fuer den Bereichskopf', async () => {
   const { eachRule } = await import('./css-rules.js');
-  const src = readFileSync(new URL('../public/pages/health.js', import.meta.url), 'utf8');
+  const src = healthSource();
   assert.match(src, /\$\{cycleRingMarkup\(prediction\)\}[\s\S]{0,700}\$\{todayLeads \? cycleRingLegendMarkup\(prediction\) : ''\}/,
     'schmal steht die Legende im Markup direkt hinter dem Ring');
   assert.match(src, /\$\{todayLeads \? '' : cycleRingLegendMarkup\(prediction\)\}/, 'breit bleibt sie unter dem Kopfbereich');

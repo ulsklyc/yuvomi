@@ -2072,7 +2072,7 @@ const PENDING = {
   'row-primary-count': {
     'public/components/task-detail.js': 1,
     'public/pages/documents.js': 2,
-    'public/pages/health-fasting.js': 1,
+    'public/pages/health/views/fasting.ts': 1,
     'public/pages/housekeeping.js': 1,
     'public/settings/pages/personal-calendar-subscriptions.js': 1,
   },
@@ -2094,8 +2094,9 @@ const PENDING = {
   'row-danger-visible': {
     'public/components/task-detail.js': 1,
     'public/pages/contacts.js': 1,
-    'public/pages/health-fasting.js': 1,
-    'public/pages/health.js': 2,
+    'public/pages/health/dialogs/lab.ts': 1,
+    'public/pages/health/dialogs/med.ts': 1,
+    'public/pages/health/views/fasting.ts': 1,
     'public/settings/pages/admin-api.js': 1,
     'public/settings/pages/personal-calendar-subscriptions.js': 1,
     'public/utils/ingredient-row.js': 1,
@@ -2386,7 +2387,7 @@ test('R22 D12: die Dialog-Fuesse der Gesundheit und ihres Einstellungsblatts tra
   // Gesundheit (Messung, Einnahme, Medikament, Befund, Training, Vorsorge,
   // Naehrwerte, Periode, Tag) und die Vorsorge-Art im Einstellungsblatt
   // schoben ihn noch je selbst weg.
-  const PAGES = /(pages\/health(?:-fasting)?\.js|settings\/pages\/modules-health\.js)$/;
+  const PAGES = /(pages\/health\/.+\.ts|settings\/pages\/modules-health\.js)$/;
   const offenders = [];
   for (const { file, src } of JS) {
     if (!PAGES.test(file)) continue;
@@ -2395,7 +2396,9 @@ test('R22 D12: die Dialog-Fuesse der Gesundheit und ihres Einstellungsblatts tra
         || /style="[^"]*margin-inline-end\s*:\s*auto/.test(line)) offenders.push(`${file}:${i + 1}`);
     });
   }
-  assert.equal(JS.filter(({ file }) => PAGES.test(file)).length, 3, 'Vorbedingung: der Scanner sieht die drei Dateien');
+  // The page is a folder since phase 4: its parts plus the settings sheet.
+  assert.ok(JS.filter(({ file }) => PAGES.test(file)).length > 40, 'Vorbedingung: der Scanner sieht die Seite und das Einstellungsblatt');
+  assert.ok(JS.some(({ file }) => file.endsWith('settings/pages/modules-health.js')), 'Vorbedingung: das Einstellungsblatt');
   assert.deepEqual(offenders, []);
 });
 
@@ -2926,7 +2929,7 @@ test('R24 G0-Shell-P3-3: EIN Etikett (`.tag`) fuer Aufgaben-Tags, Einkaufs-Etike
     ['public/pages/shopping.js', /class="tag list-row__tag"/],
     ['public/pages/notes.js', /class="tag note-category-badge/],
     ['public/pages/dashboard/tiles/notes.ts', /class="tag note-item__category"/],
-    ['public/pages/health.js', /<span class="tag">/],
+    ['public/pages/health/views/meds.ts', /<span class="tag">/],
   ];
   for (const [file, re] of uses) assert.match(jsOf(file), re, file);
   // Die Module tragen keine eigene Pillenform mehr.

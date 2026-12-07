@@ -15,7 +15,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { pageSource } from './page-files.js';
+import { pageSource, healthSource } from './page-files.js';
 
 const perms = await import('../public/permissions.js');
 const { childStartSummary } = await import('../public/settings/pages/admin-permissions.js');
@@ -114,7 +114,7 @@ test('Gesundheit: eine Personenwahl je Sitzung, geprueft gegen die Liste', () =>
   }
   assert.equal(hp.readHealthPerson(2), null, 'ohne Speicher gilt die eigene Person');
 
-  const health = src('pages/health.js');
+  const health = healthSource();
   for (const view of ['vitals', 'meds', 'labs', 'activity', 'prevention', 'nutrition', 'overview', 'cycle']) {
     assert.match(health, new RegExp(`adoptSessionPerson\\(${view}\\);\\n  if \\(${view}\\.root === root && ${view}\\.loaded\\) return;`),
       `${view}: liest die Person der Sitzung beim Oeffnen`);
@@ -122,7 +122,7 @@ test('Gesundheit: eine Personenwahl je Sitzung, geprueft gegen die Liste', () =>
   assert.match(health, /view\.personId = id;\s*\/\/[^\n]*\n\s*writeHealthPerson\(view\.meId, id\);/);
   assert.match(health, /view\.personId = pickHealthPerson\(\{ members: view\.members, meId: view\.meId, stored: readHealthPerson\(view\.meId\) \}\);/);
   assert.match(health, /if \(healthPersonIsOther\(healthUser\?\.id\)\) \{\s*for \(const area of HEALTH_AREAS/);
-  const fasting = src('pages/health-fasting.js');
+  const fasting = src('pages/health/views/fasting.ts');
   assert.match(fasting, /const wanted = readHealthPerson\(userId\) \?\? userId;/);
   assert.match(fasting, /writeHealthPerson\(view\.self, id\);/);
 });
