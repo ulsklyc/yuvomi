@@ -195,7 +195,8 @@ test('the dashboard takes the preferences of the start instead of asking again',
 // `/preferences` ein zweites Mal - 21 Anfragen je Einstieg, eine davon doppelt.
 test('health takes the preferences of the start instead of asking again', () => {
   const health = healthSource();
-  assert.match(health, /await \(window\.yuvomi\?\.takeStartPreferences\?\.\(\) \?\? api\.get\('\/preferences'\)\)/);
+  assert.match(health, /await \(takeStartPreferences\(\) \?\? api\.get\('\/preferences'\)\)/);
+  assert.match(health, /import \{ takeStartPreferences \} from '\/shell\/navigation\.ts';/, 'the page takes it from the shell, not from window.yuvomi');
 });
 
 test('the handoff module ships with the shell', () => {

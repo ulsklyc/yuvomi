@@ -18,6 +18,7 @@ import { activity, activityTypeSelectMarkup, intensityOptionsHtml } from '../vie
 import { deleteRowWithUndo } from '../undo-delete.ts';
 import { reportError } from '../reload.ts';
 import type { ActivityRow } from '../types.ts';
+import { showToast } from '/utils/toast-show.js';
 
 /** Was der Dialog von aussen bekommt: der Rueckweg nach dem Speichern. */
 interface OpenActivityOptions {
@@ -154,7 +155,7 @@ export function openActivityModal(row: ActivityRow | null, opts: OpenActivityOpt
         ])) return;
         const body = collectActivityBody(panel);
         if (!body) {
-          window.yuvomi?.showToast(t('health.activity.invalid'), 'danger');
+          showToast(t('health.activity.invalid'), 'danger');
           return;
         }
         const modalContext = captureModalContext();
@@ -167,7 +168,7 @@ export function openActivityModal(row: ActivityRow | null, opts: OpenActivityOpt
             activity.anchor = zonedDateKey(body.performed_at);
           }
           closeModal({ force: true, context: modalContext });
-          window.yuvomi?.showToast(t('health.activity.saved'), 'success');
+          showToast(t('health.activity.saved'), 'success');
           await reloadAfterSave(() => healthHooks.reloadActivity!());
           await opts.onSaved?.();
           refocusAfterRender();

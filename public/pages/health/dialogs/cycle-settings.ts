@@ -18,6 +18,7 @@ import { cycle } from '../views/cycle-model.ts';
 import type { CycleSettingsValues } from '../views/cycle-model.ts';
 import { readOnly } from '../access.ts';
 import { reportError } from '../reload.ts';
+import { showToast } from '/utils/toast-show.js';
 
 // --------------------------------------------------------
 // Einstellungs-Modal (persönliche Vorhersage-Parameter)
@@ -225,7 +226,7 @@ export function openCycleSettingsModal() {
           const { data } = await api.patch('/health/cycle/visibility', { visibility: selectedVisibility() });
           const count = (data?.periods || 0) + (data?.logs || 0);
           showBulk(false);
-          window.yuvomi?.showToast(t('health.cycle.settings.applyToAllDone', { count }), 'success');
+          showToast(t('health.cycle.settings.applyToAllDone', { count }), 'success');
           await reloadAfterSave(() => healthHooks.reloadCycle!());
         } catch (err) {
           console.error('[Health] cycle bulk visibility error:', err);
@@ -272,7 +273,7 @@ export function openCycleSettingsModal() {
         try {
           cycle.settings = (await api.put('/health/cycle/settings', body)).data || body;
           closeModal({ force: true, context: modalContext });
-          window.yuvomi?.showToast(t('health.cycle.settings.saved'), 'success');
+          showToast(t('health.cycle.settings.saved'), 'success');
           healthHooks.renderCycleShell!();
         } catch (err) {
           console.error('[Health] cycle settings save error:', err);

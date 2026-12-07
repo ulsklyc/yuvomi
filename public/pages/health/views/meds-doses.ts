@@ -22,6 +22,7 @@ import { canEditFor, readOnly } from '../access.ts';
 import { allLogsInRange, allSchedules, findLogForDose, meds } from './meds-model.ts';
 import { overview } from './overview-model.ts';
 import { reportError } from '../reload.ts';
+import { showToast } from '/utils/toast-show.js';
 
 export function dueTodayMarkup() {
   const today = todayKey();
@@ -584,7 +585,7 @@ export function acknowledgeDose(booked: { data?: MedicationLogRow; stock_deducte
     ? t(action === 'skip' ? 'health.meds.doseSkippedNamed' : 'health.meds.doseTakenNamed', { name })
     : t('health.meds.doseSaved');
   if (!log?.id || readOnly()) {
-    window.yuvomi?.showToast(sentence, 'success');
+    showToast(sentence, 'success');
     return;
   }
   const credit = Number(booked!.stock_deducted) || 0;

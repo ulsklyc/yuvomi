@@ -20,6 +20,7 @@ import { maybeMountNutrition } from './views/nutrition.ts';
 import { maybeMountCycle } from './views/cycle.ts';
 import { maybeMountFasting } from './views/fasting-mount.ts';
 import { maybeMountOverview } from './views/overview.ts';
+import { navigate } from '/shell/navigation.ts';
 
 /** One row of the area list (utils/health-tabs.js). */
 type HealthArea = ReturnType<typeof HEALTH_AREAS>[number];
@@ -221,6 +222,6 @@ export function wireAreasNav(signal: AbortSignal | undefined) {
     if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return;
     event.preventDefault();
     if (healthState._pushedFromOverview) history.back();
-    else window.yuvomi?.navigate('/health');
+    else navigate('/health');
   }, { signal });
 }

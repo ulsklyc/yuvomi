@@ -32,6 +32,8 @@ import { cycleTrendsMarkup } from './cycle-trends.ts';
 import { cycleCalendarMarkup } from './cycle-calendar.ts';
 import { cycleBubbleMarkup, cyclePregnancyMarkup, cycleRingLegendMarkup, cycleRingMarkup, cycleStatsMarkup } from './cycle-bubble.ts';
 import { cycleFooterMarkup, cycleHistoryMarkup } from './cycle-history.ts';
+import { feedbackScope, showToast } from '/utils/toast-show.js';
+import { navigate } from '/shell/navigation.ts';
 
 export function maybeMountCycle(activeRoute: string) {
   if (activeRoute !== '/health/cycle') return;
@@ -302,11 +304,11 @@ export async function cycleStartPeriodToday() {
   if (readOnly()) return;  // #1265, dritte Linie: auch ein Aufruf ohne Knopf endet hier
   const today = todayKey();
   // Die Quittung kommt nach der Anfrage - nie im naechsten Modul (R24).
-  const scope = window.yuvomi?.feedbackScope?.() ?? null;
+  const scope = feedbackScope();
   try {
     await api.post('/health/cycle/periods', { start_date: today });
     cycle.anchor = today;
-    window.yuvomi?.showToast(t('health.cycle.today.startedToast'), 'success', 3000, null, { scope });
+    showToast(t('health.cycle.today.startedToast'), 'success', 3000, null, { scope });
     await reloadAfterSave(() => reloadCycle());
   } catch (err) {
     console.error('[Health] cycle start error:', err);
@@ -317,11 +319,11 @@ export async function cycleStartPeriodToday() {
 export async function cycleEndPeriodToday() {
   if (readOnly()) return;  // #1265, dritte Linie: auch ein Aufruf ohne Knopf endet hier
   const open = cycleOpenPeriod();
-  if (!open) { window.yuvomi?.showToast(t('health.cycle.today.noOpenPeriod'), 'info'); return; }
-  const scope = window.yuvomi?.feedbackScope?.() ?? null;
+  if (!open) { showToast(t('health.cycle.today.noOpenPeriod'), 'info'); return; }
+  const scope = feedbackScope();
   try {
     await api.patch(`/health/cycle/periods/${open.id}`, { end_date: todayKey() });
-    window.yuvomi?.showToast(t('health.cycle.today.endedToast'), 'success', 3000, null, { scope });
+    showToast(t('health.cycle.today.endedToast'), 'success', 3000, null, { scope });
     await reloadAfterSave(() => reloadCycle());
   } catch (err) {
     console.error('[Health] cycle end error:', err);
@@ -379,7 +381,7 @@ function wireCycle() {
   cycle.root!.querySelector<HTMLElement>('[data-cycle-feed-link]')?.addEventListener('click', (event) => {
     if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button > 0) return;
     event.preventDefault();
-    window.yuvomi?.navigate((event.currentTarget as HTMLElement).getAttribute('href'));
+    navigate((event.currentTarget as HTMLElement).getAttribute('href')!);
   });
 
   // C-1: "Heute"-Einblendung - eigene data-action-Namen (siehe cycleBubbleMarkup()),

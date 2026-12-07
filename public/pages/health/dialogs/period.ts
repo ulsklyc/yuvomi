@@ -15,6 +15,7 @@ import { readOnly } from '../access.ts';
 import { deleteRowWithUndo } from '../undo-delete.ts';
 import { reportError } from '../reload.ts';
 import type { CyclePeriodRow } from '../types.ts';
+import { showToast } from '/utils/toast-show.js';
 
 // Sichtbarkeit für ein Zyklus-Event vorauswählen: bestehender Wert gewinnt,
 // sonst greift die persönliche Default-Preference aus den Cycle-Settings,
@@ -132,7 +133,7 @@ export function openPeriodModal(period: CyclePeriodRow | null) {
           if (isEdit) await api.patch(`/health/cycle/periods/${period!.id}`, body);
           else { await api.post('/health/cycle/periods', body); cycle.anchor = start; }
           closeModal({ force: true, context: modalContext });
-          window.yuvomi?.showToast(t('health.cycle.saved'), 'success');
+          showToast(t('health.cycle.saved'), 'success');
           await reloadAfterSave(() => healthHooks.reloadCycle!());
           refocusAfterRender();
         } catch (err) {

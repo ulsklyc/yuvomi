@@ -35,7 +35,7 @@ export type VitalRange = keyof typeof RANGE_LABELS;
 
 /** Die drei Zahlenkanaele einer Messung (health_vitals.value_num...). */
 export type ChannelKey = 'value_num' | 'value_num2' | 'value_num3';
-export type ChannelValues = Record<ChannelKey, number | null>;
+type ChannelValues = Record<ChannelKey, number | null>;
 
 /** Ein Punkt (Bucket) oder eine Messung der Serie: was das Diagramm zeichnet. */
 export interface VitalSeriesMark extends ChannelValues {

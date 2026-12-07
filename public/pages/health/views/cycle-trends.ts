@@ -11,7 +11,7 @@ import { todayKey } from '/shared/date.js';
 import { advancedSection } from '/components/modal.js';
 import { SYMPTOM_TYPES, symptomType, moodType, PHASE, cycleStats, MIN_HISTORY_GAPS, symptomIntensityLabelKey, cycleLengthTrend, symptomFrequencyByPhase, feelingFrequencyByPhase, bbtSeries, symptomIntensityTrend, symptomCyclePattern, TYPICAL_CYCLE_RANGE, isTypicalCycleLength, sortPeriodsAsc, periodFlowLoad, heavyBleedingSignal, painSummary, daysBetween } from '/shared/health-cycle.js';
 import { fmtNum } from '../format.ts';
-import { CYCLE_TREND_CHART, chartRatioAttr } from '../charts.ts';
+import { CYCLE_TREND_CHART, chartRatioAttr, type ChartGeo } from '../charts.ts';
 import { cycle, cycleSettings } from './cycle-model.ts';
 import type { CycleSettingsValues } from './cycle-model.ts';
 import { chartTableMarkup, symptomIntensityDotsHTML } from '../ui-parts.ts';
@@ -53,7 +53,7 @@ interface LineChartOptions {
   formatTick?: (value: number, wholeTicks: boolean) => string;
   dateScaled?: boolean;
   yDomain?: [number, number] | null;
-  geo?: typeof CHART;
+  geo?: ChartGeo;
 }
 
 // --------------------------------------------------------
@@ -134,7 +134,7 @@ function dateScaledXLabelsMarkup(points: Array<{ date: string }>, xFor: (index: 
 function simpleLineChartMarkup({ points, titleText, formatPointTooltip, formatTableValue, tableHeader, formatTick, dateScaled = false, yDomain = null, geo = CYCLE_TREND_CHART }: LineChartOptions) {
   if (points.length < 2) return '';
   const { W, H } = geo;
-  const { top, bottom, left, right } = chartScales(geo);
+  const { bottom, left, right } = chartScales(geo);
 
   let min, max;
   let steps = 4;

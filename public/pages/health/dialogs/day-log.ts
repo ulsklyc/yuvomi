@@ -18,6 +18,8 @@ import { deleteRowWithUndo } from '../undo-delete.ts';
 import { reportError } from '../reload.ts';
 import { cycleVisibilityFor } from './period.ts';
 import type { CycleDayLogRow } from '../types.ts';
+import { showToast } from '/utils/toast-show.js';
+import { navigate } from '/shell/navigation.ts';
 
 // --------------------------------------------------------
 // Tages-Log-Modal (Flow, Symptome, Gefuehle, Basaltemperatur, Zervixschleim,
@@ -256,10 +258,10 @@ export function openDayLogModal(dateKey: string) {
       // robuster als ein zweiter, eigener "dirty"-Tracker neben dem des
       // Modal-Systems.
       panel.querySelector('[data-action="cycle-log-painkiller"]')?.addEventListener('click', async () => {
-        if (await closeModal()) window.yuvomi?.navigate('/health/meds');
+        if (await closeModal()) navigate('/health/meds');
       });
       panel.querySelector('[data-action="cycle-log-weight"]')?.addEventListener('click', async () => {
-        if (await closeModal()) window.yuvomi?.navigate('/health/vitals');
+        if (await closeModal()) navigate('/health/vitals');
       });
 
       panel.querySelector('#cycle-log-form').addEventListener('submit', async (e: SubmitEvent) => {
@@ -298,7 +300,7 @@ export function openDayLogModal(dateKey: string) {
         try {
           await api.post('/health/cycle/logs', body);
           closeModal({ force: true, context: modalContext });
-          window.yuvomi?.showToast(t('health.cycle.saved'), 'success');
+          showToast(t('health.cycle.saved'), 'success');
           await reloadAfterSave(() => healthHooks.reloadCycle!());
           refocusAfterRender();
         } catch (err) {

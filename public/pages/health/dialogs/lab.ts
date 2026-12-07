@@ -18,6 +18,7 @@ import type { LabReportRow, LabResultRow } from '../types.ts';
 import { flagIndicatorMarkup, labs } from '../views/labs-model.ts';
 import { disclaimerMarkup } from '../ui-parts.ts';
 import { reportError } from '../reload.ts';
+import { showToast } from '/utils/toast-show.js';
 
 // --------------------------------------------------------
 // Befund-Modal (Kopf-Felder + Analyt-Editor)
@@ -104,7 +105,7 @@ export function openLabModal(report: LabReportRow | null) {
             if (created?.data?.id != null) labs.selectedReportId = created.data.id;
           }
           closeModal({ force: true, context: modalContext });
-          window.yuvomi?.showToast(t('health.labs.saved'), 'success');
+          showToast(t('health.labs.saved'), 'success');
           await reloadAfterSave(() => healthHooks.reloadLabs!());
           refocusAfterRender();
         } catch (err) {
@@ -135,7 +136,7 @@ export async function deleteLabReport(report: LabReportRow | null) {
     { danger: true, confirmLabel: t('common.delete'), detail: t('health.labs.deleteConfirmDetail') }))) return;
   try {
     await api.delete(`/health/labs/${report.id}`);
-    window.yuvomi?.showToast(t('health.labs.deleted'), 'success');
+    showToast(t('health.labs.deleted'), 'success');
     if (labs.selectedReportId === report.id) labs.selectedReportId = null;
     await healthHooks.reloadLabs!();
     refocusAfterRender();

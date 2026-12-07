@@ -16,6 +16,7 @@ import { fastingEducationMarkup } from '/components/fasting-dial.js';
 import { renderFastingStats } from '/components/health-fasting-insights.js';
 import { fastingPreferencesHtml, fastingGoalHtml, wireFastingPreferences, startFasting, finishFasting, openFastingCreator, openFastingEditor, startFastingClock, fastingClockSwitchHtml, fastingStamp, fastingError, requireFastingWrite } from '/components/fasting-controls.js';
 import type { HealthMember } from '../types.ts';
+import { showToast } from '/utils/toast-show.js';
 
 /** Was der FAB im Fasten kann (state.ts, healthState.fastingIntent). */
 type FastingIntent = { canStart: boolean; start: (() => void) | null };
@@ -370,7 +371,7 @@ function renderBody(view: FastingView, stats: object | null | undefined, statsEr
     // Ring traegt das Beenden, Nachtragen und Einstellungen stehen im „...".
     view.onIntent?.({ canStart: !active, start: () => toggleFasting(null) });
     root.querySelector('[data-fasting-edit-start]')?.addEventListener('click', () => openFastingEditor(active, reload));
-    const creator = async (completed: boolean) => { try { await openFastingCreator(completed ? reloadStats : reload, completed); } catch (error) { window.yuvomi?.showToast(fastingError(error), 'danger'); } };
+    const creator = async (completed: boolean) => { try { await openFastingCreator(completed ? reloadStats : reload, completed); } catch (error) { showToast(fastingError(error), 'danger'); } };
     root.querySelector('[data-fasting-earlier]')?.addEventListener('click', () => void creator(false));
     root.querySelectorAll<HTMLElement>('[data-fasting-backfill]').forEach((button) => button.addEventListener('click', () => void creator(true)));
   } else {
@@ -407,13 +408,13 @@ function renderHistory(view: FastingView, writable: boolean) {
   window.lucide?.createIcons({ el: list });
   list.querySelectorAll<HTMLElement>('[data-fast-edit]').forEach((button) => button.addEventListener('click', () => openFastingEditor(view.rows!.find((row) => row.id === Number(button.dataset.fastEdit)), () => refresh(view, { refreshStats: true }))));
   list.querySelectorAll<HTMLElement>('[data-fast-delete]').forEach((button) => button.addEventListener('click', () => {
-    try { requireFastingWrite(); } catch (error) { window.yuvomi?.showToast(fastingError(error), 'danger'); return; }
+    try { requireFastingWrite(); } catch (error) { showToast(fastingError(error), 'danger'); return; }
     const row = view.rows!.find((entry) => entry.id === Number(button.dataset.fastDelete))!;
     const owner = view.self, key = deleteKey(owner, row.id);
     pendingDeletes.set(key, true); renderHistory(view, writable);
     const settled = (error?: unknown) => {
       pendingDeletes.delete(key);
-      if (error) window.yuvomi?.showToast(fastingError(error), 'danger');
+      if (error) showToast(fastingError(error), 'danger');
       const current = currentOwners.get(owner);
       if (current?.root.isConnected) void refresh(current, { refreshStats: true });
     };

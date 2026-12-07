@@ -7,13 +7,14 @@ import { api } from '/api.js';
 import { canUseFasting, isNavModuleReadOnly } from '/permissions.js';
 import { healthState } from './state.ts';
 import { isOwnCycleView } from './views/cycle-model.ts';
+import { takeStartPreferences } from '/shell/navigation.ts';
 
 export async function loadHealthPrefs() {
   try {
     // Ist die Gesundheit die erste Seite, hat der Start `/preferences` schon
     // angefragt (utils/start-handoff.js): diese Antwort statt eines zweiten
     // Abrufs (Critique R24 G5-Gesundheit-P3-8, doppelt je Einstieg).
-    const res = await (window.yuvomi?.takeStartPreferences?.() ?? api.get('/preferences'));
+    const res = await (takeStartPreferences() ?? api.get('/preferences'));
     healthState.cycleEnabled = res?.data?.health_cycle_effective !== false;
     healthState.fastingEnabled = canUseFasting();
   } catch {

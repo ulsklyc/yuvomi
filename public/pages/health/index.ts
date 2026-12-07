@@ -44,6 +44,7 @@ import { reloadCycle, renderCycleShell } from './views/cycle.ts';
 import { healthToolsHtml, openHealthExport } from './views/overview-tiles.ts';
 import { reloadOverview, renderOverviewShell } from './views/overview.ts';
 import { activateArea, areasNavMarkup, detailHeadEl, placePanels, syncHealthHeader, wireAreasNav } from './areas-nav.ts';
+import { navigate } from '/shell/navigation.ts';
 
 // The hooks of state.ts (healthHooks): lower parts reload and draw an area through them.
 healthHooks.reloadVitals = reloadVitals;
@@ -242,7 +243,7 @@ export async function render(container: HTMLElement, ctx: { user?: HealthUser | 
     },
     openNarrow: (id) => {
       healthState._pushedFromOverview = healthState._activeArea === HEALTH_OVERVIEW_ID && id !== HEALTH_OVERVIEW_ID;
-      window.yuvomi?.navigate(healthAreaRoute(id));
+      navigate(healthAreaRoute(id));
     },
     onNarrowSync: (id) => {
       placePanels();

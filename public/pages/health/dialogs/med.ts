@@ -18,6 +18,7 @@ import { fmtNum } from '../format.ts';
 import { defaultVisibility, ownerField, readOnly } from '../access.ts';
 import { WEEKDAY_KEYS, WEEKDAY_LABEL_KEYS, meds } from '../views/meds-model.ts';
 import { reportError } from '../reload.ts';
+import { showToast } from '/utils/toast-show.js';
 
 // --------------------------------------------------------
 // Medikament-Modal (Anlegen/Bearbeiten inkl. Einnahmeplan)
@@ -184,7 +185,7 @@ export function openMedModal(med: MedDialogRow | null) {
           // Abbrechen nach einem gescheiterten Zeitfenster liess es stehen.
           else await api.post('/health/medications', { ...body, schedules: draft, ...ownerField(meds.personId, meds.meId) });
           closeModal({ force: true, context: modalContext });
-          window.yuvomi?.showToast(t('health.meds.saved'), 'success');
+          showToast(t('health.meds.saved'), 'success');
           await reloadAfterSave(() => healthHooks.reloadMedViews!());
           refocusAfterRender();
         } catch (err) {
@@ -234,7 +235,7 @@ export async function deleteMed(med: MedicationRow | null) {
     { danger: true, confirmLabel: t('common.delete'), detail: t('health.meds.deleteConfirmDetail') }))) return;
   try {
     await api.delete(`/health/medications/${med.id}`);
-    window.yuvomi?.showToast(t('health.meds.deleted'), 'success');
+    showToast(t('health.meds.deleted'), 'success');
     await healthHooks.reloadMedViews!();
     refocusAfterRender();
   } catch (err) {

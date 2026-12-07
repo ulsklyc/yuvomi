@@ -8,7 +8,7 @@
 import type { mountMasterDetail } from '/utils/master-detail.js';
 import type { createPageFab } from '/utils/fab.js';
 
-export type Visibility = 'private' | 'family';
+type Visibility = 'private' | 'family';
 
 /** A household member as `/family/members` lists them; the person picker of every area. */
 export interface HealthMember {
@@ -125,7 +125,7 @@ export interface ActivityRow {
 }
 
 /** A kind of prevention (health_prevention_types). */
-export interface PreventionTypeRow {
+interface PreventionTypeRow {
   id: number;
   name: string;
   kind: string;
@@ -281,7 +281,7 @@ export interface OverviewState extends AreaState {
 }
 
 /** The first round of the area statuses: still waiting on its loads, and on the overview? */
-export interface StatusRevealRound {
+interface StatusRevealRound {
   loading: boolean;
   overview: boolean;
 }

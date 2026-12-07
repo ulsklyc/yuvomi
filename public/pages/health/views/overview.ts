@@ -26,6 +26,7 @@ import { adoptSessionPerson, loadHealthMembers } from './vitals.ts';
 import { doseAttempts, prnListMarkup, prnMeds } from './meds-doses.ts';
 import { medsWithPlansPath, splitMedPlans, wirePrn } from './meds.ts';
 import { handleOverviewDose, overviewAdherenceMarkup, overviewBriefMarkup, overviewCard, overviewCycleTileMarkup, overviewDueMarkup, overviewUpcomingMarkup, overviewVitalsMarkup } from './overview-tiles.ts';
+import { navigate } from '/shell/navigation.ts';
 
 export function maybeMountOverview(activeRoute: string) {
   if (activeRoute !== '/health') return;
@@ -267,13 +268,13 @@ function wireOverview() {
   overview.root!.querySelectorAll<HTMLElement>('[data-vital-nav]').forEach((card) =>
     card.addEventListener('click', () => {
       vitals.selectedType = card.dataset.vitalNav!;
-      window.yuvomi?.navigate('/health/vitals');
+      navigate('/health/vitals');
     }));
 
   overview.root!.querySelector('[data-action="ov-go-cycle"]')
-    ?.addEventListener('click', () => window.yuvomi?.navigate('/health/cycle'));
+    ?.addEventListener('click', () => navigate('/health/cycle'));
   overview.root!.querySelector('[data-action="ov-go-vitals"]')
-    ?.addEventListener('click', () => window.yuvomi?.navigate('/health/vitals'));
+    ?.addEventListener('click', () => navigate('/health/vitals'));
 
   // Telefon: "Alle Werte anzeigen" - derselbe Schalter wie "Weitere Messwerte".
   const moreToggle = overview.root!.querySelector('.health-overview__more-toggle');

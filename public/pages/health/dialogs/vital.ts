@@ -17,6 +17,7 @@ import { vitals } from '../vitals-state.ts';
 import { reportError } from '../reload.ts';
 import type { VitalRow } from '../types.ts';
 import type { VitalMetric } from '../format.ts';
+import { showToast } from '/utils/toast-show.js';
 
 /** Was der Dialog von aussen bekommt: der Bestand und die Rueckwege. */
 export interface OpenVitalOptions {
@@ -385,7 +386,7 @@ export function openVitalModal(opts: OpenVitalOptions = {}) {
             await api.post('/health/vitals', { ...body, ...ownerField(vitals.personId, vitals.meId) });
           }
           closeModal({ force: true, context: modalContext });
-          window.yuvomi?.showToast(t('health.vitals.saved'), 'success');
+          showToast(t('health.vitals.saved'), 'success');
           await healthHooks.reloadVitalsAfterSave!(body.type);
           await opts.onSaved?.();
           refocusAfterRender();

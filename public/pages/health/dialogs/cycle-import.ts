@@ -11,6 +11,7 @@ import { reloadAfterSave } from '/utils/reload-after-save.js';
 import { healthHooks } from '../state.ts';
 import { readOnly } from '../access.ts';
 import { reportError } from '../reload.ts';
+import { showToast } from '/utils/toast-show.js';
 
 /** Der Fehlerkoerper, den api.js im catch wirft (Envelope aus status/data). */
 interface ApiErrorLike {
@@ -80,7 +81,7 @@ export function openCycleImportModal() {
         try {
           const { data } = await api.post('/health/cycle/import', { csv });
           closeModal({ force: true, context: modalContext });
-          window.yuvomi?.showToast(
+          showToast(
             t('health.cycle.import.resultToast', { imported: data.imported, skipped: data.skipped }),
             'success',
           );

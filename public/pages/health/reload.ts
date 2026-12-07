@@ -6,6 +6,7 @@
 import { closeModal, refocusAfterRender } from '/components/modal.js';
 import { errorSentence, isGone } from '/utils/friendly-error.js';
 import { loadCareGrants } from './access.ts';
+import { showToast } from '/utils/toast-show.js';
 
 /**
  * EIN WEG FUER DIE FEHLER-TOASTS DER SEITE (#1909).
@@ -23,7 +24,7 @@ import { loadCareGrants } from './access.ts';
  * @param {() => Promise<void>} reload - laedt den betroffenen Bereich neu
  */
 export function reportError(err: unknown, fallbackKey: string, reload: (() => Promise<void>) | null, { fromDialog = true }: { fromDialog?: boolean } = {}) {
-  window.yuvomi?.showToast(errorSentence(err, fallbackKey), 'danger');
+  showToast(errorSentence(err, fallbackKey), 'danger');
   if (!isGone(err)) return;
   // Eine Handlung ohne Dialog (Dosis abhaken, Periode heute) laesst die Seite
   // bedienbar: ein Dialog, der offen ist, wenn ihre Antwort kommt, gehoert zu
@@ -73,7 +74,7 @@ export function restoreOrReload(err: unknown, fallbackKey: string, reload: (() =
   if (err && isGone(err)) {
     // Das Loeschen laeuft erst nach der Ruecknahmefrist; ein Dialog, der jetzt
     // offen ist, gehoert zu einer spaeteren Handlung und bleibt (Codex an #1971).
-    window.yuvomi?.showToast(errorSentence(err, fallbackKey), 'danger');
+    showToast(errorSentence(err, fallbackKey), 'danger');
     refreshAfterGone(reload);
     return;
   }

@@ -18,6 +18,7 @@ import { loadPreventionTypes, prevention } from '../views/prevention-model.ts';
 import { commitPendingDelete, markPendingDelete, pendingDeletes } from '../undo-delete.ts';
 import { reportError, restoreOrReload } from '../reload.ts';
 import type { PreventionRecordRow } from '../types.ts';
+import { showToast } from '/utils/toast-show.js';
 
 /** Der Fehlerkoerper, den api.js im catch wirft (Envelope aus status/data). */
 interface ApiErrorLike {
@@ -55,7 +56,7 @@ interface PreventionBody {
  */
 async function keepDialogForMissingType(err: unknown, select: HTMLSelectElement | null, syncName?: () => void) {
   if (!select || !isGone(err) || (err as ApiErrorLike).data.reason !== 'health_prevention_selected_type_not_found') return false;
-  window.yuvomi?.showToast(errorSentence(err), 'danger');
+  showToast(errorSentence(err), 'danger');
   // Die Arten zuerst: reloadPrevention() holt nur Eintraege und Faelligkeiten,
   // und die Auswahl boete sonst die geloeschte Art weiter an. Scheitert das
   // Nachladen, faellt wenigstens die gewaehlte Art heraus - der Server hat
@@ -216,7 +217,7 @@ export function openPreventionModal(row: PreventionRecordRow | null) {
         ])) return;
         const body = collectPreventionBody(panel);
         if (!body) {
-          window.yuvomi?.showToast(t('health.prevention.invalid'), 'danger');
+          showToast(t('health.prevention.invalid'), 'danger');
           return;
         }
         const modalContext = captureModalContext();
@@ -228,7 +229,7 @@ export function openPreventionModal(row: PreventionRecordRow | null) {
             await api.post('/health/prevention/records', { ...body, ...ownerField(prevention.personId, prevention.meId) });
           }
           closeModal({ force: true, context: modalContext });
-          window.yuvomi?.showToast(t('health.prevention.saved'), 'success');
+          showToast(t('health.prevention.saved'), 'success');
           await reloadAfterSave(() => healthHooks.reloadPrevention!());
           refocusAfterRender();
         } catch (err) {

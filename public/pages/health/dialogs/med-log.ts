@@ -13,6 +13,7 @@ import { readOnly } from '../access.ts';
 import { findMedLog } from '../views/meds-model.ts';
 import { deleteRowWithUndo } from '../undo-delete.ts';
 import { reportError } from '../reload.ts';
+import { showToast } from '/utils/toast-show.js';
 
 /**
  * Einen Dosis-Eintrag korrigieren oder zurücknehmen (#701).
@@ -104,7 +105,7 @@ export function openMedLogModal(logId: number) {
         try {
           await api.patch(`/health/logs/${entry.id}`, body);
           closeModal({ force: true, context: modalContext });
-          window.yuvomi?.showToast(t('health.meds.log.saved'), 'success');
+          showToast(t('health.meds.log.saved'), 'success');
           await reloadAfterSave(() => healthHooks.reloadMedViews!());
           refocusAfterRender();
         } catch (err) {

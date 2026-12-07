@@ -18,6 +18,7 @@ import { defaultNutritionVisibility, nutrition } from '../views/nutrition-model.
 import { commitPendingDelete, markPendingDelete, pendingDeletes } from '../undo-delete.ts';
 import { reportError, restoreOrReload } from '../reload.ts';
 import type { NutritionEntryRow } from '../types.ts';
+import { showToast } from '/utils/toast-show.js';
 
 /** Eine Eintragszeile, wie der Dialog ihre Naehrwert-Spalten liest (NUTRIENTS keyed). */
 type NutritionEntry = NutritionEntryRow & Record<string, unknown>;
@@ -102,7 +103,7 @@ export function openNutritionTargetModal() {
         if (reportFieldErrors(constraintErrors(e.currentTarget as HTMLFormElement))) return;
         const values = collectNutrients(panel);
         if (!values) {
-          window.yuvomi?.showToast(t('health.nutrition.invalid'), 'danger');
+          showToast(t('health.nutrition.invalid'), 'danger');
           return;
         }
         const modalContext = captureModalContext();
@@ -110,7 +111,7 @@ export function openNutritionTargetModal() {
         try {
           await api.put('/health/nutrition/targets', { ...values, ...ownerField(nutrition.personId, nutrition.meId) });
           closeModal({ force: true, context: modalContext });
-          window.yuvomi?.showToast(t('health.nutrition.targetSaved'), 'success');
+          showToast(t('health.nutrition.targetSaved'), 'success');
           await reloadAfterSave(() => healthHooks.reloadNutrition!());
           refocusAfterRender();
         } catch (err) {
@@ -214,7 +215,7 @@ export function openNutritionModal(row: NutritionEntry | null) {
         ])) return;
         const body = collectNutritionBody(panel);
         if (!body) {
-          window.yuvomi?.showToast(t('health.nutrition.invalid'), 'danger');
+          showToast(t('health.nutrition.invalid'), 'danger');
           return;
         }
         const modalContext = captureModalContext();
@@ -226,7 +227,7 @@ export function openNutritionModal(row: NutritionEntry | null) {
             await api.post('/health/nutrition/entries', { ...body, ...ownerField(nutrition.personId, nutrition.meId) });
           }
           closeModal({ force: true, context: modalContext });
-          window.yuvomi?.showToast(t('health.nutrition.saved'), 'success');
+          showToast(t('health.nutrition.saved'), 'success');
           await reloadAfterSave(() => healthHooks.reloadNutrition!());
           refocusAfterRender();
         } catch (err) {

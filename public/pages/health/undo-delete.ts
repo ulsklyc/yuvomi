@@ -7,6 +7,7 @@ import { api } from '/api.js';
 import { scheduleUndoableDelete } from '/utils/ux.js';
 import { errorSentence, isGone } from '/utils/friendly-error.js';
 import { loadCareGrants } from './access.ts';
+import { showToast } from '/utils/toast-show.js';
 
 /**
  * ZEILEN IN DER RUECKNAHMEFRIST (Codex an #1971): lokal schon entfernt, am
@@ -100,7 +101,7 @@ export function deleteRowWithUndo({ area, id, path, message, reload, errorKey }:
     },
     restore: async (err) => {
       hiddenRows[area].delete(id);
-      if (err) window.yuvomi?.showToast(errorSentence(err, errorKey), 'danger');
+      if (err) showToast(errorSentence(err, errorKey), 'danger');
       if (err && isGone(err)) await loadCareGrants();
       await reload();
     },

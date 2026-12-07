@@ -25,6 +25,7 @@ import { openActivityModal } from './dialogs/activity.ts';
 import { openPreventionModal } from './dialogs/prevention.ts';
 import { openNutritionModal } from './dialogs/nutrition.ts';
 import { openDayLogModal } from './dialogs/day-log.ts';
+import { navigate } from '/shell/navigation.ts';
 
 export function updateHealthFab(activeRoute: string) {
   if (!healthState._fab) return;
@@ -181,8 +182,8 @@ function onCaptureMenuClick(event: MouseEvent) {
   if (!action || readOnly()) return;
   if (action === 'ov-add-vital') openVitalModal({ onSaved: () => healthHooks.reloadOverview!() });
   else if (action === 'ov-add-activity') openActivityModal(null, { onSaved: () => healthHooks.reloadOverview!() });
-  else if (action === 'ov-go-meds') window.yuvomi?.navigate('/health/meds');
-  else if (action === 'ov-go-cycle') window.yuvomi?.navigate('/health/cycle');
+  else if (action === 'ov-go-meds') navigate('/health/meds');
+  else if (action === 'ov-go-cycle') navigate('/health/cycle');
 }
 export function fitHealthFabSlot() {
   const label = healthState._fab?.querySelector('.toolbar-new-btn__label');
