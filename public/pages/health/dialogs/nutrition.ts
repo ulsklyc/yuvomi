@@ -8,7 +8,7 @@ import { t } from '/i18n.js';
 import { esc, REQUIRED_MARK } from '/utils/html.js';
 import { scheduleUndoableDelete } from '/utils/ux.js';
 import { nowDateTimeValue } from '/shared/timezone.js';
-import { openModal, closeModal, captureModalContext, reportFieldErrors, constraintErrors, advancedSection, refocusAfterRender, dialogInitialFocus } from '/components/modal.js';
+import { openModal, reportFieldErrors, constraintErrors, advancedSection, refocusAfterRender, dialogInitialFocus, type DialogHandle } from '/components/modal.js';
 import { formRowsHtml, formRowHtml, formCompositeHtml } from '/utils/form-row.js';
 import { NUTRIENTS, MEAL_TYPES } from '/utils/health-nutrition.js';
 import { reloadAfterSave } from '/utils/reload-after-save.js';
@@ -80,7 +80,7 @@ export function openNutritionTargetModal() {
   if (readOnly()) return;  // #1265, dritte Linie: auch ein Aufruf ohne Knopf endet hier
   const target = nutrition.summary?.target ?? null;
 
-  openModal({
+  const dialog = openModal({
     title: t('health.nutrition.targetTitle'),
     size: 'md',
     content: `
@@ -93,7 +93,7 @@ export function openNutritionTargetModal() {
         </div>
       </form>`,
     onSave(panel: HTMLElement) {
-      panel.querySelector('[data-action="cancel"]')?.addEventListener('click', () => closeModal({ force: true }));
+      panel.querySelector('[data-action="cancel"]')?.addEventListener('click', () => dialog.close({ force: true }));
       panel.querySelector<HTMLFormElement>('#nutrition-target-form')!.addEventListener('submit', async (e: SubmitEvent) => {
         e.preventDefault();
         const submitBtn = panel.querySelector<HTMLButtonElement>('[type="submit"]')!;
@@ -106,11 +106,10 @@ export function openNutritionTargetModal() {
           showToast(t('health.nutrition.invalid'), 'danger');
           return;
         }
-        const modalContext = captureModalContext();
         submitBtn.disabled = true;
         try {
           await api.put('/health/nutrition/targets', { ...values, ...ownerField(nutrition.personId, nutrition.meId) });
-          closeModal({ force: true, context: modalContext });
+          dialog.close({ force: true });
           showToast(t('health.nutrition.targetSaved'), 'success');
           await reloadAfterSave(() => healthHooks.reloadNutrition!());
           refocusAfterRender();
@@ -133,7 +132,7 @@ export function openNutritionModal(row: NutritionEntry | null) {
     : nowDateTimeValue(new Date());
   const visibility = row?.visibility || defaultNutritionVisibility();
 
-  openModal({
+  const dialog = openModal({
     staged: !isEdit, // Buehne zuerst, Felder nach dem ersten Bild (modal.js, R21 a6)
     title: isEdit ? t('health.nutrition.edit') : t('health.nutrition.add'),
     // Anlegen: erstes Pflichtfeld; Bearbeiten: am Finger der Titel (R24 D4, G5 P2-4).
@@ -199,8 +198,8 @@ export function openNutritionModal(row: NutritionEntry | null) {
         </div>
       </form>`,
     onSave(panel: HTMLElement) {
-      panel.querySelector('[data-action="cancel"]')?.addEventListener('click', () => closeModal({ force: true }));
-      panel.querySelector('[data-action="nutrition-delete"]')?.addEventListener('click', () => deleteNutritionEntry(row));
+      panel.querySelector('[data-action="cancel"]')?.addEventListener('click', () => dialog.close({ force: true }));
+      panel.querySelector('[data-action="nutrition-delete"]')?.addEventListener('click', () => deleteNutritionEntry(row, dialog));
 
       panel.querySelector<HTMLFormElement>('#nutrition-form')!.addEventListener('submit', async (e: SubmitEvent) => {
         e.preventDefault();
@@ -218,7 +217,6 @@ export function openNutritionModal(row: NutritionEntry | null) {
           showToast(t('health.nutrition.invalid'), 'danger');
           return;
         }
-        const modalContext = captureModalContext();
         submitBtn.disabled = true;
         try {
           if (isEdit) {
@@ -226,7 +224,7 @@ export function openNutritionModal(row: NutritionEntry | null) {
           } else {
             await api.post('/health/nutrition/entries', { ...body, ...ownerField(nutrition.personId, nutrition.meId) });
           }
-          closeModal({ force: true, context: modalContext });
+          dialog.close({ force: true });
           showToast(t('health.nutrition.saved'), 'success');
           await reloadAfterSave(() => healthHooks.reloadNutrition!());
           refocusAfterRender();
@@ -260,9 +258,9 @@ function collectNutritionBody(panel: HTMLElement) {
   };
 }
 
-async function deleteNutritionEntry(row: NutritionEntry | null) {
+async function deleteNutritionEntry(row: NutritionEntry | null, dialog?: DialogHandle) {
   if (!row?.id) return;
-  closeModal({ force: true });
+  dialog?.close({ force: true });
   const idx = nutrition.entries.findIndex((r) => r.id === row.id);
   if (idx === -1) return;
   const [removed] = nutrition.entries.splice(idx, 1);

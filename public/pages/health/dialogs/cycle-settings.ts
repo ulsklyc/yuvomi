@@ -7,7 +7,7 @@ import { api } from '/api.js';
 import { t } from '/i18n.js';
 import { esc } from '/utils/html.js';
 import { addLocalDays, todayKey } from '/shared/date.js';
-import { openModal, closeModal, captureModalContext, reportFieldErrors, constraintErrors } from '/components/modal.js';
+import { openModal, reportFieldErrors, constraintErrors } from '/components/modal.js';
 import { formRowsHtml, formRowHtml, formCompositeHtml } from '/utils/form-row.js';
 import { formSwitchRowHtml } from '/settings/components.js';
 import { cycleStats, CONTRACEPTION_TYPES } from '/shared/health-cycle.js';
@@ -85,7 +85,7 @@ export function openCycleSettingsModal() {
   const dueMin = addLocalDays(dueTodayKey, -40);
   const dueMax = addLocalDays(dueTodayKey, 300);
 
-  openModal({
+  const dialog = openModal({
     title: t('health.cycle.settings.title'),
     size: 'sm',
     content: `
@@ -182,7 +182,7 @@ export function openCycleSettingsModal() {
         </div>
       </form>`,
     onSave(panel) {
-      panel.querySelector('[data-action="cancel"]')?.addEventListener('click', () => closeModal({ force: true }));
+      panel.querySelector('[data-action="cancel"]')?.addEventListener('click', () => dialog.close({ force: true }));
       // Datumsfeld nur zeigen, wenn der Schwangerschafts-Modus aktiv ist.
       const pregToggle = panel.querySelector('#cs-pregnancy');
       const dueField = panel.querySelector('#cs-due-field');
@@ -268,11 +268,10 @@ export function openCycleSettingsModal() {
           // versehentliches Umschalten löscht die Eingabe dann nicht.
           pregnancy_due_date: due || null,
         };
-        const modalContext = captureModalContext();
         submitBtn.disabled = true;
         try {
           cycle.settings = (await api.put('/health/cycle/settings', body)).data || body;
-          closeModal({ force: true, context: modalContext });
+          dialog.close({ force: true });
           showToast(t('health.cycle.settings.saved'), 'success');
           healthHooks.renderCycleShell!();
         } catch (err) {

@@ -8,7 +8,7 @@ import { t } from '/i18n.js';
 import { esc, REQUIRED_MARK } from '/utils/html.js';
 import { scheduleUndoableDelete } from '/utils/ux.js';
 import { todayKey } from '/shared/date.js';
-import { openModal, closeModal, captureModalContext, reportFieldErrors, constraintErrors, advancedSection, refocusAfterRender, dialogInitialFocus } from '/components/modal.js';
+import { openModal, reportFieldErrors, constraintErrors, advancedSection, refocusAfterRender, dialogInitialFocus, type DialogHandle } from '/components/modal.js';
 import { errorSentence, isGone } from '/utils/friendly-error.js';
 import { intervalMonthsToInput, intervalInputToMonths } from '/utils/health-prevention.js';
 import { reloadAfterSave } from '/utils/reload-after-save.js';
@@ -122,7 +122,7 @@ export function openPreventionModal(row: PreventionRecordRow | null) {
              value="${esc(val(row?.reminder_offset_days))}" placeholder="30">
     </div>`;
 
-  openModal({
+  const dialog = openModal({
     staged: !isEdit, // Buehne zuerst, Felder nach dem ersten Bild (modal.js, R21 a6)
     title: isEdit ? t('health.prevention.edit') : t('health.prevention.add'),
     // Anlegen: erstes Pflichtfeld; Bearbeiten: am Finger der Titel (R24 D4, G5 P2-4).
@@ -192,8 +192,8 @@ export function openPreventionModal(row: PreventionRecordRow | null) {
       syncName();
       typeSelect.addEventListener('change', syncName);
 
-      panel.querySelector('[data-action="cancel"]')?.addEventListener('click', () => closeModal({ force: true }));
-      panel.querySelector('[data-action="prevention-delete"]')?.addEventListener('click', () => deletePreventionRecord(row));
+      panel.querySelector('[data-action="cancel"]')?.addEventListener('click', () => dialog.close({ force: true }));
+      panel.querySelector('[data-action="prevention-delete"]')?.addEventListener('click', () => deletePreventionRecord(row, dialog));
 
       panel.querySelector<HTMLFormElement>('#prevention-form')!.addEventListener('submit', async (e: SubmitEvent) => {
         e.preventDefault();
@@ -220,7 +220,6 @@ export function openPreventionModal(row: PreventionRecordRow | null) {
           showToast(t('health.prevention.invalid'), 'danger');
           return;
         }
-        const modalContext = captureModalContext();
         submitBtn.disabled = true;
         try {
           if (isEdit) {
@@ -228,7 +227,7 @@ export function openPreventionModal(row: PreventionRecordRow | null) {
           } else {
             await api.post('/health/prevention/records', { ...body, ...ownerField(prevention.personId, prevention.meId) });
           }
-          closeModal({ force: true, context: modalContext });
+          dialog.close({ force: true });
           showToast(t('health.prevention.saved'), 'success');
           await reloadAfterSave(() => healthHooks.reloadPrevention!());
           refocusAfterRender();
@@ -299,9 +298,9 @@ function collectPreventionBody(panel: HTMLElement) {
   return body;
 }
 
-async function deletePreventionRecord(row: PreventionRecordRow | null) {
+async function deletePreventionRecord(row: PreventionRecordRow | null, dialog?: DialogHandle) {
   if (!row?.id) return;
-  closeModal({ force: true });
+  dialog?.close({ force: true });
   const idx = prevention.records.findIndex((r) => r.id === row.id);
   if (idx === -1) return;
   const [removed] = prevention.records.splice(idx, 1);

@@ -6,7 +6,7 @@
 import { api } from '/api.js';
 import { t } from '/i18n.js';
 import { esc } from '/utils/html.js';
-import { openModal, closeModal, captureModalContext, reportFieldErrors, constraintErrors, refocusAfterRender } from '/components/modal.js';
+import { openModal, reportFieldErrors, constraintErrors, refocusAfterRender } from '/components/modal.js';
 import { reloadAfterSave } from '/utils/reload-after-save.js';
 import { healthHooks } from '../state.ts';
 import { readOnly } from '../access.ts';
@@ -29,7 +29,7 @@ interface ApiErrorLike {
 
 export function openCycleImportModal() {
   if (readOnly()) return;  // #1265, dritte Linie: auch ein Aufruf ohne Knopf endet hier
-  openModal({
+  const dialog = openModal({
     title: t('health.cycle.import.title'),
     size: 'sm',
     content: `
@@ -50,7 +50,7 @@ export function openCycleImportModal() {
         </div>
       </form>`,
     onSave(panel) {
-      panel.querySelector('[data-action="cancel"]')?.addEventListener('click', () => closeModal({ force: true }));
+      panel.querySelector('[data-action="cancel"]')?.addEventListener('click', () => dialog.close({ force: true }));
 
       const fileInput = panel.querySelector('#cycle-import-file');
       const pasteInput = panel.querySelector('#cycle-import-paste');
@@ -76,11 +76,10 @@ export function openCycleImportModal() {
           !csv && [pasteInput, t('health.cycle.import.emptyError')],
         ])) return;
 
-        const modalContext = captureModalContext();
         submitBtn.disabled = true;
         try {
           const { data } = await api.post('/health/cycle/import', { csv });
-          closeModal({ force: true, context: modalContext });
+          dialog.close({ force: true });
           showToast(
             t('health.cycle.import.resultToast', { imported: data.imported, skipped: data.skipped }),
             'success',

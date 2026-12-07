@@ -258,16 +258,26 @@ const assertNoServerText = () => {
   for (const [text] of toasts) assert.doesNotMatch(String(text), /Server sentence/, 'der Text des Servers im Toast');
 };
 
+// Der Griff eines offenen Dialogs, wie openModal() ihn liefert: close()
+// schliesst DIESEN Dialog, mit dem Kontext seines Oeffnens (#1997). Die
+// Loeschwege bekommen ihn vom Dialog, aus dem sie kommen.
+/** @returns {import('../public/components/modal.js').DialogHandle} */
+const griff = () => {
+  const stubs = /** @type {{ __modalContextId?: () => string, __closeModal?: (opts: object) => boolean }} */ (/** @type {unknown} */ (globalThis));
+  const context = stubs.__modalContextId?.() ?? 'test-modal-context';
+  return { signal: new AbortController().signal, isOpen: () => true, close: async (o = {}) => Boolean(stubs.__closeModal?.({ ...o, context })) };
+};
+
 // Loeschen: die 404 der Gesundheit heisst "geloescht" ODER "Betreuung entzogen,
 // die Zeile steht noch" - deshalb nie ein Erfolg, sondern der Satz und frischer
 // Stand vom Server (Codex an #1971).
 const LOESCHEN = [
   ['Medikament', () => page.deleteMed(/** @type {import('../public/pages/health/types.ts').MedicationRow} */ (/** @type {unknown} */ ({ id: 3 }))), '/health/medications/3', 'health_medication_not_found', 'health.errorMedicationGone', 'health.meds.deleteError', null],
-  ['Dosis-Eintrag', () => page.deleteMedLog({ id: 4 }), '/health/logs/4', 'health_dose_not_found', 'health.errorDoseGone', 'health.meds.log.saveError', null],
+  ['Dosis-Eintrag', () => page.deleteMedLog({ id: 4 }, griff()), '/health/logs/4', 'health_dose_not_found', 'health.errorDoseGone', 'health.meds.log.saveError', null],
   ['Befund', () => page.deleteLabReport(/** @type {import('../public/pages/health/types.ts').LabReportRow} */ (/** @type {unknown} */ ({ id: 5 }))), '/health/labs/5', 'health_lab_report_not_found', 'health.errorLabReportGone', 'health.labs.deleteError', '/health/labs'],
-  ['Aktivitaet', () => page.deleteActivity(/** @type {import('../public/pages/health/types.ts').ActivityRow} */ (/** @type {unknown} */ ({ id: 6 }))), '/health/activities/6', 'health_activity_not_found', 'health.errorActivityGone', 'health.activity.deleteError', '/health/activities'],
-  ['Periode', () => page.deletePeriod(/** @type {import('../public/pages/health/types.ts').CyclePeriodRow} */ (/** @type {unknown} */ ({ id: 7 }))), '/health/cycle/periods/7', 'health_cycle_period_not_found', 'health.errorPeriodGone', 'health.cycle.deleteError', '/health/cycle/periods'],
-  ['Tageseintrag', () => page.deleteDayLog(/** @type {import('../public/pages/health/types.ts').CycleDayLogRow} */ (/** @type {unknown} */ ({ id: 8 }))), '/health/cycle/logs/8', 'health_cycle_log_not_found', 'health.errorCycleDayGone', 'health.cycle.deleteError', '/health/cycle/logs'],
+  ['Aktivitaet', () => page.deleteActivity(/** @type {import('../public/pages/health/types.ts').ActivityRow} */ (/** @type {unknown} */ ({ id: 6 })), griff()), '/health/activities/6', 'health_activity_not_found', 'health.errorActivityGone', 'health.activity.deleteError', '/health/activities'],
+  ['Periode', () => page.deletePeriod(/** @type {import('../public/pages/health/types.ts').CyclePeriodRow} */ (/** @type {unknown} */ ({ id: 7 })), griff()), '/health/cycle/periods/7', 'health_cycle_period_not_found', 'health.errorPeriodGone', 'health.cycle.deleteError', '/health/cycle/periods'],
+  ['Tageseintrag', () => page.deleteDayLog(/** @type {import('../public/pages/health/types.ts').CycleDayLogRow} */ (/** @type {unknown} */ ({ id: 8 })), griff()), '/health/cycle/logs/8', 'health_cycle_log_not_found', 'health.errorCycleDayGone', 'health.cycle.deleteError', '/health/cycle/logs'],
 ];
 
 // Seit R23 (D6) gehen Dosis-Eintrag, Aktivitaet, Periode und Tageseintrag mit
@@ -557,11 +567,12 @@ test('Einstellungen: eine Vorsorgeart speichern, die ein anderer Admin geloescht
 
 // #1997: die ERFOLGSWEGE. Kommt die Antwort erst, nachdem der Nutzer den
 // Dialog geschlossen und einen anderen geoeffnet hat, schliesst sie nur den
-// EIGENEN. Ob der Slot noch denselben Dialog haelt, entscheidet
-// closeModal({ context }) in components/modal.js (am echten Modul gemessen in
-// test-modal-dead-time.js); hier zaehlt die Verdrahtung: jeder Erfolgsweg der
-// Seite reicht den VOR der Anfrage gemerkten Kontext hinein. Ohne ihn traefe
-// das force-Schliessen den Dialog, der gerade offen ist, samt seinen Eingaben.
+// EIGENEN. Ob der Slot noch denselben Dialog haelt, entscheidet der Griff, den
+// openModal() in components/modal.js liefert (close() wie closeModal({ context }),
+// am echten Modul gemessen in test-modal-dead-time.js); hier zaehlt die
+// Verdrahtung: jeder Erfolgsweg der Seite schliesst ueber den Griff seines
+// Dialogs, also mit dem Kontext seines Oeffnens. Ein closeModal() ohne ihn
+// traefe den Dialog, der gerade offen ist, samt seinen Eingaben.
 const ERFOLGSWEGE = [
   ['Messwert', () => dialog(() => page.openVitalModal(/** @type {import('../public/pages/health/dialogs/vital.ts').OpenVitalOptions} */ (/** @type {unknown} */ ({ type: 'weight' }))), {
     '#vital-measured-at': { value: '2026-01-05T08:00' }, '#vital-value': { value: '70' },
@@ -588,7 +599,7 @@ test('Seite: Erfolg nach Dialogwechsel - jeder Erfolgsweg schliesst nur mit dem 
   page.setViewStateForTest('prevention', { types: [{ id: 12, name: 'Tetanus' }], records: [] });
   const wege = [
     ...ERFOLGSWEGE.map(([name, oeffne, form]) => [name, async () => { const d = await oeffne(); await d.absenden(form); }]),
-    ['Dosis-Eintrag loeschen', () => page.deleteMedLog({ id: 4 })],
+    ['Dosis-Eintrag loeschen', () => page.deleteMedLog({ id: 4 }, griff())],
   ];
   try {
     for (const [name, lauf] of wege) {

@@ -6,7 +6,7 @@
 import { api } from '/api.js';
 import { t } from '/i18n.js';
 import { esc } from '/utils/html.js';
-import { openModal, closeModal, captureModalContext, reportFieldErrors, constraintErrors, refocusAfterRender } from '/components/modal.js';
+import { openModal, reportFieldErrors, constraintErrors, refocusAfterRender, type DialogHandle } from '/components/modal.js';
 import { reloadAfterSave } from '/utils/reload-after-save.js';
 import { healthHooks } from '../state.ts';
 import { readOnly } from '../access.ts';
@@ -36,7 +36,7 @@ export function openMedLogModal(logId: number) {
   const timeValue = String(when).length >= 16 ? String(when).slice(11, 16) : '';
   const isScheduled = Boolean(entry.schedule_id);
 
-  openModal({
+  const dialog = openModal({
     title: t('health.meds.log.editTitle'),
     size: 'sm',
     content: `
@@ -83,8 +83,8 @@ export function openMedLogModal(logId: number) {
       statusField.addEventListener('change', syncWhen);
       syncWhen();
 
-      panel.querySelector('[data-action="cancel"]')?.addEventListener('click', () => closeModal({ force: true }));
-      panel.querySelector('[data-action="medlog-delete"]')?.addEventListener('click', () => deleteMedLog(entry));
+      panel.querySelector('[data-action="cancel"]')?.addEventListener('click', () => dialog.close({ force: true }));
+      panel.querySelector('[data-action="medlog-delete"]')?.addEventListener('click', () => deleteMedLog(entry, dialog));
 
       panel.querySelector('#medlog-form').addEventListener('submit', async (e: Event) => {
         e.preventDefault();
@@ -100,11 +100,10 @@ export function openMedLogModal(logId: number) {
           const time = panel.querySelector('#medlog-time')?.value || '00:00';
           if (date) body.taken_at = `${date}T${time.length === 5 ? time : '00:00'}:00`;
         }
-        const modalContext = captureModalContext();
         submitBtn.disabled = true;
         try {
           await api.patch(`/health/logs/${entry.id}`, body);
-          closeModal({ force: true, context: modalContext });
+          dialog.close({ force: true });
           showToast(t('health.meds.log.saved'), 'success');
           await reloadAfterSave(() => healthHooks.reloadMedViews!());
           refocusAfterRender();
@@ -118,9 +117,9 @@ export function openMedLogModal(logId: number) {
   });
 }
 
-export function deleteMedLog(entry: { id: number } | null) {
+export function deleteMedLog(entry: { id: number } | null, dialog?: DialogHandle) {
   if (!entry?.id) return;
-  closeModal({ force: true, context: captureModalContext() });
+  dialog?.close({ force: true });
   deleteRowWithUndo({
     area: 'medLogs', id: entry.id, path: `/health/logs/${entry.id}`,
     message: t('health.meds.log.deleted'), reload: healthHooks.reloadMedViews!, errorKey: 'health.meds.log.saveError',

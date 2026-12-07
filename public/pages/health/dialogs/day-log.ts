@@ -7,7 +7,7 @@ import { api } from '/api.js';
 import { t } from '/i18n.js';
 import { dateText } from '/utils/date-format.js';
 import { esc } from '/utils/html.js';
-import { openModal, closeModal, captureModalContext, reportFieldErrors, constraintErrors, advancedSection, refocusAfterRender } from '/components/modal.js';
+import { openModal, reportFieldErrors, constraintErrors, advancedSection, refocusAfterRender, type DialogHandle } from '/components/modal.js';
 import { FLOW_LEVELS, SYMPTOM_TYPES, MOOD_TYPES, normalizeSymptomEntries, CERVIX_MUCUS_TYPES, TEST_RESULT_VALUES, INTIMACY_TYPES, BASAL_TEMP_UNITS } from '/shared/health-cycle.js';
 import { reloadAfterSave } from '/utils/reload-after-save.js';
 import { healthHooks } from '../state.ts';
@@ -173,7 +173,7 @@ export function openDayLogModal(dateKey: string) {
         </div>
 `;
 
-  openModal({
+  const dialog = openModal({
     // DER PUNKT HAENGT AM TITEL (R22, Critique a5): im schmalen Blatt brach
     // die Zeile vor dem Trenner, und die zweite begann mit "· 22.10.2026".
     // Das geschuetzte Leerzeichen davor laesst den Umbruch nur NACH ihm zu.
@@ -247,21 +247,21 @@ export function openDayLogModal(dateKey: string) {
       // bereits im DOM und regulaer fokussierbar, kein Timeout noetig.
       panel.querySelector('[data-group="flow"] .health-choice')?.focus();
 
-      panel.querySelector('[data-action="cancel"]')?.addEventListener('click', () => closeModal({ force: true }));
-      panel.querySelector('[data-action="cycle-delete-log"]')?.addEventListener('click', () => deleteDayLog(existing));
+      panel.querySelector('[data-action="cancel"]')?.addEventListener('click', () => dialog.close({ force: true }));
+      panel.querySelector('[data-action="cycle-delete-log"]')?.addEventListener('click', () => deleteDayLog(existing, dialog));
 
       // Schnelleinstieg in Medikamente/Vitalwerte, OHNE den
-      // eingebauten Dirty-Check zu umgehen - ein normaler closeModal()-Aufruf
+      // eingebauten Dirty-Check zu umgehen - ein normaler dialog.close()-Aufruf
       // (kein force) fragt bei ungespeicherten Aenderungen wie gewohnt nach
       // Verwerfen/Abbrechen, und nur ein tatsaechlich abgeschlossenes
       // Schliessen (true zurueckgegeben) navigiert weiter. Einfacher und
       // robuster als ein zweiter, eigener "dirty"-Tracker neben dem des
       // Modal-Systems.
       panel.querySelector('[data-action="cycle-log-painkiller"]')?.addEventListener('click', async () => {
-        if (await closeModal()) navigate('/health/meds');
+        if (await dialog.close()) navigate('/health/meds');
       });
       panel.querySelector('[data-action="cycle-log-weight"]')?.addEventListener('click', async () => {
-        if (await closeModal()) navigate('/health/vitals');
+        if (await dialog.close()) navigate('/health/vitals');
       });
 
       panel.querySelector('#cycle-log-form').addEventListener('submit', async (e: SubmitEvent) => {
@@ -295,11 +295,10 @@ export function openDayLogModal(dateKey: string) {
           visibility: panel.querySelector('#cycle-log-visibility').value || 'private',
           note: panel.querySelector('#cycle-log-note').value.trim() || null,
         };
-        const modalContext = captureModalContext();
         submitBtn.disabled = true;
         try {
           await api.post('/health/cycle/logs', body);
-          closeModal({ force: true, context: modalContext });
+          dialog.close({ force: true });
           showToast(t('health.cycle.saved'), 'success');
           await reloadAfterSave(() => healthHooks.reloadCycle!());
           refocusAfterRender();
@@ -313,9 +312,9 @@ export function openDayLogModal(dateKey: string) {
   });
 }
 
-export function deleteDayLog(log: CycleDayLogRow | null | undefined) {
+export function deleteDayLog(log: CycleDayLogRow | null | undefined, dialog?: DialogHandle) {
   if (!log?.id) return;
-  closeModal({ force: true, context: captureModalContext() });
+  dialog?.close({ force: true });
   deleteRowWithUndo({
     area: 'cycleLogs', id: log.id, path: `/health/cycle/logs/${log.id}`,
     message: t('health.cycle.logDeleted'), reload: healthHooks.reloadCycle!, errorKey: 'health.cycle.deleteError',

@@ -6,7 +6,7 @@
 import { api } from '/api.js';
 import { t } from '/i18n.js';
 import { esc, REQUIRED_MARK } from '/utils/html.js';
-import { openModal, closeModal, captureModalContext, confirmOverModal, reportFieldError, reportFieldErrors, constraintErrors, advancedSection, refocusAfterRender, dialogInitialFocus } from '/components/modal.js';
+import { openModal, confirmOverModal, reportFieldError, reportFieldErrors, constraintErrors, advancedSection, refocusAfterRender, dialogInitialFocus } from '/components/modal.js';
 import { rowActionHtml } from '/utils/row-action.js';
 import { formRowsHtml } from '/utils/form-row.js';
 import { toggleRowHtml } from '/settings/components.js';
@@ -50,7 +50,7 @@ export function openMedModal(med: MedDialogRow | null) {
   const moreOpen = [med?.stock_qty, med?.stock_unit, med?.refill_threshold, med?.note]
     .some((v) => v != null && String(v).trim() !== '');
 
-  openModal({
+  const dialog = openModal({
     staged: !isEdit, // Buehne zuerst, Felder nach dem ersten Bild (modal.js, R21 a6)
     title: isEdit ? t('health.meds.edit') : t('health.meds.add'),
     // Anlegen: erstes Pflichtfeld; Bearbeiten: am Finger der Titel (R24 D4, G5 P2-4).
@@ -158,7 +158,7 @@ export function openMedModal(med: MedDialogRow | null) {
       prnFlag.addEventListener('change', syncPrn);
       syncPrn();
 
-      panel.querySelector('[data-action="cancel"]')?.addEventListener('click', () => closeModal({ force: true }));
+      panel.querySelector('[data-action="cancel"]')?.addEventListener('click', () => dialog.close({ force: true }));
       panel.querySelector('[data-action="med-delete"]')?.addEventListener('click', () => deleteMed(med));
 
       panel.querySelector('#med-form').addEventListener('submit', async (e: Event) => {
@@ -173,7 +173,6 @@ export function openMedModal(med: MedDialogRow | null) {
           reportFieldError(panel.querySelector('#med-name'), t('health.meds.nameRequired'));
           return;
         }
-        const modalContext = captureModalContext();
         submitBtn.disabled = true;
         try {
           if (isEdit) await api.patch(`/health/medications/${med!.id}`, body);
@@ -184,7 +183,7 @@ export function openMedModal(med: MedDialogRow | null) {
           // Vorher kamen die Zeitfenster einzeln nach dem Medikament, und ein
           // Abbrechen nach einem gescheiterten Zeitfenster liess es stehen.
           else await api.post('/health/medications', { ...body, schedules: draft, ...ownerField(meds.personId, meds.meId) });
-          closeModal({ force: true, context: modalContext });
+          dialog.close({ force: true });
           showToast(t('health.meds.saved'), 'success');
           await reloadAfterSave(() => healthHooks.reloadMedViews!());
           refocusAfterRender();
