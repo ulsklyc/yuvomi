@@ -3,12 +3,15 @@
  * Zweck: Reine Funktionen deriveFlag() (Referenz-Flag-Ableitung, spiegelt den
  *        Server), summarizeReport() (Analyten-Anzahl + Auffälligkeiten),
  *        analyteNames() (distinkte Analyt-Namen) und analyteTrend()
- *        (chronologischer Werteverlauf fürs Chart). DOM-frei.
+ *        (chronologischer Werteverlauf fürs Chart); dazu der gezeichnete Befund
+ *        (test/health-harness.js): Zeilen mobil, Fokus nach der Wahl.
  * Ausführen: node --loader ./test/test-browser-loader.mjs --test test/test-health-labs.js
  */
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { healthSource } from './page-files.js';
+import { withHealth } from './health-harness.js';
+import { parseHtml, select } from './fake-dom.js';
+import { sheet, PHONE, DESKTOP } from './css-cascade.js';
 
 const {
   deriveFlag,
@@ -193,33 +196,60 @@ test('analyteTrend: leerer Name oder leere Eingabe → []', () => {
 // die Bewertung („Niedrig") lag rechts ausserhalb des Bilds. Unter 640px steht
 // jeder Analyt jetzt als Zeile (Name links, Wert rechts, Referenz und
 // Bewertung darunter), auffaellige zuerst.
+const BEFUNDE = [
+  { id: 7, report_date: '2026-10-03', lab_name: 'Praxis', results: [
+    { id: 1, analyte: 'Ferritin', value_num: 24, unit: 'ng/ml', flag: 'normal', ref_low: 15, ref_high: 150 },
+    { id: 2, analyte: 'Vitamin D', value_num: 22, unit: 'ng/ml', flag: 'low', ref_low: 30, ref_high: 100 },
+    { id: 3, analyte: 'Kalium', value_num: 4.2, flag: null, ref_low: null, ref_high: null },
+    { id: 4, analyte: 'TSH', value_num: 5, unit: 'mU/l', flag: 'high', ref_low: 0.4, ref_high: 4 },
+  ] },
+  { id: 6, report_date: '2026-08-01', lab_name: 'Praxis', results: [
+    { id: 5, analyte: 'Ferritin', value_num: 30, unit: 'ng/ml', flag: 'normal', ref_low: 15, ref_high: 150 },
+  ] },
+];
+const labsSeite = { route: '/health/labs', answers: { '/health/labs': { data: BEFUNDE } } };
+
 test('Laborwerte mobil: Zeilen statt seitlich scrollender Tabelle, auffaellige zuerst (Critique 2026-10-16)', async () => {
-  const { readFileSync } = await import('node:fs');
-  const { eachRule } = await import('./css-rules.js');
-  const src = healthSource();
-  const fn = src.slice(src.indexOf('function resultListMarkup(results)'), src.indexOf('function referenceLabel('));
-  assert.match(fn, /const ordered = \[\.\.\.results\.filter\(abnormal\), \.\.\.results\.filter\(\(r\) => !abnormal\(r\)\)\];/, 'auffaellige Werte vorn');
-  assert.match(fn, /const abnormal = \(r\) => r\.flag === 'low' \|\| r\.flag === 'high';/);
-  assert.match(fn, /health-lab-rows__ref">\$\{esc\(t\('health\.labs\.col\.reference'\)\)\}/, 'die Referenz ist beschriftet');
-  assert.match(fn, /flagIndicatorMarkup\(r\.flag\)/, 'die Bewertung kommt als Pfeil plus Wort, wie in der Tabelle');
-  assert.match(src, /\$\{resultListMarkup\(results\)\}/, 'der Befund rendert beide Fassungen');
-  const css = readFileSync(new URL('../public/styles/health.css', import.meta.url), 'utf8');
-  const rules = [...eachRule(css)];
-  const phone = (r) => r.at.some((a) => /max-width:\s*639px/.test(a));
-  assert.ok(rules.some((r) => phone(r) && r.selector.trim() === '.health-lab-table-wrap' && /display:\s*none/.test(r.body)), 'mobil keine Tabelle');
-  assert.ok(rules.some((r) => phone(r) && r.selector.trim() === '.health-lab-rows' && /display:\s*block/.test(r.body)), 'mobil die Zeilen');
-  assert.ok(rules.some((r) => !r.at.length && r.selector.trim() === '.health-lab-rows' && /display:\s*none/.test(r.body)), 'ab 640px die Tabelle');
+  await withHealth(labsSeite, ({ container }) => {
+    assert.ok(container.querySelector('.health-lab-rows'), 'der Befund ist gezeichnet');
+    const zeilen = container.querySelectorAll('.health-lab-rows__row');
+    const name = (z) => z.querySelector('.health-lab-rows__analyte').textContent.trim();
+    assert.deepEqual(zeilen.map(name), ['Vitamin D', 'TSH', 'Ferritin', 'Kalium'], 'auffaellige Werte vorn, sonst die Reihenfolge des Befunds');
+    const vitD = zeilen[0];
+    assert.match(vitD.querySelector('.health-lab-rows__ref')?.textContent ?? '', /health\.labs\.col\.reference/, 'die Referenz ist beschriftet');
+    const zeilenFlagge = vitD.querySelector('.health-lab-rows__meta .health-lab-flag');
+    const tabellenFlagge = container.querySelector('.health-lab-table-wrap .health-lab-flag--low');
+    assert.ok(zeilenFlagge && tabellenFlagge, 'die Bewertung steht in Zeile und Tabelle');
+    assert.equal(zeilenFlagge.outerHTML, tabellenFlagge.outerHTML, 'als Pfeil plus Wort, wie in der Tabelle');
+    assert.ok(!zeilen[3].querySelector('.health-lab-rows__meta'), 'ohne Referenz und Bewertung keine leere Zeile darunter');
+    // Je Breite eine Fassung, wie die Kaskade sie zeigt.
+    const css = sheet('health.css');
+    const tabelle = container.querySelector('.health-lab-table-wrap');
+    const liste = container.querySelector('.health-lab-rows');
+    assert.ok(tabelle && liste, 'beide Fassungen stehen im Markup');
+    assert.equal(css.value(tabelle, 'display', { env: PHONE }), 'none', 'mobil keine Tabelle');
+    assert.equal(css.value(liste, 'display', { env: PHONE }), 'block', 'mobil die Zeilen');
+    assert.equal(css.value(liste, 'display', { env: DESKTOP }), 'none', 'ab 640px keine Zeilen');
+    assert.notEqual(css.value(tabelle, 'display', { env: DESKTOP }), 'none', 'ab 640px die Tabelle');
+  });
 });
 
 // Re-Critique 2026-10-17 (Persona Sam): wer per Tastatur einen anderen Befund
 // waehlte, verlor den Fokus an BODY - der Neuaufbau tauschte die Liste aus.
 // Gemessen im Browser (Playwright, 1440 und 390): vorher BODY, nachher die
-// gewaehlte Karte. Der Guard haelt die Verdrahtung: nach renderLabsShell()
-// bekommt die Karte DERSELBEN ID den Fokus.
+// gewaehlte Karte. Hier an der gezeichneten Seite: nach dem Tipp steht der
+// Fokus auf der Karte DESSELBEN Befunds im neuen Baum.
 test('Laborwerte: die Wahl eines Befunds behaelt den Fokus auf seiner Karte', async () => {
-  const src = healthSource();
-  const fn = src.slice(src.indexOf('function wireLabs()'), src.indexOf('function wireLabsDetail()'));
-  assert.match(fn, /labs\.selectedReportId = id;\s*renderLabsShell\(\);[\s\S]{0,400}labs\.root\.querySelector\(`\.health-lab-card\[data-report-id="\$\{id\}"\]`\)\?\.focus\(\{ preventScroll: true \}\);/);
+  await withHealth(labsSeite, ({ container, doc }) => {
+    const karte = (id) => container.querySelector(`.health-lab-card[data-report-id="${id}"]`);
+    const alt = karte(6);
+    assert.ok(alt, 'die Karte des aelteren Befunds steht in der Liste');
+    alt.click();
+    const neu = karte(6);
+    // Elemente nie an assert.equal: die Fehlermeldung formatierte den ganzen Baum.
+    assert.ok(neu && neu !== alt, 'die Liste wurde neu aufgebaut');
+    assert.ok(doc.activeElement === neu, `der Fokus steht auf der gewaehlten Karte, nicht auf ${doc.activeElement?.tagName}`);
+  });
 });
 
 // --------------------------------------------------------
