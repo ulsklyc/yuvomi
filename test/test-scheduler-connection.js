@@ -531,7 +531,7 @@ test('the CalDAV reminders entries ask the connection they are handed, never a h
  * small in-memory store.
  * @param {import('node:test').TestContext} t
  */
-function seedTodoOutbound(t) {
+function seedTodoOutbound(t, { refuseCarry = false } = {}) {
   const base = 'https://sched-todo-out.dav.test/';
   const tasksUrl = `${base}tasks/`;
   const fromUrl = `${base}shop-a/`;
@@ -590,6 +590,7 @@ function seedTodoOutbound(t) {
       .filter(([url]) => url.startsWith(calendar.url) && (!objectUrls || objectUrls.includes(url)))
       .map(([url, obj]) => ({ url, ...obj })),
     createCalendarObject: async (/** @type {any} */ { calendar, filename, iCalString }) => {
+      if (refuseCarry && calendar.url === toUrl) throw Object.assign(new Error('refused'), { status: 403 });
       sent.created++;
       store.set(`${calendar.url}${String(filename).replace(/^\.\//, '')}`, { data: iCalString, etag: '"n"' });
       return { ok: true, status: 201 };
@@ -612,7 +613,7 @@ function seedTodoOutbound(t) {
     queued: db.prepare('SELECT COUNT(*) AS n FROM caldav_todo_pending_deletions WHERE account_id = ?').get(account).n,
     carriedTo: db.prepare('SELECT external_object_url FROM shopping_items WHERE id = ?').get(carried).external_object_url,
   });
-  return { sent, outcome, toUrl, createClient: async () => client };
+  return { sent, outcome, toUrl, carried, createClient: async () => client };
 }
 
 test('a CalDAV reminders sync that sends reads no connection from caldav-todo-outbound/', async (t) => {
@@ -633,6 +634,36 @@ test('the VTODO immediate attempt reads no connection from caldav-todo-outbound/
   await todoOutbound.flushOutbound({ createClient });
   assert.deepEqual(outcome(), { uploaded: true, changed: true, queued: 0, carriedTo: `${toUrl}carry.ics` }, JSON.stringify(sent));
   assert.equal(todoOutboundReads, 0);
+});
+
+test('a refused carry counts its attempt on the connection of the attempt', async (t) => {
+  // The target refuses the item (403): the move stays and counts one attempt.
+  const { carried, createClient } = seedTodoOutbound(t, { refuseCarry: true });
+  todoOutboundReads = 0;
+  await todoOutbound.flushOutbound({ createClient });
+  assert.equal(db.prepare('SELECT outbound_move_attempts AS n FROM shopping_items WHERE id = ?').get(carried).n, 1);
+  assert.equal(todoOutboundReads, 0);
+});
+
+test('deleting a CalDAV account detaches its VTODO rows on the connection it was handed', () => {
+  const account = Number(db.prepare(`
+    INSERT INTO caldav_accounts (name, caldav_url, username, password) VALUES ('SchedGone', 'https://sched-gone.dav.test/', 'u', 'p')
+  `).run().lastInsertRowid);
+  const task = Number(db.prepare(`
+    INSERT INTO tasks (title, created_by, external_source, external_uid, external_account_id)
+    VALUES ('Sched detached', (SELECT MIN(id) FROM users), 'caldav', 'sched-detached', ?)
+  `).run(account).lastInsertRowid);
+  try {
+    caldavSyncReads = 0;
+    todoOutboundReads = 0;
+    caldavSync.deleteAccount(db, account);
+    assert.equal(db.prepare('SELECT external_account_id FROM tasks WHERE id = ?').get(task).external_account_id, null, 'the row was detached');
+    assert.equal(caldavSyncReads, 0);
+    assert.equal(todoOutboundReads, 0);
+  } finally {
+    db.prepare('DELETE FROM tasks WHERE id = ?').run(task);
+    db.prepare('DELETE FROM caldav_accounts WHERE id = ?').run(account);
+  }
 });
 
 test('the VTODO immediate attempt asks the current connection, never a held one', async () => {

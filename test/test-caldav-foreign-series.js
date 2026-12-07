@@ -483,6 +483,28 @@ test('Unteraufgaben der anderen App gehen mit dem Master, die erledigte Zeile be
   assert.equal(dav.objectNames(listUrl).length, 3, 'nichts geloescht, keine Kopie liegen geblieben');
 });
 
+test('Das letzte Vorkommen zaehlt nach dem Tag in der Zone des Haushalts, nicht nach UTC', (t) => {
+  // Ob das Abhaken das letzte Vorkommen war, haengt am Tag des Abhakens. Den
+  // nimmt die Feldabbildung aus der Zone, die ihr Aufrufer mitgibt (die des
+  // Haushalts, Strang 4S). Abgehakt wird das Vorkommen vom 4. November, die
+  // Serie endet am 5.: um 23:30 UTC am 5. ist in Kiritimati schon der 6., und
+  // es folgt keins mehr - in UTC ist noch der 5., und der 5. steht noch aus.
+  t.mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-11-05T23:30:00Z') });
+  const rule = 'FREQ=DAILY;UNTIL=20261105';
+  const task = {
+    id: 9101, title: 'Giessen', status: 'done', due_date: '2026-11-04', due_time: null,
+    is_recurring: 1, recurrence_rule: rule, external_rrule: rule,
+    external_source: 'caldav', external_uid: 'apple-master-zone@test', external_account_id: 1,
+  };
+  const serverIcs = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'BEGIN:VTODO', 'UID:apple-master-zone@test',
+    'DUE;VALUE=DATE:20261104', `RRULE:${rule}`, 'SUMMARY:Giessen', 'END:VTODO', 'END:VCALENDAR'].join('\r\n');
+  const { icsFieldsForTask } = todoOutbound;
+  assert.equal(icsFieldsForTask(task, false, 'Pacific/Kiritimati', serverIcs).STATUS, 'COMPLETED',
+    'in Kiritimati ist das Abhaken das letzte Vorkommen');
+  assert.equal(icsFieldsForTask(task, false, 'UTC', serverIcs).STATUS, undefined,
+    'in UTC folgt noch eins: der Master bleibt offen');
+});
+
 // ── Zweite Review-Runde auf #2543: unsichere Enden und einzelne Tage ────────
 
 test('Ein Ende mit Uhrzeit oder an einer Serie mit Uhrzeit bleibt gesperrt (Review #2543)', async () => {
