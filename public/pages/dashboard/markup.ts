@@ -13,13 +13,12 @@ import type { ChildPart, ElementPart, PartInfo } from 'lit-html/directive.js';
 // wire them twice. Rendering into the same container across states (with
 // @event bindings) is a change of behaviour and comes in its own step.
 //
-// A string is still accepted while the page moves over, and for markup that
-// only exists as a string outside this folder (icons, the empty row, the
-// avatar stack): `foreign()` parses it into nodes at render time
-// (docs/frontend-templates.md, "Foreign markup").
+// Markup that only exists as a string outside this folder (icons, the empty
+// row, the avatar stack) enters a template through `foreign()`, which parses
+// it into nodes at render time (docs/frontend-templates.md, "Foreign markup").
 
-/** What a renderer of the overview returns. A string is markup from before step 2c. */
-export type Markup = TemplateResult | typeof nothing | string;
+/** What a renderer of the overview returns: a template, or `nothing`. */
+export type Markup = TemplateResult | typeof nothing;
 
 /** Where `draw()` puts the markup: in place of the children, or an insertAdjacent position. */
 export type DrawPosition = 'replace' | InsertPosition;
@@ -38,11 +37,6 @@ function parseForeign(html: string, doc: Document): ChildNode[] {
 
 /** The markup as a fresh fragment of `doc`. */
 function fragmentOf(value: Markup, doc: Document): DocumentFragment {
-  if (typeof value === 'string') {
-    const parsed = doc.createDocumentFragment();
-    parsed.append(...parseForeign(value, doc));
-    return parsed;
-  }
   // lit's own fragment: nothing else writes into it before it is inserted.
   const drawn = doc.createDocumentFragment();
   render(value, drawn, { creationScope: doc });
@@ -55,12 +49,6 @@ function fragmentOf(value: Markup, doc: Document): DocumentFragment {
  * positions for `insertAdjacentHTML(position, html)`.
  */
 export function draw(target: Element, value: Markup, position: DrawPosition = 'replace') {
-  // A string goes in as it always did, through the target's own parser.
-  if (typeof value === 'string') {
-    if (position === 'replace') target.replaceChildren();
-    target.insertAdjacentHTML(position === 'replace' ? 'afterbegin' : position, value);
-    return;
-  }
   const frag = fragmentOf(value, docOf(target));
   if (position === 'replace') target.replaceChildren(frag);
   else if (position === 'afterbegin') target.prepend(frag);
@@ -155,16 +143,31 @@ export abstract class ElementAttributes extends Directive {
   }
 }
 
-/** A child value: a template as it is, a string from before step 2c as foreign markup. */
-export function asChild(value: Markup | null | undefined) {
-  if (value == null || value === '') return nothing;
-  return typeof value === 'string' ? foreign(value) : value;
+/** True for a value that draws nothing: `nothing`, null, undefined. */
+export function isEmptyMarkup(value: Markup | null | undefined) {
+  return value == null || value === nothing;
 }
 
-/** True for a value that draws nothing: '', `nothing`, null, undefined. */
-export function isEmptyMarkup(value: Markup | null | undefined) {
-  return value == null || value === '' || value === nothing;
+class FieldDefault extends ElementAttributes {
+  override render(_value: string): unknown {
+    return nothing;
+  }
+
+  protected attributes([value]: unknown[]) {
+    return { value: String(value) };
+  }
 }
+
+/**
+ * The `value` attribute of an `<input>` (`<input type="checkbox" ${fieldDefault(id)}>`),
+ * as the markup string wrote it: the default value. `value=${v}` on an input
+ * is LIT-BINDING (the default, not what the field shows once the user typed);
+ * that is exactly what a dialog drawn once per open wants - its fields start
+ * at the stored value and are never drawn again while open. A checkbox or
+ * radio submits this value. The argument is a string, so `sameMarkup`
+ * compares it.
+ */
+export const fieldDefault = directive(FieldDefault);
 
 /**
  * Whether two markup values draw the same DOM: the same template literal

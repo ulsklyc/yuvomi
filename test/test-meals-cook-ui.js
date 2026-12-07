@@ -323,7 +323,7 @@ test('Wandtablett, "Wer heute dran ist": der Koch der heutigen Mahlzeit zaehlt m
       // die Zahl am Gesicht ist die Liste (R23).
       const afternoon = new Date();
       afternoon.setHours(15, 0, 0, 0);
-      const html = dashboard.renderWallSurface({ todayMeals, urgentTasks, wallTasks, users: /** @type {import('../public/pages/dashboard/state.ts').OverviewMember[]} */ ([ANNA_WAND, BEN_WAND]) }, null, { now: afternoon });
+      const html = markupOf(dashboard.renderWallSurface({ todayMeals, urgentTasks, wallTasks, users: /** @type {import('../public/pages/dashboard/state.ts').OverviewMember[]} */ ([ANNA_WAND, BEN_WAND]) }, null, { now: afternoon }));
       return abschnitt(html, 'class="wall__who"', '</section>');
     } finally {
       globalThis.window.yuvomi = zuvor;

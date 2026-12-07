@@ -1,5 +1,7 @@
 import { getLocale, formatTime, t } from '/i18n.js';
-import { esc } from '/utils/html.js';
+import { html, nothing } from 'lit-html';
+import type { TemplateResult } from 'lit-html';
+import { safeUrl } from '/utils/safe-url.ts';
 import { zonedTimeKey, zonedDateKey } from '/shared/timezone.js';
 import { sharedSurname, renderAvatarStack } from '/components/user-multi-select.js';
 import { isSoloHousehold } from '/utils/household.js';
@@ -17,6 +19,7 @@ import type { OverviewData, OverviewEvent, OverviewMember, OverviewShift, Overvi
 import { MEAL_SORT_TIME, renderTodayRow, todayEventRow } from './program.ts';
 import type { TodayRow } from './program.ts';
 import { mealCookPerson } from '../tiles/meals.ts';
+import { foreign } from '../markup.ts';
 
 /** Where an entry stands against the clock: over, running, or still ahead. */
 export type TimelineState = 'past' | 'now' | 'next';
@@ -488,7 +491,7 @@ const timelineTone = (item: TimelineEntry | TimelinePlaced) => `var(--module-${T
  * den Zustand: „Emma: Schule, 08:00 bis 13:00, laeuft gerade".
  */
 export function renderTodayTimeline(timeline: TodayTimeline, now: Date = new Date(), openKey: string | null = null) {
-  if (!timeline) return '';
+  if (!timeline) return nothing;
   const nowMinute = householdMinuteOf(now);
   // Stunden, Gitter, Bloecke, Strich und Fahne stehen auf DERSELBEN gewichteten
   // Achse (timelineScale, D7); im gestauchten Teil spricht nur jede k-te Stunde.
@@ -497,9 +500,9 @@ export function renderTodayTimeline(timeline: TodayTimeline, now: Date = new Dat
     if (mark.odd) classes.push('today-timeline__hour--odd');
     if (mark.sparse) classes.push('today-timeline__hour--sparse');
     if (timeline.now != null && timelineHourCovered(timeline.scale, mark.minute, nowMinute)) classes.push('today-timeline__hour--covered');
-    return `<span class="${classes.join(' ')}" data-minute="${mark.minute}" style="--tl-at:${mark.at}">${esc(axisHourLabel(mark.minute))}</span>`;
-  }).join('');
-  const grid = `<div class="today-timeline__grid" aria-hidden="true">${timeline.marks.map((mark) => `<span style="--tl-at:${mark.at}"></span>`).join('')}</div>`;
+    return html`<span class=${classes.join(' ')} data-minute=${mark.minute} style="--tl-at:${mark.at}">${axisHourLabel(mark.minute)}</span>`;
+  });
+  const grid = html`<div class="today-timeline__grid" aria-hidden="true">${timeline.marks.map((mark) => html`<span style="--tl-at:${mark.at}"></span>`)}</div>`;
   const stateLabel: Partial<Record<TimelineState, string>> = { past: t('dashboard.todayTimelinePast'), now: t('dashboard.todayTimelineRunning') };
   const solo = timeline.lanes.length === 1 && timeline.lanes[0].key === 'all' && isSoloHousehold();
   // Der geteilte Nachname steht nicht in jeder Spur (R19): „Johnson" viermal
@@ -512,9 +515,9 @@ export function renderTodayTimeline(timeline: TodayTimeline, now: Date = new Dat
   const focusKey = [openKey, timeline.nextKey, allKeys[0]].find((key) => key && allKeys.includes(key));
   let focusTaken = false;
   const tabindex = (key: string) => {
-    if (focusTaken || key !== focusKey) return ' tabindex="-1"';
+    if (focusTaken || key !== focusKey) return '-1';
     focusTaken = true;
-    return '';
+    return nothing;
   };
   const button = (item: TimelineEntry & { state: TimelineState }, laneName: string, { allDay = false }: { allDay?: boolean } = {}) => {
     const next = item.key === timeline.nextKey;
@@ -539,53 +542,54 @@ export function renderTodayTimeline(timeline: TodayTimeline, now: Date = new Dat
     // Inhalt des Knopfs.
     const clock = allDay ? '' : item.timeLabel || '';
     const tooltip = clock ? `${item.title} · ${clock}` : item.title;
-    return `<button type="button" class="${classes.join(' ')}" data-timeline-event="${esc(item.key)}"${tabindex(item.key)}
-                    aria-expanded="${item.key === openKey ? 'true' : 'false'}" aria-controls="today-timeline-detail" title="${esc(tooltip)}">
-              <span class="sr-only">${esc(laneName)}: </span><span class="today-timeline__title">${esc(item.title)}</span>${
-      visibleTime ? `<span class="today-timeline__time"><span class="sr-only">, </span>${esc(visibleTime)}</span>` : ''}${
-      when ? `<span class="sr-only" data-timeline-when>, ${esc(spokenWhen(when, item.timeLabel))}</span>` : ''}${
-      until ? `<span class="sr-only">${esc(until)}</span>` : ''}${state ? `<span class="sr-only">, ${esc(state)}</span>` : ''}
+    return html`<button type="button" class=${classes.join(' ')} data-timeline-event=${item.key} tabindex=${tabindex(item.key)}
+                    aria-expanded=${item.key === openKey ? 'true' : 'false'} aria-controls="today-timeline-detail" title=${tooltip}>
+              <span class="sr-only">${laneName}: </span><span class="today-timeline__title">${item.title}</span>${
+      visibleTime ? html`<span class="today-timeline__time"><span class="sr-only">, </span>${visibleTime}</span>` : nothing}${
+      when ? html`<span class="sr-only" data-timeline-when>, ${spokenWhen(when, item.timeLabel)}</span>` : nothing}${
+      until ? html`<span class="sr-only">${until}</span>` : nothing}${state ? html`<span class="sr-only">, ${state}</span>` : nothing}
             </button>`;
   };
-  const band = (timeline.allDay ?? []).length ? `
+  const band = (timeline.allDay ?? []).length ? html`
       <div class="today-timeline__allday">
-        <span class="today-timeline__allday-label">${esc(t('dashboard.allDay'))}</span>
-        <ul class="today-timeline__allday-list" aria-label="${esc(t('dashboard.allDay'))}">${
-      timeline.allDay.map((item) => `<li style="--c:${timelineTone(item)}">${button({ ...item, state: 'next' }, laneNameFor(item, timeline, everyone), { allDay: true })}</li>`).join('')
+        <span class="today-timeline__allday-label">${t('dashboard.allDay')}</span>
+        <ul class="today-timeline__allday-list" aria-label=${t('dashboard.allDay')}>${
+      timeline.allDay.map((item) => html`<li style="--c:${timelineTone(item)}">${button({ ...item, state: 'next' }, laneNameFor(item, timeline, everyone), { allDay: true })}</li>`)
     }</ul>
-      </div>` : '';
+      </div>` : nothing;
   const lanes = timeline.lanes.map((lane) => {
     const name = lane.member ? lane.member.display_name ?? '' : everyone;
+    // Den Avatarstapel baut components/user-multi-select.js als String.
     const face = lane.member
-      ? renderAvatarStack([lane.member], { size: 28, maxVisible: 1 })
-      : `<span class="today-timeline__everyone" aria-hidden="true"><i data-lucide="users" class="icon-sm"></i></span>`;
-    const label = solo ? '' : `<span class="today-timeline__who" aria-hidden="true">${face}<span class="today-timeline__name">${esc(shortName(name))}</span></span>`;
-    const items = lane.items.map((item) => `
-          <li class="today-timeline__slot${item.point ? ' today-timeline__slot--point' : ''}" data-timeline-at="${item.start}" style="--tl-left:${item.left};--tl-width:${item.width};--tl-row:${item.row};--c:${timelineTone(item)}">
+      ? foreign(renderAvatarStack([lane.member], { size: 28, maxVisible: 1 }))
+      : html`<span class="today-timeline__everyone" aria-hidden="true"><i data-lucide="users" class="icon-sm"></i></span>`;
+    const label = solo ? nothing : html`<span class="today-timeline__who" aria-hidden="true">${face}<span class="today-timeline__name">${shortName(name)}</span></span>`;
+    const items = lane.items.map((item) => html`
+          <li class="today-timeline__slot${item.point ? ' today-timeline__slot--point' : ''}" data-timeline-at=${item.start} style="--tl-left:${item.left};--tl-width:${item.width};--tl-row:${item.row};--c:${timelineTone(item)}">
             ${button(item, shortName(name))}
-          </li>`).join('');
-    return `
+          </li>`);
+    return html`
         <div class="today-timeline__lane" style="--tl-rows:${lane.rows}">
           ${label}
-          <ul class="today-timeline__track" aria-label="${esc(name)}">${items}</ul>
+          <ul class="today-timeline__track" aria-label=${name}>${items}</ul>
         </div>`;
-  }).join('');
-  const nowMarker = timeline.now == null ? '' : `
+  });
+  const nowMarker = timeline.now == null ? nothing : html`
       <div class="today-timeline__past" aria-hidden="true"></div>
-      <div class="today-timeline__now" aria-hidden="true"><span class="today-timeline__now-time">${esc(formatTime(now))}</span></div>`;
+      <div class="today-timeline__now" aria-hidden="true"><span class="today-timeline__now-time">${formatTime(now)}</span></div>`;
   // Je Eintrag EINE Zeile, auch wenn er in zwei Spuren steht.
   const details = new Map<string, TodayRow>();
   for (const item of [...(timeline.allDay ?? []), ...timeline.lanes.flatMap((lane) => lane.items)]) {
     if (!details.has(item.key)) details.set(item.key, timelineDetailRow(item));
   }
   const open = details.has(openKey as string) ? openKey : null;
-  const detail = `
-    <div class="today-timeline__detail" id="today-timeline-detail"${open ? '' : ' hidden'}>${
-      [...details].map(([key, row]) => `<div class="today-timeline__detail-row" data-timeline-detail="${esc(key)}"${key === open ? '' : ' hidden'}>${renderTodayRow(row)}</div>`).join('')
+  const detail = html`
+    <div class="today-timeline__detail" id="today-timeline-detail" ?hidden=${!open}>${
+      [...details].map(([key, row]) => html`<div class="today-timeline__detail-row" data-timeline-detail=${key} ?hidden=${key !== open}>${renderTodayRow(row)}</div>`)
     }</div>`;
-  return `${band}
-    <div class="today-timeline${solo ? ' today-timeline--solo' : ''}" role="group" aria-label="${esc(t('dashboard.todayTimelineLabel'))}"
-         data-timeline-start="${timeline.start}" data-timeline-end="${timeline.end}"${timeline.knee == null ? '' : ` data-timeline-knee="${timeline.knee}"`}${timeline.now == null ? '' : ` style="--tl-now:${timeline.now}"`}>
+  return html`${band}
+    <div class="today-timeline${solo ? ' today-timeline--solo' : ''}" role="group" aria-label=${t('dashboard.todayTimelineLabel')}
+         data-timeline-start=${timeline.start} data-timeline-end=${timeline.end} data-timeline-knee=${timeline.knee == null ? nothing : timeline.knee} style=${timeline.now == null ? nothing : `--tl-now:${timeline.now}`}>
       <div class="today-timeline__axis" aria-hidden="true">${hours}${renderTimelineFlag(timeline, now)}</div>
       ${grid}
       ${lanes}
@@ -631,8 +635,8 @@ const spokenWhen = (when: RelativeWhen, clock: string | undefined) => (when.soon
 function renderTimelineFlag(timeline: TodayTimeline, now: Date) {
   const item = timeline.lanes.flatMap((lane) => lane.items).find((entry) => entry.key === timeline.nextKey);
   const when = item ? relativeWhen(item.start, now, item.timeLabel) : null;
-  if (!when) return '';
-  return `<span class="today-timeline__flag" data-timeline-flag aria-hidden="true" data-flag-at="${item!.start}" data-flag-clock="${esc(item!.timeLabel)}" style="--tl-at:${item!.left};--c:${timelineTone(item!)}">${esc(when.label)}</span>`;
+  if (!when) return nothing;
+  return html`<span class="today-timeline__flag" data-timeline-flag aria-hidden="true" data-flag-at=${item!.start} data-flag-clock=${item!.timeLabel} style="--tl-at:${item!.left};--c:${timelineTone(item!)}">${when.label}</span>`;
 }
 
 /* Abstand zwischen Fahne und dem, dem sie ausweicht (Jetzt-Pille, Stunde). */
@@ -686,9 +690,9 @@ export function placeTodayTimelineFlag(timeline: HTMLElement) {
  *     passen neben das 20px-Gesicht, ohne die Spur zu erhoehen.
  */
 export function renderTodayMiniTimeline(timeline: TodayTimeline, now: Date = new Date()) {
-  if (!timeline) return '';
+  if (!timeline) return nothing;
   const ahead = timeline.lanes.filter((lane) => lane.items.some((item) => item.state !== 'past'));
-  if (!ahead.length) return '';
+  if (!ahead.length) return nothing;
   const span = timeline.end - timeline.start;
   // LINEAR, NICHT GEWICHTET (D7): die Kurzfassung zeigt die Form des ganzen
   // Tages in gleichen Schritten; die gestauchte Vergangenheit gilt nur der
@@ -700,20 +704,21 @@ export function renderTodayMiniTimeline(timeline: TodayTimeline, now: Date = new
   // Die Marke unter der Jetzt-Pille schweigt; schmal deckt die Pille mehr Zeit.
   const nowMinute = householdMinuteOf(now) as number;
   const covered = (minute: number) => timeline.now != null && nowMinute != null && Math.abs(minute - nowMinute) < span / 12;
-  const axis = marks.map((minute) => `<span${covered(minute) ? ' class="today-timeline__hour--covered"' : ''} style="--tl-at:${linear.x(minute)}">${esc(axisHourLabel(minute))}</span>`).join('');
+  const axis = marks.map((minute) => html`<span class=${covered(minute) ? 'today-timeline__hour--covered' : nothing} style="--tl-at:${linear.x(minute)}">${axisHourLabel(minute)}</span>`);
   const solo = timeline.lanes.length === 1 && timeline.lanes[0].key === 'all' && isSoloHousehold();
   const lanes = ahead.map((lane) => {
+    // Den Avatarstapel baut components/user-multi-select.js als String.
     const face = lane.member
-      ? renderAvatarStack([lane.member], { size: 20, maxVisible: 1 })
-      : '<span class="today-timeline__everyone today-timeline__everyone--sm"><i data-lucide="users" class="icon-sm"></i></span>';
+      ? foreign(renderAvatarStack([lane.member], { size: 20, maxVisible: 1 }))
+      : html`<span class="today-timeline__everyone today-timeline__everyone--sm"><i data-lucide="users" class="icon-sm"></i></span>`;
     const rows = Math.max(1, lane.rows ?? 1);
-    const bars = lane.items.map((item) => `<i class="today-timeline__bar${item.state === 'past' ? ' today-timeline__bar--past' : ''}${item.point ? ' today-timeline__bar--point' : ''}" style="--tl-left:${linear.x(item.start)};--tl-width:${linear.width(item.start, item.end)};--tl-row:${item.row ?? 0};--c:${timelineTone(item)}"></i>`).join('');
-    return `${solo ? '' : `<span class="today-timeline__face">${face}</span>`}<div class="today-timeline__bars" style="--tl-rows:${rows}">${bars}</div>`;
-  }).join('');
-  const nowMarker = timeline.now == null ? '' : `<div class="today-timeline__now"><span class="today-timeline__now-time">${esc(formatTime(now))}</span></div>`;
-  return `
+    const bars = lane.items.map((item) => html`<i class="today-timeline__bar${item.state === 'past' ? ' today-timeline__bar--past' : ''}${item.point ? ' today-timeline__bar--point' : ''}" style="--tl-left:${linear.x(item.start)};--tl-width:${linear.width(item.start, item.end)};--tl-row:${item.row ?? 0};--c:${timelineTone(item)}"></i>`);
+    return html`${solo ? nothing : html`<span class="today-timeline__face">${face}</span>`}<div class="today-timeline__bars" style="--tl-rows:${rows}">${bars}</div>`;
+  });
+  const nowMarker = timeline.now == null ? nothing : html`<div class="today-timeline__now"><span class="today-timeline__now-time">${formatTime(now)}</span></div>`;
+  return html`
     <div class="today-timeline today-timeline--mini${solo ? ' today-timeline--solo' : ''}" aria-hidden="true"
-         data-timeline-start="${timeline.start}" data-timeline-end="${timeline.end}" style="--tl-span:${span}${timeline.now == null ? '' : `;--tl-now:${linear.x(nowMinute)}`}">
+         data-timeline-start=${timeline.start} data-timeline-end=${timeline.end} style="--tl-span:${span}${timeline.now == null ? '' : `;--tl-now:${linear.x(nowMinute)}`}">
       <div class="today-timeline__axis">${axis}</div>
       ${lanes}
       ${nowMarker}
@@ -734,21 +739,21 @@ export function renderTodayMiniTimeline(timeline: TodayTimeline, now: Date = new
  * Als Geschwister ueber dem Bild und nicht als Huelle: ein <button> darf
  * keine <div> enthalten, und ein Knopf in einer aria-hidden-Huelle waere ein
  * Fokusstopp ohne Namen.
- * @param {string} picture  renderTodayMiniTimeline
+ * @param {TemplateResult} picture  renderTodayMiniTimeline
  * @param {{ route?: string|null, open?: boolean, target?: string }} [peek]
  *   route: Ziel von `+N weitere`; sonst klappt der Knopf die Region auf
  */
-export function renderTodayPeek(picture: string, peek: { route?: string | null; open?: boolean; target?: string } | null = null) {
-  if (!picture) return '';
-  const label = esc(t('dashboard.todayShowDay'));
-  let hit = '';
+export function renderTodayPeek(picture: TemplateResult | typeof nothing, peek: { route?: string | null; open?: boolean; target?: string } | null = null) {
+  if (picture === nothing) return nothing;
+  const label = t('dashboard.todayShowDay');
+  let hit: TemplateResult | null = null;
   if (peek?.route) {
-    hit = `<a href="${esc(peek.route)}" class="today-timeline-peek__hit" data-route="${esc(peek.route)}" aria-label="${label}"></a>`;
+    hit = html`<a href=${safeUrl(peek.route)} class="today-timeline-peek__hit" data-route=${peek.route} aria-label=${label}></a>`;
   } else if (peek) {
-    hit = `<button type="button" class="today-timeline-peek__hit" id="today-cockpit-peek" data-today-more data-today-peek
-          aria-expanded="${peek.open ? 'true' : 'false'}" aria-controls="today-cockpit-more"${peek.target ? ` data-peek-target="${esc(peek.target)}"` : ''} aria-label="${label}"></button>`;
+    hit = html`<button type="button" class="today-timeline-peek__hit" id="today-cockpit-peek" data-today-more data-today-peek
+          aria-expanded=${peek.open ? 'true' : 'false'} aria-controls="today-cockpit-more" data-peek-target=${peek.target ? peek.target : nothing} aria-label=${label}></button>`;
   }
-  return `<div class="today-timeline-peek${hit ? ' today-timeline-peek--action' : ''}">${picture}${hit}</div>`;
+  return html`<div class="today-timeline-peek${hit ? ' today-timeline-peek--action' : ''}">${picture}${hit ?? nothing}</div>`;
 }
 
 /**

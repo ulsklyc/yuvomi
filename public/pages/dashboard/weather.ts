@@ -1,7 +1,6 @@
 import { api } from '/api.js';
 import { t, getLocale } from '/i18n.js';
 import { html, nothing } from 'lit-html';
-import { esc } from '/utils/html.js';
 import { nearestPreset } from '/utils/dashboard-widgets.js';
 import { showToast } from '/utils/toast-show.js';
 import { TILE_PARTS, emptySpan, tileSpan } from './tile-grid.ts';
@@ -53,14 +52,6 @@ export function weatherDescText(weather: WeatherData | null | undefined, desc: s
   return weather?.provider === 'open-meteo' ? t(desc) : desc;
 }
 
-export function weatherIconHtml(weather: WeatherData | null | undefined, icon: string, cls: string, size: number, desc: string): string {
-  if (weather?.provider === 'open-meteo') {
-    return `<i data-lucide="${esc(icon)}" class="${cls}" aria-hidden="true"></i>`;
-  }
-  return `<img class="${cls}" src="${WEATHER_ICON_BASE}${esc(icon)}"
-           alt="${esc(desc)}" width="${size}" height="${size}" loading="lazy">`;
-}
-
 /**
  * Die Wetterlage als Ton (tokens.css 5b) - sechs Werte, aus dem Icon-Namen
  * abgeleitet und NICHT aus dem Beschreibungstext: der ist lokalisiert und in
@@ -97,11 +88,6 @@ export function weatherToneKey(icon: string): string | null {
   return null;
 }
 
-export function weatherToneAttr(icon: string): string {
-  const tone = weatherToneKey(icon);
-  return tone ? ` data-weather-tone="${tone}"` : '';
-}
-
 /**
  * Die Gangart der Glyphe - vier Bewegungen, und jede sagt, was sie zeigt:
  * `rays` dreht die Sonnenstrahlen um ihre Scheibe, `drift` lässt die Wolke
@@ -119,7 +105,7 @@ export function weatherToneAttr(icon: string): string {
  * danach). Ändert Lucide seinen Aufbau, greift die Regel nicht mehr und die
  * Glyphe steht still - der schlechtestmögliche Ausgang ist kein Defekt.
  */
-function weatherMotionKey(icon: string): string {
+export function weatherMotionKey(icon: string): string {
   const key = String(icon || '');
   const owm = /^(\d{2})([dn])$/.exec(key);
   const code = owm?.[1];
@@ -140,12 +126,6 @@ function weatherMotionKey(icon: string): string {
     return 'drift';
   }
   return '';
-}
-
-/** `weatherMotionKey` als Attributfolge fuer die Wand-Flaeche, die sich bis 2c-3 aus Strings baut. */
-export function weatherMotionAttr(icon: string): string {
-  const motion = weatherMotionKey(icon);
-  return motion ? ` data-weather-motion="${motion}"` : '';
 }
 
 /**
@@ -189,16 +169,17 @@ export function weatherTempBand(temp: unknown, units: WeatherUnits): string | nu
 // (Apple-Today-Muster) statt einer eigenen Karte - die Karte bleibt als Opt-in
 // für Wandtablets im Anpassen-Tray. Kein Echo: ist die Karte sichtbar, reicht
 // der Aufrufer kein weather herein und die Zeile entfällt.
-export function mastheadWeatherHtml(weather: WeatherData | null | undefined, { card = false }: { card?: boolean } = {}): string {
-  if (!weather?.current) return '';
+export function mastheadWeather(weather: WeatherData | null | undefined, { card = false }: { card?: boolean } = {}) {
+  if (!weather?.current) return nothing;
   const desc = weatherDescText(weather, weather.current.desc);
   // AUCH NEBEN DER KARTE (R19 mobil, seit R24 E7 in jeder Breite): die
   // Kurzzeile unterm Gruss sagt das Jetzt sofort, die Karte weiter unten
   // behaelt die Vorhersage. `--card` markiert nur noch, dass die Karte steht.
-  return `
-    <p class="dashboard-overview__weather${card ? ' dashboard-overview__weather--card' : ''}"${weatherToneAttr(weather.current.icon)}>
-      ${weatherIconHtml(weather, weather.current.icon, 'dashboard-overview__weather-icon', 18, desc)}
-      <span>${esc(String(weather.current.temp))}${weatherUnitSymbol(weather.units)} · ${esc(desc)}</span>
+  const tone = weatherToneKey(weather.current.icon);
+  return html`
+    <p class="dashboard-overview__weather${card ? ' dashboard-overview__weather--card' : ''}" data-weather-tone=${tone ? tone : nothing}>
+      ${weatherIcon(weather, weather.current.icon, 'dashboard-overview__weather-icon', 18, desc)}
+      <span>${String(weather.current.temp)}${weatherUnitSymbol(weather.units)} · ${desc}</span>
     </p>`;
 }
 
@@ -232,36 +213,24 @@ export function weatherDayLabel(weather: WeatherData | null | undefined, dateKey
  * Hauptblock heute IST - ohne sie trug die Karte fuer jeden Folgetag eine
  * Spanne, fuer heute aber nur den Momentanwert (#851).
  */
-export function weatherTodayRange(weather: WeatherData | null | undefined, cls: string): string {
+export function weatherTodayRange(weather: WeatherData | null | undefined, cls: string) {
   const hi = weatherNumber(weather?.today?.temp_max);
   const lo = weatherNumber(weather?.today?.temp_min);
-  if (hi === null || lo === null) return '';
+  if (hi === null || lo === null) return nothing;
   // Zwei nackte Zahlen nebeneinander sagen vorgelesen nichts - die Auszeichnung
   // traegt die Bedeutung, die das Schriftbild optisch schon hat.
-  const aria = esc(t('dashboard.weatherHighLow', { max: hi, min: lo }));
   // `role="img"` und nicht nur `aria-label`: auf einem rollenlosen <span> mit
   // ausschliesslich aria-hidden-Kindern haengt die Auszeichnung an nichts und
   // wird stellenweise gar nicht angesagt (dasselbe Paar wie beim Dosen-Balken
   // und beim Zyklus-Ring weiter oben).
-  return `<span class="${cls}" role="img" aria-label="${aria}">
-      <span class="${cls}-high" aria-hidden="true">${esc(String(hi))}°</span>
-      <span class="${cls}-low" aria-hidden="true">${esc(String(lo))}°</span>
-    </span>`;
-}
-
-/** `weatherTodayRange` als Vorlage (die Kachel). */
-function weatherTodayRangeTemplate(weather: WeatherData | null | undefined, cls: string) {
-  const hi = weatherNumber(weather?.today?.temp_max);
-  const lo = weatherNumber(weather?.today?.temp_min);
-  if (hi === null || lo === null) return nothing;
   return html`<span class=${cls} role="img" aria-label=${t('dashboard.weatherHighLow', { max: hi, min: lo })}>
       <span class="${cls}-high" aria-hidden="true">${hi}°</span>
       <span class="${cls}-low" aria-hidden="true">${lo}°</span>
     </span>`;
 }
 
-/** `weatherIconHtml` als Vorlage (die Kachel). */
-function weatherIcon(weather: WeatherData | null | undefined, icon: string, cls: string, size: number, desc: string) {
+/** Das Zeichen der Wetterlage: Lucide-Glyphe (Open-Meteo) oder Bild ueber den Icon-Proxy (OWM). */
+export function weatherIcon(weather: WeatherData | null | undefined, icon: string, cls: string, size: number, desc: string) {
   if (weather?.provider === 'open-meteo') {
     return html`<i data-lucide=${icon} class=${cls} aria-hidden="true"></i>`;
   }
@@ -364,7 +333,7 @@ export function renderWeatherWidget(weather: WeatherData | null, size = '2x1') {
         <div class="weather-widget__main">
           <div class="weather-widget__left">
             <div class="weather-widget__temp">${current.temp}${unitSymbol}</div>
-            ${weatherTodayRangeTemplate(weather, 'weather-widget__range')}
+            ${weatherTodayRange(weather, 'weather-widget__range')}
             <div class="weather-widget__desc">${descText(current.desc)}</div>
             ${city ? html`<div class="weather-widget__city">${city}</div>` : nothing}
             <div class="weather-widget__meta">

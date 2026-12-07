@@ -18,7 +18,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { register } from 'node:module';
-import { markupOf } from './lit-markup.js';
+import { markupOf, mountedMarkup } from './lit-markup.js';
 
 register('./test-browser-loader.mjs', import.meta.url);
 
@@ -94,10 +94,16 @@ async function wasteSession({ config = [wasteTile()], saved = config, defaults =
  */
 async function openWasteOptions(current, picked) {
   const modal = answerOptionsModal('waste-type', picked);
+  // Der Dialog zeichnet seinen Rumpf mit `mount` (Vorlage): gelesen wird, was er zeichnet.
+  const hooks = /** @type {any} */ (globalThis);
+  const answer = hooks.__openModal;
+  let content = '';
+  hooks.__openModal = (/** @type {any} */ config) => { content = mountedMarkup(config); return answer(config); };
   const api = { __apiStub: { get: async (/** @type {string} */ path) => (path === '/waste/types' ? { data: [{ id: 1, name: 'Papier' }, { id: 4, name: 'Bio' }] } : { data: null }) } };
   try {
-    return { saved: await withStage({ globals: api }, () => __test.openWidgetOptions('waste', current)), content: modal.content };
+    return { saved: await withStage({ globals: api }, () => __test.openWidgetOptions('waste', current)), content };
   } finally {
+    hooks.__openModal = answer;
     modal.restore();
   }
 }

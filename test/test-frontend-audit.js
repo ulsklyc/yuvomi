@@ -1115,12 +1115,12 @@ test('jede Bewegung des Wetter-Widgets steht unter einer Bewegungs-Bedingung', (
   const page = overviewBuildSource();
   const css = read('../public/styles/dashboard.css');
 
-  // Seit 2c-1 liefert `weatherMotionKey` die Gangart als Wert (die Kachel
-  // bindet ihn in lit, die Wand haengt ihn ueber `weatherMotionAttr` an); die
-  // Gangarten stehen deshalb als Rueckgabewerte dort, nicht als Attributtext.
+  // Seit 2c-1 liefert `weatherMotionKey` die Gangart als Wert; Kachel und Wand
+  // (seit 2c-3 beide lit) binden ihn. Die Gangarten stehen deshalb als
+  // Rueckgabewerte dort, nicht als Attributtext.
   const motionFn = page.match(/function weatherMotionKey\([\s\S]*?\n}/);
   assert.ok(motionFn, 'weatherMotionKey() nicht gefunden.');
-  assert.match(page, /function weatherMotionAttr\([^)]*\)[^{]*\{\s*const motion = weatherMotionKey\([^)]*\);\s*return motion \? ` data-weather-motion="\$\{motion\}"`/,
+  assert.match(page, /data-weather-motion=\$\{weatherMotionKey\(current\.icon\) \|\| nothing\}/,
     'die Wand-Flaeche nimmt dieselbe Gangart');
   assert.match(page, /data-weather-motion=\$\{motion \? motion : nothing\}/, 'die Kachel bindet dieselbe Gangart');
   const motions = [...new Set([...motionFn[0].matchAll(/(?:return|:)\s*'([a-z]+)'/g)].map((m) => m[1]))];
@@ -23345,22 +23345,51 @@ test('DW-P2-11: die ruhige Zeile haelt die Aktion am Ende, und die Uebersicht ha
   }
   assert.doesNotMatch(dash, /\.widget__empty-cta|\.widget__retry/, 'die eigenen Leerzustands-Knoepfe sind weg');
   const page = overviewBuildSource();
-  assert.doesNotMatch(page, /class="widget__empty"/, 'jede leere Kachel geht ueber widgetEmptyHtml/cardEmptyRowHtml');
+  assert.doesNotMatch(page, /class="widget__empty"/, 'jede leere Kachel geht ueber widgetEmpty (tile-parts.ts) und darin cardEmptyRowHtml');
   assert.match(healthSource(), /import \{[^}]*cardEmptyRowHtml[^}]*\} from '\/utils\/empty-state\.js';/, 'die Gesundheit nimmt dieselbe Zeile');
   assert.doesNotMatch(healthSource(), /function cardEmptyRowHtml\(/, 'keine zweite Fassung in health.js');
 });
 
-test('Dashboard: der Kachelname steht im Markup immer in esc()', () => {
-  const lines = overviewBuildSource().split('\n');
+test('Dashboard: der Kachelname steht im Markup nur als Bindung einer lit-Vorlage', () => {
+  // Seit Phase 4 (2c) zeichnet die Uebersicht nur noch lit-Vorlagen: dort ist der
+  // Kachelname ein gebundener Wert, den lit maskiert (esc() waere LIT-ESC).
+  // Ungeschuetzt waere er nur in einem ungetaggten Template-String - als Markup an
+  // foreign() oder einen fremden Helfer gereicht. Der Leser geht die Quelle Zeichen
+  // fuer Zeichen durch (Kommentare und Strings uebersprungen) und merkt sich je
+  // `${`, ob die umgebende Vorlage `html` ist.
+  const src = overviewBuildSource();
   const offenders = [];
-  lines.forEach((line, i) => {
-    // In einer lit-Vorlage ist der Kachelname ein gebundener Text an
-    // `widgetHeader` (esc() waere dort LIT-ESC); jeder andere Platz bleibt esc().
-    if (/\$\{(?!esc\()(?!widgetHeader\([^,]*, widgetLabel\()[^}]*widgetLabel\(/.test(line)) offenders.push(`pages/dashboard.js:${i + 1}`);
-  });
-  assert.match(overviewBuildSource(), /export function widgetHeader\(widgetId: string, title: string,[\s\S]*?return html`[\s\S]*?<span class="widget__title-text">\$\{title\}<\/span>/,
+  /** @type {{ tagged: boolean, depth: number }[]} */
+  const stack = [];
+  let line = 1;
+  for (let i = 0; i < src.length; i++) {
+    const c = src[i];
+    if (c === '\n') { line++; continue; }
+    const inTemplate = stack.length && stack[stack.length - 1].depth === -1;
+    if (inTemplate) {
+      if (c === '\\') { i++; continue; }
+      if (c === '`') { stack.pop(); continue; }
+      if (c === '$' && src[i + 1] === '{') {
+        const top = stack[stack.length - 1];
+        top.depth = 0;
+        if (!top.tagged && /^\$\{[^}]*widgetLabel\(/.test(src.slice(i, i + 200))) offenders.push(`pages/dashboard:${line}`);
+        i++;
+      }
+      continue;
+    }
+    if (c === '/' && src[i + 1] === '/') { while (i < src.length && src[i] !== '\n') i++; i--; continue; }
+    if (c === '/' && src[i + 1] === '*') { const end = src.indexOf('*/', i + 2); line += src.slice(i, end).split('\n').length - 1; i = end + 1; continue; }
+    if (c === "'" || c === '"') { i++; while (src[i] !== c) { if (src[i] === '\\') i++; i++; } continue; }
+    if (c === '`') { stack.push({ tagged: /\bhtml\s*$/.test(src.slice(Math.max(0, i - 8), i)), depth: -1 }); continue; }
+    const top = stack[stack.length - 1];
+    if (top && c === '{') top.depth++;
+    if (top && c === '}') { if (top.depth === 0) top.depth = -1; else top.depth--; }
+  }
+  assert.equal(stack.length, 0, 'Reichweite: der Leser kommt mit geschlossenen Vorlagen am Ende an');
+  assert.ok(/html`[\s\S]*?\$\{widgetLabel\(/.test(src), 'Reichweite: der Kachelname steht gebunden in einer Vorlage');
+  assert.match(src, /export function widgetHeader\(widgetId: string, title: string,[\s\S]*?return html`[\s\S]*?<span class="widget__title-text">\$\{title\}<\/span>/,
     'widgetHeader bindet den Titel als Text in einer lit-Vorlage');
-  assert.deepEqual(offenders, [], 'widgetLabel() ohne esc() im Template');
+  assert.deepEqual(offenders, [], 'widgetLabel() in einem ungetaggten Template-String (Markup ohne lit)');
 });
 
 /* Codex-Review zu #2055: Esc schloss den Logo-Picker samt fokussiertem

@@ -579,7 +579,7 @@ test('Uebersicht: Familie, Geburtstage, Dienstplan, Belohnungen und Wandansicht'
   }, '2x2'));
   assertShows(rewards, '민수', 'Belohnungen');
 
-  const wall = dashboard.renderWallWho({ users: /** @type {import('../public/pages/dashboard/state.ts').OverviewMember[]} */ ([user]) }, /** @type {import('../public/pages/dashboard/wall/program.ts').WallModel} */ ({ allRows: [/** @type {import('../public/pages/dashboard/today/program.ts').TodayRow} */ ({ who: /** @type {import('../public/pages/dashboard/state.ts').OverviewMember} */ ({ id: 1 }) })] }));
+  const wall = markupOf(dashboard.renderWallWho({ users: /** @type {import('../public/pages/dashboard/state.ts').OverviewMember[]} */ ([user]) }, /** @type {import('../public/pages/dashboard/wall/program.ts').WallModel} */ ({ allRows: [/** @type {import('../public/pages/dashboard/today/program.ts').TodayRow} */ ({ who: /** @type {import('../public/pages/dashboard/state.ts').OverviewMember} */ ({ id: 1 }) })] })));
   assertShows(wall, '민수', 'Wandansicht');
 });
 
@@ -741,7 +741,7 @@ test('mit Haushalt: JEDER Aufrufer zeigt fuer Linda LI und fuer Leo LE', async (
     'Uebersicht Belohnungen': (name) => markupOf(dashboard.renderRewardsWidget({
       view: 'household', me: 99, standings: [{ id: 1, display_name: name, avatar_color: '#34C759', balance: 10 }], catalog: [], recent: [],
     }, '2x2')),
-    'Uebersicht Wandansicht': (name) => dashboard.renderWallWho({ users: /** @type {import('../public/pages/dashboard/state.ts').OverviewMember[]} */ ([person(name)]) }, /** @type {import('../public/pages/dashboard/wall/program.ts').WallModel} */ ({ allRows: [/** @type {import('../public/pages/dashboard/today/program.ts').TodayRow} */ ({ who: /** @type {import('../public/pages/dashboard/state.ts').OverviewMember} */ ({ id: 1 }) })] })),
+    'Uebersicht Wandansicht': (name) => markupOf(dashboard.renderWallWho({ users: /** @type {import('../public/pages/dashboard/state.ts').OverviewMember[]} */ ([person(name)]) }, /** @type {import('../public/pages/dashboard/wall/program.ts').WallModel} */ ({ allRows: [/** @type {import('../public/pages/dashboard/today/program.ts').TodayRow} */ ({ who: /** @type {import('../public/pages/dashboard/state.ts').OverviewMember} */ ({ id: 1 }) })] }))),
   };
 
   // Die Kontozeile der Seitenleiste: derselbe Weg wie im Test weiter oben.

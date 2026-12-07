@@ -1784,7 +1784,7 @@ test('R24 E7: die Wetterzeile steht im Masthead auch neben der Karte, in jeder B
   // Bis R24 blendete ab 768px eine Regel die Zeile aus, sobald die Karte stand -
   // am Desktop lag das Jetzt dann nur unter der Falz (Critique G1-Uebersicht-P3-5).
   // An der Zeile, die der Kopf neben der Karte zeichnet, je Breite gerechnet.
-  const head = await withSheet(() => __test.renderDashboardOverview(/** @type {DashboardUser} */ ({ display_name: 'Linda' }), false, weather, { weatherCard: true }));
+  const head = await withSheet(() => markupOf(__test.renderDashboardOverview(/** @type {DashboardUser} */ ({ display_name: 'Linda' }), false, weather, { weatherCard: true })));
   const line = elementOf(head, '.dashboard-overview__weather.dashboard-overview__weather--card');
   for (const viewport of [390, 700, 768, 1024, 1440]) {
     assert.notEqual(sheet('dashboard.css').value(line, 'display', { env: { viewport } }), 'none', `${viewport}px: die Wetterzeile neben der Karte ist ausgeblendet`);
@@ -1792,11 +1792,11 @@ test('R24 E7: die Wetterzeile steht im Masthead auch neben der Karte, in jeder B
 });
 
 test('R19 mobil: der Wand-Modus steht im Anpassen-Menue, je Breite ein Weg', async () => {
-  const head = __test.renderDashboardOverview(/** @type {DashboardUser} */ ({ display_name: 'Linda' }), false, null, {});
+  const head = markupOf(__test.renderDashboardOverview(/** @type {DashboardUser} */ ({ display_name: 'Linda' }), false, null, {}));
   assert.match(head, /class="btn btn--secondary btn--icon dashboard-icon-btn dashboard-tools-btn popover-menu__trigger"/);
   assert.match(head, /data-action="dashboard-customize"[\s\S]*data-action="dashboard-wall"/, 'Anpassen und Wand-Modus als Eintraege');
   assert.match(head, /id="dashboard-wall-enter"/, 'der Wand-Knopf bleibt im Baum - die Eintraege klicken ihn');
-  const display = __test.renderDashboardOverview(/** @type {DashboardUser} */ ({ display_name: 'Wand', access_scope: 'display' }), false, null, {});
+  const display = markupOf(__test.renderDashboardOverview(/** @type {DashboardUser} */ ({ display_name: 'Wand', access_scope: 'display' }), false, null, {}));
   assert.doesNotMatch(display, /dashboard-tools-btn/, 'ein Display hat kein Anpassen und damit kein Menue');
   // Je Breite ein Weg, an den gezeichneten Knoepfen gerechnet: breit die zwei
   // Knoepfe, schmal das Menue statt ihrer. `:has(> .dashboard-tools-btn)`

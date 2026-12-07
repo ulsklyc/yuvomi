@@ -434,7 +434,8 @@ test('Uebersicht: die Kacheln ziehen ueber den Wrapper, am Griff, nicht ueber na
   const { register } = await import('node:module');
   register('./test-browser-loader.mjs', import.meta.url);
   const { __test } = await import('../public/pages/dashboard/index.ts');
-  const html = markupOf(__test.renderWidgetWrapper({ id: 'notes', size: '1x1', visible: true }, '<div class="widget"></div>', { editing: true, index: 0, total: 2 }));
+  const lit = await import('lit-html');
+  const html = markupOf(__test.renderWidgetWrapper({ id: 'notes', size: '1x1', visible: true }, lit.html`<div class="widget"></div>`, { editing: true, index: 0, total: 2 }));
   assert.doesNotMatch(html, /\bdraggable\b/, 'das DOM-Attribut schaltet natives Ziehen ein und nimmt SortableJS die Geste');
   const handles = html.match(/<button[^>]*data-widget-drag-handle[^>]*>/g) ?? [];
   assert.equal(handles.length, 1, 'genau ein Griff je Kachel');

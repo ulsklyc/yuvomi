@@ -1,5 +1,5 @@
 import { t } from '/i18n.js';
-import { esc } from '/utils/html.js';
+import { html, nothing } from 'lit-html';
 import { findPageFab } from '/utils/fab.js';
 import { installPopoverMenus } from '/utils/popover-menu.js';
 import { navModuleAccess } from '/permissions.js';
@@ -30,19 +30,19 @@ export function onDesktopStage() {
 
 export function renderNewPill() {
   const actions = FAB_ACTIONS();
-  if (!actions.length) return '';
-  const items = actions.map((a) => `
-          <button type="button" role="menuitem" class="popover-menu__item" data-new-route="${esc(a.route)}">
-            <i data-lucide="${esc(a.icon)}" class="icon-md" aria-hidden="true"></i>
-            <span>${esc(a.label)}</span>
-          </button>`).join('');
+  if (!actions.length) return nothing;
+  const items = actions.map((a) => html`
+          <button type="button" role="menuitem" class="popover-menu__item" data-new-route=${a.route}>
+            <i data-lucide=${a.icon} class="icon-md" aria-hidden="true"></i>
+            <span>${a.label}</span>
+          </button>`);
   const label = t('dashboard.fabNew');
-  return `
+  return html`
         <div class="page-toolbar__actions dashboard-overview__new">
           <button type="button" class="page-fab btn btn--primary page-fab--docked popover-menu__trigger" id="fab-main"
-                  data-dock-label="${esc(label)}" aria-label="${esc(t('nav.quickActions'))}" title="${esc(t('nav.quickActions'))} (n)"
+                  data-dock-label=${label} aria-label=${t('nav.quickActions')} title="${t('nav.quickActions')} (n)"
                   aria-keyshortcuts="n" aria-haspopup="menu" aria-expanded="false" popovertarget="dashboard-new-menu">
-            <i data-lucide="plus" aria-hidden="true"></i><span class="toolbar-new-btn__label">${esc(label)}</span>
+            <i data-lucide="plus" aria-hidden="true"></i><span class="toolbar-new-btn__label">${label}</span>
           </button>
           <div class="popover-menu" id="dashboard-new-menu" popover role="menu">${items}
           </div>
@@ -136,30 +136,30 @@ export async function openNewTarget(route: string, { user = null, refresh = null
 
 export function renderFab() {
   // Am Desktop steht Anlegen als Pille im Kopf (renderNewPill).
-  if (onDesktopStage()) return '';
+  if (onDesktopStage()) return nothing;
   const actions = FAB_ACTIONS();
   // Kein Eintrag, kein Knopf. Ein Speed-Dial, der sich auf eine leere Liste
   // oeffnet, waere die schlechtere Haelfte des Fehlers, den der Filter behebt.
-  if (!actions.length) return '';
-  const actionsHtml = actions.map((a) => `
-    <button type="button" class="fab-action" data-route="${a.route}" tabindex="-1"
-            aria-label="${a.label}">
+  if (!actions.length) return nothing;
+  const actionsHtml = actions.map((a) => html`
+    <button type="button" class="fab-action" data-route=${a.route} tabindex="-1"
+            aria-label=${a.label}>
       <span class="fab-action__label">${a.label}</span>
       <span class="fab-action__btn" aria-hidden="true">
-        <i data-lucide="${a.icon}" aria-hidden="true"></i>
+        <i data-lucide=${a.icon} aria-hidden="true"></i>
       </span>
     </button>
-  `).join('');
+  `);
 
   // Der Knopf ist ein `.page-fab` und die Gruppe eine `.page-fab-group`: nur so
   // hebt `adoptPageFab()` den Speed-Dial nach dem Rendern aus dem Scrollport in
   // die Shell-Layer (#634). Backdrop und Aktionsliste liegen deshalb IN der
   // Gruppe - sie sind beide `position: fixed`/`absolute` und müssen den Umzug
   // mitmachen, sonst bleibt die halbe Mechanik im Scroller zurück.
-  return `
+  return html`
     <div class="page-fab-group" id="fab-group">
       <div class="fab-backdrop" id="fab-backdrop"></div>
-      <button type="button" class="page-fab" id="fab-main" aria-label="${t('nav.quickActions')}" title="${t('nav.quickActions')} (n)" aria-keyshortcuts="n" aria-expanded="false">
+      <button type="button" class="page-fab" id="fab-main" aria-label=${t('nav.quickActions')} title="${t('nav.quickActions')} (n)" aria-keyshortcuts="n" aria-expanded="false">
         <i data-lucide="plus" aria-hidden="true"></i>
       </button>
       <div class="fab-actions" id="fab-actions" aria-hidden="true">

@@ -9,7 +9,7 @@ import { widgetSizeClass } from './customize/options-data.ts';
 import { onDesktopStage } from './fab.ts';
 import { MEAL_ORDER, greeting, mastheadDateLabel } from './format.ts';
 import { drawnSpanRows, emptySpan, onPhoneStage, tileSpanOf } from './tile-grid.ts';
-import { asChild, draw, foreign, isEmptyMarkup } from './markup.ts';
+import { draw, foreign, isEmptyMarkup } from './markup.ts';
 import type { Markup } from './markup.ts';
 import { skeletonWidget, widgetEmpty, widgetHeader } from './tile-parts.ts';
 import { renderBudgetWidget } from './tiles/budget.ts';
@@ -167,8 +167,8 @@ export function renderWidgetWrapper(w: WidgetConfig, body: Markup, { editing = f
   const span = tileSpanOf(body);
   return html`<div class="widget-wrapper ${widgetSizeClass(w.size)} ${editing ? 'widget-wrapper--editing' : ''}"
                    data-widget-id="${w.id}" data-span-rows=${span ? span.rows : nothing} data-span-sizes=${span ? span.sizes : nothing} data-fill-steps=${span?.steps ? span.steps : nothing} style=${span ? `--tile-rows: ${span.rows}` : nothing}>
-        ${editing ? asChild(renderWidgetCustomizeControls(w, index, total, { phoneCustomize })) : nothing}
-        ${asChild(body)}
+        ${editing ? renderWidgetCustomizeControls(w, index, total, { phoneCustomize }) : nothing}
+        ${body}
       </div>`;
 }
 
@@ -214,7 +214,7 @@ export function renderDashboardLayout(cfg: WidgetConfig[], data: DashboardData, 
   // Chips unter 3924px Raster, und wer eine Kachel zurueckholen wollte, musste
   // an allen anderen vorbei. Sie bleibt der Ausweg aus der Sackgasse
   // „ausgeblendet", nur jetzt am Anfang des Wegs.
-  return html`${heading}${editing ? html`${asChild(renderHiddenWidgetsTray(cfg, glanceHidden))}${grid}` : grid}`;
+  return html`${heading}${editing ? html`${renderHiddenWidgetsTray(cfg, glanceHidden)}${grid}` : grid}`;
 }
 
 /* DAS SKELETT VERSPRICHT DAS LAYOUT, DAS GLEICH KOMMT (Critique R1, A10).
@@ -261,7 +261,7 @@ export function renderDashboardSkeleton(user: DashboardUser | null = null, { hea
  * weiss `headHint` je Fenstergroesse; mit dem Wert steht das Raster dort, wo
  * es gleich steht. Ohne Wert gilt die Form allein. */
 function renderMastheadSkeleton(user: DashboardUser | null, head: SkeletonHead | null) {
-  // Platzhaltertext; der Gruss kommt aus greeting() als Markup (maskiert den Namen).
+  // Platzhaltertext; der Gruss kommt aus greeting() als Text.
   const bar = (text: unknown) => html`<span class="skeleton skeleton-text">${text}</span>`;
   const sheet = head ? head.sheet : true;
   // Am Telefon so viele Zeilen, wie das Blatt hoechstens zeigt: das Band
@@ -293,7 +293,7 @@ function renderMastheadSkeleton(user: DashboardUser | null, head: SkeletonHead |
       <div class="dashboard-overview">
         <div class="dashboard-overview__header">
           <span class="dashboard-overview__date">${bar(mastheadDateLabel())}</span>
-          <div class="dashboard-overview__title">${bar(foreign(greeting(user?.display_name ?? '')))}</div>
+          <div class="dashboard-overview__title">${bar(greeting(user?.display_name ?? ''))}</div>
           <div class="dashboard-overview__tools">
             <span class="skeleton dashboard-skeleton-tool"></span>
             <span class="skeleton dashboard-skeleton-tool"></span>

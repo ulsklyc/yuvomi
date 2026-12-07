@@ -22,6 +22,10 @@ import { FakeElement, element } from '../fake-dom.js';
 import { installGlobals, settle, stage } from './stage.js';
 import { overviewSession } from './session.js';
 import { markupOf } from '../lit-markup.js';
+// `nothing` von lit-html ist ein globales Symbol; ein statischer Import laedt
+// lit-html hier vor test/test-browser-loader.mjs und ohne Dokument (test/lit-document.mjs).
+/** @type {import('../../public/pages/dashboard/markup.ts').Markup} */
+const nothing = /** @type {any} */ (Symbol.for('lit-nothing'));
 
 /** @typedef {import('./session.js').OverviewPage} OverviewPage */
 /** @typedef {import('../../public/pages/dashboard/session/types.ts').SessionUser} SessionUser */
@@ -263,7 +267,7 @@ export async function gestureSession(drawn, fields, log) {
   const { __test } = await import('../../public/pages/dashboard/index.ts');
   const bodies = /** @type {Map<string, import('../../public/pages/dashboard/markup.ts').Markup>} */ (new Map(drawn.map((w) => [w.id, __test.renderWidgetBody(w, __test.dashboardTileRenderers(drawn, {}, null, 'EUR'))])));
   const run = await overviewSession({ steps: ['grid', 'customize'], isCustomizing: true, glanceVisible: true, drawnTiles: drawn, drawnBodies: bodies, ...fields });
-  const grid = liveGrid(run.shell, drawn.map((w) => markupOf(__test.renderWidgetWrapper(w, bodies.get(w.id) ?? '', { editing: true, phoneCustomize: fields.desktopWidgetConfig != null }))), log);
+  const grid = liveGrid(run.shell, drawn.map((w) => markupOf(__test.renderWidgetWrapper(w, bodies.get(w.id) ?? nothing, { editing: true, phoneCustomize: fields.desktopWidgetConfig != null }))), log);
   run.ses.rebuildDashboard = () => log.push('rebuild');
   run.ses.applyGridHintAfterPaint = () => {};
   const wire = run.ses.wireFreshTiles;

@@ -1,7 +1,7 @@
 import { t } from '/i18n.js';
 import { AVATAR_FALLBACK_COLOR, getReadableTextColor } from '/utils/color.js';
 import { compareMembers } from '/utils/member-order.js';
-import { esc } from '/utils/html.js';
+import { html, nothing } from 'lit-html';
 import { initials } from '/utils/initials.js';
 import { isSoloHousehold } from '/utils/household.js';
 import { moduleIconHTML } from '/nav-icons.js';
@@ -11,7 +11,7 @@ import { buildTodayCockpitModel, wallTimelineOptions } from '../today/cockpit-mo
 import { programRowGlyph, rowPeopleIds } from '../today/program.ts';
 import type { TodayRow } from '../today/program.ts';
 import type { OverviewData } from '../state.ts';
-import { draw } from '../markup.ts';
+import { draw, foreign, lazyImage } from '../markup.ts';
 
 /** A program row as the wall reads it: the same row the cockpit model produces (TodayRow). */
 export type WallRow = TodayRow;
@@ -86,17 +86,18 @@ function renderWallRow(row: WallRow) {
   // Titel mehr als die halbe Zeile.
   const sub = row.sub;
   const end = row.timeLabel && row.wallTimeEnd
-    ? `<span class="wall-row__time-end"> - ${esc(row.wallTimeEnd)}</span>`
-    : '';
+    ? html`<span class="wall-row__time-end"> - ${row.wallTimeEnd}</span>`
+    : nothing;
   const time = row.timeLabel
-    ? `<span class="wall-row__time${row.overdue ? ' wall-row__time--overdue' : ''}">${esc(row.timeLabel)}${end}</span>`
-    : '';
-  return `
-    <li class="wall-row wall-row--${esc(row.tone)}">
-      <span class="module-seal wall-row__seal">${programRowGlyph(row)}</span>
+    ? html`<span class="wall-row__time${row.overdue ? ' wall-row__time--overdue' : ''}">${row.timeLabel}${end}</span>`
+    : nothing;
+  // Das Zeichen baut programRowGlyph aus nav-icons.js bzw. utils/event-icon.js als String.
+  return html`
+    <li class="wall-row wall-row--${row.tone}">
+      <span class="module-seal wall-row__seal">${foreign(programRowGlyph(row))}</span>
       <span class="wall-row__body">
-        <span class="wall-row__title">${esc(row.title)}</span>
-        <span class="wall-row__sub">${esc(sub)}</span>
+        <span class="wall-row__title">${row.title}</span>
+        <span class="wall-row__sub">${sub}</span>
       </span>
       ${time}
     </li>`;
@@ -111,12 +112,12 @@ export function renderWallProgram(model: WallModel) {
   if (model.state) {
     // Ein leerer Tag muss auf Distanz sprechen: eine leere Flaeche liest sich
     // aus zwei Metern wie ein Defekt, nicht wie Ruhe.
-    parts.push(`
+    parts.push(html`
       <li class="wall-row wall-row--state">
-        <span class="module-seal wall-row__seal">${moduleIconHTML(model.state.icon)}</span>
+        <span class="module-seal wall-row__seal">${foreign(moduleIconHTML(model.state.icon))}</span>
         <span class="wall-row__body">
-          <span class="wall-row__title">${esc(model.state.title)}</span>
-          ${model.state.sub ? `<span class="wall-row__sub">${esc(model.state.sub)}</span>` : ''}
+          <span class="wall-row__title">${model.state.title}</span>
+          ${model.state.sub ? html`<span class="wall-row__sub">${model.state.sub}</span>` : nothing}
         </span>
       </li>`);
   }
@@ -127,11 +128,11 @@ export function renderWallProgram(model: WallModel) {
     ? t('dashboard.todayMore', { count: model.overflow })
     : model.coda;
 
-  return `
+  return html`
     <section class="wall__program" aria-labelledby="wall-program-title">
-      <h2 class="wall__section-title" id="wall-program-title">${esc(t('dashboard.todayTitle'))}</h2>
-      <ol class="wall-program__list">${parts.join('')}</ol>
-      ${foot ? `<p class="wall-program__foot">${esc(foot)}</p>` : ''}
+      <h2 class="wall__section-title" id="wall-program-title">${t('dashboard.todayTitle')}</h2>
+      <ol class="wall-program__list">${parts}</ol>
+      ${foot ? html`<p class="wall-program__foot">${foot}</p>` : nothing}
     </section>`;
 }
 
@@ -248,9 +249,9 @@ export function planWallWhoLines(entry: WhoEntry | null | undefined, { rows, don
  *   `fitWallWho` steigt von dort hinab.
  */
 export function renderWallWho(data: WallData | null | undefined, model: WallModel, budget: WhoBudget = WALL_WHO_LADDER[0]) {
-  if (isSoloHousehold()) return '';
+  if (isSoloHousehold()) return nothing;
   const users = Array.isArray(data?.users) ? data.users : [];
-  if (!users.length) return '';
+  if (!users.length) return nothing;
 
   const inProgram = new Set<number>();
   const otherRows = new Map<number, WallTask[]>();
@@ -303,56 +304,57 @@ export function renderWallWho(data: WallData | null | undefined, model: WallMode
   });
 
   const body = shown.length
-    ? `<ul class="wall-who__list${withTitles ? ' wall-who__list--tasks' : ''}">${shown.map((u) => {
+    ? html`<ul class="wall-who__list${withTitles ? ' wall-who__list--tasks' : ''}">${shown.map((u) => {
         const color = u.avatar_color || AVATAR_FALLBACK_COLOR;
         const plan = plans.get(u.id)!;
         const { doneTotal } = plan;
         const { openTotal } = taskTotals.get(u.id)!;
         const count = ahead(u);
         const mark = count > 0
-          ? `<span class="wall-who__count">
-                <span aria-hidden="true">${esc(String(count))}</span>
-                <span class="sr-only">${esc(t('dashboard.wallWhoCount', { count }))}</span>
+          ? html`<span class="wall-who__count">
+                <span aria-hidden="true">${String(count)}</span>
+                <span class="sr-only">${t('dashboard.wallWhoCount', { count })}</span>
               </span>`
           : doneTotal > 0
-            ? '<span class="wall-who__count wall-who__count--done"><i data-lucide="check" aria-hidden="true"></i></span>'
-            : '';
+            ? html`<span class="wall-who__count wall-who__count--done"><i data-lucide="check" aria-hidden="true"></i></span>`
+            : nothing;
         const tally = openTotal > 0 || doneTotal > 0
-          ? `<span class="sr-only">${esc(t('dashboard.familyDayTally', { open: openTotal, done: doneTotal }))}</span>`
-          : '';
+          ? html`<span class="sr-only">${t('dashboard.familyDayTally', { open: openTotal, done: doneTotal })}</span>`
+          : nothing;
         const more = plan.moreOpen > 0
           ? t('dashboard.shoppingMore', { count: plan.moreOpen })
           : plan.moreDone > 0
             ? t('dashboard.wallWhoDoneMore', { count: plan.moreDone })
             : '';
         const lines = [
-          ...plan.open.map((task) => `<li class="wall-who__task"><span class="wall-who__task-title">${esc(task.title)}</span></li>`),
-          ...plan.done.map((task) => `
+          ...plan.open.map((task) => html`<li class="wall-who__task"><span class="wall-who__task-title">${task.title}</span></li>`),
+          ...plan.done.map((task) => html`
             <li class="wall-who__task wall-who__task--done">
               <i data-lucide="check" class="wall-who__task-check" aria-hidden="true"></i>
-              <span class="sr-only">${esc(t('tasks.statusDone'))}: </span><span class="wall-who__task-title">${esc(task.title)}</span>
+              <span class="sr-only">${t('tasks.statusDone')}: </span><span class="wall-who__task-title">${task.title}</span>
             </li>`),
-          ...(more ? [`<li class="wall-who__task wall-who__task--more">${esc(more)}</li>`] : []),
+          ...(more ? [html`<li class="wall-who__task wall-who__task--more">${more}</li>`] : []),
         ];
-        return `
+        // Das Bild ist eine data:-Adresse: als Knoten gebaut (lazyImage), nicht ueber safeUrl().
+        return html`
           <li class="wall-who__member">
             <span class="wall-who__mark">
-              <span class="wall-who__avatar" style="background:${esc(color)};color:${getReadableTextColor(color)}">
-                ${u.avatar_data ? `<img src="${esc(u.avatar_data)}" alt="" loading="lazy">` : esc(initials(u.display_name))}
+              <span class="wall-who__avatar" style="background:${color};color:${getReadableTextColor(color)}">
+                ${u.avatar_data ? lazyImage(u.avatar_data) : initials(u.display_name)}
               </span>
               ${mark}
             </span>
-            <span class="wall-who__name">${esc(firstName(u.display_name))}</span>${tally}
-            ${lines.length ? `<ul class="wall-who__tasks">${lines.join('')}</ul>` : ''}
+            <span class="wall-who__name">${firstName(u.display_name)}</span>${tally}
+            ${lines.length ? html`<ul class="wall-who__tasks">${lines}</ul>` : nothing}
           </li>`;
-      }).join('')}</ul>${onDuty.length > shown.length
-        ? `<p class="wall-who__more">${esc(t('dashboard.shoppingMore', { count: onDuty.length - shown.length }))}</p>`
-        : ''}`
-    : `<p class="wall-who__none">${esc(t('dashboard.wallWhoNone'))}</p>`;
+      })}</ul>${onDuty.length > shown.length
+        ? html`<p class="wall-who__more">${t('dashboard.shoppingMore', { count: onDuty.length - shown.length })}</p>`
+        : nothing}`
+    : html`<p class="wall-who__none">${t('dashboard.wallWhoNone')}</p>`;
 
-  return `
+  return html`
     <section class="wall__who" aria-labelledby="wall-who-title">
-      <h2 class="wall__section-title" id="wall-who-title">${esc(t('dashboard.wallWho'))}</h2>
+      <h2 class="wall__section-title" id="wall-who-title">${t('dashboard.wallWho')}</h2>
       ${body}
     </section>`;
 }
