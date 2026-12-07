@@ -56,7 +56,7 @@ function pathId(req, name = 'id') {
  * @returns {boolean} true when the answer is sent
  */
 function refuseUnknownAccount(res, accountId) {
-  if (caldavSync.accountExists(accountId)) return false;
+  if (caldavSync.accountExists(db.get(), accountId)) return false;
   sendAccountNotFound(res);
   return true;
 }
@@ -97,7 +97,7 @@ router.post('/caldav/accounts', requireAdmin, validateRequest(), async (req, res
     const vPassword = secret(password, 'Password');
     if (vPassword.error) return res.status(400).json({ error: vPassword.error, code: 400 });
 
-    const result = await caldavSync.addAccount(name, caldavUrl, username, password, {
+    const result = await caldavSync.addAccount(db.get(), name, caldavUrl, username, password, {
       assertStillAllowed: () => assertGatesNow(db.get(), req, { admin: true }),
     });
     res.json({ data: result });
@@ -116,7 +116,7 @@ router.post('/caldav/accounts', requireAdmin, validateRequest(), async (req, res
 });
 
 router.get('/caldav/accounts', requireAdmin, validateRequest(), (req, res) => {
-  const accounts = caldavSync.listAccounts();
+  const accounts = caldavSync.listAccounts(db.get());
   res.json({ data: accounts });
 });
 
@@ -129,7 +129,7 @@ router.put('/caldav/accounts/:id', requireAdmin, validateRequest(), async (req, 
     if (vPassword.error) return res.status(400).json({ error: vPassword.error, code: 400 });
     if (refuseUnknownAccount(res, accountId)) return;
 
-    const result = await caldavSync.updateAccount(accountId, {
+    const result = await caldavSync.updateAccount(db.get(), accountId, {
       name, caldavUrl, username, password,
       assertStillAllowed: () => assertGatesNow(db.get(), req, { admin: true }),
     });
@@ -161,7 +161,7 @@ router.delete('/caldav/accounts/:id', requireAdmin, validateRequest(), (req, res
   // der Client soll die Wahl ausdruecklich mitschicken (#732).
   const deleteEvents = req.query.deleteEvents === 'true';
   if (refuseUnknownAccount(res, accountId)) return;
-  const result = caldavSync.deleteAccount(accountId, { deleteEvents });
+  const result = caldavSync.deleteAccount(db.get(), accountId, { deleteEvents });
   res.json({ data: result });
 });
 
@@ -175,7 +175,7 @@ router.get('/caldav/accounts/:id/calendars', requireAdmin, refuseWhileRestoring,
     const refresh = req.query.refresh === 'true';
     if (refuseUnknownAccount(res, accountId)) return;
 
-    const calendars = await caldavSync.getCalendars(accountId, {
+    const calendars = await caldavSync.getCalendars(db.get(), accountId, {
       refresh, assertStillAllowed: () => assertGatesNow(db.get(), req, { admin: true }),
     });
     res.json({ data: calendars });
@@ -197,7 +197,7 @@ router.patch('/caldav/accounts/:id/calendars', requireAdmin, validateRequest(), 
   }
   if (refuseUnknownAccount(res, accountId)) return;
 
-  const result = caldavSync.updateCalendarSelection(accountId, calendarUrl, enabled, {
+  const result = caldavSync.updateCalendarSelection(db.get(), accountId, calendarUrl, enabled, {
     deleteEvents: deleteEvents === true,
   });
   res.json({ data: result });
@@ -211,7 +211,7 @@ router.post('/caldav/sync', requireAdmin, validateRequest(), async (req, res) =>
 });
 
 router.get('/caldav/status', validateRequest(), (req, res) => {
-  const status = caldavSync.getStatus();
+  const status = caldavSync.getStatus(db.get());
   // SERVER-ADRESSE UND BENUTZERNAME SIND VERWALTUNGSDATEN, keine Kalenderdaten.
   // `calendar:read` reicht bis hierher, weil der Pfad-Guard am ersten Segment
   // urteilt - ein Wandtablett an der Kuechenwand haette damit ausgelesen,

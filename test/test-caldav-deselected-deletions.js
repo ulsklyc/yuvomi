@@ -135,7 +135,7 @@ function deleteInYuvomi(row) {
   db.prepare('DELETE FROM calendar_events WHERE id = ?').run(row.id);
 }
 
-const select = (url, enabled) => caldavSync.updateCalendarSelection(accountId, url, enabled);
+const select = (url, enabled) => caldavSync.updateCalendarSelection(dbmod.get(), accountId, url, enabled);
 const eventOrders = () => db.prepare(
   'SELECT calendar_external_id, event_external_id, object_url, attempts, etag FROM calendar_pending_deletions ORDER BY id'
 ).all();
@@ -401,7 +401,7 @@ test('Konto gelöscht: seine wartenden Aufträge fallen mit ihm', async () => {
   select(a, false);
   deleteInYuvomi(row);
   assert.equal(eventOrders().length, 1);
-  caldavSync.deleteAccount(accountId);
+  caldavSync.deleteAccount(dbmod.get(), accountId);
   assert.deepEqual(eventOrders(), []);
 });
 
@@ -551,7 +551,7 @@ test('CalDAV: ein während des Abrufs samt Terminen abgewählter Kalender liest 
         switchedOff = true;
         // Wie die Route: abwählen und die gespiegelten Termine mitnehmen.
         const account = /** @type {{ id: number }} */ (db.prepare('SELECT id FROM caldav_accounts').get());
-        caldavSync.updateCalendarSelection(account.id, a, false, { deleteEvents: true });
+        caldavSync.updateCalendarSelection(dbmod.get(), account.id, a, false, { deleteEvents: true });
       }
       return false;
     },
@@ -640,7 +640,7 @@ const titleOf = (/** @type {string} */ uid) => /** @type {{ title: string } | un
 
 test('CalDAV: in der Atempause samt Terminen abgewählt - kein Termin des Kalenders kommt zurück (#2941)', async (t) => {
   await abortedInPause(t, (a) => {
-    caldavSync.updateCalendarSelection(accountOfTest(), a, false, { deleteEvents: true });
+    caldavSync.updateCalendarSelection(dbmod.get(), accountOfTest(), a, false, { deleteEvents: true });
   });
 
   assert.equal(db.prepare('SELECT COUNT(*) AS n FROM calendar_events').get().n, 0,
@@ -649,7 +649,7 @@ test('CalDAV: in der Atempause samt Terminen abgewählt - kein Termin des Kalend
 
 test('CalDAV: in der Atempause ohne Termine abgewählt - der Rest wird weder gelesen noch weggeräumt (#2941)', async (t) => {
   await abortedInPause(t, (a) => {
-    caldavSync.updateCalendarSelection(accountOfTest(), a, false);
+    caldavSync.updateCalendarSelection(dbmod.get(), accountOfTest(), a, false);
   });
 
   assert.equal(db.prepare('SELECT COUNT(*) AS n FROM calendar_events').get().n, 61,
@@ -663,7 +663,7 @@ test('CalDAV: in der Atempause abgewählt - eine Bearbeitung geht nicht in den a
     // Bearbeitet wie über die Route, dann abgewählt; `bulk-5` ist vor der
     // Atempause gelesen.
     db.prepare("UPDATE calendar_events SET title = 'Lokal', outbound_dirty = 1 WHERE external_calendar_id = 'bulk-5@test'").run();
-    caldavSync.updateCalendarSelection(accountOfTest(), a, false);
+    caldavSync.updateCalendarSelection(dbmod.get(), accountOfTest(), a, false);
   });
 
   const puts = davAny.seen('PUT').filter((/** @type {{ body: string }} */ r) => r.body.includes('SUMMARY:Lokal'));
@@ -886,7 +886,7 @@ test('tasks: Konto gelöscht - seine wartenden Aufträge fallen mit ihm', async 
   selectList(a, false);
   deleteTodoInYuvomi('tasks', table, row);
   assert.equal(todoOrders().length, 1);
-  caldavSync.deleteAccount(accountId);
+  caldavSync.deleteAccount(dbmod.get(), accountId);
   assert.deepEqual(todoOrders(), []);
 });
 

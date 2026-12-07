@@ -126,14 +126,14 @@ test('Termine: die Auswahl merkt sich die Rechte, die Zielauswahl bietet nur bes
   const rw = dav.addCollection('family', { name: 'Familie', privileges: RW });
   const ro = dav.addCollection('shared', { name: 'Geteilt', privileges: RO });
   const silent = dav.addCollection('old', { name: 'Alt' });
-  await caldavSync.getCalendars(accountId, { refresh: true });
+  await caldavSync.getCalendars(dbmod.get(), accountId, { refresh: true });
   assert.equal(selection(rw).writable, 1);
   assert.equal(selection(ro).writable, 0);
   assert.equal(selection(silent).writable, null);
   db.prepare('UPDATE caldav_calendar_selection SET enabled = 1').run();
 
   // Lesen bleibt: der nur lesbare Kalender ist in der Auswahl und abrufbar.
-  const listed = await caldavSync.getCalendars(accountId);
+  const listed = await caldavSync.getCalendars(dbmod.get(), accountId);
   assert.deepEqual(listed.map((cal) => [cal.calendarName, cal.writable]).sort(),
     [['Alt', null], ['Familie', true], ['Geteilt', false]]);
 
@@ -146,7 +146,7 @@ test('Termine: ein nur lesbarer Kalender wird als neues Ziel abgewiesen, ein ges
   reset();
   const rw = dav.addCollection('family', { privileges: RW });
   const ro = dav.addCollection('shared', { privileges: RO });
-  await caldavSync.getCalendars(accountId, { refresh: true });
+  await caldavSync.getCalendars(dbmod.get(), accountId, { refresh: true });
   db.prepare('UPDATE caldav_calendar_selection SET enabled = 1').run();
 
   const refused = await api('POST', '/calendar', {
@@ -175,7 +175,7 @@ test('Termine: der Lauf schickt nichts an einen nur lesbaren Kalender, das Ziel 
   reset();
   const ro = dav.addCollection('shared', { name: 'Geteilt', privileges: RO });
   const rw = dav.addCollection('family', { name: 'Familie', privileges: RW });
-  await caldavSync.getCalendars(accountId, { refresh: true });
+  await caldavSync.getCalendars(dbmod.get(), accountId, { refresh: true });
   db.prepare('UPDATE caldav_calendar_selection SET enabled = 1').run();
   const stuck = localEvent(ro, 'Wartet');
   const goes = localEvent(rw, 'Geht hinauf');
@@ -188,7 +188,7 @@ test('Termine: der Lauf schickt nichts an einen nur lesbaren Kalender, das Ziel 
   assert.equal(row.external_source, 'local');
   assert.equal(row.target_caldav_calendar_url, ro, 'das Ziel wird nicht still geleert');
 
-  const listed = await caldavSync.getCalendars(accountId);
+  const listed = await caldavSync.getCalendars(dbmod.get(), accountId);
   const shared = listed.find((cal) => cal.calendarUrl === ro);
   assert.equal(shared.writable, false);
   assert.equal(shared.waitingUploads, 1);
@@ -197,7 +197,7 @@ test('Termine: der Lauf schickt nichts an einen nur lesbaren Kalender, das Ziel 
 test('Termine: jeder Lauf frischt die Rechte auf', async () => {
   reset();
   const cal = dav.addCollection('family', { privileges: RW });
-  await caldavSync.getCalendars(accountId, { refresh: true });
+  await caldavSync.getCalendars(dbmod.get(), accountId, { refresh: true });
   db.prepare('UPDATE caldav_calendar_selection SET enabled = 1').run();
   assert.equal(selection(cal).writable, 1);
   dav.reset();
