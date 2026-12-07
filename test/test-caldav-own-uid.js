@@ -2798,7 +2798,7 @@ test('Konto auf einen anderen Server oder Benutzer umgestellt: seine Upload-Noti
   await uploadWithLostAnswer(way, url, id);
   assert.equal(uploadAttempts().length, 1, 'der Fall ist nicht nachgestellt: keine Notiz');
 
-  await caldavSync.updateAccount(accountId, { username: 'somebody-else', password: 'p' });
+  await caldavSync.updateAccount(dbmod.get(), accountId, { username: 'somebody-else', password: 'p' });
   assert.deepEqual(uploadAttempts(), [], 'die Notiz meint ein Objekt des alten Kontos und steht noch');
 });
 

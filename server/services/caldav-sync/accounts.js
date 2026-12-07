@@ -5,7 +5,6 @@
 // --------------------------------------------------------
 
 import { createLogger } from '../../logger.js';
-import * as db from '../../db.js';
 import { withTx } from '../../db/tx.ts';
 import { legacyColorSnapshotKey, legacyColorHealKey } from '../legacy-color-snapshot.js';
 import { assigneeFields, readAllDefaultAssignees } from '../default-assignees.js';
@@ -23,6 +22,8 @@ import { sameCredentialOrigin } from '../../utils/credential-origin.js';
 import { normalizeCalColor, calendarDisplayName } from '../../utils/calendar-meta.js';
 import { decideLegacyHeal } from './legacy.js';
 import { countWaitingUploads } from './uploads.js';
+
+/** @typedef {ReturnType<typeof import('../../db.js').get>} Connection */
 
 const log = createLogger('CalDAV');
 
@@ -45,12 +46,14 @@ function sameAccountUrl(a, b) {
 // Credentials Helpers
 // --------------------------------------------------------
 
-function getAccountById(accountId) {
-  return db.get().prepare('SELECT * FROM caldav_accounts WHERE id = ?').get(accountId);
+/** @param {Connection} conn */
+function getAccountById(conn, accountId) {
+  return conn.prepare('SELECT * FROM caldav_accounts WHERE id = ?').get(accountId);
 }
 
-export function getAllAccounts() {
-  return db.get().prepare('SELECT * FROM caldav_accounts').all();
+/** @param {Connection} conn */
+export function getAllAccounts(conn) {
+  return conn.prepare('SELECT * FROM caldav_accounts').all();
 }
 
 /**
@@ -58,11 +61,12 @@ export function getAllAccounts() {
  * the path ask this before the service, so an unknown account is a 404 of its
  * own instead of the plain Error the service throws for it (500, or 502
  * `remote_failed` as if the server had refused).
+ * @param {Connection} conn
  * @param {number} accountId
  * @returns {boolean}
  */
-export function accountExists(accountId) {
-  return db.get().prepare('SELECT 1 FROM caldav_accounts WHERE id = ?').get(accountId) !== undefined;
+export function accountExists(conn, accountId) {
+  return conn.prepare('SELECT 1 FROM caldav_accounts WHERE id = ?').get(accountId) !== undefined;
 }
 
 // --------------------------------------------------------
@@ -116,6 +120,7 @@ async function testConnection(caldavUrl, username, password, { createClient } = 
 // --------------------------------------------------------
 
 /**
+ * @param {Connection} conn
  * @param {string} name
  * @param {string} caldavUrl
  * @param {string} username
@@ -123,7 +128,7 @@ async function testConnection(caldavUrl, username, password, { createClient } = 
  * @param {{ createClient?: any, assertStillAllowed?: () => void }} [options]
  *   `assertStillAllowed` (#2947): the route's gates, asked after the connection test.
  */
-export async function addAccount(name, caldavUrl, username, password, { createClient, assertStillAllowed = () => {} } = {}) {
+export async function addAccount(conn, name, caldavUrl, username, password, { createClient, assertStillAllowed = () => {} } = {}) {
   // Validate inputs
   if (!name || !caldavUrl || !username || !password) {
     throw new Error('All fields required: name, caldavUrl, username, password');
@@ -137,7 +142,7 @@ export async function addAccount(name, caldavUrl, username, password, { createCl
   assertStillAllowed();
 
   // Check for duplicate
-  const existing = db.get().prepare(
+  const existing = conn.prepare(
     'SELECT id FROM caldav_accounts WHERE caldav_url = ? AND username = ?'
   ).get(caldavUrl, username);
 
@@ -155,8 +160,8 @@ export async function addAccount(name, caldavUrl, username, password, { createCl
   // Konto, Kalenderauswahl und die Entscheidung ueber die Farb-Heilung
   // (#1270) in EINEM Zug: ein Konto ohne diese Entscheidung heilte, obwohl es
   // nichts zu heilen gibt, und eine Entscheidung ohne Konto zeigte ins Leere.
-  const { accountId, calendarData } = withTx(db.get(), () => {
-    const result = db.get().prepare(`
+  const { accountId, calendarData } = withTx(conn, () => {
+    const result = conn.prepare(`
       INSERT INTO caldav_accounts (name, caldav_url, username, password)
       VALUES (?, ?, ?, ?)
     `).run(name, caldavUrl, username, password);
@@ -173,7 +178,7 @@ export async function addAccount(name, caldavUrl, username, password, { createCl
       const calColor = normalizeCalColor(cal.calendarColor) || '#4A90E2';
       const calName = calendarDisplayName(cal.displayName, 'Unnamed Calendar');
 
-      db.get().prepare(`
+      conn.prepare(`
         INSERT INTO caldav_calendar_selection (account_id, calendar_url, calendar_name, calendar_color, enabled, writable)
         VALUES (?, ?, ?, ?, 0, ?)
       `).run(accountId, cal.url, calName, calColor, writableColumn(cal));
@@ -186,7 +191,7 @@ export async function addAccount(name, caldavUrl, username, password, { createCl
     // mit der Farbe ihres Zielkalenders, und die kann allein in dieser Auswahl
     // stehen. Die Auswahl des neuen Kontos selbst macht keine Zeile zu einer
     // mit lebendem Konto - die Abfrage sieht nur die ANDERER Konten.
-    decideLegacyHeal(db.get(), accountId);
+    decideLegacyHeal(conn, accountId);
     return { accountId, calendarData };
   });
 
@@ -195,8 +200,9 @@ export async function addAccount(name, caldavUrl, username, password, { createCl
   return { accountId, calendars: calendarData };
 }
 
-export function listAccounts() {
-  const accounts = db.get().prepare(`
+/** @param {Connection} conn */
+export function listAccounts(conn) {
+  const accounts = conn.prepare(`
     SELECT id, name, caldav_url, username, created_at, last_sync
     FROM caldav_accounts
     ORDER BY created_at DESC
@@ -212,7 +218,7 @@ export function listAccounts() {
     lastSync: acc.last_sync,
     // Für die Rückfrage vor dem Löschen des Kontos (#732) - dieselbe Zahl, die
     // der Nutzer danach vermissen würde.
-    eventCount: countAccountEvents(acc.id),
+    eventCount: countAccountEvents(conn, acc.id),
   }));
 }
 
@@ -231,13 +237,14 @@ const CALDAV_UPDATE_ROUNDS = 3;
  * Adresse mit dem gespeicherten Passwort - ein PUT mit fremder Adresse schickte
  * die Zugangsdaten des Haushalts sofort per Basic Auth dorthin. Ein anderer Pfad
  * auf demselben Server bleibt ohne Passwort moeglich.
+ * @param {Connection} conn
  * @param {any} accountId
  * @param {{ name?: string, caldavUrl?: string, username?: string, password?: string,
  *   createClient?: any, assertStillAllowed?: () => void }} fields
  *   `assertStillAllowed` (#2947): the route's gates, asked in the write after the test.
  */
-export async function updateAccount(accountId, { name, caldavUrl, username, password, createClient, assertStillAllowed = () => {} }) {
-  let account = getAccountById(accountId);
+export async function updateAccount(conn, accountId, { name, caldavUrl, username, password, createClient, assertStillAllowed = () => {} }) {
+  let account = getAccountById(conn, accountId);
   if (!account) {
     throw new Error(`Account ${accountId} not found.`);
   }
@@ -273,7 +280,7 @@ export async function updateAccount(accountId, { name, caldavUrl, username, pass
     const testPwd = password || account.password;
     ({ calendars } = await testConnection(testUrl, testUser, testPwd, { createClient }));
 
-    const current = getAccountById(accountId);
+    const current = getAccountById(conn, accountId);
     if (!current) throw accountGoneError(accountId);
     if (sameConnection(current, account)) break;
     if (round >= CALDAV_UPDATE_ROUNDS) {
@@ -307,7 +314,7 @@ export async function updateAccount(accountId, { name, caldavUrl, username, pass
   const rehomed = (caldavUrl && !sameAccountUrl(caldavUrl, account.caldav_url))
     || (username && username !== account.username);
 
-  withTx(db.get(), () => {
+  withTx(conn, () => {
     // Die Gates der Route (Admin, Modul) gelten am Schreiben (#2947).
     assertStillAllowed();
     // If credentials changed, refresh calendar list
@@ -316,26 +323,26 @@ export async function updateAccount(accountId, { name, caldavUrl, username, pass
       // Kalenderliste, nicht neue Auswahl. Ein geändertes Passwort darf einen
       // abgewählten Kalender nicht wieder in den Sync holen (#732).
       const previous = new Map(
-        db.get().prepare('SELECT calendar_url, enabled FROM caldav_calendar_selection WHERE account_id = ?')
+        conn.prepare('SELECT calendar_url, enabled FROM caldav_calendar_selection WHERE account_id = ?')
           .all(accountId).map((row) => [row.calendar_url, row.enabled === 1])
       );
 
       // Delete old selections
-      db.get().prepare('DELETE FROM caldav_calendar_selection WHERE account_id = ?').run(accountId);
+      conn.prepare('DELETE FROM caldav_calendar_selection WHERE account_id = ?').run(accountId);
 
       // Insert new selections
       for (const cal of eventCalendars(calendars)) {
         const calColor = normalizeCalColor(cal.calendarColor) || '#4A90E2';
         const calName = calendarDisplayName(cal.displayName, 'Unnamed Calendar');
 
-        db.get().prepare(`
+        conn.prepare(`
           INSERT INTO caldav_calendar_selection (account_id, calendar_url, calendar_name, calendar_color, enabled, writable)
           VALUES (?, ?, ?, ?, ?, ?)
         `).run(accountId, cal.url, calName, calColor, (previous.get(cal.url) ?? false) ? 1 : 0, writableColumn(cal));
       }
     }
 
-    db.get().prepare(`
+    conn.prepare(`
       UPDATE caldav_accounts SET ${updates.join(', ')} WHERE id = ?
     `).run(...values);
 
@@ -344,7 +351,7 @@ export async function updateAccount(accountId, { name, caldavUrl, username, pass
       // findet der naechste Abruf dieselben Zeilen wieder (#1860). Die
       // wartenden Loeschauftraege dagegen meinen Objekte des alten Servers und
       // fallen im selben Zug - am neuen gibt es fuer sie nichts zu loeschen.
-      const dropped = Number(db.get().prepare(
+      const dropped = Number(conn.prepare(
         "DELETE FROM calendar_pending_deletions WHERE source = 'caldav' AND caldav_account_id = ?"
       ).run(accountId).changes) || 0;
       // Ebenso die Notizen nie gebuchter Uploads (#1882): ihre Adressen
@@ -356,7 +363,7 @@ export async function updateAccount(accountId, { name, caldavUrl, username, pass
       }
       // Die Frist der Farb-Heilung (#1270) gilt dem alten Konto und wird neu
       // entschieden.
-      decideLegacyHeal(db.get(), accountId);
+      decideLegacyHeal(conn, accountId);
     }
   });
 
@@ -380,9 +387,10 @@ export async function updateAccount(accountId, { name, caldavUrl, username, pass
  * den Versand wartete, faellt mit dem Konto: es gibt keinen Server mehr, an
  * den es gehen koennte, und eine wartende Bearbeitung hielte die Zeile sonst
  * von jeder Uebernahme fern.
+ * @param {Connection} conn
  */
-export function deleteAccount(accountId, { deleteEvents = false } = {}) {
-  const account = getAccountById(accountId);
+export function deleteAccount(conn, accountId, { deleteEvents = false } = {}) {
+  const account = getAccountById(conn, accountId);
   if (!account) {
     throw new Error(`Account ${accountId} not found.`);
   }
@@ -396,27 +404,27 @@ export function deleteAccount(accountId, { deleteEvents = false } = {}) {
   // lokal nicht mehr löschen, während die entfernte Kopie ohne Konto ohnehin
   // unerreichbar ist. Also entkoppeln, bevor das Konto verschwindet - beides in
   // einem Zug, damit keine Hälfte allein stehen bleibt.
-  const { detached, removed } = withTx(db.get(), () => {
+  const { detached, removed } = withTx(conn, () => {
     // Ohne deleteEvents bleiben die Termine sichtbar stehen, verlieren aber ihre
     // Kalenderzuordnung - das war bis #732 der einzige Ausgang und ist jetzt der
     // ausdruecklich gewaehlte.
-    const cleared = deleteEvents ? deleteAccountEvents(db.get(), accountId) : 0;
+    const cleared = deleteEvents ? deleteAccountEvents(conn, accountId) : 0;
     // Termine und Loeschauftraege loest der Fremdschluessel vom Konto (SET
     // NULL bzw. CASCADE). Hier steht es noch einmal ausdruecklich, damit es
     // nicht davon abhaengt, dass er auf dieser Datei durchgesetzt wird.
-    db.get().prepare(`
+    conn.prepare(`
       UPDATE calendar_events
       SET caldav_account_id = NULL, outbound_dirty = 0, outbound_move_to = NULL, outbound_attempts = 0
       WHERE caldav_account_id = ?
     `).run(accountId);
-    db.get().prepare(
+    conn.prepare(
       "DELETE FROM calendar_pending_deletions WHERE source = 'caldav' AND caldav_account_id = ?"
     ).run(accountId);
     // Das Upload-Ziel (`target_caldav_account_id`) trägt keinen Fremdschlüssel
     // und zeigte sonst ins Leere (#1885). Ein lokaler Termin ohne Ziel bleibt
     // lokal, wird nie gesendet und steht wieder im lokalen Standardkalender -
     // mit Ziel stand er in keinem.
-    db.get().prepare(`
+    conn.prepare(`
       UPDATE calendar_events
       SET target_caldav_account_id = NULL, target_caldav_calendar_url = NULL
       WHERE target_caldav_account_id = ?
@@ -424,9 +432,9 @@ export function deleteAccount(accountId, { deleteEvents = false } = {}) {
     // Ebenso die Notizen nie gebuchter Uploads (#1882).
     dropUploadAttemptsOf({ source: 'caldav', accountId });
     const rows = detachAccountRows(accountId);
-    db.get().prepare('DELETE FROM caldav_accounts WHERE id = ?').run(accountId);
+    conn.prepare('DELETE FROM caldav_accounts WHERE id = ?').run(accountId);
     // Die Frist der Farb-Heilung (#1270) haengt an keinem Fremdschluessel.
-    db.get().prepare('DELETE FROM sync_config WHERE key IN (?, ?)')
+    conn.prepare('DELETE FROM sync_config WHERE key IN (?, ?)')
       .run(legacyColorHealKey(accountId), legacyColorSnapshotKey(accountId));
     return { detached: rows, removed: cleared };
   });
@@ -444,17 +452,18 @@ export function deleteAccount(accountId, { deleteEvents = false } = {}) {
 // --------------------------------------------------------
 
 /**
+ * @param {Connection} conn
  * @param {number} accountId
  * @param {{ refresh?: boolean, createClient?: any, assertStillAllowed?: () => void }} [options]
  *   `assertStillAllowed` (#2947): the route's gates, asked in the write after the query.
  */
-export async function getCalendars(accountId, { refresh = false, createClient, assertStillAllowed = () => {} } = {}) {
-  const account = getAccountById(accountId);
+export async function getCalendars(conn, accountId, { refresh = false, createClient, assertStillAllowed = () => {} } = {}) {
+  const account = getAccountById(conn, accountId);
   if (!account) {
     throw new Error(`Account ${accountId} not found.`);
   }
 
-  if (!refresh) return storedCalendars(accountId);
+  if (!refresh) return storedCalendars(conn, accountId);
 
   // Refresh from server
   const { calendars } = await testConnection(
@@ -465,11 +474,10 @@ export async function getCalendars(accountId, { refresh = false, createClient, a
   // geloescht oder auf einen anderen Server umgestellt worden sein. Geloescht:
   // dieselbe 404 wie vor der Abfrage. Umgestellt: die Liste stammt vom alten
   // Server und wird nicht gespeichert; es bleibt, was gespeichert ist.
-  const database = db.get();
-  const result = withTx(database, () => {
+  const result = withTx(conn, () => {
     // Die Gates der Route (Admin, Modul) gelten am Schreiben (#2947).
     assertStillAllowed();
-    const current = getAccountById(accountId);
+    const current = getAccountById(conn, accountId);
     if (!current) throw accountGoneError(accountId);
     if (!sameConnection(current, account)) {
       log.info(`Account ${accountId} changed during the refresh - the calendars of the old server are not stored.`);
@@ -483,11 +491,11 @@ export async function getCalendars(accountId, { refresh = false, createClient, a
     // seinen Terminen (#732). Deshalb den Stand je calendar_url vorher sichern
     // und nur für NEUE Kalender die Vorgabe „an" setzen.
     const previous = new Map(
-      database.prepare('SELECT calendar_url, enabled FROM caldav_calendar_selection WHERE account_id = ?')
+      conn.prepare('SELECT calendar_url, enabled FROM caldav_calendar_selection WHERE account_id = ?')
         .all(accountId).map((row) => [row.calendar_url, row.enabled === 1])
     );
 
-    database.prepare('DELETE FROM caldav_calendar_selection WHERE account_id = ?').run(accountId);
+    conn.prepare('DELETE FROM caldav_calendar_selection WHERE account_id = ?').run(accountId);
 
     const stored = [];
     for (const cal of eventCalendars(calendars)) {
@@ -497,7 +505,7 @@ export async function getCalendars(accountId, { refresh = false, createClient, a
       // abgewaehlt - dieselbe Opt-in-Regel wie beim Anlegen des Kontos (#732).
       const enabled = previous.get(cal.url) ?? false;
 
-      database.prepare(`
+      conn.prepare(`
         INSERT INTO caldav_calendar_selection (account_id, calendar_url, calendar_name, calendar_color, enabled, writable)
         VALUES (?, ?, ?, ?, ?, ?)
       `).run(accountId, cal.url, calName, calColor, enabled ? 1 : 0, writableColumn(cal));
@@ -512,7 +520,7 @@ export async function getCalendars(accountId, { refresh = false, createClient, a
     }
     return stored;
   });
-  if (!result) return storedCalendars(accountId);
+  if (!result) return storedCalendars(conn, accountId);
 
   log.info(`Refreshed calendars for account ${accountId}.`);
 
@@ -521,11 +529,12 @@ export async function getCalendars(accountId, { refresh = false, createClient, a
 
 /**
  * Die gespeicherte Kalenderauswahl eines Kontos, ohne den Server zu fragen.
+ * @param {Connection} conn
  * @param {number} accountId
  */
-function storedCalendars(accountId) {
+function storedCalendars(conn, accountId) {
   // Return from DB
-  const calendars = db.get().prepare(`
+  const calendars = conn.prepare(`
     SELECT calendar_url, calendar_name, calendar_color, enabled, writable
     FROM caldav_calendar_selection
     WHERE account_id = ?
@@ -534,9 +543,9 @@ function storedCalendars(accountId) {
 
   // Standard-Personen je Kalender (#459, #1897) aus der geteilten
   // external_calendars-Tabelle und ihrer Join-Tabelle.
-  const sets = readAllDefaultAssignees(db.get(), 'calendar');
+  const sets = readAllDefaultAssignees(conn, 'calendar');
   const assigneeMap = new Map(
-    db.get().prepare(`SELECT id, external_id FROM external_calendars WHERE source = 'caldav'`)
+    conn.prepare(`SELECT id, external_id FROM external_calendars WHERE source = 'caldav'`)
       .all().map((r) => [r.external_id, sets.get(Number(r.id)) ?? []])
   );
 
@@ -549,13 +558,13 @@ function storedCalendars(accountId) {
     // nicht. Dazu, wie viele Termine auf ihren Upload hierher warten - bei
     // einem nur lesbaren Kalender sind das die, die nie ankommen.
     writable: writableFromColumn(cal.writable),
-    waitingUploads: countWaitingUploads(accountId, cal.calendar_url),
+    waitingUploads: countWaitingUploads(conn, accountId, cal.calendar_url),
     ...assigneeFields(assigneeMap.get(cal.calendar_url) ?? []),
     synced: assigneeMap.has(cal.calendar_url),
     // Die Zahl reist mit der Liste, damit die Rückfrage beim Abwählen sie
     // sofort nennen kann (#732). Ein eigener Endpunkt dafür wäre ein zweiter
     // Roundtrip genau in dem Moment, in dem der Nutzer auf eine Antwort wartet.
-    eventCount: countMirroredEvents(db.get(), [cal.calendar_url], { accountId }),
+    eventCount: countMirroredEvents(conn, [cal.calendar_url], { accountId }),
   }));
 }
 
@@ -564,16 +573,17 @@ function storedCalendars(accountId) {
  * weg (#732). Nur beim Abwählen: beim Einschalten gibt es nichts aufzuräumen,
  * und ein Flag, das in beide Richtungen etwas täte, wäre eine Falle für jeden
  * künftigen Aufrufer.
+ * @param {Connection} conn
  */
-export function updateCalendarSelection(accountId, calendarUrl, enabled, { deleteEvents = false } = {}) {
-  const account = getAccountById(accountId);
+export function updateCalendarSelection(conn, accountId, calendarUrl, enabled, { deleteEvents = false } = {}) {
+  const account = getAccountById(conn, accountId);
   if (!account) {
     throw new Error(`Account ${accountId} not found.`);
   }
 
   const enabledValue = enabled ? 1 : 0;
 
-  const result = db.get().prepare(`
+  const result = conn.prepare(`
     UPDATE caldav_calendar_selection
     SET enabled = ?
     WHERE account_id = ? AND calendar_url = ?
@@ -584,7 +594,7 @@ export function updateCalendarSelection(accountId, calendarUrl, enabled, { delet
   }
 
   const removed = (!enabled && deleteEvents)
-    ? deleteMirroredEvents(db.get(), [calendarUrl], { accountId })
+    ? deleteMirroredEvents(conn, [calendarUrl], { accountId })
     : 0;
 
   log.info(`Calendar selection updated: account ${accountId}, calendar ${calendarUrl}, enabled=${enabled}`
@@ -596,7 +606,8 @@ export function updateCalendarSelection(accountId, calendarUrl, enabled, { delet
 /**
  * Wie viele gespiegelte Termine gehören diesem Konto? Für die Rückfrage vor dem
  * Löschen - dieselbe Zahl, die `deleteEvents` danach entfernt.
+ * @param {Connection} conn
  */
-export function countAccountEvents(accountId) {
-  return countEventsOfAccount(db.get(), accountId);
+export function countAccountEvents(conn, accountId) {
+  return countEventsOfAccount(conn, accountId);
 }

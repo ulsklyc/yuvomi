@@ -24,6 +24,11 @@ const DB_URL = new URL('../server/db.js', import.meta.url).href;
 const realDb = await import(DB_URL);
 
 let reads = 0;
+// The reads whose caller sits under server/services/caldav-sync/ (strand 4S,
+// group 7): the CalDAV run still calls neighbours that read the connection
+// themselves (external calendars, the outbound queue), so its total says less
+// than this count, which has to be zero.
+let caldavSyncReads = 0;
 // A read that throws stands for a closed connection ("[DB] Not initialized",
 // before init or after the shutdown close).
 let failReads = false;
@@ -32,6 +37,8 @@ mock.module(DB_URL, {
     ...realDb,
     get: () => {
       reads += 1;
+      // Frame 0 is this mock, frame 1 its direct caller.
+      if (/server\/services\/caldav-sync\//.test(new Error().stack?.split('\n')[2] ?? '')) caldavSyncReads += 1;
       if (failReads) throw new Error('[DB] Not initialized');
       return realDb.get();
     },
@@ -48,6 +55,7 @@ const icsSubscription = await import('../server/services/ics-subscription.js');
 const outlookCalendar = await import('../server/services/outlook-calendar.js');
 const googleCalendar = await import('../server/services/google-calendar.js');
 const calendarOutbound = await import('../server/services/calendar-outbound.js');
+const caldavSync = await import('../server/services/caldav-sync.js');
 const { runSerializedDb } = await import('../server/utils/sync-lock.js');
 const restoreState = await import('../server/utils/restore-state.js');
 
@@ -240,6 +248,113 @@ test('the Google sync reads the connection once', async (t) => {
   };
   assert.equal(await readsDuring(() => googleCalendar.sync({ createCalendar: () => /** @type {any} */ (calendar) })), 1);
   assert.equal(inserts.length, 1, 'the run uploaded the local event');
+});
+
+/**
+ * One CalDAV account with one selected calendar, one object on the server and
+ * one local event waiting for its upload there.
+ * @param {import('node:test').TestContext} t
+ */
+function seedCaldavAccount(t) {
+  const url = 'https://sched.dav.test/cal/';
+  const account = Number(db.prepare(`
+    INSERT INTO caldav_accounts (name, caldav_url, username, password) VALUES ('Sched', 'https://sched.dav.test/', 'u', 'p')
+  `).run().lastInsertRowid);
+  db.prepare(`
+    INSERT INTO caldav_calendar_selection (account_id, calendar_url, calendar_name, calendar_color, enabled, writable)
+    VALUES (?, ?, 'Sched', '#4A90E2', 1, 1)
+  `).run(account, url);
+  const user = db.prepare(`
+    INSERT INTO users (username, display_name, password_hash, role) VALUES ('caldav', 'CalDAV', 'x', 'member')
+  `).run().lastInsertRowid;
+  const local = db.prepare(`
+    INSERT INTO calendar_events (title, start_datetime, end_datetime, all_day, external_source,
+      target_caldav_account_id, target_caldav_calendar_url, created_by)
+    VALUES ('Sched local', '2035-07-10T14:00', '2035-07-10T15:00', 0, 'local', ?, ?, ?)
+  `).run(account, url, user).lastInsertRowid;
+  t.after(() => {
+    db.prepare('DELETE FROM calendar_events WHERE id = ? OR caldav_account_id = ?').run(local, account);
+    db.prepare('DELETE FROM caldav_accounts WHERE id = ?').run(account);
+    db.prepare("DELETE FROM external_calendars WHERE source = 'caldav'").run();
+    db.prepare('DELETE FROM users WHERE id = ?').run(user);
+  });
+  /** @type {unknown[]} */
+  const uploads = [];
+  const calendar = { url, displayName: 'Sched', components: ['VEVENT'] };
+  const client = {
+    fetchCalendars: async () => [calendar],
+    fetchCalendarObjects: async () => [{
+      url: `${url}remote.ics`, etag: '"1"',
+      data: 'BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nUID:sched-remote\r\nDTSTART:20350711T100000Z\r\nDTEND:20350711T110000Z\r\nSUMMARY:Remote\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n',
+    }],
+    createCalendarObject: async (/** @type {unknown} */ params) => { uploads.push(params); return { ok: true, status: 201 }; },
+  };
+  return { createClient: async () => client, uploads };
+}
+
+test('a CalDAV sync reads the connection only at its start, never from caldav-sync/', async (t) => {
+  // The run lists the accounts, imports the remote event, uploads the local one
+  // and books it: everything under caldav-sync/ on the connection it was handed.
+  const { createClient, uploads } = seedCaldavAccount(t);
+  caldavSyncReads = 0;
+  const result = await caldavSync.sync({ createClient });
+  assert.equal(result.syncedAccounts, 1, 'the account was synced');
+  assert.equal(uploads.length, 1, 'the run uploaded the local event');
+  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM calendar_events WHERE title = 'Remote'").get().n, 1, 'and imported the remote one');
+  assert.equal(caldavSyncReads, 0);
+});
+
+test('the CalDAV immediate attempt reads the connection only at its start, never from caldav-sync/', async (t) => {
+  const { createClient, uploads } = seedCaldavAccount(t);
+  caldavSyncReads = 0;
+  await caldavSync.flushOutbound({ createClient });
+  assert.equal(uploads.length, 1, 'the attempt uploaded the local event');
+  assert.equal(caldavSyncReads, 0);
+});
+
+test('the CalDAV sync and immediate attempt ask the current connection, never a held one', async () => {
+  // Same shape as the outbound test below, for the CalDAV entries themselves:
+  // after a swap each pass asks the new connection and never the closed one.
+  const Database = /** @type {any} */ (db).constructor;
+  const first = new Database(':memory:');
+  const second = new Database(':memory:');
+  realDb.migrate(first);
+  realDb.migrate(second);
+  /** @param {any} handle */
+  const countPrepares = (handle) => {
+    const counter = { n: 0 };
+    const prepare = handle.prepare.bind(handle);
+    handle.prepare = (/** @type {string} */ sql) => { counter.n++; return prepare(sql); };
+    return counter;
+  };
+  const onFirst = countPrepares(first);
+  const onSecond = countPrepares(second);
+  try {
+    realDb._setTestDatabase(first);
+    await caldavSync.sync();
+    await caldavSync.flushOutbound();
+    assert.ok(onFirst.n > 0, 'the first passes asked the first connection');
+    realDb._setTestDatabase(second);
+    first.close();
+    const before = onFirst.n;
+    await caldavSync.flushOutbound();
+    const afterFlush = onSecond.n;
+    assert.ok(afterFlush > 0, 'the next immediate attempt asked the new connection');
+    await caldavSync.sync();
+    assert.ok(onSecond.n > afterFlush, 'the next sync asked the new connection');
+    assert.equal(onFirst.n, before, 'the closed connection was not asked again');
+  } finally {
+    realDb._resetTestDatabase();
+    if (first.open) first.close();
+    second.close();
+  }
+});
+
+test('the CalDAV status reads no connection of its own', () => {
+  caldavSyncReads = 0;
+  const status = caldavSync.getStatus(db);
+  assert.equal(typeof status.totalAccounts, 'number');
+  assert.equal(caldavSyncReads, 0);
 });
 
 test('the immediate outbound attempt reads the connection once, with nothing queued', async () => {

@@ -23,7 +23,7 @@ process.env.TZ = 'UTC';
 const {
   nextOccurrence, nextOccurrenceAfter, nextDueAfterCompletion,
 } = await import('../server/services/recurrence.js');
-const { MIGRATIONS, _setTestDatabase } = await import('../server/db.js');
+const { MIGRATIONS, _setTestDatabase, get: getDb } = await import('../server/db.js');
 const { createTasksApp } = await import('./tasks-app.js');
 
 // --------------------------------------------------------
@@ -1170,7 +1170,7 @@ test('Ist das Konto geloescht, gehoert die Serie keiner anderen App mehr: Abhake
   db.prepare('UPDATE tasks SET external_account_id = ? WHERE id = ?').run(accountId, id);
   assert.equal((await call('PATCH', `/${id}/status`, { status: 'done' })).status, 409, 'Vorbedingung');
 
-  deleteAccount(accountId);
+  deleteAccount(getDb(), accountId);
   assert.equal(db.prepare('SELECT external_rrule FROM tasks WHERE id = ?').get(id).external_rrule, null);
   assert.equal((await call('PATCH', `/${id}/status`, { status: 'done' })).status, 200);
 });

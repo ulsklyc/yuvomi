@@ -74,7 +74,7 @@ describe('CalDAV: Kalenderauswahl', () => {
 
   let accountId;
   before(async () => {
-    ({ accountId } = await caldav.addAccount('Synology', 'https://nas.example/caldav/', 'u', 'p', { createClient: client }));
+    ({ accountId } = await caldav.addAccount(dbmod.get(), 'Synology', 'https://nas.example/caldav/', 'u', 'p', { createClient: client }));
   });
 
   it('Konto anlegen speichert Farbe und Namen getrimmt', () => {
@@ -83,7 +83,7 @@ describe('CalDAV: Kalenderauswahl', () => {
 
   it('"Kalender aktualisieren" uebernimmt sie fuer ein Bestandskonto', async () => {
     spoil(accountId);
-    const result = await caldav.getCalendars(accountId, { refresh: true, createClient: client });
+    const result = await caldav.getCalendars(dbmod.get(), accountId, { refresh: true, createClient: client });
     assert.deepEqual(rows(accountId), expected);
     const fromServer = result.find((c) => c.calendarUrl === CAL_URL);
     assert.equal(fromServer.calendarName, 'Familie');
@@ -92,14 +92,14 @@ describe('CalDAV: Kalenderauswahl', () => {
 
   it('neue Zugangsdaten lesen die Liste ebenso', async () => {
     spoil(accountId);
-    await caldav.updateAccount(accountId, { password: 'neu', createClient: client });
+    await caldav.updateAccount(dbmod.get(), accountId, { password: 'neu', createClient: client });
     assert.deepEqual(rows(accountId), expected);
   });
 });
 
 describe('CalDAV: Erinnerungslisten', () => {
   it('der Listenname kommt getrimmt an, ein leerer faellt auf "Reminders"', async () => {
-    const { accountId } = await caldav.addAccount('Synology Aufgaben', 'https://nas2.example/caldav/', 'u', 'p', {
+    const { accountId } = await caldav.addAccount(dbmod.get(), 'Synology Aufgaben', 'https://nas2.example/caldav/', 'u', 'p', {
       createClient: async () => ({ fetchCalendars: async () => [{ url: CAL_URL, displayName: 'Kalender' }] }),
     });
     const client = async () => ({

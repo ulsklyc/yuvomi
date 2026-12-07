@@ -485,7 +485,7 @@ test('Das Löschen eines Kontos gibt seine gespiegelten Zeilen frei (#1885, #190
   const item = insertShoppingItem({ accountId, uid: 'todo-2@test' });
   db.prepare('UPDATE tasks SET outbound_dirty = 1, outbound_attempts = 2 WHERE id = ?').run(task.id);
 
-  deleteAccount(accountId);
+  deleteAccount(dbmod.get(), accountId);
 
   for (const [label, row] of [
     ['Aufgabe', reloadTask(task.id)],
@@ -508,7 +508,7 @@ test('Das Löschen eines Kontos räumt das Upload-Ziel lokaler Aufgaben ab (#188
   db.prepare('UPDATE tasks SET target_caldav_account_id = ?, target_caldav_list_url = ? WHERE id = ?')
     .run(accountId, LIST_URL, task.id);
 
-  deleteAccount(accountId);
+  deleteAccount(dbmod.get(), accountId);
 
   const row = reloadTask(task.id);
   assert.ok(row, 'die Aufgabe ging mit dem Konto verloren');
@@ -520,7 +520,7 @@ test('Das Löschen eines Kontos räumt das Upload-Ziel lokaler Aufgaben ab (#188
 test('Eine entkoppelte Aufgabe lässt sich löschen, ohne am Fremdschlüssel zu scheitern', () => {
   const accountId = reset();
   const task = insertTask({ accountId });
-  deleteAccount(accountId);
+  deleteAccount(dbmod.get(), accountId);
 
   // Der Löschpfad in routes/tasks/crud.ts liest die Zeile vor dem DELETE - nach der
   // Entkopplung ist sie lokal, also gibt es nichts vorzumerken.
