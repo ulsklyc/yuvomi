@@ -524,71 +524,114 @@ test('the CalDAV reminders entries ask the connection they are handed, never a h
 });
 
 /**
- * One CalDAV account with a reminder list for Tasks, a local task that waits for
- * its upload there and a queued deletion of an object in the same list: work
- * for each sending pass of the VTODO outbound (strand 4S, group 9).
+ * One CalDAV account with work for every sending pass of the VTODO outbound
+ * (strand 4S, group 9): a queued deletion, a mirrored task with a waiting
+ * change, a local task that waits for its upload, and a shopping item that
+ * moved from list A to list B and whose object follows it. The server is a
+ * small in-memory store.
  * @param {import('node:test').TestContext} t
  */
 function seedTodoOutbound(t) {
   const base = 'https://sched-todo-out.dav.test/';
-  const listUrl = `${base}tasks/`;
+  const tasksUrl = `${base}tasks/`;
+  const fromUrl = `${base}shop-a/`;
+  const toUrl = `${base}shop-b/`;
+  /** @param {string} uid @param {string} summary */
+  const vtodo = (uid, summary) => ['BEGIN:VCALENDAR', 'VERSION:2.0', 'BEGIN:VTODO', `UID:${uid}`,
+    'DTSTAMP:20350101T090000Z', `SUMMARY:${summary}`, 'STATUS:NEEDS-ACTION', 'END:VTODO', 'END:VCALENDAR'].join('\r\n');
   const user = Number(db.prepare(`
     INSERT INTO users (username, display_name, password_hash, role) VALUES ('todo-out', 'Todo', 'x', 'member')
   `).run().lastInsertRowid);
   const account = Number(db.prepare(`
     INSERT INTO caldav_accounts (name, caldav_url, username, password) VALUES ('SchedTodoOut', ?, 'u', 'p')
   `).run(base).lastInsertRowid);
+  const listA = Number(db.prepare("INSERT INTO shopping_lists (name, created_by) VALUES ('Sched A', ?)").run(user).lastInsertRowid);
+  const listB = Number(db.prepare("INSERT INTO shopping_lists (name, created_by) VALUES ('Sched B', ?)").run(user).lastInsertRowid);
   db.prepare(`
-    INSERT INTO caldav_reminder_selection (account_id, list_url, list_name, target_module, enabled)
-    VALUES (?, ?, 'Tasks', 'tasks', 1)
-  `).run(account, listUrl);
-  const task = Number(db.prepare(`
+    INSERT INTO caldav_reminder_selection (account_id, list_url, list_name, target_module, target_list_id, enabled)
+    VALUES (?, ?, 'Tasks', 'tasks', NULL, 1), (?, ?, 'A', 'shopping', ?, 1), (?, ?, 'B', 'shopping', ?, 1)
+  `).run(account, tasksUrl, account, fromUrl, listA, account, toUrl, listB);
+  const upload = Number(db.prepare(`
     INSERT INTO tasks (title, created_by, external_source, target_caldav_account_id, target_caldav_list_url)
     VALUES ('Sched upload', ?, 'local', ?, ?)
-  `).run(user, account, listUrl).lastInsertRowid);
+  `).run(user, account, tasksUrl).lastInsertRowid);
+  db.prepare(`
+    INSERT INTO tasks (title, created_by, external_source, external_uid, external_account_id, external_object_url, outbound_dirty)
+    VALUES ('Sched changed', ?, 'caldav', 'sched-upd', ?, ?, 1)
+  `).run(user, account, `${tasksUrl}upd.ics`);
   db.prepare(`
     INSERT INTO caldav_todo_pending_deletions (account_id, module, uid, object_url) VALUES (?, 'tasks', 'sched-gone', ?)
-  `).run(account, `${listUrl}gone.ics`);
+  `).run(account, `${tasksUrl}gone.ics`);
+  const carried = Number(db.prepare(`
+    INSERT INTO shopping_items (list_id, name, external_source, external_uid, external_account_id, external_object_url,
+                                outbound_move, outbound_move_since)
+    VALUES (?, 'Sched carry', 'caldav', 'sched-carry', ?, ?, 1, datetime('now'))
+  `).run(listB, account, `${fromUrl}carry.ics`).lastInsertRowid);
   t.after(() => {
-    db.prepare('DELETE FROM tasks WHERE id = ? OR external_account_id = ?').run(task, account);
+    db.prepare('DELETE FROM tasks WHERE created_by = ?').run(user);
     db.prepare('DELETE FROM caldav_accounts WHERE id = ?').run(account);
+    db.prepare('DELETE FROM shopping_items WHERE list_id IN (?, ?)').run(listA, listB);
+    db.prepare('DELETE FROM shopping_lists WHERE id IN (?, ?)').run(listA, listB);
     db.prepare('DELETE FROM users WHERE id = ?').run(user);
   });
-  /** @type {unknown[]} */
-  const uploads = [];
-  /** @type {unknown[]} */
-  const deletions = [];
+  /** @type {Map<string, { data: string, etag: string }>} */
+  const store = new Map([
+    [`${tasksUrl}upd.ics`, { data: vtodo('sched-upd', 'Sched changed'), etag: '"1"' }],
+    [`${fromUrl}carry.ics`, { data: vtodo('sched-carry', 'Sched carry'), etag: '"1"' }],
+  ]);
+  const sent = { created: 0, updated: 0, deleted: 0 };
   const client = {
-    fetchCalendars: async () => [{ url: listUrl, displayName: 'Tasks', components: ['VTODO'] }],
-    fetchCalendarObjects: async () => [],
-    createCalendarObject: async (/** @type {unknown} */ params) => { uploads.push(params); return { ok: true, status: 201 }; },
-    deleteCalendarObject: async (/** @type {unknown} */ params) => { deletions.push(params); return { ok: true, status: 204 }; },
+    fetchCalendars: async () => [
+      { url: tasksUrl, displayName: 'Tasks', components: ['VTODO'] },
+      { url: fromUrl, displayName: 'A', components: ['VTODO'] },
+      { url: toUrl, displayName: 'B', components: ['VTODO'] },
+    ],
+    fetchCalendarObjects: async (/** @type {any} */ { calendar, objectUrls }) => [...store]
+      .filter(([url]) => url.startsWith(calendar.url) && (!objectUrls || objectUrls.includes(url)))
+      .map(([url, obj]) => ({ url, ...obj })),
+    createCalendarObject: async (/** @type {any} */ { calendar, filename, iCalString }) => {
+      sent.created++;
+      store.set(`${calendar.url}${String(filename).replace(/^\.\//, '')}`, { data: iCalString, etag: '"n"' });
+      return { ok: true, status: 201 };
+    },
+    updateCalendarObject: async (/** @type {any} */ { calendarObject }) => {
+      sent.updated++;
+      store.set(calendarObject.url, { data: calendarObject.data, etag: '"u"' });
+      return { ok: true, status: 204 };
+    },
+    deleteCalendarObject: async (/** @type {any} */ { calendarObject }) => {
+      sent.deleted++;
+      store.delete(calendarObject.url);
+      return { ok: true, status: 204 };
+    },
   };
-  return { task, uploads, deletions, createClient: async () => client };
+  /** Where each piece of work ended up. */
+  const outcome = () => ({
+    uploaded: db.prepare('SELECT external_source FROM tasks WHERE id = ?').get(upload).external_source === 'caldav',
+    changed: db.prepare("SELECT outbound_dirty FROM tasks WHERE external_uid = 'sched-upd'").get().outbound_dirty === 0,
+    queued: db.prepare('SELECT COUNT(*) AS n FROM caldav_todo_pending_deletions WHERE account_id = ?').get(account).n,
+    carriedTo: db.prepare('SELECT external_object_url FROM shopping_items WHERE id = ?').get(carried).external_object_url,
+  });
+  return { sent, outcome, toUrl, createClient: async () => client };
 }
 
 test('a CalDAV reminders sync that sends reads no connection from caldav-todo-outbound/', async (t) => {
-  // The run deletes the queued object and uploads the waiting task: every
-  // outbound pass on the connection the run was handed.
-  const { task, uploads, deletions, createClient } = seedTodoOutbound(t);
+  // The run deletes, changes, uploads and carries: every outbound pass on the
+  // connection the run was handed.
+  const { sent, outcome, toUrl, createClient } = seedTodoOutbound(t);
   todoOutboundReads = 0;
   remindersSyncReads = 0;
   await caldavReminders.sync({ createClient });
-  assert.equal(deletions.length, 1, 'the run deleted the queued object');
-  assert.equal(uploads.length, 1, 'the run uploaded the waiting task');
-  assert.equal(db.prepare('SELECT external_source FROM tasks WHERE id = ?').get(task).external_source, 'caldav', 'and booked it');
+  assert.deepEqual(outcome(), { uploaded: true, changed: true, queued: 0, carriedTo: `${toUrl}carry.ics` }, JSON.stringify(sent));
   assert.equal(todoOutboundReads, 0);
   assert.equal(remindersSyncReads, 0);
 });
 
 test('the VTODO immediate attempt reads no connection from caldav-todo-outbound/', async (t) => {
-  const { task, uploads, deletions, createClient } = seedTodoOutbound(t);
+  const { sent, outcome, toUrl, createClient } = seedTodoOutbound(t);
   todoOutboundReads = 0;
-  const total = await todoOutbound.flushOutbound({ createClient });
-  assert.equal(total.deleted, 1, 'the attempt deleted the queued object');
-  assert.equal(total.created, 1, 'and uploaded the waiting task');
-  assert.equal(deletions.length + uploads.length, 2);
-  assert.equal(db.prepare('SELECT external_source FROM tasks WHERE id = ?').get(task).external_source, 'caldav', 'and booked it');
+  await todoOutbound.flushOutbound({ createClient });
+  assert.deepEqual(outcome(), { uploaded: true, changed: true, queued: 0, carriedTo: `${toUrl}carry.ics` }, JSON.stringify(sent));
   assert.equal(todoOutboundReads, 0);
 });
 
