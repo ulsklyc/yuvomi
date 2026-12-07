@@ -132,33 +132,6 @@ test('alte /health?tab=<bereich>-Adressen landen auf der Adresse des Bereichs', 
   assert.equal(legacyHealthTabPath({ pathname: '/health/meds', search: '?tab=labs', hash: '' }), null);
 });
 
-test('health.js leitet die alte Adresse um, BEVOR die Seite die Auswahl liest', () => {
-  // Der Baustein liest die Auswahl beim Einhaengen aus der Adresse
-  // (healthAddress.read). Stuende die Umleitung danach, zeigte die Seite fuer
-  // `/health?tab=meds` die Uebersicht und schriebe erst dann die neue Adresse.
-  const src = healthSource();
-  const redirect = src.search(/const legacy = legacyHealthTabPath\(location\);\s*if \(legacy\) history\.replaceState\(/);
-  const mount = src.search(/mountMasterDetail\(\{[\s\S]{0,200}address: healthAddress/);
-  assert.ok(redirect > 0, 'render() muss legacyHealthTabPath per replaceState einloesen');
-  assert.ok(mount > redirect, 'der Baustein wird mit healthAddress und NACH der Umleitung eingehaengt');
-});
-
-test('auch die Soft-Navigation (update) loest eine alte ?tab=-Adresse ein, bevor sie auswaehlt', () => {
-  // Ein Zurueck auf einen Verlaufseintrag `/health?tab=labs`, waehrend die
-  // Seite steht, laeuft ueber update() statt render() - gemessen 2026-09-27:
-  // Adresse blieb `/health?tab=labs`, gezeigt wurde die Uebersicht.
-  const src = healthSource();
-  const start = src.indexOf('export async function update(');
-  assert.ok(start > 0, 'update() fehlt');
-  const body = src.slice(start, src.indexOf('\n}\n', start));
-  const redirect = body.search(/const legacy = legacyHealthTabPath\(location\);\s*if \(legacy\) history\.replaceState\(/);
-  const select = body.search(/md\.select\(/);
-  assert.ok(redirect > 0, 'update() muss legacyHealthTabPath per replaceState einloesen');
-  assert.ok(select > redirect, 'erst umleiten, dann auswaehlen');
-  assert.match(body, /normalizeHealthPath\(legacy \? window\.location\.pathname/,
-    'nach der Umleitung zaehlt die neue Adresse, nicht der alte Pfad /health');
-});
-
 test('rememberHealthRoute merkt nur Health-Routen (Kurzbefehl g h)', () => {
   global.sessionStorage._d = {};
   rememberHealthRoute('/health/labs');
@@ -298,168 +271,9 @@ function functionSource(name) {
   return HEALTH_JS.match(new RegExp(`function ${name}[\\s\\S]*?\\n}\\n`))?.[0];
 }
 
-test('A-2: Tages-Log-Modal fokussiert beim Oeffnen nicht automatisch das erste Feld', () => {
-  const fn = functionSource('openDayLogModal');
-  assert.ok(fn, 'openDayLogModal() nicht gefunden');
-  // 'none' unterdrueckt modal.js' eigenen Default (erstes <input>/<select>,
-  // hier die Basaltemperatur weiter unten im Formular) - dessen Fokus liess
-  // den Browser sonst zu ihr scrollen und die Blutungsstaerke-Gruppe (das
-  // meistgenutzte Feld, ganz oben) aus dem sichtbaren Bereich rutschen.
-  assert.match(fn, /initialFocus:\s*'none'/, "initialFocus muss auf 'none' stehen");
-  assert.match(fn, /\[data-group="flow"\]\s*\.health-choice/,
-    'onSave() muss den Fokus stattdessen manuell auf den ersten Flow-Chip setzen');
-});
-
-test('A-3: Perioden-Modal warnt weich bei Zukunftsdatum/Ueberschneidung, ohne das Speichern zu blockieren', () => {
-  assert.match(HEALTH_JS, /health\.cycle\.period\.warningFuture/, 'Zukunfts-Warnung fehlt');
-  assert.match(HEALTH_JS, /health\.cycle\.period\.warningOverlap/, 'Ueberschneidungs-Warnung fehlt');
-  assert.match(HEALTH_JS, /function periodOverlapsExisting/, 'Ueberschneidungs-Pruefung fehlt');
-  const fn = functionSource('openPeriodModal');
-  assert.ok(fn, 'openPeriodModal() nicht gefunden');
-  assert.match(fn, /periodOverlapsExisting\(/, 'openPeriodModal() muss die Ueberschneidungs-Pruefung nutzen');
-});
-
-test('A-4: health.cycle.unit.days/history.cycleLength werden immer mit `count` aufgerufen', () => {
-  // t() waehlt die `_one`-Variante ausschliesslich ueber einen numerischen
-  // `count`-Parameter (siehe public/i18n.js) - `value` allein (der fertig
-  // formatierte Anzeigetext) reicht nicht, das war genau A-4s "1 Tage"-Fehler.
-  const callsites = [...HEALTH_JS.matchAll(/t\('health\.cycle\.unit\.days',\s*\{([^}]*)\}\)/g)];
-  assert.ok(callsites.length >= 6, `erwartet mindestens 6 Aufrufstellen, gefunden ${callsites.length}`);
-  for (const [, args] of callsites) {
-    assert.match(args, /count:/, `Aufruf ohne count: t('health.cycle.unit.days', { ${args.trim()} })`);
-  }
-  const cycleLengthCall = HEALTH_JS.match(/t\('health\.cycle\.history\.cycleLength',\s*\{([^}]*)\}\)/);
-  assert.ok(cycleLengthCall, 'health.cycle.history.cycleLength-Aufruf nicht gefunden');
-  assert.match(cycleLengthCall[1], /count:/, 'history.cycleLength-Aufruf ohne count');
-});
-
-test('A-5: cycleStatsSourceText() unterscheidet Eigen- und Fremdansicht fuer die Historie-Quelle', () => {
-  const fn = functionSource('cycleStatsSourceText');
-  assert.ok(fn, 'cycleStatsSourceText() nicht gefunden');
-  assert.match(fn, /isOwnCycleView\(\)/, 'muss zwischen eigener und fremder Ansicht unterscheiden');
-  assert.match(fn, /health\.cycle\.stats\.source\.historyOther/, 'Person-neutrale Variante fehlt');
-});
-
-test('Tages-Log-Submit sendet cervix_mucus, lh_test, pregnancy_test, feelings, intimacy - nicht mehr mood', () => {
-  const fn = functionSource('openDayLogModal');
-  assert.ok(fn, 'openDayLogModal() nicht gefunden');
-  for (const field of ['cervix_mucus', 'lh_test', 'pregnancy_test', 'feelings', 'intimacy']) {
-    assert.match(fn, new RegExp(`${field}[,:]`), `Feld ${field} fehlt im Submit-Body`);
-  }
-  // `mood` ist seit Migration 211 nur noch ein Lesewert - der neue Body darf
-  // ihn nicht mehr schreiben, `feelings` ersetzt ihn vollstaendig.
-  assert.ok(!/body\s*=\s*\{[\s\S]*?mood:/.test(fn), 'mood darf im Submit-Body nicht mehr geschrieben werden');
-});
-
-test('A-9/B-1: der Kalender traegt eine 4-stufige Flow-Skala + einen Log-Punkt-Legendeneintrag', () => {
-  const fn = functionSource('cycleLegendMarkup');
-  assert.ok(fn, 'cycleLegendMarkup() nicht gefunden');
-  assert.match(fn, /health\.cycle\.legend\.logged/, 'Legendeneintrag fuer den einfachen Log-Punkt fehlt');
-  assert.match(fn, /cycle-legend__flow-row/, 'kompakte Flow-Skalen-Zeile fehlt');
-  // Eine einzige Zeile fuer alle vier Stufen - "Keep the legend from exploding".
-  assert.match(fn, /FLOW_LEVELS\.filter/, 'die Stufen muessen aus FLOW_LEVELS kommen, nicht hartkodiert sein');
-});
-
-// R23 S10 (distill, Critique G5 P3 "Zyklus drei Legenden"): die Kalender-
-// Legende erklaert nur, was der gerenderte Monat zeigt - wie bisher schon
-// "Eisprung bestaetigt" und PMS.
-test('R23: die Zyklus-Legende nennt nur, was der Monat zeigt', () => {
-  const cal = functionSource('cycleCalendarMarkup');
-  assert.match(cal, /const seen = new Set\(\);/);
-  for (const what of ['today', 'logged', 'fertile', 'ovulation', 'intimacy']) {
-    assert.match(cal, new RegExp(`seen\\.add\\('${what}'\\)`), `${what} wird gezaehlt`);
-  }
-  assert.match(cal, /seen\.add\(c\.predicted \? 'predicted' : 'period'\)/);
-  assert.match(cal, /if \(c\.inMonth\) \{/, 'nur Tage des Monats zaehlen');
-  assert.match(cal, /cycleLegendMarkup\(\{ hasConfirmedOvulation, showPms: pmsVisibleInMonth, own, seen \}\)/);
-  const legend = functionSource('cycleLegendMarkup');
-  assert.match(legend, /\]\.filter\(\(item\) => shows\(item\.what\)\);/);
-  assert.match(legend, /FLOW_LEVELS\.filter\(\(f\) => shows\(`flow:\$\{f\.value\}`\)\)/, 'nur die Staerken, die im Monat stehen');
-  assert.match(legend, /if \(!rows && !heartRow && !pmsRow && !flowScale\) return '';/, 'ein leerer Monat traegt keine Legende');
-});
-
-test('T2: bestätigtes Fenster (BBT) traegt eine eigene Klasse, getrennt von "predicted"', () => {
-  const fn = functionSource('cycleCalendarMarkup');
-  assert.ok(fn, 'cycleCalendarMarkup() nicht gefunden');
-  assert.match(fn, /c\.confirmed[\s\S]{0,40}is-confirmed/, 'confirmed-Zellen muessen is-confirmed tragen');
-  // Die Legende zeigt "Eisprung bestätigt" NUR, wenn der gerenderte Monat
-  // tatsächlich eine bestätigte Zelle enthält (kein Erklären eines nicht
-  // sichtbaren Zustands).
-  assert.match(fn, /hasConfirmedOvulation/, 'hasConfirmedOvulation-Sichtbarkeitspruefung fehlt');
-  const legendFn = functionSource('cycleLegendMarkup');
-  assert.match(legendFn, /health\.cycle\.status\.ovulationConfirmed/, 'Legendeneintrag "Eisprung bestätigt" fehlt');
-});
-
-test('Intimitäts-Marker nur in der eigenen Ansicht, eigene Kalender-Ecke', () => {
-  const fn = functionSource('cycleCalendarMarkup');
-  assert.ok(fn, 'cycleCalendarMarkup() nicht gefunden');
-  assert.match(fn, /own\s*\?\s*\n?\s*new Set/, 'intimacyDates darf nur in der eigenen Ansicht befuellt werden');
-  assert.match(fn, /l\.intimacy/, 'Intimitäts-Filter auf cycle.logs fehlt');
-  assert.match(fn, /cycle-cal__intimacy-icon/, 'Herz-Marker-Klasse fehlt');
-  const legendFn = functionSource('cycleLegendMarkup');
-  assert.match(legendFn, /own && shows\('intimacy'\)\s*\n?\s*\?\s*`<span class="cycle-legend__item">.*heart/, 'Legendeneintrag muss own-gated sein');
-});
-
-// pmsWindow() wird nicht mehr INNERHALB von cycleCalendarMarkup() aufgerufen -
-// renderCycleShell() berechnet `pms` EINMAL pro Render (own-gated) und reicht
-// es als Parameter an Bubble UND Kalender weiter (vorher zweimal berechnet,
-// u.a. ohne Own-Gate im Kalender).
-test('PMS-Fenster wird EINMAL (own-gated) in renderCycleShell berechnet und an Bubble+Kalender weitergereicht', () => {
-  const shellFn = functionSource('renderCycleShell');
-  assert.ok(shellFn, 'renderCycleShell() nicht gefunden');
-  assert.match(shellFn, /const pms = own\s*\?\s*pmsWindow\(cycle\.logs,\s*cycle\.periods,\s*cycleSettings\(\),\s*todayKey\(\)\)\s*:\s*null;/,
-    'pms muss genau einmal, own-gated berechnet werden');
-  assert.match(shellFn, /cycleBubbleMarkup\(prediction,\s*pms[,)]/, 'die Bubble muss das vorberechnete pms erhalten');
-  assert.match(shellFn, /cycleCalendarMarkup\(own,\s*pms[,)]/, 'der Kalender muss das vorberechnete pms erhalten');
-
-  const fn = functionSource('cycleCalendarMarkup');
-  assert.ok(fn, 'cycleCalendarMarkup() nicht gefunden');
-  // Nur der tatsächliche Funktionsaufruf ist verboten - der Dokblock darf
-  // "pmsWindow()" weiterhin als Prosa-Verweis erwähnen.
-  assert.ok(!/pmsWindow\(cycle\.logs/.test(fn), 'cycleCalendarMarkup() darf pmsWindow() nicht mehr selbst aufrufen');
-  assert.match(fn, /function cycleCalendarMarkup\(own,\s*pms[,)]/, 'pms muss Parameter sein');
-  assert.match(fn, /!c\.phase[\s\S]{0,20}inPmsWindow/, 'PMS-Shading darf nur auf Zellen ohne eigene Phase greifen');
-  assert.match(fn, /pmsVisibleInMonth/, 'Sichtbarkeits-Flag fuer die Legende fehlt');
-  const legendFn = functionSource('cycleLegendMarkup');
-  assert.match(legendFn, /health\.cycle\.legend\.pms/, 'PMS-Legendeneintrag fehlt');
-});
-
-test('Schnellzugriffs-Links schliessen ueber den regulaeren (Dirty-Check-)Pfad, bevor sie navigieren', () => {
-  const fn = functionSource('openDayLogModal');
-  assert.ok(fn, 'openDayLogModal() nicht gefunden');
-  // Ein erzwungenes Schliessen ({ force: true }) vor der Navigation wuerde den
-  // eingebauten Dirty-Check umgehen (ungespeicherte Eingaben giengen
-  // stillschweigend verloren) - deshalb explizit das NICHT erzwungene
-  // dialog.close() des eigenen Griffs, das bei ungespeicherten Aenderungen
-  // selbst nachfragt.
-  assert.match(fn, /cycle-log-painkiller[\s\S]{0,200}await dialog\.close\(\)[\s\S]{0,80}navigate\('\/health\/meds'\)/,
-    'painkiller-Link muss vor der Navigation ein nicht erzwungenes dialog.close() abwarten');
-  assert.match(fn, /cycle-log-weight[\s\S]{0,200}await dialog\.close\(\)[\s\S]{0,80}navigate\('\/health\/vitals'\)/,
-    'weight-Link muss vor der Navigation ein nicht erzwungenes dialog.close() abwarten');
-});
-
 // --------------------------------------------------------
-// Today-Bubble: offene Periode + fällige Vorhersage, Partner-Erinnerung im
-// Client, cycleBubbleShell()s icon-Parameter
+// Partner-Erinnerung im Client
 // --------------------------------------------------------
-
-test('Bubble bietet "Periode starten" NICHT an, solange eine Periode noch offen ist', () => {
-  const fn = functionSource('cycleBubbleMarkup');
-  assert.ok(fn, 'cycleBubbleMarkup() nicht gefunden');
-  assert.match(fn, /const openPeriod = cycleOpenPeriod\(\);/, 'muss cycleOpenPeriod() bei faelliger/ueberfaelliger Vorhersage abfragen');
-  assert.match(fn, /if \(openPeriod\)[\s\S]{0,500}cycle-bubble-end-period/,
-    'bei offener Periode muss die Bubble den Beenden-Knopf (eigener data-action) zeigen');
-  assert.match(fn, /health\.cycle\.bubble\.periodStillOpen/, 'die "laeuft die noch?"-Zeile fehlt');
-  // Die "Periode starten"-CTA darf danach (else-Zweig) weiterhin stehen -
-  // beide Knoepfe rufen dieselben Funktionen wie die Aktionsleiste auf, kein
-  // zweiter Speicherpfad.
-  assert.match(fn, /data-action="cycle-bubble-start-period"/, 'Start-CTA (fuer den Fall ohne offene Periode) fehlt');
-
-  const wireFn = functionSource('wireCycle');
-  assert.ok(wireFn, 'wireCycle() nicht gefunden');
-  assert.match(wireFn, /cycle-bubble-end-period[\s\S]{0,80}cycleEndPeriodToday\(\)/,
-    'der Bubble-Beenden-Knopf muss cycleEndPeriodToday() aufrufen (kein zweiter Codepfad)');
-});
 
 test('cycleReminderBody() erkennt eine Partner-Periodenerinnerung ueber cycle_anchor_kind/cycle_owner_name', () => {
   const remindersJs = read('public/reminders.js');
@@ -469,16 +283,6 @@ test('cycleReminderBody() erkennt eine Partner-Periodenerinnerung ueber cycle_an
   assert.match(fn, /health\.cycle\.status\.partnerNextPeriod\b/, 'muss die partnerNextPeriod-Übersetzung nutzen, wenn der Name bekannt ist');
   assert.match(fn, /cycle_owner_name/, 'muss den Namen des Zyklus-Eigentümers verwenden');
   assert.match(fn, /health\.cycle\.status\.partnerNextPeriodNeutral/, 'muss einen neutralen Fallback nennen, wenn der Name fehlt - nie faelschlich die eigene "Naechste Periode"');
-});
-
-test('cycleBubbleShell() nimmt einen icon-Parameter, der Schwangerschafts-Zweig nutzt ihn statt eigener Wrapper-HTML', () => {
-  const shellSrc = HEALTH_JS.match(/function cycleBubbleShell[\s\S]*?\n}\n/)?.[0];
-  assert.ok(shellSrc, 'cycleBubbleShell() nicht gefunden');
-  assert.match(shellSrc, /icon\s*=\s*'sparkles'/, 'icon-Parameter mit Sparkles-Default fehlt');
-
-  const fn = functionSource('cycleBubbleMarkup');
-  assert.match(fn, /return cycleBubbleShell\(line1,\s*'',\s*'baby'\)/,
-    'der Schwangerschafts-Zweig muss cycleBubbleShell() mit icon="baby" statt eigener Wrapper-HTML nutzen');
 });
 
 // --------------------------------------------------------
@@ -735,13 +539,6 @@ test('R22 D12: ein Leerzustand je Ebene - der leere Bereich mit Aktion, die leer
 // R14 P8 (A6 P2-5): die Vorsorge trug zwei native Datumsfelder, direkt neben
 // dem Export mit dem Kanon-Picker. Jedes Datumsfeld der Gesundheit ist jetzt
 // `yuvomi-datepicker`.
-test('R14 P8: kein natives Datumsfeld in der Gesundheit', () => {
-  const nativ = [...HEALTH_JS.matchAll(/<input[^>]*type="date"[^>]*>/g)].map((m) => m[0]);
-  assert.deepEqual(nativ, [], 'native Datumsfelder statt yuvomi-datepicker');
-  assert.match(HEALTH_JS, /<yuvomi-datepicker id="prevention-given-on" type="date"/);
-  assert.match(HEALTH_JS, /<yuvomi-datepicker id="prevention-next-due" type="date"/);
-});
-
 // R14 P8 (A6 P2-6): Zyklus-Verlauf und Trainings-Liste lagen nackt auf der
 // Buehne, waehrend „Letzte Messungen" und Labor in Karten stehen. Jede
 // Verlaufsliste traegt jetzt die Flaeche eines Zeilentraegers.
@@ -1000,15 +797,6 @@ test('R24 E10: auch die Bedarfsdosis nimmt man am Ring, mit dem Namen des Medika
   assert.equal(read('public/locales/de.json').includes('"takeFor"'), false, 'der zweite Wortlaut ist weg');
 });
 
-test('R22 D12: das Erfassen-Formular steht in EINEM Traeger, der Tag-Titel bricht nicht vor dem Punkt', () => {
-  const fn = HEALTH_JS.slice(HEALTH_JS.indexOf('function openVitalModal('), HEALTH_JS.indexOf('onSave(panel) {', HEALTH_JS.indexOf('function openVitalModal(')));
-  const groups = fn.match(/formRowsHtml\(/g) ?? [];
-  assert.equal(groups.length, 1, 'Art, Werte, Zeitpunkt und Sichtbarkeit in einem Traeger - durchgehende Haarlinien');
-  assert.match(fn, /formRowsHtml\(\[\s*formRowHtml\(\{\s*label: t\('health\.vitals\.field\.type'\)[\s\S]*?`<div class="form-rows" id="vital-value-fields">/,
-    'die Werte stehen als Glied in der Gruppe');
-  assert.match(HEALTH_JS, /title: `\$\{t\('health\.cycle\.dayLog\.title'\)\}\\u00A0· \$\{dateText\(key\)\}`/, 'geschuetztes Leerzeichen vor dem Trenner');
-});
-
 // F4.5 (Tablette und Verb am Einnehmen-Knopf) ist mit R24 E10 gegenstandslos:
 // Einnehmen ist der Abhak-Ring vor der Zeile (test:health-meds "R24 E10"), das
 // sichtbare Wort "Einnehmen" und sein Key `health.meds.take` sind entfallen.
@@ -1192,4 +980,464 @@ test('R24 G5 P3-4/P3-5: ein Wert fuer die naechste Periode, der Analyt waehlt se
   const trend = HEALTH_JS.slice(HEALTH_JS.indexOf('function labTrendMarkup('), HEALTH_JS.indexOf('function labTrendChart('));
   assert.doesNotMatch(trend, /<select/, 'kein natives Auswahlfeld mehr');
   assert.match(HEALTH_JS, /querySelectorAll\('\[data-lab-trend\]'\)\.forEach\(\(btn\) => btn\.addEventListener\('click'/);
+});
+
+// --------------------------------------------------------
+// Die gezeichnete Gesundheitsseite: Dialoge, Kalender, Blase
+// --------------------------------------------------------
+// Gemessen an der laufenden Seite (test/health-harness.js): was openModal()
+// bekommt, was ein Tipp sendet oder wohin er fuehrt, was der Kalender und die
+// Blase zeichnen. Kein Quelltext.
+const { withHealth, settle } = await import('./health-harness.js');
+const { parseHtml } = await import('./fake-dom.js');
+const { installMiniDom } = await import('./mini-dom.js');
+const { setPermissions, clearPermissions } = await import('../public/permissions.js');
+const { __test: health } = await import('../public/pages/health/index.ts');
+const { todayKey: heuteKey, addLocalDays } = await import('../public/shared/date.js');
+const { FLOW_LEVELS } = await import('../public/shared/health-cycle.js');
+
+/** Ein paar Takte, bis Antworten und Folge-Renders durch sind. */
+const zug = () => settle(20);
+
+/** Zyklus mit fuenf abgeschlossenen Perioden im 28-Tage-Takt bis vor zehn Tagen. */
+function zyklus({ offen = false, blutung = false, settings = {} } = {}) {
+  const heute = heuteKey();
+  const perioden = [0, 1, 2, 3, 4].map((i) => ({ id: 50 + i, user_id: 1, start_date: addLocalDays(heute, -10 - 28 * i), end_date: addLocalDays(heute, -6 - 28 * i) }));
+  // Offen: die juengste Periode lief vor 30 Tagen an und wurde nie beendet -
+  // die Vorhersage ist faellig, eine zweite Periode darf die Blase nicht anbieten.
+  if (offen) perioden[0] = { id: 50, user_id: 1, start_date: addLocalDays(heute, -30), end_date: null };
+  return {
+    '/health/cycle/periods': { data: perioden },
+    // Blutung: zwei Tage je Periode - die Blutungslast traegt ein Diagramm.
+    '/health/cycle/logs': { data: blutung ? perioden.flatMap((p, i) => [0, 1].map((d) => ({ id: 800 + i * 2 + d, user_id: 1, log_date: addLocalDays(p.start_date, d), flow: d ? 'medium' : 'light' }))) : [] },
+    '/health/cycle/settings': { data: { enabled: 1, ...settings } },
+  };
+}
+
+/** Das zuletzt geoeffnete Formular als Baum, mit seinem onSave() verdrahtet. */
+function formular(opened) {
+  const opts = opened.at(-1);
+  assert.ok(opts, 'Reichweite: ein Dialog ist offen');
+  const panel = parseHtml(`<div>${typeof opts.content === 'function' ? opts.content() : opts.content}</div>`).children[0];
+  opts.onSave?.(panel);
+  return { opts, panel };
+}
+
+/** Schliessen-Haken des Modals: merkt jeden Aufruf, antwortet mit `antwort`. */
+function schliessen(antwort) {
+  const aufrufe = [];
+  const vorher = globalThis.__closeModal;
+  globalThis.__closeModal = async (opts) => { aufrufe.push(opts ?? {}); return antwort; };
+  return { aufrufe, zurueck: () => { if (vorher === undefined) delete globalThis.__closeModal; else globalThis.__closeModal = vorher; } };
+}
+
+test('alte /health?tab=-Adresse: die erste Auswahl ist der Bereich der Adresse, nicht die Uebersicht', async () => {
+  await withHealth({ route: '/health?tab=meds', width: 1280 }, ({ container, stage }) => {
+    assert.equal(stage.window.location.pathname, '/health/meds', 'die Adresse ist umgeschrieben');
+    assert.equal(stage.window.location.search, '', 'ohne ?tab=');
+    const gewaehlt = container.querySelectorAll('.health-area-row[aria-current="true"]');
+    assert.equal(gewaehlt.length, 1);
+    assert.equal(gewaehlt[0].getAttribute('data-md-id'), 'meds', 'die Seite waehlt den Bereich, den die alte Adresse nannte');
+  });
+});
+
+test('auch die Soft-Navigation (update) loest eine alte ?tab=-Adresse ein, bevor sie auswaehlt', async () => {
+  const { update } = await import('../public/pages/health/index.ts');
+  await withHealth({ route: '/health', width: 1280 }, async ({ container, stage }) => {
+    const loc = stage.window.location;
+    Object.assign(loc, { pathname: '/health', search: '?tab=labs', href: 'http://localhost/health?tab=labs' });
+    assert.equal(await update({ path: '/health' }), true);
+    await zug();
+    assert.equal(loc.pathname, '/health/labs', 'die alte Adresse ist eingeloest, nicht der Pfad des Aufrufs');
+    assert.equal(loc.search, '');
+    assert.equal(stage.window.history.state?.path, '/health/labs');
+    assert.equal(container.querySelector('.health-area-row[aria-current="true"]')?.getAttribute('data-md-id'), 'labs');
+  });
+});
+
+test('Tagesdialog: kein Autofokus aufs erste Feld, der Fokus steht auf dem ersten Blutungs-Chip; der Titel haengt am Datum', async () => {
+  await withHealth({ route: '/health/cycle', width: 1280, answers: zyklus() }, ({ opened }) => {
+    health.openDayLogModal('2026-03-04');
+    const { opts, panel } = formular(opened);
+    assert.equal(opts.initialFocus, 'none', 'modal.js setzt keinen eigenen Erstfokus (das waere die Basaltemperatur weiter unten)');
+    const erster = panel.querySelector('[data-group="flow"] .health-choice');
+    assert.ok(erster, 'Reichweite: die Blutungsreihe steht');
+    assert.ok(panel.ownerDocument.activeElement === erster, 'der Fokus steht auf dem ersten Blutungs-Chip');
+    // Das geschuetzte Leerzeichen vor dem Punkt: der Titel bricht nicht vor "·".
+    assert.match(opts.title, /^health\.cycle\.dayLog\.title · \S/);
+  });
+});
+
+test('Tagesdialog: das Absenden sendet Zervixschleim, LH-/Schwangerschaftstest, Gefuehle und Intimitaet - nie mood', async () => {
+  const gesendet = [];
+  await withHealth({ route: '/health/cycle', width: 1280, answers: zyklus(), writes: { post: async (path, body) => { gesendet.push([path, body]); return { data: { id: 1 } }; } } }, async ({ opened }) => {
+    health.openDayLogModal(heuteKey());
+    const { panel } = formular(opened);
+    for (const sel of ['[data-group="mucus"] .health-choice[data-mucus="creamy"]', '[data-group="lh-test"] .health-choice[data-lh-test="positive"]',
+      '[data-group="pregnancy-test"] .health-choice[data-pregnancy-test="negative"]', '[data-group="intimacy"] .health-choice[data-intimacy="protected"]',
+      '[data-group="feelings"] [data-feeling]']) {
+      const knopf = panel.querySelector(sel);
+      assert.ok(knopf, `Reichweite: ${sel}`);
+      knopf.click();
+    }
+    panel.querySelector('#cycle-log-form').dispatchEvent({ type: 'submit', bubbles: true, preventDefault() {} });
+    await zug();
+  });
+  const log = gesendet.find(([path]) => path === '/health/cycle/logs');
+  assert.ok(log, 'der Tag ist gesendet');
+  const body = log[1];
+  assert.equal(body.cervix_mucus, 'creamy');
+  assert.equal(body.lh_test, 'positive');
+  assert.equal(body.pregnancy_test, 'negative');
+  assert.equal(body.intimacy, 'protected');
+  assert.equal(body.feelings.length, 1);
+  assert.ok(!('mood' in body), 'mood ist seit Migration 211 nur noch ein Lesewert');
+});
+
+test('Tagesdialog: die Schnellzugriffe schliessen ueber den Dirty-Check, und nur ein geschlossener Dialog navigiert', async () => {
+  for (const [knopf, ziel] of [['cycle-log-painkiller', '/health/meds'], ['cycle-log-weight', '/health/vitals']]) {
+    for (const zu of [true, false]) {
+      const navigiert = [];
+      const haken = schliessen(zu);
+      try {
+        await withHealth({ route: '/health/cycle', width: 1280, answers: zyklus(), yuvomi: { navigate: async (p) => { navigiert.push(p); } } }, async ({ opened }) => {
+          health.openDayLogModal(heuteKey());
+          const { panel } = formular(opened);
+          panel.querySelector(`[data-action="${knopf}"]`).click();
+          await zug();
+        });
+      } finally { haken.zurueck(); }
+      assert.equal(haken.aufrufe.length, 1, `${knopf}: der Dialog wird geschlossen`);
+      assert.notEqual(haken.aufrufe[0].force, true, `${knopf}: nicht erzwungen - ungespeicherte Eingaben fragen nach`);
+      assert.deepEqual(navigiert, zu ? [ziel] : [], `${knopf}: ${zu ? 'nach dem Schliessen weiter' : 'abgelehnt, also bleiben'}`);
+    }
+  }
+});
+
+test('Periodendialog: Zukunftsdatum und Ueberschneidung warnen am Feld, das Speichern bleibt moeglich', async () => {
+  const gesendet = [];
+  await withHealth({ route: '/health/cycle', width: 1280, answers: zyklus(), writes: { post: async (path, body) => { gesendet.push([path, body]); return { data: { id: 1 } }; } } }, async ({ opened }) => {
+    health.openPeriodModal(null);
+    const { panel } = formular(opened);
+    const warnung = panel.querySelector('[data-role="period-warning"]');
+    const start = panel.querySelector('#cycle-start');
+    const ende = panel.querySelector('#cycle-end');
+    // Ohne Ende zaehlt eine Periode als offen und ueberschnitte alles danach.
+    const setze = (wert) => { ende.value = addLocalDays(wert, 2); start.value = wert; start.dispatchEvent({ type: 'input', bubbles: true }); };
+    const heute = heuteKey();
+    setze(addLocalDays(heute, -60));
+    assert.equal(warnung.hidden, true, 'ein freier Tag in der Vergangenheit warnt nicht');
+    setze(addLocalDays(heute, 3));
+    assert.equal(warnung.hidden, false);
+    assert.equal(warnung.textContent, 'health.cycle.period.warningFuture');
+    setze(addLocalDays(heute, -8));
+    assert.equal(warnung.hidden, false);
+    assert.equal(warnung.textContent, 'health.cycle.period.warningOverlap', 'der Tag liegt in der juengsten Periode');
+    panel.querySelector('#cycle-period-form').dispatchEvent({ type: 'submit', bubbles: true, preventDefault() {} });
+    await zug();
+  });
+  assert.deepEqual(gesendet.map(([path, body]) => [path, body.start_date]), [['/health/cycle/periods', addLocalDays(heuteKey(), -8)]], 'die Warnung blockiert nicht');
+});
+
+/** Den Zyklus-Kalender fuer `zustand` zeichnen, mit `heute` als Uhr. */
+function kalender(t, heute, { own = true, pms = null, ...zustand }) {
+  uhr(t, heute);
+  const vorAnker = zyklusZustand.anchor;
+  const abraeumen = installMiniDom();
+  setPermissions({ admin: false, modules: { health: 'write' }, widgets: {}, capabilities: {} });
+  health.setViewStateForTest('cycle', { meId: 1, personId: own ? 1 : 2, likelihoodSymptom: null, settings: {}, periods: [], logs: [], ...zustand });
+  try {
+    return parseHtml(`<div>${health.cycleCalendarMarkup(own, pms, own)}</div>`).children[0];
+  } finally {
+    health.setViewStateForTest('cycle', { periods: [], logs: [], settings: {}, anchor: vorAnker });
+    clearPermissions();
+    abraeumen();
+  }
+}
+
+const { cycle: zyklusZustand } = await import('../public/pages/health/views/cycle-model.ts');
+const UHREN = new WeakSet();
+/** Die Uhr eines Tests anhalten, einmal je Test. */
+function uhr(t, tag) {
+  if (UHREN.has(t)) return;
+  UHREN.add(t);
+  t.mock.timers.enable({ apis: ['Date'], now: new Date(`${tag}T10:00:00Z`) });
+}
+
+/**
+ * Was die Legende nennt und was die Tage des Monats zeigen, als zwei Mengen
+ * derselben Namen. Tage ausserhalb des Monats zaehlen nicht.
+ */
+function legendeUndMonat(kal) {
+  const legende = new Set();
+  for (const item of kal.querySelectorAll('.cycle-legend__item')) legende.add(item.textContent.trim());
+  for (const dot of kal.querySelectorAll('.cycle-legend__flow-dot')) legende.add(`flow:${dot.getAttribute('data-flow')}`);
+  const monat = new Set();
+  const zeigt = (cls, name) => (kal.querySelectorAll(`.cycle-cal__day:not(.is-out)${cls}`).length ? monat.add(name) : null);
+  zeigt('.has-log', 'health.cycle.legend.logged');
+  zeigt('.is-menstruation:not(.is-predicted)', 'health.cycle.legend.period');
+  zeigt('.is-menstruation.is-predicted', 'health.cycle.legend.predicted');
+  zeigt('.is-fertile', 'health.cycle.legend.fertile');
+  zeigt('.is-ovulation:not(.is-confirmed)', 'health.cycle.legend.ovulation');
+  zeigt('.is-ovulation.is-confirmed', 'health.cycle.status.ovulationConfirmed');
+  zeigt('.is-today', 'health.cycle.legend.today');
+  zeigt('.is-pms', 'health.cycle.legend.pms');
+  if (kal.querySelectorAll('.cycle-cal__day:not(.is-out) .cycle-cal__intimacy-icon').length) monat.add('health.cycle.intimacy.label');
+  for (const tag of kal.querySelectorAll('.cycle-cal__day:not(.is-out)[data-flow]')) monat.add(`flow:${tag.getAttribute('data-flow')}`);
+  return { legende, monat };
+}
+
+// Juni 2026: drei Perioden im 28-Tage-Takt, Blutung in allen vier Staerken,
+// ein Eintrag ohne Blutung, Intimitaet, und ein Temperaturanstieg, der den
+// Eisprung bestaetigt (heute ist der 10.).
+const JUNI = {
+  anchor: '2026-06-15',
+  periods: ['2026-04-06', '2026-05-04', '2026-06-01'].map((start, i) => ({ id: i + 1, start_date: start, end_date: addLocalDays(start, 4) })),
+  // Ein Eintrag je Tag: Blutung und Temperatur stehen im selben.
+  logs: [
+    ...[36.3, 36.3, 36.3, 36.3, 36.3, 36.3, 36.55, 36.6, 36.58].map((temp, i) => ({
+      id: 30 + i, log_date: addLocalDays('2026-06-01', i), basal_temp: temp, basal_temp_unit: 'c', flow: FLOW_LEVELS[i]?.value ?? null,
+    })),
+    { id: 40, log_date: '2026-06-12', intimacy: 'protected' },
+    { id: 41, log_date: '2026-06-20', note: 'x' },
+  ],
+};
+
+test('R23 + A-9/B-1 + T2: die Legende nennt genau, was der Monat zeigt - die Blutung als EINE Zeile der Staerken', (t) => {
+  const kal = kalender(t, '2026-06-10', JUNI);
+  const { legende, monat } = legendeUndMonat(kal);
+  assert.deepEqual([...legende].sort(), [...monat].sort());
+  // Der Monat zeigt alles, was die Legende kennt: keine leere Probe.
+  for (const name of ['health.cycle.legend.logged', 'health.cycle.legend.period', 'health.cycle.status.ovulationConfirmed', 'health.cycle.legend.today', 'health.cycle.intimacy.label']) {
+    assert.ok(monat.has(name), `Reichweite: der Juni zeigt ${name}`);
+  }
+  assert.ok(kal.querySelectorAll('.cycle-cal__day.is-confirmed').length > 0, 'der bestaetigte Eisprung hat eine eigene Klasse');
+  assert.equal(kal.querySelectorAll('.cycle-cal__day.is-confirmed.is-predicted').length, 0, 'bestaetigt ist keine Vorhersage');
+  const zeilen = kal.querySelectorAll('.cycle-legend__flow-row');
+  assert.equal(zeilen.length, 1, 'die Staerken stehen in EINER Zeile');
+  assert.deepEqual(zeilen[0].querySelectorAll('.cycle-legend__flow-dot').map((d) => d.getAttribute('data-flow')), FLOW_LEVELS.map((f) => f.value), 'alle vier Stufen, in ihrer Reihenfolge');
+});
+
+test('R23: nur eine Staerke im Monat - nur sie steht in der Skala; Tage des Nachbarmonats zaehlen nicht', (t) => {
+  const eine = kalender(t, '2026-06-10', { ...JUNI, logs: [{ id: 1, log_date: '2026-06-02', flow: FLOW_LEVELS[1].value }] });
+  assert.deepEqual(eine.querySelectorAll('.cycle-legend__flow-dot').map((d) => d.getAttribute('data-flow')), [FLOW_LEVELS[1].value]);
+  const { legende, monat } = legendeUndMonat(eine);
+  assert.deepEqual([...legende].sort(), [...monat].sort());
+});
+
+test('R23: ein Monat ohne alles traegt keine Legende - auch wenn ein Nachbartag im Raster etwas zeigt', (t) => {
+  // Juli 2026 beginnt an einem Mittwoch: Montag und Dienstag sind der 29. und 30. Juni.
+  const kal = kalender(t, '2026-06-10', { anchor: '2026-07-15', logs: [{ id: 1, log_date: '2026-06-29', flow: 'heavy', intimacy: 'protected' }] });
+  const nachbar = kal.querySelectorAll('.cycle-cal__day.is-out[data-flow]');
+  assert.equal(nachbar.length, 1, 'Reichweite: der Nachbartag steht im Raster und zeigt seine Blutung');
+  assert.equal(kal.querySelector('.cycle-legend'), null);
+});
+
+test('Intimitaet nur in der eigenen Ansicht: kein Herz am Tag, keins in der Legende', (t) => {
+  const eigen = kalender(t, '2026-06-10', JUNI);
+  assert.ok(eigen.querySelectorAll('.cycle-cal__intimacy-icon').length > 0, 'Reichweite: eigen steht das Herz');
+  const fremd = kalender(t, '2026-06-10', { ...JUNI, own: false });
+  assert.equal(fremd.querySelectorAll('.cycle-cal__intimacy-icon').length, 0);
+  assert.equal(fremd.querySelectorAll('.cycle-legend__heart-icon').length, 0);
+  assert.ok(!legendeUndMonat(fremd).legende.has('health.cycle.intimacy.label'));
+});
+
+test('PMS: der Kalender schattiert das uebergebene Fenster nur auf Tagen ohne eigene Phase, und erklaert es nur, wenn es im Monat steht', (t) => {
+  const fenster = { start: '2026-06-24', end: '2026-06-30', symptomKeys: ['headache'] };
+  const mit = kalender(t, '2026-06-10', { ...JUNI, pms: fenster });
+  const pms = mit.querySelectorAll('.cycle-cal__day.is-pms');
+  assert.ok(pms.length > 0, 'Reichweite: das Fenster liegt im Juni');
+  for (const tag of pms) {
+    assert.ok(!/\bis-(menstruation|fertile|ovulation)\b/.test(tag.getAttribute('class')), 'eine Phasenflaeche behaelt ihre Farbe');
+  }
+  assert.ok(legendeUndMonat(mit).legende.has('health.cycle.legend.pms'));
+  const ohne = kalender(t, '2026-06-10', JUNI);
+  assert.equal(ohne.querySelectorAll('.is-pms').length, 0, 'ohne Fenster keine Schattierung');
+  // Das Juni-Raster endet am Sonntag, dem 5. Juli: dort schattiert, aber nicht im Monat.
+  const nachbar = kalender(t, '2026-06-10', { ...JUNI, pms: { start: '2026-07-02', end: '2026-07-04', symptomKeys: ['headache'] } });
+  assert.ok(nachbar.querySelectorAll('.cycle-cal__day.is-out.is-pms').length > 0, 'Reichweite: das Fenster liegt auf Nachbartagen im Raster');
+  assert.ok(!legendeUndMonat(nachbar).legende.has('health.cycle.legend.pms'), 'ein Fenster ausserhalb des Monats erklaert sich nicht');
+});
+
+test('PMS: die eigene Zyklusseite zeigt das Fenster, die Ansicht einer anderen Person nie', async (t) => {
+  uhr(t, '2026-04-01');
+  const { renderCycleShell } = await import('../public/pages/health/views/cycle.ts');
+  const perioden = ['2026-01-01', '2026-01-29', '2026-02-26', '2026-03-26'].map((start, i) => ({ id: i + 1, user_id: 1, start_date: start, end_date: addLocalDays(start, 4) }));
+  const logs = [['2026-01-26', 'bloating'], ['2026-02-23', 'bloating'], ['2026-01-24', 'headache'], ['2026-02-21', 'headache']]
+    .map(([log_date, key], i) => ({ id: 70 + i, user_id: 1, log_date, symptoms: [{ key }] }));
+  // Der Monat des Kalenders ist Modulzustand (beim Laden des Moduls gesetzt):
+  // fuer diese Uhr auf den April.
+  const vorAnker = zyklusZustand.anchor;
+  health.setViewStateForTest('cycle', { anchor: '2026-04-01' });
+  t.after(() => health.setViewStateForTest('cycle', { anchor: vorAnker }));
+  await withHealth({ route: '/health/cycle', width: 1280, answers: { '/health/cycle/periods': { data: perioden }, '/health/cycle/logs': { data: logs }, '/health/cycle/settings': { data: { enabled: 1 } } } }, async ({ container }) => {
+    assert.ok(container.querySelectorAll('.cycle-cal__day.is-pms').length > 0, 'eigen: das Fenster aus dem Symptom-Muster steht im April');
+    assert.ok(container.querySelector('.cycle-legend .is-pms'), 'und die Legende erklaert es');
+    health.setViewStateForTest('cycle', { personId: 2 });
+    try {
+      renderCycleShell();
+      await zug();
+      assert.ok(container.querySelector('.cycle-cal'), 'Reichweite: der fremde Kalender steht');
+      assert.equal(container.querySelectorAll('.is-pms').length, 0, 'fremd: kein Fenster, dessen Einstellungen der beobachteten Person gehoeren');
+    } finally { health.setViewStateForTest('cycle', { personId: 1 }); }
+  });
+});
+
+test('Blase: bei offener Periode und faelliger Vorhersage "laeuft die noch?" mit Beenden - nie ein zweites Starten', async () => {
+  const geschrieben = [];
+  const writes = { patch: async (path, body) => { geschrieben.push(['PATCH', path, body]); return { data: {} }; }, put: async (path, body) => { geschrieben.push(['PUT', path, body]); return { data: {} }; }, post: async (path, body) => { geschrieben.push(['POST', path, body]); return { data: { id: 1 } }; } };
+  await withHealth({ route: '/health/cycle', width: 1280, answers: zyklus({ offen: true }), writes }, async ({ container }) => {
+    const blase = container.querySelector('.cycle-bubble');
+    assert.ok(blase, 'Reichweite: die Blase hat etwas zu sagen');
+    assert.match(blase.textContent, /health\.cycle\.bubble\.periodStillOpen/);
+    assert.equal(blase.querySelector('[data-action="cycle-bubble-start-period"]'), null, 'kein zweites Starten neben einer offenen Periode');
+    blase.querySelector('[data-action="cycle-bubble-end-period"]').click();
+    await zug();
+  });
+  const ende = geschrieben.find(([, path]) => path === '/health/cycle/periods/50');
+  assert.ok(ende, `der Knopf beendet die offene Periode (${JSON.stringify(geschrieben)})`);
+  assert.equal(ende[2].end_date, heuteKey());
+  assert.ok(!geschrieben.some(([m, path]) => m === 'POST' && path === '/health/cycle/periods'), 'und legt keine neue an');
+  await withHealth({ route: '/health/cycle', width: 1280, answers: zyklus({ offen: false }) }, ({ container }) => {
+    // Gegenprobe: ohne offene Periode ist "faellig" nicht erreicht - die
+    // Blase der geschlossenen Reihe bietet kein Beenden an.
+    assert.equal(container.querySelector('[data-action="cycle-bubble-end-period"]'), null);
+  });
+});
+
+test('Blase: die Schwangerschaft zeigt das Baby-Zeichen in derselben Huelle wie die gewoehnliche Blase', () => {
+  const abraeumen = installMiniDom();
+  setPermissions({ admin: false, modules: { health: 'write' }, widgets: {}, capabilities: {} });
+  health.setViewStateForTest('cycle', { meId: 1, personId: 1, periods: [], logs: [], settings: {} });
+  try {
+    const huelle = (html) => {
+      const blase = parseHtml(`<div>${html}</div>`).children[0].querySelector('.cycle-bubble');
+      return { klasse: blase.getAttribute('class'), kinder: blase.children.map((c) => c.getAttribute('class')), zeichen: blase.querySelector('.cycle-bubble__icon [data-lucide]').getAttribute('data-lucide') };
+    };
+    const schwanger = huelle(health.cycleBubbleMarkup(/** @type {any} */ ({ isPregnant: true, pregnancy: {} }), null, true));
+    const gewoehnlich = huelle(health.cycleBubbleMarkup(/** @type {any} */ ({ isPregnant: false, hasData: true, phase: 'follicular', cycleDay: 3, daysUntilNext: 0 }), null, true));
+    assert.equal(schwanger.zeichen, 'baby');
+    assert.equal(gewoehnlich.zeichen, 'sparkles');
+    assert.equal(schwanger.klasse, gewoehnlich.klasse);
+    assert.deepEqual(schwanger.kinder, gewoehnlich.kinder);
+  } finally {
+    health.setViewStateForTest('cycle', { periods: [], logs: [], settings: {} });
+    clearPermissions();
+    abraeumen();
+  }
+});
+
+test('A-5: die Quelle der Mittelwerte spricht in der Ansicht einer anderen Person neutral', async () => {
+  const { cycleStatsMarkup } = await import('../public/pages/health/views/cycle-bubble.ts');
+  const abraeumen = installMiniDom();
+  setPermissions({ admin: false, modules: { health: 'write' }, widgets: {}, capabilities: {} });
+  const vorhersage = /** @type {any} */ ({ hasData: true, nextStart: '2026-07-01', stats: { source: 'history', count: 4, avgCycle: 28, avgPeriod: 5, regular: true } });
+  try {
+    const quelle = (personId) => {
+      health.setViewStateForTest('cycle', { meId: 1, personId, periods: [], logs: [], settings: {} });
+      return parseHtml(`<div>${cycleStatsMarkup(vorhersage)}</div>`).children[0].textContent;
+    };
+    assert.match(quelle(1), /health\.cycle\.stats\.source\.history\{/);
+    assert.match(quelle(2), /health\.cycle\.stats\.source\.historyOther\{/);
+  } finally {
+    health.setViewStateForTest('cycle', { periods: [], logs: [], settings: {}, personId: 1 });
+    clearPermissions();
+    abraeumen();
+  }
+});
+
+/** Jeder Text und jeder Attributwert unter `wurzel`, in Dokumentreihenfolge. */
+function alleTexte(wurzel) {
+  const texte = [wurzel.textContent];
+  for (const el of [wurzel, ...wurzel.descendants()]) {
+    for (const name of el.getAttributeNames?.() ?? []) texte.push(el.getAttribute(name));
+  }
+  return texte.join('\n');
+}
+
+// Daten fuer jeden Dialog der Gesundheit: ein Medikament mit einer Einnahme
+// (der Einnahme-Dialog oeffnet nur an einer bestehenden).
+const DIALOG_ANTWORTEN = {
+  ...zyklus(),
+  '/health/medications': () => ({ data: [{ id: 8, user_id: 1, name: 'Ibuprofen', active: 1, prn: 0, schedules: [], logs: [{ id: 5, medication_id: 8, taken_at: `${heuteKey()}T08:00`, status: 'taken', dose_qty: 1 }] }] }),
+};
+
+/** Jeder Erfassen-Dialog der Gesundheit: Name -> Oeffner. */
+const DIALOGE = {
+  vital: () => health.openVitalModal({}),
+  med: () => health.openMedModal(null),
+  'med-log': () => health.openMedLogModal(5),
+  lab: () => health.openLabModal(null),
+  activity: () => health.openActivityModal(null),
+  prevention: () => health.openPreventionModal(null),
+  nutrition: () => health.openNutritionModal(null),
+  'nutrition-target': () => health.openNutritionTargetModal(),
+  period: () => health.openPeriodModal(null),
+  'day-log': () => health.openDayLogModal(heuteKey()),
+  'cycle-settings': () => health.openCycleSettingsModal(),
+  'cycle-import': () => health.openCycleImportModal(),
+};
+
+/** Oeffnet jeden Dialog auf der gezeichneten Seite; `fn(name, opts, panel)` misst. */
+async function jederDialog(fn) {
+  // Auf der Medikamentenseite: der Einnahme-Dialog oeffnet nur an einer geladenen Einnahme.
+  await withHealth({ route: '/health/meds', width: 1280, answers: DIALOG_ANTWORTEN }, async ({ opened }) => {
+    for (const [name, oeffne] of Object.entries(DIALOGE)) {
+      const vorher = opened.length;
+      oeffne();
+      await zug();
+      assert.equal(opened.length, vorher + 1, `Reichweite: ${name} oeffnet`);
+      const opts = opened.at(-1);
+      const panel = parseHtml(`<div>${typeof opts.content === 'function' ? opts.content() : opts.content}</div>`).children[0];
+      await fn(name, opts, panel);
+    }
+  });
+}
+
+test('R14 P8: kein Dialog der Gesundheit traegt ein natives Datumsfeld; die Vorsorge nimmt den Kanon-Datumswaehler', async () => {
+  const gesehen = [];
+  await jederDialog((name, _opts, panel) => {
+    gesehen.push(name);
+    assert.equal(panel.querySelectorAll('input[type="date"]').length, 0, `${name}: kein <input type="date">`);
+    if (name === 'prevention') {
+      for (const id of ['prevention-given-on', 'prevention-next-due']) {
+        assert.equal(panel.querySelector(`#${id}`)?.tagName, 'YUVOMI-DATEPICKER', `${id} ist der Kanon-Datumswaehler`);
+      }
+    }
+  });
+  assert.deepEqual(gesehen, Object.keys(DIALOGE));
+});
+
+test('A-4: jede Zahl von Tagen geht mit `count` in die Uebersetzung - sonst stuende "1 Tage"', async () => {
+  // Der Stub von t() haengt die Werte als JSON an den Schluessel. Gemessen an
+  // allem, was die Zyklusseite und ihre Dialoge zeigen: kein Aufruf ohne
+  // numerisches `count`.
+  const schluessel = /health\.cycle\.(unit\.days|history\.cycleLength)(\{[^}\n]*\})?/g;
+  const funde = [];
+  const pruefe = (wo, text) => {
+    for (const [ganz, key, werte] of text.matchAll(schluessel)) {
+      funde.push(key);
+      // Steht der Satz als Wert in einem anderen (die Blutungslast nennt die
+      // Tage), sind seine Anfuehrungszeichen dort maskiert.
+      const count = werte ? JSON.parse(werte.replaceAll('\\"', '"')).count : undefined;
+      assert.equal(typeof count, 'number', `${wo}: ${ganz} ohne count`);
+    }
+  };
+  await withHealth({ route: '/health/cycle', width: 1280, answers: zyklus({ blutung: true }) }, ({ container }) => {
+    assert.ok(container.querySelector('.chart__bar'), 'Reichweite: die Blutungslast ist gezeichnet');
+    pruefe('Zyklusseite', alleTexte(container));
+  });
+  await jederDialog((name, _opts, panel) => pruefe(name, alleTexte(panel)));
+  assert.ok(funde.includes('unit.days'), 'Reichweite: die Seite nennt Tage');
+  assert.ok(funde.includes('history.cycleLength'), 'Reichweite: der Verlauf nennt Zykluslaengen');
+});
+
+test('R22 D12: das Messwert-Formular steht in EINEM Traeger - Typ und Wertfelder darin', async () => {
+  await jederDialog((name, _opts, panel) => {
+    if (name !== 'vital') return;
+    const traeger = panel.querySelectorAll('.form-rows').filter((el) => !el.parentElement?.closest('.form-rows'));
+    assert.equal(traeger.length, 1, 'eine Gruppe, kein zweiter Traeger');
+    assert.ok(traeger[0].querySelector('#vital-type'), 'der Typ steht in ihr');
+    assert.ok(traeger[0].querySelector('#vital-value-fields'), 'die Wertfelder stehen in ihr');
+  });
 });
