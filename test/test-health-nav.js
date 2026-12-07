@@ -427,14 +427,15 @@ test('PMS-Fenster wird EINMAL (own-gated) in renderCycleShell berechnet und an B
 test('Schnellzugriffs-Links schliessen ueber den regulaeren (Dirty-Check-)Pfad, bevor sie navigieren', () => {
   const fn = functionSource('openDayLogModal');
   assert.ok(fn, 'openDayLogModal() nicht gefunden');
-  // Ein erzwungenes closeModal({ force: true }) vor der Navigation wuerde den
+  // Ein erzwungenes Schliessen ({ force: true }) vor der Navigation wuerde den
   // eingebauten Dirty-Check umgehen (ungespeicherte Eingaben giengen
   // stillschweigend verloren) - deshalb explizit das NICHT erzwungene
-  // closeModal(), das bei ungespeicherten Aenderungen selbst nachfragt.
-  assert.match(fn, /cycle-log-painkiller[\s\S]{0,200}await closeModal\(\)[\s\S]{0,80}navigate\('\/health\/meds'\)/,
-    'painkiller-Link muss vor der Navigation ein nicht erzwungenes closeModal() abwarten');
-  assert.match(fn, /cycle-log-weight[\s\S]{0,200}await closeModal\(\)[\s\S]{0,80}navigate\('\/health\/vitals'\)/,
-    'weight-Link muss vor der Navigation ein nicht erzwungenes closeModal() abwarten');
+  // dialog.close() des eigenen Griffs, das bei ungespeicherten Aenderungen
+  // selbst nachfragt.
+  assert.match(fn, /cycle-log-painkiller[\s\S]{0,200}await dialog\.close\(\)[\s\S]{0,80}navigate\('\/health\/meds'\)/,
+    'painkiller-Link muss vor der Navigation ein nicht erzwungenes dialog.close() abwarten');
+  assert.match(fn, /cycle-log-weight[\s\S]{0,200}await dialog\.close\(\)[\s\S]{0,80}navigate\('\/health\/vitals'\)/,
+    'weight-Link muss vor der Navigation ein nicht erzwungenes dialog.close() abwarten');
 });
 
 // --------------------------------------------------------
