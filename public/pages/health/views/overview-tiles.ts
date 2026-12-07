@@ -18,7 +18,9 @@ import { cardEmptyRowHtml } from '/utils/empty-state.js';
 import { reloadAfterSave } from '/utils/reload-after-save.js';
 import { healthState } from '../state.ts';
 import type { MedicationRow, MedicationLogRow } from '../types.ts';
-import { fmtDelta, fmtNum, fmtVitalDelta, vitalCardValue, vitalUnitText } from '../format.ts';
+import { fmtDelta, fmtNum, fmtVitalDelta, vitalCardValue, vitalUnitText, type VitalMetric } from '../format.ts';
+import type { VitalSeries } from '../charts.ts';
+import type { CyclePrediction, CyclePregnancyValues } from './cycle-model.ts';
 import { canEditFor, readOnly } from '../access.ts';
 import { ADHERENCE_WINDOW_DAYS } from './meds-model.ts';
 import { EXPORT_AREAS, OVERVIEW_EXPORT_DAYS, overview, overviewAllLogs, overviewAllSchedules, overviewFindLog, overviewScheduledLogs } from './overview-model.ts';
@@ -97,16 +99,6 @@ export function openHealthExport() {
 // Perioden-Historie hat - die API filtert dabei schon nach Sichtbarkeit
 // (visibilityClause), hier ist keine zweite Pruefung noetig.
 
-/** Die Felder der Vorhersage, die die Kachel liest (predictCycle() liefert `Object`). */
-interface CyclePrediction {
-  hasData: boolean;
-  isPregnant: boolean;
-  pregnancy?: { hasDue?: boolean } | null;
-  perimenopause?: boolean;
-  nextStart: string;
-  nextStartRange?: { min: string; max: string } | null;
-}
-
 function overviewCyclePrediction(): CyclePrediction | null {
   if (!healthState.cycleEnabled) return null;
   const settings = (overview.personId === overview.meId && overview.cycleSettings) ? overview.cycleSettings : {};
@@ -124,7 +116,7 @@ export function overviewCycleTileMarkup() {
     // Schwangerschaft: SSW-Zeile statt Vorhersage (cyclePregnancyWeekText(),
     // dieselbe Funktion wie cycleBubbleMarkup() - nicht zweimal ausrechnen).
     // Ohne Entbindungstermin bleibt nur der Titel selbst, exakt wie dort.
-    const p: { hasDue?: boolean } = prediction.pregnancy || {};
+    const p = prediction.pregnancy || ({} as CyclePregnancyValues);
     titleKey = 'health.cycle.pregnancy.title';
     value = p.hasDue ? cyclePregnancyWeekText(p) : t('health.cycle.pregnancy.title');
   } else {
@@ -288,7 +280,7 @@ export function overviewVitalsMarkup() {
   const today = todayKey();
   const entries = VITAL_METRICS.map((metric) => ({
     metric,
-    series: computeVitalSeries(overview.vitals, { type: metric.type, range: 'month', anchor: today }),
+    series: computeVitalSeries(overview.vitals, { type: metric.type, range: 'month', anchor: today }) as unknown as VitalSeries,
   })).filter((entry) => entry.series.latest);
   if (!entries.length) return overviewVitalsEmptyMarkup();
   const core = new Set(entries
@@ -324,7 +316,7 @@ export function overviewBriefMarkup() {
   const today = todayKey();
   const measured = VITAL_METRICS
     .filter((metric) => metric.format !== 'scale')
-    .map((metric) => ({ metric, series: computeVitalSeries(overview.vitals, { type: metric.type, range: 'month', anchor: today }) }))
+    .map((metric) => ({ metric, series: computeVitalSeries(overview.vitals, { type: metric.type, range: 'month', anchor: today }) as unknown as VitalSeries }))
     .filter(({ series }) => series.latest)
     .sort((a, b) => (String((a.series.latest as { measured_at: string }).measured_at) < String((b.series.latest as { measured_at: string }).measured_at) ? 1 : -1));
   if (!measured.length) return '';
@@ -338,16 +330,8 @@ export function overviewBriefMarkup() {
   return `<p class="health-brief" role="status">${esc(text)}</p>`;
 }
 
-/** Eine Vitalkennzahl, wie VITAL_METRICS sie fuehrt. */
-interface VitalMetric {
-  type: string;
-  icon: string;
-  labelKey: string;
-  format?: string;
-}
-
 /** Eine Veraenderung als Satzteil: "Gewicht -0,2 kg", "Blutdruck -4/-2 mmHg", "Schlaf unveraendert". */
-function briefChangeText(metric: VitalMetric, series: ReturnType<typeof computeVitalSeries>) {
+function briefChangeText(metric: VitalMetric, series: VitalSeries) {
   const label = t(metric.labelKey);
   const d = series.deltas;
   const unit = vitalUnitText(metric, series.latest);
@@ -370,7 +354,7 @@ function briefList(items: string[]) {
   }
 }
 
-export function overviewVitalCardMarkup(metric: VitalMetric, series: ReturnType<typeof computeVitalSeries>, { extra = false }: { extra?: boolean } = {}) {
+export function overviewVitalCardMarkup(metric: VitalMetric, series: VitalSeries, { extra = false }: { extra?: boolean } = {}) {
   const latest = series.latest;
   const label = t(metric.labelKey);
 
