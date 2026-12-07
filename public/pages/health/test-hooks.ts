@@ -31,17 +31,17 @@ import { backToVitalSheet, openVitalSheet, recentMeasurementsMarkup, vitalSheetM
 import { cardMarkup, moreMetricsMarkup } from './views/vitals-cards.ts';
 import { deleteVitalWithUndo, loadHealthMembers } from './views/vitals.ts';
 import { adherenceMarkup, dueRowMarkup, dueTodayMarkup, medLogHistoryMarkup, prnRowMarkup } from './views/meds-doses.ts';
-import { medCardMarkup, medListMarkup } from './views/meds.ts';
-import { labDetailMarkup, labTrendChart } from './views/labs.ts';
-import { ACTIVITY_CHART_NARROW, activityBarPath, activityChartMarkup, activityRowMarkup } from './views/activity.ts';
-import { preventionRowMarkup } from './views/prevention.ts';
+import { medCardMarkup, medListMarkup, wireMeds } from './views/meds.ts';
+import { labDetailMarkup, labTrendChart, wireLabs, wireLabsDetail } from './views/labs.ts';
+import { ACTIVITY_CHART_NARROW, activityBarPath, activityChartMarkup, activityRowMarkup, wireActivity } from './views/activity.ts';
+import { preventionRowMarkup, wirePrevention } from './views/prevention.ts';
 import { nutritionProgressRowMarkup, nutritionRowMarkup } from './views/nutrition.ts';
 import { cycleCalendarMarkup, cycleDayLabel } from './views/cycle-calendar.ts';
 import { cycleBubbleMarkup, cyclePregnancyMarkup } from './views/cycle-bubble.ts';
 import { cycleFooterMarkup, cycleHistoryMarkup } from './views/cycle-history.ts';
-import { cycleEndPeriodToday, cyclePairMarkup, cycleStartPeriodToday, cycleTodayActionsMarkup } from './views/cycle.ts';
+import { cycleEndPeriodToday, cyclePairMarkup, cycleStartPeriodToday, cycleTodayActionsMarkup, wireCycle } from './views/cycle.ts';
 import { healthToolsHtml, overviewAdherenceMarkup, overviewBriefMarkup, overviewDueMarkup, overviewDueRowMarkup, overviewExportMarkup, overviewUpcomingMarkup, overviewVitalCardMarkup, overviewVitalsMarkup } from './views/overview-tiles.ts';
-import { overviewGridMarkup } from './views/overview.ts';
+import { overviewGridMarkup, wireOverview } from './views/overview.ts';
 
 /** The named views of setViewStateForTest(). */
 type HealthViewName = 'vitals' | 'meds' | 'labs' | 'activity' | 'prevention' | 'overview' | 'cycle';
@@ -56,6 +56,16 @@ export const __test = {
   cycleCanEdit,
   READ_SAFE_ACTIONS,
   WRITE_HOOKS,
+  // Die Verdrahtungen der Bereiche, je ueber der Wurzel ihres Views: die zweite
+  // Linie des Riegels (#1265) misst die Suite an einer Wurzel, die noch das
+  // Markup mit Schreibrecht traegt.
+  wireCycle,
+  wireMeds,
+  wireActivity,
+  wirePrevention,
+  wireLabs,
+  wireLabsDetail,
+  wireOverview,
   // Die Renderer der Tabs. Reine Funktionen ueber dem Modulzustand - was sie
   // brauchen, setzt `setViewStateForTest()`.
   recentMeasurementsMarkup,

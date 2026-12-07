@@ -216,7 +216,7 @@ export function preventionRowMarkup(row: PreventionRecordRow, own: boolean) {
     </li>`;
 }
 
-function wirePrevention() {
+export function wirePrevention() {
   installPopoverMenus(prevention.root!);
   wirePersonSwitcher(prevention, switchPreventionPerson);
 

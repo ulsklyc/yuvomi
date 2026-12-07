@@ -278,6 +278,9 @@ const BOUND = ['querySelector', 'querySelectorAll', 'insertAdjacentHTML', 'close
 /** @typedef {{ type: string, target?: unknown, currentTarget?: unknown, defaultPrevented?: boolean, stopped?: boolean, [key: string]: any }} FakeEvent */
 /** @typedef {(event: any) => unknown} FakeListener */
 
+/** Zuhoerer, die in der Erfassungsphase laufen (`addEventListener(type, fn, true)`). @type {WeakSet<Function>} */
+const CAPTURING = new WeakSet();
+
 export class FakeElement {
   /**
    * @param {string} tag
@@ -544,15 +547,20 @@ export class FakeElement {
   addEventListener(type, fn, opts) {
     const options = typeof opts === 'object' ? opts : {};
     if (options.signal?.aborted) return;
-    const run = options.once ? (/** @type {any} */ event) => { this.removeEventListener(type, run); return fn(event); } : fn;
+    const capture = typeof opts === 'boolean' ? opts : Boolean(options.capture);
+    const run = options.once || capture ? (/** @type {any} */ event) => { if (options.once) this.removeEventListener(type, run); return fn(event); } : fn;
+    if (capture) CAPTURING.add(run);
     this.listeners.set(type, [...(this.listeners.get(type) ?? []), run]);
     options.signal?.addEventListener?.('abort', () => this.removeEventListener(type, run), { once: true });
   }
   /** @param {string} type @param {FakeListener} fn */
   removeEventListener(type, fn) { this.listeners.set(type, (this.listeners.get(type) ?? []).filter((f) => f !== fn)); }
   /**
-   * Ein Ereignis an diesem Element, das zu den Vorfahren aufsteigt (`bubbles: false` haelt es an);
-   * ein Handler `on<typ>` am Element laeuft mit. Gibt die Rueckgaben der Zuhoerer zurueck.
+   * Ein Ereignis an diesem Element, wie der Browser es fuehrt: erst die Erfassungsphase von
+   * oben bis zum Elternteil (Zuhoerer mit `capture`), dann das Element selbst, dann der
+   * Aufstieg zu den Vorfahren (`bubbles: false` haelt ihn an; Zuhoerer mit `capture` laufen
+   * dort nicht noch einmal). `stopPropagation()` haelt jede Phase an. Ein Handler `on<typ>`
+   * am Element laeuft mit. Gibt die Rueckgaben der Zuhoerer zurueck.
    * @param {FakeEvent} event
    */
   dispatchEvent(event) {
@@ -561,9 +569,17 @@ export class FakeElement {
     ev.stopPropagation ??= () => { ev.stopped = true; };
     /** @type {unknown[]} */
     const results = [];
-    for (let up = /** @type {FakeElement | null} */ (this); up && !ev.stopped; up = ev.bubbles === false ? null : up.parentElement) {
+    /** @type {FakeElement[]} */
+    const above = [];
+    for (let up = this.parentElement; up; up = up.parentElement) above.unshift(up);
+    for (const up of above) {
+      if (ev.stopped) break;
       ev.currentTarget = up;
-      for (const fn of up.listeners.get(ev.type) ?? []) results.push(fn(ev));
+      for (const fn of up.listeners.get(ev.type) ?? []) if (CAPTURING.has(fn)) results.push(fn(ev));
+    }
+    for (let up = /** @type {FakeElement | null} */ (ev.stopped ? null : this); up && !ev.stopped; up = ev.bubbles === false ? null : up.parentElement) {
+      ev.currentTarget = up;
+      for (const fn of up.listeners.get(ev.type) ?? []) if (up === this || !CAPTURING.has(fn)) results.push(fn(ev));
       const handler = /** @type {any} */ (up)[`on${ev.type}`];
       if (typeof handler === 'function') results.push(handler.call(up, ev));
     }

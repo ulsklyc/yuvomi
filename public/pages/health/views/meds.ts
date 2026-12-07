@@ -256,7 +256,7 @@ export function medCardMarkup(med: MedicationRow) {
     </${tag}>`;
 }
 
-function wireMeds() {
+export function wireMeds() {
   wireTablistKeys(meds.root);
   installPopoverMenus(meds.root!);
   wirePersonSwitcher(meds, switchMedsPerson);

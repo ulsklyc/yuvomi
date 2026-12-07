@@ -335,7 +335,7 @@ export async function cycleEndPeriodToday() {
 // Verdrahtung
 // --------------------------------------------------------
 
-function wireCycle() {
+export function wireCycle() {
   drawHealthCharts(cycle.root, 'health-cycle');
   wireTablistKeys(cycle.root);
   installPopoverMenus(cycle.root!);

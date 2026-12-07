@@ -399,7 +399,7 @@ const FLAG_DOT_COLORS: Record<string, string> = {
   high: 'var(--color-danger)',
 };
 
-function wireLabs() {
+export function wireLabs() {
   drawHealthCharts(labs.root, 'health-labs');
   wireTablistKeys(labs.root);
   installPopoverMenus(labs.root!);
@@ -449,7 +449,7 @@ function wireLabs() {
 }
 
 // Verdrahtet nur die Detail-internen Steuerelemente neu (nach Trend-Wechsel).
-function wireLabsDetail() {
+export function wireLabsDetail() {
   drawHealthCharts(labs.root, 'health-labs');
   if (!readOnly()) {
     labs.root!.querySelector('[data-action="lab-edit"]')?.addEventListener('click', (e: Event) => {
