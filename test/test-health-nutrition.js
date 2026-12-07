@@ -620,13 +620,13 @@ test('die Zeilen des Tabs werden wirklich gerendert und lassen einen nicht angeg
   // hier Textguards gegen den Quelltext. Diese beiden Renderer sind rein genug,
   // um sie wirklich aufzurufen - ein Tippfehler in einem Schluessel oder eine
   // vertauschte Einheit faellt damit auf, statt bis in die Oberflaeche zu gehen.
-  const { __test: health } = await import('../public/pages/health.js');
+  const { __test: health } = await import('../public/pages/health/index.ts');
 
-  const zeile = health.nutritionRowMarkup({
+  const zeile = health.nutritionRowMarkup(/** @type {import('../public/pages/health/views/nutrition.ts').NutritionEntryFields} */ (/** @type {unknown} */ ({
     id: 7, title: 'Linsensuppe <b>', consumed_at: '2026-06-01T12:30', meal_type: 'lunch',
     energy_kcal: 651, fat_g: null, saturated_fat_g: null, carbs_g: null,
     sugar_g: null, protein_g: 31.5, salt_g: null, fiber_g: null, note: null,
-  }, true);
+  })), true);
 
   assert.match(zeile, /data-entry-id="7"/);
   assert.match(zeile, /data-nutrition-edit="7"/, 'mit Schreibrecht muss der Bearbeiten-Knopf da sein');
@@ -658,10 +658,10 @@ test('die Zeilen des Tabs werden wirklich gerendert und lassen einen nicht angeg
       `der nicht angegebene Wert ${leer} darf gar nicht erst als Chip erscheinen`);
   }
 
-  const ohneRecht = health.nutritionRowMarkup({
+  const ohneRecht = health.nutritionRowMarkup(/** @type {import('../public/pages/health/views/nutrition.ts').NutritionEntryFields} */ (/** @type {unknown} */ ({
     id: 8, title: 'Apfel', consumed_at: '2026-06-01T16:00', meal_type: null,
     ...Object.fromEntries(NUTRIENT_KEYS.map((k) => [k, null])), note: null,
-  }, false);
+  })), false);
   assert.ok(!ohneRecht.includes('data-nutrition-edit'), 'ohne Schreibrecht darf kein Bearbeiten-Knopf entstehen');
 
   // Und die Fortschrittszeile: mit Ziel ein Balken, ohne Ziel keiner.

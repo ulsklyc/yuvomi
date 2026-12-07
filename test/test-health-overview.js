@@ -8,6 +8,7 @@
  */
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { healthSource } from './page-files.js';
 
 const { upcomingDoses, computeAdherenceStreak } = await import('../public/utils/health-overview.js');
 const {
@@ -195,16 +196,15 @@ test('R17: schmal bekommt der Medikamentenname die Zeile, die Aktionen stehen da
 // --------------------------------------------------------
 
 async function loadOverviewHarness({ cycleEnabled, personId, meId, meds = [], hidden = {} }) {
-  const { readFileSync } = await import('node:fs');
-  const src = readFileSync(new URL('../public/pages/health.js', import.meta.url), 'utf8');
+  const src = healthSource();
   const start = src.indexOf('async function loadOverview() {');
-  const end = src.indexOf('\nfunction overviewAllSchedules()');
+  const end = src.indexOf('\n}\n', start) + 2;
   assert.ok(start > 0 && end > start, 'loadOverview() nicht gefunden');
   // Die Helfer der gebuendelten Anfrage (R23 S11) laufen mit: ohne sie gaebe
   // es im Stand davor nichts zu laden, und der Fall unten wuerde dort nicht
   // rot, sondern stolperte.
   const helpersStart = src.indexOf('const MED_LOG_WINDOW_MAX_DAYS');
-  const helpersEnd = src.indexOf('// Nur die Plaene der Medikamente, die heute zaehlen');
+  const helpersEnd = src.indexOf('\n}\n', src.indexOf('function splitMedPlans(')) + 2;
   const helpers = helpersStart > 0 && helpersEnd > helpersStart ? src.slice(helpersStart, helpersEnd) : '';
   const body = `${helpers}\n${src.slice(start, end)}`;
 
@@ -331,8 +331,7 @@ test('overview: failing cycle settings stay harmless, any other failure aborts t
 });
 
 test('overview: members and data load side by side once the person is known', async () => {
-  const { readFileSync } = await import('node:fs');
-  const src = readFileSync(new URL('../public/pages/health.js', import.meta.url), 'utf8');
+  const src = healthSource();
   const mount = src.slice(src.indexOf('async function mountOverview() {'), src.indexOf('async function loadOverview() {'));
   // R23 (D4): die Person kommt aus der Sitzung (utils/health-person.js). Steht
   // dort eine fremde und ist die Liste noch nicht da, erst die Liste - sonst

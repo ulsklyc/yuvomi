@@ -1,0 +1,369 @@
+/**
+ * The medication dialog and its schedule editor.
+ * Part of the health page; the entry and the order of the parts: health/index.ts.
+ */
+
+import { api } from '/api.js';
+import { t } from '/i18n.js';
+import { esc, REQUIRED_MARK } from '/utils/html.js';
+import { openModal, closeModal, captureModalContext, confirmOverModal, reportFieldError, reportFieldErrors, constraintErrors, advancedSection, refocusAfterRender, dialogInitialFocus } from '/components/modal.js';
+import { rowActionHtml } from '/utils/row-action.js';
+import { formRowsHtml } from '/utils/form-row.js';
+import { toggleRowHtml } from '/settings/components.js';
+import { daysMaskToIndices, indicesToDaysMask, WEEKDAY_COUNT } from '/utils/health-meds.js';
+import { reloadAfterSave } from '/utils/reload-after-save.js';
+import { healthHooks } from '../state.ts';
+import type { MedicationRow } from '../types.ts';
+import { fmtNum } from '../format.ts';
+import { defaultVisibility, ownerField, readOnly } from '../access.ts';
+import { WEEKDAY_KEYS, WEEKDAY_LABEL_KEYS, meds } from '../views/meds-model.ts';
+import { reportError } from '../reload.ts';
+import { showToast } from '/utils/toast-show.js';
+
+// --------------------------------------------------------
+// Medikament-Modal (Anlegen/Bearbeiten inkl. Einnahmeplan)
+// --------------------------------------------------------
+
+/** Die Zeile, wie die Liste sie liefert - `min_interval_hours` fehlt in types.ts. */
+type MedDialogRow = MedicationRow & { min_interval_hours?: number | null };
+/** Ein Einnahmeplan im Editor: aus dem Entwurf (Id als Text) oder vom Server. */
+type SchedRow = { id: string | number; time_of_day: string; days_mask: number | null; dose_qty?: number | null };
+/** Ein noch nicht gespeichertes Zeitfenster (das Speichern legt es mit an). */
+type ScheduleDraft = { time_of_day: string; days_mask: number | null; dose_qty?: number };
+
+export function openMedModal(med: MedDialogRow | null) {
+  if (readOnly()) return;  // #1265, dritte Linie: auch ein Aufruf ohne Knopf endet hier
+  const isEdit = Boolean(med && med.id);
+  const val = (v: unknown) => (v == null ? '' : String(v));
+  // EIN SCHRITT STATT ZWEIEN (R20, Re-Critique 2026-10-17 a5 P2-8): ein neues
+  // Medikament bekam seinen Einnahmeplan erst nach dem Speichern ("Speichere
+  // das Medikament, dann ..."), also Dialog zu, Zeile suchen, Dialog wieder
+  // auf. Jetzt sammelt der Editor die Zeitfenster eines NEUEN Medikaments als
+  // Entwurf, und das Speichern legt sie gleich danach an. Beim Bearbeiten
+  // bleibt es wie zuvor: jedes Zeitfenster speichert sofort.
+  const draft = isEdit ? null : [];
+  // BESTAND UND NOTIZ HINTER "WEITERE EINSTELLUNGEN" (dieselbe Re-Critique):
+  // der Dialog mass mobil 1082px, die drei Bestandsfelder standen auch fuer
+  // ein Medikament offen, dessen Packung niemand zaehlt. Hat es einen Bestand
+  // oder eine Notiz, steht der Aufklapper offen - nichts Gespeichertes
+  // verschwindet hinter einem geschlossenen.
+  const moreOpen = [med?.stock_qty, med?.stock_unit, med?.refill_threshold, med?.note]
+    .some((v) => v != null && String(v).trim() !== '');
+
+  openModal({
+    staged: !isEdit, // Buehne zuerst, Felder nach dem ersten Bild (modal.js, R21 a6)
+    title: isEdit ? t('health.meds.edit') : t('health.meds.add'),
+    // Anlegen: erstes Pflichtfeld; Bearbeiten: am Finger der Titel (R24 D4, G5 P2-4).
+    initialFocus: dialogInitialFocus(isEdit),
+    size: 'md',
+    content: `
+      <form id="med-form" class="form-stack" novalidate>
+        <div class="form-field">
+          <label class="form-label" for="med-name">${esc(t('health.meds.field.name'))}${REQUIRED_MARK}</label>
+          <input class="form-input" id="med-name" type="text" maxlength="200" required value="${esc(val(med?.name))}">
+        </div>
+        ${/* Paare teilen sich die Zeile auch im 390er-Blatt (.form-pair,
+             layout.css): Dosis/Form und Uhrzeit/Dosis sind kurze Werte. */ ''}
+        <div class="form-pair">
+          <div class="form-field">
+            <label class="form-label" for="med-dosage">${esc(t('health.meds.field.dosageText'))}</label>
+            <input class="form-input" id="med-dosage" type="text" maxlength="100" value="${esc(val(med?.dosage_text))}">
+          </div>
+          <div class="form-field">
+            <label class="form-label" for="med-form-field">${esc(t('health.meds.field.form'))}</label>
+            <input class="form-input" id="med-form-field" type="text" maxlength="30" value="${esc(val(med?.form))}">
+          </div>
+        </div>
+        ${formRowsHtml([
+          toggleRowHtml({ label: t('health.meds.field.active'), control: 'switch', checked: med == null || Boolean(med.active), attrs: { id: 'med-active' } }),
+          toggleRowHtml({ label: t('health.meds.field.prn'), control: 'switch', checked: Boolean(med?.prn), attrs: { id: 'med-prn' } }),
+        ])}
+        <!-- Nur fuer Bedarfsmedikamente sichtbar (#700): ein Mindestabstand an
+             einem Medikament mit Zeitplan waere eine zweite, widersprechende
+             Auskunft darueber, wann die naechste Dosis ansteht. -->
+        <div class="modal-grid modal-grid--2" id="med-prn-fields">
+          <div class="form-field">
+            <label class="form-label" for="med-interval">${esc(t('health.meds.field.minInterval'))}</label>
+            <!-- Die Grenzen sind die der Route: groesser als 0 (ein Abstand von
+                 0 waere ein Countdown, der immer abgelaufen ist) und hoechstens
+                 28 Tage. Nicht enger, sonst liesse sich ein ueber die API
+                 gesetzter Viertelstundenabstand hier nicht mehr speichern -
+                 auch dann nicht, wenn nur der Name geaendert wird. Leer bleiben
+                 darf das Feld weiterhin: das ist „kein Abstand hinterlegt". -->
+            <input class="form-input" id="med-interval" type="number" inputmode="decimal" step="any" min="0.01" max="672"
+                   value="${esc(val(med?.min_interval_hours))}">
+            <p class="form-hint">${esc(t('health.meds.field.minIntervalHint'))}</p>
+          </div>
+          <div class="form-field">
+            <label class="form-label" for="med-prn-dose">${esc(t('health.meds.field.prnDose'))}</label>
+            <input class="form-input" id="med-prn-dose" type="number" inputmode="decimal" step="any" min="0"
+                   value="${esc(val(med?.prn_dose_qty))}">
+            <p class="form-hint">${esc(t('health.meds.field.prnDoseHint'))}</p>
+          </div>
+        </div>
+
+        <div class="health-sched">
+          <span class="form-label">${esc(t('health.meds.schedule.title'))}</span>
+          <div id="med-sched-editor"></div>
+        </div>
+
+        <div class="form-field">
+          <label class="form-label" for="med-visibility">${esc(t('health.meds.field.visibility'))}</label>
+          <select class="form-input" id="med-visibility">
+            <option value="private" ${(med?.visibility || defaultVisibility('meds')) === 'family' ? '' : 'selected'}>${esc(t('health.meds.visibility.private'))}</option>
+            <option value="family" ${(med?.visibility || defaultVisibility('meds')) === 'family' ? 'selected' : ''}>${esc(t('health.meds.visibility.family'))}</option>
+          </select>
+        </div>
+
+        ${advancedSection(`
+        <div class="modal-grid modal-grid--3">
+          <div class="form-field">
+            <label class="form-label" for="med-stock">${esc(t('health.meds.field.stockQty'))}</label>
+            <input class="form-input" id="med-stock" type="number" inputmode="decimal" step="any" min="0" value="${esc(val(med?.stock_qty))}">
+          </div>
+          <div class="form-field">
+            <label class="form-label" for="med-stock-unit">${esc(t('health.meds.field.stockUnit'))}</label>
+            <input class="form-input" id="med-stock-unit" type="text" maxlength="30" value="${esc(val(med?.stock_unit))}">
+          </div>
+          <div class="form-field">
+            <label class="form-label" for="med-refill">${esc(t('health.meds.field.refillThreshold'))}</label>
+            <input class="form-input" id="med-refill" type="number" inputmode="decimal" step="any" min="0" value="${esc(val(med?.refill_threshold))}">
+          </div>
+        </div>
+        <div class="form-field">
+          <label class="form-label" for="med-note">${esc(t('health.meds.field.note'))}</label>
+          <textarea class="form-input" id="med-note" rows="2" maxlength="5000">${esc(val(med?.note))}</textarea>
+        </div>`, {
+          open: moreOpen,
+          // Was dahinter liegt, nennt die Zeile (R24 D4, Inventar-Muster) - aus den Feldnamen, wie im Zyklus-Tag.
+          hint: [t('health.meds.field.stockQty'), t('health.meds.field.refillThreshold'), t('health.meds.field.note')].join(', '),
+        })}
+
+        <div class="modal-panel__footer modal-panel__footer--plain">
+          ${isEdit ? `<button type="button" class="btn btn--danger-outline" data-action="med-delete"><i data-lucide="trash-2" class="icon-md" aria-hidden="true"></i>${esc(t('common.delete'))}</button>` : ''}
+          <button type="button" class="btn btn--secondary" data-action="cancel">${esc(t('common.cancel'))}</button>
+          <button type="submit" class="btn btn--primary">${esc(isEdit ? t('common.save') : t('common.add'))}</button>
+        </div>
+      </form>`,
+    onSave(panel) {
+      renderSchedEditor(panel, med, draft);
+      if (window.lucide) window.lucide.createIcons({ el: panel });
+
+      // Die Bedarfsfelder folgen dem Haken - `style.display` und nicht `hidden`,
+      // weil `.modal-grid` `display: grid` setzt und die Klassenregel das
+      // Attribut schlaegt (dieselbe Falle wie im Protokoll-Modal).
+      const prnBox = panel.querySelector('#med-prn-fields');
+      const prnFlag = panel.querySelector('#med-prn');
+      const syncPrn = () => { prnBox.style.display = prnFlag.checked ? '' : 'none'; };
+      prnFlag.addEventListener('change', syncPrn);
+      syncPrn();
+
+      panel.querySelector('[data-action="cancel"]')?.addEventListener('click', () => closeModal({ force: true }));
+      panel.querySelector('[data-action="med-delete"]')?.addEventListener('click', () => deleteMed(med));
+
+      panel.querySelector('#med-form').addEventListener('submit', async (e: Event) => {
+        e.preventDefault();
+        const submitBtn = panel.querySelector('[type="submit"]');
+        // KEINE BROWSER-BLASEN (Critique R21, a5): das Formular traegt
+        // `novalidate`, die Regeln des Markups (required, min, step, Zahl)
+        // melden sich am Feld - in der Stimme der App (constraintErrors).
+        if (reportFieldErrors(constraintErrors(e.currentTarget as HTMLFormElement))) return;
+        const body = collectMedBody(panel);
+        if (!body) {
+          reportFieldError(panel.querySelector('#med-name'), t('health.meds.nameRequired'));
+          return;
+        }
+        const modalContext = captureModalContext();
+        submitBtn.disabled = true;
+        try {
+          if (isEdit) await api.patch(`/health/medications/${med!.id}`, body);
+          // Medikament und Entwurfsplan in EINEM Request (#2054): der Server
+          // schreibt beides in einer Transaktion. Scheitert er, steht nichts
+          // - der Dialog bleibt mit allen Eingaben offen, Speichern versucht
+          // es noch einmal, Abbrechen hinterlaesst kein Medikament ohne Plan.
+          // Vorher kamen die Zeitfenster einzeln nach dem Medikament, und ein
+          // Abbrechen nach einem gescheiterten Zeitfenster liess es stehen.
+          else await api.post('/health/medications', { ...body, schedules: draft, ...ownerField(meds.personId, meds.meId) });
+          closeModal({ force: true, context: modalContext });
+          showToast(t('health.meds.saved'), 'success');
+          await reloadAfterSave(() => healthHooks.reloadMedViews!());
+          refocusAfterRender();
+        } catch (err) {
+          console.error('[Health] med save error:', err);
+          submitBtn.disabled = false;
+          reportError(err, 'health.meds.saveError', healthHooks.reloadMedViews);
+        }
+      });
+    },
+  });
+}
+
+function collectMedBody(panel: HTMLElement) {
+  const name = panel.querySelector<HTMLInputElement>('#med-name')?.value.trim();
+  if (!name) return null;
+
+  const num = (sel: string) => {
+    const raw = panel.querySelector<HTMLInputElement>(sel)?.value;
+    return raw !== '' && raw != null ? Number(raw) : null;
+  };
+  const str = (sel: string) => panel.querySelector<HTMLInputElement | HTMLTextAreaElement>(sel)?.value?.trim() || undefined;
+  const isPrn = Boolean(panel.querySelector<HTMLInputElement>('#med-prn')?.checked);
+
+  return {
+    name,
+    dosage_text: str('#med-dosage'),
+    form: str('#med-form-field'),
+    stock_qty: num('#med-stock'),
+    stock_unit: str('#med-stock-unit'),
+    refill_threshold: num('#med-refill'),
+    note: str('#med-note'),
+    visibility: panel.querySelector<HTMLSelectElement>('#med-visibility')?.value || 'private',
+    active: panel.querySelector<HTMLInputElement>('#med-active')?.checked ? 1 : 0,
+    prn: isPrn ? 1 : 0,
+    // Faellt der Haken, raeumen die beiden Felder mit ab - sie stehen dann zwar
+    // noch ausgefuellt hinter `display: none`, beschreiben aber nichts mehr.
+    // Ein Medikament mit Zeitplan traege sonst weiter einen Mindestabstand,
+    // den keine Ansicht mehr zeigt und kein Formular mehr aendert.
+    min_interval_hours: isPrn ? num('#med-interval') : null,
+    prn_dose_qty: isPrn ? num('#med-prn-dose') : null,
+  };
+}
+
+export async function deleteMed(med: MedicationRow | null) {
+  if (!med?.id) return;
+  if (!(await confirmOverModal(t('health.meds.deleteConfirm'),
+    { danger: true, confirmLabel: t('common.delete'), detail: t('health.meds.deleteConfirmDetail') }))) return;
+  try {
+    await api.delete(`/health/medications/${med.id}`);
+    showToast(t('health.meds.deleted'), 'success');
+    await healthHooks.reloadMedViews!();
+    refocusAfterRender();
+  } catch (err) {
+    console.error('[Health] med delete error:', err);
+    reportError(err, 'health.meds.deleteError', healthHooks.reloadMedViews);
+  }
+}
+
+// Zeichnet den Einnahmeplan-Editor im Modal (Liste + Hinzufügen-Formular) und
+// verdrahtet ihn. Für ein noch nicht gespeichertes Medikament arbeitet er auf
+// dem Entwurf (`draft`), den das Speichern des Medikaments anlegt (R20).
+function renderSchedEditor(panel: HTMLElement, med: MedicationRow | null, draft: ScheduleDraft[] | null = null) {
+  const host = panel.querySelector('#med-sched-editor');
+  if (!host) return;
+  host.replaceChildren();
+
+  const isDraft = !med?.id;
+  // Ein Entwurf hat noch keine id; die Zeile braucht eine zum Loeschen.
+  const schedules = isDraft
+    ? (draft || []).map((s, i) => ({ ...s, id: `draft-${i}` }))
+    : (meds.schedulesByMed[med!.id] || []);
+  const list = schedules.length
+    ? `<ul class="health-sched-list">${schedules.map(schedRowMarkup).join('')}</ul>`
+    : `<div class="health-sched-empty">${esc(t('health.meds.schedule.none'))}</div>`;
+
+  host.insertAdjacentHTML('beforeend', `
+    ${list}
+    <div class="health-sched-add">
+      <div class="form-pair">
+        <div class="form-field">
+          <label class="form-label" for="sched-time">${esc(t('health.meds.schedule.time'))}</label>
+          <yuvomi-datepicker id="sched-time" type="time" value="08:00"></yuvomi-datepicker>
+        </div>
+        <div class="form-field">
+          <label class="form-label" for="sched-dose">${esc(t('health.meds.schedule.dose'))}</label>
+          <input class="form-input" id="sched-dose" type="number" inputmode="decimal" step="any" min="0">
+        </div>
+      </div>
+      <div class="form-field">
+        <span class="form-label">${esc(t('health.meds.schedule.days'))}</span>
+        <div class="health-weekday-toggle" id="sched-days">
+          ${WEEKDAY_KEYS.map((k, i) => `
+            <button type="button" class="health-weekday is-active" data-day="${i}" aria-pressed="true">${esc(t(WEEKDAY_LABEL_KEYS[i]))}</button>`).join('')}
+        </div>
+      </div>
+      <button type="button" class="btn btn--secondary btn--sm" data-action="sched-add">
+        <i data-lucide="plus" aria-hidden="true"></i>${esc(t('health.meds.schedule.add'))}
+      </button>
+    </div>`);
+  if (window.lucide) window.lucide.createIcons({ el: host });
+  wireSchedEditor(panel, med, draft);
+}
+
+function schedRowMarkup(s: SchedRow) {
+  const indices = daysMaskToIndices(s.days_mask);
+  const daysLabel = (s.days_mask == null || indices.length === WEEKDAY_COUNT)
+    ? t('health.meds.schedule.daily')
+    : indices.map((i) => t(WEEKDAY_LABEL_KEYS[i])).join(', ');
+  const doseText = s.dose_qty != null ? ` · ${t('health.meds.doseQty', { count: fmtNum(s.dose_qty) })}` : '';
+  return `
+    <li class="health-sched-row" data-schedule-id="${esc(s.id)}">
+      <span class="health-sched-row__time">${esc(s.time_of_day)}</span>
+      <span class="health-sched-row__days">${esc(daysLabel)}${esc(doseText)}</span>
+      ${rowActionHtml({ icon: 'trash-2', tone: 'danger', label: t('common.deleteNamed', { name: `${s.time_of_day}, ${daysLabel}` }), attrs: { 'data-sched-del': s.id } })}
+    </li>`;
+}
+
+function wireSchedEditor(panel: HTMLElement, med: MedicationRow | null, draft: ScheduleDraft[] | null = null) {
+  const host = panel.querySelector('#med-sched-editor')!;
+  const isDraft = !med?.id;
+
+  host.querySelectorAll('.health-weekday').forEach((btn) =>
+    btn.addEventListener('click', () => {
+      const on = btn.classList.toggle('is-active');
+      btn.setAttribute('aria-pressed', String(on));
+    }));
+
+  host.querySelector('[data-action="sched-add"]')?.addEventListener('click', async (e: Event) => {
+    const addBtn = e.currentTarget as HTMLButtonElement;
+    const time = host.querySelector<HTMLInputElement>('#sched-time')?.value;
+    if (!time) {
+      reportFieldError(host.querySelector('#sched-time'), t('health.meds.schedule.timeRequired'));
+      return;
+    }
+    const doseRaw = host.querySelector<HTMLInputElement>('#sched-dose')?.value;
+    const indices = [...host.querySelectorAll<HTMLElement>('.health-weekday.is-active')].map((b) => Number(b.dataset.day));
+
+    const body: ScheduleDraft = { time_of_day: time, days_mask: indicesToDaysMask(indices) };
+    if (doseRaw !== '' && doseRaw != null) body.dose_qty = Number(doseRaw);
+
+    if (isDraft) {
+      draft!.push(body);
+      renderSchedEditor(panel, med, draft);
+      return;
+    }
+    addBtn.disabled = true;
+    try {
+      const res = await api.post(`/health/medications/${med!.id}/schedules`, body);
+      const created = res.data;
+      meds.schedulesByMed[med!.id] = [...(meds.schedulesByMed[med!.id] || []), created];
+      renderSchedEditor(panel, med);
+    } catch (err) {
+      console.error('[Health] schedule add error:', err);
+      addBtn.disabled = false;
+      reportError(err, 'health.meds.saveError', healthHooks.reloadMedViews);
+    }
+  });
+
+  host.querySelectorAll<HTMLButtonElement>('[data-sched-del]').forEach((btn) =>
+    btn.addEventListener('click', async () => {
+      if (isDraft) {
+        // Ein Entwurf liegt nur hier: das Anlegen schreibt Medikament und Plan
+        // zusammen oder gar nicht (#2054), am Server steht davon nichts.
+        const index = Number(String(btn.dataset.schedDel).replace('draft-', ''));
+        draft!.splice(index, 1);
+        renderSchedEditor(panel, med, draft);
+        return;
+      }
+      const id = Number(btn.dataset.schedDel);
+      btn.disabled = true;
+      try {
+        await api.delete(`/health/schedules/${id}`);
+        meds.schedulesByMed[med!.id] = (meds.schedulesByMed[med!.id] || []).filter((s) => s.id !== id);
+        renderSchedEditor(panel, med);
+      } catch (err) {
+        console.error('[Health] schedule delete error:', err);
+        btn.disabled = false;
+        reportError(err, 'health.meds.saveError', healthHooks.reloadMedViews);
+      }
+    }));
+}

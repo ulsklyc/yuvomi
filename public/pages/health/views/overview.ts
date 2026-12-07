@@ -1,0 +1,290 @@
+/**
+ * The overview area: loading, the shell and its wiring.
+ * Part of the health page; the entry and the order of the parts: health/index.ts.
+ */
+
+import { api } from '/api.js';
+import { t } from '/i18n.js';
+import { esc } from '/utils/html.js';
+import { expandIn } from '/utils/ux.js';
+import { addLocalDays, todayKey } from '/shared/date.js';
+import { installPopoverMenus } from '/utils/popover-menu.js';
+import { personSwitcherMarkup } from '/utils/health-person-switcher.js';
+import { pickHealthPerson, readHealthPerson } from '/utils/health-person.js';
+import { healthState } from '../state.ts';
+import { areaLoadingMarkup, mountAreaLoadError } from '../common.ts';
+import { isPhone } from '../charts.ts';
+import { canEditFor, readOnly } from '../access.ts';
+import { OVERVIEW_ADHERENCE_DAYS, OVERVIEW_EXPORT_DAYS, overview } from './overview-model.ts';
+import { disclaimerMarkup, readOnlyBannerMarkup, wirePersonSwitcher, wireTablistKeys } from '../ui-parts.ts';
+import { vitals } from '../vitals-state.ts';
+import { visibleRows } from '../undo-delete.ts';
+import { syncHoists, syncPriorityRegion } from '../detail-chrome.ts';
+import { applyOverviewStatuses, maybeRevealAreaStatuses } from '../area-status.ts';
+import { refreshHealthFab } from '../fab.ts';
+import { adoptSessionPerson, loadHealthMembers } from './vitals.ts';
+import { doseAttempts, prnListMarkup, prnMeds } from './meds-doses.ts';
+import { medsWithPlansPath, splitMedPlans, wirePrn } from './meds.ts';
+import { handleOverviewDose, overviewAdherenceMarkup, overviewBriefMarkup, overviewCard, overviewCycleTileMarkup, overviewDueMarkup, overviewUpcomingMarkup, overviewVitalsMarkup } from './overview-tiles.ts';
+import { navigate } from '/shell/navigation.ts';
+
+export function maybeMountOverview(activeRoute: string) {
+  if (activeRoute !== '/health') return;
+  const root = healthState._container?.querySelector<HTMLElement>('[data-overview-root]');
+  if (!root) return;
+  adoptSessionPerson(overview);
+  if (overview.root === root && overview.loaded) return;
+  overview.root = root;
+  mountOverview();
+}
+
+async function mountOverview() {
+  overview.root!.replaceChildren();
+  overview.root!.insertAdjacentHTML('beforeend',
+    areaLoadingMarkup('overview', 'list'));
+
+  try {
+    const today = todayKey();
+    overview.exportRange = { from: addLocalDays(today, -(OVERVIEW_EXPORT_DAYS - 1)), to: today };
+    // EINE WELLE STATT ZWEI (Critique R18). Die Mitgliederliste bestimmt die
+    // gezeigte Person nur, wenn noch keine feststeht und auch die eigene nicht
+    // bekannt ist (loadHealthMembers). Sonst haengt loadOverview() nicht an ihr -
+    // die Person steht dann hier schon fest, und beide laufen gleichzeitig.
+    // Steht in der Sitzung eine fremde Person und kennt die Uebersicht ihre
+    // Mitglieder noch nicht, erst die Liste: nur gegen sie laesst sich die
+    // Person pruefen (pickHealthPerson), bevor ihre Daten geladen werden.
+    const stored = readHealthPerson(overview.meId);
+    const unchecked = stored != null && stored !== overview.meId && !overview.members.length;
+    const person = unchecked
+      ? null
+      : (overview.members.length
+        ? pickHealthPerson({ members: overview.members, meId: overview.meId, stored })
+        : overview.meId);
+    if (person) {
+      overview.personId = person;
+      await Promise.all([loadHealthMembers(overview, healthState.healthUser), loadOverview()]);
+    } else {
+      await loadHealthMembers(overview, healthState.healthUser);
+      await loadOverview();
+    }
+    overview.error = false;
+  } catch (err) {
+    console.error('[Health] overview mount error:', err);
+    overview.error = err;
+  }
+  overview.loaded = true;
+  renderOverviewShell();
+}
+
+async function loadOverview() {
+  const startedAt = Date.now();
+  const query = overview.personId ? `?user_id=${encodeURIComponent(overview.personId)}` : '';
+
+  // Nur laden, wenn der Zyklus-Tab fuer DIESEN Betrachter ueberhaupt
+  // erreichbar waere (cycleEnabled, siehe Dateikopf) - sonst zwei zusaetzliche
+  // Anfragen fuer eine Kachel, die renderOverviewShell() ohnehin nie zeigt.
+  // Einstellungen (privat) nur in der eigenen Ansicht, exakt wie loadCycle()
+  // im Zyklus-Tab selbst - fuer eine fremde Person bleibt es bei der aus
+  // ihrer Perioden-Historie abgeleiteten Standardvorhersage.
+  const ownView = overview.personId === overview.meId;
+  const empty = { data: [] };
+
+  // EINE WELLE (Critique R18). Vitalwerte, Medikamente und die drei
+  // Zyklus-Abrufe haengen nicht voneinander ab, liefen aber in drei Wellen
+  // hintereinander (gemessen am gedrosselten Telefon: 1698, 1880, 2055 ms nach
+  // dem Start, je rund 175 ms Rundreise). WER was laden darf, entscheidet
+  // weiter dieselbe Regel wie oben - sie waehlt nur noch, welche Abrufe in der
+  // Welle stehen. Ein Fehler bei den Einstellungen bleibt folgenlos (leere
+  // Einstellungen), jeder andere bricht das Laden ab wie vorher.
+  const [vRes, mRes, cpRes, clRes, cycleSettings] = await Promise.all([
+    api.get(`/health/vitals${query}`),
+    api.get(medsWithPlansPath(query, OVERVIEW_ADHERENCE_DAYS)),
+    healthState.cycleEnabled ? api.get(`/health/cycle/periods${query}`) : empty,
+    healthState.cycleEnabled ? api.get(`/health/cycle/logs${query}`) : empty,
+    healthState.cycleEnabled && ownView
+      ? api.get('/health/cycle/settings').then((res) => res.data || {}, () => ({}))
+      : null,
+  ]);
+  overview.vitals = vRes.data || [];
+  const medPlans = splitMedPlans(mRes.data, OVERVIEW_ADHERENCE_DAYS);
+  overview.meds = medPlans.list;
+  overview.schedulesByMed = medPlans.schedulesByMed;
+  // Ein Dosis-Eintrag in der Loeschfrist fehlt auch hier (R23 S11, Rest aus
+  // S4): reloadMedViews zeichnet die Uebersicht neu, und der Server kennt den
+  // Eintrag noch - er stand fuenf Sekunden weiter in Zaehlern und Liste.
+  overview.logsByMed = Object.fromEntries(Object.entries(medPlans.logsByMed)
+    .map(([id, rows]) => [id, visibleRows('medLogs', rows)]));
+  overview.cyclePeriods = cpRes.data || [];
+  overview.cycleLogs = clRes.data || [];
+  overview.cycleSettings = cycleSettings;
+
+  doseAttempts.confirmedBy(startedAt, overview.meds.map((m) => m.id));
+}
+
+async function switchOverviewPerson() {
+  try {
+    await loadOverview();
+    overview.error = false;
+  } catch (err) {
+    console.error('[Health] overview load error:', err);
+    overview.error = err;
+  }
+  renderOverviewShell();
+}
+
+export async function reloadOverview() {
+  try {
+    await loadOverview();
+    overview.error = false;
+  } catch (err) {
+    console.error('[Health] overview reload error:', err);
+    overview.error = err;
+  }
+  renderOverviewShell();
+}
+
+export function renderOverviewShell() {
+  if (!overview.root?.isConnected) return;
+  overview.root.replaceChildren();
+
+  if (overview.error) {
+    mountAreaLoadError(overview, 'overview', mountOverview);
+    // Es kommt nichts mehr, das vor die Liste zieht - das Skelett geht.
+    healthState._priorityPending = false;
+    syncPriorityRegion();
+    maybeRevealAreaStatuses();
+    return;
+  }
+
+  overview.root.insertAdjacentHTML('beforeend', `
+    ${personSwitcherMarkup(overview.members, overview.personId, overview.meId,
+      { menuId: 'health-person-menu-overview', label: t('health.overview.personsLabel') })}
+    ${readOnlyBannerMarkup(overview.members, overview.personId, canEditFor(overview.personId, overview.meId), overview.meId)}
+    ${overviewBriefMarkup()}
+    ${overviewGridMarkup()}
+    ${disclaimerMarkup()}
+  `);
+  if (window.lucide) window.lucide.createIcons({ el: overview.root });
+  wireOverview();
+  applyOverviewStatuses();
+  maybeRevealAreaStatuses();
+  syncHoists();
+  // Das Erfassen-Menue am FAB kennt jetzt Person und Recht (R24, E9).
+  refreshHealthFab();
+}
+
+/**
+ * Die Karten der Uebersicht.
+ *
+ * OHNE EXPORT-KARTE (Critique 2026-10-05, R16). Der CSV-Export stand als
+ * 374px hohe Karte am Ende der Uebersicht - mobil also am Ende einer 2711px
+ * langen Startseite, vor der Bereichsliste eines jeden, der nie exportiert.
+ * Er ist ein Werkzeug des Moduls, kein Wert des Tages, und steht deshalb im
+ * Kopf (`healthToolsHtml`, `openHealthExport`) - auf jeder Breite.
+ */
+export function overviewGridMarkup({ phone = isPhone() } = {}) {
+  const due = overviewCard('calendar-check', 'health.overview.dueToday.title', overviewDueMarkup(), 'due');
+  /* "SCHNELL ERFASSEN" IST WEG (R24, E9; Critique G5 P1-1). Die Karte bot
+   * Messwert, Training und Einnahme - dieselben Wege wie das Menue am FAB
+   * „+ Erfassen", zwei Anlegewege auf einer Seite. Erfasst wird ueber den FAB. */
+  /* AM TELEFON NENNT DIE KARTE, WAS SIE ZEIGT (R24, Critique G5 P2-7): dort
+   * stehen nur die zwei zuletzt gemessenen Werte, „Letzte Vitalwerte"
+   * versprach alle neun. */
+  const vitalsCard = overviewCard('activity', phone ? 'health.overview.vitals.recentTitle' : 'health.overview.vitals.title',
+    overviewVitalsMarkup(), 'vitals', { action: 'ov-go-vitals' });
+  const prnHtml = prnMeds('overview').length
+    ? overviewCard('pill', 'health.meds.prn.title', prnListMarkup('overview'), 'prn') : '';
+  const adherence = { title: t('health.overview.adherence.title'), html: overviewCard('trending-up', 'health.overview.adherence.title', overviewAdherenceMarkup()) };
+  const cycleHtml = overviewCycleTileMarkup();
+  const cycleTile = cycleHtml ? { title: t('health.cycle.status.nextPeriod'), html: cycleHtml } : null;
+  const reminders = { title: t('health.overview.reminders.title'), html: overviewCard('bell', 'health.overview.reminders.title', overviewUpcomingMarkup()) };
+
+  if (!phone) {
+    // Breit: alle Karten, in der bisherigen Reihenfolge.
+    return `
+    <div class="health-overview__grid">
+      ${due}
+      ${prnHtml}
+      ${adherence.html}
+      ${vitalsCard}
+      ${cycleTile?.html ?? ''}
+      ${reminders.html}
+    </div>`;
+  }
+
+  // Titel und Markup zusammen: die Zeile nennt, was hinter ihr liegt.
+  const rest = [adherence, cycleTile, reminders].filter(Boolean) as Array<{ title: string; html: string }>;
+
+  /* TELEFON: WAS HEUTE ANSTEHT ZUERST, DER REST HINTER EINER ZEILE (R16, R24).
+   * Die Wurzel des Moduls IST dort die Uebersicht - „Heute faellig" und
+   * „Bei Bedarf" ziehen vor die Bereichsliste (health-hoist.js), beides ist,
+   * was man heute einnimmt (R24, Critique G5 P2-7: „Bei Bedarf" lag mit
+   * seinem Ring in der Falte). Der Bereichsliste folgen die zwei zuletzt
+   * gemessenen Werte (der Titel fuehrt zu allen) und EINE Zeile, die den Rest
+   * aufklappt und nennt, was sie haelt. Die Reihenfolge im Baum ist die im
+   * Bild, damit der Fokus dem Auge folgt. */
+  const open = overview.moreExpanded;
+  return `
+    <div class="health-overview__grid">
+      ${due}
+      ${prnHtml}
+      ${vitalsCard}
+      <div class="row-divided health-vitals__more-list health-overview__more-list">
+        <button type="button" class="health-vitals__more-row health-overview__more-toggle"
+                aria-expanded="${open ? 'true' : 'false'}" aria-controls="health-overview-more">
+          <span class="health-vitals__more-text">
+            <span class="health-vitals__more-title">${esc(t('health.overview.moreTitle'))}</span>
+            <span class="health-vitals__more-names">${esc(rest.map((card) => card.title).join(', '))}</span>
+          </span>
+          <i data-lucide="chevron-down" class="icon-sm health-vitals__more-chevron" aria-hidden="true"></i>
+        </button>
+      </div>
+      <div class="health-overview__more" id="health-overview-more"${open ? '' : ' hidden'}>
+        ${rest.map((card) => card.html).join('')}
+      </div>
+    </div>`;
+}
+
+function wireOverview() {
+  wireTablistKeys(overview.root);
+  installPopoverMenus(overview.root!);
+  wirePersonSwitcher(overview, switchOverviewPerson);
+
+  // Kein `return` als Riegel: dieser Tab mischt lesende und schreibende
+  // Verdrahtungen (Kachel-Navigation, Tabwechsel und die Export-Zeitraeume
+  // lesen), deshalb stehen die drei schreibenden Bloecke je in einer Bedingung
+  // (#1265).
+  // Ausserhalb der Bedingung, aus demselben Grund wie in wireMeds(): der
+  // Bedarfs-Countdown ist Auskunft und braucht seinen Ticker auch ohne Recht.
+  wirePrn(overview.root!);
+
+  if (!readOnly()) {
+    overview.root!.querySelectorAll<HTMLButtonElement>('[data-ov-dose-take]').forEach((btn) =>
+      btn.addEventListener('click', () => handleOverviewDose(btn, 'take')));
+    overview.root!.querySelectorAll<HTMLButtonElement>('[data-ov-dose-skip]').forEach((btn) =>
+      btn.addEventListener('click', () => handleOverviewDose(btn, 'skip')));
+  }
+
+  overview.root!.querySelectorAll<HTMLElement>('[data-vital-nav]').forEach((card) =>
+    card.addEventListener('click', () => {
+      vitals.selectedType = card.dataset.vitalNav!;
+      navigate('/health/vitals');
+    }));
+
+  overview.root!.querySelector('[data-action="ov-go-cycle"]')
+    ?.addEventListener('click', () => navigate('/health/cycle'));
+  overview.root!.querySelector('[data-action="ov-go-vitals"]')
+    ?.addEventListener('click', () => navigate('/health/vitals'));
+
+  // Telefon: "Alle Werte anzeigen" - derselbe Schalter wie "Weitere Messwerte".
+  const moreToggle = overview.root!.querySelector('.health-overview__more-toggle');
+  const more = overview.root!.querySelector<HTMLElement>('#health-overview-more');
+  moreToggle?.addEventListener('click', () => {
+    overview.moreExpanded = !overview.moreExpanded;
+    moreToggle.setAttribute('aria-expanded', String(overview.moreExpanded));
+    if (more) {
+      more.hidden = !overview.moreExpanded;
+      if (overview.moreExpanded) expandIn(more);
+    }
+  });
+}

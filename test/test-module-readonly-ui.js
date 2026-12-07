@@ -58,7 +58,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { eachRule } from './css-rules.js';
-import { pageSource } from './page-files.js';
+import { pageSource, healthSource } from './page-files.js';
 
 // Die Seiten ziehen Web Components mit, die zur Ladezeit von HTMLElement
 // ableiten. Node kennt das Global nicht; ein leerer Platzhalter reicht, weil
@@ -88,7 +88,7 @@ const { __test: notes } = await import('../public/pages/notes.js');
 const { __test: contacts } = await import('../public/pages/contacts.js');
 const { __test: birthdays } = await import('../public/pages/birthdays.js');
 // #1265 P2: Gesundheit (acht Tabs).
-const { __test: health } = await import('../public/pages/health.js');
+const { __test: health } = await import('../public/pages/health/index.ts');
 
 /** Ein Modul auf 'read' stellen und danach wieder aufräumen. */
 function withAccess(modules, fn) {
@@ -3268,7 +3268,7 @@ function mitView(name, patch, fn) {
   try { return fn(); } finally { health.setViewStateForTest(name, zurueck || {}); }
 }
 
-const HEALTH_SRC = readFileSync(new URL('../public/pages/health.js', import.meta.url), 'utf8');
+const HEALTH_SRC = healthSource();
 // Kommentarfrei messen: sonst haelt ausgerechnet die Begruendung den Test gruen
 // (dieselbe Regel wie bei CAL_CODE oben).
 const HEALTH_CODE = HEALTH_SRC.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
@@ -3329,7 +3329,7 @@ const gewicht = () => ({ type: 'weight', labelKey: 'health.vitals.metric.weight'
 test('Vitalwerte-Historie mit `health: read`: die Messung bleibt, ihr Bearbeiten-Weg geht', () => {
   mitView('vitals', { meId: 1, personId: 1, rows: [messung()], range: 'month', __reset: { rows: [] } }, () => {
     withAccess({ health: 'write' }, () => {
-      const html = health.recentMeasurementsMarkup(gewicht());
+      const html = health.recentMeasurementsMarkup(/** @type {import('../public/pages/health/format.ts').VitalMetric} */ (/** @type {unknown} */ (gewicht())));
       // R8 H9: die Zeile oeffnet Bearbeiten (Stift) statt nur zu loeschen.
       assert.match(html, /data-vital-edit="41"/);
       // R23: die ganze Zeile ist der Knopf, kein Stift am Ende; ihr Name ist
@@ -3339,7 +3339,7 @@ test('Vitalwerte-Historie mit `health: read`: die Messung bleibt, ihr Bearbeiten
       assert.doesNotMatch(html, /data-delete-vital/, 'Loeschen steht im Dialogfuss, nicht mehr in der Zeile');
     });
     withAccess({ health: 'read' }, () => {
-      const html = health.recentMeasurementsMarkup(gewicht());
+      const html = health.recentMeasurementsMarkup(/** @type {import('../public/pages/health/format.ts').VitalMetric} */ (/** @type {unknown} */ (gewicht())));
       assert.doesNotMatch(html, /data-vital-edit/);
       assert.doesNotMatch(html, /<button/);
       // Der Inhalt, den nur ein wirklich gelaufener Renderer ausgeben kann:
@@ -3351,7 +3351,7 @@ test('Vitalwerte-Historie mit `health: read`: die Messung bleibt, ihr Bearbeiten
 
 test('R8 H9: eine Messung oeffnet sich mit Bestand, Loeschen steht links im Dialogfuss', () => {
   const bp = { id: 52, type: 'bp', value_num: 128, value_num2: 84, value_num3: 66, unit: 'mmHg', measured_at: '2026-06-15T08:30', visibility: 'family', note: 'nach dem Laufen' };
-  const offen = withAccess({ health: 'write' }, () => modalOptionen(() => health.openVitalModal({ row: bp })));
+  const offen = withAccess({ health: 'write' }, () => modalOptionen(() => health.openVitalModal({ row: /** @type {import('../public/pages/health/types.ts').VitalRow} */ (/** @type {unknown} */ (bp)) })));
   assert.ok(offen, 'mit Schreibrecht geht der Dialog auf');
   assert.equal(offen.title, 'health.vitals.edit');
   assert.match(offen.content, /id="vital-sys"[^>]*value="128"/, 'der Bestand steht im Formular');
@@ -3393,7 +3393,7 @@ test('R18: "Messwert erfassen" spricht in Formularzeilen - der Blutdruck ist EIN
   // Die Notiz bleibt ein freies Feld ohne Zeilenraster.
   assert.match(neu, /<div class="form-field">\s*<label class="form-label" for="vital-note">/);
 
-  const bp = health.valueFieldsMarkup('bp', { id: 1, type: 'bp', value_num: 128, value_num2: 84, value_num3: 66 });
+  const bp = health.valueFieldsMarkup('bp', /** @type {import('../public/pages/health/types.ts').VitalRow} */ (/** @type {unknown} */ ({ id: 1, type: 'bp', value_num: 128, value_num2: 84, value_num3: 66 })));
   assert.match(bp, /<span class="form-row__label" id="vital-pair-label">health\.vitals\.metric\.bp<span class="required-marker" aria-hidden="true"> \*<\/span><\/span>/,
     'die Zeile heisst "Blutdruck" und traegt den Stern (R23, D8) - stumm fuer den Namen der Gruppe');
   assert.match(bp, /<span class="form-composite" role="group" aria-labelledby="vital-pair-label">/);
@@ -3429,7 +3429,7 @@ test('R18: "Messwert erfassen" spricht in Formularzeilen - der Blutdruck ist EIN
 
 test('R8 H9: PATCH einer Messung leert, was der Dialog nicht mehr zeigt', () => {
   assert.deepEqual(
-    health.vitalPatchBody({ type: 'bp', value_num: 120, value_num2: 80, visibility: 'private', measured_at: '2026-06-15T08:30' }),
+    health.vitalPatchBody(/** @type {import('../public/pages/health/dialogs/vital.ts').VitalBody} */ (/** @type {unknown} */ ({ type: 'bp', value_num: 120, value_num2: 80, visibility: 'private', measured_at: '2026-06-15T08:30' }))),
     { type: 'bp', value_num: 120, value_num2: 80, value_num3: null, note: null, visibility: 'private', measured_at: '2026-06-15T08:30' },
     'ein geleertes Pulsfeld darf den alten Puls nicht stehen lassen',
   );
@@ -3583,7 +3583,7 @@ async function analytSpeichern(report, { editId = null, felder = {}, badInput = 
   globalThis.__reportFieldError = (el, text) => { fehler.push(text); };
   globalThis.window = /** @type {Window & typeof globalThis} */ (/** @type {unknown} */ ({ yuvomi: /** @type {YuvomiApi} */ (/** @type {Partial<YuvomiApi>} */ ({ showToast() {} })) }));
   try {
-    health.renderResultEditor(panel, report, { editId });
+    health.renderResultEditor(/** @type {HTMLElement} */ (/** @type {unknown} */ (panel)), report, { editId });
     const knopf = editId != null ? 'res-save' : 'res-add';
     assert.match(markup, new RegExp(`data-action="${knopf}"`), 'der Editor steht im erwarteten Modus');
     for (const [sel, wert] of Object.entries(felder)) element(sel).value = wert;
@@ -3641,12 +3641,12 @@ const dosis = (over = {}) => ({ medicationId: 8, scheduleId: 2, scheduledAt: '20
 test('Faellige Dosis mit `health: read`: kein Buchungsknopf, aber die Ansage „steht aus"', () => {
   mitView('meds', { meId: 1, personId: 1, list: [medikament()], logsByMed: {}, __reset: { list: [], logsByMed: {} } }, () => {
     withAccess({ health: 'write' }, () => {
-      const html = health.dueRowMarkup(dosis(), medikament(), null);
+      const html = health.dueRowMarkup(/** @type {import('../public/pages/health/views/meds-doses.ts').DueDose} */ (/** @type {unknown} */ (dosis())), /** @type {import('../public/pages/health/types.ts').MedicationRow} */ (/** @type {unknown} */ (medikament())), null);
       assert.match(html, /data-dose-take/);
       assert.match(html, /data-dose-skip/);
     });
     withAccess({ health: 'read' }, () => {
-      const html = health.dueRowMarkup(dosis(), medikament(), null);
+      const html = health.dueRowMarkup(/** @type {import('../public/pages/health/views/meds-doses.ts').DueDose} */ (/** @type {unknown} */ (dosis())), /** @type {import('../public/pages/health/types.ts').MedicationRow} */ (/** @type {unknown} */ (medikament())), null);
       assert.doesNotMatch(html, /data-dose-take|data-dose-skip/);
       assert.doesNotMatch(html, /<button/);
       // Der Ring bleibt als Zeichen (R24, E10), nicht als Knopf.
@@ -3660,7 +3660,7 @@ test('Faellige Dosis mit `health: read`: kein Buchungsknopf, aber die Ansage „
     // Riegel darf die Auskunft nicht mitnehmen.
     for (const stufe of ['read', 'write']) {
       withAccess({ health: stufe }, () => {
-        const html = health.dueRowMarkup(dosis(), medikament(), { id: 5, status: 'taken' });
+        const html = health.dueRowMarkup(/** @type {import('../public/pages/health/views/meds-doses.ts').DueDose} */ (/** @type {unknown} */ (dosis())), /** @type {import('../public/pages/health/types.ts').MedicationRow} */ (/** @type {unknown} */ (medikament())), /** @type {import('../public/pages/health/types.ts').MedicationLogRow} */ (/** @type {unknown} */ ({ id: 5, status: 'taken' })));
         // Eingenommen sagt der volle Ring vorn (R24, E10), benannt fuer die Hilfstechnik.
         assert.match(html, /class="health-dose__check check-ring check-ring--static check-ring--done" role="img" aria-label="health\.meds\.status\.taken"/);
         assert.doesNotMatch(html, /<button/);
@@ -3672,11 +3672,11 @@ test('Faellige Dosis mit `health: read`: kein Buchungsknopf, aber die Ansage „
 test('Medikamentenkarte mit `health: read`: aus dem Knopf wird ein Kasten, der Bestand bleibt', () => {
   mitView('meds', { meId: 1, personId: 1, list: [medikament()], logsByMed: {}, __reset: { list: [], logsByMed: {} } }, () => {
     withAccess({ health: 'write' }, () => {
-      const html = health.medCardMarkup(medikament());
+      const html = health.medCardMarkup(/** @type {import('../public/pages/health/types.ts').MedicationRow} */ (/** @type {unknown} */ (medikament())));
       assert.match(html, /<button class="health-med-card[^"]*" type="button" data-med-edit="8"/);
     });
     withAccess({ health: 'read' }, () => {
-      const html = health.medCardMarkup(medikament());
+      const html = health.medCardMarkup(/** @type {import('../public/pages/health/types.ts').MedicationRow} */ (/** @type {unknown} */ (medikament())));
       assert.doesNotMatch(html, /data-med-edit/);
       assert.doesNotMatch(html, /<button/);
       assert.match(html, /<div class="health-med-card/);
@@ -3710,8 +3710,8 @@ test('Einnahmeprotokoll mit `health: read`: die Zeilen bleiben, die Korrektur fa
 test('Bedarfsdosis: der Knopf haengt an `own`, und `own` kommt aus canEditFor()', () => {
   const zustand = { id: 9, name: 'Novalgin', prn: 1, prn_dose_qty: 1, prn_min_interval_hours: 6, dosage_text: '500 mg' };
   mitView('meds', { meId: 1, personId: 1, list: [zustand], logsByMed: { 9: [] }, __reset: { list: [], logsByMed: {} } }, () => {
-    assert.match(health.prnRowMarkup(zustand, 'meds', true), /data-prn-take/);
-    const html = health.prnRowMarkup(zustand, 'meds', false);
+    assert.match(health.prnRowMarkup(/** @type {import('../public/pages/health/types.ts').MedicationRow} */ (/** @type {unknown} */ (zustand)), 'meds', true), /data-prn-take/);
+    const html = health.prnRowMarkup(/** @type {import('../public/pages/health/types.ts').MedicationRow} */ (/** @type {unknown} */ (zustand)), 'meds', false);
     assert.doesNotMatch(html, /data-prn-take/);
     assert.match(html, /Novalgin/);
   });
@@ -3751,14 +3751,14 @@ test('Befund-Detail mit `health: read`: kein Bearbeiten, die Tabelle steht volls
 
 test('Aktivitaetszeile: Bearbeiten weg, Strecke und Dauer bleiben', () => {
   const zeile = { id: 21, type: 'run', performed_at: '2026-06-14', duration_min: 45, distance_km: 8.2, calories: 510, note: 'Waldweg' };
-  const eigen = health.activityRowMarkup(zeile, true);
+  const eigen = health.activityRowMarkup(/** @type {import('../public/pages/health/types.ts').ActivityRow} */ (/** @type {unknown} */ (zeile)), true);
   assert.match(eigen, /data-activity-edit="21"/);
   // R23 (Critique G5 P2): DIE ZEILE OEFFNET - der Koerper ist der Knopf
   // (`.list-row__main--interactive` streckt sich ueber die Zeile), kein Stift.
   assert.match(eigen, /<li class="list-row health-activity-row">/);
   assert.match(eigen, /<button type="button" class="list-row__main list-row__main--interactive health-activity-row__body" data-activity-edit="21">/);
   assert.doesNotMatch(eigen, /row-action|data-lucide="pencil"/, 'kein Stift als einziges Ziel');
-  const html = health.activityRowMarkup(zeile, false);
+  const html = health.activityRowMarkup(/** @type {import('../public/pages/health/types.ts').ActivityRow} */ (/** @type {unknown} */ (zeile)), false);
   assert.doesNotMatch(html, /data-activity-edit/);
   assert.doesNotMatch(html, /<button/);
   assert.match(html, /Waldweg/);
@@ -3767,13 +3767,13 @@ test('Aktivitaetszeile: Bearbeiten weg, Strecke und Dauer bleiben', () => {
 
 test('Vorsorge-Zeile: Bearbeiten weg, Datum und Charge bleiben', () => {
   const zeile = { id: 33, given_on: '2026-03-02', dose_number: 2, provider: 'Dr. Meier', batch: 'X-42', note: 'gut vertragen' };
-  const eigen = health.preventionRowMarkup(zeile, true);
+  const eigen = health.preventionRowMarkup(/** @type {import('../public/pages/health/types.ts').PreventionRecordRow} */ (/** @type {unknown} */ (zeile)), true);
   assert.match(eigen, /data-prevention-edit="33"/);
   // R23 S11b: DIE ZEILE OEFFNET wie Trainings-Log und Messungen (S9) - der
   // Koerper ist der Knopf, kein Stift am Ende.
   assert.match(eigen, /<li class="list-row health-prevention-row"[^>]*>\s*<button type="button" class="list-row__main list-row__main--interactive health-prevention-row__body" data-prevention-edit="33">/);
   assert.doesNotMatch(eigen, /row-action|data-lucide="pencil"/, 'kein Stift als einziges Ziel');
-  const html = health.preventionRowMarkup(zeile, false);
+  const html = health.preventionRowMarkup(/** @type {import('../public/pages/health/types.ts').PreventionRecordRow} */ (/** @type {unknown} */ (zeile)), false);
   assert.doesNotMatch(html, /data-prevention-edit/);
   assert.doesNotMatch(html, /<button/);
   assert.match(html, /X-42/);
@@ -3799,8 +3799,8 @@ test('Das Erfassen-Menue der Uebersicht faellt bei `health: read` ganz weg (R24 
 
 test('Faellige Dosis der Uebersicht traegt dieselbe Form wie im Medikamente-Tab', () => {
   mitView('overview', { meId: 1, personId: 1, meds: [medikament()], logsByMed: {}, __reset: { meds: [] } }, () => {
-    assert.match(health.overviewDueRowMarkup(dosis(), medikament(), null, true), /data-ov-dose-take/);
-    const html = health.overviewDueRowMarkup(dosis(), medikament(), null, false);
+    assert.match(health.overviewDueRowMarkup(/** @type {import('../public/pages/health/views/meds-doses.ts').DueDose} */ (/** @type {unknown} */ (dosis())), /** @type {import('../public/pages/health/types.ts').MedicationRow} */ (/** @type {unknown} */ (medikament())), null, true), /data-ov-dose-take/);
+    const html = health.overviewDueRowMarkup(/** @type {import('../public/pages/health/views/meds-doses.ts').DueDose} */ (/** @type {unknown} */ (dosis())), /** @type {import('../public/pages/health/types.ts').MedicationRow} */ (/** @type {unknown} */ (medikament())), null, false);
     assert.doesNotMatch(html, /data-ov-dose-take|data-ov-dose-skip/);
     assert.match(html, /<span class="health-dose__status">health\.meds\.status\.pending<\/span>/);
     assert.match(html, /Ibuprofen/);
@@ -3911,11 +3911,11 @@ test('Zyklus-Historie und -Fuss: Bearbeiten, Einfuhr und Einstellungen weg, der 
 test('„Heute"-Einblendung: bei `read` bleibt der Satz, der Knopf geht', () => {
   const vorhersage = { isPregnant: false, phase: 'luteal', cycleDay: 29, daysUntilNext: 0, hasData: true };
   mitView('cycle', { meId: 1, personId: 1, periods: [periode()], logs: [], settings: {}, __reset: { periods: [], logs: [] } }, () => {
-    const schreibend = health.cycleBubbleMarkup(vorhersage, null, true);
+    const schreibend = health.cycleBubbleMarkup(/** @type {import('../public/pages/health/views/cycle-model.ts').CyclePrediction} */ (/** @type {unknown} */ (vorhersage)), null, true);
     assert.match(schreibend, /data-action="cycle-bubble-start-period"/);
     assert.match(schreibend, /health\.cycle\.bubble\.periodToday/);
 
-    const lesend = health.cycleBubbleMarkup(vorhersage, null, false);
+    const lesend = health.cycleBubbleMarkup(/** @type {import('../public/pages/health/views/cycle-model.ts').CyclePrediction} */ (/** @type {unknown} */ (vorhersage)), null, false);
     assert.doesNotMatch(lesend, /<button/);
     assert.doesNotMatch(lesend, /cycle-bubble-start-period/);
     assert.match(lesend, /<p class="cycle-bubble__line2">health\.cycle\.bubble\.periodToday<\/p>/,
@@ -3924,8 +3924,8 @@ test('„Heute"-Einblendung: bei `read` bleibt der Satz, der Knopf geht', () => 
   });
   // Und mit noch offener Periode derselbe Schnitt.
   mitView('cycle', { meId: 1, personId: 1, periods: [periode({ end_date: null, start_date: '2026-06-01' })], logs: [], settings: {}, __reset: { periods: [], logs: [] } }, () => {
-    assert.match(health.cycleBubbleMarkup(vorhersage, null, true), /data-action="cycle-bubble-end-period"/);
-    const lesend = health.cycleBubbleMarkup(vorhersage, null, false);
+    assert.match(health.cycleBubbleMarkup(/** @type {import('../public/pages/health/views/cycle-model.ts').CyclePrediction} */ (/** @type {unknown} */ (vorhersage)), null, true), /data-action="cycle-bubble-end-period"/);
+    const lesend = health.cycleBubbleMarkup(/** @type {import('../public/pages/health/views/cycle-model.ts').CyclePrediction} */ (/** @type {unknown} */ (vorhersage)), null, false);
     assert.doesNotMatch(lesend, /<button/);
     assert.match(lesend, /health\.cycle\.bubble\.periodStillOpen/);
   });
@@ -3933,8 +3933,8 @@ test('„Heute"-Einblendung: bei `read` bleibt der Satz, der Knopf geht', () => 
 
 test('Schwangerschafts-Hero: der Einstellungsknopf haengt am Recht, die SSW nicht', () => {
   const vorhersage = { isPregnant: true, pregnancy: { hasDue: true, week: 24, day: 3, trimester: 2, daysUntilDue: 112, progress: 0.6, dueDate: '2026-10-05', overdue: false } };
-  assert.match(health.cyclePregnancyMarkup(vorhersage, true), /data-action="cycle-settings"/);
-  const lesend = health.cyclePregnancyMarkup(vorhersage, false);
+  assert.match(health.cyclePregnancyMarkup(/** @type {import('../public/pages/health/views/cycle-model.ts').CyclePrediction} */ (/** @type {unknown} */ (vorhersage)), true), /data-action="cycle-settings"/);
+  const lesend = health.cyclePregnancyMarkup(/** @type {import('../public/pages/health/views/cycle-model.ts').CyclePrediction} */ (/** @type {unknown} */ (vorhersage)), false);
   assert.doesNotMatch(lesend, /data-action="cycle-settings"/);
   assert.doesNotMatch(lesend, /<button/);
   assert.match(lesend, /health\.cycle\.pregnancy\.trimester/);
@@ -4018,7 +4018,7 @@ test('readOnlyLatch(): Erfassungsphase, Positivliste, und das Fasten-Panel bleib
   const fn = healthFn('readOnlyLatch');
   assert.match(fn, /if \(!readOnly\(\)\) return;/);
   assert.match(fn, /data-fasting-root/,
-    'pages/health-fasting.js fragt selbst und zeigt bei read eine vollstaendige Leseansicht');
+    'pages/health/views/fasting.ts fragt selbst und zeigt bei read eine vollstaendige Leseansicht');
   assert.match(fn, /READ_SAFE_ACTIONS\.has/);
   assert.match(fn, /closest\(WRITE_HOOKS\)/);
   // Erfassungsphase: ein Riegel in der Blasenphase kaeme nach dem Listener am
@@ -4108,7 +4108,7 @@ test('der Fasten-Tab fragte schon immer selbst - und tut es weiter', () => {
   // Schreibweg geht zusaetzlich durch requireFastingWrite(). Deshalb nimmt ihn
   // readOnlyLatch() aus - und deshalb steht hier die Zusicherung, dass die
   // Grundlage dafuer noch da ist.
-  const seite = readFileSync(new URL('../public/pages/health-fasting.js', import.meta.url), 'utf8');
+  const seite = readFileSync(new URL('../public/pages/health/views/fasting.ts', import.meta.url), 'utf8');
   assert.match(seite, /const writable = [^\n]*moduleAccess\('health'\) === 'write'/);
   const controls = readFileSync(new URL('../public/components/fasting-controls.js', import.meta.url), 'utf8');
   assert.match(controls, /moduleAccess\('health'\) !== 'write'\) throw new Error\('FASTING_READ_ONLY'\)/);

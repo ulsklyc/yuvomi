@@ -174,7 +174,7 @@ ROUTES.push(...SETTINGS_ROUTES);
 // einer exakten Route pro Sub-Tab. Alle Routen laden dasselbe Seitenmodul; die
 // Soft-Navigation zwischen den Tabs läuft über dessen update()-Funktion.
 const HEALTH_PAGE_ROUTES = HEALTH_ROUTES.map((path) => ({
-  path, page: '/pages/health.js', requiresAuth: true, module: 'health', titleKey: 'nav.health',
+  path, page: '/pages/health/index.ts', requiresAuth: true, module: 'health', titleKey: 'nav.health',
 }));
 
 // Route-audit literal: { path: '/health/fasting' } is a member of the shared

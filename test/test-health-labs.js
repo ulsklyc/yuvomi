@@ -8,6 +8,7 @@
  */
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { healthSource } from './page-files.js';
 
 const {
   deriveFlag,
@@ -195,7 +196,7 @@ test('analyteTrend: leerer Name oder leere Eingabe → []', () => {
 test('Laborwerte mobil: Zeilen statt seitlich scrollender Tabelle, auffaellige zuerst (Critique 2026-10-16)', async () => {
   const { readFileSync } = await import('node:fs');
   const { eachRule } = await import('./css-rules.js');
-  const src = readFileSync(new URL('../public/pages/health.js', import.meta.url), 'utf8');
+  const src = healthSource();
   const fn = src.slice(src.indexOf('function resultListMarkup(results)'), src.indexOf('function referenceLabel('));
   assert.match(fn, /const ordered = \[\.\.\.results\.filter\(abnormal\), \.\.\.results\.filter\(\(r\) => !abnormal\(r\)\)\];/, 'auffaellige Werte vorn');
   assert.match(fn, /const abnormal = \(r\) => r\.flag === 'low' \|\| r\.flag === 'high';/);
@@ -216,8 +217,7 @@ test('Laborwerte mobil: Zeilen statt seitlich scrollender Tabelle, auffaellige z
 // gewaehlte Karte. Der Guard haelt die Verdrahtung: nach renderLabsShell()
 // bekommt die Karte DERSELBEN ID den Fokus.
 test('Laborwerte: die Wahl eines Befunds behaelt den Fokus auf seiner Karte', async () => {
-  const { readFileSync } = await import('node:fs');
-  const src = readFileSync(new URL('../public/pages/health.js', import.meta.url), 'utf8');
+  const src = healthSource();
   const fn = src.slice(src.indexOf('function wireLabs()'), src.indexOf('function wireLabsDetail()'));
   assert.match(fn, /labs\.selectedReportId = id;\s*renderLabsShell\(\);[\s\S]{0,400}labs\.root\.querySelector\(`\.health-lab-card\[data-report-id="\$\{id\}"\]`\)\?\.focus\(\{ preventScroll: true \}\);/);
 });

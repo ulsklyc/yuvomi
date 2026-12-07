@@ -15,14 +15,69 @@ import { scheduleUndoableDelete } from '/utils/ux.js';
 import { fastingEducationMarkup } from '/components/fasting-dial.js';
 import { renderFastingStats } from '/components/health-fasting-insights.js';
 import { fastingPreferencesHtml, fastingGoalHtml, wireFastingPreferences, startFasting, finishFasting, openFastingCreator, openFastingEditor, startFastingClock, fastingClockSwitchHtml, fastingStamp, fastingError, requireFastingWrite } from '/components/fasting-controls.js';
+import type { HealthMember } from '../types.ts';
+import { showToast } from '/utils/toast-show.js';
 
-const panels = new WeakMap();
+/** Was der FAB im Fasten kann (state.ts, healthState.fastingIntent). */
+type FastingIntent = { canStart: boolean; start: (() => void) | null };
+
+/** Eine Zeile des Fasten-Verlaufs (`/health/fasting/history`). */
+interface FastingRow {
+  id: number;
+  start_at: string;
+  end_at: string;
+  start_tzid: string;
+  note?: string | null;
+  rating?: number | null;
+  revision?: number;
+}
+
+/** Die Antwort von `/health/fasting/state`, so weit die Ansicht sie liest. */
+interface FastingState {
+  settings?: { user_id?: number | null; zone_mode?: string | null } | null;
+  active: { id: number; revision?: number; start_at: string; start_tzid: string; goal_minutes?: number | null } | null;
+  history?: FastingRow[] | null;
+  history_next_cursor?: string | null;
+  history_has_more?: boolean;
+  display_tzid?: string | null;
+  canWrite: boolean;
+}
+
+/** Die Ansicht des Panels: je Wurzel einmal gebaut (mountFasting). */
+interface FastingView {
+  root: HTMLElement;
+  self: number | null;
+  subject: number | null;
+  subjectFromSession: boolean;
+  members: HealthMember[];
+  from: string;
+  to: string;
+  generation: number;
+  stop: (() => void) | null;
+  state: FastingState | null;
+  stats: object | null | undefined;
+  statsError: boolean;
+  displayTzid: string;
+  onIntent: ((intent: FastingIntent) => void) | null;
+  rows?: FastingRow[];
+  cursor?: string | null;
+  more?: boolean;
+  shellWired?: boolean;
+}
+
+const panels = new WeakMap<HTMLElement, FastingView>();
 // Undo timers outlive page roots. Suppression follows the signed-in owner.
-const pendingDeletes = new Map();
-const currentOwners = new Map();
-const deleteKey = (owner, id) => `${owner}:${id}`;
+const pendingDeletes = new Map<string, boolean>();
+const currentOwners = new Map<number | null, FastingView>();
+const deleteKey = (owner: number | null, id: number) => `${owner}:${id}`;
 
-export async function mountFasting(root, { userId, onIntent = null } = {}) {
+interface FastingMountOptions {
+  userId: number | null;
+  onIntent?: ((intent: FastingIntent) => void) | null;
+}
+
+// The one caller (fasting-mount.ts) always names the person; the empty default only guards a bare call.
+export async function mountFasting(root: HTMLElement, { userId, onIntent = null }: FastingMountOptions = {} as FastingMountOptions) {
   if (!root) return;
   let view = panels.get(root);
   if (view && onIntent) view.onIntent = onIntent;
@@ -53,8 +108,8 @@ export async function mountFasting(root, { userId, onIntent = null } = {}) {
  * Die Wahl haengt am Umschalter (je Neubau neu), nicht je Menuepunkt:
  * shell() baut den Kopf bei jedem Laden neu.
  */
-function shell(view) {
-  const el = view.root.querySelector('[data-fasting-shell]');
+function shell(view: FastingView) {
+  const el = view.root.querySelector<HTMLElement>('[data-fasting-shell]')!;
   el.replaceChildren();
   el.insertAdjacentHTML('beforeend', personSwitcherMarkup(view.members, view.subject, view.self,
     { menuId: 'health-person-menu-fasting', label: t('health.fasting.person') }));
@@ -83,8 +138,8 @@ function shell(view) {
   installPopoverMenus(el);
 }
 
-async function onPersonPick(view, el, event) {
-  const item = event.target.closest('.health-person-switcher [data-person-id]');
+async function onPersonPick(view: FastingView, el: HTMLElement, event: Event) {
+  const item = (event.target as Element).closest<HTMLElement>('.health-person-switcher [data-person-id]');
   if (!item) return;
   const id = Number(item.dataset.personId);
   if (id === view.subject) return;
@@ -95,7 +150,7 @@ async function onPersonPick(view, el, event) {
   // Der FAB startet nur mein Fasten: solange die neue Person laedt, bietet er
   // nichts an (renderBody meldet danach, was gilt).
   view.onIntent?.({ canStart: false, start: null });
-  const body = view.root.querySelector('[data-fasting-body]');
+  const body = view.root.querySelector<HTMLElement>('[data-fasting-body]')!;
   body.replaceChildren();
   body.insertAdjacentHTML('beforeend', `<p role="status">${esc(t('common.loading'))}</p>`);
   shell(view);
@@ -104,8 +159,8 @@ async function onPersonPick(view, el, event) {
   const refocus = () => {
     const active = document.activeElement;
     if (!active || active === document.body || !active.isConnected) {
-      (el.querySelector('.health-person-switcher__trigger')
-        ?? document.querySelector('[popovertarget="health-person-menu-fasting"]'))?.focus({ preventScroll: true });
+      (el.querySelector<HTMLElement>('.health-person-switcher__trigger')
+        ?? document.querySelector<HTMLElement>('[popovertarget="health-person-menu-fasting"]'))?.focus({ preventScroll: true });
     }
   };
   refocus();
@@ -117,16 +172,16 @@ async function onPersonPick(view, el, event) {
  * (yuvomi-datepicker) statt nativer `type=date`, die Wahl wirkt beim Aendern -
  * kein „Zeitraum anwenden" mehr - und ohne den Satz „Zeitzone des Haushalts -
  * Europe/Berlin": die Tage sind die des Haushalts wie ueberall in der App. */
-function filtersMarkup(view) {
+function filtersMarkup(view: FastingView) {
   return `<form class="fasting-history-filters" data-fasting-filters><label class="form-label">${esc(t('health.fasting.completedFrom'))}<yuvomi-datepicker type="date" data-fasting-from value="${esc(view.from)}"></yuvomi-datepicker></label><label class="form-label">${esc(t('health.fasting.completedTo'))}<yuvomi-datepicker type="date" data-fasting-to value="${esc(view.to)}"></yuvomi-datepicker></label><p class="form-hint" role="alert" data-fasting-filter-error></p></form>`;
 }
 
-function wireFilters(view, container) {
-  const form = container.querySelector('[data-fasting-filters]');
+function wireFilters(view: FastingView, container: HTMLElement) {
+  const form = container.querySelector<HTMLElement>('[data-fasting-filters]');
   if (!form) return;
   const apply = () => {
-    const from = form.querySelector('[data-fasting-from]').value, to = form.querySelector('[data-fasting-to]').value;
-    const error = form.querySelector('[data-fasting-filter-error]');
+    const from = form.querySelector<HTMLInputElement>('[data-fasting-from]')!.value, to = form.querySelector<HTMLInputElement>('[data-fasting-to]')!.value;
+    const error = form.querySelector<HTMLElement>('[data-fasting-filter-error]')!;
     if (from && to && from > to) { error.textContent = t('health.fasting.rangeError'); return; }
     error.textContent = '';
     if (from === view.from && to === view.to) return;
@@ -140,7 +195,7 @@ function wireFilters(view, container) {
  * zwei Wahlfelder standen mitten im Inhalt zwischen Timer und Statistik. Sie
  * gelten fuer das eigene Fasten und aendern sich selten - ein Knopf oeffnet
  * sie als Blatt, die Seite zeigt, was man tut. */
-function openFastingSettings(view, reload) {
+function openFastingSettings(view: FastingView, reload: () => Promise<unknown>) {
   openModal({
     title: `${t('health.fasting.title')} - ${t('nav.settings')}`,
     content: `<div data-fasting-preferences>${fastingPreferencesHtml(view.state?.settings || {})}</div>`,
@@ -153,7 +208,7 @@ function openFastingSettings(view, reload) {
   });
 }
 
-async function refresh(view, { refreshStats = false } = {}) {
+async function refresh(view: FastingView, { refreshStats = false } = {}) {
   if (!view.root.isConnected) return;
   if (refreshStats) {
     view.stats = undefined;
@@ -194,7 +249,7 @@ async function refresh(view, { refreshStats = false } = {}) {
     view.more = filtered ? filtered.has_more : state.history_has_more;
     view.stop?.();
     shell(view);
-    view.root.querySelector('[data-fasting-load-error]').replaceChildren();
+    view.root.querySelector<HTMLElement>('[data-fasting-load-error]')!.replaceChildren();
     renderBody(view, view.stats, view.statsError);
   } catch {
     if (!current()) return;
@@ -214,10 +269,10 @@ async function refresh(view, { refreshStats = false } = {}) {
     // Fasten mit Ladefehler dasteht.
     view.onIntent?.({ canStart: false, start: null });
     shell(view);
-    const error = view.root.querySelector('[data-fasting-load-error]');
+    const error = view.root.querySelector<HTMLElement>('[data-fasting-load-error]')!;
     error.replaceChildren();
     error.insertAdjacentHTML('beforeend', `${esc(t('health.fasting.loadError'))} <button class="btn btn--secondary" data-fasting-retry>${esc(t('common.retry'))}</button>`);
-    error.querySelector('button').addEventListener('click', () => void refresh(view, { refreshStats: true }));
+    error.querySelector<HTMLElement>('button')!.addEventListener('click', () => void refresh(view, { refreshStats: true }));
   }
 }
 
@@ -240,12 +295,13 @@ function fastingMoreMenuHtml({ backfill = true } = {}) {
   });
 }
 
-function renderBody(view, stats, statsError = false) {
-  const { root, state } = view;
+function renderBody(view: FastingView, stats: object | null | undefined, statsError = false) {
+  // Drawn only once the status has loaded.
+  const { root, state } = view as FastingView & { state: FastingState };
   const writable = view.subject === view.self && state.canWrite && moduleAccess('health') === 'write';
   const active = state.active, last = state.history?.[0];
-  const sections = fastingSections({ active, stats, statsError, rows: view.rows, filtered: Boolean(view.from || view.to) });
-  const body = root.querySelector('[data-fasting-body]');
+  const sections = fastingSections({ active, stats, statsError, rows: view.rows!, filtered: Boolean(view.from || view.to) });
+  const body = root.querySelector<HTMLElement>('[data-fasting-body]')!;
   body.replaceChildren();
   // OHNE FASTEN KEIN LEERER RING ALS HELD (Critique 2026-10-16). Vor dem
   // ersten Fasten stand ein 254px-Ring ohne Wert ueber allem, und der
@@ -297,17 +353,17 @@ function renderBody(view, stats, statsError = false) {
         return root.querySelector('[data-fasting-goal-host]');
       }, () => view.state?.active ?? null);
     }
-    const toggleFasting = async (button) => {
+    const toggleFasting = async (button: HTMLButtonElement | null) => {
       if (button) button.disabled = true;
       try {
         if (active) await finishFasting(active, reloadStats, () => root.isConnected && view.subject === view.self);
         else if (await startFasting()) { await reload(); refocusAfterRender(); }
       } catch (error) {
-        const message = root.isConnected && view.subject === view.self && root.querySelector('[data-fasting-error]');
+        const message = root.isConnected && view.subject === view.self && root.querySelector<HTMLElement>('[data-fasting-error]');
         if (message) message.textContent = fastingError(error);
       } finally { if (button?.isConnected) button.disabled = false; }
     };
-    root.querySelector('[data-fasting-action]')?.addEventListener('click', (event) => void toggleFasting(event.currentTarget));
+    root.querySelector<HTMLButtonElement>('[data-fasting-action]')?.addEventListener('click', (event) => void toggleFasting(event.currentTarget as HTMLButtonElement | null));
     // „FASTEN STARTEN" IST DER FAB (R23 D14, Critique G5 P3). Der Start stand
     // als Primaerknopf im Ring, waehrend die Gesundheit sonst ueberall ueber
     // den FAB anlegt; das Nachtragen stand als dritter Knopf am Verlauf. Jetzt
@@ -315,55 +371,55 @@ function renderBody(view, stats, statsError = false) {
     // Ring traegt das Beenden, Nachtragen und Einstellungen stehen im „...".
     view.onIntent?.({ canStart: !active, start: () => toggleFasting(null) });
     root.querySelector('[data-fasting-edit-start]')?.addEventListener('click', () => openFastingEditor(active, reload));
-    const creator = async (completed) => { try { await openFastingCreator(completed ? reloadStats : reload, completed); } catch (error) { window.yuvomi?.showToast(fastingError(error), 'danger'); } };
+    const creator = async (completed: boolean) => { try { await openFastingCreator(completed ? reloadStats : reload, completed); } catch (error) { showToast(fastingError(error), 'danger'); } };
     root.querySelector('[data-fasting-earlier]')?.addEventListener('click', () => void creator(false));
-    root.querySelectorAll('[data-fasting-backfill]').forEach((button) => button.addEventListener('click', () => void creator(true)));
+    root.querySelectorAll<HTMLElement>('[data-fasting-backfill]').forEach((button) => button.addEventListener('click', () => void creator(true)));
   } else {
     view.onIntent?.({ canStart: false, start: null });
   }
   root.querySelector('[data-fasting-education]')?.addEventListener('click', () => openModal({ title: t('health.fasting.zoneDetails'), content: `<p>${esc(t('health.fasting.zoneVariability'))}</p><ul>${['zoneMeal', 'zoneStored', 'zoneKetones', 'zoneLater'].map((key) => `<li>${esc(t(`health.fasting.${key}`))}</li>`).join('')}</ul><p>${esc(t('health.fasting.safetyDialog'))}</p>`, size: 'lg' }));
   wireFilters(view, body);
   renderHistory(view, writable);
-  root.querySelector('[data-fasting-more]')?.addEventListener('click', async (event) => {
-    const button = event.currentTarget, generation = view.generation;
+  root.querySelector<HTMLButtonElement>('[data-fasting-more]')?.addEventListener('click', async (event) => {
+    const button = event.currentTarget as HTMLButtonElement, generation = view.generation;
     if (!view.cursor || button.disabled) return;
     button.disabled = true;
     try {
       const response = await api.get(`/health/fasting/history${fastingHistoryQuery(view, view.cursor)}`);
       if (!root.isConnected || generation !== view.generation) return;
-      const seen = new Set(view.rows.map((row) => row.id));
-      view.rows.push(...response.data.filter((row) => !seen.has(row.id)));
+      const seen = new Set(view.rows!.map((row) => row.id));
+      view.rows!.push(...response.data.filter((row: FastingRow) => !seen.has(row.id)));
       view.cursor = response.next_cursor; view.more = response.has_more;
       renderHistory(view, writable); button.hidden = !view.more;
-    } catch { if (button.isConnected) root.querySelector('[data-fasting-history-error]').textContent = t('health.fasting.loadError'); }
+    } catch { if (button.isConnected) root.querySelector<HTMLElement>('[data-fasting-history-error]')!.textContent = t('health.fasting.loadError'); }
     finally { button.disabled = false; }
   });
   view.stop = startFastingClock(root, active, last, state.settings || {}, { refresh: reloadStats, writable });
   window.lucide?.createIcons({ el: body });
-  if (location.hash === '#history') root.querySelector('#history').scrollIntoView();
+  if (location.hash === '#history') root.querySelector('#history')!.scrollIntoView();
 }
 
-function renderHistory(view, writable) {
+function renderHistory(view: FastingView, writable: boolean) {
   const list = view.root.querySelector('[data-fasting-history]');
   if (!list) return;
-  const rows = view.rows.filter((row) => !pendingDeletes.has(deleteKey(view.self, row.id)));
+  const rows = view.rows!.filter((row) => !pendingDeletes.has(deleteKey(view.self, row.id)));
   list.replaceChildren();
   list.insertAdjacentHTML('beforeend', rows.length ? `<ul class="fasting-history">${rows.map((row) => `<li class="fasting-history__row"><div class="fasting-history__dates"><strong>${esc(fastingStamp(row.start_at, row.start_tzid))}</strong><span>${esc(fastingStamp(row.end_at, row.start_tzid))}</span>${row.note ? `<p>${esc(row.note)}</p>` : ''}</div><div class="fasting-history__summary"><strong>${esc(formatFastingDuration((Date.parse(row.end_at) - Date.parse(row.start_at)) / 60000))}</strong>${row.rating ? `<span aria-label="${esc(t('health.fasting.ratingValue', { value: row.rating }))}">${'★'.repeat(row.rating)}${'☆'.repeat(5 - row.rating)}</span>` : ''}</div>${writable ? `<div class="fasting-history__actions">${historyActionsHtml(row)}</div>` : ''}</li>`).join('')}</ul>` : `<p class="empty-hint">${esc(t('health.fasting.noHistory'))}</p>`);
   window.lucide?.createIcons({ el: list });
-  list.querySelectorAll('[data-fast-edit]').forEach((button) => button.addEventListener('click', () => openFastingEditor(view.rows.find((row) => row.id === Number(button.dataset.fastEdit)), () => refresh(view, { refreshStats: true }))));
-  list.querySelectorAll('[data-fast-delete]').forEach((button) => button.addEventListener('click', () => {
-    try { requireFastingWrite(); } catch (error) { window.yuvomi?.showToast(fastingError(error), 'danger'); return; }
-    const row = view.rows.find((entry) => entry.id === Number(button.dataset.fastDelete));
+  list.querySelectorAll<HTMLElement>('[data-fast-edit]').forEach((button) => button.addEventListener('click', () => openFastingEditor(view.rows!.find((row) => row.id === Number(button.dataset.fastEdit)), () => refresh(view, { refreshStats: true }))));
+  list.querySelectorAll<HTMLElement>('[data-fast-delete]').forEach((button) => button.addEventListener('click', () => {
+    try { requireFastingWrite(); } catch (error) { showToast(fastingError(error), 'danger'); return; }
+    const row = view.rows!.find((entry) => entry.id === Number(button.dataset.fastDelete))!;
     const owner = view.self, key = deleteKey(owner, row.id);
     pendingDeletes.set(key, true); renderHistory(view, writable);
-    const settled = (error) => {
+    const settled = (error?: unknown) => {
       pendingDeletes.delete(key);
-      if (error) window.yuvomi?.showToast(fastingError(error), 'danger');
+      if (error) showToast(fastingError(error), 'danger');
       const current = currentOwners.get(owner);
       if (current?.root.isConnected) void refresh(current, { refreshStats: true });
     };
     scheduleUndoableDelete({ message: t('health.fasting.deleted'), restoreOnKeepaliveError: true,
-      commit: async ({ keepalive }) => { await api.delete(`/health/fasting/${row.id}?expected_revision=${row.revision}`, { keepalive }); settled(); },
+      commit: async ({ keepalive }: { keepalive?: boolean }) => { await api.delete(`/health/fasting/${row.id}?expected_revision=${row.revision}`, { keepalive }); settled(); },
       restore: settled,
     });
   }));
@@ -372,7 +428,7 @@ function renderHistory(view, writable) {
 /* ZEILENAKTIONEN IM KANON (R14 P3, A6 P2-1): Textknoepfe „Bearbeiten" und
  * „Loeschen" ohne Objekt wurden zu `row-action` mit Objektnamen - dieselbe
  * Bedienung wie jede Verlaufszeile der Gesundheit. */
-function historyActionsHtml(row) {
+function historyActionsHtml(row: FastingRow) {
   const name = `${t('health.fasting.title')} ${fastingStamp(row.start_at, row.start_tzid)}`;
   return rowActionHtml({ icon: 'pencil', label: t('common.editNamed', { name }), attrs: { 'data-fast-edit': row.id } })
     + rowActionHtml({ icon: 'trash-2', label: t('common.deleteNamed', { name }), tone: 'danger', attrs: { 'data-fast-delete': row.id } });

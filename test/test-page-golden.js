@@ -123,7 +123,7 @@ export const PAGES = {
     },
   },
   health: {
-    module: '/pages/health.js',
+    module: '/pages/health/index.js',
     style: '/styles/health.css',
     states: {
       'admin': { role: 'admin' },

@@ -471,7 +471,7 @@ test('budget: the responsible filter chip keeps its name after a month change', 
   assert.equal(view.responsibleFilterId, null, 'the same person again clears the filter');
 });
 
-const { __test: health } = await import('../public/pages/health.js');
+const { __test: health } = await import('../public/pages/health/index.ts');
 const BEN = { id: 2, display_name: 'Ben', avatar_color: '#222222', username: 'ben' };
 
 test('health: a signed-in account that is not a member sees its own name on the person switcher', async () => {
