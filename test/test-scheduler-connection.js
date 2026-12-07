@@ -29,6 +29,9 @@ let reads = 0;
 // themselves (external calendars, the outbound queue), so its total says less
 // than this count, which has to be zero.
 let caldavSyncReads = 0;
+// The same for server/services/caldav-reminders-sync.js (group 8): its run
+// calls the VTODO outbound queue, which still reads its own connection.
+let remindersSyncReads = 0;
 // A read that throws stands for a closed connection ("[DB] Not initialized",
 // before init or after the shutdown close).
 let failReads = false;
@@ -38,7 +41,9 @@ mock.module(DB_URL, {
     get: () => {
       reads += 1;
       // Frame 0 is this mock, frame 1 its direct caller.
-      if (/server\/services\/caldav-sync\//.test(new Error().stack?.split('\n')[2] ?? '')) caldavSyncReads += 1;
+      const caller = new Error().stack?.split('\n')[2] ?? '';
+      if (/server\/services\/caldav-sync\//.test(caller)) caldavSyncReads += 1;
+      if (/server\/services\/caldav-reminders-sync\.js/.test(caller)) remindersSyncReads += 1;
       if (failReads) throw new Error('[DB] Not initialized');
       return realDb.get();
     },
@@ -56,6 +61,7 @@ const outlookCalendar = await import('../server/services/outlook-calendar.js');
 const googleCalendar = await import('../server/services/google-calendar.js');
 const calendarOutbound = await import('../server/services/calendar-outbound.js');
 const caldavSync = await import('../server/services/caldav-sync.js');
+const caldavReminders = await import('../server/services/caldav-reminders-sync.js');
 const { runSerializedDb } = await import('../server/utils/sync-lock.js');
 const restoreState = await import('../server/utils/restore-state.js');
 
@@ -355,6 +361,159 @@ test('the CalDAV status reads no connection of its own', () => {
   const status = caldavSync.getStatus(db);
   assert.equal(typeof status.totalAccounts, 'number');
   assert.equal(caldavSyncReads, 0);
+});
+
+/**
+ * One CalDAV account with a reminder list mapped to Tasks (a parent and a
+ * child VTODO) and one mapped to Shopping (one item, no local list yet).
+ * @param {import('node:test').TestContext} t
+ */
+function seedReminderAccount(t) {
+  const base = 'https://sched-todo.dav.test/';
+  const tasksUrl = `${base}tasks/`;
+  const shoppingUrl = `${base}shopping/`;
+  const account = Number(db.prepare(`
+    INSERT INTO caldav_accounts (name, caldav_url, username, password) VALUES ('SchedTodo', ?, 'u', 'p')
+  `).run(base).lastInsertRowid);
+  db.prepare(`
+    INSERT INTO caldav_reminder_selection (account_id, list_url, list_name, target_module, enabled)
+    VALUES (?, ?, 'Tasks', 'tasks', 1), (?, ?, 'Shopping', 'shopping', 1)
+  `).run(account, tasksUrl, account, shoppingUrl);
+  t.after(() => {
+    db.prepare("DELETE FROM tasks WHERE external_account_id = ?").run(account);
+    db.prepare("DELETE FROM shopping_items WHERE external_account_id = ?").run(account);
+    const lists = db.prepare('SELECT target_list_id FROM caldav_reminder_selection WHERE account_id = ?').all(account);
+    db.prepare('DELETE FROM caldav_accounts WHERE id = ?').run(account);
+    for (const { target_list_id: id } of lists) if (id) db.prepare('DELETE FROM shopping_lists WHERE id = ?').run(id);
+  });
+  /** @param {string} uid @param {string} summary @param {string[]} [extra] */
+  const vtodo = (uid, summary, extra = []) => ['BEGIN:VCALENDAR', 'VERSION:2.0', 'BEGIN:VTODO', `UID:${uid}`,
+    'DTSTAMP:20350101T090000Z', `SUMMARY:${summary}`, 'STATUS:NEEDS-ACTION', ...extra, 'END:VTODO', 'END:VCALENDAR'].join('\r\n');
+  /** @type {Record<string, unknown[]>} */
+  const objects = {
+    [tasksUrl]: [
+      { url: `${tasksUrl}parent.ics`, etag: '"1"', data: vtodo('sched-parent', 'Sched parent') },
+      { url: `${tasksUrl}child.ics`, etag: '"1"', data: vtodo('sched-child', 'Sched child', ['RELATED-TO:sched-parent']) },
+    ],
+    [shoppingUrl]: [{ url: `${shoppingUrl}milk.ics`, etag: '"1"', data: vtodo('sched-milk', 'Sched milk') }],
+  };
+  const client = {
+    fetchCalendars: async () => [
+      { url: tasksUrl, displayName: 'Tasks', components: ['VTODO'] },
+      { url: shoppingUrl, displayName: 'Shopping', components: ['VTODO'] },
+    ],
+    fetchCalendarObjects: async (/** @type {any} */ { calendar }) => objects[calendar.url] ?? [],
+  };
+  return { account, createClient: async () => client };
+}
+
+test('a CalDAV reminders sync reads the connection only at its start, never from caldav-reminders-sync.js', async (t) => {
+  // The run lists the accounts, imports a parent and a child task and a
+  // shopping item into a new list, wires the hierarchy, prunes and books the
+  // run: everything in caldav-reminders-sync.js on the connection it was handed.
+  const { account, createClient } = seedReminderAccount(t);
+  remindersSyncReads = 0;
+  const result = await caldavReminders.sync({ createClient });
+  assert.equal(result.syncedAccounts, 1, 'the account was synced');
+  const child = db.prepare("SELECT parent_task_id FROM tasks WHERE external_uid = 'sched-child'").get();
+  const parent = db.prepare("SELECT id FROM tasks WHERE external_uid = 'sched-parent'").get();
+  assert.ok(parent && child, 'the run imported both tasks');
+  assert.equal(child.parent_task_id, parent.id, 'and wired the child to its parent');
+  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM shopping_items WHERE external_uid = 'sched-milk'").get().n, 1, 'and imported the shopping item');
+  assert.ok(db.prepare('SELECT last_sync FROM caldav_accounts WHERE id = ?').get(account).last_sync, 'and booked the run');
+  assert.equal(remindersSyncReads, 0);
+});
+
+test('the CalDAV reminders sync asks the current connection, never a held one', async () => {
+  // After a swap the next run asks the new connection and never the closed one.
+  const Database = /** @type {any} */ (db).constructor;
+  const first = new Database(':memory:');
+  const second = new Database(':memory:');
+  realDb.migrate(first);
+  realDb.migrate(second);
+  /** @param {any} handle */
+  const countPrepares = (handle) => {
+    const counter = { n: 0 };
+    const prepare = handle.prepare.bind(handle);
+    handle.prepare = (/** @type {string} */ sql) => { counter.n++; return prepare(sql); };
+    return counter;
+  };
+  const onFirst = countPrepares(first);
+  const onSecond = countPrepares(second);
+  try {
+    realDb._setTestDatabase(first);
+    await caldavReminders.sync();
+    assert.ok(onFirst.n > 0, 'the first run asked the first connection');
+    realDb._setTestDatabase(second);
+    first.close();
+    const before = onFirst.n;
+    await caldavReminders.sync();
+    assert.ok(onSecond.n > 0, 'the next run asked the new connection');
+    assert.equal(onFirst.n, before, 'the closed connection was not asked again');
+  } finally {
+    realDb._resetTestDatabase();
+    if (first.open) first.close();
+    second.close();
+  }
+});
+
+test('the CalDAV reminders status and stored lists read no connection of their own', async (t) => {
+  const { account } = seedReminderAccount(t);
+  db.prepare("UPDATE caldav_accounts SET reminders_discovered_at = '2035-01-01T00:00:00Z' WHERE id = ?").run(account);
+  remindersSyncReads = 0;
+  const status = caldavReminders.getStatus(db);
+  assert.equal(status.totalEnabledLists, 2);
+  assert.equal(remindersSyncReads, 0, 'the status');
+  const lists = await caldavReminders.getReminderLists(db, account);
+  assert.equal(lists.length, 2);
+  assert.equal(remindersSyncReads, 0, 'the stored lists');
+  caldavReminders.updateReminderSelection(db, account, 'https://sched-todo.dav.test/tasks/', { enabled: false });
+  assert.equal(remindersSyncReads, 0, 'the selection update');
+});
+
+test('the CalDAV reminders entries ask the connection they are handed, never a held one', async (t) => {
+  // Status, stored lists, the selection update and the task upsert are called
+  // with a connection; each call asks the one it gets, not one an earlier call
+  // left behind.
+  const { account } = seedReminderAccount(t);
+  db.prepare("UPDATE caldav_accounts SET reminders_discovered_at = '2035-01-01T00:00:00Z' WHERE id = ?").run(account);
+  const owner = Number(db.prepare(`
+    INSERT INTO users (username, display_name, password_hash, role) VALUES ('held-a', 'Held', 'x', 'member')
+  `).run().lastInsertRowid);
+  t.after(() => db.prepare('DELETE FROM users WHERE id = ?').run(owner));
+  const todo = { uid: 'held-todo', summary: 'Held', description: null, tags: [] };
+  // First on the module connection.
+  caldavReminders.getStatus(db);
+  await caldavReminders.getReminderLists(db, account);
+  caldavReminders.updateReminderSelection(db, account, 'https://sched-todo.dav.test/tasks/', { enabled: true });
+  caldavReminders.upsertTask(db, todo, account, owner);
+
+  const Database = /** @type {any} */ (db).constructor;
+  const other = new Database(':memory:');
+  realDb.migrate(other);
+  try {
+    const otherUser = Number(other.prepare(`
+      INSERT INTO users (username, display_name, password_hash, role) VALUES ('held-b', 'Held', 'x', 'member')
+    `).run().lastInsertRowid);
+    const otherAccount = Number(other.prepare(`
+      INSERT INTO caldav_accounts (name, caldav_url, username, password, reminders_discovered_at)
+      VALUES ('Other', 'https://other.dav.test/', 'u', 'p', '2035-01-01T00:00:00Z')
+    `).run().lastInsertRowid);
+    other.prepare(`
+      INSERT INTO caldav_reminder_selection (account_id, list_url, list_name, target_module, enabled)
+      VALUES (?, 'https://other.dav.test/only/', 'Only here', 'tasks', 0)
+    `).run(otherAccount);
+
+    assert.deepEqual(caldavReminders.getStatus(other).accounts.map((/** @type {any} */ a) => a.name), ['Other'], 'the status');
+    const lists = await caldavReminders.getReminderLists(other, otherAccount);
+    assert.deepEqual(lists.map((/** @type {any} */ l) => l.listName), ['Only here'], 'the stored lists');
+    caldavReminders.updateReminderSelection(other, otherAccount, 'https://other.dav.test/only/', { enabled: true });
+    assert.equal(other.prepare('SELECT enabled FROM caldav_reminder_selection').get().enabled, 1, 'the selection update');
+    caldavReminders.upsertTask(other, { ...todo, uid: 'held-other' }, otherAccount, otherUser);
+    assert.equal(other.prepare("SELECT COUNT(*) AS n FROM tasks WHERE external_uid = 'held-other'").get().n, 1, 'the task upsert');
+  } finally {
+    other.close();
+  }
 });
 
 test('the immediate outbound attempt reads the connection once, with nothing queued', async () => {
