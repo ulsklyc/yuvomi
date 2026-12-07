@@ -374,7 +374,7 @@ test('Der Push schreibt die vollständige Tag-Liste nach CATEGORIES', async () =
   db.prepare('UPDATE tasks SET outbound_dirty = 1 WHERE id = ?').run(task.id);
 
   const client = fakeClient();
-  await processPendingUpdates(client, accountId, 'tasks', indexOf('todo-1@test'));
+  await processPendingUpdates(db, client, accountId, 'tasks', indexOf('todo-1@test'));
 
   const sent = client.calls.updated[0].data;
   // Das trennende Komma bleibt roh, das Komma im Wert bleibt escapt - genau
@@ -390,7 +390,7 @@ test('Sind lokal alle Tags weg, verschwindet CATEGORIES auf dem Server', async (
   db.prepare('UPDATE tasks SET outbound_dirty = 1 WHERE id = ?').run(task.id);
 
   const client = fakeClient();
-  await processPendingUpdates(client, accountId, 'tasks', indexOf('todo-1@test'));
+  await processPendingUpdates(db, client, accountId, 'tasks', indexOf('todo-1@test'));
 
   const sent = client.calls.updated[0].data;
   assert.ok(!/^CATEGORIES:/m.test(sent), `CATEGORIES hätte entfernt werden müssen:\n${sent}`);
@@ -456,20 +456,20 @@ test('Ein Tombstone überlebt den gelöschten Eintrag und ist idempotent', () =>
   assert.strictEqual(queueTodoDeletion('tasks', task), true, 'zweimal vormerken ist erlaubt');
   db.prepare('DELETE FROM tasks WHERE id = ?').run(task.id);
 
-  const rows = pendingDeletions(accountId, 'tasks');
+  const rows = pendingDeletions(db, accountId, 'tasks');
   assert.strictEqual(rows.length, 1, 'genau ein Tombstone');
   assert.strictEqual(rows[0].uid, 'todo-1@test');
   assert.strictEqual(rows[0].object_url, OBJ_URL);
 
   // Module teilen sich die Tabelle, aber nicht ihre UID-Räume.
-  assert.deepStrictEqual([...pendingDeletionUids(accountId, 'shopping')], []);
+  assert.deepStrictEqual([...pendingDeletionUids(db, accountId, 'shopping')], []);
 });
 
 test('Eine lokale Aufgabe hinterlässt keinen Tombstone', () => {
   const accountId = reset();
   const local = insertTask({ accountId: null, source: 'local', uid: null, objectUrl: null });
   assert.strictEqual(queueTodoDeletions('tasks', [local]), 0);
-  assert.strictEqual(pendingDeletions(accountId, 'tasks').length, 0);
+  assert.strictEqual(pendingDeletions(db, accountId, 'tasks').length, 0);
 });
 
 // ── Gelöschtes Konto ────────────────────────────────────────────────────────────
@@ -557,7 +557,7 @@ test('Eine vorgemerkte Änderung landet als PUT auf der Objekt-URL', async () =>
   db.prepare('UPDATE tasks SET outbound_dirty = 1 WHERE id = ?').run(task.id);
 
   const client = fakeClient();
-  const pushed = await processPendingUpdates(client, accountId, 'tasks', indexOf('todo-1@test'));
+  const pushed = await processPendingUpdates(db, client, accountId, 'tasks', indexOf('todo-1@test'));
 
   assert.strictEqual(pushed, 1);
   assert.strictEqual(client.calls.updated.length, 1);
@@ -574,7 +574,7 @@ test('Ohne Originalobjekt wird nichts gepusht - ein Neubau verlöre den Rest', a
   db.prepare('UPDATE tasks SET outbound_dirty = 1 WHERE id = ?').run(task.id);
 
   const client = fakeClient();
-  const pushed = await processPendingUpdates(client, accountId, 'tasks', new Map());
+  const pushed = await processPendingUpdates(db, client, accountId, 'tasks', new Map());
 
   assert.strictEqual(pushed, 0);
   assert.strictEqual(client.calls.updated.length, 0);
@@ -590,13 +590,13 @@ test('Ein Serverfehler zählt Versuche hoch und gibt erst am Limit auf', async (
   const client = fakeClient({ onUpdate: boom });
 
   for (let i = 1; i < MAX_OUTBOUND_ATTEMPTS; i++) {
-    await processPendingUpdates(client, accountId, 'tasks', indexOf('todo-1@test'));
+    await processPendingUpdates(db, client, accountId, 'tasks', indexOf('todo-1@test'));
     const row = reloadTask(task.id);
     assert.strictEqual(row.outbound_attempts, i);
     assert.strictEqual(row.outbound_dirty, 1, 'noch nicht aufgegeben');
   }
 
-  await processPendingUpdates(client, accountId, 'tasks', indexOf('todo-1@test'));
+  await processPendingUpdates(db, client, accountId, 'tasks', indexOf('todo-1@test'));
   assert.strictEqual(reloadTask(task.id).outbound_dirty, 0, 'nach dem letzten Versuch aufgegeben');
 });
 
@@ -606,7 +606,7 @@ test('Ein 404 gilt als erledigt: das Objekt ist auf dem Server ohnehin weg', asy
   db.prepare('UPDATE tasks SET outbound_dirty = 1 WHERE id = ?').run(task.id);
 
   const gone = () => { const e = new Error('not found'); e.code = 404; throw e; };
-  await processPendingUpdates(fakeClient({ onUpdate: gone }), accountId, 'tasks', indexOf('todo-1@test'));
+  await processPendingUpdates(db, fakeClient({ onUpdate: gone }), accountId, 'tasks', indexOf('todo-1@test'));
 
   assert.strictEqual(reloadTask(task.id).outbound_dirty, 0);
   assert.strictEqual(reloadTask(task.id).outbound_attempts, 0);
@@ -619,11 +619,11 @@ test('Eine vorgemerkte Löschung wird als DELETE ausgeführt', async () => {
   db.prepare('DELETE FROM tasks WHERE id = ?').run(task.id);
 
   const client = fakeClient();
-  const removed = await processPendingDeletions(client, accountId, 'tasks', indexOf('todo-1@test'));
+  const removed = await processPendingDeletions(db, client, accountId, 'tasks', indexOf('todo-1@test'));
 
   assert.strictEqual(removed, 1);
   assert.strictEqual(client.calls.deleted[0].url, OBJ_URL);
-  assert.strictEqual(pendingDeletions(accountId, 'tasks').length, 0);
+  assert.strictEqual(pendingDeletions(db, accountId, 'tasks').length, 0);
 });
 
 test('Ohne Objekt-URL bleibt der Tombstone liegen, bis ein voller Lauf ihn klärt', async () => {
@@ -635,13 +635,13 @@ test('Ohne Objekt-URL bleibt der Tombstone liegen, bis ein voller Lauf ihn klär
   // Sofortversuch: nur einzelne Objekte geholt, "der Server führt es nicht mehr"
   // ist nicht belegbar.
   const client = fakeClient();
-  assert.strictEqual(await processPendingDeletions(client, accountId, 'tasks', new Map(), false), 0);
-  assert.strictEqual(pendingDeletions(accountId, 'tasks').length, 1);
+  assert.strictEqual(await processPendingDeletions(db, client, accountId, 'tasks', new Map(), false), 0);
+  assert.strictEqual(pendingDeletions(db, accountId, 'tasks').length, 1);
   assert.strictEqual(client.calls.deleted.length, 0, 'kein DELETE ins Blaue');
 
   // Voller Lauf: die Liste wurde abgerufen und enthält das Objekt nicht mehr.
-  assert.strictEqual(await processPendingDeletions(client, accountId, 'tasks', new Map(), true), 1);
-  assert.strictEqual(pendingDeletions(accountId, 'tasks').length, 0);
+  assert.strictEqual(await processPendingDeletions(db, client, accountId, 'tasks', new Map(), true), 1);
+  assert.strictEqual(pendingDeletions(db, accountId, 'tasks').length, 0);
 });
 
 test('Einkaufsposten laufen über dieselbe Maschinerie', async () => {
@@ -650,7 +650,7 @@ test('Einkaufsposten laufen über dieselbe Maschinerie', async () => {
   db.prepare('UPDATE shopping_items SET outbound_dirty = 1 WHERE id = ?').run(item.id);
 
   const client = fakeClient();
-  const pushed = await processPendingUpdates(client, accountId, 'shopping', indexOf('todo-1@test'));
+  const pushed = await processPendingUpdates(db, client, accountId, 'shopping', indexOf('todo-1@test'));
 
   assert.strictEqual(pushed, 1);
   assert.ok(client.calls.updated[0].data.includes('STATUS:COMPLETED'));
@@ -827,7 +827,7 @@ test('Der Inbound legt einen lokal gelöschten Eintrag nicht wieder an', async (
 
   assert.strictEqual(db.prepare('SELECT COUNT(*) AS n FROM tasks').get().n, 0, 'kein Wiedergänger');
   assert.strictEqual(client.calls.deleted.length, 1, 'stattdessen geht die Löschung raus');
-  assert.strictEqual(pendingDeletions(accountId, 'tasks').length, 0);
+  assert.strictEqual(pendingDeletions(db, accountId, 'tasks').length, 0);
 });
 
 /**
@@ -910,9 +910,9 @@ test('Der Inbound trägt die Objekt-URL nach, ohne sie je zu entwerten', async (
 test('pendingUpdateUids meldet genau die wartenden Bearbeitungen', () => {
   const accountId = reset();
   const task = insertTask({ accountId });
-  assert.strictEqual(pendingUpdateUids(accountId, 'tasks').size, 0);
+  assert.strictEqual(pendingUpdateUids(db, accountId, 'tasks').size, 0);
   db.prepare('UPDATE tasks SET outbound_dirty = 1 WHERE id = ?').run(task.id);
-  assert.deepStrictEqual([...pendingUpdateUids(accountId, 'tasks')], ['todo-1@test']);
+  assert.deepStrictEqual([...pendingUpdateUids(db, accountId, 'tasks')], ['todo-1@test']);
 });
 
 // ── Migration v113 gegen eine befüllte Bestands-DB ──────────────────────────────
@@ -1083,8 +1083,8 @@ test('Ein neues VTODO traegt die Felder der Aufgabe, gebaut aus demselben Patche
   // Der Grund fuer das Geruest-plus-Patch-Verfahren: es darf keine zweite
   // Serialisierung neben icsFieldsForTask geben, sonst laeuft sie beim naechsten
   // Feld auseinander.
-  const uid = todoUidFor('tasks', 42);
-  const ics = buildTodoICS('tasks', {
+  const uid = todoUidFor(db, 'tasks', 42);
+  const ics = buildTodoICS(db, 'tasks', {
     id: 42, title: 'Reifen wechseln', description: 'Sommerreifen',
     priority: 'high', status: 'open', due_date: '2026-09-01', due_time: null, tags: ['Auto'],
   }, uid);
@@ -1103,8 +1103,8 @@ test('Die UID einer neuen Aufgabe haengt an ihrer Id, nicht am Zufall', () => {
   // Scheitert der Schritt NACH dem Upload, nimmt der naechste Lauf dieselbe UID
   // und ueberschreibt das Objekt. Mit einer Zufalls-UID staende die Aufgabe
   // danach doppelt auf dem Server.
-  assert.strictEqual(todoUidFor('tasks', 7), todoUidFor('tasks', 7));
-  assert.notStrictEqual(todoUidFor('tasks', 7), todoUidFor('tasks', 8));
+  assert.strictEqual(todoUidFor(db, 'tasks', 7), todoUidFor(db, 'tasks', 7));
+  assert.notStrictEqual(todoUidFor(db, 'tasks', 7), todoUidFor(db, 'tasks', 8));
 });
 
 test('pendingCreations findet nur lokale Aufgaben mit Ziel - keine Spiegel, keine Unteraufgaben', () => {
@@ -1116,7 +1116,7 @@ test('pendingCreations findet nur lokale Aufgaben mit Ziel - keine Spiegel, kein
   const parent = insertLocalTask({ accountId, title: 'Umzug' });
   insertLocalTask({ accountId, title: 'Kartons', parent: parent.id });
 
-  const rows = pendingCreations(accountId, 'tasks');
+  const rows = pendingCreations(db, accountId, 'tasks');
   assert.deepStrictEqual(rows.map((r) => r.title), [wanted.title, parent.title]);
 });
 
@@ -1126,7 +1126,7 @@ test('Ein Upload macht die Aufgabe zum Spiegel und raeumt ihr Ziel ab', async ()
   const task = insertLocalTask({ accountId, due_date: '2026-09-01' });
   const client = fakeClient();
 
-  const created = await processPendingCreations(client, accountId, 'tasks', listsByUrl());
+  const created = await processPendingCreations(db, client, accountId, 'tasks', listsByUrl());
 
   assert.strictEqual(created, 1);
   assert.strictEqual(client.calls.created.length, 1);
@@ -1134,14 +1134,14 @@ test('Ein Upload macht die Aufgabe zum Spiegel und raeumt ihr Ziel ab', async ()
 
   const row = reloadTask(task.id);
   assert.strictEqual(row.external_source, 'caldav');
-  assert.strictEqual(row.external_uid, todoUidFor('tasks', task.id));
+  assert.strictEqual(row.external_uid, todoUidFor(db, 'tasks', task.id));
   assert.strictEqual(row.external_account_id, accountId);
-  assert.strictEqual(row.external_object_url, `${LIST_URL}${todoUidFor('tasks', task.id)}.ics`);
+  assert.strictEqual(row.external_object_url, `${LIST_URL}${todoUidFor(db, 'tasks', task.id)}.ics`);
   // Das Ziel ist erledigt und darf nicht als Dauerauftrag stehen bleiben.
   assert.strictEqual(row.target_caldav_account_id, null);
   assert.strictEqual(row.target_caldav_list_url, null);
   // Und ab hier laeuft sie ueber den normalen Aenderungspfad.
-  assert.strictEqual(pendingCreations(accountId, 'tasks').length, 0);
+  assert.strictEqual(pendingCreations(db, accountId, 'tasks').length, 0);
 });
 
 test('Eine verschwundene Zielliste laesst die Aufgabe lokal, statt es ewig zu versuchen', async () => {
@@ -1150,7 +1150,7 @@ test('Eine verschwundene Zielliste laesst die Aufgabe lokal, statt es ewig zu ve
   const task = insertLocalTask({ accountId, listUrl: 'https://dav.example/dav/u/weg/' });
   const client = fakeClient();
 
-  const created = await processPendingCreations(client, accountId, 'tasks', listsByUrl());
+  const created = await processPendingCreations(db, client, accountId, 'tasks', listsByUrl());
 
   assert.strictEqual(created, 0);
   assert.strictEqual(client.calls.created.length, 0);
@@ -1169,13 +1169,13 @@ test('Ein gescheiterter Upload bleibt vorgemerkt und gibt nicht auf', async () =
   const task = insertLocalTask({ accountId });
   const client = fakeClient({ onCreate: async () => { throw new Error('503 Service Unavailable'); } });
 
-  const created = await processPendingCreations(client, accountId, 'tasks', listsByUrl());
+  const created = await processPendingCreations(db, client, accountId, 'tasks', listsByUrl());
 
   assert.strictEqual(created, 0);
   const row = reloadTask(task.id);
   assert.strictEqual(row.external_source, 'local');
   assert.strictEqual(row.target_caldav_account_id, accountId);
-  assert.strictEqual(pendingCreations(accountId, 'tasks').length, 1);
+  assert.strictEqual(pendingCreations(db, accountId, 'tasks').length, 1);
 });
 
 test('Der Sofortversuch laedt neue Aufgaben hoch', async () => {
@@ -1279,7 +1279,7 @@ test('pendingShoppingCreations findet nur lokale Artikel der zugeordneten Liste'
     "INSERT INTO shopping_items (list_id, name, external_source, external_uid, external_account_id) VALUES (?, 'Milch', 'caldav', 'todo-1@test', ?)"
   ).run(listId, accountId);
 
-  const rows = pendingShoppingCreations(listId);
+  const rows = pendingShoppingCreations(db, listId);
   assert.deepEqual(rows.map((r) => r.id), [local.id],
     'Ein Spiegel ist kein Kandidat, und eine fremde Liste geht diesen Account nichts an');
 });
@@ -1292,7 +1292,7 @@ test('Ein Upload macht den Einkaufsartikel zum Spiegel', async () => {
   const item   = insertLocalItem(listId);
   const client = fakeClient();
 
-  const created = await processPendingShoppingCreations(client, accountId, shoppingTargets(listId), listsByUrl());
+  const created = await processPendingShoppingCreations(db, client, accountId, shoppingTargets(listId), listsByUrl());
 
   assert.strictEqual(created, 1);
   assert.strictEqual(client.calls.created.length, 1);
@@ -1300,9 +1300,9 @@ test('Ein Upload macht den Einkaufsartikel zum Spiegel', async () => {
 
   const row = reloadItem(item.id);
   assert.strictEqual(row.external_source, 'caldav');
-  assert.strictEqual(row.external_uid, todoUidFor('shopping', item.id));
+  assert.strictEqual(row.external_uid, todoUidFor(db, 'shopping', item.id));
   assert.strictEqual(row.external_account_id, accountId);
-  assert.strictEqual(row.external_object_url, `${LIST_URL}${todoUidFor('shopping', item.id)}.ics`);
+  assert.strictEqual(row.external_object_url, `${LIST_URL}${todoUidFor(db, 'shopping', item.id)}.ics`);
 });
 
 test('Eine verschwundene Zielliste laesst den Artikel lokal', async () => {
@@ -1314,7 +1314,7 @@ test('Eine verschwundene Zielliste laesst den Artikel lokal', async () => {
   const client = fakeClient();
 
   const created = await processPendingShoppingCreations(
-    client, accountId, [{ listUrl: 'https://dav.example/dav/u/weg/', targetListId: listId }], listsByUrl()
+    db, client, accountId, [{ listUrl: 'https://dav.example/dav/u/weg/', targetListId: listId }], listsByUrl()
   );
 
   assert.strictEqual(created, 0);
@@ -1331,11 +1331,11 @@ test('Ein gescheiterter Upload laesst den Artikel als Kandidaten stehen', async 
   const item   = insertLocalItem(listId);
   const client = fakeClient({ onCreate: () => { throw new Error('507 Insufficient Storage'); } });
 
-  const created = await processPendingShoppingCreations(client, accountId, shoppingTargets(listId), listsByUrl());
+  const created = await processPendingShoppingCreations(db, client, accountId, shoppingTargets(listId), listsByUrl());
 
   assert.strictEqual(created, 0);
   assert.strictEqual(reloadItem(item.id).external_source, 'local');
-  assert.strictEqual(pendingShoppingCreations(listId).length, 1,
+  assert.strictEqual(pendingShoppingCreations(db, listId).length, 1,
     'Ein Upload hat keinen Stand, der veralten koennte - er laeuft im naechsten Lauf wieder mit');
 });
 
@@ -1471,7 +1471,7 @@ test('Sofortversuch: ein nicht angefragtes Objekt wird keiner Zeile zugeordnet, 
 /** Eine von Yuvomi hochgeladene (eigene UID) wiederkehrende Aufgabe. */
 function insertOwnRecurringTask(accountId, rule, fields = {}) {
   const task = insertTask({ accountId, uid: null, ...fields });
-  const uid = todoUidFor('tasks', task.id);
+  const uid = todoUidFor(db, 'tasks', task.id);
   db.prepare('UPDATE tasks SET external_uid = ?, is_recurring = 1, recurrence_rule = ? WHERE id = ?')
     .run(uid, rule, task.id);
   return { task: reloadTask(task.id), uid };
@@ -1514,13 +1514,13 @@ test('Anlegen und jede spaetere Aenderung schicken die RRULE mit (#2350)', async
   const accountId = reset();
   const { task, uid } = insertOwnRecurringTask(accountId, 'FREQ=WEEKLY;BYDAY=MO', { due_date: '2026-11-02' });
 
-  const created = buildTodoICS('tasks', task, uid);
+  const created = buildTodoICS(db, 'tasks', task, uid);
   assert.match(created, /\r\nRRULE:FREQ=WEEKLY;BYDAY=MO\r\n/);
 
   // Der Server hat das Objekt mit RRULE; eine Titelaenderung darf sie nicht verlieren.
   db.prepare("UPDATE tasks SET title = 'Altpapier', outbound_dirty = 1 WHERE id = ?").run(task.id);
   const client = fakeClient();
-  await processPendingUpdates(client, accountId, 'tasks', indexOf(uid, created));
+  await processPendingUpdates(db, client, accountId, 'tasks', indexOf(uid, created));
   const data = client.calls.updated[0].data;
   assert.ok(data.includes('SUMMARY:Altpapier'));
   assert.strictEqual(data.match(/^RRULE:/gm)?.length, 1);
@@ -1537,7 +1537,7 @@ test('Eine geaenderte oder abgeschaltete Regel loest einen Push aus und kommt an
 
   db.prepare('UPDATE tasks SET is_recurring = 0, recurrence_rule = NULL WHERE id = ?').run(task.id);
   const client = fakeClient();
-  await processPendingUpdates(client, accountId, 'tasks',
+  await processPendingUpdates(db, client, accountId, 'tasks',
     indexOf(uid, serverTodo({ uid, extra: ['RRULE:FREQ=WEEKLY'] })));
   assert.ok(!/^RRULE:/m.test(client.calls.updated[0].data), 'abgeschaltete Wiederholung bleibt nicht stehen');
 });
@@ -1549,7 +1549,7 @@ test('Die Regel eines fremden Eintrags bleibt stehen, solange Yuvomi keine eigen
   const task = insertTask({ accountId, title: 'Blumen giessen' });
   db.prepare('UPDATE tasks SET outbound_dirty = 1 WHERE id = ?').run(task.id);
   const client = fakeClient();
-  await processPendingUpdates(client, accountId, 'tasks',
+  await processPendingUpdates(db, client, accountId, 'tasks',
     indexOf('todo-1@test', serverTodo({ extra: ['RRULE:FREQ=DAILY;INTERVAL=3'] })));
   assert.match(client.calls.updated[0].data, /\r\nRRULE:FREQ=DAILY;INTERVAL=3\r\n/);
 });
@@ -1559,10 +1559,10 @@ test('Die Regel eines fremden Eintrags bleibt stehen, solange Yuvomi keine eigen
 test('Eine verschobene Faelligkeit nimmt DTSTART der Serie mit (#2350)', async () => {
   const accountId = reset();
   const { task, uid } = insertOwnRecurringTask(accountId, 'FREQ=WEEKLY', { due_date: '2026-11-02', due_time: '07:00' });
-  const created = buildTodoICS('tasks', task, uid);
+  const created = buildTodoICS(db, 'tasks', task, uid);
   db.prepare("UPDATE tasks SET due_date = '2026-10-26', outbound_dirty = 1 WHERE id = ?").run(task.id);
   const client = fakeClient();
-  await processPendingUpdates(client, accountId, 'tasks', indexOf(uid, created));
+  await processPendingUpdates(db, client, accountId, 'tasks', indexOf(uid, created));
   const data = client.calls.updated[0].data;
   assert.strictEqual(data.match(/^DTSTART;TZID/gm)?.length, 1);
   assert.match(data, /\r\nDTSTART;TZID=Europe\/Berlin:20261026T000000\r\n/);
@@ -1577,21 +1577,21 @@ test('An einem fremden Eintrag nimmt Yuvomi nur die eigene Regel wieder weg (#23
   const task = insertTask({ accountId, title: 'Blumen giessen', due_date: '2026-11-02' });
   db.prepare("UPDATE tasks SET is_recurring = 1, recurrence_rule = 'FREQ=WEEKLY', outbound_dirty = 1 WHERE id = ?").run(task.id);
   let client = fakeClient();
-  await processPendingUpdates(client, accountId, 'tasks', indexOf('todo-1@test'));
+  await processPendingUpdates(db, client, accountId, 'tasks', indexOf('todo-1@test'));
   const written = client.calls.updated[0].data;
   assert.match(written, /\r\nRRULE:FREQ=WEEKLY\r\n/);
 
   // Ausschalten: die von Yuvomi geschriebene Regel verschwindet.
   db.prepare('UPDATE tasks SET is_recurring = 0, recurrence_rule = NULL, outbound_dirty = 1 WHERE id = ?').run(task.id);
   client = fakeClient();
-  await processPendingUpdates(client, accountId, 'tasks', indexOf('todo-1@test', written));
+  await processPendingUpdates(db, client, accountId, 'tasks', indexOf('todo-1@test', written));
   assert.ok(!/^RRULE:/m.test(client.calls.updated[0].data), 'Yuvomis Regel blieb auf dem Server stehen');
 
   // Hat die andere App die Regel inzwischen selbst geaendert, gehoert sie ihr.
   const changedThere = written.replace('RRULE:FREQ=WEEKLY', 'RRULE:FREQ=DAILY');
   db.prepare('UPDATE tasks SET outbound_dirty = 1 WHERE id = ?').run(task.id);
   client = fakeClient();
-  await processPendingUpdates(client, accountId, 'tasks', indexOf('todo-1@test', changedThere));
+  await processPendingUpdates(db, client, accountId, 'tasks', indexOf('todo-1@test', changedThere));
   assert.match(client.calls.updated[0].data, /\r\nRRULE:FREQ=DAILY\r\n/);
 });
 
@@ -1609,7 +1609,7 @@ test('Marke und Regel werden aus dem VTODO gelesen, nicht aus der VTIMEZONE davo
   );
   db.prepare('UPDATE tasks SET outbound_dirty = 1 WHERE id = ?').run(task.id);
   const client = fakeClient();
-  await processPendingUpdates(client, accountId, 'tasks', indexOf('todo-1@test', withZone));
+  await processPendingUpdates(db, client, accountId, 'tasks', indexOf('todo-1@test', withZone));
   const data = client.calls.updated[0].data;
   assert.ok(!/RRULE:FREQ=WEEKLY\r\n/.test(data), 'Yuvomis Regel blieb am VTODO stehen');
   assert.match(data, /RRULE:FREQ=YEARLY;BYMONTH=10;BYDAY=-1SU/, 'die Zonenregel bleibt unberuehrt');
@@ -1654,7 +1654,7 @@ test('Der Anker bleibt derselbe Ortstag wie die Faelligkeit, auch kurz vor Mitte
 test('Zur TZID gehoert genau ein VTIMEZONE, vor dem VTODO und aus dem Jahr der Aufgabe (#2374)', async () => {
   const accountId = reset();
   const { task, uid } = insertOwnRecurringTask(accountId, 'FREQ=DAILY', { due_date: '2026-11-02', due_time: '07:00' });
-  const created = buildTodoICS('tasks', task, uid);
+  const created = buildTodoICS(db, 'tasks', task, uid);
   assert.strictEqual(created.match(/^BEGIN:VTIMEZONE/gm)?.length, 1, 'RFC 5545 §3.2.19: TZID braucht seinen Block');
   assert.match(created, /^TZID:Europe\/Berlin\r$/m);
   assert.ok(created.indexOf('BEGIN:VTIMEZONE') < created.indexOf('BEGIN:VTODO'));
@@ -1663,7 +1663,7 @@ test('Zur TZID gehoert genau ein VTIMEZONE, vor dem VTODO und aus dem Jahr der A
   // Der naechste Push findet den Block vor und legt keinen zweiten daneben.
   db.prepare("UPDATE tasks SET title = 'Vitamin', outbound_dirty = 1 WHERE id = ?").run(task.id);
   const client = fakeClient();
-  await processPendingUpdates(client, accountId, 'tasks', indexOf(uid, created));
+  await processPendingUpdates(db, client, accountId, 'tasks', indexOf(uid, created));
   const data = client.calls.updated[0].data;
   assert.strictEqual(data.match(/^BEGIN:VTIMEZONE/gm)?.length, 1);
   assert.strictEqual(todoLines(data, 'DUE').length, 1);
@@ -1679,7 +1679,7 @@ test('Eine Serie ohne Uhrzeit ankert auf DUE, ohne DTSTART und ohne Zone (#2374)
 
   const accountId = reset();
   const { task, uid } = insertOwnRecurringTask(accountId, 'FREQ=WEEKLY;BYDAY=MO', { due_date: '2026-11-02' });
-  const created = buildTodoICS('tasks', task, uid);
+  const created = buildTodoICS(db, 'tasks', task, uid);
   assert.deepStrictEqual(todoLines(created, 'DTSTART'), []);
   assert.ok(!created.includes('BEGIN:VTIMEZONE'));
 
@@ -1687,7 +1687,7 @@ test('Eine Serie ohne Uhrzeit ankert auf DUE, ohne DTSTART und ohne Zone (#2374)
   const legacy = serverTodo({ uid, alarm: null, extra: ['DUE;VALUE=DATE:20261102', 'DTSTART;VALUE=DATE:20261102', 'RRULE:FREQ=WEEKLY;BYDAY=MO'] });
   db.prepare('UPDATE tasks SET outbound_dirty = 1 WHERE id = ?').run(task.id);
   const client = fakeClient();
-  await processPendingUpdates(client, accountId, 'tasks', indexOf(uid, legacy));
+  await processPendingUpdates(db, client, accountId, 'tasks', indexOf(uid, legacy));
   assert.deepStrictEqual(todoLines(client.calls.updated[0].data, 'DTSTART'), []);
 });
 
@@ -1715,7 +1715,7 @@ test('Eine UTC-Zone oder eine ungesetzte Haushaltszone bleibt eindeutig (#1967, 
   const accountId = reset();
   db.prepare("DELETE FROM sync_config WHERE key = 'household_timezone'").run();
   const { task, uid } = insertOwnRecurringTask(accountId, 'FREQ=DAILY', { due_date: '2026-11-02', due_time: '07:00' });
-  assert.deepStrictEqual(todoLines(buildTodoICS('tasks', task, uid), 'DUE'), ['DUE;TZID=Europe/Berlin:20261102T070000']);
+  assert.deepStrictEqual(todoLines(buildTodoICS(db, 'tasks', task, uid), 'DUE'), ['DUE;TZID=Europe/Berlin:20261102T070000']);
 });
 
 test('Ohne Serie bleibt DUE ein UTC-Zeitpunkt, ohne Zone im Objekt (#2374)', async () => {
@@ -1730,7 +1730,7 @@ test('Ohne Serie bleibt DUE ein UTC-Zeitpunkt, ohne Zone im Objekt (#2374)', asy
 
   const accountId = reset();
   const task = insertTask({ accountId, uid: null, due_date: '2026-11-02', due_time: '07:00' });
-  const ics = buildTodoICS('tasks', task, todoUidFor('tasks', task.id));
+  const ics = buildTodoICS(db, 'tasks', task, todoUidFor(db, 'tasks', task.id));
   assert.ok(!ics.includes('BEGIN:VTIMEZONE'));
 });
 
@@ -1740,7 +1740,7 @@ test('Ein zonierter Anker kommt unveraendert zurueck, ohne dass die Aufgabe als 
   for (const [dueDate, dueTime] of [['2026-11-02', '07:00'], ['2026-07-15', '23:30'], ['2026-10-25', '02:30']]) {
     db.prepare('DELETE FROM tasks').run();
     const { task, uid } = insertOwnRecurringTask(accountId, 'FREQ=WEEKLY', { due_date: dueDate, due_time: dueTime });
-    const [todo] = parseVTODO(buildTodoICS('tasks', task, uid));
+    const [todo] = parseVTODO(buildTodoICS(db, 'tasks', task, uid));
 
     assert.deepStrictEqual(splitDue(todo.due), { date: dueDate, time: dueTime });
     upsertTask(db, todo, accountId, task.created_by, OBJ_URL);
@@ -1766,7 +1766,7 @@ test('An einem fremden Objekt tritt der zonierte Anker an die Stelle des alten (
   db.prepare("UPDATE tasks SET is_recurring = 1, recurrence_rule = 'FREQ=WEEKLY', outbound_dirty = 1 WHERE id = ?").run(task.id);
   const foreign = serverTodo({ alarm: 'TRIGGER;RELATED=END:-PT15M', extra: ['DTSTART:20261101T060000Z', 'DUE:20261102T060000Z'] });
   const client = fakeClient();
-  await processPendingUpdates(client, accountId, 'tasks', indexOf('todo-1@test', foreign));
+  await processPendingUpdates(db, client, accountId, 'tasks', indexOf('todo-1@test', foreign));
   const data = client.calls.updated[0].data;
   assert.deepStrictEqual(todoLines(data, 'DTSTART'), ['DTSTART;TZID=Europe/Berlin:20261102T000000']);
   assert.deepStrictEqual(todoLines(data, 'DUE'), ['DUE;TZID=Europe/Berlin:20261102T070000']);
@@ -1786,7 +1786,7 @@ const OLD_ANCHOR = ['DTSTART:20261102T060000Z', 'DUE:20261102T060000Z', 'RRULE:F
 async function pushAfterEdit(accountId, task, uid, server, change = "title = 'Neu'") {
   db.prepare(`UPDATE tasks SET ${change}, outbound_dirty = 1 WHERE id = ?`).run(task.id);
   const client = fakeClient();
-  await processPendingUpdates(client, accountId, 'tasks', indexOf(uid, server));
+  await processPendingUpdates(db, client, accountId, 'tasks', indexOf(uid, server));
   return client.calls.updated[0].data;
 }
 
@@ -1968,7 +1968,7 @@ test('Der Push schickt nie COMPLETED auf den Master einer fremden Serie (#2506)'
   // Ein Weg an den Routen vorbei: die Zeile steht erledigt und wartet auf den Push.
   db.prepare("UPDATE tasks SET status = 'done', outbound_dirty = 1 WHERE id = ?").run(task.id);
   const client = fakeClient();
-  await processPendingUpdates(client, accountId, 'tasks', indexOf('todo-1@test', serverTodo({ extra: FOREIGN_SERIES })));
+  await processPendingUpdates(db, client, accountId, 'tasks', indexOf('todo-1@test', serverTodo({ extra: FOREIGN_SERIES })));
   const data = client.calls.updated[0]?.data ?? '';
   assert.deepStrictEqual(todoLines(data, 'STATUS'), ['STATUS:NEEDS-ACTION'], 'die Serie bleibt offen');
   assert.deepStrictEqual(todoLines(data, 'COMPLETED'), []);
@@ -1979,6 +1979,6 @@ test('Der Push schickt nie COMPLETED auf den Master einer fremden Serie (#2506)'
   const single = insertTask({ accountId: plain });
   db.prepare("UPDATE tasks SET status = 'done', outbound_dirty = 1 WHERE id = ?").run(single.id);
   const second = fakeClient();
-  await processPendingUpdates(second, plain, 'tasks', indexOf('todo-1@test', serverTodo()));
+  await processPendingUpdates(db, second, plain, 'tasks', indexOf('todo-1@test', serverTodo()));
   assert.deepStrictEqual(todoLines(second.calls.updated[0].data, 'STATUS'), ['STATUS:COMPLETED']);
 });
