@@ -496,8 +496,8 @@ test('Das letzte Vorkommen zaehlt nach dem Tag in der Zone des Haushalts, nicht 
     is_recurring: 1, recurrence_rule: rule, external_rrule: rule,
     external_source: 'caldav', external_uid: 'apple-master-zone@test', external_account_id: 1,
   };
-  const serverIcs = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'BEGIN:VTODO', 'UID:apple-master-zone@test',
-    'DUE;VALUE=DATE:20261104', `RRULE:${rule}`, 'SUMMARY:Giessen', 'END:VTODO', 'END:VCALENDAR'].join('\r\n');
+  const serverIcs = /** @type {any} */ (['BEGIN:VCALENDAR', 'VERSION:2.0', 'BEGIN:VTODO', 'UID:apple-master-zone@test',
+    'DUE;VALUE=DATE:20261104', `RRULE:${rule}`, 'SUMMARY:Giessen', 'END:VTODO', 'END:VCALENDAR'].join('\r\n'));
   const { icsFieldsForTask } = todoOutbound;
   assert.equal(icsFieldsForTask(task, false, 'Pacific/Kiritimati', serverIcs).STATUS, 'COMPLETED',
     'in Kiritimati ist das Abhaken das letzte Vorkommen');
