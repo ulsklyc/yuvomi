@@ -431,7 +431,7 @@ export function deleteAccount(conn, accountId, { deleteEvents = false } = {}) {
     `).run(accountId);
     // Ebenso die Notizen nie gebuchter Uploads (#1882).
     dropUploadAttemptsOf({ source: 'caldav', accountId });
-    const rows = detachAccountRows(accountId);
+    const rows = detachAccountRows(conn, accountId);
     conn.prepare('DELETE FROM caldav_accounts WHERE id = ?').run(accountId);
     // Die Frist der Farb-Heilung (#1270) haengt an keinem Fremdschluessel.
     conn.prepare('DELETE FROM sync_config WHERE key IN (?, ?)')

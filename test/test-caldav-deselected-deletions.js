@@ -797,15 +797,15 @@ test('tasks: eine Liste, die die Auswahl nicht kennt, wird nicht als verschwunde
   const { a, b, row, table } = await mirroredTodo();
   deleteTodoInYuvomi('tasks', table, row);
   db.prepare('DELETE FROM caldav_reminder_selection WHERE list_url = ?').run(a);
-  assert.equal(todoOutbound.dropDeletionsOfMissingLists(accountId, [b]), 0);
+  assert.equal(todoOutbound.dropDeletionsOfMissingLists(db, accountId, [b]), 0);
   assert.equal(todoOrders().length, 1);
   // Mit der Liste in der Auswahl und derselben Auflistung fällt er.
   db.prepare(`
     INSERT INTO caldav_reminder_selection (account_id, list_url, list_name, target_module, enabled)
     VALUES (?, ?, 'ta', 'tasks', 0)
   `).run(accountId, a.replace(/\/$/, ''));
-  assert.equal(todoOutbound.dropDeletionsOfMissingLists(accountId, [`${a}`]), 0, 'aufgelistet, also nicht verschwunden');
-  assert.equal(todoOutbound.dropDeletionsOfMissingLists(accountId, [b]), 1);
+  assert.equal(todoOutbound.dropDeletionsOfMissingLists(db, accountId, [`${a}`]), 0, 'aufgelistet, also nicht verschwunden');
+  assert.equal(todoOutbound.dropDeletionsOfMissingLists(db, accountId, [b]), 1);
 });
 
 test('tasks: eingeschaltete Liste verschwindet - sie wird abgeschaltet, ihre Aufgaben bleiben in diesem Lauf (#508)', async () => {
@@ -971,7 +971,7 @@ test('tasks: eine hier angelegte, nie gesehene Aufgabe in einer abgewählten Lis
   /** @type {any} */ (dav).putObject(b, 'stays.ics', ics('VTODO', 'stays-tb@test', 'Bleibt'));
   await remindersSync.sync();
   db.prepare('UPDATE tasks SET external_uid = ?, seen_on_server = 0 WHERE id = ?')
-    .run(todoOutbound.todoUidFor('tasks', row.id), row.id);
+    .run(todoOutbound.todoUidFor(db, 'tasks', row.id), row.id);
   selectList(a, false);
   await remindersSync.sync();
   const after = /** @type {any} */ (db.prepare('SELECT external_source FROM tasks WHERE id = ?').get(row.id));

@@ -17,13 +17,18 @@ import { MODULES, moduleDef } from './core.js';
 
 const log = createLogger('CalDAV-Todo-Outbound');
 
+/** @typedef {ReturnType<typeof import('../../db.js').get>} Connection */
+
 // --------------------------------------------------------
 // Vormerkung: Löschung
 // --------------------------------------------------------
 
-/** Gibt es das Konto noch? */
-function accountExists(accountId) {
-  return !!db.get().prepare('SELECT 1 FROM caldav_accounts WHERE id = ?').get(accountId);
+/**
+ * Gibt es das Konto noch?
+ * @param {Connection} conn
+ */
+function accountExists(conn, accountId) {
+  return !!conn.prepare('SELECT 1 FROM caldav_accounts WHERE id = ?').get(accountId);
 }
 
 /**
@@ -38,11 +43,12 @@ function accountExists(accountId) {
  * hier nichts vorzumerken: dieselbe Vorprüfung wie acceptsOutbound() bei den
  * Terminen. Der Regelfall ist ohnehin abgedeckt - caldavSync.deleteAccount
  * entkoppelt seine Zeilen (detachAccountRows), Migration v123 den Bestand.
+ * @param {Connection} conn
  */
-function isMirrored(row) {
+function isMirrored(conn, row) {
   if (!row || row.external_source !== 'caldav') return false;
   if (!row.external_uid || !row.external_account_id) return false;
-  return accountExists(row.external_account_id);
+  return accountExists(conn, row.external_account_id);
 }
 
 /**
@@ -55,12 +61,13 @@ function isMirrored(row) {
  * `trg_caldav_accounts_release_rows` (v268) tut dasselbe für jeden anderen
  * Weg, auf dem ein Konto verschwindet.
  *
+ * @param {Connection} conn
  * @returns {number} Anzahl abgelöster Zeilen
  */
-export function detachAccountRows(accountId) {
+export function detachAccountRows(conn, accountId) {
   let detached = 0;
   for (const def of Object.values(MODULES)) {
-    detached += db.get().prepare(`
+    detached += conn.prepare(`
       UPDATE ${def.table}
          SET external_account_id = NULL,${def.table === 'shopping_items' ? `
              outbound_move          = 0,
@@ -81,7 +88,7 @@ export function detachAccountRows(accountId) {
   // (#1885). Ohne Ziel bleibt die Aufgabe lokal und wird nie gesendet - wie
   // jede Zeile ohne Konto. Einkaufsposten tragen kein eigenes Ziel: sie erben
   // es von der Listenzuordnung, und die fällt per CASCADE mit dem Konto.
-  db.get().prepare(`
+  conn.prepare(`
     UPDATE tasks SET target_caldav_account_id = NULL, target_caldav_list_url = NULL
      WHERE target_caldav_account_id = ?
   `).run(accountId);
@@ -93,13 +100,14 @@ export function detachAccountRows(accountId) {
  * Server vor. Muss VOR dem lokalen DELETE mit der noch vorhandenen Zeile
  * aufgerufen werden - danach sind UID und Objekt-URL weg.
  *
+ * @param {Connection} conn
  * @returns {boolean} true, wenn ein Tombstone entstanden ist
  */
-export function queueTodoDeletion(module, row) {
+function queueTodoDeletion(conn, module, row) {
   moduleDef(module);
-  if (!isMirrored(row)) return false;
+  if (!isMirrored(conn, row)) return false;
 
-  db.get().prepare(`
+  conn.prepare(`
     INSERT INTO caldav_todo_pending_deletions (account_id, module, uid, object_url)
     VALUES (?, ?, ?, ?)
     ON CONFLICT(account_id, module, uid)
@@ -122,16 +130,17 @@ export function queueTodoDeletion(module, row) {
  *
  * Muss mit der Zeile VOR dem Umzug gerufen werden.
  *
+ * @param {Connection} conn
  * @returns {boolean} true, wenn ein Tombstone entstanden ist
  */
-export function releaseShoppingMirror(row) {
+export function releaseShoppingMirror(conn, row) {
   if (!row || row.external_source !== 'caldav') return false;
   // Ohne Konto (gedriftete Datenbank) gibt es keinen Rückweg und nichts
   // vorzumerken - entkoppelt wird trotzdem, sonst zeigte die Zeile auf der
   // neuen Liste weiter auf ein Objekt der alten.
-  const queued = queueTodoDeletion('shopping', row);
-  db.get().prepare('DELETE FROM shopping_item_tags WHERE item_id = ?').run(row.id);
-  db.get().prepare(`
+  const queued = queueTodoDeletion(conn, 'shopping', row);
+  conn.prepare('DELETE FROM shopping_item_tags WHERE item_id = ?').run(row.id);
+  conn.prepare(`
     UPDATE shopping_items
        SET external_source        = 'local',
            external_uid           = NULL,
@@ -152,9 +161,10 @@ export function releaseShoppingMirror(row) {
  * Die Server-Listen, denen diese Einkaufsliste zugeordnet ist - auch die
  * abgewählten. Abgewählt heisst "gerade nicht abgleichen", nicht "diese Liste
  * hat keinen Platz auf dem Server".
+ * @param {Connection} conn
  */
-export function shoppingMappingsOf(listId) {
-  return db.get().prepare(`
+export function shoppingMappingsOf(conn, listId) {
+  return conn.prepare(`
     SELECT account_id, list_url, enabled FROM caldav_reminder_selection
      WHERE target_module = 'shopping' AND target_list_id = ?
   `).all(listId);
@@ -178,14 +188,18 @@ export function shoppingMappingsOf(listId) {
  *     die Vormerkung im Durchgang (`carryShoppingItem`).
  *   - Die Zielliste ist nicht gespiegelt: `releaseShoppingMirror`.
  *
+ * @param {Connection} conn
+ * @param {any} row
+ * @param {number|null} targetListId
+ * @param {number|null} [movedBy]
  * @returns {'none'|'carry'|'home'|'released'}
  */
-export function moveShoppingMirror(row, targetListId, movedBy = null) {
+function moveShoppingMirror(conn, row, targetListId, movedBy = null) {
   if (!row || row.external_source !== 'caldav') return 'none';
   const from = collectionUrlOf(row.external_object_url);
-  const mappings = isMirrored(row) ? shoppingMappingsOf(targetListId) : [];
+  const mappings = isMirrored(conn, row) ? shoppingMappingsOf(conn, targetListId) : [];
   if (!mappings.length) {
-    releaseShoppingMirror(row);
+    releaseShoppingMirror(conn, row);
     return 'released';
   }
   const home = !!from && mappings.some(
@@ -194,7 +208,7 @@ export function moveShoppingMirror(row, targetListId, movedBy = null) {
   // Der Beginn zählt für die Frist eines wartenden Umzugs (#1911); ein neuer
   // Umzug beginnt sie neu. Wer verschoben hat, bekommt die Meldung, falls der
   // Umzug zurückgeht (#1912).
-  db.get().prepare(`
+  conn.prepare(`
     UPDATE shopping_items
        SET outbound_move = ?, outbound_move_attempts = 0,
            outbound_move_since = CASE WHEN ? THEN NULL ELSE datetime('now') END,
@@ -204,17 +218,21 @@ export function moveShoppingMirror(row, targetListId, movedBy = null) {
   return home ? 'home' : 'carry';
 }
 
-/** Merkt alle gespiegelten Einträge einer Auswahl vor (Mehrfachlöschungen). */
-export function queueTodoDeletions(module, rows) {
+/**
+ * Merkt alle gespiegelten Einträge einer Auswahl vor (Mehrfachlöschungen).
+ * @param {Connection} conn
+ */
+function queueTodoDeletions(conn, module, rows) {
   let queued = 0;
   for (const row of rows || []) {
-    if (queueTodoDeletion(module, row)) queued++;
+    if (queueTodoDeletion(conn, module, row)) queued++;
   }
   return queued;
 }
 
-export function pendingDeletions(accountId, module) {
-  return db.get().prepare(`
+/** @param {Connection} conn */
+export function pendingDeletions(conn, accountId, module) {
+  return conn.prepare(`
     SELECT id, uid, object_url, attempts
     FROM caldav_todo_pending_deletions
     WHERE account_id = ? AND module = ?
@@ -227,11 +245,12 @@ export function pendingDeletions(accountId, module) {
  * gelöschten Eintrag nicht wieder anlegen, solange der Server ihn noch führt.
  * Fehlt die Tabelle (gedriftete Datenbank), gilt "keine offenen Löschungen":
  * daran darf ein Inbound-Lauf nicht scheitern.
+ * @param {Connection} conn
  */
-export function pendingDeletionUids(accountId, module) {
+export function pendingDeletionUids(conn, accountId, module) {
   try {
     return new Set(
-      db.get().prepare(
+      conn.prepare(
         'SELECT uid FROM caldav_todo_pending_deletions WHERE account_id = ? AND module = ?'
       ).all(accountId, module).map((r) => r.uid)
     );
@@ -241,8 +260,9 @@ export function pendingDeletionUids(accountId, module) {
   }
 }
 
-export function dropDeletion(id) {
-  db.get().prepare('DELETE FROM caldav_todo_pending_deletions WHERE id = ?').run(id);
+/** @param {Connection} conn */
+export function dropDeletion(conn, id) {
+  conn.prepare('DELETE FROM caldav_todo_pending_deletions WHERE id = ?').run(id);
 }
 
 /**
@@ -255,11 +275,12 @@ export function dropDeletion(id) {
  *
  * Gelesen bei jedem Aufruf: gefragt wird unmittelbar vor einem DELETE, und
  * davor liegen awaits.
+ * @param {Connection} conn
  */
-export function inUnselectedList(accountId, objectUrl) {
+export function inUnselectedList(conn, accountId, objectUrl) {
   const list = collectionUrlOf(objectUrl);
   if (!list) return false;
-  const known = db.get().prepare(
+  const known = conn.prepare(
     'SELECT list_url, enabled FROM caldav_reminder_selection WHERE account_id = ?'
   ).all(accountId).filter((sel) => sameCollection(sel.list_url, list));
   return known.length > 0 && !known.some((sel) => sel.enabled === 1);
@@ -268,11 +289,12 @@ export function inUnselectedList(accountId, objectUrl) {
 /**
  * Die Löschaufträge eines Kontos, die auf eine abgewählte Liste warten
  * (#1884), über beide Module.
+ * @param {Connection} conn
  */
-export function deletionsWaitingForSelection(accountId) {
-  return db.get().prepare(
+export function deletionsWaitingForSelection(conn, accountId) {
+  return conn.prepare(
     'SELECT id, module, uid, object_url FROM caldav_todo_pending_deletions WHERE account_id = ? ORDER BY id'
-  ).all(accountId).filter((row) => row.object_url && inUnselectedList(accountId, row.object_url));
+  ).all(accountId).filter((row) => row.object_url && inUnselectedList(conn, accountId, row.object_url));
 }
 
 /**
@@ -285,22 +307,23 @@ export function deletionsWaitingForSelection(accountId) {
  * die zu keiner bekannten Liste gehört, wird nicht beurteilt. `listedUrls` ist
  * die Auflistung DIESES Laufs und vom Aufrufer als nicht leer befunden.
  *
+ * @param {Connection} conn
  * @returns {number} abgeräumte Aufträge
  */
-export function dropDeletionsOfMissingLists(accountId, listedUrls) {
+export function dropDeletionsOfMissingLists(conn, accountId, listedUrls) {
   const listed = [...(listedUrls || [])];
   if (listed.length === 0) return 0;
-  const selection = db.get().prepare(
+  const selection = conn.prepare(
     'SELECT list_url FROM caldav_reminder_selection WHERE account_id = ?'
   ).all(accountId);
   const gone = new Map();
-  for (const row of db.get().prepare(
+  for (const row of conn.prepare(
     'SELECT id, object_url FROM caldav_todo_pending_deletions WHERE account_id = ? ORDER BY id'
   ).all(accountId)) {
     const list = collectionUrlOf(row.object_url);
     if (!list || !selection.some((sel) => sameCollection(sel.list_url, list))) continue;
     if (listed.some((url) => sameCollection(url, list))) continue;
-    dropDeletion(row.id);
+    dropDeletion(conn, row.id);
     gone.set(list, (gone.get(list) || 0) + 1);
   }
   let dropped = 0;
@@ -311,8 +334,9 @@ export function dropDeletionsOfMissingLists(accountId, listedUrls) {
   return dropped;
 }
 
-export function failDeletion(id, err, { counts = true } = {}) {
-  db.get().prepare(
+/** @param {Connection} conn */
+export function failDeletion(conn, id, err, { counts = true } = {}) {
+  conn.prepare(
     'UPDATE caldav_todo_pending_deletions SET attempts = attempts + ?, last_error = ? WHERE id = ?'
   ).run(counts ? 1 : 0, String(err?.message || err).slice(0, 500), id);
 }
@@ -327,37 +351,42 @@ export function mirroredFieldsChanged(module, before, after) {
 
 /**
  * Merkt eine lokale Bearbeitung für den Push vor.
+ * @param {Connection} conn
  * @param {'tasks'|'shopping'} module
  * @param {object} before  Zeile vor der Änderung
  * @param {object} after   Zeile danach
  * @returns {boolean} true, wenn etwas aussteht
  */
-export function markTodoOutbound(module, before, after) {
+function markTodoOutbound(conn, module, before, after) {
   const def = moduleDef(module);
-  if (!isMirrored(after)) return false;
+  if (!isMirrored(conn, after)) return false;
   if (!mirroredFieldsChanged(module, before, after)) return false;
 
-  db.get().prepare(
+  conn.prepare(
     `UPDATE ${def.table} SET outbound_dirty = 1, outbound_attempts = 0 WHERE id = ?`
   ).run(after.id);
   return true;
 }
 
-export function pendingUpdates(accountId, module) {
+/** @param {Connection} conn */
+export function pendingUpdates(conn, accountId, module) {
   const def = moduleDef(module);
-  return db.get().prepare(`
+  return conn.prepare(`
     SELECT * FROM ${def.table}
     WHERE outbound_dirty = 1 AND external_source = 'caldav' AND external_account_id = ?
     ORDER BY id
   `).all(accountId);
 }
 
-/** UIDs mit ausstehendem Push - der Inbound überschreibt sie nicht. */
-export function pendingUpdateUids(accountId, module) {
+/**
+ * UIDs mit ausstehendem Push - der Inbound überschreibt sie nicht.
+ * @param {Connection} conn
+ */
+export function pendingUpdateUids(conn, accountId, module) {
   const def = moduleDef(module);
   try {
     return new Set(
-      db.get().prepare(`
+      conn.prepare(`
         SELECT external_uid FROM ${def.table}
         WHERE outbound_dirty = 1 AND external_source = 'caldav' AND external_account_id = ?
       `).all(accountId).map((r) => r.external_uid)
@@ -368,16 +397,18 @@ export function pendingUpdateUids(accountId, module) {
   }
 }
 
-export function clearOutbound(module, id) {
+/** @param {Connection} conn */
+export function clearOutbound(conn, module, id) {
   const def = moduleDef(module);
-  db.get().prepare(
+  conn.prepare(
     `UPDATE ${def.table} SET outbound_dirty = 0, outbound_attempts = 0 WHERE id = ?`
   ).run(id);
 }
 
-export function failOutbound(module, id) {
+/** @param {Connection} conn */
+export function failOutbound(conn, module, id) {
   const def = moduleDef(module);
-  db.get().prepare(
+  conn.prepare(
     `UPDATE ${def.table} SET outbound_attempts = outbound_attempts + 1 WHERE id = ?`
   ).run(id);
 }
@@ -386,11 +417,12 @@ export function failOutbound(module, id) {
  * Der Stand unmittelbar vor dem Server-Aufruf; null, wenn parallel gelöscht.
  * Aufgaben bekommen ihre Tags angehängt - sie liegen in task_tags, `SELECT *`
  * allein liefert sie also nicht, und icsFieldsForTask baut CATEGORIES daraus (#586).
+ * @param {Connection} conn
  */
-export function reloadRow(module, id) {
+export function reloadRow(conn, module, id) {
   const def = moduleDef(module);
-  const row = db.get().prepare(`SELECT * FROM ${def.table} WHERE id = ?`).get(id) ?? null;
-  if (row && module === 'tasks') row.tags = loadTags(db.get(), row.id);
+  const row = conn.prepare(`SELECT * FROM ${def.table} WHERE id = ?`).get(id) ?? null;
+  if (row && module === 'tasks') row.tags = loadTags(conn, row.id);
   return row;
 }
 
@@ -413,16 +445,17 @@ export function changedSince(module, sent, now) {
  * die erste Bearbeitung, und der nächste Abruf ersetzte die zweite durch sie.
  * Erledigt ist nur, was hinausging - dasselbe wie `settleOutbound` bei den
  * Terminen. Synchron: zwischen dem Nachladen und dem Schreiben liegt kein await.
+ * @param {Connection} conn
  */
-export function settleOutbound(module, sent) {
-  const now = reloadRow(module, sent.id);
+export function settleOutbound(conn, module, sent) {
+  const now = reloadRow(conn, module, sent.id);
   if (!now) return; // inzwischen gelöscht - der Tombstone der Route übernimmt
   if (!changedSince(module, sent, now)) {
-    clearOutbound(module, sent.id);
+    clearOutbound(conn, module, sent.id);
     return;
   }
   const def = moduleDef(module);
-  db.get().prepare(
+  conn.prepare(
     `UPDATE ${def.table} SET outbound_dirty = 1, outbound_attempts = 0 WHERE id = ?`
   ).run(sent.id);
 }
@@ -449,9 +482,10 @@ export function uidKind(module) {
  *
  * Schon gespiegelte Zeilen behalten ihre UID nach dem alten Muster
  * (`yuvomi-task-<id>@yuvomi.local`); umbenannt wird nichts.
+ * @param {Connection} conn
  */
-export function todoUidFor(module, id) {
-  return ownUid(uidKind(module), id, db.get());
+export function todoUidFor(conn, module, id) {
+  return ownUid(uidKind(module), id, conn);
 }
 
 /**
@@ -482,6 +516,7 @@ export function todoUidFor(module, id) {
  * Server wird nicht geraten, und er überschreibt hier nichts (Sichtbarkeit,
  * Zuweisung und alle Felder bleiben die lokalen).
  *
+ * @param {Connection} conn
  * @param {string} module
  * @param {string} uid          UID aus dem Serverobjekt
  * @param {number} accountId    Konto, dessen Liste gerade abgerufen wird
@@ -491,25 +526,25 @@ export function todoUidFor(module, id) {
  *        Yuvomi-Liste
  * @returns {boolean} true, wenn eine Zeile übernommen wurde
  */
-export function adoptOwnUpload(module, uid, accountId, objectUrl, { listUrl, targetListId = null } = {}) {
+export function adoptOwnUpload(conn, module, uid, accountId, objectUrl, { listUrl, targetListId = null } = {}) {
   const def = moduleDef(module);
-  const rowId = ownUploadRowId(uid, uidKind(module), db.get());
+  const rowId = ownUploadRowId(uid, uidKind(module), conn);
   if (!rowId || !objectUrl || !listUrl) return false;
   // Exakt die UID, die wir für diese Zeile erzeugen würden.
-  if (uid !== todoUidFor(module, rowId)) return false;
+  if (uid !== todoUidFor(conn, module, rowId)) return false;
   // Das Objekt liegt in der Liste, die gerade abgerufen wird - nicht an einer
   // Adresse, die der Server frei gewählt hat.
   if (!sameCollection(collectionUrlOf(objectUrl) || '', listUrl)) return false;
 
   const waitingHere = module === 'shopping'
-    ? !!targetListId && pendingShoppingCreations(targetListId, accountId).some((row) => row.id === rowId)
-    : pendingCreations(accountId, module).some(
+    ? !!targetListId && pendingShoppingCreations(conn, targetListId, accountId).some((row) => row.id === rowId)
+    : pendingCreations(conn, accountId, module).some(
       (row) => row.id === rowId && sameCollection(row.target_caldav_list_url, listUrl)
     );
   if (!waitingHere) return false;
 
   // Das Ziel einer Aufgabe fällt im selben Schreibvorgang (wie `bookTodoUpload`).
-  const adopted = db.get().prepare(`
+  const adopted = conn.prepare(`
     UPDATE ${def.table}
        SET external_source     = 'caldav',
            external_uid        = ?,
@@ -524,7 +559,7 @@ export function adoptOwnUpload(module, uid, accountId, objectUrl, { listUrl, tar
      WHERE id = ? AND external_source = 'local'
   `).run(uid, accountId, objectUrl, rowId).changes > 0;
   if (adopted) {
-    keepOwnUpload(module, uid, objectUrl);
+    keepOwnUpload(conn, module, uid, objectUrl);
     // Übernommen ist gebucht: die Notiz des Uploads fällt (#1882).
     settleUploadAttempt({ source: 'caldav', accountId, kind: uidKind(module), rowId, collectionUrl: listUrl });
     log.info(`Adopted the earlier upload of ${def.table} row ${rowId} (${uid}).`);
@@ -539,8 +574,9 @@ export function adoptOwnUpload(module, uid, accountId, objectUrl, { listUrl, tar
  * Stelle, die Yuvomi-Felder in VTODO-Properties übersetzt. Eine zweite
  * Serialisierung neben icsFieldsForTask wäre die Sorte Doppelung, die
  * auseinanderläuft, sobald ein Feld dazukommt.
+ * @param {Connection} conn
  */
-export function buildTodoICS(module, row, uid) {
+export function buildTodoICS(conn, module, row, uid) {
   const def = moduleDef(module);
   const skeleton = [
     'BEGIN:VCALENDAR',
@@ -553,7 +589,7 @@ export function buildTodoICS(module, row, uid) {
     'END:VCALENDAR',
   ].join('\r\n');
 
-  return patchICSTodo(skeleton, uid, def.icsFields(row, false, householdTimeZone(db.get())));
+  return patchICSTodo(skeleton, uid, def.icsFields(row, false, householdTimeZone(conn)));
 }
 
 /**
@@ -564,13 +600,14 @@ export function buildTodoICS(module, row, uid) {
  * Elternaufgabe - der Zusammenhang, der sie überhaupt zu Unteraufgaben macht,
  * ginge dabei verloren. VTODO kennt zwar RELATED-TO, aber der Inbound wertet es
  * nicht aus; die Rundreise würde sie also als lose Aufgaben zurückbringen.
+ * @param {Connection} conn
  */
-export function pendingCreations(accountId, module = 'tasks', id = null) {
+export function pendingCreations(conn, accountId, module = 'tasks', id = null) {
   const def = moduleDef(module);
   if (module !== 'tasks') return [];
   // Mit `id` dieselbe Frage für EINE Zeile: die Upload-Schleife stellt sie
   // frisch, wenn die Zeile an der Reihe ist (#1881) - durch dieselbe Auswahl.
-  return withoutOwnRemoval(module, accountId, db.get().prepare(`
+  return withoutOwnRemoval(conn, module, accountId, conn.prepare(`
     SELECT * FROM ${def.table}
      WHERE external_source          = 'local'
        AND target_caldav_account_id = ?
@@ -594,12 +631,13 @@ export function pendingCreations(accountId, module = 'tasks', id = null) {
  * (der Abruf verdeckt die UID kontoweit). Also erst fort, dann neu: der
  * Auftrag läuft in jedem Durchgang VOR den Uploads, im Regelfall wartet die
  * Zeile keinen Lauf. Gibt der Auftrag auf, ist sie wieder frei.
+ * @param {Connection} conn
  */
-function withoutOwnRemoval(module, accountId, rows) {
+function withoutOwnRemoval(conn, module, accountId, rows) {
   if (!rows.length) return rows;
-  const removing = pendingDeletionUids(accountId, module);
+  const removing = pendingDeletionUids(conn, accountId, module);
   if (!removing.size) return rows;
-  return rows.filter((row) => !removing.has(todoUidFor(module, row.id)));
+  return rows.filter((row) => !removing.has(todoUidFor(conn, module, row.id)));
 }
 
 /** Zwei Schreibweisen derselben Collection-URL: mit und ohne Schlussstrich. */
@@ -628,31 +666,33 @@ export function sameCollection(a, b) {
  * Folgeinstanz lokal - derselbe Ausgang, den processPendingCreations einer
  * wartenden Aufgabe mit verschwundener Liste gibt.
  *
+ * @param {Connection} conn
  * @returns {{accountId: number, listUrl: string}|null}
  */
-export function recurrenceFollowupTarget(task) {
+function recurrenceFollowupTarget(conn, task) {
   if (!task || task.parent_task_id) return null;
   let accountId = null;
   let listUrl   = null;
   if (task.external_source === 'local') {
     accountId = task.target_caldav_account_id;
     listUrl   = task.target_caldav_list_url;
-  } else if (isMirrored(task) && isOwnUidOfRow(task.external_uid, 'task', task.id)) {
+  } else if (isMirrored(conn, task) && isOwnUidOfRow(task.external_uid, 'task', task.id)) {
     accountId = task.external_account_id;
     listUrl   = collectionUrlOf(task.external_object_url);
   }
   // Die Schreibweise der Auswahltabelle zurückgeben, nicht die abgeleitete:
   // taskListsOf schlägt die Liste später genau unter diesem Schlüssel nach.
-  return selectedTaskList(accountId, listUrl);
+  return selectedTaskList(conn, accountId, listUrl);
 }
 
 /**
  * Die Liste, in der eine Zeile liegt, so wie die Auswahltabelle sie schreibt -
  * oder null, wenn sie keine eingeschaltete Aufgabenliste des Kontos ist.
+ * @param {Connection} conn
  */
-function selectedTaskList(accountId, listUrl) {
+function selectedTaskList(conn, accountId, listUrl) {
   if (!accountId || !listUrl) return null;
-  const match = db.get().prepare(`
+  const match = conn.prepare(`
     SELECT list_url FROM caldav_reminder_selection
      WHERE account_id = ? AND enabled = 1 AND target_module = 'tasks'
   `).all(accountId).map((r) => r.list_url).find((url) => sameCollection(url, listUrl));
@@ -666,9 +706,10 @@ function selectedTaskList(accountId, listUrl) {
  * UID. Bewusst ohne Blick auf `external_rrule`: hat die andere App die
  * Wiederholung inzwischen weggenommen, ist das Objekt trotzdem ihres, und
  * das Zuruecknehmen darf es nicht loeschen.
+ * @param {Connection} conn
  */
-function holdsForeignMaster(row) {
-  return isMirrored(row) && !isOwnUidOfRow(row.external_uid, 'task', row.id);
+function holdsForeignMaster(conn, row) {
+  return isMirrored(conn, row) && !isOwnUidOfRow(row.external_uid, 'task', row.id);
 }
 
 /**
@@ -692,14 +733,14 @@ function holdsForeignMaster(row) {
  * Erwartet die schon erledigte Zeile und die eben angelegte Folgeinstanz, in
  * der Transaktion des Spawns.
  *
+ * @param {Connection} conn
  * @returns {boolean} true, wenn uebergeben wurde (der Push steht dann an)
  */
-export function handOverForeignSeries(done, followupId) {
-  if (!continuesForeignSeries(done) || !isMirrored(done)) return false;
+function handOverForeignSeries(conn, done, followupId) {
+  if (!continuesForeignSeries(done) || !isMirrored(conn, done)) return false;
   if (isOwnUidOfRow(done.external_uid, 'task', done.id)) return false;
-  const target = selectedTaskList(done.external_account_id, collectionUrlOf(done.external_object_url));
-  const d = db.get();
-  d.prepare(`
+  const target = selectedTaskList(conn, done.external_account_id, collectionUrlOf(done.external_object_url));
+  conn.prepare(`
     UPDATE tasks
        SET external_source = 'local', external_uid = NULL, external_account_id = NULL,
            external_object_url = NULL, external_rrule = NULL,
@@ -707,7 +748,7 @@ export function handOverForeignSeries(done, followupId) {
            target_caldav_account_id = ?, target_caldav_list_url = ?
      WHERE id = ?
   `).run(target?.accountId ?? null, target?.listUrl ?? null, done.id);
-  d.prepare(`
+  conn.prepare(`
     UPDATE tasks
        SET external_source = 'caldav', external_uid = ?, external_account_id = ?,
            external_object_url = ?, external_rrule = ?, seen_on_server = ?,
@@ -731,19 +772,19 @@ export function handOverForeignSeries(done, followupId) {
  *
  * Muss VOR dem Loeschen der Folgeinstanz gerufen werden, die Zeile kommt ganz.
  *
+ * @param {Connection} conn
  * @returns {boolean} true, wenn zurueckgegeben wurde
  */
-export function takeBackForeignSeries(origin, followup) {
-  if (!origin || !holdsForeignMaster(followup)) return false;
-  const d = db.get();
-  if (isMirrored(origin) && isOwnUidOfRow(origin.external_uid, 'task', origin.id)) {
-    queueTodoDeletion('tasks', origin);
+function takeBackForeignSeries(conn, origin, followup) {
+  if (!origin || !holdsForeignMaster(conn, followup)) return false;
+  if (isMirrored(conn, origin) && isOwnUidOfRow(origin.external_uid, 'task', origin.id)) {
+    queueTodoDeletion(conn, 'tasks', origin);
   }
   // Die Wiederholung kommt mit, wie die Folgeinstanz sie JETZT traegt (Review
   // auf #2543): hat die andere App die Regel inzwischen weggenommen oder
   // geaendert, hat der Abruf das dort eingetragen. Behielte `origin` ihren
   // Stand vom Abhaken, schriebe ihr Push die alte Regel samt Marke zurueck.
-  d.prepare(`
+  conn.prepare(`
     UPDATE tasks
        SET external_source = 'caldav', external_uid = ?, external_account_id = ?,
            external_object_url = ?, external_rrule = ?, seen_on_server = ?,
@@ -771,28 +812,30 @@ export function takeBackForeignSeries(origin, followup) {
  * Aufgabenliste die Aufgaben mit ihr als Ziel, für eine Einkaufszuordnung die
  * lokalen Artikel der zugeordneten Liste. Die Einstellungen nennen die Zahl
  * neben einer Liste, die keine neuen Einträge annimmt.
+ * @param {Connection} conn
  */
-export function countWaitingTodoUploads(accountId, listUrl) {
-  const sel = db.get().prepare(`
+export function countWaitingTodoUploads(conn, accountId, listUrl) {
+  const sel = conn.prepare(`
     SELECT target_module, target_list_id, enabled FROM caldav_reminder_selection
      WHERE account_id = ? AND list_url = ?
   `).get(accountId, listUrl);
   if (!sel) return 0;
   if (sel.target_module === 'shopping') {
     if (!sel.enabled || !sel.target_list_id) return 0;
-    return db.get().prepare(`
+    return conn.prepare(`
       SELECT COUNT(*) AS n FROM shopping_items WHERE external_source = 'local' AND list_id = ?
     `).get(sel.target_list_id).n;
   }
-  return db.get().prepare(`
+  return conn.prepare(`
     SELECT COUNT(*) AS n FROM tasks
      WHERE external_source = 'local' AND target_caldav_account_id = ?
        AND target_caldav_list_url = ? AND parent_task_id IS NULL
   `).get(accountId, listUrl).n;
 }
 
-export function pendingShoppingCreations(listId, accountId = null) {
-  const rows = db.get().prepare(`
+/** @param {Connection} conn */
+export function pendingShoppingCreations(conn, listId, accountId = null) {
+  const rows = conn.prepare(`
     SELECT * FROM shopping_items
      WHERE external_source = 'local'
        AND list_id         = ?
@@ -801,17 +844,18 @@ export function pendingShoppingCreations(listId, accountId = null) {
   // Mit Konto: ohne die Artikel, deren eigenes Objekt dort noch entfernt
   // werden soll (`withoutOwnRemoval`). Wer nur zählt, ob überhaupt etwas
   // wartet, fragt ohne.
-  return accountId == null ? rows : withoutOwnRemoval('shopping', accountId, rows);
+  return accountId == null ? rows : withoutOwnRemoval(conn, 'shopping', accountId, rows);
 }
 
 /**
  * Konten, unter denen ein hier angelegter Einkaufsartikel auf seinen Upload
  * wartet (#831). Anders als eine Aufgabe merkt sich ein Artikel kein Ziel - die
  * offene Arbeit ist deshalb nur über die Listenzuordnung sichtbar.
+ * @param {Connection} conn
  */
-export function accountsWithPendingShoppingCreations() {
+export function accountsWithPendingShoppingCreations(conn) {
   try {
-    return db.get().prepare(`
+    return conn.prepare(`
       SELECT DISTINCT sel.account_id AS account_id
         FROM caldav_reminder_selection sel
         JOIN shopping_items i ON i.list_id = sel.target_list_id
@@ -826,10 +870,13 @@ export function accountsWithPendingShoppingCreations() {
   }
 }
 
-/** Konten mit wartenden Uploads. */
-export function accountsWithPendingCreations() {
+/**
+ * Konten mit wartenden Uploads.
+ * @param {Connection} conn
+ */
+export function accountsWithPendingCreations(conn) {
   try {
-    return db.get().prepare(`
+    return conn.prepare(`
       SELECT DISTINCT target_caldav_account_id AS account_id FROM tasks
        WHERE external_source = 'local' AND target_caldav_account_id IS NOT NULL
     `).all().map((r) => r.account_id).filter(Boolean);
@@ -846,9 +893,10 @@ export function accountsWithPendingCreations() {
  * Steht an der Zeile inzwischen ein anderes, bleibt es: der Aufrufer hat über
  * das gelesene geurteilt, nicht über das, was danach gewählt wurde. Nach einem
  * geglückten Upload räumt die Buchung selbst ab (`bookTodoUpload`).
+ * @param {Connection} conn
  */
-export function clearCreationTarget(task) {
-  db.get().prepare(`
+export function clearCreationTarget(conn, task) {
+  conn.prepare(`
     UPDATE tasks SET target_caldav_account_id = NULL, target_caldav_list_url = NULL
      WHERE id = ? AND target_caldav_account_id IS ? AND target_caldav_list_url IS ?
   `).run(task.id, task.target_caldav_account_id ?? null, task.target_caldav_list_url ?? null);
@@ -866,13 +914,14 @@ export function clearCreationTarget(task) {
  * nächste Inbound-Lauf ihn wiederfindet (dieselbe Lehre wie bei den Terminen,
  * #593).
  *
+ * @param {Connection} conn
  * @returns {Promise<'mirrored'|'deleted'|'released'|'unchanged'|null>} wie
  *   `bookTodoUpload`; null, wenn sich kein VTODO bauen ließ
  */
-export async function uploadNewTodo(client, collection, module, row, accountId) {
+export async function uploadNewTodo(conn, client, collection, module, row, accountId) {
   const def = moduleDef(module);
-  const uid = todoUidFor(module, row.id);
-  const ics = buildTodoICS(module, row, uid);
+  const uid = todoUidFor(conn, module, row.id);
+  const ics = buildTodoICS(conn, module, row, uid);
   if (!ics) return null;
 
   const objectUrl = `${String(collection.url).replace(/\/?$/, '/')}${uid}.ics`;
@@ -902,7 +951,7 @@ export async function uploadNewTodo(client, collection, module, row, accountId) 
     log.info(`${def.table} row ${row.id} is already on the server as ${uid}, adopting it.`);
   }
 
-  return bookTodoUpload(module, row, { uid, objectUrl, accountId, collectionUrl: collection.url, adopted });
+  return bookTodoUpload(conn, module, row, { uid, objectUrl, accountId, collectionUrl: collection.url, adopted });
 }
 
 /**
@@ -913,10 +962,11 @@ export async function uploadNewTodo(client, collection, module, row, accountId) 
  * Eine Aufgabe trägt ihr Ziel selbst. Ein Einkaufsartikel erbt es von der
  * Zuordnung seiner Yuvomi-Liste (`shoppingSelectionsOf`): er wartet hier,
  * solange die Liste, in der er JETZT liegt, dieser Server-Liste zugeordnet ist.
+ * @param {Connection} conn
  */
-export function waitsForUploadHere(module, now, accountId, collectionUrl) {
+export function waitsForUploadHere(conn, module, now, accountId, collectionUrl) {
   if (module === 'shopping') {
-    return shoppingSelectionsOf(accountId).some(
+    return shoppingSelectionsOf(conn, accountId).some(
       (sel) => sel.targetListId === now.list_id && sameCollection(sel.listUrl, collectionUrl)
     );
   }
@@ -958,15 +1008,16 @@ export function waitsForUploadHere(module, now, accountId, collectionUrl) {
  * bleibt sie stehen - über das Objekt wurde nichts entschieden, das tut
  * `releaseLeftoverTodoUploads` am Stand der Zeile.
  *
+ * @param {Connection} conn
  * @returns {'mirrored'|'deleted'|'released'|'unchanged'}
  */
-function bookTodoUpload(module, sent, { uid, objectUrl, accountId, collectionUrl, adopted = false }) {
+function bookTodoUpload(conn, module, sent, { uid, objectUrl, accountId, collectionUrl, adopted = false }) {
   const def = moduleDef(module);
   const booked = () => settleUploadAttempt({
     source: 'caldav', accountId, kind: uidKind(module), rowId: sent.id, collectionUrl,
   });
   const queueRemoval = () => {
-    db.get().prepare(`
+    conn.prepare(`
       INSERT INTO caldav_todo_pending_deletions (account_id, module, uid, object_url)
       VALUES (?, ?, ?, ?)
       ON CONFLICT(account_id, module, uid)
@@ -975,21 +1026,21 @@ function bookTodoUpload(module, sent, { uid, objectUrl, accountId, collectionUrl
     booked();
   };
 
-  const now = reloadRow(module, sent.id);
+  const now = reloadRow(conn, module, sent.id);
   if (!now) {
     queueRemoval();
     log.info(`${def.table} row ${sent.id} was deleted while its upload was in flight, queued the deletion of ${uid}.`);
     return 'deleted';
   }
   if (now.external_source !== 'local') return 'unchanged';
-  if (!waitsForUploadHere(module, now, accountId, collectionUrl)) {
+  if (!waitsForUploadHere(conn, module, now, accountId, collectionUrl)) {
     queueRemoval();
     log.info(`The target of ${def.table} row ${sent.id} was changed while its upload was in flight, queued the deletion of ${uid}.`);
     return 'released';
   }
   const edited = changedSince(module, sent, now);
 
-  const mirrored = db.get().prepare(`
+  const mirrored = conn.prepare(`
     UPDATE ${def.table}
        SET external_source     = 'caldav',
            external_uid        = ?,
@@ -1004,7 +1055,7 @@ function bookTodoUpload(module, sent, { uid, objectUrl, accountId, collectionUrl
      WHERE id = ? AND external_source = 'local'
   `).run(uid, accountId, objectUrl, adopted || edited ? 1 : 0, sent.id).changes > 0;
   if (!mirrored) return 'unchanged';
-  keepOwnUpload(module, uid, objectUrl);
+  keepOwnUpload(conn, module, uid, objectUrl);
   booked();
   return 'mirrored';
 }
@@ -1020,19 +1071,20 @@ function bookTodoUpload(module, sent, { uid, objectUrl, accountId, collectionUrl
  * eben, übernimmt es - und der Auftrag von A löschte es ihm sonst weg. Die UID
  * ist die dieser Installation für diese eine Zeile; ein Auftrag für sie stammt
  * immer aus einem früheren Upload derselben Zeile.
+ * @param {Connection} conn
  */
-export function keepOwnUpload(module, uid, objectUrl) {
+export function keepOwnUpload(conn, module, uid, objectUrl) {
   // Die Liste entscheidet, nicht die Schreibweise der Adresse: der Abruf nennt
   // sie, wie der Server sie schreibt (`@` als `%40`), der Auftrag trägt die
   // selbst berechnete.
   const list = collectionUrlOf(objectUrl);
   if (!list) return;
-  const waiting = db.get().prepare(
+  const waiting = conn.prepare(
     'SELECT id, object_url FROM caldav_todo_pending_deletions WHERE module = ? AND uid = ?'
   ).all(module, uid);
   for (const row of waiting) {
     const theirs = collectionUrlOf(row.object_url);
-    if (theirs && sameCollection(theirs, list)) dropDeletion(row.id);
+    if (theirs && sameCollection(theirs, list)) dropDeletion(conn, row.id);
   }
 }
 
@@ -1041,11 +1093,90 @@ export function keepOwnUpload(module, uid, objectUrl) {
  * Gegenstück zu taskListsOf: dort steht das Ziel am Eintrag, hier an der
  * Zuordnung. Bewusst ohne Netzzugriff, damit der Aufrufer erst prüfen kann, ob
  * überhaupt etwas wartet - der Listenabruf ist der teure Teil.
+ * @param {Connection} conn
  */
-export function shoppingSelectionsOf(accountId) {
-  return db.get().prepare(`
+export function shoppingSelectionsOf(conn, accountId) {
+  return conn.prepare(`
     SELECT list_url, target_list_id FROM caldav_reminder_selection
      WHERE account_id = ? AND enabled = 1 AND target_module = 'shopping'
        AND target_list_id IS NOT NULL
   `).all(accountId).map((r) => ({ listUrl: r.list_url, targetListId: r.target_list_id }));
+}
+
+// --------------------------------------------------------
+// Hüllen für die Routen (Strang 4S, Zwischenstand)
+//
+// Die Routen unter server/routes/tasks/ und server/routes/shopping/ rufen
+// diese Einstiege noch ohne Verbindung: die tasks-Routen warten auf ihren
+// eigenen Umbau, auf den shopping-Routen liegen offene PRs. Jede Hülle liest
+// die Verbindung genau einmal und reicht sie an die gleichnamige Funktion
+// oben weiter; die Fassade (caldav-todo-outbound.js) gibt sie unter dem alten
+// Namen aus. Die Funktionen mit der Verbindung zuerst bleiben bis dahin
+// unexportiert (knip: ein Export ohne Leser). Sobald die Routen db.get() an
+// der Aufrufstelle reichen, fallen die Hüllen, und die Fassade exportiert
+// wieder die Funktionen selbst.
+// --------------------------------------------------------
+
+/**
+ * Hülle von `queueTodoDeletion` für die Routen.
+ * @param {'tasks'|'shopping'} module
+ * @param {any} row
+ */
+export function queueTodoDeletionForRoutes(module, row) {
+  return queueTodoDeletion(db.get(), module, row);
+}
+
+/**
+ * Hülle von `queueTodoDeletions` für die Routen.
+ * @param {'tasks'|'shopping'} module
+ * @param {any[]} rows
+ */
+export function queueTodoDeletionsForRoutes(module, rows) {
+  return queueTodoDeletions(db.get(), module, rows);
+}
+
+/**
+ * Hülle von `moveShoppingMirror` für die Routen.
+ * @param {any} row
+ * @param {number|null} targetListId
+ * @param {number|null} [movedBy]
+ */
+export function moveShoppingMirrorForRoutes(row, targetListId, movedBy = null) {
+  return moveShoppingMirror(db.get(), row, targetListId, movedBy);
+}
+
+/**
+ * Hülle von `markTodoOutbound` für die Routen.
+ * @param {'tasks'|'shopping'} module
+ * @param {any} before
+ * @param {any} after
+ */
+export function markTodoOutboundForRoutes(module, before, after) {
+  return markTodoOutbound(db.get(), module, before, after);
+}
+
+/**
+ * Hülle von `recurrenceFollowupTarget` für die Routen.
+ * @param {any} task
+ */
+export function recurrenceFollowupTargetForRoutes(task) {
+  return recurrenceFollowupTarget(db.get(), task);
+}
+
+/**
+ * Hülle von `handOverForeignSeries` für die Routen.
+ * @param {any} done
+ * @param {number} followupId
+ */
+export function handOverForeignSeriesForRoutes(done, followupId) {
+  return handOverForeignSeries(db.get(), done, followupId);
+}
+
+/**
+ * Hülle von `takeBackForeignSeries` für die Routen.
+ * @param {any} origin
+ * @param {any} followup
+ */
+export function takeBackForeignSeriesForRoutes(origin, followup) {
+  return takeBackForeignSeries(db.get(), origin, followup);
 }

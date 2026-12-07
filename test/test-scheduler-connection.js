@@ -29,9 +29,14 @@ let reads = 0;
 // themselves (external calendars, the outbound queue), so its total says less
 // than this count, which has to be zero.
 let caldavSyncReads = 0;
-// The same for server/services/caldav-reminders-sync.js (group 8): its run
-// calls the VTODO outbound queue, which still reads its own connection.
+// The same for server/services/caldav-reminders-sync.js (group 8): since
+// group 9 its run hands its connection to the VTODO outbound queue too.
 let remindersSyncReads = 0;
+// The same for the VTODO outbound under server/services/caldav-todo-outbound/
+// (group 9): its passes call the upload notes (caldav-upload-attempts.js),
+// which still read their own connection. Only the route wrappers in queue.js
+// read it, one call each.
+let todoOutboundReads = 0;
 // A read that throws stands for a closed connection ("[DB] Not initialized",
 // before init or after the shutdown close).
 let failReads = false;
@@ -44,6 +49,7 @@ mock.module(DB_URL, {
       const caller = new Error().stack?.split('\n')[2] ?? '';
       if (/server\/services\/caldav-sync\//.test(caller)) caldavSyncReads += 1;
       if (/server\/services\/caldav-reminders-sync\.js/.test(caller)) remindersSyncReads += 1;
+      if (/server\/services\/caldav-todo-outbound(\/|\.js)/.test(caller)) todoOutboundReads += 1;
       if (failReads) throw new Error('[DB] Not initialized');
       return realDb.get();
     },
@@ -62,6 +68,7 @@ const googleCalendar = await import('../server/services/google-calendar.js');
 const calendarOutbound = await import('../server/services/calendar-outbound.js');
 const caldavSync = await import('../server/services/caldav-sync.js');
 const caldavReminders = await import('../server/services/caldav-reminders-sync.js');
+const todoOutbound = await import('../server/services/caldav-todo-outbound.js');
 const { runSerializedDb } = await import('../server/utils/sync-lock.js');
 const restoreState = await import('../server/utils/restore-state.js');
 
@@ -513,6 +520,221 @@ test('the CalDAV reminders entries ask the connection they are handed, never a h
     assert.equal(other.prepare("SELECT COUNT(*) AS n FROM tasks WHERE external_uid = 'held-other'").get().n, 1, 'the task upsert');
   } finally {
     other.close();
+  }
+});
+
+/**
+ * One CalDAV account with work for every sending pass of the VTODO outbound
+ * (strand 4S, group 9): a queued deletion, a mirrored task with a waiting
+ * change, a local task that waits for its upload, and a shopping item that
+ * moved from list A to list B and whose object follows it. The server is a
+ * small in-memory store.
+ * @param {import('node:test').TestContext} t
+ */
+function seedTodoOutbound(t, { refuseCarry = false } = {}) {
+  const base = 'https://sched-todo-out.dav.test/';
+  const tasksUrl = `${base}tasks/`;
+  const fromUrl = `${base}shop-a/`;
+  const toUrl = `${base}shop-b/`;
+  /** @param {string} uid @param {string} summary */
+  const vtodo = (uid, summary) => ['BEGIN:VCALENDAR', 'VERSION:2.0', 'BEGIN:VTODO', `UID:${uid}`,
+    'DTSTAMP:20350101T090000Z', `SUMMARY:${summary}`, 'STATUS:NEEDS-ACTION', 'END:VTODO', 'END:VCALENDAR'].join('\r\n');
+  const user = Number(db.prepare(`
+    INSERT INTO users (username, display_name, password_hash, role) VALUES ('todo-out', 'Todo', 'x', 'member')
+  `).run().lastInsertRowid);
+  const account = Number(db.prepare(`
+    INSERT INTO caldav_accounts (name, caldav_url, username, password) VALUES ('SchedTodoOut', ?, 'u', 'p')
+  `).run(base).lastInsertRowid);
+  const listA = Number(db.prepare("INSERT INTO shopping_lists (name, created_by) VALUES ('Sched A', ?)").run(user).lastInsertRowid);
+  const listB = Number(db.prepare("INSERT INTO shopping_lists (name, created_by) VALUES ('Sched B', ?)").run(user).lastInsertRowid);
+  db.prepare(`
+    INSERT INTO caldav_reminder_selection (account_id, list_url, list_name, target_module, target_list_id, enabled)
+    VALUES (?, ?, 'Tasks', 'tasks', NULL, 1), (?, ?, 'A', 'shopping', ?, 1), (?, ?, 'B', 'shopping', ?, 1)
+  `).run(account, tasksUrl, account, fromUrl, listA, account, toUrl, listB);
+  const upload = Number(db.prepare(`
+    INSERT INTO tasks (title, created_by, external_source, target_caldav_account_id, target_caldav_list_url)
+    VALUES ('Sched upload', ?, 'local', ?, ?)
+  `).run(user, account, tasksUrl).lastInsertRowid);
+  db.prepare(`
+    INSERT INTO tasks (title, created_by, external_source, external_uid, external_account_id, external_object_url, outbound_dirty)
+    VALUES ('Sched changed', ?, 'caldav', 'sched-upd', ?, ?, 1)
+  `).run(user, account, `${tasksUrl}upd.ics`);
+  db.prepare(`
+    INSERT INTO caldav_todo_pending_deletions (account_id, module, uid, object_url) VALUES (?, 'tasks', 'sched-gone', ?)
+  `).run(account, `${tasksUrl}gone.ics`);
+  const carried = Number(db.prepare(`
+    INSERT INTO shopping_items (list_id, name, external_source, external_uid, external_account_id, external_object_url,
+                                outbound_move, outbound_move_since)
+    VALUES (?, 'Sched carry', 'caldav', 'sched-carry', ?, ?, 1, datetime('now'))
+  `).run(listB, account, `${fromUrl}carry.ics`).lastInsertRowid);
+  t.after(() => {
+    db.prepare('DELETE FROM tasks WHERE created_by = ?').run(user);
+    db.prepare('DELETE FROM caldav_accounts WHERE id = ?').run(account);
+    db.prepare('DELETE FROM shopping_items WHERE list_id IN (?, ?)').run(listA, listB);
+    db.prepare('DELETE FROM shopping_lists WHERE id IN (?, ?)').run(listA, listB);
+    db.prepare('DELETE FROM users WHERE id = ?').run(user);
+  });
+  /** @type {Map<string, { data: string, etag: string }>} */
+  const store = new Map([
+    [`${tasksUrl}upd.ics`, { data: vtodo('sched-upd', 'Sched changed'), etag: '"1"' }],
+    [`${fromUrl}carry.ics`, { data: vtodo('sched-carry', 'Sched carry'), etag: '"1"' }],
+  ]);
+  const sent = { created: 0, updated: 0, deleted: 0 };
+  const client = {
+    fetchCalendars: async () => [
+      { url: tasksUrl, displayName: 'Tasks', components: ['VTODO'] },
+      { url: fromUrl, displayName: 'A', components: ['VTODO'] },
+      { url: toUrl, displayName: 'B', components: ['VTODO'] },
+    ],
+    fetchCalendarObjects: async (/** @type {any} */ { calendar, objectUrls }) => [...store]
+      .filter(([url]) => url.startsWith(calendar.url) && (!objectUrls || objectUrls.includes(url)))
+      .map(([url, obj]) => ({ url, ...obj })),
+    createCalendarObject: async (/** @type {any} */ { calendar, filename, iCalString }) => {
+      if (refuseCarry && calendar.url === toUrl) throw Object.assign(new Error('refused'), { status: 403 });
+      sent.created++;
+      store.set(`${calendar.url}${String(filename).replace(/^\.\//, '')}`, { data: iCalString, etag: '"n"' });
+      return { ok: true, status: 201 };
+    },
+    updateCalendarObject: async (/** @type {any} */ { calendarObject }) => {
+      sent.updated++;
+      store.set(calendarObject.url, { data: calendarObject.data, etag: '"u"' });
+      return { ok: true, status: 204 };
+    },
+    deleteCalendarObject: async (/** @type {any} */ { calendarObject }) => {
+      sent.deleted++;
+      store.delete(calendarObject.url);
+      return { ok: true, status: 204 };
+    },
+  };
+  /** Where each piece of work ended up. */
+  const outcome = () => ({
+    uploaded: db.prepare('SELECT external_source FROM tasks WHERE id = ?').get(upload).external_source === 'caldav',
+    changed: db.prepare("SELECT outbound_dirty FROM tasks WHERE external_uid = 'sched-upd'").get().outbound_dirty === 0,
+    queued: db.prepare('SELECT COUNT(*) AS n FROM caldav_todo_pending_deletions WHERE account_id = ?').get(account).n,
+    carriedTo: db.prepare('SELECT external_object_url FROM shopping_items WHERE id = ?').get(carried).external_object_url,
+  });
+  return { sent, outcome, toUrl, carried, createClient: async () => client };
+}
+
+test('a CalDAV reminders sync that sends reads no connection from caldav-todo-outbound/', async (t) => {
+  // The run deletes, changes, uploads and carries: every outbound pass on the
+  // connection the run was handed.
+  const { sent, outcome, toUrl, createClient } = seedTodoOutbound(t);
+  todoOutboundReads = 0;
+  remindersSyncReads = 0;
+  await caldavReminders.sync({ createClient });
+  assert.deepEqual(outcome(), { uploaded: true, changed: true, queued: 0, carriedTo: `${toUrl}carry.ics` }, JSON.stringify(sent));
+  assert.equal(todoOutboundReads, 0);
+  assert.equal(remindersSyncReads, 0);
+});
+
+test('the VTODO immediate attempt reads no connection from caldav-todo-outbound/', async (t) => {
+  const { sent, outcome, toUrl, createClient } = seedTodoOutbound(t);
+  todoOutboundReads = 0;
+  await todoOutbound.flushOutbound({ createClient });
+  assert.deepEqual(outcome(), { uploaded: true, changed: true, queued: 0, carriedTo: `${toUrl}carry.ics` }, JSON.stringify(sent));
+  assert.equal(todoOutboundReads, 0);
+});
+
+test('a refused carry counts its attempt on the connection of the attempt', async (t) => {
+  // The target refuses the item (403): the move stays and counts one attempt.
+  const { carried, createClient } = seedTodoOutbound(t, { refuseCarry: true });
+  todoOutboundReads = 0;
+  await todoOutbound.flushOutbound({ createClient });
+  assert.equal(db.prepare('SELECT outbound_move_attempts AS n FROM shopping_items WHERE id = ?').get(carried).n, 1);
+  assert.equal(todoOutboundReads, 0);
+});
+
+test('deleting a CalDAV account detaches its VTODO rows on the connection it was handed', () => {
+  const account = Number(db.prepare(`
+    INSERT INTO caldav_accounts (name, caldav_url, username, password) VALUES ('SchedGone', 'https://sched-gone.dav.test/', 'u', 'p')
+  `).run().lastInsertRowid);
+  const task = Number(db.prepare(`
+    INSERT INTO tasks (title, created_by, external_source, external_uid, external_account_id)
+    VALUES ('Sched detached', (SELECT MIN(id) FROM users), 'caldav', 'sched-detached', ?)
+  `).run(account).lastInsertRowid);
+  try {
+    caldavSyncReads = 0;
+    todoOutboundReads = 0;
+    caldavSync.deleteAccount(db, account);
+    assert.equal(db.prepare('SELECT external_account_id FROM tasks WHERE id = ?').get(task).external_account_id, null, 'the row was detached');
+    assert.equal(caldavSyncReads, 0);
+    assert.equal(todoOutboundReads, 0);
+  } finally {
+    db.prepare('DELETE FROM tasks WHERE id = ?').run(task);
+    db.prepare('DELETE FROM caldav_accounts WHERE id = ?').run(account);
+  }
+});
+
+test('the VTODO immediate attempt asks the current connection, never a held one', async () => {
+  // After a swap the next attempt asks the new connection and never the closed one.
+  const Database = /** @type {any} */ (db).constructor;
+  const first = new Database(':memory:');
+  const second = new Database(':memory:');
+  realDb.migrate(first);
+  realDb.migrate(second);
+  /** @param {any} handle */
+  const countPrepares = (handle) => {
+    const counter = { n: 0 };
+    const prepare = handle.prepare.bind(handle);
+    handle.prepare = (/** @type {string} */ sql) => { counter.n++; return prepare(sql); };
+    return counter;
+  };
+  const onFirst = countPrepares(first);
+  const onSecond = countPrepares(second);
+  try {
+    realDb._setTestDatabase(first);
+    assert.deepEqual(await todoOutbound.flushOutbound(), { deleted: 0, updated: 0, created: 0 });
+    assert.ok(onFirst.n > 0, 'the first attempt asked the first connection');
+    realDb._setTestDatabase(second);
+    first.close();
+    const before = onFirst.n;
+    assert.deepEqual(await todoOutbound.flushOutbound(), { deleted: 0, updated: 0, created: 0 });
+    assert.ok(onSecond.n > 0, 'the next attempt asked the new connection');
+    assert.equal(onFirst.n, before, 'the closed connection was not asked again');
+  } finally {
+    realDb._resetTestDatabase();
+    if (first.open) first.close();
+    second.close();
+  }
+});
+
+test('each VTODO entry of the routes reads the current connection once', () => {
+  // The routes under tasks/ and shopping/ still call these without a connection
+  // (the wrappers in queue.js): each call reads it once, at the call, so after a
+  // swap it asks the new connection - a closed one would throw.
+  const mirrored = { id: 1, external_source: 'caldav', external_uid: 'sched-x', external_account_id: 999999, external_object_url: 'https://x.test/l/x.ics' };
+  const series = { ...mirrored, external_rrule: 'FREQ=DAILY', is_recurring: 1, recurrence_rule: 'FREQ=DAILY', due_date: '2035-01-01' };
+  const calls = {
+    queueTodoDeletion: () => todoOutbound.queueTodoDeletion('tasks', mirrored),
+    queueTodoDeletions: () => todoOutbound.queueTodoDeletions('tasks', [mirrored]),
+    moveShoppingMirror: () => todoOutbound.moveShoppingMirror(mirrored, 1),
+    markTodoOutbound: () => todoOutbound.markTodoOutbound('tasks', { ...mirrored, title: 'a' }, { ...mirrored, title: 'b' }),
+    recurrenceFollowupTarget: () => todoOutbound.recurrenceFollowupTarget({ id: 1, external_source: 'local', target_caldav_account_id: 999999, target_caldav_list_url: 'https://x.test/l/' }),
+    handOverForeignSeries: () => todoOutbound.handOverForeignSeries(series, 2),
+    takeBackForeignSeries: () => todoOutbound.takeBackForeignSeries({ id: 3 }, mirrored),
+  };
+  const Database = /** @type {any} */ (db).constructor;
+  const first = new Database(':memory:');
+  const second = new Database(':memory:');
+  realDb.migrate(first);
+  realDb.migrate(second);
+  try {
+    realDb._setTestDatabase(first);
+    for (const call of Object.values(calls)) call();
+    realDb._setTestDatabase(second);
+    first.close();
+    for (const [name, call] of Object.entries(calls)) {
+      reads = 0;
+      todoOutboundReads = 0;
+      assert.doesNotThrow(call, `${name} asked the closed connection`);
+      assert.equal(reads, 1, `${name} reads the connection once`);
+      assert.equal(todoOutboundReads, 1, `${name} reads it in the wrapper`);
+    }
+  } finally {
+    realDb._resetTestDatabase();
+    if (first.open) first.close();
+    second.close();
   }
 });
 

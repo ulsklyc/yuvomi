@@ -236,7 +236,7 @@ function storedReminderLists(conn, accountId) {
     // Nimmt die Liste neue Einträge an (#1840)? null: der Server sagt es
     // nicht. Dazu, was auf den Upload hierher wartet.
     writable:       writableFromColumn(r.writable),
-    waitingUploads: todoOutbound.countWaitingTodoUploads(accountId, r.list_url),
+    waitingUploads: todoOutbound.countWaitingTodoUploads(conn, accountId, r.list_url),
   }));
 }
 
@@ -853,9 +853,11 @@ const reportedWaiting = new Map();
 /**
  * Meldet, wie viele Löschaufträge dieses Kontos auf eine abgewählte Liste
  * warten (#1884).
+ *
+ * @param {Connection} conn
  */
-function reportWaitingDeletions(account) {
-  const waiting = todoOutbound.deletionsWaitingForSelection(account.id).length;
+function reportWaitingDeletions(conn, account) {
+  const waiting = todoOutbound.deletionsWaitingForSelection(conn, account.id).length;
   const before = reportedWaiting.get(account.id) || 0;
   reportedWaiting.set(account.id, waiting);
   if (!waiting) return;
@@ -911,7 +913,7 @@ async function runSync(conn, { createClient: makeClient } = {}) {
   // Die Quelle einer Mitnahme (#1700) kann ein anderes Konto sein.
   const clientFor = async (id) => {
     const other = getAccountById(conn, id);
-    return other ? todoOutbound.createTodoClient(other, clientFactory) : null;
+    return other ? todoOutbound.createTodoClient(conn, other, clientFactory) : null;
   };
 
   /** @type {ReminderRun} */
@@ -934,9 +936,9 @@ async function runSync(conn, { createClient: makeClient } = {}) {
       // Auflistung ab: nur sie sagt, ob es die Liste noch gibt.
       // Dasselbe für einen Umzug in eine abgewählte Liste (#1700) und für einen
       // Umzug AUS einer Liste dieses Kontos (#1911): sein Warten endet hier.
-      const waitsForSelection = todoOutbound.deletionsWaitingForSelection(account.id).length > 0
-        || todoOutbound.movesWaitingForSelection(account.id) > 0
-        || todoOutbound.movesFromAccount(account.id) > 0;
+      const waitsForSelection = todoOutbound.deletionsWaitingForSelection(conn, account.id).length > 0
+        || todoOutbound.movesWaitingForSelection(conn, account.id) > 0
+        || todoOutbound.movesFromAccount(conn, account.id) > 0;
       if (enabledLists.length === 0 && !waitsForSelection) continue;
 
       if (await syncReminderAccount(conn, account, enabledLists, run)) successfulAccounts++;
@@ -969,11 +971,11 @@ async function runSync(conn, { createClient: makeClient } = {}) {
 async function syncReminderAccount(conn, account, enabledLists, run) {
   const { clientFactory, clientFor } = run;
   // Gezielte Anfragen nur an den Server dieses Kontos (`createTodoClient`).
-  const client     = await todoOutbound.createTodoClient(account, clientFactory);
+  const client     = await todoOutbound.createTodoClient(conn, account, clientFactory);
   const serverCals  = await client.fetchCalendars();
 
   if (enabledLists.length === 0) {
-    settleAccountWithoutLists(account, serverCals);
+    settleAccountWithoutLists(conn, account, serverCals);
     return false;
   }
   // Der Server nennt KEINE Collection, obwohl Listen ausgewählt sind: das
@@ -995,7 +997,7 @@ async function syncReminderAccount(conn, account, enabledLists, run) {
 
   // Ein Umzug, dessen Zielliste gar keinen Platz auf einem Server mehr hat
   // (#1700), wird zum Löschen am Server - vor dem Lesen der Aufträge.
-  todoOutbound.releaseStrandedShoppingMoves(account.id);
+  todoOutbound.releaseStrandedShoppingMoves(conn, account.id);
 
   /** @type {ReminderAccountState} */
   const acc = {
@@ -1043,8 +1045,8 @@ async function syncReminderAccount(conn, account, enabledLists, run) {
     // Liste (#2941): was während des Abrufs bearbeitet oder gelöscht
     // wurde, zählt mit. Bis zum Schreiben unten liegt kein await mehr.
     const pending = {
-      deleted: todoOutbound.pendingDeletionUids(account.id, module),
-      dirty:   todoOutbound.pendingUpdateUids(account.id, module),
+      deleted: todoOutbound.pendingDeletionUids(conn, account.id, module),
+      dirty:   todoOutbound.pendingUpdateUids(conn, account.id, module),
     };
 
     for (const obj of objects) {
@@ -1071,10 +1073,10 @@ async function syncReminderAccount(conn, account, enabledLists, run) {
     const complete = !acc.incompleteModules.has(module);
     try {
       const removed = await todoOutbound.processPendingDeletions(
-        client, account.id, module, acc.objectsByModule[module], complete, { stop }
+        conn, client, account.id, module, acc.objectsByModule[module], complete, { stop }
       );
       const pushed = await todoOutbound.processPendingUpdates(
-        client, account.id, module, acc.objectsByModule[module], { stop }
+        conn, client, account.id, module, acc.objectsByModule[module], { stop }
       );
       run.tally.pushed += pushed;
       if (removed) log.info(`${removed} pending VTODO deletion(s) applied on the server.`);
@@ -1084,13 +1086,13 @@ async function syncReminderAccount(conn, account, enabledLists, run) {
     }
   }
 
-  reportWaitingDeletions(account);
+  reportWaitingDeletions(conn, account);
 
   // Die Reste nie bestätigter Uploads entfernen (#1882). Nach dem Abruf,
   // der sie nicht importiert hat, und vor den Uploads: eine Zeile mit
   // neuem Ziel in diesem Konto geht so nicht neben ihren Rest.
   try {
-    const cleared = await todoOutbound.releaseLeftoverTodoUploads(client, account.id, { clientFor, stop });
+    const cleared = await todoOutbound.releaseLeftoverTodoUploads(conn, client, account.id, { clientFor, stop });
     if (cleared) log.info(`${cleared} leftover(s) of unconfirmed uploads removed from the server.`);
   } catch (err) {
     log.error(`Removing leftovers of unconfirmed uploads failed for account ${account.id}:`, err.message);
@@ -1109,7 +1111,7 @@ async function syncReminderAccount(conn, account, enabledLists, run) {
         .filter(([, cal]) => cal)
     );
     const created = await todoOutbound.processPendingCreations(
-      client, account.id, 'tasks', taskLists, { stop }
+      conn, client, account.id, 'tasks', taskLists, { stop }
     );
     run.tally.pushed += created;
     if (created) log.info(`${created} locally created task(s) uploaded to the server.`);
@@ -1128,6 +1130,7 @@ async function syncReminderAccount(conn, account, enabledLists, run) {
         .filter(([, cal]) => cal)
     );
     const created = await todoOutbound.processPendingShoppingCreations(
+      conn,
       client,
       account.id,
       shoppingSelections.map((s) => ({ listUrl: s.list_url, targetListId: s.target_list_id })),
@@ -1152,6 +1155,7 @@ async function syncReminderAccount(conn, account, enabledLists, run) {
       targets.map((s) => [s.list_url, serverCals.find((c) => c.url === s.list_url)]).filter(([, cal]) => cal)
     );
     const carried = await todoOutbound.processPendingShoppingMoves(
+      conn,
       client,
       account.id,
       targets.map((s) => ({ listUrl: s.list_url, targetListId: s.target_list_id })),
@@ -1173,20 +1177,21 @@ async function syncReminderAccount(conn, account, enabledLists, run) {
  * Ein Konto ohne eingeschaltete Liste, an dem ein Auftrag wartet: nur die
  * Auflistung zählt.
  *
+ * @param {Connection} conn
  * @param {ReminderAccountRow} account
  * @param {ServerList[]} serverCals
  */
-function settleAccountWithoutLists(account, serverCals) {
+function settleAccountWithoutLists(conn, account, serverCals) {
   // Eine leere Auflistung sagt auch hier nichts.
   if (serverCals.length > 0) {
-    todoOutbound.dropDeletionsOfMissingLists(account.id, serverCals.map((c) => c.url));
-    todoOutbound.returnMovesIntoMissingLists(account.id, serverCals.map((c) => c.url));
+    todoOutbound.dropDeletionsOfMissingLists(conn, account.id, serverCals.map((c) => c.url));
+    todoOutbound.returnMovesIntoMissingLists(conn, account.id, serverCals.map((c) => c.url));
   }
   // Umzüge aus den Listen dieses Kontos (#1911): auch ohne eingeschaltete
   // Liste fällt ein Umzug ohne Ziel, und ein wartender bekommt sein Ende.
-  todoOutbound.releaseStrandedShoppingMoves(account.id);
-  todoOutbound.endWaitingShoppingMoves(account.id, serverCals.map((c) => c.url));
-  reportWaitingDeletions(account);
+  todoOutbound.releaseStrandedShoppingMoves(conn, account.id);
+  todoOutbound.endWaitingShoppingMoves(conn, account.id, serverCals.map((c) => c.url));
+  reportWaitingDeletions(conn, account);
 }
 
 /**
@@ -1202,12 +1207,12 @@ function reconcileListedCollections(conn, account, serverCals) {
   rememberListWritability(conn, account.id, serverCals);
   // Löschaufträge für Listen, die der Server nicht mehr nennt, haben ihr
   // Ziel erreicht (#1884). Vor dem Lesen der Aufträge für den Abruf unten.
-  todoOutbound.dropDeletionsOfMissingLists(account.id, serverCals.map((c) => c.url));
+  todoOutbound.dropDeletionsOfMissingLists(conn, account.id, serverCals.map((c) => c.url));
   // Ein Umzug in eine Liste, die der Server nicht mehr nennt, geht zurück (#1700).
-  todoOutbound.returnMovesIntoMissingLists(account.id, serverCals.map((c) => c.url));
+  todoOutbound.returnMovesIntoMissingLists(conn, account.id, serverCals.map((c) => c.url));
   // Ein Umzug aus einer Liste, die der Server nicht mehr nennt oder die zu
   // lange abgeschaltet ist, bekommt sein Ende (#1911).
-  todoOutbound.endWaitingShoppingMoves(account.id, serverCals.map((c) => c.url));
+  todoOutbound.endWaitingShoppingMoves(conn, account.id, serverCals.map((c) => c.url));
 }
 
 /**
@@ -1239,13 +1244,13 @@ function applyInboundTodo(conn, run, acc, sel, module, pending, obj, todo) {
     // Kontos liegen. Entfernt wird es von
     // `releaseLeftoverTodoUploads`. Frisch gefragt: die Zeile kann
     // gefallen sein, während dieser Lauf noch liest.
-    const unbooked = todoOutbound.isUnbookedOwnUpload(module, todo.uid, sel.list_url);
+    const unbooked = todoOutbound.isUnbookedOwnUpload(conn, module, todo.uid, sel.list_url);
     // Der eigene Upload, dessen Antwort verloren ging: in die noch
     // lokale Zeile übernehmen statt eine zweite anzulegen; ihr
     // lokaler Stand geht mit dem Outbound dieses Laufs hinauf. Nur
     // für eine Zeile, die auf den Upload in GENAU diese Liste
     // wartet - die UID kommt vom Server und weist nichts aus.
-    const adoptOwn = () => !!obj.url && todoOutbound.adoptOwnUpload(module, todo.uid, account.id, obj.url, {
+    const adoptOwn = () => !!obj.url && todoOutbound.adoptOwnUpload(conn, module, todo.uid, account.id, obj.url, {
       listUrl: sel.list_url, targetListId: sel.target_list_id,
     });
     //
@@ -1260,7 +1265,7 @@ function applyInboundTodo(conn, run, acc, sel, module, pending, obj, todo) {
     // ist dieses Objekt das letzte, und die Zeile geht nach dem
     // Prune zu ihm zurück (`confirmCarriedCopy`).
     if (unbooked && !adoptOwn()) {
-      if (todoOutbound.leftoverHoldsCarriedItem(todo.uid, sel.list_url)) {
+      if (todoOutbound.leftoverHoldsCarriedItem(conn, todo.uid, sel.list_url)) {
         seenByModule.shopping.push(todo.uid);
       }
       return;
@@ -1409,6 +1414,7 @@ function pruneVanished(conn, { account, seenByModule, incompleteModules }, enabl
       // (#1911), für den Einkauf bleibt sie ungelesen.
       const shielded = seenByModule.shopping.length
         ? todoOutbound.uidsOfMovesFromUnfetchedLists(
+          conn,
           account.id,
           enabledLists.filter((s) => s.target_module === 'shopping').map((s) => s.list_url),
         )
