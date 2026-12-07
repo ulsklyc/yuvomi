@@ -13,7 +13,8 @@
  *
  * WAS SIE RECHNET, WIE DER BROWSER:
  * - Kurzformen werden beim DEKLARIEREN in Langformen zerlegt (margin, padding
- *   samt logischen und physischen Seiten, border, border-<seite>,
+ *   samt logischen und physischen Seiten, border, border-<seite> (auch
+ *   logisch, auch -width/-style/-color),
  *   border-color/-style/-width, outline, background, flex, flex-flow,
  *   container, grid-column, grid-row). Eine spaetere Kurzform schlaegt also
  *   eine fruehere Langform und umgekehrt. Steht in der Kurzform ein `var()`,
@@ -136,18 +137,35 @@ function longhandsOf(prop) {
   if (prop === 'border' || prop === 'outline') {
     for (const part of ['width', 'style', 'color']) {
       out[`${prop}-${part}`] = line(part);
-      if (prop === 'border') for (const side of SIDES) out[`border-${side}-${part}`] = line(part);
+      if (prop === 'border') {
+        for (const side of SIDES) {
+          out[`border-${side}-${part}`] = line(part);
+          out[`border-${LOGICAL[side]}-${part}`] = line(part);
+        }
+      }
     }
     return out;
   }
-  m = /^border-(top|right|bottom|left)$/.exec(prop);
+  // Eine Seite, physisch oder logisch (horizontal-tb, ltr): beide Namen der
+  // Langform, damit eine Frage nach `border-left-width` auch die Kante einer
+  // `border-inline-start`-Regel sieht und umgekehrt.
+  m = /^border-(top|right|bottom|left|block-start|block-end|inline-start|inline-end)(?:-(width|style|color))?$/.exec(prop);
   if (m) {
-    for (const part of ['width', 'style', 'color']) out[`border-${m[1]}-${part}`] = line(part);
+    const side = SIDES.find((s) => s === m?.[1] || LOGICAL[s] === m?.[1]) ?? 'top';
+    for (const part of m[2] ? [m[2]] : ['width', 'style', 'color']) {
+      const read = m[2] ? (/** @type {string} */ v) => v : line(part);
+      out[`border-${side}-${part}`] = read;
+      out[`border-${LOGICAL[side]}-${part}`] = read;
+    }
     return out;
   }
   m = /^border-(width|style|color)$/.exec(prop);
   if (m) {
-    for (const side of SIDES) out[`border-${side}-${m[1]}`] = (v) => /** @type {Record<string, string>} */ (fourSides(words(v)))[side];
+    for (const side of SIDES) {
+      const read = (/** @type {string} */ v) => /** @type {Record<string, string>} */ (fourSides(words(v)))[side];
+      out[`border-${side}-${m[1]}`] = read;
+      out[`border-${LOGICAL[side]}-${m[1]}`] = read;
+    }
     return out;
   }
   if (prop === 'background') {

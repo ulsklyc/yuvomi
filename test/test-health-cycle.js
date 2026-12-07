@@ -9,7 +9,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { readFileSync, readdirSync } from 'node:fs';
-import { healthSource } from './page-files.js';
 
 const {
   FLOW_LEVELS, FLOW_VALUES, flowLevel,
@@ -117,34 +116,6 @@ test('CONTRACEPTION_TYPES: HORMONAL_CONTRACEPTION_VALUES ist eine Teilmenge von 
     CONTRACEPTION_TYPES.filter((c) => c.hormonal).map((c) => c.value).sort(),
   );
   assert.deepEqual([...HORMONAL_CONTRACEPTION_VALUES].sort(), ['hormonal_iud', 'implant', 'injection', 'patch', 'pill', 'ring'].sort());
-});
-
-// Ein Zuhause fuer die geschlossenen Wertelisten: health.js baut die Auswahl
-// aus den Typen von health-cycle.js (Quelltext-Guard), der Server prueft sie
-// am Schema des gebauten OpenAPI-Dokuments (#2810) - dieselben *_VALUES, keine
-// Abschrift. Seit #2810 Gruppe 6 (c) prueft die Route sie nicht mehr selbst.
-test('Fix 6 Guard: health.js definiert die Listen nicht selbst, das Schema der Zyklus-Routen nimmt genau die *_VALUES aus health-cycle.js', async () => {
-  const healthJs = healthSource();
-
-  for (const name of ['CERVIX_MUCUS_TYPES', 'TEST_RESULT_VALUES', 'INTIMACY_TYPES', 'CONTRACEPTION_TYPES']) {
-    assert.match(healthJs, new RegExp(`import \\{[^}]*\\b${name}\\b[^}]*\\} from '/shared/health-cycle\\.js';`),
-      `health.js muss ${name} aus health-cycle.js importieren`);
-  }
-  assert.ok(!/const CERVIX_MUCUS_TYPES = Object\.freeze/.test(healthJs), 'health.js darf CERVIX_MUCUS_TYPES nicht mehr selbst definieren');
-  assert.ok(!/const INTIMACY_TYPES = Object\.freeze/.test(healthJs), 'health.js darf INTIMACY_TYPES nicht mehr selbst definieren');
-  assert.ok(!/const CONTRACEPTION_TYPES = Object\.freeze/.test(healthJs), 'health.js darf CONTRACEPTION_TYPES nicht mehr selbst definieren');
-
-  const { buildOpenApiSpec } = await import('../server/openapi.js');
-  const spec = /** @type {any} */ (buildOpenApiSpec(null, '0.0.0-test'));
-  const bodyOf = (/** @type {string} */ path, /** @type {string} */ method) => spec.paths[`/api/v1/health${path}`][method].requestBody.content['application/json'].schema.properties;
-  // "" und null heissen "nicht angegeben"; der Rest ist genau die Liste.
-  const listOf = (/** @type {{ enum: unknown[] }} */ field) => field.enum.filter((value) => value !== '' && value !== null);
-  const day = bodyOf('/cycle/logs', 'post');
-  assert.deepEqual(listOf(day.cervix_mucus), [...CERVIX_MUCUS_VALUES], 'cervix_mucus');
-  assert.deepEqual(listOf(day.lh_test), [...TEST_RESULT_VALUES], 'lh_test');
-  assert.deepEqual(listOf(day.pregnancy_test), [...TEST_RESULT_VALUES], 'pregnancy_test');
-  assert.deepEqual(listOf(day.intimacy), [...INTIMACY_VALUES], 'intimacy');
-  assert.deepEqual(listOf(bodyOf('/cycle/settings', 'put').contraception), [...CONTRACEPTION_VALUES], 'contraception');
 });
 
 test('INTENSITY_LEVELS: drei Stufen, symptomIntensityLabelKey löst sie auf', () => {
@@ -1905,84 +1876,6 @@ test('G2: der Fuss traegt genau EINEN Hinweis - den zur Fruchtbarkeit, wenn sie 
       assert.match(fuss, />health\.disclaimer</);
     }
   });
-  // Und die Statistik daneben traegt ihn nicht mehr: der Normalzweig der
-  // Ansicht nennt den Fruchtbarkeits-Hinweis nur noch ueber den Fuss.
-  const src = healthSource();
-  const shell = src.slice(src.indexOf('function renderCycleShell('), src.indexOf('function cyclePregnancyWeekText('));
-  assert.doesNotMatch(shell, /fertilityDisclaimer/);
-  assert.match(shell, /cycleFooterMarkup\(darf, prediction\)/);
-});
-
-// --------------------------------------------------------
-// Kein Seitenstreifen an einem Traeger (Re-Critique 2026-09-27, C3)
-// --------------------------------------------------------
-//
-// `.cycle-bubble` trug eine 3px-Kante in Modulfarbe an einem abgerundeten
-// Kasten - das Muster, das DESIGN.md fuer Traeger ohne freie Nutzerfarbe
-// ausschliesst und das `impeccable detect` als side-tab meldet. Die Blase
-// zeigt ihren Ton jetzt mit dem Zeichen links und der Waschung. Gehalten wird
-// die Regel fuer das ganze Stylesheet: eine einseitige Kante breiter als die
-// Haarlinie (1px-Trenner zwischen Werten bleiben erlaubt) ist ein Streifen.
-test('health.css: keine farbige Seitenkante als Zeichen an einem Traeger', async () => {
-  const { eachRule } = await import('./css-rules.js');
-  const css = readFileSync(new URL('../public/styles/health.css', import.meta.url), 'utf8');
-  const SIDE = /(?:^|;)\s*border-(?:left|right|inline-start|inline-end)(?:-width)?\s*:\s*([^;]+)/g;
-  let seen = 0;
-  for (const rule of eachRule(css)) {
-    for (const m of rule.body.matchAll(SIDE)) {
-      seen += 1;
-      const width = m[1].match(/(\d+(?:\.\d+)?)px/);
-      const hairline = width && Number(width[1]) <= 1;
-      assert.ok(hairline || /^\s*(?:0|none)\b/.test(m[1]),
-        `${rule.selector.trim()}: einseitige Kante "${m[1].trim()}" ist ein Seitenstreifen`);
-    }
-  }
-  assert.ok(seen > 0, 'der Scanner sieht keine einzige Seitenkante mehr - der Trenner in .cycle-stat__pair-item fehlt, der Guard waere blind');
-});
-
-// --------------------------------------------------------
-// Kalender und Trends nebeneinander, wo es passt (Re-Critique 2026-09-27, C7)
-// --------------------------------------------------------
-test('Zyklus: Kalender und Trends stehen als Paar, das seine eigene Breite fragt', async () => {
-  const { eachRule } = await import('./css-rules.js');
-  const { __test: healthUi } = await import('../public/pages/health/index.ts');
-  const paar = healthUi.cyclePairMarkup('<section class="cycle-cal"></section>', '<section class="cycle-trends"></section>');
-  assert.match(paar, /class="cycle-pair"[\s\S]*class="cycle-pair__cols"><section class="cycle-cal"><\/section><section class="cycle-trends">/);
-  assert.equal(healthUi.cyclePairMarkup('<section class="cycle-cal"></section>', ''), '<section class="cycle-cal"></section>',
-    'ohne Trends kein Paar - eine leere Spalte waere Platz ohne Aussage');
-
-  const src = healthSource();
-  const shell = src.slice(src.indexOf('function renderCycleShell()'), src.indexOf('function cyclePairMarkup('));
-  assert.equal((shell.match(/cyclePairMarkup\(cycleCalendarMarkup\(own, pms, darf\)/g) ?? []).length, 2,
-    'beide Zweige (Normal und Schwangerschaft) setzen das Paar');
-  assert.doesNotMatch(shell, /\$\{cycleCalendarMarkup\(own, pms, darf\)\}/, 'kein Kalender mehr ausserhalb des Paars');
-
-  const css = readFileSync(new URL('../public/styles/health.css', import.meta.url), 'utf8');
-  const rules = [...eachRule(css)];
-  const host = rules.find((r) => r.selector.trim() === '.cycle-pair');
-  assert.match(host?.body ?? '', /container:\s*cycle-pair\s*\/\s*inline-size/);
-  const cols = rules.find((r) => r.selector.trim() === '.cycle-pair__cols' && r.at.some((a) => /@container cycle-pair/.test(a)));
-  assert.ok(cols, 'die Zweispalte steht in einer Container-Regel, nicht an einer Seiten-Schwelle');
-  const at = cols.at.find((a) => /@container cycle-pair/.test(a));
-  const rem = Number(at.match(/min-width:\s*([\d.]+)rem/)?.[1]);
-  // Mindestmasse: Gitter 472px + Abstand 24px + eine Trendspalte, in der ein
-  // Diagramm mindestens 160px hoch steht (Karte und SVG nehmen 72px Innenrand,
-  // gemessen). Die erste Fassung (51rem, 3:1) stellte es bei 1440px 92px hoch.
-  const geo = healthUi.CYCLE_TREND_CHART;
-  const chartHeight = (rem * 16 - 472 - 24 - 72) * (geo.H / geo.W);
-  assert.ok(chartHeight >= 160, `Schwelle ${rem}rem: ein Trenddiagramm stuende im Paar ${chartHeight.toFixed(0)}px hoch`);
-  // Die Detailspalte ist hoechstens 968px breit (gemessen bei 1920 und 2560px) -
-  // eine hoehere Schwelle bekaeme nie ein Paar.
-  assert.ok(rem * 16 <= 968, `Schwelle ${rem}rem - die Detailspalte (hoechstens 968px) bekaeme nie ein Paar`);
-  // Die Trends zeichnen alle in dieser Flaeche - ein Diagramm im 3:1 waere im
-  // Paar wieder zu flach.
-  for (const fn of ['simpleLineChartMarkup', 'cycleLengthTrendChartMarkup', 'flowLoadTrendChartMarkup']) {
-    const body = src.slice(src.indexOf(`function ${fn}(`), src.indexOf('\nfunction ', src.indexOf(`function ${fn}(`) + 10));
-    assert.match(body, /CYCLE_TREND_CHART/, `${fn} zeichnet nicht in der Trend-Flaeche`);
-    assert.match(body, /chartRatioAttr\(geo\)/, `${fn}: das SVG nennt sein Seitenverhaeltnis nicht (panel.css haelt sonst 3:1)`);
-    assert.doesNotMatch(body, /chartScales\(\)|chartY\([^)]*max\)/, `${fn}: rechnet noch in der 3:1-Flaeche`);
-  }
-  assert.match(cols.body, /grid-template-columns:\s*var\(--cycle-pair-cal\)\s+minmax\(0,\s*1fr\)/);
 });
 
 // ---------------------------------------------------------------------------
@@ -2169,84 +2062,7 @@ test('R17 E10: "Weitere Angaben" startet offen, sobald dort ein Wert steht - und
   }
 });
 
-// Die Heute-Karte lag mobil bei y 667 (161px hoch) unter der Navigation (ab
-// y 768). Unter 640px steht sie im Markup zwischen Ring und Kennzahlen.
-test('R17: die Heute-Karte steht schmal vor den Kennzahlen, breit bleibt sie unter der Legende', () => {
-  const src = healthSource();
-  const shell = src.match(/function renderCycleShell\(\)[\s\S]*?\n\}\n/)?.[0] ?? '';
-  // Seit R21 S7 steht schmal die Legende zwischen Ring und Heute-Karte (sie
-  // erklaert den Ring), breit bleibt sie unter dem Kopfbereich.
-  const hero = shell.match(/<div class="cycle-hero">[\s\S]*?\$\{todayLeads \? '' : cycleRingLegendMarkup\(prediction\)\}\n[^\n]*\n/)?.[0] ?? '';
-  assert.match(hero, /\$\{cycleRingMarkup\(prediction\)\}[\s\S]{0,700}?\$\{todayLeads \? cycleRingLegendMarkup\(prediction\) : ''\}\s*\$\{darf && todayLeads \? cycleTodayActionsMarkup\(\) : ''\}\s*<div class="cycle-hero__side">/,
-    'schmal: Ring, Legende, Heute-Karte, Kennzahlen - in dieser Reihenfolge im Markup (Tab-Folge = Bild)');
-  assert.match(hero, /\$\{todayLeads \? '' : cycleRingLegendMarkup\(prediction\)\}\s*\$\{darf && !todayLeads \? cycleTodayActionsMarkup\(\) : ''\}/,
-    'breit: unter der Legende, wo sie stand');
-  assert.match(src, /const CYCLE_TODAY_LEADS_QUERY = '\(max-width: 639px\)'/, 'dieselbe Schwelle wie die Spaltenform des Kopfbereichs');
-  const css = readFileSync(new URL('../public/styles/health.css', import.meta.url), 'utf8');
-  assert.match(css, /@media \(max-width: 639px\) \{\s*\.cycle-hero \{ flex-direction: column; \}/, 'health.css: die Spalte beginnt an derselben Schwelle');
-  assert.match(css, /\.cycle-hero > \.cycle-today \{\s*align-self: stretch;/, 'in der Spalte nimmt die Karte die volle Breite');
-});
-
-
-/* ZWEI KNOEPFE, ZWEI AUFGABEN (Critique R21, a5). "+ Periode" und "Periode
- * gestartet" lasen sich wie dieselbe Handlung. "Periode gestartet" neben
- * "Heute" erfasst heute mit einem Tipp; der Dialog hinter dem FAB ist fuer
- * Daten - also heisst er "Periode nachtragen", als Aktion und als Titel. */
-test('Zyklus: "Periode nachtragen" steht am Verlauf und im Leerzustand, die Heute-Aktion bleibt der eine Tipp (Critique R21, R22 D12)', () => {
-  const de = JSON.parse(readFileSync(new URL('../public/locales/de.json', import.meta.url), 'utf8')).health.cycle;
-  assert.equal(de.add, 'Periode nachtragen');
-  assert.equal(de.period.add, de.add, 'Knopf und Dialogtitel sagen dasselbe');
-  assert.notEqual(de.add, de.today.startPeriod, 'und etwas anderes als die Heute-Aktion');
-  const src = healthSource();
-  // R22 D12: kein „+ Periode" im Kopf - es stand neben "Periode gestartet".
-  // Seit R24 (E9) traegt der FAB den Tag („+ Tag"), nie das Nachtragen.
-  const fab = src.slice(src.indexOf("case '/health/cycle':"), src.indexOf("case '/health/meds':"));
-  assert.match(fab, /dockLabel: t\('newLabel\.healthCycle'\)/);
-  assert.match(fab, /openDayLogModal\(todayKey\(\)\)/);
-  assert.doesNotMatch(fab, /openPeriodModal/);
-  const hist = src.slice(src.indexOf('function cycleHistoryMarkup('), src.indexOf('function cycleDiscoveryMarkup('));
-  assert.match(hist, /data-action="cycle-add-period"><i data-lucide="plus" aria-hidden="true"><\/i>\$\{esc\(t\('health\.cycle\.add'\)\)\}/, 'das Nachtragen steht am Verlauf');
-  // Seit R24 (E9) steht im leeren Bereich auch der FAB: das Nachtragen ist sekundaer.
-  assert.match(src, /action: darf \? \{ label: t\('health\.cycle\.add'\), icon: 'plus', tone: 'secondary', attrs: \{ 'data-action': 'cycle-add-period' \} \} : undefined/, 'und im leeren Bereich');
-  assert.match(src, /querySelectorAll\('\[data-action="cycle-add-period"\]'\)\.forEach\(\(btn\) =>\s*btn\.addEventListener\('click', \(\) => openPeriodModal\(null\)\)\)/);
-});
-
 // ── R21 (Critique a5, clarify + D7) ───────────────────────────────────────────
-
-/* DER ZYKLUS-DIALOG SPRICHT DIE SPRACHE DER APP. Native Checkboxen zwischen
- * Zahlenfeldern ohne Einheit, und der Hinweis "Leer lassen = automatisch"
- * stand unter "Fruchtbares Fenster anzeigen" statt unter den Feldern, die er
- * meint. Jetzt: Zahlenfeld mit "Tage" dahinter (form-composite wie der
- * Messwert), der Hinweis direkt unter Zyklus- und Periodenlaenge, An/Aus als
- * Schalterzeilen (formSwitchRowHtml) wie im Mitglieder-Dialog. */
-test('R21: der Zyklus-Dialog traegt Schalter, die Einheit Tage und den Hinweis an seinen Feldern', async () => {
-  const src = healthSource();
-  const fn = src.slice(src.indexOf('function openCycleSettingsModal('), src.indexOf("    onSave(panel) {", src.indexOf('function openCycleSettingsModal(')));
-  assert.doesNotMatch(fn, /class="cycle-toggle"/, 'keine nativen Haken-Zeilen mehr');
-  for (const id of ['cs-fertility', 'cs-perimenopause', 'cs-show-pms', 'cs-remind-log', 'cs-pregnancy']) {
-    assert.match(fn, new RegExp(`cycleSwitchRow\\(\\{[^}]*id: '${id}'`), `${id} ist eine Schalterzeile`);
-  }
-  for (const id of ['cs-cycle', 'cs-period', 'cs-luteal']) {
-    assert.match(fn, new RegExp(`daysField\\(\\{[^}]*id: '${id}'`), `${id} traegt die Einheit Tage`);
-  }
-  assert.match(src, /function daysField\([\s\S]*?formCompositeHtml\(\{[\s\S]*?unit: t\('health\.cycle\.settings\.daysUnit'\)/, 'die Einheit als Suffix des Felds');
-  const at = (needle) => fn.indexOf(needle);
-  assert.ok(at("id: 'cs-period'") < at('id="cs-auto-hint"') && at('id="cs-auto-hint"') < at("id: 'cs-luteal'"),
-    'der Hinweis steht zwischen Perioden- und Lutealphasenlaenge - unter den Feldern, die er meint');
-});
-
-/* DER ZYKLUS-TIPP IST EIN LINK (R21). Er stand als Satz mit zwei Links aus
- * einem Locale-String mit rohem HTML, und der erste fuehrte in ein
- * aufgeloestes Blatt (Kalender > Feed-Abos); der Zyklus-Feed steht seit R14 im
- * Gesundheitsblatt. Jetzt ein Link mit eigenem Text dorthin. */
-test('R21: der Zyklus-Tipp ist ein Link in den Zyklus-Feed, kein HTML aus dem Locale', () => {
-  const src = healthSource();
-  assert.doesNotMatch(src, /t\('health\.cycle\.discoveryHint'\)/, 'kein Locale-HTML mehr');
-  assert.match(src, /<a class="cycle-discovery-hint__link" href="\/settings\/modules\/health\?section=feed-cycle" data-cycle-feed-link>/);
-  const de = JSON.parse(readFileSync(new URL('../public/locales/de.json', import.meta.url), 'utf8'));
-  assert.equal(de.health.cycle.discoveryHint, undefined);
-  assert.ok(de.health.cycle.feedLink && !/</.test(de.health.cycle.feedLink));
-});
 
 /* "WER SIEHT DAS?" AN DER PERSONENWAHL (D7, a5 P2). Freigaben standen drei
  * Tipps tief in den Einstellungen, ohne Weg aus der Gesundheit. Das Menue der
@@ -2259,32 +2075,6 @@ test('R21 D7: das Menue der Personenwahl fuehrt zur Frage "Wer sieht das?"', asy
   assert.match(own, /health\.whoSees/);
   const foreign = personSwitcherMarkup(members, 2, 1, { menuId: 'm', label: 'Person' });
   assert.doesNotMatch(foreign, /data-health-who/, 'in einer fremden Ansicht nicht - die Frage gilt den eigenen Eintraegen');
-});
-
-test('R21 D7: /health/cycle?open=settings oeffnet die Zyklus-Einstellungen', () => {
-  const src = healthSource();
-  const mount = src.slice(src.indexOf('async function mountCycle('), src.indexOf('async function loadCycle('));
-  assert.match(mount, /openCycleSettingsFromQuery\(\)/);
-  assert.match(src, /function openCycleSettingsFromQuery\(\{ loc = window\.location \} = \{\}\) \{/);
-});
-
-// R21 S7 (Critique a5, D9): drei Stellen der Zyklus-Flaeche. Gemessen vorher:
-// die Legende stand mobil 486px unter dem Ring, "Tag 7" lag ab 640px 5px auf
-// der Kennzahlkarte, und der Kopf des Bereichs war ein weisser eckiger Balken.
-test('R21 S7: Legende am Ring, Luft fuer die Tagesmarke, ein Traeger fuer den Bereichskopf', async () => {
-  const { eachRule } = await import('./css-rules.js');
-  const src = healthSource();
-  assert.match(src, /\$\{cycleRingMarkup\(prediction\)\}[\s\S]{0,700}\$\{todayLeads \? cycleRingLegendMarkup\(prediction\) : ''\}/,
-    'schmal steht die Legende im Markup direkt hinter dem Ring');
-  assert.match(src, /\$\{todayLeads \? '' : cycleRingLegendMarkup\(prediction\)\}/, 'breit bleibt sie unter dem Kopfbereich');
-  const css = readFileSync(new URL('../public/styles/health.css', import.meta.url), 'utf8');
-  const rules = [...eachRule(css)];
-  const ring = rules.find((r) => r.selector.trim() === '.cycle-ring' && r.at.some((a) => /min-width:\s*640px/.test(a)));
-  assert.match(ring?.body ?? '', /margin-inline:\s*var\(--space-4\)/, 'neben den Kennzahlen hat der Ring Rand fuer die Tagesmarke');
-  // R24 (G5 P2-2) nimmt dem Bereichskopf die Karte wieder ab: er steht ohne
-  // eigene Flaeche in der Buehne (test:health-nav "R24 G5 P2-2").
-  const head = rules.find((r) => r.selector.trim() === '.health-split > .split-view__detail .split-view__detail-head');
-  assert.match(head?.body ?? '', /background-color:\s*transparent/, 'der Bereichskopf hat keine eigene Flaeche');
 });
 
 // --------------------------------------------------------
@@ -2315,5 +2105,362 @@ test('der Zykluskopf der Browser-Sonde hat die Bauart der gezeichneten Seite', a
     assert.ok(kopf, 'der Zykluskopf ist gezeichnet');
     const seite = skeleton(kopf.parentElement, CYCLE_CLASSES);
     assert.deepEqual(sonde.filter((pfad) => !seite.includes(pfad)), [], 'die Sonde baut nichts, was die Seite nicht zeichnet');
+  });
+});
+
+// ==========================================================================
+// Die gezeichnete Zyklusseite (Phase 4, Gesundheit PR 3): was vorher am
+// Quelltext von health/ und health.css gelesen wurde, misst die Suite hier an
+// der Seite, die das Harness zeichnet, an den Dialogen, die sie oeffnet, und
+// an der Kaskade (test/css-cascade.js), die health.css darauf anwendet.
+// ==========================================================================
+
+const { withHealth } = await import('./health-harness.js');
+const { parseHtml } = await import('./fake-dom.js');
+const { sheet, token, px, PHONE, DESKTOP, at } = await import('./css-cascade.js');
+const { todayKey: heuteKey, addLocalDays } = await import('../public/shared/date.js');
+const healthCss = sheet('health.css');
+
+/**
+ * Antworten fuer eine Zyklusseite mit Ring, Kennzahlen, Paar und drei
+ * Trenddiagrammen (Zykluslaenge, Blutungslast, Basaltemperatur): fuenf
+ * Perioden im 28-Tage-Takt bis vor zehn Tagen, Blutung in jeder, zwoelf Tage
+ * Temperatur ohne Anstieg (kein bestaetigter Eisprung). `settings`
+ * ueberschreibt die Einstellungen.
+ */
+function zyklusAntworten(settings = {}) {
+  const heute = heuteKey();
+  const perioden = [0, 1, 2, 3, 4].map((i) => ({ id: 50 + i, user_id: 1, start_date: addLocalDays(heute, -10 - 28 * i), end_date: addLocalDays(heute, -6 - 28 * i) }));
+  const blutung = perioden.flatMap((p, i) => [0, 1].map((d) => ({ id: 800 + i * 2 + d, user_id: 1, log_date: addLocalDays(p.start_date, d), flow: d ? 'medium' : 'light' })));
+  const temperatur = Array.from({ length: 12 }, (_, i) => ({ id: 900 + i, user_id: 1, log_date: addLocalDays(heute, -8 + i - 4), basal_temp: 36.4 + (i % 3) * 0.05, basal_temp_unit: 'c' }));
+  return {
+    '/health/cycle/periods': { data: perioden },
+    '/health/cycle/logs': { data: [...blutung, ...temperatur] },
+    '/health/cycle/settings': { data: { enabled: 1, track_fertility: 1, ...settings } },
+  };
+}
+const SCHWANGER = () => ({ pregnancy_mode: 1, pregnancy_due_date: addLocalDays(heuteKey(), 150) });
+const LEER = { '/health/cycle/periods': { data: [] }, '/health/cycle/logs': { data: [] }, '/health/cycle/settings': { data: { enabled: 1 } } };
+
+/** Klassen eines Knotens als Liste (leer ohne Klasse). */
+const klassen = (el) => (el?.getAttribute?.('class') ?? '').split(/\s+/).filter(Boolean);
+/** Die erste Klasse jedes Kindes. */
+const kinder = (el) => el.children.map((c) => klassen(c)[0]);
+/** Was openModal() zuletzt bekam, oder null. */
+const zuletzt = (opened) => opened[opened.length - 1] ?? null;
+
+/** Der Einstellungsdialog des Zyklus, wie openCycleSettingsModal() ihn an openModal() gibt. */
+function einstellungsDialog(settings = {}) {
+  const abraeumen = installMiniDom();
+  setPermissions({ admin: false, modules: { health: 'write' }, widgets: {}, capabilities: {} });
+  healthPage.setViewStateForTest('cycle', { meId: 1, personId: 1, periods: [], logs: [], settings });
+  let dialog = null;
+  const vorModal = globalThis.__openModal;
+  globalThis.__openModal = (opts) => { dialog = opts; };
+  try {
+    healthPage.openCycleSettingsModal();
+  } finally {
+    if (vorModal === undefined) delete globalThis.__openModal; else globalThis.__openModal = vorModal;
+    healthPage.setViewStateForTest('cycle', { periods: [], logs: [], settings: {} });
+    clearPermissions();
+    abraeumen();
+  }
+  assert.ok(dialog, 'Reichweite: der Einstellungsdialog oeffnet');
+  return parseHtml(typeof dialog.content === 'function' ? dialog.content() : dialog.content);
+}
+
+// Ein Zuhause fuer die geschlossenen Wertelisten: die Dialoge bieten genau die
+// Werte von health-cycle.js an, der Server prueft sie am Schema des gebauten
+// OpenAPI-Dokuments (#2810) - dieselben *_VALUES, keine Abschrift. Gemessen an
+// den Knoepfen und Optionen, die die Dialoge zeichnen.
+test('Fix 6 Guard: die Dialoge bieten genau die *_VALUES aus health-cycle.js an, das Schema der Zyklus-Routen nimmt dieselben', async () => {
+  const { mehr } = tagesDialog(null);
+  const tag = parseHtml(mehr.inner);
+  // Der erste Knopf jeder Reihe ist "keine Angabe" (Wert leer), der Rest die Liste.
+  const werte = (/** @type {string} */ attr) => {
+    const alle = tag.querySelectorAll(`[data-${attr}]`).map((b) => b.getAttribute(`data-${attr}`));
+    assert.equal(alle[0], '', `${attr}: die Reihe beginnt mit "keine Angabe"`);
+    return alle.slice(1);
+  };
+  assert.deepEqual(werte('mucus'), [...CERVIX_MUCUS_VALUES], 'Zervixschleim im Tagesdialog');
+  assert.deepEqual(werte('lh-test'), [...TEST_RESULT_VALUES], 'LH-Test im Tagesdialog');
+  assert.deepEqual(werte('pregnancy-test'), [...TEST_RESULT_VALUES], 'Schwangerschaftstest im Tagesdialog');
+  assert.deepEqual(werte('intimacy'), [...INTIMACY_VALUES], 'Intimitaet im Tagesdialog');
+  const optionen = einstellungsDialog().querySelectorAll('#cs-contraception option').map((o) => o.getAttribute('value'));
+  assert.equal(optionen[0], '', 'Verhuetung: erst "nicht angegeben"');
+  assert.deepEqual(optionen.slice(1), [...CONTRACEPTION_VALUES], 'Verhuetung im Einstellungsdialog');
+
+  const { buildOpenApiSpec } = await import('../server/openapi.js');
+  const spec = /** @type {any} */ (buildOpenApiSpec(null, '0.0.0-test'));
+  const bodyOf = (/** @type {string} */ path, /** @type {string} */ method) => spec.paths[`/api/v1/health${path}`][method].requestBody.content['application/json'].schema.properties;
+  // "" und null heissen "nicht angegeben"; der Rest ist genau die Liste.
+  const listOf = (/** @type {{ enum: unknown[] }} */ field) => field.enum.filter((value) => value !== '' && value !== null);
+  const day = bodyOf('/cycle/logs', 'post');
+  assert.deepEqual(listOf(day.cervix_mucus), [...CERVIX_MUCUS_VALUES], 'cervix_mucus');
+  assert.deepEqual(listOf(day.lh_test), [...TEST_RESULT_VALUES], 'lh_test');
+  assert.deepEqual(listOf(day.pregnancy_test), [...TEST_RESULT_VALUES], 'pregnancy_test');
+  assert.deepEqual(listOf(day.intimacy), [...INTIMACY_VALUES], 'intimacy');
+  assert.deepEqual(listOf(bodyOf('/cycle/settings', 'put').contraception), [...CONTRACEPTION_VALUES], 'contraception');
+});
+
+// G2 an der ganzen Seite: der Hinweis steht einmal, im Fuss - die Kennzahlen
+// daneben nennen ihn nicht noch einmal. Normalzweig mit Fruchtbarkeit: der
+// Fruchtbarkeits-Hinweis; Schwangerschaft: der allgemeine.
+test('G2: die gezeichnete Zyklusseite traegt genau einen Hinweis, im Fuss', async () => {
+  for (const [fall, settings, text] of [['normal', {}, 'health.cycle.fertilityDisclaimer'], ['schwanger', SCHWANGER(), 'health.disclaimer']]) {
+    await withHealth({ route: '/health/cycle', width: 1280, answers: zyklusAntworten(settings) }, ({ container }) => {
+      const hinweise = container.querySelectorAll('.health-disclaimer');
+      assert.equal(hinweise.length, 1, `${fall}: genau ein Hinweis`);
+      assert.equal(hinweise[0].textContent.trim(), text, `${fall}: der passende Hinweis`);
+      const nennungen = container.textContent.split(text).length - 1;
+      assert.equal(nennungen, 1, `${fall}: der Hinweistext steht nirgends sonst (auch nicht an den Kennzahlen)`);
+    });
+  }
+});
+
+// --------------------------------------------------------
+// Kein Seitenstreifen an einem Traeger (Re-Critique 2026-09-27, C3)
+// --------------------------------------------------------
+//
+// `.cycle-bubble` trug eine 3px-Kante in Modulfarbe an einem abgerundeten
+// Kasten - das Muster, das DESIGN.md fuer Traeger ohne freie Nutzerfarbe
+// ausschliesst und das `impeccable detect` als side-tab meldet. Die Blase
+// zeigt ihren Ton jetzt mit dem Zeichen links und der Waschung. Gemessen an
+// jedem gezeichneten Element aller Gesundheitsbereiche (Telefon und Desktop)
+// und an der Blase: eine einseitige Kante breiter als die Haarlinie (1px-Trenner
+// zwischen Werten bleiben erlaubt) ist ein Streifen.
+/** Breite einer Rahmenseite in px; ohne Linienstil 0. */
+function kante(el, seite, env) {
+  const stil = healthCss.value(el, `border-${seite}-style`, { env });
+  if (!stil || stil === 'none' || stil === 'hidden') return 0;
+  const breite = healthCss.value(el, `border-${seite}-width`, { env }) ?? 'medium';
+  return ({ thin: 1, medium: 3, thick: 5 })[breite] ?? px(breite);
+}
+test('health.css: keine farbige Seitenkante als Zeichen an einem Traeger', async () => {
+  const ROUTEN = ['/health', '/health/vitals', '/health/meds', '/health/labs', '/health/activity', '/health/prevention', '/health/nutrition', '/health/cycle'];
+  let haarlinien = 0;
+  const pruefe = (/** @type {any} */ wurzel, /** @type {any} */ env, /** @type {string} */ wo) => {
+    for (const el of [wurzel, ...wurzel.descendants()]) {
+      if (!el.getAttribute) continue;
+      const links = kante(el, 'left', env);
+      const rechts = kante(el, 'right', env);
+      if (links === rechts) continue;
+      assert.ok(Math.max(links, rechts) <= 1, `${wo}: .${klassen(el).join('.')} traegt eine einseitige Kante von ${Math.max(links, rechts)}px - ein Seitenstreifen`);
+      haarlinien += 1;
+    }
+  };
+  for (const route of ROUTEN) {
+    for (const env of [PHONE, DESKTOP]) {
+      await withHealth({ route, width: env.viewport, answers: zyklusAntworten() }, ({ container }) => pruefe(container, env, `${route} @${env.viewport}`));
+    }
+  }
+  // Die Blase steht neben dem Ring nur mit eigener Aussage; ohne Ring immer.
+  const blase = imZyklus(() => healthPage.cycleBubbleMarkup(/** @type {any} */ (FRUCHTBAR), null, true));
+  assert.match(blase, /cycle-bubble/, 'Reichweite: die Blase ist gezeichnet');
+  for (const env of [PHONE, DESKTOP]) pruefe(parseHtml(blase), env, `Blase @${env.viewport}`);
+  assert.ok(haarlinien > 0, 'der Scanner sieht keine einzige einseitige Kante mehr - der Trenner zwischen .cycle-stat__pair-item fehlt, der Test waere blind');
+});
+
+// --------------------------------------------------------
+// Kalender und Trends nebeneinander, wo es passt (Re-Critique 2026-09-27, C7)
+// --------------------------------------------------------
+test('Zyklus: Kalender und Trends stehen als Paar, das seine eigene Breite fragt', async () => {
+  assert.equal(healthPage.cyclePairMarkup('<section class="cycle-cal"></section>', ''), '<section class="cycle-cal"></section>',
+    'ohne Trends kein Paar - eine leere Spalte waere Platz ohne Aussage');
+  const geo = healthPage.CYCLE_TREND_CHART;
+  for (const [fall, settings] of [['normal', {}], ['schwanger', SCHWANGER()]]) {
+    await withHealth({ route: '/health/cycle', width: 1280, answers: zyklusAntworten(settings) }, ({ container }) => {
+      const paar = container.querySelector('.cycle-pair');
+      assert.ok(paar, `${fall}: das Paar ist gezeichnet`);
+      const cols = paar.querySelector('.cycle-pair__cols');
+      assert.deepEqual(kinder(cols), ['cycle-cal', 'cycle-trends'], `${fall}: Kalender, dann Trends in den Spalten des Paars`);
+      assert.equal(container.querySelectorAll('.cycle-cal').length, 1, `${fall}: kein Kalender ausserhalb des Paars`);
+
+      // Die Trends zeichnen alle in der Trend-Flaeche und nennen ihr
+      // Seitenverhaeltnis - panel.css haelt sonst 3:1, im Paar zu flach.
+      const svgs = cols.querySelectorAll('.cycle-trends svg');
+      assert.ok(svgs.length >= 3, `${fall}: Reichweite - Zykluslaenge, Blutungslast und Temperatur sind gezeichnet (${svgs.length})`);
+      for (const svg of svgs) {
+        assert.equal(svg.getAttribute('viewBox'), `0 0 ${geo.W} ${geo.H}`, `${fall}: das Diagramm zeichnet in der Trend-Flaeche`);
+        assert.match(svg.getAttribute('style') ?? '', new RegExp(`aspect-ratio:\\s*${geo.W}\\s*/\\s*${geo.H}`), `${fall}: das SVG nennt sein Seitenverhaeltnis`);
+      }
+
+      // Der Traeger fragt seine eigene Breite, nicht die der Seite.
+      assert.equal(healthCss.value(paar, 'container-name', { env: DESKTOP }), 'cycle-pair');
+      assert.equal(healthCss.value(paar, 'container-type', { env: DESKTOP }), 'inline-size');
+      const spalten = (/** @type {number} */ breite, viewport = 1280) => healthCss.value(cols, 'grid-template-columns', { env: { ...at(DESKTOP, { width: viewport }), containers: { 'cycle-pair': breite } } });
+      // Die Schwelle, gemessen: die kleinste Paarbreite mit zwei Spalten.
+      const zweispaltig = (/** @type {string | null} */ v) => /minmax\(0,\s*1fr\)$/.test(v ?? '');
+      let schwelle = null;
+      for (let breite = 300; breite <= 1400; breite += 1) if (zweispaltig(spalten(breite))) { schwelle = breite; break; }
+      assert.ok(schwelle, 'die Zweispalte steht in einer Container-Regel des Paars');
+      assert.ok(zweispaltig(spalten(schwelle, 390)), 'sie fragt das Paar, nicht die Seite: auch bei 390px Viewport');
+      assert.ok(!zweispaltig(spalten(schwelle - 1)), 'darunter bleibt es beim Stapel');
+      assert.equal(spalten(schwelle), `${healthCss.value(cols, '--cycle-pair-cal', { env: DESKTOP })} minmax(0, 1fr)`, 'der Kalender behaelt seine Breite, die Trends nehmen den Rest');
+      // Mindestmasse: Gitter 472px + Abstand 24px + eine Trendspalte, in der ein
+      // Diagramm mindestens 160px hoch steht (Karte und SVG nehmen 72px Innenrand,
+      // gemessen). Die erste Fassung (51rem, 3:1) stellte es bei 1440px 92px hoch.
+      const chartHeight = (schwelle - 472 - 24 - 72) * (geo.H / geo.W);
+      assert.ok(chartHeight >= 160, `Schwelle ${schwelle}px: ein Trenddiagramm stuende im Paar ${chartHeight.toFixed(0)}px hoch`);
+      // Die Detailspalte ist hoechstens 968px breit (gemessen bei 1920 und 2560px) -
+      // eine hoehere Schwelle bekaeme nie ein Paar.
+      assert.ok(schwelle <= 968, `Schwelle ${schwelle}px - die Detailspalte (hoechstens 968px) bekaeme nie ein Paar`);
+    });
+  }
+});
+
+// Die Heute-Karte lag mobil bei y 667 (161px hoch) unter der Navigation (ab
+// y 768). Unter 640px steht sie im Markup zwischen Ring und Kennzahlen; seit
+// R21 S7 steht schmal die Legende zwischen Ring und Heute-Karte (sie erklaert
+// den Ring), breit bleiben beide unter dem Kopfbereich. Gemessen an der
+// gezeichneten Reihenfolge (Tab-Folge = Bild) beiderseits der Schwelle, die
+// auch die Spaltenform des Kopfbereichs in health.css traegt.
+test('R17: die Heute-Karte steht schmal vor den Kennzahlen, breit bleibt sie unter der Legende', async () => {
+  for (const breite of [390, 639]) {
+    await withHealth({ route: '/health/cycle', width: breite, answers: zyklusAntworten() }, ({ container }) => {
+      const hero = container.querySelector('.cycle-hero');
+      assert.deepEqual(kinder(hero), ['cycle-ring', 'cycle-legend', 'cycle-today', 'cycle-hero__side'], `${breite}px: Ring, Legende, Heute-Karte, Kennzahlen`);
+      assert.equal(container.querySelectorAll('.cycle-ring__legend').length, 1, `${breite}px: die Legende steht nur am Ring, nicht noch einmal darunter`);
+      assert.equal(container.querySelectorAll('.cycle-today').length, 1, `${breite}px: die Heute-Karte steht einmal`);
+      const env = at(PHONE, { width: breite });
+      assert.equal(healthCss.value(hero, 'flex-direction', { env }), 'column', `${breite}px: der Kopfbereich steht als Spalte`);
+      assert.equal(healthCss.value(hero.querySelector(':scope > .cycle-today') ?? hero.children[2], 'align-self', { env }), 'stretch', `${breite}px: in der Spalte nimmt die Karte die volle Breite`);
+    });
+  }
+  for (const breite of [640, 1280]) {
+    await withHealth({ route: '/health/cycle', width: breite, answers: zyklusAntworten() }, ({ container }) => {
+      const hero = container.querySelector('.cycle-hero');
+      assert.deepEqual(kinder(hero), ['cycle-ring', 'cycle-hero__side'], `${breite}px: im Kopfbereich nur Ring und Kennzahlen`);
+      assert.deepEqual([hero.nextElementSibling, hero.nextElementSibling?.nextElementSibling].map((e) => klassen(e)[0]), ['cycle-legend', 'cycle-today'],
+        `${breite}px: darunter die Legende, dann die Heute-Karte`);
+      assert.equal(container.querySelectorAll('.cycle-ring__legend').length, 1, `${breite}px: die Legende steht einmal`);
+      const env = at(DESKTOP, { width: breite });
+      assert.notEqual(healthCss.value(hero, 'flex-direction', { env }), 'column', `${breite}px: der Kopfbereich steht als Zeile`);
+      // R21 S7: "Tag 7" lag ab 640px 5px auf der Kennzahlkarte - neben den
+      // Kennzahlen hat der Ring Rand fuer die Tagesmarke.
+      const ring = hero.children[0];
+      for (const seite of ['left', 'right']) {
+        assert.equal(healthCss.value(ring, `margin-${seite}`, { env }), token('--space-4'), `${breite}px: margin-${seite} des Rings`);
+      }
+    });
+  }
+});
+
+// R21 S7 / R24 (G5 P2-2): der Kopf des Bereichs war ein weisser eckiger
+// Balken; er steht ohne eigene Flaeche in der Buehne (test:health-nav "R24 G5 P2-2").
+test('R21 S7: der Bereichskopf des Zyklus hat keine eigene Flaeche', async () => {
+  await withHealth({ route: '/health/cycle', width: 1280, answers: zyklusAntworten() }, ({ doc }) => {
+    const kopf = doc.querySelector('.health-split > .split-view__detail .split-view__detail-head');
+    assert.ok(kopf, 'Reichweite: der Bereichskopf ist gezeichnet');
+    // Die Regel gilt, sobald die Modulflaeche zweispaltig steht (@container module-surface).
+    assert.equal(healthCss.value(kopf, 'background-color', { env: { ...DESKTOP, containers: { 'module-surface': 1280 } } }), 'transparent');
+  });
+});
+
+/* ZWEI KNOEPFE, ZWEI AUFGABEN (Critique R21, a5). "+ Periode" und "Periode
+ * gestartet" lasen sich wie dieselbe Handlung. "Periode gestartet" neben
+ * "Heute" erfasst heute mit einem Tipp; der Dialog hinter dem FAB ist fuer
+ * Daten - also heisst er "Periode nachtragen", als Aktion und als Titel. */
+test('Zyklus: "Periode nachtragen" steht am Verlauf und im Leerzustand, die Heute-Aktion bleibt der eine Tipp (Critique R21, R22 D12)', async () => {
+  const deCycle = JSON.parse(readFileSync(new URL('../public/locales/de.json', import.meta.url), 'utf8')).health.cycle;
+  assert.equal(deCycle.add, 'Periode nachtragen');
+  assert.equal(deCycle.period.add, deCycle.add, 'Knopf und Dialogtitel sagen dasselbe');
+  assert.notEqual(deCycle.add, deCycle.today.startPeriod, 'und etwas anderes als die Heute-Aktion');
+  for (const [fall, answers, wo, ton] of [['Verlauf', zyklusAntworten(), '.cycle-history', 'btn--ghost'], ['Leerzustand', LEER, '.empty-state', 'btn--secondary']]) {
+    await withHealth({ route: '/health/cycle', width: 1280, answers }, async ({ container, doc, opened }) => {
+      // R22 D12: kein „+ Periode" im Kopf - es stand neben "Periode gestartet".
+      // Seit R24 (E9) traegt der FAB den Tag („+ Tag"), nie das Nachtragen.
+      const fab = doc.querySelector('#health-fab');
+      assert.equal(fab?.getAttribute('data-dock-label'), 'newLabel.healthCycle', `${fall}: der FAB heisst "+ Tag"`);
+      fab.click();
+      await new Promise((r) => setTimeout(r, 0));
+      assert.ok(zuletzt(opened)?.title.startsWith('health.cycle.dayLog.title'), `${fall}: der FAB oeffnet den Tag, nicht das Nachtragen (${zuletzt(opened)?.title})`);
+
+      const knoepfe = container.querySelectorAll('[data-action="cycle-add-period"]');
+      assert.equal(knoepfe.length, 1, `${fall}: das Nachtragen steht genau einmal`);
+      const knopf = knoepfe[0];
+      assert.ok(knopf.closest(wo), `${fall}: es steht in ${wo}`);
+      assert.ok(klassen(knopf).includes(ton), `${fall}: als ${ton} - nie zwei Primaere in einer Ansicht`);
+      assert.equal(knopf.textContent.trim(), 'health.cycle.add');
+      assert.ok(knopf.querySelector('[data-lucide="plus"]'), `${fall}: mit dem Plus`);
+      knopf.click();
+      await new Promise((r) => setTimeout(r, 0));
+      assert.equal(zuletzt(opened)?.title, 'health.cycle.period.add', `${fall}: der Knopf oeffnet das Nachtragen`);
+    });
+  }
+  await withHealth({ route: '/health/cycle', width: 1280, access: 'read', answers: LEER }, ({ container }) => {
+    assert.equal(container.querySelectorAll('[data-action="cycle-add-period"]').length, 0, 'ohne Schreibrecht kein Nachtragen im Leerzustand');
+  });
+});
+
+/* DER ZYKLUS-DIALOG SPRICHT DIE SPRACHE DER APP. Native Checkboxen zwischen
+ * Zahlenfeldern ohne Einheit, und der Hinweis "Leer lassen = automatisch"
+ * stand unter "Fruchtbares Fenster anzeigen" statt unter den Feldern, die er
+ * meint. Jetzt: Zahlenfeld mit "Tage" dahinter (form-composite wie der
+ * Messwert), der Hinweis direkt unter Zyklus- und Periodenlaenge, An/Aus als
+ * Schalterzeilen (formSwitchRowHtml) wie im Mitglieder-Dialog. */
+test('R21: der Zyklus-Dialog traegt Schalter, die Einheit Tage und den Hinweis an seinen Feldern', async () => {
+  const { formSwitchRowHtml } = await import('../public/settings/components.js');
+  // Die Bauart der Schalterzeile, aus ihrem Bauer gelesen statt abgeschrieben.
+  const schalter = parseHtml(formSwitchRowHtml({ label: 'L', attrs: { id: 'probe' } })).querySelector('#probe');
+  const bauart = (/** @type {any} */ el) => { const pfad = []; for (let n = el; n && n.getAttribute; n = n.parentElement) pfad.push(`${n.tagName}.${klassen(n).join('.')}|${n.getAttribute('type') ?? ''}|${n.getAttribute('role') ?? ''}`); return pfad; };
+  const muster = bauart(schalter).slice(0, -1);
+  const dialog = einstellungsDialog();
+  assert.equal(dialog.querySelectorAll('.cycle-toggle').length, 0, 'keine nativen Haken-Zeilen mehr');
+  for (const id of ['cs-fertility', 'cs-perimenopause', 'cs-show-pms', 'cs-remind-log', 'cs-pregnancy']) {
+    const feld = dialog.querySelector(`#${id}`);
+    assert.ok(feld, `${id} ist gezeichnet`);
+    assert.deepEqual(bauart(feld).slice(0, muster.length), muster, `${id} ist eine Schalterzeile`);
+  }
+  for (const id of ['cs-cycle', 'cs-period', 'cs-luteal']) {
+    const feld = dialog.querySelector(`#${id}`);
+    assert.equal(feld?.getAttribute('type'), 'number', `${id} ist ein Zahlenfeld`);
+    const einheit = feld.parentElement?.querySelector('.form-composite__unit');
+    assert.ok(klassen(feld.parentElement).includes('form-composite'), `${id} steht in der Feldgruppe mit Einheit`);
+    assert.equal(einheit?.textContent.trim(), 'health.cycle.settings.daysUnit', `${id} traegt die Einheit Tage`);
+    assert.ok((feld.getAttribute('aria-describedby') ?? '').split(/\s+/).includes(einheit.getAttribute('id')), `${id}: die Einheit beschreibt das Feld`);
+  }
+  const folge = [dialog, ...dialog.descendants()];
+  const stelle = (/** @type {string} */ id) => folge.findIndex((n) => n.getAttribute?.('id') === id);
+  assert.ok(stelle('cs-auto-hint') > 0, 'Reichweite: der Hinweis ist gezeichnet');
+  assert.ok(stelle('cs-period') < stelle('cs-auto-hint') && stelle('cs-auto-hint') < stelle('cs-luteal'),
+    'der Hinweis steht zwischen Perioden- und Lutealphasenlaenge - unter den Feldern, die er meint');
+});
+
+/* DER ZYKLUS-TIPP IST EIN LINK (R21). Er stand als Satz mit zwei Links aus
+ * einem Locale-String mit rohem HTML, und der erste fuehrte in ein
+ * aufgeloestes Blatt (Kalender > Feed-Abos); der Zyklus-Feed steht seit R14 im
+ * Gesundheitsblatt. Jetzt ein Link mit eigenem Text dorthin. */
+test('R21: der Zyklus-Tipp ist ein Link in den Zyklus-Feed, kein HTML aus dem Locale', async () => {
+  await withHealth({ route: '/health/cycle', width: 1280, answers: zyklusAntworten() }, ({ container }) => {
+    const links = container.querySelectorAll('a[data-cycle-feed-link]');
+    assert.equal(links.length, 1, 'der Tipp ist genau ein Link');
+    assert.equal(links[0].getAttribute('href'), '/settings/modules/health?section=feed-cycle');
+    assert.ok(klassen(links[0]).includes('cycle-discovery-hint__link'));
+    assert.equal(links[0].textContent.trim(), 'health.cycle.feedLink', 'mit eigenem Text');
+    assert.ok(!container.textContent.includes('health.cycle.discoveryHint'), 'kein Locale-HTML mehr');
+  });
+  const deLocale = JSON.parse(readFileSync(new URL('../public/locales/de.json', import.meta.url), 'utf8'));
+  assert.equal(deLocale.health.cycle.discoveryHint, undefined);
+  assert.ok(deLocale.health.cycle.feedLink && !/</.test(deLocale.health.cycle.feedLink));
+});
+
+// R21 D7: `?open=settings` oeffnet die Einstellungen - der Weg aus dem
+// Gesundheitsblatt der Einstellungen. Der Parameter verlaesst die Adresse vor
+// dem Dialog, ohne eigenen Eintrag; nur in der eigenen, beschreibbaren Ansicht.
+test('R21 D7: /health/cycle?open=settings oeffnet die Zyklus-Einstellungen', async () => {
+  const einstellungen = (/** @type {any[]} */ opened) => opened.filter((o) => o.title === 'health.cycle.settings.title').length;
+  for (const [route, pfad] of [['/health/cycle?open=settings', '/health/cycle'], ['/health/cycle?x=1&open=settings', '/health/cycle?x=1']]) {
+    await withHealth({ route, width: 1280, answers: zyklusAntworten() }, ({ opened, stage }) => {
+      assert.equal(einstellungen(opened), 1, `${route}: der Dialog ist offen`);
+      assert.equal(stage.window.history.state?.path, pfad, `${route}: der Parameter hat die Adresse verlassen`);
+    });
+  }
+  await withHealth({ route: '/health/cycle', width: 1280, answers: zyklusAntworten() }, ({ opened }) => {
+    assert.equal(einstellungen(opened), 0, 'ohne Parameter kein Dialog');
+  });
+  await withHealth({ route: '/health/cycle?open=settings', width: 1280, access: 'read', answers: zyklusAntworten() }, ({ opened, stage }) => {
+    assert.equal(einstellungen(opened), 0, 'ohne Schreibrecht kein Dialog');
+    assert.equal(stage.window.history.state?.path, '/health/cycle', 'der Parameter geht trotzdem');
   });
 });
