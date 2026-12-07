@@ -443,9 +443,12 @@ test('R14 P3: die gezeichnete Ziel-Leiste traegt die Kapsel, die Wahl ist ein Ra
 
 // Der Ring an der gezeichneten Seite, durch die Kaskade des Fastenblatts.
 test('the fasting ring is a real stroke with round ends whose trace moves by transition', async () => {
-  const { DESKTOP } = await import('./css-cascade.js');
+  const { DESKTOP, stylesheet } = await import('./css-cascade.js');
+  const { readFileSync } = await import('node:fs');
   const css = sheet('fasting-controls.css');
-  await withHealth(fastenSeite(), ({ container }) => {
+  const blatt = (name) => readFileSync(new URL(`../public/styles/${name}`, import.meta.url), 'utf8');
+  const mitReset = stylesheet('../public/styles/health.css', `${blatt('reset.css')}\n${blatt('health.css')}`);
+  await withHealth(fastenSeite(), async ({ container }) => {
     const spur = fastenWurzel(container).querySelector('.fasting-dial__svg circle.fasting-dial__trace');
     assert.ok(spur, 'Reichweite: die Spur des Rings ist gezeichnet');
     const ruhig = { env: { ...DESKTOP, media: { ...DESKTOP.media, 'prefers-reduced-motion': 'reduce' } } };
@@ -454,9 +457,17 @@ test('the fasting ring is a real stroke with round ends whose trace moves by tra
     const dauer = /^stroke-dasharray\s+(\d+)ms\s+\S/.exec(css.value(spur, 'transition', { env: DESKTOP }) ?? '');
     assert.ok(dauer && Number(dauer[1]) > 0, 'the trace moves by transition, on the token scale');
     assert.equal(css.value(spur, 'transition', ruhig), 'none', 'reduced motion: the trace jumps');
+    // `hidden` muss gegen die display-Regeln der Traeger gewinnen, sonst bleibt
+    // der Ruhezustand bei Nullen stehen, obwohl das Attribut gesetzt ist.
+    // Seit R21 S9a die EINE globale [hidden]-Regel (reset.css, D13), gerechnet
+    // mit dem Blatt, das den Uhrteilen ihr display gibt.
+    const tage = fastenWurzel(container).querySelector('[data-fasting-days]');
+    assert.ok(tage, 'Reichweite: die Tageszahl der Uhr steht');
+    // Die Kaskade merkt sich den Wert je Element: zwei Elemente, nicht eins umgeschaltet.
+    tage.setAttribute('hidden', '');
+    assert.equal(mitReset.value(tage, 'display', { env: DESKTOP }), 'none', '[hidden] hides the clock parts');
+    const { parseHtml } = await import('./fake-dom.js');
+    const sichtbar = parseHtml('<div><span class="fasting-dial__days"></span></div>').children[0].children[0];
+    assert.equal(mitReset.value(sichtbar, 'display', { env: DESKTOP }), 'block', 'sichtbar traegt sie ihr display');
   });
-  // `hidden` muss gegen die display-Regeln der Traeger gewinnen, sonst bleibt
-  // der Ruhezustand bei Nullen stehen, obwohl das Attribut gesetzt ist.
-  // Seit R21 S9a die EINE globale [hidden]-Regel (reset.css, D13).
-  assert.ok((await import('./css-rules.js')).globalHiddenRule(), '[hidden] hides the clock parts');
 });
