@@ -12,6 +12,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   "Show creator in task list"; the task list then names the creator next to each title and in
   the task's details, and a filter narrows the list to one creator. The household's own tasks
   are unaffected when the setting is off, and a one-person household never shows it.
+- **A synced contact's photo now shows in the list and on its card** (#2128). Both vCard 3
+  (`PHOTO;ENCODING=BASE64;TYPE=JPEG:...`) and vCard 4 (`PHOTO:data:image/jpeg;base64,...`) forms
+  are read from CardDAV, and a photo synced before this change is normalized on the next sync
+  instead of staying unreadable. The list answer never carries the image itself - only a
+  `has_photo` flag - and the card fetches it lazily from its own endpoint, so megabytes of base64
+  no longer travel through every list response. There is no control yet to add a photo to a
+  contact created directly in Yuvomi; the API accepts one, but the dialog does not offer a picker.
 
 ### Fixed
 - **A document dialog whose item disappeared closes even when a question lay on top of it.** If
@@ -41,13 +48,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [2.99.0] - 2026-12-07
 
 ### Added
-- **A synced contact's photo now shows in the list and on its card** (#2128). Both vCard 3
-  (`PHOTO;ENCODING=BASE64;TYPE=JPEG:...`) and vCard 4 (`PHOTO:data:image/jpeg;base64,...`) forms
-  are read from CardDAV, and a photo synced before this change is normalized on the next sync
-  instead of staying unreadable. The list answer never carries the image itself - only a
-  `has_photo` flag - and the card fetches it lazily from its own endpoint, so megabytes of base64
-  no longer travel through every list response. There is no control yet to add a photo to a
-  contact created directly in Yuvomi; the API accepts one, but the dialog does not offer a picker.
 - **Calendar and task lists show a bell when a reminder of yours will notify for an entry**
   (#2687). Until now a reminder only showed at the bottom of the edit form and in the detail
   view, so a list did not tell which appointments and tasks would notify you. The bell stands
