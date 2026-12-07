@@ -4,7 +4,6 @@
 // --------------------------------------------------------
 
 import { createLogger } from '../../logger.js';
-import * as db from '../../db.js';
 import { withTx } from '../../db/tx.ts';
 import { createRefusalStop, MAX_OUTBOUND_ATTEMPTS } from '../calendar-outbound/policy.js';
 import { patchICSTodo } from '../../utils/ics-patch.js';
@@ -17,25 +16,33 @@ import {
   releaseShoppingMirror, shoppingMappingsOf, reloadRow, changedSince, sameCollection, waitsForUploadHere, keepOwnUpload,
 } from './queue.js';
 
+/** @typedef {ReturnType<typeof import('../../db.js').get>} Connection */
+
 const log = createLogger('CalDAV-Todo-Outbound');
 
 // --------------------------------------------------------
 // Mitnahme: das Objekt folgt seinem Artikel auf die neue Liste (#1700)
 // --------------------------------------------------------
 
-/** Einkaufsartikel dieser Liste, deren Objekt noch nachgezogen werden soll. */
-export function pendingShoppingMoves(listId) {
-  return db.get().prepare(`
+/**
+ * Einkaufsartikel dieser Liste, deren Objekt noch nachgezogen werden soll.
+ * @param {Connection} conn
+ */
+export function pendingShoppingMoves(conn, listId) {
+  return conn.prepare(`
     SELECT * FROM shopping_items
      WHERE external_source = 'caldav' AND outbound_move = 1 AND list_id = ?
      ORDER BY id
   `).all(listId);
 }
 
-/** Konten, in deren (eingeschaltete) Liste ein Objekt mitgenommen werden soll. */
-export function accountsWithPendingShoppingMoves() {
+/**
+ * Konten, in deren (eingeschaltete) Liste ein Objekt mitgenommen werden soll.
+ * @param {Connection} conn
+ */
+export function accountsWithPendingShoppingMoves(conn) {
   try {
-    return db.get().prepare(`
+    return conn.prepare(`
       SELECT DISTINCT sel.account_id AS account_id
         FROM caldav_reminder_selection sel
         JOIN shopping_items i ON i.list_id = sel.target_list_id
@@ -64,16 +71,17 @@ export function accountsWithPendingShoppingMoves() {
  * dann schon in diesem Lauf.
  *
  * @returns {number} gelöste Zeilen
+ * @param {Connection} conn
  */
-export function releaseStrandedShoppingMoves(accountId) {
-  const rows = db.get().prepare(`
+export function releaseStrandedShoppingMoves(conn, accountId) {
+  const rows = conn.prepare(`
     SELECT * FROM shopping_items
      WHERE external_source = 'caldav' AND external_account_id = ? AND outbound_move = 1
   `).all(accountId);
   let released = 0;
   for (const row of rows) {
-    if (shoppingMappingsOf(row.list_id).length) continue;
-    withTx(db.get(), () => releaseShoppingMirror(row));
+    if (shoppingMappingsOf(conn, row.list_id).length) continue;
+    withTx(conn, () => releaseShoppingMirror(conn, row));
     released++;
     log.info(`Shopping item ${row.id} was moved to a list that is no longer mirrored; its entry on the server is removed and the item stays in Yuvomi.`);
   }
@@ -98,21 +106,22 @@ export function releaseStrandedShoppingMoves(accountId) {
  * befunden (wie `dropDeletionsOfMissingLists`).
  *
  * @returns {number} zurückgestellte Zeilen
+ * @param {Connection} conn
  */
-export function returnMovesIntoMissingLists(accountId, listedUrls) {
+export function returnMovesIntoMissingLists(conn, accountId, listedUrls) {
   const listed = [...(listedUrls || [])];
   if (listed.length === 0) return 0;
   const missing = (sel) => sel.account_id === accountId && !listed.some((url) => sameCollection(url, sel.list_url));
-  const targets = db.get().prepare(`
+  const targets = conn.prepare(`
     SELECT DISTINCT target_list_id FROM caldav_reminder_selection
      WHERE account_id = ? AND target_module = 'shopping' AND target_list_id IS NOT NULL
   `).all(accountId).map((r) => r.target_list_id);
   let returned = 0;
   for (const listId of targets) {
-    const mappings = shoppingMappingsOf(listId);
+    const mappings = shoppingMappingsOf(conn, listId);
     if (!mappings.length || !mappings.every(missing)) continue;
-    for (const row of pendingShoppingMoves(listId)) {
-      const back = returnShoppingMove(row, 'refused');
+    for (const row of pendingShoppingMoves(conn, listId)) {
+      const back = returnShoppingMove(conn, row, 'refused');
       returned++;
       log.warn(
         `The reminder list that shopping item "${row.name}" (${row.id}) was moved to no longer exists on the server. `
@@ -135,10 +144,11 @@ export function returnMovesIntoMissingLists(accountId, listedUrls) {
  * ist es wirklich fort: dann nennt diese Funktion es nicht.
  *
  * @param {string[]} fetchedListUrls  die Listen, die der Lauf gelesen hat
+ * @param {Connection} conn
  */
-export function uidsOfMovesFromUnfetchedLists(accountId, fetchedListUrls) {
+export function uidsOfMovesFromUnfetchedLists(conn, accountId, fetchedListUrls) {
   const fetched = [...(fetchedListUrls || [])];
-  return db.get().prepare(`
+  return conn.prepare(`
     SELECT external_uid, external_object_url FROM shopping_items
      WHERE external_source = 'caldav' AND external_account_id = ? AND outbound_move = 1
        AND external_uid IS NOT NULL
@@ -148,9 +158,12 @@ export function uidsOfMovesFromUnfetchedLists(accountId, fetchedListUrls) {
   }).map((row) => row.external_uid);
 }
 
-/** Wartet ein Umzug auf eine Liste dieses Kontos, die gerade nicht eingeschaltet ist? */
-export function movesWaitingForSelection(accountId) {
-  return db.get().prepare(`
+/**
+ * Wartet ein Umzug auf eine Liste dieses Kontos, die gerade nicht eingeschaltet ist?
+ * @param {Connection} conn
+ */
+export function movesWaitingForSelection(conn, accountId) {
+  return conn.prepare(`
     SELECT COUNT(*) AS n
       FROM caldav_reminder_selection sel
       JOIN shopping_items i ON i.list_id = sel.target_list_id
@@ -171,9 +184,10 @@ export const SHOPPING_MOVE_WAIT_DAYS = 7;
  * ohne eingeschaltete Liste fragt der Lauf trotzdem, solange es solche gibt
  * (#1911): sonst kämen das Ende des Wartens und `releaseStrandedShoppingMoves`
  * dort nie an.
+ * @param {Connection} conn
  */
-export function movesFromAccount(accountId) {
-  return db.get().prepare(`
+export function movesFromAccount(conn, accountId) {
+  return conn.prepare(`
     SELECT COUNT(*) AS n FROM shopping_items
      WHERE external_source = 'caldav' AND external_account_id = ? AND outbound_move = 1
   `).get(accountId).n;
@@ -203,10 +217,11 @@ export function movesFromAccount(accountId) {
  * Synchron, vor dem Abruf des Kontos.
  *
  * @returns {{released: number, returned: number}}
+ * @param {Connection} conn
  */
-export function endWaitingShoppingMoves(accountId, listedUrls) {
+export function endWaitingShoppingMoves(conn, accountId, listedUrls) {
   const listed = [...(listedUrls || [])];
-  const rows = db.get().prepare(`
+  const rows = conn.prepare(`
     SELECT *, outbound_move_since <= datetime('now', ?) AS overdue FROM shopping_items
      WHERE external_source = 'caldav' AND external_account_id = ? AND outbound_move = 1
      ORDER BY id
@@ -217,7 +232,7 @@ export function endWaitingShoppingMoves(accountId, listedUrls) {
     const from = collectionUrlOf(row.external_object_url);
     if (!from) continue;
     if (listed.length > 0 && !listed.some((url) => sameCollection(url, from))) {
-      withTx(db.get(), () => releaseShoppingMirror(row));
+      withTx(conn, () => releaseShoppingMirror(conn, row));
       released++;
       log.warn(
         `The reminder list that shopping item "${row.name}" (${row.id}) was moved away from no longer exists on the server. `
@@ -225,8 +240,8 @@ export function endWaitingShoppingMoves(accountId, listedUrls) {
       );
       continue;
     }
-    if (overdue !== 1 || listIsSelected(accountId, from)) continue;
-    const back = returnShoppingMove(row, 'waited');
+    if (overdue !== 1 || listIsSelected(conn, accountId, from)) continue;
+    const back = returnShoppingMove(conn, row, 'waited');
     returned++;
     log.warn(
       `Shopping item "${row.name}" (${row.id}) waited more than ${SHOPPING_MOVE_WAIT_DAYS} days for its reminder list ${from}, which is not selected. `
@@ -241,19 +256,21 @@ export function endWaitingShoppingMoves(accountId, listedUrls) {
  * Soll das Objekt dieser Zeile JETZT an genau diesen Platz mitgenommen werden?
  * Die Zeile ist Spiegel, trägt die Vormerkung, und die Liste, in der sie steht,
  * ist dieser Server-Liste dieses Kontos zugeordnet und eingeschaltet.
+ * @param {Connection} conn
  */
-function waitsForCarryHere(now, accountId, collectionUrl) {
+function waitsForCarryHere(conn, now, accountId, collectionUrl) {
   return !!now && now.external_source === 'caldav' && now.outbound_move === 1
-    && waitsForUploadHere('shopping', now, accountId, collectionUrl);
+    && waitsForUploadHere(conn, 'shopping', now, accountId, collectionUrl);
 }
 
 /**
  * Ist diese Server-Liste für das Konto als EINKAUFSLISTE eingeschaltet? Eine
  * inzwischen den Aufgaben zugeordnete zählt nicht (#1911): ihr Objekt gehört
  * dann einer Aufgabe, und der Umzug darf es dort weder lesen noch entfernen.
+ * @param {Connection} conn
  */
-function listIsSelected(accountId, listUrl) {
-  return db.get().prepare(`
+function listIsSelected(conn, accountId, listUrl) {
+  return conn.prepare(`
     SELECT list_url FROM caldav_reminder_selection
      WHERE account_id = ? AND enabled = 1 AND target_module = 'shopping'
   `).all(accountId).some((sel) => sameCollection(sel.list_url, listUrl));
@@ -266,8 +283,9 @@ function objectNameOf(objectUrl) {
   return name && !/[?#]/.test(name) ? name : null;
 }
 
-function clearShoppingMove(id) {
-  db.get().prepare(
+/** @param {Connection} conn */
+function clearShoppingMove(conn, id) {
+  conn.prepare(
     'UPDATE shopping_items SET outbound_move = 0, outbound_move_attempts = 0, outbound_move_since = NULL, outbound_move_by = NULL WHERE id = ?'
   ).run(id);
 }
@@ -285,10 +303,11 @@ function clearShoppingMove(id) {
  *
  * @param {'refused'|'waited'} reason  warum der Umzug zurückgeht
  * @returns {number|null} die Liste, auf die die Zeile zurückging
+ * @param {Connection} conn
  */
-function returnShoppingMove(row, reason) {
+function returnShoppingMove(conn, row, reason) {
   const from = collectionUrlOf(row.external_object_url);
-  const home = from ? db.get().prepare(`
+  const home = from ? conn.prepare(`
     SELECT sel.list_url, sel.target_list_id FROM caldav_reminder_selection sel
       JOIN shopping_lists l ON l.id = sel.target_list_id
      WHERE sel.account_id = ? AND sel.target_module = 'shopping'
@@ -297,14 +316,14 @@ function returnShoppingMove(row, reason) {
   // `row` ist die eben gelesene Zeile: zwischen dem Lesen beim Aufrufer und
   // hier liegt kein await.
   const now = row;
-  return withTx(db.get(), () => {
+  return withTx(conn, () => {
     // Frisch gelesen: der Aufrufer kann eine Zeile ohne die Spalte halten.
-    const movedBy = db.get().prepare('SELECT outbound_move_by FROM shopping_items WHERE id = ?').get(now.id)?.outbound_move_by ?? null;
-    clearShoppingMove(now.id);
+    const movedBy = conn.prepare('SELECT outbound_move_by FROM shopping_items WHERE id = ?').get(now.id)?.outbound_move_by ?? null;
+    clearShoppingMove(conn, now.id);
     if (!home || home.target_list_id === now.list_id) return null;
-    noteMoveTakenBack(db.get(), { movedBy, itemId: now.id, itemName: now.name, backListId: home.target_list_id, targetListId: now.list_id, reason });
+    noteMoveTakenBack(conn, { movedBy, itemId: now.id, itemName: now.name, backListId: home.target_list_id, targetListId: now.list_id, reason });
     // Ans Ende der Kategorie dort, wie bei jedem Listenwechsel (Route).
-    db.get().prepare(`
+    conn.prepare(`
       UPDATE shopping_items SET list_id = ?, sort_order = COALESCE((
         SELECT MAX(sort_order) FROM shopping_items WHERE list_id = ? AND category = ? AND id != ?
       ), 0) + 1 WHERE id = ?
@@ -353,18 +372,19 @@ function carriedContent(row, originalData) {
  * Synchron, ein Schreibvorgang.
  *
  * @returns {'carried'|'deleted'|'unchanged'|'released'}
+ * @param {Connection} conn
  */
-function bookShoppingCarry(sent, { accountId, collectionUrl, objectUrl }) {
-  return withTx(db.get(), () => {
-    const now = reloadRow('shopping', sent.id);
+function bookShoppingCarry(conn, sent, { accountId, collectionUrl, objectUrl }) {
+  return withTx(conn, () => {
+    const now = reloadRow(conn, 'shopping', sent.id);
     if (!now) return 'deleted';
     if (now.external_source !== 'caldav' || now.external_uid !== sent.external_uid
         || now.external_account_id !== sent.external_account_id
         || now.external_object_url !== sent.external_object_url) return 'unchanged';
-    if (!waitsForCarryHere(now, accountId, collectionUrl)) return 'released';
+    if (!waitsForCarryHere(conn, now, accountId, collectionUrl)) return 'released';
 
     const edited = changedSince('shopping', sent, now);
-    db.get().prepare(`
+    conn.prepare(`
       UPDATE shopping_items
          SET external_account_id    = ?,
              external_object_url    = ?,
@@ -375,7 +395,7 @@ function bookShoppingCarry(sent, { accountId, collectionUrl, objectUrl }) {
              outbound_attempts      = 0
        WHERE id = ?
     `).run(accountId, objectUrl, edited ? 1 : 0, now.id);
-    keepOwnUpload('shopping', now.external_uid, objectUrl);
+    keepOwnUpload(conn, 'shopping', now.external_uid, objectUrl);
     settleUploadAttempt({ source: 'caldav', accountId, kind: 'item', rowId: now.id, collectionUrl });
     noteUploadAttempt({
       source: 'caldav', accountId: sent.external_account_id, kind: 'item', rowId: now.id,
@@ -425,7 +445,7 @@ async function removeCarriedOriginal(source, target, { row, original, from, obje
     }
     const there = await inspectObjectAt(target, collectionUrl, objectUrl, row.external_uid);
     // Nach den awaits: nur für die Zeile, die weiter an diesem Objekt hängt.
-    const now = reloadRow('shopping', row.id);
+    const now = reloadRow(conn, 'shopping', row.id);
     if (!there.own || !now || now.external_source !== 'caldav' || now.external_object_url !== objectUrl) return;
     try {
       await target.updateCalendarObject({
@@ -472,10 +492,11 @@ async function removeCarriedOriginal(source, target, { row, original, from, obje
  *
  * @returns {Promise<'carried'|'waiting'|'dropped'|'deleted'|'unchanged'|'released'>}
  * @throws wenn das ZIEL die Ablage ablehnt
+ * @param {Connection} conn
  */
-async function carryShoppingItem(client, accountId, collection, rowId, clientFor) {
-  const listed = reloadRow('shopping', rowId);
-  if (!waitsForCarryHere(listed, accountId, collection.url)) return 'waiting';
+async function carryShoppingItem(conn, client, accountId, collection, rowId, clientFor) {
+  const listed = reloadRow(conn, 'shopping', rowId);
+  if (!waitsForCarryHere(conn, listed, accountId, collection.url)) return 'waiting';
 
   const from = collectionUrlOf(listed.external_object_url);
   const name = objectNameOf(listed.external_object_url);
@@ -490,10 +511,10 @@ async function carryShoppingItem(client, accountId, collection, rowId, clientFor
   // Die Vormerkung fällt; der nächste Abruf stellt die Zeile wieder auf die
   // Liste, die ihr Konto dieser Server-Liste zuordnet.
   if (sameCollection(from, collection.url)) {
-    clearShoppingMove(listed.id);
+    clearShoppingMove(conn, listed.id);
     return 'dropped';
   }
-  if (!listIsSelected(listed.external_account_id, from)) return 'waiting';
+  if (!listIsSelected(conn, listed.external_account_id, from)) return 'waiting';
 
   let source;
   let original;
@@ -509,17 +530,17 @@ async function carryShoppingItem(client, accountId, collection, rowId, clientFor
   // Nach den awaits: die Zeile von jetzt.
   // Auch die Quelle von jetzt: wurde sie während des Lesens abgeschaltet,
   // wartet der Umzug wie vorher (#1911).
-  const sent = reloadRow('shopping', rowId);
-  if (!waitsForCarryHere(sent, accountId, collection.url)
+  const sent = reloadRow(conn, 'shopping', rowId);
+  if (!waitsForCarryHere(conn, sent, accountId, collection.url)
       || sent.external_object_url !== listed.external_object_url
       || sent.external_account_id !== listed.external_account_id
-      || !listIsSelected(sent.external_account_id, from)) return 'waiting';
+      || !listIsSelected(conn, sent.external_account_id, from)) return 'waiting';
 
   if (!original) {
     // Am alten Platz liegt das Objekt nicht (mehr): es gibt nichts mitzunehmen,
     // und es wird nichts erfunden. Die Zeile bleibt Spiegel; der nächste Abruf
     // findet ihr Objekt, wo der Server es führt, oder räumt sie ab.
-    clearShoppingMove(sent.id);
+    clearShoppingMove(conn, sent.id);
     log.warn(`The object of shopping item ${sent.id} is no longer at ${sent.external_object_url}; its move to another list is dropped.`);
     return 'dropped';
   }
@@ -542,11 +563,11 @@ async function carryShoppingItem(client, accountId, collection, rowId, clientFor
     await client.updateCalendarObject({ calendarObject: { url: objectUrl, etag: there.etag, data } });
   }
 
-  const booked = bookShoppingCarry(sent, { accountId, collectionUrl: collection.url, objectUrl });
+  const booked = bookShoppingCarry(conn, sent, { accountId, collectionUrl: collection.url, objectUrl });
   // Ist die Quelle inzwischen abgeschaltet, wird dort nichts entfernt: die
   // Notiz des alten Platzes bleibt, und der Rest fällt, sobald sie wieder an
   // ist (`releaseLeftoverTodoUploads`, #1911).
-  if (booked === 'carried' && listIsSelected(sent.external_account_id, from)) {
+  if (booked === 'carried' && listIsSelected(conn, sent.external_account_id, from)) {
     await removeCarriedOriginal(source, client, {
       row: sent, original, from, objectUrl, collectionUrl: collection.url,
     });
@@ -581,8 +602,9 @@ async function carryShoppingItem(client, accountId, collection, rowId, clientFor
  * @param {Map}    listsByUrl  Listen-URL → Collection des Servers
  * @param {{clientFor?: (accountId: number) => Promise<object|null>, stop?: ReturnType<typeof createRefusalStop>}} [opts]
  * @returns {Promise<number>} mitgenommene Objekte
+ * @param {Connection} conn
  */
-export async function processPendingShoppingMoves(client, accountId, targets, listsByUrl, { clientFor, stop = createRefusalStop() } = {}) {
+export async function processPendingShoppingMoves(conn, client, accountId, targets, listsByUrl, { clientFor, stop = createRefusalStop() } = {}) {
   const sourceFor = clientFor || (async () => null);
   let done = 0;
   for (const { listUrl, targetListId } of targets) {
@@ -594,15 +616,15 @@ export async function processPendingShoppingMoves(client, accountId, targets, li
     // Anfrage an das Konto (#1863, #2137).
     if (stop.blocks(collection.url)) continue;
 
-    for (const listed of pendingShoppingMoves(targetListId)) {
+    for (const listed of pendingShoppingMoves(conn, targetListId)) {
       // Nach einer kontoweiten Absage in diesem Durchgang: keine weitere
       // Anfrage an das Konto (#2143).
       if (stop.blocks(collection.url)) break;
       try {
-        if (await carryShoppingItem(client, accountId, collection, listed.id, sourceFor) === 'carried') done++;
+        if (await carryShoppingItem(conn, client, accountId, collection, listed.id, sourceFor) === 'carried') done++;
       } catch (err) {
-        const now = reloadRow('shopping', listed.id);
-        if (!waitsForCarryHere(now, accountId, collection.url)) continue;
+        const now = reloadRow(conn, 'shopping', listed.id);
+        if (!waitsForCarryHere(conn, now, accountId, collection.url)) continue;
 
         // Ein unerreichbarer Server ist keine Absage: er hat nicht geantwortet.
         // Aber er ist nicht erreichbar - für weitere Artikel in diesem Durchgang
@@ -625,7 +647,7 @@ export async function processPendingShoppingMoves(client, accountId, targets, li
         }
 
         if (now.outbound_move_attempts + 1 >= MAX_OUTBOUND_ATTEMPTS) {
-          const back = returnShoppingMove(now, 'refused');
+          const back = returnShoppingMove(conn, now, 'refused');
           log.error(
             `Giving up on moving shopping item "${now.name}" (${now.id}) to reminder list ${listUrl} after `
             + `${now.outbound_move_attempts + 1} refusal(s): ${err.message}. Its entry on the server was not touched`
@@ -633,7 +655,7 @@ export async function processPendingShoppingMoves(client, accountId, targets, li
           );
           continue;
         }
-        db.get().prepare(
+        conn.prepare(
           'UPDATE shopping_items SET outbound_move_attempts = outbound_move_attempts + 1 WHERE id = ?'
         ).run(now.id);
         log.warn(`Reminder list ${listUrl} refused shopping item ${now.id} (attempt ${now.outbound_move_attempts + 1}): ${err.message}`);

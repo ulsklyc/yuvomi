@@ -4,9 +4,10 @@
 // Überblick und Schichtung: server/services/caldav-todo-outbound.js.
 // --------------------------------------------------------
 
-import * as db from '../../db.js';
 import { createCalDAVClient, withAccountOrigin } from '../../utils/caldav-client.js';
 import { icsFieldsForTask, icsFieldsForShoppingItem } from './ics.js';
+
+/** @typedef {ReturnType<typeof import('../../db.js').get>} Connection */
 
 /**
  * Client eines Kontos für den VTODO-Weg: gezielte Anfragen (PUT, DELETE,
@@ -21,9 +22,10 @@ import { icsFieldsForTask, icsFieldsForShoppingItem } from './ics.js';
  *
  * @param {object}   account     Zeile aus `caldav_accounts`
  * @param {Function} makeClient  Factory (`createCalDAVClient` oder Test-Factory)
+ * @param {Connection} conn
  */
-export async function createTodoClient(account, makeClient = createCalDAVClient) {
-  const selected = db.get().prepare(`
+export async function createTodoClient(conn, account, makeClient = createCalDAVClient) {
+  const selected = conn.prepare(`
     SELECT list_url AS url FROM caldav_reminder_selection WHERE account_id = ?
     UNION SELECT calendar_url FROM caldav_calendar_selection WHERE account_id = ?
   `).all(account.id, account.id).map((r) => r.url);

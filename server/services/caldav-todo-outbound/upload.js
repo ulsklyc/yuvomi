@@ -4,7 +4,6 @@
 // --------------------------------------------------------
 
 import { createLogger } from '../../logger.js';
-import * as db from '../../db.js';
 import { withTx } from '../../db/tx.ts';
 import { collectionUrlOf, createUploadGate, acceptsNewEntries } from '../../utils/caldav-client.js';
 import { parseOwnUid, inspectObjectAt } from '../../utils/own-uid.js';
@@ -15,6 +14,8 @@ import { moduleDef } from './core.js';
 import {
   reloadRow, uidKind, pendingCreations, sameCollection, pendingShoppingCreations, clearCreationTarget, uploadNewTodo, waitsForUploadHere,
 } from './queue.js';
+
+/** @typedef {ReturnType<typeof import('../../db.js').get>} Connection */
 
 const log = createLogger('CalDAV-Todo-Outbound');
 
@@ -28,9 +29,10 @@ const log = createLogger('CalDAV-Todo-Outbound');
  * "Einkauf" umgestellt): eine Aufgabe trägt ihr Ziel als Konto und Adresse,
  * und beides stimmt dann weiter, obwohl dort keine Aufgabe mehr hingehört.
  * Abgeschaltet oder aus der Auswahl verschwunden zählt nicht als "nein".
+ * @param {Connection} conn
  */
-function listStillServes(module, accountId, listUrl) {
-  const selected = db.get().prepare(
+function listStillServes(conn, module, accountId, listUrl) {
+  const selected = conn.prepare(
     'SELECT list_url, target_module FROM caldav_reminder_selection WHERE account_id = ?'
   ).all(accountId).filter((sel) => sameCollection(sel.list_url, listUrl));
   return !selected.length
@@ -53,14 +55,15 @@ function listStillServes(module, accountId, listUrl) {
  * Platz liegt, an den die Mitnahme erst noch gehen soll, ist ebenfalls ein
  * Rest (die Zeile ist Spiegel am alten Platz): es wird entfernt, und die
  * Mitnahme legt das heutige Original neu ab.
+ * @param {Connection} conn
  */
-function todoAttemptState(module, attempt) {
+function todoAttemptState(conn, module, attempt) {
   const def = moduleDef(module);
-  const now = db.get().prepare(`SELECT * FROM ${def.table} WHERE id = ?`).get(attempt.row_id);
+  const now = conn.prepare(`SELECT * FROM ${def.table} WHERE id = ?`).get(attempt.row_id);
   if (!now) return 'leftover';
   if (now.external_source === 'local') {
-    return waitsForUploadHere(module, now, attempt.account_id, attempt.collection_url)
-      && listStillServes(module, attempt.account_id, attempt.collection_url) ? 'waiting' : 'leftover';
+    return waitsForUploadHere(conn, module, now, attempt.account_id, attempt.collection_url)
+      && listStillServes(conn, module, attempt.account_id, attempt.collection_url) ? 'waiting' : 'leftover';
   }
   if (now.external_source === 'caldav' && now.external_uid === attempt.uid
       && sameCollection(collectionUrlOf(now.external_object_url) || '', attempt.collection_url)) {
@@ -82,8 +85,9 @@ function todoAttemptState(module, attempt) {
  *
  * Der Beleg ist die lokale Notiz, nicht die UID. Frisch je Objekt gefragt: die
  * Zeile kann fallen, während der Lauf noch den Server liest.
+ * @param {Connection} conn
  */
-export function isUnbookedOwnUpload(module, uid, listUrl) {
+export function isUnbookedOwnUpload(conn, module, uid, listUrl) {
   // Billig zuerst: das Muster der UID, ohne Datenbank. Die ART kommt aus der
   // UID, nicht aus dem Modul, das die Liste gerade führt: wird eine Liste von
   // "Aufgaben" auf "Einkauf" umgestellt, liegt dort der Rest einer Aufgabe,
@@ -109,7 +113,7 @@ export function isUnbookedOwnUpload(module, uid, listUrl) {
     return false;
   }
   return attempts.some(
-    (attempt) => todoAttemptState(attempt.kind === 'item' ? 'shopping' : 'tasks', attempt) !== 'mirrored'
+    (attempt) => todoAttemptState(conn, attempt.kind === 'item' ? 'shopping' : 'tasks', attempt) !== 'mirrored'
   );
 }
 
@@ -127,8 +131,9 @@ export function isUnbookedOwnUpload(module, uid, listUrl) {
  *
  * Dieselbe Frage wie dort an die Zeile, aus dem Stand von jetzt; Notizen der
  * Art `task` zählen nie.
+ * @param {Connection} conn
  */
-export function leftoverHoldsCarriedItem(uid, listUrl) {
+export function leftoverHoldsCarriedItem(conn, uid, listUrl) {
   let attempts;
   try {
     attempts = uploadAttemptsAt({ source: 'caldav', kind: 'item', uid, collectionUrl: listUrl });
@@ -137,7 +142,7 @@ export function leftoverHoldsCarriedItem(uid, listUrl) {
     return false;
   }
   return attempts.some((attempt) => {
-    const row = reloadRow('shopping', attempt.row_id);
+    const row = reloadRow(conn, 'shopping', attempt.row_id);
     return !!row && row.external_source === 'caldav' && row.external_uid === attempt.uid;
   });
 }
@@ -172,17 +177,18 @@ export function leftoverHoldsCarriedItem(uid, listUrl) {
  *        Client eines anderen Kontos - die Kopie kann dort liegen; Stoppsignal
  *        des Durchgangs (#2135)
  * @returns {Promise<number>} entfernte Objekte
+ * @param {Connection} conn
  */
-export function releaseLeftoverTodoUploads(client, accountId, { clientFor = null, stop = null } = {}) {
+export function releaseLeftoverTodoUploads(conn, client, accountId, { clientFor = null, stop = null } = {}) {
   // Nur in Listen, die für dieses Konto eingeschaltet sind.
-  const enabled = db.get().prepare(
+  const enabled = conn.prepare(
     'SELECT list_url FROM caldav_reminder_selection WHERE account_id = ? AND enabled = 1'
   ).all(accountId).map((r) => r.list_url);
   return removeLeftoverUploads(client, {
     source: 'caldav', accountId, kinds: ['task', 'item'], stop,
-    stateOf: (attempt) => todoAttemptState(attempt.kind === 'item' ? 'shopping' : 'tasks', attempt),
+    stateOf: (attempt) => todoAttemptState(conn, attempt.kind === 'item' ? 'shopping' : 'tasks', attempt),
     inScope: (url) => enabled.some((known) => sameCollection(known, url)),
-    beforeRemove: (attempt) => confirmCarriedCopy(attempt, client, accountId, clientFor),
+    beforeRemove: (attempt) => confirmCarriedCopy(conn, attempt, client, accountId, clientFor),
     // Die Zeile ist anderswo Spiegel DERSELBEN UID (nach einer Mitnahme, #1700,
     // oder einem Upload, der seinem Ziel gefolgt ist): der Rest liegt dann
     // unter einer UID, die der Abruf dieser Zeile zuordnet. Fiele die Notiz
@@ -192,7 +198,7 @@ export function releaseLeftoverTodoUploads(client, accountId, { clientFor = null
     // bis das Objekt fort ist oder nachweislich ein anderes.
     keepWhileRefused: (attempt) => {
       const def = moduleDef(attempt.kind === 'item' ? 'shopping' : 'tasks');
-      const now = db.get().prepare(
+      const now = conn.prepare(
         `SELECT external_source, external_uid FROM ${def.table} WHERE id = ?`
       ).get(attempt.row_id);
       return !!now && now.external_source === 'caldav' && now.external_uid === attempt.uid;
@@ -221,12 +227,13 @@ export function releaseLeftoverTodoUploads(client, accountId, { clientFor = null
  *
  * Nach dem Lesen wird die Zeile neu gelesen und in einem synchronen Schritt
  * geschrieben.
+ * @param {Connection} conn
  */
-async function confirmCarriedCopy(attempt, client, accountId, clientFor) {
+async function confirmCarriedCopy(conn, attempt, client, accountId, clientFor) {
   if (attempt.kind !== 'item') return true;
   const mirrorElsewhere = (row) => !!row && row.external_source === 'caldav'
     && row.external_uid === attempt.uid && !!row.external_object_url && !!row.external_account_id;
-  const row = reloadRow('shopping', attempt.row_id);
+  const row = reloadRow(conn, 'shopping', attempt.row_id);
   if (!mirrorElsewhere(row)) return true;
 
   const place = collectionUrlOf(row.external_object_url);
@@ -237,11 +244,11 @@ async function confirmCarriedCopy(attempt, client, accountId, clientFor) {
   const copy = await inspectObjectAt(other, place, row.external_object_url, row.external_uid);
   if (copy.own) return true;
 
-  return withTx(db.get(), () => {
-    const now = reloadRow('shopping', attempt.row_id);
+  return withTx(conn, () => {
+    const now = reloadRow(conn, 'shopping', attempt.row_id);
     if (!mirrorElsewhere(now) || now.external_object_url !== row.external_object_url
         || now.external_account_id !== row.external_account_id) return false;
-    db.get().prepare(
+    conn.prepare(
       'UPDATE shopping_items SET external_account_id = ?, external_object_url = ? WHERE id = ?'
     ).run(attempt.account_id, attempt.object_url, now.id);
     settleUploadAttempt({
@@ -278,9 +285,10 @@ function reportClosedLists(gate, what) {
  * @param {string} listUrl
  * @param {'tasks'|'shopping'} module
  * @param {number|null} [targetListId]
+ * @param {Connection} conn
  */
-function selectedListFor(accountId, listUrl, module, targetListId = null) {
-  return Boolean(db.get().prepare(`
+function selectedListFor(conn, accountId, listUrl, module, targetListId = null) {
+  return Boolean(conn.prepare(`
     SELECT 1 FROM caldav_reminder_selection
      WHERE account_id = ? AND list_url = ? AND enabled = 1 AND target_module = ?
        AND (? IS NULL OR target_list_id = ?)
@@ -296,9 +304,10 @@ function selectedListFor(accountId, listUrl, module, targetListId = null) {
  * @param {Map}    listsByUrl   Listen-URL → Collection des Servers
  * @param {{stop?: object}} [opts]  Stoppsignal des Durchgangs (#2135)
  * @returns {Promise<number>} erfolgreich hochgeladene Einträge
+ * @param {Connection} conn
  */
-export async function processPendingCreations(client, accountId, module, listsByUrl, { stop = null } = {}) {
-  const rows = pendingCreations(accountId, module);
+export async function processPendingCreations(conn, client, accountId, module, listsByUrl, { stop = null } = {}) {
+  const rows = pendingCreations(conn, accountId, module);
   if (rows.length === 0) return 0;
 
   // Das Stoppsignal des Durchgangs (#2135): nach einer kontoweiten Absage einer
@@ -312,14 +321,14 @@ export async function processPendingCreations(client, accountId, module, listsBy
     // gelöscht wurde oder nicht mehr auf den Upload über dieses Konto wartet,
     // geht nicht hinauf - und sein Ziel, das jetzt ein anderes sein kann,
     // wird hier weder gelesen noch abgeräumt.
-    if (!pendingCreations(accountId, module, listed.id).length) continue;
-    const fresh = reloadRow(module, listed.id);
+    if (!pendingCreations(conn, accountId, module, listed.id).length) continue;
+    const fresh = reloadRow(conn, module, listed.id);
     if (!fresh) continue;
 
     // Die Collections stammen aus einem Abruf, der die Auswahl VOR seinem
     // await las (#2947): wurde die Liste seitdem abgewählt, gilt sie hier als
     // weg - wie in jedem Lauf, der nach dem Abwählen beginnt.
-    const collection = selectedListFor(accountId, fresh.target_caldav_list_url, 'tasks')
+    const collection = selectedListFor(conn, accountId, fresh.target_caldav_list_url, 'tasks')
       ? listsByUrl.get(fresh.target_caldav_list_url)
       : undefined;
     if (!collection) {
@@ -343,7 +352,7 @@ export async function processPendingCreations(client, accountId, module, listsBy
         continue;
       }
       log.warn(`Reminder list ${fresh.target_caldav_list_url} is not available, keeping task ${fresh.id} local.`);
-      clearCreationTarget(fresh);
+      clearCreationTarget(conn, fresh);
       continue;
     }
 
@@ -363,12 +372,12 @@ export async function processPendingCreations(client, accountId, module, listsBy
       // Das Ziel räumt die Buchung selbst ab, wenn die Aufgabe Spiegel wird
       // (`bookTodoUpload`) - nicht hier, nach dem await: dann stünde dort
       // womöglich schon das Ziel, das während der Anfrage gewählt wurde.
-      const booked = await uploadNewTodo(client, collection, module, fresh, accountId);
+      const booked = await uploadNewTodo(conn, client, collection, module, fresh, accountId);
       if (booked === 'mirrored') {
         done++;
       } else if (booked === null) {
         log.error(`Could not build a VTODO for task ${fresh.id}, keeping it local.`);
-        clearCreationTarget(fresh);
+        clearCreationTarget(conn, fresh);
       }
     } catch (err) {
       // Kein Zähler und kein Aufgeben: anders als eine Änderung hat ein Upload
@@ -405,8 +414,9 @@ export async function processPendingCreations(client, accountId, module, listsBy
  * @param {Map}    listsByUrl  Listen-URL → Collection des Servers
  * @param {{stop?: object}} [opts]  Stoppsignal des Durchgangs (#2135)
  * @returns {Promise<number>} erfolgreich hochgeladene Artikel
+ * @param {Connection} conn
  */
-export async function processPendingShoppingCreations(client, accountId, targets, listsByUrl, { stop = null } = {}) {
+export async function processPendingShoppingCreations(conn, client, accountId, targets, listsByUrl, { stop = null } = {}) {
   const gate = createUploadGate(stop);
   const readOnly = new Map();
   let done = 0;
@@ -416,23 +426,23 @@ export async function processPendingShoppingCreations(client, accountId, targets
     if (!collection) continue;
     // Nur lesbar (#1840): die Artikel bleiben lokal und warten, siehe oben.
     if (!acceptsNewEntries(collection)) {
-      const waiting = pendingShoppingCreations(targetListId, accountId).length;
+      const waiting = pendingShoppingCreations(conn, targetListId, accountId).length;
       if (waiting) readOnly.set(collection.url, waiting);
       continue;
     }
 
-    for (const row of pendingShoppingCreations(targetListId, accountId)) {
+    for (const row of pendingShoppingCreations(conn, targetListId, accountId)) {
       if (gate.isClosed(collection.url)) continue;
       // Noch dieselbe eingeschaltete Zuordnung (#2947)? Die Ziele wurden vor dem
       // Listenabruf gelesen, und jeder Upload davor war ein await.
-      if (!selectedListFor(accountId, listUrl, 'shopping', targetListId)) break;
-      const fresh = reloadRow('shopping', row.id);
+      if (!selectedListFor(conn, accountId, listUrl, 'shopping', targetListId)) break;
+      const fresh = reloadRow(conn, 'shopping', row.id);
       // Zwischenzeitlich gelöscht, schon gespiegelt oder in eine andere Liste
       // gewandert (#1881): dann wartet er nicht mehr auf den Upload HIERHER.
       if (!fresh || fresh.external_source !== 'local' || fresh.list_id !== targetListId) continue;
 
       try {
-        const booked = await uploadNewTodo(client, collection, 'shopping', fresh, accountId);
+        const booked = await uploadNewTodo(conn, client, collection, 'shopping', fresh, accountId);
         if (booked === 'mirrored') done++;
         else if (booked === null) log.error(`Could not build a VTODO for shopping item ${fresh.id}, keeping it local.`);
       } catch (err) {

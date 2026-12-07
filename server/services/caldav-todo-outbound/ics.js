@@ -4,10 +4,11 @@
 // Überblick und Schichtung: server/services/caldav-todo-outbound.js.
 // --------------------------------------------------------
 
-import * as db from '../../db.js';
 import { unfoldICS } from '../../utils/ics-patch.js';
 import { isOwnUidOfRow } from '../../utils/own-uid.js';
-import { hasExplicitZone, householdTimeZone, localToUTC, todayKey } from '../../utils/timezone.js';
+import {
+  hasExplicitZone, householdTimeZone, localToUTC, utcToWall, utcDateKey,
+} from '../../utils/timezone.js';
 import { formatICSDate } from '../ics-parser.js';
 import { anchorZone } from '../../utils/ics-datetime.js';
 import { timedSeriesUntil } from '../../utils/rrule-until.js';
@@ -260,13 +261,17 @@ export function continuesForeignSeries(task) {
  * als reines Datum an einer Serie ohne Uhrzeit zu (`foreignRuleFitsDue`), und
  * das vergleicht der Rechner exakt. Jede andere Serie haelt die Sperre, und
  * der Master bekommt nie COMPLETED, nur weil der Rechner null liefert.
+ *
+ * Heute ist der Kalendertag in `tz`, der Zone des Haushalts, die jeder
+ * Aufrufer von `icsFieldsForTask` mitgibt (wie `todayKey`, ohne eigene
+ * Verbindung).
  */
 function foreignSeriesEnded(task, tz) {
   if (!continuesForeignSeries(task)) return false;
   return nextDueAfterCompletion({
     anchorDate: task.due_date,
     rule: task.recurrence_rule,
-    completedOn: todayKey(db.get()),
+    completedOn: utcToWall(new Date().toISOString(), tz)?.date ?? utcDateKey(),
     fromCompletion: !!task.recurrence_from_completion,
   }) === null;
 }

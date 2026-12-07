@@ -45,7 +45,10 @@
 //
 // Die Datei ist der Einstieg für Routen, Dienste und Tests und nennt dieselben
 // Exporte wie vor dem Schnitt (S4b), ohne das von hier ungenutzte
-// mirroredFieldsChanged (exportiert in queue.js). Der Code liegt unter
+// mirroredFieldsChanged (exportiert in queue.js).
+//
+// Die Dienste nehmen die Verbindung als ersten Parameter (Strang 4S, S-E3);
+// der Lauf und der Sofortversuch lesen sie einmal, wenn sie beginnen. Der Code liegt unter
 // caldav-todo-outbound/, geschichtet von links nach rechts; ein Teil
 // importiert nur Teile links von ihm:
 //
@@ -62,7 +65,20 @@ export {
 } from './caldav-todo-outbound/ics.js';
 export { createTodoClient, MODULES } from './caldav-todo-outbound/core.js';
 export {
-  detachAccountRows, queueTodoDeletion, releaseShoppingMirror, moveShoppingMirror, queueTodoDeletions, pendingDeletions, pendingDeletionUids, deletionsWaitingForSelection, dropDeletionsOfMissingLists, markTodoOutbound, pendingUpdates, pendingUpdateUids, todoUidFor, adoptOwnUpload, buildTodoICS, pendingCreations, recurrenceFollowupTarget, handOverForeignSeries, takeBackForeignSeries, countWaitingTodoUploads, pendingShoppingCreations,
+  detachAccountRows, releaseShoppingMirror, pendingDeletions, pendingDeletionUids, deletionsWaitingForSelection, dropDeletionsOfMissingLists, pendingUpdates, pendingUpdateUids, todoUidFor, adoptOwnUpload, buildTodoICS, pendingCreations, countWaitingTodoUploads, pendingShoppingCreations,
+} from './caldav-todo-outbound/queue.js';
+// Zwischenstand (Strang 4S): die Routen unter routes/tasks/ und
+// routes/shopping/ reichen noch keine Verbindung. Diese Namen sind für sie
+// die Hüllen, die sie einmal lesen (queue.js, "Hüllen für die Routen"); die
+// Funktionen mit der Verbindung zuerst liegen unter demselben Namen in queue.js.
+export {
+  queueTodoDeletionForRoutes as queueTodoDeletion,
+  queueTodoDeletionsForRoutes as queueTodoDeletions,
+  moveShoppingMirrorForRoutes as moveShoppingMirror,
+  markTodoOutboundForRoutes as markTodoOutbound,
+  recurrenceFollowupTargetForRoutes as recurrenceFollowupTarget,
+  handOverForeignSeriesForRoutes as handOverForeignSeries,
+  takeBackForeignSeriesForRoutes as takeBackForeignSeries,
 } from './caldav-todo-outbound/queue.js';
 export {
   isUnbookedOwnUpload, leftoverHoldsCarriedItem, releaseLeftoverTodoUploads, processPendingCreations, processPendingShoppingCreations,
