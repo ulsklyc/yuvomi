@@ -8,7 +8,6 @@
  */
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { healthSource } from './page-files.js';
 
 const { upcomingDoses, computeAdherenceStreak } = await import('../public/utils/health-overview.js');
 const {
@@ -150,38 +149,73 @@ test('medLogsToCsv: Header + medication_name', () => {
 // Critique R17: Abstand vor dem Vitalwerte-Band, und der Name in der Dosiszeile
 // ---------------------------------------------------------------------------
 test('R17: das Vitalwerte-Band bringt seinen Abstand selbst mit - welche Spalte auch die hoechste ist', async () => {
-  const { readFileSync } = await import('node:fs');
-  const { eachRule } = await import('./css-rules.js');
-  const css = readFileSync(new URL('../public/styles/health.css', import.meta.url), 'utf8');
-  const rules = [...eachRule(css)].filter((r) => r.at.length === 0);
-  const body = (sel) => rules.filter((r) => r.selector.trim() === sel).map((r) => r.body).join(';');
   // Der Abstand zwischen den Karten ist ihr margin-bottom; vor einem
   // Spaltenumbruch wird er abgeschnitten. War eine vordere Spalte die
   // hoechste, begann das Band 0px unter ihr („Einnahmetreue" endet y=433,
-  // „Letzte Vitalwerte" beginnt y=433).
-  assert.match(body('.health-overview__card'), /margin-bottom:\s*var\(--space-4\)/, 'Vorbedingung: der Kartenabstand ist ein margin-bottom');
-  assert.match(body('.health-overview__card--vitals'), /column-span:\s*all/, 'Vorbedingung: das Band ueberspannt die Spalten');
-  assert.match(body('.health-overview__card:has(+ .health-overview__card--vitals)'), /margin-bottom:\s*0/,
-    'die Karte vor dem Band gibt ihren (mal abgeschnittenen, mal gezaehlten) Abstand ab');
-  assert.match(body('.health-overview__card--vitals:not(:first-child)'), /margin-top:\s*var\(--space-4\)/,
-    'das Band traegt den regulaeren Abschnittsabstand selbst');
+  // „Letzte Vitalwerte" beginnt y=433). Gemessen an der gezeichneten
+  // Uebersicht: die Karte vor dem Band gibt ihren Abstand ab, das Band bringt
+  // ihn selbst mit - die Summe bleibt der eine Kartenabstand.
+  const { __test: h } = await import('../public/pages/health/index.ts');
+  const { installMiniDom } = await import('./mini-dom.js');
+  const { parseHtml, select } = await import('./fake-dom.js');
+  const { sheet, token, px, hasState, DESKTOP } = await import('./css-cascade.js');
+  const abraeumen = installMiniDom();
+  h.setViewStateForTest('overview', { vitals: [{ id: 1, type: 'weight', value_num: 70, unit: 'kg', measured_at: '2026-10-05T07:00' }] });
+  try {
+    const karten = select(parseHtml(h.overviewGridMarkup({ phone: false })), '.health-overview__card');
+    const band = karten.find((k) => k.classList.contains('health-overview__card--vitals'));
+    assert.ok(band, 'Vorbedingung: das Band ist gezeichnet');
+    const vor = karten[karten.indexOf(band) - 1];
+    assert.ok(vor && vor.nextElementSibling === band, 'Vorbedingung: eine Karte steht direkt davor');
+    const css = sheet('health.css');
+    const q = { env: DESKTOP, state: hasState() };
+    const abstand = px(token('--space-4'));
+    assert.equal(css.value(band, 'column-span', q), 'all', 'das Band ueberspannt die Spalten');
+    for (const k of karten.filter((k) => k !== vor && k !== band)) assert.equal(px(css.value(k, 'margin-bottom', q)), abstand, 'der Kartenabstand ist ein margin-bottom');
+    assert.equal(px(css.value(vor, 'margin-bottom', q)), 0, 'die Karte vor dem Band gibt ihren (mal abgeschnittenen, mal gezaehlten) Abstand ab');
+    assert.equal(px(css.value(band, 'margin-top', q)), abstand, 'das Band traegt den regulaeren Abschnittsabstand selbst');
+  } finally {
+    h.setViewStateForTest('overview', { vitals: [] });
+    abraeumen();
+  }
 });
 
 test('R17: schmal bekommt der Medikamentenname die Zeile, die Aktionen stehen darunter', async () => {
-  const { readFileSync } = await import('node:fs');
-  const { eachRule } = await import('./css-rules.js');
-  const css = readFileSync(new URL('../public/styles/health.css', import.meta.url), 'utf8');
-  const narrow = [...eachRule(css)].filter((r) => r.at.some((a) => /@container list-rows \(max-width: 26rem\)/.test(a)));
   // Seit R24 (E10) traegt die Zeile mit Abhak-Ring keinen Knopf mit Wort mehr
-  // und bleibt eine Zeile; der Umbruch gilt nur noch der Zeile OHNE Ring.
-  const row = narrow.find((r) => r.selector.trim() === '.health-dose:not(.health-dose--check)');
-  assert.match(row?.body ?? '', /flex-wrap:\s*wrap/, 'nur diese Zeile, nur schmal, bricht um');
-  const name = narrow.find((r) => r.selector.trim() === '.health-dose:not(.health-dose--check) > .health-dose__name');
-  assert.match(name?.body ?? '', /flex:\s*1 0 100%/, 'der Name nimmt die ganze erste Zeile (vorher 81px, Bruch mitten im Wort)');
-  assert.match(name?.body ?? '', /order:\s*-1/, 'vor der Uhrzeit - Uhrzeit und Aktionen teilen die zweite Zeile');
-  // Die geteilte Zeile bleibt nowrap: die Regel steht NUR in der Container-Abfrage.
-  const flat = [...eachRule(css)].filter((r) => r.at.length === 0 && r.selector.trim() === '.health-dose');
-  for (const r of flat) assert.doesNotMatch(r.body, /flex-wrap/, 'ausserhalb der schmalen Stufe bricht die Dosiszeile nicht um');
+  // und bleibt eine Zeile; der Umbruch gilt nur noch der Zeile OHNE Ring (die
+  // Bedarfszeile einer fremden Person).
+  const { __test: h } = await import('../public/pages/health/index.ts');
+  const { installMiniDom } = await import('./mini-dom.js');
+  const { parseHtml, select } = await import('./fake-dom.js');
+  const { sheet, DESKTOP } = await import('./css-cascade.js');
+  const abraeumen = installMiniDom();
+  h.setViewStateForTest('meds', { meId: 1, personId: 2 });
+  try {
+    const med = { id: 9, name: 'Ibuprofen', active: 1, prn: 1 };
+    const zeile = (html) => select(parseHtml(html), 'li.health-dose')[0];
+    const ohneRing = zeile(h.prnRowMarkup(med, 'meds', false));
+    const mitRing = zeile(h.dueRowMarkup({ medicationId: 9, scheduleId: 2, scheduledAt: '2026-06-15T08:00', time: '08:00', dose_qty: 1 }, med, null));
+    assert.ok(ohneRing && !ohneRing.classList.contains('health-dose--check'), 'Vorbedingung: eine Zeile ohne Ring');
+    assert.ok(mitRing?.classList.contains('health-dose--check'), 'Vorbedingung: eine Zeile mit Ring');
+    const css = sheet('health.css');
+    const schmal = { env: { ...DESKTOP, containers: { 'list-rows': 400 } } };
+    const breit = { env: { ...DESKTOP, containers: { 'list-rows': 600 } } };
+    assert.equal(css.value(ohneRing, 'flex-wrap', schmal), 'wrap', 'nur diese Zeile, nur schmal, bricht um');
+    const name = ohneRing.querySelector('.health-dose__name');
+    assert.equal(css.value(name, 'flex', schmal), '1 0 100%', 'der Name nimmt die ganze erste Zeile (vorher 81px, Bruch mitten im Wort)');
+    assert.equal(css.value(name, 'order', schmal), '-1', 'vor der Uhrzeit - Uhrzeit und Aktionen teilen die zweite Zeile');
+    // Die Bedarfszeile fuehrt eine Statusangabe und bricht schon bis 32rem um (R22).
+    const mittel = { env: { ...DESKTOP, containers: { 'list-rows': 480 } } };
+    assert.equal(css.value(ohneRing, 'flex-wrap', mittel), 'wrap', 'bis 32rem bricht die Bedarfszeile um');
+    assert.equal(css.value(name, 'order', mittel), '-1', 'und ihr Name steht vorn');
+    // Die geteilte Zeile bleibt nowrap: breit und mit Ring bricht nichts um.
+    assert.notEqual(css.value(ohneRing, 'flex-wrap', breit), 'wrap', 'breit (ueber jeder Stufe der Liste) bricht die Dosiszeile nicht um');
+    assert.notEqual(css.value(mitRing, 'flex-wrap', schmal), 'wrap', 'die Zeile mit Ring bleibt eine Zeile');
+    assert.notEqual(css.value(mitRing.querySelector('.health-dose__name'), 'order', schmal), '-1');
+  } finally {
+    h.setViewStateForTest('meds', { meId: null, personId: null });
+    abraeumen();
+  }
 });
 
 // --------------------------------------------------------
@@ -190,44 +224,43 @@ test('R17: schmal bekommt der Medikamentenname die Zeile, die Aktionen stehen da
 // Gemessen am gedrosselten Telefon lud die Uebersicht in sechs Wellen:
 // Mitglieder, dann Vitalwerte + Medikamente, dann Zyklus-Perioden + -Logs, dann
 // Zyklus-Einstellungen, dann je Medikament Plaene + Logs. Was nicht voneinander
-// abhaengt, steht jetzt in EINER Welle. loadOverview() laeuft hier als PROGRAMM:
-// sein Quelltext aus health.js, mit einer `api`, die erst antwortet, wenn der
-// Test es sagt - so ist sichtbar, welche Abrufe gleichzeitig offen sind.
+// abhaengt, steht jetzt in EINER Welle. Hier laeuft das echte Laden der
+// Uebersicht (reloadOverview(), views/overview.ts) gegen eine `api`, die erst
+// antwortet, wenn der Test es sagt - so ist sichtbar, welche Abrufe
+// gleichzeitig offen sind.
 // --------------------------------------------------------
 
-async function loadOverviewHarness({ cycleEnabled, personId, meId, meds = [], hidden = {} }) {
-  const src = healthSource();
-  const start = src.indexOf('async function loadOverview() {');
-  const end = src.indexOf('\n}\n', start) + 2;
-  assert.ok(start > 0 && end > start, 'loadOverview() nicht gefunden');
-  // Die Helfer der gebuendelten Anfrage (R23 S11) laufen mit: ohne sie gaebe
-  // es im Stand davor nichts zu laden, und der Fall unten wuerde dort nicht
-  // rot, sondern stolperte.
-  const helpersStart = src.indexOf('const MED_LOG_WINDOW_MAX_DAYS');
-  const helpersEnd = src.indexOf('\n}\n', src.indexOf('function splitMedPlans(')) + 2;
-  const helpers = helpersStart > 0 && helpersEnd > helpersStart ? src.slice(helpersStart, helpersEnd) : '';
-  const body = `${helpers}\n${src.slice(start, end)}`;
+const { __test: healthHelpers } = await import('../public/pages/health/index.ts');
+const { maybeMountOverview, reloadOverview } = await import('../public/pages/health/views/overview.ts');
+const { overview: overviewState } = await import('../public/pages/health/views/overview-model.ts');
+const { healthState } = await import('../public/pages/health/state.ts');
+const { deleteRowWithUndo } = await import('../public/pages/health/undo-delete.ts');
+const { todayKey, addLocalDays } = await import('../public/shared/date.js');
+const { stage } = await import('./overview-harness/stage.js');
 
+/** Eine `api`, deren GETs offen bleiben, bis der Test antwortet. */
+function offeneApi() {
   const open = [];
-  const api = {
-    get: (path) => new Promise((resolve, reject) => { open.push({ path, resolve, reject }); }),
-  };
-  const overview = { personId, meId, vitals: null, meds: null, cyclePeriods: null, cycleLogs: null, cycleSettings: undefined };
-  const AsyncFunction = (async () => {}).constructor;
-  const run = new AsyncFunction(
-    'overview', 'api', 'cycleEnabled', 'todayKey', 'addLocalDays', 'medLogWindowDays', 'OVERVIEW_ADHERENCE_DAYS', 'doseAttempts', 'visibleRows',
-    `${body}\nreturn loadOverview();`,
-  );
-  // Seit #2069 klaert ein gelungenes Laden offene Dosis-Versuche; die Wellen
-  // betrifft das nicht, deshalb hier nur ein Stellvertreter.
-  const doseAttempts = { confirmedBy() {} };
-  // Wie health.js: ein Eintrag in der Loeschfrist faellt aus der Liste.
-  const visibleRows = (area, rows) => (rows ?? []).filter((row) => !(hidden[area] ?? new Set()).has(row.id));
-  const done = run(overview, api, cycleEnabled, () => '2026-10-07', (key) => key, () => 30, 30, doseAttempts, visibleRows);
-  // Eine Welle = alles, was offen ist, sobald der Code nicht mehr weiterkommt.
-  const settle = () => new Promise((resolve) => setImmediate(resolve));
+  const saved = globalThis.__apiStub;
+  globalThis.__apiStub = { get: (path) => new Promise((resolve, reject) => { open.push({ path, resolve, reject }); }) };
+  return { open, restore: () => { if (saved === undefined) delete globalThis.__apiStub; else globalThis.__apiStub = saved; } };
+}
+
+/** Eine Welle = alles, was offen ist, sobald der Code nicht mehr weiterkommt. */
+const settle = async () => { for (let i = 0; i < 5; i += 1) await new Promise((resolve) => setImmediate(resolve)); };
+
+async function loadOverviewHarness({ cycleEnabled, personId, meId, meds = [] }) {
+  const api = offeneApi();
+  healthHelpers.setViewStateForTest('overview', { root: null, personId, meId, vitals: null, meds: null, cyclePeriods: null, cycleLogs: null, cycleSettings: undefined, error: false });
+  const cycleBefore = healthState.cycleEnabled;
+  healthState.cycleEnabled = cycleEnabled;
+  // reloadOverview() faengt einen Fehler in `overview.error` und meldet ihn.
+  const errorBefore = console.error;
+  const gemeldet = [];
+  console.error = (...args) => { gemeldet.push(args); };
+  const done = reloadOverview().finally(() => { console.error = errorBefore; healthState.cycleEnabled = cycleBefore; api.restore(); });
   const answer = (pick) => {
-    for (const req of open.splice(0)) {
+    for (const req of api.open.splice(0)) {
       if (req.path.includes('/medications?') || req.path === '/health/medications') req.resolve({ data: meds });
       else if (pick) pick(req);
       else req.resolve({ data: req.path === '/health/cycle/settings' ? {} : [] });
@@ -239,16 +272,23 @@ async function loadOverviewHarness({ cycleEnabled, personId, meId, meds = [], hi
   const finished = () => {
     let timer;
     const late = new Promise((_, reject) => {
-      timer = setTimeout(() => reject(new Error(`loadOverview() wartet noch auf: ${paths(open).join(', ')}`)), 500);
+      timer = setTimeout(() => reject(new Error(`die Uebersicht wartet noch auf: ${paths(api.open).join(', ')}`)), 500);
     });
     return Promise.race([done, late]).finally(() => clearTimeout(timer));
   };
-  return { open, overview, done, finished, settle, answer };
+  return { open: api.open, overview: overviewState, finished, settle, answer, gemeldet };
 }
 
 const paths = (open) => open.map((req) => req.path.replace(/\?.*$/, '')).sort();
 
-test('overview: vitals, medications and all three cycle requests are one wave', async () => {
+test('overview: vitals, medications and all three cycle requests are one wave', async (t) => {
+  // Kurz nach Mitternacht im Haushalt (Berlin), in UTC noch der Vortag: das
+  // Fenster endet am Ende des HAUSHALTStags, nicht des UTC-Tags.
+  const { setDisplayTimeZone } = await import('../public/shared/timezone.js');
+  setDisplayTimeZone('Europe/Berlin');
+  t.mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-10-06T22:30:00Z') });
+  t.after(() => setDisplayTimeZone(null));
+  assert.equal(todayKey(), '2026-10-07', 'Vorbedingung: der Haushaltstag ist der 7.');
   const h = await loadOverviewHarness({ cycleEnabled: true, personId: 4, meId: 4, meds: [{ id: 9 }] });
   await h.settle();
 
@@ -262,26 +302,29 @@ test('overview: vitals, medications and all three cycle requests are one wave', 
   // Medikament zwei Anfragen - der Einstieg schickte 27.
   const medsReq = h.open.find((req) => req.path.startsWith('/health/medications'));
   assert.match(medsReq.path, /[?&]include=schedules,logs(&|$)/);
-  assert.match(medsReq.path, /[?&]logs_from=\d{4}-\d{2}-\d{2}T00:00&logs_to=2026-10-07T23:59$/);
+  assert.ok(medsReq.path.endsWith('&logs_to=2026-10-07T23:59'), `bis zum Ende des Haushaltstags: ${medsReq.path}`);
+  assert.match(medsReq.path, /[?&]logs_from=\d{4}-\d{2}-\d{2}T00:00&/);
   h.answer();
   await h.settle();
   assert.deepEqual(paths(h.open), [], 'nach der einen Welle ist nichts mehr offen');
   await h.finished();
   assert.deepEqual(h.overview.cycleSettings, {});
+  assert.equal(h.overview.error, false);
 });
 
 test('overview: each medication keeps its own log window from the bundled answer', async () => {
+  const today = todayKey();
   const meds = [
-    { id: 9, logs: [{ id: 1, scheduled_at: '2026-10-07T08:00' }, { id: 2, scheduled_at: '2026-09-01T08:00' }], schedules: [{ id: 5 }] },
-    { id: 10, prn: 1, min_interval_hours: 600, logs: [{ id: 3, taken_at: '2026-09-15T10:00' }] },
+    { id: 9, logs: [{ id: 1, scheduled_at: `${today}T08:00` }, { id: 2, scheduled_at: `${addLocalDays(today, -200)}T08:00` }], schedules: [{ id: 5 }] },
+    { id: 10, prn: 1, min_interval_hours: 600, logs: [{ id: 3, taken_at: `${addLocalDays(today, -1)}T10:00` }] },
   ];
   const h = await loadOverviewHarness({ cycleEnabled: false, personId: 4, meId: 4, meds });
   await h.settle();
   h.answer();
   await h.finished();
-  // addLocalDays im Harness ist die Identitaet: die Grenze ist dann der Tag
-  // selbst - Eintraege davor fallen, der Rest bleibt je Medikament.
+  // Was vor dem Fenster des Medikaments liegt, faellt - der Rest bleibt je Medikament.
   assert.deepEqual(h.overview.logsByMed[9].map((row) => row.id), [1]);
+  assert.deepEqual(h.overview.logsByMed[10].map((row) => row.id), [3]);
   assert.deepEqual(h.overview.schedulesByMed[9].map((row) => row.id), [5]);
   assert.deepEqual(h.overview.schedulesByMed[10], []);
   assert.equal('logs' in h.overview.meds[0], false, 'die Liste traegt die Zusaetze nicht weiter');
@@ -289,14 +332,30 @@ test('overview: each medication keeps its own log window from the bundled answer
 
 // R23 S11 (Rest aus S4): ein geloeschter Dosis-Eintrag stand fuer die Dauer
 // der Loeschfrist weiter in der Uebersicht - reloadMedViews zeichnet sie neu,
-// und der Server kennt den Eintrag noch.
+// und der Server kennt den Eintrag noch. Die Frist beginnt hier wie beim
+// Loeschen im Bereich (deleteRowWithUndo) und endet mit ihrem restore().
 test('overview: a dose entry in its undo window is left out like in the meds area', async () => {
-  const meds = [{ id: 9, logs: [{ id: 1, scheduled_at: '2026-10-07T08:00' }, { id: 2, scheduled_at: '2026-10-07T20:00' }], schedules: [] }];
-  const h = await loadOverviewHarness({ cycleEnabled: false, personId: 4, meId: 4, meds, hidden: { medLogs: new Set([2]) } });
-  await h.settle();
-  h.answer();
-  await h.finished();
-  assert.deepEqual(h.overview.logsByMed[9].map((row) => row.id), [1]);
+  const today = todayKey();
+  const meds = [{ id: 9, logs: [{ id: 1, scheduled_at: `${today}T08:00` }, { id: 2, scheduled_at: `${today}T07:00` }], schedules: [] }];
+  let frist = null;
+  globalThis.__undoStub = (o) => { frist = o; };
+  try {
+    deleteRowWithUndo({ area: 'medLogs', id: 2, path: '/health/logs/2', message: 'm', reload: () => {}, errorKey: 'e' });
+    assert.ok(frist, 'Vorbedingung: die Loeschfrist laeuft');
+    const h = await loadOverviewHarness({ cycleEnabled: false, personId: 4, meId: 4, meds });
+    await h.settle();
+    h.answer();
+    await h.finished();
+    assert.deepEqual(h.overview.logsByMed[9].map((row) => row.id), [1], 'in der Frist fehlt der Eintrag');
+    await frist.restore();
+    const danach = await loadOverviewHarness({ cycleEnabled: false, personId: 4, meId: 4, meds });
+    await danach.settle();
+    danach.answer();
+    await danach.finished();
+    assert.deepEqual(danach.overview.logsByMed[9].map((row) => row.id).sort(), [1, 2], 'nach der Frist steht er wieder');
+  } finally {
+    delete globalThis.__undoStub;
+  }
 });
 
 test('overview: the cycle rule still decides what is requested at all', async () => {
@@ -323,22 +382,53 @@ test('overview: failing cycle settings stay harmless, any other failure aborts t
   soft.answer((req) => (req.path === '/health/cycle/settings' ? req.reject(new Error('500')) : req.resolve({ data: [] })));
   await soft.finished();
   assert.deepEqual(soft.overview.cycleSettings, {});
+  assert.equal(soft.overview.error, false);
 
   const hard = await loadOverviewHarness({ cycleEnabled: true, personId: 4, meId: 4 });
   await hard.settle();
   hard.answer((req) => (req.path.startsWith('/health/cycle/periods') ? req.reject(new Error('403')) : req.resolve({ data: [] })));
-  await assert.rejects(hard.finished(), /403/);
+  await hard.finished();
+  assert.match(String(hard.overview.error?.message), /403/, 'das Laden bricht ab');
+  assert.equal(hard.overview.cycleSettings, undefined, 'nichts aus der abgebrochenen Welle uebernommen');
+  assert.equal(hard.gemeldet.length, 1, 'und meldet es');
 });
 
+// R23 (D4): die Person kommt aus der Sitzung (utils/health-person.js). Steht
+// dort eine fremde und ist die Liste noch nicht da, erst die Liste - sonst
+// laufen beide nebeneinander wie bisher.
 test('overview: members and data load side by side once the person is known', async () => {
-  const src = healthSource();
-  const mount = src.slice(src.indexOf('async function mountOverview() {'), src.indexOf('async function loadOverview() {'));
-  // R23 (D4): die Person kommt aus der Sitzung (utils/health-person.js). Steht
-  // dort eine fremde und ist die Liste noch nicht da, erst die Liste - sonst
-  // laufen beide nebeneinander wie bisher.
-  assert.match(mount, /const unchecked = stored != null && stored !== overview\.meId && !overview\.members\.length;/);
-  assert.match(mount, /pickHealthPerson\(\{ members: overview\.members, meId: overview\.meId, stored \}\)/);
-  assert.match(mount, /await Promise\.all\(\[loadHealthMembers\(overview, healthUser\), loadOverview\(\)\]\);/);
-  assert.match(mount, /\} else \{\s*await loadHealthMembers\(overview, healthUser\);\s*await loadOverview\(\);/,
-    'ohne bekannte Person bestimmt weiter die Mitgliederliste, wer gezeigt wird');
+  const einstieg = async ({ gespeichert = null, mitglieder = [] } = {}) => {
+    const s = stage({ session: gespeichert == null ? [] : [['yuvomi-health-person:4', String(gespeichert)]] });
+    const api = offeneApi();
+    try {
+      s.doc.body.insertAdjacentHTML('beforeend', '<div id="h"><div data-overview-root></div></div>');
+      healthState._container = s.doc.querySelector('#h');
+      healthState.healthUser = { id: 4, display_name: 'Ada' };
+      healthHelpers.setViewStateForTest('overview', { root: null, loaded: false, meId: 4, personId: 4, members: mitglieder });
+      maybeMountOverview('/health');
+      await settle();
+      const erste = paths(api.open);
+      const anfragen = [...api.open];
+      for (const req of api.open.splice(0)) req.resolve({ data: req.path === '/family/members' ? [{ id: 4, display_name: 'Ada' }, { id: 9, display_name: 'Bo' }] : [] });
+      await settle();
+      const zweite = api.open.map((req) => req.path);
+      for (const req of api.open.splice(0)) req.resolve({ data: [] });
+      await settle();
+      return { erste, zweite, anfragen: anfragen.map((r) => r.path) };
+    } finally {
+      api.restore();
+      healthState._container = null;
+      healthHelpers.setViewStateForTest('overview', { root: null, loaded: false, members: [] });
+      s.restore();
+    }
+  };
+  const ich = await einstieg();
+  assert.ok(ich.erste.includes('/family/members') && ich.erste.includes('/health/vitals'), `ohne Sitzungsperson in einer Welle: ${ich.erste}`);
+  const fremd = await einstieg({ gespeichert: 9 });
+  assert.deepEqual(fremd.erste, ['/family/members'], 'fremde Person in der Sitzung, Liste unbekannt: erst die Liste');
+  assert.ok(fremd.zweite.some((p) => p.startsWith('/health/vitals?user_id=9')), `dann die Daten der geprueften Person: ${fremd.zweite}`);
+  const bekannt = await einstieg({ gespeichert: 9, mitglieder: [{ id: 4, display_name: 'Ada' }, { id: 9, display_name: 'Bo' }] });
+  assert.ok(bekannt.anfragen.some((p) => p.startsWith('/health/vitals?user_id=9')), `Liste bekannt: gleich die Daten der Person: ${bekannt.anfragen}`);
+  assert.ok(!bekannt.anfragen.includes('/family/members'), 'und keine zweite Mitgliederliste');
 });
+

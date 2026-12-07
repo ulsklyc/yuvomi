@@ -38,7 +38,7 @@ const VOID_TAGS = new Set(['area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'i
 /** @typedef {{ combinator: string, compound: string }} SelectorStep */
 /** @typedef {{ type: string, name: string, op?: string, value?: string, arg?: string }} SelectorPart */
 /** Pseudoklassen je Element (`hover`) - oder, in DOM-Abfragen, eine Funktion, die sie live beantwortet. */
-/** @typedef {Map<FakeElement, Set<string>> | ((el: FakeElement, name: string) => boolean)} SelectorState */
+/** @typedef {Map<FakeElement, Set<string>> | ((el: FakeElement, name: string, arg?: string) => boolean)} SelectorState  Eine Funktion bekommt das Argument der Pseudoklasse mit (`:has(+ x)` -> `+ x`). */
 
 // --------------------------------------------------------------------------
 // Selektoren
@@ -173,7 +173,7 @@ function matchesSimple(part, el, state) {
       if (part.name === 'last-child') return siblingsOf(el).at(-1) === el;
       if (part.name === 'not') return !splitTop(part.arg ?? '').some((s) => matchesComplex(s, el, state));
       if (part.name === 'is' || part.name === 'where') return splitTop(part.arg ?? '').some((s) => matchesComplex(s, el, state));
-      if (typeof state === 'function') return state(el, part.name);
+      if (typeof state === 'function') return state(el, part.name, part.arg);
       return Boolean(state?.get(el)?.has(part.name));
     }
     default: return false;
