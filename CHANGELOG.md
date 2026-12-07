@@ -27,6 +27,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   from applying. Deleting takes only the events you could delete one by one; another member's
   private event, or one you may not edit, moves to the default calendar instead. Existing API
   callers that send no body keep today's behavior unchanged.
+- **Serbian dinar (RSD) as a currency.** A household in Serbia can now keep its budget, accounts,
+  subscriptions and split expenses in RSD instead of converting every amount by hand (D#3136).
 
 ### Fixed
 - **A hidden birthday layer hides every birthday of a day.** With the birthday layer switched
