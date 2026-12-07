@@ -229,6 +229,8 @@ function liveState(el, name) {
   if (name === 'focus' || name === 'focus-visible') return el.ownerDocument.activeElement === el;
   if (name === 'checked') return el.hasAttribute('checked');
   if (name === 'disabled') return el.hasAttribute('disabled');
+  // showPopover()/hidePopover() unten setzen und nehmen diese Markierung.
+  if (name === 'popover-open') return el.hasAttribute('data-popover-open');
   throw new Error(`fake-dom: Pseudoklasse :${name} kennt diese Attrappe nicht`);
 }
 

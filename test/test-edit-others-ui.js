@@ -15,11 +15,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { pageSource, healthSource } from './page-files.js';
+import { pageSource } from './page-files.js';
+import { withHealth, settle } from './health-harness.js';
 
 const perms = await import('../public/permissions.js');
 const { childStartSummary } = await import('../public/settings/pages/admin-permissions.js');
 const hp = await import('../public/utils/health-person.js');
+const { update: updateHealth } = await import('../public/pages/health/index.ts');
 
 const src = (rel) => readFileSync(new URL(`../public/${rel}`, import.meta.url), 'utf8');
 
@@ -114,15 +116,122 @@ test('Gesundheit: eine Personenwahl je Sitzung, geprueft gegen die Liste', () =>
   }
   assert.equal(hp.readHealthPerson(2), null, 'ohne Speicher gilt die eigene Person');
 
-  const health = healthSource();
-  for (const view of ['vitals', 'meds', 'labs', 'activity', 'prevention', 'nutrition', 'overview', 'cycle']) {
-    assert.match(health, new RegExp(`adoptSessionPerson\\(${view}\\);\\n  if \\(${view}\\.root === root && ${view}\\.loaded\\) return;`),
-      `${view}: liest die Person der Sitzung beim Oeffnen`);
+});
+
+// Die laufende Seite (die echte render() im Fake-DOM, test/health-harness.js):
+// EINE Person fuer das ganze Modul. Jeder Bereich liest sie beim Oeffnen,
+// der Wechsel in einem Bereich schreibt sie, und was nicht in der Liste
+// steht, faellt auf mich zurueck.
+const MITGLIEDER = { data: [{ id: 1, display_name: 'Ada' }, { id: 3, display_name: 'Emma' }] };
+const FASTEN = { data: { history: [], settings: {}, canWrite: true } };
+const seite = (route, more = {}) => ({
+  route, capabilities: { health_use_fasting: 'allow' },
+  answers: { '/family/members': MITGLIEDER, '/health/fasting/state': FASTEN, ...more },
+});
+const BEREICHE = [
+  ['vitals', '/health/vitals', '/health/vitals?user_id='],
+  ['meds', '/health/meds', '/health/medications?user_id='],
+  ['labs', '/health/labs', '/health/labs?user_id='],
+  ['activity', '/health/activity', '/health/activities?user_id='],
+  ['prevention', '/health/prevention', '/health/prevention/records?user_id='],
+  ['nutrition', '/health/nutrition', '/health/nutrition/entries?user_id='],
+  ['overview', '/health', '/health/medications?user_id='],
+  ['cycle', '/health/cycle', '/health/cycle/periods?user_id='],
+  ['fasting', '/health/fasting', '/health/fasting/state?user_id='],
+];
+async function geheZu(path) {
+  for (const loc of [globalThis.location, globalThis.window.location]) loc.pathname = path;
+  await updateHealth({ path });
+  await settle(40);
+}
+/**
+ * Fuer wen die Anfragen eines Bereichs laden, in Reihenfolge: die id aus
+ * `user_id=`, oder 1 (ich), wenn der Bereich fuer mich ohne den Parameter fragt
+ * (das Fasten).
+ */
+const geladenFuer = (asked, prefix) => {
+  const base = prefix.replace(/\?user_id=$/, '');
+  return asked.flatMap((a) => {
+    if (a === base) return [1];
+    if (!a.startsWith(prefix)) return [];
+    return [Number(/^\d+/.exec(a.slice(prefix.length))?.[0])];
+  });
+};
+const fragtNach = (asked, prefix, id) => geladenFuer(asked, prefix).includes(id);
+
+test('Gesundheit: jeder Bereich liest die Person der Sitzung beim Oeffnen', async () => {
+  for (const [name, route, laden] of BEREICHE) {
+    await withHealth(seite(route), async ({ asked }) => {
+      assert.ok(fragtNach(asked, laden, 1), `${name}: zuerst die eigene Person (${asked.filter((a) => a.includes('user_id')).join(' ')})`);
+      // Anderswo umgeschaltet (auch im Fasten): beim naechsten Oeffnen neu laden.
+      await geheZu(route === '/health' ? '/health/vitals' : '/health');
+      hp.writeHealthPerson(1, 3);
+      asked.length = 0;
+      await geheZu(route);
+      assert.ok(fragtNach(asked, laden, 3), `${name}: liest die Person der Sitzung beim Oeffnen (${asked.filter((a) => a.includes('user_id')).join(' ') || 'nichts geladen'})`);
+    });
   }
-  assert.match(health, /view\.personId = id;\s*\/\/[^\n]*\n\s*writeHealthPerson\(view\.meId, id\);/);
-  assert.match(health, /view\.personId = pickHealthPerson\(\{ members: view\.members, meId: view\.meId, stored: readHealthPerson\(view\.meId\) \}\);/);
-  assert.match(health, /if \(healthPersonIsOther\(healthUser\?\.id\)\) \{\s*for \(const area of HEALTH_AREAS/);
-  const fasting = src('pages/health/views/fasting.ts');
-  assert.match(fasting, /const wanted = readHealthPerson\(userId\) \?\? userId;/);
-  assert.match(fasting, /writeHealthPerson\(view\.self, id\);/);
+});
+
+test('Gesundheit: der Wechsel schreibt die Person der Sitzung, gepruefte Wahl gegen die Liste', async () => {
+  for (const [name, route, laden] of BEREICHE) {
+    await withHealth(seite(route), async ({ container, stage, asked }) => {
+      const option = container.querySelector('[data-person-id="3"]');
+      assert.ok(option, `${name}: Reichweite, die Personenwahl steht`);
+      option.click();
+      await settle(40);
+      assert.equal(hp.readHealthPerson(1), 3, `${name}: der Wechsel schreibt die Person der Sitzung`);
+      assert.ok(fragtNach(asked, laden, 3), `${name}: und laedt sie`);
+      assert.ok(stage.sessionStore.map.size > 0);
+    });
+  }
+  // Gespeichert ist jemand, der nicht (mehr) in der Liste steht: zurueck zu mir.
+  // Und jemand, der drinsteht, gilt vom ersten Laden an.
+  for (const [name, route, laden] of BEREICHE) {
+    await withHealth({ ...seite(route), session: [['yuvomi-health-person:1', '9']] }, ({ asked }) => {
+      // Das Fasten fragt erst und faellt dann zurueck; jeder andere Bereich
+      // waehlt vorher gegen die Liste.
+      const fuer = geladenFuer(asked, laden);
+      assert.equal(fuer.at(-1), 1, `${name}: 9 steht nicht in der Liste, geladen wird fuer mich (${fuer.join(',')})`);
+      if (name !== 'fasting') assert.deepEqual(fuer.filter((id) => id === 9), [], `${name}: gewaehlt wird gegen die Liste, bevor geladen wird`);
+    });
+    await withHealth({ ...seite(route), session: [['yuvomi-health-person:1', '3']] }, ({ asked }) => {
+      assert.deepEqual([...new Set(geladenFuer(asked, laden))], [3], `${name}: die Person der Sitzung vom ersten Laden an`);
+    });
+  }
+});
+
+test('Gesundheit: steht eine andere Person in der Gesundheit, sagt kein Bereichsstatus etwas ueber mich', async () => {
+  const DATEN = { '/health/vitals': { data: [{ id: 41, user_id: 1, type: 'weight', value_num: 72.4, unit: 'kg', measured_at: '2026-06-15T08:00' }] } };
+  const status = (container) => container.querySelectorAll('[data-health-area-status]').map((el) => el.textContent).filter(Boolean);
+  await withHealth(seite('/health', DATEN), ({ container }) => {
+    assert.ok(status(container).length > 0, 'Vorbedingung: mit der eigenen Person sagen die Bereiche etwas');
+  });
+  // Die Statuszeilen laden die eigenen Daten ohne `user_id`: so eine Anfrage
+  // bei einer anderen Person hiesse, die Zeile wuerde ueber mich gefuellt.
+  const EIGENE = ['/health/vitals', '/health/medications', '/health/labs', '/health/activities', '/health/prevention/due'];
+  const eigeneStatus = (asked) => asked.filter((a) => EIGENE.includes(a));
+  await withHealth(seite('/health', DATEN), ({ asked }) => {
+    assert.ok(eigeneStatus(asked).length > 0, 'Vorbedingung: mit der eigenen Person laden die Zeilen meine Daten');
+  });
+  await withHealth({ ...seite('/health', DATEN), session: [['yuvomi-health-person:1', '3']] }, async ({ container, asked }) => {
+    assert.equal(hp.readHealthPerson(1), 3, 'Vorbedingung: die andere Person ist gewaehlt');
+    assert.deepEqual(status(container), [], 'kein "Gewicht 72,4 kg" ueber die falsche Person');
+    assert.deepEqual(eigeneStatus(asked), [], 'die Liste fragt gar nicht erst nach meinen Daten');
+    // Wer einen Bereich verlaesst, laesst dessen Zeile nachziehen - auch die bleibt leer.
+    await geheZu('/health/vitals');
+    await geheZu('/health/meds');
+    assert.deepEqual(status(container), [], 'der verlassene Bereich sagt nichts ueber mich');
+    assert.deepEqual(eigeneStatus(asked), [], 'auch das Nachziehen fragt nicht nach meinen Daten');
+    // Es gibt nichts zu laden: die leeren Zeilen stehen sofort, ohne Laderunde
+    // und ohne den Wartetimer der eigenen Person.
+    const { healthState } = await import('../public/pages/health/state.ts');
+    const { refreshAllAreaStatuses } = await import('../public/pages/health/area-status.ts');
+    const liste = container.querySelector('.health-areas');
+    healthState._statusRevealPending = true;
+    liste.setAttribute('data-health-status-pending', '');
+    refreshAllAreaStatuses();
+    assert.equal(liste.hasAttribute('data-health-status-pending'), false, 'die Liste deckt im selben Zug auf');
+    assert.equal(healthState._statusReveal, null, 'keine Laderunde fuer eine andere Person');
+  });
 });
