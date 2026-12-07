@@ -268,10 +268,11 @@ export function continuesForeignSeries(task) {
  */
 function foreignSeriesEnded(task, tz) {
   if (!continuesForeignSeries(task)) return false;
+  const now = new Date();
   return nextDueAfterCompletion({
     anchorDate: task.due_date,
     rule: task.recurrence_rule,
-    completedOn: utcToWall(new Date().toISOString(), tz)?.date ?? utcDateKey(),
+    completedOn: utcToWall(now.toISOString(), tz)?.date ?? utcDateKey(now),
     fromCompletion: !!task.recurrence_from_completion,
   }) === null;
 }

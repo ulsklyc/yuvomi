@@ -29,8 +29,8 @@ let reads = 0;
 // themselves (external calendars, the outbound queue), so its total says less
 // than this count, which has to be zero.
 let caldavSyncReads = 0;
-// The same for server/services/caldav-reminders-sync.js (group 8): its run
-// calls the VTODO outbound queue, which still reads its own connection.
+// The same for server/services/caldav-reminders-sync.js (group 8): since
+// group 9 its run hands its connection to the VTODO outbound queue too.
 let remindersSyncReads = 0;
 // The same for the VTODO outbound under server/services/caldav-todo-outbound/
 // (group 9): its passes call the upload notes (caldav-upload-attempts.js),
