@@ -393,14 +393,14 @@ test('R24 E10: Einnehmen ist der Abhak-Ring vor der Zeile, mit Namen, in beiden 
   // G5-Gesundheit-P2-1). Einnehmen ist ein Abhaken mit feststehendem Ergebnis,
   // dafuer gibt es EIN Zeichen (R23 D7): `.check-ring`. Ueberspringen bleibt
   // Eintrag im Mehr-Knopf (R21, D10); der Name nennt das Medikament.
-  const dosis = (medicationId) => ({ medicationId, scheduleId: 2, scheduledAt: '2026-06-15T08:00', time: '08:00', dose_qty: 1 });
-  const med = (id, name) => ({ id, name, active: 1, prn: 0 });
-  const knoepfe = (html) => ({
+  const dosis = /** @param {number} medicationId */ (medicationId) => /** @type {Parameters<typeof healthHelpers.dueRowMarkup>[0]} */ ({ medicationId, scheduleId: 2, scheduledAt: '2026-06-15T08:00', time: '08:00', dose_qty: 1 });
+  const med = /** @param {number} id @param {string} name */ (id, name) => /** @type {Parameters<typeof healthHelpers.dueRowMarkup>[1]} */ ({ id, name, active: 1, prn: 0 });
+  const knoepfe = /** @param {string} html */ (html) => ({
     take: html.match(/<button[^>]*data-(?:ov-)?dose-take[^>]*>[\s\S]*?<\/button>/)?.[0],
     skip: html.match(/<button[^>]*data-(?:ov-)?dose-skip[^>]*>[\s\S]*?<\/button>/)?.[0],
     more: html.match(/<button[^>]*row-action--more[^>]*>/)?.[0],
   });
-  const label = (tag) => tag.match(/aria-label="([^"]*)"/)?.[1] ?? '';
+  const label = /** @param {string} tag */ (tag) => tag.match(/aria-label="([^"]*)"/)?.[1] ?? '';
   healthHelpers.setViewStateForTest('meds', { meId: 1, personId: 1 });
   try {
     const renderers = [
@@ -420,7 +420,7 @@ test('R24 E10: Einnehmen ist der Abhak-Ring vor der Zeile, mit Namen, in beiden 
       assert.match(a.skip, /data-med-id="1"[\s\S]*data-scheduled-at="2026-06-15T08:00"/, `${wo}: der Eintrag traegt die Daten der Dosis`);
       assert.match(a.take, /data-med-id="1"[\s\S]*data-scheduled-at="2026-06-15T08:00"/, `${wo}: der Ring traegt die Daten der Dosis`);
       assert.notEqual(label(a.take), label(a.more), `${wo}: zwei Knoepfe, zwei Namen`);
-      assert.notEqual(label(a.take), label(b.take), `${wo}: zwei Medikamente, zwei Namen`);
+      assert.notEqual(label(a.take), label(/** @type {string} */ (b.take)), `${wo}: zwei Medikamente, zwei Namen`);
       // Eingenommen: der volle Ring als Zeichen, kein Knopf, kein Wort am Ende.
       const taken = render(dosis(1), med(1, 'Vitamin D3'), { id: 5, status: 'taken' });
       assert.match(taken, /<span class="health-dose__check check-ring check-ring--static check-ring--done" role="img"/, `${wo}: eingenommen = voller Ring`);

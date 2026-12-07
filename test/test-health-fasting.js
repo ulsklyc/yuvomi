@@ -267,7 +267,7 @@ test('the fasting day is an ordinal: the first day of a fast reads "day 1", neve
   const start = Date.parse('2026-09-26T08:00:00Z');
   const active = { start_at: new Date(start).toISOString(), goal_minutes: 2880 };
   const RealNow = Date.now;
-  const dayAt = (hours) => {
+  const dayAt = /** @param {number} hours */ (hours) => {
     Date.now = () => start + hours * 3600e3;
     const root = clockRoot(dialHost());
     updateFastingClock(root, active, null, {});
@@ -293,7 +293,7 @@ const { sheet } = await import('./css-cascade.js');
 /* Die Fastenseite, wie die Gesundheit sie zeichnet (test/health-harness.js):
  * zwei Personen im Haushalt, ein beendetes Fasten im Verlauf - oder keins. */
 const FAST = { id: 11, revision: 1, start_at: '2026-06-10T18:00:00Z', end_at: '2026-06-11T10:00:00Z', start_tzid: 'America/New_York', goal_minutes: 960, rating: 4 };
-const fastenSeite = ({ active = null, history = [FAST] } = {}) => ({
+const fastenSeite = /** @param {{ active?: Record<string, unknown> | null, history?: Array<Record<string, unknown>> }} [opts] */ ({ active = null, history = [FAST] } = {}) => ({
   route: '/health/fasting', capabilities: { health_use_fasting: 'allow' },
   answers: {
     '/family/members': { data: [{ id: 1, display_name: 'Ada' }, { id: 2, display_name: 'Bo' }] },
@@ -323,6 +323,7 @@ test('fasting reminders are switches (role=switch on the shared .toggle track), 
 
 // Sichtbarer Text einer Ueberschrift: Tags wiederholt entfernen, bis nichts mehr
 // greift - ein einzelner replace-Lauf liesse verschachtelte Reste stehen.
+/** @param {string} markup */
 function textOf(markup) {
   let text = markup;
   let prev;
@@ -349,11 +350,11 @@ test('a fasting help button never repeats the heading it explains (no "Your goal
 
 test('fasting picks the person with the shared health pill, not a full-width native select', async () => {
   await withHealth(fastenSeite(), ({ container }) => {
-    const kopf = container.querySelector('[data-fasting-shell]');
+    const kopf = /** @type {import('./fake-dom.js').FakeElement} */ (container.querySelector('[data-fasting-shell]'));
     assert.equal(kopf.querySelectorAll('select').length, 0, 'natives Personen-Select ist zurueck');
     const pille = kopf.querySelectorAll('.health-person-switcher');
     assert.equal(pille.length, 1, 'das Fasten nutzt die Pille der Gesundheit');
-    assert.match(pille[0].querySelector('.health-person-switcher__trigger').getAttribute('aria-label'), /^health\.fasting\.person: Ada/, 'mit dem eigenen Label, die eigene Person gewaehlt');
+    assert.match(/** @type {string} */ (/** @type {import('./fake-dom.js').FakeElement} */ (pille[0].querySelector('.health-person-switcher__trigger')).getAttribute('aria-label')), /^health\.fasting\.person: Ada/, 'mit dem eigenen Label, die eigene Person gewaehlt');
   });
 });
 
@@ -411,7 +412,7 @@ test('R14 P3: am gezeichneten Fasten - Kanon-Datumsfeld, row-action mit Objektna
 // laufendes und ohne letztes Fasten faellt der Ring weg (Verlauf bei y=366).
 test('Fasten leer: kein leerer Ring als Held (Critique 2026-10-16)', async () => {
   const css = sheet('health.css');
-  const held = async (stand) => withHealth(fastenSeite(stand), ({ container }) => {
+  const held = /** @param {Parameters<typeof fastenSeite>[0]} stand */ async (stand) => withHealth(fastenSeite(stand), ({ container }) => {
     const hero = fastenWurzel(container).querySelector('section.fasting-hero');
     assert.ok(hero, 'die Heldenkarte ist gezeichnet');
     return { idle: hero.classList.contains('fasting-hero--idle'), ring: css.value(hero.querySelector('.fasting-dial'), 'display') };
@@ -428,14 +429,14 @@ test('Fasten leer: kein leerer Ring als Held (Critique 2026-10-16)', async () =>
 // Die Ziel-Leiste auf der gezeichneten Seite: die gleitende Kapsel wie jede
 // Segmentleiste, die Wahl faerbt keinen Knopf um.
 test('R14 P3: die gezeichnete Ziel-Leiste traegt die Kapsel, die Wahl ist ein Radio, kein umgefaerbter Knopf', async () => {
-  await withHealth({ ...fastenSeite(), writes: Object.fromEntries(['put', 'patch', 'post'].map((m) => [m, async (_p, body) => ({ data: { ...body } })])) }, async ({ container }) => {
+  await withHealth({ ...fastenSeite(), writes: Object.fromEntries(['put', 'patch', 'post'].map((m) => [m, async (_p, body) => ({ data: { .../** @type {Record<string, unknown>} */ (body) } })])) }, async ({ container }) => {
     const leiste = fastenWurzel(container).querySelector('[data-fasting-goal-host] .fasting-presets');
     assert.ok(leiste, 'Reichweite: die Ziel-Leiste steht');
     assert.ok(leiste.classList.contains('has-seg-indicator'), 'die Leiste traegt die gleitende Kapsel');
     assert.equal(leiste.querySelectorAll(':scope > .seg-indicator').length, 1, 'genau eine Kapsel');
     leiste.querySelector('[data-fasting-preset="16"]').click();
     // Im Moment der Wahl, vor dem Speichern: die Leiste markiert per Radio.
-    assert.deepEqual(leiste.querySelectorAll('[aria-checked="true"]').map((b) => b.getAttribute('data-tab-id')), ['16'], 'gewaehlt ist das Ziel');
+    assert.deepEqual(leiste.querySelectorAll('[aria-checked="true"]').map(/** @param {import('./fake-dom.js').FakeElement} b */ (b) => b.getAttribute('data-tab-id')), ['16'], 'gewaehlt ist das Ziel');
     assert.equal(leiste.querySelectorAll('.btn--primary, [aria-pressed]').length, 0, 'kein Knopf-Umfaerben als Auswahl');
     await new Promise((r) => setTimeout(r, 20));
   });
@@ -446,7 +447,7 @@ test('the fasting ring is a real stroke with round ends whose trace moves by tra
   const { DESKTOP, stylesheet } = await import('./css-cascade.js');
   const { readFileSync } = await import('node:fs');
   const css = sheet('fasting-controls.css');
-  const blatt = (name) => readFileSync(new URL(`../public/styles/${name}`, import.meta.url), 'utf8');
+  const blatt = /** @param {string} name */ (name) => readFileSync(new URL(`../public/styles/${name}`, import.meta.url), 'utf8');
   const mitReset = stylesheet('../public/styles/health.css', `${blatt('reset.css')}\n${blatt('health.css')}`);
   await withHealth(fastenSeite(), async ({ container }) => {
     const spur = fastenWurzel(container).querySelector('.fasting-dial__svg circle.fasting-dial__trace');

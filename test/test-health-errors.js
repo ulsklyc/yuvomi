@@ -211,10 +211,18 @@ async function mit(schreiben, lauf) {
  * Zuhoerer an einem Attrappen-Panel. `werte` belegt Felder. Liefert
  * `absenden(selector)` (der Submit-Handler des Formulars) und `element`.
  */
+/**
+ * @typedef {{ onSave: (panel: unknown) => void, content?: unknown }} DialogOpts
+ * @typedef {{
+ *   __openModal?: (o: DialogOpts) => void,
+ *   __reportFieldError?: (feld: unknown, text: string) => unknown,
+ *   __constraintErrors?: (form: unknown) => Array<[unknown, string]>,
+ * }} HealthErrorsGlobal
+ */
 async function dialog(oeffne, werte = {}) {
-  let opts = null;
-  globalThis.__openModal = (o) => { opts = o; };
-  try { await oeffne(); } finally { delete globalThis.__openModal; }
+  let opts = /** @type {DialogOpts | null} */ (null);
+  /** @type {HealthErrorsGlobal} */ (globalThis).__openModal = (o) => { opts = o; };
+  try { await oeffne(); } finally { delete /** @type {HealthErrorsGlobal} */ (globalThis).__openModal; }
   assert.ok(opts, 'der Dialog wurde geoeffnet');
   const handlers = new Map();
   const elements = new Map();
@@ -692,11 +700,12 @@ test('Seite: jedes Gesundheitsformular traegt novalidate und fragt die Regeln se
   assert.equal(ERFOLGSWEGE.length, 12, 'Reichweite: zwoelf Gesundheitsformulare');
   page.setViewStateForTest('meds', { list: [{ id: 3, name: 'Ibuprofen' }], logsByMed: { 3: [{ id: 4, status: 'taken', taken_at: '2026-01-05T08:00' }] } });
   page.setViewStateForTest('prevention', { types: [{ id: 12, name: 'Tetanus' }], records: [] });
+  /** @type {Array<[unknown, string]>} */
   const gemeldet = [];
-  globalThis.__reportFieldError = (feld, text) => gemeldet.push([feld, text]);
-  globalThis.__constraintErrors = (form) => [[form ?? 'feld', 'common.fieldMin{"min":"15"}']];
+  /** @type {HealthErrorsGlobal} */ (globalThis).__reportFieldError = (feld, text) => gemeldet.push([feld, text]);
+  /** @type {HealthErrorsGlobal} */ (globalThis).__constraintErrors = (form) => [[form ?? 'feld', 'common.fieldMin{"min":"15"}']];
   try {
-    for (const [name, oeffne, formSel] of ERFOLGSWEGE) {
+    for (const [name, oeffne, formSel] of /** @type {Array<[string, () => ReturnType<typeof dialog>, string]>} */ (/** @type {unknown} */ (ERFOLGSWEGE))) {
       const d = await oeffne();
       const forms = select(parseHtml(d.content), 'form');
       assert.deepEqual(forms.map((f) => `#${f.getAttribute('id')}`), [formSel], `${name}: genau das eine Formular`);
@@ -708,8 +717,8 @@ test('Seite: jedes Gesundheitsformular traegt novalidate und fragt die Regeln se
       assert.equal(calls.filter(([verb]) => verb !== 'GET').length, 0, `${name}: ein Feldfehler sendet nichts`);
     }
   } finally {
-    delete globalThis.__reportFieldError;
-    delete globalThis.__constraintErrors;
+    delete /** @type {HealthErrorsGlobal} */ (globalThis).__reportFieldError;
+    delete /** @type {HealthErrorsGlobal} */ (globalThis).__constraintErrors;
     page.setViewStateForTest('meds', { list: [], logsByMed: {} });
     page.setViewStateForTest('prevention', { types: [], records: [] });
   }

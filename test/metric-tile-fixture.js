@@ -12,6 +12,7 @@
 
 /* Der breiteste Wert zuerst: dreistellig ueber dreistellig ist der Fall, an dem
  * die Stufen bemessen sind. Die uebrigen zeigen, dass kurze Werte mitkommen. */
+/** @type {Array<[string, string]>} */
 export const VALUES = [
   ['116/74', 'mmHg'], ['180/110', 'mmHg'], ['98', '%'], ['72', 'bpm'],
   ['36,6', '°C'], ['7:30', 'Std.'], ['108', 'mg/dL'], ['82,4', 'kg'],
@@ -22,6 +23,12 @@ export const SPARK = '<svg class="metric-card__spark" viewBox="0 0 100 26" prese
 /* Ein Label, das in jeder Kachel unter ~250px zwei Zeilen braucht. */
 export const LONG_LABEL = 'Sauerstoffsättigung im Blut';
 
+/**
+ * @param {unknown} extraClass Klassen-Zusatz mit fuehrendem Leerzeichen (oder '')
+ * @param {[string, string]} valueUnit
+ * @param {{ label?: string, spark?: boolean }} [opts]
+ * @returns {string}
+ */
 export function tile(extraClass, [value, unit], { label = 'Blutdruck', spark = false } = {}) {
   return `<button type="button" class="metric-card metric-card--select${extraClass}">
     <span class="metric-card__head"><i class="metric-card__icon" aria-hidden="true"></i><span class="metric-card__label">${label}</span></span>
@@ -36,7 +43,7 @@ export function tile(extraClass, [value, unit], { label = 'Blutdruck', spark = f
  * sagen nichts ueber die geteilten Zeilen aus `.metric-rows`. Seit R24 (G5
  * P2-6) fuehren beide Kachelbauer die Trendlinie (`overviewVitalCardMarkup()`,
  * `cardMarkup()`). */
-export const mixed = (extraClass, { sparks }) => VALUES.map((v, i) => tile(extraClass, v, {
+export const mixed = (/** @type {string} */ extraClass, /** @type {{ sparks: boolean }} */ { sparks }) => VALUES.map((v, i) => tile(extraClass, v, {
   label: i % 4 === 1 ? LONG_LABEL : 'Blutdruck',
   spark: sparks && i % 2 === 0,
 })).join('');
@@ -77,9 +84,11 @@ export const CYCLE_CLASSES = ['cycle-hero', 'cycle-ring', 'cycle-today', 'cycle-
  * @returns {string[]}
  */
 export function skeleton(root, keep) {
-  const own = (el) => [...(el.classList ?? [])].filter((c) => keep.includes(c)).sort();
-  const name = (el) => `${el.tagName.toLowerCase()}.${own(el).join('.')}`;
+  const own = (/** @type {import('./fake-dom.js').FakeElement} */ el) => [...(el.classList ?? [])].filter((c) => keep.includes(c)).sort();
+  const name = (/** @type {import('./fake-dom.js').FakeElement} */ el) => `${el.tagName.toLowerCase()}.${own(el).join('.')}`;
+  /** @type {Set<string>} */
   const paths = new Set();
+  /** @type {(el: import('./fake-dom.js').FakeElement, prefix: string[]) => void} */
   const walk = (el, prefix) => {
     for (const child of el.children ?? []) {
       const mine = own(child).length ? [...prefix, name(child)] : prefix;

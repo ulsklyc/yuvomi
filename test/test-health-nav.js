@@ -21,7 +21,10 @@ import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
-const read = (rel) => readFileSync(join(ROOT, rel), 'utf8');
+/** @typedef {import('./fake-dom.js').FakeElement} FakeEl */
+/** @typedef {{ title: string, content?: string | (() => string), onSave?: (panel: FakeEl) => void, initialFocus?: string }} ModalOpts */
+/** @typedef {typeof globalThis & { __closeModal?: (opts?: Record<string, unknown>) => Promise<unknown>, __motionStub?: (name: string, host: FakeEl, opts?: { direction?: number }) => void, __advancedSection?: (inner: string, options?: { hint?: string }) => string }} TestGlobals */
+const read = (/** @type {string} */ rel) => readFileSync(join(ROOT, rel), 'utf8');
 // Die Modul-Listen des Servers stehen seit Phase 2, C3 im Einstellungs-Register
 // und werden importiert statt aus dem Routentext geschnitten.
 const { TOGGLEABLE_MODULES, MODULE_ORDER_RE, normalizeMobileNavOrder } = await import('../server/settings/values.ts');
@@ -114,7 +117,7 @@ test('jeder Bereich hat eine eigene, registrierte Adresse - und die Adresse nenn
 });
 
 test('alte /health?tab=<bereich>-Adressen landen auf der Adresse des Bereichs', () => {
-  const loc = (search, hash = '') => ({ pathname: '/health', search, hash });
+  const loc = (/** @type {string} */ search, hash = '') => ({ pathname: '/health', search, hash });
   for (const area of HEALTH_AREAS({ cycleEnabled: true, fastingEnabled: true })) {
     assert.equal(legacyHealthTabPath(loc(`?tab=${area.id}`)), area.route, `?tab=${area.id}`);
   }
@@ -531,7 +534,7 @@ const zug = () => settle(20);
 /** Zyklus mit fuenf abgeschlossenen Perioden im 28-Tage-Takt bis vor zehn Tagen. */
 function zyklus({ offen = false, blutung = false, settings = {} } = {}) {
   const heute = heuteKey();
-  const perioden = [0, 1, 2, 3, 4].map((i) => ({ id: 50 + i, user_id: 1, start_date: addLocalDays(heute, -10 - 28 * i), end_date: addLocalDays(heute, -6 - 28 * i) }));
+  const perioden = /** @type {{ id: number, user_id: number, start_date: string, end_date: string | null }[]} */ ([0, 1, 2, 3, 4].map((i) => ({ id: 50 + i, user_id: 1, start_date: addLocalDays(heute, -10 - 28 * i), end_date: addLocalDays(heute, -6 - 28 * i) })));
   // Offen: die juengste Periode lief vor 30 Tagen an und wurde nie beendet -
   // die Vorhersage ist faellig, eine zweite Periode darf die Blase nicht anbieten.
   if (offen) perioden[0] = { id: 50, user_id: 1, start_date: addLocalDays(heute, -30), end_date: null };
@@ -543,21 +546,27 @@ function zyklus({ offen = false, blutung = false, settings = {} } = {}) {
   };
 }
 
-/** Das zuletzt geoeffnete Formular als Baum, mit seinem onSave() verdrahtet. */
+/**
+ * Das zuletzt geoeffnete Formular als Baum, mit seinem onSave() verdrahtet.
+ * @param {unknown[]} opened
+ */
 function formular(opened) {
-  const opts = opened.at(-1);
+  const opts = /** @type {ModalOpts | undefined} */ (opened.at(-1));
   assert.ok(opts, 'Reichweite: ein Dialog ist offen');
   const panel = parseHtml(`<div>${typeof opts.content === 'function' ? opts.content() : opts.content}</div>`).children[0];
   opts.onSave?.(panel);
   return { opts, panel };
 }
 
-/** Schliessen-Haken des Modals: merkt jeden Aufruf, antwortet mit `antwort`. */
+/**
+ * Schliessen-Haken des Modals: merkt jeden Aufruf, antwortet mit `antwort`.
+ * @param {boolean} antwort
+ */
 function schliessen(antwort) {
-  const aufrufe = [];
-  const vorher = globalThis.__closeModal;
-  globalThis.__closeModal = async (opts) => { aufrufe.push(opts ?? {}); return antwort; };
-  return { aufrufe, zurueck: () => { if (vorher === undefined) delete globalThis.__closeModal; else globalThis.__closeModal = vorher; } };
+  const aufrufe = /** @type {Record<string, unknown>[]} */ ([]);
+  const vorher = /** @type {TestGlobals} */ (globalThis).__closeModal;
+  /** @type {TestGlobals} */ (globalThis).__closeModal = async (opts) => { aufrufe.push(opts ?? {}); return antwort; };
+  return { aufrufe, zurueck: () => { if (vorher === undefined) delete /** @type {TestGlobals} */ (globalThis).__closeModal; else /** @type {TestGlobals} */ (globalThis).__closeModal = vorher; } };
 }
 
 test('alte /health?tab=-Adresse: die erste Auswahl ist der Bereich der Adresse, nicht die Uebersicht', async () => {
@@ -598,8 +607,8 @@ test('Tagesdialog: kein Autofokus aufs erste Feld, der Fokus steht auf dem erste
 });
 
 test('Tagesdialog: das Absenden sendet Zervixschleim, LH-/Schwangerschaftstest, Gefuehle und Intimitaet - nie mood', async () => {
-  const gesendet = [];
-  await withHealth({ route: '/health/cycle', width: 1280, answers: zyklus(), writes: { post: async (path, body) => { gesendet.push([path, body]); return { data: { id: 1 } }; } } }, async ({ opened }) => {
+  const gesendet = /** @type {[string, Record<string, unknown>][]} */ ([]);
+  await withHealth({ route: '/health/cycle', width: 1280, answers: zyklus(), writes: { post: async (path, body) => { gesendet.push([path, /** @type {Record<string, unknown>} */ (body)]); return { data: { id: 1 } }; } } }, async ({ opened }) => {
     health.openDayLogModal(heuteKey());
     const { panel } = formular(opened);
     for (const sel of ['[data-group="mucus"] .health-choice[data-mucus="creamy"]', '[data-group="lh-test"] .health-choice[data-lh-test="positive"]',
@@ -609,7 +618,7 @@ test('Tagesdialog: das Absenden sendet Zervixschleim, LH-/Schwangerschaftstest, 
       assert.ok(knopf, `Reichweite: ${sel}`);
       knopf.click();
     }
-    panel.querySelector('#cycle-log-form').dispatchEvent({ type: 'submit', bubbles: true, preventDefault() {} });
+    /** @type {FakeEl} */ (panel.querySelector('#cycle-log-form')).dispatchEvent({ type: 'submit', bubbles: true, preventDefault() {} });
     await zug();
   });
   const log = gesendet.find(([path]) => path === '/health/cycle/logs');
@@ -619,20 +628,20 @@ test('Tagesdialog: das Absenden sendet Zervixschleim, LH-/Schwangerschaftstest, 
   assert.equal(body.lh_test, 'positive');
   assert.equal(body.pregnancy_test, 'negative');
   assert.equal(body.intimacy, 'protected');
-  assert.equal(body.feelings.length, 1);
+  assert.equal(/** @type {unknown[]} */ (body.feelings).length, 1);
   assert.ok(!('mood' in body), 'mood ist seit Migration 211 nur noch ein Lesewert');
 });
 
 test('Tagesdialog: die Schnellzugriffe schliessen ueber den Dirty-Check, und nur ein geschlossener Dialog navigiert', async () => {
   for (const [knopf, ziel] of [['cycle-log-painkiller', '/health/meds'], ['cycle-log-weight', '/health/vitals']]) {
     for (const zu of [true, false]) {
-      const navigiert = [];
+      const navigiert = /** @type {string[]} */ ([]);
       const haken = schliessen(zu);
       try {
-        await withHealth({ route: '/health/cycle', width: 1280, answers: zyklus(), yuvomi: { navigate: async (p) => { navigiert.push(p); } } }, async ({ opened }) => {
+        await withHealth({ route: '/health/cycle', width: 1280, answers: zyklus(), yuvomi: { navigate: async (/** @type {string} */ p) => { navigiert.push(p); } } }, async ({ opened }) => {
           health.openDayLogModal(heuteKey());
           const { panel } = formular(opened);
-          panel.querySelector(`[data-action="${knopf}"]`).click();
+          /** @type {FakeEl} */ (panel.querySelector(`[data-action="${knopf}"]`)).click();
           await zug();
         });
       } finally { haken.zurueck(); }
@@ -644,15 +653,15 @@ test('Tagesdialog: die Schnellzugriffe schliessen ueber den Dirty-Check, und nur
 });
 
 test('Periodendialog: Zukunftsdatum und Ueberschneidung warnen am Feld, das Speichern bleibt moeglich', async () => {
-  const gesendet = [];
-  await withHealth({ route: '/health/cycle', width: 1280, answers: zyklus(), writes: { post: async (path, body) => { gesendet.push([path, body]); return { data: { id: 1 } }; } } }, async ({ opened }) => {
+  const gesendet = /** @type {[string, Record<string, unknown>][]} */ ([]);
+  await withHealth({ route: '/health/cycle', width: 1280, answers: zyklus(), writes: { post: async (path, body) => { gesendet.push([path, /** @type {Record<string, unknown>} */ (body)]); return { data: { id: 1 } }; } } }, async ({ opened }) => {
     health.openPeriodModal(null);
     const { panel } = formular(opened);
-    const warnung = panel.querySelector('[data-role="period-warning"]');
-    const start = panel.querySelector('#cycle-start');
-    const ende = panel.querySelector('#cycle-end');
+    const warnung = /** @type {FakeEl} */ (panel.querySelector('[data-role="period-warning"]'));
+    const start = /** @type {FakeEl} */ (panel.querySelector('#cycle-start'));
+    const ende = /** @type {FakeEl} */ (panel.querySelector('#cycle-end'));
     // Ohne Ende zaehlt eine Periode als offen und ueberschnitte alles danach.
-    const setze = (wert) => { ende.value = addLocalDays(wert, 2); start.value = wert; start.dispatchEvent({ type: 'input', bubbles: true }); };
+    const setze = (/** @type {string} */ wert) => { ende.value = addLocalDays(wert, 2); start.value = wert; start.dispatchEvent({ type: 'input', bubbles: true }); };
     const heute = heuteKey();
     setze(addLocalDays(heute, -60));
     assert.equal(warnung.hidden, true, 'ein freier Tag in der Vergangenheit warnt nicht');
@@ -662,13 +671,18 @@ test('Periodendialog: Zukunftsdatum und Ueberschneidung warnen am Feld, das Spei
     setze(addLocalDays(heute, -8));
     assert.equal(warnung.hidden, false);
     assert.equal(warnung.textContent, 'health.cycle.period.warningOverlap', 'der Tag liegt in der juengsten Periode');
-    panel.querySelector('#cycle-period-form').dispatchEvent({ type: 'submit', bubbles: true, preventDefault() {} });
+    /** @type {FakeEl} */ (panel.querySelector('#cycle-period-form')).dispatchEvent({ type: 'submit', bubbles: true, preventDefault() {} });
     await zug();
   });
   assert.deepEqual(gesendet.map(([path, body]) => [path, body.start_date]), [['/health/cycle/periods', addLocalDays(heuteKey(), -8)]], 'die Warnung blockiert nicht');
 });
 
-/** Den Zyklus-Kalender fuer `zustand` zeichnen, mit `heute` als Uhr. */
+/**
+ * Den Zyklus-Kalender fuer `zustand` zeichnen, mit `heute` als Uhr.
+ * @param {import('node:test').TestContext} t
+ * @param {string} heute
+ * @param {{ own?: boolean, pms?: Parameters<typeof health.cycleCalendarMarkup>[1] } & Record<string, unknown>} zustand
+ */
 function kalender(t, heute, { own = true, pms = null, ...zustand }) {
   uhr(t, heute);
   const vorAnker = zyklusZustand.anchor;
@@ -686,7 +700,11 @@ function kalender(t, heute, { own = true, pms = null, ...zustand }) {
 
 const { cycle: zyklusZustand } = await import('../public/pages/health/views/cycle-model.ts');
 const UHREN = new WeakSet();
-/** Die Uhr eines Tests anhalten, einmal je Test. */
+/**
+ * Die Uhr eines Tests anhalten, einmal je Test.
+ * @param {import('node:test').TestContext} t
+ * @param {string} tag
+ */
 function uhr(t, tag) {
   if (UHREN.has(t)) return;
   UHREN.add(t);
@@ -696,13 +714,14 @@ function uhr(t, tag) {
 /**
  * Was die Legende nennt und was die Tage des Monats zeigen, als zwei Mengen
  * derselben Namen. Tage ausserhalb des Monats zaehlen nicht.
+ * @param {FakeEl} kal
  */
 function legendeUndMonat(kal) {
   const legende = new Set();
   for (const item of kal.querySelectorAll('.cycle-legend__item')) legende.add(item.textContent.trim());
   for (const dot of kal.querySelectorAll('.cycle-legend__flow-dot')) legende.add(`flow:${dot.getAttribute('data-flow')}`);
   const monat = new Set();
-  const zeigt = (cls, name) => (kal.querySelectorAll(`.cycle-cal__day:not(.is-out)${cls}`).length ? monat.add(name) : null);
+  const zeigt = (/** @type {string} */ cls, /** @type {string} */ name) => (kal.querySelectorAll(`.cycle-cal__day:not(.is-out)${cls}`).length ? monat.add(name) : null);
   zeigt('.has-log', 'health.cycle.legend.logged');
   zeigt('.is-menstruation:not(.is-predicted)', 'health.cycle.legend.period');
   zeigt('.is-menstruation.is-predicted', 'health.cycle.legend.predicted');
@@ -777,7 +796,7 @@ test('PMS: der Kalender schattiert das uebergebene Fenster nur auf Tagen ohne ei
   const pms = mit.querySelectorAll('.cycle-cal__day.is-pms');
   assert.ok(pms.length > 0, 'Reichweite: das Fenster liegt im Juni');
   for (const tag of pms) {
-    assert.ok(!/\bis-(menstruation|fertile|ovulation)\b/.test(tag.getAttribute('class')), 'eine Phasenflaeche behaelt ihre Farbe');
+    assert.ok(!/\bis-(menstruation|fertile|ovulation)\b/.test(/** @type {string} */ (tag.getAttribute('class'))), 'eine Phasenflaeche behaelt ihre Farbe');
   }
   assert.ok(legendeUndMonat(mit).legende.has('health.cycle.legend.pms'));
   const ohne = kalender(t, '2026-06-10', JUNI);
@@ -813,19 +832,19 @@ test('PMS: die eigene Zyklusseite zeigt das Fenster, die Ansicht einer anderen P
 });
 
 test('Blase: bei offener Periode und faelliger Vorhersage "laeuft die noch?" mit Beenden - nie ein zweites Starten', async () => {
-  const geschrieben = [];
-  const writes = { patch: async (path, body) => { geschrieben.push(['PATCH', path, body]); return { data: {} }; }, put: async (path, body) => { geschrieben.push(['PUT', path, body]); return { data: {} }; }, post: async (path, body) => { geschrieben.push(['POST', path, body]); return { data: { id: 1 } }; } };
+  const geschrieben = /** @type {[string, string, unknown][]} */ ([]);
+  const writes = { patch: async (/** @type {string} */ path, /** @type {unknown} */ body) => { geschrieben.push(['PATCH', path, body]); return { data: {} }; }, put: async (/** @type {string} */ path, /** @type {unknown} */ body) => { geschrieben.push(['PUT', path, body]); return { data: {} }; }, post: async (/** @type {string} */ path, /** @type {unknown} */ body) => { geschrieben.push(['POST', path, body]); return { data: { id: 1 } }; } };
   await withHealth({ route: '/health/cycle', width: 1280, answers: zyklus({ offen: true }), writes }, async ({ container }) => {
     const blase = container.querySelector('.cycle-bubble');
     assert.ok(blase, 'Reichweite: die Blase hat etwas zu sagen');
     assert.match(blase.textContent, /health\.cycle\.bubble\.periodStillOpen/);
     assert.equal(blase.querySelector('[data-action="cycle-bubble-start-period"]'), null, 'kein zweites Starten neben einer offenen Periode');
-    blase.querySelector('[data-action="cycle-bubble-end-period"]').click();
+    /** @type {FakeEl} */ (blase.querySelector('[data-action="cycle-bubble-end-period"]')).click();
     await zug();
   });
   const ende = geschrieben.find(([, path]) => path === '/health/cycle/periods/50');
   assert.ok(ende, `der Knopf beendet die offene Periode (${JSON.stringify(geschrieben)})`);
-  assert.equal(ende[2].end_date, heuteKey());
+  assert.equal(/** @type {Record<string, unknown>} */ (ende[2]).end_date, heuteKey());
   assert.ok(!geschrieben.some(([m, path]) => m === 'POST' && path === '/health/cycle/periods'), 'und legt keine neue an');
   await withHealth({ route: '/health/cycle', width: 1280, answers: zyklus({ offen: false }) }, ({ container }) => {
     // Gegenprobe: ohne offene Periode ist "faellig" nicht erreicht - die
@@ -839,9 +858,9 @@ test('Blase: die Schwangerschaft zeigt das Baby-Zeichen in derselben Huelle wie 
   setPermissions({ admin: false, modules: { health: 'write' }, widgets: {}, capabilities: {} });
   health.setViewStateForTest('cycle', { meId: 1, personId: 1, periods: [], logs: [], settings: {} });
   try {
-    const huelle = (html) => {
-      const blase = parseHtml(`<div>${html}</div>`).children[0].querySelector('.cycle-bubble');
-      return { klasse: blase.getAttribute('class'), kinder: blase.children.map((c) => c.getAttribute('class')), zeichen: blase.querySelector('.cycle-bubble__icon [data-lucide]').getAttribute('data-lucide') };
+    const huelle = (/** @type {string} */ html) => {
+      const blase = /** @type {FakeEl} */ (parseHtml(`<div>${html}</div>`).children[0].querySelector('.cycle-bubble'));
+      return { klasse: blase.getAttribute('class'), kinder: blase.children.map((c) => c.getAttribute('class')), zeichen: /** @type {FakeEl} */ (blase.querySelector('.cycle-bubble__icon [data-lucide]')).getAttribute('data-lucide') };
     };
     const schwanger = huelle(health.cycleBubbleMarkup(/** @type {any} */ ({ isPregnant: true, pregnancy: {} }), null, true));
     const gewoehnlich = huelle(health.cycleBubbleMarkup(/** @type {any} */ ({ isPregnant: false, hasData: true, phase: 'follicular', cycleDay: 3, daysUntilNext: 0 }), null, true));
@@ -862,7 +881,7 @@ test('A-5: die Quelle der Mittelwerte spricht in der Ansicht einer anderen Perso
   setPermissions({ admin: false, modules: { health: 'write' }, widgets: {}, capabilities: {} });
   const vorhersage = /** @type {any} */ ({ hasData: true, nextStart: '2026-07-01', stats: { source: 'history', count: 4, avgCycle: 28, avgPeriod: 5, regular: true } });
   try {
-    const quelle = (personId) => {
+    const quelle = (/** @type {number} */ personId) => {
       health.setViewStateForTest('cycle', { meId: 1, personId, periods: [], logs: [], settings: {} });
       return parseHtml(`<div>${cycleStatsMarkup(vorhersage)}</div>`).children[0].textContent;
     };
@@ -875,9 +894,12 @@ test('A-5: die Quelle der Mittelwerte spricht in der Ansicht einer anderen Perso
   }
 });
 
-/** Jeder Text und jeder Attributwert unter `wurzel`, in Dokumentreihenfolge. */
+/**
+ * Jeder Text und jeder Attributwert unter `wurzel`, in Dokumentreihenfolge.
+ * @param {FakeEl} wurzel
+ */
 function alleTexte(wurzel) {
-  const texte = [wurzel.textContent];
+  const texte = /** @type {(string | null)[]} */ ([wurzel.textContent]);
   for (const el of [wurzel, ...wurzel.descendants()]) {
     for (const name of el.getAttributeNames?.() ?? []) texte.push(el.getAttribute(name));
   }
@@ -907,7 +929,10 @@ const DIALOGE = {
   'cycle-import': () => health.openCycleImportModal(),
 };
 
-/** Oeffnet jeden Dialog auf der gezeichneten Seite; `fn(name, opts, panel)` misst. */
+/**
+ * Oeffnet jeden Dialog auf der gezeichneten Seite; `fn(name, opts, panel)` misst.
+ * @param {(name: string, opts: ModalOpts, panel: FakeEl) => unknown} fn
+ */
 async function jederDialog(fn) {
   // Auf der Medikamentenseite: der Einnahme-Dialog oeffnet nur an einer geladenen Einnahme.
   await withHealth({ route: '/health/meds', width: 1280, answers: DIALOG_ANTWORTEN }, async ({ opened }) => {
@@ -916,7 +941,7 @@ async function jederDialog(fn) {
       oeffne();
       await zug();
       assert.equal(opened.length, vorher + 1, `Reichweite: ${name} oeffnet`);
-      const opts = opened.at(-1);
+      const opts = /** @type {ModalOpts} */ (opened.at(-1));
       const panel = parseHtml(`<div>${typeof opts.content === 'function' ? opts.content() : opts.content}</div>`).children[0];
       await fn(name, opts, panel);
     }
@@ -924,7 +949,7 @@ async function jederDialog(fn) {
 }
 
 test('R14 P8: kein Dialog der Gesundheit traegt ein natives Datumsfeld; die Vorsorge nimmt den Kanon-Datumswaehler', async () => {
-  const gesehen = [];
+  const gesehen = /** @type {string[]} */ ([]);
   await jederDialog((name, _opts, panel) => {
     gesehen.push(name);
     assert.equal(panel.querySelectorAll('input[type="date"]').length, 0, `${name}: kein <input type="date">`);
@@ -942,8 +967,8 @@ test('A-4: jede Zahl von Tagen geht mit `count` in die Uebersetzung - sonst stue
   // allem, was die Zyklusseite und ihre Dialoge zeigen: kein Aufruf ohne
   // numerisches `count`.
   const schluessel = /health\.cycle\.(unit\.days|history\.cycleLength)(\{[^}\n]*\})?/g;
-  const funde = [];
-  const pruefe = (wo, text) => {
+  const funde = /** @type {string[]} */ ([]);
+  const pruefe = (/** @type {string} */ wo, /** @type {string} */ text) => {
     for (const [ganz, key, werte] of text.matchAll(schluessel)) {
       funde.push(key);
       // Steht der Satz als Wert in einem anderen (die Blutungslast nennt die
@@ -994,7 +1019,10 @@ const { healthState } = await import('../public/pages/health/state.ts');
 const { HEALTH_ROUTES: ROUTEN } = await import('../public/utils/health-tabs.js');
 const { PRIORITY_WAIT_MS } = await import('../public/pages/health/detail-chrome.ts');
 const { sheet, stylesheet, splitTop, token, px, PHONE, DESKTOP, at, rootTokens } = await import('./css-cascade.js');
-/** Die Klassen eines Knotens als Liste. */
+/**
+ * Die Klassen eines Knotens als Liste.
+ * @param {FakeEl | null | undefined} el
+ */
 const klassenVon = (el) => (el?.getAttribute?.('class') ?? '').split(/\s+/).filter(Boolean);
 const healthCss = sheet('health.css');
 const layoutCss = sheet('layout.css');
@@ -1003,9 +1031,10 @@ const layoutCss = sheet('layout.css');
  * getComputedStyle der Buehne fuer eine Fensterbreite: die Detailspalte steht
  * oder faellt, wie layout.css es an der Container-Breite entscheidet (die
  * Flaeche des Moduls ist hier so breit wie das Fenster).
+ * @type {(breite: number) => (el: unknown) => Record<string, unknown>}
  */
-const spalten = (breite) => (el) => (el.matches?.('.split-view__detail')
-  ? { display: layoutCss.value(el, 'display', { env: { ...at(breite < 640 ? PHONE : DESKTOP, { width: breite }), containers: { 'module-surface': breite } } }) }
+const spalten = (breite) => (el) => (/** @type {FakeEl} */ (el).matches?.('.split-view__detail')
+  ? { display: layoutCss.value(/** @type {FakeEl} */ (el), 'display', { env: { ...at(breite < 640 ? PHONE : DESKTOP, { width: breite }), containers: { 'module-surface': breite } } }) }
   : {});
 
 // Eine Uebersicht, die etwas zu sagen hat: eine Dosis heute, eine Bedarfsdosis.
@@ -1032,7 +1061,7 @@ test('Kanon: der Kopf traegt den Aktions-Slot mit dem Werkzeug, in den der Route
 
 test('Kanon + R24 E9: der FAB traegt in jeder Ansicht sein Nomen - auch ausgeblendet, auch in einer Ansicht ohne Aktion', async () => {
   const { updateHealthFab } = await import('../public/pages/health/fab.ts');
-  for (const access of ['write', 'read']) {
+  for (const access of /** @type {('write' | 'read')[]} */ (['write', 'read'])) {
     for (const route of ROUTEN) {
       await withHealth({ route, width: 1280, access, answers: zyklus() }, () => {
         const fab = healthState._fab;
@@ -1050,21 +1079,21 @@ test('Kanon + R24 E9: der FAB traegt in jeder Ansicht sein Nomen - auch ausgeble
 });
 
 test('R24 E9: die Uebersicht erfasst ueber ein Menue am FAB - vier Wege, ausserhalb der Uebersicht haengt es ab', async () => {
-  const navigiert = [];
-  await withHealth({ route: '/health', width: 1280, answers: zyklus(), yuvomi: { navigate: async (p) => { navigiert.push(p); } } }, async ({ container, opened }) => {
+  const navigiert = /** @type {string[]} */ ([]);
+  await withHealth({ route: '/health', width: 1280, answers: zyklus(), yuvomi: { navigate: async (/** @type {string} */ p) => { navigiert.push(p); } } }, async ({ container, opened }) => {
     const fab = healthState._fab;
     assert.equal(fab.hidden, false);
     assert.equal(fab.getAttribute('data-dock-label'), 'newLabel.healthOverview');
-    const menue = container.querySelector(`#${fab.getAttribute('popovertarget')}`);
+    const menue = /** @type {FakeEl} */ (container.querySelector(`#${fab.getAttribute('popovertarget')}`));
     assert.ok(menue?.hasAttribute('popover'), 'der FAB oeffnet ein Popover-Menue der Seite');
     assert.deepEqual(menue.querySelectorAll('[data-action]').map((b) => b.getAttribute('data-action')), ['ov-add-vital', 'ov-add-activity', 'ov-go-meds', 'ov-go-cycle']);
-    menue.querySelector('[data-action="ov-add-vital"]').click();
-    assert.equal(opened.at(-1)?.title, 'health.vitals.add', 'Messwert oeffnet seinen Dialog');
-    menue.querySelector('[data-action="ov-go-meds"]').click();
+    /** @type {FakeEl} */ (menue.querySelector('[data-action="ov-add-vital"]')).click();
+    assert.equal(/** @type {ModalOpts | undefined} */ (opened.at(-1))?.title, 'health.vitals.add', 'Messwert oeffnet seinen Dialog');
+    /** @type {FakeEl} */ (menue.querySelector('[data-action="ov-go-meds"]')).click();
     await zug();
     assert.deepEqual(navigiert, ['/health/meds']);
     const { update } = await import('../public/pages/health/index.ts');
-    Object.assign(healthState._container.ownerDocument.defaultView?.location ?? globalThis.location, { pathname: '/health/vitals', search: '' });
+    Object.assign(/** @type {HTMLElement} */ (healthState._container).ownerDocument.defaultView?.location ?? globalThis.location, { pathname: '/health/vitals', search: '' });
     await update({ path: '/health/vitals' });
     await zug();
     assert.equal(fab.hasAttribute('popovertarget'), false, 'im Bereich ist der FAB wieder ein Knopf');
@@ -1078,10 +1107,10 @@ test('R24 E9: die Uebersicht erfasst ueber ein Menue am FAB - vier Wege, ausserh
 test('R16: der Bereichswechsel blendet ueber das Panel - zwischen Bereichen ohne Versatz, schmal mit Richtung', async () => {
   const { update } = await import('../public/pages/health/index.ts');
   // Der Loader leitet swapContent() an __motionStub: Host und Richtung je Wechsel.
-  const blenden = [];
-  const vorher = globalThis.__motionStub;
+  const blenden = /** @type {[FakeEl, number][]} */ ([]);
+  const vorher = /** @type {TestGlobals} */ (globalThis).__motionStub;
   // Nur die Panels der Gesundheit: der Master-Detail-Baustein blendet seine Spalte selbst.
-  globalThis.__motionStub = (name, host, opts) => { if (name === 'swapContent' && host?.hasAttribute?.('data-health-panel')) blenden.push([host, opts?.direction ?? 0]); };
+  /** @type {TestGlobals} */ (globalThis).__motionStub = (name, host, opts) => { if (name === 'swapContent' && host?.hasAttribute?.('data-health-panel')) blenden.push([host, opts?.direction ?? 0]); };
   try {
     for (const [breite, hinein] of [[1280, 0], [390, 1]]) {
       blenden.length = 0;
@@ -1089,12 +1118,12 @@ test('R16: der Bereichswechsel blendet ueber das Panel - zwischen Bereichen ohne
       // und stammt sonst aus dem vorigen Fall.
       healthState._activeArea = null;
       await withHealth({ route: '/health', width: breite, computed: spalten(breite) }, async ({ container, stage }) => {
-        const gehe = async (pfad) => {
+        const gehe = async (/** @type {string} */ pfad) => {
           Object.assign(stage.window.location, { pathname: pfad, search: '' });
           await update({ path: pfad });
           await zug();
         };
-        const panel = (pfad) => container.querySelector(`[data-health-panel="${pfad}"]`);
+        const panel = (/** @type {string} */ pfad) => container.querySelector(`[data-health-panel="${pfad}"]`);
         assert.equal(blenden.length, 0, `${breite}: der erste Aufbau blendet nicht`);
         await gehe('/health/vitals');
         assert.equal(blenden.length, 1, `${breite}: der Wechsel blendet einmal`);
@@ -1110,7 +1139,7 @@ test('R16: der Bereichswechsel blendet ueber das Panel - zwischen Bereichen ohne
       });
     }
   } finally {
-    if (vorher === undefined) delete globalThis.__motionStub; else globalThis.__motionStub = vorher;
+    if (vorher === undefined) delete /** @type {TestGlobals} */ (globalThis).__motionStub; else /** @type {TestGlobals} */ (globalThis).__motionStub = vorher;
   }
 });
 
@@ -1137,6 +1166,7 @@ test('R18: kein Bereich laedt mit dem nackten Wort - jeder traegt ein Skelett mi
 /**
  * Pseudoklassen am gezeichneten Baum: `:has()` mit beliebigem relativem
  * Selektor (auch mehrstufig) und `:empty`, wie der Browser sie beantwortet.
+ * @type {(el: FakeEl, name: string, arg?: string) => boolean}
  */
 const baum = (el, name, arg) => {
   if (name === 'has') {
@@ -1155,33 +1185,37 @@ const breit = { env: { ...DESKTOP, containers: { 'module-surface': 1280 } }, sta
 
 /** setTimeout der Buehne, das lange Fristen (ab 500 ms) merkt statt sie laufen zu lassen. */
 function fristen() {
-  const lang = [];
+  const lang = /** @type {{ fn: () => void, ms: number }[]} */ ([]);
   const echt = globalThis.setTimeout;
   return {
     lang,
-    setTimeout: (fn, ms, ...rest) => (ms >= 500 ? (lang.push({ fn, ms }), lang.length) : echt(fn, ms, ...rest)),
-    laufen: (ms) => { for (const f of lang.filter((x) => ms == null || x.ms === ms)) f.fn(); },
+    setTimeout: (/** @type {() => void} */ fn, /** @type {number} */ ms, /** @type {unknown[]} */ ...rest) => (ms >= 500 ? (lang.push({ fn, ms }), lang.length) : echt(fn, ms, ...rest)),
+    laufen: /** @param {number} [ms] */ (ms) => { for (const f of lang.filter((x) => ms == null || x.ms === ms)) f.fn(); },
   };
 }
 
-/** Die Stellung eines Elements im Dokument (Index in Dokumentreihenfolge). */
+/**
+ * Die Stellung eines Elements im Dokument (Index in Dokumentreihenfolge).
+ * @param {FakeEl} root
+ * @param {FakeEl} el
+ */
 const stelle = (root, el) => [...root.descendants()].indexOf(el);
 
 test('R14 P3/P6 + R18: Telefon-Uebersicht - Heute steht vor der Bereichsliste, mit den benannten Karten, einer Ueberschrift darueber', async () => {
   await withHealth({ route: '/health', width: 390, computed: spalten(390), answers: UEBERSICHT }, ({ container }) => {
-    const region = container.querySelector('.health-priority-region');
-    const liste = container.querySelector('nav.health-areas');
+    const region = /** @type {FakeEl} */ (container.querySelector('.health-priority-region'));
+    const liste = /** @type {FakeEl} */ (container.querySelector('nav.health-areas'));
     assert.ok(stelle(container, region) < stelle(container, liste), 'der Streifen steht vor der Bereichsliste');
-    const slot = region.querySelector('[data-health-priority]');
+    const slot = /** @type {FakeEl} */ (region.querySelector('[data-health-priority]'));
     const karten = slot.children.map((c) => klassenVon(c).find((k) => k.startsWith('health-overview__card--')));
     assert.ok(karten.includes('health-overview__card--due') && karten.includes('health-overview__card--prn'), `Heute faellig und Bei Bedarf ziehen hoch (${karten})`);
     assert.equal(container.querySelectorAll('.health-overview__card--quick').length, 0, 'keine zweite Erfassen-Karte');
     assert.equal(region.hasAttribute('data-health-priority-pending'), false, 'gefuellt wartet nichts mehr');
     assert.notEqual(healthCss.value(region, 'display', telefon), 'none', 'gefuellt steht die Region');
-    assert.equal(healthCss.value(region.querySelector('[data-health-priority-skeleton]'), 'display', telefon), 'none', 'und kein Skelett');
+    assert.equal(healthCss.value(/** @type {FakeEl} */ (region.querySelector('[data-health-priority-skeleton]')), 'display', telefon), 'none', 'und kein Skelett');
     // Ueberschriften: die Karte im Streifen folgt auf eine Ebene darueber.
     const kopf = [...container.descendants()].filter((el) => /^h[1-6]$/i.test(el.tag ?? el.tagName ?? ''));
-    const ebene = (el) => Number(String(el.tag ?? el.tagName).slice(1));
+    const ebene = (/** @type {FakeEl} */ el) => Number(String(el.tag ?? el.tagName).slice(1));
     const vorher = kopf.filter((h) => stelle(container, h) < stelle(container, slot)).at(-1);
     const karte = slot.querySelector('.health-overview__card-title');
     assert.ok(vorher && karte, 'Reichweite: Ueberschriften vor und im Streifen');
@@ -1192,16 +1226,16 @@ test('R14 P3/P6 + R18: Telefon-Uebersicht - Heute steht vor der Bereichsliste, m
 
 test('R14 P3: am Desktop und in einem Bereich faellt die leere Heute-Region weg', async () => {
   await withHealth({ route: '/health', width: 1280, computed: spalten(1280), answers: UEBERSICHT }, ({ container }) => {
-    const region = container.querySelector('.health-priority-region');
-    assert.equal(region.querySelector('[data-health-priority]').children.length, 0, 'Reichweite: am Desktop zieht nichts hoch');
+    const region = /** @type {FakeEl} */ (container.querySelector('.health-priority-region'));
+    assert.equal(/** @type {FakeEl} */ (region.querySelector('[data-health-priority]')).children.length, 0, 'Reichweite: am Desktop zieht nichts hoch');
     assert.equal(region.hasAttribute('data-health-priority-pending'), false, 'und nichts wird erwartet');
     assert.equal(healthCss.value(region, 'display', breit), 'none');
   });
   await withHealth({ route: '/health/vitals', width: 390, computed: spalten(390), answers: UEBERSICHT }, ({ container }) => {
-    const region = container.querySelector('.health-priority-region');
-    assert.ok(container.querySelector('.health-page').hasAttribute('data-health-pushed'), 'Reichweite: schmal ist der Bereich eine Ebene tiefer');
+    const region = /** @type {FakeEl} */ (container.querySelector('.health-priority-region'));
+    assert.ok(/** @type {FakeEl} */ (container.querySelector('.health-page')).hasAttribute('data-health-pushed'), 'Reichweite: schmal ist der Bereich eine Ebene tiefer');
     // Selbst mit Inhalt: in einem Bereich gibt es den Streifen nicht.
-    region.querySelector('[data-health-priority]').insertAdjacentHTML('beforeend', '<section class="health-overview__card"></section>');
+    /** @type {FakeEl} */ (region.querySelector('[data-health-priority]')).insertAdjacentHTML('beforeend', '<section class="health-overview__card"></section>');
     assert.equal(healthCss.value(region, 'display', telefon), 'none');
   });
 });
@@ -1209,10 +1243,10 @@ test('R14 P3: am Desktop und in einem Bereich faellt die leere Heute-Region weg'
 test('R18 + R22 D4: auf dem Telefon steht die Heute-Region vom ersten Bild an mit Skelett, die Liste darunter wartet an ihrem Platz', async (t) => {
   const uhr = fristen();
   await withHealth({ route: '/health', width: 390, computed: spalten(390), answers: HAENGEND, globals: { setTimeout: uhr.setTimeout } }, ({ container }) => {
-    const region = container.querySelector('.health-priority-region');
-    const streifen = region.querySelector('.health-priority');
-    const skelett = region.querySelector('[data-health-priority-skeleton]');
-    const liste = container.querySelector('nav.health-areas');
+    const region = /** @type {FakeEl} */ (container.querySelector('.health-priority-region'));
+    const streifen = /** @type {FakeEl} */ (region.querySelector('.health-priority'));
+    const skelett = /** @type {FakeEl} */ (region.querySelector('[data-health-priority-skeleton]'));
+    const liste = /** @type {FakeEl} */ (container.querySelector('nav.health-areas'));
     assert.ok(region.hasAttribute('data-health-priority-pending'), 'die Marke steht schon im ersten Markup');
     assert.notEqual(healthCss.value(region, 'display', telefon), 'none', 'wartend faellt die Region nicht weg');
     assert.equal(healthCss.value(skelett, 'display', telefon), 'flex', 'das Skelett steht, solange das Ziel leer ist');
@@ -1235,25 +1269,25 @@ test('R18 + R22 D4: auf dem Telefon steht die Heute-Region vom ersten Bild an mi
     assert.equal(healthCss.value(skelett, 'display', telefon), 'none', 'ohne Marke kein Skelett');
   });
   // Das ERSTE Markup zaehlt: was danach abgeraeumt wird, stand schon ein Bild lang.
-  const erstesMarkup = [];
+  const erstesMarkup = /** @type {string[]} */ ([]);
   const original = FakeElement.prototype.insertAdjacentHTML;
-  t.mock.method(FakeElement.prototype, 'insertAdjacentHTML', function (pos, html) {
+  t.mock.method(FakeElement.prototype, 'insertAdjacentHTML', /** @type {(this: FakeEl, pos: string, html: string) => void} */ function (pos, html) {
     if (String(html).includes('health-priority-region')) erstesMarkup.push(String(html));
     return original.call(this, pos, html);
   });
-  for (const [route, breite] of [['/health', 1280], ['/health/vitals', 390]]) {
+  for (const [route, breite] of /** @type {[string, number][]} */ ([['/health', 1280], ['/health/vitals', 390]])) {
     erstesMarkup.length = 0;
     await withHealth({ route, width: breite, computed: spalten(breite), answers: HAENGEND }, ({ container }) => {
       assert.ok(erstesMarkup.length > 0, 'Reichweite: das Seitenmarkup ist gesehen');
       assert.doesNotMatch(erstesMarkup[0], /data-health-priority-pending/, `${route} @${breite}: schon das erste Bild erwartet keinen Streifen`);
-      assert.equal(container.querySelector('.health-priority-region').hasAttribute('data-health-priority-pending'), false, `${route} @${breite}: hier wird kein Streifen erwartet`);
+      assert.equal(/** @type {FakeEl} */ (container.querySelector('.health-priority-region')).hasAttribute('data-health-priority-pending'), false, `${route} @${breite}: hier wird kein Streifen erwartet`);
     });
   }
   // Wer auf dem Telefon in einen Bereich geht, bevor Heute ankommt, wartet auf nichts mehr.
   const { update } = await import('../public/pages/health/index.ts');
   healthState._activeArea = null;
   await withHealth({ route: '/health', width: 390, computed: spalten(390), answers: HAENGEND }, async ({ container, stage }) => {
-    const region = container.querySelector('.health-priority-region');
+    const region = /** @type {FakeEl} */ (container.querySelector('.health-priority-region'));
     assert.ok(region.hasAttribute('data-health-priority-pending'), 'Reichweite: die Uebersicht wartet');
     Object.assign(stage.window.location, { pathname: '/health/vitals', search: '' });
     await update({ path: '/health/vitals' });
@@ -1267,12 +1301,12 @@ test('R18: nach einem Ladefehler der Uebersicht bleibt kein Skelett stehen', asy
   const fehler = Object.fromEntries(Object.keys(HAENGEND).map((p) => [p, () => { throw Object.assign(new Error('kaputt'), { status: 500 }); }]));
   await withHealth({ route: '/health', width: 390, computed: spalten(390), answers: fehler }, ({ container }) => {
     assert.ok(container.querySelector('[data-health-panel="/health"] .health-error, [data-health-panel="/health"] [role="alert"], [data-health-panel="/health"] .empty-state'), 'Reichweite: die Uebersicht zeigt ihren Fehler');
-    assert.equal(container.querySelector('.health-priority-region').hasAttribute('data-health-priority-pending'), false);
+    assert.equal(/** @type {FakeEl} */ (container.querySelector('.health-priority-region')).hasAttribute('data-health-priority-pending'), false);
   });
 });
 
 test('R24 S13: die Bereichsliste erscheint mit ihren Status, nicht davor - und nie dauerhaft verborgen', async () => {
-  const wartet = (container) => container.querySelector('nav.health-areas').hasAttribute('data-health-status-pending');
+  const wartet = (/** @type {FakeEl} */ container) => /** @type {FakeEl} */ (container.querySelector('nav.health-areas')).hasAttribute('data-health-status-pending');
   // Alles kommt: die Liste erscheint.
   await withHealth({ route: '/health', width: 1280, computed: spalten(1280), answers: UEBERSICHT }, ({ container }) => {
     assert.equal(wartet(container), false);
@@ -1280,7 +1314,7 @@ test('R24 S13: die Bereichsliste erscheint mit ihren Status, nicht davor - und n
   // Ein Status haengt: die Liste wartet - bis die Frist sie zeigt.
   const labs = fristen();
   await withHealth({ route: '/health', width: 1280, computed: spalten(1280), answers: { ...UEBERSICHT, '/health/labs': HAENGT }, globals: { setTimeout: labs.setTimeout } }, ({ container }) => {
-    const liste = container.querySelector('nav.health-areas');
+    const liste = /** @type {FakeEl} */ (container.querySelector('nav.health-areas'));
     assert.equal(wartet(container), true, 'die Namen ruecken nicht nach, wenn der Status spaeter kommt');
     assert.equal(healthCss.value(liste, 'visibility', breit), 'hidden', 'verborgen, aber an ihrem Platz');
     labs.laufen();
@@ -1297,21 +1331,21 @@ test('R24 S13: die Bereichsliste erscheint mit ihren Status, nicht davor - und n
 
 test('R24 S13: steht eine andere Person in der Gesundheit, erscheint die Liste sofort, ohne Status', async () => {
   const { writeHealthPerson } = await import('../public/utils/health-person.js');
-  const gemerkt = [];
+  const gemerkt = /** @type {[string, string][]} */ ([]);
   const vorher = globalThis.sessionStorage;
-  globalThis.sessionStorage = { setItem: (k, v) => gemerkt.push([k, v]), removeItem() {}, getItem: () => null };
+  globalThis.sessionStorage = /** @type {Storage} */ (/** @type {unknown} */ ({ setItem: (/** @type {string} */ k, /** @type {string} */ v) => gemerkt.push([k, v]), removeItem() {}, getItem: () => null }));
   try { writeHealthPerson(1, 2); } finally { globalThis.sessionStorage = vorher; }
   const uhr = fristen();
   await withHealth({ route: '/health', width: 1280, computed: spalten(1280), session: gemerkt, globals: { setTimeout: uhr.setTimeout },
     answers: { ...HAENGEND, '/family/members': { data: [{ id: 1, display_name: 'Ada' }, { id: 2, display_name: 'Bo' }] } } }, ({ container }) => {
-    assert.equal(container.querySelector('nav.health-areas').hasAttribute('data-health-status-pending'), false, 'nicht erst nach der Frist');
+    assert.equal(/** @type {FakeEl} */ (container.querySelector('nav.health-areas')).hasAttribute('data-health-status-pending'), false, 'nicht erst nach der Frist');
     assert.ok(container.querySelectorAll('[data-health-area-status]').every((el) => el.textContent === ''), 'die Zeilen sagen nichts ueber die falsche Person');
   });
 });
 
 test('R18: eine Bereichszeile reserviert ihre Statuszeile - Name mittig, Status einzeilig in Metagroesse', async () => {
   await withHealth({ route: '/health/vitals', width: 1280, computed: spalten(1280) }, ({ container }) => {
-    const main = container.querySelector('.health-area-row__main');
+    const main = /** @type {FakeEl} */ (container.querySelector('.health-area-row__main'));
     const name = main.querySelector('.health-area-row__name');
     const status = container.querySelector('.health-area-row__status');
     assert.ok(main && name && status, 'Reichweite: die Zeile traegt Name und Status');
@@ -1330,7 +1364,7 @@ test('R18: eine Bereichszeile reserviert ihre Statuszeile - Name mittig, Status 
 
 test('R24 G5 P2-2: der Detailkopf steht ohne eigene Karte auf der Hoehe der Liste, die Uebersicht traegt keinen', async () => {
   const { readFileSync: lies } = await import('node:fs');
-  const blatt = (f) => lies(new URL(`../public/styles/${f}`, import.meta.url), 'utf8');
+  const blatt = (/** @type {string} */ f) => lies(new URL(`../public/styles/${f}`, import.meta.url), 'utf8');
   // Der Kopf steht unter layout.css UND health.css, in dieser Reihenfolge.
   const beide = stylesheet('../public/styles/layout.css', `${blatt('layout.css')}\n${blatt('health.css')}`);
   const resetCss = sheet('reset.css');
@@ -1355,11 +1389,11 @@ test('R24 G5 P2-2: der Detailkopf steht ohne eigene Karte auf der Hoehe der List
 
 test('R24 S14: breit haelt der Kopf dem FAB seinen Platz - das Werkzeug beginnt ihn, der Knopf steht am Ende', async () => {
   await withHealth({ route: '/health', width: 1280, computed: spalten(1280) }, ({ container }) => {
-    const slot = container.querySelector('.health-toolbar > .page-toolbar__actions');
-    const werkzeug = slot.querySelector('.health-toolbar__tools');
+    const slot = /** @type {FakeEl} */ (container.querySelector('.health-toolbar > .page-toolbar__actions'));
+    const werkzeug = /** @type {FakeEl} */ (slot.querySelector('.health-toolbar__tools'));
     assert.equal(healthCss.value(slot, 'justify-content', breit), 'flex-start');
     assert.equal(healthCss.value(slot, 'min-inline-size', breit), 'auto', 'ohne Messung kein erfundener Platz');
-    slot.closest('.health-toolbar').setAttribute('style', '--health-fab-slot: 160px');
+    /** @type {FakeEl} */ (slot.closest('.health-toolbar')).setAttribute('style', '--health-fab-slot: 160px');
     assert.equal(healthCss.value(slot, 'min-inline-size', breit), '160px', 'gemessen haelt er den Platz');
     assert.equal(healthCss.value(werkzeug, 'margin-inline-end', breit), 'auto', 'das Werkzeug schiebt den Knopf an die Kante');
     const schmal = { env: { ...at(DESKTOP, { width: 900 }), containers: { 'module-surface': 900 } }, state: baum };
@@ -1368,10 +1402,10 @@ test('R24 S14: breit haelt der Kopf dem FAB seinen Platz - das Werkzeug beginnt 
 });
 
 test('R14 P8: die Verlaufslisten stehen auf einem Traeger - Flaeche und Kartenradius', async () => {
-  const faelle = [
+  const faelle = /** @type {[string, Record<string, unknown>, string][]} */ ([
     ['/health/cycle', zyklus(), '.cycle-history__list'],
     ['/health/activity', { '/health/activities': { data: [{ id: 21, user_id: 1, type: 'run', performed_at: `${heuteKey()}T08:00`, duration_min: 45 }] } }, '.health-activity-list'],
-  ];
+  ]);
   for (const [route, answers, sel] of faelle) {
     await withHealth({ route, width: 1280, computed: spalten(1280), answers }, ({ container }) => {
       const liste = container.querySelector(sel);
@@ -1384,10 +1418,10 @@ test('R14 P8: die Verlaufslisten stehen auf einem Traeger - Flaeche und Kartenra
 
 test('Beifang: jede Ecke der Uebersicht steht auf der Radius-Skala, der Hinweis im Lesemass', async () => {
   const skala = new Set([...rootTokens()].filter(([name]) => /^--radius-(?!glass)/.test(name)).map(([name]) => px(token(name))));
-  for (const [breite, env] of [[1280, breit], [390, telefon]]) {
+  for (const [breite, env] of /** @type {[number, import('./css-cascade.js').CssQuery][]} */ ([[1280, breit], [390, telefon]])) {
     await withHealth({ route: '/health', width: breite, computed: spalten(breite), answers: UEBERSICHT }, ({ container }) => {
       let ecken = 0;
-      for (const el of container.querySelector('[data-health-panel="/health"]').descendants()) {
+      for (const el of /** @type {FakeEl} */ (container.querySelector('[data-health-panel="/health"]')).descendants()) {
         const wert = healthCss.value(el, 'border-radius', env);
         if (wert == null || px(wert) === 0) continue;
         ecken += 1;
@@ -1404,13 +1438,13 @@ test('Beifang: jede Ecke der Uebersicht steht auf der Radius-Skala, der Hinweis 
 });
 
 test('Kanon: die Dialogknoepfe stehen im Fuss, und das Absenden findet seinen Knopf auch, wenn der Fuss ans Panel gehoben ist', async (t) => {
-  const fehler = [];
-  const fang = (err) => { fehler.push(err); };
+  const fehler = /** @type {unknown[]} */ ([]);
+  const fang = (/** @type {unknown} */ err) => { fehler.push(err); };
   process.on('unhandledRejection', fang);
-  t.mock.method(console, 'error', (...args) => { if (args.some((a) => a instanceof TypeError)) fehler.push(args.find((a) => a instanceof TypeError)); });
+  t.mock.method(console, 'error', (/** @type {unknown[]} */ ...args) => { if (args.some((a) => a instanceof TypeError)) fehler.push(args.find((a) => a instanceof TypeError)); });
   // Mit Schreibrecht und Bearbeiten-Faellen: dort steht auch Loeschen.
   const bearbeiten = {
-    'period-edit': () => health.openPeriodModal({ id: 50, user_id: 1, start_date: addLocalDays(heuteKey(), -10), end_date: addLocalDays(heuteKey(), -6) }),
+    'period-edit': () => health.openPeriodModal(/** @type {Parameters<typeof health.openPeriodModal>[0]} */ ({ id: 50, user_id: 1, start_date: addLocalDays(heuteKey(), -10), end_date: addLocalDays(heuteKey(), -6) })),
     'day-log-edit': () => health.openDayLogModal(addLocalDays(heuteKey(), -10)),
   };
   try {
@@ -1419,7 +1453,7 @@ test('Kanon: die Dialogknoepfe stehen im Fuss, und das Absenden findet seinen Kn
       for (const [name, oeffne] of Object.entries({ ...DIALOGE, ...bearbeiten })) {
         oeffne();
         await zug();
-        const opts = opened.at(-1);
+        const opts = /** @type {ModalOpts} */ (opened.at(-1));
         const panel = parseHtml(`<div>${typeof opts.content === 'function' ? opts.content() : opts.content}</div>`).children[0];
         assert.equal(panel.querySelectorAll('.modal-actions').length, 0, `${name}: keine Knopfzeile im Koerper`);
         const fuss = panel.querySelector('.modal-panel__footer');
@@ -1453,10 +1487,17 @@ test('Kanon: die Dialogknoepfe stehen im Fuss, und das Absenden findet seinen Kn
 // Paket C: die Bereiche, gezeichnet (vorher Quelltext-Ausschnitte)
 // --------------------------------------------------------
 
-/** Das Panel eines Bereichs auf der gezeichneten Seite. */
-const panelVon = (container, route) => container.querySelector(`[data-health-panel="${route}"]`);
-/** Der Titel des zuletzt geoeffneten Dialogs. */
-const zuletzt = (opened) => opened.at(-1)?.title;
+/**
+ * Das Panel eines Bereichs auf der gezeichneten Seite.
+ * @param {FakeEl} container
+ * @param {string} route
+ */
+const panelVon = (container, route) => /** @type {FakeEl} */ (container.querySelector(`[data-health-panel="${route}"]`));
+/**
+ * Der Titel des zuletzt geoeffneten Dialogs.
+ * @param {unknown[]} opened
+ */
+const zuletzt = (opened) => /** @type {ModalOpts | undefined} */ (opened.at(-1))?.title;
 
 const LEERE_BEREICHE = [
   ['/health/vitals', 'vitals-add-first'],
@@ -1503,7 +1544,7 @@ test('R22 D12: ein Leerzustand je Ebene - der leere Bereich mit Aktion, die leer
   healthState._activeArea = null;
   await withHealth({ route: '/health', width: 1280 }, ({ container }) => {
     const panel = panelVon(container, '/health');
-    for (const karte of [panel.querySelector('.health-overview__card--due'), ...panel.querySelectorAll('.health-overview__card:not([class*="--"])')]) {
+    for (const karte of [/** @type {FakeEl} */ (panel.querySelector('.health-overview__card--due')), ...panel.querySelectorAll('.health-overview__card:not([class*="--"])')]) {
       if (!karte.querySelector('.health-overview__card-title')?.textContent.includes('reminders') && !karte.classList.contains('health-overview__card--due')) continue;
       assert.equal(karte.querySelectorAll('.card-empty-row').length, 1, `${karte.getAttribute('class')}: die ruhige Zeile`);
       assert.equal(karte.querySelectorAll('.empty-state, .reminders-empty').length, 0, `${karte.getAttribute('class')}: kein nackter Satz`);
@@ -1522,12 +1563,12 @@ test('R22 D12: ein Leerzustand je Ebene - der leere Bereich mit Aktion, die leer
   await withHealth({ route: '/health/activity', width: 1280, answers: alteEinheit }, async ({ container, opened }) => {
     const zeile = panelVon(container, '/health/activity').querySelectorAll('.card-empty-row');
     assert.equal(zeile.length, 1, 'leere Woche: eine ruhige Zeile');
-    zeile[0].querySelector('.card-empty-row__action').click();
+    /** @type {FakeEl} */ (zeile[0].querySelector('.card-empty-row__action')).click();
     await zug();
     healthState._fab.click();
     await zug();
     assert.equal(opened.length, 2, 'Reichweite: beide Wege oeffnen');
-    assert.equal(opened[0].title, opened[1].title, 'die Zeile erfasst wie der FAB');
+    assert.equal(/** @type {ModalOpts} */ (opened[0]).title, /** @type {ModalOpts} */ (opened[1]).title, 'die Zeile erfasst wie der FAB');
   });
   await withHealth({ route: '/health/activity', width: 1280, answers: alteEinheit, access: 'read' }, ({ container }) => {
     assert.equal(panelVon(container, '/health/activity').querySelectorAll('.card-empty-row__action').length, 0, 'nur lesend: die Zeile ohne Erfassen');
@@ -1553,6 +1594,7 @@ test('R22 D12: ein Leerzustand je Ebene - der leere Bereich mit Aktion, die leer
 /** Die Fastenseite, wie die Gesundheit sie zeichnet: ein beendetes Fasten im Verlauf - oder keins. */
 const FASTEN = { id: 11, revision: 1, start_at: '2026-06-10T18:00:00Z', end_at: '2026-06-11T10:00:00Z', start_tzid: 'Europe/Berlin', goal_minutes: 960, rating: 4 };
 const LAUFEND = { id: 12, revision: 1, start_at: '2026-06-11T18:00:00Z', start_tzid: 'Europe/Berlin', goal_minutes: 960 };
+/** @param {{ active?: typeof LAUFEND | null, history?: (typeof FASTEN)[], canWrite?: boolean }} [stand] */
 const fastenSeite = ({ active = null, history = [FASTEN], canWrite = true } = {}) => ({
   route: '/health/fasting', width: 1280, capabilities: { health_use_fasting: 'allow' },
   answers: {
@@ -1562,7 +1604,7 @@ const fastenSeite = ({ active = null, history = [FASTEN], canWrite = true } = {}
   },
   writes: { post: async () => ({ data: { active: { ...LAUFEND } } }), put: async () => ({ data: {} }), patch: async () => ({ data: {} }) },
 });
-const menuePunkte = (panel) => panel.querySelectorAll('.popover-menu__item[data-action]').map((b) => b.getAttribute('data-action'));
+const menuePunkte = (/** @type {FakeEl} */ panel) => panel.querySelectorAll('.popover-menu__item[data-action]').map((b) => b.getAttribute('data-action'));
 
 test('R23 D14 + R24 E9: Fasten - der FAB startet, der Ring traegt keinen Startknopf, Nachtragen steht an EINER Stelle', async () => {
   // Leer: der Nachtrag ist die Aktion des Leerzustands, nicht ein Menuepunkt.
@@ -1606,7 +1648,7 @@ test('R23 D14 + R24 E9: Fasten - der FAB startet, der Ring traegt keinen Startkn
 
 test('R24 G5 P2-5: das Fastenziel steht vor dem Start, dieselbe Leiste wie im Blatt, sie speichert sofort', async () => {
   const { fastingPreferencesHtml } = await import('../public/components/fasting-controls.js');
-  const presets = (root) => root.querySelectorAll('[data-fasting-preset]').map((b) => b.getAttribute('data-fasting-preset'));
+  const presets = (/** @type {FakeEl} */ root) => root.querySelectorAll('[data-fasting-preset]').map((b) => b.getAttribute('data-fasting-preset'));
   await withHealth(fastenSeite(), async ({ container, writesAsked }) => {
     await zug();
     const ziel = panelVon(container, '/health/fasting').querySelectorAll('[data-fasting-goal-host]');
@@ -1615,11 +1657,11 @@ test('R24 G5 P2-5: das Fastenziel steht vor dem Start, dieselbe Leiste wie im Bl
     const blatt = parseHtml(`<div>${fastingPreferencesHtml({})}</div>`).children[0];
     assert.ok(presets(blatt).length >= 3, 'Reichweite: das Blatt traegt eine Leiste');
     assert.deepEqual(presets(ziel[0]), presets(blatt), 'dieselbe Leiste wie im Blatt');
-    ziel[0].querySelector('[data-fasting-preset="16"]').click();
+    /** @type {FakeEl} */ (ziel[0].querySelector('[data-fasting-preset="16"]')).click();
     await zug();
     assert.ok(writesAsked().some((w) => /\/health\/fasting\/settings/.test(w)), `die Wahl speichert sofort (${writesAsked().join(', ')})`);
   });
-  for (const [fall, stand] of [['laufend', { active: LAUFEND }], ['nur lesend', { canWrite: false }]]) {
+  for (const [fall, stand] of /** @type {[string, Parameters<typeof fastenSeite>[0]][]} */ ([['laufend', { active: LAUFEND }], ['nur lesend', { canWrite: false }]])) {
     await withHealth(fastenSeite(stand), async ({ container }) => {
       await zug();
       assert.equal(panelVon(container, '/health/fasting').querySelectorAll('[data-fasting-goal-host]').length, 0, `${fall}: keine Ziel-Leiste`);
@@ -1636,9 +1678,9 @@ test('R24 E10: auch die Bedarfsdosis nimmt man am Ring, mit dem Namen des Medika
     assert.equal(ring.length, 1, 'derselbe Ring wie bei der geplanten Dosis');
     assert.equal(ring[0].getAttribute('aria-label'), 'health.meds.takeNamed{"name":"Novalgin"}', 'der Name nennt das Medikament');
     assert.equal(zeile.querySelectorAll('.btn--primary, .btn--ghost, .health-prn__take').length, 0, 'kein Kapselknopf mehr');
-    assert.ok(stelle(zeile, ring[0]) < stelle(zeile, zeile.querySelector('.health-dose__name')), 'der Ring steht vor dem Namen');
+    assert.ok(stelle(zeile, ring[0]) < stelle(zeile, /** @type {FakeEl} */ (zeile.querySelector('.health-dose__name'))), 'der Ring steht vor dem Namen');
     // Bei 1920 brach "Ibuprofen · 400 / mg" neben "Noch nicht geno...": bis 32rem steht der Name allein.
-    const name = zeile.querySelector('.health-dose__name');
+    const name = /** @type {FakeEl} */ (zeile.querySelector('.health-dose__name'));
     const schmal = { env: { ...DESKTOP, containers: { 'list-rows': 400 } } };
     const breiter = { env: { ...DESKTOP, containers: { 'list-rows': 700 } } };
     assert.equal(healthCss.value(name, 'flex', schmal), '1 0 100%', 'schmal steht der Name allein');
@@ -1648,14 +1690,14 @@ test('R24 E10: auch die Bedarfsdosis nimmt man am Ring, mit dem Namen des Medika
 });
 
 test('R24 G5 P2-7: Telefon-Uebersicht - Bei Bedarf neben Heute faellig, die Vitalkarte nennt, was sie zeigt', async () => {
-  for (const [breite, titel] of [[390, 'health.overview.vitals.recentTitle'], [1280, 'health.overview.vitals.title']]) {
+  for (const [breite, titel] of /** @type {[number, string][]} */ ([[390, 'health.overview.vitals.recentTitle'], [1280, 'health.overview.vitals.title']])) {
     healthState._activeArea = null;
     await withHealth({ route: '/health', width: breite, computed: spalten(breite), answers: UEBERSICHT }, ({ container }) => {
-      const karte = (teil) => container.querySelector(`.health-overview__card--${teil}`);
-      const vital = karte('vitals');
-      assert.equal(vital.querySelector('.health-overview__card-title').textContent.trim(), titel, `${breite}: der Titel nennt, was die Karte zeigt`);
+      const karte = (/** @type {string} */ teil) => container.querySelector(`.health-overview__card--${teil}`);
+      const vital = /** @type {FakeEl} */ (karte('vitals'));
+      assert.equal(/** @type {FakeEl} */ (vital.querySelector('.health-overview__card-title')).textContent.trim(), titel, `${breite}: der Titel nennt, was die Karte zeigt`);
       // E9: kein zweiter Erfassen-Weg in der leeren Karte - der FAB traegt den Messwert.
-      const koerper = vital.querySelector('.health-overview__card-body');
+      const koerper = /** @type {FakeEl} */ (vital.querySelector('.health-overview__card-body'));
       assert.equal(koerper.querySelectorAll('.card-empty-row').length, 1, 'Reichweite: die Karte ist leer');
       assert.equal(koerper.querySelectorAll('button').length, 0, `${breite}: die leere Karte ohne Aktion`);
       if (breite !== 390) return;
@@ -1665,15 +1707,15 @@ test('R24 G5 P2-7: Telefon-Uebersicht - Bei Bedarf neben Heute faellig, die Vita
       assert.ok(stelle(container, prn) < stelle(container, liste), 'Bei Bedarf vor der Bereichsliste');
       assert.ok(stelle(container, liste) < stelle(container, vital), 'dann die Werte');
       assert.equal(prn.closest('.health-overview__more'), null, 'Bei Bedarf steht nicht in der Falte');
-      assert.doesNotMatch(container.querySelector('.health-vitals__more-names').textContent, /health\.meds\.prn\.title/, 'die Zeile nennt Bei Bedarf nicht');
+      assert.doesNotMatch(/** @type {FakeEl} */ (container.querySelector('.health-vitals__more-names')).textContent, /health\.meds\.prn\.title/, 'die Zeile nennt Bei Bedarf nicht');
     });
   }
 });
 
 test('R24 G5 P2-4/P3-6: Pflichtfeld zuerst, Seltenes gefaltet und benannt, ein Leerzustand', async () => {
-  const abschnitte = [];
-  const vorher = globalThis.__advancedSection;
-  globalThis.__advancedSection = (inner, options) => { abschnitte.push(options); return `<details class="form-advanced">${inner}</details>`; };
+  const abschnitte = /** @type {({ hint?: string } | undefined)[]} */ ([]);
+  const vorher = /** @type {TestGlobals} */ (globalThis).__advancedSection;
+  /** @type {TestGlobals} */ (globalThis).__advancedSection = (inner, options) => { abschnitte.push(options); return `<details class="form-advanced">${inner}</details>`; };
   try {
     // Vorsorge: der Name traegt den Stern und ist Pflicht, solange keine Art gewaehlt ist.
     const arten = { '/health/prevention/types': { data: [{ id: 3, name: 'Zahnarzt', interval_months: 6 }] } };
@@ -1683,8 +1725,8 @@ test('R24 G5 P2-4/P3-6: Pflichtfeld zuerst, Seltenes gefaltet und benannt, ein L
       await zug();
       const { panel } = formular(opened);
       assert.ok(panel.querySelector('label[for="prevention-name"] .required-marker'), 'der Name traegt den Stern');
-      const art = panel.querySelector('#prevention-type');
-      const name = panel.querySelector('#prevention-name');
+      const art = /** @type {FakeEl} */ (panel.querySelector('#prevention-type'));
+      const name = /** @type {FakeEl & { required: boolean }} */ (panel.querySelector('#prevention-name'));
       assert.equal(name.required, true, 'ohne Art ist der Name Pflicht');
       art.value = '3';
       art.dispatchEvent({ type: 'change', bubbles: true });
@@ -1712,23 +1754,23 @@ test('R24 G5 P2-4/P3-6: Pflichtfeld zuerst, Seltenes gefaltet und benannt, ein L
       assert.ok(zahlen.length > 3, 'die Makros stehen gefaltet dahinter');
       // Erstfokus: Anlegen das erste Pflichtfeld, Bearbeiten am Finger der Titel.
       const faelle = {
-        vitals: [() => health.openVitalModal({}), () => health.openVitalModal({ row: { id: 3, user_id: 1, type: 'weight', value_num: 70, unit: 'kg', measured_at: `${heuteKey()}T07:00` } })],
-        meds: [() => health.openMedModal(null), () => health.openMedModal({ id: 8, user_id: 1, name: 'Ibuprofen', active: 1, prn: 0, schedules: [] })],
-        labs: [() => health.openLabModal(null), () => health.openLabModal({ id: 7, user_id: 1, report_date: heuteKey(), results: [] })],
-        prevention: [() => health.openPreventionModal(null), () => health.openPreventionModal({ id: 4, user_id: 1, name: 'Zahnarzt', performed_on: heuteKey() })],
-        nutrition: [() => health.openNutritionModal(null), () => health.openNutritionModal({ id: 6, user_id: 1, consumed_at: `${heuteKey()}T12:00`, energy_kcal: 500 })],
+        vitals: [() => health.openVitalModal({}), () => health.openVitalModal({ row: /** @type {NonNullable<Parameters<typeof health.openVitalModal>[0]>['row']} */ ({ id: 3, user_id: 1, type: 'weight', value_num: 70, unit: 'kg', measured_at: `${heuteKey()}T07:00` }) })],
+        meds: [() => health.openMedModal(null), () => health.openMedModal(/** @type {Parameters<typeof health.openMedModal>[0]} */ (/** @type {unknown} */ ({ id: 8, user_id: 1, name: 'Ibuprofen', active: 1, prn: 0, schedules: [] })))],
+        labs: [() => health.openLabModal(null), () => health.openLabModal(/** @type {Parameters<typeof health.openLabModal>[0]} */ (/** @type {unknown} */ ({ id: 7, user_id: 1, report_date: heuteKey(), results: [] })))],
+        prevention: [() => health.openPreventionModal(null), () => health.openPreventionModal(/** @type {Parameters<typeof health.openPreventionModal>[0]} */ (/** @type {unknown} */ ({ id: 4, user_id: 1, name: 'Zahnarzt', performed_on: heuteKey() })))],
+        nutrition: [() => health.openNutritionModal(null), () => health.openNutritionModal(/** @type {Parameters<typeof health.openNutritionModal>[0]} */ ({ id: 6, user_id: 1, consumed_at: `${heuteKey()}T12:00`, energy_kcal: 500 }))],
       };
       for (const [bereich, [neu, bearbeiten]] of Object.entries(faelle)) {
         neu();
         await zug();
-        assert.equal(opened.at(-1).initialFocus, 'first-field', `${bereich}: Anlegen fokussiert das erste Pflichtfeld`);
+        assert.equal(/** @type {ModalOpts} */ (opened.at(-1)).initialFocus, 'first-field', `${bereich}: Anlegen fokussiert das erste Pflichtfeld`);
         bearbeiten();
         await zug();
-        assert.equal(opened.at(-1).initialFocus, 'edit', `${bereich}: Bearbeiten am Finger der Titel`);
+        assert.equal(/** @type {ModalOpts} */ (opened.at(-1)).initialFocus, 'edit', `${bereich}: Bearbeiten am Finger der Titel`);
       }
     });
   } finally {
-    if (vorher === undefined) delete globalThis.__advancedSection; else globalThis.__advancedSection = vorher;
+    if (vorher === undefined) delete /** @type {TestGlobals} */ (globalThis).__advancedSection; else /** @type {TestGlobals} */ (globalThis).__advancedSection = vorher;
   }
   // Naehrwerte ohne Eintrag und ohne Ziel: nur der Leerzustand des Bereichs.
   for (const [fall, ziel, abschnitt] of [['ohne Ziel', null, 0], ['mit Ziel', { energy_kcal: 2000 }, 1]]) {
@@ -1765,11 +1807,11 @@ test('R24 G5 P2-6/P3-2/P3-3: eine Zeitraum-Zeile, eine Kachel, Diagramm mit fest
     // Geometrie: ab der Grundbreite bleibt die Hoehe in Pixeln (CHART.H), die Breite in Einheiten.
     const hoehe = () => {
       // Hin und zurueck: derselbe Zeitraum zeichnet nicht neu.
-      for (const range of ['week', 'month']) panel.querySelector(`.health-vitals__toolbar [data-range="${range}"]`).click();
-      const wirt = panel.querySelector('#health-vitals-detail');
+      for (const range of ['week', 'month']) /** @type {FakeEl} */ (panel.querySelector(`.health-vitals__toolbar [data-range="${range}"]`)).click();
+      const wirt = /** @type {FakeEl} */ (panel.querySelector('#health-vitals-detail'));
       const svg = wirt.querySelector('svg.health-chart');
       assert.ok(svg, 'Reichweite: das Diagramm ist gezeichnet');
-      const [, , w, h] = svg.getAttribute('viewBox').split(' ').map(Number);
+      const [, , w, h] = /** @type {string} */ (svg.getAttribute('viewBox')).split(' ').map(Number);
       return { w, h, gemerkt: Number(wirt.getAttribute('data-chart-h')) };
     };
     for (const [breite, soll] of [[500, CHART.H], [842, Math.round((CHART.W * CHART.H) / 810)]]) {
@@ -1782,8 +1824,8 @@ test('R24 G5 P2-6/P3-2/P3-3: eine Zeitraum-Zeile, eine Kachel, Diagramm mit fest
     assert.equal(Math.round((810 * Math.round((CHART.W * CHART.H) / 810)) / CHART.W), CHART.H, '810px breit, CHART.H hoch');
     // Der Puls auf eigener Achse traegt den Modulton, nicht Amber.
     // Die Tinte je Achse: Linien, Punkte und Spannen tragen die Farbe ihres Kanals.
-    const striche = (svg) => [...new Set([...svg.descendants()].flatMap((e) => [e.getAttribute('stroke'), e.getAttribute('fill')]).filter((c) => c && CHANNEL_COLORS.includes(c)))];
-    const wirt = panel.querySelector('#health-vitals-detail');
+    const striche = (/** @type {FakeEl} */ svg) => [...new Set([...svg.descendants()].flatMap((e) => [e.getAttribute('stroke'), e.getAttribute('fill')]).filter((c) => c && CHANNEL_COLORS.includes(c)))];
+    const wirt = /** @type {FakeEl} */ (panel.querySelector('#health-vitals-detail'));
     const primaer = wirt.querySelector('svg.health-chart:not(.health-chart--secondary)');
     const puls = wirt.querySelector('svg.health-chart--secondary');
     assert.ok(primaer && puls, 'Reichweite: Blutdruck und Puls je mit eigener Achse');
@@ -1792,6 +1834,7 @@ test('R24 G5 P2-6/P3-2/P3-3: eine Zeitraum-Zeile, eine Kachel, Diagramm mit fest
     // Kein Loch: fuenf Kacheln in vier Spalten - die letzte nimmt die Zeile.
     const raster = parseHtml(`<div class="health-vitals__cards metric-rows">${'<button class="metric-card"></button>'.repeat(5)}</div>`).children[0];
     // Die Stellung unter Geschwistern beantwortet die Attrappe nicht - hier wie im Browser gezaehlt.
+    /** @type {(el: FakeEl, name: string, arg?: string) => boolean} */
     const reihe = (el, name, arg) => {
       const kinder = el.parentElement?.children ?? [el];
       const nr = kinder.indexOf(el) + 1;
@@ -1802,7 +1845,7 @@ test('R24 G5 P2-6/P3-2/P3-3: eine Zeitraum-Zeile, eine Kachel, Diagramm mit fest
       }
       return baum(el, name, arg);
     };
-    const spalte = (el, breite) => healthCss.value(el, 'grid-column', { env: { ...DESKTOP, containers: { 'metric-grid': breite } }, state: reihe });
+    const spalte = (/** @type {FakeEl} */ el, /** @type {number} */ breite) => healthCss.value(el, 'grid-column', { env: { ...DESKTOP, containers: { 'metric-grid': breite } }, state: reihe });
     assert.equal(spalte(raster.children[4], 700), 'span 4', 'vier Spalten, eine Kachel allein: sie nimmt die Zeile');
     assert.equal(spalte(raster.children[3], 700), null, 'die anderen bleiben in ihrer Spur');
     assert.equal(spalte(raster.children[4], 900), null, 'fuenf Spalten: die Zeile ist voll');
@@ -1831,13 +1874,13 @@ test('R24 G5 P3-4/P3-5: ein Wert fuer die naechste Periode, der Analyt waehlt se
   const { cycleStatsMarkup } = await import('../public/pages/health/views/cycle-bubble.ts');
   const { predictCycle } = await import('../public/shared/health-cycle.js');
   const perioden = ['2026-01-01', '2026-01-25', '2026-02-26', '2026-03-26'].map((s, i) => ({ id: i + 1, start_date: s, end_date: addLocalDays(s, 4) }));
-  const naechste = (vorhersage) => parseHtml(`<div>${cycleStatsMarkup(vorhersage)}</div>`).children[0]
+  const naechste = (/** @type {unknown} */ vorhersage) => parseHtml(`<div>${cycleStatsMarkup(/** @type {Parameters<typeof cycleStatsMarkup>[0]} */ (vorhersage))}</div>`).children[0]
     .querySelectorAll('.cycle-stat__head').filter((k) => k.textContent.includes('health.cycle.status.nextPeriod'));
-  const peri = predictCycle(perioden, { perimenopause_mode: 1 }, '2026-04-01');
+  const peri = /** @type {Record<string, unknown>} */ (/** @type {unknown} */ (predictCycle(perioden, { perimenopause_mode: 1 }, '2026-04-01')));
   assert.ok(peri.nextStartRange, 'Reichweite: die Perimenopause liefert eine Spanne');
   const kachel = naechste(peri);
   assert.equal(kachel.length, 1, 'die Kachel steht fuer die Spanne');
-  assert.equal(kachel[0].querySelector('[data-lucide]').getAttribute('data-lucide'), 'calendar-heart');
+  assert.equal(/** @type {FakeEl} */ (kachel[0].querySelector('[data-lucide]')).getAttribute('data-lucide'), 'calendar-heart');
   assert.equal(naechste(predictCycle(perioden, {}, '2026-04-01')).length, 0, 'ohne Spanne sagt es der Ring allein');
   // Labor: die Bewertung am Wert, der Analyt ist Zeilenkopf und Knopf.
   const befund = { id: 7, user_id: 1, report_date: heuteKey(), lab_name: 'Praxis', results: [
@@ -1845,13 +1888,13 @@ test('R24 G5 P3-4/P3-5: ein Wert fuer die naechste Periode, der Analyt waehlt se
     { id: 2, analyte: 'Vitamin D', value_num: 22, unit: 'ng/ml', flag: 'low', ref_low: 30, ref_high: 100 },
   ] };
   const frueher = { id: 6, user_id: 1, report_date: addLocalDays(heuteKey(), -60), results: [{ id: 3, analyte: 'Ferritin', value_num: 30, unit: 'ng/ml', flag: 'normal' }] };
-  for (const [access, bearbeiten] of [['write', 1], ['read', 0]]) {
+  for (const [access, bearbeiten] of /** @type {[('write' | 'read'), number][]} */ ([['write', 1], ['read', 0]])) {
     await withHealth({ route: '/health/labs', width: 1280, access, answers: { '/health/labs': { data: [befund, frueher] } } }, ({ container }) => {
       const panel = panelVon(container, '/health/labs');
       const tabelle = panel.querySelector('.health-lab-table');
       assert.ok(tabelle, 'Reichweite: der Befund ist gezeichnet');
       assert.equal(tabelle.querySelectorAll('thead th').length, 3, 'keine Spalte Bewertung mehr');
-      const vitD = tabelle.querySelectorAll('tbody tr').find((tr) => tr.textContent.includes('Vitamin D'));
+      const vitD = /** @type {FakeEl} */ (tabelle.querySelectorAll('tbody tr').find((tr) => tr.textContent.includes('Vitamin D')));
       assert.ok(vitD.querySelector('td.health-lab-table__value .health-lab-flag--low'), 'die Bewertung steht am Wert');
       const kopf = vitD.querySelector('th[scope="row"].health-lab-table__analyte');
       assert.ok(kopf?.querySelector('button[data-lab-trend]'), 'der Analyt ist Zeilenkopf und Knopf');
@@ -1865,10 +1908,10 @@ test('R24 G5 P3-4/P3-5: ein Wert fuer die naechste Periode, der Analyt waehlt se
       const vorher = gewaehlt();
       assert.equal(vorher.length, 1, 'Reichweite: ein Verlauf ist vorgewaehlt');
       const anderer = vorher[0] === 'Ferritin' ? 'Vitamin D' : 'Ferritin';
-      tabelle.querySelectorAll('tbody tr').find((tr) => tr.textContent.includes(anderer)).querySelector('th button[data-lab-trend]').click();
+      /** @type {FakeEl} */ (/** @type {FakeEl} */ (tabelle.querySelectorAll('tbody tr').find((tr) => tr.textContent.includes(anderer))).querySelector('th button[data-lab-trend]')).click();
       assert.deepEqual(gewaehlt(), [anderer], 'der Analyt waehlt seinen Verlauf');
       // Auch im neu gezeichneten Befund (wireLabsDetail): zurueck zum ersten.
-      panelVon(container, '/health/labs').querySelectorAll('.health-lab-table tbody tr').find((tr) => tr.textContent.includes(vorher[0])).querySelector('th button[data-lab-trend]').click();
+      /** @type {FakeEl} */ (/** @type {FakeEl} */ (panelVon(container, '/health/labs').querySelectorAll('.health-lab-table tbody tr').find((tr) => tr.textContent.includes(/** @type {string} */ (vorher[0])))).querySelector('th button[data-lab-trend]')).click();
       assert.deepEqual(gewaehlt(), vorher, 'auch nach dem Neuaufbau waehlt der Tipp');
     });
   }

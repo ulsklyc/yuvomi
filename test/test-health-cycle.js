@@ -1825,6 +1825,16 @@ const { installMiniDom } = await import('./mini-dom.js');
 const { setPermissions, clearPermissions } = await import('../public/permissions.js');
 const { __test: healthPage } = await import('../public/pages/health/index.ts');
 
+/** @typedef {import('./fake-dom.js').FakeElement} FakeElement */
+/** Was die Tests von einem openModal()-Aufruf lesen. @typedef {{ title: string, content: string }} CycleModal */
+/** Was der Tagesdialog an advancedSection() gibt. @typedef {{ label?: string, open: boolean, hint: string }} MehrOptions */
+/** Die Haken, die die Tests an globalThis setzen. @typedef {{ __openModal?: (opts: CycleModal) => void, __advancedSection?: (inner: string, options: MehrOptions) => string }} HookGlobals */
+
+/**
+ * @template T
+ * @param {() => T} fn
+ * @returns {T}
+ */
 function imZyklus(fn) {
   const abraeumen = installMiniDom();
   setPermissions({ admin: false, modules: { health: 'write' }, widgets: {}, capabilities: {} });
@@ -1862,7 +1872,7 @@ test('G2: neben dem Ring sagt die Blase nichts, was der Ring schon sagt', () => 
 
 test('G2: der Fuss traegt genau EINEN Hinweis - den zur Fruchtbarkeit, wenn sie gezeigt wird', () => {
   imZyklus(() => {
-    const count = (html) => (html.match(/class="health-disclaimer/g) || []).length;
+    const count = (/** @type {string} */ html) => (html.match(/class="health-disclaimer/g) || []).length;
     const mitFenster = healthPage.cycleFooterMarkup(true, /** @type {import('../public/pages/health/views/cycle-model.ts').CyclePrediction} */ (/** @type {unknown} */ (FRUCHTBAR)));
     assert.equal(count(mitFenster), 1);
     assert.match(mitFenster, /health\.cycle\.fertilityDisclaimer/);
@@ -1889,6 +1899,7 @@ test('G2: der Fuss traegt genau EINEN Hinweis - den zur Fruchtbarkeit, wenn sie 
 // Legende, und keine Zelle nennt einen Zustand, den sie nicht zeigt.
 
 /** Jede Tageszelle des gerenderten Kalenders: Klassen, Label, Marker. */
+/** @param {string} html */
 function zyklusZellen(html) {
   return [...html.matchAll(/<(button|div) class="(cycle-cal__day[^"]*)"([^>]*)>([\s\S]*?)<\/\1>/g)].map(([, tag, klassen, attrs, innen]) => ({
     tag,
@@ -1901,6 +1912,7 @@ function zyklusZellen(html) {
 }
 
 // Klasse an der Zelle -> der Legendentext, den das Label dafuer nennt.
+/** @type {Array<[string, RegExp]>} */
 const ZUSTAND_ZU_TEXT = [
   ['is-today', /health\.cycle\.legend\.today/],
   ['is-menstruation', /health\.cycle\.legend\.period/],
@@ -1925,7 +1937,7 @@ test('R17: jede Zelle des Zyklus-Kalenders nennt im Label, was sie zeigt - als K
     ],
   });
   try {
-    for (const [name, canEdit] of [['Knopf (Schreibrecht)', true], ['Bild (eigene Ansicht, nur lesen)', false]]) {
+    for (const [name, canEdit] of /** @type {Array<[string, boolean]>} */ ([['Knopf (Schreibrecht)', true], ['Bild (eigene Ansicht, nur lesen)', false]])) {
       const zellen = zyklusZellen(healthPage.cycleCalendarMarkup(true, null, canEdit));
       assert.ok(zellen.length >= 28, `${name}: Zellen gefunden (${zellen.length})`);
       for (const z of zellen) {
@@ -1942,16 +1954,16 @@ test('R17: jede Zelle des Zyklus-Kalenders nennt im Label, was sie zeigt - als K
       }
       // Die Gegenprobe gegen einen Test, der nichts misst: die Zustaende der
       // Saat kommen wirklich vor.
-      const mit = (klasse) => zellen.filter((z) => z.klassen.includes(klasse));
+      const mit = (/** @type {string} */ klasse) => zellen.filter((z) => z.klassen.includes(klasse));
       assert.equal(mit('is-menstruation').filter((z) => !z.klassen.includes('is-predicted')).length, 5, `${name}: fuenf erfasste Periodentage`);
       assert.equal(mit('has-log').length, 2, `${name}: zwei Tage mit Eintrag`);
-      const dritter = zellen.find((z) => z.label.startsWith('3, 2026-06-03'));
+      const dritter = zellen.find((z) => /** @type {string} */ (z.label).startsWith('3, 2026-06-03'));
       assert.equal(dritter.label,
         '3, 2026-06-03, health.cycle.legend.period, health.cycle.flow.label: health.cycle.flow.medium, health.cycle.legend.logged, health.cycle.intimacy.label',
         `${name}: der 3. Juni nennt Periode, Staerke, Eintrag und Intimitaet - in dieser Reihenfolge`);
       const blank = zellen.find((z) => z.klassen.length === 1 && z.klassen[0] === 'cycle-cal__day');
       assert.ok(blank, `${name}: es gibt einen Tag ohne Zustand`);
-      assert.match(blank.label, /^\d{1,2}, 2026-\d\d-\d\d$/, `${name}: ein Tag ohne Zustand nennt nur sein Datum`);
+      assert.match(/** @type {string} */ (blank.label), /^\d{1,2}, 2026-\d\d-\d\d$/, `${name}: ein Tag ohne Zustand nennt nur sein Datum`);
     }
     // Die fremde Ansicht bleibt stumm: dort ist der Kalender Umriss, und ein
     // Label truege Zustaende hinaus, die der beobachtenden Person nicht zustehen.
@@ -1971,7 +1983,8 @@ test('R17: jede Zelle des Zyklus-Kalenders nennt im Label, was sie zeigt - als K
 // Die Zustaende, die an der Uhr haengen (heute, Vorhersage, bestaetigter
 // Eisprung) und die Zusatzmarker: am Label-Baustein selbst, mit festen Zellen.
 test('R17: cycleDayLabel() nennt heute, Vorhersage, Eisprung, Symptom-Overlay und PMS mit den Texten der Legende', () => {
-  const zelle = (over = {}) => ({ dateKey: '2026-07-10', isToday: false, phase: null, predicted: false, confirmed: false, flow: null, hasLog: false, ...over });
+  const zelle = (/** @type {Record<string, unknown>} */ over = {}) => ({ dateKey: '2026-07-10', isToday: false, phase: null, predicted: false, confirmed: false, flow: null, hasLog: false, ...over });
+  /** @type {(over: Record<string, unknown>, marks?: Parameters<typeof healthPage.cycleDayLabel>[1]) => string} */
   const label = (over, marks) => healthPage.cycleDayLabel(/** @type {import('../public/pages/health/views/cycle-model.ts').CycleCalendarCell} */ (/** @type {unknown} */ (zelle(over))), marks);
   // R20: die sichtbare Ziffer („10") fuehrt, damit der Name das Etikett enthaelt.
   assert.equal(label({}), '10, 2026-07-10');
@@ -2004,21 +2017,22 @@ test('R17: cycleDayLabel() nennt heute, Vorhersage, Eisprung, Symptom-Overlay un
 // 51 Schalter ohne Stufung, mobil 2215px Koerper in 591px. Blutung, Symptome
 // und Gefuehle bleiben oben; Basaltemperatur, Zervixschleim, Tests und
 // Intimitaet stehen hinter "Weitere Angaben".
+/** @param {Record<string, unknown> | null} log */
 function tagesDialog(log) {
   const abraeumen = installMiniDom();
   setPermissions({ admin: false, modules: { health: 'write' }, widgets: {}, capabilities: {} });
   healthPage.setViewStateForTest('cycle', { meId: 1, personId: 1, periods: [], settings: {}, logs: log ? [log] : [] });
-  let dialog = null;
-  let mehr = null;
-  const vorModal = globalThis.__openModal;
-  const vorMehr = globalThis.__advancedSection;
-  globalThis.__openModal = (opts) => { dialog = opts; };
-  globalThis.__advancedSection = (inner, options) => { mehr = { inner, options }; return '<!--mehr-->'; };
+  let dialog = /** @type {CycleModal | null} */ (null);
+  let mehr = /** @type {{ inner: string, options: MehrOptions } | null} */ (null);
+  const vorModal = /** @type {HookGlobals} */ (globalThis).__openModal;
+  const vorMehr = /** @type {HookGlobals} */ (globalThis).__advancedSection;
+  /** @type {HookGlobals} */ (globalThis).__openModal = (opts) => { dialog = opts; };
+  /** @type {HookGlobals} */ (globalThis).__advancedSection = (inner, options) => { mehr = { inner, options }; return '<!--mehr-->'; };
   try {
     healthPage.openDayLogModal('2026-06-03');
   } finally {
-    if (vorModal === undefined) delete globalThis.__openModal; else globalThis.__openModal = vorModal;
-    if (vorMehr === undefined) delete globalThis.__advancedSection; else globalThis.__advancedSection = vorMehr;
+    if (vorModal === undefined) delete /** @type {HookGlobals} */ (globalThis).__openModal; else /** @type {HookGlobals} */ (globalThis).__openModal = vorModal;
+    if (vorMehr === undefined) delete /** @type {HookGlobals} */ (globalThis).__advancedSection; else /** @type {HookGlobals} */ (globalThis).__advancedSection = vorMehr;
     healthPage.setViewStateForTest('cycle', { periods: [], logs: [], settings: {} });
     clearPermissions();
     abraeumen();
@@ -2089,7 +2103,7 @@ test('der Zykluskopf der Browser-Sonde hat die Bauart der gezeichneten Seite', a
   const { HEALTH_HOSTS, CYCLE_CLASSES, skeleton } = await import('./metric-tile-fixture.js');
   const { parseHtml } = await import('./fake-dom.js');
   const { withHealth } = await import('./health-harness.js');
-  const sonde = skeleton(parseHtml(HEALTH_HOSTS).querySelector('#host-cycle'), CYCLE_CLASSES);
+  const sonde = skeleton(/** @type {FakeElement} */ (parseHtml(HEALTH_HOSTS).querySelector('#host-cycle')), CYCLE_CLASSES);
   assert.ok(sonde.includes('div.cycle-hero > div.cycle-hero__side > div.cycle-stats > div.cycle-stat.metric-card'), 'Vorbedingung: die Sonde hat Kennzahlen im Kopf');
   const answers = {
     '/health/cycle/periods': { data: [
@@ -2103,7 +2117,7 @@ test('der Zykluskopf der Browser-Sonde hat die Bauart der gezeichneten Seite', a
   await withHealth({ route: '/health/cycle', answers, width: 390 }, ({ container }) => {
     const kopf = container.querySelector('.cycle-hero');
     assert.ok(kopf, 'der Zykluskopf ist gezeichnet');
-    const seite = skeleton(kopf.parentElement, CYCLE_CLASSES);
+    const seite = skeleton(/** @type {FakeElement} */ (kopf.parentElement), CYCLE_CLASSES);
     assert.deepEqual(sonde.filter((pfad) => !seite.includes(pfad)), [], 'die Sonde baut nichts, was die Seite nicht zeichnet');
   });
 });
@@ -2143,9 +2157,9 @@ const SCHWANGER = () => ({ pregnancy_mode: 1, pregnancy_due_date: addLocalDays(h
 const LEER = { '/health/cycle/periods': { data: [] }, '/health/cycle/logs': { data: [] }, '/health/cycle/settings': { data: { enabled: 1 } } };
 
 /** Klassen eines Knotens als Liste (leer ohne Klasse). */
-const klassen = (el) => (el?.getAttribute?.('class') ?? '').split(/\s+/).filter(Boolean);
+const klassen = (/** @type {FakeElement | null | undefined} */ el) => (el?.getAttribute?.('class') ?? '').split(/\s+/).filter(Boolean);
 /** Die erste Klasse jedes Kindes. */
-const kinder = (el) => el.children.map((c) => klassen(c)[0]);
+const kinder = (/** @type {FakeElement} */ el) => el.children.map((c) => klassen(c)[0]);
 /** Was openModal() zuletzt bekam, oder null. */
 const zuletzt = (opened) => opened[opened.length - 1] ?? null;
 
@@ -2154,13 +2168,13 @@ function einstellungsDialog(settings = {}) {
   const abraeumen = installMiniDom();
   setPermissions({ admin: false, modules: { health: 'write' }, widgets: {}, capabilities: {} });
   healthPage.setViewStateForTest('cycle', { meId: 1, personId: 1, periods: [], logs: [], settings });
-  let dialog = null;
-  const vorModal = globalThis.__openModal;
-  globalThis.__openModal = (opts) => { dialog = opts; };
+  let dialog = /** @type {{ content: string | (() => string) } | null} */ (null);
+  const vorModal = /** @type {HookGlobals} */ (globalThis).__openModal;
+  /** @type {HookGlobals} */ (globalThis).__openModal = (opts) => { dialog = opts; };
   try {
     healthPage.openCycleSettingsModal();
   } finally {
-    if (vorModal === undefined) delete globalThis.__openModal; else globalThis.__openModal = vorModal;
+    if (vorModal === undefined) delete /** @type {HookGlobals} */ (globalThis).__openModal; else /** @type {HookGlobals} */ (globalThis).__openModal = vorModal;
     healthPage.setViewStateForTest('cycle', { periods: [], logs: [], settings: {} });
     clearPermissions();
     abraeumen();
@@ -2175,7 +2189,7 @@ function einstellungsDialog(settings = {}) {
 // den Knoepfen und Optionen, die die Dialoge zeichnen.
 test('Fix 6 Guard: die Dialoge bieten genau die *_VALUES aus health-cycle.js an, das Schema der Zyklus-Routen nimmt dieselben', async () => {
   const { mehr } = tagesDialog(null);
-  const tag = parseHtml(mehr.inner);
+  const tag = parseHtml(/** @type {{ inner: string }} */ (mehr).inner);
   // Der erste Knopf jeder Reihe ist "keine Angabe" (Wert leer), der Rest die Liste.
   const werte = (/** @type {string} */ attr) => {
     const alle = tag.querySelectorAll(`[data-${attr}]`).map((b) => b.getAttribute(`data-${attr}`));
@@ -2207,7 +2221,7 @@ test('Fix 6 Guard: die Dialoge bieten genau die *_VALUES aus health-cycle.js an,
 // daneben nennen ihn nicht noch einmal. Normalzweig mit Fruchtbarkeit: der
 // Fruchtbarkeits-Hinweis; Schwangerschaft: der allgemeine.
 test('G2: die gezeichnete Zyklusseite traegt genau einen Hinweis, im Fuss', async () => {
-  for (const [fall, settings, text] of [['normal', {}, 'health.cycle.fertilityDisclaimer'], ['schwanger', SCHWANGER(), 'health.disclaimer']]) {
+  for (const [fall, settings, text] of /** @type {Array<[string, Record<string, unknown>, string]>} */ ([['normal', {}, 'health.cycle.fertilityDisclaimer'], ['schwanger', SCHWANGER(), 'health.disclaimer']])) {
     await withHealth({ route: '/health/cycle', width: 1280, answers: zyklusAntworten(settings) }, ({ container }) => {
       const hinweise = container.querySelectorAll('.health-disclaimer');
       assert.equal(hinweise.length, 1, `${fall}: genau ein Hinweis`);
@@ -2272,7 +2286,7 @@ test('Zyklus: Kalender und Trends stehen als Paar, das seine eigene Breite fragt
     await withHealth({ route: '/health/cycle', width: 1280, answers: zyklusAntworten(settings) }, ({ container }) => {
       const paar = container.querySelector('.cycle-pair');
       assert.ok(paar, `${fall}: das Paar ist gezeichnet`);
-      const cols = paar.querySelector('.cycle-pair__cols');
+      const cols = /** @type {FakeElement} */ (paar.querySelector('.cycle-pair__cols'));
       assert.deepEqual(kinder(cols), ['cycle-cal', 'cycle-trends'], `${fall}: Kalender, dann Trends in den Spalten des Paars`);
       assert.equal(container.querySelectorAll('.cycle-cal').length, 1, `${fall}: kein Kalender ausserhalb des Paars`);
 
@@ -2318,7 +2332,7 @@ test('Zyklus: Kalender und Trends stehen als Paar, das seine eigene Breite fragt
 test('R17: die Heute-Karte steht schmal vor den Kennzahlen, breit bleibt sie unter der Legende', async () => {
   for (const breite of [390, 639]) {
     await withHealth({ route: '/health/cycle', width: breite, answers: zyklusAntworten() }, ({ container }) => {
-      const hero = container.querySelector('.cycle-hero');
+      const hero = /** @type {FakeElement} */ (container.querySelector('.cycle-hero'));
       assert.deepEqual(kinder(hero), ['cycle-ring', 'cycle-legend', 'cycle-today', 'cycle-hero__side'], `${breite}px: Ring, Legende, Heute-Karte, Kennzahlen`);
       assert.equal(container.querySelectorAll('.cycle-ring__legend').length, 1, `${breite}px: die Legende steht nur am Ring, nicht noch einmal darunter`);
       assert.equal(container.querySelectorAll('.cycle-today').length, 1, `${breite}px: die Heute-Karte steht einmal`);
@@ -2329,7 +2343,7 @@ test('R17: die Heute-Karte steht schmal vor den Kennzahlen, breit bleibt sie unt
   }
   for (const breite of [640, 1280]) {
     await withHealth({ route: '/health/cycle', width: breite, answers: zyklusAntworten() }, ({ container }) => {
-      const hero = container.querySelector('.cycle-hero');
+      const hero = /** @type {FakeElement} */ (container.querySelector('.cycle-hero'));
       assert.deepEqual(kinder(hero), ['cycle-ring', 'cycle-hero__side'], `${breite}px: im Kopfbereich nur Ring und Kennzahlen`);
       assert.deepEqual([hero.nextElementSibling, hero.nextElementSibling?.nextElementSibling].map((e) => klassen(e)[0]), ['cycle-legend', 'cycle-today'],
         `${breite}px: darunter die Legende, dann die Heute-Karte`);
@@ -2366,7 +2380,7 @@ test('Zyklus: "Periode nachtragen" steht am Verlauf und im Leerzustand, die Heut
   assert.equal(deCycle.add, 'Periode nachtragen');
   assert.equal(deCycle.period.add, deCycle.add, 'Knopf und Dialogtitel sagen dasselbe');
   assert.notEqual(deCycle.add, deCycle.today.startPeriod, 'und etwas anderes als die Heute-Aktion');
-  for (const [fall, answers, wo, ton] of [['Verlauf', zyklusAntworten(), '.cycle-history', 'btn--ghost'], ['Leerzustand', LEER, '.empty-state', 'btn--secondary']]) {
+  for (const [fall, answers, wo, ton] of /** @type {Array<[string, Record<string, unknown>, string, string]>} */ ([['Verlauf', zyklusAntworten(), '.cycle-history', 'btn--ghost'], ['Leerzustand', LEER, '.empty-state', 'btn--secondary']])) {
     await withHealth({ route: '/health/cycle', width: 1280, answers }, async ({ container, doc, opened }) => {
       // R22 D12: kein „+ Periode" im Kopf - es stand neben "Periode gestartet".
       // Seit R24 (E9) traegt der FAB den Tag („+ Tag"), nie das Nachtragen.
@@ -2418,7 +2432,7 @@ test('R21: der Zyklus-Dialog traegt Schalter, die Einheit Tage und den Hinweis a
     const einheit = feld.parentElement?.querySelector('.form-composite__unit');
     assert.ok(klassen(feld.parentElement).includes('form-composite'), `${id} steht in der Feldgruppe mit Einheit`);
     assert.equal(einheit?.textContent.trim(), 'health.cycle.settings.daysUnit', `${id} traegt die Einheit Tage`);
-    assert.ok((feld.getAttribute('aria-describedby') ?? '').split(/\s+/).includes(einheit.getAttribute('id')), `${id}: die Einheit beschreibt das Feld`);
+    assert.ok((feld.getAttribute('aria-describedby') ?? '').split(/\s+/).includes(/** @type {string} */ (einheit.getAttribute('id'))), `${id}: die Einheit beschreibt das Feld`);
   }
   const folge = [dialog, ...dialog.descendants()];
   const stelle = (/** @type {string} */ id) => folge.findIndex((n) => n.getAttribute?.('id') === id);

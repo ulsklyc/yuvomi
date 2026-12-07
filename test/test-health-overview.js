@@ -191,17 +191,17 @@ test('R17: schmal bekommt der Medikamentenname die Zeile, die Aktionen stehen da
   const abraeumen = installMiniDom();
   h.setViewStateForTest('meds', { meId: 1, personId: 2 });
   try {
-    const med = { id: 9, name: 'Ibuprofen', active: 1, prn: 1 };
-    const zeile = (html) => select(parseHtml(html), 'li.health-dose')[0];
+    const med = /** @type {Parameters<typeof h.prnRowMarkup>[0]} */ ({ id: 9, name: 'Ibuprofen', active: 1, prn: 1 });
+    const zeile = /** @param {string} html */ (html) => select(parseHtml(html), 'li.health-dose')[0];
     const ohneRing = zeile(h.prnRowMarkup(med, 'meds', false));
-    const mitRing = zeile(h.dueRowMarkup({ medicationId: 9, scheduleId: 2, scheduledAt: '2026-06-15T08:00', time: '08:00', dose_qty: 1 }, med, null));
+    const mitRing = zeile(h.dueRowMarkup(/** @type {Parameters<typeof h.dueRowMarkup>[0]} */ ({ medicationId: 9, scheduleId: 2, scheduledAt: '2026-06-15T08:00', time: '08:00', dose_qty: 1 }), med, null));
     assert.ok(ohneRing && !ohneRing.classList.contains('health-dose--check'), 'Vorbedingung: eine Zeile ohne Ring');
     assert.ok(mitRing?.classList.contains('health-dose--check'), 'Vorbedingung: eine Zeile mit Ring');
     const css = sheet('health.css');
     const schmal = { env: { ...DESKTOP, containers: { 'list-rows': 400 } } };
     const breit = { env: { ...DESKTOP, containers: { 'list-rows': 600 } } };
     assert.equal(css.value(ohneRing, 'flex-wrap', schmal), 'wrap', 'nur diese Zeile, nur schmal, bricht um');
-    const name = ohneRing.querySelector('.health-dose__name');
+    const name = /** @type {import('./fake-dom.js').FakeElement} */ (ohneRing.querySelector('.health-dose__name'));
     assert.equal(css.value(name, 'flex', schmal), '1 0 100%', 'der Name nimmt die ganze erste Zeile (vorher 81px, Bruch mitten im Wort)');
     assert.equal(css.value(name, 'order', schmal), '-1', 'vor der Uhrzeit - Uhrzeit und Aktionen teilen die zweite Zeile');
     // Die Bedarfszeile fuehrt eine Statusangabe und bricht schon bis 32rem um (R22).
@@ -211,7 +211,7 @@ test('R17: schmal bekommt der Medikamentenname die Zeile, die Aktionen stehen da
     // Die geteilte Zeile bleibt nowrap: breit und mit Ring bricht nichts um.
     assert.notEqual(css.value(ohneRing, 'flex-wrap', breit), 'wrap', 'breit (ueber jeder Stufe der Liste) bricht die Dosiszeile nicht um');
     assert.notEqual(css.value(mitRing, 'flex-wrap', schmal), 'wrap', 'die Zeile mit Ring bleibt eine Zeile');
-    assert.notEqual(css.value(mitRing.querySelector('.health-dose__name'), 'order', schmal), '-1');
+    assert.notEqual(css.value(/** @type {import('./fake-dom.js').FakeElement} */ (mitRing.querySelector('.health-dose__name')), 'order', schmal), '-1');
   } finally {
     h.setViewStateForTest('meds', { meId: null, personId: null });
     abraeumen();
@@ -238,17 +238,25 @@ const { deleteRowWithUndo } = await import('../public/pages/health/undo-delete.t
 const { todayKey, addLocalDays } = await import('../public/shared/date.js');
 const { stage } = await import('./overview-harness/stage.js');
 
+/** @typedef {{ path: string, resolve: (value: unknown) => void, reject: (reason: unknown) => void }} OpenReq */
+/** @typedef {{ restore: () => unknown }} UndoHandle */
+/** @typedef {{ __apiStub?: unknown, __undoStub?: (o: UndoHandle) => void }} StubGlobal */
+
 /** Eine `api`, deren GETs offen bleiben, bis der Test antwortet. */
 function offeneApi() {
+  /** @type {OpenReq[]} */
   const open = [];
-  const saved = globalThis.__apiStub;
-  globalThis.__apiStub = { get: (path) => new Promise((resolve, reject) => { open.push({ path, resolve, reject }); }) };
-  return { open, restore: () => { if (saved === undefined) delete globalThis.__apiStub; else globalThis.__apiStub = saved; } };
+  const saved = /** @type {StubGlobal} */ (globalThis).__apiStub;
+  /** @type {StubGlobal} */ (globalThis).__apiStub = { get: /** @param {string} path */ (path) => new Promise((resolve, reject) => { open.push({ path, resolve, reject }); }) };
+  return { open, restore: () => { if (saved === undefined) delete /** @type {StubGlobal} */ (globalThis).__apiStub; else /** @type {StubGlobal} */ (globalThis).__apiStub = saved; } };
 }
 
 /** Eine Welle = alles, was offen ist, sobald der Code nicht mehr weiterkommt. */
 const settle = async () => { for (let i = 0; i < 5; i += 1) await new Promise((resolve) => setImmediate(resolve)); };
 
+/**
+ * @param {{ cycleEnabled: boolean, personId: number, meId: number, meds?: Array<Record<string, unknown>> }} opts
+ */
 async function loadOverviewHarness({ cycleEnabled, personId, meId, meds = [] }) {
   const api = offeneApi();
   healthHelpers.setViewStateForTest('overview', { root: null, personId, meId, vitals: null, meds: null, cyclePeriods: null, cycleLogs: null, cycleSettings: undefined, error: false });
@@ -256,10 +264,11 @@ async function loadOverviewHarness({ cycleEnabled, personId, meId, meds = [] }) 
   healthState.cycleEnabled = cycleEnabled;
   // reloadOverview() faengt einen Fehler in `overview.error` und meldet ihn.
   const errorBefore = console.error;
+  /** @type {unknown[][]} */
   const gemeldet = [];
   console.error = (...args) => { gemeldet.push(args); };
   const done = reloadOverview().finally(() => { console.error = errorBefore; healthState.cycleEnabled = cycleBefore; api.restore(); });
-  const answer = (pick) => {
+  const answer = /** @param {(req: OpenReq) => void} [pick] */ (pick) => {
     for (const req of api.open.splice(0)) {
       if (req.path.includes('/medications?') || req.path === '/health/medications') req.resolve({ data: meds });
       else if (pick) pick(req);
@@ -270,6 +279,7 @@ async function loadOverviewHarness({ cycleEnabled, personId, meId, meds = [] }) 
   // beantwortet (der Stand vor R18), bliebe `done` fuer immer offen und die
   // Suite hinge, statt rot zu werden.
   const finished = () => {
+    /** @type {ReturnType<typeof setTimeout> | undefined} */
     let timer;
     const late = new Promise((_, reject) => {
       timer = setTimeout(() => reject(new Error(`die Uebersicht wartet noch auf: ${paths(api.open).join(', ')}`)), 500);
@@ -279,7 +289,7 @@ async function loadOverviewHarness({ cycleEnabled, personId, meId, meds = [] }) 
   return { open: api.open, overview: overviewState, finished, settle, answer, gemeldet };
 }
 
-const paths = (open) => open.map((req) => req.path.replace(/\?.*$/, '')).sort();
+const paths = /** @param {OpenReq[]} open */ (open) => open.map((req) => req.path.replace(/\?.*$/, '')).sort();
 
 test('overview: vitals, medications and all three cycle requests are one wave', async (t) => {
   // Kurz nach Mitternacht im Haushalt (Berlin), in UTC noch der Vortag: das
@@ -300,7 +310,7 @@ test('overview: vitals, medications and all three cycle requests are one wave', 
   // KEINE ZWEITE WELLE JE MEDIKAMENT (R23 S11, N+1): die Liste bringt Plaene
   // und Eintraege mit (`include=schedules,logs`). Vorher folgten ihr je
   // Medikament zwei Anfragen - der Einstieg schickte 27.
-  const medsReq = h.open.find((req) => req.path.startsWith('/health/medications'));
+  const medsReq = /** @type {OpenReq} */ (h.open.find((req) => req.path.startsWith('/health/medications')));
   assert.match(medsReq.path, /[?&]include=schedules,logs(&|$)/);
   assert.ok(medsReq.path.endsWith('&logs_to=2026-10-07T23:59'), `bis zum Ende des Haushaltstags: ${medsReq.path}`);
   assert.match(medsReq.path, /[?&]logs_from=\d{4}-\d{2}-\d{2}T00:00&/);
@@ -337,8 +347,8 @@ test('overview: each medication keeps its own log window from the bundled answer
 test('overview: a dose entry in its undo window is left out like in the meds area', async () => {
   const today = todayKey();
   const meds = [{ id: 9, logs: [{ id: 1, scheduled_at: `${today}T08:00` }, { id: 2, scheduled_at: `${today}T07:00` }], schedules: [] }];
-  let frist = null;
-  globalThis.__undoStub = (o) => { frist = o; };
+  let frist = /** @type {UndoHandle | null} */ (null);
+  /** @type {StubGlobal} */ (globalThis).__undoStub = (o) => { frist = o; };
   try {
     deleteRowWithUndo({ area: 'medLogs', id: 2, path: '/health/logs/2', message: 'm', reload: () => {}, errorKey: 'e' });
     assert.ok(frist, 'Vorbedingung: die Loeschfrist laeuft');
@@ -354,7 +364,7 @@ test('overview: a dose entry in its undo window is left out like in the meds are
     await danach.finished();
     assert.deepEqual(danach.overview.logsByMed[9].map((row) => row.id).sort(), [1, 2], 'nach der Frist steht er wieder');
   } finally {
-    delete globalThis.__undoStub;
+    delete /** @type {StubGlobal} */ (globalThis).__undoStub;
   }
 });
 
@@ -397,7 +407,7 @@ test('overview: failing cycle settings stay harmless, any other failure aborts t
 // dort eine fremde und ist die Liste noch nicht da, erst die Liste - sonst
 // laufen beide nebeneinander wie bisher.
 test('overview: members and data load side by side once the person is known', async () => {
-  const einstieg = async ({ gespeichert = null, mitglieder = [] } = {}) => {
+  const einstieg = /** @param {{ gespeichert?: number | null, mitglieder?: Array<{ id: number, display_name: string }> }} [opts] */ async ({ gespeichert = null, mitglieder = [] } = {}) => {
     const s = stage({ session: gespeichert == null ? [] : [['yuvomi-health-person:4', String(gespeichert)]] });
     const api = offeneApi();
     try {

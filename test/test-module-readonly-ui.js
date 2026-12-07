@@ -3992,13 +3992,17 @@ const ZYKLUS_ANTWORTEN = {
 const ZYKLUS_HANDLUNGEN = ['cycle-start-period', 'cycle-add-period', 'cycle-import', 'cycle-settings'];
 
 test('renderCycleShell() reicht beide Antworten getrennt weiter', async () => {
-  const aktionen = (html) => new Set([...html.matchAll(/data-action="([\w-]+)"/g)].map((m) => m[1]));
+  const aktionen = (/** @type {string} */ html) => new Set([...html.matchAll(/data-action="([\w-]+)"/g)].map((m) => m[1]));
   // Beide Zweige der Schale: der Zyklus und die Schwangerschaft (Vorhersagen
   // pausiert, Kalender und Historie bleiben).
   const SCHWANGER = { ...ZYKLUS_ANTWORTEN, '/health/cycle/settings': { data: { enabled: 1, pregnancy_mode: 1, pregnancy_due_date: '2027-04-01' } } };
   for (const answers of [ZYKLUS_ANTWORTEN, SCHWANGER]) await zyklusSchale(answers, aktionen);
 });
 
+/**
+ * @param {{ '/health/cycle/settings': { data: { enabled?: number, pregnancy_mode?: number } } } & Record<string, unknown>} answers
+ * @param {(html: string) => Set<string>} aktionen
+ */
 async function zyklusSchale(answers, aktionen) {
   const ZYKLUS_ANTWORTEN = answers;
   const ZYKLUS_HANDLUNGEN = answers['/health/cycle/settings'].data.pregnancy_mode
@@ -4030,7 +4034,7 @@ async function zyklusSchale(answers, aktionen) {
 const ROUTEN = ['/health', '/health/vitals', '/health/meds', '/health/labs', '/health/activity', '/health/prevention', '/health/nutrition', '/health/cycle'];
 async function gezeichneteAktionen() {
   const alle = new Set();
-  const sammle = (html) => { for (const m of String(html).matchAll(/data-action="([a-z0-9-]+)"/g)) alle.add(m[1]); };
+  const sammle = (/** @type {unknown} */ html) => { for (const m of String(html).matchAll(/data-action="([a-z0-9-]+)"/g)) alle.add(m[1]); };
   for (const route of ROUTEN) await withHealth({ route, answers: ZYKLUS_ANTWORTEN }, ({ container }) => sammle(container.outerHTML));
   await withHealth({ route: '/health/meds' }, async ({ opened }) => {
     health.setViewStateForTest('meds', { list: [{ id: 3, name: 'Ibuprofen', active: 1 }], logsByMed: { 3: [{ id: 4, status: 'taken', taken_at: '2026-01-05T08:00' }] } });
@@ -4053,15 +4057,19 @@ async function gezeichneteAktionen() {
  * Ein Tipp auf ein Element, das in den Bereich der gezeichneten Seite gesetzt
  * wird (unter `.health-page`, wo der Riegel in der Erfassungsphase haengt).
  * Gemessen: haelt der Riegel ihn an, und erreicht er den Zuhoerer am Element?
+ * @param {import('./fake-dom.js').FakeElement} container
+ * @param {string} markup
+ * @param {{ into?: string }} [opts]
  */
 function tippe(container, markup, { into = '.split-view' } = {}) {
   const host = container.querySelector(into);
   assert.ok(host, `Reichweite: ${into} steht`);
   host.insertAdjacentHTML('beforeend', markup);
-  const el = host.lastElementChild;
+  const el = /** @type {import('./fake-dom.js').FakeElement} */ (host.lastElementChild);
   const ziel = el.querySelector('[data-tap]') ?? el;
   let erreicht = false;
   ziel.addEventListener('click', () => { erreicht = true; });
+  /** @type {import('./fake-dom.js').FakeEvent} */
   const ev = { type: 'click', detail: 1, button: 0 };
   ziel.dispatchEvent(ev);
   el.remove();
@@ -4098,6 +4106,7 @@ test('READ_SAFE_ACTIONS ist eine Positivliste und enthaelt nur lesende Aktionen'
 
 // Je Schreibhaken ein Renderer, der ihn mit Schreibrecht zeichnet.
 const nahrung = { id: 7, title: 'Linsensuppe', consumed_at: '2026-06-01T12:30', meal_type: 'lunch', energy_kcal: 651, fat_g: null, saturated_fat_g: null, carbs_g: null, sugar_g: null, protein_g: 31.5, salt_g: null, fiber_g: null, note: null };
+/** @type {Record<string, () => string>} */
 const HAKEN_QUELLEN = {
   'data-med-edit': () => mitView('meds', { meId: 1, personId: 1, list: [medikament()], logsByMed: {}, __reset: { list: [] } }, () => health.medCardMarkup(/** @type {any} */ (medikament()))),
   'data-medlog-edit': () => mitView('meds', { meId: 1, personId: 1, list: [medikament()], logsByMed: { 8: [{ id: 77, schedule_id: 2, status: 'taken', taken_at: '2026-06-15T08:05' }] }, __reset: { list: [], logsByMed: {} } }, () => health.medLogHistoryMarkup()),
@@ -4181,29 +4190,35 @@ const SEITEN_ANTWORTEN = {
   '/health/labs': { data: [befund()] },
 };
 
+/** @typedef {{ root: import('./fake-dom.js').FakeElement }} AlteWurzelView Ein Bereichszustand, dessen Wurzel der Fall austauscht */
+/** @typedef {{ route: string, view: AlteWurzelView, wire: () => void, hook: string }} AlteWurzelFall */
+
 /**
  * Die zweite Linie des Riegels (#1265), je Verdrahtung gemessen: eine Wurzel,
  * die noch das Markup mit Schreibrecht traegt (ein aelterer Render), wird bei
  * `health: read` verdrahtet - ein Tipp auf den Schreibhaken tut nichts. Die
  * Wurzel haengt ausserhalb der Seite, also ohne die erste Linie (readOnlyLatch).
  * Gegenprobe mit Schreibrecht: derselbe Tipp handelt.
+ * @param {AlteWurzelFall} fall
+ * @returns {Promise<Record<string, number | boolean>>}
  */
 async function verdrahteAlteWurzel({ route, view, wire, hook }) {
   return withHealth({ route, answers: SEITEN_ANTWORTEN }, async ({ doc, opened, writesAsked }) => {
     assert.ok(view.root?.querySelector(hook), `Vorbedingung: ${route} zeichnet ${hook} mit Schreibrecht`);
     const html = view.root.outerHTML;
     const original = view.root;
+    /** @type {Record<string, number | boolean>} */
     const ergebnis = {};
     try {
       for (const recht of ['read', 'write']) {
         const host = doc.createElement('div');
         doc.body.appendChild(host);
         host.insertAdjacentHTML('beforeend', html);
-        view.root = host.firstElementChild;
+        view.root = /** @type {import('./fake-dom.js').FakeElement} */ (host.firstElementChild);
         const vorher = [opened.length, writesAsked().length];
         await withAccess({ health: recht }, async () => {
           wire();
-          const el = view.root.querySelector(hook);
+          const el = /** @type {import('./fake-dom.js').FakeElement} */ (view.root.querySelector(hook));
           // Die zweite Linie fuer sich: haengt am Haken ueberhaupt ein Zuhoerer?
           // (Was ein Zuhoerer taete, haelt sonst die dritte Linie im Einstieg an
           // und verdeckte, ob die Verdrahtung gefragt hat.)
@@ -4222,7 +4237,7 @@ async function verdrahteAlteWurzel({ route, view, wire, hook }) {
 }
 
 test('der Riegel steht in jeder Verdrahtung VOR der ersten Schreib-Aktion', async () => {
-  const faelle = [
+  const faelle = /** @type {AlteWurzelFall[]} */ (/** @type {unknown} */ ([
     { route: '/health/cycle', view: cycleView, wire: health.wireCycle, hook: '[data-cycle-day]' },
     { route: '/health/cycle', view: cycleView, wire: health.wireCycle, hook: '[data-action="cycle-settings"]' },
     { route: '/health/meds', view: medsView, wire: health.wireMeds, hook: '[data-med-edit]' },
@@ -4235,11 +4250,11 @@ test('der Riegel steht in jeder Verdrahtung VOR der ersten Schreib-Aktion', asyn
     { route: '/health/labs', view: labsView, wire: health.wireLabs, hook: '[data-action="lab-edit"]' },
     { route: '/health/labs', view: labsView, wire: health.wireLabsDetail, hook: '[data-action="lab-edit"]' },
     { route: '/health', view: overviewView, wire: health.wireOverview, hook: '[data-ov-dose-take]' },
-  ];
+  ]));
   for (const fall of faelle) {
     const ergebnis = await verdrahteAlteWurzel(fall);
     assert.equal(ergebnis.write, true, `${fall.hook}: mit Schreibrecht handelt der Tipp (Gegenprobe)`);
-    assert.ok(ergebnis['write:zuhoerer'] > 0, `${fall.hook}: mit Schreibrecht verdrahtet (Gegenprobe)`);
+    assert.ok(/** @type {number} */ (ergebnis['write:zuhoerer']) > 0, `${fall.hook}: mit Schreibrecht verdrahtet (Gegenprobe)`);
     assert.equal(ergebnis.read, false, `${fall.hook}: bei health: read tut der Tipp nichts`);
     assert.equal(ergebnis['read:zuhoerer'], 0, `${fall.hook}: bei health: read verdrahtet ${fall.route} keinen Schreibweg`);
   }
@@ -4264,7 +4279,7 @@ test('der Riegel steht in jeder Verdrahtung VOR der ersten Schreib-Aktion', asyn
 // Zaehler friert auf dem Wert des ersten Rendervorgangs ein und springt auch
 // nicht auf "bereit", wenn die Frist wirklich ablaeuft.
 test('der Bedarfs-Ticker laeuft auch ohne Schreibrecht weiter (#1265 P2)', async () => {
-  for (const [route, view, wire] of [['/health/meds', medsView, health.wireMeds], ['/health', overviewView, health.wireOverview]]) {
+  for (const [route, view, wire] of /** @type {Array<[string, AlteWurzelView, () => void]>} */ (/** @type {unknown} */ ([['/health/meds', medsView, health.wireMeds], ['/health', overviewView, health.wireOverview]]))) {
     await withHealth({ route, access: 'read', answers: SEITEN_ANTWORTEN }, async ({ intervals }) => {
       assert.ok(view.root?.querySelector('[data-prn-countdown]'), `Reichweite: ${route} zeigt den Countdown auch bei read`);
       assert.equal(view.root.querySelector('[data-prn-take]'), null, `${route}: kein Bedarfsknopf bei read`);
@@ -4283,8 +4298,8 @@ test('jeder Einstieg in einen Schreibweg fragt selbst noch einmal', async () => 
   // Gemessen: bei health: read oeffnet er keinen Dialog und sendet nichts; mit
   // Schreibrecht tut er es (Gegenprobe).
   await withHealth({ route: '/health/meds', answers: SEITEN_ANTWORTEN }, async ({ container, opened, writesAsked, stage }) => {
-    const knopf = (sel) => { const el = container.querySelector(sel); assert.ok(el, `Reichweite: ${sel}`); return el; };
-    medsView.logsByMed = { ...medsView.logsByMed, 8: [{ id: 4, medication_id: 8, status: 'taken', taken_at: '2026-01-05T08:00' }] };
+    const knopf = (/** @type {string} */ sel) => { const el = container.querySelector(sel); assert.ok(el, `Reichweite: ${sel}`); return el; };
+    medsView.logsByMed = { ...medsView.logsByMed, 8: [/** @type {import('../public/pages/health/types.ts').MedicationLogRow} */ ({ id: 4, medication_id: 8, status: 'taken', taken_at: '2026-01-05T08:00' })] };
     cycleView.personId = cycleView.meId;
     const ov = stage.doc.createElement('button');
     for (const [k, v] of Object.entries({ 'data-med-id': '8', 'data-schedule-id': '2', 'data-scheduled-at': `${heute()}T08:00` })) ov.setAttribute(k, v);
@@ -4299,11 +4314,11 @@ test('jeder Einstieg in einen Schreibweg fragt selbst noch einmal', async () => 
       openDayLogModal: () => health.openDayLogModal('2026-01-05'),
       openCycleSettingsModal: () => health.openCycleSettingsModal(),
       openCycleImportModal: () => health.openCycleImportModal(),
-      handleDose: () => handleDose(knopf('[data-dose-take]'), 'take'),
-      handleOverviewDose: () => handleOverviewDose(ov, 'take'),
-      handlePrnDose: () => handlePrnDose(knopf('[data-prn-take]')),
+      handleDose: () => handleDose(/** @type {HTMLButtonElement} */ (/** @type {unknown} */ (knopf('[data-dose-take]'))), 'take'),
+      handleOverviewDose: () => handleOverviewDose(/** @type {HTMLButtonElement} */ (/** @type {unknown} */ (ov)), 'take'),
+      handlePrnDose: () => handlePrnDose(/** @type {HTMLButtonElement} */ (/** @type {unknown} */ (knopf('[data-prn-take]')))),
       cycleStartPeriodToday: () => health.cycleStartPeriodToday(),
-      cycleEndPeriodToday: () => { cycleView.periods = [{ id: 60, user_id: 1, start_date: heute(), end_date: null }]; return health.cycleEndPeriodToday(); },
+      cycleEndPeriodToday: () => { cycleView.periods = [/** @type {import('../public/pages/health/types.ts').CyclePeriodRow} */ ({ id: 60, user_id: 1, start_date: heute(), end_date: null })]; return health.cycleEndPeriodToday(); },
     };
     for (const [name, einstieg] of Object.entries(einstiege)) {
       for (const recht of ['read', 'write']) {

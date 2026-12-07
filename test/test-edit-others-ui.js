@@ -23,7 +23,7 @@ const { childStartSummary } = await import('../public/settings/pages/admin-permi
 const hp = await import('../public/utils/health-person.js');
 const { update: updateHealth } = await import('../public/pages/health/index.ts');
 
-const src = (rel) => readFileSync(new URL(`../public/${rel}`, import.meta.url), 'utf8');
+const src = (/** @type {string} */ rel) => readFileSync(new URL(`../public/${rel}`, import.meta.url), 'utf8');
 
 test('Client-Helfer: Fremdes aendern folgt der Capability, Eigenes bleibt offen', () => {
   perms.setPermissions({ admin: false, modules: {}, widgets: {}, capabilities: {} });
@@ -124,7 +124,7 @@ test('Gesundheit: eine Personenwahl je Sitzung, geprueft gegen die Liste', () =>
 // steht, faellt auf mich zurueck.
 const MITGLIEDER = { data: [{ id: 1, display_name: 'Ada' }, { id: 3, display_name: 'Emma' }] };
 const FASTEN = { data: { history: [], settings: {}, canWrite: true } };
-const seite = (route, more = {}) => ({
+const seite = (/** @type {string} */ route, /** @type {Record<string, unknown>} */ more = {}) => ({
   route, capabilities: { health_use_fasting: 'allow' },
   answers: { '/family/members': MITGLIEDER, '/health/fasting/state': FASTEN, ...more },
 });
@@ -139,6 +139,7 @@ const BEREICHE = [
   ['cycle', '/health/cycle', '/health/cycle/periods?user_id='],
   ['fasting', '/health/fasting', '/health/fasting/state?user_id='],
 ];
+/** @param {string} path */
 async function geheZu(path) {
   for (const loc of [globalThis.location, globalThis.window.location]) loc.pathname = path;
   await updateHealth({ path });
@@ -148,6 +149,9 @@ async function geheZu(path) {
  * Fuer wen die Anfragen eines Bereichs laden, in Reihenfolge: die id aus
  * `user_id=`, oder 1 (ich), wenn der Bereich fuer mich ohne den Parameter fragt
  * (das Fasten).
+ * @param {string[]} asked
+ * @param {string} prefix
+ * @returns {number[]}
  */
 const geladenFuer = (asked, prefix) => {
   const base = prefix.replace(/\?user_id=$/, '');
@@ -157,7 +161,7 @@ const geladenFuer = (asked, prefix) => {
     return [Number(/^\d+/.exec(a.slice(prefix.length))?.[0])];
   });
 };
-const fragtNach = (asked, prefix, id) => geladenFuer(asked, prefix).includes(id);
+const fragtNach = (/** @type {string[]} */ asked, /** @type {string} */ prefix, /** @type {number} */ id) => geladenFuer(asked, prefix).includes(id);
 
 test('Gesundheit: jeder Bereich liest die Person der Sitzung beim Oeffnen', async () => {
   for (const [name, route, laden] of BEREICHE) {
@@ -203,14 +207,14 @@ test('Gesundheit: der Wechsel schreibt die Person der Sitzung, gepruefte Wahl ge
 
 test('Gesundheit: steht eine andere Person in der Gesundheit, sagt kein Bereichsstatus etwas ueber mich', async () => {
   const DATEN = { '/health/vitals': { data: [{ id: 41, user_id: 1, type: 'weight', value_num: 72.4, unit: 'kg', measured_at: '2026-06-15T08:00' }] } };
-  const status = (container) => container.querySelectorAll('[data-health-area-status]').map((el) => el.textContent).filter(Boolean);
+  const status = (/** @type {import('./fake-dom.js').FakeElement} */ container) => container.querySelectorAll('[data-health-area-status]').map((el) => el.textContent).filter(Boolean);
   await withHealth(seite('/health', DATEN), ({ container }) => {
     assert.ok(status(container).length > 0, 'Vorbedingung: mit der eigenen Person sagen die Bereiche etwas');
   });
   // Die Statuszeilen laden die eigenen Daten ohne `user_id`: so eine Anfrage
   // bei einer anderen Person hiesse, die Zeile wuerde ueber mich gefuellt.
   const EIGENE = ['/health/vitals', '/health/medications', '/health/labs', '/health/activities', '/health/prevention/due'];
-  const eigeneStatus = (asked) => asked.filter((a) => EIGENE.includes(a));
+  const eigeneStatus = (/** @type {string[]} */ asked) => asked.filter((a) => EIGENE.includes(a));
   await withHealth(seite('/health', DATEN), ({ asked }) => {
     assert.ok(eigeneStatus(asked).length > 0, 'Vorbedingung: mit der eigenen Person laden die Zeilen meine Daten');
   });
@@ -227,7 +231,7 @@ test('Gesundheit: steht eine andere Person in der Gesundheit, sagt kein Bereichs
     // und ohne den Wartetimer der eigenen Person.
     const { healthState } = await import('../public/pages/health/state.ts');
     const { refreshAllAreaStatuses } = await import('../public/pages/health/area-status.ts');
-    const liste = container.querySelector('.health-areas');
+    const liste = /** @type {import('./fake-dom.js').FakeElement} */ (container.querySelector('.health-areas'));
     healthState._statusRevealPending = true;
     liste.setAttribute('data-health-status-pending', '');
     refreshAllAreaStatuses();

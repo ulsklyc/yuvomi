@@ -302,13 +302,20 @@ const { readFileSync } = await import('node:fs');
 const { CHART, chartScales } = await import('../public/utils/chart.js');
 const { __test: health } = await import('../public/pages/health/index.ts');
 
+/** @typedef {import('./fake-dom.js').FakeElement} FakeElement */
+/** Was die Tests von einem openModal()-Aufruf lesen. @typedef {{ title: string, content: string, onSave: (panel: FakeElement) => void, onClose: () => void, headerAction: { label: string, onClick: () => void } }} OpenedModal */
+/** Die Haken, die die Tests an globalThis setzen. @typedef {{ __openModal?: (opts: OpenedModal) => void, __reportFieldError?: (el: FakeElement | null, text: string) => void }} HookGlobals */
+
 /** Rechte, Mini-DOM und der openModal-Haken fuer EINEN Test; alles geht zurueck -
- *  bei einem async `fn` erst, wenn es fertig ist. */
+ *  bei einem async `fn` erst, wenn es fertig ist.
+ * @param {(geoeffnet: OpenedModal[]) => unknown} fn
+ * @param {{ access?: string, view?: Record<string, unknown> }} [options] */
 async function imBlatt(fn, { access = 'write', view = {} } = {}) {
   const abraeumen = installMiniDom();
-  const vorherModal = globalThis.__openModal;
+  const vorherModal = /** @type {HookGlobals} */ (globalThis).__openModal;
+  /** @type {OpenedModal[]} */
   const geoeffnet = [];
-  globalThis.__openModal = (opts) => { geoeffnet.push(opts); };
+  /** @type {HookGlobals} */ (globalThis).__openModal = (opts) => { geoeffnet.push(opts); };
   setPermissions({ admin: false, modules: { health: access }, widgets: {}, capabilities: {} });
   health.setViewStateForTest('vitals', {
     meId: 1, personId: 1, range: 'month', anchor: '2026-09-27', sheetType: null, moreExpanded: false,
@@ -323,7 +330,7 @@ async function imBlatt(fn, { access = 'write', view = {} } = {}) {
   } finally {
     health.setViewStateForTest('vitals', { rows: [], sheetType: null, moreExpanded: false, root: null, selectedType: 'bp' });
     clearPermissions();
-    if (vorherModal === undefined) delete globalThis.__openModal; else globalThis.__openModal = vorherModal;
+    if (vorherModal === undefined) delete /** @type {HookGlobals} */ (globalThis).__openModal; else /** @type {HookGlobals} */ (globalThis).__openModal = vorherModal;
     abraeumen();
   }
 }
@@ -414,7 +421,7 @@ test('M3: Bearbeiten aus dem Blatt fuehrt im selben Zug zurueck ins Blatt - auss
   await imBlatt((geoeffnet) => {
     const zurueck = () => {};
     health.openVitalModal({ row: /** @type {import('../public/pages/health/types.ts').VitalRow} */ (/** @type {unknown} */ (messung)), onClose: zurueck });
-    assert.equal(geoeffnet.at(-1).onClose, zurueck, 'der Dialog reicht den Rueckweg an openModal weiter');
+    assert.equal(/** @type {OpenedModal} */ (geoeffnet.at(-1)).onClose, zurueck, 'der Dialog reicht den Rueckweg an openModal weiter');
   });
   // Die Verdrahtung (Bearbeiten und Erfassen aus dem Blatt nehmen den
   // Rueckweg mit) misst "M3: Erfassen und Bearbeiten aus dem gezeichneten
@@ -638,7 +645,7 @@ function nextDay(key) {
 test('R16: Blaettern laesst keinen Tag aus - jedes Fenster beginnt spaetestens am Tag nach dem vorigen', () => {
   // Montag, Mittwoch, Sonntag (letzter Tag der Woche), Monatsletzter, 31. Januar.
   for (const today of ['2026-10-05', '2026-10-07', '2026-10-11', '2026-10-31', '2027-01-31']) {
-    for (const range of ['week', 'month']) {
+    for (const range of /** @type {const} */ (['week', 'month'])) {
       let start = today;
       for (let i = 0; i < 4; i++) start = vitalsModule.stepVitalAnchor(range, start, -1, 1, { today });
       const forward = walkWindows(range, start, 1, 9, today);
@@ -1058,8 +1065,8 @@ test('#2538: kein Serienname ueberdeckt eine Marke - die Kopfzeile nennt die End
   }));
   // Ein Augustwert, damit auch das Jahr zwei Monatsbalken hat.
   dicht.push({ id: 99, type: 'bp', value_num: 124, value_num2: 80, value_num3: 70, unit: 'mmHg', measured_at: '2026-08-15T08:00' });
-  for (const range of ['month', 'week', 'day', 'year']) {
-    const html = health.chartMarkup(/** @type {import('../public/pages/health/format.ts').VitalMetric} */ (/** @type {unknown} */ (vitalMetric('bp'))), /** @type {import('../public/pages/health/charts.ts').VitalSeries} */ (/** @type {unknown} */ (computeVitalSeries(dicht, { type: 'bp', range, anchor: '2026-09-30', today: '2026-10-05' }))));
+  for (const range of /** @type {const} */ (['month', 'week', 'day', 'year'])) {
+    const html = health.chartMarkup(/** @type {import('../public/pages/health/format.ts').VitalMetric} */ (/** @type {unknown} */ (vitalMetric('bp'))), /** @type {import('../public/pages/health/charts.ts').VitalSeries} */ (/** @type {unknown} */ (computeVitalSeries(dicht, /** @type {Parameters<typeof computeVitalSeries>[1]} */ ({ type: 'bp', range, anchor: '2026-09-30', today: '2026-10-05' })))));
     const plots = html.match(/<svg[\s\S]*?<\/svg>/g) ?? [];
     assert.ok(plots.length >= 1, `${range}: ein Diagramm`);
     for (const svg of plots) {
@@ -1293,17 +1300,17 @@ test('die Kacheln der Browser-Sonde haben die Bauart beider Kachelbauer und Rast
   const { tile, HEALTH_HOSTS, TILE_CLASSES, skeleton } = await import('./metric-tile-fixture.js');
   const { parseHtml, select } = await import('./fake-dom.js');
   const { withHealth } = await import('./health-harness.js');
-  const geruest = (html) => skeleton(parseHtml(html), TILE_CLASSES);
+  const geruest = (/** @type {string} */ html) => skeleton(parseHtml(html), TILE_CLASSES);
   const gewicht = VITAL_METRICS.find((m) => m.type === 'weight');
-  const messung = (id, day, value) => ({ id, type: 'weight', value_num: value, unit: 'kg', measured_at: `2026-06-${day}T07:00` });
-  const zwei = computeVitalSeries([messung(1, 14, 82.9), messung(2, 15, 82.4)], { type: 'weight', range: 'month', anchor: '2026-06-15', today: '2026-06-15' });
-  const eine = computeVitalSeries([messung(2, 15, 82.4)], { type: 'weight', range: 'month', anchor: '2026-06-15', today: '2026-06-15' });
+  const messung = (/** @type {number} */ id, /** @type {number} */ day, /** @type {number} */ value) => ({ id, type: 'weight', value_num: value, unit: 'kg', measured_at: `2026-06-${day}T07:00` });
+  const zwei = computeVitalSeries([messung(1, 14, 82.9), messung(2, 15, 82.4)], /** @type {Parameters<typeof computeVitalSeries>[1]} */ ({ type: 'weight', range: 'month', anchor: '2026-06-15', today: '2026-06-15' }));
+  const eine = computeVitalSeries([messung(2, 15, 82.4)], /** @type {Parameters<typeof computeVitalSeries>[1]} */ ({ type: 'weight', range: 'month', anchor: '2026-06-15', today: '2026-06-15' }));
   const abraeumen = installMiniDom();
   try {
-    for (const [wo, zeichne, extra] of [
-      ['Vitalwerte', (s) => health.cardMarkup(gewicht, s), ''],
-      ['Uebersicht', (s) => health.overviewVitalCardMarkup(gewicht, s), ' metric-card--inset'],
-    ]) {
+    for (const [wo, zeichne, extra] of /** @type {Array<[string, (s: typeof zwei) => string, string]>} */ ([
+      ['Vitalwerte', (s) => health.cardMarkup(/** @type {import('../public/pages/health/format.ts').VitalMetric} */ (/** @type {unknown} */ (gewicht)), /** @type {import('../public/pages/health/charts.ts').VitalSeries} */ (/** @type {unknown} */ (s))), ''],
+      ['Uebersicht', (s) => health.overviewVitalCardMarkup(/** @type {import('../public/pages/health/format.ts').VitalMetric} */ (/** @type {unknown} */ (gewicht)), /** @type {import('../public/pages/health/charts.ts').VitalSeries} */ (/** @type {unknown} */ (s))), ' metric-card--inset'],
+    ])) {
       const mitLinie = geruest(zeichne(zwei));
       assert.ok(mitLinie.some((p) => p.endsWith('svg.metric-card__spark')) && mitLinie.some((p) => p.endsWith('span.metric-card__unit')),
         `${wo}: Vorbedingung - Trendlinie und Einheit gezeichnet`);
@@ -1315,7 +1322,7 @@ test('die Kacheln der Browser-Sonde haben die Bauart beider Kachelbauer und Rast
   } finally { abraeumen(); }
   // Die Raster: dieselben Klassen wie an der gezeichneten Seite.
   const sonde = parseHtml(HEALTH_HOSTS);
-  const klassen = (el) => el && [...el.classList].sort();
+  const klassen = (/** @type {FakeElement | null} */ el) => el && [...el.classList].sort();
   const answers = { '/health/vitals': { data: [messung(1, 14, 82.9), messung(2, 15, 82.4)] } };
   await withHealth({ route: '/health', answers }, ({ container }) => {
     assert.deepEqual(klassen(container.querySelector('.health-overview__vitals-grid')), klassen(select(sonde, '#host-overview > *')[0]), 'das Raster der Uebersicht');
@@ -1339,6 +1346,10 @@ const { sheet, token, PHONE, DESKTOP, at, elementOf } = await import('./css-casc
 const healthCss = sheet('health.css');
 const panelCss = sheet('panel.css');
 
+/** Ein gezeichnetes Element, dessen abgefragte Teile die Tests als da voraussetzen (die Reichweite prueft es eigens). @typedef {Omit<FakeElement, 'querySelector'> & { querySelector(selector: string): Drawn }} Drawn */
+/** @typedef {Awaited<ReturnType<typeof import('./health-harness.js').renderHealth>>} HealthPage */
+/** Die gezeichnete Seite, wie die Tests sie lesen. @typedef {Omit<HealthPage, 'container' | 'opened'> & { container: Drawn, opened: { at(index: number): OpenedModal } & OpenedModal[] }} VitalPage */
+
 // Die Uhr steht fest: Montag, 7. Dezember 2026, 11 Uhr in Berlin.
 const SEITE_JETZT = Date.parse('2026-12-07T10:00:00Z');
 const MESSUNGEN = [
@@ -1350,19 +1361,25 @@ const MESSUNGEN = [
 /** Die Vitalwerte-Seite mit fester Uhr; `rows` statt der Messungen oben. */
 const UHR_AN = new WeakSet();
 /** Friert die Uhr des Tests ein, einmal je Test. */
+/** @param {import('node:test').TestContext} t */
 function uhr(t) {
   if (UHR_AN.has(t)) return;
   t.mock.timers.enable({ apis: ['Date'], now: SEITE_JETZT });
   UHR_AN.add(t);
 }
+/**
+ * @param {import('node:test').TestContext} t
+ * @param {{ rows?: Array<Record<string, unknown>> } & import('./health-harness.js').HealthRenderOptions} options
+ * @param {(page: VitalPage) => unknown} fn
+ */
 function vitalSeite(t, { rows = MESSUNGEN, ...opts }, fn) {
   uhr(t);
   // Der Vitals-Zustand ist ein Modul-Singleton: Zeitraum und Anker der Tests
   // oben duerfen hier nicht nachwirken.
   health.setViewStateForTest('vitals', { range: 'month', anchor: '2026-12-07', selectedType: 'bp', sheetType: null, moreExpanded: false });
-  return withHealth({ route: '/health/vitals', width: 1280, answers: { '/health/vitals': { data: rows } }, ...opts }, fn);
+  return withHealth({ route: '/health/vitals', width: 1280, answers: { '/health/vitals': { data: rows } }, ...opts }, /** @type {(page: HealthPage) => unknown} */ (fn));
 }
-const klassenVon = (el) => (el?.getAttribute?.('class') ?? '').split(/\s+/).filter(Boolean);
+const klassenVon = (/** @type {FakeElement | null | undefined} */ el) => (el?.getAttribute?.('class') ?? '').split(/\s+/).filter(Boolean);
 const zug = () => new Promise((r) => setTimeout(r, 0));
 
 /**
@@ -1371,28 +1388,40 @@ const zug = () => new Promise((r) => setTimeout(r, 0));
  * `__reportFieldError` setzt `aria-invalid` am Feld wie das Original
  * (components/modal.js) und merkt sich, was gemeldet wurde.
  */
+/**
+ * @typedef {{
+ *   panel: FakeElement, opts: OpenedModal, gemeldet: Array<[string | null | undefined, string]>, writesAsked: () => string[], hint: Drawn,
+ *   setze: (werte: Record<string, string>) => void, feuere: (id: string, type: string) => unknown, typ: (type: string) => void, absenden: () => Promise<void>,
+ * }} MessDialog
+ */
+/**
+ * @param {import('node:test').TestContext} t
+ * @param {import('../public/pages/health/types.ts').VitalRow | null} row
+ * @param {(d: MessDialog) => unknown} fn
+ */
 async function messDialog(t, row, fn) {
   return vitalSeite(t, { writes: { patch: async () => ({ data: {} }), post: async () => ({ data: { id: 99 } }) } }, async ({ opened, writesAsked }) => {
     health.openVitalModal(row ? { row } : {});
     const opts = opened.at(-1);
     const panel = parseHtml(`<div>${opts.content}</div>`).children[0];
+    /** @type {MessDialog['gemeldet']} */
     const gemeldet = [];
-    const vorher = globalThis.__reportFieldError;
-    globalThis.__reportFieldError = (el, text) => { gemeldet.push([el?.getAttribute?.('id'), text]); el?.setAttribute?.('aria-invalid', 'true'); };
+    const vorher = /** @type {HookGlobals} */ (globalThis).__reportFieldError;
+    /** @type {HookGlobals} */ (globalThis).__reportFieldError = (el, text) => { gemeldet.push([el?.getAttribute?.('id'), text]); el?.setAttribute?.('aria-invalid', 'true'); };
     try {
       opts.onSave(panel);
-      const feld = (/** @type {string} */ id) => panel.querySelector(`#${id}`);
+      const feld = (/** @type {string} */ id) => /** @type {FakeElement} */ (panel.querySelector(`#${id}`));
       const d = {
         panel, opts, gemeldet, writesAsked,
-        hint: panel.querySelector('#vital-plausibility'),
+        hint: /** @type {Drawn} */ (panel.querySelector('#vital-plausibility')),
         setze: (/** @type {Record<string, string>} */ werte) => { for (const [id, v] of Object.entries(werte)) feld(id).value = v; },
         feuere: (/** @type {string} */ id, /** @type {string} */ type) => feld(id).dispatchEvent({ type, bubbles: true }),
         typ: (/** @type {string} */ type) => { feld('vital-type').value = type; feld('vital-type').dispatchEvent({ type: 'change', bubbles: true }); },
-        absenden: async () => { panel.querySelector('#vital-form').dispatchEvent({ type: 'submit', bubbles: true, preventDefault() {} }); await zug(); },
+        absenden: async () => { /** @type {FakeElement} */ (panel.querySelector('#vital-form')).dispatchEvent({ type: 'submit', bubbles: true, preventDefault() {} }); await zug(); },
       };
       return await fn(d);
     } finally {
-      if (vorher === undefined) delete globalThis.__reportFieldError; else globalThis.__reportFieldError = vorher;
+      if (vorher === undefined) delete /** @type {HookGlobals} */ (globalThis).__reportFieldError; else /** @type {HookGlobals} */ (globalThis).__reportFieldError = vorher;
     }
   });
 }
@@ -1466,7 +1495,7 @@ test('R21 D6: die Vitalwerte-Seite zeigt keine leere Kachel mehr - auf keiner Br
       assert.equal(container.querySelectorAll('.metric-card').length, 0, `${width}px: ohne Messung keine Kachel`);
       const leer = container.querySelectorAll('#health-vitals-cards .health-vitals__empty');
       assert.equal(leer.length, 1, `${width}px: ohne jede Messung die eine ruhige Zeile`);
-      leer[0].querySelector('[data-action="vitals-add-first"]').click();
+      /** @type {FakeElement} */ (leer[0].querySelector('[data-action="vitals-add-first"]')).click();
       await zug();
       assert.equal(opened.at(-1)?.title, 'health.vitals.add', 'ihre Aktion erfasst den ersten Wert');
     });
@@ -1478,7 +1507,7 @@ test('R16: die Seite blaettert ueber die Bausteine, nicht ueber eigene Kalenderr
   const { dateRangeText } = await import('../public/utils/date-format.js');
   const { weekSummary, stepActivityAnchor } = await import('../public/utils/health-activity.js');
   const heute = '2026-12-07';
-  for (const range of ['day', 'week', 'month', 'year']) {
+  for (const range of /** @type {const} */ (['day', 'week', 'month', 'year'])) {
     await vitalSeite(t, {}, ({ container }) => {
       const leiste = () => container.querySelector('.health-vitals__toolbar');
       leiste().querySelector(`[data-range="${range}"]`).click();
@@ -1497,10 +1526,10 @@ test('R16: die Seite blaettert ueber die Bausteine, nicht ueber eigene Kalenderr
   await withHealth({ route: '/health/activity', width: 1280, answers: { '/health/activities': { data: [einheit] } } }, ({ container }) => {
     let anker = heute;
     for (const dir of [-1, -1, 1]) {
-      container.querySelector(`.health-activity__stepper [data-step="${dir}"]`).click();
+      /** @type {FakeElement} */ (container.querySelector(`.health-activity__stepper [data-step="${dir}"]`)).click();
       anker = stepActivityAnchor(anker, dir);
       const woche = weekSummary([einheit], { anchor: anker, weekStartsOn: 1 });
-      assert.equal(container.querySelector('.health-activity__period').textContent.trim(), dateRangeText(woche.from, woche.to), `Aktivitaet, Schritt ${dir}: dieselbe Woche wie stepActivityAnchor()`);
+      assert.equal(/** @type {FakeElement} */ (container.querySelector('.health-activity__period')).textContent.trim(), dateRangeText(woche.from, woche.to), `Aktivitaet, Schritt ${dir}: dieselbe Woche wie stepActivityAnchor()`);
     }
   });
 });
@@ -1572,7 +1601,7 @@ test('R18: die gezeichnete Kennzahlkarte in der Kaskade', async (t) => {
   for (const [name, schema, surface] of [['hell/Karte', 'light', '#FFFFFF'], ['hell/Well', 'light', '#EDEAE3'], ['dunkel/Karte', 'dark', '#2B2825'], ['dunkel/Well', 'dark', '#37332E']]) {
     const ink = ton(schema);
     assert.match(ink ?? '', /^#[0-9A-Fa-f]{6}$/, `${name}: der Ton ist gesetzt`);
-    assert.ok(contrastRatio(ink, surface) >= 3, `${name}: ${ink} auf ${surface} = ${contrastRatio(ink, surface)}`);
+    assert.ok(/** @type {number} */ (contrastRatio(ink, surface)) >= 3, `${name}: ${ink} auf ${surface} = ${contrastRatio(ink, surface)}`);
   }
   assert.notEqual(ton('light'), ton('dark'), 'das Dunkel hat seinen eigenen Ton');
 });
@@ -1587,7 +1616,7 @@ test('Critique 2026-10-16: Datumsfeld und Naehrwerte ohne Tagesziel', async (t) 
     assert.ok(picker?.parentElement && klassenVon(picker.parentElement).includes('form-row__control'), 'das Datumsfeld steht in der Formularzeile');
     // Das Eingabefeld legt der Baustein beim Verbinden an (components/datepicker): hier von Hand.
     picker.insertAdjacentHTML('beforeend', '<input class="ydp__input">');
-    const feld = picker.querySelector('.ydp__input');
+    const feld = /** @type {FakeElement} */ (picker.querySelector('.ydp__input'));
     const layout = sheet('layout.css');
     for (const prop of ['border-top-color', 'background-color']) {
       assert.notEqual(layout.value(feld, prop, { env: DESKTOP }), 'transparent', `das Datumsfeld behaelt ${prop}`);
@@ -1606,7 +1635,7 @@ test('Critique 2026-10-16: Datumsfeld und Naehrwerte ohne Tagesziel', async (t) 
 // #2375 am Dialog: eine Altzeile ausserhalb der Grenzen nimmt weiter eine Notiz
 // an, wie am Server - gehalten wird nur, wenn sich die Messung aendert.
 test('#2375 am Dialog: eine Altzeile haelt nur an, wenn sich die Messung aendert', async (t) => {
-  const alt = { id: 5, user_id: 1, type: 'weight', value_num: 9000000, unit: 'g', measured_at: '2026-12-01T07:00', note: null, visibility: 'private' };
+  const alt = /** @type {import('../public/pages/health/types.ts').VitalRow} */ ({ id: 5, user_id: 1, type: 'weight', value_num: 9000000, unit: 'g', measured_at: '2026-12-01T07:00', note: null, visibility: 'private' });
   await messDialog(t, alt, async (d) => {
     d.setze({ 'vital-note': 'Bestand' });
     await d.absenden();

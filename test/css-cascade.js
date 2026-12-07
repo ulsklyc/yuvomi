@@ -500,10 +500,6 @@ export function stylesheet(rel, cssText) {
 const SHEETS = new Map();
 
 /**
- * Ein Blatt unter public/styles/ als Kaskade, einmal je Lauf gelesen.
- * @param {string} file etwa `dashboard.css`
- */
-/**
  * Ein Zustand, der `:has()` am gezeichneten Baum beantwortet, statt es dem
  * Aufrufer zu ueberlassen: das Argument ist eine Liste relativer Selektoren aus
  * EINEM Schritt (`+ x`, `~ x`, `> x`, `x` fuer einen Nachfahren); fuer jedes
@@ -534,6 +530,10 @@ export function hasState(more) {
   return state;
 }
 
+/**
+ * Ein Blatt unter public/styles/ als Kaskade, einmal je Lauf gelesen.
+ * @param {string} file etwa `dashboard.css`
+ */
 export function sheet(file) {
   let css = SHEETS.get(file);
   if (!css) {
