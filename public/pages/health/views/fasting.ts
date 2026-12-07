@@ -70,10 +70,13 @@ const pendingDeletes = new Map<string, boolean>();
 const currentOwners = new Map<number | null, FastingView>();
 const deleteKey = (owner: number | null, id: number) => `${owner}:${id}`;
 
-export async function mountFasting(root: HTMLElement, { userId, onIntent = null }: {
-  userId?: number | null;
+interface FastingMountOptions {
+  userId: number | null;
   onIntent?: ((intent: FastingIntent) => void) | null;
-} = {}) {
+}
+
+// The one caller (fasting-mount.ts) always names the person; the empty default only guards a bare call.
+export async function mountFasting(root: HTMLElement, { userId, onIntent = null }: FastingMountOptions = {} as FastingMountOptions) {
   if (!root) return;
   let view = panels.get(root);
   if (view && onIntent) view.onIntent = onIntent;

@@ -122,6 +122,6 @@ export function deleteMedLog(entry: { id: number } | null) {
   closeModal({ force: true, context: captureModalContext() });
   deleteRowWithUndo({
     area: 'medLogs', id: entry.id, path: `/health/logs/${entry.id}`,
-    message: t('health.meds.log.deleted'), reload: healthHooks.reloadMedViews, errorKey: 'health.meds.log.saveError',
+    message: t('health.meds.log.deleted'), reload: healthHooks.reloadMedViews!, errorKey: 'health.meds.log.saveError',
   });
 }

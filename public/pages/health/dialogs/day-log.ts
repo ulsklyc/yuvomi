@@ -316,6 +316,6 @@ export function deleteDayLog(log: CycleDayLogRow | null | undefined) {
   closeModal({ force: true, context: captureModalContext() });
   deleteRowWithUndo({
     area: 'cycleLogs', id: log.id, path: `/health/cycle/logs/${log.id}`,
-    message: t('health.cycle.logDeleted'), reload: healthHooks.reloadCycle, errorKey: 'health.cycle.deleteError',
+    message: t('health.cycle.logDeleted'), reload: healthHooks.reloadCycle!, errorKey: 'health.cycle.deleteError',
   });
 }

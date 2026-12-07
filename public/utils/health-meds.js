@@ -390,7 +390,12 @@ export function createDoseAttempts({
   const pending = new Map();
   const expired = (entry) => entry.failedAt !== null && now() - entry.failedAt > retryWindowMs;
   return {
-    /** Schluessel und Rumpf fuer diese Aktion - beim Wiederholversuch die alten. */
+    /**
+     * Schluessel und Rumpf fuer diese Aktion - beim Wiederholversuch die alten.
+     * @param {string} actionKey
+     * @param {() => object} buildBody
+     * @param {number | null} [medId]
+     */
     attempt(actionKey, buildBody, medId = null) {
       let entry = pending.get(actionKey);
       if (!entry || expired(entry)) {

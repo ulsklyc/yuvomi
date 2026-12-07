@@ -150,6 +150,6 @@ export function deletePeriod(period: CyclePeriodRow | null | undefined) {
   closeModal({ force: true, context: captureModalContext() });
   deleteRowWithUndo({
     area: 'cyclePeriods', id: period.id, path: `/health/cycle/periods/${period.id}`,
-    message: t('health.cycle.periodDeleted'), reload: healthHooks.reloadCycle, errorKey: 'health.cycle.deleteError',
+    message: t('health.cycle.periodDeleted'), reload: healthHooks.reloadCycle!, errorKey: 'health.cycle.deleteError',
   });
 }
