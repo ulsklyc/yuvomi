@@ -19,7 +19,6 @@ import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
-import { healthSource } from './page-files.js';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const read = (rel) => readFileSync(join(ROOT, rel), 'utf8');
@@ -264,12 +263,6 @@ test('i18n: nav.health, shortcuts.goHealth und health.* in allen Locales', () =>
 // spaetere, unbeabsichtigte Aenderung den jeweiligen Fix wieder einreisst,
 // ohne dass eine gruene Suite das meldet.
 
-const HEALTH_JS = healthSource();
-
-/** Text einer Top-Level-Funktion (`function name(...) { ... }\n`), ausgehend vom Namen. */
-function functionSource(name) {
-  return HEALTH_JS.match(new RegExp(`function ${name}[\\s\\S]*?\\n}\\n`))?.[0];
-}
 
 // --------------------------------------------------------
 // Partner-Erinnerung im Client
@@ -378,72 +371,6 @@ test('R14 P3/P6: der Umzug haengt verdrahtete Knoten um und bringt sie zurueck o
 // R14 P4 (A6 P2-7): „Noch keine Eintraege." zentriert oben, ohne Weg - in der
 // 676px-Detailspalte 21 % genutzt. Jetzt der geteilte Leerzustand mit Titel,
 // Satz und dem Anlege-Weg (nur mit Schreibrecht).
-test('R22 D12: ein Leerzustand je Ebene - der leere Bereich mit Aktion, die leere Karte als ruhige Zeile', () => {
-  const fnBody = (name) => {
-    const start = HEALTH_JS.indexOf(`function ${name}(`);
-    assert.ok(start >= 0, `${name} fehlt`);
-    return HEALTH_JS.slice(start, HEALTH_JS.indexOf('\n}\n', start));
-  };
-  // BEREICH: Glyphe, Titel, Satz, Aktion - eine Bauform fuer alle leeren Bereiche.
-  const area = fnBody('areaEmptyHtml');
-  assert.match(area, /icon: panel\.icon,\s*title: t\(panel\.emptyTitleKey\),\s*description: t\(panel\.emptyDescKey\)/);
-  assert.match(area, /tone: 'secondary'/, 'neben dem FAB mit demselben Verb ruhig, nicht ein zweiter violetter Knopf (D5)');
-  for (const [fn, route, id] of [
-    ['vitalsEmptyRowMarkup', 'vitals', 'vitals-add-first'],
-    ['renderMedsShell', 'meds', 'meds-add-first'],
-    ['renderLabsShell', 'labs', 'labs-add-first'],
-    ['renderActivityShell', 'activity', 'activity-add'],
-    ['renderPreventionShell', 'prevention', 'prevention-add-first'],
-    ['renderNutritionShell', 'nutrition', 'nutrition-add-first'],
-  ]) {
-    const body = fnBody(fn);
-    assert.match(body, new RegExp(`areaEmptyHtml\\('/health/${route}'`), `${route}: der Leerzustand der Bereiche`);
-    assert.match(body, new RegExp(`id: '${id}'`), `${route}: mit der Anlege-Aktion`);
-  }
-  assert.match(HEALTH_JS, /querySelector\('\[data-action="meds-add-first"\]'\)\?\.addEventListener\('click', \(\) => openMedModal\(null\)\)/);
-  assert.match(HEALTH_JS, /querySelector\('\[data-action="labs-add-first"\]'\)\?\.addEventListener\('click', \(\) => openLabModal\(null\)\)/);
-  assert.match(fnBody('renderLabsShell'), /if \(!labs\.reports\.length\) \{[\s\S]*?return;\s*\}/, 'Labor: ohne Befund keine Auswahl "Waehle einen Befund"');
-  assert.match(fnBody('renderMedsShell'), /if \(!meds\.list\.length\) \{[\s\S]*?return;\s*\}/, 'Medikamente: ohne Medikament kein "Heute ist nichts faellig"');
-  // KARTE: die ruhige Zeile, nie ein nackter grauer Satz.
-  for (const fn of ['dueTodayMarkup', 'overviewDueMarkup', 'overviewUpcomingMarkup']) {
-    const body = HEALTH_JS.slice(HEALTH_JS.indexOf(`function ${fn}(`), HEALTH_JS.indexOf('\n}\n', HEALTH_JS.indexOf(`function ${fn}(`)));
-    assert.match(body, /cardEmptyRowHtml\(/, `${fn}: die ruhige Zeile`);
-    assert.doesNotMatch(body, /emptyHintHTML\(|reminders-empty/, `${fn}: kein nackter Satz`);
-  }
-  assert.match(fnBody('renderActivityShell'), /cardEmptyRowHtml\(t\('health\.activity\.noData'\), \{ action: canAdd/, 'leere Woche: Zeile mit Erfassen');
-  // EIN VERB JE AKTION: seit R24 (E9) traegt der Zyklus-FAB die ANDERE
-  // Handlung als die Heute-Karte - „+ Tag" (Tag protokollieren) neben
-  // „Periode gestartet"; die Karte fuehrt den Tag nicht mehr ein zweites Mal.
-  // Das Fasten seit R23 D14: der FAB heisst "Fasten starten", der
-  // Ring traegt keinen Startknopf mehr (nur noch "Beenden" bei laufendem Fasten).
-  const fab = fnBody('updateHealthFab');
-  {
-    const at = fab.indexOf(`case '/health/cycle':`);
-    const ccase = fab.slice(at, fab.indexOf('break;', at));
-    assert.match(ccase, /hidden: !cycleCanEdit\(\)/, 'cycle: der FAB, wo der Tag protokolliert werden darf');
-    assert.match(ccase, /onClick: \(\) => openDayLogModal\(todayKey\(\)\)/, 'cycle: der FAB protokolliert den Tag');
-    assert.doesNotMatch(fnBody('cycleTodayActionsMarkup'), /cycle-log-today|btn--primary/, 'die Heute-Karte: kein zweiter Tag-Knopf, kein zweiter Primaer');
-    const ft = fab.indexOf(`case '/health/fasting':`);
-    const fcase = fab.slice(ft, fab.indexOf('break;', ft));
-    assert.match(fcase, /hidden: !fastingIntent\.canStart/, 'fasting: der FAB nur, wenn ein Start moeglich ist');
-    assert.match(fcase, /label: t\('health\.fasting\.start'\)/, 'fasting: der FAB heisst "Fasten starten"');
-  }
-  for (const [route, opener] of [['prevention', 'openPreventionModal'], ['nutrition', 'openNutritionModal']]) {
-    const at = fab.indexOf(`case '/health/${route}':`);
-    assert.ok(fab.slice(at, fab.indexOf('break;', at)).includes(`${opener}(null)`), `${route}: der FAB legt weiter an`);
-  }
-  const fasting = readFileSync(new URL('../public/pages/health/views/fasting.ts', import.meta.url), 'utf8');
-  assert.match(fasting, /action: writable \? \{ label: t\('health\.fasting\.backfill'\), icon: 'plus', tone: 'secondary', attrs: \{ 'data-fasting-backfill': '' \} \} : undefined/,
-    'Fasten: der Nachtrag ist die Aktion des Leerzustands');
-  // R23 D14: Nachtragen und Einstellungen im "..." des Rings, nicht als Knoepfe.
-  assert.doesNotMatch(fasting, /btn btn--ghost btn--sm" data-fasting-backfill/, 'Fasten: kein Geisterknopf mehr am Verlauf');
-  assert.match(fasting, /\{ action: 'fasting-backfill', label: t\('health\.fasting\.backfill'\)/, 'Fasten: der Nachtrag steht im Mehr-Menue');
-  assert.match(fasting, /\{ action: 'fasting-settings', label: t\('nav\.settings'\)/, 'Fasten: die Einstellungen ebenso (kein Zahnrad in der Aktionszeile)');
-  assert.doesNotMatch(fasting, /t\(active \? 'health\.fasting\.finish' : 'health\.fasting\.start'\)/, 'Fasten: kein Startknopf im Ring neben dem FAB');
-  assert.match(fasting, /view\.onIntent\?\.\(\{ canStart: !active, start: \(\) => toggleFasting\(null\) \}\)/, 'Fasten: der FAB erfaehrt, ob er starten darf');
-  assert.doesNotMatch(fasting, /onCreateAction/, 'Fasten: kein Nachtrag mehr ueber den FAB');
-});
-
 // R14 P8 (A6 P2-5): die Vorsorge trug zwei native Datumsfelder, direkt neben
 // dem Export mit dem Kanon-Picker. Jedes Datumsfeld der Gesundheit ist jetzt
 // `yuvomi-datepicker`.
@@ -533,22 +460,6 @@ test('R14 P6: die Kopf-Pille nennt je Bereich ihr Objekt', () => {
 // P2-2) nimmt ihm die eigene Flaeche. Gemessen 1440x900 vorher: weisse
 // 64px-Karte y=85, erster Inhalt y=193 (Vitalwerte-Segment), auf der
 // Uebersicht „Übersicht" doppelt neben der markierten Zeile.
-test('R24 E10: auch die Bedarfsdosis nimmt man am Ring, mit dem Namen des Medikaments', async () => {
-  // R22 D12 gab beiden Dosen dasselbe Verb auf einem Kapselknopf; seit R24
-  // (E10) ist Einnehmen in beiden Zeilen der Abhak-Ring vor dem Namen.
-  const { eachRule } = await import('./css-rules.js');
-  const prn = HEALTH_JS.slice(HEALTH_JS.indexOf('function prnRowMarkup('), HEALTH_JS.indexOf('function prnListMarkup('));
-  assert.match(prn, /<button type="button" class="health-dose__check check-ring"\s+data-prn-take/, 'derselbe Ring wie bei der geplanten Dosis');
-  assert.match(prn, /aria-label="\$\{esc\(t\('health\.meds\.takeNamed', \{ name: med\.name \}\)\)\}"/, 'der Name nennt das Medikament');
-  assert.doesNotMatch(prn, /btn--primary|btn--ghost|health-prn__take/, 'kein Kapselknopf mehr');
-  assert.ok(prn.indexOf('${action}') < prn.indexOf('health-dose__name'), 'der Ring steht vor dem Namen');
-  const rules = [...eachRule(read('public/styles/health.css'))];
-  // Bei 1920 brach "Ibuprofen · 400 / mg" neben "Noch nicht geno...": bis 32rem steht der Name allein.
-  const wrap = rules.find((r) => r.at.some((a) => /list-rows \(max-width:\s*32rem\)/.test(a)) && r.selector.trim() === '.health-prn > .health-dose__name');
-  assert.match(wrap?.body ?? '', /flex:\s*1 0 100%/);
-  assert.equal(read('public/locales/de.json').includes('"takeFor"'), false, 'der zweite Wortlaut ist weg');
-});
-
 // F4.5 (Tablette und Verb am Einnehmen-Knopf) ist mit R24 E10 gegenstandslos:
 // Einnehmen ist der Abhak-Ring vor der Zeile (test:health-meds "R24 E10"), das
 // sichtbare Wort "Einnehmen" und sein Key `health.meds.take` sind entfallen.
@@ -568,19 +479,6 @@ test('R24 E10: auch die Bedarfsdosis nimmt man am Ring, mit dem Namen des Medika
 // unter der Bereichsliste, und „Letzte Vitalwerte" zeigte 2 von 9 Werten.
 // Gemessen 390x844 vorher: Bei Bedarf nur nach Aufklappen (y > 1500), jetzt
 // y=373 direkt unter „Heute faellig", vor „Alle Bereiche" (y=520).
-test('R24 G5 P2-7: Telefon-Uebersicht - Bei Bedarf neben Heute faellig, die Vitalkarte nennt, was sie zeigt', () => {
-  const fn = HEALTH_JS.slice(HEALTH_JS.indexOf('function overviewGridMarkup('), HEALTH_JS.indexOf('function overviewCard('));
-  const phone = fn.slice(fn.indexOf('if (!phone)'));
-  assert.match(phone, /const rest = \[adherence, cycleTile, reminders\]/, 'Bei Bedarf steht nicht mehr in der Falte');
-  const tail = phone.slice(phone.indexOf('const open'));
-  assert.ok(tail.indexOf('${due}') < tail.indexOf('${prnHtml}') && tail.indexOf('${prnHtml}') < tail.indexOf('${vitalsCard}'), 'Heute faellig, Bei Bedarf, dann die Werte');
-  assert.match(fn, /phone \? 'health\.overview\.vitals\.recentTitle' : 'health\.overview\.vitals\.title'/, 'am Telefon „Zuletzt gemessen"');
-  const de = JSON.parse(read('public/locales/de.json'));
-  assert.equal(de.health.overview.vitals.recentTitle, 'Zuletzt gemessen');
-  assert.doesNotMatch(HEALTH_JS.slice(HEALTH_JS.indexOf('function overviewVitalsEmptyMarkup('), HEALTH_JS.indexOf('function overviewBriefMarkup(')), /action/,
-    'E9: kein zweiter Erfassen-Weg in der leeren Karte - der FAB traegt den Messwert');
-});
-
 // R24 (Critique G5 P3-1): das Personenmenue kam in Haushaltsreihenfolge, die
 // eigene Ansicht („Ich") stand zuletzt.
 test('R24 G5 P3-1: im Personenmenue steht „Ich" zuerst', async () => {
@@ -597,100 +495,22 @@ test('R24 G5 P3-1: im Personenmenue steht „Ich" zuerst', async () => {
 // Naehrwerte 850px mit neun Zahlfeldern; leere Naehrwerte mit zwei
 // Leerzustaenden (Ziel-Hinweis + Bereichs-Leerzustand). Nachher (1440):
 // Aktivitaet Fokus „Art *", Vorsorge „Name *" required, Naehrwerte 526px.
-test('R24 G5 P2-4/P3-6: Pflichtfeld zuerst, Seltenes gefaltet und benannt, ein Leerzustand', () => {
-  const prev = HEALTH_JS.slice(HEALTH_JS.indexOf('function openPreventionModal('), HEALTH_JS.indexOf('function collectPreventionBody('));
-  assert.match(prev, /for="prevention-name">\$\{esc\(t\('health\.prevention\.field\.name'\)\)\}\$\{REQUIRED_MARK\}/, 'der Name traegt den Stern');
-  assert.match(prev, /nameInput\.required = !typeSelect\.value/, 'Pflicht, solange keine Art gewaehlt ist');
-  assert.match(prev, /advancedSection\(advancedFieldsHtml, \{[\s\S]{0,80}hint:/, 'Weitere Angaben nennt Intervall & Co.');
-  const meds = HEALTH_JS.slice(HEALTH_JS.indexOf('function openMedModal('), HEALTH_JS.indexOf('function collectMedBody('));
-  assert.match(meds, /hint: \[t\('health\.meds\.field\.stockQty'\)/, 'auch das Medikament nennt, was dahinter liegt');
-  const nut = HEALTH_JS.slice(HEALTH_JS.indexOf('function openNutritionModal('), HEALTH_JS.indexOf('function collectNutritionBody('));
-  assert.match(nut, /nutrientFieldsMarkup\('nutrition-entry', row, \{ keys: \[NUTRIENTS\[0\]\.key\] \}\)/, 'sichtbar nur die Energie');
-  assert.match(nut, /advancedSection\(`\s*\$\{nutrientFieldsMarkup\('nutrition-entry', row, \{ keys: NUTRIENTS\.slice\(1\)/, 'die Makros hinter Weitere Angaben');
-  for (const area of ['vitals', 'meds', 'labs', 'prevention', 'nutrition']) {
-    const fn = HEALTH_JS.slice(HEALTH_JS.indexOf(`title: isEdit ? t('health.${area}.edit')`), HEALTH_JS.indexOf(`title: isEdit ? t('health.${area}.edit')`) + 300);
-    assert.match(fn, /initialFocus: dialogInitialFocus\(isEdit\)/, `${area}: Anlegen erstes Pflichtfeld, Bearbeiten am Finger der Titel`);
-  }
-  const shell = HEALTH_JS.slice(HEALTH_JS.indexOf('function renderNutritionShell('), HEALTH_JS.indexOf('function nutritionTodaySectionMarkup('));
-  assert.match(shell, /\$\{entries\.length \|\| nutrition\.summary\?\.target \? nutritionTodaySectionMarkup\(own\) : ''\}/,
-    'ohne Eintrag und ohne Ziel nur der Leerzustand des Bereichs');
-});
-
 // R24 (Critique G5 P2-5): das Fastenziel stand nur im Einstellungsblatt hinter
 // „...", gestartet lief man „Ohne Ziel"; Nachtragen stand im „..." UND im
 // Leerzustand. Gemessen nachher (1440): Ziel-Leiste in der Bereit-Karte,
 // Wahl 16:8 gespeichert, Fokus bleibt auf „16:8"; ohne Verlauf nur der Leerzustand.
 // Escape schliesst das „..." (gemessen, erledigt vorab 71b012bc8).
-test('R24 G5 P2-5: das Fastenziel steht vor dem Start, Nachtragen an EINER Stelle', () => {
-  const page = read('public/pages/health/views/fasting.ts');
-  const controls = read('public/components/fasting-controls.js');
-  assert.match(page, /\$\{writable && !active \? `<div class="fasting-hero__goal" data-fasting-goal-host>\$\{fastingGoalHtml\(state\.settings \|\| \{\}, \{ compact: true \}\)\}/,
-    'ohne laufendes Fasten traegt die Karte die Ziel-Leiste');
-  assert.match(page, /wireFastingPreferences\(goalHost,/, 'dieselbe Verdrahtung wie im Blatt: speichert sofort');
-  assert.match(controls, /export function fastingPreferencesHtml[\s\S]{0,200}\$\{fastingGoalHtml\(settings\)\}/, 'das Blatt baut dieselbe Leiste');
-  // EIN Weg je Datenlage: leer der Leerzustand (R22 D12), mit Verlauf das „..." (R23 D14).
-  assert.match(page, /\$\{fastingMoreMenuHtml\(\{ backfill: !sections\.empty \}\)\}/, 'ohne Verlauf kein Nachtragen im „..."');
-  assert.match(page, /\.\.\.\(backfill \? \[\{ action: 'fasting-backfill'/, 'mit Verlauf steht es dort');
-});
-
 // R24 (Critique G5 P2-6, P3-2, P3-3): vorher 1440 - Zeitraum als eigene
 // Kapsel mit Ring (36px) ueber den Kacheln, der Stepper im Diagrammkopf;
 // Blutdruck + Puls 2 x 270px fuer drei Messungen, Puls in Amber; neun Kacheln
 // in vier Spalten mit drei leeren Zellen, Aktivitaet 170px leer neben vier
 // Kennzahlen; Uebersicht-Kacheln ohne Trendlinie. Nachher: Segment + EIN
 // Stepper (utils/period-stepper.js) in einer Zeile, Diagramme 2 x 200px.
-test('R24 G5 P2-6/P3-2/P3-3: eine Zeitraum-Zeile, eine Kachel, Diagramm mit fester Hoehe, kein Loch', async () => {
-  const shell = HEALTH_JS.slice(HEALTH_JS.indexOf('function renderVitalsShell('), HEALTH_JS.indexOf('function wirePersonSwitcher('));
-  assert.match(shell, /<div class="health-vitals__toolbar health-period-row">\s*<div class="segmented health-vitals__ranges"/, 'das Kanon-Segment in der Zeitraum-Zeile');
-  assert.match(shell, /\$\{vitalStepperMarkup\(\)\}\s*<\/div>/, 'der Stepper in derselben Zeile');
-  assert.match(HEALTH_JS.slice(HEALTH_JS.indexOf('function vitalStepperMarkup('), HEALTH_JS.indexOf('function renderVitalsShell(')), /periodStepperHtml\(\{/, 'der eine Baustein');
-  const detail = HEALTH_JS.slice(HEALTH_JS.indexOf('function renderDetail()'), HEALTH_JS.indexOf('const pendingDeletes'));
-  assert.doesNotMatch(detail, /data-step=/, 'kein zweiter Stepper im Diagrammkopf');
-  assert.match(detail, /chartMarkup\(metric, series, geo\)/, 'das Diagramm nimmt die Geometrie der Spalte');
-  const activityShell = HEALTH_JS.slice(HEALTH_JS.indexOf('function renderActivityShell('), HEALTH_JS.indexOf('function activityStatsMarkup('));
-  assert.match(activityShell, /health-activity__toolbar health-period-row">\s*<div class="health-activity__stepper">\$\{periodStepperHtml\(/, 'die Aktivitaet traegt dieselbe Zeile');
-  // Geometrie: ab der Grundbreite bleibt die Hoehe in Pixeln (CHART.H), die Breite in Einheiten.
-  const geoFn = HEALTH_JS.slice(HEALTH_JS.indexOf('function vitalDetailGeometry('), HEALTH_JS.indexOf('const _vitalDetailObservers'));
-  const { CHART } = await import('../public/utils/chart.js');
-  // eslint-disable-next-line no-new-func
-  const geometry = new Function('CHART', `${geoFn}; return vitalDetailGeometry;`)(CHART);
-  const at = (width) => geometry({ getBoundingClientRect: () => ({ width }) });
-  assert.equal(at(500), CHART, 'schmal wie bisher');
-  const wide = at(842); // 1440: 810px Diagramm
-  assert.equal(wide.W, CHART.W, 'die Breite in Einheiten bleibt - an ihr haengt der Schriftmassstab');
-  assert.equal(Math.round((810 * wide.H) / wide.W), CHART.H, '810px breit, 200px hoch');
-  // Der Puls auf eigener Achse traegt den Modulton, nicht Amber.
-  assert.match(HEALTH_JS, /seriesSvg = channels\.map\(\(\{ key, idx \}, pos\) => \{[\s\S]{0,400}CHANNEL_COLORS\[pos % CHANNEL_COLORS\.length\]/);
-  // Eine Kachel: auch die Uebersicht traegt die Trendlinie.
-  const ov = HEALTH_JS.slice(HEALTH_JS.indexOf('function overviewVitalCardMarkup('), HEALTH_JS.indexOf('function overviewUpcomingMarkup('));
-  assert.match(ov, /sparklineMarkup\(series\.points, 'value_num', metric\)/);
-  const { eachRule } = await import('./css-rules.js');
-  const rules = [...eachRule(read('public/styles/health.css'))];
-  assert.ok(rules.some((r) => r.at.some((a) => /container metric-grid \(min-width: 676px\)/.test(a)) && /:last-child:nth-child\(4n\+1\)/.test(r.selector) && /span 4/.test(r.body)),
-    'vier Spalten, eine Kachel allein: sie nimmt die Zeile');
-  assert.ok(rules.some((r) => r.selector.trim() === '.health-activity__summary' && /repeat\(auto-fit,/.test(r.body)), 'vier Kennzahlen fuellen die Zeile');
-  assert.ok(!rules.some((r) => /\.health-vitals__range\.is-active/.test(r.selector)), 'keine eigene Segment-Pille mehr');
-});
-
 // R24 (Critique G5 P3-4, P3-5). Zyklus vorher: Ring „Nächste Periode: in 22
 // Tagen" + Kachel „Nächste Periode 19.11." nebeneinander. Labor vorher: Verlauf
 // ueber ein natives <select>, Spalte „Bewertung" leer bis auf eine Zeile,
 // „Bearbeiten" als Geisterknopf. Nachher (1440 + 390): Tipp auf „Ferritin" ->
 // „Verlauf · Ferritin", Fokus bleibt am Namen, aria-pressed.
-test('R24 G5 P3-4/P3-5: ein Wert fuer die naechste Periode, der Analyt waehlt seinen Verlauf', () => {
-  const stats = HEALTH_JS.slice(HEALTH_JS.indexOf('function cycleStatsMarkup('), HEALTH_JS.indexOf('function cycleStatsSourceText('));
-  assert.match(stats, /if \(perimenopauseRange\) \{\s*tiles\.push\(cycleStatCardMarkup\(\{\s*icon: 'calendar-heart'/, 'die Kachel nur noch fuer die Spanne');
-  const detail = HEALTH_JS.slice(HEALTH_JS.indexOf('function labDetailMarkup('), HEALTH_JS.indexOf('function referenceLabel('));
-  assert.doesNotMatch(detail, /health\.labs\.col\.flag|health-lab-table__flag/, 'keine Spalte Bewertung mehr');
-  assert.match(detail, /<td class="health-lab-table__value">\$\{esc\(fmtNum\(r\.value_num\)\)\}\$\{unit\}\$\{flag \? ` \$\{flag\}` : ''\}<\/td>/, 'die Bewertung steht am Wert');
-  assert.match(detail, /<th scope="row" class="health-lab-table__analyte">\$\{labTrendButtonMarkup\(r\)\}<\/th>/, 'der Analyt ist Zeilenkopf und Knopf');
-  assert.match(detail, /<span class="health-lab-rows__analyte">\$\{labTrendButtonMarkup\(r\)\}<\/span>/, 'auch in den Zeilen am Telefon');
-  assert.match(detail, /class="btn btn--secondary btn--sm" data-action="lab-edit"/, 'Bearbeiten als Abschnittsaktion, kein Geisterknopf');
-  const trend = HEALTH_JS.slice(HEALTH_JS.indexOf('function labTrendMarkup('), HEALTH_JS.indexOf('function labTrendChart('));
-  assert.doesNotMatch(trend, /<select/, 'kein natives Auswahlfeld mehr');
-  assert.match(HEALTH_JS, /querySelectorAll\('\[data-lab-trend\]'\)\.forEach\(\(btn\) => btn\.addEventListener\('click'/);
-});
-
 // --------------------------------------------------------
 // Die gezeichnete Gesundheitsseite: Dialoge, Kalender, Blase
 // --------------------------------------------------------
@@ -1626,5 +1446,430 @@ test('Kanon: die Dialogknoepfe stehen im Fuss, und das Absenden findet seinen Kn
     });
   } finally {
     process.off('unhandledRejection', fang);
+  }
+});
+
+// --------------------------------------------------------
+// Paket C: die Bereiche, gezeichnet (vorher Quelltext-Ausschnitte)
+// --------------------------------------------------------
+
+/** Das Panel eines Bereichs auf der gezeichneten Seite. */
+const panelVon = (container, route) => container.querySelector(`[data-health-panel="${route}"]`);
+/** Der Titel des zuletzt geoeffneten Dialogs. */
+const zuletzt = (opened) => opened.at(-1)?.title;
+
+const LEERE_BEREICHE = [
+  ['/health/vitals', 'vitals-add-first'],
+  ['/health/meds', 'meds-add-first'],
+  ['/health/labs', 'labs-add-first'],
+  ['/health/activity', 'activity-add'],
+  ['/health/prevention', 'prevention-add-first'],
+  ['/health/nutrition', 'nutrition-add-first'],
+];
+
+test('R22 D12: ein Leerzustand je Ebene - der leere Bereich mit Aktion, die leere Karte als ruhige Zeile', async () => {
+  // BEREICH: Glyphe, Titel, Satz, Aktion - eine Bauform fuer alle leeren Bereiche.
+  for (const [route, aktion] of LEERE_BEREICHE) {
+    healthState._activeArea = null;
+    await withHealth({ route, width: 1280 }, async ({ container, opened }) => {
+      const panel = panelVon(container, route);
+      const leer = panel.querySelectorAll('.health-area-empty');
+      assert.equal(leer.length, 1, `${route}: genau ein Leerzustand`);
+      assert.ok(leer[0].querySelector('.empty-state__title')?.textContent.trim(), `${route}: mit Titel`);
+      assert.ok(leer[0].querySelector('.empty-state__description')?.textContent.trim(), `${route}: mit Satz`);
+      const knopf = leer[0].querySelector(`[data-action="${aktion}"]`);
+      assert.ok(knopf, `${route}: mit der Anlege-Aktion`);
+      assert.ok(klassenVon(knopf).includes('btn--secondary') && !klassenVon(knopf).includes('btn--primary'), `${route}: neben dem FAB ruhig, kein zweiter violetter Knopf (D5)`);
+      // Kein zweiter Leerzustand darunter: kein "Waehle einen Befund", kein "Heute ist nichts faellig".
+      assert.equal(panel.querySelectorAll('.card-empty-row, .empty-state--compact').length, 0, `${route}: nur der eine Leerzustand`);
+      // Die Aktion legt an wie der FAB.
+      healthState._fab.click();
+      await zug();
+      const perFab = zuletzt(opened);
+      const vorher = opened.length;
+      knopf.click();
+      await zug();
+      assert.ok(perFab, `Reichweite: ${route} hat einen FAB mit Dialog`);
+      assert.equal(opened.length, vorher + 1, `${route}: die Aktion oeffnet einen Dialog`);
+      assert.equal(zuletzt(opened), perFab, `${route}: den Dialog des FAB`);
+    });
+    await withHealth({ route, width: 1280, access: 'read' }, ({ container }) => {
+      const leer = panelVon(container, route).querySelectorAll('.health-area-empty');
+      assert.equal(leer.length, 1, `${route} nur lesend: der Leerzustand steht`);
+      assert.equal(leer[0].querySelectorAll('button').length, 0, `${route} nur lesend: ohne Anlege-Aktion`);
+    });
+  }
+  // KARTE: die ruhige Zeile, nie ein nackter grauer Satz.
+  healthState._activeArea = null;
+  await withHealth({ route: '/health', width: 1280 }, ({ container }) => {
+    const panel = panelVon(container, '/health');
+    for (const karte of [panel.querySelector('.health-overview__card--due'), ...panel.querySelectorAll('.health-overview__card:not([class*="--"])')]) {
+      if (!karte.querySelector('.health-overview__card-title')?.textContent.includes('reminders') && !karte.classList.contains('health-overview__card--due')) continue;
+      assert.equal(karte.querySelectorAll('.card-empty-row').length, 1, `${karte.getAttribute('class')}: die ruhige Zeile`);
+      assert.equal(karte.querySelectorAll('.empty-state, .reminders-empty').length, 0, `${karte.getAttribute('class')}: kein nackter Satz`);
+    }
+  });
+  // Medikamente, nichts faellig: die Karte "Heute faellig" sagt es als ruhige Zeile.
+  const ohneFaelliges = { '/health/medications': () => ({ data: [{ id: 8, user_id: 1, name: 'Ibuprofen', active: 1, prn: 0, schedules: [], logs: [] }] }) };
+  await withHealth({ route: '/health/meds', width: 1280, answers: ohneFaelliges }, ({ container }) => {
+    const panel = panelVon(container, '/health/meds');
+    assert.equal(panel.querySelectorAll('.health-area-empty').length, 0, 'mit Medikament kein Bereichs-Leerzustand');
+    assert.equal(panel.querySelectorAll('.card-empty-row').length, 1, 'nichts faellig: die ruhige Zeile');
+    assert.equal(panel.querySelectorAll('.empty-state--compact').length, 0);
+  });
+  // Leere Woche: die Zeile mit Erfassen (eine alte Einheit, damit der Bereich nicht leer ist).
+  const alteEinheit = { '/health/activities': { data: [{ id: 31, user_id: 1, type: 'run', performed_at: `${addLocalDays(heuteKey(), -60)}T08:00`, duration_min: 30 }] } };
+  await withHealth({ route: '/health/activity', width: 1280, answers: alteEinheit }, async ({ container, opened }) => {
+    const zeile = panelVon(container, '/health/activity').querySelectorAll('.card-empty-row');
+    assert.equal(zeile.length, 1, 'leere Woche: eine ruhige Zeile');
+    zeile[0].querySelector('.card-empty-row__action').click();
+    await zug();
+    healthState._fab.click();
+    await zug();
+    assert.equal(opened.length, 2, 'Reichweite: beide Wege oeffnen');
+    assert.equal(opened[0].title, opened[1].title, 'die Zeile erfasst wie der FAB');
+  });
+  await withHealth({ route: '/health/activity', width: 1280, answers: alteEinheit, access: 'read' }, ({ container }) => {
+    assert.equal(panelVon(container, '/health/activity').querySelectorAll('.card-empty-row__action').length, 0, 'nur lesend: die Zeile ohne Erfassen');
+  });
+  // EIN VERB JE AKTION: der Zyklus-FAB protokolliert den Tag, die Heute-Karte fuehrt ihn nicht ein zweites Mal.
+  await withHealth({ route: '/health/cycle', width: 1280, answers: zyklus() }, async ({ container, opened }) => {
+    const panel = panelVon(container, '/health/cycle');
+    assert.equal(panel.querySelectorAll('[data-action="cycle-log-today"]').length, 0, 'kein zweiter Tag-Knopf');
+    assert.equal(panel.querySelectorAll('.btn--primary').length, 0, 'kein zweiter Primaerknopf neben dem FAB');
+    assert.equal(healthState._fab.hidden, false);
+    healthState._fab.click();
+    await zug();
+    const perFab = zuletzt(opened);
+    health.openDayLogModal(heuteKey());
+    await zug();
+    assert.equal(perFab, zuletzt(opened), 'der FAB protokolliert den heutigen Tag');
+  });
+  await withHealth({ route: '/health/cycle', width: 1280, answers: zyklus(), access: 'read' }, () => {
+    assert.equal(healthState._fab.hidden, true, 'ohne Recht am Zyklus kein FAB');
+  });
+});
+
+/** Die Fastenseite, wie die Gesundheit sie zeichnet: ein beendetes Fasten im Verlauf - oder keins. */
+const FASTEN = { id: 11, revision: 1, start_at: '2026-06-10T18:00:00Z', end_at: '2026-06-11T10:00:00Z', start_tzid: 'Europe/Berlin', goal_minutes: 960, rating: 4 };
+const LAUFEND = { id: 12, revision: 1, start_at: '2026-06-11T18:00:00Z', start_tzid: 'Europe/Berlin', goal_minutes: 960 };
+const fastenSeite = ({ active = null, history = [FASTEN], canWrite = true } = {}) => ({
+  route: '/health/fasting', width: 1280, capabilities: { health_use_fasting: 'allow' },
+  answers: {
+    '/family/members': { data: [{ id: 1, display_name: 'Ada' }] },
+    '/health/fasting/state': { data: { active, history, canWrite, settings: {} } },
+    '/health/fasting/stats': { data: { allTime: { count: history.length }, year: {}, last30Days: {}, weekly: [] } },
+  },
+  writes: { post: async () => ({ data: { active: { ...LAUFEND } } }), put: async () => ({ data: {} }), patch: async () => ({ data: {} }) },
+});
+const menuePunkte = (panel) => panel.querySelectorAll('.popover-menu__item[data-action]').map((b) => b.getAttribute('data-action'));
+
+test('R23 D14 + R24 E9: Fasten - der FAB startet, der Ring traegt keinen Startknopf, Nachtragen steht an EINER Stelle', async () => {
+  // Leer: der Nachtrag ist die Aktion des Leerzustands, nicht ein Menuepunkt.
+  await withHealth(fastenSeite({ history: [] }), async ({ container }) => {
+    await zug();
+    const panel = panelVon(container, '/health/fasting');
+    const nachtrag = panel.querySelectorAll('[data-fasting-backfill]');
+    assert.equal(nachtrag.length, 1, 'leer: EIN Weg zum Nachtragen');
+    assert.ok(nachtrag[0].closest('.empty-state'), 'leer: im Leerzustand');
+    assert.ok(klassenVon(nachtrag[0]).includes('btn--secondary') && !klassenVon(nachtrag[0]).includes('btn--ghost'), 'ruhig, kein Geisterknopf');
+    assert.deepEqual(menuePunkte(panel), ['fasting-settings'], 'leer: im "..." nur die Einstellungen');
+  });
+  // Mit Verlauf: Nachtragen und Einstellungen im "..." des Rings, nicht als Knoepfe.
+  await withHealth(fastenSeite(), async ({ container, writesAsked, opened }) => {
+    await zug();
+    const panel = panelVon(container, '/health/fasting');
+    assert.deepEqual(menuePunkte(panel), ['fasting-backfill', 'fasting-settings'], 'mit Verlauf: Nachtragen und Einstellungen im "..."');
+    assert.equal(panel.querySelectorAll('[data-fasting-backfill]:not(.popover-menu__item)').length, 0, 'kein Nachtrag-Knopf am Verlauf');
+    assert.equal(panel.querySelectorAll('[data-fasting-action]').length, 0, 'ohne laufendes Fasten kein Startknopf im Ring');
+    const fab = healthState._fab;
+    assert.equal(fab.hidden, false, 'der FAB startet');
+    assert.equal(fab.getAttribute('aria-label'), 'health.fasting.start', 'und heisst "Fasten starten"');
+    const vorher = opened.length;
+    fab.click();
+    await zug();
+    assert.equal(opened.length, vorher, 'der FAB traegt keinen Nachtrag');
+    assert.ok(writesAsked().some((w) => /^POST \/health\/fasting/.test(w)), `der FAB startet ein Fasten (${writesAsked().join(', ')})`);
+  });
+  // Laufend: kein Start mehr ueber den FAB, im Ring nur "Beenden".
+  await withHealth(fastenSeite({ active: LAUFEND }), async ({ container }) => {
+    await zug();
+    assert.equal(healthState._fab.hidden, true, 'ein laufendes Fasten startet nicht noch einmal');
+    const ring = panelVon(container, '/health/fasting').querySelectorAll('[data-fasting-action]');
+    assert.deepEqual(ring.map((b) => b.textContent.trim()), ['health.fasting.finish'], 'im Ring nur Beenden');
+  });
+  await withHealth(fastenSeite({ canWrite: false }), async () => {
+    await zug();
+    assert.equal(healthState._fab.hidden, true, 'ohne Recht kein Start');
+  });
+});
+
+test('R24 G5 P2-5: das Fastenziel steht vor dem Start, dieselbe Leiste wie im Blatt, sie speichert sofort', async () => {
+  const { fastingPreferencesHtml } = await import('../public/components/fasting-controls.js');
+  const presets = (root) => root.querySelectorAll('[data-fasting-preset]').map((b) => b.getAttribute('data-fasting-preset'));
+  await withHealth(fastenSeite(), async ({ container, writesAsked }) => {
+    await zug();
+    const ziel = panelVon(container, '/health/fasting').querySelectorAll('[data-fasting-goal-host]');
+    assert.equal(ziel.length, 1, 'ohne laufendes Fasten traegt die Karte die Ziel-Leiste');
+    assert.ok(ziel[0].closest('.fasting-hero'), 'in der Bereit-Karte');
+    const blatt = parseHtml(`<div>${fastingPreferencesHtml({})}</div>`).children[0];
+    assert.ok(presets(blatt).length >= 3, 'Reichweite: das Blatt traegt eine Leiste');
+    assert.deepEqual(presets(ziel[0]), presets(blatt), 'dieselbe Leiste wie im Blatt');
+    ziel[0].querySelector('[data-fasting-preset="16"]').click();
+    await zug();
+    assert.ok(writesAsked().some((w) => /\/health\/fasting\/settings/.test(w)), `die Wahl speichert sofort (${writesAsked().join(', ')})`);
+  });
+  for (const [fall, stand] of [['laufend', { active: LAUFEND }], ['nur lesend', { canWrite: false }]]) {
+    await withHealth(fastenSeite(stand), async ({ container }) => {
+      await zug();
+      assert.equal(panelVon(container, '/health/fasting').querySelectorAll('[data-fasting-goal-host]').length, 0, `${fall}: keine Ziel-Leiste`);
+    });
+  }
+});
+
+test('R24 E10: auch die Bedarfsdosis nimmt man am Ring, mit dem Namen des Medikaments', async () => {
+  healthState._activeArea = null;
+  await withHealth({ route: '/health', width: 1280, answers: UEBERSICHT }, ({ container }) => {
+    const zeile = container.querySelector('.health-overview__card--prn .health-prn');
+    assert.ok(zeile, 'Reichweite: die Bedarfszeile ist gezeichnet');
+    const ring = zeile.querySelectorAll('button.health-dose__check.check-ring[data-prn-take]');
+    assert.equal(ring.length, 1, 'derselbe Ring wie bei der geplanten Dosis');
+    assert.equal(ring[0].getAttribute('aria-label'), 'health.meds.takeNamed{"name":"Novalgin"}', 'der Name nennt das Medikament');
+    assert.equal(zeile.querySelectorAll('.btn--primary, .btn--ghost, .health-prn__take').length, 0, 'kein Kapselknopf mehr');
+    assert.ok(stelle(zeile, ring[0]) < stelle(zeile, zeile.querySelector('.health-dose__name')), 'der Ring steht vor dem Namen');
+    // Bei 1920 brach "Ibuprofen · 400 / mg" neben "Noch nicht geno...": bis 32rem steht der Name allein.
+    const name = zeile.querySelector('.health-dose__name');
+    const schmal = { env: { ...DESKTOP, containers: { 'list-rows': 400 } } };
+    const breiter = { env: { ...DESKTOP, containers: { 'list-rows': 700 } } };
+    assert.equal(healthCss.value(name, 'flex', schmal), '1 0 100%', 'schmal steht der Name allein');
+    assert.notEqual(healthCss.value(name, 'flex', breiter), '1 0 100%', 'breiter nicht');
+  });
+  assert.equal(read('public/locales/de.json').includes('"takeFor"'), false, 'der zweite Wortlaut ist weg');
+});
+
+test('R24 G5 P2-7: Telefon-Uebersicht - Bei Bedarf neben Heute faellig, die Vitalkarte nennt, was sie zeigt', async () => {
+  for (const [breite, titel] of [[390, 'health.overview.vitals.recentTitle'], [1280, 'health.overview.vitals.title']]) {
+    healthState._activeArea = null;
+    await withHealth({ route: '/health', width: breite, computed: spalten(breite), answers: UEBERSICHT }, ({ container }) => {
+      const karte = (teil) => container.querySelector(`.health-overview__card--${teil}`);
+      const vital = karte('vitals');
+      assert.equal(vital.querySelector('.health-overview__card-title').textContent.trim(), titel, `${breite}: der Titel nennt, was die Karte zeigt`);
+      // E9: kein zweiter Erfassen-Weg in der leeren Karte - der FAB traegt den Messwert.
+      const koerper = vital.querySelector('.health-overview__card-body');
+      assert.equal(koerper.querySelectorAll('.card-empty-row').length, 1, 'Reichweite: die Karte ist leer');
+      assert.equal(koerper.querySelectorAll('button').length, 0, `${breite}: die leere Karte ohne Aktion`);
+      if (breite !== 390) return;
+      const [due, prn, liste] = [karte('due'), karte('prn'), container.querySelector('nav.health-areas')];
+      assert.ok(due && prn && liste, 'Reichweite: Heute faellig, Bei Bedarf, die Liste');
+      assert.ok(stelle(container, due) < stelle(container, prn), 'Heute faellig, dann Bei Bedarf');
+      assert.ok(stelle(container, prn) < stelle(container, liste), 'Bei Bedarf vor der Bereichsliste');
+      assert.ok(stelle(container, liste) < stelle(container, vital), 'dann die Werte');
+      assert.equal(prn.closest('.health-overview__more'), null, 'Bei Bedarf steht nicht in der Falte');
+      assert.doesNotMatch(container.querySelector('.health-vitals__more-names').textContent, /health\.meds\.prn\.title/, 'die Zeile nennt Bei Bedarf nicht');
+    });
+  }
+});
+
+test('R24 G5 P2-4/P3-6: Pflichtfeld zuerst, Seltenes gefaltet und benannt, ein Leerzustand', async () => {
+  const abschnitte = [];
+  const vorher = globalThis.__advancedSection;
+  globalThis.__advancedSection = (inner, options) => { abschnitte.push(options); return `<details class="form-advanced">${inner}</details>`; };
+  try {
+    // Vorsorge: der Name traegt den Stern und ist Pflicht, solange keine Art gewaehlt ist.
+    const arten = { '/health/prevention/types': { data: [{ id: 3, name: 'Zahnarzt', interval_months: 6 }] } };
+    await withHealth({ route: '/health/prevention', width: 1280, answers: arten }, async ({ opened }) => {
+      abschnitte.length = 0;
+      health.openPreventionModal(null);
+      await zug();
+      const { panel } = formular(opened);
+      assert.ok(panel.querySelector('label[for="prevention-name"] .required-marker'), 'der Name traegt den Stern');
+      const art = panel.querySelector('#prevention-type');
+      const name = panel.querySelector('#prevention-name');
+      assert.equal(name.required, true, 'ohne Art ist der Name Pflicht');
+      art.value = '3';
+      art.dispatchEvent({ type: 'change', bubbles: true });
+      assert.equal(name.required, false, 'mit Art nicht mehr');
+      art.value = '';
+      art.dispatchEvent({ type: 'change', bubbles: true });
+      assert.equal(name.required, true, 'und wieder, wenn die Art geht');
+      assert.ok(abschnitte.at(-1)?.hint, 'Weitere Angaben nennt, was dahinter liegt');
+    });
+    await withHealth({ route: '/health/meds', width: 1280, answers: DIALOG_ANTWORTEN }, async ({ opened }) => {
+      let panel;
+      // Medikament: auch es nennt, was dahinter liegt.
+      abschnitte.length = 0;
+      health.openMedModal(null);
+      await zug();
+      assert.ok(abschnitte.some((o) => String(o?.hint ?? '').includes('health.meds.field.stockQty')), 'das Medikament nennt den Bestand');
+      // Naehrwerte: sichtbar nur die Energie, die Makros hinter Weitere Angaben.
+      health.openNutritionModal(null);
+      await zug();
+      ({ panel } = formular(opened));
+      const zahlen = panel.querySelectorAll('input[type="number"]');
+      const offen = zahlen.filter((i) => !i.closest('details'));
+      assert.equal(offen.length, 1, `sichtbar nur ein Zahlfeld (${offen.map((i) => i.id).join(', ')})`);
+      assert.match(offen[0].id, /energy|kcal/i, 'die Energie');
+      assert.ok(zahlen.length > 3, 'die Makros stehen gefaltet dahinter');
+      // Erstfokus: Anlegen das erste Pflichtfeld, Bearbeiten am Finger der Titel.
+      const faelle = {
+        vitals: [() => health.openVitalModal({}), () => health.openVitalModal({ row: { id: 3, user_id: 1, type: 'weight', value_num: 70, unit: 'kg', measured_at: `${heuteKey()}T07:00` } })],
+        meds: [() => health.openMedModal(null), () => health.openMedModal({ id: 8, user_id: 1, name: 'Ibuprofen', active: 1, prn: 0, schedules: [] })],
+        labs: [() => health.openLabModal(null), () => health.openLabModal({ id: 7, user_id: 1, report_date: heuteKey(), results: [] })],
+        prevention: [() => health.openPreventionModal(null), () => health.openPreventionModal({ id: 4, user_id: 1, name: 'Zahnarzt', performed_on: heuteKey() })],
+        nutrition: [() => health.openNutritionModal(null), () => health.openNutritionModal({ id: 6, user_id: 1, consumed_at: `${heuteKey()}T12:00`, energy_kcal: 500 })],
+      };
+      for (const [bereich, [neu, bearbeiten]] of Object.entries(faelle)) {
+        neu();
+        await zug();
+        assert.equal(opened.at(-1).initialFocus, 'first-field', `${bereich}: Anlegen fokussiert das erste Pflichtfeld`);
+        bearbeiten();
+        await zug();
+        assert.equal(opened.at(-1).initialFocus, 'edit', `${bereich}: Bearbeiten am Finger der Titel`);
+      }
+    });
+  } finally {
+    if (vorher === undefined) delete globalThis.__advancedSection; else globalThis.__advancedSection = vorher;
+  }
+  // Naehrwerte ohne Eintrag und ohne Ziel: nur der Leerzustand des Bereichs.
+  for (const [fall, ziel, abschnitt] of [['ohne Ziel', null, 0], ['mit Ziel', { energy_kcal: 2000 }, 1]]) {
+    await withHealth({ route: '/health/nutrition', width: 1280, answers: { '/health/nutrition/summary': { data: { totals: {}, target: ziel } } } }, ({ container }) => {
+      const panel = panelVon(container, '/health/nutrition');
+      assert.equal(panel.querySelectorAll('.health-area-empty').length, 1, `${fall}: der Leerzustand des Bereichs`);
+      assert.equal(panel.querySelectorAll('.health-nutrition-progress, .health-nutrition-today__none').length, abschnitt, `${fall}: der Ziel-Abschnitt ${abschnitt ? 'steht' : 'faellt weg'}`);
+    });
+  }
+});
+
+/** Vitalwerte der letzten Tage: Gewicht und Blutdruck mit Puls. */
+const VITALWERTE = () => [
+  { id: 21, user_id: 1, type: 'weight', value_num: 65.2, unit: 'kg', measured_at: `${addLocalDays(heuteKey(), -3)}T07:00` },
+  { id: 22, user_id: 1, type: 'weight', value_num: 66, unit: 'kg', measured_at: `${addLocalDays(heuteKey(), -1)}T07:00` },
+  { id: 23, user_id: 1, type: 'bp', value_num: 124, value_num2: 82, value_num3: 66, unit: 'mmHg', measured_at: `${addLocalDays(heuteKey(), -2)}T07:00` },
+  { id: 24, user_id: 1, type: 'bp', value_num: 120, value_num2: 80, value_num3: 64, unit: 'mmHg', measured_at: `${addLocalDays(heuteKey(), -1)}T07:00` },
+];
+
+test('R24 G5 P2-6/P3-2/P3-3: eine Zeitraum-Zeile, eine Kachel, Diagramm mit fester Hoehe, kein Loch', async () => {
+  const { CHART } = await import('../public/utils/chart.js');
+  const { CHANNEL_COLORS } = await import('../public/pages/health/charts.ts');
+  health.setViewStateForTest('vitals', { range: 'month', anchor: heuteKey(), selectedType: 'bp', sheetType: null, moreExpanded: false });
+  await withHealth({ route: '/health/vitals', width: 1280, answers: { '/health/vitals': { data: VITALWERTE() } } }, ({ container, doc }) => {
+    const panel = panelVon(container, '/health/vitals');
+    const zeile = panel.querySelectorAll('.health-vitals__toolbar.health-period-row');
+    assert.equal(zeile.length, 1, 'eine Zeitraum-Zeile');
+    assert.ok(zeile[0].children[0].matches('.segmented.health-vitals__ranges'), 'das Kanon-Segment fuehrt die Zeile');
+    assert.equal(zeile[0].querySelectorAll('[data-step]').length, 2, 'der Stepper in derselben Zeile');
+    assert.equal(panel.querySelectorAll('[data-step]').length, 2, 'kein zweiter Stepper im Diagrammkopf');
+    const aktiv = zeile[0].querySelector('.segmented__item.is-active, [aria-checked="true"], [aria-pressed="true"]');
+    assert.ok(aktiv, 'Reichweite: ein Zeitraum ist gewaehlt');
+    assert.equal(healthCss.value(aktiv, 'background-color', { env: DESKTOP }), null, 'keine eigene Segment-Pille der Gesundheit');
+    // Geometrie: ab der Grundbreite bleibt die Hoehe in Pixeln (CHART.H), die Breite in Einheiten.
+    const hoehe = () => {
+      // Hin und zurueck: derselbe Zeitraum zeichnet nicht neu.
+      for (const range of ['week', 'month']) panel.querySelector(`.health-vitals__toolbar [data-range="${range}"]`).click();
+      const wirt = panel.querySelector('#health-vitals-detail');
+      const svg = wirt.querySelector('svg.health-chart');
+      assert.ok(svg, 'Reichweite: das Diagramm ist gezeichnet');
+      const [, , w, h] = svg.getAttribute('viewBox').split(' ').map(Number);
+      return { w, h, gemerkt: Number(wirt.getAttribute('data-chart-h')) };
+    };
+    for (const [breite, soll] of [[500, CHART.H], [842, Math.round((CHART.W * CHART.H) / 810)]]) {
+      doc.rectOf = (el) => (el.id === 'health-vitals-detail' ? { left: 0, top: 0, width: breite, height: 300 } : null);
+      const { w, h, gemerkt } = hoehe();
+      assert.equal(w, CHART.W, `${breite}: die Breite in Einheiten bleibt - an ihr haengt der Schriftmassstab`);
+      assert.equal(h, soll, `${breite}: die Hoehe in Einheiten`);
+      assert.equal(gemerkt, soll, `${breite}: der Wirt merkt die gezeichnete Hoehe`);
+    }
+    assert.equal(Math.round((810 * Math.round((CHART.W * CHART.H) / 810)) / CHART.W), CHART.H, '810px breit, CHART.H hoch');
+    // Der Puls auf eigener Achse traegt den Modulton, nicht Amber.
+    // Die Tinte je Achse: Linien, Punkte und Spannen tragen die Farbe ihres Kanals.
+    const striche = (svg) => [...new Set([...svg.descendants()].flatMap((e) => [e.getAttribute('stroke'), e.getAttribute('fill')]).filter((c) => c && CHANNEL_COLORS.includes(c)))];
+    const wirt = panel.querySelector('#health-vitals-detail');
+    const primaer = wirt.querySelector('svg.health-chart:not(.health-chart--secondary)');
+    const puls = wirt.querySelector('svg.health-chart--secondary');
+    assert.ok(primaer && puls, 'Reichweite: Blutdruck und Puls je mit eigener Achse');
+    assert.deepEqual(striche(primaer), [CHANNEL_COLORS[0]], 'der Blutdruck als Spanne im Modulton');
+    assert.deepEqual(striche(puls), [CHANNEL_COLORS[0]], 'der Puls allein im Modulton');
+    // Kein Loch: fuenf Kacheln in vier Spalten - die letzte nimmt die Zeile.
+    const raster = parseHtml(`<div class="health-vitals__cards metric-rows">${'<button class="metric-card"></button>'.repeat(5)}</div>`).children[0];
+    // Die Stellung unter Geschwistern beantwortet die Attrappe nicht - hier wie im Browser gezaehlt.
+    const reihe = (el, name, arg) => {
+      const kinder = el.parentElement?.children ?? [el];
+      const nr = kinder.indexOf(el) + 1;
+      if (name === 'last-child') return nr === kinder.length;
+      if (name === 'nth-child') {
+        const m = /^(\d*)n\+(\d+)$/.exec(String(arg).replace(/\s/g, ''));
+        return m ? nr >= Number(m[2]) && (nr - Number(m[2])) % Number(m[1] || 1) === 0 : nr === Number(arg);
+      }
+      return baum(el, name, arg);
+    };
+    const spalte = (el, breite) => healthCss.value(el, 'grid-column', { env: { ...DESKTOP, containers: { 'metric-grid': breite } }, state: reihe });
+    assert.equal(spalte(raster.children[4], 700), 'span 4', 'vier Spalten, eine Kachel allein: sie nimmt die Zeile');
+    assert.equal(spalte(raster.children[3], 700), null, 'die anderen bleiben in ihrer Spur');
+    assert.equal(spalte(raster.children[4], 900), null, 'fuenf Spalten: die Zeile ist voll');
+  });
+  // Eine Kachel: auch die Uebersicht traegt die Trendlinie.
+  healthState._activeArea = null;
+  await withHealth({ route: '/health', width: 1280, answers: { '/health/vitals': { data: VITALWERTE() } } }, ({ container }) => {
+    const kacheln = container.querySelectorAll('.health-overview__card--vitals .metric-card');
+    assert.ok(kacheln.length > 0, 'Reichweite: die Uebersicht zeigt Werte');
+    for (const k of kacheln) assert.equal(k.querySelectorAll('.metric-card__spark').length, 1, `${k.getAttribute('data-vital-nav')}: mit Trendlinie`);
+  });
+  // Die Aktivitaet traegt dieselbe Zeile; vier Kennzahlen fuellen sie.
+  const einheit = { id: 31, user_id: 1, type: 'run', performed_at: `${heuteKey()}T08:00`, duration_min: 30 };
+  await withHealth({ route: '/health/activity', width: 1280, answers: { '/health/activities': { data: [einheit] } } }, ({ container }) => {
+    const panel = panelVon(container, '/health/activity');
+    const zeile = panel.querySelectorAll('.health-activity__toolbar.health-period-row');
+    assert.equal(zeile.length, 1, 'die Aktivitaet traegt dieselbe Zeile');
+    assert.equal(zeile[0].querySelectorAll('.health-activity__stepper [data-step]').length, 2, 'mit dem einen Stepper');
+    const kennzahlen = panel.querySelector('.health-activity__summary');
+    assert.ok(kennzahlen, 'Reichweite: die Kennzahlen stehen');
+    assert.match(healthCss.value(kennzahlen, 'grid-template-columns', { env: DESKTOP }) ?? '', /^repeat\(auto-fit,/, 'vier Kennzahlen fuellen die Zeile');
+  });
+});
+
+test('R24 G5 P3-4/P3-5: ein Wert fuer die naechste Periode, der Analyt waehlt seinen Verlauf', async () => {
+  const { cycleStatsMarkup } = await import('../public/pages/health/views/cycle-bubble.ts');
+  const { predictCycle } = await import('../public/shared/health-cycle.js');
+  const perioden = ['2026-01-01', '2026-01-25', '2026-02-26', '2026-03-26'].map((s, i) => ({ id: i + 1, start_date: s, end_date: addLocalDays(s, 4) }));
+  const naechste = (vorhersage) => parseHtml(`<div>${cycleStatsMarkup(vorhersage)}</div>`).children[0]
+    .querySelectorAll('.cycle-stat__head').filter((k) => k.textContent.includes('health.cycle.status.nextPeriod'));
+  const peri = predictCycle(perioden, { perimenopause_mode: 1 }, '2026-04-01');
+  assert.ok(peri.nextStartRange, 'Reichweite: die Perimenopause liefert eine Spanne');
+  const kachel = naechste(peri);
+  assert.equal(kachel.length, 1, 'die Kachel steht fuer die Spanne');
+  assert.equal(kachel[0].querySelector('[data-lucide]').getAttribute('data-lucide'), 'calendar-heart');
+  assert.equal(naechste(predictCycle(perioden, {}, '2026-04-01')).length, 0, 'ohne Spanne sagt es der Ring allein');
+  // Labor: die Bewertung am Wert, der Analyt ist Zeilenkopf und Knopf.
+  const befund = { id: 7, user_id: 1, report_date: heuteKey(), lab_name: 'Praxis', results: [
+    { id: 1, analyte: 'Ferritin', value_num: 24, unit: 'ng/ml', flag: 'normal', ref_low: 15, ref_high: 150 },
+    { id: 2, analyte: 'Vitamin D', value_num: 22, unit: 'ng/ml', flag: 'low', ref_low: 30, ref_high: 100 },
+  ] };
+  const frueher = { id: 6, user_id: 1, report_date: addLocalDays(heuteKey(), -60), results: [{ id: 3, analyte: 'Ferritin', value_num: 30, unit: 'ng/ml', flag: 'normal' }] };
+  for (const [access, bearbeiten] of [['write', 1], ['read', 0]]) {
+    await withHealth({ route: '/health/labs', width: 1280, access, answers: { '/health/labs': { data: [befund, frueher] } } }, ({ container }) => {
+      const panel = panelVon(container, '/health/labs');
+      const tabelle = panel.querySelector('.health-lab-table');
+      assert.ok(tabelle, 'Reichweite: der Befund ist gezeichnet');
+      assert.equal(tabelle.querySelectorAll('thead th').length, 3, 'keine Spalte Bewertung mehr');
+      const vitD = tabelle.querySelectorAll('tbody tr').find((tr) => tr.textContent.includes('Vitamin D'));
+      assert.ok(vitD.querySelector('td.health-lab-table__value .health-lab-flag--low'), 'die Bewertung steht am Wert');
+      const kopf = vitD.querySelector('th[scope="row"].health-lab-table__analyte');
+      assert.ok(kopf?.querySelector('button[data-lab-trend]'), 'der Analyt ist Zeilenkopf und Knopf');
+      assert.ok(panel.querySelector('.health-lab-rows__analyte button[data-lab-trend]'), 'auch in den Zeilen am Telefon');
+      const edit = panel.querySelectorAll('[data-action="lab-edit"]');
+      assert.equal(edit.length, bearbeiten, `${access}: Bearbeiten als Abschnittsaktion`);
+      if (edit.length) assert.ok(klassenVon(edit[0]).includes('btn--secondary') && klassenVon(edit[0]).includes('btn--sm'), 'kein Geisterknopf');
+      assert.equal(panel.querySelectorAll('select').length, 0, 'kein natives Auswahlfeld mehr');
+      // Der Tipp auf den Analyten waehlt seinen Verlauf (vorgewaehlt ist der auffaellige).
+      const gewaehlt = () => [...new Set(panelVon(container, '/health/labs').querySelectorAll('button[data-lab-trend][aria-pressed="true"]').map((b) => b.getAttribute('data-lab-trend')))];
+      const vorher = gewaehlt();
+      assert.equal(vorher.length, 1, 'Reichweite: ein Verlauf ist vorgewaehlt');
+      const anderer = vorher[0] === 'Ferritin' ? 'Vitamin D' : 'Ferritin';
+      tabelle.querySelectorAll('tbody tr').find((tr) => tr.textContent.includes(anderer)).querySelector('th button[data-lab-trend]').click();
+      assert.deepEqual(gewaehlt(), [anderer], 'der Analyt waehlt seinen Verlauf');
+      // Auch im neu gezeichneten Befund (wireLabsDetail): zurueck zum ersten.
+      panelVon(container, '/health/labs').querySelectorAll('.health-lab-table tbody tr').find((tr) => tr.textContent.includes(vorher[0])).querySelector('th button[data-lab-trend]').click();
+      assert.deepEqual(gewaehlt(), vorher, 'auch nach dem Neuaufbau waehlt der Tipp');
+    });
   }
 });
