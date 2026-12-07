@@ -16,6 +16,28 @@
 import { litDocument } from './lit-document.mjs';
 
 const RENDER = Symbol.for('yuvomi.test.litRender');
+const COMMENT_NODE = 8;
+
+/**
+ * Eine Kopie des Knotens ohne Kommentarknoten (die Marken von lit-html) - als
+ * Baum, nicht per Regex ueber das Markup: der Serialisierer kennt die Grenzen
+ * der Knoten, ein Muster ueber den Text nicht. Das Original bleibt, wie es ist.
+ * @param {any} node
+ * @returns {any}
+ */
+function withoutComments(node) {
+  if (typeof node?.cloneNode !== 'function') return node;
+  const copy = node.cloneNode(true);
+  /** @param {any} parent */
+  const strip = (parent) => {
+    for (const child of [...(parent.childNodes ?? [])]) {
+      if (child.nodeType === COMMENT_NODE) parent.removeChild(child);
+      else strip(child);
+    }
+  };
+  strip(copy);
+  return copy;
+}
 
 /**
  * @param {unknown} value ein Template, ein Markup-String, `nothing`, null
@@ -34,7 +56,7 @@ export function markupOf(value) {
   try {
     const frag = litDocument.createDocumentFragment();
     render(value, frag, { creationScope: litDocument });
-    return frag.innerHTML.replace(/<!--[\s\S]*?-->/g, '');
+    return withoutComments(frag).innerHTML;
   } finally {
     if (own) Object.defineProperty(globalThis, 'document', own);
     else delete (/** @type {any} */ (globalThis)).document;
@@ -52,8 +74,10 @@ export { litDocument };
  */
 export function nodesMarkup(nodes) {
   return nodes.map((node) => {
+    if (typeof node === 'string') return node;
     const n = /** @type {any} */ (node);
-    if (typeof n === 'string') return n;
-    return n?.isFragment ? n.innerHTML : (n?.outerHTML ?? n?.textContent ?? '');
-  }).join('').replace(/<!--[\s\S]*?-->/g, '');
+    if (n?.nodeType === COMMENT_NODE) return '';
+    const bare = withoutComments(n);
+    return bare?.isFragment ? bare.innerHTML : (bare?.outerHTML ?? bare?.textContent ?? '');
+  }).join('');
 }
