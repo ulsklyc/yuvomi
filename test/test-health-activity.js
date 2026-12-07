@@ -7,7 +7,7 @@
  */
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { healthSource } from './page-files.js';
+import { parseHtml, select } from './fake-dom.js';
 
 const {
   ACTIVITY_TYPES,
@@ -225,8 +225,7 @@ test('R16: ohne Anker und ohne "today" rechnet die Woche am Tag des Haushalts', 
 const { __test: health } = await import('../public/pages/health/index.ts');
 const { calmDomain, CHART, chartScales } = await import('../public/utils/chart.js');
 const { todayKey, addLocalDays } = await import('../public/shared/date.js');
-const { readFileSync } = await import('node:fs');
-const { eachRule } = await import('./css-rules.js');
+const { sheet, token } = await import('./css-cascade.js');
 
 function woche(minutenHeute, minutenGestern = 30) {
   const today = todayKey();
@@ -306,18 +305,30 @@ test('R18 Aktivitaet: Balken oben voll gerundet und unten gerade, heute im Vollt
   assert.ok(width(phone, scale) <= 24, `Telefon: ${width(phone, scale).toFixed(1)}px`);
   assert.ok(width(html, 1.45) <= 27 && width(html, 1.2) >= 18, `Desktop: ${width(html, 1.45).toFixed(1)}px`);
 
-  // CSS: heute Vollton, die uebrigen getoent - mit 3:1 gegen die Karte in beiden Themes.
-  const css = readFileSync(new URL('../public/styles/health.css', import.meta.url), 'utf8');
-  const body = (sel) => [...eachRule(css)].filter((r) => r.selector.trim() === sel).map((r) => r.body).join(';');
-  assert.match(body('.health-activity-chart__bar--today'), /fill:\s*var\(--module-health\)/);
-  assert.match(body('.health-activity-chart__bar'), /fill:\s*color-mix\(in srgb, var\(--module-health\) calc\(var\(--tint-ink\) \+ 5%\), var\(--color-surface\)\)/);
-  assert.match(body('.health-activity-chart__value'), /fill:\s*var\(--color-text-primary\)/, 'der Wert traegt Textfarbe');
-  const tokens = readFileSync(new URL('../public/styles/tokens.css', import.meta.url), 'utf8');
-  assert.match(tokens, /--tint-ink:\s*70%/, 'die gerechnete Stufe ist die des Tokens');
+  // CSS: heute Vollton, die uebrigen getoent - an den gezeichneten Balken, wie die Kaskade sie faerbt.
+  const css = sheet('health.css');
+  const baum = parseHtml(html);
+  const heute = select(baum, 'path.health-activity-chart__bar--today');
+  const andere = select(baum, 'path.health-activity-chart__bar').filter((el) => !heute.includes(el));
+  assert.equal(css.value(heute[0], 'fill'), token('--module-health'), 'heute im Vollton der Modulfarbe');
+  assert.equal(tonAnteil(css.value(andere[0], 'fill')), 0.75, 'die uebrigen Tage getoent: Tinten-Stufe plus fuenf Punkte');
+  assert.equal(css.value(select(baum, '.health-activity-chart__value')[0], 'fill'), token('--color-text-primary'), 'der Wert traegt Textfarbe');
 });
+
+/** Der Anteil der Modulfarbe in `color-mix(in srgb, <ton> <anteil>, <flaeche>)`, als Zahl 0..1. */
+function tonAnteil(wert) {
+  const m = /^color-mix\(in srgb, #[0-9a-f]{6} (?:calc\(([^)]*)\)|([\d.]+%)), #[0-9a-f]{6}\)$/i.exec(wert);
+  assert.ok(m, `getoent ist eine Mischung aus Ton und Flaeche: ${wert}`);
+  const summe = (m[1] ?? m[2]).split('+').reduce((acc, teil) => acc + Number.parseFloat(teil), 0);
+  return Math.round(summe) / 100;
+}
 
 test('R18 Aktivitaet: der getoente Balken haelt 3:1 gegen die Karte, hell und dunkel', async () => {
   const { contrastRatio } = await import('../public/utils/contrast.js');
+  // Die gerechnete Stufe ist die des Stylesheets (Tinten-Token plus fuenf Punkte).
+  const html = mitFenster(false, () => health.activityChartMarkup(woche(55)));
+  const getoent = select(parseHtml(html), 'path.health-activity-chart__bar').find((el) => !el.getAttribute('class').includes('--today'));
+  assert.equal(tonAnteil(sheet('health.css').value(getoent, 'fill')), Number.parseFloat(token('--tint-ink')) / 100 + 0.05);
   const mix = (a, b, p) => `#${[1, 3, 5].map((i) => Math.round(parseInt(a.slice(i, i + 2), 16) * p + parseInt(b.slice(i, i + 2), 16) * (1 - p)).toString(16).padStart(2, '0')).join('')}`;
   for (const [name, tone, surface] of [['hell', '#9E1E88', '#FFFFFF'], ['dunkel', '#DB60CB', '#2B2825']]) {
     assert.ok(contrastRatio(mix(tone, surface, 0.75), surface) >= 3, `${name} getoent: ${contrastRatio(mix(tone, surface, 0.75), surface)}`);
@@ -333,15 +344,32 @@ test('R18 Aktivitaet: der getoente Balken haelt 3:1 gegen die Karte, hell und du
 // bleibt als eigene Option erhalten und wird wie geschrieben gezeigt.
 test('Aktivitaet: Intensitaet ist eine uebersetzte Auswahl, kein Freitext (Critique 2026-10-16)', async () => {
   const { readFileSync } = await import('node:fs');
-  const src = healthSource();
-  assert.doesNotMatch(src, /id="activity-intensity" type="text"/, 'kein Freitextfeld mehr');
-  // Seit der Re-Kritik 2026-10-17 eine Zeile im Dialog-Traeger: die randlose
-  // Auswahl der Formularzeile liest `.form-input` (layout.css).
-  assert.match(src, /<select class="form-input" id="activity-intensity">\$\{intensityOptionsHtml\(row\?\.intensity\)\}<\/select>/);
-  assert.match(src, /const INTENSITY_LEVELS = \['low', 'moderate', 'high'\];/);
-  assert.match(src, /if \(row\.intensity\) meta\.push\(intensityLabel\(row\.intensity\)\);/, 'die Liste zeigt die Uebersetzung');
-  assert.match(src, /const legacy = raw && !known \? `<option value="\$\{esc\(raw\)\}" selected>\$\{esc\(raw\)\}<\/option>` : '';/,
-    'ein freier Altwert bleibt gewaehlt und lesbar');
+  /** Das Intensitaetsfeld des Dialogs, wie openActivityModal() es zeichnet. */
+  const feld = async (row) => {
+    let opts = null;
+    globalThis.__openModal = (o) => { opts = o; };
+    try { await health.openActivityModal(row); } finally { delete globalThis.__openModal; }
+    assert.ok(opts, 'der Dialog wurde geoeffnet');
+    const baum = parseHtml(opts.content);
+    assert.deepEqual(select(baum, 'input#activity-intensity'), [], 'kein Freitextfeld');
+    const auswahl = select(baum, 'select#activity-intensity');
+    assert.equal(auswahl.length, 1, 'eine Auswahl');
+    return select(auswahl[0], 'option').map((o) => ({ wert: o.getAttribute('value'), text: o.textContent, gewaehlt: o.hasAttribute('selected') }));
+  };
+  const neu = await feld(null);
+  assert.deepEqual(neu.map((o) => o.wert), ['', 'low', 'moderate', 'high'], 'keine Angabe und die drei Stufen');
+  assert.deepEqual(neu.map((o) => o.text), ['none', 'low', 'moderate', 'high'].map((k) => `health.activity.intensity.${k}`), 'uebersetzt');
+  assert.deepEqual(neu.filter((o) => o.gewaehlt).map((o) => o.wert), [''], 'neu: keine Angabe');
+  const eintrag = (intensity) => ({ id: 5, type: 'run', performed_at: '2026-06-10T07:00', duration_min: 30, intensity });
+  const gross = await feld(eintrag('HIGH'));
+  assert.deepEqual(gross.filter((o) => o.gewaehlt).map((o) => o.wert), ['high'], 'eine Stufe in anderer Schreibweise waehlt die Stufe');
+  assert.equal(gross.length, 4, 'ohne Altwert-Option');
+  const alt = await feld(eintrag('Zumba!'));
+  assert.deepEqual(alt.filter((o) => o.gewaehlt), [{ wert: 'Zumba!', text: 'Zumba!', gewaehlt: true }], 'ein freier Altwert bleibt gewaehlt und lesbar');
+  // Die Liste zeigt die Uebersetzung, einen Altwert wie geschrieben.
+  assert.match(health.activityRowMarkup(eintrag('low'), true), /health\.activity\.intensity\.low/);
+  assert.match(health.activityRowMarkup(eintrag('Zumba!'), true), /Zumba!/);
+  assert.doesNotMatch(health.activityRowMarkup(eintrag(''), true), /health\.activity\.intensity/, 'ohne Angabe keine Stufe');
   for (const file of ['de', 'en', 'fr']) {
     const loc = JSON.parse(readFileSync(new URL(`../public/locales/${file}.json`, import.meta.url), 'utf8'));
     for (const key of ['none', 'low', 'moderate', 'high']) {
