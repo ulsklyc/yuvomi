@@ -70,7 +70,8 @@ export {
 // Zwischenstand (Strang 4S): die Routen unter routes/tasks/ und
 // routes/shopping/ reichen noch keine Verbindung. Diese Namen sind für sie
 // die Hüllen, die sie einmal lesen (queue.js, "Hüllen für die Routen"); die
-// Funktionen mit der Verbindung zuerst liegen unter demselben Namen in queue.js.
+// Funktionen mit der Verbindung zuerst liegen unter demselben Namen in queue.js
+// und kommen mit dem Umbau der Routen wieder hierher.
 export {
   queueTodoDeletionForRoutes as queueTodoDeletion,
   queueTodoDeletionsForRoutes as queueTodoDeletions,

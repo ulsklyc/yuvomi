@@ -171,13 +171,13 @@ export function leftoverHoldsCarriedItem(conn, uid, listUrl) {
  * Zeile. Vor dem DELETE wird deshalb der Platz GELESEN, auf den die Zeile
  * zeigt (`confirmCarriedCopy`); aus der Zeile geschlossen wird nichts.
  *
+ * @param {Connection} conn
  * @param {object} client
  * @param {number} accountId
  * @param {{clientFor?: (accountId: number) => Promise<object|null>, stop?: object}} [opts]
  *        Client eines anderen Kontos - die Kopie kann dort liegen; Stoppsignal
  *        des Durchgangs (#2135)
  * @returns {Promise<number>} entfernte Objekte
- * @param {Connection} conn
  */
 export function releaseLeftoverTodoUploads(conn, client, accountId, { clientFor = null, stop = null } = {}) {
   // Nur in Listen, die für dieses Konto eingeschaltet sind.
@@ -281,11 +281,11 @@ function reportClosedLists(gate, what) {
 /**
  * Ist die Liste JETZT für das Modul eingeschaltet (beim Einkauf: mit dieser
  * Zuordnung)? Synchron vor jedem Upload gefragt (#2947).
+ * @param {Connection} conn
  * @param {number} accountId
  * @param {string} listUrl
  * @param {'tasks'|'shopping'} module
  * @param {number|null} [targetListId]
- * @param {Connection} conn
  */
 function selectedListFor(conn, accountId, listUrl, module, targetListId = null) {
   return Boolean(conn.prepare(`
@@ -298,13 +298,13 @@ function selectedListFor(conn, accountId, listUrl, module, targetListId = null) 
 /**
  * Legt wartende Aufgaben auf dem Server an und macht sie damit zu Spiegeln.
  *
+ * @param {Connection} conn
  * @param {object} client       tsdav-Client
  * @param {number} accountId
  * @param {string} module
  * @param {Map}    listsByUrl   Listen-URL → Collection des Servers
  * @param {{stop?: object}} [opts]  Stoppsignal des Durchgangs (#2135)
  * @returns {Promise<number>} erfolgreich hochgeladene Einträge
- * @param {Connection} conn
  */
 export async function processPendingCreations(conn, client, accountId, module, listsByUrl, { stop = null } = {}) {
   const rows = pendingCreations(conn, accountId, module);
@@ -408,13 +408,13 @@ export async function processPendingCreations(conn, client, accountId, module, l
  * neuen Eintrag auseinander, obwohl die Oberfläche einen Zwei-Wege-Sync
  * verspricht.
  *
+ * @param {Connection} conn
  * @param {object} client      tsdav-Client
  * @param {number} accountId
  * @param {Array<{listUrl: string, targetListId: number}>} targets  aktive Zuordnungen
  * @param {Map}    listsByUrl  Listen-URL → Collection des Servers
  * @param {{stop?: object}} [opts]  Stoppsignal des Durchgangs (#2135)
  * @returns {Promise<number>} erfolgreich hochgeladene Artikel
- * @param {Connection} conn
  */
 export async function processPendingShoppingCreations(conn, client, accountId, targets, listsByUrl, { stop = null } = {}) {
   const gate = createUploadGate(stop);

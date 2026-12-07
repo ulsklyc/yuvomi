@@ -61,8 +61,8 @@ function isMirrored(conn, row) {
  * `trg_caldav_accounts_release_rows` (v268) tut dasselbe für jeden anderen
  * Weg, auf dem ein Konto verschwindet.
  *
- * @returns {number} Anzahl abgelöster Zeilen
  * @param {Connection} conn
+ * @returns {number} Anzahl abgelöster Zeilen
  */
 export function detachAccountRows(conn, accountId) {
   let detached = 0;
@@ -100,10 +100,10 @@ export function detachAccountRows(conn, accountId) {
  * Server vor. Muss VOR dem lokalen DELETE mit der noch vorhandenen Zeile
  * aufgerufen werden - danach sind UID und Objekt-URL weg.
  *
- * @returns {boolean} true, wenn ein Tombstone entstanden ist
  * @param {Connection} conn
+ * @returns {boolean} true, wenn ein Tombstone entstanden ist
  */
-export function queueTodoDeletion(conn, module, row) {
+function queueTodoDeletion(conn, module, row) {
   moduleDef(module);
   if (!isMirrored(conn, row)) return false;
 
@@ -130,8 +130,8 @@ export function queueTodoDeletion(conn, module, row) {
  *
  * Muss mit der Zeile VOR dem Umzug gerufen werden.
  *
- * @returns {boolean} true, wenn ein Tombstone entstanden ist
  * @param {Connection} conn
+ * @returns {boolean} true, wenn ein Tombstone entstanden ist
  */
 export function releaseShoppingMirror(conn, row) {
   if (!row || row.external_source !== 'caldav') return false;
@@ -188,10 +188,13 @@ export function shoppingMappingsOf(conn, listId) {
  *     die Vormerkung im Durchgang (`carryShoppingItem`).
  *   - Die Zielliste ist nicht gespiegelt: `releaseShoppingMirror`.
  *
- * @returns {'none'|'carry'|'home'|'released'}
  * @param {Connection} conn
+ * @param {any} row
+ * @param {number|null} targetListId
+ * @param {number|null} [movedBy]
+ * @returns {'none'|'carry'|'home'|'released'}
  */
-export function moveShoppingMirror(conn, row, targetListId, movedBy = null) {
+function moveShoppingMirror(conn, row, targetListId, movedBy = null) {
   if (!row || row.external_source !== 'caldav') return 'none';
   const from = collectionUrlOf(row.external_object_url);
   const mappings = isMirrored(conn, row) ? shoppingMappingsOf(conn, targetListId) : [];
@@ -219,7 +222,7 @@ export function moveShoppingMirror(conn, row, targetListId, movedBy = null) {
  * Merkt alle gespiegelten Einträge einer Auswahl vor (Mehrfachlöschungen).
  * @param {Connection} conn
  */
-export function queueTodoDeletions(conn, module, rows) {
+function queueTodoDeletions(conn, module, rows) {
   let queued = 0;
   for (const row of rows || []) {
     if (queueTodoDeletion(conn, module, row)) queued++;
@@ -304,8 +307,8 @@ export function deletionsWaitingForSelection(conn, accountId) {
  * die zu keiner bekannten Liste gehört, wird nicht beurteilt. `listedUrls` ist
  * die Auflistung DIESES Laufs und vom Aufrufer als nicht leer befunden.
  *
- * @returns {number} abgeräumte Aufträge
  * @param {Connection} conn
+ * @returns {number} abgeräumte Aufträge
  */
 export function dropDeletionsOfMissingLists(conn, accountId, listedUrls) {
   const listed = [...(listedUrls || [])];
@@ -348,13 +351,13 @@ export function mirroredFieldsChanged(module, before, after) {
 
 /**
  * Merkt eine lokale Bearbeitung für den Push vor.
+ * @param {Connection} conn
  * @param {'tasks'|'shopping'} module
  * @param {object} before  Zeile vor der Änderung
  * @param {object} after   Zeile danach
  * @returns {boolean} true, wenn etwas aussteht
- * @param {Connection} conn
  */
-export function markTodoOutbound(conn, module, before, after) {
+function markTodoOutbound(conn, module, before, after) {
   const def = moduleDef(module);
   if (!isMirrored(conn, after)) return false;
   if (!mirroredFieldsChanged(module, before, after)) return false;
@@ -513,6 +516,7 @@ export function todoUidFor(conn, module, id) {
  * Server wird nicht geraten, und er überschreibt hier nichts (Sichtbarkeit,
  * Zuweisung und alle Felder bleiben die lokalen).
  *
+ * @param {Connection} conn
  * @param {string} module
  * @param {string} uid          UID aus dem Serverobjekt
  * @param {number} accountId    Konto, dessen Liste gerade abgerufen wird
@@ -521,7 +525,6 @@ export function todoUidFor(conn, module, id) {
  *        die Liste, in der das Objekt liegt, und (Einkauf) die ihr zugeordnete
  *        Yuvomi-Liste
  * @returns {boolean} true, wenn eine Zeile übernommen wurde
- * @param {Connection} conn
  */
 export function adoptOwnUpload(conn, module, uid, accountId, objectUrl, { listUrl, targetListId = null } = {}) {
   const def = moduleDef(module);
@@ -663,10 +666,10 @@ export function sameCollection(a, b) {
  * Folgeinstanz lokal - derselbe Ausgang, den processPendingCreations einer
  * wartenden Aufgabe mit verschwundener Liste gibt.
  *
- * @returns {{accountId: number, listUrl: string}|null}
  * @param {Connection} conn
+ * @returns {{accountId: number, listUrl: string}|null}
  */
-export function recurrenceFollowupTarget(conn, task) {
+function recurrenceFollowupTarget(conn, task) {
   if (!task || task.parent_task_id) return null;
   let accountId = null;
   let listUrl   = null;
@@ -730,10 +733,10 @@ function holdsForeignMaster(conn, row) {
  * Erwartet die schon erledigte Zeile und die eben angelegte Folgeinstanz, in
  * der Transaktion des Spawns.
  *
- * @returns {boolean} true, wenn uebergeben wurde (der Push steht dann an)
  * @param {Connection} conn
+ * @returns {boolean} true, wenn uebergeben wurde (der Push steht dann an)
  */
-export function handOverForeignSeries(conn, done, followupId) {
+function handOverForeignSeries(conn, done, followupId) {
   if (!continuesForeignSeries(done) || !isMirrored(conn, done)) return false;
   if (isOwnUidOfRow(done.external_uid, 'task', done.id)) return false;
   const target = selectedTaskList(conn, done.external_account_id, collectionUrlOf(done.external_object_url));
@@ -769,10 +772,10 @@ export function handOverForeignSeries(conn, done, followupId) {
  *
  * Muss VOR dem Loeschen der Folgeinstanz gerufen werden, die Zeile kommt ganz.
  *
- * @returns {boolean} true, wenn zurueckgegeben wurde
  * @param {Connection} conn
+ * @returns {boolean} true, wenn zurueckgegeben wurde
  */
-export function takeBackForeignSeries(conn, origin, followup) {
+function takeBackForeignSeries(conn, origin, followup) {
   if (!origin || !holdsForeignMaster(conn, followup)) return false;
   if (isMirrored(conn, origin) && isOwnUidOfRow(origin.external_uid, 'task', origin.id)) {
     queueTodoDeletion(conn, 'tasks', origin);
@@ -911,9 +914,9 @@ export function clearCreationTarget(conn, task) {
  * nächste Inbound-Lauf ihn wiederfindet (dieselbe Lehre wie bei den Terminen,
  * #593).
  *
+ * @param {Connection} conn
  * @returns {Promise<'mirrored'|'deleted'|'released'|'unchanged'|null>} wie
  *   `bookTodoUpload`; null, wenn sich kein VTODO bauen ließ
- * @param {Connection} conn
  */
 export async function uploadNewTodo(conn, client, collection, module, row, accountId) {
   const def = moduleDef(module);
@@ -1005,8 +1008,8 @@ export function waitsForUploadHere(conn, module, now, accountId, collectionUrl) 
  * bleibt sie stehen - über das Objekt wurde nichts entschieden, das tut
  * `releaseLeftoverTodoUploads` am Stand der Zeile.
  *
- * @returns {'mirrored'|'deleted'|'released'|'unchanged'}
  * @param {Connection} conn
+ * @returns {'mirrored'|'deleted'|'released'|'unchanged'}
  */
 function bookTodoUpload(conn, module, sent, { uid, objectUrl, accountId, collectionUrl, adopted = false }) {
   const def = moduleDef(module);
@@ -1108,41 +1111,72 @@ export function shoppingSelectionsOf(conn, accountId) {
 // eigenen Umbau, auf den shopping-Routen liegen offene PRs. Jede Hülle liest
 // die Verbindung genau einmal und reicht sie an die gleichnamige Funktion
 // oben weiter; die Fassade (caldav-todo-outbound.js) gibt sie unter dem alten
-// Namen aus. Sobald die Routen db.get() an der Aufrufstelle reichen, fallen
-// die Hüllen.
+// Namen aus. Die Funktionen mit der Verbindung zuerst bleiben bis dahin
+// unexportiert (knip: ein Export ohne Leser). Sobald die Routen db.get() an
+// der Aufrufstelle reichen, fallen die Hüllen, und die Fassade exportiert
+// wieder die Funktionen selbst.
 // --------------------------------------------------------
 
-/** Hülle von `queueTodoDeletion` für die Routen. */
+/**
+ * Hülle von `queueTodoDeletion` für die Routen.
+ * @param {'tasks'|'shopping'} module
+ * @param {any} row
+ */
 export function queueTodoDeletionForRoutes(module, row) {
   return queueTodoDeletion(db.get(), module, row);
 }
 
-/** Hülle von `queueTodoDeletions` für die Routen. */
+/**
+ * Hülle von `queueTodoDeletions` für die Routen.
+ * @param {'tasks'|'shopping'} module
+ * @param {any[]} rows
+ */
 export function queueTodoDeletionsForRoutes(module, rows) {
   return queueTodoDeletions(db.get(), module, rows);
 }
 
-/** Hülle von `moveShoppingMirror` für die Routen. */
+/**
+ * Hülle von `moveShoppingMirror` für die Routen.
+ * @param {any} row
+ * @param {number|null} targetListId
+ * @param {number|null} [movedBy]
+ */
 export function moveShoppingMirrorForRoutes(row, targetListId, movedBy = null) {
   return moveShoppingMirror(db.get(), row, targetListId, movedBy);
 }
 
-/** Hülle von `markTodoOutbound` für die Routen. */
+/**
+ * Hülle von `markTodoOutbound` für die Routen.
+ * @param {'tasks'|'shopping'} module
+ * @param {any} before
+ * @param {any} after
+ */
 export function markTodoOutboundForRoutes(module, before, after) {
   return markTodoOutbound(db.get(), module, before, after);
 }
 
-/** Hülle von `recurrenceFollowupTarget` für die Routen. */
+/**
+ * Hülle von `recurrenceFollowupTarget` für die Routen.
+ * @param {any} task
+ */
 export function recurrenceFollowupTargetForRoutes(task) {
   return recurrenceFollowupTarget(db.get(), task);
 }
 
-/** Hülle von `handOverForeignSeries` für die Routen. */
+/**
+ * Hülle von `handOverForeignSeries` für die Routen.
+ * @param {any} done
+ * @param {number} followupId
+ */
 export function handOverForeignSeriesForRoutes(done, followupId) {
   return handOverForeignSeries(db.get(), done, followupId);
 }
 
-/** Hülle von `takeBackForeignSeries` für die Routen. */
+/**
+ * Hülle von `takeBackForeignSeries` für die Routen.
+ * @param {any} origin
+ * @param {any} followup
+ */
 export function takeBackForeignSeriesForRoutes(origin, followup) {
   return takeBackForeignSeries(db.get(), origin, followup);
 }

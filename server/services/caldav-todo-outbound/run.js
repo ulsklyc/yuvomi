@@ -35,6 +35,7 @@ const log = createLogger('CalDAV-Todo-Outbound');
 /**
  * Arbeitet vorgemerkte Löschungen ab.
  *
+ * @param {Connection} conn
  * @param {object}  client       tsdav-Client
  * @param {number}  accountId
  * @param {string}  module
@@ -59,7 +60,6 @@ const log = createLogger('CalDAV-Todo-Outbound');
  * Aufträge bleiben ohne Versuch. Der Aufrufer teilt es mit
  * `processPendingUpdates` und über die Module hinweg.
  * @returns {Promise<number>} erledigte Tombstones
- * @param {Connection} conn
  */
 export async function processPendingDeletions(conn, client, accountId, module, objectIndex, complete = false, { stop = createRefusalStop() } = {}) {
   const rows = pendingDeletions(conn, accountId, module);
@@ -139,8 +139,8 @@ export async function processPendingDeletions(conn, client, accountId, module, o
  * CATEGORIES gehört seit #586 nicht mehr dazu - die Tag-Liste ist vollständig
  * gespiegelt und wird deshalb bewusst verwaltet.
  *
- * @returns {Promise<number>} erfolgreich verarbeitete Einträge
  * @param {Connection} conn
+ * @returns {Promise<number>} erfolgreich verarbeitete Einträge
  */
 export async function processPendingUpdates(conn, client, accountId, module, objectIndex, { stop = createRefusalStop() } = {}) {
   const def  = moduleDef(module);
@@ -352,7 +352,7 @@ export async function fetchObjectsByUrl(client, wanted) {
  * Strang 4S), und reicht sie an jeden Schritt weiter.
  *
  * @param {{createClient?: Function}} [opts] Client-Factory (Tests)
- * @returns {Promise<{deleted:number,updated:number}>}
+ * @returns {Promise<{deleted:number,updated:number,created:number}>}
  */
 export async function flushOutbound(opts = {}) {
   return runSerializedDb('caldav-todo', 'flush', (conn) => runFlushOutbound(conn, opts));

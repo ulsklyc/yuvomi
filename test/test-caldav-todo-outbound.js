@@ -1088,6 +1088,7 @@ test('Ein neues VTODO traegt die Felder der Aufgabe, gebaut aus demselben Patche
     id: 42, title: 'Reifen wechseln', description: 'Sommerreifen',
     priority: 'high', status: 'open', due_date: '2026-09-01', due_time: null, tags: ['Auto'],
   }, uid);
+  assert.ok(ics, 'kein VTODO gebaut');
 
   assert.match(ics, /BEGIN:VTODO/);
   assert.match(ics, new RegExp(`UID:${uid.replace(/[\\^$.*+?()[\]{}|]/g, '\\$&')}`));

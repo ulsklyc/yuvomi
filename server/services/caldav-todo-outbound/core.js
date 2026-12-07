@@ -20,9 +20,9 @@ import { icsFieldsForTask, icsFieldsForShoppingItem } from './ics.js';
  * Lauf, Sofortversuch und die Quelle einer Mitnahme bauen ihre Clients deshalb
  * alle hier.
  *
+ * @param {Connection} conn
  * @param {object}   account     Zeile aus `caldav_accounts`
  * @param {Function} makeClient  Factory (`createCalDAVClient` oder Test-Factory)
- * @param {Connection} conn
  */
 export async function createTodoClient(conn, account, makeClient = createCalDAVClient) {
   const selected = conn.prepare(`

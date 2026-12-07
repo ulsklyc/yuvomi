@@ -70,8 +70,8 @@ export function accountsWithPendingShoppingMoves(conn) {
  * Synchron, vor dem Abruf des Kontos: der Löschauftrag verdeckt das Objekt
  * dann schon in diesem Lauf.
  *
- * @returns {number} gelöste Zeilen
  * @param {Connection} conn
+ * @returns {number} gelöste Zeilen
  */
 export function releaseStrandedShoppingMoves(conn, accountId) {
   const rows = conn.prepare(`
@@ -105,8 +105,8 @@ export function releaseStrandedShoppingMoves(conn, accountId) {
  * `listedUrls` ist die Auflistung DIESES Laufs und vom Aufrufer als nicht leer
  * befunden (wie `dropDeletionsOfMissingLists`).
  *
- * @returns {number} zurückgestellte Zeilen
  * @param {Connection} conn
+ * @returns {number} zurückgestellte Zeilen
  */
 export function returnMovesIntoMissingLists(conn, accountId, listedUrls) {
   const listed = [...(listedUrls || [])];
@@ -143,8 +143,8 @@ export function returnMovesIntoMissingLists(conn, accountId, listedUrls) {
  * hier steht. Liegt das Objekt in einer abgerufenen Liste und fehlte dort,
  * ist es wirklich fort: dann nennt diese Funktion es nicht.
  *
- * @param {string[]} fetchedListUrls  die Listen, die der Lauf gelesen hat
  * @param {Connection} conn
+ * @param {string[]} fetchedListUrls  die Listen, die der Lauf gelesen hat
  */
 export function uidsOfMovesFromUnfetchedLists(conn, accountId, fetchedListUrls) {
   const fetched = [...(fetchedListUrls || [])];
@@ -216,8 +216,8 @@ export function movesFromAccount(conn, accountId) {
  *
  * Synchron, vor dem Abruf des Kontos.
  *
- * @returns {{released: number, returned: number}}
  * @param {Connection} conn
+ * @returns {{released: number, returned: number}}
  */
 export function endWaitingShoppingMoves(conn, accountId, listedUrls) {
   const listed = [...(listedUrls || [])];
@@ -301,9 +301,9 @@ function clearShoppingMove(conn, id) {
  * Geht die Zeile auf eine andere Liste zurück, bekommt die Person, die
  * verschoben hat, eine Meldung an der Glocke (#1912, `noteMoveTakenBack`).
  *
+ * @param {Connection} conn
  * @param {'refused'|'waited'} reason  warum der Umzug zurückgeht
  * @returns {number|null} die Liste, auf die die Zeile zurückging
- * @param {Connection} conn
  */
 function returnShoppingMove(conn, row, reason) {
   const from = collectionUrlOf(row.external_object_url);
@@ -371,8 +371,8 @@ function carriedContent(row, originalData) {
  *
  * Synchron, ein Schreibvorgang.
  *
- * @returns {'carried'|'deleted'|'unchanged'|'released'}
  * @param {Connection} conn
+ * @returns {'carried'|'deleted'|'unchanged'|'released'}
  */
 function bookShoppingCarry(conn, sent, { accountId, collectionUrl, objectUrl }) {
   return withTx(conn, () => {
@@ -491,9 +491,9 @@ async function removeCarriedOriginal(conn, source, target, { row, original, from
  * Umzug wartet, bis sie wieder eingeschaltet ist. Fehler beim Lesen der Quelle
  * zählen nicht - sie sagen nichts über das Ziel.
  *
+ * @param {Connection} conn
  * @returns {Promise<'carried'|'waiting'|'dropped'|'deleted'|'unchanged'|'released'>}
  * @throws wenn das ZIEL die Ablage ablehnt
- * @param {Connection} conn
  */
 async function carryShoppingItem(conn, client, accountId, collection, rowId, clientFor) {
   const listed = reloadRow(conn, 'shopping', rowId);
@@ -597,13 +597,13 @@ async function carryShoppingItem(conn, client, accountId, collection, rowId, cli
  * 403 zählt trotzdem: ein nur lesbares Ziel ist genau der Fall, den
  * `returnShoppingMove` bewältigt, und einen Umzug gibt es zurück.
  *
+ * @param {Connection} conn
  * @param {object} client      tsdav-Client des Zielkontos
  * @param {number} accountId
  * @param {Array<{listUrl: string, targetListId: number}>} targets  aktive Zuordnungen
  * @param {Map}    listsByUrl  Listen-URL → Collection des Servers
  * @param {{clientFor?: (accountId: number) => Promise<object|null>, stop?: ReturnType<typeof createRefusalStop>}} [opts]
  * @returns {Promise<number>} mitgenommene Objekte
- * @param {Connection} conn
  */
 export async function processPendingShoppingMoves(conn, client, accountId, targets, listsByUrl, { clientFor, stop = createRefusalStop() } = {}) {
   const sourceFor = clientFor || (async () => null);
