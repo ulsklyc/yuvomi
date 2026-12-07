@@ -21,7 +21,7 @@
  * `content`, nicht im Baum. Raeumt die Buehne ab (`document.closed`), haengt
  * kein Element mehr im Dokument (`isConnected` false). Selektoren: Tag, #id, .klasse,
  * [attr] mit allen Operatoren, die vier Kombinatoren, :not/:is/:where,
- * :first-child, :last-child, :scope, :focus, :checked, :disabled; jede andere
+ * :first-child, :last-child, :root, :scope, :focus, :checked, :disabled; jede andere
  * Pseudoklasse WIRFT in einer DOM-Abfrage, statt still nichts zu treffen (die
  * Kaskade dagegen fragt dafuer ihren `state`). `innerHTML =` wirft wie die
  * Lint-Regel der App; lesen liefert das serialisierte Markup.
@@ -171,6 +171,8 @@ function matchesSimple(part, el, state) {
     case 'pseudo': {
       if (part.name === 'first-child') return siblingsOf(el)[0] === el;
       if (part.name === 'last-child') return siblingsOf(el).at(-1) === el;
+      // Das Dokumentelement: <html>, wie im Browser (tokens.css setzt seine Themes an `:root`).
+      if (part.name === 'root') return el.tag === 'html';
       if (part.name === 'not') return !splitTop(part.arg ?? '').some((s) => matchesComplex(s, el, state));
       if (part.name === 'is' || part.name === 'where') return splitTop(part.arg ?? '').some((s) => matchesComplex(s, el, state));
       if (typeof state === 'function') return state(el, part.name, part.arg);
@@ -389,7 +391,16 @@ export class FakeElement {
   set href(v) { this.setAttribute('href', v); }
   get rel() { return this.getAttribute('rel') ?? ''; }
   set rel(v) { this.setAttribute('rel', v); }
-  get value() { return this.getAttribute('value') ?? ''; }
+  get value() {
+    // Eine Auswahl ohne gesetzten Wert hat den der gewaehlten Option, sonst den
+    // der ersten - wie im Browser; ein gesetzter Wert steht als Attribut.
+    if (this.tag === 'select' && !this.hasAttribute('value')) {
+      const options = [...this.descendants()].filter((n) => n.tag === 'option');
+      const pick = options.find((o) => o.hasAttribute('selected')) ?? options[0];
+      return pick ? (pick.getAttribute('value') ?? pick.textContent) : '';
+    }
+    return this.getAttribute('value') ?? '';
+  }
   set value(v) { this.setAttribute('value', v); }
   get tabIndex() { return Number(this.getAttribute('tabindex') ?? -1); }
   set tabIndex(v) { this.setAttribute('tabindex', v); }

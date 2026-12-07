@@ -8,7 +8,6 @@
  */
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { healthSource } from './page-files.js';
 
 const {
   computeVitalSeries,
@@ -300,11 +299,8 @@ test('einzelne Messung → letzter Wert, aber kein Delta', () => {
 const { installMiniDom } = await import('./mini-dom.js');
 const { setPermissions, clearPermissions } = await import('../public/permissions.js');
 const { readFileSync } = await import('node:fs');
-const { eachRule } = await import('./css-rules.js');
 const { CHART, chartScales } = await import('../public/utils/chart.js');
 const { __test: health } = await import('../public/pages/health/index.ts');
-
-const HEALTH_CSS = readFileSync(new URL('../public/styles/health.css', import.meta.url), 'utf8');
 
 /** Rechte, Mini-DOM und der openModal-Haken fuer EINEN Test; alles geht zurueck -
  *  bei einem async `fn` erst, wenn es fertig ist. */
@@ -420,10 +416,9 @@ test('M3: Bearbeiten aus dem Blatt fuehrt im selben Zug zurueck ins Blatt - auss
     health.openVitalModal({ row: /** @type {import('../public/pages/health/types.ts').VitalRow} */ (/** @type {unknown} */ (messung)), onClose: zurueck });
     assert.equal(geoeffnet.at(-1).onClose, zurueck, 'der Dialog reicht den Rueckweg an openModal weiter');
   });
-  // Die Verdrahtung: Bearbeiten und Erfassen aus dem Blatt nehmen den Rueckweg mit.
-  const src = healthSource();
-  assert.match(src, /openVitalModal\(\{ row, onClose: \(\) => backToVitalSheet\(metric\.type\) \}\)/);
-  assert.match(src, /openVitalModal\(\{ onClose: \(\) => backToVitalSheet\(metric\.type\) \}\)/);
+  // Die Verdrahtung (Bearbeiten und Erfassen aus dem Blatt nehmen den
+  // Rueckweg mit) misst "M3: Erfassen und Bearbeiten aus dem gezeichneten
+  // Blatt" unten an der Seite.
 
   await imBlatt(async (geoeffnet) => {
     health.setViewStateForTest('vitals', { root: { isConnected: true } });
@@ -446,28 +441,10 @@ test('M3: Bearbeiten aus dem Blatt fuehrt im selben Zug zurueck ins Blatt - auss
     await Promise.resolve();
     assert.equal(geoeffnet.length, 1);
   });
-  // Und NICHT ueber whenModalClosed: dessen Warten liess den History-Marker
-  // fallen, bevor das Blatt ihn neu legte (gemessen: X fuehrte eine Seite zurueck).
-  const weg = src.slice(src.indexOf('function backToVitalSheet('), src.indexOf('function refreshVitalSheet('));
-  assert.match(weg, /queueMicrotask\(/);
-  assert.doesNotMatch(weg.replace(/\/\*[\s\S]*?\*\//g, ''), /whenModalClosed\(/);
-});
-
-test('M3 + R21: unter 640px entfallen Zeitraum und Detail; leere Messarten stehen auf jeder Breite in der Zeile', () => {
-  const rules = [...eachRule(HEALTH_CSS)];
-  const phone = (r) => r.at.some((a) => /max-width:\s*639px/.test(a));
-  const hidden = rules.filter((r) => phone(r) && /display:\s*none/.test(r.body)).map((r) => r.selector);
-  for (const sel of ['.health-vitals__toolbar', '.health-vitals__detail']) {
-    assert.ok(hidden.some((s) => s.split(',').map((x) => x.trim()).includes(sel)), `${sel} bleibt mobil stehen`);
-  }
-  // R21 (D6): keine leere Kachel mehr, auch nicht am Desktop - die Zeile
-  // "Weitere Messwerte" steht auf jeder Breite.
-  assert.ok(!rules.some((r) => r.at.length === 0 && r.selector.trim() === '.health-vitals__more' && /display:\s*none/.test(r.body)),
-    'die Zeile "Weitere Messwerte" ist nicht auf das Telefon beschraenkt');
-  assert.doesNotMatch(HEALTH_CSS, /health-vitals__card--empty/, 'eine leere Kachel gibt es nicht mehr');
-  const leer = rules.filter((r) => r.at.length === 0 && /\.health-vitals--empty/.test(r.selector)).map((r) => r.selector).join(',');
-  assert.match(leer, /\.health-vitals--empty \.health-vitals__toolbar/);
-  assert.match(leer, /\.health-vitals--empty \.health-vitals__detail/);
+  // Nicht ueber whenModalClosed: dessen Warten liess den History-Marker
+  // fallen, bevor das Blatt ihn neu legte (gemessen: X fuehrte eine Seite
+  // zurueck). Gemessen oben: das Blatt steht nach EINEM Mikrotask wieder, waehrend
+  // der alte Dialog noch steht.
 });
 
 // --------------------------------------------------------
@@ -702,12 +679,6 @@ test('R16: die Folge am Montag, 05.10. - vorige Woche, gleitend, laufende Woche,
   assert.equal(vitalsModule.stepVitalAnchor('year', R16_TODAY, -1, 1, { today: R16_TODAY }), '2025-10-05');
 });
 
-test('R16: die Seite blaettert ueber die Bausteine, nicht ueber eigene Kalenderrechnung', () => {
-  const src = healthSource();
-  assert.match(src, /function stepAnchor\(dir\) \{\s*vitals\.anchor = stepVitalAnchor\(vitals\.range, vitals\.anchor, dir\);\s*\}/);
-  assert.match(src, /function stepActivityWeek\(dir\) \{\s*activity\.anchor = stepActivityAnchor\(activity\.anchor, dir\);\s*\}/);
-});
-
 test('R16: vier Messungen der Vorwoche ergeben am Monatsanfang einen Trend', () => {
   const rows = ['2026-09-29', '2026-09-30', '2026-10-01', '2026-10-02'].map((day, i) => (
     { id: i + 1, type: 'weight', value_num: 70 + i / 10, unit: 'kg', measured_at: `${day}T07:00` }));
@@ -760,40 +731,8 @@ test('R16: die Jahresachse nennt Monate, keine Monatsersten', () => {
  * zweizeiligem Label), "SAUERSTOFFSÄTTI-/GUNG" als gesperrte Versalzeile, die
  * Einheit unter dem Wert ("116/74" / "mmHg"), graue Haarlinien als Trend. */
 test('R18: die Kennzahlkarte hat vier feste Zeilen - Kopf, Wert, Trendlinie, Meta', async () => {
-  const panel = readFileSync(new URL('../public/styles/panel.css', import.meta.url), 'utf8');
-  const typo = readFileSync(new URL('../public/styles/typography.css', import.meta.url), 'utf8');
-  const rules = [...eachRule(panel)];
-  const body = (sel, at = () => true) => rules.filter((r) => r.selector.split(',').map((s) => s.trim()).includes(sel) && at(r)).map((r) => r.body).join(';');
-  const plain = (r) => r.at.length === 0;
-  // Jeder Teil hat seine Zeile - eine fehlende Trendlinie zieht die Meta-Zeile nicht hoch.
-  assert.match(body('.metric-rows > .metric-card', plain), /grid-template-rows:\s*auto auto minmax\(var\(--metric-spark-row, 0px\), auto\) auto/);
-  for (const [part, row] of [['head', 1], ['body', 2], ['spark', 3], ['meta', 4], ['note', 4]]) {
-    assert.match(body(`.metric-rows > .metric-card > .metric-card__${part}`), new RegExp(`grid-row:\\s*${row}\\b`), `.metric-card__${part} steht in Zeile ${row}`);
-  }
-  // Subgrid: die Karten EINER Rasterzeile teilen sich die vier Zeilenhoehen. Nur als Aufsatz.
-  const sub = (r) => r.at.some((a) => /@supports\s*\(grid-template-rows:\s*subgrid\)/.test(a));
-  assert.match(body('.metric-rows > .metric-card', sub), /grid-row:\s*span 4/);
-  assert.match(body('.metric-rows > .metric-card', sub), /grid-template-rows:\s*subgrid/);
-  assert.doesNotMatch(body('.metric-rows > .metric-card', plain), /subgrid/, 'ohne Subgrid bleibt der Rueckfall mit festen Zeilen');
-  // Beide Vitalraster tragen die Anatomie und melden sich als Reihe (Kompaktstufe des Werts).
-  const src = healthSource();
-  assert.match(src, /<div class="health-vitals__cards metric-rows" id="health-vitals-cards">/);
-  assert.match(src, /<div class="health-overview__vitals-grid metric-rows">/);
-  const healthRules = [...eachRule(HEALTH_CSS)];
-  for (const grid of ['.health-vitals__cards', '.health-overview__vitals-grid']) {
-    const r = healthRules.find((x) => x.at.length === 0 && x.selector.trim() === grid);
-    assert.match(r.body, /container:\s*metric-grid \/ inline-size/, `${grid}: ohne die Reihe stuende "116/74 mmHg" auf dem Telefon in 28px und braeche um`);
-  }
-  // Das Label: Satzschreibung, eine Zeile hoch gedacht - nicht mehr im Versal-Block.
-  const label = body('.metric-card__label', plain);
-  assert.match(label, /letter-spacing:\s*var\(--tracking-normal\)/);
-  assert.doesNotMatch(label, /text-transform/);
-  const versal = [...eachRule(typo)].find((r) => /text-transform:\s*uppercase/.test(r.body) && /letter-spacing:\s*var\(--tracking-label\)/.test(r.body));
-  assert.ok(versal, 'der Versal-Block steht noch');
-  assert.ok(!versal.selector.split(',').map((s) => s.trim()).includes('.metric-card__label'), 'das Kennzahl-Label steht nicht mehr im Versal-Block');
-  // Wert und Einheit: eine Grundlinie.
-  assert.match(body('.metric-card__body', plain), /align-items:\s*baseline/);
-
+  // Die Zeilen, das Subgrid, das Label und die Tinte misst "R18: die gezeichnete
+  // Kennzahlkarte in der Kaskade" unten an der Seite.
   // Die Karte selbst: Teile in der Reihenfolge der Zeilen.
   await imBlatt(() => {
     const weight = vitalMetric('weight');
@@ -813,24 +752,6 @@ test('R18: die Kennzahlkarte hat vier feste Zeilen - Kopf, Wert, Trendlinie, Met
     assert.doesNotMatch(spark, /stroke="var\(|fill="var\(/, 'die Farbe steht am geteilten Bauteil, nicht im Markup');
     assert.match(spark, /aria-hidden="true"/);
   });
-  // Farbe: Modulton mit Rueckfall, Flaeche laeuft auf 0, Endpunkt in Label-Farbe.
-  assert.match(body('.metric-card__spark', plain), /color:\s*var\(--module-accent, var\(--color-text-secondary\)\)/);
-  // R24 S15: die Wurzel fuellt nicht. Ohne Angabe ist `fill` schwarz - Sonde 14
-  // las die Trendlinie der Uebersicht im Dark als #000 auf #37332E (1,68:1).
-  assert.match(body('.metric-card__spark', plain), /(?:^|;)\s*fill:\s*none\b/, 'das SVG traegt fill: none, die Tinte ist currentColor');
-  assert.match(body('.metric-card__spark-to'), /stop-opacity:\s*0\b/);
-  assert.match(body('.metric-card__spark-end'), /stroke:\s*var\(--color-text-primary\)/);
-  // Grafikkontrast 3:1 der Linie gegen Karte und Well, beide Themes (Gesundheitston).
-  const { contrastRatio } = await import('../public/utils/contrast.js');
-  const tokens = readFileSync(new URL('../public/styles/tokens.css', import.meta.url), 'utf8');
-  for (const [name, ink, surface] of [['hell/Karte', '#9E1E88', '#FFFFFF'], ['hell/Well', '#9E1E88', '#EDEAE3'], ['dunkel/Karte', '#DB60CB', '#2B2825'], ['dunkel/Well', '#DB60CB', '#37332E']]) {
-    assert.ok(contrastRatio(ink, surface) >= 3, `${name}: ${contrastRatio(ink, surface)}`);
-  }
-  for (const hex of ['--_family-health:   #9E1E88', '--_family-health:   #DB60CB']) assert.ok(tokens.includes(hex), hex);
-  // Zeiten, Daten und Betraege unter dem Wert stehen tabellarisch.
-  for (const part of ['note', 'meta', 'trend', 'unit']) {
-    assert.match(body(`.metric-card__${part}`), /font-variant-numeric:\s*tabular-nums/, `.metric-card__${part}`);
-  }
 });
 
 // Critique 2026-10-16: (1) „Gemessen am" stand im Messwert-Dialog als nackter
@@ -841,18 +762,9 @@ test('R18: die Kennzahlkarte hat vier feste Zeilen - Kopf, Wert, Trendlinie, Met
 // gesehen). (3) Naehrwerte ohne Tagesziel: ein zentrierter Leerhinweis ueber
 // einer linksbuendigen Erklaerung - jetzt beide Saetze in einer Flucht.
 test('Messwert-Dialog, Vital-Kachel, Naehrwerte-Leerzustand (Critique 2026-10-16)', () => {
-  const layout = readFileSync(new URL('../public/styles/layout.css', import.meta.url), 'utf8');
-  const field = [...eachRule(layout)].find((r) => !r.at.length && r.selector.trim() === '.form-row__control > yuvomi-datepicker .ydp__input');
-  assert.ok(field, 'die Zeilenregel des Datumsfelds steht');
-  assert.doesNotMatch(field.body, /border-color:\s*transparent|background-color:\s*transparent/, 'das Datumsfeld behaelt Kante und Flaeche');
-
+  // (1) und (3) misst "Critique 2026-10-16: Datumsfeld und Naehrwerte ohne Tagesziel" unten an der Seite.
   const de = JSON.parse(readFileSync(new URL('../public/locales/de.json', import.meta.url), 'utf8'));
   assert.equal(de.health.vitals.metric.spo2, 'Sauerstoff­sättigung', 'Trennstelle an der Wortfuge, nicht in der Silbe');
-
-  const health = healthSource();
-  const today = health.slice(health.indexOf('function nutritionTodaySectionMarkup(own)'), health.indexOf('function nutritionProgressRowMarkup('));
-  assert.doesNotMatch(today, /emptyHintHTML\(t\('health\.nutrition\.targetNone'\)\)/, 'kein zentrierter Leerhinweis mehr');
-  assert.match(today, /<div class="health-nutrition-today__none">/);
 });
 
 // ── Plausibilitaet (Critique R19, 2026-10-16) ──────────────────────────────
@@ -976,8 +888,7 @@ test('#2375: der Dialog haelt eine Altzeile nur an, wenn sich die Messung aender
   assert.equal(vitalMeasureChanged(row, { ...notiz, value_num: 8000000 }), true);
   assert.equal(vitalMeasureChanged(row, { ...notiz, value_num3: 60 }), true);
   assert.equal(vitalMeasureChanged(row, { ...notiz, unit: 'kg' }), true);
-  const page = healthSource();
-  assert.match(page, /const judged = !isEdit \|\| vitalMeasureChanged\(row, patch\);\s+if \(judged && reportFieldErrors\(vitalPlausibility\(body\)/);
+  // Am Dialog selbst: "#2375 am Dialog" unten.
 });
 
 test('#2375: stone rechnet in den Verlauf um', async () => {
@@ -1015,42 +926,13 @@ test('die harten Grenzen von Formular und Server sind dieselben, und weich liegt
   }
 });
 
-test('der Vitalwerte-Dialog haelt Unmoegliches an und zeigt Ungewoehnliches als Hinweis', () => {
-  const src = healthSource();
-  assert.match(src, /if \(judged && reportFieldErrors\(vitalPlausibility\(body\)\.hard\.map\(/, 'Speichern prueft die harten Grenzen nicht');
-  assert.match(src, /<p class="form-hint form-hint--warning" id="vital-plausibility" role="status" hidden><\/p>/);
-  // Seit der R19-Nachlese beim Abschluss des Feldes (change), siehe unten.
-  assert.match(src, /fieldsHost\.addEventListener\('change', updatePlausibility\)/, 'der Hinweis folgt der Eingabe nicht');
-});
-
 // Re-Kritik 2026-10-17: nach dem Speichern stand der harte Fehler rot am Feld
 // und derselbe Satz in Bernstein unter dem Puls. Im Browser gemessen (390px,
 // Blutdruck 80/120): vorher Hinweis + Feldfehler, nachher nur der Feldfehler;
 // ein ungewoehnlicher Wert (250/80) zeigt den Hinweis weiter.
-test('Re-Kritik: steht ein harter Fehler am Feld, schweigt der Plausibilitaets-Hinweis dazu', () => {
-  const src = healthSource();
-  const update = src.slice(src.indexOf('const updatePlausibility = () => {'), src.indexOf('const clearPlausibilityWhenResolved'));
-  assert.match(src, /const fieldCarriesError = \(\) => Boolean\(fieldsHost\.querySelector\('\[aria-invalid="true"\]'\)\);/,
-    'der Hinweis fragt, ob ein Wertefeld seinen Fehler selbst traegt');
-  assert.match(update, /vitalPlausibility\(values\)\.hard\.length && fieldCarriesError\(\) \? null : vitalPlausibilityText\(values\)/,
-    'Hartes nur, solange kein Feld es traegt - Ungewoehnliches immer');
-  const submitHard = src.slice(src.indexOf('if (judged && reportFieldErrors(vitalPlausibility(body).hard.map('), src.indexOf('submitBtn.disabled = true;', src.indexOf('if (judged && reportFieldErrors(vitalPlausibility(body).hard.map(')));
-  assert.match(submitHard, /updatePlausibility\(\);\s*return;/, 'nach dem Melden am Feld zieht der Hinweis nach');
-});
-
 // Critique R19 Nachlese (Guide validate-input-after-interaction): der Hinweis
 // stand beim Tippen von "37,5 °C" schon nach der "3" als "nicht moeglich" da.
 // Gezeigt wird erst beim Abschluss des Feldes, beim Tippen nur weggenommen.
-test('der Plausibilitaets-Hinweis erscheint nach dem Eingeben, nicht waehrend', () => {
-  const src = healthSource();
-  assert.match(src, /fieldsHost\.addEventListener\('input', clearPlausibilityWhenResolved\)/,
-    'auf input wird der Hinweis gezeigt - mitten im Tippen');
-  assert.match(src, /fieldsHost\.addEventListener\('change', updatePlausibility\)/);
-  assert.doesNotMatch(src, /fieldsHost\.addEventListener\('input', updatePlausibility\)/);
-  const clear = src.slice(src.indexOf('const clearPlausibilityWhenResolved'), src.indexOf("fieldsHost.addEventListener('input'"));
-  assert.match(clear, /if \(plausibilityHint && !vitalPlausibilityText\(/, 'beim Tippen darf der Hinweis nur gehen, nicht kommen');
-});
-
 // Re-Critique 2026-10-17, P1: ein Blutdruck ohne Puls zeichnete Puls 0, weil
 // Number(null) 0 ist. Fehlend bleibt fehlend - im Punkt UND im Delta.
 test('Blutdruck ohne Puls: der Puls fehlt, er ist nicht 0', () => {
@@ -1139,19 +1021,10 @@ test('R21 D6: der Satz oben nennt die Veraenderung seit der letzten Messung - oh
   await inUebersicht(() => {
     assert.equal(health.overviewBriefMarkup(), '', 'ohne Messung kein Satz');
   }, []);
-  const src = healthSource();
-  assert.match(src, /\$\{overviewBriefMarkup\(\)\}\s*\$\{overviewGridMarkup\(\)\}/, 'der Satz steht ueber den Karten');
+  // Dass der Satz ueber den Karten steht, misst "R21 D6: der Satz steht ueber den Karten" unten.
   const { hoistPlan } = await import('../public/utils/health-hoist.js');
   assert.ok(hoistPlan({ split: false, overview: true, phone: true }).some((p) => p.part === 'brief'),
     'auf dem Telefon zieht er mit vor die Bereichsliste');
-});
-
-test('R21 D6: die Vitalwerte-Seite zeigt keine leere Kachel mehr - auf keiner Breite', () => {
-  const src = healthSource();
-  const fn = src.slice(src.indexOf('function renderCards() {'), src.indexOf('function vitalsEmptyRowMarkup() {'));
-  assert.match(fn, /all\.filter\(\(entry\) => entry\.series\.latest\)/, 'nur gemessene Messarten werden zur Kachel');
-  assert.match(fn, /vitalsEmptyRowMarkup\(\)/, 'ohne jede Messung die ruhige Zeile');
-  assert.doesNotMatch(src, /health-vitals__card--empty/);
 });
 
 test('R21 D6: Achsen mit Einheit und Mindestspanne, der Puls auf eigener Achse, Reihen direkt beschriftet', () => {
@@ -1208,9 +1081,6 @@ test('#2538: kein Serienname ueberdeckt eine Marke - die Kopfzeile nennt die End
   assert.doesNotMatch(einzeln, /health\.vitals\.barKey/, 'ohne Balken keine Zeile');
   const zucker = [88, 90, 89].map((v, i) => ({ id: 10 + i, type: 'glucose', value_num: v, unit: 'mg/dL', measured_at: `2026-10-1${i + 1}T07:00` }));
   assert.doesNotMatch(health.chartMarkup(/** @type {import('../public/pages/health/format.ts').VitalMetric} */ (/** @type {unknown} */ (vitalMetric('glucose'))), /** @type {import('../public/pages/health/charts.ts').VitalSeries} */ (/** @type {unknown} */ (computeVitalSeries(zucker, { type: 'glucose', range: 'month', anchor: '2026-10-21' })))), /health\.vitals\.barKey/);
-  // Der Rand aus #1798 hielt nur die Namen lesbar, die jetzt fehlen.
-  const css = readFileSync(new URL('../public/styles/health.css', import.meta.url), 'utf8');
-  assert.doesNotMatch(css, /health-chart__series-label/, 'kein Halo fuer einen Namen, den es nicht mehr gibt');
 });
 
 test('R21: der Laborbefund zeigt kein "-" fuer eine fehlende Bewertung, die Aktivitaetsachse nennt Minuten', () => {
@@ -1452,5 +1322,357 @@ test('die Kacheln der Browser-Sonde haben die Bauart beider Kachelbauer und Rast
   });
   await withHealth({ route: '/health/vitals', answers }, ({ container }) => {
     assert.deepEqual(klassen(container.querySelector('.health-vitals__cards')), klassen(select(sonde, '#host-vitals > *')[0]), 'das Raster der Vitalwerte-Seite');
+  });
+});
+
+// ==========================================================================
+// Die gezeichnete Vitalwerte-Seite (Phase 4, Gesundheit PR 3): was vorher am
+// Quelltext von health/ und an health.css/panel.css/typography.css/tokens.css/
+// layout.css gelesen wurde, misst die Suite hier an der Seite, die das Harness
+// zeichnet, an den Dialogen, die sie oeffnet, und an der Kaskade
+// (test/css-cascade.js), die die Blaetter darauf anwendet.
+// ==========================================================================
+
+const { withHealth } = await import('./health-harness.js');
+const { parseHtml } = await import('./fake-dom.js');
+const { sheet, token, PHONE, DESKTOP, at, elementOf } = await import('./css-cascade.js');
+const healthCss = sheet('health.css');
+const panelCss = sheet('panel.css');
+
+// Die Uhr steht fest: Montag, 7. Dezember 2026, 11 Uhr in Berlin.
+const SEITE_JETZT = Date.parse('2026-12-07T10:00:00Z');
+const MESSUNGEN = [
+  { id: 21, user_id: 1, type: 'weight', value_num: 65.2, unit: 'kg', measured_at: '2026-12-01T07:00' },
+  { id: 22, user_id: 1, type: 'weight', value_num: 66, unit: 'kg', measured_at: '2026-12-05T07:00' },
+  { id: 23, user_id: 1, type: 'bp', value_num: 124, value_num2: 82, value_num3: 66, unit: 'mmHg', measured_at: '2026-12-02T07:00' },
+  { id: 24, user_id: 1, type: 'bp', value_num: 120, value_num2: 80, value_num3: 64, unit: 'mmHg', measured_at: '2026-12-05T07:00' },
+];
+/** Die Vitalwerte-Seite mit fester Uhr; `rows` statt der Messungen oben. */
+const UHR_AN = new WeakSet();
+/** Friert die Uhr des Tests ein, einmal je Test. */
+function uhr(t) {
+  if (UHR_AN.has(t)) return;
+  t.mock.timers.enable({ apis: ['Date'], now: SEITE_JETZT });
+  UHR_AN.add(t);
+}
+function vitalSeite(t, { rows = MESSUNGEN, ...opts }, fn) {
+  uhr(t);
+  // Der Vitals-Zustand ist ein Modul-Singleton: Zeitraum und Anker der Tests
+  // oben duerfen hier nicht nachwirken.
+  health.setViewStateForTest('vitals', { range: 'month', anchor: '2026-12-07', selectedType: 'bp', sheetType: null, moreExpanded: false });
+  return withHealth({ route: '/health/vitals', width: 1280, answers: { '/health/vitals': { data: rows } }, ...opts }, fn);
+}
+const klassenVon = (el) => (el?.getAttribute?.('class') ?? '').split(/\s+/).filter(Boolean);
+const zug = () => new Promise((r) => setTimeout(r, 0));
+
+/**
+ * Der Messwert-Dialog, gefahren wie im Browser: das Markup aus openModal() als
+ * Panel, `onSave(panel)` verdrahtet es, Werte und Ereignisse kommen von aussen.
+ * `__reportFieldError` setzt `aria-invalid` am Feld wie das Original
+ * (components/modal.js) und merkt sich, was gemeldet wurde.
+ */
+async function messDialog(t, row, fn) {
+  return vitalSeite(t, { writes: { patch: async () => ({ data: {} }), post: async () => ({ data: { id: 99 } }) } }, async ({ opened, writesAsked }) => {
+    health.openVitalModal(row ? { row } : {});
+    const opts = opened.at(-1);
+    const panel = parseHtml(`<div>${opts.content}</div>`).children[0];
+    const gemeldet = [];
+    const vorher = globalThis.__reportFieldError;
+    globalThis.__reportFieldError = (el, text) => { gemeldet.push([el?.getAttribute?.('id'), text]); el?.setAttribute?.('aria-invalid', 'true'); };
+    try {
+      opts.onSave(panel);
+      const feld = (/** @type {string} */ id) => panel.querySelector(`#${id}`);
+      const d = {
+        panel, opts, gemeldet, writesAsked,
+        hint: panel.querySelector('#vital-plausibility'),
+        setze: (/** @type {Record<string, string>} */ werte) => { for (const [id, v] of Object.entries(werte)) feld(id).value = v; },
+        feuere: (/** @type {string} */ id, /** @type {string} */ type) => feld(id).dispatchEvent({ type, bubbles: true }),
+        typ: (/** @type {string} */ type) => { feld('vital-type').value = type; feld('vital-type').dispatchEvent({ type: 'change', bubbles: true }); },
+        absenden: async () => { panel.querySelector('#vital-form').dispatchEvent({ type: 'submit', bubbles: true, preventDefault() {} }); await zug(); },
+      };
+      return await fn(d);
+    } finally {
+      if (vorher === undefined) delete globalThis.__reportFieldError; else globalThis.__reportFieldError = vorher;
+    }
+  });
+}
+
+test('M3: Erfassen und Bearbeiten aus dem gezeichneten Blatt fuehren zurueck ins Blatt', async (t) => {
+  await vitalSeite(t, { width: 390 }, async ({ container, opened }) => {
+    container.querySelector('.metric-card[data-type="weight"]').click();
+    await zug();
+    const blatt = opened.at(-1);
+    assert.equal(blatt.title, 'health.vitals.metric.weight', 'die Kachel oeffnet am Telefon das Blatt');
+    // Erfassen im Kopf des Blatts.
+    blatt.headerAction.onClick();
+    const neu = opened.at(-1);
+    assert.equal(neu.title, 'health.vitals.add', 'Erfassen oeffnet den Messwert-Dialog');
+    const vorher = opened.length;
+    neu.onClose();
+    await Promise.resolve();
+    assert.equal(opened.length, vorher + 1, 'nach dem Schliessen kommt das Blatt zurueck');
+    assert.equal(opened.at(-1).title, 'health.vitals.metric.weight');
+    // Bearbeiten an einer Zeile der Messliste.
+    const wieder = opened.at(-1);
+    const panel = parseHtml(`<div>${wieder.content}</div>`).children[0];
+    wieder.onSave(panel);
+    const zeile = panel.querySelector('[data-vital-edit="22"]');
+    assert.ok(zeile, 'Reichweite: die Messung steht mit Bearbeiten-Weg im Blatt');
+    zeile.click();
+    const bearbeiten = opened.at(-1);
+    assert.equal(bearbeiten.title, 'health.vitals.edit');
+    const davor = opened.length;
+    bearbeiten.onClose();
+    await Promise.resolve();
+    assert.equal(opened.length, davor + 1, 'auch nach dem Bearbeiten kommt das Blatt zurueck');
+    assert.equal(opened.at(-1).title, 'health.vitals.metric.weight');
+  });
+});
+
+test('M3 + R21: unter 640px entfallen Zeitraum und Detail; leere Messarten stehen auf jeder Breite in der Zeile', async (t) => {
+  for (const env of [PHONE, DESKTOP]) {
+    await vitalSeite(t, { width: env.viewport }, ({ container }) => {
+      const teil = (/** @type {string} */ sel) => container.querySelector(`.health-vitals > ${sel}`);
+      const mobil = env === PHONE;
+      for (const sel of ['.health-vitals__toolbar', '.health-vitals__detail']) {
+        assert.ok(teil(sel), `Reichweite: ${sel} ist gezeichnet`);
+        assert.equal(healthCss.value(teil(sel), 'display', { env }) === 'none', mobil, `${sel} @${env.viewport}: mobil weg, sonst da`);
+      }
+      // R21 (D6): keine leere Kachel mehr - die Zeile "Weitere Messwerte" steht auf jeder Breite.
+      assert.notEqual(healthCss.value(teil('.health-vitals__more'), 'display', { env }), 'none', `"Weitere Messwerte" @${env.viewport}`);
+    });
+  }
+  // Ohne jede Messung: kein Zeitraum, kein Detail - auf jeder Breite.
+  for (const env of [PHONE, DESKTOP]) {
+    await vitalSeite(t, { width: env.viewport, rows: [] }, ({ container }) => {
+      const wurzel = container.querySelector('.health-vitals');
+      assert.ok(klassenVon(wurzel).includes('health-vitals--empty'), 'die Wurzel meldet die leere Seite');
+      for (const sel of ['.health-vitals__toolbar', '.health-vitals__detail']) {
+        assert.equal(healthCss.value(wurzel.querySelector(`:scope > ${sel}`) ?? container.querySelector(sel), 'display', { env }), 'none', `leer ${sel} @${env.viewport}`);
+      }
+    });
+  }
+});
+
+test('R21 D6: die Vitalwerte-Seite zeigt keine leere Kachel mehr - auf keiner Breite', async (t) => {
+  for (const width of [390, 1280]) {
+    await vitalSeite(t, { width }, ({ container }) => {
+      const kacheln = container.querySelectorAll('#health-vitals-cards .metric-card');
+      assert.deepEqual(kacheln.map((k) => k.getAttribute('data-type')).sort(), ['bp', 'weight'], `${width}px: nur die gemessenen Messarten werden zur Kachel`);
+      assert.equal(container.querySelectorAll('.metric-card__value--empty').length, 0, `${width}px: kein leerer Wert`);
+      assert.equal(container.querySelectorAll('.health-vitals__empty').length, 0, `${width}px: mit Messung keine Leerzeile`);
+    });
+    await vitalSeite(t, { width, rows: [] }, async ({ container, opened }) => {
+      assert.equal(container.querySelectorAll('.metric-card').length, 0, `${width}px: ohne Messung keine Kachel`);
+      const leer = container.querySelectorAll('#health-vitals-cards .health-vitals__empty');
+      assert.equal(leer.length, 1, `${width}px: ohne jede Messung die eine ruhige Zeile`);
+      leer[0].querySelector('[data-action="vitals-add-first"]').click();
+      await zug();
+      assert.equal(opened.at(-1)?.title, 'health.vitals.add', 'ihre Aktion erfasst den ersten Wert');
+    });
+  }
+});
+
+test('R16: die Seite blaettert ueber die Bausteine, nicht ueber eigene Kalenderrechnung', async (t) => {
+  const { vitalPeriodText } = await import('../public/pages/health/views/vital-sheet.ts');
+  const { dateRangeText } = await import('../public/utils/date-format.js');
+  const { weekSummary, stepActivityAnchor } = await import('../public/utils/health-activity.js');
+  const heute = '2026-12-07';
+  for (const range of ['day', 'week', 'month', 'year']) {
+    await vitalSeite(t, {}, ({ container }) => {
+      const leiste = () => container.querySelector('.health-vitals__toolbar');
+      leiste().querySelector(`[data-range="${range}"]`).click();
+      const erwartet = (/** @type {string} */ anchor) => vitalPeriodText(/** @type {any} */ (computeVitalSeries(MESSUNGEN, { type: 'bp', range, anchor })));
+      let anker = heute;
+      for (const dir of [-1, -1, 1]) {
+        leiste().querySelector(`[data-step="${dir}"]`).click();
+        anker = vitalsModule.stepVitalAnchor(range, anker, dir);
+        assert.equal(leiste().querySelector('.health-vitals__period').textContent.trim(), erwartet(anker), `${range}, Schritt ${dir}: derselbe Zeitraum wie stepVitalAnchor()`);
+      }
+    });
+  }
+  uhr(t);
+  // Eine alte Einheit, damit der Bereich nicht der Leerzustand ist (der hat keinen Stepper).
+  const einheit = { id: 31, user_id: 1, type: 'run', performed_at: '2026-11-02T08:00', duration_min: 30 };
+  await withHealth({ route: '/health/activity', width: 1280, answers: { '/health/activities': { data: [einheit] } } }, ({ container }) => {
+    let anker = heute;
+    for (const dir of [-1, -1, 1]) {
+      container.querySelector(`.health-activity__stepper [data-step="${dir}"]`).click();
+      anker = stepActivityAnchor(anker, dir);
+      const woche = weekSummary([einheit], { anchor: anker, weekStartsOn: 1 });
+      assert.equal(container.querySelector('.health-activity__period').textContent.trim(), dateRangeText(woche.from, woche.to), `Aktivitaet, Schritt ${dir}: dieselbe Woche wie stepActivityAnchor()`);
+    }
+  });
+});
+
+/* KENNZAHLKARTEN MIT FESTER ANATOMIE (Critique R18) an der gezeichneten Seite:
+ * jeder Teil hat seine Zeile - eine fehlende Trendlinie zieht die Meta-Zeile
+ * nicht hoch -, Subgrid nur als Aufsatz, das Label in Satzschreibung, Wert und
+ * Einheit auf einer Grundlinie, die Trendlinie in Modulton mit Rueckfall. */
+test('R18: die gezeichnete Kennzahlkarte in der Kaskade', async (t) => {
+  await vitalSeite(t, {}, ({ container }) => {
+    const raster = container.querySelector('#health-vitals-cards');
+    assert.ok(klassenVon(raster).includes('metric-rows'), 'das Raster der Seite traegt die Anatomie');
+    const karte = raster.querySelector('.metric-card[data-type="weight"]');
+    const ohne = { env: { ...DESKTOP, supports: false } };
+    const mit = { env: { ...DESKTOP, supports: true } };
+    assert.equal(panelCss.value(karte, 'grid-template-rows', ohne), 'auto auto minmax(0px, auto) auto', 'Rueckfall: vier feste Zeilen');
+    for (const [teil, zeile] of [['head', '1'], ['body', '2'], ['spark', '3'], ['meta', '4']]) {
+      const el = karte.querySelector(`:scope > .metric-card__${teil}`);
+      assert.ok(el, `Reichweite: .metric-card__${teil} ist gezeichnet`);
+      assert.equal(panelCss.value(el, 'grid-row-start', ohne), zeile, `.metric-card__${teil} steht in Zeile ${zeile}`);
+    }
+    // Subgrid: die Karten EINER Rasterzeile teilen sich die vier Zeilenhoehen.
+    assert.equal(panelCss.value(karte, 'grid-template-rows', mit), 'subgrid');
+    assert.equal(panelCss.value(karte, 'grid-row-start', mit), 'span 4');
+    // Beide Vitalraster melden sich als Reihe (Kompaktstufe des Werts).
+    assert.equal(healthCss.value(raster, 'container-name', { env: DESKTOP }), 'metric-grid', 'ohne die Reihe stuende "116/74 mmHg" auf dem Telefon in 28px und braeche um');
+    assert.equal(healthCss.value(raster, 'container-type', { env: DESKTOP }), 'inline-size');
+    // Das Label: Satzschreibung, nicht im Versal-Block.
+    const label = karte.querySelector('.metric-card__label');
+    assert.equal(panelCss.value(label, 'letter-spacing', { env: DESKTOP }), token('--tracking-normal'));
+    for (const blatt of [panelCss, sheet('typography.css')]) assert.ok(!/uppercase/.test(blatt.value(label, 'text-transform', { env: DESKTOP }) ?? ''), 'das Kennzahl-Label steht nicht im Versal-Block');
+    assert.equal(panelCss.value(karte.querySelector('.metric-card__body'), 'align-items', { env: DESKTOP }), 'baseline', 'Wert und Einheit: eine Grundlinie');
+    // Die Trendlinie: Modulton, ohne ihn der Rueckfall; die Wurzel fuellt nicht
+    // (R24 S15: ohne Angabe ist `fill` schwarz - #000 auf #37332E im Dark).
+    const spark = karte.querySelector('.metric-card__spark');
+    assert.equal(panelCss.value(spark, 'color', { env: DESKTOP }), token('--color-text-secondary'), 'ohne Modulton der Rueckfall');
+    const getoent = elementOf(`<div style="--module-accent: #123456">${karte.outerHTML}</div>`, '.metric-card__spark');
+    assert.equal(panelCss.value(getoent, 'color', { env: DESKTOP }), '#123456', 'die Linie nimmt den Modulton');
+    assert.equal(panelCss.value(spark, 'fill', { env: DESKTOP }), 'none', 'das SVG traegt fill: none, die Tinte ist currentColor');
+    assert.equal(panelCss.value(spark.querySelector('.metric-card__spark-to'), 'stop-opacity', { env: DESKTOP }), '0');
+    assert.equal(panelCss.value(spark.querySelector('.metric-card__spark-end'), 'stroke', { env: DESKTOP }), token('--color-text-primary'));
+    // Zeiten, Daten und Betraege unter dem Wert stehen tabellarisch.
+    for (const teil of ['meta', 'trend', 'unit']) {
+      const el = karte.querySelector(`.metric-card__${teil}`);
+      assert.ok(el, `Reichweite: .metric-card__${teil}`);
+      assert.equal(panelCss.value(el, 'font-variant-numeric', { env: DESKTOP }), 'tabular-nums', `.metric-card__${teil}`);
+    }
+  });
+  // Die Notiz steht nur an einer Karte ohne Wert im Zeitraum.
+  await imBlatt(() => {
+    const leer = computeVitalSeries([], { type: 'weight', range: 'month', anchor: '2026-09-27' });
+    const notiz = elementOf(`<div class="metric-rows">${health.cardMarkup(/** @type {any} */ (vitalMetric('weight')), /** @type {any} */ (leer))}</div>`, '.metric-card__note');
+    assert.equal(panelCss.value(notiz, 'font-variant-numeric', { env: DESKTOP }), 'tabular-nums', '.metric-card__note');
+    assert.equal(panelCss.value(notiz, 'grid-row-start', { env: { ...DESKTOP, supports: false } }), '4', 'die Notiz nimmt die Meta-Zeile');
+  });
+  // Das Raster der Uebersicht ebenso.
+  await inUebersicht(() => {
+    const raster = elementOf(health.overviewVitalsMarkup(), '.health-overview__vitals-grid');
+    assert.ok(klassenVon(raster).includes('metric-rows'));
+    assert.equal(healthCss.value(raster, 'container-name', { env: DESKTOP }), 'metric-grid');
+    assert.equal(healthCss.value(raster, 'container-type', { env: DESKTOP }), 'inline-size');
+  }, R21_ROWS);
+  // Grafikkontrast 3:1 der Linie gegen Karte und Well, beide Themes - mit dem
+  // Gesundheitston, den tokens.css wirklich ausliefert.
+  const { contrastRatio } = await import('../public/utils/contrast.js');
+  const tokensCss = sheet('tokens.css');
+  const wurzel = elementOf('<html><body></body></html>', 'html');
+  const ton = (/** @type {string} */ schema) => tokensCss.value(wurzel, '--_family-health', { env: { ...DESKTOP, media: { ...DESKTOP.media, 'prefers-color-scheme': schema } } });
+  for (const [name, schema, surface] of [['hell/Karte', 'light', '#FFFFFF'], ['hell/Well', 'light', '#EDEAE3'], ['dunkel/Karte', 'dark', '#2B2825'], ['dunkel/Well', 'dark', '#37332E']]) {
+    const ink = ton(schema);
+    assert.match(ink ?? '', /^#[0-9A-Fa-f]{6}$/, `${name}: der Ton ist gesetzt`);
+    assert.ok(contrastRatio(ink, surface) >= 3, `${name}: ${ink} auf ${surface} = ${contrastRatio(ink, surface)}`);
+  }
+  assert.notEqual(ton('light'), ton('dark'), 'das Dunkel hat seinen eigenen Ton');
+});
+
+// Critique 2026-10-16: (1) „Gemessen am" stand im Messwert-Dialog als nackter
+// Text in der Zeile - Datum und Uhrzeit sehen wie ein Feld aus. (3) Naehrwerte
+// ohne Tagesziel: ein zentrierter Leerhinweis ueber einer linksbuendigen
+// Erklaerung - jetzt beide Saetze in einer Flucht.
+test('Critique 2026-10-16: Datumsfeld und Naehrwerte ohne Tagesziel', async (t) => {
+  await messDialog(t, null, ({ panel }) => {
+    const picker = panel.querySelector('yuvomi-datepicker#vital-measured-at');
+    assert.ok(picker?.parentElement && klassenVon(picker.parentElement).includes('form-row__control'), 'das Datumsfeld steht in der Formularzeile');
+    // Das Eingabefeld legt der Baustein beim Verbinden an (components/datepicker): hier von Hand.
+    picker.insertAdjacentHTML('beforeend', '<input class="ydp__input">');
+    const feld = picker.querySelector('.ydp__input');
+    const layout = sheet('layout.css');
+    for (const prop of ['border-top-color', 'background-color']) {
+      assert.notEqual(layout.value(feld, prop, { env: DESKTOP }), 'transparent', `das Datumsfeld behaelt ${prop}`);
+    }
+  });
+  uhr(t);
+  await withHealth({ route: '/health/nutrition', width: 1280, answers: { '/health/nutrition/entries': { data: [{ id: 1, user_id: 1, eaten_at: '2026-12-07T08:00', name: 'Apfel', kcal: 52 }] } } }, ({ container }) => {
+    const ohne = container.querySelectorAll('.health-nutrition-today__none');
+    assert.equal(ohne.length, 1, 'ohne Tagesziel der eine Block in der Flucht');
+    assert.deepEqual(ohne[0].children.map((c) => klassenVon(c)[0]), ['health-nutrition-today__none-title', 'form-hint'], 'Titel und Erklaerung untereinander');
+    assert.equal(ohne[0].children[0].textContent.trim(), 'health.nutrition.targetNone');
+    assert.ok(!container.querySelectorAll('.empty-hint').some((h) => h.textContent.includes('health.nutrition.targetNone')), 'kein zentrierter Leerhinweis mehr');
+  });
+});
+
+// #2375 am Dialog: eine Altzeile ausserhalb der Grenzen nimmt weiter eine Notiz
+// an, wie am Server - gehalten wird nur, wenn sich die Messung aendert.
+test('#2375 am Dialog: eine Altzeile haelt nur an, wenn sich die Messung aendert', async (t) => {
+  const alt = { id: 5, user_id: 1, type: 'weight', value_num: 9000000, unit: 'g', measured_at: '2026-12-01T07:00', note: null, visibility: 'private' };
+  await messDialog(t, alt, async (d) => {
+    d.setze({ 'vital-note': 'Bestand' });
+    await d.absenden();
+    assert.deepEqual(d.gemeldet, [], 'eine Notiz an der Altzeile meldet nichts');
+    assert.deepEqual(d.writesAsked().map((w) => w.split(' ')[0]), ['PATCH'], 'und speichert');
+  });
+  await messDialog(t, alt, async (d) => {
+    d.setze({ 'vital-value': '9000001' });
+    await d.absenden();
+    assert.deepEqual(d.gemeldet, [['vital-value', 'health.errorVitalImpossible']], 'eine geaenderte Messung wird geprueft');
+    assert.deepEqual(d.writesAsked(), [], 'und nicht gesendet');
+  });
+});
+
+// Critique R19 + Re-Kritik 2026-10-17 + R19 Nachlese: Unmoegliches haelt das
+// Formular an (am Feld), Ungewoehnliches steht als Hinweis darunter. Der
+// Hinweis kommt beim Abschluss des Feldes (change), beim Tippen (input) geht er
+// nur; steht ein harter Fehler am Feld, schweigt er dazu.
+test('der Vitalwerte-Dialog haelt Unmoegliches an und zeigt Ungewoehnliches als Hinweis', async (t) => {
+  await messDialog(t, null, async (d) => {
+    assert.ok(d.hint, 'Reichweite: der Hinweis ist gezeichnet');
+    assert.equal(d.hint.getAttribute('role'), 'status', 'eine Status-Region');
+    assert.ok(klassenVon(d.hint).includes('form-hint--warning'));
+    assert.equal(parseHtml(d.opts.content).querySelector('#vital-plausibility')?.hidden, true, 'er steht verborgen im Markup, bevor der Dialog verdrahtet ist');
+    assert.equal(d.hint.hidden, true, 'und bleibt es nach dem Verdrahten');
+    d.typ('weight');
+    d.setze({ 'vital-value': '650' });
+    d.feuere('vital-value', 'input');
+    assert.equal(d.hint.hidden, true, 'beim Tippen kommt kein Hinweis');
+    d.feuere('vital-value', 'change');
+    assert.equal(d.hint.hidden, false, 'beim Abschluss des Feldes kommt er');
+    assert.equal(d.hint.textContent, 'health.vitals.unusualHigh', '650 kg fragt nach');
+    d.setze({ 'vital-value': '65' });
+    d.feuere('vital-value', 'input');
+    assert.equal(d.hint.hidden, true, 'stimmt der Wert, geht er schon beim Tippen');
+    d.setze({ 'vital-value': '6500' });
+    d.feuere('vital-value', 'change');
+    await d.absenden();
+    assert.deepEqual(d.gemeldet, [['vital-value', 'health.errorVitalImpossible']], 'Unmoegliches haelt am Feld an');
+    assert.deepEqual(d.writesAsked(), [], 'und geht nicht zum Server');
+    assert.equal(d.hint.hidden, true, 'traegt das Feld den Fehler, schweigt der Hinweis zu Hartem');
+  });
+  await messDialog(t, null, async (d) => {
+    d.typ('bp');
+    d.setze({ 'vital-sys': '80', 'vital-dia': '120' });
+    d.feuere('vital-dia', 'change');
+    assert.equal(d.hint.hidden, false, 'ohne Feldfehler sagt der Hinweis auch Hartes');
+    assert.equal(d.hint.textContent, 'health.errorVitalBpOrder');
+    await d.absenden();
+    assert.deepEqual(d.gemeldet, [['vital-dia', 'health.errorVitalBpOrder']]);
+    assert.equal(d.hint.hidden, true, 'nach dem Melden am Feld zieht der Hinweis nach und schweigt');
+    // Ungewoehnliches sagt er weiter, auch neben einem markierten Feld.
+    d.setze({ 'vital-sys': '250', 'vital-dia': '80' });
+    d.feuere('vital-dia', 'change');
+    assert.equal(d.hint.hidden, false, 'ein ungewoehnlicher Wert bleibt sichtbar');
+    assert.equal(d.hint.textContent, 'health.vitals.unusualHigh');
+  });
+});
+
+test('R21 D6: der Satz steht ueber den Karten', async (t) => {
+  uhr(t);
+  await withHealth({ route: '/health', width: 1280, answers: { '/health/vitals': { data: MESSUNGEN } } }, ({ container }) => {
+    const folge = [container, ...container.descendants()];
+    const satz = folge.findIndex((n) => klassenVon(n).includes('health-brief'));
+    const karten = folge.findIndex((n) => klassenVon(n).includes('health-overview__vitals-grid'));
+    assert.ok(satz > 0 && karten > 0, `Reichweite: Satz (${satz}) und Karten (${karten}) sind gezeichnet`);
+    assert.ok(satz < karten, 'der Satz steht ueber den Karten');
   });
 });
