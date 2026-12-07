@@ -58,7 +58,7 @@ function daysField({ id, label, min, max, value = '', placeholder = null, descri
         attrs: { type: 'number', inputmode: 'numeric', min, max, step: 1, 'aria-describedby': describedBy },
       }],
       unit: t('health.cycle.settings.daysUnit'),
-    } as unknown as Parameters<typeof formCompositeHtml>[0]),
+    }),
   });
 }
 

@@ -23,12 +23,12 @@ export async function loadHealthPrefs() {
 }
 
 /** Was das Formular dieses Bereichs vorauswaehlt. */
-export function defaultVisibility(scopeKey) {
+export function defaultVisibility(scopeKey: string) {
   return healthState.visibilityDefaults[scopeKey] === 'family' ? 'family' : 'private';
 }
 
 /** Scope-Schluessel einer Vitalmetrik - dieselbe Schreibweise wie im Server. */
-export function vitalScopeKey(type) {
+export function vitalScopeKey(type: string) {
   return `vital:${String(type || '')}`;
 }
 
@@ -100,7 +100,7 @@ export function readOnly() {
  * `resolveOwner()` am Server) - was eine fremde Zeile preisgibt, entscheidet
  * weiterhin allein der Server.
  */
-export function canEditFor(personId, meId) {
+export function canEditFor(personId: number | null, meId: number | null) {
   if (readOnly()) return false;
   if (personId == null) return false;
   return personId === meId || healthState.careFor.includes(personId);
@@ -170,13 +170,13 @@ export const WRITE_HOOKS = [
  * und Statistik zeigt. Ein zweiter, grober Riegel darueber wuerde genau die
  * lesenden Knoepfe dort erschlagen.
  */
-export function readOnlyLatch(event) {
+export function readOnlyLatch(event: Event) {
   if (!readOnly()) return;
-  const target = event.target;
+  const target = event.target as HTMLElement;
   if (typeof target?.closest !== 'function') return;
   if (target.closest('[data-fasting-root]')) return;
-  const named = target.closest('[data-action]');
-  if (named && !READ_SAFE_ACTIONS.has(named.dataset.action)) {
+  const named = target.closest<HTMLElement>('[data-action]');
+  if (named && !READ_SAFE_ACTIONS.has(named.dataset.action as string)) {
     event.preventDefault();
     event.stopPropagation();
     return;
@@ -191,6 +191,6 @@ export function readOnlyLatch(event) {
  * Eigentümer-Feld für einen POST: nur gesetzt, wenn für eine andere Person
  * eingetragen wird. Ohne das Feld verhält sich die API wie bisher.
  */
-export function ownerField(personId, meId) {
+export function ownerField(personId: number | null, meId: number | null) {
   return personId != null && personId !== meId ? { user_id: personId } : {};
 }

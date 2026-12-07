@@ -99,6 +99,8 @@ export function findPageFab(id) {
  * Kontext-FAB aktualisieren: Aktion, Label und Sichtbarkeit je aktivem Tab.
  * `hidden: true` blendet den FAB auf Tabs ohne Erstellen-Aktion aus und entfernt
  * die Aktion, sodass auch der `n`-Shortcut (klickt `.page-fab`) dort ins Leere läuft.
+ * @param {ReturnType<typeof createPageFab> | null} fab
+ * @param {{ label?: string, onClick?: (() => unknown) | null, hidden?: boolean, dockLabel?: string }} [options]
  */
 export function setPageFabAction(fab, { label = '', onClick = null, hidden = false, dockLabel = '' } = {}) {
   if (!fab) return;

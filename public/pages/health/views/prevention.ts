@@ -132,7 +132,7 @@ export function renderPreventionShell() {
       // Inhalt. Bis R22 ohne Aktion (D5, 2026-10-16), als einziger Bereich
       // neben Naehrwerten mit Glyphe; jetzt sprechen alle leeren Bereiche so.
       : areaEmptyHtml('/health/prevention', {
-        action: (own && !readOnly() ? { id: 'prevention-add-first', label: t('health.prevention.add') } : null) as unknown as null,
+        action: own && !readOnly() ? { id: 'prevention-add-first', label: t('health.prevention.add') } : null,
       })}
   `);
   if (window.lucide) window.lucide.createIcons({ el: prevention.root });

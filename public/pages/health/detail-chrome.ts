@@ -15,7 +15,7 @@ import { isPhone } from './charts.ts';
  */
 export function isSplitNow() {
   const detail = healthState._container?.querySelector('.health-split > .split-view__detail');
-  return Boolean(detail?.isConnected) && getComputedStyle(detail).display !== 'none';
+  return Boolean(detail?.isConnected) && getComputedStyle(detail!).display !== 'none';
 }
 /**
  * So lange haelt die Region hoechstens ihre Marke. Solange sie wartet, steht
@@ -43,7 +43,7 @@ export function syncPriorityRegion() {
   const overviewActive = (healthState._activeArea ?? HEALTH_OVERVIEW_ID) === HEALTH_OVERVIEW_ID;
   if (filled || !overviewActive || !isPhone()) healthState._priorityPending = false;
   region.toggleAttribute('data-health-priority-pending', healthState._priorityPending);
-  const skeleton = region.querySelector('[data-health-priority-skeleton]');
+  const skeleton = region.querySelector<HTMLElement>('[data-health-priority-skeleton]');
   if (skeleton && healthState._priorityPending && healthState._priorityHeight > 0) skeleton.style.minBlockSize = `${healthState._priorityHeight}px`;
   if (filled && typeof requestAnimationFrame === 'function') {
     requestAnimationFrame(() => {
@@ -60,7 +60,7 @@ export function syncHoists() {
   const split = isSplitNow();
   const overviewActive = (healthState._activeArea ?? HEALTH_OVERVIEW_ID) === HEALTH_OVERVIEW_ID;
   const route = healthAreaRoute(healthState._activeArea ?? HEALTH_OVERVIEW_ID);
-  const panel = [...healthState._panelsHost.querySelectorAll('[data-health-panel]')].find((p) => p.dataset.healthPanel === route) ?? null;
+  const panel = [...healthState._panelsHost.querySelectorAll<HTMLElement>('[data-health-panel]')].find((p) => p.dataset.healthPanel === route) ?? null;
   applyHoistPlan(hoistPlan({ split, overview: overviewActive, phone: isPhone() }), {
     panel,
     slots: {
@@ -85,6 +85,6 @@ export function watchHoists() {
 }
 
 /** Welche Panels es gibt, hängt an den Voreinstellungen (Zyklus, Fasten). */
-export function isAvailableArea(id) {
+export function isAvailableArea(id: string) {
   return HEALTH_AREAS({ cycleEnabled: healthState.cycleEnabled, fastingEnabled: healthState.fastingEnabled }).some((a) => a.id === id);
 }

@@ -99,7 +99,7 @@ export const CHANNEL_COLORS = ['var(--module-health)', 'var(--color-info)', 'var
 // eigen und je falscher beantwortet (Achse ausserhalb des SVG, verzerrende
 // Skalierung). Was hier bleibt, ist das VOKABULAR: wie ein Achsenwert dieses
 // Moduls aussieht, weiss nur dieses Modul.
-export const chartGridFor = (min: number, max: number, metric: VitalMetric | undefined, geo: ChartGeo | undefined, steps: number, unit = '') => chartGridMarkup(min, max, (val, wholeTicks) => axisTickText(metric, val, wholeTicks), geo as typeof CHART, steps, { unit });
+export const chartGridFor = (min: number, max: number, metric: VitalMetric | undefined, geo: ChartGeo | undefined, steps: number, unit = '') => chartGridMarkup(min, max, (val, wholeTicks) => axisTickText(metric, val, wholeTicks), geo, steps, { unit });
 
 // Achsen-Tick. Eine Dauer darf hier nicht dezimal stehen: „8,4" neben einer
 // Verlaufszeile mit „8 Std. 24 Min." wäre dieselbe Größe in zwei Zahlensystemen.
@@ -119,7 +119,7 @@ function axisTickText(metric: VitalMetric | undefined, value: number, wholeTicks
 
 // Die Auswahl der drei Marken und ihre Ausrichtung stehen in `utils/chart.js`;
 // hier steht nur, dass die Beschriftung dieses Moduls ein DATUM ist.
-export const chartXLabels = (dates: string[], geo?: ChartGeo) => chartXLabelsMarkup(dates.map((d) => dateText(d)), geo as typeof CHART);
+export const chartXLabels = (dates: string[], geo?: ChartGeo) => chartXLabelsMarkup(dates.map((d) => dateText(d)), geo);
 /**
  * Wie ein Punkt der Vitalwerte-Serie heisst: ein Tag als Datum, ein Monat als
  * Monat. Die Jahresansicht fuehrt zwoelf MONATS-Buckets, deren `date` der

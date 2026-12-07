@@ -15,6 +15,7 @@ import { HEALTH_AREAS, HEALTH_OVERVIEW_ID } from '/utils/health-tabs.js';
 import { formatFastingDuration } from '/utils/health-fasting.js';
 import { healthPersonIsOther } from '/utils/health-person.js';
 import { healthState } from './state.ts';
+import type { ActivityRow, CycleDayLogRow, CyclePeriodRow, CycleSettingsRow, LabReportRow, MedicationRow, PreventionRecordRow, VitalRow } from './types.ts';
 import { fmtNum, vitalUnitText, vitalValueText } from './format.ts';
 import { CYCLE_PHASE_LABEL_KEYS } from './views/cycle-model.ts';
 import { overview } from './views/overview-model.ts';
@@ -31,9 +32,20 @@ import { isAvailableArea } from './detail-chrome.ts';
 // ohne Status und die Navigation voll bedienbar. Ein Programmfehler (kein
 // HTTP-Status) wird trotzdem gemeldet, statt im catch zu verschwinden.
 
+/** The prediction fields the status line reads; predictCycle()'s JSDoc types the whole result as Object. */
+interface CyclePrediction {
+  isPregnant: boolean;
+  hasData: boolean;
+  phase: string;
+  cycleDay: number;
+}
+
+/** A row of the due list: days_left is set there (services/prevention-due.js). */
+type DueRecord = PreventionRecordRow & { days_left: number };
+
 /** Letzte Messung ueber alle Arten: Name, Wert, Einheit. */
-function vitalsStatusText(rows) {
-  const latest = (rows || []).reduce((best, row) => (!best || String(row.measured_at) > String(best.measured_at) ? row : best), null);
+function vitalsStatusText(rows: VitalRow[]) {
+  const latest = (rows || []).reduce((best: VitalRow | null, row: VitalRow) => (!best || String(row.measured_at) > String(best.measured_at) ? row : best), null);
   const metric = latest ? vitalMetric(latest.type) : null;
   if (!metric) return '';
   const unit = vitalUnitText(metric, latest);
@@ -41,13 +53,13 @@ function vitalsStatusText(rows) {
 }
 
 /** Die aktiven Medikamente beim Namen - was man sucht, wenn man hineingeht. */
-function medsStatusText(list) {
+function medsStatusText(list: MedicationRow[]) {
   return (list || []).filter((m) => m.active).map((m) => m.name).filter(Boolean).join(', ');
 }
 
 /** Zyklustag und Phase - dieselbe Vorhersage wie Ring und Uebersicht. */
-function cycleStatusText(periods, settings, logs) {
-  const prediction = predictCycle(periods || [], settings || {}, todayKey(), logs || []);
+function cycleStatusText(periods: CyclePeriodRow[], settings: Partial<CycleSettingsRow> | null | undefined, logs: CycleDayLogRow[]) {
+  const prediction = predictCycle(periods || [], settings || {}, todayKey(), logs || []) as CyclePrediction;
   if (prediction.isPregnant) return t('health.cycle.pregnancy.title');
   if (!prediction.hasData) return '';
   const phase = t(CYCLE_PHASE_LABEL_KEYS[prediction.phase] || CYCLE_PHASE_LABEL_KEYS[PHASE.FOLLICULAR]);
@@ -77,7 +89,7 @@ const AREA_STATUS = {
     return medsStatusText((await api.get('/health/medications')).data);
   },
   async prevention() {
-    const due = ((await api.get('/health/prevention/due')).data || []).slice().sort((a, b) => a.days_left - b.days_left);
+    const due = ((await api.get('/health/prevention/due')).data || []).slice().sort((a: DueRecord, b: DueRecord) => a.days_left - b.days_left);
     const item = due[0];
     if (!item) return '';
     const when = item.days_left < 0
@@ -89,7 +101,7 @@ const AREA_STATUS = {
   },
   async labs() {
     const reports = (await api.get('/health/labs')).data || [];
-    const latest = reports.reduce((best, r) => (!best || String(r.report_date) > String(best.report_date) ? r : best), null);
+    const latest = reports.reduce((best: LabReportRow | null, r: LabReportRow) => (!best || String(r.report_date) > String(best.report_date) ? r : best), null);
     if (!latest) return '';
     const sum = summarizeReport(latest);
     const date = dateText(latest.report_date);
@@ -97,7 +109,7 @@ const AREA_STATUS = {
   },
   async activity() {
     const rows = (await api.get('/health/activities')).data || [];
-    const latest = rows.reduce((best, r) => (!best || String(r.performed_at) > String(best.performed_at) ? r : best), null);
+    const latest = rows.reduce((best: ActivityRow | null, r: ActivityRow) => (!best || String(r.performed_at) > String(best.performed_at) ? r : best), null);
     if (!latest) return '';
     const preset = activityType(latest.type);
     return `${preset ? t(preset.labelKey) : latest.type} · ${dateText(latest.performed_at)}`;
@@ -133,13 +145,13 @@ export function maybeRevealAreaStatuses() {
   revealAreaStatuses();
 }
 
-function setAreaStatus(id, text) {
+function setAreaStatus(id: string, text: string) {
   const el = healthState._container?.querySelector(`[data-health-area-status="${CSS.escape(id)}"]`);
   if (el && el.textContent !== text) el.textContent = text;
 }
 
-export async function refreshAreaStatus(id) {
-  const load = AREA_STATUS[id];
+export async function refreshAreaStatus(id: string) {
+  const load = AREA_STATUS[id as keyof typeof AREA_STATUS];
   if (!load || !isAvailableArea(id)) return;
   if (healthPersonIsOther(healthState.healthUser?.id)) { setAreaStatus(id, ''); return; }
   const gen = healthState._statusGen;
@@ -147,7 +159,7 @@ export async function refreshAreaStatus(id) {
   try {
     text = await load();
   } catch (err) {
-    if (!Number.isInteger(err?.status)) console.error(`[Health] area status ${id}:`, err);
+    if (!Number.isInteger((err as { status?: unknown })?.status)) console.error(`[Health] area status ${id}:`, err);
     return;
   }
   if (gen !== healthState._statusGen) return;

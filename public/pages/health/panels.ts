@@ -76,14 +76,17 @@ export const PANELS = () => [
   },
 ];
 
-export function normalizeHealthPath(path) {
+/** One panel definition of PANELS(). */
+type HealthPanel = ReturnType<typeof PANELS>[number];
+
+export function normalizeHealthPath(path: string) {
   // Zyklus deaktiviert → Deep-Link auf die Übersicht umleiten (kein leeres Panel).
   if (path === '/health/cycle' && !healthState.cycleEnabled) return '/health';
   if (path === '/health/fasting' && !healthState.fastingEnabled) return '/health';
   return HEALTH_ROUTES.includes(path) ? path : '/health';
 }
 
-export function panelMarkup(panel, activeRoute) {
+export function panelMarkup(panel: HealthPanel, activeRoute: string) {
   const hidden = panel.route === activeRoute ? '' : 'hidden';
   // Vitalwerte-Panel bekommt einen leeren Mount-Punkt (data-vitals-root), der von
   // mountVitals() befüllt wird; alle übrigen Panels bleiben Empty-State-Gerüste.

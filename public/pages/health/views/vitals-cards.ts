@@ -93,7 +93,7 @@ export function renderCards() {
 function vitalsEmptyRowMarkup() {
   const canAdd = canEditFor(vitals.personId, vitals.meId) && !readOnly();
   return areaEmptyHtml('/health/vitals', {
-    action: (canAdd ? { id: 'vitals-add-first', label: t('health.vitals.add') } : null) as unknown as null,
+    action: canAdd ? { id: 'vitals-add-first', label: t('health.vitals.add') } : null,
     className: 'health-vitals__empty',
   });
 }

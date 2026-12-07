@@ -84,6 +84,10 @@ export function fastingPreferencesHtml(settings = {}) {
   </div>`;
 }
 
+/**
+ * @param {() => unknown} [onSaved]
+ * @param {(() => unknown) | null} [active]
+ */
 export function wireFastingPreferences(root, initial, onSaved = () => {}, active = null) {
   let settings = { ...initial };
   let pending = false;

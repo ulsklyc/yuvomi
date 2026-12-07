@@ -18,6 +18,7 @@ import { HEALTH_OVERVIEW_ID, healthAddress, healthAreaId, healthAreaRoute, legac
 import { mountMasterDetail, splitViewDetailHtml } from '/utils/master-detail.js';
 import { HEALTH_PERSON_EVENT } from '/utils/health-person.js';
 import { healthState, healthHooks } from './state.ts';
+import type { HealthUser } from './types.ts';
 import { PANELS, normalizeHealthPath, panelMarkup } from './panels.ts';
 import { isPhone } from './charts.ts';
 import { cycle } from './views/cycle-model.ts';
@@ -67,7 +68,7 @@ healthHooks.renderOverviewShell = renderOverviewShell;
 
 export { __test } from './test-hooks.ts';
 
-export async function render(container, ctx = {}) {
+export async function render(container: HTMLElement, ctx: { user?: HealthUser | null; signal?: AbortSignal } = {}) {
   healthState._container = container;
   healthState.md = null;
   healthState._panelsHost = null;
@@ -166,21 +167,21 @@ export async function render(container, ctx = {}) {
     </div>
   `);
 
-  const page = container.querySelector('.health-page');
+  const page = container.querySelector('.health-page')!;
   const panelsHtml = panels.map((panel) => panelMarkup(panel, activeRoute)).join('');
   healthState._panelsHost = document.createElement('div');
   healthState._panelsHost.className = 'health-panels';
   healthState._panelsHost.insertAdjacentHTML('beforeend', panelsHtml);
-  container.querySelector('[data-health-stage]').appendChild(healthState._panelsHost);
+  container.querySelector('[data-health-stage]')!.appendChild(healthState._panelsHost);
   healthState._detailHead = detailHeadEl();
   // Die Menue-Verdrahtung haengt DELEGIERT an einer Wurzel (popover-menu.js):
   // eine umgezogene Pille braucht sie an ihrem neuen Ort (health-hoist.js).
   for (const slot of [
-    container.querySelector('[data-health-person-slot]'),
-    container.querySelector('[data-health-priority]'),
-  ]) installPopoverMenus(slot);
-  container.querySelector('#health-tools')?.addEventListener('click', (event) => {
-    if (event.target.closest('[data-action="health-export"]')) openHealthExport();
+    container.querySelector<HTMLElement>('[data-health-person-slot]'),
+    container.querySelector<HTMLElement>('[data-health-priority]'),
+  ]) installPopoverMenus(slot!);
+  container.querySelector<HTMLElement>('#health-tools')?.addEventListener('click', (event: MouseEvent) => {
+    if ((event.target as HTMLElement).closest('[data-action="health-export"]')) openHealthExport();
   });
   watchHoists();
   watchPhoneQuery();
@@ -224,7 +225,7 @@ export async function render(container, ctx = {}) {
     if (healthState._statusesRequested) refreshAllAreaStatuses();
   }, { signal });
   healthState.md = mountMasterDetail({
-    root: container.querySelector('.health-split'),
+    root: container.querySelector('.health-split') as HTMLElement,
     signal,
     address: healthAddress,
     // `/health` wählt die Übersicht - eine Adresse ohne Auswahl gibt es hier
@@ -267,7 +268,7 @@ export async function render(container, ctx = {}) {
 // bereits gerendert ist: Links in der Übersicht, „‹ Gesundheit", Kurzbefehle).
 // Die Auswahl läuft über den Baustein, damit Markierung und Adresse eins
 // bleiben. Rückgabe false erzwingt volles Rendern.
-export async function update({ path, user } = {}) {
+export async function update({ path, user }: { path?: string; user?: HealthUser | null } = {}) {
   if (!healthState._container?.isConnected || !healthState.md) return false;
   if (user?.id) healthState.healthUser = user;
   if (user?.id) { vitals.meId = user.id; meds.meId = user.id; labs.meId = user.id; activity.meId = user.id; cycle.meId = user.id; overview.meId = user.id; prevention.meId = user.id; nutrition.meId = user.id; }

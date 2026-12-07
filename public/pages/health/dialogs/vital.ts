@@ -46,16 +46,6 @@ type VitalPlausibilityValues = {
   value_num3: number | null;
 };
 
-/** Ein Teilfeld von `formCompositeHtml` (utils/form-row.js). Der Puls steht
- *  ohne `label` darin - den Namen traegt das Zeilenetikett (`labelFor`). */
-type CompositePulsePart = {
-  id: string;
-  label: string;
-  suffix: string;
-  value: string | number | null;
-  attrs: Record<string, string | number | boolean | null>;
-};
-
 // --------------------------------------------------------
 // Erfassungs-Modal
 // --------------------------------------------------------
@@ -151,7 +141,7 @@ export function valueFieldsMarkup(type: string, row: VitalRow | null = null) {
         parts: [
           { id: 'vital-pulse', suffix: PULSE_UNIT,
             value: has(row?.value_num3) ? row!.value_num3 : null,
-            attrs: { type: 'number', inputmode: 'numeric', step: '1', min: '0' } } as unknown as CompositePulsePart,
+            attrs: { type: 'number', inputmode: 'numeric', step: '1', min: '0' } },
         ],
       }),
     });

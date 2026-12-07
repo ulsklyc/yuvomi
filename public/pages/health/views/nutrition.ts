@@ -123,7 +123,7 @@ export function renderNutritionShell() {
       <ul class="health-nutrition-row-list">${entries.map((row) => nutritionRowMarkup(row as NutritionEntryFields, own)).join('')}</ul>`
       // DER LEERZUSTAND DER BEREICHE (R22, D12) mit der Anlege-Aktion.
       : areaEmptyHtml('/health/nutrition', {
-        action: (own && !readOnly() ? { id: 'nutrition-add-first', label: t('health.nutrition.add') } : null) as unknown as null,
+        action: own && !readOnly() ? { id: 'nutrition-add-first', label: t('health.nutrition.add') } : null,
       })}
   `);
   if (window.lucide) window.lucide.createIcons({ el: nutrition.root });

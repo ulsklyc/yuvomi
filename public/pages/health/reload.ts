@@ -22,7 +22,7 @@ import { loadCareGrants } from './access.ts';
  * @param {string} fallbackKey - der allgemeine Satz der Stelle
  * @param {() => Promise<void>} reload - laedt den betroffenen Bereich neu
  */
-export function reportError(err, fallbackKey, reload, { fromDialog = true } = {}) {
+export function reportError(err: unknown, fallbackKey: string, reload: (() => Promise<void>) | null, { fromDialog = true }: { fromDialog?: boolean } = {}) {
   window.yuvomi?.showToast(errorSentence(err, fallbackKey), 'danger');
   if (!isGone(err)) return;
   // Eine Handlung ohne Dialog (Dosis abhaken, Periode heute) laesst die Seite
@@ -37,10 +37,10 @@ export function reportError(err, fallbackKey, reload, { fromDialog = true } = {}
  * Fehler im Bereich (Ladefehler-Zustand), nie ueber reportError - ein
  * scheiterndes Nachladen kann also kein weiteres ausloesen.
  */
-async function reloadAfterGone(reload) {
+async function reloadAfterGone(reload: (() => Promise<void>) | null) {
   await closeModal({ force: true });
   await loadCareGrants();
-  await reload();
+  await reload!();
   refocusAfterRender();
 }
 
@@ -52,9 +52,9 @@ async function reloadAfterGone(reload) {
  * sonst vom ersten Aufbau der Seite - die Knoepfe boten das Schreiben weiter an.
  * `loadCareGrants` meldet nichts und faellt im Zweifel auf "keine Betreuung".
  */
-async function refreshAfterGone(reload) {
+async function refreshAfterGone(reload: (() => Promise<void>) | null) {
   await loadCareGrants();
-  await reload();
+  await reload!();
 }
 
 /**
@@ -69,7 +69,7 @@ async function refreshAfterGone(reload) {
  * scheitert das Loeschen nach Ablauf der Frist an "gibt es nicht mehr", wird
  * nicht die alte Zeile zurueckgestellt, sondern nachgeladen.
  */
-export function restoreOrReload(err, fallbackKey, reload, restore) {
+export function restoreOrReload(err: unknown, fallbackKey: string, reload: (() => Promise<void>) | null, restore: () => void) {
   if (err && isGone(err)) {
     // Das Loeschen laeuft erst nach der Ruecknahmefrist; ein Dialog, der jetzt
     // offen ist, gehoert zu einer spaeteren Handlung und bleibt (Codex an #1971).

@@ -202,7 +202,7 @@ function openFastingSettings(view: FastingView, reload: () => Promise<unknown>) 
     initialFocus: 'none',
     onSave: (panel) => {
       const host = panel.querySelector('[data-fasting-preferences]');
-      wireFastingPreferences(host, view.state?.settings || {}, async () => { await reload(); return host; }, (() => view.state?.active ?? null) as unknown as null);
+      wireFastingPreferences(host, view.state?.settings || {}, async () => { await reload(); return host; }, () => view.state?.active ?? null);
     },
   });
 }
@@ -350,7 +350,7 @@ function renderBody(view: FastingView, stats: object | null | undefined, statsEr
       wireFastingPreferences(goalHost, state.settings || {}, async () => {
         await reload();
         return root.querySelector('[data-fasting-goal-host]');
-      }, (() => view.state?.active ?? null) as unknown as null);
+      }, () => view.state?.active ?? null);
     }
     const toggleFasting = async (button: HTMLButtonElement | null) => {
       if (button) button.disabled = true;
@@ -384,7 +384,7 @@ function renderBody(view: FastingView, stats: object | null | undefined, statsEr
     if (!view.cursor || button.disabled) return;
     button.disabled = true;
     try {
-      const response = await api.get(`/health/fasting/history${fastingHistoryQuery(view, view.cursor as unknown as null)}`);
+      const response = await api.get(`/health/fasting/history${fastingHistoryQuery(view, view.cursor)}`);
       if (!root.isConnected || generation !== view.generation) return;
       const seen = new Set(view.rows!.map((row) => row.id));
       view.rows!.push(...response.data.filter((row: FastingRow) => !seen.has(row.id)));

@@ -126,7 +126,7 @@ export function renderActivityShell() {
       ${personSwitcherMarkup(activity.members, activity.personId, activity.meId,
         { menuId: 'health-person-menu-activity', label: t('health.activity.personsLabel') })}
       ${readOnlyBannerMarkup(activity.members, activity.personId, canEditFor(activity.personId, activity.meId), activity.meId)}
-      ${areaEmptyHtml('/health/activity', { action: (canAdd ? { id: 'activity-add', label: t('health.activity.add') } : null) as unknown as null })}`);
+      ${areaEmptyHtml('/health/activity', { action: canAdd ? { id: 'activity-add', label: t('health.activity.add') } : null })}`);
     if (window.lucide) window.lucide.createIcons({ el: activity.root });
     wireActivity();
     refreshHealthFab();
@@ -199,7 +199,7 @@ export function activityChartMarkup(summary: ReturnType<typeof weekSummary>) {
   // bei rund 170px, die Wochentage frei unter der Grundlinie.
   const geo = activityChartGeometry();
   const { W, H } = geo;
-  const { left, right, top, bottom } = chartScales(geo as typeof CHART);
+  const { left, right, top, bottom } = chartScales(geo);
   const n = buckets.length;
   const chartH = bottom - top;
   const slot = (right - left) / n;
@@ -237,7 +237,7 @@ export function activityChartMarkup(summary: ReturnType<typeof weekSummary>) {
   // Kacheln und Balken.
   const grid = chartGridMarkup(0, max, (val, whole) => (Math.abs(val - max) < 1e-9
     ? t('health.activity.unit.min', { value: fmtNum(whole ? Math.round(val) : val) })
-    : fmtNum(whole ? Math.round(val) : val)), geo as typeof CHART, steps);
+    : fmtNum(whole ? Math.round(val) : val)), geo, steps);
 
   const tableRows = buckets.map((b, i) => [
     t(ACTIVITY_WEEKDAY_LABEL_KEYS[b.weekday ?? i]),

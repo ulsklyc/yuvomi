@@ -8,6 +8,7 @@ import { esc } from '/utils/html.js';
 import { renderSkeletonList, renderSkeletonChart } from '/utils/skeleton.js';
 import { emptyStateHTML, mountLoadError } from '/utils/empty-state.js';
 import { PANELS } from './panels.ts';
+import type { AreaState } from './types.ts';
 
 /**
  * Ladefehler eines Gesundheits-Bereichs.
@@ -26,8 +27,8 @@ import { PANELS } from './panels.ts';
  * @param {string}   name    Schluessel-Praefix, z. B. 'vitals'.
  * @param {Function} onRetry Der Mount des Bereichs.
  */
-export function mountAreaLoadError(area, name, onRetry) {
-  mountLoadError(area.root, {
+export function mountAreaLoadError(area: AreaState, name: string, onRetry: () => void) {
+  mountLoadError(area.root!, {
     title: t(`health.${name}.loadError`),
     description: t(`health.${name}.loadErrorDesc`),
     error: area.error,
@@ -55,8 +56,8 @@ export function mountAreaLoadError(area, name, onRetry) {
  * Die Aktion ist ein Knopf mit `data-action`; der Bereich verdrahtet ihn nach
  * dem Einhaengen (emptyStateHTML ist eine Zeichenkette).
  */
-export function areaEmptyHtml(route, { action = null, className = '' } = {}) {
-  const panel = PANELS().find((p) => p.route === route);
+export function areaEmptyHtml(route: string, { action = null, className = '' }: { action?: { label: string; id: string } | null; className?: string } = {}) {
+  const panel = PANELS().find((p) => p.route === route)!;
   return emptyStateHTML({
     icon: panel.icon,
     title: t(panel.emptyTitleKey),
@@ -80,7 +81,7 @@ export function areaEmptyHtml(route, { action = null, className = '' } = {}) {
  * @param {string} area - Bereichsname der Klasse (`health-<area>__loading`)
  * @param {'list'|'chart'} shape
  */
-export function areaLoadingMarkup(area, shape) {
+export function areaLoadingMarkup(area: string, shape: 'list' | 'chart') {
   const skeleton = shape === 'chart' ? renderSkeletonChart({ charts: 2 }) : renderSkeletonList({ rows: 3, lines: 2 });
   return `<div class="health-${area}__loading" role="status">
     <span class="sr-only">${esc(t('common.loading'))}</span>

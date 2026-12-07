@@ -155,7 +155,7 @@ export function vitalSheetMarkup(metric: VitalMetric) {
     ${recentMeasurementsMarkup(metric)}`;
 }
 
-function renderVitalSheet(host: Element | null) {
+function renderVitalSheet(host: HTMLElement | null) {
   if (!host) return;
   const metric = vitalMetric(vitals.sheetType) || VITAL_METRICS[0];
   // Der Fokus lag auf einem Knopf, den der Neuaufbau ersetzt - er kommt an
@@ -168,7 +168,7 @@ function renderVitalSheet(host: Element | null) {
   host.replaceChildren();
   host.insertAdjacentHTML('beforeend', vitalSheetMarkup(metric));
   if (window.lucide) window.lucide.createIcons({ el: host });
-  drawChartOnce(`health-vital-sheet-${metric.type}`, { lines: host.querySelector('.health-chart__lines') });
+  drawChartOnce(`health-vital-sheet-${metric.type}`, { lines: host.querySelector<HTMLElement>('.health-chart__lines') });
   wireTablistKeys(host);
   attachSegmentIndicator(host.querySelector<HTMLElement>('.health-vital-sheet__ranges')!, { key: 'health-vital-sheet-range' });
 

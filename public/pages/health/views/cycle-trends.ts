@@ -131,7 +131,7 @@ function dateScaledXLabelsMarkup(points: Array<{ date: string }>, xFor: (index: 
  * ECHTEN Grenzen, keine geglättete Spanne, die die Randwerte in die Polsterung
  * schiebt).
  */
-function simpleLineChartMarkup({ points, titleText, formatPointTooltip, formatTableValue, tableHeader, formatTick, dateScaled = false, yDomain = null, geo = CYCLE_TREND_CHART as unknown as typeof CHART }: LineChartOptions) {
+function simpleLineChartMarkup({ points, titleText, formatPointTooltip, formatTableValue, tableHeader, formatTick, dateScaled = false, yDomain = null, geo = CYCLE_TREND_CHART }: LineChartOptions) {
   if (points.length < 2) return '';
   const { W, H } = geo;
   const { top, bottom, left, right } = chartScales(geo);
@@ -221,7 +221,7 @@ function simpleLineChartMarkup({ points, titleText, formatPointTooltip, formatTa
  * Dieselbe geteilte Geometrie (chart.js), nur <rect> statt <polyline>+<circle>.
  */
 function cycleLengthTrendChartMarkup(trend: Array<{ date: string; days: number }>) {
-  const geo = CYCLE_TREND_CHART as unknown as typeof CHART;
+  const geo = CYCLE_TREND_CHART;
   const { W, H } = geo;
   const { left, right, bottom } = chartScales(geo);
   const n = trend.length;
@@ -516,7 +516,7 @@ function feelingFrequencyChartMarkup(freq: PhaseFrequencyRow[]) {
  * (health-cycle.js), nur für Perioden mit mindestens einem Flow-Log.
  */
 function flowLoadTrendChartMarkup(trend: FlowLoadPoint[]) {
-  const geo = CYCLE_TREND_CHART as unknown as typeof CHART;
+  const geo = CYCLE_TREND_CHART;
   const { W, H } = geo;
   const { left, right, bottom } = chartScales(geo);
   const n = trend.length;

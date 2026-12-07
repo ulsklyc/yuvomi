@@ -119,7 +119,7 @@ function axisChartMarkup(metric: VitalMetric, series: VitalSeries, geo: ChartGeo
   // Die Hoehe kommt aus den Plotgrenzen, die `chartScales(geo)` WIRKLICH
   // liefert: Gitter, Achse und Kurve teilen damit immer dieselbe Flaeche.
   const { W } = geo;
-  const { left, right, top, bottom } = chartScales(geo as typeof CHART);
+  const { left, right, top, bottom } = chartScales(geo);
   const H = bottom + geo.PAD_B;
   /* DIE X-ACHSE IST DER ZEITRAUM, NICHT DIE DATENSPANNE (Re-Critique
    * 2026-09-27, C4). Hier wurde die Achse auf den ersten und letzten Bucket mit
@@ -251,8 +251,8 @@ function axisChartMarkup(metric: VitalMetric, series: VitalSeries, geo: ChartGeo
   // Die Marken benennen den Zeitraum (Anfang, Mitte, Ende) an ihrer Stelle;
   // am Tag sind es Mitternacht, Mittag, Mitternacht.
   const xLabels = hourly
-    ? chartXLabelsMarkup([formatTime('00:00'), formatTime('12:00'), formatTime('00:00')], geo as typeof CHART)
-    : chartXLabelsMarkup(pts.map((p) => vitalPointLabel(series, p)), geo as typeof CHART);
+    ? chartXLabelsMarkup([formatTime('00:00'), formatTime('12:00'), formatTime('00:00')], geo)
+    : chartXLabelsMarkup(pts.map((p) => vitalPointLabel(series, p)), geo);
   // `.chart` haelt das 3:1 der geteilten Geometrie (panel.css); eine hoehere
   // Flaeche nennt ihr eigenes Verhaeltnis.
   const ratio = H === CHART.H ? '' : ` style="aspect-ratio: ${W} / ${H}"`;

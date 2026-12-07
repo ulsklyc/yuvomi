@@ -21,6 +21,9 @@ import { maybeMountCycle } from './views/cycle.ts';
 import { maybeMountFasting } from './views/fasting-mount.ts';
 import { maybeMountOverview } from './views/overview.ts';
 
+/** One row of the area list (utils/health-tabs.js). */
+type HealthArea = ReturnType<typeof HEALTH_AREAS>[number];
+
 // ========================================================
 // NAVIGATION: UEBERSICHT + ALLE BEREICHE (R10 G1)
 // ========================================================
@@ -46,7 +49,7 @@ import { maybeMountOverview } from './views/overview.ts';
 // unter der Schwelle `display: none` (layout.css) - dort kann nichts stehen.
 
 
-function areaRowMarkup(area) {
+function areaRowMarkup(area: HealthArea) {
   return `
     <li>
       <a class="list-row health-area-row" href="${esc(area.route)}" data-md-id="${esc(area.id)}">
@@ -84,9 +87,9 @@ export function syncHealthHeader() {
   // NUR SCHREIBEN, WENN SICH ETWAS ÄNDERT: der Kopf-Beobachter der Shell
   // (ux.js) sieht jede Mutation in diesem Teilbaum und misst neu.
   if (heading && heading.textContent !== title) heading.textContent = title;
-  const back = toolbar.querySelector('.health-toolbar__back');
+  const back = toolbar.querySelector<HTMLElement>('.health-toolbar__back');
   if (back && back.hidden === pushed) back.hidden = !pushed;
-  healthState._container.querySelector('.health-page')?.toggleAttribute('data-health-pushed', pushed);
+  healthState._container!.querySelector('.health-page')?.toggleAttribute('data-health-pushed', pushed);
 }
 
 /** Den Panel-Wirt an die Stelle der aktuellen Darstellung hängen. */
@@ -108,7 +111,7 @@ export function detailHeadEl() {
       <span class="health-area-row__icon health-detail-head__seal" aria-hidden="true" data-health-detail-seal></span>
       <p class="split-view__detail-title health-detail-head__title" aria-hidden="true" data-health-detail-title></p>
     </header>`);
-  return wrap.firstElementChild;
+  return wrap.firstElementChild as HTMLElement;
 }
 
 function syncDetailHead() {
@@ -123,7 +126,7 @@ function syncDetailHead() {
   if (healthState._detailHead.hidden !== overviewHead) healthState._detailHead.hidden = overviewHead;
   const title = healthState._detailHead.querySelector('[data-health-detail-title]');
   if (title && title.textContent !== t(area.labelKey)) title.textContent = t(area.labelKey);
-  const seal = healthState._detailHead.querySelector('[data-health-detail-seal]');
+  const seal = healthState._detailHead.querySelector<HTMLElement>('[data-health-detail-seal]');
   if (seal && seal.dataset.icon !== area.icon) {
     seal.dataset.icon = area.icon;
     seal.replaceChildren();
@@ -146,8 +149,8 @@ function syncDetailHead() {
  *
  * Der Tausch selbst ist das Umschalten von `hidden` davor; hier laeuft nur
  * die Bewegung, und ein zweiter Wechsel bricht sie ab. */
-function markAreaEntering(route, direction = 0) {
-  const panel = [...healthState._container.querySelectorAll('[data-health-panel]')].find((p) => p.dataset.healthPanel === route);
+function markAreaEntering(route: string, direction = 0) {
+  const panel = [...healthState._container!.querySelectorAll<HTMLElement>('[data-health-panel]')].find((p) => p.dataset.healthPanel === route);
   if (panel) swapContent(panel, null, { direction });
 }
 
@@ -156,7 +159,7 @@ function markAreaEntering(route, direction = 0) {
  * Die EINE Stelle, die das tut - für Klick, Adresse, Zurück/Vor und
  * Darstellungswechsel.
  */
-export function activateArea(id) {
+export function activateArea(id: string) {
   if (!healthState._container?.isConnected) return;
   const route = healthAreaRoute(id);
   const previous = healthState._activeArea;
@@ -164,7 +167,7 @@ export function activateArea(id) {
   const narrow = !isSplitNow();
   if (narrow && scroller && previous === HEALTH_OVERVIEW_ID && id !== HEALTH_OVERVIEW_ID) healthState._overviewScroll = scroller.scrollTop;
   healthState._activeArea = id;
-  for (const panel of healthState._container.querySelectorAll('[data-health-panel]')) {
+  for (const panel of healthState._container.querySelectorAll<HTMLElement>('[data-health-panel]')) {
     panel.hidden = panel.dataset.healthPanel !== route;
   }
   const drill = !narrow ? 0 : id === HEALTH_OVERVIEW_ID ? -1 : previous === HEALTH_OVERVIEW_ID ? 1 : 0;
@@ -195,26 +198,26 @@ export function activateArea(id) {
   syncHoists();
 }
 
-export function wireAreasNav(signal) {
-  const nav = healthState._container.querySelector('.health-areas');
-  nav.addEventListener('click', (event) => {
-    const row = event.target.closest('[data-md-id]');
+export function wireAreasNav(signal: AbortSignal | undefined) {
+  const nav = healthState._container!.querySelector<HTMLElement>('.health-areas')!;
+  nav.addEventListener('click', (event: MouseEvent) => {
+    const row = (event.target as HTMLElement).closest<HTMLElement>('[data-md-id]');
     if (!row) return;
     // DER BROWSER BEHÄLT SEINEN KLICK (dashboard.js): Cmd-, Strg-, Umschalt-
     // und Mittelklick öffnen den Bereich in einem neuen Tab oder Fenster.
     if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return;
     event.preventDefault();
-    healthState.md.open(row.dataset.mdId, row);
+    healthState.md!.open(row.dataset.mdId, row);
   }, { signal });
   // Esc hebt in einer Liste + Detail die Auswahl auf. Hier gibt es kein „nichts
   // gewählt": `/health` IST die Übersicht. Die Geste bleibt deshalb ohne
   // Wirkung, statt eine Adresse stehen zu lassen, die etwas anderes nennt als
   // das, was rechts steht.
-  nav.addEventListener('keydown', (event) => {
-    if (event.key === 'Escape' && event.target.closest?.('[data-md-id]')) event.stopPropagation();
+  nav.addEventListener('keydown', (event: KeyboardEvent) => {
+    if (event.key === 'Escape' && (event.target as HTMLElement).closest?.('[data-md-id]')) event.stopPropagation();
   }, { capture: true, signal });
 
-  healthState._container.querySelector('.health-toolbar__back')?.addEventListener('click', (event) => {
+  healthState._container!.querySelector<HTMLElement>('.health-toolbar__back')?.addEventListener('click', (event: MouseEvent) => {
     if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return;
     event.preventDefault();
     if (healthState._pushedFromOverview) history.back();

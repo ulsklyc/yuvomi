@@ -26,7 +26,7 @@ import { openPreventionModal } from './dialogs/prevention.ts';
 import { openNutritionModal } from './dialogs/nutrition.ts';
 import { openDayLogModal } from './dialogs/day-log.ts';
 
-export function updateHealthFab(activeRoute) {
+export function updateHealthFab(activeRoute: string) {
   if (!healthState._fab) return;
   // Gating spiegelt die früheren Inline-„Hinzufügen"-Buttons: Erstellen in der
   // eigenen Ansicht und in der einer betreuten Person (#584), in allen übrigen
@@ -102,13 +102,20 @@ export function updateHealthFab(activeRoute) {
 const HEALTH_OVERVIEW_ROUTE = '/health';
 const CAPTURE_MENU_ID = 'health-capture-menu';
 
+/** One entry of the capture menu on the overview (overviewCaptureItems). */
+interface CaptureItem {
+  action: string;
+  icon: string;
+  label: string;
+}
+
 /**
  * Die Wege des Erfassen-Menues auf der Uebersicht - nur, was die gewaehlte
  * Person hier anlegen darf. Messwert und Training oeffnen ihren Dialog direkt
  * (wie bisher „Schnell erfassen"), Einnahme und Zyklus fuehren in ihren
  * Bereich, wo die Heute-Karte bzw. die Dosis-Zeile den einen Tipp tragen.
  */
-export function overviewCaptureItems() {
+export function overviewCaptureItems(): CaptureItem[] {
   if (readOnly() || !canEditFor(overview.personId, overview.meId)) return [];
   const own = overview.personId == null || overview.personId === overview.meId;
   return [
@@ -120,7 +127,7 @@ export function overviewCaptureItems() {
 }
 
 /** Das Menue am FAB anlegen, auffrischen oder (ausserhalb der Uebersicht) abbauen. */
-function syncCaptureMenu(items) {
+function syncCaptureMenu(items: CaptureItem[] | null) {
   if (!healthState._fab) return;
   let panel = document.getElementById(CAPTURE_MENU_ID);
   if (!items?.length) {
@@ -149,9 +156,9 @@ function syncCaptureMenu(items) {
       if (event.newState !== 'open') return;
       const capsule = document.querySelector('.nav-bottom');
       const top = capsule?.getClientRects().length ? capsule.getBoundingClientRect().top : null;
-      const box = panel.getBoundingClientRect();
+      const box = panel!.getBoundingClientRect();
       if (top != null && box.bottom > top - 8 && box.top < top) {
-        panel.style.top = `${Math.max(8, Math.round(top - 8 - box.height))}px`;
+        panel!.style.top = `${Math.max(8, Math.round(top - 8 - box.height))}px`;
       }
     });
     host.appendChild(panel);
@@ -169,8 +176,8 @@ function syncCaptureMenu(items) {
   if (!healthState._fab.hasAttribute('aria-expanded')) healthState._fab.setAttribute('aria-expanded', 'false');
 }
 
-function onCaptureMenuClick(event) {
-  const action = event.target.closest?.('[data-action]')?.dataset.action;
+function onCaptureMenuClick(event: MouseEvent) {
+  const action = (event.target as HTMLElement).closest?.<HTMLElement>('[data-action]')?.dataset.action;
   if (!action || readOnly()) return;
   if (action === 'ov-add-vital') openVitalModal({ onSaved: () => healthHooks.reloadOverview!() });
   else if (action === 'ov-add-activity') openActivityModal(null, { onSaved: () => healthHooks.reloadOverview!() });
@@ -179,7 +186,7 @@ function onCaptureMenuClick(event) {
 }
 export function fitHealthFabSlot() {
   const label = healthState._fab?.querySelector('.toolbar-new-btn__label');
-  const toolbar = healthState._fab?.closest('.health-toolbar');
+  const toolbar = healthState._fab?.closest<HTMLElement>('.health-toolbar');
   if (!label || !toolbar) return;
   const words = [
     'newLabel.healthOverview', 'newLabel.healthVitals', 'newLabel.healthCycle', 'newLabel.healthMeds',
@@ -192,22 +199,22 @@ export function fitHealthFabSlot() {
   // jedem Nomen einmal, ohne die Mindestbreite und sichtbar; zurueckgesetzt,
   // bevor der Browser zeichnet. Die Breite gilt nur angedockt (health.css).
   const shown = label.textContent;
-  const display = healthState._fab.style.display;
-  const wasHidden = healthState._fab.hidden;
-  healthState._fab.hidden = false;
-  healthState._fab.style.display = '';
+  const display = healthState._fab!.style.display;
+  const wasHidden = healthState._fab!.hidden;
+  healthState._fab!.hidden = false;
+  healthState._fab!.style.display = '';
   toolbar.style.removeProperty('--health-fab-slot');
   let widest = 0;
   // Gemessen wird der ganze Aktions-Slot: dort steht vor dem Knopf das
   // Werkzeug des Kopfs (Export), und dessen Breite gehoert mit zum Platz.
-  const slot = healthState._fab.closest('.page-toolbar__actions') ?? healthState._fab;
+  const slot = healthState._fab!.closest('.page-toolbar__actions') ?? healthState._fab!;
   for (const word of words) {
     label.textContent = word;
     widest = Math.max(widest, slot.getBoundingClientRect().width);
   }
   label.textContent = shown;
-  healthState._fab.style.display = display;
-  healthState._fab.hidden = wasHidden;
+  healthState._fab!.style.display = display;
+  healthState._fab!.hidden = wasHidden;
   if (!widest) return;
   healthState._fabSlotKey = key;
   toolbar.style.setProperty('--health-fab-slot', `${Math.ceil(widest)}px`);

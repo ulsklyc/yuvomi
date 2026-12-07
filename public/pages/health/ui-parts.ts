@@ -8,6 +8,7 @@ import { esc } from '/utils/html.js';
 import { wireWhoSees } from '/utils/health-person-switcher.js';
 import { symptomIntensityLabelKey } from '/shared/health-cycle.js';
 import { writeHealthPerson } from '/utils/health-person.js';
+import type { AreaState, HealthMember } from './types.ts';
 
 // Der Personen-Umschalter (`personSwitcherMarkup`) wohnt seit Runde 7 in
 // utils/health-person-switcher.js: das Fasten (pages/health-fasting.js) nutzt
@@ -28,10 +29,10 @@ import { writeHealthPerson } from '/utils/health-person.js';
  * da, einmal je Ansicht - genau die Bauart, an der dieser PR sein
  * Nachzuegler-Muster gemessen hat.
  */
-export function wirePersonSwitcher(view, onSwitch) {
+export function wirePersonSwitcher(view: AreaState, onSwitch: () => void | Promise<void>) {
   wireWhoSees(view.root);
-  const menuId = view.root.querySelector('.health-person-switcher__trigger')?.getAttribute('popovertarget');
-  view.root.querySelectorAll('.health-person-switcher [data-person-id]').forEach((item) =>
+  const menuId = view.root!.querySelector('.health-person-switcher__trigger')?.getAttribute('popovertarget');
+  view.root!.querySelectorAll<HTMLElement>('.health-person-switcher [data-person-id]').forEach((item) =>
     item.addEventListener('click', async () => {
       const id = Number(item.dataset.personId);
       if (id === view.personId) return;
@@ -41,8 +42,8 @@ export function wirePersonSwitcher(view, onSwitch) {
       await onSwitch();
       // Die neue Pille steht womoeglich schon im Kopf (health-hoist.js):
       // ueber ihr Menue finden, nicht nur im Panel.
-      (view.root.querySelector('.health-person-switcher__trigger')
-        ?? (menuId ? document.querySelector(`[popovertarget="${menuId}"]`) : null))?.focus();
+      (view.root!.querySelector<HTMLElement>('.health-person-switcher__trigger')
+        ?? (menuId ? document.querySelector<HTMLElement>(`[popovertarget="${menuId}"]`) : null))?.focus();
     }));
 }
 
@@ -52,7 +53,7 @@ export function wirePersonSwitcher(view, onSwitch) {
 // die Ansage, für wen gerade eingetragen wird. Letzteres ist kein Schmuck: die
 // Ansicht sieht sonst aus wie die eigene, und ein Fieberwert landet lautlos beim
 // falschen Kind. Gibt '' für die eigene Ansicht zurück.
-export function readOnlyBannerMarkup(members, personId, canEdit, meId) {
+export function readOnlyBannerMarkup(members: HealthMember[], personId: number | null, canEdit: boolean, meId: number | null) {
   if (personId == null || personId === meId) return '';
   const m = (members || []).find((x) => x.id === personId);
   const name = m ? m.display_name : '';
@@ -81,11 +82,11 @@ export function disclaimerMarkup(modal = false) {
 // Wahl stehen - für Skalen, bei denen „nichts" keine Aussage ist.
 // Delegiert am Container, damit ein neu aufgebauter Inhalt (Metrikwechsel im
 // Erfassungs-Dialog) nicht jedes Mal neu verdrahtet werden muss.
-export function wireChoiceGroup(root, group, { optional = true } = {}) {
-  const host = root.querySelector(`[data-group="${group}"]`);
+export function wireChoiceGroup(root: HTMLElement, group: string, { optional = true }: { optional?: boolean } = {}) {
+  const host = root.querySelector<HTMLElement>(`[data-group="${group}"]`);
   if (!host) return;
-  host.addEventListener('click', (e) => {
-    const btn = e.target.closest('.health-choice');
+  host.addEventListener('click', (e: MouseEvent) => {
+    const btn = (e.target as HTMLElement).closest('.health-choice');
     if (!btn || !host.contains(btn)) return;
     const on = btn.getAttribute('aria-pressed') === 'true';
     host.querySelectorAll('.health-choice').forEach((b) => b.setAttribute('aria-pressed', 'false'));
@@ -104,7 +105,7 @@ export function wireChoiceGroup(root, group, { optional = true } = {}) {
 // Screenreader-Alternative zu den nativen SVG-Charts: eine visuell versteckte
 // Tabelle mit denselben Datenpunkten. Der Chart selbst bleibt role="img" mit
 // Kurz-Label; die Tabelle liefert die eigentlichen Werte. `rows` = [[c1,c2], …].
-export function chartTableMarkup(caption, headers, rows) {
+export function chartTableMarkup(caption: string, headers: string[], rows: string[][]) {
   const head = headers.map((h) => `<th scope="col">${esc(h)}</th>`).join('');
   const body = rows.map((cells) =>
     `<tr>${cells.map((c, i) => (i === 0
@@ -124,19 +125,19 @@ export function chartTableMarkup(caption, headers, rows) {
 // (roving tabindex), aktiviert wird per Enter/Space über den nativen Button —
 // so löst nicht jeder Tastendruck einen Personen-Reload aus. Der Haupt-Tab-Balken
 // (.health-tabs-bar) liegt außerhalb der Panels und bringt eigene Tastatur mit.
-export function wireTablistKeys(root) {
+export function wireTablistKeys(root: HTMLElement | null) {
   // Die Personen-Chipzeile (Fade-Affordanz + scrollIntoView) ist hier raus:
   // der Umschalter ist seit 2026-08-31 ein popover-menu-Knopf, keine
   // scrollende Tabliste mehr - siehe personSwitcherMarkup.
-  root.querySelectorAll('[role="tablist"]:not(.health-tabs-bar)').forEach((list) => {
-    const tabs = () => [...list.querySelectorAll('[role="tab"]')];
+  root!.querySelectorAll<HTMLElement>('[role="tablist"]:not(.health-tabs-bar)').forEach((list) => {
+    const tabs = () => [...list.querySelectorAll<HTMLElement>('[role="tab"]')];
     tabs().forEach((el) => { el.tabIndex = el.getAttribute('aria-selected') === 'true' ? 0 : -1; });
-    list.addEventListener('keydown', (e) => {
+    list.addEventListener('keydown', (e: KeyboardEvent) => {
       const KEYS = ['ArrowRight', 'ArrowDown', 'ArrowLeft', 'ArrowUp', 'Home', 'End'];
       if (!KEYS.includes(e.key)) return;
       const els = tabs();
       if (!els.length) return;
-      const focused = els.indexOf(document.activeElement);
+      const focused = els.indexOf(document.activeElement as HTMLElement);
       const active = Math.max(0, els.findIndex((el) => el.getAttribute('aria-selected') === 'true'));
       const from = focused >= 0 ? focused : active;
       let next = from;
@@ -152,7 +153,7 @@ export function wireTablistKeys(root) {
 }
 
 /** Drei feste Punkte, von links bis `level` gefuellt (0 = keiner). */
-export function symptomIntensityDotsHTML(level) {
+export function symptomIntensityDotsHTML(level: number) {
   if (!level) return '';
   const dots = [1, 2, 3].map((n) => `<span class="health-choice__dot${n <= level ? ' health-choice__dot--filled' : ''}"></span>`).join('');
   const labelKey = symptomIntensityLabelKey(level);

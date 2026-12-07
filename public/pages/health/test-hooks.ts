@@ -43,6 +43,9 @@ import { cycleEndPeriodToday, cyclePairMarkup, cycleStartPeriodToday, cycleToday
 import { healthToolsHtml, overviewAdherenceMarkup, overviewBriefMarkup, overviewDueMarkup, overviewDueRowMarkup, overviewExportMarkup, overviewUpcomingMarkup, overviewVitalCardMarkup, overviewVitalsMarkup } from './views/overview-tiles.ts';
 import { overviewGridMarkup } from './views/overview.ts';
 
+/** The named views of setViewStateForTest(). */
+type HealthViewName = 'vitals' | 'meds' | 'labs' | 'activity' | 'prevention' | 'overview' | 'cycle';
+
 export const __test = {
   canEditFor,
   loadHealthMembers,
@@ -75,7 +78,7 @@ export const __test = {
   // R18: die Balken der Aktivitaet (Flaeche, Balkenform, heute im Vollton).
   activityChartMarkup, activityBarPath, ACTIVITY_CHART_NARROW,
   CYCLE_TREND_CHART,
-  backToVitalSheetForTest: (type) => backToVitalSheet(type),
+  backToVitalSheetForTest: (type: string) => backToVitalSheet(type),
   vitalPatchBody,
   resultEditRowMarkup,
   resultFormMarkup,
@@ -133,7 +136,7 @@ export const __test = {
    * tauschen. Wer ihn benutzt, raeumt hinterher auf; die Views sind
    * Modul-Singletons und ueberleben den einzelnen Test.
    */
-  setViewStateForTest(name, patch) {
+  setViewStateForTest(name: HealthViewName, patch: Record<string, unknown>) {
     const views = { vitals, meds, labs, activity, prevention, overview, cycle };
     const view = views[name];
     if (!view) throw new Error(`unbekannter View: ${name}`);
@@ -143,7 +146,7 @@ export const __test = {
   // (eigene Daten, betreute Person, unbeteiligtes Mitglied), ohne das Array
   // selbst nach aussen zu geben - Tests koennen die Betreuungsliste nur ganz
   // ersetzen, nicht das Modul-interne Array direkt mutieren.
-  setCareForForTest(list) {
+  setCareForForTest(list: unknown) {
     healthState.careFor = Array.isArray(list) ? [...list] : [];
   },
 };
