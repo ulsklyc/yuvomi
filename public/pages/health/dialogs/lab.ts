@@ -7,7 +7,7 @@ import { api } from '/api.js';
 import { t } from '/i18n.js';
 import { esc } from '/utils/html.js';
 import { todayKey } from '/shared/date.js';
-import { openModal, closeModal, captureModalContext, confirmOverModal, reportFieldError, reportFieldErrors, constraintErrors, refocusAfterRender, dialogInitialFocus } from '/components/modal.js';
+import { openModal, confirmOverModal, reportFieldError, reportFieldErrors, constraintErrors, refocusAfterRender, dialogInitialFocus } from '/components/modal.js';
 import { rowActionHtml } from '/utils/row-action.js';
 import { deriveFlag, analyteNames, defaultTrendAnalyte } from '/utils/health-labs.js';
 import { reloadAfterSave } from '/utils/reload-after-save.js';
@@ -32,7 +32,7 @@ export function openLabModal(report: LabReportRow | null) {
     ? String(report!.report_date).slice(0, 10)
     : todayKey();
 
-  openModal({
+  const dialog = openModal({
     staged: !isEdit, // Buehne zuerst, Felder nach dem ersten Bild (modal.js, R21 a6)
     title: isEdit ? t('health.labs.edit') : t('health.labs.add'),
     // Anlegen: erstes Pflichtfeld; Bearbeiten: am Finger der Titel (R24 D4, G5 P2-4).
@@ -78,7 +78,7 @@ export function openLabModal(report: LabReportRow | null) {
       renderResultEditor(panel, report);
       if (window.lucide) window.lucide.createIcons({ el: panel });
 
-      panel.querySelector('[data-action="cancel"]')?.addEventListener('click', () => closeModal({ force: true }));
+      panel.querySelector('[data-action="cancel"]')?.addEventListener('click', () => dialog.close({ force: true }));
       panel.querySelector('[data-action="lab-delete"]')?.addEventListener('click', () => deleteLabReport(report));
 
       panel.querySelector('#lab-form').addEventListener('submit', async (e: Event) => {
@@ -93,7 +93,6 @@ export function openLabModal(report: LabReportRow | null) {
           reportFieldError(panel.querySelector('#lab-date'), t('health.labs.dateRequired'));
           return;
         }
-        const modalContext = captureModalContext();
         submitBtn.disabled = true;
         try {
           if (isEdit) {
@@ -104,7 +103,7 @@ export function openLabModal(report: LabReportRow | null) {
             // beim zuvor gewählten Befund stehen bleibt.
             if (created?.data?.id != null) labs.selectedReportId = created.data.id;
           }
-          closeModal({ force: true, context: modalContext });
+          dialog.close({ force: true });
           showToast(t('health.labs.saved'), 'success');
           await reloadAfterSave(() => healthHooks.reloadLabs!());
           refocusAfterRender();

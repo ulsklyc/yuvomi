@@ -205,7 +205,20 @@ const STUBS = {
   '/components/modal.js': `
     // Dialogregel Erstfokus (Critique R24 S3): wie das Original, rein.
     export const dialogInitialFocus = (isEdit, required = 'first-field') => (isEdit ? 'edit' : required);
-    export const openModal = (...args) => globalThis.__openModal?.(...args);
+    // Like the original, openModal() returns the handle of THIS dialog (phase 4,
+    // B3): close() closes this dialog, so it carries the context of the open,
+    // not the one of the moment it is called (#1997). A suite that returns a
+    // handle of its own from __openModal gets that one.
+    export const openModal = (...args) => {
+      const own = globalThis.__openModal?.(...args);
+      if (own && typeof own === 'object' && typeof own.close === 'function') return own;
+      const context = captureModalContext();
+      return {
+        signal: new AbortController().signal,
+        close: async (opts = {}) => globalThis.__closeModal?.({ ...opts, context }),
+        isOpen: () => true,
+      };
+    };
     // Die letzte Eingabe (Taste oder Zeiger); wer den Tastaturweg meint, setzt
     // globalThis.__lastInputKeyboard = true.
     export const lastInputWasKeyboard = () => globalThis.__lastInputKeyboard === true;

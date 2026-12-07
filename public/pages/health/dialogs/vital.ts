@@ -7,7 +7,7 @@ import { api } from '/api.js';
 import { t } from '/i18n.js';
 import { esc, REQUIRED_MARK } from '/utils/html.js';
 import { nowDateTimeValue } from '/shared/timezone.js';
-import { openModal, closeModal, captureModalContext, reportFieldError, reportFieldErrors, constraintErrors, refocusAfterRender, dialogInitialFocus } from '/components/modal.js';
+import { openModal, reportFieldError, reportFieldErrors, constraintErrors, refocusAfterRender, dialogInitialFocus } from '/components/modal.js';
 import { formRowsHtml, formRowHtml, formCompositeHtml } from '/utils/form-row.js';
 import { VITAL_METRICS, vitalMetric, MOOD_SCALE, moodStep, splitDuration, durationToHours, vitalPlausibility, vitalMeasureChanged } from '/utils/health-vitals.js';
 import { healthHooks } from '../state.ts';
@@ -198,7 +198,7 @@ export function openVitalModal(opts: OpenVitalOptions = {}) {
     ? String(row!.measured_at).slice(0, 16)
     : nowDateTimeValue(now);
 
-  openModal({
+  const dialog = openModal({
     staged: !isEdit, // Buehne zuerst, Felder nach dem ersten Bild (modal.js, R21 a6)
     title: isEdit ? t('health.vitals.edit') : t('health.vitals.add'),
     // Anlegen: erstes Pflichtfeld; Bearbeiten: am Finger der Titel (R24 D4, G5 P2-4).
@@ -333,9 +333,9 @@ export function openVitalModal(opts: OpenVitalOptions = {}) {
       const unitEditable = isEdit && vitalUnitEditable(vitalMetric(row!.type));
       const unitBefore = unitEditable ? panel.querySelector<HTMLInputElement>('#vital-unit')?.value : undefined;
 
-      panel.querySelector('[data-action="cancel"]')?.addEventListener('click', () => closeModal({ force: true }));
+      panel.querySelector('[data-action="cancel"]')?.addEventListener('click', () => dialog.close({ force: true }));
       panel.querySelector('[data-action="vital-delete"]')?.addEventListener('click', () => {
-        closeModal({ force: true });
+        dialog.close({ force: true });
         healthHooks.deleteVitalWithUndo!(row!.id);
       });
 
@@ -374,7 +374,6 @@ export function openVitalModal(opts: OpenVitalOptions = {}) {
           updatePlausibility();
           return;
         }
-        const modalContext = captureModalContext();
         submitBtn.disabled = true;
         try {
           if (isEdit) {
@@ -385,7 +384,7 @@ export function openVitalModal(opts: OpenVitalOptions = {}) {
           } else {
             await api.post('/health/vitals', { ...body, ...ownerField(vitals.personId, vitals.meId) });
           }
-          closeModal({ force: true, context: modalContext });
+          dialog.close({ force: true });
           showToast(t('health.vitals.saved'), 'success');
           await healthHooks.reloadVitalsAfterSave!(body.type);
           await opts.onSaved?.();

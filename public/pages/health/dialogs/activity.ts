@@ -8,7 +8,7 @@ import { t } from '/i18n.js';
 import { esc, REQUIRED_MARK } from '/utils/html.js';
 import { zonedDateKey } from '/shared/timezone.js';
 import { nowDateTimeValue } from '/shared/timezone.js';
-import { openModal, closeModal, captureModalContext, reportFieldErrors, constraintErrors, refocusAfterRender, dialogInitialFocus } from '/components/modal.js';
+import { openModal, reportFieldErrors, constraintErrors, refocusAfterRender, dialogInitialFocus, type DialogHandle } from '/components/modal.js';
 import { formRowsHtml, formRowHtml, formCompositeHtml } from '/utils/form-row.js';
 import { ACTIVITY_TYPES } from '/utils/health-activity.js';
 import { reloadAfterSave } from '/utils/reload-after-save.js';
@@ -50,7 +50,7 @@ export function openActivityModal(row: ActivityRow | null, opts: OpenActivityOpt
     ? String(row!.performed_at).slice(0, 16)
     : nowDateTimeValue(new Date());
 
-  openModal({
+  const dialog = openModal({
     staged: !isEdit, // Buehne zuerst, Felder nach dem ersten Bild (modal.js, R21 a6)
     title: isEdit ? t('health.activity.edit') : t('health.activity.add'),
     // Anlegen: erstes Pflichtfeld; Bearbeiten: am Finger der Titel (R24 D4, G5 P2-4).
@@ -135,8 +135,8 @@ export function openActivityModal(row: ActivityRow | null, opts: OpenActivityOpt
       };
       typeSelect.addEventListener('change', syncCustom);
 
-      panel.querySelector('[data-action="cancel"]')?.addEventListener('click', () => closeModal({ force: true }));
-      panel.querySelector('[data-action="activity-delete"]')?.addEventListener('click', () => deleteActivity(row));
+      panel.querySelector('[data-action="cancel"]')?.addEventListener('click', () => dialog.close({ force: true }));
+      panel.querySelector('[data-action="activity-delete"]')?.addEventListener('click', () => deleteActivity(row, dialog));
 
       panel.querySelector<HTMLFormElement>('#activity-form')!.addEventListener('submit', async (e: SubmitEvent) => {
         e.preventDefault();
@@ -158,7 +158,6 @@ export function openActivityModal(row: ActivityRow | null, opts: OpenActivityOpt
           showToast(t('health.activity.invalid'), 'danger');
           return;
         }
-        const modalContext = captureModalContext();
         submitBtn.disabled = true;
         try {
           if (isEdit) {
@@ -167,7 +166,7 @@ export function openActivityModal(row: ActivityRow | null, opts: OpenActivityOpt
             await api.post('/health/activities', { ...body, ...ownerField(activity.personId, activity.meId) });
             activity.anchor = zonedDateKey(body.performed_at);
           }
-          closeModal({ force: true, context: modalContext });
+          dialog.close({ force: true });
           showToast(t('health.activity.saved'), 'success');
           await reloadAfterSave(() => healthHooks.reloadActivity!());
           await opts.onSaved?.();
@@ -220,9 +219,9 @@ function collectActivityBody(panel: HTMLElement) {
   return body;
 }
 
-export function deleteActivity(row: ActivityRow | null) {
+export function deleteActivity(row: ActivityRow | null, dialog?: DialogHandle) {
   if (!row?.id) return;
-  closeModal({ force: true, context: captureModalContext() });
+  dialog?.close({ force: true });
   deleteRowWithUndo({
     area: 'activity', id: row.id, path: `/health/activities/${row.id}`,
     message: t('health.activity.deleted'), reload: healthHooks.reloadActivity!, errorKey: 'health.activity.deleteError',

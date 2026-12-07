@@ -7,7 +7,7 @@ import { api } from '/api.js';
 import { t } from '/i18n.js';
 import { esc } from '/utils/html.js';
 import { todayKey } from '/shared/date.js';
-import { openModal, closeModal, captureModalContext, reportFieldErrors, constraintErrors, refocusAfterRender, dialogInitialFocus } from '/components/modal.js';
+import { openModal, reportFieldErrors, constraintErrors, refocusAfterRender, dialogInitialFocus, type DialogHandle } from '/components/modal.js';
 import { reloadAfterSave } from '/utils/reload-after-save.js';
 import { healthHooks } from '../state.ts';
 import { cycle } from '../views/cycle-model.ts';
@@ -50,7 +50,7 @@ export function openPeriodModal(period: CyclePeriodRow | null) {
   const startVal = isEdit ? String(period!.start_date).slice(0, 10) : todayKey();
   const endVal = isEdit && period!.end_date ? String(period!.end_date).slice(0, 10) : '';
 
-  openModal({
+  const dialog = openModal({
     staged: !isEdit, // Buehne zuerst, Felder nach dem ersten Bild (modal.js, R21 a6)
     title: isEdit ? t('health.cycle.period.edit') : t('health.cycle.period.add'),
     // Anlegen: erstes Pflichtfeld; Bearbeiten: am Finger der Titel (R24 D4, G5 P2-4).
@@ -105,8 +105,8 @@ export function openPeriodModal(period: CyclePeriodRow | null) {
       endEl.addEventListener('input', updateWarning);
       updateWarning();
 
-      panel.querySelector('[data-action="cancel"]')?.addEventListener('click', () => closeModal({ force: true }));
-      panel.querySelector('[data-action="cycle-delete-period"]')?.addEventListener('click', () => deletePeriod(period));
+      panel.querySelector('[data-action="cancel"]')?.addEventListener('click', () => dialog.close({ force: true }));
+      panel.querySelector('[data-action="cycle-delete-period"]')?.addEventListener('click', () => deletePeriod(period, dialog));
       panel.querySelector('#cycle-period-form').addEventListener('submit', async (e: SubmitEvent) => {
         e.preventDefault();
         const submitBtn = panel.querySelector('[type="submit"]');
@@ -127,12 +127,11 @@ export function openPeriodModal(period: CyclePeriodRow | null) {
           visibility: panel.querySelector('#cycle-visibility').value || 'private',
           note: panel.querySelector('#cycle-note').value.trim() || null,
         };
-        const modalContext = captureModalContext();
         submitBtn.disabled = true;
         try {
           if (isEdit) await api.patch(`/health/cycle/periods/${period!.id}`, body);
           else { await api.post('/health/cycle/periods', body); cycle.anchor = start; }
-          closeModal({ force: true, context: modalContext });
+          dialog.close({ force: true });
           showToast(t('health.cycle.saved'), 'success');
           await reloadAfterSave(() => healthHooks.reloadCycle!());
           refocusAfterRender();
@@ -146,9 +145,9 @@ export function openPeriodModal(period: CyclePeriodRow | null) {
   });
 }
 
-export function deletePeriod(period: CyclePeriodRow | null | undefined) {
+export function deletePeriod(period: CyclePeriodRow | null | undefined, dialog?: DialogHandle) {
   if (!period?.id) return;
-  closeModal({ force: true, context: captureModalContext() });
+  dialog?.close({ force: true });
   deleteRowWithUndo({
     area: 'cyclePeriods', id: period.id, path: `/health/cycle/periods/${period.id}`,
     message: t('health.cycle.periodDeleted'), reload: healthHooks.reloadCycle!, errorKey: 'health.cycle.deleteError',
