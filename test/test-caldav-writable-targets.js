@@ -212,7 +212,7 @@ test('Aufgaben: nur beschreibbare Listen sind Ziel, der Lauf laesst nur lesbare 
   reset();
   const rw = dav.addCollection('todo', { name: 'Erinnerungen', components: ['VTODO'], privileges: RW });
   const ro = dav.addCollection('shared-todo', { name: 'Geteilt', components: ['VTODO'], privileges: RO });
-  await remindersSync.getReminderLists(accountId, { refresh: true });
+  await remindersSync.getReminderLists(db, accountId, { refresh: true });
   assert.equal(listSelection(rw).writable, 1);
   assert.equal(listSelection(ro).writable, 0);
   db.prepare("UPDATE caldav_reminder_selection SET enabled = 1, target_module = 'tasks'").run();
@@ -239,7 +239,7 @@ test('Aufgaben: nur beschreibbare Listen sind Ziel, der Lauf laesst nur lesbare 
   assert.equal(task.external_source, 'local');
   assert.equal(task.target_caldav_list_url, ro, 'das Ziel wird nicht still geleert');
 
-  const lists = await remindersSync.getReminderLists(accountId);
+  const lists = await remindersSync.getReminderLists(db, accountId);
   const shared = lists.find((l) => l.listUrl === ro);
   assert.equal(shared.writable, false);
   assert.equal(shared.waitingUploads, 1);
@@ -249,7 +249,7 @@ test('Aufgaben: jeder Lauf frischt die Rechte der Listen auf (#1840)', async () 
   reset();
   const fake = /** @type {any} */ (dav);
   const list = fake.addCollection('todo', { name: 'Erinnerungen', components: ['VTODO'], privileges: RW });
-  await remindersSync.getReminderLists(accountId, { refresh: true });
+  await remindersSync.getReminderLists(db, accountId, { refresh: true });
   db.prepare("UPDATE caldav_reminder_selection SET enabled = 1, target_module = 'tasks'").run();
   assert.equal(listSelection(list).writable, 1);
   fake.reset();
@@ -261,14 +261,14 @@ test('Aufgaben: jeder Lauf frischt die Rechte der Listen auf (#1840)', async () 
 test('Einkauf: eine nur lesbare Liste wird gelesen, neue Artikel warten lokal', async () => {
   reset();
   const ro = dav.addCollection('shop', { name: 'Einkauf', components: ['VTODO'], privileges: RO });
-  await remindersSync.getReminderLists(accountId, { refresh: true });
+  await remindersSync.getReminderLists(db, accountId, { refresh: true });
   const listId = db.prepare("INSERT INTO shopping_lists (name, created_by) VALUES ('Einkauf', ?) RETURNING id").get(userId).id;
   db.prepare(`UPDATE caldav_reminder_selection SET enabled = 1, target_module = 'shopping', target_list_id = ?`).run(listId);
   db.prepare("INSERT INTO shopping_items (list_id, name) VALUES (?, 'Milch')").run(listId);
 
   await remindersSync.sync();
   assert.equal(puts().length, 0, 'kein PUT in die nur lesbare Liste');
-  const lists = await remindersSync.getReminderLists(accountId);
+  const lists = await remindersSync.getReminderLists(db, accountId);
   assert.equal(lists[0].writable, false);
   assert.equal(lists[0].waitingUploads, 1);
 });

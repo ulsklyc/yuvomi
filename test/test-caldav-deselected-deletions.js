@@ -695,7 +695,7 @@ function deleteTodoInYuvomi(module, table, row) {
   db.prepare(`DELETE FROM ${table} WHERE id = ?`).run(row.id);
 }
 
-const selectList = (url, enabled) => remindersSync.updateReminderSelection(accountId, url, { enabled });
+const selectList = (url, enabled) => remindersSync.updateReminderSelection(db, accountId, url, { enabled });
 
 for (const module of ['tasks', 'shopping']) {
   test(`${module}: abgewählte Liste - weder Lauf noch Sofortversuch löschen dort, der Auftrag altert nicht`, async () => {
@@ -983,7 +983,7 @@ test('tasks: eine Liste wechselt zum Einkauf - ihre Aufgaben bleiben, die Aufgab
   // nach dem Wechsel ungelesen, wie eine abgewählte. Das Ablösen der alten
   // Spiegel ist #3111.
   const { a } = await mirroredTodo();
-  remindersSync.updateReminderSelection(/** @type {any} */ (db.prepare('SELECT id FROM caldav_accounts').get()).id, a, { targetModule: 'shopping' });
+  remindersSync.updateReminderSelection(db, /** @type {any} */ (db.prepare('SELECT id FROM caldav_accounts').get()).id, a, { targetModule: 'shopping' });
   await remindersSync.sync();
   await remindersSync.sync();
   assert.equal(/** @type {any} */ (db.prepare('SELECT COUNT(*) AS c FROM tasks WHERE external_uid = ?').get(TODO_UID)).c, 1);
