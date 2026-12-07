@@ -1410,3 +1410,47 @@ test('#2328: unbekannte oder fehlende Einheit bleibt unangetastet', () => {
   assert.equal(s.previous.value_num, 15);
   assert.equal(s.previous.unit, 'furlong');
 });
+
+// --------------------------------------------------------
+// Die Kacheln der Browser-Sonde sind die der Seite
+// --------------------------------------------------------
+
+// test-metric-tile-fit-browser.js misst Umbrueche an einer statischen Seite mit
+// den echten Stylesheets und den Kacheln aus test/metric-tile-fixture.js. Hier:
+// die Fixture hat dasselbe Klassengeruest wie das, was beide Kachelbauer und
+// beide Raster zeichnen - mit Trendlinie und ohne, mit Einheit.
+test('die Kacheln der Browser-Sonde haben die Bauart beider Kachelbauer und Raster', async () => {
+  const { tile, HEALTH_HOSTS, TILE_CLASSES, skeleton } = await import('./metric-tile-fixture.js');
+  const { parseHtml, select } = await import('./fake-dom.js');
+  const { withHealth } = await import('./health-harness.js');
+  const geruest = (html) => skeleton(parseHtml(html), TILE_CLASSES);
+  const gewicht = VITAL_METRICS.find((m) => m.type === 'weight');
+  const messung = (id, day, value) => ({ id, type: 'weight', value_num: value, unit: 'kg', measured_at: `2026-06-${day}T07:00` });
+  const zwei = computeVitalSeries([messung(1, 14, 82.9), messung(2, 15, 82.4)], { type: 'weight', range: 'month', anchor: '2026-06-15', today: '2026-06-15' });
+  const eine = computeVitalSeries([messung(2, 15, 82.4)], { type: 'weight', range: 'month', anchor: '2026-06-15', today: '2026-06-15' });
+  const abraeumen = installMiniDom();
+  try {
+    for (const [wo, zeichne, extra] of [
+      ['Vitalwerte', (s) => health.cardMarkup(gewicht, s), ''],
+      ['Uebersicht', (s) => health.overviewVitalCardMarkup(gewicht, s), ' metric-card--inset'],
+    ]) {
+      const mitLinie = geruest(zeichne(zwei));
+      assert.ok(mitLinie.some((p) => p.endsWith('svg.metric-card__spark')) && mitLinie.some((p) => p.endsWith('span.metric-card__unit')),
+        `${wo}: Vorbedingung - Trendlinie und Einheit gezeichnet`);
+      assert.deepEqual(geruest(tile(extra, ['82,4', 'kg'], { spark: true })), mitLinie, `${wo}: die Kachel mit Trendlinie`);
+      const ohneLinie = geruest(zeichne(eine));
+      assert.ok(!ohneLinie.some((p) => p.endsWith('svg.metric-card__spark')), `${wo}: Vorbedingung - eine Messung zeichnet keine Linie`);
+      assert.deepEqual(geruest(tile(extra, ['82,4', 'kg'])), ohneLinie, `${wo}: die Kachel ohne Trendlinie`);
+    }
+  } finally { abraeumen(); }
+  // Die Raster: dieselben Klassen wie an der gezeichneten Seite.
+  const sonde = parseHtml(HEALTH_HOSTS);
+  const klassen = (el) => el && [...el.classList].sort();
+  const answers = { '/health/vitals': { data: [messung(1, 14, 82.9), messung(2, 15, 82.4)] } };
+  await withHealth({ route: '/health', answers }, ({ container }) => {
+    assert.deepEqual(klassen(container.querySelector('.health-overview__vitals-grid')), klassen(select(sonde, '#host-overview > *')[0]), 'das Raster der Uebersicht');
+  });
+  await withHealth({ route: '/health/vitals', answers }, ({ container }) => {
+    assert.deepEqual(klassen(container.querySelector('.health-vitals__cards')), klassen(select(sonde, '#host-vitals > *')[0]), 'das Raster der Vitalwerte-Seite');
+  });
+});

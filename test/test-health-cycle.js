@@ -2286,3 +2286,34 @@ test('R21 S7: Legende am Ring, Luft fuer die Tagesmarke, ein Traeger fuer den Be
   const head = rules.find((r) => r.selector.trim() === '.health-split > .split-view__detail .split-view__detail-head');
   assert.match(head?.body ?? '', /background-color:\s*transparent/, 'der Bereichskopf hat keine eigene Flaeche');
 });
+
+// --------------------------------------------------------
+// Der Zykluskopf der Browser-Sonde ist der der Seite
+// --------------------------------------------------------
+
+// test-metric-tile-fit-browser.js misst am Telefon, ob die Kennzahlreihe im
+// Zykluskopf die Spaltenbreite nimmt (R24, Critique G5 P0-1). Ihr Kopf kommt aus
+// test/metric-tile-fixture.js; hier: jeder Pfad seines Klassengeruests steht auch
+// im gezeichneten Kopf am Telefon (die Seite darf mehr zeichnen, nicht anders).
+test('der Zykluskopf der Browser-Sonde hat die Bauart der gezeichneten Seite', async () => {
+  const { HEALTH_HOSTS, CYCLE_CLASSES, skeleton } = await import('./metric-tile-fixture.js');
+  const { parseHtml } = await import('./fake-dom.js');
+  const { withHealth } = await import('./health-harness.js');
+  const sonde = skeleton(parseHtml(HEALTH_HOSTS).querySelector('#host-cycle'), CYCLE_CLASSES);
+  assert.ok(sonde.includes('div.cycle-hero > div.cycle-hero__side > div.cycle-stats > div.cycle-stat.metric-card'), 'Vorbedingung: die Sonde hat Kennzahlen im Kopf');
+  const answers = {
+    '/health/cycle/periods': { data: [
+      { id: 55, user_id: 1, start_date: '2026-11-20', end_date: '2026-11-24' },
+      { id: 54, user_id: 1, start_date: '2026-10-22', end_date: '2026-10-26' },
+      { id: 53, user_id: 1, start_date: '2026-09-23', end_date: '2026-09-27' },
+    ] },
+    '/health/cycle/logs': { data: [] },
+    '/health/cycle/settings': { data: { enabled: 1 } },
+  };
+  await withHealth({ route: '/health/cycle', answers, width: 390 }, ({ container }) => {
+    const kopf = container.querySelector('.cycle-hero');
+    assert.ok(kopf, 'der Zykluskopf ist gezeichnet');
+    const seite = skeleton(kopf.parentElement, CYCLE_CLASSES);
+    assert.deepEqual(sonde.filter((pfad) => !seite.includes(pfad)), [], 'die Sonde baut nichts, was die Seite nicht zeichnet');
+  });
+});
