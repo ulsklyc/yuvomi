@@ -42,6 +42,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   A field added to a response the app uses now always stays optional, so an app built against
   a newer server version does not fail to read an older server's dashboard.
 
+### Security
+- **The container image runs Node.js 24.23.0.** The image was still pinned to Node.js 24.22.2,
+  which misses the HTTP/2 and TLS fixes of Node.js 24.22.3 (#2859). Both stages of the
+  `Dockerfile` now pin the current `node:24-slim` digest.
+
 ## [2.98.0] - 2026-12-02
 
 ### Added
