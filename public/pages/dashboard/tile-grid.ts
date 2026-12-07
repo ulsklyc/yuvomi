@@ -1,11 +1,13 @@
 import { t } from '/i18n.js';
-import { esc } from '/utils/html.js';
 import { WIDGET_SIZE_PRESETS, contentSpanRows, dashboardQuery, suggestGridHoleFill, fillGridSpans, fillRowCount } from '/utils/dashboard-widgets.js';
 import { clampEventLimit } from '/shared/dashboard-event-limit.js';
 import { rememberLayoutHint, rememberHeadHint } from '/utils/dashboard-layout-hint.js';
 import { widgetSizeClass } from './customize/options-data.ts';
 import { widgetLabel } from './widgets.ts';
 import type { WidgetConfig } from './widgets.ts';
+import { html, nothing } from 'lit-html';
+import { directive } from 'lit-html/directive.js';
+import { ElementAttributes } from './markup.ts';
 import type { Markup } from './markup.ts';
 
 export function onPhoneStage() {
@@ -133,33 +135,73 @@ export function tileColumns(size?: string | null) {
   return Number(String(size ?? '1x1').split('x')[0]) >= 2 ? 2 : 1;
 }
 
-/** Eine Kachel ohne Eintrag: Kopf und genau die Leerzeile, in jeder Groesse. */
-export function emptySpanAttrs(size?: string | null) {
-  return tileSpanAttrs(() => ({ items: 0 }), size ?? '1x1');
-}
-
 /* `fill` (U14): so viele Zeilen hat die Kachel ueber das hinaus geladen, was
  * ihre Groesse zeigt. `model(size, k)` beschreibt sie dann mit k Zusatzzeilen,
  * und `data-fill-steps` sagt fuer k = 1 ... fill die Spuren, die sie dafuer
  * braeuchte (`fillRowCount`, applyRowFill). Die Spanne selbst bleibt die ohne
  * Zusatzzeilen - die Packung sieht sie nie. */
-export function tileSpanAttrs(model: (size: string, k?: number) => unknown, size: string, fill = 0) {
+/** Die Spanne einer Kachel als Zahlen: Spuren, Spuren je Groesse, Spuren je Zusatzzeile. Am Telefon keine. */
+function tileSpanParts(model: (size: string, k?: number) => unknown, size: string, fill = 0) {
   // Am Telefon steht jede Kachel in ihrer eigenen Hoehe untereinander (eine
   // Spalte, kein Raster aus Spuren): dort wird nichts gerechnet. Ein Wechsel
   // zur breiten Buehne baut die Uebersicht neu (createPhoneProgramFit).
-  if (onPhoneStage()) return '';
+  if (onPhoneStage()) return null;
   const rowsAt = (s: string, k = 0) => contentSpanRows(model(s, k) ?? {}).rows;
   const sizes = [...new Set([...SPAN_SIZES, size].filter(Boolean))];
   const steps = Array.from({ length: Math.max(0, fill | 0) }, (_, i) => rowsAt(size, i + 1));
-  return ` data-span-rows="${rowsAt(size)}" data-span-sizes="${sizes.map((s) => `${s}:${rowsAt(s)}`).join(',')}"`
-    + (steps.length ? ` data-fill-steps="${steps.join(',')}"` : '');
+  return { rows: rowsAt(size), sizes: sizes.map((s) => `${s}:${rowsAt(s)}`).join(','), steps: steps.join(',') };
 }
 
-/** Die Spanne aus dem Markup eines Renderers (erstes `data-span-rows`).
- *  Nur ein Markup-String traegt sie; ein Template ohne Spanne (die Huelle einer
- *  Erweiterung) hat keine. */
-export function tileSpanOf(html: Markup | null | undefined) {
-  if (typeof html !== 'string') return null;
+/* DIE SPANNE IN DER VORLAGE (2c). Was frueher `tileSpanAttrs` als Attributfolge in den
+ * String schrieb, setzt `tileSpan` als Direktive auf das Wurzelelement der
+ * Kachel (`<div class="widget" ${tileSpan(...)}>`). `tileSpanOf` liest sie aus
+ * der Vorlage zurueck, so wie es die erste `data-span-rows` im String las. */
+class TileSpanAttributes extends ElementAttributes {
+  override render(_rows: number, _sizes: string, _steps: string): unknown {
+    return nothing;
+  }
+
+  protected attributes([rows, sizes, steps]: unknown[]) {
+    return { 'data-span-rows': String(rows), 'data-span-sizes': String(sizes), 'data-fill-steps': steps ? String(steps) : null };
+  }
+}
+const spanAttributes = directive(TileSpanAttributes);
+
+/** Die Spanne einer Kachel als Element-Bindung: an das Wurzelelement der Kachel binden. */
+export function tileSpan(model: (size: string, k?: number) => unknown, size: string, fill = 0) {
+  const span = tileSpanParts(model, size, fill);
+  return span ? spanAttributes(span.rows, span.sizes, span.steps) : nothing;
+}
+
+/** Eine Kachel ohne Eintrag als Vorlage: Kopf und genau die Leerzeile. */
+export function emptySpan(size?: string | null) {
+  return tileSpan(() => ({ items: 0 }), size ?? '1x1');
+}
+
+type SpanFound = { rows: number; sizes: string; steps: string } | null;
+
+/** Die erste Spanne in einer Vorlage, in der Reihenfolge, in der sie gezeichnet wird. */
+function spanInTemplate(value: unknown): SpanFound {
+  if (Array.isArray(value)) {
+    for (const item of value) {
+      const span = spanInTemplate(item);
+      if (span) return span;
+    }
+    return null;
+  }
+  if (!value || typeof value !== 'object') return null;
+  const v = value as { _$litType$?: unknown; _$litDirective$?: unknown; values?: unknown[] };
+  if (v._$litDirective$ === TileSpanAttributes) {
+    const [rows, sizes, steps] = v.values ?? [];
+    return { rows: Number(rows), sizes: String(sizes ?? ''), steps: String(steps ?? '') };
+  }
+  return v._$litType$ !== undefined ? spanInTemplate(v.values) : null;
+}
+
+/** Die Spanne aus dem Markup eines Renderers (erstes `data-span-rows`, im
+ *  String wie in der Vorlage). Ohne Spanne (die Huelle einer Erweiterung) null. */
+export function tileSpanOf(html: Markup | null | undefined): SpanFound {
+  if (typeof html !== 'string') return html ? spanInTemplate(html) : null;
   const rows = /\sdata-span-rows="(\d+)"/.exec(html)?.[1];
   const sizes = /\sdata-span-sizes="([0-9x:,]*)"/.exec(html)?.[1];
   const steps = /\sdata-fill-steps="([0-9,]*)"/.exec(html)?.[1];
@@ -176,18 +218,24 @@ export function fillRows(loaded: unknown, shown: unknown) {
   return onPhoneStage() ? 0 : Math.min(FILL_ROWS_MAX, Math.max(0, (Number(loaded) || 0) - (Number(shown) || 0)));
 }
 
-/** Markiert die i-te Zeile einer Liste als Zusatzzeile, wenn sie hinter `cap` steht. */
-export function fillRowAttr(index: number, cap: number) {
-  return index >= cap ? ' data-fill-row' : '';
-}
-
 /* "+N weitere" kennt seine Zusatzzeilen: applyRowFill zaehlt herunter
  * (`data-more-key`, `data-more-rest`) und nimmt die Zeile weg, wenn alles
  * steht - oder setzt dann `data-more-done` (der Kalender behaelt seine
  * Faltzeile). */
-export function fillMoreAttrs(fill: number, rest: number, key = '', done = '') {
-  if (!(fill > 0)) return '';
-  return ` data-fill-more data-more-rest="${rest}"${key ? ` data-more-key="${esc(key)}"` : ''}${done ? ` data-more-done="${esc(done)}"` : ''}`;
+class FillMoreAttributes extends ElementAttributes {
+  override render(_rest: number, _key: string, _done: string): unknown {
+    return nothing;
+  }
+
+  protected attributes([rest, key, done]: unknown[]) {
+    return { 'data-fill-more': '', 'data-more-rest': String(rest), 'data-more-key': key ? String(key) : null, 'data-more-done': done ? String(done) : null };
+  }
+}
+const fillMoreAttributes = directive(FillMoreAttributes);
+
+/** Die Zusatzzeilen-Marken als Element-Bindung: an die Zeile „+N weitere" binden. */
+export function fillMore(fill: number, rest: number, key = '', done = '') {
+  return fill > 0 ? fillMoreAttributes(rest, key, done) : nothing;
 }
 
 /* Die zuletzt gezeichnete Spanne je Kachel - fuer den Layout-Hinweis, der dem
@@ -248,7 +296,7 @@ export function listTotal(total: unknown, loaded: number) {
 }
 
 export function listMoreLine(key: string, rest: number, fill = 0) {
-  return rest > 0 ? `<p class="widget-list-more"${fillMoreAttrs(fill, rest, key)}>${esc(t(key, { count: rest }))}</p>` : '';
+  return rest > 0 ? html`<p class="widget-list-more" ${fillMore(fill, rest, key)}>${t(key, { count: rest })}</p>` : nothing;
 }
 
 /* DATUM UND ABSTAND IN EINER ZEILE (#1454). Das Datum folgt der Stufung der
@@ -259,7 +307,7 @@ export function listMoreLine(key: string, rest: number, fill = 0) {
  * es einmal da. */
 export function dateAndCount(dateLabel: string | null | undefined, countLabel: string) {
   if (!dateLabel || dateLabel === countLabel) return countLabel;
-  return `${esc(dateLabel)} · ${countLabel}`;
+  return `${dateLabel} · ${countLabel}`;
 }
 
 /* DIE HOEHE JEDER KACHEL AUS DEM LETZTEN BILD (DW-P2-4, PLAN H9). Kacheln
@@ -577,11 +625,11 @@ export function renderGridHint(suggestion: { id: string; size: string }) {
     widget: widgetLabel(suggestion.id),
     size: preset ? t(preset.labelKey) : suggestion.size,
   });
-  return `
+  return html`
     <div class="dashboard-grid-hint" role="status">
-      <p class="dashboard-grid-hint__text">${esc(text)}</p>
+      <p class="dashboard-grid-hint__text">${text}</p>
       <button type="button" class="btn btn--ghost" data-grid-hint-apply
-              data-widget-id="${esc(suggestion.id)}" data-size="${esc(suggestion.size)}">${esc(t('dashboard.gridHoleApply'))}</button>
+              data-widget-id=${suggestion.id} data-size=${suggestion.size}>${t('dashboard.gridHoleApply')}</button>
     </div>`;
 }
 
@@ -616,7 +664,7 @@ export function updateWidgetConfig(config: WidgetConfig[], id: string, patch: Pa
  *     laengere Liste ist eine hoehere Kachel, nicht eine hoehere Zeile der
  *     Nachbarn. Seit U1 b (DW-P1-3) ist das die Regel fuer JEDE Liste: die
  *     Zahl hier ist die Obergrenze, die Hoehe kommt aus den gezeigten Zeilen
- *     (`tileSpanAttrs` -> `contentSpanRows`). Darstellung, keine gespeicherte
+ *     (`tileSpan` -> `contentSpanRows`). Darstellung, keine gespeicherte
  *     Groesse.
  *   - Beendete Termine zaehlen innerhalb der Zeilen, nach dem Kommenden
  *     (`ENDED_EVENTS_SHOWN`).

@@ -21,6 +21,7 @@
  */
 
 import test from 'node:test';
+import { markupOf } from './lit-markup.js';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { eachRule } from './css-rules.js';
@@ -565,17 +566,17 @@ test('Uebersicht: Familie, Geburtstage, Dienstplan, Belohnungen und Wandansicht'
   const { __test: dashboard, renderUpcomingBirthdays } = await import('../public/pages/dashboard/index.ts');
   const user = { id: 1, display_name: MINSU, avatar_color: '#34C759' };
 
-  assertShows(dashboard.renderFamilyWidget([user, { id: 2, display_name: 'Anna Maria Schmidt' }], { upcomingEvents: [] }), '민수', 'Familie');
-  assertShows(renderUpcomingBirthdays([{ id: 1, name: MINSU, days_until: 3, next_birthday: '2026-10-06', next_age: 9 }], '1x2'), '민수', 'Geburtstage');
+  assertShows(markupOf(dashboard.renderFamilyWidget([user, { id: 2, display_name: 'Anna Maria Schmidt' }], { upcomingEvents: [] })), '민수', 'Familie');
+  assertShows(markupOf(renderUpcomingBirthdays([{ id: 1, name: MINSU, days_until: 3, next_birthday: '2026-10-06', next_age: 9 }], '1x2')), '민수', 'Geburtstage');
 
   const type = { id: 1, name: 'Frueh', short_code: 'F', color: '#6C3AED' };
   const schedule = { hasTypes: true, entries: [{ user_id: 1, shift_type: type }] };
-  assertShows(dashboard.renderScheduleWidget(schedule, [user], '1x2'), '민수', 'Dienstplan');
+  assertShows(markupOf(dashboard.renderScheduleWidget(schedule, [user], '1x2')), '민수', 'Dienstplan');
 
-  const rewards = dashboard.renderRewardsWidget({
+  const rewards = markupOf(dashboard.renderRewardsWidget({
     view: 'household', me: 99, standings: [{ id: 1, display_name: MINSU, avatar_color: '#34C759', balance: 10 }],
     catalog: [], recent: [],
-  }, '2x2');
+  }, '2x2'));
   assertShows(rewards, '민수', 'Belohnungen');
 
   const wall = dashboard.renderWallWho({ users: /** @type {import('../public/pages/dashboard/state.ts').OverviewMember[]} */ ([user]) }, /** @type {import('../public/pages/dashboard/wall/program.ts').WallModel} */ ({ allRows: [/** @type {import('../public/pages/dashboard/today/program.ts').TodayRow} */ ({ who: /** @type {import('../public/pages/dashboard/state.ts').OverviewMember} */ ({ id: 1 }) })] }));
@@ -734,12 +735,12 @@ test('mit Haushalt: JEDER Aufrufer zeigt fuer Linda LI und fuer Leo LE', async (
     Hauspersonal: (name) => withState(hk.state(), {
       workers: [{ id: 7, display_name: name, current_session: null, today_session: null }],
     }, () => hk.renderWorkerSummary()),
-    'Uebersicht Familie': (name) => dashboard.renderFamilyWidget([person(name), { id: 2, display_name: 'Anna Schmidt' }], { upcomingEvents: [] }),
-    'Uebersicht Geburtstage': (name) => renderUpcomingBirthdays([{ id: 1, name, days_until: 3, next_birthday: '2026-10-06', next_age: 9 }], '1x2'),
-    'Uebersicht Dienstplan': (name) => dashboard.renderScheduleWidget({ hasTypes: true, entries: [{ user_id: 1, shift_type: shift }] }, [person(name)], '1x2'),
-    'Uebersicht Belohnungen': (name) => dashboard.renderRewardsWidget({
+    'Uebersicht Familie': (name) => markupOf(dashboard.renderFamilyWidget([person(name), { id: 2, display_name: 'Anna Schmidt' }], { upcomingEvents: [] })),
+    'Uebersicht Geburtstage': (name) => markupOf(renderUpcomingBirthdays([{ id: 1, name, days_until: 3, next_birthday: '2026-10-06', next_age: 9 }], '1x2')),
+    'Uebersicht Dienstplan': (name) => markupOf(dashboard.renderScheduleWidget({ hasTypes: true, entries: [{ user_id: 1, shift_type: shift }] }, [person(name)], '1x2')),
+    'Uebersicht Belohnungen': (name) => markupOf(dashboard.renderRewardsWidget({
       view: 'household', me: 99, standings: [{ id: 1, display_name: name, avatar_color: '#34C759', balance: 10 }], catalog: [], recent: [],
-    }, '2x2'),
+    }, '2x2')),
     'Uebersicht Wandansicht': (name) => dashboard.renderWallWho({ users: /** @type {import('../public/pages/dashboard/state.ts').OverviewMember[]} */ ([person(name)]) }, /** @type {import('../public/pages/dashboard/wall/program.ts').WallModel} */ ({ allRows: [/** @type {import('../public/pages/dashboard/today/program.ts').TodayRow} */ ({ who: /** @type {import('../public/pages/dashboard/state.ts').OverviewMember} */ ({ id: 1 }) })] })),
   };
 

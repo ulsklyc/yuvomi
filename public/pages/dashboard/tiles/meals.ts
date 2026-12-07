@@ -1,9 +1,10 @@
+import { html, nothing } from 'lit-html';
 import { t } from '/i18n.js';
-import { esc } from '/utils/html.js';
 import { renderAvatarStack } from '/components/user-multi-select.js';
 import { recipeThumbHtml } from '/utils/recipe-thumb.js';
 import { MEAL_ICONS, MEAL_LABELS, MEAL_ORDER, normalizeVisibleMealTypes } from '../format.ts';
-import { TILE_PARTS, tileColumns, tileSpanAttrs } from '../tile-grid.ts';
+import { TILE_PARTS, tileColumns, tileSpan } from '../tile-grid.ts';
+import { foreign } from '../markup.ts';
 import { widgetHeader } from '../tile-parts.ts';
 import type { Member } from './family.ts';
 import type { OverviewMeal, OverviewMember } from '../state.ts';
@@ -34,9 +35,9 @@ export function renderTodayMeals(meals: MealEntry[] | null | undefined, visibleM
     // `title`. Ohne Koch steht nichts da, der Slot sieht aus wie bisher.
     const cook = mealCookPerson(meal, users);
     const cookMark = cook
-      ? `<span class="meal-slot__cook">${renderAvatarStack([cook], { size: 20, maxVisible: 1 })}<span class="sr-only">${esc(t('meals.cookNamed', { name: cook.display_name }))}</span></span>`
-      : '';
-    return `
+      ? html`<span class="meal-slot__cook">${foreign(renderAvatarStack([cook], { size: 20, maxVisible: 1 }))}<span class="sr-only">${t('meals.cookNamed', { name: cook.display_name })}</span></span>`
+      : nothing;
+    return html`
       <div class="meal-slot ${meal ? 'meal-slot--filled' : ''}" data-type="${type}" data-route="/meals" role="button" tabindex="0">
         <div class="meal-slot__header">
           <span class="meal-slot__type">${mealLabels[type]}</span>
@@ -48,26 +49,26 @@ export function renderTodayMeals(meals: MealEntry[] | null | undefined, visibleM
           // gleich aussehendes Platzhalter-Symbol daneben waere Unruhe ohne
           // Aussage. Die Hoehe der Kachel haengt nicht daran - das Bild sitzt
           // in der Titelzeile und ist so hoch wie sie.
-          ? `${(meal.recipe_has_own_image || meal.recipe_has_image) ? recipeThumbHtml({
+          ? html`${(meal.recipe_has_own_image || meal.recipe_has_image) ? foreign(recipeThumbHtml({
               recipeId: meal.recipe_id,
               hasImage: meal.recipe_has_image,
               hasOwnImage: meal.recipe_has_own_image,
               imageVersion: meal.recipe_image_version,
               className: 'meal-slot__thumb',
-            }) : ''}<span class="meal-slot__title-text">${esc(meal.title)}</span>`
+            })) : nothing}<span class="meal-slot__title-text">${meal.title}</span>`
           : '-'}</div>
       </div>
     `;
-  }).join('');
+  });
 
   // Zwei Slots je Zeile; der Gerichtname steht breit in einer, schmal in zwei
   // Zeilen (dashboard.css, "MIT SPALTEN IST DIE ZEILE EIN TAKT").
   const slotRows = Math.ceil(normalizeVisibleMealTypes(visibleMealTypes).length / 2);
-  const span = tileSpanAttrs((s: string) => {
+  const span = tileSpan((s: string) => {
     const slot = tileColumns(s) >= 2 ? TILE_PARTS.mealSlot : TILE_PARTS.mealSlotTwoLines;
     return { body: TILE_PARTS.mealsPad + slotRows * slot + Math.max(0, slotRows - 1) * TILE_PARTS.mealGap };
   }, size);
-  return `<div class="widget widget--meals"${span}>
+  return html`<div class="widget widget--meals" ${span}>
     ${widgetHeader('meals', t('dashboard.todayMeals'), null, '/meals', t('dashboard.weekLink'))}
     <div class="meals-widget">
       <div class="meal-slots">${slots}</div>

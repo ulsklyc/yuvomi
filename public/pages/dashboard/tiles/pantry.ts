@@ -1,11 +1,11 @@
+import { html, nothing } from 'lit-html';
 import { getNumberFormat, t } from '/i18n.js';
-import { esc } from '/utils/html.js';
 import { EXPIRY_SOON_DAYS, pantryExpiryTone, pantryExpiryPhrase } from '/utils/pantry-status.js';
 import { locationLabel } from '/utils/pantry-locations.js';
 import { pantryQuantityLabel } from '/shared/pantry-units.js';
 import { hasIcon } from '/utils/lucide-icons.js';
-import { fillMoreAttrs, fillRowAttr, fillRows, listRowCap, tileSpanAttrs } from '../tile-grid.ts';
-import { widgetEmptyHtml, widgetHeader, widgetRows } from '../tile-parts.ts';
+import { fillMore, fillRows, listRowCap, tileSpan } from '../tile-grid.ts';
+import { widgetEmpty, widgetHeader, widgetRows } from '../tile-parts.ts';
 
 // --------------------------------------------------------
 // Vorrat-Widget „Laeuft bald ab" (Critique 2026-09-23)
@@ -60,12 +60,12 @@ export function renderPantryWidget(pantry: PantryData | null | undefined, size: 
   const pantryTotal = Number.isFinite(Number(pantry.total)) ? Number(pantry.total) : items.length;
   const cap = listRowCap(size);
   const fill = fillRows(items.length, cap);
-  const span = tileSpanAttrs((s: string, k = 0) => ({ items: items.length, total: pantryTotal, cap: listRowCap(s) + k }), size, fill);
+  const span = tileSpan((s: string, k = 0) => ({ items: items.length, total: pantryTotal, cap: listRowCap(s) + k }), size, fill);
 
   if (!items.length) {
-    return `<div class="widget widget--pantry"${span}>
+    return html`<div class="widget widget--pantry" ${span}>
       ${widgetHeader('pantry', title, null, '/pantry')}
-      ${widgetEmptyHtml(t('dashboard.pantryExpiringEmpty', { count: EXPIRY_SOON_DAYS }))}
+      ${widgetEmpty(t('dashboard.pantryExpiringEmpty', { count: EXPIRY_SOON_DAYS }))}
     </div>`;
   }
 
@@ -79,16 +79,16 @@ export function renderPantryWidget(pantry: PantryData | null | undefined, size: 
     const meta = [pantryQuantityText(item), item.location_name ? locationLabel(item.location_name) : '']
       .filter(Boolean).join(' · ');
     const filter = tone === 'expired' ? 'expired' : 'soon';
-    return `
-      <div class="list-row pantry-widget-row" data-route="/pantry?filter=${filter}" role="button" tabindex="0"${fillRowAttr(index, cap)}>
-        <span class="list-row__lead pantry-widget-row__icon" aria-hidden="true"><i data-lucide="${esc(icon)}"></i></span>
+    return html`
+      <div class="list-row pantry-widget-row" data-route="/pantry?filter=${filter}" role="button" tabindex="0" ?data-fill-row=${index >= cap}>
+        <span class="list-row__lead pantry-widget-row__icon" aria-hidden="true"><i data-lucide="${icon}"></i></span>
         <div class="list-row__main pantry-widget-row__body">
-          <div class="list-row__name pantry-widget-row__name">${esc(item.name)}</div>
-          <div class="list-row__meta pantry-widget-row__meta">${esc(meta)}</div>
+          <div class="list-row__name pantry-widget-row__name">${item.name}</div>
+          <div class="list-row__meta pantry-widget-row__meta">${meta}</div>
         </div>
-        <div class="list-row__end pantry-widget-row__days pantry-widget-row__days--${tone}">${esc(label)}</div>
+        <div class="list-row__end pantry-widget-row__days pantry-widget-row__days--${tone}">${label}</div>
       </div>`;
-  }).join('');
+  });
 
   // Gezaehlt gegen die SERVER-Gesamtzahl: der Server deckelt die Liste selbst,
   // und eine Fussnote aus der geladenen Laenge verschwiege genau diesen Schnitt
@@ -96,10 +96,10 @@ export function renderPantryWidget(pantry: PantryData | null | undefined, size: 
   const total = Number.isFinite(Number(pantry.total)) ? Number(pantry.total) : items.length;
   const rest = Math.max(0, total - Math.min(shown.length, cap));
   const more = rest > 0
-    ? `<p class="pantry-widget-more"${fillMoreAttrs(fill, rest, 'dashboard.pantryExpiringMore')}>${esc(t('dashboard.pantryExpiringMore', { count: rest }))}</p>`
-    : '';
+    ? html`<p class="pantry-widget-more" ${fillMore(fill, rest, 'dashboard.pantryExpiringMore')}>${t('dashboard.pantryExpiringMore', { count: rest })}</p>`
+    : nothing;
 
-  return `<div class="widget widget--pantry"${span}>
+  return html`<div class="widget widget--pantry" ${span}>
     ${widgetHeader('pantry', title, total, '/pantry')}
     <div class="widget__body widget__body--rows">${widgetRows(rows)}${more}</div>
   </div>`;

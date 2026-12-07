@@ -1,7 +1,7 @@
 import { nothing, render } from 'lit-html';
 import type { TemplateResult } from 'lit-html';
 import { Directive, PartType, directive } from 'lit-html/directive.js';
-import type { ChildPart, PartInfo } from 'lit-html/directive.js';
+import type { ChildPart, ElementPart, PartInfo } from 'lit-html/directive.js';
 
 // How the overview draws lit-html templates (Phase 4, step 2c).
 //
@@ -96,6 +96,64 @@ class ForeignMarkup extends Directive {
  * so two templates with the same foreign markup compare equal (`sameMarkup`).
  */
 export const foreign = directive(ForeignMarkup);
+
+class LazyImage extends Directive {
+  constructor(part: PartInfo) {
+    super(part);
+    if (part.type !== PartType.CHILD) throw new Error('lazyImage() belongs in child position');
+  }
+
+  render(_src: string): unknown {
+    return nothing;
+  }
+
+  override update(part: ChildPart, [src]: [string]) {
+    const scope = part.options?.creationScope as Document | undefined;
+    const img = (typeof scope?.createElement === 'function' ? scope : document).createElement('img');
+    img.setAttribute('src', src);
+    img.setAttribute('alt', '');
+    img.setAttribute('loading', 'lazy');
+    return img;
+  }
+}
+
+/**
+ * An uploaded picture (avatar, birthday photo, quick-link image) as
+ * `<img src alt="" loading="lazy">` in child position. The picture is stored
+ * as a `data:` URL, which `safeUrl()` refuses for every URL binding of a
+ * template (LIT-URL); for an image it is no script. The node is built the way
+ * the quick-links manager builds its face (`faceInner`), with the same
+ * attributes the markup strings wrote. The argument is the URL itself, a
+ * string, so `sameMarkup` compares it like any other value.
+ */
+export const lazyImage = directive(LazyImage);
+
+/**
+ * Attributes a directive sets on the element it is bound to (`<div ${dir()}>`):
+ * what a markup string wrote as a run of attributes (` data-a="1" data-b="2"`).
+ * A null value leaves the attribute out. The subclass names the attributes for
+ * its arguments; its arguments are primitives, so `sameMarkup` compares them.
+ */
+export abstract class ElementAttributes extends Directive {
+  constructor(part: PartInfo) {
+    super(part);
+    if (part.type !== PartType.ELEMENT) throw new Error(`${this.constructor.name} belongs on an element`);
+  }
+
+  render(..._args: unknown[]): unknown {
+    return nothing;
+  }
+
+  protected abstract attributes(args: unknown[]): Record<string, string | null>;
+
+  override update(part: ElementPart, args: unknown[]) {
+    for (const [name, value] of Object.entries(this.attributes(args))) {
+      if (value == null) part.element.removeAttribute(name);
+      else part.element.setAttribute(name, value);
+    }
+    return nothing;
+  }
+}
 
 /** A child value: a template as it is, a string from before step 2c as foreign markup. */
 export function asChild(value: Markup | null | undefined) {

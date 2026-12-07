@@ -36,7 +36,7 @@ const { __test } = await import('../public/pages/dashboard/index.ts');
 const { widgetHeader, renderDashboardLayout, renderMetricTiles, mergePhoneDisplayCfg } = __test;
 
 test('die Badge-Zahl steht nicht im Namen der Ueberschrift', () => {
-  const html = widgetHeader('birthdays', 'Geburtstage', 5, '/birthdays');
+  const html = markupOf(widgetHeader('birthdays', 'Geburtstage', 5, '/birthdays'));
   // Reichweite: die Zahl wird ueberhaupt gezeigt - sonst waere „nicht im Namen" trivial wahr.
   assert.match(html, /class="widget__badge"[^>]*>5</, 'die Badge zeigt die Zahl weiterhin');
   const name = accessibleText(h3Of(html));
@@ -45,7 +45,7 @@ test('die Badge-Zahl steht nicht im Namen der Ueberschrift', () => {
 });
 
 test('die Zahl bleibt hoerbar - mit Kontext, ausserhalb der Ueberschrift', () => {
-  const html = widgetHeader('birthdays', 'Geburtstage', 5, '/birthdays');
+  const html = markupOf(widgetHeader('birthdays', 'Geburtstage', 5, '/birthdays'));
   const afterHeading = html.slice(html.indexOf('</h3>'));
   assert.match(afterHeading, /class="sr-only"[^>]*>\s*dashboard\.badgeCount\{(?:"|&quot;)count(?:"|&quot;):5\}/,
     'hinter der Ueberschrift steht die Zahl als Satz („5 Eintraege") fuer den Screenreader');
@@ -53,7 +53,7 @@ test('die Zahl bleibt hoerbar - mit Kontext, ausserhalb der Ueberschrift', () =>
 
 test('ohne Zahl kein Zaehler-Text - auch nicht unsichtbar', () => {
   for (const count of [0, null, undefined, 'x']) {
-    const html = widgetHeader('birthdays', 'Geburtstage', count, '/birthdays');
+    const html = markupOf(widgetHeader('birthdays', 'Geburtstage', count, '/birthdays'));
     assert.ok(!/badgeCount/.test(html), `count=${String(count)}: ein leerer Kopf sagt keine Zahl an`);
     assert.ok(!/widget__badge/.test(html), `count=${String(count)}: und zeigt keine`);
   }
@@ -63,7 +63,7 @@ test('die Signatur bleibt: fuenf Positionsargumente plus optionaler Siegel-Slug'
   // Parallel rufen neue Widgets widgetHeader auf - ein Umbau der Signatur
   // braeche sie still. `length` zaehlt die Parameter vor dem ersten Default.
   assert.equal(widgetHeader.length, 5);
-  const html = widgetHeader('countdown', 'Countdowns', 2, null, null, 'calendar');
+  const html = markupOf(widgetHeader('countdown', 'Countdowns', 2, null, null, 'calendar'));
   assert.match(html, /--seal-accent: var\(--module-calendar/, 'sealSlug wirkt weiter');
   assert.ok(!/widget__link/.test(html), 'ohne Ziel weiterhin kein Link');
 });
@@ -106,10 +106,10 @@ test('jedes Widget-Siegel nennt einen Modulton, den tokens.css kennt (R18)', asy
       try { html = markupOf(renderers[id]?.('1x1') ?? ''); } catch { html = ''; }
       const drawn = slugsOf(html);
       if (drawn.length) sealed.push(id);
-      for (const slug of [...drawn, ...slugsOf(__test.renderWidgetError(id))]) {
+      for (const slug of [...drawn, ...slugsOf(markupOf(__test.renderWidgetError(id)))]) {
         if (!known.has(slug)) offenders.push(`${id}: --module-${slug} gibt es nicht`);
       }
-      if (!slugsOf(__test.renderWidgetError(id)).length) offenders.push(`${id}: die Fehlerkachel nennt keinen Modulton`);
+      if (!slugsOf(markupOf(__test.renderWidgetError(id))).length) offenders.push(`${id}: die Fehlerkachel nennt keinen Modulton`);
     }
   } finally {
     console.error = quiet;
@@ -120,7 +120,7 @@ test('jedes Widget-Siegel nennt einen Modulton, den tokens.css kennt (R18)', asy
 
   // Und die Regel selbst, an den Formen, die eine Adresse haben kann.
   for (const href of ['/budget?tab=budget', '/budget#monat', '/budget/', '/budget/x?y=1']) {
-    assert.deepEqual(slugsOf(widgetHeader('budget', 'Budget', null, href)), ['budget'], href);
+    assert.deepEqual(slugsOf(markupOf(widgetHeader('budget', 'Budget', null, href))), ['budget'], href);
   }
 });
 
@@ -163,7 +163,7 @@ test('die Kennzahlen-Reihe hat eine Ueberschrift', () => {
     birthdays: [{ days_until: 3, name: 'Anna', kind: 'birthday' }],
     pinnedNotes: [{ id: 1, pinned: 1 }], pinnedNotesCount: 1,
   };
-  const html = renderMetricTiles(data, 'EUR');
+  const html = markupOf(renderMetricTiles(data, 'EUR'));
   assert.ok(/metric-tiles/.test(html), `Reichweite: die Reihe wurde gerendert: ${html.slice(0, 120)}`);
   const h3 = html.match(/<h3\b([^>]*)>([\s\S]*?)<\/h3>/);
   assert.ok(h3, 'die Kachelreihe war das einzige Widget ohne Ueberschrift');
@@ -191,7 +191,7 @@ test('„Verwalten" am Familie-Widget fuehrt an das Familienblatt - und nur, wer
 
     const admin = familyWidgetOf(markupOf(renderDashboardLayout(cfg, { users: /** @type {OverviewMember[]} */ (/** @type {Partial<OverviewMember>[]} */ (users)) }, null, 'EUR',
       { familyManage: familyManageHref({ role: 'admin' }) })));
-    assert.match(admin, /<a href="\/settings\/admin\/family"[^>]*class="widget__link"/, 'Admin: fest ans Familienblatt');
+    assert.match(admin, /<a (?=[^>]*href="\/settings\/admin\/family")[^>]*class="widget__link"/, 'Admin: fest ans Familienblatt');
 
     assert.equal(familyManageHref({ role: 'member' }), null, 'Mitglied darf das Blatt nicht oeffnen');
     const member = familyWidgetOf(markupOf(renderDashboardLayout(cfg, { users: /** @type {OverviewMember[]} */ (/** @type {Partial<OverviewMember>[]} */ (users)) }, null, 'EUR',
@@ -209,7 +209,7 @@ test('„Verwalten" am Familie-Widget fuehrt an das Familienblatt - und nur, wer
       const after = familyWidgetOf(page.html());
       // Nur diese Kachel: die Notizen dahinter tragen ihren eigenen Link.
       const family = after.slice(0, after.indexOf('class="widget-wrapper') >>> 0);
-      if (link) assert.match(family, /<a href="\/settings\/admin\/family"[^>]*class="widget__link"/, 'Admin: die Uebersicht zeichnet den Link ans Familienblatt');
+      if (link) assert.match(family, /<a (?=[^>]*href="\/settings\/admin\/family")[^>]*class="widget__link"/, 'Admin: die Uebersicht zeichnet den Link ans Familienblatt');
       else assert.doesNotMatch(family, /widget__link/, 'Mitglied: die Uebersicht zeichnet keinen Link');
     } finally {
       page.restore();
@@ -938,8 +938,8 @@ test('Dashboard: ein Wort fuer den Kopf-Link, Onboarding-Karte als schwebende Ta
   const renderers = __test.dashboardTileRenderers(cfg, /** @type {DashboardData} */ (/** @type {unknown} */ ({ users: [{ id: 1, display_name: 'Alex', role: 'admin' }] })), null, 'EUR', { familyManage: __test.familyManageHref({ role: 'admin' }) });
   const linkWord = (html) => /class="widget__link"[^>]*>\s*([^<]*?)\s*</.exec(html)?.[1];
   const family = markupOf(renderers.family('1x2'));
-  assert.ok(linkWord(renderers.notes('1x1')), 'Reichweite: die Notizen tragen ihr Link-Wort');
-  assert.equal(linkWord(family), linkWord(renderers.notes('1x1')), 'die Familie nimmt das gemeinsame Link-Wort');
+  assert.ok(linkWord(markupOf(renderers.notes('1x1'))), 'Reichweite: die Notizen tragen ihr Link-Wort');
+  assert.equal(linkWord(family), linkWord(markupOf(renderers.notes('1x1'))), 'die Familie nimmt das gemeinsame Link-Wort');
   assert.doesNotMatch(family, /dashboard\.manage\b/, 'kein eigenes „Verwalten"');
 
   const tour = '<div class="onboarding-overlay"><div class="onboarding-card"></div></div>';
@@ -1193,9 +1193,9 @@ test('R14 P2: mergePhoneDisplayCfg haelt Desktop-Optionen, nimmt Reihenfolge und
 // --------------------------------------------------------------------------
 test('DW-P3-2: die Fehlerkachel traegt eine h3 mit Siegel ihres Moduls und die ruhige Zeile mit Wiederholen', () => {
   for (const [id, slug] of [['tasks', 'tasks'], ['schedule', 'schedule'], ['nutrition', 'health'], ['weather', 'dashboard'], ['family', 'contacts']]) {
-    const html = __test.renderWidgetError(id);
+    const html = markupOf(__test.renderWidgetError(id));
     assert.match(html, /<h3 class="widget__title">/, `${id}: der Kopf ist eine Ueberschrift`);
-    assert.match(html, new RegExp(`<span class="module-seal module-seal--sm" style="--seal-accent: var\\(--module-${slug}, var\\(--color-accent\\)\\)"`),
+    assert.match(html, new RegExp(`<span class="module-seal module-seal--sm"[^>]*style="--seal-accent: var\\(--module-${slug}, var\\(--color-accent\\)\\)"`),
       `${id}: das Vollton-Siegel nennt die Herkunft (${slug})`);
     assert.doesNotMatch(html, /widget__title-icon|<span class="widget__title"/, `${id}: kein eigener Kopf-Dialekt`);
     assert.match(html, /role="alert"/, `${id}: der Fehler wird angesagt`);
@@ -1445,9 +1445,9 @@ test('Review p11 (B7): openNewTask uebernimmt tasks_default_target, ohne dass di
 // --------------------------------------------------------------------------
 test('DW-P2-11: die leeren Kacheln sprechen die eine ruhige Zeile - Satz, Aktion am Ende, kein Glyphen-Dialekt', () => {
   const rows = {
-    waste: __test.renderWasteWidget({ items: [] }, '1x1'),
-    quicklinks: __test.renderQuickLinks([]),
-    shopping: __test.renderShoppingLists([]),
+    waste: markupOf(__test.renderWasteWidget({ items: [] }, '1x1')),
+    quicklinks: markupOf(__test.renderQuickLinks([])),
+    shopping: markupOf(__test.renderShoppingLists([])),
   };
   for (const [id, html] of Object.entries(rows)) {
     const row = html.match(/<div class="card-empty-row widget__empty">\s*<span class="card-empty-row__text" id="([^"]+)">[^<]+<\/span>\s*<button type="button" class="btn btn--secondary btn--sm card-empty-row__action"([^>]*)>/);
@@ -1456,7 +1456,7 @@ test('DW-P2-11: die leeren Kacheln sprechen die eine ruhige Zeile - Satz, Aktion
     assert.doesNotMatch(html, /empty-state__icon|widget__empty-cta/, `${id}: keine Glyphe, kein Akzent-Textknopf`);
   }
   // Ohne Aktion: nur der Satz, ohne Verweis.
-  const pantry = __test.renderPantryWidget({ items: [] }, '1x1');
+  const pantry = markupOf(__test.renderPantryWidget({ items: [] }, '1x1'));
   assert.match(pantry, /<div class="card-empty-row widget__empty">\s*<span class="card-empty-row__text">/);
 });
 

@@ -1,8 +1,11 @@
 import { t } from '/i18n.js';
-import { esc } from '/utils/html.js';
+import { html, nothing } from 'lit-html';
+import { safeUrl } from '/utils/safe-url.ts';
 import { moduleIconHTML } from '/nav-icons.js';
 import { cardEmptyRowHtml } from '/utils/empty-state.js';
 import { widgetIcon } from './widgets.ts';
+import { asChild, foreign } from './markup.ts';
+import type { Markup } from './markup.ts';
 
 /** Die Aktion einer leeren Kachel: ein Knopf, der in den Modul-Flow fuehrt. */
 export interface EmptyAction {
@@ -42,7 +45,7 @@ export interface EmptyAction {
  * weil kein Kopf ihn je fragte. Notizen trug hier weiter `pin`, waehrend die
  * Leiste daneben `sticky-note` zeichnete. Wer die Id uebergibt, kann diese
  * Abweichung gar nicht mehr schreiben. */
-export function widgetHeader(widgetId: string, title: string, count: unknown, linkHref: string | null, linkLabel?: string | null, sealSlug: string | null = null, { action = '' }: { action?: string } = {}) {
+export function widgetHeader(widgetId: string, title: string, count: unknown, linkHref: string | null, linkLabel?: string | null, sealSlug: string | null = null, { action = '' }: { action?: Markup } = {}) {
   const icon = widgetIcon(widgetId);
   // Ein eigenes Link-Label spricht auch im aria-Label mit eigener Stimme:
   // „Alle: Familienmitglieder" für einen „Verwalten"-Link wäre eine Lüge.
@@ -63,11 +66,11 @@ export function widgetHeader(widgetId: string, title: string, count: unknown, li
   const numericCount = Number(count);
   const hasCount = count != null && Number.isFinite(numericCount) && numericCount > 0;
   const badge = hasCount
-    ? `<span aria-hidden="true" class="widget__badge">${count}</span>`
-    : '';
+    ? html`<span aria-hidden="true" class="widget__badge">${count}</span>`
+    : nothing;
   const countText = hasCount
-    ? `<span class="sr-only">${esc(t('dashboard.badgeCount', { count: numericCount }))}</span>`
-    : '';
+    ? html`<span class="sr-only">${t('dashboard.badgeCount', { count: numericCount })}</span>`
+    : nothing;
   // OHNE ZIEL KEIN LINK. Jede Kachel bis #647 gehoerte genau einer Seite, und
   // „Alle" fuehrte dorthin. Der Countdown gehoert mehreren: seine Zeilen kommen
   // aus Kalender, Aufgaben und Dokumenten, und jede fuehrt selbst an ihren Ort.
@@ -75,11 +78,11 @@ export function widgetHeader(widgetId: string, title: string, count: unknown, li
   // den Rest der Liste falsch. `href="null"` waere die schlechtere
   // Antwort auf dieselbe Frage gewesen.
   const link = linkHref
-    ? `<a href="${linkHref}" data-route="${linkHref}" class="widget__link"
-         aria-label="${esc(customLabel ? `${linkLabel}: ${title}` : t('dashboard.allLinkFor', { module: title }))}">
+    ? html`<a href=${safeUrl(linkHref)} data-route=${linkHref} class="widget__link"
+         aria-label=${customLabel ? `${linkLabel}: ${title}` : t('dashboard.allLinkFor', { module: title })}>
         ${linkLabel}
       </a>`
-    : '';
+    : nothing;
   // Herkunfts-Regel (Block 2): das Dashboard ist eine Mischstelle, also
   // traegt jeder Widget-Kopf das Markensiegel seines Moduls. Der Slug kommt
   // aus dem ersten Segment der Widget-Route; ein unbekannter Slug faellt im
@@ -97,22 +100,22 @@ export function widgetHeader(widgetId: string, title: string, count: unknown, li
   // `var(--module-budget?tab=budget, ...)`, eine ungueltige Deklaration - das
   // Budget-Siegel stand im geerbten Violett der Uebersicht (R18).
   const slug = sealSlug ?? ((linkHref || '').split(/[?#]/)[0].split('/')[1] || '');
-  const seal = slug ? ` style="--seal-accent: var(--module-${slug}, var(--color-accent))"` : '';
+  const seal = slug ? `--seal-accent: var(--module-${slug}, var(--color-accent))` : nothing;
   // Vollton statt Toenung (Widget-Kopf-Kur 2026-08-17): das Siegel ist seit
   // dem Rueckbau des Absenderbands der EINZIGE Farbtraeger des Kopfes. Die
   // Klasse `--vivid` steht hier nicht mehr, weil es die Toenung nicht mehr
   // gibt: der Vollton ist seither das eine Gesicht des Siegels (layout.css).
-  return `
+  return html`
     <div class="widget__header">
       <h3 class="widget__title">
-        <span class="module-seal module-seal--sm"${seal} aria-hidden="true">
-          ${moduleIconHTML(icon)}
+        <span class="module-seal module-seal--sm" style=${seal} aria-hidden="true">
+          ${foreign(moduleIconHTML(icon))}
         </span>
         <span class="widget__title-text">${title}</span>
         ${badge}
       </h3>
       ${countText}
-      ${link}${action}
+      ${link}${asChild(action)}
     </div>
   `;
 }
@@ -125,8 +128,9 @@ export function widgetHeader(widgetId: string, title: string, count: unknown, li
  * Siegel im Kopf nennt die Kachel schon; die Zeile sagt nur noch, was fehlt,
  * und bietet am Ende den einen Weg dahin. `.widget__empty` bleibt die Klasse
  * des Traegers (Polster der Kachel, Sonden der Browser-Suiten). */
-export function widgetEmptyHtml(text: string, action: EmptyAction | null = null, widgetId = '') {
-  return cardEmptyRowHtml(text, { action, className: 'widget__empty', id: action && widgetId ? `widget-empty-${widgetId}` : '' });
+/* Die Zeile baut utils/empty-state.js als String: als fremdes Markup ein Kind der Vorlage. */
+export function widgetEmpty(text: string, action: EmptyAction | null = null, widgetId = '') {
+  return foreign(cardEmptyRowHtml(text, { action, className: 'widget__empty', id: action && widgetId ? `widget-empty-${widgetId}` : '' }));
 }
 
 // Die Aktion einer leeren Kachel fuehrt in den Modul-Flow - dasselbe
@@ -143,10 +147,10 @@ export function emptyRouteAction(route: string, label: string): EmptyAction {
 // --------------------------------------------------------
 
 export function skeletonWidget(lines = 3) {
-  const lineHtml = Array.from({ length: lines }, (_, i) => `
+  const lineHtml = Array.from({ length: lines }, (_, i) => html`
     <div class="skeleton skeleton-line ${i % 2 === 0 ? 'skeleton-line--full' : 'skeleton-line--medium'}"></div>
-  `).join('');
-  return `
+  `);
+  return html`
     <div class="widget-skeleton">
       <div class="skeleton skeleton-line skeleton-line--short"></div>
       ${lineHtml}
@@ -169,6 +173,8 @@ export const TASK_STATUS_IN_PROGRESS = () => t('tasks.statusInProgress');
  * Zeilen-Dialekte in einem Raster (Titel 15/600 bis 17/600, Fuehrung 5 bis
  * 40px, drei Trennerformen). Was die Liste kommentiert ("+N weitere"), steht
  * ausserhalb - eine Fussnote ist kein Eintrag. */
-export function widgetRows(rows: string, { tag = 'div', className = '' }: { tag?: string; className?: string } = {}) {
-  return `<${tag} class="widget__rows row-divided${className ? ` ${className}` : ''}">${rows}</${tag}>`;
+export function widgetRows(rows: unknown, { tag = 'div', className = '' }: { tag?: 'div' | 'ul'; className?: string } = {}) {
+  const classes = `widget__rows row-divided${className ? ` ${className}` : ''}`;
+  // Der Tag ist kein Wert einer Vorlage (lit haelt dort keinen Teil): je Tag eine.
+  return tag === 'ul' ? html`<ul class=${classes}>${rows}</ul>` : html`<div class=${classes}>${rows}</div>`;
 }

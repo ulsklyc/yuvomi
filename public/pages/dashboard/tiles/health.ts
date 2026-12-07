@@ -1,15 +1,17 @@
+import { html, nothing } from 'lit-html';
+import type { TemplateResult } from 'lit-html';
 import { moduleAccess } from '/permissions.js';
 import { t } from '/i18n.js';
 import { relativeDateLabel } from '/utils/day-label.js';
-import { esc } from '/utils/html.js';
 import { PHASE, predictCycle } from '/shared/health-cycle.js';
 import { NUTRIENTS, nutrientProgress } from '/utils/health-nutrition.js';
 import { fastingClockSwitchHtml, finishFasting, startFasting, fastingError, startFastingClock } from '/components/fasting-controls.js';
 import { refocusAfterRender } from '/components/modal.js';
 import { TILE_GEOMETRY } from '/utils/dashboard-widgets.js';
 import { cardEmptyRowHtml } from '/utils/empty-state.js';
-import { TILE_PARTS, emptySpanAttrs, tileColumns, tileSpanAttrs } from '../tile-grid.ts';
-import { emptyRouteAction, widgetEmptyHtml, widgetHeader } from '../tile-parts.ts';
+import { TILE_PARTS, emptySpan, tileColumns, tileSpan } from '../tile-grid.ts';
+import { emptyRouteAction, widgetEmpty, widgetHeader } from '../tile-parts.ts';
+import { foreign } from '../markup.ts';
 import { fmtDashNum } from './schedule.ts';
 
 export interface HealthData {
@@ -54,9 +56,9 @@ export interface NutritionData {
 
 export function renderHealthWidget(health: HealthData | null | undefined, size = '2x1') {
   if (!health?.hasMeds) {
-    return `<div class="widget widget--health"${emptySpanAttrs(size)}>
+    return html`<div class="widget widget--health" ${emptySpan(size)}>
       ${widgetHeader('health', t('nav.health'), null, '/health')}
-      ${widgetEmptyHtml(t('dashboard.healthNoMeds'), emptyRouteAction('/health', t('common.add')), 'health')}
+      ${widgetEmpty(t('dashboard.healthNoMeds'), emptyRouteAction('/health', t('common.add')), 'health')}
     </div>`;
   }
 
@@ -67,25 +69,25 @@ export function renderHealthWidget(health: HealthData | null | undefined, size =
   const allTaken = total > 0 && taken >= total;
 
   const lowChip = lowStock > 0
-    ? `<div class="health-widget__refill"><i data-lucide="package" aria-hidden="true"></i><span>${t('dashboard.healthRefill', { count: lowStock })}</span></div>`
-    : '';
+    ? html`<div class="health-widget__refill"><i data-lucide="package" aria-hidden="true"></i><span>${t('dashboard.healthRefill', { count: lowStock })}</span></div>`
+    : nothing;
 
-  let main: string;
+  let main: TemplateResult;
   if (total === 0) {
-    main = `<div class="health-widget__none">
+    main = html`<div class="health-widget__none">
       <i data-lucide="coffee" class="health-widget__none-icon" aria-hidden="true"></i>
       <span>${t('dashboard.healthNoDosesToday')}</span>
     </div>`;
   } else {
     const status = allTaken
-      ? `<div class="health-widget__status health-widget__status--done"><i data-lucide="check" aria-hidden="true"></i>${t('dashboard.healthAllTaken')}</div>`
+      ? html`<div class="health-widget__status health-widget__status--done"><i data-lucide="check" aria-hidden="true"></i>${t('dashboard.healthAllTaken')}</div>`
       : health?.nextDose
-        ? `<div class="health-widget__next">
-            <span class="health-widget__next-time">${esc(health.nextDose.time)}</span>
-            <span class="health-widget__next-name">${esc(health.nextDose.name)}</span>
+        ? html`<div class="health-widget__next">
+            <span class="health-widget__next-time">${health.nextDose.time}</span>
+            <span class="health-widget__next-name">${health.nextDose.name}</span>
           </div>`
-        : '';
-    main = `
+        : nothing;
+    main = html`
       <div class="health-widget__progress">
         <div class="health-widget__bar" role="img" aria-label="${t('dashboard.healthDosesProgress', { taken, total })}">
           <div class="health-widget__bar-fill${allTaken ? ' health-widget__bar-fill--done' : ''}" style="--dose-scale:${pct}"></div>
@@ -97,12 +99,12 @@ export function renderHealthWidget(health: HealthData | null | undefined, size =
   }
 
   // Fortschritt und Satz darunter, oder "heute nichts"; dazu ggf. der Chip.
-  const span = tileSpanAttrs(() => ({
+  const span = tileSpan(() => ({
     body: TILE_PARTS.statusPad
       + (total === 0 ? TILE_PARTS.healthNone : TILE_PARTS.healthProgress + (allTaken || health?.nextDose ? TILE_PARTS.statusLine : 0))
       + (lowStock > 0 ? TILE_PARTS.statusChip : 0),
   }), size);
-  return `<div class="widget widget--health"${span}>
+  return html`<div class="widget widget--health" ${span}>
     ${widgetHeader('health', t('nav.health'), null, '/health')}
     <div class="widget__body">
       <div class="health-widget">${main}${lowChip}</div>
@@ -149,9 +151,9 @@ export function renderCycleWidget(cycle: CycleData | null | undefined, size = '2
 
   // Ohne Historie: Onboarding-Empty statt Fehlerkachel — führt in den Zyklus-Flow.
   if (!prediction.hasData) {
-    return `<div class="widget widget--cycle"${emptySpanAttrs(size)}>
+    return html`<div class="widget widget--cycle" ${emptySpan(size)}>
       ${widgetHeader('cycle', t('health.cycle.title'), null, '/health/cycle')}
-      ${widgetEmptyHtml(t('health.cycle.emptyTitle'), emptyRouteAction('/health/cycle', t('health.cycle.add')), 'cycle')}
+      ${widgetEmpty(t('health.cycle.emptyTitle'), emptyRouteAction('/health/cycle', t('health.cycle.add')), 'cycle')}
     </div>`;
   }
 
@@ -162,8 +164,8 @@ export function renderCycleWidget(cycle: CycleData | null | undefined, size = '2
   // Zaehler schon „heute", steht das Wort nicht zweimal da.
   const nextLabel = relativeDateLabel(prediction.nextStart);
   const cycleDate = nextLabel && nextLabel.toLowerCase() !== countdown.toLowerCase()
-    ? `<span class="cycle-widget__date">${esc(nextLabel)}</span>`
-    : '';
+    ? html`<span class="cycle-widget__date">${nextLabel}</span>`
+    : nothing;
   const phaseColor = CYCLE_WIDGET_PHASE_COLOR[prediction.phase] || 'var(--module-health)';
 
   // Mini-Fortschrittsring: Zyklustag / Ø-Zyklus als einzelner Bogen in Phasenfarbe.
@@ -173,28 +175,28 @@ export function renderCycleWidget(cycle: CycleData | null | undefined, size = '2
   const lit = (frac * C).toFixed(2);
   const gap = (C - frac * C).toFixed(2);
 
-  const ring = `
-    <svg class="cycle-widget__ring" viewBox="0 0 64 64" role="img" aria-label="${esc(`${phaseLabel} · ${dayText}`)}">
+  const ring = html`
+    <svg class="cycle-widget__ring" viewBox="0 0 64 64" role="img" aria-label="${phaseLabel} · ${dayText}">
       <circle class="cycle-widget__ring-track" cx="32" cy="32" r="${R}" fill="none" stroke-width="6" />
       <circle class="cycle-widget__ring-arc" cx="32" cy="32" r="${R}" fill="none" stroke="${phaseColor}"
         stroke-width="6" stroke-linecap="round" stroke-dasharray="${lit} ${gap}" transform="rotate(-90 32 32)" />
-      <text class="cycle-widget__ring-num" x="32" y="32" text-anchor="middle" dominant-baseline="central">${esc(prediction.cycleDay)}</text>
+      <text class="cycle-widget__ring-num" x="32" y="32" text-anchor="middle" dominant-baseline="central">${prediction.cycleDay}</text>
     </svg>`;
 
   // Ring neben Phase, Countdown und ggf. Datum - die hoehere der beiden Spalten.
-  const span = tileSpanAttrs(() => ({
-    body: TILE_PARTS.statusPad + Math.max(TILE_PARTS.cycleRing, TILE_PARTS.cycleInfo + (cycleDate ? TILE_PARTS.cycleDate : 0)),
+  const span = tileSpan(() => ({
+    body: TILE_PARTS.statusPad + Math.max(TILE_PARTS.cycleRing, TILE_PARTS.cycleInfo + (cycleDate !== nothing ? TILE_PARTS.cycleDate : 0)),
   }), size);
-  return `<div class="widget widget--cycle"${span}>
+  return html`<div class="widget widget--cycle" ${span}>
     ${widgetHeader('cycle', t('health.cycle.title'), null, '/health/cycle')}
     <div class="widget__body">
-      <div class="cycle-widget" data-phase="${esc(prediction.phase)}">
+      <div class="cycle-widget" data-phase="${prediction.phase}">
         ${ring}
         <div class="cycle-widget__info">
-          <span class="cycle-widget__phase">${esc(phaseLabel)}</span>
+          <span class="cycle-widget__phase">${phaseLabel}</span>
           <span class="cycle-widget__next">
-            <span class="cycle-widget__next-label">${esc(t('health.cycle.status.nextPeriod'))}</span>
-            <span class="cycle-widget__countdown">${esc(countdown)}</span>
+            <span class="cycle-widget__next-label">${t('health.cycle.status.nextPeriod')}</span>
+            <span class="cycle-widget__countdown">${countdown}</span>
           </span>
           ${cycleDate}
         </div>
@@ -216,10 +218,10 @@ export function renderFastingWidget(fasting: FastingData | null | undefined, siz
   if (!fasting) throw new Error('fasting widget slice failed to load');
   const active = fasting.active;
   const writable = moduleAccess('health') === 'write';
-  const span = tileSpanAttrs((s: string) => ({
+  const span = tileSpan((s: string) => ({
     body: (active ? TILE_PARTS.fastingActive : TILE_PARTS.fasting)[tileColumns(s) >= 2 ? 'wide' : 'narrow'],
   }), size);
-  return `<div class="widget widget--fasting"${span}>${widgetHeader('fasting', t('health.fasting.title'), null, null, null, 'health')}
+  return html`<div class="widget widget--fasting" ${span}>${widgetHeader('fasting', t('health.fasting.title'), null, null, null, 'health')}
     <div class="fasting-widget">
       <div class="fasting-dial fasting-dial--segmented" data-fasting-progress><div data-fasting-segments></div></div>
       <div class="fasting-widget__controls">
@@ -228,10 +230,10 @@ export function renderFastingWidget(fasting: FastingData | null | undefined, siz
           <strong class="fasting-widget__timer" data-fasting-timer>00:00:00</strong>
           <span class="fasting-widget__meta" data-fasting-days></span>
         </div>
-        ${fastingClockSwitchHtml()}
-        ${active ? '<span class="fasting-widget__remaining" data-fasting-remaining></span>' : ''}
+        ${foreign(fastingClockSwitchHtml())}
+        ${active ? html`<span class="fasting-widget__remaining" data-fasting-remaining></span>` : nothing}
         <p class="sr-only" role="status" aria-live="polite" data-fasting-announcement></p>
-        <div class="fasting-widget__actions">${writable ? `<button type="button" class="btn btn--secondary btn--sm" data-fasting-widget-action>${esc(t(active ? 'health.fasting.finish' : 'health.fasting.start'))}</button>` : `<p class="form-hint">${esc(t('health.fasting.readOnly'))}</p>`}<a href="/health/fasting#history" class="btn btn--ghost btn--sm">${esc(t('health.fasting.history'))}</a></div>
+        <div class="fasting-widget__actions">${writable ? html`<button type="button" class="btn btn--secondary btn--sm" data-fasting-widget-action>${t(active ? 'health.fasting.finish' : 'health.fasting.start')}</button>` : html`<p class="form-hint">${t('health.fasting.readOnly')}</p>`}<a href="/health/fasting#history" class="btn btn--ghost btn--sm">${t('health.fasting.history')}</a></div>
       </div>
       <p class="form-hint fasting-widget__error" role="alert" data-fasting-widget-error></p>
     </div></div>`;
@@ -290,9 +292,9 @@ export function renderNutritionWidget(nutrition: NutritionData | null | undefine
   const writable = moduleAccess('health') === 'write';
 
   if (!target) {
-    return `<div class="widget widget--nutrition"${emptySpanAttrs(size)}>
+    return html`<div class="widget widget--nutrition" ${emptySpan(size)}>
       ${widgetHeader('nutrition', t('health.nutrition.title'), null, '/health/nutrition')}
-      ${widgetEmptyHtml(t('dashboard.nutritionNoTarget'), writable ? emptyRouteAction('/health/nutrition', t('health.nutrition.targetSet')) : null, 'nutrition')}
+      ${widgetEmpty(t('dashboard.nutritionNoTarget'), writable ? emptyRouteAction('/health/nutrition', t('health.nutrition.targetSet')) : null, 'nutrition')}
     </div>`;
   }
 
@@ -307,32 +309,32 @@ export function renderNutritionWidget(nutrition: NutritionData | null | undefine
       const text = t('health.nutrition.ofTarget', {
         value: fmtDashNum(value), target: fmtDashNum(target[n.key]), unit: t(n.unitKey),
       });
-      return `<li class="nutrition-widget__row">
-        <span class="nutrition-widget__label">${esc(t(n.labelKey))}</span>
+      return html`<li class="nutrition-widget__row">
+        <span class="nutrition-widget__label">${t(n.labelKey)}</span>
         <span class="nutrition-widget__bar${progress.over ? ' nutrition-widget__bar--over' : ''}"
-              role="img" aria-label="${esc(`${t(n.labelKey)}: ${text}`)}">
+              role="img" aria-label="${t(n.labelKey)}: ${text}">
           <span class="nutrition-widget__fill" style="--nutrition-scale:${progress.ratio}"></span>
         </span>
-        <span class="nutrition-widget__value">${esc(text)}</span>
+        <span class="nutrition-widget__value">${text}</span>
       </li>`;
     });
 
   const body = rows.length
-    ? `<ul class="nutrition-widget__rows">${rows.join('')}</ul>`
-    : cardEmptyRowHtml(t('dashboard.nutritionNoTarget'));
+    ? html`<ul class="nutrition-widget__rows">${rows}</ul>`
+    : foreign(cardEmptyRowHtml(t('dashboard.nutritionNoTarget')));
 
   // Eine Zeile je Naehrwert mit Ziel (Wort, Zahl, Balken darunter), dann die Zaehlzeile.
-  const span = tileSpanAttrs(() => ({
+  const span = tileSpan(() => ({
     body: TILE_PARTS.nutritionPad + (rows.length
       ? rows.length * TILE_PARTS.nutritionRow + (rows.length - 1) * TILE_PARTS.nutritionGap
       : TILE_GEOMETRY.empty) + TILE_PARTS.nutritionCount,
   }), size);
-  return `<div class="widget widget--nutrition"${span}>
+  return html`<div class="widget widget--nutrition" ${span}>
     ${widgetHeader('nutrition', t('health.nutrition.title'), null, '/health/nutrition')}
     <div class="widget__body">
       <div class="nutrition-widget">
         ${body}
-        <p class="nutrition-widget__count">${esc(t('dashboard.nutritionEntries', { count: Number(nutrition.entryCount) || 0 }))}</p>
+        <p class="nutrition-widget__count">${t('dashboard.nutritionEntries', { count: Number(nutrition.entryCount) || 0 })}</p>
       </div>
     </div>
   </div>`;

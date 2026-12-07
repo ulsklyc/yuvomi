@@ -1,12 +1,13 @@
+import { html, nothing } from 'lit-html';
 import { t } from '/i18n.js';
 import { getReadableTextColor } from '/utils/color.js';
 import { relativeDateLabel } from '/utils/day-label.js';
 import { daysFromTodayText } from '/utils/date-format.js';
-import { esc } from '/utils/html.js';
 import { initials } from '/utils/initials.js';
 import { countdownPhrase, countdownRank } from '/utils/countdown.js';
-import { dateAndCount, fillMoreAttrs, fillRowAttr, fillRows, listMoreLine, listRowCap, listTotal, tileSpanAttrs } from '../tile-grid.ts';
-import { widgetEmptyHtml, widgetHeader, widgetRows } from '../tile-parts.ts';
+import { dateAndCount, fillMore, fillRows, listMoreLine, listRowCap, listTotal, tileSpan } from '../tile-grid.ts';
+import { widgetEmpty, widgetHeader, widgetRows } from '../tile-parts.ts';
+import { lazyImage } from '../markup.ts';
 import { COUNTDOWN_MODULE, visibleCountdowns } from '../widgets.ts';
 
 export interface Birthday {
@@ -40,11 +41,11 @@ export function renderUpcomingBirthdays(allBirthdays: Birthday[], size: string, 
   const cap = listRowCap(size);
   const fill = fillRows(allBirthdays.length, cap);
   const birthdays = allBirthdays.slice(0, cap + fill);
-  const span = tileSpanAttrs((s: string, k = 0) => ({ items: allBirthdays.length, total: listTotal(total, allBirthdays.length), cap: listRowCap(s) + k }), size, fill);
+  const span = tileSpan((s: string, k = 0) => ({ items: allBirthdays.length, total: listTotal(total, allBirthdays.length), cap: listRowCap(s) + k }), size, fill);
   if (!birthdays.length) {
-    return `<div class="widget widget--birthdays"${span}>
+    return html`<div class="widget widget--birthdays" ${span}>
       ${widgetHeader('birthdays', t('nav.birthdays'), 0, '/birthdays')}
-      ${widgetEmptyHtml(t('dashboard.noBirthdays'))}
+      ${widgetEmpty(t('dashboard.noBirthdays'))}
     </div>`;
   }
 
@@ -58,29 +59,29 @@ export function renderUpcomingBirthdays(allBirthdays: Birthday[], size: string, 
     // Verknuepfung behalten die Toenung: sie haben keine Identitaetsfarbe, und
     // eine erfundene (Hash) spraeche die Farbsprache der Familie fuer Fremde.
     const avatarStyle = b.family_user_color
-      ? ` style="background-color:${esc(b.family_user_color)};color:${getReadableTextColor(b.family_user_color)}"`
-      : '';
+      ? `background-color:${b.family_user_color};color:${getReadableTextColor(b.family_user_color)}`
+      : nothing;
     const occasionLabel = b.kind === 'name_day'
       ? t('birthdays.nameDay')
       : b.next_age != null
         ? t('birthdays.turnsAge', { age: b.next_age })
         : '';
-    return `
-      <div class="list-row birthday-widget-item" data-route="${esc(b.id != null ? `/birthdays?open=${encodeURIComponent(String(b.id))}` : '/birthdays')}" role="button" tabindex="0"${fillRowAttr(index, cap)}>
-        <div class="list-row__lead birthday-widget-item__avatar"${avatarStyle}>
-          ${b.photo_data ? `<img src="${esc(b.photo_data)}" alt="" loading="lazy">` : `<span>${esc(initials(b.name))}</span>`}
+    return html`
+      <div class="list-row birthday-widget-item" data-route=${b.id != null ? `/birthdays?open=${encodeURIComponent(String(b.id))}` : '/birthdays'} role="button" tabindex="0" ?data-fill-row=${index >= cap}>
+        <div class="list-row__lead birthday-widget-item__avatar" style=${avatarStyle}>
+          ${b.photo_data ? lazyImage(b.photo_data) : html`<span>${initials(b.name)}</span>`}
         </div>
         <div class="list-row__main birthday-widget-item__body">
-          <div class="list-row__name birthday-widget-item__name">${esc(b.name)}</div>
+          <div class="list-row__name birthday-widget-item__name">${b.name}</div>
           <div class="list-row__meta birthday-widget-item__meta">${dateAndCount(relativeDateLabel(b.next_date ?? b.next_birthday), daysLabel)}</div>
         </div>
-        ${occasionLabel ? `<div class="list-row__end birthday-widget-item__age">${esc(occasionLabel)}</div>` : ''}
+        ${occasionLabel ? html`<div class="list-row__end birthday-widget-item__age">${occasionLabel}</div>` : nothing}
       </div>
     `;
-  }).join('');
+  });
 
   const gesamt = listTotal(total, allBirthdays.length);
-  return `<div class="widget widget--birthdays"${span}>
+  return html`<div class="widget widget--birthdays" ${span}>
     ${widgetHeader('birthdays', t('nav.birthdays'), gesamt, '/birthdays')}
     <div class="widget__body widget__body--rows">${widgetRows(items)}${listMoreLine('dashboard.birthdaysMore', gesamt - Math.min(birthdays.length, cap), fill)}</div>
   </div>`;
@@ -109,7 +110,7 @@ export function renderCountdowns(allItems: Countdown[], size: string, total: num
   // Kein Leerzustand: ohne Countdown ist die Kachel nicht leer, sondern nicht
   // vorhanden (isWidgetModuleEnabled). Diese Zeile ist der Notausgang für den
   // Fall, dass die Verfügbarkeit und die Daten auseinanderlaufen.
-  if (!items.length) return '';
+  if (!items.length) return nothing;
 
   const rows = items.map((c: Countdown, index) => {
     const phrase = countdownPhrase(c.days_until);
@@ -120,13 +121,13 @@ export function renderCountdowns(allItems: Countdown[], size: string, total: num
     // Die Person trennt zwei Reisepässe im Haushalt (#1705); sie steht mit dem
     // Datum in der einen Metazeile, die feste Zeilenhöhe bleibt.
     const metaText = [when && when !== label ? when : '', c.person_name || ''].filter(Boolean).join(' · ');
-    const meta = metaText ? `<div class="list-row__meta countdown-item__meta">${esc(metaText)}</div>` : '';
+    const meta = metaText ? html`<div class="list-row__meta countdown-item__meta">${metaText}</div>` : nothing;
     // Die Farbe des Termins trägt die Zeile als schmale Marke - dieselbe
     // Zuordnung, die er im Kalender hat. Aufgaben und Dokumente haben keine, sie
     // bekommen den Modulton.
     const accent = c.color
-      ? ` style="--countdown-accent:${esc(c.color)}"`
-      : ` style="--countdown-accent:var(--module-${COUNTDOWN_MODULE[c.source]}, var(--color-accent))"`;
+      ? `--countdown-accent:${c.color}`
+      : `--countdown-accent:var(--module-${COUNTDOWN_MODULE[c.source]}, var(--color-accent))`;
     /* DIE ZEILE TRIFFT IHR OBJEKT, nicht sein Modul - wie jede andere Zeile des
      * Dashboards. Sie führte auf `/tasks` bzw. `/calendar`, und damit landete
      * „Führerschein verlängern, ca. 3 Jahre" in einer ungefilterten Liste, in
@@ -142,22 +143,22 @@ export function renderCountdowns(allItems: Countdown[], size: string, total: num
     const route = c.source === 'document'
       ? `/documents?open=${encodeURIComponent(String(c.id))}`
       : `/calendar?open=${encodeURIComponent(String(c.id))}&date=${encodeURIComponent(c.date)}`;
-    const anchor = c.source === 'task'
-      ? ` data-task-id="${esc(String(c.id))}" data-task-title="${esc(c.title)}"`
-      : ` data-route="${esc(route)}"`;
-    return `
-      <div class="list-row countdown-item" role="button" tabindex="0"${anchor}${accent}${fillRowAttr(index, cap)}>
+    const isTask = c.source === 'task';
+    return html`
+      <div class="list-row countdown-item" role="button" tabindex="0"
+           data-task-id=${isTask ? String(c.id) : nothing} data-task-title=${isTask ? c.title : nothing}
+           data-route=${isTask ? nothing : route} style=${accent} ?data-fill-row=${index >= cap}>
         <span class="list-row__lead countdown-item__icon" aria-hidden="true">
-          <i data-lucide="${esc(c.icon || 'calendar')}"></i>
+          <i data-lucide="${c.icon || 'calendar'}"></i>
         </span>
         <div class="list-row__main countdown-item__body">
-          <div class="list-row__name countdown-item__title">${esc(c.title)}</div>
+          <div class="list-row__name countdown-item__title">${c.title}</div>
           ${meta}
         </div>
-        <div class="list-row__end countdown-item__days countdown-item__days--${countdownRank(c.days_until)}">${esc(label)}</div>
+        <div class="list-row__end countdown-item__days countdown-item__days--${countdownRank(c.days_until)}">${label}</div>
       </div>
     `;
-  }).join('');
+  });
 
   /* SIEGEL UND KOPFBAND SPRECHEN JETZT DENSELBEN TON, und der Ton ist der der
    * Übersicht. Hier stand `'calendar'`: ein teal Kalendersiegel in einem
@@ -182,11 +183,11 @@ export function renderCountdowns(allItems: Countdown[], size: string, total: num
   const gesamt = Number.isFinite(Number(total)) ? Number(total) : shown.length;
   const rest = Math.max(0, gesamt - Math.min(items.length, cap));
   const more = rest > 0
-    ? `<p class="countdown-more"${fillMoreAttrs(fill, rest, 'dashboard.countdownMore')}>${esc(t('dashboard.countdownMore', { count: rest }))}</p>`
-    : '';
+    ? html`<p class="countdown-more" ${fillMore(fill, rest, 'dashboard.countdownMore')}>${t('dashboard.countdownMore', { count: rest })}</p>`
+    : nothing;
 
-  const span = tileSpanAttrs((s: string, k = 0) => ({ items: shown.length, total: gesamt, cap: listRowCap(s) + k }), size, fill);
-  return `<div class="widget widget--countdown"${span}>
+  const span = tileSpan((s: string, k = 0) => ({ items: shown.length, total: gesamt, cap: listRowCap(s) + k }), size, fill);
+  return html`<div class="widget widget--countdown" ${span}>
     ${widgetHeader('countdown', t('dashboard.countdownTitle'), gesamt, null, null, 'dashboard')}
     <div class="widget__body widget__body--rows">${widgetRows(rows)}${more}</div>
   </div>`;

@@ -24,6 +24,7 @@
  * Ausfuehren: npm run test:dashboard-today
  */
 import test, { mock } from 'node:test';
+import { markupOf } from './lit-markup.js';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import http from 'node:http';
@@ -368,7 +369,7 @@ const BERLIN_DAY = [
 function tileRows(html) {
   // Seit DW-P2-10 ist der Tag das erste Wort der Metazeile ("Heute · 17:00 ·
   // Ort"), nicht mehr eine Pille davor; `badge` liest dieses Wort.
-  return [...html.matchAll(/<div class="list-row event-item([^"]*)"[\s\S]*?event-item__title">([^<]*)<\/div>[\s\S]*?event-item__time">([\s\S]*?)<\/div>/g)]
+  return [...html.matchAll(/<div [^>]*class="list-row event-item([^"]*)"[\s\S]*?event-item__title">([^<]*)<\/div>[\s\S]*?event-item__time">([\s\S]*?)<\/div>/g)]
     .map(([, cls, title, time]) => ({
       title,
       ended: cls.includes('event-item--ended'),
@@ -378,7 +379,7 @@ function tileRows(html) {
 }
 
 test('#1457 Kachel: ein Termin von gestern steht heute, mit „ganztaegig" oder „bis"', inBrowser(THU_10_BERLIN, 'Europe/Berlin', () => {
-  const rows = tileRows(dash.renderUpcomingEvents(BERLIN_DAY, { now: new Date() }));
+  const rows = tileRows(markupOf(dash.renderUpcomingEvents(BERLIN_DAY, { now: new Date() })));
   const by = Object.fromEntries(rows.map((row) => [row.title, row]));
   assert.deepEqual(by.Reise, { title: 'Reise', ended: false, badge: 'common.today', time: 'dashboard.allDay' },
     'laeuft ueber heute hinaus: heute, ohne die Startzeit von gestern');
@@ -389,7 +390,7 @@ test('#1457 Kachel: ein Termin von gestern steht heute, mit „ganztaegig" oder 
 
   // Ein Ende um genau 00:00 schliesst den Tag davor (#804): die Reise bis
   // heute Mitternacht endet heute, sie laeuft morgen nicht weiter.
-  const [midnight] = tileRows(dash.renderUpcomingEvents([ev(9, 'Bis Mitternacht', '2026-09-23T18:00', '2026-09-25T00:00')], { now: new Date() }));
+  const [midnight] = tileRows(markupOf(dash.renderUpcomingEvents([ev(9, 'Bis Mitternacht', '2026-09-23T18:00', '2026-09-25T00:00')], { now: new Date() })));
   assert.equal(midnight.time, 'dashboard.todayUntil{"time":"2026-09-25T00:00"}');
 }));
 
@@ -407,7 +408,7 @@ test('#1457 Heute-Blatt: der laufende Termin steht oben, der beendete nicht', in
 
 test('#1457 Familienkarte: wer auf Reise ist, ist nicht „heute frei"', inBrowser(THU_10_BERLIN, 'Europe/Berlin', () => {
   const events = [ev(1, 'Reise', '2026-09-23T18:00', '2026-09-25T12:00', { assigned_users: [{ id: KID.id }] })];
-  const html = dash.renderFamilyWidget([KID], { upcomingEvents: events, familyEvents: events });
+  const html = markupOf(dash.renderFamilyWidget([KID], { upcomingEvents: events, familyEvents: events }));
   const status = (/family-member__status[^"]*">([^<]*)</.exec(html) || [])[1];
   assert.equal(status, 'Reise', `die laufende Reise ist der Termin von heute, bekam ${status}`);
 }));
@@ -472,10 +473,10 @@ test('#1449 Browser: die Karte liest familyEvents, nicht die Liste der Kachel', 
   const evening = mk(30, 'Leo Abend', '2026-09-24T21:00', '2026-09-24T22:00', leo);
   // Die Liste der Kachel: zwei beendete aus dem Pool, fuenf Kommende - ohne Leos Abend.
   const tile = [...morning, ...afternoon];
-  const html = dash.renderFamilyWidget([anna, leo], {
+  const html = markupOf(dash.renderFamilyWidget([anna, leo], {
     upcomingEvents: tile,
     familyEvents: [...morning, ...afternoon, evening],
-  });
+  }));
   const statusOf = (name) => (new RegExp(`family-member__name">${name}</span>\\s*<span class="list-row__meta family-member__status[^"]*">([^<]*)<`).exec(html) || [])[1];
   assert.equal(statusOf('Leo'), '2026-09-24T21:00 Leo Abend', `Leo hat heute noch den Abend, bekam ${statusOf('Leo')}`);
 }));
@@ -1127,8 +1128,8 @@ test('R22 D16 + R23: die Anfrage folgt den Punkten - im Kindkonto wie in der Elt
   const emma = { id: 7, display_name: 'Emma', avatar_color: '#AF52DE', balance: 30 };
   const leo = { id: 8, display_name: 'Leo', avatar_color: '#FF9500', balance: 60 };
   const views = {
-    Kindkonto: dash.renderRewardsWidget({ view: 'self', me: 7, standings: [emma], catalog: [], pending: 1, recent: [] }, '1x2'),
-    'Eltern-Sicht': dash.renderRewardsWidget({ view: 'approver', me: 1, standings: [emma, leo], catalog: [], pending: 2 }, '1x2'),
+    Kindkonto: markupOf(dash.renderRewardsWidget({ view: 'self', me: 7, standings: [emma], catalog: [], pending: 1, recent: [] }, '1x2')),
+    'Eltern-Sicht': markupOf(dash.renderRewardsWidget({ view: 'approver', me: 1, standings: [emma, leo], catalog: [], pending: 2 }, '1x2')),
   };
   for (const [name, html] of Object.entries(views)) {
     const [footer] = select(parseHtml(`<div class="dashboard"><div class="widget">${html}</div></div>`), '.rewards-widget__footer');

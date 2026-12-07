@@ -1,10 +1,11 @@
+import { html, nothing } from 'lit-html';
 import { getNumberFormat, t } from '/i18n.js';
 import { AVATAR_FALLBACK_COLOR, getReadableTextColor } from '/utils/color.js';
-import { esc } from '/utils/html.js';
 import { initials } from '/utils/initials.js';
 import { shiftTypeLabel } from '/utils/shift-label.js';
-import { fillRowAttr, fillRows, listRowCap, tileSpanAttrs } from '../tile-grid.ts';
-import { emptyRouteAction, widgetEmptyHtml, widgetHeader, widgetRows } from '../tile-parts.ts';
+import { fillRows, listRowCap, tileSpan } from '../tile-grid.ts';
+import { emptyRouteAction, widgetEmpty, widgetHeader, widgetRows } from '../tile-parts.ts';
+import { lazyImage } from '../markup.ts';
 import type { Member } from './family.ts';
 
 /** Eine Naehrwert-Zahl auf der Kachel: hoechstens eine Nachkommastelle. */
@@ -62,19 +63,19 @@ export function renderScheduleWidget(schedule: ScheduleData | null | undefined, 
   // Kein "+N weitere": die Kachel nennt die Zahl der Schichten im Kopf.
   const cap = listRowCap(size);
   const fill = hasTypes ? fillRows(entries.length, cap) : 0;
-  const span = tileSpanAttrs((s: string, k = 0) => ({ items: hasTypes ? entries.length : 0, cap: listRowCap(s) + k, more: false }), size, fill);
+  const span = tileSpan((s: string, k = 0) => ({ items: hasTypes ? entries.length : 0, cap: listRowCap(s) + k, more: false }), size, fill);
 
   if (!hasTypes) {
-    return `<div class="widget widget--schedule"${span}>
+    return html`<div class="widget widget--schedule" ${span}>
       ${widgetHeader('schedule', t('nav.schedule'), null, '/schedule')}
-      ${widgetEmptyHtml(t('dashboard.scheduleEmpty'), emptyRouteAction('/schedule', t('common.add')), 'schedule')}
+      ${widgetEmpty(t('dashboard.scheduleEmpty'), emptyRouteAction('/schedule', t('common.add')), 'schedule')}
     </div>`;
   }
 
   if (!entries.length) {
-    return `<div class="widget widget--schedule"${span}>
+    return html`<div class="widget widget--schedule" ${span}>
       ${widgetHeader('schedule', t('nav.schedule'), null, '/schedule/patterns')}
-      ${widgetEmptyHtml(t('schedule.empty'))}
+      ${widgetEmpty(t('schedule.empty'))}
     </div>`;
   }
 
@@ -105,30 +106,30 @@ export function renderScheduleWidget(schedule: ScheduleData | null | undefined, 
     const type = entry.shift_type;
     const accent = user?.avatar_color || AVATAR_FALLBACK_COLOR;
     const avatarInner = user?.avatar_data
-      ? `<img src="${esc(user.avatar_data)}" alt="" loading="lazy">`
-      : esc(initials(user?.display_name ?? ''));
+      ? lazyImage(user.avatar_data)
+      : initials(user?.display_name ?? '');
     const shiftLabel = type
-      ? esc(shiftTypeLabel(type))
-      : esc(t('schedule.freeDay'));
+      ? shiftTypeLabel(type)
+      : t('schedule.freeDay');
     const swatchColor = type ? type.color : 'var(--color-border)';
     // Eigene Punkt-Klasse statt `.schedule-swatch` (schedule.css): router.js
     // laedt pro Route nur das CSS des eigenen Moduls nach - auf `/` liegt
     // dashboard.css, schedule.css nie. Ein geteilter Klassenname waere eine
     // unsichtbare Abhaengigkeit zwischen zwei Stylesheets, die nie gemeinsam
     // laufen wuerden.
-    const icon = type?.icon ? `<i data-lucide="${esc(type.icon)}" class="schedule-widget-row__icon" aria-hidden="true"></i>` : '';
-    const badge = entry.source === 'extra' ? `<i data-lucide="layers" class="schedule-widget-row__extra-badge" aria-label="${esc(t('schedule.extraBadgeLabel'))}"></i>` : '';
-    return `
-      <div class="list-row schedule-widget-row" data-route="/schedule/patterns" role="button" tabindex="0"${fillRowAttr(index, cap)}>
-        <span class="list-row__lead schedule-widget-row__avatar" style="background:${esc(accent)};color:${getReadableTextColor(accent)}">${avatarInner}</span>
+    const icon = type?.icon ? html`<i data-lucide="${type.icon}" class="schedule-widget-row__icon" aria-hidden="true"></i>` : nothing;
+    const badge = entry.source === 'extra' ? html`<i data-lucide="layers" class="schedule-widget-row__extra-badge" aria-label="${t('schedule.extraBadgeLabel')}"></i>` : nothing;
+    return html`
+      <div class="list-row schedule-widget-row" data-route="/schedule/patterns" role="button" tabindex="0" ?data-fill-row=${index >= cap}>
+        <span class="list-row__lead schedule-widget-row__avatar" style="background:${accent};color:${getReadableTextColor(accent)}">${avatarInner}</span>
         <span class="list-row__main">
-          <span class="list-row__name schedule-widget-row__name">${esc(user?.display_name ?? '')}</span>
-          <span class="list-row__meta schedule-widget-row__shift"><span class="schedule-widget-row__dot" style="--schedule-color:${esc(swatchColor)}"></span>${icon}${shiftLabel}${badge}</span>
+          <span class="list-row__name schedule-widget-row__name">${user?.display_name ?? ''}</span>
+          <span class="list-row__meta schedule-widget-row__shift"><span class="schedule-widget-row__dot" style="--schedule-color:${swatchColor}"></span>${icon}${shiftLabel}${badge}</span>
         </span>
       </div>`;
-  }).join('');
+  });
 
-  return `<div class="widget widget--schedule"${span}>
+  return html`<div class="widget widget--schedule" ${span}>
     ${widgetHeader('schedule', t('nav.schedule'), onShift, '/schedule/patterns')}
     <div class="widget__body widget__body--rows">${widgetRows(rows, { className: 'schedule-widget' })}</div>
   </div>`;

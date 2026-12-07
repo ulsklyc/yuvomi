@@ -1160,7 +1160,7 @@ test('Termin-Kachel: beendete Termine treten zurueck, das Limit zaehlt nur Komme
     id: 10 + i, title: `Vorbei ${i}`,
     start_datetime: `${today}T0${i + 1}:00:00`, end_datetime: `${today}T0${i + 1}:30:00`,
   }));
-  const html = __test.renderUpcomingEvents([...ended, eveningEvent()], { now: todayAt(19, 28) });
+  const html = markupOf(__test.renderUpcomingEvents([...ended, eveningEvent()], { now: todayAt(19, 28) }));
   nodeAssert.match(html, /Elternabend/, 'der kommende Abendtermin steht in der Kachel');
   const endedRows = html.match(/event-item--ended/g) ?? [];
   nodeAssert.equal(endedRows.length, 2, 'die zwei juengsten beendeten stehen zurueckgetreten darueber');
@@ -1174,7 +1174,7 @@ test('Notiz-Widget: nur der Auszug landet im DOM, nie der Volltext (Paket 3)', a
   // line-clamp kürzt rein visuell - Screenreader lasen die komplette Notiz vor.
   const secret = 'GEHEIMES-WLAN-PASSWORT-AM-ENDE';
   const long = `${'Wort '.repeat(60)}${secret}`;
-  const html = /** @type {(notes: Note[]) => string} */ (__test.renderPinnedNotes)(/** @type {Note[]} */ (/** @type {unknown} */ ([{ title: 'WLAN', content: long, color: '#FFEB3B', pinned: 1 }])));
+  const html = markupOf(/** @type {(notes: Note[]) => unknown} */ (__test.renderPinnedNotes)(/** @type {Note[]} */ (/** @type {unknown} */ ([{ title: 'WLAN', content: long, color: '#FFEB3B', pinned: 1 }]))));
   nodeAssert.ok(!html.includes(secret), 'der Volltext (inkl. Ende) steht nicht im DOM');
   nodeAssert.match(html, /…/, 'der Auszug endet mit einer Ellipse');
 });
@@ -1190,18 +1190,18 @@ test('Notiz-Widget: die Zeilenzahl kommt aus der Kachelgroesse, nicht aus einer 
 
   // Die Standardgroesse der Kachel ist 1x2, also hoch: dort passen fuenf.
   // Genau hier stand der Fehler - die Kachel hatte den Platz und bekam drei.
-  nodeAssert.equal(zeilen(__test.renderPinnedNotes(notes, '1x2')), 5,
+  nodeAssert.equal(zeilen(markupOf(__test.renderPinnedNotes(notes, '1x2'))), 5,
     'die hohe Kachel zeigt nicht alle fuenf');
-  nodeAssert.equal(zeilen(__test.renderPinnedNotes(notes, '2x2')), 5,
+  nodeAssert.equal(zeilen(markupOf(__test.renderPinnedNotes(notes, '2x2'))), 5,
     'die grosse Kachel zeigt nicht alle fuenf');
   // Gegenprobe: die flache Kachel deckelt weiterhin, sonst quillt sie ueber.
-  nodeAssert.equal(zeilen(__test.renderPinnedNotes(notes, '1x1')), 3,
+  nodeAssert.equal(zeilen(markupOf(__test.renderPinnedNotes(notes, '1x1'))), 3,
     'die flache Kachel deckelt nicht mehr');
-  nodeAssert.equal(zeilen(__test.renderPinnedNotes(notes, '2x1')), 3,
+  nodeAssert.equal(zeilen(markupOf(__test.renderPinnedNotes(notes, '2x1'))), 3,
     'die breite flache Kachel deckelt nicht mehr');
   // Ohne Groesse (aeltere Aufrufer, __test-Tor) bleibt es beim flachen Wert -
   // die Kachel darf nicht ins Unbegrenzte kippen, nur weil niemand fragt.
-  nodeAssert.equal(zeilen(/** @type {(notes: Note[]) => string} */ (__test.renderPinnedNotes)(notes)), 3,
+  nodeAssert.equal(zeilen(markupOf(/** @type {(notes: Note[]) => unknown} */ (__test.renderPinnedNotes)(notes))), 3,
     'ohne Groesse wird nicht gedeckelt');
 });
 
@@ -1265,10 +1265,10 @@ test('Tagesprogramm: eine begonnene Aufgabe sagt es in der Unterzeile (#1251)', 
 test('Aufgaben-Kachel: begonnene Aufgabe traegt das Zeichen der Aufgabenliste, samt Wort (#1251)', async () => {
   const { __test } = await import('../public/pages/dashboard/index.ts');
   const todayStr = toLocalDateKey(new Date());
-  const html = __test.renderUrgentTasks([
+  const html = markupOf(__test.renderUrgentTasks([
     { id: 1, title: 'Offen', priority: 'none', due_date: todayStr, status: 'open' },
     { id: 2, title: 'Angefangen', priority: 'none', due_date: todayStr, status: 'in_progress' },
-  ]);
+  ]));
   const rows = html.split('class="list-row task-item"').slice(1);
   nodeAssert.equal(rows.length, 2);
   const [offen, angefangen] = rows;
@@ -1330,11 +1330,11 @@ test('Today-Highlights zählt ganztägigen Termin von heute (date-only, Issue #4
 
 test('Today-Meals-Widget rendert nur sichtbare Mahlzeit-Typen', async () => {
   const { __test } = await import('../public/pages/dashboard/index.ts');
-  const html = __test.renderTodayMeals(/** @type {MealEntry[]} */ ([
+  const html = markupOf(__test.renderTodayMeals(/** @type {MealEntry[]} */ ([
     { meal_type: 'breakfast', title: 'Haferbrei' },
     { meal_type: 'dinner', title: 'Pasta' },
     { meal_type: 'snack', title: 'Apfel' },
-  ]), ['dinner', 'snack']);
+  ]), ['dinner', 'snack']));
 
   nodeAssert.ok(html.includes('data-type="dinner"'));
   nodeAssert.ok(html.includes('data-type="snack"'));
@@ -3758,7 +3758,7 @@ test('U1 b: TILE_GEOMETRY sind die Masse aus dashboard.css und tokens.css', asyn
   // Eine echte Listenkachel im Raster: Rahmen, Karte, Zeilenkoerper, Zeilen.
   const tasks = Array.from({ length: 3 }, (_, i) => ({ id: i + 1, title: `T${i}`, priority: 'none', status: 'open', assigned_users: [] }));
   const w = /** @type {WidgetConfig} */ ({ id: 'tasks', visible: true, order: 0, size: '1x2' });
-  const wrapperHtml = markupOf(__test.renderWidgetWrapper(w, __test.renderUrgentTasks(/** @type {Task[]} */ (tasks), 3, '1x2'), {}));
+  const wrapperHtml = markupOf(__test.renderWidgetWrapper(w, markupOf(__test.renderUrgentTasks(/** @type {Task[]} */ (tasks), 3, '1x2')), {}));
   const tree = overviewMarkup(wrapperHtml);
   const grid = elementOf(tree, '.dashboard__grid');
   const wrapper = elementOf(tree, '.widget-wrapper');
@@ -3807,9 +3807,9 @@ test('U1 b: jede Listenkachel meldet die Spuren ihrer gezeichneten Zeilen (data-
   for (const size of ['1x1', '1x2', '2x2']) {
     for (const n of [0, 1, 3, 5, 7]) {
       for (const html of [
-        __test.renderUrgentTasks(/** @type {Task[]} */ (tasks(n)), n + 2, size),
-        dash.renderUpcomingBirthdays(birthdays(n), size, n),
-        __test.renderPantryWidget(/** @type {Parameters<typeof __test.renderPantryWidget>[0]} */ (/** @type {unknown} */ ({ items: birthdays(n).map((b) => ({ ...b, days_left: 2 })), total: n })), size),
+        markupOf(__test.renderUrgentTasks(/** @type {Task[]} */ (tasks(n)), n + 2, size)),
+        markupOf(dash.renderUpcomingBirthdays(birthdays(n), size, n)),
+        markupOf(__test.renderPantryWidget(/** @type {Parameters<typeof __test.renderPantryWidget>[0]} */ (/** @type {unknown} */ ({ items: birthdays(n).map((b) => ({ ...b, days_left: 2 })), total: n })), size)),
       ]) {
         nodeAssert.equal(spuren(html), erwartet(html), `${size}, ${n} Eintraege: ${html.slice(0, 60)}`);
       }
@@ -3833,7 +3833,8 @@ test('U14: fillRowCount - so viele Zusatzzeilen, wie ganz in die zugeteilten Spu
 /** Die Zusatzzeilen einer Kachel: Spuren je Stufe und die markierten Zeilen. */
 function fillOf(html) {
   const steps = (/data-fill-steps="([0-9,]*)"/.exec(html)?.[1] ?? '').split(',').filter(Boolean).map(Number);
-  const rows = (html.match(/<[a-z]+ class="(?:list-row|note-item|budget-widget__top-row|rewards-recent__row)[ "][^>]*>/g) ?? []).filter((tag) => /data-fill-row/.test(tag)).length;
+  // Die Klasse steht nicht immer vorn: gebundene Attribute setzt lit hinter die festen.
+  const rows = (html.match(/<[a-z]+(?: [^>]*)? class="(?:list-row|note-item|budget-widget__top-row|rewards-recent__row)[ "][^>]*>/g) ?? []).filter((tag) => /data-fill-row/.test(tag)).length;
   return { steps, rows, base: Number(/data-span-rows="(\d+)"/.exec(html)?.[1]) };
 }
 
@@ -3846,7 +3847,7 @@ test('U14: jede Listenkachel traegt ihre geladenen Zeilen mit - und rechnet ihre
   const tasks = many(5, (i) => ({ id: i + 1, title: `T${i}`, priority: 'none', status: 'open', assigned_users: [] }));
   const birthdays = many(8, (i) => ({ id: i + 1, name: `B${i}`, days_until: i + 1, next_birthday: '2027-01-01' }));
   // Aufgaben 1x1: drei stehen, zwei sind geladen und warten, 12 offen insgesamt.
-  const t11 = __test.renderUrgentTasks(tasks, 12, '1x1');
+  const t11 = markupOf(__test.renderUrgentTasks(tasks, 12, '1x1'));
   const f = fillOf(t11);
   nodeAssert.equal(f.rows, 2, 'Aufgaben 1x1: die zwei geladenen, nicht gezeigten Zeilen stehen im Markup');
   const rowsPx = (n, rest) => g.frame + g.head + g.rowsPad + n * g.row + (rest > 0 ? g.more : 0);
@@ -3854,41 +3855,41 @@ test('U14: jede Listenkachel traegt ihre geladenen Zeilen mit - und rechnet ihre
   nodeAssert.equal(f.base, spurenFuer(rowsPx(3, 9)), 'die Spanne bleibt die ohne Zusatzzeilen');
   nodeAssert.match(t11, /data-fill-more data-more-rest="9" data-more-key="dashboard\.tasksMore"/, '"+N weitere" kennt seinen Rest');
   // Hoch zeigt die Aufgabenkachel alle fuenf geladenen: nichts wartet.
-  nodeAssert.deepEqual(fillOf(__test.renderUrgentTasks(tasks, 12, '1x2')).steps, [], '1x2: ohne Mehrdaten keine Stufe');
+  nodeAssert.deepEqual(fillOf(markupOf(__test.renderUrgentTasks(tasks, 12, '1x2'))).steps, [], '1x2: ohne Mehrdaten keine Stufe');
   // Geburtstage 1x2: der Server liefert acht (U14), die Kachel zeigt fuenf.
-  const b12 = fillOf(dash.renderUpcomingBirthdays(birthdays, '1x2', 8));
+  const b12 = fillOf(markupOf(dash.renderUpcomingBirthdays(birthdays, '1x2', 8)));
   nodeAssert.equal(b12.rows, 3);
   nodeAssert.deepEqual(b12.steps, [6, 7, 8].map((n) => spurenFuer(rowsPx(n, 8 - n))), 'die letzte Stufe ohne "+N weitere"');
   // Jede Listenkachel macht mit (eine Mechanik, keine Einzelloesung).
-  const pantry = __test.renderPantryWidget({ items: many(5, (i) => ({ name: `P${i}`, days_left: i })), total: 9 }, '1x1');
+  const pantry = markupOf(__test.renderPantryWidget({ items: many(5, (i) => ({ name: `P${i}`, days_left: i })), total: 9 }, '1x1'));
   nodeAssert.equal(fillOf(pantry).rows, 2, 'Vorrat');
-  const waste = __test.renderWasteWidget({ items: many(5, (i) => ({ type: { id: i + 1, name: `W${i}`, sort_order: i }, next: null })) }, '1x1');
+  const waste = markupOf(__test.renderWasteWidget({ items: many(5, (i) => ({ type: { id: i + 1, name: `W${i}`, sort_order: i }, next: null })) }, '1x1'));
   nodeAssert.equal(fillOf(waste).rows, 2, 'Entsorgung');
-  const schedule = __test.renderScheduleWidget({ hasTypes: true, entries: many(5, (i) => ({ user_id: i + 1, shift_type: null })) }, many(5, (i) => ({ id: i + 1, display_name: `U${i}` })), '1x1');
+  const schedule = markupOf(__test.renderScheduleWidget({ hasTypes: true, entries: many(5, (i) => ({ user_id: i + 1, shift_type: null })) }, many(5, (i) => ({ id: i + 1, display_name: `U${i}` })), '1x1'));
   nodeAssert.equal(fillOf(schedule).rows, 2, 'Schichtplan');
-  const notes = __test.renderPinnedNotes(many(5, (i) => ({ id: i + 1, title: `N${i}`, content: 'x', categories: [] })), '1x1', 8);
+  const notes = markupOf(__test.renderPinnedNotes(many(5, (i) => ({ id: i + 1, title: `N${i}`, content: 'x', categories: [] })), '1x1', 8));
   nodeAssert.equal(fillOf(notes).rows, 2, 'Notizen');
   const kids = many(4, (i) => ({ id: 20 + i, display_name: `K${i}`, balance: 5 }));
-  const rewards = __test.renderRewardsWidget({ view: 'approver', me: 1, standings: kids, catalog: [], pending: 0 }, '1x1');
+  const rewards = markupOf(__test.renderRewardsWidget({ view: 'approver', me: 1, standings: kids, catalog: [], pending: 0 }, '1x1'));
   nodeAssert.equal(fillOf(rewards).rows, 2, 'Belohnungen (Familie)');
   const recent = many(3, (n) => ({ delta: n + 1, reason: `R${n}`, type: 'earn', created_at: '2026-09-01T08:00:00Z' }));
-  const self = __test.renderRewardsWidget({ view: 'self', me: 7, standings: [{ id: 7, display_name: 'Emma', balance: 4 }], catalog: [], recent }, '1x1');
+  const self = markupOf(__test.renderRewardsWidget({ view: 'self', me: 7, standings: [{ id: 7, display_name: 'Emma', balance: 4 }], catalog: [], recent }, '1x1'));
   nodeAssert.equal(fillOf(self).rows, 3, 'Belohnungen (eigene Sicht): die juengsten Punkte');
   nodeAssert.match(self, /class="rewards-self__recent" data-fill-group/, 'mit der ersten Zeile kommt die Ueberschrift');
-  const budget = __test.renderBudgetWidget({ entryCount: 4, income: 3000, expenses: 1200, balance: 1800,
-    topExpenses: many(5, (i) => ({ category: `c${i}`, amount: 100 - i })) }, 'EUR', '1x2');
+  const budget = markupOf(__test.renderBudgetWidget({ entryCount: 4, income: 3000, expenses: 1200, balance: 1800,
+    topExpenses: many(5, (i) => ({ category: `c${i}`, amount: 100 - i })) }, 'EUR', '1x2'));
   nodeAssert.equal(fillOf(budget).rows, 2, 'Budget hoch: zwei Kategorien mehr');
   const now = new Date();
   const soon = (h) => new Date(now.getTime() + h * 3600e3).toISOString();
   const events = many(5, (i) => ({ id: i + 1, title: `E${i}`, start_datetime: soon(i + 2), end_datetime: soon(i + 3) }));
-  const cal = __test.renderCalendarWidget({ upcomingEvents: events }, '1x1', {});
+  const cal = markupOf(__test.renderCalendarWidget({ upcomingEvents: events }, '1x1', {}));
   nodeAssert.equal(fillOf(cal).rows, 2, 'Kalender 1x1: die Kommenden, die die Stufe geladen hat');
   nodeAssert.match(cal, /data-fill-more data-more-rest="2"/, '"Weitere im Kalender" geht, wenn alle Geladenen stehen');
   // Am Telefon wird nicht gestreckt - dort traegt keine Kachel Zusatzzeilen.
   const saved = Object.getOwnPropertyDescriptor(globalThis, 'window');
   Object.defineProperty(globalThis, 'window', { configurable: true, writable: true, value: { ...(globalThis.window ?? {}), matchMedia: () => ({ matches: true }) } });
   try {
-    nodeAssert.equal(fillOf(__test.renderUrgentTasks(tasks, 12, '1x1')).rows, 0, 'Telefon: keine Zusatzzeile');
+    nodeAssert.equal(fillOf(markupOf(__test.renderUrgentTasks(tasks, 12, '1x1'))).rows, 0, 'Telefon: keine Zusatzzeile');
   } finally {
     if (saved) Object.defineProperty(globalThis, 'window', saved);
     else delete globalThis.window;
@@ -3903,7 +3904,7 @@ test('U14: jede Stufe ist die Hoehe der Kachel mit genau so vielen Zeilen (Aequi
   for (const size of ['1x1', '1x2']) {
     for (const n of [0, 2, 4, 6, 8]) {
       for (const total of [n, n + 3]) {
-        const html = dash.renderUpcomingBirthdays(birthdays(n), size, total);
+        const html = markupOf(dash.renderUpcomingBirthdays(birthdays(n), size, total));
         const { steps, rows, base } = fillOf(html);
         nodeAssert.equal(steps.length, rows, `${size}, ${n}/${total}: eine Stufe je Zusatzzeile`);
         const shown = (html.match(/<[a-z]+ class="list-row [^>]*>/g) ?? []).length - rows;
@@ -4018,7 +4019,7 @@ test('U14: die Zusatzzeilen fragen nie zurueck - kein Layout-Lesen, keine eigene
   // Zeile `data-fill-on` traegt; "+N weitere" geht mit `data-fill-gone`.
   const dash = await import('../public/pages/dashboard/index.ts');
   const birthdays = Array.from({ length: 8 }, (_, i) => ({ id: i + 1, name: `B${i}`, days_until: i + 1, next_birthday: '2027-01-01' }));
-  const tileHtml = markupOf(__test.renderWidgetWrapper(/** @type {WidgetConfig} */ ({ id: 'birthdays', visible: true, order: 0, size: '1x1' }), dash.renderUpcomingBirthdays(birthdays, '1x1', 8), {}));
+  const tileHtml = markupOf(__test.renderWidgetWrapper(/** @type {WidgetConfig} */ ({ id: 'birthdays', visible: true, order: 0, size: '1x1' }), markupOf(dash.renderUpcomingBirthdays(birthdays, '1x1', 8)), {}));
   nodeAssert.match(tileHtml, /data-fill-row/, 'Reichweite: die Kachel traegt Zusatzzeilen');
   const tree = overviewMarkup(tileHtml.replace('data-fill-row', 'data-fill-row data-fill-on'));
   const [shown, hidden] = select(tree, '[data-fill-row]');
@@ -4394,9 +4395,9 @@ test('das Schedule-Widget wird an der periodischen Refresh-Stelle zurueckgesetzt
     // Die Kachel bekommt ihre Groesse durchgereicht (PR #930 review).
     const renderers = __test.dashboardTileRenderers(/** @type {WidgetConfig[]} */ (cfg), /** @type {any} */ ({ schedule, users }), null, 'EUR');
     for (const size of ['1x1', '1x2']) {
-      nodeAssert.equal(renderers.schedule(size, {}), __test.renderScheduleWidget(schedule, users, size), `die Kachel zeichnet in ${size}`);
+      nodeAssert.equal(markupOf(renderers.schedule(size, {})), markupOf(__test.renderScheduleWidget(schedule, users, size)), `die Kachel zeichnet in ${size}`);
     }
-    nodeAssert.notEqual(renderers.schedule('1x1', {}), renderers.schedule('1x2', {}), 'Reichweite: die Groesse aendert, was steht');
+    nodeAssert.notEqual(markupOf(renderers.schedule('1x1', {})), markupOf(renderers.schedule('1x2', {})), 'Reichweite: die Groesse aendert, was steht');
 
     const OLD = { hasTypes: true, entries: [], tag: 'alt' };
     const NEW = { hasTypes: true, entries: [], tag: 'neu' };
@@ -4467,16 +4468,16 @@ test('Schedule-Widget: die Zeilenzahl kommt aus der Kachelgroesse, nicht aus der
 
   // Die hohe Kachel (1x2, ihr eigener Standard) zeigt fuenf von sechs Zeilen -
   // genau hier stand der Fehler: ohne Deckel waeren es alle sechs gewesen.
-  nodeAssert.equal(zeilen(__test.renderScheduleWidget(schedule, users, '1x2')), 5,
+  nodeAssert.equal(zeilen(markupOf(__test.renderScheduleWidget(schedule, users, '1x2'))), 5,
     'die hohe Kachel muss bei fuenf Zeilen deckeln, nicht alle sechs zeigen');
   // Gegenprobe: die flache Kachel deckelt enger.
-  nodeAssert.equal(zeilen(__test.renderScheduleWidget(schedule, users, '1x1')), 3,
+  nodeAssert.equal(zeilen(markupOf(__test.renderScheduleWidget(schedule, users, '1x1'))), 3,
     'die flache Kachel muss bei drei Zeilen deckeln');
 
   // Der Header zaehlt trotzdem ueber ALLE sechs - die ehrliche Zahl, unabhaengig
   // vom Zeilendeckel darunter (die Review nannte das ausdruecklich als
   // Bedingung: der Header darf nicht mitschneiden).
-  const html = __test.renderScheduleWidget(schedule, users, '1x1');
+  const html = markupOf(__test.renderScheduleWidget(schedule, users, '1x1'));
   nodeAssert.match(html, /class="widget__badge">6</, 'der Header muss die volle Anzahl "on shift" zeigen, nicht die gedeckelte Zeilenzahl');
 });
 
@@ -4493,7 +4494,7 @@ test('Schedule-Widget: der Zeilendeckel zeigt die Im-Dienst-Eintraege zuerst, ni
     entries: users.map((u) => ({ user_id: u.id, shift_type: ['Emi', 'Finn'].includes(u.display_name) ? type : null })),
   };
 
-  const html = __test.renderScheduleWidget(schedule, users, '1x1'); // deckelt bei 3 von 6
+  const html = markupOf(__test.renderScheduleWidget(schedule, users, '1x1')); // deckelt bei 3 von 6
   nodeAssert.match(html, /class="widget__badge">2</, 'der Header muss 2 im Dienst zeigen');
   nodeAssert.match(html, /Emi/, 'Emi ist im Dienst und muss trotz Deckel sichtbar sein');
   nodeAssert.match(html, /Finn/, 'Finn ist im Dienst und muss trotz Deckel sichtbar sein');
@@ -4503,7 +4504,7 @@ test('Schedule-Widget: der Zeilendeckel zeigt die Im-Dienst-Eintraege zuerst, ni
 // server/routes/schedule-extras.js) traegt zwei Eintraege am selben Tag - die
 // Ueberschrift zaehlt trotzdem PERSONEN ("wer arbeitet heute"), nicht
 // Schicht-Zeilen, sonst wuerde genau diese Person doppelt gezaehlt.
-test('renderScheduleWidget() zaehlt Personen, nicht Schicht-Eintraege, und begrenzt nur die sichtbaren Zeilen', async () => {
+test('markupOf(renderScheduleWidget()) zaehlt Personen, nicht Schicht-Eintraege, und begrenzt nur die sichtbaren Zeilen', async () => {
   const { __test } = await import('../public/pages/dashboard/index.ts');
   const users = [
     { id: 1, display_name: 'Alice' },
@@ -4520,11 +4521,11 @@ test('renderScheduleWidget() zaehlt Personen, nicht Schicht-Eintraege, und begre
 
   // Gezaehlt wird, was ohne Streckung steht (U14: Zusatzzeilen zeigt erst applyRowFill).
   const zeilen = (html) => (html.match(/<div class="list-row schedule-widget-row"[^>]*>/g) || []).filter((tag) => !tag.includes('data-fill-row')).length;
-  const wide = __test.renderScheduleWidget({ entries, hasTypes: true }, users, '1x2');
+  const wide = markupOf(__test.renderScheduleWidget({ entries, hasTypes: true }, users, '1x2'));
   nodeAssert.match(wide, /widget__badge">3</, 'drei verschiedene Personen sind im Dienst, nicht vier Zeilen');
   nodeAssert.equal(zeilen(wide), 4, 'auf 1x2 (Deckel 5) passen alle vier Zeilen');
 
-  const narrow = __test.renderScheduleWidget({ entries, hasTypes: true }, users, '1x1');
+  const narrow = markupOf(__test.renderScheduleWidget({ entries, hasTypes: true }, users, '1x1'));
   nodeAssert.match(narrow, /widget__badge">3</, 'die Kopfzahl bleibt der wahre Bestand, unabhaengig von der Kachelgroesse');
   nodeAssert.equal(zeilen(narrow), 3, 'auf 1x1 (Deckel 3) werden nur drei der vier Zeilen gezeigt');
 });
@@ -4570,7 +4571,7 @@ test('Kennzahlreihe bezieht ihre Hoehe aus ihrem Inhalt, nicht von aussen', asyn
   // dass die Zelle die Reihe enthaelt, steht im Markup und wird ihr als Zustand gesagt.
   const { __test } = await import('../public/pages/dashboard/index.ts');
   global.window ??= { yuvomi: null };
-  const metricsHtml = __test.renderMetricTiles({ birthdays: [{ days_until: 3, name: 'Anna', kind: 'birthday' }], pinnedNotes: [{ id: 1, pinned: 1 }], pinnedNotesCount: 1 }, 'EUR', new Set(), new Set(), '2x1');
+  const metricsHtml = markupOf(__test.renderMetricTiles({ birthdays: [{ days_until: 3, name: 'Anna', kind: 'birthday' }], pinnedNotes: [{ id: 1, pinned: 1 }], pinnedNotesCount: 1 }, 'EUR', new Set(), new Set(), '2x1'));
   const tree = overviewMarkup(markupOf(__test.renderWidgetWrapper(/** @type {WidgetConfig} */ ({ id: 'metrics', visible: true, order: 0, size: '2x1' }), metricsHtml, {})));
   const row = elementOf(tree, '.widget-wrapper > .metric-tiles');
   const cell = /** @type {import('./css-cascade.js').CssNode} */ (row.parentElement);
@@ -4612,8 +4613,8 @@ test('DW-P2-7: die Kennzahlreihe ist aus dem Material der Widgets und ein metric
   const { __test } = await import('../public/pages/dashboard/index.ts');
   global.window ??= { yuvomi: null };
   // Die Kennzahlreihe und eine Listenkachel nebeneinander im Raster, wie gezeichnet.
-  const metricsHtml = __test.renderMetricTiles({ birthdays: [{ days_until: 3, name: 'Anna', kind: 'birthday' }], pinnedNotes: [{ id: 1, pinned: 1 }], pinnedNotesCount: 1 }, 'EUR', new Set(), new Set(), '2x1');
-  const tasksHtml = __test.renderUrgentTasks(/** @type {Task[]} */ ([{ id: 1, title: 'T', priority: 'none', status: 'open', assigned_users: [] }]), 1, '1x1');
+  const metricsHtml = markupOf(__test.renderMetricTiles({ birthdays: [{ days_until: 3, name: 'Anna', kind: 'birthday' }], pinnedNotes: [{ id: 1, pinned: 1 }], pinnedNotesCount: 1 }, 'EUR', new Set(), new Set(), '2x1'));
+  const tasksHtml = markupOf(__test.renderUrgentTasks(/** @type {Task[]} */ ([{ id: 1, title: 'T', priority: 'none', status: 'open', assigned_users: [] }]), 1, '1x1'));
   const tree = overviewMarkup([
     markupOf(__test.renderWidgetWrapper(/** @type {WidgetConfig} */ ({ id: 'metrics', visible: true, order: 0, size: '2x1' }), metricsHtml, {})),
     markupOf(__test.renderWidgetWrapper(/** @type {WidgetConfig} */ ({ id: 'tasks', visible: true, order: 1, size: '1x1' }), tasksHtml, {})),
@@ -4649,11 +4650,11 @@ test('DW-P2-7: die Kennzahlreihe ist aus dem Material der Widgets und ein metric
   // Seit U1 b gibt es kein Zeilenminimum mehr, an dem sich die Reihe messen
   // muesste: sie meldet ihre Kachelzeilen wie jede Liste ihre Zeilen
   // (`contentSpanRows`, bare) - vier je Reihe breit, zwei schmal.
-  const reihe = (size) => Number(/class="metric-tiles"[^>]*data-span-rows="(\d+)"/.exec(__test.renderMetricTiles({
+  const reihe = (size) => Number(/class="metric-tiles"[^>]*data-span-rows="(\d+)"/.exec(markupOf(__test.renderMetricTiles({
     budget: { entryCount: 3, balance: 120, income: 200 },
     birthdays: [{ days_until: 3, name: 'Anna', kind: 'birthday' }],
     pinnedNotes: [{ id: 1, pinned: 1 }], pinnedNotesCount: 1,
-  }, 'EUR', new Set(), new Set(), size))?.[1]);
+  }, 'EUR', new Set(), new Set(), size)))?.[1]);
   // Zwei Kacheln: eine Reihe, schmal wie breit - genau eine Kachelhoehe (119px).
   assert(reihe('2x1') === Math.ceil(119 / widgets.TILE_GEOMETRY.unit) && reihe('1x1') === reihe('2x1'),
     `die Kennzahlreihe meldet die Hoehe einer Kachelreihe (${reihe('2x1')} / ${reihe('1x1')})`);
@@ -4916,7 +4917,7 @@ test('Wetter-Verfuegbarkeit: der Grund des Proxys entscheidet, die Praeferenzen 
 
 test('Wetter-Karte ohne Wetter: ruhiger Zustand, kein Alarm, Aktualisieren bleibt', async () => {
   const { __test } = await import('../public/pages/dashboard/index.ts');
-  const html = __test.renderWeatherUnavailable();
+  const html = markupOf(__test.renderWeatherUnavailable());
   assert(html.includes('dashboard.weatherUnavailable'), 'der Zustand sagt, was los ist');
   assert(html.includes('id="weather-refresh-btn"'), 'der Weg zurueck bleibt');
   assert(!/role="alert"/.test(html), 'kein Alarm bei jedem Aufbau');
@@ -4924,7 +4925,7 @@ test('Wetter-Karte ohne Wetter: ruhiger Zustand, kein Alarm, Aktualisieren bleib
 
 test('Wetter-Karte: die Reihe beginnt beschriftet mit morgen, nicht mit "Heute"', async () => {
   const { __test } = await import('../public/pages/dashboard/index.ts');
-  const html = __test.renderWeatherWidget(WEATHER_FIXTURE);
+  const html = markupOf(__test.renderWeatherWidget(WEATHER_FIXTURE));
   const labels = [...html.matchAll(/class="weather-forecast__label[^"]*">([^<]*)</g)].map((m) => m[1]);
   assert(labels.length === 3, `drei Vorhersagetage erwartet, bekam ${labels.length}`);
   assert(labels[0] !== 'common.today', 'die Karte beschriftet morgen als "Heute"');
@@ -4943,12 +4944,12 @@ test('Wetter-Wand: dieselbe Regel, nicht nur auf der Karte', async () => {
  * Spanne, fuer heute aber nur den Momentanwert - genau die Luecke aus #851. */
 test('Wetter: der Hauptblock traegt Hoch und Tief des laufenden Tages', async () => {
   const { __test } = await import('../public/pages/dashboard/index.ts');
-  const html = __test.renderWeatherWidget(WEATHER_FIXTURE);
+  const html = markupOf(__test.renderWeatherWidget(WEATHER_FIXTURE));
   assert(html.includes('weather-widget__range-high'), 'Hoechstwert fehlt im Hauptblock');
   assert(/weather-widget__range-high"[^>]*>29°/.test(html), 'falscher Hoechstwert');
   assert(/weather-widget__range-low"[^>]*>22°/.test(html), 'falscher Tiefstwert');
   assert(html.includes('dashboard.weatherHighLow'), 'die Zahlenpaarung braucht eine Vorlesehilfe');
-  assert(/class="weather-widget__range" role="img"/.test(html),
+  assert(/<span (?=[^>]*role="img")[^>]*class="weather-widget__range"/.test(html),
     'die Vorlesehilfe braucht eine Rolle - auf einem rollenlosen span mit aria-hidden-Kindern haengt sie an nichts');
 });
 
@@ -4956,11 +4957,11 @@ test('Wetter: ohne Tageswerte bleibt die Hoch/Tief-Zeile weg statt leer zu stehe
   const { __test } = await import('../public/pages/dashboard/index.ts');
   const ohne = { ...WEATHER_FIXTURE, today: { date: '2026-08-24', temp_min: null, temp_max: null } };
   assert(
-    !__test.renderWeatherWidget(ohne).includes('weather-widget__range'),
+    !markupOf(__test.renderWeatherWidget(ohne)).includes('weather-widget__range'),
     'ohne Zahlen darf die Zeile nicht erscheinen',
   );
   assert(
-    !__test.renderWeatherWidget(/** @type {WeatherData} */ (/** @type {unknown} */ ({ ...WEATHER_FIXTURE, today: null }))).includes('weather-widget__range'),
+    !markupOf(__test.renderWeatherWidget(/** @type {WeatherData} */ (/** @type {unknown} */ ({ ...WEATHER_FIXTURE, today: null })))).includes('weather-widget__range'),
     'ohne today darf die Zeile nicht erscheinen',
   );
 });
@@ -5026,16 +5027,16 @@ test('das Familienmitglieder-Widget kennt die eigene Schicht statt "Heute frei" 
   const { __test } = await import('../public/pages/dashboard/index.ts');
   const users = [{ id: 1, display_name: 'Anna', avatar_color: '#6C3AED' }];
   // Ohne data.schedule (Schedule-Kachel nicht sichtbar): unveraendertes Verhalten.
-  const withoutSchedule = __test.renderFamilyWidget(users, {});
+  const withoutSchedule = markupOf(__test.renderFamilyWidget(users, {}));
   nodeAssert.match(withoutSchedule, /todayFree/, 'ohne geladene Schichtplan-Daten bleibt die alte "Heute frei"-Zeile');
   // Mit einer echten Schicht heute: die Zeile nennt die Schicht, nicht "frei".
-  const withShift = __test.renderFamilyWidget(users, {
+  const withShift = markupOf(__test.renderFamilyWidget(users, {
     schedule: { entries: [{ user_id: 1, shift_type: { short_code: 'E', name: 'Early shift' } }] },
-  });
+  }));
   nodeAssert.match(withShift, /E · Early shift/, 'die eigene Schicht ersetzt die "frei"-Behauptung');
   nodeAssert.ok(!/todayFree/.test(withShift), 'kein Widerspruch zur Schedule-Kachel mehr');
   // Ein freier Tag (Schedule geladen, aber kein Eintrag fuer diese Person) sagt weiterhin "frei".
-  const stillFree = __test.renderFamilyWidget(users, { schedule: { entries: [] } });
+  const stillFree = markupOf(__test.renderFamilyWidget(users, { schedule: { entries: [] } }));
   nodeAssert.match(stillFree, /todayFree/, 'ein wirklich freier Tag darf weiterhin "Heute frei" sagen');
 });
 
@@ -5381,7 +5382,7 @@ test('DW-P1-2 + DW-P3-13: onChanged eines Blatts gleicht still ab - kein render(
   let shellHtml = '';
   let rows = new Map();
   const shell = makeNode();
-  const taskRows = () => [...shellHtml.matchAll(/class="list-row task-item" data-task-id="(\d+)"/g)].map(([, id]) => {
+  const taskRows = () => [...shellHtml.matchAll(/class="list-row task-item"[^>]*? data-task-id="(\d+)"/g)].map(([, id]) => {
     if (!rows.has(id)) {
       const row = makeNode(new Map([['data-task-id', id]]));
       row.dataset.taskId = id;
@@ -5584,7 +5585,7 @@ test('U2: "+ Neu" oeffnet das Anlegen-Blatt ueber der Uebersicht - kein navigate
   let shellHtml = '';
   let rows = new Map();
   const shell = makeNode();
-  const taskRows = () => [...shellHtml.matchAll(/class="list-row task-item" data-task-id="(\d+)"/g)].map(([, id]) => {
+  const taskRows = () => [...shellHtml.matchAll(/class="list-row task-item"[^>]*? data-task-id="(\d+)"/g)].map(([, id]) => {
     if (!rows.has(id)) {
       const row = makeNode(new Map([['data-task-id', id]]));
       row.dataset.taskId = id;
@@ -6159,7 +6160,7 @@ test('U15: Kennzahlreihe - Spalten und Hoehe aus einer Regel, Name und Notiz ab 
     const subset = Object.fromEntries(keys.map((key) => [key, data[key]]));
     const keep = keys.filter((key) => key !== 'pinnedNotesCount');
     for (const size of ['1x1', '1x2', '2x1', '2x2']) {
-      const html = __test.renderMetricTiles(subset, 'EUR', new Set(), new Set(), size);
+      const html = markupOf(__test.renderMetricTiles(subset, 'EUR', new Set(), new Set(), size));
       const n = (html.match(/class="metric-card metric-card--tile/g) ?? []).length;
       nodeAssert.equal(n, keep.length, `Reichweite: ${keep.length} Kacheln (${size})`);
       const cols = Number(/class="metric-tiles"[^>]*style="--metric-cols: (\d+)"/.exec(html)?.[1]);
@@ -6597,6 +6598,77 @@ test('2c: sameMarkup() vergleicht wie vorher die Strings - gleiche Stelle, gleic
   nodeAssert.ok(!sameMarkup(tile(foreign('<s></s>')), tile(foreign('<u></u>'))), 'anderes fremdes Markup');
   nodeAssert.ok(!sameMarkup([tile('a')], [tile('a'), tile('a')]), 'andere Laenge');
   nodeAssert.ok(sameMarkup('<p></p>', '<p></p>') && !sameMarkup('<p></p>', tile('p')), 'Strings wie bisher');
+});
+
+/* 2c: EINE UNVERAENDERTE KACHEL WIRD NICHT NEU GEZEICHNET. Die Seite vergleicht
+ * zwei Renderings mit `sameMarkup` (markup.ts) - wie vorher zwei Strings. Das
+ * haelt nur, solange jede Vorlage nur Primitive, Vorlagen, Listen, `nothing`
+ * und Direktiven mit primitiven Argumenten traegt: ein frisches Objekt je
+ * Aufruf meldete jede Kachel als geaendert. Jede Kachel mit Zeilen, nicht nur
+ * im Leerzustand. */
+test('2c: jede Kachel zeichnet bei gleichen Daten dieselbe Vorlage (sameMarkup), bei anderen nicht', async () => {
+  const { __test } = await import('../public/pages/dashboard/index.ts');
+  const { sameMarkup } = await import('../public/pages/dashboard/markup.ts');
+  const { setPermissions, clearPermissions } = await import('../public/permissions.js');
+  const savedWindow = Object.getOwnPropertyDescriptor(globalThis, 'window');
+  Object.defineProperty(globalThis, 'window', { configurable: true, writable: true, value: { yuvomi: { isModuleDisabled: () => false } } });
+  setPermissions({ admin: true, modules: {}, widgets: {}, capabilities: {} });
+  try {
+    /** @type {<T>(n: number, f: (i: number) => T) => T[]} */
+    const items = (n, f) => Array.from({ length: n }, (_, i) => f(i));
+    const soon = (/** @type {number} */ h) => new Date(Date.now() + h * 3600e3).toISOString();
+    const users = items(3, (i) => ({ id: i + 1, display_name: `U${i}`, avatar_color: '#336699', avatar_data: i === 0 ? 'data:image/png;base64,AAAA' : null }));
+    const makeData = (title = 'T') => ({
+      users,
+      urgentTasks: items(4, (i) => ({ id: i + 1, title: `${title}${i}`, priority: i ? 'high' : 'none', status: i === 2 ? 'in_progress' : 'open', due_date: null, assigned_users: [{ id: 1, display_name: 'U0', color: '#336699' }] })), openTaskCount: 9,
+      upcomingEvents: items(4, (i) => ({ id: i + 1, title: `E${i}`, start_datetime: soon(i + 2), end_datetime: soon(i + 3), location: 'Ort', assigned_users: [] })),
+      weekEvents: items(2, (i) => ({ id: i + 1, title: `W${i}`, start_datetime: soon(i + 2), color: '#112233' })),
+      birthdays: items(4, (i) => ({ id: i + 1, name: `B${i}`, days_until: i + 1, next_birthday: '2027-01-01', next_age: 30, family_user_color: i ? null : '#336699', photo_data: i === 1 ? 'data:image/png;base64,AAAA' : null })), birthdayTotal: 6,
+      countdowns: items(3, (i) => ({ id: i + 1, source: (/** @type {const} */ (['event', 'task', 'document']))[i], title: `C${i}`, date: '2027-01-01', days_until: 10 + i, person_name: i ? 'Anna' : null })), countdownTotal: 5,
+      budget: { entryCount: 4, income: 3000, expenses: 1200, balance: 1800, topExpenses: items(4, (i) => ({ category: `c${i}`, amount: 100 - i })) },
+      rewards: { view: 'approver', me: 1, standings: items(3, (i) => ({ id: 20 + i, display_name: `K${i}`, balance: i ? 5 : -2 })), catalog: [{ name: 'Kino', cost: 10, is_active: 1 }], pending: 1 },
+      health: { hasMeds: true, dosesTotal: 3, dosesTaken: 1, lowStockCount: 1, nextDose: { time: '20:00', name: 'D3' } },
+      cycle: { periods: [{ start_date: '2026-08-29', end_date: '2026-09-02' }], settings: {} },
+      fasting: { settings: { clock_mode: 'auto', zone_mode: 'timer' }, active: null, lastCompleted: null },
+      nutrition: { target: { energy: 2000, protein: 80 }, totals: { energy: 900, protein: 30 }, entryCount: 3 },
+      housekeeping: { configured: true, present: true, workerName: 'Maria', presentSince: soon(-1), unpaidAmount: 40, visitsThisMonth: 3 },
+      schedule: { hasTypes: true, entries: items(3, (i) => ({ user_id: i + 1, shift_type: i ? { name: 'Frueh', color: '#ff0000', icon: 'sun' } : null, source: i === 2 ? 'extra' : undefined })) },
+      waste: { items: items(4, (i) => ({ type: { id: i + 1, name: `W${i}`, sort_order: i, color: '#00ff00', icon: 'trash' }, next: i ? { date_key: `2027-01-0${i}`, moved: i === 1, coalesced: i === 2, origins: [{ kind: 'schedule', original_date: '2026-12-31' }], deep_link: `?type=${i + 1}` } : null })), needsRefresh: true },
+      pantryExpiring: { items: items(4, (i) => ({ name: `P${i}`, quantity: 1, unit: 'pcs', days_left: i - 1, location_name: 'fridge' })), total: 6 },
+      todayMeals: [{ meal_type: 'lunch', recipe_id: 3, title: 'Suppe', recipe_has_image: true, cook_user_id: 1, cook_name: 'U0' }],
+      pinnedNotes: items(4, (i) => ({ id: i + 1, title: `N${i}`, content: 'x', color: i ? '#FFEB3B' : null, categories: [{ name: 'Haus' }] })), notesTotal: 6,
+      shoppingLists: [{ id: 1, name: 'Markt', open_count: 9, total_count: 12, items: items(3, (i) => ({ name: `A${i}`, quantity: i ? '2' : null })) }], shoppingOpenCount: 9, shoppingOpenLists: 2,
+      quicklinks: [{ name: 'Jellyfin', url: 'https://media.example', icon_data: 'data:image/png;base64,AAAA' }, { name: 'NAS', url: 'http://nas.local', icon_name: 'server', color: '#123456', visibility: 'private' }, { name: 'Wiki', url: 'https://wiki.example' }],
+      memberTodayTasks: [{ user_id: 1, open_count: 2 }], tasksDoneToday: 1, familyStatuses: [{ user_id: 2, state: 'away', note: 'Arzt' }],
+    });
+    const data = makeData();
+    const ids = Object.keys(__test.dashboardTileRenderers([], /** @type {any} */ (data), null, 'EUR'));
+    // Die Kennzahlreihe zeigt nur, was keine eigene Kachel hat: sie bekommt ihr eigenes Raster.
+    const cfgFor = (/** @type {string} */ id) => (id === 'metrics' ? [{ id, visible: true, order: 0, size: '2x1' }] : ids.map((w, i) => ({ id: w, visible: true, order: i, size: '1x1' })));
+    /** @type {string[]} */
+    const filled = [];
+    for (const id of ids) {
+      const r = __test.dashboardTileRenderers(/** @type {WidgetConfig[]} */ (cfgFor(id)), /** @type {any} */ (data), null, 'EUR')[id];
+      for (const size of ['1x1', '1x2', '2x1']) {
+        nodeAssert.ok(sameMarkup(r(size, {}), r(size, {})), `${id} ${size}: zwei Aufrufe, dieselbe Vorlage`);
+      }
+      const drawn = markupOf(r('1x2', {}));
+      if (drawn && !/widget__empty/.test(drawn)) filled.push(id);
+    }
+    // Reichweite: jede Kachel mit Daten zeigt Inhalt, nicht den Leerzustand.
+    nodeAssert.deepEqual(ids.filter((id) => !filled.includes(id) && id !== 'weather'), [], 'jede Kachel zeichnet Zeilen');
+    // Und der Vergleich schweigt nicht: andere Daten, andere Vorlage.
+    const other = makeData('X');
+    const cfg = /** @type {WidgetConfig[]} */ (cfgFor('tasks'));
+    nodeAssert.ok(!sameMarkup(__test.dashboardTileRenderers(cfg, /** @type {any} */ (data), null, 'EUR').tasks('1x2', {}),
+      __test.dashboardTileRenderers(cfg, /** @type {any} */ (other), null, 'EUR').tasks('1x2', {})), 'ein anderer Aufgabentitel zeichnet anders');
+    nodeAssert.ok(!sameMarkup(__test.dashboardTileRenderers(cfg, /** @type {any} */ (data), null, 'EUR').tasks('1x1', {}),
+      __test.dashboardTileRenderers(cfg, /** @type {any} */ (data), null, 'EUR').tasks('1x2', {})), 'eine andere Groesse zeichnet anders');
+  } finally {
+    clearPermissions();
+    if (savedWindow) Object.defineProperty(globalThis, 'window', savedWindow);
+    else Reflect.deleteProperty(globalThis, 'window');
+  }
 });
 
 await Promise.all(pendingTests);

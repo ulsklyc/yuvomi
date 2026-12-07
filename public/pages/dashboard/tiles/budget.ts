@@ -1,8 +1,8 @@
+import { html, nothing } from 'lit-html';
 import { t } from '/i18n.js';
-import { esc } from '/utils/html.js';
 import { budgetCategoryLabel, formatCurrency } from '../format.ts';
-import { LIST_ROWS_TALL, TILE_PARTS, fillRowAttr, fillRows, listRowCap, tileSpanAttrs } from '../tile-grid.ts';
-import { emptyRouteAction, widgetEmptyHtml, widgetHeader } from '../tile-parts.ts';
+import { LIST_ROWS_TALL, TILE_PARTS, fillRows, listRowCap, tileSpan } from '../tile-grid.ts';
+import { emptyRouteAction, widgetEmpty, widgetHeader } from '../tile-parts.ts';
 
 interface BudgetTopExpense {
   category: string;
@@ -31,7 +31,7 @@ function renderBudgetSavings(budget: BudgetData | null | undefined, balance: num
     const pct = Math.max(0, Math.min(100, Math.round((balance / goal) * 100)));
     const met = balance >= goal;
     const tone = met ? 'positive' : (balance < 0 ? 'negative' : 'neutral');
-    return `
+    return html`
       <div class="budget-widget__goal">
         <div class="budget-widget__goal-head">
           <span>${t('dashboard.savingsGoal')}</span>
@@ -61,15 +61,15 @@ function renderBudgetSavings(budget: BudgetData | null | undefined, balance: num
   // negative Quote (mehr ausgegeben als eingenommen) hat keine Balkenlaenge; das
   // sagt der rote Saldo darueber, nicht eine Spur, die rueckwaerts liefe.
   const savedShare = income > 0 ? Math.max(0, Math.min(1, balance / income)) : 0;
-  return `
+  return html`
     <div class="budget-widget__savings">
       <span>${t('dashboard.savingsRate')}</span>
       <strong>${income > 0 ? `${savingsRate}%` : '-'}</strong>
     </div>
-    ${income > 0 ? `
+    ${income > 0 ? html`
     <div class="budget-widget__share" aria-hidden="true">
       <span class="budget-widget__share-saved" style="--share-scale:${savedShare.toFixed(3)}"></span>
-    </div>` : ''}`;
+    </div>` : nothing}`;
 }
 
 /* DIE HOHE BUDGET-KACHEL FUELLT IHRE HOEHE MIT INHALT (Critique 2026-09-23).
@@ -98,19 +98,19 @@ function renderBudgetTopExpenses(budget: BudgetData | null | undefined, currency
     ? budget.topExpenses
     : budget?.topExpenseCategory ? [{ category: budget.topExpenseCategory, amount: budget.topExpenseAmount }] : [])
     .slice(0, cap + (cap > 1 ? fill : 0));
-  if (!rows.length) return '';
+  if (!rows.length) return nothing;
   if (rows.length === 1) {
-    return `<div class="budget-widget__footer">${t('dashboard.topExpense')}: <strong>${esc(budgetCategoryLabel(rows[0].category))}</strong> · ${formatCurrency(rows[0].amount, currency)}</div>`;
+    return html`<div class="budget-widget__footer">${t('dashboard.topExpense')}: <strong>${budgetCategoryLabel(rows[0].category)}</strong> · ${formatCurrency(rows[0].amount, currency)}</div>`;
   }
-  return `
+  return html`
     <div class="budget-widget__footer budget-widget__top">
-      <p class="budget-widget__top-title">${esc(t('dashboard.topExpenses'))}</p>
+      <p class="budget-widget__top-title">${t('dashboard.topExpenses')}</p>
       <ul class="budget-widget__top-list">
-        ${rows.map((row, index) => `
-        <li class="budget-widget__top-row"${fillRowAttr(index, cap)}>
-          <span>${esc(budgetCategoryLabel(row.category))}</span>
+        ${rows.map((row, index) => html`
+        <li class="budget-widget__top-row" ?data-fill-row=${index >= cap}>
+          <span>${budgetCategoryLabel(row.category)}</span>
           <strong>${formatCurrency(row.amount, currency)}</strong>
-        </li>`).join('')}
+        </li>`)}
       </ul>
     </div>`;
 }
@@ -133,7 +133,7 @@ export function renderBudgetWidget(budget: BudgetData | null | undefined, curren
   const topCount = (Array.isArray(budget?.topExpenses) && budget.topExpenses.length
     ? budget.topExpenses.length : budget?.topExpenseCategory ? 1 : 0);
   const fill = hasData ? budgetTopFill(topCount, size) : 0;
-  const span = tileSpanAttrs((s: string, k = 0) => {
+  const span = tileSpan((s: string, k = 0) => {
     if (!hasData) return { items: 0 };
     const n = Math.min(topCount, listRowCap(s) === LIST_ROWS_TALL ? BUDGET_TOP_TALL + k : 1);
     const savings = budget?.savingsGoal! > 0 ? TILE_PARTS.budgetGoal : income > 0 ? TILE_PARTS.budgetSavings : TILE_PARTS.budgetSavingsBare;
@@ -142,13 +142,13 @@ export function renderBudgetWidget(budget: BudgetData | null | undefined, curren
   }, size, fill);
 
   if (!hasData) {
-    return `<div class="widget widget--budget"${span}>
+    return html`<div class="widget widget--budget" ${span}>
       ${widgetHeader('budget', t('nav.budget'), null, BUDGET_MONTH_ROUTE)}
-      ${widgetEmptyHtml(t('dashboard.noBudgetData'), emptyRouteAction(BUDGET_MONTH_ROUTE, t('common.add')), 'budget')}
+      ${widgetEmpty(t('dashboard.noBudgetData'), emptyRouteAction(BUDGET_MONTH_ROUTE, t('common.add')), 'budget')}
     </div>`;
   }
 
-  return `<div class="widget widget--budget"${span}>
+  return html`<div class="widget widget--budget" ${span}>
     ${widgetHeader('budget', t('nav.budget'), null, BUDGET_MONTH_ROUTE)}
     <div class="budget-widget">
       <div class="budget-widget__headline">
