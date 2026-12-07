@@ -357,7 +357,7 @@ export async function updateAccount(conn, accountId, { name, caldavUrl, username
       // Ebenso die Notizen nie gebuchter Uploads (#1882): ihre Adressen
       // meinen den alten Server, und eine Aufgabe hielte sonst für immer an
       // einer Liste des alten Kontos fest.
-      dropUploadAttemptsOf({ source: 'caldav', accountId });
+      dropUploadAttemptsOf(conn, { source: 'caldav', accountId });
       if (dropped) {
         log.warn(`Account ${accountId} points to a new server or user: dropped ${dropped} pending deletion(s) meant for the old one.`);
       }
@@ -430,7 +430,7 @@ export function deleteAccount(conn, accountId, { deleteEvents = false } = {}) {
       WHERE target_caldav_account_id = ?
     `).run(accountId);
     // Ebenso die Notizen nie gebuchter Uploads (#1882).
-    dropUploadAttemptsOf({ source: 'caldav', accountId });
+    dropUploadAttemptsOf(conn, { source: 'caldav', accountId });
     const rows = detachAccountRows(conn, accountId);
     conn.prepare('DELETE FROM caldav_accounts WHERE id = ?').run(accountId);
     // Die Frist der Farb-Heilung (#1270) haengt an keinem Fremdschluessel.

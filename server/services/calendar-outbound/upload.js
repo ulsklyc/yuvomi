@@ -42,20 +42,21 @@ export function eventUidFor(conn, eventId) {
  * diesem Platz liegen kann. Sie fällt mit der Buchung (`bookEventUpload`) - der
  * Aufrufer MUSS danach buchen - und nie, weil der Versuch scheiterte.
  *
+ * @param {import('./queue.js').Connection} conn
  * @param {object} attempt
  * @param {string} attempt.source      'caldav' | 'apple'
  * @param {number} attempt.eventId     die Zeile, die hinaufgeht
  * @param {number} [attempt.accountId] bei CalDAV das Konto, über das sie geht
  * @returns {Promise<{objectUrl: string, adopted: boolean}>}
  */
-export async function uploadNewEvent(client, calendar, uid, ics, { source, eventId, accountId = null } = {}) {
+export async function uploadNewEvent(conn, client, calendar, uid, ics, { source, eventId, accountId = null } = {}) {
   const filename      = `${uid}.ics`;
   const collectionUrl = String(calendar.url).replace(/\/?$/, '/');
   const objectUrl     = `${collectionUrl}${filename}`;
   const place = { source, accountId, kind: 'event', rowId: eventId, collectionUrl: calendar.url };
   // Synchron und unmittelbar vor der Anfrage; wirft, wenn Angaben fehlen -
   // dann geht auch nichts hinaus.
-  noteUploadAttempt({ ...place, uid, objectUrl });
+  noteUploadAttempt(conn, { ...place, uid, objectUrl });
   try {
     await client.createCalendarObject({ calendar, filename, iCalString: ics });
     return { objectUrl, adopted: false };
@@ -186,7 +187,7 @@ export function markEventUploaded(conn, eventId, { source, uid, objectUrl, calRe
  * @returns {'mirrored'|'deleted'|'released'|'unchanged'}
  */
 export function bookEventUpload(conn, sent, { source, uid, objectUrl, calRefId, calendarUrl, adopted = false, accountId = null, wantsUploadHere = null, snapshot }) {
-  const booked = () => settleUploadAttempt({ source, accountId, kind: 'event', rowId: sent.id, collectionUrl: calendarUrl });
+  const booked = () => settleUploadAttempt(conn, { source, accountId, kind: 'event', rowId: sent.id, collectionUrl: calendarUrl });
   const now = reloadEvent(conn, sent.id);
   if (!now) {
     queueDeletion(conn, { source, calendarExternalId: calendarUrl, eventExternalId: uid, objectUrl, accountId });
@@ -318,7 +319,7 @@ export function adoptOwnEventUpload(conn, { source, uid, objectUrl, calendarUrl,
   if (adopted) {
     keepOwnUpload(conn, { source, calendarUrl, uid });
     // Übernommen ist gebucht: die Notiz des Uploads fällt (#1882).
-    settleUploadAttempt({ source, accountId, kind: 'event', rowId: eventId, collectionUrl: calendarUrl });
+    settleUploadAttempt(conn, { source, accountId, kind: 'event', rowId: eventId, collectionUrl: calendarUrl });
     log.info(`Adopted the earlier upload of event ${eventId} (${uid}).`);
   }
   return adopted;
@@ -405,7 +406,7 @@ export function isUnbookedOwnUpload(conn, { source, uid, calendarUrl }) {
   if (!parsed || parsed.kind !== 'event' || parsed.installation === null) return false;
   let attempts;
   try {
-    attempts = uploadAttemptsAt({ source, kind: 'event', uid, collectionUrl: calendarUrl });
+    attempts = uploadAttemptsAt(conn, { source, kind: 'event', uid, collectionUrl: calendarUrl });
   } catch (err) {
     log.warn(`Upload notes are not readable (${err.message}); treating them as none.`);
     return false;
@@ -437,7 +438,7 @@ export function isUnbookedOwnUpload(conn, { source, uid, calendarUrl }) {
  * @returns {Promise<number>} entfernte Objekte
  */
 export function releaseLeftoverUploads(conn, client, { source, accountId = null, wantsUploadHere = null, calendarUrls = null, stop = null }) {
-  return removeLeftoverUploads(client, {
+  return removeLeftoverUploads(conn, client, {
     source, accountId, kinds: ['event'], stop,
     stateOf: (attempt) => uploadAttemptState(conn, attempt, wantsUploadHere),
     inScope: calendarUrls

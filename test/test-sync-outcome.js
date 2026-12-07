@@ -115,19 +115,19 @@ describe('Der Status trägt den Fehler nach außen (#820)', () => {
 
   it('Apple: ein gescheiterter Lauf steht danach im Status', async () => {
     await assert.rejects(() => appleCalendar.sync());
-    assert.ok(appleCalendar.getStatus().lastError);
+    assert.ok(appleCalendar.getStatus(db).lastError);
   });
 
   it('Apple: das Trennen nimmt den Fehlerstand mit', () => {
     recordSyncOutcome(db, 'apple', new Error('401 Unauthorized'));
-    appleCalendar.clearCredentials();
-    assert.equal(appleCalendar.getStatus().lastError, null);
+    appleCalendar.clearCredentials(db);
+    assert.equal(appleCalendar.getStatus(db).lastError, null);
   });
 
   it('ohne Fehler meldet der Status null, nicht undefined', () => {
     // Die UI prüft auf Wahrheitswert; undefined käme durch, ein leerer String
     // ergäbe eine leere Fehlerzeile.
     assert.equal(googleCalendar.getStatus(db).lastError, null);
-    assert.equal(appleCalendar.getStatus().lastError, null);
+    assert.equal(appleCalendar.getStatus(db).lastError, null);
   });
 });

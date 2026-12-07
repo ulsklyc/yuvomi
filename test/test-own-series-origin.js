@@ -110,7 +110,7 @@ function reset() {
     INSERT INTO sync_config (key, value) VALUES ('household_timezone', ?)
     ON CONFLICT(key) DO UPDATE SET value = excluded.value
   `).run(ZONE);
-  appleCalendar.clearCredentials();
+  appleCalendar.clearCredentials(db);
   dav.reset();
 }
 
@@ -363,7 +363,7 @@ const PROVIDERS = {
   iCloud: {
     setup() {
       this.url = dav.addCollection('icloud', { name: 'iCloud', components: ['VEVENT'] });
-      appleCalendar.saveCredentials(dav.url, 'u', 'p');
+      appleCalendar.saveCredentials(db, dav.url, 'u', 'p');
       // Die alte iCloud-Verbindung kennt kein Ziel am Termin: hinauf geht, was
       // in keinem oder im Standardkalender liegt.
       this.target = {};

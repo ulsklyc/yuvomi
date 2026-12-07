@@ -139,16 +139,16 @@ describe('Apple: Trennen räumt nur auf Ansage auf (#820)', () => {
   it('meldet die Zahl im Status', () => {
     seedEvent('apple', 'A1');
     seedEvent('google', 'G1');
-    assert.equal(appleCalendar.getStatus().mirroredEvents, 1);
+    assert.equal(appleCalendar.getStatus(db).mirroredEvents, 1);
   });
 
   it('Trennen ohne Flag lässt die Termine stehen', () => {
     connectApple();
     seedEvent('apple', 'A1');
 
-    const { removed } = appleCalendar.clearCredentials();
+    const { removed } = appleCalendar.clearCredentials(db);
     assert.equal(removed, 0);
-    assert.equal(appleCalendar.getStatus().connected, false);
+    assert.equal(appleCalendar.getStatus(db).connected, false);
     assert.deepEqual(titles(), ['A1']);
   });
 
@@ -158,7 +158,7 @@ describe('Apple: Trennen räumt nur auf Ansage auf (#820)', () => {
     seedEvent('google', 'G1');
     seedEvent('local', 'L1');
 
-    const { removed } = appleCalendar.clearCredentials({ deleteEvents: true });
+    const { removed } = appleCalendar.clearCredentials(db, { deleteEvents: true });
     assert.equal(removed, 1);
     assert.deepEqual(titles(), ['G1', 'L1']);
   });
@@ -170,7 +170,7 @@ describe('Apple: Trennen räumt nur auf Ansage auf (#820)', () => {
     connectApple();
     seedEvent('apple', 'A1');
 
-    appleCalendar.clearCredentials();
+    appleCalendar.clearCredentials(db);
     assert.deepEqual(titles(), ['A1']);
   });
 });

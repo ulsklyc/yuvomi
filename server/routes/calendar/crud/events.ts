@@ -426,7 +426,7 @@ function registerEventCreateRoute(router: any) {
       // Scheitert der Versuch, wartet der Termin weiter auf den Lauf. Die
       // iCloud-Einzelkonto-Verbindung lädt jeden lokalen Termin hoch, daher die
       // zweite Bedingung.
-      if (waitsForUpload(event) || uploadsLocalEvents()) {
+      if (waitsForUpload(event) || uploadsLocalEvents(db.get())) {
         flushOutbound()
           .catch((e) => log.warn('Neuer Termin angelegt, Sofortversuch fehlgeschlagen:', e.message));
       }

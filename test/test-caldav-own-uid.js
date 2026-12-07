@@ -71,7 +71,7 @@ function reset() {
     'caldav_calendar_selection', 'caldav_todo_pending_deletions', 'tasks',
     'shopping_items', 'shopping_lists', 'caldav_reminder_selection', 'caldav_accounts',
   ]) db.prepare(`DELETE FROM ${table}`).run();
-  appleCalendar.clearCredentials();
+  appleCalendar.clearCredentials(db);
   dav.reset();
   accountId = Number(db.prepare(`
     INSERT INTO caldav_accounts (name, caldav_url, username, password) VALUES ('Fake', ?, 'u', 'p')
@@ -190,7 +190,7 @@ const WAYS = {
     setup() {
       const url = dav.addCollection('icloud', { name: 'iCloud', components: ['VEVENT'] });
       dav.putObject(url, 'neighbour.ics', ics('VEVENT', 'neighbour@test', 'Nachbar'));
-      appleCalendar.saveCredentials(dav.url, 'u', 'p');
+      appleCalendar.saveCredentials(db, dav.url, 'u', 'p');
       this.url = url;
       return url;
     },
@@ -1100,13 +1100,13 @@ test('Umzug: ohne Kalenderliste wartet er - auch wenn der Aufrufer keine mitgibt
   const moveTo = () => db.prepare('SELECT outbound_move_to FROM calendar_events WHERE id = ?').get(id).outbound_move_to;
 
   // Die Vorgabe des Parameters: fr체her eine leere Map, also "das Ziel gibt es nicht".
-  await caldavOutbound.processPendingUpdates(client, 'caldav', index);
+  await caldavOutbound.processPendingUpdates(db, client, 'caldav', index);
   assert.equal(moveTo(), dest, 'ohne Kalenderliste wurde der Umzug verworfen');
 
   // Der Sofortversuch, dem beim Ausw채hlen der Arbeit noch kein Umzug vorlag
   // (needsCalendars = false) - er ist w채hrend eines await dazugekommen.
   const pending = outbound.pendingUpdates(db, 'caldav').map((e) => ({ ...e, __calendarUrl: url }));
-  await caldavOutbound.flushAccount(client, 'caldav', { deletions: [], updates: pending, needsCalendars: false });
+  await caldavOutbound.flushAccount(db, client, 'caldav', { deletions: [], updates: pending, needsCalendars: false });
   assert.equal(moveTo(), dest, 'ein dazwischen vorgemerkter Umzug wurde verworfen');
   assert.equal(dav.seen('PUT').length, 0);
 });
@@ -2702,7 +2702,7 @@ test('iCloud: beim Trennen der Verbindung fallen ihre Upload-Notizen', async () 
   const id  = way.create(url, 'Wartet');
   await uploadWithLostAnswer(way, url, id);
   assert.equal(uploadAttempts().length, 1, 'der Fall ist nicht nachgestellt: keine Notiz');
-  appleCalendar.clearCredentials();
+  appleCalendar.clearCredentials(db);
   assert.deepEqual(uploadAttempts(), []);
 });
 
@@ -3020,7 +3020,7 @@ test('iCloud: Trennen l채sst die Upload-Notizen stehen, solange die Verbindung �
   process.env.APPLE_USERNAME = 'u';
   process.env.APPLE_APP_SPECIFIC_PASSWORD = 'p';
   try {
-    appleCalendar.clearCredentials();
+    appleCalendar.clearCredentials(db);
     assert.equal(uploadAttempts().length, 1, 'die Notiz ist gefallen, obwohl die Verbindung weiterl채uft');
   } finally {
     env.forEach((name, i) => { if (saved[i] === undefined) delete process.env[name]; else process.env[name] = saved[i]; });

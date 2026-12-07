@@ -1738,7 +1738,7 @@
  "server/services/apple-calendar.js\tTS2339": 40,
  "server/services/apple-calendar.js\tTS2345": 3,
  "server/services/apple-calendar.js\tTS2353": 2,
- "server/services/apple-calendar.js\tTS7006": 29,
+ "server/services/apple-calendar.js\tTS7006": 25,
  "server/services/apple-calendar.js\tTS7008": 8,
  "server/services/backup-scheduler.js\tTS18046": 6,
  "server/services/backup-scheduler.js\tTS2339": 1,
