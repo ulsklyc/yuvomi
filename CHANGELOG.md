@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.99.0] - 2026-12-07
+
 ### Added
 - **Calendar and task lists show a bell when a reminder of yours will notify for an entry**
   (#2687). Until now a reminder only showed at the bottom of the edit form and in the detail
