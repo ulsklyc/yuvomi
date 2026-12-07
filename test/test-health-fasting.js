@@ -281,32 +281,12 @@ test('the fasting day is an ordinal: the first day of a fast reads "day 1", neve
   } finally { Date.now = RealNow; }
 });
 
-test('the fasting ring is a real stroke with round ends whose trace moves by transition', async () => {
-  const { readFileSync } = await import('node:fs');
-  const { eachRule } = await import('./css-rules.js');
-  const css = readFileSync(new URL('../public/styles/fasting-controls.css', import.meta.url), 'utf8');
-  const rules = [...eachRule(css)];
-  const base = rules.find((r) => r.selector === '.fasting-dial__svg circle' && !r.at.length);
-  assert.ok(base, 'the dial stroke rule is gone');
-  assert.ok(Number(/stroke-width:\s*(\d+)/.exec(base.body)?.[1]) >= 8, 'stroke of about 10/120, not a 3/120 hairline');
-  assert.match(base.body, /stroke-linecap:\s*round/);
-  const trace = rules.find((r) => r.selector === '.fasting-dial__trace' && !r.at.length);
-  assert.match(trace?.body ?? '', /transition:\s*stroke-dasharray\s+var\(--duration-[a-z0-9]+\)\s+var\(--ease-[a-z-]+\)/);
-  const reduced = rules.find((r) => r.selector === '.fasting-dial__trace' && r.at.some((a) => /prefers-reduced-motion:\s*reduce/.test(a)));
-  assert.match(reduced?.body ?? '', /transition:\s*none/, 'reduced motion: the trace jumps');
-  // `hidden` muss gegen die display-Regeln der Traeger gewinnen, sonst bleibt
-  // der Ruhezustand bei Nullen stehen, obwohl das Attribut gesetzt ist.
-  // Seit R21 S9a die EINE globale [hidden]-Regel (reset.css, D13).
-  assert.ok((await import('./css-rules.js')).globalHiddenRule(), '[hidden] hides the clock parts');
-});
-
 // ---------------------------------------------------------------------------
 // Kanon D6 (Runde 7, Re-Critique 2026-09-27 A6 P2-5): Fasten spricht die
 // Grammatik der Gesundheit - Personen-Pille, Schalter, kein Doppelname.
 // ---------------------------------------------------------------------------
 
 const { fastingPreferencesHtml } = await import('../public/components/fasting-controls.js');
-const { readFileSync } = await import('node:fs');
 const { withHealth } = await import('./health-harness.js');
 const { sheet } = await import('./css-cascade.js');
 
@@ -405,10 +385,6 @@ test('R14 P3: Ziel als .segmented, Einstellungen im Blatt, Verlauf mit row-actio
   assert.ok(items.length >= 3, 'Segmente mit role=radio und data-tab-id');
   assert.deepEqual(items.filter((m) => m[2] === 'true').map((m) => m[3]), ['16'], 'genau das gewaehlte Ziel ist gecheckt');
   assert.doesNotMatch(html, /btn--primary|aria-pressed/, 'kein Knopf-Umfaerben als Auswahl');
-  const controls = readFileSync(new URL('../public/components/fasting-controls.js', import.meta.url), 'utf8');
-  assert.match(controls, /attachSegmentIndicator\(/, 'die gleitende Kapsel wie jede Segmentleiste');
-  assert.doesNotMatch(controls, /classList\.toggle\('btn--primary'/);
-
 });
 
 test('R14 P3: am gezeichneten Fasten - Kanon-Datumsfeld, row-action mit Objektname, kein tzid, Einstellungen im Blatt', async () => {
@@ -447,4 +423,40 @@ test('Fasten leer: kein leerer Ring als Held (Critique 2026-10-16)', async () =>
   const laeuft = await held({ history: [], active: { id: 12, revision: 1, start_at: '2026-06-11T18:00:00Z', start_tzid: 'Europe/Berlin', goal_minutes: 960 } });
   assert.equal(laeuft.idle, false, 'ein laufendes erstes Fasten zeigt seinen Ring');
   assert.notEqual(laeuft.ring, 'none');
+});
+
+// Die Ziel-Leiste auf der gezeichneten Seite: die gleitende Kapsel wie jede
+// Segmentleiste, die Wahl faerbt keinen Knopf um.
+test('R14 P3: die gezeichnete Ziel-Leiste traegt die Kapsel, die Wahl ist ein Radio, kein umgefaerbter Knopf', async () => {
+  await withHealth({ ...fastenSeite(), writes: Object.fromEntries(['put', 'patch', 'post'].map((m) => [m, async (_p, body) => ({ data: { ...body } })])) }, async ({ container }) => {
+    const leiste = fastenWurzel(container).querySelector('[data-fasting-goal-host] .fasting-presets');
+    assert.ok(leiste, 'Reichweite: die Ziel-Leiste steht');
+    assert.ok(leiste.classList.contains('has-seg-indicator'), 'die Leiste traegt die gleitende Kapsel');
+    assert.equal(leiste.querySelectorAll(':scope > .seg-indicator').length, 1, 'genau eine Kapsel');
+    leiste.querySelector('[data-fasting-preset="16"]').click();
+    // Im Moment der Wahl, vor dem Speichern: die Leiste markiert per Radio.
+    assert.deepEqual(leiste.querySelectorAll('[aria-checked="true"]').map((b) => b.getAttribute('data-tab-id')), ['16'], 'gewaehlt ist das Ziel');
+    assert.equal(leiste.querySelectorAll('.btn--primary, [aria-pressed]').length, 0, 'kein Knopf-Umfaerben als Auswahl');
+    await new Promise((r) => setTimeout(r, 20));
+  });
+});
+
+// Der Ring an der gezeichneten Seite, durch die Kaskade des Fastenblatts.
+test('the fasting ring is a real stroke with round ends whose trace moves by transition', async () => {
+  const { DESKTOP } = await import('./css-cascade.js');
+  const css = sheet('fasting-controls.css');
+  await withHealth(fastenSeite(), ({ container }) => {
+    const spur = fastenWurzel(container).querySelector('.fasting-dial__svg circle.fasting-dial__trace');
+    assert.ok(spur, 'Reichweite: die Spur des Rings ist gezeichnet');
+    const ruhig = { env: { ...DESKTOP, media: { ...DESKTOP.media, 'prefers-reduced-motion': 'reduce' } } };
+    assert.ok(Number(css.value(spur, 'stroke-width', { env: DESKTOP })) >= 8, 'stroke of about 10/120, not a 3/120 hairline');
+    assert.equal(css.value(spur, 'stroke-linecap', { env: DESKTOP }), 'round');
+    const dauer = /^stroke-dasharray\s+(\d+)ms\s+\S/.exec(css.value(spur, 'transition', { env: DESKTOP }) ?? '');
+    assert.ok(dauer && Number(dauer[1]) > 0, 'the trace moves by transition, on the token scale');
+    assert.equal(css.value(spur, 'transition', ruhig), 'none', 'reduced motion: the trace jumps');
+  });
+  // `hidden` muss gegen die display-Regeln der Traeger gewinnen, sonst bleibt
+  // der Ruhezustand bei Nullen stehen, obwohl das Attribut gesetzt ist.
+  // Seit R21 S9a die EINE globale [hidden]-Regel (reset.css, D13).
+  assert.ok((await import('./css-rules.js')).globalHiddenRule(), '[hidden] hides the clock parts');
 });
