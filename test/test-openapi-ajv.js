@@ -392,7 +392,8 @@ test('every x-accepts sits on a query parameter, documents less than its schema 
             { in: 'query', name: 'lenient', schema: { type: 'string', enum: ['a'] }, 'x-accepts': { anyOf: [{ type: 'string' }, { type: 'array', items: { type: 'string' } }] } },
             // #3039: a relaxation that drops only minLength still leaves the
             // pattern in place - the length filler ('aa') never satisfies
-            // it, so it is not a real documented value and must not be probed.
+            // it, so it is not a real documented value and must not be probed
+            // (schemaCheck below rules it out before check() ever runs).
             { in: 'query', name: 'patterned', schema: { type: 'string', minLength: 2, pattern: '^[A-Z]+$' }, 'x-accepts': { type: 'string' } },
             // #3039: x-accepts naming the array via a local $ref (resolved
             // to an array schema) must count as accepting arrays, same as
