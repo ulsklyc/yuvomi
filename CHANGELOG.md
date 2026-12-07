@@ -8,6 +8,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **Each member can choose a custom accent colour for any module** (Refs #1115). Open
+  Settings > Appearance and pick a colour for the light and the dark design separately.
+  The sidebar icon, widget seal, and every element tied to that module's accent reflect
+  the chosen colour without affecting anyone else in the household. Any colour that falls
+  below a 3:1 contrast ratio on its background shows a note; the choice is saved either way.
+  The API accepts `module_colors` as a PATCH-semantic object of `{light, dark}` pairs; a
+  `null` value removes an entry; unknown module ids are silently ignored.
 - **Shopping: price estimation and cost calculator** (part 2 of #1003). Open items without a
   typed price show an estimate based on the last purchase of an item with the same name. One
   quiet line at the end of the list shows what is still to buy, what is in the cart and the
@@ -59,13 +66,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [2.99.0] - 2026-12-07
 
 ### Added
-- **Each member can choose a custom accent colour for any module** (Refs #1115). Open
-  Settings > Appearance and pick a colour for the light and the dark design separately.
-  The sidebar icon, widget seal, and every element tied to that module's accent reflect
-  the chosen colour without affecting anyone else in the household. Any colour that falls
-  below a 3:1 contrast ratio on its background shows a note; the choice is saved either way.
-  The API accepts `module_colors` as a PATCH-semantic object of `{light, dark}` pairs; a
-  `null` value removes an entry; unknown module ids are silently ignored.
 - **Calendar and task lists show a bell when a reminder of yours will notify for an entry**
   (#2687). Until now a reminder only showed at the bottom of the edit form and in the detail
   view, so a list did not tell which appointments and tasks would notify you. The bell stands
