@@ -7,7 +7,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { parseHtml, select } from './fake-dom.js';
-import { sheet, token, px, PHONE, DESKTOP } from './css-cascade.js';
+import { sheet, px, PHONE, DESKTOP } from './css-cascade.js';
 
 const {
   WEEKDAY_COUNT,

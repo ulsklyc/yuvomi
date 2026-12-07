@@ -10,7 +10,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { withHealth } from './health-harness.js';
-import { parseHtml, select } from './fake-dom.js';
 import { sheet, PHONE, DESKTOP } from './css-cascade.js';
 
 const {

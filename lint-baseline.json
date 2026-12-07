@@ -517,7 +517,6 @@
  "test/test-health-cycle.js\toxlint/max-lines": 1,
  "test/test-health-cycle.js\toxlint/no-restricted-syntax/UTC-DAY-KEY": 2,
  "test/test-health-fasting-service.js\toxlint/no-unused-vars": 1,
- "test/test-health-nav.js\tdirective/disable": 1,
  "test/test-health-nutrition.js\toxlint/no-restricted-syntax/UTC-DAY-KEY": 1,
  "test/test-holidays.js\toxlint/max-lines": 1,
  "test/test-household-timezone.js\toxlint/no-restricted-syntax/UTC-DAY-KEY": 2,

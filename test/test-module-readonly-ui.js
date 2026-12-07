@@ -3989,7 +3989,6 @@ const ZYKLUS_ANTWORTEN = {
   '/health/cycle/logs': { data: [] },
   '/health/cycle/settings': { data: { enabled: 1 } },
 };
-const ZYKLUS_HANDLUNGEN = ['cycle-start-period', 'cycle-add-period', 'cycle-import', 'cycle-settings'];
 
 test('renderCycleShell() reicht beide Antworten getrennt weiter', async () => {
   const aktionen = (/** @type {string} */ html) => new Set([...html.matchAll(/data-action="([\w-]+)"/g)].map((m) => m[1]));
