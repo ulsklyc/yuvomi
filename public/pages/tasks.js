@@ -1647,7 +1647,10 @@ ${reminderTucked ? `<div class="task-form__tucked">${reminderHtml}</div>` : ''}`
  * einen dritten Zustand mit leerem Status, der auch Erledigtes zeigt.
  */
 const DEFAULT_STATUS_FILTER = Object.freeze(['open']);
-const defaultFilters = () => ({ status: [...DEFAULT_STATUS_FILTER], priority: [], assigned_to: [], category: [], tags: [], creator: null });
+const defaultFilters = () => ({
+  status: [...DEFAULT_STATUS_FILTER], priority: [], assigned_to: [], category: [], tags: [],
+  creator: /** @type {number|null} */ (null),
+});
 
 let state = {
   tasks:           [],
@@ -4569,6 +4572,10 @@ function filterSheetGroups() {
     });
     f.category.forEach((v) => parts.push(catLabel(v)));
     parts.push(...f.tags);
+    if (f.creator) {
+      const u = state.users.find((user) => user.id === f.creator);
+      if (u) parts.push(u.display_name);
+    }
     return parts.length ? { set: f, label: parts.join(' · ') } : null;
   }).filter(Boolean);
   if (recent.length) {
@@ -4605,36 +4612,40 @@ function filterSheetGroups() {
         isActive: (u) => hasFilter('assigned_to', String(u.id)),
       }) });
     // Ersteller-Filter (#2451): gleicher Baustein wie bei den Notizen, aber
-    // nur wenn mehrere verschiedene Ersteller in der geladenen Liste stehen.
-    const creatorMap = new Map();
-    for (const task of state.tasks) {
-      if (task.created_by && task.created_by_name && !creatorMap.has(task.created_by)) {
-        creatorMap.set(task.created_by, { id: task.created_by, display_name: task.created_by_name, avatar_color: task.created_by_color });
+    // nur wenn die Einstellung an ist (Review: "mit der Einstellung aus
+    // aendert sich nichts") und mehrere verschiedene Ersteller in der
+    // geladenen Liste stehen.
+    if (state.showCreator) {
+      const creatorMap = new Map();
+      for (const task of state.tasks) {
+        if (task.created_by && task.created_by_name && !creatorMap.has(task.created_by)) {
+          creatorMap.set(task.created_by, { id: task.created_by, display_name: task.created_by_name, avatar_color: task.created_by_color });
+        }
       }
-    }
-    // DER FILTER DARF SICH NICHT SELBST VERSTECKEN (Review zu #2451). Die
-    // Gruppe stand nur bei >= 2 Erstellern in der GELADENEN Liste. Sobald der
-    // Filter griff, blieb dort genau einer uebrig: die Gruppe verschwand, der
-    // Filter aber nicht - und mit der Gruppe ging der "Alle"-Chip, also der
-    // einzige Weg zurueck. Ist der Filter gesetzt, steht die Gruppe deshalb
-    // immer.
-    if (state.filters.creator && !creatorMap.has(state.filters.creator)) {
-      // Der gefilterte Ersteller steht vielleicht in keiner geladenen Aufgabe
-      // mehr (ein anderer Filter greift, oder die Seite endet vorher): dann
-      // holt ihn die Mitgliederliste. Findet auch die ihn nicht (geloeschtes
-      // Mitglied), bleibt die Gruppe trotzdem stehen - ihr "Alle"-Chip ist der
-      // Weg zurueck, und dafuer braucht es keinen Namen.
-      const u = state.users?.find((x) => x.id === state.filters.creator);
-      if (u) creatorMap.set(u.id, { id: u.id, display_name: u.display_name, avatar_color: u.avatar_color });
-    }
-    if (creatorMap.size >= 2 || state.filters.creator) {
-      groups.push({ heading: t('tasks.filterCreatorLabel'),
-        html: personChipsHtml({
-          filter: 'creator', label: t('tasks.filterCreatorLabel'),
-          people: [...creatorMap.values()],
-          isActive: (u) => state.filters.creator === u.id,
-          all: { label: t('common.all'), active: !state.filters.creator },
-        }) });
+      // DER FILTER DARF SICH NICHT SELBST VERSTECKEN (Review zu #2451). Die
+      // Gruppe stand nur bei >= 2 Erstellern in der GELADENEN Liste. Sobald der
+      // Filter griff, blieb dort genau einer uebrig: die Gruppe verschwand, der
+      // Filter aber nicht - und mit der Gruppe ging der "Alle"-Chip, also der
+      // einzige Weg zurueck. Ist der Filter gesetzt, steht die Gruppe deshalb
+      // immer.
+      if (state.filters.creator && !creatorMap.has(state.filters.creator)) {
+        // Der gefilterte Ersteller steht vielleicht in keiner geladenen Aufgabe
+        // mehr (ein anderer Filter greift, oder die Seite endet vorher): dann
+        // holt ihn die Mitgliederliste. Findet auch die ihn nicht (geloeschtes
+        // Mitglied), bleibt die Gruppe trotzdem stehen - ihr "Alle"-Chip ist der
+        // Weg zurueck, und dafuer braucht es keinen Namen.
+        const u = state.users?.find((x) => x.id === state.filters.creator);
+        if (u) creatorMap.set(u.id, { id: u.id, display_name: u.display_name, avatar_color: u.avatar_color });
+      }
+      if (creatorMap.size >= 2 || state.filters.creator) {
+        groups.push({ heading: t('tasks.filterCreatorLabel'),
+          html: personChipsHtml({
+            filter: 'creator', label: t('tasks.filterCreatorLabel'),
+            people: [...creatorMap.values()],
+            isActive: (u) => state.filters.creator === u.id,
+            all: { label: t('common.all'), active: !state.filters.creator },
+          }) });
+      }
     }
   }
   // KATEGORIE UND TAG SIND EINGEKLAPPT, SOLANGE NICHTS GEWAEHLT IST (Critique
@@ -5086,11 +5097,15 @@ function getRecentFilters() {
       // Tag-Vergleich kleingeschrieben, wie ueberall sonst in dieser Datei
       // (`hasTagFilter`): der Server behaelt die Schreibweise des Anlegens.
       tags:        knownTags ? f.tags.filter((tag) => knownTags.has(String(tag).toLowerCase())) : f.tags,
+      // Ersteller ist ein Haushaltsmitglied wie "zugewiesen an" - dieselbe
+      // `knownUsers`-Pruefung, sonst brachte ein geloeschtes Mitglied einen
+      // Filter zurueck, den niemand mehr aufloesen kann (Review zu #2451).
+      creator:     knownUsers && f.creator != null && !knownUsers.has(String(f.creator)) ? null : f.creator,
     }))
     // Ein Set, von dem nichts uebrig bleibt, ist kein Chip mehr. Es bliebe
     // sonst als leere Pille stehen und setzte beim Klick alle Filter zurueck.
     .filter((f) => f.status.length || f.priority.length || f.assigned_to.length
-      || f.category.length || f.tags.length);
+      || f.category.length || f.tags.length || f.creator);
 
   // Und was nach dem Beschneiden gleich AUSSIEHT, ist auch gleich: „Offen +
   // Garten" faellt mit „Offen" zusammen, sobald es Garten nicht mehr gibt.
@@ -5145,12 +5160,15 @@ function recentFilterKey(f) {
   // eigenen Trenner tragen. Der Schluessel wird bei jedem Aufruf neu gerechnet
   // und nirgends gespeichert - die geaenderte Form braucht keine Migration.
   const axis = (values) => [...values].map((v) => String(v).toLowerCase()).sort();
-  return JSON.stringify([f.status, f.priority, f.assigned_to, f.category, f.tags].map(axis));
+  // Ersteller ist eine Achse mit einem Wert statt mehreren (#2451) - kein
+  // `axis()` noetig, aber mit in der Struktur, sonst faellt "Offen + von Max"
+  // mit "Offen" zusammen.
+  return JSON.stringify([...[f.status, f.priority, f.assigned_to, f.category, f.tags].map(axis), f.creator ?? null]);
 }
 
 function saveRecentFilter(filters) {
   const set = normalizeFilterSet(filters);
-  if (!set.status.length && !set.priority.length && !set.assigned_to.length && !set.category.length && !set.tags.length) return;
+  if (!set.status.length && !set.priority.length && !set.assigned_to.length && !set.category.length && !set.tags.length && !set.creator) return;
   const key = recentFilterKey(set);
   const recent = storedRecentFilters().filter((f) => recentFilterKey(f) !== key);
   recent.unshift(set);
@@ -6405,6 +6423,7 @@ function openTaskView(task, reminder, container, { pane = null } = {}) {
     currentUserId: state.currentUserId,
     isAdmin: state.isAdmin,
     categories: state.categories,
+    showCreator: state.showCreator,
     container,
     // In der Spalte zeigt die Ansicht ihre eigene Aenderung (Teilaufgabe,
     // Kommentar) schon selbst - die Liste zieht nach, ohne das Detail neu zu
@@ -6931,6 +6950,7 @@ export async function openTaskById(taskId, { user = null, container = null, onCh
     currentUserId: state.currentUserId,
     isAdmin: state.isAdmin,
     categories: state.categories,
+    showCreator: state.showCreator,
     container,
     onChanged,
     edit: !canOfferEdit ? null : {

@@ -45,8 +45,8 @@ const TOGGLES = [
   {
     id: 'tasks-show-creator',
     key: 'tasks_show_creator',
-    read: (preferences) => Boolean(preferences.tasks_show_creator),
-    payload: (checked) => ({ tasks_show_creator: checked }),
+    read: (/** @type {Record<string, unknown>} */ preferences) => Boolean(preferences.tasks_show_creator),
+    payload: (/** @type {boolean} */ checked) => ({ tasks_show_creator: checked }),
     savedKey: 'settings.tasksShowCreatorSaved',
   },
 ];

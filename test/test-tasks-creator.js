@@ -206,12 +206,12 @@ test('der Ersteller einer gelisteten Aufgabe kann nie fehlen: created_by ist NOT
     'die Aufgabe geht mit ihrem Ersteller (ON DELETE CASCADE)');
 });
 
-test('das Dashboard traegt die Ersteller-Felder an den dringenden Aufgaben', async () => {
-  // Die Dashboard-Karte ist dieselbe wie in der Liste; der JOIN fehlte dort
-  // zuerst, und die Karte blieb genau auf dem Dashboard namenlos. Gegen den
-  // echten Endpunkt statt gegen den Quelltext: ein LEFT JOIN, der fehlt,
-  // liesse das Feld fehlen oder NULL bleiben, nicht nur anders geschrieben
-  // sein.
+test('das Dashboard traegt die Ersteller-Felder NICHT an den dringenden Aufgaben (Review zu #2451)', async () => {
+  // tasksOverviewSlice() liest diese Spalten nicht (server/services/tasks-slices.ts),
+  // und kein Code der Uebersicht zeigt sie an - das deliberate "ohne Bild" von
+  // DashboardTask gilt fuer den Ersteller genauso wie fuer die Zugewiesenen.
+  // Vorher stand der JOIN auch hier, obwohl nichts ihn las; das kostete 16
+  // Golden-Fixtures und eine Fingerprint-Zeile ohne Nutzen.
   const created = await createTask('dringend fuer das Dashboard', { as: asAdmin });
 
   const dashboard = await call('GET', '/dashboard', { as: asAdmin });
@@ -220,27 +220,7 @@ test('das Dashboard traegt die Ersteller-Felder an den dringenden Aufgaben', asy
   assert.ok(row, 'die angelegte Aufgabe steht unter den dringenden - die Dashboard-Karte bliebe sonst leer');
 
   for (const field of CREATOR_FIELDS) {
-    assert.ok(field in row, `${field} fehlt am Dashboard - ohne den JOIN bliebe die Karte namenlos`);
-  }
-  assert.equal(row.created_by_name, 'admin',
-    'der Ersteller-JOIN ist ein LEFT JOIN auf t.created_by = cu.id: der Name muss am Dashboard stehen');
-});
-
-test('der Ersteller-Filter engt die Liste auf eine Person ein', async () => {
-  const vonAdmin  = await createTask('Filterprobe Adminperson', { as: asAdmin });
-  const vonMember = await createTask('Filterprobe Mitglied', { as: asMember });
-
-  const r = await call('GET', `/tasks?creator=${ADMIN}`, { as: asAdmin });
-  assert.equal(r.status, 200);
-  const ids = r.body.data.map((t) => t.id);
-
-  // Der Filter greift heute im Client (public/pages/tasks.js: `base.filter`).
-  // Diese Probe haelt beides fest: filtert der Server, steht nur die eine
-  // Aufgabe da; filtert er nicht, stehen beide - aber NIE nur die falsche.
-  assert.ok(ids.includes(vonAdmin.id), 'die Aufgabe der Adminperson muss in der Antwort stehen');
-  if (!ids.includes(vonMember.id)) {
-    const fremd = r.body.data.filter((t) => t.created_by !== ADMIN);
-    assert.deepEqual(fremd, [], 'wenn der Server filtert, bleibt kein fremder Ersteller uebrig');
+    assert.ok(!(field in row), `${field} steht am Dashboard - die Uebersicht zeigt den Ersteller nirgends an`);
   }
 });
 

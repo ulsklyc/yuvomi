@@ -731,7 +731,7 @@
 ["schemas DashboardWeekPerson","1b319a064b8a2a27fa0a5809749805e720f497a1d6fbe174f3f898afaa37ceed"],
 ["schemas DashboardUser","76de04ad12f29db89bef027cbb12d376d6a181ed1b6faf8c10bbcad360a82480"],
 ["schemas DashboardWeekEvent","de6668c66be20540b9f84e853fbc5089cae6b3ff9847a5b25d01641613c7b3c0"],
-["schemas DashboardTask","66d504c96285b92f5142be7749f30da867b22afb215ce2255d2a42580a73343b"],
+["schemas DashboardTask","9df81218598abc7a01065824af70b8a1a3693d69f97f2b8c911220879a4c28e5"],
 ["schemas DashboardMemberTaskCount","5b496d3fd6844616cf35fa5da8da2b43dfbc5e9b93ab6ee5deff45563a0177f1"],
 ["schemas DashboardWallTasks","2f8ecbab4bbc2a6c9aa0591fe6ee5bce8f9379427f9c008c3cc68d69ca53c252"],
 ["schemas DashboardMeal","f2eb662b68976835ac2825ac12611d467dfa3306490a8ee255395bbeb7e52b5c"],

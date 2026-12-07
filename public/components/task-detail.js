@@ -44,6 +44,7 @@ import { splitMentions, applyMention } from '/shared/mentions.js';
 import { refresh as refreshReminders } from '/reminders.js';
 import { parseRemindAtAsUtc } from '/utils/reminder-offset.js';
 import { isNavModuleReadOnly } from '/permissions.js';
+import { isSoloHousehold } from '/utils/household.js';
 import { pathAccess } from '/utils/module-access.js';
 import { installPopoverMenus, showPopoverMenuAt } from '/utils/popover-menu.js';
 import { zonedDateKey } from '/shared/timezone.js';
@@ -1040,8 +1041,10 @@ function renderTaskDetail(task, reminders = [], ctx) {
       : null,
     // Ersteller (#2451): wer hat diese Aufgabe angelegt, und wann? Die Daten
     // lagen immer vor (created_by ist NOT NULL), wurden aber nie angezeigt.
-    // Nützlich in Haushalten, wo Kinder Aufgaben erstellen.
-    task.created_by_name
+    // Nützlich in Haushalten, wo Kinder Aufgaben erstellen. Hinter derselben
+    // Einstellung wie die Karte in tasks.js (Review zu #2451): aus heisst
+    // aus, und ein Ein-Personen-Haushalt hat ohnehin nur einen Ersteller.
+    ctx.showCreator && task.created_by_name && !isSoloHousehold()
       ? { icon: 'user-pen', label: t('tasks.createdByLabel'),
           value: `${task.created_by_name} · ${dateText(task.created_at)}` }
       : null,
@@ -1212,8 +1215,9 @@ export function openTaskDetail({
   onClose = null,
   onStale = null,
   composeSubtask = false,
+  showCreator = false,
 }) {
-  const ctx = { users, currentUserId, isAdmin, categories, container, onChanged, onStale, inPane: Boolean(pane), composeSubtask };
+  const ctx = { users, currentUserId, isAdmin, categories, container, onChanged, onStale, inPane: Boolean(pane), composeSubtask, showCreator };
   const archived = isArchived(task);
   const statusActions = archived ? [] : (STATUS_ACTIONS[task.status] ?? []);
   // Gesperrte Aufgabe (#830): der Weiterschalt-Knopf bleibt, Loeschen, Ablegen
