@@ -137,3 +137,35 @@ test('Nur ein neuer Name: kein Passwort noetig, kein Verbindungstest', async () 
   assert.equal(accountRow(id).password, HOUSEHOLD_SECRET);
   assert.equal(seen.length, 0);
 });
+
+// --------------------------------------------------------
+// Die Kontorouten reichen ihre Verbindung durch (Strang 4S, Gruppe 7): der
+// Dienst liest sie nicht mehr selbst. Jede Route einmal mit Erfolg, gegen
+// einen CalDAV-Server, der wirklich antwortet - ohne die Verbindung scheitert
+// der Dienst mit 500.
+// --------------------------------------------------------
+
+const { startFakeDavServer } = await import('./caldav-fake-server.js');
+const dav = /** @type {any} */ (await startFakeDavServer());
+after(() => dav.close());
+
+test('Konto anlegen, Kalender einschalten, Konto loeschen: jede Route erreicht die Datenbank', async () => {
+  const calendarUrl = dav.addCollection('routes', { name: 'Routen' });
+
+  const post = await admin('POST', '/calendar/caldav/accounts', {
+    name: 'Routen', caldavUrl: calendarUrl, username: 'u', password: 'p',
+  });
+  assert.equal(post.status, 200, JSON.stringify(post.body));
+  const { accountId } = post.body.data;
+  assert.equal(accountRow(accountId).name, 'Routen', 'das Konto steht in der Tabelle');
+
+  const patch = await admin('PATCH', `/calendar/caldav/accounts/${accountId}/calendars`, { calendarUrl, enabled: true });
+  assert.equal(patch.status, 200, JSON.stringify(patch.body));
+  assert.equal(db.prepare(
+    'SELECT enabled FROM caldav_calendar_selection WHERE account_id = ? AND calendar_url = ?'
+  ).get(accountId, calendarUrl).enabled, 1, 'der Kalender ist eingeschaltet');
+
+  const del = await admin('DELETE', `/calendar/caldav/accounts/${accountId}`);
+  assert.equal(del.status, 200, JSON.stringify(del.body));
+  assert.equal(accountRow(accountId), undefined, 'das Konto ist fort');
+});

@@ -5,7 +5,6 @@
 // --------------------------------------------------------
 
 import { createLogger } from '../../logger.js';
-import * as db from '../../db.js';
 import { upsertExternalCalendar } from '../external-calendars.js';
 import * as outbound from '../calendar-outbound/index.js';
 import { escapeICSText } from '../../utils/ics-format.js';
@@ -74,9 +73,10 @@ export function buildCalDAVICS(conn, event, householdZone = null) {
  * Aufträgen liegt ein await, in dem die Auswahl sich ändern kann. Ohne
  * Rücksicht auf den Schlussstrich, wie überall, wo zwei Kalender-URLs
  * verglichen werden.
+ * @param {Connection} conn
  */
-export function selectionOf(accountId) {
-  const enabled = db.get().prepare(
+export function selectionOf(conn, accountId) {
+  const enabled = conn.prepare(
     'SELECT calendar_url FROM caldav_calendar_selection WHERE account_id = ? AND enabled = 1'
   );
   return (calendarUrl) => enabled.all(accountId).some((row) => outbound.sameCalendarUrl(row.calendar_url, calendarUrl));
@@ -94,7 +94,7 @@ const reportedWaiting = new Map();
  */
 export function reportWaitingDeletions(conn, account) {
   const waiting = outbound.deletionsWaitingForSelection(conn, 'caldav', {
-    accountId: account.id, isSelected: selectionOf(account.id),
+    accountId: account.id, isSelected: selectionOf(conn, account.id),
   });
   const before = reportedWaiting.get(account.id) || 0;
   reportedWaiting.set(account.id, waiting);
@@ -117,11 +117,12 @@ export function reportWaitingDeletions(conn, account) {
  * (`caldavTargetOffered`). Ein gespeichertes Ziel ausserhalb davon bleibt
  * stehen und wartet: wird der Kalender wieder eingeschaltet, geht der Termin
  * hinaus.
+ * @param {Connection} conn
  */
-export function localUploadsOf(accountId, id = null) {
+export function localUploadsOf(conn, accountId, id = null) {
   // Mit `id` dieselbe Frage für EINEN Termin: die Upload-Schleife liest ihn
   // frisch, wenn er an der Reihe ist (#1862) - durch dieselbe Auswahl.
-  return db.get().prepare(`
+  return conn.prepare(`
     SELECT e.* FROM calendar_events e
     WHERE e.external_source = 'local' AND e.target_caldav_account_id = ?
       AND EXISTS (
@@ -139,9 +140,10 @@ export function localUploadsOf(accountId, id = null) {
  * auf ihren Upload (#1840)? Die Kontoeinstellungen nennen die Zahl neben
  * einem Kalender, der keine neuen Termine annimmt: ein schon gewähltes Ziel,
  * das sich als nur lesbar herausstellt, wird nicht still geleert.
+ * @param {Connection} conn
  */
-export function countWaitingUploads(accountId, calendarUrl) {
-  return db.get().prepare(`
+export function countWaitingUploads(conn, accountId, calendarUrl) {
+  return conn.prepare(`
     SELECT COUNT(*) AS n FROM calendar_events
     WHERE external_source = 'local' AND target_caldav_account_id = ?
       AND target_caldav_calendar_url = ?
@@ -154,9 +156,10 @@ export function countWaitingUploads(accountId, calendarUrl) {
  * geteilt ist (oder wieder beschreibbar), steht so in der Auswahl, die die
  * Formulare anbieten. Ein Kalender, den die Auflistung nicht nennt, bleibt,
  * wie er war.
+ * @param {Connection} conn
  */
-export function rememberCalendarWritability(accountId, serverCalendars) {
-  const update = db.get().prepare(`
+export function rememberCalendarWritability(conn, accountId, serverCalendars) {
+  const update = conn.prepare(`
     UPDATE caldav_calendar_selection SET writable = ?
     WHERE account_id = ? AND calendar_url = ?
   `);
@@ -174,11 +177,10 @@ export function rememberCalendarWritability(accountId, serverCalendars) {
  * zusagt. `serverCalendars` ist die Auflistung des Kontos, aus der Ziel und
  * Schreibrechte gelesen werden.
  * @returns {Promise<number>} hochgeladene und gebuchte Termine
+ * @param {Connection} conn
  */
-export async function uploadWaitingEvents(client, account, serverCalendars, { stop = null } = {}) {
-  // Einmal je Durchgang (Strang 4S): der Lauf ist ein Job, der Restore wartet ihn ab.
-  const conn = db.get();
-  const localEvents = localUploadsOf(account.id);
+export async function uploadWaitingEvents(conn, client, account, serverCalendars, { stop = null } = {}) {
+  const localEvents = localUploadsOf(conn, account.id);
   if (!localEvents.length) return 0;
 
   // Einmal je Lauf: die Zone, an der naive Zeiten haengen (#938).
@@ -192,7 +194,7 @@ export async function uploadWaitingEvents(client, account, serverCalendars, { st
     // jeder Upload davor war ein await. Wer inzwischen bearbeitet wurde,
     // geht mit dem Stand von jetzt hinauf; wer gelöscht wurde oder nicht
     // mehr auf den Upload in dieses Konto wartet, gar nicht.
-    const [event] = localUploadsOf(account.id, listed.id);
+    const [event] = localUploadsOf(conn, account.id, listed.id);
     if (!event) continue;
     try {
       // Find target calendar

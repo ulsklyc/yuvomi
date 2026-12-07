@@ -292,7 +292,7 @@ test('das besitzende Konto wird gelöscht: die Zeile bleibt ohne Konto, und das 
   const [before] = rowsWithUid();
   assert.equal(before.caldav_account_id, accounts.a.accountId);
 
-  caldavSync.deleteAccount(accounts.a.accountId);
+  caldavSync.deleteAccount(dbmod.get(), accounts.a.accountId);
 
   assert.equal(row(before.id).caldav_account_id, null, 'die Zeile trägt ein gelöschtes Konto');
   assert.equal(row(before.id).title, 'Aus A', 'der Termin ging mit dem Konto verloren');
@@ -545,8 +545,8 @@ async function movedAccount() {
 }
 
 async function moveAccount(a, movedUrl) {
-  await caldavSync.updateAccount(a.accountId, { caldavUrl: servers.moved.url, password: 'p-new' });
-  caldavSync.updateCalendarSelection(a.accountId, movedUrl, true);
+  await caldavSync.updateAccount(dbmod.get(), a.accountId, { caldavUrl: servers.moved.url, password: 'p-new' });
+  caldavSync.updateCalendarSelection(dbmod.get(), a.accountId, movedUrl, true);
   servers.a.requests.length = 0;
 }
 
@@ -1095,7 +1095,7 @@ test('das Zielkonto eines lokalen Termins wird gelöscht: das Ziel fällt mit, d
     VALUES ('Soll zu A', '2035-03-10T10:00', '2035-03-10T11:00', 0, ?, ?, ?)
   `).run(userId, accounts.a.accountId, accounts.a.url).lastInsertRowid);
 
-  caldavSync.deleteAccount(accounts.a.accountId);
+  caldavSync.deleteAccount(dbmod.get(), accounts.a.accountId);
 
   assert.equal(row(id).title, 'Soll zu A', 'der Termin ging mit dem Konto verloren');
   assert.equal(row(id).external_source, 'local');
