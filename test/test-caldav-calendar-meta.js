@@ -120,7 +120,7 @@ describe('Apple: Kalender-Metadaten', () => {
   const row = () => db.prepare("SELECT name, color FROM external_calendars WHERE source = 'apple' AND external_id = ?").get(CAL_URL);
 
   before(() => {
-    apple.saveCredentials('https://caldav.icloud.test/', 'placeholder-user', 'placeholder-pass');
+    apple.saveCredentials(db, 'https://caldav.icloud.test/', 'placeholder-user', 'placeholder-pass');
   });
 
   it('der Inbound speichert Farbe und Namen getrimmt', async () => {

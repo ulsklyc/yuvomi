@@ -222,12 +222,12 @@ export async function uploadWaitingEvents(conn, client, account, serverCalendars
 
       // Upload to CalDAV. Ein 412 auf den eigenen Namen ist der eigene
       // frühere Upload und wird übernommen (uploadNewEvent).
-      const { objectUrl, adopted } = await outbound.uploadNewEvent(client, targetCal, uid, icsData, {
+      const { objectUrl, adopted } = await outbound.uploadNewEvent(conn, client, targetCal, uid, icsData, {
         source: 'caldav', eventId: event.id, accountId: account.id,
       });
 
       const calRefId  = upsertExternalCalendar(
-        'caldav', event.target_caldav_calendar_url,
+        conn, 'caldav', event.target_caldav_calendar_url,
         calendarDisplayName(targetCal.displayName, event.target_caldav_calendar_url), null
       );
       // Gebucht wird gegen den Stand NACH dem await (bookEventUpload).

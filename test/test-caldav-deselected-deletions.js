@@ -60,7 +60,7 @@ function reset() {
     'caldav_calendar_selection', 'caldav_todo_pending_deletions', 'tasks',
     'shopping_items', 'shopping_lists', 'caldav_reminder_selection', 'caldav_accounts',
   ]) db.prepare(`DELETE FROM ${table}`).run();
-  appleCalendar.clearCredentials();
+  appleCalendar.clearCredentials(db);
   dav.reset();
   accountId = Number(db.prepare(`
     INSERT INTO caldav_accounts (name, caldav_url, username, password) VALUES ('Fake', ?, 'u', 'p')
@@ -452,7 +452,7 @@ test('iCloud: ein Auftrag für einen Kalender, den die Auflistung nicht mehr nen
   const kept = dav.addCollection('icloud', { name: 'iCloud' });
   dav.putObject(kept, 'neighbour.ics', ics('VEVENT', 'apple-neighbour@test', 'Nachbar'));
   const gone = dav.addCollection('old', { name: 'Alt' });
-  appleCalendar.saveCredentials(dav.url, 'u', 'p');
+  appleCalendar.saveCredentials(db, dav.url, 'u', 'p');
   try {
     outbound.queueDeletion(db, { source: 'apple', calendarExternalId: gone, eventExternalId: 'apple-gone@test' });
     // Aufgelistet, aber nicht lesbar: so bleibt ein Auftrag in iCloud liegen.
@@ -466,7 +466,7 @@ test('iCloud: ein Auftrag für einen Kalender, den die Auflistung nicht mehr nen
     assert.deepEqual(eventOrders(), [], 'der Auftrag wartet auf einen Kalender, den es in iCloud nicht mehr gibt');
     assert.equal(deletes(), 0);
   } finally {
-    appleCalendar.clearCredentials();
+    appleCalendar.clearCredentials(db);
   }
 });
 
@@ -475,7 +475,7 @@ test('iCloud: der Abruf eines aufgelisteten Kalenders scheitert - sein Auftrag b
   const kept = dav.addCollection('icloud', { name: 'iCloud' });
   dav.putObject(kept, 'neighbour.ics', ics('VEVENT', 'apple-neighbour@test', 'Nachbar'));
   const shaky = dav.addCollection('shaky', { name: 'Wackelig' });
-  appleCalendar.saveCredentials(dav.url, 'u', 'p');
+  appleCalendar.saveCredentials(db, dav.url, 'u', 'p');
   try {
     outbound.queueDeletion(db, { source: 'apple', calendarExternalId: shaky, eventExternalId: 'apple-wait@test' });
     dav.refuse({ method: 'REPORT', path: new URL(shaky).pathname, status: 500 });
@@ -483,7 +483,7 @@ test('iCloud: der Abruf eines aufgelisteten Kalenders scheitert - sein Auftrag b
     assert.equal(eventOrders().length, 1);
     assert.equal(eventOrders()[0].attempts, 0);
   } finally {
-    appleCalendar.clearCredentials();
+    appleCalendar.clearCredentials(db);
   }
 });
 
@@ -496,7 +496,7 @@ test('iCloud: ein während des Abrufs gelöschter Termin kommt nicht zurück (#2
   const icloud = davAny.addCollection('icloud', { name: 'iCloud' });
   davAny.putObject(icloud, 'neighbour.ics', ics('VEVENT', 'apple-neighbour@test', 'Nachbar'));
   davAny.putObject(icloud, 'gone.ics', ics('VEVENT', 'apple-gone@test', 'Weg damit'));
-  appleCalendar.saveCredentials(davAny.url, 'u', 'p');
+  appleCalendar.saveCredentials(db, davAny.url, 'u', 'p');
   let deleted = false;
   try {
     await appleCalendar.sync();
@@ -518,7 +518,7 @@ test('iCloud: ein während des Abrufs gelöschter Termin kommt nicht zurück (#2
     assert.deepEqual(eventRows('apple-gone@test'), [], 'der gelöschte Termin ist als Import zurückgekommen');
   } finally {
     davAny.allowAll();
-    appleCalendar.clearCredentials();
+    appleCalendar.clearCredentials(db);
   }
 });
 

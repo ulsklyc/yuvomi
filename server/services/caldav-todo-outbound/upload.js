@@ -107,7 +107,7 @@ export function isUnbookedOwnUpload(conn, module, uid, listUrl) {
   moduleDef(module);
   let attempts;
   try {
-    attempts = kinds.flatMap((kind) => uploadAttemptsAt({ source: 'caldav', kind, uid, collectionUrl: listUrl }));
+    attempts = kinds.flatMap((kind) => uploadAttemptsAt(conn, { source: 'caldav', kind, uid, collectionUrl: listUrl }));
   } catch (err) {
     log.warn(`Upload notes are not readable (${err.message}); treating them as none.`);
     return false;
@@ -136,7 +136,7 @@ export function isUnbookedOwnUpload(conn, module, uid, listUrl) {
 export function leftoverHoldsCarriedItem(conn, uid, listUrl) {
   let attempts;
   try {
-    attempts = uploadAttemptsAt({ source: 'caldav', kind: 'item', uid, collectionUrl: listUrl });
+    attempts = uploadAttemptsAt(conn, { source: 'caldav', kind: 'item', uid, collectionUrl: listUrl });
   } catch (err) {
     log.warn(`Upload notes are not readable (${err.message}); treating them as none.`);
     return false;
@@ -184,7 +184,7 @@ export function releaseLeftoverTodoUploads(conn, client, accountId, { clientFor 
   const enabled = conn.prepare(
     'SELECT list_url FROM caldav_reminder_selection WHERE account_id = ? AND enabled = 1'
   ).all(accountId).map((r) => r.list_url);
-  return removeLeftoverUploads(client, {
+  return removeLeftoverUploads(conn, client, {
     source: 'caldav', accountId, kinds: ['task', 'item'], stop,
     stateOf: (attempt) => todoAttemptState(conn, attempt.kind === 'item' ? 'shopping' : 'tasks', attempt),
     inScope: (url) => enabled.some((known) => sameCollection(known, url)),
@@ -251,7 +251,7 @@ async function confirmCarriedCopy(conn, attempt, client, accountId, clientFor) {
     conn.prepare(
       'UPDATE shopping_items SET external_account_id = ?, external_object_url = ? WHERE id = ?'
     ).run(attempt.account_id, attempt.object_url, now.id);
-    settleUploadAttempt({
+    settleUploadAttempt(conn, {
       source: 'caldav', accountId: attempt.account_id, kind: 'item', rowId: now.id, collectionUrl: attempt.collection_url,
     });
     log.warn(
@@ -344,7 +344,7 @@ export async function processPendingCreations(conn, client, accountId, module, l
       // Gehört die Liste inzwischen dem anderen Modul, gilt die Notiz als
       // Rest (`todoAttemptState`), wird entfernt, und das Ziel fällt im
       // Durchgang danach.
-      if (hasUploadAttempt({
+      if (hasUploadAttempt(conn, {
         source: 'caldav', accountId, kind: uidKind(module), rowId: fresh.id,
         collectionUrl: fresh.target_caldav_list_url,
       })) {

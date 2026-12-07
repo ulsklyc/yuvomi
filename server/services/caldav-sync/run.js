@@ -517,7 +517,7 @@ async function syncAccount(account, makeClient, inbound) {
     ownCalendarUrls.add(selCal.calendar_url);
 
     // Upsert external calendar metadata
-    const calRefId = upsertExternalCalendar('caldav', selCal.calendar_url, selCal.calendar_name, selCal.calendar_color);
+    const calRefId = upsertExternalCalendar(conn, 'caldav', selCal.calendar_url, selCal.calendar_name, selCal.calendar_color);
     // Standard-Personen dieses Kalenders (#459, #1897) einmal auflösen, nicht pro Event.
     const calDefaultAssignees = calendarDefaultAssignees(conn, calRefId);
 
@@ -605,13 +605,13 @@ async function syncAccount(account, makeClient, inbound) {
     await outbound.releaseLeftoverUploads(conn, client, {
       source: 'caldav', accountId: account.id, calendarUrls: ownCalendarUrls, stop,
     });
-    await processPendingDeletions(client, 'caldav', acc.objectIndex, ownCalendarUrls, {
+    await processPendingDeletions(conn, client, 'caldav', acc.objectIndex, ownCalendarUrls, {
       accountId: account.id, complete: fetchedEveryCalendar, outcome: deletions,
       isSelected: selectionOf(conn, account.id), stop,
     });
     if (deletions.sent) log.info(`${deletions.sent} pending deletion(s) applied on the server.`);
     reportWaitingDeletions(conn, account);
-    const pushed = await processPendingUpdates(client, 'caldav', acc.objectIndex, calendarsByUrl, {
+    const pushed = await processPendingUpdates(conn, client, 'caldav', acc.objectIndex, calendarsByUrl, {
       accountId: account.id, fullRun: true, stop,
     });
     if (pushed) log.info(`${pushed} local change(s) pushed to the server.`);
@@ -983,7 +983,7 @@ async function runFlushOutbound(conn, { createClient } = {}) {
       // Konto, auch kein Upload; die Arbeit wartet auf den nächsten Lauf.
       const stop = outbound.createRefusalStop();
       if (deletions.length || updates.length) {
-        const res = await flushAccount(client, 'caldav', {
+        const res = await flushAccount(conn, client, 'caldav', {
           deletions, updates, needsCalendars, accountId: account.id, isSelected, stop,
         });
         total.deleted += res.deleted;

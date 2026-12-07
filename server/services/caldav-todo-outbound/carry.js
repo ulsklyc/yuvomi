@@ -396,8 +396,8 @@ function bookShoppingCarry(conn, sent, { accountId, collectionUrl, objectUrl }) 
        WHERE id = ?
     `).run(accountId, objectUrl, edited ? 1 : 0, now.id);
     keepOwnUpload(conn, 'shopping', now.external_uid, objectUrl);
-    settleUploadAttempt({ source: 'caldav', accountId, kind: 'item', rowId: now.id, collectionUrl });
-    noteUploadAttempt({
+    settleUploadAttempt(conn, { source: 'caldav', accountId, kind: 'item', rowId: now.id, collectionUrl });
+    noteUploadAttempt(conn, {
       source: 'caldav', accountId: sent.external_account_id, kind: 'item', rowId: now.id,
       collectionUrl: collectionUrlOf(sent.external_object_url),
       uid: now.external_uid, objectUrl: sent.external_object_url,
@@ -427,10 +427,10 @@ async function removeCarriedOriginal(conn, source, target, { row, original, from
   const gone = (err) => err?.status === 404 || err?.status === 410;
   try {
     await source.deleteCalendarObject({ calendarObject: { url: row.external_object_url, etag: original.etag } });
-    settleUploadAttempt(place);
+    settleUploadAttempt(conn, place);
     return;
   } catch (err) {
-    if (gone(err)) { settleUploadAttempt(place); return; }
+    if (gone(err)) { settleUploadAttempt(conn, place); return; }
     if (err?.status !== 412) {
       log.warn(`Shopping item ${row.id} was carried to ${collectionUrl}, but its old object could not be removed (${err.message}); tried again on the next run.`);
       return;
@@ -441,7 +441,7 @@ async function removeCarriedOriginal(conn, source, target, { row, original, from
     const again = await inspectObjectAt(source, from, row.external_object_url, row.external_uid);
     if (!again.own) {
       // Fort, oder dort liegt inzwischen nachweislich etwas anderes.
-      if (again.foreign) settleUploadAttempt(place);
+      if (again.foreign) settleUploadAttempt(conn, place);
       return;
     }
     const there = await inspectObjectAt(target, collectionUrl, objectUrl, row.external_uid);
@@ -464,10 +464,10 @@ async function removeCarriedOriginal(conn, source, target, { row, original, from
       return;
     }
     await source.deleteCalendarObject({ calendarObject: { url: row.external_object_url, etag: again.own.etag } });
-    settleUploadAttempt(place);
+    settleUploadAttempt(conn, place);
     log.info(`Shopping item ${row.id}: its old object was changed while it was carried over, carried the change along.`);
   } catch (err) {
-    if (gone(err)) { settleUploadAttempt(place); return; }
+    if (gone(err)) { settleUploadAttempt(conn, place); return; }
     log.warn(`Shopping item ${row.id}: its old object changed while it was carried over and could not be followed up (${err.message}); tried again on the next run.`);
   }
 }
@@ -548,7 +548,7 @@ async function carryShoppingItem(conn, client, accountId, collection, rowId, cli
 
   const objectUrl = `${String(collection.url).replace(/\/?$/, '/')}${name}`;
   const data = carriedContent(sent, original.data);
-  noteUploadAttempt({
+  noteUploadAttempt(conn, {
     source: 'caldav', accountId, kind: 'item', rowId: sent.id,
     collectionUrl: collection.url, uid: sent.external_uid, objectUrl,
   });
