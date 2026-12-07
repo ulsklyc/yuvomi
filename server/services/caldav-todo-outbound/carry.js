@@ -413,8 +413,9 @@ function bookShoppingCarry(conn, sent, { accountId, collectionUrl, objectUrl }) 
  * gelesen und an den neuen Platz nachgetragen, bevor der alte fällt. Einmal;
  * was danach noch aussteht, bleibt an der Notiz des alten Platzes und geht mit
  * dem nächsten Durchgang (`releaseLeftoverTodoUploads`).
+ * @param {Connection} conn
  */
-async function removeCarriedOriginal(source, target, { row, original, from, objectUrl, collectionUrl }) {
+async function removeCarriedOriginal(conn, source, target, { row, original, from, objectUrl, collectionUrl }) {
   // `row` ist die Zeile, wie sie hinausging. War an ihr eine Bearbeitung
   // vorgemerkt, steht sie im abgelegten Objekt - und die Buchung hat die
   // Vormerkung danach abgeräumt. Das Nachtragen unten schreibt den neuen Platz
@@ -568,7 +569,7 @@ async function carryShoppingItem(conn, client, accountId, collection, rowId, cli
   // Notiz des alten Platzes bleibt, und der Rest fällt, sobald sie wieder an
   // ist (`releaseLeftoverTodoUploads`, #1911).
   if (booked === 'carried' && listIsSelected(conn, sent.external_account_id, from)) {
-    await removeCarriedOriginal(source, client, {
+    await removeCarriedOriginal(conn, source, client, {
       row: sent, original, from, objectUrl, collectionUrl: collection.url,
     });
   }
