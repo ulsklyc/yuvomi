@@ -30,6 +30,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   deleted task back or overwrite a local edit with the server's copy. That account's sync now
   stops before it writes anything for the list, logs the error, and tries again on the next
   run (#3154).
+- **An ICS subscription's recurring events from a Windows TZID now get the end in the same
+  form as the start** (#3083). Outlook and Exchange publish zone names such as
+  `W. Europe Standard Time`, which are not IANA zones, so an occurrence's start stayed zoneless
+  wall-clock time but its end was computed as `new Date(occStart) + duration` - without a zone,
+  that reads the wall-clock digits in the server process's own time zone, and `toISOString()`
+  then always appends a UTC `Z`. The end could land before the start, or an hour off, depending
+  on the container's `TZ`. The arithmetic now stays on the wall-clock digits when the start has
+  no explicit zone, matching the start's own form.
 
 ### Security
 - **The household's own meal names show as text in the week plan.** Any member can rename the
@@ -64,14 +72,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   subscriptions and split expenses in RSD instead of converting every amount by hand (D#3136).
 
 ### Fixed
-- **An ICS subscription's recurring events from a Windows TZID now get the end in the same
-  form as the start** (#3083). Outlook and Exchange publish zone names such as
-  `W. Europe Standard Time`, which are not IANA zones, so an occurrence's start stayed zoneless
-  wall-clock time but its end was computed as `new Date(occStart) + duration` - without a zone,
-  that reads the wall-clock digits in the server process's own time zone, and `toISOString()`
-  then always appends a UTC `Z`. The end could land before the start, or an hour off, depending
-  on the container's `TZ`. The arithmetic now stays on the wall-clock digits when the start has
-  no explicit zone, matching the start's own form.
 - **A hidden birthday layer hides every birthday of a day.** With the birthday layer switched
   off, a day with two or more birthdays still showed all of them except the first in the month,
   week and day views. Now none of them shows until the layer is switched on again.
