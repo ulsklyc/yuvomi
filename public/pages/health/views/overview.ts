@@ -245,7 +245,7 @@ export function overviewGridMarkup({ phone = isPhone() } = {}) {
     </div>`;
 }
 
-function wireOverview() {
+export function wireOverview() {
   wireTablistKeys(overview.root);
   installPopoverMenus(overview.root!);
   wirePersonSwitcher(overview, switchOverviewPerson);

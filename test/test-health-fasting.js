@@ -267,7 +267,7 @@ test('the fasting day is an ordinal: the first day of a fast reads "day 1", neve
   const start = Date.parse('2026-09-26T08:00:00Z');
   const active = { start_at: new Date(start).toISOString(), goal_minutes: 2880 };
   const RealNow = Date.now;
-  const dayAt = (hours) => {
+  const dayAt = /** @param {number} hours */ (hours) => {
     Date.now = () => start + hours * 3600e3;
     const root = clockRoot(dialHost());
     updateFastingClock(root, active, null, {});
@@ -281,33 +281,31 @@ test('the fasting day is an ordinal: the first day of a fast reads "day 1", neve
   } finally { Date.now = RealNow; }
 });
 
-test('the fasting ring is a real stroke with round ends whose trace moves by transition', async () => {
-  const { readFileSync } = await import('node:fs');
-  const { eachRule } = await import('./css-rules.js');
-  const css = readFileSync(new URL('../public/styles/fasting-controls.css', import.meta.url), 'utf8');
-  const rules = [...eachRule(css)];
-  const base = rules.find((r) => r.selector === '.fasting-dial__svg circle' && !r.at.length);
-  assert.ok(base, 'the dial stroke rule is gone');
-  assert.ok(Number(/stroke-width:\s*(\d+)/.exec(base.body)?.[1]) >= 8, 'stroke of about 10/120, not a 3/120 hairline');
-  assert.match(base.body, /stroke-linecap:\s*round/);
-  const trace = rules.find((r) => r.selector === '.fasting-dial__trace' && !r.at.length);
-  assert.match(trace?.body ?? '', /transition:\s*stroke-dasharray\s+var\(--duration-[a-z0-9]+\)\s+var\(--ease-[a-z-]+\)/);
-  const reduced = rules.find((r) => r.selector === '.fasting-dial__trace' && r.at.some((a) => /prefers-reduced-motion:\s*reduce/.test(a)));
-  assert.match(reduced?.body ?? '', /transition:\s*none/, 'reduced motion: the trace jumps');
-  // `hidden` muss gegen die display-Regeln der Traeger gewinnen, sonst bleibt
-  // der Ruhezustand bei Nullen stehen, obwohl das Attribut gesetzt ist.
-  // Seit R21 S9a die EINE globale [hidden]-Regel (reset.css, D13).
-  assert.ok((await import('./css-rules.js')).globalHiddenRule(), '[hidden] hides the clock parts');
-});
-
 // ---------------------------------------------------------------------------
 // Kanon D6 (Runde 7, Re-Critique 2026-09-27 A6 P2-5): Fasten spricht die
 // Grammatik der Gesundheit - Personen-Pille, Schalter, kein Doppelname.
 // ---------------------------------------------------------------------------
 
 const { fastingPreferencesHtml } = await import('../public/components/fasting-controls.js');
-const { readFileSync } = await import('node:fs');
-const fastingPage = readFileSync(new URL('../public/pages/health/views/fasting.ts', import.meta.url), 'utf8');
+const { withHealth } = await import('./health-harness.js');
+const { sheet } = await import('./css-cascade.js');
+
+/* Die Fastenseite, wie die Gesundheit sie zeichnet (test/health-harness.js):
+ * zwei Personen im Haushalt, ein beendetes Fasten im Verlauf - oder keins. */
+const FAST = { id: 11, revision: 1, start_at: '2026-06-10T18:00:00Z', end_at: '2026-06-11T10:00:00Z', start_tzid: 'America/New_York', goal_minutes: 960, rating: 4 };
+const fastenSeite = /** @param {{ active?: Record<string, unknown> | null, history?: Array<Record<string, unknown>> }} [opts] */ ({ active = null, history = [FAST] } = {}) => ({
+  route: '/health/fasting', capabilities: { health_use_fasting: 'allow' },
+  answers: {
+    '/family/members': { data: [{ id: 1, display_name: 'Ada' }, { id: 2, display_name: 'Bo' }] },
+    '/health/fasting/state': { data: { active, history, canWrite: true, settings: {} } },
+    '/health/fasting/stats': { data: { allTime: { count: history.length }, year: {}, last30Days: {}, weekly: [] } },
+  },
+});
+const fastenWurzel = (container) => {
+  const root = container.querySelector('[data-fasting-shell]')?.parentElement;
+  assert.ok(root, 'das Fasten ist gezeichnet');
+  return root;
+};
 
 test('fasting reminders are switches (role=switch on the shared .toggle track), not bare checkboxes', () => {
   const html = fastingPreferencesHtml({ default_goal_minutes: 16 * 60, remind_goal: true, remind_next_start: false });
@@ -325,6 +323,7 @@ test('fasting reminders are switches (role=switch on the shared .toggle track), 
 
 // Sichtbarer Text einer Ueberschrift: Tags wiederholt entfernen, bis nichts mehr
 // greift - ein einzelner replace-Lauf liesse verschachtelte Reste stehen.
+/** @param {string} markup */
 function textOf(markup) {
   let text = markup;
   let prev;
@@ -349,11 +348,14 @@ test('a fasting help button never repeats the heading it explains (no "Your goal
   assert.match(html, /class="segmented fasting-presets" role="radiogroup" aria-labelledby="[^"]+"/);
 });
 
-test('fasting picks the person with the shared health pill, not a full-width native select', () => {
-  assert.doesNotMatch(fastingPage, /<select[^>]*data-fasting-person/, 'natives Personen-Select ist zurueck');
-  assert.match(fastingPage, /personSwitcherMarkup\(view\.members, view\.subject, view\.self/,
-    'das Fasten nutzt nicht die Pille der Gesundheit');
-  assert.match(fastingPage, /import \{ personSwitcherMarkup, wireWhoSees \} from '\/utils\/health-person-switcher\.js'/);
+test('fasting picks the person with the shared health pill, not a full-width native select', async () => {
+  await withHealth(fastenSeite(), ({ container }) => {
+    const kopf = /** @type {import('./fake-dom.js').FakeElement} */ (container.querySelector('[data-fasting-shell]'));
+    assert.equal(kopf.querySelectorAll('select').length, 0, 'natives Personen-Select ist zurueck');
+    const pille = kopf.querySelectorAll('.health-person-switcher');
+    assert.equal(pille.length, 1, 'das Fasten nutzt die Pille der Gesundheit');
+    assert.match(/** @type {string} */ (/** @type {import('./fake-dom.js').FakeElement} */ (pille[0].querySelector('.health-person-switcher__trigger')).getAttribute('aria-label')), /^health\.fasting\.person: Ada/, 'mit dem eigenen Label, die eigene Person gewaehlt');
+  });
 });
 
 /* R14 P3 (A6 P2-1): FASTEN SPRICHT DEN DIALEKT DER GESUNDHEIT. Ohne je gefastet
@@ -384,29 +386,89 @@ test('R14 P3: Ziel als .segmented, Einstellungen im Blatt, Verlauf mit row-actio
   assert.ok(items.length >= 3, 'Segmente mit role=radio und data-tab-id');
   assert.deepEqual(items.filter((m) => m[2] === 'true').map((m) => m[3]), ['16'], 'genau das gewaehlte Ziel ist gecheckt');
   assert.doesNotMatch(html, /btn--primary|aria-pressed/, 'kein Knopf-Umfaerben als Auswahl');
-  const controls = readFileSync(new URL('../public/components/fasting-controls.js', import.meta.url), 'utf8');
-  assert.match(controls, /attachSegmentIndicator\(/, 'die gleitende Kapsel wie jede Segmentleiste');
-  assert.doesNotMatch(controls, /classList\.toggle\('btn--primary'/);
+});
 
-  assert.doesNotMatch(fastingPage, /<input[^>]*type="date"/, 'native Datumsfelder');
-  assert.match(fastingPage, /<yuvomi-datepicker[^>]*data-fasting-from/);
-  assert.doesNotMatch(fastingPage, /fastingCompletionCalendarHint\(/, 'kein „Europe/Berlin"-Hinweis');
-  assert.doesNotMatch(fastingPage, /esc\(row\.start_tzid\)/, 'kein roher tzid je Zeile');
-  assert.match(fastingPage, /rowActionHtml\(\{[^}]*label: t\('common\.editNamed'/, 'Bearbeiten als row-action mit Objektname');
-  assert.match(fastingPage, /rowActionHtml\(\{[^}]*label: t\('common\.deleteNamed'/, 'Loeschen als row-action mit Objektname');
-  assert.doesNotMatch(fastingPage, /<div class="fasting-card" data-fasting-preferences>\$\{fastingPreferencesHtml/,
-    'die Einstellungen stehen nicht mehr mitten im Inhalt');
-  assert.match(fastingPage, /data-fasting-settings/, 'ein Weg ins Einstellungsblatt');
+test('R14 P3: am gezeichneten Fasten - Kanon-Datumsfeld, row-action mit Objektname, kein tzid, Einstellungen im Blatt', async () => {
+  await withHealth(fastenSeite(), ({ container }) => {
+    const root = fastenWurzel(container);
+    assert.equal(root.querySelectorAll('input[type="date"]').length, 0, 'native Datumsfelder');
+    assert.equal(root.querySelectorAll('yuvomi-datepicker[data-fasting-from]').length, 1, 'der Filter nimmt das Kanon-Datumsfeld');
+    assert.doesNotMatch(root.textContent, /health\.fasting\.completionCalendarHint|America\/New_York/, 'kein Zonen-Hinweis, kein roher tzid');
+    const zeile = root.querySelectorAll('.fasting-history__row');
+    assert.equal(zeile.length, 1, 'das Fasten steht im Verlauf');
+    for (const [knopf, schluessel] of [['[data-fast-edit="11"]', 'common.editNamed'], ['[data-fast-delete="11"]', 'common.deleteNamed']]) {
+      const el = zeile[0].querySelector(knopf);
+      assert.ok(el, `${knopf} in der Zeile`);
+      assert.ok(el.classList.contains('row-action'), `${knopf} ist eine row-action`);
+      assert.match(el.getAttribute('aria-label'), new RegExp(`^${schluessel.replace('.', '\\.')}\\{"name":"health\\.fasting\\.title \\d`), `${knopf} nennt das Fasten`);
+    }
+    assert.equal(root.querySelectorAll('[data-fasting-preferences]').length, 0, 'die Einstellungen stehen nicht mitten im Inhalt');
+    assert.equal(root.querySelectorAll('[data-fasting-settings]').length, 1, 'ein Weg ins Einstellungsblatt');
+  });
 });
 
 // Critique 2026-10-16: vor dem ersten Fasten stand ein 254px-Ring ohne Wert als
 // Held, der Leerzustand des Verlaufs lag unter der Tab-Leiste (y=676). Ohne
 // laufendes und ohne letztes Fasten faellt der Ring weg (Verlauf bei y=366).
 test('Fasten leer: kein leerer Ring als Held (Critique 2026-10-16)', async () => {
-  const { eachRule } = await import('./css-rules.js');
-  assert.match(fastingPage, /const idle = !active && !last;/);
-  assert.match(fastingPage, /<section class="metric-card fasting-hero\$\{idle \? ' fasting-hero--idle' : ''\}">/);
-  const css = readFileSync(new URL('../public/styles/health.css', import.meta.url), 'utf8');
-  const rule = [...eachRule(css)].find((r) => r.selector.includes('.fasting-hero--idle .fasting-dial'));
-  assert.ok(rule && /display:\s*none/.test(rule.body), 'im Leerlauf kein Ring');
+  const css = sheet('health.css');
+  const held = /** @param {Parameters<typeof fastenSeite>[0]} stand */ async (stand) => withHealth(fastenSeite(stand), ({ container }) => {
+    const hero = fastenWurzel(container).querySelector('section.fasting-hero');
+    assert.ok(hero, 'die Heldenkarte ist gezeichnet');
+    return { idle: hero.classList.contains('fasting-hero--idle'), ring: css.value(hero.querySelector('.fasting-dial'), 'display') };
+  });
+  assert.deepEqual(await held({ history: [] }), { idle: true, ring: 'none' }, 'ohne laufendes und ohne letztes Fasten kein Ring');
+  const nachFasten = await held({ history: [FAST] });
+  assert.equal(nachFasten.idle, false, 'nach einem Fasten steht der Ring');
+  assert.notEqual(nachFasten.ring, 'none');
+  const laeuft = await held({ history: [], active: { id: 12, revision: 1, start_at: '2026-06-11T18:00:00Z', start_tzid: 'Europe/Berlin', goal_minutes: 960 } });
+  assert.equal(laeuft.idle, false, 'ein laufendes erstes Fasten zeigt seinen Ring');
+  assert.notEqual(laeuft.ring, 'none');
+});
+
+// Die Ziel-Leiste auf der gezeichneten Seite: die gleitende Kapsel wie jede
+// Segmentleiste, die Wahl faerbt keinen Knopf um.
+test('R14 P3: die gezeichnete Ziel-Leiste traegt die Kapsel, die Wahl ist ein Radio, kein umgefaerbter Knopf', async () => {
+  await withHealth({ ...fastenSeite(), writes: Object.fromEntries(['put', 'patch', 'post'].map((m) => [m, async (_p, body) => ({ data: { .../** @type {Record<string, unknown>} */ (body) } })])) }, async ({ container }) => {
+    const leiste = fastenWurzel(container).querySelector('[data-fasting-goal-host] .fasting-presets');
+    assert.ok(leiste, 'Reichweite: die Ziel-Leiste steht');
+    assert.ok(leiste.classList.contains('has-seg-indicator'), 'die Leiste traegt die gleitende Kapsel');
+    assert.equal(leiste.querySelectorAll(':scope > .seg-indicator').length, 1, 'genau eine Kapsel');
+    leiste.querySelector('[data-fasting-preset="16"]').click();
+    // Im Moment der Wahl, vor dem Speichern: die Leiste markiert per Radio.
+    assert.deepEqual(leiste.querySelectorAll('[aria-checked="true"]').map(/** @param {import('./fake-dom.js').FakeElement} b */ (b) => b.getAttribute('data-tab-id')), ['16'], 'gewaehlt ist das Ziel');
+    assert.equal(leiste.querySelectorAll('.btn--primary, [aria-pressed]').length, 0, 'kein Knopf-Umfaerben als Auswahl');
+    await new Promise((r) => setTimeout(r, 20));
+  });
+});
+
+// Der Ring an der gezeichneten Seite, durch die Kaskade des Fastenblatts.
+test('the fasting ring is a real stroke with round ends whose trace moves by transition', async () => {
+  const { DESKTOP, stylesheet } = await import('./css-cascade.js');
+  const { readFileSync } = await import('node:fs');
+  const css = sheet('fasting-controls.css');
+  const blatt = /** @param {string} name */ (name) => readFileSync(new URL(`../public/styles/${name}`, import.meta.url), 'utf8');
+  const mitReset = stylesheet('../public/styles/health.css', `${blatt('reset.css')}\n${blatt('health.css')}`);
+  await withHealth(fastenSeite(), async ({ container }) => {
+    const spur = fastenWurzel(container).querySelector('.fasting-dial__svg circle.fasting-dial__trace');
+    assert.ok(spur, 'Reichweite: die Spur des Rings ist gezeichnet');
+    const ruhig = { env: { ...DESKTOP, media: { ...DESKTOP.media, 'prefers-reduced-motion': 'reduce' } } };
+    assert.ok(Number(css.value(spur, 'stroke-width', { env: DESKTOP })) >= 8, 'stroke of about 10/120, not a 3/120 hairline');
+    assert.equal(css.value(spur, 'stroke-linecap', { env: DESKTOP }), 'round');
+    const dauer = /^stroke-dasharray\s+(\d+)ms\s+\S/.exec(css.value(spur, 'transition', { env: DESKTOP }) ?? '');
+    assert.ok(dauer && Number(dauer[1]) > 0, 'the trace moves by transition, on the token scale');
+    assert.equal(css.value(spur, 'transition', ruhig), 'none', 'reduced motion: the trace jumps');
+    // `hidden` muss gegen die display-Regeln der Traeger gewinnen, sonst bleibt
+    // der Ruhezustand bei Nullen stehen, obwohl das Attribut gesetzt ist.
+    // Seit R21 S9a die EINE globale [hidden]-Regel (reset.css, D13), gerechnet
+    // mit dem Blatt, das den Uhrteilen ihr display gibt.
+    const tage = fastenWurzel(container).querySelector('[data-fasting-days]');
+    assert.ok(tage, 'Reichweite: die Tageszahl der Uhr steht');
+    // Die Kaskade merkt sich den Wert je Element: zwei Elemente, nicht eins umgeschaltet.
+    tage.setAttribute('hidden', '');
+    assert.equal(mitReset.value(tage, 'display', { env: DESKTOP }), 'none', '[hidden] hides the clock parts');
+    const { parseHtml } = await import('./fake-dom.js');
+    const sichtbar = parseHtml('<div><span class="fasting-dial__days"></span></div>').children[0].children[0];
+    assert.equal(mitReset.value(sichtbar, 'display', { env: DESKTOP }), 'block', 'sichtbar traegt sie ihr display');
+  });
 });

@@ -58,7 +58,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { eachRule } from './css-rules.js';
-import { pageSource, healthSource } from './page-files.js';
+import { parseHtml, select } from './fake-dom.js';
+import { pageSource } from './page-files.js';
 
 // Die Seiten ziehen Web Components mit, die zur Ladezeit von HTMLElement
 // ableiten. Node kennt das Global nicht; ein leerer Platzhalter reicht, weil
@@ -89,6 +90,20 @@ const { __test: contacts } = await import('../public/pages/contacts.js');
 const { __test: birthdays } = await import('../public/pages/birthdays.js');
 // #1265 P2: Gesundheit (acht Tabs).
 const { __test: health } = await import('../public/pages/health/index.ts');
+const { prnListMarkup } = await import('../public/pages/health/views/meds-doses.ts');
+const { isOwnCycleView } = await import('../public/pages/health/views/cycle-model.ts');
+const { withHealth, settle } = await import('./health-harness.js');
+const { cycle: cycleView } = await import('../public/pages/health/views/cycle-model.ts');
+const { meds: medsView } = await import('../public/pages/health/views/meds-model.ts');
+const { activity: activityView } = await import('../public/pages/health/views/activity-model.ts');
+const { prevention: preventionView } = await import('../public/pages/health/views/prevention-model.ts');
+const { labs: labsView } = await import('../public/pages/health/views/labs-model.ts');
+const { overview: overviewView } = await import('../public/pages/health/views/overview-model.ts');
+const { healthState: healthPageState } = await import('../public/pages/health/state.ts');
+const { handleDose, handlePrnDose } = await import('../public/pages/health/views/meds-doses.ts');
+const { handleOverviewDose } = await import('../public/pages/health/views/overview-tiles.ts');
+const { todayKey } = await import('../public/shared/date.js');
+const { requireFastingWrite } = await import('../public/components/fasting-controls.js');
 
 /** Ein Modul auf 'read' stellen und danach wieder aufräumen. */
 function withAccess(modules, fn) {
@@ -3268,19 +3283,6 @@ function mitView(name, patch, fn) {
   try { return fn(); } finally { health.setViewStateForTest(name, zurueck || {}); }
 }
 
-const HEALTH_SRC = healthSource();
-// Kommentarfrei messen: sonst haelt ausgerechnet die Begruendung den Test gruen
-// (dieselbe Regel wie bei CAL_CODE oben).
-const HEALTH_CODE = HEALTH_SRC.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
-
-function healthFn(name) {
-  const start = HEALTH_CODE.indexOf(`function ${name}(`);
-  assert.ok(start >= 0, `${name}() nicht gefunden`);
-  const rest = HEALTH_CODE.slice(start);
-  const ende = rest.indexOf('\n}\n');
-  return rest.slice(0, ende + 2);
-}
-
 // -------------------------------------------------------------------------
 // Die Frage selbst - und der Name, der sie traegt
 // -------------------------------------------------------------------------
@@ -3715,9 +3717,26 @@ test('Bedarfsdosis: der Knopf haengt an `own`, und `own` kommt aus canEditFor()'
     assert.doesNotMatch(html, /data-prn-take/);
     assert.match(html, /Novalgin/);
   });
-  // Und die Verdrahtung dieses `own`: prnScope() fragt canEditFor(), also
-  // faellt der Knopf bei `health: read` mit derselben Antwort weg.
-  assert.match(healthFn('prnScope'), /own: canEditFor\(/);
+  // Und die Verdrahtung dieses `own`: die Liste, die beide Tabs zeichnen,
+  // fragt canEditFor() - bei `health: read` faellt der Knopf mit derselben
+  // Antwort weg, in eigener Ansicht wie in fremder.
+  const aktiv = { ...zustand, active: 1 };
+  for (const scope of ['meds', 'overview']) {
+    const view = scope === 'meds'
+      ? { meId: 1, personId: 1, list: [aktiv], logsByMed: { 9: [] }, __reset: { list: [], logsByMed: {} } }
+      : { meId: 1, personId: 1, meds: [aktiv], logsByMed: { 9: [] }, __reset: { meds: [], logsByMed: {} } };
+    mitView(scope, view, () => {
+      withAccess({ health: 'write' }, () => assert.match(prnListMarkup(scope), /data-prn-take[^>]*data-med-id="9"/, `${scope}: eigene Ansicht, Schreibrecht`));
+      withAccess({ health: 'read' }, () => {
+        const html = prnListMarkup(scope);
+        assert.match(html, /Novalgin/, `${scope}: die Zeile steht`);
+        assert.doesNotMatch(html, /data-prn-take/, `${scope}: kein Knopf bei health: read`);
+      });
+    });
+    mitView(scope, { ...view, personId: 4, __reset: { ...view.__reset, personId: null } }, () => {
+      withAccess({ health: 'write' }, () => assert.doesNotMatch(prnListMarkup(scope), /data-prn-take/, `${scope}: fremde Ansicht`));
+    });
+  }
 });
 
 // -------------------------------------------------------------------------
@@ -3805,8 +3824,21 @@ test('Faellige Dosis der Uebersicht traegt dieselbe Form wie im Medikamente-Tab'
     assert.match(html, /<span class="health-dose__status">health\.meds\.status\.pending<\/span>/);
     assert.match(html, /Ibuprofen/);
   });
-  // Und das `own`, das diese Zeile bekommt, ist dieselbe Frage.
-  assert.match(healthFn('overviewDueMarkup'), /const own = canEditFor\(overview\.personId, overview\.meId\);/);
+  // Und das `own`, das diese Zeile in der Karte bekommt, ist dieselbe Frage:
+  // ein taeglicher Plan, heute faellig, gezeichnet von overviewDueMarkup().
+  const plan = { 8: [{ id: 2, medication_id: 8, time_of_day: '08:00', days_mask: null, dose_qty: 1, active: 1 }] };
+  const view = { meId: 1, personId: 1, meds: [medikament()], schedulesByMed: plan, logsByMed: {}, __reset: { meds: [], schedulesByMed: {}, logsByMed: {} } };
+  mitView('overview', view, () => {
+    withAccess({ health: 'write' }, () => assert.match(health.overviewDueMarkup(), /data-ov-dose-take/, 'eigene Ansicht, Schreibrecht'));
+    withAccess({ health: 'read' }, () => {
+      const html = health.overviewDueMarkup();
+      assert.match(html, /Ibuprofen/, 'die Dosis steht in der Karte');
+      assert.doesNotMatch(html, /data-ov-dose-take|data-ov-dose-skip/, 'kein Buchungsknopf bei health: read');
+    });
+  });
+  mitView('overview', { ...view, personId: 4, __reset: { ...view.__reset, personId: null } }, () => {
+    withAccess({ health: 'write' }, () => assert.doesNotMatch(health.overviewDueMarkup(), /data-ov-dose-take/, 'fremde Ansicht'));
+  });
 });
 
 // -------------------------------------------------------------------------
@@ -3829,10 +3861,16 @@ test('Das Recht steckt NICHT in isOwnCycleView() - sonst verschwaende auch Lesba
   // `own` traegt im Zyklus-Tab den Intimitaets-Marker, das PMS-Fenster und die
   // Formulierung der Statistik-Herkunft. Waere das Modulrecht dort eingebaut,
   // haette ein Nur-lesen-Mitglied seine eigenen Marker verloren.
-  const fn = healthFn('isOwnCycleView');
-  assert.doesNotMatch(fn, /readOnly\(\)/);
-  assert.match(fn, /cycle\.personId === cycle\.meId/);
-  assert.match(healthFn('cycleCanEdit'), /isOwnCycleView\(\) && !readOnly\(\)/);
+  mitView('cycle', { meId: 1, personId: 1, __reset: {} }, () => {
+    withAccess({ health: 'read' }, () => {
+      assert.equal(isOwnCycleView(), true, 'die eigene Ansicht bleibt die eigene, auch ohne Schreibrecht');
+      assert.equal(health.cycleCanEdit(), false, 'nur die Handlung faellt weg');
+    });
+    withAccess({ health: 'write' }, () => assert.equal(isOwnCycleView(), true));
+  });
+  mitView('cycle', { meId: 1, personId: 4, __reset: { personId: null } }, () => {
+    withAccess({ health: 'write' }, () => assert.equal(isOwnCycleView(), false, 'fremde Ansicht'));
+  });
 });
 
 test('Zyklus-Kalender: die Zelle verliert ihren Knopf, der Herz-Marker bleibt', () => {
@@ -3941,33 +3979,103 @@ test('Schwangerschafts-Hero: der Einstellungsknopf haengt am Recht, die SSW nich
   assert.match(lesend, /health\.cycle\.pregnancy\.paused/);
 });
 
-test('renderCycleShell() reicht beide Antworten getrennt weiter', () => {
-  const fn = healthFn('renderCycleShell');
-  assert.match(fn, /const own = isOwnCycleView\(\);/);
-  assert.match(fn, /const darf = cycleCanEdit\(\);/);
-  // Der Kalender bekommt beide: `own` fuer das Lesbare, `darf` fuer den Knopf.
-  assert.match(fn, /cycleCalendarMarkup\(own, pms, darf\)/);
-  // Alles, was nur handelt, haengt an `darf`.
-  // Seit R17 steht die Heute-Karte an zwei moeglichen Stellen (schmal vor den
-  // Kennzahlen, breit unter der Legende) - an `darf` haengt jede von ihnen.
-  const todayCalls = fn.match(/\$\{[^}]*cycleTodayActionsMarkup\([^)]*\)[^}]*\}/g) ?? [];
-  assert.equal(todayCalls.length, 3, 'Reichweite: Schwangerschaft, schmal, breit');
-  for (const call of todayCalls) assert.match(call, /^\$\{darf (\? |&& )/, `${call} haengt an darf`);
-  assert.match(fn, /cycleHistoryMarkup\(darf\)/);
-  assert.match(fn, /cycleFooterMarkup\(darf\)/);
-  assert.match(fn, /cyclePregnancyMarkup\(prediction, darf\)/);
-  // Der Leerzustand traegt seit D5 (Critique 2026-10-16) keinen CTA mehr - der
-  // FAB legt an, und der haengt an cycleCanEdit() (updateHealthFab).
-  assert.doesNotMatch(fn, /data-action': 'cycle-first'/, 'kein zweiter Anlege-Weg im Leerzustand');
-  assert.ok(!/cycleHistoryMarkup\(own\)|cycleFooterMarkup\(own\)|cycleTodayActionsMarkup\(own\)/.test(fn),
-    'kein Rest, der noch die alte Frage stellt');
+// Die gezeichnete Zyklus-Seite (die echte render() im Fake-DOM): ein
+// Nur-lesen-Mitglied in seiner eigenen Ansicht. renderCycleShell() reicht
+// beide Antworten getrennt weiter - `own` an das Lesbare (die Zellen bleiben
+// ansagbar), `darf` an jede Handlung (Kalenderknopf, Heute-Karte, Historie,
+// Fuss). Der Leerzustand traegt seit D5 keinen CTA: der FAB legt an.
+const ZYKLUS_ANTWORTEN = {
+  '/health/cycle/periods': { data: [{ id: 55, user_id: 1, start_date: '2026-11-20', end_date: '2026-11-24' }, { id: 54, user_id: 1, start_date: '2026-10-22', end_date: '2026-10-26' }] },
+  '/health/cycle/logs': { data: [] },
+  '/health/cycle/settings': { data: { enabled: 1 } },
+};
+
+test('renderCycleShell() reicht beide Antworten getrennt weiter', async () => {
+  const aktionen = (/** @type {string} */ html) => new Set([...html.matchAll(/data-action="([\w-]+)"/g)].map((m) => m[1]));
+  // Beide Zweige der Schale: der Zyklus und die Schwangerschaft (Vorhersagen
+  // pausiert, Kalender und Historie bleiben).
+  const SCHWANGER = { ...ZYKLUS_ANTWORTEN, '/health/cycle/settings': { data: { enabled: 1, pregnancy_mode: 1, pregnancy_due_date: '2027-04-01' } } };
+  for (const answers of [ZYKLUS_ANTWORTEN, SCHWANGER]) await zyklusSchale(answers, aktionen);
 });
+
+/**
+ * @param {{ '/health/cycle/settings': { data: { enabled?: number, pregnancy_mode?: number } } } & Record<string, unknown>} answers
+ * @param {(html: string) => Set<string>} aktionen
+ */
+async function zyklusSchale(answers, aktionen) {
+  const ZYKLUS_ANTWORTEN = answers;
+  const ZYKLUS_HANDLUNGEN = answers['/health/cycle/settings'].data.pregnancy_mode
+    ? ['cycle-settings', 'cycle-add-period', 'cycle-import'] : ['cycle-start-period', 'cycle-add-period', 'cycle-import', 'cycle-settings'];
+  await withHealth({ route: '/health/cycle', access: 'write', answers: ZYKLUS_ANTWORTEN }, ({ container }) => {
+    const html = container.outerHTML;
+    for (const a of ZYKLUS_HANDLUNGEN) assert.ok(aktionen(html).has(a), `Vorbedingung: ${a} mit Schreibrecht`);
+    assert.ok(container.querySelectorAll('[data-cycle-day]').length > 0, 'Vorbedingung: Kalenderknoepfe');
+    assert.ok(container.querySelectorAll('[data-cycle-edit]').length > 0, 'Vorbedingung: Historie bearbeitbar');
+  });
+  await withHealth({ route: '/health/cycle', access: 'read', answers: ZYKLUS_ANTWORTEN }, ({ container }) => {
+    const html = container.outerHTML;
+    for (const a of ZYKLUS_HANDLUNGEN) assert.ok(!aktionen(html).has(a), `${a} haengt an darf`);
+    assert.equal(container.querySelectorAll('[data-cycle-day]').length, 0, 'der Kalender bekommt darf fuer den Knopf');
+    assert.equal(container.querySelectorAll('[data-cycle-edit]').length, 0, 'die Historie bekommt darf');
+    assert.ok(container.querySelectorAll('.cycle-cal__num').length >= 28, 'Reichweite: der Monat steht');
+    assert.doesNotMatch(html, /aria-hidden="true"[^>]*>\s*<span class="cycle-cal__num">/,
+      'der Kalender bekommt own fuer das Lesbare: die eigene Zelle bleibt ansagbar');
+  });
+}
 
 // -------------------------------------------------------------------------
 // Die zweite und dritte Verteidigungslinie
 // -------------------------------------------------------------------------
 
-test('READ_SAFE_ACTIONS ist eine Positivliste und enthaelt nur lesende Aktionen', () => {
+// Die Seite, wie sie ein Mitglied sieht: jede Route (mit einem Zyklus, damit
+// auch die Heute-Karte steht) und jeder Dialog, wie openModal() ihn bekommt.
+// Daraus die `data-action`-Namen, die es wirklich gibt.
+const ROUTEN = ['/health', '/health/vitals', '/health/meds', '/health/labs', '/health/activity', '/health/prevention', '/health/nutrition', '/health/cycle'];
+async function gezeichneteAktionen() {
+  const alle = new Set();
+  const sammle = (/** @type {unknown} */ html) => { for (const m of String(html).matchAll(/data-action="([a-z0-9-]+)"/g)) alle.add(m[1]); };
+  for (const route of ROUTEN) await withHealth({ route, answers: ZYKLUS_ANTWORTEN }, ({ container }) => sammle(container.outerHTML));
+  await withHealth({ route: '/health/meds' }, async ({ opened }) => {
+    health.setViewStateForTest('meds', { list: [{ id: 3, name: 'Ibuprofen', active: 1 }], logsByMed: { 3: [{ id: 4, status: 'taken', taken_at: '2026-01-05T08:00' }] } });
+    try {
+      for (const oeffne of [
+        () => health.openVitalModal(/** @type {any} */ ({ type: 'weight' })), () => health.openMedModal(/** @type {any} */ ({ id: 3, name: 'Ibuprofen' })),
+        () => health.openMedLogModal(4), () => health.openLabModal(null), () => health.openActivityModal(null), () => health.openPreventionModal(null),
+        () => health.openNutritionModal(null), () => health.openNutritionTargetModal(), () => health.openPeriodModal(null),
+        () => health.openCycleImportModal(), () => health.openDayLogModal('2026-01-05'), () => health.openCycleSettingsModal(),
+      ]) await oeffne();
+    } finally {
+      health.setViewStateForTest('meds', { list: [], logsByMed: {} });
+    }
+    for (const o of opened) sammle(/** @type {{ content?: string }} */ (o).content);
+  });
+  return alle;
+}
+
+/**
+ * Ein Tipp auf ein Element, das in den Bereich der gezeichneten Seite gesetzt
+ * wird (unter `.health-page`, wo der Riegel in der Erfassungsphase haengt).
+ * Gemessen: haelt der Riegel ihn an, und erreicht er den Zuhoerer am Element?
+ * @param {import('./fake-dom.js').FakeElement} container
+ * @param {string} markup
+ * @param {{ into?: string }} [opts]
+ */
+function tippe(container, markup, { into = '.split-view' } = {}) {
+  const host = container.querySelector(into);
+  assert.ok(host, `Reichweite: ${into} steht`);
+  host.insertAdjacentHTML('beforeend', markup);
+  const el = /** @type {import('./fake-dom.js').FakeElement} */ (host.lastElementChild);
+  const ziel = el.querySelector('[data-tap]') ?? el;
+  let erreicht = false;
+  ziel.addEventListener('click', () => { erreicht = true; });
+  /** @type {import('./fake-dom.js').FakeEvent} */
+  const ev = { type: 'click', detail: 1, button: 0 };
+  ziel.dispatchEvent(ev);
+  el.remove();
+  return { angehalten: Boolean(ev.defaultPrevented), erreicht };
+}
+
+test('READ_SAFE_ACTIONS ist eine Positivliste und enthaelt nur lesende Aktionen', async () => {
   const erlaubt = [...health.READ_SAFE_ACTIONS].sort();
   // R16: dazu der dritte Tabwechsel (Kartentitel "Letzte Vitalwerte") und der
   // CSV-Export im Kopf - ein Download, der schon als Karte ohne Schreibrecht
@@ -3977,22 +4085,46 @@ test('READ_SAFE_ACTIONS ist eine Positivliste und enthaelt nur lesende Aktionen'
   assert.deepEqual(erlaubt, ['cancel', 'health-export', 'ov-go-cycle', 'ov-go-vitals'],
     'Dialog schliessen, zwei Bereichswechsel und der Export-Dialog - alles andere dieser Seite schreibt');
 
-  // Und die Gegenprobe gegen den Quelltext: JEDE andere `data-action` der Seite
+  // Und die Gegenprobe gegen die gezeichnete Seite: JEDE andere `data-action`
   // ist damit gesperrt. Kaeme morgen eine dazu, waere sie es auch - das ist der
   // ganze Sinn der Positivliste.
-  const alle = new Set([...HEALTH_CODE.matchAll(/data-action="([a-z0-9-]+)"/g)].map((m) => m[1]));
-  assert.ok(alle.size >= 20, `nur ${alle.size} Aktionen gefunden - der Scanner misst nichts`);
+  const alle = await gezeichneteAktionen();
+  assert.ok(alle.size >= 20, `nur ${alle.size} Aktionen gezeichnet - die Messung misst nichts`);
+  for (const name of erlaubt) assert.ok(alle.has(name), `${name} steht in der Liste, aber nirgends auf der Seite`);
   const schreibend = [...alle].filter((a) => !health.READ_SAFE_ACTIONS.has(a));
-  assert.ok(schreibend.includes('cycle-start-period'));
-  assert.ok(schreibend.includes('med-delete'));
-  assert.ok(schreibend.includes('res-add'));
-  assert.ok(schreibend.includes('sched-add'));
-  for (const name of erlaubt) assert.ok(alle.has(name), `${name} steht in der Liste, aber nicht im Markup`);
+  for (const name of ['cycle-start-period', 'med-delete', 'ov-add-vital', 'cycle-settings']) assert.ok(schreibend.includes(name), `Reichweite: ${name}`);
+  await withHealth({ access: 'read' }, ({ container }) => {
+    for (const name of alle) {
+      const { angehalten, erreicht } = tippe(container, `<button type="button" data-action="${name}"><span data-tap>x</span></button>`);
+      const lesend = health.READ_SAFE_ACTIONS.has(name);
+      assert.equal(angehalten, !lesend, `${name}: bei health: read ${lesend ? 'offen' : 'gesperrt'}`);
+      assert.equal(erreicht, lesend, `${name}: ${lesend ? 'der Tipp kommt an' : 'kein Zuhoerer am Knopf laeuft'}`);
+    }
+  });
 });
 
-test('WRITE_HOOKS nennt jeden schreibenden Bedienhaken ohne `data-action`', () => {
+// Je Schreibhaken ein Renderer, der ihn mit Schreibrecht zeichnet.
+const nahrung = { id: 7, title: 'Linsensuppe', consumed_at: '2026-06-01T12:30', meal_type: 'lunch', energy_kcal: 651, fat_g: null, saturated_fat_g: null, carbs_g: null, sugar_g: null, protein_g: 31.5, salt_g: null, fiber_g: null, note: null };
+/** @type {Record<string, () => string>} */
+const HAKEN_QUELLEN = {
+  'data-med-edit': () => mitView('meds', { meId: 1, personId: 1, list: [medikament()], logsByMed: {}, __reset: { list: [] } }, () => health.medCardMarkup(/** @type {any} */ (medikament()))),
+  'data-medlog-edit': () => mitView('meds', { meId: 1, personId: 1, list: [medikament()], logsByMed: { 8: [{ id: 77, schedule_id: 2, status: 'taken', taken_at: '2026-06-15T08:05' }] }, __reset: { list: [], logsByMed: {} } }, () => health.medLogHistoryMarkup()),
+  'data-dose-take': () => mitView('meds', { meId: 1, personId: 1, list: [medikament()], logsByMed: {}, __reset: { list: [] } }, () => health.dueRowMarkup(/** @type {any} */ (dosis()), /** @type {any} */ (medikament()), null)),
+  'data-ov-dose-take': () => health.overviewDueRowMarkup(/** @type {any} */ (dosis()), /** @type {any} */ (medikament()), null, true),
+  'data-prn-take': () => mitView('meds', { meId: 1, personId: 1, list: [], logsByMed: {}, __reset: {} }, () => health.prnRowMarkup(/** @type {any} */ (medikament({ id: 9, prn: 1 })), 'meds', true)),
+  'data-activity-edit': () => health.activityRowMarkup(/** @type {any} */ ({ id: 21, type: 'run', performed_at: '2026-06-14', duration_min: 45 }), true),
+  'data-prevention-edit': () => health.preventionRowMarkup(/** @type {any} */ ({ id: 33, given_on: '2026-03-02' }), true),
+  'data-vital-edit': () => mitView('vitals', { meId: 1, personId: 1, rows: [messung()], range: 'month', __reset: { rows: [] } }, () => health.recentMeasurementsMarkup(/** @type {any} */ (gewicht()))),
+  'data-cycle-day': () => mitView('cycle', { meId: 1, personId: 1, anchor: '2026-06-15', periods: [periode()], logs: [], settings: {}, likelihoodSymptom: null, __reset: { periods: [], logs: [] } }, () => health.cycleCalendarMarkup(true, null, true)),
+  'data-cycle-edit': () => mitView('cycle', { meId: 1, personId: 1, periods: [periode()], logs: [], settings: {}, __reset: { periods: [] } }, () => health.cycleHistoryMarkup(true)),
+  'data-nutrition-edit': () => health.nutritionRowMarkup(/** @type {any} */ (nahrung), true),
+};
+HAKEN_QUELLEN['data-dose-skip'] = HAKEN_QUELLEN['data-dose-take'];
+HAKEN_QUELLEN['data-ov-dose-skip'] = HAKEN_QUELLEN['data-ov-dose-take'];
+
+test('WRITE_HOOKS nennt jeden schreibenden Bedienhaken ohne `data-action`', async () => {
   const genannt = new Set(health.WRITE_HOOKS.split(',').map((s) => s.trim().replace(/^\[|\]$/g, '')));
-  // Die Haken, die `health.js` wirklich an eine Schreibfunktion bindet. Kaeme
+  // Die Haken, die die Seite wirklich an eine Schreibfunktion bindet. Kaeme
   // einer dazu, ohne dass er hier steht, faende ihn der Riegel nicht - deshalb
   // steht die Liste zweimal und wird verglichen.
   const erwartet = [
@@ -4003,9 +4135,17 @@ test('WRITE_HOOKS nennt jeden schreibenden Bedienhaken ohne `data-action`', () =
     'data-nutrition-edit', 'data-nutrition-target',
   ];
   assert.deepEqual([...genannt].sort(), [...erwartet].sort());
-  for (const hook of erwartet) {
-    assert.ok(HEALTH_CODE.includes(hook), `${hook} steht im Riegel, aber nicht mehr im Markup`);
-  }
+  // Jeder Haken wird mit Schreibrecht wirklich gezeichnet - sonst stuende er
+  // im Riegel, aber nicht mehr auf der Seite.
+  withAccess({ health: 'write' }, () => {
+    for (const [hook, quelle] of Object.entries(HAKEN_QUELLEN)) {
+      assert.ok(select(parseHtml(quelle()), `[${hook}]`).length > 0, `${hook} steht im Riegel, aber nicht mehr im Markup`);
+    }
+  });
+  await withHealth({ route: '/health/nutrition', answers: { '/health/nutrition/entries': { data: [nahrung] } } }, ({ container }) => {
+    assert.ok(container.querySelector('[data-nutrition-target]'), 'data-nutrition-target steht im Riegel, aber nicht mehr im Markup');
+  });
+  assert.deepEqual([...Object.keys(HAKEN_QUELLEN), 'data-nutrition-target'].sort(), [...erwartet].sort(), 'Reichweite: jeder Haken gemessen');
   // Und die lesenden Haken stehen ausdruecklich NICHT drin - ein Riegel, der
   // sie mitnaehme, sperrte den Berechtigten aus.
   for (const lesend of ['data-range', 'data-step', 'data-person-id', 'data-vital-nav',
@@ -4014,42 +4154,117 @@ test('WRITE_HOOKS nennt jeden schreibenden Bedienhaken ohne `data-action`', () =
   }
 });
 
-test('readOnlyLatch(): Erfassungsphase, Positivliste, und das Fasten-Panel bleibt aussen vor', () => {
-  const fn = healthFn('readOnlyLatch');
-  assert.match(fn, /if \(!readOnly\(\)\) return;/);
-  assert.match(fn, /data-fasting-root/,
-    'pages/health/views/fasting.ts fragt selbst und zeigt bei read eine vollstaendige Leseansicht');
-  assert.match(fn, /READ_SAFE_ACTIONS\.has/);
-  assert.match(fn, /closest\(WRITE_HOOKS\)/);
-  // Erfassungsphase: ein Riegel in der Blasenphase kaeme nach dem Listener am
-  // Knopf selbst - der Dialog stuende dann schon.
-  assert.match(HEALTH_CODE, /addEventListener\('click', readOnlyLatch, true\)/);
+test('readOnlyLatch(): Erfassungsphase, Positivliste, und das Fasten-Panel bleibt aussen vor', async () => {
+  // Gemessen an der gezeichneten Seite: der Riegel haengt in der
+  // Erfassungsphase an der Seite - ein Riegel in der Blasenphase kaeme nach dem
+  // Listener am Knopf selbst, der Dialog stuende dann schon.
+  await withHealth({ access: 'read' }, ({ container }) => {
+    for (const hook of health.WRITE_HOOKS.split(',').map((s) => s.trim().replace(/^\[|\]$/g, ''))) {
+      assert.deepEqual(tippe(container, `<button type="button" ${hook}="1"><span data-tap>x</span></button>`), { angehalten: true, erreicht: false }, `${hook} bei health: read`);
+    }
+    assert.deepEqual(tippe(container, '<button type="button" data-range="month">x</button>'), { angehalten: false, erreicht: true }, 'ein lesender Haken bleibt offen');
+    // pages/health/views/fasting.ts fragt selbst und zeigt bei read eine
+    // vollstaendige Leseansicht - der Riegel nimmt das Fasten-Panel aus.
+    assert.deepEqual(tippe(container, '<div data-fasting-root><button type="button" data-action="fasting-start" data-tap>x</button></div>'),
+      { angehalten: false, erreicht: true }, 'im Fasten-Panel fragt das Panel selbst');
+  });
+  // Mit Schreibrecht haelt der Riegel nichts an.
+  await withHealth({ access: 'write' }, ({ container }) => {
+    assert.deepEqual(tippe(container, '<button type="button" data-med-edit="1">x</button>'), { angehalten: false, erreicht: true });
+    assert.deepEqual(tippe(container, '<button type="button" data-action="med-delete">x</button>'), { angehalten: false, erreicht: true });
+  });
 });
 
-test('der Riegel steht in jeder Verdrahtung VOR der ersten Schreib-Aktion', () => {
-  const faelle = [
-    ['wireCycle', 'data-cycle-day'],
-    ['wireMeds', 'data-med-edit'],
-    ['wireActivity', 'data-activity-edit'],
-    ['wirePrevention', 'data-prevention-edit'],
-    ['renderDetail', 'data-vital-edit'],
-  ];
-  for (const [name, ersteAktion] of faelle) {
-    const fn = healthFn(name);
-    const riegel = fn.indexOf('if (readOnly()) return;');
-    const aktion = fn.indexOf(ersteAktion);
-    assert.ok(riegel > 0, `${name}() hat keinen Riegel`);
-    assert.ok(aktion > 0, `${name}() verdrahtet ${ersteAktion} nicht mehr`);
-    assert.ok(riegel < aktion, `${name}(): der Riegel steht hinter ${ersteAktion}`);
+// Jeder Bereich mit Daten, die mit Schreibrecht jeden Haken zeichnen.
+const heute = () => todayKey();
+const SEITEN_ANTWORTEN = {
+  ...ZYKLUS_ANTWORTEN,
+  '/health/medications': () => ({ data: [
+    { id: 8, name: 'Ibuprofen', active: 1, prn: 0, schedules: [{ id: 2, medication_id: 8, time_of_day: '08:00', days_mask: null, dose_qty: 1, active: 1 }], logs: [] },
+    { id: 9, name: 'Novalgin', active: 1, prn: 1, prn_dose_qty: 1, prn_min_interval_hours: 6, schedules: [], logs: [] },
+  ] }),
+  '/health/activities': () => ({ data: [{ id: 21, type: 'run', performed_at: `${heute()}T08:00`, duration_min: 45 }] }),
+  '/health/prevention/types': { data: [{ id: 12, name: 'Tetanus', kind: 'vaccination' }] },
+  '/health/prevention/records': { data: [{ id: 33, type_id: 12, given_on: '2026-03-02' }] },
+  '/health/labs': { data: [befund()] },
+};
+
+/** @typedef {{ root: import('./fake-dom.js').FakeElement }} AlteWurzelView Ein Bereichszustand, dessen Wurzel der Fall austauscht */
+/** @typedef {{ route: string, view: AlteWurzelView, wire: () => void, hook: string }} AlteWurzelFall */
+
+/**
+ * Die zweite Linie des Riegels (#1265), je Verdrahtung gemessen: eine Wurzel,
+ * die noch das Markup mit Schreibrecht traegt (ein aelterer Render), wird bei
+ * `health: read` verdrahtet - ein Tipp auf den Schreibhaken tut nichts. Die
+ * Wurzel haengt ausserhalb der Seite, also ohne die erste Linie (readOnlyLatch).
+ * Gegenprobe mit Schreibrecht: derselbe Tipp handelt.
+ * @param {AlteWurzelFall} fall
+ * @returns {Promise<Record<string, number | boolean>>}
+ */
+async function verdrahteAlteWurzel({ route, view, wire, hook }) {
+  return withHealth({ route, answers: SEITEN_ANTWORTEN }, async ({ doc, opened, writesAsked }) => {
+    assert.ok(view.root?.querySelector(hook), `Vorbedingung: ${route} zeichnet ${hook} mit Schreibrecht`);
+    const html = view.root.outerHTML;
+    const original = view.root;
+    /** @type {Record<string, number | boolean>} */
+    const ergebnis = {};
+    try {
+      for (const recht of ['read', 'write']) {
+        const host = doc.createElement('div');
+        doc.body.appendChild(host);
+        host.insertAdjacentHTML('beforeend', html);
+        view.root = /** @type {import('./fake-dom.js').FakeElement} */ (host.firstElementChild);
+        const vorher = [opened.length, writesAsked().length];
+        await withAccess({ health: recht }, async () => {
+          wire();
+          const el = /** @type {import('./fake-dom.js').FakeElement} */ (view.root.querySelector(hook));
+          // Die zweite Linie fuer sich: haengt am Haken ueberhaupt ein Zuhoerer?
+          // (Was ein Zuhoerer taete, haelt sonst die dritte Linie im Einstieg an
+          // und verdeckte, ob die Verdrahtung gefragt hat.)
+          ergebnis[`${recht}:zuhoerer`] = (el.listeners.get('click') ?? []).length;
+          el.click();
+          await settle();
+        });
+        ergebnis[recht] = opened.length > vorher[0] || writesAsked().length > vorher[1];
+        host.remove();
+      }
+    } finally {
+      view.root = original;
+    }
+    return ergebnis;
+  });
+}
+
+test('der Riegel steht in jeder Verdrahtung VOR der ersten Schreib-Aktion', async () => {
+  const faelle = /** @type {AlteWurzelFall[]} */ (/** @type {unknown} */ ([
+    { route: '/health/cycle', view: cycleView, wire: health.wireCycle, hook: '[data-cycle-day]' },
+    { route: '/health/cycle', view: cycleView, wire: health.wireCycle, hook: '[data-action="cycle-settings"]' },
+    { route: '/health/meds', view: medsView, wire: health.wireMeds, hook: '[data-med-edit]' },
+    { route: '/health/meds', view: medsView, wire: health.wireMeds, hook: '[data-dose-take]' },
+    { route: '/health/activity', view: activityView, wire: health.wireActivity, hook: '[data-activity-edit]' },
+    { route: '/health/prevention', view: preventionView, wire: health.wirePrevention, hook: '[data-prevention-edit]' },
+    // Zwei Tabs mischen lesende und schreibende Verdrahtungen - dort waere ein
+    // `return` das falsche Werkzeug (er naehme den Trend-Umschalter und die
+    // Kachel-Navigation mit), deshalb je eine Bedingung.
+    { route: '/health/labs', view: labsView, wire: health.wireLabs, hook: '[data-action="lab-edit"]' },
+    { route: '/health/labs', view: labsView, wire: health.wireLabsDetail, hook: '[data-action="lab-edit"]' },
+    { route: '/health', view: overviewView, wire: health.wireOverview, hook: '[data-ov-dose-take]' },
+  ]));
+  for (const fall of faelle) {
+    const ergebnis = await verdrahteAlteWurzel(fall);
+    assert.equal(ergebnis.write, true, `${fall.hook}: mit Schreibrecht handelt der Tipp (Gegenprobe)`);
+    assert.ok(/** @type {number} */ (ergebnis['write:zuhoerer']) > 0, `${fall.hook}: mit Schreibrecht verdrahtet (Gegenprobe)`);
+    assert.equal(ergebnis.read, false, `${fall.hook}: bei health: read tut der Tipp nichts`);
+    assert.equal(ergebnis['read:zuhoerer'], 0, `${fall.hook}: bei health: read verdrahtet ${fall.route} keinen Schreibweg`);
   }
-  // Zwei Tabs mischen lesende und schreibende Verdrahtungen - dort waere ein
-  // `return` das falsche Werkzeug (er naehme den Trend-Umschalter und die
-  // Kachel-Navigation mit), deshalb je eine Bedingung.
-  for (const name of ['wireLabs', 'wireOverview', 'wireLabsDetail']) {
-    assert.match(healthFn(name), /if \(!readOnly\(\)\) \{/, `${name}() riegelt seine Schreibzweige nicht ab`);
-  }
-  assert.ok(!/function wireLabs\(\)[\s\S]*?if \(readOnly\(\)\) return;/.test(healthFn('wireLabs')),
-    'ein `return` wuerde hier den lesenden Analyt-Umschalter mit abschneiden');
+  // ... und das Lesende darunter bleibt: der Analyt-Umschalter der Befunde.
+  await withHealth({ route: '/health/labs', access: 'read', answers: SEITEN_ANTWORTEN }, ({ container }) => {
+    const umschalter = container.querySelector('[data-lab-trend]');
+    assert.ok(umschalter, 'Reichweite: der Umschalter steht bei read');
+    labsView.trendAnalyte = null;
+    umschalter.click();
+    assert.equal(labsView.trendAnalyte, umschalter.getAttribute('data-lab-trend'), 'ein `return` haette den lesenden Umschalter mit abgeschnitten');
+  });
 });
 
 // Der Bedarfs-Countdown ist Auskunft, kein Knopf. `wirePrn()` haengt nicht nur
@@ -4062,56 +4277,80 @@ test('der Riegel steht in jeder Verdrahtung VOR der ersten Schreib-Aktion', () =
 // also "noch 20 Minuten" und dann fuer immer weiter "noch 20 Minuten": der
 // Zaehler friert auf dem Wert des ersten Rendervorgangs ein und springt auch
 // nicht auf "bereit", wenn die Frist wirklich ablaeuft.
-test('der Bedarfs-Ticker laeuft auch ohne Schreibrecht weiter (#1265 P2)', () => {
-  const meds = healthFn('wireMeds');
-  const riegel = meds.indexOf('if (readOnly()) return;');
-  const ticker = meds.indexOf('wirePrn(');
-  assert.ok(riegel > 0 && ticker > 0, 'wireMeds(): Riegel oder wirePrn-Aufruf nicht gefunden');
-  assert.ok(ticker < riegel,
-    'wireMeds(): wirePrn() startet den Countdown-Ticker und steht hinter dem Riegel - '
-    + 'ein Nur-lesen-Mitglied bekommt damit einen eingefrorenen Zaehler statt einer Auskunft');
-
-  // Derselbe Aufruf in wireOverview darf nicht im Schreibzweig liegen.
-  const ov = healthFn('wireOverview');
-  const ovTicker = ov.indexOf('wirePrn(');
-  const ovZweig = ov.indexOf('if (!readOnly()) {');
-  assert.ok(ovTicker > 0, 'wireOverview(): wirePrn-Aufruf nicht gefunden');
-  assert.ok(ovZweig < 0 || ovTicker < ovZweig,
-    'wireOverview(): wirePrn() liegt im Schreibzweig und friert den Countdown der Uebersicht ein');
-
-  // Und der Grund, warum das gefahrlos ist: ohne Knopf findet die Verdrahtung
-  // schlicht nichts. Faellt diese Zusicherung, ist der Aufruf nicht mehr sicher
-  // unbedingt zu machen und die beiden oben muessten neu gedacht werden.
-  assert.match(healthFn('wirePrn'), /querySelectorAll\('\[data-prn-take\]'\)/,
-    'wirePrn() muss seine Knoepfe suchen statt sie vorauszusetzen');
-});
-
-test('jeder Einstieg in einen Schreibweg fragt selbst noch einmal', () => {
-  // Die dritte Linie: ein Aufruf, der gar nicht ueber einen Knopf kommt (FAB,
-  // Deep-Link, ein Aufrufer, den es morgen gibt), findet denselben Riegel.
-  for (const name of [
-    'openVitalModal', 'openMedModal', 'openMedLogModal', 'openLabModal',
-    'openActivityModal', 'openPreventionModal', 'openPeriodModal', 'openDayLogModal',
-    'openCycleSettingsModal', 'openCycleImportModal',
-    'handleDose', 'handleOverviewDose', 'handlePrnDose',
-    'cycleStartPeriodToday', 'cycleEndPeriodToday',
-  ]) {
-    const fn = healthFn(name);
-    const riegel = fn.indexOf('if (readOnly()) return;');
-    assert.ok(riegel >= 0 && riegel < 120, `${name}() fragt nicht (oder zu spaet) nach dem Recht`);
+test('der Bedarfs-Ticker laeuft auch ohne Schreibrecht weiter (#1265 P2)', async () => {
+  for (const [route, view, wire] of /** @type {Array<[string, AlteWurzelView, () => void]>} */ (/** @type {unknown} */ ([['/health/meds', medsView, health.wireMeds], ['/health', overviewView, health.wireOverview]]))) {
+    await withHealth({ route, access: 'read', answers: SEITEN_ANTWORTEN }, async ({ intervals }) => {
+      assert.ok(view.root?.querySelector('[data-prn-countdown]'), `Reichweite: ${route} zeigt den Countdown auch bei read`);
+      assert.equal(view.root.querySelector('[data-prn-take]'), null, `${route}: kein Bedarfsknopf bei read`);
+      // Der Ticker ist einer fuer die Seite: je Verdrahtung neu gestartet gemessen.
+      intervals.length = 0;
+      healthPageState.prnTicker = null;
+      await withAccess({ health: 'read' }, () => wire());
+      assert.deepEqual(intervals, [60_000], `${route}: die Verdrahtung startet den Minutentakt auch ohne Schreibrecht`);
+    });
   }
 });
 
-test('der Fasten-Tab fragte schon immer selbst - und tut es weiter', () => {
+test('jeder Einstieg in einen Schreibweg fragt selbst noch einmal', async () => {
+  // Die dritte Linie: ein Aufruf, der gar nicht ueber einen Knopf kommt (FAB,
+  // Deep-Link, ein Aufrufer, den es morgen gibt), findet denselben Riegel.
+  // Gemessen: bei health: read oeffnet er keinen Dialog und sendet nichts; mit
+  // Schreibrecht tut er es (Gegenprobe).
+  await withHealth({ route: '/health/meds', answers: SEITEN_ANTWORTEN }, async ({ container, opened, writesAsked, stage }) => {
+    const knopf = (/** @type {string} */ sel) => { const el = container.querySelector(sel); assert.ok(el, `Reichweite: ${sel}`); return el; };
+    medsView.logsByMed = { ...medsView.logsByMed, 8: [/** @type {import('../public/pages/health/types.ts').MedicationLogRow} */ ({ id: 4, medication_id: 8, status: 'taken', taken_at: '2026-01-05T08:00' })] };
+    cycleView.personId = cycleView.meId;
+    const ov = stage.doc.createElement('button');
+    for (const [k, v] of Object.entries({ 'data-med-id': '8', 'data-schedule-id': '2', 'data-scheduled-at': `${heute()}T08:00` })) ov.setAttribute(k, v);
+    const einstiege = {
+      openVitalModal: () => health.openVitalModal(/** @type {any} */ ({ type: 'weight' })),
+      openMedModal: () => health.openMedModal(null),
+      openMedLogModal: () => health.openMedLogModal(4),
+      openLabModal: () => health.openLabModal(null),
+      openActivityModal: () => health.openActivityModal(null),
+      openPreventionModal: () => health.openPreventionModal(null),
+      openPeriodModal: () => health.openPeriodModal(null),
+      openDayLogModal: () => health.openDayLogModal('2026-01-05'),
+      openCycleSettingsModal: () => health.openCycleSettingsModal(),
+      openCycleImportModal: () => health.openCycleImportModal(),
+      handleDose: () => handleDose(/** @type {HTMLButtonElement} */ (/** @type {unknown} */ (knopf('[data-dose-take]'))), 'take'),
+      handleOverviewDose: () => handleOverviewDose(/** @type {HTMLButtonElement} */ (/** @type {unknown} */ (ov)), 'take'),
+      handlePrnDose: () => handlePrnDose(/** @type {HTMLButtonElement} */ (/** @type {unknown} */ (knopf('[data-prn-take]')))),
+      cycleStartPeriodToday: () => health.cycleStartPeriodToday(),
+      cycleEndPeriodToday: () => { cycleView.periods = [/** @type {import('../public/pages/health/types.ts').CyclePeriodRow} */ ({ id: 60, user_id: 1, start_date: heute(), end_date: null })]; return health.cycleEndPeriodToday(); },
+    };
+    for (const [name, einstieg] of Object.entries(einstiege)) {
+      for (const recht of ['read', 'write']) {
+        const vorher = [opened.length, writesAsked().length];
+        await withAccess({ health: recht }, async () => { await einstieg(); await settle(); });
+        const gehandelt = opened.length > vorher[0] || writesAsked().length > vorher[1];
+        assert.equal(gehandelt, recht === 'write', `${name}() bei health: ${recht} ${recht === 'write' ? 'handelt (Gegenprobe)' : 'fragt nicht (oder zu spaet) nach dem Recht'}`);
+      }
+    }
+  });
+});
+
+test('der Fasten-Tab fragte schon immer selbst - und tut es weiter', async () => {
   // Er ist der einzige Teil des Moduls, der die Regel vor #1265 erfuellte:
   // `writable` verlangt ausdruecklich das Schreibrecht auf `health`, und jeder
   // Schreibweg geht zusaetzlich durch requireFastingWrite(). Deshalb nimmt ihn
   // readOnlyLatch() aus - und deshalb steht hier die Zusicherung, dass die
-  // Grundlage dafuer noch da ist.
-  const seite = readFileSync(new URL('../public/pages/health/views/fasting.ts', import.meta.url), 'utf8');
-  assert.match(seite, /const writable = [^\n]*moduleAccess\('health'\) === 'write'/);
-  const controls = readFileSync(new URL('../public/components/fasting-controls.js', import.meta.url), 'utf8');
-  assert.match(controls, /moduleAccess\('health'\) !== 'write'\) throw new Error\('FASTING_READ_ONLY'\)/);
+  // Grundlage dafuer noch da ist: gemessen am gezeichneten Fasten-Panel und am
+  // Schreibweg selbst.
+  const FASTEN = { '/health/fasting/state': { data: { active: null, last: null, history: [], settings: {}, canWrite: true } } };
+  const SCHREIBWEGE = ['data-fasting-earlier', 'data-fasting-backfill'];
+  await withHealth({ route: '/health/fasting', access: 'write', capabilities: { health_use_fasting: 'allow' }, answers: FASTEN }, ({ container }) => {
+    assert.ok(container.querySelector('[data-fasting-root]'), 'Reichweite: das Fasten-Panel steht');
+    for (const a of SCHREIBWEGE) assert.ok(container.querySelector(`[${a}]`), `Vorbedingung: ${a} mit Schreibrecht`);
+    assert.doesNotMatch(container.outerHTML, /health\.fasting\.readOnly/);
+  });
+  await withHealth({ route: '/health/fasting', access: 'read', capabilities: { health_use_fasting: 'allow' }, answers: FASTEN }, ({ container }) => {
+    assert.ok(container.querySelector('[data-fasting-root]'), 'die Leseansicht steht');
+    for (const a of SCHREIBWEGE) assert.equal(container.querySelector(`[${a}]`), null, `${a}: writable verlangt das Schreibrecht auf health`);
+    assert.match(container.outerHTML, /health\.fasting\.readOnly/, 'statt der Knoepfe der Satz, dass nur gelesen wird');
+  });
+  withAccess({ health: 'read' }, () => assert.throws(() => requireFastingWrite(), /FASTING_READ_ONLY/, 'jeder Schreibweg geht durch requireFastingWrite()'));
+  withAccess({ health: 'write' }, () => assert.doesNotThrow(() => requireFastingWrite()));
 });
 
 test('Gesundheit hat keine Display-Ausnahme - der Server gibt keine her', () => {

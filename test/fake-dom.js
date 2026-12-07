@@ -21,7 +21,7 @@
  * `content`, nicht im Baum. Raeumt die Buehne ab (`document.closed`), haengt
  * kein Element mehr im Dokument (`isConnected` false). Selektoren: Tag, #id, .klasse,
  * [attr] mit allen Operatoren, die vier Kombinatoren, :not/:is/:where,
- * :first-child, :last-child, :scope, :focus, :checked, :disabled; jede andere
+ * :first-child, :last-child, :root, :scope, :focus, :checked, :disabled; jede andere
  * Pseudoklasse WIRFT in einer DOM-Abfrage, statt still nichts zu treffen (die
  * Kaskade dagegen fragt dafuer ihren `state`). `innerHTML =` wirft wie die
  * Lint-Regel der App; lesen liefert das serialisierte Markup.
@@ -38,7 +38,7 @@ const VOID_TAGS = new Set(['area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'i
 /** @typedef {{ combinator: string, compound: string }} SelectorStep */
 /** @typedef {{ type: string, name: string, op?: string, value?: string, arg?: string }} SelectorPart */
 /** Pseudoklassen je Element (`hover`) - oder, in DOM-Abfragen, eine Funktion, die sie live beantwortet. */
-/** @typedef {Map<FakeElement, Set<string>> | ((el: FakeElement, name: string) => boolean)} SelectorState */
+/** @typedef {Map<FakeElement, Set<string>> | ((el: FakeElement, name: string, arg?: string) => boolean)} SelectorState  Eine Funktion bekommt das Argument der Pseudoklasse mit (`:has(+ x)` -> `+ x`). */
 
 // --------------------------------------------------------------------------
 // Selektoren
@@ -171,9 +171,11 @@ function matchesSimple(part, el, state) {
     case 'pseudo': {
       if (part.name === 'first-child') return siblingsOf(el)[0] === el;
       if (part.name === 'last-child') return siblingsOf(el).at(-1) === el;
+      // Das Dokumentelement: <html>, wie im Browser (tokens.css setzt seine Themes an `:root`).
+      if (part.name === 'root') return el.tag === 'html';
       if (part.name === 'not') return !splitTop(part.arg ?? '').some((s) => matchesComplex(s, el, state));
       if (part.name === 'is' || part.name === 'where') return splitTop(part.arg ?? '').some((s) => matchesComplex(s, el, state));
-      if (typeof state === 'function') return state(el, part.name);
+      if (typeof state === 'function') return state(el, part.name, part.arg);
       return Boolean(state?.get(el)?.has(part.name));
     }
     default: return false;
@@ -229,6 +231,8 @@ function liveState(el, name) {
   if (name === 'focus' || name === 'focus-visible') return el.ownerDocument.activeElement === el;
   if (name === 'checked') return el.hasAttribute('checked');
   if (name === 'disabled') return el.hasAttribute('disabled');
+  // showPopover()/hidePopover() unten setzen und nehmen diese Markierung.
+  if (name === 'popover-open') return el.hasAttribute('data-popover-open');
   throw new Error(`fake-dom: Pseudoklasse :${name} kennt diese Attrappe nicht`);
 }
 
@@ -277,6 +281,9 @@ export class FakeText {
 const BOUND = ['querySelector', 'querySelectorAll', 'insertAdjacentHTML', 'closest', 'matches', 'contains', 'addEventListener', 'removeEventListener', 'getBoundingClientRect', 'focus'];
 /** @typedef {{ type: string, target?: unknown, currentTarget?: unknown, defaultPrevented?: boolean, stopped?: boolean, [key: string]: any }} FakeEvent */
 /** @typedef {(event: any) => unknown} FakeListener */
+
+/** Zuhoerer, die in der Erfassungsphase laufen (`addEventListener(type, fn, true)`). @type {WeakSet<Function>} */
+const CAPTURING = new WeakSet();
 
 export class FakeElement {
   /**
@@ -384,7 +391,16 @@ export class FakeElement {
   set href(v) { this.setAttribute('href', v); }
   get rel() { return this.getAttribute('rel') ?? ''; }
   set rel(v) { this.setAttribute('rel', v); }
-  get value() { return this.getAttribute('value') ?? ''; }
+  get value() {
+    // Eine Auswahl ohne gesetzten Wert hat den der gewaehlten Option, sonst den
+    // der ersten - wie im Browser; ein gesetzter Wert steht als Attribut.
+    if (this.tag === 'select' && !this.hasAttribute('value')) {
+      const options = [...this.descendants()].filter((n) => n.tag === 'option');
+      const pick = options.find((o) => o.hasAttribute('selected')) ?? options[0];
+      return pick ? (pick.getAttribute('value') ?? pick.textContent) : '';
+    }
+    return this.getAttribute('value') ?? '';
+  }
   set value(v) { this.setAttribute('value', v); }
   get tabIndex() { return Number(this.getAttribute('tabindex') ?? -1); }
   set tabIndex(v) { this.setAttribute('tabindex', v); }
@@ -544,15 +560,20 @@ export class FakeElement {
   addEventListener(type, fn, opts) {
     const options = typeof opts === 'object' ? opts : {};
     if (options.signal?.aborted) return;
-    const run = options.once ? (/** @type {any} */ event) => { this.removeEventListener(type, run); return fn(event); } : fn;
+    const capture = typeof opts === 'boolean' ? opts : Boolean(options.capture);
+    const run = options.once || capture ? (/** @type {any} */ event) => { if (options.once) this.removeEventListener(type, run); return fn(event); } : fn;
+    if (capture) CAPTURING.add(run);
     this.listeners.set(type, [...(this.listeners.get(type) ?? []), run]);
     options.signal?.addEventListener?.('abort', () => this.removeEventListener(type, run), { once: true });
   }
   /** @param {string} type @param {FakeListener} fn */
   removeEventListener(type, fn) { this.listeners.set(type, (this.listeners.get(type) ?? []).filter((f) => f !== fn)); }
   /**
-   * Ein Ereignis an diesem Element, das zu den Vorfahren aufsteigt (`bubbles: false` haelt es an);
-   * ein Handler `on<typ>` am Element laeuft mit. Gibt die Rueckgaben der Zuhoerer zurueck.
+   * Ein Ereignis an diesem Element, wie der Browser es fuehrt: erst die Erfassungsphase von
+   * oben bis zum Elternteil (Zuhoerer mit `capture`), dann das Element selbst, dann der
+   * Aufstieg zu den Vorfahren (`bubbles: false` haelt ihn an; Zuhoerer mit `capture` laufen
+   * dort nicht noch einmal). `stopPropagation()` haelt jede Phase an. Ein Handler `on<typ>`
+   * am Element laeuft mit. Gibt die Rueckgaben der Zuhoerer zurueck.
    * @param {FakeEvent} event
    */
   dispatchEvent(event) {
@@ -561,9 +582,17 @@ export class FakeElement {
     ev.stopPropagation ??= () => { ev.stopped = true; };
     /** @type {unknown[]} */
     const results = [];
-    for (let up = /** @type {FakeElement | null} */ (this); up && !ev.stopped; up = ev.bubbles === false ? null : up.parentElement) {
+    /** @type {FakeElement[]} */
+    const above = [];
+    for (let up = this.parentElement; up; up = up.parentElement) above.unshift(up);
+    for (const up of above) {
+      if (ev.stopped) break;
       ev.currentTarget = up;
-      for (const fn of up.listeners.get(ev.type) ?? []) results.push(fn(ev));
+      for (const fn of up.listeners.get(ev.type) ?? []) if (CAPTURING.has(fn)) results.push(fn(ev));
+    }
+    for (let up = /** @type {FakeElement | null} */ (ev.stopped ? null : this); up && !ev.stopped; up = ev.bubbles === false ? null : up.parentElement) {
+      ev.currentTarget = up;
+      for (const fn of up.listeners.get(ev.type) ?? []) if (up === this || !CAPTURING.has(fn)) results.push(fn(ev));
       const handler = /** @type {any} */ (up)[`on${ev.type}`];
       if (typeof handler === 'function') results.push(handler.call(up, ev));
     }

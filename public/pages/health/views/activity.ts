@@ -333,7 +333,7 @@ export function activityRowMarkup(row: ActivityRow, own: boolean) {
     </li>`;
 }
 
-function wireActivity() {
+export function wireActivity() {
   wireTablistKeys(activity.root);
   installPopoverMenus(activity.root!);
   wirePersonSwitcher(activity, switchActivityPerson);

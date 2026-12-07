@@ -24,7 +24,7 @@ import assert from 'node:assert/strict';
 import http from 'node:http';
 import { createHealthApp } from './health-app.js';
 import Database from 'better-sqlite3-multiple-ciphers';
-import { healthSource } from './page-files.js';
+import { parseHtml, select } from './fake-dom.js';
 
 process.env.DB_PATH = ':memory:';
 
@@ -211,10 +211,18 @@ async function mit(schreiben, lauf) {
  * Zuhoerer an einem Attrappen-Panel. `werte` belegt Felder. Liefert
  * `absenden(selector)` (der Submit-Handler des Formulars) und `element`.
  */
+/**
+ * @typedef {{ onSave: (panel: unknown) => void, content?: unknown }} DialogOpts
+ * @typedef {{
+ *   __openModal?: (o: DialogOpts) => void,
+ *   __reportFieldError?: (feld: unknown, text: string) => unknown,
+ *   __constraintErrors?: (form: unknown) => Array<[unknown, string]>,
+ * }} HealthErrorsGlobal
+ */
 async function dialog(oeffne, werte = {}) {
-  let opts = null;
-  globalThis.__openModal = (o) => { opts = o; };
-  try { await oeffne(); } finally { delete globalThis.__openModal; }
+  let opts = /** @type {DialogOpts | null} */ (null);
+  /** @type {HealthErrorsGlobal} */ (globalThis).__openModal = (o) => { opts = o; };
+  try { await oeffne(); } finally { delete /** @type {HealthErrorsGlobal} */ (globalThis).__openModal; }
   assert.ok(opts, 'der Dialog wurde geoeffnet');
   const handlers = new Map();
   const elements = new Map();
@@ -240,7 +248,7 @@ async function dialog(oeffne, werte = {}) {
     addEventListener() {},
   });
   return {
-    element, fokus,
+    element, fokus, content: String(opts.content ?? ''),
     absenden: (selector) => {
       const fn = handlers.get(`${selector}:submit`);
       assert.equal(typeof fn, 'function', `${selector} hat einen Submit-Handler`);
@@ -686,20 +694,33 @@ test('Einstellungen: Erfolg nach Dialogwechsel - Vorsorgeart anlegen, aendern, l
 // die Regeln des Markups (constraintErrors) und meldet am Feld.
 // ---------------------------------------------------------------------------
 
-test('Seite: jedes Gesundheitsformular traegt novalidate und fragt die Regeln seines Markups (Critique R21)', () => {
-  const src = healthSource();
-  const forms = [...src.matchAll(/<form id="([\w-]+)"([^>]*)>/g)];
-  assert.ok(forms.length >= 12, `Reichweite: ${forms.length} Formulare gefunden`);
-  const ohne = forms.filter(([, , attrs]) => !/\bnovalidate\b/.test(attrs)).map(([, id]) => id);
-  assert.deepEqual(ohne, [], 'ohne novalidate zeigt der Browser seine Blase');
-  for (const [, id] of forms) {
-    // Der Handler haengt am Formular per Selektor - oder, beim Messwert, an
-    // der Variablen `form` hinter dem Markup.
-    let at = src.indexOf(`'#${id}').addEventListener('submit'`);
-    if (at < 0) at = src.indexOf("form.addEventListener('submit'", src.indexOf(`<form id="${id}"`));
-    assert.ok(at > 0, `${id}: Submit-Handler gefunden`);
-    const handler = src.slice(at, at + 1600);
-    assert.match(handler, /reportFieldErrors\(\[?\s*(?:\.\.\.)?constraintErrors\(/, `${id}: der Handler meldet die Regeln des Markups am Feld`);
+test('Seite: jedes Gesundheitsformular traegt novalidate und fragt die Regeln seines Markups (Critique R21)', async () => {
+  // Gemessen an den zwoelf Dialogen selbst (ERFOLGSWEGE): das Markup, das
+  // openModal() bekommt, und der Submit-Handler, der daran haengt.
+  assert.equal(ERFOLGSWEGE.length, 12, 'Reichweite: zwoelf Gesundheitsformulare');
+  page.setViewStateForTest('meds', { list: [{ id: 3, name: 'Ibuprofen' }], logsByMed: { 3: [{ id: 4, status: 'taken', taken_at: '2026-01-05T08:00' }] } });
+  page.setViewStateForTest('prevention', { types: [{ id: 12, name: 'Tetanus' }], records: [] });
+  /** @type {Array<[unknown, string]>} */
+  const gemeldet = [];
+  /** @type {HealthErrorsGlobal} */ (globalThis).__reportFieldError = (feld, text) => gemeldet.push([feld, text]);
+  /** @type {HealthErrorsGlobal} */ (globalThis).__constraintErrors = (form) => [[form ?? 'feld', 'common.fieldMin{"min":"15"}']];
+  try {
+    for (const [name, oeffne, formSel] of /** @type {Array<[string, () => ReturnType<typeof dialog>, string]>} */ (/** @type {unknown} */ (ERFOLGSWEGE))) {
+      const d = await oeffne();
+      const forms = select(parseHtml(d.content), 'form');
+      assert.deepEqual(forms.map((f) => `#${f.getAttribute('id')}`), [formSel], `${name}: genau das eine Formular`);
+      assert.ok(forms[0].hasAttribute('novalidate'), `${name}: ohne novalidate zeigt der Browser seine Blase`);
+      gemeldet.length = 0;
+      const { calls } = await mit({}, () => d.absenden(formSel));
+      assert.deepEqual(gemeldet.map(([, text]) => text), ['common.fieldMin{"min":"15"}'],
+        `${name}: der Handler meldet die Regeln des Markups am Feld`);
+      assert.equal(calls.filter(([verb]) => verb !== 'GET').length, 0, `${name}: ein Feldfehler sendet nichts`);
+    }
+  } finally {
+    delete /** @type {HealthErrorsGlobal} */ (globalThis).__reportFieldError;
+    delete /** @type {HealthErrorsGlobal} */ (globalThis).__constraintErrors;
+    page.setViewStateForTest('meds', { list: [], logsByMed: {} });
+    page.setViewStateForTest('prevention', { types: [], records: [] });
   }
   // Ein Blutdruck ist nie ein Beispiel: "120 / 80" und "72" standen grau in
   // leeren Feldern und lasen sich wie eine eingetragene Messung.
