@@ -108,7 +108,7 @@ describe('CalDAV: Erinnerungslisten', () => {
         { url: BLANK_URL, displayName: '\n',        components: ['VTODO'] },
       ],
     });
-    const lists = await getReminderLists(accountId, { refresh: true, createClient: client });
+    const lists = await getReminderLists(db, accountId, { refresh: true, createClient: client });
     assert.deepEqual(lists.map((l) => l.listName).sort(), ['Einkauf', 'Reminders']);
     const stored = db.prepare('SELECT list_name FROM caldav_reminder_selection WHERE account_id = ? ORDER BY list_name')
       .all(accountId).map((r) => r.list_name);
