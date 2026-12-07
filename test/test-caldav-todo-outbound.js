@@ -1743,7 +1743,7 @@ test('Ein zonierter Anker kommt unveraendert zurueck, ohne dass die Aufgabe als 
     const [todo] = parseVTODO(buildTodoICS('tasks', task, uid));
 
     assert.deepStrictEqual(splitDue(todo.due), { date: dueDate, time: dueTime });
-    upsertTask(todo, accountId, task.created_by, OBJ_URL);
+    upsertTask(db, todo, accountId, task.created_by, OBJ_URL);
 
     const after = reloadTask(task.id);
     assert.strictEqual(after.due_date, dueDate);
@@ -1918,12 +1918,12 @@ test('Der Inbound merkt sich die RRULE einer fremden Serie woertlich (#2506)', (
   const [todo] = parseVTODO(serverTodo({ extra: FOREIGN_SERIES }));
   assert.strictEqual(todo.rrule, 'FREQ=WEEKLY;BYMONTHDAY=15;WKST=SU');
 
-  const id = upsertTask(todo, accountId, 1, OBJ_URL);
+  const id = upsertTask(db, todo, accountId, 1, OBJ_URL);
   assert.strictEqual(reloadTask(id).external_rrule, 'FREQ=WEEKLY;BYMONTHDAY=15;WKST=SU');
   assert.strictEqual(reloadTask(id).is_recurring, 0, 'PR 1 importiert keine Regel, er sperrt nur');
 
   // Nimmt die andere App die Wiederholung weg, ist die Aufgabe wieder eine einfache.
-  upsertTask(parseVTODO(serverTodo({ extra: ['DUE;VALUE=DATE:20261102'] }))[0], accountId, 1, OBJ_URL);
+  upsertTask(db, parseVTODO(serverTodo({ extra: ['DUE;VALUE=DATE:20261102'] }))[0], accountId, 1, OBJ_URL);
   assert.strictEqual(reloadTask(id).external_rrule, null);
 });
 
@@ -1936,7 +1936,7 @@ test('Eine Ueberschreibung mit RECURRENCE-ID nimmt dem Master seine Regel nicht 
   const todos = parseVTODO(serverTodo({ extra: FOREIGN_SERIES, after: override }));
   assert.strictEqual(todos.length, 2, 'Vorbedingung: beide Bloecke kommen an');
   let id;
-  for (const todo of todos) id = upsertTask(todo, accountId, 1, OBJ_URL);
+  for (const todo of todos) id = upsertTask(db, todo, accountId, 1, OBJ_URL);
   assert.strictEqual(reloadTask(id).external_rrule, 'FREQ=WEEKLY;BYMONTHDAY=15;WKST=SU');
 });
 
@@ -1947,18 +1947,18 @@ test('Eine Regel, die Yuvomi selbst geschrieben hat, ist keine fremde (#2506)', 
   const task = insertTask({ accountId, due_date: '2026-11-02' });
   db.prepare("UPDATE tasks SET is_recurring = 1, recurrence_rule = 'FREQ=WEEKLY' WHERE id = ?").run(task.id);
   const marked = serverTodo({ extra: ['DUE;VALUE=DATE:20261102', 'RRULE:FREQ=WEEKLY', 'X-YUVOMI-RRULE:FREQ=WEEKLY'] });
-  upsertTask(parseVTODO(marked)[0], accountId, 1, OBJ_URL);
+  upsertTask(db, parseVTODO(marked)[0], accountId, 1, OBJ_URL);
   assert.strictEqual(reloadTask(task.id).external_rrule, null);
 
   // Hat die andere App die Regel danach geaendert, gehoert sie ihr.
   const changed = serverTodo({ extra: ['DUE;VALUE=DATE:20261102', 'RRULE:FREQ=DAILY', 'X-YUVOMI-RRULE:FREQ=WEEKLY'] });
-  upsertTask(parseVTODO(changed)[0], accountId, 1, OBJ_URL);
+  upsertTask(db, parseVTODO(changed)[0], accountId, 1, OBJ_URL);
   assert.strictEqual(reloadTask(task.id).external_rrule, 'FREQ=DAILY');
 
   // Ein von Yuvomi angelegtes Objekt fuehrt Yuvomi ganz.
   const own = insertOwnRecurringTask(accountId, 'FREQ=WEEKLY', { due_date: '2026-11-02' });
   const ownIcs = serverTodo({ uid: own.uid, extra: ['DUE;VALUE=DATE:20261102', 'RRULE:FREQ=WEEKLY'] });
-  upsertTask(parseVTODO(ownIcs)[0], accountId, 1, OBJ_URL);
+  upsertTask(db, parseVTODO(ownIcs)[0], accountId, 1, OBJ_URL);
   assert.strictEqual(reloadTask(own.task.id).external_rrule, null);
 });
 

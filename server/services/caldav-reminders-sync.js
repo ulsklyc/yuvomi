@@ -11,7 +11,6 @@
 import { createLogger } from '../logger.js';
 const log = createLogger('CalDAV-Reminders');
 
-import * as db from '../db.js';
 import { withTx } from '../db/tx.ts';
 import { parseVTODO } from './ics-parser.js';
 import { createCalDAVClient, supportsComponent, writableColumn, writableFromColumn, collectionUrlOf, sameDavPath } from '../utils/caldav-client.js';
@@ -22,11 +21,13 @@ import { syncTaskCompletion, recordCompletion, revokeCompletion } from './task-c
 import * as todoOutbound from './caldav-todo-outbound.js';
 import { isOwnUidOfRow } from '../utils/own-uid.js';
 import { createRefusalStop } from './calendar-outbound/policy.js';
-import { runSerialized } from '../utils/sync-lock.js';
+import { runSerializedDb } from '../utils/sync-lock.js';
 import { calendarDisplayName } from '../utils/calendar-meta.js';
 import { readAllDefaultAssignees, readDefaultAssignees, writeDefaultAssignees } from './default-assignees.js';
 import { REMINDER_LIST_TARGETS } from './calendar-fields.js';
 import { accountGoneError, sameConnection } from '../utils/caldav-account-check.js';
+
+/** @typedef {ReturnType<typeof import('../db.js').get>} Connection */
 
 /** Standard-Personen fuer eine Liste, die nicht auf Aufgaben zeigt (#1221): die Route antwortet 400. */
 export class ReminderListAssigneeError extends Error {}
@@ -101,12 +102,14 @@ function splitDue(due, tz = householdTimeZone(null)) {
 // Account Helpers (shared caldav_accounts)
 // --------------------------------------------------------
 
-function getAccountById(accountId) {
-  return db.get().prepare('SELECT * FROM caldav_accounts WHERE id = ?').get(accountId);
+/** @param {Connection} conn */
+function getAccountById(conn, accountId) {
+  return conn.prepare('SELECT * FROM caldav_accounts WHERE id = ?').get(accountId);
 }
 
-function getAllAccounts() {
-  return db.get().prepare('SELECT * FROM caldav_accounts').all();
+/** @param {Connection} conn */
+function getAllAccounts(conn) {
+  return conn.prepare('SELECT * FROM caldav_accounts').all();
 }
 
 function isReminderCollection(cal) {
@@ -135,12 +138,13 @@ const createClient = createCalDAVClient;
 // --------------------------------------------------------
 
 /**
+ * @param {Connection} conn
  * @param {number} accountId
  * @param {{ refresh?: boolean, createClient?: any, assertStillAllowed?: () => void }} [options]
  *   `assertStillAllowed` (#2947): the route's gates, asked in the write after the query.
  */
-async function getReminderLists(accountId, { refresh = false, createClient: makeClient, assertStillAllowed = () => {} } = {}) {
-  const account = getAccountById(accountId);
+async function getReminderLists(conn, accountId, { refresh = false, createClient: makeClient, assertStillAllowed = () => {} } = {}) {
+  const account = getAccountById(conn, accountId);
   if (!account) {
     throw new Error(`Account ${accountId} not found.`);
   }
@@ -151,7 +155,7 @@ async function getReminderLists(accountId, { refresh = false, createClient: make
   // sucht der erste Aufruf selbst. Der Zeitstempel (v125) merkt sich, dass die
   // Suche lief, auch wenn sie nichts fand - sonst befragte ein Server ohne
   // VTODO-Sammlungen bei jedem Seitenaufruf erneut das Netz.
-  if (!refresh && account.reminders_discovered_at) return storedReminderLists(accountId);
+  if (!refresh && account.reminders_discovered_at) return storedReminderLists(conn, accountId);
 
   // Refresh from server, preserving existing enabled/target_module settings
   const client    = await (makeClient || createClient)(account);
@@ -162,11 +166,10 @@ async function getReminderLists(accountId, { refresh = false, createClient: make
   // geloescht oder auf einen anderen Server umgestellt worden sein. Geloescht:
   // dieselbe 404 wie vor der Abfrage. Umgestellt: die Listen stammen vom alten
   // Server und werden nicht gespeichert; es bleibt, was gespeichert ist.
-  const database = db.get();
-  const result = withTx(database, () => {
+  const result = withTx(conn, () => {
     // Die Gates der Route (Admin, Modul) gelten am Schreiben (#2947).
     assertStillAllowed();
-    const current = getAccountById(accountId);
+    const current = getAccountById(conn, accountId);
     if (!current) throw accountGoneError(accountId);
     if (!sameConnection(current, account)) {
       log.info(`Account ${accountId} changed during discovery - the reminder lists of the old server are not stored.`);
@@ -175,14 +178,14 @@ async function getReminderLists(accountId, { refresh = false, createClient: make
     const stored = [];
     for (const cal of lists) {
       const name     = calendarDisplayName(cal.displayName, 'Reminders');
-      const existing = database.prepare(
+      const existing = conn.prepare(
         'SELECT id, target_module, enabled FROM caldav_reminder_selection WHERE account_id = ? AND list_url = ?'
       ).get(accountId, cal.url);
 
       const targetModule = existing ? existing.target_module : 'tasks';
       const enabled      = existing ? existing.enabled : 0;
 
-      database.prepare(`
+      conn.prepare(`
         INSERT INTO caldav_reminder_selection (account_id, list_url, list_name, target_module, enabled, writable)
         VALUES (?, ?, ?, ?, ?, ?)
         ON CONFLICT(account_id, list_url) DO UPDATE SET list_name = excluded.list_name,
@@ -191,19 +194,19 @@ async function getReminderLists(accountId, { refresh = false, createClient: make
 
       stored.push({
         listUrl: cal.url, listName: name, targetModule, enabled: enabled === 1,
-        defaultAssigneeUserIds: existing ? readDefaultAssignees(database, 'reminderList', existing.id) : [],
+        defaultAssigneeUserIds: existing ? readDefaultAssignees(conn, 'reminderList', existing.id) : [],
         writable: writableFromColumn(writableColumn(cal)),
       });
     }
 
-    database.prepare(`
+    conn.prepare(`
       UPDATE caldav_accounts
          SET reminders_discovered_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now')
        WHERE id = ?
     `).run(accountId);
     return stored;
   });
-  if (!result) return storedReminderLists(accountId);
+  if (!result) return storedReminderLists(conn, accountId);
 
   log.info(`Discovered ${result.length} reminder list(s) for account ${accountId}.`);
   return result;
@@ -211,16 +214,17 @@ async function getReminderLists(accountId, { refresh = false, createClient: make
 
 /**
  * Die gespeicherten Listen eines Kontos, ohne den Server zu fragen.
+ * @param {Connection} conn
  * @param {number} accountId
  */
-function storedReminderLists(accountId) {
-  const rows = db.get().prepare(`
+function storedReminderLists(conn, accountId) {
+  const rows = conn.prepare(`
     SELECT id, list_url, list_name, target_module, enabled, writable
     FROM caldav_reminder_selection
     WHERE account_id = ?
     ORDER BY list_name
   `).all(accountId);
-  const sets = readAllDefaultAssignees(db.get(), 'reminderList');
+  const sets = readAllDefaultAssignees(conn, 'reminderList');
 
   return rows.map(r => ({
     listUrl:      r.list_url,
@@ -240,9 +244,10 @@ function storedReminderLists(accountId) {
  * Die Schreibrechte aus einer Auflistung in die Auswahl übernehmen (#1840),
  * wie `rememberCalendarWritability` bei den Terminen. Eine Liste, die die
  * Auflistung nicht nennt, bleibt, wie sie war.
+ * @param {Connection} conn
  */
-function rememberListWritability(accountId, serverCals) {
-  const update = db.get().prepare(`
+function rememberListWritability(conn, accountId, serverCals) {
+  const update = conn.prepare(`
     UPDATE caldav_reminder_selection SET writable = ?
     WHERE account_id = ? AND list_url = ?
   `);
@@ -252,34 +257,36 @@ function rememberListWritability(accountId, serverCals) {
   }
 }
 
-function ensureShoppingList(sel) {
+/** @param {Connection} conn */
+function ensureShoppingList(conn, sel) {
   if (sel.target_list_id) {
-    const existing = db.get().prepare('SELECT id FROM shopping_lists WHERE id = ?').get(sel.target_list_id);
+    const existing = conn.prepare('SELECT id FROM shopping_lists WHERE id = ?').get(sel.target_list_id);
     if (existing) return sel.target_list_id;
   }
-  const owner     = db.get().prepare('SELECT id FROM users ORDER BY id ASC LIMIT 1').get();
+  const owner     = conn.prepare('SELECT id FROM users ORDER BY id ASC LIMIT 1').get();
   const createdBy = owner ? owner.id : 1;
-  const row       = db.get().prepare('INSERT INTO shopping_lists (name, created_by) VALUES (?, ?)').run(sel.list_name, createdBy);
+  const row       = conn.prepare('INSERT INTO shopping_lists (name, created_by) VALUES (?, ?)').run(sel.list_name, createdBy);
   const id        = row.lastInsertRowid;
-  db.get().prepare('UPDATE caldav_reminder_selection SET target_list_id = ? WHERE id = ?').run(id, sel.id);
+  conn.prepare('UPDATE caldav_reminder_selection SET target_list_id = ? WHERE id = ?').run(id, sel.id);
   sel.target_list_id = id;
   return id;
 }
 
 /**
+ * @param {Connection} conn
  * @param {number} accountId
  * @param {string} listUrl
  * @param {{ enabled?: boolean, targetModule?: string, defaultAssigneeUserIds?: number[] }} [changes]
  *   `defaultAssigneeUserIds` (#1221): von der Route geprueft; nur fuer eine
  *   Liste, die auf Aufgaben zeigt - fuer eine Einkaufsliste wirft der Aufruf.
  */
-function updateReminderSelection(accountId, listUrl, { enabled, targetModule, defaultAssigneeUserIds } = {}) {
-  const account = getAccountById(accountId);
+function updateReminderSelection(conn, accountId, listUrl, { enabled, targetModule, defaultAssigneeUserIds } = {}) {
+  const account = getAccountById(conn, accountId);
   if (!account) {
     throw new Error(`Account ${accountId} not found.`);
   }
 
-  const sel = db.get().prepare(
+  const sel = conn.prepare(
     'SELECT * FROM caldav_reminder_selection WHERE account_id = ? AND list_url = ?'
   ).get(accountId, listUrl);
   if (!sel) {
@@ -298,16 +305,16 @@ function updateReminderSelection(accountId, listUrl, { enabled, targetModule, de
 
   let targetListId = sel.target_list_id;
   if (newModule === 'shopping' && newEnabled === 1) {
-    targetListId = ensureShoppingList(sel);
+    targetListId = ensureShoppingList(conn, sel);
   }
 
-  db.get().prepare(`
+  conn.prepare(`
     UPDATE caldav_reminder_selection
     SET enabled = ?, target_module = ?, target_list_id = ?
     WHERE account_id = ? AND list_url = ?
   `).run(newEnabled, newModule, targetListId, accountId, listUrl);
   if (defaultAssigneeUserIds !== undefined) {
-    writeDefaultAssignees(db.get(), 'reminderList', sel.id, defaultAssigneeUserIds);
+    writeDefaultAssignees(conn, 'reminderList', sel.id, defaultAssigneeUserIds);
   }
 
   log.info(`Reminder selection updated: account ${accountId}, list ${listUrl}, module=${newModule}, enabled=${newEnabled}`);
@@ -397,8 +404,8 @@ function foreignRecurrence(externalRrule, dueDate, dueTime, {
 // ein gespiegelter Eintrag für spätere Änderungen und Löschungen unerreichbar
 // (#617). COALESCE, weil ein Abruf ohne URL den gespeicherten Wert nicht
 // entwerten darf.
-function upsertTask(todo, accountId, createdBy, objectUrl = null, { completions = null, defaultAssignees = [] } = {}) {
-  const d = db.get();
+/** @param {Connection} d */
+function upsertTask(d, todo, accountId, createdBy, objectUrl = null, { completions = null, defaultAssignees = [] } = {}) {
   const { date, time } = splitDue(todo.due, householdTimeZone(d));
 
   // Zeile und Tags in einer Transaktion. Der STATUS einer schon gespiegelten
@@ -586,10 +593,11 @@ function pastOrNull(iso) {
  * damit ein Fehler mitten in der Schleife keine halbe Hierarchie hinterlässt,
  * zu der die gemeldete Menge nicht passt.
  *
+ * @param {Connection} conn
  * @param {Map<string, {taskId: number, parentUid: string|null, childUids: string[]}>} seen
  * @returns {Set<number>}
  */
-function applyTaskRelations(seen) {
+function applyTaskRelations(conn, seen) {
   const idByUid = new Map([...seen].map(([uid, entry]) => [uid, entry.taskId]));
 
   // Beide Richtungen auf dieselbe Aussage bringen: Kind -> Elternteil.
@@ -616,7 +624,7 @@ function applyTaskRelations(seen) {
     return current && current !== uid ? current : null;
   };
 
-  const update = db.get().prepare('UPDATE tasks SET parent_task_id = ? WHERE id = ? AND parent_task_id IS NOT ?');
+  const update = conn.prepare('UPDATE tasks SET parent_task_id = ? WHERE id = ? AND parent_task_id IS NOT ?');
   const changed = new Set();
   for (const [uid, entry] of seen) {
     // Eine Aufgabe eines anderen Kontos (#1906) ist hier nur Elternteil.
@@ -630,14 +638,15 @@ function applyTaskRelations(seen) {
   return changed;
 }
 
-function upsertShoppingItem(sel, todo, accountId, objectUrl = null) {
-  const listId    = ensureShoppingList(sel);
+/** @param {Connection} conn */
+function upsertShoppingItem(conn, sel, todo, accountId, objectUrl = null) {
+  const listId    = ensureShoppingList(conn, sel);
   const isChecked = todo.completed ? 1 : 0;
 
   // Über alle Konten (#1906): die Liste des Kontos, das den Artikel zuerst
   // geliefert hat, gilt - auch wenn ein zweites dieselbe Server-Liste einer
   // anderen lokalen Liste zuordnet.
-  const { row: existing, foreign } = rowForTodoUid(db.get(), 'shopping_items', 'outbound_move', todo.uid, accountId);
+  const { row: existing, foreign } = rowForTodoUid(conn, 'shopping_items', 'outbound_move', todo.uid, accountId);
   if (foreign) return;
 
   // DER ARTIKEL IST HIER UMGEZOGEN, SEIN OBJEKT NOCH NICHT (#1700). Der Abruf
@@ -648,7 +657,7 @@ function upsertShoppingItem(sel, todo, accountId, objectUrl = null) {
   // nachgetragen, ohne sie ist das Original nicht lesbar.
   if (existing?.outbound_move) {
     if (objectUrl) {
-      db.get().prepare(
+      conn.prepare(
         'UPDATE shopping_items SET external_object_url = COALESCE(external_object_url, ?) WHERE id = ?'
       ).run(objectUrl, existing.id);
     }
@@ -657,7 +666,7 @@ function upsertShoppingItem(sel, todo, accountId, objectUrl = null) {
 
   let itemId;
   if (existing) {
-    db.get().prepare(`
+    conn.prepare(`
       UPDATE shopping_items
       SET name = ?, is_checked = ?, list_id = ?, external_object_url = COALESCE(?, external_object_url)
       WHERE id = ?
@@ -666,7 +675,7 @@ function upsertShoppingItem(sel, todo, accountId, objectUrl = null) {
   } else {
     // category bleibt beim Spalten-Default - die Kategorie ist hier der Gang im
     // Laden, eine verwaltete Liste. CATEGORIES landet in den Tags.
-    const row = db.get().prepare(`
+    const row = conn.prepare(`
       INSERT INTO shopping_items
         (list_id, name, is_checked, external_uid, external_source, external_account_id, external_object_url)
       VALUES (?, ?, ?, ?, 'caldav', ?, ?)
@@ -678,7 +687,7 @@ function upsertShoppingItem(sel, todo, accountId, objectUrl = null) {
   // straße: der Einkauf zeigt die Etiketten der Quellliste, verwaltet sie aber
   // nicht. Entsprechend nimmt icsFieldsForShoppingItem CATEGORIES nicht auf -
   // ein Push darf die Werte des Servers nicht anfassen.
-  setItemTags(db.get(), itemId, todo.tags);
+  setItemTags(conn, itemId, todo.tags);
 }
 
 // Nur diese Tabellen dürfen geprunt werden. `table` wird interpoliert (SQLite
@@ -834,7 +843,7 @@ function todoBackToLocal(database, table, row, accountId) {
  * Schlüssel: Aufgaben und Einkauf führen ihre Buchhaltung in eigenen Tabellen.
  */
 async function sync(opts = {}) {
-  return runSerialized('caldav-todo', 'sync', () => runSync(opts));
+  return runSerializedDb('caldav-todo', 'sync', (conn) => runSync(conn, opts));
 }
 
 // Konto → Zahl der wartenden Aufträge, die zuletzt gemeldet wurde: im
@@ -886,8 +895,13 @@ function reportWaitingDeletions(account) {
  * @property {any} completionTransitions  Map je Aufgabe (#1836)
  */
 
-async function runSync({ createClient: makeClient } = {}) {
-  const accounts = getAllAccounts();
+/**
+ * Die Verbindung liest runSerializedDb einmal je Durchgang (Strang 4S): der
+ * Lauf ist ein Job, der Restore wartet ihn ab.
+ * @param {Connection} conn
+ */
+async function runSync(conn, { createClient: makeClient } = {}) {
+  const accounts = getAllAccounts(conn);
   if (accounts.length === 0) {
     return { success: true, syncedAccounts: 0, syncedItems: 0 };
   }
@@ -896,7 +910,7 @@ async function runSync({ createClient: makeClient } = {}) {
   const clientFactory = makeClient || createClient;
   // Die Quelle einer Mitnahme (#1700) kann ein anderes Konto sein.
   const clientFor = async (id) => {
-    const other = getAccountById(id);
+    const other = getAccountById(conn, id);
     return other ? todoOutbound.createTodoClient(other, clientFactory) : null;
   };
 
@@ -911,7 +925,7 @@ async function runSync({ createClient: makeClient } = {}) {
 
   for (const account of accounts) {
     try {
-      const enabledLists = db.get().prepare(`
+      const enabledLists = conn.prepare(`
         SELECT * FROM caldav_reminder_selection WHERE account_id = ? AND enabled = 1
       `).all(account.id);
 
@@ -925,7 +939,7 @@ async function runSync({ createClient: makeClient } = {}) {
         || todoOutbound.movesFromAccount(account.id) > 0;
       if (enabledLists.length === 0 && !waitsForSelection) continue;
 
-      if (await syncReminderAccount(account, enabledLists, run)) successfulAccounts++;
+      if (await syncReminderAccount(conn, account, enabledLists, run)) successfulAccounts++;
     } catch (err) {
       log.error(`Reminders sync failed for account ${account.id}:`, err.message);
     }
@@ -946,12 +960,13 @@ async function runSync({ createClient: makeClient } = {}) {
  * und Mitnahmen. `false`, wenn der Lauf das Konto auslässt; es zählt dann
  * nicht als synchronisiert.
  *
+ * @param {Connection} conn
  * @param {ReminderAccountRow} account
  * @param {any} enabledLists  Zeilen aus caldav_reminder_selection
  * @param {ReminderRun} run
  * @returns {Promise<boolean>}
  */
-async function syncReminderAccount(account, enabledLists, run) {
+async function syncReminderAccount(conn, account, enabledLists, run) {
   const { clientFactory, clientFor } = run;
   // Gezielte Anfragen nur an den Server dieses Kontos (`createTodoClient`).
   const client     = await todoOutbound.createTodoClient(account, clientFactory);
@@ -973,9 +988,9 @@ async function syncReminderAccount(account, enabledLists, run) {
     );
     return false;
   }
-  reconcileListedCollections(account, serverCals);
+  reconcileListedCollections(conn, account, serverCals);
 
-  const owner       = db.get().prepare('SELECT id FROM users ORDER BY id ASC LIMIT 1').get();
+  const owner       = conn.prepare('SELECT id FROM users ORDER BY id ASC LIMIT 1').get();
   const createdBy   = owner ? owner.id : 1;
 
   // Ein Umzug, dessen Zielliste gar keinen Platz auf einem Server mehr hat
@@ -1008,7 +1023,7 @@ async function syncReminderAccount(account, enabledLists, run) {
     const serverCal = serverCals.find(c => c.url === sel.list_url);
     if (!serverCal) {
       log.warn(`Reminder list ${sel.list_url} not found on server, disabling.`);
-      db.get().prepare('UPDATE caldav_reminder_selection SET enabled = 0 WHERE id = ?').run(sel.id);
+      conn.prepare('UPDATE caldav_reminder_selection SET enabled = 0 WHERE id = ?').run(sel.id);
       acc.incompleteModules.add(module);
       continue;
     }
@@ -1034,13 +1049,13 @@ async function syncReminderAccount(account, enabledLists, run) {
 
     for (const obj of objects) {
       const todos = parseVTODO(obj.data || '');
-      for (const todo of todos) applyInboundTodo(run, acc, sel, module, pending, obj, todo);
+      for (const todo of todos) applyInboundTodo(conn, run, acc, sel, module, pending, obj, todo);
     }
   }
 
-  settleTaskHierarchy(acc);
+  settleTaskHierarchy(conn, acc);
 
-  pruneVanished(acc, enabledLists);
+  pruneVanished(conn, acc, enabledLists);
 
   // Rückrichtung (#617). Nach dem Inbound, weil der Weg zum Objekt für
   // Bestandseinträge erst aus dessen Abruf bekannt wird; der Inbound
@@ -1129,7 +1144,7 @@ async function syncReminderAccount(account, enabledLists, run) {
   // nach dem Prune: die Zeile zeigt danach auf ein Objekt, das dieser Lauf
   // in der neuen Liste noch nicht gelesen hat.
   try {
-    const targets = db.get().prepare(`
+    const targets = conn.prepare(`
       SELECT list_url, target_list_id FROM caldav_reminder_selection
        WHERE account_id = ? AND enabled = 1 AND target_module = 'shopping' AND target_list_id IS NOT NULL
     `).all(account.id);
@@ -1149,7 +1164,7 @@ async function syncReminderAccount(account, enabledLists, run) {
     log.error(`Carrying moved shopping items failed for account ${account.id}:`, err.message);
   }
 
-  db.get().prepare('UPDATE caldav_accounts SET last_sync = ? WHERE id = ?')
+  conn.prepare('UPDATE caldav_accounts SET last_sync = ? WHERE id = ?')
     .run(new Date().toISOString(), account.id);
   return true;
 }
@@ -1178,12 +1193,13 @@ function settleAccountWithoutLists(account, serverCals) {
  * Was die Auflistung eines Kontos mit eingeschalteten Listen sofort klärt:
  * Schreibrechte, und Aufträge für Listen, die der Server nicht mehr nennt.
  *
+ * @param {Connection} conn
  * @param {ReminderAccountRow} account
  * @param {ServerList[]} serverCals
  */
-function reconcileListedCollections(account, serverCals) {
+function reconcileListedCollections(conn, account, serverCals) {
   // Schreibrechte je Liste für die Zielauswahl der Formulare (#1840).
-  rememberListWritability(account.id, serverCals);
+  rememberListWritability(conn, account.id, serverCals);
   // Löschaufträge für Listen, die der Server nicht mehr nennt, haben ihr
   // Ziel erreicht (#1884). Vor dem Lesen der Aufträge für den Abruf unten.
   todoOutbound.dropDeletionsOfMissingLists(account.id, serverCals.map((c) => c.url));
@@ -1199,6 +1215,7 @@ function reconcileListedCollections(account, serverCals) {
  * übernehmen, aktualisieren oder anlegen. Synchron, kein await zwischen
  * Lesen und Schreiben.
  *
+ * @param {Connection} conn
  * @param {ReminderRun} run
  * @param {ReminderAccountState} acc
  * @param {ReminderSelection} sel
@@ -1207,7 +1224,7 @@ function reconcileListedCollections(account, serverCals) {
  * @param {ListObject} obj
  * @param {ParsedTodo} todo
  */
-function applyInboundTodo(run, acc, sel, module, pending, obj, todo) {
+function applyInboundTodo(conn, run, acc, sel, module, pending, obj, todo) {
   const { listAssignees, tally } = run;
   const { account, createdBy, seenByModule, objectsByModule, taskRelations, completionTransitions } = acc;
   try {
@@ -1277,10 +1294,10 @@ function applyInboundTodo(run, acc, sel, module, pending, obj, todo) {
     }
 
     if (module === 'shopping') {
-      upsertShoppingItem(sel, todo, account.id, obj.url || null);
+      upsertShoppingItem(conn, sel, todo, account.id, obj.url || null);
     } else {
-      if (!listAssignees.has(sel.id)) listAssignees.set(sel.id, readDefaultAssignees(db.get(), 'reminderList', sel.id));
-      const taskId = upsertTask(todo, account.id, createdBy, obj.url || null, {
+      if (!listAssignees.has(sel.id)) listAssignees.set(sel.id, readDefaultAssignees(conn, 'reminderList', sel.id));
+      const taskId = upsertTask(conn, todo, account.id, createdBy, obj.url || null, {
         completions: completionTransitions,
         defaultAssignees: listAssignees.get(sel.id),
       });
@@ -1289,7 +1306,7 @@ function applyInboundTodo(run, acc, sel, module, pending, obj, todo) {
       // Kinder bleibt sie auffindbar (Review), geändert wird sie
       // hier nicht (`foreign`).
       if (taskId == null) {
-        const owned = db.get().prepare(
+        const owned = conn.prepare(
           "SELECT id FROM tasks WHERE external_uid = ? AND external_source = 'caldav' ORDER BY id LIMIT 1"
         ).get(todo.uid);
         if (owned) taskRelations.set(todo.uid, { taskId: owned.id, parentUid: null, childUids: todo.childUids || [], foreign: true });
@@ -1311,26 +1328,27 @@ function applyInboundTodo(run, acc, sel, module, pending, obj, todo) {
 /**
  * Unteraufgaben und Erledigungen eines Kontos, nach allen seinen Listen.
  *
+ * @param {Connection} conn
  * @param {ReminderAccountState} acc
  */
-function settleTaskHierarchy({ account, taskRelations, completionTransitions }) {
+function settleTaskHierarchy(conn, { account, taskRelations, completionTransitions }) {
   // Unteraufgaben verdrahten, sobald alle Listen des Kontos gelesen sind
   // (#671) - vorher ist die UID des Elternteils womöglich noch keine ID.
   // Hierarchie und Erledigungen in EINER Transaktion (#2078): stürbe der
   // Lauf dazwischen, sähe der nächste den neuen Elternteil als
   // unverändert, und der Eintrag bliebe für immer falsch. Jede Hälfte
   // ist ein eigener Savepoint, ein Fehler in einer lässt die andere stehen.
-  withTx(db.get(), () => {
+  withTx(conn, () => {
     let reparented = new Set();
     if (taskRelations.size > 0) {
       try {
-        reparented = withTx(db.get(), () => applyTaskRelations(taskRelations));
+        reparented = withTx(conn, () => applyTaskRelations(conn, taskRelations));
       } catch (err) {
         log.error(`Failed to apply VTODO relations for account ${account.id}:`, err.message);
       }
     }
     try {
-      applySyncedCompletions(db.get(), completionTransitions, reparented);
+      applySyncedCompletions(conn, completionTransitions, reparented);
     } catch (err) {
       log.error(`Failed to record synced task completions for account ${account.id}:`, err.message);
     }
@@ -1352,10 +1370,11 @@ function listUrlsOf(enabledLists, module) {
 /**
  * Prune eines Kontos: was der Server nicht mehr liefert, fällt lokal weg.
  *
+ * @param {Connection} conn
  * @param {ReminderAccountState} acc
  * @param {any} enabledLists  Zeilen aus caldav_reminder_selection
  */
-function pruneVanished({ account, seenByModule, incompleteModules }, enabledLists) {
+function pruneVanished(conn, { account, seenByModule, incompleteModules }, enabledLists) {
   // Prune locally-stored caldav items that vanished remotely.
   // Module mit einer nicht abgerufenen Liste werden übersprungen (#508).
   const hasTasks    = enabledLists.some(s => s.target_module === 'tasks');
@@ -1364,16 +1383,16 @@ function pruneVanished({ account, seenByModule, incompleteModules }, enabledList
   if (hasTasks) {
     if (incompleteModules.has('tasks')) {
       log.warn(`Account ${account.id}: a reminder list could not be fetched, skipping task deletion.`);
-      markSeen(db.get(), 'tasks', account.id, seenByModule.tasks);
+      markSeen(conn, 'tasks', account.id, seenByModule.tasks);
     } else {
-      pruneRemoved(db.get(), 'tasks', account.id, seenByModule.tasks, [], listUrlsOf(enabledLists, 'tasks'));
+      pruneRemoved(conn, 'tasks', account.id, seenByModule.tasks, [], listUrlsOf(enabledLists, 'tasks'));
     }
   }
 
   if (hasShopping) {
     if (incompleteModules.has('shopping')) {
       log.warn(`Account ${account.id}: a reminder list could not be fetched, skipping shopping deletion.`);
-      markSeen(db.get(), 'shopping_items', account.id, seenByModule.shopping);
+      markSeen(conn, 'shopping_items', account.id, seenByModule.shopping);
     } else {
       // Ein wartender Umzug, dessen Objekt in einer nicht abgerufenen
       // Liste liegt (#1700), ist nicht "auf dem Server gelöscht".
@@ -1395,16 +1414,17 @@ function pruneVanished({ account, seenByModule, incompleteModules }, enabledList
         )
         : [];
       // `shielded` hält, ohne als gesehen zu gelten (#1839).
-      pruneRemoved(db.get(), 'shopping_items', account.id, seenByModule.shopping, shielded, listUrlsOf(enabledLists, 'shopping'));
+      pruneRemoved(conn, 'shopping_items', account.id, seenByModule.shopping, shielded, listUrlsOf(enabledLists, 'shopping'));
     }
   }
 }
 
-function getStatus() {
-  const accounts = getAllAccounts();
+/** @param {Connection} conn */
+function getStatus(conn) {
+  const accounts = getAllAccounts(conn);
 
   const accountStatus = accounts.map(acc => {
-    const enabledLists = db.get().prepare(
+    const enabledLists = conn.prepare(
       'SELECT COUNT(*) AS c FROM caldav_reminder_selection WHERE account_id = ? AND enabled = 1'
     ).get(acc.id).c;
     return {
@@ -1415,7 +1435,7 @@ function getStatus() {
     };
   });
 
-  const totalEnabledLists = db.get().prepare(
+  const totalEnabledLists = conn.prepare(
     'SELECT COUNT(*) AS c FROM caldav_reminder_selection WHERE enabled = 1'
   ).get().c;
 

@@ -240,7 +240,7 @@ router.get('/caldav/accounts/:id/reminder-lists', requireAdmin, refuseWhileResto
     const refresh = req.query.refresh === 'true';
     if (refuseUnknownAccount(res, accountId)) return;
 
-    const lists = await caldavReminders.getReminderLists(accountId, {
+    const lists = await caldavReminders.getReminderLists(db.get(), accountId, {
       refresh, assertStillAllowed: () => assertGatesNow(db.get(), req, { admin: true }),
     });
     res.json({ data: lists });
@@ -278,7 +278,7 @@ router.patch('/caldav/accounts/:id/reminder-lists', requireAdmin, validateReques
     }
     if (refuseUnknownAccount(res, accountId)) return;
 
-    const result = caldavReminders.updateReminderSelection(accountId, listUrl, { enabled, targetModule, defaultAssigneeUserIds });
+    const result = caldavReminders.updateReminderSelection(db.get(), accountId, listUrl, { enabled, targetModule, defaultAssigneeUserIds });
     res.json({ data: result });
   } catch (err) {
     if (err instanceof caldavReminders.ReminderListAssigneeError) {
@@ -296,7 +296,7 @@ router.post('/caldav/reminders/sync', requireAdmin, validateRequest(), async (re
 });
 
 router.get('/caldav/reminders/status', validateRequest(), (req, res) => {
-  const status = caldavReminders.getStatus();
+  const status = caldavReminders.getStatus(db.get());
   res.json({ data: status });
 });
 
