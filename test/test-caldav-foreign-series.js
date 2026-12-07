@@ -605,7 +605,7 @@ test('Der Push ueberspringt eine Vormerkung, deren Zeile den Master inzwischen a
       return {};
     },
   };
-  await todoOutbound.processPendingUpdates(client, accountId, 'tasks', index);
+  await todoOutbound.processPendingUpdates(db, client, accountId, 'tasks', index);
   const toMaster = updated.filter((obj) => obj.url.endsWith(FILE));
   assert.ok(toMaster.every((obj) => !todoLines(obj.data, 'STATUS').includes('STATUS:COMPLETED')),
     'COMPLETED ging auf den fremden Master');

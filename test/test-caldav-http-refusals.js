@@ -1931,7 +1931,7 @@ const leftoverEvent = (cal, rowId = 9001, opts = {}) => {
   return leftoverUpload({ kind: 'event', uid, rowId, collectionUrl: cal.url, data: vevent(uid, 'Rest'), ...opts });
 };
 const leftoverTask = (listUrl, rowId = 9002) => {
-  const uid = todoOutbound.todoUidFor('tasks', rowId);
+  const uid = todoOutbound.todoUidFor(db, 'tasks', rowId);
   return leftoverUpload({ kind: 'task', uid, rowId, collectionUrl: listUrl, data: vtodo(uid, 'Rest') });
 };
 const uploadNotes = () => db.prepare('SELECT * FROM caldav_upload_attempts').all();
@@ -2099,7 +2099,7 @@ const seenOf = (table, id) => db.prepare(`SELECT seen_on_server FROM ${table} WH
 /** Eine Aufgabe, die die alte Buchung zum Spiegel gestempelt hat: kein Objekt oben. */
 function phantomTask(listUrl, title = 'Phantom') {
   const id = localTask(listUrl, title);
-  const uid = todoOutbound.todoUidFor('tasks', id);
+  const uid = todoOutbound.todoUidFor(db, 'tasks', id);
   db.prepare(`
     UPDATE tasks SET external_source = 'caldav', external_uid = ?, external_account_id = ?, external_object_url = ?,
                      target_caldav_account_id = NULL, target_caldav_list_url = NULL
@@ -2157,7 +2157,7 @@ test('Gesehen: ein nie gesehener, hier angelegter Einkaufsartikel ohne Objekt ge
   reset();
   const { url, listId } = shoppingList();
   const id = Number(db.prepare('INSERT INTO shopping_items (list_id, name) VALUES (?, ?)').run(listId, 'Phantom').lastInsertRowid);
-  const uid = todoOutbound.todoUidFor('shopping', id);
+  const uid = todoOutbound.todoUidFor(db, 'shopping', id);
   db.prepare(`
     UPDATE shopping_items SET external_source = 'caldav', external_uid = ?, external_account_id = ?, external_object_url = ?
      WHERE id = ?
