@@ -291,59 +291,6 @@ test('cycleReminderBody() erkennt eine Partner-Periodenerinnerung ueber cycle_an
 // app-weit; diese Guards halten, was er nicht sieht - die Verdrahtung.
 // --------------------------------------------------------
 
-test('Kanon: der Kontext-FAB dockt am Desktop an - Aktions-Slot im Kopf, Nomen je Tab, Nomen bleibt beim Ausblenden', () => {
-  // Ohne `.page-toolbar__actions` im Kopf dockt der Router (dockFabIntoToolbar)
-  // stumm nicht an, und das Nomen waere nur ein Attribut, das niemand zeigt.
-  const render = HEALTH_JS.match(/export async function render\(container[\s\S]*?\n}\n/)?.[0];
-  assert.ok(render, 'render() nicht gefunden');
-  // Seit R16 traegt der Slot einen eigenen Traeger fuer das Werkzeug des Kopfs
-  // (CSV-Export); der Router dockt die Pille daneben in denselben Slot.
-  assert.match(render, /<header class="page-toolbar page-toolbar--title-tools health-toolbar">[\s\S]*?<div class="page-toolbar__actions"><span class="health-toolbar__tools" id="health-tools">[^\n]*<\/span><\/div>[\s\S]*?<\/header>/,
-    'der Gesundheitskopf braucht den Aktions-Slot, in den der Router die Kopf-Pille legt');
-  assert.match(render, /createPageFab\(\{[^}]*dockLabel: t\('newLabel\.\w+'\)/, 'createPageFab ohne Nomen dockt nie an');
-
-  const update = functionSource('updateHealthFab');
-  assert.ok(update, 'updateHealthFab() nicht gefunden');
-  // Seit R24 (E9) traegt jede Ansicht ihren Aufruf, auch Uebersicht und
-  // Zyklus - einige davon mehrzeilig.
-  const actions = update.match(/setPageFabAction\(_fab, \{[\s\S]*?\}\);/g) ?? [];
-  assert.ok(actions.length >= 10, `erwartet: ein Aufruf je Ansicht (9) plus der Ausblend-Zweig, gefunden ${actions.length}`);
-  for (const call of actions) {
-    // Auch der Ausblend-Zweig: der Router dockt nur beim Seitenaufbau an und
-    // nur mit `data-dock-label` - wer auf der Uebersicht einsteigt und das
-    // Nomen hier loeschte, behielte den schwebenden Knopf fuer den ganzen Besuch.
-    assert.match(call, /dockLabel:/, `ohne Nomen: ${call}`);
-  }
-});
-
-test('Kanon: Dialogknoepfe stehen im Fuss (.modal-panel__footer), und der Absende-Handler sucht seinen Knopf am Panel', () => {
-  assert.doesNotMatch(HEALTH_JS, /class="modal-actions"/, 'Knopfzeile im Dialogkoerper statt im Fuss');
-  // mountFooter() (modal.js) hebt den Fuss aus dem <form> ans Panel. Ein
-  // `form.querySelector('[type="submit"]')` findet ihn danach nicht mehr und
-  // liefert null - im Messwert-Dialog warf `submitBtn.disabled` dann beim
-  // ersten Absenden einen TypeError.
-  assert.doesNotMatch(HEALTH_JS, /form\.querySelector\(\s*['"]\[type="submit"\]/,
-    'der Absende-Knopf liegt nach dem Heben nicht mehr im <form> - am Panel suchen');
-  assert.doesNotMatch(HEALTH_JS, /class="btn btn--ghost"[^>]*>\$\{esc\(t\('common\.cancel'\)\)\}/, 'Abbrechen ist btn--secondary, nie ghost');
-  assert.doesNotMatch(HEALTH_JS, /btn--danger btn--ghost/, 'Loeschen im Dialog ist btn--danger-outline mit Icon und Text');
-});
-
-test('Beifang: Karten der Uebersicht auf der Radius-Skala, Disclaimer im Lesemass', async () => {
-  const { eachRule } = await import('./css-rules.js');
-  const css = read('public/styles/health.css');
-  for (const { selector, body } of eachRule(css)) {
-    // calc(--radius-* + Npx) erfindet eine Stufe (14px), die die Skala nicht kennt.
-    // Erlaubt bleibt die Konzentrik-Formel mit MINUS (tokens.css).
-    assert.doesNotMatch(body, /border-radius:\s*calc\(var\(--radius-[a-z0-9]+\)\s*\+/, `${selector}: Radius ausserhalb der Skala`);
-  }
-  const disclaimer = [...eachRule(css)].find((r) => r.selector.trim() === '.health-disclaimer' && !r.at.length);
-  assert.ok(disclaimer, '.health-disclaimer nicht gefunden');
-  const measure = disclaimer.body.match(/max-inline-size:\s*(\d+)ch/);
-  assert.ok(measure, 'der Disclaimer lief am Desktop ueber die volle Breite (~198 Zeichen je Zeile)');
-  const ch = Number(measure[1]);
-  assert.ok(ch >= 45 && ch <= 75, `Lesemass ${ch}ch ausserhalb 45-75ch`);
-});
-
 // --------------------------------------------------------
 // R14 P3/P6: Personenwahl in den Kopf, Heute vor die Bereichsliste
 // --------------------------------------------------------
@@ -420,23 +367,6 @@ test('R14 P3/P6: der Umzug haengt verdrahtete Knoten um und bringt sie zurueck o
   assert.equal(root.children.filter((c) => c.cls === 'health-person-switcher').length, 0);
 });
 
-test('R14 P3/P6: Kopf, Streifen und Detailkopf stehen im Markup, die Karten sind benannt', async () => {
-  assert.match(HEALTH_JS, /class="health-toolbar__person" data-health-person-slot/, 'Slot in der Zeile „‹ Gesundheit"');
-  // Seit R18 folgt dem Umzugsziel sein Skelett (Geschwister, nicht Kind - siehe den R18-Test unten).
-  assert.match(HEALTH_JS, /class="health-priority" data-health-priority><\/div>\s*\$\{prioritySkeletonMarkup\(\)\}\s*<\/section>\s*\$\{areasNavMarkup\(\)\}/, 'Streifen VOR der Bereichsliste');
-  assert.match(HEALTH_JS, /overviewCard\('calendar-check', 'health\.overview\.dueToday\.title', overviewDueMarkup\(\), 'due'\)/);
-  // R24 (E9): „Schnell erfassen" ist weg - der FAB traegt das Erfassen-Menue.
-  assert.doesNotMatch(HEALTH_JS, /quickCaptureMarkup|health-overview__card--quick|'quick'\)/, 'keine zweite Erfassen-Karte');
-  assert.match(HEALTH_JS, /overviewCard\('pill', 'health\.meds\.prn\.title', prnListMarkup\('overview'\), 'prn'\)/, 'Bei Bedarf ist benannt und zieht mit');
-  assert.match(HEALTH_JS, /class="split-view__detail-head health-detail-head"/, 'Detailkopf wie die anderen Split-Views (A8 P2-2)');
-  const { eachRule } = await import('./css-rules.js');
-  const css = read('public/styles/health.css');
-  const rules = [...eachRule(css)];
-  assert.ok(rules.some((r) => /\.health-page\[data-health-pushed\] \.health-priority-region/.test(r.selector) && /display:\s*none/.test(r.body)),
-    'in einem Bereich gibt es den Streifen nicht');
-  assert.ok(rules.some((r) => /\.health-priority-region:not\(\[data-health-priority-pending\]\):not\(:has\(> \.health-priority > \*\)\)/.test(r.selector) && /display:\s*none/.test(r.body)), 'leer kostet er nichts');
-});
-
 // Sonde 10 (document-guards) nach R14 P3: mobil stand „Heute faellig" (h3) als
 // erste Ueberschrift nach dem Seitentitel (h1) - ein Sprung h1 -> h3 fuer jeden
 // Screenreader, der die Seite nach Ueberschriften abgeht. Die Karten tragen im
@@ -445,28 +375,6 @@ test('R14 P3/P6: Kopf, Streifen und Detailkopf stehen im Markup, die Karten sind
 // letzte Ueberschrift VOR dem Umzugsziel liegt hoechstens eine Ebene ueber der
 // Kartenueberschrift, und sie steht AUSSERHALB des Ziels (applyHoistPlan raeumt
 // dort alles weg, was es nicht selbst umgehaengt hat).
-test('R14 P3: vor den hochgezogenen Karten steht eine Ueberschrift eine Ebene darueber', async () => {
-  const shellStart = HEALTH_JS.indexOf('<div class="health-page app-page');
-  assert.ok(shellStart >= 0, 'Seitenrahmen nicht gefunden');
-  const slotAt = HEALTH_JS.indexOf('data-health-priority>', shellStart);
-  assert.ok(slotAt > shellStart, 'Umzugsziel data-health-priority nicht im Seitenrahmen');
-  const before = [...HEALTH_JS.slice(shellStart, slotAt).matchAll(/<h([1-6])\b/g)].map((m) => Number(m[1]));
-  assert.ok(before.length, 'keine Ueberschrift vor dem Streifen');
-  const lead = before.at(-1);
-  const cardStart = HEALTH_JS.indexOf('function overviewCard(');
-  const card = HEALTH_JS.slice(cardStart, HEALTH_JS.indexOf('\n}\n', cardStart)).match(/<h([1-6]) class="health-overview__card-title/);
-  assert.ok(card, 'Kartenueberschrift in overviewCard nicht gefunden');
-  assert.ok(Number(card[1]) <= lead + 1,
-    `hochgezogene Karte h${card[1]} folgt auf h${lead} - Ueberschriftensprung (Sonde 10, mobile/health)`);
-  // Die Ueberschrift des Streifens gibt es nur, wenn er etwas traegt: leer
-  // (Desktop, Tablet) oder in einem Bereich faellt die ganze Region weg.
-  const { eachRule } = await import('./css-rules.js');
-  const rules = [...eachRule(read('public/styles/health.css'))];
-  const hides = (re) => rules.some((r) => re.test(r.selector) && /display:\s*none/.test(r.body));
-  assert.ok(hides(/\.health-priority-region:not\(\[data-health-priority-pending\]\):not\(:has\(> \.health-priority > \*\)\)/), 'leere Region mit Ueberschrift bliebe stehen');
-  assert.ok(hides(/\.health-page\[data-health-pushed\] \.health-priority-region/), 'in einem Bereich bliebe die Region stehen');
-});
-
 // R14 P4 (A6 P2-7): „Noch keine Eintraege." zentriert oben, ohne Weg - in der
 // 676px-Detailspalte 21 % genutzt. Jetzt der geteilte Leerzustand mit Titel,
 // Satz und dem Anlege-Weg (nur mit Schreibrecht).
@@ -542,32 +450,10 @@ test('R22 D12: ein Leerzustand je Ebene - der leere Bereich mit Aktion, die leer
 // R14 P8 (A6 P2-6): Zyklus-Verlauf und Trainings-Liste lagen nackt auf der
 // Buehne, waehrend „Letzte Messungen" und Labor in Karten stehen. Jede
 // Verlaufsliste traegt jetzt die Flaeche eines Zeilentraegers.
-test('R14 P8: Verlaufslisten der Gesundheit stehen auf einem Traeger', async () => {
-  const { eachRule } = await import('./css-rules.js');
-  const rules = [...eachRule(read('public/styles/health.css'))].filter((r) => !r.at.length);
-  for (const list of ['.cycle-history__list', '.health-activity-list']) {
-    const own = rules.filter((r) => r.selector.split(',').map((x) => x.trim()).includes(list));
-    assert.ok(own.some((r) => /background(?:-color)?:\s*var\(--color-surface\)/.test(r.body)), `${list}: keine Flaeche`);
-    assert.ok(own.some((r) => /border-radius:\s*var\(--radius-lg\)/.test(r.body)), `${list}: kein Kartenradius`);
-  }
-});
-
 // R14 P11 (A6 P2-9) / R16 (Bewegung): der Bereichswechsel schaltete `hidden`
 // um - schmal blendete er seit R14, am Desktop schnitt die Detailspalte hart.
 // Jetzt blendet der neue Bereich in JEDER Breite, ueber den geteilten Helfer
 // (Regeln und reduzierte Bewegung: test:motion).
-test('R16: der Bereichswechsel blendet in jeder Breite ueber swapContent', async () => {
-  const start = HEALTH_JS.indexOf('function activateArea(');
-  const body = HEALTH_JS.slice(start, HEALTH_JS.indexOf('\n}\n', start));
-  // R18: schmal traegt der Wechsel Uebersicht <-> Bereich zusaetzlich eine Richtung (test:motion, Drill-down).
-  assert.match(body, /if \(previous && previous !== id\) markAreaEntering\(route, drill\);/, 'nicht mehr nur schmal');
-  const fn = HEALTH_JS.slice(HEALTH_JS.indexOf('function markAreaEntering('), HEALTH_JS.indexOf('function markAreaEntering(') + 400);
-  assert.match(fn, /function markAreaEntering\(route, direction = 0\)/, 'ohne Angabe: Blende ohne Versatz');
-  assert.match(fn, /swapContent\(panel, null, \{ direction \}\)/, 'ueber den geteilten Helfer am Panel');
-  const { eachRule } = await import('./css-rules.js');
-  assert.ok(![...eachRule(read('public/styles/health.css'))].some((r) => /health-panel--entering/.test(r.selector)), 'die eigene Klasse ist weg');
-});
-
 // R14 P6 (A8 P2-2, A6 §5): die angedockte Pille hiess in Vorsorge und
 // Naehrwerte „Eintrag", in Aktivitaet „Einheit" - kein Nomen des Objekts
 // (Kanon DESIGN.md: die Pille nennt, was entsteht). Jeder Bereich traegt sein
@@ -627,102 +513,12 @@ test('R14 P6: die Kopf-Pille nennt je Bereich ihr Objekt', () => {
  *
  * Der Browser misst das Ergebnis; hier steht, was es traegt - und die drei
  * Stellen, an denen es wieder kippen kann. */
-test('R18: die Heute-Region steht auf dem Telefon vom ersten Bild an - mit Skelett, sonst nie leer', async () => {
-  const { eachRule } = await import('./css-rules.js');
-  const rules = [...eachRule(read('public/styles/health.css'))];
-  const body = (sel) => rules.filter((r) => r.selector.trim() === sel).map((r) => r.body).join(';');
-
-  // 1. Solange Inhalt erwartet wird, faellt die Region NICHT weg - und nur dann.
-  const hide = rules.filter((r) => /\.health-priority-region\b[^,]*:has\(/.test(r.selector) && /display:\s*none/.test(r.body));
-  assert.equal(hide.length, 1, 'genau eine Leer-Regel');
-  assert.match(hide[0].selector, /:not\(\[data-health-priority-pending\]\)/,
-    'ohne die Ausnahme ist die Region bis zum Eintreffen der Daten weg und springt dann ins Bild');
-
-  // 2. Das Skelett ist GESCHWISTER des Umzugsziels: applyHoistPlan raeumt im
-  //    Ziel alles weg, was es nicht selbst umgehaengt hat - als Kind waere es
-  //    beim ersten Abgleich fort, vor den Daten.
-  const fn = HEALTH_JS.slice(HEALTH_JS.indexOf('function prioritySkeletonMarkup()'), HEALTH_JS.indexOf('function syncPriorityRegion()'));
-  assert.match(fn, /class="health-priority-skeleton" data-health-priority-skeleton aria-hidden="true"/);
-  assert.match(fn, /health-priority-skeleton__card--due/, 'die Form dessen, was kommt: Heute faellig');
-  assert.doesNotMatch(fn, /--quick/, 'R24 E9: keine Schnell-erfassen-Karte mehr');
-  assert.doesNotMatch(fn, /health-priority-skeleton__pill/, 'die Pille steht seit R23 im Kopf, nicht im Streifen');
-  assert.match(body('.health-priority-skeleton'), /display:\s*none/, 'ohne die Marke steht kein Skelett');
-  const show = rules.find((r) => /\[data-health-priority-pending\]\s*>\s*\.health-priority:empty\s*~\s*\.health-priority-skeleton/.test(r.selector));
-  assert.ok(show && /display:\s*flex/.test(show.body), 'es steht nur, solange die Region wartet UND ihr Ziel leer ist');
-  // Zielgeometrie: dieselben Abstaende wie der Streifen, den es vertritt.
-  for (const prop of ['gap', 'padding-inline']) {
-    const want = body('.health-priority').match(new RegExp(`${prop}:\\s*([^;]+)`))?.[1].trim();
-    assert.ok(want, `Reichweite: .health-priority setzt ${prop}`);
-    assert.equal(body('.health-priority-skeleton').match(new RegExp(`${prop}:\\s*([^;]+)`))?.[1].trim(), want, `das Skelett traegt ${prop} des Streifens`);
-  }
-
-  // 3. Die Marke gilt nur auf dem Telefon in der Uebersicht und faellt, sobald
-  //    Inhalt da ist - oder keiner mehr kommt (Ladefehler).
-  assert.match(HEALTH_JS, /_priorityPending = activeRoute === '\/health' && isPhone\(\);/, 'gesetzt beim Seitenaufbau, nur Telefon + Uebersicht');
-  assert.match(HEALTH_JS, /\$\{priorityPending \? ' data-health-priority-pending' : ''\}/, 'und schon im ERSTEN Markup, nicht erst nach einem Abgleich');
-  const sync = HEALTH_JS.slice(HEALTH_JS.indexOf('function syncPriorityRegion()'), HEALTH_JS.indexOf('function syncHoists()'));
-  assert.match(sync, /if \(filled \|\| !overviewActive \|\| !isPhone\(\)\) _priorityPending = false;/);
-  assert.match(sync, /toggleAttribute\('data-health-priority-pending', _priorityPending\)/);
-  const hoists = HEALTH_JS.slice(HEALTH_JS.indexOf('function syncHoists()'), HEALTH_JS.indexOf('let _hoistObserver'));
-  assert.match(hoists, /applyHoistPlan\([\s\S]*syncPriorityRegion\(\);/, 'nach jedem Umzug nachgefuehrt');
-  const shell = HEALTH_JS.slice(HEALTH_JS.indexOf('function renderOverviewShell()'), HEALTH_JS.indexOf('function overviewGridMarkup('));
-  assert.match(shell, /if \(overview\.error\) \{[\s\S]*?_priorityPending = false;\s*syncPriorityRegion\(\);[\s\S]*?return;/,
-    'nach einem Ladefehler bleibt kein Skelett stehen');
-});
-
-test('R18: eine Bereichszeile ist immer zwei Zeilen hoch - ihr Status schiebt nichts mehr', async () => {
-  const { eachRule } = await import('./css-rules.js');
-  const rules = [...eachRule(read('public/styles/health.css'))];
-  const main = rules.filter((r) => r.selector.trim() === '.health-area-row__main').map((r) => r.body).join(';');
-  assert.match(main, /min-block-size:\s*calc\(1lh \+ var\(--space-0h\) \+ var\(--type-caption\) \* var\(--line-height-base\)\)/,
-    'Name plus Statuszeile, ob der Status schon da ist oder nie kommt');
-  assert.match(main, /justify-content:\s*center/, 'ein Name ohne Status steht mittig');
-  // Der Name darf die reservierte Hoehe nicht selbst fuellen (.list-row__name waechst im Flex-Traeger).
-  const name = rules.find((r) => r.selector.trim() === '.health-area-row__main > .health-area-row__name');
-  assert.ok(name && /flex:\s*0 0 auto/.test(name.body), 'sonst steht der Name oben statt mittig');
-  // Reichweite der Rechnung: der Status laeuft wirklich in der Metazeile
-  // (--type-caption, seit R21 aus der Rolle in typography.css, nicht aus health.css).
-  const status = rules.filter((r) => r.selector.trim() === '.health-area-row__status').map((r) => r.body).join(';');
-  assert.doesNotMatch(status, /font-size:/, 'die Groesse kommt aus der Rolle, nicht aus dem Modulblatt');
-  const typo = [...eachRule(read('public/styles/typography.css'))];
-  const rolle = typo.find((r) => !r.at.length && r.selector.split(',').map((s) => s.trim()).includes('.health-area-row__status'));
-  assert.ok(rolle, 'der Status steht in der Metazeilen-Rolle');
-  assert.match(rolle.body, /font-size:\s*var\(--type-caption\)/);
-  assert.match(status, /white-space:\s*nowrap/, 'und bleibt eine Zeile');
-});
-
-test('R18: kein Bereich laedt mehr mit dem Wort "Lade..." - jeder traegt ein Skelett', () => {
-  const texts = [...HEALTH_JS.matchAll(/__loading">\$\{esc\(t\('common\.loading'\)\)\}<\/div>/g)];
-  assert.equal(texts.length, 0, 'ein Ladezustand, der nur aus dem Wort besteht');
-  const calls = [...HEALTH_JS.matchAll(/areaLoadingMarkup\('([a-z]+)', '(list|chart)'\)/g)].map((m) => m[1]).sort();
-  assert.deepEqual(calls, ['activity', 'labs', 'meds', 'nutrition', 'overview', 'prevention', 'vitals']);
-  const fn = HEALTH_JS.slice(HEALTH_JS.indexOf('function areaLoadingMarkup('), HEALTH_JS.indexOf('function cycleSkeletonMarkup()'));
-  assert.match(fn, /role="status"/, 'der Ladezustand bleibt eine Statusmeldung');
-  assert.match(fn, /<span class="sr-only">\$\{esc\(t\('common\.loading'\)\)\}<\/span>/, 'und das Wort bleibt fuer Screenreader');
-  assert.match(fn, /renderSkeletonChart\(\{ charts: 2 \}\)/);
-  assert.match(fn, /renderSkeletonList\(\{ rows: 3, lines: 2 \}\)/);
-  assert.match(HEALTH_JS, /import \{ renderSkeletonList, renderSkeletonChart \} from '\/utils\/skeleton\.js';/);
-});
-
 // Critique R22 (D4, a6): das Skelett der Heute-Region kennt die Hoehe des
 // Inhalts erst ab dem zweiten Aufruf. Beim ersten fehlte ihm die Kurzzeile, und
 // die Bereichsliste rutschte mit den Daten von y=577 auf y=639 (CLS 0,023 bei
 // 390x844, 4x CPU); ein Konto mit weniger Faelligem zog sie hoch. Solange die
 // Region wartet, haelt die Liste ihren Platz unsichtbar - und ein haengender
 // Abruf verbirgt sie hoechstens PRIORITY_WAIT_MS lang.
-test('R22 D4: die Bereichsliste erscheint erst, wenn ueber ihr nichts mehr waechst - nie dauerhaft verborgen', async () => {
-  const { eachRule } = await import('./css-rules.js');
-  const rules = [...eachRule(read('public/styles/health.css'))].filter((r) => !r.at.length);
-  const wait = rules.find((r) => /\.health-priority-region\[data-health-priority-pending\]\s*~\s*\.health-areas/.test(r.selector));
-  assert.ok(wait, 'die Liste steht waehrend des Wartens sichtbar - sie rutscht mit den Daten');
-  assert.match(wait.body, /visibility:\s*hidden/, 'verborgen, aber an ihrem Platz (kein display: none - sonst springt sie beim Erscheinen)');
-  assert.doesNotMatch(wait.body, /display:/);
-  const render = HEALTH_JS.slice(HEALTH_JS.indexOf('export async function render('));
-  assert.match(HEALTH_JS, /const PRIORITY_WAIT_MS = \d+;/);
-  assert.match(render, /if \(_priorityPending\) \{\s*const giveUp = setTimeout\(\(\) => \{\s*if \(!_priorityPending\) return;\s*_priorityPending = false;\s*syncPriorityRegion\(\);\s*\}, PRIORITY_WAIT_MS\);\s*signal\?\.addEventListener\('abort', \(\) => clearTimeout\(giveUp\)/,
-    'ohne Frist verbirgt ein haengender Abruf die Navigation');
-});
-
 // R24 S13 (S12-F3): der Status einer Bereichszeile kommt nach ihrem Namen an,
 // und ein Name allein steht mittig (R18, #1770) - mit dem Status rueckte er um
 // eine halbe Zeile hoch. Gemessen 1440x900, Eintritt ueber die Seitenleiste:
@@ -731,56 +527,12 @@ test('R22 D4: die Bereichsliste erscheint erst, wenn ueber ihr nichts mehr waech
 // die erste Runde der Status steht, und erscheint dann EINMAL an ihrem Ort -
 // hoechstens STATUS_WAIT_MS lang, ein haengender Abruf verbirgt die
 // Navigation nie.
-test('R24 S13: die Bereichsliste erscheint mit ihren Status, nicht davor - nie dauerhaft verborgen', async () => {
-  const { eachRule } = await import('./css-rules.js');
-  const rules = [...eachRule(read('public/styles/health.css'))].filter((r) => !r.at.length);
-  const wait = rules.find((r) => /^\.health-areas\[data-health-status-pending\]$/.test(r.selector.trim()));
-  assert.ok(wait, 'die Liste steht sichtbar, waehrend ihre Status laden - die Namen ruecken dann hoch');
-  assert.match(wait.body, /visibility:\s*hidden/, 'verborgen, aber an ihrem Platz');
-  assert.doesNotMatch(wait.body, /display:/);
-  assert.match(HEALTH_JS, /<nav class="health-areas" aria-label="\$\{esc\(t\('nav\.health'\)\)\}"\$\{_statusRevealPending \? ' data-health-status-pending' : ''\}>/,
-    'schon im ERSTEN Markup, nicht erst nach einem Abgleich');
-  assert.match(HEALTH_JS, /const STATUS_WAIT_MS = \d+;/);
-  const all = HEALTH_JS.slice(HEALTH_JS.indexOf('function refreshAllAreaStatuses('), HEALTH_JS.indexOf('\n}\n', HEALTH_JS.indexOf('function refreshAllAreaStatuses(')) + 2);
-  assert.match(all, /Promise\.allSettled\(loads\)/, 'die erste Runde wartet auf ALLE Abrufe, nicht auf den ersten');
-  assert.match(all, /setTimeout\(revealAreaStatuses, STATUS_WAIT_MS\)/, 'ohne Frist verbirgt ein haengender Abruf die Navigation');
-  // Codex an #2364 (P2): die Frist gilt, bis die Liste WIRKLICH erscheint. Endeten
-  // die eigenen Abrufe vor der Uebersicht, loeschte ihr Ende die Frist, und eine
-  // haengende Uebersicht hielt die Navigation verborgen.
-  assert.doesNotMatch(all.slice(all.indexOf('Promise.allSettled(loads)')), /clearTimeout/,
-    'das Ende der eigenen Abrufe loescht die Frist nicht - die Uebersicht kann noch fehlen');
-  const reveal = HEALTH_JS.slice(HEALTH_JS.indexOf('function revealAreaStatuses('), HEALTH_JS.indexOf('function maybeRevealAreaStatuses('));
-  assert.match(reveal, /clearTimeout\(_statusRevealTimer\)/, 'erst das Erscheinen raeumt die Frist ab');
-  assert.match(all, /_statusRevealTimer = setTimeout\(revealAreaStatuses, STATUS_WAIT_MS\)/);
-  assert.match(all, /if \(healthPersonIsOther\(healthUser\?\.id\)\) \{[\s\S]{0,200}?revealAreaStatuses\(\);\s*return;/, 'fremde Person: kein Status, also sofort sichtbar');
-  const shell = HEALTH_JS.slice(HEALTH_JS.indexOf('function renderOverviewShell('));
-  assert.match(shell.slice(0, shell.indexOf('applyOverviewStatuses();') + 200), /maybeRevealAreaStatuses\(\)/, 'die Uebersicht liefert drei Status - danach darf die Liste erscheinen');
-});
-
 // ── R22 S8 (Critique a5, D12): Gesundheit ──────────────────────────────────
 
 // R22 D12 liess den Detailkopf mit Grundstreifen kleben; R24 (Critique G5
 // P2-2) nimmt ihm die eigene Flaeche. Gemessen 1440x900 vorher: weisse
 // 64px-Karte y=85, erster Inhalt y=193 (Vitalwerte-Segment), auf der
 // Uebersicht „Übersicht" doppelt neben der markierten Zeile.
-test('R24 G5 P2-2: der Detailkopf steht ohne eigene Karte auf der Hoehe der Liste, die Uebersicht traegt keinen', async () => {
-  const { eachRule } = await import('./css-rules.js');
-  const rules = [...eachRule(read('public/styles/health.css'))];
-  const head = rules.find((r) => r.selector.trim() === '.health-split > .split-view__detail .split-view__detail-head');
-  assert.ok(head, 'Regel fehlt');
-  assert.match(head.body, /margin-block-start:\s*var\(--space-4\)/, 'in Ruhe auf der Hoehe der Liste');
-  assert.match(head.body, /background-color:\s*transparent/, 'keine eigene Flaeche');
-  assert.match(head.body, /position:\s*static/, 'klebt nicht - ohne Flaeche liefe der Inhalt durch die Schrift');
-  assert.doesNotMatch(head.body, /box-shadow|border-radius/, 'kein Kartenschatten, keine Kartenecken');
-  assert.match(head.body, /padding:\s*0/, 'fluchtet mit den Karten darunter');
-  const fn = HEALTH_JS.slice(HEALTH_JS.indexOf('function syncDetailHead()'), HEALTH_JS.indexOf('function markAreaEntering('));
-  assert.match(fn, /area\.id === HEALTH_OVERVIEW_ID/, 'die Uebersicht kennt ihren Fall');
-  assert.match(fn, /_detailHead\.hidden = overviewHead/, 'und blendet den Kopf aus');
-  // `hidden` setzt sich gegen das display:flex der Kopfregel durch: die globale
-  // Regel in reset.css (`[hidden] { display: none !important }`, test:hidden-cascade).
-  assert.match(read('public/styles/reset.css'), /\[hidden\][^{]*\{[^}]*display:\s*none\s*!important/);
-});
-
 test('R24 E10: auch die Bedarfsdosis nimmt man am Ring, mit dem Namen des Medikaments', async () => {
   // R22 D12 gab beiden Dosen dasselbe Verb auf einem Kapselknopf; seit R24
   // (E10) ist Einnehmen in beiden Zeilen der Abhak-Ring vor dem Namen.
@@ -812,49 +564,6 @@ test('R24 E10: auch die Bedarfsdosis nimmt man am Ring, mit dem Namen des Medika
 // Uebersicht kennt die Person erst nach dem Laden) und zweimal je
 // Bereichswechsel (gemessen 1440: x 1209-1280 je Nomen). Jetzt steht das
 // Werkzeug am Anfang des Platzes, der Knopf schliesst an dessen Ende ab.
-test('R24 S14: im Kopf der Gesundheit haelt der Export seine Lage, der Knopf steht am Ende', async () => {
-  const { eachRule } = await import('./css-rules.js');
-  const rules = [...eachRule(read('public/styles/health.css'))];
-  const wide = (sel) => rules.filter((r) => r.selector.trim() === sel && r.at.some((a) => /min-width:\s*1024px/.test(a))).map((r) => r.body).join('\n');
-  const slot = wide('.health-toolbar > .page-toolbar__actions');
-  assert.match(slot, /min-inline-size:\s*var\(--health-fab-slot, auto\)/, 'der Platz steht');
-  assert.match(slot, /justify-content:\s*flex-start/, 'das Werkzeug beginnt den Platz');
-  assert.doesNotMatch(slot, /flex-end/, 'kein Rechtsbuendig, das den Export mit dem Knopf wandern laesst');
-  assert.match(wide('.health-toolbar__tools'), /margin-inline-end:\s*auto/, 'das Werkzeug schiebt den Knopf an die Kante');
-});
-
-test('R24 E9: FAB in jeder Ansicht - Uebersicht mit Erfassen-Menue, Zyklus „+ Tag", fester Platz', () => {
-  const update = functionSource('updateHealthFab');
-  const at = update.indexOf('case HEALTH_OVERVIEW_ROUTE:');
-  assert.ok(at > 0, 'die Uebersicht hat einen eigenen Fall');
-  const ov = update.slice(at, update.indexOf('break;', at));
-  assert.match(ov, /dockLabel: t\('newLabel\.healthOverview'\)/);
-  assert.match(ov, /hidden: !items\.length/, 'ohne Recht kein Knopf');
-  assert.match(ov, /syncCaptureMenu\(items\)/);
-  const sync = functionSource('syncCaptureMenu');
-  assert.match(sync, /setAttribute\('popovertarget', CAPTURE_MENU_ID\)/, 'das Menue haengt per popovertarget am FAB');
-  assert.match(sync, /removeAttribute\('popovertarget'\)/, 'ausserhalb der Uebersicht wieder ab');
-  assert.match(sync, /installPopoverMenus\(panel\)/, 'das Menue ist seine eigene Wurzel');
-  const items = functionSource('overviewCaptureItems');
-  for (const action of ['ov-add-vital', 'ov-add-activity', 'ov-go-meds', 'ov-go-cycle']) assert.ok(items.includes(`'${action}'`), action);
-  assert.match(update, /fitHealthFabSlot\(\)/);
-  const css = read('public/styles/health.css');
-  assert.match(css, /\.health-toolbar > \.page-toolbar__actions \{[^}]*min-inline-size: var\(--health-fab-slot, auto\)/, 'der Platz des Knopfs steht');
-  const de = JSON.parse(read('public/locales/de.json'));
-  assert.equal(de.newLabel.healthOverview, 'Erfassen');
-  assert.equal(de.newLabel.healthCycle, 'Tag');
-  // EIN NOMEN JE BEREICH: Pille, aria und Dialogtitel (Aktivitaet sagte
-  // „Training" / „Einheit erfassen").
-  for (const l of ['de', 'en']) {
-    const loc = JSON.parse(read(`public/locales/${l}.json`));
-    assert.ok(loc.health.activity.add.toLowerCase().includes(loc.newLabel.healthActivity.toLowerCase()), `${l}: ${loc.health.activity.add} / ${loc.newLabel.healthActivity}`);
-  }
-  for (const file of readdirSync(join(ROOT, 'public/locales')).filter((f) => f.endsWith('.json'))) {
-    const loc = JSON.parse(read(`public/locales/${file}`));
-    assert.ok(loc.newLabel.healthOverview, `${file}: newLabel.healthOverview`);
-  }
-});
-
 // R24 (Critique G5 P2-7): mobil lag „Bei Bedarf" mit seinem Ring in der Falte
 // unter der Bereichsliste, und „Letzte Vitalwerte" zeigte 2 von 9 Werten.
 // Gemessen 390x844 vorher: Bei Bedarf nur nach Aufklappen (y > 1500), jetzt
@@ -989,7 +698,7 @@ test('R24 G5 P3-4/P3-5: ein Wert fuer die naechste Periode, der Analyt waehlt se
 // bekommt, was ein Tipp sendet oder wohin er fuehrt, was der Kalender und die
 // Blase zeichnen. Kein Quelltext.
 const { withHealth, settle } = await import('./health-harness.js');
-const { parseHtml } = await import('./fake-dom.js');
+const { parseHtml, FakeElement } = await import('./fake-dom.js');
 const { installMiniDom } = await import('./mini-dom.js');
 const { setPermissions, clearPermissions } = await import('../public/permissions.js');
 const { __test: health } = await import('../public/pages/health/index.ts');
@@ -1440,4 +1149,482 @@ test('R22 D12: das Messwert-Formular steht in EINEM Traeger - Typ und Wertfelder
     assert.ok(traeger[0].querySelector('#vital-type'), 'der Typ steht in ihr');
     assert.ok(traeger[0].querySelector('#vital-value-fields'), 'die Wertfelder stehen in ihr');
   });
+});
+
+// Das Nomen je Bereich in den Locales: Pille, aria und Dialogtitel sagen
+// dasselbe Wort (Aktivitaet sagte "Training" / "Einheit erfassen").
+test('R24 E9: die Nomen des FAB stehen in jeder Locale, eins je Bereich', () => {
+  const de = JSON.parse(read('public/locales/de.json'));
+  assert.equal(de.newLabel.healthOverview, 'Erfassen');
+  assert.equal(de.newLabel.healthCycle, 'Tag');
+  for (const l of ['de', 'en']) {
+    const loc = JSON.parse(read(`public/locales/${l}.json`));
+    assert.ok(loc.health.activity.add.toLowerCase().includes(loc.newLabel.healthActivity.toLowerCase()), `${l}: ${loc.health.activity.add} / ${loc.newLabel.healthActivity}`);
+  }
+  for (const file of readdirSync(join(ROOT, 'public/locales')).filter((f) => f.endsWith('.json'))) {
+    const loc = JSON.parse(read(`public/locales/${file}`));
+    assert.ok(loc.newLabel.healthOverview, `${file}: newLabel.healthOverview`);
+  }
+});
+
+// --------------------------------------------------------
+// Der Rahmen der gezeichneten Seite: Kopf, FAB, Heute-Region, Bereichsliste
+// --------------------------------------------------------
+const { healthState } = await import('../public/pages/health/state.ts');
+const { HEALTH_ROUTES: ROUTEN } = await import('../public/utils/health-tabs.js');
+const { PRIORITY_WAIT_MS } = await import('../public/pages/health/detail-chrome.ts');
+const { sheet, stylesheet, splitTop, token, px, PHONE, DESKTOP, at, rootTokens } = await import('./css-cascade.js');
+/** Die Klassen eines Knotens als Liste. */
+const klassenVon = (el) => (el?.getAttribute?.('class') ?? '').split(/\s+/).filter(Boolean);
+const healthCss = sheet('health.css');
+const layoutCss = sheet('layout.css');
+
+/**
+ * getComputedStyle der Buehne fuer eine Fensterbreite: die Detailspalte steht
+ * oder faellt, wie layout.css es an der Container-Breite entscheidet (die
+ * Flaeche des Moduls ist hier so breit wie das Fenster).
+ */
+const spalten = (breite) => (el) => (el.matches?.('.split-view__detail')
+  ? { display: layoutCss.value(el, 'display', { env: { ...at(breite < 640 ? PHONE : DESKTOP, { width: breite }), containers: { 'module-surface': breite } } }) }
+  : {});
+
+// Eine Uebersicht, die etwas zu sagen hat: eine Dosis heute, eine Bedarfsdosis.
+const UEBERSICHT = {
+  '/health/medications': () => ({ data: [
+    { id: 8, user_id: 1, name: 'Ibuprofen', active: 1, prn: 0, schedules: [{ id: 2, medication_id: 8, time_of_day: '23:59', days_mask: null, dose_qty: 1, active: 1 }], logs: [] },
+    { id: 9, user_id: 1, name: 'Novalgin', active: 1, prn: 1, prn_dose_qty: 1, prn_min_interval_hours: 6, schedules: [], logs: [] },
+  ] }),
+};
+
+// Alle Abrufe der Bereiche haengen: die Seite steht, ihre Daten kommen nie.
+const HAENGT = () => new Promise(() => {});
+const HAENGEND = Object.fromEntries(['/health/vitals', '/health/medications', '/health/cycle/periods', '/health/cycle/logs', '/health/cycle/settings',
+  '/health/prevention/due', '/health/prevention/records', '/health/prevention/types', '/health/labs', '/health/activities',
+  '/health/nutrition/summary', '/health/nutrition/entries', '/health/fasting/state', '/health/fasting/stats'].map((p) => [p, HAENGT]));
+
+test('Kanon: der Kopf traegt den Aktions-Slot mit dem Werkzeug, in den der Router den FAB dockt', async () => {
+  await withHealth({ route: '/health', width: 1280 }, ({ container }) => {
+    const werkzeug = container.querySelectorAll('.health-toolbar > .page-toolbar__actions > .health-toolbar__tools');
+    assert.equal(werkzeug.length, 1);
+    assert.equal(werkzeug[0].id, 'health-tools');
+  });
+});
+
+test('Kanon + R24 E9: der FAB traegt in jeder Ansicht sein Nomen - auch ausgeblendet, auch in einer Ansicht ohne Aktion', async () => {
+  const { updateHealthFab } = await import('../public/pages/health/fab.ts');
+  for (const access of ['write', 'read']) {
+    for (const route of ROUTEN) {
+      await withHealth({ route, width: 1280, access, answers: zyklus() }, () => {
+        const fab = healthState._fab;
+        assert.ok(fab, `Reichweite: ${route} hat einen FAB`);
+        assert.ok(fab.getAttribute('data-dock-label'), `${route} (${access}): ohne Nomen dockt der Router nie an`);
+        if (access === 'read') assert.equal(fab.hidden, true, `${route}: Nur-lesen ohne Knopf`);
+        // Eine Ansicht ohne eigene Aktion behaelt das Nomen, das schon stand.
+        const vorher = fab.getAttribute('data-dock-label');
+        updateHealthFab('/health/nirgends');
+        assert.equal(fab.hidden, true);
+        assert.equal(fab.getAttribute('data-dock-label'), vorher);
+      });
+    }
+  }
+});
+
+test('R24 E9: die Uebersicht erfasst ueber ein Menue am FAB - vier Wege, ausserhalb der Uebersicht haengt es ab', async () => {
+  const navigiert = [];
+  await withHealth({ route: '/health', width: 1280, answers: zyklus(), yuvomi: { navigate: async (p) => { navigiert.push(p); } } }, async ({ container, opened }) => {
+    const fab = healthState._fab;
+    assert.equal(fab.hidden, false);
+    assert.equal(fab.getAttribute('data-dock-label'), 'newLabel.healthOverview');
+    const menue = container.querySelector(`#${fab.getAttribute('popovertarget')}`);
+    assert.ok(menue?.hasAttribute('popover'), 'der FAB oeffnet ein Popover-Menue der Seite');
+    assert.deepEqual(menue.querySelectorAll('[data-action]').map((b) => b.getAttribute('data-action')), ['ov-add-vital', 'ov-add-activity', 'ov-go-meds', 'ov-go-cycle']);
+    menue.querySelector('[data-action="ov-add-vital"]').click();
+    assert.equal(opened.at(-1)?.title, 'health.vitals.add', 'Messwert oeffnet seinen Dialog');
+    menue.querySelector('[data-action="ov-go-meds"]').click();
+    await zug();
+    assert.deepEqual(navigiert, ['/health/meds']);
+    const { update } = await import('../public/pages/health/index.ts');
+    Object.assign(healthState._container.ownerDocument.defaultView?.location ?? globalThis.location, { pathname: '/health/vitals', search: '' });
+    await update({ path: '/health/vitals' });
+    await zug();
+    assert.equal(fab.hasAttribute('popovertarget'), false, 'im Bereich ist der FAB wieder ein Knopf');
+  });
+  await withHealth({ route: '/health', width: 1280, access: 'read' }, () => {
+    assert.equal(healthState._fab.hidden, true, 'ohne Recht kein Knopf');
+    assert.equal(healthState._fab.hasAttribute('popovertarget'), false);
+  });
+});
+
+test('R16: der Bereichswechsel blendet ueber das Panel - zwischen Bereichen ohne Versatz, schmal mit Richtung', async () => {
+  const { update } = await import('../public/pages/health/index.ts');
+  // Der Loader leitet swapContent() an __motionStub: Host und Richtung je Wechsel.
+  const blenden = [];
+  const vorher = globalThis.__motionStub;
+  // Nur die Panels der Gesundheit: der Master-Detail-Baustein blendet seine Spalte selbst.
+  globalThis.__motionStub = (name, host, opts) => { if (name === 'swapContent' && host?.hasAttribute?.('data-health-panel')) blenden.push([host, opts?.direction ?? 0]); };
+  try {
+    for (const [breite, hinein] of [[1280, 0], [390, 1]]) {
+      blenden.length = 0;
+      // Ein frischer Seitenaufbau: der zuletzt gezeigte Bereich ist Modulzustand
+      // und stammt sonst aus dem vorigen Fall.
+      healthState._activeArea = null;
+      await withHealth({ route: '/health', width: breite, computed: spalten(breite) }, async ({ container, stage }) => {
+        const gehe = async (pfad) => {
+          Object.assign(stage.window.location, { pathname: pfad, search: '' });
+          await update({ path: pfad });
+          await zug();
+        };
+        const panel = (pfad) => container.querySelector(`[data-health-panel="${pfad}"]`);
+        assert.equal(blenden.length, 0, `${breite}: der erste Aufbau blendet nicht`);
+        await gehe('/health/vitals');
+        assert.equal(blenden.length, 1, `${breite}: der Wechsel blendet einmal`);
+        assert.ok(blenden[0][0] === panel('/health/vitals'), `${breite}: am neuen Panel`);
+        assert.equal(blenden[0][1], hinein, `${breite}: ${hinein ? 'eine Ebene tiefer gleitet hinein' : 'die Detailspalte blendet nur'}`);
+        await gehe('/health/vitals');
+        assert.equal(blenden.length, 1, 'dieselbe Auswahl ist kein Wechsel');
+        await gehe('/health/labs');
+        assert.equal(blenden.length, 2, `${breite}: Bereich zu Bereich blendet auch`);
+        assert.ok(blenden[1][0] === panel('/health/labs'));
+        assert.equal(blenden[1][1], 0, 'zwischen zwei Bereichen nur Deckkraft');
+        assert.equal(container.querySelectorAll('.health-panel--entering').length, 0);
+      });
+    }
+  } finally {
+    if (vorher === undefined) delete globalThis.__motionStub; else globalThis.__motionStub = vorher;
+  }
+});
+
+test('R18: kein Bereich laedt mit dem nackten Wort - jeder traegt ein Skelett mit Statusmeldung', async () => {
+  const formen = { '/health': 'list', '/health/vitals': 'chart', '/health/meds': 'list', '/health/prevention': 'list', '/health/labs': 'list', '/health/activity': 'chart', '/health/nutrition': 'chart' };
+  for (const [route, form] of Object.entries(formen)) {
+    await withHealth({ route, width: 1280, answers: HAENGEND }, ({ container }) => {
+      const panel = container.querySelector(`[data-health-panel="${route}"]`);
+      const status = panel?.querySelectorAll('[role="status"]') ?? [];
+      assert.equal(status.length, 1, `${route}: eine Statusmeldung, solange geladen wird`);
+      assert.equal(status[0].querySelector('.sr-only')?.textContent, 'common.loading', `${route}: das Wort bleibt fuer Screenreader`);
+      const sichtbar = status[0].textContent.replace('common.loading', '').trim();
+      assert.equal(sichtbar, '', `${route}: sichtbar steht kein Wort, nur das Skelett`);
+      if (form === 'chart') assert.equal(status[0].querySelectorAll('.skeleton-chart').length, 2, `${route}: zwei Diagramm-Skelette`);
+      else {
+        const karten = status[0].querySelectorAll('.skeleton-card');
+        assert.equal(karten.length, 3, `${route}: drei Zeilen`);
+        for (const k of karten) assert.ok(k.querySelectorAll('.skeleton-line').length >= 2, `${route}: je Zeile zwei Linien`);
+      }
+    });
+  }
+});
+
+/**
+ * Pseudoklassen am gezeichneten Baum: `:has()` mit beliebigem relativem
+ * Selektor (auch mehrstufig) und `:empty`, wie der Browser sie beantwortet.
+ */
+const baum = (el, name, arg) => {
+  if (name === 'has') {
+    // Wie `:scope <arg>`: das Element markiert, gefragt ab seinem Elternteil
+    // (dort liegen auch die Geschwister fuer `+`/`~`).
+    el.setAttribute('data-baum-scope', '');
+    try {
+      return splitTop(String(arg)).some((rel) => (el.parentElement ?? el).querySelectorAll(`[data-baum-scope] ${rel.trim()}`).length > 0);
+    } finally { el.removeAttribute('data-baum-scope'); }
+  }
+  if (name === 'empty') return el.children.length === 0 && el.textContent === '';
+  return false;
+};
+const telefon = { env: { ...PHONE, containers: { 'module-surface': 390 } }, state: baum };
+const breit = { env: { ...DESKTOP, containers: { 'module-surface': 1280 } }, state: baum };
+
+/** setTimeout der Buehne, das lange Fristen (ab 500 ms) merkt statt sie laufen zu lassen. */
+function fristen() {
+  const lang = [];
+  const echt = globalThis.setTimeout;
+  return {
+    lang,
+    setTimeout: (fn, ms, ...rest) => (ms >= 500 ? (lang.push({ fn, ms }), lang.length) : echt(fn, ms, ...rest)),
+    laufen: (ms) => { for (const f of lang.filter((x) => ms == null || x.ms === ms)) f.fn(); },
+  };
+}
+
+/** Die Stellung eines Elements im Dokument (Index in Dokumentreihenfolge). */
+const stelle = (root, el) => [...root.descendants()].indexOf(el);
+
+test('R14 P3/P6 + R18: Telefon-Uebersicht - Heute steht vor der Bereichsliste, mit den benannten Karten, einer Ueberschrift darueber', async () => {
+  await withHealth({ route: '/health', width: 390, computed: spalten(390), answers: UEBERSICHT }, ({ container }) => {
+    const region = container.querySelector('.health-priority-region');
+    const liste = container.querySelector('nav.health-areas');
+    assert.ok(stelle(container, region) < stelle(container, liste), 'der Streifen steht vor der Bereichsliste');
+    const slot = region.querySelector('[data-health-priority]');
+    const karten = slot.children.map((c) => klassenVon(c).find((k) => k.startsWith('health-overview__card--')));
+    assert.ok(karten.includes('health-overview__card--due') && karten.includes('health-overview__card--prn'), `Heute faellig und Bei Bedarf ziehen hoch (${karten})`);
+    assert.equal(container.querySelectorAll('.health-overview__card--quick').length, 0, 'keine zweite Erfassen-Karte');
+    assert.equal(region.hasAttribute('data-health-priority-pending'), false, 'gefuellt wartet nichts mehr');
+    assert.notEqual(healthCss.value(region, 'display', telefon), 'none', 'gefuellt steht die Region');
+    assert.equal(healthCss.value(region.querySelector('[data-health-priority-skeleton]'), 'display', telefon), 'none', 'und kein Skelett');
+    // Ueberschriften: die Karte im Streifen folgt auf eine Ebene darueber.
+    const kopf = [...container.descendants()].filter((el) => /^h[1-6]$/i.test(el.tag ?? el.tagName ?? ''));
+    const ebene = (el) => Number(String(el.tag ?? el.tagName).slice(1));
+    const vorher = kopf.filter((h) => stelle(container, h) < stelle(container, slot)).at(-1);
+    const karte = slot.querySelector('.health-overview__card-title');
+    assert.ok(vorher && karte, 'Reichweite: Ueberschriften vor und im Streifen');
+    assert.ok(ebene(karte) <= ebene(vorher) + 1, `h${ebene(karte)} folgt auf h${ebene(vorher)} - kein Sprung`);
+    assert.ok(container.querySelector('.health-toolbar__person[data-health-person-slot]'), 'der Platz der Personenwahl im Kopf');
+  });
+});
+
+test('R14 P3: am Desktop und in einem Bereich faellt die leere Heute-Region weg', async () => {
+  await withHealth({ route: '/health', width: 1280, computed: spalten(1280), answers: UEBERSICHT }, ({ container }) => {
+    const region = container.querySelector('.health-priority-region');
+    assert.equal(region.querySelector('[data-health-priority]').children.length, 0, 'Reichweite: am Desktop zieht nichts hoch');
+    assert.equal(region.hasAttribute('data-health-priority-pending'), false, 'und nichts wird erwartet');
+    assert.equal(healthCss.value(region, 'display', breit), 'none');
+  });
+  await withHealth({ route: '/health/vitals', width: 390, computed: spalten(390), answers: UEBERSICHT }, ({ container }) => {
+    const region = container.querySelector('.health-priority-region');
+    assert.ok(container.querySelector('.health-page').hasAttribute('data-health-pushed'), 'Reichweite: schmal ist der Bereich eine Ebene tiefer');
+    // Selbst mit Inhalt: in einem Bereich gibt es den Streifen nicht.
+    region.querySelector('[data-health-priority]').insertAdjacentHTML('beforeend', '<section class="health-overview__card"></section>');
+    assert.equal(healthCss.value(region, 'display', telefon), 'none');
+  });
+});
+
+test('R18 + R22 D4: auf dem Telefon steht die Heute-Region vom ersten Bild an mit Skelett, die Liste darunter wartet an ihrem Platz', async (t) => {
+  const uhr = fristen();
+  await withHealth({ route: '/health', width: 390, computed: spalten(390), answers: HAENGEND, globals: { setTimeout: uhr.setTimeout } }, ({ container }) => {
+    const region = container.querySelector('.health-priority-region');
+    const streifen = region.querySelector('.health-priority');
+    const skelett = region.querySelector('[data-health-priority-skeleton]');
+    const liste = container.querySelector('nav.health-areas');
+    assert.ok(region.hasAttribute('data-health-priority-pending'), 'die Marke steht schon im ersten Markup');
+    assert.notEqual(healthCss.value(region, 'display', telefon), 'none', 'wartend faellt die Region nicht weg');
+    assert.equal(healthCss.value(skelett, 'display', telefon), 'flex', 'das Skelett steht, solange das Ziel leer ist');
+    assert.ok(skelett.querySelector('.health-priority-skeleton__card--due'), 'in der Form dessen, was kommt');
+    for (const prop of ['gap', 'padding-inline-start', 'padding-inline-end']) {
+      const soll = healthCss.value(streifen, prop, telefon);
+      assert.ok(soll, `Reichweite: der Streifen setzt ${prop}`);
+      assert.equal(healthCss.value(skelett, prop, telefon), soll, `das Skelett traegt ${prop} des Streifens`);
+    }
+    assert.equal(healthCss.value(liste, 'visibility', telefon), 'hidden', 'die Liste wartet unsichtbar');
+    const anzeige = healthCss.value(liste, 'display', telefon);
+    // Die Frist laeuft ab: die Marke faellt von selbst, die Liste erscheint an derselben Stelle.
+    assert.ok(uhr.lang.some((f) => f.ms === PRIORITY_WAIT_MS), 'eine Frist steht');
+    uhr.laufen(PRIORITY_WAIT_MS);
+    assert.equal(region.hasAttribute('data-health-priority-pending'), false, 'ein haengender Abruf verbirgt die Navigation nicht');
+    // Die Status der Liste haengen ebenso; ihre eigene Frist (R24 S13) laeuft mit.
+    uhr.laufen();
+    assert.notEqual(healthCss.value(liste, 'visibility', telefon), 'hidden');
+    assert.equal(healthCss.value(liste, 'display', telefon), anzeige, 'kein display-Sprung, nur sichtbar');
+    assert.equal(healthCss.value(skelett, 'display', telefon), 'none', 'ohne Marke kein Skelett');
+  });
+  // Das ERSTE Markup zaehlt: was danach abgeraeumt wird, stand schon ein Bild lang.
+  const erstesMarkup = [];
+  const original = FakeElement.prototype.insertAdjacentHTML;
+  t.mock.method(FakeElement.prototype, 'insertAdjacentHTML', function (pos, html) {
+    if (String(html).includes('health-priority-region')) erstesMarkup.push(String(html));
+    return original.call(this, pos, html);
+  });
+  for (const [route, breite] of [['/health', 1280], ['/health/vitals', 390]]) {
+    erstesMarkup.length = 0;
+    await withHealth({ route, width: breite, computed: spalten(breite), answers: HAENGEND }, ({ container }) => {
+      assert.ok(erstesMarkup.length > 0, 'Reichweite: das Seitenmarkup ist gesehen');
+      assert.doesNotMatch(erstesMarkup[0], /data-health-priority-pending/, `${route} @${breite}: schon das erste Bild erwartet keinen Streifen`);
+      assert.equal(container.querySelector('.health-priority-region').hasAttribute('data-health-priority-pending'), false, `${route} @${breite}: hier wird kein Streifen erwartet`);
+    });
+  }
+  // Wer auf dem Telefon in einen Bereich geht, bevor Heute ankommt, wartet auf nichts mehr.
+  const { update } = await import('../public/pages/health/index.ts');
+  healthState._activeArea = null;
+  await withHealth({ route: '/health', width: 390, computed: spalten(390), answers: HAENGEND }, async ({ container, stage }) => {
+    const region = container.querySelector('.health-priority-region');
+    assert.ok(region.hasAttribute('data-health-priority-pending'), 'Reichweite: die Uebersicht wartet');
+    Object.assign(stage.window.location, { pathname: '/health/vitals', search: '' });
+    await update({ path: '/health/vitals' });
+    await zug();
+    assert.equal(region.hasAttribute('data-health-priority-pending'), false, 'im Bereich steht kein wartender Streifen');
+  });
+});
+
+test('R18: nach einem Ladefehler der Uebersicht bleibt kein Skelett stehen', async (t) => {
+  t.mock.method(console, 'error', () => {});
+  const fehler = Object.fromEntries(Object.keys(HAENGEND).map((p) => [p, () => { throw Object.assign(new Error('kaputt'), { status: 500 }); }]));
+  await withHealth({ route: '/health', width: 390, computed: spalten(390), answers: fehler }, ({ container }) => {
+    assert.ok(container.querySelector('[data-health-panel="/health"] .health-error, [data-health-panel="/health"] [role="alert"], [data-health-panel="/health"] .empty-state'), 'Reichweite: die Uebersicht zeigt ihren Fehler');
+    assert.equal(container.querySelector('.health-priority-region').hasAttribute('data-health-priority-pending'), false);
+  });
+});
+
+test('R24 S13: die Bereichsliste erscheint mit ihren Status, nicht davor - und nie dauerhaft verborgen', async () => {
+  const wartet = (container) => container.querySelector('nav.health-areas').hasAttribute('data-health-status-pending');
+  // Alles kommt: die Liste erscheint.
+  await withHealth({ route: '/health', width: 1280, computed: spalten(1280), answers: UEBERSICHT }, ({ container }) => {
+    assert.equal(wartet(container), false);
+  });
+  // Ein Status haengt: die Liste wartet - bis die Frist sie zeigt.
+  const labs = fristen();
+  await withHealth({ route: '/health', width: 1280, computed: spalten(1280), answers: { ...UEBERSICHT, '/health/labs': HAENGT }, globals: { setTimeout: labs.setTimeout } }, ({ container }) => {
+    const liste = container.querySelector('nav.health-areas');
+    assert.equal(wartet(container), true, 'die Namen ruecken nicht nach, wenn der Status spaeter kommt');
+    assert.equal(healthCss.value(liste, 'visibility', breit), 'hidden', 'verborgen, aber an ihrem Platz');
+    labs.laufen();
+    assert.equal(wartet(container), false, 'die Frist zeigt die Liste');
+  });
+  // Die eigenen Abrufe enden, die Uebersicht haengt: ihr Ende loescht die Frist nicht.
+  const ueb = fristen();
+  await withHealth({ route: '/health', width: 1280, computed: spalten(1280), answers: { '/health/vitals': HAENGT, '/health/medications': HAENGT, '/health/cycle/periods': HAENGT }, globals: { setTimeout: ueb.setTimeout } }, ({ container }) => {
+    assert.equal(wartet(container), true, 'ohne die drei Status der Uebersicht erscheint sie nicht');
+    ueb.laufen();
+    assert.equal(wartet(container), false, 'die Frist gilt, bis die Liste wirklich erscheint');
+  });
+});
+
+test('R24 S13: steht eine andere Person in der Gesundheit, erscheint die Liste sofort, ohne Status', async () => {
+  const { writeHealthPerson } = await import('../public/utils/health-person.js');
+  const gemerkt = [];
+  const vorher = globalThis.sessionStorage;
+  globalThis.sessionStorage = { setItem: (k, v) => gemerkt.push([k, v]), removeItem() {}, getItem: () => null };
+  try { writeHealthPerson(1, 2); } finally { globalThis.sessionStorage = vorher; }
+  const uhr = fristen();
+  await withHealth({ route: '/health', width: 1280, computed: spalten(1280), session: gemerkt, globals: { setTimeout: uhr.setTimeout },
+    answers: { ...HAENGEND, '/family/members': { data: [{ id: 1, display_name: 'Ada' }, { id: 2, display_name: 'Bo' }] } } }, ({ container }) => {
+    assert.equal(container.querySelector('nav.health-areas').hasAttribute('data-health-status-pending'), false, 'nicht erst nach der Frist');
+    assert.ok(container.querySelectorAll('[data-health-area-status]').every((el) => el.textContent === ''), 'die Zeilen sagen nichts ueber die falsche Person');
+  });
+});
+
+test('R18: eine Bereichszeile reserviert ihre Statuszeile - Name mittig, Status einzeilig in Metagroesse', async () => {
+  await withHealth({ route: '/health/vitals', width: 1280, computed: spalten(1280) }, ({ container }) => {
+    const main = container.querySelector('.health-area-row__main');
+    const name = main.querySelector('.health-area-row__name');
+    const status = container.querySelector('.health-area-row__status');
+    assert.ok(main && name && status, 'Reichweite: die Zeile traegt Name und Status');
+    const hoehe = healthCss.value(main, 'min-block-size', breit);
+    // Ueber eine Zeile hinaus (1lh) reserviert sie mindestens eine Statuszeile.
+    const reserve = px(String(hoehe).replace(/\b1lh\b/, '0px'));
+    assert.ok(reserve >= px(token('--type-caption')), `die Statuszeile ist reserviert (${hoehe})`);
+    assert.equal(healthCss.value(main, 'justify-content', breit), 'center', 'ein Name ohne Status steht mittig');
+    assert.equal(healthCss.value(name, 'flex-grow', breit), '0', 'der Name fuellt die Hoehe nicht selbst');
+    assert.equal(healthCss.value(status, 'white-space', breit), 'nowrap');
+    // Die Groesse kommt aus der Metazeilen-Rolle (typography.css), nicht aus dem Modulblatt.
+    assert.equal(healthCss.value(status, 'font-size', breit), null, 'health.css setzt keine eigene Groesse');
+    assert.equal(px(sheet('typography.css').value(status, 'font-size', breit)), px(token('--type-caption')));
+  });
+});
+
+test('R24 G5 P2-2: der Detailkopf steht ohne eigene Karte auf der Hoehe der Liste, die Uebersicht traegt keinen', async () => {
+  const { readFileSync: lies } = await import('node:fs');
+  const blatt = (f) => lies(new URL(`../public/styles/${f}`, import.meta.url), 'utf8');
+  // Der Kopf steht unter layout.css UND health.css, in dieser Reihenfolge.
+  const beide = stylesheet('../public/styles/layout.css', `${blatt('layout.css')}\n${blatt('health.css')}`);
+  const resetCss = sheet('reset.css');
+  const { update } = await import('../public/pages/health/index.ts');
+  await withHealth({ route: '/health/vitals', width: 1280, computed: spalten(1280) }, async ({ container, stage }) => {
+    const kopf = container.querySelector('.health-split > .split-view__detail .split-view__detail-head');
+    assert.ok(kopf, 'Reichweite: der Detailkopf steht in der Detailspalte');
+    assert.equal(kopf.hidden, false);
+    assert.equal(beide.value(kopf, 'background-color', breit), 'transparent', 'keine eigene Flaeche');
+    assert.equal(beide.value(kopf, 'position', breit), 'static', 'klebt nicht');
+    assert.ok([null, 'none'].includes(beide.value(kopf, 'box-shadow', breit)), 'kein Kartenschatten');
+    assert.ok([null, '0'].includes(beide.value(kopf, 'border-radius', breit)), 'keine Kartenecken');
+    for (const seite of ['top', 'right', 'bottom', 'left']) assert.equal(px(beide.value(kopf, `padding-${seite}`, breit) ?? '0'), 0, `padding-${seite}`);
+    assert.equal(px(beide.value(kopf, 'margin-block-start', breit)), px(token('--space-4')), 'auf der Hoehe der Liste');
+    Object.assign(stage.window.location, { pathname: '/health', search: '' });
+    await update({ path: '/health' });
+    await zug();
+    assert.equal(kopf.hidden, true, 'die Uebersicht traegt keinen Detailkopf');
+    assert.equal(resetCss.value(kopf, 'display', breit), 'none', '[hidden] schlaegt das display der Kopfregel');
+  });
+});
+
+test('R24 S14: breit haelt der Kopf dem FAB seinen Platz - das Werkzeug beginnt ihn, der Knopf steht am Ende', async () => {
+  await withHealth({ route: '/health', width: 1280, computed: spalten(1280) }, ({ container }) => {
+    const slot = container.querySelector('.health-toolbar > .page-toolbar__actions');
+    const werkzeug = slot.querySelector('.health-toolbar__tools');
+    assert.equal(healthCss.value(slot, 'justify-content', breit), 'flex-start');
+    assert.equal(healthCss.value(slot, 'min-inline-size', breit), 'auto', 'ohne Messung kein erfundener Platz');
+    slot.closest('.health-toolbar').setAttribute('style', '--health-fab-slot: 160px');
+    assert.equal(healthCss.value(slot, 'min-inline-size', breit), '160px', 'gemessen haelt er den Platz');
+    assert.equal(healthCss.value(werkzeug, 'margin-inline-end', breit), 'auto', 'das Werkzeug schiebt den Knopf an die Kante');
+    const schmal = { env: { ...at(DESKTOP, { width: 900 }), containers: { 'module-surface': 900 } }, state: baum };
+    assert.notEqual(healthCss.value(werkzeug, 'margin-inline-end', schmal), 'auto', 'darunter dockt kein Knopf');
+  });
+});
+
+test('R14 P8: die Verlaufslisten stehen auf einem Traeger - Flaeche und Kartenradius', async () => {
+  const faelle = [
+    ['/health/cycle', zyklus(), '.cycle-history__list'],
+    ['/health/activity', { '/health/activities': { data: [{ id: 21, user_id: 1, type: 'run', performed_at: `${heuteKey()}T08:00`, duration_min: 45 }] } }, '.health-activity-list'],
+  ];
+  for (const [route, answers, sel] of faelle) {
+    await withHealth({ route, width: 1280, computed: spalten(1280), answers }, ({ container }) => {
+      const liste = container.querySelector(sel);
+      assert.ok(liste, `Reichweite: ${sel} ist gezeichnet`);
+      assert.equal(healthCss.value(liste, 'background-color', breit), token('--color-surface'), `${sel}: die Flaeche`);
+      assert.equal(px(healthCss.value(liste, 'border-radius', breit) ?? '0'), px(token('--radius-lg')), `${sel}: der Kartenradius`);
+    });
+  }
+});
+
+test('Beifang: jede Ecke der Uebersicht steht auf der Radius-Skala, der Hinweis im Lesemass', async () => {
+  const skala = new Set([...rootTokens()].filter(([name]) => /^--radius-(?!glass)/.test(name)).map(([name]) => px(token(name))));
+  for (const [breite, env] of [[1280, breit], [390, telefon]]) {
+    await withHealth({ route: '/health', width: breite, computed: spalten(breite), answers: UEBERSICHT }, ({ container }) => {
+      let ecken = 0;
+      for (const el of container.querySelector('[data-health-panel="/health"]').descendants()) {
+        const wert = healthCss.value(el, 'border-radius', env);
+        if (wert == null || px(wert) === 0) continue;
+        ecken += 1;
+        assert.ok(skala.has(px(wert)), `${klassenVon(el).join('.')}: ${wert} steht nicht auf der Skala`);
+      }
+      assert.ok(ecken > 0, `Reichweite @${breite}: die Uebersicht hat runde Karten`);
+      const hinweis = container.querySelector('.health-disclaimer');
+      assert.ok(hinweis, 'Reichweite: der Hinweis steht');
+      const mass = healthCss.value(hinweis, 'max-inline-size', env);
+      const ch = Number(/^(\d+(?:\.\d+)?)ch$/.exec(String(mass))?.[1]);
+      assert.ok(ch >= 45 && ch <= 75, `Lesemass ${mass} ausserhalb 45-75ch`);
+    });
+  }
+});
+
+test('Kanon: die Dialogknoepfe stehen im Fuss, und das Absenden findet seinen Knopf auch, wenn der Fuss ans Panel gehoben ist', async (t) => {
+  const fehler = [];
+  const fang = (err) => { fehler.push(err); };
+  process.on('unhandledRejection', fang);
+  t.mock.method(console, 'error', (...args) => { if (args.some((a) => a instanceof TypeError)) fehler.push(args.find((a) => a instanceof TypeError)); });
+  // Mit Schreibrecht und Bearbeiten-Faellen: dort steht auch Loeschen.
+  const bearbeiten = {
+    'period-edit': () => health.openPeriodModal({ id: 50, user_id: 1, start_date: addLocalDays(heuteKey(), -10), end_date: addLocalDays(heuteKey(), -6) }),
+    'day-log-edit': () => health.openDayLogModal(addLocalDays(heuteKey(), -10)),
+  };
+  try {
+    await withHealth({ route: '/health/meds', width: 1280, answers: { ...DIALOG_ANTWORTEN, ...zyklus({ blutung: true }) },
+      writes: { post: async () => ({ data: { id: 1 } }), put: async () => ({ data: {} }), patch: async () => ({ data: {} }) } }, async ({ opened }) => {
+      for (const [name, oeffne] of Object.entries({ ...DIALOGE, ...bearbeiten })) {
+        oeffne();
+        await zug();
+        const opts = opened.at(-1);
+        const panel = parseHtml(`<div>${typeof opts.content === 'function' ? opts.content() : opts.content}</div>`).children[0];
+        assert.equal(panel.querySelectorAll('.modal-actions').length, 0, `${name}: keine Knopfzeile im Koerper`);
+        const fuss = panel.querySelector('.modal-panel__footer');
+        const formular = panel.querySelector('form');
+        if (formular) {
+          assert.ok(fuss, `${name}: das Formular hat einen Fuss`);
+          assert.ok(fuss.querySelector('[type="submit"]'), `${name}: der Absende-Knopf steht im Fuss`);
+        }
+        for (const knopf of panel.querySelectorAll('[data-action="cancel"], [data-action$="-cancel"]')) {
+          assert.ok(klassenVon(knopf).includes('btn--secondary') && !klassenVon(knopf).includes('btn--ghost'), `${name}: Abbrechen ist sekundaer, nie ghost`);
+        }
+        for (const knopf of panel.querySelectorAll('[class*="btn--danger"]')) {
+          assert.ok(klassenVon(knopf).includes('btn--danger-outline') && !klassenVon(knopf).includes('btn--ghost'), `${name}: Loeschen ist danger-outline`);
+        }
+        if (!formular || !fuss) continue;
+        // Wie mountFooter(): der Fuss steht danach neben dem Formular, nicht darin.
+        panel.appendChild(fuss);
+        opts.onSave?.(panel);
+        formular.dispatchEvent({ type: 'submit', bubbles: true, preventDefault() {} });
+        await zug();
+        assert.deepEqual(fehler.map(String), [], `${name}: das Absenden wirft nicht`);
+      }
+      assert.ok(opened.length >= Object.keys(DIALOGE).length + 2, 'Reichweite: jeder Dialog ist offen gewesen');
+    });
+  } finally {
+    process.off('unhandledRejection', fang);
+  }
 });
