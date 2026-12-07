@@ -14,7 +14,7 @@ import { healthState } from '../state.ts';
 import type { NutritionEntryRow } from '../types.ts';
 
 /** Eine Eintragszeile, wie die Zeilenliste ihre Naehrwert-Spalten liest (NUTRIENTS keyed). */
-type NutritionEntryFields = NutritionEntryRow & Record<string, unknown>;
+export type NutritionEntryFields = NutritionEntryRow & Record<string, unknown>;
 
 /** Die Tagesbilanz, wie /health/nutrition/summary sie liefert (totals + target je Naehrstoff). */
 type NutritionSummary = {

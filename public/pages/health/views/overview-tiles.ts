@@ -26,6 +26,7 @@ import { ADHERENCE_WINDOW_DAYS } from './meds-model.ts';
 import { EXPORT_AREAS, OVERVIEW_EXPORT_DAYS, overview, overviewAllLogs, overviewAllSchedules, overviewFindLog, overviewScheduledLogs } from './overview-model.ts';
 import { reportError } from '../reload.ts';
 import { deltaMarkup, sparklineMarkup } from './vitals-cards.ts';
+import type { DueDose } from './meds-doses.ts';
 import { OVERVIEW_DOSE_HOOKS, acknowledgeDose, doseActionsMarkup, doseCheckMarkup, doseInFlight, markDoseCheck, medNameOf, sendScheduledDose, setDoseBusy } from './meds-doses.ts';
 import { reloadMedViews } from './meds.ts';
 import { cycleCountdownText, cyclePregnancyWeekText } from './cycle-bubble.ts';
@@ -152,8 +153,6 @@ export function overviewCycleTileMarkup() {
 // --- Heute fällig (identische Logik wie dueTodayMarkup im Meds-Tab) ---
 
 /** Eine faellige Dosis, wie computeDueDoses() sie liefert. */
-type DueDose = { scheduleId: number | null; medicationId: number | null; date: string; time: string; scheduledAt: string; dose_qty: number | null };
-
 export function overviewDueMarkup() {
   const today = todayKey();
   const due = computeDueDoses(overviewAllSchedules(), { from: today, to: today });

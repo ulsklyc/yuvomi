@@ -15,6 +15,7 @@ import { HEALTH_AREAS, HEALTH_OVERVIEW_ID } from '/utils/health-tabs.js';
 import { formatFastingDuration } from '/utils/health-fasting.js';
 import { healthPersonIsOther } from '/utils/health-person.js';
 import { healthState } from './state.ts';
+import type { CyclePrediction } from './views/cycle-model.ts';
 import type { ActivityRow, CycleDayLogRow, CyclePeriodRow, CycleSettingsRow, LabReportRow, MedicationRow, PreventionRecordRow, VitalRow } from './types.ts';
 import { fmtNum, vitalUnitText, vitalValueText } from './format.ts';
 import { CYCLE_PHASE_LABEL_KEYS } from './views/cycle-model.ts';
@@ -33,13 +34,6 @@ import { isAvailableArea } from './detail-chrome.ts';
 // HTTP-Status) wird trotzdem gemeldet, statt im catch zu verschwinden.
 
 /** The prediction fields the status line reads; predictCycle()'s JSDoc types the whole result as Object. */
-interface CyclePrediction {
-  isPregnant: boolean;
-  hasData: boolean;
-  phase: string;
-  cycleDay: number;
-}
-
 /** A row of the due list: days_left is set there (services/prevention-due.js). */
 type DueRecord = PreventionRecordRow & { days_left: number };
 

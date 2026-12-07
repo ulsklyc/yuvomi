@@ -50,7 +50,7 @@ export function maybeMountVitals(activeRoute: string) {
  * Ansicht trotzdem unter ihm (personId = meId), und der Personen-Umschalter
  * muss dann genau diese Person nennen - nicht das erste Mitglied der Liste.
  */
-export async function loadHealthMembers(view: AreaState, user: HealthUser | null) {
+export async function loadHealthMembers(view: Pick<AreaState, 'members' | 'personId' | 'meId'>, user: HealthUser | null) {
   if (!view.members.length) {
     const res = await api.get('/family/members');
     view.members = withChosenPeople(res.data || [], user?.id ? [user] : []) as HealthMember[];

@@ -336,10 +336,10 @@ test('M3: mobil oeffnet die Kachel ein Blatt - sie behauptet keinen Umschalt-Zus
   await imBlatt(() => {
     const weight = vitalMetric('weight');
     const series = computeVitalSeries([{ id: 1, type: 'weight', value_num: 65, measured_at: '2026-09-22T07:00' }], { type: 'weight', range: 'month', anchor: '2026-09-27' });
-    const telefon = health.cardMarkup(weight, series, { phone: true });
+    const telefon = health.cardMarkup(/** @type {import('../public/pages/health/format.ts').VitalMetric} */ (/** @type {unknown} */ (weight)), /** @type {import('../public/pages/health/charts.ts').VitalSeries} */ (/** @type {unknown} */ (series)), { phone: true });
     assert.match(telefon, /aria-haspopup="dialog"/);
     assert.doesNotMatch(telefon, /aria-pressed/, 'eine Kachel, die ein Blatt oeffnet, ist kein Umschalter');
-    const desktop = health.cardMarkup(weight, series);
+    const desktop = health.cardMarkup(/** @type {import('../public/pages/health/format.ts').VitalMetric} */ (/** @type {unknown} */ (weight)), /** @type {import('../public/pages/health/charts.ts').VitalSeries} */ (/** @type {unknown} */ (series)));
     assert.match(desktop, /aria-pressed="/, 'am Desktop bleibt sie der Umschalter des Details darunter');
     assert.doesNotMatch(desktop, /aria-haspopup/);
   });
@@ -347,7 +347,7 @@ test('M3: mobil oeffnet die Kachel ein Blatt - sie behauptet keinen Umschalt-Zus
 
 test('M3: leere Metriken stehen in EINER Zeile „Weitere Messwerte", deren Zeilen das Blatt oeffnen', async () => {
   await imBlatt(() => {
-    const html = health.moreMetricsMarkup([vitalMetric('height'), vitalMetric('head_circumference')]);
+    const html = health.moreMetricsMarkup([/** @type {import('../public/pages/health/format.ts').VitalMetric} */ (/** @type {unknown} */ (vitalMetric('height'))), /** @type {import('../public/pages/health/format.ts').VitalMetric} */ (/** @type {unknown} */ (vitalMetric('head_circumference')))]);
     // `.row-divided` statt `.row-carrier`: die Gesundheit hat einen vollen Kopf,
     // ein Traeger auf dem Mass waere PAGE-016 (test-frontend-audit.js).
     assert.match(html, /^\s*<div class="row-divided health-vitals__more-list">/);
@@ -359,7 +359,7 @@ test('M3: leere Metriken stehen in EINER Zeile „Weitere Messwerte", deren Zeil
     assert.match(html, /data-sheet-type="height" aria-haspopup="dialog"/);
   });
   await imBlatt(() => {
-    const auf = health.moreMetricsMarkup([vitalMetric('height')]);
+    const auf = health.moreMetricsMarkup([/** @type {import('../public/pages/health/format.ts').VitalMetric} */ (/** @type {unknown} */ (vitalMetric('height')))]);
     assert.match(auf, /aria-expanded="true"/);
     assert.doesNotMatch(auf, /id="health-vitals-more-items" hidden/);
   }, { view: { moreExpanded: true } });
@@ -374,7 +374,7 @@ test('M3: das Blatt traegt Zeitraum, Stepper, ein hohes Diagramm und die Messlis
     assert.match(blatt.content, /id="health-vital-sheet"/);
     assert.equal(blatt.headerAction?.label, 'health.vitals.addShort', 'Erfassen steht im Kopf des Blatts');
 
-    const html = health.vitalSheetMarkup(vitalMetric('weight'));
+    const html = health.vitalSheetMarkup(/** @type {import('../public/pages/health/format.ts').VitalMetric} */ (/** @type {unknown} */ (vitalMetric('weight'))));
     assert.match(html, /class="segmented health-vitals__ranges health-vital-sheet__ranges" role="tablist"/, 'das Kanon-Segment (R24 G5 P2-6)');
     assert.deepEqual([...html.matchAll(/data-sheet-range="(\w+)"/g)].map((m) => m[1]), ['day', 'week', 'month', 'year'],
       'der Zeitraum-Umschalter steht IM Blatt');
@@ -394,9 +394,9 @@ test('M3: das Blatt traegt Zeitraum, Stepper, ein hohes Diagramm und die Messlis
     if (hoch === CHART.H) assert.doesNotMatch(svg[3], /aspect-ratio/);
     else assert.match(svg[3], new RegExp(`style="aspect-ratio: ${CHART.W} / ${hoch}"`));
     // Die Seite selbst behaelt das geteilte 3:1.
-    const seite = health.chartMarkup(vitalMetric('weight'), computeVitalSeries(
+    const seite = health.chartMarkup(/** @type {import('../public/pages/health/format.ts').VitalMetric} */ (/** @type {unknown} */ (vitalMetric('weight'))), /** @type {import('../public/pages/health/charts.ts').VitalSeries} */ (/** @type {unknown} */ (computeVitalSeries(
       [{ id: 1, type: 'weight', value_num: 65, measured_at: '2026-09-02T07:00' }, { id: 2, type: 'weight', value_num: 66, measured_at: '2026-09-20T07:00' }],
-      { type: 'weight', range: 'month', anchor: '2026-09-27' }));
+      { type: 'weight', range: 'month', anchor: '2026-09-27' }))));
     assert.match(seite, new RegExp(`viewBox="0 0 ${CHART.W} ${CHART.H}" role="img"\\s*aria-label`));
 
     blatt.onClose();
@@ -404,10 +404,10 @@ test('M3: das Blatt traegt Zeitraum, Stepper, ein hohes Diagramm und die Messlis
   await imBlatt((geoeffnet) => {
     health.openVitalSheet('weight');
     assert.equal(geoeffnet[0].headerAction, null, 'ohne Schreibrecht kein Erfassen');
-    assert.doesNotMatch(health.vitalSheetMarkup(vitalMetric('weight')), /data-vital-edit/);
+    assert.doesNotMatch(health.vitalSheetMarkup(/** @type {import('../public/pages/health/format.ts').VitalMetric} */ (/** @type {unknown} */ (vitalMetric('weight')))), /data-vital-edit/);
   }, { access: 'read' });
   await imBlatt(() => {
-    const leer = health.vitalSheetMarkup(vitalMetric('height'));
+    const leer = health.vitalSheetMarkup(/** @type {import('../public/pages/health/format.ts').VitalMetric} */ (/** @type {unknown} */ (vitalMetric('height'))));
     assert.match(leer, /health\.vitals\.noValue/);
     assert.doesNotMatch(leer, /data-sheet-range|data-sheet-step/, 'ohne Wert gibt es keinen Zeitraum zum Blaettern');
   });
@@ -417,7 +417,7 @@ test('M3: Bearbeiten aus dem Blatt fuehrt im selben Zug zurueck ins Blatt - auss
   const messung = { id: 9, type: 'weight', value_num: 65.2, unit: 'kg', measured_at: '2026-09-22T07:00' };
   await imBlatt((geoeffnet) => {
     const zurueck = () => {};
-    health.openVitalModal({ row: messung, onClose: zurueck });
+    health.openVitalModal({ row: /** @type {import('../public/pages/health/types.ts').VitalRow} */ (/** @type {unknown} */ (messung)), onClose: zurueck });
     assert.equal(geoeffnet.at(-1).onClose, zurueck, 'der Dialog reicht den Rueckweg an openModal weiter');
   });
   // Die Verdrahtung: Bearbeiten und Erfassen aus dem Blatt nehmen den Rueckweg mit.
@@ -512,7 +512,7 @@ test('Vitalwerte: runde Achsenwerte und eine X-Achse ueber den ganzen Zeitraum',
     { id: 2, type: 'bp', value_num: 118, value_num2: 76, value_num3: 55, measured_at: '2026-09-20T08:00' },
   ];
   const series = computeVitalSeries(rows, { type: 'bp', range: 'month', anchor: '2026-09-15' });
-  const svg = health.chartMarkup(vitalMetric('bp'), series);
+  const svg = health.chartMarkup(/** @type {import('../public/pages/health/format.ts').VitalMetric} */ (/** @type {unknown} */ (vitalMetric('bp'))), /** @type {import('../public/pages/health/charts.ts').VitalSeries} */ (/** @type {unknown} */ (series)));
   const ticks = yTicks(svg);
   assert.ok(ticks.length >= 4, `keine Werteachse gefunden: ${ticks}`);
   const step = Math.abs(ticks[0] - ticks[1]);
@@ -569,14 +569,14 @@ test('Schlaf auf der Karte: kurze Form „7:30" plus Einheit, der lange Satz ble
   await imBlatt(() => {
     const sleep = vitalMetric('sleep');
     const series = computeVitalSeries([{ id: 1, type: 'sleep', value_num: 7.5, measured_at: '2026-09-22T07:00' }], { type: 'sleep', range: 'month', anchor: '2026-09-27' });
-    for (const [wo, html] of [['Karte', health.cardMarkup(sleep, series, { phone: true })], ['Uebersicht', health.overviewVitalCardMarkup(sleep, series)]]) {
+    for (const [wo, html] of [['Karte', health.cardMarkup(/** @type {import('../public/pages/health/format.ts').VitalMetric} */ (/** @type {unknown} */ (sleep)), /** @type {import('../public/pages/health/charts.ts').VitalSeries} */ (/** @type {unknown} */ (series)), { phone: true })], ['Uebersicht', health.overviewVitalCardMarkup(/** @type {import('../public/pages/health/format.ts').VitalMetric} */ (/** @type {unknown} */ (sleep)), /** @type {import('../public/pages/health/charts.ts').VitalSeries} */ (/** @type {unknown} */ (series)))]]) {
       const wert = html.match(/<span class="metric-card__value">([^<]*)<\/span>/)?.[1];
       assert.equal(wert, '7:30', `${wo}: der Wert ist die kurze Form`);
       assert.match(html, /<span class="metric-card__unit">[^<]+<\/span>/, `${wo}: die Einheit steht daneben`);
       assert.doesNotMatch(html, /health\.duration\.hm/, `${wo}: kein Satz „7 Std. 30 Min." auf der Karte`);
     }
     const kurz = computeVitalSeries([{ id: 2, type: 'sleep', value_num: 6 + 5 / 60, measured_at: '2026-09-22T07:00' }], { type: 'sleep', range: 'month', anchor: '2026-09-27' });
-    assert.match(health.cardMarkup(sleep, kurz), /<span class="metric-card__value">6:05<\/span>/, 'Minuten zweistellig');
+    assert.match(health.cardMarkup(/** @type {import('../public/pages/health/format.ts').VitalMetric} */ (/** @type {unknown} */ (sleep)), /** @type {import('../public/pages/health/charts.ts').VitalSeries} */ (/** @type {unknown} */ (kurz))), /<span class="metric-card__value">6:05<\/span>/, 'Minuten zweistellig');
   });
 });
 
@@ -714,7 +714,7 @@ test('R16: vier Messungen der Vorwoche ergeben am Monatsanfang einen Trend', () 
   const series = computeVitalSeries(rows, { type: 'weight', range: 'month', anchor: R16_TODAY, today: R16_TODAY });
   assert.equal(series.points.filter((p) => p.count > 0).length, 4, 'alle vier liegen im Fenster');
   assert.deepEqual([series.from, series.to], ['2026-09-06', R16_TODAY], 'die Beschriftung nennt den gleitenden Bereich');
-  const svg = health.chartMarkup(vitalMetric('weight'), series);
+  const svg = health.chartMarkup(/** @type {import('../public/pages/health/format.ts').VitalMetric} */ (/** @type {unknown} */ (vitalMetric('weight'))), /** @type {import('../public/pages/health/charts.ts').VitalSeries} */ (/** @type {unknown} */ (series)));
   assert.match(svg, /<polyline/, 'eine Kurve, kein "zu wenige Messwerte"');
   assert.doesNotMatch(svg, /health\.vitals\.sparse/);
 });
@@ -746,7 +746,7 @@ test('R16: die Jahresachse nennt Monate, keine Monatsersten', () => {
     { id: 2, type: 'weight', value_num: 71, unit: 'kg', measured_at: '2026-08-10T07:00' },
   ];
   const series = computeVitalSeries(rows, { type: 'weight', range: 'year', anchor: R16_TODAY, today: R16_TODAY });
-  const svg = health.chartMarkup(vitalMetric('weight'), series);
+  const svg = health.chartMarkup(/** @type {import('../public/pages/health/format.ts').VitalMetric} */ (/** @type {unknown} */ (vitalMetric('weight'))), /** @type {import('../public/pages/health/charts.ts').VitalSeries} */ (/** @type {unknown} */ (series)));
   const axis = [...svg.matchAll(/class="chart__axis" text-anchor="[a-z]+">([^<]*)</g)].map((m) => m[1]);
   assert.equal(axis.length, 3);
   for (const label of axis) {
@@ -801,7 +801,7 @@ test('R18: die Kennzahlkarte hat vier feste Zeilen - Kopf, Wert, Trendlinie, Met
       { id: 1, type: 'weight', value_num: 65, measured_at: '2026-09-22T07:00' },
       { id: 2, type: 'weight', value_num: 66, measured_at: '2026-09-12T07:00' },
     ], { type: 'weight', range: 'month', anchor: '2026-09-27' });
-    const html = health.cardMarkup(weight, series);
+    const html = health.cardMarkup(/** @type {import('../public/pages/health/format.ts').VitalMetric} */ (/** @type {unknown} */ (weight)), /** @type {import('../public/pages/health/charts.ts').VitalSeries} */ (/** @type {unknown} */ (series)));
     const order = ['metric-card__head', 'metric-card__body', 'metric-card__spark', 'metric-card__meta'].map((cls) => html.indexOf(`class="${cls}"`));
     assert.ok(order.every((at, i) => at > 0 && (i === 0 || at > order[i - 1])), `Kopf, Wert, Trendlinie, Meta: ${order}`);
     // Trendlinie: Flaeche unter der Linie, Endpunkt als Linie der Laenge null (kein gestreckter Kreis).
@@ -1156,7 +1156,7 @@ test('R21 D6: die Vitalwerte-Seite zeigt keine leere Kachel mehr - auf keiner Br
 
 test('R21 D6: Achsen mit Einheit und Mindestspanne, der Puls auf eigener Achse, Reihen direkt beschriftet', () => {
   const bp = computeVitalSeries(R21_ROWS, { type: 'bp', range: 'month', anchor: '2026-10-21' });
-  const html = health.chartMarkup(vitalMetric('bp'), bp);
+  const html = health.chartMarkup(/** @type {import('../public/pages/health/format.ts').VitalMetric} */ (/** @type {unknown} */ (vitalMetric('bp'))), /** @type {import('../public/pages/health/charts.ts').VitalSeries} */ (/** @type {unknown} */ (bp)));
   const svgs = html.match(/<svg class="chart health-chart[^"]*"/g) ?? [];
   assert.equal(svgs.length, 2, 'Blutdruck und Puls je eine Achse');
   const [druck, puls] = html.split(/<svg class="chart health-chart/).slice(1);
@@ -1171,7 +1171,7 @@ test('R21 D6: Achsen mit Einheit und Mindestspanne, der Puls auf eigener Achse, 
   assert.doesNotMatch(html, /health-chart__legend/, 'keine Farblegende mehr');
   // Blutzucker zwischen 88 und 90: die Achse steht mindestens 40 mg/dL weit.
   const zucker = [88, 90, 89].map((v, i) => ({ id: 10 + i, type: 'glucose', value_num: v, unit: 'mg/dL', measured_at: `2026-10-1${i + 1}T07:00` }));
-  const gl = health.chartMarkup(vitalMetric('glucose'), computeVitalSeries(zucker, { type: 'glucose', range: 'month', anchor: '2026-10-21' }));
+  const gl = health.chartMarkup(/** @type {import('../public/pages/health/format.ts').VitalMetric} */ (/** @type {unknown} */ (vitalMetric('glucose'))), /** @type {import('../public/pages/health/charts.ts').VitalSeries} */ (/** @type {unknown} */ (computeVitalSeries(zucker, { type: 'glucose', range: 'month', anchor: '2026-10-21' }))));
   const ticks = yTicks(gl);
   assert.ok(Math.max(...ticks) - Math.min(...ticks) >= 40, `Achse ${ticks.join('/')} dramatisiert 2 mg/dL Rauschen`);
   assert.ok(ticks.every((v) => Number.isInteger(v)), `keine halben Schritte: ${ticks.join('/')}`);
@@ -1186,7 +1186,7 @@ test('#2538: kein Serienname ueberdeckt eine Marke - die Kopfzeile nennt die End
   // Ein Augustwert, damit auch das Jahr zwei Monatsbalken hat.
   dicht.push({ id: 99, type: 'bp', value_num: 124, value_num2: 80, value_num3: 70, unit: 'mmHg', measured_at: '2026-08-15T08:00' });
   for (const range of ['month', 'week', 'day', 'year']) {
-    const html = health.chartMarkup(vitalMetric('bp'), computeVitalSeries(dicht, { type: 'bp', range, anchor: '2026-09-30', today: '2026-10-05' }));
+    const html = health.chartMarkup(/** @type {import('../public/pages/health/format.ts').VitalMetric} */ (/** @type {unknown} */ (vitalMetric('bp'))), /** @type {import('../public/pages/health/charts.ts').VitalSeries} */ (/** @type {unknown} */ (computeVitalSeries(dicht, { type: 'bp', range, anchor: '2026-09-30', today: '2026-10-05' }))));
     const plots = html.match(/<svg[\s\S]*?<\/svg>/g) ?? [];
     assert.ok(plots.length >= 1, `${range}: ein Diagramm`);
     for (const svg of plots) {
@@ -1203,11 +1203,11 @@ test('#2538: kein Serienname ueberdeckt eine Marke - die Kopfzeile nennt die End
   const abraeumen = installMiniDom();
   let einzeln;
   try {
-    einzeln = health.chartMarkup(vitalMetric('bp'), computeVitalSeries(dicht.slice(0, 1), { type: 'bp', range: 'month', anchor: '2026-09-30', today: '2026-10-05' }));
+    einzeln = health.chartMarkup(/** @type {import('../public/pages/health/format.ts').VitalMetric} */ (/** @type {unknown} */ (vitalMetric('bp'))), /** @type {import('../public/pages/health/charts.ts').VitalSeries} */ (/** @type {unknown} */ (computeVitalSeries(dicht.slice(0, 1), { type: 'bp', range: 'month', anchor: '2026-09-30', today: '2026-10-05' }))));
   } finally { abraeumen(); }
   assert.doesNotMatch(einzeln, /health\.vitals\.barKey/, 'ohne Balken keine Zeile');
   const zucker = [88, 90, 89].map((v, i) => ({ id: 10 + i, type: 'glucose', value_num: v, unit: 'mg/dL', measured_at: `2026-10-1${i + 1}T07:00` }));
-  assert.doesNotMatch(health.chartMarkup(vitalMetric('glucose'), computeVitalSeries(zucker, { type: 'glucose', range: 'month', anchor: '2026-10-21' })), /health\.vitals\.barKey/);
+  assert.doesNotMatch(health.chartMarkup(/** @type {import('../public/pages/health/format.ts').VitalMetric} */ (/** @type {unknown} */ (vitalMetric('glucose'))), /** @type {import('../public/pages/health/charts.ts').VitalSeries} */ (/** @type {unknown} */ (computeVitalSeries(zucker, { type: 'glucose', range: 'month', anchor: '2026-10-21' })))), /health\.vitals\.barKey/);
   // Der Rand aus #1798 hielt nur die Namen lesbar, die jetzt fehlen.
   const css = readFileSync(new URL('../public/styles/health.css', import.meta.url), 'utf8');
   assert.doesNotMatch(css, /health-chart__series-label/, 'kein Halo fuer einen Namen, den es nicht mehr gibt');
@@ -1280,7 +1280,7 @@ test('#1699: die Tagesansicht ist EIN Datum mit jeder Messung als eigener Punkt'
 
 test('#1699: Woche und Monat zeichnen je Tag ein Band vom kleinsten zum groessten Wert', () => {
   const s = computeVitalSeries(zuckerTag, { type: 'glucose', range: 'month', anchor: '2026-09-27', today: '2026-10-05' });
-  const svg = health.chartMarkup(vitalMetric('glucose'), s);
+  const svg = health.chartMarkup(/** @type {import('../public/pages/health/format.ts').VitalMetric} */ (/** @type {unknown} */ (vitalMetric('glucose'))), /** @type {import('../public/pages/health/charts.ts').VitalSeries} */ (/** @type {unknown} */ (s)));
   const baender = [...svg.matchAll(/<line class="health-chart__range"[^>]*y1="([\d.]+)"[^>]*y2="([\d.]+)"/g)];
   assert.equal(baender.length, 1, 'nur der Tag mit Spanne bekommt ein Band; der Einzelwert bleibt Punkt');
   const ticks = yTicks(svg);
@@ -1296,7 +1296,7 @@ test('#1798: Blutdruck in Woche/Monat ist ein Balken JE MESSUNG von diastolisch 
     { id: 4, type: 'bp', value_num: 125, value_num2: null, value_num3: null, measured_at: '2026-09-20T08:00' },
   ];
   const s = computeVitalSeries(rows, { type: 'bp', range: 'month', anchor: '2026-09-27', today: '2026-10-05' });
-  const svg = health.chartMarkup(vitalMetric('bp'), s);
+  const svg = health.chartMarkup(/** @type {import('../public/pages/health/format.ts').VitalMetric} */ (/** @type {unknown} */ (vitalMetric('bp'))), /** @type {import('../public/pages/health/charts.ts').VitalSeries} */ (/** @type {unknown} */ (s)));
   const primaer = svg.split('health-chart--secondary')[0];
   const balken = [...primaer.matchAll(/<line class="health-chart__bp"[^>]*x1="([\d.]+)"/g)].map((m) => Number(m[1]));
   assert.equal(balken.length, 3, 'drei Paare, drei Balken - zwei am selben Tag nebeneinander');
@@ -1308,7 +1308,7 @@ test('#1798: Blutdruck in Woche/Monat ist ein Balken JE MESSUNG von diastolisch 
 
 test('#1699: die Tagesansicht legt jede Messung an ihre Uhrzeit auf einer Stundenachse', () => {
   const s = computeVitalSeries(zuckerTag, { type: 'glucose', range: 'day', anchor: '2026-09-15', today: '2026-10-05' });
-  const svg = health.chartMarkup(vitalMetric('glucose'), s);
+  const svg = health.chartMarkup(/** @type {import('../public/pages/health/format.ts').VitalMetric} */ (/** @type {unknown} */ (vitalMetric('glucose'))), /** @type {import('../public/pages/health/charts.ts').VitalSeries} */ (/** @type {unknown} */ (s)));
   const { left, right } = chartScales();
   const cx = [...svg.matchAll(/<circle cx="([\d.]+)"/g)].map((m) => Number(m[1]));
   assert.equal(cx.length, 2);
@@ -1316,12 +1316,12 @@ test('#1699: die Tagesansicht legt jede Messung an ihre Uhrzeit auf einer Stunde
   assert.ok(Math.abs(cx[1] - (left + (780 / 1440) * (right - left))) < 1, `13:00 steht bei ${cx[1]}`);
   // Eine einzelne Messung am Tag ist in dieser Ansicht genau die Auskunft.
   const eine = computeVitalSeries(zuckerTag, { type: 'glucose', range: 'day', anchor: '2026-09-18', today: '2026-10-05' });
-  assert.doesNotMatch(health.chartMarkup(vitalMetric('glucose'), eine), /health\.vitals\.sparse/);
+  assert.doesNotMatch(health.chartMarkup(/** @type {import('../public/pages/health/format.ts').VitalMetric} */ (/** @type {unknown} */ (vitalMetric('glucose'))), /** @type {import('../public/pages/health/charts.ts').VitalSeries} */ (/** @type {unknown} */ (eine))), /health\.vitals\.sparse/);
 });
 
 test('#1699: die Messliste nennt Uhrzeit und Notiz', async () => {
   await imBlatt(() => {
-    const html = health.recentMeasurementsMarkup(vitalMetric('glucose'));
+    const html = health.recentMeasurementsMarkup(/** @type {import('../public/pages/health/format.ts').VitalMetric} */ (/** @type {unknown} */ (vitalMetric('glucose'))));
     assert.match(html, /class="health-recent__time"[^>]*>13:00</);
     assert.match(html, /class="health-recent__note"[^>]*>2 Knoppers</);
     assert.equal((html.match(/health-recent__note/g) || []).length, 2, 'ohne Notiz keine leere Zeile');
@@ -1330,7 +1330,7 @@ test('#1699: die Messliste nennt Uhrzeit und Notiz', async () => {
 
 test('#1699: der Zeitraum-Umschalter beginnt mit "Tag"', async () => {
   await imBlatt(() => {
-    const html = health.vitalSheetMarkup(vitalMetric('weight'));
+    const html = health.vitalSheetMarkup(/** @type {import('../public/pages/health/format.ts').VitalMetric} */ (/** @type {unknown} */ (vitalMetric('weight'))));
     assert.deepEqual([...html.matchAll(/data-sheet-range="(\w+)"/g)].map((m) => m[1]), ['day', 'week', 'month', 'year']);
   });
 });

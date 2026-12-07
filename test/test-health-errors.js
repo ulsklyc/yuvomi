@@ -262,12 +262,12 @@ const assertNoServerText = () => {
 // die Zeile steht noch" - deshalb nie ein Erfolg, sondern der Satz und frischer
 // Stand vom Server (Codex an #1971).
 const LOESCHEN = [
-  ['Medikament', () => page.deleteMed({ id: 3 }), '/health/medications/3', 'health_medication_not_found', 'health.errorMedicationGone', 'health.meds.deleteError', null],
+  ['Medikament', () => page.deleteMed(/** @type {import('../public/pages/health/types.ts').MedicationRow} */ (/** @type {unknown} */ ({ id: 3 }))), '/health/medications/3', 'health_medication_not_found', 'health.errorMedicationGone', 'health.meds.deleteError', null],
   ['Dosis-Eintrag', () => page.deleteMedLog({ id: 4 }), '/health/logs/4', 'health_dose_not_found', 'health.errorDoseGone', 'health.meds.log.saveError', null],
-  ['Befund', () => page.deleteLabReport({ id: 5 }), '/health/labs/5', 'health_lab_report_not_found', 'health.errorLabReportGone', 'health.labs.deleteError', '/health/labs'],
-  ['Aktivitaet', () => page.deleteActivity({ id: 6 }), '/health/activities/6', 'health_activity_not_found', 'health.errorActivityGone', 'health.activity.deleteError', '/health/activities'],
-  ['Periode', () => page.deletePeriod({ id: 7 }), '/health/cycle/periods/7', 'health_cycle_period_not_found', 'health.errorPeriodGone', 'health.cycle.deleteError', '/health/cycle/periods'],
-  ['Tageseintrag', () => page.deleteDayLog({ id: 8 }), '/health/cycle/logs/8', 'health_cycle_log_not_found', 'health.errorCycleDayGone', 'health.cycle.deleteError', '/health/cycle/logs'],
+  ['Befund', () => page.deleteLabReport(/** @type {import('../public/pages/health/types.ts').LabReportRow} */ (/** @type {unknown} */ ({ id: 5 }))), '/health/labs/5', 'health_lab_report_not_found', 'health.errorLabReportGone', 'health.labs.deleteError', '/health/labs'],
+  ['Aktivitaet', () => page.deleteActivity(/** @type {import('../public/pages/health/types.ts').ActivityRow} */ (/** @type {unknown} */ ({ id: 6 }))), '/health/activities/6', 'health_activity_not_found', 'health.errorActivityGone', 'health.activity.deleteError', '/health/activities'],
+  ['Periode', () => page.deletePeriod(/** @type {import('../public/pages/health/types.ts').CyclePeriodRow} */ (/** @type {unknown} */ ({ id: 7 }))), '/health/cycle/periods/7', 'health_cycle_period_not_found', 'health.errorPeriodGone', 'health.cycle.deleteError', '/health/cycle/periods'],
+  ['Tageseintrag', () => page.deleteDayLog(/** @type {import('../public/pages/health/types.ts').CycleDayLogRow} */ (/** @type {unknown} */ ({ id: 8 }))), '/health/cycle/logs/8', 'health_cycle_log_not_found', 'health.errorCycleDayGone', 'health.cycle.deleteError', '/health/cycle/logs'],
 ];
 
 // Seit R23 (D6) gehen Dosis-Eintrag, Aktivitaet, Periode und Tageseintrag mit
@@ -361,7 +361,7 @@ test('Seite: ein Messwert mit Ruecknahme-Toast, dessen Loeschen "nicht gefunden"
 test('Seite: das Medikament ist weg, waehrend der Dialog offen ist - sein Satz, der Dialog geht zu, die Seite laedt nach', async () => {
   // Ein anderer Fall des "gibt es nicht mehr" am Loeschweg: nicht das Ding selbst.
   const { closed } = await mit({ delete: async () => { throw fehler(404, 'health_dose_not_found'); } },
-    () => page.deleteMed({ id: 3 }));
+    () => page.deleteMed(/** @type {import('../public/pages/health/types.ts').MedicationRow} */ (/** @type {unknown} */ ({ id: 3 }))));
   assert.deepEqual(toasts, [['health.errorDoseGone', 'danger']]);
   assert.equal(closed.length, 1);
 });
@@ -563,7 +563,7 @@ test('Einstellungen: eine Vorsorgeart speichern, die ein anderer Admin geloescht
 // Seite reicht den VOR der Anfrage gemerkten Kontext hinein. Ohne ihn traefe
 // das force-Schliessen den Dialog, der gerade offen ist, samt seinen Eingaben.
 const ERFOLGSWEGE = [
-  ['Messwert', () => dialog(() => page.openVitalModal({ type: 'weight' }), {
+  ['Messwert', () => dialog(() => page.openVitalModal(/** @type {import('../public/pages/health/dialogs/vital.ts').OpenVitalOptions} */ (/** @type {unknown} */ ({ type: 'weight' }))), {
     '#vital-measured-at': { value: '2026-01-05T08:00' }, '#vital-value': { value: '70' },
   }), '#vital-form'],
   ['Dosis-Eintrag', () => dialog(() => page.openMedLogModal(4), { '#medlog-status': { value: 'skipped' } }), '#medlog-form'],
@@ -739,7 +739,7 @@ test('Seite: Import der Historie ohne Inhalt meldet am Einfuegefeld, Aktivitaet 
     // Handler an, bevor er etwas sendet (Messwert, Zyklus-Einstellungen).
     gemeldet.length = 0;
     globalThis.__constraintErrors = (form) => [[form ?? 'feld', 'common.fieldMin{"min":"15"}']];
-    const vital = await dialog(() => page.openVitalModal({ type: 'weight' }), {
+    const vital = await dialog(() => page.openVitalModal(/** @type {import('../public/pages/health/dialogs/vital.ts').OpenVitalOptions} */ (/** @type {unknown} */ ({ type: 'weight' }))), {
       '#vital-measured-at': { value: '2026-01-05T08:00' }, '#vital-value': { value: '70' },
     });
     const { calls } = await mit({}, () => vital.absenden('#vital-form'));

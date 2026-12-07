@@ -19,14 +19,14 @@ import type { VitalRow } from '../types.ts';
 import type { VitalMetric } from '../format.ts';
 
 /** Was der Dialog von aussen bekommt: der Bestand und die Rueckwege. */
-interface OpenVitalOptions {
+export interface OpenVitalOptions {
   row?: VitalRow | null;
   onClose?: () => unknown;
   onSaved?: (() => void | Promise<void>) | null;
 }
 
 /** Der abzusendende Datensatz einer Messung. */
-interface VitalBody {
+export interface VitalBody {
   type: string;
   measured_at: string;
   visibility: string;

@@ -84,9 +84,11 @@ export function fastingPreferencesHtml(settings = {}) {
   </div>`;
 }
 
+/** @typedef {{ id: number, revision?: number } | null} FastingRun */
+
 /**
- * @param {() => unknown} [onSaved]
- * @param {(() => unknown) | null} [active]
+ * @param {(settings: object) => unknown} [onSaved]
+ * @param {FastingRun | (() => FastingRun) | null} [active]  das laufende Fasten, oder ein Getter darauf
  */
 export function wireFastingPreferences(root, initial, onSaved = () => {}, active = null) {
   let settings = { ...initial };

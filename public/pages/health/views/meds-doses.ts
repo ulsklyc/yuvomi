@@ -55,7 +55,7 @@ const DOSE_HOOKS = { take: 'data-dose-take', skip: 'data-dose-skip' };
 export const OVERVIEW_DOSE_HOOKS = { take: 'data-ov-dose-take', skip: 'data-ov-dose-skip' };
 
 /** Eine faellige Dosis, wie computeDueDoses() sie liefert. */
-interface DueDose {
+export interface DueDose {
   scheduleId: number | null;
   medicationId: number | null;
   date: string;

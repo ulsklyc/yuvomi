@@ -34,7 +34,7 @@ interface FastingRow {
 /** Die Antwort von `/health/fasting/state`, so weit die Ansicht sie liest. */
 interface FastingState {
   settings?: { user_id?: number | null; zone_mode?: string | null } | null;
-  active: { start_at: string; start_tzid: string; goal_minutes?: number | null } | null;
+  active: { id: number; revision?: number; start_at: string; start_tzid: string; goal_minutes?: number | null } | null;
   history?: FastingRow[] | null;
   history_next_cursor?: string | null;
   history_has_more?: boolean;

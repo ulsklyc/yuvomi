@@ -1875,14 +1875,14 @@ const FRUCHTBAR = Object.freeze({
 test('G2: neben dem Ring sagt die Blase nichts, was der Ring schon sagt', () => {
   imZyklus(() => {
     // Ohne Ring (Schwangerschaft, Aufrufer ohne Ring): Zeile 1 und das Fenster wie bisher.
-    const allein = healthPage.cycleBubbleMarkup(FRUCHTBAR, null, true);
+    const allein = healthPage.cycleBubbleMarkup(/** @type {import('../public/pages/health/views/cycle-model.ts').CyclePrediction} */ (/** @type {unknown} */ (FRUCHTBAR)), null, true);
     assert.match(allein, /cycle-bubble__line1/);
     assert.match(allein, /health\.cycle\.bubble\.fertile\b/);
     // Mit Ring: Zyklustag/Phase stehen im Ring, das Fenster in der Kachel - keine Blase.
-    assert.equal(healthPage.cycleBubbleMarkup(FRUCHTBAR, null, true, { withRing: true }), '');
+    assert.equal(healthPage.cycleBubbleMarkup(/** @type {import('../public/pages/health/views/cycle-model.ts').CyclePrediction} */ (/** @type {unknown} */ (FRUCHTBAR)), null, true, { withRing: true }), '');
     // Hat sie etwas Eigenes zu sagen, sagt sie NUR das.
     const faellig = { ...FRUCHTBAR, phase: 'luteal', daysUntilNext: 0 };
-    const mitRing = healthPage.cycleBubbleMarkup(faellig, null, true, { withRing: true });
+    const mitRing = healthPage.cycleBubbleMarkup(/** @type {import('../public/pages/health/views/cycle-model.ts').CyclePrediction} */ (/** @type {unknown} */ (faellig)), null, true, { withRing: true });
     assert.match(mitRing, /health\.cycle\.bubble\.periodToday/);
     assert.match(mitRing, /data-action="cycle-bubble-start-period"/);
     assert.doesNotMatch(mitRing, /cycle-bubble__line1/);
@@ -1892,15 +1892,15 @@ test('G2: neben dem Ring sagt die Blase nichts, was der Ring schon sagt', () => 
 test('G2: der Fuss traegt genau EINEN Hinweis - den zur Fruchtbarkeit, wenn sie gezeigt wird', () => {
   imZyklus(() => {
     const count = (html) => (html.match(/class="health-disclaimer/g) || []).length;
-    const mitFenster = healthPage.cycleFooterMarkup(true, FRUCHTBAR);
+    const mitFenster = healthPage.cycleFooterMarkup(true, /** @type {import('../public/pages/health/views/cycle-model.ts').CyclePrediction} */ (/** @type {unknown} */ (FRUCHTBAR)));
     assert.equal(count(mitFenster), 1);
     assert.match(mitFenster, /health\.cycle\.fertilityDisclaimer/);
     assert.doesNotMatch(mitFenster, />health\.disclaimer</);
-    const bestaetigt = healthPage.cycleFooterMarkup(true, { ...FRUCHTBAR, ovulationConfirmed: true });
+    const bestaetigt = healthPage.cycleFooterMarkup(true, /** @type {import('../public/pages/health/views/cycle-model.ts').CyclePrediction} */ (/** @type {unknown} */ ({ ...FRUCHTBAR, ovulationConfirmed: true })));
     assert.match(bestaetigt, /health\.cycle\.fertilityDisclaimerConfirmed/);
     // Ohne Fruchtbarkeit (Verhuetung, Schwangerschaft, keine Daten): der allgemeine.
     for (const ohne of [{ ...FRUCHTBAR, trackFertility: false }, { ...FRUCHTBAR, isPregnant: true }, null]) {
-      const fuss = healthPage.cycleFooterMarkup(true, ohne);
+      const fuss = healthPage.cycleFooterMarkup(true, /** @type {import('../public/pages/health/views/cycle-model.ts').CyclePrediction} */ (/** @type {unknown} */ (ohne)));
       assert.equal(count(fuss), 1);
       assert.match(fuss, />health\.disclaimer</);
     }
@@ -2079,7 +2079,7 @@ test('R17: jede Zelle des Zyklus-Kalenders nennt im Label, was sie zeigt - als K
 // Eisprung) und die Zusatzmarker: am Label-Baustein selbst, mit festen Zellen.
 test('R17: cycleDayLabel() nennt heute, Vorhersage, Eisprung, Symptom-Overlay und PMS mit den Texten der Legende', () => {
   const zelle = (over = {}) => ({ dateKey: '2026-07-10', isToday: false, phase: null, predicted: false, confirmed: false, flow: null, hasLog: false, ...over });
-  const label = (over, marks) => healthPage.cycleDayLabel(zelle(over), marks);
+  const label = (over, marks) => healthPage.cycleDayLabel(/** @type {import('../public/pages/health/views/cycle-model.ts').CycleCalendarCell} */ (/** @type {unknown} */ (zelle(over))), marks);
   // R20: die sichtbare Ziffer („10") fuehrt, damit der Name das Etikett enthaelt.
   assert.equal(label({}), '10, 2026-07-10');
   assert.equal(label({ isToday: true }), '10, 2026-07-10, health.cycle.legend.today');
