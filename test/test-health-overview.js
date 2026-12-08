@@ -7,6 +7,7 @@
  * Ausführen: node --loader ./test/test-browser-loader.mjs --test test/test-health-overview.js
  */
 import assert from 'node:assert/strict';
+import { markupOf } from './lit-markup.js';
 import test from 'node:test';
 
 const { upcomingDoses, computeAdherenceStreak } = await import('../public/utils/health-overview.js');
@@ -162,7 +163,7 @@ test('R17: das Vitalwerte-Band bringt seinen Abstand selbst mit - welche Spalte 
   const abraeumen = installMiniDom();
   h.setViewStateForTest('overview', { vitals: [{ id: 1, type: 'weight', value_num: 70, unit: 'kg', measured_at: '2026-10-05T07:00' }] });
   try {
-    const karten = select(parseHtml(h.overviewGridMarkup({ phone: false })), '.health-overview__card');
+    const karten = select(parseHtml(markupOf(h.overviewGridMarkup({ phone: false }))), '.health-overview__card');
     const band = karten.find((k) => k.classList.contains('health-overview__card--vitals'));
     assert.ok(band, 'Vorbedingung: das Band ist gezeichnet');
     const vor = karten[karten.indexOf(band) - 1];

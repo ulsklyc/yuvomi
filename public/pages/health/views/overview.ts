@@ -4,8 +4,9 @@
  */
 
 import { api } from '/api.js';
+import { html, nothing } from 'lit-html';
 import { t } from '/i18n.js';
-import { esc } from '/utils/html.js';
+import { draw, foreign, type Markup } from '/utils/lit-draw.ts';
 import { expandIn } from '/utils/ux.js';
 import { addLocalDays, todayKey } from '/shared/date.js';
 import { installPopoverMenus } from '/utils/popover-menu.js';
@@ -39,9 +40,7 @@ export function maybeMountOverview(activeRoute: string) {
 }
 
 async function mountOverview() {
-  overview.root!.replaceChildren();
-  overview.root!.insertAdjacentHTML('beforeend',
-    areaLoadingMarkup('overview', 'list'));
+  draw(overview.root!, html`${foreign(areaLoadingMarkup('overview', 'list'))}`);
 
   try {
     const today = todayKey();
@@ -156,13 +155,13 @@ export function renderOverviewShell() {
     return;
   }
 
-  overview.root.insertAdjacentHTML('beforeend', `
-    ${personSwitcherMarkup(overview.members, overview.personId, overview.meId,
-      { menuId: 'health-person-menu-overview', label: t('health.overview.personsLabel') })}
-    ${readOnlyBannerMarkup(overview.members, overview.personId, canEditFor(overview.personId, overview.meId), overview.meId)}
+  draw(overview.root, html`
+    ${foreign(personSwitcherMarkup(overview.members, overview.personId, overview.meId,
+      { menuId: 'health-person-menu-overview', label: t('health.overview.personsLabel') }))}
+    ${foreign(readOnlyBannerMarkup(overview.members, overview.personId, canEditFor(overview.personId, overview.meId), overview.meId))}
     ${overviewBriefMarkup()}
     ${overviewGridMarkup()}
-    ${disclaimerMarkup()}
+    ${foreign(disclaimerMarkup())}
   `);
   if (window.lucide) window.lucide.createIcons({ el: overview.root });
   wireOverview();
@@ -193,27 +192,27 @@ export function overviewGridMarkup({ phone = isPhone() } = {}) {
   const vitalsCard = overviewCard('activity', phone ? 'health.overview.vitals.recentTitle' : 'health.overview.vitals.title',
     overviewVitalsMarkup(), 'vitals', { action: 'ov-go-vitals' });
   const prnHtml = prnMeds('overview').length
-    ? overviewCard('pill', 'health.meds.prn.title', prnListMarkup('overview'), 'prn') : '';
+    ? overviewCard('pill', 'health.meds.prn.title', foreign(prnListMarkup('overview')), 'prn') : nothing;
   const adherence = { title: t('health.overview.adherence.title'), html: overviewCard('trending-up', 'health.overview.adherence.title', overviewAdherenceMarkup()) };
   const cycleHtml = overviewCycleTileMarkup();
-  const cycleTile = cycleHtml ? { title: t('health.cycle.status.nextPeriod'), html: cycleHtml } : null;
+  const cycleTile = cycleHtml !== nothing ? { title: t('health.cycle.status.nextPeriod'), html: cycleHtml } : null;
   const reminders = { title: t('health.overview.reminders.title'), html: overviewCard('bell', 'health.overview.reminders.title', overviewUpcomingMarkup()) };
 
   if (!phone) {
     // Breit: alle Karten, in der bisherigen Reihenfolge.
-    return `
+    return html`
     <div class="health-overview__grid">
       ${due}
       ${prnHtml}
       ${adherence.html}
       ${vitalsCard}
-      ${cycleTile?.html ?? ''}
+      ${cycleTile?.html ?? nothing}
       ${reminders.html}
     </div>`;
   }
 
   // Titel und Markup zusammen: die Zeile nennt, was hinter ihr liegt.
-  const rest = [adherence, cycleTile, reminders].filter(Boolean) as Array<{ title: string; html: string }>;
+  const rest = [adherence, cycleTile, reminders].filter(Boolean) as Array<{ title: string; html: Markup }>;
 
   /* TELEFON: WAS HEUTE ANSTEHT ZUERST, DER REST HINTER EINER ZEILE (R16, R24).
    * Die Wurzel des Moduls IST dort die Uebersicht - „Heute faellig" und
@@ -224,7 +223,7 @@ export function overviewGridMarkup({ phone = isPhone() } = {}) {
    * aufklappt und nennt, was sie haelt. Die Reihenfolge im Baum ist die im
    * Bild, damit der Fokus dem Auge folgt. */
   const open = overview.moreExpanded;
-  return `
+  return html`
     <div class="health-overview__grid">
       ${due}
       ${prnHtml}
@@ -233,14 +232,14 @@ export function overviewGridMarkup({ phone = isPhone() } = {}) {
         <button type="button" class="health-vitals__more-row health-overview__more-toggle"
                 aria-expanded="${open ? 'true' : 'false'}" aria-controls="health-overview-more">
           <span class="health-vitals__more-text">
-            <span class="health-vitals__more-title">${esc(t('health.overview.moreTitle'))}</span>
-            <span class="health-vitals__more-names">${esc(rest.map((card) => card.title).join(', '))}</span>
+            <span class="health-vitals__more-title">${t('health.overview.moreTitle')}</span>
+            <span class="health-vitals__more-names">${rest.map((card) => card.title).join(', ')}</span>
           </span>
           <i data-lucide="chevron-down" class="icon-sm health-vitals__more-chevron" aria-hidden="true"></i>
         </button>
       </div>
-      <div class="health-overview__more" id="health-overview-more"${open ? '' : ' hidden'}>
-        ${rest.map((card) => card.html).join('')}
+      <div class="health-overview__more" id="health-overview-more" ?hidden=${!open}>
+        ${rest.map((card) => card.html)}
       </div>
     </div>`;
 }

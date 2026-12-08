@@ -3,14 +3,15 @@
  * Part of the health page; the entry and the order of the parts: health/index.ts.
  */
 
+import { html, nothing, svg, type TemplateResult } from 'lit-html';
 import { t, formatTime } from '/i18n.js';
 import { dateText } from '/utils/date-format.js';
-import { esc } from '/utils/html.js';
+import { foreign, foreignSvg, type Markup } from '/utils/lit-draw.ts';
 import { CHART, chartScales, chartXLabelsMarkup, niceDomain } from '/utils/chart.js';
 import { widenToSpan } from '/utils/health-vitals.js';
 import { emptyHintHTML } from '/utils/empty-state.js';
 import { fmtChannelValue, vitalValueText, type VitalAxis, type VitalMetric } from '../format.ts';
-import { CHANNEL_COLORS, chartGridFor, vitalPointLabel, type ChannelKey, type ChartGeo, type VitalSeries, type VitalSeriesMark } from '../charts.ts';
+import { CHANNEL_COLORS, chartGridFor, chartRatioStyle, vitalPointLabel, type ChannelKey, type ChartGeo, type VitalSeries, type VitalSeriesMark } from '../charts.ts';
 import { chartTableMarkup } from '../ui-parts.ts';
 
 /**
@@ -23,7 +24,7 @@ import { chartTableMarkup } from '../ui-parts.ts';
 export function chartMarkup(metric: VitalMetric, series: VitalSeries, geo: ChartGeo = CHART) {
   const axes: VitalAxis[] = metric.axes ?? [{ channels: metric.channels.map((_, idx) => idx) }];
   const charts = axes.map((axis, i) => axisChartMarkup(metric, series, geo, axis, { primary: i === 0 }));
-  return charts.join('');
+  return html`${charts}`;
 }
 
 /** Die Einheit, die an der Achse steht (R21, D6): Dauer in Stunden, Stufe ohne. */
@@ -74,7 +75,7 @@ function axisChartMarkup(metric: VitalMetric, series: VitalSeries, geo: ChartGeo
   // Eine zweite Achse ohne Werte (Blutdruck ohne Puls) entfaellt still; nur
   // die erste sagt, dass es nichts zu zeichnen gibt.
   if (!channels.length) {
-    return primary ? emptyHintHTML(t('health.vitals.noData'), { className: 'health-chart-empty' }) : '';
+    return primary ? html`${foreign(emptyHintHTML(t('health.vitals.noData'), { className: 'health-chart-empty' }))}` : nothing;
   }
   const hasValue = (r: VitalSeriesMark) => channels.some(({ key }) => r[key] !== null && r[key] !== undefined);
 
@@ -91,7 +92,7 @@ function axisChartMarkup(metric: VitalMetric, series: VitalSeries, geo: ChartGeo
     : bars ? marks.length >= 2
       : pts.filter(hasValue).length >= 2;
   if (!enough) {
-    return primary ? emptyHintHTML(t('health.vitals.sparse'), { className: 'health-chart-empty' }) : '';
+    return primary ? html`${foreign(emptyHintHTML(t('health.vitals.sparse'), { className: 'health-chart-empty' }))}` : nothing;
   }
 
   const unit = axisUnitText(metric, series, axis);
@@ -135,8 +136,8 @@ function axisChartMarkup(metric: VitalMetric, series: VitalSeries, geo: ChartGeo
   const y = (v: number) => bottom - ((v - min) / (max - min)) * (bottom - top);
   const labelOf = (m: VitalSeriesMark) => (m.bucket ? vitalPointLabel(series, m) : readingLabel(series, m));
 
-  let area = '';
-  let seriesSvg = '';
+  let area: Markup = nothing;
+  let seriesSvg: Markup | Markup[] = nothing;
   /* DIE ENDEN DES BALKENS STEHEN UEBER DEM DIAGRAMM, NICHT IM PLOT (#2538).
    * "Systolisch"/"Diastolisch" standen links der letzten Balkengruppe und
    * liefen im dichten Monat ueber die Balken der Vortage; der Puls trug seinen
@@ -144,7 +145,7 @@ function axisChartMarkup(metric: VitalMetric, series: VitalSeries, geo: ChartGeo
    * Die Schrift ist fest 12px, die Geometrie skaliert - wo ein Name keine
    * Marke trifft, weiss das Markup nicht. Eine Zeile im Abschnittskopf
    * (`.health-chart-section__caption`) trifft nie eine. */
-  let barKey = '';
+  let barKey: Markup = nothing;
 
   if (bars) {
     /* Mehrere Messungen eines Tages stehen NEBENEINANDER um ihren Tag, in der
@@ -156,6 +157,7 @@ function axisChartMarkup(metric: VitalMetric, series: VitalSeries, geo: ChartGeo
     const perBucket = new Map();
     for (const m of marks) perBucket.set(m.index, (perBucket.get(m.index) ?? 0) + 1);
     const seen = new Map();
+    let hasBar = false;
     const pieces = marks.map((m) => {
       let px = xOf(m);
       const n = hourly ? 1 : perBucket.get(m.index);
@@ -175,16 +177,17 @@ function axisChartMarkup(metric: VitalMetric, series: VitalSeries, geo: ChartGeo
       const x1 = px.toFixed(1);
       if (sys === null || dia === null) {
         // Ein Wert ohne Paar faellt auf einen Punkt zurueck.
-        return `<circle class="health-chart__bp-point" cx="${x1}" cy="${y((sys ?? dia)!).toFixed(1)}" r="3.5" fill="${color}"><title>${esc(title)}</title></circle>`;
+        return svg`<circle class="health-chart__bp-point" cx="${x1}" cy="${y((sys ?? dia)!).toFixed(1)}" r="3.5" fill="${color}"><title>${title}</title></circle>`;
       }
       // Stehen mehrere Balken an einem Tag, werden sie schmaler statt sich zu beruehren.
       const width = n > 1 ? Math.max(2, Math.min(6, gap / 2)) : 6;
-      return `<line class="health-chart__bp" x1="${x1}" x2="${x1}" y1="${y(Math.max(sys, dia)).toFixed(1)}" y2="${y(Math.min(sys, dia)).toFixed(1)}" stroke="${color}" stroke-width="${width.toFixed(1)}"><title>${esc(title)}</title></line>`;
+      hasBar = true;
+      return svg`<line class="health-chart__bp" x1="${x1}" x2="${x1}" y1="${y(Math.max(sys, dia)).toFixed(1)}" y2="${y(Math.min(sys, dia)).toFixed(1)}" stroke="${color}" stroke-width="${width.toFixed(1)}"><title>${title}</title></line>`;
     });
-    if (pieces.some((p) => p.startsWith('<line'))) {
-      barKey = `<p class="health-chart-section__caption">${esc(t('health.vitals.barKey'))}</p>`;
+    if (hasBar) {
+      barKey = html`<p class="health-chart-section__caption">${t('health.vitals.barKey')}</p>`;
     }
-    seriesSvg = pieces.join('');
+    seriesSvg = pieces;
   } else {
     // Flächenfüllung nur bei Einzelkanal-Metriken (Gewicht, Glukose …) und
     // nicht am Tag: dort sind es einzelne Messungen, keine Verlaufsflaeche.
@@ -195,7 +198,7 @@ function axisChartMarkup(metric: VitalMetric, series: VitalSeries, geo: ChartGeo
         const spine = vp.map((m) => `${xOf(m).toFixed(1)},${y(m[key]!).toFixed(1)}`).join(' ');
         const x0 = xOf(vp[0]).toFixed(1);
         const x1 = xOf(vp[vp.length - 1]).toFixed(1);
-        area = `<polygon class="health-chart__area" points="${x0},${bottom.toFixed(1)} ${spine} ${x1},${bottom.toFixed(1)}" />`;
+        area = svg`<polygon class="health-chart__area" points="${x0},${bottom.toFixed(1)} ${spine} ${x1},${bottom.toFixed(1)}" />`;
       }
     }
 
@@ -209,8 +212,8 @@ function axisChartMarkup(metric: VitalMetric, series: VitalSeries, geo: ChartGeo
       const color = CHANNEL_COLORS[pos % CHANNEL_COLORS.length];
       const chName = metric.channelLabelKeys?.[idx] ? t(metric.channelLabelKeys[idx]) : t(metric.labelKey);
       const linePts: string[] = [];
-      const dots: string[] = [];
-      const bands: string[] = [];
+      const dots: TemplateResult[] = [];
+      const bands: TemplateResult[] = [];
       marks.forEach((m) => {
         if (m[key] === null || m[key] === undefined) return;
         const px = xOf(m).toFixed(1);
@@ -223,23 +226,23 @@ function axisChartMarkup(metric: VitalMetric, series: VitalSeries, geo: ChartGeo
         const lo = m.bucket ? m.min?.[key] : null;
         const hi = m.bucket ? m.max?.[key] : null;
         if (lo !== null && lo !== undefined && hi! > lo) {
-          bands.push(`<line class="health-chart__range" x1="${px}" x2="${px}" y1="${y(hi!).toFixed(1)}" y2="${y(lo).toFixed(1)}" stroke="${color}" />`);
+          bands.push(svg`<line class="health-chart__range" x1="${px}" x2="${px}" y1="${y(hi!).toFixed(1)}" y2="${y(lo).toFixed(1)}" stroke="${color}" />`);
         }
         const valueText = m.bucket ? bucketValueText(metric, m, key) : fmtChannelValue(metric, m[key]);
-        dots.push(`<circle cx="${px}" cy="${py}" r="3.5" fill="${color}"><title>${esc(`${chName} · ${labelOf(m)}: ${valueText}`)}</title></circle>`);
+        dots.push(svg`<circle cx="${px}" cy="${py}" r="3.5" fill="${color}"><title>${`${chName} · ${labelOf(m)}: ${valueText}`}</title></circle>`);
       });
       const line = linePts.length >= 2
-        ? `<polyline fill="none" stroke="${color}" stroke-width="2" stroke-linejoin="round"
+        ? svg`<polyline fill="none" stroke="${color}" stroke-width="2" stroke-linejoin="round"
         stroke-linecap="round" points="${linePts.join(' ')}" />`
-        : '';
-      return `
-      ${bands.join('')}
+        : nothing;
+      return svg`
+      ${bands}
       ${line}
-      ${dots.join('')}`;
-    }).join('');
+      ${dots}`;
+    });
   }
 
-  const grid = chartGridFor(min, max, metric, geo, steps, unit);
+  const grid = foreignSvg(chartGridFor(min, max, metric, geo, steps, unit));
 
   // Screenreader-Datentabelle: dieselben Marken wie im Bild - je Messung oder
   // je Bucket mit Wert, ein Bucket mit seiner Spanne.
@@ -247,19 +250,18 @@ function axisChartMarkup(metric: VitalMetric, series: VitalSeries, geo: ChartGeo
   const tableHeaders = [t('health.vitals.field.measuredAt'), ...channels.map(({ idx }) => chLabel(idx))];
   const tableRows = marks.map((m) => [labelOf(m), ...channels.map(({ key }) => (m.bucket ? bucketValueText(metric, m, key) : fmtChannelValue(metric, m[key])))]);
   const caption = primary ? t(metric.labelKey) : channels.map(({ idx }) => chLabel(idx)).join(', ');
-  const table = tableRows.length ? chartTableMarkup(caption, tableHeaders, tableRows) : '';
+  const table = tableRows.length ? foreign(chartTableMarkup(caption, tableHeaders, tableRows)) : nothing;
   // Die Marken benennen den Zeitraum (Anfang, Mitte, Ende) an ihrer Stelle;
   // am Tag sind es Mitternacht, Mittag, Mitternacht.
-  const xLabels = hourly
+  const xLabels = foreignSvg(hourly
     ? chartXLabelsMarkup([formatTime('00:00'), formatTime('12:00'), formatTime('00:00')], geo)
-    : chartXLabelsMarkup(pts.map((p) => vitalPointLabel(series, p)), geo);
+    : chartXLabelsMarkup(pts.map((p) => vitalPointLabel(series, p)), geo));
   // `.chart` haelt das 3:1 der geteilten Geometrie (panel.css); eine hoehere
   // Flaeche nennt ihr eigenes Verhaeltnis.
-  const ratio = H === CHART.H ? '' : ` style="aspect-ratio: ${W} / ${H}"`;
 
-  return `${barKey}
-    <svg class="chart health-chart${primary ? '' : ' health-chart--secondary'}" viewBox="0 0 ${W} ${H}" role="img"${ratio}
-         aria-label="${esc(caption)}">
+  return html`${barKey}
+    <svg class="chart health-chart${primary ? '' : ' health-chart--secondary'}" viewBox="0 0 ${W} ${H}" role="img" style=${chartRatioStyle({ ...geo, W, H })}
+         aria-label="${caption}">
       ${grid}
       <g class="health-chart__lines">
         ${area}

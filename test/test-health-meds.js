@@ -5,6 +5,7 @@
  * Ausführen: node --loader ./test/test-browser-loader.mjs --test test/test-health-meds.js
  */
 import assert from 'node:assert/strict';
+import { markupOf } from './lit-markup.js';
 import test from 'node:test';
 import { parseHtml, select } from './fake-dom.js';
 import { sheet, px, PHONE, DESKTOP } from './css-cascade.js';
@@ -405,7 +406,7 @@ test('R24 E10: Einnehmen ist der Abhak-Ring vor der Zeile, mit Namen, in beiden 
   try {
     const renderers = [
       ['Medikamente', (d, m, l = null) => healthHelpers.dueRowMarkup(d, m, l)],
-      ['Uebersicht', (d, m, l = null) => healthHelpers.overviewDueRowMarkup(d, m, l, true)],
+      ['Uebersicht', (d, m, l = null) => markupOf(healthHelpers.overviewDueRowMarkup(d, m, l, true))],
     ];
     for (const [wo, render] of renderers) {
       const html = render(dosis(1), med(1, 'Vitamin D3'));
@@ -435,7 +436,7 @@ test('R24 E10: Einnehmen ist der Abhak-Ring vor der Zeile, mit Namen, in beiden 
     const css = sheet('health.css');
     for (const [wo, html] of [
       ['Medikamente', healthHelpers.dueRowMarkup(dosis(1), med(1, 'Vitamin D3'), null)],
-      ['Uebersicht', healthHelpers.overviewDueRowMarkup(dosis(1), med(1, 'Vitamin D3'), null, true)],
+      ['Uebersicht', markupOf(healthHelpers.overviewDueRowMarkup(dosis(1), med(1, 'Vitamin D3'), null, true))],
     ]) {
       const ring = select(parseHtml(html), '.health-dose__check')[0];
       for (const env of [PHONE, DESKTOP]) {
@@ -530,7 +531,7 @@ test('R16: Uebersicht und Medikamenten-Seite zeigen dieselbe Einnahmetreue ueber
   healthHelpers.setViewStateForTest('overview', { meds: [{ id: 1, name: 'Ramipril', active: 1 }], ...shared });
   try {
     const page = healthHelpers.adherenceMarkup();
-    const overview = healthHelpers.overviewAdherenceMarkup();
+    const overview = markupOf(healthHelpers.overviewAdherenceMarkup());
     const pagePct = page.match(/metric-card__value">(\d+)%/)?.[1];
     const overviewPct = overview.match(/health-overview__stat-value">(\d+)%/)?.[1];
     assert.equal(pagePct, '86', 'sechs von sieben');
@@ -564,13 +565,13 @@ test('R16: der CSV-Export steht im Kopf, nicht mehr als Karte in der Uebersicht'
   const abraeumen = installMiniDom();
   healthHelpers.setViewStateForTest('overview', { meds: [], vitals: [], members: [], personId: 5, meId: 5, exportRange: { from: '2026-07-08', to: '2026-10-05' } });
   try {
-    const grid = healthHelpers.overviewGridMarkup();
+    const grid = markupOf(healthHelpers.overviewGridMarkup());
     assert.doesNotMatch(grid, /health-overview__export|health\.export\.title/, 'keine Export-Karte im Raster');
     const tools = healthHelpers.healthToolsHtml();
     assert.match(tools, /data-action="health-export"/);
     assert.match(tools, /aria-label="health\.export\.title"/, 'der Knopf nennt, was er tut');
     // Der Dialog traegt, was die Karte trug: Zeitraum und je Bereich ein Download.
-    const dialog = healthHelpers.overviewExportMarkup();
+    const dialog = markupOf(healthHelpers.overviewExportMarkup());
     assert.match(dialog, /id="ov-export-from"[\s\S]*id="ov-export-to"/);
     assert.match(dialog, /href="\/api\/v1\/health\/export\/vitals\?user_id=5&amp;from=2026-07-08&amp;to=2026-10-05"/);
   } finally {
@@ -587,7 +588,7 @@ test('R16: mobil bleiben zwei Vitalkennzahlen, der Titel fuehrt zu allen', async
     vitals: [at('bp', 120, 1), at('weight', 70, 2), at('glucose', 95, 3), at('spo2', 98, 4), at('temp', 36.6, 5)],
   });
   try {
-    const html = healthHelpers.overviewVitalsMarkup();
+    const html = markupOf(healthHelpers.overviewVitalsMarkup());
     const cards = [...html.matchAll(/<button type="button" class="([^"]*)" data-vital-nav="([^"]+)"/g)].map((m) => ({ cls: m[1], type: m[2] }));
     const core = cards.filter((c) => !/health-overview__vital--extra/.test(c.cls));
     assert.equal(core.length, 2, 'zwei Kernwerte: eine Reihe im zweispaltigen Raster');
@@ -595,7 +596,7 @@ test('R16: mobil bleiben zwei Vitalkennzahlen, der Titel fuehrt zu allen', async
     assert.deepEqual(core.map((c) => c.type).sort(), ['spo2', 'temp']);
     assert.ok(cards.length > 2, 'die uebrigen stehen weiter im Baum - breit sind sie sichtbar');
 
-    const grid = healthHelpers.overviewGridMarkup();
+    const grid = markupOf(healthHelpers.overviewGridMarkup());
     assert.match(grid, /<h3 class="health-overview__card-title u-section-title"><button type="button" class="section-title-link" data-action="ov-go-vitals">/,
       'der Titel der Karte ist der Weg zu allen Werten');
   } finally {
@@ -607,16 +608,18 @@ test('R16: mobil bleiben zwei Vitalkennzahlen, der Titel fuehrt zu allen', async
     const { installMiniDom } = await import('./mini-dom.js');
     const raeumen = installMiniDom();
     try {
-      const phone = healthHelpers.overviewGridMarkup({ phone: true });
+      const phone = markupOf(healthHelpers.overviewGridMarkup({ phone: true }));
       const at = (needle) => { const i = phone.indexOf(needle); assert.ok(i > 0, `${needle} fehlt`); return i; };
       // R24 (G5 P2-7): am Telefon heisst die Karte „Zuletzt gemessen" - sie zeigt zwei Werte.
       assert.ok(at('health.overview.vitals.recentTitle') < at('health-overview__more-toggle'), 'die Vitalwerte stehen vor der Zeile');
       assert.ok(at('health-overview__more-toggle') < at('health.overview.adherence.title</h3>'), 'die Einnahmetreue liegt dahinter');
-      assert.match(phone, /health-overview__more-toggle"\s+aria-expanded="false" aria-controls="health-overview-more"/);
+      // Die Reihenfolge der Attribute ist frei (lit-html setzt gebundene nach den festen).
+      assert.match(phone, /health-overview__more-toggle"[^>]*\baria-expanded="false"/);
+      assert.match(phone, /health-overview__more-toggle"[^>]*\baria-controls="health-overview-more"/);
       assert.match(phone, /id="health-overview-more" hidden>/, 'eingeklappt beim ersten Blick');
       assert.match(phone, /health-vitals__more-names">health\.overview\.adherence\.title, health\.overview\.reminders\.title</,
         'die Zeile nennt, was hinter ihr liegt');
-      const wide = healthHelpers.overviewGridMarkup({ phone: false });
+      const wide = markupOf(healthHelpers.overviewGridMarkup({ phone: false }));
       assert.doesNotMatch(wide, /health-overview__more/, 'breit gibt es keine Zeile - dort stehen alle Karten');
       assert.ok(wide.indexOf('health.overview.adherence.title') < wide.indexOf('health.overview.vitals.title'), 'und in der bisherigen Reihenfolge');
     } finally { raeumen(); }
@@ -628,7 +631,7 @@ test('R16: mobil bleiben zwei Vitalkennzahlen, der Titel fuehrt zu allen', async
   });
   try {
     const css = sheet('health.css');
-    const karten = select(parseHtml(healthHelpers.overviewVitalsMarkup()), '[data-vital-nav]');
+    const karten = select(parseHtml(markupOf(healthHelpers.overviewVitalsMarkup())), '[data-vital-nav]');
     const extras = karten.filter((k) => k.classList.contains('health-overview__vital--extra'));
     const kern = karten.filter((k) => !extras.includes(k));
     assert.ok(extras.length && kern.length, 'beide Sorten gezeichnet');

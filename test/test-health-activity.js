@@ -6,6 +6,7 @@
  * Ausführen: node --loader ./test/test-browser-loader.mjs --test test/test-health-activity.js
  */
 import assert from 'node:assert/strict';
+import { markupOf } from './lit-markup.js';
 import test from 'node:test';
 import { parseHtml, select } from './fake-dom.js';
 
@@ -267,7 +268,7 @@ test('R18 Aktivitaet: Balken oben voll gerundet und unten gerade, heute im Vollt
   // Ein sehr kleiner Wert bekommt einen flachen Bogen statt einer Kappe, die ueber den Wert hinausragt.
   assert.equal(health.activityBarPath(100, 170, 20, 174), 'M100.0,174.0 V174.0 A10.0,4.0 0 0 1 120.0,174.0 V174.0 Z');
 
-  const html = mitFenster(false, () => health.activityChartMarkup(woche(55)));
+  const html = mitFenster(false, () => markupOf(health.activityChartMarkup(woche(55))));
   assert.doesNotMatch(html, /<rect\b/, 'kein rundum gerundetes Rechteck mehr');
   const bars = html.match(/<path class="health-activity-chart__bar[^"]*"/g) ?? [];
   assert.equal(bars.length, 2, 'gestern und heute');
@@ -279,18 +280,25 @@ test('R18 Aktivitaet: Balken oben voll gerundet und unten gerade, heute im Vollt
   assert.equal(html.match(/health-activity-chart__day--today/g)?.length, 1, 'der heutige Wochentag ist hervorgehoben');
   assert.match(html, /<table class="sr-only"|class="sr-only"[^>]*>\s*<caption|<caption/, 'die Tabelle fuer Screenreader bleibt');
   assert.equal(html.match(/<tr>/g)?.length >= 7, true, 'sieben Tage in der Tabelle');
-  assert.match(html, /role="img"\s+aria-label="health\.activity\.chartTitle"/);
+  // Die Reihenfolge der Attribute ist frei (lit-html setzt gebundene nach den festen).
+  assert.match(html, /<svg [^>]*role="img"[^>]*aria-label="health\.activity\.chartTitle"/);
   assert.equal(html.match(/class="chart__grid"/g)?.length, 3, 'Grundlinie, Mitte, Obergrenze');
   // Ohne Aktivitaet heute: kein heutiger Balken, kein Wert - aber der Wochentag bleibt markiert.
-  const ohne = mitFenster(false, () => health.activityChartMarkup(woche(0)));
+  const ohne = mitFenster(false, () => markupOf(health.activityChartMarkup(woche(0))));
   assert.doesNotMatch(ohne, /health-activity-chart__bar--today|health-activity-chart__value/);
   assert.equal(ohne.match(/health-activity-chart__day--today/g)?.length, 1);
 
   // Desktop: die geteilte Flaeche. Telefon: hoeher und mit mehr Fuss.
-  assert.match(html, /viewBox="0 0 600 200" role="img"/);
-  const phone = mitFenster(true, () => health.activityChartMarkup(woche(55)));
+  // `viewBox` ohne Gross-/Kleinschreibung: test/fake-dom.js schreibt SVG-Attribute klein, der Browser nicht.
+  const svgTag = /<svg [^>]*>/.exec(html)?.[0] ?? '';
+  assert.match(svgTag, /\bviewBox="0 0 600 200"/i);
+  assert.match(svgTag, /\brole="img"/);
+  const phone = mitFenster(true, () => markupOf(health.activityChartMarkup(woche(55))));
   const geo = health.ACTIVITY_CHART_NARROW;
-  assert.match(phone, new RegExp(`viewBox="0 0 ${geo.W} ${geo.H}" style="aspect-ratio: ${geo.W} / ${geo.H}" role="img"`));
+  const phoneTag = /<svg [^>]*>/.exec(phone)?.[0] ?? '';
+  assert.match(phoneTag, new RegExp(`\\bviewBox="0 0 ${geo.W} ${geo.H}"`, 'i'));
+  assert.match(phoneTag, new RegExp(`\\bstyle="aspect-ratio: ${geo.W} / ${geo.H}"`));
+  assert.match(phoneTag, /\brole="img"/);
   // 390px Fenster: das SVG ist rund 288px breit (324 abzueglich Achsenpolster) - Massstab 0,48.
   const scale = 288 / geo.W;
   assert.ok(geo.H * scale >= 150, `die Flaeche stuende bei ${Math.round(geo.H * scale)}px (vorher 96)`);
@@ -329,7 +337,7 @@ function tonAnteil(wert) {
 test('R18 Aktivitaet: der getoente Balken haelt 3:1 gegen die Karte, hell und dunkel', async () => {
   const { contrastRatio } = await import('../public/utils/contrast.js');
   // Die gerechnete Stufe ist die des Stylesheets (Tinten-Token plus fuenf Punkte).
-  const html = mitFenster(false, () => health.activityChartMarkup(woche(55)));
+  const html = mitFenster(false, () => markupOf(health.activityChartMarkup(woche(55))));
   const getoent = select(parseHtml(html), 'path.health-activity-chart__bar').find((el) => !/** @type {string} */ (el.getAttribute('class')).includes('--today'));
   assert.equal(tonAnteil(/** @type {string} */ (sheet('health.css').value(/** @type {import('./fake-dom.js').FakeElement} */ (getoent), 'fill'))), Number.parseFloat(token('--tint-ink')) / 100 + 0.05);
   const mix = /** @param {string} a @param {string} b @param {number} p */ (a, b, p) => `#${[1, 3, 5].map((i) => Math.round(parseInt(a.slice(i, i + 2), 16) * p + parseInt(b.slice(i, i + 2), 16) * (1 - p)).toString(16).padStart(2, '0')).join('')}`;
@@ -370,9 +378,9 @@ test('Aktivitaet: Intensitaet ist eine uebersetzte Auswahl, kein Freitext (Criti
   const alt = await feld(eintrag('Zumba!'));
   assert.deepEqual(alt.filter((o) => o.gewaehlt), [{ wert: 'Zumba!', text: 'Zumba!', gewaehlt: true }], 'ein freier Altwert bleibt gewaehlt und lesbar');
   // Die Liste zeigt die Uebersetzung, einen Altwert wie geschrieben.
-  assert.match(health.activityRowMarkup(eintrag('low'), true), /health\.activity\.intensity\.low/);
-  assert.match(health.activityRowMarkup(eintrag('Zumba!'), true), /Zumba!/);
-  assert.doesNotMatch(health.activityRowMarkup(eintrag(''), true), /health\.activity\.intensity/, 'ohne Angabe keine Stufe');
+  assert.match(markupOf(health.activityRowMarkup(eintrag('low'), true)), /health\.activity\.intensity\.low/);
+  assert.match(markupOf(health.activityRowMarkup(eintrag('Zumba!'), true)), /Zumba!/);
+  assert.doesNotMatch(markupOf(health.activityRowMarkup(eintrag(''), true)), /health\.activity\.intensity/, 'ohne Angabe keine Stufe');
   for (const file of ['de', 'en', 'fr']) {
     const loc = JSON.parse(readFileSync(new URL(`../public/locales/${file}.json`, import.meta.url), 'utf8'));
     for (const key of ['none', 'low', 'moderate', 'high']) {

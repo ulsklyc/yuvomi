@@ -3,8 +3,9 @@
  * Part of the health page; the entry and the order of the parts: health/index.ts.
  */
 
+import { html } from 'lit-html';
 import { t } from '/i18n.js';
-import { esc } from '/utils/html.js';
+import { draw } from '/utils/lit-draw.ts';
 import { healthState } from '../state.ts';
 import { vitals } from '../vitals-state.ts';
 import { refreshHealthFab } from '../fab.ts';
@@ -21,7 +22,6 @@ export function maybeMountFasting(activeRoute: string) {
     // Die Ueberschrift ist der Satz. `error.message` ist der Text des Browsers
     // oder des Servers, unuebersetzt (#1909) - er gehoert in die Konsole.
     console.error('[Health] fasting mount error:', error);
-    root.replaceChildren();
-    root.insertAdjacentHTML('beforeend', `<div class="fasting-panel__error" role="alert"><h3>${esc(t('health.fasting.loadError'))}</h3></div>`);
+    draw(root, html`<div class="fasting-panel__error" role="alert"><h3>${t('health.fasting.loadError')}</h3></div>`);
   });
 }
