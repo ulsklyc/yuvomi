@@ -169,10 +169,13 @@ jobs:
   # not the runtime; 24.x is the one of the image. Chromium comes with `npm ci`
   # (puppeteer, allowed under `allowScripts` in package.json), the harness starts
   # it headless with --no-sandbox (test/document-guards-harness.js).
+  # 30 minutes, not 20 (08.12.2026, #3161): on the slower runner pool the job
+  # takes about 1210 s (fasting 680, probes 297, page golden master ~235) and was
+  # cut off in the golden master; on the faster pool it takes about 1050 s.
   fasting-browser:
     name: Fasting browser suite (Node.js 24.x)
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
 
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
