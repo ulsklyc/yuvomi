@@ -373,7 +373,9 @@ test('#3161: ein Wechsel, der beim Warten auf das back() ueberholt wird, gibt di
   let releaseTasks = () => {};
   const { env, log } = createNavigateHarness({
     user: { id: 1, access_scope: 'full' },
-    onRender: (route) => (route.path === '/tasks' ? new Promise((resolve) => { releaseTasks = resolve; }) : null),
+    onRender: (route) => (/** @type {{ path: string }} */ (route).path === '/tasks'
+      ? /** @type {Promise<void>} */ (new Promise((resolve) => { releaseTasks = () => resolve(); }))
+      : Promise.resolve()),
   });
   Object.assign(env, { currentPath: '/' });
   let pending = false;
