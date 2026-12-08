@@ -556,3 +556,30 @@ test('R24 G5 P3-4/P3-5: ein Wert fuer die naechste Periode, der Analyt waehlt se
     });
   }
 });
+
+// --------------------------------------------------------
+// Der Export-Dialog zeichnet seinen Rumpf selbst (Phase 4, Schritt 2c)
+// --------------------------------------------------------
+// openHealthExport() gibt dem Dialog `mount` statt eines Strings: der Rumpf
+// ist ein lit-html-Template. Gemessen am geoeffneten Dialog: mount zeichnet
+// Zeitraum und je Bereich einen Download, und eine neue Zeitraum-Wahl
+// zeichnet die Downloads mit dem neuen Zeitraum neu (rerenderExportButtons).
+test('2c: der Export-Dialog zeichnet Zeitraum und Downloads per mount, eine neue Wahl zeichnet sie neu', async () => {
+  await withHealth({ route: '/health', width: 1280 }, async ({ opened, doc }) => {
+    const { openHealthExport } = await import('../public/pages/health/views/overview-tiles.ts');
+    openHealthExport();
+    const dialog = /** @type {{ content?: string, mount?: (body: FakeEl) => void, onSave?: (panel: FakeEl) => void }} */ (opened.at(-1));
+    assert.equal(dialog.content, undefined, 'kein String-Rumpf mehr');
+    assert.equal(typeof dialog.mount, 'function');
+    const body = /** @type {FakeEl} */ (/** @type {unknown} */ (doc.createElement('div')));
+    dialog.mount?.(body);
+    assert.ok(body.querySelector('#ov-export-from') && body.querySelector('#ov-export-to'), 'der Zeitraum steht im Rumpf');
+    const links = () => body.querySelectorAll('[data-export-area]').map((a) => /** @type {string} */ (a.getAttribute('href')));
+    assert.ok(links().length >= 1, 'je Bereich ein Download');
+    dialog.onSave?.(body);
+    const from = /** @type {FakeEl} */ (body.querySelector('#ov-export-from'));
+    from.value = '2026-01-01';
+    from.dispatchEvent({ type: 'change', bubbles: true });
+    assert.ok(links().every((href) => href.includes('from=2026-01-01')), `neu gezeichnet: ${links().join(' ')}`);
+  });
+});

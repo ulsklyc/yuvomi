@@ -8,6 +8,7 @@
  */
 
 import assert from 'node:assert/strict';
+import { markupOf } from './lit-markup.js';
 import test from 'node:test';
 
 const {
@@ -333,13 +334,13 @@ test('R18: die gezeichnete Kennzahlkarte in der Kaskade', async (t) => {
   // Die Notiz steht nur an einer Karte ohne Wert im Zeitraum.
   await imBlatt(() => {
     const leer = computeVitalSeries([], { type: 'weight', range: 'month', anchor: '2026-09-27' });
-    const notiz = elementOf(`<div class="metric-rows">${health.cardMarkup(/** @type {any} */ (vitalMetric('weight')), /** @type {any} */ (leer))}</div>`, '.metric-card__note');
+    const notiz = elementOf(`<div class="metric-rows">${markupOf(health.cardMarkup(/** @type {any} */ (vitalMetric('weight')), /** @type {any} */ (leer)))}</div>`, '.metric-card__note');
     assert.equal(panelCss.value(notiz, 'font-variant-numeric', { env: DESKTOP }), 'tabular-nums', '.metric-card__note');
     assert.equal(panelCss.value(notiz, 'grid-row-start', { env: { ...DESKTOP, supports: false } }), '4', 'die Notiz nimmt die Meta-Zeile');
   });
   // Das Raster der Uebersicht ebenso.
   await inUebersicht(() => {
-    const raster = elementOf(health.overviewVitalsMarkup(), '.health-overview__vitals-grid');
+    const raster = elementOf(markupOf(health.overviewVitalsMarkup()), '.health-overview__vitals-grid');
     assert.ok(klassenVon(raster).includes('metric-rows'));
     assert.equal(healthCss.value(raster, 'container-name', { env: DESKTOP }), 'metric-grid');
     assert.equal(healthCss.value(raster, 'container-type', { env: DESKTOP }), 'inline-size');

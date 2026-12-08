@@ -1,8 +1,9 @@
 // Delegated panel composition: dashboard (the owning Health page provides the shell).
 // data-composition="dashboard"
 import { api } from '/api.js';
+import { html, nothing } from 'lit-html';
 import { t } from '/i18n.js';
-import { esc } from '/utils/html.js';
+import { draw, foreign } from '/utils/lit-draw.ts';
 import { installPopoverMenus, popoverMenuHtml } from '/utils/popover-menu.js';
 import { personSwitcherMarkup, wireWhoSees } from '/utils/health-person-switcher.js';
 import { readHealthPerson, writeHealthPerson } from '/utils/health-person.js';
@@ -89,8 +90,7 @@ export async function mountFasting(root: HTMLElement, { userId, onIntent = null 
   if (!view) {
     view = { root, self: userId, subject: wanted, subjectFromSession: wanted !== userId, members: [], from: '', to: '', generation: 0, stop: null, state: null, stats: undefined, statsError: false, displayTzid: '', onIntent };
     panels.set(root, view);
-    root.replaceChildren();
-    root.insertAdjacentHTML('beforeend', `<div class="fasting-container"><div data-fasting-shell></div><p role="alert" data-fasting-load-error></p><div class="fasting-panel" data-fasting-body><p role="status">${esc(t('common.loading'))}</p></div></div>`);
+    draw(root, html`<div class="fasting-container"><div data-fasting-shell></div><p role="alert" data-fasting-load-error></p><div class="fasting-panel" data-fasting-body><p role="status">${t('common.loading')}</p></div></div>`);
   } else if (wanted != null && wanted !== view.subject) {
     view.subject = wanted;
     view.subjectFromSession = wanted !== view.self;
@@ -110,23 +110,20 @@ export async function mountFasting(root: HTMLElement, { userId, onIntent = null 
  */
 function shell(view: FastingView) {
   const el = view.root.querySelector<HTMLElement>('[data-fasting-shell]')!;
-  el.replaceChildren();
-  el.insertAdjacentHTML('beforeend', personSwitcherMarkup(view.members, view.subject, view.self,
-    { menuId: 'health-person-menu-fasting', label: t('health.fasting.person') }));
   // Fremde Person: derselbe Hinweis wie in jedem Bereich der Gesundheit (D4) -
   // das Fasten anderer liest man nur.
+  let banner: ReturnType<typeof html> | typeof nothing = nothing;
   if (view.subject != null && view.self != null && view.subject !== view.self) {
     const name = view.members.find((m) => m.id === view.subject)?.display_name || '';
-    el.insertAdjacentHTML('beforeend', `
+    banner = html`
       <div class="health-readonly-banner" role="status">
         <i data-lucide="eye" aria-hidden="true"></i>
-        <span>${esc(t('health.readOnlyBanner', { name }))}</span>
-      </div>`);
+        <span>${t('health.readOnlyBanner', { name })}</span>
+      </div>`;
   }
-  if (!view.state) {
-    el.insertAdjacentHTML('beforeend', filtersMarkup(view));
-    wireFilters(view, el);
-  }
+  draw(el, html`${foreign(personSwitcherMarkup(view.members, view.subject, view.self,
+    { menuId: 'health-person-menu-fasting', label: t('health.fasting.person') }))}${banner}${view.state ? nothing : filtersMarkup(view)}`);
+  if (!view.state) wireFilters(view, el);
   window.lucide?.createIcons({ el });
   // Am Umschalter selbst, nicht am Kopf-Knoten: die Gesundheit haengt die
   // Pille in ihren Seiten- oder Detailkopf um (health-hoist.js), und ein am
@@ -151,8 +148,7 @@ async function onPersonPick(view: FastingView, el: HTMLElement, event: Event) {
   // nichts an (renderBody meldet danach, was gilt).
   view.onIntent?.({ canStart: false, start: null });
   const body = view.root.querySelector<HTMLElement>('[data-fasting-body]')!;
-  body.replaceChildren();
-  body.insertAdjacentHTML('beforeend', `<p role="status">${esc(t('common.loading'))}</p>`);
+  draw(body, html`<p role="status">${t('common.loading')}</p>`);
   shell(view);
   // Der Rueckweg: der alte Knopf ist mit dem Kopf verschwunden, der Fokus
   // fiele auf <body> (dieselbe Regel wie wirePersonSwitcher in health.js).
@@ -173,7 +169,7 @@ async function onPersonPick(view: FastingView, el: HTMLElement, event: Event) {
  * kein „Zeitraum anwenden" mehr - und ohne den Satz „Zeitzone des Haushalts -
  * Europe/Berlin": die Tage sind die des Haushalts wie ueberall in der App. */
 function filtersMarkup(view: FastingView) {
-  return `<form class="fasting-history-filters" data-fasting-filters><label class="form-label">${esc(t('health.fasting.completedFrom'))}<yuvomi-datepicker type="date" data-fasting-from value="${esc(view.from)}"></yuvomi-datepicker></label><label class="form-label">${esc(t('health.fasting.completedTo'))}<yuvomi-datepicker type="date" data-fasting-to value="${esc(view.to)}"></yuvomi-datepicker></label><p class="form-hint" role="alert" data-fasting-filter-error></p></form>`;
+  return html`<form class="fasting-history-filters" data-fasting-filters><label class="form-label">${t('health.fasting.completedFrom')}<yuvomi-datepicker type="date" data-fasting-from value="${view.from}"></yuvomi-datepicker></label><label class="form-label">${t('health.fasting.completedTo')}<yuvomi-datepicker type="date" data-fasting-to value="${view.to}"></yuvomi-datepicker></label><p class="form-hint" role="alert" data-fasting-filter-error></p></form>`;
 }
 
 function wireFilters(view: FastingView, container: HTMLElement) {
@@ -198,7 +194,7 @@ function wireFilters(view: FastingView, container: HTMLElement) {
 function openFastingSettings(view: FastingView, reload: () => Promise<unknown>) {
   openModal({
     title: `${t('health.fasting.title')} - ${t('nav.settings')}`,
-    content: `<div data-fasting-preferences>${fastingPreferencesHtml(view.state?.settings || {})}</div>`,
+    mount(modalBody) { draw(modalBody, html`<div data-fasting-preferences>${foreign(fastingPreferencesHtml(view.state?.settings || {}))}</div>`); },
     dirtyGuard: false,
     initialFocus: 'none',
     onSave: (panel) => {
@@ -270,8 +266,7 @@ async function refresh(view: FastingView, { refreshStats = false } = {}) {
     view.onIntent?.({ canStart: false, start: null });
     shell(view);
     const error = view.root.querySelector<HTMLElement>('[data-fasting-load-error]')!;
-    error.replaceChildren();
-    error.insertAdjacentHTML('beforeend', `${esc(t('health.fasting.loadError'))} <button class="btn btn--secondary" data-fasting-retry>${esc(t('common.retry'))}</button>`);
+    draw(error, html`${t('health.fasting.loadError')} <button class="btn btn--secondary" data-fasting-retry>${t('common.retry')}</button>`);
     error.querySelector<HTMLElement>('button')!.addEventListener('click', () => void refresh(view, { refreshStats: true }));
   }
 }
@@ -302,42 +297,41 @@ function renderBody(view: FastingView, stats: object | null | undefined, statsEr
   const active = state.active, last = state.history?.[0];
   const sections = fastingSections({ active, stats, statsError, rows: view.rows!, filtered: Boolean(view.from || view.to) });
   const body = root.querySelector<HTMLElement>('[data-fasting-body]')!;
-  body.replaceChildren();
   // OHNE FASTEN KEIN LEERER RING ALS HELD (Critique 2026-10-16). Vor dem
   // ersten Fasten stand ein 254px-Ring ohne Wert ueber allem, und der
   // Leerzustand des Verlaufs lag unter der Tab-Leiste. Ohne laufendes UND ohne
   // letztes Fasten hat der Ring nichts zu zeigen: die Karte traegt dann nur
   // Satz und Knoepfe (`fasting-hero--idle`, health.css).
   const idle = !active && !last;
-  body.insertAdjacentHTML('beforeend', `<section class="metric-card fasting-hero${idle ? ' fasting-hero--idle' : ''}">
-    <h3 class="u-section-title" data-fasting-clock-label></h3>${fastingClockSwitchHtml()}
+  draw(body, html`<section class="metric-card fasting-hero${idle ? ' fasting-hero--idle' : ''}">
+    <h3 class="u-section-title" data-fasting-clock-label></h3>${foreign(fastingClockSwitchHtml())}
     <div class="fasting-dial fasting-dial--segmented" data-fasting-progress><div data-fasting-segments></div><div class="fasting-dial__content"><div class="fasting-hero__timer" data-fasting-timer>00:00:00</div><span class="fasting-dial__days" data-fasting-days></span></div></div>
     <p class="sr-only" role="status" aria-live="polite" data-fasting-announcement></p>
-    ${active ? `<p class="fasting-hero__remaining" data-fasting-remaining></p><p class="fasting-hero__meta">${esc(t('health.fasting.startedAt', { date: fastingStamp(active.start_at, active.start_tzid) }))}</p>${active.goal_minutes ? `<p class="fasting-hero__meta" data-fasting-target>${esc(t('health.fasting.targetAt', { date: fastingStamp(new Date(Date.parse(active.start_at) + active.goal_minutes * 60000).toISOString(), active.start_tzid) }))}</p>` : ''}` : ''}
+    ${active ? html`<p class="fasting-hero__remaining" data-fasting-remaining></p><p class="fasting-hero__meta">${t('health.fasting.startedAt', { date: fastingStamp(active.start_at, active.start_tzid) })}</p>${active.goal_minutes ? html`<p class="fasting-hero__meta" data-fasting-target>${t('health.fasting.targetAt', { date: fastingStamp(new Date(Date.parse(active.start_at) + active.goal_minutes * 60000).toISOString(), active.start_tzid) })}</p>` : nothing}` : nothing}
     ${/* DAS ZIEL STEHT VOR DEM START (R24, Critique G5 P2-5): es lag nur im
          Einstellungsblatt hinter „...", gestartet lief man „Ohne Ziel" mit
          leerem Ring. Ohne laufendes Fasten traegt die Bereit-Karte die
          Ziel-Leiste; die Wahl gilt sofort fuer den naechsten Start (der FAB
-         „Fasten starten" nimmt sie, R23 D14). */ ''}
-    ${writable && !active ? `<div class="fasting-hero__goal" data-fasting-goal-host>${fastingGoalHtml(state.settings || {}, { compact: true })}<p class="form-hint" role="status" data-fasting-preferences-status></p></div>` : ''}
-    ${writable ? `<div class="fasting-hero__actions">${active ? `<button class="btn btn--primary" type="button" data-fasting-action>${esc(t('health.fasting.finish'))}</button>` : ''}<button class="btn btn--secondary" type="button" ${active ? 'data-fasting-edit-start' : 'data-fasting-earlier'}>${esc(t(active ? 'health.fasting.editStart' : 'health.fasting.earlier'))}</button>${fastingMoreMenuHtml({ backfill: !sections.empty })}</div>` : `<p class="form-hint">${esc(t('health.fasting.readOnly'))}</p>`}
+         „Fasten starten" nimmt sie, R23 D14). */ nothing}
+    ${writable && !active ? html`<div class="fasting-hero__goal" data-fasting-goal-host>${foreign(fastingGoalHtml(state.settings || {}, { compact: true }))}<p class="form-hint" role="status" data-fasting-preferences-status></p></div>` : nothing}
+    ${writable ? html`<div class="fasting-hero__actions">${active ? html`<button class="btn btn--primary" type="button" data-fasting-action>${t('health.fasting.finish')}</button>` : nothing}${active ? html`<button class="btn btn--secondary" type="button" data-fasting-edit-start>${t('health.fasting.editStart')}</button>` : html`<button class="btn btn--secondary" type="button" data-fasting-earlier>${t('health.fasting.earlier')}</button>`}${foreign(fastingMoreMenuHtml({ backfill: !sections.empty }))}</div>` : html`<p class="form-hint">${t('health.fasting.readOnly')}</p>`}
     <p class="form-hint" role="alert" data-fasting-error></p>
-    ${state.settings?.zone_mode === 'educational' ? fastingEducationMarkup() : ''}
+    ${state.settings?.zone_mode === 'educational' ? foreign(fastingEducationMarkup()) : nothing}
   </section>
-  ${sections.stats ? renderFastingStats(stats, { error: statsError }) : ''}
+  ${sections.stats ? foreign(renderFastingStats(stats, { error: statsError })) : nothing}
   ${/* DER NACHTRAG STEHT AM VERLAUF (R22, D12; Critique a5 P2). Als FAB
         (D5) stand er als "+ Fasten" neben "Fasten starten" - zwei Wege, die
         beide nach Anlegen aussahen. Jetzt traegt der Inhalt die Hauptaktion
         (Timer), das Nachtragen ist die Aktion des Leerzustands bzw. ein
-        Knopf im Kopf des Verlaufs - eine Stelle je Datenlage, kein Kopf. */ ''}
-  ${sections.empty ? `<section id="history">${emptyStateHTML({
+        Knopf im Kopf des Verlaufs - eine Stelle je Datenlage, kein Kopf. */ nothing}
+  ${sections.empty ? html`<section id="history">${foreign(emptyStateHTML({
     icon: 'timer',
     title: t('health.fasting.noHistory'),
     description: t('health.fasting.emptyDesc'),
     action: writable ? { label: t('health.fasting.backfill'), icon: 'plus', tone: 'secondary', attrs: { 'data-fasting-backfill': '' } } : undefined,
-  })}</section>` : `<section id="history"><div class="fasting-card__heading"><h3 class="u-section-title">${esc(t('health.fasting.history'))}</h3><a href="/api/v1/health/export/fasting${esc(fastingHistoryQuery(view))}" class="btn btn--secondary btn--sm" download>${esc(t('health.fasting.export'))}</a></div>
+  }))}</section>` : html`<section id="history"><div class="fasting-card__heading"><h3 class="u-section-title">${t('health.fasting.history')}</h3><a href="/api/v1/health/export/fasting${fastingHistoryQuery(view)}" class="btn btn--secondary btn--sm" download>${t('health.fasting.export')}</a></div>
     ${filtersMarkup(view)}
-    <div class="fasting-card" data-fasting-history></div><div class="fasting-history-more"><button class="btn btn--secondary" type="button" data-fasting-more ${view.more ? '' : 'hidden'}>${esc(t('health.fasting.loadMore'))}</button><p class="form-hint" role="alert" data-fasting-history-error></p></div>
+    <div class="fasting-card" data-fasting-history></div><div class="fasting-history-more"><button class="btn btn--secondary" type="button" data-fasting-more ?hidden=${!view.more}>${t('health.fasting.loadMore')}</button><p class="form-hint" role="alert" data-fasting-history-error></p></div>
   </section>`}`);
   installPopoverMenus(body);
   const reload = () => refresh(view);
@@ -377,7 +371,7 @@ function renderBody(view: FastingView, stats: object | null | undefined, statsEr
   } else {
     view.onIntent?.({ canStart: false, start: null });
   }
-  root.querySelector('[data-fasting-education]')?.addEventListener('click', () => openModal({ title: t('health.fasting.zoneDetails'), content: `<p>${esc(t('health.fasting.zoneVariability'))}</p><ul>${['zoneMeal', 'zoneStored', 'zoneKetones', 'zoneLater'].map((key) => `<li>${esc(t(`health.fasting.${key}`))}</li>`).join('')}</ul><p>${esc(t('health.fasting.safetyDialog'))}</p>`, size: 'lg' }));
+  root.querySelector('[data-fasting-education]')?.addEventListener('click', () => openModal({ title: t('health.fasting.zoneDetails'), mount(modalBody) { draw(modalBody, html`<p>${t('health.fasting.zoneVariability')}</p><ul>${['zoneMeal', 'zoneStored', 'zoneKetones', 'zoneLater'].map((key) => html`<li>${t(`health.fasting.${key}`)}</li>`)}</ul><p>${t('health.fasting.safetyDialog')}</p>`); }, size: 'lg' }));
   wireFilters(view, body);
   renderHistory(view, writable);
   root.querySelector<HTMLButtonElement>('[data-fasting-more]')?.addEventListener('click', async (event) => {
@@ -403,8 +397,7 @@ function renderHistory(view: FastingView, writable: boolean) {
   const list = view.root.querySelector('[data-fasting-history]');
   if (!list) return;
   const rows = view.rows!.filter((row) => !pendingDeletes.has(deleteKey(view.self, row.id)));
-  list.replaceChildren();
-  list.insertAdjacentHTML('beforeend', rows.length ? `<ul class="fasting-history">${rows.map((row) => `<li class="fasting-history__row"><div class="fasting-history__dates"><strong>${esc(fastingStamp(row.start_at, row.start_tzid))}</strong><span>${esc(fastingStamp(row.end_at, row.start_tzid))}</span>${row.note ? `<p>${esc(row.note)}</p>` : ''}</div><div class="fasting-history__summary"><strong>${esc(formatFastingDuration((Date.parse(row.end_at) - Date.parse(row.start_at)) / 60000))}</strong>${row.rating ? `<span aria-label="${esc(t('health.fasting.ratingValue', { value: row.rating }))}">${'★'.repeat(row.rating)}${'☆'.repeat(5 - row.rating)}</span>` : ''}</div>${writable ? `<div class="fasting-history__actions">${historyActionsHtml(row)}</div>` : ''}</li>`).join('')}</ul>` : `<p class="empty-hint">${esc(t('health.fasting.noHistory'))}</p>`);
+  draw(list, rows.length ? html`<ul class="fasting-history">${rows.map((row) => html`<li class="fasting-history__row"><div class="fasting-history__dates"><strong>${fastingStamp(row.start_at, row.start_tzid)}</strong><span>${fastingStamp(row.end_at, row.start_tzid)}</span>${row.note ? html`<p>${row.note}</p>` : nothing}</div><div class="fasting-history__summary"><strong>${formatFastingDuration((Date.parse(row.end_at) - Date.parse(row.start_at)) / 60000)}</strong>${row.rating ? html`<span aria-label="${t('health.fasting.ratingValue', { value: row.rating })}">${'★'.repeat(row.rating)}${'☆'.repeat(5 - row.rating)}</span>` : nothing}</div>${writable ? html`<div class="fasting-history__actions">${foreign(historyActionsHtml(row))}</div>` : nothing}</li>`)}</ul>` : html`<p class="empty-hint">${t('health.fasting.noHistory')}</p>`);
   window.lucide?.createIcons({ el: list });
   list.querySelectorAll<HTMLElement>('[data-fast-edit]').forEach((button) => button.addEventListener('click', () => openFastingEditor(view.rows!.find((row) => row.id === Number(button.dataset.fastEdit)), () => refresh(view, { refreshStats: true }))));
   list.querySelectorAll<HTMLElement>('[data-fast-delete]').forEach((button) => button.addEventListener('click', () => {

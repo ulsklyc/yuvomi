@@ -3332,7 +3332,7 @@ const gewicht = () => ({ type: 'weight', labelKey: 'health.vitals.metric.weight'
 test('Vitalwerte-Historie mit `health: read`: die Messung bleibt, ihr Bearbeiten-Weg geht', () => {
   mitView('vitals', { meId: 1, personId: 1, rows: [messung()], range: 'month', __reset: { rows: [] } }, () => {
     withAccess({ health: 'write' }, () => {
-      const html = health.recentMeasurementsMarkup(/** @type {import('../public/pages/health/format.ts').VitalMetric} */ (/** @type {unknown} */ (gewicht())));
+      const html = markupOf(health.recentMeasurementsMarkup(/** @type {import('../public/pages/health/format.ts').VitalMetric} */ (/** @type {unknown} */ (gewicht()))));
       // R8 H9: die Zeile oeffnet Bearbeiten (Stift) statt nur zu loeschen.
       assert.match(html, /data-vital-edit="41"/);
       // R23: die ganze Zeile ist der Knopf, kein Stift am Ende; ihr Name ist
@@ -3342,7 +3342,7 @@ test('Vitalwerte-Historie mit `health: read`: die Messung bleibt, ihr Bearbeiten
       assert.doesNotMatch(html, /data-delete-vital/, 'Loeschen steht im Dialogfuss, nicht mehr in der Zeile');
     });
     withAccess({ health: 'read' }, () => {
-      const html = health.recentMeasurementsMarkup(/** @type {import('../public/pages/health/format.ts').VitalMetric} */ (/** @type {unknown} */ (gewicht())));
+      const html = markupOf(health.recentMeasurementsMarkup(/** @type {import('../public/pages/health/format.ts').VitalMetric} */ (/** @type {unknown} */ (gewicht()))));
       assert.doesNotMatch(html, /data-vital-edit/);
       assert.doesNotMatch(html, /<button/);
       // Der Inhalt, den nur ein wirklich gelaufener Renderer ausgeben kann:
@@ -3771,14 +3771,14 @@ test('Befund-Detail mit `health: read`: kein Bearbeiten, die Tabelle steht volls
 
 test('Aktivitaetszeile: Bearbeiten weg, Strecke und Dauer bleiben', () => {
   const zeile = { id: 21, type: 'run', performed_at: '2026-06-14', duration_min: 45, distance_km: 8.2, calories: 510, note: 'Waldweg' };
-  const eigen = health.activityRowMarkup(/** @type {import('../public/pages/health/types.ts').ActivityRow} */ (/** @type {unknown} */ (zeile)), true);
+  const eigen = markupOf(health.activityRowMarkup(/** @type {import('../public/pages/health/types.ts').ActivityRow} */ (/** @type {unknown} */ (zeile)), true));
   assert.match(eigen, /data-activity-edit="21"/);
   // R23 (Critique G5 P2): DIE ZEILE OEFFNET - der Koerper ist der Knopf
   // (`.list-row__main--interactive` streckt sich ueber die Zeile), kein Stift.
   assert.match(eigen, /<li class="list-row health-activity-row">/);
   assert.match(eigen, /<button type="button" class="list-row__main list-row__main--interactive health-activity-row__body" data-activity-edit="21">/);
   assert.doesNotMatch(eigen, /row-action|data-lucide="pencil"/, 'kein Stift als einziges Ziel');
-  const html = health.activityRowMarkup(/** @type {import('../public/pages/health/types.ts').ActivityRow} */ (/** @type {unknown} */ (zeile)), false);
+  const html = markupOf(health.activityRowMarkup(/** @type {import('../public/pages/health/types.ts').ActivityRow} */ (/** @type {unknown} */ (zeile)), false));
   assert.doesNotMatch(html, /data-activity-edit/);
   assert.doesNotMatch(html, /<button/);
   assert.match(html, /Waldweg/);
@@ -3819,8 +3819,8 @@ test('Das Erfassen-Menue der Uebersicht faellt bei `health: read` ganz weg (R24 
 
 test('Faellige Dosis der Uebersicht traegt dieselbe Form wie im Medikamente-Tab', () => {
   mitView('overview', { meId: 1, personId: 1, meds: [medikament()], logsByMed: {}, __reset: { meds: [] } }, () => {
-    assert.match(health.overviewDueRowMarkup(/** @type {import('../public/pages/health/views/meds-doses.ts').DueDose} */ (/** @type {unknown} */ (dosis())), /** @type {import('../public/pages/health/types.ts').MedicationRow} */ (/** @type {unknown} */ (medikament())), null, true), /data-ov-dose-take/);
-    const html = health.overviewDueRowMarkup(/** @type {import('../public/pages/health/views/meds-doses.ts').DueDose} */ (/** @type {unknown} */ (dosis())), /** @type {import('../public/pages/health/types.ts').MedicationRow} */ (/** @type {unknown} */ (medikament())), null, false);
+    assert.match(markupOf(health.overviewDueRowMarkup(/** @type {import('../public/pages/health/views/meds-doses.ts').DueDose} */ (/** @type {unknown} */ (dosis())), /** @type {import('../public/pages/health/types.ts').MedicationRow} */ (/** @type {unknown} */ (medikament())), null, true)), /data-ov-dose-take/);
+    const html = markupOf(health.overviewDueRowMarkup(/** @type {import('../public/pages/health/views/meds-doses.ts').DueDose} */ (/** @type {unknown} */ (dosis())), /** @type {import('../public/pages/health/types.ts').MedicationRow} */ (/** @type {unknown} */ (medikament())), null, false));
     assert.doesNotMatch(html, /data-ov-dose-take|data-ov-dose-skip/);
     assert.match(html, /<span class="health-dose__status">health\.meds\.status\.pending<\/span>/);
     assert.match(html, /Ibuprofen/);
@@ -3830,15 +3830,15 @@ test('Faellige Dosis der Uebersicht traegt dieselbe Form wie im Medikamente-Tab'
   const plan = { 8: [{ id: 2, medication_id: 8, time_of_day: '08:00', days_mask: null, dose_qty: 1, active: 1 }] };
   const view = { meId: 1, personId: 1, meds: [medikament()], schedulesByMed: plan, logsByMed: {}, __reset: { meds: [], schedulesByMed: {}, logsByMed: {} } };
   mitView('overview', view, () => {
-    withAccess({ health: 'write' }, () => assert.match(health.overviewDueMarkup(), /data-ov-dose-take/, 'eigene Ansicht, Schreibrecht'));
+    withAccess({ health: 'write' }, () => assert.match(markupOf(health.overviewDueMarkup()), /data-ov-dose-take/, 'eigene Ansicht, Schreibrecht'));
     withAccess({ health: 'read' }, () => {
-      const html = health.overviewDueMarkup();
+      const html = markupOf(health.overviewDueMarkup());
       assert.match(html, /Ibuprofen/, 'die Dosis steht in der Karte');
       assert.doesNotMatch(html, /data-ov-dose-take|data-ov-dose-skip/, 'kein Buchungsknopf bei health: read');
     });
   });
   mitView('overview', { ...view, personId: 4, __reset: { ...view.__reset, personId: null } }, () => {
-    withAccess({ health: 'write' }, () => assert.doesNotMatch(health.overviewDueMarkup(), /data-ov-dose-take/, 'fremde Ansicht'));
+    withAccess({ health: 'write' }, () => assert.doesNotMatch(markupOf(health.overviewDueMarkup()), /data-ov-dose-take/, 'fremde Ansicht'));
   });
 });
 
@@ -4111,11 +4111,11 @@ const HAKEN_QUELLEN = {
   'data-med-edit': () => mitView('meds', { meId: 1, personId: 1, list: [medikament()], logsByMed: {}, __reset: { list: [] } }, () => health.medCardMarkup(/** @type {any} */ (medikament()))),
   'data-medlog-edit': () => mitView('meds', { meId: 1, personId: 1, list: [medikament()], logsByMed: { 8: [{ id: 77, schedule_id: 2, status: 'taken', taken_at: '2026-06-15T08:05' }] }, __reset: { list: [], logsByMed: {} } }, () => health.medLogHistoryMarkup()),
   'data-dose-take': () => mitView('meds', { meId: 1, personId: 1, list: [medikament()], logsByMed: {}, __reset: { list: [] } }, () => health.dueRowMarkup(/** @type {any} */ (dosis()), /** @type {any} */ (medikament()), null)),
-  'data-ov-dose-take': () => health.overviewDueRowMarkup(/** @type {any} */ (dosis()), /** @type {any} */ (medikament()), null, true),
+  'data-ov-dose-take': () => markupOf(health.overviewDueRowMarkup(/** @type {any} */ (dosis()), /** @type {any} */ (medikament()), null, true)),
   'data-prn-take': () => mitView('meds', { meId: 1, personId: 1, list: [], logsByMed: {}, __reset: {} }, () => health.prnRowMarkup(/** @type {any} */ (medikament({ id: 9, prn: 1 })), 'meds', true)),
-  'data-activity-edit': () => health.activityRowMarkup(/** @type {any} */ ({ id: 21, type: 'run', performed_at: '2026-06-14', duration_min: 45 }), true),
+  'data-activity-edit': () => markupOf(health.activityRowMarkup(/** @type {any} */ ({ id: 21, type: 'run', performed_at: '2026-06-14', duration_min: 45 }), true)),
   'data-prevention-edit': () => health.preventionRowMarkup(/** @type {any} */ ({ id: 33, given_on: '2026-03-02' }), true),
-  'data-vital-edit': () => mitView('vitals', { meId: 1, personId: 1, rows: [messung()], range: 'month', __reset: { rows: [] } }, () => health.recentMeasurementsMarkup(/** @type {any} */ (gewicht()))),
+  'data-vital-edit': () => mitView('vitals', { meId: 1, personId: 1, rows: [messung()], range: 'month', __reset: { rows: [] } }, () => markupOf(health.recentMeasurementsMarkup(/** @type {any} */ (gewicht())))),
   'data-cycle-day': () => mitView('cycle', { meId: 1, personId: 1, anchor: '2026-06-15', periods: [periode()], logs: [], settings: {}, likelihoodSymptom: null, __reset: { periods: [], logs: [] } }, () => markupOf(health.cycleCalendarMarkup(true, null, true))),
   'data-cycle-edit': () => mitView('cycle', { meId: 1, personId: 1, periods: [periode()], logs: [], settings: {}, __reset: { periods: [] } }, () => markupOf(health.cycleHistoryMarkup(true))),
   'data-nutrition-edit': () => health.nutritionRowMarkup(/** @type {any} */ (nahrung), true),

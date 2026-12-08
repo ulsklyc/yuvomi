@@ -198,7 +198,6 @@
  "public/utils/master-detail.js\toxlint/max-lines-per-function": 1,
  "public/utils/meal-types.js\tknip/exports": 1,
  "public/utils/member-order.js\tknip/exports": 1,
- "public/utils/metric-card.js\tknip/exports": 2,
  "public/utils/offline-session.js\tknip/exports": 1,
  "public/utils/pantry-locations.js\tknip/exports": 1,
  "public/utils/pantry-status.js\tknip/exports": 1,

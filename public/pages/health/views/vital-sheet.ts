@@ -3,9 +3,10 @@
  * Part of the health page; the entry and the order of the parts: health/index.ts.
  */
 
+import { html, nothing } from 'lit-html';
 import { t } from '/i18n.js';
 import { dateText, dateRangeText } from '/utils/date-format.js';
-import { esc } from '/utils/html.js';
+import { draw, foreign } from '/utils/lit-draw.ts';
 import { drawChartOnce } from '/utils/ux.js';
 import { openModal } from '/components/modal.js';
 import { attachSegmentIndicator } from '/utils/segment-indicator.js';
@@ -29,12 +30,12 @@ export function recentMeasurementsMarkup(metric: VitalMetric) {
     .filter((r) => r.type === metric.type)
     .sort((a, b) => String(b.measured_at).localeCompare(String(a.measured_at)))
     .slice(0, 8);
-  if (!rows.length) return '';
+  if (!rows.length) return nothing;
   const own = canEditFor(vitals.personId, vitals.meId);
   const valueText = (r: VitalRow) => vitalValueText(metric, r);
-  return `
+  return html`
     <div class="health-recent">
-      <div class="health-recent__title">${esc(t('health.vitals.recentMeasurements'))}</div>
+      <div class="health-recent__title">${t('health.vitals.recentMeasurements')}</div>
       <ul class="health-recent__list">
         ${rows.map((r) => {
           // DIE ZEILE OEFFNET (R23, Critique G5 P2; Zeilen-Endzone R21 D10).
@@ -46,21 +47,21 @@ export function recentMeasurementsMarkup(metric: VitalMetric) {
           // als drei gleiche Daten untereinander.
           const time = readingTime(r);
           const note = String(r.note ?? '').trim();
-          const cells = `
+          const cells = html`
             <span class="health-recent__when">
-              <span class="health-recent__date">${esc(dateText(r.measured_at))}</span>
-              ${time ? `<span class="health-recent__time">${esc(time)}</span>` : ''}
+              <span class="health-recent__date">${dateText(r.measured_at)}</span>
+              ${time ? html`<span class="health-recent__time">${time}</span>` : nothing}
             </span>
             <span class="health-recent__body">
-              <span class="health-recent__value">${esc(valueText(r))}${vitalUnitText(metric, r) ? ` <small>${esc(vitalUnitText(metric, r))}</small>` : ''}</span>
-              ${note ? `<span class="health-recent__note">${esc(note)}</span>` : ''}
+              <span class="health-recent__value">${valueText(r)}${vitalUnitText(metric, r) ? html` <small>${vitalUnitText(metric, r)}</small>` : nothing}</span>
+              ${note ? html`<span class="health-recent__note">${note}</span>` : nothing}
             </span>`;
-          return `
+          return html`
           <li class="list-row health-recent__row">
-            ${own ? `<button type="button" class="list-row__main list-row__main--interactive health-recent__open" data-vital-edit="${esc(r.id)}">${cells}</button>`
-              : `<span class="list-row__main health-recent__open">${cells}</span>`}
+            ${own ? html`<button type="button" class="list-row__main list-row__main--interactive health-recent__open" data-vital-edit="${r.id}">${cells}</button>`
+              : html`<span class="list-row__main health-recent__open">${cells}</span>`}
           </li>`;
-        }).join('')}
+        })}
       </ul>
     </div>`;
 }
@@ -134,23 +135,23 @@ export function vitalSheetMarkup(metric: VitalMetric) {
   // Zeitraum, durch den man blaettern koennte - das Blatt sagt nur das, und
   // „Erfassen" im Kopf ist der Weg zum ersten Wert.
   if (!series.latest) {
-    return emptyHintHTML(t('health.vitals.noValue'), { className: 'health-chart-empty' });
+    return html`${foreign(emptyHintHTML(t('health.vitals.noValue'), { className: 'health-chart-empty' }))}`;
   }
-  return `
-    <div class="segmented health-vitals__ranges health-vital-sheet__ranges" role="tablist" aria-label="${esc(t('health.vitals.chartTitle'))}">
-      ${VITAL_RANGES.map((r) => `
+  return html`
+    <div class="segmented health-vitals__ranges health-vital-sheet__ranges" role="tablist" aria-label="${t('health.vitals.chartTitle')}">
+      ${VITAL_RANGES.map((r) => html`
         <button type="button" class="segmented__item health-vitals__range${r === vitals.range ? ' is-active' : ''}"
-          data-sheet-range="${r}" data-tab-id="${r}" role="tab" aria-selected="${r === vitals.range}" tabindex="${r === vitals.range ? '0' : '-1'}">${esc(t(RANGE_LABELS[r]))}</button>`).join('')}
+          data-sheet-range="${r}" data-tab-id="${r}" role="tab" aria-selected="${r === vitals.range}" tabindex="${r === vitals.range ? '0' : '-1'}">${t(RANGE_LABELS[r])}</button>`)}
     </div>
-    <div class="health-vitals__stepper health-vital-sheet__stepper">${periodStepperHtml({
+    <div class="health-vitals__stepper health-vital-sheet__stepper">${foreign(periodStepperHtml({
       prev: { label: t('health.vitals.prevPeriod'), attrs: { 'data-sheet-step': '-1' } },
       value: { className: 'health-vitals__period', text: vitalPeriodText(series) },
       next: { label: t('health.vitals.nextPeriod'), attrs: { 'data-sheet-step': '1' } },
-    })}</div>
+    }))}</div>
     <div class="health-vital-sheet__chart">
       ${series.hasData
     ? chartMarkup(metric, series, VITAL_SHEET_CHART)
-    : emptyHintHTML(t('health.vitals.noData'), { className: 'health-chart-empty' })}
+    : foreign(emptyHintHTML(t('health.vitals.noData'), { className: 'health-chart-empty' }))}
     </div>
     ${recentMeasurementsMarkup(metric)}`;
 }
@@ -165,8 +166,7 @@ function renderVitalSheet(host: HTMLElement | null) {
     ? (active!.dataset?.sheetRange ? `[data-sheet-range="${active!.dataset.sheetRange}"]`
       : active!.dataset?.sheetStep ? `[data-sheet-step="${active!.dataset.sheetStep}"]` : null)
     : null;
-  host.replaceChildren();
-  host.insertAdjacentHTML('beforeend', vitalSheetMarkup(metric));
+  draw(host, vitalSheetMarkup(metric));
   if (window.lucide) window.lucide.createIcons({ el: host });
   drawChartOnce(`health-vital-sheet-${metric.type}`, { lines: host.querySelector<HTMLElement>('.health-chart__lines') });
   wireTablistKeys(host);

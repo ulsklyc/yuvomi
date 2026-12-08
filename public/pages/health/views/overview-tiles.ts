@@ -3,9 +3,9 @@
  * Part of the health page; the entry and the order of the parts: health/index.ts.
  */
 
+import { html, nothing } from 'lit-html';
 import { t, getLocale } from '/i18n.js';
 import { dateText, dateRangeText } from '/utils/date-format.js';
-import { esc } from '/utils/html.js';
 import { addLocalDays, todayKey } from '/shared/date.js';
 import { nowFields } from '/shared/timezone.js';
 import { openModal } from '/components/modal.js';
@@ -16,6 +16,8 @@ import { upcomingDoses, computeAdherenceStreak } from '/utils/health-overview.js
 import { predictCycle } from '/shared/health-cycle.js';
 import { cardEmptyRowHtml } from '/utils/empty-state.js';
 import { reloadAfterSave } from '/utils/reload-after-save.js';
+import { draw, foreign } from '/utils/lit-draw.ts';
+import { safeUrl } from '/utils/safe-url.ts';
 import { healthState } from '../state.ts';
 import type { MedicationRow, MedicationLogRow } from '../types.ts';
 import { fmtDelta, fmtNum, fmtVitalDelta, vitalCardValue, vitalUnitText, type VitalMetric } from '../format.ts';
@@ -34,20 +36,20 @@ import { cycleCountdownText, cyclePregnancyWeekText } from './cycle-bubble.ts';
 /**
  * @param {string} icon
  * @param {string} titleKey
- * @param {string} body
+ * @param {unknown} body  Template, foreign() oder nothing
  * @param {string} [part]
  * @param {{ action?: string }} [link]  Mit `action` ist der Titel der Weg in
  *        den Bereich hinter der Karte (`.section-title-link`, layout.css) -
  *        kein zweiter "Alle anzeigen"-Knopf, kein neuer Text.
  */
-export function overviewCard(icon: string, titleKey: string, body: string, part = '', { action = '' }: { action?: string } = {}) {
+export function overviewCard(icon: string, titleKey: string, body: unknown, part = '', { action = '' }: { action?: string } = {}) {
   const title = action
-    ? `<button type="button" class="section-title-link" data-action="${esc(action)}">${esc(t(titleKey))}<i data-lucide="chevron-right" aria-hidden="true"></i></button>`
-    : esc(t(titleKey));
-  return `
+    ? html`<button type="button" class="section-title-link" data-action="${action}">${t(titleKey)}<i data-lucide="chevron-right" aria-hidden="true"></i></button>`
+    : t(titleKey);
+  return html`
     <section class="health-overview__card${part ? ` health-overview__card--${part}` : ''}">
       <header class="health-overview__card-head">
-        <i data-lucide="${esc(icon)}" class="health-overview__card-icon" aria-hidden="true"></i>
+        <i data-lucide="${icon}" class="health-overview__card-icon" aria-hidden="true"></i>
         <h3 class="health-overview__card-title u-section-title">${title}</h3>
       </header>
       <div class="health-overview__card-body">${body}</div>
@@ -75,7 +77,7 @@ export function openHealthExport() {
   }
   openModal({
     title: t('health.export.title'),
-    content: overviewExportMarkup(),
+    mount(body) { draw(body, overviewExportMarkup()); },
     size: 'sm',
     dirtyGuard: false,
     onSave(panel) {
@@ -108,7 +110,7 @@ function overviewCyclePrediction(): CyclePrediction | null {
 
 export function overviewCycleTileMarkup() {
   const prediction = overviewCyclePrediction();
-  if (!prediction || !prediction.hasData) return '';
+  if (!prediction || !prediction.hasData) return nothing;
 
   let titleKey;
   let value;
@@ -137,15 +139,15 @@ export function overviewCycleTileMarkup() {
   // Ganze Kachel klickbar (button statt section) - deshalb Ueberschrift als
   // <span>, kein <h3>: ein Button darf laut Inhaltsmodell keine
   // Ueberschriften-Kindelemente tragen, nur Phrasing Content.
-  return `
+  return html`
     <button type="button" class="health-overview__card health-overview__card--link" data-action="ov-go-cycle">
       <span class="health-overview__card-head">
         <i data-lucide="droplet" class="health-overview__card-icon" aria-hidden="true"></i>
-        <span class="health-overview__card-title u-section-title">${esc(t(titleKey))}</span>
+        <span class="health-overview__card-title u-section-title">${t(titleKey)}</span>
       </span>
       <span class="health-overview__card-body">
-        <span class="health-overview__cycle-value">${esc(value)}</span>
-        ${sub ? `<span class="health-overview__cycle-sub">${esc(sub)}</span>` : ''}
+        <span class="health-overview__cycle-value">${value}</span>
+        ${sub ? html`<span class="health-overview__cycle-sub">${sub}</span>` : nothing}
       </span>
     </button>`;
 }
@@ -158,14 +160,14 @@ export function overviewDueMarkup() {
   const due = computeDueDoses(overviewAllSchedules(), { from: today, to: today });
   if (!due.length) {
     // Die Karte "Heute faellig" ohne Dosis: die ruhige Zeile der Karten (R22, D12).
-    return cardEmptyRowHtml(t('health.meds.dueToday.empty'));
+    return foreign(cardEmptyRowHtml(t('health.meds.dueToday.empty')));
   }
   const own = canEditFor(overview.personId, overview.meId);
   const rows = due.map((dose) => {
     const med = overview.meds.find((m) => m.id === dose.medicationId);
     return overviewDueRowMarkup(dose, med, overviewFindLog(dose), own);
-  }).join('');
-  return `<ul class="health-meds__due-list">${rows}</ul>`;
+  });
+  return html`<ul class="health-meds__due-list">${rows}</ul>`;
 }
 
 export function overviewDueRowMarkup(dose: DueDose, med: MedicationRow | null | undefined, log: MedicationLogRow | null | undefined, own: boolean) {
@@ -174,12 +176,12 @@ export function overviewDueRowMarkup(dose: DueDose, med: MedicationRow | null | 
   // Dieselbe rechte Seite wie im Medikamente-Tab, aus DEMSELBEN Renderer:
   // hier fehlten einmal Klasse und Label-Span, und der Fix von dort erreichte
   // diese Zeile nicht (Critique 2026-08-13).
-  return `
+  return html`
     <li class="list-row health-dose health-dose--check">
-      ${doseCheckMarkup(dose, log, name, own, OVERVIEW_DOSE_HOOKS)}
-      <span class="health-dose__time">${esc(dose.time)}</span>
-      <span class="list-row__name health-dose__name">${esc(name)}${esc(doseText)}</span>
-      ${doseActionsMarkup(dose, log, name, own, OVERVIEW_DOSE_HOOKS)}
+      ${foreign(doseCheckMarkup(dose, log, name, own, OVERVIEW_DOSE_HOOKS))}
+      <span class="health-dose__time">${dose.time}</span>
+      <span class="list-row__name health-dose__name">${name}${doseText}</span>
+      ${foreign(doseActionsMarkup(dose, log, name, own, OVERVIEW_DOSE_HOOKS))}
     </li>`;
 }
 
@@ -225,28 +227,28 @@ export function overviewAdherenceMarkup() {
   const streak = computeAdherenceStreak(schedules, overviewScheduledLogs(), { today });
 
   if (a.rate === null) {
-    return `<div class="metric-card__note">${esc(t('health.overview.adherence.noData'))}</div>`;
+    return html`<div class="metric-card__note">${t('health.overview.adherence.noData')}</div>`;
   }
   // Frühzustand ohne Vorwurf: solange nichts protokolliert ist, kein „0 %".
   if (a.taken === 0) {
-    return `<div class="metric-card__note">${esc(t('health.overview.adherence.notStarted'))}</div>`;
+    return html`<div class="metric-card__note">${t('health.overview.adherence.notStarted')}</div>`;
   }
   const pct = Math.round(a.rate * 100);
   // Die Streak-Kachel erscheint erst ab Tag 1 — eine „🔥 0"-Serie zu zeigen wäre
   // demotivierend statt anspornend.
   const streakStat = streak > 0
-    ? `<div class="health-overview__stat">
+    ? html`<div class="health-overview__stat">
         <span class="health-overview__stat-value">
-          <i data-lucide="flame" class="health-overview__streak-icon" aria-hidden="true"></i>${esc(fmtNum(streak))}
+          <i data-lucide="flame" class="health-overview__streak-icon" aria-hidden="true"></i>${fmtNum(streak)}
         </span>
-        <span class="health-overview__stat-label">${esc(t('health.overview.adherence.streakLabel'))}</span>
+        <span class="health-overview__stat-label">${t('health.overview.adherence.streakLabel')}</span>
       </div>`
-    : '';
-  return `
+    : nothing;
+  return html`
     <div class="health-overview__adherence">
       <div class="health-overview__stat">
-        <span class="health-overview__stat-value">${esc(fmtNum(pct))}%</span>
-        <span class="health-overview__stat-label">${esc(t('health.overview.adherence.period', { days: ADHERENCE_WINDOW_DAYS }))}</span>
+        <span class="health-overview__stat-value">${fmtNum(pct)}%</span>
+        <span class="health-overview__stat-label">${t('health.overview.adherence.period', { days: ADHERENCE_WINDOW_DAYS })}</span>
         <div class="metric-card__progress"><span style="--fill:${pct / 100}"></span></div>
       </div>
       ${streakStat}
@@ -288,16 +290,15 @@ export function overviewVitalsMarkup() {
     .slice(0, OVERVIEW_PHONE_VITALS)
     .map((entry) => entry.metric.type));
   const cards = entries
-    .map(({ metric, series }) => overviewVitalCardMarkup(metric, series, { extra: !core.has(metric.type) }))
-    .join('');
-  return `<div class="health-overview__vitals-grid metric-rows">${cards}</div>`;
+    .map(({ metric, series }) => overviewVitalCardMarkup(metric, series, { extra: !core.has(metric.type) }));
+  return html`<div class="health-overview__vitals-grid metric-rows">${cards}</div>`;
 }
 
 /** Die ruhige Zeile, wenn noch nichts gemessen ist. */
 function overviewVitalsEmptyMarkup() {
   // Ohne eigene Erfassen-Aktion (R24, E9): sie stand als zweiter Weg neben
   // dem FAB-Menue „+ Erfassen", das den Messwert ebenso anbietet.
-  return cardEmptyRowHtml(t('health.vitals.emptyTitle'));
+  return foreign(cardEmptyRowHtml(t('health.vitals.emptyTitle')));
 }
 
 /**
@@ -318,7 +319,7 @@ export function overviewBriefMarkup() {
     .map((metric) => ({ metric, series: computeVitalSeries(overview.vitals, { type: metric.type, range: 'month', anchor: today }) as unknown as VitalSeries }))
     .filter(({ series }) => series.latest)
     .sort((a, b) => (String((a.series.latest as { measured_at: string }).measured_at) < String((b.series.latest as { measured_at: string }).measured_at) ? 1 : -1));
-  if (!measured.length) return '';
+  if (!measured.length) return nothing;
   const changed = measured.filter(({ series }) => series.deltas.value_num !== null).slice(0, 3);
   const text = changed.length
     ? t('health.overview.brief.changes', { list: briefList(changed.map(({ metric, series }) => briefChangeText(metric, series))) })
@@ -326,7 +327,7 @@ export function overviewBriefMarkup() {
       const card = vitalCardValue(metric, series.latest);
       return t('health.overview.brief.item', { metric: t(metric.labelKey), value: `${card.value}${card.unit ? ` ${card.unit}` : ''}` });
     })) });
-  return `<p class="health-brief" role="status">${esc(text)}</p>`;
+  return html`<p class="health-brief" role="status">${text}</p>`;
 }
 
 /** Eine Veraenderung als Satzteil: "Gewicht -0,2 kg", "Blutdruck -4/-2 mmHg", "Schlaf unveraendert". */
@@ -358,18 +359,18 @@ export function overviewVitalCardMarkup(metric: VitalMetric, series: VitalSeries
   const label = t(metric.labelKey);
 
   let valueHtml;
-  let metaHtml = `<span class="metric-card__note">${esc(t('health.vitals.noValue'))}</span>`;
+  let metaHtml = html`<span class="metric-card__note">${t('health.vitals.noValue')}</span>`;
   if (latest) {
     const card = vitalCardValue(metric, latest);
-    const unit = esc(card.unit);
-    valueHtml = `<span class="metric-card__value">${esc(card.value)}</span>${unit ? ` <span class="metric-card__unit">${unit}</span>` : ''}`;
-    metaHtml = `
+    const unit = card.unit;
+    valueHtml = html`<span class="metric-card__value">${card.value}</span>${unit ? html` <span class="metric-card__unit">${unit}</span>` : nothing}`;
+    metaHtml = html`
       <span class="metric-card__meta">
         ${deltaMarkup(series.deltas.value_num, metric)}
-        <span>${esc(dateText((latest as { measured_at: string }).measured_at))}</span>
+        <span>${dateText((latest as { measured_at: string }).measured_at)}</span>
       </span>`;
   } else {
-    valueHtml = '<span class="metric-card__value metric-card__value--empty">-</span>';
+    valueHtml = html`<span class="metric-card__value metric-card__value--empty">-</span>`;
   }
 
   // --inset: die Kachel liegt IN der Übersichtskarte (Kasten-in-Kasten,
@@ -377,14 +378,14 @@ export function overviewVitalCardMarkup(metric: VitalMetric, series: VitalSeries
   // EINE KACHEL (R24, Critique G5 P2-6): dieselbe Bauform wie im Bereich -
   // Kopf, Wert, Trendlinie, Meta. Die Uebersicht trug sie ohne Trendlinie,
   // als zweite Kachelsorte neben der des Bereichs.
-  return `
-    <button type="button" class="metric-card metric-card--select metric-card--inset${extra ? ' health-overview__vital--extra' : ''}" data-vital-nav="${esc(metric.type)}">
+  return html`
+    <button type="button" class="metric-card metric-card--select metric-card--inset${extra ? ' health-overview__vital--extra' : ''}" data-vital-nav="${metric.type}">
       <span class="metric-card__head">
-        <i data-lucide="${esc(metric.icon)}" class="metric-card__icon" aria-hidden="true"></i>
-        <span class="metric-card__label">${esc(label)}</span>
+        <i data-lucide="${metric.icon}" class="metric-card__icon" aria-hidden="true"></i>
+        <span class="metric-card__label">${label}</span>
       </span>
       <span class="metric-card__body">${valueHtml}</span>
-      ${latest ? sparklineMarkup(series.points, 'value_num', metric) : ''}
+      ${latest ? sparklineMarkup(series.points, 'value_num', metric) : nothing}
       ${metaHtml}
     </button>`;
 }
@@ -403,18 +404,18 @@ export function overviewUpcomingMarkup() {
   const nowTime = `${p2(now.hour)}:${p2(now.minute)}`;
   const up = upcomingDoses(overviewAllSchedules(), overviewAllLogs(), { today, nowTime, limit: 5 });
   if (!up.length) {
-    return cardEmptyRowHtml(t('health.overview.reminders.empty'));
+    return foreign(cardEmptyRowHtml(t('health.overview.reminders.empty')));
   }
   const rows = up.map((dose) => {
     const med = overview.meds.find((m) => m.id === dose.medicationId);
     const doseText = dose.dose_qty != null ? ` · ${t('health.meds.doseQty', { count: fmtNum(dose.dose_qty) })}` : '';
-    return `
+    return html`
       <li class="list-row health-overview-reminder">
-        <span class="health-dose__time">${esc(dose.time)}</span>
-        <span class="list-row__name health-dose__name">${esc(med ? med.name : '')}${esc(doseText)}</span>
+        <span class="health-dose__time">${dose.time}</span>
+        <span class="list-row__name health-dose__name">${med ? med.name : ''}${doseText}</span>
       </li>`;
-  }).join('');
-  return `<ul class="health-overview__reminders-list">${rows}</ul>`;
+  });
+  return html`<ul class="health-overview__reminders-list">${rows}</ul>`;
 }
 
 // --- CSV-Export je Bereich (Server-Route, Muster wie Budget-Stats-Export) ---
@@ -430,36 +431,35 @@ function overviewExportHref(area: string) {
 }
 
 function exportButtonsMarkup() {
-  return EXPORT_AREAS.map((e) => `
-    <a class="btn btn--secondary health-overview__export-btn" href="${esc(overviewExportHref(e.area))}"
-       download data-export-area="${esc(e.area)}">
-      <i data-lucide="${esc(e.icon)}" class="icon-md" aria-hidden="true"></i>${esc(t(e.labelKey))}
-    </a>`).join('');
+  return EXPORT_AREAS.map((e) => html`
+    <a class="btn btn--secondary health-overview__export-btn" href=${safeUrl(overviewExportHref(e.area))}
+       download data-export-area="${e.area}">
+      <i data-lucide="${e.icon}" class="icon-md" aria-hidden="true"></i>${t(e.labelKey)}
+    </a>`);
 }
 
 export function overviewExportMarkup() {
   const { from, to } = overview.exportRange;
-  return `
+  return html`
     <div class="health-overview__export">
       <div class="health-overview__export-range">
         <div class="form-field">
-          <label class="form-label" for="ov-export-from">${esc(t('health.export.rangeFrom'))}</label>
-          <yuvomi-datepicker id="ov-export-from" type="date" value="${esc(from || '')}"></yuvomi-datepicker>
+          <label class="form-label" for="ov-export-from">${t('health.export.rangeFrom')}</label>
+          <yuvomi-datepicker id="ov-export-from" type="date" value="${from || ''}"></yuvomi-datepicker>
         </div>
         <div class="form-field">
-          <label class="form-label" for="ov-export-to">${esc(t('health.export.rangeTo'))}</label>
-          <yuvomi-datepicker id="ov-export-to" type="date" value="${esc(to || '')}"></yuvomi-datepicker>
+          <label class="form-label" for="ov-export-to">${t('health.export.rangeTo')}</label>
+          <yuvomi-datepicker id="ov-export-to" type="date" value="${to || ''}"></yuvomi-datepicker>
         </div>
       </div>
       <div class="health-overview__export-buttons" id="ov-export-buttons">${exportButtonsMarkup()}</div>
-      <div class="health-overview__export-hint">${esc(t('health.export.hint'))}</div>
+      <div class="health-overview__export-hint">${t('health.export.hint')}</div>
     </div>`;
 }
 
 function rerenderExportButtons(root = overview.root) {
   const host = root?.querySelector('#ov-export-buttons');
   if (!host) return;
-  host.replaceChildren();
-  host.insertAdjacentHTML('beforeend', exportButtonsMarkup());
+  draw(host, html`${exportButtonsMarkup()}`);
   if (window.lucide) window.lucide.createIcons({ el: host });
 }

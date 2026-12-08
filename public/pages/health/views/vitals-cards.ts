@@ -3,12 +3,13 @@
  * Part of the health page; the entry and the order of the parts: health/index.ts.
  */
 
+import { html, nothing } from 'lit-html';
 import { t } from '/i18n.js';
 import { dateText } from '/utils/date-format.js';
-import { esc } from '/utils/html.js';
+import { draw, foreign } from '/utils/lit-draw.ts';
 import { CHART } from '/utils/chart.js';
 import { drawChartOnce } from '/utils/ux.js';
-import { trendMarkup } from '/utils/metric-card.js';
+import { trendIcon, trendValence } from '/utils/metric-card.js';
 import { computeVitalSeries, VITAL_METRICS, vitalMetric } from '/utils/health-vitals.js';
 import { emptyHintHTML } from '/utils/empty-state.js';
 import { healthState, healthHooks } from '../state.ts';
@@ -57,10 +58,9 @@ export function renderCards() {
   if (measured.length && !measured.some((m) => m.type === vitals.selectedType)) vitals.selectedType = measured[0].type;
   vitals.root!.classList.toggle('health-vitals--empty', !measured.length);
   const cards = measured.length
-    ? all.filter((entry) => entry.series.latest).map(({ metric, series }) => cardMarkup(metric, series, { phone })).join('')
-    : vitalsEmptyRowMarkup();
-  host.replaceChildren();
-  host.insertAdjacentHTML('beforeend', cards);
+    ? all.filter((entry) => entry.series.latest).map(({ metric, series }) => cardMarkup(metric, series, { phone }))
+    : foreign(vitalsEmptyRowMarkup());
+  draw(host, html`${cards}`);
   host.querySelector('[data-action="vitals-add-first"]')?.addEventListener('click', () => openVitalModal());
   if (window.lucide) window.lucide.createIcons({ el: host });
   // Die Mini-Trendlinien zeichnen sich wie das Detail-Diagramm EINMAL je
@@ -107,9 +107,8 @@ function vitalsEmptyRowMarkup() {
 function renderMoreMetrics(empty: VitalMetric[]) {
   const host = vitals.root?.querySelector<HTMLElement>('#health-vitals-more');
   if (!host) return;
-  host.replaceChildren();
-  if (!empty.length) return;
-  host.insertAdjacentHTML('beforeend', moreMetricsMarkup(empty));
+  if (!empty.length) { host.replaceChildren(); return; }
+  draw(host, moreMetricsMarkup(empty));
   if (window.lucide) window.lucide.createIcons({ el: host });
   const toggle = host.querySelector('.health-vitals__more-toggle');
   const items = host.querySelector<HTMLElement>('#health-vitals-more-items');
@@ -124,23 +123,23 @@ function renderMoreMetrics(empty: VitalMetric[]) {
 
 export function moreMetricsMarkup(empty: VitalMetric[]) {
   const names = empty.map((m) => t(m.labelKey)).join(', ');
-  return `
+  return html`
     <div class="row-divided health-vitals__more-list">
       <button type="button" class="health-vitals__more-row health-vitals__more-toggle"
               aria-expanded="${vitals.moreExpanded ? 'true' : 'false'}" aria-controls="health-vitals-more-items">
         <span class="health-vitals__more-text">
-          <span class="health-vitals__more-title">${esc(t('health.vitals.moreMetrics'))}</span>
-          <span class="health-vitals__more-names">${esc(names)}</span>
+          <span class="health-vitals__more-title">${t('health.vitals.moreMetrics')}</span>
+          <span class="health-vitals__more-names">${names}</span>
         </span>
         <i data-lucide="chevron-down" class="icon-sm health-vitals__more-chevron" aria-hidden="true"></i>
       </button>
-      <div class="row-divided health-vitals__more-items" id="health-vitals-more-items"${vitals.moreExpanded ? '' : ' hidden'}>
-        ${empty.map((m) => `
-        <button type="button" class="health-vitals__more-row" data-sheet-type="${esc(m.type)}" aria-haspopup="dialog">
-          <i data-lucide="${esc(m.icon)}" class="icon-sm health-vitals__more-icon" aria-hidden="true"></i>
-          <span class="health-vitals__more-title">${esc(t(m.labelKey))}</span>
+      <div class="row-divided health-vitals__more-items" id="health-vitals-more-items" ?hidden=${!vitals.moreExpanded}>
+        ${empty.map((m) => html`
+        <button type="button" class="health-vitals__more-row" data-sheet-type="${m.type}" aria-haspopup="dialog">
+          <i data-lucide="${m.icon}" class="icon-sm health-vitals__more-icon" aria-hidden="true"></i>
+          <span class="health-vitals__more-title">${t(m.labelKey)}</span>
           <i data-lucide="chevron-right" class="icon-sm health-vitals__more-chevron" aria-hidden="true"></i>
-        </button>`).join('')}
+        </button>`)}
       </div>
     </div>`;
 }
@@ -164,34 +163,33 @@ export function cardMarkup(metric: VitalMetric, series: VitalSeries, { phone = f
   const label = t(metric.labelKey);
 
   let valueHtml;
-  let metaHtml = `<span class="metric-card__note">${esc(t('health.vitals.noValue'))}</span>`;
+  let metaHtml = html`<span class="metric-card__note">${t('health.vitals.noValue')}</span>`;
 
   if (latest) {
     const card = vitalCardValue(metric, latest);
-    const unit = esc(card.unit);
-    valueHtml = `<span class="metric-card__value">${esc(card.value)}</span>${unit ? ` <span class="metric-card__unit">${unit}</span>` : ''}`;
-    metaHtml = `
+    const unit = card.unit;
+    valueHtml = html`<span class="metric-card__value">${card.value}</span>${unit ? html` <span class="metric-card__unit">${unit}</span>` : nothing}`;
+    metaHtml = html`
       <span class="metric-card__meta">
         ${deltaMarkup(series.deltas.value_num, metric)}
-        <span>${esc(dateText(latest.measured_at))}</span>
+        <span>${dateText(latest.measured_at)}</span>
       </span>`;
   } else {
-    valueHtml = '<span class="metric-card__value metric-card__value--empty">-</span>';
+    valueHtml = html`<span class="metric-card__value metric-card__value--empty">-</span>`;
   }
 
   // Mobil oeffnet die Kachel ein Blatt (openVitalSheet) - dann ist sie kein
   // Umschalter, und `aria-pressed` wuerde einen Zustand behaupten, den es
   // dort nicht gibt. Eine leere Kachel gibt es seit R21 nicht mehr (renderCards).
-  const state = phone ? 'aria-haspopup="dialog"' : `aria-pressed="${active}"`;
-  return `
-    <button type="button" class="metric-card metric-card--select${active && !phone ? ' is-active' : ''}" data-type="${esc(metric.type)}"
-      ${state}>
+  return html`
+    <button type="button" class="metric-card metric-card--select${active && !phone ? ' is-active' : ''}" data-type="${metric.type}"
+      aria-haspopup=${phone ? 'dialog' : nothing} aria-pressed=${phone ? nothing : String(active)}>
       <span class="metric-card__head">
-        <i data-lucide="${esc(metric.icon)}" class="metric-card__icon" aria-hidden="true"></i>
-        <span class="metric-card__label">${esc(label)}</span>
+        <i data-lucide="${metric.icon}" class="metric-card__icon" aria-hidden="true"></i>
+        <span class="metric-card__label">${label}</span>
       </span>
       <span class="metric-card__body">${valueHtml}</span>
-      ${latest ? sparklineMarkup(series.points, 'value_num', metric) : ''}
+      ${latest ? sparklineMarkup(series.points, 'value_num', metric) : nothing}
       ${metaHtml}
     </button>`;
 }
@@ -223,7 +221,7 @@ export function sparklineMarkup(points: VitalSeriesMark[], key: ChannelKey, metr
   const withVal = points
     .map((p, i) => ({ v: p[key], i }))
     .filter((o) => o.v !== null && o.v !== undefined);
-  if (withVal.length < 2) return '';
+  if (withVal.length < 2) return nothing;
   const W = 100;
   const H = 26;
   const PAD = 3;
@@ -247,24 +245,25 @@ export function sparklineMarkup(points: VitalSeriesMark[], key: ChannelKey, metr
   // mit runder Kappe: ein `<circle>` wurde von `preserveAspectRatio="none"`
   // zur Ellipse gestreckt (gemessen 100x26 auf 176x22).
   const fillId = `metric-spark-${String(metric?.type ?? key).replace(/[^a-z0-9_-]/gi, '')}`;
-  const end = `x1="${lastX}" x2="${lastX}" y1="${lastY}" y2="${lastY}" vector-effect="non-scaling-stroke"`;
-  return `<svg class="metric-card__spark" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true">
+  return html`<svg class="metric-card__spark" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true">
       <defs><linearGradient id="${fillId}" x1="0" y1="0" x2="0" y2="1">
         <stop class="metric-card__spark-from" offset="0" /><stop class="metric-card__spark-to" offset="1" />
       </linearGradient></defs>
       <polygon class="metric-card__spark-area" fill="url(#${fillId})" points="${x(0).toFixed(1)},${H} ${pts} ${lastX},${H}" />
       <polyline points="${pts}" fill="none" stroke-width="1.5"
         stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke" />
-      <line class="metric-card__spark-ring" ${end} /><line class="metric-card__spark-end" ${end} />
+      <line class="metric-card__spark-ring" x1="${lastX}" x2="${lastX}" y1="${lastY}" y2="${lastY}" vector-effect="non-scaling-stroke" /><line class="metric-card__spark-end" x1="${lastX}" x2="${lastX}" y1="${lastY}" y2="${lastY}" vector-effect="non-scaling-stroke" />
     </svg>`;
 }
 
 export function deltaMarkup(delta: number | null | undefined, metric: VitalMetric) {
-  if (delta === null || delta === undefined) return '<span class="metric-card__trend"></span>';
+  if (delta === null || delta === undefined) return html`<span class="metric-card__trend"></span>`;
   // betterWhen bleibt null: „hoch" ist je nach Metrik gut ODER schlecht
   // (Gewichtsabnahme, SpO₂, Glukose-Kontrolle) - die Farbe bleibt neutral,
   // die Richtung trägt allein der Pfeil (utils/metric-card.js).
-  return trendMarkup({ delta, text: esc(fmtVitalDelta(metric, delta)) });
+  // Dasselbe Markup wie trendMarkup() (utils/metric-card.js), als Template:
+  // Valenz und Pfeil aus denselben Funktionen; ein Paritaetstest haelt beide gleich.
+  return html`<span class="metric-card__trend metric-card__trend--${trendValence(delta, null)}"><i data-lucide="${trendIcon(delta)}" class="icon-sm" aria-hidden="true"></i>${fmtVitalDelta(metric, delta)}</span>`;
 }
 
 // --------------------------------------------------------
@@ -317,15 +316,14 @@ export function renderDetail() {
 
   const geo = vitalDetailGeometry(host);
   watchVitalDetailWidth(host, geo.H);
-  host.replaceChildren();
-  host.insertAdjacentHTML('beforeend', `
+  draw(host, html`
     <div class="health-chart-section">
       <div class="health-chart-section__head">
-        <div class="health-chart-section__title">${esc(t(metric.labelKey))}</div>
+        <div class="health-chart-section__title">${t(metric.labelKey)}</div>
       </div>
       ${series.hasData
     ? chartMarkup(metric, series, geo)
-    : emptyHintHTML(t('health.vitals.noData'), { className: 'health-chart-empty' })}
+    : foreign(emptyHintHTML(t('health.vitals.noData'), { className: 'health-chart-empty' }))}
     </div>
     ${recentMeasurementsMarkup(metric)}`);
   if (window.lucide) window.lucide.createIcons({ el: host });

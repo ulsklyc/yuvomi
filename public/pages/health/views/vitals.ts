@@ -4,8 +4,9 @@
  */
 
 import { api } from '/api.js';
+import { html, nothing } from 'lit-html';
 import { t } from '/i18n.js';
-import { esc } from '/utils/html.js';
+import { draw, foreign } from '/utils/lit-draw.ts';
 import { scheduleUndoableDelete } from '/utils/ux.js';
 import { todayKey } from '/shared/date.js';
 import { installPopoverMenus } from '/utils/popover-menu.js';
@@ -73,9 +74,7 @@ export function adoptSessionPerson(view: AreaState) {
 }
 
 async function mountVitals() {
-  vitals.root!.replaceChildren();
-  vitals.root!.insertAdjacentHTML('beforeend',
-    areaLoadingMarkup('vitals', 'chart'));
+  draw(vitals.root!, html`${foreign(areaLoadingMarkup('vitals', 'chart'))}`);
 
   try {
     await loadHealthMembers(vitals, healthState.healthUser);
@@ -100,12 +99,12 @@ async function loadVitals() {
 function vitalStepperMarkup() {
   const series = computeVitalSeries(vitals.rows, { type: vitals.selectedType || VITAL_METRICS[0].type, range: vitals.range as VitalRange, anchor: vitals.anchor }) as unknown as VitalSeries;
   // Markup und Reihenfolge aus dem EINEN Baustein (utils/period-stepper.js).
-  return `
-      <div class="health-vitals__stepper">${periodStepperHtml({
+  return html`
+      <div class="health-vitals__stepper">${foreign(periodStepperHtml({
         prev: { label: t('health.vitals.prevPeriod'), attrs: { 'data-step': '-1' } },
         value: { className: 'health-vitals__period', text: vitalPeriodText(series) },
         next: { label: t('health.vitals.nextPeriod'), attrs: { 'data-step': '1' } },
-      })}</div>`;
+      }))}</div>`;
 }
 
 export function renderVitalsShell() {
@@ -117,20 +116,20 @@ export function renderVitalsShell() {
     return;
   }
 
-  vitals.root.insertAdjacentHTML('beforeend', `
-    ${personSwitcherMarkup(vitals.members, vitals.personId, vitals.meId,
-      { menuId: 'health-person-menu-vitals', label: t('health.vitals.personsLabel') })}
-    ${readOnlyBannerMarkup(vitals.members, vitals.personId, canEditFor(vitals.personId, vitals.meId), vitals.meId)}
+  draw(vitals.root, html`
+    ${foreign(personSwitcherMarkup(vitals.members, vitals.personId, vitals.meId,
+      { menuId: 'health-person-menu-vitals', label: t('health.vitals.personsLabel') }))}
+    ${foreign(readOnlyBannerMarkup(vitals.members, vitals.personId, canEditFor(vitals.personId, vitals.meId), vitals.meId))}
     ${/* EINE ZEITRAUM-ZEILE (R24, Critique G5 P2-6): das Segment stand als
          eigene Kapsel mit Ring ueber den Kacheln, der Stepper im Kopf des
          Diagramms darunter - zwei Orte fuer eine Frage. Jetzt das Kanon-Segment
          (.segmented, gleitende Kapsel) und EIN Stepper in derselben Zeile ueber
-         Kacheln und Diagramm, wie die Woche der Aktivitaet. */ ''}
+         Kacheln und Diagramm, wie die Woche der Aktivitaet. */ nothing}
     <div class="health-vitals__toolbar health-period-row">
-      <div class="segmented health-vitals__ranges" role="tablist" aria-label="${esc(t('health.vitals.chartTitle'))}">
-        ${VITAL_RANGES.map((r) => `
+      <div class="segmented health-vitals__ranges" role="tablist" aria-label="${t('health.vitals.chartTitle')}">
+        ${VITAL_RANGES.map((r) => html`
           <button type="button" class="segmented__item health-vitals__range${r === vitals.range ? ' is-active' : ''}"
-            data-range="${r}" data-tab-id="${r}" role="tab" aria-selected="${r === vitals.range}" tabindex="${r === vitals.range ? '0' : '-1'}">${esc(t(RANGE_LABELS[r]))}</button>`).join('')}
+            data-range="${r}" data-tab-id="${r}" role="tab" aria-selected="${r === vitals.range}" tabindex="${r === vitals.range ? '0' : '-1'}">${t(RANGE_LABELS[r])}</button>`)}
       </div>
       ${vitalStepperMarkup()}
     </div>

@@ -4,9 +4,10 @@
  */
 
 import { api } from '/api.js';
+import { html, nothing, svg } from 'lit-html';
 import { t, formatTime } from '/i18n.js';
 import { dateText, dateRangeText } from '/utils/date-format.js';
-import { esc } from '/utils/html.js';
+import { draw, foreign, foreignSvg } from '/utils/lit-draw.ts';
 import { CHART, chartScales, chartGridMarkup, calmDomain } from '/utils/chart.js';
 import { todayKey } from '/shared/date.js';
 import { installPopoverMenus } from '/utils/popover-menu.js';
@@ -18,7 +19,7 @@ import { healthState } from '../state.ts';
 import type { ActivityRow } from '../types.ts';
 import { areaEmptyHtml, areaLoadingMarkup, mountAreaLoadError } from '../common.ts';
 import { fmtNum } from '../format.ts';
-import { isPhone } from '../charts.ts';
+import { chartRatioStyle, isPhone } from '../charts.ts';
 import { canEditFor, readOnly } from '../access.ts';
 import { activity, intensityLabel } from './activity-model.ts';
 import { chartTableMarkup, readOnlyBannerMarkup, wirePersonSwitcher, wireTablistKeys } from '../ui-parts.ts';
@@ -45,9 +46,7 @@ export function maybeMountActivity(activeRoute: string) {
 }
 
 async function mountActivity() {
-  activity.root!.replaceChildren();
-  activity.root!.insertAdjacentHTML('beforeend',
-    areaLoadingMarkup('activity', 'chart'));
+  draw(activity.root!, html`${foreign(areaLoadingMarkup('activity', 'chart'))}`);
 
   try {
     await loadHealthMembers(activity, healthState.healthUser);
@@ -122,11 +121,11 @@ export function renderActivityShell() {
   // NOCH NIE EINE EINHEIT: DER BEREICH IST LEER (R22, D12) - ohne Wochen-
   // Stepper, der durch leere Wochen blaettert.
   if (!activity.rows.length) {
-    activity.root.insertAdjacentHTML('beforeend', `
-      ${personSwitcherMarkup(activity.members, activity.personId, activity.meId,
-        { menuId: 'health-person-menu-activity', label: t('health.activity.personsLabel') })}
-      ${readOnlyBannerMarkup(activity.members, activity.personId, canEditFor(activity.personId, activity.meId), activity.meId)}
-      ${areaEmptyHtml('/health/activity', { action: canAdd ? { id: 'activity-add', label: t('health.activity.add') } : null })}`);
+    draw(activity.root, html`
+      ${foreign(personSwitcherMarkup(activity.members, activity.personId, activity.meId,
+        { menuId: 'health-person-menu-activity', label: t('health.activity.personsLabel') }))}
+      ${foreign(readOnlyBannerMarkup(activity.members, activity.personId, canEditFor(activity.personId, activity.meId), activity.meId))}
+      ${foreign(areaEmptyHtml('/health/activity', { action: canAdd ? { id: 'activity-add', label: t('health.activity.add') } : null }))}`);
     if (window.lucide) window.lucide.createIcons({ el: activity.root });
     wireActivity();
     refreshHealthFab();
@@ -140,24 +139,24 @@ export function renderActivityShell() {
   // Karte im Chart-Slot. Die "0 Einheiten"-Stat-Wand und die doppelte
   // Leer-Meldung im Log entfallen (Audit A2-09/A2-21).
 
-  activity.root.insertAdjacentHTML('beforeend', `
-    ${personSwitcherMarkup(activity.members, activity.personId, activity.meId,
-      { menuId: 'health-person-menu-activity', label: t('health.activity.personsLabel') })}
-    ${readOnlyBannerMarkup(activity.members, activity.personId, canEditFor(activity.personId, activity.meId), activity.meId)}
+  draw(activity.root, html`
+    ${foreign(personSwitcherMarkup(activity.members, activity.personId, activity.meId,
+      { menuId: 'health-person-menu-activity', label: t('health.activity.personsLabel') }))}
+    ${foreign(readOnlyBannerMarkup(activity.members, activity.personId, canEditFor(activity.personId, activity.meId), activity.meId))}
     <div class="health-activity__toolbar health-period-row">
-      <div class="health-activity__stepper">${periodStepperHtml({
+      <div class="health-activity__stepper">${foreign(periodStepperHtml({
         prev: { label: t('health.activity.prevWeek'), attrs: { 'data-step': '-1' } },
         value: { className: 'health-activity__period', text: dateRangeText(summary.from, summary.to) },
         next: { label: t('health.activity.nextWeek'), attrs: { 'data-step': '1' } },
-      })}</div>
+      }))}</div>
     </div>
-    ${totals.count === 0 ? '' : `<div class="health-activity__summary">${activityStatsMarkup(totals)}</div>`}
+    ${totals.count === 0 ? nothing : html`<div class="health-activity__summary">${activityStatsMarkup(totals)}</div>`}
     ${/* EINE LEERE WOCHE IST EINE KARTE OHNE INHALT (R22, D12): die ruhige
-         Zeile mit der Erfassen-Aktion statt eines grauen Satzes im Diagramm. */ ''}
+         Zeile mit der Erfassen-Aktion statt eines grauen Satzes im Diagramm. */ nothing}
     ${totals.count === 0
-      ? cardEmptyRowHtml(t('health.activity.noData'), { action: canAdd ? { id: 'activity-add', label: t('health.activity.addShort') } : null, className: 'card-empty-row--surface' })
-      : `<div class="health-activity__chart">${activityChartMarkup(summary)}</div>`}
-    ${totals.count === 0 ? '' : `<div class="health-activity__log">${activityLogMarkup(weekRows)}</div>`}
+      ? foreign(cardEmptyRowHtml(t('health.activity.noData'), { action: canAdd ? { id: 'activity-add', label: t('health.activity.addShort') } : null, className: 'card-empty-row--surface' }))
+      : html`<div class="health-activity__chart">${activityChartMarkup(summary)}</div>`}
+    ${totals.count === 0 ? nothing : html`<div class="health-activity__log">${activityLogMarkup(weekRows)}</div>`}
   `);
   if (window.lucide) window.lucide.createIcons({ el: activity.root });
   drawHealthCharts(activity.root, 'health-activity');
@@ -172,14 +171,14 @@ function activityStatsMarkup(totals: ReturnType<typeof activityTotals>) {
     { icon: 'route', labelKey: 'health.activity.totals.distance', value: t('health.activity.unit.km', { value: fmtNum(totals.distanceKm) }) },
     { icon: 'flame', labelKey: 'health.activity.totals.calories', value: t('health.activity.unit.kcal', { value: fmtNum(totals.calories) }) },
   ];
-  return cards.map((c) => `
+  return cards.map((c) => html`
     <div class="metric-card">
       <span class="metric-card__head">
-        <i data-lucide="${esc(c.icon)}" class="metric-card__icon" aria-hidden="true"></i>
-        <span class="metric-card__label">${esc(t(c.labelKey))}</span>
+        <i data-lucide="${c.icon}" class="metric-card__icon" aria-hidden="true"></i>
+        <span class="metric-card__label">${t(c.labelKey)}</span>
       </span>
-      <span class="metric-card__value">${esc(c.value)}</span>
-    </div>`).join('');
+      <span class="metric-card__value">${c.value}</span>
+    </div>`);
 }
 
 // Nativer SVG-Balken-Chart: Gesamt-Dauer (Min) je Wochentag Mo–So.
@@ -187,7 +186,7 @@ export function activityChartMarkup(summary: ReturnType<typeof weekSummary>) {
   const buckets = summary.buckets;
   const peak = Math.max(...buckets.map((b) => b.durationMin), 0);
   if (peak <= 0) {
-    return emptyHintHTML(t('health.activity.noData'), { className: 'health-chart-empty' });
+    return html`${foreign(emptyHintHTML(t('health.activity.noData'), { className: 'health-chart-empty' }))}`;
   }
 
   // MOBIL EINE HOEHERE FLAECHE MIT MEHR FUSS (Critique R18, 2026-10-07).
@@ -220,41 +219,40 @@ export function activityChartMarkup(summary: ReturnType<typeof weekSummary>) {
     const label = t(ACTIVITY_WEEKDAY_LABEL_KEYS[b.weekday ?? i]);
     const minutes = t('health.activity.unit.min', { value: fmtNum(b.durationMin) });
     const bar = b.durationMin > 0
-      ? `<path class="health-activity-chart__bar${isToday ? ' health-activity-chart__bar--today' : ''} chart__bar" d="${activityBarPath(x, y, barW, bottom)}"><title>${esc(`${label}: ${minutes}`)}</title></path>`
-      : '';
+      ? svg`<path class="health-activity-chart__bar${isToday ? ' health-activity-chart__bar--today' : ''} chart__bar" d="${activityBarPath(x, y, barW, bottom)}"><title>${`${label}: ${minutes}`}</title></path>`
+      : nothing;
     // Der Wert steht nur am heutigen Balken (R18): eine Zahl an jedem Balken
     // waere eine zweite Achse; alle sieben stehen in der Tabelle darunter.
     const value = isToday && b.durationMin > 0
-      ? `<text x="${(x + barW / 2).toFixed(1)}" y="${y.toFixed(1)}" dy="-0.5em" class="chart__axis health-activity-chart__value" text-anchor="middle">${esc(minutes)}</text>`
-      : '';
-    return `${bar}${value}
-      <text x="${(x + barW / 2).toFixed(1)}" y="${H - 8}" class="chart__axis${isToday ? ' health-activity-chart__day--today' : ''}" text-anchor="middle">${esc(label)}</text>`;
-  }).join('');
+      ? svg`<text x="${(x + barW / 2).toFixed(1)}" y="${y.toFixed(1)}" dy="-0.5em" class="chart__axis health-activity-chart__value" text-anchor="middle">${minutes}</text>`
+      : nothing;
+    return svg`${bar}${value}
+      <text x="${(x + barW / 2).toFixed(1)}" y="${H - 8}" class="chart__axis${isToday ? ' health-activity-chart__day--today' : ''}" text-anchor="middle">${label}</text>`;
+  });
 
   // DIE ACHSE NENNT IHRE EINHEIT (R21, Critique 2026-10-21, D6): "0 / 35 / 70"
   // liess offen, ob Minuten, Kilometer oder Kalorien - die Kacheln darueber
   // fuehren alle drei. Der oberste Wert traegt sie ("70 Min"), in der Form der
   // Kacheln und Balken.
-  const grid = chartGridMarkup(0, max, (val, whole) => (Math.abs(val - max) < 1e-9
+  const grid = foreignSvg(chartGridMarkup(0, max, (val, whole) => (Math.abs(val - max) < 1e-9
     ? t('health.activity.unit.min', { value: fmtNum(whole ? Math.round(val) : val) })
-    : fmtNum(whole ? Math.round(val) : val)), geo, steps);
+    : fmtNum(whole ? Math.round(val) : val)), geo, steps));
 
   const tableRows = buckets.map((b, i) => [
     t(ACTIVITY_WEEKDAY_LABEL_KEYS[b.weekday ?? i]),
     t('health.activity.unit.min', { value: fmtNum(b.durationMin) }),
   ]);
-  const table = chartTableMarkup(
+  const table = foreign(chartTableMarkup(
     t('health.activity.chartTitle'),
     [t('health.activity.col.day'), t('health.activity.totals.duration')],
     tableRows,
-  );
+  ));
 
   // `.chart` traegt 600 / 200 als Seitenverhaeltnis (panel.css); die hoehere
   // Flaeche sagt ihres selbst an (wie der Budget-Verlauf).
-  const ratio = H === CHART.H ? '' : ` style="aspect-ratio: ${W} / ${H}"`;
-  return `
-    <svg class="chart health-chart health-activity-chart" viewBox="0 0 ${W} ${H}"${ratio} role="img"
-         aria-label="${esc(t('health.activity.chartTitle'))}">
+  return html`
+    <svg class="chart health-chart health-activity-chart" viewBox="0 0 ${W} ${H}" style=${chartRatioStyle(geo)} role="img"
+         aria-label="${t('health.activity.chartTitle')}">
       ${grid}
       ${bars}
     </svg>
@@ -282,12 +280,12 @@ export function activityBarPath(x: number, y: number, width: number, bottom: num
 
 function activityLogMarkup(rows: ActivityRow[]) {
   if (!rows.length) {
-    return emptyHintHTML(t('health.activity.noEntries'));
+    return html`${foreign(emptyHintHTML(t('health.activity.noEntries')))}`;
   }
   const own = canEditFor(activity.personId, activity.meId);
-  return `
-    <h3 class="health-activity__log-title u-section-title">${esc(t('health.activity.logTitle'))}</h3>
-    <ul class="health-activity-list">${rows.map((r) => activityRowMarkup(r, own)).join('')}</ul>`;
+  return html`
+    <h3 class="health-activity__log-title u-section-title">${t('health.activity.logTitle')}</h3>
+    <ul class="health-activity-list">${rows.map((r) => activityRowMarkup(r, own))}</ul>`;
 }
 
 export function activityRowMarkup(row: ActivityRow, own: boolean) {
@@ -307,28 +305,28 @@ export function activityRowMarkup(row: ActivityRow, own: boolean) {
   if (row.calories != null) meta.push(t('health.activity.unit.kcal', { value: fmtNum(row.calories) }));
   if (row.intensity) meta.push(intensityLabel(row.intensity));
   const metaHtml = meta.length
-    ? `<span class="health-activity-row__meta">${meta.map((m) => `<span class="health-activity-row__chip">${esc(m)}</span>`).join('')}</span>`
-    : '';
-  const noteHtml = row.note ? `<span class="health-activity-row__note">${esc(row.note)}</span>` : '';
+    ? html`<span class="health-activity-row__meta">${meta.map((m) => html`<span class="health-activity-row__chip">${m}</span>`)}</span>`
+    : nothing;
+  const noteHtml = row.note ? html`<span class="health-activity-row__note">${row.note}</span>` : nothing;
   // DIE ZEILE OEFFNET (R23, Critique G5 P2): der Koerper ist der Knopf und
   // streckt sich ueber die Zeile (`.list-row__main--interactive`, list-row.css)
   // - vorher war ein Stift am Ende das einzige Ziel. Sein Name ist der Inhalt
   // der Zeile (Typ, Zeitpunkt, Dauer), wie bei jedem Zeilen-Oeffner. Der Typ
   // steht in der Zeilentitel-Stufe (16/500) statt 16/600.
-  const body = `
+  const body = html`
         <span class="health-activity-row__head">
-          <span class="list-row__name health-activity-row__type">${esc(typeLabel)}</span>
-          <span class="health-activity-row__when">${esc(whenLabel)}</span>
+          <span class="list-row__name health-activity-row__type">${typeLabel}</span>
+          <span class="health-activity-row__when">${whenLabel}</span>
         </span>
         ${metaHtml}
         ${noteHtml}`;
   const main = own
-    ? `<button type="button" class="list-row__main list-row__main--interactive health-activity-row__body" data-activity-edit="${esc(row.id)}">${body}</button>`
-    : `<span class="list-row__main health-activity-row__body">${body}</span>`;
+    ? html`<button type="button" class="list-row__main list-row__main--interactive health-activity-row__body" data-activity-edit="${row.id}">${body}</button>`
+    : html`<span class="list-row__main health-activity-row__body">${body}</span>`;
 
-  return `
+  return html`
     <li class="list-row health-activity-row">
-      <span class="health-activity-row__icon" aria-hidden="true"><i data-lucide="${esc(icon)}"></i></span>
+      <span class="health-activity-row__icon" aria-hidden="true"><i data-lucide="${icon}"></i></span>
       ${main}
     </li>`;
 }
