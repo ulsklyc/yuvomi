@@ -575,8 +575,10 @@ test('der Rueckgaengig-Streifen blendet JEDE Darstellung der Aufgabe aus (#918)'
   // Und die Uebersicht muss diese Namen wirklich vergeben - sonst liefe der
   // Guard ueber eine leere Menge.
   const dash = await dashboardJs();
-  assert.match(dash, /data-object-kind="\$\{esc\(row\.kind\)\}" data-object-id=/,
+  // Seit 2c eine lit-html-Vorlage: der Wert ist gebunden, nicht maskiert.
+  assert.match(dash, /data-object-kind=\$\{objectKind\} data-object-id=/,
     'die Cockpit-Zeile benennt ihr Objekt');
+  assert.match(dash, /const objectKind = [^;]*\brow\.kind\b/, 'die Art kommt aus der Zeile');
   assert.match(dash, /class="list-row task-item" data-task-id=/, 'die Widget-Zeile nennt ihre Aufgabe');
 });
 

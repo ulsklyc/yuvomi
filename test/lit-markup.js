@@ -98,7 +98,7 @@ export function mountedMarkup(config) {
   try {
     const body = litDocument.createElement('div');
     config.mount(body, { signal: new AbortController().signal });
-    return body.innerHTML.replace(/<!--[\s\S]*?-->/g, '');
+    return withoutComments(body).innerHTML;
   } finally {
     if (own) Object.defineProperty(globalThis, 'document', own);
     else delete (/** @type {any} */ (globalThis)).document;
