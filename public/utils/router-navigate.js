@@ -41,7 +41,7 @@ export const NAVIGATE_DEPS = Object.freeze([
   // Browser
   'location', 'history', 'window', 'document',
   // Verlassen-Schutz und Overlay-History
-  'hasLeaveGuard', 'mayLeave', 'whenHistorySettled', 'consumeOverlayMarker', 'leaveModalRoute',
+  'hasLeaveGuard', 'mayLeave', 'whenHistorySettled', 'historyStepPending', 'consumeOverlayMarker', 'leaveModalRoute',
   // Sitzung
   'auth', 'syncPreferencesOnce', 'startSessionPolling', 'loadReminderStyles', 'initReminders', 'initPush',
   'armScreensaver', 'showSessionUnreachable', 'forgetSessionState', 'holdOfflineSession',
@@ -206,7 +206,7 @@ export function createNavigate(state, deps) {
   const {
     ROUTES, allRoutes, unknownPathDetour, publicPathDetour, detourPaths, canAccessNavModule,
     location, history, window, document,
-    hasLeaveGuard, mayLeave, whenHistorySettled, consumeOverlayMarker, leaveModalRoute,
+    hasLeaveGuard, mayLeave, whenHistorySettled, historyStepPending, consumeOverlayMarker, leaveModalRoute,
     auth, syncPreferencesOnce, startSessionPolling, loadReminderStyles, initReminders, initPush,
     armScreensaver, showSessionUnreachable, forgetSessionState, holdOfflineSession,
     rememberScrollPosition, scrollPositionFor, renderPage, adoptPageFab, updateNav, topLevelSection,
@@ -561,6 +561,22 @@ export function createNavigate(state, deps) {
         state.isNavigating = false;
         navigate('/');
         return;
+      }
+
+      /* ERST LANDET DAS BACK() EINES EBEN GESCHLOSSENEN DIALOGS (#3161).
+       * Ein Tipp, der hinter einer laufenden Navigation wartet, bricht sie
+       * ab; mit ihr endet die alte Seite, und ihr Dialog gibt seinen
+       * History-Marker mit einem back() zurueck (utils/overlay-history.js).
+       * Das wirkt asynchron. Schriebe dieser Wechsel davor seinen Eintrag,
+       * truege das spaete back() die Adresse danach wieder auf die alte
+       * Seite, waehrend die neue gezeichnet wird (in CI gemessen: '/' ueber
+       * den Aufgaben). Gewartet wird nur, wenn ein eigener Schritt unterwegs
+       * ist; sonst bleibt der Wechsel ohne Pause. VOR dem Verbrauch von
+       * `replaceNextEntry`: wird dieser Wechsel beim Warten ueberholt, erbt
+       * der naechste die Ersetzung (Codex an #3167). */
+      if (pushState && historyStepPending()) {
+        await whenHistorySettled();
+        if (run.signal.aborted) return;
       }
 
       // Nur die direkt folgende Navigation tritt an die Stelle einer ueberholten.

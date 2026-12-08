@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- **Going to another page while the current one still loads keeps the new address.** With a
+  dialog open on a page that was still loading, tapping another page closed the dialog, and
+  the browser's step back for that dialog landed after the new page's address: the new page was
+  drawn under the old address, and Back led somewhere unexpected. The new page now waits for
+  that step before it writes its address (#3161).
+
 ## [2.99.0] - 2026-12-07
 
 ### Added
