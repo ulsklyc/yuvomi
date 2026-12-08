@@ -363,6 +363,40 @@ test('#3161: ein Wechsel direkt nach dem Schliessen eines Dialogs bleibt auf sei
   assert.deepEqual(history.navigations, [], 'das eigene back() war keine Geste fuer den Router');
 });
 
+test('#3161: ein Wechsel, der beim Warten auf das back() ueberholt wird, gibt die Ersetzung an den naechsten weiter', async () => {
+  // Codex an #3167: '/tasks' hat seinen Eintrag geschrieben und wird vor dem
+  // Rendern ueberholt; '/budget' erbt die Pflicht, ihn zu ERSETZEN, und wird
+  // waehrend des Wartens ueberholt. Verbraucht es die Pflicht vor dem Warten,
+  // legt '/settings' einen zweiten Eintrag an - Zurueck fuehrte auf '/tasks',
+  // das nie zu sehen war.
+  /** @type {() => void} */
+  let releaseTasks = () => {};
+  const { env, log } = createNavigateHarness({
+    user: { id: 1, access_scope: 'full' },
+    onRender: (route) => (route.path === '/tasks' ? new Promise((resolve) => { releaseTasks = resolve; }) : null),
+  });
+  Object.assign(env, { currentPath: '/' });
+  let pending = false;
+  /** @type {() => void} */
+  let settled = () => {};
+  const navigate = createNavigate(env, {
+    ...env,
+    historyStepPending: () => pending,
+    whenHistorySettled: () => /** @type {Promise<void>} */ (new Promise((resolve) => { settled = () => { pending = false; resolve(); }; })),
+  });
+  const tasks = navigate('/tasks');
+  await lateSettle();
+  pending = true;
+  const budget = navigate('/budget');
+  releaseTasks();
+  await lateSettle();
+  const settings = navigate('/settings');
+  settled();
+  await Promise.all([tasks, budget, settings]);
+  assert.deepEqual(log.history, [['push', '/tasks'], ['replace', '/settings']],
+    'der letzte Wechsel ersetzt den Eintrag des ueberholten');
+});
+
 // --------------------------------------------------------
 // Die einzelnen Wege hinaus
 // --------------------------------------------------------

@@ -563,23 +563,26 @@ export function createNavigate(state, deps) {
         return;
       }
 
+      /* ERST LANDET DAS BACK() EINES EBEN GESCHLOSSENEN DIALOGS (#3161).
+       * Ein Tipp, der hinter einer laufenden Navigation wartet, bricht sie
+       * ab; mit ihr endet die alte Seite, und ihr Dialog gibt seinen
+       * History-Marker mit einem back() zurueck (utils/overlay-history.js).
+       * Das wirkt asynchron. Schriebe dieser Wechsel davor seinen Eintrag,
+       * truege das spaete back() die Adresse danach wieder auf die alte
+       * Seite, waehrend die neue gezeichnet wird (in CI gemessen: '/' ueber
+       * den Aufgaben). Gewartet wird nur, wenn ein eigener Schritt unterwegs
+       * ist; sonst bleibt der Wechsel ohne Pause. VOR dem Verbrauch von
+       * `replaceNextEntry`: wird dieser Wechsel beim Warten ueberholt, erbt
+       * der naechste die Ersetzung (Codex an #3167). */
+      if (pushState && historyStepPending()) {
+        await whenHistorySettled();
+        if (run.signal.aborted) return;
+      }
+
       // Nur die direkt folgende Navigation tritt an die Stelle einer ueberholten.
       const replaceEntry = replaceNextEntry;
       replaceNextEntry = false;
       if (pushState) {
-        /* ERST LANDET DAS BACK() EINES EBEN GESCHLOSSENEN DIALOGS (#3161).
-         * Ein Tipp, der hinter einer laufenden Navigation wartet, bricht sie
-         * ab; mit ihr endet die alte Seite, und ihr Dialog gibt seinen
-         * History-Marker mit einem back() zurueck (utils/overlay-history.js).
-         * Das wirkt asynchron. Schriebe dieser Wechsel davor seinen Eintrag,
-         * truege das spaete back() die Adresse danach wieder auf die alte
-         * Seite, waehrend die neue gezeichnet wird (in CI gemessen: '/' ueber
-         * den Aufgaben). Gewartet wird nur, wenn ein eigener Schritt unterwegs
-         * ist; sonst bleibt der Wechsel ohne Pause. */
-        if (historyStepPending()) {
-          await whenHistorySettled();
-          if (run.signal.aborted) return;
-        }
         /* EIN DIALOG UEBERLEBT KEINE NAVIGATION (#871). Er stuende sonst ueber
          * der falschen Seite - genau der gemeldete Zustand, nur andersherum
          * erreicht. `consumeOverlayMarker()` schliesst deshalb, was noch offen
