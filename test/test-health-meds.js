@@ -5,7 +5,7 @@
  * Ausführen: node --loader ./test/test-browser-loader.mjs --test test/test-health-meds.js
  */
 import assert from 'node:assert/strict';
-import { markupOf } from './lit-markup.js';
+import { litDocument, markupOf, mountedMarkup, nodesMarkup } from './lit-markup.js';
 import test from 'node:test';
 import { parseHtml, select } from './fake-dom.js';
 import { sheet, px, PHONE, DESKTOP } from './css-cascade.js';
@@ -651,11 +651,12 @@ test('R16: mobil bleiben zwei Vitalkennzahlen, der Titel fuehrt zu allen', async
 // Einnahmeplan erst nach dem Speichern ("Speichere das Medikament, dann ..."),
 // und die drei Bestandsfelder standen immer offen (Dialog mobil 1082px).
 test('R20: ein neues Medikament nimmt seinen Einnahmeplan im selben Dialog mit, der Bestand steht hinter "Weitere Einstellungen"', async () => {
-  const keep = { open: globalThis.__openModal, adv: globalThis.__advancedSection, api: globalThis.__apiStub, win: globalThis.window };
+  const keep = { open: globalThis.__openModal, api: globalThis.__apiStub, win: globalThis.window };
   const opened = [];
-  const sections = [];
   globalThis.__openModal = (opts) => { opened.push(opts); };
-  globalThis.__advancedSection = (inner, options) => { sections.push(options); return `<details>${inner}</details>`; };
+  // Der Aufklapper ist seit 2c die Vorlage advancedSectionTemplate (ui-parts.ts): sein
+  // Zustand steht im gezeichneten Rumpf, nicht mehr in einem Stub von modal.js.
+  const aufklapper = (/** @type {string} */ rumpf) => rumpf.match(/<details\b[^>]*>/)?.[0] ?? '';
   const posts = [];
   globalThis.__apiStub = {
     post: async (path, body) => { posts.push({ path, body }); return { data: path === '/health/medications' ? { id: 41 } : { id: posts.length } }; },
@@ -667,9 +668,10 @@ test('R20: ein neues Medikament nimmt seinen Einnahmeplan im selben Dialog mit, 
   const field = (value = '') => ({ value, checked: false, style: {}, dataset: {}, disabled: false, addEventListener(type, fn) { listeners[type] = fn; } });
   let editorHtml = '';
   const addButton = { disabled: false, addEventListener(type, fn) { listeners.schedAdd = fn; } };
+  // Der Editor zeichnet per draw() (lit-html): die Attrappe nimmt den Baum und liest sein Markup.
   const host = {
-    replaceChildren() { editorHtml = ''; },
-    insertAdjacentHTML(_, html) { editorHtml += html; },
+    ownerDocument: litDocument,
+    replaceChildren(/** @type {any[]} */ ...nodes) { editorHtml = nodesMarkup(nodes); },
     querySelector(sel) {
       if (sel === '#sched-time') return { value: '08:00' };
       if (sel === '#sched-dose') return { value: '1' };
@@ -695,9 +697,11 @@ test('R20: ein neues Medikament nimmt seinen Einnahmeplan im selben Dialog mit, 
   try {
     healthHelpers.openMedModal(null);
     const opts = opened.at(-1);
-    assert.equal(sections.at(-1)?.open, false, 'ein neues Medikament ohne Bestand: der Aufklapper ist zu');
-    assert.match(opts.content, /<details>[\s\S]*id="med-stock"[\s\S]*id="med-note"[\s\S]*<\/details>/, 'Bestand und Notiz stehen im Aufklapper');
-    assert.ok(opts.content.indexOf('id="med-sched-editor"') < opts.content.indexOf('<details>'), 'der Einnahmeplan steht davor');
+    const rumpf = mountedMarkup(opts);
+    assert.match(aufklapper(rumpf), /class="form-advanced"/, 'Reichweite: der geteilte Aufklapper');
+    assert.doesNotMatch(aufklapper(rumpf), /\bopen\b/, 'ein neues Medikament ohne Bestand: der Aufklapper ist zu');
+    assert.match(rumpf, /<details\b[^>]*>[\s\S]*id="med-stock"[\s\S]*id="med-note"[\s\S]*<\/details>/, 'Bestand und Notiz stehen im Aufklapper');
+    assert.ok(rumpf.indexOf('id="med-sched-editor"') < rumpf.indexOf('<details'), 'der Einnahmeplan steht davor');
     opts.onSave(panel);
     assert.doesNotMatch(editorHtml, /newHint/, 'kein "erst speichern" mehr');
     assert.match(editorHtml, /data-action="sched-add"/, 'das Hinzufuegen steht schon vor dem Speichern bereit');
@@ -710,9 +714,9 @@ test('R20: ein neues Medikament nimmt seinen Einnahmeplan im selben Dialog mit, 
     assert.deepEqual(posts[0].body.schedules, [{ time_of_day: '08:00', days_mask: posts[0].body.schedules[0].days_mask, dose_qty: 1 }]);
 
     healthHelpers.openMedModal({ id: 7, name: 'Vitamin D', stock_qty: 30 });
-    assert.equal(sections.at(-1)?.open, true, 'mit Bestand steht der Aufklapper offen');
+    assert.match(aufklapper(mountedMarkup(opened.at(-1))), /\bopen\b/, 'mit Bestand steht der Aufklapper offen');
   } finally {
-    for (const [k, v] of [['__openModal', keep.open], ['__advancedSection', keep.adv], ['__apiStub', keep.api], ['window', keep.win]]) {
+    for (const [k, v] of [['__openModal', keep.open], ['__apiStub', keep.api], ['window', keep.win]]) {
       if (v === undefined) delete globalThis[k]; else globalThis[k] = v;
     }
   }
@@ -724,10 +728,9 @@ test('R20: ein neues Medikament nimmt seinen Einnahmeplan im selben Dialog mit, 
 // Plan zurueck, und die Liste lud nicht nach. Jetzt geht alles in EINEM
 // Request, den der Server als Transaktion schreibt: scheitert er, steht nichts.
 test('#2054: ein neues Medikament und sein Plan gehen in einem Request, ein Fehlschlag hinterlaesst nichts', async () => {
-  const keep = { open: globalThis.__openModal, adv: globalThis.__advancedSection, api: globalThis.__apiStub, win: globalThis.window, err: console.error };
+  const keep = { open: globalThis.__openModal, api: globalThis.__apiStub, win: globalThis.window, err: console.error };
   const opened = [];
   globalThis.__openModal = (opts) => { opened.push(opts); };
-  globalThis.__advancedSection = (inner) => inner;
   const calls = [];
   let failNext = true;
   globalThis.__apiStub = {
@@ -749,8 +752,8 @@ test('#2054: ein neues Medikament und sein Plan gehen in einem Request, ein Fehl
   let time = '08:00';
   let draftRows = 0;
   const host = {
-    replaceChildren() {},
-    insertAdjacentHTML(_pos, html) { draftRows = (String(html).match(/data-sched-del="draft-/g) || []).length; },
+    ownerDocument: litDocument,
+    replaceChildren(/** @type {any[]} */ ...nodes) { draftRows = (nodesMarkup(nodes).match(/data-sched-del="draft-/g) || []).length; },
     querySelector(sel) {
       if (sel === '#sched-time') return { value: time };
       if (sel === '#sched-dose') return { value: '1' };
@@ -806,7 +809,7 @@ test('#2054: ein neues Medikament und sein Plan gehen in einem Request, ein Fehl
     assert.equal(calls[0].body.name, 'Ibuprofen');
   } finally {
     console.error = keep.err;
-    for (const [k, v] of [['__openModal', keep.open], ['__advancedSection', keep.adv], ['__apiStub', keep.api], ['window', keep.win]]) {
+    for (const [k, v] of [['__openModal', keep.open], ['__apiStub', keep.api], ['window', keep.win]]) {
       if (v === undefined) delete globalThis[k]; else globalThis[k] = v;
     }
   }

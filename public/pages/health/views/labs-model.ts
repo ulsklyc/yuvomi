@@ -4,7 +4,7 @@
  */
 
 import { t } from '/i18n.js';
-import { esc } from '/utils/html.js';
+import { html, nothing } from 'lit-html';
 import { LAB_FLAGS } from '/utils/health-labs.js';
 import type { LabsState } from '../types.ts';
 
@@ -40,10 +40,10 @@ export const LAB_FLAG_LABEL_KEYS: Record<string, string> = {
  * Striche untereinander, die lauter waren als die eine Zeile, um die es geht.
  * Die Bewertung ist die des Labors; wo sie fehlt, sagt die App nichts dazu. */
 export function flagIndicatorMarkup(flag: string | null) {
-  if (!flag || !LAB_FLAGS.includes(flag)) return '';
+  if (!flag || !LAB_FLAGS.includes(flag)) return nothing;
   const icon = flag === 'low' ? 'arrow-down' : (flag === 'high' ? 'arrow-up' : 'check');
-  return `
-    <span class="health-lab-flag health-lab-flag--${esc(flag)}">
-      <i data-lucide="${icon}" aria-hidden="true"></i>${esc(t(LAB_FLAG_LABEL_KEYS[flag]))}
+  return html`
+    <span class="health-lab-flag health-lab-flag--${flag}">
+      <i data-lucide="${icon}" aria-hidden="true"></i>${t(LAB_FLAG_LABEL_KEYS[flag])}
     </span>`;
 }

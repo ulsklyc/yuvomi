@@ -5,7 +5,9 @@
 
 import { api } from '/api.js';
 import { t } from '/i18n.js';
-import { esc } from '/utils/html.js';
+import { html, nothing } from 'lit-html';
+import { live } from 'lit-html/directives/live.js';
+import { draw, foreign } from '/utils/lit-draw.ts';
 import { todayKey } from '/shared/date.js';
 import { openModal, confirmOverModal, reportFieldError, reportFieldErrors, constraintErrors, refocusAfterRender, dialogInitialFocus } from '/components/modal.js';
 import { rowActionHtml } from '/utils/row-action.js';
@@ -28,6 +30,7 @@ export function openLabModal(report: LabReportRow | null) {
   if (readOnly()) return;  // #1265, dritte Linie: auch ein Aufruf ohne Knopf endet hier
   const isEdit = Boolean(report && report.id);
   const val = (v: unknown) => (v == null ? '' : String(v));
+  const visibility = report?.visibility || defaultVisibility('labs');
   const dateValue = isEdit
     ? String(report!.report_date).slice(0, 10)
     : todayKey();
@@ -38,42 +41,44 @@ export function openLabModal(report: LabReportRow | null) {
     // Anlegen: erstes Pflichtfeld; Bearbeiten: am Finger der Titel (R24 D4, G5 P2-4).
     initialFocus: dialogInitialFocus(isEdit),
     size: 'md',
-    content: `
-      <form id="lab-form" class="form-stack" novalidate>
-        <div class="modal-grid modal-grid--2">
-          <div class="form-field">
-            <label class="form-label" for="lab-date">${esc(t('health.labs.field.reportDate'))}</label>
-            <yuvomi-datepicker id="lab-date" type="date" value="${esc(dateValue)}"></yuvomi-datepicker>
+    mount(body) {
+      draw(body, html`
+        <form id="lab-form" class="form-stack" novalidate>
+          <div class="modal-grid modal-grid--2">
+            <div class="form-field">
+              <label class="form-label" for="lab-date">${t('health.labs.field.reportDate')}</label>
+              <yuvomi-datepicker id="lab-date" type="date" value="${dateValue}"></yuvomi-datepicker>
+            </div>
+            <div class="form-field">
+              <label class="form-label" for="lab-name">${t('health.labs.field.labName')}</label>
+              <input class="form-input" id="lab-name" type="text" maxlength="200" .value=${live(val(report?.lab_name))}>
+            </div>
           </div>
           <div class="form-field">
-            <label class="form-label" for="lab-name">${esc(t('health.labs.field.labName'))}</label>
-            <input class="form-input" id="lab-name" type="text" maxlength="200" value="${esc(val(report?.lab_name))}">
+            <label class="form-label" for="lab-visibility">${t('health.labs.field.visibility')}</label>
+            <select class="form-input" id="lab-visibility">
+              <option value="private" ?selected=${visibility !== 'family'}>${t('health.labs.visibility.private')}</option>
+              <option value="family" ?selected=${visibility === 'family'}>${t('health.labs.visibility.family')}</option>
+            </select>
           </div>
-        </div>
-        <div class="form-field">
-          <label class="form-label" for="lab-visibility">${esc(t('health.labs.field.visibility'))}</label>
-          <select class="form-input" id="lab-visibility">
-            <option value="private" ${(report?.visibility || defaultVisibility('labs')) === 'family' ? '' : 'selected'}>${esc(t('health.labs.visibility.private'))}</option>
-            <option value="family" ${(report?.visibility || defaultVisibility('labs')) === 'family' ? 'selected' : ''}>${esc(t('health.labs.visibility.family'))}</option>
-          </select>
-        </div>
-        <div class="form-field">
-          <label class="form-label" for="lab-note">${esc(t('health.labs.field.note'))}</label>
-          <textarea class="form-input" id="lab-note" rows="2" maxlength="5000">${esc(val(report?.note))}</textarea>
-        </div>
+          <div class="form-field">
+            <label class="form-label" for="lab-note">${t('health.labs.field.note')}</label>
+            <textarea class="form-input" id="lab-note" rows="2" maxlength="5000" .value=${live(val(report?.note))}></textarea>
+          </div>
 
-        <div class="health-results">
-          <span class="form-label">${esc(t('health.labs.results.title'))}</span>
-          <div id="lab-results-editor"></div>
-        </div>
+          <div class="health-results">
+            <span class="form-label">${t('health.labs.results.title')}</span>
+            <div id="lab-results-editor"></div>
+          </div>
 
-        ${disclaimerMarkup(true)}
-        <div class="modal-panel__footer modal-panel__footer--plain">
-          ${isEdit ? `<button type="button" class="btn btn--danger-outline" data-action="lab-delete"><i data-lucide="trash-2" class="icon-md" aria-hidden="true"></i>${esc(t('common.delete'))}</button>` : ''}
-          <button type="button" class="btn btn--secondary" data-action="cancel">${esc(t('common.cancel'))}</button>
-          <button type="submit" class="btn btn--primary">${esc(isEdit ? t('common.save') : t('common.add'))}</button>
-        </div>
-      </form>`,
+          ${foreign(disclaimerMarkup(true))}
+          <div class="modal-panel__footer modal-panel__footer--plain">
+            ${isEdit ? html`<button type="button" class="btn btn--danger-outline" data-action="lab-delete"><i data-lucide="trash-2" class="icon-md" aria-hidden="true"></i>${t('common.delete')}</button>` : nothing}
+            <button type="button" class="btn btn--secondary" data-action="cancel">${t('common.cancel')}</button>
+            <button type="submit" class="btn btn--primary">${isEdit ? t('common.save') : t('common.add')}</button>
+          </div>
+        </form>`);
+    },
     onSave(panel) {
       renderResultEditor(panel, report);
       if (window.lucide) window.lucide.createIcons({ el: panel });
@@ -151,21 +156,18 @@ export async function deleteLabReport(report: LabReportRow | null) {
 export function renderResultEditor(panel: HTMLElement, report: LabReportRow | null, { editId = null }: { editId?: number | null } = {}) {
   const host = panel.querySelector('#lab-results-editor');
   if (!host) return;
-  host.replaceChildren();
-
   if (!report || !report.id) {
-    host.insertAdjacentHTML('beforeend',
-      `<div class="health-results-hint">${esc(t('health.labs.results.newHint'))}</div>`);
+    draw(host, html`<div class="health-results-hint">${t('health.labs.results.newHint')}</div>`);
     return;
   }
 
   const results = Array.isArray(report.results) ? report.results : [];
   const editing = editId != null ? results.find((r) => r.id === editId) || null : null;
   const list = results.length
-    ? `<ul class="health-results-list">${results.map((r) => resultEditRowMarkup(r, { editing: r.id === editing?.id })).join('')}</ul>`
-    : `<div class="health-results-empty">${esc(t('health.labs.results.none'))}</div>`;
+    ? html`<ul class="health-results-list">${results.map((r) => resultEditRowMarkup(r, { editing: r.id === editing?.id }))}</ul>`
+    : html`<div class="health-results-empty">${t('health.labs.results.none')}</div>`;
 
-  host.insertAdjacentHTML('beforeend', `
+  draw(host, html`
     ${list}
     ${resultFormMarkup(editing)}`);
   if (window.lucide) window.lucide.createIcons({ el: host });
@@ -178,41 +180,42 @@ export function renderResultEditor(panel: HTMLElement, report: LabReportRow | nu
  * loeschen; ein Tippfehler im Wert kostete die ganze Zeile samt Referenz.
  */
 export function resultFormMarkup(editing: LabResultRow | null = null) {
-  const val = (v: unknown) => (editing && v !== null && v !== undefined ? ` value="${esc(String(v))}"` : '');
+  // Ohne Bestand bleibt das Feld leer (vorher: kein value-Attribut).
+  const val = (v: unknown) => (editing && v !== null && v !== undefined ? String(v) : '');
   const actions = editing
-    ? `<div class="health-results-add__actions">
-        <button type="button" class="btn btn--secondary btn--sm" data-action="res-edit-cancel">${esc(t('common.cancel'))}</button>
+    ? html`<div class="health-results-add__actions">
+        <button type="button" class="btn btn--secondary btn--sm" data-action="res-edit-cancel">${t('common.cancel')}</button>
         <button type="button" class="btn btn--primary btn--sm" data-action="res-save">
-          <i data-lucide="check" aria-hidden="true"></i>${esc(t('health.labs.results.update'))}
+          <i data-lucide="check" aria-hidden="true"></i>${t('health.labs.results.update')}
         </button>
       </div>`
-    : `<button type="button" class="btn btn--secondary btn--sm" data-action="res-add">
-        <i data-lucide="plus" aria-hidden="true"></i>${esc(t('health.labs.results.add'))}
+    : html`<button type="button" class="btn btn--secondary btn--sm" data-action="res-add">
+        <i data-lucide="plus" aria-hidden="true"></i>${t('health.labs.results.add')}
       </button>`;
-  return `
-    <div class="health-results-add"${editing ? ` data-editing="${esc(editing.id)}"` : ''}>
+  return html`
+    <div class="health-results-add" data-editing=${editing ? String(editing.id) : nothing}>
       <div class="modal-grid modal-grid--2">
         <div class="form-field">
-          <label class="form-label" for="res-analyte">${esc(t('health.labs.results.analyte'))}</label>
-          <input class="form-input" id="res-analyte" type="text" maxlength="120"${val(editing?.analyte)}>
+          <label class="form-label" for="res-analyte">${t('health.labs.results.analyte')}</label>
+          <input class="form-input" id="res-analyte" type="text" maxlength="120" .value=${live(val(editing?.analyte))}>
         </div>
         <div class="form-field">
-          <label class="form-label" for="res-value">${esc(t('health.labs.results.value'))}</label>
-          <input class="form-input" id="res-value" type="number" inputmode="decimal" step="any"${val(editing?.value_num)}>
+          <label class="form-label" for="res-value">${t('health.labs.results.value')}</label>
+          <input class="form-input" id="res-value" type="number" inputmode="decimal" step="any" .value=${live(val(editing?.value_num))}>
         </div>
       </div>
       <div class="modal-grid modal-grid--3">
         <div class="form-field">
-          <label class="form-label" for="res-unit">${esc(t('health.labs.results.unit'))}</label>
-          <input class="form-input" id="res-unit" type="text" maxlength="30"${val(editing?.unit)}>
+          <label class="form-label" for="res-unit">${t('health.labs.results.unit')}</label>
+          <input class="form-input" id="res-unit" type="text" maxlength="30" .value=${live(val(editing?.unit))}>
         </div>
         <div class="form-field">
-          <label class="form-label" for="res-ref-low">${esc(t('health.labs.results.refLow'))}</label>
-          <input class="form-input" id="res-ref-low" type="number" inputmode="decimal" step="any"${val(editing?.ref_low)}>
+          <label class="form-label" for="res-ref-low">${t('health.labs.results.refLow')}</label>
+          <input class="form-input" id="res-ref-low" type="number" inputmode="decimal" step="any" .value=${live(val(editing?.ref_low))}>
         </div>
         <div class="form-field">
-          <label class="form-label" for="res-ref-high">${esc(t('health.labs.results.refHigh'))}</label>
-          <input class="form-input" id="res-ref-high" type="number" inputmode="decimal" step="any"${val(editing?.ref_high)}>
+          <label class="form-label" for="res-ref-high">${t('health.labs.results.refHigh')}</label>
+          <input class="form-input" id="res-ref-high" type="number" inputmode="decimal" step="any" .value=${live(val(editing?.ref_high))}>
         </div>
       </div>
       <div class="health-results-preview" id="res-flag-preview" aria-live="polite"></div>
@@ -221,18 +224,18 @@ export function resultFormMarkup(editing: LabResultRow | null = null) {
 }
 
 export function resultEditRowMarkup(r: LabResultRow, { editing = false }: { editing?: boolean } = {}) {
-  const unit = r.unit ? ` ${esc(r.unit)}` : '';
+  const unit = r.unit ? ` ${r.unit}` : '';
   // DIE ZEILE OEFFNET (R23 S11b): Analyt, Wert und Markierung sind der Knopf,
   // der den Wert ins Formular darueber holt - vorher ein Stift neben dem
   // Papierkorb. Loeschen bleibt das eine zweite Ziel.
-  return `
-    <li class="list-row health-results-row${editing ? ' is-editing' : ''}" data-result-id="${esc(r.id)}"${editing ? ' aria-current="true"' : ''}>
-      <button type="button" class="list-row__main list-row__main--interactive health-results-row__open" data-result-edit="${esc(r.id)}">
-        <span class="health-results-row__analyte">${esc(r.analyte)}</span>
-        <span class="health-results-row__value">${esc(fmtNum(r.value_num))}${unit}</span>
+  return html`
+    <li class="list-row health-results-row${editing ? ' is-editing' : ''}" data-result-id="${r.id}" aria-current=${editing ? 'true' : nothing}>
+      <button type="button" class="list-row__main list-row__main--interactive health-results-row__open" data-result-edit="${r.id}">
+        <span class="health-results-row__analyte">${r.analyte}</span>
+        <span class="health-results-row__value">${fmtNum(r.value_num)}${unit}</span>
         <span class="health-results-row__flag">${flagIndicatorMarkup(r.flag)}</span>
       </button>
-      ${rowActionHtml({ icon: 'trash-2', tone: 'danger', label: t('common.deleteNamed', { name: r.analyte }), attrs: { 'data-result-del': r.id! } })}
+      ${foreign(rowActionHtml({ icon: 'trash-2', tone: 'danger', label: t('common.deleteNamed', { name: r.analyte }), attrs: { 'data-result-del': r.id! } }))}
     </li>`;
 }
 
@@ -247,12 +250,9 @@ function wireResultEditor(panel: HTMLElement, report: LabReportRow, editing: Lab
   const updatePreview = () => {
     if (!preview) return;
     const flag = deriveFlag((valueEl?.value)!, (lowEl?.value)!, (highEl?.value)!);
-    preview.replaceChildren();
-    if (flag) {
-      preview.insertAdjacentHTML('beforeend',
-        `<span class="health-results-preview__label">${esc(t('health.labs.results.flagPreview'))}</span>${flagIndicatorMarkup(flag)}`);
-      if (window.lucide) window.lucide.createIcons({ el: preview });
-    }
+    if (!flag) { preview.replaceChildren(); return; }
+    draw(preview, html`<span class="health-results-preview__label">${t('health.labs.results.flagPreview')}</span>${flagIndicatorMarkup(flag)}`);
+    if (window.lucide) window.lucide.createIcons({ el: preview });
   };
   [valueEl, lowEl, highEl].forEach((el) => el?.addEventListener('input', updatePreview));
 

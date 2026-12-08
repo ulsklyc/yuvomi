@@ -19,7 +19,7 @@ import { markupOf } from './lit-markup.js';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 /** @typedef {import('./fake-dom.js').FakeElement} FakeEl */
-/** @typedef {{ title: string, content?: string | (() => string), onSave?: (panel: FakeEl) => void, initialFocus?: string }} ModalOpts */
+/** @typedef {{ title: string, content?: string | (() => string), mount?: (body: FakeEl, lifecycle: { signal: AbortSignal }) => void, onSave?: (panel: FakeEl) => void, initialFocus?: string }} ModalOpts */
 /** @typedef {typeof globalThis & { __closeModal?: (opts?: Record<string, unknown>) => Promise<unknown>, __motionStub?: (name: string, host: FakeEl, opts?: { direction?: number }) => void, __advancedSection?: (inner: string, options?: { hint?: string }) => string }} TestGlobals */
 const read = (/** @type {string} */ rel) => readFileSync(join(ROOT, rel), 'utf8');
 
@@ -58,7 +58,9 @@ function zyklus({ offen = false, blutung = false, settings = {} } = {}) {
 function formular(opened) {
   const opts = /** @type {ModalOpts | undefined} */ (opened.at(-1));
   assert.ok(opts, 'Reichweite: ein Dialog ist offen');
-  const panel = parseHtml(`<div>${typeof opts.content === 'function' ? opts.content() : opts.content}</div>`).children[0];
+  // Ein Dialog mit `mount` (lit-html, docs/frontend-templates.md) zeichnet selbst in den leeren Rumpf.
+  const panel = parseHtml(`<div>${opts.mount ? '' : typeof opts.content === 'function' ? opts.content() : opts.content}</div>`).children[0];
+  opts.mount?.(panel, { signal: new AbortController().signal });
   opts.onSave?.(panel);
   return { opts, panel };
 }
@@ -378,11 +380,12 @@ test('R24 G5 P2-4/P3-6: Pflichtfeld zuerst, Seltenes gefaltet und benannt, ein L
     });
     await withHealth({ route: '/health/meds', width: 1280, answers: DIALOG_ANTWORTEN }, async ({ opened }) => {
       let panel;
-      // Medikament: auch es nennt, was dahinter liegt.
-      abschnitte.length = 0;
+      // Medikament: auch es nennt, was dahinter liegt (seit 2c die Vorlage
+      // advancedSectionTemplate - der Hinweis steht im gezeichneten Aufklapper).
       health.openMedModal(null);
       await zug();
-      assert.ok(abschnitte.some((o) => String(o?.hint ?? '').includes('health.meds.field.stockQty')), 'das Medikament nennt den Bestand');
+      ({ panel } = formular(opened));
+      assert.match(panel.querySelector('.form-advanced__hint')?.textContent ?? '', /health\.meds\.field\.stockQty/, 'das Medikament nennt den Bestand');
       // Naehrwerte: sichtbar nur die Energie, die Makros hinter Weitere Angaben.
       health.openNutritionModal(null);
       await zug();
@@ -581,5 +584,112 @@ test('2c: der Export-Dialog zeichnet Zeitraum und Downloads per mount, eine neue
     from.value = '2026-01-01';
     from.dispatchEvent({ type: 'change', bubbles: true });
     assert.ok(links().every((href) => href.includes('from=2026-01-01')), `neu gezeichnet: ${links().join(' ')}`);
+  });
+});
+
+/** Eine Einnahme, an der der Dosis-Dialog oeffnet; dazu der Zyklus, den die Seite laedt. */
+const MED_ANTWORTEN = {
+  ...zyklus(),
+  '/health/medications': () => ({ data: [{ id: 8, user_id: 1, name: 'Ibuprofen', active: 1, prn: 0, schedules: [], logs: [{ id: 5, medication_id: 8, taken_at: `${heuteKey()}T08:00`, status: 'taken', dose_qty: 1 }] }] }),
+};
+
+// 2c-5: die Dialoge zeichnen per mount() mit lit-html. Gemessen am Bestand,
+// den ein geoeffneter Eintrag traegt: Feldwerte (`.value`), gewaehlte Optionen,
+// gedrueckte Chips - der leere Erfassen-Dialog saehe keinen davon.
+
+/** @param {FakeEl} panel @param {string} sel */
+const feldWert = (panel, sel) => /** @type {{ value?: string } | null} */ (panel.querySelector(sel))?.value;
+/** @param {FakeEl} panel @param {string} sel */
+const gewaehlt = (panel, sel) => panel.querySelectorAll(`${sel} option`).filter((o) => o.hasAttribute('selected')).map((o) => o.getAttribute('value'));
+/** @param {FakeEl} panel @param {string} gruppe */
+const gedrueckt = (panel, gruppe) => panel.querySelectorAll(`[data-group="${gruppe}"] [aria-pressed="true"]`).map((b) => b.textContent.trim());
+
+test('2c-5: der Tagesdialog traegt den Bestand eines Tages - Chips, Temperatur, Sichtbarkeit, Notiz, Symptomstufe', async () => {
+  const tag = { id: 900, user_id: 1, log_date: heuteKey(), flow: 'medium', symptoms: [{ key: 'cramps', intensity: 2 }], feelings: ['good'],
+    cervix_mucus: 'creamy', lh_test: 'positive', pregnancy_test: 'negative', intimacy: 'protected', basal_temp: 36.55, basal_temp_unit: 'f',
+    note: 'muede', visibility: 'family' };
+  await withHealth({ route: '/health/cycle', width: 1280, answers: { ...zyklus(), '/health/cycle/logs': { data: [tag] } } }, async ({ opened }) => {
+    health.openDayLogModal(heuteKey());
+    await zug();
+    const { panel } = formular(opened);
+    assert.deepEqual(gedrueckt(panel, 'flow'), ['health.cycle.flow.medium']);
+    assert.deepEqual(gedrueckt(panel, 'mucus'), ['health.cycle.mucus.creamy']);
+    assert.deepEqual(gedrueckt(panel, 'lh-test').length, 1);
+    assert.equal(panel.querySelector('[data-group="pregnancy-test"] [data-pregnancy-test="negative"]')?.getAttribute('aria-pressed'), 'true');
+    assert.equal(panel.querySelector('[data-group="intimacy"] [data-intimacy="protected"]')?.getAttribute('aria-pressed'), 'true');
+    assert.deepEqual(gedrueckt(panel, 'feelings'), ['health.cycle.mood.good']);
+    assert.equal(feldWert(panel, '#cycle-bbt'), '36.55', 'die Basaltemperatur steht im Feld');
+    assert.deepEqual(gewaehlt(panel, '#cycle-bbt-unit'), ['f'], 'die gespeicherte Einheit ist gewaehlt');
+    assert.deepEqual(gewaehlt(panel, '#cycle-log-visibility'), ['family']);
+    assert.equal(feldWert(panel, '#cycle-log-note'), 'muede');
+
+    const krampf = /** @type {FakeEl} */ (panel.querySelector('[data-symptom="cramps"]'));
+    const gefuellt = () => krampf.querySelectorAll('.health-choice__dot--filled').length;
+    assert.equal(krampf.querySelectorAll('.health-choice__dots').length, 1, 'die Stufe steht als Punkte am Chip');
+    assert.equal(gefuellt(), 2);
+    krampf.click();
+    assert.equal(krampf.querySelectorAll('.health-choice__dots').length, 1, 'ein Tipp zeichnet die Punkte neu, nicht dazu');
+    assert.equal(gefuellt(), 3, 'die naechste Stufe ist gezeichnet');
+  });
+});
+
+test('2c-5: der Medikamentendialog traegt den Bestand und zeichnet die Wochentage des neuen Zeitplans', async () => {
+  await withHealth({ route: '/health/meds', width: 1280, answers: MED_ANTWORTEN }, async ({ opened }) => {
+    health.openMedModal(/** @type {Parameters<typeof health.openMedModal>[0]} */ (/** @type {unknown} */ ({
+      id: 8, user_id: 1, name: 'Ibuprofen', active: 1, prn: 0, stock_qty: 30, note: 'nach dem Essen', visibility: 'family', schedules: [],
+    })));
+    await zug();
+    const { panel } = formular(opened);
+    assert.equal(feldWert(panel, '#med-name'), 'Ibuprofen');
+    assert.equal(feldWert(panel, '#med-stock'), '30');
+    assert.equal(feldWert(panel, '#med-note'), 'nach dem Essen');
+    assert.deepEqual(gewaehlt(panel, '#med-visibility'), ['family']);
+    assert.equal(panel.querySelector('.form-advanced__hint')?.textContent.trim(),
+      'health.meds.field.stockQty, health.meds.field.refillThreshold, health.meds.field.note', 'der Aufklapper nennt, was er birgt');
+    assert.deepEqual(panel.querySelectorAll('.health-weekday').map((b) => b.getAttribute('data-day')), ['0', '1', '2', '3', '4', '5', '6'],
+      'jeder Wochentag traegt seinen Index');
+  });
+});
+
+test('2c-5: der Dosis-Eintrag waehlt seinen Status; loeschen laesst sich nur, was nicht aus einem Zeitplan stammt', async () => {
+  const antworten = {
+    ...MED_ANTWORTEN,
+    '/health/medications': () => ({ data: [{ id: 8, user_id: 1, name: 'Ibuprofen', active: 1, prn: 0, schedules: [], logs: [
+      { id: 5, medication_id: 8, taken_at: `${heuteKey()}T08:00`, status: 'skipped', dose_qty: 1 },
+      { id: 6, medication_id: 8, schedule_id: 2, scheduled_at: `${heuteKey()}T20:00`, taken_at: `${heuteKey()}T20:05`, status: 'taken', dose_qty: 1 },
+    ] }] }),
+  };
+  await withHealth({ route: '/health/meds', width: 1280, answers: antworten }, async ({ opened }) => {
+    health.openMedLogModal(5);
+    await zug();
+    const frei = formular(opened).panel;
+    assert.deepEqual(gewaehlt(frei, '#medlog-status'), ['skipped']);
+    assert.ok(frei.querySelector('[data-action="medlog-delete"]'), 'ein freier Eintrag laesst sich loeschen');
+    health.openMedLogModal(6);
+    await zug();
+    const geplant = formular(opened).panel;
+    assert.deepEqual(gewaehlt(geplant, '#medlog-status'), ['taken']);
+    assert.equal(geplant.querySelector('[data-action="medlog-delete"]'), null, 'ein geplanter Eintrag wird zurueckgenommen, nicht geloescht');
+  });
+});
+
+test('2c-5: der Befunddialog traegt den Bestand; Bearbeiten markiert die Zeile, die Vorschau zeigt die Markierung', async () => {
+  await withHealth({ route: '/health/labs', width: 1280, answers: MED_ANTWORTEN }, async ({ opened }) => {
+    health.openLabModal(/** @type {Parameters<typeof health.openLabModal>[0]} */ (/** @type {unknown} */ ({
+      id: 7, user_id: 1, report_date: heuteKey(), lab_name: 'Labor Nord', note: 'nuechtern', visibility: 'family',
+      results: [{ id: 3, analyte: 'Ferritin', value_num: 88, unit: 'ng/ml', ref_low: 30, ref_high: 300, flag: 'normal' }],
+    })));
+    await zug();
+    const { panel } = formular(opened);
+    assert.equal(feldWert(panel, '#lab-name'), 'Labor Nord');
+    assert.equal(feldWert(panel, '#lab-note'), 'nuechtern');
+    assert.deepEqual(gewaehlt(panel, '#lab-visibility'), ['family']);
+    /** @type {FakeEl} */ (panel.querySelector('[data-result-edit="3"]')).click();
+    assert.equal(panel.querySelector('[data-result-id="3"]')?.getAttribute('aria-current'), 'true', 'die bearbeitete Zeile ist markiert');
+    assert.equal(panel.querySelector('.health-results-add')?.getAttribute('data-editing'), '3');
+    const wert = /** @type {FakeEl & { value: string }} */ (panel.querySelector('#res-value'));
+    wert.value = '500';
+    wert.dispatchEvent({ type: 'input' });
+    assert.ok(panel.querySelector('#res-flag-preview .health-lab-flag--high'), 'die Vorschau zeigt die abgeleitete Markierung');
   });
 });

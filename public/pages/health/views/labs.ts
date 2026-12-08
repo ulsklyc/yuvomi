@@ -224,7 +224,7 @@ function resultRowMarkup(r: LabResultRow) {
   return html`
     <tr>
       <th scope="row" class="health-lab-table__analyte">${labTrendButtonMarkup(r)}</th>
-      <td class="health-lab-table__value">${fmtNum(r.value_num)}${unit}${flag ? html` ${foreign(flag)}` : nothing}</td>
+      <td class="health-lab-table__value">${fmtNum(r.value_num)}${unit}${flag !== nothing ? html` ${flag}` : nothing}</td>
       <td class="health-lab-table__ref">${refText}</td>
     </tr>`;
 }
@@ -246,12 +246,12 @@ function resultListMarkup(results: LabResultRow[]) {
     const unit = r.unit ? ` ${r.unit}` : '';
     const refText = referenceLabel(r.ref_low, r.ref_high);
     const ref = refText === '-' ? nothing : html`<span class="health-lab-rows__ref">${t('health.labs.col.reference')} ${refText}</span>`;
-    const flag = r.flag && LAB_FLAGS.includes(r.flag) ? flagIndicatorMarkup(r.flag) : '';
+    const flag = r.flag && LAB_FLAGS.includes(r.flag) ? flagIndicatorMarkup(r.flag) : nothing;
     return html`
       <li class="health-lab-rows__row${abnormal(r) ? ` health-lab-rows__row--${r.flag}` : ''}">
         <span class="health-lab-rows__analyte">${labTrendButtonMarkup(r)}</span>
         <span class="health-lab-rows__value">${fmtNum(r.value_num)}${unit}</span>
-        ${ref !== nothing || flag ? html`<span class="health-lab-rows__meta">${ref}${flag ? foreign(flag) : nothing}</span>` : nothing}
+        ${ref !== nothing || flag !== nothing ? html`<span class="health-lab-rows__meta">${ref}${flag}</span>` : nothing}
       </li>`;
   })}
     </ul>`;
