@@ -25,6 +25,7 @@ import http from 'node:http';
 import { createHealthApp } from './health-app.js';
 import Database from 'better-sqlite3-multiple-ciphers';
 import { parseHtml, select } from './fake-dom.js';
+import { litDocument, mountedMarkup, nodesMarkup } from './lit-markup.js';
 
 process.env.DB_PATH = ':memory:';
 
@@ -212,7 +213,7 @@ async function mit(schreiben, lauf) {
  * `absenden(selector)` (der Submit-Handler des Formulars) und `element`.
  */
 /**
- * @typedef {{ onSave: (panel: unknown) => void, content?: unknown }} DialogOpts
+ * @typedef {{ onSave: (panel: unknown) => void, content?: unknown, mount?: (body: unknown, lifecycle: { signal: AbortSignal }) => unknown }} DialogOpts
  * @typedef {{
  *   __openModal?: (o: DialogOpts) => void,
  *   __reportFieldError?: (feld: unknown, text: string) => unknown,
@@ -233,7 +234,9 @@ async function dialog(oeffne, werte = {}) {
         value: '', checked: false, hidden: false, disabled: false, dataset: {}, files: [], html: null, style: {},
         addEventListener(type, fn) { handlers.set(`${selector}:${type}`, fn); },
         focus() { fokus.push(selector); },
-        replaceChildren() { this.html = ''; },
+        // draw() (lit-html) zeichnet in das Dokument des Ziels und setzt den Baum ein.
+        ownerDocument: litDocument,
+        replaceChildren(/** @type {any[]} */ ...nodes) { this.html = nodesMarkup(nodes); },
         insertAdjacentHTML(_p, html) { this.html = (this.html ?? '') + html; },
         setAttribute() {}, removeAttribute() {}, classList: { add() {}, remove() {}, toggle() {} },
         querySelector: () => null, querySelectorAll: () => [],
@@ -248,7 +251,8 @@ async function dialog(oeffne, werte = {}) {
     addEventListener() {},
   });
   return {
-    element, fokus, content: String(opts.content ?? ''),
+    // Ein Dialog mit `mount` (lit-html) liefert seinen Rumpf wie vorher `content`.
+    element, fokus, content: mountedMarkup(/** @type {Parameters<typeof mountedMarkup>[0]} */ (opts)),
     absenden: (selector) => {
       const fn = handlers.get(`${selector}:submit`);
       assert.equal(typeof fn, 'function', `${selector} hat einen Submit-Handler`);

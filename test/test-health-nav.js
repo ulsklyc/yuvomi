@@ -23,7 +23,7 @@ import { markupOf, nodesMarkup } from './lit-markup.js';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 /** @typedef {import('./fake-dom.js').FakeElement} FakeEl */
-/** @typedef {{ title: string, content?: string | (() => string), onSave?: (panel: FakeEl) => void, initialFocus?: string }} ModalOpts */
+/** @typedef {{ title: string, content?: string | (() => string), mount?: (body: FakeEl, lifecycle: { signal: AbortSignal }) => void, onSave?: (panel: FakeEl) => void, initialFocus?: string }} ModalOpts */
 /** @typedef {typeof globalThis & { __closeModal?: (opts?: Record<string, unknown>) => Promise<unknown>, __motionStub?: (name: string, host: FakeEl, opts?: { direction?: number }) => void, __advancedSection?: (inner: string, options?: { hint?: string }) => string }} TestGlobals */
 const read = (/** @type {string} */ rel) => readFileSync(join(ROOT, rel), 'utf8');
 // Die Modul-Listen des Servers stehen seit Phase 2, C3 im Einstellungs-Register
@@ -554,7 +554,9 @@ function zyklus({ offen = false, blutung = false, settings = {} } = {}) {
 function formular(opened) {
   const opts = /** @type {ModalOpts | undefined} */ (opened.at(-1));
   assert.ok(opts, 'Reichweite: ein Dialog ist offen');
-  const panel = parseHtml(`<div>${typeof opts.content === 'function' ? opts.content() : opts.content}</div>`).children[0];
+  // Ein Dialog mit `mount` (lit-html, docs/frontend-templates.md) zeichnet selbst in den leeren Rumpf.
+  const panel = parseHtml(`<div>${opts.mount ? '' : typeof opts.content === 'function' ? opts.content() : opts.content}</div>`).children[0];
+  opts.mount?.(panel, { signal: new AbortController().signal });
   opts.onSave?.(panel);
   return { opts, panel };
 }
@@ -943,7 +945,9 @@ async function jederDialog(fn) {
       await zug();
       assert.equal(opened.length, vorher + 1, `Reichweite: ${name} oeffnet`);
       const opts = /** @type {ModalOpts} */ (opened.at(-1));
-      const panel = parseHtml(`<div>${typeof opts.content === 'function' ? opts.content() : opts.content}</div>`).children[0];
+      const panel = parseHtml(`<div>${opts.mount ? '' : typeof opts.content === 'function' ? opts.content() : opts.content}</div>`).children[0];
+      opts.mount?.(panel, { signal: new AbortController().signal });
+      assert.ok(panel.children.length, `Reichweite: ${name} zeichnet einen Rumpf`);
       await fn(name, opts, panel);
     }
   });
@@ -1457,7 +1461,8 @@ test('Kanon: die Dialogknoepfe stehen im Fuss, und das Absenden findet seinen Kn
         oeffne();
         await zug();
         const opts = /** @type {ModalOpts} */ (opened.at(-1));
-        const panel = parseHtml(`<div>${typeof opts.content === 'function' ? opts.content() : opts.content}</div>`).children[0];
+        const panel = parseHtml(`<div>${opts.mount ? '' : typeof opts.content === 'function' ? opts.content() : opts.content}</div>`).children[0];
+        opts.mount?.(panel, { signal: new AbortController().signal });
         assert.equal(panel.querySelectorAll('.modal-actions').length, 0, `${name}: keine Knopfzeile im Koerper`);
         const fuss = panel.querySelector('.modal-panel__footer');
         const formular = panel.querySelector('form');

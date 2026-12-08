@@ -59,7 +59,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { eachRule } from './css-rules.js';
 import { parseHtml, select } from './fake-dom.js';
-import { markupOf } from './lit-markup.js';
+import { litDocument, markupOf, mountedMarkup, nodesMarkup } from './lit-markup.js';
 import { pageSource } from './page-files.js';
 
 // Die Seiten ziehen Web Components mit, die zur Ladezeit von HTMLElement
@@ -3535,25 +3535,36 @@ test('Codex an #1485: ein Blutdruck in kPa bleibt beim Speichern einer Notiz kPa
     `ein verstecktes Einheitenfeld schreibt keine Einheit um: ${JSON.stringify(dauer.gesendet[0].body)}`);
 });
 
-test('R8 H9: ein Laborwert laesst sich korrigieren, nicht nur loeschen', () => {
+test('R8 H9: ein Laborwert laesst sich korrigieren, nicht nur loeschen', async () => {
+  const { draw } = await import('../public/utils/lit-draw.ts');
   const analyt = { id: 3, analyte: 'Ferritin', value_num: 88, unit: 'ng/ml', ref_low: 30, ref_high: 300, flag: 'normal' };
-  const zeile = health.resultEditRowMarkup(analyt);
+  const zeile = markupOf(health.resultEditRowMarkup(analyt));
   assert.match(zeile, /data-result-edit="3"/, 'die Zeile oeffnet den Wert');
   // R23 S11b: DIE ZEILE OEFFNET - Analyt, Wert und Markierung sind der Knopf
   // (`.list-row__main--interactive`), sein Name ist der Inhalt; kein Stift.
   assert.match(zeile, /<li class="list-row health-results-row"[^>]*>\s*<button type="button" class="list-row__main list-row__main--interactive health-results-row__open" data-result-edit="3">\s*<span class="health-results-row__analyte">Ferritin<\/span>/);
   assert.doesNotMatch(zeile, /data-lucide="pencil"|common\.editNamed/, 'kein Stift neben dem Papierkorb');
   assert.match(zeile, /data-result-del="3"/);
-  const form = health.resultFormMarkup(analyt);
-  assert.match(form, /id="res-analyte"[^>]*value="Ferritin"/, 'das Formular traegt den Bestand');
-  assert.match(form, /id="res-value"[^>]*value="88"/);
-  assert.match(form, /id="res-ref-high"[^>]*value="300"/);
+  // 2c: die Felder tragen den Bestand als Eigenschaft (`.value`), nicht als Attribut -
+  // gelesen am gezeichneten Baum.
+  /** @param {unknown} vorlage */
+  const gezeichnet = (vorlage) => {
+    /** @type {any} */
+    let baum = null;
+    mountedMarkup({ mount(body) { draw(body, /** @type {any} */ (vorlage)); baum = body; } });
+    return { markup: nodesMarkup([...baum.childNodes]), wert: (/** @type {string} */ id) => baum.querySelector(`#${id}`)?.value };
+  };
+  const formular = gezeichnet(health.resultFormMarkup(analyt));
+  const form = formular.markup;
+  assert.equal(formular.wert('res-analyte'), 'Ferritin', 'das Formular traegt den Bestand');
+  assert.equal(formular.wert('res-value'), '88');
+  assert.equal(formular.wert('res-ref-high'), '300');
   assert.match(form, /data-action="res-save"/);
   assert.match(form, /data-action="res-edit-cancel"/);
   assert.doesNotMatch(form, /data-action="res-add"/);
-  const leer = health.resultFormMarkup();
-  assert.match(leer, /data-action="res-add"/);
-  assert.doesNotMatch(leer, /value="/, 'ohne Bestand bleibt das Formular leer');
+  const leerFormular = gezeichnet(health.resultFormMarkup());
+  assert.match(leerFormular.markup, /data-action="res-add"/);
+  for (const id of ['res-analyte', 'res-value', 'res-ref-high']) assert.equal(leerFormular.wert(id) ?? '', '', `ohne Bestand bleibt ${id} leer`);
 });
 
 /**
@@ -3569,8 +3580,8 @@ async function analytSpeichern(report, { editId = null, felder = {}, badInput = 
   };
   let markup = '';
   const host = {
-    replaceChildren() { markup = ''; elemente.clear(); },
-    insertAdjacentHTML(_pos, html) { markup += html; },
+    ownerDocument: litDocument,
+    replaceChildren(/** @type {any[]} */ ...nodes) { markup = nodesMarkup(nodes); elemente.clear(); },
     querySelector: (sel) => element(sel),
     querySelectorAll: () => [],
   };
@@ -4052,7 +4063,7 @@ async function gezeichneteAktionen() {
     } finally {
       health.setViewStateForTest('meds', { list: [], logsByMed: {} });
     }
-    for (const o of opened) sammle(/** @type {{ content?: string }} */ (o).content);
+    for (const o of opened) sammle(mountedMarkup(/** @type {any} */ (o)));
   });
   return alle;
 }

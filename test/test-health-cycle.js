@@ -9,7 +9,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { readFileSync, readdirSync } from 'node:fs';
-import { markupOf } from './lit-markup.js';
+import { markupOf, mountedMarkup } from './lit-markup.js';
 
 const {
   FLOW_LEVELS, FLOW_VALUES, flowLevel,
@@ -1827,8 +1827,8 @@ const { setPermissions, clearPermissions } = await import('../public/permissions
 const { __test: healthPage } = await import('../public/pages/health/index.ts');
 
 /** @typedef {import('./fake-dom.js').FakeElement} FakeElement */
-/** Was die Tests von einem openModal()-Aufruf lesen. @typedef {{ title: string, content: string }} CycleModal */
-/** Was der Tagesdialog an advancedSection() gibt. @typedef {{ label?: string, open: boolean, hint: string }} MehrOptions */
+/** Was die Tests von einem openModal()-Aufruf lesen. @typedef {{ title: string, content?: string, mount?: (body: any, lifecycle: { signal: AbortSignal }) => unknown }} CycleModal */
+/** Was der Aufklapper des Tagesdialogs zeigt (advancedSectionTemplate): Beschriftung, Zustand, Hinweis. @typedef {{ label: string, open: boolean, hint: string }} MehrOptions */
 /** Die Haken, die die Tests an globalThis setzen. @typedef {{ __openModal?: (opts: CycleModal) => void, __advancedSection?: (inner: string, options: MehrOptions) => string }} HookGlobals */
 
 /**
@@ -2020,34 +2020,47 @@ test('R17: cycleDayLabel() nennt heute, Vorhersage, Eisprung, Symptom-Overlay un
 // 51 Schalter ohne Stufung, mobil 2215px Koerper in 591px. Blutung, Symptome
 // und Gefuehle bleiben oben; Basaltemperatur, Zervixschleim, Tests und
 // Intimitaet stehen hinter "Weitere Angaben".
-/** @param {Record<string, unknown> | null} log */
+/**
+ * Der Tagesdialog, wie openDayLogModal() ihn zeichnet (mount, lit-html). `oben`
+ * ist der Rumpf, in dem der Aufklapper als `<!--mehr-->` steht; `mehr` ist der
+ * Aufklapper selbst: sein Inhalt und was er zeigt.
+ * @param {Record<string, unknown> | null} log
+ */
 function tagesDialog(log) {
   const abraeumen = installMiniDom();
   setPermissions({ admin: false, modules: { health: 'write' }, widgets: {}, capabilities: {} });
   healthPage.setViewStateForTest('cycle', { meId: 1, personId: 1, periods: [], settings: {}, logs: log ? [log] : [] });
   let dialog = /** @type {CycleModal | null} */ (null);
-  let mehr = /** @type {{ inner: string, options: MehrOptions } | null} */ (null);
+  let rumpf = '';
   const vorModal = /** @type {HookGlobals} */ (globalThis).__openModal;
-  const vorMehr = /** @type {HookGlobals} */ (globalThis).__advancedSection;
   /** @type {HookGlobals} */ (globalThis).__openModal = (opts) => { dialog = opts; };
-  /** @type {HookGlobals} */ (globalThis).__advancedSection = (inner, options) => { mehr = { inner, options }; return '<!--mehr-->'; };
   try {
     healthPage.openDayLogModal('2026-06-03');
+    if (dialog) rumpf = mountedMarkup(dialog);
   } finally {
     if (vorModal === undefined) delete /** @type {HookGlobals} */ (globalThis).__openModal; else /** @type {HookGlobals} */ (globalThis).__openModal = vorModal;
-    if (vorMehr === undefined) delete /** @type {HookGlobals} */ (globalThis).__advancedSection; else /** @type {HookGlobals} */ (globalThis).__advancedSection = vorMehr;
     healthPage.setViewStateForTest('cycle', { periods: [], logs: [], settings: {} });
     clearPermissions();
     abraeumen();
   }
-  return { dialog, mehr };
+  const aufklapper = rumpf.match(/<details\b[\s\S]*<\/details>/)?.[0] ?? '';
+  const details = aufklapper ? parseHtml(aufklapper).querySelector('details.form-advanced') : null;
+  const mehr = details ? {
+    inner: details.querySelector('.form-advanced__body')?.innerHTML ?? '',
+    options: /** @type {MehrOptions} */ ({
+      label: details.querySelector('.form-advanced__label')?.querySelector('span')?.textContent ?? '',
+      open: details.hasAttribute('open'),
+      hint: details.querySelector('.form-advanced__hint')?.textContent ?? '',
+    }),
+  } : null;
+  const oben = aufklapper ? rumpf.replace(aufklapper, '<!--mehr-->') : rumpf;
+  return { dialog, mehr, oben };
 }
 
 test('R17 E10: Blutung, Symptome und Gefuehle stehen oben, vier Angaben hinter "Weitere Angaben"', () => {
-  const { dialog, mehr } = tagesDialog(null);
+  const { dialog, mehr, oben } = tagesDialog(null);
   assert.ok(dialog, 'Reichweite: der Dialog oeffnet');
-  assert.ok(mehr, 'der Dialog nutzt den geteilten Aufklapper (advancedSection)');
-  const oben = dialog.content;
+  assert.ok(mehr, 'der Dialog nutzt den geteilten Aufklapper (advancedSectionTemplate)');
   for (const gruppe of ['flow', 'symptoms', 'feelings']) {
     assert.match(oben, new RegExp(`data-group="${gruppe}"`), `${gruppe} bleibt im sichtbaren Teil`);
     assert.doesNotMatch(mehr.inner, new RegExp(`data-group="${gruppe}"`), `${gruppe} steht nicht hinter dem Aufklapper`);
@@ -2063,7 +2076,7 @@ test('R17 E10: Blutung, Symptome und Gefuehle stehen oben, vier Angaben hinter "
   assert.ok(oben.indexOf('<!--mehr-->') < oben.indexOf('modal-panel__footer'));
   // EIN Wort fuer den Baustein (Critique R21, D15): der Dialog nimmt die
   // Beschriftung des Aufklappers selbst ("Weitere Angaben"), keine eigene.
-  assert.equal(mehr.options.label, undefined);
+  assert.equal(mehr.options.label, 'modal.moreDetails');
   assert.equal(mehr.options.open, false, 'ohne Werte startet er geschlossen');
   for (const key of ['health.cycle.bbt.label', 'health.cycle.mucus.label', 'health.cycle.test.label', 'health.cycle.intimacy.label']) {
     assert.ok(mehr.options.hint.includes(key), `der Aufklapper nennt, was er birgt (${key})`);
@@ -2171,7 +2184,7 @@ function einstellungsDialog(settings = {}) {
   const abraeumen = installMiniDom();
   setPermissions({ admin: false, modules: { health: 'write' }, widgets: {}, capabilities: {} });
   healthPage.setViewStateForTest('cycle', { meId: 1, personId: 1, periods: [], logs: [], settings });
-  let dialog = /** @type {{ content: string | (() => string) } | null} */ (null);
+  let dialog = /** @type {CycleModal | null} */ (null);
   const vorModal = /** @type {HookGlobals} */ (globalThis).__openModal;
   /** @type {HookGlobals} */ (globalThis).__openModal = (opts) => { dialog = opts; };
   try {
@@ -2183,7 +2196,7 @@ function einstellungsDialog(settings = {}) {
     abraeumen();
   }
   assert.ok(dialog, 'Reichweite: der Einstellungsdialog oeffnet');
-  return parseHtml(typeof dialog.content === 'function' ? dialog.content() : dialog.content);
+  return parseHtml(mountedMarkup(dialog));
 }
 
 // Ein Zuhause fuer die geschlossenen Wertelisten: die Dialoge bieten genau die

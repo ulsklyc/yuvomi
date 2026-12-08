@@ -5,8 +5,11 @@
 
 import { api } from '/api.js';
 import { t } from '/i18n.js';
-import { esc, REQUIRED_MARK } from '/utils/html.js';
-import { openModal, confirmOverModal, reportFieldError, reportFieldErrors, constraintErrors, advancedSection, refocusAfterRender, dialogInitialFocus } from '/components/modal.js';
+import { html, nothing } from 'lit-html';
+import { live } from 'lit-html/directives/live.js';
+import { REQUIRED_MARK } from '/utils/html.js';
+import { draw, foreign } from '/utils/lit-draw.ts';
+import { openModal, confirmOverModal, reportFieldError, reportFieldErrors, constraintErrors, refocusAfterRender, dialogInitialFocus } from '/components/modal.js';
 import { rowActionHtml } from '/utils/row-action.js';
 import { formRowsHtml } from '/utils/form-row.js';
 import { toggleRowHtml } from '/settings/components.js';
@@ -18,6 +21,7 @@ import { fmtNum } from '../format.ts';
 import { defaultVisibility, ownerField, readOnly } from '../access.ts';
 import { WEEKDAY_KEYS, WEEKDAY_LABEL_KEYS, meds } from '../views/meds-model.ts';
 import { reportError } from '../reload.ts';
+import { advancedSectionTemplate } from '../ui-parts.ts';
 import { showToast } from '/utils/toast-show.js';
 
 // --------------------------------------------------------
@@ -50,101 +54,103 @@ export function openMedModal(med: MedDialogRow | null) {
   const moreOpen = [med?.stock_qty, med?.stock_unit, med?.refill_threshold, med?.note]
     .some((v) => v != null && String(v).trim() !== '');
 
+  const visibility = med?.visibility || defaultVisibility('meds');
+
   const dialog = openModal({
     staged: !isEdit, // Buehne zuerst, Felder nach dem ersten Bild (modal.js, R21 a6)
     title: isEdit ? t('health.meds.edit') : t('health.meds.add'),
     // Anlegen: erstes Pflichtfeld; Bearbeiten: am Finger der Titel (R24 D4, G5 P2-4).
     initialFocus: dialogInitialFocus(isEdit),
     size: 'md',
-    content: `
-      <form id="med-form" class="form-stack" novalidate>
-        <div class="form-field">
-          <label class="form-label" for="med-name">${esc(t('health.meds.field.name'))}${REQUIRED_MARK}</label>
-          <input class="form-input" id="med-name" type="text" maxlength="200" required value="${esc(val(med?.name))}">
-        </div>
-        ${/* Paare teilen sich die Zeile auch im 390er-Blatt (.form-pair,
-             layout.css): Dosis/Form und Uhrzeit/Dosis sind kurze Werte. */ ''}
-        <div class="form-pair">
+    mount(body) {
+      draw(body, html`
+        <form id="med-form" class="form-stack" novalidate>
           <div class="form-field">
-            <label class="form-label" for="med-dosage">${esc(t('health.meds.field.dosageText'))}</label>
-            <input class="form-input" id="med-dosage" type="text" maxlength="100" value="${esc(val(med?.dosage_text))}">
+            <label class="form-label" for="med-name">${t('health.meds.field.name')}${foreign(REQUIRED_MARK)}</label>
+            <input class="form-input" id="med-name" type="text" maxlength="200" required .value=${live(val(med?.name))}>
           </div>
-          <div class="form-field">
-            <label class="form-label" for="med-form-field">${esc(t('health.meds.field.form'))}</label>
-            <input class="form-input" id="med-form-field" type="text" maxlength="30" value="${esc(val(med?.form))}">
+          ${/* Paare teilen sich die Zeile auch im 390er-Blatt (.form-pair,
+               layout.css): Dosis/Form und Uhrzeit/Dosis sind kurze Werte. */ nothing}
+          <div class="form-pair">
+            <div class="form-field">
+              <label class="form-label" for="med-dosage">${t('health.meds.field.dosageText')}</label>
+              <input class="form-input" id="med-dosage" type="text" maxlength="100" .value=${live(val(med?.dosage_text))}>
+            </div>
+            <div class="form-field">
+              <label class="form-label" for="med-form-field">${t('health.meds.field.form')}</label>
+              <input class="form-input" id="med-form-field" type="text" maxlength="30" .value=${live(val(med?.form))}>
+            </div>
           </div>
-        </div>
-        ${formRowsHtml([
-          toggleRowHtml({ label: t('health.meds.field.active'), control: 'switch', checked: med == null || Boolean(med.active), attrs: { id: 'med-active' } }),
-          toggleRowHtml({ label: t('health.meds.field.prn'), control: 'switch', checked: Boolean(med?.prn), attrs: { id: 'med-prn' } }),
-        ])}
-        <!-- Nur fuer Bedarfsmedikamente sichtbar (#700): ein Mindestabstand an
-             einem Medikament mit Zeitplan waere eine zweite, widersprechende
-             Auskunft darueber, wann die naechste Dosis ansteht. -->
-        <div class="modal-grid modal-grid--2" id="med-prn-fields">
-          <div class="form-field">
-            <label class="form-label" for="med-interval">${esc(t('health.meds.field.minInterval'))}</label>
-            <!-- Die Grenzen sind die der Route: groesser als 0 (ein Abstand von
-                 0 waere ein Countdown, der immer abgelaufen ist) und hoechstens
-                 28 Tage. Nicht enger, sonst liesse sich ein ueber die API
-                 gesetzter Viertelstundenabstand hier nicht mehr speichern -
-                 auch dann nicht, wenn nur der Name geaendert wird. Leer bleiben
-                 darf das Feld weiterhin: das ist „kein Abstand hinterlegt". -->
-            <input class="form-input" id="med-interval" type="number" inputmode="decimal" step="any" min="0.01" max="672"
-                   value="${esc(val(med?.min_interval_hours))}">
-            <p class="form-hint">${esc(t('health.meds.field.minIntervalHint'))}</p>
+          ${foreign(formRowsHtml([
+            toggleRowHtml({ label: t('health.meds.field.active'), control: 'switch', checked: med == null || Boolean(med.active), attrs: { id: 'med-active' } }),
+            toggleRowHtml({ label: t('health.meds.field.prn'), control: 'switch', checked: Boolean(med?.prn), attrs: { id: 'med-prn' } }),
+          ]))}
+          <!-- Nur fuer Bedarfsmedikamente sichtbar (#700): ein Mindestabstand an
+               einem Medikament mit Zeitplan waere eine zweite, widersprechende
+               Auskunft darueber, wann die naechste Dosis ansteht. -->
+          <div class="modal-grid modal-grid--2" id="med-prn-fields">
+            <div class="form-field">
+              <label class="form-label" for="med-interval">${t('health.meds.field.minInterval')}</label>
+              <!-- Die Grenzen sind die der Route: groesser als 0 (ein Abstand von
+                   0 waere ein Countdown, der immer abgelaufen ist) und hoechstens
+                   28 Tage. Nicht enger, sonst liesse sich ein ueber die API
+                   gesetzter Viertelstundenabstand hier nicht mehr speichern -
+                   auch dann nicht, wenn nur der Name geaendert wird. Leer bleiben
+                   darf das Feld weiterhin: das ist „kein Abstand hinterlegt". -->
+              <input class="form-input" id="med-interval" type="number" inputmode="decimal" step="any" min="0.01" max="672" .value=${live(val(med?.min_interval_hours))}>
+              <p class="form-hint">${t('health.meds.field.minIntervalHint')}</p>
+            </div>
+            <div class="form-field">
+              <label class="form-label" for="med-prn-dose">${t('health.meds.field.prnDose')}</label>
+              <input class="form-input" id="med-prn-dose" type="number" inputmode="decimal" step="any" min="0" .value=${live(val(med?.prn_dose_qty))}>
+              <p class="form-hint">${t('health.meds.field.prnDoseHint')}</p>
+            </div>
           </div>
-          <div class="form-field">
-            <label class="form-label" for="med-prn-dose">${esc(t('health.meds.field.prnDose'))}</label>
-            <input class="form-input" id="med-prn-dose" type="number" inputmode="decimal" step="any" min="0"
-                   value="${esc(val(med?.prn_dose_qty))}">
-            <p class="form-hint">${esc(t('health.meds.field.prnDoseHint'))}</p>
-          </div>
-        </div>
 
-        <div class="health-sched">
-          <span class="form-label">${esc(t('health.meds.schedule.title'))}</span>
-          <div id="med-sched-editor"></div>
-        </div>
+          <div class="health-sched">
+            <span class="form-label">${t('health.meds.schedule.title')}</span>
+            <div id="med-sched-editor"></div>
+          </div>
 
-        <div class="form-field">
-          <label class="form-label" for="med-visibility">${esc(t('health.meds.field.visibility'))}</label>
-          <select class="form-input" id="med-visibility">
-            <option value="private" ${(med?.visibility || defaultVisibility('meds')) === 'family' ? '' : 'selected'}>${esc(t('health.meds.visibility.private'))}</option>
-            <option value="family" ${(med?.visibility || defaultVisibility('meds')) === 'family' ? 'selected' : ''}>${esc(t('health.meds.visibility.family'))}</option>
-          </select>
-        </div>
-
-        ${advancedSection(`
-        <div class="modal-grid modal-grid--3">
           <div class="form-field">
-            <label class="form-label" for="med-stock">${esc(t('health.meds.field.stockQty'))}</label>
-            <input class="form-input" id="med-stock" type="number" inputmode="decimal" step="any" min="0" value="${esc(val(med?.stock_qty))}">
+            <label class="form-label" for="med-visibility">${t('health.meds.field.visibility')}</label>
+            <select class="form-input" id="med-visibility">
+              <option value="private" ?selected=${visibility !== 'family'}>${t('health.meds.visibility.private')}</option>
+              <option value="family" ?selected=${visibility === 'family'}>${t('health.meds.visibility.family')}</option>
+            </select>
+          </div>
+
+          ${advancedSectionTemplate(html`
+          <div class="modal-grid modal-grid--3">
+            <div class="form-field">
+              <label class="form-label" for="med-stock">${t('health.meds.field.stockQty')}</label>
+              <input class="form-input" id="med-stock" type="number" inputmode="decimal" step="any" min="0" .value=${live(val(med?.stock_qty))}>
+            </div>
+            <div class="form-field">
+              <label class="form-label" for="med-stock-unit">${t('health.meds.field.stockUnit')}</label>
+              <input class="form-input" id="med-stock-unit" type="text" maxlength="30" .value=${live(val(med?.stock_unit))}>
+            </div>
+            <div class="form-field">
+              <label class="form-label" for="med-refill">${t('health.meds.field.refillThreshold')}</label>
+              <input class="form-input" id="med-refill" type="number" inputmode="decimal" step="any" min="0" .value=${live(val(med?.refill_threshold))}>
+            </div>
           </div>
           <div class="form-field">
-            <label class="form-label" for="med-stock-unit">${esc(t('health.meds.field.stockUnit'))}</label>
-            <input class="form-input" id="med-stock-unit" type="text" maxlength="30" value="${esc(val(med?.stock_unit))}">
-          </div>
-          <div class="form-field">
-            <label class="form-label" for="med-refill">${esc(t('health.meds.field.refillThreshold'))}</label>
-            <input class="form-input" id="med-refill" type="number" inputmode="decimal" step="any" min="0" value="${esc(val(med?.refill_threshold))}">
-          </div>
-        </div>
-        <div class="form-field">
-          <label class="form-label" for="med-note">${esc(t('health.meds.field.note'))}</label>
-          <textarea class="form-input" id="med-note" rows="2" maxlength="5000">${esc(val(med?.note))}</textarea>
-        </div>`, {
-          open: moreOpen,
-          // Was dahinter liegt, nennt die Zeile (R24 D4, Inventar-Muster) - aus den Feldnamen, wie im Zyklus-Tag.
-          hint: [t('health.meds.field.stockQty'), t('health.meds.field.refillThreshold'), t('health.meds.field.note')].join(', '),
-        })}
+            <label class="form-label" for="med-note">${t('health.meds.field.note')}</label>
+            <textarea class="form-input" id="med-note" rows="2" maxlength="5000" .value=${live(val(med?.note))}></textarea>
+          </div>`, {
+            open: moreOpen,
+            // Was dahinter liegt, nennt die Zeile (R24 D4, Inventar-Muster) - aus den Feldnamen, wie im Zyklus-Tag.
+            hint: [t('health.meds.field.stockQty'), t('health.meds.field.refillThreshold'), t('health.meds.field.note')].join(', '),
+          })}
 
-        <div class="modal-panel__footer modal-panel__footer--plain">
-          ${isEdit ? `<button type="button" class="btn btn--danger-outline" data-action="med-delete"><i data-lucide="trash-2" class="icon-md" aria-hidden="true"></i>${esc(t('common.delete'))}</button>` : ''}
-          <button type="button" class="btn btn--secondary" data-action="cancel">${esc(t('common.cancel'))}</button>
-          <button type="submit" class="btn btn--primary">${esc(isEdit ? t('common.save') : t('common.add'))}</button>
-        </div>
-      </form>`,
+          <div class="modal-panel__footer modal-panel__footer--plain">
+            ${isEdit ? html`<button type="button" class="btn btn--danger-outline" data-action="med-delete"><i data-lucide="trash-2" class="icon-md" aria-hidden="true"></i>${t('common.delete')}</button>` : nothing}
+            <button type="button" class="btn btn--secondary" data-action="cancel">${t('common.cancel')}</button>
+            <button type="submit" class="btn btn--primary">${isEdit ? t('common.save') : t('common.add')}</button>
+          </div>
+        </form>`);
+    },
     onSave(panel) {
       renderSchedEditor(panel, med, draft);
       if (window.lucide) window.lucide.createIcons({ el: panel });
@@ -249,7 +255,6 @@ export async function deleteMed(med: MedicationRow | null) {
 function renderSchedEditor(panel: HTMLElement, med: MedicationRow | null, draft: ScheduleDraft[] | null = null) {
   const host = panel.querySelector('#med-sched-editor');
   if (!host) return;
-  host.replaceChildren();
 
   const isDraft = !med?.id;
   // Ein Entwurf hat noch keine id; die Zeile braucht eine zum Loeschen.
@@ -257,31 +262,31 @@ function renderSchedEditor(panel: HTMLElement, med: MedicationRow | null, draft:
     ? (draft || []).map((s, i) => ({ ...s, id: `draft-${i}` }))
     : (meds.schedulesByMed[med!.id] || []);
   const list = schedules.length
-    ? `<ul class="health-sched-list">${schedules.map(schedRowMarkup).join('')}</ul>`
-    : `<div class="health-sched-empty">${esc(t('health.meds.schedule.none'))}</div>`;
+    ? html`<ul class="health-sched-list">${schedules.map(schedRowMarkup)}</ul>`
+    : html`<div class="health-sched-empty">${t('health.meds.schedule.none')}</div>`;
 
-  host.insertAdjacentHTML('beforeend', `
+  draw(host, html`
     ${list}
     <div class="health-sched-add">
       <div class="form-pair">
         <div class="form-field">
-          <label class="form-label" for="sched-time">${esc(t('health.meds.schedule.time'))}</label>
+          <label class="form-label" for="sched-time">${t('health.meds.schedule.time')}</label>
           <yuvomi-datepicker id="sched-time" type="time" value="08:00"></yuvomi-datepicker>
         </div>
         <div class="form-field">
-          <label class="form-label" for="sched-dose">${esc(t('health.meds.schedule.dose'))}</label>
+          <label class="form-label" for="sched-dose">${t('health.meds.schedule.dose')}</label>
           <input class="form-input" id="sched-dose" type="number" inputmode="decimal" step="any" min="0">
         </div>
       </div>
       <div class="form-field">
-        <span class="form-label">${esc(t('health.meds.schedule.days'))}</span>
+        <span class="form-label">${t('health.meds.schedule.days')}</span>
         <div class="health-weekday-toggle" id="sched-days">
-          ${WEEKDAY_KEYS.map((k, i) => `
-            <button type="button" class="health-weekday is-active" data-day="${i}" aria-pressed="true">${esc(t(WEEKDAY_LABEL_KEYS[i]))}</button>`).join('')}
+          ${WEEKDAY_KEYS.map((k, i) => html`
+            <button type="button" class="health-weekday is-active" data-day="${i}" aria-pressed="true">${t(WEEKDAY_LABEL_KEYS[i])}</button>`)}
         </div>
       </div>
       <button type="button" class="btn btn--secondary btn--sm" data-action="sched-add">
-        <i data-lucide="plus" aria-hidden="true"></i>${esc(t('health.meds.schedule.add'))}
+        <i data-lucide="plus" aria-hidden="true"></i>${t('health.meds.schedule.add')}
       </button>
     </div>`);
   if (window.lucide) window.lucide.createIcons({ el: host });
@@ -294,11 +299,11 @@ function schedRowMarkup(s: SchedRow) {
     ? t('health.meds.schedule.daily')
     : indices.map((i) => t(WEEKDAY_LABEL_KEYS[i])).join(', ');
   const doseText = s.dose_qty != null ? ` · ${t('health.meds.doseQty', { count: fmtNum(s.dose_qty) })}` : '';
-  return `
-    <li class="health-sched-row" data-schedule-id="${esc(s.id)}">
-      <span class="health-sched-row__time">${esc(s.time_of_day)}</span>
-      <span class="health-sched-row__days">${esc(daysLabel)}${esc(doseText)}</span>
-      ${rowActionHtml({ icon: 'trash-2', tone: 'danger', label: t('common.deleteNamed', { name: `${s.time_of_day}, ${daysLabel}` }), attrs: { 'data-sched-del': s.id } })}
+  return html`
+    <li class="health-sched-row" data-schedule-id="${s.id}">
+      <span class="health-sched-row__time">${s.time_of_day}</span>
+      <span class="health-sched-row__days">${daysLabel}${doseText}</span>
+      ${foreign(rowActionHtml({ icon: 'trash-2', tone: 'danger', label: t('common.deleteNamed', { name: `${s.time_of_day}, ${daysLabel}` }), attrs: { 'data-sched-del': s.id } }))}
     </li>`;
 }
 

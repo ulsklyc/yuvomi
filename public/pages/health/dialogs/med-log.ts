@@ -5,7 +5,8 @@
 
 import { api } from '/api.js';
 import { t } from '/i18n.js';
-import { esc } from '/utils/html.js';
+import { html, nothing } from 'lit-html';
+import { draw } from '/utils/lit-draw.ts';
 import { openModal, reportFieldErrors, constraintErrors, refocusAfterRender, type DialogHandle } from '/components/modal.js';
 import { reloadAfterSave } from '/utils/reload-after-save.js';
 import { healthHooks } from '../state.ts';
@@ -39,35 +40,37 @@ export function openMedLogModal(logId: number) {
   const dialog = openModal({
     title: t('health.meds.log.editTitle'),
     size: 'sm',
-    content: `
-      <form id="medlog-form" class="form-stack" novalidate>
-        <p class="form-hint">${esc(entry.medName)}</p>
-        <div class="form-field">
-          <label class="form-label" for="medlog-status">${esc(t('health.meds.log.statusLabel'))}</label>
-          <select class="form-input" id="medlog-status">
-            <option value="taken"${entry.status === 'taken' ? ' selected' : ''}>${esc(t('health.meds.status.taken'))}</option>
-            <option value="skipped"${entry.status === 'skipped' ? ' selected' : ''}>${esc(t('health.meds.status.skipped'))}</option>
-            <option value="pending"${entry.status === 'pending' ? ' selected' : ''}>${esc(t('health.meds.log.statusPending'))}</option>
-          </select>
-        </div>
-        <div class="modal-grid modal-grid--2" id="medlog-when">
+    mount(body) {
+      draw(body, html`
+        <form id="medlog-form" class="form-stack" novalidate>
+          <p class="form-hint">${entry.medName}</p>
           <div class="form-field">
-            <label class="form-label" for="medlog-date">${esc(t('health.meds.log.dateLabel'))}</label>
-            <yuvomi-datepicker id="medlog-date" type="date" value="${esc(dateValue)}"></yuvomi-datepicker>
+            <label class="form-label" for="medlog-status">${t('health.meds.log.statusLabel')}</label>
+            <select class="form-input" id="medlog-status">
+              <option value="taken" ?selected=${entry.status === 'taken'}>${t('health.meds.status.taken')}</option>
+              <option value="skipped" ?selected=${entry.status === 'skipped'}>${t('health.meds.status.skipped')}</option>
+              <option value="pending" ?selected=${entry.status === 'pending'}>${t('health.meds.log.statusPending')}</option>
+            </select>
           </div>
-          <div class="form-field">
-            <label class="form-label" for="medlog-time">${esc(t('health.meds.log.timeLabel'))}</label>
-            <yuvomi-datepicker id="medlog-time" type="time" value="${esc(timeValue)}"></yuvomi-datepicker>
+          <div class="modal-grid modal-grid--2" id="medlog-when">
+            <div class="form-field">
+              <label class="form-label" for="medlog-date">${t('health.meds.log.dateLabel')}</label>
+              <yuvomi-datepicker id="medlog-date" type="date" value="${dateValue}"></yuvomi-datepicker>
+            </div>
+            <div class="form-field">
+              <label class="form-label" for="medlog-time">${t('health.meds.log.timeLabel')}</label>
+              <yuvomi-datepicker id="medlog-time" type="time" value="${timeValue}"></yuvomi-datepicker>
+            </div>
           </div>
-        </div>
-        <p class="form-hint">${esc(isScheduled ? t('health.meds.log.scheduledHint') : t('health.meds.log.adhocHint'))}</p>
+          <p class="form-hint">${isScheduled ? t('health.meds.log.scheduledHint') : t('health.meds.log.adhocHint')}</p>
 
-        <div class="modal-panel__footer modal-panel__footer--plain">
-          ${isScheduled ? '' : `<button type="button" class="btn btn--danger-outline" data-action="medlog-delete"><i data-lucide="trash-2" class="icon-md" aria-hidden="true"></i>${esc(t('common.delete'))}</button>`}
-          <button type="button" class="btn btn--secondary" data-action="cancel">${esc(t('common.cancel'))}</button>
-          <button type="submit" class="btn btn--primary">${esc(t('common.save'))}</button>
-        </div>
-      </form>`,
+          <div class="modal-panel__footer modal-panel__footer--plain">
+            ${isScheduled ? nothing : html`<button type="button" class="btn btn--danger-outline" data-action="medlog-delete"><i data-lucide="trash-2" class="icon-md" aria-hidden="true"></i>${t('common.delete')}</button>`}
+            <button type="button" class="btn btn--secondary" data-action="cancel">${t('common.cancel')}</button>
+            <button type="submit" class="btn btn--primary">${t('common.save')}</button>
+          </div>
+        </form>`);
+    },
     onSave(panel) {
       if (window.lucide) window.lucide.createIcons({ el: panel });
 
