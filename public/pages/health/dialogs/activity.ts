@@ -4,17 +4,20 @@
  */
 
 import { api } from '/api.js';
+import { html, nothing } from 'lit-html';
+import { live } from 'lit-html/directives/live.js';
 import { t } from '/i18n.js';
-import { esc, REQUIRED_MARK } from '/utils/html.js';
+import { REQUIRED_MARK } from '/utils/html.js';
+import { draw, foreign } from '/utils/lit-draw.ts';
 import { zonedDateKey } from '/shared/timezone.js';
 import { nowDateTimeValue } from '/shared/timezone.js';
 import { openModal, reportFieldErrors, constraintErrors, refocusAfterRender, dialogInitialFocus, type DialogHandle } from '/components/modal.js';
-import { formRowsHtml, formRowHtml, formCompositeHtml } from '/utils/form-row.js';
 import { ACTIVITY_TYPES } from '/utils/health-activity.js';
 import { reloadAfterSave } from '/utils/reload-after-save.js';
 import { healthHooks } from '../state.ts';
 import { defaultVisibility, ownerField, readOnly } from '../access.ts';
 import { activity, activityTypeSelectMarkup, intensityOptionsHtml } from '../views/activity-model.ts';
+import { formRowsTemplate, formRowTemplate, formCompositeTemplate, type FormCompositeInputAttrs } from '../form-rows.ts';
 import { deleteRowWithUndo } from '../undo-delete.ts';
 import { reportError } from '../reload.ts';
 import type { ActivityRow } from '../types.ts';
@@ -38,7 +41,7 @@ interface ActivityBody {
 }
 
 /** Eine Zahlenfeld-Zeile des Dialogs: [id, i18n-Key, Bestand, Attribute]. */
-type ActivityNumField = [string, string, number | null | undefined, Record<string, string>];
+type ActivityNumField = [string, string, number | null | undefined, FormCompositeInputAttrs];
 
 export function openActivityModal(row: ActivityRow | null, opts: OpenActivityOptions = {}) {
   if (readOnly()) return;  // #1265, dritte Linie: auch ein Aufruf ohne Knopf endet hier
@@ -49,6 +52,7 @@ export function openActivityModal(row: ActivityRow | null, opts: OpenActivityOpt
   const dateValue = isEdit && row!.performed_at
     ? String(row!.performed_at).slice(0, 16)
     : nowDateTimeValue(new Date());
+  const visibility = row?.visibility || defaultVisibility('activities');
 
   const dialog = openModal({
     staged: !isEdit, // Buehne zuerst, Felder nach dem ersten Bild (modal.js, R21 a6)
@@ -56,73 +60,75 @@ export function openActivityModal(row: ActivityRow | null, opts: OpenActivityOpt
     // Anlegen: erstes Pflichtfeld; Bearbeiten: am Finger der Titel (R24 D4, G5 P2-4).
     initialFocus: dialogInitialFocus(isEdit, '#activity-type'),
     size: 'md',
-    content: `
+    mount(body) {
+      draw(body, html`
       <form id="activity-form" class="form-stack" novalidate>
         ${/* GRUPPIERTE ZEILEN wie die Messung (Re-Kritik 2026-10-17): Art,
              Zeitpunkt, Kennzahlen und Sichtbarkeit standen in drei Rastern
              gestapelt unter ihren Etiketten - der zweite Dialekt im selben
              Bereich. ids, Reihenfolge und Verhalten sind die alten; die
              eigene Art bleibt eine verborgene Zeile, bis "Eigene" gewaehlt
-             ist. Die Notiz bleibt ein freies Feld. */ ''}
-        ${formRowsHtml([
-          formRowHtml({
+             ist. Die Notiz bleibt ein freies Feld. */ nothing}
+        ${formRowsTemplate([
+          formRowTemplate({
             label: t('health.activity.field.type'),
-            labelFor: 'activity-type', labelExtra: REQUIRED_MARK,
+            labelFor: 'activity-type', labelExtra: foreign(REQUIRED_MARK),
             field: true,
-            control: `<select class="form-input" id="activity-type" required>${activityTypeSelectMarkup(isEdit ? row!.type : null)}</select>`,
+            control: html`<select class="form-input" id="activity-type" required>${activityTypeSelectMarkup(isEdit ? row!.type : null)}</select>`,
           }),
-          formRowHtml({
+          formRowTemplate({
             label: t('health.activity.field.customType'),
             labelFor: 'activity-custom',
             field: true,
             attrs: { id: 'activity-custom-field', hidden: !customValue },
-            control: `<input class="form-input" id="activity-custom" type="text" maxlength="50" value="${esc(customValue)}">`,
+            control: html`<input class="form-input" id="activity-custom" type="text" maxlength="50" .value=${live(customValue)}>`,
           }),
-          formRowHtml({
+          formRowTemplate({
             label: t('health.activity.field.performedAt'),
             labelFor: 'activity-performed-at',
             wide: true,
             field: true,
-            control: `<yuvomi-datepicker id="activity-performed-at" type="datetime" value="${esc(dateValue)}"></yuvomi-datepicker>`,
+            control: html`<yuvomi-datepicker id="activity-performed-at" type="datetime" value="${dateValue}"></yuvomi-datepicker>`,
           }),
         ])}
-        ${formRowsHtml(([
+        ${formRowsTemplate(([
           ['activity-duration', 'health.activity.field.duration', row?.duration_min, { inputmode: 'numeric', step: '1' }],
           ['activity-distance', 'health.activity.field.distance', row?.distance_km, { inputmode: 'decimal', step: 'any' }],
           ['activity-calories', 'health.activity.field.calories', row?.calories, { inputmode: 'numeric', step: '1' }],
-        ] as ActivityNumField[]).map(([id, key, value, attrs]) => formRowHtml({
+        ] as ActivityNumField[]).map(([id, key, value, attrs]) => formRowTemplate({
           label: t(key),
           labelFor: id,
           field: true,
-          control: formCompositeHtml({
+          control: formCompositeTemplate({
             parts: [{ id, value: val(value) || null, attrs: { type: 'number', min: '0', ...attrs } }],
           }),
         })))}
-        ${formRowsHtml([
-          formRowHtml({
+        ${formRowsTemplate([
+          formRowTemplate({
             label: t('health.activity.field.intensity'),
             labelFor: 'activity-intensity',
-            control: `<select class="form-input" id="activity-intensity">${intensityOptionsHtml(row?.intensity)}</select>`,
+            control: html`<select class="form-input" id="activity-intensity">${intensityOptionsHtml(row?.intensity)}</select>`,
           }),
-          formRowHtml({
+          formRowTemplate({
             label: t('health.activity.field.visibility'),
             labelFor: 'activity-visibility',
-            control: `<select class="form-input" id="activity-visibility">
-              <option value="private" ${(row?.visibility || defaultVisibility('activities')) === 'family' ? '' : 'selected'}>${esc(t('health.activity.visibility.private'))}</option>
-              <option value="family" ${(row?.visibility || defaultVisibility('activities')) === 'family' ? 'selected' : ''}>${esc(t('health.activity.visibility.family'))}</option>
+            control: html`<select class="form-input" id="activity-visibility">
+              <option value="private" ?selected=${visibility !== 'family'}>${t('health.activity.visibility.private')}</option>
+              <option value="family" ?selected=${visibility === 'family'}>${t('health.activity.visibility.family')}</option>
             </select>`,
           }),
         ])}
         <div class="form-field">
-          <label class="form-label" for="activity-note">${esc(t('health.activity.field.note'))}</label>
-          <textarea class="form-input" id="activity-note" rows="2" maxlength="2000">${esc(val(row?.note))}</textarea>
+          <label class="form-label" for="activity-note">${t('health.activity.field.note')}</label>
+          <textarea class="form-input" id="activity-note" rows="2" maxlength="2000" .value=${live(val(row?.note))}></textarea>
         </div>
         <div class="modal-panel__footer modal-panel__footer--plain">
-          ${isEdit ? `<button type="button" class="btn btn--danger-outline" data-action="activity-delete"><i data-lucide="trash-2" class="icon-md" aria-hidden="true"></i>${esc(t('common.delete'))}</button>` : ''}
-          <button type="button" class="btn btn--secondary" data-action="cancel">${esc(t('common.cancel'))}</button>
-          <button type="submit" class="btn btn--primary">${esc(isEdit ? t('common.save') : t('common.add'))}</button>
+          ${isEdit ? html`<button type="button" class="btn btn--danger-outline" data-action="activity-delete"><i data-lucide="trash-2" class="icon-md" aria-hidden="true"></i>${t('common.delete')}</button>` : nothing}
+          <button type="button" class="btn btn--secondary" data-action="cancel">${t('common.cancel')}</button>
+          <button type="submit" class="btn btn--primary">${isEdit ? t('common.save') : t('common.add')}</button>
         </div>
-      </form>`,
+      </form>`);
+    },
     onSave(panel: HTMLElement) {
       const typeSelect = panel.querySelector<HTMLSelectElement>('#activity-type')!;
       const customField = panel.querySelector<HTMLElement>('#activity-custom-field')!;

@@ -8,7 +8,7 @@
  */
 
 import assert from 'node:assert/strict';
-import { markupOf } from './lit-markup.js';
+import { markupOf, mountedMarkup } from './lit-markup.js';
 import test from 'node:test';
 
 const {
@@ -22,7 +22,7 @@ const vitalsModule = await import('../public/utils/health-vitals.js');
 const { __test: health } = await import('../public/pages/health/index.ts');
 
 /** @typedef {import('./fake-dom.js').FakeElement} FakeElement */
-/** Was die Tests von einem openModal()-Aufruf lesen. @typedef {{ title: string, content: string, onSave: (panel: FakeElement) => void, onClose: () => void, headerAction: { label: string, onClick: () => void } }} OpenedModal */
+/** Was die Tests von einem openModal()-Aufruf lesen. @typedef {{ title: string, content: string, mount?: (body: FakeElement, lifecycle: { signal: AbortSignal }) => void, onSave: (panel: FakeElement) => void, onClose: () => void, headerAction: { label: string, onClick: () => void } }} OpenedModal */
 /** Die Haken, die die Tests an globalThis setzen. @typedef {{ __openModal?: (opts: OpenedModal) => void, __reportFieldError?: (el: FakeElement | null, text: string) => void }} HookGlobals */
 
 // ==========================================================================
@@ -152,7 +152,9 @@ async function messDialog(t, row, fn) {
   return vitalSeite(t, { writes: { patch: async () => ({ data: {} }), post: async () => ({ data: { id: 99 } }) } }, async ({ opened, writesAsked }) => {
     health.openVitalModal(row ? { row } : {});
     const opts = opened.at(-1);
-    const panel = parseHtml(`<div>${opts.content}</div>`).children[0];
+    // 2c: der Dialog zeichnet per mount() in den leeren Rumpf.
+    const panel = parseHtml(`<div>${opts.mount ? '' : opts.content}</div>`).children[0];
+    opts.mount?.(panel, { signal: new AbortController().signal });
     /** @type {MessDialog['gemeldet']} */
     const gemeldet = [];
     const vorher = /** @type {HookGlobals} */ (globalThis).__reportFieldError;
@@ -412,7 +414,7 @@ test('der Vitalwerte-Dialog haelt Unmoegliches an und zeigt Ungewoehnliches als 
     assert.ok(d.hint, 'Reichweite: der Hinweis ist gezeichnet');
     assert.equal(d.hint.getAttribute('role'), 'status', 'eine Status-Region');
     assert.ok(klassenVon(d.hint).includes('form-hint--warning'));
-    assert.equal(parseHtml(d.opts.content).querySelector('#vital-plausibility')?.hidden, true, 'er steht verborgen im Markup, bevor der Dialog verdrahtet ist');
+    assert.equal(parseHtml(mountedMarkup(d.opts)).querySelector('#vital-plausibility')?.hidden, true, 'er steht verborgen im Markup, bevor der Dialog verdrahtet ist');
     assert.equal(d.hint.hidden, true, 'und bleibt es nach dem Verdrahten');
     d.typ('weight');
     d.setze({ 'vital-value': '650' });

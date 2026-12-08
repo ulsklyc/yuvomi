@@ -6,7 +6,7 @@
 import { html, nothing, svg } from 'lit-html';
 import { t } from '/i18n.js';
 import { dateText } from '/utils/date-format.js';
-import { foreign, foreignSvg } from '/utils/lit-draw.ts';
+import { foreignSvg } from '/utils/lit-draw.ts';
 import { CHART, chartScales, chartGridMarkup, chartXLabelsMarkup, chartX, chartY, niceDomain } from '/utils/chart.js';
 import { todayKey } from '/shared/date.js';
 import { SYMPTOM_TYPES, symptomType, moodType, PHASE, cycleStats, MIN_HISTORY_GAPS, symptomIntensityLabelKey, cycleLengthTrend, symptomFrequencyByPhase, feelingFrequencyByPhase, bbtSeries, symptomIntensityTrend, symptomCyclePattern, TYPICAL_CYCLE_RANGE, isTypicalCycleLength, sortPeriodsAsc, periodFlowLoad, heavyBleedingSignal, painSummary, daysBetween } from '/shared/health-cycle.js';
@@ -191,8 +191,8 @@ function simpleLineChartMarkup({ points, titleText, formatPointTooltip, formatTa
 
   const grid = foreignSvg(chartGridMarkup(min, max, (val, wholeTicks) => (formatTick ? formatTick(val, wholeTicks) : String(wholeTicks ? Math.round(val) : fmtNum(val))), geo, steps));
   const xLabels = dateScaled ? dateScaledXLabelsMarkup(points, x, geo) : foreignSvg(chartXLabelsMarkup(points.map((p) => dateText(p.date)), geo));
-  const table = foreign(chartTableMarkup(titleText, [t('health.cycle.trends.date'), tableHeader],
-    points.map((p) => [dateText(p.date), formatTableValue(p.value)])));
+  const table = chartTableMarkup(titleText, [t('health.cycle.trends.date'), tableHeader],
+    points.map((p) => [dateText(p.date), formatTableValue(p.value)]));
 
   return html`
     <div class="health-chart-section">
@@ -286,8 +286,8 @@ function cycleLengthTrendChartMarkup(trend: Array<{ date: string; days: number }
     return svg`<text x="${xFor(i).toFixed(1)}" y="${H - 7}" class="chart__axis" text-anchor="${anchor}">${dateText(e.date)}</text>`;
   });
   const titleText = t('health.cycle.trends.cycleLength');
-  const table = foreign(chartTableMarkup(titleText, [t('health.cycle.trends.date'), titleText],
-    trend.map((e) => [dateText(e.date), `${t('health.cycle.unit.days', { value: fmtNum(e.days), count: e.days })} (${typicalLabel(isTypicalCycleLength(e.days))})`])));
+  const table = chartTableMarkup(titleText, [t('health.cycle.trends.date'), titleText],
+    trend.map((e) => [dateText(e.date), `${t('health.cycle.unit.days', { value: fmtNum(e.days), count: e.days })} (${typicalLabel(isTypicalCycleLength(e.days))})`]));
   // Ohne Legende war die Bar-Farbe die einzige Auskunft "typisch/untypisch" -
   // sichtbar nur im Hover-Tooltip, auf einem Touch-Geraet also gar nicht.
   // Dieselbe .cycle-legend-Komponente wie Kalender und Symptom-Haeufigkeit,
@@ -432,7 +432,7 @@ function symptomFrequencyChartMarkup(freq: PhaseFrequencyRow[], dayLogs: CycleDa
     // Schweregrad-Punkte (Phase 4b): dieselbe Punkt-Komponente wie im Tages-Log-
     // Editor, gerundet auf die naechste Stufe - "nicht gradiert" zeigt bewusst
     // keine Punkte statt einer erfundenen Nullstufe.
-    const dots = row.avgIntensity != null ? foreign(symptomIntensityDotsHTML(Math.round(row.avgIntensity))) : nothing;
+    const dots = row.avgIntensity != null ? symptomIntensityDotsHTML(Math.round(row.avgIntensity)) : nothing;
     // EIN Aufklapper statt zwei getrennter ("Schweregrad-Verlauf" +
     // "Zyklustag-Muster") - acht Symptomzeilen mit je zwei Disclosures waren
     // eine Wand. Reihenfolge innen: Muster-Satz, Muster-Raster, dann
@@ -551,11 +551,11 @@ function flowLoadTrendChartMarkup(trend: FlowLoadPoint[]) {
   });
 
   const titleText = t('health.cycle.trends.flowLoad');
-  const table = foreign(chartTableMarkup(titleText, [t('health.cycle.trends.date'), t('health.cycle.trends.flowLoadColumn')],
+  const table = chartTableMarkup(titleText, [t('health.cycle.trends.date'), t('health.cycle.trends.flowLoadColumn')],
     trend.map((e) => {
       const daysText = t('health.cycle.unit.days', { value: fmtNum(e.loggedDays), count: e.loggedDays });
       return [dateText(e.date), t('health.cycle.trends.flowLoadValue', { load: fmtNum(e.load, { maximumFractionDigits: 0 }), days: daysText })];
-    })));
+    }));
 
   return html`
     <div class="health-chart-section">

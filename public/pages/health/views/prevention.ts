@@ -41,7 +41,7 @@ export function maybeMountPrevention(activeRoute: string) {
 }
 
 async function mountPrevention() {
-  draw(prevention.root!, html`${foreign(areaLoadingMarkup('prevention', 'list'))}`);
+  draw(prevention.root!, areaLoadingMarkup('prevention', 'list'));
 
   try {
     await loadHealthMembers(prevention, healthState.healthUser);
@@ -122,7 +122,7 @@ export function renderPreventionShell() {
   draw(prevention.root, html`
     ${foreign(personSwitcherMarkup(prevention.members, prevention.personId, prevention.meId,
       { menuId: 'health-person-menu-prevention', label: t('health.prevention.personsLabel') }))}
-    ${foreign(readOnlyBannerMarkup(prevention.members, prevention.personId, own, prevention.meId))}
+    ${readOnlyBannerMarkup(prevention.members, prevention.personId, own, prevention.meId)}
     ${preventionDueSectionMarkup()}
     ${groups.length
       ? html`<div class="health-prevention__records">${groups.map((rows) => preventionGroupMarkup(rows, own))}</div>`
@@ -130,9 +130,9 @@ export function renderPreventionShell() {
       // die Anlege-Aktion - ruhig (sekundaer), der FAB bleibt der Weg mit
       // Inhalt. Bis R22 ohne Aktion (D5, 2026-10-16), als einziger Bereich
       // neben Naehrwerten mit Glyphe; jetzt sprechen alle leeren Bereiche so.
-      : foreign(areaEmptyHtml('/health/prevention', {
+      : areaEmptyHtml('/health/prevention', {
         action: own && !readOnly() ? { id: 'prevention-add-first', label: t('health.prevention.add') } : null,
-      }))}
+      })}
   `);
   if (window.lucide) window.lucide.createIcons({ el: prevention.root });
   wirePrevention();

@@ -3,9 +3,8 @@
  * Part of the health page; the entry and the order of the parts: health/index.ts.
  */
 
-import { html } from 'lit-html';
+import { html, nothing } from 'lit-html';
 import { t } from '/i18n.js';
-import { esc } from '/utils/html.js';
 import { wireWhoSees } from '/utils/health-person-switcher.js';
 import { symptomIntensityLabelKey } from '/shared/health-cycle.js';
 import { writeHealthPerson } from '/utils/health-person.js';
@@ -53,29 +52,29 @@ export function wirePersonSwitcher(view: AreaState, onSwitch: () => void | Promi
 // Bearbeiten-Buttons ist leicht zu übersehen), mit Betreuung (#584) stattdessen
 // die Ansage, für wen gerade eingetragen wird. Letzteres ist kein Schmuck: die
 // Ansicht sieht sonst aus wie die eigene, und ein Fieberwert landet lautlos beim
-// falschen Kind. Gibt '' für die eigene Ansicht zurück.
+// falschen Kind. Gibt `nothing` für die eigene Ansicht zurück.
 export function readOnlyBannerMarkup(members: HealthMember[], personId: number | null, canEdit: boolean, meId: number | null) {
-  if (personId == null || personId === meId) return '';
+  if (personId == null || personId === meId) return nothing;
   const m = (members || []).find((x) => x.id === personId);
   const name = m ? m.display_name : '';
   if (canEdit) {
-    return `
+    return html`
       <div class="health-readonly-banner health-readonly-banner--care" role="status">
         <i data-lucide="pencil-line" aria-hidden="true"></i>
-        <span>${esc(t('health.careBanner', { name }))}</span>
+        <span>${t('health.careBanner', { name })}</span>
       </div>`;
   }
-  return `
+  return html`
     <div class="health-readonly-banner" role="status">
       <i data-lucide="eye" aria-hidden="true"></i>
-      <span>${esc(t('health.readOnlyBanner', { name }))}</span>
+      <span>${t('health.readOnlyBanner', { name })}</span>
     </div>`;
 }
 
 // Medizinischer Disclaimer (kein Diagnose-Anspruch). Übersicht-Fuß + Erfassungs-
 // Modals, die Werte interpretieren. `modal` unterdrückt den oberen Abstand.
 export function disclaimerMarkup(modal = false) {
-  return `<p class="health-disclaimer${modal ? ' health-disclaimer--modal' : ''}">${esc(t('health.disclaimer'))}</p>`;
+  return html`<p class="health-disclaimer${modal ? ' health-disclaimer--modal' : ''}">${t('health.disclaimer')}</p>`;
 }
 
 // Einfachauswahl über eine .health-choices-Reihe: ein Klick wählt, ein zweiter
@@ -107,14 +106,14 @@ export function wireChoiceGroup(root: HTMLElement, group: string, { optional = t
 // Tabelle mit denselben Datenpunkten. Der Chart selbst bleibt role="img" mit
 // Kurz-Label; die Tabelle liefert die eigentlichen Werte. `rows` = [[c1,c2], …].
 export function chartTableMarkup(caption: string, headers: string[], rows: string[][]) {
-  const head = headers.map((h) => `<th scope="col">${esc(h)}</th>`).join('');
+  const head = headers.map((h) => html`<th scope="col">${h}</th>`);
   const body = rows.map((cells) =>
-    `<tr>${cells.map((c, i) => (i === 0
-      ? `<th scope="row">${esc(c)}</th>`
-      : `<td>${esc(c)}</td>`)).join('')}</tr>`).join('');
-  return `
+    html`<tr>${cells.map((c, i) => (i === 0
+      ? html`<th scope="row">${c}</th>`
+      : html`<td>${c}</td>`))}</tr>`);
+  return html`
     <table class="sr-only">
-      <caption>${esc(caption)}</caption>
+      <caption>${caption}</caption>
       <thead><tr>${head}</tr></thead>
       <tbody>${body}</tbody>
     </table>`;
@@ -155,10 +154,10 @@ export function wireTablistKeys(root: HTMLElement | null) {
 
 /** Drei feste Punkte, von links bis `level` gefuellt (0 = keiner). */
 export function symptomIntensityDotsHTML(level: number) {
-  if (!level) return '';
-  const dots = [1, 2, 3].map((n) => `<span class="health-choice__dot${n <= level ? ' health-choice__dot--filled' : ''}"></span>`).join('');
+  if (!level) return nothing;
+  const dots = [1, 2, 3].map((n) => html`<span class="health-choice__dot${n <= level ? ' health-choice__dot--filled' : ''}"></span>`);
   const labelKey = symptomIntensityLabelKey(level);
-  return `<span class="health-choice__dots" role="img" aria-label="${esc(labelKey ? t(labelKey) : '')}">${dots}</span>`;
+  return html`<span class="health-choice__dots" role="img" aria-label="${labelKey ? t(labelKey) : ''}">${dots}</span>`;
 }
 
 /**

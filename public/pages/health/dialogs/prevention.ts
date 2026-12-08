@@ -4,11 +4,15 @@
  */
 
 import { api } from '/api.js';
+import { html, nothing } from 'lit-html';
+import { live } from 'lit-html/directives/live.js';
 import { t } from '/i18n.js';
-import { esc, REQUIRED_MARK } from '/utils/html.js';
+import { REQUIRED_MARK } from '/utils/html.js';
+import { draw, foreign } from '/utils/lit-draw.ts';
+import { advancedSectionTemplate } from '../ui-parts.ts';
 import { scheduleUndoableDelete } from '/utils/ux.js';
 import { todayKey } from '/shared/date.js';
-import { openModal, reportFieldErrors, constraintErrors, advancedSection, refocusAfterRender, dialogInitialFocus, type DialogHandle } from '/components/modal.js';
+import { openModal, reportFieldErrors, constraintErrors, refocusAfterRender, dialogInitialFocus, type DialogHandle } from '/components/modal.js';
 import { errorSentence, isGone } from '/utils/friendly-error.js';
 import { intervalMonthsToInput, intervalInputToMonths } from '/utils/health-prevention.js';
 import { reloadAfterSave } from '/utils/reload-after-save.js';
@@ -69,8 +73,7 @@ async function keepDialogForMissingType(err: unknown, select: HTMLSelectElement 
     prevention.types = prevention.types.filter((type) => type.id !== chosen);
   }
   await healthHooks.reloadPrevention!();
-  select.replaceChildren();
-  select.insertAdjacentHTML('beforeend', preventionTypeSelectMarkup(null));
+  draw(select, preventionTypeSelectMarkup(null));
   select.value = '';
   syncName?.();
   select.focus();
@@ -79,9 +82,9 @@ async function keepDialogForMissingType(err: unknown, select: HTMLSelectElement 
 
 function preventionTypeSelectMarkup(current: number | null) {
   const options = prevention.types.map((type) =>
-    `<option value="${esc(type.id)}"${type.id === current ? ' selected' : ''}>${esc(type.name)}</option>`).join('');
-  return `
-    <option value="">${esc(t('health.prevention.field.noType'))}</option>
+    html`<option value="${type.id}" ?selected=${type.id === current}>${type.name}</option>`);
+  return html`
+    <option value="">${t('health.prevention.field.noType')}</option>
     ${options}`;
 }
 
@@ -92,7 +95,7 @@ function preventionIntervalUnitOptions(selectedUnit: string) {
   return [
     ['months', t('rrule.unitMonths')],
     ['years', t('rrule.unitYears')],
-  ].map(([value, label]) => `<option value="${value}" ${selectedUnit === value ? 'selected' : ''}>${esc(label)}</option>`).join('');
+  ].map(([value, label]) => html`<option value="${value}" ?selected=${selectedUnit === value}>${label}</option>`);
 }
 
 export function openPreventionModal(row: PreventionRecordRow | null) {
@@ -101,25 +104,26 @@ export function openPreventionModal(row: PreventionRecordRow | null) {
   const val = (v: unknown) => (v == null ? '' : String(v));
   const advancedOpen = (isEdit && (row!.interval_months != null || row!.next_due_on || row!.reminder_offset_days != null)) as boolean;
   const interval = intervalMonthsToInput(row?.interval_months ?? null);
+  const visibility = row?.visibility || defaultVisibility('prevention');
 
-  const advancedFieldsHtml = `
+  const advancedFields = html`
     <div class="modal-grid modal-grid--2">
       <div class="form-field">
-        <label class="form-label" for="prevention-interval">${esc(t('health.prevention.field.intervalMonths'))}</label>
+        <label class="form-label" for="prevention-interval">${t('health.prevention.field.intervalMonths')}</label>
         <div class="health-prevention-interval-row">
-          <input class="form-input health-prevention-interval-row__value" id="prevention-interval" type="number" inputmode="numeric" min="1" step="1" value="${esc(val(interval.value))}">
-          <select class="form-input health-prevention-interval-row__unit" id="prevention-interval-unit" aria-label="${esc(t('common.unit'))}">${preventionIntervalUnitOptions(interval.unit)}</select>
+          <input class="form-input health-prevention-interval-row__value" id="prevention-interval" type="number" inputmode="numeric" min="1" step="1" .value=${live(val(interval.value))}>
+          <select class="form-input health-prevention-interval-row__unit" id="prevention-interval-unit" aria-label="${t('common.unit')}">${preventionIntervalUnitOptions(interval.unit)}</select>
         </div>
       </div>
       <div class="form-field">
-        <label class="form-label" for="prevention-next-due">${esc(t('health.prevention.field.nextDueOn'))}</label>
-        <yuvomi-datepicker id="prevention-next-due" type="date" value="${esc(val(row?.next_due_on))}"></yuvomi-datepicker>
+        <label class="form-label" for="prevention-next-due">${t('health.prevention.field.nextDueOn')}</label>
+        <yuvomi-datepicker id="prevention-next-due" type="date" value="${val(row?.next_due_on)}"></yuvomi-datepicker>
       </div>
     </div>
     <div class="form-field">
-      <label class="form-label" for="prevention-offset">${esc(t('health.prevention.field.reminderOffsetDays'))}</label>
+      <label class="form-label" for="prevention-offset">${t('health.prevention.field.reminderOffsetDays')}</label>
       <input class="form-input" id="prevention-offset" type="number" inputmode="numeric" min="0" max="365" step="1"
-             value="${esc(val(row?.reminder_offset_days))}" placeholder="30">
+             .value=${live(val(row?.reminder_offset_days))} placeholder="30">
     </div>`;
 
   const dialog = openModal({
@@ -128,62 +132,64 @@ export function openPreventionModal(row: PreventionRecordRow | null) {
     // Anlegen: erstes Pflichtfeld; Bearbeiten: am Finger der Titel (R24 D4, G5 P2-4).
     initialFocus: dialogInitialFocus(isEdit),
     size: 'md',
-    content: `
+    mount(body) {
+      draw(body, html`
       <form id="prevention-form" class="form-stack" novalidate>
         <div class="modal-grid modal-grid--2">
           <div class="form-field">
-            <label class="form-label" for="prevention-type">${esc(t('health.prevention.field.type'))}</label>
+            <label class="form-label" for="prevention-type">${t('health.prevention.field.type')}</label>
             <select class="form-input" id="prevention-type">${preventionTypeSelectMarkup(row?.type_id ?? null)}</select>
           </div>
           ${/* OHNE ART IST DER NAME PFLICHT - UND SAGT ES (R24, Critique G5 P2-4):
                das Feld trug keinen Stern, war aber das einzige, das den Eintrag
-               benennt. `required` folgt der Sichtbarkeit (syncName, gleich beim Oeffnen). */ ''}
-          <div class="form-field" id="prevention-name-field" ${row?.type_id ? 'hidden' : ''}>
-            <label class="form-label" for="prevention-name">${esc(t('health.prevention.field.name'))}${REQUIRED_MARK}</label>
-            <input class="form-input" id="prevention-name" type="text" maxlength="200" required value="${esc(val(row?.name))}">
+               benennt. `required` folgt der Sichtbarkeit (syncName, gleich beim Oeffnen). */ nothing}
+          <div class="form-field" id="prevention-name-field" ?hidden=${Boolean(row?.type_id)}>
+            <label class="form-label" for="prevention-name">${t('health.prevention.field.name')}${foreign(REQUIRED_MARK)}</label>
+            <input class="form-input" id="prevention-name" type="text" maxlength="200" required .value=${live(val(row?.name))}>
           </div>
         </div>
         <div class="modal-grid modal-grid--2">
           <div class="form-field">
-            <label class="form-label" for="prevention-given-on">${esc(t('health.prevention.field.givenOn'))}</label>
-            <yuvomi-datepicker id="prevention-given-on" type="date" value="${esc(row?.given_on || todayKey())}"></yuvomi-datepicker>
+            <label class="form-label" for="prevention-given-on">${t('health.prevention.field.givenOn')}</label>
+            <yuvomi-datepicker id="prevention-given-on" type="date" value="${row?.given_on || todayKey()}"></yuvomi-datepicker>
           </div>
           <div class="form-field">
-            <label class="form-label" for="prevention-dose">${esc(t('health.prevention.field.doseNumber'))}</label>
-            <input class="form-input" id="prevention-dose" type="number" inputmode="numeric" min="1" step="1" value="${esc(val(row?.dose_number))}">
+            <label class="form-label" for="prevention-dose">${t('health.prevention.field.doseNumber')}</label>
+            <input class="form-input" id="prevention-dose" type="number" inputmode="numeric" min="1" step="1" .value=${live(val(row?.dose_number))}>
           </div>
         </div>
         <div class="modal-grid modal-grid--2">
           <div class="form-field">
-            <label class="form-label" for="prevention-provider">${esc(t('health.prevention.field.provider'))}</label>
-            <input class="form-input" id="prevention-provider" type="text" maxlength="100" value="${esc(val(row?.provider))}">
+            <label class="form-label" for="prevention-provider">${t('health.prevention.field.provider')}</label>
+            <input class="form-input" id="prevention-provider" type="text" maxlength="100" .value=${live(val(row?.provider))}>
           </div>
           <div class="form-field">
-            <label class="form-label" for="prevention-batch">${esc(t('health.prevention.field.batch'))}</label>
-            <input class="form-input" id="prevention-batch" type="text" maxlength="100" value="${esc(val(row?.batch))}">
+            <label class="form-label" for="prevention-batch">${t('health.prevention.field.batch')}</label>
+            <input class="form-input" id="prevention-batch" type="text" maxlength="100" .value=${live(val(row?.batch))}>
           </div>
         </div>
         <div class="form-field">
-          <label class="form-label" for="prevention-note">${esc(t('health.prevention.field.note'))}</label>
-          <textarea class="form-input" id="prevention-note" rows="2" maxlength="5000">${esc(val(row?.note))}</textarea>
+          <label class="form-label" for="prevention-note">${t('health.prevention.field.note')}</label>
+          <textarea class="form-input" id="prevention-note" rows="2" maxlength="5000" .value=${live(val(row?.note))}></textarea>
         </div>
         <div class="form-field">
-          <label class="form-label" for="prevention-visibility">${esc(t('health.prevention.field.visibility'))}</label>
+          <label class="form-label" for="prevention-visibility">${t('health.prevention.field.visibility')}</label>
           <select class="form-input" id="prevention-visibility">
-            <option value="private" ${(row?.visibility || defaultVisibility('prevention')) === 'family' ? '' : 'selected'}>${esc(t('health.prevention.visibility.private'))}</option>
-            <option value="family" ${(row?.visibility || defaultVisibility('prevention')) === 'family' ? 'selected' : ''}>${esc(t('health.prevention.visibility.family'))}</option>
+            <option value="private" ?selected=${visibility !== 'family'}>${t('health.prevention.visibility.private')}</option>
+            <option value="family" ?selected=${visibility === 'family'}>${t('health.prevention.visibility.family')}</option>
           </select>
         </div>
-        ${advancedSection(advancedFieldsHtml, {
+        ${advancedSectionTemplate(advancedFields, {
           open: advancedOpen,
           hint: [t('health.prevention.field.intervalMonths'), t('health.prevention.field.nextDueOn'), t('health.prevention.field.reminderOffsetDays')].join(', '),
         })}
         <div class="modal-panel__footer modal-panel__footer--plain">
-          ${isEdit ? `<button type="button" class="btn btn--danger-outline" data-action="prevention-delete"><i data-lucide="trash-2" class="icon-md" aria-hidden="true"></i>${esc(t('common.delete'))}</button>` : ''}
-          <button type="button" class="btn btn--secondary" data-action="cancel">${esc(t('common.cancel'))}</button>
-          <button type="submit" class="btn btn--primary">${esc(isEdit ? t('common.save') : t('common.add'))}</button>
+          ${isEdit ? html`<button type="button" class="btn btn--danger-outline" data-action="prevention-delete"><i data-lucide="trash-2" class="icon-md" aria-hidden="true"></i>${t('common.delete')}</button>` : nothing}
+          <button type="button" class="btn btn--secondary" data-action="cancel">${t('common.cancel')}</button>
+          <button type="submit" class="btn btn--primary">${isEdit ? t('common.save') : t('common.add')}</button>
         </div>
-      </form>`,
+      </form>`);
+    },
     onSave(panel: HTMLElement) {
       const typeSelect = panel.querySelector<HTMLSelectElement>('#prevention-type')!;
       const nameField = panel.querySelector<HTMLElement>('#prevention-name-field')!;

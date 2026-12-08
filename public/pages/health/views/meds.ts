@@ -38,7 +38,7 @@ export function maybeMountMeds(activeRoute: string) {
 }
 
 async function mountMeds() {
-  draw(meds.root!, html`${foreign(areaLoadingMarkup('meds', 'list'))}`);
+  draw(meds.root!, areaLoadingMarkup('meds', 'list'));
 
   try {
     await loadHealthMembers(meds, healthState.healthUser);
@@ -141,8 +141,8 @@ export function renderMedsShell() {
     draw(meds.root, html`
       ${foreign(personSwitcherMarkup(meds.members, meds.personId, meds.meId,
         { menuId: 'health-person-menu-meds', label: t('health.meds.personsLabel') }))}
-      ${foreign(readOnlyBannerMarkup(meds.members, meds.personId, canEditFor(meds.personId, meds.meId), meds.meId))}
-      ${foreign(areaEmptyHtml('/health/meds', { action: canAdd ? { id: 'meds-add-first', label: t('health.meds.add') } : null }))}`);
+      ${readOnlyBannerMarkup(meds.members, meds.personId, canEditFor(meds.personId, meds.meId), meds.meId)}
+      ${areaEmptyHtml('/health/meds', { action: canAdd ? { id: 'meds-add-first', label: t('health.meds.add') } : null })}`);
     if (window.lucide) window.lucide.createIcons({ el: meds.root });
     wireMeds();
     meds.root.querySelector('[data-action="meds-add-first"]')?.addEventListener('click', () => openMedModal(null));
@@ -153,7 +153,7 @@ export function renderMedsShell() {
   draw(meds.root, html`
     ${foreign(personSwitcherMarkup(meds.members, meds.personId, meds.meId,
       { menuId: 'health-person-menu-meds', label: t('health.meds.personsLabel') }))}
-    ${foreign(readOnlyBannerMarkup(meds.members, meds.personId, canEditFor(meds.personId, meds.meId), meds.meId))}
+    ${readOnlyBannerMarkup(meds.members, meds.personId, canEditFor(meds.personId, meds.meId), meds.meId)}
     <div class="health-meds__toolbar">
       <h3 class="health-meds__section-title u-section-title">${t('health.meds.dueToday.title')}</h3>
     </div>

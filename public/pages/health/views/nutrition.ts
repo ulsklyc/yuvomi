@@ -43,7 +43,7 @@ export function maybeMountNutrition(activeRoute: string) {
 }
 
 async function mountNutrition() {
-  draw(nutrition.root!, html`${foreign(areaLoadingMarkup('nutrition', 'chart'))}`);
+  draw(nutrition.root!, areaLoadingMarkup('nutrition', 'chart'));
 
   try {
     await loadHealthMembers(nutrition, healthState.healthUser);
@@ -110,7 +110,7 @@ export function renderNutritionShell() {
   draw(nutrition.root, html`
     ${foreign(personSwitcherMarkup(nutrition.members, nutrition.personId, nutrition.meId,
       { menuId: 'health-person-menu-nutrition', label: t('health.nutrition.personsLabel') }))}
-    ${foreign(readOnlyBannerMarkup(nutrition.members, nutrition.personId, own, nutrition.meId))}
+    ${readOnlyBannerMarkup(nutrition.members, nutrition.personId, own, nutrition.meId)}
     ${/* EIN LEERZUSTAND JE BEREICH (R22 D12; R24 Critique G5 P3-6): ohne einen
          Eintrag und ohne Ziel standen „Noch kein Tagesziel gesetzt." + „Ziel
          setzen" UND darunter der Leerzustand - zwei Leerzustaende uebereinander.
@@ -121,9 +121,9 @@ export function renderNutritionShell() {
       ? html`<h3 class="health-nutrition__entries-title u-section-title">${t('health.nutrition.entriesTitle')}</h3>
       <ul class="health-nutrition-row-list">${entries.map((row) => nutritionRowMarkup(row as NutritionEntryFields, own))}</ul>`
       // DER LEERZUSTAND DER BEREICHE (R22, D12) mit der Anlege-Aktion.
-      : foreign(areaEmptyHtml('/health/nutrition', {
+      : areaEmptyHtml('/health/nutrition', {
         action: own && !readOnly() ? { id: 'nutrition-add-first', label: t('health.nutrition.add') } : null,
-      }))}
+      })}
   `);
   if (window.lucide) window.lucide.createIcons({ el: nutrition.root });
   wireNutrition();

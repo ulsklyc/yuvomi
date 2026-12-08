@@ -355,14 +355,10 @@ test('R24 G5 P2-7: Telefon-Uebersicht - Bei Bedarf neben Heute faellig, die Vita
 });
 
 test('R24 G5 P2-4/P3-6: Pflichtfeld zuerst, Seltenes gefaltet und benannt, ein Leerzustand', async () => {
-  const abschnitte = /** @type {({ hint?: string } | undefined)[]} */ ([]);
-  const vorher = /** @type {TestGlobals} */ (globalThis).__advancedSection;
-  /** @type {TestGlobals} */ (globalThis).__advancedSection = (inner, options) => { abschnitte.push(options); return `<details class="form-advanced">${inner}</details>`; };
-  try {
+  {
     // Vorsorge: der Name traegt den Stern und ist Pflicht, solange keine Art gewaehlt ist.
     const arten = { '/health/prevention/types': { data: [{ id: 3, name: 'Zahnarzt', interval_months: 6 }] } };
     await withHealth({ route: '/health/prevention', width: 1280, answers: arten }, async ({ opened }) => {
-      abschnitte.length = 0;
       health.openPreventionModal(null);
       await zug();
       const { panel } = formular(opened);
@@ -376,7 +372,8 @@ test('R24 G5 P2-4/P3-6: Pflichtfeld zuerst, Seltenes gefaltet und benannt, ein L
       art.value = '';
       art.dispatchEvent({ type: 'change', bubbles: true });
       assert.equal(name.required, true, 'und wieder, wenn die Art geht');
-      assert.ok(abschnitte.at(-1)?.hint, 'Weitere Angaben nennt, was dahinter liegt');
+      // Seit 2c die Vorlage advancedSectionTemplate: der Hinweis steht im gezeichneten Aufklapper.
+      assert.match(panel.querySelector('.form-advanced__hint')?.textContent ?? '', /health\.prevention\.field\.intervalMonths/, 'Weitere Angaben nennt, was dahinter liegt');
     });
     await withHealth({ route: '/health/meds', width: 1280, answers: DIALOG_ANTWORTEN }, async ({ opened }) => {
       let panel;
@@ -412,8 +409,6 @@ test('R24 G5 P2-4/P3-6: Pflichtfeld zuerst, Seltenes gefaltet und benannt, ein L
         assert.equal(/** @type {ModalOpts} */ (opened.at(-1)).initialFocus, 'edit', `${bereich}: Bearbeiten am Finger der Titel`);
       }
     });
-  } finally {
-    if (vorher === undefined) delete /** @type {TestGlobals} */ (globalThis).__advancedSection; else /** @type {TestGlobals} */ (globalThis).__advancedSection = vorher;
   }
   // Naehrwerte ohne Eintrag und ohne Ziel: nur der Leerzustand des Bereichs.
   for (const [fall, ziel, abschnitt] of [['ohne Ziel', null, 0], ['mit Ziel', { energy_kcal: 2000 }, 1]]) {
@@ -692,4 +687,66 @@ test('2c-5: der Befunddialog traegt den Bestand; Bearbeiten markiert die Zeile, 
     wert.dispatchEvent({ type: 'input' });
     assert.ok(panel.querySelector('#res-flag-preview .health-lab-flag--high'), 'die Vorschau zeigt die abgeleitete Markierung');
   });
+});
+
+// 2c-6: die Formularzeilen der Gesundheitsdialoge sind Vorlagen
+// (pages/health/form-rows.ts), Zwillinge von utils/form-row.js, das andere
+// Seiten weiter als String nutzen. Diese Probe haelt beide gleich - jede
+// Variante gegen das echte Original. Die Attributreihenfolge zaehlt nicht
+// (lit-html setzt gebundene Attribute nach den festen; der Browser und der
+// Golden Master lesen sie ungeordnet), Leerraum zwischen Elementen auch nicht.
+test('2c-6: formRowsTemplate/formRowTemplate/formCompositeTemplate zeichnen dasselbe wie utils/form-row.js', async () => {
+  const { formRowsHtml, formRowHtml, formCompositeHtml } = await import('../public/utils/form-row.js');
+  const { formRowsTemplate, formRowTemplate, formCompositeTemplate } = await import('../public/pages/health/form-rows.ts');
+  const { foreign } = await import('../public/utils/lit-draw.ts');
+  const { REQUIRED_MARK } = await import('../public/utils/html.js');
+  const { markupOf } = await import('./lit-markup.js');
+  /** @param {any} node @returns {string} */
+  const kanon = (node) => {
+    if (node.nodeType === 3) return String(node.textContent).replace(/\s+/g, ' ').trim();
+    if (node.nodeType !== 1) return '';
+    // Ein leerer Feldwert ist derselbe, ob als Attribut `value=""` (Original) oder gar nicht gesetzt (Vorlage: `.value` mit live()).
+    const attrs = [...node.attrs].filter(([k, v]) => !(k === 'value' && v === '')).sort(([a], [b]) => a.localeCompare(b)).map(([k, v]) => ` ${k}="${v}"`).join('');
+    return `<${node.tag}${attrs}>${[...node.childNodes].map(kanon).join('')}</${node.tag}>`;
+  };
+  const norm = (/** @type {string} */ markup) => kanon(parseHtml(`<div>${markup}</div>`).children[0]);
+  const steuer = '<input class="form-input" id="x-feld">';
+  /** @type {Array<[string, Record<string, unknown>]>} */
+  const zeilen = [
+    ['Etikett mit for, Stern, Feld, verborgen', { label: 'Art & <Name>', labelFor: 'x-feld', field: true, attrs: { id: 'x-row', hidden: true } }],
+    ['Etikett mit id, gestapelt', { label: 'Stimmung', labelId: 'x-label', stacked: true, field: true }],
+    ['Beschreibung mit id, breit', { label: 'Zeitpunkt', labelFor: 'x-feld', wide: true, description: 'Hinweis "zur" Zeile', descriptionId: 'x-hint' }],
+    ['schlicht', { label: 'Sichtbarkeit' }],
+  ];
+  for (const [fall, o] of zeilen) {
+    const mitStern = fall.includes('Stern');
+    const original = norm(formRowHtml(/** @type {any} */ ({ ...o, labelExtra: mitStern ? REQUIRED_MARK : '', control: steuer })));
+    assert.match(original, /form-row/, `${fall}: das Original ist gezeichnet`);
+    const zwilling = norm(markupOf(formRowTemplate(/** @type {any} */ ({ ...o, ...(mitStern ? { labelExtra: foreign(REQUIRED_MARK) } : {}), control: foreign(steuer) }))));
+    assert.equal(zwilling, original, fall);
+  }
+  /** @type {Array<[string, Record<string, unknown>]>} */
+  const paare = [
+    ['Paar mit Trenner und Einheit', { labelledBy: 'x-label', unit: 'mmHg', parts: [
+      { id: 'x-sys', label: 'oben', value: 128, attrs: { type: 'number', inputmode: 'numeric', step: '1', min: '0', required: true } },
+      { separator: '/' },
+      { id: 'x-dia', label: 'unten', value: null, attrs: { type: 'number', inputmode: 'numeric', step: '1', min: '0', required: true } },
+    ] }],
+    ['Suffix als Etikett', { parts: [
+      { id: 'x-h', label: 'Stunden', suffix: 'Std.', suffixIsLabel: true, value: 7, attrs: { type: 'number', min: '0', max: '24' } },
+      { id: 'x-m', label: 'Minuten', suffix: 'Min.', suffixIsLabel: true, value: 0, attrs: { type: 'number', min: '0', max: '59' } },
+    ] }],
+    ['Suffix beschreibt, Platzhalter, Naehrstoff, describedby', { unit: 'Tage', parts: [
+      { id: 'x-n', suffix: 'g', placeholder: 28, value: '', attrs: { type: 'number', inputmode: 'decimal', step: 'any', 'data-nutrient': 'fat_g', 'aria-describedby': 'x-auto' } },
+    ] }],
+    ['ohne Typ', { parts: [{ id: 'x-t', value: 'Text & "Zeichen"' }] }],
+  ];
+  for (const [fall, o] of paare) {
+    const original = norm(formCompositeHtml(/** @type {any} */ (o)));
+    assert.match(original, /form-composite/, `${fall}: das Original ist gezeichnet`);
+    assert.equal(norm(markupOf(formCompositeTemplate(/** @type {any} */ (o)))), original, fall);
+  }
+  const zeile = { label: 'A', labelFor: 'x-feld', control: steuer };
+  assert.equal(norm(markupOf(formRowsTemplate([formRowTemplate({ ...zeile, control: foreign(steuer) })], { className: 'x-traeger' }))),
+    norm(formRowsHtml([formRowHtml(zeile)], { className: 'x-traeger' })), 'der Traeger');
 });

@@ -6,7 +6,7 @@
  * Ausführen: node --loader ./test/test-browser-loader.mjs --test test/test-health-activity.js
  */
 import assert from 'node:assert/strict';
-import { markupOf } from './lit-markup.js';
+import { markupOf, mountedMarkup } from './lit-markup.js';
 import test from 'node:test';
 import { parseHtml, select } from './fake-dom.js';
 
@@ -357,11 +357,13 @@ test('Aktivitaet: Intensitaet ist eine uebersetzte Auswahl, kein Freitext (Criti
   const { readFileSync } = await import('node:fs');
   /** Das Intensitaetsfeld des Dialogs, wie openActivityModal() es zeichnet. */
   const feld = /** @param {Parameters<typeof health.openActivityModal>[0]} row */ async (row) => {
-    let opts = /** @type {{ content: string } | null} */ (null);
-    /** @type {{ __openModal?: (o: { content: string }) => void }} */ (globalThis).__openModal = (o) => { opts = o; };
-    try { await health.openActivityModal(row); } finally { delete /** @type {{ __openModal?: (o: { content: string }) => void }} */ (globalThis).__openModal; }
+    /** @typedef {{ content?: string, mount?: (body: any, lifecycle: { signal: AbortSignal }) => unknown }} AktivitaetsDialog */
+    let opts = /** @type {AktivitaetsDialog | null} */ (null);
+    /** @type {{ __openModal?: (o: AktivitaetsDialog) => void }} */ (globalThis).__openModal = (o) => { opts = o; };
+    try { await health.openActivityModal(row); } finally { delete /** @type {{ __openModal?: (o: AktivitaetsDialog) => void }} */ (globalThis).__openModal; }
     assert.ok(opts, 'der Dialog wurde geoeffnet');
-    const baum = parseHtml(opts.content);
+    // 2c: der Dialog zeichnet per mount() (lit-html).
+    const baum = parseHtml(mountedMarkup(opts));
     assert.deepEqual(select(baum, 'input#activity-intensity'), [], 'kein Freitextfeld');
     const auswahl = select(baum, 'select#activity-intensity');
     assert.equal(auswahl.length, 1, 'eine Auswahl');

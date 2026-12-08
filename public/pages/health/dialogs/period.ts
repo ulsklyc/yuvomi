@@ -4,8 +4,10 @@
  */
 
 import { api } from '/api.js';
+import { html, nothing } from 'lit-html';
+import { live } from 'lit-html/directives/live.js';
 import { t } from '/i18n.js';
-import { esc } from '/utils/html.js';
+import { draw } from '/utils/lit-draw.ts';
 import { todayKey } from '/shared/date.js';
 import { openModal, reportFieldErrors, constraintErrors, refocusAfterRender, dialogInitialFocus, type DialogHandle } from '/components/modal.js';
 import { reloadAfterSave } from '/utils/reload-after-save.js';
@@ -56,36 +58,38 @@ export function openPeriodModal(period: CyclePeriodRow | null) {
     // Anlegen: erstes Pflichtfeld; Bearbeiten: am Finger der Titel (R24 D4, G5 P2-4).
     initialFocus: dialogInitialFocus(isEdit),
     size: 'sm',
-    content: `
+    mount(body) {
+      draw(body, html`
       <form id="cycle-period-form" class="form-stack" novalidate>
         <div class="modal-grid modal-grid--2">
           <div class="form-field">
-            <label class="form-label" for="cycle-start">${esc(t('health.cycle.field.startDate'))}</label>
-            <yuvomi-datepicker id="cycle-start" type="date" value="${esc(startVal)}"></yuvomi-datepicker>
+            <label class="form-label" for="cycle-start">${t('health.cycle.field.startDate')}</label>
+            <yuvomi-datepicker id="cycle-start" type="date" value="${startVal}"></yuvomi-datepicker>
           </div>
           <div class="form-field">
-            <label class="form-label" for="cycle-end">${esc(t('health.cycle.field.endDate'))}</label>
-            <yuvomi-datepicker id="cycle-end" type="date" value="${esc(endVal)}"></yuvomi-datepicker>
+            <label class="form-label" for="cycle-end">${t('health.cycle.field.endDate')}</label>
+            <yuvomi-datepicker id="cycle-end" type="date" value="${endVal}"></yuvomi-datepicker>
           </div>
         </div>
         <p class="cycle-hint cycle-hint--warning" data-role="period-warning" hidden></p>
         <div class="form-field">
-          <label class="form-label" for="cycle-visibility">${esc(t('health.cycle.field.visibility'))}</label>
+          <label class="form-label" for="cycle-visibility">${t('health.cycle.field.visibility')}</label>
           <select class="form-input" id="cycle-visibility">
-            <option value="private" ${cycleVisibilityFor(period) === 'family' ? '' : 'selected'}>${esc(t('health.cycle.visibility.private'))}</option>
-            <option value="family" ${cycleVisibilityFor(period) === 'family' ? 'selected' : ''}>${esc(t('health.cycle.visibility.family'))}</option>
+            <option value="private" ?selected=${cycleVisibilityFor(period) !== 'family'}>${t('health.cycle.visibility.private')}</option>
+            <option value="family" ?selected=${cycleVisibilityFor(period) === 'family'}>${t('health.cycle.visibility.family')}</option>
           </select>
         </div>
         <div class="form-field">
-          <label class="form-label" for="cycle-note">${esc(t('health.cycle.field.note'))}</label>
-          <textarea class="form-input" id="cycle-note" rows="2" maxlength="2000">${esc(period?.note || '')}</textarea>
+          <label class="form-label" for="cycle-note">${t('health.cycle.field.note')}</label>
+          <textarea class="form-input" id="cycle-note" rows="2" maxlength="2000" .value=${live(period?.note || '')}></textarea>
         </div>
         <div class="modal-panel__footer modal-panel__footer--plain">
-          ${isEdit ? `<button type="button" class="btn btn--danger-outline" data-action="cycle-delete-period"><i data-lucide="trash-2" class="icon-md" aria-hidden="true"></i>${esc(t('common.delete'))}</button>` : ''}
-          <button type="button" class="btn btn--secondary" data-action="cancel">${esc(t('common.cancel'))}</button>
-          <button type="submit" class="btn btn--primary">${esc(isEdit ? t('common.save') : t('common.add'))}</button>
+          ${isEdit ? html`<button type="button" class="btn btn--danger-outline" data-action="cycle-delete-period"><i data-lucide="trash-2" class="icon-md" aria-hidden="true"></i>${t('common.delete')}</button>` : nothing}
+          <button type="button" class="btn btn--secondary" data-action="cancel">${t('common.cancel')}</button>
+          <button type="submit" class="btn btn--primary">${isEdit ? t('common.save') : t('common.add')}</button>
         </div>
-      </form>`,
+      </form>`);
+    },
     onSave(panel) {
       // A-3: nicht blockierende Warnung bei Zukunftsdatum/Ueberschneidung -
       // aktualisiert bei jeder Datumsaenderung, Speichern bleibt moeglich.

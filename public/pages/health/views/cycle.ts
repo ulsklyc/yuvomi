@@ -173,7 +173,7 @@ export function renderCycleShell() {
   const persons = html`
     ${foreign(personSwitcherMarkup(cycle.members, cycle.personId, cycle.meId,
       { menuId: 'health-person-menu-cycle', label: t('health.cycle.personsLabel') }))}
-    ${foreign(readOnlyBannerMarkup(cycle.members, cycle.personId, own, cycle.meId))}`;
+    ${readOnlyBannerMarkup(cycle.members, cycle.personId, own, cycle.meId)}`;
 
   // Schwangerschafts-Modus: Vorhersagen sind pausiert — statt Ring/Prognose wird
   // der Schwangerschafts-Status gezeigt. Logging, Kalender (ohne Projektion) und

@@ -4372,7 +4372,9 @@ test('R19: umgestellte Blaetter sprechen den Zeilen-Dialekt', async () => {
   };
   for (const name of ['openActivityModal', 'openNutritionModal', 'nutrientFieldsMarkup']) {
     const body = fnBody(health, name);
-    assert.match(body, /formRowsHtml\(/, `Gesundheit ${name}: Zeilen im Dialog-Traeger`);
+    // Seit 2c-6 zeichnen die Gesundheitsdialoge mit dem Zwilling formRowsTemplate
+    // (health/form-rows.ts, Paritaetstest in test-health-nav-areas.js).
+    assert.match(body, /formRows(?:Html|Template)\(/, `Gesundheit ${name}: Zeilen im Dialog-Traeger`);
     assert.doesNotMatch(body, /modal-grid/, `Gesundheit ${name}: kein Raster gestapelter Felder`);
     // Nur die freie Notiz bleibt ein Feld unter ihrem Etikett.
     assert.ok((body.match(/class="form-field"/g) ?? []).length <= 1, `Gesundheit ${name}: hoechstens die Notiz als Feld`);

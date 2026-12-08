@@ -59,7 +59,7 @@ export function renderCards() {
   vitals.root!.classList.toggle('health-vitals--empty', !measured.length);
   const cards = measured.length
     ? all.filter((entry) => entry.series.latest).map(({ metric, series }) => cardMarkup(metric, series, { phone }))
-    : foreign(vitalsEmptyRowMarkup());
+    : vitalsEmptyRowMarkup();
   draw(host, html`${cards}`);
   host.querySelector('[data-action="vitals-add-first"]')?.addEventListener('click', () => openVitalModal());
   if (window.lucide) window.lucide.createIcons({ el: host });

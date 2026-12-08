@@ -37,7 +37,7 @@ export function maybeMountLabs(activeRoute: string) {
 }
 
 async function mountLabs() {
-  draw(labs.root!, html`${foreign(areaLoadingMarkup('labs', 'list'))}`);
+  draw(labs.root!, areaLoadingMarkup('labs', 'list'));
 
   try {
     await loadHealthMembers(labs, healthState.healthUser);
@@ -107,8 +107,8 @@ export function renderLabsShell() {
     draw(labs.root, html`
       ${foreign(personSwitcherMarkup(labs.members, labs.personId, labs.meId,
         { menuId: 'health-person-menu-labs', label: t('health.labs.personsLabel') }))}
-      ${foreign(readOnlyBannerMarkup(labs.members, labs.personId, canEditFor(labs.personId, labs.meId), labs.meId))}
-      ${foreign(areaEmptyHtml('/health/labs', { action: canAdd ? { id: 'labs-add-first', label: t('health.labs.add') } : null }))}`);
+      ${readOnlyBannerMarkup(labs.members, labs.personId, canEditFor(labs.personId, labs.meId), labs.meId)}
+      ${areaEmptyHtml('/health/labs', { action: canAdd ? { id: 'labs-add-first', label: t('health.labs.add') } : null })}`);
     if (window.lucide) window.lucide.createIcons({ el: labs.root });
     wireLabs();
     labs.root.querySelector('[data-action="labs-add-first"]')?.addEventListener('click', () => openLabModal(null));
@@ -119,7 +119,7 @@ export function renderLabsShell() {
   draw(labs.root, html`
     ${foreign(personSwitcherMarkup(labs.members, labs.personId, labs.meId,
       { menuId: 'health-person-menu-labs', label: t('health.labs.personsLabel') }))}
-    ${foreign(readOnlyBannerMarkup(labs.members, labs.personId, canEditFor(labs.personId, labs.meId), labs.meId))}
+    ${readOnlyBannerMarkup(labs.members, labs.personId, canEditFor(labs.personId, labs.meId), labs.meId)}
     <div class="health-labs__toolbar">
       <h3 class="health-labs__section-title u-section-title">${t('health.labs.reportsTitle')}</h3>
     </div>
@@ -365,11 +365,11 @@ export function labTrendChart(points: ReturnType<typeof analyteTrend>, analyteNa
     refText(p.refLow, p.refHigh),
     p.flag ? t(LAB_FLAG_LABEL_KEYS[p.flag]) : '-',
   ]);
-  const table = foreign(chartTableMarkup(
+  const table = chartTableMarkup(
     ariaLabel,
     [t('health.labs.field.reportDate'), t('health.labs.col.value'), t('health.labs.col.reference'), t('health.labs.col.flag')],
     tableRows,
-  ));
+  );
 
   const grid = foreignSvg(chartGridFor(min, max, undefined, undefined, steps));
   const xLabels = foreignSvg(timed

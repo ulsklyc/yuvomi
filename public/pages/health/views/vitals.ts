@@ -74,7 +74,7 @@ export function adoptSessionPerson(view: AreaState) {
 }
 
 async function mountVitals() {
-  draw(vitals.root!, html`${foreign(areaLoadingMarkup('vitals', 'chart'))}`);
+  draw(vitals.root!, areaLoadingMarkup('vitals', 'chart'));
 
   try {
     await loadHealthMembers(vitals, healthState.healthUser);
@@ -119,7 +119,7 @@ export function renderVitalsShell() {
   draw(vitals.root, html`
     ${foreign(personSwitcherMarkup(vitals.members, vitals.personId, vitals.meId,
       { menuId: 'health-person-menu-vitals', label: t('health.vitals.personsLabel') }))}
-    ${foreign(readOnlyBannerMarkup(vitals.members, vitals.personId, canEditFor(vitals.personId, vitals.meId), vitals.meId))}
+    ${readOnlyBannerMarkup(vitals.members, vitals.personId, canEditFor(vitals.personId, vitals.meId), vitals.meId)}
     ${/* EINE ZEITRAUM-ZEILE (R24, Critique G5 P2-6): das Segment stand als
          eigene Kapsel mit Ring ueber den Kacheln, der Stepper im Kopf des
          Diagramms darunter - zwei Orte fuer eine Frage. Jetzt das Kanon-Segment
