@@ -19,6 +19,8 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { createNavigate } from '../public/utils/router-navigate.js';
+import { createNavigateHarness } from './router-navigate-harness.js';
 
 // --------------------------------------------------------
 // History-Attrappe
@@ -312,6 +314,53 @@ test('ein ausstehendes back() haelt die Wartenden nicht fest, wenn nichts nachru
   assert.ok(Date.now() - started < 500, 'aufgeloest mit dem popstate, nicht mit der Frist von einer Sekunde');
   assert.equal(history.href, '/calendar');
   assert.equal(history.depth, 1);
+});
+
+test('#3161: historyStepPending meldet das eigene back() vom Schliessen bis zu seiner Ankunft', async () => {
+  // Der Router fragt es, bevor er einen Eintrag schreibt: ein pushState vor
+  // der Ankunft wuerde vom spaeten back() wieder verlassen.
+  const { pushOverlay, dropOverlay, whenHistorySettled, historyStepPending, history } = await freshModule({ lateTraversal: true });
+  const token = pushOverlay(() => {});
+  await lateSettle();
+  assert.equal(historyStepPending(), false, 'ein offener Dialog ist kein Schritt unterwegs');
+  dropOverlay(token);
+  await Promise.resolve();
+  assert.equal(historyStepPending(), true, 'das back() ist abgeschickt, aber noch nicht angekommen');
+  await whenHistorySettled();
+  assert.equal(historyStepPending(), false, 'nach dem popstate ist nichts mehr unterwegs');
+  assert.equal(history.href, '/dashboard');
+});
+
+test('#3161: ein Wechsel direkt nach dem Schliessen eines Dialogs bleibt auf seiner Adresse', async () => {
+  // In CI gemessen (test:quick-links-browser): der Tipp wartete hinter einer
+  // laufenden Navigation, deren Abbruch den Dialog der alten Seite schloss.
+  // Dessen back() war unterwegs, als der wartende Wechsel pushState('/tasks')
+  // schrieb; das spaete back() trug die Adresse danach auf die alte Seite
+  // zurueck, waehrend die Aufgaben gezeichnet wurden. Hier: das echte
+  // navigate() gegen diese Modulinstanz und Chromes spaetes Traversal.
+  const mod = await freshModule({ lateTraversal: true });
+  const { pushOverlay, dropOverlay, history } = mod;
+  const { env } = createNavigateHarness({ user: { id: 1, access_scope: 'full' } });
+  Object.assign(env, { currentPath: '/dashboard' });
+  const navigate = createNavigate(env, {
+    ...env,
+    history,
+    whenHistorySettled: mod.whenHistorySettled,
+    historyStepPending: mod.historyStepPending,
+    consumeOverlayMarker: mod.consumeOverlayMarker,
+  });
+  const token = pushOverlay(() => {});
+  await lateSettle();
+  assert.equal(history.depth, 1, 'der Dialog haelt seinen Marker');
+
+  dropOverlay(token);
+  await Promise.resolve();
+  await navigate('/tasks');
+  await lateSettle();
+
+  assert.equal(history.href, '/tasks', 'die Adresse zeigt die Seite, die gezeichnet wurde');
+  assert.equal(history.depth, 1, 'ein Eintrag fuer die neue Seite, kein toter Marker');
+  assert.deepEqual(history.navigations, [], 'das eigene back() war keine Geste fuer den Router');
 });
 
 // --------------------------------------------------------

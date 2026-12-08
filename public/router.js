@@ -61,7 +61,7 @@ import { createOfflineSession } from '/utils/offline-session.js';
 import { wireSheetDrag } from '/utils/sheet-drag.js';
 import {
   handleBackNavigation, closeAllOverlays, consumeOverlayMarker,
-  pushOverlay, dropOverlay, whenHistorySettled, hasOpenOverlay,
+  pushOverlay, dropOverlay, whenHistorySettled, historyStepPending, hasOpenOverlay,
 } from '/utils/overlay-history.js';
 import {
   applyNavBadges, setNavBadge, resetNavBadges, navBadgeRoutes,
@@ -971,7 +971,7 @@ const offlineSession = createOfflineSession({
 const navigate = createNavigate(routerState, {
   ROUTES, allRoutes, unknownPathDetour, publicPathDetour, detourPaths, canAccessNavModule,
   location, history, window, document,
-  hasLeaveGuard, mayLeave, whenHistorySettled, consumeOverlayMarker, leaveModalRoute,
+  hasLeaveGuard, mayLeave, whenHistorySettled, historyStepPending, consumeOverlayMarker, leaveModalRoute,
   auth: startHandoff.auth, syncPreferencesOnce, startSessionPolling, loadReminderStyles, initReminders, initPush: initPushAndReport,
   armScreensaver, forgetSessionState,
   holdOfflineSession: () => offlineSession.start(),
