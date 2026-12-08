@@ -1,7 +1,7 @@
 import { todaySheetContext, speakingSourceIds, collectSourceRows, composeTodaySheet, codaAllowed } from '/utils/today-sheet.js';
 import { t, formatTime } from '/i18n.js';
 import { relativeDateLabel } from '/utils/day-label.js';
-import { esc } from '/utils/html.js';
+import { html, nothing } from 'lit-html';
 import { addLocalDays } from '/shared/date.js';
 import { zonedDateKey, zonedTimeKey } from '/shared/timezone.js';
 import { renderAvatarStack } from '/components/user-multi-select.js';
@@ -12,6 +12,7 @@ import { firstStepsActive } from '/utils/first-steps.js';
 import { isModuleDisabled } from '/shell/modules.ts';
 import { calendarEventRoute, eventOccurrenceDateKey, eventStartDate } from '../events.ts';
 import { formatDateTime } from '../format.ts';
+import { foreign } from '../markup.ts';
 import { overviewState } from '../state.ts';
 import type { OverviewData, OverviewMember } from '../state.ts';
 import { onPhoneStage } from '../tile-grid.ts';
@@ -394,20 +395,21 @@ export let todayOverdueOpen = false;
  */
 export function renderTodayOverdueGroup(row: TodayRow, open: boolean) {
   const who: OverviewMember[] = isSoloHousehold() ? [] : (row.people ?? []);
-  const people = who.length ? renderAvatarStack(who, { size: 24, maxVisible: 3 }) : '';
+  // Avatarstapel und Siegelzeichen bauen user-multi-select.js und nav-icons.js als String.
+  const people = who.length ? foreign(renderAvatarStack(who, { size: 24, maxVisible: 3 })) : nothing;
   // Die Avatare sind Bild; wen die Zeile angeht, spricht der Name dahinter.
-  const names = who.length ? `<span class="sr-only">, ${esc(who.map((p) => p.display_name ?? '').join(', '))}</span>` : '';
-  const button = `<button type="button" class="today-cockpit-card today-cockpit-card--${esc(row.tone)} today-cockpit-card--group" data-today-overdue
-          aria-expanded="${open ? 'true' : 'false'}" aria-controls="today-cockpit-overdue">
-      <span class="module-seal today-cockpit-card__icon">${moduleIconHTML(row.icon)}</span>
+  const names = who.length ? html`<span class="sr-only">, ${who.map((p) => p.display_name ?? '').join(', ')}</span>` : nothing;
+  const button = html`<button type="button" class="today-cockpit-card today-cockpit-card--${row.tone} today-cockpit-card--group" data-today-overdue
+          aria-expanded=${open ? 'true' : 'false'} aria-controls="today-cockpit-overdue">
+      <span class="module-seal today-cockpit-card__icon">${foreign(moduleIconHTML(row.icon))}</span>
       <span class="today-cockpit-card__body">
-        <strong class="today-cockpit-card__value">${esc(row.title)}</strong>
-        <span class="today-cockpit-card__sub">${esc(row.sub)}</span>${names}
+        <strong class="today-cockpit-card__value">${row.title}</strong>
+        <span class="today-cockpit-card__sub">${row.sub}</span>${names}
       </span>
       <span class="today-cockpit-card__trail" aria-hidden="true">${people}<i data-lucide="chevron-down" class="icon-sm today-cockpit__more-icon"></i></span>
     </button>`;
-  const members = (row.members ?? []).map((member) => renderTodayRow({ ...member, timeLabel: '' })).join('');
-  return `${button}<div class="today-cockpit__rows today-cockpit__rows--more today-cockpit__rows--group" id="today-cockpit-overdue"${open ? '' : ' hidden'}>${members}</div>`;
+  const members = (row.members ?? []).map((member) => renderTodayRow({ ...member, timeLabel: '' }));
+  return html`${button}<div class="today-cockpit__rows today-cockpit__rows--more today-cockpit__rows--group" id="today-cockpit-overdue" ?hidden=${!open}>${members}</div>`;
 }
 
 /** Die Sammelzeile klappt an Ort und Stelle, wie der „+N weitere"-Knopf. */

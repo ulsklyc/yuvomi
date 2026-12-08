@@ -32,7 +32,7 @@ import { randomUUID } from 'node:crypto';
 import http from 'node:http';
 import { register } from 'node:module';
 import Database from 'better-sqlite3-multiple-ciphers';
-import { markupOf } from './lit-markup.js';
+import { markupOf, mountedMarkup } from './lit-markup.js';
 
 register('./test-browser-loader.mjs', import.meta.url);
 
@@ -424,7 +424,7 @@ async function openShoppingDialog(current, { lists, picked = [] }) {
   };
   globalThis.window = { yuvomi: { showToast: (message, type) => toasts.push([message, type]) } };
   globalThis.__openModal = (config) => {
-    content = config.content;
+    content = mountedMarkup(config);
     config.onSave({
       querySelector: field,
       querySelectorAll: (selector) => (selector === 'input[name="shopping-list"]:checked' ? picked.map((value) => ({ value: String(value) })) : []),
@@ -445,7 +445,7 @@ async function openShoppingDialog(current, { lists, picked = [] }) {
     globalThis.window = prev.window;
   }
 }
-const choices = (content) => [...content.matchAll(/<input type="checkbox" name="shopping-list" value="(\d+)"\s+(checked)?>\s*<span>([^<]*)<\/span>/g)]
+const choices = (content) => [...content.matchAll(/<input type="checkbox" name="shopping-list" value="(\d+)"\s*(checked)?(?:="")?>\s*<span>([^<]*)<\/span>/g)]
   .map((m) => ({ id: Number(m[1]), checked: Boolean(m[2]), name: m[3] }));
 const CATALOG = [{ id: 1, name: 'Wocheneinkauf' }, { id: 7, name: 'Drogerie & "Bad"' }, { id: 9, name: 'Baumarkt' }];
 
@@ -469,7 +469,8 @@ test('Dialog: jede Liste ist waehlbar, ohne Auswahl ist nichts angehakt', async 
   const { content } = await openShoppingDialog({}, { lists: CATALOG });
   assert.deepEqual(choices(content), [
     { id: 1, checked: false, name: 'Wocheneinkauf' },
-    { id: 7, checked: false, name: 'Drogerie &amp; &quot;Bad&quot;' },
+    // Text maskiert lit-html wie der Browser: `&` und `<`, kein Anfuehrungszeichen.
+    { id: 7, checked: false, name: 'Drogerie &amp; "Bad"' },
     { id: 9, checked: false, name: 'Baumarkt' },
   ]);
   assert.match(content, /dashboard\.optionShoppingLists</, 'die Gruppe traegt ihre Ueberschrift ueber t()');

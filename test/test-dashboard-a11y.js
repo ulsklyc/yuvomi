@@ -220,26 +220,26 @@ test('„Verwalten" am Familie-Widget fuehrt an das Familienblatt - und nur, wer
 test('der Anpassen-Modus hat kein X, das still verwirft - nur Abbrechen und Speichern (H2)', () => {
   ensureWindow();
   const user = /** @type {DashboardUser} */ (/** @type {Partial<DashboardUser>} */ ({ display_name: 'Linda' }));
-  const editing = renderDashboardOverview(user, true, null, { followsDefault: true, canPublish: false });
+  const editing = markupOf(renderDashboardOverview(user, true, null, { followsDefault: true, canPublish: false }));
   assert.match(editing, /id="dashboard-customize-cancel"/, 'Reichweite: die Leiste steht');
   assert.match(editing, /id="dashboard-customize-save"/);
   assert.doesNotMatch(editing, /id="dashboard-customize-btn"/, 'kein zweiter Ausgang neben Abbrechen');
   assert.doesNotMatch(editing, /dashboard\.customizeExit/, 'kein „Anpassung beenden"');
-  const normal = renderDashboardOverview(user, false, null, { followsDefault: true, canPublish: false });
+  const normal = markupOf(renderDashboardOverview(user, false, null, { followsDefault: true, canPublish: false }));
   assert.match(normal, /id="dashboard-customize-btn"/, 'der Einstieg bleibt');
 });
 
 test('die globale Suche ist von der Uebersicht mit einem Tipp erreichbar, und nicht mitten im Anpassen (R11 S1)', () => {
   ensureWindow();
   const user = /** @type {DashboardUser} */ (/** @type {Partial<DashboardUser>} */ ({ display_name: 'Linda' }));
-  const normal = renderDashboardOverview(user, false, null, { followsDefault: true, canPublish: false });
+  const normal = markupOf(renderDashboardOverview(user, false, null, { followsDefault: true, canPublish: false }));
   // D1 (Critique 2026-10-16): dieselbe Kopf-Icon-Haut wie jeder Modulkopf.
-  assert.match(normal, /<button class="btn btn--secondary btn--icon dashboard-icon-btn" id="dashboard-search"[^>]*aria-label="nav\.search"[^>]*aria-haspopup="dialog"/,
+  assert.match(normal, /<button class="btn btn--secondary btn--icon dashboard-icon-btn" id="dashboard-search"[^>]*aria-haspopup="dialog"[^>]*aria-label="nav\.search"/,
     'ein benannter Icon-Knopf in der Kopf-Icon-Haut (btn--secondary btn--icon) wie die zwei daneben');
   for (const id of ['dashboard-wall-enter', 'dashboard-customize-btn']) {
     assert.match(normal, new RegExp(`<button class="btn btn--secondary btn--icon dashboard-icon-btn" id="${id}"`), `${id}: Kopf-Icon-Haut`);
   }
-  const editing = renderDashboardOverview(user, true, null, { followsDefault: true, canPublish: false });
+  const editing = markupOf(renderDashboardOverview(user, true, null, { followsDefault: true, canPublish: false }));
   assert.doesNotMatch(editing, /id="dashboard-search"/, 'im Anpassen-Modus zaehlt nur Abbrechen oder Speichern');
 });
 
@@ -249,21 +249,21 @@ test('am Wandtablett bietet der Kopf weder Anpassen noch die Suche an (#1808)', 
   // echten Server in test:display-account). Der Melder ordnete sein Brett um
   // und bekam beim Speichern den englischen Rohtext der Scope-Sperre.
   ensureWindow();
-  const mensch = renderDashboardOverview(/** @type {DashboardUser} */ (/** @type {Partial<DashboardUser>} */ ({ display_name: 'Linda' })), false, null, {});
+  const mensch = markupOf(renderDashboardOverview(/** @type {DashboardUser} */ (/** @type {Partial<DashboardUser>} */ ({ display_name: 'Linda' })), false, null, {}));
   // BEIM MENSCHEN ZUERST: eine Zusicherung ueber eine Abwesenheit braucht den
   // Gegenfall, sonst ist sie auch gruen, wenn der Kopf die Knoepfe gar nicht
   // mehr zeichnet.
   assert.match(mensch, /id="dashboard-customize-btn"/, 'der Mensch behaelt den Einstieg');
   assert.match(mensch, /id="dashboard-search"/, 'und die Suche');
 
-  const tablett = renderDashboardOverview(/** @type {DashboardUser} */ (/** @type {Partial<DashboardUser>} */ ({ display_name: 'Kueche', access_scope: 'display' })), false, null, {});
+  const tablett = markupOf(renderDashboardOverview(/** @type {DashboardUser} */ (/** @type {Partial<DashboardUser>} */ ({ display_name: 'Kueche', access_scope: 'display' })), false, null, {}));
   assert.doesNotMatch(tablett, /id="dashboard-customize-btn"/, 'kein Einstieg in eine Anordnung, die sich nicht speichern laesst');
   assert.doesNotMatch(tablett, /id="dashboard-search"/, 'keine Suche, die nur 403 antworten kann');
   // Der Wandmodus bleibt: er ist ein Zustand der Seite und schreibt nichts.
   assert.match(tablett, /id="dashboard-wall-enter"/, 'der Wandmodus gehoert gerade an dieses Geraet');
   // Ein Ausgaben-Gast oder ein anderes enges Konto ist nicht mitgemeint:
   // `/preferences` steht ihnen offen.
-  const gast = renderDashboardOverview(/** @type {DashboardUser} */ (/** @type {Partial<DashboardUser>} */ ({ display_name: 'Gast', access_scope: 'split_guest' })), false, null, {});
+  const gast = markupOf(renderDashboardOverview(/** @type {DashboardUser} */ (/** @type {Partial<DashboardUser>} */ ({ display_name: 'Gast', access_scope: 'split_guest' })), false, null, {}));
   assert.match(gast, /id="dashboard-customize-btn"/, 'die Regel haengt am Display, nicht an jedem engen Konto');
 });
 
@@ -328,7 +328,7 @@ test('„+N weitere heute" ist ein Weg dorthin, wo die verdeckten Zeilen stehen 
     id: i + 1, title: `Aufgabe ${i + 1}`, due_date: todayStr,
     due_time: `${String(8 + i).padStart(2, '0')}:00`, status: 'open', assigned_users: [],
   }));
-  const html = renderTodayCockpit({ urgentTasks: /** @type {OverviewTask[]} */ (/** @type {Partial<OverviewTask>[]} */ (urgentTasks)) }, []);
+  const html = markupOf(renderTodayCockpit({ urgentTasks: /** @type {OverviewTask[]} */ (/** @type {Partial<OverviewTask>[]} */ (urgentTasks)) }, []));
   const more = html.match(/<(a|div)\b[^>]*class="today-cockpit__more[^"]*"[^>]*>/);
   assert.ok(more, `Reichweite: acht Aufgaben laufen ueber den Deckel: ${html.slice(0, 200)}`);
   assert.equal(more[1], 'a', 'die Fusszeile ist ein Link, keine Sackgasse');
@@ -350,7 +350,7 @@ test('Codex an #1485: gemischte verdeckte Zeilen klappen an Ort und Stelle auf, 
       id: i + 1, title: `Aufgabe ${i + 1}`, due_date: '2000-01-01', status: 'open', assigned_users: [],
     }));
     const upcomingEvents = [{ id: 40, title: 'Elternabend', start_datetime: todayStr, all_day: 1 }];
-    const html = renderTodayCockpit({ urgentTasks: /** @type {OverviewTask[]} */ (/** @type {Partial<OverviewTask>[]} */ (urgentTasks)), upcomingEvents }, [], false, { moreOpen: false });
+    const html = markupOf(renderTodayCockpit({ urgentTasks: /** @type {OverviewTask[]} */ (/** @type {Partial<OverviewTask>[]} */ (urgentTasks)), upcomingEvents }, [], false, { moreOpen: false }));
     const more = html.match(/<(a|div|button)\b[^>]*class="today-cockpit__more[^"]*"[^>]*>/);
     assert.ok(more, `Reichweite: die Zeilen laufen ueber den Deckel: ${html.slice(0, 200)}`);
     assert.equal(more[1], 'button', 'kein Link in eine Ansicht, die nur einen Teil zeigt');
@@ -398,12 +398,12 @@ test('die Heute-Zeile nennt den Titel vor der Person (H13, A7 Sam)', () => {
   ensureWindow();
   {
     const todayStr = toLocalDateKey(new Date());
-    const html = renderTodayCockpit({
+    const html = markupOf(renderTodayCockpit({
       urgentTasks: /** @type {OverviewTask[]} */ (/** @type {Partial<OverviewTask>[]} */ ([{
         id: 1, title: 'Einverstaendnis abgeben', due_date: todayStr, due_time: '09:00', status: 'open',
         assigned_users: /** @type {OverviewMember[]} */ (/** @type {Partial<OverviewMember>[]} */ ([{ id: 3, display_name: 'Linda Johnson', avatar_color: '#6a5acd' }])),
       }])),
-    }, []);
+    }, []));
     assert.match(html, /seal-pair__who/, 'Reichweite: das Zeichen erscheint');
     const row = html.match(/<(?:a|button)\b[^>]*today-cockpit-card[\s\S]*?<\/(?:a|button)>/)?.[0] ?? '';
     const spoken = accessibleText(row);
@@ -420,14 +420,14 @@ test('die Heute-Zeile nennt den Titel vor der Person (H13, A7 Sam)', () => {
 // 135px, "Heute wichtig" y 199, erstes Rasterwidget y 833, Leiste 58px.
 
 test('R9 M7: mobil eine Kopfzeile [Abbrechen] Titel [Fertig], Reichweite als Fussnote', async () => {
-  const editing = renderDashboardOverview(/** @type {DashboardUser} */ (/** @type {Partial<DashboardUser>} */ ({ display_name: 'Linda' })), true, null, { followsDefault: false, canPublish: true });
+  const editing = markupOf(renderDashboardOverview(/** @type {DashboardUser} */ (/** @type {Partial<DashboardUser>} */ ({ display_name: 'Linda' })), true, null, { followsDefault: false, canPublish: true }));
   const bar = editing.slice(editing.indexOf('dashboard-customize-toolbar'));
   const order = ['dashboard-customize-toolbar__title', 'id="dashboard-customize-cancel"', 'id="dashboard-customize-save"'].map((s) => bar.indexOf(s));
   assert.ok(order.every((i) => i > 0), `Titel, Abbrechen und Fertig stehen in der Leiste: ${order}`);
   assert.match(bar, /id="dashboard-customize-save">dashboard\.customizeDone</, 'der Primaerknopf heisst wie in iOS "Fertig"');
   assert.match(bar, /data-customize-publish id="dashboard-customize-publish"/, 'breit bleiben Vorgabe und Zuruecksetzen in der Leiste');
 
-  const foot = __test.renderCustomizeFootnote({ followsDefault: false, canPublish: true });
+  const foot = markupOf(__test.renderCustomizeFootnote({ followsDefault: false, canPublish: true }));
   assert.match(foot, /dashboard\.customizeScopeHint/, 'der Reichweiten-Satz steht in der Fussnote');
   assert.match(foot, /data-customize-publish/);
   assert.match(foot, /data-customize-reset/);
@@ -456,13 +456,13 @@ test('R9 M7: mobil eine Kopfzeile [Abbrechen] Titel [Fertig], Reichweite als Fus
 });
 
 test('R9 M7: einspaltig bietet die Kachel EIN Groessen-Menue mit nur den wirksamen Hoehen', async () => {
-  const menu = __test.renderWidgetSizeMenu('tasks', '2x1');
-  const items = [...menu.matchAll(/role="menuitemradio" aria-checked="(true|false)"[^>]*data-widget-size-preset="([\dx]+)" data-widget-id="tasks"/g)].map((m) => `${m[2]}:${m[1]}`);
+  const menu = markupOf(__test.renderWidgetSizeMenu('tasks', '2x1'));
+  const items = [...menu.matchAll(/role="menuitemradio"[^>]*aria-checked="(true|false)"[^>]*data-widget-size-preset="([\dx]+)" data-widget-id="tasks"/g)].map((m) => `${m[2]}:${m[1]}`);
   assert.deepEqual(items, ['2x1:true', '2x2:false'], 'nur die Hoehen bei gleicher Breite - die Breite wirkt einspaltig nicht');
   const trigger = menu.match(/data-widget-size-menu="tasks"\s+popovertarget="([^"]+)"/);
   assert.ok(trigger, 'der Knopf traegt seine Kachel (Fokus nach dem Neuaufbau) und oeffnet sein Panel');
-  assert.match(menu, new RegExp(`id="${trigger[1]}" popover role="menu"`));
-  assert.deepEqual([...__test.renderWidgetSizeMenu('notes', '1x2').matchAll(/data-widget-size-preset="([\dx]+)"/g)].map((m) => m[1]), ['1x1', '1x2']);
+  assert.match(menu, new RegExp(`popover role="menu" id="${trigger[1]}"`));
+  assert.deepEqual([...markupOf(__test.renderWidgetSizeMenu('notes', '1x2')).matchAll(/data-widget-size-preset="([\dx]+)"/g)].map((m) => m[1]), ['1x1', '1x2']);
 
   // Der Menue-Knopf ist eine Fokus-Identitaet: nach einem Neuaufbau findet der
   // Fokus ihn an seiner Kachel wieder (captureRebuildFocus).
@@ -509,11 +509,11 @@ test('R9 M7: einspaltig bietet die Kachel EIN Groessen-Menue mit nur den wirksam
 // bleibt stehen, weil sie den Ausblenden-Knopf des Bands traegt (#740).
 test('R9 M7: mobil klappt "Heute wichtig" beim Anpassen auf die Kopfzeile zusammen', async () => {
   const urgentTasks = /** @type {OverviewTask[]} */ (/** @type {Partial<OverviewTask>[]} */ ([{ id: 1, title: 'Muell', due_date: '2026-09-27', status: 'open' }]));
-  const editing = renderTodayCockpit({ urgentTasks }, [], true);
-  const viewing = renderTodayCockpit({ urgentTasks }, [], false);
-  assert.match(editing, /<section class="today-cockpit today-cockpit--editing"/, 'das Band traegt den Modus');
+  const editing = markupOf(renderTodayCockpit({ urgentTasks }, [], true));
+  const viewing = markupOf(renderTodayCockpit({ urgentTasks }, [], false));
+  assert.match(editing, /<section aria-labelledby="today-cockpit-title" class="today-cockpit today-cockpit--editing"/, 'das Band traegt den Modus');
   assert.match(editing, /data-glance-hide/, 'die Kopfzeile behaelt den Ausblenden-Knopf');
-  assert.match(viewing, /<section class="today-cockpit"/);
+  assert.match(viewing, /<section aria-labelledby="today-cockpit-title" class="today-cockpit"/);
   assert.doesNotMatch(viewing, /today-cockpit--editing/, 'ausserhalb des Anpassens bleibt das Band offen');
 
   const grid = (html, env) => css.value(elementOf(html, '.today-cockpit__grid'), 'display', { env });
@@ -712,10 +712,10 @@ test('Router: ein abgelehntes Zurueck legt die Adresse erst zurueck, wenn der Di
 
 test('R14 P2: mobil stehen mehrere Ueberfaellige als EINE Sammelzeile, die an Ort und Stelle aufklappt', () => withStage({ width: 390 }, () => {
   const todayStr = toLocalDateKey(new Date());
-  const html = renderTodayCockpit({
+  const html = markupOf(renderTodayCockpit({
     urgentTasks: fiveOverdue(),
     upcomingEvents: [{ id: 40, title: 'Elternabend', start_datetime: todayStr, all_day: 1 }],
-  }, [], false, { overdueOpen: false });
+  }, [], false, { overdueOpen: false }));
   const group = html.match(/<button\b[^>]*data-today-overdue[^>]*>[\s\S]*?<\/button>/)?.[0];
   assert.ok(group, `eine Sammelzeile steht im Blatt: ${html.slice(0, 300)}`);
   assert.match(group, /today-cockpit-card/, 'sie hat die Anatomie einer Heute-Zeile');
@@ -738,12 +738,12 @@ test('R14 P2: mobil stehen mehrere Ueberfaellige als EINE Sammelzeile, die an Or
 test('#1828 Sammelzeile: eine ueberfaellige Aufgabe fuer zwei nennt BEIDE, nicht nur die erste Person', () => withStage({ width: 390 }, () => {
   const linda = /** @type {OverviewMember} */ (/** @type {Partial<OverviewMember>} */ ({ id: 3, display_name: 'Linda Johnson', avatar_color: '#6a5acd' }));
   const emma = /** @type {OverviewMember} */ (/** @type {Partial<OverviewMember>} */ ({ id: 4, display_name: 'Emma Johnson', avatar_color: '#c2185b' }));
-  const html = renderTodayCockpit({
+  const html = markupOf(renderTodayCockpit({
     urgentTasks: /** @type {OverviewTask[]} */ (/** @type {Partial<OverviewTask>[]} */ ([
       { id: 1, title: 'Rueckstand 1', due_date: overdueDay(), status: 'open', assigned_users: [linda, emma] },
       { id: 2, title: 'Rueckstand 2', due_date: overdueDay(), status: 'open', assigned_users: [linda] },
     ])),
-  }, [], false, { overdueOpen: false });
+  }, [], false, { overdueOpen: false }));
   const group = html.match(/<button\b[^>]*data-today-overdue[^>]*>[\s\S]*?<\/button>/)?.[0];
   assert.ok(group, `eine Sammelzeile steht im Blatt: ${html.slice(0, 300)}`);
   assert.match(accessibleText(group), /Linda Johnson, Emma Johnson/, 'Emma ist nur ueber die gemeinsame Aufgabe dran und steht trotzdem da');
@@ -752,11 +752,11 @@ test('#1828 Sammelzeile: eine ueberfaellige Aufgabe fuer zwei nennt BEIDE, nicht
 
 test('R14 P2: am Desktop bleiben die Zeilen einzeln, und eine einzelne Ueberfaellige wird nie gesammelt', async () => {
   await withStage({ width: 1280 }, () => {
-    const html = renderTodayCockpit({ urgentTasks: fiveOverdue() }, []);
+    const html = markupOf(renderTodayCockpit({ urgentTasks: fiveOverdue() }, []));
     assert.doesNotMatch(html, /data-today-overdue/, 'breit ist Platz fuer die Zeilen');
   });
   await withStage({ width: 390 }, () => {
-    const html = renderTodayCockpit({ urgentTasks: fiveOverdue().slice(0, 1) }, []);
+    const html = markupOf(renderTodayCockpit({ urgentTasks: fiveOverdue().slice(0, 1) }, []));
     assert.doesNotMatch(html, /data-today-overdue/, 'eine Zeile braucht keine Sammlung');
     assert.match(html, /Rueckstand 1/);
   });
@@ -780,12 +780,12 @@ test('R14 P2: mobil deckelt das Blatt bei zwei Zeilen, die Sammelzeile zaehlt al
   // (nextFirst), das Abendessen bleibt verdeckt.
   const shop = { urgentTasks: fiveOverdue(), upcomingEvents, todayMeals: /** @type {OverviewMeal[]} */ (/** @type {Partial<OverviewMeal>[]} */ ([{ id: 9, meal_type: 'snack', title: 'Obst' }, { id: 10, meal_type: 'dinner', title: 'Pasta' }])),
     shoppingLists: [{ id: 1, name: 'Wocheneinkauf', open_count: 7 }] };
-  const withShop = renderTodayCockpit(shop, [], false, { now, moreOpen: false });
+  const withShop = markupOf(renderTodayCockpit(shop, [], false, { now, moreOpen: false }));
   assert.match(withShop, /dashboard\.todayShopping</, 'Reichweite: die Einkaufszeile steht im Blatt');
   const regionStart = withShop.indexOf('id="today-cockpit-more"');
   // Der Knopf am Ende der Liste - nicht das Bild ueber den Zeilen, das seit D3
   // (Lauf 2) dieselbe Region steuert.
-  const button = withShop.indexOf('<button type="button" class="today-cockpit__more');
+  const button = withShop.indexOf('<button type="button" data-today-more aria-controls="today-cockpit-more" class="today-cockpit__more');
   const shopAt = withShop.indexOf('dashboard.todayShopping<');
   assert.ok(regionStart > 0 && regionStart < shopAt && shopAt < button,
     'auf dem Telefon steht der Einkauf hinter dem Knopf, nicht als eigene Zeile darunter');
@@ -805,16 +805,16 @@ test('R14 P2: die Sammelzeile ist verdrahtet, und der Wand-Aufruf sammelt nicht'
 
   // Die Wand ist eine Anzeige ohne Bedienung - dort klappt nichts auf: auch
   // auf dem Telefon stehen ihre Ueberfaelligen einzeln.
-  assert.match(renderTodayCockpit({ urgentTasks: fiveOverdue() }, [], false, { overdueOpen: false }), /data-today-overdue/,
+  assert.match(markupOf(renderTodayCockpit({ urgentTasks: fiveOverdue() }, [], false, { overdueOpen: false })), /data-today-overdue/,
     'Reichweite: das Blatt derselben Daten sammelt');
-  const wall = __test.renderWallSurface({ urgentTasks: fiveOverdue() }, null, {});
+  const wall = markupOf(__test.renderWallSurface({ urgentTasks: fiveOverdue() }, null, {}));
   assert.doesNotMatch(wall, /data-today-overdue/, 'die Wand sammelt nicht');
   assert.ok((wall.match(/Rueckstand \d/g) ?? []).length >= 2, 'sie zeigt die Zeilen einzeln');
 }));
 
 test('R14 P2: mobil bricht die Heute-Zeile nicht neben ihrem Label um, und die violette Haarlinie ist weg', async () => {
   ensureWindow();
-  const sheet = renderTodayCockpit({ urgentTasks: fiveOverdue().slice(0, 1) }, []);
+  const sheet = markupOf(renderTodayCockpit({ urgentTasks: fiveOverdue().slice(0, 1) }, []));
   assert.equal(css.value(elementOf(sheet, '.today-cockpit-card__value'), '-webkit-line-clamp', { env: PHONE }), '1', 'eine Zeile Titel auf dem Telefon');
   for (const ctx of [PHONE, DESKTOP]) {
     for (const prop of ['border-top', 'border', 'border-block-start']) {
@@ -876,7 +876,7 @@ test('R14 P2: Telefon-Anpassen blendet Groesse und Optionen aus - sie werden dor
 test('R14: am Desktop traegt die Uebersicht "+ Neu" als angedockte Pille mit demselben Menue', async () => { await withStage({ width: 1280 }, () => {
   const desk = { ...globalThis.window, matchMedia: (q) => ({ matches: /min-width:\s*1024px/.test(q), media: q }) };
   globalThis.window = desk;
-  const header = renderDashboardOverview(/** @type {DashboardUser} */ (/** @type {Partial<DashboardUser>} */ ({ display_name: 'Linda' })), false, null, {});
+  const header = markupOf(renderDashboardOverview(/** @type {DashboardUser} */ (/** @type {Partial<DashboardUser>} */ ({ display_name: 'Linda' })), false, null, {}));
   const pill = header.match(/<button\b[^>]*id="fab-main"[^>]*>[\s\S]*?<\/button>/)?.[0];
   assert.ok(pill, 'die Pille steht im Kopf');
   assert.match(pill, /class="page-fab btn btn--primary page-fab--docked/, 'dieselbe angedockte Form wie jedes Modul');
@@ -890,8 +890,8 @@ test('R14: am Desktop traegt die Uebersicht "+ Neu" als angedockte Pille mit dem
     assert.match(menu, new RegExp(`role="menuitem"[^>]*data-new-route="${route.replace('/', '\\/')}"`), `${route} steht im Menue`);
   }
   assert.match(header, /class="page-toolbar__actions dashboard-overview__new"/, 'der Slot, in den die Shell andockt');
-  assert.equal(__test.renderFab(), '', 'kein schwebender Speed-Dial daneben');
-  const editing = renderDashboardOverview(/** @type {DashboardUser} */ (/** @type {Partial<DashboardUser>} */ ({ display_name: 'Linda' })), true, null, {});
+  assert.equal(markupOf(__test.renderFab()), '', 'kein schwebender Speed-Dial daneben');
+  const editing = markupOf(renderDashboardOverview(/** @type {DashboardUser} */ (/** @type {Partial<DashboardUser>} */ ({ display_name: 'Linda' })), true, null, {}));
   assert.doesNotMatch(editing, /id="fab-main"/, 'im Anpassen-Modus gibt es kein Anlegen');
 });
   // Seit U2 reist der Gastgeber mit (user, refresh): das Blatt geht ueber der
@@ -924,8 +924,8 @@ test('R14: am Desktop traegt die Uebersicht "+ Neu" als angedockte Pille mit dem
 });
 
 test('R14: auf dem Telefon bleibt der Speed-Dial in der Kapsel', () => withStage({ width: 390 }, () => {
-  assert.match(__test.renderFab(), /class="page-fab-group"/);
-  assert.doesNotMatch(renderDashboardOverview(/** @type {DashboardUser} */ (/** @type {Partial<DashboardUser>} */ ({ display_name: 'Linda' })), false, null, {}), /id="fab-main"/);
+  assert.match(markupOf(__test.renderFab()), /class="page-fab-group"/);
+  assert.doesNotMatch(markupOf(renderDashboardOverview(/** @type {DashboardUser} */ (/** @type {Partial<DashboardUser>} */ ({ display_name: 'Linda' })), false, null, {})), /id="fab-main"/);
 }));
 
 // Critique 2026-10-16: jede Kachel fuehrt mit „Alle" zu ihrer Seite, nur die
@@ -1218,9 +1218,9 @@ test('U7: jede Kachel hat ein Menue mit Nach vorn / Nach hinten - Eintraege mit 
     .map(([, disabled, action, attrs, label]) => `${action}${/data-widget-move="(up|down)"/.exec(attrs)?.[1] ? `:${/data-widget-move="(up|down)"/.exec(attrs)[1]}` : ''}=${label}${disabled ? ' (gesperrt)' : ''}`);
   for (const id of ['birthdays', 'calendar']) {
     const w = { id, size: '1x1', visible: true };
-    const first = __test.renderWidgetCustomizeControls(w, 0, 3);
-    const mid = __test.renderWidgetCustomizeControls(w, 1, 3);
-    const last = __test.renderWidgetCustomizeControls(w, 2, 3);
+    const first = markupOf(__test.renderWidgetCustomizeControls(w, 0, 3));
+    const mid = markupOf(__test.renderWidgetCustomizeControls(w, 1, 3));
+    const last = markupOf(__test.renderWidgetCustomizeControls(w, 2, 3));
     const trigger = mid.match(/<button type="button" class="widget-edit-controls__options popover-menu__trigger"\s+popovertarget="([^"]+)" aria-haspopup="menu" aria-expanded="false"\s+aria-label="([^"]+)"/);
     assert.ok(trigger, `${id}: der Optionen-Knopf oeffnet ein Menue`);
     assert.equal(trigger[1], `widget-tile-menu-${id}`);
@@ -1243,12 +1243,12 @@ test('U7: jede Kachel hat ein Menue mit Nach vorn / Nach hinten - Eintraege mit 
 test('U10: am Finger oeffnet EIN Tipp die Optionen - der direkte Knopf statt des Menues, am Zeiger umgekehrt', async () => {
   const visible = (html) => html.replace(/<template[\s\S]*?<\/template>/g, '');
   const direct = (html) => [...visible(html).matchAll(/<button type="button" class="widget-edit-controls__options widget-edit-controls__options--direct" data-widget-options="([^"]+)"\s+aria-label="([^"]+)"/g)];
-  const withOptions = __test.renderWidgetCustomizeControls(/** @type {WidgetConfig} */ (/** @type {Partial<WidgetConfig>} */ ({ id: 'calendar', size: '1x1' })), 1, 3);
+  const withOptions = markupOf(__test.renderWidgetCustomizeControls(/** @type {WidgetConfig} */ (/** @type {Partial<WidgetConfig>} */ ({ id: 'calendar', size: '1x1' })), 1, 3));
   const [hit] = direct(withOptions);
   assert.ok(hit, 'eine Kachel mit Optionen traegt den direkten Knopf - ausserhalb des Menues, also ohne Oeffnen erreichbar');
   assert.equal(hit[1], 'calendar', 'er nennt seine Kachel - derselbe Handler wie der Menue-Eintrag ([data-widget-options])');
   assert.match(hit[2], /dashboard\.optionsFor/, 'derselbe Name wie der Eintrag im Menue');
-  assert.equal(direct(__test.renderWidgetCustomizeControls(/** @type {WidgetConfig} */ (/** @type {Partial<WidgetConfig>} */ ({ id: 'birthdays', size: '1x1' })), 1, 3)).length, 0,
+  assert.equal(direct(markupOf(__test.renderWidgetCustomizeControls(/** @type {WidgetConfig} */ (/** @type {Partial<WidgetConfig>} */ ({ id: 'birthdays', size: '1x1' })), 1, 3))).length, 0,
     'ohne Optionen kein Knopf - er oeffnete nichts');
   assert.match(withOptions, /class="widget-edit-controls__menu"/, 'das Menue bleibt im Markup: am Zeiger ist es der Weg zu Nach vorn/hinten');
 

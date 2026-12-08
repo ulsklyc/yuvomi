@@ -1,10 +1,11 @@
 import { t } from '/i18n.js';
-import { esc } from '/utils/html.js';
+import { html, nothing } from 'lit-html';
 import { nearestPreset, WIDGET_SIZE_PRESETS } from '/utils/dashboard-widgets.js';
 import { allWidgetIds } from '/utils/extension-widgets.js';
 import { attachSegmentIndicator } from '/utils/segment-indicator.js';
 import { popoverMenuHtml } from '/utils/popover-menu.js';
 import { renderSizeMiniGrid } from './options-data.ts';
+import { foreign } from '../markup.ts';
 import { isWidgetModuleEnabled, widgetHasOptions, widgetIcon, widgetLabel } from '../widgets.ts';
 import type { WidgetConfig } from '../widgets.ts';
 
@@ -48,10 +49,10 @@ export function renderWidgetCustomizeControls(w: WidgetConfig, index = 0, total 
   const sizeButtons = WIDGET_SIZE_PRESETS.map((p) => {
     const active = p.value === activeSize;
     const { name, dims } = sizeLabelParts(t(p.labelKey));
-    return `<button type="button" class="segmented__item${active ? ' is-active' : ''}"
-              data-widget-size-preset="${p.value}" data-widget-id="${esc(w.id)}"
-              aria-pressed="${active ? 'true' : 'false'}">${esc(name)}${dims ? `<span class="sr-only"> ${esc(dims)}</span>` : ''}</button>`;
-  }).join('');
+    return html`<button type="button" class="segmented__item${active ? ' is-active' : ''}"
+              data-widget-size-preset=${p.value} data-widget-id=${w.id}
+              aria-pressed=${active ? 'true' : 'false'}>${name}${dims ? html`<span class="sr-only"> ${dims}</span>` : nothing}</button>`;
+  });
 
   // Die Leiste steht VOR der Ueberschrift der Kachel. Ohne eigenen Namen hoerte
   // man per Tab je Kachel denselben Griff und dieselben Groessen - welche Kachel
@@ -64,32 +65,32 @@ export function renderWidgetCustomizeControls(w: WidgetConfig, index = 0, total 
   // Finger - und der Tastaturweg (Pfeil hoch/runter). Die Handlungen stehen
   // als EINE Gruppe hinter dem Segment: reicht die Breite nicht, bricht die
   // Gruppe als Ganzes in die zweite Zeile, statt den Griff allein zu lassen.
-  const sizeGroupAriaLabel = esc(t('dashboard.customizeSizeFor', { widget: widgetLabel(w.id) }));
-  return `
-    <div class="widget-edit-controls" role="group" aria-label="${esc(widgetLabel(w.id))}" data-widget-controls>
-      <span class="widget-edit-controls__caption" aria-hidden="true">${esc(widgetLabel(w.id))}</span>
-      ${phoneCustomize ? '' : `<div class="widget-edit-controls__size segmented" role="group" aria-label="${sizeGroupAriaLabel}">
+  const sizeGroupAriaLabel = t('dashboard.customizeSizeFor', { widget: widgetLabel(w.id) });
+  return html`
+    <div class="widget-edit-controls" role="group" aria-label=${widgetLabel(w.id)} data-widget-controls>
+      <span class="widget-edit-controls__caption" aria-hidden="true">${widgetLabel(w.id)}</span>
+      ${phoneCustomize ? nothing : html`<div class="widget-edit-controls__size segmented" role="group" aria-label=${sizeGroupAriaLabel}>
         ${sizeButtons}
       </div>`}
       <div class="widget-edit-controls__actions">
         <div class="widget-edit-controls__move">
-          <button type="button" class="widget-edit-controls__move-btn" data-widget-move="up" data-widget-id="${esc(w.id)}"
-                  ${isFirst ? 'disabled' : ''} aria-label="${t('dashboard.customizeMoveUp')}">
+          <button type="button" class="widget-edit-controls__move-btn" data-widget-move="up" data-widget-id=${w.id}
+                  ?disabled=${isFirst} aria-label=${t('dashboard.customizeMoveUp')}>
             <i data-lucide="chevron-up" aria-hidden="true"></i>
           </button>
-          <button type="button" class="widget-edit-controls__move-btn" data-widget-move="down" data-widget-id="${esc(w.id)}"
-                  ${isLast ? 'disabled' : ''} aria-label="${t('dashboard.customizeMoveDown')}">
+          <button type="button" class="widget-edit-controls__move-btn" data-widget-move="down" data-widget-id=${w.id}
+                  ?disabled=${isLast} aria-label=${t('dashboard.customizeMoveDown')}>
             <i data-lucide="chevron-down" aria-hidden="true"></i>
           </button>
         </div>
-        ${phoneCustomize ? '' : renderWidgetSizeMenu(w.id, activeSize)}
-        ${(!phoneCustomize && widgetHasOptions(w.id)) ? renderWidgetOptionsButton(w) : ''}
+        ${phoneCustomize ? nothing : renderWidgetSizeMenu(w.id, activeSize)}
+        ${(!phoneCustomize && widgetHasOptions(w.id)) ? renderWidgetOptionsButton(w) : nothing}
         ${renderWidgetTileMenu(w, index, total, { phoneCustomize })}
-        <button type="button" class="widget-edit-controls__hide" data-widget-hide="${esc(w.id)}" aria-label="${esc(t('dashboard.customizeHide', { widget: widgetLabel(w.id) }))}">
+        <button type="button" class="widget-edit-controls__hide" data-widget-hide=${w.id} aria-label=${t('dashboard.customizeHide', { widget: widgetLabel(w.id) })}>
           <i data-lucide="eye-off" aria-hidden="true"></i>
         </button>
         <button type="button" class="widget-edit-controls__handle" data-widget-drag-handle
-                aria-label="${t('dashboard.customizeReorderHandle')}" aria-keyshortcuts="ArrowUp ArrowDown">
+                aria-label=${t('dashboard.customizeReorderHandle')} aria-keyshortcuts="ArrowUp ArrowDown">
           <i data-lucide="grip-vertical" aria-hidden="true"></i>
         </button>
       </div>
@@ -118,9 +119,9 @@ export function renderWidgetCustomizeControls(w: WidgetConfig, index = 0, total 
  * Derselbe Handler (`[data-widget-options]`), dieselbe Form, derselbe Name
  * wie der Eintrag im Menue. */
 function renderWidgetOptionsButton(w: WidgetConfig) {
-  if (!widgetHasOptions(w.id)) return '';
-  return `<button type="button" class="widget-edit-controls__options widget-edit-controls__options--direct" data-widget-options="${esc(w.id)}"
-            aria-label="${esc(t('dashboard.optionsFor', { widget: widgetLabel(w.id) }))}">
+  if (!widgetHasOptions(w.id)) return nothing;
+  return html`<button type="button" class="widget-edit-controls__options widget-edit-controls__options--direct" data-widget-options=${w.id}
+            aria-label=${t('dashboard.optionsFor', { widget: widgetLabel(w.id) })}>
       <i data-lucide="sliders-horizontal" aria-hidden="true"></i>
     </button>`;
 }
@@ -138,14 +139,15 @@ export function renderWidgetTileMenu(w: WidgetConfig, index = 0, total = 1, { ph
       { action: 'widget-options', icon: 'sliders-horizontal', label: t('dashboard.optionsFor', { widget: label }), attrs: { 'data-widget-options': w.id } },
     ] : []),
   ];
-  return `<div class="widget-edit-controls__menu">${popoverMenuHtml({
+  // Das Menue baut utils/popover-menu.js als String: fremdes Markup.
+  return html`<div class="widget-edit-controls__menu">${foreign(popoverMenuHtml({
     id: `widget-tile-menu-${w.id}`,
     label: t('common.moreActionsNamed', { name: label }),
     icon: 'ellipsis',
     triggerClass: 'widget-edit-controls__options',
     defer: true,
     items,
-  })}</div>`;
+  }))}</div>`;
 }
 
 /* EIN GROESSEN-MENUE MIT NUR WIRKSAMEN GROESSEN (R9 M7, A7 P1-2).
@@ -166,22 +168,22 @@ export function renderWidgetSizeMenu(id: string, activeSize: string) {
   const label = t('dashboard.customizeSizeFor', { widget: widgetLabel(id) });
   const items = WIDGET_SIZE_PRESETS.filter((p) => p.value.startsWith(`${width}x`)).map((p) => {
     const checked = p.value === activeSize;
-    return `
-        <button type="button" role="menuitemradio" aria-checked="${checked}" class="popover-menu__item widget-size-menu__item"
-                data-widget-size-preset="${p.value}" data-widget-id="${esc(id)}">
+    return html`
+        <button type="button" role="menuitemradio" aria-checked=${String(checked)} class="popover-menu__item widget-size-menu__item"
+                data-widget-size-preset=${p.value} data-widget-id=${id}>
           ${renderSizeMiniGrid(p.value)}
-          <span>${esc(t(p.labelKey))}</span>
+          <span>${t(p.labelKey)}</span>
           <i data-lucide="check" class="icon-md popover-menu__item-trail popover-menu__item-check${checked ? '' : ' popover-menu__item-check--hidden'}" aria-hidden="true"></i>
         </button>`;
-  }).join('');
-  return `
+  });
+  return html`
       <div class="widget-edit-controls__size-menu">
-        <button type="button" class="widget-edit-controls__size-trigger popover-menu__trigger" data-widget-size-menu="${esc(id)}"
-                popovertarget="${esc(panelId)}" aria-haspopup="menu" aria-expanded="false"
-                aria-label="${esc(label)}" title="${esc(label)}">
+        <button type="button" class="widget-edit-controls__size-trigger popover-menu__trigger" data-widget-size-menu=${id}
+                popovertarget=${panelId} aria-haspopup="menu" aria-expanded="false"
+                aria-label=${label} title=${label}>
           ${renderSizeMiniGrid(activeSize)}
         </button>
-        <div class="popover-menu" id="${esc(panelId)}" popover role="menu">${items}
+        <div class="popover-menu" id=${panelId} popover role="menu">${items}
         </div>
       </div>`;
 }
@@ -192,16 +194,16 @@ export function renderWidgetSizeMenu(id: string, activeSize: string) {
 // Verstecken + Größe + Reihenfolge) und das frühere zweite Editor-Modal entfällt.
 export function renderHiddenWidgetsTray(cfg: WidgetConfig[], glanceHidden = false) {
   const hidden = cfg.filter((w) => !w.visible && allWidgetIds().includes(w.id) && isWidgetModuleEnabled(w.id));
-  if (!hidden.length && !glanceHidden) return '';
+  if (!hidden.length && !glanceHidden) return nothing;
   // Das Kopfband steht mit in dieser Leiste, obwohl es keine Rasterkachel ist:
   // ausgeblendet waere es sonst nur ueber „Zuruecksetzen" zurueckzuholen.
-  const glanceChip = glanceHidden ? `
+  const glanceChip = glanceHidden ? html`
     <button type="button" class="widget-restore-chip" data-glance-show
-            aria-label="${t('dashboard.customizeShow', { widget: t('dashboard.todayTitle') })}">
+            aria-label=${t('dashboard.customizeShow', { widget: t('dashboard.todayTitle') })}>
       <i data-lucide="sun" class="widget-restore-chip__icon" aria-hidden="true"></i>
       <span class="widget-restore-chip__label">${t('dashboard.todayTitle')}</span>
       <i data-lucide="plus" class="widget-restore-chip__add" aria-hidden="true"></i>
-    </button>` : '';
+    </button>` : nothing;
   /* DIE OPTIONEN MUESSEN AUCH AM AUSGEBLENDETEN WIDGET ERREICHBAR SEIN (#814).
    * Aufgaben und Kalender sind ab Werk ausgeblendet - das Cockpit deckt ihre
    * vier Domaenen bereits ab -, und ihre Optionen wirken trotzdem auf die ganze
@@ -216,7 +218,7 @@ export function renderHiddenWidgetsTray(cfg: WidgetConfig[], glanceHidden = fals
    * ist der Chip ein geteilter Knopf: links „einblenden" mit einem Tipp wie
    * bisher, rechts am selben Pill ein Pfeil mit dem Menue „<Kachel>
    * einblenden" und „Optionen fuer <Kachel>". */
-  const chips = glanceChip + hidden.map((w) => {
+  const chips = [glanceChip, ...hidden.map((w) => {
     const label = widgetLabel(w.id);
     const menu = widgetHasOptions(w.id) ? popoverMenuHtml({
       id: `widget-restore-menu-${w.id}`,
@@ -228,18 +230,18 @@ export function renderHiddenWidgetsTray(cfg: WidgetConfig[], glanceHidden = fals
         { action: 'widget-options', icon: 'sliders-horizontal', label: t('dashboard.optionsFor', { widget: label }), attrs: { 'data-widget-options': w.id } },
       ],
     }) : '';
-    return `
+    return html`
     <div class="widget-restore-chip-group${menu ? ' widget-restore-chip-group--split' : ''}">
-      <button type="button" class="widget-restore-chip" data-widget-show="${esc(w.id)}"
-              aria-label="${esc(t('dashboard.customizeShow', { widget: label }))}">
-        <i data-lucide="${widgetIcon(w.id)}" class="widget-restore-chip__icon" aria-hidden="true"></i>
-        <span class="widget-restore-chip__label">${esc(label)}</span>
+      <button type="button" class="widget-restore-chip" data-widget-show=${w.id}
+              aria-label=${t('dashboard.customizeShow', { widget: label })}>
+        <i data-lucide=${widgetIcon(w.id)} class="widget-restore-chip__icon" aria-hidden="true"></i>
+        <span class="widget-restore-chip__label">${label}</span>
         <i data-lucide="plus" class="widget-restore-chip__add" aria-hidden="true"></i>
-      </button>${menu}
+      </button>${menu ? foreign(menu) : nothing}
     </div>`;
-  }).join('');
-  return `
-    <section class="widget-restore" aria-label="${t('dashboard.customizeHiddenTitle')}">
+  })];
+  return html`
+    <section class="widget-restore" aria-label=${t('dashboard.customizeHiddenTitle')}>
       <h3 class="widget-restore__title">${t('dashboard.customizeHiddenTitle')}</h3>
       <div class="widget-restore__chips">${chips}</div>
     </section>

@@ -24,7 +24,7 @@
  * Ausfuehren: npm run test:dashboard-today
  */
 import test, { mock } from 'node:test';
-import { markupOf } from './lit-markup.js';
+import { litDocument, markupOf, nodesMarkup } from './lit-markup.js';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import http from 'node:http';
@@ -498,7 +498,11 @@ test('#1449 Browser: endet ein Termin der Familienkarte, baut der Minutentakt ne
 // Route durch den Renderer der Wand - ein von Hand gebautes Objekt haette nur
 // belegt, dass der Renderer liest, was der Test ihm hinlegt.
 
-const { moduleIconHTML } = await import('/nav-icons.js');
+const { moduleIconHTML: moduleIconMarkup } = await import('/nav-icons.js');
+const { html: litHtml } = await import('lit-html');
+const { foreign } = await import('../public/pages/dashboard/markup.ts');
+/** Das Modulzeichen, wie die Seite es zeichnet: der fremde String aus nav-icons.js, durch foreign() geparst. */
+const moduleIconHTML = (/** @type {string} */ name) => markupOf(litHtml`${foreign(moduleIconMarkup(name))}`);
 const wallTask = (title, extra = {}) => /** @type {OverviewTask} */ (/** @type {Partial<OverviewTask>} */ ({ id: 1, title, due_date: '2026-09-24', due_time: '18:00', status: 'open', assigned_users: [], ...extra }));
 
 function onTheWall(iso, zone, fn) {
@@ -548,7 +552,7 @@ test('#1828 Wand: ein Termin fuer zwei zaehlt bei BEIDEN, nicht nur bei der erst
     assert.deepEqual(shared.assigned_users.map((user) => user.display_name).sort(), ['Anna', 'Leo'],
       'Vorbedingung: die Antwort traegt beide Zugewiesenen');
 
-    const html = dash.renderWallSurface(body, null, { now: new Date() });
+    const html = markupOf(dash.renderWallSurface(body, null, { now: new Date() }));
     assert.deepEqual(wallCounts(html), { Leo: 2, Anna: 1 },
       'der gemeinsame Termin zaehlt bei Anna UND bei Leo; Leo hat dazu sein Training');
   }));
@@ -559,10 +563,10 @@ test('#1828 Wand: wer nur durch den gemeinsamen Termin dran ist, steht trotzdem 
     // Die Reihenfolge der Zuweisung darf nichts entscheiden: einmal Leo
     // zuerst, einmal Anna zuerst - beide Male stehen beide da.
     addAssigned('Zahnarzt', '2026-09-24T16:00', '2026-09-24T17:00', [LEO, ADMIN]);
-    assert.deepEqual(wallCounts(dash.renderWallSurface(await getJson('/api/v1/dashboard/'), null, { now: new Date() })), { Anna: 1, Leo: 1 });
+    assert.deepEqual(wallCounts(markupOf(dash.renderWallSurface(await getJson('/api/v1/dashboard/'), null, { now: new Date() }))), { Anna: 1, Leo: 1 });
     clearEvents();
     addAssigned('Zahnarzt', '2026-09-24T16:00', '2026-09-24T17:00', [ADMIN, LEO]);
-    assert.deepEqual(wallCounts(dash.renderWallSurface(await getJson('/api/v1/dashboard/'), null, { now: new Date() })), { Anna: 1, Leo: 1 });
+    assert.deepEqual(wallCounts(markupOf(dash.renderWallSurface(await getJson('/api/v1/dashboard/'), null, { now: new Date() }))), { Anna: 1, Leo: 1 });
   }));
 
 test('#1829 Wand: der Termin zeigt sein gewaehltes Icon, das Kalenderzeichen nur ohne Wahl',
@@ -577,12 +581,12 @@ test('#1829 Wand: der Termin zeigt sein gewaehltes Icon, das Kalenderzeichen nur
     assert.deepEqual(icons, { Werkstatt: 'car', Zahnarzt: 'tooth', Kontrolle: 'drill', Unbekannt: 'gibt-es-nicht' },
       'Vorbedingung: die Antwort traegt das Icon jedes Termins');
     // Vier Zeilen: genau der Deckel der Wand. Der Termin ohne Wahl kommt danach allein.
-    const seals = wallSeals(dash.renderWallSurface(body, null, { now: new Date() }));
+    const seals = wallSeals(markupOf(dash.renderWallSurface(body, null, { now: new Date() })));
     clearEvents();
     addEvent('Ohne Wahl', '2026-09-24T19:00', '2026-09-24T20:00');
     const plain = await getJson('/api/v1/dashboard/');
     assert.equal(plain.upcomingEvents[0].icon, 'calendar', 'Vorbedingung: ohne Wahl traegt die Spalte ihren Default');
-    seals['Ohne Wahl'] = wallSeals(dash.renderWallSurface(plain, null, { now: new Date() }))['Ohne Wahl'];
+    seals['Ohne Wahl'] = wallSeals(markupOf(dash.renderWallSurface(plain, null, { now: new Date() })))['Ohne Wahl'];
     const generic = moduleIconHTML('calendar');
 
     assert.match(seals.Werkstatt, /data-lucide="car"/, 'ein Lucide-Icon steht als Platzhalter fuer createIcons da');
@@ -596,7 +600,7 @@ test('#1829 Wand: der Termin zeigt sein gewaehltes Icon, das Kalenderzeichen nur
 
 test('#1829 Wand: Aufgabe und Mahlzeit behalten ihr Modulzeichen', onTheWall(THU_14_BERLIN, 'Europe/Berlin', () => {
   // Eine Aufgabe, die zufaellig ein Feld `icon` truege, bekaeme kein Terminzeichen.
-  const html = dash.renderWallSurface({ urgentTasks: [wallTask('Muell', { icon: 'car' })], users: [] }, null, { now: new Date() });
+  const html = markupOf(dash.renderWallSurface({ urgentTasks: [wallTask('Muell', { icon: 'car' })], users: [] }, null, { now: new Date() }));
   assert.equal(wallSeals(html).Muell, moduleIconHTML('check-square'));
 }));
 
@@ -620,8 +624,8 @@ test('#1829 Heute wichtig: der Termin zeigt sein gewaehltes Icon wie an der Wand
     setIcon.run('gibt-es-nicht', addEvent('Unbekannt', '2026-09-24T18:00', '2026-09-24T19:00'));
     addEvent('Ohne Wahl', '2026-09-24T19:00', '2026-09-24T20:00');
     const body = await getJson('/api/v1/dashboard/');
-    const sheet = todaySeals(dash.renderTodayCockpit(body, [], false, { now: new Date() }));
-    const wall = wallSeals(dash.renderWallSurface(body, null, { now: new Date() }));
+    const sheet = todaySeals(markupOf(dash.renderTodayCockpit(body, [], false, { now: new Date() })));
+    const wall = wallSeals(markupOf(dash.renderWallSurface(body, null, { now: new Date() })));
     const generic = moduleIconHTML('calendar');
 
     assert.deepEqual(Object.keys(sheet).sort(), ['Kontrolle', 'Ohne Wahl', 'Unbekannt', 'Werkstatt', 'Zahnarzt'],
@@ -640,12 +644,12 @@ test('#1829 Heute wichtig: der Termin zeigt sein gewaehltes Icon wie an der Wand
 test('#1829 Heute wichtig: Aufgabe und Sammelzeile behalten das Modulzeichen',
   onTheWall(THU_14_BERLIN, 'Europe/Berlin', () => {
     // Eine Aufgabe, die zufaellig ein Feld `icon` truege, bekaeme kein Terminzeichen.
-    const single = dash.renderTodayCockpit({ urgentTasks: [wallTask('Muell', { icon: 'car' })], users: [] }, [], false, { now: new Date() });
+    const single = markupOf(dash.renderTodayCockpit({ urgentTasks: [wallTask('Muell', { icon: 'car' })], users: [] }, [], false, { now: new Date() }));
     assert.equal(todaySeals(single).Muell, moduleIconHTML('check-square'));
     // Die Sammelzeile der Ueberfaelligen spricht fuer mehrere Aufgaben, nicht fuer ein Objekt.
     const overdue = [1, 2, 3].map((id) => wallTask(`Alt ${id}`, { id, due_date: '2026-09-20', icon: 'car' }));
     global.window.matchMedia = (query) => ({ matches: /max-width:\s*639px/.test(query), media: query });
-    const grouped = dash.renderTodayCockpit({ urgentTasks: overdue, users: [] }, [], false, { now: new Date(), overdueOpen: false });
+    const grouped = markupOf(dash.renderTodayCockpit({ urgentTasks: overdue, users: [] }, [], false, { now: new Date(), overdueOpen: false }));
     assert.match(grouped, /today-cockpit-card--overdue-group|data-today-overdue/, 'Vorbedingung: auf dem Telefon steht die Sammelzeile');
     assert.doesNotMatch(grouped, /data-lucide="car"/);
   }));
@@ -663,11 +667,11 @@ test('#1828 Wand: auch eine Aufgabe fuer zwei zaehlt bei beiden', onTheWall(THU_
     user_id: user.id, open_count: 1, done_count: 0,
     open: [{ id: task.id, title: task.title, due_date: task.due_date }], done: [],
   });
-  const html = dash.renderWallSurface({
+  const html = markupOf(dash.renderWallSurface({
     urgentTasks: [task],
     wallTasks: [entry(leo), entry(anna)],
     users: [anna, leo],
-  }, null, { now: new Date() });
+  }, null, { now: new Date() }));
   assert.deepEqual(wallCounts(html), { Anna: 1, Leo: 1 });
 }));
 
@@ -736,7 +740,7 @@ function wallRowTime(row) {
 }
 
 function wallRows(events, { tasks = [], tone = 'event' } = {}) {
-  const html = dash.renderWallSurface({ upcomingEvents: events, urgentTasks: tasks, users: [] }, null, { now: new Date() });
+  const html = markupOf(dash.renderWallSurface({ upcomingEvents: events, urgentTasks: tasks, users: [] }, null, { now: new Date() }));
   return [...html.matchAll(new RegExp(`<li class="wall-row wall-row--${tone}">([\\s\\S]*?)</li>`, 'g'))].map(([, row]) => ({
     title: (/wall-row__title">([^<]*)</.exec(row) || [])[1],
     sub: (/wall-row__sub">([^<]*)</.exec(row) || [])[1],
@@ -782,14 +786,14 @@ test('#1698 Wand: eine Spanne nur mit echtem Ende am selben Tag oder in der Nach
     Nachtschicht: '2026-09-24T22:00 - 2026-09-25T06:00',
     'Reise ab heute': '2026-09-24T18:00',
     Ganztags: 'dashboard.allDay',
-    'Seit gestern': 'dashboard.todayUntil{&quot;time&quot;:&quot;2026-09-24T12:00&quot;}',
+    'Seit gestern': 'dashboard.todayUntil{"time":"2026-09-24T12:00"}',
   });
 }));
 
 test('#1698 Wand: das Ende steht in einem eigenen Element - die schmale Flaeche blendet es aus', inBrowser(THU_10_BERLIN, 'Europe/Berlin', async () => {
-  const html = dash.renderWallSurface({
+  const html = markupOf(dash.renderWallSurface({
     upcomingEvents: [ev(1, 'Frueh', '2026-09-24T14:00', '2026-09-24T22:00')], urgentTasks: [], users: [],
-  }, null, { now: new Date() });
+  }, null, { now: new Date() }));
   assert.match(html, /wall-row__time">2026-09-24T14:00<span class="wall-row__time-end"> - 2026-09-24T22:00<\/span><\/span>/);
   // Und das Stylesheet blendet genau dieses Element aus, sobald die Wand
   // schmaler als 520px ist (dort reicht der Platz neben dem Titel nicht).
@@ -811,7 +815,7 @@ test('#1698: das Heute-Blatt nennt den Kalender - die Spanne bleibt der Wand', i
     ['Nur in Yuvomi', 'dashboard.todayEvent', '2026-09-24T15:00'],
     ['Boese', '<img src=x>', '2026-09-24T16:00'],
   ]);
-  const sheet = dash.renderTodayCockpit({ upcomingEvents: events, urgentTasks: [], users: [] }, []);
+  const sheet = markupOf(dash.renderTodayCockpit({ upcomingEvents: events, urgentTasks: [], users: [] }, []));
   assert.match(sheet, /today-cockpit-card__sub">Niklas Arbeitskalender</, 'das Blatt nennt den Kalender');
   assert.match(sheet, /today-cockpit-card__sub">dashboard\.todayEvent</, 'ohne Kalendernamen bleibt das Wort');
   assert.ok(sheet.includes('&lt;img src=x&gt;') && !sheet.includes('<img src=x>'), 'der Name ist Nutzereingabe und laeuft durch esc()');
@@ -833,13 +837,13 @@ test('#1698: die Unterzeile des Blatts bleibt eine Zeile, die Zustandskarte darf
   // Ellipse in einer Zeile. Die Zustandskarte („Heute frei", mit Ausblick)
   // ist ein Satz und bricht um.
   const { renderTodayStateRow } = await import('../public/pages/dashboard/today/program.ts');
-  const sheet = dash.renderTodayCockpit({ upcomingEvents: [ev(1, 'Frueh', '2026-09-24T14:00', '2026-09-24T22:00', { cal_name: 'Niklas Arbeitskalender' })], urgentTasks: [], users: [] }, [], false, { stage: 'compact' });
+  const sheet = markupOf(dash.renderTodayCockpit({ upcomingEvents: [ev(1, 'Frueh', '2026-09-24T14:00', '2026-09-24T22:00', { cal_name: 'Niklas Arbeitskalender' })], urgentTasks: [], users: [] }, [], false, { stage: 'compact' }));
   const [sub] = select(parseHtml(sheet), '.today-cockpit__rows .today-cockpit-card__sub');
   assert.ok(sub, 'Reichweite: die Zeile traegt ihre Unterzeile');
   assert.equal(overviewCss.value(sub, 'white-space'), 'nowrap');
   assert.equal(overviewCss.value(sub, 'text-overflow'), 'ellipsis');
   assert.equal(overviewCss.value(sub, 'overflow'), 'hidden', 'ohne overflow: hidden keine Ellipse');
-  const [stateSub] = select(parseHtml(renderTodayStateRow({ title: 'Heute frei', sub: 'Naechster Termin morgen um 08:00 beim Zahnarzt', icon: 'calendar' })), '.today-cockpit-card__sub');
+  const [stateSub] = select(parseHtml(markupOf(renderTodayStateRow({ title: 'Heute frei', sub: 'Naechster Termin morgen um 08:00 beim Zahnarzt', icon: 'calendar' }))), '.today-cockpit-card__sub');
   assert.ok(stateSub, 'Reichweite: die Zustandskarte traegt ihre Unterzeile');
   assert.equal(overviewCss.value(stateSub, 'white-space'), 'normal', 'die Zustandskarte bricht um');
 }));
@@ -1018,7 +1022,7 @@ test('R20: die Seite setzt den Betrachter, den das Heute-Blatt fragt',
       const model = dash.buildTodayCockpitModel({ urgentTasks: childTasks() }, [], { cap: 8, now: new Date(), groupOverdue: false });
       assert.deepEqual(model.rows.map((row) => row.title), ['Hausaufgaben', 'Blumen giessen', 'Zimmer aufraeumen', 'Steuer', 'Arzt anrufen'],
         'buildTodayCockpitModel faellt auf den gesetzten Betrachter zurueck: das Kind sieht seine Aufgaben zuerst');
-      const sheet = dash.renderTodayCockpit({ urgentTasks: childTasks(), users: [] }, [], false, { stage: 'compact', cap: 3, moreOpen: false });
+      const sheet = markupOf(dash.renderTodayCockpit({ urgentTasks: childTasks(), users: [] }, [], false, { stage: 'compact', cap: 3, moreOpen: false }));
       const shown = [...sheet.slice(0, sheet.indexOf('today-cockpit__more') > -1 ? sheet.indexOf('today-cockpit__more') : sheet.length)
         .matchAll(/today-cockpit-card__value">([^<]*)</g)].map((m) => m[1]);
       assert.deepEqual(shown.slice(0, 3), ['Hausaufgaben', 'Blumen giessen', 'Zimmer aufraeumen'], 'das gezeichnete Blatt ebenso');
@@ -1038,7 +1042,7 @@ test('Entwurf „Heute wichtig": breit drei Zellen, der Einkauf zuletzt, „+N w
   // Aufgaben mit Uhrzeit: Termine stehen auf der breiten Buehne in der Zeitleiste, nicht in der Liste.
   const tasks = /** @type {OverviewTask[]} */ (/** @type {Partial<OverviewTask>[]} */ (Array.from({ length: 9 }, (_, i) => ({ id: i + 1, title: `T${i + 1}`, due_date: '2026-09-24',
     due_time: `${String(11 + i).padStart(2, '0')}:00`, status: 'open', assigned_users: [] }))));
-  const sheet = dash.renderTodayCockpit({ urgentTasks: tasks, users: [], shoppingOpenCount: 3 }, [], false, { now: new Date(), moreOpen: false });
+  const sheet = markupOf(dash.renderTodayCockpit({ urgentTasks: tasks, users: [], shoppingOpenCount: 3 }, [], false, { now: new Date(), moreOpen: false }));
   const strip = /<div class="today-cockpit__rows today-cockpit__rows--next" style="--today-next-cols:(\d)">([\s\S]*?)<\/div>\s*<div class="today-cockpit__foot">/.exec(sheet);
   assert.ok(strip, 'Vorbedingung: die Leiste „Als Naechstes" steht im Blatt, die Fussleiste folgt ihr');
   assert.equal(strip[1], '3', 'drei Spalten');
@@ -1050,7 +1054,7 @@ test('Entwurf „Heute wichtig": breit drei Zellen, der Einkauf zuletzt, „+N w
   assert.match(sheet, /dashboard\.todayMore\{(?:"|&quot;)count(?:"|&quot;):7\}/, 'und zaehlt, was nicht in die Zellen passt');
   assert.ok(sheet.indexOf('today-cockpit-card--shopping') < sheet.indexOf('class="today-cockpit__more'), 'der Einkauf steht vor dem Weg zu den uebrigen (R22 D16)');
 
-  const two = dash.renderTodayCockpit({ urgentTasks: tasks.slice(0, 2), users: [] }, [], false, { now: new Date() });
+  const two = markupOf(dash.renderTodayCockpit({ urgentTasks: tasks.slice(0, 2), users: [] }, [], false, { now: new Date() }));
   assert.match(two, /today-cockpit__rows--next" style="--today-next-cols:2"/, 'zwei Zeilen fuellen zwei Spalten, keine leere dritte');
 }));
 
@@ -1063,9 +1067,9 @@ test('Entwurf „Heute wichtig": die Zellen trennt eine senkrechte Haarlinie, di
     const value = overviewCss.value(strip, 'grid-template-columns', env) ?? '';
     return Number(/^repeat\((\d+),/.exec(value)?.[1] ?? tracks(value).length);
   };
-  const sheet = dash.renderTodayCockpit({ urgentTasks: tasks, users: [], shoppingOpenCount: 3 }, [], false, { now: new Date(), moreOpen: false });
+  const sheet = markupOf(dash.renderTodayCockpit({ urgentTasks: tasks, users: [], shoppingOpenCount: 3 }, [], false, { now: new Date(), moreOpen: false }));
   assert.equal(columnsOf(sheet), 3, 'drei Zellen nebeneinander');
-  assert.equal(columnsOf(dash.renderTodayCockpit({ urgentTasks: tasks.slice(0, 2), users: [] }, [], false, { now: new Date() })), 2, 'zwei Zeilen, zwei Spalten');
+  assert.equal(columnsOf(markupOf(dash.renderTodayCockpit({ urgentTasks: tasks.slice(0, 2), users: [] }, [], false, { now: new Date() }))), 2, 'zwei Zeilen, zwei Spalten');
   const tree = parseHtml(sheet);
   const [strip] = select(tree, '.today-cockpit__rows--next');
   const hairline = `1px solid ${overviewCss.resolve('var(--color-border-subtle)')}`;
@@ -1089,11 +1093,11 @@ test('R23: eine Titelkante im Blatt, mobil Wetter neben den Werkzeugen; die Blat
   const phone = { env: { viewport: 390, containers: { 'dashboard-overview': 390 } } };
   // Die Siegelspalte jeder Zeile ist fest: so breit wie das Paar aus Siegel und
   // Avatar (.seal-pair: 32 + 20 - 8px), mit und ohne Avatar dieselbe Titelkante.
-  const sheet = parseHtml(dash.renderTodayCockpit({
+  const sheet = parseHtml(markupOf(dash.renderTodayCockpit({
     urgentTasks: [assigned({ id: 1, title: 'Mit Avatar', due_date: '2026-09-24', due_time: '11:00', status: 'open' }, MAMA),
       /** @type {OverviewTask} */ (/** @type {Partial<OverviewTask>} */ ({ id: 2, title: 'Ohne', due_date: '2026-09-24', due_time: '12:00', status: 'open', assigned_users: [] }))],
     users: [],
-  }, [], false, { now: new Date(), stage: 'compact' }));
+  }, [], false, { now: new Date(), stage: 'compact' })));
   const rows = select(sheet, '.today-cockpit__rows > .today-cockpit-card');
   assert.ok(rows.length >= 2, 'Vorbedingung: zwei Zeilen');
   for (const opts of [wide, phone]) {
@@ -1102,7 +1106,7 @@ test('R23: eine Titelkante im Blatt, mobil Wetter neben den Werkzeugen; die Blat
     assert.deepEqual(first.map((track) => px(track)), rows.map(() => tokenPx('--target-sm') + tokenPx('--space-5') - tokenPx('--space-2')), 'so breit wie das Paar aus Siegel und Avatar');
   }
   // Mobil: Datum und Wetter in der Hoehe der Knoepfe, der Gruss darunter.
-  const [header] = select(parseHtml(dash.renderDashboardOverview(/** @type {any} */ ({ id: 1, display_name: 'Anna' }), false, null, {})), '.dashboard-overview__header');
+  const [header] = select(parseHtml(markupOf(dash.renderDashboardOverview(/** @type {any} */ ({ id: 1, display_name: 'Anna' }), false, null, {}))), '.dashboard-overview__header');
   assert.ok(header, 'Reichweite: der Kopf der Uebersicht');
   const areas = (/** @type {typeof wide} */ opts) => [...(overviewCss.value(header, 'grid-template-areas', opts) ?? '').matchAll(/"([^"]*)"/g)].map((m) => m[1].trim().split(/\s+/));
   assert.deepEqual(areas(phone), [['date', 'tools'], ['weather', 'tools'], ['title', 'title']], 'mobil: Wetter neben den Werkzeugen, der Gruss ueber die volle Breite darunter');
@@ -1177,7 +1181,7 @@ test('Heute-Blatt: die Zeitleiste zeigt den ganzen Tag je Person, die Summe nenn
   const before = globalThis.__sharedSurname;
   globalThis.__sharedSurname = realSharedSurname;
   let sheet;
-  try { sheet = dash.renderTodayCockpit(timelineDay(), []); } finally { globalThis.__sharedSurname = before; }
+  try { sheet = markupOf(dash.renderTodayCockpit(timelineDay(), [])); } finally { globalThis.__sharedSurname = before; }
   const timeline = timelineOf(sheet);
   assert.ok(timeline, 'auf der breiten Buehne steht die Leiste ueber den Zeilen');
   // „Alle" zuerst, dann die Mitglieder in Haushaltsreihenfolge; Linda hat heute nichts.
@@ -1197,20 +1201,20 @@ test('Heute-Blatt: die Zeitleiste zeigt den ganzen Tag je Person, die Summe nenn
   assert.match(timeline, /<span class="sr-only"> dashboard\.todayUntil\{(?:"|&quot;)time(?:"|&quot;):(?:"|&quot;)2026-09-24T13:00/, 'das Ende hoert der Screenreader (Befund 4)');
   // 10:00 auf der Achse 07-22.
   assert.match(timeline, /--tl-now:0\.2(?![\d])|--tl-now:0\.19999/);
-  assert.match(sheet, /today-cockpit__summary">dashboard\.todaySummaryEventsAhead\{&quot;count&quot;:4\} · dashboard\.todaySummaryOverdue\{&quot;count&quot;:1\}</,
+  assert.match(sheet, /today-cockpit__summary">dashboard\.todaySummaryEventsAhead\{"count":4\} · dashboard\.todaySummaryOverdue\{"count":1\}</,
     'noch vier Termine samt laufendem und ganztaegigem (der Zahnarzt ist vorbei), eine ueberfaellige Aufgabe');
 }));
 
 test('Heute-Blatt: keine Zeitleiste neben der Termin-Kachel, auf dem Telefon nur die Kurzfassung', inBrowser(THU_10_BERLIN, 'Europe/Berlin', () => {
-  const withTile = dash.renderTodayCockpit(timelineDay(), [{ id: 'calendar', visible: true }]);
+  const withTile = markupOf(dash.renderTodayCockpit(timelineDay(), [{ id: 'calendar', visible: true }]));
   assert.ok(!withTile.includes('today-timeline'), 'die Leiste waere das Echo der Kachel');
   assert.ok(!withTile.includes('todaySummaryEventsAhead'), 'und die Termine zaehlt die Kachel');
   assert.match(withTile, /todaySummaryOverdue/, 'das Ueberfaellige spricht weiter, solange die Aufgaben im Blatt sprechen');
   global.window.matchMedia = (query) => /** @type {MediaQueryList} */ ({ matches: /max-width:\s*639px/.test(query), media: query });
-  const phone = dash.renderTodayCockpit(timelineDay(), []);
+  const phone = markupOf(dash.renderTodayCockpit(timelineDay(), []));
   // Mobil die Kurzfassung des Entwurfs: Bild, ohne Knoepfe und ohne Text in
   // den Balken - die Termine bleiben Zeilen.
-  assert.match(phone, /<div class="today-timeline today-timeline--mini" aria-hidden="true"/);
+  assert.match(phone, /<div aria-hidden="true" class="today-timeline today-timeline--mini"/);
   assert.ok(!phone.includes('data-timeline-event'), 'kein Tippziel in einem 10px-Balken');
   // Die Termine kommen aus dem Bild (D1) und fuehren (D6): zwei Zeilen Deckel,
   // das Ganztaegige zuerst, dann die laufende Schule. Fussball (nur in der
@@ -1218,14 +1222,14 @@ test('Heute-Blatt: keine Zeitleiste neben der Termin-Kachel, auf dem Telefon nur
   // „+3 weitere" - gemischt, also zum Aufklappen statt am Kalendertag.
   const shown = phone.slice(0, phone.indexOf('id="today-cockpit-more"'));
   assert.deepEqual([...shown.matchAll(/today-cockpit-card__value">([^<]*)</g)].map((m) => m[1]), ['Ausflug', 'Schule']);
-  assert.match(phone, /id="today-cockpit-more" hidden>[\s\S]*?today-cockpit-card__value">Fussball</, 'der Fussball steht als Zeile');
-  assert.match(phone, /<button type="button" class="today-cockpit__more[\s\S]*?dashboard\.todayMore\{&quot;count&quot;:3\}/);
+  assert.match(phone, /id="today-cockpit-more" class="today-cockpit__rows today-cockpit__rows--more" hidden>[\s\S]*?today-cockpit-card__value">Fussball</, 'der Fussball steht als Zeile');
+  assert.match(phone, /<button type="button" data-today-more aria-controls="today-cockpit-more" class="today-cockpit__more[\s\S]*?dashboard\.todayMore\{"count":3\}/);
 }));
 
 test('Heute-Blatt: ein Termin der Zeitleiste steht nicht noch einmal in der Liste - sein Block klappt die Zeile auf', inBrowser(THU_10_BERLIN, 'Europe/Berlin', () => {
   const day = timelineDay();
   day.upcomingEvents.push(ev(16, 'Elternabend', '2026-09-24T19:00', '2026-09-24T20:30', { assigned_users: [person(1), person(2)] }));
-  const sheet = dash.renderTodayCockpit(day, []);
+  const sheet = markupOf(dash.renderTodayCockpit(day, []));
   const list = sheet.slice(sheet.indexOf('class="today-cockpit__rows'));
   // Seit der Critique (Befund 3) steht auch das Ganztaegige in der Leiste - als
   // Band ueber der Achse; die Liste traegt keinen dieser Termine mehr.
@@ -1234,7 +1238,7 @@ test('Heute-Blatt: ein Termin der Zeitleiste steht nicht noch einmal in der List
     assert.ok(!list.includes(`today-cockpit-card__value">${title}<`), `${title} steht nur in der Leiste`);
   }
   // Der Block ist ein Aufklapp-Knopf auf die Zeile darunter, zugeklappt bis zum Klick.
-  assert.match(sheet, /<button type="button" class="today-timeline__event today-timeline__event--next" data-timeline-event="14@2026-09-24T20:15" tabindex="-1"\s+aria-expanded="false" aria-controls="today-timeline-detail" title="Filmabend · [^"]*">/);
+  assert.match(sheet, /<button type="button" aria-controls="today-timeline-detail" class="today-timeline__event today-timeline__event--next" data-timeline-event="14@2026-09-24T20:15" tabindex="-1"\s+aria-expanded="false" title="Filmabend · [^"]*">/);
   assert.match(sheet, /id="today-timeline-detail" hidden>/);
   // Je Termin eine Zeile, auch wenn er in zwei Spuren steht; sie traegt die Zuweisung.
   assert.equal(sheet.match(/data-timeline-detail="16@2026-09-24T19:00"/g)?.length, 1);
@@ -1242,7 +1246,7 @@ test('Heute-Blatt: ein Termin der Zeitleiste steht nicht noch einmal in der List
   const detail16 = /data-timeline-detail="16@2026-09-24T19:00"[\s\S]*?<\/div>/.exec(sheet)[0];
   assert.ok(!detail16.includes('class="sr-only">, '), 'die Unterzeile nennt alle - kein zweiter Name hinter dem Avatar');
   // Aufgeklappt aus dem gemerkten Zustand: die Region und genau diese Zeile stehen.
-  const open = dash.renderTodayCockpit(day, [], false, { timelineOpen: '15@2026-09-24T16:00' });
+  const open = markupOf(dash.renderTodayCockpit(day, [], false, { timelineOpen: '15@2026-09-24T16:00' }));
   assert.match(open, /id="today-timeline-detail">/);
   assert.match(open, /data-timeline-detail="15@2026-09-24T16:00">/);
   assert.match(open, /data-timeline-event="15@2026-09-24T16:00"\s+aria-expanded="true"/);
@@ -1251,11 +1255,11 @@ test('Heute-Blatt: ein Termin der Zeitleiste steht nicht noch einmal in der List
 
 test('Heute-Blatt: steht in der Leiste noch etwas aus, ist der Tag nicht „frei"; auf dem Telefon bleiben die Termine Zeilen', inBrowser(THU_10_BERLIN, 'Europe/Berlin', () => {
   const onlyEvents = { upcomingEvents: [ev(14, 'Filmabend', '2026-09-24T20:15', '2026-09-24T22:00')], urgentTasks: [], users: TIMELINE_USERS };
-  const wide = dash.renderTodayCockpit(onlyEvents, []);
+  const wide = markupOf(dash.renderTodayCockpit(onlyEvents, []));
   assert.ok(!wide.includes('today-cockpit-card--state'), 'der Filmabend steht noch aus - weder „frei" noch „nichts mehr"');
   assert.match(wide, /today-timeline__title">Filmabend</);
   global.window.matchMedia = (query) => ({ matches: /max-width:\s*639px/.test(query), media: query });
-  const phone = dash.renderTodayCockpit(onlyEvents, []);
+  const phone = markupOf(dash.renderTodayCockpit(onlyEvents, []));
   assert.match(phone, /today-cockpit-card__value">Filmabend</, 'ohne Leiste bleibt der Termin eine Zeile');
 }));
 
@@ -1265,9 +1269,9 @@ test('Heute-Blatt: steht in der Leiste noch etwas aus, ist der Tag nicht „frei
 const THU_1805_BERLIN = '2026-09-24T16:05:00Z';
 
 test('Entwurf „Heute wichtig": der Kopf steht mit Siegel und Summe in der Karte, im Anpassen-Modus darueber', inBrowser(THU_10_BERLIN, 'Europe/Berlin', () => {
-  const sheet = dash.renderTodayCockpit(timelineDay(), []);
+  const sheet = markupOf(dash.renderTodayCockpit(timelineDay(), []));
   assert.match(sheet, /<div class="today-cockpit__grid">\s*<div class="today-cockpit__header">\s*<span class="module-seal today-cockpit__seal" aria-hidden="true"><i data-lucide="sun-moon"/);
-  const editing = dash.renderTodayCockpit(timelineDay(), [], true);
+  const editing = markupOf(dash.renderTodayCockpit(timelineDay(), [], true));
   assert.match(editing, /today-cockpit--editing"[^>]*>\s*<div class="today-cockpit__header">/, 'im Anpassen-Modus steht er ueber der Karte - mobil klappt das Band dort auf ihn zusammen');
   assert.match(editing, /data-glance-hide/);
 }));
@@ -1277,8 +1281,8 @@ test('Critique 2026-10-26: das Abendessen ist ein Punkt, als Naechstes markiert,
     ...timelineDay(),
     todayMeals: /** @type {OverviewMeal[]} */ (/** @type {Partial<OverviewMeal>[]} */ ([{ id: 9, meal_type: 'dinner', title: 'Lachs & Ofengemuese' }])),
   };
-  const sheet = dash.renderTodayCockpit(day, []);
-  const meal = /<button type="button" class="([^"]*)" data-timeline-event="meal-9"([^>]*)>([\s\S]*?)<\/button>/.exec(sheet);
+  const sheet = markupOf(dash.renderTodayCockpit(day, []));
+  const meal = /<button type="button" aria-controls="today-timeline-detail" class="([^"]*)" data-timeline-event="meal-9"([^>]*)>([\s\S]*?)<\/button>/.exec(sheet);
   assert.ok(meal, 'die Mahlzeit steht in der Leiste');
   assert.match(meal[1], /today-timeline__event--point/, 'als Punkt, ohne erfundene Dauer');
   assert.match(meal[1], /today-timeline__event--upnext/, 'das Naechste spricht in der Leiste (Befund 2)');
@@ -1297,8 +1301,8 @@ test('Critique 2026-10-26: das Abendessen ist ein Punkt, als Naechstes markiert,
 
   // Unter der breiten Buehne: Kurzfassung, und die Mahlzeit ist die erste
   // Zeile mit Uhrzeit (D6: das Ganztaegige steht davor) - „in 25 Min" im Modulton.
-  const compact = dash.renderTodayCockpit(day, [], false, { stage: 'compact' });
-  assert.match(compact, /today-timeline--mini" aria-hidden="true"/);
+  const compact = markupOf(dash.renderTodayCockpit(day, [], false, { stage: 'compact' }));
+  assert.match(compact, /aria-hidden="true" class="today-timeline today-timeline--mini"/);
   const order = [...compact.slice(compact.indexOf('class="today-cockpit__rows')).matchAll(/today-cockpit-card__value">([^<]*)</g)].map((m) => m[1]);
   assert.deepEqual(order.slice(0, 2), ['Ausflug', 'Lachs &amp; Ofengemuese'], 'Ganztaegiges, dann das Naechste');
   assert.match(compact, /today-cockpit-card__time today-cockpit-card__time--soon">[^<]*25[^<]*</, '„in 25 Min" im Modulton');
@@ -1313,7 +1317,7 @@ test('Critique 2026-10-26: die eigene Schicht steht als Block in der eigenen Spu
     myShiftsToday: [{ date_key: '2026-09-24', shift_type: { id: 7, name: 'Fruehschicht', short_code: 'F', start_time: '06:00', end_time: '14:00' } }],
   };
   const viewer = TIMELINE_USERS[1];
-  const sheet = dash.renderTodayCockpit(day, [], false, { viewer });
+  const sheet = markupOf(dash.renderTodayCockpit(day, [], false, { viewer }));
   const lanes = [...sheet.matchAll(/today-timeline__name">([^<]*)<\/span><\/span>\s*<ul class="today-timeline__track" aria-label="[^"]*">([\s\S]*?)<\/ul>/g)];
   const linda = lanes.find((m) => m[1].startsWith('Linda'));
   assert.ok(linda, 'Linda bekommt eine Spur - durch ihre Schicht');
@@ -1358,7 +1362,7 @@ const busyAfternoon = () => ({
 });
 const reachableText = (html) => html.slice(html.indexOf('class="today-cockpit__rows'));
 const eventRowIds = (html) => [...html.matchAll(/data-object-kind="event" data-object-id="(\d+)"/g)].map((m) => Number(m[1]));
-const summaryEvents = (html) => Number(/todaySummaryEventsAhead\{&quot;count&quot;:(\d+)\}/.exec(html)?.[1] ?? 0);
+const summaryEvents = (html) => Number(/todaySummaryEventsAhead\{"count":(\d+)\}/.exec(html)?.[1] ?? 0);
 const onPhone = () => { global.window.matchMedia = (query) => /** @type {MediaQueryList} */ ({ matches: /max-width:\s*639px/.test(query), media: query }); };
 
 for (const stage of ['compact', 'phone']) {
@@ -1368,9 +1372,9 @@ for (const stage of ['compact', 'phone']) {
     // Aufgeklappt, damit auch die Zeilen hinter „+N weitere" als Text dastehen;
     // mit drei Zeilen Deckel sind Mahlzeit und Termine verdeckt, also gemischt
     // und hier aufzuklappen statt am Kalendertag (D6: die Leiste fuehrt).
-    const sheet = dash.renderTodayCockpit(busyAfternoon(), [], false, { stage, viewer, moreOpen: true, cap: 3 });
+    const sheet = markupOf(dash.renderTodayCockpit(busyAfternoon(), [], false, { stage, viewer, moreOpen: true, cap: 3 }));
     assert.equal(/data-today-stage="([^"]+)"/.exec(sheet)?.[1], stage, 'Vorbedingung: die Buehne');
-    assert.match(sheet, /today-timeline--mini" aria-hidden="true"/, 'Vorbedingung: die Kurzfassung steht');
+    assert.match(sheet, /aria-hidden="true" class="today-timeline today-timeline--mini"/, 'Vorbedingung: die Kurzfassung steht');
     const text = reachableText(sheet);
     assert.match(text, /today-cockpit-card__value">Filmabend</, 'der Filmabend aus der Familienliste ist als Text erreichbar');
     assert.match(text, /today-cockpit-card__value">Apfelschnitze</, 'der Snack um 15:30 steht als Zeile');
@@ -1388,20 +1392,20 @@ for (const stage of ['compact', 'phone']) {
 
 test('D1: steht der Rest am Kalendertag, zaehlt der Kopf sichtbare und verdeckte Termine wie „+N weitere"', inBrowser(THU_1430_BERLIN, 'Europe/Berlin', () => {
   const day = { ...busyAfternoon(), todayMeals: [], myShiftsToday: [] };
-  const sheet = dash.renderTodayCockpit(day, [], false, { stage: 'compact', cap: 2 });
-  const more = /<a href="\/calendar\?date=2026-09-24" class="today-cockpit__more[\s\S]*?dashboard\.todayMore\{&quot;count&quot;:(\d+)\}/.exec(sheet);
+  const sheet = markupOf(dash.renderTodayCockpit(day, [], false, { stage: 'compact', cap: 2 }));
+  const more = /<a href="\/calendar\?date=2026-09-24" class="today-cockpit__more[\s\S]*?dashboard\.todayMore\{"count":(\d+)\}/.exec(sheet);
   assert.ok(more, 'Vorbedingung: nur Termine verdeckt - „+N weitere" fuehrt an den Kalendertag');
   assert.equal(eventRowIds(reachableText(sheet)).length + Number(more[1]), summaryEvents(sheet));
   assert.equal(summaryEvents(sheet), 4, 'Kita, Elternabend, Ausflug, Filmabend - ohne den beendeten Zahnarzt');
 }));
 
 test('D1: die laufende eigene Schicht steht unter der breiten Buehne einmal als Zeile', inBrowser(THU_10_BERLIN, 'Europe/Berlin', () => {
-  const sheet = dash.renderTodayCockpit(busyAfternoon(), [], false, { stage: 'compact', viewer: TIMELINE_USERS[1], moreOpen: true });
+  const sheet = markupOf(dash.renderTodayCockpit(busyAfternoon(), [], false, { stage: 'compact', viewer: TIMELINE_USERS[1], moreOpen: true }));
   assert.equal(reachableText(sheet).match(/data-object-kind="shift"/g)?.length, 1, 'aus der Leiste, nicht noch einmal aus dem Beitrag');
 }));
 
 test('D1: breit bleibt es - getimte Termine nur in der Leiste, der Kopf zaehlt, was noch kommt (D5)', inBrowser(THU_1430_BERLIN, 'Europe/Berlin', () => {
-  const sheet = dash.renderTodayCockpit(busyAfternoon(), [], false, { stage: 'wide', viewer: TIMELINE_USERS[1], moreOpen: true });
+  const sheet = markupOf(dash.renderTodayCockpit(busyAfternoon(), [], false, { stage: 'wide', viewer: TIMELINE_USERS[1], moreOpen: true }));
   assert.equal(eventRowIds(reachableText(sheet)).length, 0, 'keine Terminzeile neben der Leiste');
   assert.match(sheet, /today-timeline__title">Filmabend</, 'der Filmabend steht in der Leiste');
   assert.match(sheet, /today-timeline__title">Zahnarzt</, 'der beendete Zahnarzt steht im Bild');
@@ -1434,7 +1438,7 @@ const plannedMeals = (types) => types.map((meal_type) => ({ ...MEAL_BY_TYPE[meal
 const berlinClock = (clock) => new Date(`2026-09-24T${clock}:00+02:00`);
 // Geplant, in der Reihenfolge des Tages: welche Mahlzeiten stehen als Zeile an der Wand?
 const wallMealsAt = (now, todayMeals) => {
-  const html = dash.renderWallSurface({ todayMeals, upcomingEvents: [], familyEvents: [], urgentTasks: [], users: [] }, null, { now });
+  const html = markupOf(dash.renderWallSurface({ todayMeals, upcomingEvents: [], familyEvents: [], urgentTasks: [], users: [] }, null, { now }));
   return todayMeals.map((meal) => meal.title).filter((title) => html.includes(title));
 };
 const [MUESLI, SUPPE, APFEL, AUFLAUF] = ['breakfast', 'lunch', 'snack', 'dinner'].map((type) => MEAL_BY_TYPE[type].title);
@@ -1478,7 +1482,7 @@ for (const device of ['America/New_York', 'Asia/Tokyo']) {
 
 test('#2393: der Punkt auf der Leiste bleibt ein Punkt - nur die Zeile lebt laenger', inBrowser(THU_1430_BERLIN, 'Europe/Berlin', () => {
   const data = { todayMeals: plannedMeals(['lunch', 'dinner']), upcomingEvents: [], familyEvents: [], urgentTasks: [], users: [] };
-  const sheet = dash.renderTodayCockpit(data, [], false, { stage: 'compact', moreOpen: true });
+  const sheet = markupOf(dash.renderTodayCockpit(data, [], false, { stage: 'compact', moreOpen: true }));
   assert.match(reachableText(sheet), new RegExp(`today-cockpit-card__value">${SUPPE}<`), 'die Zeile steht');
   assert.equal(sheet.match(/today-timeline__bar--past/g)?.length, 1, 'die Kurzfassung zeigt das Mittagessen als vergangen, das Abendessen nicht');
 }));
@@ -1491,7 +1495,7 @@ test('#2393: der Punkt auf der Leiste bleibt ein Punkt - nur die Zeile lebt laen
 // Was nur das Auge pruefen kann (Ringe, Kante, Fuge), prueft die Sichtpruefung.
 
 test('Lauf 2, D2: das Naechste traegt eine Fahne in der Achse - nur es, aria-hidden, im Modulton, mit seiner Relativzeit', inBrowser(THU_10_BERLIN, 'Europe/Berlin', () => {
-  const sheet = dash.renderTodayCockpit(timelineDay(), []);
+  const sheet = markupOf(dash.renderTodayCockpit(timelineDay(), []));
   const flags = [...sheet.matchAll(/<span class="today-timeline__flag"([^>]*)>([^<]*)<\/span>/g)];
   assert.equal(flags.length, 1, 'genau eine Fahne');
   const [, attrs, label] = flags[0];
@@ -1506,12 +1510,12 @@ test('Lauf 2, D2: das Naechste traegt eine Fahne in der Achse - nur es, aria-hid
   const axis = /<div class="today-timeline__axis" aria-hidden="true">([\s\S]*?)<\/div>/.exec(sheet)[1];
   assert.ok(axis.includes('today-timeline__flag'), 'in der Achse');
   // EINE Quelle: der Block nennt seine Zeit nicht noch einmal sichtbar.
-  const block = /<button type="button" class="[^"]*today-timeline__event--upnext[^"]*"[^>]*>([\s\S]*?)<\/button>/.exec(sheet)[1];
+  const block = /<button type="button" aria-controls="today-timeline-detail" class="[^"]*today-timeline__event--upnext[^"]*"[^>]*>([\s\S]*?)<\/button>/.exec(sheet)[1];
   assert.ok(!block.includes('today-timeline__time'), 'keine sichtbare Zeit im Block neben der Fahne');
   assert.ok(block.includes(`<span class="sr-only" data-timeline-when>, ${label}</span>`), 'der zugaengliche Name behaelt sie - dieselbe Auskunft');
   assert.match(block, /dashboard\.todayTimelineNext/);
   // Ohne Kommendes keine Fahne.
-  const late = dash.renderTodayCockpit(timelineDay(), [], false, { now: new Date('2026-09-24T20:30:00Z') });
+  const late = markupOf(dash.renderTodayCockpit(timelineDay(), [], false, { now: new Date('2026-09-24T20:30:00Z') }));
   assert.ok(!late.includes('today-timeline__flag'), 'um 22:30 kommt nichts mehr');
 }));
 
@@ -1520,7 +1524,7 @@ test('Lauf 2, D2: die Fahne weicht der Jetzt-Pille aus und bleibt in der Achse -
   // Leiste schreiben: --tl-at (Blockanfang), --tl-now und --tl-now-half (die
   // Jetzt-Pille), --tl-flag-w (die eigene Breite). Gerechnet auf einer 1000px
   // breiten Achse, an der gezeichneten Fahne.
-  const sheet = dash.renderTodayCockpit(timelineDay(), []);
+  const sheet = markupOf(dash.renderTodayCockpit(timelineDay(), []));
   const AXIS = 1000;
   /** @param {{ at: number, now: number | null, half?: number, width?: number }} spot */
   const flagLeft = ({ at, now, half = 24, width = 60 }) => {
@@ -1599,7 +1603,7 @@ test('Lauf 2, D2: beginnt das Naechste, baut der Minutentakt neu - der Block lae
   const before = dash.todayFingerprint(timelineDay(), [], new Date('2026-09-24T13:59:00Z'));
   const after = dash.todayFingerprint(timelineDay(), [], new Date('2026-09-24T14:01:00Z'));
   assert.notEqual(before, after, 'um 16:00 beginnt der Fussball - es endet nichts, und doch ist es ein anderer Stand');
-  const sheet = dash.renderTodayCockpit(timelineDay(), [], false, { now: new Date('2026-09-24T14:01:00Z') });
+  const sheet = markupOf(dash.renderTodayCockpit(timelineDay(), [], false, { now: new Date('2026-09-24T14:01:00Z') }));
   assert.match(sheet, /<span class="today-timeline__flag"[^>]*data-flag-at="1215"/, 'die Fahne steht jetzt am Filmabend');
 }));
 
@@ -1720,7 +1724,7 @@ test('Lauf 2, P2: die Zeile gleitet auf und zu wie „+N weitere"; der Wechsel b
 
 test('Lauf 2, P2: die aufgeklappte Zeile nennt Beginn - Ende; der Punkt nur seinen Beginn; die Zeit steht am Titel', inBrowser(THU_1805_BERLIN, 'Europe/Berlin', () => {
   const day = { ...timelineDay(), todayMeals: /** @type {OverviewMeal[]} */ (/** @type {Partial<OverviewMeal>[]} */ ([{ id: 9, meal_type: 'dinner', title: 'Lachs' }])) };
-  const sheet = dash.renderTodayCockpit(day, []);
+  const sheet = markupOf(dash.renderTodayCockpit(day, []));
   const detail = (key) => new RegExp(`data-timeline-detail="${key}"[^>]*>([\\s\\S]*?)</(?:a|button)>`).exec(sheet)?.[1] ?? '';
   assert.match(detail('14@2026-09-24T20:15'), /today-cockpit-card__time">2026-09-24T20:15 - 2026-09-24T22:00</, 'der Filmabend: 20:15 - 22:00');
   assert.match(detail('14@2026-09-24T20:15'), /today-cockpit-card__value">Filmabend</, 'mit dem vollen Titel');
@@ -1729,7 +1733,7 @@ test('Lauf 2, P2: die aufgeklappte Zeile nennt Beginn - Ende; der Punkt nur sein
   assert.ok(!meal.includes(' - '), 'kein Ende am Punkt');
   assert.match(meal, /today-cockpit-card__sub">[^<·]+</, 'die Unterzeile traegt nur die Art, die Zeit steht rechts');
   // Die Liste bleibt beim Beginn allein (#1698).
-  const compact = dash.renderTodayCockpit(day, [], false, { stage: 'compact' });
+  const compact = markupOf(dash.renderTodayCockpit(day, [], false, { stage: 'compact' }));
   assert.ok(!/today-cockpit__rows[\s\S]*2026-09-24T20:15 - /.test(compact), 'die Zeile der Liste nennt keine Spanne');
   // Die Zeit folgt dem Titel: in der aufgeklappten Zeile waechst die
   // Titelspalte nur bis zu ihrem Inhalt und das Raster steht am Anfang - in
@@ -1747,7 +1751,7 @@ test('Lauf 2, P2: die aufgeklappte Zeile nennt Beginn - Ende; der Punkt nur sein
 }));
 
 test('Lauf 2, P2: das Naechste und der gewaehlte Block sehen verschieden aus - Kante innen, Ring aussen, beide neben dem Fokusring', inBrowser(THU_10_BERLIN, 'Europe/Berlin', () => {
-  const sheet = dash.renderTodayCockpit(timelineDay(), []);
+  const sheet = markupOf(dash.renderTodayCockpit(timelineDay(), []));
   /** Ein Block der Leiste: `upnext` das Naechste, sonst ein anderer; `chosen` aufgeklappt, `focus` mit Tastaturfokus. */
   const block = ({ upnext = false, chosen = false, focus = false } = {}) => {
     const drawn = parseHtml(sheet);
@@ -1789,7 +1793,7 @@ test('Lauf 2, P2: das Naechste und der gewaehlte Block sehen verschieden aus - K
 
 test('Re-Kritik D7: gestaucht zeigt ein Block nur seinen Ton, eine Mahlzeit nur ihren Punkt - keine Buchstabenreste, der Titel bleibt im Dokument', inBrowser(THU_1805_BERLIN, 'Europe/Berlin', () => {
   const day = { ...timelineDay(), todayMeals: /** @type {OverviewMeal[]} */ (/** @type {Partial<OverviewMeal>[]} */ ([{ id: 9, meal_type: 'dinner', title: 'Lachs' }])) };
-  const drawn = parseHtml(dash.renderTodayCockpit(day, []));
+  const drawn = parseHtml(markupOf(dash.renderTodayCockpit(day, [])));
   const [blockTitle] = select(drawn, '.today-timeline__slot:not(.today-timeline__slot--point) .today-timeline__title');
   const [pointTitle] = select(drawn, '.today-timeline__slot--point .today-timeline__title');
   assert.ok(blockTitle && pointTitle, 'Vorbedingung: ein Block und eine Mahlzeit stehen in der Leiste');
@@ -1838,7 +1842,7 @@ test('Lauf 2, P2: der Fokus auf einem Block ueberlebt den Neuaufbau in seiner Sp
       '#today-cockpit-title',
     ], 'schmal die Zeile mit demselben Ziel, dann der Tab-Stopp der Leiste, zuletzt der Kopf');
     assert.deepEqual(dash.todayFocusFallbacks({ closest: () => null }), [], 'ausserhalb des Blatts keine');
-    assert.match(dash.renderTodayCockpit(timelineDay(), []), /<h2 id="today-cockpit-title" tabindex="-1">/, 'der Kopf nimmt den Fokus an');
+    assert.match(markupOf(dash.renderTodayCockpit(timelineDay(), [])), /<h2 id="today-cockpit-title" tabindex="-1">/, 'der Kopf nimmt den Fokus an');
   } finally {
     globalThis.CSS = prevCss;
   }
@@ -1846,7 +1850,7 @@ test('Lauf 2, P2: der Fokus auf einem Block ueberlebt den Neuaufbau in seiner Sp
 
 test('Lauf 2, P2: der Uebertrag von gestern nennt in der aufgeklappten Zeile sein „bis", keine Spanne', inBrowser(THU_10_BERLIN, 'Europe/Berlin', () => {
   const day = { ...timelineDay(), upcomingEvents: [...timelineDay().upcomingEvents, ev(17, 'Nachtdienst', '2026-09-23T22:00', '2026-09-24T11:00')] };
-  const sheet = dash.renderTodayCockpit(day, []);
+  const sheet = markupOf(dash.renderTodayCockpit(day, []));
   const detail = /data-timeline-detail="17@2026-09-23T22:00"[^>]*>([\s\S]*?)<\/a>/.exec(sheet)?.[1] ?? '';
   assert.match(detail, /today-cockpit-card__time">dashboard\.todayUntil\{[^<]*11:00[^<]*\}</, 'er laeuft seit gestern: „bis 11:00"');
   assert.ok(!detail.includes(' - '), 'kein „bis 11:00 - 11:00"');
@@ -1882,8 +1886,8 @@ for (const stage of ['compact', 'phone']) {
     const before = globalThis.__renderAvatarStack;
     globalThis.__renderAvatarStack = (users) => `<span title="${users[0].display_name}"></span>`;
     let sheet;
-    try { sheet = dash.renderTodayCockpit(lateLanes(), [], false, { stage }); } finally { globalThis.__renderAvatarStack = before; }
-    assert.match(sheet, /today-timeline--mini" aria-hidden="true"/, 'Vorbedingung: die Kurzfassung steht');
+    try { sheet = markupOf(dash.renderTodayCockpit(lateLanes(), [], false, { stage })); } finally { globalThis.__renderAvatarStack = before; }
+    assert.match(sheet, /aria-hidden="true" class="today-timeline today-timeline--mini"/, 'Vorbedingung: die Kurzfassung steht');
     const mini = miniOf(sheet);
     const faces = [...mini.matchAll(/title="([^"]+)"/g)].map((m) => m[1]);
     assert.deepEqual(faces, ['Emma Johnson', 'Leo Johnson'], 'Alex hat heute nichts mehr vor sich - keine Spur');
@@ -1896,7 +1900,7 @@ for (const stage of ['compact', 'phone']) {
 
 test('D3: ueberlappende Termine einer Spur stehen in Teilspuren (item.row), nicht ineinander', inBrowser(THU_1430_BERLIN, 'Europe/Berlin', () => {
   onPhone();
-  const sheet = dash.renderTodayCockpit(lateLanes(), [], false, { stage: 'phone' });
+  const sheet = markupOf(dash.renderTodayCockpit(lateLanes(), [], false, { stage: 'phone' }));
   const [emma, leo] = lanesOfMini(sheet);
   assert.equal(emma.rows, 1, 'Schule und Kita folgen aufeinander - eine Reihe');
   assert.equal(leo.rows, 2, 'Training und Team-Call ueberlappen - zwei Reihen');
@@ -1919,12 +1923,12 @@ test('D3: ueberlappende Termine einer Spur stehen in Teilspuren (item.row), nich
 test('D3: hat keine Spur mehr etwas vor sich, entfaellt die Kurzfassung - die Zeilen sprechen', inBrowser(THU_1430_BERLIN, 'Europe/Berlin', () => {
   onPhone();
   const day = { upcomingEvents: [ev(51, 'Zahnarzt', '2026-09-24T08:30', '2026-09-24T09:30', { assigned_users: [person(1)] })], urgentTasks: [], users: TIMELINE_USERS };
-  const sheet = dash.renderTodayCockpit(day, [], false, { stage: 'phone' });
+  const sheet = markupOf(dash.renderTodayCockpit(day, [], false, { stage: 'phone' }));
   assert.ok(!sheet.includes('today-timeline'), 'kein Bild aus grauen Balken');
   assert.ok(!sheet.includes('today-timeline-peek'), 'und keine leere Huelle');
   assert.match(sheet, /today-cockpit-card--state/, 'die Zustandszeile spricht');
   // Breit bleibt die Leiste: dort traegt sie den ganzen Tag.
-  const wide = dash.renderTodayCockpit(day, [], false, { stage: 'wide' });
+  const wide = markupOf(dash.renderTodayCockpit(day, [], false, { stage: 'wide' }));
   assert.match(wide, /today-timeline__title">Zahnarzt</);
 }));
 
@@ -1932,7 +1936,7 @@ test('D3: mit Verdecktem ist das ganze Bild EIN Tippziel auf dieselbe Region wie
   const viewer = TIMELINE_USERS[1];
   for (const moreOpen of [false, true]) {
     // Drei Zeilen Deckel: verdeckt sind Abendessen und Termine (D6), gemischt.
-    const sheet = dash.renderTodayCockpit(busyAfternoon(), [], false, { stage: 'compact', viewer, moreOpen, cap: 3 });
+    const sheet = markupOf(dash.renderTodayCockpit(busyAfternoon(), [], false, { stage: 'compact', viewer, moreOpen, cap: 3 }));
     assert.match(sheet, /id="today-cockpit-more"/, 'Vorbedingung: die verdeckten Zeilen stehen zum Aufklappen da');
     const hit = /<button type="button" class="today-timeline-peek__hit"([^>]*)><\/button>/.exec(sheet);
     assert.ok(hit, 'ueber dem Bild liegt ein Knopf');
@@ -1941,19 +1945,19 @@ test('D3: mit Verdecktem ist das ganze Bild EIN Tippziel auf dieselbe Region wie
     assert.match(hit[1], new RegExp(`aria-expanded="${moreOpen}"`), 'sagt denselben Zustand');
     assert.match(hit[1], /aria-label="dashboard\.todayShowDay"/, 'eigener Name, der Inhalt steht in den Zeilen');
     assert.match(hit[1], /data-peek-target="(?:event|meal):[^"]+"/, 'kennt die Zeile, zu der er danach fuehrt');
-    assert.match(sheet, /today-timeline-peek today-timeline-peek--action">\s*<div class="today-timeline today-timeline--mini" aria-hidden="true"/, 'das Bild bleibt Bild');
+    assert.match(sheet, /today-timeline-peek today-timeline-peek--action">\s*<div aria-hidden="true" class="today-timeline today-timeline--mini"/, 'das Bild bleibt Bild');
     assert.ok(sheet.indexOf('today-timeline-peek__hit') < sheet.indexOf('class="today-cockpit__rows'), 'das Bild steht ueber den Zeilen');
   }
   // Fuehrt „+N weitere" in eine Ansicht, ist das Bild ein Link dorthin.
-  const linked = dash.renderTodayCockpit({ ...busyAfternoon(), todayMeals: [], myShiftsToday: [] }, [], false, { stage: 'compact', cap: 2 });
-  assert.match(linked, /<a href="\/calendar\?date=2026-09-24" class="today-timeline-peek__hit" data-route="\/calendar\?date=2026-09-24" aria-label="dashboard\.todayShowDay"><\/a>/);
+  const linked = markupOf(dash.renderTodayCockpit({ ...busyAfternoon(), todayMeals: [], myShiftsToday: [] }, [], false, { stage: 'compact', cap: 2 }));
+  assert.match(linked, /<a class="today-timeline-peek__hit" href="\/calendar\?date=2026-09-24" data-route="\/calendar\?date=2026-09-24" aria-label="dashboard\.todayShowDay"><\/a>/);
 }));
 
 test('D3: ohne Verdecktes ist das Bild kein Tippziel - aria-hidden, kein Fokusstopp', inBrowser(THU_1430_BERLIN, 'Europe/Berlin', () => {
   onPhone();
-  const sheet = dash.renderTodayCockpit(lateLanes(), [], false, { stage: 'phone', cap: 8 });
+  const sheet = markupOf(dash.renderTodayCockpit(lateLanes(), [], false, { stage: 'phone', cap: 8 }));
   assert.ok(!sheet.includes('today-cockpit__more'), 'Vorbedingung: alles steht, nichts ist verdeckt');
-  assert.match(sheet, /<div class="today-timeline-peek">\s*<div class="today-timeline today-timeline--mini" aria-hidden="true"/);
+  assert.match(sheet, /<div class="today-timeline-peek">\s*<div aria-hidden="true" class="today-timeline today-timeline--mini"/);
   assert.ok(!sheet.includes('today-timeline-peek__hit'), 'kein Knopf ohne Ziel');
 }));
 
@@ -2029,13 +2033,13 @@ for (const stage of ['compact', 'phone']) {
   test(`D3 (${stage}): „+N weitere" ist die letzte Zeile der Liste statt eines Fussbands`, inBrowser(THU_1430_BERLIN, 'Europe/Berlin', () => {
     if (stage === 'phone') onPhone();
     const viewer = TIMELINE_USERS[1];
-    const sheet = dash.renderTodayCockpit(busyAfternoon(), [], false, { stage, viewer, cap: 2 });
+    const sheet = markupOf(dash.renderTodayCockpit(busyAfternoon(), [], false, { stage, viewer, cap: 2 }));
     const more = /<(a|button)\b[^>]*class="today-cockpit__more today-cockpit__more--link today-cockpit__more--row"/.exec(sheet);
     assert.ok(more, '„+N weitere" steht als Zeile im Raster der Zeilen');
     assert.ok(!sheet.includes('today-cockpit__foot'), 'kein Fussband, das nur den Link traegt');
     assert.ok(sheet.indexOf(more[0]) > sheet.lastIndexOf('today-cockpit-card__value'), 'nach der letzten Zeile');
     // Die Coda behaelt ihren Fuss.
-    const quiet = dash.renderTodayCockpit({ upcomingEvents: [ev(53, 'Kita abholen', '2026-09-24T15:00', '2026-09-24T15:30', { assigned_users: [person(3)] })], urgentTasks: [], users: TIMELINE_USERS }, [], false, { stage, cap: 8 });
+    const quiet = markupOf(dash.renderTodayCockpit({ upcomingEvents: [ev(53, 'Kita abholen', '2026-09-24T15:00', '2026-09-24T15:30', { assigned_users: [person(3)] })], urgentTasks: [], users: TIMELINE_USERS }, [], false, { stage, cap: 8 }));
     assert.match(quiet, /<div class="today-cockpit__foot"><span class="today-cockpit__coda">[^<]+<\/span><\/div>/);
   }));
 }
@@ -2043,13 +2047,13 @@ for (const stage of ['compact', 'phone']) {
 test('D3: breit bleibt „+N weitere" rechts im Fuss; die Zeile hat Zielhoehe und die Titelkante', inBrowser(THU_1430_BERLIN, 'Europe/Berlin', () => {
   const tasks = /** @type {OverviewTask[]} */ (/** @type {Partial<OverviewTask>[]} */ (Array.from({ length: 9 }, (_, i) => ({ id: i + 1, title: `T${i + 1}`, due_date: '2026-09-24',
     due_time: `${String(15 + (i % 6)).padStart(2, '0')}:00`, status: 'open', assigned_users: [] }))));
-  const sheet = dash.renderTodayCockpit({ urgentTasks: tasks, users: [] }, [], false, { stage: 'wide' });
+  const sheet = markupOf(dash.renderTodayCockpit({ urgentTasks: tasks, users: [] }, [], false, { stage: 'wide' }));
   assert.match(sheet, /<div class="today-cockpit__foot">\s*<a href="\/tasks\?due=today" class="today-cockpit__more today-cockpit__more--link" data-route=/, 'breit unveraendert im Fuss');
   assert.ok(!sheet.includes('today-cockpit__more--row'));
   // Darunter ist „+N weitere" eine Zeile der Liste: Zielhoehe, dasselbe Raster
   // wie die Zeilen, der Text an der Titelkante; das Bild darueber ist als
   // Ganzes ein Tippziel mit sichtbarem Fokus innen.
-  const compact = parseHtml(dash.renderTodayCockpit(busyAfternoon(), [], false, { stage: 'compact', viewer: TIMELINE_USERS[1], cap: 2 }));
+  const compact = parseHtml(markupOf(dash.renderTodayCockpit(busyAfternoon(), [], false, { stage: 'compact', viewer: TIMELINE_USERS[1], cap: 2 })));
   const [moreRow] = select(compact, '.today-cockpit__more--row');
   const [card] = select(compact, '.today-cockpit__rows > .today-cockpit-card');
   const [label] = select(compact, '.today-cockpit__more--row > span');
@@ -2079,17 +2083,17 @@ const summaryOf = (html) => /today-cockpit__summary">([^<]*)</.exec(html)?.[1] ?
 
 test('D5: wide, compact und phone sagen fuer denselben Tag dieselbe Zahl - die der erreichbaren Terminzeilen', inBrowser(THU_1430_BERLIN, 'Europe/Berlin', () => {
   const viewer = TIMELINE_USERS[1];
-  const wide = dash.renderTodayCockpit(busyAfternoon(), [], false, { stage: 'wide', viewer, moreOpen: true });
-  const compact = dash.renderTodayCockpit(busyAfternoon(), [], false, { stage: 'compact', viewer, moreOpen: true });
+  const wide = markupOf(dash.renderTodayCockpit(busyAfternoon(), [], false, { stage: 'wide', viewer, moreOpen: true }));
+  const compact = markupOf(dash.renderTodayCockpit(busyAfternoon(), [], false, { stage: 'compact', viewer, moreOpen: true }));
   onPhone();
-  const phone = dash.renderTodayCockpit(busyAfternoon(), [], false, { stage: 'phone', viewer, moreOpen: true });
+  const phone = markupOf(dash.renderTodayCockpit(busyAfternoon(), [], false, { stage: 'phone', viewer, moreOpen: true }));
   assert.equal(/data-today-stage="([^"]+)"/.exec(phone)?.[1], 'phone', 'Vorbedingung: die Telefon-Buehne');
   assert.equal(summaryEvents(wide), 4, 'Kita, Elternabend, Ausflug, Filmabend - der Zahnarzt ist vorbei');
   assert.equal(summaryEvents(compact), summaryEvents(wide), 'compact zaehlt wie breit');
   assert.equal(summaryEvents(phone), summaryEvents(wide), 'das Telefon zaehlt wie breit');
   // Seit D6 fuehren die Termine; was der Deckel verdeckt, sind nur Termine und
   // steht am Kalendertag hinter „+N weitere".
-  const atCalendar = Number(/<a href="\/calendar\?date=2026-09-24" class="today-cockpit__more[\s\S]*?todayMore\{&quot;count&quot;:(\d+)\}/.exec(compact)?.[1] ?? 0);
+  const atCalendar = Number(/<a href="\/calendar\?date=2026-09-24" class="today-cockpit__more[\s\S]*?todayMore\{"count":(\d+)\}/.exec(compact)?.[1] ?? 0);
   assert.equal(summaryEvents(compact), eventRowIds(reachableText(compact)).length + atCalendar, 'und die Zahl ist die der lesbaren Terminzeilen samt denen am Kalendertag');
 }));
 
@@ -2099,8 +2103,8 @@ test('D5: endet ein Termin, faellt er aus der Zahl, und der Minutentakt baut neu
   const before = new Date('2026-09-24T15:29:00Z');
   const after = new Date('2026-09-24T15:31:00Z');
   for (const stage of ['wide', 'compact']) {
-    assert.equal(summaryEvents(dash.renderTodayCockpit(timelineDay(), [], false, { stage, now: before })), 3, `${stage}: Fussball laeuft noch und zaehlt`);
-    assert.equal(summaryEvents(dash.renderTodayCockpit(timelineDay(), [], false, { stage, now: after })), 2, `${stage}: Fussball ist vorbei`);
+    assert.equal(summaryEvents(markupOf(dash.renderTodayCockpit(timelineDay(), [], false, { stage, now: before }))), 3, `${stage}: Fussball laeuft noch und zaehlt`);
+    assert.equal(summaryEvents(markupOf(dash.renderTodayCockpit(timelineDay(), [], false, { stage, now: after }))), 2, `${stage}: Fussball ist vorbei`);
   }
   assert.notEqual(dash.todayFingerprint(timelineDay(), [], before), dash.todayFingerprint(timelineDay(), [], after),
     'das Ende aendert den Stempel - sonst stuende die alte Zahl bis zum naechsten Anlass');
@@ -2110,12 +2114,12 @@ test('D5: ist kein Termin mehr uebrig, entfaellt der Termin-Teil - das Ueberfael
   const day = { ...timelineDay(), upcomingEvents: timelineDay().upcomingEvents.filter((event) => !event.all_day) };
   const late = new Date('2026-09-24T20:30:00Z'); // 22:30, der Filmabend endete um 22:00
   for (const stage of ['wide', 'compact']) {
-    const sheet = dash.renderTodayCockpit(day, [], false, { stage, now: late });
+    const sheet = markupOf(dash.renderTodayCockpit(day, [], false, { stage, now: late }));
     assert.ok(!sheet.includes('todaySummaryEventsAhead'), `${stage}: kein „noch 0 Termine"`);
-    assert.equal(summaryOf(sheet), 'dashboard.todaySummaryOverdue{&quot;count&quot;:1}', `${stage}: nur das Ueberfaellige`);
+    assert.equal(summaryOf(sheet), 'dashboard.todaySummaryOverdue{"count":1}', `${stage}: nur das Ueberfaellige`);
   }
   // Das Ganztaegige ist bis Mitternacht nicht vorbei.
-  const withAllDay = dash.renderTodayCockpit(timelineDay(), [], false, { stage: 'wide', now: late });
+  const withAllDay = markupOf(dash.renderTodayCockpit(timelineDay(), [], false, { stage: 'wide', now: late }));
   assert.equal(summaryEvents(withAllDay), 1, 'der Ausflug zaehlt bis zum Tagesende');
 }));
 
@@ -2172,7 +2176,7 @@ const shownPart = (html) => (html.includes('id="today-cockpit-more"') ? html.sli
 for (const stage of ['compact', 'phone']) {
   test(`D6 (${stage}): erst die Leiste chronologisch, Ganztaegiges vorn, dann „Ausserdem heute" mit dem Rest`, inBrowser(THU_1630_BERLIN, 'Europe/Berlin', () => {
     if (stage === 'phone') onPhone();
-    const sheet = dash.renderTodayCockpit(rushHour(), [], false, { stage, cap: 12 });
+    const sheet = markupOf(dash.renderTodayCockpit(rushHour(), [], false, { stage, cap: 12 }));
     assert.equal(/data-today-stage="([^"]+)"/.exec(sheet)?.[1], stage, 'Vorbedingung: die Buehne');
     const order = sheetOrder(sheet);
     const also = order.indexOf('ALSO');
@@ -2186,7 +2190,7 @@ for (const stage of ['compact', 'phone']) {
 }
 
 test('D6: ein laufender Termin sagt „laeuft gerade" im Modulton statt seines Beginns; breit bleibt er Block', inBrowser(THU_1630_BERLIN, 'Europe/Berlin', () => {
-  const sheet = dash.renderTodayCockpit(rushHour(), [], false, { stage: 'compact', cap: 12 });
+  const sheet = markupOf(dash.renderTodayCockpit(rushHour(), [], false, { stage: 'compact', cap: 12 }));
   const row = /today-cockpit-card__value">Fussball<[\s\S]*?<span class="(today-cockpit-card__time[^"]*)">([^<]*)</.exec(sheet);
   assert.ok(row, 'der Fussball hat eine Zeit');
   assert.equal(row[2], 'dashboard.todayTimelineRunning', 'nicht „16:00", sondern dass er laeuft');
@@ -2194,28 +2198,28 @@ test('D6: ein laufender Termin sagt „laeuft gerade" im Modulton statt seines B
   const elternabend = /today-cockpit-card__value">Elternabend<[\s\S]*?today-cockpit-card__time[^"]*">([^<]*)</.exec(sheet)?.[1];
   assert.match(elternabend, /^19:00 · /, 'der kommende behaelt Uhrzeit und Abstand');
   assert.match(sheet, /today-cockpit-card__value">Sportfest<[\s\S]*?today-cockpit-card__time">dashboard\.allDay</, 'das Ganztaegige sagt „ganztaegig"');
-  const wide = dash.renderTodayCockpit(rushHour(), [], false, { stage: 'wide' });
+  const wide = markupOf(dash.renderTodayCockpit(rushHour(), [], false, { stage: 'wide' }));
   assert.ok(!reachableText(wide).includes('Fussball'), 'breit steht er nur in der Leiste');
 }));
 
 test('D6: der Deckel kuerzt zuerst den Rest, dann die Leiste von hinten - „+N weitere" bleibt die letzte Zeile', inBrowser(THU_1630_BERLIN, 'Europe/Berlin', () => {
   // compact (Deckel 4): nur Leiste sichtbar, der Rest beginnt in den aufgeklappten Zeilen.
-  const compact = dash.renderTodayCockpit(rushHour(), [], false, { stage: 'compact', moreOpen: false });
+  const compact = markupOf(dash.renderTodayCockpit(rushHour(), [], false, { stage: 'compact', moreOpen: false }));
   assert.deepEqual(sheetOrder(shownPart(compact)), LEAD_TITLES.slice(0, 4), 'die Leiste fuellt den Deckel');
-  const more = /id="today-cockpit-more" hidden>([\s\S]*?)<\/div><button type="button" class="today-cockpit__more/.exec(compact);
+  const more = /id="today-cockpit-more" class="today-cockpit__rows today-cockpit__rows--more" hidden>([\s\S]*?)<\/div><button type="button" data-today-more aria-controls="today-cockpit-more" class="today-cockpit__more/.exec(compact);
   assert.ok(more, 'der Rest steht zum Aufklappen da, „+N weitere" folgt als letzte Zeile');
   assert.ok(more[1].indexOf('Filmabend') < more[1].indexOf(ALSO_ROW), 'aufgeklappt: erst der Rest der Leiste, dann die Ueberschrift');
-  assert.match(compact, /dashboard\.todayMore\{&quot;count&quot;:5\}/, 'Filmabend und vier aus dem Rest');
+  assert.match(compact, /dashboard\.todayMore\{"count":5\}/, 'Filmabend und vier aus dem Rest');
   assert.match(compact, /today-cockpit__more--row[\s\S]*?<\/button>\s*<\/div>\s*<\/section>/, 'nichts unter „+N weitere"');
   // Deckel 6: die ganze Leiste und EINE Zeile des Rests - die offene mit dem hoechsten Rang.
-  const six = dash.renderTodayCockpit(rushHour(), [], false, { stage: 'compact', cap: 6, moreOpen: false });
+  const six = markupOf(dash.renderTodayCockpit(rushHour(), [], false, { stage: 'compact', cap: 6, moreOpen: false }));
   const shown = sheetOrder(shownPart(six));
   assert.deepEqual(shown.slice(0, 6), [...LEAD_TITLES, 'ALSO']);
   assert.equal(shown.length, 7, 'eine Zeile des Rests');
   assert.equal((six.match(/today-cockpit__also--row/g) ?? []).length, 1, 'auch aufgeklappt nur einmal');
   // Telefon (Deckel 2): Ganztaegiges und Laufendes, sonst nichts.
   onPhone();
-  const phone = dash.renderTodayCockpit(rushHour(), [], false, { stage: 'phone', moreOpen: false });
+  const phone = markupOf(dash.renderTodayCockpit(rushHour(), [], false, { stage: 'phone', moreOpen: false }));
   assert.deepEqual(sheetOrder(shownPart(phone)), ['Sportfest', 'Fussball']);
 }));
 
@@ -2223,23 +2227,23 @@ test('D6: der Deckel haelt den ersten Eintrag mit Uhrzeit, auch wenn Ganztaegige
   onPhone();
   const crowded = rushHour();
   crowded.upcomingEvents.push(ev(56, 'Ferien', '2026-09-24', '2026-09-24', { all_day: 1 }), ev(57, 'Messe', '2026-09-24', '2026-09-24', { all_day: 1 }));
-  const phone = dash.renderTodayCockpit(crowded, [], false, { stage: 'phone', moreOpen: false });
+  const phone = markupOf(dash.renderTodayCockpit(crowded, [], false, { stage: 'phone', moreOpen: false }));
   const shown = sheetOrder(shownPart(phone));
   assert.equal(shown.length, 2, 'Vorbedingung: zwei Zeilen Deckel');
   assert.equal(shown[1], 'Fussball', 'was gerade laeuft, steht - nach dem ersten Ganztaegigen');
   assert.ok(summaryEvents(phone) > 0 && eventRowIds(shownPart(phone).slice(phone.indexOf('class="today-cockpit__rows'))).length >= 1, '„noch N Termine" hat sichtbare Termine');
   // Ohne Laufendes ist es das Naechste.
-  const later = dash.renderTodayCockpit(crowded, [], false, { stage: 'phone', moreOpen: false, now: new Date('2026-09-24T15:45:00Z') });
+  const later = markupOf(dash.renderTodayCockpit(crowded, [], false, { stage: 'phone', moreOpen: false, now: new Date('2026-09-24T15:45:00Z') }));
   assert.equal(sheetOrder(shownPart(later))[1], 'Ofengemuese', 'um 17:45 ist das Abendessen das Naechste');
 }));
 
 test('D6: die Ueberschrift nur zwischen zwei Teilen - vor der Einkaufszeile, wenn sie allein den Rest bildet', inBrowser(THU_1630_BERLIN, 'Europe/Berlin', () => {
-  const onlyTimeline = dash.renderTodayCockpit(rushHour({ urgentTasks: [], health: null }), [], false, { stage: 'compact', cap: 12 });
+  const onlyTimeline = markupOf(dash.renderTodayCockpit(rushHour({ urgentTasks: [], health: null }), [], false, { stage: 'compact', cap: 12 }));
   assert.ok(!onlyTimeline.includes('today-cockpit__also'), 'ohne Rest keine Ueberschrift');
-  const onlyRest = dash.renderTodayCockpit(rushHour({ upcomingEvents: [], familyEvents: [], todayMeals: [] }), [], false, { stage: 'compact', cap: 12 });
+  const onlyRest = markupOf(dash.renderTodayCockpit(rushHour({ upcomingEvents: [], familyEvents: [], todayMeals: [] }), [], false, { stage: 'compact', cap: 12 }));
   assert.match(onlyRest, /Stromrechnung/, 'Vorbedingung: der Rest steht');
   assert.ok(!onlyRest.includes('today-cockpit__also'), 'ohne Leiste keine Ueberschrift');
-  const shopping = dash.renderTodayCockpit(rushHour({ urgentTasks: [], health: null, shoppingOpenCount: 3 }), [], false, { stage: 'compact', cap: 12 });
+  const shopping = markupOf(dash.renderTodayCockpit(rushHour({ urgentTasks: [], health: null, shoppingOpenCount: 3 }), [], false, { stage: 'compact', cap: 12 }));
   assert.match(shopping, new RegExp(`today-cockpit-card__value">Filmabend<[\\s\\S]*?</div>${ALSO_ROW.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&')}<a [^>]*today-cockpit-card--shopping`), 'die Einkaufszeile ist der Rest');
   // Gerechnet an der gezeichneten Ueberschrift: sie steht an der Vorderkante
   // der Zeilen, mit Luft darueber, und oeffnet die aufgeklappten Zeilen ohne
@@ -2258,7 +2262,7 @@ test('D6: die Ueberschrift nur zwischen zwei Teilen - vor der Einkaufszeile, wen
   assert.equal(overviewCss.value(also, 'border-top'), hairline, 'zwischen zwei Teilen steht die Haarlinie');
   // Deckt der Deckel genau die Leiste (fuenf), steht sie als erste der
   // aufgeklappten Zeilen - deren Rand traegt die Linie schon.
-  const lead = dash.renderTodayCockpit(rushHour(), [], false, { stage: 'compact', cap: LEAD_TITLES.length, moreOpen: true });
+  const lead = markupOf(dash.renderTodayCockpit(rushHour(), [], false, { stage: 'compact', cap: LEAD_TITLES.length, moreOpen: true }));
   const [opened] = select(parseHtml(lead), '.today-cockpit__rows--more > .today-cockpit__also--row');
   assert.ok(opened, 'Vorbedingung: die Ueberschrift oeffnet die aufgeklappten Zeilen');
   assert.equal(overviewCss.value(opened, 'border-top'), 'none', 'keine doppelte Linie am Aufklapp-Rand');
@@ -2270,7 +2274,7 @@ test('D6: die Ueberschrift nur zwischen zwei Teilen - vor der Einkaufszeile, wen
 // wie das Cockpit unter der breiten Buehne: erst die Leiste (Ganztaegiges vorn,
 // dann nach Uhrzeit), der Deckel kuerzt zuerst den Rest.
 test('R24: die Wand fuehrt mit der Leiste, wie das Cockpit', inBrowser(THU_1630_BERLIN, 'Europe/Berlin', () => {
-  const html = dash.renderWallSurface(rushHour(), null, { now: new Date() });
+  const html = markupOf(dash.renderWallSurface(rushHour(), null, { now: new Date() }));
   const titles = [...html.matchAll(/wall-row__title">([^<]*)</g)].map((m) => m[1]);
   assert.deepEqual(titles.slice(0, 4), LEAD_TITLES.slice(0, 4), `Ganztaegiges, dann nach Uhrzeit: ${titles}`);
   assert.ok(!titles.includes('Stromrechnung'), 'eine offene Aufgabe verdraengt keinen Termin des Tages');
@@ -2283,7 +2287,9 @@ test('R24: die Wand fuehrt mit der Leiste, wie das Cockpit', inBrowser(THU_1630_
   const state = { html: program };
   const section = () => ({
     querySelectorAll: () => Array.from({ length: rowsIn(state.html) }),
-    insertAdjacentHTML(/** @type {string} */ _pos, /** @type {string} */ next) { state.html = next; },
+    // Das kuerzere Programm zeichnet shedWallProgram hinter das alte (draw(section, ..., 'afterend')).
+    ownerDocument: litDocument,
+    after(/** @type {unknown[]} */ ...nodes) { state.html = nodesMarkup(nodes); },
     remove() {},
     get nextElementSibling() { return section(); },
   });
@@ -2296,14 +2302,14 @@ test('R24: die Wand fuehrt mit der Leiste, wie das Cockpit', inBrowser(THU_1630_
   // Leiste mit - auch einen, den nur die Familienliste traegt.
   const day = rushHour({ familyEvents: [...rushHour().familyEvents, ev(57, 'Kita abholen', '2026-09-24T17:00', '2026-09-24T17:30', { assigned_users: [person(3)] })] });
   const who = { html: '' };
-  const whoSection = () => ({ insertAdjacentHTML(/** @type {string} */ _pos, /** @type {string} */ next) { who.html = next; }, remove() {} });
+  const whoSection = () => ({ ownerDocument: litDocument, after(/** @type {unknown[]} */ ...nodes) { who.html = nodesMarkup(nodes); }, remove() {} });
   const whoWall = { scrollHeight: 0, querySelector: (/** @type {string} */ sel) => (sel === '.wall__who' ? whoSection() : null) };
   dash.fitWallWho(/** @type {Element} */ (/** @type {unknown} */ ({ querySelector: () => whoWall })), day, { now: new Date(), reset: true });
   assert.match(who.html, /Kita abholen/, 'Emma traegt den Termin der Leiste unter ihrem Gesicht');
 }));
 
 test('D6: breit bleibt alles, wie es war - keine Teile, keine zweite Ueberschrift', inBrowser(THU_1630_BERLIN, 'Europe/Berlin', () => {
-  const wide = dash.renderTodayCockpit(rushHour(), [], false, { stage: 'wide' });
+  const wide = markupOf(dash.renderTodayCockpit(rushHour(), [], false, { stage: 'wide' }));
   assert.ok(!wide.includes('today-cockpit__also--row'), 'die Zeilen-Ueberschrift gibt es nur darunter');
   assert.match(wide, /<p class="today-cockpit__also">dashboard\.todayAlsoTitle<\/p>/, 'der Streifen heisst weiter „Ausserdem heute"');
   assert.ok(!wide.includes('data-program-lead'));
@@ -2322,7 +2328,7 @@ test('D6: der Telefon-Fit rechnet die Ueberschrift mit, sobald der Deckel ueber 
   assert.equal(dash.programRowsThatFit({ ...day, total: 7, rest: 44, divider: 0 }), 7, 'ohne Ueberschrift haette es gepasst');
   // Verdrahtet: das Blatt nennt die Zahl der Leiste, die Messung reicht sie samt Hoehe weiter.
   onPhone();
-  assert.match(dash.renderTodayCockpit(rushHour(), [], false, { stage: 'phone' }), /data-program-lead="5"/);
+  assert.match(markupOf(dash.renderTodayCockpit(rushHour(), [], false, { stage: 'phone' })), /data-program-lead="5"/);
   // Die Messung am gezeichneten Blatt: dieselbe Geometrie wie oben (Falz 740,
   // Zeilen ab 226, 64px je Zeile, 44px „+N weitere", neun Zeilen, sieben
   // gezeichnet), die Ueberschrift mit ihrer gemessenen Hoehe.
@@ -2367,10 +2373,10 @@ const d7Close = (actual, expected, message) => assert.ok(Math.abs(Number(actual)
 const styleVar = (attrs, name) => new RegExp(`${name}:([^;"]+)`).exec(attrs)?.[1];
 
 test('D7: breit stehen Bloecke, Strich, Fahne, Stunden und Gitter auf derselben gewichteten Achse', inBrowser(THU_1630_BERLIN, 'Europe/Berlin', () => {
-  const sheet = dash.renderTodayCockpit(rushHour(), [], false, { stage: 'wide' });
+  const sheet = markupOf(dash.renderTodayCockpit(rushHour(), [], false, { stage: 'wide' }));
   const timeline = timelineOf(sheet);
   const scale = d7Scale(D7_AXIS);
-  const root = /<div class="today-timeline"[^>]*>/.exec(timeline)?.[0] ?? '';
+  const root = /<div role="group" class="today-timeline"[^>]*>/.exec(timeline)?.[0] ?? '';
   assert.match(root, /data-timeline-knee="900"/, 'das Knie steht am Element - der Minutentakt liest es');
   assert.ok(!/--tl-hours/.test(root), 'kein Hintergrund in gleichen Schritten mehr');
   d7Close(styleVar(root, '--tl-now'), scale.x(990), 'der Jetzt-Strich');
@@ -2418,7 +2424,7 @@ test('D7: breit stehen Bloecke, Strich, Fahne, Stunden und Gitter auf derselben 
 }));
 
 test('D7: frueh am Tag bleibt die breite Achse linear - die Vergangenheit ist schmaler als ein Drittel', inBrowser(THU_10_BERLIN, 'Europe/Berlin', () => {
-  const timeline = timelineOf(dash.renderTodayCockpit(timelineDay(), []));
+  const timeline = timelineOf(markupOf(dash.renderTodayCockpit(timelineDay(), [])));
   assert.ok(!/data-timeline-knee/.test(timeline), 'um 10:00 auf 07-22 kein Knie');
   assert.ok(!timeline.includes('today-timeline__hour--sparse'));
   const slot = /data-timeline-at="1215" style="--tl-left:([^;]+);/.exec(timeline);
@@ -2428,22 +2434,22 @@ test('D7: frueh am Tag bleibt die breite Achse linear - die Vergangenheit ist sc
 test('D7: jeder Leistenblock traegt seinen vollen Titel samt Beginn als title, durch esc()', inBrowser(THU_1630_BERLIN, 'Europe/Berlin', () => {
   const day = rushHour();
   day.upcomingEvents.push(ev(56, 'Tom & "Jerry" <3', '2026-09-24T21:00', '2026-09-24T21:45'));
-  const timeline = timelineOf(dash.renderTodayCockpit(day, [], false, { stage: 'wide' }));
-  const buttons = [...timeline.matchAll(/<button type="button" class="today-timeline__event[^"]*"[^>]*>/g)].map((m) => m[0]);
+  const timeline = timelineOf(markupOf(dash.renderTodayCockpit(day, [], false, { stage: 'wide' })));
+  const buttons = [...timeline.matchAll(/<button type="button" aria-controls="today-timeline-detail" class="today-timeline__event[^"]*"[^>]*>/g)].map((m) => m[0]);
   assert.ok(buttons.length >= 7, 'Vorbedingung: Bloecke und Band');
   assert.ok(buttons.every((button) => / title="[^"]+"/.test(button)), 'jeder Block hat einen title');
   // formatTime reicht im Stub den Zeitstempel durch.
   assert.ok(buttons.some((button) => button.includes('title="Elternabend · 2026-09-24T19:00"')), 'Titel und Beginn');
-  assert.ok(buttons.some((button) => button.includes('title="Tom &amp; &quot;Jerry&quot; &lt;3 · 2026-09-24T21:00"')), 'Nutzerdaten laufen durch esc()');
+  assert.ok(buttons.some((button) => button.includes('title="Tom &amp; &quot;Jerry&quot; <3 · 2026-09-24T21:00"')), 'Nutzerdaten stehen als Attributwert, maskiert wie im Browser (& und ", nicht <)');
   assert.ok(buttons.some((button) => button.includes('title="Sportfest"')), 'Ganztaegiges ohne Zeit');
   assert.ok(!buttons.some((button) => /title="[^"]*2026-09-24T20:30/.test(button)), 'nur der Beginn, wie im ganzen Blatt (#1698)');
   // Der zugaengliche Name bleibt der Inhalt des Knopfs.
-  assert.match(timeline, /<span class="sr-only">dashboard\.todayTimelineEveryone: <\/span><span class="today-timeline__title">Tom &amp; &quot;Jerry&quot; &lt;3<\/span>/);
+  assert.match(timeline, /<span class="sr-only">dashboard\.todayTimelineEveryone: <\/span><span class="today-timeline__title">Tom &amp; "Jerry" &lt;3<\/span>/);
 }));
 
 test('D7: die Kurzfassung bleibt linear, auch wenn die breite Leiste gestaucht waere', inBrowser(THU_1630_BERLIN, 'Europe/Berlin', () => {
-  const sheet = dash.renderTodayCockpit(rushHour(), [], false, { stage: 'compact' });
-  const root = /<div class="today-timeline today-timeline--mini[^>]*>/.exec(sheet)?.[0] ?? '';
+  const sheet = markupOf(dash.renderTodayCockpit(rushHour(), [], false, { stage: 'compact' }));
+  const root = /<div aria-hidden="true" class="today-timeline today-timeline--mini[^>]*>/.exec(sheet)?.[0] ?? '';
   assert.ok(root, 'Vorbedingung: die Kurzfassung steht');
   assert.ok(!root.includes('data-timeline-knee'), 'kein Knie - der Minutentakt rechnet linear');
   d7Close(styleVar(root, '--tl-now'), (990 - 420) / 900, 'der Strich linear');

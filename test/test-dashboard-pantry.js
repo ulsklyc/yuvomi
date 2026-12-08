@@ -617,13 +617,13 @@ test('Heute-Blatt: die Vorratszeile hat ihren Ton in Cockpit und Wand', () => wi
   // Der Ton der Zeile ist der des Vorrats: im Blatt und an der Wand zeichnet die
   // Zeile ihre Klasse, und die Klasse loest zum Familienton kitchen auf.
   const data = /** @type {OverviewData} */ ({ pantryExpiring: expiringToday(['Milch']) });
-  const html = __test.renderTodayCockpit(data, []);
+  const html = markupOf(__test.renderTodayCockpit(data, []));
   const css = sheet('dashboard.css');
   const pantryTone = css.resolve('var(--module-pantry)');
   const [card] = select(parseHtml(html), '.today-cockpit-card[data-route="/pantry?filter=soon"]');
   assert.ok(card, 'die Vorratszeile steht im Blatt');
   assert.equal(css.value(card, '--today-card-accent'), pantryTone, 'Cockpit');
-  const [wallRow] = select(parseHtml(__test.renderWallSurface(data, null, {})), '.wall-row');
+  const [wallRow] = select(parseHtml(markupOf(__test.renderWallSurface(data, null, {}))), '.wall-row');
   assert.ok(wallRow, 'die Vorratszeile steht an der Wand');
   assert.equal(css.value(wallRow, '--wall-row-accent'), pantryTone, 'Wand');
   assert.notEqual(pantryTone, css.resolve('var(--module-dashboard)'), 'Reichweite: nicht der Ton der Uebersicht');

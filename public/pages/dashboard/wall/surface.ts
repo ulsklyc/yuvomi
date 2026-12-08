@@ -1,5 +1,5 @@
 import { t, formatTime } from '/i18n.js';
-import { esc } from '/utils/html.js';
+import { html, nothing } from 'lit-html';
 import { exitWallMode } from '/utils/wall-mode.js';
 import { renderWallTimer, wireWallTimer } from '/components/wall-timer.js';
 import { isOverlayOpen, pushOverlay, dropOverlay } from '/utils/overlay-history.js';
@@ -10,9 +10,9 @@ import { overviewState } from '../state.ts';
 import { buildTodayCockpitModel, wallTimelineOptions } from '../today/cockpit-model.ts';
 import { renderWallProgram, renderWallWho } from './program.ts';
 import type { WallData, WallFit } from './program.ts';
-import { weatherDayLabel, weatherDescText, weatherIconHtml, weatherMotionAttr, weatherTodayRange, weatherToneAttr, weatherUnitSymbol } from '../weather.ts';
+import { weatherDayLabel, weatherDescText, weatherIcon, weatherMotionKey, weatherTodayRange, weatherToneKey, weatherUnitSymbol } from '../weather.ts';
 import type { WeatherData } from '../weather.ts';
-import { draw } from '../markup.ts';
+import { draw, foreign } from '../markup.ts';
 
 /* DIE WAND HAELT DEN EINEN HISTORY-MARKER (#1559). Zurueck beendete sie nicht:
  * es gab keinen Eintrag und keinen `popstate`-Handler, in der installierten App
@@ -92,34 +92,36 @@ export function rebuildWall(container: Element, shell: HTMLElement, { data, weat
  * Bedienelement in einer reinen Anzeige waere ein falsches Versprechen.
  */
 export function renderWallWeather(weather: WeatherData | null | undefined) {
-  if (!weather?.current) return '';
+  if (!weather?.current) return nothing;
   const { city, current, forecast, units } = weather;
   const desc = weatherDescText(weather, current.desc);
+  // Ton und Gangart als Attribut nur, wo die Lage einen Schluessel hat.
+  const toneOf = (icon: string) => weatherToneKey(icon) ?? nothing;
   const days = (Array.isArray(forecast) ? forecast : []).slice(0, 4).map((d) => {
     const label = weatherDayLabel(weather, d.date);
-    return `
-      <li class="wall-weather__day"${weatherToneAttr(d.icon)}>
-        <span class="wall-weather__day-label">${esc(label)}</span>
-        ${weatherIconHtml(weather, d.icon, 'wall-weather__day-icon', 32, weatherDescText(weather, d.desc))}
+    return html`
+      <li class="wall-weather__day" data-weather-tone=${toneOf(d.icon)}>
+        <span class="wall-weather__day-label">${label}</span>
+        ${weatherIcon(weather, d.icon, 'wall-weather__day-icon', 32, weatherDescText(weather, d.desc))}
         <span class="wall-weather__day-temps">
-          <span class="wall-weather__day-high">${esc(String(d.temp_max))}°</span>
-          <span class="wall-weather__day-low">${esc(String(d.temp_min))}°</span>
+          <span class="wall-weather__day-high">${String(d.temp_max)}°</span>
+          <span class="wall-weather__day-low">${String(d.temp_min)}°</span>
         </span>
       </li>`;
-  }).join('');
+  });
 
-  return `
-    <section class="wall__weather" aria-labelledby="wall-weather-title"${weatherToneAttr(current.icon)}${weatherMotionAttr(current.icon)}>
-      <h2 class="wall__section-title" id="wall-weather-title">${esc(t('dashboard.weather'))}</h2>
+  return html`
+    <section class="wall__weather" aria-labelledby="wall-weather-title" data-weather-tone=${toneOf(current.icon)} data-weather-motion=${weatherMotionKey(current.icon) || nothing}>
+      <h2 class="wall__section-title" id="wall-weather-title">${t('dashboard.weather')}</h2>
       <div class="wall-weather__now">
-        ${weatherIconHtml(weather, current.icon, 'wall-weather__icon', 64, desc)}
+        ${weatherIcon(weather, current.icon, 'wall-weather__icon', 64, desc)}
         <span class="wall-weather__body">
-          <span class="wall-weather__temp">${esc(String(current.temp))}${weatherUnitSymbol(units)}</span>
+          <span class="wall-weather__temp">${String(current.temp)}${weatherUnitSymbol(units)}</span>
           ${weatherTodayRange(weather, 'wall-weather__range')}
-          <span class="wall-weather__desc">${esc(desc)}${city ? ` · ${esc(city)}` : ''}</span>
+          <span class="wall-weather__desc">${desc}${city ? ` · ${city}` : ''}</span>
         </span>
       </div>
-      ${days ? `<ol class="wall-weather__forecast">${days}</ol>` : ''}
+      ${days.length ? html`<ol class="wall-weather__forecast">${days}</ol>` : nothing}
     </section>`;
 }
 
@@ -134,11 +136,11 @@ export function renderWallWeather(weather: WeatherData | null | undefined) {
  * Geraet lebt und nur die Daten fehlen.
  */
 function renderWallError() {
-  return `
+  return html`
     <section class="wall__error" role="status">
       <i data-lucide="cloud-off" class="wall__error-icon" aria-hidden="true"></i>
-      <p class="wall__error-title">${esc(t('dashboard.wallOffline'))}</p>
-      <p class="wall__error-sub">${esc(t('dashboard.wallOfflineHint'))}</p>
+      <p class="wall__error-title">${t('dashboard.wallOffline')}</p>
+      <p class="wall__error-sub">${t('dashboard.wallOfflineHint')}</p>
     </section>`;
 }
 
@@ -176,35 +178,38 @@ export function renderWallSurface(data: WallData | null, weather: WeatherData | 
   if (failed) {
     main = renderWallError();
   } else if (loading) {
-    main = '<div class="wall__loading" aria-hidden="true"></div>';
+    main = html`<div class="wall__loading" aria-hidden="true"></div>`;
   } else {
-    const aside = `${renderWallWho(data, model!)}${renderWallWeather(weather)}`;
-    main = `
+    const who = renderWallWho(data, model!);
+    const wallWeather = renderWallWeather(weather);
+    const aside = who !== nothing || wallWeather !== nothing;
+    main = html`
       ${renderWallProgram(model!)}
-      ${aside ? `<div class="wall__aside">${aside}</div>` : ''}`;
+      ${aside ? html`<div class="wall__aside">${who}${wallWeather}</div>` : nothing}`;
   }
 
   const stamp = updatedAt
-    ? `<p class="wall__updated">${esc(t('dashboard.updatedAt', { time: formatTime(updatedAt) }))}</p>`
-    : '<p class="wall__updated"></p>';
+    ? html`<p class="wall__updated">${t('dashboard.updatedAt', { time: formatTime(updatedAt) })}</p>`
+    : html`<p class="wall__updated"></p>`;
 
-  return `
-    <div class="wall" id="wall-surface" tabindex="-1" aria-label="${esc(t('settings.wallModeLabel'))}" role="region">
+  // Anzeige und Startknoepfe des Timers baut components/wall-timer.js als String: fremdes Markup.
+  return html`
+    <div class="wall" id="wall-surface" tabindex="-1" aria-label=${t('settings.wallModeLabel')} role="region">
       ${renderClockWidget({ wall: true })}
       <div class="wall__stage${failed || loading ? ' wall__stage--single' : ''}">${main}</div>
-      ${timer.display}
+      ${timer.display ? foreign(timer.display) : nothing}
       <div class="wall__foot" data-toast-keepout>
         ${stamp}
-        ${timer.controls}
-        <div class="wall__foot-end">${screensaverEnabled && !timer.display ? `
+        ${timer.controls ? foreign(timer.controls) : nothing}
+        <div class="wall__foot-end">${screensaverEnabled && !timer.display ? html`
           <button type="button" class="wall__foot-btn wall__foot-btn--icon" id="wall-screensaver-start"
-                  aria-label="${esc(t('dashboard.wallScreensaverStart'))}"
-                  title="${esc(t('dashboard.wallScreensaverStart'))}">
+                  aria-label=${t('dashboard.wallScreensaverStart')}
+                  title=${t('dashboard.wallScreensaverStart')}>
             <i data-lucide="image" aria-hidden="true"></i>
-          </button>` : ''}
-          <button type="button" class="wall__foot-btn" id="wall-exit" aria-label="${esc(t('dashboard.wallExit'))}">
+          </button>` : nothing}
+          <button type="button" class="wall__foot-btn" id="wall-exit" aria-label=${t('dashboard.wallExit')}>
             <i data-lucide="minimize-2" aria-hidden="true"></i>
-            <span class="wall__foot-btn-label" aria-hidden="true">${esc(t('dashboard.wallExit'))}</span>
+            <span class="wall__foot-btn-label" aria-hidden="true">${t('dashboard.wallExit')}</span>
           </button>
         </div>
       </div>

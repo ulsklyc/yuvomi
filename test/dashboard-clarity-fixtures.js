@@ -166,8 +166,8 @@ export async function overviewCarrierMarkup(wrap) {
   const t = __test;
   // Renderer geben seit Phase 4 (2c) Vorlagen zurueck: je Teil das gezeichnete Markup.
   return wrap(() => Object.fromEntries(Object.entries({
-    overview: t.renderDashboardOverview({ display_name: 'Linda' }, false, null, {}),
-    cockpit: t.renderTodayCockpit({ urgentTasks: tasks, users: [] }, [], false, { now: new Date() }),
+    overview: markupOf(t.renderDashboardOverview({ display_name: 'Linda' }, false, null, {})),
+    cockpit: markupOf(t.renderTodayCockpit({ urgentTasks: tasks, users: [] }, [], false, { now: new Date() })),
     family: t.renderFamilyWidget([{ id: 1, display_name: 'Alex' }, { id: 2, display_name: 'Leo' }], { memberTodayTasks: [{ user_id: 1, open_count: 2 }] }),
     budget: renderBudgetWidget({ income: 100, expenses: 40, balance: 60, entryCount: 2 }, 'EUR'),
     tasks: t.renderUrgentTasks(tasks.slice(0, 5), 12),

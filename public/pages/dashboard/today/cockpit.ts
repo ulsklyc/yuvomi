@@ -1,7 +1,11 @@
 import { formatTime, t } from '/i18n.js';
-import { esc } from '/utils/html.js';
+import { html, nothing } from 'lit-html';
+import type { TemplateResult } from 'lit-html';
+import { safeUrl } from '/utils/safe-url.ts';
 import { zonedTimeKey, zonedDateKey } from '/shared/timezone.js';
 import { moduleIconHTML } from '/nav-icons.js';
+import { foreign } from '../markup.ts';
+import type { Markup } from '../markup.ts';
 import { overviewState } from '../state.ts';
 import type { OverviewData, OverviewMember } from '../state.ts';
 import { onPhoneStage } from '../tile-grid.ts';
@@ -103,13 +107,13 @@ export function renderTodayCockpit(data: OverviewData | null | undefined, cfg: W
   const rows = model.rows.map((row) => withRelativeWhen(row, now));
   const shopping = model.shopping ? { ...model.shopping, chevron: true } : null;
 
-  const parts: string[] = [];
+  const parts: Markup[] = [];
   // Die Kurzfassung steht vorn, ihr Knopf kennt aber erst unten das Ziel von
   // „+N weitere" (renderTodayPeek) - sie wird dort eingesetzt.
-  const picture = timeline && !wide ? renderTodayMiniTimeline(timeline, now) : '';
+  const picture = timeline && !wide ? renderTodayMiniTimeline(timeline, now) : nothing;
   if (timeline && wide) parts.push(renderTodayTimeline(timeline, now, timelineOpen));
 
-  const listRows: string[] = [];
+  const listRows: Markup[] = [];
   if (state) listRows.push(renderTodayStateRow(state));
   listRows.push(...rows.map((row) => (row.kind === 'overdue'
     ? renderTodayOverdueGroup(row, overdueOpen)
@@ -122,7 +126,7 @@ export function renderTodayCockpit(data: OverviewData | null | undefined, cfg: W
   // damit der Screenreader die Gliederung hoert und anspringen kann.
   const lead = model.lead;
   const leadShown = lead?.shown ?? 0;
-  const also = `<h3 class="today-cockpit__also today-cockpit__also--row">${esc(t('dashboard.todayAlsoTitle'))}</h3>`;
+  const also = html`<h3 class="today-cockpit__also today-cockpit__also--row">${t('dashboard.todayAlsoTitle')}</h3>`;
   const alsoInRows = leadShown > 0 && rows.length > leadShown;
   const alsoBeforeShopping = !alsoInRows && leadShown > 0 && Boolean(shopping) && !foldShopping;
   if (alsoInRows) listRows.splice((state ? 1 : 0) + leadShown, 0, also);
@@ -133,12 +137,12 @@ export function renderTodayCockpit(data: OverviewData | null | undefined, cfg: W
     const cols = Math.min(PROGRAM_STRIP_CAP, Math.max(1, listRows.length));
     // „AUSSERDEM HEUTE" (Critique 2026-10-26, Befund 2): breit nennt die Leiste
     // das Naechste selbst, der Streifen traegt den Rest des Tages - und sagt es.
-    if (wide && timeline && rows.length) parts.push(`<p class="today-cockpit__also">${esc(t('dashboard.todayAlsoTitle'))}</p>`);
+    if (wide && timeline && rows.length) parts.push(html`<p class="today-cockpit__also">${t('dashboard.todayAlsoTitle')}</p>`);
     parts.push(wide
-      ? `<div class="today-cockpit__rows today-cockpit__rows--next" style="--today-next-cols:${cols}">${listRows.join('')}</div>`
-      : `<div class="today-cockpit__rows">${listRows.join('')}</div>`);
+      ? html`<div class="today-cockpit__rows today-cockpit__rows--next" style="--today-next-cols:${cols}">${listRows}</div>`
+      : html`<div class="today-cockpit__rows">${listRows}</div>`);
   }
-  if (!wide && shopping && !foldShopping) parts.push(`${alsoBeforeShopping ? also : ''}${renderTodayRow(shopping)}`);
+  if (!wide && shopping && !foldShopping) parts.push(html`${alsoBeforeShopping ? also : nothing}${renderTodayRow(shopping)}`);
 
   // DIE FUSSLEISTE: links die Coda, rechts „+N weitere" (Entwurf). Beide
   // zugleich gibt es nicht - neben verdeckten Zeilen waere „nichts mehr"
@@ -151,12 +155,12 @@ export function renderTodayCockpit(data: OverviewData | null | undefined, cfg: W
   // bleibt der Fuss, wie er ist: dort steht der Link rechts unter drei Zellen
   // nebeneinander, eine Zeile im Raster gibt es nicht.
   const moreRow = wide ? '' : ' today-cockpit__more--row';
-  let more = '';
+  let more: TemplateResult | null = null;
   let peek: { route?: string | null; open?: boolean; target?: string } | null = null;
   if (model.overflow > 0 && model.moreRoute) {
     peek = { route: model.moreRoute };
-    more = `<a href="${esc(model.moreRoute)}" class="today-cockpit__more today-cockpit__more--link${moreRow}" data-route="${esc(model.moreRoute)}">
-          <span>${esc(t('dashboard.todayMore', { count: model.overflow }))}</span><i data-lucide="chevron-right" class="icon-sm" aria-hidden="true"></i>
+    more = html`<a href=${safeUrl(model.moreRoute)} class="today-cockpit__more today-cockpit__more--link${moreRow}" data-route=${model.moreRoute}>
+          <span>${t('dashboard.todayMore', { count: model.overflow })}</span><i data-lucide="chevron-right" class="icon-sm" aria-hidden="true"></i>
         </a>`;
   } else if (model.overflow > 0) {
     // Keine Ansicht zeigt alle verdeckten Zeilen (todayMoreRoute): sie stehen
@@ -168,39 +172,39 @@ export function renderTodayCockpit(data: OverviewData | null | undefined, cfg: W
     // beginnt er hier.
     const hiddenLead = lead ? lead.total - lead.shown : 0;
     const alsoInMore = Boolean(lead?.total) && !alsoInRows && !alsoBeforeShopping && hidden.length > hiddenLead;
-    const hiddenRowsHtml = (list: TodayRow[]) => list.map((row, index) => `${alsoInMore && index === hiddenLead ? also : ''}${renderTodayRow(row)}`).join('');
+    const hiddenRowsHtml = (list: TodayRow[]) => list.map((row, index) => html`${alsoInMore && index === hiddenLead ? also : nothing}${renderTodayRow(row)}`);
     const moreText = t('dashboard.todayMore', { count: hidden.length });
     const lessText = t('dashboard.todayLess');
     peek = { open: moreOpen, target: todayPeekTarget(hidden, now) };
-    parts.push(`<div class="today-cockpit__rows today-cockpit__rows--more${wide ? ' today-cockpit__rows--next' : ''}" id="today-cockpit-more"${wide ? ` style="--today-next-cols:${Math.min(PROGRAM_STRIP_CAP, hidden.length)}"` : ''}${moreOpen ? '' : ' hidden'}>${
+    parts.push(html`<div class="today-cockpit__rows today-cockpit__rows--more${wide ? ' today-cockpit__rows--next' : ''}" id="today-cockpit-more" style=${wide ? `--today-next-cols:${Math.min(PROGRAM_STRIP_CAP, hidden.length)}` : nothing} ?hidden=${!moreOpen}>${
       hiddenRowsHtml(hidden)}</div>`);
-    more = `<button type="button" class="today-cockpit__more today-cockpit__more--link${moreRow}" data-today-more
-          aria-expanded="${moreOpen ? 'true' : 'false'}" aria-controls="today-cockpit-more"
-          data-more-label="${esc(moreText)}" data-less-label="${esc(lessText)}">
-          <span>${esc(moreOpen ? lessText : moreText)}</span><i data-lucide="chevron-down" class="icon-sm today-cockpit__more-icon" aria-hidden="true"></i>
+    more = html`<button type="button" class="today-cockpit__more today-cockpit__more--link${moreRow}" data-today-more
+          aria-expanded=${moreOpen ? 'true' : 'false'} aria-controls="today-cockpit-more"
+          data-more-label=${moreText} data-less-label=${lessText}>
+          <span>${moreOpen ? lessText : moreText}</span><i data-lucide="chevron-down" class="icon-sm today-cockpit__more-icon" aria-hidden="true"></i>
         </button>`;
   }
   if (!wide && more) parts.push(more);
-  const footMore = wide ? more : '';
+  const footMore = wide ? more : null;
   if (model.coda || footMore) {
-    parts.push(`<div class="today-cockpit__foot">${model.coda ? `<span class="today-cockpit__coda">${esc(model.coda)}</span>` : ''}${footMore}</div>`);
+    parts.push(html`<div class="today-cockpit__foot">${model.coda ? html`<span class="today-cockpit__coda">${model.coda}</span>` : nothing}${footMore ?? nothing}</div>`);
   }
-  if (picture) parts.unshift(renderTodayPeek(picture, peek));
+  if (picture !== nothing) parts.unshift(renderTodayPeek(picture, peek));
 
   // Deckt der Nutzer alle vier Domänen über Widgets ab, wäre das Cockpit leer —
   // dann entfällt der ganze Abschnitt statt einer leeren Kopfzeile. Im
   // Bearbeiten-Modus bleibt er stehen, auch ohne Inhalt: sonst wäre der
   // Schalter, mit dem man ihn abstellt, nur sichtbar solange er etwas zu sagen
   // hat (#740).
-  if (!parts.length && !editing) return '';
+  if (!parts.length && !editing) return nothing;
 
   // Derselbe Ausblenden-Knopf wie an jeder Kachel, damit das Kopfband im
   // Bearbeiten-Modus keine Sonderbedienung braucht.
-  const hideBtn = editing ? `
+  const hideBtn = editing ? html`
     <button type="button" class="widget-edit-controls__hide" data-glance-hide
-            aria-label="${t('dashboard.customizeHide', { widget: t('dashboard.todayTitle') })}">
+            aria-label=${t('dashboard.customizeHide', { widget: t('dashboard.todayTitle') })}>
       <i data-lucide="eye-off" aria-hidden="true"></i>
-    </button>` : '';
+    </button>` : nothing;
 
   const summary = todaySummary(data, model, timeline, now);
 
@@ -209,27 +213,27 @@ export function renderTodayCockpit(data: OverviewData | null | undefined, cfg: W
    * Karte: mobil klappt das Band dort auf diese Kopfzeile zusammen
    * (dashboard.css, `.today-cockpit--editing`), und der Ausblenden-Knopf
    * muss sichtbar bleiben. */
-  const header = `
+  const header = html`
       <div class="today-cockpit__header">
-        <span class="module-seal today-cockpit__seal" aria-hidden="true">${moduleIconHTML('sun-moon')}</span>
+        <span class="module-seal today-cockpit__seal" aria-hidden="true">${foreign(moduleIconHTML('sun-moon'))}</span>
         <div class="today-cockpit__heading">
-          <h2 id="today-cockpit-title" tabindex="-1">${esc(t('dashboard.todayTitle'))}</h2>
-          ${summary ? `<p class="today-cockpit__summary">${esc(summary)}</p>` : ''}
+          <h2 id="today-cockpit-title" tabindex="-1">${t('dashboard.todayTitle')}</h2>
+          ${summary ? html`<p class="today-cockpit__summary">${summary}</p>` : nothing}
         </div>
         ${hideBtn}
       </div>`;
 
   // Zeilenzahl und Tagesumfang stehen am Blatt, damit `measurePhoneProgram`
   // nach dem Zeichnen nachrechnen kann, ohne das Modell ein zweites Mal zu bauen.
-  const fit = phone && !editing
-    ? ` data-program-cap="${model.rows.length}" data-program-total="${model.allRows.length}"${model.shopping ? ' data-program-shopping="1"' : ''}${lead?.total ? ` data-program-lead="${lead.total}"` : ''}`
-    : '';
-  return `
-    <section class="today-cockpit${editing ? ' today-cockpit--editing' : ''}" aria-labelledby="today-cockpit-title" data-today-stage="${stage}"${fit}>
-      ${editing ? header : ''}
+  const fit = phone && !editing;
+  return html`
+    <section class="today-cockpit${editing ? ' today-cockpit--editing' : ''}" aria-labelledby="today-cockpit-title" data-today-stage=${stage}
+             data-program-cap=${fit ? model.rows.length : nothing} data-program-total=${fit ? model.allRows.length : nothing}
+             data-program-shopping=${fit && model.shopping ? '1' : nothing} data-program-lead=${fit && lead?.total ? lead.total : nothing}>
+      ${editing ? header : nothing}
       <div class="today-cockpit__grid">
-        ${editing ? '' : header}
-        ${parts.join('')}
+        ${editing ? nothing : header}
+        ${parts}
       </div>
     </section>
   `;
@@ -241,7 +245,7 @@ export function renderTodayCockpit(data: OverviewData | null | undefined, cfg: W
  * jetzt steht es, und ist es schmaler oder breiter als geschaetzt, zeichnet es
  * sich im selben Task neu - bevor der Browser ein Bild davon malt.
  */
-export function refitTodayStage(shell: HTMLElement, render: () => string) {
+export function refitTodayStage(shell: HTMLElement, render: () => Markup) {
   const drawn = shell?.querySelector?.<HTMLElement>('.today-cockpit')?.dataset.todayStage;
   if (drawn && drawn !== todayStage()) replaceProgramSheet(shell, render());
 }
@@ -264,7 +268,7 @@ export function createPhoneProgramFit(win: Window, signal: AbortSignal, rebuild:
       const drawn = win.document?.querySelector?.<HTMLElement>('.today-cockpit')?.dataset?.todayStage;
       /* UND DIE DER KACHELN, OHNE DAS BLATT (Review p11, B6). Das Blatt ist
        * abwaehlbar; ohne es sah das Drehen vom Telefon zur breiten Buehne
-       * keinen Wechsel, und die Kacheln blieben ohne Spannen (tileSpanAttrs
+       * keinen Wechsel, und die Kacheln blieben ohne Spannen (tileSpan
        * rechnet am Telefon nichts) - gemessen 390 -> 800px: Notizen 1x2
        * 546px hoch, nach Daten 612, und die Listen kurz wie am Telefon. */
       const tiles = win.document?.querySelector?.<HTMLElement>('#dashboard-widget-grid')?.dataset?.tileStage;

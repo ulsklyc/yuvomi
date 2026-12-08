@@ -22,7 +22,8 @@ import { wireWeatherRefresh } from '../weather.ts';
 import { installPopoverMenus } from '/utils/popover-menu.js';
 import { WIDGET_SIZE_OPTIONS, WIDGET_SIZE_PRESETS } from '/utils/dashboard-widgets.js';
 import { openWidgetOptions } from '../dialogs/widget-options.ts';
-import { draw, elementsOf, isEmptyMarkup, sameMarkup } from '../markup.ts';
+import { html } from 'lit-html';
+import { draw, elementsOf, foreign, isEmptyMarkup, sameMarkup } from '../markup.ts';
 
 /** What the drop and move handlers read of a tile and its neighbours: an optional `dataset`, and the siblings. */
 interface DatasetNode {
@@ -133,7 +134,8 @@ function installTilePatch(ses: OverviewSession): void {
     }
     ses.drawnTiles = listed;
     arrangeChildren(grid, nodes);
-    if (!nodes.length) draw(grid, emptyHintHTML(t('dashboard.allWidgetsHidden'), { icon: 'layout-dashboard' }), 'afterbegin');
+    // Den Hinweis baut utils/empty-state.js als String: fremdes Markup.
+    if (!nodes.length) draw(grid, html`${foreign(emptyHintHTML(t('dashboard.allWidgetsHidden'), { icon: 'layout-dashboard' }))}`, 'afterbegin');
     nodes.forEach((el, index) => {
       const menu = syncCustomizeControls(el, listed[index], index, nodes.length);
       if (menu) fresh.push(menu);

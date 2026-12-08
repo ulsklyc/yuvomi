@@ -3,7 +3,7 @@ import type { OverviewSession, WireNoteCategoryOverflow } from './types.ts';
 import { refitTodayStage, renderTodayCockpit } from '../today/cockpit.ts';
 import { captureRebuildFocus, captureTileRects, playGridShift, playTileFlip, restoreFocusAfterRebuild, todayFocusFallbacks, visibilityKey } from '../rebuild.ts';
 import { isWidgetModuleEnabled } from '../widgets.ts';
-import { asChild, draw, isEmptyMarkup } from '../markup.ts';
+import { draw, isEmptyMarkup } from '../markup.ts';
 import { greetingPeriod } from '../format.ts';
 import { renderCustomizeFootnote, renderDashboardOverview } from '../customize/overview.ts';
 import { mountExtensionWidgets, renderDashboardError, renderDashboardLayout } from '../layout.ts';
@@ -34,7 +34,7 @@ export function installDraw(ses: OverviewSession): void {
     // Fehlt das Cockpit (alle Domänen als Widgets sichtbar → kein Glance-Inhalt),
     // kollabiert das Band per --slim auf eine schlanke Gruß-Leiste statt ein
     // großes leeres Rechteck zu zeigen (Critique R3 P1).
-    const cockpitHtml = (ses.glanceVisible || ses.isCustomizing) ? renderTodayCockpit(ses.data, displayCfg, ses.isCustomizing) : '';
+    const cockpitHtml = (ses.glanceVisible || ses.isCustomizing) ? renderTodayCockpit(ses.data, displayCfg, ses.isCustomizing) : nothing;
     ses.drawnCockpit = cockpitHtml;
     ses.drawnVisibility = visibilityKey(displayCfg, ses.glanceVisible);
     const mastheadSlim = isEmptyMarkup(cockpitHtml) ? ' dashboard-masthead--slim' : '';
@@ -45,11 +45,11 @@ export function installDraw(ses: OverviewSession): void {
     const weatherCardShown = displayCfg.some((w) => w.id === 'weather' && w.visible) && isWidgetModuleEnabled('weather');
     return html`
       <section class="dashboard-masthead dashboard-masthead--${greetingPeriod()}${mastheadSlim}">
-        ${asChild(renderDashboardOverview(ses.user, ses.isCustomizing, ses.weather, { followsDefault: ses.followsDefault, canPublish: ses.canPublish, weatherCard: weatherCardShown, phoneCustomize }))}
-        ${asChild(cockpitHtml)}
+        ${renderDashboardOverview(ses.user, ses.isCustomizing, ses.weather, { followsDefault: ses.followsDefault, canPublish: ses.canPublish, weatherCard: weatherCardShown, phoneCustomize })}
+        ${cockpitHtml}
       </section>
       ${renderDashboardLayout(displayCfg, ses.data, ses.weather, ses.currency, { editing: ses.isCustomizing, visibleMealTypes: ses.visibleMealTypes, glanceHidden: !ses.glanceVisible, familyManage: familyManageHref(ses.user), drawn: (ses.drawnTiles = []), bodies: (ses.drawnBodies = new Map()), phoneCustomize })}
-      ${ses.isCustomizing ? asChild(renderCustomizeFootnote({ followsDefault: ses.followsDefault, canPublish: ses.canPublish, phoneCustomize, followsPhoneDefault })) : nothing}
+      ${ses.isCustomizing ? renderCustomizeFootnote({ followsDefault: ses.followsDefault, canPublish: ses.canPublish, phoneCustomize, followsPhoneDefault }) : nothing}
     `;
   };
   ses.rebuildDashboard = function rebuildDashboard(cfg) {
@@ -71,7 +71,7 @@ export function installDraw(ses: OverviewSession): void {
     }
     if (ses.loadFailed) {
       draw(shell, html`
-        ${asChild(renderDashboardOverview(ses.user, false, null, { offerNew: false }))}
+        ${renderDashboardOverview(ses.user, false, null, { offerNew: false })}
         ${renderDashboardError(ses.loadErrorStatus)}
       `);
       if (window.lucide) window.lucide.createIcons({ el: shell });

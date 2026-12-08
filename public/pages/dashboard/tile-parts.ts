@@ -4,7 +4,7 @@ import { safeUrl } from '/utils/safe-url.ts';
 import { moduleIconHTML } from '/nav-icons.js';
 import { cardEmptyRowHtml } from '/utils/empty-state.js';
 import { widgetIcon } from './widgets.ts';
-import { asChild, foreign } from './markup.ts';
+import { foreign } from './markup.ts';
 import type { Markup } from './markup.ts';
 
 /** Die Aktion einer leeren Kachel: ein Knopf, der in den Modul-Flow fuehrt. */
@@ -45,7 +45,7 @@ export interface EmptyAction {
  * weil kein Kopf ihn je fragte. Notizen trug hier weiter `pin`, waehrend die
  * Leiste daneben `sticky-note` zeichnete. Wer die Id uebergibt, kann diese
  * Abweichung gar nicht mehr schreiben. */
-export function widgetHeader(widgetId: string, title: string, count: unknown, linkHref: string | null, linkLabel?: string | null, sealSlug: string | null = null, { action = '' }: { action?: Markup } = {}) {
+export function widgetHeader(widgetId: string, title: string, count: unknown, linkHref: string | null, linkLabel?: string | null, sealSlug: string | null = null, { action = nothing }: { action?: Markup } = {}) {
   const icon = widgetIcon(widgetId);
   // Ein eigenes Link-Label spricht auch im aria-Label mit eigener Stimme:
   // „Alle: Familienmitglieder" für einen „Verwalten"-Link wäre eine Lüge.
@@ -115,7 +115,7 @@ export function widgetHeader(widgetId: string, title: string, count: unknown, li
         ${badge}
       </h3>
       ${countText}
-      ${link}${asChild(action)}
+      ${link}${action}
     </div>
   `;
 }

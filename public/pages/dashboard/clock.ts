@@ -1,6 +1,5 @@
 import { getLocale, formatTime, formatDate, t } from '/i18n.js';
 import { html } from 'lit-html';
-import { esc } from '/utils/html.js';
 import { nowFields, zonedUTCProxy } from '/shared/timezone.js';
 import { nearestPreset } from '/utils/dashboard-widgets.js';
 import { TILE_PARTS, tileSpan } from './tile-grid.ts';
@@ -46,19 +45,15 @@ export function renderClockWidget({ wall = false, size = '2x1' }: { wall?: boole
   // Attribut liest utils/toast-placement.js; ausgezeichnet sind die beiden
   // Zeilen selbst, nicht ihr Rahmen - der ist so breit wie die Flaeche, und
   // der Hinweis wiche ihm auch dort, wo er neben der Uhr Platz hat.
-  const keepout = wall ? ' data-toast-keepout' : '';
-  const body = `
-    <time class="clock-widget__time" id="clock-widget-time" datetime="${esc(machineTime)}"${keepout}>${esc(time)}</time>
-    <p class="clock-widget__date" id="clock-widget-date"${keepout}>${esc(date)}</p>`;
-  // Die Wand-Flaeche (wall/surface.ts) setzt sich bis Schritt 2c-3 noch aus
-  // Strings zusammen; die Kachel ist schon eine Vorlage.
   // Kachel-Form bekommt seit dem Polish-Batch (PLAN.md #7) denselben
   // Siegel+Titel-Kopf wie ihre 15 Geschwister-Widgets - vorher eines von zwei
   // Widgets ganz ohne Kopf (das andere war das Wetter). Die Wand-Form bleibt
   // unveraendert kopflos: dort ist die Uhr der Anker der Flaeche, keine
   // Kachel unter anderen, und ihre Kinder bleiben deshalb ungewrappt.
   if (wall) {
-    return `<div class="${cls}" id="clock-widget">${body}</div>`;
+    return html`<div class=${cls} id="clock-widget">
+    <time class="clock-widget__time" id="clock-widget-time" datetime=${machineTime} data-toast-keepout>${time}</time>
+    <p class="clock-widget__date" id="clock-widget-date" data-toast-keepout>${date}</p></div>`;
   }
   // Die Ziffern wachsen mit der Hoehe der Groesse (dashboard.css, --clock-time-max).
   const span = tileSpan((s: string) => ({ body: TILE_PARTS.clock[nearestPreset(s) as keyof typeof TILE_PARTS.clock] ?? TILE_PARTS.clock['2x1'] }), size);

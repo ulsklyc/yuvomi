@@ -81,3 +81,26 @@ export function nodesMarkup(nodes) {
     return bare?.isFragment ? bare.innerHTML : (bare?.outerHTML ?? bare?.textContent ?? '');
   }).join('');
 }
+
+/**
+ * Was ein Dialog in seinen Rumpf zeichnet, der mit `openModal({ mount })` aufgeht
+ * (docs/frontend-templates.md, "The dialog: `mount` and the signal"): `mount`
+ * bekommt einen leeren Rumpf aus dem Dokument von lit-html, das Ergebnis ist
+ * sein Markup ohne die Marken von lit-html - an der Stelle, an der eine Attrappe
+ * vorher `config.content` las. Ein Dialog mit `content` liefert diesen String.
+ * @param {{ content?: unknown, mount?: (body: any, lifecycle: { signal: AbortSignal }) => unknown }} config
+ * @returns {string}
+ */
+export function mountedMarkup(config) {
+  if (typeof config?.mount !== 'function') return typeof config?.content === 'string' ? config.content : '';
+  const own = Object.getOwnPropertyDescriptor(globalThis, 'document');
+  Object.defineProperty(globalThis, 'document', { value: litDocument, configurable: true, writable: true });
+  try {
+    const body = litDocument.createElement('div');
+    config.mount(body, { signal: new AbortController().signal });
+    return withoutComments(body).innerHTML;
+  } finally {
+    if (own) Object.defineProperty(globalThis, 'document', own);
+    else delete (/** @type {any} */ (globalThis)).document;
+  }
+}

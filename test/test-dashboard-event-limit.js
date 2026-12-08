@@ -34,7 +34,7 @@ import http from 'node:http';
 import { register } from 'node:module';
 import Database from 'better-sqlite3-multiple-ciphers';
 import { parseHtml, px, select, sheet } from './css-cascade.js';
-import { markupOf } from './lit-markup.js';
+import { markupOf, mountedMarkup } from './lit-markup.js';
 
 register('./test-browser-loader.mjs', import.meta.url);
 
@@ -397,7 +397,7 @@ async function openCalendarDialog(current, picked) {
     return null;
   };
   globalThis.__openModal = (config) => {
-    content = config.content;
+    content = mountedMarkup(config);
     config.onSave({ querySelector: field, querySelectorAll: () => [] });
   };
   globalThis.__closeModal = () => true;
@@ -415,7 +415,7 @@ async function openCalendarDialog(current, picked) {
     globalThis.__closeModal = prev.close;
   }
 }
-const limitChoices = (content) => [...content.matchAll(/<input type="radio" name="cal-limit" value="(\d+)" (checked)?/g)]
+const limitChoices = (content) => [...content.matchAll(/<input type="radio" name="cal-limit" value="(\d+)"\s*(checked)?/g)]
   .map((m) => ({ value: Number(m[1]), checked: Boolean(m[2]) }));
 
 test('Dialog: die Kalender-Kachel bietet die drei Stufen, und fuenf ist vorgewaehlt', inBrowser(THU_14_BERLIN, 'Europe/Berlin', async () => {
@@ -691,11 +691,11 @@ test('Wand: vier Zeilen, mit und ohne Telefon-Buehne dieselbe Flaeche (#2087)', 
   await inBrowser('2026-09-24T04:00:00Z', 'Europe/Berlin', () => {
     assert.equal(dash.WALL_ROW_CAP, 4, 'der Deckel der Wand');
     assert.equal(dash.buildTodayCockpitModel(data, [], { cap: dash.WALL_ROW_CAP, groupOverdue: false }).rows.length, 4);
-    wide = dash.renderWallSurface(data, null, { now: new Date() });
+    wide = markupOf(dash.renderWallSurface(data, null, { now: new Date() }));
   })();
   await inBrowser('2026-09-24T04:00:00Z', 'Europe/Berlin', () => {
     assert.equal(dash.listRowCap('1x2'), 3, 'Vorbedingung: die Telefon-Buehne ist aktiv');
-    narrow = dash.renderWallSurface(data, null, { now: new Date() });
+    narrow = markupOf(dash.renderWallSurface(data, null, { now: new Date() }));
   }, { phone: true })();
   assert.match(wide, /wall__program/, 'Reichweite: die Wand ist gebaut');
   // Seit R24 fuehrt auf der Wand die Leiste wie im Cockpit (wallTimelineOptions):

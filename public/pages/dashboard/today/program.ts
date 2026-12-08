@@ -1,6 +1,7 @@
 import { t, formatTime } from '/i18n.js';
 import { hasEventIcon, eventIconHtml } from '/utils/event-icon.js';
-import { esc } from '/utils/html.js';
+import { html, nothing } from 'lit-html';
+import { safeUrl } from '/utils/safe-url.ts';
 import { todayKey as householdToday } from '/shared/date.js';
 import { nowFields, zonedTimeKey, zonedDateKey } from '/shared/timezone.js';
 import { childDefaultWidgetConfig } from '/utils/dashboard-widgets.js';
@@ -13,7 +14,7 @@ import { overviewState } from '../state.ts';
 import type { MealType, OverviewData, OverviewEvent, OverviewMeal, OverviewMember, OverviewTask } from '../state.ts';
 import { onPhoneStage } from '../tile-grid.ts';
 import { mealCookPerson } from '../tiles/meals.ts';
-import { draw } from '../markup.ts';
+import { draw, foreign } from '../markup.ts';
 import type { Markup } from '../markup.ts';
 
 /**
@@ -348,13 +349,12 @@ export function renderTodayRow(row: TodayRow, extraClass = '') {
   // „in 25 Min" spricht im Ton seines Moduls (Entwurf „Heute wichtig"), alles
   // Spaetere sekundaer; die Einkaufszeile hat keine Zeit und zeigt ihren Weg.
   const time = row.timeLabel
-    ? `<span class="today-cockpit-card__time${row.overdue ? ' today-cockpit-card__time--overdue' : ''}${row.soon ? ' today-cockpit-card__time--soon' : ''}">${esc(row.timeLabel)}</span>`
-    : row.chevron ? '<i data-lucide="chevron-right" class="icon-sm today-cockpit-card__chevron" aria-hidden="true"></i>' : '';
+    ? html`<span class="today-cockpit-card__time${row.overdue ? ' today-cockpit-card__time--overdue' : ''}${row.soon ? ' today-cockpit-card__time--soon' : ''}">${row.timeLabel}</span>`
+    : row.chevron ? html`<i data-lucide="chevron-right" class="icon-sm today-cockpit-card__chevron" aria-hidden="true"></i>` : nothing;
   // Objekt-Anker für die Objekt-Deep-Links (Paket 2): die Zeile weiß bereits,
   // WOVON sie spricht - nur das Ziel bleibt vorerst die Modul-Route.
-  const objectAttrs = row.objectId != null
-    ? ` data-object-kind="${esc(row.kind)}" data-object-id="${esc(String(row.objectId))}"`
-    : '';
+  const objectKind = row.objectId != null ? row.kind : nothing;
+  const objectId = row.objectId != null ? String(row.objectId) : nothing;
   // DAS ELEMENT SAGT, WAS ES TUT (Re-Critique A5). Eine Zeile, die an einen Ort
   // fuehrt, ist ein `<a href>` - dann oeffnen Cmd- und Mittelklick sie in einem
   // neuen Tab, und „Link kopieren" gibt einen Link her, so wie es die
@@ -377,36 +377,37 @@ export function renderTodayRow(row: TodayRow, extraClass = '') {
   // Johnson Einverstaendnis fuer ...". Das Paar ist hier nur Bild; der Name
   // folgt als eigener Text hinter Titel und Modul - dieselbe Auskunft, in der
   // Reihenfolge, in der man eine Zeile liest.
-  const whoName = mark && !row.namesInSub ? `<span class="sr-only">, ${esc(row.who?.display_name ?? '')}</span>` : '';
-  const inner = `
-      <span class="${mark ? 'seal-pair' : ''}"${mark ? ' aria-hidden="true"' : ''}><span class="module-seal today-cockpit-card__icon">${programRowGlyph(row)}</span>${mark}</span>
+  const whoName = mark && !row.namesInSub ? html`<span class="sr-only">, ${row.who?.display_name ?? ''}</span>` : nothing;
+  // Zeichen und Gesichterpaar bauen nav-icons.js, utils/event-icon.js und utils/seal-pair.js als String.
+  const inner = html`
+      <span class=${mark ? 'seal-pair' : ''} aria-hidden=${mark ? 'true' : nothing}><span class="module-seal today-cockpit-card__icon">${foreign(programRowGlyph(row))}</span>${mark ? foreign(mark) : nothing}</span>
       <span class="today-cockpit-card__body">
-        <strong class="today-cockpit-card__value">${esc(row.title)}</strong>
-        <span class="today-cockpit-card__sub">${esc(row.sub)}</span>${whoName}
+        <strong class="today-cockpit-card__value">${row.title}</strong>
+        <span class="today-cockpit-card__sub">${row.sub}</span>${whoName}
       </span>
       ${time}
   `;
-  const attrs = `class="today-cockpit-card today-cockpit-card--${esc(row.tone)}${extraClass}" data-route="${esc(row.route)}"${objectAttrs}`;
+  // Der Tag ist kein Wert einer Vorlage (lit haelt dort keinen Teil): je Tag eine.
   return opensModal
-    ? `<button type="button" ${attrs}>${inner}</button>`
-    : `<a href="${esc(row.route)}" ${attrs}>${inner}</a>`;
+    ? html`<button type="button" class="today-cockpit-card today-cockpit-card--${row.tone}${extraClass}" data-route=${row.route} data-object-kind=${objectKind} data-object-id=${objectId}>${inner}</button>`
+    : html`<a href=${safeUrl(row.route)} class="today-cockpit-card today-cockpit-card--${row.tone}${extraClass}" data-route=${row.route} data-object-kind=${objectKind} data-object-id=${objectId}>${inner}</a>`;
 }
 
 // Zustands-Zeile des Tagesprogramms: „Heute frei" / „Alles für heute erledigt".
 // Gleiche Zeilen-Anatomie wie das Programm; mit Ausblick (nächster Termin) ist
 // sie ein Link dorthin, ohne bleibt sie ein ruhiges <div> ohne Interaktion.
 export function renderTodayStateRow({ title, sub, icon, route }: { title: string; sub?: string | null; icon: string; route?: string | null }) {
-  const inner = `
-      <span class="module-seal today-cockpit-card__icon">${moduleIconHTML(icon)}</span>
+  const inner = html`
+      <span class="module-seal today-cockpit-card__icon">${foreign(moduleIconHTML(icon))}</span>
       <span class="today-cockpit-card__body">
-        <strong class="today-cockpit-card__value">${esc(title)}</strong>
-        ${sub ? `<span class="today-cockpit-card__sub">${esc(sub)}</span>` : ''}
+        <strong class="today-cockpit-card__value">${title}</strong>
+        ${sub ? html`<span class="today-cockpit-card__sub">${sub}</span>` : nothing}
       </span>
   `;
   if (route) {
-    return `<a href="${esc(route)}" class="today-cockpit-card today-cockpit-card--state" data-route="${esc(route)}">${inner}</a>`;
+    return html`<a href=${safeUrl(route)} class="today-cockpit-card today-cockpit-card--state" data-route=${route}>${inner}</a>`;
   }
-  return `<div class="today-cockpit-card today-cockpit-card--state">${inner}</div>`;
+  return html`<div class="today-cockpit-card today-cockpit-card--state">${inner}</div>`;
 }
 
 // Deckel des Tagesprogramms: mehr Zeilen wären keine Orientierung mehr,

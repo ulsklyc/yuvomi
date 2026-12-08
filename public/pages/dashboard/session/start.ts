@@ -9,7 +9,7 @@ import { todayKey as householdToday } from '/shared/date.js';
 import { headHint, layoutHintQuery, rememberLayoutHint } from '/utils/dashboard-layout-hint.js';
 import { applyRowFill, drawnSpanOf, onPhoneStage, viewportKey } from '../tile-grid.ts';
 import { setCountdownAvailability, setWeatherAvailability, weatherAvailable } from '../widgets.ts';
-import { asChild, draw } from '../markup.ts';
+import { draw } from '../markup.ts';
 import { getLocale, t } from '/i18n.js';
 import { releaseWallMarker, renderWallSurface, wireWallExit } from '../wall/surface.ts';
 import { renderDashboardSkeleton } from '../layout.ts';
@@ -78,10 +78,10 @@ export function phase1(ses: OverviewSession): typeof STOP | void {
     <div class="dashboard app-page app-page--dashboard${ses.wallMode ? ' dashboard--wall' : ''}" data-composition="dashboard">
       <h1 class="sr-only">${t('dashboard.title')}</h1>
       <div class="dashboard-shell" id="dashboard-shell">
-        ${asChild(ses.wallMode ? renderWallSurface(null, null, { loading: true }) : ses.memo ? '' : renderDashboardSkeleton(ses.user, { head: ses.head }))}
+        ${ses.wallMode ? renderWallSurface(null, null, { loading: true }) : ses.memo ? nothing : renderDashboardSkeleton(ses.user, { head: ses.head })}
       </div>
     </div>
-    ${ses.wallMode ? nothing : asChild(renderFab())}
+    ${ses.wallMode ? nothing : renderFab()}
   `);
   if (!ses.wallMode && !ses.memo && globalThis.window?.matchMedia?.('(min-width: 768px)').matches) {
     // Das Skelett-Raster packt wie das echte (applyRowFill): gleiche Spalten,
@@ -438,7 +438,7 @@ export function phase3(ses: OverviewSession): typeof STOP | void {
   // Und ihr Markup samt dem des Heute-Blatts: was eine Anpassen-Geste davon
   // unveraendert laesst, zeichnet sie nicht neu (patchCustomize).
   ses.drawnBodies = new Map();
-  ses.drawnCockpit = '';
+  ses.drawnCockpit = nothing;
   ses.drawnVisibility = '';
 
   ses.rebuildDashboard(ses.widgetConfig);
@@ -506,7 +506,7 @@ export function phase4(ses: OverviewSession): typeof STOP | void {
     if (document.hidden) return;
     const titleEl = ses.container.querySelector('.dashboard-overview__title');
     if (titleEl) {
-      draw(titleEl, greeting(ses.user!.display_name));
+      titleEl.textContent = greeting(ses.user!.display_name);
       // Gradient-Periode mit-resyncen: sonst aktualisieren sich über Mittag/18 Uhr
       // die Worte, aber der Tageszeit-Gradient bliebe auf dem alten Fenster stehen.
       titleEl.classList.remove(
