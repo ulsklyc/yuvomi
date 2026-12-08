@@ -40,7 +40,7 @@ export function maybeMountOverview(activeRoute: string) {
 }
 
 async function mountOverview() {
-  draw(overview.root!, html`${foreign(areaLoadingMarkup('overview', 'list'))}`);
+  draw(overview.root!, areaLoadingMarkup('overview', 'list'));
 
   try {
     const today = todayKey();
@@ -158,10 +158,10 @@ export function renderOverviewShell() {
   draw(overview.root, html`
     ${foreign(personSwitcherMarkup(overview.members, overview.personId, overview.meId,
       { menuId: 'health-person-menu-overview', label: t('health.overview.personsLabel') }))}
-    ${foreign(readOnlyBannerMarkup(overview.members, overview.personId, canEditFor(overview.personId, overview.meId), overview.meId))}
+    ${readOnlyBannerMarkup(overview.members, overview.personId, canEditFor(overview.personId, overview.meId), overview.meId)}
     ${overviewBriefMarkup()}
     ${overviewGridMarkup()}
-    ${foreign(disclaimerMarkup())}
+    ${disclaimerMarkup()}
   `);
   if (window.lucide) window.lucide.createIcons({ el: overview.root });
   wireOverview();

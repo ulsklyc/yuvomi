@@ -4,12 +4,16 @@
  */
 
 import { api } from '/api.js';
+import { html, nothing } from 'lit-html';
+import { live } from 'lit-html/directives/live.js';
 import { t } from '/i18n.js';
-import { esc, REQUIRED_MARK } from '/utils/html.js';
+import { REQUIRED_MARK } from '/utils/html.js';
+import { draw, foreign } from '/utils/lit-draw.ts';
 import { scheduleUndoableDelete } from '/utils/ux.js';
 import { nowDateTimeValue } from '/shared/timezone.js';
-import { openModal, reportFieldErrors, constraintErrors, advancedSection, refocusAfterRender, dialogInitialFocus, type DialogHandle } from '/components/modal.js';
-import { formRowsHtml, formRowHtml, formCompositeHtml } from '/utils/form-row.js';
+import { openModal, reportFieldErrors, constraintErrors, refocusAfterRender, dialogInitialFocus, type DialogHandle } from '/components/modal.js';
+import { formRowsTemplate, formRowTemplate, formCompositeTemplate } from '../form-rows.ts';
+import { advancedSectionTemplate } from '../ui-parts.ts';
 import { NUTRIENTS, MEAL_TYPES } from '/utils/health-nutrition.js';
 import { reloadAfterSave } from '/utils/reload-after-save.js';
 import { healthHooks } from '../state.ts';
@@ -29,8 +33,8 @@ type NutritionEntry = NutritionEntryRow & Record<string, unknown>;
 
 function nutritionMealSelectMarkup(current: string | null) {
   const options = MEAL_TYPES.map((value) =>
-    `<option value="${esc(value)}"${value === current ? ' selected' : ''}>${esc(t(`health.nutrition.meal.${value}`))}</option>`).join('');
-  return `<option value="">${esc(t('health.nutrition.field.noMealType'))}</option>${options}`;
+    html`<option value="${value}" ?selected=${value === current}>${t(`health.nutrition.meal.${value}`)}</option>`);
+  return html`<option value="">${t('health.nutrition.field.noMealType')}</option>${options}`;
 }
 
 /** Die acht Zahlenfelder - EINE Schleife ueber NUTRIENTS, keine acht Abschriften.
@@ -40,11 +44,11 @@ function nutritionMealSelectMarkup(current: string | null) {
 function nutrientFieldsMarkup(prefix: string, source: Record<string, unknown> | null, { keys = null }: { keys?: string[] | null } = {}) {
   const val = (v: unknown) => (v === null || v === undefined ? '' : String(v));
   const list = keys ? NUTRIENTS.filter((n) => keys.includes(n.key)) : NUTRIENTS;
-  return formRowsHtml(list.map((n) => formRowHtml({
+  return formRowsTemplate(list.map((n) => formRowTemplate({
     label: t(n.labelKey),
     labelFor: `${prefix}-${n.key}`,
     field: true,
-    control: formCompositeHtml({
+    control: formCompositeTemplate({
       parts: [{
         id: `${prefix}-${n.key}`,
         suffix: t(n.unitKey),
@@ -83,15 +87,17 @@ export function openNutritionTargetModal() {
   const dialog = openModal({
     title: t('health.nutrition.targetTitle'),
     size: 'md',
-    content: `
+    mount(body) {
+      draw(body, html`
       <form id="nutrition-target-form" class="form-stack" novalidate>
-        <p class="form-hint">${esc(t('health.nutrition.targetHint'))}</p>
+        <p class="form-hint">${t('health.nutrition.targetHint')}</p>
         ${nutrientFieldsMarkup('nutrition-target', target as Record<string, unknown> | null)}
         <div class="modal-panel__footer modal-panel__footer--plain">
-          <button type="button" class="btn btn--secondary" data-action="cancel">${esc(t('common.cancel'))}</button>
-          <button type="submit" class="btn btn--primary">${esc(t('common.save'))}</button>
+          <button type="button" class="btn btn--secondary" data-action="cancel">${t('common.cancel')}</button>
+          <button type="submit" class="btn btn--primary">${t('common.save')}</button>
         </div>
-      </form>`,
+      </form>`);
+    },
     onSave(panel: HTMLElement) {
       panel.querySelector('[data-action="cancel"]')?.addEventListener('click', () => dialog.close({ force: true }));
       panel.querySelector<HTMLFormElement>('#nutrition-target-form')!.addEventListener('submit', async (e: SubmitEvent) => {
@@ -138,26 +144,27 @@ export function openNutritionModal(row: NutritionEntry | null) {
     // Anlegen: erstes Pflichtfeld; Bearbeiten: am Finger der Titel (R24 D4, G5 P2-4).
     initialFocus: dialogInitialFocus(isEdit),
     size: 'md',
-    content: `
+    mount(body) {
+      draw(body, html`
       <form id="nutrition-form" class="form-stack" novalidate>
-        ${formRowsHtml([
-          formRowHtml({
+        ${formRowsTemplate([
+          formRowTemplate({
             label: t('health.nutrition.field.title'),
-            labelFor: 'nutrition-title', labelExtra: REQUIRED_MARK,
+            labelFor: 'nutrition-title', labelExtra: foreign(REQUIRED_MARK),
             field: true,
-            control: `<input class="form-input" id="nutrition-title" type="text" required maxlength="200" value="${esc(val(row?.title))}">`,
+            control: html`<input class="form-input" id="nutrition-title" type="text" required maxlength="200" .value=${live(val(row?.title))}>`,
           }),
-          formRowHtml({
+          formRowTemplate({
             label: t('health.nutrition.field.consumedAt'),
             labelFor: 'nutrition-consumed-at',
             wide: true,
             field: true,
-            control: `<yuvomi-datepicker id="nutrition-consumed-at" type="datetime" value="${esc(whenValue)}"></yuvomi-datepicker>`,
+            control: html`<yuvomi-datepicker id="nutrition-consumed-at" type="datetime" value="${whenValue}"></yuvomi-datepicker>`,
           }),
-          formRowHtml({
+          formRowTemplate({
             label: t('health.nutrition.field.mealType'),
             labelFor: 'nutrition-meal-type',
-            control: `<select class="form-input" id="nutrition-meal-type">${nutritionMealSelectMarkup(row?.meal_type ?? null)}</select>`,
+            control: html`<select class="form-input" id="nutrition-meal-type">${nutritionMealSelectMarkup(row?.meal_type ?? null)}</select>`,
           }),
         ])}
         ${/* BEZEICHNUNG UND ENERGIE SICHTBAR, DIE MAKROS DAHINTER (R24, Critique
@@ -165,13 +172,13 @@ export function openNutritionModal(row: NutritionEntry | null) {
              waehrend Medikament und Vorsorge ihr Seltenes falten. Die Energie
              ist die eine Zahl, die fast jeder eintraegt; Fett, Kohlenhydrate,
              Eiweiss & Co. stehen hinter „Weitere Angaben" und nennen sich dort
-             (Inventar-Muster). Mit einem Wert beim Bearbeiten ist die Falte offen. */ ''}
+             (Inventar-Muster). Mit einem Wert beim Bearbeiten ist die Falte offen. */ nothing}
         ${nutrientFieldsMarkup('nutrition-entry', row, { keys: [NUTRIENTS[0].key] })}
-        ${advancedSection(`
+        ${advancedSectionTemplate(html`
           ${nutrientFieldsMarkup('nutrition-entry', row, { keys: NUTRIENTS.slice(1).map((n) => n.key) })}
           <div class="form-field">
-            <label class="form-label" for="nutrition-note">${esc(t('health.nutrition.field.note'))}</label>
-            <textarea class="form-input" id="nutrition-note" rows="2" maxlength="5000">${esc(val(row?.note))}</textarea>
+            <label class="form-label" for="nutrition-note">${t('health.nutrition.field.note')}</label>
+            <textarea class="form-input" id="nutrition-note" rows="2" maxlength="5000" .value=${live(val(row?.note))}></textarea>
           </div>`, {
           open: Boolean(row) && (NUTRIENTS.slice(1).some((n) => row![n.key] != null) || Boolean(row!.note)),
           hint: ['fat', 'carbs', 'protein'].map((k) => t(`health.nutrition.nutrient.${k}`)).concat(t('health.nutrition.field.note')).join(', '),
@@ -183,20 +190,21 @@ export function openNutritionModal(row: NutritionEntry | null) {
              health.nutrition.visibility.* waere die sechste Formulierung
              gewesen. Die aelteren Gesundheits-Tabs behalten ihre eigenen; sie
              sprechen auch ein anderes Vokabular (private/family). -->
-        ${formRowsHtml(formRowHtml({
+        ${formRowsTemplate([formRowTemplate({
           label: t('common.visibility.label'),
           labelFor: 'nutrition-visibility',
-          control: `<select class="form-input" id="nutrition-visibility">
-            <option value="private" ${visibility === 'all' ? '' : 'selected'}>${esc(t('common.visibility.private'))}</option>
-            <option value="all" ${visibility === 'all' ? 'selected' : ''}>${esc(t('common.visibility.all'))}</option>
+          control: html`<select class="form-input" id="nutrition-visibility">
+            <option value="private" ?selected=${visibility !== 'all'}>${t('common.visibility.private')}</option>
+            <option value="all" ?selected=${visibility === 'all'}>${t('common.visibility.all')}</option>
           </select>`,
-        }))}
+        })])}
         <div class="modal-panel__footer modal-panel__footer--plain">
-          ${isEdit ? `<button type="button" class="btn btn--danger-outline" data-action="nutrition-delete"><i data-lucide="trash-2" class="icon-md" aria-hidden="true"></i>${esc(t('common.delete'))}</button>` : ''}
-          <button type="button" class="btn btn--secondary" data-action="cancel">${esc(t('common.cancel'))}</button>
-          <button type="submit" class="btn btn--primary">${esc(isEdit ? t('common.save') : t('common.add'))}</button>
+          ${isEdit ? html`<button type="button" class="btn btn--danger-outline" data-action="nutrition-delete"><i data-lucide="trash-2" class="icon-md" aria-hidden="true"></i>${t('common.delete')}</button>` : nothing}
+          <button type="button" class="btn btn--secondary" data-action="cancel">${t('common.cancel')}</button>
+          <button type="submit" class="btn btn--primary">${isEdit ? t('common.save') : t('common.add')}</button>
         </div>
-      </form>`,
+      </form>`);
+    },
     onSave(panel: HTMLElement) {
       panel.querySelector('[data-action="cancel"]')?.addEventListener('click', () => dialog.close({ force: true }));
       panel.querySelector('[data-action="nutrition-delete"]')?.addEventListener('click', () => deleteNutritionEntry(row, dialog));

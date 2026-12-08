@@ -6,7 +6,6 @@
 import { html, nothing } from 'lit-html';
 import { t } from '/i18n.js';
 import { dateText, dateRangeText } from '/utils/date-format.js';
-import { foreign } from '/utils/lit-draw.ts';
 import { todayKey } from '/shared/date.js';
 import { flowLevel, cycleStats, periodFlowSummary } from '/shared/health-cycle.js';
 import { fmtNum } from '../format.ts';
@@ -120,5 +119,5 @@ export function cycleFooterMarkup(canEdit: boolean, prediction: CyclePrediction 
       ${canEdit ? html`<button class="btn btn--ghost btn--sm" data-action="cycle-settings"><i data-lucide="settings-2" aria-hidden="true"></i>${t('health.cycle.settings.open')}</button>` : nothing}
     </div>
     ${canEdit ? cycleDiscoveryMarkup() : nothing}
-    ${fertilityNote ?? foreign(disclaimerMarkup())}`;
+    ${fertilityNote ?? disclaimerMarkup()}`;
 }

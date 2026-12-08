@@ -25,7 +25,7 @@ import http from 'node:http';
 import { createHealthApp } from './health-app.js';
 import Database from 'better-sqlite3-multiple-ciphers';
 import { parseHtml, select } from './fake-dom.js';
-import { litDocument, mountedMarkup, nodesMarkup } from './lit-markup.js';
+import { litDocument, markupOf, mountedMarkup, nodesMarkup } from './lit-markup.js';
 
 process.env.DB_PATH = ':memory:';
 
@@ -728,7 +728,7 @@ test('Seite: jedes Gesundheitsformular traegt novalidate und fragt die Regeln se
   }
   // Ein Blutdruck ist nie ein Beispiel: "120 / 80" und "72" standen grau in
   // leeren Feldern und lasen sich wie eine eingetragene Messung.
-  const pair = page.valueFieldsMarkup('bp');
+  const pair = markupOf(page.valueFieldsMarkup('bp'));
   assert.match(pair, /id="vital-sys"/, 'Vorbedingung: das Blutdruck-Paar');
   assert.doesNotMatch(pair, /placeholder=/, 'keine Beispielwerte als Platzhalter');
 });

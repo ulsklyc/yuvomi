@@ -250,7 +250,7 @@ function axisChartMarkup(metric: VitalMetric, series: VitalSeries, geo: ChartGeo
   const tableHeaders = [t('health.vitals.field.measuredAt'), ...channels.map(({ idx }) => chLabel(idx))];
   const tableRows = marks.map((m) => [labelOf(m), ...channels.map(({ key }) => (m.bucket ? bucketValueText(metric, m, key) : fmtChannelValue(metric, m[key])))]);
   const caption = primary ? t(metric.labelKey) : channels.map(({ idx }) => chLabel(idx)).join(', ');
-  const table = tableRows.length ? foreign(chartTableMarkup(caption, tableHeaders, tableRows)) : nothing;
+  const table = tableRows.length ? chartTableMarkup(caption, tableHeaders, tableRows) : nothing;
   // Die Marken benennen den Zeitraum (Anfang, Mitte, Ende) an ihrer Stelle;
   // am Tag sind es Mitternacht, Mittag, Mitternacht.
   const xLabels = foreignSvg(hourly

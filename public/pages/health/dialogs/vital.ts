@@ -4,11 +4,14 @@
  */
 
 import { api } from '/api.js';
+import { html, nothing } from 'lit-html';
+import { live } from 'lit-html/directives/live.js';
 import { t } from '/i18n.js';
-import { esc, REQUIRED_MARK } from '/utils/html.js';
+import { REQUIRED_MARK } from '/utils/html.js';
+import { draw, foreign } from '/utils/lit-draw.ts';
 import { nowDateTimeValue } from '/shared/timezone.js';
 import { openModal, reportFieldError, reportFieldErrors, constraintErrors, refocusAfterRender, dialogInitialFocus } from '/components/modal.js';
-import { formRowsHtml, formRowHtml, formCompositeHtml } from '/utils/form-row.js';
+import { formRowsTemplate, formRowTemplate, formCompositeTemplate } from '../form-rows.ts';
 import { VITAL_METRICS, vitalMetric, MOOD_SCALE, moodStep, splitDuration, durationToHours, vitalPlausibility, vitalMeasureChanged } from '/utils/health-vitals.js';
 import { healthHooks } from '../state.ts';
 import { defaultVisibility, ownerField, readOnly, vitalScopeKey } from '../access.ts';
@@ -62,7 +65,7 @@ export function valueFieldsMarkup(type: string, row: VitalRow | null = null) {
   // Bearbeiten (R8 H9): der Bestand steht im Markup, nicht erst nach einem
   // zweiten Durchgang im DOM - so zeigt schon der erste Frame die Messung.
   const has = (v: unknown) => v !== null && v !== undefined && v !== '';
-  const valueAttr = (v: unknown) => (row && has(v) ? ` value="${esc(String(v))}"` : '');
+  const valueOf = (v: unknown) => (row && has(v) ? String(v) : '');
 
   // Schlaf wird in Stunden und Minuten erfasst, nicht als Dezimalzahl - „7,5"
   // ist eine Rechnung, die der Erfassende sonst im Kopf machen müsste.
@@ -70,11 +73,11 @@ export function valueFieldsMarkup(type: string, row: VitalRow | null = null) {
     const parts = row && has(row.value_num) ? splitDuration(row.value_num) : null;
     // EIN zusammengesetztes Feld: "7 Stunden 30 Minuten". Die Worte hinter den
     // Zahlen SIND die Etiketten der Teilfelder (`<label for>`).
-    return `${formRowHtml({
+    return html`${formRowTemplate({
       label: t(metric.labelKey),
       labelId: 'vital-duration-label',
       field: true,
-      control: formCompositeHtml({
+      control: formCompositeTemplate({
         labelledBy: 'vital-duration-label',
         parts: [
           { id: 'vital-hours', label: t('health.vitals.field.hours'), suffix: t('health.vitals.field.hours'), suffixIsLabel: true,
@@ -86,7 +89,7 @@ export function valueFieldsMarkup(type: string, row: VitalRow | null = null) {
         ],
       }),
     })}
-      <input type="hidden" id="vital-unit" value="${esc(metric.units[0] || '')}">`;
+      <input type="hidden" id="vital-unit" .value=${live(metric.units[0] || '')}>`;
   }
 
   // Stimmung als Skala: fünf Gesichter statt eines Zahlenfelds - derselbe
@@ -94,18 +97,18 @@ export function valueFieldsMarkup(type: string, row: VitalRow | null = null) {
   if (metric.format === 'scale') {
     const chosen = row && has(row.value_num) ? moodStep(row.value_num)?.value : null;
     // Eine Skala steht neben keinem Etikett: gestapelte Zeile.
-    return `${formRowHtml({
+    return html`${formRowTemplate({
       label: t('health.vitals.field.mood'),
       labelId: 'vital-mood-label',
       stacked: true,
       field: true,
-      control: `<div class="health-choices health-choices--scale" data-group="mood" role="group"
+      control: html`<div class="health-choices health-choices--scale" data-group="mood" role="group"
              aria-labelledby="vital-mood-label">
-          ${MOOD_SCALE.map((step) => `
-            <button type="button" class="health-choice" data-mood="${esc(step.value)}" aria-pressed="${step.value === chosen ? 'true' : 'false'}">
-              <i data-lucide="${esc(step.icon)}" aria-hidden="true"></i>
-              <span class="health-choice-label">${esc(t(step.labelKey))}</span>
-            </button>`).join('')}
+          ${MOOD_SCALE.map((step) => html`
+            <button type="button" class="health-choice" data-mood="${step.value}" aria-pressed="${step.value === chosen}">
+              <i data-lucide="${step.icon}" aria-hidden="true"></i>
+              <span class="health-choice-label">${t(step.labelKey)}</span>
+            </button>`)}
         </div>`,
     })}
       <input type="hidden" id="vital-unit" value="">`;
@@ -117,13 +120,13 @@ export function valueFieldsMarkup(type: string, row: VitalRow | null = null) {
     // Einheit. Jetzt steht er, wie man ihn sagt - "120 / 80 mmHg" -, der Puls
     // als eigene Zeile darunter. Die Teilfelder behalten ihre ids und Namen
     // (Screenreader: Gruppe "Blutdruck", "Systolisch", "Diastolisch, mmHg").
-    return formRowHtml({
+    return html`${formRowTemplate({
       label: t(metric.labelKey),
       labelId: 'vital-pair-label',
       // Pflicht wie der Einzelwert (R23, D8, Q1): beide Teilfelder sind required.
-      labelExtra: REQUIRED_MARK,
+      labelExtra: foreign(REQUIRED_MARK),
       field: true,
-      control: formCompositeHtml({
+      control: formCompositeTemplate({
         labelledBy: 'vital-pair-label',
         unit: metric.units[0],
         parts: [
@@ -134,18 +137,18 @@ export function valueFieldsMarkup(type: string, row: VitalRow | null = null) {
             attrs: { type: 'number', inputmode: 'numeric', step: '1', min: '0', required: true } },
         ],
       }),
-    }) + formRowHtml({
+    })}${formRowTemplate({
       label: t('health.vitals.field.pulse'),
       labelFor: 'vital-pulse',
       field: true,
-      control: formCompositeHtml({
+      control: formCompositeTemplate({
         parts: [
           { id: 'vital-pulse', suffix: PULSE_UNIT,
             value: has(row?.value_num3) ? row!.value_num3 : null,
             attrs: { type: 'number', inputmode: 'numeric', step: '1', min: '0' } },
         ],
       }),
-    });
+    })}`;
   }
   /* EINE UNBEKANNTE EINHEIT WURDE STILL ZUR ERSTEN (Codex an #1485): stand
    * die gespeicherte Einheit nicht in der Liste (per API oder Import erfasst,
@@ -160,18 +163,18 @@ export function valueFieldsMarkup(type: string, row: VitalRow | null = null) {
   // collectVitalBody() liest `#vital-unit` in beiden Faellen.
   const unitChoice = vitalUnitEditable(metric);
   const unitControl = unitChoice
-    ? `<select class="form-input" id="vital-unit" aria-label="${esc(t('health.vitals.field.unit'))}">
-          ${unitOptions.map((u) => `<option value="${esc(u)}"${row?.unit === u ? ' selected' : ''}>${esc(u)}</option>`).join('')}
+    ? html`<select class="form-input" id="vital-unit" aria-label="${t('health.vitals.field.unit')}">
+          ${unitOptions.map((u) => html`<option value="${u}" ?selected=${row?.unit === u}>${u}</option>`)}
         </select>`
-    : '';
+    : nothing;
   const staticUnit = !unitChoice && metric.units[0] ? metric.units[0] : '';
-  const valueInput = `<input class="form-input form-composite__part form-composite__part--wide" id="vital-value" type="number" inputmode="decimal" step="any" required${staticUnit ? ' aria-describedby="vital-value-unit"' : ''}${valueAttr(row?.value_num)}>`;
-  return `${formRowHtml({
+  const valueInput = html`<input class="form-input form-composite__part form-composite__part--wide" id="vital-value" type="number" inputmode="decimal" step="any" required aria-describedby=${staticUnit ? 'vital-value-unit' : nothing} .value=${live(valueOf(row?.value_num))}>`;
+  return html`${formRowTemplate({
     label: t(metric.labelKey),
-    labelFor: 'vital-value', labelExtra: REQUIRED_MARK,
+    labelFor: 'vital-value', labelExtra: foreign(REQUIRED_MARK),
     field: true,
-    control: `<span class="form-composite">${valueInput}${unitControl}${staticUnit ? `<span class="form-composite__unit" id="vital-value-unit">${esc(staticUnit)}</span>` : ''}</span>`,
-  })}${unitChoice ? '' : `<input type="hidden" id="vital-unit" value="${esc(metric.units[0])}">`}`;
+    control: html`<span class="form-composite">${valueInput}${unitControl}${staticUnit ? html`<span class="form-composite__unit" id="vital-value-unit">${staticUnit}</span>` : nothing}</span>`,
+  })}${unitChoice ? nothing : html`<input type="hidden" id="vital-unit" .value=${live(metric.units[0])}>`}`;
 }
 
 /**
@@ -192,7 +195,7 @@ export function openVitalModal(opts: OpenVitalOptions = {}) {
   const now = new Date();
   const currentType = isEdit ? row!.type : vitals.selectedType;
   const typeOptions = VITAL_METRICS.map((m) =>
-    `<option value="${esc(m.type)}"${m.type === currentType ? ' selected' : ''}>${esc(t(m.labelKey))}</option>`).join('');
+    html`<option value="${m.type}" ?selected=${m.type === currentType}>${t(m.labelKey)}</option>`);
   const visibilityValue = isEdit ? (row!.visibility || 'private') : defaultVisibility(vitalScopeKey(currentType));
   const measuredValue = isEdit && row!.measured_at
     ? String(row!.measured_at).slice(0, 16)
@@ -207,53 +210,57 @@ export function openVitalModal(opts: OpenVitalOptions = {}) {
     // Aus dem mobilen Detailblatt geoeffnet, fuehrt das Schliessen dorthin
     // zurueck (openVitalSheet) - auf jedem Weg: Speichern, Abbrechen, Loeschen.
     onClose: opts.onClose,
-    content: `
+    mount(body) {
+      draw(body, html`
       <form id="vital-form" class="form-stack" novalidate>
         ${/* GRUPPIERTE ZEILEN (R18, 2026-10-07, utils/form-row.js): Etikett
              links, Wert rechts. Reihenfolge, ids und Verhalten der Felder
              sind die alten - Art, Wert, Zeitpunkt, Sichtbarkeit, Notiz. Die
-             Notiz bleibt ein freies Feld ohne Zeilenraster. */ ''}
+             Notiz bleibt ein freies Feld ohne Zeilenraster. */ nothing}
         ${/* EIN TRAEGER, DURCHGEHENDE HAARLINIEN (R22, D12; Critique a5 P2):
              Art, Werte, Zeitpunkt und Sichtbarkeit standen in drei Traegern -
              zwischen Art und Wert und zwischen Puls und "Gemessen am" fehlte
              die Linie, die sonst jede Zeile trennt. Die Werte bleiben ihr
              eigener Wirt (sie wechseln mit der Art) und stehen als Glied der
-             Gruppe darin. */ ''}
-        ${formRowsHtml([
-          formRowHtml({
+             Gruppe darin. Ihr Inhalt kommt per eigenem draw() (unten), damit
+             der Wirt nur einem Renderer gehoert. */ nothing}
+        ${formRowsTemplate([
+          formRowTemplate({
             label: t('health.vitals.field.type'),
             labelFor: 'vital-type',
-            control: `<select class="form-input" id="vital-type"${isEdit ? ' disabled' : ''}>${typeOptions}</select>`,
+            control: html`<select class="form-input" id="vital-type" ?disabled=${isEdit}>${typeOptions}</select>`,
           }),
-          `<div class="form-rows" id="vital-value-fields">${valueFieldsMarkup(currentType, row)}</div>`,
-          formRowHtml({
+          html`<div class="form-rows" id="vital-value-fields"></div>`,
+          formRowTemplate({
             label: t('health.vitals.field.measuredAt'),
             labelFor: 'vital-measured-at',
             wide: true,
             field: true,
-            control: `<yuvomi-datepicker id="vital-measured-at" type="datetime" value="${esc(measuredValue)}"></yuvomi-datepicker>`,
+            control: html`<yuvomi-datepicker id="vital-measured-at" type="datetime" value="${measuredValue}"></yuvomi-datepicker>`,
           }),
-          formRowHtml({
+          formRowTemplate({
             label: t('health.vitals.field.visibility'),
             labelFor: 'vital-visibility',
-            control: `<select class="form-input" id="vital-visibility">
-              <option value="private"${visibilityValue === 'family' ? '' : ' selected'}>${esc(t('health.vitals.visibility.private'))}</option>
-              <option value="family"${visibilityValue === 'family' ? ' selected' : ''}>${esc(t('health.vitals.visibility.family'))}</option>
+            control: html`<select class="form-input" id="vital-visibility">
+              <option value="private" ?selected=${visibilityValue !== 'family'}>${t('health.vitals.visibility.private')}</option>
+              <option value="family" ?selected=${visibilityValue === 'family'}>${t('health.vitals.visibility.family')}</option>
             </select>`,
           }),
         ])}
         <p class="form-hint form-hint--warning" id="vital-plausibility" role="status" hidden></p>
         <div class="form-field">
-          <label class="form-label" for="vital-note">${esc(t('health.vitals.field.note'))}</label>
-          <textarea class="form-input" id="vital-note" rows="2" maxlength="2000">${esc(isEdit && row!.note ? row!.note : '')}</textarea>
+          <label class="form-label" for="vital-note">${t('health.vitals.field.note')}</label>
+          <textarea class="form-input" id="vital-note" rows="2" maxlength="2000" .value=${live(isEdit && row!.note ? row!.note : '')}></textarea>
         </div>
         ${disclaimerMarkup(true)}
         <div class="modal-panel__footer modal-panel__footer--plain">
-          ${isEdit ? `<button type="button" class="btn btn--danger-outline" data-action="vital-delete" data-delete-name="${esc(t(VITAL_METRICS.find((m) => m.type === currentType)?.labelKey ?? 'common.delete'))}"><i data-lucide="trash-2" class="icon-md" aria-hidden="true"></i>${esc(t('common.delete'))}</button>` : ''}
-          <button type="button" class="btn btn--secondary" data-action="cancel">${esc(t('common.cancel'))}</button>
-          <button type="submit" class="btn btn--primary">${esc(isEdit ? t('common.save') : t('common.add'))}</button>
+          ${isEdit ? html`<button type="button" class="btn btn--danger-outline" data-action="vital-delete" data-delete-name="${t(VITAL_METRICS.find((m) => m.type === currentType)?.labelKey ?? 'common.delete')}"><i data-lucide="trash-2" class="icon-md" aria-hidden="true"></i>${t('common.delete')}</button>` : nothing}
+          <button type="button" class="btn btn--secondary" data-action="cancel">${t('common.cancel')}</button>
+          <button type="submit" class="btn btn--primary">${isEdit ? t('common.save') : t('common.add')}</button>
         </div>
-      </form>`,
+      </form>`);
+      draw(body.querySelector<HTMLElement>('#vital-value-fields')!, valueFieldsMarkup(currentType, row));
+    },
     onSave(panel: HTMLElement) {
       const form = panel.querySelector<HTMLFormElement>('#vital-form')!;
       const typeSelect = panel.querySelector<HTMLSelectElement>('#vital-type')!;
@@ -313,8 +320,7 @@ export function openVitalModal(opts: OpenVitalOptions = {}) {
       updatePlausibility();
 
       typeSelect.addEventListener('change', () => {
-        fieldsHost.replaceChildren();
-        fieldsHost.insertAdjacentHTML('beforeend', valueFieldsMarkup(typeSelect.value));
+        draw(fieldsHost, valueFieldsMarkup(typeSelect.value));
         paintFields();
         updatePlausibility();
         if (!visibilityTouched && visibilitySelect) {

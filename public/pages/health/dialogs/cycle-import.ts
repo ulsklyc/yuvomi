@@ -4,8 +4,9 @@
  */
 
 import { api } from '/api.js';
+import { html } from 'lit-html';
 import { t } from '/i18n.js';
-import { esc } from '/utils/html.js';
+import { draw } from '/utils/lit-draw.ts';
 import { openModal, reportFieldErrors, constraintErrors, refocusAfterRender } from '/components/modal.js';
 import { reloadAfterSave } from '/utils/reload-after-save.js';
 import { healthHooks } from '../state.ts';
@@ -32,23 +33,25 @@ export function openCycleImportModal() {
   const dialog = openModal({
     title: t('health.cycle.import.title'),
     size: 'sm',
-    content: `
+    mount(body) {
+      draw(body, html`
       <form id="cycle-import-form" class="form-stack" novalidate>
-        <p class="cycle-hint">${esc(t('health.cycle.import.explainer'))}</p>
+        <p class="cycle-hint">${t('health.cycle.import.explainer')}</p>
         <div class="form-field">
-          <label class="form-label" for="cycle-import-file">${esc(t('health.cycle.import.fileLabel'))}</label>
+          <label class="form-label" for="cycle-import-file">${t('health.cycle.import.fileLabel')}</label>
           <input class="form-input" id="cycle-import-file" type="file" accept=".csv,text/csv">
         </div>
         <div class="form-field">
-          <label class="form-label" for="cycle-import-paste">${esc(t('health.cycle.import.pasteLabel'))}</label>
+          <label class="form-label" for="cycle-import-paste">${t('health.cycle.import.pasteLabel')}</label>
           <textarea class="form-input" id="cycle-import-paste" rows="6" placeholder="start_date,end_date"></textarea>
         </div>
         <div id="cycle-import-errors" class="form-error cycle-import-errors" role="alert" hidden></div>
         <div class="modal-panel__footer modal-panel__footer--plain">
-          <button type="button" class="btn btn--secondary" data-action="cancel">${esc(t('common.cancel'))}</button>
-          <button type="submit" class="btn btn--primary">${esc(t('health.cycle.import.submit'))}</button>
+          <button type="button" class="btn btn--secondary" data-action="cancel">${t('common.cancel')}</button>
+          <button type="submit" class="btn btn--primary">${t('health.cycle.import.submit')}</button>
         </div>
-      </form>`,
+      </form>`);
+    },
     onSave(panel) {
       panel.querySelector('[data-action="cancel"]')?.addEventListener('click', () => dialog.close({ force: true }));
 

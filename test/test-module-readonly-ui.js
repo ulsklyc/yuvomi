@@ -3357,14 +3357,16 @@ test('R8 H9: eine Messung oeffnet sich mit Bestand, Loeschen steht links im Dial
   const offen = withAccess({ health: 'write' }, () => modalOptionen(() => health.openVitalModal({ row: /** @type {import('../public/pages/health/types.ts').VitalRow} */ (/** @type {unknown} */ (bp)) })));
   assert.ok(offen, 'mit Schreibrecht geht der Dialog auf');
   assert.equal(offen.title, 'health.vitals.edit');
-  assert.match(offen.content, /id="vital-sys"[^>]*value="128"/, 'der Bestand steht im Formular');
-  assert.match(offen.content, /id="vital-dia"[^>]*value="84"/);
-  assert.match(offen.content, /id="vital-pulse"[^>]*value="66"/);
-  assert.match(offen.content, /value="2026-06-15T08:30"/, 'der Messzeitpunkt, nicht jetzt');
-  assert.match(offen.content, /<option value="family" selected/, 'die gespeicherte Sichtbarkeit, nicht die Voreinstellung');
-  assert.match(offen.content, />nach dem Laufen<\/textarea>/);
-  assert.match(offen.content, /id="vital-type" disabled/, 'die Metrik einer Messung steht fest');
-  const fuss = /<div class="modal-panel__footer[^"]*">([\s\S]*?)<\/div>/.exec(offen.content)[1];
+  // 2c: der Dialog zeichnet per mount() (lit-html); Feldwerte setzt er als Eigenschaft.
+  const inhalt = mountedMarkup(offen);
+  assert.match(inhalt, /id="vital-sys"[^>]*value="128"/, 'der Bestand steht im Formular');
+  assert.match(inhalt, /id="vital-dia"[^>]*value="84"/);
+  assert.match(inhalt, /id="vital-pulse"[^>]*value="66"/);
+  assert.match(inhalt, /value="2026-06-15T08:30"/, 'der Messzeitpunkt, nicht jetzt');
+  assert.match(inhalt, /<option value="family" selected/, 'die gespeicherte Sichtbarkeit, nicht die Voreinstellung');
+  assert.match(inhalt, /id="vital-note"[^>]*value="nach dem Laufen"/, 'die Notiz (als Feldwert, fake-dom spiegelt .value ins Attribut)');
+  assert.match(inhalt, /id="vital-type" disabled/, 'die Metrik einer Messung steht fest');
+  const fuss = /<div class="modal-panel__footer[^"]*">([\s\S]*?)<\/div>/.exec(inhalt)[1];
   const loeschen = fuss.indexOf('data-action="vital-delete"');
   assert.ok(loeschen >= 0, 'Loeschen steht im Dialogfuss');
   assert.ok(loeschen < fuss.indexOf('data-action="cancel"'), 'links vor Abbrechen und Speichern (Kanon)');
@@ -3377,12 +3379,13 @@ test('R8 H9: eine Messung oeffnet sich mit Bestand, Loeschen steht links im Dial
 
   const neu = withAccess({ health: 'write' }, () => modalOptionen(() => health.openVitalModal()));
   assert.equal(neu.title, 'health.vitals.add');
-  assert.doesNotMatch(neu.content, /vital-delete/, 'ohne Bestand gibt es nichts zu loeschen');
-  assert.doesNotMatch(neu.content, /id="vital-type" disabled/);
+  const neuInhalt = mountedMarkup(neu);
+  assert.doesNotMatch(neuInhalt, /vital-delete/, 'ohne Bestand gibt es nichts zu loeschen');
+  assert.doesNotMatch(neuInhalt, /id="vital-type" disabled/);
 });
 
 test('R18: "Messwert erfassen" spricht in Formularzeilen - der Blutdruck ist EIN Feld mit Einheit', () => {
-  const neu = withAccess({ health: 'write' }, () => modalOptionen(() => health.openVitalModal())).content;
+  const neu = mountedMarkup(withAccess({ health: 'write' }, () => modalOptionen(() => health.openVitalModal())));
   // Reihenfolge der Felder wie vorher: Art, Wert, Zeitpunkt, Sichtbarkeit, Notiz.
   const order = ['id="vital-type"', 'id="vital-value-fields"', 'id="vital-measured-at"', 'id="vital-visibility"', 'id="vital-note"'].map((id) => neu.indexOf(id));
   assert.ok(order.every((at) => at >= 0), 'alle fuenf Felder stehen im Dialog');
@@ -3396,7 +3399,7 @@ test('R18: "Messwert erfassen" spricht in Formularzeilen - der Blutdruck ist EIN
   // Die Notiz bleibt ein freies Feld ohne Zeilenraster.
   assert.match(neu, /<div class="form-field">\s*<label class="form-label" for="vital-note">/);
 
-  const bp = health.valueFieldsMarkup('bp', /** @type {import('../public/pages/health/types.ts').VitalRow} */ (/** @type {unknown} */ ({ id: 1, type: 'bp', value_num: 128, value_num2: 84, value_num3: 66 })));
+  const bp = markupOf(health.valueFieldsMarkup('bp', /** @type {import('../public/pages/health/types.ts').VitalRow} */ (/** @type {unknown} */ ({ id: 1, type: 'bp', value_num: 128, value_num2: 84, value_num3: 66 }))));
   assert.match(bp, /<span class="form-row__label" id="vital-pair-label">health\.vitals\.metric\.bp<span class="required-marker" aria-hidden="true"> \*<\/span><\/span>/,
     'die Zeile heisst "Blutdruck" und traegt den Stern (R23, D8) - stumm fuer den Namen der Gruppe');
   assert.match(bp, /<span class="form-composite" role="group" aria-labelledby="vital-pair-label">/);
@@ -3410,22 +3413,22 @@ test('R18: "Messwert erfassen" spricht in Formularzeilen - der Blutdruck ist EIN
     'Tastaturfolge: systolisch, diastolisch, Puls');
   // Ein leeres Paar ist leer: keine Beispielwerte als Platzhalter (Critique
   // R21 - "120 / 80" las sich wie eine eingetragene Messung), kein Bestand.
-  const leer = health.valueFieldsMarkup('bp');
+  const leer = markupOf(health.valueFieldsMarkup('bp'));
   assert.match(leer, /id="vital-sys"/);
   assert.doesNotMatch(leer, /placeholder=/);
   assert.doesNotMatch(leer, /id="vital-sys"[^>]*value=/);
 
   // Einfacher Wert: Zahl und Einheit sind ein Feld; die Einheit ist Auswahl oder Text.
-  const gewicht = health.valueFieldsMarkup('weight');
+  const gewicht = markupOf(health.valueFieldsMarkup('weight'));
   // Der Messwert ist Pflicht: hinter dem Namen steht der Stern (REQUIRED_MARK).
   assert.match(gewicht, /<label class="form-row__label" for="vital-value">health\.vitals\.metric\.weight<span class="required-marker" aria-hidden="true"> \*<\/span><\/label>/);
   assert.match(gewicht, /<select class="form-input" id="vital-unit" aria-label="health\.vitals\.field\.unit">/, 'die Einheitenauswahl hat einen eigenen Namen');
   // Dauer: die Worte hinter den Zahlen sind die Etiketten der Teilfelder.
-  const schlaf = health.valueFieldsMarkup('sleep');
+  const schlaf = markupOf(health.valueFieldsMarkup('sleep'));
   assert.match(schlaf, /id="vital-hours"><label class="form-composite__unit" for="vital-hours">health\.vitals\.field\.hours<\/label>/);
   assert.match(schlaf, /id="vital-minutes"[^>]*><label class="form-composite__unit" for="vital-minutes">health\.vitals\.field\.minutes<\/label>/);
   // Stimmung: gestapelte Zeile, die Skala ist nach dem Zeilenetikett benannt.
-  const stimmung = health.valueFieldsMarkup('mood');
+  const stimmung = markupOf(health.valueFieldsMarkup('mood'));
   assert.match(stimmung, /class="form-row form-row--stacked form-field"/);
   assert.match(stimmung, /data-group="mood" role="group"\s+aria-labelledby="vital-mood-label"/);
 });
@@ -3447,7 +3450,8 @@ test('R8 H9: PATCH einer Messung leert, was der Dialog nicht mehr zeigt', () => 
 async function vitalwertSpeichern(row, bedienen = () => {}) {
   const optionen = withAccess({ health: 'write' }, () => modalOptionen(() => health.openVitalModal({ row })));
   assert.ok(optionen, 'mit Schreibrecht geht der Dialog auf');
-  const html = optionen.content;
+  // 2c: der Dialog zeichnet per mount(); fake-dom spiegelt gesetzte Feldwerte ins Attribut.
+  const html = mountedMarkup(optionen);
   // Die Wertefelder so, wie das Markup der Metrik sie stellt: der einfache
   // Wert, das Paar (Blutdruck) oder die Dauer - jedes mit seinem Bestand.
   const wertefelder = {};

@@ -46,7 +46,7 @@ export function maybeMountActivity(activeRoute: string) {
 }
 
 async function mountActivity() {
-  draw(activity.root!, html`${foreign(areaLoadingMarkup('activity', 'chart'))}`);
+  draw(activity.root!, areaLoadingMarkup('activity', 'chart'));
 
   try {
     await loadHealthMembers(activity, healthState.healthUser);
@@ -124,8 +124,8 @@ export function renderActivityShell() {
     draw(activity.root, html`
       ${foreign(personSwitcherMarkup(activity.members, activity.personId, activity.meId,
         { menuId: 'health-person-menu-activity', label: t('health.activity.personsLabel') }))}
-      ${foreign(readOnlyBannerMarkup(activity.members, activity.personId, canEditFor(activity.personId, activity.meId), activity.meId))}
-      ${foreign(areaEmptyHtml('/health/activity', { action: canAdd ? { id: 'activity-add', label: t('health.activity.add') } : null }))}`);
+      ${readOnlyBannerMarkup(activity.members, activity.personId, canEditFor(activity.personId, activity.meId), activity.meId)}
+      ${areaEmptyHtml('/health/activity', { action: canAdd ? { id: 'activity-add', label: t('health.activity.add') } : null })}`);
     if (window.lucide) window.lucide.createIcons({ el: activity.root });
     wireActivity();
     refreshHealthFab();
@@ -142,7 +142,7 @@ export function renderActivityShell() {
   draw(activity.root, html`
     ${foreign(personSwitcherMarkup(activity.members, activity.personId, activity.meId,
       { menuId: 'health-person-menu-activity', label: t('health.activity.personsLabel') }))}
-    ${foreign(readOnlyBannerMarkup(activity.members, activity.personId, canEditFor(activity.personId, activity.meId), activity.meId))}
+    ${readOnlyBannerMarkup(activity.members, activity.personId, canEditFor(activity.personId, activity.meId), activity.meId)}
     <div class="health-activity__toolbar health-period-row">
       <div class="health-activity__stepper">${foreign(periodStepperHtml({
         prev: { label: t('health.activity.prevWeek'), attrs: { 'data-step': '-1' } },
@@ -242,11 +242,11 @@ export function activityChartMarkup(summary: ReturnType<typeof weekSummary>) {
     t(ACTIVITY_WEEKDAY_LABEL_KEYS[b.weekday ?? i]),
     t('health.activity.unit.min', { value: fmtNum(b.durationMin) }),
   ]);
-  const table = foreign(chartTableMarkup(
+  const table = chartTableMarkup(
     t('health.activity.chartTitle'),
     [t('health.activity.col.day'), t('health.activity.totals.duration')],
     tableRows,
-  ));
+  );
 
   // `.chart` traegt 600 / 200 als Seitenverhaeltnis (panel.css); die hoehere
   // Flaeche sagt ihres selbst an (wie der Budget-Verlauf).

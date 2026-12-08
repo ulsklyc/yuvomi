@@ -3,8 +3,9 @@
  * Part of the health page; the entry and the order of the parts: health/index.ts.
  */
 
+import { html } from 'lit-html';
 import { t } from '/i18n.js';
-import { esc } from '/utils/html.js';
+import { foreign } from '/utils/lit-draw.ts';
 import { renderSkeletonList, renderSkeletonChart } from '/utils/skeleton.js';
 import { emptyStateHTML, mountLoadError } from '/utils/empty-state.js';
 import { PANELS } from './panels.ts';
@@ -54,11 +55,13 @@ export function mountAreaLoadError(area: AreaState, name: string, onRetry: () =>
  *     der Uebersicht sprechen dieselbe Zeile).
  *
  * Die Aktion ist ein Knopf mit `data-action`; der Bereich verdrahtet ihn nach
- * dem Einhaengen (emptyStateHTML ist eine Zeichenkette).
+ * dem Einhaengen. emptyStateHTML (utils/empty-state.js) ist eine Zeichenkette,
+ * die auch andere Seiten nutzen: hier einmal per foreign() eingebunden, nicht
+ * an jedem Aufrufer.
  */
 export function areaEmptyHtml(route: string, { action = null, className = '' }: { action?: { label: string; id: string } | null; className?: string } = {}) {
   const panel = PANELS().find((p) => p.route === route)!;
-  return emptyStateHTML({
+  return foreign(emptyStateHTML({
     icon: panel.icon,
     title: t(panel.emptyTitleKey),
     description: t(panel.emptyDescKey),
@@ -67,7 +70,7 @@ export function areaEmptyHtml(route: string, { action = null, className = '' }: 
     // fuer eine Frage waren der Befund von D5 (2026-10-16).
     action: action ? { label: action.label, icon: 'plus', tone: 'secondary', attrs: { 'data-action': action.id } } : undefined,
     className: ['health-area-empty', className].filter(Boolean).join(' '),
-  });
+  }));
 }
 
 /**
@@ -83,8 +86,8 @@ export function areaEmptyHtml(route: string, { action = null, className = '' }: 
  */
 export function areaLoadingMarkup(area: string, shape: 'list' | 'chart') {
   const skeleton = shape === 'chart' ? renderSkeletonChart({ charts: 2 }) : renderSkeletonList({ rows: 3, lines: 2 });
-  return `<div class="health-${area}__loading" role="status">
-    <span class="sr-only">${esc(t('common.loading'))}</span>
-    ${skeleton}
+  return html`<div class="health-${area}__loading" role="status">
+    <span class="sr-only">${t('common.loading')}</span>
+    ${foreign(skeleton)}
   </div>`;
 }

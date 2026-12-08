@@ -3,8 +3,8 @@
  * Part of the health page; the entry and the order of the parts: health/index.ts.
  */
 
+import { html, nothing } from 'lit-html';
 import { t } from '/i18n.js';
-import { esc } from '/utils/html.js';
 import { todayKey } from '/shared/date.js';
 import { ACTIVITY_TYPES } from '/utils/health-activity.js';
 import type { ActivityState } from '../types.ts';
@@ -44,10 +44,10 @@ export function intensityLabel(value: string | null) {
 export function intensityOptionsHtml(current: string | null | undefined) {
   const raw = String(current ?? '').trim();
   const known = INTENSITY_LEVELS.includes(raw.toLowerCase()) ? raw.toLowerCase() : '';
-  const legacy = raw && !known ? `<option value="${esc(raw)}" selected>${esc(raw)}</option>` : '';
-  return `<option value=""${raw ? '' : ' selected'}>${esc(t('health.activity.intensity.none'))}</option>`
-    + INTENSITY_LEVELS.map((level) => `<option value="${level}"${known === level ? ' selected' : ''}>${esc(t(`health.activity.intensity.${level}`))}</option>`).join('')
-    + legacy;
+  const legacy = raw && !known ? html`<option value="${raw}" selected>${raw}</option>` : nothing;
+  return html`<option value="" ?selected=${!raw}>${t('health.activity.intensity.none')}</option>${
+    INTENSITY_LEVELS.map((level) => html`<option value="${level}" ?selected=${known === level}>${t(`health.activity.intensity.${level}`)}</option>`)}${
+    legacy}`;
 }
 
 // --------------------------------------------------------
@@ -59,10 +59,10 @@ export function activityTypeSelectMarkup(current: string | null) {
   // (z. B. früher als Freitext angelegt) wählt automatisch die Freitext-Option.
   const isPreset = ACTIVITY_TYPES.some((a) => a.value === current);
   const options = ACTIVITY_TYPES.map((a) =>
-    `<option value="${esc(a.value)}"${a.value === current ? ' selected' : ''}>${esc(t(a.labelKey))}</option>`).join('');
+    html`<option value="${a.value}" ?selected=${a.value === current}>${t(a.labelKey)}</option>`);
   const customSelected = current != null && !isPreset;
-  return `
-    <option value="" disabled ${current == null ? 'selected' : ''}>${esc(t('health.activity.field.typePlaceholder'))}</option>
+  return html`
+    <option value="" disabled ?selected=${current == null}>${t('health.activity.field.typePlaceholder')}</option>
     ${options}
-    <option value="__custom__"${customSelected ? ' selected' : ''}>${esc(t('health.activity.type.custom'))}</option>`;
+    <option value="__custom__" ?selected=${customSelected}>${t('health.activity.type.custom')}</option>`;
 }

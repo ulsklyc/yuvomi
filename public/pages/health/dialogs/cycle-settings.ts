@@ -4,11 +4,12 @@
  */
 
 import { api } from '/api.js';
+import { html, nothing } from 'lit-html';
 import { t } from '/i18n.js';
-import { esc } from '/utils/html.js';
+import { draw, foreign } from '/utils/lit-draw.ts';
 import { addLocalDays, todayKey } from '/shared/date.js';
 import { openModal, reportFieldErrors, constraintErrors } from '/components/modal.js';
-import { formRowsHtml, formRowHtml, formCompositeHtml } from '/utils/form-row.js';
+import { formRowsTemplate, formRowTemplate, formCompositeTemplate } from '../form-rows.ts';
 import { formSwitchRowHtml } from '/settings/components.js';
 import { cycleStats, CONTRACEPTION_TYPES } from '/shared/health-cycle.js';
 import { reloadAfterSave } from '/utils/reload-after-save.js';
@@ -40,7 +41,7 @@ const PARTNER_REMIND_DAYS = Object.freeze([0, 1, 2, 3, 5, 7]);
 /**
  * Eine Zahl in Tagen als Zeile des Dialog-Traegers (Critique R21, a5): das
  * Feld mit "Tage" dahinter - dieselbe Bauart wie der Messwert mit Einheit
- * (formCompositeHtml), die Einheit beschreibt das Feld (`aria-describedby`).
+ * (formCompositeTemplate), die Einheit beschreibt das Feld (`aria-describedby`).
  */
 function daysField({ id, label, min, max, value = '', placeholder = null, describedBy = null }: {
   id: string;
@@ -51,9 +52,9 @@ function daysField({ id, label, min, max, value = '', placeholder = null, descri
   placeholder?: string | null;
   describedBy?: string | null;
 }) {
-  return formRowHtml({
+  return formRowTemplate({
     label, labelFor: id, field: true,
-    control: formCompositeHtml({
+    control: formCompositeTemplate({
       parts: [{
         id, value, placeholder,
         attrs: { type: 'number', inputmode: 'numeric', min, max, step: 1, 'aria-describedby': describedBy },
@@ -65,7 +66,7 @@ function daysField({ id, label, min, max, value = '', placeholder = null, descri
 
 /** An/Aus im Zyklus-Dialog: die Schalterzeile der Dialoge (formSwitchRowHtml), Hinweis darunter. */
 function cycleSwitchRow({ id, label, checked = false, hint = '' }: { id: string; label: string; checked?: boolean; hint?: string }) {
-  return formSwitchRowHtml({ label, checked, hint, hintId: hint ? `${id}-hint` : null, attrs: { id } });
+  return foreign(formSwitchRowHtml({ label, checked, hint, hintId: hint ? `${id}-hint` : null, attrs: { id } }));
 }
 
 export function openCycleSettingsModal() {
@@ -88,7 +89,8 @@ export function openCycleSettingsModal() {
   const dialog = openModal({
     title: t('health.cycle.settings.title'),
     size: 'sm',
-    content: `
+    mount(body) {
+      draw(body, html`
       <form id="cycle-settings-form" class="form-stack" novalidate>
         ${/* DIE SPRACHE DER APP (Critique R21, a5 P2). Native Haken zwischen
              Zahlenfeldern ohne Einheit, und "Leer lassen = automatisch" stand
@@ -96,91 +98,92 @@ export function openCycleSettingsModal() {
              es meint. Jetzt Zeilen im Traeger wie im Mitglieder-Dialog (R19):
              Zahl mit "Tage" dahinter, An/Aus als Schalter, der Hinweis direkt
              unter Zyklus- und Periodenlaenge. Die ids bleiben - onSave liest
-             dieselben Felder. */ ''}
-        ${formRowsHtml([
+             dieselben Felder. */ nothing}
+        ${formRowsTemplate([
           daysField({ id: 'cs-cycle', label: t('health.cycle.settings.cycleLength'), min: 15, max: 60, placeholder: fmtNum(stats.avgCycle), value: val(s.cycle_length_avg), describedBy: 'cs-auto-hint' }),
           daysField({ id: 'cs-period', label: t('health.cycle.settings.periodLength'), min: 1, max: 15, placeholder: fmtNum(stats.avgPeriod), value: val(s.period_length_avg), describedBy: 'cs-auto-hint' }),
         ])}
-        <p class="form-hint" id="cs-auto-hint">${esc(t('health.cycle.settings.autoHint'))}</p>
-        ${formRowsHtml([
+        <p class="form-hint" id="cs-auto-hint">${t('health.cycle.settings.autoHint')}</p>
+        ${formRowsTemplate([
           daysField({ id: 'cs-luteal', label: t('health.cycle.settings.lutealLength'), min: 8, max: 18, value: val(s.luteal_length ?? 14) }),
           cycleSwitchRow({ id: 'cs-fertility', label: t('health.cycle.settings.trackFertility'), checked: s.track_fertility !== 0 }),
-          formRowHtml({
+          formRowTemplate({
             label: t('health.cycle.settings.contraception'), labelFor: 'cs-contraception',
             description: t('health.cycle.settings.contraceptionHint'), descriptionId: 'cs-contraception-hint',
-            control: `<select class="form-input" id="cs-contraception" aria-describedby="cs-contraception-hint">
-              <option value="" ${s.contraception ? '' : 'selected'}>${esc(t('health.cycle.settings.contraceptionUnset'))}</option>
-              ${CONTRACEPTION_TYPES.map((c) => `<option value="${esc(c.value)}" ${s.contraception === c.value ? 'selected' : ''}>${esc(t(c.labelKey))}</option>`).join('')}
+            control: html`<select class="form-input" id="cs-contraception" aria-describedby="cs-contraception-hint">
+              <option value="" ?selected=${!s.contraception}>${t('health.cycle.settings.contraceptionUnset')}</option>
+              ${CONTRACEPTION_TYPES.map((c) => html`<option value="${c.value}" ?selected=${s.contraception === c.value}>${t(c.labelKey)}</option>`)}
             </select>`,
           }),
           cycleSwitchRow({ id: 'cs-perimenopause', label: t('health.cycle.settings.perimenopauseMode'), checked: Boolean(s.perimenopause_mode), hint: t('health.cycle.settings.perimenopauseModeHint') }),
           cycleSwitchRow({ id: 'cs-show-pms', label: t('health.cycle.settings.showPms'), checked: s.show_pms !== 0 }),
-          formRowHtml({
+          formRowTemplate({
             label: t('health.cycle.settings.notifyPartner'), labelFor: 'cs-notify-partner',
             description: eligiblePartners.length ? t('health.cycle.settings.notifyPartnerHint') : t('health.cycle.settings.notifyPartnerNoEligible'),
             descriptionId: 'cs-notify-partner-hint',
-            control: `<select class="form-input" id="cs-notify-partner" aria-describedby="cs-notify-partner-hint" ${eligiblePartners.length ? '' : 'disabled'}>
-              <option value="" ${s.notify_partner_user_id ? '' : 'selected'}>${esc(t('health.cycle.settings.remindOff'))}</option>
-              ${eligiblePartners.map((m) => `<option value="${m.id}" ${Number(s.notify_partner_user_id) === m.id ? 'selected' : ''}>${esc(m.display_name)}</option>`).join('')}
+            control: html`<select class="form-input" id="cs-notify-partner" aria-describedby="cs-notify-partner-hint" ?disabled=${!eligiblePartners.length}>
+              <option value="" ?selected=${!s.notify_partner_user_id}>${t('health.cycle.settings.remindOff')}</option>
+              ${eligiblePartners.map((m) => html`<option value="${m.id}" ?selected=${Number(s.notify_partner_user_id) === m.id}>${m.display_name}</option>`)}
             </select>`,
           }),
-          formRowHtml({
+          formRowTemplate({
             label: t('health.cycle.settings.notifyPartnerDaysBefore'), labelFor: 'cs-notify-partner-days',
             attrs: { id: 'cs-notify-partner-days-field', hidden: !s.notify_partner_user_id },
-            control: `<select class="form-input" id="cs-notify-partner-days">
-              ${PARTNER_REMIND_DAYS.map((d) => `<option value="${d}" ${Number(s.notify_partner_days_before) === d ? 'selected' : ''}>${esc(d === 0 ? t('health.cycle.settings.remindSameDay') : t('health.cycle.unit.days', { value: d, count: d }))}</option>`).join('')}
+            control: html`<select class="form-input" id="cs-notify-partner-days">
+              ${PARTNER_REMIND_DAYS.map((d) => html`<option value="${d}" ?selected=${Number(s.notify_partner_days_before) === d}>${d === 0 ? t('health.cycle.settings.remindSameDay') : t('health.cycle.unit.days', { value: d, count: d })}</option>`)}
             </select>`,
           }),
         ])}
         <hr class="cycle-settings__sep">
-        ${formRowsHtml([
-          formRowHtml({
+        ${formRowsTemplate([
+          formRowTemplate({
             label: t('health.cycle.settings.defaultVisibility'), labelFor: 'cs-default-visibility',
             description: t('health.cycle.settings.defaultVisibilityHint'), descriptionId: 'cs-default-visibility-hint',
-            control: `<select class="form-input" id="cs-default-visibility" aria-describedby="cs-default-visibility-hint">
-              <option value="private" ${s.default_visibility === 'family' ? '' : 'selected'}>${esc(t('health.cycle.visibility.private'))}</option>
-              <option value="family" ${s.default_visibility === 'family' ? 'selected' : ''}>${esc(t('health.cycle.visibility.family'))}</option>
+            control: html`<select class="form-input" id="cs-default-visibility" aria-describedby="cs-default-visibility-hint">
+              <option value="private" ?selected=${s.default_visibility !== 'family'}>${t('health.cycle.visibility.private')}</option>
+              <option value="family" ?selected=${s.default_visibility === 'family'}>${t('health.cycle.visibility.family')}</option>
             </select>`,
           }),
         ])}
         <hr class="cycle-settings__sep">
-        ${formRowsHtml([
-          formRowHtml({
+        ${formRowsTemplate([
+          formRowTemplate({
             label: t('health.cycle.settings.remindPeriodDaysBefore'), labelFor: 'cs-remind-days',
             description: t('health.cycle.settings.remindPeriodDaysBeforeHint'), descriptionId: 'cs-remind-days-hint',
-            control: `<select class="form-input" id="cs-remind-days" aria-describedby="cs-remind-days-hint">
-              <option value="" ${s.remind_period_days_before == null ? 'selected' : ''}>${esc(t('health.cycle.settings.remindOff'))}</option>
-              ${[0, 1, 2, 3, 5, 7, 10, 14].map((d) => `<option value="${d}" ${Number(s.remind_period_days_before) === d ? 'selected' : ''}>${esc(d === 0 ? t('health.cycle.settings.remindSameDay') : t('health.cycle.unit.days', { value: d, count: d }))}</option>`).join('')}
+            control: html`<select class="form-input" id="cs-remind-days" aria-describedby="cs-remind-days-hint">
+              <option value="" ?selected=${s.remind_period_days_before == null}>${t('health.cycle.settings.remindOff')}</option>
+              ${[0, 1, 2, 3, 5, 7, 10, 14].map((d) => html`<option value="${d}" ?selected=${Number(s.remind_period_days_before) === d}>${d === 0 ? t('health.cycle.settings.remindSameDay') : t('health.cycle.unit.days', { value: d, count: d })}</option>`)}
             </select>`,
           }),
           cycleSwitchRow({ id: 'cs-remind-log', label: t('health.cycle.settings.remindLogDaily'), checked: Boolean(s.remind_log_daily) }),
         ])}
         <div class="form-field cycle-bulk">
           <button type="button" class="btn btn--secondary" data-action="cycle-apply-visibility"
-            aria-describedby="cs-bulk-hint">${esc(t('health.cycle.settings.applyToAll'))}</button>
-          <p class="cycle-hint" id="cs-bulk-hint">${esc(t('health.cycle.settings.applyToAllHint'))}</p>
+            aria-describedby="cs-bulk-hint">${t('health.cycle.settings.applyToAll')}</button>
+          <p class="cycle-hint" id="cs-bulk-hint">${t('health.cycle.settings.applyToAllHint')}</p>
           <div class="cycle-bulk__confirm" data-role="bulk-confirm" role="group" aria-labelledby="cs-bulk-question" hidden>
             <p class="cycle-hint cycle-bulk__question" id="cs-bulk-question" data-role="bulk-confirm-text"></p>
             <div class="cycle-bulk__actions">
-              <button type="button" class="btn btn--secondary" data-action="cycle-apply-cancel">${esc(t('common.cancel'))}</button>
-              <button type="button" class="btn btn--primary" data-action="cycle-apply-run" aria-describedby="cs-bulk-question">${esc(t('common.confirm'))}</button>
+              <button type="button" class="btn btn--secondary" data-action="cycle-apply-cancel">${t('common.cancel')}</button>
+              <button type="button" class="btn btn--primary" data-action="cycle-apply-run" aria-describedby="cs-bulk-question">${t('common.confirm')}</button>
             </div>
           </div>
         </div>
         <hr class="cycle-settings__sep">
-        ${formRowsHtml([
+        ${formRowsTemplate([
           cycleSwitchRow({ id: 'cs-pregnancy', label: t('health.cycle.settings.pregnancyMode'), checked: Boolean(s.pregnancy_mode), hint: t('health.cycle.settings.pregnancyHint') }),
-          formRowHtml({
+          formRowTemplate({
             label: t('health.cycle.settings.dueDate'), labelFor: 'cs-due', field: true,
             attrs: { id: 'cs-due-field', hidden: !s.pregnancy_mode },
-            control: `<yuvomi-datepicker id="cs-due" type="date" value="${esc(s.pregnancy_due_date || '')}" min="${esc(dueMin)}" max="${esc(dueMax)}"></yuvomi-datepicker>`,
+            control: html`<yuvomi-datepicker id="cs-due" type="date" value="${s.pregnancy_due_date || ''}" min="${dueMin}" max="${dueMax}"></yuvomi-datepicker>`,
           }),
         ])}
         <div class="modal-panel__footer modal-panel__footer--plain">
-          <button type="button" class="btn btn--secondary" data-action="cancel">${esc(t('common.cancel'))}</button>
-          <button type="submit" class="btn btn--primary">${esc(t('common.save'))}</button>
+          <button type="button" class="btn btn--secondary" data-action="cancel">${t('common.cancel')}</button>
+          <button type="submit" class="btn btn--primary">${t('common.save')}</button>
         </div>
-      </form>`,
+      </form>`);
+    },
     onSave(panel) {
       panel.querySelector('[data-action="cancel"]')?.addEventListener('click', () => dialog.close({ force: true }));
       // Datumsfeld nur zeigen, wenn der Schwangerschafts-Modus aktiv ist.

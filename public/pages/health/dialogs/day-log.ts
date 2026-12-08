@@ -8,7 +8,7 @@ import { t } from '/i18n.js';
 import { dateText } from '/utils/date-format.js';
 import { html, nothing, type TemplateResult } from 'lit-html';
 import { live } from 'lit-html/directives/live.js';
-import { draw, foreign } from '/utils/lit-draw.ts';
+import { draw } from '/utils/lit-draw.ts';
 import { openModal, reportFieldErrors, constraintErrors, refocusAfterRender, type DialogHandle } from '/components/modal.js';
 import { FLOW_LEVELS, SYMPTOM_TYPES, MOOD_TYPES, normalizeSymptomEntries, CERVIX_MUCUS_TYPES, TEST_RESULT_VALUES, INTIMACY_TYPES, BASAL_TEMP_UNITS } from '/shared/health-cycle.js';
 import { reloadAfterSave } from '/utils/reload-after-save.js';
@@ -96,7 +96,7 @@ export function openDayLogModal(dateKey: string) {
   const symptomButtons = SYMPTOM_TYPES.map((s) => {
     const level = activeIntensity.get(s.value) || 0;
     return html`<button type="button" class="health-choice health-choice--chip" data-symptom="${s.value}" data-intensity="${level}" aria-pressed="${level > 0}">
-      <i data-lucide="${s.icon}" aria-hidden="true"></i>${t(s.labelKey)}${foreign(symptomIntensityDotsHTML(level))}</button>`;
+      <i data-lucide="${s.icon}" aria-hidden="true"></i>${t(s.labelKey)}${symptomIntensityDotsHTML(level)}</button>`;
   });
 
   // Gefuehle (Migration 211, Mehrfachauswahl): vorbefuellt aus `feelings`,
@@ -255,7 +255,7 @@ export function openDayLogModal(dateKey: string) {
         btn.dataset.intensity = String(next);
         btn.setAttribute('aria-pressed', String(next > 0));
         btn.querySelector('.health-choice__dots')?.remove();
-        draw(btn, html`${foreign(symptomIntensityDotsHTML(next))}`, 'beforeend');
+        draw(btn, symptomIntensityDotsHTML(next), 'beforeend');
       }));
 
       // A-2: Fokus auf den ersten Flow-Chip statt (per Default via

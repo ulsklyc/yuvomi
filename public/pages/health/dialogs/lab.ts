@@ -71,7 +71,7 @@ export function openLabModal(report: LabReportRow | null) {
             <div id="lab-results-editor"></div>
           </div>
 
-          ${foreign(disclaimerMarkup(true))}
+          ${disclaimerMarkup(true)}
           <div class="modal-panel__footer modal-panel__footer--plain">
             ${isEdit ? html`<button type="button" class="btn btn--danger-outline" data-action="lab-delete"><i data-lucide="trash-2" class="icon-md" aria-hidden="true"></i>${t('common.delete')}</button>` : nothing}
             <button type="button" class="btn btn--secondary" data-action="cancel">${t('common.cancel')}</button>
