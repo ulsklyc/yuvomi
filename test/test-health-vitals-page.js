@@ -269,6 +269,10 @@ test('R16: die Seite blaettert ueber die Bausteine, nicht ueber eigene Kalenderr
     });
   }
   uhr(t);
+  // Der Aktivitaets-Anker ist Modulzustand und wird beim Laden des Moduls mit
+  // dem echten Datum belegt; ohne diesen Patch blaettert die Seite ab dem
+  // Testtag statt ab der eingefrorenen Uhr.
+  health.setViewStateForTest('activity', { anchor: heute });
   // Eine alte Einheit, damit der Bereich nicht der Leerzustand ist (der hat keinen Stepper).
   const einheit = { id: 31, user_id: 1, type: 'run', performed_at: '2026-11-02T08:00', duration_min: 30 };
   await withHealth({ route: '/health/activity', width: 1280, answers: { '/health/activities': { data: [einheit] } } }, ({ container }) => {
