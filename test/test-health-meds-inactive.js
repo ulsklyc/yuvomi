@@ -169,7 +169,7 @@ test('#1950: ein abgeschaltetes Medikament ist auf der Gesundheitsseite heute ni
   assert.equal(medsTab.schedulesByMed[amoxicillin.id].length, 1);
   assert.equal(medsTab.schedulesByMed[amoxicillin.id][0].active, 1);
 
-  assert.deepEqual(namesIn(page.dueTodayMarkup()), ['Ramipril'],
+  assert.deepEqual(namesIn(markupOf(page.dueTodayMarkup())), ['Ramipril'],
     'Medikamenten-Reiter: "Heute faellig" nennt nur das aktive Medikament');
   assert.deepEqual(namesIn(markupOf(page.overviewDueMarkup())), ['Ramipril'],
     'Modul-Uebersicht: "Heute faellig" nennt nur das aktive Medikament');
@@ -180,16 +180,16 @@ test('#1950: ein abgeschaltetes Medikament ist auf der Gesundheitsseite heute ni
 test('#1950: Gesundheitsseite und Kachel der Startseite zaehlen fuer dieselbe Person und denselben Tag gleich', () => withHousehold(async () => {
   const tile = (await call('GET', '/dashboard')).health;
   assert.equal(tile.dosesTotal, 1, 'Reichweite: die Startseite zaehlt die eine Dosis des aktiven Medikaments');
-  assert.equal(namesIn(page.dueTodayMarkup()).length, tile.dosesTotal, 'Medikamenten-Reiter gegen die Startseite');
+  assert.equal(namesIn(markupOf(page.dueTodayMarkup())).length, tile.dosesTotal, 'Medikamenten-Reiter gegen die Startseite');
   assert.equal(namesIn(markupOf(page.overviewDueMarkup())).length, tile.dosesTotal, 'Modul-Uebersicht gegen die Startseite');
 }));
 
 test('#1950: das abgeschaltete Medikament bleibt in der Liste, seine genommenen Dosen im Protokoll', () => withHousehold(async () => {
-  const cards = page.medListMarkup();
+  const cards = markupOf(page.medListMarkup());
   assert.match(cards, /Ramipril/);
   assert.match(cards, /Amoxicillin/, 'die Karte des abgeschalteten Medikaments bleibt stehen');
   assert.equal((cards.match(/health\.meds\.badge\.inactive/g) || []).length, 1, 'und traegt das Abzeichen "inaktiv"');
-  assert.match(page.medLogHistoryMarkup(), /Amoxicillin/,
+  assert.match(markupOf(page.medLogHistoryMarkup()), /Amoxicillin/,
     'die gestern genommene Dosis steht weiter im Einnahmeprotokoll');
 }));
 
@@ -199,7 +199,7 @@ test('#1950: die Einnahmetreue misst die Medikamente, die heute zaehlen - auf be
   // abgeschalteten Amoxicillins mit im Nenner (7 von 14, also 50 %), und die
   // Serie riss an jedem Tag, an dem es "fehlte".
   const pct = (html, cls) => html.match(new RegExp(`${cls}">(\\d+)%`))?.[1];
-  assert.equal(pct(page.adherenceMarkup(), 'metric-card__value'), '86', 'Medikamenten-Reiter: sechs von sieben');
+  assert.equal(pct(markupOf(page.adherenceMarkup()), 'metric-card__value'), '86', 'Medikamenten-Reiter: sechs von sieben');
   const overview = markupOf(page.overviewAdherenceMarkup());
   assert.equal(pct(overview, 'health-overview__stat-value'), '86', 'Modul-Uebersicht: dieselbe Zahl');
   assert.match(overview, /health-overview__streak-icon[^>]*><\/i>\s*6\s*</, 'die Serie zaehlt die sechs eingehaltenen Tage');

@@ -6,7 +6,8 @@
 import { api } from '/api.js';
 import { t } from '/i18n.js';
 import { dateText } from '/utils/date-format.js';
-import { esc } from '/utils/html.js';
+import { html, nothing, svg, type TemplateResult } from 'lit-html';
+import { draw, foreign, foreignSvg, type Markup } from '/utils/lit-draw.ts';
 import { CHART, chartScales, niceDomain, chartTimePositions, chartTimeLabelsMarkup } from '/utils/chart.js';
 import { installPopoverMenus } from '/utils/popover-menu.js';
 import { personSwitcherMarkup } from '/utils/health-person-switcher.js';
@@ -36,9 +37,7 @@ export function maybeMountLabs(activeRoute: string) {
 }
 
 async function mountLabs() {
-  labs.root!.replaceChildren();
-  labs.root!.insertAdjacentHTML('beforeend',
-    areaLoadingMarkup('labs', 'list'));
+  draw(labs.root!, html`${foreign(areaLoadingMarkup('labs', 'list'))}`);
 
   try {
     await loadHealthMembers(labs, healthState.healthUser);
@@ -94,9 +93,9 @@ export async function reloadLabs() {
 
 export function renderLabsShell() {
   if (!labs.root?.isConnected) return;
-  labs.root.replaceChildren();
 
   if (labs.error) {
+    labs.root.replaceChildren();
     mountAreaLoadError(labs, 'labs', mountLabs);
     return;
   }
@@ -105,11 +104,11 @@ export function renderLabsShell() {
   // darunter "Waehle einen Befund" - eine Auswahl ohne etwas zu waehlen.
   if (!labs.reports.length) {
     const canAdd = canEditFor(labs.personId, labs.meId) && !readOnly();
-    labs.root.insertAdjacentHTML('beforeend', `
-      ${personSwitcherMarkup(labs.members, labs.personId, labs.meId,
-        { menuId: 'health-person-menu-labs', label: t('health.labs.personsLabel') })}
-      ${readOnlyBannerMarkup(labs.members, labs.personId, canEditFor(labs.personId, labs.meId), labs.meId)}
-      ${areaEmptyHtml('/health/labs', { action: canAdd ? { id: 'labs-add-first', label: t('health.labs.add') } : null })}`);
+    draw(labs.root, html`
+      ${foreign(personSwitcherMarkup(labs.members, labs.personId, labs.meId,
+        { menuId: 'health-person-menu-labs', label: t('health.labs.personsLabel') }))}
+      ${foreign(readOnlyBannerMarkup(labs.members, labs.personId, canEditFor(labs.personId, labs.meId), labs.meId))}
+      ${foreign(areaEmptyHtml('/health/labs', { action: canAdd ? { id: 'labs-add-first', label: t('health.labs.add') } : null }))}`);
     if (window.lucide) window.lucide.createIcons({ el: labs.root });
     wireLabs();
     labs.root.querySelector('[data-action="labs-add-first"]')?.addEventListener('click', () => openLabModal(null));
@@ -117,12 +116,12 @@ export function renderLabsShell() {
     return;
   }
 
-  labs.root.insertAdjacentHTML('beforeend', `
-    ${personSwitcherMarkup(labs.members, labs.personId, labs.meId,
-      { menuId: 'health-person-menu-labs', label: t('health.labs.personsLabel') })}
-    ${readOnlyBannerMarkup(labs.members, labs.personId, canEditFor(labs.personId, labs.meId), labs.meId)}
+  draw(labs.root, html`
+    ${foreign(personSwitcherMarkup(labs.members, labs.personId, labs.meId,
+      { menuId: 'health-person-menu-labs', label: t('health.labs.personsLabel') }))}
+    ${foreign(readOnlyBannerMarkup(labs.members, labs.personId, canEditFor(labs.personId, labs.meId), labs.meId))}
     <div class="health-labs__toolbar">
-      <h3 class="health-labs__section-title u-section-title">${esc(t('health.labs.reportsTitle'))}</h3>
+      <h3 class="health-labs__section-title u-section-title">${t('health.labs.reportsTitle')}</h3>
     </div>
     <div class="health-labs__list" id="health-labs-list">${labReportListMarkup()}</div>
     <div class="health-labs__detail" id="health-labs-detail">${labDetailMarkup()}</div>
@@ -134,9 +133,9 @@ export function renderLabsShell() {
 
 function labReportListMarkup() {
   if (!labs.reports.length) {
-    return emptyHintHTML(t('health.labs.noReports'));
+    return html`${foreign(emptyHintHTML(t('health.labs.noReports')))}`;
   }
-  return labs.reports.map(labReportCardMarkup).join('');
+  return html`${labs.reports.map(labReportCardMarkup)}`;
 }
 
 function labReportCardMarkup(report: LabReportRow) {
@@ -145,27 +144,27 @@ function labReportCardMarkup(report: LabReportRow) {
   const dateLabel = dateText(report.report_date);
   const countLabel = t('health.labs.analyteCount', { count: sum.total });
   const abnormalBadge = sum.hasAbnormal
-    ? `<span class="health-lab-badge health-lab-badge--warn">
-         <i data-lucide="alert-triangle" aria-hidden="true"></i>${esc(t('health.labs.abnormalBadge', { count: sum.abnormal }))}
+    ? html`<span class="health-lab-badge health-lab-badge--warn">
+         <i data-lucide="alert-triangle" aria-hidden="true"></i>${t('health.labs.abnormalBadge', { count: sum.abnormal })}
        </span>`
-    : '';
+    : nothing;
 
-  return `
-    <button type="button" class="health-lab-card${active ? ' is-active' : ''}" data-report-id="${esc(report.id)}"
+  return html`
+    <button type="button" class="health-lab-card${active ? ' is-active' : ''}" data-report-id="${report.id}"
       aria-pressed="${active}">
       <span class="health-lab-card__head">
-        <span class="health-lab-card__date">${esc(dateLabel)}</span>
+        <span class="health-lab-card__date">${dateLabel}</span>
         ${abnormalBadge}
       </span>
-      ${report.lab_name ? `<span class="health-lab-card__name">${esc(report.lab_name)}</span>` : ''}
-      <span class="health-lab-card__count">${esc(countLabel)}</span>
+      ${report.lab_name ? html`<span class="health-lab-card__name">${report.lab_name}</span>` : nothing}
+      <span class="health-lab-card__count">${countLabel}</span>
     </button>`;
 }
 
 export function labDetailMarkup() {
   const report = selectedReport();
   if (!report) {
-    return emptyHintHTML(t('health.labs.selectHint'));
+    return html`${foreign(emptyHintHTML(t('health.labs.selectHint')))}`;
   }
 
   const own = canEditFor(labs.personId, labs.meId);
@@ -173,35 +172,35 @@ export function labDetailMarkup() {
   const dateLabel = dateText(report.report_date);
 
   const table = results.length
-    ? `
+    ? html`
       <div class="health-lab-table-wrap">
         <table class="health-lab-table">
           <thead>
             <tr>
-              <th scope="col">${esc(t('health.labs.col.analyte'))}</th>
-              <th scope="col">${esc(t('health.labs.col.value'))}</th>
-              <th scope="col">${esc(t('health.labs.col.reference'))}</th>
+              <th scope="col">${t('health.labs.col.analyte')}</th>
+              <th scope="col">${t('health.labs.col.value')}</th>
+              <th scope="col">${t('health.labs.col.reference')}</th>
             </tr>
           </thead>
-          <tbody>${results.map(resultRowMarkup).join('')}</tbody>
+          <tbody>${results.map(resultRowMarkup)}</tbody>
         </table>
       </div>
       ${resultListMarkup(results)}`
-    : emptyHintHTML(t('health.labs.noAnalytes'));
+    : html`${foreign(emptyHintHTML(t('health.labs.noAnalytes')))}`;
 
-  return `
+  return html`
     <div class="health-lab-detail">
       <div class="health-lab-detail__head">
         <div class="health-lab-detail__title">
-          <span class="health-lab-detail__date">${esc(dateLabel)}</span>
-          ${report.lab_name ? `<span class="health-lab-detail__lab">${esc(report.lab_name)}</span>` : ''}
+          <span class="health-lab-detail__date">${dateLabel}</span>
+          ${report.lab_name ? html`<span class="health-lab-detail__lab">${report.lab_name}</span>` : nothing}
         </div>
         ${/* Die Abschnittsaktion ist EINE btn--secondary btn--sm (D5, #2042),
-             kein Geisterknopf in der Karte (R24, Critique G5 P3-5). */ ''}
-        ${own ? `
-          <button type="button" class="btn btn--secondary btn--sm" data-action="lab-edit" data-report-id="${esc(report.id)}">${esc(t('health.labs.edit'))}</button>` : ''}
+             kein Geisterknopf in der Karte (R24, Critique G5 P3-5). */ nothing}
+        ${own ? html`
+          <button type="button" class="btn btn--secondary btn--sm" data-action="lab-edit" data-report-id="${report.id}">${t('health.labs.edit')}</button>` : nothing}
       </div>
-      ${report.note ? `<div class="health-lab-detail__note">${esc(report.note)}</div>` : ''}
+      ${report.note ? html`<div class="health-lab-detail__note">${report.note}</div>` : nothing}
       ${table}
       ${labTrendMarkup()}
     </div>`;
@@ -214,19 +213,19 @@ export function labDetailMarkup() {
  * Bewertung steht als Zeichen an ihrem Wert - Pfeil und Wort, wie mobil. */
 function labTrendButtonMarkup(r: { analyte: string }) {
   const selected = r.analyte === currentTrendAnalyte();
-  return `<button type="button" class="health-lab-analyte" data-lab-trend="${esc(r.analyte)}" aria-pressed="${selected}"
-    aria-controls="health-lab-trend" aria-label="${esc(t('health.labs.trend.showFor', { name: r.analyte }))}">${esc(r.analyte)}</button>`;
+  return html`<button type="button" class="health-lab-analyte" data-lab-trend="${r.analyte}" aria-pressed="${selected}"
+    aria-controls="health-lab-trend" aria-label="${t('health.labs.trend.showFor', { name: r.analyte })}">${r.analyte}</button>`;
 }
 
 function resultRowMarkup(r: LabResultRow) {
-  const unit = r.unit ? ` ${esc(r.unit)}` : '';
+  const unit = r.unit ? ` ${r.unit}` : '';
   const refText = referenceLabel(r.ref_low, r.ref_high);
   const flag = flagIndicatorMarkup(r.flag);
-  return `
+  return html`
     <tr>
       <th scope="row" class="health-lab-table__analyte">${labTrendButtonMarkup(r)}</th>
-      <td class="health-lab-table__value">${esc(fmtNum(r.value_num))}${unit}${flag ? ` ${flag}` : ''}</td>
-      <td class="health-lab-table__ref">${esc(refText)}</td>
+      <td class="health-lab-table__value">${fmtNum(r.value_num)}${unit}${flag ? html` ${foreign(flag)}` : nothing}</td>
+      <td class="health-lab-table__ref">${refText}</td>
     </tr>`;
 }
 
@@ -242,19 +241,19 @@ function resultRowMarkup(r: LabResultRow) {
 function resultListMarkup(results: LabResultRow[]) {
   const abnormal = (r: LabResultRow) => r.flag === 'low' || r.flag === 'high';
   const ordered = [...results.filter(abnormal), ...results.filter((r) => !abnormal(r))];
-  return `
+  return html`
     <ul class="health-lab-rows">${ordered.map((r) => {
-    const unit = r.unit ? ` ${esc(r.unit)}` : '';
+    const unit = r.unit ? ` ${r.unit}` : '';
     const refText = referenceLabel(r.ref_low, r.ref_high);
-    const ref = refText === '-' ? '' : `<span class="health-lab-rows__ref">${esc(t('health.labs.col.reference'))} ${esc(refText)}</span>`;
+    const ref = refText === '-' ? nothing : html`<span class="health-lab-rows__ref">${t('health.labs.col.reference')} ${refText}</span>`;
     const flag = r.flag && LAB_FLAGS.includes(r.flag) ? flagIndicatorMarkup(r.flag) : '';
-    return `
-      <li class="health-lab-rows__row${abnormal(r) ? ` health-lab-rows__row--${esc(r.flag)}` : ''}">
+    return html`
+      <li class="health-lab-rows__row${abnormal(r) ? ` health-lab-rows__row--${r.flag}` : ''}">
         <span class="health-lab-rows__analyte">${labTrendButtonMarkup(r)}</span>
-        <span class="health-lab-rows__value">${esc(fmtNum(r.value_num))}${unit}</span>
-        ${ref || flag ? `<span class="health-lab-rows__meta">${ref}${flag}</span>` : ''}
+        <span class="health-lab-rows__value">${fmtNum(r.value_num)}${unit}</span>
+        ${ref !== nothing || flag ? html`<span class="health-lab-rows__meta">${ref}${flag ? foreign(flag) : nothing}</span>` : nothing}
       </li>`;
-  }).join('')}
+  })}
     </ul>`;
 }
 
@@ -279,18 +278,18 @@ function currentTrendAnalyte() {
 
 function labTrendMarkup() {
   const names = analyteNames(labs.reports);
-  if (names.length === 0) return '';
+  if (names.length === 0) return nothing;
   const selected = currentTrendAnalyte();
   const points = analyteTrend(labs.reports, selected!);
 
   const body = points.length >= 2
     ? labTrendChart(points, selected!)
-    : emptyHintHTML(t('health.labs.trend.tooFew'));
+    : html`${foreign(emptyHintHTML(t('health.labs.trend.tooFew')))}`;
 
-  return `
+  return html`
     <div class="health-lab-trend" id="health-lab-trend">
       <div class="health-lab-trend__head">
-        <span class="health-lab-trend__title">${esc(t('health.labs.trend.title'))} · ${esc(selected)}</span>
+        <span class="health-lab-trend__title">${t('health.labs.trend.title')} · ${selected}</span>
       </div>
       ${body}
     </div>`;
@@ -327,30 +326,30 @@ export function labTrendChart(points: ReturnType<typeof analyteTrend>, analyteNa
 
   // Referenzband: gefülltes Rechteck zwischen ref_low und ref_high, sonst eine
   // einzelne gestrichelte Grenzlinie.
-  let band = '';
+  let band: Markup = nothing;
   if (refLow != null && refHigh != null) {
     const yHigh = y(refHigh);
     const yLow = y(refLow);
     const top = Math.min(yHigh, yLow);
     const h = Math.abs(yLow - yHigh);
-    band = `
+    band = svg`
       <rect class="health-chart__band" x="${left}" y="${top.toFixed(1)}" width="${(right - left).toFixed(1)}" height="${h.toFixed(1)}" />
       <line class="health-chart__band-line" x1="${left}" y1="${yHigh.toFixed(1)}" x2="${right}" y2="${yHigh.toFixed(1)}" />
       <line class="health-chart__band-line" x1="${left}" y1="${yLow.toFixed(1)}" x2="${right}" y2="${yLow.toFixed(1)}" />`;
   } else if (refLow != null || refHigh != null) {
     const yr = y(refLow != null ? refLow : refHigh!);
-    band = `<line class="health-chart__band-line" x1="${left}" y1="${yr.toFixed(1)}" x2="${right}" y2="${yr.toFixed(1)}" />`;
+    band = svg`<line class="health-chart__band-line" x1="${left}" y1="${yr.toFixed(1)}" x2="${right}" y2="${yr.toFixed(1)}" />`;
   }
 
   const unit = points.find((p) => p.unit)?.unit || '';
   const ariaLabel = unit ? `${analyteName} (${unit})` : analyteName;
 
   const linePts = points.map((p, i) => `${x(i).toFixed(1)},${y(p.value).toFixed(1)}`).join(' ');
-  const dots = points.map((p, i) => {
+  const dots: TemplateResult[] = points.map((p, i) => {
     const color = FLAG_DOT_COLORS[p.flag as string] || 'var(--module-health)';
     const val = unit ? `${fmtNum(p.value)} ${unit}` : fmtNum(p.value);
-    return `<circle cx="${x(i).toFixed(1)}" cy="${y(p.value).toFixed(1)}" r="3.5" fill="${color}"><title>${esc(`${dateText(p.date)}: ${val}`)}</title></circle>`;
-  }).join('');
+    return svg`<circle cx="${x(i).toFixed(1)}" cy="${y(p.value).toFixed(1)}" r="3.5" fill="${color}"><title>${`${dateText(p.date)}: ${val}`}</title></circle>`;
+  });
 
   // Screenreader-Tabelle: Datum, Wert, Referenz, Einordnung — dieselben Daten wie
   // die Punkt-Farben, aber vorlesbar.
@@ -366,19 +365,19 @@ export function labTrendChart(points: ReturnType<typeof analyteTrend>, analyteNa
     refText(p.refLow, p.refHigh),
     p.flag ? t(LAB_FLAG_LABEL_KEYS[p.flag]) : '-',
   ]);
-  const table = chartTableMarkup(
+  const table = foreign(chartTableMarkup(
     ariaLabel,
     [t('health.labs.field.reportDate'), t('health.labs.col.value'), t('health.labs.col.reference'), t('health.labs.col.flag')],
     tableRows,
-  );
+  ));
 
-  const grid = chartGridFor(min, max, undefined, undefined, steps);
-  const xLabels = timed
+  const grid = foreignSvg(chartGridFor(min, max, undefined, undefined, steps));
+  const xLabels = foreignSvg(timed
     ? chartTimeLabelsMarkup(from, to, dateText)
-    : chartXLabels(points.map((p) => p.date));
+    : chartXLabels(points.map((p) => p.date)));
 
-  return `
-    <svg class="chart health-chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(ariaLabel)}">
+  return html`
+    <svg class="chart health-chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="${ariaLabel}">
       ${grid}
       ${band}
       <g class="health-chart__lines">
@@ -389,7 +388,7 @@ export function labTrendChart(points: ReturnType<typeof analyteTrend>, analyteNa
       ${xLabels}
     </svg>
     ${table}
-    ${unit ? `<div class="health-lab-trend__unit">${esc(t('health.labs.trend.unit', { unit }))}</div>` : ''}`;
+    ${unit ? html`<div class="health-lab-trend__unit">${t('health.labs.trend.unit', { unit })}</div>` : nothing}`;
 }
 
 // Punkt-Farben je Flag — nur Tokens, farbcodiert wie die Tabelle.
@@ -439,8 +438,7 @@ export function wireLabs() {
     labs.trendAnalyte = name!;
     const host = labs.root!.querySelector('#health-labs-detail');
     if (!host) return;
-    host.replaceChildren();
-    host.insertAdjacentHTML('beforeend', labDetailMarkup());
+    draw(host as HTMLElement, labDetailMarkup());
     if (window.lucide) window.lucide.createIcons({ el: host });
     wireLabsDetail();
     const scope = host.querySelector(inList ? '.health-lab-rows' : '.health-lab-table');
@@ -466,8 +464,7 @@ export function wireLabsDetail() {
     labs.trendAnalyte = name!;
     const host = labs.root!.querySelector('#health-labs-detail');
     if (!host) return;
-    host.replaceChildren();
-    host.insertAdjacentHTML('beforeend', labDetailMarkup());
+    draw(host as HTMLElement, labDetailMarkup());
     if (window.lucide) window.lucide.createIcons({ el: host });
     wireLabsDetail();
     const scope = host.querySelector(inList ? '.health-lab-rows' : '.health-lab-table');

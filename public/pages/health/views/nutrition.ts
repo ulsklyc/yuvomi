@@ -6,7 +6,8 @@
 import { api } from '/api.js';
 import { t } from '/i18n.js';
 import { dateText } from '/utils/date-format.js';
-import { esc } from '/utils/html.js';
+import { html, nothing } from 'lit-html';
+import { draw, foreign } from '/utils/lit-draw.ts';
 import { installPopoverMenus } from '/utils/popover-menu.js';
 import { personSwitcherMarkup } from '/utils/health-person-switcher.js';
 import { NUTRIENTS, nutrientProgress } from '/utils/health-nutrition.js';
@@ -42,9 +43,7 @@ export function maybeMountNutrition(activeRoute: string) {
 }
 
 async function mountNutrition() {
-  nutrition.root!.replaceChildren();
-  nutrition.root!.insertAdjacentHTML('beforeend',
-    areaLoadingMarkup('nutrition', 'chart'));
+  draw(nutrition.root!, html`${foreign(areaLoadingMarkup('nutrition', 'chart'))}`);
 
   try {
     await loadHealthMembers(nutrition, healthState.healthUser);
@@ -97,9 +96,9 @@ export async function reloadNutrition() {
 
 export function renderNutritionShell() {
   if (!nutrition.root?.isConnected) return;
-  nutrition.root.replaceChildren();
 
   if (nutrition.error) {
+    nutrition.root.replaceChildren();
     mountAreaLoadError(nutrition, 'nutrition', mountNutrition);
     return;
   }
@@ -108,23 +107,23 @@ export function renderNutritionShell() {
   const entries = [...nutrition.entries].sort((a, b) =>
     String(b.consumed_at).localeCompare(String(a.consumed_at)));
 
-  nutrition.root.insertAdjacentHTML('beforeend', `
-    ${personSwitcherMarkup(nutrition.members, nutrition.personId, nutrition.meId,
-      { menuId: 'health-person-menu-nutrition', label: t('health.nutrition.personsLabel') })}
-    ${readOnlyBannerMarkup(nutrition.members, nutrition.personId, own, nutrition.meId)}
+  draw(nutrition.root, html`
+    ${foreign(personSwitcherMarkup(nutrition.members, nutrition.personId, nutrition.meId,
+      { menuId: 'health-person-menu-nutrition', label: t('health.nutrition.personsLabel') }))}
+    ${foreign(readOnlyBannerMarkup(nutrition.members, nutrition.personId, own, nutrition.meId))}
     ${/* EIN LEERZUSTAND JE BEREICH (R22 D12; R24 Critique G5 P3-6): ohne einen
          Eintrag und ohne Ziel standen „Noch kein Tagesziel gesetzt." + „Ziel
          setzen" UND darunter der Leerzustand - zwei Leerzustaende uebereinander.
          Der Ziel-Abschnitt kommt mit dem ersten Eintrag (oder steht, sobald
-         ein Ziel gesetzt ist). */ ''}
-    ${entries.length || nutrition.summary?.target ? nutritionTodaySectionMarkup(own) : ''}
+         ein Ziel gesetzt ist). */ nothing}
+    ${entries.length || nutrition.summary?.target ? nutritionTodaySectionMarkup(own) : nothing}
     ${entries.length
-      ? `<h3 class="health-nutrition__entries-title u-section-title">${esc(t('health.nutrition.entriesTitle'))}</h3>
-      <ul class="health-nutrition-row-list">${entries.map((row) => nutritionRowMarkup(row as NutritionEntryFields, own)).join('')}</ul>`
+      ? html`<h3 class="health-nutrition__entries-title u-section-title">${t('health.nutrition.entriesTitle')}</h3>
+      <ul class="health-nutrition-row-list">${entries.map((row) => nutritionRowMarkup(row as NutritionEntryFields, own))}</ul>`
       // DER LEERZUSTAND DER BEREICHE (R22, D12) mit der Anlege-Aktion.
-      : areaEmptyHtml('/health/nutrition', {
+      : foreign(areaEmptyHtml('/health/nutrition', {
         action: own && !readOnly() ? { id: 'nutrition-add-first', label: t('health.nutrition.add') } : null,
-      })}
+      }))}
   `);
   if (window.lucide) window.lucide.createIcons({ el: nutrition.root });
   wireNutrition();
@@ -135,31 +134,31 @@ export function renderNutritionShell() {
 /** "Heute" - die Summen gegen das Ziel. Der Kern dieses Tabs. */
 function nutritionTodaySectionMarkup(own: boolean) {
   const summary = nutrition.summary as NutritionSummary | null;
-  if (!summary) return '';
+  if (!summary) return nothing;
   const target = summary.target;
 
   // KEIN ZIEL IST NICHT ZIEL NULL. Steht gar keine Zeile da, sagt der Abschnitt
   // das und bietet an, eines zu setzen - statt acht Balken "0 von 0" zu zeigen,
   // was wie ein erreichtes Ziel aussaehe.
   const body = target
-    ? `<ul class="health-nutrition-progress">${NUTRIENTS.map((n) => nutritionProgressRowMarkup(n, summary)).join('')}</ul>`
+    ? html`<ul class="health-nutrition-progress">${NUTRIENTS.map((n) => nutritionProgressRowMarkup(n, summary))}</ul>`
     // EINE FLUCHT (Critique 2026-10-16): der zentrierte Leerhinweis stand
     // ueber einer linksbuendigen Erklaerung - zwei Achsen in drei Zeilen. Beide
     // Saetze stehen jetzt links unter dem Abschnittstitel.
-    : `<div class="health-nutrition-today__none">
-         <p class="health-nutrition-today__none-title">${esc(t('health.nutrition.targetNone'))}</p>
-         <p class="form-hint">${esc(t('health.nutrition.targetNoneHint'))}</p>
+    : html`<div class="health-nutrition-today__none">
+         <p class="health-nutrition-today__none-title">${t('health.nutrition.targetNone')}</p>
+         <p class="form-hint">${t('health.nutrition.targetNoneHint')}</p>
        </div>`;
 
   const editBtn = own
-    ? `<button type="button" class="btn btn--secondary btn--sm" data-nutrition-target
-         >${esc(t(target ? 'health.nutrition.targetEdit' : 'health.nutrition.targetSet'))}</button>`
-    : '';
+    ? html`<button type="button" class="btn btn--secondary btn--sm" data-nutrition-target
+         >${t(target ? 'health.nutrition.targetEdit' : 'health.nutrition.targetSet')}</button>`
+    : nothing;
 
-  return `
+  return html`
     <section class="health-nutrition-today">
       <div class="health-nutrition-today__head">
-        <h3 class="u-section-title">${esc(t('health.nutrition.todayTitle'))}</h3>
+        <h3 class="u-section-title">${t('health.nutrition.todayTitle')}</h3>
         ${editBtn}
       </div>
       ${body}
@@ -180,17 +179,17 @@ export function nutritionProgressRowMarkup(nutrient: (typeof NUTRIENTS)[number],
   // `aria-label` traegt denselben Satz wie die sichtbare Zeile: der Balken ist
   // ein Bild des Textes daneben, keine zusaetzliche Information.
   const bar = progress.hasTarget
-    ? `<span class="health-nutrition-progress__bar${progress.over ? ' health-nutrition-progress__bar--over' : ''}"
-             role="img" aria-label="${esc(`${label}: ${text}`)}">
+    ? html`<span class="health-nutrition-progress__bar${progress.over ? ' health-nutrition-progress__bar--over' : ''}"
+             role="img" aria-label="${`${label}: ${text}`}">
          <span class="health-nutrition-progress__fill" style="--nutrition-scale:${progress.ratio}"></span>
        </span>`
-    : '';
+    : nothing;
 
-  return `
+  return html`
     <li class="health-nutrition-progress__row">
-      <span class="health-nutrition-progress__label">${esc(label)}</span>
+      <span class="health-nutrition-progress__label">${label}</span>
       ${bar}
-      <span class="health-nutrition-progress__value">${esc(text)}</span>
+      <span class="health-nutrition-progress__value">${text}</span>
     </li>`;
 }
 
@@ -204,23 +203,23 @@ export function nutritionRowMarkup(row: NutritionEntryFields, own: boolean) {
     meta.push(`${t(n.labelKey)} ${fmtNum(row[n.key])} ${t(n.unitKey)}`);
   }
   const metaHtml = meta.length
-    ? `<span class="health-nutrition-row__meta">${meta.map((m) => `<span class="health-nutrition-row__chip">${esc(m)}</span>`).join('')}</span>`
-    : '';
-  const noteHtml = row.note ? `<span class="health-nutrition-row__note">${esc(row.note)}</span>` : '';
+    ? html`<span class="health-nutrition-row__meta">${meta.map((m) => html`<span class="health-nutrition-row__chip">${m}</span>`)}</span>`
+    : nothing;
+  const noteHtml = row.note ? html`<span class="health-nutrition-row__note">${row.note}</span>` : nothing;
   // DIE ZEILE OEFFNET (R23 S11b, wie Trainings-Log seit S9): der Koerper ist
   // der Knopf, sein Name ist der Inhalt (Mahlzeit, Zeitpunkt, Werte).
-  const body = `
+  const body = html`
         <span class="health-nutrition-row__head">
-          <span class="list-row__name health-nutrition-row__title">${esc(row.title)}</span>
-          <span class="health-nutrition-row__when">${esc(nutritionWhenText(row.consumed_at))}</span>
+          <span class="list-row__name health-nutrition-row__title">${row.title}</span>
+          <span class="health-nutrition-row__when">${nutritionWhenText(row.consumed_at)}</span>
         </span>
         ${metaHtml}
         ${noteHtml}`;
   const main = own
-    ? `<button type="button" class="list-row__main list-row__main--interactive health-nutrition-row__body" data-nutrition-edit="${esc(row.id)}">${body}</button>`
-    : `<span class="list-row__main health-nutrition-row__body">${body}</span>`;
-  return `
-    <li class="list-row health-nutrition-row" data-entry-id="${esc(row.id)}">
+    ? html`<button type="button" class="list-row__main list-row__main--interactive health-nutrition-row__body" data-nutrition-edit="${row.id}">${body}</button>`
+    : html`<span class="list-row__main health-nutrition-row__body">${body}</span>`;
+  return html`
+    <li class="list-row health-nutrition-row" data-entry-id="${row.id}">
       ${main}
     </li>`;
 }

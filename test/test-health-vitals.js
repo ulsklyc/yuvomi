@@ -530,7 +530,7 @@ test('Laborbefunde liegen nach ihrem Datum, nicht nach ihrer Nummer', () => {
     { date: '2026-02-01', value: 5.4, unit: 'mmol/l', flag: null, refLow: null, refHigh: null },
     { date: '2026-12-31', value: 6.0, unit: 'mmol/l', flag: null, refLow: null, refHigh: null },
   ];
-  const svg = health.labTrendChart(punkte, 'HbA1c');
+  const svg = markupOf(health.labTrendChart(punkte, 'HbA1c'));
   const { left, right } = chartScales();
   const cx = [...svg.matchAll(/<circle\b[^>]*?\bcx="([\d.]+)"/g)].map((m) => Number(m[1]));
   assert.equal(cx.length, 3);
@@ -553,7 +553,7 @@ test('Befunde am selben Tag: die Zeitachse verteilt nach dem Index statt auf die
     { date: '2026-03-01', value: 5.1, unit: 'mmol/l', flag: null, refLow: null, refHigh: null },
     { date: '2026-03-01', value: 5.4, unit: 'mmol/l', flag: null, refLow: null, refHigh: null },
   ];
-  const cx = [...health.labTrendChart(punkte, 'HbA1c').matchAll(/<circle cx="([\d.]+)"/g)].map((m) => Number(m[1]));
+  const cx = [...markupOf(health.labTrendChart(punkte, 'HbA1c')).matchAll(/<circle [^>]*\bcx="([\d.]+)"/g)].map((m) => Number(m[1]));
   assert.equal(cx.length, 2);
   assert.notEqual(cx[0], cx[1], 'zwei Befunde vom selben Tag sind zwei Punkte');
 });
@@ -1116,7 +1116,7 @@ test('R21: der Laborbefund zeigt kein "-" fuer eine fehlende Bewertung, die Akti
     ] }],
   });
   try {
-    const html = health.labDetailMarkup();
+    const html = markupOf(health.labDetailMarkup());
     assert.doesNotMatch(html, /health-lab-flag--none|<span class="health-lab-flag[^"]*">-<\/span>/);
     assert.match(html, /health-lab-flag--low/, 'die Bewertung des Labors bleibt');
   } finally {
@@ -1372,4 +1372,19 @@ test('2c: deltaMarkup zeichnet dasselbe wie trendMarkup (utils/metric-card.js)',
     assert.equal(norm(markupOf(deltaMarkup(delta, metric))), original, `${type} ${delta}`);
   }
   assert.equal(markupOf(deltaMarkup(null, /** @type {any} */ (vitalMetric('weight')))), '<span class="metric-card__trend"></span>', 'ohne Vorwert die leere Zeile');
+});
+
+// 2c-4: das Referenzband des Laborverlaufs ist jetzt eine svg-Vorlage. Mit
+// beiden Grenzen ein Rechteck und zwei Linien, mit einer nur die Linie.
+test('2c: der Laborverlauf zeichnet das Referenzband (beide Grenzen: Flaeche, eine Grenze: Linie)', () => {
+  const punkt = (/** @type {string} */ date, /** @type {number} */ value, /** @type {number | null} */ refLow, /** @type {number | null} */ refHigh) =>
+    ({ date, value, unit: 'mmol/l', flag: null, refLow, refHigh });
+  const beide = markupOf(health.labTrendChart([punkt('2026-01-01', 5.1, 4, 6), punkt('2026-02-01', 5.4, 4, 6)], 'HbA1c'));
+  assert.equal([...beide.matchAll(/<rect [^>]*class="health-chart__band"/g)].length, 1, 'eine Flaeche');
+  assert.equal([...beide.matchAll(/<line [^>]*class="health-chart__band-line"/g)].length, 2, 'zwei Grenzlinien');
+  const eine = markupOf(health.labTrendChart([punkt('2026-01-01', 5.1, null, 6), punkt('2026-02-01', 5.4, null, 6)], 'HbA1c'));
+  assert.doesNotMatch(eine, /class="health-chart__band"/, 'ohne untere Grenze keine Flaeche');
+  assert.equal([...eine.matchAll(/<line [^>]*class="health-chart__band-line"/g)].length, 1, 'eine Grenzlinie');
+  const keine = markupOf(health.labTrendChart([punkt('2026-01-01', 5.1, null, null), punkt('2026-02-01', 5.4, null, null)], 'HbA1c'));
+  assert.doesNotMatch(keine, /health-chart__band/, 'ohne Grenzen kein Band');
 });

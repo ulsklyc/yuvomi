@@ -178,10 +178,10 @@ export function overviewDueRowMarkup(dose: DueDose, med: MedicationRow | null | 
   // diese Zeile nicht (Critique 2026-08-13).
   return html`
     <li class="list-row health-dose health-dose--check">
-      ${foreign(doseCheckMarkup(dose, log, name, own, OVERVIEW_DOSE_HOOKS))}
+      ${doseCheckMarkup(dose, log, name, own, OVERVIEW_DOSE_HOOKS)}
       <span class="health-dose__time">${dose.time}</span>
       <span class="list-row__name health-dose__name">${name}${doseText}</span>
-      ${foreign(doseActionsMarkup(dose, log, name, own, OVERVIEW_DOSE_HOOKS))}
+      ${doseActionsMarkup(dose, log, name, own, OVERVIEW_DOSE_HOOKS)}
     </li>`;
 }
 

@@ -6,7 +6,8 @@
 import { api } from '/api.js';
 import { t } from '/i18n.js';
 import { dateText } from '/utils/date-format.js';
-import { esc } from '/utils/html.js';
+import { html, nothing } from 'lit-html';
+import { draw, foreign } from '/utils/lit-draw.ts';
 import { DATE_STATUS_ALERT_DAYS } from '/utils/date-status.js';
 import { installPopoverMenus } from '/utils/popover-menu.js';
 import { personSwitcherMarkup } from '/utils/health-person-switcher.js';
@@ -40,9 +41,7 @@ export function maybeMountPrevention(activeRoute: string) {
 }
 
 async function mountPrevention() {
-  prevention.root!.replaceChildren();
-  prevention.root!.insertAdjacentHTML('beforeend',
-    areaLoadingMarkup('prevention', 'list'));
+  draw(prevention.root!, html`${foreign(areaLoadingMarkup('prevention', 'list'))}`);
 
   try {
     await loadHealthMembers(prevention, healthState.healthUser);
@@ -104,9 +103,9 @@ function preventionTypeIcon(record: PreventionRecordRow) {
 
 export function renderPreventionShell() {
   if (!prevention.root?.isConnected) return;
-  prevention.root.replaceChildren();
 
   if (prevention.error) {
+    prevention.root.replaceChildren();
     mountAreaLoadError(prevention, 'prevention', mountPrevention);
     return;
   }
@@ -120,20 +119,20 @@ export function renderPreventionShell() {
   }
   const groups = [...byType.values()].sort((a, b) => String(b[0].given_on).localeCompare(String(a[0].given_on)));
 
-  prevention.root.insertAdjacentHTML('beforeend', `
-    ${personSwitcherMarkup(prevention.members, prevention.personId, prevention.meId,
-      { menuId: 'health-person-menu-prevention', label: t('health.prevention.personsLabel') })}
-    ${readOnlyBannerMarkup(prevention.members, prevention.personId, own, prevention.meId)}
+  draw(prevention.root, html`
+    ${foreign(personSwitcherMarkup(prevention.members, prevention.personId, prevention.meId,
+      { menuId: 'health-person-menu-prevention', label: t('health.prevention.personsLabel') }))}
+    ${foreign(readOnlyBannerMarkup(prevention.members, prevention.personId, own, prevention.meId))}
     ${preventionDueSectionMarkup()}
     ${groups.length
-      ? `<div class="health-prevention__records">${groups.map((rows) => preventionGroupMarkup(rows, own)).join('')}</div>`
+      ? html`<div class="health-prevention__records">${groups.map((rows) => preventionGroupMarkup(rows, own))}</div>`
       // DER LEERZUSTAND DER BEREICHE (R22, D12): Glyphe, Titel, Satz und
       // die Anlege-Aktion - ruhig (sekundaer), der FAB bleibt der Weg mit
       // Inhalt. Bis R22 ohne Aktion (D5, 2026-10-16), als einziger Bereich
       // neben Naehrwerten mit Glyphe; jetzt sprechen alle leeren Bereiche so.
-      : areaEmptyHtml('/health/prevention', {
+      : foreign(areaEmptyHtml('/health/prevention', {
         action: own && !readOnly() ? { id: 'prevention-add-first', label: t('health.prevention.add') } : null,
-      })}
+      }))}
   `);
   if (window.lucide) window.lucide.createIcons({ el: prevention.root });
   wirePrevention();
@@ -144,10 +143,10 @@ export function renderPreventionShell() {
 /** "Faellig/ueberfaellig"-Abschnitt - nur, wenn es etwas zu zeigen gibt. */
 function preventionDueSectionMarkup() {
   const items = ([...prevention.due] as PreventionDueRow[]).sort((a, b) => a.days_left - b.days_left);
-  if (!items.length) return '';
-  return `
-    <h3 class="health-prevention__due-title u-section-title">${esc(t('health.prevention.dueTitle'))}</h3>
-    <ul class="health-prevention-due-list">${items.map(preventionDueRowMarkup).join('')}</ul>`;
+  if (!items.length) return nothing;
+  return html`
+    <h3 class="health-prevention__due-title u-section-title">${t('health.prevention.dueTitle')}</h3>
+    <ul class="health-prevention-due-list">${items.map(preventionDueRowMarkup)}</ul>`;
 }
 
 function preventionDueRowMarkup(item: PreventionDueRow) {
@@ -159,14 +158,14 @@ function preventionDueRowMarkup(item: PreventionDueRow) {
     : item.days_left === 0
       ? t('health.prevention.dueToday')
       : t('health.prevention.dueInDays', { count: item.days_left });
-  return `
+  return html`
     <li class="health-prevention-due-row health-prevention-due-row--${tone}">
-      <span class="health-prevention-due-row__icon" aria-hidden="true"><i data-lucide="${esc(item.icon || 'syringe')}"></i></span>
+      <span class="health-prevention-due-row__icon" aria-hidden="true"><i data-lucide="${item.icon || 'syringe'}"></i></span>
       <span class="health-prevention-due-row__body">
-        <span class="health-prevention-due-row__name">${esc(item.type_name)}</span>
-        <span class="health-prevention-due-row__date">${esc(dateText(item.due_on))}</span>
+        <span class="health-prevention-due-row__name">${item.type_name}</span>
+        <span class="health-prevention-due-row__date">${dateText(item.due_on)}</span>
       </span>
-      <span class="health-prevention-due-row__chip">${esc(text)}</span>
+      <span class="health-prevention-due-row__chip">${text}</span>
     </li>`;
 }
 
@@ -174,13 +173,13 @@ function preventionGroupMarkup(rows: PreventionRecordRow[], own: boolean) {
   const sorted = [...rows].sort((a, b) => String(b.given_on).localeCompare(String(a.given_on)));
   const label = preventionRecordLabel(sorted[0]);
   const icon = preventionTypeIcon(sorted[0]);
-  return `
+  return html`
     <div class="health-prevention-group">
       <h3 class="health-prevention-group__title">
-        <i data-lucide="${esc(icon)}" aria-hidden="true"></i>
-        <span>${esc(label)}</span>
+        <i data-lucide="${icon}" aria-hidden="true"></i>
+        <span>${label}</span>
       </h3>
-      <ul class="health-prevention-row-list">${sorted.map((r) => preventionRowMarkup(r, own)).join('')}</ul>
+      <ul class="health-prevention-row-list">${sorted.map((r) => preventionRowMarkup(r, own))}</ul>
     </div>`;
 }
 
@@ -193,25 +192,25 @@ export function preventionRowMarkup(row: PreventionRecordRow, own: boolean) {
   // heute (siehe health.css), aber eine Aenderung an Aktivitaeten soll die
   // Vorsorge-Zeilen nicht mehr stillschweigend mitziehen, und umgekehrt.
   const metaHtml = meta.length
-    ? `<span class="health-prevention-row__meta">${meta.map((m) => `<span class="health-prevention-row__chip">${esc(m)}</span>`).join('')}</span>`
-    : '';
-  const noteHtml = row.note ? `<span class="health-prevention-row__note">${esc(row.note)}</span>` : '';
+    ? html`<span class="health-prevention-row__meta">${meta.map((m) => html`<span class="health-prevention-row__chip">${m}</span>`)}</span>`
+    : nothing;
+  const noteHtml = row.note ? html`<span class="health-prevention-row__note">${row.note}</span>` : nothing;
   // DIE ZEILE OEFFNET (R23 S11b, wie Trainings-Log und Messungen seit S9):
   // der Koerper ist der Knopf und streckt sich ueber die Zeile
   // (`.list-row__main--interactive`, list-row.css) - vorher war ein Stift am
   // Ende das einzige Ziel. Sein Name ist der Inhalt der Zeile; die Impfung
   // nennt die Gruppenueberschrift darueber.
-  const body = `
+  const body = html`
         <span class="health-prevention-row__head">
-          <span class="health-prevention-row__when">${esc(dateText(row.given_on))}</span>
+          <span class="health-prevention-row__when">${dateText(row.given_on)}</span>
         </span>
         ${metaHtml}
         ${noteHtml}`;
   const main = own
-    ? `<button type="button" class="list-row__main list-row__main--interactive health-prevention-row__body" data-prevention-edit="${esc(row.id)}">${body}</button>`
-    : `<span class="list-row__main health-prevention-row__body">${body}</span>`;
-  return `
-    <li class="list-row health-prevention-row" data-record-id="${esc(row.id)}">
+    ? html`<button type="button" class="list-row__main list-row__main--interactive health-prevention-row__body" data-prevention-edit="${row.id}">${body}</button>`
+    : html`<span class="list-row__main health-prevention-row__body">${body}</span>`;
+  return html`
+    <li class="list-row health-prevention-row" data-record-id="${row.id}">
       ${main}
     </li>`;
 }

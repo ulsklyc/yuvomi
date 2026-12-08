@@ -6,7 +6,8 @@
 import { api } from '/api.js';
 import { t, formatTime } from '/i18n.js';
 import { dateText } from '/utils/date-format.js';
-import { esc } from '/utils/html.js';
+import { html, nothing } from 'lit-html';
+import { foreign } from '/utils/lit-draw.ts';
 import { offerUndo } from '/utils/ux.js';
 import { addLocalDays, todayKey } from '/shared/date.js';
 import { zonedDateKey } from '/shared/timezone.js';
@@ -29,13 +30,13 @@ export function dueTodayMarkup() {
   const due = computeDueDoses(allSchedules(), { from: today, to: today });
   if (!due.length) {
     // Ein Abschnitt in einem Bereich mit Inhalt: die ruhige Zeile (R22, D12).
-    return cardEmptyRowHtml(t('health.meds.dueToday.empty'), { className: 'card-empty-row--surface' });
+    return html`${foreign(cardEmptyRowHtml(t('health.meds.dueToday.empty'), { className: 'card-empty-row--surface' }))}`;
   }
   const rows = due.map((dose) => {
     const med = meds.list.find((m) => m.id === dose.medicationId);
     return dueRowMarkup(dose, med, findLogForDose(dose));
-  }).join('');
-  return `<ul class="health-meds__due-list">${rows}</ul>`;
+  });
+  return html`<ul class="health-meds__due-list">${rows}</ul>`;
 }
 
 /**
@@ -68,12 +69,12 @@ export interface DueDose {
 export function doseActionsMarkup(dose: DueDose, log: MedicationLogRow | null | undefined, name: string, own: boolean, hooks = DOSE_HOOKS) {
   const status = log?.status;
   // Eingenommen sagt der volle Ring vorn (doseCheckMarkup), kein Wort am Ende.
-  if (status === 'taken') return '';
+  if (status === 'taken') return nothing;
   if (status === 'skipped') {
-    return `<span class="health-dose__status health-dose__status--skipped"><i data-lucide="x" aria-hidden="true"></i>${esc(t('health.meds.status.skipped'))}</span>`;
+    return html`<span class="health-dose__status health-dose__status--skipped"><i data-lucide="x" aria-hidden="true"></i>${t('health.meds.status.skipped')}</span>`;
   }
   if (!own) {
-    return `<span class="health-dose__status">${esc(t('health.meds.status.pending'))}</span>`;
+    return html`<span class="health-dose__status">${t('health.meds.status.pending')}</span>`;
   }
   // UEBERSPRINGEN IM MEHR-KNOPF (R21, D10 Zeilen-Endzone). Einnehmen ist seit
   // R24 (E10) der Ring VOR der Zeile (doseCheckMarkup); die Endzone traegt nur
@@ -88,14 +89,14 @@ export function doseActionsMarkup(dose: DueDose, log: MedicationLogRow | null | 
     'data-dose': dose.dose_qty ?? '',
   };
   const menuId = `${hooks === OVERVIEW_DOSE_HOOKS ? 'ov' : 'meds'}-dose-menu-${dose.medicationId}-${String(dose.scheduledAt).replace(/[^\w-]/g, '')}`;
-  return `
+  return html`
       <div class="health-dose__actions">
-        ${rowMenuHtml({
+        ${foreign(rowMenuHtml({
           id: menuId,
           label: t('common.moreActionsNamed', { name }),
           className: 'row-action--slim',
           items: [{ action: 'skip-dose', icon: 'skip-forward', label: t('health.meds.skip'), attrs: skipAttrs }],
-        })}
+        }))}
       </div>`;
 }
 
@@ -111,15 +112,23 @@ export function doseActionsMarkup(dose: DueDose, log: MedicationLogRow | null | 
  */
 export function doseCheckMarkup(dose: DueDose, log: MedicationLogRow | null | undefined, name: string, own: boolean, hooks = DOSE_HOOKS) {
   const status = log?.status;
-  const tick = '<i data-lucide="check" class="check-ring__check" aria-hidden="true"></i>';
+  const tick = html`<i data-lucide="check" class="check-ring__check" aria-hidden="true"></i>`;
   if (status === 'taken') {
-    return `<span class="health-dose__check check-ring check-ring--static check-ring--done" role="img" aria-label="${esc(t('health.meds.status.taken'))}">${tick}</span>`;
+    return html`<span class="health-dose__check check-ring check-ring--static check-ring--done" role="img" aria-label="${t('health.meds.status.taken')}">${tick}</span>`;
   }
   if (status === 'skipped' || !own) {
-    return `<span class="health-dose__check check-ring check-ring--static" aria-hidden="true">${tick}</span>`;
+    return html`<span class="health-dose__check check-ring check-ring--static" aria-hidden="true">${tick}</span>`;
   }
-  const data = `data-med-id="${esc(dose.medicationId)}" data-schedule-id="${esc(dose.scheduleId ?? '')}" data-scheduled-at="${esc(dose.scheduledAt)}" data-log-id="${esc(log?.id ?? '')}" data-dose="${esc(dose.dose_qty ?? '')}"`;
-  return `<button type="button" class="health-dose__check check-ring" ${hooks.take} ${data} aria-label="${esc(t('health.meds.takeNamed', { name }))}">${tick}</button>`;
+  const label = t('health.meds.takeNamed', { name });
+  const scheduleId = dose.scheduleId ?? '';
+  const logId = log?.id ?? '';
+  const qty = dose.dose_qty ?? '';
+  // Zwei Vorlagen statt eines gebundenen Attributnamens (LIT-BINDING): der
+  // Haken unterscheidet nur, wer den Knopf verdrahtet (Tab oder Uebersicht).
+  if (hooks === OVERVIEW_DOSE_HOOKS) {
+    return html`<button type="button" class="health-dose__check check-ring" data-ov-dose-take data-med-id=${dose.medicationId ?? ''} data-schedule-id=${scheduleId} data-scheduled-at=${dose.scheduledAt} data-log-id=${logId} data-dose=${qty} aria-label=${label}>${tick}</button>`;
+  }
+  return html`<button type="button" class="health-dose__check check-ring" data-dose-take data-med-id=${dose.medicationId ?? ''} data-schedule-id=${scheduleId} data-scheduled-at=${dose.scheduledAt} data-log-id=${logId} data-dose=${qty} aria-label=${label}>${tick}</button>`;
 }
 
 /** Der Ring quittiert den Tipp sofort; scheitert die Buchung, wird er wieder leer. */
@@ -132,11 +141,11 @@ export function dueRowMarkup(dose: DueDose, med: MedicationRow | null | undefine
   const own = canEditFor(meds.personId, meds.meId);
   const doseText = dose.dose_qty != null ? ` · ${t('health.meds.doseQty', { count: fmtNum(dose.dose_qty) })}` : '';
 
-  return `
+  return html`
     <li class="list-row health-dose health-dose--check">
       ${doseCheckMarkup(dose, log, name, own)}
-      <span class="health-dose__time">${esc(dose.time)}</span>
-      <span class="list-row__name health-dose__name">${esc(name)}${esc(doseText)}</span>
+      <span class="health-dose__time">${dose.time}</span>
+      <span class="list-row__name health-dose__name">${name}${doseText}</span>
       ${doseActionsMarkup(dose, log, name, own)}
     </li>`;
 }
@@ -222,11 +231,11 @@ function prnStatusMarkup(state: ReturnType<typeof prnDoseState>) {
   // ein offenes Einnahmeprotokoll klappt dabei zu, Scrollstand und Fokus gehen
   // verloren.
   const countdown = state.allowed ? '' : state.nextAllowedAt!.toISOString();
-  return `
-    <span class="health-prn__status" data-prn-countdown title="${esc(parts.full)}"
-          data-prn-next="${esc(countdown)}">
-      <span class="health-prn__lead">${esc(parts.lead)}</span>
-      ${parts.detail ? `<span class="health-prn__detail">${esc(parts.detail)}</span>` : ''}
+  return html`
+    <span class="health-prn__status" data-prn-countdown title="${parts.full}"
+          data-prn-next="${countdown}">
+      <span class="health-prn__lead">${parts.lead}</span>
+      ${parts.detail ? html`<span class="health-prn__detail">${parts.detail}</span>` : nothing}
     </span>`;
 }
 
@@ -243,15 +252,15 @@ export function prnRowMarkup(med: MedicationRow, scope: string, own: boolean) {
   // Bedarfsdosis ist nie "fertig", die Statuszeile sagt, wann die naechste
   // erlaubt ist. Wartend fragt der Tipp nach (handlePrnDose).
   const action = own
-    ? `<button type="button" class="health-dose__check check-ring"
-               data-prn-take data-prn-scope="${esc(scope)}" data-med-id="${esc(med.id)}"
-               aria-label="${esc(t('health.meds.takeNamed', { name: med.name }))}"><i data-lucide="check" class="check-ring__check" aria-hidden="true"></i></button>`
-    : '';
+    ? html`<button type="button" class="health-dose__check check-ring"
+               data-prn-take data-prn-scope="${scope}" data-med-id="${med.id}"
+               aria-label="${t('health.meds.takeNamed', { name: med.name })}"><i data-lucide="check" class="check-ring__check" aria-hidden="true"></i></button>`
+    : nothing;
 
-  return `
+  return html`
     <li class="list-row health-dose health-prn${own ? ' health-dose--check' : ''}${state.allowed ? '' : ' is-waiting'}">
       ${action}
-      <span class="list-row__name health-dose__name">${esc(med.name)}${doseText ? ` · ${esc(doseText)}` : ''}</span>
+      <span class="list-row__name health-dose__name">${med.name}${doseText ? ` · ${doseText}` : nothing}</span>
       ${prnStatusMarkup(state)}
     </li>`;
 }
@@ -259,9 +268,9 @@ export function prnRowMarkup(med: MedicationRow, scope: string, own: boolean) {
 /** Die Liste selbst - ohne Ueberschrift, die setzt der jeweilige Tab. */
 export function prnListMarkup(scope: string) {
   const list = prnMeds(scope);
-  if (!list.length) return '';
+  if (!list.length) return nothing;
   const own = prnScope(scope).own;
-  return `<ul class="health-meds__due-list">${list.map((m) => prnRowMarkup(m, scope, own)).join('')}</ul>`;
+  return html`<ul class="health-meds__due-list">${list.map((m) => prnRowMarkup(m, scope, own))}</ul>`;
 }
 
 /**
@@ -417,31 +426,31 @@ export function adherenceMarkup() {
 
   // Seit Block 2 die geteilte Kennzahlkarte: Titel + Zeitraum teilen sich die
   // Meta-Zeile, der Balken ist der geteilte __progress (Zweitkanal zur Zahl).
-  const head = `
+  const head = html`
     <div class="metric-card__meta">
-      <span class="metric-card__label">${esc(t('health.meds.adherence.title'))}</span>
-      <span>${esc(t('health.meds.adherence.period', { days: meds.adherenceDays }))}</span>
+      <span class="metric-card__label">${t('health.meds.adherence.title')}</span>
+      <span>${t('health.meds.adherence.period', { days: meds.adherenceDays })}</span>
     </div>`;
 
   if (a.rate === null) {
-    return `<div class="metric-card">${head}
-      <div class="metric-card__note">${esc(t('health.meds.adherence.noData'))}</div></div>`;
+    return html`<div class="metric-card">${head}
+      <div class="metric-card__note">${t('health.meds.adherence.noData')}</div></div>`;
   }
   // Geplant, aber noch nichts protokolliert: KEIN großes rotes „0 %" — das liest
   // sich als Vorwurf. Stattdessen ein neutraler Frühzustand (Adherence-Scham vermeiden).
   if (a.taken === 0) {
-    return `<div class="metric-card">${head}
-      <div class="metric-card__note">${esc(t('health.meds.adherence.notStarted'))}</div></div>`;
+    return html`<div class="metric-card">${head}
+      <div class="metric-card__note">${t('health.meds.adherence.notStarted')}</div></div>`;
   }
   const pct = Math.round(a.rate * 100);
-  return `
+  return html`
     <div class="metric-card">
       ${head}
-      <div class="metric-card__value">${esc(fmtNum(pct))}%</div>
-      <div class="metric-card__progress" role="progressbar" aria-label="${esc(t('health.meds.adherence.title'))}"
+      <div class="metric-card__value">${fmtNum(pct)}%</div>
+      <div class="metric-card__progress" role="progressbar" aria-label="${t('health.meds.adherence.title')}"
            aria-valuemin="0" aria-valuemax="100"
            aria-valuenow="${pct}" aria-valuetext="${pct}%"><span style="--fill:${pct / 100}"></span></div>
-      <div class="metric-card__note">${esc(t('health.meds.adherence.summary', { taken: a.taken, planned: a.planned }))}</div>
+      <div class="metric-card__note">${t('health.meds.adherence.summary', { taken: a.taken, planned: a.planned })}</div>
     </div>`;
 }
 
@@ -458,7 +467,7 @@ export function medLogHistoryMarkup() {
       });
     }
   }
-  if (!entries.length) return '';
+  if (!entries.length) return nothing;
   entries.sort((a, b) => String(b.at).localeCompare(String(a.at)));
 
   // Dasselbe ausdrueckliche Betreuungsrecht wie beim Buchen und Abhaken gilt
@@ -489,25 +498,25 @@ export function medLogHistoryMarkup() {
       pending: t('health.meds.log.statusPending'),
     }[e.status] ?? t('health.meds.status.taken');
     const icon = { skipped: 'circle-slash', pending: 'circle-dashed' }[e.status] ?? 'check';
-    const body = `
+    const body = html`
         <i data-lucide="${icon}" aria-hidden="true"></i>
-        <span class="health-medlog__med">${esc(e.med)}</span>
-        <span class="health-medlog__time">${esc(timeLabel)}</span>
-        <span class="health-medlog__status">${esc(statusLabel)}</span>`;
+        <span class="health-medlog__med">${e.med}</span>
+        <span class="health-medlog__time">${timeLabel}</span>
+        <span class="health-medlog__status">${statusLabel}</span>`;
     if (!own) {
-      return `<li class="health-medlog__row${muted ? ' is-muted' : ''}">${body}</li>`;
+      return html`<li class="health-medlog__row${muted ? ' is-muted' : ''}">${body}</li>`;
     }
-    return `<li class="health-medlog__row${muted ? ' is-muted' : ''}">
-        <button type="button" class="health-medlog__edit" data-medlog-edit="${esc(e.id)}"
-                aria-label="${esc(t('health.meds.log.correct', { medication: e.med, time: timeLabel }))}">
+    return html`<li class="health-medlog__row${muted ? ' is-muted' : ''}">
+        <button type="button" class="health-medlog__edit" data-medlog-edit="${e.id}"
+                aria-label="${t('health.meds.log.correct', { medication: e.med, time: timeLabel })}">
           ${body}
         </button>
       </li>`;
-  }).join('');
-  return `
+  });
+  return html`
     <details class="health-medlog">
       <summary>
-        <span>${esc(t('health.meds.logTitle'))}</span>
+        <span>${t('health.meds.logTitle')}</span>
         <i data-lucide="chevron-down" class="health-medlog__chevron" aria-hidden="true"></i>
       </summary>
       <ul class="health-medlog__list">${rows}</ul>
