@@ -3,9 +3,11 @@
  * Part of the health page; the entry and the order of the parts: health/index.ts.
  */
 
+import { html, nothing, svg } from 'lit-html';
+import type { TemplateResult } from 'lit-html';
 import { t } from '/i18n.js';
 import { dateText, dateRangeText } from '/utils/date-format.js';
-import { esc } from '/utils/html.js';
+import type { Markup } from '/utils/lit-draw.ts';
 import { todayKey } from '/shared/date.js';
 import { weekdayIndex } from '/utils/health-meds.js';
 import { SYMPTOM_TYPES, symptomType, PHASE, cycleRing, MIN_HISTORY_GAPS, isTypicalCycleLength, predictSymptomLikelihood, peakPainDay, daysBetween } from '/shared/health-cycle.js';
@@ -47,15 +49,15 @@ export function cyclePregnancyWeekText(p: CyclePregnancyValues) {
 // Bubble zeigt (Default 'sparkles', der bisherige einzige Wert) - der
 // Schwangerschafts-Zweig unten baut sein "baby"-Icon damit ueber DIESELBE
 // Huelle statt einer eigenen, fast identischen Wrapper-Kopie.
-function cycleBubbleShell(line1Text: string, line2Html: string, icon = 'sparkles') {
+function cycleBubbleShell(line1Text: string, line2: Markup, icon = 'sparkles') {
   // Ohne Zeile 1 (neben dem Ring, siehe cycleBubbleMarkup) ist Zeile 2 die
   // ganze Aussage - kein leerer Absatz davor.
-  return `
-    <div class="cycle-bubble" role="region" aria-label="${esc(t('health.cycle.bubble.ariaLabel'))}">
-      <div class="cycle-bubble__icon" aria-hidden="true"><i data-lucide="${esc(icon)}"></i></div>
+  return html`
+    <div class="cycle-bubble" role="region" aria-label="${t('health.cycle.bubble.ariaLabel')}">
+      <div class="cycle-bubble__icon" aria-hidden="true"><i data-lucide="${icon}"></i></div>
       <div class="cycle-bubble__body">
-        ${line1Text ? `<p class="cycle-bubble__line1">${esc(line1Text)}</p>` : ''}
-        ${line2Html}
+        ${line1Text ? html`<p class="cycle-bubble__line1">${line1Text}</p>` : nothing}
+        ${line2}
       </div>
     </div>`;
 }
@@ -83,7 +85,7 @@ export function cycleBubbleMarkup(prediction: CyclePrediction, pms: CyclePmsWind
   if (prediction.isPregnant) {
     const p = (prediction.pregnancy || {}) as CyclePregnancyValues;
     const line1 = p.hasDue ? cyclePregnancyWeekText(p) : t('health.cycle.pregnancy.title');
-    return cycleBubbleShell(line1, '', 'baby');
+    return cycleBubbleShell(line1, nothing, 'baby');
   }
 
   const phaseLabel = t(CYCLE_PHASE_LABEL_KEYS[prediction.phase] || CYCLE_PHASE_LABEL_KEYS[PHASE.FOLLICULAR]);
@@ -113,21 +115,21 @@ export function cycleBubbleMarkup(prediction: CyclePrediction, pms: CyclePmsWind
     // starten"-CTA erscheint nur, wenn KEINE Periode offen ist.
     const openPeriod = cycleOpenPeriod();
     if (openPeriod) {
-      if (!canEdit) return cycleBubbleShell(line1, `<p class="cycle-bubble__line2">${esc(t('health.cycle.bubble.periodStillOpen'))}</p>`);
-      return cycleBubbleShell(line1, `
+      if (!canEdit) return cycleBubbleShell(line1, html`<p class="cycle-bubble__line2">${t('health.cycle.bubble.periodStillOpen')}</p>`);
+      return cycleBubbleShell(line1, html`
         <div class="cycle-bubble__line2 cycle-bubble__line2--row">
-          <span>${esc(t('health.cycle.bubble.periodStillOpen'))}</span>
-          <button type="button" class="btn btn--sm btn--secondary" data-action="cycle-bubble-end-period">${esc(t('health.cycle.today.endPeriod'))}</button>
+          <span>${t('health.cycle.bubble.periodStillOpen')}</span>
+          <button type="button" class="btn btn--sm btn--secondary" data-action="cycle-bubble-end-period">${t('health.cycle.today.endPeriod')}</button>
         </div>`);
     }
     const line2Text = prediction.daysUntilNext === 0
       ? t('health.cycle.bubble.periodToday')
       : t('health.cycle.bubble.periodOverdue', { count: Math.abs(prediction.daysUntilNext) });
-    if (!canEdit) return cycleBubbleShell(line1, `<p class="cycle-bubble__line2">${esc(line2Text)}</p>`);
-    return cycleBubbleShell(line1, `
+    if (!canEdit) return cycleBubbleShell(line1, html`<p class="cycle-bubble__line2">${line2Text}</p>`);
+    return cycleBubbleShell(line1, html`
       <div class="cycle-bubble__line2 cycle-bubble__line2--row">
-        <span>${esc(line2Text)}</span>
-        <button type="button" class="btn btn--sm btn--primary" data-action="cycle-bubble-start-period">${esc(t('health.cycle.today.startPeriod'))}</button>
+        <span>${line2Text}</span>
+        <button type="button" class="btn btn--sm btn--primary" data-action="cycle-bubble-start-period">${t('health.cycle.today.startPeriod')}</button>
       </div>`);
   }
 
@@ -144,10 +146,10 @@ export function cycleBubbleMarkup(prediction: CyclePrediction, pms: CyclePmsWind
   if (peakPain && peakPain.cycleDay === prediction.cycleDay) {
     const symptomLabel = t(symptomType(peakPain.symptomKey)!.labelKey);
     const text = t('health.cycle.bubble.peakPainDay', { symptom: symptomLabel });
-    if (!canEdit) return cycleBubbleShell(line1, `<p class="cycle-bubble__line2">${esc(text)}</p>`);
-    return cycleBubbleShell(line1, `
+    if (!canEdit) return cycleBubbleShell(line1, html`<p class="cycle-bubble__line2">${text}</p>`);
+    return cycleBubbleShell(line1, html`
       <button type="button" class="cycle-bubble__line2 cycle-bubble__line2--action" data-action="cycle-bubble-log-today">
-        <span>${esc(text)}</span>
+        <span>${text}</span>
         <i data-lucide="chevron-right" aria-hidden="true"></i>
       </button>`);
   }
@@ -172,10 +174,10 @@ export function cycleBubbleMarkup(prediction: CyclePrediction, pms: CyclePmsWind
   if (likelyToday.length) {
     const names = likelyToday.map((l) => t(l.symptom.labelKey)).join(', ');
     const text = t('health.cycle.bubble.likelySymptomsToday', { symptoms: names });
-    if (!canEdit) return cycleBubbleShell(line1, `<p class="cycle-bubble__line2">${esc(text)}</p>`);
-    return cycleBubbleShell(line1, `
+    if (!canEdit) return cycleBubbleShell(line1, html`<p class="cycle-bubble__line2">${text}</p>`);
+    return cycleBubbleShell(line1, html`
       <button type="button" class="cycle-bubble__line2 cycle-bubble__line2--action" data-action="cycle-bubble-log-today">
-        <span>${esc(text)}</span>
+        <span>${text}</span>
         <i data-lucide="chevron-right" aria-hidden="true"></i>
       </button>`);
   }
@@ -188,7 +190,7 @@ export function cycleBubbleMarkup(prediction: CyclePrediction, pms: CyclePmsWind
     const containsToday = today >= pms.start && today <= pms.end;
     if (containsToday || (startsWithinDays >= 0 && startsWithinDays <= 3)) {
       const weekday = t(CYCLE_WEEKDAY_LABEL_KEYS[weekdayIndex(pms.start)]);
-      return cycleBubbleShell(line1, `<p class="cycle-bubble__line2">${esc(t('health.cycle.bubble.pmsWindow', { weekday }))}</p>`);
+      return cycleBubbleShell(line1, html`<p class="cycle-bubble__line2">${t('health.cycle.bubble.pmsWindow', { weekday })}</p>`);
     }
   }
 
@@ -200,7 +202,7 @@ export function cycleBubbleMarkup(prediction: CyclePrediction, pms: CyclePmsWind
   if (upcoming) {
     const weekday = t(CYCLE_WEEKDAY_LABEL_KEYS[weekdayIndex(upcoming.result.nextLikelyDate)]);
     const symptom = t(upcoming.symptom.labelKey);
-    return cycleBubbleShell(line1, `<p class="cycle-bubble__line2">${esc(t('health.cycle.bubble.upcomingSymptom', { weekday, symptom }))}</p>`);
+    return cycleBubbleShell(line1, html`<p class="cycle-bubble__line2">${t('health.cycle.bubble.upcomingSymptom', { weekday, symptom })}</p>`);
   }
 
   // Prioritaet 6: fruchtbares Fenster (nur wenn ueberhaupt verfolgt - die
@@ -208,13 +210,13 @@ export function cycleBubbleMarkup(prediction: CyclePrediction, pms: CyclePmsWind
   // hormoneller Verhuetung bereits ab).
   if (!withRing && prediction.trackFertility && prediction.fertileStart && today >= prediction.fertileStart && today <= prediction.fertileEnd!) {
     const key = prediction.ovulationConfirmed ? 'health.cycle.bubble.fertileConfirmed' : 'health.cycle.bubble.fertile';
-    return cycleBubbleShell(line1, `<p class="cycle-bubble__line2">${esc(t(key, { date: dateText(prediction.fertileEnd) }))}</p>`);
+    return cycleBubbleShell(line1, html`<p class="cycle-bubble__line2">${t(key, { date: dateText(prediction.fertileEnd) })}</p>`);
   }
 
   // Prioritaet 7: nichts Passendes - NIE eine Fuellphrase, nur Zeile 1. Neben
   // dem Ring traegt Zeile 1 nichts Neues: dann keine Blase.
-  if (withRing) return '';
-  return cycleBubbleShell(line1, '');
+  if (withRing) return nothing;
+  return cycleBubbleShell(line1, nothing);
 }
 
 // --------------------------------------------------------
@@ -232,28 +234,28 @@ export function cyclePregnancyMarkup(prediction: CyclePrediction, canEdit: boole
     const countdown = p.overdue
       ? t('health.cycle.pregnancy.overdue', { days: Math.abs(p.daysUntilDue) })
       : t('health.cycle.pregnancy.countdown', { days: p.daysUntilDue });
-    detail = `
-      <div class="cycle-preg__week">${esc(weekLine)}</div>
+    detail = html`
+      <div class="cycle-preg__week">${weekLine}</div>
       <div class="cycle-preg__meta">
-        <span class="cycle-preg__badge">${esc(t('health.cycle.pregnancy.trimester', { n: p.trimester }))}</span>
-        <span class="cycle-preg__countdown">${esc(countdown)}</span>
+        <span class="cycle-preg__badge">${t('health.cycle.pregnancy.trimester', { n: p.trimester })}</span>
+        <span class="cycle-preg__countdown">${countdown}</span>
       </div>
-      <div class="cycle-preg__bar" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100" aria-label="${esc(t('health.cycle.pregnancy.progressLabel'))}">
+      <div class="cycle-preg__bar" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100" aria-label="${t('health.cycle.pregnancy.progressLabel')}">
         <span class="cycle-preg__bar-fill" style="--cycle-fill:${(pct / 100).toFixed(4)}"></span>
       </div>
-      <div class="cycle-preg__due">${esc(t('health.cycle.pregnancy.dueDate', { date: dateText(p.dueDate) }))}</div>`;
+      <div class="cycle-preg__due">${t('health.cycle.pregnancy.dueDate', { date: dateText(p.dueDate) })}</div>`;
   } else {
-    detail = `<p class="cycle-preg__nodate">${esc(t('health.cycle.pregnancy.noDate'))}</p>`;
+    detail = html`<p class="cycle-preg__nodate">${t('health.cycle.pregnancy.noDate')}</p>`;
   }
 
-  return `
+  return html`
     <div class="cycle-preg">
       <div class="cycle-preg__icon" aria-hidden="true"><i data-lucide="baby"></i></div>
       <div class="cycle-preg__body">
-        <span class="cycle-preg__title">${esc(t('health.cycle.pregnancy.title'))}</span>
+        <span class="cycle-preg__title">${t('health.cycle.pregnancy.title')}</span>
         ${detail}
-        <p class="cycle-preg__paused">${esc(t('health.cycle.pregnancy.paused'))}</p>
-        ${canEdit ? `<button class="btn btn--ghost btn--sm cycle-preg__edit" data-action="cycle-settings"><i data-lucide="settings-2" aria-hidden="true"></i>${esc(t('health.cycle.settings.open'))}</button>` : ''}
+        <p class="cycle-preg__paused">${t('health.cycle.pregnancy.paused')}</p>
+        ${canEdit ? html`<button class="btn btn--ghost btn--sm cycle-preg__edit" data-action="cycle-settings"><i data-lucide="settings-2" aria-hidden="true"></i>${t('health.cycle.settings.open')}</button>` : nothing}
       </div>
     </div>`;
 }
@@ -274,26 +276,26 @@ export function cycleRingMarkup(prediction: CyclePrediction) {
 
   const arcs = ring.segments.map((s) => {
     const len = Math.max(0, (s.end - s.start)) * C;
-    if (len <= 0.01) return '';
+    if (len <= 0.01) return nothing;
     const color = CYCLE_PHASE_COLOR[s.phase] || 'var(--module-health)';
-    return `<circle cx="${CX}" cy="${CY}" r="${R}" fill="none" stroke="${color}" stroke-width="${SW}"
+    return svg`<circle cx="${CX}" cy="${CY}" r="${R}" fill="none" stroke="${color}" stroke-width="${SW}"
       stroke-dasharray="${len.toFixed(2)} ${(C - len).toFixed(2)}" stroke-dashoffset="${(-s.start * C).toFixed(2)}"
       transform="rotate(-90 ${CX} ${CY})" />`;
-  }).join('');
+  });
 
-  let markers = '';
+  const markers: TemplateResult[] = [];
   if (ring.ovulationFrac != null) {
     const [ox, oy] = cyclePolar(CX, CY, R, ring.ovulationFrac);
     // Bestätigt (Temperaturanstieg, Phase 3) bekommt einen zusätzlichen
     // Aussenring - derselbe Punkt, ein sichtbar anderer Zustand, keine zweite
     // Farbe (die bliebe ohne Legende unerklärt).
     if (ring.ovulationConfirmed) {
-      markers += `<circle cx="${ox.toFixed(1)}" cy="${oy.toFixed(1)}" r="8" fill="none" stroke="var(--cycle-ovulation)" stroke-width="2" />`;
+      markers.push(svg`<circle cx="${ox.toFixed(1)}" cy="${oy.toFixed(1)}" r="8" fill="none" stroke="var(--cycle-ovulation)" stroke-width="2" />`);
     }
-    markers += `<circle cx="${ox.toFixed(1)}" cy="${oy.toFixed(1)}" r="5.5" fill="var(--cycle-ovulation)" stroke="var(--color-surface)" stroke-width="2.5" />`;
+    markers.push(svg`<circle cx="${ox.toFixed(1)}" cy="${oy.toFixed(1)}" r="5.5" fill="var(--cycle-ovulation)" stroke="var(--color-surface)" stroke-width="2.5" />`);
   }
   const [tx, ty] = cyclePolar(CX, CY, R, ring.currentFrac);
-  markers += `<circle class="cycle-ring__now" cx="${tx.toFixed(1)}" cy="${ty.toFixed(1)}" r="7.5" fill="var(--module-health)" stroke="var(--color-surface)" stroke-width="3" />`;
+  markers.push(svg`<circle class="cycle-ring__now" cx="${tx.toFixed(1)}" cy="${ty.toFixed(1)}" r="7.5" fill="var(--module-health)" stroke="var(--color-surface)" stroke-width="3" />`);
 
   // "Day N"-Sprechblase (Flo-Vorbild): sitzt am „jetzt"-Marker, aber ausserhalb
   // des Rings, statt die Tageszahl in der ohnehin engen Ringmitte unterzubringen.
@@ -301,26 +303,26 @@ export function cycleRingMarkup(prediction: CyclePrediction) {
   // Winkel (cyclePolar mit grösserem Radius) - keine zweite, unabhängige Position.
   const [lx, ly] = cyclePolar(CX, CY, R + SW / 2 + 3, ring.currentFrac);
   const [bx, by] = cyclePolar(CX, CY, R + SW / 2 + 19, ring.currentFrac);
-  markers += `<line class="cycle-ring__connector" x1="${lx.toFixed(1)}" y1="${ly.toFixed(1)}" x2="${bx.toFixed(1)}" y2="${by.toFixed(1)}" stroke="var(--color-border)" stroke-width="1.5" />`;
+  markers.push(svg`<line class="cycle-ring__connector" x1="${lx.toFixed(1)}" y1="${ly.toFixed(1)}" x2="${bx.toFixed(1)}" y2="${by.toFixed(1)}" stroke="var(--color-border)" stroke-width="1.5" />`);
   const badgeLeftPct = (bx / 220 * 100).toFixed(2);
   const badgeTopPct = (by / 220 * 100).toFixed(2);
 
   const phaseLabel = t(CYCLE_PHASE_LABEL_KEYS[prediction.phase] || CYCLE_PHASE_LABEL_KEYS[PHASE.FOLLICULAR]);
   const ringAria = `${phaseLabel} · ${t('health.cycle.ring.cycleDay', { day: prediction.cycleDay })} ${t('health.cycle.ring.of', { total: ring.total })}`;
 
-  return `
-    <div class="cycle-ring" data-phase="${esc(prediction.phase)}">
-      <svg class="cycle-ring__svg" viewBox="0 0 220 220" role="img" aria-label="${esc(ringAria)}">
+  return html`
+    <div class="cycle-ring" data-phase="${prediction.phase}">
+      <svg class="cycle-ring__svg" viewBox="0 0 220 220" role="img" aria-label="${ringAria}">
         <circle class="cycle-ring__track" cx="${CX}" cy="${CY}" r="${R}" fill="none" stroke-width="${SW}" />
         ${arcs}
         ${markers}
       </svg>
       <div class="cycle-ring__daybadge" style="left:${badgeLeftPct}%; top:${badgeTopPct}%" aria-hidden="true">
-        <span class="cycle-ring__daybadge-label">${esc(t('health.cycle.ring.dayBadge', { day: prediction.cycleDay }))}</span>
+        <span class="cycle-ring__daybadge-label">${t('health.cycle.ring.dayBadge', { day: prediction.cycleDay })}</span>
       </div>
       <div class="cycle-ring__center">
-        <span class="cycle-ring__phase">${esc(phaseLabel)}</span>
-        <span class="cycle-ring__status">${esc(`${t('health.cycle.status.nextPeriod')}: ${cycleCountdownText(prediction)}`)}</span>
+        <span class="cycle-ring__phase">${phaseLabel}</span>
+        <span class="cycle-ring__status">${`${t('health.cycle.status.nextPeriod')}: ${cycleCountdownText(prediction)}`}</span>
       </div>
     </div>`;
 }
@@ -343,8 +345,8 @@ export function cycleRingLegendMarkup(prediction: CyclePrediction) {
       { cls: 'is-ovulation', key: 'health.cycle.legend.ovulation' },
     );
   }
-  return `<div class="cycle-legend cycle-ring__legend">${items.map((i) => `
-    <span class="cycle-legend__item"><span class="cycle-legend__swatch ${i.cls}"></span>${esc(t(i.key))}</span>`).join('')}</div>`;
+  return html`<div class="cycle-legend cycle-ring__legend">${items.map((i) => html`
+    <span class="cycle-legend__item"><span class="cycle-legend__swatch ${i.cls}"></span>${t(i.key)}</span>`)}</div>`;
 }
 
 export function cycleCountdownText(prediction: CyclePrediction) {
@@ -359,17 +361,17 @@ export function cycleCountdownText(prediction: CyclePrediction) {
 // --------------------------------------------------------
 
 function cycleStatCardMarkup({ icon, labelKey, value, sub }: { icon: string; labelKey: string; value: string; sub?: string }) {
-  return `
+  return html`
     <div class="metric-card cycle-stat">
-      <span class="metric-card__label cycle-stat__head"><i data-lucide="${esc(icon)}" aria-hidden="true"></i>${esc(t(labelKey))}</span>
-      <span class="metric-card__value cycle-stat__value">${esc(value)}</span>
-      ${sub ? `<span class="metric-card__note cycle-stat__sub">${esc(sub)}</span>` : ''}
+      <span class="metric-card__label cycle-stat__head"><i data-lucide="${icon}" aria-hidden="true"></i>${t(labelKey)}</span>
+      <span class="metric-card__value cycle-stat__value">${value}</span>
+      ${sub ? html`<span class="metric-card__note cycle-stat__sub">${sub}</span>` : nothing}
     </div>`;
 }
 
 export function cycleStatsMarkup(prediction: CyclePrediction) {
   const stats = prediction.stats;
-  const tiles = [];
+  const tiles: TemplateResult[] = [];
 
   // Nächste Periode: nur das Datum — der Countdown steht bereits im Ring-Zentrum,
   // die Karte würde ihn sonst dublieren (Critique).
@@ -412,10 +414,10 @@ export function cycleStatsMarkup(prediction: CyclePrediction) {
     // Ohne die fruchtbares-Fenster-Kachel bliebe die Kachel-Luecke
     // unerklaert (saehe wie ein Fehler statt einer bewussten Abschaltung aus) -
     // ein ruhiger Hinweis statt stillschweigendem Verschwinden.
-    tiles.push(`
+    tiles.push(html`
       <div class="metric-card cycle-stat cycle-stat--note">
         <i data-lucide="info" aria-hidden="true"></i>
-        <span>${esc(t('health.cycle.status.fertilitySuppressedNote'))}</span>
+        <span>${t('health.cycle.status.fertilitySuppressedNote')}</span>
       </div>`);
   }
 
@@ -442,28 +444,28 @@ export function cycleStatsMarkup(prediction: CyclePrediction) {
   const hasRealCycleBasis = stats.source === 'history' || stats.source === 'settings';
   const typical = isTypicalCycleLength(stats.avgCycle);
   const typicalBadge = hasRealCycleBasis
-    ? `<span class="cycle-stat__badge ${typical ? 'cycle-stat__badge--typical' : 'cycle-stat__badge--atypical'}">${esc(t(typical ? 'health.cycle.trends.typical' : 'health.cycle.trends.atypical'))}</span>`
-    : '';
+    ? html`<span class="cycle-stat__badge ${typical ? 'cycle-stat__badge--typical' : 'cycle-stat__badge--atypical'}">${t(typical ? 'health.cycle.trends.typical' : 'health.cycle.trends.atypical')}</span>`
+    : nothing;
   const sourceText = cycleStatsSourceText(stats);
-  tiles.push(`
+  tiles.push(html`
     <div class="metric-card cycle-stat cycle-stat--dual">
       <div class="cycle-stat__pair-row">
         <div class="cycle-stat__pair-item">
-          <span class="metric-card__label cycle-stat__head"><i data-lucide="repeat" aria-hidden="true"></i>${esc(t('health.cycle.status.avgCycle'))}</span>
-          <span class="metric-card__value cycle-stat__value">${esc(t('health.cycle.unit.days', { value: fmtNum(stats.avgCycle), count: stats.avgCycle }))}${typicalBadge}</span>
+          <span class="metric-card__label cycle-stat__head"><i data-lucide="repeat" aria-hidden="true"></i>${t('health.cycle.status.avgCycle')}</span>
+          <span class="metric-card__value cycle-stat__value">${t('health.cycle.unit.days', { value: fmtNum(stats.avgCycle), count: stats.avgCycle })}${typicalBadge}</span>
         </div>
         <div class="cycle-stat__pair-item">
-          <span class="metric-card__label cycle-stat__head"><i data-lucide="droplet" aria-hidden="true"></i>${esc(t('health.cycle.status.avgPeriod'))}</span>
-          <span class="metric-card__value cycle-stat__value">${esc(t('health.cycle.unit.days', { value: fmtNum(stats.avgPeriod), count: stats.avgPeriod }))}</span>
+          <span class="metric-card__label cycle-stat__head"><i data-lucide="droplet" aria-hidden="true"></i>${t('health.cycle.status.avgPeriod')}</span>
+          <span class="metric-card__value cycle-stat__value">${t('health.cycle.unit.days', { value: fmtNum(stats.avgPeriod), count: stats.avgPeriod })}</span>
         </div>
       </div>
-      ${sourceText ? `<span class="metric-card__note cycle-stat__sub">${esc(sourceText)}</span>` : ''}
+      ${sourceText ? html`<span class="metric-card__note cycle-stat__sub">${sourceText}</span>` : nothing}
     </div>`);
 
   // DIE KACHELN SIND KENNZAHLKARTEN (R23, D12): .metric-card aus panel.css -
   // Wertstufe, Label und Notiz wie in jeder anderen Kachel, die Stufe aus der
   // Breite der Reihe (health.css `.cycle-stats` ist ihr Container) statt 14px fett.
-  return `<div class="cycle-stats">${tiles.join('')}</div>`;
+  return html`<div class="cycle-stats">${tiles}</div>`;
 }
 
 // Erklärt, worauf Ø Zyklus/Periode gerade beruhen — sonst nicht von der UI

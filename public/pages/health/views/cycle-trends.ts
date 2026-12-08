@@ -3,18 +3,18 @@
  * Part of the health page; the entry and the order of the parts: health/index.ts.
  */
 
+import { html, nothing, svg } from 'lit-html';
 import { t } from '/i18n.js';
 import { dateText } from '/utils/date-format.js';
-import { esc } from '/utils/html.js';
+import { foreign, foreignSvg } from '/utils/lit-draw.ts';
 import { CHART, chartScales, chartGridMarkup, chartXLabelsMarkup, chartX, chartY, niceDomain } from '/utils/chart.js';
 import { todayKey } from '/shared/date.js';
-import { advancedSection } from '/components/modal.js';
 import { SYMPTOM_TYPES, symptomType, moodType, PHASE, cycleStats, MIN_HISTORY_GAPS, symptomIntensityLabelKey, cycleLengthTrend, symptomFrequencyByPhase, feelingFrequencyByPhase, bbtSeries, symptomIntensityTrend, symptomCyclePattern, TYPICAL_CYCLE_RANGE, isTypicalCycleLength, sortPeriodsAsc, periodFlowLoad, heavyBleedingSignal, painSummary, daysBetween } from '/shared/health-cycle.js';
 import { fmtNum } from '../format.ts';
-import { CYCLE_TREND_CHART, chartRatioAttr, type ChartGeo } from '../charts.ts';
+import { CYCLE_TREND_CHART, chartRatioStyle, type ChartGeo } from '../charts.ts';
 import { cycle, cycleSettings } from './cycle-model.ts';
 import type { CycleSettingsValues } from './cycle-model.ts';
-import { chartTableMarkup, symptomIntensityDotsHTML } from '../ui-parts.ts';
+import { advancedSectionTemplate, chartTableMarkup, symptomIntensityDotsHTML } from '../ui-parts.ts';
 import type { CycleDayLogRow, CyclePeriodRow } from '../types.ts';
 
 /** Ein Punkt der einfachen Liniendiagramme: Datum und Wert. */
@@ -105,8 +105,8 @@ function dateScaledXLabelsMarkup(points: Array<{ date: string }>, xFor: (index: 
     : [...new Set([0, Math.floor((n - 1) / 3), Math.floor((2 * (n - 1)) / 3), n - 1])];
   return picks.map((i) => {
     const anchor = i === 0 ? 'start' : i === n - 1 ? 'end' : 'middle';
-    return `<text x="${xFor(i).toFixed(1)}" y="${y}" class="chart__axis" text-anchor="${anchor}">${esc(dateText(points[i].date))}</text>`;
-  }).join('');
+    return svg`<text x="${xFor(i).toFixed(1)}" y="${y}" class="chart__axis" text-anchor="${anchor}">${dateText(points[i].date)}</text>`;
+  });
 }
 
 /**
@@ -132,7 +132,7 @@ function dateScaledXLabelsMarkup(points: Array<{ date: string }>, xFor: (index: 
  * schiebt).
  */
 function simpleLineChartMarkup({ points, titleText, formatPointTooltip, formatTableValue, tableHeader, formatTick, dateScaled = false, yDomain = null, geo = CYCLE_TREND_CHART }: LineChartOptions) {
-  if (points.length < 2) return '';
+  if (points.length < 2) return nothing;
   const { W, H } = geo;
   const { bottom, left, right } = chartScales(geo);
 
@@ -178,26 +178,26 @@ function simpleLineChartMarkup({ points, titleText, formatPointTooltip, formatTa
     .filter((seg) => seg.length >= 2)
     .map((seg) => {
       const spine = seg.map((i) => `${x(i).toFixed(1)},${y(points[i].value).toFixed(1)}`).join(' ');
-      return `<polyline fill="none" stroke="var(--module-health)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" points="${spine}" />`;
-    }).join('');
+      return svg`<polyline fill="none" stroke="var(--module-health)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" points="${spine}" />`;
+    });
 
-  const area = dateScaled ? '' : (() => {
+  const area = dateScaled ? nothing : (() => {
     const spine = points.map((p, i) => `${x(i).toFixed(1)},${y(p.value).toFixed(1)}`).join(' ');
-    return `<polygon class="health-chart__area" points="${x(0).toFixed(1)},${bottom.toFixed(1)} ${spine} ${x(points.length - 1).toFixed(1)},${bottom.toFixed(1)}" />`;
+    return svg`<polygon class="health-chart__area" points="${x(0).toFixed(1)},${bottom.toFixed(1)} ${spine} ${x(points.length - 1).toFixed(1)},${bottom.toFixed(1)}" />`;
   })();
 
   const dots = points.map((p, i) =>
-    `<circle cx="${x(i).toFixed(1)}" cy="${y(p.value).toFixed(1)}" r="3.5" fill="var(--module-health)"><title>${esc(formatPointTooltip(p))}</title></circle>`).join('');
+    svg`<circle cx="${x(i).toFixed(1)}" cy="${y(p.value).toFixed(1)}" r="3.5" fill="var(--module-health)"><title>${formatPointTooltip(p)}</title></circle>`);
 
-  const grid = chartGridMarkup(min, max, (val, wholeTicks) => (formatTick ? formatTick(val, wholeTicks) : String(wholeTicks ? Math.round(val) : fmtNum(val))), geo, steps);
-  const xLabels = dateScaled ? dateScaledXLabelsMarkup(points, x, geo) : chartXLabelsMarkup(points.map((p) => dateText(p.date)), geo);
-  const table = chartTableMarkup(titleText, [t('health.cycle.trends.date'), tableHeader],
-    points.map((p) => [dateText(p.date), formatTableValue(p.value)]));
+  const grid = foreignSvg(chartGridMarkup(min, max, (val, wholeTicks) => (formatTick ? formatTick(val, wholeTicks) : String(wholeTicks ? Math.round(val) : fmtNum(val))), geo, steps));
+  const xLabels = dateScaled ? dateScaledXLabelsMarkup(points, x, geo) : foreignSvg(chartXLabelsMarkup(points.map((p) => dateText(p.date)), geo));
+  const table = foreign(chartTableMarkup(titleText, [t('health.cycle.trends.date'), tableHeader],
+    points.map((p) => [dateText(p.date), formatTableValue(p.value)])));
 
-  return `
+  return html`
     <div class="health-chart-section">
-      <div class="health-chart-section__head"><div class="health-chart-section__title">${esc(titleText)}</div></div>
-      <svg class="chart health-chart" viewBox="0 0 ${W} ${H}" role="img"${chartRatioAttr(geo)} aria-label="${esc(titleText)}">
+      <div class="health-chart-section__head"><div class="health-chart-section__title">${titleText}</div></div>
+      <svg class="chart health-chart" viewBox="0 0 ${W} ${H}" role="img" style=${chartRatioStyle(geo)} aria-label="${titleText}">
         ${grid}
         <g class="health-chart__lines">
           ${area}
@@ -234,7 +234,7 @@ function cycleLengthTrendChartMarkup(trend: Array<{ date: string; days: number }
   // wie das Laborwert-Normband (analyteTrendChartMarkup), keine neue Farbe.
   const yHigh = y(TYPICAL_CYCLE_RANGE.max);
   const yLow = y(TYPICAL_CYCLE_RANGE.min);
-  const band = `
+  const band = svg`
     <rect class="health-chart__band" x="${left}" y="${yHigh.toFixed(1)}" width="${(right - left).toFixed(1)}" height="${(yLow - yHigh).toFixed(1)}" />
     <line class="health-chart__band-line" x1="${left}" y1="${yHigh.toFixed(1)}" x2="${right}" y2="${yHigh.toFixed(1)}" />
     <line class="health-chart__band-line" x1="${left}" y1="${yLow.toFixed(1)}" x2="${right}" y2="${yLow.toFixed(1)}" />`;
@@ -260,10 +260,10 @@ function cycleLengthTrendChartMarkup(trend: Array<{ date: string; days: number }
     const typical = isTypicalCycleLength(e.days);
     const color = typical ? 'var(--module-health)' : 'var(--color-warning)';
     const label = `${dateText(e.date)}: ${t('health.cycle.unit.days', { value: fmtNum(e.days), count: e.days })} (${typicalLabel(typical)})`;
-    return `<rect class="chart__bar" x="${(cx - barW / 2).toFixed(1)}" y="${by.toFixed(1)}" width="${barW.toFixed(1)}" height="${(bottom - by).toFixed(1)}" rx="2" fill="${color}"><title>${esc(label)}</title></rect>`;
-  }).join('');
+    return svg`<rect class="chart__bar" x="${(cx - barW / 2).toFixed(1)}" y="${by.toFixed(1)}" width="${barW.toFixed(1)}" height="${(bottom - by).toFixed(1)}" rx="2" fill="${color}"><title>${label}</title></rect>`;
+  });
 
-  const grid = chartGridMarkup(min, max, (val, whole) => (whole ? String(Math.round(val)) : fmtNum(val)), geo, steps);
+  const grid = foreignSvg(chartGridMarkup(min, max, (val, whole) => (whole ? String(Math.round(val)) : fmtNum(val)), geo, steps));
   // Eine eigene Beschriftung statt chartXLabelsMarkup() (dessen "erstes/
   // mittleres/letztes"-Auswahl fuer eine LINIE gedacht ist, deren Punkte
   // zwischen den drei Marken nur den Verlauf, keine eigene Kategorie tragen):
@@ -281,28 +281,28 @@ function cycleLengthTrendChartMarkup(trend: Array<{ date: string; days: number }
   // Rand-Anker (start/end), sonst liefe der ausgeduennte erste/letzte Wert
   // ueber den Rand hinaus.
   const xLabels = trend.map((e, i) => {
-    if (i !== 0 && i !== n - 1 && i % labelStride !== 0) return '';
+    if (i !== 0 && i !== n - 1 && i % labelStride !== 0) return nothing;
     const anchor = i === 0 ? (dense ? 'start' : 'middle') : i === n - 1 ? (dense ? 'end' : 'middle') : 'middle';
-    return `<text x="${xFor(i).toFixed(1)}" y="${H - 7}" class="chart__axis" text-anchor="${anchor}">${esc(dateText(e.date))}</text>`;
-  }).join('');
+    return svg`<text x="${xFor(i).toFixed(1)}" y="${H - 7}" class="chart__axis" text-anchor="${anchor}">${dateText(e.date)}</text>`;
+  });
   const titleText = t('health.cycle.trends.cycleLength');
-  const table = chartTableMarkup(titleText, [t('health.cycle.trends.date'), titleText],
-    trend.map((e) => [dateText(e.date), `${t('health.cycle.unit.days', { value: fmtNum(e.days), count: e.days })} (${typicalLabel(isTypicalCycleLength(e.days))})`]));
+  const table = foreign(chartTableMarkup(titleText, [t('health.cycle.trends.date'), titleText],
+    trend.map((e) => [dateText(e.date), `${t('health.cycle.unit.days', { value: fmtNum(e.days), count: e.days })} (${typicalLabel(isTypicalCycleLength(e.days))})`])));
   // Ohne Legende war die Bar-Farbe die einzige Auskunft "typisch/untypisch" -
   // sichtbar nur im Hover-Tooltip, auf einem Touch-Geraet also gar nicht.
   // Dieselbe .cycle-legend-Komponente wie Kalender und Symptom-Haeufigkeit,
   // keine neue Legenden-Optik erfunden.
-  const legend = `
+  const legend = html`
     <div class="cycle-legend">
-      <span class="cycle-legend__item"><span class="cycle-legend__swatch" style="background:var(--module-health)"></span>${esc(typicalLabel(true))}</span>
-      <span class="cycle-legend__item"><span class="cycle-legend__swatch" style="background:var(--color-warning)"></span>${esc(typicalLabel(false))}</span>
+      <span class="cycle-legend__item"><span class="cycle-legend__swatch" style="background:var(--module-health)"></span>${typicalLabel(true)}</span>
+      <span class="cycle-legend__item"><span class="cycle-legend__swatch" style="background:var(--color-warning)"></span>${typicalLabel(false)}</span>
     </div>`;
 
-  return `
+  return html`
     <div class="health-chart-section">
-      <div class="health-chart-section__head"><div class="health-chart-section__title">${esc(titleText)}</div></div>
-      <p class="health-chart-section__caption">${esc(t('health.cycle.trends.typicalRangeLabel', { min: TYPICAL_CYCLE_RANGE.min, max: TYPICAL_CYCLE_RANGE.max }))}</p>
-      <svg class="chart health-chart" viewBox="0 0 ${W} ${H}" role="img"${chartRatioAttr(geo)} aria-label="${esc(titleText)}">
+      <div class="health-chart-section__head"><div class="health-chart-section__title">${titleText}</div></div>
+      <p class="health-chart-section__caption">${t('health.cycle.trends.typicalRangeLabel', { min: TYPICAL_CYCLE_RANGE.min, max: TYPICAL_CYCLE_RANGE.max })}</p>
+      <svg class="chart health-chart" viewBox="0 0 ${W} ${H}" role="img" style=${chartRatioStyle(geo)} aria-label="${titleText}">
         ${grid}
         ${band}
         ${bars}
@@ -394,72 +394,72 @@ function symptomCyclePatternSentence(pattern: ReturnType<typeof symptomCyclePatt
  * ausserdem traegt title="" denselben Zyklustag als Text.
  */
 function symptomCyclePatternMarkup(pattern: ReturnType<typeof symptomCyclePattern>, symptomLabel: string) {
-  if (pattern.totalCount < 2) return '';
+  if (pattern.totalCount < 2) return nothing;
   const sentence = symptomCyclePatternSentence(pattern, symptomLabel);
 
   const rows = pattern.cycles.map((c) => {
     const cells = c.phaseByDay.map((phase, i) => {
       const day = i + 1;
       const hit = c.occurredOnDays.includes(day);
-      return `<span class="cycle-pattern-grid__cell${hit ? ' cycle-pattern-grid__cell--hit' : ''}" style="background:${SYMPTOM_PHASE_COLOR[phase]}" title="${esc(t('health.cycle.ring.cycleDay', { day }))}"></span>`;
-    }).join('');
-    return `
+      return html`<span class="cycle-pattern-grid__cell${hit ? ' cycle-pattern-grid__cell--hit' : ''}" style="background:${SYMPTOM_PHASE_COLOR[phase]}" title="${t('health.cycle.ring.cycleDay', { day })}"></span>`;
+    });
+    return html`
       <div class="cycle-pattern-grid__row">
-        <span class="cycle-pattern-grid__label">${esc(dateText(c.cycleStart))}</span>
+        <span class="cycle-pattern-grid__label">${dateText(c.cycleStart)}</span>
         <div class="cycle-pattern-grid__days">${cells}</div>
       </div>`;
-  }).join('');
+  });
 
-  return `
+  return html`
     <div class="cycle-pattern">
-      <p class="cycle-pattern__sentence">${esc(sentence)}</p>
+      <p class="cycle-pattern__sentence">${sentence}</p>
       <div class="cycle-pattern-grid">${rows}</div>
     </div>`;
 }
 
 function symptomFrequencyChartMarkup(freq: PhaseFrequencyRow[], dayLogs: CycleDayLogRow[], periods: CyclePeriodRow[], settings: CycleSettingsValues) {
   const top = freq.slice(0, 8);
-  const legend = Object.keys(SYMPTOM_PHASE_COLOR).map((key) => `
-    <span class="cycle-legend__item"><span class="cycle-legend__swatch" style="background:${SYMPTOM_PHASE_COLOR[key]}"></span>${esc(t(SYMPTOM_PHASE_LABEL_KEYS[key]))}</span>`).join('');
+  const legend = Object.keys(SYMPTOM_PHASE_COLOR).map((key) => html`
+    <span class="cycle-legend__item"><span class="cycle-legend__swatch" style="background:${SYMPTOM_PHASE_COLOR[key]}"></span>${t(SYMPTOM_PHASE_LABEL_KEYS[key])}</span>`);
 
   const rows = top.map((row) => {
     const label = symptomType(row.key)?.labelKey ? t(symptomType(row.key)!.labelKey) : row.key;
     const segs = Object.keys(SYMPTOM_PHASE_COLOR)
       .map((key) => ({ key, count: row[key as PhaseKey] || 0 }))
       .filter((s) => s.count > 0)
-      .map((s) => `<span class="cycle-symptom-row__seg" style="--seg-share:${s.count};background:${SYMPTOM_PHASE_COLOR[s.key]}" title="${esc(`${t(SYMPTOM_PHASE_LABEL_KEYS[s.key])}: ${fmtNum(s.count)}`)}"></span>`)
-      .join('');
+      .map((s) => html`<span class="cycle-symptom-row__seg" style="--seg-share:${s.count};background:${SYMPTOM_PHASE_COLOR[s.key]}" title="${`${t(SYMPTOM_PHASE_LABEL_KEYS[s.key])}: ${fmtNum(s.count)}`}"></span>`)
+      ;
     // Schweregrad-Punkte (Phase 4b): dieselbe Punkt-Komponente wie im Tages-Log-
     // Editor, gerundet auf die naechste Stufe - "nicht gradiert" zeigt bewusst
     // keine Punkte statt einer erfundenen Nullstufe.
-    const dots = row.avgIntensity != null ? symptomIntensityDotsHTML(Math.round(row.avgIntensity)) : '';
+    const dots = row.avgIntensity != null ? foreign(symptomIntensityDotsHTML(Math.round(row.avgIntensity))) : nothing;
     // EIN Aufklapper statt zwei getrennter ("Schweregrad-Verlauf" +
     // "Zyklustag-Muster") - acht Symptomzeilen mit je zwei Disclosures waren
     // eine Wand. Reihenfolge innen: Muster-Satz, Muster-Raster, dann
     // Schweregrad-Chart (symptomCyclePatternMarkup() liefert Satz+Raster
     // bereits als EIN Block, siehe dort).
     const trend = symptomIntensityTrend(dayLogs, row.key);
-    const trendChart = trend.length >= 2 ? symptomIntensityTrendChartMarkup(trend, label) : '';
+    const trendChart = trend.length >= 2 ? symptomIntensityTrendChartMarkup(trend, label) : nothing;
     const pattern = symptomCyclePattern(dayLogs, periods, settings, row.key);
     const patternMarkup = symptomCyclePatternMarkup(pattern, label);
-    const detailsInner = [patternMarkup, trendChart].filter(Boolean).join('');
-    const details = detailsInner
-      ? advancedSection(detailsInner, { label: t('health.cycle.trends.details') })
-      : '';
-    return `
+    const detailsInner = [patternMarkup, trendChart].filter((part) => part !== nothing);
+    const details = detailsInner.length
+      ? advancedSectionTemplate(detailsInner, { label: t('health.cycle.trends.details') })
+      : nothing;
+    return html`
       <div class="cycle-symptom-row">
         <div class="cycle-symptom-row__head">
-          <span class="cycle-symptom-row__name">${esc(label)}${dots}</span>
-          <strong>${esc(fmtNum(row.total))}</strong>
+          <span class="cycle-symptom-row__name">${label}${dots}</span>
+          <strong>${fmtNum(row.total)}</strong>
         </div>
         <div class="cycle-symptom-row__track">${segs}</div>
         ${details}
       </div>`;
-  }).join('');
+  });
 
-  return `
+  return html`
     <div class="health-chart-section">
-      <div class="health-chart-section__head"><div class="health-chart-section__title">${esc(t('health.cycle.trends.symptomFrequency'))}</div></div>
+      <div class="health-chart-section__head"><div class="health-chart-section__title">${t('health.cycle.trends.symptomFrequency')}</div></div>
       <div class="cycle-legend">${legend}</div>
       <div class="cycle-symptom-list">${rows}</div>
     </div>`;
@@ -476,31 +476,31 @@ function symptomFrequencyChartMarkup(freq: PhaseFrequencyRow[], dayLogs: CycleDa
  */
 function feelingFrequencyChartMarkup(freq: PhaseFrequencyRow[]) {
   const top = freq.slice(0, 6);
-  const legend = Object.keys(SYMPTOM_PHASE_COLOR).map((key) => `
-    <span class="cycle-legend__item"><span class="cycle-legend__swatch" style="background:${SYMPTOM_PHASE_COLOR[key]}"></span>${esc(t(SYMPTOM_PHASE_LABEL_KEYS[key]))}</span>`).join('');
+  const legend = Object.keys(SYMPTOM_PHASE_COLOR).map((key) => html`
+    <span class="cycle-legend__item"><span class="cycle-legend__swatch" style="background:${SYMPTOM_PHASE_COLOR[key]}"></span>${t(SYMPTOM_PHASE_LABEL_KEYS[key])}</span>`);
 
   const rows = top.map((row) => {
     const preset = moodType(row.key);
     const label = preset ? t(preset.labelKey) : row.key;
-    const icon = preset ? `<i data-lucide="${esc(preset.icon)}" class="icon-sm cycle-symptom-row__icon" aria-hidden="true"></i>` : '';
+    const icon = preset ? html`<i data-lucide="${preset.icon}" class="icon-sm cycle-symptom-row__icon" aria-hidden="true"></i>` : nothing;
     const segs = Object.keys(SYMPTOM_PHASE_COLOR)
       .map((key) => ({ key, count: row[key as PhaseKey] || 0 }))
       .filter((s) => s.count > 0)
-      .map((s) => `<span class="cycle-symptom-row__seg" style="--seg-share:${s.count};background:${SYMPTOM_PHASE_COLOR[s.key]}" title="${esc(`${t(SYMPTOM_PHASE_LABEL_KEYS[s.key])}: ${fmtNum(s.count)}`)}"></span>`)
-      .join('');
-    return `
+      .map((s) => html`<span class="cycle-symptom-row__seg" style="--seg-share:${s.count};background:${SYMPTOM_PHASE_COLOR[s.key]}" title="${`${t(SYMPTOM_PHASE_LABEL_KEYS[s.key])}: ${fmtNum(s.count)}`}"></span>`)
+      ;
+    return html`
       <div class="cycle-symptom-row">
         <div class="cycle-symptom-row__head">
-          <span class="cycle-symptom-row__name">${icon}${esc(label)}</span>
-          <strong>${esc(fmtNum(row.total))}</strong>
+          <span class="cycle-symptom-row__name">${icon}${label}</span>
+          <strong>${fmtNum(row.total)}</strong>
         </div>
         <div class="cycle-symptom-row__track">${segs}</div>
       </div>`;
-  }).join('');
+  });
 
-  return `
+  return html`
     <div class="health-chart-section">
-      <div class="health-chart-section__head"><div class="health-chart-section__title">${esc(t('health.cycle.trends.feelingFrequency'))}</div></div>
+      <div class="health-chart-section__head"><div class="health-chart-section__title">${t('health.cycle.trends.feelingFrequency')}</div></div>
       <div class="cycle-legend">${legend}</div>
       <div class="cycle-symptom-list">${rows}</div>
     </div>`;
@@ -537,31 +537,31 @@ function flowLoadTrendChartMarkup(trend: FlowLoadPoint[]) {
     // das darf im Hover/der Tabelle nicht verschwinden.
     const daysText = t('health.cycle.unit.days', { value: fmtNum(e.loggedDays), count: e.loggedDays });
     const label = `${dateText(e.date)}: ${t('health.cycle.trends.flowLoadValue', { load: fmtNum(e.load, { maximumFractionDigits: 0 }), days: daysText })}`;
-    return `<rect class="chart__bar" x="${(cx - barW / 2).toFixed(1)}" y="${by.toFixed(1)}" width="${barW.toFixed(1)}" height="${(bottom - by).toFixed(1)}" rx="2" fill="var(--module-health)"><title>${esc(label)}</title></rect>`;
-  }).join('');
+    return svg`<rect class="chart__bar" x="${(cx - barW / 2).toFixed(1)}" y="${by.toFixed(1)}" width="${barW.toFixed(1)}" height="${(bottom - by).toFixed(1)}" rx="2" fill="var(--module-health)"><title>${label}</title></rect>`;
+  });
 
-  const grid = chartGridMarkup(min, max, (val, whole) => (whole ? String(Math.round(val)) : fmtNum(val)), geo, steps);
+  const grid = foreignSvg(chartGridMarkup(min, max, (val, whole) => (whole ? String(Math.round(val)) : fmtNum(val)), geo, steps));
   const MAX_BAR_LABELS = 8;
   const dense = n > MAX_BAR_LABELS;
   const labelStride = dense ? Math.ceil(n / MAX_BAR_LABELS) : 1;
   const xLabels = trend.map((e, i) => {
-    if (i !== 0 && i !== n - 1 && i % labelStride !== 0) return '';
+    if (i !== 0 && i !== n - 1 && i % labelStride !== 0) return nothing;
     const anchor = i === 0 ? (dense ? 'start' : 'middle') : i === n - 1 ? (dense ? 'end' : 'middle') : 'middle';
-    return `<text x="${xFor(i).toFixed(1)}" y="${H - 7}" class="chart__axis" text-anchor="${anchor}">${esc(dateText(e.date))}</text>`;
-  }).join('');
+    return svg`<text x="${xFor(i).toFixed(1)}" y="${H - 7}" class="chart__axis" text-anchor="${anchor}">${dateText(e.date)}</text>`;
+  });
 
   const titleText = t('health.cycle.trends.flowLoad');
-  const table = chartTableMarkup(titleText, [t('health.cycle.trends.date'), t('health.cycle.trends.flowLoadColumn')],
+  const table = foreign(chartTableMarkup(titleText, [t('health.cycle.trends.date'), t('health.cycle.trends.flowLoadColumn')],
     trend.map((e) => {
       const daysText = t('health.cycle.unit.days', { value: fmtNum(e.loggedDays), count: e.loggedDays });
       return [dateText(e.date), t('health.cycle.trends.flowLoadValue', { load: fmtNum(e.load, { maximumFractionDigits: 0 }), days: daysText })];
-    }));
+    })));
 
-  return `
+  return html`
     <div class="health-chart-section">
-      <div class="health-chart-section__head"><div class="health-chart-section__title">${esc(titleText)}</div></div>
-      <p class="health-chart-section__caption">${esc(t('health.cycle.trends.flowLoadCaption'))}</p>
-      <svg class="chart health-chart" viewBox="0 0 ${W} ${H}" role="img"${chartRatioAttr(geo)} aria-label="${esc(titleText)}">
+      <div class="health-chart-section__head"><div class="health-chart-section__title">${titleText}</div></div>
+      <p class="health-chart-section__caption">${t('health.cycle.trends.flowLoadCaption')}</p>
+      <svg class="chart health-chart" viewBox="0 0 ${W} ${H}" role="img" style=${chartRatioStyle(geo)} aria-label="${titleText}">
         ${grid}
         ${bars}
         ${xLabels}
@@ -579,9 +579,9 @@ function flowLoadTrendChartMarkup(trend: FlowLoadPoint[]) {
  * zweiter hier nötig, nur der zusätzliche eine Satz.
  */
 function heavyBleedingHintMarkup(signal: false | 'heavy' | 'long') {
-  if (!signal) return '';
+  if (!signal) return nothing;
   const key = signal === 'heavy' ? 'health.cycle.trends.heavyBleedingHintHeavy' : 'health.cycle.trends.heavyBleedingHintLong';
-  return `<p class="health-disclaimer">${esc(t(key))}</p>`;
+  return html`<p class="health-disclaimer">${t(key)}</p>`;
 }
 
 /**
@@ -592,24 +592,24 @@ function heavyBleedingHintMarkup(signal: false | 'heavy' | 'long') {
  * keine gradierte Auswahl) - dann steht ein "-" statt einer erfundenen Zahl.
  */
 function painSummaryTileMarkup(summary: ReturnType<typeof painSummary>) {
-  if (!summary) return '';
+  if (!summary) return nothing;
   const avgDaysText = summary.avgPainDaysPerCycle != null ? fmtNum(summary.avgPainDaysPerCycle) : '-';
   const intensityText = summary.avgIntensity != null ? fmtNum(summary.avgIntensity, { minimumFractionDigits: 1, maximumFractionDigits: 1 }) : '-';
-  return `
+  return html`
     <div class="health-chart-section cycle-pain-tile">
-      <div class="health-chart-section__head"><div class="health-chart-section__title">${esc(t('health.cycle.trends.painTitle'))}</div></div>
+      <div class="health-chart-section__head"><div class="health-chart-section__title">${t('health.cycle.trends.painTitle')}</div></div>
       <div class="cycle-pain-tile__stats">
         <div class="cycle-pain-tile__stat">
-          <span class="cycle-pain-tile__value">${esc(fmtNum(summary.currentCyclePainDays, { maximumFractionDigits: 0 }))}</span>
-          <span class="cycle-pain-tile__label">${esc(t('health.cycle.trends.painCurrentCycleLabel'))}</span>
+          <span class="cycle-pain-tile__value">${fmtNum(summary.currentCyclePainDays, { maximumFractionDigits: 0 })}</span>
+          <span class="cycle-pain-tile__label">${t('health.cycle.trends.painCurrentCycleLabel')}</span>
         </div>
         <div class="cycle-pain-tile__stat">
-          <span class="cycle-pain-tile__value">${esc(avgDaysText)}</span>
-          <span class="cycle-pain-tile__label">${esc(t('health.cycle.trends.painAvgPerCycleLabel'))}</span>
+          <span class="cycle-pain-tile__value">${avgDaysText}</span>
+          <span class="cycle-pain-tile__label">${t('health.cycle.trends.painAvgPerCycleLabel')}</span>
         </div>
         <div class="cycle-pain-tile__stat">
-          <span class="cycle-pain-tile__value">${esc(intensityText)}</span>
-          <span class="cycle-pain-tile__label">${esc(t('health.cycle.trends.painAvgIntensityLabel'))}</span>
+          <span class="cycle-pain-tile__value">${intensityText}</span>
+          <span class="cycle-pain-tile__label">${t('health.cycle.trends.painAvgIntensityLabel')}</span>
         </div>
       </div>
     </div>`;
@@ -641,22 +641,22 @@ export function symptomLikelihoodMarkup() {
     const p = symptomCyclePattern(cycle.logs, cycle.periods, settings, s.value);
     return p.totalCount >= MIN_HISTORY_GAPS && p.occurredCount > 0;
   });
-  if (!candidates.length) return '';
+  if (!candidates.length) return nothing;
 
   const selected = candidates.some((s) => s.value === cycle.likelihoodSymptom) ? cycle.likelihoodSymptom : null;
-  const chips = candidates.map((s) => `
-    <button type="button" class="health-choice" data-likelihood-symptom="${esc(s.value)}" aria-pressed="${s.value === selected}">${esc(t(s.labelKey))}</button>`).join('');
+  const chips = candidates.map((s) => html`
+    <button type="button" class="health-choice" data-likelihood-symptom="${s.value}" aria-pressed="${s.value === selected}">${t(s.labelKey)}</button>`);
 
   const selectedType = selected ? symptomType(selected) : null;
   const sentence = selectedType
     ? symptomCyclePatternSentence(symptomCyclePattern(cycle.logs, cycle.periods, settings, selected!), t(selectedType.labelKey))
     : '';
 
-  return `
+  return html`
     <div class="cycle-likelihood">
-      <p class="cycle-likelihood__caption">${esc(t('health.cycle.calendar.likelihoodCaption'))}</p>
-      <div class="cycle-likelihood__picker" role="group" aria-label="${esc(t('health.cycle.calendar.likelihoodTitle'))}">${chips}</div>
-      ${sentence ? `<p class="cycle-pattern__sentence cycle-likelihood__sentence">${esc(sentence)}</p>` : ''}
+      <p class="cycle-likelihood__caption">${t('health.cycle.calendar.likelihoodCaption')}</p>
+      <div class="cycle-likelihood__picker" role="group" aria-label="${t('health.cycle.calendar.likelihoodTitle')}">${chips}</div>
+      ${sentence ? html`<p class="cycle-pattern__sentence cycle-likelihood__sentence">${sentence}</p>` : nothing}
     </div>`;
 }
 
@@ -685,21 +685,21 @@ export function cycleTrendsMarkup() {
 
   const sections = [
     painSummaryTileMarkup(pain),
-    lengthTrend.length >= 2 ? cycleLengthTrendChartMarkup(lengthTrend) : '',
-    flowLoadTrend.length >= 2 ? flowLoadTrendChartMarkup(flowLoadTrend) : '',
+    lengthTrend.length >= 2 ? cycleLengthTrendChartMarkup(lengthTrend) : nothing,
+    flowLoadTrend.length >= 2 ? flowLoadTrendChartMarkup(flowLoadTrend) : nothing,
     heavyBleedingHintMarkup(heavySignal),
-    symptomFreq.length ? symptomFrequencyChartMarkup(symptomFreq, cycle.logs, cycle.periods, settings) : '',
-    feelingFreq.length ? feelingFrequencyChartMarkup(feelingFreq) : '',
-    bbt.length >= 2 ? bbtTrendChartMarkup(bbt) : '',
-  ].filter(Boolean);
+    symptomFreq.length ? symptomFrequencyChartMarkup(symptomFreq, cycle.logs, cycle.periods, settings) : nothing,
+    feelingFreq.length ? feelingFrequencyChartMarkup(feelingFreq) : nothing,
+    bbt.length >= 2 ? bbtTrendChartMarkup(bbt) : nothing,
+  ].filter((section) => section !== nothing);
 
   // Kein leerer Abschnitt: ohne genug Historie für auch nur EINEN Trend
   // gibt es hier nichts zu zeigen - der Haupt-Leerzustand deckt das schon.
-  if (!sections.length) return '';
+  if (!sections.length) return nothing;
 
-  return `
+  return html`
     <section class="cycle-trends">
-      <h3 class="cycle-section__title u-section-title">${esc(t('health.cycle.trends.title'))}</h3>
-      ${sections.join('')}
+      <h3 class="cycle-section__title u-section-title">${t('health.cycle.trends.title')}</h3>
+      ${sections}
     </section>`;
 }

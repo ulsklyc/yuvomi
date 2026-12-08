@@ -278,7 +278,7 @@ export function deltaMarkup(delta: number | null | undefined, metric: VitalMetri
  * haelt das Diagramm CHART.H in Pixeln: die Breite bleibt 600 Einheiten (an
  * ihr haengt der Schriftmassstab `--chart-scale`, panel.css), die Hoehe in
  * Einheiten schrumpft im selben Verhaeltnis - es wird breiter, nicht hoeher.
- * `chartRatioAttr` traegt das neue Verhaeltnis ans SVG. Schmaler als die
+ * `chartRatioStyle` traegt das neue Verhaeltnis ans SVG. Schmaler als die
  * Grundbreite skaliert es wie bisher.
  */
 function vitalDetailGeometry(host: HTMLElement | null) {

@@ -3,9 +3,10 @@
  * Part of the health page; the entry and the order of the parts: health/index.ts.
  */
 
+import { html, nothing } from 'lit-html';
 import { t } from '/i18n.js';
 import { dateText, dateRangeText } from '/utils/date-format.js';
-import { esc } from '/utils/html.js';
+import { foreign } from '/utils/lit-draw.ts';
 import { todayKey } from '/shared/date.js';
 import { flowLevel, cycleStats, periodFlowSummary } from '/shared/health-cycle.js';
 import { fmtNum } from '../format.ts';
@@ -24,22 +25,22 @@ export function cycleHistoryMarkup(canEdit: boolean) {
   for (let i = 0; i < asc.length - 1; i += 1) nextStartById.set(asc[i].id, asc[i + 1].start_date);
   const rows = [...asc].reverse();
 
-  if (!rows.length) return '';
+  if (!rows.length) return nothing;
   // DAS NACHTRAGEN STEHT AM VERLAUF (R22, D12): eine vergangene Periode
   // gehoert in die Liste der vergangenen, nicht in den Kopf der Seite.
   const addBtn = canEdit
-    ? `<button type="button" class="btn btn--ghost btn--sm" data-action="cycle-add-period"><i data-lucide="plus" aria-hidden="true"></i>${esc(t('health.cycle.add'))}</button>`
-    : '';
+    ? html`<button type="button" class="btn btn--ghost btn--sm" data-action="cycle-add-period"><i data-lucide="plus" aria-hidden="true"></i>${t('health.cycle.add')}</button>`
+    : nothing;
 
   // B-2: dieselbe avgPeriod wie der Kalender/die Vorhersage - eine offene
   // (laufende) Periode nutzt sie für periodFlowSummary()s Spannenberechnung
   // (siehe dessen Dokblock/periodDateRange() in health-cycle.js).
   const { avgPeriod } = cycleStats(cycle.periods, cycleSettings(), todayKey());
 
-  return `
+  return html`
     <section class="cycle-history">
       <div class="cycle-history__head">
-        <h3 class="cycle-section__title u-section-title">${esc(t('health.cycle.history.title'))}</h3>
+        <h3 class="cycle-section__title u-section-title">${t('health.cycle.history.title')}</h3>
         ${addBtn}
       </div>
       <ul class="cycle-history__list">${rows.map((p) => {
@@ -62,18 +63,18 @@ export function cycleHistoryMarkup(canEdit: boolean) {
         }
         // DIE ZEILE OEFFNET (R23 S11b, wie Trainings-Log seit S9): der
         // Koerper ist der Knopf, sein Name ist der Inhalt (Zeitraum, Dauer).
-        const body = `
-              <span class="cycle-history__range">${esc(rangeLabel)}</span>
-              <span class="cycle-history__meta">${meta.map((m) => `<span class="cycle-history__chip">${esc(m)}</span>`).join('')}</span>`;
+        const body = html`
+              <span class="cycle-history__range">${rangeLabel}</span>
+              <span class="cycle-history__meta">${meta.map((m) => html`<span class="cycle-history__chip">${m}</span>`)}</span>`;
         const main = canEdit
-          ? `<button type="button" class="list-row__main list-row__main--interactive cycle-history__body" data-cycle-edit="${esc(p.id)}">${body}</button>`
-          : `<span class="list-row__main cycle-history__body">${body}</span>`;
-        return `
+          ? html`<button type="button" class="list-row__main list-row__main--interactive cycle-history__body" data-cycle-edit="${p.id}">${body}</button>`
+          : html`<span class="list-row__main cycle-history__body">${body}</span>`;
+        return html`
           <li class="list-row cycle-history__row">
             <span class="cycle-history__dot" aria-hidden="true"></span>
             ${main}
           </li>`;
-      }).join('')}</ul>
+      })}</ul>
     </section>`;
 }
 
@@ -99,25 +100,25 @@ export function cycleHistoryMarkup(canEdit: boolean) {
  * ist seit R23 (distill) weg: "Anpassen" erklaert seine Kacheln selbst.
  */
 function cycleDiscoveryMarkup() {
-  return `
+  return html`
     <div class="cycle-hint cycle-discovery-hint">
-      <a class="cycle-discovery-hint__link" href="/settings/modules/health?section=feed-cycle" data-cycle-feed-link>${esc(t('health.cycle.feedLink'))}</a>
+      <a class="cycle-discovery-hint__link" href="/settings/modules/health?section=feed-cycle" data-cycle-feed-link>${t('health.cycle.feedLink')}</a>
     </div>`;
 }
 
 export function cycleFooterMarkup(canEdit: boolean, prediction: CyclePrediction | null = null) {
   const q = cycle.personId ? `?user_id=${encodeURIComponent(cycle.personId)}` : '';
   const fertilityNote = prediction?.trackFertility && prediction.hasData && !prediction.isPregnant
-    ? `<p class="health-disclaimer">${esc(t(prediction.ovulationConfirmed ? 'health.cycle.fertilityDisclaimerConfirmed' : 'health.cycle.fertilityDisclaimer'))}</p>`
-    : '';
-  return `
+    ? html`<p class="health-disclaimer">${t(prediction.ovulationConfirmed ? 'health.cycle.fertilityDisclaimerConfirmed' : 'health.cycle.fertilityDisclaimer')}</p>`
+    : null;
+  return html`
     <div class="cycle-footer">
       <a class="btn btn--ghost btn--sm" href="/api/v1/health/export/cycle${q}" download>
-        <i data-lucide="download" aria-hidden="true"></i>${esc(t('health.cycle.export.csv'))}
+        <i data-lucide="download" aria-hidden="true"></i>${t('health.cycle.export.csv')}
       </a>
-      ${canEdit ? `<button class="btn btn--ghost btn--sm" data-action="cycle-import"><i data-lucide="upload" aria-hidden="true"></i>${esc(t('health.cycle.import.button'))}</button>` : ''}
-      ${canEdit ? `<button class="btn btn--ghost btn--sm" data-action="cycle-settings"><i data-lucide="settings-2" aria-hidden="true"></i>${esc(t('health.cycle.settings.open'))}</button>` : ''}
+      ${canEdit ? html`<button class="btn btn--ghost btn--sm" data-action="cycle-import"><i data-lucide="upload" aria-hidden="true"></i>${t('health.cycle.import.button')}</button>` : nothing}
+      ${canEdit ? html`<button class="btn btn--ghost btn--sm" data-action="cycle-settings"><i data-lucide="settings-2" aria-hidden="true"></i>${t('health.cycle.settings.open')}</button>` : nothing}
     </div>
-    ${canEdit ? cycleDiscoveryMarkup() : ''}
-    ${fertilityNote || disclaimerMarkup()}`;
+    ${canEdit ? cycleDiscoveryMarkup() : nothing}
+    ${fertilityNote ?? foreign(disclaimerMarkup())}`;
 }

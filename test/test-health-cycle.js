@@ -9,6 +9,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { readFileSync, readdirSync } from 'node:fs';
+import { markupOf } from './lit-markup.js';
 
 const {
   FLOW_LEVELS, FLOW_VALUES, flowLevel,
@@ -1856,14 +1857,14 @@ const FRUCHTBAR = Object.freeze({
 test('G2: neben dem Ring sagt die Blase nichts, was der Ring schon sagt', () => {
   imZyklus(() => {
     // Ohne Ring (Schwangerschaft, Aufrufer ohne Ring): Zeile 1 und das Fenster wie bisher.
-    const allein = healthPage.cycleBubbleMarkup(/** @type {import('../public/pages/health/views/cycle-model.ts').CyclePrediction} */ (/** @type {unknown} */ (FRUCHTBAR)), null, true);
+    const allein = markupOf(healthPage.cycleBubbleMarkup(/** @type {import('../public/pages/health/views/cycle-model.ts').CyclePrediction} */ (/** @type {unknown} */ (FRUCHTBAR)), null, true));
     assert.match(allein, /cycle-bubble__line1/);
     assert.match(allein, /health\.cycle\.bubble\.fertile\b/);
     // Mit Ring: Zyklustag/Phase stehen im Ring, das Fenster in der Kachel - keine Blase.
-    assert.equal(healthPage.cycleBubbleMarkup(/** @type {import('../public/pages/health/views/cycle-model.ts').CyclePrediction} */ (/** @type {unknown} */ (FRUCHTBAR)), null, true, { withRing: true }), '');
+    assert.equal(markupOf(healthPage.cycleBubbleMarkup(/** @type {import('../public/pages/health/views/cycle-model.ts').CyclePrediction} */ (/** @type {unknown} */ (FRUCHTBAR)), null, true, { withRing: true })), '');
     // Hat sie etwas Eigenes zu sagen, sagt sie NUR das.
     const faellig = { ...FRUCHTBAR, phase: 'luteal', daysUntilNext: 0 };
-    const mitRing = healthPage.cycleBubbleMarkup(/** @type {import('../public/pages/health/views/cycle-model.ts').CyclePrediction} */ (/** @type {unknown} */ (faellig)), null, true, { withRing: true });
+    const mitRing = markupOf(healthPage.cycleBubbleMarkup(/** @type {import('../public/pages/health/views/cycle-model.ts').CyclePrediction} */ (/** @type {unknown} */ (faellig)), null, true, { withRing: true }));
     assert.match(mitRing, /health\.cycle\.bubble\.periodToday/);
     assert.match(mitRing, /data-action="cycle-bubble-start-period"/);
     assert.doesNotMatch(mitRing, /cycle-bubble__line1/);
@@ -1873,15 +1874,15 @@ test('G2: neben dem Ring sagt die Blase nichts, was der Ring schon sagt', () => 
 test('G2: der Fuss traegt genau EINEN Hinweis - den zur Fruchtbarkeit, wenn sie gezeigt wird', () => {
   imZyklus(() => {
     const count = (/** @type {string} */ html) => (html.match(/class="health-disclaimer/g) || []).length;
-    const mitFenster = healthPage.cycleFooterMarkup(true, /** @type {import('../public/pages/health/views/cycle-model.ts').CyclePrediction} */ (/** @type {unknown} */ (FRUCHTBAR)));
+    const mitFenster = markupOf(healthPage.cycleFooterMarkup(true, /** @type {import('../public/pages/health/views/cycle-model.ts').CyclePrediction} */ (/** @type {unknown} */ (FRUCHTBAR))));
     assert.equal(count(mitFenster), 1);
     assert.match(mitFenster, /health\.cycle\.fertilityDisclaimer/);
     assert.doesNotMatch(mitFenster, />health\.disclaimer</);
-    const bestaetigt = healthPage.cycleFooterMarkup(true, /** @type {import('../public/pages/health/views/cycle-model.ts').CyclePrediction} */ (/** @type {unknown} */ ({ ...FRUCHTBAR, ovulationConfirmed: true })));
+    const bestaetigt = markupOf(healthPage.cycleFooterMarkup(true, /** @type {import('../public/pages/health/views/cycle-model.ts').CyclePrediction} */ (/** @type {unknown} */ ({ ...FRUCHTBAR, ovulationConfirmed: true }))));
     assert.match(bestaetigt, /health\.cycle\.fertilityDisclaimerConfirmed/);
     // Ohne Fruchtbarkeit (Verhuetung, Schwangerschaft, keine Daten): der allgemeine.
     for (const ohne of [{ ...FRUCHTBAR, trackFertility: false }, { ...FRUCHTBAR, isPregnant: true }, null]) {
-      const fuss = healthPage.cycleFooterMarkup(true, /** @type {import('../public/pages/health/views/cycle-model.ts').CyclePrediction} */ (/** @type {unknown} */ (ohne)));
+      const fuss = markupOf(healthPage.cycleFooterMarkup(true, /** @type {import('../public/pages/health/views/cycle-model.ts').CyclePrediction} */ (/** @type {unknown} */ (ohne))));
       assert.equal(count(fuss), 1);
       assert.match(fuss, />health\.disclaimer</);
     }
@@ -1901,7 +1902,9 @@ test('G2: der Fuss traegt genau EINEN Hinweis - den zur Fruchtbarkeit, wenn sie 
 /** Jede Tageszelle des gerenderten Kalenders: Klassen, Label, Marker. */
 /** @param {string} html */
 function zyklusZellen(html) {
-  return [...html.matchAll(/<(button|div) class="(cycle-cal__day[^"]*)"([^>]*)>([\s\S]*?)<\/\1>/g)].map(([, tag, klassen, attrs, innen]) => ({
+  // Die Reihenfolge der Attribute ist frei (lit-html setzt gebundene nach den
+  // festen, der Golden Master sortiert sie): die Klasse irgendwo im Start-Tag.
+  return [...html.matchAll(/<(button|div)\b([^>]*?\bclass="(cycle-cal__day[^"]*)"[^>]*)>([\s\S]*?)<\/\1>/g)].map(([, tag, attrs, klassen, innen]) => ({
     tag,
     klassen: klassen.split(/\s+/),
     label: /aria-label="([^"]*)"/.exec(attrs)?.[1] ?? null,
@@ -1938,7 +1941,7 @@ test('R17: jede Zelle des Zyklus-Kalenders nennt im Label, was sie zeigt - als K
   });
   try {
     for (const [name, canEdit] of /** @type {Array<[string, boolean]>} */ ([['Knopf (Schreibrecht)', true], ['Bild (eigene Ansicht, nur lesen)', false]])) {
-      const zellen = zyklusZellen(healthPage.cycleCalendarMarkup(true, null, canEdit));
+      const zellen = zyklusZellen(markupOf(healthPage.cycleCalendarMarkup(true, null, canEdit)));
       assert.ok(zellen.length >= 28, `${name}: Zellen gefunden (${zellen.length})`);
       for (const z of zellen) {
         assert.equal(z.tag, canEdit ? 'button' : 'div', name);
@@ -1967,7 +1970,7 @@ test('R17: jede Zelle des Zyklus-Kalenders nennt im Label, was sie zeigt - als K
     }
     // Die fremde Ansicht bleibt stumm: dort ist der Kalender Umriss, und ein
     // Label truege Zustaende hinaus, die der beobachtenden Person nicht zustehen.
-    const fremd = zyklusZellen(healthPage.cycleCalendarMarkup(false, null, false));
+    const fremd = zyklusZellen(markupOf(healthPage.cycleCalendarMarkup(false, null, false)));
     assert.ok(fremd.length >= 28);
     for (const z of fremd) {
       assert.equal(z.label, null, 'fremde Ansicht: kein Label');
@@ -2269,7 +2272,7 @@ test('health.css: keine farbige Seitenkante als Zeichen an einem Traeger', async
     }
   }
   // Die Blase steht neben dem Ring nur mit eigener Aussage; ohne Ring immer.
-  const blase = imZyklus(() => healthPage.cycleBubbleMarkup(/** @type {any} */ (FRUCHTBAR), null, true));
+  const blase = imZyklus(() => markupOf(healthPage.cycleBubbleMarkup(/** @type {any} */ (FRUCHTBAR), null, true)));
   assert.match(blase, /cycle-bubble/, 'Reichweite: die Blase ist gezeichnet');
   for (const env of [PHONE, DESKTOP]) pruefe(parseHtml(blase), env, `Blase @${env.viewport}`);
   assert.ok(haarlinien > 0, 'der Scanner sieht keine einzige einseitige Kante mehr - der Trenner zwischen .cycle-stat__pair-item fehlt, der Test waere blind');
@@ -2279,7 +2282,8 @@ test('health.css: keine farbige Seitenkante als Zeichen an einem Traeger', async
 // Kalender und Trends nebeneinander, wo es passt (Re-Critique 2026-09-27, C7)
 // --------------------------------------------------------
 test('Zyklus: Kalender und Trends stehen als Paar, das seine eigene Breite fragt', async () => {
-  assert.equal(healthPage.cyclePairMarkup('<section class="cycle-cal"></section>', ''), '<section class="cycle-cal"></section>',
+  // `nothing` von lit-html (Symbol.for): so meldet cycleTrendsMarkup() zu wenige Zyklen.
+  assert.equal(markupOf(healthPage.cyclePairMarkup('<section class="cycle-cal"></section>', Symbol.for('lit-nothing'))), '<section class="cycle-cal"></section>',
     'ohne Trends kein Paar - eine leere Spalte waere Platz ohne Aussage');
   const geo = healthPage.CYCLE_TREND_CHART;
   for (const [fall, settings] of [['normal', {}], ['schwanger', SCHWANGER()]]) {
@@ -2477,4 +2481,32 @@ test('R21 D7: /health/cycle?open=settings oeffnet die Zyklus-Einstellungen', asy
     assert.equal(einstellungen(opened), 0, 'ohne Schreibrecht kein Dialog');
     assert.equal(stage.window.history.state?.path, '/health/cycle', 'der Parameter geht trotzdem');
   });
+});
+
+// --------------------------------------------------------
+// Der Aufklapper der Trends als Template (Phase 4, Schritt 2c)
+// --------------------------------------------------------
+// cycle-trends.ts zeichnet seine Details mit advancedSectionTemplate()
+// (ui-parts.ts), dem Zwilling von advancedSection() aus components/modal.js.
+// Der Golden Master sieht die Trends-Details nicht (kein Zustand mit genug
+// Zyklen); diese Probe haelt die beiden Schreibweisen gleich - jede Variante
+// gegen das echte Original, nicht gegen den Stub des Testladers.
+test('2c: advancedSectionTemplate zeichnet dasselbe wie advancedSection (components/modal.js)', async () => {
+  const { advancedSection } = await import('../public/components/modal.js');
+  const { advancedSectionTemplate } = await import('../public/pages/health/ui-parts.ts');
+  const { parseHtml } = await import('./fake-dom.js');
+  // Leerraum am Rand eines Textes zeigt der Browser nicht (Block-Elemente); er faellt hier weg.
+  const norm = (/** @type {string} */ markup) => parseHtml(`<div>${markup}</div>`).children[0].innerHTML.replace(/>\s+/g, '>').replace(/\s+</g, '<');
+  const faelle = /** @type {Array<[string, { label?: string, open?: boolean, hint?: string }]>} */ ([
+    ['ohne Optionen', {}],
+    ['mit Label', { label: 'Details & <mehr>' }],
+    ['offen', { label: 'Details', open: true }],
+    ['mit Hinweis', { label: 'Details', hint: 'Muster "und" Verlauf' }],
+    ['offen mit Hinweis', { open: true, hint: 'Hinweis' }],
+  ]);
+  for (const [fall, optionen] of faelle) {
+    const original = norm(advancedSection('Inhalt', optionen));
+    assert.match(original, /form-advanced/, `${fall}: das Original ist gezeichnet`);
+    assert.equal(norm(markupOf(advancedSectionTemplate('Inhalt', optionen))), original, fall);
+  }
 });
