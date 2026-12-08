@@ -19,7 +19,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
-import { nodesMarkup } from './lit-markup.js';
+import { markupOf, nodesMarkup } from './lit-markup.js';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 /** @typedef {import('./fake-dom.js').FakeElement} FakeEl */
@@ -691,7 +691,7 @@ function kalender(t, heute, { own = true, pms = null, ...zustand }) {
   setPermissions({ admin: false, modules: { health: 'write' }, widgets: {}, capabilities: {} });
   health.setViewStateForTest('cycle', { meId: 1, personId: own ? 1 : 2, likelihoodSymptom: null, settings: {}, periods: [], logs: [], ...zustand });
   try {
-    return parseHtml(`<div>${health.cycleCalendarMarkup(own, pms, own)}</div>`).children[0];
+    return parseHtml(`<div>${markupOf(health.cycleCalendarMarkup(own, pms, own))}</div>`).children[0];
   } finally {
     health.setViewStateForTest('cycle', { periods: [], logs: [], settings: {}, anchor: vorAnker });
     clearPermissions();
@@ -863,8 +863,8 @@ test('Blase: die Schwangerschaft zeigt das Baby-Zeichen in derselben Huelle wie 
       const blase = /** @type {FakeEl} */ (parseHtml(`<div>${html}</div>`).children[0].querySelector('.cycle-bubble'));
       return { klasse: blase.getAttribute('class'), kinder: blase.children.map((c) => c.getAttribute('class')), zeichen: /** @type {FakeEl} */ (blase.querySelector('.cycle-bubble__icon [data-lucide]')).getAttribute('data-lucide') };
     };
-    const schwanger = huelle(health.cycleBubbleMarkup(/** @type {any} */ ({ isPregnant: true, pregnancy: {} }), null, true));
-    const gewoehnlich = huelle(health.cycleBubbleMarkup(/** @type {any} */ ({ isPregnant: false, hasData: true, phase: 'follicular', cycleDay: 3, daysUntilNext: 0 }), null, true));
+    const schwanger = huelle(markupOf(health.cycleBubbleMarkup(/** @type {any} */ ({ isPregnant: true, pregnancy: {} }), null, true)));
+    const gewoehnlich = huelle(markupOf(health.cycleBubbleMarkup(/** @type {any} */ ({ isPregnant: false, hasData: true, phase: 'follicular', cycleDay: 3, daysUntilNext: 0 }), null, true)));
     assert.equal(schwanger.zeichen, 'baby');
     assert.equal(gewoehnlich.zeichen, 'sparkles');
     assert.equal(schwanger.klasse, gewoehnlich.klasse);
@@ -884,7 +884,7 @@ test('A-5: die Quelle der Mittelwerte spricht in der Ansicht einer anderen Perso
   try {
     const quelle = (/** @type {number} */ personId) => {
       health.setViewStateForTest('cycle', { meId: 1, personId, periods: [], logs: [], settings: {} });
-      return parseHtml(`<div>${cycleStatsMarkup(vorhersage)}</div>`).children[0].textContent;
+      return parseHtml(`<div>${markupOf(cycleStatsMarkup(vorhersage))}</div>`).children[0].textContent;
     };
     assert.match(quelle(1), /health\.cycle\.stats\.source\.history\{/);
     assert.match(quelle(2), /health\.cycle\.stats\.source\.historyOther\{/);

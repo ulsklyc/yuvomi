@@ -3,6 +3,7 @@
  * Part of the health page; the entry and the order of the parts: health/index.ts.
  */
 
+import { html } from 'lit-html';
 import { t } from '/i18n.js';
 import { esc } from '/utils/html.js';
 import { wireWhoSees } from '/utils/health-person-switcher.js';
@@ -158,4 +159,27 @@ export function symptomIntensityDotsHTML(level: number) {
   const dots = [1, 2, 3].map((n) => `<span class="health-choice__dot${n <= level ? ' health-choice__dot--filled' : ''}"></span>`).join('');
   const labelKey = symptomIntensityLabelKey(level);
   return `<span class="health-choice__dots" role="img" aria-label="${esc(labelKey ? t(labelKey) : '')}">${dots}</span>`;
+}
+
+/**
+ * Das Aufklappelement "Weitere Angaben" als lit-html-Template: dasselbe Markup
+ * wie `advancedSection()` (components/modal.js), dessen Inhalt ein String sein
+ * muss. modal.js bleibt ohne lit-html (es liegt im Kern-Bundle); die Gleichheit
+ * der beiden haelt test:health-cycle fest.
+ */
+export function advancedSectionTemplate(inner: unknown, { label, open = false, hint = '' }: { label?: string; open?: boolean; hint?: string } = {}) {
+  const text = label ?? t('modal.moreDetails');
+  const labelPart = hint
+    ? html`<span class="form-advanced__label"><span>${text}</span><span class="form-advanced__hint">${hint}</span></span>`
+    : html`<span>${text}</span>`;
+  return html`
+    <details class="form-advanced" ?open=${open}>
+      <summary class="form-advanced__summary">
+        ${labelPart}
+        <i data-lucide="chevron-down" class="form-advanced__chevron" aria-hidden="true"></i>
+      </summary>
+      <div class="form-advanced__body">
+        ${inner}
+      </div>
+    </details>`;
 }

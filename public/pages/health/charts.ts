@@ -5,6 +5,7 @@
 
 import { formatMonthYear } from '/i18n.js';
 import { dateText } from '/utils/date-format.js';
+import { nothing } from 'lit-html';
 import { CHART, chartGridMarkup, chartXLabelsMarkup } from '/utils/chart.js';
 import { splitDuration } from '/utils/health-vitals.js';
 import { fmtNum, type VitalMetric } from './format.ts';
@@ -78,8 +79,9 @@ export const VITAL_SHEET_CHART = Object.freeze({ ...CHART, H: 440 });
 // gibt den gestapelten Diagrammen (mobil ~124px statt ~95px) mehr Hoehe.
 export const CYCLE_TREND_CHART = Object.freeze({ ...CHART, H: 260 });
 /** `.chart` haelt das 3:1 der geteilten Geometrie (panel.css); eine andere
- *  Flaeche nennt ihr eigenes Verhaeltnis am SVG. */
-export const chartRatioAttr = ({ W, H }: ChartGeo) => (H === CHART.H ? '' : ` style="aspect-ratio: ${W} / ${H}"`);
+ *  Flaeche nennt ihr eigenes Verhaeltnis am SVG - als Wert einer
+ *  `style`-Bindung (lit-html), `nothing` laesst das Attribut weg. */
+export const chartRatioStyle = ({ W, H }: ChartGeo) => (H === CHART.H ? nothing : `aspect-ratio: ${W} / ${H}`);
 
 export const RANGE_LABELS = {
   day: 'health.vitals.range.day',

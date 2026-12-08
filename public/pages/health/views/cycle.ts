@@ -4,8 +4,10 @@
  */
 
 import { api } from '/api.js';
+import { html, nothing } from 'lit-html';
 import { t } from '/i18n.js';
-import { esc } from '/utils/html.js';
+import { draw, foreign } from '/utils/lit-draw.ts';
+import type { Markup } from '/utils/lit-draw.ts';
 import { toLocalDateKey, parseLocalDateKey, todayKey } from '/shared/date.js';
 import { installPopoverMenus } from '/utils/popover-menu.js';
 import { personSwitcherMarkup } from '/utils/health-person-switcher.js';
@@ -48,7 +50,7 @@ export function maybeMountCycle(activeRoute: string) {
 function cycleSkeletonMarkup() {
   // Skeleton statt Spinner/Text: spiegelt die Hero-Silhouette (Ring + Statistik),
   // damit der Layout-Sprung beim Laden ausbleibt (Product-Register).
-  return `
+  return html`
     <div class="cycle-skeleton" aria-hidden="true">
       <div class="cycle-skeleton__ring skeleton"></div>
       <div class="cycle-skeleton__side">
@@ -60,9 +62,8 @@ function cycleSkeletonMarkup() {
 }
 
 async function mountCycle() {
-  cycle.root!.replaceChildren();
-  cycle.root!.insertAdjacentHTML('beforeend', `<div class="health-cycle__loading" role="status">
-    <span class="sr-only">${esc(t('common.loading'))}</span>
+  draw(cycle.root!, html`<div class="health-cycle__loading" role="status">
+    <span class="sr-only">${t('common.loading')}</span>
     ${cycleSkeletonMarkup()}
   </div>`);
 
@@ -169,22 +170,22 @@ export function renderCycleShell() {
   // statt erst vor der Anzeige.
   const pms = own ? pmsWindow(cycle.logs, cycle.periods, cycleSettings(), todayKey()) : null;
 
-  const persons = `
-    ${personSwitcherMarkup(cycle.members, cycle.personId, cycle.meId,
-      { menuId: 'health-person-menu-cycle', label: t('health.cycle.personsLabel') })}
-    ${readOnlyBannerMarkup(cycle.members, cycle.personId, own, cycle.meId)}`;
+  const persons = html`
+    ${foreign(personSwitcherMarkup(cycle.members, cycle.personId, cycle.meId,
+      { menuId: 'health-person-menu-cycle', label: t('health.cycle.personsLabel') }))}
+    ${foreign(readOnlyBannerMarkup(cycle.members, cycle.personId, own, cycle.meId))}`;
 
   // Schwangerschafts-Modus: Vorhersagen sind pausiert — statt Ring/Prognose wird
   // der Schwangerschafts-Status gezeigt. Logging, Kalender (ohne Projektion) und
   // Historie bleiben verfügbar; ohne Perioden-Historie entfällt nur die Historie.
   if (prediction.isPregnant) {
-    cycle.root.insertAdjacentHTML('beforeend', `
+    draw(cycle.root, html`
       ${persons}
-      ${own ? cycleBubbleMarkup(prediction, pms, darf) : ''}
+      ${own ? cycleBubbleMarkup(prediction, pms, darf) : nothing}
       ${cyclePregnancyMarkup(prediction, darf)}
-      ${darf ? cycleTodayActionsMarkup(true) : ''}
-      ${cyclePairMarkup(cycleCalendarMarkup(own, pms, darf), prediction.hasData ? cycleTrendsMarkup() : '')}
-      ${prediction.hasData ? cycleHistoryMarkup(darf) : ''}
+      ${darf ? cycleTodayActionsMarkup(true) : nothing}
+      ${cyclePairMarkup(cycleCalendarMarkup(own, pms, darf), prediction.hasData ? cycleTrendsMarkup() : nothing)}
+      ${prediction.hasData ? cycleHistoryMarkup(darf) : nothing}
       ${cycleFooterMarkup(darf)}
     `);
     if (window.lucide) window.lucide.createIcons({ el: cycle.root });
@@ -194,9 +195,9 @@ export function renderCycleShell() {
   }
 
   if (!prediction.hasData) {
-    cycle.root.insertAdjacentHTML('beforeend', `
+    draw(cycle.root, html`
       ${persons}
-      ${emptyStateHTML({
+      ${foreign(emptyStateHTML({
     icon: 'droplet',
     title: t('health.cycle.emptyTitle'),
     description: t('health.cycle.emptyDesc'),
@@ -205,7 +206,7 @@ export function renderCycleShell() {
     // („+ Tag"); das Nachtragen ist die andere Handlung und steht deshalb
     // sekundaer daneben - nie zwei Primaere in einer Ansicht (R23 D14).
     action: darf ? { label: t('health.cycle.add'), icon: 'plus', tone: 'secondary', attrs: { 'data-action': 'cycle-add-period' } } : undefined,
-  })}`);
+  }))}`);
     if (window.lucide) window.lucide.createIcons({ el: cycle.root });
     wireCycle();
     refreshHealthFab();
@@ -222,23 +223,23 @@ export function renderCycleShell() {
   // Breite neu.
   const todayLeads = cycleTodayLeads();
   watchCycleTodayPlace();
-  cycle.root.insertAdjacentHTML('beforeend', `
+  draw(cycle.root, html`
     ${persons}
-    ${own ? cycleBubbleMarkup(prediction, pms, darf, { withRing: true }) : ''}
+    ${own ? cycleBubbleMarkup(prediction, pms, darf, { withRing: true }) : nothing}
     <div class="cycle-hero">
       ${cycleRingMarkup(prediction)}
       ${/* DIE LEGENDE STEHT AM RING, DEN SIE ERKLAERT (R21 S7, Critique a5):
             schmal kamen Heute-Karte und vier Kennzahlen dazwischen, und die
             Legende stand 486px unter dem Ring (390px). Dort steht sie jetzt
-            direkt darunter - im Markup, damit die Tab-Folge dem Bild folgt. */ ''}
-      ${todayLeads ? cycleRingLegendMarkup(prediction) : ''}
-      ${darf && todayLeads ? cycleTodayActionsMarkup() : ''}
+            direkt darunter - im Markup, damit die Tab-Folge dem Bild folgt. */ nothing}
+      ${todayLeads ? cycleRingLegendMarkup(prediction) : nothing}
+      ${darf && todayLeads ? cycleTodayActionsMarkup() : nothing}
       <div class="cycle-hero__side">
         ${cycleStatsMarkup(prediction)}
       </div>
     </div>
-    ${todayLeads ? '' : cycleRingLegendMarkup(prediction)}
-    ${darf && !todayLeads ? cycleTodayActionsMarkup() : ''}
+    ${todayLeads ? nothing : cycleRingLegendMarkup(prediction)}
+    ${darf && !todayLeads ? cycleTodayActionsMarkup() : nothing}
     ${cyclePairMarkup(cycleCalendarMarkup(own, pms, darf), cycleTrendsMarkup())}
     ${cycleHistoryMarkup(darf)}
     ${cycleFooterMarkup(darf, prediction)}
@@ -255,11 +256,11 @@ export function renderCycleShell() {
  * Mindestmass haben (health.css, @container cycle-pair), stehen sie
  * nebeneinander; darunter bleibt es beim Stapel. Ohne Trends (zu wenige
  * Zyklen) gibt es kein Paar - eine leere Spalte waere Platz ohne Aussage. */
-export function cyclePairMarkup(calendarHtml: string, trendsHtml: string) {
-  if (!trendsHtml) return calendarHtml;
-  return `
+export function cyclePairMarkup(calendar: Markup, trends: Markup) {
+  if (trends === nothing) return calendar;
+  return html`
     <div class="cycle-pair">
-      <div class="cycle-pair__cols">${calendarHtml}${trendsHtml}</div>
+      <div class="cycle-pair__cols">${calendar}${trends}</div>
     </div>`;
 }
 
@@ -284,16 +285,16 @@ export function cycleTodayActionsMarkup(pregnant = false) {
   // Im Schwangerschafts-Modus keine „Periode starten/beenden"-Aktion anbieten —
   // nur das Tages-Protokoll bleibt (z. B. für Schmierblutungen/Symptome), und
   // das traegt seit R24 der FAB („+ Tag"). Die Karte faellt dann weg.
-  if (pregnant) return '';
+  if (pregnant) return nothing;
   // EIN PRIMAER JE ANSICHT (R24, E9): der FAB ist der Primaer des Bereichs,
   // „Periode gestartet" steht hier sekundaer wie sein Gegenstueck „beendet".
   // „Tag protokollieren" stand als dritter Knopf daneben - das ist jetzt der FAB.
   const action = open
-    ? `<button class="btn btn--secondary" data-action="cycle-end-period"><i data-lucide="check" aria-hidden="true"></i>${esc(t('health.cycle.today.endPeriod'))}</button>`
-    : `<button class="btn btn--secondary" data-action="cycle-start-period"><i data-lucide="droplet" aria-hidden="true"></i>${esc(t('health.cycle.today.startPeriod'))}</button>`;
-  return `
+    ? html`<button class="btn btn--secondary" data-action="cycle-end-period"><i data-lucide="check" aria-hidden="true"></i>${t('health.cycle.today.endPeriod')}</button>`
+    : html`<button class="btn btn--secondary" data-action="cycle-start-period"><i data-lucide="droplet" aria-hidden="true"></i>${t('health.cycle.today.startPeriod')}</button>`;
+  return html`
     <div class="cycle-today">
-      <span class="cycle-today__label">${esc(t('health.cycle.today.title'))}</span>
+      <span class="cycle-today__label">${t('health.cycle.today.title')}</span>
       <div class="cycle-today__actions">
         ${action}
       </div>

@@ -3,9 +3,9 @@
  * Part of the health page; the entry and the order of the parts: health/index.ts.
  */
 
+import { html, nothing } from 'lit-html';
 import { t, getLocale } from '/i18n.js';
 import { dateText } from '/utils/date-format.js';
-import { esc } from '/utils/html.js';
 import { parseLocalDateKey } from '/shared/date.js';
 import { FLOW_LEVELS, flowLevel, symptomType, PHASE, buildCycleCalendar, normalizeSymptomEntries, predictSymptomLikelihood } from '/shared/health-cycle.js';
 import { CYCLE_WEEKDAY_LABEL_KEYS, cycle, cycleSettings } from './cycle-model.ts';
@@ -131,7 +131,7 @@ export function cycleCalendarMarkup(own: boolean, pms: CyclePmsWindow | null, ca
   const inPmsWindow: (dateKey: string) => boolean = pms ? (dateKey) => dateKey >= pms.start && dateKey <= pms.end : () => false;
 
   const weekdays = CYCLE_WEEKDAY_LABEL_KEYS
-    .map((k) => `<span class="cycle-cal__wd">${esc(t(k))}</span>`).join('');
+    .map((k) => html`<span class="cycle-cal__wd">${t(k)}</span>`);
 
   let hasConfirmedOvulation = false;
   let pmsVisibleInMonth = false;
@@ -172,8 +172,6 @@ export function cycleCalendarMarkup(own: boolean, pms: CyclePmsWindow | null, ca
       if (c.inMonth) pmsVisibleInMonth = true;
     }
     const intimacyMark = Boolean(intimacyDates?.has(c.dateKey));
-    const flowAttr = c.flow ? ` data-flow="${esc(c.flow)}"` : '';
-    const tag = canEdit ? 'button' : 'div';
     // Drei Faelle, nicht zwei. `aria-hidden` gehoert der FREMDEN Ansicht, wo
     // der Kalender ohnehin nur Umriss ist. Die eigene Ansicht eines
     // Nur-lesen-Mitglieds (seit #1265 P2: own, aber kein Schreibrecht) behaelt
@@ -183,31 +181,44 @@ export function cycleCalendarMarkup(own: boolean, pms: CyclePmsWindow | null, ca
     // Das Label nennt Datum UND Zustand (cycleDayLabel()), in beiden Zweigen
     // dasselbe: was die Zelle zeigt, haengt nicht am Schreibrecht.
     const label = canEdit || own
-      ? esc(cycleDayLabel(c, { symptom: symptomMark, pms: pmsMark, intimacy: intimacyMark }))
+      ? cycleDayLabel(c, { symptom: symptomMark, pms: pmsMark, intimacy: intimacyMark })
       : '';
-    const attrs = canEdit
-      ? `type="button" data-cycle-day="${esc(c.dateKey)}" aria-label="${label}"`
-      : own
-        ? `role="img" aria-label="${label}"`
-        : 'aria-hidden="true"';
     const heart = intimacyMark
-      ? '<i data-lucide="heart" class="cycle-cal__intimacy-icon icon-sm" aria-hidden="true"></i>'
-      : '';
-    return `<${tag} class="${cls.join(' ')}"${flowAttr} ${attrs}>
-      <span class="cycle-cal__num">${esc(c.day)}</span>
+      ? html`<i data-lucide="heart" class="cycle-cal__intimacy-icon icon-sm" aria-hidden="true"></i>`
+      : nothing;
+    // Die Zelle ist ein Knopf (Schreibrecht), ein Bild mit Label (eigene
+    // Ansicht, nur lesen) oder verborgen (fremde Ansicht): drei Vorlagen, weil
+    // lit-html keinen gebundenen Tagnamen kennt (LIT-BINDING).
+    const flow = c.flow ? c.flow : nothing;
+    if (canEdit) {
+      return html`<button class="${cls.join(' ')}" data-flow=${flow} type="button" data-cycle-day="${c.dateKey}" aria-label="${label}">
+      <span class="cycle-cal__num">${c.day}</span>
       ${heart}
-      ${c.hasLog ? '<span class="cycle-cal__dot" aria-hidden="true"></span>' : ''}
-    </${tag}>`;
-  }).join('');
+      ${c.hasLog ? html`<span class="cycle-cal__dot" aria-hidden="true"></span>` : nothing}
+    </button>`;
+    }
+    if (own) {
+      return html`<div class="${cls.join(' ')}" data-flow=${flow} role="img" aria-label="${label}">
+      <span class="cycle-cal__num">${c.day}</span>
+      ${heart}
+      ${c.hasLog ? html`<span class="cycle-cal__dot" aria-hidden="true"></span>` : nothing}
+    </div>`;
+    }
+    return html`<div class="${cls.join(' ')}" data-flow=${flow} aria-hidden="true">
+      <span class="cycle-cal__num">${c.day}</span>
+      ${heart}
+      ${c.hasLog ? html`<span class="cycle-cal__dot" aria-hidden="true"></span>` : nothing}
+    </div>`;
+  });
 
-  return `
+  return html`
     <section class="cycle-cal">
       <div class="cycle-cal__head">
-        <h3 class="cycle-section__title u-section-title">${esc(t('health.cycle.calendar.title'))}</h3>
+        <h3 class="cycle-section__title u-section-title">${t('health.cycle.calendar.title')}</h3>
         <div class="cycle-cal__nav">
-          <button class="btn btn--icon" data-cycle-month="-1" aria-label="${esc(t('health.cycle.calendar.prevMonth'))}"><i data-lucide="chevron-left" aria-hidden="true"></i></button>
-          <span class="cycle-cal__month">${esc(cycleMonthLabel(cycle.anchor))}</span>
-          <button class="btn btn--icon" data-cycle-month="1" aria-label="${esc(t('health.cycle.calendar.nextMonth'))}"><i data-lucide="chevron-right" aria-hidden="true"></i></button>
+          <button class="btn btn--icon" data-cycle-month="-1" aria-label="${t('health.cycle.calendar.prevMonth')}"><i data-lucide="chevron-left" aria-hidden="true"></i></button>
+          <span class="cycle-cal__month">${cycleMonthLabel(cycle.anchor)}</span>
+          <button class="btn btn--icon" data-cycle-month="1" aria-label="${t('health.cycle.calendar.nextMonth')}"><i data-lucide="chevron-right" aria-hidden="true"></i></button>
         </div>
       </div>
       <!-- .cycle-cal__body ist reines CSS-Layout: ein breiter Container
@@ -260,30 +271,30 @@ function cycleLegendMarkup({ hasConfirmedOvulation = false, showPms = false, own
     );
   }
 
-  const rows = items.map((i) => `
-    <span class="cycle-legend__item"><span class="cycle-legend__swatch ${i.cls}"></span>${esc(t(i.key))}</span>`).join('');
+  const rows = items.map((i) => html`
+    <span class="cycle-legend__item"><span class="cycle-legend__swatch ${i.cls}"></span>${t(i.key)}</span>`);
 
   // Eigener Eintrag NUR in der eigenen Ansicht (siehe cycleCalendarMarkup()).
   const heartRow = own && shows('intimacy')
-    ? `<span class="cycle-legend__item"><i data-lucide="heart" class="cycle-legend__heart-icon icon-sm" aria-hidden="true"></i>${esc(t('health.cycle.intimacy.label'))}</span>`
-    : '';
+    ? html`<span class="cycle-legend__item"><i data-lucide="heart" class="cycle-legend__heart-icon icon-sm" aria-hidden="true"></i>${t('health.cycle.intimacy.label')}</span>`
+    : nothing;
 
   // Eigene Zeile statt Legenden-Item, nur wenn ein Muster im
   // gerenderten Monat tatsächlich sichtbar ist (siehe pmsVisibleInMonth).
   const pmsRow = showPms
-    ? `<span class="cycle-legend__item"><span class="cycle-legend__swatch is-pms"></span>${esc(t('health.cycle.legend.pms'))}</span>`
-    : '';
+    ? html`<span class="cycle-legend__item"><span class="cycle-legend__swatch is-pms"></span>${t('health.cycle.legend.pms')}</span>`
+    : nothing;
 
   // B-1: eine einzige kompakte Zeile für die 4-stufige Blutungsstärke-Skala,
   // statt vier weitere Legenden-Items - "Keep the legend from exploding".
   const flows = FLOW_LEVELS.filter((f) => shows(`flow:${f.value}`));
-  const flowScale = flows.length ? `
+  const flowScale = flows.length ? html`
     <div class="cycle-legend__flow-row">
-      <span class="cycle-legend__flow-label">${esc(t('health.cycle.flow.label'))}</span>
-      ${flows.map((f) => `
-        <span class="cycle-legend__flow-step"><span class="cycle-legend__flow-dot" data-flow="${esc(f.value)}"></span>${esc(t(f.labelKey))}</span>`).join('')}
-    </div>` : '';
+      <span class="cycle-legend__flow-label">${t('health.cycle.flow.label')}</span>
+      ${flows.map((f) => html`
+        <span class="cycle-legend__flow-step"><span class="cycle-legend__flow-dot" data-flow="${f.value}"></span>${t(f.labelKey)}</span>`)}
+    </div>` : nothing;
 
-  if (!rows && !heartRow && !pmsRow && !flowScale) return '';
-  return `<div class="cycle-legend">${rows}${heartRow}${pmsRow}${flowScale}</div>`;
+  if (!rows.length && heartRow === nothing && pmsRow === nothing && flowScale === nothing) return nothing;
+  return html`<div class="cycle-legend">${rows}${heartRow}${pmsRow}${flowScale}</div>`;
 }

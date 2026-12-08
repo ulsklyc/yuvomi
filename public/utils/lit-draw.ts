@@ -35,6 +35,19 @@ function parseForeign(html: string, doc: Document): ChildNode[] {
   return [...holder.childNodes];
 }
 
+const SVG_NS = 'http://www.w3.org/2000/svg';
+
+/**
+ * Parses foreign SVG markup (children of an <svg>) into nodes of `doc`: the
+ * holder is an <svg>, so `<line>`, `<text>`, `<g>` come out in the SVG
+ * namespace, as they did when the string was parsed inside its <svg>.
+ */
+function parseForeignSvg(markup: string, doc: Document): ChildNode[] {
+  const holder = doc.createElementNS(SVG_NS, 'svg');
+  holder.insertAdjacentHTML('afterbegin', markup);
+  return [...holder.childNodes];
+}
+
 /** The markup as a fresh fragment of `doc`. */
 function fragmentOf(value: Markup, doc: Document): DocumentFragment {
   // lit's own fragment: nothing else writes into it before it is inserted.
@@ -84,6 +97,30 @@ class ForeignMarkup extends Directive {
  * so two templates with the same foreign markup compare equal (`sameMarkup`).
  */
 export const foreign = directive(ForeignMarkup);
+
+class ForeignSvgMarkup extends Directive {
+  constructor(part: PartInfo) {
+    super(part);
+    if (part.type !== PartType.CHILD) throw new Error('foreignSvg() belongs in child position');
+  }
+
+  render(_markup: string): unknown {
+    return nothing;
+  }
+
+  override update(part: ChildPart, [markup]: [string]) {
+    const scope = part.options?.creationScope as Document | undefined;
+    return parseForeignSvg(markup, typeof scope?.createElement === 'function' ? scope : document);
+  }
+}
+
+/**
+ * Foreign markup for the inside of an <svg> (a chart helper outside the page
+ * that still returns its grid or axis labels as a string): parsed in an <svg>
+ * holder, so its elements are SVG elements. `foreign()` parses in a <div>,
+ * where `<line>` would be an unknown HTML element.
+ */
+export const foreignSvg = directive(ForeignSvgMarkup);
 
 class LazyImage extends Directive {
   constructor(part: PartInfo) {

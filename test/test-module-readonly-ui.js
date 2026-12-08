@@ -59,6 +59,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { eachRule } from './css-rules.js';
 import { parseHtml, select } from './fake-dom.js';
+import { markupOf } from './lit-markup.js';
 import { pageSource } from './page-files.js';
 
 // Die Seiten ziehen Web Components mit, die zur Ladezeit von HTMLElement
@@ -3880,11 +3881,11 @@ test('Zyklus-Kalender: die Zelle verliert ihren Knopf, der Herz-Marker bleibt', 
     settings: {}, likelihoodSymptom: null, __reset: { periods: [], logs: [] },
   };
   mitView('cycle', zustand, () => {
-    const schreibend = health.cycleCalendarMarkup(true, null, true);
+    const schreibend = markupOf(health.cycleCalendarMarkup(true, null, true));
     assert.match(schreibend, /data-cycle-day="2026-06-03"/);
     assert.match(schreibend, /cycle-cal__intimacy-icon/);
 
-    const lesend = health.cycleCalendarMarkup(true, null, false);
+    const lesend = markupOf(health.cycleCalendarMarkup(true, null, false));
     assert.doesNotMatch(lesend, /data-cycle-day/);
     assert.doesNotMatch(lesend, /<button class="cycle-cal__day/);
     // DIE LESENDE HAELFTE - sie ist der Grund fuer den zweiten Parameter:
@@ -3909,13 +3910,13 @@ test('Zyklus-Kalender: die eigene Zelle bleibt ansagbar, die fremde bleibt verst
     logs: [], settings: {}, likelihoodSymptom: null, __reset: { periods: [], logs: [] },
   };
   mitView('cycle', zustand, () => {
-    const eigenLesend = health.cycleCalendarMarkup(true, null, false);
+    const eigenLesend = markupOf(health.cycleCalendarMarkup(true, null, false));
     assert.doesNotMatch(eigenLesend, /aria-hidden="true"[^>]*>\s*<span class="cycle-cal__num">/,
       'die eigene Zelle darf nicht per aria-hidden verschwinden - sie ist lesbar, nur nicht bedienbar');
     assert.match(eigenLesend, /aria-label="[^"]+"[^>]*>\s*<span class="cycle-cal__num">3</,
       'ohne Datums-Label nennt die Zelle einem Screenreader gar nichts');
 
-    const fremd = health.cycleCalendarMarkup(false, null, false);
+    const fremd = markupOf(health.cycleCalendarMarkup(false, null, false));
     assert.match(fremd, /aria-hidden="true"/,
       'die fremde Ansicht versteckt ihre Zellen weiter - Bestand, und hier richtig');
   });
@@ -3923,22 +3924,22 @@ test('Zyklus-Kalender: die eigene Zelle bleibt ansagbar, die fremde bleibt verst
 
 test('Zyklus-Historie und -Fuss: Bearbeiten, Einfuhr und Einstellungen weg, der Export bleibt', () => {
   mitView('cycle', { meId: 1, personId: 1, periods: [periode()], logs: [], settings: {}, __reset: { periods: [], logs: [] } }, () => {
-    const eigen = health.cycleHistoryMarkup(true);
+    const eigen = markupOf(health.cycleHistoryMarkup(true));
     assert.match(eigen, /data-cycle-edit="55"/);
     // R23 S11b: DIE ZEILE OEFFNET - Zeitraum und Dauer sind der Knopf.
     assert.match(eigen, /<li class="list-row cycle-history__row">[\s\S]*?<button type="button" class="list-row__main list-row__main--interactive cycle-history__body" data-cycle-edit="55">/);
     assert.doesNotMatch(eigen, /row-action|data-lucide="pencil"/, 'kein Stift als einziges Ziel');
-    const historie = health.cycleHistoryMarkup(false);
+    const historie = markupOf(health.cycleHistoryMarkup(false));
     assert.doesNotMatch(historie, /data-cycle-edit/);
     assert.doesNotMatch(historie, /<button/);
     assert.match(historie, /health\.cycle\.history\.title/);
 
-    const fussSchreibend = health.cycleFooterMarkup(true);
+    const fussSchreibend = markupOf(health.cycleFooterMarkup(true));
     assert.match(fussSchreibend, /data-action="cycle-import"/);
     assert.match(fussSchreibend, /data-action="cycle-settings"/);
     assert.match(fussSchreibend, /cycle-discovery-hint/);
 
-    const fuss = health.cycleFooterMarkup(false);
+    const fuss = markupOf(health.cycleFooterMarkup(false));
     assert.doesNotMatch(fuss, /data-action="cycle-import"|data-action="cycle-settings"/);
     assert.doesNotMatch(fuss, /cycle-discovery-hint/,
       'der Hinweis erklaert das Antippen einer Zelle, die es jetzt nicht mehr gibt');
@@ -3949,11 +3950,11 @@ test('Zyklus-Historie und -Fuss: Bearbeiten, Einfuhr und Einstellungen weg, der 
 test('„Heute"-Einblendung: bei `read` bleibt der Satz, der Knopf geht', () => {
   const vorhersage = { isPregnant: false, phase: 'luteal', cycleDay: 29, daysUntilNext: 0, hasData: true };
   mitView('cycle', { meId: 1, personId: 1, periods: [periode()], logs: [], settings: {}, __reset: { periods: [], logs: [] } }, () => {
-    const schreibend = health.cycleBubbleMarkup(/** @type {import('../public/pages/health/views/cycle-model.ts').CyclePrediction} */ (/** @type {unknown} */ (vorhersage)), null, true);
+    const schreibend = markupOf(health.cycleBubbleMarkup(/** @type {import('../public/pages/health/views/cycle-model.ts').CyclePrediction} */ (/** @type {unknown} */ (vorhersage)), null, true));
     assert.match(schreibend, /data-action="cycle-bubble-start-period"/);
     assert.match(schreibend, /health\.cycle\.bubble\.periodToday/);
 
-    const lesend = health.cycleBubbleMarkup(/** @type {import('../public/pages/health/views/cycle-model.ts').CyclePrediction} */ (/** @type {unknown} */ (vorhersage)), null, false);
+    const lesend = markupOf(health.cycleBubbleMarkup(/** @type {import('../public/pages/health/views/cycle-model.ts').CyclePrediction} */ (/** @type {unknown} */ (vorhersage)), null, false));
     assert.doesNotMatch(lesend, /<button/);
     assert.doesNotMatch(lesend, /cycle-bubble-start-period/);
     assert.match(lesend, /<p class="cycle-bubble__line2">health\.cycle\.bubble\.periodToday<\/p>/,
@@ -3962,8 +3963,8 @@ test('„Heute"-Einblendung: bei `read` bleibt der Satz, der Knopf geht', () => 
   });
   // Und mit noch offener Periode derselbe Schnitt.
   mitView('cycle', { meId: 1, personId: 1, periods: [periode({ end_date: null, start_date: '2026-06-01' })], logs: [], settings: {}, __reset: { periods: [], logs: [] } }, () => {
-    assert.match(health.cycleBubbleMarkup(/** @type {import('../public/pages/health/views/cycle-model.ts').CyclePrediction} */ (/** @type {unknown} */ (vorhersage)), null, true), /data-action="cycle-bubble-end-period"/);
-    const lesend = health.cycleBubbleMarkup(/** @type {import('../public/pages/health/views/cycle-model.ts').CyclePrediction} */ (/** @type {unknown} */ (vorhersage)), null, false);
+    assert.match(markupOf(health.cycleBubbleMarkup(/** @type {import('../public/pages/health/views/cycle-model.ts').CyclePrediction} */ (/** @type {unknown} */ (vorhersage)), null, true)), /data-action="cycle-bubble-end-period"/);
+    const lesend = markupOf(health.cycleBubbleMarkup(/** @type {import('../public/pages/health/views/cycle-model.ts').CyclePrediction} */ (/** @type {unknown} */ (vorhersage)), null, false));
     assert.doesNotMatch(lesend, /<button/);
     assert.match(lesend, /health\.cycle\.bubble\.periodStillOpen/);
   });
@@ -3971,8 +3972,8 @@ test('„Heute"-Einblendung: bei `read` bleibt der Satz, der Knopf geht', () => 
 
 test('Schwangerschafts-Hero: der Einstellungsknopf haengt am Recht, die SSW nicht', () => {
   const vorhersage = { isPregnant: true, pregnancy: { hasDue: true, week: 24, day: 3, trimester: 2, daysUntilDue: 112, progress: 0.6, dueDate: '2026-10-05', overdue: false } };
-  assert.match(health.cyclePregnancyMarkup(/** @type {import('../public/pages/health/views/cycle-model.ts').CyclePrediction} */ (/** @type {unknown} */ (vorhersage)), true), /data-action="cycle-settings"/);
-  const lesend = health.cyclePregnancyMarkup(/** @type {import('../public/pages/health/views/cycle-model.ts').CyclePrediction} */ (/** @type {unknown} */ (vorhersage)), false);
+  assert.match(markupOf(health.cyclePregnancyMarkup(/** @type {import('../public/pages/health/views/cycle-model.ts').CyclePrediction} */ (/** @type {unknown} */ (vorhersage)), true)), /data-action="cycle-settings"/);
+  const lesend = markupOf(health.cyclePregnancyMarkup(/** @type {import('../public/pages/health/views/cycle-model.ts').CyclePrediction} */ (/** @type {unknown} */ (vorhersage)), false));
   assert.doesNotMatch(lesend, /data-action="cycle-settings"/);
   assert.doesNotMatch(lesend, /<button/);
   assert.match(lesend, /health\.cycle\.pregnancy\.trimester/);
@@ -4115,8 +4116,8 @@ const HAKEN_QUELLEN = {
   'data-activity-edit': () => health.activityRowMarkup(/** @type {any} */ ({ id: 21, type: 'run', performed_at: '2026-06-14', duration_min: 45 }), true),
   'data-prevention-edit': () => health.preventionRowMarkup(/** @type {any} */ ({ id: 33, given_on: '2026-03-02' }), true),
   'data-vital-edit': () => mitView('vitals', { meId: 1, personId: 1, rows: [messung()], range: 'month', __reset: { rows: [] } }, () => health.recentMeasurementsMarkup(/** @type {any} */ (gewicht()))),
-  'data-cycle-day': () => mitView('cycle', { meId: 1, personId: 1, anchor: '2026-06-15', periods: [periode()], logs: [], settings: {}, likelihoodSymptom: null, __reset: { periods: [], logs: [] } }, () => health.cycleCalendarMarkup(true, null, true)),
-  'data-cycle-edit': () => mitView('cycle', { meId: 1, personId: 1, periods: [periode()], logs: [], settings: {}, __reset: { periods: [] } }, () => health.cycleHistoryMarkup(true)),
+  'data-cycle-day': () => mitView('cycle', { meId: 1, personId: 1, anchor: '2026-06-15', periods: [periode()], logs: [], settings: {}, likelihoodSymptom: null, __reset: { periods: [], logs: [] } }, () => markupOf(health.cycleCalendarMarkup(true, null, true))),
+  'data-cycle-edit': () => mitView('cycle', { meId: 1, personId: 1, periods: [periode()], logs: [], settings: {}, __reset: { periods: [] } }, () => markupOf(health.cycleHistoryMarkup(true))),
   'data-nutrition-edit': () => health.nutritionRowMarkup(/** @type {any} */ (nahrung), true),
 };
 HAKEN_QUELLEN['data-dose-skip'] = HAKEN_QUELLEN['data-dose-take'];
