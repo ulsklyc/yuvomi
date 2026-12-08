@@ -192,7 +192,7 @@ export function overviewGridMarkup({ phone = isPhone() } = {}) {
   const vitalsCard = overviewCard('activity', phone ? 'health.overview.vitals.recentTitle' : 'health.overview.vitals.title',
     overviewVitalsMarkup(), 'vitals', { action: 'ov-go-vitals' });
   const prnHtml = prnMeds('overview').length
-    ? overviewCard('pill', 'health.meds.prn.title', foreign(prnListMarkup('overview')), 'prn') : nothing;
+    ? overviewCard('pill', 'health.meds.prn.title', prnListMarkup('overview'), 'prn') : nothing;
   const adherence = { title: t('health.overview.adherence.title'), html: overviewCard('trending-up', 'health.overview.adherence.title', overviewAdherenceMarkup()) };
   const cycleHtml = overviewCycleTileMarkup();
   const cycleTile = cycleHtml !== nothing ? { title: t('health.cycle.status.nextPeriod'), html: cycleHtml } : null;

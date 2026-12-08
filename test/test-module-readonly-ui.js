@@ -3644,12 +3644,12 @@ const dosis = (over = {}) => ({ medicationId: 8, scheduleId: 2, scheduledAt: '20
 test('Faellige Dosis mit `health: read`: kein Buchungsknopf, aber die Ansage „steht aus"', () => {
   mitView('meds', { meId: 1, personId: 1, list: [medikament()], logsByMed: {}, __reset: { list: [], logsByMed: {} } }, () => {
     withAccess({ health: 'write' }, () => {
-      const html = health.dueRowMarkup(/** @type {import('../public/pages/health/views/meds-doses.ts').DueDose} */ (/** @type {unknown} */ (dosis())), /** @type {import('../public/pages/health/types.ts').MedicationRow} */ (/** @type {unknown} */ (medikament())), null);
+      const html = markupOf(health.dueRowMarkup(/** @type {import('../public/pages/health/views/meds-doses.ts').DueDose} */ (/** @type {unknown} */ (dosis())), /** @type {import('../public/pages/health/types.ts').MedicationRow} */ (/** @type {unknown} */ (medikament())), null));
       assert.match(html, /data-dose-take/);
       assert.match(html, /data-dose-skip/);
     });
     withAccess({ health: 'read' }, () => {
-      const html = health.dueRowMarkup(/** @type {import('../public/pages/health/views/meds-doses.ts').DueDose} */ (/** @type {unknown} */ (dosis())), /** @type {import('../public/pages/health/types.ts').MedicationRow} */ (/** @type {unknown} */ (medikament())), null);
+      const html = markupOf(health.dueRowMarkup(/** @type {import('../public/pages/health/views/meds-doses.ts').DueDose} */ (/** @type {unknown} */ (dosis())), /** @type {import('../public/pages/health/types.ts').MedicationRow} */ (/** @type {unknown} */ (medikament())), null));
       assert.doesNotMatch(html, /data-dose-take|data-dose-skip/);
       assert.doesNotMatch(html, /<button/);
       // Der Ring bleibt als Zeichen (R24, E10), nicht als Knopf.
@@ -3663,7 +3663,7 @@ test('Faellige Dosis mit `health: read`: kein Buchungsknopf, aber die Ansage „
     // Riegel darf die Auskunft nicht mitnehmen.
     for (const stufe of ['read', 'write']) {
       withAccess({ health: stufe }, () => {
-        const html = health.dueRowMarkup(/** @type {import('../public/pages/health/views/meds-doses.ts').DueDose} */ (/** @type {unknown} */ (dosis())), /** @type {import('../public/pages/health/types.ts').MedicationRow} */ (/** @type {unknown} */ (medikament())), /** @type {import('../public/pages/health/types.ts').MedicationLogRow} */ (/** @type {unknown} */ ({ id: 5, status: 'taken' })));
+        const html = markupOf(health.dueRowMarkup(/** @type {import('../public/pages/health/views/meds-doses.ts').DueDose} */ (/** @type {unknown} */ (dosis())), /** @type {import('../public/pages/health/types.ts').MedicationRow} */ (/** @type {unknown} */ (medikament())), /** @type {import('../public/pages/health/types.ts').MedicationLogRow} */ (/** @type {unknown} */ ({ id: 5, status: 'taken' }))));
         // Eingenommen sagt der volle Ring vorn (R24, E10), benannt fuer die Hilfstechnik.
         assert.match(html, /class="health-dose__check check-ring check-ring--static check-ring--done" role="img" aria-label="health\.meds\.status\.taken"/);
         assert.doesNotMatch(html, /<button/);
@@ -3675,11 +3675,15 @@ test('Faellige Dosis mit `health: read`: kein Buchungsknopf, aber die Ansage „
 test('Medikamentenkarte mit `health: read`: aus dem Knopf wird ein Kasten, der Bestand bleibt', () => {
   mitView('meds', { meId: 1, personId: 1, list: [medikament()], logsByMed: {}, __reset: { list: [], logsByMed: {} } }, () => {
     withAccess({ health: 'write' }, () => {
-      const html = health.medCardMarkup(/** @type {import('../public/pages/health/types.ts').MedicationRow} */ (/** @type {unknown} */ (medikament())));
-      assert.match(html, /<button class="health-med-card[^"]*" type="button" data-med-edit="8"/);
+      const html = markupOf(health.medCardMarkup(/** @type {import('../public/pages/health/types.ts').MedicationRow} */ (/** @type {unknown} */ (medikament()))));
+      // lit setzt gebundene Attribute nach den festen: die Reihenfolge ist frei.
+      const knopf = html.match(/<button [^>]*>/)?.[0] ?? '';
+      assert.match(knopf, /\bclass="health-med-card[^"]*"/);
+      assert.match(knopf, /\btype="button"/);
+      assert.match(knopf, /\bdata-med-edit="8"/);
     });
     withAccess({ health: 'read' }, () => {
-      const html = health.medCardMarkup(/** @type {import('../public/pages/health/types.ts').MedicationRow} */ (/** @type {unknown} */ (medikament())));
+      const html = markupOf(health.medCardMarkup(/** @type {import('../public/pages/health/types.ts').MedicationRow} */ (/** @type {unknown} */ (medikament()))));
       assert.doesNotMatch(html, /data-med-edit/);
       assert.doesNotMatch(html, /<button/);
       assert.match(html, /<div class="health-med-card/);
@@ -3697,10 +3701,10 @@ test('Einnahmeprotokoll mit `health: read`: die Zeilen bleiben, die Korrektur fa
   };
   mitView('meds', zustand, () => {
     withAccess({ health: 'write' }, () => {
-      assert.match(health.medLogHistoryMarkup(), /data-medlog-edit="77"/);
+      assert.match(markupOf(health.medLogHistoryMarkup()), /data-medlog-edit="77"/);
     });
     withAccess({ health: 'read' }, () => {
-      const html = health.medLogHistoryMarkup();
+      const html = markupOf(health.medLogHistoryMarkup());
       assert.doesNotMatch(html, /data-medlog-edit/);
       assert.doesNotMatch(html, /<button/);
       assert.match(html, /health\.meds\.logTitle/);
@@ -3713,8 +3717,8 @@ test('Einnahmeprotokoll mit `health: read`: die Zeilen bleiben, die Korrektur fa
 test('Bedarfsdosis: der Knopf haengt an `own`, und `own` kommt aus canEditFor()', () => {
   const zustand = { id: 9, name: 'Novalgin', prn: 1, prn_dose_qty: 1, prn_min_interval_hours: 6, dosage_text: '500 mg' };
   mitView('meds', { meId: 1, personId: 1, list: [zustand], logsByMed: { 9: [] }, __reset: { list: [], logsByMed: {} } }, () => {
-    assert.match(health.prnRowMarkup(/** @type {import('../public/pages/health/types.ts').MedicationRow} */ (/** @type {unknown} */ (zustand)), 'meds', true), /data-prn-take/);
-    const html = health.prnRowMarkup(/** @type {import('../public/pages/health/types.ts').MedicationRow} */ (/** @type {unknown} */ (zustand)), 'meds', false);
+    assert.match(markupOf(health.prnRowMarkup(/** @type {import('../public/pages/health/types.ts').MedicationRow} */ (/** @type {unknown} */ (zustand)), 'meds', true)), /data-prn-take/);
+    const html = markupOf(health.prnRowMarkup(/** @type {import('../public/pages/health/types.ts').MedicationRow} */ (/** @type {unknown} */ (zustand)), 'meds', false));
     assert.doesNotMatch(html, /data-prn-take/);
     assert.match(html, /Novalgin/);
   });
@@ -3727,15 +3731,15 @@ test('Bedarfsdosis: der Knopf haengt an `own`, und `own` kommt aus canEditFor()'
       ? { meId: 1, personId: 1, list: [aktiv], logsByMed: { 9: [] }, __reset: { list: [], logsByMed: {} } }
       : { meId: 1, personId: 1, meds: [aktiv], logsByMed: { 9: [] }, __reset: { meds: [], logsByMed: {} } };
     mitView(scope, view, () => {
-      withAccess({ health: 'write' }, () => assert.match(prnListMarkup(scope), /data-prn-take[^>]*data-med-id="9"/, `${scope}: eigene Ansicht, Schreibrecht`));
+      withAccess({ health: 'write' }, () => assert.match(markupOf(prnListMarkup(scope)), /data-prn-take[^>]*data-med-id="9"/, `${scope}: eigene Ansicht, Schreibrecht`));
       withAccess({ health: 'read' }, () => {
-        const html = prnListMarkup(scope);
+        const html = markupOf(prnListMarkup(scope));
         assert.match(html, /Novalgin/, `${scope}: die Zeile steht`);
         assert.doesNotMatch(html, /data-prn-take/, `${scope}: kein Knopf bei health: read`);
       });
     });
     mitView(scope, { ...view, personId: 4, __reset: { ...view.__reset, personId: null } }, () => {
-      withAccess({ health: 'write' }, () => assert.doesNotMatch(prnListMarkup(scope), /data-prn-take/, `${scope}: fremde Ansicht`));
+      withAccess({ health: 'write' }, () => assert.doesNotMatch(markupOf(prnListMarkup(scope)), /data-prn-take/, `${scope}: fremde Ansicht`));
     });
   }
 });
@@ -3753,10 +3757,10 @@ const befund = (over = {}) => ({
 test('Befund-Detail mit `health: read`: kein Bearbeiten, die Tabelle steht vollstaendig', () => {
   mitView('labs', { meId: 1, personId: 1, reports: [befund()], selectedReportId: 14, trendAnalyte: null, __reset: { reports: [], selectedReportId: null } }, () => {
     withAccess({ health: 'write' }, () => {
-      assert.match(health.labDetailMarkup(), /data-action="lab-edit" data-report-id="14"/);
+      assert.match(markupOf(health.labDetailMarkup()), /data-action="lab-edit" data-report-id="14"/);
     });
     withAccess({ health: 'read' }, () => {
-      const html = health.labDetailMarkup();
+      const html = markupOf(health.labDetailMarkup());
       assert.doesNotMatch(html, /data-action="lab-edit"/);
       assert.match(html, /Ferritin/);
       assert.match(html, /Labor Nord/);
@@ -3787,13 +3791,13 @@ test('Aktivitaetszeile: Bearbeiten weg, Strecke und Dauer bleiben', () => {
 
 test('Vorsorge-Zeile: Bearbeiten weg, Datum und Charge bleiben', () => {
   const zeile = { id: 33, given_on: '2026-03-02', dose_number: 2, provider: 'Dr. Meier', batch: 'X-42', note: 'gut vertragen' };
-  const eigen = health.preventionRowMarkup(/** @type {import('../public/pages/health/types.ts').PreventionRecordRow} */ (/** @type {unknown} */ (zeile)), true);
+  const eigen = markupOf(health.preventionRowMarkup(/** @type {import('../public/pages/health/types.ts').PreventionRecordRow} */ (/** @type {unknown} */ (zeile)), true));
   assert.match(eigen, /data-prevention-edit="33"/);
   // R23 S11b: DIE ZEILE OEFFNET wie Trainings-Log und Messungen (S9) - der
   // Koerper ist der Knopf, kein Stift am Ende.
   assert.match(eigen, /<li class="list-row health-prevention-row"[^>]*>\s*<button type="button" class="list-row__main list-row__main--interactive health-prevention-row__body" data-prevention-edit="33">/);
   assert.doesNotMatch(eigen, /row-action|data-lucide="pencil"/, 'kein Stift als einziges Ziel');
-  const html = health.preventionRowMarkup(/** @type {import('../public/pages/health/types.ts').PreventionRecordRow} */ (/** @type {unknown} */ (zeile)), false);
+  const html = markupOf(health.preventionRowMarkup(/** @type {import('../public/pages/health/types.ts').PreventionRecordRow} */ (/** @type {unknown} */ (zeile)), false));
   assert.doesNotMatch(html, /data-prevention-edit/);
   assert.doesNotMatch(html, /<button/);
   assert.match(html, /X-42/);
@@ -4108,17 +4112,17 @@ test('READ_SAFE_ACTIONS ist eine Positivliste und enthaelt nur lesende Aktionen'
 const nahrung = { id: 7, title: 'Linsensuppe', consumed_at: '2026-06-01T12:30', meal_type: 'lunch', energy_kcal: 651, fat_g: null, saturated_fat_g: null, carbs_g: null, sugar_g: null, protein_g: 31.5, salt_g: null, fiber_g: null, note: null };
 /** @type {Record<string, () => string>} */
 const HAKEN_QUELLEN = {
-  'data-med-edit': () => mitView('meds', { meId: 1, personId: 1, list: [medikament()], logsByMed: {}, __reset: { list: [] } }, () => health.medCardMarkup(/** @type {any} */ (medikament()))),
-  'data-medlog-edit': () => mitView('meds', { meId: 1, personId: 1, list: [medikament()], logsByMed: { 8: [{ id: 77, schedule_id: 2, status: 'taken', taken_at: '2026-06-15T08:05' }] }, __reset: { list: [], logsByMed: {} } }, () => health.medLogHistoryMarkup()),
-  'data-dose-take': () => mitView('meds', { meId: 1, personId: 1, list: [medikament()], logsByMed: {}, __reset: { list: [] } }, () => health.dueRowMarkup(/** @type {any} */ (dosis()), /** @type {any} */ (medikament()), null)),
+  'data-med-edit': () => mitView('meds', { meId: 1, personId: 1, list: [medikament()], logsByMed: {}, __reset: { list: [] } }, () => markupOf(health.medCardMarkup(/** @type {any} */ (medikament())))),
+  'data-medlog-edit': () => mitView('meds', { meId: 1, personId: 1, list: [medikament()], logsByMed: { 8: [{ id: 77, schedule_id: 2, status: 'taken', taken_at: '2026-06-15T08:05' }] }, __reset: { list: [], logsByMed: {} } }, () => markupOf(health.medLogHistoryMarkup())),
+  'data-dose-take': () => mitView('meds', { meId: 1, personId: 1, list: [medikament()], logsByMed: {}, __reset: { list: [] } }, () => markupOf(health.dueRowMarkup(/** @type {any} */ (dosis()), /** @type {any} */ (medikament()), null))),
   'data-ov-dose-take': () => markupOf(health.overviewDueRowMarkup(/** @type {any} */ (dosis()), /** @type {any} */ (medikament()), null, true)),
-  'data-prn-take': () => mitView('meds', { meId: 1, personId: 1, list: [], logsByMed: {}, __reset: {} }, () => health.prnRowMarkup(/** @type {any} */ (medikament({ id: 9, prn: 1 })), 'meds', true)),
+  'data-prn-take': () => mitView('meds', { meId: 1, personId: 1, list: [], logsByMed: {}, __reset: {} }, () => markupOf(health.prnRowMarkup(/** @type {any} */ (medikament({ id: 9, prn: 1 })), 'meds', true))),
   'data-activity-edit': () => markupOf(health.activityRowMarkup(/** @type {any} */ ({ id: 21, type: 'run', performed_at: '2026-06-14', duration_min: 45 }), true)),
-  'data-prevention-edit': () => health.preventionRowMarkup(/** @type {any} */ ({ id: 33, given_on: '2026-03-02' }), true),
+  'data-prevention-edit': () => markupOf(health.preventionRowMarkup(/** @type {any} */ ({ id: 33, given_on: '2026-03-02' }), true)),
   'data-vital-edit': () => mitView('vitals', { meId: 1, personId: 1, rows: [messung()], range: 'month', __reset: { rows: [] } }, () => markupOf(health.recentMeasurementsMarkup(/** @type {any} */ (gewicht())))),
   'data-cycle-day': () => mitView('cycle', { meId: 1, personId: 1, anchor: '2026-06-15', periods: [periode()], logs: [], settings: {}, likelihoodSymptom: null, __reset: { periods: [], logs: [] } }, () => markupOf(health.cycleCalendarMarkup(true, null, true))),
   'data-cycle-edit': () => mitView('cycle', { meId: 1, personId: 1, periods: [periode()], logs: [], settings: {}, __reset: { periods: [] } }, () => markupOf(health.cycleHistoryMarkup(true))),
-  'data-nutrition-edit': () => health.nutritionRowMarkup(/** @type {any} */ (nahrung), true),
+  'data-nutrition-edit': () => markupOf(health.nutritionRowMarkup(/** @type {any} */ (nahrung), true)),
 };
 HAKEN_QUELLEN['data-dose-skip'] = HAKEN_QUELLEN['data-dose-take'];
 HAKEN_QUELLEN['data-ov-dose-skip'] = HAKEN_QUELLEN['data-ov-dose-take'];
@@ -4273,7 +4277,7 @@ test('der Riegel steht in jeder Verdrahtung VOR der ersten Schreib-Aktion', asyn
 // das `[data-prn-countdown]` jede Minute nachfuehrt und die Zeile umschaltet,
 // sobald die Sperrfrist abgelaufen ist.
 //
-// `prnRowMarkup()` rendert diesen Countdown fuer JEDEN - nur der Knopf haengt
+// `markupOf(prnRowMarkup())` rendert diesen Countdown fuer JEDEN - nur der Knopf haengt
 // an `own`. Steht `wirePrn()` hinter dem Riegel, sieht ein Nur-lesen-Mitglied
 // also "noch 20 Minuten" und dann fuer immer weiter "noch 20 Minuten": der
 // Zaehler friert auf dem Wert des ersten Rendervorgangs ein und springt auch

@@ -28,6 +28,7 @@ import assert from 'node:assert/strict';
 import http from 'node:http';
 import test from 'node:test';
 import { createHealthApp } from './health-app.js';
+import { markupOf } from './lit-markup.js';
 import Database from 'better-sqlite3-multiple-ciphers';
 
 process.env.DB_PATH = ':memory:';
@@ -622,11 +623,11 @@ test('die Zeilen des Tabs werden wirklich gerendert und lassen einen nicht angeg
   // vertauschte Einheit faellt damit auf, statt bis in die Oberflaeche zu gehen.
   const { __test: health } = await import('../public/pages/health/index.ts');
 
-  const zeile = health.nutritionRowMarkup(/** @type {import('../public/pages/health/views/nutrition.ts').NutritionEntryFields} */ (/** @type {unknown} */ ({
+  const zeile = markupOf(health.nutritionRowMarkup(/** @type {import('../public/pages/health/views/nutrition.ts').NutritionEntryFields} */ (/** @type {unknown} */ ({
     id: 7, title: 'Linsensuppe <b>', consumed_at: '2026-06-01T12:30', meal_type: 'lunch',
     energy_kcal: 651, fat_g: null, saturated_fat_g: null, carbs_g: null,
     sugar_g: null, protein_g: 31.5, salt_g: null, fiber_g: null, note: null,
-  })), true);
+  })), true));
 
   assert.match(zeile, /data-entry-id="7"/);
   assert.match(zeile, /data-nutrition-edit="7"/, 'mit Schreibrecht muss der Bearbeiten-Knopf da sein');
@@ -658,24 +659,24 @@ test('die Zeilen des Tabs werden wirklich gerendert und lassen einen nicht angeg
       `der nicht angegebene Wert ${leer} darf gar nicht erst als Chip erscheinen`);
   }
 
-  const ohneRecht = health.nutritionRowMarkup(/** @type {import('../public/pages/health/views/nutrition.ts').NutritionEntryFields} */ (/** @type {unknown} */ ({
+  const ohneRecht = markupOf(health.nutritionRowMarkup(/** @type {import('../public/pages/health/views/nutrition.ts').NutritionEntryFields} */ (/** @type {unknown} */ ({
     id: 8, title: 'Apfel', consumed_at: '2026-06-01T16:00', meal_type: null,
     ...Object.fromEntries(NUTRIENT_KEYS.map((k) => [k, null])), note: null,
-  })), false);
+  })), false));
   assert.ok(!ohneRecht.includes('data-nutrition-edit'), 'ohne Schreibrecht darf kein Bearbeiten-Knopf entstehen');
 
   // Und die Fortschrittszeile: mit Ziel ein Balken, ohne Ziel keiner.
-  const mitZiel = health.nutritionProgressRowMarkup(
+  const mitZiel = markupOf(health.nutritionProgressRowMarkup(
     { key: 'energy_kcal', labelKey: 'health.nutrition.nutrient.energyKcal', unitKey: 'health.nutrition.unit.kcal', step: 1 },
     { totals: { energy_kcal: 900 }, target: { energy_kcal: 1800 } },
-  );
+  ));
   assert.match(mitZiel, /--nutrition-scale:0\.5/, 'der Balken muss auf halbem Weg stehen');
   assert.match(mitZiel, /role="img"/, 'der Balken braucht einen zugaenglichen Namen');
 
-  const ohneZiel = health.nutritionProgressRowMarkup(
+  const ohneZiel = markupOf(health.nutritionProgressRowMarkup(
     { key: 'fat_g', labelKey: 'health.nutrition.nutrient.fat', unitKey: 'health.nutrition.unit.g', step: 0.1 },
     { totals: { fat_g: 12 }, target: { fat_g: null } },
-  );
+  ));
   assert.ok(!ohneZiel.includes('nutrition-scale'), 'ohne Ziel darf kein Balken gezeichnet werden');
   assert.match(ohneZiel, /12/, 'der erreichte Wert steht auch ohne Ziel da');
 });

@@ -5,7 +5,8 @@
 
 import { api } from '/api.js';
 import { t } from '/i18n.js';
-import { esc } from '/utils/html.js';
+import { html, nothing } from 'lit-html';
+import { draw, foreign, type Markup } from '/utils/lit-draw.ts';
 import { addLocalDays, todayKey } from '/shared/date.js';
 import { installPopoverMenus } from '/utils/popover-menu.js';
 import { personSwitcherMarkup } from '/utils/health-person-switcher.js';
@@ -37,9 +38,7 @@ export function maybeMountMeds(activeRoute: string) {
 }
 
 async function mountMeds() {
-  meds.root!.replaceChildren();
-  meds.root!.insertAdjacentHTML('beforeend',
-    areaLoadingMarkup('meds', 'list'));
+  draw(meds.root!, html`${foreign(areaLoadingMarkup('meds', 'list'))}`);
 
   try {
     await loadHealthMembers(meds, healthState.healthUser);
@@ -127,9 +126,9 @@ export function splitMedPlans(rows: Array<MedicationRow & { schedules?: Medicati
 
 export function renderMedsShell() {
   if (!meds.root?.isConnected) return;
-  meds.root.replaceChildren();
 
   if (meds.error) {
+    meds.root.replaceChildren();
     mountAreaLoadError(meds, 'meds', mountMeds);
     return;
   }
@@ -139,11 +138,11 @@ export function renderMedsShell() {
   // Medikamente." unter "Alle Medikamente" - der Leerzustand des Bereichs.
   if (!meds.list.length) {
     const canAdd = canEditFor(meds.personId, meds.meId) && !readOnly();
-    meds.root.insertAdjacentHTML('beforeend', `
-      ${personSwitcherMarkup(meds.members, meds.personId, meds.meId,
-        { menuId: 'health-person-menu-meds', label: t('health.meds.personsLabel') })}
-      ${readOnlyBannerMarkup(meds.members, meds.personId, canEditFor(meds.personId, meds.meId), meds.meId)}
-      ${areaEmptyHtml('/health/meds', { action: canAdd ? { id: 'meds-add-first', label: t('health.meds.add') } : null })}`);
+    draw(meds.root, html`
+      ${foreign(personSwitcherMarkup(meds.members, meds.personId, meds.meId,
+        { menuId: 'health-person-menu-meds', label: t('health.meds.personsLabel') }))}
+      ${foreign(readOnlyBannerMarkup(meds.members, meds.personId, canEditFor(meds.personId, meds.meId), meds.meId))}
+      ${foreign(areaEmptyHtml('/health/meds', { action: canAdd ? { id: 'meds-add-first', label: t('health.meds.add') } : null }))}`);
     if (window.lucide) window.lucide.createIcons({ el: meds.root });
     wireMeds();
     meds.root.querySelector('[data-action="meds-add-first"]')?.addEventListener('click', () => openMedModal(null));
@@ -151,23 +150,23 @@ export function renderMedsShell() {
     return;
   }
 
-  meds.root.insertAdjacentHTML('beforeend', `
-    ${personSwitcherMarkup(meds.members, meds.personId, meds.meId,
-      { menuId: 'health-person-menu-meds', label: t('health.meds.personsLabel') })}
-    ${readOnlyBannerMarkup(meds.members, meds.personId, canEditFor(meds.personId, meds.meId), meds.meId)}
+  draw(meds.root, html`
+    ${foreign(personSwitcherMarkup(meds.members, meds.personId, meds.meId,
+      { menuId: 'health-person-menu-meds', label: t('health.meds.personsLabel') }))}
+    ${foreign(readOnlyBannerMarkup(meds.members, meds.personId, canEditFor(meds.personId, meds.meId), meds.meId))}
     <div class="health-meds__toolbar">
-      <h3 class="health-meds__section-title u-section-title">${esc(t('health.meds.dueToday.title'))}</h3>
+      <h3 class="health-meds__section-title u-section-title">${t('health.meds.dueToday.title')}</h3>
     </div>
     <div class="health-meds__due">${dueTodayMarkup()}</div>
-    ${prnMeds('meds').length ? `
-    <h3 class="health-meds__section-title u-section-title">${esc(t('health.meds.prn.title'))}</h3>
-    <div class="health-meds__prn">${prnListMarkup('meds')}</div>` : ''}
+    ${prnMeds('meds').length ? html`
+    <h3 class="health-meds__section-title u-section-title">${t('health.meds.prn.title')}</h3>
+    <div class="health-meds__prn">${prnListMarkup('meds')}</div>` : nothing}
     <div class="health-meds__adherence-wrap">${adherenceMarkup()}${medLogHistoryMarkup()}</div>
     <!-- „Alle Medikamente", nicht „Medikamente": der Abschnitt stand unter dem
          gleichnamigen Tab und trug denselben Namen wie das Panel, benannte sich
          also gegen „Heute faellig" gar nicht. Gefunden vom Guard, der die
          Titelwiederholung seit Runde 5 fuer Leiste UND Abschnitt prueft. -->
-    <h3 class="health-meds__section-title u-section-title">${esc(t('health.meds.allTitle'))}</h3>
+    <h3 class="health-meds__section-title u-section-title">${t('health.meds.allTitle')}</h3>
     <div class="health-meds__list" id="health-meds-list">${medListMarkup()}</div>
   `);
   if (window.lucide) window.lucide.createIcons({ el: meds.root });
@@ -216,9 +215,9 @@ export function wirePrn(root: HTMLElement) {
 
 export function medListMarkup() {
   if (!meds.list.length) {
-    return emptyHintHTML(t('health.meds.noMeds'));
+    return html`${foreign(emptyHintHTML(t('health.meds.noMeds')))}`;
   }
-  return meds.list.map(medCardMarkup).join('');
+  return html`${meds.list.map(medCardMarkup)}`;
 }
 
 export function medCardMarkup(med: MedicationRow) {
@@ -227,33 +226,34 @@ export function medCardMarkup(med: MedicationRow) {
   const own = canEditFor(meds.personId, meds.meId);
 
   const badges = [];
-  if (!med.active) badges.push(`<span class="tag health-med-badge--muted">${esc(t('health.meds.badge.inactive'))}</span>`);
-  if (med.prn) badges.push(`<span class="tag">${esc(t('health.meds.badge.prn'))}</span>`);
+  if (!med.active) badges.push(html`<span class="tag health-med-badge--muted">${t('health.meds.badge.inactive')}</span>`);
+  if (med.prn) badges.push(html`<span class="tag">${t('health.meds.badge.prn')}</span>`);
 
-  let stockHtml = '';
+  let stock: Markup = nothing;
   if (rf.level !== 'none') {
-    const unit = med.stock_unit ? ` ${esc(med.stock_unit)}` : '';
+    const unit = med.stock_unit ? ` ${med.stock_unit}` : '';
     const warn = rf.below;
     const warnLabel = rf.level === 'out' ? t('health.meds.stock.out') : t('health.meds.stock.low');
-    stockHtml = `
+    stock = html`
       <div class="health-med-card__stock${warn ? ' is-warn' : ''}">
         <i data-lucide="package" aria-hidden="true"></i>
-        <span>${esc(t('health.meds.stock.label'))}: ${esc(fmtNum(rf.stock))}${unit}</span>
-        ${warn ? `<span class="health-med-card__refill"><i data-lucide="alert-triangle" aria-hidden="true"></i>${esc(warnLabel)}</span>` : ''}
+        <span>${t('health.meds.stock.label')}: ${fmtNum(rf.stock)}${unit}</span>
+        ${warn ? html`<span class="health-med-card__refill"><i data-lucide="alert-triangle" aria-hidden="true"></i>${warnLabel}</span>` : nothing}
       </div>`;
   }
 
-  const tag = own ? 'button' : 'div';
-  const attrs = own ? `type="button" data-med-edit="${esc(med.id)}"` : '';
-  return `
-    <${tag} class="health-med-card${med.active ? '' : ' is-inactive'}" ${attrs}>
+  const cls = `health-med-card${med.active ? '' : ' is-inactive'}`;
+  const inner = html`
       <div class="health-med-card__head">
-        <span class="health-med-card__name">${esc(med.name)}</span>
-        <span class="health-med-card__badges">${badges.join('')}</span>
+        <span class="health-med-card__name">${med.name}</span>
+        <span class="health-med-card__badges">${badges}</span>
       </div>
-      ${subtitle ? `<div class="health-med-card__sub">${esc(subtitle)}</div>` : ''}
-      ${stockHtml}
-    </${tag}>`;
+      ${subtitle ? html`<div class="health-med-card__sub">${subtitle}</div>` : nothing}
+      ${stock}`;
+  // Zwei Vorlagen statt eines gebundenen Tag-Namens (LIT-BINDING): mit Recht ein Knopf, sonst ein Block.
+  return own
+    ? html`<button class=${cls} type="button" data-med-edit=${med.id}>${inner}</button>`
+    : html`<div class=${cls}>${inner}</div>`;
 }
 
 export function wireMeds() {

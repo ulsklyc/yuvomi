@@ -194,8 +194,8 @@ test('R17: schmal bekommt der Medikamentenname die Zeile, die Aktionen stehen da
   try {
     const med = /** @type {Parameters<typeof h.prnRowMarkup>[0]} */ ({ id: 9, name: 'Ibuprofen', active: 1, prn: 1 });
     const zeile = /** @param {string} html */ (html) => select(parseHtml(html), 'li.health-dose')[0];
-    const ohneRing = zeile(h.prnRowMarkup(med, 'meds', false));
-    const mitRing = zeile(h.dueRowMarkup(/** @type {Parameters<typeof h.dueRowMarkup>[0]} */ ({ medicationId: 9, scheduleId: 2, scheduledAt: '2026-06-15T08:00', time: '08:00', dose_qty: 1 }), med, null));
+    const ohneRing = zeile(markupOf(h.prnRowMarkup(med, 'meds', false)));
+    const mitRing = zeile(markupOf(h.dueRowMarkup(/** @type {Parameters<typeof h.dueRowMarkup>[0]} */ ({ medicationId: 9, scheduleId: 2, scheduledAt: '2026-06-15T08:00', time: '08:00', dose_qty: 1 }), med, null)));
     assert.ok(ohneRing && !ohneRing.classList.contains('health-dose--check'), 'Vorbedingung: eine Zeile ohne Ring');
     assert.ok(mitRing?.classList.contains('health-dose--check'), 'Vorbedingung: eine Zeile mit Ring');
     const css = sheet('health.css');
@@ -443,3 +443,24 @@ test('overview: members and data load side by side once the person is known', as
   assert.ok(!bekannt.anfragen.includes('/family/members'), 'und keine zweite Mitgliederliste');
 });
 
+
+// 2c-4: die Statuszeile der Bedarfsdosis traegt die Zweitangabe nur, wenn es
+// eine gibt - nach einer Einnahme "zuletzt ...", vor der ersten keine.
+test('2c: die Bedarfszeile zeigt die Zweitangabe nach einer Einnahme, vorher nicht', async () => {
+  const { __test: h } = await import('../public/pages/health/index.ts');
+  const { installMiniDom } = await import('./mini-dom.js');
+  const abraeumen = installMiniDom();
+  const med = /** @type {Parameters<typeof h.prnRowMarkup>[0]} */ ({ id: 9, name: 'Ibuprofen', active: 1, prn: 1 });
+  try {
+    h.setViewStateForTest('meds', { meId: 1, personId: 1, logsByMed: {} });
+    const vorher = markupOf(h.prnRowMarkup(med, 'meds', true));
+    assert.match(vorher, /class="health-prn__lead"/);
+    assert.doesNotMatch(vorher, /health-prn__detail/, 'vor der ersten Einnahme keine Zweitangabe');
+    h.setViewStateForTest('meds', { logsByMed: { 9: [{ id: 1, status: 'taken', taken_at: '2026-01-01T08:00' }] } });
+    const nachher = markupOf(h.prnRowMarkup(med, 'meds', true));
+    assert.match(nachher, /<span class="health-prn__detail">[^<]+<\/span>/, 'nach einer Einnahme steht die Zweitangabe');
+  } finally {
+    h.setViewStateForTest('meds', { logsByMed: {} });
+    abraeumen();
+  }
+});

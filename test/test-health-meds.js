@@ -351,7 +351,7 @@ test('Einnahmeprotokoll: Korrektur folgt dem gemeinsamen Betreuungsrecht', async
       meId: 1, personId, list: [{ id: 3, name: 'Ibuprofen' }],
       logsByMed: { 3: [{ id: 4, status: 'taken', taken_at: '2026-01-05T08:00' }, { id: 5, status: 'skipped', scheduled_at: '2026-01-04T08:00' }] },
     });
-    const baum = parseHtml(healthHelpers.medLogHistoryMarkup());
+    const baum = parseHtml(markupOf(healthHelpers.medLogHistoryMarkup()));
     assert.equal(select(baum, '.health-medlog__row').length, 2, 'beide Eintraege stehen im Protokoll');
     return select(baum, 'button[data-medlog-edit]').map((b) => b.getAttribute('data-medlog-edit'));
   };
@@ -405,7 +405,7 @@ test('R24 E10: Einnehmen ist der Abhak-Ring vor der Zeile, mit Namen, in beiden 
   healthHelpers.setViewStateForTest('meds', { meId: 1, personId: 1 });
   try {
     const renderers = [
-      ['Medikamente', (d, m, l = null) => healthHelpers.dueRowMarkup(d, m, l)],
+      ['Medikamente', (d, m, l = null) => markupOf(healthHelpers.dueRowMarkup(d, m, l))],
       ['Uebersicht', (d, m, l = null) => markupOf(healthHelpers.overviewDueRowMarkup(d, m, l, true))],
     ];
     for (const [wo, render] of renderers) {
@@ -435,7 +435,7 @@ test('R24 E10: Einnehmen ist der Abhak-Ring vor der Zeile, mit Namen, in beiden 
   try {
     const css = sheet('health.css');
     for (const [wo, html] of [
-      ['Medikamente', healthHelpers.dueRowMarkup(dosis(1), med(1, 'Vitamin D3'), null)],
+      ['Medikamente', markupOf(healthHelpers.dueRowMarkup(dosis(1), med(1, 'Vitamin D3'), null))],
       ['Uebersicht', markupOf(healthHelpers.overviewDueRowMarkup(dosis(1), med(1, 'Vitamin D3'), null, true))],
     ]) {
       const ring = select(parseHtml(html), '.health-dose__check')[0];
@@ -467,7 +467,7 @@ function medLogTimes(logs) {
   healthHelpers.setViewStateForTest('meds', {
     list: [{ id: 1, name: 'Ibuprofen', active: 1 }], logsByMed: { 1: logs }, personId: 5, meId: 5,
   });
-  const html = healthHelpers.medLogHistoryMarkup();
+  const html = markupOf(healthHelpers.medLogHistoryMarkup());
   return [...html.matchAll(/health-medlog__time">([^<]*)</g)].map(([, label]) => {
     const [day, time] = label.split(' · ');
     return [tzModule.zonedDateKey(day), tzModule.zonedTimeKey(time)];
@@ -530,7 +530,7 @@ test('R16: Uebersicht und Medikamenten-Seite zeigen dieselbe Einnahmetreue ueber
   healthHelpers.setViewStateForTest('meds', { list: [{ id: 1, name: 'Ramipril', active: 1 }], personId: 5, meId: 5, ...shared });
   healthHelpers.setViewStateForTest('overview', { meds: [{ id: 1, name: 'Ramipril', active: 1 }], ...shared });
   try {
-    const page = healthHelpers.adherenceMarkup();
+    const page = markupOf(healthHelpers.adherenceMarkup());
     const overview = markupOf(healthHelpers.overviewAdherenceMarkup());
     const pagePct = page.match(/metric-card__value">(\d+)%/)?.[1];
     const overviewPct = overview.match(/health-overview__stat-value">(\d+)%/)?.[1];
