@@ -10,8 +10,9 @@
  * demand from views/fasting-mount.ts.
  */
 
+import { html } from 'lit-html';
 import { t } from '/i18n.js';
-import { esc } from '/utils/html.js';
+import { draw, foreign } from '/utils/lit-draw.ts';
 import { createPageFab } from '/utils/fab.js';
 import { installPopoverMenus } from '/utils/popover-menu.js';
 import { HEALTH_OVERVIEW_ID, healthAddress, healthAreaId, healthAreaRoute, legacyHealthTabPath } from '/utils/health-tabs.js';
@@ -125,17 +126,16 @@ export async function render(container: HTMLElement, ctx: { user?: HealthUser | 
   healthState._priorityPending = activeRoute === '/health' && isPhone();
   const priorityPending = healthState._priorityPending;
 
-  container.replaceChildren();
-  container.insertAdjacentHTML('beforeend', `
+  draw(container, html`
     <div class="health-page app-page app-page--dashboard app-page--list-detail" data-composition="dashboard">
       <!-- Kanonischer Modulkopf. Am Desktop und auf der Übersicht trägt er den
            Modulnamen; mobil in einem Bereich den Rückweg und den Bereichsnamen
            (syncHealthHeader). Die Tab-Leiste darunter ist entfallen (R10 G1). -->
       <header class="page-toolbar page-toolbar--title-tools health-toolbar">
         <a class="health-toolbar__back" href="/health" hidden>
-          <i data-lucide="chevron-left" class="health-toolbar__back-icon" aria-hidden="true"></i><span>${esc(t('nav.health'))}</span>
+          <i data-lucide="chevron-left" class="health-toolbar__back-icon" aria-hidden="true"></i><span>${t('nav.health')}</span>
         </a>
-        <h1 class="page-toolbar__title">${esc(t('nav.health'))}</h1>
+        <h1 class="page-toolbar__title">${t('nav.health')}</h1>
         <!-- DIE PERSONENWAHL HAT EINEN ORT (R23, G5 P2): rechts in der
              Titelzeile, auf der Uebersicht und in jedem Bereich, in jeder
              Breite (health-hoist.js). Der Bereichskopf bleibt dadurch
@@ -143,7 +143,7 @@ export async function render(container: HTMLElement, ctx: { user?: HealthUser | 
         <div class="health-toolbar__person" data-health-person-slot></div>
         <!-- Eigener Traeger im Slot: am Desktop dockt der Router den
              Primaerknopf in denselben Slot (dieselbe Lehre wie shopping-tools). -->
-        <div class="page-toolbar__actions"><span class="health-toolbar__tools" id="health-tools">${healthToolsHtml()}</span></div>
+        <div class="page-toolbar__actions"><span class="health-toolbar__tools" id="health-tools">${foreign(healthToolsHtml())}</span></div>
       </header>
       <div class="split-view health-split">
         <div class="split-view__list page-scrollport health-browse" data-scroll-port="health">
@@ -151,28 +151,27 @@ export async function render(container: HTMLElement, ctx: { user?: HealthUser | 
                VOR der Bereichsliste (health-hoist.js, R14 P3). Die h2 steht
                vor dem Umzugsziel, nicht darin: die Karten bringen ihre h3 mit,
                ohne sie folgten sie direkt auf das h1. -->
-          <section class="health-priority-region" aria-labelledby="health-priority-title"${priorityPending ? ' data-health-priority-pending' : ''}>
-            <h2 class="sr-only" id="health-priority-title">${esc(t('common.today'))}</h2>
+          <section class="health-priority-region" aria-labelledby="health-priority-title" ?data-health-priority-pending=${priorityPending}>
+            <h2 class="sr-only" id="health-priority-title">${t('common.today')}</h2>
             <div class="health-priority" data-health-priority></div>
             ${prioritySkeletonMarkup()}
           </section>
           ${areasNavMarkup()}
           <div class="health-stage" data-health-stage></div>
         </div>
-        ${splitViewDetailHtml({
+        ${foreign(splitViewDetailHtml({
           id: 'health',
           label: t('nav.health'),
           empty: { icon: 'heart-pulse', title: t('health.overview.areasPick') },
-        })}
+        }))}
       </div>
     </div>
   `);
 
   const page = container.querySelector('.health-page')!;
-  const panelsHtml = panels.map((panel) => panelMarkup(panel, activeRoute)).join('');
   healthState._panelsHost = document.createElement('div');
   healthState._panelsHost.className = 'health-panels';
-  healthState._panelsHost.insertAdjacentHTML('beforeend', panelsHtml);
+  draw(healthState._panelsHost, html`${panels.map((panel) => panelMarkup(panel, activeRoute))}`, 'beforeend');
   container.querySelector('[data-health-stage]')!.appendChild(healthState._panelsHost);
   healthState._detailHead = detailHeadEl();
   // Die Menue-Verdrahtung haengt DELEGIERT an einer Wurzel (popover-menu.js):

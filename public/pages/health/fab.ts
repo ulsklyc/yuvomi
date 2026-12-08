@@ -4,7 +4,8 @@
  */
 
 import { t } from '/i18n.js';
-import { esc } from '/utils/html.js';
+import { html } from 'lit-html';
+import { draw } from '/utils/lit-draw.ts';
 import { todayKey } from '/shared/date.js';
 import { setPageFabAction } from '/utils/fab.js';
 import { installPopoverMenus } from '/utils/popover-menu.js';
@@ -165,12 +166,11 @@ function syncCaptureMenu(items: CaptureItem[] | null) {
     host.appendChild(panel);
   }
   panel.setAttribute('aria-label', t('health.overview.quick.title'));
-  panel.replaceChildren();
-  panel.insertAdjacentHTML('beforeend', items.map((item) => `
-    <button type="button" role="menuitem" class="popover-menu__item" data-action="${esc(item.action)}">
-      <i data-lucide="${esc(item.icon)}" class="icon-md" aria-hidden="true"></i>
-      <span>${esc(item.label)}</span>
-    </button>`).join(''));
+  draw(panel, html`${items.map((item) => html`
+    <button type="button" role="menuitem" class="popover-menu__item" data-action="${item.action}">
+      <i data-lucide="${item.icon}" class="icon-md" aria-hidden="true"></i>
+      <span>${item.label}</span>
+    </button>`)}`);
   if (window.lucide) window.lucide.createIcons({ el: panel });
   healthState._fab.setAttribute('popovertarget', CAPTURE_MENU_ID);
   healthState._fab.setAttribute('aria-haspopup', 'menu');

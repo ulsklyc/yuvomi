@@ -6570,7 +6570,7 @@ test('die Route nimmt Tag und Monat der Haushaltszone, nicht den UTC-Tag', async
 });
 
 test('2c: draw() setzt eine Vorlage an jede der fuenf Stellen, wie insertAdjacentHTML den String', async () => {
-  const { draw } = await import('../public/pages/dashboard/markup.ts');
+  const { draw } = await import('../public/utils/lit-draw.ts');
   const { html } = await import('lit-html');
   const cases = /** @type {const} */ ([
     ['replace', '<i></i><b>neu</b>'],
@@ -6590,7 +6590,7 @@ test('2c: draw() setzt eine Vorlage an jede der fuenf Stellen, wie insertAdjacen
 });
 
 test('2c: sameMarkup() vergleicht wie vorher die Strings - gleiche Stelle, gleiche Werte', async () => {
-  const { foreign, sameMarkup } = await import('../public/pages/dashboard/markup.ts');
+  const { foreign, sameMarkup } = await import('../public/utils/lit-draw.ts');
   const { html } = await import('lit-html');
   const tile = (/** @type {unknown} */ v) => html`<b>${v}</b>`;
   const other = (/** @type {unknown} */ v) => html`<i>${v}</i>`;
@@ -6608,7 +6608,7 @@ test('2c: fieldDefault() setzt das value-ATTRIBUT eines Feldes wie vorher der Ma
   // die Eigenschaft nicht nach). Der Optionen-Dialog braucht aber nur den
   // Vorgabewert eines frisch gezeichneten Feldes: das Attribut, maskiert wie
   // jedes Attribut, und `form.reset()` kehrt dorthin zurueck.
-  const { fieldDefault } = await import('../public/pages/dashboard/markup.ts');
+  const { fieldDefault } = await import('../public/utils/lit-draw.ts');
   const { html } = await import('lit-html');
   nodeAssert.equal(markupOf(html`<input type="number" ${fieldDefault('5')}>`), '<input type="number" value="5">');
   nodeAssert.equal(markupOf(html`<input type="text" ${fieldDefault('a"&<b')}>`), '<input type="text" value="a&quot;&amp;<b">',
@@ -6624,7 +6624,7 @@ test('2c: fieldDefault() setzt das value-ATTRIBUT eines Feldes wie vorher der Ma
  * im Leerzustand. */
 test('2c: jede Kachel zeichnet bei gleichen Daten dieselbe Vorlage (sameMarkup), bei anderen nicht', async () => {
   const { __test } = await import('../public/pages/dashboard/index.ts');
-  const { sameMarkup } = await import('../public/pages/dashboard/markup.ts');
+  const { sameMarkup } = await import('../public/utils/lit-draw.ts');
   const { setPermissions, clearPermissions } = await import('../public/permissions.js');
   const savedWindow = Object.getOwnPropertyDescriptor(globalThis, 'window');
   Object.defineProperty(globalThis, 'window', { configurable: true, writable: true, value: { yuvomi: { isModuleDisabled: () => false } } });

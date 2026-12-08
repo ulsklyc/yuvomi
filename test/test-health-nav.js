@@ -19,6 +19,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
+import { nodesMarkup } from './lit-markup.js';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 /** @typedef {import('./fake-dom.js').FakeElement} FakeEl */
@@ -1270,10 +1271,12 @@ test('R18 + R22 D4: auf dem Telefon steht die Heute-Region vom ersten Bild an mi
   });
   // Das ERSTE Markup zaehlt: was danach abgeraeumt wird, stand schon ein Bild lang.
   const erstesMarkup = /** @type {string[]} */ ([]);
-  const original = FakeElement.prototype.insertAdjacentHTML;
-  t.mock.method(FakeElement.prototype, 'insertAdjacentHTML', /** @type {(this: FakeEl, pos: string, html: string) => void} */ function (pos, html) {
-    if (String(html).includes('health-priority-region')) erstesMarkup.push(String(html));
-    return original.call(this, pos, html);
+  // Die Seite zeichnet ein lit-html-Template als Fragment (utils/lit-draw.ts, draw()).
+  const original = FakeElement.prototype.replaceChildren;
+  t.mock.method(FakeElement.prototype, 'replaceChildren', /** @type {(this: FakeEl, ...nodes: unknown[]) => void} */ function (...nodes) {
+    const markup = nodesMarkup(nodes);
+    if (markup.includes('health-priority-region')) erstesMarkup.push(markup);
+    return original.apply(this, /** @type {any} */ (nodes));
   });
   for (const [route, breite] of /** @type {[string, number][]} */ ([['/health', 1280], ['/health/vitals', 390]])) {
     erstesMarkup.length = 0;

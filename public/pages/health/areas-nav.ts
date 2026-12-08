@@ -4,7 +4,9 @@
  */
 
 import { t } from '/i18n.js';
-import { esc } from '/utils/html.js';
+import { html } from 'lit-html';
+import { safeUrl } from '/utils/safe-url.ts';
+import { draw, elementsOf } from '/utils/lit-draw.ts';
 import { swapContent } from '/utils/content-swap.js';
 import { HEALTH_AREAS, HEALTH_OVERVIEW_ID, healthAreaRoute, rememberHealthRoute } from '/utils/health-tabs.js';
 import { healthState } from './state.ts';
@@ -51,13 +53,13 @@ type HealthArea = ReturnType<typeof HEALTH_AREAS>[number];
 
 
 function areaRowMarkup(area: HealthArea) {
-  return `
+  return html`
     <li>
-      <a class="list-row health-area-row" href="${esc(area.route)}" data-md-id="${esc(area.id)}">
-        <span class="health-area-row__icon" aria-hidden="true"><i data-lucide="${esc(area.icon)}"></i></span>
+      <a class="list-row health-area-row" href=${safeUrl(area.route)} data-md-id="${area.id}">
+        <span class="health-area-row__icon" aria-hidden="true"><i data-lucide="${area.icon}"></i></span>
         <span class="list-row__main health-area-row__main">
-          <span class="list-row__name health-area-row__name">${esc(t(area.labelKey))}</span>
-          <span class="list-row__meta health-area-row__status" data-health-area-status="${esc(area.id)}"></span>
+          <span class="list-row__name health-area-row__name">${t(area.labelKey)}</span>
+          <span class="list-row__meta health-area-row__status" data-health-area-status="${area.id}"></span>
         </span>
         <i data-lucide="chevron-right" class="health-area-row__chevron" aria-hidden="true"></i>
       </a>
@@ -69,11 +71,11 @@ export function areasNavMarkup() {
   // Die Übersicht als eigene Zeile nur am Desktop (health.css): mobil IST die
   // Seite, auf der die Liste steht, die Übersicht - eine Zeile zu ihr wäre
   // ein Link auf sich selbst.
-  return `
-    <nav class="health-areas" aria-label="${esc(t('nav.health'))}"${healthState._statusRevealPending ? ' data-health-status-pending' : ''}>
+  return html`
+    <nav class="health-areas" aria-label="${t('nav.health')}" ?data-health-status-pending=${Boolean(healthState._statusRevealPending)}>
       <ul class="row-divided health-areas__group health-areas__overview" role="list">${areaRowMarkup(overviewArea)}</ul>
-      <h2 class="health-areas__title u-section-title" id="health-areas-title">${esc(t('health.overview.areasTitle'))}</h2>
-      <ul class="row-divided health-areas__group health-areas__list" role="list" aria-labelledby="health-areas-title">${rest.map(areaRowMarkup).join('')}</ul>
+      <h2 class="health-areas__title u-section-title" id="health-areas-title">${t('health.overview.areasTitle')}</h2>
+      <ul class="row-divided health-areas__group health-areas__list" role="list" aria-labelledby="health-areas-title">${rest.map(areaRowMarkup)}</ul>
     </nav>`;
 }
 
@@ -106,13 +108,11 @@ export function placePanels() {
   else target.replaceChildren(healthState._panelsHost);
 }
 export function detailHeadEl() {
-  const wrap = document.createElement('div');
-  wrap.insertAdjacentHTML('beforeend', `
+  return elementsOf(html`
     <header class="split-view__detail-head health-detail-head">
       <span class="health-area-row__icon health-detail-head__seal" aria-hidden="true" data-health-detail-seal></span>
       <p class="split-view__detail-title health-detail-head__title" aria-hidden="true" data-health-detail-title></p>
-    </header>`);
-  return wrap.firstElementChild as HTMLElement;
+    </header>`)[0];
 }
 
 function syncDetailHead() {
@@ -130,8 +130,7 @@ function syncDetailHead() {
   const seal = healthState._detailHead.querySelector<HTMLElement>('[data-health-detail-seal]');
   if (seal && seal.dataset.icon !== area.icon) {
     seal.dataset.icon = area.icon;
-    seal.replaceChildren();
-    seal.insertAdjacentHTML('beforeend', `<i data-lucide="${esc(area.icon)}"></i>`);
+    draw(seal, html`<i data-lucide="${area.icon}"></i>`);
     if (window.lucide) window.lucide.createIcons({ el: seal });
   }
 }

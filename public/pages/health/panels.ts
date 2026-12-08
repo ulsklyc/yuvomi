@@ -3,8 +3,9 @@
  * Part of the health page; the entry and the order of the parts: health/index.ts.
  */
 
+import { html } from 'lit-html';
 import { t } from '/i18n.js';
-import { esc } from '/utils/html.js';
+import { foreign } from '/utils/lit-draw.ts';
 import { HEALTH_ROUTES, HEALTH_OVERVIEW_ID } from '/utils/health-tabs.js';
 import { emptyStateHTML } from '/utils/empty-state.js';
 import { healthState } from './state.ts';
@@ -87,32 +88,32 @@ export function normalizeHealthPath(path: string) {
 }
 
 export function panelMarkup(panel: HealthPanel, activeRoute: string) {
-  const hidden = panel.route === activeRoute ? '' : 'hidden';
+  const hidden = panel.route !== activeRoute;
   // Vitalwerte-Panel bekommt einen leeren Mount-Punkt (data-vitals-root), der von
   // mountVitals() befüllt wird; alle übrigen Panels bleiben Empty-State-Gerüste.
   const body = panel.route === '/health'
-    ? '<div class="health-overview" data-overview-root></div>'
+    ? html`<div class="health-overview" data-overview-root></div>`
     : panel.route === '/health/vitals'
-    ? '<div class="health-vitals" data-vitals-root></div>'
+    ? html`<div class="health-vitals" data-vitals-root></div>`
     : panel.route === '/health/cycle'
-    ? '<div class="health-cycle" data-cycle-root></div>'
+    ? html`<div class="health-cycle" data-cycle-root></div>`
     : panel.route === '/health/fasting'
-    ? '<div class="health-fasting" data-fasting-root></div>'
+    ? html`<div class="health-fasting" data-fasting-root></div>`
     : panel.route === '/health/meds'
-    ? '<div class="health-meds" data-meds-root></div>'
+    ? html`<div class="health-meds" data-meds-root></div>`
     : panel.route === '/health/prevention'
-    ? '<div class="health-prevention" data-prevention-root></div>'
+    ? html`<div class="health-prevention" data-prevention-root></div>`
     : panel.route === '/health/labs'
-    ? '<div class="health-labs" data-labs-root></div>'
+    ? html`<div class="health-labs" data-labs-root></div>`
     : panel.route === '/health/activity'
-    ? '<div class="health-activity" data-activity-root></div>'
+    ? html`<div class="health-activity" data-activity-root></div>`
     : panel.route === '/health/nutrition'
-    ? '<div class="health-nutrition" data-nutrition-root></div>'
-    : emptyStateHTML({
+    ? html`<div class="health-nutrition" data-nutrition-root></div>`
+    : foreign(emptyStateHTML({
       icon: panel.icon,
       title: t(panel.emptyTitleKey),
       description: t(panel.emptyDescKey),
-    });
+    }));
 
   // Eigenes data-health-panel-Attribut statt des (per Frontend-Audit gesperrten)
   // Legacy-„data-panel": über diese Adresse findet die Seite ihr Panel.
@@ -126,10 +127,10 @@ export function panelMarkup(panel: HealthPanel, activeRoute: string) {
   // der Seitentitel (health-toolbar, syncHealthHeader). Sie hält die
   // Dokumentgliederung zwischen dem h1 der Seite und den h3 der Abschnitte.
   const titleId = `health-panel-title-${panel.route.split('/')[2] || HEALTH_OVERVIEW_ID}`;
-  return `
-    <section class="health-panel" data-health-panel="${esc(panel.route)}"
-             aria-labelledby="${titleId}" ${hidden}>
-      <h2 class="health-panel__title sr-only" id="${titleId}">${esc(t(panel.titleKey))}</h2>
+  return html`
+    <section class="health-panel" data-health-panel="${panel.route}"
+             aria-labelledby="${titleId}" ?hidden=${hidden}>
+      <h2 class="health-panel__title sr-only" id="${titleId}">${t(panel.titleKey)}</h2>
       ${body}
     </section>
   `;
