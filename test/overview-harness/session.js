@@ -205,7 +205,7 @@ export async function overviewSession({ grid = null, steps = ['slices', 'draw', 
   shell.id = 'dashboard-shell';
   const write = shell.insertAdjacentHTML.bind(shell);
   shell.insertAdjacentHTML = (where, markup) => { write(where, markup); log.push('draw'); };
-  // Ein Template kommt als Fragment (pages/dashboard/markup.ts, draw()).
+  // Ein Template kommt als Fragment (utils/lit-draw.ts, draw()).
   const replace = shell.replaceChildren.bind(shell);
   shell.replaceChildren = (...nodes) => { replace(...nodes); if (nodes.length) log.push('draw'); };
   if (grid) {

@@ -500,7 +500,7 @@ test('#1449 Browser: endet ein Termin der Familienkarte, baut der Minutentakt ne
 
 const { moduleIconHTML: moduleIconMarkup } = await import('/nav-icons.js');
 const { html: litHtml } = await import('lit-html');
-const { foreign } = await import('../public/pages/dashboard/markup.ts');
+const { foreign } = await import('../public/utils/lit-draw.ts');
 /** Das Modulzeichen, wie die Seite es zeichnet: der fremde String aus nav-icons.js, durch foreign() geparst. */
 const moduleIconHTML = (/** @type {string} */ name) => markupOf(litHtml`${foreign(moduleIconMarkup(name))}`);
 const wallTask = (title, extra = {}) => /** @type {OverviewTask} */ (/** @type {Partial<OverviewTask>} */ ({ id: 1, title, due_date: '2026-09-24', due_time: '18:00', status: 'open', assigned_users: [], ...extra }));

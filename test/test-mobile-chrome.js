@@ -831,7 +831,7 @@ test('R20 + R23: der Gesundheits-Bereichskopf ist einzeilig, die Person rechts w
   const face = all.filter((r) => r.at.some((a) => /max-width:\s*767px/.test(a)) && r.selector.includes('.health-toolbar__person'));
   assert.ok(face.some((r) => /health-person-switcher__name/.test(r.selector) && decl(r.body, 'display') === 'none'), 'am Telefon ist die Person ein Gesicht');
   const js = healthSource();
-  assert.match(js, /<h1 class="page-toolbar__title">\$\{esc\(t\('nav\.health'\)\)\}<\/h1>[\s\S]{0,400}<div class="health-toolbar__person" data-health-person-slot><\/div>/,
+  assert.match(js, /<h1 class="page-toolbar__title">\$\{t\('nav\.health'\)\}<\/h1>[\s\S]{0,400}<div class="health-toolbar__person" data-health-person-slot><\/div>/,
     'der Slot steht nach dem Titel, in Lesereihenfolge');
 });
 

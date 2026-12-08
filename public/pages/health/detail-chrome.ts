@@ -3,6 +3,7 @@
  * Part of the health page; the entry and the order of the parts: health/index.ts.
  */
 
+import { html } from 'lit-html';
 import { HEALTH_AREAS, HEALTH_OVERVIEW_ID, healthAreaRoute } from '/utils/health-tabs.js';
 import { hoistPlan, applyHoistPlan } from '/utils/health-hoist.js';
 import { healthState } from './state.ts';
@@ -25,7 +26,7 @@ export function isSplitNow() {
 export const PRIORITY_WAIT_MS = 4000;
 
 export function prioritySkeletonMarkup() {
-  return `<div class="health-priority-skeleton" data-health-priority-skeleton aria-hidden="true">
+  return html`<div class="health-priority-skeleton" data-health-priority-skeleton aria-hidden="true">
               <div class="skeleton-card health-priority-skeleton__card health-priority-skeleton__card--due">
                 <div class="skeleton skeleton-line skeleton-line--title"></div>
                 <div class="skeleton skeleton-line skeleton-line--medium"></div>

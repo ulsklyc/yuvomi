@@ -95,7 +95,7 @@ export async function visitOverview({ memo, stored, answer, prefs, user }) {
       const container = /** @type {FakeElement} */ (/** @type {any} */ (globalThis.document).querySelector('#main-content > div'));
       const write = container.insertAdjacentHTML;
       container.insertAdjacentHTML = (position, html) => { firstFrame.push(html); write(position, html); };
-      // Ein Template kommt als Fragment (pages/dashboard/markup.ts, draw()).
+      // Ein Template kommt als Fragment (utils/lit-draw.ts, draw()).
       const replace = container.replaceChildren;
       container.replaceChildren = (...nodes) => { replace.apply(container, nodes); if (nodes.length) firstFrame.push(container.innerHTML); };
     },

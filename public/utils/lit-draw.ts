@@ -1,0 +1,191 @@
+import { nothing, render } from 'lit-html';
+import type { TemplateResult } from 'lit-html';
+import { Directive, PartType, directive } from 'lit-html/directive.js';
+import type { ChildPart, ElementPart, PartInfo } from 'lit-html/directive.js';
+
+// How pages draw lit-html templates (Phase 4, step 2c).
+//
+// Every draw makes fresh nodes, exactly as the markup strings did before:
+// a template is rendered into a new DocumentFragment, and the fragment goes
+// where the string went (replace the children, or one of the four
+// insertAdjacent positions). The page still wires its listeners with
+// querySelector after each draw; a lit render that reused the nodes would
+// wire them twice. Rendering into the same container across states (with
+// @event bindings) is a change of behaviour and comes in its own step.
+//
+// Markup that only exists as a string outside this folder (icons, the empty
+// row, the avatar stack) enters a template through `foreign()`, which parses
+// it into nodes at render time (docs/frontend-templates.md, "Foreign markup").
+
+/** What a renderer of the overview returns: a template, or `nothing`. */
+export type Markup = TemplateResult | typeof nothing;
+
+/** Where `draw()` puts the markup: in place of the children, or an insertAdjacent position. */
+export type DrawPosition = 'replace' | InsertPosition;
+
+/** The document a draw creates its nodes in: the target's own, so an inert document stays inert. */
+function docOf(target: Node): Document {
+  return target.ownerDocument ?? document;
+}
+
+/** Parses foreign markup into nodes of `doc` (a holder element, never the inert document of a <template>). */
+function parseForeign(html: string, doc: Document): ChildNode[] {
+  const holder = doc.createElement('div');
+  holder.insertAdjacentHTML('afterbegin', html);
+  return [...holder.childNodes];
+}
+
+/** The markup as a fresh fragment of `doc`. */
+function fragmentOf(value: Markup, doc: Document): DocumentFragment {
+  // lit's own fragment: nothing else writes into it before it is inserted.
+  const drawn = doc.createDocumentFragment();
+  render(value, drawn, { creationScope: doc });
+  return drawn;
+}
+
+/**
+ * Draws `value` at `target` with fresh nodes: `replace` stands in for
+ * `replaceChildren()` plus `insertAdjacentHTML('afterbegin', html)`, the other
+ * positions for `insertAdjacentHTML(position, html)`.
+ */
+export function draw(target: Element, value: Markup, position: DrawPosition = 'replace') {
+  const frag = fragmentOf(value, docOf(target));
+  if (position === 'replace') target.replaceChildren(frag);
+  else if (position === 'afterbegin') target.prepend(frag);
+  else if (position === 'beforeend') target.append(frag);
+  else if (position === 'beforebegin') target.before(frag);
+  else target.after(frag);
+}
+
+/** The elements the markup draws, created in `doc` and not yet in the document. */
+export function elementsOf(value: Markup, doc: Document = document): HTMLElement[] {
+  return [...fragmentOf(value, doc).children] as HTMLElement[];
+}
+
+class ForeignMarkup extends Directive {
+  constructor(part: PartInfo) {
+    super(part);
+    if (part.type !== PartType.CHILD) throw new Error('foreign() belongs in child position');
+  }
+
+  render(_html: string): unknown {
+    return nothing;
+  }
+
+  override update(part: ChildPart, [html]: [string]) {
+    const scope = part.options?.creationScope as Document | undefined;
+    return parseForeign(html, typeof scope?.createElement === 'function' ? scope : document);
+  }
+}
+
+/**
+ * Markup that only exists as a string (a helper outside this folder), as
+ * nodes in child position. The string is parsed when the template is drawn,
+ * so two templates with the same foreign markup compare equal (`sameMarkup`).
+ */
+export const foreign = directive(ForeignMarkup);
+
+class LazyImage extends Directive {
+  constructor(part: PartInfo) {
+    super(part);
+    if (part.type !== PartType.CHILD) throw new Error('lazyImage() belongs in child position');
+  }
+
+  render(_src: string): unknown {
+    return nothing;
+  }
+
+  override update(part: ChildPart, [src]: [string]) {
+    const scope = part.options?.creationScope as Document | undefined;
+    const img = (typeof scope?.createElement === 'function' ? scope : document).createElement('img');
+    img.setAttribute('src', src);
+    img.setAttribute('alt', '');
+    img.setAttribute('loading', 'lazy');
+    return img;
+  }
+}
+
+/**
+ * An uploaded picture (avatar, birthday photo, quick-link image) as
+ * `<img src alt="" loading="lazy">` in child position. The picture is stored
+ * as a `data:` URL, which `safeUrl()` refuses for every URL binding of a
+ * template (LIT-URL); for an image it is no script. The node is built the way
+ * the quick-links manager builds its face (`faceInner`), with the same
+ * attributes the markup strings wrote. The argument is the URL itself, a
+ * string, so `sameMarkup` compares it like any other value.
+ */
+export const lazyImage = directive(LazyImage);
+
+/**
+ * Attributes a directive sets on the element it is bound to (`<div ${dir()}>`):
+ * what a markup string wrote as a run of attributes (` data-a="1" data-b="2"`).
+ * A null value leaves the attribute out. The subclass names the attributes for
+ * its arguments; its arguments are primitives, so `sameMarkup` compares them.
+ */
+export abstract class ElementAttributes extends Directive {
+  constructor(part: PartInfo) {
+    super(part);
+    if (part.type !== PartType.ELEMENT) throw new Error(`${this.constructor.name} belongs on an element`);
+  }
+
+  render(..._args: unknown[]): unknown {
+    return nothing;
+  }
+
+  protected abstract attributes(args: unknown[]): Record<string, string | null>;
+
+  override update(part: ElementPart, args: unknown[]) {
+    for (const [name, value] of Object.entries(this.attributes(args))) {
+      if (value == null) part.element.removeAttribute(name);
+      else part.element.setAttribute(name, value);
+    }
+    return nothing;
+  }
+}
+
+/** True for a value that draws nothing: `nothing`, null, undefined. */
+export function isEmptyMarkup(value: Markup | null | undefined) {
+  return value == null || value === nothing;
+}
+
+class FieldDefault extends ElementAttributes {
+  override render(_value: string): unknown {
+    return nothing;
+  }
+
+  protected attributes([value]: unknown[]) {
+    return { value: String(value) };
+  }
+}
+
+/**
+ * The `value` attribute of an `<input>` (`<input type="checkbox" ${fieldDefault(id)}>`),
+ * as the markup string wrote it: the default value. `value=${v}` on an input
+ * is LIT-BINDING (the default, not what the field shows once the user typed);
+ * that is exactly what a dialog drawn once per open wants - its fields start
+ * at the stored value and are never drawn again while open. A checkbox or
+ * radio submits this value. The argument is a string, so `sameMarkup`
+ * compares it.
+ */
+export const fieldDefault = directive(FieldDefault);
+
+/**
+ * Whether two markup values draw the same DOM: the same template literal
+ * (lit keeps one `strings` array per call site) with the same values, the
+ * same directive with the same arguments, the same string. This is what the
+ * page compared as strings before (a tile body, the today sheet).
+ */
+export function sameMarkup(a: unknown, b: unknown): boolean {
+  if (a === b) return true;
+  if (Array.isArray(a) && Array.isArray(b)) return a.length === b.length && a.every((x, i) => sameMarkup(x, b[i]));
+  if (!a || !b || typeof a !== 'object' || typeof b !== 'object') return false;
+  const ta = a as { _$litType$?: unknown; strings?: unknown; values?: unknown[]; _$litDirective$?: unknown };
+  const tb = b as typeof ta;
+  if (ta._$litType$ !== undefined) {
+    return ta._$litType$ === tb._$litType$ && ta.strings === tb.strings && sameMarkup(ta.values, tb.values);
+  }
+  if (ta._$litDirective$ !== undefined) {
+    return ta._$litDirective$ === tb._$litDirective$ && sameMarkup(ta.values, tb.values);
+  }
+  return false;
+}

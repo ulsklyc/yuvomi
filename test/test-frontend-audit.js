@@ -1638,7 +1638,7 @@ test('jede Sub-Tab-Leiste erklärt ihre Semantik, und zwar die, die ihre Routen 
   assert.doesNotMatch(health, /renderSubTabs|semantics:/,
     'Gesundheit hat seit R10 keine Leiste - die Uebersicht ist die Navigation');
   const healthPage = healthSource();
-  assert.match(healthPage, /data-health-panel="\$\{esc\(panel\.route\)\}"/,
+  assert.match(healthPage, /data-health-panel="\$\{panel\.route\}"/,
     'health.js rendert jeden Bereich als eigenes Panel');
   assert.match(healthPage, /mountMasterDetail\(\{[\s\S]{0,200}address: healthAddress/,
     'die Bereiche waehlt der Baustein ueber ihre Pfad-Adresse, nicht eine eigene Tab-Logik');
