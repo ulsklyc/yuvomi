@@ -377,7 +377,8 @@ function tileEvents(count, { ended = 0 } = {}) {
 }
 // Was ohne Streckung steht: Zusatzzeilen (U14, `data-fill-row`) zeigt erst
 // applyRowFill, wenn die Packung der Kachel die Hoehe dafuer zuteilt.
-const rowTitles = (html) => html.split('<div class="list-row event-item').slice(1)
+// Gesplittet an der Klasse, nicht am Tag: die gebundene Klasse steht hinter role/tabindex.
+const rowTitles = (html) => html.split(' class="list-row event-item').slice(1)
   .filter((row) => !/^[^>]*data-fill-row/.test(row))
   .map((row) => /event-item__title">([^<]*)</.exec(row)?.[1]).filter((title) => title !== undefined);
 const aheadRows = (html) => rowTitles(html).filter((title) => title.startsWith('Kommt'));
@@ -444,7 +445,7 @@ test('Dialog: gespeichert wird nur die Abweichung, als Zahl', inBrowser(THU_14_B
 
 for (const [limit, expected] of [[undefined, 5], [5, 5], [8, 8], [12, 12], [7, 5], [500, 5], ['8', 8]]) {
   test(`Kachel: limit ${JSON.stringify(limit)} rendert ${expected} Kommende`, inBrowser(THU_14_BERLIN, 'Europe/Berlin', () => {
-    const html = dash.renderCalendarWidget({ upcomingEvents: tileEvents(14) }, '1x2', /** @type {Parameters<typeof dash.renderCalendarWidget>[2]} */ (/** @type {unknown} */ (limit === undefined ? {} : { limit })));
+    const html = markupOf(dash.renderCalendarWidget({ upcomingEvents: tileEvents(14) }, '1x2', /** @type {Parameters<typeof dash.renderCalendarWidget>[2]} */ (/** @type {unknown} */ (limit === undefined ? {} : { limit }))));
     assert.deepEqual(aheadRows(html), firstAhead(expected));
   }));
 }
@@ -458,38 +459,38 @@ test('Kachel: 1x1 zeigt drei wie jede Liste, hoch die Stufe, 2x1 bleibt der Woch
   const data = { upcomingEvents: tileEvents(14), weekEvents: [] };
   for (const limit of [undefined, 8, 12]) {
     const options = limit === undefined ? {} : { limit };
-    const small = dash.renderCalendarWidget(data, '1x1', options);
+    const small = markupOf(dash.renderCalendarWidget(data, '1x1', options));
     assert.deepEqual(aheadRows(small), firstAhead(3), `1x1 mit ${limit ?? 5}`);
     assert.ok(aheadMore(small), `1x1 mit ${limit ?? 5}: was nicht passt, nennt die Fusszeile`);
     for (const size of ['1x2', '2x2']) {
-      const tall = dash.renderCalendarWidget(data, size, options);
+      const tall = markupOf(dash.renderCalendarWidget(data, size, options));
       assert.deepEqual(aheadRows(tall), firstAhead(limit ?? 5), `${size} mit ${limit ?? 5}`);
       assert.ok(!aheadMore(tall), `${size}: die Stufe ist ganz zu sehen, keine Fusszeile`);
     }
   }
   assert.equal(dash.calendarRowCap('1x1', 12), dash.listRowCap('1x1'), 'dieselbe Regel wie jede Liste');
-  const strip = dash.renderCalendarWidget(data, '2x1', { limit: 12 });
+  const strip = markupOf(dash.renderCalendarWidget(data, '2x1', { limit: 12 }));
   assert.match(strip, /week-strip/, '2x1 ist die Woche');
   assert.equal(rowTitles(strip).length, 0, 'und zeigt keine Liste, was immer gewaehlt ist');
 }));
 
 test('Kachel: 1x1 ohne Ueberhang traegt keine Fusszeile, und sie traegt keine Zahl', inBrowser(THU_14_BERLIN, 'Europe/Berlin', () => {
-  assert.ok(!aheadMore(dash.renderCalendarWidget({ upcomingEvents: tileEvents(3) }, '1x1', {})), 'drei von drei: nichts weiter');
-  const four = dash.renderCalendarWidget({ upcomingEvents: tileEvents(4) }, '1x1', {});
+  assert.ok(!aheadMore(markupOf(dash.renderCalendarWidget({ upcomingEvents: tileEvents(3) }, '1x1', {}))), 'drei von drei: nichts weiter');
+  const four = markupOf(dash.renderCalendarWidget({ upcomingEvents: tileEvents(4) }, '1x1', {}));
   assert.ok(aheadMore(four));
   // Die Liste ist nach vorn offen: „+1 weitere" hiesse nur „einer mehr geladen".
   assert.doesNotMatch(four, /eventsMoreAhead\{/, 'die Fusszeile nennt keine Zahl');
 }));
 
 test('Kachel: 1x1 auf dem Telefon zeigt ebenfalls drei', inBrowser(THU_14_BERLIN, 'Europe/Berlin', () => {
-  assert.deepEqual(aheadRows(dash.renderCalendarWidget({ upcomingEvents: tileEvents(14) }, '1x1', { limit: 12 })), firstAhead(3));
+  assert.deepEqual(aheadRows(markupOf(dash.renderCalendarWidget({ upcomingEvents: tileEvents(14) }, '1x1', { limit: 12 }))), firstAhead(3));
 }, { phone: true }));
 
 test('Kachel: auf dem Telefon gilt dieselbe Zahl', inBrowser(THU_14_BERLIN, 'Europe/Berlin', () => {
   const data = { upcomingEvents: tileEvents(14) };
   assert.equal(dash.listRowCap('1x2'), 3, 'Vorbedingung: die Telefon-Buehne ist aktiv');
-  assert.equal(aheadRows(dash.renderCalendarWidget(data, '1x2', { limit: 12 })).length, 12);
-  assert.equal(aheadRows(dash.renderCalendarWidget(data, '1x2', {})).length, 5);
+  assert.equal(aheadRows(markupOf(dash.renderCalendarWidget(data, '1x2', { limit: 12 }))).length, 12);
+  assert.equal(aheadRows(markupOf(dash.renderCalendarWidget(data, '1x2', {}))).length, 5);
 }, { phone: true }));
 
 /* Beendete zaehlen innerhalb der Zeilen, nach dem Kommenden (#2087): zwei
@@ -498,26 +499,26 @@ test('Kachel: auf dem Telefon gilt dieselbe Zahl', inBrowser(THU_14_BERLIN, 'Eur
 const endedRows = (html) => rowTitles(html).filter((title) => title.startsWith('Vorbei'));
 
 test('Kachel: beendete von heute nehmen nur freie Zeilen und verdraengen nie ein Kommendes', inBrowser(THU_14_BERLIN, 'Europe/Berlin', () => {
-  const full = dash.renderCalendarWidget({ upcomingEvents: tileEvents(14, { ended: 3 }) }, '1x2', { limit: 8 });
+  const full = markupOf(dash.renderCalendarWidget({ upcomingEvents: tileEvents(14, { ended: 3 }) }, '1x2', { limit: 8 }));
   assert.deepEqual(aheadRows(full), firstAhead(8), 'die Stufe gehoert dem Kommenden');
   assert.deepEqual(endedRows(full), [], 'eine volle Stufe laesst keinen Platz');
-  assert.match(full, /dashboard\.eventsEndedMore\{&quot;count&quot;:3\}/, 'alle drei falten sich in die Zeile darueber');
+  assert.match(full, /dashboard\.eventsEndedMore\{"count":3\}/, 'alle drei falten sich in die Zeile darueber');
 
-  const evening = dash.renderCalendarWidget({ upcomingEvents: tileEvents(3, { ended: 3 }) }, '1x2', { limit: 8 });
+  const evening = markupOf(dash.renderCalendarWidget({ upcomingEvents: tileEvents(3, { ended: 3 }) }, '1x2', { limit: 8 }));
   assert.deepEqual(aheadRows(evening), firstAhead(3));
   assert.deepEqual(endedRows(evening), ['Vorbei 09', 'Vorbei 10'], 'die zwei juengsten beendeten, zurueckgetreten darueber');
   assert.equal((evening.match(/event-item--ended/g) ?? []).length, 2);
   assert.match(evening, /event-list__earlier/, 'der dritte faltet sich in die Zeile darueber');
 
-  const small = dash.renderCalendarWidget({ upcomingEvents: tileEvents(1, { ended: 3 }) }, '1x1', { limit: 12 });
+  const small = markupOf(dash.renderCalendarWidget({ upcomingEvents: tileEvents(1, { ended: 3 }) }, '1x1', { limit: 12 }));
   assert.equal(rowTitles(small).length, 3, '1x1: drei Zeilen insgesamt');
   assert.deepEqual(aheadRows(small), firstAhead(1));
   assert.deepEqual(endedRows(small), ['Vorbei 09', 'Vorbei 10']);
 
-  const busy = dash.renderCalendarWidget({ upcomingEvents: tileEvents(5, { ended: 2 }) }, '1x1', {});
+  const busy = markupOf(dash.renderCalendarWidget({ upcomingEvents: tileEvents(5, { ended: 2 }) }, '1x1', {}));
   assert.deepEqual(aheadRows(busy), firstAhead(3), '1x1 an einem vollen Tag: das Kommende zuerst');
   assert.deepEqual(endedRows(busy), []);
-  assert.match(busy, /dashboard\.eventsEndedMore\{&quot;count&quot;:2\}/);
+  assert.match(busy, /dashboard\.eventsEndedMore\{"count":2\}/);
   assert.doesNotMatch(busy, /event-list__earlier/, 'die frueheren stehen in der Fusszeile, nicht in einer eigenen Zeile');
 }));
 
@@ -530,15 +531,15 @@ const auxLines = (html) => (html.match(/class="(event-list__earlier|widget-list-
 
 test('Kachel: 1x1 voll und mit beendeten von heute traegt nur eine Zusatzzeile (Review #2117)', inBrowser(THU_14_BERLIN, 'Europe/Berlin', () => {
   for (const ended of [1, 3]) {
-    const html = dash.renderCalendarWidget({ upcomingEvents: tileEvents(5, { ended }) }, '1x1', {});
+    const html = markupOf(dash.renderCalendarWidget({ upcomingEvents: tileEvents(5, { ended }) }, '1x1', {}));
     assert.equal(rowTitles(html).length, 3, `${ended} beendet: drei Terminzeilen`);
     assert.equal(auxLines(html), 1, `${ended} beendet: eine Zusatzzeile wie jede 1x1-Liste`);
     const foot = /<p class="widget-list-more"[^>]*>([^<]*)<\/p>/.exec(html)?.[1] ?? '';
-    assert.match(foot, new RegExp(`eventsEndedMore\\{&quot;count&quot;:${ended}\\}`), 'die Fusszeile nennt die frueheren');
+    assert.match(foot, new RegExp(`eventsEndedMore\\{"count":${ended}\\}`), 'die Fusszeile nennt die frueheren');
     assert.match(foot, /eventsMoreAhead/, 'und dass weitere kommen');
   }
   // Ohne weitere Kommende bleibt die Faltzeile, wo sie war: ueber dem Kommenden.
-  const rest = dash.renderCalendarWidget({ upcomingEvents: tileEvents(3, { ended: 3 }) }, '1x1', {});
+  const rest = markupOf(dash.renderCalendarWidget({ upcomingEvents: tileEvents(3, { ended: 3 }) }, '1x1', {}));
   assert.equal(auxLines(rest), 1);
   assert.match(rest, /event-list__earlier/);
 }));
@@ -645,17 +646,17 @@ test('Raster: die Spanne einer Kachel kommt aus ihren Daten (--tile-rows), ohne 
 }));
 
 test('Kachel: weniger Termine als die Stufe - keine Luecke, kein Badge, Leerzustand bleibt', inBrowser(THU_14_BERLIN, 'Europe/Berlin', () => {
-  const some = dash.renderCalendarWidget({ upcomingEvents: tileEvents(3) }, '1x2', { limit: 12 });
+  const some = markupOf(dash.renderCalendarWidget({ upcomingEvents: tileEvents(3) }, '1x2', { limit: 12 }));
   assert.deepEqual(aheadRows(some), firstAhead(3));
   assert.doesNotMatch(some, /class="widget__badge"/, 'die Liste traegt weiter keine Zahl im Kopf');
-  const none = dash.renderCalendarWidget({ upcomingEvents: [] }, '1x2', { limit: 12 });
+  const none = markupOf(dash.renderCalendarWidget({ upcomingEvents: [] }, '1x2', { limit: 12 }));
   assert.match(none, /dashboard\.noEvents/);
   assert.match(none, /widget__empty/);
 }));
 
 test('Kachel: zurueck auf fuenf schneidet sofort, auch wenn die alte Antwort zwoelf traegt', inBrowser(THU_14_BERLIN, 'Europe/Berlin', () => {
   // Im Anpassen-Modus steht bis zum Speichern die Antwort der alten Anfrage.
-  assert.deepEqual(aheadRows(dash.renderCalendarWidget({ upcomingEvents: tileEvents(12) }, '1x2', {})), firstAhead(5));
+  assert.deepEqual(aheadRows(markupOf(dash.renderCalendarWidget({ upcomingEvents: tileEvents(12) }, '1x2', {}))), firstAhead(5));
 }));
 
 test('Raster: die Option der Kachel kommt beim Renderer an', inBrowser(THU_14_BERLIN, 'Europe/Berlin', () => {

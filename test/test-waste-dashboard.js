@@ -115,7 +115,7 @@ test('das Waste-Widget ist im Modul/Dispatch verdrahtet und der Refresh-Carry-ov
   const data = { waste: { items, needsRefresh: false } };
   const renderers = __test.dashboardTileRenderers([wasteTile()], data, null, 'EUR');
   for (const size of ['1x1', '1x2']) {
-    assert.equal(__test.renderWidgetBody({ ...wasteTile(), size }, renderers), renderWasteWidget(data.waste, size), size);
+    assert.equal(markupOf(__test.renderWidgetBody({ ...wasteTile(), size }, renderers)), markupOf(renderWasteWidget(data.waste, size)), size);
   }
   // Carry-over: /dashboard fuehrt den Slice nicht mit. Beide stillen Neuladungen
   // muessen ihn in die frische Antwort tragen, sonst faellt die Kachel auf ihren
@@ -219,7 +219,7 @@ test('PERMISSION_WIDGETS kennt das Waste-Widget und bindet es an das waste-Modul
 // -------------------------------------------------------------------------
 
 test('renderWasteWidget: ohne Typen zeigt es den Erststart-Leerzustand mit CTA nach /waste', () => {
-  const html = renderWasteWidget({ items: [], needsRefresh: false }, '1x2');
+  const html = markupOf(renderWasteWidget({ items: [], needsRefresh: false }, '1x2'));
   assert.match(html, /waste\.emptyTypesTitle/, 'Leertitel fehlt');
   assert.match(html, /data-route="\/waste"/, 'die CTA muss ins Modul fuehren');
   // Seit DW p7 das Verb der ruhigen Zeile; das Objekt nennt der Satz daneben,
@@ -229,12 +229,12 @@ test('renderWasteWidget: ohne Typen zeigt es den Erststart-Leerzustand mit CTA n
 });
 
 test('renderWasteWidget: undefined items (Slice noch nicht geladen) faellt auf denselben Leerzustand zurueck', () => {
-  const html = renderWasteWidget({ needsRefresh: false }, '1x1');
+  const html = markupOf(renderWasteWidget({ needsRefresh: false }, '1x1'));
   assert.match(html, /waste\.emptyTypesTitle/);
 });
 
 test('renderWasteWidget: ein Ladefehler (waste === null) wirft, statt still leer zu rendern', () => {
-  assert.throws(() => renderWasteWidget(null, '1x2'),
+  assert.throws(() => markupOf(renderWasteWidget(null, '1x2')),
     'ein Ladefehler muss die geteilte Fehlerkachel (renderWidgetError, ueber den try/catch in renderDashboardLayout) ausloesen');
 });
 
@@ -259,10 +259,10 @@ test('renderWasteWidget: ein Eintrag je aktivem Typ, Zeilendeckel aus der Kachel
   // Was ohne Streckung steht: Zusatzzeilen (U14, `data-fill-row`) zeigt erst applyRowFill.
   const zeilen = (html) => (html.match(/<div class="list-row waste-widget-row"[^>]*>/g) || []).filter((tag) => !tag.includes('data-fill-row')).length;
 
-  const wide = renderWasteWidget({ items, needsRefresh: false }, '1x2');
+  const wide = markupOf(renderWasteWidget({ items, needsRefresh: false }, '1x2'));
   assert.equal(zeilen(wide), listRowCap('1x2'), 'die hohe Kachel muss beim Zeilendeckel (5) stoppen, nicht alle 7 zeigen');
 
-  const narrow = renderWasteWidget({ items, needsRefresh: false }, '1x1');
+  const narrow = markupOf(renderWasteWidget({ items, needsRefresh: false }, '1x1'));
   assert.equal(zeilen(narrow), listRowCap('1x1'), 'die flache Kachel deckelt enger (3)');
 });
 
@@ -272,19 +272,19 @@ test('renderWasteWidget: der Kopf zaehlt Typen MIT naechster Abholung, unabhaeng
     { type: type(2), next: occurrence(2, '2026-06-11') },
     { type: type(3), next: null },
   ];
-  const html = renderWasteWidget({ items, needsRefresh: false }, '1x1');
+  const html = markupOf(renderWasteWidget({ items, needsRefresh: false }, '1x1'));
   assert.match(html, /widget__badge">2</, 'zwei Typen haben eine naechste Abholung, der dritte nicht - der Kopf zaehlt die echte Zahl');
 });
 
 test('renderWasteWidget: "+N mehr" erscheint, wenn mehr Typen bestehen als Zeilen passen', () => {
   const items = [1, 2, 3, 4, 5, 6, 7].map((id) => ({ type: type(id), next: occurrence(id, `2026-06-${10 + id}`) }));
-  const html = renderWasteWidget({ items, needsRefresh: false }, '1x2'); // Deckel 5, 2 bleiben aussen vor
-  assert.match(html, /dashboard\.wasteMore\{&quot;count&quot;:2\}/, 'die Ueberlauf-Zeile muss die uebrigen zwei Typen nennen');
+  const html = markupOf(renderWasteWidget({ items, needsRefresh: false }, '1x2')); // Deckel 5, 2 bleiben aussen vor
+  assert.match(html, /dashboard\.wasteMore\{"count":2\}/, 'die Ueberlauf-Zeile muss die uebrigen zwei Typen nennen');
 });
 
 test('renderWasteWidget: ohne Ueberlauf bleibt "+N mehr" weg', () => {
   const items = [1, 2].map((id) => ({ type: type(id), next: occurrence(id, `2026-06-${10 + id}`) }));
-  const html = renderWasteWidget({ items, needsRefresh: false }, '1x2');
+  const html = markupOf(renderWasteWidget({ items, needsRefresh: false }, '1x2'));
   assert.doesNotMatch(html, /wasteMore/, 'zwei Typen passen locker in den Deckel von 5 - keine Ueberlauf-Zeile');
 });
 
@@ -299,7 +299,7 @@ test('renderWasteWidget: die Zeilen sortieren nach Datum, nicht nach der API-Gru
     { type: type(1), next: occurrence(1, '2026-07-01') },
     { type: type(2), next: occurrence(2, '2026-06-10') },
   ];
-  const html = renderWasteWidget({ items, needsRefresh: false }, '1x2');
+  const html = markupOf(renderWasteWidget({ items, needsRefresh: false }, '1x2'));
   const posA = html.indexOf('Typ 2');
   const posB = html.indexOf('Typ 1');
   assert(posA >= 0 && posB >= 0 && posA < posB, 'Typ 2 hat das fruehere Datum und muss zuerst stehen');
@@ -310,7 +310,7 @@ test('renderWasteWidget: Typen ohne naechste Abholung stehen hinter allen mit Da
     { type: type(1), next: null },
     { type: type(2), next: occurrence(2, '2026-06-10') },
   ];
-  const html = renderWasteWidget({ items, needsRefresh: false }, '1x2');
+  const html = markupOf(renderWasteWidget({ items, needsRefresh: false }, '1x2'));
   const posWithDate = html.indexOf('Typ 2');
   const posWithout = html.indexOf('Typ 1');
   assert(posWithDate < posWithout, 'ein Typ ohne Termin darf einen mit Termin nicht verdraengen');
@@ -323,7 +323,7 @@ test('renderWasteWidget: genau der fruehste Termin insgesamt traegt die Betonung
     { type: type(2), next: occurrence(2, '2026-06-10') },
     { type: type(3), next: occurrence(3, '2026-06-20') },
   ];
-  const html = renderWasteWidget({ items, needsRefresh: false }, '1x2');
+  const html = markupOf(renderWasteWidget({ items, needsRefresh: false }, '1x2'));
   const emphasized = (html.match(/waste-widget-row__date--next/g) || []).length;
   assert.equal(emphasized, 1, 'nur der eine global naechste Termin traegt die Betonung');
 });
@@ -340,7 +340,7 @@ test('renderWasteWidget: ein verschobener Termin zeigt das Verschoben-Flag mit d
       origins: [{ kind: 'schedule', schedule_id: 1, original_date: '2026-06-10', moved: true }],
     }),
   }];
-  const html = renderWasteWidget({ items, needsRefresh: false }, '1x2');
+  const html = markupOf(renderWasteWidget({ items, needsRefresh: false }, '1x2'));
   assert.match(html, /data-lucide="move"/, 'ein verschobener Termin braucht das Verschoben-Icon');
   assert.match(html, /waste\.movedFromBadge\{&quot;date&quot;:&quot;2026-06-10&quot;\}/, 'die aria-label muss das urspruengliche Datum nennen');
 });
@@ -350,22 +350,22 @@ test('renderWasteWidget: ein coalesced Termin zeigt das Mehrfach-Herkunft-Flag',
     type: type(1),
     next: occurrence(1, '2026-06-15', { coalesced: true }),
   }];
-  const html = renderWasteWidget({ items, needsRefresh: false }, '1x2');
+  const html = markupOf(renderWasteWidget({ items, needsRefresh: false }, '1x2'));
   assert.match(html, /data-lucide="layers"/, 'ein coalesced Termin braucht das Mehrfach-Herkunft-Icon');
   assert.match(html, /waste\.coalescedHint/, 'die aria-label muss den Hinweistext tragen');
 });
 
 test('renderWasteWidget: der Deep-Link fuehrt auf /waste mit dem vom Server gelieferten ?type=&date=-Fragment', () => {
   const items = [{ type: type(1), next: occurrence(1, '2026-06-15') }];
-  const html = renderWasteWidget({ items, needsRefresh: false }, '1x2');
+  const html = markupOf(renderWasteWidget({ items, needsRefresh: false }, '1x2'));
   assert.match(html, /data-route="\/waste\?type=1&amp;date=2026-06-15"/, 'der Deep-Link muss den Server-Fragment-Vertrag uebernehmen (?type=<id>&date=<date>)');
 });
 
 test('renderWasteWidget: needsRefresh zeigt den Auffrischungs-Hinweis, sonst bleibt er weg', () => {
   const items = [{ type: type(1), next: occurrence(1, '2026-06-15') }];
-  const mit = renderWasteWidget({ items, needsRefresh: true }, '1x2');
+  const mit = markupOf(renderWasteWidget({ items, needsRefresh: true }, '1x2'));
   assert.match(mit, /waste\.sourceNeedsRefreshBadge/, 'needsRefresh muss den Hinweis zeigen (invariant #6)');
 
-  const ohne = renderWasteWidget({ items, needsRefresh: false }, '1x2');
+  const ohne = markupOf(renderWasteWidget({ items, needsRefresh: false }, '1x2'));
   assert.doesNotMatch(ohne, /sourceNeedsRefreshBadge/, 'ohne needsRefresh darf kein Hinweis erscheinen');
 });

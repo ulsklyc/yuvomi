@@ -22,6 +22,7 @@
  * Ausfuehren: npm run test:dashboard-calendar-selection
  */
 import test, { mock } from 'node:test';
+import { markupOf } from './lit-markup.js';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import http from 'node:http';
@@ -304,10 +305,10 @@ test('Kachel: Liste und "weitere"-Hinweis folgen der Auswahl', async () => {
   globalThis.window = { matchMedia: () => ({ matches: false }) };
   try {
     // 1x1 zeigt drei Zeilen: ohne Auswahl kommen mehr, die Fusszeile steht da.
-    const plain = dash.renderUpcomingEvents((await getJson('/')).upcomingEvents, { now, limit: 5, rows: 3 });
+    const plain = markupOf(dash.renderUpcomingEvents((await getJson('/')).upcomingEvents, { now, limit: 5, rows: 3 }));
     assert.match(plain, /dashboard\.eventsMoreAhead/);
     // Mit Auswahl passen alle in die drei Zeilen - nichts "weiter".
-    const picked = dash.renderUpcomingEvents((await getJson(query(`local:${ARBEIT}`))).upcomingEvents, { now, limit: 5, rows: 3 });
+    const picked = markupOf(dash.renderUpcomingEvents((await getJson(query(`local:${ARBEIT}`))).upcomingEvents, { now, limit: 5, rows: 3 }));
     assert.match(picked, /Arbeit 1/);
     assert.doesNotMatch(picked, /Familie 1/);
     assert.doesNotMatch(picked, /dashboard\.eventsMoreAhead/);

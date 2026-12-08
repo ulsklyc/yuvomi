@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { markupOf } from './lit-markup.js';
 import { randomUUID } from 'node:crypto';
 import http from 'node:http';
 import Database from 'better-sqlite3-multiple-ciphers';
@@ -27,7 +28,7 @@ const { __test: { renderFastingWidget } } = await import('../public/pages/dashbo
 test('dashboard owns the shared fasting control styles', () => {
   const sheet = cssSheet('dashboard.css');
   assert.ok(sheet.imports.includes('fasting-controls.css'), 'a page that loads dashboard.css gets the shared fasting control rules');
-  const [tile] = select(parseHtml(renderFastingWidget(/** @type {any} */ ({ settings: { clock_mode: 'auto', zone_mode: 'timer' }, active: null, lastCompleted: null }), '2x1')), '.widget');
+  const [tile] = select(parseHtml(markupOf(renderFastingWidget(/** @type {any} */ ({ settings: { clock_mode: 'auto', zone_mode: 'timer' }, active: null, lastCompleted: null }), '2x1'))), '.widget');
   assert.ok(tile, 'the fasting tile is drawn');
   const accent = sheet.value(tile, '--widget-accent');
   assert.equal(accent, sheet.resolve('var(--module-health)'), 'the fasting tile carries the Health tone');

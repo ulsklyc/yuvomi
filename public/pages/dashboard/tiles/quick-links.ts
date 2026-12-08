@@ -1,10 +1,12 @@
+import { html, nothing } from 'lit-html';
 import { t } from '/i18n.js';
-import { esc } from '/utils/html.js';
+import { safeUrl } from '/utils/safe-url.ts';
 import { quickLinkHost } from '/shared/quick-link-url.js';
 import { hasIcon } from '/utils/lucide-icons.js';
 import { prefersInkText } from '/utils/contrast.js';
-import { TILE_PARTS, tileColumns, tileSpanAttrs } from '../tile-grid.ts';
-import { widgetEmptyHtml, widgetHeader } from '../tile-parts.ts';
+import { TILE_PARTS, tileColumns, tileSpan } from '../tile-grid.ts';
+import { widgetEmpty, widgetHeader } from '../tile-parts.ts';
+import { lazyImage } from '../markup.ts';
 
 /* DIE KACHELREIHE (#469) - was sie ist und was sie bewusst nicht ist.
  *
@@ -52,11 +54,12 @@ function renderQuickLinkTile(s: QuickLink) {
   // ob es das Symbol gibt, fällt sie stattdessen auf ihren Buchstaben zurück.
   let face;
   if (s.icon_data) {
-    face = `<img src="${esc(s.icon_data)}" alt="" loading="lazy">`;
+    // Das Bild ist eine data:-Adresse: als Knoten gebaut (lazyImage), nicht ueber safeUrl().
+    face = lazyImage(s.icon_data);
   } else if (s.icon_name && hasIcon(s.icon_name)) {
-    face = `<i data-lucide="${esc(s.icon_name)}" aria-hidden="true"></i>`;
+    face = html`<i data-lucide="${s.icon_name}" aria-hidden="true"></i>`;
   } else {
-    face = `<span class="quick-link-tile__monogram" aria-hidden="true">${esc(quickLinkMonogram(name))}</span>`;
+    face = html`<span class="quick-link-tile__monogram" aria-hidden="true">${quickLinkMonogram(name)}</span>`;
   }
   // WEISS AUF EINER FREI GEWAEHLTEN FARBE IST NICHT IMMER LESBAR - dieselbe
   // Messung, die die Avatar-Initialen einmal gekostet hat (utils/contrast.js).
@@ -65,7 +68,7 @@ function renderQuickLinkTile(s: QuickLink) {
   // Die Farbe steht nur da, wenn es eine gibt - eine leere CSS-Variable ist
   // keine Farbe, sondern ein kaputtes Rezept (dieselbe Falle wie bei den
   // Notizen, siehe renderPinnedNotes).
-  const tint = s.color ? ` style="--quick-link-color:${esc(s.color)};"` : '';
+  const tint = s.color ? `--quick-link-color:${s.color};` : nothing;
   // `rel` und `referrerpolicy` sind hier keine Formalie: ein Ziel im Heimnetz
   // hat nichts davon zu erfahren, von welcher Adresse aus dieser Haushalt
   // seine Yuvomi-Instanz betreibt, und `noopener` nimmt der geöffneten Seite
@@ -73,15 +76,15 @@ function renderQuickLinkTile(s: QuickLink) {
   // Name und volle Adresse stehen im `title`: die Host-Zeile darunter ist
   // einzeilig und kuerzt, und eine gekuerzte Adresse darf nicht die einzige
   // Auskunft darueber sein, wohin die Kachel fuehrt.
-  return `<a class="quick-link-tile" href="${esc(s.url)}" target="_blank"
-             title="${esc(`${name} - ${s.url}`)}"
-             rel="noopener noreferrer" referrerpolicy="no-referrer"${tint}>
+  return html`<a class="quick-link-tile" href=${safeUrl(s.url)} target="_blank"
+             title="${name} - ${s.url}"
+             rel="noopener noreferrer" referrerpolicy="no-referrer" style=${tint}>
     <span class="quick-link-tile__face${ink}">${face}</span>
-    <span class="quick-link-tile__name">${esc(name)}</span>
-    ${host ? `<span class="quick-link-tile__host">${esc(host)}</span>` : ''}
+    <span class="quick-link-tile__name">${name}</span>
+    ${host ? html`<span class="quick-link-tile__host">${host}</span>` : nothing}
     ${s.visibility === 'private'
-      ? `<i data-lucide="lock" class="quick-link-tile__private" aria-label="${esc(t('quickLinks.privateBadge'))}"></i>`
-      : ''}
+      ? html`<i data-lucide="lock" class="quick-link-tile__private" aria-label="${t('quickLinks.privateBadge')}"></i>`
+      : nothing}
   </a>`;
 }
 
@@ -90,7 +93,7 @@ export function renderQuickLinks(items: QuickLink[] | null | undefined, size = '
   const header = widgetHeader('quicklinks', t('dashboard.quickLinksTitle'), list.length, null, null, 'dashboard');
   // Feste Spalten je Breite ab 768px (dashboard.css): drei schmal, sechs breit;
   // dazu die Kachel "Verwalten".
-  const span = tileSpanAttrs((s: string) => {
+  const span = tileSpan((s: string) => {
     if (!list.length) return { items: 0 };
     const rows = Math.ceil((list.length + 1) / (tileColumns(s) >= 2 ? 6 : 3));
     return { body: TILE_PARTS.quickLinksPad + rows * TILE_PARTS.quickLinkTile + (rows - 1) * TILE_PARTS.quickLinkGap };
@@ -101,19 +104,19 @@ export function renderQuickLinks(items: QuickLink[] | null | undefined, size = '
     // ausgeblendet ins Haus, wer es holt, hat noch nichts angelegt, und es gibt
     // keine zweite Seite, auf der er anfangen könnte. Deshalb nicht der stumme
     // Hinweis der anderen Kacheln, sondern der Weg selbst.
-    return `<div class="widget widget--quicklinks"${span}>
+    return html`<div class="widget widget--quicklinks" ${span}>
       ${header}
-      ${widgetEmptyHtml(t('quickLinks.emptyTitle'), { label: t('common.add'), attrs: { 'data-quick-links-manage': '' } }, 'quicklinks')}
+      ${widgetEmpty(t('quickLinks.emptyTitle'), { label: t('common.add'), attrs: { 'data-quick-links-manage': '' } }, 'quicklinks')}
     </div>`;
   }
 
-  return `<div class="widget widget--quicklinks"${span}>
+  return html`<div class="widget widget--quicklinks" ${span}>
     ${header}
     <div class="quick-link-row">
-      ${list.map(renderQuickLinkTile).join('')}
+      ${list.map(renderQuickLinkTile)}
       <button type="button" class="quick-link-tile quick-link-tile--add" data-quick-links-manage>
         <span class="quick-link-tile__face"><i data-lucide="pencil" aria-hidden="true"></i></span>
-        <span class="quick-link-tile__name">${esc(t('quickLinks.manage'))}</span>
+        <span class="quick-link-tile__name">${t('quickLinks.manage')}</span>
       </button>
     </div>
   </div>`;

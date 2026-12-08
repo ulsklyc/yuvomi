@@ -1,6 +1,5 @@
 import { html, nothing } from 'lit-html';
 import { t } from '/i18n.js';
-import { esc } from '/utils/html.js';
 import { getExtensionWidgetMeta, isExtensionWidget, buildDefaultWidgetConfig } from '/utils/extension-widgets.js';
 import { layoutHintTiles } from '/utils/dashboard-layout-hint.js';
 import { emptyHintHTML } from '/utils/empty-state.js';
@@ -9,10 +8,10 @@ import { renderHiddenWidgetsTray, renderWidgetCustomizeControls } from './custom
 import { widgetSizeClass } from './customize/options-data.ts';
 import { onDesktopStage } from './fab.ts';
 import { MEAL_ORDER, greeting, mastheadDateLabel } from './format.ts';
-import { drawnSpanRows, emptySpanAttrs, onPhoneStage, tileSpanOf } from './tile-grid.ts';
+import { drawnSpanRows, emptySpan, onPhoneStage, tileSpanOf } from './tile-grid.ts';
 import { asChild, draw, foreign, isEmptyMarkup } from './markup.ts';
 import type { Markup } from './markup.ts';
-import { skeletonWidget, widgetEmptyHtml, widgetHeader } from './tile-parts.ts';
+import { skeletonWidget, widgetEmpty, widgetHeader } from './tile-parts.ts';
 import { renderBudgetWidget } from './tiles/budget.ts';
 import { renderCalendarWidget } from './tiles/calendar.ts';
 import { renderCountdowns, renderUpcomingBirthdays } from './tiles/dates.ts';
@@ -150,7 +149,7 @@ export function renderWidgetBody(w: WidgetConfig, renderers: TileRenderers): Mar
   try {
     if (isExtensionWidget(w.id)) {
       return html`<div class="widget extension-widget-mount" data-extension-widget-mount="1">
-            ${foreign(widgetEmptyHtml(t('common.loading')))}
+            ${widgetEmpty(t('common.loading'))}
           </div>`;
     }
     return renderers[w.id](w.size, w.options);
@@ -240,7 +239,7 @@ export function renderDashboardSkeleton(user: DashboardUser | null = null, { hea
   const defaults = buildDefaultWidgetConfig().filter((w) => w.visible && isWidgetModuleEnabled(w.id));
   const hint = layoutHintTiles(defaults.map((w) => w.size));
   const tiles = hint.sizes
-    .map((size, i) => html`<div class="widget-wrapper ${widgetSizeClass(size)}" style=${hint.spans[i] ? `--tile-rows: ${hint.spans[i]}` : nothing}>${foreign(skeletonWidget(3))}</div>`);
+    .map((size, i) => html`<div class="widget-wrapper ${widgetSizeClass(size)}" style=${hint.spans[i] ? `--tile-rows: ${hint.spans[i]}` : nothing}>${skeletonWidget(3)}</div>`);
   return html`
     ${renderMastheadSkeleton(user, head)}
     <div class="dashboard__grid">${tiles}</div>
@@ -341,10 +340,9 @@ function widgetErrorSeal(id: string) {
 }
 
 export function renderWidgetError(id: string) {
-  const title = esc(widgetLabel(id));
-  return `<div class="widget widget--error" role="alert"${emptySpanAttrs('1x1')}>
-    ${widgetHeader(id, title, null, null, null, widgetErrorSeal(id))}
-    ${widgetEmptyHtml(t('dashboard.widgetError'), { label: t('common.retry'), icon: 'refresh-cw', attrs: { 'data-widget-retry': id } }, id)}
+  return html`<div class="widget widget--error" role="alert" ${emptySpan('1x1')}>
+    ${widgetHeader(id, widgetLabel(id), null, null, null, widgetErrorSeal(id))}
+    ${widgetEmpty(t('dashboard.widgetError'), { label: t('common.retry'), icon: 'refresh-cw', attrs: { 'data-widget-retry': id } }, id)}
   </div>`;
 }
 

@@ -1115,9 +1115,15 @@ test('jede Bewegung des Wetter-Widgets steht unter einer Bewegungs-Bedingung', (
   const page = overviewBuildSource();
   const css = read('../public/styles/dashboard.css');
 
-  const motionFn = page.match(/function weatherMotionAttr\([\s\S]*?\n}/);
-  assert.ok(motionFn, 'weatherMotionAttr() nicht gefunden.');
-  const motions = [...new Set([...motionFn[0].matchAll(/data-weather-motion="([a-z]+)"/g)].map((m) => m[1]))];
+  // Seit 2c-1 liefert `weatherMotionKey` die Gangart als Wert (die Kachel
+  // bindet ihn in lit, die Wand haengt ihn ueber `weatherMotionAttr` an); die
+  // Gangarten stehen deshalb als Rueckgabewerte dort, nicht als Attributtext.
+  const motionFn = page.match(/function weatherMotionKey\([\s\S]*?\n}/);
+  assert.ok(motionFn, 'weatherMotionKey() nicht gefunden.');
+  assert.match(page, /function weatherMotionAttr\([^)]*\)[^{]*\{\s*const motion = weatherMotionKey\([^)]*\);\s*return motion \? ` data-weather-motion="\$\{motion\}"`/,
+    'die Wand-Flaeche nimmt dieselbe Gangart');
+  assert.match(page, /data-weather-motion=\$\{motion \? motion : nothing\}/, 'die Kachel bindet dieselbe Gangart');
+  const motions = [...new Set([...motionFn[0].matchAll(/(?:return|:)\s*'([a-z]+)'/g)].map((m) => m[1]))];
   assert.ok(motions.length >= 4, `Nur ${motions.length} Gangarten gelesen - die Signatur greift nicht mehr.`);
 
   // DIE SIGNATUR IST „Wetter-Selektor + animation", NICHT EINE LISTE VON
@@ -13753,7 +13759,7 @@ test('row lists sit in exactly one carrier', () => {
     }
   }
   const page = overviewBuildSource();
-  assert.match(page, /function widgetRows\([^)]*\) \{\s*return `<\$\{tag\} class="widget__rows row-divided/,
+  assert.match(page, /function widgetRows\([^)]*\) \{\s*const classes = `widget__rows row-divided\$\{[^\n]*\n(?:\s*\/\/[^\n]*\n)*\s*return tag === 'ul' \? html`<ul class=\$\{classes\}>\$\{rows\}<\/ul>` : html`<div class=\$\{classes\}>\$\{rows\}<\/div>`;/,
     'die Zeilenfolge einer Kachel traegt `.row-divided`: die Kachel ist ihr EINER Traeger');
   for (const row of DASH_ROWS) {
     const uses = [...page.matchAll(new RegExp(`class="([^"]*\\b${row}\\b(?![\\w-])[^"]*)"`, 'g'))].map((m) => m[1]);
@@ -23348,8 +23354,12 @@ test('Dashboard: der Kachelname steht im Markup immer in esc()', () => {
   const lines = overviewBuildSource().split('\n');
   const offenders = [];
   lines.forEach((line, i) => {
-    if (/\$\{(?!esc\()[^}]*widgetLabel\(/.test(line)) offenders.push(`pages/dashboard.js:${i + 1}`);
+    // In einer lit-Vorlage ist der Kachelname ein gebundener Text an
+    // `widgetHeader` (esc() waere dort LIT-ESC); jeder andere Platz bleibt esc().
+    if (/\$\{(?!esc\()(?!widgetHeader\([^,]*, widgetLabel\()[^}]*widgetLabel\(/.test(line)) offenders.push(`pages/dashboard.js:${i + 1}`);
   });
+  assert.match(overviewBuildSource(), /export function widgetHeader\(widgetId: string, title: string,[\s\S]*?return html`[\s\S]*?<span class="widget__title-text">\$\{title\}<\/span>/,
+    'widgetHeader bindet den Titel als Text in einer lit-Vorlage');
   assert.deepEqual(offenders, [], 'widgetLabel() ohne esc() im Template');
 });
 

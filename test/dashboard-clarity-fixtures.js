@@ -13,6 +13,7 @@
  * Ausfuehren: keine eigene Suite - Helfer von test-dashboard-clarity.js.
  */
 import { overviewSession, renderOverview, withStage } from './overview-harness/index.js';
+import { markupOf } from './lit-markup.js';
 
 /** @typedef {import('./fake-dom.js').FakeElement} FakeElement */
 /** @typedef {import('./fake-dom.js').FakeDocument} FakeDocument */
@@ -163,7 +164,8 @@ export async function overviewCarrierMarkup(wrap) {
   const tasks = Array.from({ length: 9 }, (_, i) => ({ id: i + 1, title: `Aufgabe ${i}`, priority: 'none', status: 'open', due_date: today }));
   /** @type {any} */
   const t = __test;
-  return wrap(() => ({
+  // Renderer geben seit Phase 4 (2c) Vorlagen zurueck: je Teil das gezeichnete Markup.
+  return wrap(() => Object.fromEntries(Object.entries({
     overview: t.renderDashboardOverview({ display_name: 'Linda' }, false, null, {}),
     cockpit: t.renderTodayCockpit({ urgentTasks: tasks, users: [] }, [], false, { now: new Date() }),
     family: t.renderFamilyWidget([{ id: 1, display_name: 'Alex' }, { id: 2, display_name: 'Leo' }], { memberTodayTasks: [{ user_id: 1, open_count: 2 }] }),
@@ -175,5 +177,5 @@ export async function overviewCarrierMarkup(wrap) {
       housekeeping: { configured: true, present: true, presentSince: new Date().toISOString(), visitsThisMonth: 9 },
       health: { hasMeds: true, dosesTotal: 3, dosesTaken: 1, dosesSkipped: 0, lowStockCount: 0, nextDose: { time: '20:00', name: 'D3' } },
     }, 'EUR'),
-  }));
+  }).map(([part, value]) => [part, markupOf(value)])));
 }

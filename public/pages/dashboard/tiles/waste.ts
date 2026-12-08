@@ -1,9 +1,9 @@
+import { html, nothing } from 'lit-html';
 import { t } from '/i18n.js';
 import { relativeDateLabel } from '/utils/day-label.js';
 import { dateText } from '/utils/date-format.js';
-import { esc } from '/utils/html.js';
-import { TILE_PARTS, fillMoreAttrs, fillRowAttr, fillRows, listRowCap, tileSpanAttrs } from '../tile-grid.ts';
-import { emptyRouteAction, widgetEmptyHtml, widgetHeader, widgetRows } from '../tile-parts.ts';
+import { TILE_PARTS, fillMore, fillRows, listRowCap, tileSpan } from '../tile-grid.ts';
+import { emptyRouteAction, widgetEmpty, widgetHeader, widgetRows } from '../tile-parts.ts';
 
 // --------------------------------------------------------
 // Waste-Widget (naechste Abholung je aktivem Typ)
@@ -48,12 +48,12 @@ export function renderWasteWidget(waste: WasteData | null | undefined, size: str
   const items = waste?.items ?? [];
   const cap = listRowCap(size);
   const fill = fillRows(items.length, cap);
-  const span = tileSpanAttrs((s: string, k = 0) => ({ items: items.length, cap: listRowCap(s) + k, extra: waste?.needsRefresh ? TILE_PARTS.wasteWarning : 0 }), size, fill);
+  const span = tileSpan((s: string, k = 0) => ({ items: items.length, cap: listRowCap(s) + k, extra: waste?.needsRefresh ? TILE_PARTS.wasteWarning : 0 }), size, fill);
 
   if (!items.length) {
-    return `<div class="widget widget--waste"${span}>
+    return html`<div class="widget widget--waste" ${span}>
       ${widgetHeader('waste', t('nav.waste'), null, '/waste')}
-      ${widgetEmptyHtml(t('waste.emptyTypesTitle'), emptyRouteAction('/waste', t('common.add')), 'waste')}
+      ${widgetEmpty(t('waste.emptyTypesTitle'), emptyRouteAction('/waste', t('common.add')), 'waste')}
     </div>`;
   }
 
@@ -76,14 +76,14 @@ export function renderWasteWidget(waste: WasteData | null | undefined, size: str
     const type = entry.type;
     const next = entry.next;
     const accent = type.color || 'var(--color-border)';
-    const icon = type.icon ? `<i data-lucide="${esc(type.icon)}" class="waste-widget-row__icon" aria-hidden="true"></i>` : '';
+    const icon = type.icon ? html`<i data-lucide="${type.icon}" class="waste-widget-row__icon" aria-hidden="true"></i>` : nothing;
 
     if (!next) {
-      return `
-        <div class="list-row waste-widget-row" data-route="${esc(`/waste?type=${encodeURIComponent(String(type.id))}`)}" role="button" tabindex="0"${fillRowAttr(index, cap)}>
-          <span class="list-row__lead" aria-hidden="true"><span class="waste-widget-row__dot" style="--waste-color:${esc(accent)}"></span></span>
-          <span class="list-row__main"><span class="list-row__name waste-widget-row__name">${icon}${esc(type.name)}</span></span>
-          <span class="list-row__end waste-widget-row__date waste-widget-row__date--none">${esc(t('waste.noUpcomingPickup'))}</span>
+      return html`
+        <div class="list-row waste-widget-row" data-route=${`/waste?type=${encodeURIComponent(String(type.id))}`} role="button" tabindex="0" ?data-fill-row=${index >= cap}>
+          <span class="list-row__lead" aria-hidden="true"><span class="waste-widget-row__dot" style="--waste-color:${accent}"></span></span>
+          <span class="list-row__main"><span class="list-row__name waste-widget-row__name">${icon}${type.name}</span></span>
+          <span class="list-row__end waste-widget-row__date waste-widget-row__date--none">${t('waste.noUpcomingPickup')}</span>
         </div>`;
     }
 
@@ -94,36 +94,36 @@ export function renderWasteWidget(waste: WasteData | null | undefined, size: str
       ? next.origins.find((o) => o.kind === 'schedule' && o.original_date)?.original_date
       : null;
     const moved = next.moved
-      ? `<i data-lucide="move" class="waste-widget-row__flag" aria-label="${esc(t('waste.movedFromBadge', { date: movedOriginal ? dateText(movedOriginal) : '' }))}"></i>`
-      : '';
+      ? html`<i data-lucide="move" class="waste-widget-row__flag" aria-label="${t('waste.movedFromBadge', { date: movedOriginal ? dateText(movedOriginal) : '' })}"></i>`
+      : nothing;
     const coalesced = next.coalesced
-      ? `<i data-lucide="layers" class="waste-widget-row__flag" aria-label="${esc(t('waste.coalescedHint'))}"></i>`
-      : '';
+      ? html`<i data-lucide="layers" class="waste-widget-row__flag" aria-label="${t('waste.coalescedHint')}"></i>`
+      : nothing;
     const emphasize = next.date_key === earliestDate ? ' waste-widget-row__date--next' : '';
 
-    return `
-      <div class="list-row waste-widget-row" data-route="${esc(`/waste${next.deep_link}`)}" role="button" tabindex="0"${fillRowAttr(index, cap)}>
-        <span class="list-row__lead" aria-hidden="true"><span class="waste-widget-row__dot" style="--waste-color:${esc(accent)}"></span></span>
-        <span class="list-row__main"><span class="list-row__name waste-widget-row__name">${icon}${esc(type.name)}${moved}${coalesced}</span></span>
-        <span class="list-row__end waste-widget-row__date${emphasize}">${esc(relativeDateLabel(next.date_key))}</span>
+    return html`
+      <div class="list-row waste-widget-row" data-route=${`/waste${next.deep_link}`} role="button" tabindex="0" ?data-fill-row=${index >= cap}>
+        <span class="list-row__lead" aria-hidden="true"><span class="waste-widget-row__dot" style="--waste-color:${accent}"></span></span>
+        <span class="list-row__main"><span class="list-row__name waste-widget-row__name">${icon}${type.name}${moved}${coalesced}</span></span>
+        <span class="list-row__end waste-widget-row__date${emphasize}">${relativeDateLabel(next.date_key)}</span>
       </div>`;
-  }).join('');
+  });
 
   const rest = Math.max(0, sorted.length - Math.min(capped.length, cap));
   const more = rest > 0
-    ? `<p class="waste-widget-more"${fillMoreAttrs(fill, rest, 'dashboard.wasteMore')}>${esc(t('dashboard.wasteMore', { count: rest }))}</p>`
-    : '';
+    ? html`<p class="waste-widget-more" ${fillMore(fill, rest, 'dashboard.wasteMore')}>${t('dashboard.wasteMore', { count: rest })}</p>`
+    : nothing;
   // Quelle-braucht-Auffrischung (invariant #6) ist ein Source-, kein
   // Occurrence-Feld - eigener Fetch auf /waste/sources in ensureWasteSlice(),
   // dieselbe Badge-Bedeutung wie auf der Waste-Seite selbst (sourceHealthBadgeInfo).
   const refreshWarning = waste?.needsRefresh
-    ? `<div class="waste-widget__refresh-warning">
+    ? html`<div class="waste-widget__refresh-warning">
         <i data-lucide="alert-triangle" aria-hidden="true"></i>
-        <span>${esc(t('waste.sourceNeedsRefreshBadge'))}</span>
+        <span>${t('waste.sourceNeedsRefreshBadge')}</span>
       </div>`
-    : '';
+    : nothing;
 
-  return `<div class="widget widget--waste"${span}>
+  return html`<div class="widget widget--waste" ${span}>
     ${widgetHeader('waste', t('nav.waste'), upcomingCount, '/waste')}
     <div class="widget__body widget__body--rows">
       ${widgetRows(rows, { className: 'waste-widget' })}${more}

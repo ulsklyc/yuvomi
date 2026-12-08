@@ -599,7 +599,7 @@ test('Kachel: eine gewaehlte Liste ohne Offenes sagt, dass nichts offen ist, und
     { id: 3, name: 'Garten', open_count: 1, total_count: 1, items: [{ id: 30, name: 'Erde' }] },
     { id: 5, name: 'Fest', open_count: 0, total_count: 4, items: [] },
   ];
-  const html = dash.renderShoppingTile({ shoppingTile: { lists, openCount: 1, listCount: 2 }, shoppingLists: [], shoppingOpenCount: 14, shoppingOpenLists: 4 });
+  const html = markupOf(dash.renderShoppingTile({ shoppingTile: { lists, openCount: 1, listCount: 2 }, shoppingLists: [], shoppingOpenCount: 14, shoppingOpenLists: 4 }));
   const rows = html.split('class="list-row shopping-widget-list"').slice(1);
   assert.equal(rows.length, 2);
   assert.ok(!/shoppingListNothingOpen/.test(rows[0]), 'eine Liste mit Offenem traegt den Satz nicht');
@@ -618,24 +618,24 @@ test('Kachel: eine gewaehlte Liste, die der Deckel abschneidet, ist als "+1 weit
   // "nur Listen mit Offenem" (3 - 3 = 0) fehlte "Fest" stumm, obwohl Hinweis
   // und CHANGELOG sagen, eine gewaehlte Liste bleibe stehen.
   const four = await getJson(query(FEST, GARTEN, WOCHE, BAUMARKT));
-  const html = dash.renderShoppingTile(four);
+  const html = markupOf(dash.renderShoppingTile(four));
   assert.equal(html.split('class="list-row shopping-widget-list"').length - 1, 3);
   assert.ok(!html.includes('>Fest<'), 'Vorbedingung: die fertig gekaufte Liste ist abgeschnitten');
-  assert.match(html, /dashboard\.shoppingMoreLists\{&quot;count&quot;:1\}/);
+  assert.match(html, /dashboard\.shoppingMoreLists\{"count":1\}/);
 
   // Zwei gewaehlt, beide gezeigt (eine davon leer): kein "+n".
-  assert.ok(!/shoppingMoreLists/.test(dash.renderShoppingTile(await getJson(query(FEST, GARTEN)))));
+  assert.ok(!/shoppingMoreLists/.test(markupOf(dash.renderShoppingTile(await getJson(query(FEST, GARTEN))))));
   // Fuenf gewaehlt: "+2".
-  assert.match(dash.renderShoppingTile(await getJson(query(FEST, GARTEN, WOCHE, BAUMARKT, DROGERIE))), /shoppingMoreLists\{&quot;count&quot;:2\}/);
+  assert.match(markupOf(dash.renderShoppingTile(await getJson(query(FEST, GARTEN, WOCHE, BAUMARKT, DROGERIE)))), /shoppingMoreLists\{"count":2\}/);
 });
 
 test('Kachel: ohne Auswahl liest sie die geteilten Felder, und "+n weitere Listen" bleibt wie zuvor', async () => {
   const lists = [1, 2, 3].map((id) => ({ id, name: `L${id}`, open_count: 2, total_count: 2, items: [] }));
-  assert.match(dash.renderShoppingLists(lists, 14, 5), /dashboard\.shoppingMoreLists\{&quot;count&quot;:2\}/);
-  assert.ok(!/shoppingMoreLists/.test(dash.renderShoppingLists(lists, 6, 3)));
+  assert.match(markupOf(dash.renderShoppingLists(lists, 14, 5)), /dashboard\.shoppingMoreLists\{"count":2\}/);
+  assert.ok(!/shoppingMoreLists/.test(markupOf(dash.renderShoppingLists(lists, 6, 3))));
   // Durch die echte Antwort: vier Listen mit Offenem, drei gezeigt, "+1", Badge 14.
-  const html = dash.renderShoppingTile(await getJson('/'));
-  assert.match(html, /shoppingMoreLists\{&quot;count&quot;:1\}/);
+  const html = markupOf(dash.renderShoppingTile(await getJson('/')));
+  assert.match(html, /shoppingMoreLists\{"count":1\}/);
   assert.match(html, /widget__badge[^>]*>14</);
 });
 

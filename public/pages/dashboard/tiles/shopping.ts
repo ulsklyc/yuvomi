@@ -1,9 +1,9 @@
+import { html, nothing } from 'lit-html';
 import { t } from '/i18n.js';
-import { esc } from '/utils/html.js';
 import { TILE_GEOMETRY } from '/utils/dashboard-widgets.js';
 import { MODULE_ICON } from '/nav-icons.js';
-import { TILE_PARTS, emptySpanAttrs, listMoreLine, listTotal, tileSpanAttrs } from '../tile-grid.ts';
-import { emptyRouteAction, widgetEmptyHtml, widgetHeader, widgetRows } from '../tile-parts.ts';
+import { TILE_PARTS, emptySpan, listMoreLine, listTotal, tileSpan } from '../tile-grid.ts';
+import { emptyRouteAction, widgetEmpty, widgetHeader, widgetRows } from '../tile-parts.ts';
 
 // --------------------------------------------------------
 // Shopping-Widget
@@ -46,9 +46,9 @@ export function renderShoppingTile(data: ShoppingData | null | undefined, size =
 
 export function renderShoppingLists(lists: ShoppingList[], openTotal: number | null = null, listTotalCount: number | null = null, size = '2x1') {
   if (!lists.length) {
-    return `<div class="widget widget--shopping"${emptySpanAttrs(size)}>
+    return html`<div class="widget widget--shopping" ${emptySpan(size)}>
       ${widgetHeader('shopping', t('nav.shopping'), 0, '/shopping')}
-      ${widgetEmptyHtml(t('dashboard.noShoppingLists'), emptyRouteAction('/shopping', t('common.add')), 'shopping')}
+      ${widgetEmpty(t('dashboard.noShoppingLists'), emptyRouteAction('/shopping', t('common.add')), 'shopping')}
     </div>`;
   }
 
@@ -69,12 +69,12 @@ export function renderShoppingLists(lists: ShoppingList[], openTotal: number | n
       ? Math.round(((list.total_count - list.open_count) / list.total_count) * 100)
       : 0;
 
-    const itemsHtml = list.items.map((item) => `
+    const itemsHtml = list.items.map((item) => html`
       <div class="shopping-widget-item">
-        <span class="shopping-widget-item__name">${esc(item.name)}</span>
-        ${item.quantity ? `<span class="shopping-widget-item__qty">${esc(item.quantity)}</span>` : ''}
+        <span class="shopping-widget-item__name">${item.name}</span>
+        ${item.quantity ? html`<span class="shopping-widget-item__qty">${item.quantity}</span>` : nothing}
       </div>
-    `).join('');
+    `);
 
     const moreCount = list.open_count - list.items.length;
 
@@ -87,12 +87,12 @@ export function renderShoppingLists(lists: ShoppingList[], openTotal: number | n
     // auf der Einkaufsseite auf die erste Liste zurueck.
     const listRoute = `/shopping?list=${encodeURIComponent(String(list.id))}`;
 
-    return `
-      <div class="list-row shopping-widget-list" data-route="${esc(listRoute)}" role="button" tabindex="0">
+    return html`
+      <div class="list-row shopping-widget-list" data-route=${listRoute} role="button" tabindex="0">
         <span class="list-row__lead shopping-widget-list__icon" aria-hidden="true"><i data-lucide="${MODULE_ICON.shopping}"></i></span>
         <div class="list-row__main">
         <div class="shopping-widget-list__header">
-          <span class="list-row__name shopping-widget-list__name">${esc(list.name)}</span>
+          <span class="list-row__name shopping-widget-list__name">${list.name}</span>
           <span class="list-row__end shopping-widget-list__count">${list.total_count - list.open_count}/${list.total_count}</span>
         </div>
         <div class="shopping-widget-list__progress">
@@ -102,13 +102,13 @@ export function renderShoppingLists(lists: ShoppingList[], openTotal: number | n
           ${itemsHtml}
           ${listMoreLine('dashboard.shoppingMore', moreCount)}
           ${/* Eine AUSGEWAEHLTE Liste steht auch ohne Offenes da (#1818): die
-                Zeile bleibt der Weg zu ihr und sagt, warum sie leer ist. */ ''}
-          ${list.open_count === 0 ? `<div class="shopping-widget-item shopping-widget-item--more">${esc(t('dashboard.shoppingListNothingOpen'))}</div>` : ''}
+                Zeile bleibt der Weg zu ihr und sagt, warum sie leer ist. */ nothing}
+          ${list.open_count === 0 ? html`<div class="shopping-widget-item shopping-widget-item--more">${t('dashboard.shoppingListNothingOpen')}</div>` : nothing}
         </div>
         </div>
       </div>
     `;
-  }).join('');
+  });
 
   /* Je Liste eine zusammengesetzte Zeile (U11): Name und Zahl, Balken, die
    * Artikel in je einer Zeile, ggf. "+N weitere" bzw. "nichts offen". */
@@ -118,10 +118,10 @@ export function renderShoppingLists(lists: ShoppingList[], openTotal: number | n
       + (list.open_count - n > 0 ? TILE_PARTS.shoppingMore : 0) + (list.open_count === 0 ? TILE_PARTS.shoppingNothing : 0);
   };
   const listsPx = lists.reduce((sum, list, i) => sum + listPx(list) + (i ? 1 : 0), 0);
-  const span = tileSpanAttrs(() => ({
+  const span = tileSpan(() => ({
     body: TILE_GEOMETRY.rowsPad + listsPx + (moreLists > 0 ? TILE_GEOMETRY.more : 0),
   }), size);
-  return `<div class="widget widget--shopping"${span}>
+  return html`<div class="widget widget--shopping" ${span}>
     ${widgetHeader('shopping', t('nav.shopping'), totalOpen, '/shopping')}
     <div class="widget__body widget__body--rows">${widgetRows(listsHtml)}${listMoreLine('dashboard.shoppingMoreLists', moreLists)}</div>
   </div>`;

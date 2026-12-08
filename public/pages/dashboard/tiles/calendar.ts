@@ -1,8 +1,10 @@
+import { html, nothing } from 'lit-html';
 import { t, timeSuffix, formatTime, formatDayMonth } from '/i18n.js';
 import { resolveEventColor } from '/shared/event-color.js';
 import { buildWeekStrip } from '/utils/week-strip.js';
 import { relativeDateLabel } from '/utils/day-label.js';
-import { fmtLocation, esc } from '/utils/html.js';
+import { fmtLocation } from '/utils/html.js';
+import { safeUrl } from '/utils/safe-url.ts';
 import { todayKey as householdToday } from '/shared/date.js';
 import { zonedDateKey } from '/shared/timezone.js';
 import { localizeBirthdayEvent } from '/utils/birthday-event.js';
@@ -10,10 +12,14 @@ import { renderAvatarStack } from '/components/user-multi-select.js';
 import { nearestPreset, TILE_GEOMETRY } from '/utils/dashboard-widgets.js';
 import { EVENT_LIMIT_DEFAULT, clampEventLimit } from '/shared/dashboard-event-limit.js';
 import { calendarEventRoute, eventHasEnded, householdNowStamp, overviewEventSpan, overviewEventTime } from '../events.ts';
-import { TILE_PARTS, calendarRowCap, fillMoreAttrs, fillRowAttr, onPhoneStage, tileSpanAttrs } from '../tile-grid.ts';
-import { widgetEmptyHtml, widgetHeader, widgetRows } from '../tile-parts.ts';
+import { TILE_PARTS, calendarRowCap, fillMore, onPhoneStage, tileSpan } from '../tile-grid.ts';
+import { widgetEmpty, widgetHeader, widgetRows } from '../tile-parts.ts';
+import { foreign } from '../markup.ts';
 import { ENDED_EVENTS_SHOWN } from './tasks.ts';
 import type { AssignedUser } from './family.ts';
+
+/** Die Spanne einer Kachel als Element-Bindung (`tileSpan`), oder nichts. */
+type TileSpanBinding = ReturnType<typeof tileSpan>;
 
 interface CalendarEvent {
   id: number | string;
@@ -40,7 +46,7 @@ interface CalendarOptions {
  * Anpassen-Modus steht bis zum Speichern die alte Antwort da, und wer von
  * zwoelf auf fuenf zurueckstellt, soll fuenf sehen und nicht zwoelf bis zum
  * naechsten Abruf. */
-export function renderUpcomingEvents(allEvents: CalendarEvent[], { now = new Date(), limit = EVENT_LIMIT_DEFAULT, rows = clampEventLimit(limit), span = '', fill = 0 }: { now?: Date; limit?: number; rows?: number; span?: string; fill?: number } = {}) {
+export function renderUpcomingEvents(allEvents: CalendarEvent[], { now = new Date(), limit = EVENT_LIMIT_DEFAULT, rows = clampEventLimit(limit), span = nothing, fill = 0 }: { now?: Date; limit?: number; rows?: number; span?: TileSpanBinding; fill?: number } = {}) {
   const todayKey = zonedDateKey(now);
   const nowStamp = householdNowStamp(now);
   const endedToday = allEvents.filter((e) => overviewEventSpan(e, todayKey).day === todayKey && eventHasEnded(e, nowStamp));
@@ -55,9 +61,9 @@ export function renderUpcomingEvents(allEvents: CalendarEvent[], { now = new Dat
   const events = [...ended, ...ahead, ...extraAhead];
   const firstExtra = ended.length + ahead.length;
   if (!events.length) {
-    return `<div class="widget widget--calendar"${span}>
+    return html`<div class="widget widget--calendar" ${span}>
       ${widgetHeader('calendar', t('nav.calendar'), 0, '/calendar')}
-      ${widgetEmptyHtml(t('dashboard.noEvents'))}
+      ${widgetEmpty(t('dashboard.noEvents'))}
     </div>`;
   }
 
@@ -80,23 +86,23 @@ export function renderUpcomingEvents(allEvents: CalendarEvent[], { now = new Dat
     // ist der Tag das erste Wort der Zeile, der Zustand haengt weiter nicht an
     // der Farbe allein ("Vorbei" statt "Heute").
     const when = isEnded ? t('dashboard.eventEnded') : isToday ? t('common.today') : relativeDateLabel(dayKey);
-    const rest = [timeStr, e.location ? fmtLocation(e.location) : '', e.cal_name || ''].filter(Boolean).map((part) => esc(part));
+    const rest = [timeStr, e.location ? fmtLocation(e.location) : '', e.cal_name || ''].filter(Boolean);
     const whenClass = isToday && !isEnded ? ' event-item__when--today' : '';
-    return `
-      <div class="list-row event-item${isEnded ? ' event-item--ended' : ''}" data-route="${esc(calendarEventRoute(e))}" role="button" tabindex="0"${fillRowAttr(index, firstExtra)}>
+    return html`
+      <div class="list-row event-item${isEnded ? ' event-item--ended' : ''}" data-route=${calendarEventRoute(e)} role="button" tabindex="0" ?data-fill-row=${index >= firstExtra}>
         <!-- Dieselbe Regel wie im Kalender, aus derselben Datei. Hier stand
              e.color || e.cal_color - dieselbe Frage ohne den Zweig fuer die
              zugewiesene Person, was seit #891 zwei verschiedene Antworten
              gegeben haette. -->
-        <span class="list-row__lead event-item__lead" aria-hidden="true"><span class="event-item__bar" style="background-color:${esc(resolveEventColor(e))}"></span></span>
+        <span class="list-row__lead event-item__lead" aria-hidden="true"><span class="event-item__bar" style="background-color:${resolveEventColor(e)}"></span></span>
         <div class="list-row__main event-item__content">
-          <div class="list-row__name event-item__title">${esc(e.title)}</div>
-          <div class="list-row__meta event-item__time"><span class="event-item__when${whenClass}">${esc(when)}</span>${rest.map((part) => ` · ${part}`).join('')}</div>
+          <div class="list-row__name event-item__title">${e.title}</div>
+          <div class="list-row__meta event-item__time"><span class="event-item__when${whenClass}">${when}</span>${rest.map((part) => ` · ${part}`)}</div>
         </div>
-        ${renderAvatarStack(e.assigned_users ?? [], { size: 28 })}
+        ${foreign(renderAvatarStack(e.assigned_users ?? [], { size: 28 }))}
       </div>
     `;
-  }).join('');
+  });
 
   // HOECHSTENS EINE ZUSATZZEILE (Codex-Review zu PR #2117). Jede 1x1-Liste
   // traegt drei Zeilen plus „+N weitere"; Faltzeile UND Fusszeile machten die
@@ -106,8 +112,8 @@ export function renderUpcomingEvents(allEvents: CalendarEvent[], { now = new Dat
   const moreAhead = rows < clampEventLimit(limit) && aheadAll.length > ahead.length;
   const earlierText = folded > 0 ? t('dashboard.eventsEndedMore', { count: folded }) : '';
   const earlier = earlierText && !moreAhead
-    ? `<p class="event-list__earlier">${esc(earlierText)}</p>`
-    : '';
+    ? html`<p class="event-list__earlier">${earlierText}</p>`
+    : nothing;
   // KEINE BADGE: die Liste ist nach vorn offen und bei der gewaehlten Stufe
   // (5, 8 oder 12) geschnitten, eine Gesamtzahl gibt es nicht. „5" stuende
   // genau so lange da, wie mindestens fuenf Termine kommen - eine Zahl, die
@@ -119,9 +125,9 @@ export function renderUpcomingEvents(allEvents: CalendarEvent[], { now = new Dat
   // Stehen alle Zusatzzeilen, ist nichts Kommendes mehr verborgen: die Zeile
   // geht, oder sie behaelt die Faltzeile (`data-more-done`).
   const more = moreAhead
-    ? `<p class="widget-list-more"${fillMoreAttrs(extraAhead.length, extraAhead.length, '', earlierText)}>${esc([earlierText, t('dashboard.eventsMoreAhead')].filter(Boolean).join(' · '))}</p>`
-    : '';
-  return `<div class="widget widget--calendar"${span}>
+    ? html`<p class="widget-list-more" ${fillMore(extraAhead.length, extraAhead.length, '', earlierText)}>${[earlierText, t('dashboard.eventsMoreAhead')].filter(Boolean).join(' · ')}</p>`
+    : nothing;
+  return html`<div class="widget widget--calendar" ${span}>
     ${widgetHeader('calendar', t('nav.calendar'), null, '/calendar')}
     <div class="widget__body widget__body--rows">${earlier}${widgetRows(items)}${more}</div>
   </div>`;
@@ -144,7 +150,7 @@ export function renderUpcomingEvents(allEvents: CalendarEvent[], { now = new Dat
 const WEEKDAY_SHORT_KEYS = ['dayShortSunday', 'dayShortMonday', 'dayShortTuesday', 'dayShortWednesday', 'dayShortThursday', 'dayShortFriday', 'dayShortSaturday'];
 const WEEKDAY_LONG_KEYS = ['dayLongSunday', 'dayLongMonday', 'dayLongTuesday', 'dayLongWednesday', 'dayLongThursday', 'dayLongFriday', 'dayLongSaturday'];
 
-function renderWeekStrip(weekEvents: CalendarEvent[] | null | undefined, span = '') {
+function renderWeekStrip(weekEvents: CalendarEvent[] | null | undefined, span: TileSpanBinding = nothing) {
   // Geburtstage tragen serverseitig einen sprachneutralen Titel (#524) - hier
   // und nicht im Ladepfad uebersetzt, weil der Titel nur im Tagesnamen steht.
   const events = (Array.isArray(weekEvents) ? weekEvents : []).map(localizeBirthdayEvent);
@@ -156,26 +162,26 @@ function renderWeekStrip(weekEvents: CalendarEvent[] | null | undefined, span = 
     const countLabel = day.count ? t('dashboard.weekDayEvents', { count: day.count }) : t('dashboard.noEvents');
     const label = `${dateLabel}${day.isToday ? `, ${t('common.today')}` : ''}: ${countLabel}`;
     const route = `/calendar?date=${day.key}`;
-    const dots = day.dots.map((dot) => `<span class="week-strip__dot" style="--dot-color:${esc(dot.color)}"></span>`).join('');
-    const more = day.more ? `<span class="week-strip__more">+${day.more}</span>` : '';
-    return `
-      <a href="${route}" data-route="${route}" class="week-strip__day${day.isToday ? ' week-strip__day--today' : ''}"
-         style="grid-column:${column};grid-row:1 / span ${lanes + 2}" ${day.isToday ? 'aria-current="date"' : ''}
-         aria-label="${esc(label)}"${day.titles.length ? ` title="${esc(day.titles.join(', '))}"` : ''}></a>
+    const dots = day.dots.map((dot) => html`<span class="week-strip__dot" style="--dot-color:${dot.color}"></span>`);
+    const more = day.more ? html`<span class="week-strip__more">+${day.more}</span>` : nothing;
+    return html`
+      <a href=${safeUrl(route)} data-route=${route} class="week-strip__day${day.isToday ? ' week-strip__day--today' : ''}"
+         style="grid-column:${column};grid-row:1 / span ${lanes + 2}" aria-current=${day.isToday ? 'date' : nothing}
+         aria-label="${label}" title=${day.titles.length ? day.titles.join(', ') : nothing}></a>
       <span class="week-strip__head${day.isToday ? ' week-strip__head--today' : ''}" style="grid-column:${column}" aria-hidden="true">
-        <span class="week-strip__weekday">${esc(t(`calendar.${WEEKDAY_SHORT_KEYS[day.weekday]}`))}</span>
+        <span class="week-strip__weekday">${t(`calendar.${WEEKDAY_SHORT_KEYS[day.weekday]}`)}</span>
         <span class="week-strip__date">${day.dayOfMonth}</span>
       </span>
       <span class="week-strip__dots" style="grid-column:${column};grid-row:${lanes + 2}" aria-hidden="true">${dots}${more}</span>`;
-  }).join('');
-  const bands = strip.bands.map((band) => `
+  });
+  const bands = strip.bands.map((band) => html`
       <span class="week-strip__band${band.continuesBefore ? ' week-strip__band--before' : ''}${band.continuesAfter ? ' week-strip__band--after' : ''}"
-            style="grid-column:${band.startIndex + 1} / ${band.endIndex + 2};grid-row:${band.lane + 2};--dot-color:${esc(band.color)}"
-            aria-hidden="true"></span>`).join('');
+            style="grid-column:${band.startIndex + 1} / ${band.endIndex + 2};grid-row:${band.lane + 2};--dot-color:${band.color}"
+            aria-hidden="true"></span>`);
   const empty = strip.days.every((day) => day.count === 0)
-    ? `<p class="week-strip__empty">${t('dashboard.weekStripEmpty')}</p>`
-    : '';
-  return `<div class="widget widget--calendar widget--week"${span}>
+    ? html`<p class="week-strip__empty">${t('dashboard.weekStripEmpty')}</p>`
+    : nothing;
+  return html`<div class="widget widget--calendar widget--week" ${span}>
     ${widgetHeader('calendar', t('dashboard.weekStripTitle'), null, '/calendar')}
     <div class="widget__body">
       <div class="week-strip">${days}${bands}</div>
@@ -190,7 +196,7 @@ function renderWeekStrip(weekEvents: CalendarEvent[] | null | undefined, span = 
 export function renderCalendarWidget(data: CalendarData | null | undefined, size: string | null | undefined, options: CalendarOptions = {}) {
   const model = calendarTileModel(data, options);
   const fill = model.fillFor(size ?? '1x2');
-  const span = tileSpanAttrs(model, size ?? '1x2', fill);
+  const span = tileSpan(model, size ?? '1x2', fill);
   return nearestPreset(size ?? '1x2') === '2x1'
     ? renderWeekStrip(data?.weekEvents, span)
     : renderUpcomingEvents(data?.upcomingEvents ?? [], { limit: options?.limit, rows: calendarRowCap(size, options?.limit), span, fill });

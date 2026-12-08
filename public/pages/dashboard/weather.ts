@@ -1,11 +1,13 @@
 import { api } from '/api.js';
 import { t, getLocale } from '/i18n.js';
+import { html, nothing } from 'lit-html';
 import { esc } from '/utils/html.js';
 import { nearestPreset } from '/utils/dashboard-widgets.js';
 import { showToast } from '/utils/toast-show.js';
-import { TILE_PARTS, emptySpanAttrs, tileSpanAttrs } from './tile-grid.ts';
-import { widgetEmptyHtml, widgetHeader } from './tile-parts.ts';
+import { TILE_PARTS, emptySpan, tileSpan } from './tile-grid.ts';
+import { widgetEmpty, widgetHeader } from './tile-parts.ts';
 import { draw } from './markup.ts';
+import { safeUrl } from '/utils/safe-url.ts';
 
 /** Temperature units the provider answers in. */
 export type WeatherUnits = 'metric' | 'imperial' | 'standard';
@@ -117,7 +119,7 @@ export function weatherToneAttr(icon: string): string {
  * danach). Ändert Lucide seinen Aufbau, greift die Regel nicht mehr und die
  * Glyphe steht still - der schlechtestmögliche Ausgang ist kein Defekt.
  */
-export function weatherMotionAttr(icon: string): string {
+function weatherMotionKey(icon: string): string {
   const key = String(icon || '');
   const owm = /^(\d{2})([dn])$/.exec(key);
   const code = owm?.[1];
@@ -125,19 +127,25 @@ export function weatherMotionAttr(icon: string): string {
   // die Sonne hat ihre Strahlen nie gedreht. Das Tag/Nacht-Suffix ist eine
   // Eigenheit der OWM-Codes und wird deshalb auch nur dort gelesen - aus dem
   // Lucide-Namen kommt es nie.
-  if (key === 'sun') return ' data-weather-motion="rays"';
+  if (key === 'sun') return 'rays';
   if (key === 'moon') return '';
-  if (code === '01') return owm![2] === 'n' ? '' : ' data-weather-motion="rays"';
+  if (code === '01') return owm![2] === 'n' ? '' : 'rays';
   if (key === 'cloud-rain' || key === 'cloud-drizzle' || key === 'cloud-snow'
       || code === '09' || code === '10' || code === '13') {
-    return ' data-weather-motion="fall"';
+    return 'fall';
   }
-  if (key === 'cloud-lightning' || code === '11') return ' data-weather-motion="flash"';
+  if (key === 'cloud-lightning' || code === '11') return 'flash';
   if (key === 'cloud' || key === 'cloud-sun' || key === 'cloud-moon'
       || code === '02' || code === '03' || code === '04' || code === '50') {
-    return ' data-weather-motion="drift"';
+    return 'drift';
   }
   return '';
+}
+
+/** `weatherMotionKey` als Attributfolge fuer die Wand-Flaeche, die sich bis 2c-3 aus Strings baut. */
+export function weatherMotionAttr(icon: string): string {
+  const motion = weatherMotionKey(icon);
+  return motion ? ` data-weather-motion="${motion}"` : '';
 }
 
 /**
@@ -241,6 +249,26 @@ export function weatherTodayRange(weather: WeatherData | null | undefined, cls: 
     </span>`;
 }
 
+/** `weatherTodayRange` als Vorlage (die Kachel). */
+function weatherTodayRangeTemplate(weather: WeatherData | null | undefined, cls: string) {
+  const hi = weatherNumber(weather?.today?.temp_max);
+  const lo = weatherNumber(weather?.today?.temp_min);
+  if (hi === null || lo === null) return nothing;
+  return html`<span class=${cls} role="img" aria-label=${t('dashboard.weatherHighLow', { max: hi, min: lo })}>
+      <span class="${cls}-high" aria-hidden="true">${hi}°</span>
+      <span class="${cls}-low" aria-hidden="true">${lo}°</span>
+    </span>`;
+}
+
+/** `weatherIconHtml` als Vorlage (die Kachel). */
+function weatherIcon(weather: WeatherData | null | undefined, icon: string, cls: string, size: number, desc: string) {
+  if (weather?.provider === 'open-meteo') {
+    return html`<i data-lucide=${icon} class=${cls} aria-hidden="true"></i>`;
+  }
+  return html`<img class=${cls} src=${safeUrl(`${WEATHER_ICON_BASE}${icon}`)}
+           alt=${desc} width=${size} height=${size} loading="lazy">`;
+}
+
 /**
  * Die Tagesspanne der Verlaufszeile, normiert auf die Spanne der GANZEN
  * Vorhersage. Erst dadurch sagt der Balken etwas: eine Zeile aus fünf gleich
@@ -283,16 +311,16 @@ export function weatherSpanModel(forecast: WeatherDay[] | null | undefined) {
  * mehr als grauer Eigenbau-Kreis, der absolut ueber der Karte schwebte und dafuer
  * dem Kopf per z-index das Treffen abringen musste. */
 function weatherRefreshButton() {
-  return `<button type="button" class="btn btn--secondary btn--icon weather-widget__refresh" id="weather-refresh-btn"
-            aria-label="${esc(t('dashboard.weatherRefresh'))}" title="${esc(t('dashboard.weatherRefreshTitle'))}">
+  return html`<button type="button" class="btn btn--secondary btn--icon weather-widget__refresh" id="weather-refresh-btn"
+            aria-label=${t('dashboard.weatherRefresh')} title=${t('dashboard.weatherRefreshTitle')}>
         <i data-lucide="refresh-cw" aria-hidden="true"></i>
       </button>`;
 }
 
 export function renderWeatherWidget(weather: WeatherData | null, size = '2x1') {
-  if (!weather) return '';
+  if (!weather) return nothing;
   // Jetzt-Block mit oder ohne Vorhersage daneben/darunter - eine Hoehe je Groesse.
-  const span = tileSpanAttrs((s: string) => ({ body: TILE_PARTS.weather[nearestPreset(s) as keyof typeof TILE_PARTS.weather] ?? TILE_PARTS.weather['2x1'] }), size);
+  const span = tileSpan((s: string) => ({ body: TILE_PARTS.weather[nearestPreset(s) as keyof typeof TILE_PARTS.weather] ?? TILE_PARTS.weather['2x1'] }), size);
 
   const { city, current, forecast, units } = weather;
 
@@ -300,7 +328,7 @@ export function renderWeatherWidget(weather: WeatherData | null, size = '2x1') {
   const windUnit   = units === 'imperial' ? 'mph' : 'km/h';
 
   const descText = (desc: string) => weatherDescText(weather, desc);
-  const iconHtml = (icon: string, cls: string, size: number, desc: string) => weatherIconHtml(weather, icon, cls, size, desc);
+  const iconHtml = (icon: string, cls: string, size: number, desc: string) => weatherIcon(weather, icon, cls, size, desc);
 
   const spanOf = weatherSpanModel(forecast);
 
@@ -312,12 +340,12 @@ export function renderWeatherWidget(weather: WeatherData | null, size = '2x1') {
     const band = weatherTempBand(d.temp_max, units);
     const span = spanOf?.(d);
     const spanHtml = span
-      ? `<div class="weather-forecast__span"${band ? ` data-weather-band="${band}"` : ''}
+      ? html`<div class="weather-forecast__span" data-weather-band=${band ? band : nothing}
               style="--span-from:${span.from.toFixed(4)};--span-to:${span.to.toFixed(4)}" aria-hidden="true"></div>`
-      : '';
-    return `
+      : nothing;
+    return html`
       <div class="weather-forecast__day${extraCls}">
-        <div class="weather-forecast__label${weatherIsToday(weather, d.date) ? ' weather-forecast__label--today' : ''}">${esc(label)}</div>
+        <div class="weather-forecast__label${weatherIsToday(weather, d.date) ? ' weather-forecast__label--today' : ''}">${label}</div>
         ${iconHtml(d.icon, 'weather-forecast__icon', 32, descText(d.desc))}
         <div class="weather-forecast__temps">
           <span class="weather-forecast__high">${d.temp_max}°</span>
@@ -325,25 +353,27 @@ export function renderWeatherWidget(weather: WeatherData | null, size = '2x1') {
         </div>
         ${spanHtml}
       </div>`;
-  }).join('');
+  });
 
-  return `
-    <div class="widget widget--weather weather-widget" id="weather-widget"${span}${weatherToneAttr(current.icon)}${weatherMotionAttr(current.icon)}>
+  const tone = weatherToneKey(current.icon);
+  const motion = weatherMotionKey(current.icon);
+  return html`
+    <div class="widget widget--weather weather-widget" id="weather-widget" ${span} data-weather-tone=${tone ? tone : nothing} data-weather-motion=${motion ? motion : nothing}>
       ${widgetHeader('weather', t('dashboard.weather'), null, null, null, 'dashboard', { action: weatherRefreshButton() })}
       <div class="weather-widget__inner">
         <div class="weather-widget__main">
           <div class="weather-widget__left">
-            <div class="weather-widget__temp">${esc(current.temp)}${unitSymbol}</div>
-            ${weatherTodayRange(weather, 'weather-widget__range')}
-            <div class="weather-widget__desc">${esc(descText(current.desc))}</div>
-            ${city ? `<div class="weather-widget__city">${esc(city)}</div>` : ''}
+            <div class="weather-widget__temp">${current.temp}${unitSymbol}</div>
+            ${weatherTodayRangeTemplate(weather, 'weather-widget__range')}
+            <div class="weather-widget__desc">${descText(current.desc)}</div>
+            ${city ? html`<div class="weather-widget__city">${city}</div>` : nothing}
             <div class="weather-widget__meta">
               ${t('dashboard.weatherFeelsLike', { temp: current.feels_like, humidity: current.humidity, wind: current.wind_speed, windUnit })}
             </div>
           </div>
           <span class="weather-widget__glyph">${iconHtml(current.icon, 'weather-widget__icon', 80, descText(current.desc))}</span>
         </div>
-        ${forecast.length ? `<div class="weather-forecast">${forecastHtml}</div>` : ''}
+        ${forecast.length ? html`<div class="weather-forecast">${forecastHtml}</div>` : nothing}
       </div>
     </div>`;
 }
@@ -355,10 +385,10 @@ export function renderWeatherWidget(weather: WeatherData | null, size = '2x1') {
 // Der Aktualisieren-Knopf bleibt - er ist der Weg zurueck, und
 // `wireWeatherRefresh` tauscht die Kachel bei Erfolg aus.
 export function renderWeatherUnavailable(size = '2x1') {
-  return `
-    <div class="widget widget--weather weather-widget weather-widget--unavailable" id="weather-widget"${emptySpanAttrs(size)}>
+  return html`
+    <div class="widget widget--weather weather-widget weather-widget--unavailable" id="weather-widget" ${emptySpan(size)}>
       ${widgetHeader('weather', t('dashboard.weather'), null, null, null, 'dashboard', { action: weatherRefreshButton() })}
-      ${widgetEmptyHtml(t('dashboard.weatherUnavailable'))}
+      ${widgetEmpty(t('dashboard.weatherUnavailable'))}
     </div>`;
 }
 

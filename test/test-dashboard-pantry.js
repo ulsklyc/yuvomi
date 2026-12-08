@@ -25,6 +25,7 @@
  * Ausführen: npm run test:dashboard-pantry
  */
 import test, { mock } from 'node:test';
+import { markupOf } from './lit-markup.js';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
@@ -101,9 +102,9 @@ test('Registrierung: Modulschalter, Dispatch, Beschriftung und Ton sind verdraht
     assert.equal(dashboardTileListed(tile('1x2'), renderers), true, 'eingeschaltet steht die Kachel im Raster');
     // Der Renderer bekommt die Groesse der Kachel, sonst greift der Zeilendeckel nicht.
     for (const size of ['1x1', '1x2']) {
-      assert.equal(renderWidgetBody(tile(size), renderers), renderPantryWidget(data.pantryExpiring, size), size);
+      assert.equal(markupOf(renderWidgetBody(tile(size), renderers)), markupOf(renderPantryWidget(data.pantryExpiring, size)), size);
     }
-    assert.notEqual(renderWidgetBody(tile('1x1'), renderers), renderWidgetBody(tile('1x2'), renderers));
+    assert.notEqual(markupOf(renderWidgetBody(tile('1x1'), renderers)), markupOf(renderWidgetBody(tile('1x2'), renderers)));
     // Ein abgeschalteter Vorrat nimmt die Kachel aus Raster UND Tray (beide fragen isWidgetModuleEnabled).
     disabled = ['pantry'];
     assert.equal(isWidgetModuleEnabled('pantry'), false, 'Modulschalter Vorrat aus: die Kachel ist nicht verfuegbar');
@@ -113,7 +114,7 @@ test('Registrierung: Modulschalter, Dispatch, Beschriftung und Ton sind verdraht
     assert.equal(widgetLabel('pantry'), 'dashboard.pantryExpiringTitle', 'widgetLabel (Tray, Fehlerkachel)');
     // Familienton kitchen: der Akzent der gezeichneten Kachel loest zum Ton des Vorrats auf.
     const css = sheet('dashboard.css');
-    const [drawn] = select(parseHtml(renderPantryWidget(slice([row(1, 0)]), '1x2')), '.widget');
+    const [drawn] = select(parseHtml(markupOf(renderPantryWidget(slice([row(1, 0)]), '1x2'))), '.widget');
     assert.equal(css.value(drawn, '--widget-accent'), css.resolve('var(--module-pantry)'));
   } finally {
     perms.clearPermissions();
@@ -423,12 +424,12 @@ const zeilen = (html) => (html.match(/<div class="list-row pantry-widget-row"[^>
 test('Renderer: ein Ladefehler (null) wirft, damit die geteilte Fehlerkachel greift', () => {
   // Mit der eigenen Meldung - ein TypeError aus einem fehlenden Renderer wäre
   // auch ein Wurf und machte diesen Test vor dem Bau grün.
-  assert.throws(() => renderPantryWidget(null, '1x2'), /pantry widget slice failed to load/);
+  assert.throws(() => markupOf(renderPantryWidget(null, '1x2')), /pantry widget slice failed to load/);
 });
 
 test('Renderer: leer ist ruhig und nennt den Horizont', () => {
-  const html = renderPantryWidget(slice([]), '1x2');
-  assert.match(html, /dashboard\.pantryExpiringEmpty\{&quot;count&quot;:7\}|dashboard\.pantryExpiringEmpty\{"count":7\}/,
+  const html = markupOf(renderPantryWidget(slice([]), '1x2'));
+  assert.match(html, /dashboard\.pantryExpiringEmpty\{"count":7\}|dashboard\.pantryExpiringEmpty\{"count":7\}/,
     'der Leerzustand sagt, wie weit die Kachel schaut');
   assert.doesNotMatch(html, /widget__badge/, 'keine 0-Badge neben einem Leerzustand');
   assert.doesNotMatch(html, /widget__empty-cta/, 'kein Handlungsknopf - die Kachel ist reine Anzeige');
@@ -436,56 +437,56 @@ test('Renderer: leer ist ruhig und nennt den Horizont', () => {
 
 test('Renderer: Zeilendeckel folgt der Kachelhöhe (listRowCap), 1x1 und 2x1 flach, 1x2 hoch', () => {
   const items = [-2, -1, 0, 1, 2].map((d, i) => row(i + 1, d));
-  assert.equal(zeilen(renderPantryWidget(slice(items, 8), '1x1')), listRowCap('1x1'));
-  assert.equal(zeilen(renderPantryWidget(slice(items, 8), '2x1')), listRowCap('2x1'));
-  assert.equal(zeilen(renderPantryWidget(slice(items, 8), '1x2')), listRowCap('1x2'));
+  assert.equal(zeilen(markupOf(renderPantryWidget(slice(items, 8), '1x1'))), listRowCap('1x1'));
+  assert.equal(zeilen(markupOf(renderPantryWidget(slice(items, 8), '2x1'))), listRowCap('2x1'));
+  assert.equal(zeilen(markupOf(renderPantryWidget(slice(items, 8), '1x2'))), listRowCap('1x2'));
 });
 
 test('Renderer: Badge und „+N weitere" rechnen gegen die Server-Gesamtzahl', () => {
   const items = [-2, -1, 0, 1, 2].map((d, i) => row(i + 1, d));
-  const flach = renderPantryWidget(slice(items, 8), '1x1');
+  const flach = markupOf(renderPantryWidget(slice(items, 8), '1x1'));
   assert.match(flach, /widget__badge">8</, 'die Badge zählt alle im Horizont, nicht die gezeigten');
-  assert.match(flach, /dashboard\.pantryExpiringMore\{&quot;count&quot;:5\}/, '8 im Horizont, 3 gezeigt');
-  const passt = renderPantryWidget(slice(items.slice(0, 2)), '1x2');
+  assert.match(flach, /dashboard\.pantryExpiringMore\{"count":5\}/, '8 im Horizont, 3 gezeigt');
+  const passt = markupOf(renderPantryWidget(slice(items.slice(0, 2)), '1x2'));
   assert.doesNotMatch(passt, /pantryExpiringMore/, 'ohne Überlauf keine Fussnote');
 });
 
 test('Renderer: Ton nach Dringlichkeit - abgelaufen, heute/morgen, später', () => {
-  const html = renderPantryWidget(slice([row(1, -3), row(2, -1), row(3, 0), row(4, 1), row(5, 4)]), '1x2');
+  const html = markupOf(renderPantryWidget(slice([row(1, -3), row(2, -1), row(3, 0), row(4, 1), row(5, 4)]), '1x2'));
   const toene = [...html.matchAll(/pantry-widget-row__days--(\w+)/g)].map((m) => m[1]);
   assert.deepEqual(toene, ['expired', 'expired', 'now', 'now', 'soon']);
 });
 
 test('Renderer: Resttage in Worten aus den Vorrats-Texten', () => {
-  const html = renderPantryWidget(slice([row(1, -3), row(2, -1), row(3, 0), row(4, 1), row(5, 4)]), '1x2');
-  assert.match(html, /pantry\.badgeExpiredDays\{&quot;count&quot;:3\}/);
+  const html = markupOf(renderPantryWidget(slice([row(1, -3), row(2, -1), row(3, 0), row(4, 1), row(5, 4)]), '1x2'));
+  assert.match(html, /pantry\.badgeExpiredDays\{"count":3\}/);
   assert.match(html, /pantry\.badgeExpiredYesterday/);
   assert.match(html, /pantry\.badgeExpiresToday/);
   assert.match(html, /pantry\.badgeExpiresTomorrow/);
-  assert.match(html, /pantry\.badgeExpiresDays\{&quot;count&quot;:4\}/);
+  assert.match(html, /pantry\.badgeExpiresDays\{"count":4\}/);
 });
 
 test('Renderer: Zeilen führen in den passend gefilterten Vorrat, der Kopf in den ganzen', () => {
-  const html = renderPantryWidget(slice([row(1, -1), row(2, 2)]), '1x2');
-  assert.match(html, /class="list-row pantry-widget-row" data-route="\/pantry\?filter=expired"/);
-  assert.match(html, /class="list-row pantry-widget-row" data-route="\/pantry\?filter=soon"/);
+  const html = markupOf(renderPantryWidget(slice([row(1, -1), row(2, 2)]), '1x2'));
+  assert.match(html, /class="list-row pantry-widget-row"[^>]*data-route="\/pantry\?filter=expired"/);
+  assert.match(html, /class="list-row pantry-widget-row"[^>]*data-route="\/pantry\?filter=soon"/);
   assert.match(html, /class="widget__link"/);
   assert.match(html, /data-route="\/pantry" class="widget__link"|href="\/pantry" data-route="\/pantry"/,
     'der Kopf-Link führt auf /pantry - mit Query liefe das Siegel auf den Slug „pantry?filter=…"');
 });
 
 test('Renderer: Name und Menge werden escaped, die Menge steht knapp', () => {
-  const html = renderPantryWidget(slice([row(1, 0, { name: '<img src=x>', quantity: 2.5, unit: 'kg' })]), '1x2');
+  const html = markupOf(renderPantryWidget(slice([row(1, 0, { name: '<img src=x>', quantity: 2.5, unit: 'kg' })]), '1x2'));
   assert.doesNotMatch(html, /<img src=x>/);
   assert.match(html, /&lt;img src=x&gt;/);
   // Die Einheit bekommt die Menge als count, damit sie flektiert („6 Dosen",
   // Re-Critique 2026-09-27 W2). Der t()-Stub des Loaders haengt die Parameter
   // an den Schluessel - sichtbar wird damit genau das: 2,5 geht zur Pluralwahl.
-  assert.match(html, /2,5 pantry\.units\.kg\{&quot;count&quot;:2\.5\}/);
+  assert.match(html, /2,5 pantry\.units\.kg\{"count":2\.5\}/);
 });
 
 test('Renderer: das Lagerort-Zeichen fällt bei unbekanntem Namen auf package zurück', () => {
-  const html = renderPantryWidget(slice([row(1, 0), row(2, 1, { location_icon: 'kein-solches-zeichen' })]), '1x2');
+  const html = markupOf(renderPantryWidget(slice([row(1, 0), row(2, 1, { location_icon: 'kein-solches-zeichen' })]), '1x2'));
   const zeichen = [...html.matchAll(/pantry-widget-row__icon" aria-hidden="true"><i data-lucide="([^"]+)"/g)].map((m) => m[1]);
   assert.deepEqual(zeichen, ['refrigerator', 'package'], 'ein leerer Kreis wäre die stille Fassung desselben Fehlers');
 });
