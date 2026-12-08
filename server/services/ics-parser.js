@@ -487,6 +487,7 @@ function expandRRULE(vevent, windowStart, windowEnd) {
   // die keine IANA-Zone ist) bleibt Wanduhr: gerechnet wird mit angehaengtem
   // 'Z', nie in der Zone des Prozesses (vgl. #1993).
   const wallClock = !vevent.allDay && !hasExplicitZone(vevent.dtstart);
+  /** @param {string} value */
   const asInstant = (value) => new Date(
     vevent.allDay ? value + 'T00:00:00Z' : (wallClock && !hasExplicitZone(value) ? value + 'Z' : value),
   );
