@@ -44,6 +44,7 @@ const { deleteAccount } = await import('../server/services/caldav-sync.js');
 const { parseVTODO } = await import('../server/services/ics-parser.js');
 const { loadTags, loadItemTags, setTags, tagsKey } = await import('../server/utils/task-tags.js');
 const { MAX_OUTBOUND_ATTEMPTS } = await import('../server/services/calendar-outbound.js');
+const { withTableGone } = await import('./helpers/forced-db-error.js');
 
 db.prepare("INSERT INTO users (username, display_name, password_hash, role) VALUES ('admin','Admin','x','admin')").run();
 
@@ -913,6 +914,81 @@ test('pendingUpdateUids meldet genau die wartenden Bearbeitungen', () => {
   assert.strictEqual(pendingUpdateUids(db, accountId, 'tasks').size, 0);
   db.prepare('UPDATE tasks SET outbound_dirty = 1 WHERE id = ?').run(task.id);
   assert.deepStrictEqual([...pendingUpdateUids(db, accountId, 'tasks')], ['todo-1@test']);
+});
+
+// ── Unlesbare Vormerkung scheitert laut (#3154) ─────────────────────────────────
+//
+// Vorher fing ein catch jeden Lesefehler und meldete "nichts vorgemerkt". Der
+// Inbound legte dann eine lokal gelöschte Aufgabe wieder an oder überschrieb
+// eine lokale Bearbeitung mit dem Serverstand, und ein Aufrufer mit falschen
+// Argumenten fiel in keiner Suite auf.
+
+test('pendingDeletionUids und pendingUpdateUids werfen, wenn die Tabelle nicht lesbar ist (#3154)', async () => {
+  const accountId = reset();
+  await withTableGone(db, 'caldav_todo_pending_deletions', async () => {
+    assert.throws(() => pendingDeletionUids(db, accountId, 'tasks'), /no such table: caldav_todo_pending_deletions/);
+  });
+  await withTableGone(db, 'tasks', async () => {
+    assert.throws(() => pendingUpdateUids(db, accountId, 'tasks'), /no such table: tasks/);
+  });
+});
+
+test('Ein Aufruf ohne Verbindung wirft statt leer zu melden (#3154)', () => {
+  const accountId = reset();
+  const call = /** @type {(...args: any[]) => Set<string>} */ (pendingDeletionUids);
+  const callUpdates = /** @type {(...args: any[]) => Set<string>} */ (pendingUpdateUids);
+  // Die Reihenfolge vor Strang 4S Gruppe 9: (accountId, module), ohne Verbindung.
+  assert.throws(() => call(accountId, 'tasks'), TypeError);
+  // Eine fehlende Verbindung bei sonst richtigen Argumenten.
+  assert.throws(() => call(undefined, accountId, 'tasks'), TypeError);
+  assert.throws(() => callUpdates(undefined, accountId, 'tasks'), TypeError);
+});
+
+test('Verschwindet die Löschvormerkung während des Abrufs, legt der Inbound nichts wieder an (#3154)', async () => {
+  const accountId = reset();
+  enableList(accountId, 'tasks');
+  const task = seedTask(accountId);
+  queueTodoDeletion('tasks', task);
+  db.prepare('DELETE FROM tasks WHERE id = ?').run(task.id);
+
+  // Der Lauf hat die wartenden Löschungen der Auswahl schon gelesen; erst
+  // während des Abrufs wird die Tabelle unlesbar (kaputter Restore).
+  // Neben dem gelöschten liefert der Server einen neuen Eintrag: auch der darf
+  // nicht ankommen, der Wurf kommt vor jedem Schreiben der Liste.
+  const OTHER_URL = `${LIST_URL}todo-2.ics`;
+  const listed = [
+    { url: OBJ_URL, etag: 'e1', data: serverTodo() },
+    { url: OTHER_URL, etag: 'e2', data: serverTodo({ uid: 'todo-2@test' }) },
+  ];
+  const broken = fakeClient({ objects: listed });
+  const fetch = broken.fetchCalendarObjects;
+  let gone = false;
+  broken.fetchCalendarObjects = async (args) => {
+    db.exec('ALTER TABLE caldav_todo_pending_deletions RENAME TO caldav_todo_pending_deletions_gone');
+    gone = true;
+    return fetch(args);
+  };
+  try {
+    await syncWith({ createClient: async () => broken });
+  } finally {
+    if (gone) db.exec('ALTER TABLE caldav_todo_pending_deletions_gone RENAME TO caldav_todo_pending_deletions');
+  }
+  assert.ok(gone, 'der Abruf lief');
+  assert.strictEqual(db.prepare('SELECT COUNT(*) AS n FROM tasks').get().n, 0,
+    'kein Wiedergänger und kein halber Stand der Liste');
+  assert.strictEqual(pendingDeletions(db, accountId, 'tasks').length, 1, 'die Löschung wartet weiter');
+  assert.deepStrictEqual([broken.calls.deleted.length, broken.calls.updated.length, broken.calls.created.length],
+    [0, 0, 0], 'nichts ging an den Server');
+  assert.strictEqual(db.prepare('SELECT last_sync FROM caldav_accounts WHERE id = ?').get(accountId).last_sync, null,
+    'das Konto gilt nicht als synchronisiert');
+
+  // Der nächste Lauf mit lesbarer Tabelle holt die Löschung nach.
+  const client = fakeClient({ objects: listed });
+  await syncWith({ createClient: async () => client });
+  assert.deepStrictEqual(db.prepare('SELECT external_uid FROM tasks').all().map((r) => r.external_uid),
+    ['todo-2@test'], 'nur der neue Eintrag kommt an');
+  assert.strictEqual(client.calls.deleted.length, 1, 'die Löschung geht raus');
+  assert.strictEqual(pendingDeletions(db, accountId, 'tasks').length, 0);
 });
 
 // ── Migration v113 gegen eine befüllte Bestands-DB ──────────────────────────────
