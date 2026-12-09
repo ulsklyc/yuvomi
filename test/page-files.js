@@ -188,13 +188,41 @@ function typesClosedUp(src) {
     const left = out.at(-1) ?? '';
     const right = js[end] ?? '';
     const word = /[\w$]/;
-    const blank = left !== '\n' && left !== '' && (/[={}]/.test(right) || (word.test(left) && word.test(right)));
+    // An operator after a stripped cast or `!` (`x as T ? a : b`, `n! > 0`) keeps its blank.
+    const blank = left !== '\n' && left !== '' && (/[={}]/.test(right) || (word.test(left) && word.test(right))
+      || (/[\w$)\]]/.test(left) && /[<>?:|&+*%-]/.test(right)));
     out += blank ? ' ' : GAP;
     i = end;
   }
-  return out
-    .replace(new RegExp(`(?<![\\w$)\\]])\\(([\\w$.?]+)${GAP}\\)(?=[.[?(,);])`, 'g'), '$1')
+  return castParensDropped(out
+    .replace(new RegExp(`(?<![\\w$)\\]])\\(([\\w$.?]+)${GAP}\\)(?=[.[?(,);])`, 'g'), '$1'), GAP)
     .replaceAll(GAP, '');
+}
+
+/**
+ * TRANSITIONAL (goes with typesClosedUp): a cast around a longer expression that is then read on
+ * (`(f(x) as T[]).map(`, `(a || b as T)(`) leaves its parentheses with the stripped room before
+ * the closing one; the untyped code had none there. Drops such a pair when it is not a call
+ * (nothing callable before the opening one) and the code goes on with `.`, `[`, `?.` or `(`.
+ * @param {string} src
+ * @param {string} gap
+ * @returns {string}
+ */
+function castParensDropped(src, gap) {
+  let out = src;
+  for (let close = out.indexOf(`${gap})`); close >= 0; close = out.indexOf(`${gap})`, close + 1)) {
+    const end = close + gap.length;
+    if (!/^\s*(?:[.[(]|\?\.)/.test(out.slice(end + 1, end + 40))) continue;
+    let depth = 0;
+    let open = -1;
+    for (let i = end; i >= 0; i -= 1) {
+      if (out[i] === ')') depth += 1;
+      else if (out[i] === '(') { depth -= 1; if (depth === 0) { open = i; break; } }
+    }
+    if (open < 0 || /[\w$)\]]/.test(out[open - 1] ?? '')) continue;
+    out = `${out.slice(0, open)}${out.slice(open + 1, end)}${out.slice(end + 1)}`;
+  }
+  return out;
 }
 
 /** The parts of the health page in the order their code stood in health.js; every part once. */
@@ -255,7 +283,7 @@ export function documentsSource() {
 
 /** The parts of the documents page in the order their code stood in documents.js; see documentsSource(). */
 const DOCUMENTS_PART_ORDER = [
-  'common.ts', 'errors.ts', 'common.ts#isSelectedFolderGone', 'state.ts', 'access.ts', 'index.ts', 'views/frame.ts',
+  'common.ts', 'errors.ts', 'common.ts#isSelectedFolderGone', 'state.ts', 'types.ts', 'access.ts', 'index.ts', 'views/frame.ts',
   'data.ts', 'views/frame.ts#skipToDocuments', 'filters.ts', 'views/tools-menu.ts', 'page-events.ts', 'views/list.ts',
   'views/facets.ts', 'filters.ts#folderSubtree', 'views/facets.ts#folderCounts', 'context-menu.ts', 'folder-actions.ts',
   'document-actions.ts', 'folder-actions.ts#renameFolder', 'views/card.ts', 'document-actions.ts#toggleDocumentSelection',

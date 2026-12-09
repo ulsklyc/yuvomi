@@ -42,6 +42,7 @@ export function supportsDirectoryUpload({
 /**
  * Classify a completed executor result without treating partial work as a
  * successful upload. The page owns the localized copy for these keys.
+ * @returns {{ heading: string, toast: string, tone: 'warning' | 'success' }}
  */
 export function folderUploadOutcome(result = {}) {
   if (result.cancelled) return { heading: 'cancelled', toast: 'cancelled', tone: 'warning' };

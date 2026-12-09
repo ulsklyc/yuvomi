@@ -23,14 +23,14 @@ const PDF_MAX_RENDERED = 6;
 // sichtbare/nahe Seiten werden auf Canvas gezeichnet, entfernte per LRU wieder freigegeben.
 // Gibt eine synchrone Teardown-Funktion zurück (Worker/Dokument freigeben, Observer trennen),
 // die beim Schließen des Modals aufgerufen wird. Fällt bei Fehlern auf Tab/Download zurück.
-export function renderPdfPages(container: HTMLElement | null, previewUrl: string, doc: FamilyDocument, downloadUrl: string): () => void {
+export function renderPdfPages(container: HTMLElement | null, previewUrl: string, doc: FamilyDocument, _downloadUrl: string): () => void {
   const state: PdfRenderState = { destroyed: false, pdf: null, observer: null, resizeObs: null, resizeTimer: null };
   const teardown = () => {
     state.destroyed = true;
     if (state.observer) { state.observer.disconnect(); state.observer = null; }
     if (state.resizeObs) { state.resizeObs.disconnect(); state.resizeObs = null; }
     if (state.resizeTimer) { clearTimeout(state.resizeTimer); state.resizeTimer = null; }
-    if (state.pdf) { try { state.pdf.destroy(); } catch (e) { /* already gone */ } state.pdf = null; }
+    if (state.pdf) { try { state.pdf.destroy(); } catch { /* already gone */ } state.pdf = null; }
   };
   if (!container) return teardown;
 
@@ -75,7 +75,7 @@ export function renderPdfPages(container: HTMLElement | null, previewUrl: string
         loadingTextEl.textContent = `${t('documents.viewerPdfLoading')} ${pct} %`;
       };
       const pdf = await loadingTask.promise;
-      if (state.destroyed) { try { pdf.destroy(); } catch (e) { /* noop */ } return; }
+      if (state.destroyed) { try { pdf.destroy(); } catch { /* noop */ } return; }
       state.pdf = pdf;
 
       // Breite erst nach dem nächsten Frame messen (Modal-Einblendung braucht ein Layout).
@@ -152,7 +152,7 @@ export function renderPdfPages(container: HTMLElement | null, previewUrl: string
             if (oldWrap) oldWrap.replaceChildren();
             rendered.delete(old);
           }
-        } catch (e) {
+        } catch {
           // Eine einzelne fehlerhafte Seite: Inline-Fehlerzustand statt endlosem Shimmer,
           // als fehlgeschlagen markieren (kein Retry-Loop beim Wieder-in-den-Blick-Scrollen).
           if (state.destroyed) return;
@@ -208,7 +208,7 @@ export function renderPdfPages(container: HTMLElement | null, previewUrl: string
         }, 150);
       });
       state.resizeObs!.observe(container);
-    } catch (err) {
+    } catch {
       showFallback();
     }
   })();

@@ -21,6 +21,7 @@ import { reportError } from './errors.ts';
 import { applyFilters } from './filters.ts';
 import { renderAll } from './views/frame.ts';
 import type { FamilyDocument } from './types.ts';
+import { showToast } from '/utils/toast-show.js';
 
 // Overflow-Menü einer Dokumentkarte/-zeile: Sekundäraktionen aus der Aktionszeile
 // (bearbeiten, archivieren, an DMS senden, löschen) — hält die Zeile auf zwei
@@ -130,7 +131,7 @@ export async function runDocumentAction(action: string, doc: FamilyDocument) {
     const owner = docState._container;
     try {
       await api.patch(`/documents/${doc.id}/archive`, { archived: doc.status !== 'archived' });
-      window.yuvomi?.showToast(doc.status === 'archived' ? t('documents.restoredToast') : t('documents.archivedToast'), 'success');
+      showToast(doc.status === 'archived' ? t('documents.restoredToast') : t('documents.archivedToast'), 'success');
       await reloadAfterSave(() => loadDocuments());
       if (!stillShown(owner)) return;
       renderAll({ motion: true });
@@ -154,7 +155,7 @@ export async function runDocumentAction(action: string, doc: FamilyDocument) {
     try {
       // Als Zahl (#2810): das Auswahl-Modal liefert den Wert als Text.
       await api.post('/documents/dms/push', { account_id: Number(accountId), document_id: doc.id });
-      window.yuvomi?.showToast(t('documents.pushToDmsQueued'), 'success');
+      showToast(t('documents.pushToDmsQueued'), 'success');
     } catch (err) {
       reportError(err, { owner });
     }

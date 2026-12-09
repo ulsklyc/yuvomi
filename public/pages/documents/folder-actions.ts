@@ -3,6 +3,7 @@
  */
 
 import { api } from '/api.js';
+import { showToast } from '/utils/toast-show.js';
 import {
   openModal as openSharedModal,
   closeModal,
@@ -11,8 +12,7 @@ import {
   confirmModal,
   refocusAfterRender,
   renderKeepingFocus,
-  captureOpenContext,
-  isModalContextCurrent,
+  beginModalOpen,
 } from '/components/modal.js';
 import { t } from '/i18n.js';
 import { esc } from '/utils/html.js';
@@ -113,7 +113,7 @@ export async function moveFolder(folder: DocumentFolder) {
   const owner = /** @type {HTMLElement | null} */ (docState._container);
   try {
     await api.put(`/documents/folders/${folder.id}`, { parent_id: chosen === '' ? null : Number(chosen) });
-    window.yuvomi?.showToast(t('documents.folderMovedToast'), 'success');
+    showToast(t('documents.folderMovedToast'), 'success');
     // Der neue Elternteil wird aufgeklappt, sonst verschwindet der Ordner
     // scheinbar - er sitzt dann in einem zugeklappten Zweig.
     if (chosen !== '') state.expanded.add(Number(chosen));
@@ -134,7 +134,7 @@ export async function renameFolder(folder: DocumentFolder) {
   const owner = /** @type {HTMLElement | null} */ (docState._container);
   try {
     await api.put(`/documents/folders/${folder.id}`, { name: newName });
-    window.yuvomi?.showToast(t('documents.folderRenamedToast'), 'success');
+    showToast(t('documents.folderRenamedToast'), 'success');
     // Dokumente mitladen: `folder_name` steckt im Server-Join und stünde sonst
     // auf den Karten weiter mit dem alten Namen.
     await reloadAfterSave(() => Promise.all([loadFolders(), loadDocuments()]));
@@ -212,7 +212,7 @@ export async function deleteFolder(folder: DocumentFolder) {
   const owner = docState._container;
   // Die Frage entsteht erst aus der Vorschau (#2134): wer inzwischen einen
   // Dialog geoeffnet oder die Seite verlassen hat, bekommt sie nicht daruebergelegt.
-  const context = captureOpenContext();
+  const wish = beginModalOpen();
   let impact: FolderDeleteImpact;
   try {
     const response = await api.get(`/documents/folders/${folder.id}/delete-impact`);
@@ -221,7 +221,7 @@ export async function deleteFolder(folder: DocumentFolder) {
     reportError(err, { owner });
     return;
   }
-  if (!isModalContextCurrent(context)) return;
+  if (wish.aborted) return;
 
   let choice: FolderDeleteChoice | null;
   if (impact.documents > 0 || !impact.can_delete_documents) {
@@ -277,12 +277,7 @@ export async function deleteFolder(folder: DocumentFolder) {
   }
 }
 
-async function commitFolderDeletion(
-  folder: DocumentFolder,
-  impact: FolderDeleteImpact,
-  choice: FolderDeleteChoice,
-  { keepalive = false }: { keepalive?: boolean } = {},
-): Promise<FolderDeleteResult> {
+async function commitFolderDeletion(folder: DocumentFolder, impact: FolderDeleteImpact, choice: FolderDeleteChoice, { keepalive = false }: { keepalive?: boolean } = {}): Promise<FolderDeleteResult> {
   const expectedSnapshot = choice === 'delete'
     ? `&expected_snapshot=${encodeURIComponent(impact.snapshot)}`
     : '';
@@ -304,20 +299,20 @@ async function applyFolderDeleteResult(
   const hasNonConcurrencyFailure = result.failed_documents
     ?.some((failure) => failure.failure_stage !== 'concurrency');
   if (result.folder_deleted === false && result.contents_changed && hasNonConcurrencyFailure) {
-    window.yuvomi?.showToast(t('documents.folderDeleteContentsChangedWithFailuresToast'), 'warning');
+    showToast(t('documents.folderDeleteContentsChangedWithFailuresToast'), 'warning');
   } else if (result.folder_deleted === false && result.contents_changed) {
-    window.yuvomi?.showToast(t('documents.folderDeleteContentsChangedToast', {
+    showToast(t('documents.folderDeleteContentsChangedToast', {
       deleted: result.deleted_documents,
     }), 'warning');
   } else if (result.folder_deleted === false) {
-    window.yuvomi?.showToast(t('documents.folderDeletePartialToast', {
+    showToast(t('documents.folderDeletePartialToast', {
       deleted: result.deleted_documents,
       failed: result.failed_documents?.length || 0,
     }), 'warning');
   } else if (showSuccess && choice === 'delete') {
-    window.yuvomi?.showToast(t('documents.folderDeletedWithDocumentsToast', { count: result.deleted_documents }), 'default');
+    showToast(t('documents.folderDeletedWithDocumentsToast', { count: result.deleted_documents }), 'default');
   } else if (showSuccess) {
-    window.yuvomi?.showToast(t('documents.folderDeletedToast'), 'default');
+    showToast(t('documents.folderDeletedToast'), 'default');
   }
   if (result.folder_deleted !== false && selectedSubtree.has(Number(state.folderId))) state.folderId = '';
   const applied = await Promise.all([loadFolders(), loadDocuments()]);
@@ -339,16 +334,14 @@ async function applyFolderDeleteResult(
   return false;
 }
 
-async function handleFolderDeleteError(
-  err: unknown,
-  folder: DocumentFolder,
-  { delayed = false, owner = null }: { delayed?: boolean; owner?: HTMLElement | null } = {},
-) {
+type FolderDeleteErrorOptions = { delayed?: boolean; owner?: HTMLElement | null };
+
+async function handleFolderDeleteError(err: unknown, folder: DocumentFolder, { delayed = false, owner = null }: FolderDeleteErrorOptions = {}) {
   await handleFolderDeleteFailure({
     err,
     delayed,
     translate: t,
-    showToast: (...args: unknown[]) => window.yuvomi?.showToast(...args),
+    showToast,
     refreshImpact: () => deleteFolder(folder),
     reportOther: (error: unknown) => reportError(error, { owner }),
   });

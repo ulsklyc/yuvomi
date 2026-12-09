@@ -3,6 +3,7 @@
  */
 
 import { api } from '/api.js';
+import { showToast } from '/utils/toast-show.js';
 import {
   closeModal,
   refocusAfterRender,
@@ -116,7 +117,7 @@ export async function saveDocument(event: Event, doc: FamilyDocument | null | un
     if (doc) {
       if (!payload.name) throw new PageProblem(t('common.required'));
       await api.put(`/documents/${doc.id}`, payload);
-      window.yuvomi?.showToast(t('documents.savedToast'), 'success');
+      showToast(t('documents.savedToast'), 'success');
     } else {
       const folderFiles = Array.from(form.querySelector<HTMLInputElement>('#document-folder-input')?.files || []);
       if (folderFiles.length) {
@@ -156,7 +157,7 @@ export async function saveDocument(event: Event, doc: FamilyDocument | null | un
         });
       }
       submit.textContent = originalLabel;
-      window.yuvomi?.showToast(
+      showToast(
         files.length > 1
           ? t('documents.bulkUploadedToast', { count: files.length })
           : t('documents.uploadedToast'),

@@ -15,6 +15,7 @@ import { reportError } from './errors.ts';
 import { renderAll } from './views/frame.ts';
 import { renderDocuments, filteredDocuments } from './views/list.ts';
 import { syncToolsMenu } from './views/tools-menu.ts';
+import { showToast } from '/utils/toast-show.js';
 
 // --------------------------------------------------------
 // Auswahl-Modus (opt-in Bulk) — folgt der Kontakte-Grammatik
@@ -104,7 +105,7 @@ export async function archiveSelected() {
   const owner = /** @type {HTMLElement | null} */ (docState._container);
   try {
     await Promise.all(docs.map((doc) => api.patch(`/documents/${doc.id}/archive`, { archived: !archived })));
-    window.yuvomi?.showToast(
+    showToast(
       archived
         ? t('documents.bulkRestoredToast', { count: docs.length })
         : t('documents.bulkArchivedToast', { count: docs.length }),
@@ -139,7 +140,7 @@ export async function moveSelected() {
       status: doc.status,
       allowed_member_ids: doc.allowed_member_ids || [],
     })));
-    window.yuvomi?.showToast(t('documents.bulkMovedToast', { count: docs.length }), 'success');
+    showToast(t('documents.bulkMovedToast', { count: docs.length }), 'success');
     await loadDocuments();
     if (!stillShown(owner)) return;
     renderAll();

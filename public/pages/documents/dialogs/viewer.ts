@@ -21,6 +21,7 @@ import { renderPdfPages } from './viewer-pdf.ts';
 import { expiryViewerHtml, subjectMetaHtml } from '../views/card.ts';
 import { filteredDocuments } from '../views/list.ts';
 import type { FamilyDocument } from '../types.ts';
+import { showToast } from '/utils/toast-show.js';
 
 // --------------------------------------------------------
 // Document Viewer
@@ -384,13 +385,13 @@ export function openDocumentViewer(doc: FamilyDocument, { opener: listOpener = n
     btn.addEventListener('click', () => {
       if (!shareFile) return;
       if (!navigator.canShare({ files: [shareFile] })) {
-        window.yuvomi?.showToast(t('documents.shareFailed'), 'danger');
+        showToast(t('documents.shareFailed'), 'danger');
         return;
       }
       navigator.share({ files: [shareFile], title: doc.name }).catch((err) => {
         // AbortError: das Teilen-Menü wurde ohne Auswahl geschlossen - kein Fehler.
         if (err?.name === 'AbortError') return;
-        window.yuvomi?.showToast(t('documents.shareFailed'), 'danger');
+        showToast(t('documents.shareFailed'), 'danger');
       });
     });
   }
@@ -448,7 +449,7 @@ function wireViewerStage(panel: HTMLElement, doc: FamilyDocument) {
   img.addEventListener('error', failed, { once: true });
 }
 
-function renderViewerContent(doc: FamilyDocument, previewUrl: string, downloadUrl: string) {
+function renderViewerContent(doc: FamilyDocument, previewUrl: string, _downloadUrl: string) {
   const kind = previewKind(doc.mime_type);
   if (kind === 'pdf') {
     if (canRenderPdfNatively()) {

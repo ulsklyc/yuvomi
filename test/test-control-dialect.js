@@ -89,7 +89,7 @@ const JS = ALL_FILES
  * indicator", "the field and its wiring"): a cut puts the two into different parts of the page.
  */
 const JS_PAGES = (() => {
-  const folder = (file) => /^public\/pages\/[^/]+\//.exec(file)?.[0] ?? null;
+  const folder = (/** @type {string} */ file) => /^public\/pages\/[^/]+\//.exec(file)?.[0] ?? null;
   const pages = new Map();
   const out = [];
   for (const entry of JS) {

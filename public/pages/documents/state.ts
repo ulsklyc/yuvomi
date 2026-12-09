@@ -10,8 +10,8 @@ import type { DocumentsHooks, DocumentsPageState, DocumentsPageVars, SortDirecti
 export const SORTS = DOCUMENT_SORTS;
 
 function readStoredSort(): string {
-  const sort = localStorage.getItem('yuvomi-documents-sort');
-  return SORTS.includes(sort as string) ? sort as string : 'updated';
+  const sort = localStorage.getItem('yuvomi-documents-sort') as string;
+  return SORTS.includes(sort) ? sort : 'updated';
 }
 
 /* Die Richtung ist umkehrbar (Critique 2026-09-25, P2) und wird mit dem

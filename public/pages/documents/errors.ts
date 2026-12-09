@@ -9,6 +9,7 @@ import { isGone } from '/utils/friendly-error.js';
 import { errorText, stillShown } from './common.ts';
 import { loadFolders, loadDocuments, loadMetaOptions } from './data.ts';
 import { renderDmsHeaderBtn, renderAll } from './views/frame.ts';
+import { showToast } from '/utils/toast-show.js';
 
 type ModalContext = Parameters<typeof isModalContextCurrent>[0];
 
@@ -27,11 +28,10 @@ type ModalContext = Parameters<typeof isModalContextCurrent>[0];
  * Zeile steht noch. Ein Loeschen mit diesem Grund laeuft deshalb wie jede
  * andere Handlung hier durch: der Satz, und die Seite zeigt, was wirklich steht.
  */
-export async function reportError(
-  err: unknown,
-  { owner = null, dialog = null }: { owner?: HTMLElement | null; dialog?: ModalContext } = {},
-): Promise<void> {
-  window.yuvomi?.showToast(errorText(err), 'danger');
+type ReportOptions = { owner?: HTMLElement | null; dialog?: ModalContext };
+
+export async function reportError(err: unknown, { owner = null, dialog = null }: ReportOptions = {}): Promise<void> {
+  showToast(errorText(err), 'danger');
   if (!isGone(err)) return;
   // Nachladen nach "gibt es nicht mehr". Die DMS-Konten kommen mit: ein Konto,
   // das ein Admin entfernt hat, stuende sonst weiter im Menue. Ein scheiterndes
@@ -68,12 +68,7 @@ export async function reportError(
  *   Reihenfolge, die der Dialog beim Oeffnen hatte, ohne `goneId`
  * @param {object|null} owner - der Container der Seite, VOR der Anfrage gemerkt
  */
-export async function offerCurrentFolders(
-  select: HTMLSelectElement | null,
-  rootKey: string,
-  optionsHtml: (goneId: string) => string,
-  owner: HTMLElement | null,
-): Promise<void> {
+export async function offerCurrentFolders(select: HTMLSelectElement | null, rootKey: string, optionsHtml: (goneId: string) => string, owner: HTMLElement | null): Promise<void> {
   if (!select) return;
   // Der Dialog gehoert zu einer Seite, die nicht mehr angezeigt wird.
   if (!stillShown(owner)) return;

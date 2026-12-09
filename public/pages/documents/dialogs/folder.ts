@@ -3,6 +3,7 @@
  */
 
 import { api } from '/api.js';
+import { showToast } from '/utils/toast-show.js';
 import {
   openModal as openSharedModal,
   closeModal,
@@ -84,7 +85,7 @@ export function openFolderModal({ parentId = null }: { parentId?: number | null 
             state.expanded.add(parent);
             persistExpandedFolders();
           }
-          window.yuvomi?.showToast(t('documents.folderCreatedToast'), 'success');
+          showToast(t('documents.folderCreatedToast'), 'success');
           // Den neuen Ordner waehlt nur die Seite, die ihn angelegt hat: nach
           // "verlassen und zurueck" gehoert die Auswahl der neuen Seite (#2005).
           if (stillShown(owner)) state.folderId = String(res.data?.id || '');

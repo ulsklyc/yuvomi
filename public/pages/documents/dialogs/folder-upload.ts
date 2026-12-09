@@ -7,6 +7,7 @@ import { closeModal } from '/components/modal.js';
 import { t, getLocale } from '/i18n.js';
 import { esc } from '/utils/html.js';
 import { maxUploadBytes } from '/utils/upload-limit.js';
+import { showToast } from '/utils/toast-show.js';
 import {
   buildFolderUploadPlan,
   executeFolderUploadPlan,
@@ -123,9 +124,9 @@ export function folderUploadFailureText(failure: FolderUploadFailure | null | un
 
 async function loadUploadConflictDocuments() {
   const counterpartStatus = state.status === 'active' ? 'archived' : 'active';
-  const counterpart = await api.get(`/documents?status=${counterpartStatus}`);
+  const counterpart: { data?: FamilyDocument[] } = await api.get(`/documents?status=${counterpartStatus}`);
   const byId = new Map<number, FamilyDocument>();
-  for (const doc of [...state.allDocuments, ...((counterpart.data || []) as FamilyDocument[])]) byId.set(doc.id, doc);
+  for (const doc of [...state.allDocuments, ...(counterpart.data || [])]) byId.set(doc.id, doc);
   return [...byId.values()];
 }
 
@@ -604,6 +605,6 @@ export async function saveFolderUpload(panel: FolderUploadPanel, payload: Record
     : outcome.toast === 'completedWithErrors'
       ? t('documents.folderUpload.completedWithErrors')
       : t('documents.folderUpload.uploadedToast', { count: result.uploaded.length });
-  window.yuvomi?.showToast(toast, outcome.tone);
+  showToast(toast, outcome.tone);
   return result;
 }

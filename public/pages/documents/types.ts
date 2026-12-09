@@ -10,8 +10,8 @@ import type { createDocumentThumbs } from '/utils/document-thumbs.js';
 import type { wirePageSearch } from '/utils/page-search.js';
 import type { wireTablist } from '/utils/tablist.js';
 
-export type DocumentStatus = 'active' | 'archived';
-export type DocumentVisibility = 'family' | 'private' | 'restricted';
+type DocumentStatus = 'active' | 'archived';
+type DocumentVisibility = 'family' | 'private' | 'restricted';
 export type SortDirection = 'asc' | 'desc';
 
 /** A family document (FamilyDocument). */
@@ -69,7 +69,7 @@ export interface DmsAccount {
 }
 
 /** The hits of the empty search in the OTHER status view (probeOtherStatusSearch). */
-export interface OtherStatusHits {
+interface OtherStatusHits {
   status: string;
   query: string;
   count: number;
@@ -105,7 +105,7 @@ export interface DocumentsPageState {
 }
 
 /** An open context popover (context-menu.ts). */
-export interface ContextMenuHandle {
+interface ContextMenuHandle {
   el: HTMLElement;
   anchorBtn: HTMLElement;
 }
