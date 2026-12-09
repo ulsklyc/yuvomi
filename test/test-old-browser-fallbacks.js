@@ -1263,10 +1263,11 @@ function polyfillTwins(css) {
 
 /**
  * Die Schichten in der Reihenfolge von tokens.css, unten zuerst; die Basisebene
- * ohne Schicht (Erfundenes in den Leser-Tests) steht ganz unten.
+ * ohne Schicht steht ganz oben - eine ungeschichtete Regel schlaegt jede
+ * benannte Schicht (im echten Bestand verbietet sie test:layer-boundary).
  */
-const LAYER_ORDER = ['', ...(/^@layer\s+([^;{]+);/m.exec(read('public/styles/tokens.css'))?.[1] ?? '')
-  .split(',').map((name) => name.trim())];
+const LAYER_ORDER = [...(/^@layer\s+([^;{]+);/m.exec(read('public/styles/tokens.css'))?.[1] ?? '')
+  .split(',').map((name) => name.trim()), ''];
 const layerRank = (/** @type {string} */ layer) => LAYER_ORDER.indexOf(layer.split('.')[0]);
 
 /**
@@ -1340,6 +1341,10 @@ test('Leser: Polyfill-Importe und Zwillinge des offenen Zustands (erfundene Fael
   assert.deepEqual(missingTwins(inPages, twinIn('legacy')), ['.m.\\:popover-open { opacity }'], 'ein tieferer Zwilling deckt nicht');
   assert.deepEqual(missingTwins(inPages, twinIn('pages')), [], 'derselbe Rang deckt');
   assert.deepEqual(missingTwins(openStateRules('@layer legacy { .m:popover-open { opacity: 1 } }'), twinIn('pages')), [], 'ein hoeherer deckt');
+  const unlayered = polyfillTwins('@supports not selector(:popover-open) { .m.\\:popover-open { opacity: 1 } }');
+  assert.deepEqual(missingTwins(inPages, unlayered), [], 'die Basisebene ohne Schicht steht ueber jeder Schicht');
+  assert.deepEqual(missingTwins(openStateRules('.m:popover-open { opacity: 1 }'), twinIn('extensions')), ['.m.\\:popover-open { opacity }'],
+    'gegen eine ungeschichtete Regel deckt keine Schicht');
 });
 
 test('der Popover-Polyfill laedt nur dynamisch und nur hinter der Probe', () => {
