@@ -19,7 +19,7 @@ import {
 } from './dialog-grammar.js';
 import { lateModalCalls } from './late-modal-close.js';
 import { reloadsAfterWrite } from './reload-after-write.js';
-import { pageEntries, pageSourceFiles, pageSource, overviewBuildSource, healthSource } from './page-files.js';
+import { pageEntries, pageSourceFiles, pageSource, overviewBuildSource, healthSource, documentsSource } from './page-files.js';
 
 // A page cut into a folder (`public/pages/<module>/`, phase 4 C) still answers to its old
 // name: `read('../public/pages/<module>.js')` returns the whole folder as one text.
@@ -337,7 +337,6 @@ const LATE_MODAL_BESTAND = {
   // im Slot liegt - als Fehlermeldung nach einer gescheiterten Anfrage oder
   // als Frage, die aus einer Antwort entsteht.
   confirm: {
-    'pages/documents.js': 0,
     'pages/rewards.js': 0,
     'settings/pages/modules-install.js': 0,
     'settings/pages/modules-rewards.js': 0,
@@ -4536,7 +4535,7 @@ test('wer eine Pille zeigt, markiert seinen Scrollport', () => {
   // `.app-content`. Dort traegt der Platzhalter `.page-transition::after` den
   // Nachlauf, und --shell-tail enthaelt --bulk-pill-tail (R11 H4, gemessen 390px:
   // 156px = Leiste 76 + Pille 80). Die Regel dazu steht hier mit.
-  const STANDARD_PORT = ['/documents.js'];
+  const STANDARD_PORT = ['/documents/select-mode.ts'];
   assert.match(layout, /\.app-content:not\(:has\(\.page-scrollport\)\) > \.page-transition::after\s*\{[^}]*block-size:\s*var\(--shell-tail\)/,
     'der Standard-Port muss den Nachlauf am Platzhalter tragen - sonst deckt die Ausnahme unten nichts');
   for (const page of walkJsFiles('../public/pages/')) {
@@ -7073,7 +7072,7 @@ test('responsive adaptation uses tablet space without crowding module toolbars',
   // Der Dokument-Kopf lehnt sich am kanonischen page-toolbar--wrap-Muster an
   // (Titel + Suche + Aktionen brechen bei Bedarf um), die Filter leben in einer
   // eigenen Zeile darunter — kein in die Kopfzeile gequetschter Filter-Block (#506).
-  const documentsPageSrc = read('../public/pages/documents.js');
+  const documentsPageSrc = documentsSource();
   assert.match(documentsPageSrc, /class="page-toolbar page-toolbar--wrap(?: page-toolbar--title-tools)?(?: page-toolbar--fold-search)? documents-toolbar"/);
   assert.match(documentsPageSrc, /<div class="documents-filters">/);
   assert.match(
@@ -10671,7 +10670,7 @@ test('Inventar und Kontakte folgen der Kopfregel mobil: ein Werkzeugmenue, Suche
 });
 
 test('documents and navigation settings use progressive disclosure instead of stacked control cards', () => {
-  const documentsPage = read('../public/pages/documents.js');
+  const documentsPage = documentsSource();
   const documentsCss = read('../public/styles/documents.css');
   const navigationPage = read('../public/settings/pages/modules-navigation.js');
   const settingsCss = read('../public/styles/settings.css');
@@ -21720,7 +21719,9 @@ test('R17 E6: die Zwei-Felder-Zeile steht einmal in layout.css, kein Modulblatt 
 // die uebrigen Dateien stehen als Arbeitsvorrat in ALIAS_PENDING, und die
 // Liste darf nur schrumpfen.
 const ALIAS_PENDING = new Set([
-  '../public/pages/tasks.js', '../public/pages/documents.js',
+  '../public/pages/tasks.js', '../public/pages/documents/dialogs/document-fields.ts',
+  '../public/pages/documents/dialogs/document.ts', '../public/pages/documents/dialogs/folder-upload.ts',
+  '../public/pages/documents/dialogs/folder.ts',
   '../public/pages/rewards.js', '../public/pages/calendar/event-form.ts', '../public/pages/setup.js',
   '../public/pages/join.js', '../public/pages/login.js', '../public/pages/reset-password.js',
   '../public/pages/forgot-password.js', '../public/components/user-multi-select.js',

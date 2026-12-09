@@ -53,7 +53,7 @@ const { defaultEmptyBody } = await import('../server/middleware/empty-body.js');
 const { createErrorHandler } = await import('../server/middleware/error-handler.js');
 const { stageDocumentUpload } = await import('../server/services/document-storage.js');
 const { default: dmsRouter, _setAdapterFactory } = await import('../server/routes/dms.js');
-const { __test: page } = await import('../public/pages/documents.js');
+const { __test: page } = await import('../public/pages/documents/index.ts');
 const { CASE_MESSAGES, CASE_PARAMS, GONE_REASONS } = await import('../public/utils/friendly-error.js');
 
 // ---------------------------------------------------------------------------

@@ -52,7 +52,7 @@ globalThis.window = win;
 globalThis.document = doc;
 Object.defineProperty(globalThis, 'navigator', { configurable: true, value: { pdfViewerEnabled: true, onLine: true } });
 
-const { __test: documentsPage } = await import('../public/pages/documents.js');
+const { __test: documentsPage } = await import('../public/pages/documents/index.ts');
 
 const PDF = { id: 3, name: 'Zeugnis', original_name: 'zeugnis.pdf', category: 'school', mime_type: 'application/pdf', file_size: 591, storage_backend: 'local', visibility: 'family', status: 'active' };
 

@@ -51,7 +51,7 @@ if (!globalThis.navigator?.pdfViewerEnabled) {
 
 const { setPermissions, clearPermissions } = await import('../public/permissions.js');
 const { __test: inventory } = await import('../public/pages/inventory.js');
-const { __test: documents, render: renderDocuments } = await import('../public/pages/documents.js');
+const { __test: documents, render: renderDocuments } = await import('../public/pages/documents/index.ts');
 
 async function withAccess(modules, fn, { admin = false } = {}) {
   setPermissions({ admin, modules, widgets: {}, capabilities: {} });

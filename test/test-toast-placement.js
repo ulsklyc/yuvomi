@@ -309,7 +309,7 @@ const DIALOG_REGISTRY = {
   // weg: der Kalender oeffnet das geteilte Filterblatt (utils/filter-sheet.js).
   'public/pages/calendar/icon-picker.ts': [{ panel: ['modal-panel__header'] }],
   'public/pages/dashboard/onboarding.ts': [{ bars: ['onboarding-actions'] }],
-  'public/pages/documents.js': [{ bars: ['dms-preview__header', 'dms-preview__actions'] }],
+  'public/pages/documents/dialogs/dms-link.ts': [{ bars: ['dms-preview__header', 'dms-preview__actions'] }],
   'public/pages/inventory.js': [{ bars: ['inventory-booking-picker__header', 'inventory-booking-picker__nav', 'inventory-booking-picker__role-footer'] }],
   'public/pages/subscriptions.js': [{ bars: ['subscriptions-logo-picker-head', 'subscriptions-logo-search'] }],
   // R17 (E13): das Filter-Popover am Desktop baut das Filterblatt selbst, fuer

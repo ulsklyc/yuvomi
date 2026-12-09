@@ -5517,7 +5517,7 @@ test('Termin-Lesepopup: ein fremder privater Anhang zeigt denselben Hinweis wie 
 globalThis.localStorage = globalThis.localStorage ?? {
   getItem: () => null, setItem() {}, removeItem() {}, clear() {},
 };
-const { __test: documentsPage } = await import('../public/pages/documents.js');
+const { __test: documentsPage } = await import('../public/pages/documents/index.ts');
 
 test('Dokument-Betrachter: Bearbeiten nur mit Schreibrecht auf die Dokumente', () => {
   const doc = {

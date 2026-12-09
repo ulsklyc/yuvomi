@@ -210,3 +210,56 @@ const HEALTH_PART_ORDER = [
   'views/cycle-bubble.ts', 'views/cycle-calendar.ts', 'views/cycle-trends.ts', 'views/cycle-history.ts',
   'dialogs/period.ts', 'dialogs/cycle-import.ts', 'dialogs/day-log.ts', 'dialogs/cycle-settings.ts', 'test-hooks.ts',
 ];
+
+/**
+ * TRANSITIONAL: the documents page as the suites that read it as text knew it, before it was
+ * cut into public/pages/documents/ (phase 4 C, documents PR 2). The parts in the order their
+ * code stood in documents.js: an entry `file#name` is the stretch of `file` from its top-level
+ * declaration `name` up to the next stretch of that file, so a reader that slices between two
+ * functions that stood next to each other still finds them in that order. The module lets read
+ * through `docState.` and the calls up to a higher layer through `docHooks.` are written bare
+ * again, and the `export ` the cut put before a shared name is dropped; types go as in
+ * healthSource(). Goes with the documents text readers (documents PR 3).
+ * @returns {string}
+ */
+export function documentsSource() {
+  const dir = join(PAGES_DIR, 'documents');
+  const named = DOCUMENTS_PART_ORDER.map((entry) => entry.split('#')[0]);
+  const missing = pageSourceFiles(dir).filter((file) => !named.includes(file));
+  if (missing.length) throw new Error(`documentsSource: parts without a place in DOCUMENTS_PART_ORDER: ${missing.join(', ')}`);
+  /** @type {Map<string, string[]>} the stretches of each file, in file order */
+  const stretches = new Map();
+  for (const file of new Set(named)) {
+    const text = typesClosedUp(readFileSync(join(dir, file), 'utf8'));
+    const cuts = DOCUMENTS_PART_ORDER.filter((entry) => entry.startsWith(`${file}#`)).map((entry) => {
+      const name = entry.slice(file.length + 1);
+      const at = text.search(new RegExp(`^(?:export )?(?:async )?(?:function|const|let|class) ${name}\\b`, 'm'));
+      if (at < 0) throw new Error(`documentsSource: ${entry} not found`);
+      return at;
+    });
+    const bounds = [0, ...cuts, text.length];
+    stretches.set(file, bounds.slice(0, -1).map((start, i) => text.slice(start, bounds[i + 1])));
+  }
+  const taken = new Map();
+  return DOCUMENTS_PART_ORDER.map((entry) => {
+    const file = entry.split('#')[0];
+    const n = taken.get(file) ?? 0;
+    taken.set(file, n + 1);
+    return /** @type {string[]} */ (stretches.get(file))[n];
+  })
+    .join('\n')
+    .replace(/\b([\w$]+): doc(?:State|Hooks)\.\1\b/g, '$1')
+    .replace(/\bdoc(State|Hooks)\.(?=[A-Za-z_$])/g, '')
+    .replace(/^export (?!async function render\b|const __test\b|\{ __test \})/gm, '');
+}
+
+/** The parts of the documents page in the order their code stood in documents.js; see documentsSource(). */
+const DOCUMENTS_PART_ORDER = [
+  'common.ts', 'errors.ts', 'common.ts#isSelectedFolderGone', 'state.ts', 'access.ts', 'index.ts', 'views/frame.ts',
+  'data.ts', 'views/frame.ts#skipToDocuments', 'filters.ts', 'views/tools-menu.ts', 'page-events.ts', 'views/list.ts',
+  'views/facets.ts', 'filters.ts#folderSubtree', 'views/facets.ts#folderCounts', 'context-menu.ts', 'folder-actions.ts',
+  'document-actions.ts', 'folder-actions.ts#renameFolder', 'views/card.ts', 'document-actions.ts#toggleDocumentSelection',
+  'select-mode.ts', 'dialogs/document-fields.ts', 'test-hooks.ts', 'dialogs/document.ts', 'dialogs/document-save.ts',
+  'dialogs/folder-upload.ts', 'dialogs/document-save.ts#saveDocument', 'dialogs/folder.ts', 'dialogs/dms-link.ts',
+  'common.ts#readFileAsDataUrl', 'dialogs/viewer.ts', 'dialogs/viewer-pdf.ts',
+];
